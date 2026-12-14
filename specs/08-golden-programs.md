@@ -20,6 +20,19 @@ Specs `00`–`07` prove the **architecture** bottom-up (Layer 0 → Layer 5). Th
 
 ## 2. The Six Golden Programs
 
+_Text corrected 2026-12-14, against the code. The first text didn't compile even where the API existed:_
+
+- _`Flowchart.diagram` is `Flowchart.Flowchart`, and the model type is `Flowchart.Model_`._
+- _A flowchart's direction is `layout.direction`._
+- _A look override changes `light` colours, not `palette`, and density under `metrics`._
+- _G6 repairs through `Problem.fixes` and `Patch.applyUnknown`._
+
+_Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
+
+- _G2: `Motion.gen` takes `yield` today (a Clip isn't iterable), and `Story.drawAll`'s array may be shorter than
+  two (M4)._
+- _G3: Drag renders a `Scene`, not a `PreparedVisual` (contract C2, M1)._
+
 ### Golden Program 1: Standalone Static Graphic (Layer 0–1 + `Svg`, Zero `Diagram` Imports)
 
 _Proves Layer 1 (`Visual`) stands completely on its own for custom infographics, posters, and architecture cards with
@@ -68,7 +81,7 @@ const graphic = Visual.row([
 )
 
 const program = Visual.compile(graphic).pipe(
-  Look.withOverride({ palette: { accent: "#2563eb" } }),
+  Look.withOverride({ light: { accent: "#2563eb" } }),
   Effect.map((scene) => Svg.write(scene, { colorMode: "variables" }))
 )
 
@@ -104,8 +117,8 @@ import * as Video from "effect-diagram/Video"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Effect from "effect/Effect"
 
-const baseModel: Flowchart.Model = {
-  direction: "LR",
+const baseModel: Flowchart.Model_ = {
+  layout: { direction: "LR" },
   nodes: [
     { id: "client", label: "Client" },
     { id: "api", label: "API" },
@@ -118,7 +131,7 @@ const baseModel: Flowchart.Model = {
 }
 
 // D2-style Story: `step` inherits the previous step cleanly
-const scalingStory = Story.make(Flowchart.diagram, baseModel).pipe(
+const scalingStory = Story.make(Flowchart.Flowchart, baseModel).pipe(
   Story.step("add-cache", (m) => ({
     ...m,
     nodes: [...m.nodes, { id: "cache", label: "Redis" }],
@@ -128,8 +141,8 @@ const scalingStory = Story.make(Flowchart.diagram, baseModel).pipe(
 
 const renderReel = Effect.gen(function*() {
   const [before, after] = yield* Story.drawAll(scalingStory)
-  const apiRef = Flowchart.diagram.part("nodes", "api")
-  const hotEdge = Flowchart.diagram.part("edges", "e2")
+  const apiRef = Flowchart.Flowchart.part("nodes", "api")
+  const hotEdge = Flowchart.Flowchart.part("edges", "e2")
 
   const timeline = Motion.gen(function*(m) {
     yield* Motion.show(before.prepared, { duration: "700 millis" })
@@ -166,11 +179,11 @@ export const runReel = (videoLayer: Video.EncoderLayer) =>
 
 - `Motion.show` and `Motion.morph` accept `Visual.PreparedVisual` directly (not just flattened `Scene.Scene`), keeping
   Stage-2 `Visual.connect` rubber-banding live during transitions.
-- `Flowchart.diagram.part("nodes", "api")` feeds straight into `Motion.camera`, `Motion.passingFlash`, and
+- `Flowchart.Flowchart.part("nodes", "api")` feeds straight into `Motion.camera`, `Motion.passingFlash`, and
   `Motion.circumscribe` (`Target` accepts `Visual.Ref | Part.PartRef | Part.Select | string`).
 - `Video.encode` as a `dual` module-level service accessor keeps `Frames.stream(...).pipe(Video.encode(...))` in one
   continuous pipeline (`API-06`).
-- `Story.step` builds on `Diagram<M, E>` with zero mutation of `Flowchart.diagram.schema`.
+- `Story.step` builds on `Diagram<M, E>` with zero mutation of `Flowchart.Flowchart.schema`.
 
 ---
 
@@ -282,21 +295,21 @@ import * as Option from "effect/Option"
 
 const keepEdgesAttached: Board.Binding<Flowchart.Model> = {
   type: "edge-follows-node-delete",
-  from: Flowchart.diagram.part("edges", "*"),
-  to: Flowchart.diagram.part("nodes", "*"),
+  from: Flowchart.Flowchart.part("edges", "*"),
+  to: Flowchart.Flowchart.part("nodes", "*"),
   react: (model, changed) => {
     const validIds = new Set(model.nodes.map((n) => n.id))
     const dangling = model.edges.filter((e) => !validIds.has(e.from) || !validIds.has(e.to))
     if (dangling.length === 0) return Option.none()
     const next = { ...model, edges: model.edges.filter((e) => validIds.has(e.from) && validIds.has(e.to)) }
-    return Option.some(Flowchart.diagram.differ.diff(model, next))
+    return Option.some(Flowchart.Flowchart.differ.diff(model, next))
   }
 }
 
 export const makeInteractiveBoard = (initial: Flowchart.Model) =>
   Effect.gen(function*() {
-    const board = yield* Board.make(Flowchart.diagram, initial, {
-      target: Diagram.dragTarget(Flowchart.diagram),
+    const board = yield* Board.make(Flowchart.Flowchart, initial, {
+      target: Diagram.dragTarget(Flowchart.Flowchart),
       bindings: [keepEdgesAttached],
       camera: { zoomSteps: [0.25, 0.5, 1, 1.5, 2, 4], wheelBehavior: "zoom" }
     })
@@ -304,7 +317,7 @@ export const makeInteractiveBoard = (initial: Flowchart.Model) =>
     // Typed update inside a squashed history transaction (`oneDragOneUndo` / batching, `S5`)
     yield* board.pipe(
       Board.batch(
-        board.modify(Flowchart.diagram.at("nodes", "api"), (node) => ({ ...node, label: "Gateway v2" })),
+        board.modify(Flowchart.Flowchart.at("nodes", "api"), (node) => ({ ...node, label: "Gateway v2" })),
         { history: "record" }
       )
     )
@@ -316,7 +329,7 @@ export const makeInteractiveBoard = (initial: Flowchart.Model) =>
 
     return { board, view }
   }).pipe(
-    Look.withOverride({ density: "compact" }),
+    Look.withOverride({ metrics: { density: "compact" } }),
     Effect.provide(Layer.mergeAll(Layers.browser, BoardEventLog.layer))
   )
 ```
@@ -382,7 +395,7 @@ const resilientPlan = ExecutionPlan.make(
 )
 
 export const drawAndExport = (model: Flowchart.Model) =>
-  Diagram.draw(Flowchart.diagram, model).pipe(
+  Diagram.draw(Flowchart.Flowchart, model).pipe(
     Effect.withExecutionPlan(resilientPlan),
     Effect.flatMap((drawn) => Png.write(drawn.scene, { scale: 2 })),
     Effect.provide(Layers.headless),
@@ -422,37 +435,37 @@ import * as Layers from "effect-diagram/Layers"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
 import * as Flowchart from "effect-diagram/types/flowchart"
-import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 
 export const agentDrawAndRepair = (untrustedInput: unknown, width: number) =>
   Effect.gen(function*() {
     // Untrusted LLM JSON uses explicit `drawUnknown` (never blanket catchDefect in `Diagram.draw`!)
-    const first = yield* Diagram.drawUnknown(Flowchart.diagram, untrustedInput, { width })
+    const first = yield* Diagram.drawUnknown(Flowchart.Flowchart, untrustedInput, { width })
     if (first.problems.length === 0) return first
 
-    // Apply all deterministic `Problem` suggestions as RFC 6902 patches
-    const fixes = Array.filterMap(first.problems, (p) => Problem.suggest(p))
-    if (fixes.length === 0) return first
-
-    const repaired = Patch.applyAll(first.model, fixes)
-    if (Option.isNone(repaired)) return first
+    // Every problem's deterministic fix, as one RFC 6902 patch, applied to the input as it was given: the salvaged
+    // `first.model` has already dropped what the fixes repair (a node of an unknown shape, an edge to a missing node)
+    const repaired = Patch.applyUnknown(Flowchart.Flowchart)(untrustedInput, Problem.fixes(first.problems))
+    if (Result.isFailure(repaired)) return first
 
     // Re-draw and verify using type-safe `Diagram.select`
-    const next = yield* Diagram.draw(Flowchart.diagram, repaired.value, { width })
-    const overloadedNodes = Flowchart.diagram.select("nodes", { where: { shape: "diamond" } })
+    const next = yield* Diagram.draw(Flowchart.Flowchart, repaired.success, { width })
+    const overloadedNodes = Flowchart.Flowchart.select("nodes", { where: { shape: "diamond" } })
 
     return { ...next, decisionSelector: overloadedNodes }
   }).pipe(Effect.provide(Layers.headless))
 ```
 
 **Seam check (CATCH #3!):**
-Look at `Problem.suggest(p)` → `Patch.applyAll(first.model, fixes)`!
+`Problem.fixes(problems)` → `Patch.applyUnknown(diagram)(input, patch)`.
 
-- Make sure `Problem.suggest(p): Option.Option<Patch.Patch>` (or `Option.Option<Suggestion>` with `.patch`) returns a
-  patch directly consumable by `Patch.apply` / `Patch.applyAll` without an adapter shim, and that `Diagram.drawUnknown`
-  returns `{ model, prepared, scene, problems }` consistently with `Diagram.draw`.
+- `Problem.fixes` is the one patch every problem's fix adds up to, consumable by `Patch.apply` and
+  `Patch.applyUnknown` without an adapter. It applies to the input as given, not to `first.model`: the salvaged model
+  has already dropped what the fixes repair, so applying them there fails. (Corrected 2026-12-14: the first text used a
+  `Problem.suggest` that returns a patch and a `Patch.applyAll`, neither of which exists; `Problem.suggest` matches
+  a misspelt name.)
+- `Diagram.drawUnknown` returns `{ model, prepared, scene, problems }` consistently with `Diagram.draw`.
 
 ---
 
@@ -478,13 +491,13 @@ Writing these six programs before coding immediately exposed **7 concrete API er
 Every invariant below MUST have an explicit `@ts-expect-error` or `expectTypeOf` test in
 `packages/effect-diagram/test/types/` before its phase's runtime code is marked Green (`API-08`):
 
-| #      | Bad Usage (MUST Fail Type-Checking)                                                                              | Enforcing Mechanism                                                              |
-| ------ | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| **T1** | Passing `Visual<"async">` (e.g., `Visual.graph` with ELK) into `Visual.compileSync`                              | `Visual<M extends "sync" \| "async">` phantom mode tag                           |
-| **T2** | Passing a `WorldPx` number into a `ScreenPx` parameter (e.g., `Drag.Feel` or `PointerSample.at`)                 | `effect/Newtype` nominal unit brands (`ScreenPx` vs `WorldPx`)                   |
-| **T3** | Running `Visual.compile(v)` or `Diagram.draw(Flowchart.diagram, m)` without providing `Text.TextMetrics`         | Explicit `R = Text.TextMetrics` `Context.Service`                                |
-| **T4** | Passing an invalid field name or wrong value type to `Flowchart.diagram.select("nodes", { where: { nope: 1 } })` | Key-typed `Part.ElementOf<M, K>` projection                                      |
-| **T5** | Mixing `Drag.Spec<StateA>` and `Drag.Spec<StateB>` inside `Drag.closest([a, b])`                                 | Invariant `S` parameter on `Drag.Spec<S, A>`                                     |
-| **T6** | Passing an `Effect<..., ..., Scope.Scope>` where `Board.batch` or `Stage` expects a non-leaking effect           | Exact `R` tracking without `any` erasure                                         |
-| **T7** | Mutating or passing `Diagram<M>` directly as a `Schema.Codec` instead of `diagram.schema`                        | Immutable `Pipeable` struct with `.schema` property                              |
-| **T8** | Calling `dual` combinators data-first vs. data-last and getting divergent inferred types                         | `expectTypeOf(dataFirst).toEqualTypeOf(dataLast)` assertions across every module |
+| #      | Bad Usage (MUST Fail Type-Checking)                                                                                | Enforcing Mechanism                                                              |
+| ------ | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| **T1** | Passing `Visual<"async">` (e.g., `Visual.graph` with ELK) into `Visual.compileSync`                                | `Visual<M extends "sync" \| "async">` phantom mode tag                           |
+| **T2** | Passing a `WorldPx` number into a `ScreenPx` parameter (e.g., `Drag.Feel` or `PointerSample.at`)                   | `effect/Newtype` nominal unit brands (`ScreenPx` vs `WorldPx`)                   |
+| **T3** | Running `Visual.compile(v)` or `Diagram.draw(Flowchart.Flowchart, m)` without providing `Text.TextMetrics`         | Explicit `R = Text.TextMetrics` `Context.Service`                                |
+| **T4** | Passing an invalid field name or wrong value type to `Flowchart.Flowchart.select("nodes", { where: { nope: 1 } })` | Key-typed `Part.ElementOf<M, K>` projection                                      |
+| **T5** | Mixing `Drag.Spec<StateA>` and `Drag.Spec<StateB>` inside `Drag.closest([a, b])`                                   | Invariant `S` parameter on `Drag.Spec<S, A>`                                     |
+| **T6** | Passing an `Effect<..., ..., Scope.Scope>` where `Board.batch` or `Stage` expects a non-leaking effect             | Exact `R` tracking without `any` erasure                                         |
+| **T7** | Mutating or passing `Diagram<M>` directly as a `Schema.Codec` instead of `diagram.schema`                          | Immutable `Pipeable` struct with `.schema` property                              |
+| **T8** | Calling `dual` combinators data-first vs. data-last and getting divergent inferred types                           | `expectTypeOf(dataFirst).toEqualTypeOf(dataLast)` assertions across every module |

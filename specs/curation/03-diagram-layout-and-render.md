@@ -799,15 +799,15 @@ export declare namespace Assets {
 
 ## 4. Compile-Time Bad-Usage Matrix (`packages/effect-diagram/test/types/diagram-layout-render.type.test.ts`)
 
-| #      | Assertion (`@ts-expect-error` / `expectTypeOf`)                                                              | Proves                                                                                           |
-| ------ | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| **D1** | `Schema.decodeUnknownSync(Flowchart.diagram)(raw)` (passing `Diagram` instead of `Flowchart.diagram.schema`) | `Diagram<M, E>` is an immutable struct, never a mutated Schema function (`Spec 05`).             |
-| **D2** | `Flowchart.diagram.select("nodes", { where: { nonExistent: 123 } })`                                         | Type-safe `select` rejects invalid field names at compile time (`T4`).                           |
-| **D3** | `Diagram.draw(Flowchart.diagram)(model)` (v1 double-curried call)                                            | `dual` signature eliminates manual double-currying (`API-05`).                                   |
-| **D4** | `Effect.runSync(Diagram.draw(Flowchart.diagram, model))` (no `TextMetrics`)                                  | Explicit `Text.TextMetrics` Service enforced (`P0-09`).                                          |
-| **D5** | `Layout.route([{ when: () => true, solver: rawShape }], fallback)`                                           | `Layout.route` enforces `Layer<Solver, E, R>` (`S6`).                                            |
-| **D6** | `Assets.mimeOf(bytes).startsWith("image/")` / `Svg.safeHref(u).length`                                       | `Option` return contract enforced on `Assets` & `Svg` (`API-06`).                                |
-| **D7** | `Frames.stream(tl).pipe(Video.encode(opts))` inferred `R`                                                    | `expectTypeOf` confirms `R = Png.Rasterizer \| Text.Fonts \| Video.Encoder` (zero `Scope` leak). |
+| #      | Assertion (`@ts-expect-error` / `expectTypeOf`)                                                                  | Proves                                                                                           |
+| ------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| **D1** | `Schema.decodeUnknownSync(Flowchart.Flowchart)(raw)` (passing `Diagram` instead of `Flowchart.Flowchart.schema`) | `Diagram<M, E>` is an immutable struct, never a mutated Schema function (`Spec 05`).             |
+| **D2** | `Flowchart.Flowchart.select("nodes", { where: { nonExistent: 123 } })`                                           | Type-safe `select` rejects invalid field names at compile time (`T4`).                           |
+| **D3** | `Diagram.draw(Flowchart.Flowchart)(model)` (v1 double-curried call)                                              | `dual` signature eliminates manual double-currying (`API-05`).                                   |
+| **D4** | `Effect.runSync(Diagram.draw(Flowchart.Flowchart, model))` (no `TextMetrics`)                                    | Explicit `Text.TextMetrics` Service enforced (`P0-09`).                                          |
+| **D5** | `Layout.route([{ when: () => true, solver: rawShape }], fallback)`                                               | `Layout.route` enforces `Layer<Solver, E, R>` (`S6`).                                            |
+| **D6** | `Assets.mimeOf(bytes).startsWith("image/")` / `Svg.safeHref(u).length`                                           | `Option` return contract enforced on `Assets` & `Svg` (`API-06`).                                |
+| **D7** | `Frames.stream(tl).pipe(Video.encode(opts))` inferred `R`                                                        | `expectTypeOf` confirms `R = Png.Rasterizer \| Text.Fonts \| Video.Encoder` (zero `Scope` leak). |
 
 ---
 
@@ -816,7 +816,7 @@ export declare namespace Assets {
 - [x] **Effect Maintainer:** Zero `WeakMap` / `WeakSet` backdoors (`Mermaid.ts`, `groups.ts`); `Diagram<M, E>` never
       mutates `Schema`; `Layout.route` composes `Layer`s directly; `Png.layerAuto` uses `Layer.catchCause`; `Assets` uses
       `RequestResolver.withCache`; all `dual` functions use `TypeId` predicates and `Effect.fn` spans.
-- [x] **First-Time Author:** `Diagram.draw(Flowchart.diagram, model)` and `Frames.stream(tl).pipe(Video.encode(opts))`
+- [x] **First-Time Author:** `Diagram.draw(Flowchart.Flowchart, model)` and `Frames.stream(tl).pipe(Video.encode(opts))`
       stay in single pipelines; `Story.step` builds multi-step animations in 4 lines; `Layers.render` wires `TextMetrics`,
       `Fonts`, and `Png.layerAuto` in one line.
 - [x] **Extender / Provider Author:** `Diagram.dragTarget` isolates the `Catalog` bridge in `core` (zero `drag ↔ core`

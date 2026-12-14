@@ -195,7 +195,17 @@ export const MovesResult = /*#__PURE__*/ Schema.Struct({
 })
 export type MovesResult = typeof MovesResult.Type
 
-export type Verb = "guide" | "check" | "draw" | "edit" | "diff" | "moves" | "cast" | "film_plan" | "film_sheet"
+export type Verb =
+  | "guide"
+  | "check"
+  | "draw"
+  | "edit"
+  | "diff"
+  | "moves"
+  | "cast"
+  | "film_plan"
+  | "film_sheet"
+  | "animate"
 
 /** Recent diagrams by salted content digest (a bounded LRU with optional TTL), so a call can send `{ ref }`. */
 export class Refs extends /*#__PURE__*/ Context.Service<Refs, {

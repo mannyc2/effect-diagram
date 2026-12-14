@@ -9,8 +9,8 @@
  *   bun --conditions=@effect-diagram/source bench/reel.ts [wasm|pool|native|all] [--reuse moving|exact|none]
  *     [--frames <n>] [--out <file.mov>]
  *
- * The reel is filmed on public APIs only: `Motion.timeline` gives the scenes, a seekable over it says what every
- * frame needs (`Frames.manifestOf` over two frames a second, where the camera rests and zooms in most), so
+ * The reel is filmed on public APIs only: `Motion.timeline` gives the scenes and says what every frame needs (its
+ * `manifest`: each shown scene and each camera's framing where it starts and rests), so
  * `Frames.stream` reads each frame's scene once, and `Video.encode` writes the frames. Without `--out` the encoder is
  * the bench's own, ten lines that count the bytes and give each frame back (a host's encoder swapped in, PAT-20);
  * with it, the command host's ffmpeg (`layerFfmpeg`) writes a ProRes 4444 `.mov` (alpha kept) to look at.
@@ -178,9 +178,6 @@ export const timeline = Motion.timeline([
   { _tag: "Hold", duration: 220 }
 ], { viewport: frame })
 
-/** The timeline as `Frames` films it: its length in ms, its viewport and its seek in ms. */
-const filmed: Frames.Seekable = { duration: timeline.durationMs, frame: timeline.viewport, at: timeline.sample }
-
 // --- Running it ---------------------------------------------------------------------------------------------------------
 export const host = <E>(
   rasterizer: Layer.Layer<Png.Rasterizer, E, BunServices.BunServices>,
@@ -198,21 +195,17 @@ export const makePhotos = Effect.gen(function*() {
 })
 
 /**
- * The reel as a seekable that counts its reads and says what its frames need: `Frames.manifestOf` over two frames a
- * second (the camera rests on each polaroid, where it zooms in most, for longer than half a second), read once.
+ * The reel as a seekable that counts its reads: the timeline itself, its seek counted, and what its frames need as
+ * the timeline says (`manifest`: each shown scene and each camera's framing where it starts and rests), so no frame is
+ * read before it is drawn.
  */
 const seekable = (): { readonly reads: { count: number }; readonly reel: Frames.Seekable } => {
   const reads = { count: 0 }
-  const sampled = Array.map(
-    Array.filter(Frames.times(filmed, FPS), (_, i) => i % (FPS / 2) === 0),
-    (t) => (reads.count++, timeline.sample(t))
-  )
-  const manifest = Frames.manifestOf(sampled)
   const reel: Frames.Seekable = {
-    duration: timeline.durationMs,
-    frame: timeline.viewport,
-    at: (t) => (reads.count++, timeline.sample(t)),
-    manifest: () => manifest
+    durationMs: timeline.durationMs,
+    viewport: timeline.viewport,
+    sample: (t) => (reads.count++, timeline.sample(t)),
+    manifest: timeline.manifest
   }
   return { reads, reel }
 }
@@ -271,7 +264,7 @@ const run = (
     )
     const seconds = (performance.now() - t0) / 1000
     const steady = ((yield* allocated) - atWarm) / Math.max(1, count - WARM)
-    const n = Frames.times(filmed, FPS).length
+    const n = Frames.times(timeline, FPS).length
     yield* Console.log(
       `${String.padEnd(name, 7)} ${String.padStart(`${report.frames}`, 4)} frames (${repeats} repeats)  ${
         seconds.toFixed(2)
@@ -290,7 +283,7 @@ const program = Effect.gen(function*() {
   const pictures = yield* makePhotos.pipe(Effect.provide(host(Png.layerWasm, new Map())))
   const sizes = Array.map(Array.fromIterable(pictures.values()), (b) => b.length)
   yield* Console.log(
-    `reel: ${timeline.durationMs} ms, ${Frames.times(filmed, FPS).length} frames at ${FPS} fps, ${W}x${H}; photos ` +
+    `reel: ${timeline.durationMs} ms, ${Frames.times(timeline, FPS).length} frames at ${FPS} fps, ${W}x${H}; photos ` +
       `${(Number.sumAll(sizes) / 2 ** 20).toFixed(1)} MiB made in ${((performance.now() - t0) / 1000).toFixed(1)} s`
   )
   const chosen = Option.getOrElse(which, () => "all")

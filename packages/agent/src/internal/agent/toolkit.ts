@@ -31,6 +31,7 @@ import {
   Refs
 } from "./agentTypes.ts"
 import type { Requirements, Verb } from "./agentTypes.ts"
+import { animate, AnimateParams, AnimateResult, refusedAnimate } from "./animate.ts"
 import {
   CastParams,
   CastResult,
@@ -69,7 +70,8 @@ const TABLE = /*#__PURE__*/ (() => ({
   moves: spec("The states a drag of one part can reach, each with its patch.", MovesParams, moves, (p): MovesResult => ({ problems: [p], choices: [] })),
   cast: spec("The characters: every type served is one. With a type, its state's and script's JSON Schemas, facts and poses.", CastParams, cast, (p): CastResult => ({ _tag: "Refused", problems: [p], advice: p.message })),
   film_plan: spec("Plans a film written as JSON: each line's moments, contacts and spans on their frames, and its problems.", FilmPlanParams, filmPlan, (p): FilmPlanResult => ({ problems: [p], summary: p.message, lines: [] })),
-  film_sheet: spec("Draws a line of a film as stills of its key states on a contact sheet: a PNG to look at, or SVG.", FilmSheetParams, filmSheet, (p): FilmSheetResult => ({ _tag: "Refused", problems: [p], words: p.message }))
+  film_sheet: spec("Draws a line of a film as stills of its key states on a contact sheet: a PNG to look at, or SVG.", FilmSheetParams, filmSheet, (p): FilmSheetResult => ({ _tag: "Refused", problems: [p], words: p.message })),
+  animate: spec("Sets a diagram in motion, a story of its states or a motion spec: how long it runs, its labels, what the audit finds and when, and keyframes if asked.", AnimateParams, animate, (p): AnimateResult => refusedAnimate([p]))
 }))()
 
 /** One sentence per verb: the MCP tool description, the CLI help and the docs table. */
@@ -82,7 +84,8 @@ export const descriptions: Readonly<Record<Verb, string>> = /*#__PURE__*/ (() =>
   moves: TABLE.moves.description,
   cast: TABLE.cast.description,
   film_plan: TABLE.film_plan.description,
-  film_sheet: TABLE.film_sheet.description
+  film_sheet: TABLE.film_sheet.description,
+  animate: TABLE.animate.description
 }))()
 
 /**
@@ -98,7 +101,8 @@ export const Verbs = /*#__PURE__*/ RpcGroup.make(
   /*#__PURE__*/ Rpc.make("moves", { payload: MovesParams, success: MovesResult }),
   /*#__PURE__*/ Rpc.make("cast", { payload: CastParams, success: CastResult }),
   /*#__PURE__*/ Rpc.make("film_plan", { payload: FilmPlanParams, success: FilmPlanResult }),
-  /*#__PURE__*/ Rpc.make("film_sheet", { payload: FilmSheetParams, success: FilmSheetResult })
+  /*#__PURE__*/ Rpc.make("film_sheet", { payload: FilmSheetParams, success: FilmSheetResult }),
+  /*#__PURE__*/ Rpc.make("animate", { payload: AnimateParams, success: AnimateResult })
 )
 /** @stability unstable */
 export type Verbs = RpcGroup.Rpcs<typeof Verbs>
@@ -116,7 +120,8 @@ export const handlers: Layer.Layer<Rpc.ToHandler<Verbs>, never, Requirements> = 
   moves,
   cast,
   film_plan: filmPlan,
-  film_sheet: filmSheet
+  film_sheet: filmSheet,
+  animate
 })
 
 /** @stability unstable */
@@ -138,6 +143,7 @@ export type Tools = {
   readonly cast: VerbTool<"cast", CastResult>
   readonly film_plan: VerbTool<"film_plan", FilmPlanResult>
   readonly film_sheet: VerbTool<"film_sheet", FilmSheetResult>
+  readonly animate: VerbTool<"animate", AnimateResult>
 }
 
 // `Tool.dynamic` keeps the input's validation in our handler, so a bad input is an answer with a `wrong-value`
@@ -169,7 +175,8 @@ export const toolkit: Toolkit.Toolkit<Tools> = /*#__PURE__*/ Toolkit.make(
   /*#__PURE__*/ tool("moves", MovesParams, MovesResult),
   /*#__PURE__*/ tool("cast", CastParams, CastResult),
   /*#__PURE__*/ tool("film_plan", FilmPlanParams, FilmPlanResult),
-  /*#__PURE__*/ tool("film_sheet", FilmSheetParams, FilmSheetResult)
+  /*#__PURE__*/ tool("film_sheet", FilmSheetParams, FilmSheetResult),
+  /*#__PURE__*/ tool("animate", AnimateParams, AnimateResult)
 )
 
 /**
@@ -199,7 +206,8 @@ export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requireme
       moves: run(TABLE.moves),
       cast: run(TABLE.cast),
       film_plan: run(TABLE.film_plan),
-      film_sheet: run(TABLE.film_sheet)
+      film_sheet: run(TABLE.film_sheet),
+      animate: run(TABLE.animate)
     }
   })
 )

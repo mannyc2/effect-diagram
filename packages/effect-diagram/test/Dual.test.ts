@@ -44,8 +44,7 @@ const drawn = Effect.map(Diagram.draw(Flowchart, model, { width: 640 }), ({ scen
   const edge = Scene.outline(Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m._tag === "Path")) ?? mark)
   const timeline = Motion.build(scene, { step: 100 })
   const transition = Transition.between(scene, Scene.translate(scene, { x: 40, y: 0 }))
-  const seekable = { duration: timeline.durationMs, at: timeline.sample }
-  return { scene, mark, at, edge, timeline, transition, seekable }
+  return { scene, mark, at, edge, timeline, transition }
 }).pipe(Effect.provide(Testing.fixedText()))
 const placement: Camera.Placement = { x: 10, y: 20, scale: 2, rotate: 30 }
 /** A run that counts to `n`, one unit per count; its best output so far is the count. */
@@ -139,7 +138,7 @@ describe("dual", () => {
 
   it.effect("Look, Kernel, Text, Scale, Frames: data-first and data-last agree", () =>
     Effect.gen(function*() {
-      const { seekable } = yield* drawn
+      const { timeline } = yield* drawn
       const look = Look.standard
       expect(pipe(look, Look.tint("rebeccapurple"))).toStrictEqual(Look.tint(look, "rebeccapurple"))
       expect(pipe(look, Look.forType("flowchart"))).toStrictEqual(Look.forType(look, "flowchart"))
@@ -164,8 +163,8 @@ describe("dual", () => {
       const ticked = Scale.ticks(scale, options)
       expect(pipe(scale, Scale.ticks(options))).toStrictEqual(ticked)
       expect(pipe(scale, Scale.thin(ticked.ticks, () => 90))).toStrictEqual(Scale.thin(scale, ticked.ticks, () => 90))
-      expect(pipe(seekable, Frames.times())).toStrictEqual(Frames.times(seekable))
-      expect(pipe(seekable, Frames.times(12))).toStrictEqual(Frames.times(seekable, 12))
+      expect(pipe(timeline, Frames.times())).toStrictEqual(Frames.times(timeline))
+      expect(pipe(timeline, Frames.times(12))).toStrictEqual(Frames.times(timeline, 12))
       expect(Frames.stream({ fps: 12 })).toBeTypeOf("function")
     }))
 

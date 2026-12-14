@@ -336,6 +336,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const all = dx === 0 && dy === 0 ? nudged : Array.map(nudged, (k) => Scene.move(k, { x: dx, y: dy }))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin
   return Kernel.done(Chart.finish({
+    env: context,
     type: "quadrantChart",
     width: Math.max(width, title === undefined ? 0 : title.box.width + 2 * margin, box.x + box.width) + dx,
     height: Math.max(height, box.y + box.height) + dy,

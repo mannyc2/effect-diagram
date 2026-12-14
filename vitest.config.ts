@@ -1,9 +1,30 @@
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
 import { defineConfig } from "vitest/config"
+import { BaseSequencer, type TestSpecification } from "vitest/node"
 
 // Tests import the packages by name, as an app does; the source condition resolves each entry to its TypeScript.
-// Vitest runs under Node (DECISIONS 10, the lead's default). `bun run ready` runs each project as its own stage.
+// Vitest runs under Node (DECISIONS 10, the lead's default). `bun run ready` runs the projects as one run, each stage
+// the files of its projects.
 const source = { conditions: ["@effect-diagram/source"] }
 const skip = ["**/node_modules/**", "**/dist/**"]
+
+/**
+ * The files of every project in one queue, the slowest of the last run first. Vitest's own order queues the projects
+ * one after another by name, so a project's long files (the examples', the laws') could start once the others' had all
+ * run, and the run waited on them at its end. A file with no result yet goes first and a failed one next, as vitest
+ * has it; files alike keep vitest's order.
+ */
+class SlowestFirst extends BaseSequencer {
+  override sort(files: Array<TestSpecification>): Promise<Array<TestSpecification>> {
+    const rank = (spec: TestSpecification): readonly [number, number] => {
+      const last = this.ctx.cache.getTestSpecificationResult(spec)
+      return last === undefined ? [0, 0] : last.failed ? [1, -last.duration] : [2, -last.duration]
+    }
+    const byRank = Order.mapInput(Order.Tuple([Order.Number, Order.Number]), rank)
+    return super.sort(files).then((ordered) => Array.sort(ordered, byRank))
+  }
+}
 
 export default defineConfig({
   resolve: source,
@@ -12,6 +33,7 @@ export default defineConfig({
     // A timeout only guards against a hang; how fast a draw is belongs to the bench's rows. The law tests take about
     // 5 s on a quiet Mac and passed 30 s on a shared one at load 15 to 46, so the guard sits well above that.
     testTimeout: 120_000,
+    sequence: { sequencer: SlowestFirst },
     projects: [
       {
         extends: true,

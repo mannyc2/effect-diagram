@@ -92,9 +92,9 @@ const polaroid = (frame: number): Scene.Scene => ({
 })
 
 const reel: Frames.Seekable = {
-  duration: (11 * 1000) / 30,
-  at: (time) => polaroid(Math.round((time * 30) / 1000)),
-  frame: undefined
+  durationMs: (11 * 1000) / 30,
+  sample: (time) => polaroid(Math.round((time * 30) / 1000)),
+  viewport: undefined
 }
 
 const holds = (results: ReadonlyArray<Testing.LawResult>) => {

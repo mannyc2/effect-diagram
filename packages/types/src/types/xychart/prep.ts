@@ -138,6 +138,15 @@ const extraOf = (
 }
 
 /**
+ * The value axis's range a chart draws, before it is rounded: every value held, an author's range widened to hold
+ * them, a bar chart's reaching 0. What sibling charts share (`resolve`).
+ */
+export const valueRange = (model: XyChart): readonly [number, number] => {
+  const { hi, lo } = rangeOf(model, Array.some(model.series, (s) => s.kind === "bar"), [])
+  return [lo, hi]
+}
+
+/**
  * The value axis's range: it holds every value, an author's range that does not is widened, and values past
  * ±10³⁰⁰ are drawn at ±10³⁰⁰ so every scale stays finite; each said. With the values it was widened for.
  */

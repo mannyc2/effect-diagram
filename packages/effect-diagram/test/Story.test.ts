@@ -1,0 +1,123 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as Motion from "effect-diagram/Motion"
+import * as Scene from "effect-diagram/Scene"
+import * as Story from "effect-diagram/Story"
+import * as Testing from "effect-diagram/testing"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import { example, type Model, Toy } from "./toy.ts"
+
+const withNode = (id: string) => (m: Model): Model => ({ ...m, nodes: [...m.nodes, { id, label: id }] })
+const parts = (s: Scene.Scene) => Array.map(Scene.parts(s), (p) => p.part)
+
+const legend: Model = { nodes: [{ id: "key" }], edges: [] }
+
+describe("Story", () => {
+  const story = Story.make(Toy, example).pipe(
+    Story.step("one", withNode("one")),
+    Story.scenario("other", [{ op: "add", path: "/nodes/-", value: { id: "other" } }], { hold: 0 }),
+    Story.step("two", withNode("two"), { transition: { duration: 300 } }),
+    Story.layer("legend", legend)
+  )
+
+  it("is a story, pipes and inspects as its entries", () => {
+    expect(Story.isStory(story)).toBe(true)
+    expect(Story.isStory({ entries: [] })).toBe(false)
+    expect(Array.map(story.entries, (e) => [e.id, e.kind, e.from])).toEqual([
+      ["base", "base", undefined],
+      ["one", "step", "base"],
+      ["other", "scenario", "base"],
+      ["two", "step", "one"],
+      ["legend", "layer", undefined]
+    ])
+    expect(story.toString()).toContain("step:two")
+  })
+
+  it("keeps the patch each entry was given, or the one its function's change diffs to", () => {
+    const two = Option.getOrThrow(Story.entry(story, "two"))
+    expect(two.patch.length).toBeGreaterThan(0)
+    expect(Array.map(two.model.nodes, (n) => n.id)).toEqual(["draft", "review", "done", "one", "two"])
+    const other = Option.getOrThrow(story.pipe(Story.entry("other")))
+    expect(Array.map(other.model.nodes, (n) => n.id)).toEqual(["draft", "review", "done", "other"])
+  })
+
+  it("a patch that does not apply leaves the model it started from, and says why", () => {
+    const bad = Story.make(Toy, example).pipe(Story.step("bad", [{ op: "remove", path: "/nodes/9" }]))
+    const e = Option.getOrThrow(Story.entry(bad, "bad"))
+    expect(e.model).toBe(example)
+    expect(e.problems.length).toBeGreaterThan(0)
+    expect(e.patch).toEqual([])
+  })
+
+  it("stepAt changes one part of the step before", () => {
+    const s = Story.make(Toy, example).pipe(
+      Story.stepAt("relabel", Toy.at("nodes", "draft"), (n) => ({ ...n, label: "Sketch" }))
+    )
+    const e = Option.getOrThrow(Story.entry(s, "relabel"))
+    expect(e.model.nodes[0]?.label).toBe("Sketch")
+    expect(e.from).toBe("base")
+  })
+
+  it("the data form and the story are one: dual parity on every builder", () => {
+    const a = Story.step(Story.make(Toy, example), "x", withNode("x"))
+    const b = Story.make(Toy, example).pipe(Story.step("x", withNode("x")))
+    expect(Story.toSpec(a)).toEqual(Story.toSpec(b))
+    const spec = Story.toSpec(story)
+    expect(Array.map(spec.entries, (e) => e._tag)).toEqual(["Step", "Scenario", "Step", "Layer"])
+    expect(spec.entries[2]?.transition).toEqual({ duration: 300 })
+    const back = Result.getOrThrow(Story.fromSpec(Toy, spec))
+    expect(Story.toSpec(back)).toEqual(spec)
+    expect(Result.isFailure(Story.fromSpec(Toy, { ...spec, base: { id: "base", model: { nodes: "no" } } }))).toBe(true)
+  })
+
+  it("an id used twice is a duplicate-id problem on the later entry, and the id still finds the first", () => {
+    const s = Story.make(Toy, example).pipe(Story.step("one", withNode("a")), Story.step("one", withNode("b")))
+    const later = s.entries[2]
+    expect(Array.map(later?.problems ?? [], (p) => p.code)).toEqual(["duplicate-id"])
+    expect(later?.problems[0]?.message).toContain("\"one\"")
+    expect(s.entries[1]?.problems).toEqual([])
+    const found = Option.getOrThrow(Story.entry(s, "one"))
+    expect(Array.map(found.model.nodes, (n) => n.id)).toContain("a")
+    expect(Array.map(found.model.nodes, (n) => n.id)).not.toContain("b")
+  })
+
+  it("a spec of another type is refused, saying so at /type", () => {
+    const spec = Story.toSpec(story)
+    expect(spec.type).toBe(Toy.name)
+    const other = Story.fromSpec(Toy, { ...spec, type: "sequence" })
+    expect(Result.isFailure(other)).toBe(true)
+    const problems = Result.isFailure(other) && other.failure.reason._tag !== "TooLarge"
+      ? other.failure.reason.problems
+      : []
+    expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["wrong-value", "/type"]])
+  })
+
+  it.effect("compiles to one timeline with a label at every entry, each drawn from the one it inherits", () =>
+    Effect.gen(function*() {
+      const compiled = yield* Story.compile(story)
+      expect(compiled.ids).toEqual(["base", "one", "other", "two", "legend"])
+      expect(compiled.scenes.length).toBe(5)
+      expect(compiled.prepared.length).toBe(5)
+      expect(Motion.isTimeline(compiled.timeline)).toBe(true)
+      expect([...compiled.timeline.labels.keys()]).toEqual(compiled.ids)
+      const at = (id: string) => compiled.timeline.labels.get(id) ?? -1
+      // base rests 600 ms; "one" moves in by the default 200 ms and rests 600 ms; "other" rests 0 ms.
+      expect(at("one")).toBe(Story.HOLD)
+      expect(at("other")).toBe(at("one") + 200 + Story.HOLD)
+      expect(at("two")).toBe(at("other") + 200)
+      expect(at("legend")).toBe(at("two") + 300 + Story.HOLD)
+      expect(parts(compiled.timeline.sample(at("two") + 300 + 1))).toContain("nodes/two")
+      expect(parts(compiled.scenes[4] ?? Scene.empty(0, 0))).not.toContain("nodes/draft")
+      expect(compiled.audit).toEqual(Motion.audit(compiled.timeline))
+      const piped = yield* story.pipe(Story.compile({ hold: 100 }))
+      expect(piped.timeline.labels.get("one")).toBe(100)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("drawAll draws each entry once, in order", () =>
+    Effect.gen(function*() {
+      const drawn = yield* Story.drawAll(story)
+      expect(Array.map(drawn, (d) => d.model)).toEqual(Array.map(story.entries, (e) => e.model))
+    }).pipe(Effect.provide(Testing.fixedText())))
+})

@@ -89,7 +89,6 @@ export type {
   Keyframe,
   Overwrite,
   Preset,
-  ResourceManifest,
   Stagger,
   Start,
   Step,
@@ -160,7 +159,7 @@ export const audit: {
 )
 
 /** A rate as given, or 60 for a number that isn't a positive rate (an exact rate is checked where it is read). */
-const sanitizeFps = (fps: Signals.Fps | undefined): Signals.Fps =>
+const sanitizeFps = (fps: Units.Fps | undefined): Units.Fps =>
   fps === undefined ? 60 : Predicate.isNumber(fps) ? (Number.isFinite(fps) && fps > 0 ? Math.max(1, fps) : 60) : fps
 
 /**
@@ -261,7 +260,7 @@ export const frames: {
 /** How `frames` plays a timeline or a film. */
 export interface FramesOptions {
   /** Frames a second (exact as `[30000, 1001]`): 60 for a timeline, a film's own rate for a film. */
-  readonly fps?: Signals.Fps | undefined
+  readonly fps?: Units.Fps | undefined
   /** Whether each frame waits for its time on the `Clock` (the default), or comes as fast as it is pulled. */
   readonly paced?: boolean | undefined
 }
@@ -412,7 +411,11 @@ export const spotlight: (
   options: { readonly duration: Duration.Input; readonly dimOpacity?: number | undefined }
 ) => Clips.Clip = Clips.spotlight
 
-/** A camera onto `focus` (following `follow`'s targets as they move), or `"reset"` to the whole scene. */
+/**
+ * A camera onto `focus` (following `follow`'s targets as they move), or `"reset"` to the whole scene. With a `mode` it
+ * flies along `Camera.interpolate`'s path: van Wijk–Nuij's (zooming out to pan; `rho`, 1.42, says how far) or
+ * log-zoom's; with none it mixes the boxes.
+ */
 export const camera: (
   target: "reset" | {
     readonly focus?: Clips.Target | Scene.Box | undefined
@@ -420,6 +423,8 @@ export const camera: (
     readonly zoom?: number | undefined
     readonly rotate?: number | undefined
     readonly padding?: number | undefined
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined
+    readonly rho?: number | undefined
     readonly curve?: Curve | undefined
     readonly duration: Duration.Input
   },

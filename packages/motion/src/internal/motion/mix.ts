@@ -104,11 +104,37 @@ const readAt = (state: unknown, path: ReadonlyArray<PropertyKey>): number => {
   return typeof value === "number" ? value : 0
 }
 
-const writeAt = (state: unknown, path: ReadonlyArray<PropertyKey>, i: number, value: number): unknown => {
-  const key = path[i]
-  if (key === undefined) return value
+/** Where a state's numbers go: a number's place among the paths, or the fields of a struct that hold one. */
+type Plan =
+  | { readonly _tag: "Number"; readonly at: number }
+  | { readonly _tag: "Struct"; readonly fields: ReadonlyArray<readonly [PropertyKey, Plan]> }
+
+/** The plan of a node, its numbers counted from `next.at` in `pathsOf`'s order: none for a node that holds none. */
+const planOf = (node: Node, next: { at: number }): Plan | undefined => {
+  if (node._tag === "Number") return { _tag: "Number", at: next.at++ }
+  if (node._tag !== "Struct") return undefined
+  const fields = Array.flatMap(node.fields, ([key, inner]) => {
+    const plan = planOf(inner, next)
+    return plan === undefined ? [] : [[key, plan] as const]
+  })
+  return fields.length === 0 ? undefined : { _tag: "Struct", fields }
+}
+
+/**
+ * A state with every number of the plan written, each struct copied once: a number that isn't given is `fallback`'s,
+ * and a part of the state that isn't an object is left as it is.
+ */
+const writeAll = (
+  plan: Plan,
+  state: unknown,
+  numbers: ReadonlyArray<number>,
+  fallback: (at: number) => number
+): unknown => {
+  if (plan._tag === "Number") return numbers[plan.at] ?? fallback(plan.at)
   if (typeof state !== "object" || state === null) return state
-  return { ...state, [key]: writeAt(field(state, key), path, i + 1, value) }
+  const out: { [key: PropertyKey]: unknown } = { ...state }
+  for (const [key, inner] of plan.fields) out[key] = writeAll(inner, field(state, key), numbers, fallback)
+  return out
 }
 
 /**
@@ -119,6 +145,7 @@ export const fromSchema = <S>(schema: Schema.Codec<S, unknown>): Mixer<S> => {
   const node = nodeOf(SchemaAST.toType(schema.ast))
   const found = pathsOf(node, [], [])
   const paths = Array.map(found, ([path]) => path)
+  const plan = planOf(node, { at: 0 })
   const is = Schema.is(schema)
   return {
     paths,
@@ -126,11 +153,7 @@ export const fromSchema = <S>(schema: Schema.Codec<S, unknown>): Mixer<S> => {
     is,
     read: (state) => Array.map(paths, (path) => readAt(state, path)),
     write: (state, numbers) => {
-      const out = Array.reduce(
-        paths,
-        state,
-        (tree: unknown, path, i) => writeAt(tree, path, 0, numbers[i] ?? readAt(state, path))
-      )
+      const out = plan === undefined ? state : writeAll(plan, state, numbers, (at) => readAt(state, paths[at] ?? []))
       // oxlint-disable-next-line typescript/consistent-type-assertions -- the state's own tree with its numbers replaced: the shape a velocity has, which needn't pass the state's checks
       return out as S
     },

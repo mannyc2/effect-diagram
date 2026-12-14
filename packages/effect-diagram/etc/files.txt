@@ -96,6 +96,8 @@ dist/Spring.d.ts
 dist/Spring.js
 dist/Stage.d.ts
 dist/Stage.js
+dist/Story.d.ts
+dist/Story.js
 dist/Svg.d.ts
 dist/Svg.js
 dist/Text.d.ts

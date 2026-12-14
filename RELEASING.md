@@ -114,11 +114,11 @@ them, when they decide to.
    it) and in `VERSION` in `packages/types/src/types/info/draw.ts`: the info diagram draws it under its title, as
    `effect-diagram v<version>`, and says it in words
    (`An info diagram, drawn by effect-diagram <version>.`).
-   `packages/effect-diagram/test/Info.test.ts` holds the two the same. The API reports carry `VERSION`, so write them
-   again and commit them with the version:
+   `packages/effect-diagram/test/Info.test.ts` holds the two the same. To review the public surface the release
+   ships, write the API reports (nothing commits them; diff them against a run on the last release's tag):
 
    ```sh
-   bun run api --local    # packages/*/etc/<name>.api.md, the umbrella's and each group's
+   bun run api            # bench/runs/api/<name>.api.md, the umbrella's and each group's
    ```
 
 2. Run every gate in one run, on the commit you mean to tag:

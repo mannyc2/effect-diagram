@@ -37,6 +37,11 @@
       "types": "./dist/Mermaid.d.ts",
       "default": "./dist/Mermaid.js"
     },
+    "./Story": {
+      "@effect-diagram/source": "./src/Story.ts",
+      "types": "./dist/Story.d.ts",
+      "default": "./dist/Story.js"
+    },
     "./kit/*": {
       "@effect-diagram/source": "./src/kit/*.ts",
       "types": "./dist/kit/*.d.ts",

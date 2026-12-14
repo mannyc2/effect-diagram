@@ -88,7 +88,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["text", /^(Text\.ts|FontFiles\.ts|fonts\/[^/]+|internal\/scene\/(text|textTypes|geist)\.ts)$/],
   [
     "scene",
-    /^(Scene\.ts|Look\.ts|Color\.ts|Viewport\.ts|Camera\.ts|Units\.ts|Solver\.ts|Visual\.ts|internal\/visual\/[^/]+|internal\/scene\/(scene|sceneTypes|outline|hit|spatial|trace|lint|space|image|defs|place|color|camera)\.ts|internal\/look\/[^/]+)$/
+    /^(Scene\.ts|Look\.ts|Color\.ts|Viewport\.ts|Camera\.ts|Units\.ts|Solver\.ts|Visual\.ts|internal\/visual\/[^/]+|internal\/scene\/(scene|sceneTypes|outline|hit|spatial|trace|lint|space|image|defs|place|color|camera|manifest)\.ts|internal\/look\/[^/]+)$/
   ],
   ["layout", /^(Layout\.ts|Track\.ts|Elk\.ts|internal\/layout\/.+)$/],
   [
@@ -100,7 +100,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
     "motion",
     /^((Motion|Script|Move|Manner|Mix|Pose|Stage|Host|Film|View|ScriptTesting|HostTesting|Signal|Position|FrameClock|Preferences|Player)\.ts|internal\/motion\/[^/]+)$/
   ],
-  ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
+  ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|Story\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],
   ["drag", /^(Drag(Testing)?\.ts|internal\/drag\/.+)$/],
   ["board", /^(Board\.ts|ui\/.+|internal\/board\/[^/]+)$/],

@@ -304,7 +304,18 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     [...solve.problems, ...omitted(model, keys, later, [shown, notes])],
     model.description ?? describe(model)
   ]
-  return Kernel.done(K.finish("eventmodeling", context, size, [...behind, ...marks], model, desc, all))
+  return Kernel.done(
+    K.finish(
+      "eventmodeling",
+      context,
+      size,
+      [...behind, ...marks],
+      model,
+      desc,
+      all,
+      K.boxesOf(solve.solved, margin, top)
+    )
+  )
 }
 
 /** Alt text: the title, the counts, the lanes. */

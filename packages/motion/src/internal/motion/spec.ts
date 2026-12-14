@@ -52,6 +52,8 @@ export type ClipSpec =
     readonly _tag: "Camera"
     readonly focus?: TargetSpec | undefined
     readonly zoom?: number | undefined
+    readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined
+    readonly rho?: number | undefined
     readonly duration: number
   }
   | { readonly _tag: "Label"; readonly name: string }
@@ -132,6 +134,8 @@ const Clip: Schema.Codec<ClipSpec, unknown> = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Camera", {
     focus: /*#__PURE__*/ opt(Target),
     zoom: /*#__PURE__*/ opt(Schema.Finite),
+    mode: /*#__PURE__*/ opt(/*#__PURE__*/ Schema.Literals(["van-wijk-nuij", "log-zoom"])),
+    rho: /*#__PURE__*/ opt(Schema.Finite),
     duration: Ms
   }),
   /*#__PURE__*/ Schema.TaggedStruct("Label", { name: Schema.String }),
@@ -205,7 +209,9 @@ export const clipOfSpec = (c: ClipSpec): Clips.Clip => {
       return Clips.camera({
         duration: c.duration,
         ...(c.focus === undefined ? {} : { focus: c.focus }),
-        ...(c.zoom === undefined ? {} : { zoom: c.zoom })
+        ...(c.zoom === undefined ? {} : { zoom: c.zoom }),
+        ...(c.mode === undefined ? {} : { mode: c.mode }),
+        ...(c.rho === undefined ? {} : { rho: c.rho })
       })
     case "Label":
       return Clips.labelClip(c.name)

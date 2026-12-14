@@ -16,7 +16,9 @@ const runs: Readonly<Record<string, string>> = {
   laws: "vitest: the laws every type passes",
   gone: "vitest: removed paths stay removed",
   pure: "bench/gates/pure.ts",
+  // As of the facts' commit (data/ready.json's `at`); a refresh brings ready.ts's build stage, and no api stage.
   api: "bench/gates/api.ts",
+  build: "bench/build.ts: every package's dist",
   packed: "bench/gates/packed.ts"
 }
 const label = (stage: string): string => {

@@ -1,9 +1,10 @@
 /**
  * check-packed: each package as npm will ship it, used by a consumer (today's scripts/check-packed.sh, on bun).
  *
- *   bun bench/gates/packed.ts [--local] [--keep] [--tarball <file.tgz>]...
+ *   bun bench/gates/packed.ts [--local] [--keep] [--built] [--tarball <file.tgz>]...
  *
- * 1. Every package built once, in dependency order (bench/build.ts), and packed by `bun pm pack`, each into a folder
+ * 1. Every package built once, in dependency order (bench/build.ts; --built takes the dist/ there is, as `ready` builds
+ *    it once before), and packed by `bun pm pack`, a few at a time, each into a folder
  *    of its own, since two names can give one file name (`@effect-diagram/cli` and `effect-diagram-cli` both pack to
  *    `effect-diagram-cli-<version>.tgz`, from packages/cli and apps/cli); or the `--tarball`s given, each known by the
  *    package.json inside it. Each tarball's file list is held to its folder's etc/files.txt (`--local` rewrites the
@@ -18,6 +19,9 @@
  *    ours to hold to that).
  * 4. Then the optional peers of the package and of those it depends on, at the dev versions, join the consumer: bun
  *    imports every entry again, and the bin draws a PNG.
+ *
+ * Each package's checks, 1 to 4, run in a consumer of its own, a few packages at once; the report lists them in the
+ * packages' order.
  */
 import * as Array from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
@@ -34,6 +38,9 @@ import * as Host from "../lib/host.ts"
 import * as Json from "../lib/json.ts"
 import * as Proc from "../lib/proc.ts"
 import { dependenciesOf, entries, type Entry, finish, type Package, packages, ROOT } from "../lib/workspace.ts"
+
+/** How many packages are packed, or checked in their consumers, at once. */
+const AT_ONCE = 4
 
 /** What one package's checks found: its failures, and the notes the summary prints. */
 interface Found {
@@ -332,7 +339,8 @@ const tarballsOf = Effect.fnUntraced(function*(
   published: ReadonlyArray<Package>,
   given: ReadonlyArray<string>,
   packs: string,
-  found: Found
+  found: Found,
+  built: boolean
 ) {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const tarballs = new Map<string, string>()
@@ -346,24 +354,30 @@ const tarballsOf = Effect.fnUntraced(function*(
     for (const pkg of published) if (!tarballs.has(pkg.name)) found.failures.push(`${pkg.name}: no --tarball for it`)
     return tarballs
   }
-  // Built once, in dependency order, then packed with the build left out of each pack.
-  const built = yield* run([process.execPath, path.join(ROOT, "bench/build.ts")], ROOT)
-  if (built.code !== 0) {
-    found.failures.push(`the build failed\n${built.text}`)
-    return tarballs
+  // Built once, in dependency order (unless --built says it is), then packed with the build left out of each pack.
+  if (!built) {
+    const build = yield* run([process.execPath, path.join(ROOT, "bench/build.ts")], ROOT)
+    if (build.code !== 0) {
+      found.failures.push(`the build failed\n${build.text}`)
+      return tarballs
+    }
   }
-  for (const pkg of published) {
-    // A folder per package, named by its folder from the root (packages-cli, apps-cli): both clis are "cli" by name.
-    const destination = path.join(packs, String.replace(path.relative(ROOT, pkg.dir), /[\\/]/g, "-"))
-    yield* fs.makeDirectory(destination, { recursive: true })
-    const packed = yield* run(
-      [process.execPath, "pm", "pack", "--ignore-scripts", "--destination", destination, "--quiet"],
-      pkg.dir
-    )
-    const tarball = Array.last(
-      Array.filter(Array.map(String.split(packed.text, "\n"), String.trim), String.endsWith(".tgz"))
-    )
-    if (packed.code !== 0 || Option.isNone(tarball)) found.failures.push(`${pkg.name}: no tarball\n${packed.text}`)
+  const packed = yield* Effect.forEach(published, (pkg) =>
+    Effect.gen(function*() {
+      // A folder per package, named by its folder from the root (packages-cli, apps-cli): both clis are "cli" by name.
+      const destination = path.join(packs, String.replace(path.relative(ROOT, pkg.dir), /[\\/]/g, "-"))
+      yield* fs.makeDirectory(destination, { recursive: true })
+      const ran = yield* run(
+        [process.execPath, "pm", "pack", "--ignore-scripts", "--destination", destination, "--quiet"],
+        pkg.dir
+      )
+      const tarball = Array.last(
+        Array.filter(Array.map(String.split(ran.text, "\n"), String.trim), String.endsWith(".tgz"))
+      )
+      return { pkg, destination, ran, tarball }
+    }), { concurrency: AT_ONCE })
+  for (const { destination, pkg, ran, tarball } of packed) {
+    if (ran.code !== 0 || Option.isNone(tarball)) found.failures.push(`${pkg.name}: no tarball\n${ran.text}`)
     else {
       tarballs.set(
         pkg.name,
@@ -378,6 +392,7 @@ Host.main(Effect.gen(function*() {
   const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
   const local = hasFlag("--local")
   const keep = hasFlag("--keep")
+  const built = hasFlag("--built")
   // --tarball <file>, once per package: check those archives (the ones a release will publish) instead of packing.
   const argv = Array.drop(process.argv, 2)
   const given = Array.flatMap(argv, (arg, at) => (argv[at - 1] === "--tarball" ? [path.resolve(arg)] : []))
@@ -388,15 +403,21 @@ Host.main(Effect.gen(function*() {
   yield* Effect.scoped(Effect.gen(function*() {
     const packs = yield* scratch("ed-packs-", keep)
     // 1. Every tarball first, since a package's consumer installs those of the packages it depends on.
-    const tarballs = yield* tarballsOf(published, given, packs, found)
-    for (const pkg of published) {
+    const tarballs = yield* tarballsOf(published, given, packs, found, built)
+    const each = yield* Effect.forEach(published, (pkg) => {
       const tgz = tarballs.get(pkg.name)
-      if (tgz === undefined) continue
-      yield* Effect.scoped(Effect.gen(function*() {
+      const own: Found = { failures: [], notes: [] }
+      if (tgz === undefined) return Effect.succeed(own)
+      return Effect.scoped(Effect.gen(function*() {
         const work = yield* scratch("ed-packed-", keep)
-        yield* fileList(pkg, tgz, work, local, found)
-        yield* consume(pkg, tgz, work, tarballs, closureOf(pkg, published), root.devDependencies, found)
+        yield* fileList(pkg, tgz, work, local, own)
+        yield* consume(pkg, tgz, work, tarballs, closureOf(pkg, published), root.devDependencies, own)
+        return own
       }))
+    }, { concurrency: AT_ONCE })
+    for (const own of each) {
+      found.failures.push(...own.failures)
+      found.notes.push(...own.notes)
     }
   }))
   yield* Effect.forEach(found.notes, (line) => Console.log(`  ${line}`), { concurrency: 1, discard: true })

@@ -217,8 +217,8 @@ export const mcp = () =>
     {
       verbs: file(
         "verbs",
-        "The verbs to serve, comma-separated (default guide,check,draw,edit; diff, moves, cast, film_plan and " +
-          "film_sheet too)"
+        "The verbs to serve, comma-separated (default guide,check,draw,edit; diff, moves, cast, film_plan, " +
+          "film_sheet and animate too)"
       )
     },
     Effect.fn("effect-diagram/Cli/mcp")(function*({ verbs }) {

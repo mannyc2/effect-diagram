@@ -12,6 +12,7 @@
  * | `cast` | the characters: every type served is one, with its state's and script's JSON Schemas, facts and poses |
  * | `film_plan` | a film written as JSON in; each line's moments, contacts and spans on their frames, and its problems |
  * | `film_sheet` | a line's key states as stills on a contact sheet: a PNG to look at, or SVG |
+ * | `animate` | a story of a diagram's states or a motion spec over it: its length, labels, audit findings, keyframes |
  *
  * The contract is the `RpcGroup` (`Verbs`): served in a worker or over HTTP, called with RpcClient, tested with
  * RpcTest. The effect/ai `Toolkit` is derived from it for MCP and for any LanguageModel; the CLI's commands are
@@ -58,6 +59,7 @@ export {
   Reply
 } from "./internal/agent/agentTypes.ts"
 export type { RefsOptions, Requirements, Verb } from "./internal/agent/agentTypes.ts"
+export { animate, AnimateParams, AnimateResult } from "./internal/agent/animate.ts"
 export { capabilities, describeCapabilities } from "./internal/agent/capabilities.ts"
 export type { Capabilities, Capability } from "./internal/agent/capabilities.ts"
 export { film } from "./internal/agent/film.ts"

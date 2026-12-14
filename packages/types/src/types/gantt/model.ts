@@ -59,6 +59,11 @@ const _Model = /*#__PURE__*/ (() =>
   M.model({
     /** dayjs tokens for dates in the model; default `YYYY-MM-DD`. */
     dateFormat: M.str,
+    /**
+     * The time axis's ends, in ms since the epoch: what `resolve` writes so gantt charts side by side share one time
+     * scale. The axis still holds every task, so ends inside the tasks' times are widened. Mermaid has no syntax for it.
+     */
+    domain: M.opt(Schema.Tuple([Schema.Finite, Schema.Finite])),
     /** d3 time-format directives for axis labels; absent, the axis labels each tick by its coarsest field. */
     axisFormat: M.str,
     /** A tick every so many units (`1week`, `2day`, `6hour`); absent, round steps that fit the room. */

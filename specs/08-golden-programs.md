@@ -45,10 +45,10 @@ _Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
 - _G3 (M1, against contract C2): `Drag.target` infers `S` from the callbacks' annotations, since an explicit
   `<KanbanState>` fixes `R` and `E` to `never` and a render needing `TextMetrics` would not compile; the render
   returns a `Scene` (`Visual.compile`), not a `PreparedVisual`; the unused `Option` import is gone. It compiles
-  against the contract modules._
+  against the contract modules and the real `Layers`._
 - _G4 (M1, against contract C4): `BoardView` is its own module, `effect-diagram/BoardView`; the model type is
-  `Flowchart.Model_` here too, and `react`'s unused `changed` is `_changed`. It compiles against the contract modules,
-  with stand-ins for `Layers` (C3) and `Board/EventLog` (M3)._
+  `Flowchart.Model_` here too, and `react`'s unused `changed` is `_changed`. It compiles against the contract modules
+  and the real `Layers`, with a stand-in for `Board/EventLog` (M3)._
 
 ### Golden Program 1: Standalone Static Graphic (Layer 0–1 + `Svg`, Zero `Diagram` Imports)
 

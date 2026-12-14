@@ -8,7 +8,7 @@
  * its history replaced, the event published on a bounded `TxPubSub`. No lock is held across `accept`, so two commits
  * can contend; the loser's `edit` with a stale `base` is refused, one without a `base` is retried on the new document.
  *
- * Not frozen here, kept as they are: `makeRecorded`, the film's `page` (`stage` until D5's rename), `host`, `cast`
+ * Not frozen here, kept as they are: `makeRecorded`, the film's `page` (D5's rename of `stage`), `host`, `cast`
  * and `landed`, `A11y`, and `accepted`/`rejected`/`acceptWhen`.
  */
 import type * as Camera from "effect-diagram/Camera"

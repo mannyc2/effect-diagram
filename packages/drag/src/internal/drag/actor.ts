@@ -1,0 +1,437 @@
+/**
+ * The drag's actor (spec 04 §3.1): one fiber owns the kernel's memory, and each turn takes a command before anything
+ * else (drop, cancel, rebase, a sync), then a landed render, then the newest move. A render runs on a fiber of its own
+ * and posts its result, stamped with the epoch it started in, to the actor's mailbox: a result of an older epoch is
+ * discarded. One render runs at a time, nearest the pointer first; a newer, more urgent one interrupts it only where
+ * the cost model allows (never with under a frame left or past half done, and never while no render has landed in
+ * 100 ms). Previews go out on a sliding PubSub stamped with the sample they answer, the epoch and the match's id; the
+ * status `awaitSettled` waits on is written only when it changes.
+ */
+import type * as Camera from "@effect-diagram/scene/Camera"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
+import * as FiberSet from "effect/FiberSet"
+import * as Option from "effect/Option"
+import * as PubSub from "effect/PubSub"
+import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
+import * as TxRef from "effect/TxRef"
+import type { Held, PointerSample, Preview, Rebased, RebaseDecision, Spec, Target } from "./dragTypes.ts"
+import { step } from "./glide.ts"
+import type { Kernel, Status } from "./kernel.ts"
+import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
+import { activeLeaf } from "./match.ts"
+import { mainMark, type Memory } from "./memory.ts"
+import type { Keys } from "./nodes.ts"
+import { heldOf, rebased, regenerated } from "./rebase.ts"
+import { type Sample, track, velocityOf } from "./velocity.ts"
+import { choiceOf, type Keyboard, keyboardOf, previewOf, toScene } from "./view.ts"
+
+type Point = Scene.Point
+
+/** What a session asks of its actor, each with the deferred it is answered on. */
+export type Command<S, A> =
+  | { readonly _tag: "Drop"; readonly reply: Deferred.Deferred<Option.Option<A>> }
+  | { readonly _tag: "Cancel"; readonly reply: Deferred.Deferred<void> }
+  | {
+    readonly _tag: "Rebase"
+    readonly state: S
+    readonly scene: Scene.Scene
+    readonly decide: ((held: Held<A>) => RebaseDecision) | undefined
+    readonly reply: Deferred.Deferred<Rebased<A>>
+  }
+  | { readonly _tag: "Sync"; readonly reply: Deferred.Deferred<void> }
+
+/** A render's result, posted by its fiber: the job, the epoch it started in, and how it went. */
+export interface Landed<S, A> {
+  readonly id: number
+  readonly epoch: number
+  readonly job: Job<S, A>
+  readonly startedAt: number
+  readonly exit: Exit.Exit<Scene.Scene, unknown>
+}
+
+/** Everything the actor and its session share: queues in, previews and status out. */
+export interface Channels<S, A> {
+  readonly moves: Queue.Queue<PointerSample>
+  readonly commands: Queue.Queue<Command<S, A>>
+  readonly mailbox: Queue.Queue<Landed<S, A>>
+  /** Rung after every offer to the queues above: the actor sleeps on it when they are empty. */
+  readonly bell: Queue.Queue<void>
+  readonly previews: PubSub.PubSub<Preview<A>>
+  readonly latest: Ref.Ref<Preview<A>>
+  /** The last preview of all, once the drag is over: the previews stream ends on it. */
+  readonly final: Ref.Ref<Option.Option<Preview<A>>>
+  readonly keyboard: Ref.Ref<Keyboard>
+  readonly spec: Ref.Ref<Spec<S, A>>
+  readonly status: TxRef.TxRef<Status>
+  readonly renders: FiberSet.FiberSet<void>
+  readonly scope: Scope.Scope
+}
+
+interface Running<S, A> {
+  readonly id: number
+  readonly job: Job<S, A>
+  readonly startedAt: number
+  readonly fiber: Fiber.Fiber<void>
+}
+
+/** The actor's own state: the kernel's memory and what the session stamps its previews with. Its fiber's alone. */
+export interface Actor<S, A, R, E> {
+  readonly target: Target<S, A, R, E>
+  readonly kernel: Kernel
+  readonly camera: Camera.Camera
+  /** The scene the drag was pressed on. */
+  readonly pressScene: Scene.Scene
+  /** The spec the target gives a chained state. */
+  readonly respec: (model: S, scene: Scene.Scene, part: string) => Spec<S, A>
+  readonly keys: Keys<A>
+  memory: Memory<S, A>
+  stack: ReadonlyArray<Frame<S, A>>
+  epoch: number
+  /** The start a drop is checked from and a cancel goes back to: the press's, till a rebase moves it. */
+  origin: { readonly state: S; readonly scene: Scene.Scene }
+  pointerSeq: number
+  lastSeq: number
+  readonly ring: Array<Sample>
+  velocity: Point
+  running: Running<S, A> | undefined
+  nextId: number
+  /** A render's cost, ms: an exponentially weighted mean of those landed. */
+  ewma: number | undefined
+  landedAt: number
+  status: Status
+  latest: Preview<A>
+  /** The command being answered, if any: an ended drag answers it in its stead. */
+  current: Command<S, A> | undefined
+  done: boolean
+}
+
+/** How much a new cost moves the mean; a frame; the longest a drag goes without a render landing. */
+const EWMA_ALPHA = 0.3
+const FRAME_MS = 1000 / 60
+const PROGRESS_MS = 100
+
+const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview: Preview<A>) =>
+  Effect.gen(function*() {
+    actor.latest = preview
+    yield* Ref.set(ch.latest, preview)
+    yield* Ref.set(ch.keyboard, keyboardOf(actor.memory, actor.camera))
+    yield* PubSub.publish(ch.previews, preview)
+  })
+
+const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled: boolean) =>
+  emit(
+    actor,
+    ch,
+    previewOf(actor.memory, { pointerSeq: actor.pointerSeq, epoch: actor.epoch, velocity: actor.velocity, settled })
+  )
+
+/** Whether a job still answers the match: the shown leaf's, the newest numbers a vary or a blend wants. */
+const wanted = <S, A>(m: Memory<S, A>, job: Job<S, A>): boolean => {
+  switch (job._tag) {
+    case "Leaf":
+      return activeLeaf(m.shown.active) === job.leaf
+    case "Vary":
+      return job.vary.wanted === job.params
+    case "Blend":
+      return job.blend.wanted === job.choice
+    default:
+      return job satisfies never
+  }
+}
+
+/**
+ * Whether the running render gives way to `job`: only for a job the match wants, over one it no longer does, and
+ * only where the cost model says the running one is not nearly done and renders are landing.
+ */
+const mayInterrupt = <S, A, R, E>(actor: Actor<S, A, R, E>, job: Job<S, A>, now: number): boolean => {
+  const r = actor.running
+  if (r === undefined) return true
+  if (!wanted(actor.memory, job) || wanted(actor.memory, r.job) || actor.ewma === undefined) return false
+  const elapsed = now - r.startedAt
+  return elapsed < actor.ewma / 2 && actor.ewma - elapsed >= FRAME_MS && now - actor.landedAt <= PROGRESS_MS
+}
+
+/** The model a job draws, checked; undefined where the target refuses it. */
+const modelOf = <S, A>(m: Memory<S, A>, job: Job<S, A>): S | undefined => {
+  switch (job._tag) {
+    case "Leaf":
+      return nextModel(m, job.leaf)
+    case "Vary":
+      return m.check(m.model, job.vary.node.state(job.params).action)?.next
+    case "Blend":
+      return m.check(m.model, job.choice.action)?.next
+    default:
+      return job satisfies never
+  }
+}
+
+/** A job's render landed, or failed (`undefined`), into the memory. */
+const landJob = <S, A>(m: Memory<S, A>, job: Job<S, A>, scene: Scene.Scene | undefined): void => {
+  switch (job._tag) {
+    case "Leaf":
+      return land(m, job.leaf, scene)
+    case "Vary":
+      return landVary(m, job.vary, job.params, scene)
+    case "Blend":
+      return landBlend(job.blend, job.choice, scene)
+    default:
+      return job satisfies never
+  }
+}
+
+const launch = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, job: Job<S, A>, state: S) =>
+  Effect.gen(function*() {
+    const id = actor.nextId++
+    const epoch = actor.epoch
+    const from = actor.kernel.drawFrom(actor.pressScene, actor.memory.scene)
+    const startedAt = yield* Clock.currentTimeMillis
+    const post = (exit: Exit.Exit<Scene.Scene, E>) =>
+      Effect.andThen(Queue.offer(ch.mailbox, { id, epoch, job, startedAt, exit }), Queue.offer(ch.bell, undefined))
+    const render = Effect.asVoid(Effect.flatMap(Effect.exit(actor.target.render(state, from)), post))
+    const fiber = yield* FiberSet.run(ch.renders, render)
+    actor.running = { id, job, startedAt, fiber }
+  })
+
+/** A render started where none runs (or one that gives way), the next nearest the pointer. */
+const schedule = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.Effect<void, never, R> =>
+  Effect.gen(function*() {
+    while (!actor.done) {
+      const job = next(actor.memory, actor.running?.job)
+      if (job === undefined) return
+      if (actor.running !== undefined) {
+        if (!mayInterrupt(actor, job, yield* Clock.currentTimeMillis)) return
+        yield* Effect.forkIn(Fiber.interrupt(actor.running.fiber), ch.scope)
+        actor.running = undefined
+      }
+      const state = modelOf(actor.memory, job)
+      // A state the target refuses is out, and the next is tried.
+      if (state === undefined) landJob(actor.memory, job, undefined)
+      else return yield* launch(actor, ch, job, state)
+    }
+  })
+
+const writeStatus = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, status: Status) =>
+  Effect.suspend(() => {
+    if (!actor.kernel.writeStatus(actor.status, status)) return Effect.void
+    actor.status = status
+    return TxRef.set(ch.status, status)
+  })
+
+/** The end of a turn: a render started where none runs, the preview where asked (or settledness changed), the status. */
+const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publish: boolean) =>
+  Effect.gen(function*() {
+    yield* schedule(actor, ch)
+    const status: Status = actor.running === undefined ? "settled" : "busy"
+    if (publish || actor.latest.settled !== (status === "settled")) yield* show(actor, ch, status === "settled")
+    yield* writeStatus(actor, ch, status)
+  })
+
+/** The render running belongs to an epoch that is over: interrupted, its result discarded when it posts. */
+const abandon = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.suspend(() => {
+    const running = actor.running
+    actor.running = undefined
+    return running === undefined ? Effect.void : Effect.asVoid(Effect.forkIn(Fiber.interrupt(running.fiber), ch.scope))
+  })
+
+/** Where the shown state is a switch drawn (or the spec chains), the drag goes on from it, in a new epoch. */
+const switchIfShown = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.gen(function*() {
+    const sw = switched(actor.memory, actor.stack, actor.respec, actor.keys)
+    if (sw === undefined) return
+    actor.memory = sw.memory
+    actor.stack = sw.stack
+    actor.epoch++
+    yield* Ref.set(ch.spec, sw.spec)
+    yield* abandon(actor, ch)
+  })
+
+const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample: PointerSample) =>
+  Effect.gen(function*() {
+    // A sample older than one handled already is late: it changes nothing.
+    if (!(sample.seq >= actor.lastSeq)) return
+    actor.lastSeq = sample.seq
+    for (const c of sample.coalesced ?? []) track(actor.ring, c)
+    track(actor.ring, sample)
+    actor.velocity = velocityOf(actor.ring)
+    for (const p of actor.kernel.matched(sample)) step(actor.memory, toScene(actor.camera, p.at), p.t)
+    actor.pointerSeq = actor.kernel.pointerSeq(sample, actor.pointerSeq)
+    yield* switchIfShown(actor, ch)
+    yield* settle(actor, ch, true)
+  })
+
+const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: Landed<S, A>) =>
+  Effect.gen(function*() {
+    const now = yield* Clock.currentTimeMillis
+    if (actor.running?.id === msg.id) actor.running = undefined
+    const interrupted = Exit.isFailure(msg.exit) && Cause.hasInterruptsOnly(msg.exit.cause)
+    if (!interrupted) {
+      const cost = now - msg.startedAt
+      actor.ewma = actor.ewma === undefined ? cost : actor.ewma + EWMA_ALPHA * (cost - actor.ewma)
+      actor.landedAt = now
+    }
+    // A render of an epoch that is over is discarded; an interrupted one refuses nothing.
+    if (msg.epoch !== actor.epoch || interrupted) return yield* settle(actor, ch, false)
+    landJob(actor.memory, msg.job, Exit.isSuccess(msg.exit) ? msg.exit.value : undefined)
+    yield* switchIfShown(actor, ch)
+    yield* settle(actor, ch, true)
+  })
+
+/** The newest move not taken yet, taken now: a drop lands on it, a sync answers after it. */
+const pendingMove = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.flatMap(
+    Queue.poll(ch.moves),
+    (move) => Option.match(move, { onNone: () => Effect.void, onSome: (sample) => moved(actor, ch, sample) })
+  )
+
+/** The start, exactly: the scene the drag goes back to, nothing chosen, nothing shown. */
+const startPreview = <S, A, R, E>(actor: Actor<S, A, R, E>, scene: Scene.Scene): Preview<A> => ({
+  ...actor.latest,
+  matchId: "",
+  choice: Option.none(),
+  shown: Option.none(),
+  continuous: false,
+  scene,
+  settled: true
+})
+
+const rebase = <S, A, R, E>(
+  actor: Actor<S, A, R, E>,
+  ch: Channels<S, A>,
+  cmd: Extract<Command<S, A>, { readonly _tag: "Rebase" }>
+) =>
+  Effect.gen(function*() {
+    const m = actor.memory
+    const held = heldOf(m, actor.latest)
+    const decision: RebaseDecision = mainMark(cmd.scene, m.part) === undefined
+      ? { _tag: "Abort" }
+      : (cmd.decide?.(held) ?? { _tag: "Regenerate" })
+    if (decision._tag === "Abort") {
+      yield* emit(actor, ch, startPreview(actor, cmd.scene))
+      actor.done = true
+    } else {
+      actor.memory = decision._tag === "Regenerate"
+        ? regenerated(m, cmd.state, cmd.scene, actor.target.specAt(cmd.state, cmd.scene, m.part, m.pointer), actor.keys)
+        : rebased(m, cmd.state, cmd.scene, decision.keep)
+      if (decision._tag === "Regenerate") actor.stack = []
+      actor.origin = { state: cmd.state, scene: cmd.scene }
+      actor.epoch++
+      yield* abandon(actor, ch)
+      yield* settle(actor, ch, true)
+    }
+    yield* Deferred.succeed(cmd.reply, { held, decision, epoch: actor.epoch })
+  })
+
+/** A drop lands on the latest preview's choice, the newest move taken first, checked from the start by `apply`. */
+const drop = <S, A, R, E>(actor: Actor<S, A, R, E>, choice: Option.Option<A>): Option.Option<A> =>
+  Option.filter(choice, (action) => Option.isSome(actor.target.apply(actor.origin.state, action)))
+
+const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: Command<S, A>) =>
+  Effect.gen(function*() {
+    actor.current = cmd
+    switch (cmd._tag) {
+      case "Drop": {
+        yield* pendingMove(actor, ch)
+        const choice = Option.map(Option.fromUndefinedOr(choiceOf(actor.memory)), (c) => c.action)
+        actor.done = true
+        yield* Deferred.succeed(cmd.reply, drop(actor, choice))
+        break
+      }
+      case "Cancel":
+        yield* emit(actor, ch, startPreview(actor, actor.origin.scene))
+        actor.done = true
+        yield* Deferred.succeed(cmd.reply, undefined)
+        break
+      case "Rebase":
+        yield* rebase(actor, ch, cmd)
+        break
+      case "Sync":
+        yield* pendingMove(actor, ch)
+        yield* Deferred.succeed(cmd.reply, undefined)
+        break
+      default:
+        cmd satisfies never
+    }
+    actor.current = undefined
+  })
+
+/** What an ended drag answers a command it will never take: no drop, nothing kept. */
+const answerEnded = <S, A, R, E>(actor: Actor<S, A, R, E>, cmd: Command<S, A>): void => {
+  switch (cmd._tag) {
+    case "Drop":
+      return void Deferred.doneUnsafe(cmd.reply, Exit.succeed(Option.none()))
+    case "Cancel":
+    case "Sync":
+      return void Deferred.doneUnsafe(cmd.reply, Exit.void)
+    case "Rebase": {
+      const rebased: Rebased<A> = {
+        held: heldOf(actor.memory, actor.latest),
+        decision: { _tag: "Abort" },
+        epoch: actor.epoch
+      }
+      return void Deferred.doneUnsafe(cmd.reply, Exit.succeed(rebased))
+    }
+    default:
+      return cmd satisfies never
+  }
+}
+
+/**
+ * The drag over (dropped, cancelled, aborted, or its scope closed): every command still waiting is answered as an
+ * ended drag answers it, in one step with closing the queues so none slips in between; the renders are interrupted,
+ * the status ends, and the previews end on the last one.
+ */
+const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+  Effect.gen(function*() {
+    actor.done = true
+    yield* Effect.sync(() => {
+      if (actor.current !== undefined) answerEnded(actor, actor.current)
+      for (
+        let e = Queue.takeUnsafe(ch.commands);
+        e !== undefined && Exit.isSuccess(e);
+        e = Queue.takeUnsafe(ch.commands)
+      ) {
+        answerEnded(actor, e.value)
+      }
+      Queue.shutdownUnsafe(ch.commands)
+      Queue.shutdownUnsafe(ch.moves)
+      Queue.shutdownUnsafe(ch.mailbox)
+      Queue.shutdownUnsafe(ch.bell)
+    })
+    yield* FiberSet.clear(ch.renders)
+    yield* TxRef.set(ch.status, "ended")
+    yield* Ref.set(ch.final, Option.some(actor.latest))
+    yield* PubSub.end(ch.previews, actor.latest)
+  })
+
+/** The actor's life: its first turn, then a command, a landed render or the newest move a turn, till the drag is over. */
+export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.Effect<void, never, R> =>
+  Effect.gen(function*() {
+    yield* settle(actor, ch, false)
+    while (!actor.done) {
+      const cmd = yield* Queue.poll(ch.commands)
+      if (Option.isSome(cmd)) {
+        yield* command(actor, ch, cmd.value)
+        continue
+      }
+      const result = yield* Queue.poll(ch.mailbox)
+      if (Option.isSome(result)) {
+        yield* landed(actor, ch, result.value)
+        continue
+      }
+      const move = yield* Queue.poll(ch.moves)
+      if (Option.isSome(move)) {
+        yield* moved(actor, ch, move.value)
+        continue
+      }
+      yield* Queue.take(ch.bell)
+    }
+  }).pipe(Effect.ensuring(finish(actor, ch)))

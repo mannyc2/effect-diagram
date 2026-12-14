@@ -1,0 +1,321 @@
+/**
+ * Renders landing. Which state the engine draws next (the shown one, a vary's newest solution, a blend's members and
+ * its join, then the nearest the pointer by a spatial index over the press's targets) and the model it draws; each
+ * landed render's target, admitted at the pointer's pace; a `vary`'s probes and solutions; a switch's new start. Plain.
+ */
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import type { Choice, Spec } from "./dragTypes.ts"
+import { adopt } from "./glide.ts"
+import { activeLeaf, checked } from "./match.ts"
+import {
+  type BlendMemory,
+  boxOf,
+  grabIn,
+  hyp,
+  isBad,
+  isDrawn,
+  type Leaf,
+  leafScene,
+  mainMark,
+  type Memory,
+  partAfter,
+  reading,
+  type VaryMemory
+} from "./memory.ts"
+import { type Keys, make, nodeOf, type Params, resolve } from "./nodes.ts"
+import { press } from "./press.ts"
+import { predict } from "./solve.ts"
+
+type Point = Scene.Point
+type Box = Scene.Box
+
+/** A render to run: a leaf's state, a vary's numbers, a blend by its join. */
+export type Job<M, A> =
+  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M, A> }
+  | { readonly _tag: "Vary"; readonly vary: VaryMemory<A>; readonly params: Params }
+  | { readonly _tag: "Blend"; readonly blend: BlendMemory<A>; readonly choice: Choice<A> }
+
+const boxGap = (b: Box, p: Point) =>
+  Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.width), Math.max(b.y - p.y, 0, p.y - b.y - b.height))
+
+/** How far a leaf is from the pointer, by what the match uses now: the order a keep evicts in. */
+export const distance = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): number => {
+  const g = leaf.geom
+  if (g._tag === "Point") return g.eff !== undefined ? hyp(g.eff, m.pointer) : 1e9
+  return g.effBox !== undefined ? boxGap(g.effBox, m.pointer) : 1e9
+}
+
+const undrawn = <M, A>(leaf: Leaf<M, A>): boolean => !isDrawn(leaf) && !isBad(leaf)
+
+/**
+ * The model a leaf's render draws, checked first (again, once its model was let go); undefined where it fails, or
+ * where the check found it the start's own state, which is drawn already.
+ */
+export const nextModel = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): M | undefined => {
+  const st = leaf.status
+  switch (st._tag) {
+    case "Bad":
+      return undefined
+    case "Checked":
+      return st.next
+    case "Drawn": {
+      if (st.next !== undefined) return st.next
+      if (leaf.same) return m.model
+      const r = m.check(m.model, leaf.choice.action)
+      leaf.status = r === undefined ? { _tag: "Bad" } : { _tag: "Drawn", scene: st.scene, next: r.next }
+      return r?.next
+    }
+    case "Pending":
+      return checked(m, leaf) && leaf.status._tag === "Checked" ? leaf.status.next : undefined
+    default:
+      return st satisfies never
+  }
+}
+
+/** Whether a job is the one running: the same leaf, the same vary at the same numbers, the same blend. */
+const sameJob = <M, A>(a: Job<M, A>, b: Job<M, A> | undefined): boolean => {
+  if (b === undefined) return false
+  switch (a._tag) {
+    case "Leaf":
+      return b._tag === "Leaf" && a.leaf === b.leaf
+    case "Vary":
+      return b._tag === "Vary" && a.vary === b.vary && a.params === b.params
+    case "Blend":
+      return b._tag === "Blend" && a.blend === b.blend && a.choice === b.choice
+    default:
+      return a satisfies never
+  }
+}
+
+const open = <M, A>(leaf: Leaf<M, A>, running: Job<M, A> | undefined): boolean =>
+  undrawn(leaf) && !(running?._tag === "Leaf" && running.leaf === leaf)
+
+/**
+ * The nearest leaf undrawn and not running, by the press's spatial index over the targets known then; past those, the
+ * leaves with no target known, in the spec's order.
+ */
+const nearest = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Leaf<M, A> | undefined => {
+  const keep = (key: string) => {
+    const leaf = m.leaves.get(key)
+    return leaf !== undefined && open(leaf, running)
+  }
+  const [key] = Scene.index(m.targets).kNearest(m.pointer, 1, keep)
+  const indexed = key === undefined ? undefined : m.leaves.get(key)
+  return indexed ?? Option.getOrUndefined(Array.findFirst(m.list, (l) => open(l, running)))
+}
+
+/** A job of the shown state's, a vary's newest numbers, a blend's members and then its join, in that order. */
+const urgent = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job<M, A> | undefined => {
+  // The shown state's render, also where its scene was let go past `keep`.
+  const shown = activeLeaf(m.shown.active)
+  const runs = running?._tag === "Leaf" && running.leaf === shown
+  if (shown !== undefined && !isBad(shown) && leafScene(shown) === undefined && !runs) {
+    return { _tag: "Leaf", leaf: shown }
+  }
+  for (const vary of m.varies.values()) {
+    const job: Job<M, A> | undefined = vary.wanted === undefined
+      ? undefined
+      : { _tag: "Vary", vary, params: vary.wanted }
+    if (job !== undefined && !sameJob(job, running)) return job
+  }
+  const member = Array.findFirst(m.list, (l) => l.blended && open(l, running))
+  if (Option.isSome(member)) return { _tag: "Leaf", leaf: member.value }
+  for (const blend of m.blends.values()) {
+    const job: Job<M, A> | undefined = blend.wanted === undefined
+      ? undefined
+      : { _tag: "Blend", blend, choice: blend.wanted }
+    if (job !== undefined && !sameJob(job, running)) return job
+  }
+  return undefined
+}
+
+/**
+ * The next render, other than the one running. Checks each leaf it considers first: one the target refuses is out,
+ * and one that is the start's own state is drawn already, as the start.
+ */
+export const next = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job<M, A> | undefined => {
+  for (;;) {
+    const job = urgent(m, running)
+    if (job !== undefined && job._tag !== "Leaf") return job
+    const leaf = job?.leaf ?? nearest(m, running)
+    if (leaf === undefined) return undefined
+    if (nextModel(m, leaf) !== undefined && leafScene(leaf) === undefined) return { _tag: "Leaf", leaf }
+  }
+}
+
+/** A blend's render landed: it is shown from now on, till a newer one lands. */
+export const landBlend = <A>(b: BlendMemory<A>, choice: Choice<A>, scene: Scene.Scene | undefined): void => {
+  if (b.wanted === choice) b.wanted = undefined
+  if (scene !== undefined) b.scene = scene
+}
+
+/** A switch, a chain and a blend by a join go on from a state's model, once it is drawn; any other lets it go. */
+const keepsModel = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean =>
+  leaf.follow !== undefined || m.chains || leaf.blended
+
+/**
+ * A leaf's render landed (undefined: it failed, so the state is refused): its target is read from the scene. Nothing
+ * the match uses moves until the pointer does: a guessed target glides from its guess, an unguessed one enters owing
+ * the admission, and a blend's weight fades in. Scenes are kept for the nearest `keep` states only.
+ */
+export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene | undefined): void => {
+  if (scene === undefined) return void (leaf.status = { _tag: "Bad" })
+  const st = leaf.status
+  const prevNext = st._tag === "Checked" || st._tag === "Drawn" ? st.next : undefined
+  leaf.status = { _tag: "Drawn", scene, next: keepsModel(m, leaf) ? prevNext : undefined }
+  const g = leaf.geom
+  if (g._tag === "Zone") {
+    if (g.zoneIn === "state") {
+      g.box = boxOf(mainMark(scene, g.zone))
+      if (g.effBox === undefined && g.box !== undefined) [g.effBox, leaf.penalty] = [g.box, m.feel.admit]
+    }
+  } else {
+    g.target = grabIn(scene, leaf.part, m.grab)
+    if (g.eff === undefined && g.target !== undefined) [g.eff, leaf.penalty] = [g.target, m.feel.admit]
+  }
+  adopt(m, leaf)
+  const shown = activeLeaf(m.shown.active)
+  let [held, farD] = [0, -1]
+  let far: Leaf<M, A> | undefined
+  for (const l of m.list) {
+    if (leafScene(l) === undefined || l.same) continue
+    held++
+    const d = l === shown ? -1 : distance(m, l)
+    if (d > farD) [farD, far] = [d, l]
+  }
+  if (held > m.keep && far?.status._tag === "Drawn") {
+    far.status = { _tag: "Drawn", scene: undefined, next: far.status.next }
+  }
+}
+
+const nextMissingProbe = <A>(v: VaryMemory<A>): Params | undefined => {
+  for (let i = 0; i < v.slope.length; i++) {
+    if (v.slope[i] !== undefined) continue
+    const candidate = reading(v.node, i, v.probed[i] ?? 0)
+    if (candidate !== undefined) return candidate
+  }
+  return undefined
+}
+
+const markProbe = <A>(v: VaryMemory<A>, probe: number, delta: number, slope?: Point): void => {
+  v.probed[probe] = (v.probed[probe] ?? 0) | (delta > 0 ? 1 : 2)
+  if (slope !== undefined) v.slope[probe] = slope
+  v.wanted = nextMissingProbe(v)
+}
+
+/** A vary's render landed: the offset (or, with no guess, the slope) the next solves correct by. */
+export const landVary = <M, A>(
+  m: Memory<M, A>,
+  v: VaryMemory<A>,
+  params: Params,
+  scene: Scene.Scene | undefined
+): void => {
+  if (v.wanted === params) v.wanted = undefined
+  const a = v.anchor
+  const dq = a === undefined ? undefined : Array.map(a.params, (x, i) => (params[i] ?? 0) - x)
+  // A probe's render: the one number that moved since the anchor, while its slope is unknown.
+  const probe = dq === undefined ? Option.none<number>() : Option.filter(
+    Array.findFirstIndex(dq, (d) => d !== 0),
+    (k) => v.slope[k] === undefined && Array.every(dq, (d, i) => i === k || d === 0)
+  )
+  if (scene === undefined) {
+    if (v.node.guess === undefined && Option.isSome(probe)) markProbe(v, probe.value, dq?.[probe.value] ?? 0)
+    return
+  }
+  ;[v.scene, v.sceneParams] = [scene, params]
+  const g = v.grab = grabIn(scene, partAfter(m, m.part, v.node.state(params)), m.grab)
+  if (g === undefined) return
+  if (v.node.guess !== undefined) {
+    const at = v.node.guess(params)
+    v.offset = { x: g.x - at.x, y: g.y - at.y }
+    return
+  }
+  if (a === undefined || dq === undefined) return
+  if (Option.isSome(probe)) {
+    const d = dq[probe.value] ?? 1
+    return markProbe(v, probe.value, d, { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d })
+  }
+  const [p, dd] = [predict(v, params), Number.sumAll(Array.map(dq, (d) => d * d))]
+  if (p !== undefined && dd > 0) {
+    v.slope = Array.map(v.slope, (s, i) => ({
+      x: (s?.x ?? 0) + ((g.x - p.x) * (dq[i] ?? 0)) / dd,
+      y: (s?.y ?? 0) + ((g.y - p.y) * (dq[i] ?? 0)) / dd
+    }))
+  }
+  v.anchor = { params, grab: g }
+}
+
+/** A start the drag went on from: its state, and the action from the press to it and its keys. */
+export interface Frame<M, A> {
+  readonly model: M
+  readonly before: A | undefined
+  readonly beforeKeys: ReadonlyArray<string>
+}
+
+/** Two actions in turn, where the target says nothing of chaining them: the later. */
+const later = <A>(_before: A, after: A): A => after
+
+/**
+ * When the shown state is a switch (or the spec chains) and its render has landed, the drag goes on from it: a new
+ * memory whose start is that state, matched at once, so what is shown stays the same state and nothing jumps, and
+ * the spec it goes on with (the switch's `follow`, or the target's own for a chain). A switch back to a start the
+ * drag went through pops the stack to it, so A → B → A is A again, with A's actions.
+ */
+export const switched = <M, A>(
+  m: Memory<M, A>,
+  stack: ReadonlyArray<Frame<M, A>>,
+  respec: (model: M, scene: Scene.Scene, part: string) => Spec<M, A>,
+  keys: Keys<A>
+):
+  | { readonly memory: Memory<M, A>; readonly stack: ReadonlyArray<Frame<M, A>>; readonly spec: Spec<M, A> }
+  | undefined =>
+{
+  if (m.shown.active._tag !== "Leaf") return undefined
+  const leaf = m.shown.active.leaf
+  if (leaf.same || leaf.status._tag !== "Drawn" || leaf.status.scene === undefined || leaf.status.next === undefined) {
+    return undefined
+  }
+  const { next: model, scene } = leaf.status
+  const spec = leaf.follow !== undefined
+    ? make(leaf.follow(model))
+    : m.shown.chaining
+    ? respec(model, scene, leaf.part)
+    : undefined
+  if (spec === undefined) return undefined
+  const here: Frame<M, A> = { model: m.model, before: m.before, beforeKeys: m.beforeKeys }
+  const frames = [...stack, here]
+  const back = Array.findFirstIndex(frames, (f) => Equal.equals(f.model, model))
+  const frame = Option.match(back, {
+    onNone: () => ({
+      before: m.before === undefined ? leaf.choice.action : (m.chain ?? later)(m.before, leaf.choice.action),
+      beforeKeys: [...m.beforeKeys, leaf.key],
+      stack: frames
+    }),
+    onSome: (i) => ({ before: frames[i]?.before, beforeKeys: frames[i]?.beforeKeys ?? [], stack: frames.slice(0, i) })
+  })
+  const memory = press({
+    model,
+    scene,
+    part: leaf.part,
+    at: m.pointer,
+    t: m.t,
+    root: resolve(nodeOf(spec), keys),
+    check: m.check,
+    keep: m.keep,
+    grab: m.grab,
+    feel: m.feel,
+    solver: m.solver,
+    kernel: m.kernel,
+    before: frame.before,
+    beforeKeys: frame.beforeKeys,
+    chain: m.chain,
+    heldAfter: m.heldAfter,
+    decide: true
+  })
+  memory.anchor = m.anchor
+  return { memory, stack: frame.stack, spec }
+}

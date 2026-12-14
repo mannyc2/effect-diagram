@@ -1,0 +1,165 @@
+/**
+ * A press: a drag's memory built from its keyed spec, one leaf per discrete state with its guess, one memory per
+ * `vary`, nothing drawn and nothing checked (O(states)). A press shows the start till the pointer moves; a switch's or
+ * a rebase's new start is matched at once, at the pointer. Plain.
+ */
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import type { Choice, Grab } from "./dragTypes.ts"
+import type { Kernel } from "./kernel.ts"
+import { decide } from "./match.ts"
+import {
+  boxOf,
+  type Check,
+  emptyShown,
+  type FeelPx,
+  grabIn,
+  isFinitePoint,
+  type Leaf,
+  type LeafTarget,
+  mainMark,
+  type Memory,
+  type VaryMemory,
+  varyOf
+} from "./memory.ts"
+import type { Keyed, WrittenNode } from "./nodes.ts"
+import type { VarySolverShape } from "./services.ts"
+
+type Point = Scene.Point
+
+export interface PressOptions<M, A> {
+  readonly model: M
+  readonly scene: Scene.Scene
+  readonly part: string
+  /** The pointer, in the scene's space. */
+  readonly at: Point
+  readonly t: number
+  readonly root: Keyed<M, A>
+  readonly check: Check<M, A>
+  readonly keep: number
+  readonly grab: Grab
+  readonly feel: FeelPx
+  readonly solver: VarySolverShape
+  readonly kernel: Kernel
+  readonly before?: A | undefined
+  readonly beforeKeys?: ReadonlyArray<string> | undefined
+  readonly chain?: ((before: A, after: A) => A) | undefined
+  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
+  /** Match at once: a switch's or a rebase's new start. A press shows the start till the pointer moves. */
+  readonly decide: boolean
+}
+
+/** Where the undrawn leaves' targets are known at the press, as marks a spatial index reads (`Scene.index`). */
+const targetsOf = <M, A>(list: ReadonlyArray<Leaf<M, A>>): Scene.Scene => ({
+  ...Scene.empty(0, 0),
+  marks: Array.flatMap(list, (leaf): ReadonlyArray<Scene.Mark> => {
+    const g = leaf.geom
+    const box = g._tag === "Point"
+      ? g.eff === undefined ? undefined : { x: g.eff.x, y: g.eff.y, width: 0, height: 0 }
+      : g.effBox
+    return box === undefined ? [] : [{ _tag: "Rect", id: leaf.key, role: "node", ...box }]
+  })
+})
+
+/** Builds a drag's memory from its keyed spec. Plain, O(states). */
+export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
+  const { model, scene, part } = o
+  const start = grabIn(scene, part, o.grab)
+  const at = isFinitePoint(o.at) ? o.at : (start ?? { x: 0, y: 0 })
+  const leaves = new Map<string, Leaf<M, A>>()
+  const varies = new Map<string, VaryMemory<A>>()
+  let chains = false
+  const addLeaf = (choice: Choice<A>, geom: LeafTarget, blended: boolean, follow?: (model: M) => WrittenNode<M, A>) =>
+    void leaves.set(choice.key, {
+      key: choice.key,
+      choice,
+      geom,
+      follow,
+      part: o.heldAfter === undefined ? part : o.heldAfter(part, choice.action, o.grab),
+      same: false,
+      penalty: 0,
+      fade: 0,
+      blended,
+      status: { _tag: "Pending" }
+    })
+  const walk = (s: Keyed<M, A>, blended: boolean): void => {
+    switch (s._tag) {
+      case "Fixed":
+      case "Switch": {
+        const known = leaves.get(s.state.key)
+        if (known !== undefined) return void (known.blended ||= blended)
+        const eff = s._tag === "Fixed" ? s.guess : undefined
+        return addLeaf(
+          s.state,
+          { _tag: "Point", target: undefined, eff },
+          blended,
+          s._tag === "Switch" ? s.follow : undefined
+        )
+      }
+      case "DropTarget": {
+        if (leaves.has(s.state.key)) return
+        const box = boxOf(mainMark(scene, s.zone))
+        const geom = {
+          _tag: "Zone",
+          zone: s.zone,
+          zoneIn: s.in,
+          startBox: box,
+          box: s.in === "start" ? box : undefined,
+          effBox: box
+        } as const
+        return addLeaf(s.state, geom, false)
+      }
+      case "Vary":
+        return void varies.set(s.id, varyOf(s, start))
+      case "Closest":
+      case "Custom":
+        return Array.forEach(s.nodes, (c) => walk(c, blended))
+      case "Between":
+        return Array.forEach(s.nodes, (c) => walk(c, true))
+      case "WhenFar":
+        walk(s.node, blended)
+        return walk(s.background, blended)
+      case "Chaining":
+        chains = true
+        return walk(s.node, blended)
+      case "Floating":
+      case "OnDrop":
+      case "During":
+      case "Transition":
+        return walk(s.node, blended)
+      default:
+        return s satisfies never
+    }
+  }
+  walk(o.root, false)
+  const list = [...leaves.values()]
+  const memory: Memory<M, A> = {
+    model,
+    scene,
+    part,
+    grab: o.grab,
+    root: o.root,
+    leaves,
+    list,
+    varies,
+    winners: new Map(),
+    blends: new Map(),
+    check: o.check,
+    keep: o.keep,
+    chains,
+    before: o.before,
+    beforeKeys: o.beforeKeys ?? [],
+    chain: o.chain,
+    heldAfter: o.heldAfter,
+    feel: o.feel,
+    solver: o.solver,
+    kernel: o.kernel,
+    targets: targetsOf(list),
+    pointer: at,
+    anchor: at,
+    t: o.t,
+    shown: emptyShown()
+  }
+  if (o.decide) memory.shown = decide(memory, at, { commit: true, hold: false })
+  return memory
+}

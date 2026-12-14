@@ -1,265 +1,430 @@
 /**
- * The drag algebra over any state `S` and the action `A` a drop commits (contract C2, frozen in M1:
- * `packages/effect-diagram/test/contracts/drag.ts`, held by `test/types/drag-board.type.test.ts`; specs/04 §3.1,
- * specs/curation/04 §3.1). Where this module and the contract differ, the contract wins.
+ * The drag algebra over any state `S` and the action `A` a drop commits (contract C2: `packages/effect-diagram/test/
+ * contracts/drag.ts`, held by `test/types/drag-contract.type.test.ts`; specs/04 §3.1, specs/curation/04 §3.1), after
+ * Dragology (Horowitz, Blinn and Heer). A spec (`Spec<S, A>`) says which actions a drag of a state reaches and how the
+ * pointer is matched to them:
  *
- * M2 builds this module (specs/FINISH.md). Until it lands, it holds the contract's types and nothing that runs: the
- * values (`target`, the constructors, the modifiers, `start`, `Feel`, `VarySolver` and its layers, `reach`, ...) come
- * with the single-owner actor. The v1 drag stands aside at `DragV1` until its consumers move here.
+ * - primitives: `state` and `fixed` (one action), `vary` (a continuous family the pointer solves for), `dropTarget`
+ *   (one action while the pointer is inside a mark);
+ * - combinators: `closest`, `between`, `whenFar`, `switchToStateAndFollow`, and `custom`, an operator of one's own;
+ * - modifiers: `withFloating`, `withSnapRadius`, `onDrop`, `onDropModel`, `during`, `withChaining`,
+ *   `withDropTransition`, `withBranchTransition`.
  *
- * Imports Layer 0 (`scene`) and Layer 2 (`morph`) only: no `Part`, `Patch`, `Layout`, `Text` or `Motion` (PAT-19).
+ * Distance is read from rendered states, as in the paper: an action's target is where the grabbed point sits when the
+ * state it makes is drawn. What a drag drags is a `Target<S, A, R, E>`: how an action applies to a state, how a state
+ * draws, and which spec a press drags (`target` makes one where a drag's actions are its states).
+ *
+ * A session (`start`) is a single-owner actor: one fiber owns the kernel's memory; moves reach it through a sliding
+ * queue (the latest wins), commands (`drop`, `cancel`, `rebase`) through a bounded one taken first each turn. The
+ * renders run behind the pointer, nearest first, each on a fiber of its own that posts its result to the actor, and
+ * the pointer pays for every change: a target read from a render glides from its guess at most a third of `admitPx` a
+ * sample, and under hand tremor (`jitterPx`) by time instead (`admitMs`), never changing the match. The feel's
+ * distances are screen px, divided by the camera's zoom (`StartOptions.camera`), so a drag feels the same at every
+ * zoom. Previews are stamped with the sample they answer, the epoch and the match's id.
+ *
+ * Imports `scene` and `morph`, and `motion` for the clock helpers' `Script.Unreachable` until M6 (specs/FINISH.md):
+ * no `Part`, `Patch`, `Layout` or `Text` (PAT-19). The v1 drag stands aside at `DragV1` until its consumers move here.
  *
  * @since 1.0.0
  */
-import type * as Camera from "@effect-diagram/scene/Camera"
+import type * as Transition from "@effect-diagram/morph/Transition"
+import type * as Script from "@effect-diagram/motion/Script"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type * as Units from "@effect-diagram/scene/Units"
-import type * as Effect from "effect/Effect"
-import type * as Inspectable from "effect/Inspectable"
-import type * as Option from "effect/Option"
-import type * as Pipeable from "effect/Pipeable"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as Option from "effect/Option"
+import type * as Scope from "effect/Scope"
 import type * as Stream from "effect/Stream"
-import type * as Types from "effect/Types"
+import * as Clock from "./internal/drag/clock.ts"
+import type {
+  CustomView,
+  Gaps,
+  Grab,
+  PointerSample,
+  Preview,
+  Session,
+  Spec,
+  StartOptions,
+  Target,
+  VaryOptions,
+  Words,
+  Written
+} from "./internal/drag/dragTypes.ts"
+import * as Engine from "./internal/drag/engine.ts"
+import * as Memory from "./internal/drag/memory.ts"
+import * as Nodes from "./internal/drag/nodes.ts"
 
-// ── Specs ─────────────────────────────────────────────────────────────────────
+export { SpecTypeId, tolerance } from "./internal/drag/dragTypes.ts"
+export type {
+  CustomView,
+  FeelConfig,
+  Gaps,
+  Grab,
+  Held,
+  PointerSample,
+  Press,
+  Preview,
+  Rebased,
+  RebaseDecision,
+  RebaseOptions,
+  Session,
+  Spec,
+  StartOptions,
+  Target,
+  VaryOptions,
+  VaryProblem,
+  Words
+} from "./internal/drag/dragTypes.ts"
+export { Feel, layerCobyla, layerFeel, layerLevenbergMarquardt, VarySolver } from "./internal/drag/services.ts"
 
-/** The brand a drag spec carries. */
-export const SpecTypeId = "~effect-diagram/drag/Spec" as const
-/** The brand a drag spec carries. */
-export type SpecTypeId = typeof SpecTypeId
+const node = <S, A>(spec: Spec<S, A>): Nodes.WrittenNode<S, A> => Nodes.nodeOf(spec)
 
-/**
- * A drag's states over a state `S`, the action `A` a drop commits, and how the pointer is matched to them. Plain data;
- * pipe it through the modifiers. Invariant in `S`, so specs over unrelated states never mix (T5, B1); covariant in `A`.
- */
-export interface Spec<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
-  readonly [SpecTypeId]: { readonly _S: Types.Invariant<S>; readonly _A: Types.Covariant<A> }
-}
+const written = <A>(action: A, words?: Words): Written<A> => ({ action, key: words?.key, label: words?.label })
 
-/** The tolerance a constraint is held to, by a `vary`'s solve and by what a spec reaches alike. */
-export const tolerance = 1e-6 as const
-
-// ── Feel, pointer samples and the solver ──────────────────────────────────────
-
-/**
- * The feel's distances in screen px, divided by the camera's zoom every frame, so a drag feels the same at any zoom.
- * Each is a `Units.ScreenPx` (and `admitMs` a `Units.Ms`), so a world length or a frame count does not compile (T2);
- * unstable as `Units` is.
- *
- * @stability unstable
- */
-export interface FeelConfig {
-  /** Displacement that pays a landed render in (64): a third of it at most per sample, so a flick never pops. */
-  readonly admitPx: Units.ScreenPx
-  /** How much nearer another state must be before the shown one gives way (8). */
-  readonly stickinessPx: Units.ScreenPx
-  /** How far from every state a generated drag's background takes over (48). */
-  readonly farPx: Units.ScreenPx
-  /** Under this, a move is hand tremor: admission goes by time instead (2). */
-  readonly jitterPx: Units.ScreenPx
-  /** The time admission takes while the pointer stays within `jitterPx` (120). */
-  readonly admitMs: Units.Ms
-}
-
-/**
- * A pointer sample, `at` in screen px as the host reports it; `StartOptions.camera` takes it into the scene. `t` and
- * `seq` are required (B3), so a velocity never divides by a zero `dt` under the TestClock and a preview names the
- * sample it answers (`Preview.pointerSeq`).
- */
-export interface PointerSample {
-  readonly at: Scene.Point
-  /** Monotonic ms. */
-  readonly t: number
-  /** Monotonic; echoed as `Preview.pointerSeq`. */
-  readonly seq: number
-  /** The samples the host merged into this one (`getCoalescedEvents`): they feed the velocity, not the match. */
-  readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
-}
-
-/**
- * A `vary`'s solve: its numbers, `scale` screen px per unit each, the grabbed point's miss in px at some numbers, and
- * constraints, each met where it is at most `tolerance`. Plain, not Effects: the solve runs inside the actor's kernel
- * step, many residuals a move.
- */
-export interface VaryProblem {
-  readonly params: ReadonlyArray<number>
-  readonly scale: ReadonlyArray<number>
-  readonly residual: (params: ReadonlyArray<number>) => readonly [number, number]
-  readonly constraints: ReadonlyArray<(params: ReadonlyArray<number>) => number>
-}
+/** Whether a value is a drag spec: it carries the spec brand (`SpecTypeId`). Total: any value may be asked. */
+export const isSpec: (u: unknown) => u is Spec<unknown, unknown> = Nodes.isSpec
 
 // ── Targets ───────────────────────────────────────────────────────────────────
 
-/** Where a press fell on a part: `(u, v)` across and down its main mark's box, 0 to 1, or a line's end. */
-export type Grab =
-  | { readonly _tag: "Body"; readonly u: number; readonly v: number }
-  | { readonly _tag: "End"; readonly end: "from" | "to" }
+/**
+ * A target whose actions are its states, from how a state draws and which spec a press drags: `apply` takes the next
+ * state as it is unless given. `render` may answer a scene outright or an Effect.
+ */
+export const target = <S, R = never, E = never>(options: {
+  readonly render: (state: S, from: Scene.Scene) => Scene.Scene | Effect.Effect<Scene.Scene, E, R>
+  readonly specAt: (state: S, scene: Scene.Scene, part: string, at: Scene.Point) => Spec<S, S>
+  readonly apply?: ((state: S, action: S) => Option.Option<S>) | undefined
+  readonly keyOf?: ((action: S) => string) | undefined
+  readonly labelOf?: ((action: S) => string) | undefined
+}): Target<S, S, R, E> => ({
+  apply: options.apply ?? ((_, next) => Option.some(next)),
+  render: (s, from) => {
+    const r = options.render(s, from)
+    return Effect.isEffect(r) ? r : Effect.succeed(r)
+  },
+  specAt: options.specAt,
+  keyOf: options.keyOf,
+  labelOf: options.labelOf
+})
 
-/** Where a part was pressed: the point, in the scene's space, and where that fell on its main mark. */
-export interface Press {
-  readonly at: Scene.Point
-  readonly grab: Grab
-}
+// ── Constructors ──────────────────────────────────────────────────────────────
+
+/** One next state, the action being the state itself: `fixed` where a drag's actions are its states. */
+export const state = <S>(next: S, options?: Words & { readonly guess?: Scene.Point | undefined }): Spec<S, S> =>
+  fixed<S, S>(next, options)
 
 /**
- * What a drag drags: how a state takes an action (`None` where it refuses it, so the drag never shows it), how a state
- * is drawn (a `Scene`, from the scene the drag starts on; a failure refuses that state), and the spec a press on a part
- * drags. `chain` composes two actions from the start; `hasEnds` and `heldAfter` let an end drag be read off a render.
+ * One action: its target is where the grabbed point sits when the state it makes is drawn; `guess`, where it is
+ * expected till then.
  */
-export interface Target<S, A = S, R = never, E = never> {
-  readonly apply: (state: S, action: A) => Option.Option<S>
-  readonly render: (state: S, from: Scene.Scene) => Effect.Effect<Scene.Scene, E, R>
-  /** The spec a press at `at` (in the scene's space) on the part keyed `part` drags, from `state` drawn as `scene`. */
-  readonly specAt: (state: S, scene: Scene.Scene, part: string, at: Scene.Point) => Spec<S, A>
-  /** An action's key: one state per key. Absent, the key a spec gave it (`state`'s `key`), else its place. */
-  readonly keyOf?: ((action: A) => string) | undefined
-  /** An action in words, for screen readers, the keyboard and agents. */
-  readonly labelOf?: ((action: A) => string) | undefined
-  /** Two actions in turn as one, from the start. Absent, the later, which is right where an action is a state. */
-  readonly chain?: ((before: A, after: A) => A) | undefined
-  /** Whether the part keyed `part` is grabbed by its ends (a line). Absent, no part is. */
-  readonly hasEnds?: ((part: string) => boolean) | undefined
-  /** The held part's key once `action` is drawn. Absent, it keeps its key. */
-  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
+export const fixed = <S, A>(action: A, options?: Words & { readonly guess?: Scene.Point | undefined }): Spec<S, A> =>
+  Nodes.make({ _tag: "Fixed", state: written(action, options), guess: options?.guess })
+
+/**
+ * A continuous family of actions, one for each value of some numbers: the numbers that put the grabbed point under the
+ * pointer, within `constraints` (each met where it is at most `tolerance`), by the `VarySolver` on `guess`, corrected
+ * by the last landed render; with no `guess`, on the slope read off landed renders, each number first nudged by its
+ * step. With no constraint the target's `apply` stands in: a solution it refuses keeps the numbers before it. Its
+ * match id is its own, never its numbers.
+ */
+export const vary = <S, A = S>(options: VaryOptions<A>): Spec<S, A> => {
+  const { action, constraints } = options
+  return Nodes.make({
+    _tag: "Vary",
+    id: "",
+    params: options.params,
+    state: (q) => ({ action: action(q) }),
+    constraint: constraints === undefined || constraints.length === 0
+      ? undefined
+      : (q) => Array.map(constraints, (c) => c(q)),
+    guess: options.guess,
+    step: options.step,
+    scale: options.scale
+  })
 }
 
-// ── Constructors' options ─────────────────────────────────────────────────────
+/** One action while the pointer is inside `zone` as its state draws it, or as the scene on screen does (`start`). */
+export const dropTarget = <S, A = S>(
+  zone: string,
+  action: A,
+  options?: Words & { readonly in?: "state" | "start" | undefined }
+): Spec<S, A> => Nodes.make({ _tag: "DropTarget", zone, state: written(action, options), in: options?.in ?? "state" })
 
-/** The words a state goes by, where the target's own (`keyOf`, `labelOf`) would not do. */
-export interface Words {
-  readonly key?: string | undefined
-  readonly label?: string | undefined
-}
+/**
+ * The spec whose target is nearest; the one shown keeps winning until another is `stickiness` screen px nearer (the
+ * feel's `stickinessPx` unless given), and outright while it is within `lockPast` screen px of the pointer (0: never).
+ */
+export const closest = <S, A>(
+  specs: ReadonlyArray<Spec<S, A>>,
+  options?: { readonly stickiness?: number | undefined; readonly lockPast?: number | undefined }
+): Spec<S, A> =>
+  Nodes.make({
+    _tag: "Closest",
+    nodes: Array.map(specs, node),
+    stickiness: options?.stickiness,
+    lockPast: options?.lockPast
+  })
 
-/** A `vary`'s numbers, the action they make, and how they are solved and nudged. */
-export interface VaryOptions<A> {
-  readonly params: ReadonlyArray<number>
-  readonly action: (params: ReadonlyArray<number>) => A
-  /** Screen px per unit per number; absent, read off the first renders. */
-  readonly scale?: ReadonlyArray<number> | undefined
-  readonly constraints?: ReadonlyArray<(params: ReadonlyArray<number>) => number> | undefined
-  /** The grabbed point for some numbers, when it is known without drawing. */
-  readonly guess?: ((params: ReadonlyArray<number>) => Scene.Point) | undefined
-  /** The keyboard's nudge per number (8; 40 with Shift). */
-  readonly step?: ReadonlyArray<number> | undefined
-}
+/**
+ * A blend of states. Inside the hull of their targets, the pointer's barycentric weights in the Delaunay triangle it
+ * falls in (two states: along their segment), so the blend equals each state exactly at its target; outside, the
+ * pointer projected onto the hull, so at most two states weigh. A `vary` among them is solved for the pointer first and
+ * weighs at its solution's point. `sharpness` (2) is the inverse-distance power used where a zone is among them. With
+ * a `join` the states are mixed by it and that state drawn, and a drop lands on it; else the states' marks are mixed
+ * (`Morph.blend`) and a drop lands on the heaviest. Its match id is its own, never its weights.
+ */
+export const between = <S, A>(
+  specs: ReadonlyArray<Spec<S, A>>,
+  options?: {
+    readonly interpolation?: "delaunay" | "natural-neighbor" | undefined
+    readonly sharpness?: number | undefined
+    readonly outside?: "project" | "nearest-edge" | undefined
+    readonly join?: ((from: S, weighted: ReadonlyArray<readonly [S, number]>) => A) | undefined
+  }
+): Spec<S, A> =>
+  Nodes.make({
+    _tag: "Between",
+    id: "",
+    nodes: Array.map(specs, node),
+    sharpness: options?.sharpness ?? 2,
+    join: options?.join
+  })
 
-/** What a custom operator sees on each move. */
-export interface CustomView {
-  /** The pointer, in the scene's space. */
-  readonly pointer: Scene.Point
-  /** Each child's distance from the pointer in screen px; `Infinity` for one with no target yet. */
-  readonly distancesPx: ReadonlyArray<number>
-  /** The child shown before this move. */
-  readonly shown: Option.Option<number>
-}
+/** When the drag reaches `action` it goes on from there: the start becomes its state and the spec `follow(state)`. */
+export const switchToStateAndFollow = <S, A>(
+  action: A,
+  follow: (state: S) => Spec<S, A>,
+  options?: Words
+): Spec<S, A> => Nodes.make({ _tag: "Switch", state: written(action, options), follow: (s: S) => node(follow(s)) })
 
-/** Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`. */
-export interface Gaps {
-  readonly gapIn: number
-  readonly gapOut: number
-}
+/**
+ * An operator of one's own: it picks one of `specs` by what it sees on each move (`CustomView`: the pointer, each
+ * child's distance in screen px, the child shown), or none. Checked under the same feel laws as the built-in ones.
+ */
+export const custom = <S, A>(operator: {
+  readonly name: string
+  readonly specs: ReadonlyArray<Spec<S, A>>
+  readonly choose: (view: CustomView) => Option.Option<number>
+}): Spec<S, A> =>
+  Nodes.make({ _tag: "Custom", name: operator.name, nodes: Array.map(operator.specs, node), choose: operator.choose })
+
+// ── Combinators and modifiers ─────────────────────────────────────────────────
+
+/**
+ * `background` while the pointer is far from the spec's nearest target: on past `gapOut` screen px, off again inside
+ * `gapIn` (hysteresis, so a pointer on the boundary never chatters).
+ */
+export const whenFar: {
+  <S, A>(background: Spec<S, A>, options: Gaps): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, background: Spec<S, A>, options: Gaps): Spec<S, A>
+} = /*#__PURE__*/ dual(
+  3,
+  <S, A>(self: Spec<S, A>, background: Spec<S, A>, options: Gaps): Spec<S, A> =>
+    Nodes.make({
+      _tag: "WhenFar",
+      node: node(self),
+      background: node(background),
+      gapIn: Math.min(options.gapIn, options.gapOut),
+      gapOut: Math.max(options.gapIn, options.gapOut)
+    })
+)
+
+/**
+ * Each `fixed` action the drag reaches becomes the start (`switchToStateAndFollow` on each), with the target's spec
+ * there; the actions so far are composed by `Target.chain` (absent, the later stands), and a return to a start the
+ * drag went through is that start again.
+ */
+export const withChaining = <S, A>(self: Spec<S, A>): Spec<S, A> => Nodes.make({ _tag: "Chaining", node: node(self) })
+
+/** The grabbed part drawn at the pointer over the state behind it, so it never leaves the pointer. */
+export const withFloating = <S, A>(self: Spec<S, A>): Spec<S, A> => Nodes.make({ _tag: "Floating", node: node(self) })
+
+/** Within `radiusPx` screen px of the winning state's target, a floating part snaps to its place in that state. */
+export const withSnapRadius: {
+  (radiusPx: number): <S, A>(self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A>
+} = /*#__PURE__*/ dual(2, <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A> => {
+  const s = node(self)
+  return Nodes.make(s._tag === "Floating" ? { ...s, snap: radiusPx } : { _tag: "Floating", node: s, snap: radiusPx })
+})
+
+/** Maps the action a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. */
+export const onDrop: {
+  <S, A>(f: (action: A, state: S) => A): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A>
+} = /*#__PURE__*/ dual(
+  2,
+  <S, A>(self: Spec<S, A>, f: (action: A, state: S) => A): Spec<S, A> =>
+    Nodes.make<S, A>({ _tag: "OnDrop", node: node(self), f: (w, s) => ({ action: f(w.action, s) }) })
+)
+
+/** Maps the state a drop makes, from the state the drag started on, where a drag's actions are its states. */
+export const onDropModel: {
+  <S>(f: (next: S, prev: S) => S): (self: Spec<S, S>) => Spec<S, S>
+  <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S>
+} = /*#__PURE__*/ dual(2, <S>(self: Spec<S, S>, f: (next: S, prev: S) => S): Spec<S, S> => onDrop(self, f))
+
+/** Maps what the drag shows (a highlighted target, a measuring line), never what a drop does. */
+export const during: {
+  <S, A>(f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): Spec<S, A>
+} = /*#__PURE__*/ dual(
+  2,
+  <S, A>(self: Spec<S, A>, f: (scene: Scene.Scene, preview: Preview<A>) => Scene.Scene): Spec<S, A> =>
+    Nodes.make<S, A>({ _tag: "During", node: node(self), f })
+)
+
+const transition = (which: "drop" | "branch") =>
+  dual(
+    2,
+    <S, A>(self: Spec<S, A>, options: Transition.TransitionOptions): Spec<S, A> =>
+      Nodes.make({ _tag: "Transition", node: node(self), which, options })
+  )
+
+/** How the drop plays (`Transition.between`'s options); the states are unchanged. */
+export const withDropTransition: {
+  (options: Transition.TransitionOptions): <S, A>(self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, options: Transition.TransitionOptions): Spec<S, A>
+} = /*#__PURE__*/ transition("drop")
+
+/** How each change of state plays while the drag lasts (`Transition.between`'s options); the states are unchanged. */
+export const withBranchTransition: {
+  (options: Transition.TransitionOptions): <S, A>(self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, options: Transition.TransitionOptions): Spec<S, A>
+} = /*#__PURE__*/ transition("branch")
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
 
 /**
- * What a drag shows on one frame, stamped with the sample it answers, the spec's epoch (a switch or a rebase starts
- * one) and the shown state's key; `choice` is an `Option` (B6).
+ * Starts a drag of `part`, pressed at the sample, on the target's spec for that press (or `spec`, built already). The
+ * first preview shows the start; the renders run behind the pointer, nearest first, until every state is drawn or the
+ * drag ends. Asks for nothing but a scope and what the target's renders ask for; nothing at the start can fail.
  */
-export interface Preview<A> {
-  readonly pointerSeq: number
-  readonly epoch: number
-  /** The shown state's key, `""` at the start. A vary's is the vary's own, never its numbers. */
-  readonly matchId: string
-  /** What a drop now lands on; `None` at the start, where a drop puts the part back. */
-  readonly choice: Option.Option<A>
-  /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */
-  readonly shown: Option.Option<A>
-  /** The shown state follows the pointer (a `vary`, a `between`'s blend): no branch transition plays for it. */
-  readonly continuous: boolean
-  readonly scene: Scene.Scene
-  /** The pointer in the scene's space. */
-  readonly pointer: Scene.Point
-  /** Screen px per ms: a degree-2 least-squares fit over the last 20 samples or 100 ms, zero after a 40 ms rest. */
-  readonly velocity: Scene.Point
-  readonly drawn: number
-  readonly states: number
-  readonly settled: boolean
-}
+export const start: {
+  <S, A>(
+    options: StartOptions<S, A>
+  ): <R, E>(target: Target<S, A, R, E>) => Effect.Effect<Session<S, A>, never, Scope.Scope | R>
+  <S, A, R, E>(
+    target: Target<S, A, R, E>,
+    options: StartOptions<S, A>
+  ): Effect.Effect<Session<S, A>, never, Scope.Scope | R>
+} = /*#__PURE__*/ dual(
+  2,
+  <S, A, R, E>(target: Target<S, A, R, E>, options: StartOptions<S, A>) => Engine.start(target, options)
+)
+
+// ── Inspection ────────────────────────────────────────────────────────────────
 
 /**
- * A drag's press and how it runs. Samples are in screen px, so the drag takes the camera's whole map into the scene;
- * a host that zooms mid-drag cancels or rebases the drag, which keeps the camera of its press.
+ * Every action a spec reaches, each key once (by `target.keyOf` where given, else each state's own key or place), in
+ * the order the keyboard offers them; a `vary` offers its numbers nudged a step each way. Plain.
  */
-export interface StartOptions<S, A = S> {
-  readonly state: S
-  readonly scene: Scene.Scene
-  /** The part pressed, by its key. */
-  readonly part: string
-  readonly pointer: PointerSample
-  /** The camera the samples are seen through; absent, `Camera.identity`. */
-  readonly camera?: Camera.Camera | undefined
-  /** The spec this press drags, when the caller built it already (`Target.specAt` on the same press). */
-  readonly spec?: Spec<S, A> | undefined
-  /** Scenes kept beside the targets, nearest the pointer first (8). */
-  readonly keep?: number | undefined
+export const reach = <S, A>(spec: Spec<S, A>, target?: Pick<Target<S, A>, "keyOf">): ReadonlyArray<A> => {
+  const keys = target ?? {}
+  return Array.map(Nodes.reach(Nodes.resolve(node(spec), keys), keys), (c) => c.action)
 }
 
-/** What the drag held when an edit landed under it, in its own actions: what `Conflict.decide` reads. */
-export interface Held<A> {
-  /** What a drop would have landed on (the latest preview's `choice`). */
-  readonly shown: Option.Option<A>
-  /** Every action the spec listed, in its order: what a `Rebase` decision's `keep` indexes. */
-  readonly choices: ReadonlyArray<A>
-}
+/** The transitions a spec asks for: the first `withDropTransition` and `withBranchTransition` its tree names. Plain. */
+export const transitions = <S, A>(spec: Spec<S, A>): {
+  readonly drop?: Transition.TransitionOptions | undefined
+  readonly branch?: Transition.TransitionOptions | undefined
+} => Nodes.transitions(node(spec))
 
 /**
- * What to do with a drag in hand when an edit lands (spec 04 §3.2): end it, list its choices again at the pointer, or
- * keep the choices `keep` names, their renders marked stale and drawn again nearest first.
+ * Every part's main mark on a scene, in the scene's order: the mark named as the part, else its first node or series
+ * mark, where it is drawn, as `Scene.hit` sees it. What a drag grabs, and where it reads each state's target. Plain.
  */
-export type RebaseDecision =
-  | { readonly _tag: "Abort" }
-  | { readonly _tag: "Regenerate" }
-  | { readonly _tag: "Rebase"; readonly keep: ReadonlyArray<number> }
+export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark> = Memory.mainMarks
 
-/** How a rebase decides. */
-export interface RebaseOptions<A> {
-  /** The decision, made from what the drag held. Absent, `Regenerate`. Pure: it runs inside the actor's turn. */
-  readonly decide?: ((held: Held<A>) => RebaseDecision) | undefined
-}
+// ── On a clock (not frozen by C2: DESIGN-3's characters) ──────────────────────
 
-/** What a rebase did: what the drag held, the decision taken, and the epoch the drag goes on in. */
-export interface Rebased<A> {
-  readonly held: Held<A>
-  /** `Abort` also where the new scene no longer draws the held part. */
-  readonly decision: RebaseDecision
-  readonly epoch: number
-}
+/**
+ * Where a press at `at` falls on the part keyed `part`: a line's nearer end where `ends` (the target grabs it by its
+ * ends), else that point of its main mark's box, 0 to 1 across and down. Plain.
+ *
+ * @stability unstable
+ */
+export const grabOf = (scene: Scene.Scene, part: string, at: Scene.Point, ends?: boolean): Grab =>
+  Memory.grabOf(scene, part, at, ends === true)
 
-/** A drag in progress: a single-owner actor that lives as long as its scope; `drop` or `cancel` end it early. */
-export interface Session<S, A = S> {
-  /** A switch or a regenerating rebase replaces the spec. */
-  readonly spec: Effect.Effect<Spec<S, A>>
-  /** Lossy, latest wins: a slow reader sees the newest preview, never a backlog. */
-  readonly previews: Stream.Stream<Preview<A>>
-  readonly latest: Effect.Effect<Preview<A>>
-  /** Offered to the actor (latest wins); the preview it makes arrives on `previews`. */
-  readonly move: (sample: PointerSample) => Effect.Effect<void>
-  /**
-   * An edit from elsewhere, mid-drag: the drag goes on from `nextState` drawn as `nextScene`, in a new epoch. One actor
-   * turn reads the held state, decides and acts, so no move lands between the decision and what it decided about.
-   */
-  readonly rebase: (
-    nextState: S,
-    nextScene: Scene.Scene,
-    options?: RebaseOptions<A>
-  ) => Effect.Effect<Rebased<A>>
-  /** The keyboard, in screen px: the nearest target in `direction` (within 45°), or a `vary` nudged by its step. */
-  readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Option.Option<Scene.Point>
-  /** Waits (`TxRef` + `Effect.txRetry`) until no render runs and none waits: a test settles on it. */
-  readonly awaitSettled: Effect.Effect<void>
-  /** Ends the drag on the preview's choice, checked by `apply`; composed by `chain` after a switch. */
-  readonly drop: Effect.Effect<Option.Option<A>>
-  /** Ends the drag on the start state, exactly as it was. */
-  readonly cancel: Effect.Effect<void>
-}
+/**
+ * The point a grab sits at on the part keyed `part` as `scene` draws it: an end of a line, or the point of its main
+ * mark's box; undefined where the scene draws no such part. Plain.
+ *
+ * @stability unstable
+ */
+export const grabPoint = (scene: Scene.Scene, part: string, grab: Grab): Scene.Point | undefined =>
+  Memory.grabIn(scene, part, grab)
+
+/**
+ * Every action a part's drags reach wherever a board grabs it: a line at each end, any other part at its centre; each
+ * key once, in the keyboard's order. What an agent and the keyboard are offered. Plain.
+ *
+ * @stability unstable
+ */
+export const actionsOf: <S, A, R, E>(
+  target: Target<S, A, R, E>,
+  state: S,
+  scene: Scene.Scene,
+  part: string
+) => ReadonlyArray<A> = Clock.actionsOf
+
+/**
+ * A `vary`'s numbers solved so its grabbed point lands on `at`, within its constraints, by the `VarySolver` in
+ * context, run from the vary's own numbers until they stop moving. Fails with `Unreachable` when the point comes no
+ * nearer than `tolerance` px (0.5), when the spec is no vary, when its numbers start outside its constraints, or when
+ * it has no `guess`.
+ *
+ * @stability unstable
+ */
+export const solve: {
+  (
+    at: Scene.Point,
+    options?: { readonly tolerance?: number | undefined }
+  ): <S, A>(self: Spec<S, A>) => Effect.Effect<ReadonlyArray<number>, Script.Unreachable>
+  <S, A>(
+    self: Spec<S, A>,
+    at: Scene.Point,
+    options?: { readonly tolerance?: number | undefined }
+  ): Effect.Effect<ReadonlyArray<number>, Script.Unreachable>
+} = /*#__PURE__*/ dual((args) => isSpec(args[0]), Clock.solve)
+
+/**
+ * Where the point of `part` grabbed at `at` sits once a drag of it lands on `action`: its state drawn from `scene`, as
+ * the engine reads every state's target. Fails with `Unreachable` where the target refuses the action, or its state
+ * draws no such part.
+ *
+ * @stability unstable
+ */
+export const targetOf: <S, A, R, E>(
+  target: Target<S, A, R, E>,
+  state: S,
+  scene: Scene.Scene,
+  part: string,
+  at: Scene.Point,
+  action: A
+) => Effect.Effect<Scene.Point, Script.Unreachable | E, R> = Clock.targetOf
+
+/**
+ * A drag of `part` along `path`, pressed at its first point: one preview per point, each read once every render
+ * behind it has landed, so a path gives the same previews whatever order its renders land in. The drag ends with the
+ * stream; the last preview's `choice` is what a drop there lands on.
+ *
+ * @stability unstable
+ */
+export const play: <S, A, R, E>(
+  target: Target<S, A, R, E>,
+  state: S,
+  scene: Scene.Scene,
+  part: string,
+  path: Iterable<Scene.Point>,
+  options?: Pick<StartOptions<S, A>, "keep" | "spec" | "camera">
+) => Stream.Stream<Preview<A>, never, R> = Clock.play
+
+/**
+ * A pointer sample at `at`, `seq` and `t` ms in: what `Session.move` takes.
+ *
+ * @stability unstable
+ */
+export const sample = (at: Scene.Point, seq: number, t: number): PointerSample => ({ at, seq, t })

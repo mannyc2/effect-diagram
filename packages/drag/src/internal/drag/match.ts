@@ -1,0 +1,410 @@
+/**
+ * The match: which state the pointer is matched to under the targets in force. Each combinator is read as Dragology
+ * reads it: the nearest target (`closest`, sticky), a blend weighed by where the targets sit (`between`, hull and
+ * Delaunay, a `vary` among them solved first), a background past a gap (`whenFar`, with hysteresis), an operator's own
+ * pick (`custom`). A pick is checked by the target before it is first shown. Plain: `decide` mutates the memory only
+ * when it commits.
+ */
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Between from "./between.ts"
+import type { Choice, Preview } from "./dragTypes.ts"
+import {
+  type Active,
+  type BlendMemory,
+  EMPTY_ACTIVE,
+  grabIn,
+  hyp,
+  inBox,
+  inflate,
+  joinedChoice,
+  type Leaf,
+  leafScene,
+  type Member,
+  type Memory,
+  type Shown,
+  union
+} from "./memory.ts"
+import { isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
+import { kept, predict, solve } from "./solve.ts"
+
+type Point = Scene.Point
+
+/** How a match runs: whether it keeps what it finds (winners, checks, a vary's numbers), and under tremor. */
+export interface DecideOptions {
+  /** Keep winners, checks and a vary's numbers; a trial (adopting a target) changes nothing. */
+  readonly commit: boolean
+  /** Hand tremor: what is shown keeps winning while it is still a pick, so tremor never changes the match. */
+  readonly hold: boolean
+}
+
+interface Mods<M, A> {
+  readonly far: Set<string>
+  floating: boolean
+  snap: number | undefined
+  readonly onDrop: Array<(choice: Choice<A>, model: M) => Choice<A>>
+  readonly during: Array<(scene: Scene.Scene, preview: Preview<A>) => Scene.Scene>
+  chaining: boolean
+}
+
+interface Ctx<M, A> extends DecideOptions {
+  readonly m: Memory<M, A>
+  readonly p: Point
+  readonly mods: Mods<M, A>
+}
+
+interface Result<M, A> {
+  readonly gap: number
+  /** The nearest target anywhere below, sticky or not: what `whenFar` measures. */
+  readonly near: number
+  readonly area: number
+  readonly active: Active<M, A>
+}
+
+const nothing = <M, A>(near = Infinity): Result<M, A> => ({ gap: Infinity, near, area: Infinity, active: EMPTY_ACTIVE })
+
+const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
+  Array.reduce(results, Infinity, (n, r) => Math.min(n, r.near))
+
+/** The leaf a match shows: its own, or a blend's heaviest where that is a leaf. */
+export const activeLeaf = <M, A>(a: Active<M, A>): Leaf<M, A> | undefined => {
+  if (a._tag === "Leaf") return a.leaf
+  return a._tag === "Blended" && a.heaviest._tag === "Leaf" ? a.heaviest.leaf : undefined
+}
+
+/** Whether the match shows `leaf` now: a zone it shows holds the pointer over its start box too. */
+const isShown = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => activeLeaf(m.shown.active) === leaf
+
+/** A leaf's gap as the match sees it now: its effective target plus what it still owes, or that inside its zone. */
+export const gapOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): number => {
+  if (leaf.status._tag === "Bad") return Infinity
+  const g = leaf.geom
+  if (g._tag === "Point") return g.eff === undefined ? Infinity : hyp(g.eff, p) + leaf.penalty
+  if (g.effBox === undefined) return Infinity
+  if (inBox(g.effBox, p)) return leaf.penalty
+  // Hysteresis: a zone shown holds the pointer over its box as shown and as it started, grown by the stickiness, so a
+  // zone that reflows away from the pointer when its state is drawn never hands back and forth.
+  const held = m.kernel.hysteresis && isShown(m, leaf) ? union(g.effBox, g.startBox) : undefined
+  return held !== undefined && inBox(inflate(held, m.feel.stickiness), p) ? leaf.penalty : Infinity
+}
+
+const areaOf = <M, A>(leaf: Leaf<M, A>): number =>
+  leaf.geom._tag === "Zone" && leaf.geom.effBox !== undefined
+    ? leaf.geom.effBox.width * leaf.geom.effBox.height
+    : Infinity
+
+/**
+ * Checks a state before it may be shown; a state that fails never wins. A state whose check gives back the start is
+ * the start: drawn as the scene the drag started on, its target the grabbed point there.
+ */
+export const checked = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => {
+  if (leaf.status._tag !== "Pending") return leaf.status._tag !== "Bad"
+  const r = m.check(m.model, leaf.choice.action)
+  if (r === undefined) {
+    leaf.status = { _tag: "Bad" }
+    return false
+  }
+  if (!Equal.equals(r.next, m.model)) {
+    leaf.status = { _tag: "Checked", next: r.next }
+    return true
+  }
+  leaf.same = true
+  leaf.status = { _tag: "Drawn", scene: m.scene, next: m.model }
+  const g = leaf.geom
+  if (g._tag === "Point") {
+    g.target = grabIn(m.scene, leaf.part, m.grab)
+    g.eff ??= g.target
+  } else {
+    g.box = g.startBox
+    g.effBox ??= g.box
+  }
+  leaf.fade = 1
+  return true
+}
+
+/** A weighted entry by its weight; `Array.max` keeps the first of equal weights. */
+const BY_WEIGHT: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Order.mapInput(Order.Number, ([, w]) => w)
+
+export const heaviestOf = <T>(list: ReadonlyArray<readonly [T, number]>): (readonly [T, number]) | undefined =>
+  Array.isReadonlyArrayNonEmpty(list) ? Array.max(list, BY_WEIGHT) : undefined
+
+const sameMember = <M, A>(a: Member<M, A>, b: Member<M, A>): boolean =>
+  a._tag === "Leaf" ? b._tag === "Leaf" && a.leaf === b.leaf : b._tag === "Vary" && a.vary === b.vary
+
+/** Whether two matches show the same state: the same leaf, vary, or between's heaviest member. */
+export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
+  switch (a._tag) {
+    case "Empty":
+      return b._tag === "Empty"
+    case "Leaf":
+      return b._tag === "Leaf" && a.leaf === b.leaf
+    case "Vary":
+      return b._tag === "Vary" && a.vary === b.vary
+    case "Blended":
+      return b._tag === "Blended" && a.id === b.id && sameMember(a.heaviest, b.heaviest)
+    default:
+      return a satisfies never
+  }
+}
+
+const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<M, A> => {
+  const leaf = c.m.leaves.get(s.state.key)
+  if (leaf === undefined) return nothing()
+  const gap = gapOf(c.m, leaf, c.p)
+  return { gap, near: gap, area: areaOf(leaf), active: { _tag: "Leaf", leaf } }
+}
+
+const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
+  const v = c.m.varies.get(s.id)
+  if (v === undefined) return nothing()
+  const q = kept(c.m, v, solve(v, c.p, c.m.solver))
+  if (c.commit && q !== v.params) {
+    v.params = q
+    v.choice = v.node.state(q)
+    // The first render, at the start's numbers, calibrates the guess; it is not displaced by a newer solution.
+    if (v.scene !== undefined || v.wanted === undefined) v.wanted = q
+  }
+  const at = predict(v, q) ?? v.grab ?? v.anchor?.grab
+  const gap = at === undefined ? Infinity : hyp(at, c.p)
+  return { gap, near: gap, area: Infinity, active: { _tag: "Vary", vary: v } }
+}
+
+/**
+ * The nearest result, ties to the smaller zone. With hysteresis the one shown keeps winning within `stickiness`,
+ * outright while it is within `lockPast` of the pointer, and under tremor while it is a pick at all.
+ */
+const pick = <M, A>(
+  c: Ctx<M, A>,
+  results: ReadonlyArray<Result<M, A>>,
+  path: string,
+  stickiness: number,
+  lockPast: number
+): number => {
+  let [best, gap, area] = [-1, Infinity, Infinity]
+  Array.forEach(results, (r, i) => {
+    if (r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) return
+    ;[best, gap, area] = [i, r.gap, r.area]
+  })
+  const was = c.m.winners.get(path)
+  const w = was === undefined ? undefined : results[was]
+  if (!c.m.kernel.hysteresis || was === undefined || w === undefined || w.gap === Infinity) return best
+  if (c.hold || w.gap <= lockPast) return was
+  return w.gap - gap < stickiness ? was : best
+}
+
+const leafAt = <M, A>(r: Result<M, A> | undefined): Leaf<M, A> | undefined =>
+  r === undefined ? undefined : activeLeaf(r.active)
+
+const childResults = <M, A>(c: Ctx<M, A>, nodes: ReadonlyArray<Keyed<M, A>>, path: string) =>
+  Array.map(nodes, (n, i) => (isState(n) ? stateResult(c, n) : evaluate(c, n, `${path}.${i}`)))
+
+const evalClosest = <M, A>(
+  c: Ctx<M, A>,
+  s: Extract<Keyed<M, A>, { readonly _tag: "Closest" }>,
+  path: string
+): Result<M, A> => {
+  const results = childResults(c, s.nodes, path)
+  const { feel } = c.m
+  const stickiness = s.stickiness === undefined ? feel.stickiness : s.stickiness * feel.scale
+  const lockPast = (s.lockPast ?? 0) * feel.scale
+  let best = pick(c, results, path, stickiness, lockPast)
+  // A state is checked before it is first shown; one that fails is out, and the next nearest is tried.
+  for (
+    let leaf = leafAt(results[best]);
+    c.commit && leaf !== undefined && !checked(c.m, leaf);
+    leaf = leafAt(results[best])
+  ) {
+    results[best] = nothing()
+    best = pick(c, results, path, stickiness, lockPast)
+  }
+  if (c.commit && best >= 0) c.m.winners.set(path, best)
+  const won = results[best]
+  const near = nearOf(results)
+  return won === undefined ? nothing(near) : { ...won, near }
+}
+
+/** A between's member as a result shows it: a drawn, checked leaf, or a vary whose render has landed. */
+const memberOf = <M, A>(c: Ctx<M, A>, r: Result<M, A>): Member<M, A> | undefined => {
+  if (r.gap === Infinity) return undefined
+  if (r.active._tag === "Vary") {
+    return r.active.vary.scene === undefined
+      ? undefined
+      : { _tag: "Vary", vary: r.active.vary }
+  }
+  const leaf = activeLeaf(r.active)
+  if (leaf === undefined || leafScene(leaf) === undefined || (c.commit && !checked(c.m, leaf))) return undefined
+  return { _tag: "Leaf", leaf }
+}
+
+/** Where a member's target sits: a leaf's point (none for a zone), a vary's solution's point. */
+const pointOf = <M, A>(member: Member<M, A>): Point | undefined => {
+  if (member._tag === "Vary") return predict(member.vary, member.vary.params) ?? member.vary.grab
+  return member.leaf.geom._tag === "Point" ? member.leaf.geom.eff : undefined
+}
+
+const fadeOf = <M, A>(member: Member<M, A>): number => (member._tag === "Leaf" ? member.leaf.fade : 1)
+
+/**
+ * The members' weights at the pointer: every target a point, the hull and its Delaunay triangles weigh them, exact at
+ * each target (members sharing a point share its weight). Else (a zone among them) inverse distance to the power
+ * `sharpness`. A member's weight fades in as its render is admitted.
+ */
+const weighed = <M, A>(
+  c: Ctx<M, A>,
+  live: ReadonlyArray<readonly [Member<M, A>, number]>,
+  sharpness: number
+): Array<readonly [Member<M, A>, number]> => {
+  const points = Array.map(live, ([member]) => pointOf(member))
+  const distinct: Array<Point> = []
+  const slot = Array.map(points, (q) => {
+    if (q === undefined) return -1
+    const i = Array.findFirstIndex(distinct, (d) => d.x === q.x && d.y === q.y)
+    return Option.getOrElse(i, () => distinct.push(q) - 1)
+  })
+  const hull = Array.every(slot, (i) => i >= 0) && distinct.length > 1 ? Between.weightsAt(distinct, c.p) : undefined
+  const shared = Array.map(distinct, (_, i) => Array.filter(slot, (j) => j === i).length)
+  return Array.flatMap(live, ([member, gap], j) => {
+    const i = slot[j] ?? -1
+    const w = hull !== undefined
+      ? (fadeOf(member) * (hull[i] ?? 0)) / (shared[i] ?? 1)
+      : fadeOf(member) / Math.max(1e-6, gap) ** sharpness
+    return w > 0 ? [[member, w] as const] : []
+  })
+}
+
+/** The between's blend by its join: a new state wanted where the weights have moved. */
+const joined = <M, A>(
+  c: Ctx<M, A>,
+  s: Extract<Keyed<M, A>, { readonly _tag: "Between" }>,
+  shares: ReadonlyArray<readonly [Member<M, A>, number]>
+): BlendMemory<A> | undefined => {
+  if (s.join === undefined) return undefined
+  const known = c.m.blends.get(s.id)
+  if (!c.commit) return known
+  const b = known ?? { choice: undefined, wanted: undefined, scene: undefined }
+  c.m.blends.set(s.id, b)
+  const choice = joinedChoice(c.m, s.id, s.join, shares)
+  if (choice !== undefined && choice.key !== b.choice?.key) [b.choice, b.wanted] = [choice, choice]
+  return b
+}
+
+const evalBetween = <M, A>(
+  c: Ctx<M, A>,
+  s: Extract<Keyed<M, A>, { readonly _tag: "Between" }>,
+  path: string
+): Result<M, A> => {
+  // Every child first: a vary among them is solved for the pointer before the weights are read.
+  const results = Array.map(s.nodes, (n, i) => evaluate(c, n, `${path}.${i}`))
+  const near = nearOf(results)
+  const gap = Array.reduce(results, Infinity, (g, r) => Math.min(g, r.gap))
+  const live = Array.flatMap(results, (r) => {
+    const member = memberOf(c, r)
+    return member === undefined ? [] : [[member, r.gap] as const]
+  })
+  const weights = weighed(c, live, s.sharpness)
+  const total = Array.reduce(weights, 0, (t, [, w]) => t + w)
+  const heaviest = heaviestOf(weights)
+  if (total === 0 || heaviest === undefined) return nothing(near)
+  const shares = Array.map(weights, ([member, w]) => [member, w / total] as const)
+  const blend = joined(c, s, shares)
+  return {
+    gap,
+    near,
+    area: Infinity,
+    active: { _tag: "Blended", id: s.id, heaviest: heaviest[0], weights: shares, blend }
+  }
+}
+
+/** A custom operator picks among its children by what it sees of them: their distances, in screen px. */
+const evalCustom = <M, A>(
+  c: Ctx<M, A>,
+  s: Extract<Keyed<M, A>, { readonly _tag: "Custom" }>,
+  path: string
+): Result<M, A> => {
+  const results = childResults(c, s.nodes, path)
+  const near = nearOf(results)
+  const was = c.m.winners.get(path)
+  const held = c.hold && c.m.kernel.hysteresis && was !== undefined && (results[was]?.gap ?? Infinity) < Infinity
+  const chosen = held ? Option.fromUndefinedOr(was) : s.choose({
+    pointer: c.p,
+    distancesPx: Array.map(results, (r) => r.gap / c.m.feel.scale),
+    shown: Option.fromUndefinedOr(was)
+  })
+  const i = Option.getOrElse(chosen, () => -1)
+  const won = results[i]
+  const leaf = won === undefined ? undefined : activeLeaf(won.active)
+  if (won === undefined || (c.commit && leaf !== undefined && !checked(c.m, leaf))) return nothing(near)
+  if (c.commit) c.m.winners.set(path, i)
+  return { ...won, near }
+}
+
+/**
+ * The background past `gapOut` from the nearest target below, handed back inside `gapIn` (hysteresis, so a pointer on
+ * the boundary never chatters); under tremor, whichever is on stays on. Without hysteresis it turns at `gapOut`.
+ */
+const evalWhenFar = <M, A>(
+  c: Ctx<M, A>,
+  s: Extract<Keyed<M, A>, { readonly _tag: "WhenFar" }>,
+  path: string
+): Result<M, A> => {
+  const r = evaluate(c, s.node, `${path}.s`)
+  const wasFar = c.m.shown.far.has(path)
+  const hysteresis = c.m.kernel.hysteresis
+  const near = hysteresis && c.hold
+    ? !wasFar
+    : r.near <= (hysteresis && wasFar ? s.gapIn : s.gapOut) * c.m.feel.scale
+  if (near) return r
+  c.mods.far.add(path)
+  return evaluate(c, s.background, `${path}.b`)
+}
+
+// Post-order pushes, so an inner `onDrop` or `during` runs before an outer one.
+const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>, path: string): Result<M, A> => {
+  switch (s._tag) {
+    case "Fixed":
+    case "Switch":
+    case "DropTarget":
+      return stateResult(c, s)
+    case "Vary":
+      return evalVary(c, s)
+    case "Closest":
+      return evalClosest(c, s, path)
+    case "Between":
+      return evalBetween(c, s, path)
+    case "WhenFar":
+      return evalWhenFar(c, s, path)
+    case "Custom":
+      return evalCustom(c, s, path)
+    case "Floating":
+      c.mods.floating = true
+      if (s.snap !== undefined) c.mods.snap ??= s.snap * c.m.feel.scale
+      return evaluate(c, s.node, path)
+    case "OnDrop": {
+      const r = evaluate(c, s.node, path)
+      c.mods.onDrop.push(s.f)
+      return r
+    }
+    case "During": {
+      const r = evaluate(c, s.node, path)
+      c.mods.during.push(s.f)
+      return r
+    }
+    case "Chaining":
+      c.mods.chaining = true
+      return evaluate(c, s.node, path)
+    case "Transition":
+      return evaluate(c, s.node, path)
+    default:
+      return s satisfies never
+  }
+}
+
+/** The state the pointer at `p` is matched to under the targets in force, and the modifiers over it. */
+export const decide = <M, A>(m: Memory<M, A>, p: Point, options: DecideOptions): Shown<M, A> => {
+  const mods: Mods<M, A> = { far: new Set(), floating: false, snap: undefined, onDrop: [], during: [], chaining: false }
+  const r = evaluate({ ...options, m, p, mods }, m.root, "")
+  return { active: r.active, ...mods }
+}

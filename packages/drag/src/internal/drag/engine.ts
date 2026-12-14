@@ -1,0 +1,148 @@
+/**
+ * The drag engine (`Drag.start`), built over a kernel (`./kernel.ts`): a press builds the memory, the actor
+ * (`./actor.ts`) is forked into the session's scope to own it, and the session talks to the actor through its
+ * queues. `makeEngine(kernel)` is how a test plants a mutant (one seam swapped) and drives it as it drives the real
+ * engine; `start` is the engine over `defaultKernel`. What draws and checks a state is the target's, so the engine
+ * knows nothing of a diagram, nor of what its states are.
+ */
+import * as Camera from "@effect-diagram/scene/Camera"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Deferred from "effect/Deferred"
+import * as Effect from "effect/Effect"
+import * as FiberSet from "effect/FiberSet"
+import * as Option from "effect/Option"
+import * as PubSub from "effect/PubSub"
+import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as TxRef from "effect/TxRef"
+import { type Actor, type Channels, type Command, type Landed, run } from "./actor.ts"
+import type { PointerSample, Preview, Rebased, Session, StartOptions, Target } from "./dragTypes.ts"
+import { defaultKernel, type Kernel, type Status } from "./kernel.ts"
+import { type Check, feelOf, grabIn, grabOf } from "./memory.ts"
+import { nodeOf, resolve } from "./nodes.ts"
+import { press } from "./press.ts"
+import { Feel, levenbergMarquardt, VarySolver } from "./services.ts"
+import { keyboardOf, previewOf, toScene, towards } from "./view.ts"
+
+/** A drag engine: what `Drag.start` is, over some kernel. */
+export type Engine = <S, A, R, E>(
+  target: Target<S, A, R, E>,
+  options: StartOptions<S, A>
+) => Effect.Effect<Session<S, A>, never, Scope.Scope | R>
+
+/** The check a state passes before it is shown: the target's own `apply`. */
+export const checkOf = <S, A, R, E>(target: Target<S, A, R, E>): Check<S, A> => (state, action) =>
+  Option.match(target.apply(state, action), { onNone: () => undefined, onSome: (next) => ({ next }) })
+
+const ZERO: Scene.Point = { x: 0, y: 0 }
+
+/** The engine over a kernel: `start` is `makeEngine(defaultKernel)`. */
+export const makeEngine =
+  (kernel: Kernel): Engine => <S, A, R, E>(target: Target<S, A, R, E>, options: StartOptions<S, A>) =>
+    Effect.gen(function*() {
+      const camera = options.camera ?? Camera.identity
+      const feel = feelOf(yield* Feel, camera.zoom)
+      const solver = Option.getOrElse(yield* Effect.serviceOption(VarySolver), () => levenbergMarquardt)
+      const { part, scene, state } = options
+      const at = toScene(camera, options.pointer.at)
+      const grab = grabOf(scene, part, at, target.hasEnds?.(part) ?? false)
+      const spec = options.spec ?? target.specAt(state, scene, part, at)
+      const memory = press({
+        model: state,
+        scene,
+        part,
+        at,
+        t: options.pointer.t,
+        root: resolve(nodeOf(spec), target),
+        check: checkOf(target),
+        keep: options.keep ?? 8,
+        grab,
+        feel,
+        solver,
+        kernel,
+        chain: target.chain,
+        heldAfter: target.heldAfter,
+        decide: false
+      })
+      const first = previewOf(memory, { pointerSeq: options.pointer.seq, epoch: 0, velocity: ZERO, settled: false })
+      const ch: Channels<S, A> = {
+        moves: yield* Queue.sliding<PointerSample>(1),
+        commands: yield* Queue.bounded<Command<S, A>>(64),
+        mailbox: yield* Queue.unbounded<Landed<S, A>>(),
+        bell: yield* Queue.sliding<void>(1),
+        previews: yield* PubSub.sliding<Preview<A>>({ capacity: 1, replay: 1 }),
+        latest: yield* Ref.make(first),
+        final: yield* Ref.make(Option.none<Preview<A>>()),
+        keyboard: yield* Ref.make(keyboardOf(memory, camera)),
+        spec: yield* Ref.make(spec),
+        status: yield* TxRef.make<Status>("busy"),
+        renders: yield* FiberSet.make<void>(),
+        scope: yield* Effect.scope
+      }
+      const actor: Actor<S, A, R, E> = {
+        target,
+        kernel,
+        camera,
+        pressScene: scene,
+        respec: (model, sc, key) => target.specAt(model, sc, key, grabIn(sc, key, grab) ?? at),
+        keys: target,
+        memory,
+        stack: [],
+        epoch: 0,
+        origin: { state, scene },
+        pointerSeq: options.pointer.seq,
+        lastSeq: options.pointer.seq,
+        ring: [],
+        velocity: ZERO,
+        running: undefined,
+        nextId: 0,
+        ewma: undefined,
+        landedAt: Number.NEGATIVE_INFINITY,
+        status: "busy",
+        latest: first,
+        current: undefined,
+        done: false
+      }
+      yield* PubSub.publish(ch.previews, first)
+      yield* Effect.forkIn(run(actor, ch), ch.scope)
+      return session(ch)
+    })
+
+/** The session over an actor's channels: each call a message to the actor, or a read of what it published. */
+const session = <S, A>(ch: Channels<S, A>): Session<S, A> => {
+  const ring = Effect.asVoid(Queue.offer(ch.bell, undefined))
+  /** A command to the actor, answered by it, or as an ended drag answers it where the drag is over. */
+  const ask = <X>(make: (reply: Deferred.Deferred<X>) => Command<S, A>, ended: Effect.Effect<X>): Effect.Effect<X> =>
+    Effect.gen(function*() {
+      const reply = yield* Deferred.make<X>()
+      if (!(yield* Queue.offer(ch.commands, make(reply)))) return yield* ended
+      yield* ring
+      return yield* Deferred.await(reply)
+    })
+  const settled = Effect.tx(Effect.flatMap(TxRef.get(ch.status), (s) => (s === "busy" ? Effect.txRetry : Effect.void)))
+  const abort = Effect.map(Ref.get(ch.latest), (p): Rebased<A> => ({
+    held: { shown: p.choice, choices: [] },
+    decision: { _tag: "Abort" },
+    epoch: p.epoch
+  }))
+  return {
+    spec: Ref.get(ch.spec),
+    previews: Stream.takeUntil(
+      Stream.fromPubSub(ch.previews),
+      (p) => Option.exists(Ref.getUnsafe(ch.final), (last) => last === p)
+    ),
+    latest: Ref.get(ch.latest),
+    move: (sample) => Effect.andThen(Queue.offer(ch.moves, sample), ring),
+    rebase: (state, scene, options) =>
+      ask((reply) => ({ _tag: "Rebase", state, scene, decide: options?.decide, reply }), abort),
+    towards: (from, direction, big) => towards(Ref.getUnsafe(ch.keyboard), from, direction, big === true),
+    awaitSettled: Effect.andThen(ask((reply) => ({ _tag: "Sync", reply }), Effect.void), settled),
+    drop: ask<Option.Option<A>>((reply) => ({ _tag: "Drop", reply }), Effect.succeedNone),
+    cancel: ask((reply) => ({ _tag: "Cancel", reply }), Effect.void)
+  }
+}
+
+/** The drag engine every caller gets. */
+export const start: Engine = /*#__PURE__*/ makeEngine(defaultKernel)

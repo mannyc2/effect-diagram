@@ -96,7 +96,7 @@ layer(Text.layerBuiltin)((it) => {
 
   it.effect("blends its face toward a frown and a smile by its join: the state that makes is drawn and dropped on", () =>
     Effect.scoped(Effect.gen(function*() {
-      expect(Diagram.dragTarget(Character).blend).toBeDefined()
+      expect(Diagram.dragTargetV1(Character).blend).toBeDefined()
       const recorded = yield* Board.makeRecorded(Character)(model, { width: 400 })
       const before = yield* SubscriptionRef.get(recorded.board.state)
       const grip = centre(boxOf(before.scene, Posing.parts.face))
@@ -170,7 +170,7 @@ layer(Text.layerBuiltin)((it) => {
         const reached = (id: string) =>
           Array.sort(
             Array.map(
-              Drag.moves(Diagram.dragTarget(Character))(model, scene, { collection: "layers", id }),
+              Drag.moves(Diagram.dragTargetV1(Character))(model, scene, { collection: "layers", id }),
               (c) => c.key
             ),
             Order.String

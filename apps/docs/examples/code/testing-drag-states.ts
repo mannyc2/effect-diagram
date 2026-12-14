@@ -24,7 +24,7 @@ export const walked = Effect.gen(function*() {
     (card) =>
       Array.map(
         Drag.reach(
-          Drag.generate(Diagram.dragTarget(Kanban))(model, scene, { collection: "cards", id: card.id ?? "" }).all
+          Drag.generate(Diagram.dragTargetV1(Kanban))(model, scene, { collection: "cards", id: card.id ?? "" }).all
         ),
         (choice) => {
           const next = Patch.apply(Kanban)(model, choice.patch)

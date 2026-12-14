@@ -10,7 +10,8 @@
  * (x · zoom, y · zoom)). Half a screen px is a box's edge moving half a px over the zoom: the knob 0.4 scene px from
  * the start is 0.4 screen px at zoom 1 (nothing lands), 0.8 at zoom 2 (the value lands), and 0.8 scene px is 0.4
  * screen px at zoom 0.5 (nothing). Only a render that has landed is read: a drop before the newest numbers are drawn
- * lands them, whatever an older render drew.
+ * lands them, whatever an older render drew. And the same of a `between` blended by a join, whose state a drop lands
+ * on: back at the stop pressed on, which weighs all there, it is the start's value exactly, and still no edit.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
@@ -101,5 +102,46 @@ describe("Drag session: a continuous drag back at the start", () => {
       yield* restAt(s, 150, 12)
       expect(Option.map((yield* s.latest).choice, valueOf)).toEqual(Option.some(150))
       expect(yield* s.drop).toEqual(Option.some({ value: 150 }))
+    }))
+})
+
+describe("Drag session: a between's join back at the start", () => {
+  /** The stops 50, 150 and 250 blended by a join, each value by its weight; a value `held` back is never drawn. */
+  const joined = (held: (value: number) => boolean = () => false) =>
+    slider({
+      spec: () =>
+        Drag.between(Array.map([50, 150, 250], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) })), {
+          join: (_, weighted) => ({ value: Number.sumAll(Array.map(weighted, ([s, w]) => s.value * w)) })
+        }),
+      render: (state) => (held(state.value) ? Effect.never : Effect.succeed(sceneAt(state.value)))
+    })
+
+  it.effect("lands nothing out and back to the press, where the stop pressed on weighs all", () =>
+    Effect.gen(function*() {
+      const s = yield* Drag.start(joined(), pressAt(50))
+      const out = Array.map(Array.range(6, 10), (k) => 10 * k)
+      const back = Array.map(Array.range(1, 5), (k) => 100 - 10 * k)
+      yield* along(s, [...out, ...back], 1)
+      yield* restAt(s, 50, 11)
+      const p = yield* s.latest
+      expect({ continuous: p.continuous, choice: p.choice, shown: Option.map(p.shown, valueOf) }).toEqual({
+        continuous: true,
+        choice: Option.none(),
+        shown: Option.some(50)
+      })
+      expect(yield* s.drop).toEqual(Option.none())
+    }))
+
+  it.effect("lands its newest state dropped before its render lands, an older one drawn back at the start", () =>
+    Effect.gen(function*() {
+      // Out to 53, every stop drawn and faded in while the pointer rests; back to 50.3, drawn 0.3 px from the start;
+      // then to 140, 0.1 of 50 and 0.9 of 150, whose render never lands.
+      const s = yield* Drag.start(joined((value) => Math.abs(value - 140) < 1e-6), pressAt(50))
+      yield* along(s, [53], 1)
+      yield* restAt(s, 53, 2)
+      yield* along(s, [50.3], 10)
+      yield* s.move(sample(140, 11))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 11))
+      expect(Option.map(yield* s.drop, valueOf)).toEqual(Option.some(140))
     }))
 })

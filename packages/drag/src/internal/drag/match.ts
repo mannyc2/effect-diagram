@@ -156,7 +156,8 @@ export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
 
 const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<M, A> => {
   const leaf = c.m.leaves.get(s.state.key)
-  if (leaf === undefined) return nothing()
+  // A state its render or its check refused is never shown (C2), alone at the root as among others.
+  if (leaf === undefined || leaf.status._tag === "Bad") return nothing()
   const gap = gapOf(c.m, leaf, c.p)
   return { gap, near: gap, area: areaOf(leaf), active: { _tag: "Leaf", leaf } }
 }

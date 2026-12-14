@@ -194,7 +194,7 @@ const visit = (
   const box = { x, y, width: l.width, height: l.height }
   out.live.boxes.set(l, box)
   if (l.link !== undefined) {
-    out.links.push({ l, group })
+    out.links.push({ l, group, frame: matrix })
     return
   }
   const pose = poseOf(l, o, box)
@@ -213,9 +213,16 @@ const visit = (
   for (const c of l.children) visit(c, x + c.x, y + c.y, inner, own, o, out)
 }
 
-/** A subtree drawn with its top-left at a point, for a link's label or a callout's content. */
-export const visitAt = (l: Laid, x: number, y: number, group: string | undefined, o: EvaluateOptions, out: Out): void =>
-  visit(l, x, y, group, undefined, o, out)
+/** A subtree drawn with its top-left at a point, for a link's label or a callout's content, in the link's frame. */
+export const visitAt = (
+  l: Laid,
+  x: number,
+  y: number,
+  group: string | undefined,
+  frame: Scene.Matrix | undefined,
+  o: EvaluateOptions,
+  out: Out
+): void => visit(l, x, y, group, frame, o, out)
 
 /**
  * The scene a visual that is one scene leaf draws: that scene itself, where nothing moves it, names it anew or

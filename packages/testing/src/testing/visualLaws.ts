@@ -264,7 +264,8 @@ const GUIDE_ATTACH: AttachCase = {
 }
 
 const GUIDE_POSED: AttachCase = {
-  ...GUIDE_ATTACH,
+  boxes: [{ w: 40, h: 30 }, { w: 30, h: 50 }, { w: 50, h: 20 }],
+  moves: [{ dx: 0, dy: 0 }, { dx: 20, dy: 60 }, { dx: -40, dy: -30 }],
   route: "straight",
   group: { posed: true, x: 120, y: -40, rotate: 90, scale: 1.5 }
 }

@@ -126,7 +126,8 @@ export const refsOf = (expr: AnchorExpr): ReadonlyArray<Ref> => {
 export const centred = (expr: AnchorExpr): Ref | undefined =>
   expr._tag === "AnchorRef" && expr.spot === "center" ? expr.ref : undefined
 
-const invert = (m: Scene.Matrix): Scene.Matrix | undefined => {
+/** A map undone: none when it flattens the plane. */
+export const invert = (m: Scene.Matrix): Scene.Matrix | undefined => {
   const [a, b, c, d, e, f] = m
   const det = a * d - b * c
   if (Math.abs(det) < 1e-12) return undefined

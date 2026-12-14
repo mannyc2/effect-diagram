@@ -1,0 +1,317 @@
+# Finishing v2, with the test suite built in
+
+Written 2026-12-14. Base: `v2/phases` @ 06718968 (`bun run ready` green), plus `v2/gate-speed`.
+Evidence: four read-only surveys run on 2026-12-14 and the outside audit of the same day. Sizes are estimates, not
+measurements.
+
+## Goals
+
+Each goal has a test that says when it is met.
+
+| Goal                     | Met when                                                                                                                                                                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. v2 is complete        | Every MUST and acceptance item in specs 01–07 either links to a test that proves it or is struck from the spec by the user's decision. A script confirms each curation sheet's export list matches the built API. All six golden programs and every row of the bad-usage matrix pass. |
+| 2. A test suite we trust | Every law rejects its planted mutants, and none passes having checked nothing. Every audited bug has a regression test. Each package's mutation score meets a bar set after the first measurement. A long random-seed run finds nothing.                                              |
+| 3. v2 shipped            | v2 is merged into main, the docs app and examples are written against v2, and the release notes are done. Publishing to npm is the user's call.                                                                                                                                       |
+| 4. The thesis holds      | The specs' core promise: neither agents nor humans have to check pixels or drag feel by eye. Test: a fresh agent given only the docs writes each golden program, and the library's own checks (laws, audits, problems) catch its mistakes.                                            |
+
+One rule throughout: the gate stays fast. Full `bun run ready` is about 84 s today. Extra test volume goes to soak runs
+outside the gate.
+
+M0–M5 deliver most of goal 2 and the part of goal 1 that the golden programs touch. M6 closes goal 1, and M7 closes
+goals 3 and 4.
+
+## Where it stands
+
+| Phase        | Spec    | Real state                                                                                 | Main gaps                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | ------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0            | 01      | Done, with leftovers                                                                       | `effect-diagram/Layers` (curation/04 files it under Phase 4). The env var names in code (`EFFECT_DIAGRAM_FFMPEG`, …) differ from spec 07's (`ED_FFMPEG`, …). `Units.millisUnsafe` skips validation (10 files). `Effect.runSync` is called inside library code.                                                                                                                                           |
+| 1 Visual     | 02      | Visual works as a compiler, but only tests and one motion call (`clipSignal.ts:86`) use it | Five confirmed bugs: root names not sealed (`names.ts:27`); hash depends on key order (`equal.ts`); posed connectors moved twice (`emit.ts:197`); `Camera.interpolate` goes -Infinity then NaN at deep zoom (`Camera.ts:255`); id-less relations clash and get reported as Cycle. The current laws catch none of them. `Scene.CombinerDefs` and `clipAwareHitLaw` don't exist.                           |
+| 2 Morph      | 03      | `v2/p2-seam` merges clean and passes; its ticked boxes claim more than landed              | Carry on interrupt is empty for animated marks (`carry.ts` vs `targets.ts:215`). The last filmed frame drops overlays (`Frames.ts:352` vs `:167`). `visualSignal` has five faults. `Transition.between` runs its own engine and leaves ghost marks. The contrast guard has three faults. `awaitSettled` hangs when its scope closes. `Signal` and `Motion` reject `Curve`. Drag still depends on motion. |
+| 3 Diagram    | 05      | The APIs exist but the wiring underneath is fake                                           | `Solver.Solver` from context is never read: `draw.ts` still runs the 32-round serial loop. 0 of 33 types draw a Visual; the shims `drawn.ts` and `parts.ts` paper over it. Story on `v2/p3-story` is partial (no `film` verb, no inheritance law). `v2/p3-kits-a2` fails its own gates.                                                                                                                  |
+| 3 Render     | 06      | Mostly done                                                                                | The "< 64 KB/frame" figure is a counter the code reports about itself; a 1080p frame actually allocates 8.3 MB plus a copy. No v2 reel run has been recorded. The `layerNative` fallback has no test.                                                                                                                                                                                                    |
+| 4 Drag/Board | 04      | Two lanes that can't build against each other (54 errors with both applied)                | Drag: no actor, and `let memory` is shared across fibers. Board: CAS runs under a lock, so it can never contend; history marks break; persistence loses events. The "COBYLA" solver isn't COBYLA, the velocity fit is linear (spec: quadratic), and drop zones are boxes (spec: hulls).                                                                                                                  |
+| 5 Ecosystem  | 07      | Partial                                                                                    | EventLog is absent. `LayerRef` appears only inside a law. DNS pinning is left to the host. `Assets.layerHttp` has SSRF and image-bomb holes.                                                                                                                                                                                                                                                             |
+| Golden       | 08      | 0 of 6 compile                                                                             | `Layers` blocks all six. The program texts also have errors of their own (see below).                                                                                                                                                                                                                                                                                                                    |
+| Curation     | c/01–05 | Boxes ticked in the commit that wrote them (6e80c40a), untouched since                     | About 4,650 lines specify every public export. No one has checked the code's exports against them.                                                                                                                                                                                                                                                                                                       |
+
+Tests today:
+
+- Every law runs on seed 1 (`packages/testing/src/internal/testing/run.ts:36,111`).
+- Planted mutants (`packages/effect-diagram/test/laws/mutants.test.ts`, 11 of them) cover only Phase 0's laws.
+- Type tests are written `// @ts-expect-error <prose>`. TypeScript ignores the prose, so any error on that line passes.
+- These laws can't fail for the bug they name: `retargetC1Law`, `playerLifecycleAndZeroLeak`, `framesSteadyStateAlloc`,
+  `diagramUsesPublicVisual`, `visualFoldRoundTrip`, `drawSeparatesDefect`, `mixOklabAgrees`, and drag's
+  `zoomInvariance`/`small`/`rebase`.
+- `smallEditSmallMoveLaw` makes 0 edits on 13 of the 33 types.
+
+## The test standard
+
+A test earns its place when:
+
+1. It states a behaviour someone relies on: a user, a golden program, or a spec MUST.
+2. Its expected answer doesn't come from the code under test. The answer is worked by hand, a closed form, or an
+   independent oracle. A helper shared with the code (like `Color.ratio` in both the guard and its law) doesn't count,
+   and neither does a counter the code reports about itself.
+3. Its generators reach the hard cases: degenerate, extreme, coalesced, interrupted, scope closed mid-flight.
+4. It is shown to fail on broken code: every law ships planted mutants that it must reject.
+
+Working rules:
+
+- Every bug fix starts as a red test, committed in the same lane before the fix.
+- A law that checked nothing fails. Zero cases, zero edits or zero moves is a failure, not a pass.
+- A spec box is ticked only with a link to the law or golden test that proves it.
+- A milestone first turns red the audited bugs its work stands on, and fixes them before building on top.
+
+## Test infrastructure (built in M0)
+
+- **T1 Seeds.** Laws take a list of fixed seeds in the gate, so runs stay reproducible. `bun run laws --soak` runs
+  many random seeds outside the gate (on gpu). A failing seed prints, and once fixed it joins the list as a regression
+  seed.
+- **T2 Planted mutants for every suite.** Generalise `mutants.test.ts`: each law suite exports its mutants (a broken
+  implementation plus the law that must reject it), and the `laws` stage runs them.
+- **T3 Pinned type errors.** Replace `@ts-expect-error <prose>` with `// @expect-error TS2345 <reason>`. A small checker
+  compiles the type-test files and asserts two things: each marked line fails with exactly that code, and no other
+  line fails. tsgo has no JS API, so the checker reads `tsc` output.
+- **T4 Golden tests.** G1–G6 go in `packages/effect-diagram/test/golden/`; the existing vitest glob and the types stage
+  pick them up. Each program lands once it compiles, carrying the hand-worked assertions below.
+- **T5 Honest measures.** Allocation and timing claims read the runtime (heap deltas, buffer identity), never a counter
+  the code keeps about itself.
+- **T6 Mutation scores.** `bun run mutate <pkg>`, on demand and outside the gate, scores how many generated mutants a
+  package's tests kill. It runs first in M5, where its first measurement sets goal 2's bar.
+
+## Contracts to freeze before fanning out
+
+Frozen means the types are written, have T3 type tests, and the lead has committed them to `v2/phases` before any lane
+builds on them.
+
+- **C1 Drawing.** What `Diagram.Drawing<M>` returns and what `DrawEnv.previous` holds. Depends on decision D1.
+- **C2 Drag.**
+  - `Target`, `Session`, `Preview` and `StartOptions`.
+  - The diagram's action type `A`; core never defined it.
+  - `Diagram.dragTarget`'s signature.
+  - What `Session.rebase` returns, which `Conflict.decide` needs.
+  - `BoardInput` carries a `PointerSample`.
+  - `VarySolver` is a Service, not a Reference.
+  - The Stage name (D5).
+  - Drag renders a `Scene`, the end product under any D1 outcome, so C2 doesn't wait on D1.
+- **C3 Layers.** `effect-diagram/Layers` (`headless`, `render`, `browser`, `test`), which every golden program imports.
+- **C4 Board.**
+  - One `TxRef<BoardDoc>`, with `accept` run outside the transaction.
+  - History marks keyed by id.
+  - The `Board.make`, `batch` and `Binding` signatures.
+  - `BoardView.make` and `plugins`.
+
+## Milestones
+
+### M0: one base and the test infrastructure
+
+1. Commit `v2/gate-speed` and merge it into `v2/phases`.
+2. Commit the uncommitted work on `v2/p4-drag` and `v2/p4-board` to their lane branches as is, so a working tree is no
+   longer its only copy.
+3. Merge `v2/p2-seam`. Correct spec 03's ticks to what really landed.
+4. `v2/p3-story`: red tests, then fixes, for the duplicate ids (`story.ts:192`), `fromSpec` ignoring `spec.type`, and
+   the dropped last keyframe (`animate.ts:118`). Merge, with spec 05 item 3 marked partial until the `film` verb exists.
+5. `v2/p3-kits-a2`: fix its type, lint and format failures; check the four C4 snapshots it changes (`elements/lib`
+   width 211 → 186). Merge.
+6. Build T1–T3 and the no-vacuous-pass rule. Write the standard into specs/README.md.
+7. Fix spec 08's program texts (list below).
+8. Side lane: the `Assets.layerHttp` security holes, red then green. They are a P0 in spec 07, independent of
+   everything else, and about 1–2 days of work.
+
+### M1: contracts and the first golden programs
+
+1. Freeze C2–C4 with T3 type tests:
+   - curation/04's B1–B7;
+   - spec 08's T5 and T6, which no test covers yet;
+   - T2 at `Drag.Feel` and `PointerSample`.
+2. Build `Layers`, pulled forward from Phase 4.
+3. Red then green, for the Phase 1 bugs G1 stands on:
+   - root sealing;
+   - hash order;
+   - relation ids;
+   - posed connectors;
+   - negative coordinates and `surround([])`;
+   - `strokeScaling` dropped in `leaf.ts`;
+   - `fromScene` group duplication.
+
+   Each comes with a VisualLaws case and a planted mutant.
+4. G1 green: `Layers.headless`, and `Look.withOverride`'s `palette` → `light`.
+5. G6 green: `Patch.applyAll` and the corrected program.
+6. G5 compiles: add `PngError.cause`.
+
+### M2: Phase 4, drag and board (G3 green)
+
+- **Drag:**
+  - Code:
+    - A single-owner actor (`Queue.sliding(1)`, `PubSub.sliding`, `TxRef<Status>`) replaces `engine.ts`.
+    - Keep the combinators, `between.ts` and the solver maths.
+    - Wire the catalog in core and `Diagram.dragTarget`.
+  - Feel laws, rewritten:
+    - zoom 2 really runs;
+    - `small`, `reach` and `still` lose their escape hatches;
+    - `rebase` gets a changed scene;
+    - coalesced samples are generated;
+    - the flick check can actually fire;
+    - laws run against any engine, not `Engine.launch`.
+  - Planted mutants: no admission cap, no hysteresis, stale `pointerSeq`, float `matchId`.
+- **Board,** in parallel with drag once C2 and C4 are frozen; its commit core doesn't need drag:
+  - Restart the commit core.
+  - History marks by id.
+  - Persistence subscribes before the snapshot.
+  - Fix the A11y wedge.
+  - An interrupt-safe commit.
+  - Wire rebase and ToolState.
+  - Build Stage, `effect/ui`, and `BoardView.make` with plugins.
+  - InteractionLaws: 6 suites, each with planted mutants.
+
+### M3: Phase 5 (G4 green)
+
+- EventLog with HLC as `Board.Persistence`, plus `eventLogHlcConvergence` with non-converging mutants. Type tests E2
+  and E3.
+- `LayerRef` live reload: a cli `--watch`, and the docs.
+- AgUi's `animate` verb.
+- DNS resolve-and-pin by default in apps/cli.
+
+### M4: Phase 3 for real (G5 and G2 green)
+
+- **Solver wiring.**
+  - `draw` reads the optional Solver and runs `solveAll` concurrently, in place of the 32-round loop.
+  - `visualGraph` and `prepare` read the context; `prepare` reads `Look.Current`.
+  - G5's spy-solver assertion (a 41-node model reaches the solver) goes green. It fails today.
+- **The Visual migration**, scoped by D1. Freeze C1 first.
+- **Red then green, for the motion and render bugs G2 stands on:**
+  - carry for animated marks;
+  - the last frame's overlays;
+  - the five `visualSignal` faults;
+  - `awaitSettled` when its scope closes;
+  - the worker pool on interrupt, with the Node skip at `render.test.ts:129` removed;
+  - `bake` at scale 0.
+- **Spec 06:**
+  - an honest allocation figure;
+  - the 64 KB/frame target kept or revised (D3);
+  - a recorded v2 reel run.
+- **G2 green:** the encoder layer and `Layers.render`.
+
+### M5: the rest of the audited bugs and the weak laws
+
+- **Bugs:**
+  - morph:
+    - one morph engine, `Transition.between` built on `Morph.between`;
+    - the three contrast-guard faults;
+    - `tween.ts`'s undefined keys;
+  - `extend` on curved signals, and `loop(loop(s))`;
+  - `Camera.interpolate` at deep zoom, checked against the `-asinh` closed form;
+  - trace's collinear end and zero-area marks;
+  - `FontSet` equality;
+  - `Stream.peel` before `ExecutionPlan`;
+  - `Effect.context` clobbering in AgUi and video;
+  - `Kanban.move`;
+  - chart scales (inverted domains, NaN, empty Gantt/XyChart);
+  - ELK orphans and parent cycles;
+  - kits-a2's `FIXED_*` port constraints.
+- **Laws:**
+  - `retargetC1`: a real right derivative.
+  - `playerLifecycle`: carry left on, velocities asserted, `awaitSettled` raced against scope close.
+  - `contrastNeverBelow`: its own WCAG maths, with opacity and crossfade.
+  - `extrapolationModes`: curved signals and `loop`.
+  - `frameExactBoundaries`: run through `Frames`.
+  - `smallEditSmallMove`: edits for the 13 types it skips.
+  - `diagramUsesPublicVisual`, `visualFoldRoundTrip` and `drawSeparatesDefect`.
+  - `mixOklabAgrees` and `inGamut`: independent oracles.
+  - StoryLaws: a generator.
+- **T6:** the first mutation scores per package, which set goal 2's bar. Soak runs on gpu.
+
+### M6: spec sweep (goal 1)
+
+Walk every MUST, every acceptance item and all five curation sheets. Each gets a test, or a spec edit the user decides.
+Size it after M5 by counting what is still unlinked. Known items to start from:
+
+- **Phase 0:** the env var names; `Units.millisUnsafe`; `Effect.runSync` in library code.
+- **Phase 1:** `Scene.CombinerDefs`; `clipAwareHitLaw`.
+- **Phase 2:**
+  - `Signal` and `Motion` take `Curve`;
+  - drag no longer depends on motion;
+  - `Motion.gen` and `yield*`.
+- **Phase 3:** Story's `film` verb; the inheritance law.
+- **Phase 4:** real COBYLA; the quadratic velocity fit; hull drop zones; the chain stack pops.
+- **Curation:** a script diffs each sheet's export list against the built API.
+
+### M7: ship (goals 3 and 4)
+
+- Merge `v2/phases` into main.
+- Move the docs app and the examples onto v2, and write the release notes.
+- Goal 4's check: a fresh agent given only the docs writes each golden program; record where it went wrong and what
+  caught it.
+- Publishing to npm is the user's call.
+
+## Golden program assertions
+
+Every expected answer is worked out by hand from the program's inputs.
+
+| #  | Runs under                                             | Asserts                                                                                                                                                                                                                                                   |
+| -- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1 | node                                                   | The gRPC connector's ends sit on gateway's right edge and worker's left edge (±0.5 px). The cards are 56 px apart. The VPC box holds worker and db with ≥ 16 px padding and leaves gateway out. The SVG's accent is `#2563eb`.                            |
+| G2 | node, with a fake `Video.Encoder` that captures frames | 3.5 s gives 105 frames (pin the end-frame rule). Each frame is 1080×1920×4 bytes. `cache` is drawn at 3.4 s and absent at 0.5 s. Text contrast stays ≥ 4.5 through the morph, computed by the test. The audit is empty at `minText` 14 and reports at 40. |
+| G3 | node for the feel laws; happy-dom for Stage            | Press b, drag to column 2 slot 1 and release: the result equals the test's own `moveCard(initial, "b", "col2", 1)`. Release more than 56 px from every slot: the initial state comes back.                                                                |
+| G4 | node; happy-dom for the view                           | After the batch the label is "Gateway v2", and one undo restores the input exactly. Deleting db removes e2, and one undo restores both. A batch on one of two boards leaves the other untouched.                                                          |
+| G5 | node                                                   | The PNG bytes are exactly what the custom rasterizer returned, and it was called with `scale: 2`. A spy solver sees the 41-node model; this fails today.                                                                                                  |
+| G6 | node                                                   | Input with b's shape typed `diamnd` and an edge to a missing `c` comes back with 0 problems: b is a diamond, 2 nodes are kept, and every edge end exists. A failure inside the text service surfaces as a defect, not a problem.                          |
+
+Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
+
+## Spec 08 text fixes
+
+- `Flowchart.diagram` should be `Flowchart.Flowchart`, and the model type is `Model_`.
+- G2:
+  - `direction` should be `layout.direction`.
+  - `Motion.gen` takes `yield`, not `yield*`: a Clip isn't iterable (`Motion.ts:597`). Either fix the text or make Clip iterable.
+  - `Story.drawAll` returns an array, so the `[before, after]` destructure must handle `undefined`.
+- G3: Drag's `render` takes a Scene; the text hands it a `PreparedVisual`.
+- G4: `density` should be `metrics.density`.
+- G6:
+  - Effect 4's `Array.filterMap` takes a `Result`.
+  - The logic is wrong, not just the imports: it applies fixes to the already-salvaged model. The working form is
+    `Patch.applyUnknown(Flowchart)(input, Problem.fixes(problems))`.
+- `Video.EncoderLayer` (spec 06:57), `BoardView.plugins`, Board's `target` option and `PngError.cause` are missing from
+  the audit's list. Each needs either an implementation or a spec edit.
+
+## Open decisions for the user
+
+- **D1 Visual migration scope.** This is the biggest cost in the plan.
+  - Full migration: all 33 types draw a Visual, the shims are deleted, and the audit becomes honest. About 6–10
+    lane-weeks; the types are about 23.5K lines plus about 3.6K lines of kits.
+  - Pilot first (recommended): migrate three types behind C1 (flowchart, sequence, and one kit type), then measure
+    alloc, small-edit movement and code size before committing to the rest.
+  - Amend the spec: Scene stays the draw output, and Visual stays the authoring layer for hand-built pictures (G1) and
+    motion. Delete the shims and the misleading audit scoring, and untick 05-2.
+- **D3 64 KB/frame.** resvg appears to hand out pixels only as a copy. Either keep the target and find a zero-copy path,
+  or restate it as the honest steady-state figure.
+- **D4 How lanes run.** One at a time in one session, or 3–4 parallel lanes in Rex sessions on gpu. The second is
+  faster and costs more.
+- **D5 Stage vs Surface.** Motion's `Stage` is the page an actor reads: the parts and the surfaces it can stand on.
+  About 20 files use it, and it already exports a type named `Surface`. Recommended: free `Stage` for the interactive
+  runtime (spec 04, curation/04 and G3 already use that name) and rename motion's (for example `Page`). The other
+  choice: keep `Surface` and edit the specs.
+
+D2 (the commits) is settled: git is left to the lead.
+
+## Lane process
+
+- Lanes start from the `v2/phases` tip and merge back within about a day. No lane works from a stale base.
+- Lanes run `bun run ready --fast`. The lead runs the full ready at integration and regenerates `etc/files.txt`.
+- Briefs follow the permission-prompt rules: fresh folders, guarded paths, no deletes in loops.
+- Every session ends with its work committed to its lane branch.
+
+## Rough size
+
+| Work                            | Estimate                            |
+| ------------------------------- | ----------------------------------- |
+| M0                              | about 2–3 days                      |
+| M1                              | about 1 week                        |
+| M2                              | 4–7K lines, 3–5 lane-sized pieces   |
+| M3                              | 2–3 weeks (EventLog is 1–2 of them) |
+| M4 without the Visual migration | about 2 weeks                       |
+| Visual migration (full)         | 6–10 lane-weeks                     |
+| M5                              | about 1–2 weeks                     |
+| M6, M7                          | sized after M5                      |

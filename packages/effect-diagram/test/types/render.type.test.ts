@@ -23,11 +23,11 @@ const options: Video.EncodeOptions = { format: "mp4", fps: [30_000, 1001], width
 
 describe("render, used wrongly", () => {
   it("D6: a lookup or a check is an Option, not its value", () => {
-    // @ts-expect-error `mimeOf` gives an Option, which has no `startsWith`
+    // @ts-expect-error TS2339 `mimeOf` gives an Option, which has no `startsWith`
     expect(() => Assets.mimeOf(PNG_HEAD).startsWith("image/")).toThrow()
-    // @ts-expect-error `safeHref` gives an Option, which has no `length`
+    // @ts-expect-error TS2339 `safeHref` gives an Option, which has no `length`
     expect(Svg.safeHref("https://example.com/a.png").length).toBeUndefined()
-    // @ts-expect-error `sizeOf` gives an Option, not a size
+    // @ts-expect-error TS2322 `sizeOf` gives an Option, not a size
     const size: Scene.Size = Assets.sizeOf(PNG_HEAD)
     expect(Option.isOption(size)).toBe(true)
     expect(Assets.mimeOf(PNG_HEAD)).toStrictEqual(Option.some("image/png"))
@@ -44,9 +44,9 @@ describe("render, used wrongly", () => {
       >
     >()
     expectTypeOf(Video.encode(Frames.stream(timeline), options)).toEqualTypeOf(encoded)
-    // @ts-expect-error an encoder takes frames, not numbers
+    // @ts-expect-error TS2345 an encoder takes frames, not numbers
     Stream.make(1, 2).pipe(Video.encode(options))
-    // @ts-expect-error a frame is `Frames.Frame` now, handed back with `release`; `Frames.Still` is gone
+    // @ts-expect-error TS2694 a frame is `Frames.Frame` now, handed back with `release`; `Frames.Still` is gone
     const still: Frames.Still = undefined
     expect(still).toBeUndefined()
   })
@@ -62,7 +62,7 @@ describe("render, used wrongly", () => {
     )
     expect(Frames.times(built, [30_000, 1001]).at(-1)).toBe(built.durationMs)
     expect(Frames.isSeekable(moved)).toBe(true)
-    // @ts-expect-error the old shape (a `duration` and an `at`) is no seekable: `durationMs` and `sample` are
+    // @ts-expect-error TS2769 the old shape (a `duration` and an `at`) is no seekable: `durationMs` and `sample` are
     const old = () => Frames.stream({ duration: 100, at: () => scene })
     expect(old).toBeTypeOf("function")
   })

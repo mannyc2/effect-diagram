@@ -15,13 +15,13 @@ describe("Units", () => {
     const world = Units.WorldPx.set(10)
     const frames = Units.Tick.set(3)
     const group = Units.GroupId.set("g")
-    // @ts-expect-error a world length is not a screen length
+    // @ts-expect-error TS2345 a world length is not a screen length
     onScreen(world)
-    // @ts-expect-error a plain number is not a screen length
+    // @ts-expect-error TS2345 a plain number is not a screen length
     onScreen(10)
-    // @ts-expect-error frames are not milliseconds
+    // @ts-expect-error TS2345 frames are not milliseconds
     after(frames)
-    // @ts-expect-error a group's id is not a mark's
+    // @ts-expect-error TS2345 a group's id is not a mark's
     markNamed(group)
     expect(onScreen(Units.toScreen(world, 2))).toBe(20)
     expect(after(Units.ticksToMs(frames, 60))).toBe(50)

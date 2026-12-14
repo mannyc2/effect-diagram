@@ -17,9 +17,9 @@ const [a, b, c] = [Scene.empty(100, 100), Scene.empty(200, 100), Scene.empty(100
 
 describe("morph used wrongly", () => {
   it("M1: an OKLCH blend is two-way only", () => {
-    // @ts-expect-error a blend of any number of states is premultiplied OKLab: OKLCH has no N-way mean
+    // @ts-expect-error TS2322 a blend of any number of states is premultiplied OKLab: OKLCH has no N-way mean
     Morph.blend([a, b, c], [0.3, 0.3, 0.4], { space: "oklch" })
-    // @ts-expect-error not even the two-way arcs
+    // @ts-expect-error TS2322 not even the two-way arcs
     Morph.blend([a, b, c], [0.3, 0.3, 0.4], { space: "oklch-shorter" })
     expect(Morph.between(a, b, 0.5, { space: "oklch-shorter" }).width).toBe(150)
     expect(Morph.blend([a, b, c], [0.3, 0.3, 0.4], { space: "oklab" }).width).toBeCloseTo(130)
@@ -27,7 +27,7 @@ describe("morph used wrongly", () => {
 
   it("M2: a spring moves in a unit it has a rest for", () => {
     const config = { frequency: 2, damping: 1 }
-    // @ts-expect-error meters is no unit a spring knows when it has settled
+    // @ts-expect-error TS2322 meters is no unit a spring knows when it has settled
     Spring.channel({ key: "x", unit: "meters", config, value: [0], target: [1] })
     const ch = Spring.channel({ key: "x", unit: "px", config, value: [0], target: [1] })
     expect(Spring.isSettled(ch)).toBe(false)

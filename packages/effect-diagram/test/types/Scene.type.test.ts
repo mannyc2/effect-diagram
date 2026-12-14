@@ -18,20 +18,20 @@ describe("Scene", () => {
       width: 4,
       height: 4
     }])
-    // @ts-expect-error an Option<Mark> is not a Mark
+    // @ts-expect-error TS2339 an Option<Mark> is not a Mark
     const id: string = Scene.find(scene, "a").id
     expect(id).toBeUndefined()
     expect(Option.map(Scene.find(scene, "a"), (m) => m.id)).toEqual(Option.some("a"))
   })
 
   it("has no v1 names left (V10)", () => {
-    // @ts-expect-error mixMatrix is motion's, not the scene's
+    // @ts-expect-error TS2339 mixMatrix is motion's, not the scene's
     expect(Scene.mixMatrix).toBeUndefined()
-    // @ts-expect-error lineTo is deleted: outlines are built with `polyline` or `cubicOutline`
+    // @ts-expect-error TS2551 lineTo is deleted: outlines are built with `polyline` or `cubicOutline`
     expect(Scene.lineTo).toBeUndefined()
-    // @ts-expect-error frame is `boundsOf`
+    // @ts-expect-error TS2339 frame is `boundsOf`
     expect(Scene.frame).toBeUndefined()
-    // @ts-expect-error schema is `Schema`
+    // @ts-expect-error TS2551 schema is `Schema`
     expect(Scene.schema).toBeUndefined()
     expect(Scene.boundsOf).toBeTypeOf("function")
     expect(Scene.Schema).toBeDefined()

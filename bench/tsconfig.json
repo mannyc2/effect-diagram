@@ -3,5 +3,5 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "types": ["bun", "node"], "noPropertyAccessFromIndexSignature": false },
   "include": ["."],
-  "exclude": ["fixtures", "audit/harness.js"]
+  "exclude": ["fixtures", "audit/harness.js", "runs"]
 }

@@ -21,7 +21,7 @@ const isFlowchart = /*#__PURE__*/ Schema.is(Flowchart.schema)
 
 describe("Diagram is a struct, its Schema is .schema (D1, T7)", () => {
   it("a diagram is not a Schema", () => {
-    // @ts-expect-error D1, T7: the diagram is not a codec; decode with `Flowchart.schema`
+    // @ts-expect-error TS2740 D1, T7: the diagram is not a codec; decode with `Flowchart.schema`
     const asCodec: Schema.Codec<Flow.Model_, unknown> = Flowchart
     expectTypeOf(Flowchart.schema).toEqualTypeOf<Schema.Codec<Flow.Model_, unknown>>()
     expect([isFlowchart(raw), Schema.isSchema(asCodec), Schema.isSchema(Flowchart.schema)]).toEqual([true, false, true])
@@ -31,7 +31,7 @@ describe("Diagram is a struct, its Schema is .schema (D1, T7)", () => {
 
   it("its members are read-only", () => {
     const rename = () => {
-      // @ts-expect-error T7: a diagram's members cannot be reassigned
+      // @ts-expect-error TS2540 T7: a diagram's members cannot be reassigned
       Flowchart.name = "other"
     }
     // A frozen object refuses the write in strict code, as a module is.
@@ -44,11 +44,11 @@ describe("select is typed by the collection's element (D2, T4)", () => {
   it("takes the element's own fields and their values", () => {
     expectTypeOf(Flowchart.select("nodes", { where: { shape: "diamond" } })).toEqualTypeOf<Part.Select>()
     expectTypeOf(Flowchart.select("edges", { where: { from: { in: ["write"] } } })).toEqualTypeOf<Part.Select>()
-    // @ts-expect-error D2: a field the element does not have
+    // @ts-expect-error TS2353 D2: a field the element does not have
     Flowchart.select("nodes", { where: { nonExistent: 123 } })
-    // @ts-expect-error T4: a value of the wrong type for the field
+    // @ts-expect-error TS2322 T4: a value of the wrong type for the field
     Flowchart.select("nodes", { where: { label: 123 } })
-    // @ts-expect-error T4: a collection the model does not have
+    // @ts-expect-error TS2345 T4: a collection the model does not have
     Flowchart.select("rows", {})
     expectTypeOf<Part.ElementOf<Flow.Model_, "nodes">>().toEqualTypeOf<Flow.Model_["nodes"][number]>()
   })
@@ -57,7 +57,7 @@ describe("select is typed by the collection's element (D2, T4)", () => {
 describe("draw is a dual, never curried twice (D3)", () => {
   it("takes the diagram first or last", () => {
     const curried = () =>
-      // @ts-expect-error D3: the v1 double-curried call
+      // @ts-expect-error TS2345 D3: the v1 double-curried call
       Diagram.draw(Flowchart)(model)
     expectTypeOf(Diagram.draw(Flowchart, model)).toEqualTypeOf(Flowchart.pipe(Diagram.draw(model)))
     expectTypeOf(Diagram.drawTotal(Flowchart, model)).toEqualTypeOf(Flowchart.pipe(Diagram.drawTotal(model)))
@@ -73,7 +73,7 @@ describe("draw says what it needs and how it fails (D4, T3)", () => {
     // service reports the same missing service, which the expected error stands for here.
     // @effect-diagnostics missingEffectContext:off
     const unprovided = (): Effect.Effect<Diagram.Drawn<Flow.Model_>, Diagram.DrawError | Solver.LayoutError> =>
-      // @ts-expect-error D4, T3: no TextMetrics provided
+      // @ts-expect-error TS2375 D4, T3: no TextMetrics provided
       Diagram.draw(Flowchart, model)
     // @effect-diagnostics missingEffectContext:error
     expectTypeOf(Diagram.draw(Flowchart, model)).toEqualTypeOf<

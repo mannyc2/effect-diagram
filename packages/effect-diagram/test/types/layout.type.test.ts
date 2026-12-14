@@ -26,11 +26,11 @@ const needsHost: Layer.Layer<Solver.Solver, never, Host> = Layer.effect(
 
 describe("Layout's solver layers", () => {
   it("route takes layers that build a solver", () => {
-    // @ts-expect-error D5: a bare solver is not a layer
+    // @ts-expect-error TS2353 a route names its solver `layer`, not `solver` (the next line holds D5)
     Layout.route([{ when: () => true, solver: rawShape }], Layout.layerBuiltins)
-    // @ts-expect-error a bare solver is not a route's layer either
+    // @ts-expect-error TS2739 a bare solver is not a route's layer either
     Layout.route([{ when: () => true, layer: rawShape }], Layout.layerBuiltins)
-    // @ts-expect-error a layer of another service is not a solver
+    // @ts-expect-error TS2379 a layer of another service is not a solver
     Layout.route([], Text.layerBuiltin)
     expect(Layout.route([], Layout.layerBuiltins)).toBeDefined()
   })

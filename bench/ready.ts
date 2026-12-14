@@ -13,6 +13,7 @@
  *   laws    vitest: the laws every type passes
  *   gone    vitest: today's removed paths stay removed
  *   pure    bench/gates/pure.ts
+ *   pinned  bench/gates/pinned.ts: each type test's @ts-expect-error names its codes, and the line fails with them
  *   build   bench/build.ts: every package's dist/, once, for packed
  *   packed  bench/gates/packed.ts (check-packed) on that build
  *
@@ -40,7 +41,7 @@ import * as Host from "./lib/host.ts"
 import * as Proc from "./lib/proc.ts"
 import { folders, plain, ROOT } from "./lib/workspace.ts"
 
-const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "build", "packed"] as const
+const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "pinned", "build", "packed"] as const
 type Stage = (typeof STAGES)[number]
 const isStage = (name: string): name is Stage => Array.some(STAGES, (stage) => stage === name)
 const listed = flag("--only")
@@ -247,6 +248,7 @@ const steps = (path: Path.Path) => {
       part("dprint check", [bun, "--bun", bin("dprint"), "check"])
     ], { concurrency: 2 }),
     pure: Effect.map(part("bench/gates/pure.ts", [bun, "bench/gates/pure.ts"]), Array.of),
+    pinned: Effect.map(part("bench/gates/pinned.ts", [bun, "bench/gates/pinned.ts"]), Array.of),
     build: Effect.map(part("bench/build.ts", [bun, "bench/build.ts"]), Array.of),
     packed: Effect.map(part("bench/gates/packed.ts --built", [bun, "bench/gates/packed.ts", "--built"]), Array.of)
   } satisfies Record<Exclude<Stage, VitestStage>, Effect.Effect<ReadonlyArray<Part>, unknown, unknown>>
@@ -282,7 +284,7 @@ const chosen = (stage: Stage): boolean => {
 }
 
 /**
- * Every stage chosen, side by side: the vitest run, types, pure, and lint then build and packed, each stage reported
+ * Every stage chosen, side by side: the vitest run, types, pure then pinned, and lint then build and packed, each stage reported
  * as it ends and kept in `done`. packed does not run on a failed build.
  */
 const stages = (done: Ref.Ref<ReadonlyArray<Done>>) =>
@@ -317,7 +319,10 @@ const stages = (done: Ref.Ref<ReadonlyArray<Done>>) =>
     yield* Effect.all([
       tested,
       chosen("types") ? timed("types") : Effect.void,
-      chosen("pure") ? timed("pure") : Effect.void,
+      Effect.gen(function*() {
+        if (chosen("pure")) yield* timed("pure")
+        if (chosen("pinned")) yield* timed("pinned")
+      }),
       shipped
     ], { concurrency: 4, discard: true })
   })

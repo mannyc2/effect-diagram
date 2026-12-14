@@ -27,39 +27,39 @@ const b = Visual.ref("b")
 const rejected = [
   // V1 / T1: compileSync takes no Visual<"async">.
   () =>
-    // @ts-expect-error a Visual<"async"> needs prepare or compile
+    // @ts-expect-error TS2345 a Visual<"async"> needs prepare or compile
     Visual.compileSync(asyncLayout, { measure }),
   // V2: "async" climbs through row, column and withOverlay.
   () =>
-    // @ts-expect-error a row holding an async child is async
+    // @ts-expect-error TS2345 a row holding an async child is async
     Visual.compileSync(Visual.row([sync, asyncLayout]), { measure }),
   () =>
-    // @ts-expect-error a column holding an async child is async
+    // @ts-expect-error TS2345 a column holding an async child is async
     Visual.compileSync(Visual.column([asyncLayout]), { measure }),
   () =>
-    // @ts-expect-error an async overlay makes the host async
+    // @ts-expect-error TS2345 an async overlay makes the host async
     Visual.compileSync(sync.pipe(Visual.withOverlay([asyncLayout])), { measure }),
   // V3 / T3: compile needs Text.TextMetrics, so it is no Effect that needs nothing (the Effect language service
   // reports the same missing service, which the expected error stands for here).
   // @effect-diagnostics missingEffectContext:off
   (): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
-    // @ts-expect-error Text.TextMetrics is required
+    // @ts-expect-error TS2375 Text.TextMetrics is required
     Visual.compile(Visual.text("hi")),
   // @effect-diagnostics missingEffectContext:error
   // V4: children first, options after.
   () =>
-    // @ts-expect-error options before children
+    // @ts-expect-error TS2353 options before children
     Visual.row({ gap: 8 }, [Visual.empty]),
   // V5: named dimension bags.
   () =>
-    // @ts-expect-error a rect takes { width, height }
+    // @ts-expect-error TS2554 a rect takes { width, height }
     Visual.rect(120, 60),
   () =>
-    // @ts-expect-error a circle takes { radius }
+    // @ts-expect-error TS2345 a circle takes { radius }
     Visual.circle(24),
   // V8: a connector is no relation.
   () =>
-    // @ts-expect-error connectors attach with withOverlay
+    // @ts-expect-error TS2739 connectors attach with withOverlay
     sync.pipe(Visual.withRelations([Visual.connect(a.right, b.left)]))
 ]
 

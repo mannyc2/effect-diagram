@@ -165,15 +165,22 @@ describe("BoardView's update, in Stories", () => {
       assert.strictEqual(s.model.said, "Parse the grammar selected. Space picks it up.")
     })))
 
-  it.effect("walks a build frame by frame for its length, and a reader's press or a new selection ends it", () =>
+  it.effect("walks a build frame by frame for its length, paused while hidden; a press or a new selection ends it", () =>
     run(Effect.gen(function*() {
       const { adapter, seen } = yield* kanbanBoard()
-      // A build 100 ms long, whatever the scene.
+      // A build 100 ms long, whatever the scene. While it plays it hears whether the tab shows, and takes frames.
       const walk = () => Motion.timeline([{ _tag: "Hold", duration: 100 }])
       const s = yield* Story.make(Build, { adapter, walk })
-      assert.deepStrictEqual([s.model.at, s.subscriptions.length], [0, 1])
+      assert.deepStrictEqual([s.model.at, s.subscriptions.length], [0, 2])
       s.shared(Seen, seen).send(BuildMessage.TickedFrame({ delta: 40 }))
       assert.strictEqual(s.model.at, 40)
+      // Hidden: no frames asked for, and one that comes anyway plays nothing; shown, frames again.
+      s.send(BuildMessage.ChangedVisibility({ visible: false }))
+      assert.strictEqual(s.subscriptions.length, 1)
+      s.send(BuildMessage.TickedFrame({ delta: 40 }))
+      assert.strictEqual(s.model.at, 40)
+      s.send(BuildMessage.ChangedVisibility({ visible: true }))
+      assert.strictEqual(s.subscriptions.length, 2)
       // A frame counts 100 ms at most, and the walk ends at the build's length, and the frames with it.
       s.send(BuildMessage.TickedFrame({ delta: 500 }))
       assert.deepStrictEqual([s.model.at, s.subscriptions.length], [undefined, 0])

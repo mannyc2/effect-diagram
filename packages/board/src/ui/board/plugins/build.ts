@@ -1,8 +1,9 @@
 /**
  * `plugins.build`: plays `Motion.build` on the board's scene from when the board mounts, each part `step` ms (400 unless
- * given) in `order`, held `hold` ms between parts, a frame at a time. While it plays, its frame covers the board's
- * drawing, under the board's camera, and the drawing beneath hides. A reader's press on the board ends it, the whole
- * drawing at once, as does any key or press that changes what the board selects or holds.
+ * given) in `order`, held `hold` ms between parts, a frame at a time, paused while the tab is hidden (`Query.Visibility`).
+ * While it plays, its frame covers the board's drawing, under the board's camera, and the drawing beneath hides. A
+ * reader's press on the board ends it, the whole drawing at once, as does any key or press that changes what the board
+ * selects or holds.
  */
 import * as Motion from "@effect-diagram/motion/Motion"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -38,13 +39,14 @@ const heldOf = (s: Board.State<unknown>): string =>
 const HIDE_DRAWING = ".ed-plane:has(>.ed-overlay [data-ed-cover])>svg.ed-root{visibility:hidden}"
 
 /**
- * The build's messages: a frame, a reader's press on its cover, and a change of the board.
+ * The build's messages: a frame, a reader's press on its cover, a change of the board, and the tab shown or hidden.
  * @stability experimental
  */
 export const BuildMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   TickedFrame: { delta: Schema.Finite },
   PressedCover: {},
-  ChangedBoard: {}
+  ChangedBoard: {},
+  ChangedVisibility: { visible: Schema.Boolean }
 })
 const Message = BuildMessage
 
@@ -56,8 +58,15 @@ const BuildDef = /*#__PURE__*/ Html.component({
     adapter: ViewedSchema,
     walk: /*#__PURE__*/ Schema.declare(isWalk, { expected: "a build's timeline" })
   }),
-  /** How far the build has played, in ms (none once it ends), and what the board selected or held when last read. */
-  model: /*#__PURE__*/ Schema.Struct({ at: /*#__PURE__*/ Schema.optional(Schema.Finite), held: Schema.String }),
+  /**
+   * How far the build has played, in ms (none once it ends), what the board selected or held when last read, and
+   * whether the tab shows.
+   */
+  model: /*#__PURE__*/ Schema.Struct({
+    at: /*#__PURE__*/ Schema.optional(Schema.Finite),
+    held: Schema.String,
+    visible: Schema.Boolean
+  }),
   message: Message,
   reads: {
     board: {
@@ -74,10 +83,12 @@ const BuildDef = /*#__PURE__*/ Html.component({
  */
 export const Build = /*#__PURE__*/ Component.provide(
   /*#__PURE__*/ BuildDef.make({
-    init: ($) => ({ at: 0, held: heldOf($.props.adapter.state.value) }),
+    init: ($) => ({ at: 0, held: heldOf($.props.adapter.state.value), visible: true }),
     update: {
-      // A frame comes back from a hidden tab as one long one: a step of at most 100 ms.
+      // A frame comes back from a hidden tab as one long one: a step of at most 100 ms. A hidden tab's frames, from a
+      // host that sends them still, play nothing.
       TickedFrame: ($, { delta }) => {
+        if (!$.model.visible) return $.model
         const at = ($.model.at ?? 0) + Math.min(delta, 100)
         const length = $.props.walk($.reads.board.state.scene).durationMs
         return $.evolve({ at: at >= length ? undefined : at })
@@ -86,10 +97,14 @@ export const Build = /*#__PURE__*/ Component.provide(
       ChangedBoard: ($) => {
         const held = heldOf($.reads.board.state)
         return $.evolve({ held, at: (at) => (held === $.model.held ? at : undefined) })
-      }
+      },
+      ChangedVisibility: ($, { visible }) => $.evolve({ visible })
     },
+    // While it plays: whether the tab shows, and the frames while it does.
     subscriptions: ($) => [
-      $.model.at !== undefined && HtmlSubscription.onAnimationFrame((delta) => Message.TickedFrame({ delta }))
+      $.model.at !== undefined && HtmlSubscription.onVisibility((visible) => Message.ChangedVisibility({ visible })),
+      $.model.at !== undefined && $.model.visible &&
+      HtmlSubscription.onAnimationFrame((delta) => Message.TickedFrame({ delta }))
     ],
     view: (h, model) => {
       if (model.at === undefined) return View.text("")

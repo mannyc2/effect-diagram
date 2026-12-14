@@ -20,7 +20,7 @@ import * as Exit from "effect/Exit"
 import * as Logger from "effect/Logger"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
+import { knobAt, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
 
 /** The defects a cause carries. */
 const defectsOf = (cause: Cause.Cause<unknown>): ReadonlyArray<unknown> =>
@@ -69,6 +69,29 @@ describe("Drag session: a state the page refuses", () => {
         shown: Option.some("value=150"),
         settled: Option.some("value=250"),
         drop: Option.some({ value: 250 })
+      })
+    }))
+
+  it.effect("alone at its spec's root, whose render fails, is never shown nor dropped on", () =>
+    Effect.gen(function*() {
+      // The spec is the stop at 150 alone, guessed where its knob is drawn. Its render fails, first asked at the press;
+      // then the pointer goes to 150 and rests there. Nothing shows, the start's scene stays, and a drop lands nothing.
+      const target = slider({
+        spec: () => Drag.state<Slider>({ value: 150 }, { guess: knobAt(150) }),
+        render: (
+          state
+        ) => (state.value === 150 ? Effect.fail("150 is not drawn") : Effect.succeed(sceneAt(state.value)))
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* s.awaitSettled
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      const p = yield* s.latest
+      expect({ matchId: p.matchId, choice: p.choice, scene: p.scene, drop: yield* s.drop }).toEqual({
+        matchId: "",
+        choice: Option.none(),
+        scene: sceneAt(50),
+        drop: Option.none()
       })
     }))
 

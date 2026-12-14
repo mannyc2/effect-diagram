@@ -3,10 +3,9 @@
  * cleanly and holds no lock while it waits (`acceptEffectServicesLaw`), passing on the board for a kanban and a
  * flowchart, and rejecting `v2/p4-board`'s commit (one lock every change took as it asked `accept`) and a board that
  * lands what the page refuses; and a camera's zoom is anchored, stepped and bounded as its options say, its pinned
- * marks staying put on screen (`unifiedCameraLaw`), passing on a stage, and rejecting a zoom about the view's origin, a
- * stage that drops the options it is given, a view that takes its camera into its pinned marks too, and two stages that
- * show no point alike. A board given the stage's options moves no camera yet (its camera's input is m2-view's): that
- * run is `it.fails`, naming it.
+ * marks staying put on screen (`unifiedCameraLaw`), passing on a stage, and on a board and a stage given the same
+ * options, their cameras agreeing, and rejecting a zoom about the view's origin, a stage that drops the options it is
+ * given, a view that takes its camera into its pinned marks too, and two stages that show no point alike.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -175,9 +174,7 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       ])
     }))
 
-  // m2-view (M2): the board takes no camera input yet: it drops Wheel and Pinch and the zoom keys
-  // (`internal/board/input.ts`, "the camera's inputs are the stage's"), so its camera stays where the stage's moves.
-  it.effect.fails("unifiedCameraLaw holds on a board given the stage's camera options, their cameras agreeing", () =>
+  it.effect("unifiedCameraLaw holds on a board given the stage's camera options, their cameras agreeing", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.unifiedCameraLaw(stageAndBoard)).toEqual(OK("unifiedCameraLaw"))
     }).pipe(Effect.provide(Testing.fixedText())))

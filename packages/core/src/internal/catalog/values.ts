@@ -8,8 +8,8 @@ import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
-import type { Spec } from "../dragTypes.ts"
-import { make, type VaryNode } from "../nodes.ts"
+import * as Drag from "@effect-diagram/drag/Drag"
+import type { Choice, Node } from "./types.ts"
 import type { Context } from "./context.ts"
 
 /** A strict RFC 6901 array index: `0`, or digits with no leading zero. */
@@ -30,67 +30,58 @@ export interface ValueAxis {
   readonly max?: number | undefined
 }
 
-const valueVary = (
+const valueVary = <M>(
   axes: ReadonlyArray<ValueAxis>,
   label: (shown: ReadonlyArray<number>) => string,
   prec: number,
   renderPrec?: number
-): VaryNode => ({
-  _tag: "Vary",
-  params: Array.map(axes, (a) => a.value),
-  state: (params) => {
-    const values = Array.map(axes, (a, k) => {
-      const raw = params[k]
-      const bounded = Number.clamp(raw !== undefined && globalThis.Number.isFinite(raw) ? raw : a.value, {
-        minimum: a.min ?? -Infinity,
-        maximum: a.max ?? Infinity
-      })
-      return renderPrec !== undefined ? roundAt(bounded, renderPrec) : bounded
-    })
-    const shown = Array.map(values, (v) => roundAt(v, prec))
-    const patch: Patch.Patch = Array.map(axes, (a, k) => ({ op: "replace", path: a.path, value: values[k] ?? a.value }))
-    return {
-      key: `value:${Array.join(Array.map(shown, (v) => `${v}`), ",")}`,
-      gesture: "value",
-      label: label(shown),
-      patch,
-      layout: []
-    }
-  },
-  ...(Array.some(axes, (a) => a.min !== undefined || a.max !== undefined)
-    ? {
-      constraint: (params) =>
-        Array.flatMap(axes, (a, k) => {
-          const v = params[k] ?? a.value
-          return [...(a.min !== undefined ? [a.min - v] : []), ...(a.max !== undefined ? [v - a.max] : [])]
+): Node<M> =>
+  Drag.vary<M, Choice>({
+    params: Array.map(axes, (a) => a.value),
+    action: (params) => {
+      const values = Array.map(axes, (a, k) => {
+        const raw = params[k]
+        const bounded = Number.clamp(raw !== undefined && globalThis.Number.isFinite(raw) ? raw : a.value, {
+          minimum: a.min ?? -Infinity,
+          maximum: a.max ?? Infinity
         })
-    }
-    : {}),
-  step: Array.map(axes, (a) => a.step)
-})
+        return renderPrec !== undefined ? roundAt(bounded, renderPrec) : bounded
+      })
+      const shown = Array.map(values, (v) => roundAt(v, prec))
+      const patch: Patch.Patch = Array.map(axes, (a, k) => ({ op: "replace", path: a.path, value: values[k] ?? a.value }))
+      return {
+        key: `value:${Array.join(Array.map(shown, (v) => `${v}`), ",")}`,
+        gesture: "value",
+        label: label(shown),
+        patch,
+        layout: []
+      }
+    },
+    constraints: Array.flatMap(axes, (a, k) => [
+      ...(a.min === undefined ? [] : [(params: ReadonlyArray<number>) => (a.min ?? 0) - (params[k] ?? a.value)]),
+      ...(a.max === undefined ? [] : [(params: ReadonlyArray<number>) => (params[k] ?? a.value) - (a.max ?? 0)])
+    ]),
+    step: Array.map(axes, (a) => a.step)
+  })
 
 /** Shared value-drag spec: renders exact (or `fine`-rounded) values for accurate slopes, rounds to `precision` on drop. */
 export const valueSpec = <M>(
   axes: ReadonlyArray<ValueAxis>,
   label: (shown: ReadonlyArray<number>) => string,
   options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
-): Spec<M> => {
+): Node<M> => {
   const prec = options?.precision ?? 100
-  return make<M>({
-    _tag: "OnDrop",
-    node: valueVary(axes, label, prec, options?.fine),
-    f: (choice) => ({
-      ...choice,
-      patch: Array.map(
-        choice.patch,
-        (op) => "value" in op && typeof op.value === "number" ? { ...op, value: roundAt(op.value, prec) } : op
-      )
-    })
-  })
+  return Drag.onDrop(valueVary<M>(axes, label, prec, options?.fine), (choice: Choice) => ({
+    ...choice,
+    patch: Array.map(
+      choice.patch,
+      (op) => "value" in op && typeof op.value === "number" ? { ...op, value: roundAt(op.value, prec) } : op
+    )
+  }))
 }
 
 /** One or two values along the type's scale (`"value"`, `"values/0"`, or `["x", "y"]`): a vary with no guess. */
-export const valueNode = (cx: Context): VaryNode | undefined => {
+export const valueNode = <M>(cx: Context): Node<M> | undefined => {
   const spec = cx.own.info.value
   if (spec === undefined || cx.grab._tag === "End") return undefined
   const axes: Array<ValueAxis> = []
@@ -107,5 +98,5 @@ export const valueNode = (cx: Context): VaryNode | undefined => {
       step: Math.max(1, Math.abs(v0) / 10)
     })
   }
-  return valueVary(axes, (shown) => `Set ${cx.label} to ${Array.join(Array.map(shown, (v) => `${v}`), ", ")}`, 100, 100)
+  return valueVary<M>(axes, (shown) => `Set ${cx.label} to ${Array.join(Array.map(shown, (v) => `${v}`), ", ")}`, 100, 100)
 }

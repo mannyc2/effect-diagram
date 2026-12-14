@@ -3,12 +3,12 @@
  * target and status; each `vary`'s numbers and slope; the state shown. Also what the memory reads of a scene: each
  * part's main mark, and where a grab sits in it. Every number in px. Plain.
  */
-import type * as Patch from "@effect-diagram/doc/Patch"
+import type { VarySolverService } from "./services.ts"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import type { Choice, Frame, Grab, Spec } from "./dragTypes.ts"
-import { fitsConstraint, type Node, nudged, type Params, type VaryNode } from "./nodes.ts"
+import type { Choice, Grab, Preview } from "./dragTypes.ts"
+import { fitsConstraint, type Keyed, nudged, type Params, type VaryNode } from "./nodes.ts"
 
 export type { Grab } from "./dragTypes.ts"
 
@@ -16,8 +16,36 @@ type Point = Scene.Point
 type Box = Scene.Box
 type Mark = Scene.Mark
 
-/** Every number in px. The pointer pays for a landed render: it is admitted over this much travel. */
-export const ADMIT = 64
+/**
+ * The feel's distances, in the scene's px (screen px over the camera's zoom): a landed render is admitted over
+ * `admit` of travel, a state is sticky by `stickiness`, a `whenFar` background is `far` away, and pointer moves under
+ * `jitter` are hand tremor, admitted by time (`admitMs`) rather than by travel.
+ */
+export interface FeelPx {
+  /** Scene px per screen px: a spec's own distances (stickiness, `whenFar`'s gaps, a snap) are screen px times it. */
+  readonly scale: number
+  readonly admit: number
+  readonly stickiness: number
+  readonly far: number
+  readonly jitter: number
+  readonly admitMs: number
+}
+
+/** The feel at zoom 1: Dragology's constants, in screen px. */
+export const FEEL: FeelPx = { scale: 1, admit: 64, stickiness: 8, far: 48, jitter: 2, admitMs: 120 }
+
+/** The feel in the scene's px at `zoom` screen px per scene px. */
+export const feelAt = (screen: FeelPx, zoom: number): FeelPx => {
+  const z = globalThis.Number.isFinite(zoom) && zoom > 0 ? zoom : 1
+  return {
+    scale: 1 / z,
+    admit: screen.admit / z,
+    stickiness: screen.stickiness / z,
+    far: screen.far / z,
+    jitter: screen.jitter / z,
+    admitMs: screen.admitMs
+  }
+}
 
 /** Target geometry of a discrete leaf: either a grabbed point (`Fixed`/`Switch`) or a mark bbox (`DropTarget`). */
 export type LeafTarget =
@@ -38,11 +66,11 @@ export type LeafStatus<M> =
   | { readonly _tag: "Drawn"; readonly scene: Scene.Scene | undefined; readonly next: M | undefined }
 
 /** One discrete state of the spec, with what is known of its target. */
-export interface Leaf<M> {
+export interface Leaf<M, A> {
   readonly key: string
-  readonly choice: Choice
+  readonly choice: Choice<A>
   readonly geom: LeafTarget
-  readonly follow: ((model: M) => Spec<M>) | undefined
+  readonly follow: ((model: M) => Keyed<M, A>) | undefined
   /** The part's key once the state is drawn (a line keyed by its ends changes key when an end moves). */
   readonly part: string
   /** Distance added to a state drawn with no guess, paid off by travel: it enters from far away. */
@@ -54,24 +82,24 @@ export interface Leaf<M> {
   status: LeafStatus<M>
 }
 
-export const isDrawn = <M>(leaf: Leaf<M>): boolean => leaf.status._tag === "Drawn"
+export const isDrawn = <M, A>(leaf: Leaf<M, A>): boolean => leaf.status._tag === "Drawn"
 
-export const isBad = <M>(leaf: Leaf<M>): boolean => leaf.status._tag === "Bad"
+export const isBad = <M, A>(leaf: Leaf<M, A>): boolean => leaf.status._tag === "Bad"
 
-export const leafScene = <M>(leaf: Leaf<M>): Scene.Scene | undefined =>
+export const leafScene = <M, A>(leaf: Leaf<M, A>): Scene.Scene | undefined =>
   leaf.status._tag === "Drawn" ? leaf.status.scene : undefined
 
 /** A leaf's model, while it is kept: checked, or drawn and kept (a switch's, a chain's, a blend's by a join). */
-export const leafModel = <M>(leaf: Leaf<M>): M | undefined =>
+export const leafModel = <M, A>(leaf: Leaf<M, A>): M | undefined =>
   leaf.status._tag === "Checked" || leaf.status._tag === "Drawn" ? leaf.status.next : undefined
 
-export interface VaryMemory {
+export interface VaryMemory<A> {
   readonly key: string
-  readonly node: VaryNode
+  readonly node: VaryNode<Choice<A>>
   params: Params
   /** The grabbed point's offset from `guess`, as the last landed render showed it. */
   offset: Point
-  choice: Choice
+  choice: Choice<A>
   scene: Scene.Scene | undefined
   sceneParams: Params | undefined
   grab: Point | undefined
@@ -84,8 +112,8 @@ export interface VaryMemory {
 }
 
 /** The check a state passes before it may be shown: the next model, or undefined. */
-export interface Check<M> {
-  (model: M, patch: Patch.Patch): { readonly next: M } | undefined
+export interface Check<M, A> {
+  (model: M, action: A): { readonly next: M } | undefined
 }
 
 export const CENTER_GRAB: Grab = { _tag: "Body", u: 0.5, v: 0.5 }
@@ -94,69 +122,77 @@ export const CENTER_GRAB: Grab = { _tag: "Body", u: 0.5, v: 0.5 }
  * A `between`'s blend by the target's join (`Target.blend`): its newest state, which a drop lands on, the state whose
  * render waits, and the newest render landed, shown till the next lands (the marks mixed till the first does).
  */
-export interface BlendMemory {
-  choice: Choice | undefined
-  wanted: Choice | undefined
+export interface BlendMemory<A> {
+  choice: Choice<A> | undefined
+  wanted: Choice<A> | undefined
   scene: Scene.Scene | undefined
 }
 
-/** How a target blends states by its join: the patch from `from` to the weighted models mixed. */
-export type Blend<M> = (from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch
+/** How a target blends states by its join: the action from `from` to the weighted states mixed. */
+export type Blend<M, A> = (from: M, weighted: ReadonlyArray<readonly [M, number]>) => A
 
-/** Mutually exclusive match output inside `Shown<M>`. */
-export type Active<M> =
+/** Mutually exclusive match output inside `Shown<M, A>`. */
+export type Active<M, A> =
   | { readonly _tag: "Empty" }
-  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M> }
-  | { readonly _tag: "Vary"; readonly vary: VaryMemory }
+  | { readonly _tag: "Leaf"; readonly leaf: Leaf<M, A> }
+  | { readonly _tag: "Vary"; readonly vary: VaryMemory<A> }
   | {
     readonly _tag: "Blended"
     /** The heaviest contributing leaf (drop target, where the target has no join). */
-    readonly leaf: Leaf<M>
-    readonly weights: ReadonlyArray<readonly [Leaf<M>, number]>
+    readonly leaf: Leaf<M, A>
+    readonly weights: ReadonlyArray<readonly [Leaf<M, A>, number]>
     /** The blend by the target's join, where it has one: drawn, and dropped on. */
-    readonly blend: BlendMemory | undefined
+    readonly blend: BlendMemory<A> | undefined
   }
 
-export const EMPTY_ACTIVE: Extract<Active<never>, { readonly _tag: "Empty" }> = { _tag: "Empty" }
+export const EMPTY_ACTIVE: Extract<Active<never, never>, { readonly _tag: "Empty" }> = { _tag: "Empty" }
 
-export interface Memory<M> {
+export interface Memory<M, A> {
   readonly model: M
   readonly scene: Scene.Scene
   readonly part: string
   readonly grab: Grab
-  readonly root: Node<M>
-  readonly leaves: Map<string, Leaf<M>>
-  readonly list: Array<Leaf<M>>
-  readonly varies: Map<string, VaryMemory>
+  readonly root: Keyed<M, A>
+  readonly leaves: Map<string, Leaf<M, A>>
+  readonly list: Array<Leaf<M, A>>
+  readonly varies: Map<string, VaryMemory<A>>
   readonly winners: Map<string, number>
-  readonly check: Check<M>
+  readonly check: Check<M, A>
   readonly keep: number
   /** The spec goes on from its states (`withChaining`): every leaf keeps its model. */
   readonly chains: boolean
   /** The target's join, which a `between` blends its states by (`Target.blend`); absent, it mixes their marks. */
-  readonly blend: Blend<M> | undefined
+  readonly blend: Blend<M, A> | undefined
   /** Each `between`'s blend by the join, by its path in the spec. */
-  readonly blends: Map<string, BlendMemory>
-  /** The drop's patch so far, when a switch has moved the start. */
-  readonly before: Patch.Patch
+  readonly blends: Map<string, BlendMemory<A>>
+  /** The drop's action so far, when a switch has moved the start; undefined till one has. */
+  readonly before: A | undefined
   readonly beforeKeys: ReadonlyArray<string>
+  /** Two actions in turn as one (`Target.chain`); absent, the later. */
+  readonly chain: ((before: A, after: A) => A) | undefined
+  /** The held part's key once an action is drawn (`Target.heldAfter`); absent, the part keeps its key. */
+  readonly heldAfter: ((part: string, action: A, grab: Grab) => string) | undefined
+  /** The feel's distances in the scene's px: screen px over the camera's zoom (`Drag.Feel`). */
+  readonly feel: FeelPx
+  /** How a `vary` is solved (`Drag.VarySolver`). */
+  readonly solver: VarySolverService
   pointer: Point
-  shown: Shown<M>
+  shown: Shown<M, A>
 }
 
 /** What a frame shows, before its scene is composed. */
-export interface Shown<M> {
-  readonly active: Active<M>
+export interface Shown<M, A> {
+  readonly active: Active<M, A>
   readonly floating: boolean
   readonly snap?: number | undefined
-  readonly during: ReadonlyArray<(scene: Scene.Scene, frame: Frame) => Scene.Scene>
-  readonly onDrop: ReadonlyArray<(choice: Choice, model: M) => Choice>
+  readonly during: ReadonlyArray<(scene: Scene.Scene, preview: Preview<A>) => Scene.Scene>
+  readonly onDrop: ReadonlyArray<(choice: Choice<A>, model: M) => Choice<A>>
   readonly chaining: boolean
   /** Which `whenFar` backgrounds are on, by path: part of the match, so adopting a target never flips one. */
   readonly far: string
 }
 
-export const emptyShown = <M>(): Shown<M> => ({
+export const emptyShown = <M, A>(): Shown<M, A> => ({
   active: EMPTY_ACTIVE,
   floating: false,
   during: [],
@@ -263,28 +299,12 @@ export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true)
   return { _tag: "Body", u: rel(at.x - b.x, b.width), v: rel(at.y - b.y, b.height) }
 }
 
-/** The part's key after a patch: a line keyed `from->to` (with optional `#N` duplicate suffix) follows a moved end. */
-// pattern-exception: PAT-04 — once per choice a press offers (bench: start-windows-ab.ts, a line's press over 2,000 presses, p50 1.155 through effect/String and Option, 1.011 native)
-/* oxlint-disable effecttsgo/prefer-effect-string */
-export const partAfter = (part: string, choice: Choice, grab?: Grab): string => {
-  const op = choice.patch[0]
-  if (choice.gesture !== "end" || op === undefined || op.op === "remove") return part
-  // The end a line moves to is a part's key: a string, or a number written as one.
-  const key = op.value
-  if (typeof key !== "string" && typeof key !== "number") return part
-  // The id after the collection's slash, without its duplicate suffix.
-  const slash = part.indexOf("/")
-  const id = part.slice(slash + 1).replace(/#\d+$/, "")
-  const arrow = id.indexOf("->")
-  if (arrow < 0) return part
-  const isFrom = grab?._tag === "End" ? grab.end === "from" : op.path.endsWith("/from") || op.path.endsWith("/source")
-  const prefix = part.slice(0, slash + 1)
-  return isFrom ? `${prefix}${key}->${id.slice(arrow + 2)}` : `${prefix}${id.slice(0, arrow)}->${key}`
-}
-/* oxlint-enable effecttsgo/prefer-effect-string */
+/** The held part's key once a state is drawn: the target's word for it (a line keyed by its ends follows a moved end). */
+export const partAfter = <M, A>(m: Memory<M, A>, part: string, choice: Choice<A>, grab?: Grab): string =>
+  m.heldAfter === undefined ? part : m.heldAfter(part, choice.action, grab ?? m.grab)
 
 /** The nudge a slope is read off: `+step`, or `-step` where `+step` leaves the constraint (a point at its edge). */
-export const reading = (node: VaryNode, i: number, tried = 0): Params | undefined => {
+export const reading = <L>(node: VaryNode<L>, i: number, tried = 0): Params | undefined => {
   if ((tried & 1) === 0) {
     const on = nudged(node, i, 1)
     if (fitsConstraint(node, on)) return on
@@ -296,7 +316,7 @@ export const reading = (node: VaryNode, i: number, tried = 0): Params | undefine
   return undefined
 }
 
-export const varyOf = (node: VaryNode, key: string, start: Point | undefined): VaryMemory => ({
+export const varyOf = <A>(node: VaryNode<Choice<A>>, key: string, start: Point | undefined): VaryMemory<A> => ({
   key,
   node,
   params: node.params,
@@ -318,10 +338,10 @@ export const varyOf = (node: VaryNode, key: string, start: Point | undefined): V
  * and a drop where the pointer pressed, on the start at full weight, is the start. Undefined with no join, or while a
  * model is let go.
  */
-export const joinedChoice = <M>(
-  m: Memory<M>,
-  weights: ReadonlyArray<readonly [Leaf<M>, number]>
-): Choice | undefined => {
+export const joinedChoice = <M, A>(
+  m: Memory<M, A>,
+  weights: ReadonlyArray<readonly [Leaf<M, A>, number]>
+): Choice<A> | undefined => {
   const shares = Array.map(weights, ([leaf, w]) => [leaf, Number.round(w, 4)] as const)
   const models = Array.flatMap(shares, ([leaf, w]) => {
     const next = leafModel(leaf)
@@ -330,9 +350,8 @@ export const joinedChoice = <M>(
   if (m.blend === undefined || models.length !== weights.length) return undefined
   return {
     key: `between:${Array.join(Array.map(shares, ([leaf, w]) => `${leaf.key}@${w}`), "+")}`,
-    gesture: "custom",
     label: Array.join(Array.map(shares, ([leaf, w]) => `${leaf.choice.label} ${Number.round(w * 100, 0)}%`), ", "),
-    patch: m.blend(m.model, Array.filter(models, ([, w]) => w > 0)),
-    layout: []
+    action: m.blend(m.model, Array.filter(models, ([, w]) => w > 0)),
+    same: false
   }
 }

@@ -6,7 +6,8 @@
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import type { Choice, Frame } from "./dragTypes.ts"
+import * as Option from "effect/Option"
+import type { Choice, Frame, Preview } from "./dragTypes.ts"
 import { activeLeaf, heaviestOf, snappedOf } from "./match.ts"
 import { type Active, grabIn, hyp, isDrawn, type Leaf, leafScene, type Memory, partAfter } from "./memory.ts"
 
@@ -28,7 +29,7 @@ export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): S
 }
 
 /** The state a drop on the shown match lands on: a vary's newest, a blend's by the join, else the leaf's. */
-const landsOn = <M>(a: Active<M>): Choice | undefined => {
+const landsOn = <M, A>(a: Active<M, A>): Choice<A> | undefined => {
   switch (a._tag) {
     case "Vary":
       return a.vary.choice
@@ -44,31 +45,31 @@ const landsOn = <M>(a: Active<M>): Choice | undefined => {
 }
 
 /** A state with the start a switch moved folded in; undefined is the start. */
-const fromStart = <M>(m: Memory<M>, own: Choice | undefined): Choice | undefined => {
-  if (m.before.length === 0) return own
-  if (own === undefined) {
-    return { key: Array.join(m.beforeKeys, ">"), gesture: "custom", label: "", patch: m.before, layout: [] }
-  }
-  return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), patch: [...m.before, ...own.patch] }
+const fromStart = <M, A>(m: Memory<M, A>, own: Choice<A> | undefined): Choice<A> | undefined => {
+  const before = m.before
+  if (before === undefined) return own
+  if (own === undefined) return { key: Array.join(m.beforeKeys, ">"), label: "", action: before, same: false }
+  const action = m.chain === undefined ? own.action : m.chain(before, own.action)
+  return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), action }
 }
 
 /** What a drop on the shown state does, with the start a switch moved folded in; undefined is the start. */
-const choiceOf = <M>(m: Memory<M>): Choice | undefined => {
+const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
   const s = m.shown
   const base = landsOn(s.active)
   return fromStart(
     m,
-    base === undefined || base.patch.length === 0 ? undefined : Array.reduce(s.onDrop, base, (c, f) => f(c, m.model))
+    base === undefined || base.same ? undefined : Array.reduce(s.onDrop, base, (c, f) => f(c, m.model))
   )
 }
 
 /** The state the scene stands for, before a drop's maps, with the start a switch moved folded in. */
-const shownOf = <M>(m: Memory<M>): Choice | undefined => {
+const shownOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
   const base = landsOn(m.shown.active)
-  return fromStart(m, base === undefined || base.patch.length === 0 ? undefined : base)
+  return fromStart(m, base === undefined || base.same ? undefined : base)
 }
 
-const progressOf = <M>(m: Memory<M>): { readonly drawn: number; readonly settled: boolean } => {
+const progressOf = <M, A>(m: Memory<M, A>): { readonly drawn: number; readonly settled: boolean } => {
   let drawn = 0
   let settled = true
   for (const l of m.list) {
@@ -83,7 +84,7 @@ const progressOf = <M>(m: Memory<M>): { readonly drawn: number; readonly settled
 }
 
 /** The frame the memory shows: the state's render (or the scene on screen until it lands), the part floating. */
-export const frame = <M>(m: Memory<M>): Frame => {
+export const frame = <M, A>(m: Memory<M, A>): Frame<A> => {
   const s = m.shown
   let scene = m.scene
   let part = m.part
@@ -113,7 +114,7 @@ export const frame = <M>(m: Memory<M>): Frame => {
     case "Vary":
       if (s.active.vary.scene !== undefined) {
         scene = s.active.vary.scene
-        part = partAfter(m.part, s.active.vary.choice, m.grab)
+        part = partAfter(m, m.part, s.active.vary.choice)
       }
       break
     case "Empty":
@@ -125,7 +126,7 @@ export const frame = <M>(m: Memory<M>): Frame => {
     const g = grabIn(scene, part, m.grab)
     if (g !== undefined && !snappedOf(m, s)) scene = shift(scene, part, { x: m.pointer.x - g.x, y: m.pointer.y - g.y })
   }
-  const f: Frame = {
+  return {
     choice: choiceOf(m),
     shown: shownOf(m),
     continuous: s.active._tag === "Vary" || s.active._tag === "Blended",
@@ -134,10 +135,35 @@ export const frame = <M>(m: Memory<M>): Frame => {
     ...progressOf(m),
     states: m.list.length + m.varies.size
   }
-  return s.during.length === 0 ? f : { ...f, scene: Array.reduce(s.during, scene, (sc, fn) => fn(sc, f)) }
 }
 
-const leafCenter = <M>(l: Leaf<M>): Point | undefined =>
+/** What a session stamps a frame with: the sample it answers, the start's epoch, and the pointer's velocity. */
+export interface Stamp {
+  readonly pointerSeq: number
+  readonly epoch: number
+  readonly velocity: Point
+}
+
+/** A frame as a session hands it out: the actions bare, stamped, with the spec's `during` drawn over its scene. */
+export const previewOf = <M, A>(m: Memory<M, A>, f: Frame<A>, stamp: Stamp): Preview<A> => {
+  const p: Preview<A> = {
+    ...stamp,
+    matchId: f.shown?.key ?? "",
+    choice: f.choice === undefined ? Option.none() : Option.some(f.choice.action),
+    shown: f.shown === undefined ? Option.none() : Option.some(f.shown.action),
+    label: f.shown?.label ?? "",
+    continuous: f.continuous,
+    scene: f.scene,
+    pointer: f.pointer,
+    drawn: f.drawn,
+    states: f.states,
+    settled: f.settled
+  }
+  const during = m.shown.during
+  return during.length === 0 ? p : { ...p, scene: Array.reduce(during, p.scene, (sc, fn) => fn(sc, p)) }
+}
+
+const leafCenter = <M, A>(l: Leaf<M, A>): Point | undefined =>
   l.geom._tag === "Point"
     ? l.geom.eff
     : l.geom.effBox && { x: l.geom.effBox.x + l.geom.effBox.width / 2, y: l.geom.effBox.y + l.geom.effBox.height / 2 }
@@ -146,7 +172,7 @@ const leafCenter = <M>(l: Leaf<M>): Point | undefined =>
  * The keyboard: from `from`, the nearest target in the arrow's direction (within 45° of it), or undefined. A vary
  * is nudged instead, by its step per axis (`step[1] ?? step[0]` for Y; five times with Shift).
  */
-export const towards = <M>(m: Memory<M>, from: Point, dir: Point, big: boolean): Point | undefined => {
+export const towards = <M, A>(m: Memory<M, A>, from: Point, dir: Point, big: boolean): Point | undefined => {
   const vary = m.shown.active._tag === "Vary"
     ? m.shown.active.vary
     : m.list.length <= 1

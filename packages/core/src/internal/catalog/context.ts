@@ -8,9 +8,8 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type { Choice } from "../dragTypes.ts"
-import { type Grab, mainMarks } from "../memory.ts"
-import type { Node } from "../nodes.ts"
+import * as Drag from "@effect-diagram/drag/Drag"
+import type { Choice, Node } from "./types.ts"
 
 type Box = Scene.Box
 type Point = Scene.Point
@@ -36,7 +35,7 @@ export interface Context {
   readonly rec: Rec
   readonly scene: Scene.Scene
   readonly part: Part.Ref
-  readonly grab: Grab
+  readonly grab: Drag.Grab
   readonly boxes: ReadonlyMap<string, Box>
   readonly coll: (key: string) => Coll | undefined
   readonly own: Coll
@@ -48,9 +47,9 @@ export interface Context {
   readonly placed: ReadonlyArray<Placed>
 }
 
-export const fixed = <M>(state: Choice, guess?: Point): Node<M> => ({ _tag: "Fixed", state, guess })
+export const fixed = <M>(state: Choice, guess?: Point): Node<M> => Drag.fixed<M, Choice>(state, { guess })
 
-export const closest = <M>(nodes: ReadonlyArray<Node<M>>): Node<M> => ({ _tag: "Closest", nodes, stickiness: 8 })
+export const closest = <M>(nodes: ReadonlyArray<Node<M>>): Node<M> => Drag.closest(nodes, { stickiness: 8 })
 
 export const center = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 
@@ -99,7 +98,7 @@ const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, Box> => {
   const known = drawnBoxes.get(scene)
   if (known !== undefined) return known
   const boxes = new Map<string, Box>()
-  for (const [p, m] of mainMarks(scene)) boxes.set(p, Scene.bounds([m]))
+  for (const [p, m] of Drag.mainMarks(scene)) boxes.set(p, Scene.bounds([m]))
   drawnBoxes.set(scene, boxes)
   return boxes
 }
@@ -109,7 +108,7 @@ export const contextOf = (
   model: unknown,
   scene: Scene.Scene,
   part: Part.Ref,
-  grab: Grab
+  grab: Drag.Grab
 ): Context | undefined => {
   const rec: Rec = Predicate.isObject(model) ? model : {}
   const colls = Part.keyings(catalog)

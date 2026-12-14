@@ -9,7 +9,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type { Node } from "../nodes.ts"
+import type { Node } from "./types.ts"
 import { at, boxMid, center, type Context, fixed, nameOf, type Rec, slotPos, slotWhere } from "./context.ts"
 
 /** Into: a parent reference takes each part of its collections (never the part itself or what it holds), or none. */

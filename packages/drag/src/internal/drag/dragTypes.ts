@@ -1,40 +1,28 @@
 /**
- * The drag vocabulary `Drag` shares with its engine (`./engine.ts`, `./nodes.ts`, `./catalog/generate.ts`) and that
- * a diagram type's members name (`Diagram.Members.drag`): specs, the states they reach, the frames a drag shows, and
- * what a drag is handed. `Drag` re-exports them.
+ * The drag vocabulary `Drag` shares with its engine (`./engine.ts`, `./nodes.ts`): specs over any state `S` and the
+ * action `A` a drop commits, the target that checks and draws a state, the previews a drag shows, and a session. Drag
+ * knows nothing of a diagram: a diagram's catalog, patches and layout are core's (`Diagram.dragTarget`). `Drag`
+ * re-exports them.
  */
-import type * as Part from "@effect-diagram/doc/Part"
-import type * as Patch from "@effect-diagram/doc/Patch"
-import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
 import type * as Duration from "effect/Duration"
 import type * as Effect from "effect/Effect"
+import type * as Inspectable from "effect/Inspectable"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Stream from "effect/Stream"
-import type * as SubscriptionRef from "effect/SubscriptionRef"
 
 /** The brand every `Spec` carries; the engine's specs (`./nodes.ts`) implement it. */
-export const SpecTypeId = "~effect-diagram/Drag/Spec" as const
+export const SpecTypeId = "~effect-diagram/drag/Spec" as const
 export type SpecTypeId = typeof SpecTypeId
 
-/** `end`: a line's end moves to another part. `custom`: a state an author wrote. */
-export type Gesture = "into" | "order" | "move" | "value" | "end" | "custom"
-
-/** One reachable state: what a drop there does. */
-export interface Choice {
-  readonly key: string
-  readonly gesture: Gesture
-  /** In words, for screen readers, the keyboard and agents: "Move Review into Approvals". */
-  readonly label: string
-  readonly patch: Patch.Patch
-  readonly layout: ReadonlyArray<Layout.Rule>
-}
-
-/** A drag's states and how the pointer is matched to them. Plain data; pipe it through the modifiers. */
-export interface Spec<M> extends Pipeable.Pipeable {
-  readonly [SpecTypeId]: (model: M) => M
+/**
+ * A drag's states over a state `S`, the action `A` a drop there commits, and how the pointer is matched to them. Plain
+ * data; pipe it through the modifiers.
+ */
+export interface Spec<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectable {
+  /** The state it reads, invariant, and the action it commits, covariant: a brand with no runtime use. */
+  readonly [SpecTypeId]: { readonly _S: (_: S) => S; readonly _A: (_: never) => A }
 }
 
 /** Where a press fell on a part: `(u, v)` across and down its main mark's box, 0 to 1, or a line's end. */
@@ -51,106 +39,122 @@ export interface Press {
 }
 
 /**
- * A type's or a page's own drags, from the generated ones: compose, override or replace them. `press` is where the
- * part was pressed, for a drag that depends on it (a box's edge resizes it where its middle moves it); a part no
- * pointer pressed (the keyboard's, an agent's `moves`) is pressed at its main mark's centre.
+ * A pointer sample: where the pointer is, in the scene's space, when (`t`, ms, monotonic) and its place in the input
+ * (`seq`, monotonic, echoed as `Preview.pointerSeq`). `coalesced` are the samples the host merged into this one (a
+ * browser's `getCoalescedEvents`): they feed the velocity, not the match.
  */
-export interface Override<M> {
-  (generated: Generated<M>, model: M, part: Part.Ref, press: Press): Spec<M>
+export interface PointerSample {
+  readonly at: Scene.Point
+  readonly t: number
+  readonly seq: number
+  readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
 }
 
 /**
- * What generating a part's drags reads of a type: its catalog, the engines it lays out with (a move offers what the
- * scene's engine meets) and its own drags. A `Diagram` is one.
- */
-export interface Draggable<M> {
-  /** The parts, their collections and references: what a drag may change. */
-  readonly catalog: Part.Catalog
-  /** The engines the type lays out with; a move writes the rules the scene's engine honours. */
-  readonly engines: ReadonlyArray<Layout.Engine>
-  /** The type's own drags; absent, `generated.all`. */
-  readonly drag?: Override<M> | undefined
-}
-
-/**
- * What a drag session is handed: a draggable that checks a state and draws it. `Diagram.dragTarget` makes one of a
- * diagram; a free drawing writes its own.
- */
-export interface Target<M> extends Draggable<M> {
-  /** The model a state's patch makes, checked; `None` where the model refuses it, so the drag never shows it. */
-  readonly apply: (model: M, patch: Patch.Patch) => Option.Option<M>
-  /** A state drawn as the scene the drag starts from was: at its width, from it. */
-  readonly render: (model: M, from: Scene.Scene) => Effect.Effect<Scene.Scene, never, Text.TextMetrics>
-  /**
-   * A blend of states by the type's own join, where it has one (a character, DESIGN-3 §10): the patch from `from` to
-   * the weighted states' models mixed. A `between` then draws that model and a drop on it lands there. Absent, a
-   * `between` mixes the states' marks (`Morph.blend`) and a drop lands on the heaviest. `Diagram.dragTarget` gives
-   * one to a type that moves by a manner.
-   */
-  readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch) | undefined
-  /**
-   * A change of state as the type's own move, where it has one (a character, DESIGN-3 §17): from one state to another
-   * by its manner, its states on a clock. A board plays it where it would cross-fade two drawings: a switch of the
-   * drag's state, a drop that lands elsewhere than the state shown, and the way home; each state drawn as `render`
-   * draws it. `Diagram.dragTarget` gives one to a type that moves by a manner.
-   */
-  readonly move?: ((from: M, to: M) => Effect.Effect<Played<M>, never, Text.TextMetrics>) | undefined
-}
-
-/**
- * A change of state as a type moves through it (`Target.move`): how long it takes, and its state at each time, as a
+ * A change of state as a target moves through it (`Target.move`): how long it takes, and its state at each time, as a
  * script's line has them (`Script.Line`).
  */
-export interface Played<M> {
+export interface Played<S, R = never> {
   /** How long the move takes. */
   readonly duration: Duration.Duration
   /** The state `time` into the move: the state it leaves at zero, the state it goes to from `duration` on. */
-  readonly at: (time: Duration.Input) => Effect.Effect<M, never, Text.TextMetrics>
+  readonly at: (time: Duration.Input) => Effect.Effect<S, never, R>
 }
 
-/** How a drag runs beside its target: a page's own drags, how many scenes it keeps, and its spec if built already. */
-export interface StartOptions<M> {
-  /** A page's drags over the type's (`Board.Options.drag`). */
-  readonly drag?: Override<M> | undefined
-  /** Scenes kept beside the targets, the nearest the pointer; default 8. Targets are kept for every state. */
-  readonly keep?: number | undefined
+/**
+ * What a drag session is handed: how a state `S` takes an action `A` (`apply`, `None` where the state refuses it, so
+ * the drag never shows it), how a state is drawn from the scene the drag starts from (`render`), and the spec a press
+ * on a part drags (`specAt`). `Drag.target` makes one for a state that is its own action; `Diagram.dragTarget` makes
+ * one of a diagram, its actions a catalog's edits. The rest is optional, for targets whose actions are edits.
+ */
+export interface Target<S, A = S, R = never, E = never> {
+  readonly apply: (state: S, action: A) => Option.Option<S>
+  /** A state drawn as the scene the drag starts from was: at its width, from it. A failure refuses the state. */
+  readonly render: (state: S, from: Scene.Scene) => Effect.Effect<Scene.Scene, E, R>
+  /** The spec a press at `at` on the part keyed `part` drags, from `state` drawn as `scene`. */
+  readonly specAt: (state: S, scene: Scene.Scene, part: string, at: Scene.Point) => Spec<S, A>
+  /** An action's key: one state per key. Absent, a state's own key (`Drag.state`'s), else its place in the spec. */
+  readonly keyOf?: ((action: A) => string) | undefined
+  /** An action in words, for screen readers, the keyboard and agents: "Move Review into Approvals". */
+  readonly labelOf?: ((action: A) => string) | undefined
+  /** An action that changes nothing: a drop there puts the part back where it was. Absent, none does. */
+  readonly unchanged?: ((action: A) => boolean) | undefined
   /**
-   * The spec this press drags, when the caller built it already (`Drag.specAt`, on the same scene, part and point):
-   * a board builds it on the press to learn whether the part moves, and starts the drag on it past the slop.
+   * Two actions in turn as one: the action a drop commits after a switch moved the start (`switchToStateAndFollow`,
+   * `withChaining`). Absent, the later one, which is right where an action is the next state.
    */
-  readonly spec?: Spec<M> | undefined
+  readonly chain?: ((before: A, after: A) => A) | undefined
+  /** The held part's key once an action is drawn: a line keyed by its ends changes key when an end moves. */
+  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
+  /** Whether the part keyed `part` is grabbed by its ends (a line), not at a point in its box. */
+  readonly hasEnds?: ((part: string) => boolean) | undefined
+  /**
+   * A blend of states by the target's own join, where it has one (a character, DESIGN-3 §10): the action from `from`
+   * to the weighted states mixed. A `between` then draws that action and a drop on it lands there. Absent, a `between`
+   * mixes the states' marks (`Morph.blend`) and a drop lands on the heaviest.
+   */
+  readonly blend?: ((from: S, weighted: ReadonlyArray<readonly [S, number]>) => A) | undefined
+  /**
+   * A change of state as the target's own move, where it has one (a character, DESIGN-3 §17): from one state to
+   * another by its manner, its states on a clock. A board plays it where it would cross-fade two drawings.
+   */
+  readonly move?: ((from: S, to: S) => Effect.Effect<Played<S, R>, never, R>) | undefined
 }
 
-/** A part's drags from the catalog, one spec per gesture it has; each `fixed` carries a guess from the scene. */
-export interface Generated<M> {
-  /** The part where it is: a drop there changes nothing. */
-  readonly stay: Spec<M>
-  readonly into: Spec<M> | undefined
-  readonly order: Spec<M> | undefined
-  readonly move: Spec<M> | undefined
-  readonly value: Spec<M> | undefined
-  readonly end: Spec<M> | undefined
-  /** The default: `closest` of the gestures the part has, floating, back to `stay` past 48 px. */
-  readonly all: Spec<M>
+/**
+ * One reachable state, as the engine holds it: its key, its words, the action a drop there commits, and whether that
+ * action changes nothing. Internal: a preview hands out the action.
+ */
+export interface Choice<A> {
+  readonly key: string
+  readonly label: string
+  readonly action: A
+  readonly same: boolean
 }
 
-/** What a drag shows on one frame. */
-export interface Frame {
+/** A state as a spec is written: its action, and its key and words where the author gave them. */
+export interface Written<A> {
+  readonly action: A
+  readonly key?: string | undefined
+  readonly label?: string | undefined
+}
+
+/** What a drag shows on one frame, as the engine composes it (`Preview` is what a session hands out). */
+export interface Frame<A> {
   /** What a drop now lands on; undefined is the start, where a drop puts the part back. */
-  readonly choice: Choice | undefined
-  /**
-   * The state the scene stands for, before a drop's maps (`onDrop`), with the start a switch moved folded in as in
-   * `choice`; undefined is the start. Where a drop snaps elsewhere, `choice` is where it lands.
-   */
-  readonly shown: Choice | undefined
-  /**
-   * The shown state moves with the pointer: a `vary` solved for it, or a `between`'s blend. Otherwise it is one of the
-   * spec's states, and a board plays a character's change of it as its move (`Target.move`).
-   */
+  readonly choice: Choice<A> | undefined
+  /** The state the scene stands for, before a drop's maps (`onDrop`); undefined is the start. */
+  readonly shown: Choice<A> | undefined
+  /** The shown state moves with the pointer: a `vary` solved for it, or a `between`'s blend. */
+  readonly continuous: boolean
+  readonly scene: Scene.Scene
+  readonly pointer: Scene.Point
+  readonly drawn: number
+  readonly states: number
+  readonly settled: boolean
+}
+
+/**
+ * What a drag shows on one frame, stamped with the pointer sample it answers (`pointerSeq`), the spec's epoch (a
+ * switch or a rebase starts a new one) and the match's id (the shown state's key, `""` at the start).
+ */
+export interface Preview<A> {
+  readonly pointerSeq: number
+  readonly epoch: number
+  readonly matchId: string
+  /** What a drop now lands on; `None` is the start, where a drop puts the part back. */
+  readonly choice: Option.Option<A>
+  /** The state the scene stands for, before a drop's maps (`onDrop`); `None` is the start. */
+  readonly shown: Option.Option<A>
+  /** The shown state's key and words, for a board's announcements; `""` at the start. */
+  readonly label: string
+  /** The shown state moves with the pointer: a `vary` solved for it, or a `between`'s blend. */
   readonly continuous: boolean
   /** The choice's render, or a blend; the scene on screen until that render lands. A floating part is at the pointer. */
   readonly scene: Scene.Scene
   readonly pointer: Scene.Point
+  /** The pointer's velocity in px per ms: a least-squares fit over its last 100 ms, zero after a 40 ms rest. */
+  readonly velocity: Scene.Point
   /** States drawn so far, of all those the spec reaches (a `vary` counts as one). */
   readonly drawn: number
   readonly states: number
@@ -158,23 +162,54 @@ export interface Frame {
   readonly settled: boolean
 }
 
-/** A drag in progress; it lives as long as its scope, and `drop` or `cancel` end it early. */
-export interface Session<M> {
-  readonly spec: Spec<M>
-  readonly frame: SubscriptionRef.SubscriptionRef<Frame>
-  /** One frame per pointer move, and one when the shown state's render lands. */
-  readonly frames: Stream.Stream<Frame>
-  /** A pointer move, matched at once and plainly; it never waits for a render. */
-  readonly move: (at: Scene.Point) => Effect.Effect<Frame>
+/**
+ * A drag's press: the state and the scene it is drawn as, the part pressed and the sample it was pressed at; and how
+ * it runs: how many scenes it keeps, its spec if built already, and the camera's zoom.
+ */
+export interface StartOptions<S, A = S> {
+  readonly state: S
+  readonly scene: Scene.Scene
+  /** The part pressed, by its key. */
+  readonly part: string
+  /** The press, in the scene's space. */
+  readonly pointer: PointerSample
+  /** Scenes kept beside the targets, the nearest the pointer; default 8. Targets are kept for every state. */
+  readonly keep?: number | undefined
   /**
-   * The keyboard: from `from`, the nearest target in `direction` (within 45° of it), or undefined where none lies that
+   * The spec this press drags, when the caller built it already (`Target.specAt`, on the same scene, part and point):
+   * a board builds it on the press to learn whether the part moves, and starts the drag on it past the slop.
+   */
+  readonly spec?: Spec<S, A> | undefined
+  /**
+   * Screen px per scene unit (the camera's zoom, default 1): the feel's distances (`Drag.Feel`) are screen px, so a
+   * drag feels the same at every zoom.
+   */
+  readonly zoom?: number | undefined
+}
+
+/** A drag in progress; it lives as long as its scope, and `drop` or `cancel` end it early. */
+export interface Session<S, A = S> {
+  readonly spec: Spec<S, A>
+  /** The latest preview at any time, lossy: a slow reader sees the newest, never a backlog. */
+  readonly previews: Stream.Stream<Preview<A>>
+  /** The preview now. */
+  readonly latest: Effect.Effect<Preview<A>>
+  /** A pointer sample, matched at once; it never waits for a render. Answers with the preview it makes. */
+  readonly move: (sample: PointerSample) => Effect.Effect<Preview<A>>
+  /**
+   * The keyboard: from `from`, the nearest target in `direction` (within 45° of it), or `None` where none lies that
    * way; a `vary` is nudged instead, by its step per axis (five steps when `big`). `move` there to take it. Plain.
    */
-  readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Scene.Point | undefined
-  /** No render running and none waiting within the prefetch budget, till the pointer moves: a test settles on it. */
-  readonly idle: () => boolean
-  /** Ends the drag on the frame's state, checked, and interrupts the renders; undefined is the start. */
-  readonly drop: Effect.Effect<Choice | undefined>
+  readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Option.Option<Scene.Point>
+  /** Waits until no render runs and none waits within the prefetch budget: a test settles on it. */
+  readonly awaitSettled: Effect.Effect<void>
+  /** Ends the drag on the preview's state, checked, and interrupts the renders; `None` is the start. */
+  readonly drop: Effect.Effect<Option.Option<A>>
   /** Ends the drag on the start state, exactly as it was. */
   readonly cancel: Effect.Effect<void>
+  /**
+   * An edit from elsewhere, mid-drag: the drag goes on from `state` drawn as `scene`, the part held where the pointer
+   * is (a new epoch). `false`, changing nothing, where the scene draws the held part no more.
+   */
+  readonly rebase: (state: S, scene: Scene.Scene) => Effect.Effect<boolean>
 }

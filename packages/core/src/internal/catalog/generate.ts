@@ -5,9 +5,8 @@
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import type { Draggable, Generated } from "../dragTypes.ts"
-import type { Grab } from "../memory.ts"
-import { make, type Node } from "../nodes.ts"
+import * as Drag from "@effect-diagram/drag/Drag"
+import type { Draggable, Generated, Node } from "./types.ts"
 import { closest, contextOf, fixed } from "./context.ts"
 import { endNodes, intoNodes, orderNodes } from "./gestures.ts"
 import { moveNodes } from "./moves.ts"
@@ -18,13 +17,12 @@ export const generate = <M>(
   model: M,
   scene: Scene.Scene,
   part: Part.Ref,
-  grab: Grab
+  grab: Drag.Grab
 ): Generated<M> => {
   const stay = fixed<M>({ key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] })
   const cx = contextOf(diagram.catalog, model, scene, part, grab)
   if (cx === undefined) {
-    const s = make(stay)
-    return { stay: s, into: undefined, order: undefined, move: undefined, value: undefined, end: undefined, all: s }
+    return { stay, into: undefined, order: undefined, move: undefined, value: undefined, end: undefined, all: stay }
   }
   const moved = moveNodes<M>(cx, diagram)
   const free = Array.isArray(moved) ? undefined : moved
@@ -32,24 +30,25 @@ export const generate = <M>(
   const into = intoNodes<M>(cx)
   const order = orderNodes<M>(cx)
   const end = endNodes<M>(cx)
-  const value = valueNode(cx)
-  const some = (nodes: ReadonlyArray<Node<M>>) => (nodes.length === 0 ? undefined : make(closest(nodes)))
+  const value = valueNode<M>(cx)
+  const some = (nodes: ReadonlyArray<Node<M>>) => (nodes.length === 0 ? undefined : closest(nodes))
   const discrete = [...into, ...order, ...moves, ...end]
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; past
-  // 48 px from all of them the part floats where it was, or moves freely (a pin, a value).
-  const background: Node<M> = free ?? value ?? { _tag: "Floating", node: stay }
-  const near: Node<M> = { _tag: "Floating", node: closest([stay, ...discrete]) }
-  const all: Node<M> = discrete.length === 0 && background._tag === "Vary"
-    ? background
-    : { _tag: "WhenFar", node: near, background, gap: 48 }
+  // 48 px from all of them the part floats where it was, or moves freely (a pin, a value), and comes back inside 40.
+  const vary = free ?? value
+  const background: Node<M> = vary ?? Drag.withFloating(stay)
+  const near: Node<M> = Drag.withFloating(closest([stay, ...discrete]))
+  const all: Node<M> = discrete.length === 0 && vary !== undefined
+    ? vary
+    : Drag.whenFar(near, background, { gapIn: 40, gapOut: 48 })
   return {
-    stay: make(stay),
+    stay,
     into: some(into),
     order: some(order),
-    move: free === undefined ? some(moves) : make(free),
-    value: value === undefined ? undefined : make(value),
+    move: free ?? some(moves),
+    value,
     end: some(end),
-    all: make(all)
+    all
   }
 }
 

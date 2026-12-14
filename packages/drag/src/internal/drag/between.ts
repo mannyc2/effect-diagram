@@ -1,0 +1,124 @@
+/**
+ * A `between`'s weights by where its targets sit: inside their hull, the pointer's barycentric weights in the Delaunay
+ * triangle it falls in, so the blend is each state exactly at its target; outside, the pointer projected onto the
+ * hull's nearest edge, so at most two states weigh. Two targets, or targets on a line: the nearest segment. Plain.
+ */
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+import * as Order from "effect/Order"
+
+type Point = Scene.Point
+type Tri = readonly [number, number, number]
+
+const EPS = 1e-9
+const ORIGIN: Point = { x: 0, y: 0 }
+const nth = (pts: ReadonlyArray<Point>, i: number): Point => pts[i] ?? ORIGIN
+
+const orient = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+/** Whether `p` lies inside the circle through the triangle's corners, whichever way round they go. */
+const inCircle = (a: Point, b: Point, c: Point, p: Point): boolean => {
+  const [ax, ay, bx, by, cx, cy] = [a.x - p.x, a.y - p.y, b.x - p.x, b.y - p.y, c.x - p.x, c.y - p.y]
+  const det = (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) +
+    (cx * cx + cy * cy) * (ax * by - bx * ay)
+  return orient(a, b, c) > 0 ? det > EPS : det < -EPS
+}
+
+/** The Delaunay triangles of distinct points, by Bowyer-Watson: a handful of states, so plain and quadratic. */
+export const delaunay = (pts: ReadonlyArray<Point>): ReadonlyArray<Tri> => {
+  const n = pts.length
+  if (n < 3) return []
+  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const p of pts) [minX, minY, maxX, maxY] = [Math.min(minX, p.x), Math.min(minY, p.y), Math.max(maxX, p.x), Math.max(maxY, p.y)]
+  const d = Math.max(maxX - minX, maxY - minY, 1) * 20
+  const [mx, my] = [(minX + maxX) / 2, (minY + maxY) / 2]
+  const all: Array<Point> = [...pts, { x: mx - d, y: my - d }, { x: mx + d, y: my - d }, { x: mx, y: my + d }]
+  let tris: Array<Tri> = [[n, n + 1, n + 2]]
+  for (let i = 0; i < n; i++) {
+    const p = nth(all, i)
+    const bad = Array.filter(tris, ([a, b, c]) => inCircle(nth(all, a), nth(all, b), nth(all, c), p))
+    if (bad.length === 0) continue
+    const count = new Map<string, readonly [number, number]>()
+    const seen = new Map<string, number>()
+    for (const [a, b, c] of bad) {
+      for (const [u, v] of [[a, b], [b, c], [c, a]] as const) {
+        const k = u < v ? `${u},${v}` : `${v},${u}`
+        seen.set(k, (seen.get(k) ?? 0) + 1)
+        count.set(k, [u, v])
+      }
+    }
+    tris = Array.filter(tris, (t) => !bad.includes(t))
+    for (const [k, [u, v]] of count) if (seen.get(k) === 1) tris.push([u, v, i])
+  }
+  return Array.filter(tris, ([a, b, c]) => a < n && b < n && c < n && Math.abs(orient(nth(all, a), nth(all, b), nth(all, c))) > EPS)
+}
+
+/** The pointer projected onto the segment `ab`: how far along it (0 to 1) and how far from it. */
+const onSegment = (a: Point, b: Point, p: Point): { readonly t: number; readonly d: number } => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const len2 = dx * dx + dy * dy
+  const t = len2 < EPS ? 0 : Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+  return { t, d: Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) }
+}
+
+/** Weights on the nearest of some segments, by index pairs: `1 - t` and `t` on its ends. */
+const nearestEdge = (
+  pts: ReadonlyArray<Point>,
+  edges: ReadonlyArray<readonly [number, number]>,
+  p: Point
+): Array<number> => {
+  const w = Array.map(pts, () => 0)
+  let best: { readonly u: number; readonly v: number; readonly t: number; readonly d: number } | undefined
+  for (const [u, v] of edges) {
+    const s = onSegment(nth(pts, u), nth(pts, v), p)
+    if (best === undefined || s.d < best.d) best = { u, v, ...s }
+  }
+  if (best === undefined) return w
+  w[best.u] = 1 - best.t
+  w[best.v] = (w[best.v] ?? 0) + best.t
+  return w
+}
+
+/**
+ * The weights of distinct targets at `p`, summing to 1: barycentric in the Delaunay triangle `p` falls in, else on the
+ * hull's nearest edge (on the nearest segment between neighbours, where the targets lie on a line).
+ */
+export const weightsAt = (pts: ReadonlyArray<Point>, p: Point): ReadonlyArray<number> => {
+  if (pts.length === 1) return [1]
+  const tris = delaunay(pts)
+  for (const [a, b, c] of tris) {
+    const [A, B, C] = [nth(pts, a), nth(pts, b), nth(pts, c)]
+    const det = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y)
+    const l1 = ((B.y - C.y) * (p.x - C.x) + (C.x - B.x) * (p.y - C.y)) / det
+    const l2 = ((C.y - A.y) * (p.x - C.x) + (A.x - C.x) * (p.y - C.y)) / det
+    const l3 = 1 - l1 - l2
+    if (l1 >= -EPS && l2 >= -EPS && l3 >= -EPS) {
+      const w = Array.map(pts, () => 0)
+      ;[w[a], w[b], w[c]] = [Math.max(0, l1), Math.max(0, l2), Math.max(0, l3)]
+      return w
+    }
+  }
+  if (tris.length > 0) {
+    // Outside the hull: its edges are those of one triangle only.
+    const seen = new Map<string, readonly [number, number]>()
+    const twice = new Set<string>()
+    for (const [a, b, c] of tris) {
+      for (const [u, v] of [[a, b], [b, c], [c, a]] as const) {
+        const k = u < v ? `${u},${v}` : `${v},${u}`
+        if (seen.has(k)) twice.add(k)
+        else seen.set(k, [u, v])
+      }
+    }
+    const hull: Array<readonly [number, number]> = []
+    for (const [k, e] of seen) if (!twice.has(k)) hull.push(e)
+    return nearestEdge(pts, hull, p)
+  }
+  // On a line: neighbours along it.
+  const order = Array.sort(
+    Array.map(pts, (_, i) => i),
+    Order.combine(Order.mapInput(Order.Number, (i: number) => nth(pts, i).x), Order.mapInput(Order.Number, (i: number) => nth(pts, i).y))
+  )
+  const edges: Array<readonly [number, number]> = []
+  for (let k = 1; k < order.length; k++) edges.push([order[k - 1] ?? 0, order[k] ?? 0])
+  return nearestEdge(pts, edges, p)
+}

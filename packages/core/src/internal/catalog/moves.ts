@@ -12,8 +12,8 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import type { Choice, Draggable } from "../dragTypes.ts"
-import type { Node, VaryNode } from "../nodes.ts"
+import * as Drag from "@effect-diagram/drag/Drag"
+import type { Choice, Draggable, Node } from "./types.ts"
 import {
   boxMid,
   boxSize,
@@ -206,12 +206,11 @@ const sequenceNodes = <M>(cx: Context, home: Box, cells: boolean): Array<Node<M>
 }
 
 /** A free engine moves the part anywhere: a pin it meets exactly, so the guess is exact up to the drawing's offset. */
-const pinNode = (cx: Context, home: Box): VaryNode => {
+const pinNode = <M>(cx: Context, home: Box): Node<M> => {
   const c0 = center(home)
-  return {
-    _tag: "Vary",
+  return Drag.vary<M, Choice>({
     params: [c0.x, c0.y],
-    state: ([x = 0, y = 0]) => {
+    action: ([x = 0, y = 0]) => {
       const rule: Layout.Rule = {
         _tag: "Pin",
         part: cx.part.id,
@@ -220,16 +219,16 @@ const pinNode = (cx: Context, home: Box): VaryNode => {
       }
       return moveChoice(cx, `move:pin:${rule.x}:${rule.y}`, `Move ${cx.label} to ${rule.x}, ${rule.y}`, [rule])
     },
-    constraint: ([x = 0, y = 0]) => [home.width / 2 - x, home.height / 2 - y],
+    constraints: [([x = 0]) => home.width / 2 - x, ([, y = 0]) => home.height / 2 - y],
     guess: ([x = 0, y = 0]) => grabAt(cx, home, { x, y })
-  }
+  })
 }
 
-export const moveNodes = <M>(cx: Context, diagram: Draggable<M>): VaryNode | Array<Node<M>> => {
+export const moveNodes = <M>(cx: Context, diagram: Draggable<M>): Node<M> | Array<Node<M>> => {
   const home = cx.home
   if (cx.own.info.role !== "node" || home === undefined || cx.grab._tag === "End") return []
   const eng = cx.scene.engine
-  if (eng === "manual") return pinNode(cx, home)
+  if (eng === "manual") return pinNode<M>(cx, home)
   if (eng === "layered") return layeredNodes<M>(cx, home)
   const honors = Option.match(Array.findFirst(diagram.engines, (e) => e.name === eng), {
     onNone: (): ReadonlyArray<string> => [],

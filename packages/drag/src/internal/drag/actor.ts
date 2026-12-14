@@ -3,7 +3,8 @@
  * else (drop, cancel, rebase, a sync), then a landed render, then the newest move. A render runs on a fiber of its own
  * and posts its result, stamped with the epoch it started in, to the actor's mailbox: a result of an older epoch is
  * discarded. One render runs at a time, nearest the pointer first; a newer, more urgent one interrupts it only where
- * the cost model allows (never with under a frame left or past half done, and never while no render has landed in
+ * the cost model allows (never with under a frame left or past half done, and never where the newer one, at what
+ * renders cost, would land over 100 ms after the last landing: so under steady movement a render lands at least every
  * 100 ms). Previews go out on a sliding PubSub stamped with the sample they answer, the epoch and the match's id; the
  * status `awaitSettled` waits on is written only when it changes. After a rebase the scene on screen stays till the
  * new epoch's own comes in, and then what the edit moved eases there (`reflow.ts`): a timer posts the actor a tick a

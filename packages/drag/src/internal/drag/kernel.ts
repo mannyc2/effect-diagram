@@ -58,7 +58,7 @@ export interface Kernel {
   /**
    * Whether a render no longer wanted gives way to one that is, `elapsed` ms into the `cost` a render takes (the mean
    * of those landed), `sinceLanding` ms after the last landed: never past half done or with under a frame left, and
-   * never once no render has landed in `PROGRESS_MS`.
+   * never where the newer one, at that cost, would land over `PROGRESS_MS` after the last landing.
    */
   readonly interrupts: (elapsed: number, cost: number, sinceLanding: number) => boolean
 }
@@ -74,5 +74,5 @@ export const defaultKernel: Kernel = {
   writeStatus: (before, after) => before !== after,
   reflow: true,
   interrupts: (elapsed, cost, sinceLanding) =>
-    elapsed < cost / 2 && cost - elapsed >= FRAME_MS && sinceLanding <= PROGRESS_MS
+    elapsed < cost / 2 && cost - elapsed >= FRAME_MS && sinceLanding + cost <= PROGRESS_MS
 }

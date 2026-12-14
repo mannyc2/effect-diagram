@@ -571,6 +571,14 @@ export interface CameraOptions {
   readonly zoomSteps?: ReadonlyArray<number> | undefined
   readonly minZoom?: number | undefined
   readonly maxZoom?: number | undefined
+  /**
+   * What a wheel does, the same on every host: "zoom" (a stage's default) zooms about the pointer, "pan" pans by its
+   * deltas (Control or Command with the wheel, a trackpad's pinch, still zooms), "none" does nothing. Each host
+   * chooses which wheels to forward, and `BoardView` follows the option as given (`ViewAdapter.wheelBehavior`, M2):
+   * under "zoom" or "pan" a plain wheel over the board is the board's, its default prevented and dispatched with
+   * `ctrl: false`; under "none" no wheel is, every wheel the page's; absent, only Control or Command with the wheel,
+   * which zooms, so an embedded board never takes the page's scroll.
+   */
   readonly wheelBehavior?: "zoom" | "pan" | "none" | undefined
 }
 
@@ -703,7 +711,8 @@ export interface Snapshot<M> {
 /**
  * Public view contract (`PAT-19` — eliminates `board.ts:64-66,113` `WeakMap`s; passes Wrapping Law!). Beyond the
  * first five members, what `BoardView` already reads: the scene on screen, whether a part moves, `pin`, a film's
- * picture. M2 may add members a view needs; it added `changes` and `forms`, which name no model.
+ * picture. M2 may add members a view needs; it added `changes`, `forms`, `camera` and `wheelBehavior`, which name no
+ * model.
  */
 export interface ViewAdapter<M> {
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
@@ -719,6 +728,10 @@ export interface ViewAdapter<M> {
   readonly changes: Stream.Stream<unknown>
   /** Every form for the model and look the board stands at, each from its width: what a view given no width draws. */
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+  /** The board's camera (`Board.camera`), which a view's plugin reads and sets, as a minimap's press does. */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  /** `Options.camera.wheelBehavior` as given, `undefined` where none was: which wheels a view forwards to the board. */
+  readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
 }
 
 export interface Options<M, R = never> {

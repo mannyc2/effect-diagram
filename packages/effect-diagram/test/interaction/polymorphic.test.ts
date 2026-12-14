@@ -1,11 +1,10 @@
 /**
  * Suite 1 of the interaction laws (`InteractionLaws.dragPolymorphicLaw`, spec 04 §4.2): an app's own drag target, a
  * knob over a state of its own with no diagram (`./app.ts`), passes every feel law on the drag every caller gets, in
- * each of its modes. A law the engine still fails on the blended knob is `it.fails`, named as
- * `test/laws/drag-feel-real.test.ts`'s KNOWN list names it (m2-drag, M2): when m2-drag's fix lands, both lists lose the
- * entry. Then the four kernel mutants planted through the engine's seam (drag-semantics.md), each rejected by the law
- * on the mode its feel law is aimed at, which the real kernel passes. A target that measures text is refused by the
- * law's type (`polymorphic.type.test.ts`).
+ * each of its modes, the blended knob's included (m2-drag's fixes emptied `test/laws/drag-feel-real.test.ts`'s KNOWN
+ * list, and this suite's with it). Then the four kernel mutants planted through the engine's seam
+ * (drag-semantics.md), each rejected by the law on the mode its feel law is aimed at, which the real kernel passes. A
+ * target that measures text is refused by the law's type (`polymorphic.type.test.ts`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -24,44 +23,13 @@ const { InteractionLaws } = Testing
 
 const OK = { law: "dragPolymorphicLaw", ok: true }
 
-/** A bug in the engine a feel law finds, on the mode that shows it: drag-feel-real.test.ts's entry, word for word. */
-interface Known {
-  readonly law: DragTesting.Law
-  readonly on: Mode
-  readonly bug: string
-}
-
-const KNOWN: ReadonlyArray<Known> = [
-  {
-    law: "still",
-    on: "blended",
-    bug: "a between's match is made by the first sample, tremor or not: pressed and held still, the press's preview " +
-      "matches nothing and the next the between (m2-drag, M2)"
-  },
-  {
-    law: "rebase",
-    on: "blended",
-    bug: "a rebase draws a between's members again and the start's scene stands in for them, so the blended knob " +
-      "leaves the pointer: a blend keeps no scene (m2-drag, M2)"
-  }
-]
-
 describe("dragPolymorphicLaw: an app's own knob feels as a diagram's drags do", () => {
   for (const law of laws) {
-    const known = Array.filter(KNOWN, (k) => k.law === law)
-    const clean = Array.filter(MODES, (mode) => !Array.some(known, (k) => k.on === mode))
-    it.effect(`${law} holds on the knob ${Array.join(clean, ", ")}`, () =>
+    it.effect(`${law} holds on the knob ${Array.join(MODES, ", ")}`, () =>
       Effect.map(
-        InteractionLaws.dragPolymorphicLaw(app, casesOf(clean), { laws: [law] }),
+        InteractionLaws.dragPolymorphicLaw(app, casesOf(MODES), { laws: [law] }),
         (result) => expect(result).toEqual(OK)
       ))
-    for (const k of known) {
-      it.effect.fails(`${law} on ${k.on} fails: ${k.bug}`, () =>
-        Effect.map(
-          InteractionLaws.dragPolymorphicLaw(app, casesOf([k.on]), { laws: [law] }),
-          (result) => expect(result).toEqual(OK)
-        ))
-    }
   }
 })
 

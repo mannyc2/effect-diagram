@@ -1,10 +1,11 @@
 /**
- * A state the page refuses (spec 04 §3.1: a state whose render fails is out). Shown when its render fails, it gives
- * way at once to the next nearest state, so a drop never lands on it. A page's defect is never swallowed: a render
- * that throws refuses its state as a failing one does, and so does an `apply` that throws as the drag checks a state;
- * the drag goes on, and the defect is logged with its cause. An `apply` that throws at the drop ends the drag, the drop
- * dying with the defect for its caller; so does any other of the page's functions that throws in the drag's turn
- * (`specAt` as a chain goes on, `keyOf` and `labelOf` keying its states, a spec's own), the defect logged too.
+ * A state the page refuses (contract C2, `Target.render` and `start`: a render that fails refuses the state it draws,
+ * which the drag then never shows). Shown when its render fails, it gives way at once to the next nearest state, so a
+ * drop never lands on it. A page's defect is never swallowed: a render that throws refuses its state as a failing one
+ * does, and so does an `apply` that throws as the drag checks a state; the drag goes on, and the defect is logged with
+ * its cause. An `apply` that throws at the drop ends the drag, the drop dying with the defect for its caller; so does
+ * any other of the page's functions that throws in the drag's turn (`specAt` as a chain goes on, `keyOf` and `labelOf`
+ * keying its states, a spec's own), the defect logged too.
  *
  * On the slider (`slider.ts`) between the stops 50, 150 and 250, pressed on the knob at 50, the pointer at 155: the
  * stop at 150 is nearest (5 px), shown, and its render refused; the next nearest is 250 (95 px; the start, 50, is 105).

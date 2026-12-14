@@ -87,6 +87,33 @@ describe("Visual", () => {
     expect(mark(scene, "b")).toMatchObject({ x: 50, y: 0 })
   })
 
+  it("takes in nodes placed left of and above the origin, at any depth, at the root's size", () => {
+    const placed = Visual.canvas([
+      Visual.canvas([
+        Visual.rect({ width: 40, height: 40 }).pipe(Visual.withId("n"), Visual.place({ x: -50, y: -30 }))
+      ]),
+      Visual.rect({ width: 20, height: 20 }).pipe(Visual.withId("m"), Visual.place({ x: 10, y: 10 }))
+    ])
+    // By hand: the marks span x from -50 to 30 and y from -30 to 30, so the drawing moves by (50, 30) into 80 × 60.
+    for (const v of [placed, placed.pipe(Visual.withRelations([]))]) {
+      const scene = sync(v)
+      expect([scene.width, scene.height]).toEqual([80, 60])
+      expect(mark(scene, "n")).toMatchObject({ x: 0, y: 0, width: 40, height: 40 })
+      expect(mark(scene, "m")).toMatchObject({ x: 60, y: 40, width: 20, height: 20 })
+    }
+  })
+
+  it("draws no frame for a surround of nothing", () => {
+    const a = Visual.ref("a")
+    const scene = sync(
+      Visual.row([Visual.rect({ width: 30, height: 10 }).pipe(Visual.bind(a))]).pipe(
+        Visual.withRelations([Visual.surround([], { id: "none", label: "empty" })])
+      )
+    )
+    expect([scene.width, scene.height]).toEqual([30, 10])
+    expect(Array.map(scene.marks, (m) => m.id)).toEqual(["a"])
+  })
+
   it("aligns and distributes free nodes in a canvas", () => {
     const a = Visual.ref("a")
     const b = Visual.ref("b")

@@ -462,43 +462,103 @@ export const connectAttached = (options?: VisualLawOptions): Effect.Effect<LawRe
 
 // ── what the scene holds ─────────────────────────────────────────────────────
 
+const PlaceSchema = /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ int(-120, 120), y: /*#__PURE__*/ int(-120, 120) })
+
 const ShapeSchema = /*#__PURE__*/ Schema.Struct({
-  kind: /*#__PURE__*/ Schema.Literals(["row", "column", "grid", "zStack"]),
+  kind: /*#__PURE__*/ Schema.Literals(["row", "column", "grid", "zStack", "canvas"]),
   gap: /*#__PURE__*/ int(0, 30),
-  padding: /*#__PURE__*/ int(0, 30)
+  padding: /*#__PURE__*/ int(0, 30),
+  /** Where a canvas places each box (in turn), either side of its origin. */
+  places: /*#__PURE__*/ Schema.Tuple([PlaceSchema, PlaceSchema, PlaceSchema]),
+  /** A canvas inside another, so the boxes placed are not the scope's own children. */
+  nested: Schema.Boolean,
+  /** Whether a surround is drawn, and which boxes it takes (box i when bit i is set; none, an empty surround). */
+  framed: Schema.Boolean,
+  frame: /*#__PURE__*/ int(0, 15),
+  /** The relations at the root (padding inside them), or padded at the root (relations inside the padding). */
+  atRoot: Schema.Boolean
 })
 type Shape = typeof ShapeSchema.Type
 
 const shaped = (bs: ReadonlyArray<Box>, s: Shape): Visual.Visual<"sync"> => {
-  const kids = nodes(bs, refsOf(bs))
+  const refs = refsOf(bs)
+  const kids = nodes(bs, refs)
+  const placed = () => {
+    const canvas = Visual.canvas(
+      Array.map(kids, (k, i) => k.pipe(Visual.place(s.places[i % 3] ?? { x: 0, y: 0 })))
+    )
+    return s.nested ? Visual.canvas([canvas]) : canvas
+  }
   const inner = s.kind === "row"
     ? Visual.row(kids, { gap: s.gap, align: "center" })
     : s.kind === "column"
     ? Visual.column(kids, { gap: s.gap, align: "end" })
     : s.kind === "grid"
     ? Visual.grid(kids, { columns: 2, gap: s.gap })
-    : Visual.zStack(kids)
-  return inner.pipe(Visual.pad(s.padding))
+    : s.kind === "zStack"
+    ? Visual.zStack(kids)
+    : placed()
+  const framed = Visual.withRelations(
+    s.framed ? [Visual.surround(Array.filter(refs, (_, i) => (s.frame & (1 << i)) !== 0), { label: "frame" })] : []
+  )
+  return s.atRoot ? inner.pipe(Visual.pad(s.padding), framed) : inner.pipe(framed, Visual.pad(s.padding))
 }
 
-/** Every mark of a stacked, gridded or padded visual lies within the scene's size. */
+const GUIDE_SHAPES: ReadonlyArray<readonly [Array<Box>, Shape]> = [
+  [GUIDE, {
+    kind: "grid",
+    gap: 8,
+    padding: 12,
+    places: [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }],
+    nested: false,
+    framed: false,
+    frame: 0,
+    atRoot: false
+  }],
+  [GUIDE, {
+    kind: "canvas",
+    gap: 0,
+    padding: 0,
+    places: [{ x: -50, y: -30 }, { x: 10, y: 10 }, { x: 40, y: -60 }],
+    nested: true,
+    framed: true,
+    frame: 0,
+    atRoot: true
+  }]
+]
+
+/** Whether every number a value holds, at any depth, is finite (a box's bounds hide a mark that is not). */
+const allFinite = (u: unknown): boolean =>
+  typeof u === "number"
+    ? globalThis.Number.isFinite(u)
+    : typeof u === "object" && u !== null
+    ? Array.every(Object.values(u), allFinite)
+    : true
+
+/**
+ * Every mark of a stacked, gridded, padded or framed visual lies within the scene's size, its numbers finite: boxes
+ * placed either side of a canvas's origin (in a canvas of its own too) and a surround of some, all or none of them.
+ */
 export const bounds = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   check<readonly [Array<Box>, Shape], Text.TextMetrics>(
     "bounds",
     Arbitrary.all([boxes(1), Arbitrary.schema(ShapeSchema)]),
-    [[GUIDE, { kind: "grid", gap: 8, padding: 12 }]],
+    GUIDE_SHAPES,
     ([bs, s]) =>
       Effect.gen(function*() {
         const scene = (yield* prepared(shaped(bs, s), { boxes: bs, shape: s }, options)).scene
         const out = Array.findFirst(scene.marks, (m) => {
           const b = Scene.bounds([m])
-          return b.x < -1e-6 || b.y < -1e-6 || b.x + b.width > scene.width + 1e-6 ||
+          return !allFinite(m) || b.x < -1e-6 || b.y < -1e-6 || b.x + b.width > scene.width + 1e-6 ||
             b.y + b.height > scene.height + 1e-6
         })
         if (Option.isSome(out)) {
+          const b = Scene.bounds([out.value])
           return yield* broken(
             { boxes: bs, shape: s },
-            `${out.value.id} is drawn outside ${scene.width}×${scene.height}`
+            allFinite(out.value)
+              ? `${out.value.id} is drawn at ${b.x}, ${b.y} (${b.width}×${b.height}), outside ${scene.width}×${scene.height}`
+              : `${out.value.id} is drawn with a number that is not finite`
           )
         }
       }),

@@ -20,6 +20,15 @@ const folder = (m: string): string =>
 const id = (m: string): string => String.replace(String.replace(m, /\.ts$/, ""), /\W/g, "_")
 const label = (m: string): string => String.replace(String.replace(m, /\.ts$/, ""), /^(internal|ui)\//, "")
 const lines = Array.map(view.imports, (i) => `  ${id(view.module)}:L --> R:${id(i)}`)
+// The folders, each drawn as its group where it holds a module shown.
+const groups = Array.filter(
+  [
+    ["ui", "  group ui(server)[ui]"],
+    ["public", "  group public(cloud)[Public modules]"],
+    ["internal", "  group internal(disk)[internal]"]
+  ] as const,
+  ([key]) => Array.some(shown, (m) => folder(m) === key)
+)
 
 export default Example.make({
   id: "architecture-board-imports",
@@ -29,19 +38,18 @@ export default Example.make({
   level: 1,
   source: {
     from: "own",
-    cite: "the value imports of packages/effect-diagram/src/ui/BoardView.ts and of each module it imports",
-    command: "bun apps/docs/scripts/facts.ts",
+    cite:
+      "the value imports of packages/board/src/BoardView.ts (effect-diagram/BoardView) and of each module it imports",
+    command: "bun apps/docs/scripts/facts.ts board-imports.json",
     at: value.at
   },
   story:
-    "ui/BoardView.ts and the six modules it imports, each in its folder: four public modules and two internal ones. Each import takes its line on its right side; where the grid puts another import in the way, the line goes round it by the gaps between the columns and rows.",
+    "BoardView.ts, the board's view, and the two modules it imports, each in its folder: the view is a public module, and its component and its definition are in ui.",
   format: "mermaid",
   data: [data],
   text: Array.join([
     "architecture-beta",
-    "  group ui(server)[ui]",
-    "  group public(cloud)[Public modules]",
-    "  group internal(disk)[internal]",
+    ...Array.map(groups, ([, group]) => group),
     ...Array.map(shown, (m) => `  service ${id(m)}(server)[${label(m)}] in ${folder(m)}`),
     ...lines
   ], "\n")

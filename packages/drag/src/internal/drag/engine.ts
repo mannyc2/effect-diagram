@@ -96,7 +96,8 @@ export const makeEngine =
         spec: yield* Ref.make(spec),
         status: yield* TxRef.make<Status>("busy"),
         renders: yield* FiberSet.make<void>(),
-        scope: yield* Effect.scope
+        scope: yield* Effect.scope,
+        died: yield* Ref.make(Option.none<unknown>())
       }
       const actor: Actor<S, A, R, E> = {
         target,
@@ -142,7 +143,10 @@ const session = <S, A>(ch: Channels<S, A>): Session<S, A> => {
   const ask = <X>(make: (reply: Deferred.Deferred<X>) => Command<S, A>, ended: Effect.Effect<X>): Effect.Effect<X> =>
     Effect.gen(function*() {
       const reply = yield* Deferred.make<X>()
-      if (!(yield* Queue.offer(ch.commands, make(reply)))) return yield* ended
+      if (!(yield* Queue.offer(ch.commands, make(reply)))) {
+        // An ended drag answers as it ended: with the defect that ended it, if one did.
+        return yield* Effect.flatMap(Ref.get(ch.died), Option.match({ onNone: () => ended, onSome: Effect.die }))
+      }
       yield* ring
       return yield* Deferred.await(reply)
     })

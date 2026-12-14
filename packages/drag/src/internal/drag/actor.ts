@@ -89,6 +89,8 @@ export interface Channels<S, A> {
   readonly status: TxRef.TxRef<Status>
   readonly renders: FiberSet.FiberSet<void>
   readonly scope: Scope.Scope
+  /** The defect a page's function threw in a turn, which ended the drag: every command after it dies with it. */
+  readonly died: Ref.Ref<Option.Option<unknown>>
 }
 
 interface Running<S, A> {
@@ -505,14 +507,19 @@ const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: 
   })
 
 /** What an ended drag answers a command it will never take: no drop, nothing kept. */
-const answerEnded = <S, A, R, E>(actor: Actor<S, A, R, E>, cmd: Command<S, A>): void => {
+const answerEnded = <S, A, R, E>(
+  actor: Actor<S, A, R, E>,
+  cmd: Command<S, A>,
+  died: Exit.Exit<never> | undefined
+): void => {
   switch (cmd._tag) {
     case "Drop":
-      return void Deferred.doneUnsafe(cmd.reply, Exit.succeed(Option.none()))
+      return void Deferred.doneUnsafe(cmd.reply, died ?? Exit.succeed(Option.none()))
     case "Cancel":
     case "Sync":
-      return void Deferred.doneUnsafe(cmd.reply, Exit.void)
+      return void Deferred.doneUnsafe(cmd.reply, died ?? Exit.void)
     case "Rebase": {
+      if (died !== undefined) return void Deferred.doneUnsafe(cmd.reply, died)
       const rebased: Rebased<A> = {
         held: heldOf(actor.memory, actor.latest),
         decision: { _tag: "Abort" },
@@ -534,14 +541,15 @@ const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   Effect.gen(function*() {
     actor.done = true
     yield* logThrown(actor)
+    const died = Option.getOrUndefined(Option.map(yield* Ref.get(ch.died), Exit.die))
     yield* Effect.sync(() => {
-      if (actor.current !== undefined) answerEnded(actor, actor.current)
+      if (actor.current !== undefined) answerEnded(actor, actor.current, died)
       for (
         let e = Queue.takeUnsafe(ch.commands);
         e !== undefined && Exit.isSuccess(e);
         e = Queue.takeUnsafe(ch.commands)
       ) {
-        answerEnded(actor, e.value)
+        answerEnded(actor, e.value, died)
       }
       Queue.shutdownUnsafe(ch.commands)
       Queue.shutdownUnsafe(ch.moves)
@@ -576,4 +584,14 @@ export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): E
       }
       yield* Queue.take(ch.bell)
     }
-  }).pipe(Effect.ensuring(finish(actor, ch)))
+  }).pipe(
+    // A page's function that throws in a turn (specAt, keyOf or labelOf keying a spec's states, a spec's own) ends the
+    // drag: the defect is logged, and every command still to be answered dies with it, never swallowed.
+    Effect.catchDefect((defect) =>
+      Effect.andThen(
+        Effect.logError("A drag's turn died: the drag ends", Cause.die(defect)),
+        Ref.set(ch.died, Option.some(defect))
+      )
+    ),
+    Effect.ensuring(finish(actor, ch))
+  )

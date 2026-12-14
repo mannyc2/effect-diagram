@@ -43,6 +43,8 @@ export interface Kernel {
   readonly landsWhole: boolean
   /** What a drop lands on: the newest choice, the first one the drag showed, or the pointer's own place unchecked. */
   readonly drop: "latest" | "first" | "raw"
+  /** A continuous drag whose state is drawn within half a screen px of the start's scene lands nothing. */
+  readonly backLandsNothing: boolean
   /** A vary keeps the grabbed point under the pointer (not the knob's middle). */
   readonly keepsGrip: boolean
   /** A between's weights over its anchors at `q` units along the rail, the pointer `distances` (screen px) away. */
@@ -100,6 +102,7 @@ export const correct: Kernel = {
   popsIn: false,
   landsWhole: false,
   drop: "latest",
+  backLandsNothing: true,
   keepsGrip: true,
   weights: (q, anchors) => linear(q, anchors),
   velocity: fitted(2),
@@ -189,6 +192,7 @@ export const variants: ReadonlyArray<Variant> = [
   variant("a chain that never pops and drops on its first switch", ["chainRoundTrip"], { chainKeepsFirst: true }),
   variant("a switch takes a new grip", ["handoff"], { regrips: true }),
   variant("the start, once left, is never shown again", ["chainRoundTrip"], { leavesStart: true }),
+  variant("a continuous drag out and back lands its numbers", ["chainRoundTrip"], { backLandsNothing: false }),
   variant("a rebase draws from the old scene", ["rebase"], { rebaseFromOld: true }),
   variant("a rebase moves the other marks at once", ["rebase"], { rebaseJumps: true }),
   variant("a render landing after a later-asked one is thrown away", ["order"], { dropsLateLandings: true })

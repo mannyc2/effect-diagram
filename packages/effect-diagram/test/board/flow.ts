@@ -50,14 +50,15 @@ export interface Made {
   readonly state: Effect.Effect<Board.State<Model>>
 }
 
-/** The flowchart as a board at width 480 that plays no transitions, with `options`. */
+/** The flowchart as a board at width 480 that plays no transitions, with `options` and the mutants planted at `seams`. */
 export const made = (
   options: Board.Options<Model> = {},
-  start: Model = model
+  start: Model = model,
+  seams: Boards.Seams = {}
 ): Effect.Effect<Made, never, Scope.Scope | Text.TextMetrics> =>
   Effect.gen(function*() {
     const log: Log = { events: yield* TxQueue.unbounded<Board.Event>(), told: [], frames: [] }
-    const { board, live } = yield* Boards.make(Flowchart, start, { animate: false, width: 480, ...options }, log)
+    const { board, live } = yield* Boards.make(Flowchart, start, { animate: false, width: 480, ...options }, log, seams)
     const told = Effect.map(TxQueue.clear(log.events), (fresh) => {
       log.told.push(...fresh)
       return [...log.told]

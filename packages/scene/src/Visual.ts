@@ -410,7 +410,11 @@ export const withPose: {
   <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M>
 } = /*#__PURE__*/ dual(2, <M extends Mode>(self: Visual<M>, pose: Scene.Pose): Visual<M> => change(self, { pose }))
 
-/** Draws a backdrop behind the visual at its size; anchors and connectors trace the backdrop's outline. */
+/**
+ * Draws a backdrop behind the visual, at the visual's size, or larger where the backdrop asks (a rectangle's own
+ * `width`, `height`, `minWidth` or `minHeight`): the two then take the backdrop's size, the visual at its top left.
+ * Anchors and connectors trace the backdrop's outline.
+ */
 export const withBackdrop: {
   (backdrop: Visual<"sync">): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, backdrop: Visual<"sync">): Visual<M>

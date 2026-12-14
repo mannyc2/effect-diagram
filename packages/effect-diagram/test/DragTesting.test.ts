@@ -58,11 +58,8 @@ describe("DragTesting.feel on a diagram's drags", () => {
       holds(blended)
     }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 
-  it.effect.fails(
-    "small holds over a whenFar under the spec's root, fails: a whenFar counts as near at the press, which records no " +
-      "far set, so a first sample within the tremor radius makes its near side's state the match however far it " +
-      "is, and the next move hands it back (match.ts evalWhenFar; a tremor sample never makes the first match; " +
-      "m2-drag, M2)",
+  it.effect(
+    "small holds over a whenFar under the spec's root",
     () =>
       Effect.gen(function*() {
         const runs = yield* cases(PlainHand, Array.map([0, 30, 60, 90, 0, 45], (turn): Hand => ({ turn })))

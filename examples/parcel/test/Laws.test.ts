@@ -96,27 +96,28 @@ interface Known {
   readonly bug: string
 }
 
-// m2-drag's names (`packages/effect-diagram/test/laws/drag-feel-real.test.ts`, `../../../packages/effect-diagram/test/
-// DragClock.test.ts`), where Parcel shows the same; the raced drop's as `../../../packages/effect-diagram/test/laws/
-// drag-feel.test.ts` names it on a pie; the rest found moving this test off v1, named by no lane.
-const FIRST_SAMPLE =
-  "a between's match is made by the first sample, tremor or not: pressed and held still, the press's " +
-  "preview matches nothing and the next the between (m2-drag, M2)"
-const VARY_FIRST_SAMPLE = "a vary's match is made by the first sample, tremor or not: pressed and held still, the " +
-  "press's preview matches nothing and the next the vary (m2-drag's first-sample bug on a between, on a vary; " +
-  "m2-drag, M2)"
+// m2-drag's name for the join's fade (`../../../packages/effect-diagram/test/DragClock.test.ts`), where Parcel shows
+// the same; the laws' own, for m2-feel, as `../../../packages/effect-diagram/test/laws/drag-feel.test.ts` and
+// `../../../apps/docs/test/posing.test.ts` name them; the rest found moving this test off v1, named by no lane.
+// m2-drag's second round (36847ac6) fixed the face's and the box's first-sample bugs, and with them small on the
+// face; behind them, still on the box meets the still law's rest across the tremor radius, and still on the face a
+// pupil's jump.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
-const JOIN_FADES_AT_REST = "a between's render by its join fades in as a landed state's does (the kernel's " +
-  "`fadeIn`), so a pupil moves 2.6 px with the pointer at rest, past glides' bound; with it off the pupil and the " +
-  "glint flip as the pointer moves, Parcel's drawing fading them in over a narrow range of the eye's open (m2-drag, M2)"
-const VARY_FADES = "a vary's newest render fades in as a landed state's does (the kernel's `fadeIn`), so the box's " +
-  "side moves 4.2 px with the pointer at rest, past glides' bound; with it off `small` holds (m2-drag, M2)"
 const RACED_REACH = "a drop racing a move lands on the lid's vary the move matched, and the reach law reads whether " +
   "the drag showed a continuous state before the drop's own preview comes in, so it reads the lid's open as " +
   "unreached (feel/laws/stamps.ts dropChecked; m2-feel, M2)"
+const REST_IN_TREMOR = "the still law counts a walk in steps under half a px as a rest, and one that leaves the " +
+  "press's tremor radius makes the first match there (drag-semantics 1), which the law reads as the match changing " +
+  "at rest (feel/laws/rests.ts still; m2-feel, M2); with that let be, a finger jumps 40.80 px at rest, past a " +
+  "whole fade's pace (undiagnosed, as on small and blend; m2-drag, M2)"
+const PUPIL_AT_REST = "at rest over the face's between, a pupil jumps 72.79 px as the pointer moves under half a px, " +
+  "past a whole fade's pace, with every landing faded in too (undiagnosed: Parcel's join or drawing, or the " +
+  "engine's; m2-drag, M2)"
 const HANDS_JUMP = "at rest, a pose the hands fall into shows a finger 104 px from where it was a frame before, with " +
   "the kernel's `fadeIn` on or off (undiagnosed: not a landing's fade; m2-drag, M2)"
+const BOX_SMALL = "dragging the box by its vary, a finger jumps 33.11 px as the pointer moves 5.89 px, as blend on " +
+  "the box finds (undiagnosed; m2-drag, M2)"
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.8 px from the pointer where a listed state's is on it, " +
   "and 6.9 px where one's is 5.9 px off with the kernel's `fadeIn` off (undiagnosed: the solve, or its render's fade; " +
   "m2-drag, M2)"
@@ -127,11 +128,10 @@ const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointe
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "reach", on: "flaps", bug: RACED_REACH },
-  { law: "still", on: "box", bug: VARY_FIRST_SAMPLE },
+  { law: "still", on: "box", bug: REST_IN_TREMOR },
   { law: "still", on: "hands", bug: HANDS_JUMP },
-  { law: "still", on: "face", bug: FIRST_SAMPLE },
-  { law: "small", on: "box", bug: VARY_FADES },
-  { law: "small", on: "face", bug: JOIN_FADES_AT_REST },
+  { law: "still", on: "face", bug: PUPIL_AT_REST },
+  { law: "small", on: "box", bug: BOX_SMALL },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "box", bug: BOX_BLEND },

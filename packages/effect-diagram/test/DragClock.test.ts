@@ -237,15 +237,10 @@ interface Known {
   readonly bug: string
 }
 
-// `still` and `rebase` on a between, under the names m2-drag gave them (`laws/drag-feel-real.test.ts`). `follow`
-// came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off it holds here again.
+// `follow` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off it holds here again. Its second
+// round (36847ac6) fixed `still` (a between's first sample made its match), and brought `blend` on the middle start;
+// its fix for `rebase` on a blend (844d6e8b) does not reach this between, blended by its join.
 const KNOWN: ReadonlyArray<Known> = [
-  {
-    law: "still",
-    on: STARTS,
-    bug: "a between's match is made by the first sample, tremor or not: pressed and held still, the press's preview " +
-      "matches nothing and the next the between (m2-drag, M2)"
-  },
   {
     law: "follow",
     on: STARTS,
@@ -253,10 +248,17 @@ const KNOWN: ReadonlyArray<Known> = [
       "trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
   },
   {
+    law: "blend",
+    on: [45],
+    bug: "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`): pressed at the " +
+      "blend's middle, the tip jumps 2.89 px as the pointer moves 1.49 px at zoom 2, past glides' bound; it holds " +
+      "with `fadeIn` off, and with the tremor guard planted away (m2-drag, M2)"
+  },
+  {
     law: "rebase",
     on: [0, 90],
-    bug: "a rebase draws a between's members again and the start's scene stands in for them, so the blended knob " +
-      "leaves the pointer: a blend keeps no scene (m2-drag, M2)"
+    bug: "after a rebase, the between blended by its join leaves the grab 282.84 px from the pointer at zoom 2, the " +
+      "chord between its ends; m2-drag's fix for a blend (844d6e8b) does not reach it (undiagnosed; m2-drag, M2)"
   }
 ]
 

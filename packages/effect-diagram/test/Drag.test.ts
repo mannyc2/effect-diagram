@@ -243,7 +243,10 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       )
       const shown = yield* Effect.scoped(Effect.gen(function*() {
         const s = yield* onDocs(scene, cardAt, decorated)
-        const p = yield* moveTo(s, cardAt, 1)
+        // Out of the tremor radius (2 px) and back, so the state is matched: a press held within it matches nothing,
+        // and shows the start undecorated (drag-semantics 1).
+        yield* moveTo(s, { x: cardAt.x + 3, y: cardAt.y }, 1)
+        const p = yield* moveTo(s, cardAt, 2)
         return { description: p.scene.description, drop: yield* s.drop }
       }))
       expect(String.endsWith(shown.description, "|overlay")).toBe(true)
@@ -269,7 +272,9 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       )
       const p = yield* Effect.scoped(Effect.gen(function*() {
         const s = yield* onDocs(scene, cardAt, spec)
-        return yield* moveTo(s, cardAt, 1)
+        // Out of the tremor radius and back, so the state is matched (drag-semantics 1).
+        yield* moveTo(s, { x: cardAt.x + 3, y: cardAt.y }, 1)
+        return yield* moveTo(s, cardAt, 2)
       }))
       expect(String.endsWith(p.scene.description, ">inner>outer")).toBe(true)
       expect(Option.map(p.choice, (c) => c.label)).toEqual(Option.some("base>inner>outer"))

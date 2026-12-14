@@ -10,6 +10,7 @@ import type * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 import type * as Stream from "effect/Stream"
 import type * as SubscriptionRef from "effect/SubscriptionRef"
+import type { Hlc } from "./hlc.ts"
 
 /** Who made a change: `"user"`, `"agent:<name>"`, `"fix"`, or `"undo"`. */
 export type Author = "user" | `agent:${string}` | "fix" | "undo"
@@ -213,4 +214,37 @@ export interface Options<M> {
   readonly drag?: Drag.Override<M> | undefined
   /** The page's veto, run before any change lands; a refusal is a `Refused` event. */
   readonly accept?: ((change: Change<M>) => Effect.Effect<boolean>) | undefined
+}
+
+// ── The document (internal to the board: `Board` does not export these) ──────────────────────────────────────────
+
+/** One undo step, named by `id`: ids only grow, and trimming the oldest steps never renumbers the rest. */
+export interface HistoryEntry {
+  readonly id: number
+  readonly target: "model" | "look"
+  readonly patch: Patch.Patch
+  /** The patch that puts it back. */
+  readonly inverse: Patch.Patch
+  readonly by: Author
+}
+
+/**
+ * The undo and redo stacks and the marks. A mark holds the id the next entry would take when it was set, so "since the
+ * mark" is every kept entry with an id at or past it, whatever was trimmed or squashed before it.
+ */
+export interface History {
+  readonly done: ReadonlyArray<HistoryEntry>
+  readonly undone: ReadonlyArray<HistoryEntry>
+  readonly marks: ReadonlyMap<string, number>
+  /** The id the next entry takes. */
+  readonly next: number
+}
+
+/** What one commit replaces, in the board's one `TxRef<BoardDoc<M>>`. */
+export interface BoardDoc<M> {
+  readonly model: M
+  readonly look: Look.Look
+  readonly version: number
+  readonly hlc: Hlc
+  readonly history: History
 }

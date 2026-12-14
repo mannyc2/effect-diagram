@@ -12,6 +12,8 @@ dist/internal/board/boardTypes.d.ts
 dist/internal/board/boardTypes.js
 dist/internal/board/cast.d.ts
 dist/internal/board/cast.js
+dist/internal/board/history.d.ts
+dist/internal/board/history.js
 dist/internal/board/hlc.d.ts
 dist/internal/board/hlc.js
 dist/internal/board/host.d.ts

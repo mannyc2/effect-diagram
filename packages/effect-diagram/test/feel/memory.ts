@@ -8,7 +8,8 @@
  *   `gapOut` from every stop, and the nearest again inside its `gapIn` of one.
  * - **vary** (`b`): the knob's value solved every sample so the grabbed point sits under the pointer, clamped to the rail.
  * - **between** (`c`): linear weights between the anchors either side of the pointer, each anchor's render faded in.
- *   A continuous drag shows its combinator's own state from its first move on, even back at the press.
+ *   A continuous drag shows its combinator's own state from its first move on, even back at the press; a drop there
+ *   lands nothing, as anywhere its state is drawn within half a screen px of the start's scene.
  * - **zones** (`e`): a zone is known only from its own render, and owes `admitPx` of travel once drawn; the pointer
  *   enters a drawn, admitted zone that holds it, and leaves the shown one once `stickiness` outside it.
  *
@@ -396,8 +397,8 @@ export const compose = (m: Mem): Scene.Scene => {
   return scene
 }
 
-/** What a drop lands on now: the shown state, the chain's composed with it. */
-export const choiceOf = (m: Mem): Option.Option<Act> => {
+/** The shown state, the chain's composed with it. */
+const shownOf = (m: Mem): Option.Option<Act> => {
   if (m.ended === "cancelled") return Option.none()
   if (m.kind === "vary" || m.kind === "between") {
     return m.shown === "" ? Option.none() : Option.some({ knob: m.knob, value: m.value })
@@ -408,6 +409,28 @@ export const choiceOf = (m: Mem): Option.Option<Act> => {
   }
   const st = byKey(m, m.shown)
   return st === undefined ? Option.none() : Option.some(st.act)
+}
+
+/** Whether no mark of `b` is half a screen px from its place in `a` (any edge of its box), none new or gone. */
+const within = (m: Mem, a: Scene.Scene, b: Scene.Scene): boolean => {
+  const was = new Map(Array.map(a.marks, (mk) => [mk.id, Scene.bounds([mk])] as const))
+  return a.marks.length === b.marks.length && Array.every(b.marks, (mk) => {
+    const [old, now] = [was.get(mk.id), Scene.bounds([mk])]
+    if (old === undefined) return false
+    const [x, y] = [Math.abs(old.x - now.x), Math.abs(old.y - now.y)]
+    const [w, h] = [Math.abs(old.x + old.width - now.x - now.width), Math.abs(old.y + old.height - now.y - now.height)]
+    return Math.max(x, y, w, h) * scaleOf(m) < 0.5
+  })
+}
+
+/**
+ * What a drop lands on now: the shown state, but nothing where a continuous drag's state is drawn within half a screen
+ * px of the start's scene (out and back, its numbers are the start's).
+ */
+export const choiceOf = (m: Mem): Option.Option<Act> => {
+  const back = (m.kind === "vary" || m.kind === "between") && m.kernel.backLandsNothing &&
+    within(m, m.baseScene, draw({ ...m.base, [m.knob]: m.value }))
+  return back ? Option.none() : shownOf(m)
 }
 
 /** The shown state's key: the chain's switches joined, a continuous state its combinator's own. */
@@ -431,7 +454,7 @@ export const preview = (m: Mem, stamp: number, pending: number): Drag.Preview<Ac
     epoch: m.epoch,
     matchId: matchIdOf(m),
     choice,
-    shown: choice,
+    shown: shownOf(m),
     continuous: (m.kind === "vary" || m.kind === "between") && m.shown !== "" && m.ended !== "cancelled",
     scene,
     pointer: m.pointer,

@@ -170,7 +170,10 @@ export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<La
       if (!Equal.equals(a.scene, b.scene)) return yield* broken(c, "the relations in another order drew another scene")
     }), options)
 
-/** `localize(qualify(v, p))`: no name inside resolves outside, short or qualified, for a relation or `boxOf`. */
+/**
+ * `localize(qualify(v, p))`: no name inside resolves outside, short or qualified, for a relation or `boxOf`; and the
+ * sealed visual prepared on its own, as the root, shows `boxOf` none of them either.
+ */
 export const localizeSeals = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   check("localizeSeals", boxes(1), [GUIDE], (bs) =>
     Effect.gen(function*() {
@@ -179,9 +182,13 @@ export const localizeSeals = (options?: VisualLawOptions): Effect.Effect<LawResu
       const sealed = Visual.canvas(nodes(bs, refs)).pipe(Visual.qualify("p"), Visual.localize)
       const v = Visual.canvas([sealed, Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(out))])
       const whole = yield* prepared(v, { boxes: bs }, options)
+      const alone = yield* prepared(sealed, { boxes: bs, root: true }, options)
       for (const r of refs) {
         for (const name of [r.id, `p.${r.id}`]) {
           if (Option.isSome(whole.boxOf(name))) return yield* broken({ boxes: bs, name }, `boxOf finds "${name}"`)
+          if (Option.isSome(alone.boxOf(name))) {
+            return yield* broken({ boxes: bs, name, root: true }, `boxOf finds "${name}" in a sealed root`)
+          }
           const e = yield* failure(
             v.pipe(Visual.withRelations([Visual.align("left", [Visual.ref(name), out])])),
             { boxes: bs, name },

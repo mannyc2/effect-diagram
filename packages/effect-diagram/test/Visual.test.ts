@@ -156,6 +156,17 @@ describe("Visual", () => {
     expect(failure(v).reason).toBe("Unresolved")
   })
 
+  it.effect("seals a localized root: boxOf finds no name inside it, short or qualified", () =>
+    Effect.gen(function*() {
+      const sealed = Visual.canvas([Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(Visual.ref("a")))]).pipe(
+        Visual.qualify("p"),
+        Visual.localize
+      )
+      const prepared = yield* Visual.prepare(sealed)
+      expect(prepared.boxOf("p.a")).toEqual(Option.none())
+      expect(prepared.boxOf("a")).toEqual(Option.none())
+    }).pipe(Effect.provide(Testing.fixedText())))
+
   it.effect("rubber-bands a connector to a posed node", () =>
     Effect.gen(function*() {
       const a = Visual.ref("a")

@@ -2,7 +2,8 @@
  * A tool as a hierarchical statechart (tldraw's StateNode, Zag's machines): states nested in states, one path of them
  * active, each input offered to the deepest active state first. A state answers with a transition: `Stay` (handled
  * when it gives a new context, else passed up to its parent), `Enter` (another state, by id, and down its `initial`
- * children), or `Exit` (back to its parent's initial child). Pure: the same chart, context and inputs walk the same
+ * children: the one nearest the state answering, in its own subtree first, then in each ancestor's), or `Exit` (back
+ * to its parent's initial child). Pure: the same chart, context and inputs walk the same
  * path, so a page can test a tool with no stage, and a board keeps its own phases as one (`pointer`).
  *
  * `tool(root, context)` makes the `Tool` a stage or a board runs beside its own input (`Stage.Options.tools`), the
@@ -65,6 +66,24 @@ const pathTo = <Ctx>(root: ToolState<Ctx>, id: string): Option.Option<ReadonlyAr
   return Option.none()
 }
 
+/**
+ * The path to the state `id` nearest the active state at `depth`: in that state's own subtree, else in its parent's,
+ * and so out to the root's, so each tool's own `idle` is the one its states enter (tldraw's transitions go to a
+ * sibling). None when the chart has no such state.
+ */
+const nearest = <Ctx>(
+  states: ReadonlyArray<ToolState<Ctx>>,
+  depth: number,
+  id: string
+): Option.Option<ReadonlyArray<ToolState<Ctx>>> => {
+  for (let d = depth; d >= 0; d--) {
+    const from = states[d]
+    const found = from === undefined ? Option.none() : pathTo(from, id)
+    if (Option.isSome(found)) return Option.some([...states.slice(0, d), ...found.value])
+  }
+  return Option.none()
+}
+
 /** A path, extended down its last state's `initial` children to a leaf. */
 const settle = <Ctx>(path: ReadonlyArray<ToolState<Ctx>>): ReadonlyArray<ToolState<Ctx>> => {
   const out = [...path]
@@ -114,7 +133,7 @@ export const step = <Ctx>(root: ToolState<Ctx>, active: Active<Ctx>, input: Boar
         if (answer.context === undefined) continue
         return { path: active.path, context: answer.context }
       case "Enter": {
-        const target = pathTo(root, answer.stateId)
+        const target = nearest(states, depth, answer.stateId)
         if (Option.isNone(target)) return active
         return { path: Array.map(settle(target.value), (s) => s.id), context: answer.context ?? active.context }
       }

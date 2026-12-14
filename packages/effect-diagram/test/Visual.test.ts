@@ -112,6 +112,28 @@ describe("Visual", () => {
     expect(e.owners).toEqual(["one", "two"])
   })
 
+  it("fails two relations with no id on the same refs and axis with Overconstrained, naming each apart", () => {
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
+    const nodes = Visual.canvas([
+      Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(a)),
+      Visual.rect({ width: 30, height: 10 }).pipe(Visual.bind(b))
+    ])
+    // Both relations write b's x and both have the id made from the axis and the refs: the second is told apart.
+    const aligns = failure(nodes.pipe(Visual.withRelations([
+      Visual.align("left", [a, b]),
+      Visual.align("left", [a, b], { guide: "max" })
+    ])))
+    expect(aligns.reason).toBe("Overconstrained")
+    expect(aligns.owners).toEqual(["align.left(a,b)", "align.left(a,b)#2"])
+    const distributes = failure(nodes.pipe(Visual.withRelations([
+      Visual.distribute("horizontal", [a, b], { spacing: 10 }),
+      Visual.distribute("horizontal", [a, b], { spacing: 50 })
+    ])))
+    expect(distributes.reason).toBe("Overconstrained")
+    expect(distributes.owners).toEqual(["distribute.horizontal(a,b)", "distribute.horizontal(a,b)#2"])
+  })
+
   it("fails a container-owned dimension written by a relation", () => {
     const a = Visual.ref("a")
     const b = Visual.ref("b")

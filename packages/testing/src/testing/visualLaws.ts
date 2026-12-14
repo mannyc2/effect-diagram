@@ -30,6 +30,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { broken, check } from "../internal/testing/run.ts"
 import type { LawResult } from "./law.ts"
 import type { LawOptions } from "./models.ts"
@@ -86,7 +87,12 @@ const sameSet = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
 
 // ── ownership and cycles ─────────────────────────────────────────────────────
 
-/** Two relations writing one dimension, and a relation writing what a row places: `Overconstrained`, both named. */
+/**
+ * Two relations writing one dimension, and a relation writing what a row places: `Overconstrained`, both named. Two
+ * relations given no id that write the same refs on the same axis (two aligns to different guides, two distributes
+ * at different gaps) get the same made-up id, and still fail with `Overconstrained` naming two owners apart, each the
+ * id of one of them.
+ */
 export const ownership = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   check("ownership", boxes(2), [GUIDE], (bs) =>
     Effect.gen(function*() {
@@ -98,6 +104,26 @@ export const ownership = (options?: VisualLawOptions): Effect.Effect<LawResult, 
       const e = yield* failure(twice, { boxes: bs, relations: "left+right" }, options)
       if (e.reason !== "Overconstrained" || !sameSet(e.owners, ["one", "two"])) {
         return yield* broken({ boxes: bs }, `two aligns on x failed with ${e.reason} [${Array.join(e.owners, ", ")}]`)
+      }
+      const unnamed: ReadonlyArray<readonly [string, Visual.Relation, Visual.Relation]> = [
+        ["align", Visual.align("left", refs), Visual.align("left", refs, { guide: "max" })],
+        [
+          "distribute",
+          Visual.distribute("horizontal", refs, { spacing: 10 }),
+          Visual.distribute("horizontal", refs, { spacing: 50 })
+        ]
+      ]
+      for (const [kind, r, s] of unnamed) {
+        const clash = Visual.canvas(nodes(bs, refs)).pipe(Visual.withRelations([r, s]))
+        const g = yield* failure(clash, { boxes: bs, relations: `two ${kind}s, no ids` }, options)
+        const [o0, o1] = [g.owners[0] ?? "", g.owners[1] ?? ""]
+        const named = String.startsWith(r.id)(o0) && String.startsWith(s.id)(o1)
+        if (g.reason !== "Overconstrained" || g.owners.length !== 2 || o0 === o1 || !named) {
+          return yield* broken(
+            { boxes: bs, relations: `two ${kind}s, no ids` },
+            `two ${kind}s with no id failed with ${g.reason} [${Array.join(g.owners, ", ")}]`
+          )
+        }
       }
       const placed = Visual.row(nodes(bs, refs)).pipe(Visual.withRelations([Visual.align("left", refs, { id: "own" })]))
       const f = yield* failure(placed, { boxes: bs, relations: "row+left" }, options)

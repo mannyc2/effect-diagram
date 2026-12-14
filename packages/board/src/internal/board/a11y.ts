@@ -40,7 +40,8 @@ export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
   readonly announce: (message: string, options?: AnnounceOptions) => Effect.Effect<void>
 }>()("~effect-diagram/board/A11y/Announcer") {}
 
-type Window = { readonly until: number; pending: Announcement | undefined }
+/** A key's window: open while it lasts, with the latest announcement waiting for its end, if any. */
+type Window = { readonly pending: Announcement | undefined }
 
 /**
  * An announcer that hands each announcement to `say` (a live region's setter, a log), throttled per key: the first of
@@ -64,7 +65,7 @@ export const make = (
             next.delete(key)
             return [undefined, next] as const
           }
-          next.set(key, { until: now + WINDOW_MS, pending: undefined })
+          next.set(key, { pending: undefined })
           return [w.pending, next] as const
         })
         if (waiting === undefined) return
@@ -76,19 +77,19 @@ export const make = (
         const now = yield* Clock.currentTimeMillis
         const key = options?.key ?? "board"
         const said: Announcement = { message, level: options?.level ?? "polite", key, at: now }
-        const open = yield* Ref.modify(windows, (m) => {
-          const w = m.get(key)
-          const next = new Map(m)
-          if (w === undefined) {
-            next.set(key, { until: now + WINDOW_MS, pending: undefined })
-            return [true, next] as const
-          }
-          next.set(key, { until: w.until, pending: said })
-          return [false, next] as const
-        })
-        if (!open) return
-        yield* say(said)
-        yield* Effect.forkIn(close(key), scope)
+        // The key's window opens and its close is forked in one step no interrupt splits, before anything is said: a
+        // say interrupted leaves the close to free the key. p4 forked the close once `say` returned, and an
+        // interrupted say held the key for good.
+        const open = yield* Effect.uninterruptible(Effect.gen(function*() {
+          const opened = yield* Ref.modify(windows, (m) => {
+            const next = new Map(m)
+            next.set(key, { pending: m.has(key) ? said : undefined })
+            return [!m.has(key), next] as const
+          })
+          if (opened) yield* Effect.forkIn(close(key), scope)
+          return opened
+        }))
+        if (open) yield* say(said)
       })
     return { announce }
   })

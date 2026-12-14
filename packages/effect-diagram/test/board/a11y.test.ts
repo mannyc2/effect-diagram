@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -19,12 +20,50 @@ type Make = typeof A11y.make
 /** What was said, each as `words@ms`. */
 const words = (said: ReadonlyArray<A11y.Announcement>) => Array.map(said, (a) => `${a.message}@${a.at}`)
 
-/** An announcer from `make` that keeps what it says, and what it said so far. */
-const recording = (make: Make) =>
+/** An announcer that keeps what it says, and what it said so far. */
+const recording = Effect.gen(function*() {
+  const log = yield* Ref.make<ReadonlyArray<A11y.Announcement>>([])
+  const announcer = yield* A11y.make((a) => Ref.update(log, (all) => [...all, a]))
+  return { announcer, said: Effect.map(Ref.get(log), words) }
+})
+
+/**
+ * `v2/p4-board`'s `make` (A11y.ts:79-91), the throttle the same: the window opens, the first is said, and only then is
+ * the window's close forked, so a say that is interrupted never closes its window.
+ */
+const closesAfterSaying: Make = (say) =>
   Effect.gen(function*() {
-    const log = yield* Ref.make<ReadonlyArray<A11y.Announcement>>([])
-    const announcer = yield* make((a) => Ref.update(log, (all) => [...all, a]))
-    return { announcer, said: Effect.map(Ref.get(log), words) }
+    const scope = yield* Effect.scope
+    const windows = yield* Ref.make(new Map<string, A11y.Announcement | undefined>())
+    const close = (key: string): Effect.Effect<void> =>
+      Effect.gen(function*() {
+        yield* Effect.sleep(A11y.WINDOW_MS)
+        const now = yield* Clock.currentTimeMillis
+        const waiting = yield* Ref.modify(windows, (m) => {
+          const next = new Map(m)
+          const pending = m.get(key)
+          if (pending === undefined) next.delete(key)
+          else next.set(key, undefined)
+          return [pending, next] as const
+        })
+        if (waiting === undefined) return
+        yield* say({ ...waiting, at: now })
+        yield* close(key)
+      })
+    return {
+      announce: (message, options) =>
+        Effect.gen(function*() {
+          const key = options?.key ?? "board"
+          const said = { message, level: options?.level ?? "polite", key, at: yield* Clock.currentTimeMillis } as const
+          const open = yield* Ref.modify(
+            windows,
+            (m) => [!m.has(key), new Map(m).set(key, m.has(key) ? said : undefined)]
+          )
+          if (!open) return
+          yield* say(said)
+          yield* Effect.forkIn(close(key), scope)
+        })
+    }
   })
 
 /**
@@ -54,7 +93,7 @@ const afterAnInterruptedSay = (make: Make) =>
 describe("A11y.make", () => {
   it.effect("says a key's first at once, and the latest of a burst when its window ends", () =>
     Effect.gen(function*() {
-      const { announcer, said } = yield* recording(A11y.make)
+      const { announcer, said } = yield* recording
       yield* announcer.announce("a", { key: "k" })
       yield* TestClock.adjust(100)
       yield* announcer.announce("b", { key: "k" })
@@ -71,8 +110,9 @@ describe("A11y.make", () => {
       expect(yield* said).toEqual(["a@0", "x@200", "c@250", "d@500", "e@800"])
     }).pipe(Effect.scoped))
 
-  it.effect("leaves a key free when an announcement is interrupted as it is said", () =>
+  it.effect("leaves a key free when an announcement is interrupted as it is said; p4's held it for good", () =>
     Effect.gen(function*() {
       expect(yield* afterAnInterruptedSay(A11y.make)).toEqual(["two@500"])
+      expect(yield* afterAnInterruptedSay(closesAfterSaying)).toEqual([])
     }).pipe(Effect.scoped))
 })

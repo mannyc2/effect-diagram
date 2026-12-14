@@ -18,7 +18,7 @@ import { csvNumber } from "@effect-diagram/core/kit/Model"
 import * as Scale from "@effect-diagram/scale/Scale"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
-import { dragV1 } from "./drag.ts"
+import { drag, dragV1 } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model, type XyChart as Chart_ } from "./model.ts"
 import { valueRange } from "./prep.ts"
@@ -49,6 +49,7 @@ export const XyChart = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    drag,
     dragV1,
     table,
     // dprint-ignore: a table, one row per code

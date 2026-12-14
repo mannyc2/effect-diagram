@@ -7,7 +7,6 @@ import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Drag from "@effect-diagram/drag/DragV1"
 import * as Assets from "@effect-diagram/render/Assets"
 import * as Png from "@effect-diagram/render/Png"
 import * as Svg from "@effect-diagram/render/Svg"
@@ -349,12 +348,12 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
       return { problems: [...found, said("dangling-ref", `no part here is ${params.part}`)], choices: [] }
     }
     const key = drawn.value
-    // Every state the part's drags reach (`Drag.moves`): a line pressed at each end, as the board grabs it there
-    // (each end's states name it: `end:from:nodes/b`), any other part at its centre; the type's drags over the
+    // Every choice the part's drags reach (`Diagram.moves`): a line pressed at each end, as the board grabs it there
+    // (each end's choices name it: `end:from:nodes/b`), any other part at its centre; the type's drags over the
     // generated ones.
     const partRef = Option.getOrElse(Part.fromKey(key), () => ({ collection: "", id: key }))
     const choices = Array.map(
-      Drag.moves(Diagram.dragTargetV1(r.diagram))(model, scene, partRef),
+      Diagram.moves(r.diagram, model, scene, partRef),
       (c): MovesResult["choices"][number] => ({ key: c.key, label: c.label, patch: c.patch })
     )
     return { problems: found, choices }

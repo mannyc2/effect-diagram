@@ -4,7 +4,8 @@
  *
  * @since 1.0.0
  */
-import * as Drag from "@effect-diagram/drag/DragV1"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as DragV1 from "@effect-diagram/drag/DragV1"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
@@ -51,22 +52,33 @@ const stepOf = (model: XyChart, v0: number, room: number | undefined): number =>
   return Number.clamp(raw >= 0.05 ? roundAt(raw, 100) : raw || 1, { minimum: 0.000001, maximum: room ?? 1e+299 })
 }
 
-/** The v1 drag, `Diagram.Options.dragV1`, for the old path until its callers move: deleted before M2 closes. */
-export const dragV1: Drag.Override<XyChart> = (generated, model, part) =>
+/** A row's value drag, as `valueSpec`'s arguments: on a single-series chart, its first value within the axis. */
+const valueOf = (model: XyChart, part: { readonly collection: string; readonly id: string }) =>
   part.collection !== "rows" || model.series.length !== 1
-    ? generated.all
-    : Option.match(valued(model, part.id), {
-      onNone: () => generated.all,
-      onSome: ([row, v0]) => {
-        const bound = Math.max(LARGEST, Math.abs(v0))
-        const [yMin, yMax] = [model.y?.min, model.y?.max]
-        const fixed = yMin !== undefined && yMax !== undefined && yMin < yMax
-        const [min, max] = fixed ? [Math.min(yMin, v0), Math.max(yMax, v0)] : [-bound, bound]
-        const step = stepOf(model, v0, fixed ? (max - min) / 2 : undefined)
-        return Drag.valueSpec(
-          [{ path: `/rows/${JsonPointer.escapeToken(row.label)}/values/0`, value: v0, min, max, step }],
-          ([shown = v0]) => `Set ${row.label} to ${shown}`,
-          { precision: step < 0.05 ? 1e6 : 100 }
-        )
-      }
+    ? Option.none()
+    : Option.map(valued(model, part.id), ([row, v0]) => {
+      const bound = Math.max(LARGEST, Math.abs(v0))
+      const [yMin, yMax] = [model.y?.min, model.y?.max]
+      const fixed = yMin !== undefined && yMax !== undefined && yMin < yMax
+      const [min, max] = fixed ? [Math.min(yMin, v0), Math.max(yMax, v0)] : [-bound, bound]
+      const step = stepOf(model, v0, fixed ? (max - min) / 2 : undefined)
+      return [
+        [{ path: `/rows/${JsonPointer.escapeToken(row.label)}/values/0`, value: v0, min, max, step }],
+        ([shown = v0]: ReadonlyArray<number>) => `Set ${row.label} to ${shown}`,
+        { precision: step < 0.05 ? 1e6 : 100 }
+      ] as const
     })
+
+/** A single-series row's own drag (`Diagram.Options.drag`); any other part's, the generated ones. */
+export const drag: Diagram.Override<XyChart> = (generated, model, part) =>
+  Option.match(valueOf(model, part), {
+    onNone: () => generated.all,
+    onSome: (args) => Diagram.valueSpec(...args)
+  })
+
+/** The v1 drag, `Diagram.Options.dragV1`, for the old path until its callers move: deleted before M2 closes. */
+export const dragV1: DragV1.Override<XyChart> = (generated, model, part) =>
+  Option.match(valueOf(model, part), {
+    onNone: () => generated.all,
+    onSome: (args) => DragV1.valueSpec(...args)
+  })

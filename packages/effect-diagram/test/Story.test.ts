@@ -72,6 +72,28 @@ describe("Story", () => {
     expect(Result.isFailure(Story.fromSpec(Toy, { ...spec, base: { id: "base", model: { nodes: "no" } } }))).toBe(true)
   })
 
+  it("an id used twice is a duplicate-id problem on the later entry, and the id still finds the first", () => {
+    const s = Story.make(Toy, example).pipe(Story.step("one", withNode("a")), Story.step("one", withNode("b")))
+    const later = s.entries[2]
+    expect(later?.problems.map((p) => p.code)).toEqual(["duplicate-id"])
+    expect(later?.problems[0]?.message).toContain("\"one\"")
+    expect(s.entries[1]?.problems).toEqual([])
+    const found = Option.getOrThrow(Story.entry(s, "one"))
+    expect(Array.map(found.model.nodes, (n) => n.id)).toContain("a")
+    expect(Array.map(found.model.nodes, (n) => n.id)).not.toContain("b")
+  })
+
+  it("a spec of another type is refused, saying so at /type", () => {
+    const spec = Story.toSpec(story)
+    expect(spec.type).toBe(Toy.name)
+    const other = Story.fromSpec(Toy, { ...spec, type: "sequence" })
+    expect(Result.isFailure(other)).toBe(true)
+    const problems = Result.isFailure(other) && other.failure.reason._tag !== "TooLarge"
+      ? other.failure.reason.problems
+      : []
+    expect(Array.map(problems, (p) => [p.code, p.at])).toEqual([["wrong-value", "/type"]])
+  })
+
   it.effect("compiles to one timeline with a label at every entry, each drawn from the one it inherits", () =>
     Effect.gen(function*() {
       const compiled = yield* Story.compile(story)

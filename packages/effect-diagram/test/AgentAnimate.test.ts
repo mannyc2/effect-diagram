@@ -56,6 +56,24 @@ layer(live)("Agent's animate verb", (it) => {
       expect(answer.frames?.[0]?.svg).toContain("<svg")
     }))
 
+  it.effect("keyframes are at most twelve and always end on the animation's last moment", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      for (const steps of [5, 9, 13, 16]) {
+        const story = Array.makeBy(steps, (i) => ({
+          _tag: "Step" as const,
+          id: `s${i}`,
+          patch: [{ op: "add" as const, path: "/nodes/-", value: { id: `n${i}`, label: `N${i}` } }]
+        }))
+        const answer = yield* verbs.animate({ diagram, story, as: "frames" })
+        const frames = answer.frames ?? []
+        expect(frames.length, `${steps} steps`).toBeGreaterThan(0)
+        expect(frames.length, `${steps} steps`).toBeLessThanOrEqual(12)
+        expect(frames.at(-1)?.atMs, `${steps} steps`).toBe(answer.durationMs)
+        expect(frames[0]?.atMs, `${steps} steps`).toBeLessThan(frames.at(-1)?.atMs ?? 0)
+      }
+    }))
+
   it.effect("with neither, builds the diagram part by part", () =>
     Effect.gen(function*() {
       const verbs = yield* client

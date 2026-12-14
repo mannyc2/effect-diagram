@@ -148,8 +148,8 @@ export type Active<M, A> =
     readonly _tag: "Blended"
     /** The between's own id: its match id, whatever its weights. */
     readonly id: string
-    /** The heaviest member: what a drop lands on where the between has no join. */
-    readonly heaviest: Member<M, A>
+    /** The heaviest member: what a drop lands on where the between has no join; none while no member weighs. */
+    readonly heaviest: Member<M, A> | undefined
     /** The members' shares among themselves, summing to 1: what the join mixes and a drop lands by. */
     readonly weights: ReadonlyArray<readonly [Member<M, A>, number]>
     /**

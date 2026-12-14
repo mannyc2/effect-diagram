@@ -67,7 +67,7 @@ const landsOn = <M, A>(a: Active<M, A>): Choice<A> | undefined => {
     case "Vary":
       return a.vary.choice
     case "Blended":
-      return a.blend?.choice ?? memberChoice(a.heaviest)
+      return a.blend?.choice ?? (a.heaviest === undefined ? undefined : memberChoice(a.heaviest))
     case "Leaf":
       return a.leaf.same ? undefined : a.leaf.choice
     case "Empty":

@@ -73,7 +73,7 @@ const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
 /** The leaf a match shows: its own, or a blend's heaviest where that is a leaf. */
 export const activeLeaf = <M, A>(a: Active<M, A>): Leaf<M, A> | undefined => {
   if (a._tag === "Leaf") return a.leaf
-  return a._tag === "Blended" && a.heaviest._tag === "Leaf" ? a.heaviest.leaf : undefined
+  return a._tag === "Blended" && a.heaviest?._tag === "Leaf" ? a.heaviest.leaf : undefined
 }
 
 /** Whether the match shows `leaf` now: a zone it shows holds the pointer over its start box too. */
@@ -135,6 +135,9 @@ export const heaviestOf = <T>(list: ReadonlyArray<readonly [T, number]>): (reado
 const sameMember = <M, A>(a: Member<M, A>, b: Member<M, A>): boolean =>
   a._tag === "Leaf" ? b._tag === "Leaf" && a.leaf === b.leaf : b._tag === "Vary" && a.vary === b.vary
 
+const sameHeaviest = <M, A>(a: Member<M, A> | undefined, b: Member<M, A> | undefined): boolean =>
+  a === undefined || b === undefined ? a === b : sameMember(a, b)
+
 /** Whether two matches show the same state: the same leaf, vary, or between's heaviest member. */
 export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
   switch (a._tag) {
@@ -145,7 +148,7 @@ export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
     case "Vary":
       return b._tag === "Vary" && a.vary === b.vary
     case "Blended":
-      return b._tag === "Blended" && a.id === b.id && sameMember(a.heaviest, b.heaviest)
+      return b._tag === "Blended" && a.id === b.id && sameHeaviest(a.heaviest, b.heaviest)
     default:
       return a satisfies never
   }
@@ -322,7 +325,11 @@ const evalBetween = <M, A>(
   const weights = weighed(c, weighable(c, results), s.sharpness)
   const total = Array.reduce(weights, 0, (t, [, w]) => t + w)
   const heaviest = heaviestOf(weights)
-  if (total === 0 || heaviest === undefined) return nothing(near)
+  // No member weighs yet: the blend is all the start's, still the between's own (its id), though no parent picks it.
+  if (total === 0 || heaviest === undefined) {
+    const start = { _tag: "Blended", id: s.id, heaviest: undefined, weights: [], held: 0, blend: undefined } as const
+    return { gap: Infinity, near, area: Infinity, active: start }
+  }
   // The members' shares among themselves: what the join mixes and a drop lands by.
   const shares = Array.map(weights, ([member, w]) => [member, w / total] as const)
   const blend = joined(c, s, shares)

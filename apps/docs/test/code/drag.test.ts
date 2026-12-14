@@ -140,6 +140,7 @@ register("drag", {
       {
         _tag: "Edited",
         version: 1,
+        hlc: expect.anything(),
         by: "user",
         patch: [{ op: "replace", path: "/edges/stale->validate/to", value: "fwd" }]
       }
@@ -167,6 +168,7 @@ register("drag", {
     expect(told).toEqual([{
       _tag: "Edited",
       version: 1,
+      hlc: expect.anything(),
       by: "user",
       patch: [
         { op: "add", path: "/points/-", value: { label: quadrantGuess.yours, x: mine?.x, y: mine?.y } },

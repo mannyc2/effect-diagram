@@ -5,7 +5,6 @@
 import * as Stream from "effect/Stream"
 import { Subscription } from "effect/ui"
 import { HtmlSubscription } from "effect/ui/html"
-import { viewOf } from "../../internal/board/board.ts"
 import { objectId } from "../memo.ts"
 import { type Code, DiagramBoardDef, type Session } from "./definition.ts"
 import { DiagramBoardMessage } from "./messages.ts"
@@ -26,10 +25,9 @@ const NONE: Named = { selected: undefined, held: undefined }
  * need the scene. The stream remembers the parts the last change named, as the Model does, to name a part let go.
  */
 const changesOf = (board: Session, walk: Code["walk"]) => {
-  const v = viewOf(board)
-  if (v === undefined) return Stream.empty
+  const v = board.viewAdapter
   return Stream.mapAccum(v.changes, () => NONE, (was: Named, _: unknown) => {
-    const s = v.state()
+    const s = v.state.value
     const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
     const selected = drag === undefined ? s.selection[0] : undefined
     const choice = drag?.frame.choice

@@ -7,6 +7,7 @@ import * as Board from "effect-diagram/Board"
 import * as Drag from "effect-diagram/DragV1"
 import * as Motion from "effect-diagram/Motion"
 import type * as Patch from "effect-diagram/Patch"
+import * as Preferences from "effect-diagram/Preferences"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
@@ -80,7 +81,7 @@ describe("a board, driven by TestSession", () => {
       const asked: Array<{ readonly patch: Patch.Patch; readonly by: string }> = []
       const s = yield* TestSession.make(Kanban)(board, {
         animate: false,
-        accept: (change) => Effect.sync(() => asked.push(change)).pipe(Effect.as(true))
+        accept: (change) => Effect.sync(() => asked.push(change)).pipe(Effect.as(Board.accepted))
       })
       const card = yield* s.at("cards/docs")
       yield* s.drag(card, { x: card.x, y: card.y + 30 }, { release: false })
@@ -94,7 +95,7 @@ describe("a board, driven by TestSession", () => {
       const after = yield* s.state
       expect([columnOf(after.model, "docs"), after.version, after.canUndo]).toEqual(["done", 1, true])
       expect(Array.filter(yield* s.events, (e) => e._tag === "Edited")).toEqual([
-        { _tag: "Edited", version: 1, patch: choice?.patch, by: "user" }
+        { _tag: "Edited", version: 1, hlc: expect.anything(), patch: choice?.patch, by: "user" }
       ])
       yield* s.board.undo
       expect(columnOf((yield* s.state).model, "docs")).toBe("todo")
@@ -113,7 +114,7 @@ describe("a board, driven by TestSession", () => {
       const s = yield* TestSession.make(Kanban)(board, {
         animate: false,
         drag: (g) => Drag.closest([g.all, Drag.fixed<KanbanModel>(bad)]),
-        accept: () => Effect.succeed(false)
+        accept: () => Effect.succeed(Board.rejected("no column is named nowhere"))
       })
       const card = yield* s.at("cards/docs")
       const st0 = yield* s.state
@@ -184,7 +185,7 @@ describe("a board, driven by TestSession", () => {
   // Feature 11 (today's DragMemory:34): what a drag reached and the board moved on from is let go.
   it.effect("lets go of each model a drop moved on from", () =>
     scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(Kanban)(board, { reduced: true })
+      const s = yield* TestSession.make(Kanban)(board).pipe(Effect.provide(Preferences.layerStatic(true)))
       const dropped: Array<WeakRef<object>> = []
       for (let i = 0; i < 6; i++) {
         const st = yield* s.state
@@ -228,7 +229,7 @@ describe("a board, driven by TestSession", () => {
   // reduced form (`Motion.reduced`: a cut, or a cross-fade where the card was and where it lands).
   it.effect("shows a reader who asks for less motion the change's reduced form, nothing travelling", () =>
     scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(Kanban)(board, { reduced: true })
+      const s = yield* TestSession.make(Kanban)(board).pipe(Effect.provide(Preferences.layerStatic(true)))
       const from = (yield* s.state).scene
       yield* s.board.edit([{ op: "replace", path: "/cards/docs/column", value: "done" }])
       const to = (yield* s.state).scene
@@ -307,7 +308,10 @@ describe("a board, driven by TestSession", () => {
       yield* s.move({ x: -50, y: -50 })
       yield* s.move({ x: -60, y: -50 })
       expect(hoverOf(yield* s.state)).toBe(undefined)
-      expect(yield* s.events).toEqual([{ _tag: "Hovered", part: "cards/docs" }, { _tag: "Hovered", part: undefined }])
+      expect(yield* s.events).toEqual([
+        { _tag: "Hovered", part: Option.some("cards/docs") },
+        { _tag: "Hovered", part: Option.none() }
+      ])
     })))
 
   // Feature 44 (today's BoardUpdate:122): the arrows, Home and End walk the parts in reading order; an end stops.
@@ -444,7 +448,7 @@ describe("a board, driven by TestSession", () => {
             if (handle !== undefined && reenter === undefined && change.target === "model") {
               reenter = yield* Effect.exit(handle.edit([{ op: "replace", path: "/title", value: "nested" }]))
             }
-            return allow
+            return Board.acceptWhen(allow, "the test says no")
           })
       })
       handle = s.board
@@ -546,7 +550,7 @@ describe("Board.makeRecorded", () => {
       // An input waits in the mailbox: its event is in the log once the board settles.
       yield* recorded.board.input({ _tag: "Move", at: middle(box(state.scene, "cards/docs/box")), pointer: 1 })
       yield* recorded.settle
-      expect((yield* recorded.events).at(-1)).toEqual({ _tag: "Hovered", part: "cards/docs" })
+      expect((yield* recorded.events).at(-1)).toEqual({ _tag: "Hovered", part: Option.some("cards/docs") })
     })))
 })
 

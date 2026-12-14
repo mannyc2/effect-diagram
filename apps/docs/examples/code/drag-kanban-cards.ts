@@ -1,6 +1,7 @@
 // A drag on a board, as a hand makes it. The kanban's Schema marks cards as a collection with an order and a ref to
 // their column, so the moves follow: into any column, to any place in it. The page keeps a drop by answering
 // `accept`; here it keeps every drop and writes down what it was asked.
+import * as Board from "effect-diagram/Board"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
@@ -21,7 +22,8 @@ export const mergeLane = (lane: string) =>
     const asked: Array<{ readonly by: string; readonly patch: unknown }> = []
     const board = yield* Testing.TestSession.make(Kanban)(model, {
       animate: false,
-      accept: (change) => Effect.sync(() => asked.push({ by: change.by, patch: change.patch })).pipe(Effect.as(true))
+      accept: (change) =>
+        Effect.sync(() => asked.push({ by: change.by, patch: change.patch })).pipe(Effect.as(Board.accepted))
     })
     // Picked up, carried over the first merged lane, and let go there.
     const card = yield* board.at(`cards/${cardOf(lane)}`)

@@ -24,7 +24,6 @@ import { TestAnimationFrames } from "effect/ui/html/testing"
 import type { Play } from "effect/ui/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import * as Board from "../Board.ts"
-import { viewOf } from "../internal/board/board.ts"
 import { Gesture, TrackGestures, TrackZoomGestures } from "./board/gestures.ts"
 import { BoardView } from "./BoardView.ts"
 
@@ -118,7 +117,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       discard: true
     })
     yield* settle
-    const counts = () => ({ ...(viewOf(board)?.cost() ?? { draws: 0, reached: 0 }), frames: frameCount })
+    const counts = () => ({ ...recorded.cost(), frames: frameCount })
     let base = counts()
     const act = (send: Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
       Effect.suspend(() => {

@@ -122,7 +122,7 @@ const boardHtml = async (ctx: Context): Promise<(model: Any) => string> => {
     Effect.runSync(
       Effect.scoped(
         Effect.gen(function*() {
-          const board = yield* Board.make(Flowchart)(model)
+          const board = yield* Board.make(Flowchart, model)
           // Effect UI serializes every instance's Model by its Schema: a page with none fails to render.
           const Page = Html.component({ name: "Board", model: Schema.Null, message: Schema.Never }).make({
             init: () => null,

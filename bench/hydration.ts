@@ -30,7 +30,7 @@ const CASES: ReadonlyArray<{ readonly name: string; readonly nodes: number; read
 
 const one = (nodes: number, width: number | undefined) =>
   Effect.gen(function*() {
-    const board = yield* Board.make(Flowchart)(branching(nodes) as Model_, width === undefined ? {} : { width })
+    const board = yield* Board.make(Flowchart, branching(nodes) as Model_, width === undefined ? {} : { width })
     const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
       update: ($) => $.model,

@@ -12,6 +12,7 @@ import * as Drag from "effect-diagram/DragV1"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"
+import * as Preferences from "effect-diagram/Preferences"
 import type * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
@@ -180,7 +181,9 @@ layer(env)("A character's changes on a board", (it) => {
 
   it.effect("a character's drop for a reader who asks for less motion is the reduced cross-fade, and with none a cut", () =>
     Effect.scoped(Effect.gen(function*() {
-      const s = yield* TestSession.make(SpringHand)({ turn: 0 }, { drag: snapping, reduced: true })
+      const s = yield* TestSession.make(SpringHand)({ turn: 0 }, { drag: snapping }).pipe(
+        Effect.provide(Preferences.layerStatic(true))
+      )
       yield* s.drag(tipAt(0), tipAt(30), { release: false })
       const onScreen = Option.getOrThrow(Array.last(yield* s.frames))
       yield* s.release(tipAt(30))

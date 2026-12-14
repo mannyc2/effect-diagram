@@ -7,7 +7,6 @@ import * as Camera from "@effect-diagram/scene/Camera"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import { Command, Component } from "effect/ui"
-import { viewOf } from "../../internal/board/board.ts"
 import { memo } from "../memo.ts"
 import { type BoardFeature, type Code, type CopyFn, DiagramBoardDef, type Session } from "./definition.ts"
 import { COPY_ARGS, type DiagramBoardMessage, KEY_ARGS, POINTER, RESIZE_ARGS } from "./messages.ts"
@@ -21,18 +20,19 @@ const commandsFor = (board: Session) => ({
   SendPointer: Command.make(
     "effect-diagram/board/SendPointer",
     { args: POINTER },
-    ({ phase, x, y, pointer }) => board.input({ _tag: phase, at: { x, y }, pointer }).pipe(Effect.as(Component.noop))
+    ({ phase, x, y, pointer }) =>
+      board.viewAdapter.dispatch({ _tag: phase, at: { x, y }, pointer }).pipe(Effect.as(Component.noop))
   ),
   SendKey: Command.make(
     "effect-diagram/board/SendKey",
     { args: KEY_ARGS },
-    ({ key, shift }) => board.input({ _tag: "Key", key, shift }).pipe(Effect.as(Component.noop))
+    ({ key, shift }) => board.viewAdapter.dispatch({ _tag: "Key", key, shift }).pipe(Effect.as(Component.noop))
   ),
   ResizeBoard: Command.make(
     "effect-diagram/board/ResizeBoard",
     { args: RESIZE_ARGS },
     ({ width, sizes }) =>
-      board.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes).pipe(Effect.as(Component.noop))
+      board.viewAdapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes).pipe(Effect.as(Component.noop))
   )
 })
 /**
@@ -45,10 +45,7 @@ const makeCopyPicture = (board: Session, write: CopyFn) =>
   Command.make(
     "effect-diagram/board/CopyPicture",
     { args: COPY_ARGS, mode: "switch" },
-    ({ scheme }): Effect.Effect<DiagramBoardMessage | Component.Noop> => {
-      const v = viewOf(board)
-      return v === undefined ? Effect.succeed(Component.noop) : write(v, scheme)
-    }
+    ({ scheme }): Effect.Effect<DiagramBoardMessage | Component.Noop> => write(board.viewAdapter, scheme)
   )
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const copyCommands = /*#__PURE__*/ new WeakMap<Session, WeakMap<object, ReturnType<typeof makeCopyPicture>>>()

@@ -1,7 +1,9 @@
 /**
  * A change's next model or look, and a patch made against an older version moved past the changes landed since: a
- * position shifts past the adds and removes before it, a path that names a part by its id stays as written.
+ * position shifts past the adds and removes before it, a path that names a part by its id stays as written. Plain: each
+ * reads the document a change was made on, as the change read it before its commit.
  */
+import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -13,8 +15,8 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import type { State } from "./boardTypes.ts"
-import { invalid, issue, type Live } from "./live.ts"
+import type { BoardDoc } from "./boardTypes.ts"
+import { invalid, issue, type Landed } from "./live.ts"
 
 type Rec = { readonly [key: string]: unknown }
 
@@ -37,28 +39,36 @@ const applyPlain = (doc: unknown, patch: Patch.Patch): Result.Result<Schema.Json
 /** A pointer's tokens; none when it is no strict RFC 6901 pointer. */
 const tokensOf = (pointer: string): Array<string> => Option.getOrElse(Part.tokens(pointer), (): Array<string> => [])
 
-type Applied<M> =
-  | {
-    readonly model: M
-    readonly look: Look.Look
-    readonly undo: Patch.Patch
-  }
-  | { readonly problems: ReadonlyArray<Problem.Problem>; readonly error: Problem.DiagramError }
+/** What a patch applies to: a document's model and look. */
+export type On<M> = Pick<BoardDoc<M>, "model" | "look">
+
+/** A patch applied: the next model and look, and the patch that puts them back. */
+export interface Applied<M> {
+  readonly model: M
+  readonly look: Look.Look
+  readonly undo: Patch.Patch
+}
+
+/** Why a patch is refused: its problems, and the error the change fails with. */
+export interface Refusal {
+  readonly problems: ReadonlyArray<Problem.Problem>
+  readonly error: Problem.DiagramError
+}
 
 /** The next model or look and its inverse, or the problems that refuse it. */
 export const apply = <M, E>(
-  live: Live<M, E>,
-  s: State<M>,
+  diagram: Diagram.Diagram<M, E>,
+  s: On<M>,
   target: "model" | "look",
   patch: Patch.Patch
-): Applied<M> => {
+): Applied<M> | Refusal => {
   if (target === "model") {
-    const applied = Patch.apply(live.diagram)(s.model, patch)
+    const applied = Patch.apply(diagram)(s.model, patch)
     if (Result.isFailure(applied)) {
       const reason = applied.failure.reason
       return { problems: reason._tag === "TooLarge" ? [] : reason.problems, error: applied.failure }
     }
-    const undo = Result.getOrElse(Patch.invert(live.diagram)(s.model, patch), () => [])
+    const undo = Result.getOrElse(Patch.invert(diagram)(s.model, patch), () => [])
     return { model: applied.success, look: s.look, undo }
   }
   const r = applyPlain(s.look, patch)
@@ -74,10 +84,10 @@ const isLook = /*#__PURE__*/ Schema.is(Look.Schema)
 const isIndex = (token: string | undefined): boolean => token !== undefined && /^\d+$/.test(token)
 
 /** What a patch on the target is written against: the encoded model and its collections, or the look. */
-export const docOf = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "look") =>
+export const docOf = <M, E>(diagram: Diagram.Diagram<M, E>, s: On<M>, target: "model" | "look") =>
   target === "look" ? { colls: [], doc: s.look } : {
-    colls: live.diagram.collections,
-    doc: Result.getOrElse(Schema.encodeUnknownResult(live.diagram.schema)(s.model), () => s.model)
+    colls: diagram.collections,
+    doc: Result.getOrElse(Schema.encodeUnknownResult(diagram.schema)(s.model), () => s.model)
   }
 
 /**
@@ -85,8 +95,9 @@ export const docOf = <M, E>(live: Live<M, E>, s: State<M>, target: "model" | "lo
  * as written (an id names the part wherever it moved); a position shifts past the adds and removes before it.
  */
 export const since = <M, E>(
-  live: Live<M, E>,
-  s: State<M>,
+  diagram: Diagram.Diagram<M, E>,
+  s: Pick<BoardDoc<M>, "model" | "look" | "version">,
+  landed: ReadonlyArray<Landed>,
   target: "model" | "look",
   patch: Patch.Patch,
   base = s.version
@@ -94,9 +105,9 @@ export const since = <M, E>(
   if (!Number.isInteger(base) || base < 0) return { at: "", message: `invalid base version ${base}` }
   if (base === s.version) return patch
   if (base > s.version) return { at: "", message: `made against version ${base}, past the board's ${s.version}` }
-  const later = Array.filter(live.landed, (l) => l.version > base)
+  const later = Array.filter(landed, (l) => l.version > base)
   if (later.length < s.version - base) return { at: "", message: `made against version ${base}, older than kept` }
-  const { colls, doc } = docOf(live, s, target)
+  const { colls, doc } = docOf(diagram, s, target)
   const byId = ([head = "", token]: ReadonlyArray<string>) =>
     token !== undefined && Array.some(colls, (c) => c.key === head) &&
     (!isIndex(token) || Part.indexOf(colls, doc, head, token) >= 0)
@@ -120,15 +131,15 @@ export const since = <M, E>(
  * resolved them, a look's paths are positions already.
  */
 export const positions = <M, E>(
-  live: Live<M, E>,
-  s: State<M>,
+  diagram: Diagram.Diagram<M, E>,
+  s: On<M>,
   target: "model" | "look",
   patch: Patch.Patch
 ): Patch.Patch => {
   const resolved = target === "look"
     ? patch
-    : Result.getOrElse(Patch.resolve(live.diagram)(s.model, patch), () => patch)
-  let at: unknown = docOf(live, s, target).doc
+    : Result.getOrElse(Patch.resolve(diagram)(s.model, patch), () => patch)
+  let at: unknown = docOf(diagram, s, target).doc
   return Array.map(resolved, (op) => {
     const toks = tokensOf(op.path)
     const last = toks.length - 1

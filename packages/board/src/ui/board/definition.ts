@@ -12,17 +12,24 @@ import * as Schema from "effect/Schema"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type * as Board from "../../Board.ts"
-import { type Viewed, viewOf } from "../../internal/board/board.ts"
 import type { TrackGestures } from "./gestures.ts"
 import { DiagramBoardMessage, Scheme } from "./messages.ts"
 import type { Zoom, zoomed } from "./zoom.ts"
 
-/** What the view needs of a board; a `Board` is one, whatever its model, and `viewOf` reads the rest. */
-export interface Session {
-  readonly input: (event: Board.Input) => Effect.Effect<void>
-  readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Effect.Effect<void>
+/**
+ * What the view reads of a board's adapter (`Board.viewAdapter`), whatever the board's model: the members that name no
+ * model, and the state as it stands (its `SubscriptionRef`'s value).
+ */
+export interface Viewed extends Omit<Board.ViewAdapter<unknown>, "state" | "snapshot"> {
+  readonly state: { readonly value: Board.State<unknown> }
 }
-const isSession = (u: unknown): u is Session => Predicate.isObjectOrArray(u) && viewOf(u) !== undefined
+
+/** What the view needs of a board: its view adapter, the only part of a board it reads. A `Board` is one. */
+export interface Session {
+  readonly viewAdapter: Viewed
+}
+const isSession = (u: unknown): u is Session =>
+  Predicate.hasProperty(u, "viewAdapter") && Predicate.isObject(u.viewAdapter)
 
 /**
  * A part of the live board a page passes under its name only when it uses it (`zoom`, `build`, `cards` and `copy`

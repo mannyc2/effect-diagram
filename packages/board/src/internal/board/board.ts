@@ -1,122 +1,336 @@
 /**
- * The board's session (`Board.make`): a live context the steps share, a mailbox read in order, and the drag the
- * board holds. `makeRecorded` (`Board.makeRecorded`) also gives what a harness needs and no page does: a way to wait
- * until the board is idle (every input handled, the drag's renders landed, no transition between frames), and a log
- * of every event and frame.
+ * The board's session (`Board.make`): a live context the steps share, its document in one `TxRef` that only a commit
+ * writes (`commit.ts`), a mailbox read in order, and the drag the board holds. `makeRecorded` (`Board.makeRecorded`)
+ * also gives what a harness needs and no page does: a way to wait until the board is idle (every input handled, the
+ * drag's renders landed, no transition between frames), and a log of every event and frame.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Svg from "@effect-diagram/render/Svg"
+import * as Camera from "@effect-diagram/scene/Camera"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberHandle from "effect/FiberHandle"
+import * as Inspectable from "effect/Inspectable"
 import * as Latch from "effect/Latch"
 import * as Option from "effect/Option"
+import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
+import * as Random from "effect/Random"
 import type * as Scope from "effect/Scope"
-import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { Board, Event, Input, Interaction, Options, Recorded, Size, State, ViewAdapter } from "./boardTypes.ts"
-import { handle, movable } from "./input.ts"
-import { abortDrag, land, landLocked, retheme } from "./land.ts"
+import * as TxPubSub from "effect/TxPubSub"
+import * as TxQueue from "effect/TxQueue"
+import * as TxRef from "effect/TxRef"
 import {
-  draw,
-  emit,
+  type AcceptResult,
+  type Board,
+  type BoardDoc,
+  type Change,
+  type Event,
+  type Input,
+  type Options,
+  type Recorded,
+  type Size,
+  type Snapshot,
+  type State,
+  TypeId,
+  type ViewAdapter
+} from "./boardTypes.ts"
+import * as Commits from "./commit.ts"
+import * as Histories from "./history.ts"
+import * as Hlc from "./hlc.ts"
+import { handle, movable } from "./input.ts"
+import { reform, retheme } from "./land.ts"
+import {
+  abortDrag,
+  type Commit,
+  type Drawn,
   IDLE,
+  type Landed,
+  LIVE,
   type Live,
   type Log,
-  presentParts,
+  publish,
   set,
-  type Step,
-  syncLatch,
-  tell,
-  withLock
+  syncLatch
 } from "./live.ts"
-import { play } from "./play.ts"
+import { type Entry, Persistence } from "./persistence.ts"
 
 export { pressedAt } from "./input.ts"
 
-/** What a view reads of a board (`Board.viewAdapter`). */
-export type Viewed = ViewAdapter
+/** The events a slow reader of `events` may fall behind by before commits wait for it. */
+const CAPACITY = 256
 
-/** Whether a value is a board `make` made, by its view adapter: what a view takes. */
-const isViewed = (u: unknown): u is { readonly viewAdapter: ViewAdapter } =>
-  Predicate.hasProperty(u, "viewAdapter") && Predicate.isObject(u.viewAdapter)
+/**
+ * Seams for planted mutants (`test/board/`), each the board's own when absent: how a change commits, how a mark names
+ * the history, and how far a reader of `events` may fall behind.
+ */
+export interface Seams {
+  readonly commit?: Commit | undefined
+  readonly marks?: Histories.Marks | undefined
+  readonly capacity?: number | undefined
+}
 
-/** The view's reading of a board: its `viewAdapter`, none for anything else. */
-export const viewOf = (board: unknown): Viewed | undefined => (isViewed(board) ? board.viewAdapter : undefined)
+/** What `make` makes: the board, its live context, and whether it is idle. */
+export interface Made<M, E> {
+  readonly board: Board<M>
+  readonly live: Live<M, E>
+  readonly idle: () => boolean
+}
 
-/** A board for a model, and whether it is idle; it lives as long as the scope. */
-export const make = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
-  model: M,
-  options: Options<M>,
-  log?: Log
-): Effect.Effect<
-  { readonly board: Board<M>; readonly idle: () => boolean; readonly settled: Latch.Latch },
-  never,
-  Scope.Scope | Text.TextMetrics
-> =>
-  Effect.gen(function*() {
-    const scope = yield* Effect.scope
-    const services = yield* Effect.context<Text.TextMetrics>()
-    // A host's live theme, when it has one and the board is given no look, is the board's look now and after.
-    const theme = options.look === undefined ? yield* Effect.serviceOption(Look.ThemeService) : Option.none()
-    const look = options.look ?? (yield* Option.match(theme, {
+/** The page's veto with the services it was made with: the board cannot name `R`'s services, so it keeps them all. */
+const closed = <M, R>(
+  accept: (change: Change<M>) => Effect.Effect<AcceptResult, never, R>,
+  services: Context.Context<R>
+) =>
+(change: Change<M>): Effect.Effect<AcceptResult> => Effect.provideContext(accept(change), services)
+
+/** The look a board starts in: the page's, else the host's live theme's, else the one in context. */
+const lookOf = (given: Look.Look | undefined, theme: Option.Option<Look.ThemeService["Service"]>) =>
+  given === undefined
+    ? Option.match(theme, {
       onNone: () => Effect.service(Look.Current),
       onSome: (live) => SubscriptionRef.get(live.current)
-    }))
+    })
+    : Effect.succeed(given)
+
+/** A board's live context, its first drawing made and its document at version 0. */
+const liveFor = <M, E, R>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  options: Options<M, R>,
+  log: Log | undefined,
+  seams: Seams
+) =>
+  Effect.gen(function*() {
+    // A host's live theme, when it has one and the board is given no look, is the board's look now and after.
+    const theme = options.look === undefined ? yield* Effect.serviceOption(Look.ThemeService) : Option.none()
+    const look = yield* lookOf(options.look, theme)
     const first = yield* Diagram.drawTotal(diagram, model, { look, width: options.width })
+    const replica = options.replica ?? `r${(yield* Random.nextIntBetween(0, 2 ** 30)).toString(36)}`
+    const doc: BoardDoc<M> = { model, look, version: 0, hlc: Hlc.zero(replica), history: Histories.empty }
+    const drawn: Drawn = { scene: first.scene, problems: first.problems, width: options.width }
+    const preferences = yield* Effect.serviceOption(Preferences.Preferences)
+    const accept = options.accept
+    const state: State<M> = {
+      model,
+      look,
+      scene: first.scene,
+      camera: Camera.identity,
+      interaction: IDLE,
+      selection: [],
+      problems: first.problems,
+      version: 0,
+      hlc: doc.hlc,
+      canUndo: false,
+      canRedo: false,
+      width: options.width
+    }
     const live: Live<M, E> = {
-      _tag: "BoardHosted",
       diagram,
       options,
-      scope,
-      services,
-      ref: yield* SubscriptionRef.make<State<M>>({
-        model,
-        look,
-        width: options.width,
-        version: 0,
-        scene: first.scene,
-        problems: first.problems,
-        selection: [],
-        interaction: IDLE,
-        canUndo: false,
-        canRedo: false
-      }),
-      events: yield* PubSub.unbounded<Event>(),
-      frames: yield* PubSub.unbounded<Scene.Scene>(),
-      playing: yield* FiberHandle.make<void, never>(),
-      lock: yield* Semaphore.make(1),
-      lockOwner: undefined,
-      done: [],
-      undone: [],
-      onScreen: first.scene,
-      sceneProblems: first.problems,
+      accept: accept === undefined ? undefined : closed(accept, yield* Effect.context<R>()),
+      bindings: options.bindings ?? [],
+      scope: yield* Effect.scope,
+      services: yield* Effect.context<Text.TextMetrics>(),
+      doc: yield* TxRef.make(doc),
+      drawn: yield* TxRef.make(drawn),
+      landed: yield* TxRef.make<ReadonlyArray<Landed>>([]),
+      bus: yield* TxPubSub.bounded<Event>(seams.capacity ?? CAPACITY),
+      outbox: Option.isSome(yield* Effect.serviceOption(Persistence)) ? yield* TxQueue.unbounded<Entry>() : undefined,
       log,
+      ref: yield* SubscriptionRef.make(state),
+      frames: yield* PubSub.unbounded<Scene.Scene>(),
+      shows: yield* PubSub.unbounded<Scene.Scene>(),
+      shown: undefined,
+      playing: yield* FiberHandle.make<void, never>(),
+      cap: Histories.capOf(options.history),
+      marks: seams.marks ?? Histories.byId,
+      commit: seams.commit ?? Commits.commit,
+      reduced: () =>
+        Option.match(preferences, {
+          onNone: () => false,
+          onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
+        }),
+      onScreen: first.scene,
       sizes: {},
-      landed: [],
       moves: undefined,
-      cost: { draws: 0, reached: 0 },
       pending: 0,
       busy: false,
-      settled: Latch.makeUnsafe(true)
+      settled: Latch.makeUnsafe(true),
+      cost: { draws: 0, reached: 0 }
     }
+    return { live, theme }
+  })
+
+/**
+ * The host's store keeps every commit, in commit order: a fiber of the board's appends each entry its commits offer
+ * (one taken is appended whole), and the board's close appends what is left.
+ */
+const keep = <M, E>(live: Live<M, E>) =>
+  Effect.gen(function*() {
+    const store = yield* Effect.serviceOption(Persistence)
+    const outbox = live.outbox
+    if (Option.isNone(store) || outbox === undefined) return
+    const append = store.value.append
+    yield* Effect.addFinalizer(() =>
+      Effect.flatMap(TxQueue.clear(outbox), (rest) => Effect.forEach(rest, append, { concurrency: 1, discard: true }))
+    )
+    yield* Effect.forkScoped(
+      Effect.forever(Effect.uninterruptibleMask((restore) => Effect.flatMap(restore(TxQueue.take(outbox)), append)))
+    )
+  })
+
+/** Every event told from when it is read: the bus's own queue for the reader, ended when the board closes. */
+const eventsOf = (bus: TxPubSub.TxPubSub<Event>): Stream.Stream<Event> =>
+  Stream.unwrap(Effect.map(TxPubSub.subscribe(bus), (queue) => Stream.fromEffectRepeat(TxQueue.take(queue)))).pipe(
+    Stream.catchCause((cause) => (Cause.hasInterruptsOnly(cause) ? Stream.empty : Stream.failCause(cause)))
+  )
+
+/** Every form of the model and look the board stands at, from the width each starts at, drawn once for each pair. */
+const formsOf = <M, E>(live: Live<M, E>): ViewAdapter<M>["forms"] => {
+  // Benign memo (PAT-19): a pure function of the model and the look, kept no longer than the model is.
+  const drawn = new WeakMap<object, { readonly look: Look.Look; readonly forms: ReturnType<ViewAdapter<M>["forms"]> }>()
+  return () => {
+    const { look, model } = live.doc.value
+    const known = Predicate.isObject(model) ? drawn.get(model) : undefined
+    if (known !== undefined && known.look === look) return known.forms
+    const all = Effect.runSync(
+      Effect.provideContext(Diagram.responsive(live.diagram, model, { look, min: 320, max: 1440 }), live.services)
+    )
+    const forms = Array.map(all, (d) => ({ from: d.from, scene: d.drawn.scene }))
+    if (Predicate.isObject(model)) drawn.set(model, { look, forms })
+    return forms
+  }
+}
+
+/** What an agent sees when it looks: the document and its drawing as committed. */
+const snapshotOf = <M, E>(live: Live<M, E>): Effect.Effect<Snapshot<M>> =>
+  Effect.sync(() => {
+    const [doc, drawn] = [live.doc.value, live.drawn.value]
+    return {
+      model: doc.model,
+      version: doc.version,
+      problems: drawn.problems,
+      description: drawn.scene.description,
+      svg: Svg.write(drawn.scene)
+    }
+  })
+
+/** What a view reads of the board (`Board.viewAdapter`). */
+const adapterOf = <M, E>(
+  live: Live<M, E>,
+  dispatch: (input: Input) => Effect.Effect<void>,
+  resize: ViewAdapter<M>["resize"]
+): ViewAdapter<M> => {
+  const frames = Stream.fromPubSub(live.frames)
+  return {
+    state: live.ref,
+    frames,
+    onScreen: () => live.onScreen,
+    dispatch,
+    resize,
+    snapshot: snapshotOf(live),
+    moves: (part) => movable(live, SubscriptionRef.getUnsafe(live.ref), part),
+    pin: live.options.pin === true,
+    shown: () => Option.fromUndefinedOr(live.shown),
+    changes: Stream.merge(
+      Stream.merge(SubscriptionRef.changes(live.ref), frames),
+      Stream.fromPubSub(live.shows)
+    ),
+    forms: formsOf(live)
+  }
+}
+
+/** What every board inherits: `pipe`. */
+class Piped extends /*#__PURE__*/ Pipeable.Class {}
+
+/** The board's handle: its fields reach the live context, so a copy or a wrapper that forwards them is a board too. */
+const boardOf = <M, E>(
+  live: Live<M, E>,
+  input: (event: Input) => Effect.Effect<void>,
+  resize: (width: number, sizes?: Readonly<Record<string, Size>>) => Effect.Effect<void>,
+  camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+): Board<M> => {
+  const edit = (target: "model" | "look"): Board<M>["edit"] => (patch, o) =>
+    Commits.change(live, { _tag: "Do", target, patch: () => Option.some(patch), base: o?.base, by: o?.by ?? "user" })
+  const update: Board<M>["update"] = (f, o) =>
+    Commits.change(live, {
+      _tag: "Do",
+      target: "model",
+      patch: (doc) =>
+        Option.liftPredicate(live.diagram.differ.diff(doc.model, f(doc.model)), Array.isReadonlyArrayNonEmpty),
+      base: undefined,
+      by: o?.by ?? "user"
+    })
+  const json = () => ({
+    _id: "Board",
+    version: live.doc.value.version,
+    hlc: live.doc.value.hlc,
+    selection: SubscriptionRef.getUnsafe(live.ref).selection
+  })
+  const own: Omit<Board<M>, "pipe"> = {
+    [TypeId]: TypeId,
+    state: live.ref,
+    camera,
+    events: eventsOf(live.bus),
+    frames: Stream.fromPubSub(live.frames),
+    viewAdapter: adapterOf(live, input, resize),
+    edit: edit("model"),
+    update,
+    modify: (optic, f, o) => update(optic.modify(f), o),
+    restyle: edit("look"),
+    input,
+    select: (selection) => set(live, { selection }),
+    resize,
+    undo: Effect.ignore(Commits.change(live, { _tag: "Undo" })),
+    redo: Effect.ignore(Commits.change(live, { _tag: "Redo" })),
+    snapshot: snapshotOf(live),
+    batch: (effect, options) => Commits.batch(live, effect, options),
+    mark: (name) => Commits.mark(live, name),
+    squashToMark: (name) => Commits.squashToMark(live, name),
+    bailToMark: (name) => Commits.bailToMark(live, name),
+    toJSON: json,
+    toString: () => Inspectable.toStringUnknown(json()),
+    [Inspectable.NodeInspectSymbol]: json
+  }
+  return Object.assign(new Piped(), own, { [LIVE]: live })
+}
+
+/** A board for a model, and whether it is idle; it lives as long as the scope. */
+export const make = <M, E, R>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  options: Options<M, R>,
+  log?: Log,
+  seams: Seams = {}
+): Effect.Effect<Made<M, E>, never, Scope.Scope | Text.TextMetrics | R> =>
+  Effect.gen(function*() {
+    const { live, theme } = yield* liveFor(diagram, model, options, log, seams)
     const mailbox = yield* Queue.unbounded<Input>()
     yield* Effect.addFinalizer(() =>
       Effect.all(
-        [abortDrag(live), Queue.shutdown(mailbox), PubSub.shutdown(live.events), PubSub.shutdown(live.frames)],
+        [
+          abortDrag(live),
+          Queue.shutdown(mailbox),
+          TxPubSub.shutdown(live.bus),
+          PubSub.shutdown(live.frames),
+          PubSub.shutdown(live.shows)
+        ],
         { concurrency: 1, discard: true }
       )
     )
-    const resizing = yield* FiberHandle.make<void, never>()
+    yield* keep(live)
     const next = Effect.flatMap(
       Queue.take(mailbox),
       (input) =>
@@ -129,117 +343,63 @@ export const make = <M, E>(
         )
     )
     yield* Effect.forkScoped(Effect.forever(next))
-    const back = (from: Array<Step>, record: "undo" | "redo") =>
-      Effect.ignore(withLock(
-        live,
-        Effect.suspend(() => {
-          const last = from[from.length - 1]
-          return last === undefined
-            ? Effect.void
-            : Effect.asVoid(landLocked(live, last.target, last.undo, "undo", record, undefined, undefined, from))
-        })
-      ))
-    // A newer size interrupts the stale layout: one re-form at a time, the latest wins.
-    const reform = (width: number, measured?: Readonly<Record<string, Size>>) =>
-      Effect.ignore(withLock(
-        live,
-        Effect.gen(function*() {
-          yield* abortDrag(live)
-          if (measured !== undefined) live.sizes = measured
-          const s = yield* SubscriptionRef.get(live.ref)
-          const drawn = yield* draw(live, s.model, s.look, width, s.scene)
-          const present = presentParts(drawn.scene)
-          const selection = Array.filter(s.selection, (id) => present.has(id))
-          const hoverGone = s.interaction._tag === "Hover" && !present.has(s.interaction.part)
-          const interaction: Interaction = s.interaction._tag === "Hover" && !hoverGone ? s.interaction : IDLE
-          live.sceneProblems = drawn.problems
-          yield* set(live, { width, scene: drawn.scene, problems: drawn.problems, selection, interaction })
-          // The first width a view measures re-forms at once: its page showed that form already, by container queries.
-          yield* s.width === undefined
-            ? Effect.andThen(FiberHandle.clear(live.playing), emit(live, drawn.scene))
-            : play(live, () => drawn.scene)
-          if (hoverGone) yield* tell(live, { _tag: "Hovered", part: undefined })
-          yield* tell(live, { _tag: "Drawn", version: s.version, provisional: false })
-        })
-      ))
-    const idle = () =>
-      live.pending === 0 && !live.busy &&
-      (live.held?.phase._tag === "Dragging" ? live.held.phase.session.idle() : true)
-    const now = () => SubscriptionRef.getUnsafe(live.ref)
-    const shows = yield* PubSub.unbounded<Scene.Scene>()
-    let shown: Scene.Scene | undefined
-    yield* Effect.addFinalizer(() => PubSub.shutdown(shows))
-    const viewAdapter: ViewAdapter = {
-      state: now,
-      onScreen: () => live.onScreen,
-      changes: Stream.merge(
-        Stream.merge(SubscriptionRef.changes(live.ref), Stream.fromPubSub(live.frames)),
-        Stream.fromPubSub(shows)
-      ),
-      shown: () => shown,
-      show: (picture) => Effect.suspend(() => (shown = picture, PubSub.publish(shows, picture))).pipe(Effect.asVoid),
-      handled: Effect.andThen(Effect.yieldNow, live.settled.await),
-      drawing: (f) => f(diagram, now().model, now().look, services),
-      moves: (part) => movable(live, now(), part),
-      pin: options.pin === true,
-      cost: () => ({ ...live.cost }),
-      hosted: live
-    }
-    const board: Board<M> = {
-      state: live.ref,
-      frames: Stream.fromPubSub(live.frames),
-      events: Stream.fromPubSub(live.events),
-      edit: (patch, o) => land(live, "model", patch, o?.by ?? "user", "do", undefined, o?.base),
-      restyle: (patch, o) => land(live, "look", patch, o?.by ?? "user", "do", undefined, o?.base),
-      undo: back(live.done, "undo"),
-      redo: back(live.undone, "redo"),
-      select: (selection) => set(live, { selection }),
-      input: (event) =>
-        Effect.suspend(() => {
-          live.pending += 1
-          syncLatch(live)
-          return Effect.asVoid(Queue.offer(mailbox, event))
-        }),
-      resize: (width, measured) =>
-        Effect.withFiber((fiber) =>
-          live.lockOwner === fiber
-            ? Effect.void
-            : FiberHandle.run(resizing, reform(width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid)
-        ),
-      snapshot: Effect.map(SubscriptionRef.get(live.ref), (s) => ({
-        model: s.model,
-        version: s.version,
-        problems: s.problems,
-        description: s.scene.description,
-        svg: Svg.write(s.scene)
-      })),
-      viewAdapter
-    }
+    const input = (event: Input) =>
+      Effect.suspend(() => {
+        live.pending += 1
+        syncLatch(live)
+        return Effect.asVoid(Queue.offer(mailbox, event))
+      })
+    // A newer size interrupts the stale layout: one re-form at a time, the latest wins. Inside the page's `accept`,
+    // whose change waits on the drawing it read, a re-form is skipped.
+    const resizing = yield* FiberHandle.make<void, never>()
+    const resize = (width: number, measured?: Readonly<Record<string, Size>>) =>
+      Effect.flatMap(Commits.accepting(live), (inside) =>
+        inside
+          ? Effect.void
+          : FiberHandle.run(resizing, reform(live, width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid))
+    const camera = yield* SubscriptionRef.make(Camera.identity)
+    yield* Effect.forkScoped(
+      Stream.runForEach(SubscriptionRef.changes(camera), (now) => Effect.asVoid(publish(live, { camera: now })))
+    )
     if (Option.isSome(theme)) {
       yield* Effect.forkScoped(
         Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next))
       )
     }
-    return { board, idle, settled: live.settled }
+    const idle = () =>
+      live.pending === 0 && !live.busy &&
+      (live.held?.phase._tag === "Dragging" ? live.held.phase.session.idle() : true)
+    return { board: boardOf(live, input, resize, camera), live, idle }
   })
 
 /** A board that keeps its log, and settles on its idle latch (`Board.makeRecorded`). */
-export const makeRecorded = <M, E>(
+export const makeRecorded = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
-  options: Options<M>
-): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics> =>
+  options: Options<M, R>
+): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics | R> =>
   Effect.gen(function*() {
-    const log: Log = { events: [], frames: [] }
-    const { board, idle, settled } = yield* make(diagram, model, options, log)
+    const log: Log = { events: yield* TxQueue.unbounded<Event>(), told: [], frames: [] }
+    const { board, idle, live } = yield* make(diagram, model, options, log)
     // Wait on the board's idle latch, then confirm twice after yielding so newly forked drag fibers suspend.
     const settle = Effect.gen(function*() {
       for (let quiet = 0, n = 0; quiet < 2; n++) {
         if (n > 100_000) return yield* Effect.die(new Error("the board did not settle"))
-        yield* settled.await
+        yield* live.settled.await
         quiet = idle() ? quiet + 1 : 0
         yield* Effect.yieldNow
       }
     })
-    return { board, settle, events: Effect.sync(() => log.events), frames: Effect.sync(() => log.frames) }
+    const events = Effect.flatMap(TxQueue.clear(log.events), (fresh) =>
+      Effect.sync(() => {
+        log.told.push(...fresh)
+        return [...log.told]
+      }))
+    return {
+      board,
+      settle,
+      events,
+      frames: Effect.sync(() => [...log.frames]),
+      cost: () => ({ ...live.cost })
+    }
   })

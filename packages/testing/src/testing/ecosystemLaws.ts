@@ -239,7 +239,7 @@ export const hotReloadServiceLaw = <M, E>(
     Effect.gen(function*() {
       const themed = yield* Effect.scoped(Effect.gen(function*() {
         const current = yield* SubscriptionRef.make(Look.standard)
-        const board = yield* Effect.provideService(Board.make(diagram)(model), Look.ThemeService, { current })
+        const board = yield* Effect.provideService(Board.make(diagram, model), Look.ThemeService, { current })
         const before = yield* SubscriptionRef.get(board.state)
         yield* SubscriptionRef.set(current, Look.contrast)
         const after = yield* SubscriptionRef.changes(board.state).pipe(

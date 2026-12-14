@@ -122,9 +122,15 @@ const avifSize = (b: Uint8Array): Size | undefined => {
   return undefined
 }
 
+/** A PNG's size from its IHDR, which must be its first chunk, 13 bytes long, as every decoder requires. */
+const pngSize = (b: Uint8Array): Size | undefined =>
+  u32be(b, 8) === 13 && ascii(b, 12, "IHDR") && b.length >= 24
+    ? { width: u32be(b, 16), height: u32be(b, 20) }
+    : undefined
+
 /** Where each kind keeps its size. */
 const SIZES: { readonly [K in Mime]: (b: Uint8Array) => Size | undefined } = {
-  "image/png": (b) => ({ width: u32be(b, 16), height: u32be(b, 20) }),
+  "image/png": pngSize,
   "image/gif": (b) => ({ width: u16le(b, 6), height: u16le(b, 8) }),
   "image/jpeg": jpegSize,
   "image/webp": webpSize,

@@ -1,19 +1,22 @@
 /**
- * The spike's probe (s5, U-drag-algebra): the drag algebra's engine under the yardstick's `drag` and `heap` measures.
+ * The spike's probe (s5, U-drag-algebra): the drag algebra's engine under the yardstick's `drag` and `heap` measures,
+ * on contract C2's engine (M2): `Drag.start` over `Diagram.dragTarget`.
  *
  *   DRAG_NODES=<n> DRAG_MODEL=chain|nested bun bench/measure.ts --worktree . --probe bench/probes/drag-algebra.ts \
  *     --only drag,heap --out <file.json>
  *
- * drag  start = time to first feedback: the grab, the catalog's spec with a guess per state, the memory and the
- *       first match; nothing is drawn. step = one pointer move on the pointer's path (the glide, the match, the
- *       adoption of landed targets). frame = the step plus composing what the frame shows (a cached render, the
- *       floating part). Between moves, untimed, up to three renders land, nearest first, as the background fiber
- *       would land them.
- * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`'s engine (internal/drag/engine.ts),
- *       each on the event loop (under `runSync` the renderer fiber never runs, so no render lands) and each move
- *       followed by every render landing (the engine idle) before the next move and the drop, so the drag holds
- *       every state's render, the worst case, and what it drops is the same at any load; the drop kept.
- *       `diagrams` and `measures` are not this probe's (they run nothing and read about 0).
+ * drag  start = time to first feedback: what `Drag.start` does before its actor runs (internal/drag/engine.ts): the
+ *       grab, the catalog's spec with a guess per state, the drag's memory (press.ts) and the first preview, the
+ *       start; nothing is drawn, and nothing matched till the pointer moves. step = one pointer move on the pointer's
+ *       path (glide.ts `step`: the glide, the match, the adoption of landed targets). frame = the step plus composing
+ *       what the frame shows and the keyboard's targets it carries, as the actor emits a preview (view.ts `previewOf`
+ *       and `keyboardOf`). Between moves, untimed, up to three renders land, as the actor schedules them (land.ts
+ *       `next`).
+ * heap  drags only: a hundred drags of a node on PTR's feeds through `Drag.start`, each on the event loop (under
+ *       `runSync` the actor's fiber never runs, so no render lands) and each move followed by every render landing
+ *       (`awaitSettled`) before the next move and the drop, so the drag holds every render it keeps, the worst case,
+ *       and what it drops is the same at any load; the drop kept. `diagrams` and `measures` are not this probe's
+ *       (they run nothing and read about 0).
  *
  * DRAG_NODES (default the fixture's 100) draws a chain of that many nodes, as the fixture is; DRAG_MODEL=nested
  * spreads them over groups in groups (3 outer groups of 2 inner ones per 100 nodes).
@@ -59,39 +62,98 @@ export const modelOf = (graph: Graph | undefined, nodes = NODES, kind = MODEL): 
   }
 }
 
+/** A preview's stamp: the press's sample, the first epoch, no velocity, renders still to land. */
+const STAMP = { pointerSeq: 0, epoch: 0, velocity: { x: 0, y: 0 }, settled: false }
+
+/** A pointer sample's spacing, ms: a frame's. */
+const FRAME_MS = 16
+
 const load = async (ctx: Context) => {
-  const { Effect, Layer, Result } = await import(ctx.resolve("effect"))
+  const { Effect, Layer, Option, Result } = await import(ctx.resolve("effect"))
+  const Camera = await import(ctx.entry("./Camera"))
   const Diagram = await import(ctx.entry("./Diagram"))
   const Drag = await import(ctx.entry("./Drag"))
   const Patch = await import(ctx.entry("./Patch"))
   const Text = await import(ctx.entry("./Text"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
-  // The engine's modules are split under internal/drag/ since plan phase 5c, which also brought `Diagram.dragTargetV1`, a
-  // session's target; before, they were one file under internal/board/ and the target was the diagram. An A/B across
-  // that commit runs this probe on both trees.
-  const split = typeof Diagram.dragTargetV1 === "function"
-  const Core = split
-    ? {
-      ...(await import(ctx.file("src/internal/drag/memory.ts"))),
-      ...(await import(ctx.file("src/internal/drag/match.ts"))),
-      ...(await import(ctx.file("src/internal/drag/land.ts"))),
-      ...(await import(ctx.file("src/internal/drag/view.ts")))
-    }
-    : await import(ctx.file("src/internal/board/drag.ts"))
-  const Engine = await import(ctx.file(split ? "src/internal/drag/engine.ts" : "src/internal/board/dragStart.ts"))
+  // Contract C2's engine is M2's: its `Drag` has the vary's solver, v1's had none. A tree before it (v1's engine, from
+  // plan phase 5c, then set aside as `DragV1`) is measured by this probe at that tree's own commit.
+  if (Drag.VarySolver === undefined) throw new Error("the drag-algebra probe measures contract C2's engine (M2 on)")
+  const internal = (name: string): Promise<Any> => import(ctx.file(`src/internal/drag/${name}.ts`))
+  const [Engine, Glide, Kernel, Land, Memory, Nodes, Press, Services, View] = await Promise.all(
+    ["engine", "glide", "kernel", "land", "memory", "nodes", "press", "services", "view"].map(internal)
+  )
   const services = Effect.runSync(Effect.scoped(Layer.build(Text.layerBuiltin)))
   const run = <A>(e: Any): A => Effect.runSync(Effect.provideContext(e, services))
-  // On the event loop: a forked fiber (the drag's renderer, its draws) runs only there, never inside `runSync`.
+  // On the event loop: a forked fiber (the drag's actor, its renders) runs only there, never inside `runSync`.
   const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
-  const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart, model, options)).scene
-  const target = split ? Diagram.dragTargetV1(Flowchart) : Flowchart
-  return { Effect, Result, Drag, Patch, Flowchart, target, Core, Engine, services, run, runLoop, draw }
+  const draw = (model: Any): Any => run<Any>(Diagram.draw(Flowchart, model)).scene
+  const target = Diagram.dragTarget(Flowchart)
+  const check = Engine.checkOf(target)
+  const feel = Memory.feelOf(Services.Feel.defaultValue(), 1)
+  /** What `Drag.start` does before its actor runs: the grab, the spec for the press, the memory, the first preview. */
+  const press = (model: Any, scene: Any, key: string, at: Any): Any => {
+    const memory = Press.press({
+      model,
+      scene,
+      part: key,
+      at,
+      t: 0,
+      root: Nodes.resolve(Nodes.nodeOf(target.specAt(model, scene, key, at)), target),
+      check,
+      keep: 8,
+      grab: Memory.grabOf(scene, key, at, target.hasEnds?.(key) ?? false),
+      feel,
+      solver: Services.levenbergMarquardt,
+      kernel: Kernel.defaultKernel,
+      chain: target.chain,
+      heldAfter: target.heldAfter,
+      decide: false
+    })
+    View.previewOf(memory, STAMP)
+    return memory
+  }
+  /** What the actor composes for each preview it emits: the frame, and the keyboard's targets. */
+  const frame = (m: Any): void => {
+    View.previewOf(m, STAMP)
+    View.keyboardOf(m, Camera.identity)
+  }
+  /** The next render the actor would run, drawn as the target draws it and landed; false when none is left. */
+  const landNext = (m: Any): boolean => {
+    const job = Land.next(m, undefined)
+    if (job === undefined) return false
+    const state = job._tag === "Leaf"
+      ? Land.nextModel(m, job.leaf)
+      : m.check(m.model, job._tag === "Vary" ? job.vary.node.state(job.params).action : job.choice.action)?.next
+    const scene = state === undefined ? undefined : run<Any>(target.render(state, m.scene))
+    if (job._tag === "Leaf") Land.land(m, job.leaf, scene)
+    else if (job._tag === "Vary") Land.landVary(m, job.vary, job.params, scene)
+    else Land.landBlend(job.blend, job.choice, scene)
+    return true
+  }
+  return {
+    Effect,
+    Option,
+    Result,
+    Drag,
+    Patch,
+    Flowchart,
+    target,
+    Memory,
+    Glide,
+    run,
+    runLoop,
+    draw,
+    press,
+    frame,
+    landNext
+  }
 }
 
 export const probe: Probe = {
   name: "drag-algebra",
   notes: {
-    drag: `the drag algebra's engine (s5): start is the first feedback, nothing drawn; ${MODEL} of ${NODES} nodes`,
+    drag: `contract C2's drag engine: start is the first feedback, nothing drawn; ${MODEL} of ${NODES} nodes`,
     heap: "drags only, on the event loop, every render landed after each move; diagrams and measures run nothing"
   },
 
@@ -101,39 +163,19 @@ export const probe: Probe = {
       const model = modelOf(graph)
       const scene = L.draw(model)
       const key = "node" in part ? `nodes/${part.node}` : `edges/${part.edge[0]}->${part.edge[1]}`
-      const mark = L.Core.mainMark(scene, key)
-      if (mark === undefined) throw new Error(`no mark for ${key}`)
-      const from = L.Core.grabIn(
-        scene,
-        key,
-        "node" in part ? { _tag: "Body", u: 0.5, v: 0.5 } : { _tag: "End", end: "to" }
-      )
-      const check = L.Engine.checkOf(L.target)
-      const press = () => {
-        const grab = L.Core.grabOf(scene, key, from)
-        const root = L.Engine.specFor(L.Flowchart, undefined, grab)(model, scene, key)
-        return L.Core.press({ model, scene, part: key, at: from, root, check, grab })
-      }
-      // Renders land between moves, untimed: nearest first, as the background fiber lands them.
+      if (L.Memory.mainMark(scene, key) === undefined) throw new Error(`no mark for ${key}`)
+      const from = L.Memory.grabIn(scene, key, "node" in part ? L.Memory.CENTER_GRAB : { _tag: "End", end: "to" })
+      // Renders land between moves, untimed: nearest first, as the actor lands them.
       const landSome = (m: Any) => {
-        for (let k = 0; k < 3; k++) {
-          const job = L.Core.next(m)
-          if (job === undefined || !("leaf" in job)) return
-          const next = L.Core.nextModel(m, job.leaf)
-          L.Core.land(
-            m,
-            job.leaf,
-            next === undefined ? undefined : L.draw(next, { previous: scene, width: scene.fit.given })
-          )
-        }
+        for (let k = 0; k < 3 && L.landNext(m); k++);
       }
       return {
         from,
-        press,
+        press: () => L.press(model, scene, key, from),
         candidates: (held: Any) => held.list.length + held.varies.size,
-        move: (held: Any, pointer) => (L.Core.step(held, pointer), held),
+        move: (held: Any, pointer) => (L.Glide.step(held, pointer, held.t + FRAME_MS), held),
         next: (moved: Any) => (landSome(moved), moved),
-        preview: (moved: Any) => void L.Core.frame(moved)
+        preview: (moved: Any) => L.frame(moved)
       }
     }
   },
@@ -155,22 +197,25 @@ export const probe: Probe = {
         return async (index) => {
           const scene = L.draw(model)
           const [part, onto] = [ids[index % ids.length]!, ids[(index + 2) % ids.length]!]
-          const from = L.Core.grabIn(scene, `nodes/${part}`, { _tag: "Body", u: 0.5, v: 0.5 })
-          const to = L.Core.grabIn(scene, `nodes/${onto}`, { _tag: "Body", u: 0.5, v: 0.5 })
+          const from = L.Memory.grabIn(scene, `nodes/${part}`, L.Memory.CENTER_GRAB)
+          const to = L.Memory.grabIn(scene, `nodes/${onto}`, L.Memory.CENTER_GRAB)
           const dropped = await L.runLoop<Any>(Effect.scoped(Effect.gen(function*() {
-            const session = yield* L.Engine.start(L.target, model, scene, { collection: "nodes", id: part }, from)
-            for (const at of [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]) {
-              yield* session.move(at)
+            const session = yield* L.Drag.start(L.target, {
+              state: model,
+              scene,
+              part: `nodes/${part}`,
+              pointer: { at: from, t: 0, seq: 0 }
+            })
+            const path = [{ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }, to]
+            for (const [i, at] of path.entries()) {
+              yield* session.move({ at, t: FRAME_MS * (i + 1), seq: i + 1 })
               // Every render lands before the pointer goes on: the most the drag holds, whatever the machine's load.
-              for (let k = 0; !session.idle(); k++) {
-                if (k > 100_000) throw new Error("the drag's renders did not settle")
-                yield* Effect.yieldNow
-              }
+              yield* Effect.timeout(session.awaitSettled, 60_000)
             }
             return yield* session.drop
           })))
-          if (dropped !== undefined) {
-            const next = L.Patch.apply(L.Flowchart)(model, dropped.patch)
+          if (L.Option.isSome(dropped)) {
+            const next = L.Patch.apply(L.Flowchart)(model, dropped.value.patch)
             if (L.Result.isSuccess(next)) model = next.success
           }
         }

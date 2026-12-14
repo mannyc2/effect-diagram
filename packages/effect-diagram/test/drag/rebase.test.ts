@@ -152,27 +152,42 @@ describe("Drag session: what a rebase shows", () => {
     return { knob: left(KNOB), tag: left(TAG), settled: p.settled }
   }
 
+  /** The tagged slider whose state at 150 drawn from the edit (the tag at 275) waits on `gate`; every other at once. */
+  const heldBack = (gate: Deferred.Deferred<void>) =>
+    tagged({
+      render: (state) =>
+        state.value === 150 && state.tag === 275
+          ? Effect.as(Deferred.await(gate), taggedAt(state))
+          : Effect.succeed(taggedAt(state))
+    })
+
+  /** Pressed on the knob at 50, the tag at 200. */
+  const pressed: Drag.StartOptions<Tagged> = {
+    state: { value: 50, tag: 200 },
+    scene: taggedAt({ value: 50, tag: 200 }),
+    part: KNOB,
+    pointer: Drag.sample(knobAt(50), 0, 0)
+  }
+
+  /** The edit: the tag moved to 275. */
+  const edited: Tagged = { value: 50, tag: 275 }
+
+  /** Whether `self` ends within `n` turns of the scheduler, the clock never moving. */
+  const within = (self: Effect.Effect<void>, n = 200) =>
+    Effect.raceFirst(
+      Effect.as(self, true),
+      Effect.as(Effect.forEach(Array.range(1, n), () => Effect.yieldNow, { concurrency: 1, discard: true }), false)
+    )
+
   it.effect("keeps the scene on screen till the edited state's render lands, then eases the tag over 150 ms", () =>
     Effect.gen(function*() {
       const gate = yield* Deferred.make<void>()
-      // Drawn from the edit, 150 waits on the gate; every other state is drawn at once.
-      const target = tagged({
-        render: (state) =>
-          state.value === 150 && state.tag === 275
-            ? Effect.as(Deferred.await(gate), taggedAt(state))
-            : Effect.succeed(taggedAt(state))
-      })
-      const s = yield* Drag.start(target, {
-        state: { value: 50, tag: 200 },
-        scene: taggedAt({ value: 50, tag: 200 }),
-        part: KNOB,
-        pointer: Drag.sample(knobAt(50), 0, 0)
-      })
+      const s = yield* Drag.start(heldBack(gate), pressed)
       yield* s.move(sample(150, 1))
       yield* s.awaitSettled
       // An edit moves the tag from 200 to 275. From it, 150 still shows under the pointer, its render held back: till
       // that lands, the scene on screen stays, the knob's box at 145 and the tag's at 195.
-      yield* s.rebase({ value: 50, tag: 275 }, taggedAt({ value: 50, tag: 275 }))
+      yield* s.rebase(edited, taggedAt(edited))
       const kept = yield* s.latest
       expect(boxes(kept)).toEqual({ knob: 145, tag: 195, settled: false })
       yield* Deferred.succeed(gate, undefined)
@@ -190,5 +205,29 @@ describe("Drag session: what a rebase shows", () => {
       ])
       yield* s.awaitSettled
       expect((yield* s.latest).scene).toEqual(taggedAt({ value: 150, tag: 275 }))
+    }))
+
+  it.effect("eases the tag by the samples' time where the clock stands still, settled once no render runs", () =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      const s = yield* Drag.start(heldBack(gate), pressed)
+      yield* s.move(sample(150, 1))
+      yield* s.awaitSettled
+      yield* s.rebase(edited, taggedAt(edited))
+      yield* Deferred.succeed(gate, undefined)
+      // 150's render lands and nothing else runs: the drag settles (drag-semantics 6), the tag still at 195.
+      expect(yield* within(s.awaitSettled)).toBe(true)
+      const eased = [boxes(yield* s.latest)]
+      // The pointer rests on 150, a sample every 16 ms of its own time, the TestClock never moving: the render landed at
+      // the rebase's 16 ms, so the tag eases from 195 to 270 by the samples' time, 8 px a sample.
+      for (let seq = 2; seq <= 11; seq++) {
+        yield* s.move(sample(150, seq))
+        yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+        eased.push(boxes(yield* s.latest))
+      }
+      expect(eased).toEqual([
+        ...Array.map(Array.range(0, 9), (k) => ({ knob: 145, tag: 195 + 8 * k, settled: true })),
+        { knob: 145, tag: 270, settled: true }
+      ])
     }))
 })

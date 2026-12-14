@@ -4,7 +4,8 @@
  * - **stops, chain** (`a`, `d`): every listed state is known where it is before it is drawn (the knob at its value), so
  *   each is matched from the press; the nearest wins once it is `stickiness` screen px nearer than the shown one. The
  *   chain switches to each state it reaches (a new epoch, the state the new start) and pops back to a frame it
- *   returns to; its knob floats under the pointer.
+ *   returns to; its knob floats under the pointer. Stops under a far home (`Spec.far`) show the start past its
+ *   `gapOut` from every stop, and the nearest again inside its `gapIn` of one.
  * - **vary** (`b`): the knob's value solved every sample so the grabbed point sits under the pointer, clamped to the rail.
  * - **between** (`c`): linear weights between the anchors either side of the pointer, each anchor's render faded in.
  *   A continuous drag shows its combinator's own state from its first move on, even back at the press.
@@ -22,7 +23,21 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type { Feel } from "../../../drag/src/internal/drag/feel/driver.ts"
 import type { Kernel } from "./kernel.ts"
-import { type Act, draw, type Knob, reach, ROW, SIDE, type Slider, type Spec, target, UNIT, X0, xOf } from "./slider.ts"
+import {
+  type Act,
+  draw,
+  type Far,
+  type Knob,
+  reach,
+  ROW,
+  SIDE,
+  type Slider,
+  type Spec,
+  target,
+  UNIT,
+  X0,
+  xOf
+} from "./slider.ts"
 import { blend, mix, type Passed, reflow, shiftPart, withoutPart } from "./view.ts"
 
 type Point = Scene.Point
@@ -80,6 +95,9 @@ export interface Mem {
   value: number
   weights: ReadonlyArray<number>
   frames: Array<Frame>
+  /** The stops' far home, where the spec has one, and whether it has the match now. */
+  readonly home: Far | undefined
+  far: boolean
   firstChoice: Option.Option<Act>
   left: boolean
   reflowFrom: { readonly from: Scene.Scene; readonly t0: number } | undefined
@@ -138,6 +156,8 @@ export const make = (kernel: Kernel, feel: Feel, spec: Spec, options: Drag.Start
     value: options.state[knob],
     weights: [],
     frames: [],
+    home: spec.far,
+    far: false,
     firstChoice: Option.none(),
     left: false,
     reflowFrom: undefined,
@@ -204,10 +224,35 @@ const chainTo = (m: Mem, st: St): void => {
   for (const s of m.states) [s.scene, s.penalty, s.fade] = [undefined, 0, 0]
 }
 
-/** The closest state, once it is `stickiness` nearer than the shown one. */
+/**
+ * Whether the far home has the match: it takes it past `gapOut` from every stop (the start shown again), and hands it
+ * back inside `gapIn` of one, to the nearest.
+ */
+const decideFar = (m: Mem, gapOf: (value: number) => number): boolean => {
+  if (m.home === undefined) return false
+  let near = { key: "", gap: Infinity }
+  for (const s of m.states) {
+    const gap = gapOf(s.act.value)
+    if (gap < near.gap) near = { key: isBase(m, s.act) ? "" : s.key, gap }
+  }
+  if (!m.far) {
+    if (near.gap <= m.home.gapOut) return false
+    m.far = true
+    switchTo(m, "")
+    return true
+  }
+  if (near.gap < m.home.gapIn) {
+    m.far = false
+    switchTo(m, near.key)
+  }
+  return true
+}
+
+/** The closest state, once it is `stickiness` nearer than the shown one (under a far home, once that lets go). */
 const decideStops = (m: Mem): void => {
   const [scale, sticky] = [scaleOf(m), m.kernel.stickiness(m.feel)]
   const gapOf = (value: number) => hyp(m.pointer, anchorOf(m, value)) * scale
+  if (decideFar(m, gapOf)) return
   const shown = byKey(m, m.shown)
   const current = gapOf(shown === undefined ? m.base[m.knob] : shown.act.value)
   let best = { key: m.shown, gap: current }

@@ -4,7 +4,7 @@
  * row; a 16 px square draws it. The kinds: `a` the closest of five stops (stickiness 8 screen px); `b` a vary along
  * the rail; `c` a between of three anchors (0, 2, 4) with a dot that rises off the rail between them; `d` the closest
  * of five stops with chaining, its knob floating under the pointer; `e` three drop zones that reflow (the shown zone
- * slides 30 px right).
+ * slides 30 px right). `farTarget` puts `a`'s stops under a far home (`whenFar`).
  */
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
@@ -97,15 +97,29 @@ export const fits = (knob: Knob, value: number): boolean =>
     ? Number.between(value, { minimum: 0, maximum: 4 })
     : Array.contains(knob === "e" ? [0, 1, 2, 3] : VALUES[knob], value)
 
-/** The spec a press on a knob drags: plain data the engines read (`spec.knob`, `spec.state`); none for other parts. */
+/**
+ * A far home over a knob's stops, as `whenFar` gives one, in screen px: past `gapOut` from every stop the drag shows
+ * its home, the start again; back inside `gapIn` of one, the nearest.
+ */
+export interface Far {
+  readonly gapIn: number
+  readonly gapOut: number
+}
+
+/**
+ * The spec a press on a knob drags: plain data the engines read (`spec.knob`, `spec.state`, and a stops knob's `far`
+ * home where it has one); none for other parts.
+ */
 export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
   readonly [Drag.SpecTypeId] = { _S: (s: Slider) => s, _A: (a: never): Act => a }
   readonly knob: Knob | undefined
   readonly state: Slider
-  constructor(knob: Knob | undefined, state: Slider) {
+  readonly far: Far | undefined
+  constructor(knob: Knob | undefined, state: Slider, far?: Far) {
     super()
     this.knob = knob
     this.state = state
+    this.far = far
   }
   toJSON(): unknown {
     return { _id: "SliderSpec", knob: this.knob }
@@ -121,7 +135,10 @@ export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
 /** A vary's nudge: 8 px, a twelfth and a half of a unit. */
 export const NUDGE = 0.08
 
-/** What a slider spec reaches: its knob's values; a vary its two nudges inside the rail. */
+/**
+ * What a slider spec reaches: its knob's values; a vary its two nudges inside the rail; and a far home, listed apart
+ * from the stops as `whenFar` lists its background, the start's own value again.
+ */
 export const reach = (spec: Spec): ReadonlyArray<Act> => {
   const knob = spec.knob
   if (knob === undefined) return []
@@ -132,7 +149,8 @@ export const reach = (spec: Spec): ReadonlyArray<Act> => {
       (value) => Number.between(value, { minimum: 0, maximum: 4 }) ? Result.succeed({ knob, value }) : Result.failVoid
     )
   }
-  return Array.map(VALUES[knob], (value) => ({ knob, value }))
+  const stops = Array.map(VALUES[knob], (value) => ({ knob, value }))
+  return spec.far === undefined ? stops : [...stops, { knob, value: spec.state[knob] }]
 }
 
 /** The slider as a drag's target. */
@@ -142,6 +160,20 @@ export const target: Drag.Target<Slider, Act> = {
   specAt: (state, _scene, part) =>
     new Spec(Option.getOrUndefined(Array.findFirst(KNOBS, (k) => part === `knob:${k}`)), state),
   keyOf: (act) => `${act.knob}=${act.value}`
+}
+
+/** `a`'s far home: past 36 screen px from every stop, back inside 16 of one. */
+export const FAR: Far = { gapIn: 16, gapOut: 36 }
+
+/**
+ * The slider with `a`'s stops under a far home (`FAR`), as G3's kanban drags a card: the start's `""` stands for the
+ * start's own stop and the home alike. Its stops are 100 scene px apart, so at zoom 1 and 2 the way from one to the next
+ * passes through the home, and at zoom 0.5 (50 screen px, never 36 from both) it does not.
+ */
+export const farTarget: Drag.Target<Slider, Act> = {
+  ...target,
+  specAt: (state, scene, part, at) =>
+    part === "knob:a" ? new Spec("a", state, FAR) : target.specAt(state, scene, part, at)
 }
 
 /** The mark that draws each part: a knob's own square. */

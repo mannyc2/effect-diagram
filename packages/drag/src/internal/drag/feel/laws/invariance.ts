@@ -7,6 +7,7 @@
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
@@ -161,15 +162,26 @@ const firstChange = <S, A, R, E>(ctx: Ctx<S, A, R, E>, lead: ReadonlyArray<Point
   })
 
 /**
+ * Whether a match names one listed state: any but the start's `""`, and that one unless two or more listed states equal
+ * the start (its own place and a `whenFar` home, say), each shown as the start.
+ */
+const namesOne = <S, A, R, E>(ctx: Ctx<S, A, R, E>, id: string): boolean =>
+  id !== "" || Array.filter(ctx.listed, (l) => Equal.equals(l.state, ctx.state)).length < 2
+
+/**
  * The hysteresis band between two anchors, in screen px: where the match changes going there, less where it changes
  * back. Only where their states hand over to each other directly: with another state between them, or none, where the
- * match changes says where that one starts (a drop zone's edge, drawn in the scene's px), not where a hold lets go.
+ * match changes says where that one starts (a drop zone's edge, drawn in the scene's px), not where a hold lets go. A
+ * handover is shown direct only by matches that name one listed state each: where one stands for several, the way may
+ * pass through another of them unseen (from the start's own place through a far home equal to it).
  */
 const band = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Point, b: Point) =>
   Effect.gen(function*() {
     const [press, from, to] = [pressAt(ctx), toScreen(ctx.zoom, a), toScreen(ctx.zoom, b)]
     const there = yield* firstChange(ctx, line(press, from, 6), from, to)
-    if (Option.isNone(there)) return Option.none<number>()
+    if (Option.isNone(there) || !namesOne(ctx, there.value.from) || !namesOne(ctx, there.value.to)) {
+      return Option.none<number>()
+    }
     const back = yield* firstChange(ctx, through(press, [from, to], 6), to, from)
     return Option.flatMap(back, (bk) =>
       bk.to === there.value.from && there.value.to === bk.from
@@ -182,9 +194,10 @@ const sameIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
 
 /**
  * `zoomInvariance`: every feel distance is screen px (drag-semantics §7), so at every zoom but 1, each hysteresis band
- * between an anchor and its neighbour, where their states hand over directly, is as wide on the screen as at zoom 1, to
- * `3 · FINE` px. One scene path's matches are not held equal: where a screen-px gap decides them (`whenFar`'s), the
- * path crosses it at one zoom and rightly not at another. At zoom 1 alone it has nothing to compare: it checks nothing.
+ * between an anchor and its neighbour, where the matches show their states hand over directly (`band`), is as wide on
+ * the screen as at zoom 1, to `3 · FINE` px. One scene path's matches are not held equal: where a screen-px gap decides
+ * them (`whenFar`'s), the path crosses it at one zoom and rightly not at another. At zoom 1 alone it has nothing to
+ * compare: it checks nothing.
  */
 export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {

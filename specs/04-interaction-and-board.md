@@ -316,7 +316,7 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
 3. **`bindingHoldsLaw` & `keyBetweenOrderedLaw`:** After any edit, every `Binding.react` returns `Option.none()`; `before < Order.keyBetween(before, after) < after`.
 4. **`acceptEffectServicesLaw` & `unifiedCameraLaw`:** Async/service `accept` refuses cleanly without holding STM locks; anchored zoom & `space: "viewport"` pins hold across zoom steps.
 5. **`announceRateLaw` & `keyboardDragLaw`:** At most 1 announcement per 250 ms per key; keyboard arrows/Enter/Escape traverse and commit candidates identically to pointer drops.
-6. **`viewAdapterProxyLaw` (`PAT-19`), `stagePlayToInteractHandoffLaw`, & `boardScopeZeroLeakLaw` (`FiberDiagnostics`).**
+6. **`viewAdapterProxyLaw` (`PAT-19`), `stagePlayToInteractHandoffLaw`, & `boardScopeZeroLeakLaw` (`FiberDiagnostics`):** A board's view over a proxy that forwards its adapter's members, or over a spread copy, shows and sends what it does over the adapter; a press during a stage's film starts its drag from the scene on screen (no mark of the first preview `> 0.5 px` from where the film showed it) and ends the film, whose `play` completes; a board's scope closed mid-drag and mid-commit (`accept` waiting), with `Persistence` running and an announcement pending, leaves no fiber started in it running.
 
 ## 5. Acceptance Criteria
 

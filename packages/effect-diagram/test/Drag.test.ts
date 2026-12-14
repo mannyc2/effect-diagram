@@ -41,7 +41,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const { scene } = yield* Draw.draw(Flowchart, model)
       // A line's end reaches every other node: eleven states.
       const at = Memory.grabIn(scene, "edges/n2->n5", { _tag: "End", end: "to" })!
-      const session = yield* Engine.start(Draw.dragTarget(Flowchart), model, scene, {
+      const session = yield* Engine.start(Draw.dragTargetV1(Flowchart), model, scene, {
         collection: "edges",
         id: "n2->n5"
       }, at)
@@ -84,7 +84,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const { scene } = yield* Draw.draw(Flowchart, model)
       const at = centre(scene, "nodes/n4")
       const session = yield* Engine.start(
-        Draw.dragTarget(Flowchart),
+        Draw.dragTargetV1(Flowchart),
         model,
         scene,
         { collection: "nodes", id: "n4" },
@@ -109,7 +109,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const { scene } = yield* Draw.draw(Flowchart, model)
       const at = centre(scene, "nodes/n4")
       const session = yield* Engine.start(
-        Draw.dragTarget(Flowchart),
+        Draw.dragTargetV1(Flowchart),
         model,
         scene,
         { collection: "nodes", id: "n4" },
@@ -166,9 +166,16 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       // dropTarget (in: "start") matches pointer inside the target zone's bbox.
       const dropSpec: Drag.Override<KanbanModel> = () =>
         Drag.closest([Drag.fixed(stay, { guess: cardAt }), Drag.dropTarget("columns/done", moveDone, { in: "start" })])
-      const s1 = yield* Engine.start(Draw.dragTarget(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
-        drag: dropSpec
-      })
+      const s1 = yield* Engine.start(
+        Draw.dragTargetV1(Kanban),
+        kb,
+        scene,
+        { collection: "cards", id: "docs" },
+        cardAt,
+        {
+          drag: dropSpec
+        }
+      )
       yield* settle(400)
       yield* s1.move(doneAt)
       expect((yield* s1.drop)?.key).toBe("to:done")
@@ -178,9 +185,16 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         Drag.fixed<KanbanModel>(moveDone, { guess: doneAt }).pipe(
           Drag.whenFar(Drag.fixed(stay, { guess: cardAt }), { gap: 20 })
         )
-      const s2 = yield* Engine.start(Draw.dragTarget(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
-        drag: farSpec
-      })
+      const s2 = yield* Engine.start(
+        Draw.dragTargetV1(Kanban),
+        kb,
+        scene,
+        { collection: "cards", id: "docs" },
+        cardAt,
+        {
+          drag: farSpec
+        }
+      )
       yield* settle(400)
       const farTarget = pointTarget(s2.memory().leaves.get("to:done")!)!
       yield* s2.move(farTarget)
@@ -192,9 +206,16 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       // withSnapRadius snaps a floating mark onto its target when within radius px.
       const snapSpec: Drag.Override<KanbanModel> = () =>
         Drag.fixed<KanbanModel>(moveDone, { guess: doneAt }).pipe(Drag.withFloating, Drag.withSnapRadius(40))
-      const s3 = yield* Engine.start(Draw.dragTarget(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
-        drag: snapSpec
-      })
+      const s3 = yield* Engine.start(
+        Draw.dragTargetV1(Kanban),
+        kb,
+        scene,
+        { collection: "cards", id: "docs" },
+        cardAt,
+        {
+          drag: snapSpec
+        }
+      )
       yield* settle(400)
       const target = pointTarget(s3.memory().leaves.get("to:done")!)!
       yield* s3.move({ x: target.x + 10, y: target.y })
@@ -210,9 +231,16 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
           Drag.fixed(stay, { guess: cardAt }),
           Drag.switchToStateAndFollow(moveDone, () => Drag.fixed(moveTodo, { guess: cardAt }))
         ])
-      const s4 = yield* Engine.start(Draw.dragTarget(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
-        drag: followSpec
-      })
+      const s4 = yield* Engine.start(
+        Draw.dragTargetV1(Kanban),
+        kb,
+        scene,
+        { collection: "cards", id: "docs" },
+        cardAt,
+        {
+          drag: followSpec
+        }
+      )
       yield* settle(400)
       yield* s4.move(doneAt)
       yield* settle(400)
@@ -226,9 +254,16 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         Drag.fixed<KanbanModel>(moveDone, { guess: doneAt })
       ])
         .pipe(Drag.withChaining)
-      const s5 = yield* Engine.start(Draw.dragTarget(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
-        drag: () => chainSpec
-      })
+      const s5 = yield* Engine.start(
+        Draw.dragTargetV1(Kanban),
+        kb,
+        scene,
+        { collection: "cards", id: "docs" },
+        cardAt,
+        {
+          drag: () => chainSpec
+        }
+      )
       expect(s5.memory().chains).toBe(true)
       expect(Array.map(Drag.reach(chainSpec), (c) => c.key)).toEqual(["to:done"])
 
@@ -236,9 +271,16 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
       const decorated = Drag.fixed<KanbanModel>(stay, { guess: cardAt }).pipe(
         Drag.during((sc) => ({ ...sc, description: `${sc.description}|overlay` }))
       )
-      const s6 = yield* Engine.start(Draw.dragTarget(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
-        drag: () => decorated
-      })
+      const s6 = yield* Engine.start(
+        Draw.dragTargetV1(Kanban),
+        kb,
+        scene,
+        { collection: "cards", id: "docs" },
+        cardAt,
+        {
+          drag: () => decorated
+        }
+      )
       yield* s6.move(cardAt)
       expect((yield* SubscriptionRef.get(s6.frame)).scene.description).toMatch(/\|overlay$/)
       expect(activeLeafKey(s6.memory())).toBe("stay")
@@ -272,7 +314,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         Drag.onDrop((c) => ({ ...c, label: `${c.label}>inner` })),
         Drag.onDrop((c) => ({ ...c, label: `${c.label}>outer` }))
       )
-      const s = yield* Engine.start(Draw.dragTarget(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
+      const s = yield* Engine.start(Draw.dragTargetV1(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
         drag: () => spec
       })
       yield* s.move(cardAt)
@@ -396,7 +438,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
         layout: []
       }
       const s = yield* Engine.launch({
-        target: Draw.dragTarget(Kanban),
+        target: Draw.dragTargetV1(Kanban),
         model: kb,
         scene,
         part: { collection: "cards", id: "docs" },

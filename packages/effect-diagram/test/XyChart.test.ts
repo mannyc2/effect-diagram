@@ -324,7 +324,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
           const b = box(scene, `rows/${row}.#0`)
           const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
           const session = yield* Engine.start(
-            Diagram.dragTarget(XyChart),
+            Diagram.dragTargetV1(XyChart),
             model,
             scene,
             { collection: "rows", id: row },

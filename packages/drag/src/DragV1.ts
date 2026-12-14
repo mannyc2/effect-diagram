@@ -299,7 +299,7 @@ export const valueSpec: <M>(
 /**
  * Starts a drag of `part`, grabbed at `at` on `scene`, on `specAt`'s spec for that press (or `options.spec`, built
  * already). The first frame is matched against the guesses; the renders run behind the pointer, nearest first, until
- * every state is drawn or the drag ends. A diagram is a target through `Diagram.dragTarget`.
+ * every state is drawn or the drag ends. A diagram is a target through `Diagram.dragTargetV1`.
  */
 export const start = <M>(target: Target<M>) =>
 (

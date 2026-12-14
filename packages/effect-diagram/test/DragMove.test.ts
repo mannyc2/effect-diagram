@@ -1,7 +1,7 @@
 /**
  * A character's changes on a board (DESIGN-3 §17), driven through `TestSession` with time on the TestClock: a switch of
  * its drag's state, a drop that lands elsewhere than the state shown and its way home play as its manner's move
- * (`Drag.Target.move`, which `Diagram.dragTarget` makes of the manner), each frame the character drawn in the state the
+ * (`Drag.Target.move`, which `Diagram.dragTargetV1` makes of the manner), each frame the character drawn in the state the
  * move is in, where a plain type's changes cross-fade two drawings as they did. The dial's hand that `DragClock.test.ts`
  * drags (`dial.ts`): as a character it turns, its tip on the dial on every frame; mixed, its tip cuts across the chord.
  */
@@ -85,8 +85,8 @@ const tipsOf = <R>(line: Script.Line<Hand, R>) =>
 layer(env)("A character's changes on a board", (it) => {
   it.effect("a character's target plays a change as the plan's line of it: its length a Duration, then its states", () =>
     Effect.gen(function*() {
-      expect(Draw.dragTarget(PlainHand).move).toBeUndefined()
-      const move = Option.getOrThrow(Option.fromUndefinedOr(Draw.dragTarget(SpringHand).move))
+      expect(Draw.dragTargetV1(PlainHand).move).toBeUndefined()
+      const move = Option.getOrThrow(Option.fromUndefinedOr(Draw.dragTargetV1(SpringHand).move))
       const [played, line] = [yield* move({ turn: 0 }, { turn: 90 }), yield* planned(0, 90)]
       expect(Duration.equals(played.duration, line.duration)).toBe(true)
       expect(Duration.toMillis(played.duration)).toBe(400)

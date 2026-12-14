@@ -64,7 +64,7 @@ export const Moving = /*#__PURE__*/ State.pipe(
       example: /*#__PURE__*/ example()
     },
     // A drop is checked against this type, and saved for it: the drags are handed it when a press asks for them.
-    drag: (generated, model, part, press): Drag.Spec<State> => Posing.drags(Moving)(generated, model, part, press)
+    dragV1: (generated, model, part, press): Drag.Spec<State> => Posing.drags(Moving)(generated, model, part, press)
   }),
   /*#__PURE__*/ Diagram.moving(motion)
 )

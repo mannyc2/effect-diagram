@@ -140,7 +140,7 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         edges: [{ from: "a", to: "b" }]
       }
       const { scene } = yield* Diagram.draw(Flowchart, model, { width: 600 })
-      const handle = yield* Drag.start(Diagram.dragTarget(Flowchart))(
+      const handle = yield* Drag.start(Diagram.dragTargetV1(Flowchart))(
         model,
         scene,
         { collection: "nodes", id: "a" },

@@ -56,8 +56,16 @@ const distance = <M>(l: Memory.Leaf<M>) => Memory.hyp(leafTarget(l) ?? at, at)
 const draw = (next: Model_) => run(Diagram.draw(Flowchart, next, { previous: scene, width: scene.fit.given })).scene
 const fresh = () => {
   const grab = Memory.grabOf(scene, key, at)
-  const root = Engine.specFor(Diagram.dragTarget(Flowchart), undefined, grab)(model, scene, key)
-  return Match.press({ model, scene, part: key, at, root, check: Engine.checkOf(Diagram.dragTarget(Flowchart)), grab })
+  const root = Engine.specFor(Diagram.dragTargetV1(Flowchart), undefined, grab)(model, scene, key)
+  return Match.press({
+    model,
+    scene,
+    part: key,
+    at,
+    root,
+    check: Engine.checkOf(Diagram.dragTargetV1(Flowchart)),
+    grab
+  })
 }
 
 // The real engine with a ticker: the longest wait a frame would see while every state is drawn.
@@ -83,7 +91,7 @@ const ticks = ticker()
 const [collection, ...path] = String.split(key, "/")
 const part = { collection, id: Array.join(path, "/") }
 const engine = Effect.scoped(Effect.gen(function*() {
-  const session = yield* Engine.start(Diagram.dragTarget(Flowchart), model, scene, part, at)
+  const session = yield* Engine.start(Diagram.dragTargetV1(Flowchart), model, scene, part, at)
   const began = performance.now()
   while (!session.idle() && performance.now() - began < 120_000) yield* Effect.sleep(5)
   return performance.now() - began

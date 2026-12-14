@@ -8,7 +8,7 @@ import type * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Drag from "@effect-diagram/drag/DragV1"
+import type * as DragV1 from "@effect-diagram/drag/DragV1"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -20,6 +20,7 @@ import type * as Optic from "effect/Optic"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Schema from "effect/Schema"
+import type { Override } from "../catalog/catalogTypes.ts"
 
 export const TypeId = "~effect-diagram/core/Diagram" as const
 export type TypeId = typeof TypeId
@@ -117,8 +118,13 @@ export interface Members<M> extends Drawable<M> {
   readonly guide: Guide<M>
   /** How a table maps onto the model; none: columns map onto the first collection's fields by header. */
   readonly table: Option.Option<Data.Table>
-  /** The type's own drags over the generated ones; none: the generated `all`. */
-  readonly drag: Option.Option<Drag.Override<M>>
+  /** The type's own drags over the generated ones (`Diagram.generate`); none: the generated `all`. */
+  readonly drag: Option.Option<Override<M>>
+  /**
+   * The type's own v1 drags over the generated ones; none: the generated `all`. Set aside so `drag` can take the new
+   * `Override`: deleted before M2 closes (specs/FINISH.md), once its callers move.
+   */
+  readonly dragV1: Option.Option<DragV1.Override<M>>
   /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
 }

@@ -73,7 +73,7 @@ export interface Draggable<M> {
 }
 
 /**
- * What a drag session is handed: a draggable that checks a state and draws it. `Diagram.dragTarget` makes one of a
+ * What a drag session is handed: a draggable that checks a state and draws it. `Diagram.dragTargetV1` makes one of a
  * diagram; a free drawing writes its own.
  */
 export interface Target<M> extends Draggable<M> {
@@ -84,7 +84,7 @@ export interface Target<M> extends Draggable<M> {
   /**
    * A blend of states by the type's own join, where it has one (a character, DESIGN-3 §10): the patch from `from` to
    * the weighted states' models mixed. A `between` then draws that model and a drop on it lands there. Absent, a
-   * `between` mixes the states' marks (`Morph.blend`) and a drop lands on the heaviest. `Diagram.dragTarget` gives
+   * `between` mixes the states' marks (`Morph.blend`) and a drop lands on the heaviest. `Diagram.dragTargetV1` gives
    * one to a type that moves by a manner.
    */
   readonly blend?: ((from: M, weighted: ReadonlyArray<readonly [M, number]>) => Patch.Patch) | undefined
@@ -92,7 +92,7 @@ export interface Target<M> extends Draggable<M> {
    * A change of state as the type's own move, where it has one (a character, DESIGN-3 §17): from one state to another
    * by its manner, its states on a clock. A board plays it where it would cross-fade two drawings: a switch of the
    * drag's state, a drop that lands elsewhere than the state shown, and the way home; each state drawn as `render`
-   * draws it. `Diagram.dragTarget` gives one to a type that moves by a manner.
+   * draws it. `Diagram.dragTargetV1` gives one to a type that moves by a manner.
    */
   readonly move?: ((from: M, to: M) => Effect.Effect<Played<M>, never, Text.TextMetrics>) | undefined
 }

@@ -1,0 +1,114 @@
+/**
+ * What one law run reads: the engine (`Driver`), the target, one case, one draggable part pressed at a grip, the
+ * states its spec reaches (each drawn by the law itself, through the target's own `render`), and the zoom. Built once
+ * per case and part, the zoom and the seed added per run. Plain.
+ */
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
+import type * as Drag from "../../../Drag.ts"
+import type { Driver, Feel } from "./driver.ts"
+import { atGrip, boxOf, type Grip, gripIn, heldKey, type Point } from "./space.ts"
+
+/** A state the spec reaches, as the law drew it: the action, the state it makes, its render, and its anchor. */
+export interface Listed<S, A> {
+  readonly action: A
+  readonly state: S
+  readonly scene: Scene.Scene
+  /** Where the grip falls on the held part in this render, in the scene's space: where the pointer finds the state. */
+  readonly anchor: Option.Option<Point>
+  /** The held part's key in this state. */
+  readonly held: string
+}
+
+/** One case's part, pressed: what every law run on it shares. */
+export interface Pressed<S, A, R, E> {
+  readonly driver: Driver
+  readonly feel: Feel
+  readonly target: Drag.Target<S, A, R, E>
+  readonly state: S
+  readonly scene: Scene.Scene
+  readonly caseIndex: number
+  readonly part: string
+  readonly grip: Grip
+  /** The press, in the scene's space. */
+  readonly press: Point
+  readonly spec: Drag.Spec<S, A>
+  readonly listed: ReadonlyArray<Listed<S, A>>
+  /**
+   * Edits from elsewhere a rebase can hand the drag: what the case's other parts reach (each changing the state), or
+   * this part's own when it is the only one.
+   */
+  readonly edits: ReadonlyArray<A>
+}
+
+/** One law run: a pressed part at a zoom, with a seeded generator and the count of what it checked. */
+export interface Ctx<S, A, R, E> extends Pressed<S, A, R, E> {
+  readonly zoom: number
+  /** Every zoom the suite runs at, this one among them. */
+  readonly zooms: ReadonlyArray<number>
+  readonly seed: number
+  /** The scene's diagonal in screen px: a whole fade counts as crossing it. */
+  readonly diag: number
+  readonly random: () => number
+  readonly tally: { checked: number }
+}
+
+/** Draws a state the law's way: the target's `render`, ungated; none where it refuses. */
+export const drawn = <S, A, R, E>(
+  target: Drag.Target<S, A, R, E>,
+  state: S,
+  from: Scene.Scene
+): Effect.Effect<Option.Option<Scene.Scene>, never, R> =>
+  Effect.map(
+    Effect.exit(target.render(state, from)),
+    (exit) => Exit.isSuccess(exit) ? Option.some(exit.value) : Option.none()
+  )
+
+/**
+ * A part pressed at a grip, when its spec reaches anything: the states listed, each applied and drawn by the law.
+ * None for a part a press does not drag.
+ */
+export const press = <S, A, R, E>(
+  base: {
+    readonly driver: Driver
+    readonly feel: Feel
+    readonly target: Drag.Target<S, A, R, E>
+    readonly state: S
+    readonly scene: Scene.Scene
+    readonly caseIndex: number
+  },
+  part: string,
+  mark: Scene.Mark,
+  grip: Grip
+): Effect.Effect<Option.Option<Pressed<S, A, R, E>>, never, R> =>
+  Effect.gen(function*() {
+    const at = atGrip(boxOf(base.scene, mark), grip)
+    const spec = base.target.specAt(base.state, base.scene, part, at)
+    const actions = base.driver.reach(spec, base.target)
+    if (actions.length === 0) return Option.none()
+    const listed: Array<Listed<S, A>> = []
+    for (const action of actions) {
+      const next = base.target.apply(base.state, action)
+      if (Option.isNone(next)) continue
+      const scene = yield* drawn(base.target, next.value, base.scene)
+      if (Option.isNone(scene)) continue
+      const held = heldKey(base.target, part, grip, Option.some(action))
+      listed.push({
+        action,
+        state: next.value,
+        scene: scene.value,
+        anchor: gripIn(base.driver, scene.value, held, grip),
+        held
+      })
+    }
+    return Option.some({ ...base, part, grip, press: at, spec, listed, edits: [] })
+  })
+
+/** The anchors of the listed states, in the scene's space. */
+export const anchors = <S, A>(listed: ReadonlyArray<Listed<S, A>>): ReadonlyArray<Point> => {
+  const out: Array<Point> = []
+  for (const l of listed) if (Option.isSome(l.anchor)) out.push(l.anchor.value)
+  return out
+}

@@ -43,6 +43,7 @@ import type {
   Size,
   State
 } from "./boardTypes.ts"
+import type * as Conflict from "./conflict.ts"
 import type { Marks } from "./history.ts"
 import type { Entry } from "./persistence.ts"
 import { atHome, home } from "./space.ts"
@@ -250,6 +251,8 @@ export interface Live<M, E> {
   readonly cap: number
   readonly marks: Marks
   readonly commit: Commit
+  /** How a drag in hand meets changes landed under it (`Conflict.decide`, or a test's mutant). */
+  readonly decide: Conflict.Rule
   /** Whether the reader asks for less motion (`Preferences`), as they ask now. */
   readonly reduced: () => boolean
   onScreen: Scene.Scene

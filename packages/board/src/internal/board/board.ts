@@ -49,6 +49,7 @@ import {
   type ViewAdapter
 } from "./boardTypes.ts"
 import * as Commits from "./commit.ts"
+import * as Conflict from "./conflict.ts"
 import * as Histories from "./history.ts"
 import * as Hlc from "./hlc.ts"
 import { handle, movable } from "./input.ts"
@@ -77,12 +78,13 @@ const CAPACITY = 256
 
 /**
  * Seams for planted mutants (`test/board/`), each the board's own when absent: how a change commits, how a mark names
- * the history, and how far a reader of `events` may fall behind.
+ * the history, how far a reader of `events` may fall behind, and how a drag in hand meets a change landed under it.
  */
 export interface Seams {
   readonly commit?: Commit | undefined
   readonly marks?: Histories.Marks | undefined
   readonly capacity?: number | undefined
+  readonly decide?: Conflict.Rule | undefined
 }
 
 /** What `make` makes: the board and its live context. */
@@ -178,6 +180,7 @@ const liveFor = <M, E, R>(
       cap: Histories.capOf(options.history),
       marks: seams.marks ?? Histories.byId,
       commit: seams.commit ?? Commits.commit,
+      decide: seams.decide ?? Conflict.decide,
       reduced: () =>
         Option.match(preferences, {
           onNone: () => false,

@@ -9,7 +9,6 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
-import * as JsonPatch from "effect/JsonPatch"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -17,6 +16,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type { BoardDoc } from "./boardTypes.ts"
 import { invalid, issue, type Landed } from "./live.ts"
+import { applyPlain, encoded, type On } from "./positions.ts"
 
 type Rec = { readonly [key: string]: unknown }
 
@@ -28,19 +28,6 @@ const lookBack = (before: Rec, after: Rec): Patch.Patch =>
     if (before[k] === undefined) return [{ op: "remove", path }]
     return [{ op: after[k] === undefined ? "add" : "replace", path, value: Patch.toJson(before[k]) }]
   })
-
-/**
- * Plain RFC 6902 operations on a JSON document, which has no parts to name by id (a look, or a patch already resolved
- * to positions): Effect's `JsonPatch`, which throws on a path it cannot follow.
- */
-const applyPlain = (doc: unknown, patch: Patch.Patch): Result.Result<Schema.Json, unknown> =>
-  Result.try(() => JsonPatch.apply(patch, Patch.toJson(doc)))
-
-/** A pointer's tokens; none when it is no strict RFC 6901 pointer. */
-const tokensOf = (pointer: string): Array<string> => Option.getOrElse(Part.tokens(pointer), (): Array<string> => [])
-
-/** What a patch applies to: a document's model and look. */
-export type On<M> = Pick<BoardDoc<M>, "model" | "look">
 
 /** A patch applied: the next model and look, and the patch that puts them back. */
 export interface Applied<M> {
@@ -85,10 +72,7 @@ const isIndex = (token: string | undefined): boolean => token !== undefined && /
 
 /** What a patch on the target is written against: the encoded model and its collections, or the look. */
 export const docOf = <M, E>(diagram: Diagram.Diagram<M, E>, s: On<M>, target: "model" | "look") =>
-  target === "look" ? { colls: [], doc: s.look } : {
-    colls: diagram.collections,
-    doc: Result.getOrElse(Schema.encodeUnknownResult(diagram.schema)(s.model), () => s.model)
-  }
+  target === "look" ? { colls: [], doc: s.look } : { colls: diagram.collections, doc: encoded(diagram, s.model) }
 
 /**
  * A patch made against version `base`, moved past the changes landed since. A path naming a part by its id is kept
@@ -123,38 +107,4 @@ export const since = <M, E>(
   )
   const at = Option.getOrElse(Option.flatMap(n, (k) => Option.map(Array.get(patch, k - 1), (op) => op.path)), () => "")
   return { at, message: "removed by a change since its version" }
-}
-
-/**
- * A patch that has just applied to the target, its paths as positions, each against the document as its operation
- * finds it (a trailing `/-` as the length it appends at). A model patch's id-pointers resolve as `Patch.apply`
- * resolved them, a look's paths are positions already.
- */
-export const positions = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
-  s: On<M>,
-  target: "model" | "look",
-  patch: Patch.Patch
-): Patch.Patch => (target === "look" ? walked(s.look, patch) : modelPositions(diagram, s.model, patch))
-
-/** A patch that has just applied to a model, its paths as positions (`positions`). */
-export const modelPositions = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, patch: Patch.Patch): Patch.Patch =>
-  walked(
-    Result.getOrElse(Schema.encodeUnknownResult(diagram.schema)(model), () => model),
-    Result.getOrElse(Patch.resolve(diagram)(model, patch), () => patch)
-  )
-
-/** Positions resolved, walked op by op on the document each finds, a trailing `/-` as the length it appends at. */
-const walked = (doc: unknown, resolved: Patch.Patch): Patch.Patch => {
-  let at: unknown = doc
-  return Array.map(resolved, (op) => {
-    const toks = tokensOf(op.path)
-    const last = toks.length - 1
-    const appends = op.op === "add" && toks[last] === "-"
-    const parent = appends ? Part.valueAt(at, toks.slice(0, -1)) : undefined
-    if (Array.isArray(parent)) toks[last] = String(parent.length)
-    const r = applyPlain(at, [op])
-    if (Result.isSuccess(r)) at = r.success
-    return Array.isArray(parent) ? { ...op, path: Part.pointer(toks) } : op
-  })
 }

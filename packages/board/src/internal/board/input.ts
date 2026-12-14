@@ -329,13 +329,10 @@ const rebase = <M, E>(live: Live<M, E>) =>
     const landed = landedSince(live, h.baseVersion)
     const motion = Drag.transitions(yield* d.session.spec).drop
     const kept = landed !== undefined && Array.every(landed, (l) => l.target === "model")
-    const decide = Conflict.decider({
-      diagram: live.diagram,
-      part: h.part,
-      origin: d.origin,
-      edits: landed ?? [],
-      after: doc.model
-    })
+    const decide = Conflict.decider(
+      { diagram: live.diagram, part: h.part, origin: d.origin, edits: landed ?? [], after: doc.model },
+      live.decide
+    )
     const rebased = kept ? yield* d.session.rebase(doc.model, drawn.scene, { decide }) : undefined
     if (rebased === undefined || rebased.decision._tag === "Abort") {
       live.held = undefined

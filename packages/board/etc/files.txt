@@ -36,6 +36,8 @@ dist/internal/board/persistence.d.ts
 dist/internal/board/persistence.js
 dist/internal/board/play.d.ts
 dist/internal/board/play.js
+dist/internal/board/positions.d.ts
+dist/internal/board/positions.js
 dist/internal/board/rebase.d.ts
 dist/internal/board/rebase.js
 dist/internal/board/space.d.ts

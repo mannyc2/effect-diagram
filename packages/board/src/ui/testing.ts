@@ -71,6 +71,8 @@ export interface TestBoard<M> {
   readonly copy: Effect.Effect<void, Play.StepError>
   /** Tab onto the board's box: focus from the keyboard, its ring showing. */
   readonly focus: Effect.Effect<void, Play.StepError>
+  /** A click on what a locator finds in the page: a plugin's button. */
+  readonly click: (locator: Locator.Locator) => Effect.Effect<void, Play.StepError>
   /** What a mount of the view (by its name) reports, in order, as the browser's events would make it report them. */
   readonly answer: (mount: string, ...values: ReadonlyArray<unknown>) => Effect.Effect<void, Play.StepError>
   /** The live region's words. */
@@ -200,6 +202,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),
       focus: act(Effect.sync(() => Locator.fire(box(), "focus", FOCUS))),
+      click: (locator) => act(Effect.sync(() => Locator.fire(root.get(locator), "click", {}))),
       answer: (mount, ...values) => act(tell(mount, values)),
       said: () => Locator.textOf(root.get(Locator.attr("role", "status"))),
       camera: () => SubscriptionRef.getUnsafe(board.camera),

@@ -15,9 +15,11 @@
  * @stability unstable
  * @since 1.0.0
  */
+import * as Units from "@effect-diagram/scene/Units"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type * as Frames from "./Frames.ts"
@@ -36,7 +38,7 @@ export type Format = "mp4" | "webm" | "mov" | "gif"
 export interface EncodeOptions {
   readonly format: Format
   /** Frames a second, as the frames were drawn: a whole number, or a ratio (`[30000, 1001]`). */
-  readonly fps: Frames.Fps
+  readonly fps: Units.Fps
   readonly width: number
   readonly height: number
   /** Where the video goes: a path, or whatever names a destination to the encoder. */
@@ -67,10 +69,8 @@ export class Encoder extends /*#__PURE__*/ Context.Service<Encoder, {
 }>()("effect-diagram/Video/Encoder") {}
 
 /** The length of `frames` frames at a rate, in ms. */
-export const durationOf = (frames: number, fps: Frames.Fps): number => {
-  const [num, den] = typeof fps === "number" ? [fps, 1] : fps
-  return num > 0 && den > 0 ? (frames * 1000 * den) / num : 0
-}
+export const durationOf = (frames: number, fps: Units.Fps): number =>
+  Option.isSome(Units.fpsRatio(fps)) ? Units.frameTime(frames, fps) : 0
 
 /**
  * The frames as a video, through the program's `Encoder`: data-last for a pipe

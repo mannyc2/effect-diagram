@@ -4,8 +4,10 @@
  * And the temporal algebra's own (spec 03 §4), over values drawn from a Schema with no diagram: `AfterPrevious` is
  * associative (`afterPreviousAssociative`), frames are exact and half-open at every rate (`frameExactBoundaries`),
  * overlapping clips on one channel say so (`noSilentOverlap`), signals map and extrapolate as their modes say
- * (`extrapolationModes`), a paint-only signal is laid out once (`paintOnlySignalsPrepareOnce`), and a player plays,
- * shares its frames and leaves no fiber behind (`playerLifecycleAndZeroLeak`).
+ * (`extrapolationModes`), a paint-only signal is laid out once (`paintOnlySignalsPrepareOnce`), a player plays,
+ * shares its frames and leaves no fiber behind (`playerLifecycleAndZeroLeak`), a camera stays in its scene and keeps
+ * up with what it follows (`cameraScopeAndFollow`), clips begun together on one mark compose
+ * (`concurrentTargetClip`), and a timeline as data goes through JSON and back as itself (`specSchemaRoundTrip`).
  *
  * @stability unstable
  * @since 1.0.0
@@ -17,6 +19,7 @@ import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Signal from "@effect-diagram/motion/Signal"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Units from "@effect-diagram/scene/Units"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Text from "@effect-diagram/text/Text"
 import * as Arbitrary from "effect/Arbitrary"
@@ -38,9 +41,9 @@ import { edits } from "./edits.ts"
 import type { LawResult } from "./law.ts"
 import { arbitrary, type LawOptions } from "./models.ts"
 import * as TestMotion from "./motion.ts"
+import { int, near, SHOWN } from "./motionClips.ts"
 
-/** Equal to a millionth of their size: what a map's rounding leaves. */
-const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-6 * (1 + Math.abs(a) + Math.abs(b))
+export { cameraScopeAndFollow, concurrentTargetClip, noSilentOverlap, specSchemaRoundTrip } from "./motionClips.ts"
 
 /** A camera's zoom: how much it scales the drawing (1 for none). */
 const zoomOf = (camera: Scene.Matrix | undefined): number => camera === undefined ? 1 : Math.hypot(camera[0], camera[1])
@@ -203,8 +206,6 @@ export const reducedCuts = <M, E>(
 // The temporal algebra's laws (spec 03 §4): clips, positions, frames, signals and the player, over values drawn from
 // a Schema, with no diagram.
 
-const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
-
 const Hops = /*#__PURE__*/ Schema.Struct({
   a: /*#__PURE__*/ int(0, 400),
   b: /*#__PURE__*/ int(0, 400),
@@ -258,7 +259,7 @@ export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<La
     options
   )
 
-const RATES: ReadonlyArray<Signal.Fps> = [24, 25, 30, 50, 60, [24000, 1001], [30000, 1001], [60000, 1001]]
+const RATES: ReadonlyArray<Units.Fps> = [24, 25, 30, 50, 60, [24000, 1001], [30000, 1001], [60000, 1001]]
 
 const Frames = /*#__PURE__*/ Schema.Struct({
   rate: /*#__PURE__*/ int(0, 7), // RATES' indexes
@@ -269,7 +270,7 @@ const Frames = /*#__PURE__*/ Schema.Struct({
  * A frame's time is exact and its frames half-open, at every rate, the NTSC ones too: frame `i` at `num/den` fps is
  * at `i·1000·den/num` ms, a whole ms exactly when that is whole and never drifting by a frame however far in; a film
  * as long as frame `i`'s time ends on frame `i` (`i + 1` frames) and one a thousandth of a ms longer takes frame `i + 1`; and a signal
- * read at frame `i` (`Signal.atFrame`) reads that time.
+ * read at frame `i` (`Signal.atFrame`) reads that time (`Units.frameTime`, `Units.frameCount`).
  */
 export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
@@ -282,71 +283,18 @@ export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawRes
         const [num, den] = typeof fps === "number" ? [fps, 1] : fps
         const exact = BigInt(frame) * 1000n * BigInt(den)
         const [whole, rest] = [exact / BigInt(num), exact % BigInt(num)]
-        const t = Signal.frameTime(frame, fps)
+        const t = Units.frameTime(frame, fps)
         const at = { fps: `${num}/${den}`, frame }
         if (rest === 0n ? t !== globalThis.Number(whole) : Math.floor(t) !== globalThis.Number(whole)) {
           return yield* broken(at, `frame ${frame} is at ${t} ms, not ${whole} and ${rest}/${num} ms`)
         }
-        const [ends, past] = [Signal.frameCount(t, fps), Signal.frameCount(t + 1e-3, fps)]
+        const [ends, past] = [Units.frameCount(t, fps), Units.frameCount(t + 1e-3, fps)]
         if (ends !== frame + 1 || past !== frame + 2) {
           return yield* broken(at, `a film ${t} ms long has ${ends} frames and one a thousandth of a ms longer ${past}`)
         }
         const clock = Signal.extrapolate(Signal.number(0, 0, { duration: 0 }), { right: "identity" })
         const read = Signal.atFrame(clock, frame, fps)
         if (read !== t) return yield* broken(at, `a signal read at frame ${frame} reads ${read} ms, not ${t}`)
-      }),
-    options
-  )
-
-const SHOWN: Scene.Scene = /*#__PURE__*/ Scene.overlay(/*#__PURE__*/ Scene.empty(200, 100), [{
-  _tag: "Rect",
-  id: "a",
-  role: "node",
-  x: 20,
-  y: 20,
-  width: 40,
-  height: 40
-}])
-
-const Overlaps = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(50, 500), o: /*#__PURE__*/ int(0, 700) })
-
-/**
- * No overlap is silent: two fades of one mark's opacity, the second `o` ms after the first starts, give a
- * `motion/overlap` problem exactly when they overlap, unless the second says what wins (`overwrite: "auto"` or
- * `"all"`) or adds to the first (`composite: "add"`).
- */
-export const noSilentOverlap = (options?: LawOptions): Effect.Effect<LawResult> =>
-  check(
-    "noSilentOverlap",
-    Arbitrary.schema(Overlaps),
-    [{ d: 300, o: 100 }, { d: 300, o: 300 }],
-    ({ d, o }) =>
-      Effect.gen(function*() {
-        const fade = (more?: { readonly composite?: Motion.Composite; readonly overwrite?: Motion.Overwrite }) =>
-          Motion.animate("a", [{ opacity: 0 }, { opacity: 1 }], { duration: d, ...more })
-        const problems = (second: Motion.Clip) =>
-          Array.filter(
-            Motion.gen(function*(m) {
-              yield Motion.show(SHOWN)
-              yield fade()
-              yield m.withPrev(second, o)
-            }).problems,
-            (p) => p.code === "motion/overlap"
-          ).length
-        const overlapping = o < d
-        const plain = problems(fade())
-        if ((plain > 0) !== overlapping) {
-          return yield* broken({ d, o }, `${plain} overlap problems for fades ${o} ms apart, ${d} ms long`)
-        }
-        const declared: ReadonlyArray<Parameters<typeof fade>[0]> = [
-          { overwrite: "auto" },
-          { overwrite: "all" },
-          { composite: "add" }
-        ]
-        for (const more of declared) {
-          const n = problems(fade(more))
-          if (n > 0) return yield* broken({ d, o, more }, `${n} overlap problems though the second fade says what wins`)
-        }
       }),
     options
   )

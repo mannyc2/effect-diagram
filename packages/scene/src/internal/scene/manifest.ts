@@ -1,0 +1,89 @@
+/**
+ * What every frame of some scenes needs before the first is drawn: the faces their text names, each picture's address
+ * with the most CSS px across and down any of them draws its box at (through every map, the camera's zoom included),
+ * and each grain's size and seed. A timeline gives one so a film reads no frame twice; a film reads its frames for one
+ * when it is not given.
+ */
+import type * as Text from "@effect-diagram/text/Text"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
+import type { EffectDef, Matrix, Scene } from "./sceneTypes.ts"
+import { worldMatrix } from "./space.ts"
+
+/**
+ * What every frame needs, known before the first is drawn. `dynamic` says frames may name what it does not (an
+ * overlay drawn at a time), so a film reads the frames through first.
+ */
+export interface Manifest {
+  readonly fonts: ReadonlyArray<Text.Font>
+  readonly images: ReadonlyMap<string, Size>
+  readonly grains: ReadonlyArray<readonly [size: number, seed: number]>
+  readonly dynamic: boolean
+}
+
+/** What a manifest is built from, as each scene is read. */
+interface Needs {
+  readonly images: Map<string, Size>
+  readonly fonts: Map<string, Text.Font>
+  readonly grains: Map<string, readonly [number, number]>
+}
+
+const NONE: ReadonlyArray<EffectDef> = []
+
+/** A width and a height (`Scene.Size`). */
+interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+/** A face's key: its family, weight and style. */
+const fontKey = (font: Text.Font): string => `${font.family}\n${font.weight ?? 400}\n${font.style ?? "normal"}`
+
+/** How much a matrix scales at most: its longer column. */
+const stretch = (m: Matrix): number => Math.max(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]))
+
+/** The effects `names` names in a scene's `defs`. */
+const effectsOf = (scene: Scene, names: string | ReadonlyArray<string> | undefined): ReadonlyArray<EffectDef> => {
+  const own = scene.defs?.effects
+  if (names === undefined || own === undefined) return NONE
+  return Array.flatMap(Array.ensure(names), (n) => {
+    const d = Record.has(own, n) ? own[n] : undefined
+    return d === undefined ? NONE : [d]
+  })
+}
+
+/** The grain an effect list names, by size and seed. */
+const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<string> | undefined): void => {
+  for (const e of effectsOf(scene, names)) {
+    if (e._tag !== "Grain" || e.amount <= 0) continue
+    const [size, seed] = [e.size ?? 1, e.seed ?? 0]
+    needs.grains.set(`${size} ${seed}`, [size, seed])
+  }
+}
+
+/** What a scene needs: its faces, its pictures at the CSS px they are drawn at, and its grain. */
+const read = (needs: Needs, scene: Scene): void => {
+  for (const m of scene.marks) {
+    if (m._tag === "Text") needs.fonts.set(fontKey(m.font), m.font)
+    if (m.paint?.effect !== undefined) grainsOf(needs, scene, m.paint.effect)
+    if (m._tag !== "Image") continue
+    const s = stretch(worldMatrix(scene, m) ?? [1, 0, 0, 1, 0, 0]) * scene.fit.scale
+    const seen = needs.images.get(m.href)
+    needs.images.set(m.href, {
+      width: Math.max(Math.abs(m.width) * s, seen?.width ?? 0),
+      height: Math.max(Math.abs(m.height) * s, seen?.height ?? 0)
+    })
+  }
+  for (const g of scene.groups ?? []) grainsOf(needs, scene, g.effect)
+}
+
+/** What every frame of these scenes needs, each read once (a scene given again in a row is read once). */
+export const manifestOf = (scenes: Iterable<Scene>, dynamic = false): Manifest => {
+  const needs: Needs = { images: new Map(), fonts: new Map(), grains: new Map() }
+  let last: Scene | undefined
+  for (const scene of scenes) {
+    if (scene !== last) read(needs, scene)
+    last = scene
+  }
+  return { fonts: [...needs.fonts.values()], images: needs.images, grains: [...needs.grains.values()], dynamic }
+}

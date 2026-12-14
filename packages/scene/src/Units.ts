@@ -120,6 +120,44 @@ export const ticksToMs = (ticks: Tick, fps: number): Ms => Ms.set(Newtype.value(
  */
 export type DurationKind = "clip" | "offset" | "loop"
 
+/**
+ * Frames a second: a whole number (`30`), or the ratio of two (`[30000, 1001]` for 29.97 exactly), so a frame's time
+ * is worked out from whole numbers and no error builds up from frame to frame. What a timeline is sampled at, a frame
+ * clock ticks at and a video is filmed at.
+ */
+export type Fps = number | readonly [num: number, den: number]
+
+/**
+ * A rate as its two whole parts, when it is one: both finite and above zero. None for any other, so each caller says
+ * what an unusable rate means (a motion signal fails, a film takes its default). Total: any value may be asked.
+ */
+export const fpsRatio = (fps: Fps): Option.Option<readonly [num: number, den: number]> => {
+  const [num, den] = Predicate.isNumber(fps) ? [fps, 1] : fps
+  return Number.isFinite(num) && Number.isFinite(den) && num > 0 && den > 0 ? Option.some([num, den]) : Option.none()
+}
+
+/**
+ * The time of frame `frame` (rounded to a whole frame) at a rate whose parts are above zero, in ms:
+ * `frame × 1000 × den / num`, one division, so 29.97 never drifts.
+ */
+export const frameTime = (frame: number, fps: Fps): number => {
+  const [num, den] = Predicate.isNumber(fps) ? [fps, 1] : fps
+  return (Math.round(frame) * 1000 * den) / num
+}
+
+/**
+ * How many frames show `[0, durationMs]` at a rate whose parts are above zero: frame 0 to the first at or past the
+ * end, which shows the end. A length that is a frame's own time (`frameTime`), off by the division's rounding, ends
+ * on that frame, not the next; a length that is not finite or not above zero is one frame.
+ */
+export const frameCount = (durationMs: number, fps: Fps): number => {
+  const [num, den] = Predicate.isNumber(fps) ? [fps, 1] : fps
+  const d = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 0
+  const k = (d * num) / (1000 * den)
+  const nearest = Math.round(k)
+  return (Math.abs(k - nearest) <= 1e-12 * Math.max(1, k) ? nearest : Math.ceil(k)) + 1
+}
+
 /** A time that is not a duration (`NaN`, a string that does not parse) or not one of its kind. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class InvalidDuration extends /*#__PURE__*/ Schema.TaggedError<InvalidDuration>()("InvalidDuration", {

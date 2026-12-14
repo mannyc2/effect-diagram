@@ -376,3 +376,44 @@ describe("Visual", () => {
     near(ends("c")[1], 285, 15)
   })
 })
+
+describe("Visual: the parts a press and a drag read (spec 08 §2's G3: withId tags marks for hit-testing and Drag part identity)", () => {
+  /** A card as G3 draws one: the letter b padded 14 × 10 on a rounded rect, named `card:b`. */
+  const cardB = Visual.text("b", { size: 14 }).pipe(
+    Visual.pad({ x: 14, y: 10 }),
+    Visual.withBackdrop(Visual.rect({ radius: 8 })),
+    Visual.withId("card:b")
+  )
+
+  /** The card and a note in a column inset 12 on a rounded rect, named `col:1`. */
+  const column = Visual.column([cardB, Visual.text("note", { size: 12 })], { gap: 10 }).pipe(
+    Visual.pad(12),
+    Visual.withBackdrop(Visual.rect({ radius: 12 })),
+    Visual.withId("col:1")
+  )
+
+  it("withId names the part every mark it holds draws, the innermost id first; a leaf's id is its part", () => {
+    const scene = sync(column)
+    // In drawing order: the column's backdrop, the card's backdrop and letter, the note.
+    expect(Array.map(scene.marks, (m) => [m._tag, m.part])).toEqual([
+      ["Rect", "col:1"],
+      ["Rect", "card:b"],
+      ["Text", "card:b"],
+      ["Text", "col:1"]
+    ])
+    const leaf = sync(Visual.rect({ width: 10, height: 10 }).pipe(Visual.withId("r")))
+    expect(Array.map(leaf.marks, (m) => [m.id, m.part])).toEqual([["r", "r"]])
+    // With no id, no part: as before.
+    expect(Array.map(sync(Visual.text("b", { size: 14 })).marks, (m) => m.part)).toEqual([undefined])
+  })
+
+  /**
+   * The card starts at (12, 12) in the column's inset, 40 tall: (20, 30) is on it, clear of its rounded corners and of
+   * its letter (from x 26); (6, 40) is in the inset beside it, clear of the column's corners.
+   */
+  it("a press finds the part named: the card on the card, the column in its inset", () => {
+    const scene = sync(column)
+    const partAt = (x: number, y: number) => Option.map(Scene.hit(scene, { x, y }, 0), (m) => m.part)
+    expect([partAt(20, 30), partAt(6, 40)]).toEqual([Option.some("card:b"), Option.some("col:1")])
+  })
+})

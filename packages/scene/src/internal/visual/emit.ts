@@ -24,7 +24,11 @@ export interface Prepared {
   readonly height: number
 }
 
-const keysOf = (l: Laid): ReadonlyArray<string> => (l.names.includes(l.id) ? l.names : [...l.names, l.id])
+/** What a live override finds a node by: its names, its id, and the id it was given (one given twice is drawn apart). */
+const keysOf = (l: Laid): ReadonlyArray<string> => {
+  const keys = l.names.includes(l.id) ? l.names : [...l.names, l.id]
+  return l.ownId === undefined || keys.includes(l.ownId) ? keys : [...keys, l.ownId]
+}
 
 const lookup = <A>(map: ReadonlyMap<string, A> | undefined, l: Laid): A | undefined => {
   if (map === undefined) return undefined

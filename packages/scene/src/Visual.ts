@@ -389,9 +389,12 @@ export const place: {
 )
 
 /**
- * Gives the visual an id: its mark's, or its group's when it holds others. It is also the part (`Mark.part`) the marks
- * it draws name, but where an id inside names theirs: what a press finds (`Scene.hit`) and a drag holds (spec 08 §2).
- * A scene brought in (`fromScene`) keeps its marks' parts as they are.
+ * Gives the visual an id: its mark's, or its group's when it holds others, and the stem the marks inside are numbered
+ * from (`card:a.0`, `card:a.1.0`), so they keep their ids wherever the visual moves among others. An id given twice in
+ * one drawing is drawn apart the second time (`card:a#2`, its marks `card:a#2.0`), and a live pose, opacity or paint
+ * given by it reaches both. It is also the part (`Mark.part`) the marks it draws name, but where an id inside names
+ * theirs: what a press finds (`Scene.hit`) and a drag holds (spec 08 §2). A scene brought in (`fromScene`) keeps its
+ * marks' ids and parts as they are.
  */
 export const withId: {
   (id: string): <M extends Mode>(self: Visual<M>) => Visual<M>

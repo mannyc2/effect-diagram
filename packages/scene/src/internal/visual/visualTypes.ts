@@ -451,7 +451,7 @@ export interface CompileOptions {
 
 /** Live overrides for Stage 2. */
 export interface EvaluateOptions {
-  /** Poses by bound ref id or mark or group id, replacing each node's own pose. */
+  /** Poses by bound ref id, mark or group id, or the id given, replacing each node's own pose. */
   readonly poses?: ReadonlyMap<string, Scene.Pose> | undefined
   /** Opacities by id. */
   readonly opacities?: ReadonlyMap<string, number> | undefined

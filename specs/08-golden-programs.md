@@ -360,11 +360,10 @@ _Proves Declaration-vs-Implementation separation across every swappable seam: cu
 
 ```ts
 import * as Diagram from "effect-diagram/Diagram"
+import * as Elk from "effect-diagram/Elk"
 import * as Layers from "effect-diagram/Layers"
 import * as Layout from "effect-diagram/Layout"
-import * as Elk from "effect-diagram/Layout/Elk"
 import * as Png from "effect-diagram/Png"
-import * as Solver from "effect-diagram/Solver"
 import * as Flowchart from "effect-diagram/types/flowchart"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
@@ -394,12 +393,11 @@ const resilientPlan = ExecutionPlan.make(
   { provide: Layout.layerBuiltins }
 )
 
-export const drawAndExport = (model: Flowchart.Model) =>
+export const drawAndExport = (model: Flowchart.Model_) =>
   Diagram.draw(Flowchart.Flowchart, model).pipe(
     Effect.withExecutionPlan(resilientPlan),
     Effect.flatMap((drawn) => Png.write(drawn.scene, { scale: 2 })),
-    Effect.provide(Layers.headless),
-    Effect.provide(layerCustomPng)
+    Effect.provide([Layers.headless, layerCustomPng])
   )
 
 declare function renderViaExternalEngine(svg: string, scale: number): Promise<Uint8Array>

@@ -63,8 +63,15 @@ import type { Tree } from "./internal/render/resvg.ts"
 import { safeCssValue } from "./internal/scene/svg.ts"
 import * as Svg from "./Svg.ts"
 
+/**
+ * Why a PNG or a rasterizer failed: `reason` says it in words, and `cause` keeps what was thrown or failed beneath,
+ * when there was something (a custom rasterizer's engine rejecting, say).
+ */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class PngError extends /*#__PURE__*/ Schema.TaggedError<PngError>()("PngError", { reason: Schema.String }) {}
+export class PngError extends /*#__PURE__*/ Schema.TaggedError<PngError>()("PngError", {
+  reason: Schema.String,
+  cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
+}) {}
 
 /** How a session returns each frame: raw pixels (4 bytes a pixel, row by row, straight alpha) or PNG. */
 export type Format = "rgba" | "png"

@@ -57,11 +57,14 @@ export { smartSolverLayer }
 const ENGINE_BYTES = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7, 7)
 /** Each call of the external engine, in order. */
 const engineCalls: Array<{ readonly svg: string; readonly scale: number }> = []
+/** Rejections the external engine gives, one a call, before it gives `ENGINE_BYTES` again. */
+const engineRejects: Array<Error> = []
 
 /** The spec's `declare function`: the user's engine, here a recorder that returns `ENGINE_BYTES`. */
 function renderViaExternalEngine(svg: string, scale: number): Promise<Uint8Array> {
   engineCalls.push({ svg, scale })
-  return Promise.resolve(ENGINE_BYTES)
+  const rejected = engineRejects.shift()
+  return rejected === undefined ? Promise.resolve(ENGINE_BYTES) : Promise.reject(rejected)
 }
 
 /** How many nodes each graph ELK was asked to lay out held, and how many times the worker was connected. */
@@ -105,6 +108,15 @@ describe("golden program 5: a provider swapped in ten lines", () => {
       expect(engineCalls.at(-1)?.svg).toMatch(/^<svg /)
       // The plan's first step built: ELK was connected through the host's worker, so the spy below is in place.
       expect(connected.length - connects).toBe(1)
+    }))
+
+  it.effect("an engine that rejects fails the program with a PngError that keeps the rejection as its cause", () =>
+    Effect.gen(function*() {
+      const down = new Error("the engine is down")
+      engineRejects.push(down)
+      const error = yield* Effect.flip(drawAndExport(model41).pipe(Effect.provide(spyWorker)))
+      expect(error).toBeInstanceOf(Png.PngError)
+      expect(error).toMatchObject({ reason: "ExternalFailed", cause: down })
     }))
 
   // Fails until M4: `Diagram.draw` never reads `Solver.Solver` from context (it runs its own 32-round loop in

@@ -56,25 +56,19 @@ interface Known {
   readonly bug: string
 }
 
-const UNGUESSED_START = "an unguessed start has no target till a render turn checks it (the catalog's `stay` is " +
-  "unguessed), so a state drawn with its anchor at the press takes the match at rest (m2-drag, M2)"
-
-const PRESS_VELOCITY =
-  "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
-
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "nodes", bug: UNGUESSED_START },
-  { law: "still", on: "line", bug: "a landed render is shown whole at rest (m2-drag, M2)" },
-  { law: "handoff", on: "nodes", bug: PRESS_VELOCITY },
-  { law: "handoff", on: "line", bug: PRESS_VELOCITY },
-  { law: "chainRoundTrip", on: "nodes", bug: UNGUESSED_START },
+  {
+    law: "still",
+    on: "line",
+    bug: "a render landing under a floating line fades in over the scene drawn before the line went on the pointer, " +
+      "so where it re-keys the line (a moved end) the old line falls back to where it started (m2-drag, M2)"
+  },
   {
     law: "chainRoundTrip",
     on: "line",
     bug: "a floating line is shifted to put its grabbed end under the pointer, not kept at the press's offset from " +
       "it, so back at the press the line is not where it started (spec 04 law 13's grab offset; m2-drag, M2)"
-  },
-  { law: "rebase", on: "nodes", bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
+  }
 ]
 
 /** `law` on `parts` alone: where it reaches them it holds, having checked something; elsewhere it checked nothing. */

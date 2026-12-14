@@ -30,6 +30,7 @@ import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { branching } from "../drag-models.ts"
 import { isPng, rasterizer, sizeOf } from "../host.ts"
+import { logged, mark } from "./log.ts"
 
 const kanban = Kanban.guide.example as KanbanModel
 const flow = Flowchart.guide.example as FlowModel
@@ -68,8 +69,17 @@ describe("TestBoard", () => {
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
       const card = yield* middleOf(t, "cards/docs")
+      const pressed = mark(t.page)
       yield* t.press(card)
       expect((yield* state(t)).selection).toEqual(["cards/docs"])
+      // Each of the pointer's messages runs the Command that sends it to the board; the board's change comes back.
+      expect(logged(t.page, pressed)).toEqual([
+        "BoardView: PressedPointer",
+        "BoardView runs effect-diagram/BoardView/SendPointer",
+        "BoardView: ReleasedPointer",
+        "BoardView runs effect-diagram/BoardView/SendPointer",
+        "BoardView: ChangedBoard"
+      ])
       expect(t.marks().get("cards/docs/box")?.["data-state"]).toBe("selected")
       expect(t.said()).toBe("Write the docs selected. Space picks it up.")
       const done = yield* middleOf(t, "columns/done")
@@ -79,8 +89,14 @@ describe("TestBoard", () => {
       expect(Option.getOrUndefined(Array.findFirst(s.model.cards, (c) => c.id === "docs"))?.column).toBe("done")
       expect(globalThis.Number(t.marks().get("cards/docs/box")?.["x"])).toBe(markBox(s.scene, "cards/docs/box").x)
       // The keys reach the board through the board's box.
+      const escaped = mark(t.page)
       yield* t.key("Escape")
       expect((yield* state(t)).selection).toEqual([])
+      expect(logged(t.page, escaped)).toEqual([
+        "BoardView: PressedKey",
+        "BoardView runs effect-diagram/BoardView/SendKey",
+        "BoardView: ChangedBoard"
+      ])
     })))
 
   // Feature 75 (today's EffectUiProps:79): a page's change plays from the scene shown to the new one.
@@ -427,7 +443,14 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
         }
       )
       vi.stubGlobal("navigator", { clipboard })
+      const copied = mark(t.page)
       yield* t.copy.pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllGlobals())))
+      // The chord runs the plugin's Command, whose words come back to the view as a message.
+      expect(logged(t.page, copied)).toEqual([
+        "BoardView: PressedChord",
+        "BoardView runs effect-diagram/BoardView/RunChord",
+        "BoardView: Said"
+      ])
       const blob = yield* Effect.promise(() => items[0]?.data["image/png"] ?? Promise.reject(new Error("no image")))
       const png = new Uint8Array(yield* Effect.promise(() => blob.arrayBuffer()))
       // At the screen's scale: twice the drawing where the platform says none.
@@ -444,7 +467,10 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
   it.effect("leaves Control or Command with C alone on a board without a copy", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
+      const from = mark(t.page)
       yield* t.copy
       expect(t.said()).toBe("")
+      // No plugin takes the chord, so the view makes no message of it: the key is the page's.
+      expect(logged(t.page, from)).toEqual([])
     })))
 })

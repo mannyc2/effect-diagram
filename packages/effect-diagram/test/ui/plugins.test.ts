@@ -31,6 +31,7 @@ import { Html, HtmlServer } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import { guidesOf } from "../../../board/src/ui/board/plugins/snapGuides.ts"
+import { logged, mark } from "./log.ts"
 
 const kanban = Kanban.guide.example as KanbanModel
 type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
@@ -109,8 +110,16 @@ describe("plugins.zoomHud", () => {
       const step = (key: string) => t.click(Locator.attr("data-ed-zoom", key))
       expect([t.camera().zoom, level()]).toEqual([1, "100%"])
       // The camera's steps: 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4.
+      const from = mark(t.page)
       yield* step("+")
       expect([t.camera().zoom, level(), t.said()]).toEqual([1.5, "150%", "Zoomed to 150%."])
+      // The HUD's own message runs its Command, which sends the key to the board; the board's change comes back to
+      // the view, which says it.
+      expect(logged(t.page, from)).toEqual([
+        "BoardZoomHud: PressedStep",
+        "BoardZoomHud runs effect-diagram/BoardView/zoomHud/Step",
+        "BoardView: ChangedBoard"
+      ])
       yield* step("+")
       expect([t.camera().zoom, level()]).toEqual([2, "200%"])
       yield* step("-")
@@ -166,16 +175,25 @@ describe("plugins.minimap", () => {
       const camera = () => [t.camera().x, t.camera().y, t.camera().zoom]
       yield* t.zoomKey("+")
       // A press at the scene's (100, 50), then the pointer carried to (140, 70): the camera follows it.
+      const pressed = mark(t.page)
       yield* t.answer("TrackMinimap", { x: 100, y: 50 })
       expect(camera()).toEqual([100, 50, 1.5])
+      expect(logged(t.page, pressed)).toEqual([
+        "BoardMinimap: PressedMap",
+        "BoardMinimap runs effect-diagram/BoardView/minimap/Look",
+        "BoardView: ChangedBoard"
+      ])
       yield* t.answer("TrackMinimap", { x: 120, y: 60 }, { x: 140, y: 70 })
       expect(camera()).toEqual([140, 70, 1.5])
       // A card picked up from the keys: a press on the minimap leaves the camera where the drag's press found it.
       yield* t.key("ArrowRight")
       yield* t.key("Space")
       expect((yield* SubscriptionRef.get(t.board.state)).interaction._tag).toBe("Dragging")
+      const held = mark(t.page)
       yield* t.answer("TrackMinimap", { x: 10, y: 10 })
       expect(camera()).toEqual([140, 70, 1.5])
+      // The press is heard, and runs nothing.
+      expect(logged(t.page, held)).toEqual(["BoardMinimap: PressedMap"])
     })))
 })
 

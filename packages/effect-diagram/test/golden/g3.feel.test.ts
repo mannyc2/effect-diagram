@@ -31,7 +31,14 @@ interface Known {
   readonly bug: string
 }
 
-const KNOWN: ReadonlyArray<Known> = []
+const KNOWN: ReadonlyArray<Known> = [
+  {
+    law: "rebase",
+    bug: "`Visual` numbers a mark by its place in the whole drawing, so an edit that reorders the cards gives one " +
+      "card's numbers to another: a reflow pairs marks by their ids, so it draws a card twice, each a mix of two " +
+      "cards, and a per-id law cannot follow a card at all. Waiting on stable ids from `Visual` (m2-drag, M2)"
+  }
+]
 
 /** The laws that read a continuous state (a vary's, a between's), which a kanban's discrete drags never show. */
 const CONTINUOUS: ReadonlyArray<DragTesting.Law> = ["follow", "blend", "betweenExactAtVertices", "betweenFarField"]

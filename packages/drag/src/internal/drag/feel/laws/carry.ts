@@ -227,6 +227,43 @@ const keptUnder = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>
     }
   })
 
+/** How many marks draw each part: a card's box and its words are two. */
+const perPart = (marks: ReadonlyMap<string, Drawn>): ReadonlyMap<string, number> => {
+  const out = new Map<string, number>()
+  for (const { part } of marks.values()) {
+    if (part === undefined) continue
+    out.set(part, (out.get(part) ?? 0) + 1)
+  }
+  return out
+}
+
+/**
+ * No frame of a reflow draws a part more times than the scenes it eases between draw it: a mark pairs with one of its
+ * own part's, never with another part's, however the scenes number their marks (as `Visual` numbers them, by place).
+ * Two marks for one part is one card drawn twice, each a mix of two cards.
+ */
+const pairsByPart = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  seen: ReadonlyArray<Seen<A>>,
+  before: Drag.Preview<A>
+) =>
+  Effect.gen(function*() {
+    const last = seen[seen.length - 1]
+    if (last === undefined) return
+    const [was, now] = [perPart(drawnOf(before.scene)), perPart(drawnOf(last.preview.scene))]
+    for (const s of seen) {
+      for (const [part, n] of perPart(drawnOf(s.preview.scene))) {
+        const most = Math.max(was.get(part) ?? 0, now.get(part) ?? 0)
+        yield* check(
+          n <= most,
+          `${part} is drawn by ${n} marks in a reflow, ${most} at most either side of it`,
+          () => ({ after: s.why, preview: summary(s.preview) })
+        )
+      }
+      ctx.tally.checked += 1
+    }
+  })
+
 /**
  * The other marks reflow: each mark that the rebase moves (not the held part) takes no frame's step over a quarter of
  * its move (and half a px), and has not arrived (within 1% of its move) 100 ms after the rebase.
@@ -312,6 +349,7 @@ const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: bo
       yield* settledPreview(run)
       const after = run.seen.slice(from)
       yield* keptUnder(ctx, after, under)
+      yield* pairsByPart(ctx, after, before)
       yield* reflows(ctx, after, before, t0)
       ctx.tally.checked += 1
     }))
@@ -319,7 +357,8 @@ const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: bo
 /**
  * `rebase`: an edit by another part mid-drag, renders pending, is decided as asked (`Regenerate`, or a `Rebase` keeping
  * all), holds the latest choice, and starts the next epoch; renders asked from then are drawn from the edit's scene; a
- * grab under the pointer stays under it; and the other marks reflow (`reflows`).
+ * grab under the pointer stays under it; no frame of the reflow draws a part oftener than the scenes either side of it
+ * (`pairsByPart`); and the other marks reflow (`reflows`).
  */
 export const rebase = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {

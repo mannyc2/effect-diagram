@@ -7,6 +7,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Assets from "effect-diagram/Assets"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as HttpClient from "effect/http/HttpClient"
@@ -21,9 +22,10 @@ const DOT = Result.getOrThrow(
   Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
 )
 
-/** One request the web answered: where to, and whether its response was let go. */
+/** One request the web answered: where to, the addresses it was handed, and whether its response was let go. */
 interface Exchange {
   readonly href: string
+  readonly pinned: Option.Option<{ readonly hostname: string; readonly addresses: ReadonlyArray<string> }>
   readonly signal: AbortSignal
   readonly body: { ended: boolean; cancelled: boolean }
   /** The response as the client returned it, held so no collector can abort it on the test's behalf. */
@@ -42,7 +44,7 @@ const web = (answers: Readonly<Record<string, Answer>>) => {
   const exchanges: Array<Exchange> = []
   const layer = Layer.succeed(
     HttpClient.HttpClient,
-    HttpClient.make((request, url, signal) =>
+    HttpClient.make((request, url, signal, fiber) =>
       Effect.sync(() => {
         const answer = answers[url.href] ?? { status: 200, body: DOT }
         const body = { ended: false, cancelled: false }
@@ -67,6 +69,7 @@ const web = (answers: Readonly<Record<string, Answer>>) => {
         )
         exchanges.push({
           href: url.href,
+          pinned: Context.getOption(fiber.context, Assets.PinnedHost),
           signal,
           body,
           response
@@ -98,6 +101,43 @@ const through = (
 /** A resolver of the test's own: each name the addresses the table gives it, any other name a public address. */
 const resolver = (table: Readonly<Record<string, ReadonlyArray<string>>>) => (hostname: string) =>
   Effect.succeed(table[hostname] ?? ["93.184.216.34"])
+
+describe("Assets.layerHttp: the connection", () => {
+  it.effect("is handed the addresses checked for its host, in their one canonical form, on every hop", () =>
+    Effect.gen(function*() {
+      const resolveHost = resolver({
+        "cdn.test": ["93.184.216.34"],
+        // 93.184.216.34 written in octal, as inet_aton reads it: the client must connect to the address checked.
+        "octal.test": ["0135.0270.0330.042"],
+        "mirror.test": ["2606:2800:220:1:248:1893:25c8:1946", "93.184.216.35"]
+      })
+      const pins = (r: { readonly exchanges: ReadonlyArray<Exchange> }) =>
+        Array.map(r.exchanges, (e) => [e.href, Option.getOrUndefined(e.pinned)] as const)
+      expect(pins(yield* through("https://cdn.test/dot.png", { resolveHost }))).toEqual([
+        ["https://cdn.test/dot.png", { hostname: "cdn.test", addresses: ["93.184.216.34"] }]
+      ])
+      expect(pins(yield* through("https://octal.test/dot.png", { resolveHost }))).toEqual([
+        ["https://octal.test/dot.png", { hostname: "octal.test", addresses: ["93.184.216.34"] }]
+      ])
+      expect(pins(yield* through("http://93.184.216.34/dot.png", {}))).toEqual([
+        ["http://93.184.216.34/dot.png", { hostname: "93.184.216.34", addresses: ["93.184.216.34"] }]
+      ])
+      // A redirect to another host: the second request is handed the second host's addresses.
+      const moved = { status: 302, headers: { location: "https://mirror.test/dot.png" }, body: "endless" } as const
+      expect(
+        pins(yield* through("https://cdn.test/moved.png", { resolveHost }, { "https://cdn.test/moved.png": moved }))
+      )
+        .toEqual([
+          ["https://cdn.test/moved.png", { hostname: "cdn.test", addresses: ["93.184.216.34"] }],
+          [
+            "https://mirror.test/dot.png",
+            { hostname: "mirror.test", addresses: ["2606:2800:220:1:248:1893:25c8:1946", "93.184.216.35"] }
+          ]
+        ])
+      // With no resolver, a name is not resolved here, so there is nothing to pin: the client resolves it.
+      expect(pins(yield* through("https://cdn.test/dot.png", {}))).toEqual([["https://cdn.test/dot.png", undefined]])
+    }))
+})
 
 describe("Assets.isPublicAddress", () => {
   it("refuses every form that carries a private address, worked out by hand", () => {

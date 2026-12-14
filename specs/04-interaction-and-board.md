@@ -322,6 +322,6 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
 
 - [ ] Polymorphic `Drag` with screen-px `Drag.Feel`, required `PointerSample` + least-squares velocity, hull+Delaunay `between`, `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`, swappable `VarySolver` (LM dual + COBYLA), `Drag.custom`, chain stack, and single-owner actor (`Queue.sliding(1)`, `Scene.index`, `PubSub.sliding`, `TxRef<Status>` + `Effect.txRetry`).
 - [ ] All 18 black-box `DragFeelLaws` pass against both `layerLevenbergMarquardt` and `layerCobyla` with zero reads of internal `memory`.
-- [ ] `@effect-diagram/drag/Catalog` deleted (`Diagram.dragTarget` in core only).
+- [x] `@effect-diagram/drag/Catalog` deleted (`Diagram.dragTarget` in core only). M2: the catalog is core's (`packages/core/src/internal/catalog/`); drag's v1 copy of it went with the v1 drag (e00f0d58), and `Diagram.dragTargetV1` with core's v1 bridge (cee98227). [`layers.test.ts`](../packages/effect-diagram/test/architecture/layers.test.ts) holds drag to `Drag`, `DragTesting` and `internal/drag/**`, importing only scene, morph and motion.
 - [ ] `Stage`, hierarchical `ToolState`, STM `Board` (optimistic CAS + bounded `TxPubSub`, `batch`/marks, `Binding<M>`, formal rebase, HLC `Persistence`, `A11y.Announcer`, public `ViewAdapter`), and `effect/ui` (`UiAtom`, `Feature`, `MediaQueries.listen`/`AnimationFrames.listen`, `BoardPlugin[]`) implemented.
 - [ ] All 6 `InteractionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.

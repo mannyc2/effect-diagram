@@ -76,10 +76,16 @@ export { pressedAt } from "./input.ts"
 /** The events a slow reader of `events` may fall behind by before commits wait for it. */
 const CAPACITY = 256
 
+/** How the board forks a fiber it runs for its life: in its scope, so the scope's close ends it. */
+export type Fork = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<Fiber.Fiber<A, E>, never, Scope.Scope | R>
+
+const forkScoped: Fork = (effect) => Effect.forkScoped(effect)
+
 /**
- * Seams for planted mutants (`test/board/`), each the board's own when absent: how a change commits, how a mark names
- * the history, how far a reader of `events` may fall behind, how a drag in hand meets a change landed under it, and
- * how a drag reads the board's camera.
+ * Seams for planted mutants (`test/board/`, `test/interaction/`), each the board's own when absent: how a change
+ * commits, how a mark names the history, how far a reader of `events` may fall behind, how a drag in hand meets a
+ * change landed under it, how a drag reads the board's camera, how many rounds the bindings react in, and how the
+ * board forks the fibers it runs for its life.
  */
 export interface Seams {
   readonly commit?: Commit | undefined
@@ -87,6 +93,8 @@ export interface Seams {
   readonly capacity?: number | undefined
   readonly decide?: Conflict.Rule | undefined
   readonly camera?: ((camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera) | undefined
+  readonly rounds?: number | undefined
+  readonly fork?: Fork | undefined
 }
 
 /** What `make` makes: the board and its live context. */
@@ -163,6 +171,7 @@ const liveFor = <M, E, R>(
       target: options.target ?? Diagram.dragTarget(diagram),
       accept: accept === undefined ? undefined : closed(accept, yield* Effect.context<R>()),
       bindings: options.bindings ?? [],
+      rounds: seams.rounds ?? Commits.ROUNDS,
       scope: yield* Effect.scope,
       services: yield* Effect.context<Text.TextMetrics>(),
       mailbox: yield* Queue.unbounded<Message>(),
@@ -204,7 +213,7 @@ const liveFor = <M, E, R>(
  * The host's store keeps every commit, in commit order: a fiber of the board's appends each entry its commits offer
  * (one taken is appended whole), and the board's close appends what is left.
  */
-const keep = <M, E>(live: Live<M, E>) =>
+const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
   Effect.gen(function*() {
     const store = yield* Effect.serviceOption(Persistence)
     const outbox = live.outbox
@@ -213,7 +222,7 @@ const keep = <M, E>(live: Live<M, E>) =>
     yield* Effect.addFinalizer(() =>
       Effect.flatMap(TxQueue.clear(outbox), (rest) => Effect.forEach(rest, append, { concurrency: 1, discard: true }))
     )
-    yield* Effect.forkScoped(
+    yield* fork(
       Effect.forever(Effect.uninterruptibleMask((restore) => Effect.flatMap(restore(TxQueue.take(outbox)), append)))
     )
   })
@@ -344,6 +353,7 @@ export const make = <M, E, R>(
 ): Effect.Effect<Made<M, E>, never, Scope.Scope | Text.TextMetrics | R> =>
   Effect.gen(function*() {
     const { live, theme } = yield* liveFor(diagram, model, options, log, seams)
+    const fork = seams.fork ?? forkScoped
     const mailbox = live.mailbox
     yield* Effect.addFinalizer(() =>
       Effect.all(
@@ -357,7 +367,7 @@ export const make = <M, E, R>(
         { concurrency: 1, discard: true }
       )
     )
-    yield* keep(live)
+    yield* keep(live, fork)
     const next = Effect.flatMap(
       Queue.take(mailbox),
       (input) =>
@@ -369,7 +379,7 @@ export const make = <M, E, R>(
           })
         )
     )
-    yield* Effect.forkScoped(Effect.forever(next))
+    yield* fork(Effect.forever(next))
     const input = (event: Input) =>
       Effect.suspend(() => {
         live.pending += 1
@@ -385,24 +395,23 @@ export const make = <M, E, R>(
           ? Effect.void
           : FiberHandle.run(resizing, reform(live, width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid))
     const camera = live.camera
-    yield* Effect.forkScoped(Stream.runForEach(SubscriptionRef.changes(camera), () => Effect.asVoid(publish(live))))
+    yield* fork(Stream.runForEach(SubscriptionRef.changes(camera), () => Effect.asVoid(publish(live))))
     if (Option.isSome(theme)) {
-      yield* Effect.forkScoped(
-        Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next))
-      )
+      yield* fork(Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next)))
     }
     return { board: boardOf(live, input, resize, camera), live }
   })
 
-/** A board that keeps its log, and settles on its idle latch (`Board.makeRecorded`). */
+/** A board that keeps its log, and settles on its idle latch (`Board.makeRecorded`), its mutants at `seams`. */
 export const makeRecorded = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
-  options: Options<M, R>
+  options: Options<M, R>,
+  seams: Seams = {}
 ): Effect.Effect<Recorded<M>, never, Scope.Scope | Text.TextMetrics | R> =>
   Effect.gen(function*() {
     const log: Log = { events: yield* TxQueue.unbounded<Event>(), told: [], frames: [] }
-    const { board, live } = yield* make(diagram, model, options, log)
+    const { board, live } = yield* make(diagram, model, options, log, seams)
     // Wait on the board's idle latch and the drag's settling, then confirm twice after yielding so newly forked drag
     // fibers suspend.
     const settle = Effect.gen(function*() {

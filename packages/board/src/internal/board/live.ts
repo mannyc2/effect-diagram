@@ -221,6 +221,8 @@ export interface Live<M, E> {
   /** The page's veto, given the services it was made with (`Options.accept`). */
   readonly accept: ((change: Change<M>) => Effect.Effect<AcceptResult>) | undefined
   readonly bindings: ReadonlyArray<Binding<M>>
+  /** The most rounds the bindings react in after one edit (`commit.ts`'s `ROUNDS`, or a test's mutant). */
+  readonly rounds: number
   readonly scope: Scope.Scope
   readonly services: Context.Context<Text.TextMetrics>
   /** The inputs and the rebases, read in order by one fiber. */

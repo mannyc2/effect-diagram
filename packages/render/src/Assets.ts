@@ -3,8 +3,8 @@
  * and media type, and reads a picture's own size from its header (`probe`): `layerFiles` reads under one folder
  * through `FileSystem` and `Path` (an `asset:` id names a file there), `layerMemory` serves a map of addresses, and
  * `layerHttp` fetches web addresses over the program's `HttpClient`, each checked before a writer sees it (the
- * caller's `allow` on every redirect, public addresses only, the bytes' own signature with SVG refused, size as it
- * streams, pixels from the header).
+ * caller's `allow` on every redirect, public addresses only, handed to the client in `PinnedHost` for it to connect
+ * to, the bytes' own signature with SVG refused, size as it streams, pixels from the header).
  * Each layer reads an address once and keeps what it read, so the frames of a video load a picture once: a lookup is a
  * `ResolveImage` request to the layer's `RequestResolver`, kept in a cache (`RequestResolver.asCache`), so lookups
  * asked at once are one read and a later one is none; a failed read is tried again. Raster data URLs decode in place,
@@ -22,9 +22,10 @@ import * as Option from "effect/Option"
 import { mimeOf as mimeOfBytes, sizeOf as sizeOfBytes } from "./internal/render/assets.ts"
 import type { Mime } from "./internal/render/assets.ts"
 
+export { isPublicAddress } from "./internal/render/assetAddress.ts"
 export { layerFiles } from "./internal/render/assetFiles.ts"
-export { isPublicAddress, layerHttp } from "./internal/render/assetHttp.ts"
-export type { HttpAssetsOptions, WebAddress } from "./internal/render/assetHttp.ts"
+export { layerHttp, PinnedHost } from "./internal/render/assetHttp.ts"
+export type { HttpAssetsOptions, Pinned, WebAddress } from "./internal/render/assetHttp.ts"
 export {
   AssetError,
   Assets,

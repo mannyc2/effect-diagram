@@ -74,9 +74,11 @@ const header = (
       b.set([(h - 1) & 0xff, ((h - 1) >> 8) & 0xff, (h - 1) >> 16], 27)
     } else if (kind === "webp-lossless") {
       put(12, "VP8L")
+      b[20] = 0x2f
       v.setUint32(21, (w - 1) | ((h - 1) << 14), true)
     } else {
       put(12, "VP8 ")
+      b.set([0x9d, 0x01, 0x2a], 23)
       v.setUint16(26, w, true)
       v.setUint16(28, h, true)
     }

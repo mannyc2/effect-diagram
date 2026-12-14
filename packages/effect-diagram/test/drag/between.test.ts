@@ -11,6 +11,10 @@
  * So 150's share is 0.6 × 2/15 more each sample, to 0.6, and the knob's box moves from 105 (the start's) towards 145
  * (150's) by 40 px times that share: 3.2 px a sample, from 108.2 to 129, where it holds, 0.4 of the start's left
  * standing in for the stop at 50.
+ *
+ * And a between is its own match, its combinator's id (drag-semantics 2), from the first sample on, whether any member
+ * weighs yet or none does (the start's scene holding the whole blend): a member landing while the pointer rests never
+ * changes the match (law 2).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -53,5 +57,26 @@ describe("Drag session: a between with members still to land", () => {
         moved.push(knobOf(yield* s.latest))
       }
       expect(moved).toEqual([105, 108.2, 111.4, 114.6, 117.8, 121, 124.2, 127.4, 129, 129])
+    }))
+
+  it.effect("is its own match from the first sample, members landed or not, so one landing at rest keeps it", () =>
+    Effect.gen(function*() {
+      // 150's render waits on the gate; 50's and 250's never land.
+      const gate = yield* Deferred.make<void>()
+      const target = slider({
+        spec: () =>
+          Drag.between(Array.map([150, 50, 250], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) }))),
+        render: (state) => (state.value === 150 ? Effect.as(Deferred.await(gate), sceneAt(150)) : Effect.never)
+      })
+      const s = yield* Drag.start(target, pressAt(110))
+      // The pointer rests at 110; after the second sample 150's render is let through.
+      const ids: Array<string> = []
+      for (let seq = 1; seq <= 4; seq++) {
+        if (seq === 3) yield* Deferred.succeed(gate, undefined)
+        yield* s.move(sample(110, seq))
+        yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+        ids.push((yield* s.latest).matchId)
+      }
+      expect(ids).toEqual(Array.replicate("between:0", 4))
     }))
 })

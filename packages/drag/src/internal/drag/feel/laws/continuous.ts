@@ -1,0 +1,315 @@
+/**
+ * The laws on continuous states (a `vary`, a `between`'s blend), read off the previews marked `continuous`: `follow`
+ * (the grabbed point is no farther from the pointer than the nearest listed state would put it), `blend` (marks glide
+ * with the pointer, never jump), `betweenExactAtVertices` (at an anchor the preview is that state's render) and
+ * `betweenFarField` (far outside the anchors, a blend mixes at most two of the listed renders). The weights themselves
+ * are not in a preview: the last two laws read them off the scene, which is as close as a black box gets.
+ */
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import type { Ctx } from "../context.ts"
+import { check, HZ120, rest, type Run, walk } from "../drive.ts"
+import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
+import { line, middleOf, shuffle, through } from "../paths.ts"
+import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
+
+/** Samples enough for any fade to end by time: `2 · admitMs` at 120 Hz. */
+export const settleFrames = <S, A, R, E>(ctx: Ctx<S, A, R, E>): number => Math.ceil((2 * ctx.feel.admitMs) / HZ120)
+
+/**
+ * How far a mark moves per screen px the pointer moves between two listed states, at most: the most any mark changes
+ * between two listed renders over the distance between their anchors. None with fewer than two anchors.
+ */
+const spread = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<number> => {
+  const states = Array.map(screenAnchors(ctx), (a) => ({ at: a.at, marks: drawnOf(a.listed.scene) }))
+  let most = Option.none<number>()
+  for (let i = 0; i < states.length; i++) {
+    const a = states[i]
+    for (const b of states.slice(i + 1)) {
+      const d = a === undefined ? 0 : hyp(a.at, b.at)
+      if (a === undefined || d < 1) continue
+      const rate = mostChanged(a.marks, b.marks, ctx.zoom, ctx.diag).change / d
+      most = Option.some(Math.max(rate, Option.getOrElse(most, () => 0)))
+    }
+  }
+  return most
+}
+
+/**
+ * Continuous previews glide: from one sample to the next in an epoch, no mark changes more than twice what the listed
+ * states change per px of the pointer's move, and half a px.
+ */
+export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+  Effect.gen(function*() {
+    const rate = spread(ctx)
+    if (Option.isNone(rate)) return
+    for (let i = 1; i < run.seen.length; i++) {
+      const [a, b] = [run.seen[i - 1], run.seen[i]]
+      if (a === undefined || b === undefined || !a.preview.continuous || !b.preview.continuous) continue
+      if (a.preview.epoch !== b.preview.epoch) continue
+      const d = hyp(a.sample.at, b.sample.at)
+      const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
+      const allowed = 2 * rate.value * d + 0.5
+      yield* check(
+        most.change <= allowed,
+        `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`,
+        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId })
+      )
+      ctx.tally.checked += 1
+    }
+  })
+
+/** The anchors on the screen, in a seeded order, with points `reach` px past the first and the last. */
+const sweep = <S, A, R, E>(ctx: Ctx<S, A, R, E>, reach: number): ReadonlyArray<Point> => {
+  const points = shuffle(ctx.random, anchorPoints(ctx))
+  const [first, last] = [points[0], points[points.length - 1]]
+  if (first === undefined || last === undefined) return []
+  const out = (p: Point) => {
+    const m = middleOf(points)
+    const d = hyp(p, m)
+    return d < 1
+      ? { x: p.x + reach, y: p.y }
+      : { x: p.x + ((p.x - m.x) * reach) / d, y: p.y + ((p.y - m.y) * reach) / d }
+  }
+  return [out(first), ...points, out(last)]
+}
+
+/**
+ * `follow`: in a continuous preview the grabbed point is no farther from the pointer than the pointer is from the
+ * nearest listed state's anchor (and half a px): under it wherever a listed state could put it.
+ */
+export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
+  session(ctx, { opened: true }, (run) =>
+    Effect.gen(function*() {
+      yield* ready(ctx, run)
+      const anchors = anchorPoints(ctx)
+      if (anchors.length === 0) return
+      const from = run.seen.length
+      yield* walk(run, through(run.sample.at, sweep(ctx, 40), 1.5), HZ120)
+      for (const s of run.seen.slice(from)) {
+        if (!s.preview.continuous) continue
+        const grip = heldGrip(ctx, s.preview)
+        const nearest = Array.reduce(anchors, Infinity, (d, a) => Math.min(d, hyp(a, s.sample.at)))
+        const miss = Option.match(grip, { onNone: () => Infinity, onSome: (g) => hyp(g, s.sample.at) })
+        yield* check(
+          miss <= nearest + 0.5,
+          `the grabbed point is ${miss.toFixed(2)} px from the pointer, ${nearest.toFixed(2)} px from a listed state`,
+          () => ({ pointer: s.sample.at, grip: Option.getOrUndefined(grip), matchId: s.preview.matchId })
+        )
+        ctx.tally.checked += 1
+      }
+    }))
+
+/**
+ * `blend`: walking in 1.5 px steps through the anchors and well past them, continuous previews glide (`glides`).
+ */
+export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
+  session(ctx, { opened: true }, (run) =>
+    Effect.gen(function*() {
+      yield* ready(ctx, run)
+      const far = sweep(ctx, 2 * ctx.feel.farPx)
+      yield* walk(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
+      yield* glides(ctx, run)
+    }))
+
+/** How near a preview must come to a render to be it: a twentieth of a screen px. */
+const EXACT = 0.05
+
+/**
+ * `betweenExactAtVertices`: settled at a listed state's anchor, a continuous preview is that state's render, every mark
+ * within `EXACT` px.
+ */
+export const betweenExactAtVertices = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
+  session(ctx, { opened: true }, (run) =>
+    Effect.gen(function*() {
+      yield* ready(ctx, run)
+      for (const a of shuffle(ctx.random, screenAnchors(ctx))) {
+        yield* walk(run, line(run.sample.at, a.at, 6), HZ120)
+        yield* rest(run, settleFrames(ctx), HZ120)
+        if (!run.last.continuous) continue
+        const most = mostChanged(drawnOf(run.last.scene), drawnOf(a.listed.scene), ctx.zoom, ctx.diag)
+        yield* check(
+          most.change <= EXACT,
+          `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render`,
+          () => ({
+            anchor: a.at,
+            matchId: run.last.matchId
+          })
+        )
+        ctx.tally.checked += 1
+      }
+    }))
+
+// ── The far field ─────────────────────────────────────────────────────────────
+
+const cross = (o: Point, a: Point, b: Point): number => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x)
+
+/** Which way the path `o → a → p` turns at `a`: positive to the left. */
+const turn = (out: ReadonlyArray<Point>, p: Point): number => {
+  const [o, a] = [out[out.length - 2], out[out.length - 1]]
+  return o === undefined || a === undefined ? 1 : cross(o, a, p)
+}
+
+/** The convex hull of some points, counter-clockwise (Andrew's monotone chain). */
+const hullOf = (points: ReadonlyArray<Point>): ReadonlyArray<Point> => {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y)
+  if (sorted.length < 3) return sorted
+  const chain = (ps: ReadonlyArray<Point>) => {
+    const out: Array<Point> = []
+    for (const p of ps) {
+      while (out.length >= 2 && turn(out, p) <= 0) out.pop()
+      out.push(p)
+    }
+    return out.slice(0, -1)
+  }
+  return [...chain(sorted), ...chain([...sorted].reverse())]
+}
+
+const toSegment = (p: Point, a: Point, b: Point): number => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const l2 = dx * dx + dy * dy
+  const t = l2 === 0 ? 0 : Number.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, { minimum: 0, maximum: 1 })
+  return hyp(p, { x: a.x + t * dx, y: a.y + t * dy })
+}
+
+/** How far a point lies outside a hull: zero inside it. */
+const outsideHull = (hull: ReadonlyArray<Point>, p: Point): number => {
+  const next = (i: number, a: Point): Point => hull[(i + 1) % hull.length] ?? a
+  if (hull.length >= 3 && Array.every(hull, (a, i) => cross(a, next(i, a), p) >= 0)) return 0
+  return Array.reduce(hull, Infinity, (best, a, i) => Math.min(best, toSegment(p, a, next(i, a))))
+}
+
+/** Points far outside the anchors: past each, away from their middle and across the line they make, 1.5 to 6 `farPx`. */
+const farPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>, anchors: ReadonlyArray<Point>): ReadonlyArray<Point> => {
+  const m = middleOf(anchors)
+  let [ux, uy, longest] = [1, 0, 1]
+  for (const a of anchors) {
+    for (const b of anchors) {
+      const d = hyp(a, b)
+      if (d > longest) [ux, uy, longest] = [(b.x - a.x) / d, (b.y - a.y) / d, d]
+    }
+  }
+  const out: Array<Point> = []
+  for (const a of anchors) {
+    const d = hyp(a, m)
+    const [ox, oy] = d < 1 ? [ux, uy] : [(a.x - m.x) / d, (a.y - m.y) / d]
+    for (const k of [1.5, 3, 6]) {
+      const r = k * ctx.feel.farPx
+      out.push({ x: a.x + ox * r, y: a.y + oy * r }, { x: a.x - uy * r, y: a.y + ux * r }, {
+        x: a.x + uy * r,
+        y: a.y - ux * r
+      })
+    }
+  }
+  return out
+}
+
+/** A mark as a share `t` of the way between two drawings would draw it: its box's edges and its opacity. */
+const edges = (d: Drawn): ReadonlyArray<number> => [d.box.x, d.box.y, d.box.x + d.box.width, d.box.y + d.box.height]
+
+const mixError = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  shown: ReadonlyMap<string, Drawn>,
+  a: ReadonlyMap<string, Drawn>,
+  b: ReadonlyMap<string, Drawn>,
+  t: number
+): number => {
+  let worst = 0
+  for (const [id, mark] of shown) {
+    const [p, q] = [a.get(id) ?? b.get(id), b.get(id) ?? a.get(id)]
+    if (p === undefined || q === undefined) return Infinity
+    const [ep, eq, em] = [edges(p), edges(q), edges(mark)]
+    for (let k = 0; k < em.length; k++) {
+      worst = Math.max(worst, Math.abs((em[k] ?? 0) - ((ep[k] ?? 0) * (1 - t) + (eq[k] ?? 0) * t)) * ctx.zoom)
+    }
+    const opacity = (a.get(id)?.opacity ?? 0) * (1 - t) + (b.get(id)?.opacity ?? 0) * t
+    worst = Math.max(worst, Math.abs(mark.opacity - opacity) * ctx.diag)
+  }
+  return worst
+}
+
+/** Whether every mark of a drawing lies within what the candidates span: a blend of them, not a drag past them. */
+const within = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  shown: ReadonlyMap<string, Drawn>,
+  candidates: ReadonlyArray<ReadonlyMap<string, Drawn>>
+): boolean => {
+  const slack = 0.5 / ctx.zoom
+  for (const [id, mark] of shown) {
+    const spans = Array.filterMap(candidates, (c) => Result.fromNullishOr(c.get(id), () => undefined))
+    if (spans.length === 0) return false
+    const own = edges(mark)
+    for (let k = 0; k < own.length; k++) {
+      const at = Array.map(spans, (d) => edges(d)[k] ?? 0)
+      const lo = Array.reduce(at, Infinity, (m, v) => Math.min(m, v))
+      const hi = Array.reduce(at, -Infinity, (m, v) => Math.max(m, v))
+      if (!Number.between(own[k] ?? 0, { minimum: lo - slack, maximum: hi + slack })) return false
+    }
+  }
+  return true
+}
+
+/** The nearest a drawing comes to a mix of two candidates (or one), in screen px: the best pair at its best share. */
+const nearestMix = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  shown: ReadonlyMap<string, Drawn>,
+  candidates: ReadonlyArray<ReadonlyMap<string, Drawn>>
+): number => {
+  let best = Infinity
+  for (let i = 0; i < candidates.length; i++) {
+    const a = candidates[i] ?? new Map<string, Drawn>()
+    for (const b of candidates.slice(i)) {
+      let [lo, hi] = [0, 1]
+      for (let k = 0; k < 60; k++) {
+        const [m1, m2] = [lo + (hi - lo) / 3, hi - (hi - lo) / 3]
+        if (mixError(ctx, shown, a, b, m1) <= mixError(ctx, shown, a, b, m2)) hi = m2
+        else lo = m1
+      }
+      best = Math.min(
+        best,
+        mixError(ctx, shown, a, b, (lo + hi) / 2),
+        mixError(ctx, shown, a, b, 0),
+        mixError(ctx, shown, a, b, 1)
+      )
+    }
+  }
+  return best
+}
+
+/**
+ * `betweenFarField`: `farPx` or more outside the anchors' hull, a settled continuous preview that blends the listed
+ * renders (every mark within their span) is a mix of at most two of them (or the start), within half a px.
+ */
+export const betweenFarField = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
+  session(ctx, { opened: true }, (run) =>
+    Effect.gen(function*() {
+      const anchors = anchorPoints(ctx)
+      if (anchors.length < 2) return
+      yield* ready(ctx, run)
+      const hull = hullOf(anchors)
+      const candidates: ReadonlyArray<ReadonlyMap<string, Drawn>> = [
+        drawnOf(ctx.scene),
+        ...Array.map(screenAnchors(ctx), (a) => drawnOf(a.listed.scene))
+      ]
+      for (const q of shuffle(ctx.random, farPoints(ctx, anchors))) {
+        yield* walk(run, line(run.sample.at, q, 12), HZ120)
+        yield* rest(run, settleFrames(ctx), HZ120)
+        const p = run.last
+        if (!p.continuous || outsideHull(hull, run.sample.at) < ctx.feel.farPx) continue
+        const shown = drawnOf(p.scene)
+        if (!within(ctx, shown, candidates)) continue
+        const error = nearestMix(ctx, shown, candidates)
+        yield* check(
+          error <= 0.5,
+          `far outside the anchors the blend is ${error.toFixed(2)} px from any mix of two listed states`,
+          () => ({
+            pointer: run.sample.at,
+            matchId: p.matchId
+          })
+        )
+        ctx.tally.checked += 1
+      }
+    }))

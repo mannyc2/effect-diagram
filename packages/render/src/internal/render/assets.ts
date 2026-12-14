@@ -74,24 +74,57 @@ export const mimeOf = (b: Uint8Array): Mime | undefined =>
     ? "image/avif"
     : undefined
 
-/** A JPEG's size from its first frame header (SOF0 to SOF15, but the tables that share their markers). */
+/** Whether a JPEG marker is a frame header: SOF0 to SOF15, but DHT, JPG and DAC, which share their range. */
+const isFrame = (m: number) =>
+  Number.between(m, { minimum: 0xc0, maximum: 0xcf }) && m !== 0xc4 && m !== 0xc8 && m !== 0xcc
+/** Whether a JPEG marker stands alone, no length after it: TEM, RST0 to RST7, SOI. (EOI ends the picture.) */
+const standsAlone = (m: number) => m === 0x01 || Number.between(m, { minimum: 0xd0, maximum: 0xd8 })
+
+/**
+ * Where a JPEG's next marker starts at or after `at`, as a decoder finds it: past entropy-coded data, its stuffed bytes
+ * (FF 00) and restart markers, and past any other byte that is no marker.
+ */
+const nextMarker = (b: Uint8Array, at: number): number => {
+  let i = at
+  while (i + 1 < b.length) {
+    const next = b[i + 1] ?? 0
+    if (b[i] === 0xff && next !== 0x00 && !Number.between(next, { minimum: 0xd0, maximum: 0xd7 })) return i
+    i++
+  }
+  return b.length
+}
+
+/** The larger of two sizes by their pixels. */
+const larger = (
+  a: Size | undefined,
+  b: Size
+): Size => (a !== undefined && a.width * a.height >= b.width * b.height ? a : b)
+
+/**
+ * A JPEG's size: the largest of its frame headers, every one a decoder may meet read, through its scans to EOI, and
+ * markers with no length stepped over as such. A frame header cut short, or with no width or height (its height left
+ * to a DNL marker), is no size.
+ */
 const jpegSize = (b: Uint8Array): Size | undefined => {
   let at = 2
-  while (at + 9 < b.length) {
-    if (b[at] !== 0xff) return undefined
+  let size: Size | undefined
+  while (at + 1 < b.length) {
     const marker = b[at + 1] ?? 0
-    if (marker === 0xff) {
-      at += 1
-      continue
+    if (b[at] !== 0xff || marker === 0x00) at = nextMarker(b, at)
+    else if (marker === 0xd9) break
+    else if (marker === 0xff) at += 1
+    else if (standsAlone(marker)) at += 2
+    else {
+      if (isFrame(marker)) {
+        const frame = { width: u16be(b, at + 7), height: u16be(b, at + 5) }
+        if (at + 9 > b.length || frame.width === 0 || frame.height === 0) return undefined
+        size = larger(size, frame)
+      }
+      at += 2 + Math.max(2, u16be(b, at + 2))
+      if (marker === 0xda) at = nextMarker(b, at)
     }
-    if (
-      Number.between(marker, { minimum: 0xc0, maximum: 0xcf }) && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc
-    ) {
-      return { width: u16be(b, at + 7), height: u16be(b, at + 5) }
-    }
-    at += 2 + u16be(b, at + 2)
   }
-  return undefined
+  return size
 }
 
 /**

@@ -249,6 +249,60 @@ describe("Visual", () => {
       expect(prepared.boxOf("a")).toEqual(Option.none())
     }).pipe(Effect.provide(Testing.fixedText())))
 
+  it("keeps strokeScaling on the marks it draws", () => {
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
+    const scene = sync(
+      Visual.row([
+        Visual.rect({ width: 20, height: 20, stroke: "ink", strokeScaling: "fixed" }).pipe(Visual.bind(a)),
+        Visual.polygon([{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 10, y: 20 }], { strokeScaling: "fixed" }).pipe(
+          Visual.bind(b)
+        )
+      ], { gap: 40 }).pipe(
+        Visual.withOverlay([Visual.connect(a.right, b.left, { id: "e", arrow: "none", strokeScaling: "fixed" })])
+      )
+    )
+    for (const id of ["a", "b", "e"]) expect(mark(scene, id).paint?.strokeScaling).toBe("fixed")
+  })
+
+  it("ends a connector on a concave node's outer side and on a ring's outer contour, the hole given first", () => {
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
+    // a: 80 × 40 with a slot from (50, 0) to (60, 30); a ray from its centre (40, 20) to its right crosses the slot's
+    // walls at x 50 and 60 before its right side at x 80. b: a 40 × 40 ring, its hole (10..30) the first contour.
+    const slot = Visual.polygon([
+      { x: 0, y: 0 },
+      { x: 50, y: 0 },
+      { x: 50, y: 30 },
+      { x: 60, y: 30 },
+      { x: 60, y: 0 },
+      { x: 80, y: 0 },
+      { x: 80, y: 40 },
+      { x: 0, y: 40 }
+    ])
+    const square = (x0: number, x1: number) =>
+      Scene.polyline([{ x: x0, y: x0 }, { x: x1, y: x0 }, { x: x1, y: x1 }, { x: x0, y: x1 }], { closed: true })
+        .contours
+    const ring = Visual.path(Scene.cubicOutline([...square(10, 30), ...square(0, 40)], "evenodd"))
+    const scene = sync(
+      Visual.row([slot.pipe(Visual.bind(a)), ring.pipe(Visual.bind(b))], { gap: 60 }).pipe(
+        Visual.withOverlay([
+          Visual.connect(a.right, b.left, { id: "e", route: "straight", arrow: "none" }),
+          Visual.connect(b.right, b.bottom, { id: "f", route: "straight", arrow: "none" })
+        ])
+      )
+    )
+    // By hand: a at (0, 0), b at (140, 0). e runs from a's right side (80, 20) to b's left side (140, 20); f from b's
+    // right side (180, 20) to its bottom (160, 40).
+    const ends = (id: string) => {
+      const m = mark(scene, id)
+      const p = m._tag === "Path" ? m.outline.contours[0]?.points ?? [] : []
+      return [p[0], p[1], p.at(-2), p.at(-1)]
+    }
+    expect(ends("e")).toEqual([80, 20, 140, 20])
+    expect(ends("f")).toEqual([180, 20, 160, 40])
+  })
+
   it.effect("rubber-bands a connector to a posed node", () =>
     Effect.gen(function*() {
       const a = Visual.ref("a")

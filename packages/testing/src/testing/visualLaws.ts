@@ -359,8 +359,17 @@ const GroupPoseSchema = /*#__PURE__*/ Schema.Struct({
 })
 type GroupPose = typeof GroupPoseSchema.Type
 
+/**
+ * A node's outline, in its w × h box: the box; a box with a slot cut down from its top in its right half (concave: a
+ * ray from its centre to its right crosses the slot's two walls before its right side); or a ring, a box with a hole
+ * of half its size, the hole given as the first contour.
+ */
+const KindSchema = /*#__PURE__*/ Schema.Literals(["box", "slot", "ring"])
+type Kind = typeof KindSchema.Type
+
 const AttachSchema = /*#__PURE__*/ Schema.Struct({
   boxes: /*#__PURE__*/ Schema.Tuple([BoxSchema, BoxSchema, BoxSchema]),
+  kinds: /*#__PURE__*/ Schema.Tuple([KindSchema, KindSchema, KindSchema]),
   moves: /*#__PURE__*/ Schema.Tuple([MoveSchema, MoveSchema, MoveSchema]),
   route: RouteSchema,
   group: GroupPoseSchema
@@ -369,6 +378,7 @@ type AttachCase = typeof AttachSchema.Type
 
 const GUIDE_ATTACH: AttachCase = {
   boxes: [{ w: 40, h: 30 }, { w: 30, h: 50 }, { w: 50, h: 20 }],
+  kinds: ["box", "box", "box"],
   moves: [{ dx: 0, dy: 0 }, { dx: 20, dy: 60 }, { dx: -40, dy: -30 }],
   route: "orthogonal",
   group: { posed: false, x: 0, y: 0, rotate: 0, scale: 1 }
@@ -376,9 +386,42 @@ const GUIDE_ATTACH: AttachCase = {
 
 const GUIDE_POSED: AttachCase = {
   boxes: [{ w: 40, h: 30 }, { w: 30, h: 50 }, { w: 50, h: 20 }],
+  kinds: ["box", "box", "box"],
   moves: [{ dx: 0, dy: 0 }, { dx: 20, dy: 60 }, { dx: -40, dy: -30 }],
   route: "straight",
   group: { posed: true, x: 120, y: -40, rotate: 90, scale: 1.5 }
+}
+
+const GUIDE_SHAPED: AttachCase = {
+  boxes: [{ w: 40, h: 30 }, { w: 30, h: 50 }, { w: 50, h: 20 }],
+  kinds: ["slot", "ring", "slot"],
+  moves: [{ dx: 0, dy: 0 }, { dx: 0, dy: 0 }, { dx: 0, dy: 0 }],
+  route: "straight",
+  group: { posed: false, x: 0, y: 0, rotate: 0, scale: 1 }
+}
+
+/** A node of a kind in a w × h box, bound to its ref, its mark's id the ref's name. */
+const shapeOf = (kind: Kind, b: Box, r: Visual.Ref): Visual.Visual<"sync"> => {
+  const [w, h] = [b.w, b.h]
+  const square = (x0: number, y0: number, x1: number, y1: number) =>
+    Scene.polyline([{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], { closed: true }).contours
+  const drawn = kind === "slot"
+    ? Visual.polygon([
+      { x: 0, y: 0 },
+      { x: (5 * w) / 8, y: 0 },
+      { x: (5 * w) / 8, y: (3 * h) / 4 },
+      { x: (3 * w) / 4, y: (3 * h) / 4 },
+      { x: (3 * w) / 4, y: 0 },
+      { x: w, y: 0 },
+      { x: w, y: h },
+      { x: 0, y: h }
+    ])
+    : kind === "ring"
+    ? Visual.path(
+      Scene.cubicOutline([...square(w / 4, h / 4, (3 * w) / 4, (3 * h) / 4), ...square(0, 0, w, h)], "evenodd")
+    )
+    : Visual.rect({ width: w, height: h })
+  return drawn.pipe(Visual.bind(r), Visual.withId(r.id))
 }
 
 const ROW_GAP = 60
@@ -467,53 +510,63 @@ const detached = (
 /**
  * After Stage 2 moves nodes, every connector ends on its nodes, an orthogonal one keeps to the axes, and a callout's
  * leader ends on its target; with the nodes and links in a posed group too (moved, turned and scaled), where they are
- * drawn. Each node's box is worked out by hand from the row, and the group's map from its pose.
+ * drawn. Each node's box is worked out by hand from the row, and the group's map from its pose. A node may be concave
+ * (a slot in its right half) or a ring (its hole the first contour): a connector ends on its outer side, which for each
+ * of these is its box's, not on a slot's wall or the hole's edge inside it.
  */
 export const connectAttached = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  check("connectAttached", Arbitrary.schema(AttachSchema), [GUIDE_ATTACH, GUIDE_POSED], (c) =>
-    Effect.gen(function*() {
-      const refs = refsOf(c.boxes)
-      const pairs = Array.zip(refs, Array.drop(refs, 1))
-      const links = Array.map(pairs, ([a, b], i) =>
-        Visual.connect(a.right, b.left, { route: c.route, arrow: "none", id: `e${i}` }))
-      const first = refs[0] ?? Visual.ref("n0")
-      const note = Visual.callout(first.top, Visual.rect({ width: 10, height: 6 }), { id: "note" })
-      const row = Visual.row(nodes(c.boxes, refs), { gap: ROW_GAP, align: "center" }).pipe(
-        Visual.withOverlay([...links, note])
-      )
-      const v = c.group.posed
-        ? row.pipe(
-          Visual.withId("g"),
-          Visual.withPose({ x: c.group.x, y: c.group.y, rotate: c.group.rotate, scale: c.group.scale })
+  check(
+    "connectAttached",
+    Arbitrary.schema(AttachSchema),
+    [GUIDE_ATTACH, GUIDE_POSED, GUIDE_SHAPED],
+    (c) =>
+      Effect.gen(function*() {
+        const refs = refsOf(c.boxes)
+        const pairs = Array.zip(refs, Array.drop(refs, 1))
+        const links = Array.map(
+          pairs,
+          ([a, b], i) => Visual.connect(a.right, b.left, { route: c.route, arrow: "none", id: `e${i}` })
         )
-        : row
-      const ready = yield* prepared(v, c, options)
-      const poses = new Map(
-        Array.zipWith(refs, c.moves, (r, m: Move): [string, Scene.Pose] => [r.id, { x: m.dx, y: m.dy }])
-      )
-      const scene = Visual.evaluate(ready, { poses })
-      const rest = rowBoxes(c.boxes)
-      const whole = Array.reduce(rest, { x: 0, y: 0, width: 0, height: 0 }, (u, b) => ({
-        x: 0,
-        y: 0,
-        width: Number.max(u.width, b.x + b.width),
-        height: Number.max(u.height, b.y + b.height)
-      }))
-      const maps = groupMaps(c.group, whole)
-      const boxAt = (i: number): Scene.Box => {
-        const [b, m] = [rest[i] ?? { x: 0, y: 0, width: 0, height: 0 }, c.moves[i]]
-        return { ...b, x: b.x + (m?.dx ?? 0), y: b.y + (m?.dy ?? 0) }
-      }
-      for (
-        const i of Array.makeBy(pairs.length, (i) =>
-          i)
-      ) {
-        const why = detached(scene, `e${i}`, [boxAt(i), boxAt(i + 1)], c.route === "orthogonal", maps)
-        if (Option.isSome(why)) return yield* broken(c, why.value)
-      }
-      const leader = detached(scene, "note", [undefined, boxAt(0)], false, maps)
-      if (Option.isSome(leader)) return yield* broken(c, leader.value)
-    }), options)
+        const first = refs[0] ?? Visual.ref("n0")
+        const note = Visual.callout(first.top, Visual.rect({ width: 10, height: 6 }), { id: "note" })
+        const shapes = Array.map(refs, (r, i) => shapeOf(c.kinds[i] ?? "box", c.boxes[i] ?? { w: 10, h: 10 }, r))
+        const row = Visual.row(shapes, { gap: ROW_GAP, align: "center" }).pipe(
+          Visual.withOverlay([...links, note])
+        )
+        const v = c.group.posed
+          ? row.pipe(
+            Visual.withId("g"),
+            Visual.withPose({ x: c.group.x, y: c.group.y, rotate: c.group.rotate, scale: c.group.scale })
+          )
+          : row
+        const ready = yield* prepared(v, c, options)
+        const poses = new Map(
+          Array.zipWith(refs, c.moves, (r, m: Move): [string, Scene.Pose] => [r.id, { x: m.dx, y: m.dy }])
+        )
+        const scene = Visual.evaluate(ready, { poses })
+        const rest = rowBoxes(c.boxes)
+        const whole = Array.reduce(rest, { x: 0, y: 0, width: 0, height: 0 }, (u, b) => ({
+          x: 0,
+          y: 0,
+          width: Number.max(u.width, b.x + b.width),
+          height: Number.max(u.height, b.y + b.height)
+        }))
+        const maps = groupMaps(c.group, whole)
+        const boxAt = (i: number): Scene.Box => {
+          const [b, m] = [rest[i] ?? { x: 0, y: 0, width: 0, height: 0 }, c.moves[i]]
+          return { ...b, x: b.x + (m?.dx ?? 0), y: b.y + (m?.dy ?? 0) }
+        }
+        for (
+          const i of Array.makeBy(pairs.length, (i) => i)
+        ) {
+          const why = detached(scene, `e${i}`, [boxAt(i), boxAt(i + 1)], c.route === "orthogonal", maps)
+          if (Option.isSome(why)) return yield* broken(c, why.value)
+        }
+        const leader = detached(scene, "note", [undefined, boxAt(0)], false, maps)
+        if (Option.isSome(leader)) return yield* broken(c, leader.value)
+      }),
+    options
+  )
 
 // ── what the scene holds ─────────────────────────────────────────────────────
 

@@ -207,7 +207,7 @@ export const runReel = (videoLayer: Video.EncoderLayer) =>
 ### Golden Program 3: Non-Diagram Interactive Widget (`Drag.Spec<S>` + `Stage` + Black-Box Feel Check)
 
 _Proves Layer 3b (`Drag`) and Layer 4 (`Stage`) work on arbitrary application state `S` with zero `Diagram`, `Catalog`,
-`Patch`, `Layout.Rule`, or `TextMetrics` ceremony — AND pass all 14 black-box `DragTesting.feel` laws._
+`Patch`, `Layout.Rule`, or `TextMetrics` ceremony — AND pass all 18 black-box `DragTesting.feel` laws._
 
 ```ts
 import * as Drag from "effect-diagram/Drag"
@@ -269,7 +269,7 @@ export const kanbanTarget = Drag.target({
   }
 })
 
-// Mount in Stage (generic interactive runtime) OR verify all 14 black-box feel laws headlessly:
+// Mount in Stage (generic interactive runtime) OR verify all 18 black-box feel laws headlessly:
 export const verifyKanbanFeel = (initial: KanbanState) =>
   Effect.gen(function*() {
     const prepared = yield* Visual.prepare(renderKanban(initial))

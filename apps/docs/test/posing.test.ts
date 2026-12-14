@@ -262,8 +262,6 @@ const PRESS_VELOCITY =
   "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
 const NO_KEPT_SCENE = "no kept scene and no 150 ms reflow (m2-drag, M2)"
 // Not among m2-feel's names: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
-const TREMOR_MATCH = "tremor at a still point, every render landed, changes the match (spec 04 §4.1 law 11; " +
-  "not named by m2-feel, undiagnosed; m2-drag, M2)"
 const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches differently from it at 120 Hz (spec 04 " +
   "§4.1 law 12; not named by m2-feel, undiagnosed; m2-drag, M2)"
 const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: it jumps past `glides`' bound " +
@@ -274,7 +272,6 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "body", bug: UNGUESSED_START },
   { law: "still", on: "face", bug: "a landed render is shown whole at rest (m2-drag, M2)" },
   { law: "small", on: "face", bug: MOUTH_OUTRUNS },
-  { law: "jitter", on: "body", bug: TREMOR_MATCH },
   { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
   { law: "handoff", on: "body", bug: PRESS_VELOCITY },

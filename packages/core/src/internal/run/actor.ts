@@ -7,7 +7,7 @@
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Drag from "@effect-diagram/drag/DragV1"
+import type * as DragV1 from "@effect-diagram/drag/DragV1"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Manner from "@effect-diagram/motion/Manner"
 import * as Page from "@effect-diagram/motion/Page"
@@ -148,7 +148,7 @@ const CHANGE = /*#__PURE__*/ Script.make([/*#__PURE__*/ Script.after(/*#__PURE__
  * plans its one fact (`Script.plan`), from one state to the other by the manner and its joins, on an empty page and
  * with no idle; its states on the plan's clock. A type with no manner has none, and a board cross-fades its drawings.
  */
-export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): Drag.Target<M>["move"] => {
+export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefined): DragV1.Target<M>["move"] => {
   const manner = mannerOf<M>(self)
   if (manner === undefined) return undefined
   const drawing = (model: M) => Effect.map(totalWith(self, model, options), (d) => d.scene)
@@ -165,7 +165,7 @@ export const moveOf = <M, E>(self: Diagram<M, E>, options: DrawOptions | undefin
       },
       from
     ).pipe(
-      Effect.map((line): Drag.Played<M> => ({ duration: line.duration, at: line.at })),
+      Effect.map((line): DragV1.Played<M> => ({ duration: line.duration, at: line.at })),
       Effect.provideService(Page.Page, NOWHERE)
     )
 }

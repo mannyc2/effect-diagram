@@ -354,7 +354,7 @@ export const moves: (params: MovesParams) => Effect.Effect<MovesResult, never, R
     // generated ones.
     const partRef = Option.getOrElse(Part.fromKey(key), () => ({ collection: "", id: key }))
     const choices = Array.map(
-      Drag.moves(Diagram.dragTarget(r.diagram))(model, scene, partRef),
+      Drag.moves(Diagram.dragTargetV1(r.diagram))(model, scene, partRef),
       (c): MovesResult["choices"][number] => ({ key: c.key, label: c.label, patch: c.patch })
     )
     return { problems: found, choices }

@@ -10,7 +10,8 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
 import type { QuadrantChart } from "./model.ts"
 
-export const drag: Drag.Override<QuadrantChart> = (generated, model, part) =>
+/** The v1 drag, `Diagram.Options.dragV1`, for the old path until its callers move: deleted before M2 closes. */
+export const dragV1: Drag.Override<QuadrantChart> = (generated, model, part) =>
   Option.match(
     part.collection === "points" ? Array.findFirst(model.points, (q) => q.label === part.id) : Option.none(),
     {

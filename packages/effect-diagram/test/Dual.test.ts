@@ -192,9 +192,9 @@ describe("dual", () => {
       expect(Grammar.read(renamed)(text)).toStrictEqual(
         Grammar.read(Grammar.withKeyword(grammar, "flow", ["flows"]))(text)
       )
-      const target = pipe(Flowchart, Diagram.dragTarget({ width: 640 }))
-      expect(target.catalog).toBe(Diagram.dragTarget(Flowchart, { width: 640 }).catalog)
-      expect(pipe(Flowchart, Diagram.dragTarget()).engines).toBe(Diagram.dragTarget(Flowchart).engines)
+      const target = pipe(Flowchart, Diagram.dragTargetV1({ width: 640 }))
+      expect(target.catalog).toBe(Diagram.dragTargetV1(Flowchart, { width: 640 }).catalog)
+      expect(pipe(Flowchart, Diagram.dragTargetV1()).engines).toBe(Diagram.dragTargetV1(Flowchart).engines)
     }).pipe(Effect.provide(Text.layerFontsBuiltin)))
 
   it.effect("Drag: data-first and data-last agree", () =>

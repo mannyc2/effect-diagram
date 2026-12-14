@@ -12,7 +12,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { drag } from "./drag.ts"
+import { dragV1 } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
@@ -23,7 +23,7 @@ export const QuadrantChart = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
-    drag,
+    dragV1,
     // dprint-ignore: a table, one row per code
     codes: [
       { code: "quadrantChart/empty", severity: "warning", summary: "The chart has no points and no quadrant names." },

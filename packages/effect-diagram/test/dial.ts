@@ -33,7 +33,7 @@ export const PlainHand = Hand.pipe(Draw.make({
       marks: [{ _tag: "Ellipse", id: "hands/tip", part: "hands/tip", role: "node", ...tipOf(hand), rx: 4, ry: 4 }]
     }),
   guide: { use: "A dial's hand.", avoid: "Anything else.", example: { turn: 0 } },
-  drag: () => Drag.between([Drag.fixed(turned(0)), Drag.fixed(turned(90))])
+  dragV1: () => Drag.between([Drag.fixed(turned(0)), Drag.fixed(turned(90))])
 }))
 /** The same hand as a character: it moves by a manner, so its states blend by its join. */
 export const MovingHand = PlainHand.pipe(Draw.moving({ facts: Script.Fact, manner: Manner.blend<Hand>() }))

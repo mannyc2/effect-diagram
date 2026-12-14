@@ -66,10 +66,10 @@ const load = async (ctx: Context) => {
   const Patch = await import(ctx.entry("./Patch"))
   const Text = await import(ctx.entry("./Text"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
-  // The engine's modules are split under internal/drag/ since plan phase 5c, which also brought `Diagram.dragTarget`, a
+  // The engine's modules are split under internal/drag/ since plan phase 5c, which also brought `Diagram.dragTargetV1`, a
   // session's target; before, they were one file under internal/board/ and the target was the diagram. An A/B across
   // that commit runs this probe on both trees.
-  const split = typeof Diagram.dragTarget === "function"
+  const split = typeof Diagram.dragTargetV1 === "function"
   const Core = split
     ? {
       ...(await import(ctx.file("src/internal/drag/memory.ts"))),
@@ -84,7 +84,7 @@ const load = async (ctx: Context) => {
   // On the event loop: a forked fiber (the drag's renderer, its draws) runs only there, never inside `runSync`.
   const runLoop = <A>(e: Any): Promise<A> => Effect.runPromise(Effect.provideContext(e, services))
   const draw = (model: Any, options: Any = {}): Any => run<Any>(Diagram.draw(Flowchart, model, options)).scene
-  const target = split ? Diagram.dragTarget(Flowchart) : Flowchart
+  const target = split ? Diagram.dragTargetV1(Flowchart) : Flowchart
   return { Effect, Result, Drag, Patch, Flowchart, target, Core, Engine, services, run, runLoop, draw }
 }
 

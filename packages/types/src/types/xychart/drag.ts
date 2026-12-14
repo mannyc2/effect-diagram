@@ -51,7 +51,8 @@ const stepOf = (model: XyChart, v0: number, room: number | undefined): number =>
   return Number.clamp(raw >= 0.05 ? roundAt(raw, 100) : raw || 1, { minimum: 0.000001, maximum: room ?? 1e+299 })
 }
 
-export const drag: Drag.Override<XyChart> = (generated, model, part) =>
+/** The v1 drag, `Diagram.Options.dragV1`, for the old path until its callers move: deleted before M2 closes. */
+export const dragV1: Drag.Override<XyChart> = (generated, model, part) =>
   part.collection !== "rows" || model.series.length !== 1
     ? generated.all
     : Option.match(valued(model, part.id), {

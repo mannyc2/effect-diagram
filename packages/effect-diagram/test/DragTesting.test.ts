@@ -30,7 +30,7 @@ const label = (id: string, value: string): Drag.Choice => ({
 layer(Testing.TestTextMetrics.layer())("DragTesting.feel", (it) => {
   it.effect("one result per law, in order, each kept, and the same for the same cases", () =>
     Effect.gen(function*() {
-      const target = Draw.dragTarget(Flowchart)
+      const target = Draw.dragTargetV1(Flowchart)
       const runs = yield* cases([branching(6), nested(6), branching(9)] as ReadonlyArray<Model>)
       const results = yield* DragTesting.feel(target, runs)
       expect(Array.map(results, (r) => r.law)).toEqual(LAWS)
@@ -43,13 +43,13 @@ layer(Testing.TestTextMetrics.layer())("DragTesting.feel", (it) => {
 
   it.effect("no cases: every law kept, none checked", () =>
     Effect.gen(function*() {
-      const results = yield* DragTesting.feel(Draw.dragTarget(Flowchart), [])
+      const results = yield* DragTesting.feel(Draw.dragTargetV1(Flowchart), [])
       expect(results).toEqual(Array.map(LAWS, (law) => ({ law, ok: true, checked: 0 })))
     }))
 
   it.effect("checks a free layout's vary, and a page's drags over the type's", () =>
     Effect.gen(function*() {
-      const target = Draw.dragTarget(Flowchart)
+      const target = Draw.dragTargetV1(Flowchart)
       // A free layout pins a dragged node: a vary, which `follow` checks.
       const pinned = yield* cases([free(5), free(7)] as ReadonlyArray<Model>)
       expect(checked(yield* DragTesting.feel(target, pinned), "follow")).toBeGreaterThan(0)
@@ -65,7 +65,7 @@ layer(Testing.TestTextMetrics.layer())("DragTesting.feel", (it) => {
 
   it.effect("small: a whenFar inside the spec switches at its own gap, not the 48 px of one at the root", () =>
     Effect.gen(function*() {
-      const target = Draw.dragTarget(PlainHand)
+      const target = Draw.dragTargetV1(PlainHand)
       const runs = yield* Effect.forEach(
         [0, 30, 60, 90, 0, 45],
         (turn) => Effect.map(Draw.draw(PlainHand, { turn }), ({ scene }) => ({ model: { turn }, scene })),

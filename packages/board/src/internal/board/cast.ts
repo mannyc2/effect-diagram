@@ -309,7 +309,7 @@ const carry = <M, E>(
     if (h.dragged === undefined && past(at, h.from)) {
       const moves = Array.takeWhile(after, (q) => q._tag === "Move")
       const path = [h.from, ...Array.flatMap(moves, (q) => (q.at === undefined ? [] : [q.at]))]
-      const target = Diagram.dragTarget(live.diagram, { look: r.s.look, width: r.s.width })
+      const target = Diagram.dragTargetV1(live.diagram, { look: r.s.look, width: r.s.width })
       const frames = yield* Drag.play(target)(r.s.model, r.s.scene, h.ref, path, {
         drag: live.options.drag,
         spec: h.spec

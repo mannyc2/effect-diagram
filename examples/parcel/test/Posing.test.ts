@@ -140,7 +140,7 @@ describe("a drop by hand", () => {
 })
 
 /** Parcel as a drag's target. */
-const target = Diagram.dragTarget(Moving)
+const target = Diagram.dragTargetV1(Moving)
 
 /** The middle of a part's main mark, as Parcel in a state draws it. */
 const middleOf = (scene: Scene.Scene, key: string): Scene.Point => {

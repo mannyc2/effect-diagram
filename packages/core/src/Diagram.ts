@@ -20,7 +20,8 @@
  * (`Diagram.check(Flowchart, input)` or `Flowchart.pipe(Diagram.check(input))`).
  *
  * A diagram compiles through the public `Visual` API too: `toVisual` is its drawing as a visual, which
- * `Visual.compile` turns into the scene `draw` draws. `dragTarget` is the one bridge from a type's catalog to a drag.
+ * `Visual.compile` turns into the scene `draw` draws. `dragTargetV1` is the v1 bridge from a type's catalog to a v1 drag,
+ * set aside until the new drag's is built.
  *
  * @since 1.0.0
  */
@@ -29,7 +30,7 @@ import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Drag from "@effect-diagram/drag/DragV1"
+import type * as DragV1 from "@effect-diagram/drag/DragV1"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Mix from "@effect-diagram/motion/Mix"
 import type * as Script from "@effect-diagram/motion/Script"
@@ -121,8 +122,11 @@ export interface Options<M> {
   readonly guide: Guide<M>
   /** How a table maps onto the model; absent, columns map onto the first collection's fields by header. */
   readonly table?: Data.Table | undefined
-  /** The type's own drags over the generated ones (`Drag.generate`); absent, the generated `all`. */
-  readonly drag?: Drag.Override<M> | undefined
+  /**
+   * The type's own v1 drags over the generated ones (`DragV1.generate`); absent, the generated `all`. The v1 drag API,
+   * set aside so `drag` can take the new `Override`: deleted before M2 closes (specs/FINISH.md), once its callers move.
+   */
+  readonly dragV1?: DragV1.Override<M> | undefined
   /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
   readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
   /** The rule fields its drawing honours itself (`Drawable.draws`). */
@@ -167,7 +171,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
   readonly describe: ((model: M) => string) | undefined
   readonly guide: Guide<M>
   readonly table: Option.Option<Data.Table>
-  readonly drag: Option.Option<Drag.Override<M>>
+  readonly dragV1: Option.Option<DragV1.Override<M>>
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
   readonly catalog: Part.Catalog
   readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
@@ -186,7 +190,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
     this.describe = members.describe
     this.guide = members.guide
     this.table = members.table
-    this.drag = members.drag
+    this.dragV1 = members.dragV1
     this.codes = members.codes
     this.catalog = members.catalog
     this.collections = members.collections
@@ -232,7 +236,7 @@ export const make: {
     describe: options.describe,
     guide: options.guide,
     table: Option.fromUndefinedOr(options.table),
-    drag: Option.fromUndefinedOr(options.drag),
+    dragV1: Option.fromUndefinedOr(options.dragV1),
     codes: options.codes ?? [],
     catalog,
     collections: Part.keyings(catalog),
@@ -428,7 +432,7 @@ const HEAVIEST_FIRST: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Or
  * so far, so a number comes out the weighted mean and a field that steps the heaviest's; then the patch to them. A
  * type with no manner has none: its drags mix marks, as its moves on a clock blend drawings.
  */
-const joinOf = <M, E>(self: Diagram<M, E>): Drag.Target<M>["blend"] => {
+const joinOf = <M, E>(self: Diagram<M, E>): DragV1.Target<M>["blend"] => {
   if (mannerOf<M>(self) === undefined) return undefined
   const mixer = Mix.fromSchema(self.schema)
   const diff = Patch.diff(self)
@@ -445,12 +449,12 @@ const joinOf = <M, E>(self: Diagram<M, E>): Drag.Target<M>["blend"] => {
   }
 }
 
-const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.Target<M> => {
+const dragTargetV1With = <M, E>(self: Diagram<M, E>, options?: DrawOptions): DragV1.Target<M> => {
   const apply = Patch.apply(self)
   return {
     catalog: self.catalog,
     engines: self.engines,
-    drag: Option.getOrUndefined(self.drag),
+    drag: Option.getOrUndefined(self.dragV1),
     apply: (model, patch) => Result.getSuccess(apply(model, patch)),
     render: (model, from) =>
       Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene),
@@ -460,16 +464,18 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.
 }
 
 /**
- * The one bridge from a type's catalog to a drag (`Drag.start`): a diagram as a drag's target, with its catalog,
- * engines and own drags; a state is checked by its Schema (`Patch.apply`) and drawn as the scene the drag starts from
- * was, at that scene's width and from it. A type that moves by a manner blends a `between`'s states by its join
- * (`Drag.Target.blend`), and plays a change of state as that manner's move (`Drag.Target.move`, DESIGN-3 §17).
- * `options` go over those: a page's look (a scene records only its look's name) and the width it draws at.
+ * The v1 bridge from a type's catalog to a v1 drag (`DragV1.start`): a diagram as a v1 drag's target, with its
+ * catalog, engines and own v1 drags (`dragV1`); a state is checked by its Schema (`Patch.apply`) and drawn as the scene
+ * the drag starts from was, at that scene's width and from it. A type that moves by a manner blends a `between`'s
+ * states by its join (`DragV1.Target.blend`), and plays a change of state as that manner's move
+ * (`DragV1.Target.move`, DESIGN-3 §17). `options` go over those: a page's look (a scene records only its look's name)
+ * and the width it draws at. Set aside for `dragTarget` over the new drag: deleted before M2 closes
+ * (specs/FINISH.md), once its callers move.
  */
-export const dragTarget: {
-  (options?: DrawOptions): <M, E>(self: Diagram<M, E>) => Drag.Target<M>
-  <M, E>(self: Diagram<M, E>, options?: DrawOptions): Drag.Target<M>
-} = /*#__PURE__*/ dual(first, dragTargetWith)
+export const dragTargetV1: {
+  (options?: DrawOptions): <M, E>(self: Diagram<M, E>) => DragV1.Target<M>
+  <M, E>(self: Diagram<M, E>, options?: DrawOptions): DragV1.Target<M>
+} = /*#__PURE__*/ dual(first, dragTargetV1With)
 
 /**
  * Any diagram type as a script's actor (`Script.plan`): its Schema, its drawing and its `motion`. A type with no

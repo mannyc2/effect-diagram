@@ -173,7 +173,11 @@ interface Edit<S> {
   readonly scene: Scene.Scene
 }
 
-/** Up to two edits that change the scene somewhere by 5 screen px or more, in a seeded order. */
+/**
+ * Up to two edits that change the scene somewhere by 5 screen px or more, in a seeded order. An edit whose scene no
+ * longer draws the held part is left out: the contract aborts the drag there (`Rebased.decision`), and leaves nothing
+ * to rebase.
+ */
 const editsOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
     const out: Array<Edit<S>> = []
@@ -182,7 +186,7 @@ const editsOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const state = ctx.target.apply(ctx.state, action)
       if (Option.isNone(state) || Equal.equals(state.value, ctx.state)) continue
       const scene = yield* drawn(ctx.target, state.value, ctx.scene)
-      if (Option.isNone(scene)) continue
+      if (Option.isNone(scene) || partMarks(scene.value, ctx.part).size === 0) continue
       if (mostChanged(drawnOf(ctx.scene), drawnOf(scene.value), ctx.zoom, ctx.diag).change < 5) continue
       out.push({ state: state.value, scene: scene.value })
     }

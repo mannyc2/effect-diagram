@@ -1,15 +1,17 @@
 /**
- * `effect-diagram/ui/testing`: `TestBoard` drives a `BoardView` on Effect UI's test host, with no browser: a board
- * from `Board.makeRecorded`, settled as `TestSession` settles one, plus the DOM. It answers for the view's gesture
- * mount with what the mount reports once it has turned the browser's events into points in the drawing's box, which
- * the view maps to its messages, and fires keys at the board's box, so every input reaches `Board.input` through the
- * view's own handlers and Commands. `frame` moves the TestClock and fires an animation frame; `marks` and `svg` read
- * what the view drew.
+ * `effect-diagram/ui/testing`: `TestBoard` drives a board's view (`BoardView.make`) on Effect UI's test host, with no
+ * browser: a board from `Board.makeRecorded`, settled as `TestSession` settles one, plus the DOM. It answers for the
+ * view's gesture mount with what the mount reports once it has turned the browser's events into points in the
+ * drawing's box, which the view maps to its messages, and fires keys at the board's box, so every input reaches the
+ * board through the view's own handlers and Commands. `frame` moves the TestClock and fires an animation frame; `marks`
+ * and `svg` read what the view drew, and `page` is the mounted page, for a locator and the view's message log. `mount`
+ * mounts the view a page makes of a recorded board, one at a time over the same board.
  *
  * @stability experimental
  * @since 1.0.0
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -18,26 +20,31 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
+import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import type { Play } from "effect/ui/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import * as Board from "../Board.ts"
-import { Gesture, TrackGestures, TrackZoomGestures } from "./board/gestures.ts"
-import { BoardView } from "./BoardView.ts"
+import * as BoardView from "../BoardView.ts"
+import { Gesture, TrackGestures } from "./board/gestures.ts"
 
 const KEY = { code: "", shift: false, ctrl: false, alt: false, meta: false, composing: false, repeat: false }
 const FOCUS = { focusVisible: true }
+const POINTER = { button: 0, shift: false, ctrl: false, alt: false, meta: false, pointerId: 1, pointerType: "mouse" }
 
 /**
- * A mounted `BoardView` and the hands that drive it. Every action settles the test host and the board before it
- * returns. Points are in the drawing's box, which is the scene's units until the view zooms.
+ * A mounted board's view and the hands that drive it. Every action settles the test host and the board before it
+ * returns. Points are in the drawing's box: the view's px, which the board reads through its camera.
  * @stability experimental
  */
 export interface TestBoard<M> {
   readonly board: Board.Board<M>
-  /** A press and release at a point. */
+  /** The mounted page: a locator's root over the view, and its message log (`page.log()`). */
+  readonly page: TestHost.TestRoot<null, never, never>
+  /** A press and release at a point, on what covers the board there too (a build). */
   readonly press: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /** A pointer drag in `steps` moves (default 8), each settled, as a hand makes it. */
   readonly drag: (from: Scene.Point, to: Scene.Point, steps?: number) => Effect.Effect<void, Play.StepError>
@@ -49,7 +56,10 @@ export interface TestBoard<M> {
   readonly resize: (width: number, sizes?: Readonly<Record<string, Board.Size>>) => Effect.Effect<void, Play.StepError>
   /** One animation frame, `delta` ms after the last (default 16): the TestClock moves and the frame fires. */
   readonly frame: (delta?: number) => Effect.Effect<void, Play.StepError>
-  /** The marks on screen by id, with their attributes. */
+  /**
+   * The marks a reader sees, by id, with their attributes: those of what covers the board while something does (a
+   * build), else the drawing's and a film's over it. A plugin's own drawing (a minimap) is none of them.
+   */
   readonly marks: () => ReadonlyMap<string, Readonly<Record<string, string>>>
   /** The drawing's `svg` element's attributes. */
   readonly svg: () => Readonly<Record<string, string>>
@@ -57,14 +67,20 @@ export interface TestBoard<M> {
   readonly wheel: (at: Scene.Point, deltaY: number) => Effect.Effect<void, Play.StepError>
   /** Two fingers spread `by` times about a point, as the gesture mount sends it. */
   readonly pinch: (at: Scene.Point, by: number) => Effect.Effect<void, Play.StepError>
-  /** `+`/`=` zooms in about the middle; `-` zooms out; `0` resets. */
+  /** A camera key on the board's box: `+`/`=` and `-` step the zoom, `0` sets it back to 1. */
   readonly zoomKey: (key: "+" | "=" | "-" | "0") => Effect.Effect<void, Play.StepError>
-  /** Control or Command with C at the board's box: its picture to the clipboard through the view's `copy`. */
+  /** Control or Command with C at the board's box: its picture to the clipboard through the `copy` plugin. */
   readonly copy: Effect.Effect<void, Play.StepError>
   /** Tab onto the board's box: focus from the keyboard, its ring showing. */
   readonly focus: Effect.Effect<void, Play.StepError>
+  /** A click on what a locator finds in the page: a plugin's button. */
+  readonly click: (locator: Locator.Locator) => Effect.Effect<void, Play.StepError>
+  /** What a mount of the view (by its name) reports, in order, as the browser's events would make it report them. */
+  readonly answer: (mount: string, ...values: ReadonlyArray<unknown>) => Effect.Effect<void, Play.StepError>
   /** The live region's words. */
   readonly said: () => string
+  /** The board's camera now: the scene point at the middle of the view, and its zoom. */
+  readonly camera: () => Camera.Camera
   /** What the last action cost: the draws it ran (a drag's renders among them), the frames it showed, and the states the last press reached. */
   readonly cost: () => { readonly draws: number; readonly frames: number; readonly states: number }
 }
@@ -82,31 +98,58 @@ const collect = (node: TestHost.TestNode, out: Map<string, Readonly<Record<strin
   for (const child of node.children) collect(child, out)
 }
 
+/** The drawing's `svg` elements: the forms, the drawing and a film's, not a plugin's. */
+const DRAWN = /*#__PURE__*/ Locator.and(
+  /*#__PURE__*/ Locator.tag("svg"),
+  /*#__PURE__*/ Locator.not(
+    /*#__PURE__*/ Locator.inside(/*#__PURE__*/ Locator.attr("data-ed-plugin"), /*#__PURE__*/ Locator.tag("svg"))
+  )
+)
+const COVER = /*#__PURE__*/ Locator.attr("data-ed-cover")
+
 /**
- * Mounts a board for a model in a `BoardView` on the test host, for the life of the scope. Provide
+ * Mounts a board for a model in a board's view on the test host, for the life of the scope. Provide
  * `TestHost.layer()` and `TestAnimationFrames.layer` beside the text layers; time moves on the TestClock.
  * @stability experimental
  */
 export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
 (
   model: M,
-  options?: Board.Options<M> & NonNullable<Parameters<typeof BoardView>[2]>
+  options?: Board.Options<M> & BoardView.Options<M>
 ): Effect.Effect<
   TestBoard<M>,
   Play.StepError,
   TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 > =>
+  Effect.flatMap(Board.makeRecorded(diagram)(model, options), (recorded) =>
+    mount(
+      recorded,
+      BoardView.make(recorded.board, { scheme: options?.scheme, label: options?.label, plugins: options?.plugins })
+    ))
+
+/**
+ * Mounts a view of a board that `Board.makeRecorded` made on the test host, for the life of the scope: the view as a
+ * page makes it, such as `BoardView.make` over the board, or over a wrapper of its adapter. The board outlives the
+ * mount, so a view mounted after it reads the board as the last one left it. Provide `TestHost.layer()` and
+ * `TestAnimationFrames.layer`; time moves on the TestClock.
+ * @stability experimental
+ */
+export const mount = <M>(
+  recorded: Board.Recorded<M>,
+  view: <Msg>(h: Html.H<Msg>) => View.Content<Msg>
+): Effect.Effect<
+  TestBoard<M>,
+  Play.StepError,
+  TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope
+> =>
   Effect.gen(function*() {
-    const recorded = yield* Board.makeRecorded(diagram)(model, options)
     const { board } = recorded
     const host = yield* TestHost.TestHost
     const context = yield* Effect.context<TestHost.TestHost | TestAnimationFrames.TestAnimationFrames>()
-    const { scheme, label, zoom, build, cards, copy } = options ?? {}
-    const view = { scheme, label, zoom, build, cards, copy }
     const Page = Html.component({ name: "TestBoard", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
       update: ($) => $.model,
-      view: (h) => BoardView(h, board, view)
+      view: (h) => view(h)
     })
     const root = yield* TestHost.mount(Page, {})
     const ui = Effect.provide(TestHost.settle, context)
@@ -125,30 +168,36 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
         return Effect.andThen(send, settle)
       })
     const box = () => root.get(Locator.attr("role", "application"))
-    // What the gesture mount reports, in order, which the view maps to its messages; answers queue, so they need no
-    // settle between them.
-    const answer = (...gestures: ReadonlyArray<Gesture>) =>
+    // What a mount reports, in order, which the view maps to its messages; answers queue, so they need no settle
+    // between them. The gesture mount is the one on the board's box.
+    const tell = (name: string, values: ReadonlyArray<unknown>) =>
       Effect.suspend(() => {
-        const node = box()
+        const node = name === TrackGestures.name ? box() : undefined
         const mount = Array.findFirst(
           host.host.mounts(),
-          (m) => (m.mount.name === TrackGestures.name || m.mount.name === TrackZoomGestures.name) && m.node === node
+          (m) => m.mount.name === name && (node === undefined || m.node === node)
         )
-        if (Option.isNone(mount)) return Effect.die(new Error("the board's gesture mount is not mounted"))
-        for (const gesture of gestures) mount.value.answer(gesture)
+        if (Option.isNone(mount)) return Effect.die(new Error(`the view's ${name} mount is not mounted`))
+        for (const value of values) mount.value.answer(value)
         return Effect.void
       })
+    const answer = (...gestures: ReadonlyArray<Gesture>) => tell(TrackGestures.name, gestures)
     const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point) => Gesture[phase]({ ...at, pointer: 1 })
+    // A press lands on what covers the board there first, then on the board's box, as the browser's event bubbles.
+    const pressCovers = (at: Scene.Point) =>
+      Effect.sync(() => {
+        for (const cover of root.all(COVER)) Locator.fire(cover, "pointerdown", { ...POINTER, ...at })
+      })
     const fire = (key: string, ctrl = false, shift = false) =>
       Effect.sync(() => Locator.fire(box(), "keydown", { ...KEY, key, ctrl, shift }))
-    const zoomBy = (at: Scene.Point, by: number) => act(answer(Gesture.Zoom({ by, ...at })))
     return {
       board,
-      press: (at) => act(answer(pointer("Down", at), pointer("Up", at))),
+      page: root,
+      press: (at) => act(Effect.andThen(pressCovers(at), answer(pointer("Down", at), pointer("Up", at)))),
       drag: (from, to, steps = 8) =>
         Effect.gen(function*() {
           const n = Math.max(1, steps)
-          yield* act(answer(pointer("Down", from)))
+          yield* act(Effect.andThen(pressCovers(from), answer(pointer("Down", from))))
           const start = base
           for (let i = 1; i <= n; i++) {
             yield* act(
@@ -164,16 +213,20 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
         act(TestClock.adjust(delta).pipe(Effect.andThen(Effect.provide(TestAnimationFrames.fire(delta), context)))),
       marks: () => {
         const out = new Map<string, Readonly<Record<string, string>>>()
-        for (const svg of root.all(Locator.tag("svg"))) collect(svg, out)
+        const covers = root.all(COVER)
+        for (const node of covers.length > 0 ? covers : root.all(DRAWN)) collect(node, out)
         return out
       },
-      svg: () => attrsOf(root.all(Locator.tag("svg"))[0]),
-      wheel: (at, deltaY) => zoomBy(at, Math.exp(-deltaY / 200)),
-      pinch: zoomBy,
+      svg: () => attrsOf(root.all(DRAWN)[0]),
+      wheel: (at, deltaY) => act(answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY }))),
+      pinch: (at, by) => act(answer(Gesture.Pinch({ ...at, scale: by }))),
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),
       focus: act(Effect.sync(() => Locator.fire(box(), "focus", FOCUS))),
+      click: (locator) => act(Effect.sync(() => Locator.fire(root.get(locator), "click", {}))),
+      answer: (mount, ...values) => act(tell(mount, values)),
       said: () => Locator.textOf(root.get(Locator.attr("role", "status"))),
+      camera: () => SubscriptionRef.getUnsafe(board.camera),
       cost: () => {
         const now = counts()
         return { draws: now.draws - base.draws, frames: now.frames - base.frames, states: now.reached }

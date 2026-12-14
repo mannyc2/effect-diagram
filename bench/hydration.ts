@@ -13,10 +13,10 @@ import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { Html, HtmlServer } from "effect/ui/html"
 import * as Board from "../packages/effect-diagram/src/Board.ts"
+import * as BoardView from "../packages/effect-diagram/src/BoardView.ts"
 import * as Text from "../packages/effect-diagram/src/Text.ts"
 import { Flowchart } from "../packages/effect-diagram/src/types/flowchart/index.ts"
 import type { Model_ } from "../packages/effect-diagram/src/types/flowchart/index.ts"
-import { BoardView } from "../packages/effect-diagram/src/ui/BoardView.ts"
 import { branching } from "../packages/effect-diagram/test/drag-models.ts"
 import * as Host from "./lib/host.ts"
 import * as Json from "./lib/json.ts"
@@ -34,7 +34,7 @@ const one = (nodes: number, width: number | undefined) =>
     const Page = Html.component({ name: "Page", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
       update: ($) => $.model,
-      view: (h) => BoardView(h, board)
+      view: BoardView.make(board)
     })
     const result = yield* HtmlServer.renderToHtml(Page, {}, { budget: 0 })
     return { stateBytes: HtmlServer.serializeState(result.state).length, htmlChars: result.html.length }

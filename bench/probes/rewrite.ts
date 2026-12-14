@@ -9,7 +9,7 @@
  *   typeDraw    public entries only: Mermaid.read([codec]) (read and check), Diagram.draw(codec.diagram) run by
  *               Effect.runSync with Text.layerBuiltin's services built once outside the timed call, Svg.write
  *   firstDraw   the same, in a fresh process, building the services included
- *   firstBoard  Board.make on the flowchart fixture, then Effect UI's server render of BoardView (effect-diagram/ui)
+ *   firstBoard  Board.make on the flowchart fixture, then Effect UI's server render of BoardView.make (effect-diagram/BoardView)
  *   hot         r5's paths on the new API: parse (Mermaid.read with all 33 codecs), check (Diagram.check), draw
  *               (Diagram.draw, as typeDraw runs it), paint (Svg.write), textWraps (the prepared Measure over
  *               wraps.json), boardFirstHtml
@@ -111,13 +111,13 @@ const toFlowchart = (graph: Graph): Any => ({
  * measuring with the bundled tables, as server and browser must (step 12).
  */
 const boardHtml = async (ctx: Context): Promise<(model: Any) => string> => {
-  needs(ctx, "./Board", "./types/flowchart", "./ui", "./Text")
+  needs(ctx, "./Board", "./types/flowchart", "./BoardView", "./Text")
   const { Effect, Schema } = await import(ctx.resolve("effect"))
   const { Html, HtmlServer } = await import(ctx.resolve("effect/ui/html"))
   const Board = await import(ctx.entry("./Board"))
   const Text = await import(ctx.entry("./Text"))
   const { Flowchart } = await import(ctx.entry("./types/flowchart"))
-  const { BoardView } = await import(ctx.entry("./ui"))
+  const BoardView = await import(ctx.entry("./BoardView"))
   return (model) =>
     Effect.runSync(
       Effect.scoped(
@@ -127,7 +127,7 @@ const boardHtml = async (ctx: Context): Promise<(model: Any) => string> => {
           const Page = Html.component({ name: "Board", model: Schema.Null, message: Schema.Never }).make({
             init: () => null,
             update: ($: Any) => $.model,
-            view: (h: Any) => BoardView(h, board)
+            view: BoardView.make(board)
           })
           return (yield* HtmlServer.renderToHtml(Page, {}, { budget: 0 })).html as string
         })
@@ -157,7 +157,7 @@ const probe: Probe = {
     firstDraw:
       "imports effect-diagram/Mermaid, /Diagram, /Svg and /types/flowchart/mermaid, then reads, draws and writes the flowchart fixture",
     firstBoard:
-      "imports effect, effect/ui/html (Effect UI), effect-diagram/Board and effect-diagram/ui; Board.make, then the server render of BoardView",
+      "imports effect, effect/ui/html (Effect UI), effect-diagram/Board and effect-diagram/BoardView; Board.make, then the server render of BoardView.make",
     hot:
       "r5's paths on the new API: Mermaid.read with every codec, Diagram.check, Diagram.draw by Effect.runSync, Svg.write, Text.layerBuiltin's Measure over wraps.json, the 200-node board's server render",
     motion:

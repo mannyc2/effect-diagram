@@ -1,112 +1,111 @@
 /**
- * The live board's definition, which its update slices, view and subscriptions are typed against (`DiagramBoardDef`):
- * its props, Model and messages. The session rides in the props through `Schema.declare`, as do the features a page
- * passes, each a value that carries its code.
+ * The board's view's definition (`BoardView.make`), which its update, view and subscriptions are typed against: its
+ * props, Model and messages, and what a plugin is. The board's view adapter rides in the props through
+ * `Schema.declare`, never serialized, as do the page's plugins, each placed over that adapter by `make`.
  */
-import type * as Motion from "@effect-diagram/motion/Motion"
 import type * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
 import type * as Effect from "effect/Effect"
-import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type * as Board from "../../Board.ts"
-import type { TrackGestures } from "./gestures.ts"
-import { DiagramBoardMessage, Scheme } from "./messages.ts"
-import type { Zoom, zoomed } from "./zoom.ts"
+import { BoardViewMessage, Scheme } from "./messages.ts"
+import { Seen, ViewedSchema } from "./seen.ts"
 
 /**
- * What the view reads of a board's adapter (`Board.viewAdapter`), whatever the board's model: the members that name no
- * model, and the state as it stands (its `SubscriptionRef`'s value).
- */
-export interface Viewed extends Omit<Board.ViewAdapter<unknown>, "state" | "snapshot"> {
-  readonly state: { readonly value: Board.State<unknown> }
-}
-
-/** What the view needs of a board: its view adapter, the only part of a board it reads. A `Board` is one. */
-export interface Session {
-  readonly viewAdapter: Viewed
-}
-const isSession = (u: unknown): u is Session =>
-  Predicate.hasProperty(u, "viewAdapter") && Predicate.isObject(u.viewAdapter)
-
-/**
- * A part of the live board a page passes under its name only when it uses it (`zoom`, `build`, `cards` and `copy`
- * make them), so a board that never zooms, builds, shows cards or copies loads none of their code.
+ * A piece of a board's view: what it draws over the board (`overlay`, in the drawing's box) and beside it (`toolbar`),
+ * from the board's view adapter alone, and what Control or Command with a key does on the board (`chord`): the words the
+ * live region says once it is done, or none where the plugin leaves that key. Generic in `M` with generic makers
+ * (`plugins.minimap<M>()`): the adapter's state is invariant, so a `BoardPlugin<unknown>` fits no board.
  * @stability experimental
  */
-export interface BoardFeature<Name extends string> {
-  readonly _tag: Name
+export interface BoardPlugin<M> {
+  readonly id: string
+  readonly overlay?: (<Msg>(h: Html.H<Msg>, adapter: Board.ViewAdapter<M>) => View.Content<Msg>) | undefined
+  readonly toolbar?: (<Msg>(h: Html.H<Msg>, adapter: Board.ViewAdapter<M>) => View.Content<Msg>) | undefined
+  readonly chord?:
+    | ((
+      key: string,
+      adapter: Board.ViewAdapter<M>,
+      scheme: Look.Scheme | undefined
+    ) => Effect.Effect<string> | undefined)
+    | undefined
 }
 
-export type CopyFn = (v: Viewed, scheme: Look.Scheme | undefined) => Effect.Effect<DiagramBoardMessage>
-
 /**
- * What a feature adds to the live board: its value carries its code, which only the view reads.
+ * A plugin placed over its board's adapter by `make`: the same members, the adapter given, so the view, which knows
+ * no model, calls them.
  * @stability experimental
  */
-export interface Code {
-  readonly zoomed?: typeof zoomed
-  readonly gestures?: typeof TrackGestures
-  readonly walk?: (scene: Scene.Scene) => Motion.Timeline
-  readonly cards?: <Msg>(h: Html.H<Msg>, scene: Scene.Scene, z: Zoom) => ReadonlyArray<View.Content<Msg>>
-  readonly copy?: CopyFn
+export interface Placed {
+  readonly id: string
+  readonly overlay?: (<Msg>(h: Html.H<Msg>) => View.Content<Msg>) | undefined
+  readonly toolbar?: (<Msg>(h: Html.H<Msg>) => View.Content<Msg>) | undefined
+  readonly chord?: ((key: string, scheme: Look.Scheme | undefined) => Effect.Effect<string> | undefined) | undefined
 }
-/**
- * A feature of the live board, its code carried in its value.
- * @stability experimental
- */
-export const featureOf = <Name extends string>(_tag: Name, code: Code): BoardFeature<Name> => ({ _tag, ...code })
-const isFeature = <Name extends string>(u: unknown): u is BoardFeature<Name> & Code => Predicate.hasProperty(u, "_tag")
-const optFeature = <Name extends string>(expected: string) =>
-  Schema.optional(Schema.declare(isFeature<Name>, { expected }))
 
 /**
- * The live board's props: the session, the scheme and label it is drawn with, and the features the page passes.
+ * A plugin placed over `adapter`.
  * @stability experimental
  */
-export const DiagramBoardProps = /*#__PURE__*/ Schema.Struct({
-  board: /*#__PURE__*/ Schema.declare(isSession, { expected: "Board" }),
+export const placedOf = <M>(plugin: BoardPlugin<M>, adapter: Board.ViewAdapter<M>): Placed => {
+  const { chord, overlay, toolbar } = plugin
+  return {
+    id: plugin.id,
+    overlay: overlay && (<Msg>(h: Html.H<Msg>) => overlay(h, adapter)),
+    toolbar: toolbar && (<Msg>(h: Html.H<Msg>) => toolbar(h, adapter)),
+    chord: chord && ((key, scheme) => chord(key, adapter, scheme))
+  }
+}
+
+const isPlaced = (u: unknown): u is ReadonlyArray<Placed> => Array.isArray(u)
+
+/**
+ * The board's view's props: the board's adapter, the scheme and label it is drawn with, and the page's plugins.
+ * @stability experimental
+ */
+export const BoardViewProps = /*#__PURE__*/ Schema.Struct({
+  adapter: ViewedSchema,
   scheme: /*#__PURE__*/ Schema.optional(Scheme),
   label: /*#__PURE__*/ Schema.optional(Schema.String),
-  zoom: /*#__PURE__*/ optFeature<"Zoom">("zoom"),
-  build: /*#__PURE__*/ optFeature<"Build">("build"),
-  cards: /*#__PURE__*/ optFeature<"Cards">("cards"),
-  copy: /*#__PURE__*/ optFeature<"Copy">("copy")
+  plugins: /*#__PURE__*/ Schema.declare(isPlaced, { expected: "the board's plugins" })
 })
 
 /**
- * The live board's Model: a change counter (the session's state is read from the props, so each change must change
- * the Model), the view's zoom and a pan in progress, how far a build has played, the live region's words, and what the
- * session's last change said that later messages read.
+ * The board's view's Model: the pointer's samples counted, so the board reads them in order whatever adapter it was
+ * given; the live region's words; and what the board's last change said that the next one reads (the part selected,
+ * the part a drag held, where its drop would land, and the zoom the live region said).
  * @stability unstable
  */
-export const DiagramBoardModel = /*#__PURE__*/ Schema.Struct({
-  seen: Schema.Finite,
-  zoom: /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite }),
-  pan: /*#__PURE__*/ Schema.optional(
-    /*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite })
-  ),
-  walk: /*#__PURE__*/ Schema.optional(Schema.Finite),
-  /** The part the live region last named as selected, and its words. */
-  last: /*#__PURE__*/ Schema.optional(Schema.String),
+export const BoardViewModel = /*#__PURE__*/ Schema.Struct({
+  seq: Schema.Finite,
   said: Schema.String,
+  /** The part the live region last named as selected. */
+  last: /*#__PURE__*/ Schema.optional(Schema.String),
+  /** The part a drag held at the last change. */
+  held: /*#__PURE__*/ Schema.optional(Schema.String),
   /** The words of what a drop would land on (none: it goes back). */
   lands: /*#__PURE__*/ Schema.optional(Schema.String),
-  /** The size of the scene on screen at the last change, which bounds the zoom. */
-  size: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Struct({ width: Schema.Finite, height: Schema.Finite })),
-  /** How long the page's build plays on the scene at the last change. */
-  length: /*#__PURE__*/ Schema.optional(Schema.Finite)
+  /** The camera's zoom at the last change, in percent. */
+  zoom: Schema.Finite
 })
 
 /**
- * The live board component's definition, which `BoardView` writes once `make` finishes it (`./component.ts`).
+ * The board's view's definition, which `make` writes once `component.ts` finishes it. It reads the board through
+ * `Seen`, picked by the adapter in its props, and hears of each change as `ChangedBoard`.
  * @stability experimental
  */
-export const DiagramBoardDef = /*#__PURE__*/ Html.component({
-  name: "DiagramBoard",
-  props: DiagramBoardProps,
-  model: DiagramBoardModel,
-  message: DiagramBoardMessage
+export const BoardViewDef = /*#__PURE__*/ Html.component({
+  name: "BoardView",
+  props: BoardViewProps,
+  model: BoardViewModel,
+  message: BoardViewMessage,
+  reads: {
+    board: {
+      provider: Seen,
+      select: (_model, props) => props.adapter,
+      onChange: () => BoardViewMessage.ChangedBoard()
+    }
+  }
 })

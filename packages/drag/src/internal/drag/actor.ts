@@ -118,6 +118,8 @@ export interface Actor<S, A, R, E> {
   sampleT: number
   sampleClock: number
   readonly ring: Array<Sample>
+  /** Defects `apply` threw as the drag checked a state, each refusing it: logged at the end of the turn. */
+  readonly thrown: Array<unknown>
   velocity: Point
   running: Running<S, A> | undefined
   nextId: number
@@ -323,10 +325,20 @@ const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
     actor.reflow = { from: actor.framed, startedAt: yield* dragNow(actor) }
   })
 
+/** The defects `apply` threw since the last turn ended, each refusing its state: logged, never swallowed. */
+const logThrown = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
+  Effect.suspend(() =>
+    Effect.forEach(
+      actor.thrown.splice(0),
+      (defect) => Effect.logError("A drag's apply threw: its state is refused", Cause.die(defect)),
+      { concurrency: 1, discard: true }
+    )
+  )
+
 /**
  * The end of a turn: a render started where none runs, a reflow begun or, its time up, ended, the timer running while
  * a fade or a reflow is under way, the preview where asked (or settledness changed), the status: settled once no
- * render runs or waits.
+ * render runs or waits. What `apply` threw meanwhile is logged.
  */
 const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publish: boolean) =>
   Effect.gen(function*() {
@@ -338,6 +350,7 @@ const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publis
     const status: Status = actor.running === undefined ? "settled" : "busy"
     if (publish || actor.latest.settled !== (status === "settled")) yield* show(actor, ch, status === "settled")
     yield* writeStatus(actor, ch, status)
+    yield* logThrown(actor)
   })
 
 /** A frame of a fade or a reflow: the rest paid, drawn further along on the drag's time, or where it goes. */
@@ -514,6 +527,7 @@ const answerEnded = <S, A, R, E>(actor: Actor<S, A, R, E>, cmd: Command<S, A>): 
 const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   Effect.gen(function*() {
     actor.done = true
+    yield* logThrown(actor)
     yield* Effect.sync(() => {
       if (actor.current !== undefined) answerEnded(actor, actor.current)
       for (

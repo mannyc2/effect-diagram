@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TxRef from "effect/TxRef"
@@ -34,9 +35,16 @@ export type Engine = <S, A, R, E>(
   options: StartOptions<S, A>
 ) => Effect.Effect<Session<S, A>, never, Scope.Scope | R>
 
-/** The check a state passes before it is shown: the target's own `apply`. */
-export const checkOf = <S, A, R, E>(target: Target<S, A, R, E>): Check<S, A> => (state, action) =>
-  Option.match(target.apply(state, action), { onNone: () => undefined, onSome: (next) => ({ next }) })
+/**
+ * The check a state passes before it is shown: the target's own `apply`. An `apply` that throws refuses the state,
+ * its defect kept in `thrown` for the actor to log: a page's defect is never swallowed.
+ */
+export const checkOf =
+  <S, A, R, E>(target: Target<S, A, R, E>, thrown: Array<unknown>): Check<S, A> => (state, action) => {
+    const applied = Result.try(() => target.apply(state, action))
+    if (Result.isFailure(applied)) return void thrown.push(applied.failure)
+    return Option.match(applied.success, { onNone: () => undefined, onSome: (next) => ({ next }) })
+  }
 
 const ZERO: Scene.Point = { x: 0, y: 0 }
 
@@ -51,6 +59,7 @@ export const makeEngine =
       const at = toScene(camera, options.pointer.at)
       const grab = grabOf(scene, part, at, target.hasEnds?.(part) ?? false)
       const spec = options.spec ?? target.specAt(state, scene, part, at)
+      const thrown: Array<unknown> = []
       const memory = press({
         model: state,
         scene,
@@ -58,7 +67,7 @@ export const makeEngine =
         at,
         t: options.pointer.t,
         root: resolve(nodeOf(spec), target),
-        check: checkOf(target),
+        check: checkOf(target, thrown),
         keep: options.keep ?? 8,
         grab,
         feel,
@@ -105,6 +114,7 @@ export const makeEngine =
         sampleT: memory.t,
         sampleClock: yield* Clock.currentTimeMillis,
         ring,
+        thrown,
         velocity: ZERO,
         running: undefined,
         nextId: 0,

@@ -41,24 +41,34 @@ export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, 
     (m) => Effect.orElseSucceed(m.prepare([look.metrics.font]), () => Text.measureBuiltin)
   )
 
+/** What a draw measures in: its look, and the host's text service prepared for the look's font. */
+interface Measured {
+  readonly look: Look.Look
+  readonly measure: Text.Measure
+}
+
 /**
- * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
- * `TextMetrics`, in `options.look` or else the look around it (`Look.Current`, `Look.standard` unless provided).
- * Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
- * `Layout.register`. An engine that waits is run on each graph the drawing asks it to place, and the drawing drawn
- * again with the placements, until it asks for none it lacks. The budget's `maxParts` is the cap the doors that take
- * unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is drawn whatever its
- * parts, its layout within `maxUnits`, past which it fails with `DrawError` (`BudgetExceeded`). A drawing that throws
- * is a defect, not a scene: `drawTotal` turns either into a scene that says so.
+ * The look a draw is in (`options.look`, else `Look.Current`) and its measure, as a span: the host's part of a draw.
+ * A text service that dies dies here, before the drawing runs, so no caller takes it for the drawing's defect.
  */
-export const drawWith = <M>(
-  self: Drawable<M>,
-  model: M,
-  options?: DrawOptions
-): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics> =>
+const measured = (options: DrawOptions | undefined): Effect.Effect<Measured, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const look = options?.look ?? (yield* Look.Current)
     const measure = yield* Effect.withSpan(measureFor(look), "effect-diagram/measure", SPAN)
+    return { look, measure }
+  })
+
+/** A draw's own span, named for its type. */
+const spanned = (name: string) => Effect.withSpan("effect-diagram/draw", { ...SPAN, attributes: { type: name } })
+
+/** The drawing's part of a draw, once measured: layout in slices within the budget, then painting. */
+const drawMeasured = <M>(
+  self: Drawable<M>,
+  model: M,
+  options: DrawOptions | undefined,
+  { look, measure }: Measured
+): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError> =>
+  Effect.gen(function*() {
     const engines = Record.values((yield* Layout.Engines).engines)
     const budget = yield* Kernel.Budget
     const clock = yield* Clock.Clock
@@ -86,30 +96,48 @@ export const drawWith = <M>(
       }
     }
   }).pipe(
-    Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: String(e.max) })),
-    Effect.withSpan("effect-diagram/draw", { ...SPAN, attributes: { type: self.name } })
+    Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: String(e.max) }))
   )
+
+/**
+ * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with
+ * `TextMetrics`, in `options.look` or else the look around it (`Look.Current`, `Look.standard` unless provided).
+ * Engines beyond the type's own, for settings that name one (a custom engine, ELK), are offered with
+ * `Layout.register`. An engine that waits is run on each graph the drawing asks it to place, and the drawing drawn
+ * again with the placements, until it asks for none it lacks. The budget's `maxParts` is the cap the doors that take
+ * unknown input check (`check`, `salvage`, `drawUnknown`), not this one: a model handed here is drawn whatever its
+ * parts, its layout within `maxUnits`, past which it fails with `DrawError` (`BudgetExceeded`). A drawing that throws
+ * is a defect, not a scene: `drawTotal` turns either into a scene that says so.
+ */
+export const drawWith = <M>(
+  self: Drawable<M>,
+  model: M,
+  options?: DrawOptions
+): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics> =>
+  Effect.flatMap(measured(options), (m) => drawMeasured(self, model, options, m)).pipe(spanned(self.name))
 
 /**
  * `drawWith` for input one does not trust: a draw that fails gives a scene with nothing drawn that says `too-large`
  * (past the budget) or `omitted` (anything else), and a drawing that throws one that says `omitted` (an error), where
- * `drawWith` would fail or die. What a host that must always show something draws with.
+ * `drawWith` would fail or die. What a host that must always show something draws with. The host's text service is
+ * not the drawing: a service that dies is no fault of the model, so it stays a defect (spec 08 G6).
  */
 export const totalWith = <M>(
   self: Drawable<M>,
   model: M,
   options?: DrawOptions
 ): Effect.Effect<Drawn<M>, never, Text.TextMetrics> =>
-  drawWith(self, model, options).pipe(
-    Effect.catch((e) =>
-      Effect.succeed(
-        e._tag === "DrawError" && e.reason === "BudgetExceeded"
-          ? Pipeline.failed(self.name, model, options?.width, "too-large", e.detail)
-          : Pipeline.failed(self.name, model, options?.width, "omitted", e)
-      )
-    ),
-    Effect.catchDefect((e) => Effect.succeed(Pipeline.failed(self.name, model, options?.width, "omitted", e)))
-  )
+  Effect.flatMap(measured(options), (m) =>
+    drawMeasured(self, model, options, m).pipe(
+      Effect.catch((e) =>
+        Effect.succeed(
+          e._tag === "DrawError" && e.reason === "BudgetExceeded"
+            ? Pipeline.failed(self.name, model, options?.width, "too-large", e.detail)
+            : Pipeline.failed(self.name, model, options?.width, "omitted", e)
+        )
+      ),
+      Effect.catchDefect((e) => Effect.succeed(Pipeline.failed(self.name, model, options?.width, "omitted", e)))
+    )).pipe(spanned(self.name))
 
 /**
  * Whether a value is something to draw: a name, a drawing and its forms. Total: any value may be asked; a model is
@@ -137,8 +165,9 @@ export const draw: {
 } = /*#__PURE__*/ dual((args) => isDrawable(args[0]), drawWith)
 
 /**
- * Draws a model whatever happens (`totalWith`): a draw that fails or a drawing that throws gives a scene that says
- * so, never a failure or a defect. The diagram first or last, as `draw`.
+ * Draws a model whatever happens to its drawing (`totalWith`): a draw that fails or a drawing that throws gives a
+ * scene that says so, never a failure. Only the host's text service dying is a defect. The diagram first or last, as
+ * `draw`.
  */
 export const drawTotal: {
   <M>(model: M, options?: DrawOptions): (self: Drawable<M>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>

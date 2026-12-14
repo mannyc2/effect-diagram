@@ -1,7 +1,7 @@
 {
   "name": "@effect-diagram/board",
   "version": "0.1.0-beta.2",
-  "description": "A live board that edits a diagram (undo, redo, drag, keyboard), and its Effect UI views.",
+  "description": "A live board that edits a diagram (undo, redo, drag, keyboard), its Effect UI views, and the one-line host presets.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -26,6 +26,11 @@
       "@effect-diagram/source": "./src/Board.ts",
       "types": "./dist/Board.d.ts",
       "default": "./dist/Board.js"
+    },
+    "./Layers": {
+      "@effect-diagram/source": "./src/Layers.ts",
+      "types": "./dist/Layers.d.ts",
+      "default": "./dist/Layers.js"
     },
     "./ui": {
       "@effect-diagram/source": "./src/ui/BoardView.ts",

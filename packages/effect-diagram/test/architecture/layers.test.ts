@@ -103,7 +103,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["core", /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|Story\.ts|kit\/[^/]+\.ts|internal\/(run|kits|formats\/mermaid)\/[^/]+)$/],
   ["types", /^(Types\.ts|types\/.+)$/],
   ["drag", /^(Drag(Testing)?\.ts|internal\/drag\/.+)$/],
-  ["board", /^(Board\.ts|ui\/.+|internal\/board\/[^/]+)$/],
+  ["board", /^((Board|Layers)\.ts|ui\/.+|internal\/board\/[^/]+)$/],
   ["agent", /^((Agent|AgUi)\.ts|internal\/agent\/[^/]+)$/],
   ["cli", /^(Cli\.ts|internal\/cli\/[^/]+)$/],
   ["testing", /^(testing\/.+|internal\/testing\/[^/]+)$/]

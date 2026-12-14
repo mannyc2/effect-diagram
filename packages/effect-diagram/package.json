@@ -145,6 +145,11 @@
       "types": "./dist/Kernel.d.ts",
       "default": "./dist/Kernel.js"
     },
+    "./Layers": {
+      "@effect-diagram/source": "./src/Layers.ts",
+      "types": "./dist/Layers.d.ts",
+      "default": "./dist/Layers.js"
+    },
     "./Layout": {
       "@effect-diagram/source": "./src/Layout.ts",
       "types": "./dist/Layout.d.ts",

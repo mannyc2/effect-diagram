@@ -171,4 +171,40 @@ describe("Visual", () => {
       expect(end(mark(prepared.scene, "e"))).toEqual([100, 20])
       expect(end(mark(Visual.evaluate(prepared, { poses: new Map([["b", { y: 30 }]]) }), "e"))).toEqual([100, 50])
     }).pipe(Effect.provide(Testing.fixedText())))
+
+  it("draws a connector and a callout in a posed group where the group's cards are, posed once", () => {
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
+    const v = Visual.row([
+      Visual.rect({ width: 40, height: 30 }).pipe(Visual.bind(a)),
+      Visual.rect({ width: 40, height: 30 }).pipe(Visual.bind(b))
+    ], { gap: 60 }).pipe(
+      Visual.withOverlay([
+        Visual.connect(a.right, b.left, { route: "straight", arrow: "none", id: "e" }),
+        Visual.callout(a.top, Visual.rect({ width: 10, height: 6 }), { id: "c" })
+      ]),
+      Visual.withId("g"),
+      Visual.withPose({ x: 200, y: 50, rotate: 90 })
+    )
+    const scene = sync(v)
+    // By hand: a at (0, 0), b at (100, 0), both 40 × 30, so the group's box is 140 × 30 and the pose turns it 90°
+    // clockwise about its centre (70, 15), then moves it by (200, 50): p ↦ (270 - (p.y - 15), 65 + (p.x - 70)).
+    // a's right (40, 15) goes to (270, 35), b's left (100, 15) to (270, 95), a's top (20, 0) to (285, 15).
+    const ends = (id: string) => {
+      const m = mark(scene, id)
+      const points = m._tag === "Path" ? m.outline.contours[0]?.points ?? [] : []
+      const world = Scene.worldTransform(scene, m)
+      const at = (x: number, y: number) => ({
+        x: world[0] * x + world[2] * y + world[4],
+        y: world[1] * x + world[3] * y + world[5]
+      })
+      return [at(points[0] ?? NaN, points[1] ?? NaN), at(points.at(-2) ?? NaN, points.at(-1) ?? NaN)] as const
+    }
+    const near = (p: { readonly x: number; readonly y: number }, x: number, y: number) =>
+      expect(Math.hypot(p.x - x, p.y - y), `(${p.x}, ${p.y}) is not (${x}, ${y})`).toBeLessThanOrEqual(0.5)
+    const [from, to] = ends("e")
+    near(from, 270, 35)
+    near(to, 270, 95)
+    near(ends("c")[1], 285, 15)
+  })
 })

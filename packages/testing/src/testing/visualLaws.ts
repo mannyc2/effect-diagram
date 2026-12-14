@@ -238,17 +238,69 @@ export const cacheSound = (options?: VisualLawOptions): Effect.Effect<LawResult,
 
 const RouteSchema = /*#__PURE__*/ Schema.Literals(["straight", "curved", "orthogonal"])
 
+/** The pose of the group the nodes and their links are drawn in: none, or a move, a turn and a scale. */
+const GroupPoseSchema = /*#__PURE__*/ Schema.Struct({
+  posed: Schema.Boolean,
+  x: /*#__PURE__*/ int(-200, 200),
+  y: /*#__PURE__*/ int(-200, 200),
+  rotate: /*#__PURE__*/ int(-180, 180),
+  scale: /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0.5, maximum: 2 }))
+})
+type GroupPose = typeof GroupPoseSchema.Type
+
 const AttachSchema = /*#__PURE__*/ Schema.Struct({
   boxes: /*#__PURE__*/ Schema.Tuple([BoxSchema, BoxSchema, BoxSchema]),
   moves: /*#__PURE__*/ Schema.Tuple([MoveSchema, MoveSchema, MoveSchema]),
-  route: RouteSchema
+  route: RouteSchema,
+  group: GroupPoseSchema
 })
 type AttachCase = typeof AttachSchema.Type
 
 const GUIDE_ATTACH: AttachCase = {
   boxes: [{ w: 40, h: 30 }, { w: 30, h: 50 }, { w: 50, h: 20 }],
   moves: [{ dx: 0, dy: 0 }, { dx: 20, dy: 60 }, { dx: -40, dy: -30 }],
-  route: "orthogonal"
+  route: "orthogonal",
+  group: { posed: false, x: 0, y: 0, rotate: 0, scale: 1 }
+}
+
+const GUIDE_POSED: AttachCase = {
+  ...GUIDE_ATTACH,
+  route: "straight",
+  group: { posed: true, x: 120, y: -40, rotate: 90, scale: 1.5 }
+}
+
+const ROW_GAP = 60
+
+/** Where a row of boxes (gap 60, centred across) puts each, worked out by hand: each after the last, centred in the tallest. */
+const rowBoxes = (bs: ReadonlyArray<Box>): ReadonlyArray<Scene.Box> => {
+  const tallest = Array.reduce(bs, 0, (m, b) => Number.max(m, b.h))
+  let x = 0
+  return Array.map(bs, (b) => {
+    const at = { x, y: (tallest - b.h) / 2, width: b.w, height: b.h }
+    x += b.w + ROW_GAP
+    return at
+  })
+}
+
+/**
+ * The group's map from its own frame to the scene's, written out from the pose: scaled and turned clockwise about the
+ * centre of the group's box (the row's), then moved. Its inverse is the same steps undone in reverse.
+ */
+const groupMaps = (g: GroupPose, row: Scene.Box) => {
+  const [ox, oy] = [row.x + row.width / 2, row.y + row.height / 2]
+  const r = (g.rotate * Math.PI) / 180
+  const [c, s] = [Math.cos(r), Math.sin(r)]
+  const k = g.posed ? g.scale : 1
+  const [tx, ty, cc, ss] = g.posed ? [g.x, g.y, c, s] : [0, 0, 1, 0]
+  const there = (p: Scene.Point): Scene.Point => {
+    const [x, y] = [(p.x - ox) * k, (p.y - oy) * k]
+    return { x: ox + tx + cc * x - ss * y, y: oy + ty + ss * x + cc * y }
+  }
+  const back = (p: Scene.Point): Scene.Point => {
+    const [x, y] = [p.x - ox - tx, p.y - oy - ty]
+    return { x: ox + (cc * x + ss * y) / k, y: oy + (-ss * x + cc * y) / k }
+  }
+  return { there, back, scale: k }
 }
 
 /** How far a point is from a box's outline. */
@@ -261,28 +313,36 @@ const offOutline = (p: Scene.Point, b: Scene.Box): number => {
   return Math.hypot(dx, dy)
 }
 
-const pointsOf = (m: Scene.Mark): ReadonlyArray<Scene.Point> =>
-  m._tag === "Path"
-    ? Array.flatMap(m.outline.contours, (c) =>
-      Array.makeBy(Math.floor(c.points.length / 2), (i) => ({
-        x: c.points[2 * i] ?? 0,
-        y: c.points[2 * i + 1] ?? 0
-      })))
-    : []
+/** A path mark's points where the scene draws them: through its whole map (its groups' poses and its own). */
+const pointsOf = (scene: Scene.Scene) => (m: Scene.Mark): ReadonlyArray<Scene.Point> => {
+  if (m._tag !== "Path") return []
+  const t = Scene.worldTransform(scene, m)
+  return Array.flatMap(m.outline.contours, (c) =>
+    Array.makeBy(Math.floor(c.points.length / 2), (i) => {
+      const [x, y] = [c.points[2 * i] ?? 0, c.points[2 * i + 1] ?? 0]
+      return { x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] }
+    }))
+}
 
 const markOf = (scene: Scene.Scene, id: string) => Array.findFirst(scene.marks, (m) => m.id === id)
 
-/** Why a drawn connector is not attached to its moved nodes, if it is not. */
+/**
+ * Why a drawn link is not attached to its moved nodes, if it is not: its first point on the first box's outline (when
+ * given) and its last on the second's, within half a pixel where drawn; for an orthogonal one, every segment on an axis.
+ * The points are taken back into the group's frame, where the boxes are worked out.
+ */
 const detached = (
   scene: Scene.Scene,
   id: string,
-  ends: readonly [Scene.Box, Scene.Box],
-  orthogonal: boolean
+  ends: readonly [Scene.Box | undefined, Scene.Box],
+  orthogonal: boolean,
+  maps: ReturnType<typeof groupMaps>
 ): Option.Option<string> => {
-  const points = Option.match(markOf(scene, id), { onNone: () => [], onSome: pointsOf })
+  const drawn = Option.match(markOf(scene, id), { onNone: () => [], onSome: pointsOf(scene) })
+  const points = Array.map(drawn, maps.back)
   const [first, last] = [points[0], points[points.length - 1]]
   if (first === undefined || last === undefined) return Option.some(`${id} is not drawn as a path`)
-  const off = Number.max(offOutline(first, ends[0]), offOutline(last, ends[1]))
+  const off = maps.scale * Number.max(ends[0] === undefined ? 0 : offOutline(first, ends[0]), offOutline(last, ends[1]))
   if (off > 0.5) return Option.some(`${id} ends ${Number.round(off, 2)} px off its node`)
   if (!orthogonal) return Option.none()
   const slanted = Array.some(
@@ -292,35 +352,55 @@ const detached = (
   return slanted ? Option.some(`${id} has a segment off the axes`) : Option.none()
 }
 
-/** After Stage 2 moves nodes, every connector ends on its nodes, and an orthogonal one keeps to the axes. */
+/**
+ * After Stage 2 moves nodes, every connector ends on its nodes, an orthogonal one keeps to the axes, and a callout's
+ * leader ends on its target; with the nodes and links in a posed group too (moved, turned and scaled), where they are
+ * drawn. Each node's box is worked out by hand from the row, and the group's map from its pose.
+ */
 export const connectAttached = (options?: VisualLawOptions): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  check("connectAttached", Arbitrary.schema(AttachSchema), [GUIDE_ATTACH], (c) =>
+  check("connectAttached", Arbitrary.schema(AttachSchema), [GUIDE_ATTACH, GUIDE_POSED], (c) =>
     Effect.gen(function*() {
       const refs = refsOf(c.boxes)
       const pairs = Array.zip(refs, Array.drop(refs, 1))
       const links = Array.map(pairs, ([a, b], i) =>
         Visual.connect(a.right, b.left, { route: c.route, arrow: "none", id: `e${i}` }))
-      const v = Visual.row(nodes(c.boxes, refs), { gap: 60, align: "center" }).pipe(Visual.withOverlay(links))
+      const first = refs[0] ?? Visual.ref("n0")
+      const note = Visual.callout(first.top, Visual.rect({ width: 10, height: 6 }), { id: "note" })
+      const row = Visual.row(nodes(c.boxes, refs), { gap: ROW_GAP, align: "center" }).pipe(
+        Visual.withOverlay([...links, note])
+      )
+      const v = c.group.posed
+        ? row.pipe(
+          Visual.withId("g"),
+          Visual.withPose({ x: c.group.x, y: c.group.y, rotate: c.group.rotate, scale: c.group.scale })
+        )
+        : row
       const ready = yield* prepared(v, c, options)
       const poses = new Map(
         Array.zipWith(refs, c.moves, (r, m: Move): [string, Scene.Pose] => [r.id, { x: m.dx, y: m.dy }])
       )
       const scene = Visual.evaluate(ready, { poses })
-      const boxAt = (r: Visual.Ref, m: Move | undefined): Scene.Box => {
-        const rest = Option.match(markOf(ready.scene, r.id), {
-          onNone: () => ({ x: 0, y: 0, width: 0, height: 0 }),
-          onSome: (mark) => (mark._tag === "Rect" ? mark : { x: 0, y: 0, width: 0, height: 0 })
-        })
-        return { x: rest.x + (m?.dx ?? 0), y: rest.y + (m?.dy ?? 0), width: rest.width, height: rest.height }
+      const rest = rowBoxes(c.boxes)
+      const whole = Array.reduce(rest, { x: 0, y: 0, width: 0, height: 0 }, (u, b) => ({
+        x: 0,
+        y: 0,
+        width: Number.max(u.width, b.x + b.width),
+        height: Number.max(u.height, b.y + b.height)
+      }))
+      const maps = groupMaps(c.group, whole)
+      const boxAt = (i: number): Scene.Box => {
+        const [b, m] = [rest[i] ?? { x: 0, y: 0, width: 0, height: 0 }, c.moves[i]]
+        return { ...b, x: b.x + (m?.dx ?? 0), y: b.y + (m?.dy ?? 0) }
       }
       for (
-        const [[a, b], i] of Array.map(pairs, (p, i) =>
-          [p, i] as const)
+        const i of Array.makeBy(pairs.length, (i) =>
+          i)
       ) {
-        const ends = [boxAt(a, c.moves[i]), boxAt(b, c.moves[i + 1])] as const
-        const why = detached(scene, `e${i}`, ends, c.route === "orthogonal")
+        const why = detached(scene, `e${i}`, [boxAt(i), boxAt(i + 1)], c.route === "orthogonal", maps)
         if (Option.isSome(why)) return yield* broken(c, why.value)
       }
+      const leader = detached(scene, "note", [undefined, boxAt(0)], false, maps)
+      if (Option.isSome(leader)) return yield* broken(c, leader.value)
     }), options)
 
 // ── what the scene holds ─────────────────────────────────────────────────────

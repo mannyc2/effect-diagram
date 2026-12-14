@@ -1,0 +1,111 @@
+/**
+ * Golden program 3's feel half (FINISH.md's G3 row, spec 08 §2), under node: `verifyKanbanFeel`, the program's own
+ * check, runs the black-box feel laws (`DragTesting.feel`, contract C2) on the kanban under `Layers.test`, every card
+ * pressed at zoom 0.5, 1 and 2, seed 1 as the gate runs (T1). Each law runs apart, in a test of its own: it holds,
+ * having checked something. A law that finds an engine bug m2-feel has named is `it.fails`, naming the bug as `KNOWN`
+ * does in test/laws/drag-feel-real.test.ts and drag-feel-diagram.test.ts; when m2-drag's fix lands, its entry here
+ * goes with theirs. The check is also shown failing on a planted variant of the program: without its hysteresis,
+ * `small` rejects it.
+ *
+ * Held out until the lead decides, neither run here nor marked (lane m2-stage's report): `zoomInvariance`, which fails
+ * on the kanban for no bug m2-feel has named, and `follow`, `blend`, `betweenExactAtVertices` and `betweenFarField`,
+ * which check nothing on it: the kanban has no continuous state.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Drag from "effect-diagram/Drag"
+import * as DragTesting from "effect-diagram/DragTesting"
+import * as Layers from "effect-diagram/Layers"
+import * as Visual from "effect-diagram/Visual"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
+import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
+import { type KanbanState, kanbanTarget, moveCard, renderKanban, verifyKanbanFeel } from "./g3.ts"
+
+const initial: KanbanState = {
+  columns: [{ id: "col1", cards: ["a", "b"] }, { id: "col2", cards: ["c"] }]
+}
+
+/** A bug in the engine that a law finds on the kanban, named as m2-feel names it. */
+interface Known {
+  readonly law: DragTesting.Law
+  readonly bug: string
+}
+
+const KNOWN: ReadonlyArray<Known> = [
+  {
+    law: "still",
+    bug: "an unguessed start has no target till a render turn checks it (the kanban's states are unguessed), so a " +
+      "slot checked first takes the match with the pointer at rest (m2-drag, M2)"
+  },
+  {
+    law: "handoff",
+    bug: "the press's sample does not feed the velocity, so the first move's velocity is zero (m2-drag, M2)"
+  },
+  { law: "rebase", bug: "no kept scene and no 150 ms reflow (m2-drag, M2)" }
+]
+
+/** The laws held out until the lead decides (see above). */
+const UNDECIDED: ReadonlyArray<DragTesting.Law> = [
+  "follow",
+  "blend",
+  "zoomInvariance",
+  "betweenExactAtVertices",
+  "betweenFarField"
+]
+
+/** `law`, run alone by the program's own check: it holds, having checked something. */
+const holds = (law: DragTesting.Law) =>
+  Effect.gen(function*() {
+    const verdicts = yield* verifyKanbanFeel(initial, { laws: [law] })
+    expect(Array.map(verdicts, (r) => r.law)).toEqual([law])
+    const [result] = verdicts
+    expect(result?.message, law).toBeUndefined()
+    expect(result?.ok, law).toBe(true)
+    expect(result?.checked, law).toBeGreaterThan(0)
+  })
+
+/** Variant: the program's target with its hysteresis gone (`stickiness: 0`), all else as the program has it. */
+const withoutHysteresis: typeof kanbanTarget = {
+  ...kanbanTarget,
+  specAt: (state, _scene, part) => {
+    if (!String.startsWith(part, "card:")) return Drag.state(state)
+    const card = String.slice(part, "card:".length)
+    const destinations = Array.flatMap(
+      state.columns,
+      (col) =>
+        Array.makeBy(
+          col.cards.length + 1,
+          (i) => Drag.state(moveCard(state, card, col.id, i), { key: `${col.id}:${i}` })
+        )
+    )
+    return Drag.closest(destinations, { stickiness: 0 }).pipe(
+      Drag.whenFar(Drag.state(state), { gapIn: 36, gapOut: 56 }),
+      Drag.withFloating,
+      Drag.withBranchTransition({ spring: { frequency: 5, damping: 0.9 } }),
+      Drag.withDropTransition({ spring: { frequency: 6, damping: 0.85 } })
+    )
+  }
+}
+
+describe("G3: the kanban's feel", () => {
+  for (const law of Array.filter(laws, (l) => !Array.contains(UNDECIDED, l))) {
+    const known = Array.findFirst(KNOWN, (k) => k.law === law)
+    if (Option.isSome(known)) {
+      it.effect.fails(`${law} fails: ${known.value.bug}`, () => holds(law))
+    } else {
+      it.effect(`${law} holds, having checked something`, () => holds(law))
+    }
+  }
+
+  it.effect("a planted variant without hysteresis fails small: the match goes back within 8 px", () =>
+    Effect.gen(function*() {
+      const prepared = yield* Visual.prepare(renderKanban(initial))
+      const [small] = yield* DragTesting.feel(withoutHysteresis, [{ state: initial, scene: prepared.scene }], {
+        laws: ["small"]
+      })
+      expect(small?.ok).toBe(false)
+      expect(small?.message).toMatch(/^small fails on case 0, part card:[abc], zoom [\d.]+, seed 1: the match went /)
+    }).pipe(Effect.provide(Layers.test)))
+})

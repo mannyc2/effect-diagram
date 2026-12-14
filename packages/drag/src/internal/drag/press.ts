@@ -2,8 +2,8 @@
  * A press: a drag's memory built from its keyed spec, one leaf per discrete state with its guess, one memory per
  * `vary`, nothing drawn and, but for the start's own state, nothing checked (O(states)). The start's own state is
  * drawn already (the press's scene is its render), so where it has no guess the states with none are checked till it is
- * found, and its target is the grabbed point in that scene. A press shows the start till the pointer moves; a switch's
- * or a rebase's new start is matched at once, at the pointer. Plain.
+ * found, and its target is the grabbed point in that scene. A press shows the start till the pointer leaves the tremor
+ * radius about it; a switch's or a rebase's new start is matched at once, at the pointer. Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -49,7 +49,7 @@ export interface PressOptions<M, A> {
   readonly beforeKeys?: ReadonlyArray<string> | undefined
   readonly chain?: ((before: A, after: A) => A) | undefined
   readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
-  /** Match at once: a switch's or a rebase's new start. A press shows the start till the pointer moves. */
+  /** Match at once: a switch's new start (a rebase's matches once built). A press waits out the tremor radius. */
   readonly decide: boolean
 }
 
@@ -163,6 +163,7 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
     pointer: at,
     anchor: at,
     t: o.t,
+    matched: o.decide,
     shown: emptyShown(),
     display: undefined
   }

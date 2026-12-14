@@ -61,12 +61,6 @@ interface Known {
 
 const KNOWN: ReadonlyArray<Known> = [
   {
-    law: "still",
-    on: ["blended"],
-    bug: "a between's match is made by the first sample, tremor or not: pressed and held still, the press's preview " +
-      "matches nothing and the next the between (m2-drag, M2)"
-  },
-  {
     law: "rebase",
     on: ["blended"],
     bug: "a rebase draws a between's members again and the start's scene stands in for them, so the blended knob " +

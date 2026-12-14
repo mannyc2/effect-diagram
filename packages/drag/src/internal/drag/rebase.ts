@@ -48,6 +48,13 @@ const fresh = <M, A>(m: Memory<M, A>, state: M, scene: Scene.Scene, root: Keyed<
   return next
 }
 
+/** The new memory matched at the pointer at once, as a switch's new start is: a rebase is no tremor sample. */
+const matchedHere = <M, A>(next: Memory<M, A>): Memory<M, A> => {
+  next.matched = true
+  next.shown = decide(next, next.pointer, { commit: true, hold: false })
+  return next
+}
+
 /** `Regenerate`: the spec the target gives for the new state, at the pointer, matched there; the chain starts again. */
 export const regenerated = <M, A>(
   m: Memory<M, A>,
@@ -56,9 +63,7 @@ export const regenerated = <M, A>(
   spec: Spec<M, A>,
   keys: Keys<A>
 ): Memory<M, A> => {
-  const next = fresh(m, state, scene, resolve(nodeOf(spec), keys), false)
-  next.shown = decide(next, next.pointer, { commit: true, hold: false })
-  return next
+  return matchedHere(fresh(m, state, scene, resolve(nodeOf(spec), keys), false))
 }
 
 /**
@@ -96,6 +101,5 @@ export const rebased = <M, A>(
     v.wanted = old.params
   })
   for (const [path, i] of m.winners) next.winners.set(path, i)
-  next.shown = decide(next, next.pointer, { commit: true, hold: false })
-  return next
+  return matchedHere(next)
 }

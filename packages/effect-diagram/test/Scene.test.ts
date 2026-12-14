@@ -347,6 +347,24 @@ describe("scene geometry & security regressions", () => {
     expect(Option.getOrUndefined(Scene.trace(upright, { x: 0, y: 1 }))).toEqual({ x: 5, y: 40 })
   })
 
+  it("flies Camera.interpolate through a deep zoom: a pan tiny against the views is a zoom alone, at the zoom's log", () => {
+    // Views 1000 px and 1e6 px wide and a 1 px pan, a millionth of them: the flight is a zoom alone. Midway its zoom is
+    // the two's geometric mean, and its centre has gone w0 / (w0 + w1) = 1/1001 of the way (1000/1001 coming back).
+    const out = Camera.interpolate(Camera.make({ zoom: 1 }), Camera.make({ x: 1, zoom: 0.001 }), 0.5)
+    expect(Math.abs(out.zoom / Math.sqrt(0.001) - 1)).toBeLessThan(1e-9)
+    expect(Math.abs(out.x * 1001 - 1)).toBeLessThan(1e-6)
+    const back = Camera.interpolate(Camera.make({ zoom: 0.001 }), Camera.make({ x: 1, zoom: 1 }), 0.5)
+    expect(Math.abs((back.x * 1001) / 1000 - 1)).toBeLessThan(1e-6)
+    // A tenth of the zoom and a 0.01 px pan: the geometric mean, and 1/11 of the way.
+    const tenth = Camera.interpolate(Camera.make({ zoom: 1 }), Camera.make({ x: 0.01, zoom: 0.1 }), 0.5)
+    expect(Math.abs(tenth.zoom / Math.sqrt(0.1) - 1)).toBeLessThan(1e-9)
+    expect(Math.abs(tenth.x * 1100 - 1)).toBeLessThan(1e-6)
+    // Where the flight's numbers overflow (views past 1e300 px), the log-zoom's path: half the pan, the zoom's log midway.
+    const vast = Camera.interpolate(Camera.make({ zoom: 1 }), Camera.make({ x: 10, zoom: 1e-10 }), 0.5, { span: 1e300 })
+    expect(vast.x).toBe(5)
+    expect(Math.abs(vast.zoom / 1e-5 - 1)).toBeLessThan(1e-9)
+  })
+
   it("propagates NaN cubics and guards zero/singular transforms, empty text, infinite outline, num, safeHref", () => {
     const bad: Scene.Path = {
       _tag: "Path",

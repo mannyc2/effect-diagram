@@ -5,8 +5,8 @@
  * (`traceOnBoundary`), moves with the mark's map (`traceAffine`) and is never a point that is not a number
  * (`traceTotal`); the R-tree agrees with a brute force (`indexAgrees`).
  *
- * The plain laws of Layer 0 (spec 02 §4): zoom keeps the point under the pointer (`zoomAnchorLaw`) and unproject
- * undoes project (`projectUnprojectRoundTripLaw`); blends move as little as their weights (`mixContinuous`), two
+ * The plain laws of Layer 0 (spec 02 §4): zoom keeps the point under the pointer (`zoomAnchorLaw`), unproject
+ * undoes project (`projectUnprojectRoundTripLaw`) and a camera flies van Wijk and Nuij's closed form (`flightLaw`); blends move as little as their weights (`mixContinuous`), two
  * colours blend one way (`mixOklabAgrees`), and every colour written shows in its gamut (`inGamut`); a viewport
  * survives JSON (`viewportSchemaRoundTrip`). Each draws its cases from a Schema, so each is an Effect.
  *
@@ -223,6 +223,117 @@ export const projectUnprojectRoundTripLaw = (options?: CheckOptions): Effect.Eff
   }, options)
 
 const shownPoint = (p: Scene.Point): string => `(${p.x}, ${p.y})`
+
+/**
+ * Two cameras a flight goes between, by powers of ten: zooms from 1e-4 to 1e4, a pan from 1e-3 to 1e6 px along an
+ * angle (none when `still`), a screen 10 to 1e4 px wide (or, when `vast`, 1e300 px, where the flight's numbers
+ * overflow); and the share of the way flown.
+ */
+const Flight = /*#__PURE__*/ Schema.Struct({
+  x: /*#__PURE__*/ within(-10_000, 10_000),
+  y: /*#__PURE__*/ within(-10_000, 10_000),
+  from: /*#__PURE__*/ within(-4, 4),
+  to: /*#__PURE__*/ within(-4, 4),
+  pan: /*#__PURE__*/ within(-3, 6),
+  angle: /*#__PURE__*/ within(0, 6.28),
+  still: Schema.Boolean,
+  span: /*#__PURE__*/ within(1, 4),
+  vast: Schema.Boolean,
+  t: /*#__PURE__*/ within(0, 1)
+})
+type Flight = typeof Flight.Type
+
+/** Zoom 1 to 0.001 with a 1 px pan, half way. */
+const deepFlight: Flight = {
+  x: 0,
+  y: 0,
+  from: 0,
+  to: -3,
+  pan: 0,
+  angle: 0,
+  still: false,
+  span: 3,
+  vast: false,
+  t: 0.5
+}
+
+/** Zoom 1 to 0.0001 with a 10 px pan on a screen 1e300 px wide, half way. */
+const vastFlight: Flight = {
+  x: 0,
+  y: 0,
+  from: 0,
+  to: -4,
+  pan: 1,
+  angle: 0,
+  still: false,
+  span: 3,
+  vast: true,
+  t: 0.5
+}
+
+const flightEnds = (f: Flight) => {
+  const length = f.still ? 0 : 10 ** f.pan
+  return {
+    from: Camera.make({ x: f.x, y: f.y, zoom: 10 ** f.from }),
+    to: Camera.make({ x: f.x + length * Math.cos(f.angle), y: f.y + length * Math.sin(f.angle), zoom: 10 ** f.to }),
+    span: f.vast ? 1e300 : 10 ** f.span
+  }
+}
+
+const RHO = 1.42
+
+/**
+ * Where van Wijk and Nuij's flight (ρ 1.42) is at `t`, from its closed form: the share `u` of the way its centre has
+ * gone and its zoom, with `r = -asinh(b)` and `u = w0 sinh(ρs) / (ρ² d cosh(ρs + r0))`, nothing large taken from
+ * large; a zoom alone (its view `w0 (w1 / w0)^t` wide) when the two centres are one. None when its numbers overflow.
+ */
+const closedForm = (from: Camera.Camera, to: Camera.Camera, span: number, t: number) => {
+  const [w0, w1, d] = [span / from.zoom, span / to.zoom, Math.hypot(to.x - from.x, to.y - from.y)]
+  const [rho2, rho4] = [RHO * RHO, RHO ** 4]
+  const [b0, b1] = [
+    (w1 * w1 - w0 * w0 + rho4 * d * d) / (2 * w0 * rho2 * d),
+    (w1 * w1 - w0 * w0 - rho4 * d * d) / (2 * w1 * rho2 * d)
+  ]
+  const [r0, r1] = [-Math.asinh(b0), -Math.asinh(b1)]
+  const a = t * (r1 - r0)
+  const [u, w] = d === 0
+    ? [t, w0 * (w1 / w0) ** t]
+    : [(w0 * Math.sinh(a)) / (rho2 * d * Math.cosh(a + r0)), (w0 * Math.cosh(r0)) / Math.cosh(a + r0)]
+  return globalThis.Number.isFinite(u) && globalThis.Number.isFinite(w) && w > 0
+    ? Option.some({ u, zoom: span / w })
+    : Option.none()
+}
+
+/** Why a flown camera is not where the closed form (or, past it, the log-zoom) puts it, if it is not. */
+const offFlight = (f: Flight): string | undefined => {
+  const { from, span, to } = flightEnds(f)
+  const got = Camera.interpolate(from, to, f.t, { span })
+  const [dx, dy] = [to.x - from.x, to.y - from.y]
+  const want = Option.getOrElse(closedForm(from, to, span, f.t), () => ({
+    u: f.t,
+    zoom: Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * f.t)
+  }))
+  const off = Math.hypot(got.x - (from.x + want.u * dx), got.y - (from.y + want.u * dy))
+  if (!(Array.every([got.x, got.y, got.zoom], globalThis.Number.isFinite) && got.zoom > 0)) {
+    return `flew to ${shownPoint(got)} at zoom ${got.zoom}`
+  }
+  if (got.zoom > Number.max(from.zoom, to.zoom) * (1 + 1e-9)) return `zoomed in to ${got.zoom}, past both ends`
+  if (!(off <= 1e-6 * (1 + Math.hypot(dx, dy)))) return `the centre is ${off} px from the closed form's`
+  return Math.abs(got.zoom / want.zoom - 1) <= 1e-6 ? undefined : `zoom ${got.zoom}, not ${want.zoom}`
+}
+
+/**
+ * A camera flies van Wijk and Nuij's path (`Camera.interpolate`'s default): at any share of the way, between zooms
+ * from 1e-4 to 1e4 with pans up to 1e6 px (a deep zoom too), its camera is finite, its zoom above 0 and no more than
+ * the larger end's (it zooms out to pan, never in past either end), and its centre and zoom within a millionth of the
+ * closed form's; where the closed form's numbers overflow (a screen 1e300 px wide), the log-zoom's: the centre moved
+ * evenly and the zoom's logarithm too.
+ */
+export const flightLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
+  check("flight", Arbitrary.schema(Flight), [deepFlight, vastFlight], (f) => {
+    const why = offFlight(f)
+    return why === undefined ? Effect.void : broken(f, why)
+  }, options)
 
 /** One channel of a colour away from black (where one 8-bit step stays under 0.005 in OKLab). */
 const channel = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 32, maximum: 255 }))

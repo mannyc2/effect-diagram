@@ -1,7 +1,7 @@
 /**
  * `bun run ready`: every gate, each stage timed. A change merges only when this passes.
  *
- *   bun bench/ready.ts [--only types,lint,...] [--fast] [--since <ref>] [--bail]
+ *   bun bench/ready.ts [--only types,lint,...] [--fast] [--since <ref>] [--bail] [--workers <n>]
  *
  * Stages:
  *   types   the Effect-patched tsc on every project, a few at a time. The patch puts Effect's diagnostics in tsc's exit
@@ -24,9 +24,11 @@
  *
  * --fast is the loop before a commit: every stage but build and packed (a change to what a package ships still needs
  * the whole run before it merges). --since <ref> runs only the test files that the changes since <ref> reach (vitest's
- * --changed). --bail stops every stage at the first failure.
+ * --changed). --bail stops every stage at the first failure. --workers <n> caps vitest's workers (READY_WORKERS in the
+ * environment does the same): lanes that gate side by side on one machine set it, or their fork pools swap.
  */
 import * as Array from "effect/Array"
+import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -49,6 +51,13 @@ const only = listed === undefined ? undefined : Array.map(String.split(listed, "
 const fast = hasFlag("--fast")
 const since = flag("--since")
 const bail = hasFlag("--bail")
+/** The cap on vitest's workers, from --workers or READY_WORKERS; none leaves vitest its default. */
+const workers = Config.option(Config.Int("READY_WORKERS")).pipe(
+  Effect.map((env) =>
+    Option.orElse(Option.fromUndefinedOr(flag("--workers")), () => Option.map(env, globalThis.String))
+  ),
+  Effect.orDie
+)
 const bun = process.execPath
 
 /** The stages --fast leaves out: they build every package and check its tarball. */
@@ -185,6 +194,7 @@ const vitest = Effect.fnUntraced(function*(stages: Array.NonEmptyReadonlyArray<V
     ...Array.flatMap(stages, (stage) => Array.flatMap(PROJECTS[stage], (project) => ["--project", project])),
     ...(allowEmpty ? ["--passWithNoTests"] : []),
     ...(since === undefined ? [] : ["--changed", since]),
+    ...Option.match(yield* workers, { onNone: () => [], onSome: (n) => [`--maxWorkers=${n}`] }),
     "--reporter=default",
     "--reporter=json",
     `--outputFile.json=${json}`

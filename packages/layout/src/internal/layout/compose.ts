@@ -149,7 +149,11 @@ const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}, said: Sa
   ...engine,
   meta: { wholeGraph: false, flowOriented: false, obstacleDetour: false, deterministic: true, ...meta },
   capabilities: {
-    honours: new Set(Array.filter(engine.honors, (tag) => !(said.loose ?? []).includes(tag))),
+    // An engine that keeps `Port` sides keeps a port's side: the contract's `PortConstraint`.
+    honours: new Set([
+      ...Array.filter(engine.honors, (tag) => !(said.loose ?? []).includes(tag)),
+      ...(engine.honors.includes("Port") && !(said.loose ?? []).includes("Port") ? ["PortConstraint"] : [])
+    ]),
     interactive: said.interactive ?? false,
     incremental: false,
     deterministic: meta.deterministic ?? true

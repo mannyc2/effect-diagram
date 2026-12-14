@@ -1,4 +1,4 @@
-c4 1052.3x831
+c4 918.3x831
 accent #3764cd #94b7fe
 accentLine #587dce #5b7ec8
 accentTint #eff4fd #1a2438
@@ -10,51 +10,51 @@ text #1a2028 #eceff2
 text2 #535c66 #b5bbc2
 textOnAccent #ffffff #03060d
 title Text 16 37.1 start "effect-diagram mcp, inside" widths=262.6 font=20/600 "Geist ED" fill=text
-boundaries/bin Rect 16 228 1020.3 587 r12 fill=subtle
-boundaries/serve Rect 30 270 974.3 196 r12 fill=muted
-boundaries/needs Rect 30 538 992.3 263 r12 fill=muted
-relations/agent->server Path 210 106 228.3 106 246.7 106 265 106 271.6 106 277 111.4 277 118 277 204.3 277 290.7 277 377 277 379.8 274.8 382 272 382 270.3 382 274.4 382 272.8 382 fill=none stroke=edge strokeWidth=1.5
-relations/agent->server#head0 Path 274.2 385.6 271.8 384.4 269.4 383.2 267 382 269.4 380.8 271.8 379.6 274.2 378.4 274.2 380.8 274.2 383.2 274.2 385.6 z fill=edge
-relations/server->verbs Path 267 382 313.2 382 353.7 382 399.9 382 fill=none stroke=edge strokeWidth=1.5
-relations/server->verbs#head0 Path 398.5 378.4 400.9 379.6 403.3 380.8 405.7 382 403.3 383.2 400.9 384.4 398.5 385.6 398.5 383.2 398.5 380.8 398.5 378.4 z fill=edge
-relations/verbs->refs Path 517.2 452 517.2 581.3 158.5 465 158.5 594.3 fill=none stroke=edge strokeWidth=1.5
-relations/verbs->refs#head0 Path 162.1 592.8 160.9 595.2 159.7 597.6 158.5 600 157.3 597.6 156.1 595.2 154.9 592.8 157.3 592.8 159.7 592.8 162.1 592.8 z fill=edge
-relations/verbs->text Path 517.2 452 517.2 501.4 526.2 544.8 526.2 594.2 fill=none stroke=edge strokeWidth=1.5
-relations/verbs->text#head0 Path 529.8 592.8 528.6 595.2 527.4 597.6 526.2 600 525 597.6 523.8 595.2 522.6 592.8 525 592.8 527.4 592.8 529.8 592.8 z fill=edge
-relations/verbs->png Path 517.2 452 517.2 586.9 893.8 459.3 893.8 594.2 fill=none stroke=edge strokeWidth=1.5
-relations/verbs->png#head0 Path 897.4 592.8 896.2 595.2 895 597.6 893.8 600 892.6 597.6 891.4 595.2 890.2 592.8 892.6 592.8 895 592.8 897.4 592.8 z fill=edge
-relations/verbs->types Path 628.7 382 674.9 382 715.3 382 761.6 382 fill=none stroke=edge strokeWidth=1.5
-relations/verbs->types#head0 Path 760.1 378.4 762.5 379.6 764.9 380.8 767.3 382 764.9 383.2 762.5 384.4 760.1 385.6 760.1 383.2 760.1 380.8 760.1 378.4 z fill=edge
+boundaries/bin Rect 16 228 886.3 587 r12 fill=subtle
+boundaries/serve Rect 30 270 858.3 196 r12 fill=muted
+boundaries/needs Rect 30 538 850.3 263 r12 fill=muted
+relations/agent->server Path 210 106 220.2 106 230.3 106 240.5 106 247.1 106 252.5 111.4 252.5 118 252.5 202 252.5 286 252.5 370 252.5 376.6 247.1 382 240.5 382 231.6 382 228.6 382 219.8 382 fill=none stroke=edge strokeWidth=1.5
+relations/agent->server#head0 Path 221.2 385.6 218.8 384.4 216.4 383.2 214 382 216.4 380.8 218.8 379.6 221.2 378.4 221.2 380.8 221.2 383.2 221.2 385.6 z fill=edge
+relations/server->verbs Path 214 382 260.2 382 300.7 382 346.9 382 fill=none stroke=edge strokeWidth=1.5
+relations/server->verbs#head0 Path 345.5 378.4 347.9 379.6 350.3 380.8 352.7 382 350.3 383.2 347.9 384.4 345.5 385.6 345.5 383.2 345.5 380.8 345.5 378.4 z fill=edge
+relations/verbs->refs Path 464.2 312 464.2 309.3 464.2 306.7 464.2 304 464.2 299.6 460.6 296 456.2 296 380.9 296 305.7 296 230.5 296 223.9 296 218.5 301.4 218.5 308 218.5 405.3 216.7 499.7 216.7 597 fill=none stroke=edge strokeWidth=1.5
+relations/verbs->refs#head0 Path 220.3 595.6 219.1 598 217.9 600.4 216.7 602.8 215.5 600.4 214.3 598 213.1 595.6 215.5 595.6 217.9 595.6 220.3 595.6 z fill=edge
+relations/verbs->text Path 464.2 452 464.2 502.8 500.2 543.5 500.2 594.2 fill=none stroke=edge strokeWidth=1.5
+relations/verbs->text#head0 Path 503.8 592.8 502.6 595.2 501.4 597.6 500.2 600 499 597.6 497.8 595.2 496.6 592.8 499 592.8 501.4 592.8 503.8 592.8 z fill=edge
+relations/verbs->png Path 412.2 452 412.2 565 412.2 678 412.2 791 412.2 797.6 417.5 803 424.2 803 545.7 803 667.3 803 788.8 803 793.2 803 796.8 799.4 796.8 795 796.8 792.3 796.8 795.4 796.8 792.8 fill=none stroke=edge strokeWidth=1.5
+relations/verbs->png#head0 Path 793.2 794.2 794.4 791.8 795.6 789.4 796.8 787 798 789.4 799.2 791.8 800.4 794.2 798 794.2 795.6 794.2 793.2 794.2 z fill=edge
+relations/verbs->types Path 575.7 382 621.9 382 662.3 382 708.6 382 fill=none stroke=edge strokeWidth=1.5
+relations/verbs->types#head0 Path 707.1 378.4 709.5 379.6 711.9 380.8 714.3 382 711.9 383.2 709.5 384.4 707.1 385.6 707.1 383.2 707.1 380.8 707.1 378.4 z fill=edge
 elements/agent Rect 16 56 194 100 r12 fill=accent stroke=accent strokeWidth=1
-elements/server Rect 44 312 223 140 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/verbs Rect 405.7 312 223 140 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/types Rect 767.3 312 223 140 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/server Rect 44 312 170 140 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/verbs Rect 352.7 312 223 140 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/types Rect 714.3 312 160 140 r12 fill=accentTint stroke=accentLine strokeWidth=1
 elements/refs Path 44 618.7 44 593.8 273 593.8 273 618.7 273 668.6 273 718.4 273 768.3 273 793.2 44 793.2 44 768.3 44 718.4 44 668.6 44 618.7 z fill=accentTint stroke=accentLine strokeWidth=1
 elements/refs#1 Path 44 618.7 44 643.6 273 643.6 273 618.7 fill=none stroke=accentLine strokeWidth=1
-elements/text Rect 411.7 600 229 187 r12 fill=accentTint stroke=accentLine strokeWidth=1
-elements/png Rect 779.3 600 229 187 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/text Rect 411.7 600 177 187 r12 fill=accentTint stroke=accentLine strokeWidth=1
+elements/png Rect 727.3 600 139 187 r12 fill=accentTint stroke=accentLine strokeWidth=1
 boundaries/bin#back Rect 22 232 198.5 20 fill=subtle
 boundaries/bin#label Text 24 247 start "bin/effect-diagram.ts on Bun" widths=194.5 font=14/500 "Geist ED" fill=text2
 boundaries/serve#back Rect 36 274 54.9 20 fill=muted
 boundaries/serve#label Text 38 289 start "Serving" widths=50.9 font=14/500 "Geist ED" fill=text2
-boundaries/needs#back Rect 218.5 542 160.3 40 fill=muted
-boundaries/needs#label Text 220.5 557 start "What every verb needs,\nwhich the bin provides" widths=156.3 150.1 font=14/500 leading=20 "Geist ED" fill=text2
+boundaries/needs#back Rect 36 542 160.3 40 fill=muted
+boundaries/needs#label Text 38 557 start "What every verb needs,\nwhich the bin provides" widths=156.3 150.1 font=14/500 leading=20 "Geist ED" fill=text2
 elements/agent#label Text 113 81 middle "«person»\nAgent\nAn MCP host with effect-\ndiagram mcp as a server" widths=59.9 39.1 165.9 159.1 font=14/400 leading=20 "Geist ED" fill=textOnAccent
-elements/server#label Text 155.5 337 middle "«container»\nMCP server\n[Agent.mcpStdio]\nServes guide, check,\ndraw and edit; diff\nand moves on --verbs" widths=76.7 75.8 114.1 132.9 119.5 141.8 font=14/400 leading=20 "Geist ED" fill=text
-elements/verbs#label Text 517.2 347 middle "«container»\nVerbs\n[Agent.Verbs, an RpcGroup]\nTwo Schemas each; problems\nare data, never tool errors" widths=76.7 38.1 180.3 194.2 167.9 font=14/400 leading=20 "Geist ED" fill=text
-elements/types#label Text 878.8 357 middle "«container»\nTypes\n[Diagram.types]\nThe 33 types served" widths=76.7 38.7 103.5 132 font=14/400 leading=20 "Geist ED" fill=text
+elements/server#label Text 129 337 middle "«container»\nMCP server\n[Agent.mcpStdio]\nServes guide, check,\ndraw and edit; diff\nand moves on --verbs" widths=76.7 75.8 114.1 132.9 119.5 141.8 font=14/400 leading=20 "Geist ED" fill=text
+elements/verbs#label Text 464.2 347 middle "«container»\nVerbs\n[Agent.Verbs, an RpcGroup]\nTwo Schemas each; problems\nare data, never tool errors" widths=76.7 38.1 180.3 194.2 167.9 font=14/400 leading=20 "Geist ED" fill=text
+elements/types#label Text 794.3 357 middle "«container»\nTypes\n[Diagram.types]\nThe 33 types served" widths=76.7 38.7 103.5 132 font=14/400 leading=20 "Geist ED" fill=text
 elements/refs#label Text 158.5 680 middle "«container database»\nRefs\n[Agent.refs, in memory]\nDiagrams by ref; past 64,\nthe least recently used goes" widths=140.6 30.1 152.3 163 184.1 font=14/400 leading=20 "Geist ED" fill=text
-elements/text#label Text 526.2 648.5 middle "«container»\nText\n[Text.layerTables,\nlayerFontsBuiltin]\nMeasures words in the\nbuiltin face, embedded" widths=76.7 29.3 114.5 115.9 147.5 148.3 font=14/400 leading=20 "Geist ED" fill=text
-elements/png#label Text 893.8 668.5 middle "«container»\nPNG writer\n[Png.layerWasm]\nresvg in WASM" widths=76.7 71.6 110.7 98.6 font=14/400 leading=20 "Geist ED" fill=text
-relations/agent->server#back Rect 224.7 194 104.6 44 r3 fill=canvas
-relations/agent->server#label Text 277 211 middle "Calls tools\n[MCP on stdio]" widths=68.4 96.6 font=14/400 leading=20 "Geist ED" fill=text
-relations/server->verbs#back Rect 313 370 40.9 24 r3 fill=canvas
-relations/server->verbs#label Text 333.5 387 middle "Runs" widths=32.9 font=14/400 "Geist ED" fill=text
-relations/verbs->refs#back Rect 288.8 511.1 98 24 r3 fill=canvas
-relations/verbs->refs#label Text 337.8 528.1 middle "Puts and gets" widths=90 font=14/400 "Geist ED" fill=text
-relations/verbs->text#back Rect 469.9 511.1 103.6 24 r3 fill=canvas
-relations/verbs->text#label Text 521.7 528.1 middle "Measures with" widths=95.6 font=14/400 "Geist ED" fill=text
-relations/verbs->png#back Rect 644.2 511.1 122.7 24 r3 fill=canvas
-relations/verbs->png#label Text 705.5 528.1 middle "Writes PNGs with" widths=114.7 font=14/400 "Geist ED" fill=text
-relations/verbs->types#back Rect 655.1 360 80.1 44 r3 fill=canvas
-relations/verbs->types#label Text 695.1 377 middle "Reads and\ndraws with" widths=68.3 72.1 font=14/400 leading=20 "Geist ED" fill=text
+elements/text#label Text 500.2 648.5 middle "«container»\nText\n[Text.layerTables,\nlayerFontsBuiltin]\nMeasures words in the\nbuiltin face, embedded" widths=76.7 29.3 114.5 115.9 147.5 148.3 font=14/400 leading=20 "Geist ED" fill=text
+elements/png#label Text 796.8 668.5 middle "«container»\nPNG writer\n[Png.layerWasm]\nresvg in WASM" widths=76.7 71.6 110.7 98.6 font=14/400 leading=20 "Geist ED" fill=text
+relations/agent->server#back Rect 308.8 194 104.6 44 r3 fill=canvas
+relations/agent->server#label Text 361.1 211 middle "Calls tools\n[MCP on stdio]" widths=68.4 96.6 font=14/400 leading=20 "Geist ED" fill=text
+relations/server->verbs#back Rect 260 370 40.9 24 r3 fill=canvas
+relations/server->verbs#label Text 280.5 387 middle "Runs" widths=32.9 font=14/400 "Geist ED" fill=text
+relations/verbs->refs#back Rect 292.3 284 98 24 r3 fill=canvas
+relations/verbs->refs#label Text 341.3 301 middle "Puts and gets" widths=90 font=14/400 "Geist ED" fill=text
+relations/verbs->text#back Rect 430.4 511.1 103.6 24 r3 fill=canvas
+relations/verbs->text#label Text 482.2 528.1 middle "Measures with" widths=95.6 font=14/400 "Geist ED" fill=text
+relations/verbs->png#back Rect 543.2 791 122.7 24 r3 fill=canvas
+relations/verbs->png#label Text 604.5 808 middle "Writes PNGs with" widths=114.7 font=14/400 "Geist ED" fill=text
+relations/verbs->types#back Rect 602.1 360 80.1 44 r3 fill=canvas
+relations/verbs->types#label Text 642.1 377 middle "Reads and\ndraws with" widths=68.3 72.1 font=14/400 leading=20 "Geist ED" fill=text

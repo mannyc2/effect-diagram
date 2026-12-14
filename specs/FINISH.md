@@ -65,14 +65,18 @@ Working rules:
 
 ## Test infrastructure (built in M0)
 
-- **T1 Seeds.** Laws take a list of fixed seeds in the gate, so runs stay reproducible. `bun run laws --soak` runs
-  many random seeds outside the gate (on gpu). A failing seed prints, and once fixed it joins the list as a regression
-  seed.
+- **T1 Seeds.** The gate keeps seed 1, so a run is reproducible. `bun run soak` (`bench/soak.ts`) runs every type's
+  laws over many random seeds outside the gate, on gpu for a long run: `--seeds`, `--from`, `--runs`, `--types`. A
+  failure prints the type, law, seed and replay token; its shrunk model becomes a named regression case in that
+  suite's tests, not a seed in a list. Morph, motion and render laws join the soak as their suites take options.
 - **T2 Planted mutants for every suite.** Generalise `mutants.test.ts`: each law suite exports its mutants (a broken
-  implementation plus the law that must reject it), and the `laws` stage runs them.
-- **T3 Pinned type errors.** Replace `@ts-expect-error <prose>` with `// @expect-error TS2345 <reason>`. A small checker
-  compiles the type-test files and asserts two things: each marked line fails with exactly that code, and no other
-  line fails. tsgo has no JS API, so the checker reads `tsc` output.
+  implementation plus the law that must reject it), and the `laws` stage runs them. A law can only be shown failing
+  where it takes the thing it checks as an argument, so each suite gets its mutants when it is repaired (M1–M5), not
+  all at once in M0. Done in M0: a law that checked no model fails (`run.ts` `check`), with its own test.
+- **T3 Pinned type errors.** Every `@ts-expect-error` names its codes first: `// @ts-expect-error TS2345 <reason>`.
+  The `pinned` stage (`bench/gates/pinned.ts`) compiles copies of the type tests with the directives blanked and fails
+  on a directive with no code, a line that compiles, a different code, or an error under no directive. tsgo has no JS
+  API, so it reads `tsc` output. Done: 63 directives in 11 type tests.
 - **T4 Golden tests.** G1–G6 go in `packages/effect-diagram/test/golden/`; the existing vitest glob and the types stage
   pick them up. Each program lands once it compiles, carrying the hand-worked assertions below.
 - **T5 Honest measures.** Allocation and timing claims read the runtime (heap deltas, buffer identity), never a counter

@@ -204,3 +204,12 @@ describe("each law fails on a planted mutation", () => {
   it.effect("roundTrip: a writer that drops the last edge", () =>
     Testing.roundTrip(DropsLastEdge, Testing.arbitrary(Diagram.make(Model, options))).pipe(Effect.flatMap(fails)))
 })
+
+describe("a law that checks nothing fails", () => {
+  it.effect("given no models and drawing none, drawTotal fails rather than pass", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.drawTotal(Diagram.make(Model, options), { models: [], runs: 0 })
+      yield* fails(result)
+      expect(result.message).toContain("checked nothing")
+    }).pipe(Effect.provide(Testing.fixedText())))
+})

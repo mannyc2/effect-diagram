@@ -79,6 +79,29 @@ describe("Drag session: a floating part", () => {
       ])
     }))
 
+  it.effect("answers where the press lands in a state (`Drag.targetOf`), so a drag let go there lands where it drew", () =>
+    Effect.gen(function*() {
+      const target = lineTarget((state) =>
+        Drag.withFloating(
+          Drag.closest(Array.map([100, 140], (x) =>
+            Drag.state<Line>({ ...state, x }, x === state.x ? undefined : { guess: { x, y: 50 } })))
+        )
+      )
+      const [AT, MOVED] = [{ x: 103, y: 54 }, { ...START, x: 140 }]
+      // The press lands (3, 4) from the from-end in every state: where it was pressed where the line stays, and at
+      // (143, 54) where the line is at 140.
+      const [stays, moves] = yield* Effect.all([
+        Drag.targetOf(target, START, lineAt(START), LINE, AT, START),
+        Drag.targetOf(target, START, lineAt(START), LINE, AT, MOVED)
+      ], { concurrency: 1 })
+      expect([stays, moves]).toEqual([AT, { x: 143, y: 54 }])
+      // Brought there, the drag draws the end where the line at 140 has it, (140, 50), and a drop lands on that line.
+      const s = yield* pressed(target)
+      yield* s.move(sample(moves.x, 1, moves.y))
+      const drawn = yield* endOn(s, (p) => p.pointerSeq >= 1)
+      expect([drawn, yield* s.drop]).toEqual([Option.some({ end: { x: 140, y: 50 }, epoch: 0 }), Option.some(MOVED)])
+    }))
+
   it.effect("keeps it through a chain's switch, the drag going on from the state it switched to", () =>
     Effect.gen(function*() {
       // The line at 100 or 140, chained: the state the line is drawn at is its own, unguessed; the other guessed.

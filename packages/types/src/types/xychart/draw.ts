@@ -277,6 +277,7 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
     }
   }
   return Kernel.done(Chart.finish({
+    env: context,
     type: "xychart",
     width: placed.width,
     height: placed.height,

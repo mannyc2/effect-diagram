@@ -3,6 +3,7 @@
  * into a frame's safe box (the whole scene, without one), its zoom kept within limits, turned about the frame's
  * middle. One map for the scene (`scene.camera`), never one per mark: a group pinned to the viewport stays put. Pure.
  */
+import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Number from "effect/Number"
@@ -66,36 +67,76 @@ const fitOf = (w: number, h: number, c: number, s: number, iw: number, ih: numbe
 /** `p` of the way from one value to the next: the next itself from 1 on. */
 const mixed = (from: number, to: number, p: number) => (p >= 1 ? to : lerp(from, to, p))
 
-/**
- * The scene through a camera `p` of the way from view `a` to view `b` (the box and the turn lerped, `b`'s zoom limits
- * kept) that frames into `into` (the whole scene when none): as big as fits, held from `minZoom` to `maxZoom`, centred
- * and turned about its middle; the scene itself when that moves nothing. Every frame of a move: no view is made.
- */
-export const shoot = (scene: Scene.Scene, a: View, b: View, p: number, into: Box | undefined): Scene.Scene => {
-  const x = mixed(a.box.x, b.box.x, p)
-  const y = mixed(a.box.y, b.box.y, p)
-  const w = mixed(a.box.width, b.box.width, p)
-  const h = mixed(a.box.height, b.box.height, p)
-  const rotate = mixed(a.rotate, b.rotate, p)
+/** How a camera flies from one view to the next when it does not mix the boxes: `Camera.interpolate`'s path. */
+export interface Flight {
+  readonly mode: NonNullable<Camera.InterpolateOptions["mode"]>
+  readonly rho?: number | undefined
+}
+
+/** Where a camera looks, how far it zooms and turns: a box's middle, its fit into `iw` by `ih`, within `b`'s limits. */
+const aimOf = (box: Box, rotate: number, iw: number, ih: number, b: View) => {
   const r = (rotate * Math.PI) / 180
-  const c = rotate === 0 ? 1 : Math.cos(r)
-  const s = rotate === 0 ? 0 : Math.sin(r)
+  const fits = rotate === 0
+    ? fitOf(box.width, box.height, 1, 0, iw, ih)
+    : fitOf(box.width, box.height, Math.cos(r), Math.sin(r), iw, ih)
+  return {
+    x: box.x + box.width / 2,
+    y: box.y + box.height / 2,
+    zoom: Number.clamp(fits, { minimum: b.minZoom, maximum: b.maxZoom }),
+    rotate
+  }
+}
+
+/**
+ * The scene through a camera `p` of the way from view `a` to view `b` that frames into `into` (the whole scene when
+ * none): as big as fits, held from `b`'s `minZoom` to `maxZoom`, centred and turned about its middle; the scene itself
+ * when that moves nothing. The box and the turn are lerped unless a `flight` is given: then the camera flies from one
+ * aim to the other along `Camera.interpolate`'s path (van Wijk and Nuij's, zooming out to pan, or the zoom's log
+ * moving evenly), planned for the frame's width. Every frame of a move: no view is made.
+ */
+export const shoot = (
+  scene: Scene.Scene,
+  a: View,
+  b: View,
+  p: number,
+  into: Box | undefined,
+  flight?: Flight
+): Scene.Scene => {
   const iw = into === undefined ? scene.width : into.width
   const ih = into === undefined ? scene.height : into.height
-  const fits = fitOf(w, h, c, s, iw, ih)
-  const k = Number.clamp(fits, { minimum: b.minZoom, maximum: b.maxZoom })
+  const lerped = () =>
+    aimOf(
+      {
+        x: mixed(a.box.x, b.box.x, p),
+        y: mixed(a.box.y, b.box.y, p),
+        width: mixed(a.box.width, b.box.width, p),
+        height: mixed(a.box.height, b.box.height, p)
+      },
+      mixed(a.rotate, b.rotate, p),
+      iw,
+      ih,
+      b
+    )
+  const flown = (f: Flight) => {
+    const [from, to] = [aimOf(a.box, a.rotate, iw, ih, b), aimOf(b.box, b.rotate, iw, ih, b)]
+    return from.zoom > 0 && to.zoom > 0
+      ? Camera.interpolate(Camera.make(from), Camera.make(to), p, { mode: f.mode, rho: f.rho, span: iw })
+      : lerped()
+  }
+  const aim = flight !== undefined && p > 0 && p < 1 ? flown(flight) : lerped()
+  const [k, rotate, cx, cy] = [aim.zoom, aim.rotate, aim.x, aim.y]
   if (!globalThis.Number.isFinite(k) || k <= 0) return scene
   const t = scene.camera ?? ID
   const ox = (into === undefined ? 0 : into.x) + iw / 2
   const oy = (into === undefined ? 0 : into.y) + ih / 2
   if (rotate === 0) {
-    const e = ox - k * (x + w / 2)
-    const f = oy - k * (y + h / 2)
+    const e = ox - k * cx
+    const f = oy - k * cy
     if (k === 1 && e === 0 && f === 0) return scene
     return { ...scene, camera: [k * t[0], k * t[1], k * t[2], k * t[3], k * t[4] + e, k * t[5] + f] }
   }
-  const cx = x + w / 2
-  const cy = y + h / 2
+  const r = (rotate * Math.PI) / 180
+  const [c, s] = [Math.cos(r), Math.sin(r)]
   const turned: Matrix = [k * c, k * s, -k * s, k * c, ox - k * (c * cx - s * cy), oy - k * (s * cx + c * cy)]
   return { ...scene, camera: after(turned, t) }
 }

@@ -251,6 +251,40 @@ describe("Motion", () => {
       expect(Motion.reduced(tl).at(1).camera).toEqual(close.camera)
     }))
 
+  it("a camera with a mode flies Camera.interpolate's path: van Wijk–Nuij zooms out to pan, and lands where a mix does", () => {
+    const square = (id: string, x: number): Scene.Mark => ({
+      _tag: "Rect",
+      id,
+      role: "node",
+      x,
+      y: 80,
+      width: 40,
+      height: 40
+    })
+    const wide = Scene.overlay(Scene.empty(2000, 200), [square("a", 20), square("b", 1940)])
+    const flight = (mode?: "van-wijk-nuij" | "log-zoom") =>
+      Motion.gen(function*() {
+        yield Motion.show(wide)
+        yield Motion.camera({ focus: "a", duration: 100 })
+        yield Motion.camera({ focus: "b", duration: 1000, curve: "linear", ...(mode === undefined ? {} : { mode }) })
+      })
+    const zoom = (t: Motion.Timeline, ms: number) => t.sample(ms).camera?.[0] ?? 1
+    const [mixedT, flownT, logT] = [flight(), flight("van-wijk-nuij"), flight("log-zoom")]
+    // The ends are the same views; a flight between two equal zooms zooms out midway, a mix and a log-zoom do not.
+    expect(zoom(flownT, 100)).toBeCloseTo(zoom(mixedT, 100), 9)
+    expect(flownT.sample(1100).camera).toEqual(mixedT.sample(1100).camera)
+    expect(zoom(flownT, 600)).toBeLessThan(zoom(flownT, 100) / 2)
+    expect(zoom(mixedT, 600)).toBeCloseTo(zoom(mixedT, 100), 9)
+    expect(zoom(logT, 600)).toBeCloseTo(zoom(mixedT, 100), 9)
+    // ρ says how far it zooms out: a smaller one, less.
+    const low = Motion.gen(function*() {
+      yield Motion.show(wide)
+      yield Motion.camera({ focus: "a", duration: 100 })
+      yield Motion.camera({ focus: "b", duration: 1000, curve: "linear", mode: "van-wijk-nuij", rho: 0.5 })
+    })
+    expect(zoom(low, 600)).toBeGreaterThan(zoom(flownT, 600))
+  })
+
   it.effect("a mark goes along named points at even speed and stays where it arrived", () =>
     Effect.gen(function*() {
       const { wide } = yield* charts

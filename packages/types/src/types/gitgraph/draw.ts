@@ -231,7 +231,9 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   })
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return Kernel.done(K.finish("gitGraph", context, size, [...behind, ...marks], model, desc, problems))
+  return Kernel.done(
+    K.finish("gitGraph", context, size, [...behind, ...marks], model, desc, problems, K.boxesOf(solved, margin, top))
+  )
 }
 
 /** Alt text: the title, the counts, the branches, the merges. */

@@ -8,6 +8,7 @@
  */
 import type * as Frames from "@effect-diagram/render/Frames"
 import * as VideoModule from "@effect-diagram/render/Video"
+import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
@@ -191,8 +192,8 @@ const encode = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   if (Result.isFailure(wrote)) return yield* Effect.fail(wrote.failure)
 }, Effect.scoped)
 
-/** A rate as ffmpeg reads it (`30`, `30000/1001`) as `Frames.Fps`. */
-const fpsOf = (rate: string): Frames.Fps => {
+/** A rate as ffmpeg reads it (`30`, `30000/1001`) as `Units.Fps`. */
+const fpsOf = (rate: string): Units.Fps => {
   const [num, den] = Array.map(String.split(rate, "/"), (n) => globalThis.Number(n))
   return den === undefined ? (num ?? 0) : [num ?? 0, den]
 }

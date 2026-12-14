@@ -8,18 +8,18 @@ MUST, MUST NOT, SHOULD, and MAY follow RFC 2119. Every rule pairs with its enfor
 `*.type.test.ts`, or pre-phase review). Companion end-to-end call-site tests live in
 [specs/08-golden-programs.md](../specs/08-golden-programs.md).
 
-| Rule   | In short                                                                                                                | Held by                                                                |
-| ------ | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| API-01 | Six-section module anatomy, strict export budget, zero undocumented public exports                                      | `bench/gates/api.ts` (zero `// (undocumented)`), Module Curation Sheet |
-| API-02 | Three progressive-disclosure tiers; Tier-3 internals never leak into Tier-1 hovers                                      | Golden Programs (`specs/08`), `effect-diagram/Layers` presets          |
-| API-03 | Primary payload positional, styling/config trailing `options?`, named geometric dims                                    | Module Curation Sheet, review                                          |
-| API-04 | One canonical verb vocabulary (`with*`, `on*`, `layer*`, `plan*`, `to*`/`from*`); no dual/constructor return collisions | `specs/01` naming table, `Dual.test.ts`, review                        |
-| API-05 | Predicate-based `dual(isSubject, ...)` on every subject-first function; own-field `TypeId`                              | `Dual.test.ts`, `EffectLaws`, `*.type.test.ts`                         |
-| API-06 | Uniform `Effect<A, E, R>`, `Option`, `Duration.Input`, `Newtype` units, service accessors                               | `EffectLaws`, `ContextLaws`, `*.type.test.ts`                          |
-| API-07 | Ergonomic boundary API paired with predictable `PAT-04` kernel twins                                                    | `bench/measure.ts`, `MotionLaws`, `MorphLaws`                          |
-| API-08 | Zero manual type parameters on happy paths; `*.type.test.ts` + Bad-Usage Matrix before code                             | Vitest `expectTypeOf` / `@ts-expect-error` suites under `test/types/`  |
-| API-09 | Curated 3-tier umbrella export map (Core Barrel vs. Deep Subpaths vs. blocked internals)                                | `bench/gates/api.ts`, `layers.test.ts`, `bench/gates/packed.ts`        |
-| API-10 | Pre-phase Module Curation Sheet (`etc/*.api.md` Keep/Cut/Move diff) + 4-lens review                                     | SDD Specify stage gate before any Red/Green phase code lands           |
+| Rule   | In short                                                                                                                | Held by                                                                 |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| API-01 | Six-section module anatomy, strict export budget, zero undocumented public exports                                      | Module Curation Sheet, review (`bun run api` marks `// (undocumented)`) |
+| API-02 | Three progressive-disclosure tiers; Tier-3 internals never leak into Tier-1 hovers                                      | Golden Programs (`specs/08`), `effect-diagram/Layers` presets           |
+| API-03 | Primary payload positional, styling/config trailing `options?`, named geometric dims                                    | Module Curation Sheet, review                                           |
+| API-04 | One canonical verb vocabulary (`with*`, `on*`, `layer*`, `plan*`, `to*`/`from*`); no dual/constructor return collisions | `specs/01` naming table, `Dual.test.ts`, review                         |
+| API-05 | Predicate-based `dual(isSubject, ...)` on every subject-first function; own-field `TypeId`                              | `Dual.test.ts`, `EffectLaws`, `*.type.test.ts`                          |
+| API-06 | Uniform `Effect<A, E, R>`, `Option`, `Duration.Input`, `Newtype` units, service accessors                               | `EffectLaws`, `ContextLaws`, `*.type.test.ts`                           |
+| API-07 | Ergonomic boundary API paired with predictable `PAT-04` kernel twins                                                    | `bench/measure.ts`, `MotionLaws`, `MorphLaws`                           |
+| API-08 | Zero manual type parameters on happy paths; `*.type.test.ts` + Bad-Usage Matrix before code                             | Vitest `expectTypeOf` / `@ts-expect-error` suites under `test/types/`   |
+| API-09 | Curated 3-tier umbrella export map (Core Barrel vs. Deep Subpaths vs. blocked internals)                                | `layers.test.ts`, `bench/gates/packed.ts`, review (`bun run api`)       |
+| API-10 | Pre-phase Module Curation Sheet (`bun run api` report Keep/Cut/Move diff) + 4-lens review                               | SDD Specify stage gate before any Red/Green phase code lands            |
 
 ---
 
@@ -46,8 +46,8 @@ sections (omitting sections that do not apply), so learning one module teaches a
   1. Appearing in a Golden Program ([specs/08-golden-programs.md](../specs/08-golden-programs.md)),
   2. Serving as a documented Tier-3 provider/extender seam (`PAT-19`/`PAT-20`) or `PAT-04` kernel twin, or
   3. Being a standard Effect companion (`TypeId`, `is*`, `Schema`, `Error`, `layer*`).
-- Every public export and interface property MUST carry a concise TSDoc comment. `bench/gates/api.ts` MUST fail if
-  API Extractor emits `// (undocumented)` on any new or migrated module.
+- Every public export and interface property MUST carry a concise TSDoc comment. No gate holds this (the API report
+  gate never did, and it is gone): `bun run api` marks each undocumented export `// (undocumented)` for review.
 - Convenience aliases that provide "two ways to do the same thing" (e.g., `lerp` beside `Signal.number` / `Morph.between`,
   or `Scene.frame` beside `Scene.boundsOf`) MUST be deleted rather than kept as legacy shims.
 
@@ -340,7 +340,7 @@ are filled in with zero `...` ellipses:
 - What is the ONE abstraction and its algebra?
 - What does it deliberately leave to lower/higher layers?
 
-## 2. Diff Audit Against Current `packages/<pkg>/etc/<pkg>.api.md`
+## 2. Diff Audit Against the Current Report (`bun run api`: `bench/runs/api/<pkg>.api.md`)
 
 | Current Export | Disposition (`Keep` / `Rename` / `Move` / `Internalize` / `Delete`) | Replacement / Rationale |
 | -------------- | ------------------------------------------------------------------- | ----------------------- |

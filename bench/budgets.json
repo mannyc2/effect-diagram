@@ -568,5 +568,281 @@
       "kind": "measured",
       "from": "step 14, first measured at fa7c8ebf on the shared Mac at load 7 to 17, each frame timed three times and its least kept, each figure the least of 5 passes: median 0.0159 / 0.0159 / 0.0161 ms and p95 0.0227 / 0.0229 / 0.0228 ms in three runs alone, over 11,407 frames of 17 tours (./node_modules/.bin/vitest run --project docs apps/docs/test/cost.test.ts); 0.0196 and 0.0380 ms with the effect-diagram, bench and docs projects running beside it, as in `bun run ready`; in release.ts's `character` stage (bun, step 15, lane docs-weight on rewrite e9d0c7a4) at load 12: median 0.0158 ms and p95 0.0200 ms over 12,650 frames of 18 tours (`bun bench/release.ts --only character`), so the quiet figures stand"
     }
+  },
+  "kits": {
+    "note": "Spec 05 §2.3's kit gates, read by bench/kits.ts --check (node --expose-gc, one fixture per type from fixtures/types.json). `alloc`: the mean bytes one Diagram.draw (`draw`) and one Diagram.toVisual compiled by Visual.compile (`visual`) allocate per family, measured on v1 (b268621a, node 24, 2026-12-13); a family passes at `ratio` times it. `v1`: the same per type. `share`: per type, the floor on the share of marks Diagram.toVisual places by declared relations or a layout solver (Visual.audit): v1 drew every type as one opaque scene leaf, so v1's share is 0 for every type; each floor is then the share v2 measured, and only rises. `k`: smallEditSmallMoveLaw's bound per kit, the normalized mean displacement of untouched nodes when one node is added or removed.",
+    "ratio": 1.5,
+    "alloc": {
+      "graph": {
+        "draw": 836206,
+        "visual": 845154
+      },
+      "order": {
+        "draw": 436452,
+        "visual": 462582
+      },
+      "chart": {
+        "draw": 595795,
+        "visual": 617554
+      },
+      "tree": {
+        "draw": 245103,
+        "visual": 267840
+      },
+      "draw": {
+        "draw": 552410,
+        "visual": 561714
+      }
+    },
+    "v1": {
+      "agentflow": {
+        "draw": 992139,
+        "visual": 916254
+      },
+      "architecture": {
+        "draw": 951270,
+        "visual": 892874
+      },
+      "block": {
+        "draw": 447801,
+        "visual": 467568
+      },
+      "c4": {
+        "draw": 916258,
+        "visual": 919557
+      },
+      "class": {
+        "draw": 878412,
+        "visual": 916157
+      },
+      "cynefin": {
+        "draw": 520100,
+        "visual": 553857
+      },
+      "er": {
+        "draw": 896452,
+        "visual": 928613
+      },
+      "eventmodeling": {
+        "draw": 486084,
+        "visual": 507533
+      },
+      "flowchart": {
+        "draw": 2005562,
+        "visual": 2028051
+      },
+      "gantt": {
+        "draw": 523555,
+        "visual": 502556
+      },
+      "gitGraph": {
+        "draw": 405074,
+        "visual": 443422
+      },
+      "info": {
+        "draw": 46042,
+        "visual": 60824
+      },
+      "ishikawa": {
+        "draw": 479136,
+        "visual": 518124
+      },
+      "journey": {
+        "draw": 271146,
+        "visual": 296966
+      },
+      "kanban": {
+        "draw": 415765,
+        "visual": 452736
+      },
+      "mindmap": {
+        "draw": 1021151,
+        "visual": 1039253
+      },
+      "packet": {
+        "draw": 622180,
+        "visual": 663053
+      },
+      "pie": {
+        "draw": 340019,
+        "visual": 364304
+      },
+      "quadrantChart": {
+        "draw": 639552,
+        "visual": 661828
+      },
+      "radar": {
+        "draw": 267413,
+        "visual": 299759
+      },
+      "railroad": {
+        "draw": 729967,
+        "visual": 783404
+      },
+      "requirement": {
+        "draw": 512275,
+        "visual": 538352
+      },
+      "sankey": {
+        "draw": 586868,
+        "visual": 579810
+      },
+      "sequence": {
+        "draw": 484161,
+        "visual": 528963
+      },
+      "state": {
+        "draw": 590334,
+        "visual": 581747
+      },
+      "swimlane": {
+        "draw": 593924,
+        "visual": 582867
+      },
+      "timeline": {
+        "draw": 469381,
+        "visual": 505895
+      },
+      "treeView": {
+        "draw": 271363,
+        "visual": 295367
+      },
+      "treemap": {
+        "draw": 245103,
+        "visual": 267840
+      },
+      "usecase": {
+        "draw": 908522,
+        "visual": 945088
+      },
+      "venn": {
+        "draw": 1367938,
+        "visual": 1394543
+      },
+      "wardley": {
+        "draw": 802250,
+        "visual": 726278
+      },
+      "xychart": {
+        "draw": 372982,
+        "visual": 405083
+      }
+    },
+    "share": {
+      "agentflow": 1.0,
+      "architecture": 1.0,
+      "block": 1.0,
+      "c4": 0.96,
+      "class": 1.0,
+      "cynefin": 0.0,
+      "er": 1.0,
+      "eventmodeling": 0.0,
+      "flowchart": 1.0,
+      "gantt": 0.0,
+      "gitGraph": 0.0,
+      "info": 0.0,
+      "ishikawa": 0.0,
+      "journey": 0.0,
+      "kanban": 0.0,
+      "mindmap": 1.0,
+      "packet": 0.0,
+      "pie": 0.0,
+      "quadrantChart": 0.0,
+      "radar": 0.0,
+      "railroad": 0.0,
+      "requirement": 1.0,
+      "sankey": 0.0,
+      "sequence": 0.0,
+      "state": 0.95,
+      "swimlane": 1.0,
+      "timeline": 0.0,
+      "treeView": 1.0,
+      "treemap": 0.0,
+      "usecase": 1.0,
+      "venn": 0.0,
+      "wardley": 0.0,
+      "xychart": 0.0
+    },
+    "families": {
+      "graph": [
+        "agentflow",
+        "architecture",
+        "block",
+        "c4",
+        "class",
+        "er",
+        "flowchart",
+        "requirement",
+        "state",
+        "usecase",
+        "mindmap",
+        "ishikawa",
+        "treeView"
+      ],
+      "order": [
+        "eventmodeling",
+        "gantt",
+        "gitGraph",
+        "journey",
+        "kanban",
+        "sequence",
+        "timeline"
+      ],
+      "chart": [
+        "pie",
+        "quadrantChart",
+        "radar",
+        "sankey",
+        "venn",
+        "xychart"
+      ],
+      "tree": [
+        "treemap"
+      ],
+      "draw": [
+        "cynefin",
+        "info",
+        "packet",
+        "railroad",
+        "swimlane",
+        "wardley"
+      ]
+    },
+    "k": {
+      "graph": 0.45,
+      "order": 0.3,
+      "chart": 0.35,
+      "tree": 0.18,
+      "draw": 0.05
+    },
+    "kMeasured": {
+      "note": "Each type's guide example, one node removed and one added (DiagramLaws.nodeEdits), drawn from the first drawing; the largest per kit, before the headroom k adds (2026-12-13, b268621a + kits-a). Types with no top-level node list in their example (cynefin, gantt, gitGraph, info, journey, kanban, pie, quadrantChart, radar, railroad, requirement, timeline, xychart) have no edit yet.",
+      "graph": {
+        "c4": 0.4221,
+        "architecture": 0.3523,
+        "usecase": 0.1938,
+        "mindmap": 0.1419,
+        "ishikawa": 0.121,
+        "class": 0.1115,
+        "agentflow": 0.0806,
+        "state": 0.0518
+      },
+      "order": {
+        "eventmodeling": 0.2846,
+        "sequence": 0.0216
+      },
+      "chart": {
+        "venn": 0.3204,
+        "sankey": 0.0152
+      },
+      "tree": {
+        "treemap": 0.1702
+      },
+      "draw": {
+        "packet": 0,
+        "swimlane": 0,
+        "wardley": 0
+      }
+    }
   }
 }

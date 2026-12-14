@@ -13,6 +13,7 @@
  */
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Duration from "effect/Duration"
@@ -28,7 +29,6 @@ import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos } from "./
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
 import type { Timeline, Transition } from "./motionTypes.ts"
 import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
-import type { Fps } from "./signal.ts"
 import type { Point } from "./stageTypes.ts"
 import { matrix } from "./view.ts"
 import type { View } from "./viewTypes.ts"
@@ -238,12 +238,12 @@ export const isFilm = (u: unknown): u is Film<unknown> => Predicate.hasProperty(
 
 /** How a film is played as scenes: at a rate of its own or the film's, and paced on the `Clock` or not. */
 export interface PlayOptions {
-  readonly fps?: Fps | undefined
+  readonly fps?: Units.Fps | undefined
   readonly paced?: boolean | undefined
 }
 
 /** The rate a film is played at: `fps` as the nearest ratio when it is a rate, else the film's own. */
-const playRate = <R>(film: Film<R>, fps: Fps | undefined): Rational.Rational =>
+const playRate = <R>(film: Film<R>, fps: Units.Fps | undefined): Rational.Rational =>
   fps === undefined
     ? film.rate
     : Predicate.isNumber(fps)

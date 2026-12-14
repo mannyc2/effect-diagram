@@ -209,7 +209,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       const { at } = yield* folder("cli-render-")
       const drawn = yield* Agent.draw({ diagram: FLOW, as: "scene" })
       if (drawn._tag !== "Scene") return expect.fail("no scene")
-      const seekable: Frames.Seekable = { duration: 400, at: () => drawn.scene }
+      const seekable: Frames.Seekable = { durationMs: 400, sample: () => drawn.scene }
       const anim = yield* imports.add(at("anim.ts"), () => Promise.resolve({ default: seekable }))
       const filmed = yield* run("render", anim, ...SMALL)
       expect(filmed.exit._tag).toBe("Success")
@@ -218,7 +218,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       expect((yield* fs.readDirectory(at("anim-frames"))).length).toBe(answered.frames)
       const plain = yield* imports.add(at("plain.ts"), () => Promise.resolve({ default: { duration: 400 } }))
       expect((yield* run("render", plain, ...SMALL)).said).toEqual([
-        `effect-diagram: ${plain}: its default export is no Frames.Seekable: a duration in ms, and at(time), the scene then`
+        `effect-diagram: ${plain}: its default export is no Frames.Seekable: a length in ms (durationMs), and sample(ms), the scene then`
       ])
       const throws = yield* imports.add(at("throws.ts"), () => Promise.reject(new Error("Cannot find module 'x'")))
       expect((yield* run("render", throws, ...SMALL)).said).toEqual([

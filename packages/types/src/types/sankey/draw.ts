@@ -340,6 +340,7 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   const head = title === undefined ? 0 : title.box.height + 3 * g
   const painted = paintSankey(ctx, built, [margin - built.minX, margin + head - built.minY], title?.mark)
   return Kernel.done(Chart.finish({
+    env: context,
     type: "sankey",
     width: Math.max(built.maxX - built.minX + 2 * margin, title === undefined ? 0 : title.box.width + 2 * margin),
     height: built.maxY - built.minY + head + 2 * margin,

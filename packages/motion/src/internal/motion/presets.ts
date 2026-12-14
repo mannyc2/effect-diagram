@@ -239,6 +239,8 @@ export const keyframes = (
     const span = b.at - a.at
     const p = span > 0 ? b.ease(clamp01((x - a.at) / span)) : 1
     const m = (k: "x" | "y" | "sx" | "sy" | "rotate" | "kx" | "ky") => lerp(a[k], b[k], p)
+    // No origin is no key: the scene's Schema reads a key that is there, so a frame still goes through it.
+    const origin = b.origin ?? a.origin
     return {
       pose: {
         x: m("x"),
@@ -246,7 +248,7 @@ export const keyframes = (
         scale: [m("sx"), m("sy")],
         rotate: m("rotate"),
         skew: [m("kx"), m("ky")],
-        origin: b.origin ?? a.origin
+        ...(origin !== undefined && { origin })
       },
       opacity: clamp01(lerp(a.opacity, b.opacity, clamp01(p))),
       blur: Math.max(0, lerp(a.blur, b.blur, p)),

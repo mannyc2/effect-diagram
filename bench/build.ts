@@ -7,7 +7,7 @@
  *
  * A name is a package's, or its folder's. Packages build in dependency order, since each compiles against the
  * declarations of those it imports, and a named package's dependencies in the workspace that have no dist/ yet build
- * first.
+ * first. The packages of one level of that order, which import only packages of the levels before it, build at once.
  */
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
@@ -68,6 +68,29 @@ const buildOne = Effect.fnUntraced(function*(pkg: Package) {
   yield* Console.log(`${pkg.name}: dist built (${count} files, ${Number.sumAll(rewritten)} declarations rewritten)`)
 })
 
+/** How many packages of a level build at once: each tsc builds on several threads of its own. */
+const BUILDS_AT_ONCE = 4
+
+/**
+ * The packages in levels: a package's level is one past the highest level of the packages among them it depends on, so
+ * a level's packages depend only on the levels before it and build side by side.
+ */
+const levelsOf = (pkgs: ReadonlyArray<Package>): ReadonlyArray<ReadonlyArray<Package>> => {
+  const level = new Map<string, number>()
+  const of = (pkg: Package): number => {
+    const known = level.get(pkg.name)
+    if (known !== undefined) return known
+    const own = Array.reduce(dependenciesOf(pkg, pkgs), 0, (most, dep) => Math.max(most, of(dep) + 1))
+    level.set(pkg.name, own)
+    return own
+  }
+  const depth = Array.map(pkgs, of)
+  return Array.makeBy(
+    Array.reduce(depth, 0, (most, d) => Math.max(most, d + 1)),
+    (at) => Array.filter(pkgs, (_, i) => depth[i] === at)
+  )
+}
+
 /** Whether a package is the one a command-line name means: its own name, or its folder's. */
 const isNamed = (pkg: Package, name: string): boolean =>
   pkg.name === name || String.endsWith(pkg.dir, `/packages/${name}`)
@@ -94,5 +117,7 @@ Host.main(Effect.gen(function*() {
     { concurrency: 1 }
   )
   const wanted = Array.filter(buildable, (pkg) => Array.some([...unbuilt, ...chosen], (p) => p.name === pkg.name))
-  yield* Effect.forEach(wanted, buildOne, { concurrency: 1, discard: true })
+  for (const level of levelsOf(wanted)) {
+    yield* Effect.forEach(level, buildOne, { concurrency: BUILDS_AT_ONCE, discard: true })
+  }
 }))

@@ -374,7 +374,7 @@ called once per element calls the data-first form (PAT-04's first trap).
 **Held by:** `Dual.test.ts` (each dual's two forms agree, with and without its optional arguments), the laws
 `EffectLaws.pipeableAndDualParityLaw` (subject first, piped and `pipe` agree) and `EffectLaws.typeIdGuardLaw` (brands
 survive a spread, `Scene.modify`, a repaint and the Schema's round trip; no guard takes `{ marks: [] }`, `{ at }` or
-`{ _tag: "Fixed" }`), and the API report (`etc/effect-diagram.api.md`); review.
+`{ _tag: "Fixed" }`), and review (`bun run api` writes the API report).
 
 ## PAT-09: Tests run their Effects through `@effect/vitest`
 

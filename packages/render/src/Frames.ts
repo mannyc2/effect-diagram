@@ -1,11 +1,12 @@
 /**
- * The frames of a video: a seekable timeline (`Motion.timeline`'s, or anything with a `duration` and an `at`) drawn
+ * The frames of a video: a seekable timeline (a `Motion` timeline or a `Transition` as it is, or anything with a
+ * `durationMs` and a `sample`) drawn
  * at a fixed rate through a `Png.Rasterizer` session, each frame raw RGBA (for `ffmpeg -f rawvideo -pix_fmt rgba`)
- * or PNG, in order. Frame `i` is tick `i` at the rate (`Fps`: a whole number, or a ratio such as `[30000, 1001]`),
+ * or PNG, in order. Frame `i` is tick `i` at the rate (`Units.Fps`: a whole number, or a ratio such as `[30000, 1001]`),
  * at `i × 1000 × den / num` ms, worked out from the tick each time, so no error builds up; the last is the end
  * itself, as `Motion.frames` plays them. A seekable that counts frames itself (`atFrame`) is asked by tick.
  *
- * Before the first frame, what every frame needs is known once (`Manifest`), for what the session takes once:
+ * Before the first frame, what every frame needs is known once (`Scene.Manifest`), for what the session takes once:
  * - Pictures: each address read once through `Assets`, and scaled down once to the most pixels any frame draws it at,
  *   its camera's zoom included (with a quarter to spare), in halves so that a photograph keeps its detail; the session
  *   holds their bytes, and no frame carries a picture as text.
@@ -43,67 +44,55 @@
  * @since 1.0.0
  */
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Text from "@effect-diagram/text/Text"
+import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import { dual } from "effect/Function"
 import * as Metric from "effect/Metric"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as Assets from "./Assets.ts"
 import { sizeOf } from "./internal/render/assets.ts"
 import { bakeFixedStrokes } from "./internal/render/bake.ts"
-import { facesOf, fontKey, fontsInto } from "./internal/render/faces.ts"
+import { facesOf, fontKey } from "./internal/render/faces.ts"
 import * as Layers from "./internal/render/layers.ts"
 import { stored } from "./internal/render/png.ts"
 import { pictureAt } from "./internal/render/resvg.ts"
-import { effectsOf, noiseTile } from "./internal/scene/svgDefs.ts"
+import { noiseTile } from "./internal/scene/svgDefs.ts"
 import * as Png from "./Png.ts"
 import * as Svg from "./Svg.ts"
 
-/** Frames a second: a whole number (30), or a ratio of two whole numbers (`[30000, 1001]` for 29.97). */
-export type Fps = number | readonly [number, number]
-
 /**
- * What every frame of a seekable needs, known before the first is drawn: the faces its text names, each picture's
- * address with the most CSS px across and down any frame draws its box at (through every map, the camera's zoom
- * included), and each grain's size and seed. `dynamic` says frames may name what it does not, so the frames are read
- * through first.
- */
-export interface Manifest {
-  readonly fonts: ReadonlyArray<Text.Font>
-  readonly images: ReadonlyMap<string, Scene.Size>
-  readonly grains: ReadonlyArray<readonly [size: number, seed: number]>
-  readonly dynamic?: boolean | undefined
-}
-
-/**
- * What can be filmed: a length in ms, perhaps a fixed frame, and the scene at any time in it; perhaps the scene at a
- * tick of a rate (`atFrame`, asked instead of `at`), and what every frame needs (`manifest`, so no frame is read
- * before it is drawn).
+ * What can be filmed: a length in ms (`durationMs`), perhaps a fixed viewport, and the scene at any ms in it
+ * (`sample`); perhaps the scene at a tick of a rate (`atFrame`, asked instead of `sample`), and what every frame needs
+ * (`manifest`, so no frame is read before it is drawn). A `Motion` timeline and a `Transition` are seekables as they
+ * are.
  */
 export interface Seekable {
-  readonly duration: number
-  readonly frame?: Viewport.Viewport | undefined
-  readonly at: (time: number) => Scene.Scene
+  readonly durationMs: number
+  readonly viewport?: Viewport.Viewport | undefined
+  readonly sample: (ms: number) => Scene.Scene
   /** The scene at a frame of a rate: `frame` is a whole tick, 0 the first. */
-  readonly atFrame?: ((frame: number, fps: Fps) => Scene.Scene) | undefined
-  readonly manifest?: (() => Manifest) | undefined
+  readonly atFrame?: ((frame: number, fps: Units.Fps) => Scene.Scene) | undefined
+  readonly manifest?: (() => Scene.Manifest) | undefined
 }
 
 /**
- * Whether a value is something to film: a length in ms (`duration`) and the scene at a time (`at`). Total: any value
- * may be asked; options never hold a seek.
+ * Whether a value is something to film: a length in ms (`durationMs`) and the scene at an ms (`sample`). Total: any
+ * value may be asked; options never hold a seek.
  */
 export const isSeekable = (u: unknown): u is Seekable =>
-  Predicate.hasProperty(u, "at") && Predicate.isFunction(u.at) && Predicate.hasProperty(u, "duration") &&
-  Predicate.isNumber(u.duration)
+  Predicate.hasProperty(u, "sample") && Predicate.isFunction(u.sample) && Predicate.hasProperty(u, "durationMs") &&
+  Predicate.isNumber(u.durationMs)
 
 export interface Options {
   /** Frames a second (30): a whole number, or a ratio (`[30000, 1001]`). */
-  readonly fps?: Fps | undefined
+  readonly fps?: Units.Fps | undefined
   /** Device pixels per CSS pixel (1): a 1080 by 1920 frame at 1 is 1080 by 1920 pixels. */
   readonly scale?: number | undefined
   /** Raw pixels (`"rgba"`, the default: 4 bytes a pixel, row by row, straight alpha) or PNG. */
@@ -159,82 +148,28 @@ export const metrics = {
 
 const DEFAULT_FPS = 30
 
-/** A rate as a ratio of whole numbers: as given when it is one, else the default. */
-const rateOf = (fps: Fps | undefined): readonly [number, number] => {
-  const [num, den] = typeof fps === "number" ? [fps, 1] : fps ?? [DEFAULT_FPS, 1]
-  return Number.isFinite(num) && Number.isFinite(den) && num > 0 && den > 0 ? [num, den] : [DEFAULT_FPS, 1]
-}
+/** A rate as given when it is one, else the default (30). */
+const rateOf = (fps: Units.Fps | undefined): Units.Fps =>
+  fps === undefined ? DEFAULT_FPS : Option.getOrElse(Units.fpsRatio(fps), () => [DEFAULT_FPS, 1] as const)
 
-/** The time of tick `i` at a rate, in ms: worked out from the tick, so no error builds up from frame to frame. */
-const msAt = (i: number, [num, den]: readonly [number, number]): number => (i * 1000 * den) / num
-
-/** The time of every frame: tick `i` up to the end, and the end itself last, as `Motion.frames` plays them. */
+/**
+ * The time of every frame: tick `i` (at `Units.frameTime`, worked out from the tick so no error builds up) up to the
+ * end, and the end itself last, as `Motion.frames` plays them: `Units.frameCount` frames.
+ */
 export const times: {
-  (fps?: Fps): (timeline: Seekable) => ReadonlyArray<number>
-  (timeline: Seekable, fps?: Fps): ReadonlyArray<number>
+  (fps?: Units.Fps): (timeline: Seekable) => ReadonlyArray<number>
+  (timeline: Seekable, fps?: Units.Fps): ReadonlyArray<number>
 } = /*#__PURE__*/ dual(
   (args) => isSeekable(args[0]),
-  (timeline: Seekable, fps?: Fps): ReadonlyArray<number> => {
+  (timeline: Seekable, fps?: Units.Fps): ReadonlyArray<number> => {
     const rate = rateOf(fps)
-    const duration = Number.isFinite(timeline.duration) && timeline.duration > 0 ? timeline.duration : 0
-    const out: Array<number> = []
-    const last = Math.ceil((duration * rate[0]) / (1000 * rate[1]))
-    for (let i = 0; i <= last; i++) out.push(Math.min(msAt(i, rate), duration))
-    return out
+    const duration = Number.isFinite(timeline.durationMs) && timeline.durationMs > 0 ? timeline.durationMs : 0
+    return Array.makeBy(Units.frameCount(duration, rate), (i) => Math.min(Units.frameTime(i, rate), duration))
   }
 )
 
 /** How far past its own size a picture is kept: a quarter, so a frame that draws it a little larger stays sharp. */
 const SPARE = 1.25
-
-/** What a manifest is built from, as each scene is read. */
-interface Needs {
-  readonly images: Map<string, Scene.Size>
-  readonly fonts: Map<string, Text.Font>
-  readonly grains: Map<string, readonly [number, number]>
-}
-
-/** How much a matrix scales at most: its longer column. */
-const stretch = (m: Scene.Matrix): number => Math.max(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]))
-
-/** The grain an effect list names, by size and seed. */
-const grainsOf = (needs: Needs, defs: Scene.Defs | undefined, names: string | ReadonlyArray<string> | undefined) => {
-  for (const e of effectsOf(defs, names)) {
-    if (e._tag !== "Grain" || e.amount <= 0) continue
-    const [size, seed] = [e.size ?? 1, e.seed ?? 0]
-    needs.grains.set(`${size} ${seed}`, [size, seed])
-  }
-}
-
-/** What a scene needs: its pictures at the CSS px they are drawn at, its faces and its grain. */
-const read = (needs: Needs, scene: Scene.Scene): void => {
-  fontsInto(needs.fonts, scene)
-  for (const m of scene.marks) {
-    if (m.paint?.effect !== undefined) grainsOf(needs, scene.defs, m.paint.effect)
-    if (m._tag !== "Image") continue
-    const s = stretch(Scene.worldTransform(scene, m)) * scene.fit.scale
-    const seen = needs.images.get(m.href)
-    needs.images.set(m.href, {
-      width: Math.max(Math.abs(m.width) * s, seen?.width ?? 0),
-      height: Math.max(Math.abs(m.height) * s, seen?.height ?? 0)
-    })
-  }
-  for (const g of scene.groups ?? []) grainsOf(needs, scene.defs, g.effect)
-}
-
-/**
- * What every frame of these scenes needs, each scene read once (a scene given again in a row is read once): a
- * seekable that knows its scenes gives this as its `manifest`.
- */
-export const manifestOf = (scenes: Iterable<Scene.Scene>): Manifest => {
-  const needs: Needs = { images: new Map(), fonts: new Map(), grains: new Map() }
-  let last: Scene.Scene | undefined
-  for (const scene of scenes) {
-    if (scene !== last) read(needs, scene)
-    last = scene
-  }
-  return { fonts: [...needs.fonts.values()], images: needs.images, grains: [...needs.grains.values()] }
-}
 
 /** How each frame is written: literal colours, no faces (the session holds them), pictures and grain by address. */
 const svgOptionsFor = (
@@ -246,7 +181,7 @@ const svgOptionsFor = (
   colorMode: "literal",
   font: "none",
   scheme: options?.scheme ?? "light",
-  background: options?.background ?? timeline.frame?.backdrop ?? "canvas",
+  background: options?.background ?? timeline.viewport?.backdrop ?? "canvas",
   images,
   noise: (size, seed) => tiles.get(`${size} ${seed}`),
   idPrefix: "f-"
@@ -304,7 +239,7 @@ const entry = (href: string, bytes: Uint8Array): readonly [string, Uint8Array] =
  * Each picture's bytes under its reserved address: read once, and scaled down once where every frame draws it smaller
  * than it is, `concurrency` at a time. Pictures nothing resolves are left out (they draw as placeholders).
  */
-const picturesFor = (draw: Draw, scale: number, wanted: Manifest["images"], concurrency: number) =>
+const picturesFor = (draw: Draw, scale: number, wanted: Scene.Manifest["images"], concurrency: number) =>
   Effect.gen(function*() {
     const found = yield* Assets.resolveAll([...wanted.keys()])
     const kept = yield* Effect.forEach(found, ([href, picture]) => {
@@ -328,7 +263,7 @@ const picturesFor = (draw: Draw, scale: number, wanted: Manifest["images"], conc
   })
 
 /** Each grain's tile, drawn once at the frames' scale, as a data URL. */
-const tilesFor = (r: Rasterizer, grains: Manifest["grains"], scale: number) =>
+const tilesFor = (r: Rasterizer, grains: Scene.Manifest["grains"], scale: number) =>
   Effect.gen(function*() {
     const tiles = new Map<string, string>()
     for (const [size, seed] of grains) {
@@ -414,11 +349,11 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
   const rate = rateOf(options?.fps)
   const at = times(timeline, options?.fps)
   const evaluate = (i: number): Scene.Scene =>
-    timeline.atFrame === undefined ? timeline.at(at[i] ?? 0) : timeline.atFrame(i, rate)
+    timeline.atFrame === undefined ? timeline.sample(at[i] ?? 0) : timeline.atFrame(i, rate)
   // The scenes a seekable with no manifest was read through for, kept for the drawing (up to KEEP of them).
   const kept = new Map<number, Scene.Scene>()
   const given = timeline.manifest?.()
-  const manifest = given !== undefined && given.dynamic !== true ? given : manifestOf(
+  const manifest = given !== undefined && !given.dynamic ? given : Scene.manifestOf(
     (function*() {
       for (let i = 0; i < at.length; i++) {
         const scene = evaluate(i)

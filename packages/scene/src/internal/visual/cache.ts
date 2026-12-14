@@ -3,7 +3,8 @@
  * and handed out again only when `Equal.equals` says the node is the same, the constraints and prefix are equal and it
  * was measured with the same look and text metrics. A hit is a deep copy, so later moves never reach what is kept.
  * Only nodes whose layout depends on nothing outside them are kept: leaves that measure, bulk leaves, custom layouts
- * and fixed-size containers (relayout boundaries), and sealed or qualified scopes.
+ * and fixed-size containers (relayout boundaries), and sealed or qualified scopes. A scene leaf is not: its layout is
+ * its own size, cheaper to read again than its marks are to hash.
  */
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
@@ -51,7 +52,8 @@ const fixed = (node: Node): boolean => {
   }
 }
 
-const KEPT = /*#__PURE__*/ new Set(["Text", "Marks", "FromScene", "Custom", "Qualify", "Local", "Relations"])
+// A scene leaf is not kept: laying it out reads its size, which costs less than hashing every mark it holds.
+const KEPT = /*#__PURE__*/ new Set(["Text", "Marks", "Custom", "Qualify", "Local", "Relations"])
 
 /** Whether a node's layout may be kept. */
 export const keeps = (node: Node): boolean => KEPT.has(node._tag) || fixed(node)

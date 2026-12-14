@@ -3,7 +3,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
-import { Kanban } from "effect-diagram/types/kanban"
+import { Kanban, move, placesIn } from "effect-diagram/types/kanban"
 import type { Model_ as Model } from "effect-diagram/types/kanban"
 import { drawable } from "effect-diagram/types/kanban/draw"
 import { mermaid } from "effect-diagram/types/kanban/mermaid"
@@ -177,5 +177,40 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
       const m = inputs[2] ?? { columns: [], cards: [] }
       const a = yield* Diagram.draw(drawable, m, { width: 768 })
       expect(a).toEqual(yield* draw(m, 768))
+    }))
+
+  it.effect("orders a column by its cards' order keys, and a move writes one key between its neighbours'", () =>
+    Effect.gen(function*() {
+      const columns = [{ id: "todo", name: "Todo" }, { id: "done", name: "Done" }]
+      const cards = [
+        { id: "a", name: "Alpha", column: "todo" },
+        { id: "b", name: "Bravo", column: "todo" },
+        { id: "c", name: "Charlie", column: "done" }
+      ]
+      const model: Model = { columns, cards }
+      // Unkeyed: the list's order. Moving c to the top of todo keys todo first, then c before a.
+      expect(placesIn(cards, "todo")).toEqual([0, 1])
+      const moved = move(model, 2, { column: "todo", index: 0 })
+      const shown = (m: Model) => Array.map(placesIn(m.cards, "todo"), (i) => m.cards[i]?.id)
+      expect(shown(moved)).toEqual(["c", "a", "b"])
+      // The list keeps its order: only keys and c's column changed.
+      expect(Array.map(moved.cards, (c) => c.id)).toEqual(["a", "b", "c"])
+      // A second move, between a and b, writes c's key alone.
+      const again = move(2, { column: "todo", index: 1 })(moved)
+      expect(shown(again)).toEqual(["a", "c", "b"])
+      expect([again.cards[0]?.order, again.cards[1]?.order]).toEqual([moved.cards[0]?.order, moved.cards[1]?.order])
+      expect(move(again, 9, { column: "done", index: 0 })).toBe(again)
+      // The drawing follows the keys: c's box is between a's and b's.
+      const { scene } = yield* draw(again)
+      const top = (id: string) => box(scene, `cards/${id}/box`).y
+      expect(top("a") < top("c") && top("c") < top("b")).toBe(true)
+      // And Mermaid keeps them: written with `order`, read back the same.
+      const back = read(write(again).text)
+      expect(shown(back)).toEqual(["a", "c", "b"])
+      const keyOf = (m: Model, id: string) =>
+        Array.findFirst(m.cards, (c) => c.id === id).pipe(Option.map((c) => c.order))
+      expect(Array.map(["a", "b", "c"], (id) => keyOf(back, id))).toEqual(
+        Array.map(["a", "b", "c"], (id) => keyOf(again, id))
+      )
     }))
 })

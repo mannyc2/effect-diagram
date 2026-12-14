@@ -40,6 +40,8 @@ dist/testing/morphLaws.d.ts
 dist/testing/morphLaws.js
 dist/testing/motion.d.ts
 dist/testing/motion.js
+dist/testing/motionClips.d.ts
+dist/testing/motionClips.js
 dist/testing/motionLaws.d.ts
 dist/testing/motionLaws.js
 dist/testing/renderLaws.d.ts

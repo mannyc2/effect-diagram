@@ -30,7 +30,7 @@ export const png = Effect.fn("bench/fx/png")(function*(scene: Scene.Scene, schem
 
 /** The scene as a video's first frame: held for two frames, so that a layer rests and is pasted from its sprite. */
 export const frame = Effect.fn("bench/fx/frame")(function*(scene: Scene.Scene, scheme: "light" | "dark") {
-  const first = yield* Stream.runHead(Frames.stream({ duration: 40, at: () => scene }, { scheme, format: "png" }))
+  const first = yield* Stream.runHead(Frames.stream({ durationMs: 40, sample: () => scene }, { scheme, format: "png" }))
   return Option.match(first, { onNone: () => new Uint8Array(), onSome: (still) => still.data })
 })
 

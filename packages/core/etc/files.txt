@@ -26,6 +26,8 @@ dist/internal/kits/chartPaints.d.ts
 dist/internal/kits/chartPaints.js
 dist/internal/kits/chartRules.d.ts
 dist/internal/kits/chartRules.js
+dist/internal/kits/compose.d.ts
+dist/internal/kits/compose.js
 dist/internal/kits/describe.d.ts
 dist/internal/kits/describe.js
 dist/internal/kits/dodge.d.ts
@@ -62,6 +64,8 @@ dist/internal/run/drawn.d.ts
 dist/internal/run/drawn.js
 dist/internal/run/network.d.ts
 dist/internal/run/network.js
+dist/internal/run/parts.d.ts
+dist/internal/run/parts.js
 dist/internal/run/pipeline.d.ts
 dist/internal/run/pipeline.js
 dist/internal/run/prefix.d.ts

@@ -36,6 +36,7 @@ import * as Defs from "./internal/scene/defs.ts"
 import * as Hits from "./internal/scene/hit.ts"
 import * as Images from "./internal/scene/image.ts"
 import * as Lints from "./internal/scene/lint.ts"
+import * as Manifests from "./internal/scene/manifest.ts"
 import * as Outlines from "./internal/scene/outline.ts"
 import * as Places from "./internal/scene/place.ts"
 import * as Plain from "./internal/scene/scene.ts"
@@ -61,6 +62,7 @@ import * as Traces from "./internal/scene/trace.ts"
 
 export type { Placed } from "./internal/scene/image.ts"
 export type { LintOptions } from "./internal/scene/lint.ts"
+export type { Manifest } from "./internal/scene/manifest.ts"
 export type { PlacementOptions, PlaceOptions, Spanning } from "./internal/scene/place.ts"
 export type {
   BlendMode,
@@ -497,6 +499,14 @@ export const worldTransform: {
   (args) => isScene(args[0]),
   (scene: Scene, mark: Mark): Matrix => Space.worldMatrix(scene, mark) ?? [1, 0, 0, 1, 0, 0]
 )
+
+/**
+ * What every frame of these scenes needs before the first is drawn (`Manifest`): the faces their text names, each
+ * picture's address at the most CSS px any of them draws its box at (through every map, the camera's zoom included),
+ * and each grain's size and seed. Each scene is read once; one given again in a row is read once. A timeline gives
+ * this as its `manifest`, so a film reads no frame twice; `dynamic` (false unless given) says frames may name more.
+ */
+export const manifestOf: (scenes: Iterable<Scene>, dynamic?: boolean) => Manifests.Manifest = Manifests.manifestOf
 
 /**
  * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the

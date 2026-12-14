@@ -388,7 +388,11 @@ export const place: {
   <M extends Mode>(self: Visual<M>, at: Scene.Point | AnchorExpr): Visual<M> => change(self, { at })
 )
 
-/** Gives the visual an id: its mark's, or its group's when it holds others. */
+/**
+ * Gives the visual an id: its mark's, or its group's when it holds others. It is also the part (`Mark.part`) the marks
+ * it draws name, but where an id inside names theirs: what a press finds (`Scene.hit`) and a drag holds (spec 08 §2).
+ * A scene brought in (`fromScene`) keeps its marks' parts as they are.
+ */
 export const withId: {
   (id: string): <M extends Mode>(self: Visual<M>) => Visual<M>
   <M extends Mode>(self: Visual<M>, id: string): Visual<M>

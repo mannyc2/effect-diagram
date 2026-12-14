@@ -172,6 +172,18 @@ describe("ToolState", () => {
     rejects(inputs, expected, "fromTheRoot")
   })
 
+  it("enters the state of that id nearest the one answering, as tldraw's transitions go to a sibling", () => {
+    // In hand.panning, Up enters `idle`: hand's own idle (panning's sibling), never select's, which a search from the
+    // root meets first. p4-board searched from the root, so the hand tool fell back into the select tool.
+    const inputs = [key("Tab"), down(1), up(1)]
+    const expected = {
+      paths: ["tools.select.idle", "tools.hand.idle", "tools.hand.panning", "tools.hand.idle"],
+      context: rest
+    }
+    expect(walk(ToolState.step, inputs)).toEqual(expected)
+    rejects(inputs, expected, "fromTheRoot")
+  })
+
   it("leaves the tool as it was on an Enter to a state the chart lacks", () => {
     const lost: ToolState.ToolState<Ctx> = { ...chart, on: () => ToolState.enter("nowhere", { ...rest, presses: 9 }) }
     const before = ToolState.start(lost, rest)

@@ -37,7 +37,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
-import * as String from "effect/String"
+import { isLocalName, isPublicIp, readIp } from "./assetAddress.ts"
 import type { AssetError } from "./assets.ts"
 import { Assets, make, mimeOf, refuse, sizeOf } from "./assets.ts"
 
@@ -84,112 +84,6 @@ const MIB = 1024 * 1024
 const MOST_REDIRECTS = 10
 /** The kinds fetched: no AVIF, which no header check here reads before decoding. */
 const FETCHED: ReadonlySet<string> = /*#__PURE__*/ new Set(["image/png", "image/jpeg", "image/gif", "image/webp"])
-
-// Addresses never fetched ---------------------------------------------------------------------------------------------
-
-/** An IPv4 address's four numbers; none for anything else. */
-const quad = (host: string): ReadonlyArray<number> | undefined => {
-  const parts = String.split(host, ".")
-  if (parts.length !== 4 || !Array.every(parts, (p) => /^\d{1,3}$/.test(p))) return undefined
-  const n = Array.map(parts, (p) => globalThis.Number(p))
-  return Array.every(n, (x) => x <= 255) ? n : undefined
-}
-
-/** The IPv4 ranges never fetched, as [first address, prefix length]. */
-const BLOCKED_V4: ReadonlyArray<readonly [string, number]> = [
-  ["0.0.0.0", 8], // this network
-  ["10.0.0.0", 8], // private
-  ["100.64.0.0", 10], // shared (carrier-grade NAT)
-  ["127.0.0.0", 8], // loopback
-  ["169.254.0.0", 16], // link-local, where clouds keep their metadata
-  ["172.16.0.0", 12], // private
-  ["192.0.0.0", 24], // protocol assignments
-  ["192.0.2.0", 24], // documentation
-  ["192.168.0.0", 16], // private
-  ["198.18.0.0", 15], // benchmarking
-  ["198.51.100.0", 24], // documentation
-  ["203.0.113.0", 24], // documentation
-  ["224.0.0.0", 4], // multicast
-  ["240.0.0.0", 4] // reserved, broadcast among them
-]
-
-const valueOf = (q: ReadonlyArray<number>): number => Array.reduce(q, 0, (acc, part) => acc * 256 + part)
-
-const publicV4 = (q: ReadonlyArray<number>): boolean => {
-  const ip = valueOf(q)
-  return !Array.some(BLOCKED_V4, ([first, bits]) => {
-    const span = 2 ** (32 - bits)
-    return Math.floor(ip / span) === Math.floor(valueOf(quad(first) ?? []) / span)
-  })
-}
-
-const ZEROS: ReadonlyArray<string> = ["0", "0", "0", "0", "0", "0", "0", "0"]
-
-/** An IPv6 address's eight groups (brackets and a zone dropped, a dotted IPv4 tail read); none for anything else. */
-const groups = (host: string): ReadonlyArray<number> | undefined => {
-  let h = String.replace(String.replace(host, /^\[|\]$/g, ""), /%.*$/, "")
-  if (!String.includes(":")(h)) return undefined
-  const tail = /(\d{1,3}(?:\.\d{1,3}){3})$/.exec(h)
-  if (tail !== null) {
-    const q = quad(tail[1] ?? "")
-    if (q === undefined) return undefined
-    const [a, b, c, d] = [q[0] ?? 0, q[1] ?? 0, q[2] ?? 0, q[3] ?? 0]
-    h = `${String.slice(h, 0, h.length - (tail[1] ?? "").length)}${(a * 256 + b).toString(16)}:${
-      (c * 256 + d).toString(16)
-    }`
-  }
-  const halves = String.split(h, "::")
-  if (halves.length > 2) return undefined
-  const read = (s: string | undefined) => (s === undefined || s === "" ? [] : String.split(s, ":"))
-  const [left, right] = [read(halves[0]), read(halves[1])]
-  const fill = halves.length === 2 ? 8 - left.length - right.length : 0
-  if (fill < 0) return undefined
-  const all = [...left, ...Array.take(ZEROS, fill), ...right]
-  if (all.length !== 8 || !Array.every(all, (g) => /^[0-9a-f]{1,4}$/i.test(g))) return undefined
-  return Array.map(all, (g) => globalThis.Number.parseInt(g, 16))
-}
-
-/** The IPv4 address an IPv6 address carries (mapped, compatible, NAT64 or 6to4); none when it carries none. */
-const carried = (g: ReadonlyArray<number>): ReadonlyArray<number> | undefined => {
-  const at = (i: number) => g[i] ?? 0
-  const four = (hi: number, lo: number) => [hi >> 8, hi & 0xff, lo >> 8, lo & 0xff]
-  const zeros = (from: number, to: number) => Array.every(Array.range(from, to), (i) => at(i) === 0)
-  if (zeros(0, 4) && at(5) === 0xffff) return four(at(6), at(7)) // ::ffff:a.b.c.d
-  if (zeros(0, 5) && (at(6) !== 0 || at(7) > 1)) return four(at(6), at(7)) // ::a.b.c.d
-  if (at(0) === 0x64 && at(1) === 0xff9b && zeros(2, 5)) return four(at(6), at(7)) // 64:ff9b::/96
-  if (at(0) === 0x2002) return four(at(1), at(2)) // 6to4
-  return undefined
-}
-
-const publicV6 = (g: ReadonlyArray<number>): boolean => {
-  const first = g[0] ?? 0
-  const inner = carried(g)
-  if (inner !== undefined) return publicV4(inner)
-  if (Array.every(g, (x) => x === 0)) return false // ::
-  if (Array.every(Array.take(g, 7), (x) => x === 0) && g[7] === 1) return false // ::1
-  if ((first & 0xffc0) === 0xfe80 || (first & 0xffc0) === 0xfec0) return false // link-local, site-local
-  if ((first & 0xfe00) === 0xfc00) return false // unique-local
-  if ((first & 0xff00) === 0xff00) return false // multicast
-  if (first === 0x2001 && g[1] === 0x0db8) return false // documentation
-  return true
-}
-
-/**
- * Whether an address written as an IP may be fetched: not loopback, link-local, private, unique-local, shared,
- * multicast or reserved, nor an IPv6 address carrying such an IPv4 address. A name is not an address: none.
- */
-export const isPublicAddress = (address: string): Option.Option<boolean> => {
-  const q = quad(address)
-  if (q !== undefined) return Option.some(publicV4(q))
-  const g = groups(address)
-  return g === undefined ? Option.none() : Option.some(publicV6(g))
-}
-
-/** A name that always means this machine. */
-const isLocalName = (host: string): boolean => {
-  const name = String.toLowerCase(String.replace(host, /\.$/, ""))
-  return name === "" || name === "localhost" || String.endsWith(".localhost")(name)
-}
 
 // Fetching ------------------------------------------------------------------------------------------------------------
 
@@ -277,15 +171,15 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
           if (url.username !== "" || url.password !== "") return yield* refuse(href, "it carries credentials")
           if (!options.allow(url)) return yield* refuse(href, `${url.host} is not allowed`)
           if (isLocalName(url.hostname)) return yield* refuse(href, `${url.hostname} is this machine`)
-          const literal = isPublicAddress(url.hostname)
+          const literal = readIp(url.hostname)
           if (Option.isSome(literal)) {
-            if (!literal.value) return yield* refuse(href, `${url.hostname} is not a public address`)
+            if (!isPublicIp(literal.value)) return yield* refuse(href, `${url.hostname} is not a public address`)
             return
           }
           if (options.resolveHost === undefined) return
           const addresses = yield* options.resolveHost(url.hostname)
           if (addresses.length === 0) return yield* refuse(href, `${url.hostname} resolves to no address`)
-          const inner = Array.findFirst(addresses, (a) => !Option.getOrElse(isPublicAddress(a), () => false))
+          const inner = Array.findFirst(addresses, (a) => !Option.exists(readIp(a), isPublicIp))
           if (Option.isSome(inner)) {
             return yield* refuse(href, `${url.hostname} resolves to ${inner.value}, which is not a public address`)
           }

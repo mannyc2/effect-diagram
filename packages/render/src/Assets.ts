@@ -22,8 +22,9 @@ import * as Option from "effect/Option"
 import { mimeOf as mimeOfBytes, sizeOf as sizeOfBytes } from "./internal/render/assets.ts"
 import type { Mime } from "./internal/render/assets.ts"
 
+export { isPublicAddress } from "./internal/render/assetAddress.ts"
 export { layerFiles } from "./internal/render/assetFiles.ts"
-export { isPublicAddress, layerHttp } from "./internal/render/assetHttp.ts"
+export { layerHttp } from "./internal/render/assetHttp.ts"
 export type { HttpAssetsOptions, WebAddress } from "./internal/render/assetHttp.ts"
 export {
   AssetError,

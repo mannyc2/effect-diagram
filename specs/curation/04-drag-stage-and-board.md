@@ -595,6 +595,9 @@ export class Persistence extends /*#__PURE__*/ Context.Service<Persistence, {
 }>()("~effect-diagram/board/Persistence") {}
 
 // ── Generic Interactive Stage (`@effect-diagram/board/Stage` — No Diagram!) ──
+// Built in M2 (lane m2-stage): one actor reads the stage's mailbox, so inputs are handled in order and `input`
+// completes once its input is handled; a drag runs in a scope of its own. Pinned by packages/effect-diagram/test/stage/
+// (stage, camera, toolstate, browser) and stage-contract.type.test.ts, and run by G3 (test/golden/g3.stage.test.ts).
 
 export declare namespace Stage {
   export const TypeId: "~effect-diagram/board/Stage"
@@ -606,6 +609,10 @@ export declare namespace Stage {
     readonly [TypeId]: typeof TypeId
     readonly state: SubscriptionRef.SubscriptionRef<S>
     readonly scene: SubscriptionRef.SubscriptionRef<Scene.Scene>
+    /**
+     * `(x, y)` is the scene point at the view's `(0, 0)` and `zoom` view px per scene px, so a view point `p` shows
+     * `(x, y) + p / zoom` (`Camera.unproject` over a 0 × 0 viewport); a press hands it to `Drag.start` as it is.
+     */
     readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
     /** Where `A` is used: a view draws a drag's preview from it. */
     readonly interaction: SubscriptionRef.SubscriptionRef<Interaction<A>>
@@ -621,6 +628,10 @@ export declare namespace Stage {
     /** The scene the first state is drawn from; absent, `Scene.empty(0, 0)`. */
     readonly scene?: Scene.Scene | undefined
     readonly camera?: CameraOptions | undefined
+    /**
+     * Each started once by `make` and stepped with every input, in order, before the stage's own handling and beside
+     * it: spec 04 §3.3 gives no rule by which a tool's active path changes what the stage does, so none does.
+     */
     readonly tools?: ReadonlyArray<Tool> | undefined
   }
   export const isStage: (u: unknown) => u is Stage<unknown, unknown>

@@ -59,10 +59,13 @@ describe("Board against contract C4", () => {
     holds(interaction, input, camera)
   })
 
-  it("its state, its view adapter (two members more, which a view redraws on) and its options", () => {
+  // Three members more: the changes and forms a view redraws on, and the camera a minimap moves (m2-view).
+  it("its state, its view adapter (three members more, which a view redraws on and moves) and its options", () => {
     const state = () => expectTypeOf<Board.State<M>>().toEqualTypeOf<Contract.State<M>>()
     const adapter = () =>
-      expectTypeOf<Omit<Board.ViewAdapter<M>, "changes" | "forms">>().toEqualTypeOf<Contract.ViewAdapter<M>>()
+      expectTypeOf<Omit<Board.ViewAdapter<M>, "changes" | "forms" | "camera">>().toEqualTypeOf<
+        Contract.ViewAdapter<M>
+      >()
     const options = () =>
       expectTypeOf<Board.Options<M, Text.TextMetrics>>().toEqualTypeOf<Contract.Options<M, Text.TextMetrics>>()
     holds(state, adapter, options)

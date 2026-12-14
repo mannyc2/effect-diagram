@@ -134,6 +134,11 @@ export interface ViewAdapter<M> {
    * no width draws until it measures its box. Plain, for a view's render.
    */
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+  /**
+   * The board's camera (`Board.camera`): what a view's plugin reads of where it looks and sets to look elsewhere, as a
+   * minimap's press does.
+   */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
 }
 
 /**

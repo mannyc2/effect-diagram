@@ -12,3 +12,5 @@ bench/runs/
 apps/docs/.build/
 # Experiments while writing the docs: never committed.
 apps/docs/exp/
+# TypeScript's incremental state: a machine's own, never committed.
+*.tsbuildinfo

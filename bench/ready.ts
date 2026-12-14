@@ -1,17 +1,29 @@
 /**
  * `bun run ready`: every gate, each stage timed. A change merges only when this passes.
  *
- *   bun bench/ready.ts [--only types,lint,...] [--bail]
+ *   bun bench/ready.ts [--only types,lint,...] [--fast] [--since <ref>] [--bail]
  *
- * Stages, in order:
- *   types   the Effect-patched tsc on every project, then `effect-tsgo diagnostics --strict` (Effect warnings fail)
+ * Stages:
+ *   types   the Effect-patched tsc on every project, a few at a time. The patch puts Effect's diagnostics in tsc's exit
+ *           code (tsconfig.base.json: an Effect warning or error fails it), so the stage first checks that tsc is the
+ *           patched one (`bun install` patches it: the root's prepare runs `effect-tsgo patch`)
  *   lint    oxlint, Effect-patched and type-aware (`effect-tsgo oxlint`; warnings fail), and `dprint check`
  *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's, the docs'
  *           and the examples'
  *   laws    vitest: the laws every type passes
  *   gone    vitest: today's removed paths stay removed
- *   pure    bench/gates/pure.ts        api    bench/gates/api.ts
- *   packed  bench/gates/packed.ts (check-packed)
+ *   pure    bench/gates/pure.ts
+ *   build   bench/build.ts: every package's dist/, once, for packed
+ *   packed  bench/gates/packed.ts (check-packed) on that build
+ *
+ * The stages run side by side, each reported as it ends. tests, laws and gone are one vitest run, so their files share
+ * one pool of workers; each stage is the files of its projects. build waits for lint (lint's import rules read a
+ * package through its dist/), and packed for build. A stage left out of --only is not run; packed brings build with it.
+ * The API reports are no stage: `bun run api` writes them to review the public surface (bench/api.ts).
+ *
+ * --fast is the loop before a commit: every stage but build and packed (a change to what a package ships still needs
+ * the whole run before it merges). --since <ref> runs only the test files that the changes since <ref> reach (vitest's
+ * --changed). --bail stops every stage at the first failure.
  */
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
@@ -20,6 +32,7 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { flag, hasFlag } from "./lib/cli.ts"
@@ -27,13 +40,21 @@ import * as Host from "./lib/host.ts"
 import * as Proc from "./lib/proc.ts"
 import { folders, plain, ROOT } from "./lib/workspace.ts"
 
-const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "api", "packed"] as const
+const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "build", "packed"] as const
 type Stage = (typeof STAGES)[number]
 const isStage = (name: string): name is Stage => Array.some(STAGES, (stage) => stage === name)
 const listed = flag("--only")
 const only = listed === undefined ? undefined : Array.map(String.split(listed, ","), String.trim)
+const fast = hasFlag("--fast")
+const since = flag("--since")
 const bail = hasFlag("--bail")
 const bun = process.execPath
+
+/** The stages --fast leaves out: they build every package and check its tarball. */
+const SHIPPING: ReadonlyArray<Stage> = ["build", "packed"]
+
+/** How many projects tsc checks at once: each tsc checks on several threads of its own. */
+const TYPES_AT_ONCE = 4
 
 /** --only named a stage that is not one of STAGES. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
@@ -44,6 +65,10 @@ class UnknownStage extends Schema.TaggedError<UnknownStage>()("UnknownStage", {
     return `unknown stage ${this.stage}: one of ${Array.join(STAGES, ", ")}`
   }
 }
+
+/** A stage failed under --bail: the others stop. */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off
+class Bailed extends Schema.TaggedError<Bailed>()("Bailed", { stage: Schema.String }) {}
 
 /** One command of a stage, run to its end: whether it passed, its seconds, and its output, plain and trimmed. */
 interface Ran {
@@ -56,6 +81,13 @@ interface Ran {
 interface Part {
   readonly name: string
   readonly ran: Ran
+}
+
+/** A stage that ended: whether it passed, and its seconds. */
+interface Done {
+  readonly stage: Stage
+  readonly ok: boolean
+  readonly seconds: number
 }
 
 /** A command run in the repository with no colours, timed from its spawn to its exit. */
@@ -71,6 +103,9 @@ const run = Effect.fnUntraced(function*(cmd: Array.NonEmptyReadonlyArray<string>
 /** A part of a stage: one command, by name. */
 const part = (name: string, cmd: Array.NonEmptyReadonlyArray<string>) =>
   Effect.map(run(cmd), (ran): Part => ({ name, ran }))
+
+/** A part that did not run, failed, saying why. */
+const notRun = (name: string, why: string): Part => ({ name, ran: { ok: false, seconds: 0, text: why } })
 
 /**
  * Every TypeScript project: each package with its tests, the bench, the root, each app with its tests and bins
@@ -106,43 +141,97 @@ const hasTests = Effect.fnUntraced(function*(dir: string, keep: (file: string) =
   )
 })
 
-/** Each stage's parts, run in turn when the stage runs. */
+/** The stages vitest runs, as one run. */
+const VITEST = ["tests", "laws", "gone"] as const
+type VitestStage = (typeof VITEST)[number]
+
+/** Each vitest stage's projects (vitest.config.ts), and where the files of the laws' and gone's projects are. */
+const PROJECTS: Record<VitestStage, ReadonlyArray<string>> = {
+  tests: ["effect-diagram", "cli", "bench", "docs", "examples"],
+  laws: ["laws"],
+  gone: ["gone"]
+}
+const LAWS = "packages/effect-diagram/test/laws/"
+const GONE = "bench/test/gone.test.ts"
+
+/** The vitest stage a test file belongs to, by its path from the root. */
+const stageOf = (file: string): VitestStage => String.startsWith(file, LAWS) ? "laws" : file === GONE ? "gone" : "tests"
+
+/** What vitest's JSON reporter says of each test file. */
+const VitestReport = Schema.fromJsonString(Schema.Struct({
+  testResults: Schema.Array(Schema.Struct({ name: Schema.String, status: Schema.String }))
+}))
+const decodeVitestReport = Schema.decodeEffect(VitestReport)
+
+/**
+ * The vitest stages asked for, as one vitest run: each stage's part says how many of its files ran and which failed.
+ * A failure outside every file (vitest's own, an unhandled error) fails every stage of the run.
+ */
+const vitest = Effect.fnUntraced(function*(stages: Array.NonEmptyReadonlyArray<VitestStage>) {
+  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const empty: Record<VitestStage, boolean> = {
+    tests: !(yield* hasTests("packages/effect-diagram/test", (file) => !String.startsWith(file, "laws/"))),
+    laws: !(yield* hasTests("packages/effect-diagram/test/laws")),
+    gone: false
+  }
+  // Under --since a stage may have no file the changes reach.
+  const allowEmpty = since !== undefined || Array.every(stages, (stage) => empty[stage])
+  const dir = yield* fs.makeTempDirectoryScoped({ prefix: "ed-ready-" })
+  const json = path.join(dir, "vitest.json")
+  const ran = yield* run([
+    path.join(ROOT, "node_modules/.bin/vitest"),
+    "run",
+    ...Array.flatMap(stages, (stage) => Array.flatMap(PROJECTS[stage], (project) => ["--project", project])),
+    ...(allowEmpty ? ["--passWithNoTests"] : []),
+    ...(since === undefined ? [] : ["--changed", since]),
+    "--reporter=default",
+    "--reporter=json",
+    `--outputFile.json=${json}`
+  ])
+  const files = (yield* fs.exists(json))
+    ? Array.map((yield* decodeVitestReport(yield* fs.readFileString(json))).testResults, (f) => ({
+      file: path.relative(ROOT, f.name),
+      passed: f.status === "passed"
+    }))
+    : []
+  // A failed run with no failed file failed outside them all, and so fails every stage; else a stage fails by its own.
+  const outside = !ran.ok && Array.every(files, (f) => f.passed)
+  return Array.map(stages, (stage) => {
+    const own = Array.filter(files, (f) => stageOf(f.file) === stage)
+    const failed = Array.map(Array.filter(own, (f) => !f.passed), (f) => f.file)
+    const ok = !outside && failed.length === 0 && (own.length > 0 || allowEmpty || empty[stage])
+    const name = `vitest ${Array.join(PROJECTS[stage], ", ")}: ${own.length} files${
+      failed.length === 0 ? "" : `, ${failed.length} failed (${Array.join(failed, ", ")})`
+    }`
+    return [stage, [{ name, ran: { ...ran, ok, text: ok ? "" : ran.text } }]] as const
+  })
+}, Effect.scoped)
+
+/** Each stage but the vitest ones: its parts, run in turn when the stage runs. */
 const steps = (path: Path.Path) => {
   const bin = (name: string): string => path.join(ROOT, "node_modules/.bin", name)
-  const vitest = (name: string, projectNames: ReadonlyArray<string>, allowEmpty: boolean) =>
-    Effect.map(
-      part(name, [
-        bin("vitest"),
-        "run",
-        ...Array.flatMap(projectNames, (project) => ["--project", project]),
-        ...(allowEmpty ? ["--passWithNoTests"] : [])
-      ]),
-      Array.of
-    )
   const types = Effect.gen(function*() {
-    const out: Array<Part> = []
-    for (const project of yield* projects) {
-      const ran = yield* run([bun, "--bun", bin("tsc"), "-p", project])
-      if (!ran.ok && String.includes(ran.text, "TS18003")) {
-        out.push({ name: `tsc ${project} (no inputs yet, skipped)`, ran: { ...ran, ok: true, text: "" } })
-        continue
-      }
-      out.push({ name: `tsc ${project}`, ran })
-      out.push(
-        yield* part(`effect-tsgo diagnostics ${project}`, [
-          bun,
-          "--bun",
-          bin("effect-tsgo"),
-          "diagnostics",
-          "--project",
-          path.join(ROOT, project),
-          "--format",
-          "text",
-          "--strict"
-        ])
-      )
+    const version = yield* run([bun, "--bun", bin("tsc"), "--version"])
+    if (!String.includes(version.text, "+effect-tsgo.")) {
+      return [
+        notRun(
+          `tsc is the Effect-patched one (${version.text})`,
+          "tsc is not Effect-patched, so an Effect diagnostic would not fail it: run `bun install`, whose prepare runs `effect-tsgo patch`"
+        )
+      ]
     }
-    return out
+    return yield* Effect.forEach(
+      yield* projects,
+      (project) =>
+        Effect.map(
+          run([bun, "--bun", bin("tsc"), "-p", project]),
+          (ran): Part =>
+            !ran.ok && String.includes(ran.text, "TS18003")
+              ? { name: `tsc ${project} (no inputs yet, skipped)`, ran: { ...ran, ok: true, text: "" } }
+              : { name: `tsc ${project}`, ran }
+        ),
+      { concurrency: TYPES_AT_ONCE }
+    )
   })
   return {
     types,
@@ -156,72 +245,102 @@ const steps = (path: Path.Path) => {
         "--deny-warnings"
       ]),
       part("dprint check", [bun, "--bun", bin("dprint"), "check"])
-    ], { concurrency: 1 }),
-    tests: Effect.flatMap(
-      hasTests("packages/effect-diagram/test", (file) => !String.startsWith(file, "laws/")),
-      (has) =>
-        vitest(
-          "vitest effect-diagram, cli, bench, docs, examples",
-          ["effect-diagram", "cli", "bench", "docs", "examples"],
-          !has
-        )
-    ),
-    laws: Effect.flatMap(hasTests("packages/effect-diagram/test/laws"), (has) => vitest("vitest laws", ["laws"], !has)),
-    gone: vitest("vitest gone", ["gone"], false),
+    ], { concurrency: 2 }),
     pure: Effect.map(part("bench/gates/pure.ts", [bun, "bench/gates/pure.ts"]), Array.of),
-    api: Effect.map(part("bench/gates/api.ts", [bun, "bench/gates/api.ts"]), Array.of),
-    packed: Effect.map(part("bench/gates/packed.ts", [bun, "bench/gates/packed.ts"]), Array.of)
-  } satisfies Record<Stage, Effect.Effect<ReadonlyArray<Part>, unknown, unknown>>
+    build: Effect.map(part("bench/build.ts", [bun, "bench/build.ts"]), Array.of),
+    packed: Effect.map(part("bench/gates/packed.ts --built", [bun, "bench/gates/packed.ts", "--built"]), Array.of)
+  } satisfies Record<Exclude<Stage, VitestStage>, Effect.Effect<ReadonlyArray<Part>, unknown, unknown>>
 }
 
-/** A stage's lines: its own, then one per part, with the last 40 lines of a part that failed. */
-const report = Effect.fnUntraced(function*(stage: Stage, ok: boolean, seconds: number, parts: ReadonlyArray<Part>) {
-  yield* Console.log(`${ok ? "ok  " : "FAIL"} ${String.padEnd(stage, 7)} ${String.padStart(seconds.toFixed(2), 6)} s`)
-  for (const { name, ran } of parts) {
-    const last = Option.getOrElse(
-      Array.last(Array.filter(String.split(ran.text, "\n"), (line) => String.trim(line) !== "")),
-      () => ""
-    )
-    yield* Console.log(
-      `       ${ran.ok ? "ok  " : "FAIL"} ${String.padStart(ran.seconds.toFixed(2), 6)} s  ${name}${
-        ran.ok && last !== "" ? `: ${String.slice(last, 0, 140)}` : ""
-      }`
-    )
-    if (!ran.ok) {
-      yield* Console.log(
-        Array.join(Array.map(Array.takeRight(String.split(ran.text, "\n"), 40), (line) => `         | ${line}`), "\n")
-      )
-    }
-  }
-})
+/** A stage's lines, as one text: its own, then one per part, with the last 40 lines of a part that failed. */
+const report = (stage: Stage, ok: boolean, seconds: number, parts: ReadonlyArray<Part>): string =>
+  Array.join(
+    [
+      `${ok ? "ok  " : "FAIL"} ${String.padEnd(stage, 7)} ${String.padStart(seconds.toFixed(2), 6)} s`,
+      ...Array.flatMap(parts, ({ name, ran }) => {
+        const last = Option.getOrElse(
+          Array.last(Array.filter(String.split(ran.text, "\n"), (line) => String.trim(line) !== "")),
+          () => ""
+        )
+        return [
+          `       ${ran.ok ? "ok  " : "FAIL"} ${String.padStart(ran.seconds.toFixed(2), 6)} s  ${name}${
+            ran.ok && last !== "" ? `: ${String.slice(last, 0, 140)}` : ""
+          }`,
+          ...(ran.ok
+            ? []
+            : Array.map(Array.takeRight(String.split(ran.text, "\n"), 40), (line) => `         | ${line}`))
+        ]
+      })
+    ],
+    "\n"
+  )
 
-/** The stages --only asks for (all by default), in STAGES' order, each reported as it ends; --bail stops at a failure. */
-const stages = Effect.gen(function*() {
-  const each = steps(yield* Path.Path)
-  const summary: Array<{ readonly stage: Stage; readonly ok: boolean; readonly seconds: number }> = []
-  for (const stage of STAGES) {
-    if (only !== undefined && !Array.contains(only, stage)) continue
-    const [took, parts] = yield* Effect.timed(each[stage])
-    const ok = Array.every(parts, (p) => p.ran.ok)
-    const seconds = Duration.toMillis(took) / 1000
-    summary.push({ stage, ok, seconds })
-    yield* report(stage, ok, seconds, parts)
-    if (!ok && bail) break
-  }
-  return summary
-})
+/** The stages to run: --only's, else all (all but build and packed under --fast); packed needs build. */
+const chosen = (stage: Stage): boolean => {
+  const asked = (s: Stage) => only !== undefined ? Array.contains(only, s) : !(fast && Array.contains(SHIPPING, s))
+  return asked(stage) || (stage === "build" && asked("packed"))
+}
+
+/**
+ * Every stage chosen, side by side: the vitest run, types, pure, and lint then build and packed, each stage reported
+ * as it ends and kept in `done`. packed does not run on a failed build.
+ */
+const stages = (done: Ref.Ref<ReadonlyArray<Done>>) =>
+  Effect.gen(function*() {
+    const each = steps(yield* Path.Path)
+    const finish = Effect.fnUntraced(function*(stage: Stage, seconds: number, parts: ReadonlyArray<Part>) {
+      const ok = Array.every(parts, (p) => p.ran.ok)
+      yield* Ref.update(done, Array.append({ stage, ok, seconds }))
+      yield* Console.log(report(stage, ok, seconds, parts))
+      if (!ok && bail) return yield* new Bailed({ stage })
+      return ok
+    })
+    const timed = Effect.fnUntraced(function*(stage: Exclude<Stage, VitestStage>) {
+      const [took, parts] = yield* Effect.timed(each[stage])
+      return yield* finish(stage, Duration.toMillis(took) / 1000, parts)
+    })
+    const vitestStages = Array.filter(VITEST, chosen)
+    const tested = Array.isReadonlyArrayNonEmpty(vitestStages)
+      ? Effect.gen(function*() {
+        const [took, results] = yield* Effect.timed(vitest(vitestStages))
+        for (const [stage, parts] of results) yield* finish(stage, Duration.toMillis(took) / 1000, parts)
+      })
+      : Effect.void
+    const shipped = Effect.gen(function*() {
+      if (chosen("lint")) yield* timed("lint")
+      const built = chosen("build") ? yield* timed("build") : true
+      if (chosen("packed")) {
+        if (built) yield* timed("packed")
+        else yield* finish("packed", 0, [notRun("bench/gates/packed.ts", "not run: the build failed")])
+      }
+    })
+    yield* Effect.all([
+      tested,
+      chosen("types") ? timed("types") : Effect.void,
+      chosen("pure") ? timed("pure") : Effect.void,
+      shipped
+    ], { concurrency: 4, discard: true })
+  })
 
 Host.main(Effect.gen(function*() {
   for (const name of only ?? []) {
     if (!isStage(name)) return yield* new UnknownStage({ stage: name })
   }
-  const [took, summary] = yield* Effect.timed(stages)
+  const done = yield* Ref.make<ReadonlyArray<Done>>([])
+  const [took] = yield* Effect.timed(stages(done).pipe(Effect.catchTag("Bailed", () => Effect.void)))
+  const ended = yield* Ref.get(done)
+  const summary = Array.flatMap(STAGES, (stage) => Array.filter(ended, (d) => d.stage === stage))
   const failed = Array.filter(summary, (s) => !s.ok)
+  const left = Array.filter(STAGES, (stage) => !chosen(stage))
+  // Under --bail, the stages a failure stopped before they ended.
+  const stopped = Array.filter(STAGES, (stage) => chosen(stage) && !Array.some(ended, (d) => d.stage === stage))
   const verdict = failed.length === 0 ? "ok" : `FAIL (${Array.join(Array.map(failed, (s) => s.stage), ", ")})`
   yield* Console.log(
     `ready: ${verdict} in ${(Duration.toMillis(took) / 1000).toFixed(1)} s (${
       Array.join(Array.map(summary, (s) => `${s.stage} ${s.seconds.toFixed(1)}`), ", ")
-    })`
+    })${stopped.length === 0 ? "" : `; stopped: ${Array.join(stopped, ", ")}`}${
+      left.length === 0 ? "" : `; not run: ${Array.join(left, ", ")}`
+    }${since === undefined ? "" : `; tests since ${since}`}`
   )
   if (failed.length > 0) return yield* new Host.Stop({ code: 1 })
 }))

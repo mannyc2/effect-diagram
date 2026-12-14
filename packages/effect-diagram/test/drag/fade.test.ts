@@ -7,8 +7,17 @@
  * 120 ms of rest: 13⅓ px each 16 ms. By the samples' time where the clock stands still (a sample at rest every
  * 16 ms, as m2-feel's laws drive a drag), and by the `Clock` where no sample comes (a tick a 16 ms frame, the pointer
  * at rest since well before the render landed).
+ *
+ * A render whose landing moves no mark half a screen px from the scene on screen (as the laws measure a mark: its box
+ * as drawn, its opacity a whole fade the scene's diagonal; one it adds or drops faded in or out) is shown at once,
+ * unfaded: there is nothing to see fade. On the slider between a stop just past 150 and one at 250, pressed on the knob
+ * at 150 (its box's left at 145) and moved 3 screen px down, out of the tremor radius, so the stop is matched (a few px
+ * off; 250 a hundred), its render held back till then: the stop at 150.3 moves the knob 0.3 px, shown at once; the
+ * one at 150.6 moves it 0.6 px, faded in from 145 by the rest; and at zoom 2 the same 0.3 scene px is 0.6 screen px,
+ * faded in too.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Drag from "effect-diagram/Drag"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
@@ -82,5 +91,40 @@ describe("Drag session: a render landing at rest fades in", () => {
         slid.push(knobOf(yield* s.latest))
       }
       expect(slid).toEqual(SLIDE)
+    }))
+})
+
+describe("Drag session: a render landing that moves no mark half a screen px", () => {
+  /**
+   * The knob's box when the stop at `stop` lands, and once the pointer has rested past `admitMs` (eight samples, 128
+   * ms): pressed on the knob at 150 at `zoom`, moved 3 screen px down, its render held back till then.
+   */
+  const landing = (stop: number, zoom = 1) =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      const target = slider({
+        spec: () => stops([stop, 250]),
+        render: (state) => Effect.as(state.value === stop ? Deferred.await(gate) : Effect.void, sceneAt(state.value))
+      })
+      const at = { x: 150 * zoom, y: 50 * zoom }
+      const s = yield* Drag.start(target, { ...pressAt(150, { at }), camera: Camera.make({ zoom }) })
+      const below = (seq: number) =>
+        Effect.andThen(
+          s.move(sample(at.x, seq, at.y + 3)),
+          Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+        )
+      yield* below(1)
+      yield* Deferred.succeed(gate, undefined)
+      yield* s.awaitSettled
+      const landed = knobOf(yield* s.latest)
+      for (let seq = 2; seq <= 9; seq++) yield* below(seq)
+      return [landed, knobOf(yield* s.latest)]
+    })
+
+  it.effect("shows it at once, unfaded, and fades in one that moves a mark further", () =>
+    Effect.gen(function*() {
+      expect(yield* landing(150.3)).toEqual([145.3, 145.3])
+      expect(yield* landing(150.6)).toEqual([145, 145.6])
+      expect(yield* landing(150.3, 2)).toEqual([145, 145.3])
     }))
 })

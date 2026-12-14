@@ -300,7 +300,6 @@
       "dependencies": {
         "@effect-diagram/core": "workspace:*",
         "@effect-diagram/doc": "workspace:*",
-        "@effect-diagram/drag": "workspace:*",
         "@effect-diagram/grammar": "workspace:*",
         "@effect-diagram/layout": "workspace:*",
         "@effect-diagram/scale": "workspace:*",

@@ -38,7 +38,7 @@ export class Persistence extends /*#__PURE__*/ Context.Service<Persistence, {
 }>()("~effect-diagram/board/Persistence") {}
 
 /** Entries in clock order (`Hlc.Order`). */
-export const byClock = (entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> =>
+const byClock = (entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> =>
   Array.sort(entries, (a: Entry, b: Entry) => Hlc.Order(a.hlc, b.hlc))
 
 /**
@@ -50,8 +50,6 @@ export const layerMemory: Layer.Layer<Persistence> = /*#__PURE__*/ Layer.effect(
   Effect.gen(function*() {
     const kept = yield* TxRef.make<ReadonlyArray<Entry>>([])
     const fresh = yield* TxPubSub.unbounded<Entry>()
-    const append = (entry: Entry) =>
-      Effect.tx(Effect.andThen(TxRef.update(kept, (all) => [...all, entry]), TxPubSub.publish(fresh, entry)))
     const reading = Effect.acquireRelease(
       Effect.tx(Effect.gen(function*() {
         const queue = yield* TxPubSub.acquireSubscriber(fresh)
@@ -60,7 +58,10 @@ export const layerMemory: Layer.Layer<Persistence> = /*#__PURE__*/ Layer.effect(
       ({ queue }) => Effect.tx(TxPubSub.releaseSubscriber(fresh, queue))
     )
     return Persistence.of({
-      append: (entry) => Effect.asVoid(append(entry)),
+      append: (entry) =>
+        Effect.tx(
+          Effect.andThen(TxRef.update(kept, (all) => [...all, entry]), Effect.asVoid(TxPubSub.publish(fresh, entry)))
+        ),
       entries: Stream.unwrap(
         Effect.map(
           reading,

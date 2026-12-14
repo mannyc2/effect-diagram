@@ -114,7 +114,7 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
       Math.max(48, ...Array.map(words, (t) => t.width + 24)),
       Math.max(56, ...Array.map(words, (t) => t.height + 32))
     ] as const
-    return Cells.arrange(kids, columns, false, p, room)
+    return Cells.arrange(kids, columns, false, p, room, "fit")
   })
 }
 

@@ -110,6 +110,11 @@ builds on them.
 
 ### M0: one base and the test infrastructure
 
+_Done 2026-12-14._ Step 8 (`v2/m0-assets`): all eight audited holes were real, each red then green
+(`test/AssetsHttp.test.ts`, `test/AssetsSniff.test.ts`); spec 07 §2.2 restated: the library checks the addresses and
+hands them to the host's client (`Assets.PinnedHost`), and pinning is the client's. Not built: a pinning client for a
+host. `apps/cli` builds no asset layer (a config's `assets` slot supplies one), so it has no default to give.
+
 1. Commit `v2/gate-speed` and merge it into `v2/phases`.
 2. Commit the uncommitted work on `v2/p4-drag` and `v2/p4-board` to their lane branches as is, so a working tree is no
    longer its only copy.
@@ -124,6 +129,13 @@ builds on them.
    everything else, and about 1–2 days of work.
 
 ### M1: contracts and the first golden programs
+
+_Status 2026-12-14:_ items 2, 5 and 6 done (`v2/m1-layers`): `Layers` lives in `@effect-diagram/board/Layers`, re-exported
+as `effect-diagram/Layers`; G5 and G6 are golden tests. G6 changed `drawTotal`: a text service that dies is now a
+defect, not an "omitted" problem, for every stream, actor and board built on it (a drawing that throws still gives an
+"omitted" scene). G1's layout assertions pass; its accent waits on `Visual.prepare` reading `Look.Current`, a
+one-line fix that lands after `v2/m1-scene`. G5's spy solver waits on M4. Items 1 and 3 are in lanes
+(`v2/m1-contracts`, `v2/m1-scene`), and D5's rename in `v2/m1-page`.
 
 1. Freeze C2–C4 with T3 type tests:
    - curation/04's B1–B7;

@@ -25,6 +25,7 @@ import * as Option from "effect/Option"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as TxRef from "effect/TxRef"
 import type { Held, PointerSample, Preview, Rebased, RebaseDecision, Spec, Target } from "./dragTypes.ts"
@@ -477,7 +478,12 @@ const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: 
         yield* pendingMove(actor, ch)
         const choice = Option.map(Option.fromUndefinedOr(choiceOf(actor.memory)), (c) => c.action)
         actor.done = true
-        yield* Deferred.succeed(cmd.reply, drop(actor, choice))
+        // An apply that throws at the drop ends the drag, the drop dying with the defect for its caller.
+        const dropped = Result.try(() => drop(actor, choice))
+        yield* Deferred.done(
+          cmd.reply,
+          Result.isSuccess(dropped) ? Exit.succeed(dropped.success) : Exit.die(dropped.failure)
+        )
         break
       }
       case "Cancel":

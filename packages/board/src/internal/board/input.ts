@@ -24,7 +24,7 @@ import * as Conflict from "./conflict.ts"
 import { type Dragging, due, emit, type Held, IDLE, type Live, type Message, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
-import { dragCamera, sceneAt, screenAt } from "./space.ts"
+import { sceneAt, screenAt } from "./space.ts"
 
 /** How far a press moves before it drags, in the view's px. */
 const SLOP = 3
@@ -217,7 +217,7 @@ const pickUp = <M, E>(live: Live<M, E>, s: State<M>) =>
     const at = part === undefined ? undefined : middle(s.scene, part)
     const found = part === undefined || at === undefined ? undefined : pressed(live, s, part, at)
     if (part === undefined || at === undefined || found === undefined) return
-    const camera = dragCamera(s.camera, s.scene)
+    const camera = live.dragCamera(s.camera, s.scene)
     const from = Drag.sample(screenAt(camera, at), 0, yield* Clock.currentTimeMillis)
     const held: Held<M> = {
       part,
@@ -269,7 +269,7 @@ const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
 }
 
 const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) => {
-  const camera = dragCamera(s.camera, s.scene)
+  const camera = live.dragCamera(s.camera, s.scene)
   const at = sceneAt(camera, input.sample.at)
   const part = pressedAt(s.scene, at)
   const found = part === undefined ? undefined : pressed(live, s, part, at)
@@ -301,7 +301,7 @@ const ownsPointer = <M>(h: Held<M> | undefined, pointer: number): h is Held<M> =
 const pointerMove = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) =>
   Effect.gen(function*() {
     const h = live.held
-    if (h === undefined) return yield* hover(live, s, sceneAt(dragCamera(s.camera, s.scene), input.sample.at))
+    if (h === undefined) return yield* hover(live, s, sceneAt(live.dragCamera(s.camera, s.scene), input.sample.at))
     if (!ownsPointer(h, input.pointer)) return
     if (h.phase._tag === "Pressed" && past(input.sample.at, h.from.at)) yield* begin(live, h, s)
     if (h.phase._tag === "Dragging") yield* moved(h, h.phase, input.sample)

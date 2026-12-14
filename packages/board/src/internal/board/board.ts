@@ -69,7 +69,7 @@ import {
   syncLatch
 } from "./live.ts"
 import { type Entry, Persistence } from "./persistence.ts"
-import { home } from "./space.ts"
+import { dragCamera, home } from "./space.ts"
 
 export { pressedAt } from "./input.ts"
 
@@ -78,13 +78,15 @@ const CAPACITY = 256
 
 /**
  * Seams for planted mutants (`test/board/`), each the board's own when absent: how a change commits, how a mark names
- * the history, how far a reader of `events` may fall behind, and how a drag in hand meets a change landed under it.
+ * the history, how far a reader of `events` may fall behind, how a drag in hand meets a change landed under it, and
+ * how a drag reads the board's camera.
  */
 export interface Seams {
   readonly commit?: Commit | undefined
   readonly marks?: Histories.Marks | undefined
   readonly capacity?: number | undefined
   readonly decide?: Conflict.Rule | undefined
+  readonly camera?: ((camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera) | undefined
 }
 
 /** What `make` makes: the board and its live context. */
@@ -181,6 +183,7 @@ const liveFor = <M, E, R>(
       marks: seams.marks ?? Histories.byId,
       commit: seams.commit ?? Commits.commit,
       decide: seams.decide ?? Conflict.decide,
+      dragCamera: seams.camera ?? dragCamera,
       reduced: () =>
         Option.match(preferences, {
           onNone: () => false,

@@ -253,6 +253,8 @@ export interface Live<M, E> {
   readonly commit: Commit
   /** How a drag in hand meets changes landed under it (`Conflict.decide`, or a test's mutant). */
   readonly decide: Conflict.Rule
+  /** How a drag reads the board's camera (`space.ts`'s `dragCamera`, or a test's mutant). */
+  readonly dragCamera: (camera: Camera.Camera, scene: Scene.Scene) => Camera.Camera
   /** Whether the reader asks for less motion (`Preferences`), as they ask now. */
   readonly reduced: () => boolean
   onScreen: Scene.Scene

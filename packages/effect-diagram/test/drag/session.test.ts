@@ -1,10 +1,10 @@
 /**
- * A drag session as its host sees it (spec 04 §3.1, drag-semantics.md 1, 2, 5 and 9), on the slider (`slider.ts`): each
- * preview stamped with the sample it answers, the epoch and the shown state's key; the newest move wins over moves the
- * actor has not taken, and a slow reader of the previews sees the newest; a drop or a cancel is taken before any move,
- * a drop landing on the latest move's choice as the target's `apply` checks it and a cancel on the start exactly; and
- * nothing the session forked runs on once it ends or its scope closes. Every expected answer is worked by hand from the
- * stops' places (the default feel: 8 px of stickiness, 2 px of jitter).
+ * A drag session as its host sees it (spec 04 §3.1, drag-semantics.md 1 to 5 and 9), on the slider (`slider.ts`): each
+ * preview stamped with the sample it answers, the epoch and the shown state's key (a vary's its own, whatever its
+ * numbers); the newest move wins over moves the actor has not taken, and a slow reader of the previews sees the newest;
+ * a drop or a cancel is taken before any move, a drop landing on the latest move's choice as the target's `apply` checks
+ * it and a cancel on the start exactly; and nothing the session forked runs on once it ends or its scope closes. Every
+ * expected answer is worked by hand from the stops' places (the default feel: 8 px of stickiness, 2 px of jitter).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -15,7 +15,7 @@ import * as Fiber from "effect/Fiber"
 import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { knobAt, pressAt, sample, sceneAt, type Slider, slider, stampOf, stops } from "./slider.ts"
+import { continuous, knobAt, pressAt, sample, sceneAt, type Slider, slider, stampOf, stops } from "./slider.ts"
 
 /** The fibers a supervised region left alive, past the one asking. */
 const leftAlive = (diagnostics: FiberDiagnostics.FiberDiagnostics) =>
@@ -92,6 +92,24 @@ describe("Drag session: stamps", () => {
         choice: 250,
         shown: 250
       })
+    }))
+
+  it.effect("keeps a vary's key while its numbers change", () =>
+    Effect.gen(function*() {
+      const s = yield* Drag.start(slider({ spec: (state) => continuous(state) }), pressAt(50))
+      const at = (x: number, seq: number) =>
+        Effect.gen(function*() {
+          yield* s.move(sample(x, seq))
+          yield* s.awaitSettled
+          const p = yield* s.latest
+          return { matchId: p.matchId, continuous: p.continuous, shown: Math.round(Option.getOrThrow(p.shown).value) }
+        })
+      // The knob is guessed where it is drawn and pressed on its centre, so the value follows the pointer's x: 100,
+      // then 120. The key is the vary's own both times, never its numbers.
+      const [first, second] = [yield* at(100, 1), yield* at(120, 2)]
+      expect([first.continuous, first.shown, second.continuous, second.shown]).toEqual([true, 100, true, 120])
+      expect(first.matchId).not.toBe("")
+      expect(second.matchId).toBe(first.matchId)
     }))
 
   it.effect("publishes previews whose pointerSeq and epoch never go back, ending on the drop's", () =>

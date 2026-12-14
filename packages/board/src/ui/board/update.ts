@@ -84,7 +84,13 @@ export const chordOf = (plugins: ReadonlyArray<Placed>) => memo(chords, plugins,
 /** The live region's words, as a plugin's chord says them. */
 const said = /*#__PURE__*/ BoardViewDef.update("Said", ($, { words }) => $.evolve({ said: words }))
 
-type Update = Parameters<typeof said>[0]
+type Props = (typeof BoardViewDef)["props"]["Type"]
+type Model = (typeof BoardViewDef)["model"]["Type"]
+type Reads = NonNullable<(typeof BoardViewDef)["reads"]>
+/** `$` in the update, named so a declaration can name it: the view has no queries (`{}`) and reads the board. */
+type Update = Component.Update<Model, BoardViewMessage, never, Props, {}, BoardViewMessage, Reads>
+/** What a message makes of the Model: the Model, or a step that runs a Command. */
+type Next = Model | Component.Step<Model, BoardViewMessage, never>
 interface Point {
   readonly x: number
   readonly y: number
@@ -123,7 +129,7 @@ const changed = /*#__PURE__*/ BoardViewDef.update("ChangedBoard", ($) => {
  * What each message does to the Model, and the Commands it runs.
  * @stability experimental
  */
-export const update = /*#__PURE__*/ BoardViewDef.update({
+export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE__*/ BoardViewDef.update({
   PressedPointer: ($, point) => pointed($, "Down", point),
   MovedPointer: ($, point) => pointed($, "Move", point),
   ReleasedPointer: ($, point) => pointed($, "Up", point),

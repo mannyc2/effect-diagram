@@ -153,12 +153,13 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
   const a = m.shown.active
   switch (a._tag) {
     case "Blended": {
-      // The blend by the join, drawn, once a render of it has landed; the members' marks mixed till then.
+      // The blend by the join, drawn, once a render of it has landed; the members' marks mixed till then, the start's
+      // holding what they do not.
       const scenes = Array.flatMap(a.weights, ([member, w]) => {
         const sc = memberScene(member)
-        return sc === undefined ? [] : [[sc, w] as const]
+        return sc === undefined ? [] : [[sc, w * a.held] as const]
       })
-      const scene = a.blend?.scene ?? blend(scenes)
+      const scene = a.blend?.scene ?? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
       const first = a.weights[0]?.[0]
       const part = first === undefined
         ? m.part

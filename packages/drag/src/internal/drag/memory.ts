@@ -150,7 +150,13 @@ export type Active<M, A> =
     readonly id: string
     /** The heaviest member: what a drop lands on where the between has no join. */
     readonly heaviest: Member<M, A>
+    /** The members' shares among themselves, summing to 1: what the join mixes and a drop lands by. */
     readonly weights: ReadonlyArray<readonly [Member<M, A>, number]>
+    /**
+     * How much of the blend the members hold, out of 1: the rest is the start's scene, standing in for a member still
+     * to land or still fading in.
+     */
+    readonly held: number
     /** The blend by the between's join, where it has one: drawn, and dropped on. */
     readonly blend: BlendMemory<A> | undefined
   }

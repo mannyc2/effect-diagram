@@ -130,12 +130,23 @@ host. `apps/cli` builds no asset layer (a config's `assets` slot supplies one), 
 
 ### M1: contracts and the first golden programs
 
-_Status 2026-12-14:_ items 2, 5 and 6 done (`v2/m1-layers`): `Layers` lives in `@effect-diagram/board/Layers`, re-exported
-as `effect-diagram/Layers`; G5 and G6 are golden tests. G6 changed `drawTotal`: a text service that dies is now a
-defect, not an "omitted" problem, for every stream, actor and board built on it (a drawing that throws still gives an
-"omitted" scene). G1's layout assertions pass; its accent waits on `Visual.prepare` reading `Look.Current`, a
-one-line fix that lands after `v2/m1-scene`. G5's spy solver waits on M4. Items 1 and 3 are in lanes
-(`v2/m1-contracts`, `v2/m1-scene`), and D5's rename in `v2/m1-page`.
+_Status 2026-12-14:_ items 2–6 done; item 1 (C2, C4) is in `v2/m1-contracts`.
+
+- `Layers` lives in `@effect-diagram/board/Layers`, re-exported as `effect-diagram/Layers`.
+- G1, G5 and G6 are golden tests. G1 and G6 pass whole; G5's spy solver is `it.fails` until M4.
+- G6 changed `drawTotal`: a text service that dies is now a defect, not an "omitted" problem, for every stream, actor
+  and board built on it (a drawing that throws still gives an "omitted" scene).
+- `Visual.prepare` draws in `Look.Current` when given no look, so `Look.withOverride` reaches a compiled visual.
+- `v2/m1-scene`: all ten audited Phase 1 bugs were real, each red then green, and each red commit carries the law change
+  that reaches it (posed groups, sealed roots, id-less relations, modifier order, negative places, nested aligns, concave
+  and ringed shapes, trace spurs and zero-area marks, deep-zoom flights in a new `flightLaw`, backdrops round a scene).
+  No mutant was planted: the visual laws cannot be pointed at another implementation, so each red commit stands in for
+  one. Commits 96f0fca1..c76e1374 fail types and lint (fixed at ef970b20): do not bisect into them. Left open: callout
+  content and connector labels fall outside the root's bounds; `strokeScaling` has a unit test and no law.
+- Under load (load average over 100, five lanes on one Mac) parcel's laws hit their 120 s timeout twice; each passed
+  alone. Capped workers on gpu should end it; if not, it is a flaky test to fix, not to retry.
+- D5's rename is in (`v2/m1-page`): motion's `Stage` is `Page`, `Board.stage` is `Board.page`, a film's `stage` field
+  is `page`, and `effect-diagram/Stage` is free for M2.
 
 1. Freeze C2–C4 with T3 type tests:
    - curation/04's B1–B7;

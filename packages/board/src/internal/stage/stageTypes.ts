@@ -101,7 +101,10 @@ export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspecta
   readonly input: (event: Input) => Effect.Effect<void>
   /** A new state, drawn and shown; a drag in hand is rebased onto it (`Session.rebase`, regenerating). */
   readonly setState: (next: S) => Effect.Effect<void>
-  /** A clip or a timeline played on the stage's frames; it completes once settled. */
+  /**
+   * A clip or a timeline played on the stage's frames; it completes once settled, or once a press that picks a part up
+   * ends it (the press's drag starts from the scene it left on screen).
+   */
   readonly play: (clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
 }
 

@@ -1,7 +1,8 @@
 /**
  * Renders landing. Which state the engine draws next (the shown one, a vary's newest solution, a blend's members and
  * its join, then the nearest the pointer by a spatial index over the press's targets) and the model it draws; each
- * landed render's target, admitted at the pointer's pace; a `vary`'s probes and solutions; a switch's new start. Plain.
+ * landed render's target, admitted at the pointer's pace; a `vary`'s probes and solutions; a switch's new start, which
+ * is never a state whose render draws no held part (`goingOnFrom` refuses one: there would be nothing to hold). Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"

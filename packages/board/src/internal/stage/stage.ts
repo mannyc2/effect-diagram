@@ -157,17 +157,30 @@ const previewed = <S, A, R, E>(a: Actor<S, A, R, E>, held: Held<S, A>, preview: 
   return Effect.andThen(show(a.shown, preview.scene), interact(a.shown, { _tag: "Dragging", part: held.part, preview }))
 }
 
-/** Ends the drag in hand: a drop lands its action through `apply` and draws it; a cancel, or a refusal, puts back. */
-const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "cancel") =>
+/** A drag over, however it ended: its scope closed, and the drawing of the state the stage has shown, idle. */
+const after = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>): Effect.Effect<void> =>
   Effect.gen(function*() {
-    a.held = undefined
-    const choice = how === "drop" ? yield* h.session.drop : yield* Effect.as(h.session.cancel, Option.none<A>())
     yield* Scope.close(h.scope, Exit.void)
-    const next = Option.flatMap(choice, (action) => a.target.apply(a.state, action))
-    const landed = Option.isSome(next) && (yield* draw(a, next.value))
-    if (!landed) yield* show(a.shown, a.drawn)
+    yield* show(a.shown, a.drawn)
     yield* interact(a.shown, IDLE)
   })
+
+/**
+ * Ends the drag in hand: a drop lands its action through `apply` and draws it; a cancel, or a refusal, puts back.
+ * Ended however it ends, the page's code failing too (`apply`, the drawing): what it lands is shown, else the state's
+ * drawing as it was, and the stage is idle, the defect told to the caller.
+ */
+const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "cancel") =>
+  Effect.ensuring(
+    Effect.gen(function*() {
+      a.held = undefined
+      const choice = how === "drop" ? yield* h.session.drop : yield* Effect.as(h.session.cancel, Option.none<A>())
+      yield* Scope.close(h.scope, Exit.void)
+      const next = Option.flatMap(choice, (action) => a.target.apply(a.state, action))
+      if (Option.isSome(next)) yield* draw(a, next.value)
+    }),
+    after(a, h)
+  )
 
 /** A sample given to the drag in hand. */
 const moved = <S, A>(h: Held<S, A>, sample: Drag.PointerSample): Effect.Effect<void> => {

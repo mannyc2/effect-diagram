@@ -4,7 +4,8 @@
  * view's gesture mount with what the mount reports once it has turned the browser's events into points in the
  * drawing's box, which the view maps to its messages, and fires keys at the board's box, so every input reaches the
  * board through the view's own handlers and Commands. `frame` moves the TestClock and fires an animation frame; `marks`
- * and `svg` read what the view drew, and `page` is the mounted page, for a locator and the view's message log.
+ * and `svg` read what the view drew, and `page` is the mounted page, for a locator and the view's message log. `mount`
+ * mounts the view a page makes of a recorded board, one at a time over the same board.
  *
  * @stability experimental
  * @since 1.0.0
@@ -21,6 +22,7 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
+import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import type { Play } from "effect/ui/testing"
@@ -119,12 +121,31 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
   Play.StepError,
   TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
 > =>
+  Effect.flatMap(Board.makeRecorded(diagram)(model, options), (recorded) =>
+    mount(
+      recorded,
+      BoardView.make(recorded.board, { scheme: options?.scheme, label: options?.label, plugins: options?.plugins })
+    ))
+
+/**
+ * Mounts a view of a board that `Board.makeRecorded` made on the test host, for the life of the scope: the view as a
+ * page makes it, such as `BoardView.make` over the board, or over a wrapper of its adapter. The board outlives the
+ * mount, so a view mounted after it reads the board as the last one left it. Provide `TestHost.layer()` and
+ * `TestAnimationFrames.layer`; time moves on the TestClock.
+ * @stability experimental
+ */
+export const mount = <M>(
+  recorded: Board.Recorded<M>,
+  view: <Msg>(h: Html.H<Msg>) => View.Content<Msg>
+): Effect.Effect<
+  TestBoard<M>,
+  Play.StepError,
+  TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope
+> =>
   Effect.gen(function*() {
-    const recorded = yield* Board.makeRecorded(diagram)(model, options)
     const { board } = recorded
     const host = yield* TestHost.TestHost
     const context = yield* Effect.context<TestHost.TestHost | TestAnimationFrames.TestAnimationFrames>()
-    const view = BoardView.make(board, { scheme: options?.scheme, label: options?.label, plugins: options?.plugins })
     const Page = Html.component({ name: "TestBoard", model: Schema.Null, message: Schema.Never }).make({
       init: () => null,
       update: ($) => $.model,

@@ -1,0 +1,410 @@
+/**
+ * Suite 5 of spec 04 §4.2: what a reader without a pointer meets. An announcer says at most one thing a key every
+ * window, the latest of a burst said when its window ends (`announceRateLaw`); and a part carried by the keys goes
+ * where a pointer could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`).
+ *
+ * @stability unstable
+ * @since 1.0.0
+ */
+import * as A11y from "@effect-diagram/board/A11y"
+import type * as Board from "@effect-diagram/board/Board"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Part from "@effect-diagram/doc/Part"
+import type * as Patch from "@effect-diagram/doc/Patch"
+import * as Drag from "@effect-diagram/drag/Drag"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Text from "@effect-diagram/text/Text"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
+import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as TestClock from "effect/testing/TestClock"
+import {
+  type BoardMaker,
+  counted,
+  hands,
+  middleOf,
+  overModelsDrawn,
+  pressOn,
+  type Tested,
+  toldSince
+} from "../../internal/testing/interaction.ts"
+import { broken, check } from "../../internal/testing/run.ts"
+import type { LawResult } from "../law.ts"
+import type { LawOptions } from "../models.ts"
+
+/** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
+export type AnnouncerMaker = (
+  say: (announcement: A11y.Announcement) => Effect.Effect<void>
+) => Effect.Effect<A11y.Announcer["Service"], never, Scope.Scope>
+
+const Gap = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.Literals([0, 1, 125, 249, 250, 251, 500]),
+  /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 400 }))
+])
+
+/** One announcement of a burst: the ms after the one before, its key and its level. */
+const Said = /*#__PURE__*/ Schema.Struct({
+  gap: Gap,
+  key: /*#__PURE__*/ Schema.Literals(["a", "b", "c"]),
+  level: /*#__PURE__*/ Schema.Literals(["polite", "assertive"])
+})
+type Said = typeof Said.Type
+
+const Burst = /*#__PURE__*/ Schema.Array(Said).check(/*#__PURE__*/ Schema.isBetweenLength(1, 16))
+
+/** The bursts worked by hand: one; a key's burst; two keys at once; a window's edge, met empty and met waiting. */
+const BURSTS: ReadonlyArray<ReadonlyArray<Said>> = [
+  [{ gap: 0, key: "a", level: "polite" }],
+  [
+    { gap: 0, key: "a", level: "polite" },
+    { gap: 50, key: "a", level: "polite" },
+    { gap: 50, key: "a", level: "assertive" },
+    { gap: 50, key: "a", level: "polite" }
+  ],
+  [
+    { gap: 0, key: "a", level: "polite" },
+    { gap: 0, key: "b", level: "polite" },
+    { gap: 100, key: "a", level: "polite" },
+    { gap: 100, key: "b", level: "assertive" }
+  ],
+  [{ gap: 0, key: "a", level: "polite" }, { gap: 250, key: "a", level: "polite" }],
+  [
+    { gap: 0, key: "a", level: "polite" },
+    { gap: 100, key: "a", level: "polite" },
+    { gap: 150, key: "a", level: "polite" }
+  ]
+]
+
+/** A key's window as the hand-worked throttle keeps it: when it ends, what waits for its end, and when it was armed. */
+interface Window {
+  readonly end: number
+  readonly pending: A11y.Announcement | undefined
+  readonly armed: number
+}
+
+/** Windows in the order they end: the sooner first, and of those ending at once, the one armed first. */
+const ENDING: Order.Order<readonly [string, Window]> = /*#__PURE__*/ Order.combine(
+  /*#__PURE__*/ Order.mapInput(Order.Number, ([, w]: readonly [string, Window]) => w.end),
+  /*#__PURE__*/ Order.mapInput(Order.Number, ([, w]: readonly [string, Window]) => w.armed)
+)
+
+/**
+ * What a burst begun at `t0` says, worked by hand: a key's first is said at once and opens its window; one that comes
+ * while the window is open waits, replacing what waited; a window ends `WINDOW_MS` after it opened, saying what
+ * waits (at its end, and opening the next window) or freeing the key. A window that ends when an announcement comes
+ * ends first (its sleep is woken as the clock moves, before the announcement is made); windows that end at once end
+ * in the order they were armed.
+ */
+const throttled = (t0: number, burst: ReadonlyArray<Said>): ReadonlyArray<A11y.Announcement> => {
+  const out: Array<A11y.Announcement> = []
+  const windows = new Map<string, Window>()
+  let armed = 0
+  const endUntil = (t: number) => {
+    for (;;) {
+      const next = Array.head(Array.sort(Array.filter([...windows], ([, w]) => w.end <= t), ENDING))
+      if (Option.isNone(next)) return
+      const [key, w] = next.value
+      if (w.pending === undefined) windows.delete(key)
+      else {
+        out.push({ ...w.pending, at: w.end })
+        windows.set(key, { end: w.end + A11y.WINDOW_MS, pending: undefined, armed: armed++ })
+      }
+    }
+  }
+  let t = t0
+  for (const [i, step] of burst.entries()) {
+    t += step.gap
+    endUntil(t)
+    const said: A11y.Announcement = { message: `m${i}`, level: step.level, key: step.key, at: t }
+    const open = windows.get(step.key)
+    if (open === undefined) {
+      out.push(said)
+      windows.set(step.key, { end: t + A11y.WINDOW_MS, pending: undefined, armed: armed++ })
+    } else windows.set(step.key, { ...open, pending: said })
+  }
+  endUntil(Infinity)
+  return out
+}
+
+const words = (said: ReadonlyArray<A11y.Announcement>) => Array.map(said, (a) => `${a.message} ${a.level}@${a.at}`)
+
+/**
+ * An announcer says at most one thing a key every `A11y.WINDOW_MS` (250 ms), the latest of a burst said when its window
+ * ends: over the bursts worked by hand and bursts drawn (up to sixteen announcements over three keys and both levels,
+ * gaps drawn round a window's edge), each announcer `make` makes says, key by key, exactly what the hand-worked
+ * throttle says, word, level and time; on no key are two things said less than a window apart; and all of it in time
+ * order. Run on the TestClock (`it.effect` provides one): each gap is the clock moved.
+ */
+export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Effect.Effect<LawResult> =>
+  check(
+    "announceRateLaw",
+    Arbitrary.schema(Burst),
+    BURSTS,
+    (burst) =>
+      Effect.scoped(Effect.gen(function*() {
+        const said: Array<A11y.Announcement> = []
+        const announcer = yield* make((a) => Effect.sync(() => void said.push(a)))
+        const t0 = yield* Clock.currentTimeMillis
+        for (const [i, step] of burst.entries()) {
+          yield* TestClock.adjust(step.gap)
+          yield* announcer.announce(`m${i}`, { key: step.key, level: step.level })
+        }
+        yield* TestClock.adjust(2 * A11y.WINDOW_MS)
+        const expected = throttled(t0, burst)
+        for (const key of ["a", "b", "c"]) {
+          const [got, want] = [Array.filter(said, (a) => a.key === key), Array.filter(expected, (a) => a.key === key)]
+          const close = Array.findFirst(Array.drop(got, 1), (a, i) => a.at - (got[i]?.at ?? -Infinity) < A11y.WINDOW_MS)
+          if (Option.isSome(close)) {
+            return yield* broken({ burst, said: words(got) }, `key ${key} said two things within a window`)
+          }
+          if (!Equal.equals(words(got), words(want))) {
+            return yield* broken({ burst, said: words(got), expected: words(want) }, `key ${key} said otherwise`)
+          }
+        }
+        if (Array.some(Array.drop(said, 1), (a, i) => a.at < (said[i]?.at ?? 0))) {
+          return yield* broken({ burst, said: words(said) }, "said out of time order")
+        }
+      })),
+    options
+  )
+
+const Arrow = /*#__PURE__*/ Schema.Struct({
+  key: /*#__PURE__*/ Schema.Literals(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]),
+  shift: Schema.Boolean
+})
+
+/** A keyboard drag: which part that moves (counted round them), the arrows pressed, and whether Enter or Escape ends it. */
+const Gesture = /*#__PURE__*/ Schema.Struct({
+  part: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 })),
+  arrows: /*#__PURE__*/ Schema.Array(Arrow).check(/*#__PURE__*/ Schema.isBetweenLength(1, 4)),
+  end: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 3 }))
+})
+type Gesture = typeof Gesture.Type
+
+/** How a gesture ends: Escape one time in four, Enter else. */
+const endOf = (g: Gesture): "Enter" | "Escape" => (g.end === 0 ? "Escape" : "Enter")
+
+/** The patches of the edits a board told. */
+const editsOf = (told: ReadonlyArray<Board.Event>): ReadonlyArray<Patch.Patch> =>
+  Array.flatMap(told, (e) => (e._tag === "Edited" ? [e.patch] : []))
+
+/** What the keys left: what the drag chose last, and the edits and state its end left. */
+interface Carried<M> {
+  readonly choice: Option.Option<Diagram.Choice>
+  readonly edits: ReadonlyArray<Patch.Patch>
+  readonly after: Board.State<M>
+}
+
+/** A case's part: the `n`-th part that moves (counted round them). */
+const pick = <M>(tested: Tested<M>, scene: Scene.Scene, n: number) => {
+  const parts = Array.filter([...Drag.mainMarks(scene).keys()], (p) => tested.board.viewAdapter.moves(p))
+  return Array.get(parts, n % Math.max(1, parts.length))
+}
+
+/**
+ * `part` picked up with Space on `tested`, made for `model`, carried by the gesture's arrows and ended by its Enter or
+ * Escape. Fails where Space holds no drag of the part at its start, an arrow lets go of it, the first arrow shows a
+ * choice `Diagram.moves` does not offer, or a choice shown under an offered key carries another edit than offered.
+ */
+const carried = <M, E>(diagram: Diagram.Diagram<M, E>, tested: Tested<M>, model: M, part: string, g: Gesture) =>
+  Effect.gen(function*() {
+    const hand = hands(tested)
+    const start = yield* hand.state
+    const offered = Option.match(Part.fromKey(part), {
+      onNone: () => [],
+      onSome: (ref) => Diagram.moves(diagram, model, start.scene, ref)
+    })
+    yield* tested.board.select([part])
+    yield* hand.key("Space")
+    const held = (yield* hand.state).interaction
+    if (held._tag !== "Dragging" || held.part !== part || Option.isSome(held.preview.choice)) {
+      return yield* broken({ model, part }, `Space did not pick ${part} up at its start (${held._tag})`)
+    }
+    let choice = Option.none<Diagram.Choice>()
+    for (const [i, arrow] of g.arrows.entries()) {
+      yield* hand.key(arrow.key, arrow.shift)
+      const now = (yield* hand.state).interaction
+      if (now._tag !== "Dragging") return yield* broken({ model, part, g }, `${arrow.key} let go of ${part}`)
+      choice = Option.filter(now.preview.choice, (c) => c.patch.length > 0)
+      if (Option.isNone(choice)) continue
+      const c = choice.value
+      const same = Array.findFirst(offered, (o) => o.key === c.key)
+      if (Option.isSome(same) && !Equal.equals(same.value.patch, c.patch)) {
+        return yield* broken({ model, part, g, key: c.key }, `${c.key} carries another edit than Diagram.moves offers`)
+      }
+      if (Option.isNone(same) && i === 0 && !arrow.shift) {
+        return yield* broken({ model, part, g, key: c.key }, `the first arrow shows ${c.key}, which no move offers`)
+      }
+    }
+    const told = (yield* tested.events).length
+    yield* hand.key(endOf(g))
+    const after = yield* hand.state
+    const done: Carried<M> = { choice, edits: editsOf(yield* toldSince(tested, told)), after }
+    return done
+  })
+
+/**
+ * The drag's end: the part let go, and the choice shown last landed as one edit, its patch exactly, where Enter ended
+ * a drag that showed one; nothing landed otherwise, the model as it was. What landed.
+ */
+const ended = <M>(model: M, g: Gesture, keys: Carried<M>, at: unknown) =>
+  Effect.gen(function*() {
+    if (keys.after.interaction._tag !== "Idle") return yield* broken(at, "the part is still held once the drag ended")
+    const lands = endOf(g) === "Enter" ? keys.choice : Option.none<Diagram.Choice>()
+    const expected = Option.match(lands, { onNone: (): ReadonlyArray<Patch.Patch> => [], onSome: (c) => [c.patch] })
+    if (keys.after.version !== expected.length || !Equal.equals(keys.edits, expected)) {
+      return yield* broken(
+        { at, landed: keys.edits },
+        `${endOf(g)} landed ${keys.edits.length} edits at version ${keys.after.version}, ` +
+          `not ${Option.isSome(lands) ? "the choice shown" : "nothing"}`
+      )
+    }
+    if (Option.isNone(lands) && !Equal.equals(keys.after.model, model)) {
+      return yield* broken(at, "a drag that landed nothing moved the model")
+    }
+    return lands
+  })
+
+/**
+ * The same drag by a pointer, as a hand makes it: pressed at `from`, carried to `to` in `STEPS` even steps, a frame
+ * apart (each move is matched once, against what the renders landed so far tell of each state's place), rested there
+ * past `admitMs` a frame at a time, and let go; the model it leaves and the edits it told. None where a press at `from`
+ * holds another part than `part`, or none (a part drawn over it, the plate of one beside it).
+ */
+const pointed = <M, R>(make: BoardMaker<M, R>, model: M, part: string, from: Scene.Point, to: Scene.Point) =>
+  Effect.gen(function*() {
+    const tested = yield* make(model, { animate: false })
+    const hand = hands(tested)
+    const frame = (at: Scene.Point) => Effect.andThen(TestClock.adjust(16), hand.pointer("Move", at))
+    yield* hand.pointer("Down", from)
+    const held = (yield* hand.state).selection
+    if (held.length !== 1 || held[0] !== part) return Option.none<Carried<M>>()
+    for (let k = 1; k <= STEPS; k++) {
+      yield* frame({ x: from.x + ((to.x - from.x) * k) / STEPS, y: from.y + ((to.y - from.y) * k) / STEPS })
+    }
+    for (let k = 0; k < STEPS; k++) yield* frame(to)
+    yield* hand.pointer("Up", to)
+    const done: Carried<M> = { choice: Option.none(), edits: editsOf(yield* tested.events), after: yield* hand.state }
+    return Option.some(done)
+  })
+
+/** A hand's steps to a place, and the frames it rests there: 8, 128 ms, past the drag's `admitMs` (120). */
+const STEPS = 8
+
+/** How far apart two states' places must lie for a pointer to tell them: twice the drag's stickiness (8 px). */
+const APART = 16
+
+/** Each state a press at `press` on `part` reaches, by key, with the place `Drag.targetOf` gives it, or why none. */
+const placesOf = <M>(
+  target: Diagram.DragTarget<M>,
+  model: M,
+  scene: Scene.Scene,
+  part: string,
+  press: Scene.Point
+) =>
+  Effect.forEach(
+    Drag.reach(target.specAt(model, scene, part, press), target),
+    (choice) =>
+      Effect.map(Effect.result(Drag.targetOf(target, model, scene, part, press, choice)), (at) =>
+        [choice.key, at] as const),
+    { concurrency: 1 }
+  )
+
+const samePoint = (a: Scene.Point, b: Scene.Point) => a.x === b.x && a.y === b.y
+
+/** A case: the model, the scene its board was made with, the part the keys carried, and the case as reported. */
+interface Case<M> {
+  readonly model: M
+  readonly scene: Scene.Scene
+  readonly part: string
+  readonly at: unknown
+}
+
+/**
+ * What Enter landed, landed by a pointer: pressed where the keys press the part (its middle), else where `pressOn`
+ * presses it, at the first of those whose drag reaches the choice (a line's press grabs the end nearer it) and that
+ * holds the part; carried to the place `Drag.targetOf` gives the choice, it lands what Enter landed, in one edit.
+ * Fails where the choice has no place; checks nothing where another state's place lies by it (a pointer cannot tell
+ * the two apart: a move that leaves the part where it stood, beside its start), or where no press both reaches the
+ * choice and holds the part.
+ */
+const byPointer = <M, R>(
+  make: BoardMaker<M, R>,
+  target: Diagram.DragTarget<M>,
+  c: Case<M>,
+  choice: Diagram.Choice,
+  keys: Carried<M>
+) =>
+  Effect.gen(function*() {
+    const presses = Array.dedupeWith(Array.getSomes([middleOf(c.scene, c.part), pressOn(c.scene, c.part)]), samePoint)
+    for (const press of presses) {
+      const places = yield* placesOf(target, c.model, c.scene, c.part, press)
+      const goal = Array.findFirst(places, ([key]) => key === choice.key)
+      if (Option.isNone(goal)) continue
+      const [, place] = goal.value
+      if (Result.isFailure(place)) {
+        return yield* broken(
+          { at: c.at, key: choice.key, why: place.failure },
+          `Drag.targetOf finds no place for ${choice.key}`
+        )
+      }
+      const to = place.success
+      const near = (p: Result.Result<Scene.Point, unknown>) =>
+        Result.isSuccess(p) && Math.hypot(p.success.x - to.x, p.success.y - to.y) < APART
+      if (Array.some(places, ([key, p]) => key !== choice.key && near(p))) return
+      const pointer = yield* pointed(make, c.model, c.part, press, to)
+      if (Option.isNone(pointer)) continue
+      if (!Equal.equals(pointer.value.after.model, keys.after.model) || pointer.value.edits.length !== 1) {
+        return yield* broken(
+          { at: c.at, key: choice.key, press, to, pointer: pointer.value.edits },
+          `a pointer carried to ${choice.key}'s place landed otherwise than Enter there`
+        )
+      }
+      return
+    }
+  })
+
+/**
+ * A part carried by the keys goes where a pointer could carry it and lands what a pointer's drop there lands: on a
+ * board made for a model, a part that moves selected and picked up with Space (held at its start, nothing chosen), then
+ * carried by one to four arrows (Shift among them), then Enter or Escape. The first arrow's choice is one
+ * `Diagram.moves` offers (what the keyboard and an agent are offered), and every choice under an offered key carries
+ * the edit offered. Escape lands nothing: no version, no edit, the model as it was, the part let go. Enter lands the
+ * choice shown last as one edit, its patch exactly (nothing where none is shown); and a pointer pressed on the part
+ * where the keys press it (its middle; else where `pressOn` presses it), carried as a hand carries it to the place
+ * `Drag.targetOf` gives that choice (where the press lands once the candidate is drawn), rested there and let go, on a
+ * board made alike, lands the same model in one edit. The guide example and the models `arbitrary` draws (those given
+ * in their place), each with a gesture drawn for it; a law that met no part that moves checked nothing.
+ */
+export const keyboardDragLaw = <M, E, R>(
+  diagram: Diagram.Diagram<M, E>,
+  make: BoardMaker<M, R>,
+  options?: LawOptions
+): Effect.Effect<LawResult, never, R | Text.TextMetrics> =>
+  counted("no model drew a part that moves", (tally) => {
+    const target = Diagram.dragTarget(diagram)
+    const holds = ([model, g]: readonly [M, Gesture]) =>
+      Effect.scoped(Effect.gen(function*() {
+        const tested = yield* make(model, { animate: false })
+        const scene = (yield* hands(tested).state).scene
+        const picked = pick(tested, scene, g.part)
+        if (Option.isNone(picked)) return
+        const part = picked.value
+        const at = { model, part, g }
+        const keys = yield* carried(diagram, tested, model, part, g)
+        const lands = yield* ended(model, g, keys, at)
+        tally.checked += 1
+        if (Option.isSome(lands)) yield* byPointer(make, target, { model, scene, part, at }, lands.value, keys)
+      }))
+    return overModelsDrawn("keyboardDragLaw", diagram, () => Arbitrary.schema(Gesture), holds, {
+      ...options,
+      runs: options?.runs ?? 200
+    })
+  })

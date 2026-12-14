@@ -7,10 +7,14 @@
  *   and one that measures text is refused by the law's type.
  * - `bindingHoldsLaw`: after any edit a board lands, every binding holds, the reactions landed in the edit's own
  *   commit and undo step; `keyBetweenOrderedLaw`: a key made between two others sorts between them.
+ * - `announceRateLaw`: an announcer says at most one thing a key every 250 ms, the latest of a burst said when its
+ *   window ends; `keyboardDragLaw`: a part carried by the keys goes where a pointer could carry it and lands what a
+ *   pointer's drop there lands.
  *
  * @stability unstable
  * @since 1.0.0
  */
 export type { BoardMaker, Tested } from "../internal/testing/interaction.ts"
 export * from "./interaction/bindings.ts"
+export * from "./interaction/keyboard.ts"
 export * from "./interaction/polymorphic.ts"

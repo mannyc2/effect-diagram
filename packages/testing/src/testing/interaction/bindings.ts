@@ -16,7 +16,7 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { type BoardMaker, overModelsDrawn, reached, type Tally } from "../../internal/testing/interaction.ts"
+import { type BoardMaker, counted, overModelsDrawn } from "../../internal/testing/interaction.ts"
 import { broken, check } from "../../internal/testing/run.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { LawResult } from "../law.ts"
@@ -32,65 +32,62 @@ const unheld = <M>(bindings: ReadonlyArray<Board.Binding<M>>, model: M) =>
  * lands, every binding's `react` answers none at both its ends on the model landed: the board landed the reactions to
  * a fixpoint. Each lands as one commit and one `Edited` event, and as one undo step: undoing once for each edit landed
  * puts back the model the board was made for, and leaves nothing to undo. The guide example and the models `arbitrary`
- * draws, each with its edits; a law whose edits never landed checked nothing.
+ * draws (those given in their place), each with edits drawn for it; a law whose edits never landed checked nothing.
  */
 export const bindingHoldsLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   bindings: ReadonlyArray<Board.Binding<M>>,
   make: BoardMaker<M, R>,
   options?: LawOptions & { readonly count?: number | undefined }
-): Effect.Effect<LawResult, never, R> => {
-  const tally: Tally = { checked: 0 }
-  const holds = ([model, drawn]: readonly [M, ReadonlyArray<Edit<M>>]) =>
-    Effect.scoped(Effect.gen(function*() {
-      const { board, events, settle } = yield* make(model, { bindings, animate: false })
-      let landed = 0
-      for (const [i, edit] of drawn.entries()) {
-        const [before, told] = [yield* SubscriptionRef.get(board.state), (yield* events).length]
-        yield* Effect.exit(board.update(() => edit.model))
+): Effect.Effect<LawResult, never, R> =>
+  counted("no edit landed", (tally) => {
+    const holds = ([model, drawn]: readonly [M, ReadonlyArray<Edit<M>>]) =>
+      Effect.scoped(Effect.gen(function*() {
+        const { board, events, settle } = yield* make(model, { bindings, animate: false })
+        let landed = 0
+        for (const [i, edit] of drawn.entries()) {
+          const [before, told] = [yield* SubscriptionRef.get(board.state), (yield* events).length]
+          yield* Effect.exit(board.update(() => edit.model))
+          yield* settle
+          const after = yield* SubscriptionRef.get(board.state)
+          const edited = Array.filter(Array.drop(yield* events, told), (e) => e._tag === "Edited")
+          if (after.version === before.version && edited.length === 0) continue
+          if (after.version !== before.version + 1 || edited.length !== 1) {
+            return yield* broken(
+              { model, edit: i },
+              `edit ${i} moved the version from ${before.version} to ${after.version} and told ${edited.length} edits: ` +
+                `an edit and its reactions land as one commit`
+            )
+          }
+          landed += 1
+          tally.checked += 1
+          const loose = unheld(bindings, after.model)
+          if (Option.isSome(loose)) {
+            return yield* broken(
+              { model, edit: i, landed: after.model },
+              `after edit ${i} ${loose.value.type} still reacts`
+            )
+          }
+        }
+        for (let n = 0; n < landed; n++) yield* board.undo
         yield* settle
-        const after = yield* SubscriptionRef.get(board.state)
-        const edited = Array.filter(Array.drop(yield* events, told), (e) => e._tag === "Edited")
-        if (after.version === before.version && edited.length === 0) continue
-        if (after.version !== before.version + 1 || edited.length !== 1) {
+        const back = yield* SubscriptionRef.get(board.state)
+        if (!Equal.equals(back.model, model) || back.canUndo) {
           return yield* broken(
-            { model, edit: i },
-            `edit ${i} moved the version from ${before.version} to ${after.version} and told ${edited.length} edits: ` +
-              `an edit and its reactions land as one commit`
+            { model, landed },
+            `${landed} undos ${back.canUndo ? "left more to undo" : "did not put the model back"}: each edit and its ` +
+              `reactions are one undo step`
           )
         }
-        landed += 1
-        tally.checked += 1
-        const loose = unheld(bindings, after.model)
-        if (Option.isSome(loose)) {
-          return yield* broken(
-            { model, edit: i, landed: after.model },
-            `after edit ${i} ${loose.value.type} still reacts`
-          )
-        }
-      }
-      for (let n = 0; n < landed; n++) yield* board.undo
-      yield* settle
-      const back = yield* SubscriptionRef.get(board.state)
-      if (!Equal.equals(back.model, model) || back.canUndo) {
-        return yield* broken(
-          { model, landed },
-          `${landed} undos ${back.canUndo ? "left more to undo" : "did not put the model back"}: each edit and its ` +
-            `reactions are one undo step`
-        )
-      }
-    }))
-  return Effect.map(
-    overModelsDrawn(
+      }))
+    return overModelsDrawn(
       "bindingHoldsLaw",
       diagram,
       (model) => edits(diagram, model, { count: options?.count ?? 6 }),
       holds,
       options
-    ),
-    (result) => reached(result, tally, "no edit landed")
-  )
-}
+    )
+  })
 
 /** Where a key is made: the key below, the key above, none for an end of the list. */
 type Bounds = readonly [Option.Option<Order.OrderKey>, Option.Option<Order.OrderKey>]

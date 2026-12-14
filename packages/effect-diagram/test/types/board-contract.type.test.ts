@@ -4,11 +4,9 @@
  * `Choice`, its `preview` a new `Drag.Preview`), `Snapshot`, the `ViewAdapter` with its `state` and `dispatch` (the
  * stage's `Input`, its pointer events carrying a `Drag.PointerSample`), `Hlc`, `AcceptResult`, `Change`,
  * `BatchOptions`, `Options` with its `target` (a `Diagram.DragTarget`, which replaced v1's `Options.drag`), the
- * board's members with its `state` and `input`, and `make`'s two forms. The adapter's `changes`, `forms` and `camera`,
- * which M2 added for the view as C4 allows, are in the contract too; its `wheelBehavior` (m2-view: the board's
- * `Options.camera.wheelBehavior` as given, which a view reads to know which wheels are the board's) waits for the
- * lead to add it, so the adapter is held to the contract without it, and the member to the option. Each check is a
- * function that compiles and is never called.
+ * board's members with its `state` and `input`, and `make`'s two forms. The adapter's `changes`, `forms`, `camera` and
+ * `wheelBehavior`, which M2 added for the view as C4 allows, are in the contract too. Each check is a function that
+ * compiles and is never called.
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -63,16 +61,10 @@ describe("Board against contract C4", () => {
 
   it("its state, its view adapter and its options", () => {
     const state = () => expectTypeOf<Board.State<M>>().toEqualTypeOf<Contract.State<M>>()
-    // (m2-view) C4 gains the adapter's wheelBehavior when the lead adds it: until then, the rest is the contract's.
-    const adapter = () =>
-      expectTypeOf<Omit<Board.ViewAdapter<M>, "wheelBehavior">>().toEqualTypeOf<Contract.ViewAdapter<M>>()
-    const wheel = () =>
-      expectTypeOf<Board.ViewAdapter<M>["wheelBehavior"]>().toEqualTypeOf<
-        NonNullable<Contract.Options<M>["camera"]>["wheelBehavior"]
-      >()
+    const adapter = () => expectTypeOf<Board.ViewAdapter<M>>().toEqualTypeOf<Contract.ViewAdapter<M>>()
     const options = () =>
       expectTypeOf<Board.Options<M, Text.TextMetrics>>().toEqualTypeOf<Contract.Options<M, Text.TextMetrics>>()
-    holds(state, adapter, wheel, options)
+    holds(state, adapter, options)
   })
 
   it("its target: the diagram's own, or a page's drags over the type's; v1's drag option is gone", () => {

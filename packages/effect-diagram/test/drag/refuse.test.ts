@@ -1,7 +1,8 @@
 /**
  * A state the page refuses (spec 04 §3.1: a state whose render fails is out). Shown when its render fails, it gives
  * way at once to the next nearest state, so a drop never lands on it. A page's defect is never swallowed: a render
- * that throws refuses its state as a failing one does, the drag goes on, and the defect is logged with its cause.
+ * that throws refuses its state as a failing one does, and so does an `apply` that throws as the drag checks a state;
+ * the drag goes on, and the defect is logged with its cause.
  *
  * On the slider (`slider.ts`) between the stops 50, 150 and 250, pressed on the knob at 50, the pointer at 155: the
  * stop at 150 is nearest (5 px), shown, and its render refused; the next nearest is 250 (95 px; the start, 50, is 105).
@@ -78,6 +79,25 @@ describe("Drag session: a state the page refuses", () => {
         render: (state) => {
           if (state.value === 150) throw thrown
           return Effect.succeed(sceneAt(state.value))
+        }
+      })
+      const [out, logs] = yield* logsOf(at155(target))
+      expect({ out, logs }).toEqual({
+        out: { matchId: Option.some("value=250"), drop: Option.some({ value: 250 }) },
+        logs: [{ level: "Error", defects: [thrown] }]
+      })
+    }))
+
+  it.effect("whose apply throws as the drag checks it is refused, the drag going on, the defect logged", () =>
+    Effect.gen(function*() {
+      // apply throws for 150: first checked as the nearest to the press after the start, so refused before the
+      // pointer reaches 155.
+      const thrown = new Error("150 does not apply")
+      const target = slider({
+        spec: () => stops(),
+        apply: (_state, action) => {
+          if (action.value === 150) throw thrown
+          return Option.some(action)
         }
       })
       const [out, logs] = yield* logsOf(at155(target))

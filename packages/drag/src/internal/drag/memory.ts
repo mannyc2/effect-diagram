@@ -297,7 +297,7 @@ const IDENTITY: Scene.Matrix = [1, 0, 0, 1, 0, 0]
  * under a camera carries its whole map (`Scene.worldTransform`) as its transform, with no pose or group left to apply.
  * Any other mark is itself, so it reads as it always did.
  */
-const placedMark = (scene: Scene.Scene, m: Mark): Mark => {
+export const placedMark = (scene: Scene.Scene, m: Mark): Mark => {
   if (m.group === undefined && m.pose === undefined && scene.camera === undefined) return m
   const world = Scene.worldTransform(scene, m)
   const own = m.transform ?? IDENTITY

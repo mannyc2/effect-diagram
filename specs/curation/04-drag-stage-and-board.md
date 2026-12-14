@@ -860,37 +860,47 @@ export declare namespace BoardView {
 }
 
 // ── One-Line Layer Presets (`effect-diagram/Layers` = `@effect-diagram/board/Layers` — Layer 5) ─────────────
-// Built 2026-12-14 (FINISH.md M1, contract C3); pinned by packages/effect-diagram/test/types/layers.type.test.ts.
-// What does not exist yet is marked "joins in M2" and is left out of the built types until it does.
+// Built 2026-12-14 (FINISH.md M1, contract C3), the drag's solver and the page's own services added in M2; pinned by
+// packages/effect-diagram/test/types/layers.type.test.ts, the page's services built in happy-dom by
+// packages/effect-diagram/test/stage/browser.test.ts.
 
 export declare namespace Layers {
   /**
-   * `Text.layerBuiltin` + `Text.layerFontsBuiltin` + `Layout.layerBuiltins` + `Preferences.layerStatic(false)`.
-   * `Text.Fonts` is here (spec 01 §149), so `Png.write` with a rasterizer of the program's own needs only `headless`
-   * (G5). Joins in M2: `Drag.VarySolver` (`Drag.layerLevenbergMarquardt`).
+   * `Text.layerBuiltin` + `Text.layerFontsBuiltin` + `Layout.layerBuiltins` + `Drag.layerLevenbergMarquardt` +
+   * `Preferences.layerStatic(false)`. `Text.Fonts` is here (spec 01 §149), so `Png.write` with a rasterizer of the
+   * program's own needs only `headless` (G5).
    */
-  export const headless: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  export const headless: Layer.Layer<
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences
+  >
   /**
    * `headless` + `Png.layerAuto`. The rasterizer reads its WASM and faces through `FileSystem` and `Path`; the library
-   * reads no platform, so the type requires them and the host provides them (`BunServices.layer`). Joins in M2:
-   * `Drag.VarySolver`.
+   * reads no platform, so the type requires them and the host provides them (`BunServices.layer`).
    */
   export const render: Layer.Layer<
-    Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences | Png.Rasterizer,
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences | Png.Rasterizer,
     Png.PngError,
     FileSystem.FileSystem | Path.Path
   >
   /**
-   * Today `headless` (whose measure server and browser share, so their first scenes agree; `Text.layerCanvas` stays a
-   * page's own choice). Joins in M2: `FrameClock.layerUi`, `Preferences.layerUi` in place of the static preferences,
-   * `A11y.layerUi` with its `Announcer`, and `Drag.VarySolver`.
+   * `headless`'s measure, fonts and solvers (the measure server and browser share, so their first scenes agree;
+   * `Text.layerCanvas` stays a page's own choice) with the page's own services, platform code kept with the views
+   * (`packages/board/src/ui/`): `FrameClock.layerUi` (`ui/frameClock.ts`: the window's animation frames, each tick
+   * stamped with the `Clock`'s time), `Preferences.layerUi` in place of the static preferences (`ui/preferences.ts`:
+   * `prefers-reduced-motion`, followed as it changes) and `A11y.layerUi` with its `Announcer` (`ui/announcer.ts`: live
+   * regions, throttled per key; public as `effect-diagram/A11y`'s `layerUi`). The window is read as it is built; a build
+   * with none dies saying so.
    */
-  export const browser: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  export const browser: Layer.Layer<
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences | A11y.Announcer
+  >
   /**
-   * Today `headless`: `Text.layerBuiltin` measures alike on every machine, and `FrameClock`'s default is paced on
-   * Effect's `Clock`, so `TestClock` drives it. Joins in M2: `Drag.VarySolver` (`layerLevenbergMarquardt`).
+   * `headless`: `Text.layerBuiltin` measures alike on every machine, and `FrameClock`'s default is paced on Effect's
+   * `Clock`, so `TestClock` drives it.
    */
-  export const test: Layer.Layer<Text.TextMetrics | Text.Fonts | Solver.Solver | Preferences.Preferences>
+  export const test: Layer.Layer<
+    Text.TextMetrics | Text.Fonts | Solver.Solver | Drag.VarySolver | Preferences.Preferences
+  >
 }
 ```
 

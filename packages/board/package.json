@@ -22,6 +22,11 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./A11y": {
+      "@effect-diagram/source": "./src/A11y.ts",
+      "types": "./dist/A11y.d.ts",
+      "default": "./dist/A11y.js"
+    },
     "./Board": {
       "@effect-diagram/source": "./src/Board.ts",
       "types": "./dist/Board.d.ts",

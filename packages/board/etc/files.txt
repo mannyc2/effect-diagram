@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/A11y.d.ts
+dist/A11y.js
 dist/Board.d.ts
 dist/Board.js
 dist/Layers.d.ts
@@ -46,6 +48,8 @@ dist/internal/stage/stageTypes.d.ts
 dist/internal/stage/stageTypes.js
 dist/ui/BoardView.d.ts
 dist/ui/BoardView.js
+dist/ui/announcer.d.ts
+dist/ui/announcer.js
 dist/ui/board/component.d.ts
 dist/ui/board/component.js
 dist/ui/board/copy.d.ts
@@ -66,6 +70,8 @@ dist/ui/board/words.d.ts
 dist/ui/board/words.js
 dist/ui/board/zoom.d.ts
 dist/ui/board/zoom.js
+dist/ui/browser.d.ts
+dist/ui/browser.js
 dist/ui/drawing/forms.d.ts
 dist/ui/drawing/forms.js
 dist/ui/drawing/marks.d.ts
@@ -78,8 +84,12 @@ dist/ui/drawing/said.d.ts
 dist/ui/drawing/said.js
 dist/ui/figure.d.ts
 dist/ui/figure.js
+dist/ui/frameClock.d.ts
+dist/ui/frameClock.js
 dist/ui/memo.d.ts
 dist/ui/memo.js
+dist/ui/preferences.d.ts
+dist/ui/preferences.js
 dist/ui/testing.d.ts
 dist/ui/testing.js
 package.json

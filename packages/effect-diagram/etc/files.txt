@@ -1,5 +1,7 @@
 LICENSE
 README.md
+dist/A11y.d.ts
+dist/A11y.js
 dist/AgUi.d.ts
 dist/AgUi.js
 dist/Agent.d.ts

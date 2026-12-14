@@ -1,5 +1,5 @@
 /**
- * The feel laws (U-drag-algebra) by the drag fuzzer, for every built-in type that drags. `dragFeel` lands the
+ * The v1 feel laws (U-drag-algebra) by the v1 drag fuzzer, for every built-in type that drags. `dragFeelV1` lands the
  * renders nearest first, in a random order and slower than the pointer, by turns; each law must check something.
  */
 import { expect, layer } from "@effect/vitest"
@@ -47,14 +47,14 @@ layer(Testing.TestTextMetrics.layer())("the feel laws, by the drag fuzzer", (it)
         const rail = { ...nested(14), layout: { engine: "rail" } } as Model
         const grid = { ...branching(12), layout: { engine: "grid" } } as Model
         const models = Array.map([branching(14), nested(14), rail, grid], (m) => m as Model)
-        expectAll(yield* Testing.dragFeel(Flowchart, { models, runs: 48 }), always)
+        expectAll(yield* Testing.dragFeelV1(Flowchart, { models, runs: 48 }), always)
       }),
     240_000
   )
 
   it.effect("follow: a free move keeps the grabbed point under the pointer", () =>
     Effect.gen(function*() {
-      expectAll(yield* Testing.dragFeel(Flowchart, { models: [free(8) as Model], runs: 12 }), [...always, "follow"])
+      expectAll(yield* Testing.dragFeelV1(Flowchart, { models: [free(8) as Model], runs: 12 }), [...always, "follow"])
     }), 120_000)
 
   it.effect("blend: between moves every mark continuously", () =>
@@ -66,7 +66,7 @@ layer(Testing.TestTextMetrics.layer())("the feel laws, by the drag fuzzer", (it)
             .pipe(
               Drag.withFloating
             )
-      const results = yield* Testing.dragFeel(Flowchart, { models: [branching(10) as Model], runs: 12, drag: blend })
+      const results = yield* Testing.dragFeelV1(Flowchart, { models: [branching(10) as Model], runs: 12, drag: blend })
       expectAll(results, ["reach", "still", "blend"])
     }), 120_000)
 
@@ -93,7 +93,7 @@ layer(Testing.TestTextMetrics.layer())("the feel laws, by the drag fuzzer", (it)
     "hold for %s's generated drags, on its example and generated models",
     ([, type]) =>
       Effect.gen(function*() {
-        expectAll(yield* Testing.dragFeel(type, { runs: 8 }), ["reach", "still", "small"])
+        expectAll(yield* Testing.dragFeelV1(type, { runs: 8 }), ["reach", "still", "small"])
       }),
     240_000
   )

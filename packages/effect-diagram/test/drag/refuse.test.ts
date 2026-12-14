@@ -3,7 +3,8 @@
  * way at once to the next nearest state, so a drop never lands on it. A page's defect is never swallowed: a render
  * that throws refuses its state as a failing one does, and so does an `apply` that throws as the drag checks a state;
  * the drag goes on, and the defect is logged with its cause. An `apply` that throws at the drop ends the drag, the drop
- * dying with the defect for its caller.
+ * dying with the defect for its caller; so does any other of the page's functions that throws in the drag's turn
+ * (`specAt` as a chain goes on, `keyOf` and `labelOf` keying its states, a spec's own), the defect logged too.
  *
  * On the slider (`slider.ts`) between the stops 50, 150 and 250, pressed on the knob at 50, the pointer at 155: the
  * stop at 150 is nearest (5 px), shown, and its render refused; the next nearest is 250 (95 px; the start, 50, is 105).
@@ -129,5 +130,31 @@ describe("Drag session: a state the page refuses", () => {
         onFailure: (cause) => ({ defects: defectsOf(cause) })
       })
       expect(dropped).toEqual({ defects: [thrown] })
+    }))
+
+  it.effect("whose spec throws as a chain goes on from it ends the drag, logged, the drop dying with the defect", () =>
+    Effect.gen(function*() {
+      // The stops chained: at 150 the drag goes on from 150, asking its spec, which throws.
+      const thrown = new Error("no spec at 150")
+      const target = slider({
+        spec: (state) => {
+          if (state.value === 150) throw thrown
+          return Drag.withChaining(stops())
+        }
+      })
+      const [dropped, logs] = yield* logsOf(Effect.gen(function*() {
+        const s = yield* Drag.start(target, pressAt(50))
+        yield* s.move(sample(150, 1))
+        // The previews end with the drag.
+        yield* Stream.runDrain(s.previews)
+        return Exit.match(yield* Effect.exit(s.drop), {
+          onSuccess: (choice) => ({ choice }),
+          onFailure: (cause) => ({ defects: defectsOf(cause) })
+        })
+      }))
+      expect({ dropped, logs }).toEqual({
+        dropped: { defects: [thrown] },
+        logs: [{ level: "Error", defects: [thrown] }]
+      })
     }))
 })

@@ -243,9 +243,9 @@ const wholeScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined =>
 /**
  * The scene a whole scene with a visual drawn behind it keeps (`withBackdrop(fromScene(s), v)` at the root): `s`,
  * where nothing moves it, names it anew or draws over the drawing as a whole (as `wholeScene` asks), laid at its own
- * size. Its fields stay (type, fit, engine, layout, palette, points, groups, defs, camera) and the marks are whatever
- * the visual draws, then `s`'s own: so a diagram's drawing taken apart into a visual of its parts, under its emptied
- * scene, compiles back to that drawing.
+ * size. Its fields stay (type, fit, engine, layout, palette, points, defs, camera) and the marks and groups are
+ * whatever the visual draws, then `s`'s own (which its scene leaf brings, as any scene leaf does): so a diagram's
+ * drawing taken apart into a visual of its parts, under its emptied scene, compiles back to that drawing.
  */
 const underScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined => {
   const { node } = p.root
@@ -270,8 +270,7 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
   for (const d of out.links) drawLink(d, p.look, o, out, visitAt)
   const under = underScene(p, o)
   if (under !== undefined) {
-    const groups = [...(under.groups ?? []), ...out.groups]
-    return { ...under, marks: out.marks, ...(groups.length === 0 ? {} : { groups }) }
+    return { ...under, marks: out.marks, ...(out.groups.length === 0 ? {} : { groups: out.groups }) }
   }
   const scene: Scene.Scene = {
     ...Plain.empty(p.width, p.height),

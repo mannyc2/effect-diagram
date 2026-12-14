@@ -13,7 +13,7 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { driver } from "../feel/engine.ts"
 import { asBuilt, correct, type Kernel, variants } from "../feel/kernel.ts"
-import { type Act, cases, draw, farTarget, type Slider, Spec, target } from "../feel/slider.ts"
+import { type Act, cases, draw, type Far, farTarget, type Slider, Spec, target } from "../feel/slider.ts"
 
 describe("the feel laws on the correct slider engine", () => {
   for (const law of laws) {
@@ -139,6 +139,20 @@ describe("a band is measured only across a handover the matches show (G3's kanba
       expect(result?.message).toBeUndefined()
       expect(result?.ok).toBe(true)
       expect(result?.checked).toBeGreaterThan(0)
+    }))
+  it.effect("the start's `\"\"` naming one listed state, its handovers are measured; naming two, they are not", () =>
+    Effect.gen(function*() {
+      // `a`'s stops alone; then the same with the start listed twice, as a home that is never taken (no gap reaches it).
+      const aOnly = (far?: Far): Drag.Target<Slider, Act> => ({
+        ...target,
+        specAt: (state, _scene, part) => new Spec(part === "knob:a" ? "a" : undefined, state, far)
+      })
+      const run = (t: Drag.Target<Slider, Act>) => feelWith(driver(correct))(t, cases, { laws: ["zoomInvariance"] })
+      const [once] = yield* run(aOnly())
+      const [twice] = yield* run(aOnly({ gapIn: Infinity, gapOut: Infinity }))
+      expect(once).toMatchObject({ ok: true })
+      expect(twice).toMatchObject({ ok: true })
+      expect(twice?.checked).toBeLessThan(once?.checked ?? 0)
     }))
 })
 

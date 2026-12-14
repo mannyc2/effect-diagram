@@ -66,7 +66,7 @@ export const mimeOf = (b: Uint8Array): Mime | undefined =>
     ? "image/png"
     : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
     ? "image/jpeg"
-    : ascii(b, 0, "GIF8")
+    : ascii(b, 0, "GIF87a") || ascii(b, 0, "GIF89a")
     ? "image/gif"
     : ascii(b, 0, "RIFF") && ascii(b, 8, "WEBP")
     ? "image/webp"
@@ -131,7 +131,8 @@ const pngSize = (b: Uint8Array): Size | undefined =>
 /** Where each kind keeps its size. */
 const SIZES: { readonly [K in Mime]: (b: Uint8Array) => Size | undefined } = {
   "image/png": pngSize,
-  "image/gif": (b) => ({ width: u16le(b, 6), height: u16le(b, 8) }),
+  // The logical screen descriptor, whole: its width and height, then its flags, background and aspect bytes.
+  "image/gif": (b) => (b.length >= 13 ? { width: u16le(b, 6), height: u16le(b, 8) } : undefined),
   "image/jpeg": jpegSize,
   "image/webp": webpSize,
   "image/avif": avifSize

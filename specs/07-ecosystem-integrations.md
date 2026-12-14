@@ -62,7 +62,7 @@ export const layerHttp: (
 
 1. **Manual redirect verification:** Disable auto-redirects and re-run `options.allow(nextUrl)` on every 3xx hop (preventing `cdn.ok -> 302 -> http://169.254.169.254/`).
 2. **DNS resolution & IP pinning:** Resolve hostname explicitly, reject loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), RFC 1918 private (`10/8`, `172.16/12`, `192.168/16`), and unique-local (`fc00::/7`) ranges, and connect to the **pinned resolved IP** (defeating DNS rebinding).
-3. **Magic-byte allowlist (never trust `Content-Type`):** Accept strictly PNG (`89 50 4E 47 0D 0A 1A 0A`), JPEG (`FF D8 FF`), GIF (`47 49 46 38`), or WebP (`52 49 46 46 ?? ?? ?? ?? 57 45 42 50`), and explicitly reject SVG payloads (`<svg`, `<?xml`) regardless of declared MIME type.
+3. **Magic-byte allowlist (never trust `Content-Type`):** Accept strictly PNG (`89 50 4E 47 0D 0A 1A 0A`), JPEG (`FF D8 FF`), GIF (`GIF87a` or `GIF89a`, the whole six bytes), or WebP (`52 49 46 46 ?? ?? ?? ?? 57 45 42 50`), and explicitly reject SVG payloads (`<svg`, `<?xml`) regardless of declared MIME type.
 4. **Streaming `maxBytes` cap:** Abort while streaming once accumulated bytes exceed `maxBytes` (never buffer unbounded bodies or trust `Content-Length`).
 5. **Pre-decode pixel cap (`maxPixels`):** Parse PNG IHDR / JPEG SOF / GIF / WebP dimensions before handing bytes to any image decoder, rejecting decoder bombs (e.g., 30,000 × 30,000 PNGs).
 6. **Typed errors:** Map all rejections and network errors into `Assets.AssetError`.

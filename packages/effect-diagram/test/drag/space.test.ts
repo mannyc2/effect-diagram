@@ -11,6 +11,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Drag from "effect-diagram/Drag"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { continuous, knobAt, pressAt, sample, type Slider, slider, STOPS, stops } from "./slider.ts"
 
@@ -61,6 +62,21 @@ describe("Drag session: the keyboard", () => {
         s.towards(point(50), RIGHT, true),
         s.towards(point(50), DOWN)
       ]).toEqual([Option.some(point(58)), Option.some(point(42)), Option.some(point(90)), Option.none()])
+    }))
+
+  it.effect("nudges a vary from where it stands, not from its spec's numbers", () =>
+    Effect.gen(function*() {
+      // Pressed at 50 and moved a step right, to 58: the vary stands at 58, so a step right goes on to 66, a step left
+      // back to 50 and five steps right to 98. (From its spec's 50, a step right is where it stands and goes nowhere.)
+      const s = yield* Drag.start(slider({ spec: (state) => continuous(state) }), pressAt(50))
+      yield* s.move(sample(58, 1))
+      yield* s.awaitSettled
+      const near = Option.map((p: { readonly x: number; readonly y: number }) => point(Number.round(p.x, 6)))
+      expect([
+        near(s.towards(point(58), RIGHT)),
+        near(s.towards(point(58), LEFT)),
+        near(s.towards(point(58), RIGHT, true))
+      ]).toEqual([Option.some(point(66)), Option.some(point(50)), Option.some(point(98))])
     }))
 })
 

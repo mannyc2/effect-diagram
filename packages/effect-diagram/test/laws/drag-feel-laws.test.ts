@@ -219,6 +219,28 @@ describe("a drop takes the move it races first, and lands on what that move show
     }))
 })
 
+describe("a point inside the press's tremor radius is still only once a move has matched there (drag-semantics §1)", () => {
+  // `b` nudged finely: its vary lists the knob 0.018 either way, so its anchors lie 1.8 screen px either side of the
+  // press at zoom 1 (0.9 at zoom 0.5), inside the 2 px tremor radius, and so do jitter's still points there and still's
+  // first stop. No move reaches them: the walk there is one sample of tremor, and the drag matches nothing. Then
+  // jitter's tremor, up to 2 px about the point, and still's rest, up to 0.4 px about it, cross the radius, and the
+  // first sample past it makes the first match, the vary's, as §1 says it should.
+  const fine: Drag.Target<Slider, Act> = {
+    ...target,
+    specAt: (state, _scene, part) =>
+      new Spec(part === "knob:b" ? "b" : undefined, state, undefined, [state.b - 0.018, state.b + 0.018])
+  }
+  for (const law of ["jitter", "still"] as const) {
+    it.effect(`${law} holds on the correct engine there, having checked something`, () =>
+      Effect.gen(function*() {
+        const [result] = yield* feelWith(driver(correct))(fine, cases, { laws: [law] })
+        expect(result?.message).toBeUndefined()
+        expect(result?.ok).toBe(true)
+        expect(result?.checked).toBeGreaterThan(0)
+      }))
+  }
+})
+
 describe("no vacuous pass", () => {
   it.effect("with no cases, every law checked nothing and is not ok", () =>
     Effect.gen(function*() {

@@ -111,7 +111,8 @@ export interface Far {
 
 /**
  * The spec a press on a knob drags: plain data the engines read (`spec.knob`, `spec.state`, and a stops knob's `far`
- * home where it has one, and its `values` where they are not its knob's own); none for other parts.
+ * home where it has one, and its `values` where they are not its knob's own: a stops knob's stops, a vary's nudges);
+ * none for other parts.
  */
 export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
   readonly [Drag.SpecTypeId] = { _S: (s: Slider) => s, _A: (a: never): Act => a }
@@ -141,9 +142,9 @@ export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
 export const NUDGE = 0.08
 
 /**
- * What a slider spec reaches: its knob's values (or the spec's own); a vary its two nudges inside the rail; and a far
- * home, listed apart from the stops as `whenFar` lists its background, the start's own value again (a far vary lists
- * nothing: its numbers are no list's).
+ * What a slider spec reaches: its knob's values, a vary its two nudges inside the rail (or else the spec's own values);
+ * and a far home, listed apart from the stops as `whenFar` lists its background, the start's own value again (a far
+ * vary lists nothing: its numbers are no list's).
  */
 export const reach = (spec: Spec): ReadonlyArray<Act> => {
   const knob = spec.knob
@@ -151,7 +152,7 @@ export const reach = (spec: Spec): ReadonlyArray<Act> => {
   if (knob === "b") {
     const v = spec.state.b
     return Array.filterMap(
-      [v - NUDGE, v + NUDGE],
+      spec.values ?? [v - NUDGE, v + NUDGE],
       (value) => Number.between(value, { minimum: 0, maximum: 4 }) ? Result.succeed({ knob, value }) : Result.failVoid
     )
   }

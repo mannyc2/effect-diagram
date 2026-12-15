@@ -456,6 +456,25 @@ _In progress, led from gpu since 2026-12-14._
       also drives a keyboard drop held in `accept`.
     - **The keys take a line's other end.** Shift with Space or Enter, again, switches the end held, on a board and on
       a stage. Since `keyboardDragLaw` found it, the keys take a line by an end wherever the line can move.
+  - `v2/m2-feel-laws`, merged second (65969152):
+    - **`paced` restated:** it bounds only what exceeds `glides`' bound, by the fade the pointer pays for, on every
+      frame, fading ones included.
+    - **What the laws read, made right:**
+      - a mark's box has its whole map applied once;
+      - `statesGlide` draws each epoch's states from that epoch's own start;
+      - `glides`' rate counts a text's words, a mark's outline points, and what the listed renders move or fade, read
+        where the frame's state is as well as at the press;
+      - each listed state's anchor is where the pointer finds it, and the grab is held off it.
+    - **Twins:** two listed renders whose anchors lie under 1 px apart can't be told apart by the pointer. A step that
+      passes within 1 px of both may change each mark by as much more as those two renders change it.
+    - **`jitter`** is restated to follow a mark's rate (see Decided). **Law 12** loses its 60 Hz clause, and tests a
+      faster run.
+    - **Cleared:** PRESS_OFF_FLAP, OFF_FLAP_WALK, OFFSET_ANCHORS, PACED_LEVERAGE, REGENERATED_END (fixed by
+      m2-diagnose's REGRABBED), and the docs face's `jitter`.
+    - **Pinned:**
+      - SEEN_BY_BOX, for m2-drag: the engine's `seenMove` reads boxes alone;
+      - FACE_FOLLOW, now Parcel's, for m2-drag's twins fade and `follow`'s twins;
+      - LID_JUMPS and LID_SHUTS, Parcel's lid, for m2-diagnose.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -732,7 +751,12 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
 - **Phase 4:**
   - real COBYLA;
   - hull drop zones;
-  - natural-neighbour weights for `between`, which uses Delaunay weights today.
+  - natural-neighbour weights for `between`, which uses Delaunay weights today. Revisit the twins rule's gaps then:
+    - twins are read only among the states listed at the press;
+    - a step across the thin triangles that twins make farther away, or through a nearly flat triangle of three anchors,
+      can still show part of their change (m2-feel-laws, 28f5f123).
+
+    Neither gap shows on Parcel or the docs today.
 
   M2 built the quadratic velocity fit and the chain stack's pops.
 - **Curation:** a script diffs each sheet's export list against the built API.

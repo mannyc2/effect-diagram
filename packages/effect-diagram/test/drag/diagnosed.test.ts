@@ -13,13 +13,19 @@
  *   whose cards are keyed by place. Fixed in morph: `Morph.between` crossfades the two in the box they mix to.
  * - SNAP_TIMING (law 6, `order`): `whenFar` over a `closest` whose two stops are drawn at one point, the renders
  *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. m2-drag's.
+ * - PAINT_SNAPS (law 2, `still`): a fill or a stroke one state draws and the other lacks, as Gantt's bars take a
+ *   stroke, GitGraph's dots drop a fill and Pie's swatches a stroke, blended by a landing's fade. Morph's.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Color from "effect-diagram/Color"
 import * as Drag from "effect-diagram/Drag"
+import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { boxOf, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
@@ -213,6 +219,54 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
     () =>
       Effect.gen(function*() {
         expect([yield* settledOn(false), yield* settledOn(true)]).toEqual(["value=250", "value=250"])
+      })
+  )
+})
+
+describe("PAINT_SNAPS: a fill or a stroke one state lacks fades in and out by weight", () => {
+  /** The slider at `value`, its knob stroked with `stroke` where given, none where not; a palette with one token. */
+  const stroked = (value: number, stroke: string | undefined): Scene.Scene => {
+    const scene = sceneAt(value)
+    return {
+      ...scene,
+      palette: { accentLine: { light: "#2255cc", dark: "#88aaff" } },
+      marks: Array.map(scene.marks, (m) => (stroke === undefined ? m : { ...m, paint: { stroke } }))
+    }
+  }
+  /** The alpha of the knob's stroke blended at `t`, light and dark, to a hundredth; none where it draws none. */
+  const alphasAt = (from: Scene.Scene, to: Scene.Scene, t: number) => {
+    const blended = Morph.between(from, to, t)
+    const stroke = Array.findFirst(blended.marks, (m) => m.id === KNOB).pipe(
+      Option.flatMap((m) => Option.fromUndefinedOr(m.paint?.stroke))
+    )
+    const alpha = (colour: string) =>
+      Option.getOrUndefined(Option.map(Color.toOklab(colour), (c) => Number.round(c[3], 2)))
+    return Option.getOrUndefined(Option.map(stroke, (v) => {
+      const swatch = blended.palette[v]
+      return swatch === undefined ? [alpha(v)] : [alpha(swatch.light), alpha(swatch.dark ?? swatch.light)]
+    }))
+  }
+  /**
+   * The knob stroked at 50 and not at 150, blended at 0.25, 0.49, 0.51 and 0.75, as a landing's fade mixes the scene on
+   * screen with the render landed (`Morph.between`, view.ts). A stroke one state lacks is clear there (the SVG writer
+   * draws none), so premultiplied OKLab mixes the stroke with clear: at 1 - t of its alpha, 0.75, 0.51, 0.49 and 0.25,
+   * a written colour's and a palette token's alike, light and dark (spec 02 §3.3: no dark fringe mixing with
+   * `transparent`). Law 2 counts a whole change of a stroke, opaque to clear, as the scene's diagonal (spec 04 §4.1): a
+   * fade of 2/15 a sample moves it 2/15 of that, as it moves the knob's box. The blend took the heavier side's stroke
+   * (morph blend.ts paintOf's `colour`: `tokenMix` answers none where a value is absent, and the heavier side's
+   * stands): opaque till 0.5, then none, a whole change in one frame, as Gantt, GitGraph and Pie show at rest.
+   */
+  it.effect.fails(
+    "a stroke one state lacks fades with the weights, a written colour's and a token's, light and dark: at 0.25, 0.49, 0.51 and 0.75 its alpha is 0.75, 0.51, 0.49 and 0.25 (morph blend.ts paintOf; m2-diagnose, M2)",
+    () =>
+      Effect.sync(() => {
+        const ts = [0.25, 0.49, 0.51, 0.75]
+        const written = Array.map(ts, (t) => alphasAt(stroked(50, "#d03030"), stroked(150, undefined), t))
+        const token = Array.map(ts, (t) => alphasAt(stroked(50, "accentLine"), stroked(150, undefined), t))
+        expect({ written, token }).toEqual({
+          written: [[0.75], [0.51], [0.49], [0.25]],
+          token: [[0.75, 0.75], [0.51, 0.51], [0.49, 0.49], [0.25, 0.25]]
+        })
       })
   )
 })

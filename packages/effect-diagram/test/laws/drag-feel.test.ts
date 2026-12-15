@@ -170,7 +170,8 @@ const PAINT_SNAPS = "a landing's fade draws a fill or a stroke one side has and 
   "side's, so it comes or goes whole at the fade's half: Gantt's tasks/#3/bar takes the stroke accentLine, " +
   "GitGraph's commits/#3/dot drops categorical.1 and Pie's slices/Cats.swatch drops edge, each a whole change of " +
   "colour in a frame at rest (880.95, 573.08 and 556.70 px; morph blend.ts paintOf's `colour`: `tokenMix` answers " +
-  "none where a value is absent, and the heaviest state's value stands; m2-diagnose's, M2)"
+  "none where a value is absent, and the heaviest state's value stands; drag/diagnosed.test.ts PAINT_SNAPS; " +
+  "m2-diagnose's, M2)"
 
 const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
   "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +

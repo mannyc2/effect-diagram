@@ -77,14 +77,15 @@ interface Known {
 // (`GROUP_SNAPS`, morph's, fixed), which cleared still on the box and the hands and small on the box; the engine's
 // `THIN_BLEND` and `GROUP_SHIFT`, each cut down to the slider in
 // `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`; a glint Parcel shows over a narrow band; and a
-// side's fade that blend's rate does not count. m2-feel-laws' `order`, which holds a drag's renders to its stop
-// against their landing as asked, found the box's vary settling on two shapes 41.42 px apart by its renders' timing,
-// which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`). On the box it was the
-// law's: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the part's
-// placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the flaps).
-// Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines. Once a fade the
-// listed renders show no longer explains a mark's move (feel/rate.ts), blend found the right lid's vary jumping far
-// past its anchors, which that fade had let through (`LID_JUMPS`, beside the lid's plants in
+// side's fade before it goes edge-on that blend's rate, read at the press, did not count: read where the state is too
+// (feel/rate.ts), it holds, and the kernel's fade shows behind it. m2-feel-laws' `order`, which holds a drag's renders
+// to its stop against their landing as asked, found the box's vary settling on two shapes 41.42 px apart by its
+// renders' timing, which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`). On the
+// box it was the law's: from the start placed off the middle and leaning, it pressed each of the box's parts beside it,
+// the part's placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for
+// the flaps). Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines. Once
+// a fade the listed renders show no longer explains a mark's move (feel/rate.ts), blend found the right lid's vary
+// jumping far past its anchors, which that fade had let through (`LID_JUMPS`, beside the lid's plants in
 // `../../../packages/effect-diagram/test/laws/drag-feel-parcel.test.ts`).
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
@@ -97,18 +98,20 @@ const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the poi
   "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
   "it is drawn but added to its own points, inside the group (view.ts placedOf; drag/diagnosed-rigs.test.ts " +
   "GROUP_SHIFT; m2-drag, M2)"
-const BOX_BLEND = "dragging the box by its right side, Parcel fades the side out over the last 3.4° before it goes " +
-  "edge-on (shapes.ts facing), 0.44 of it in one 1.48 px step: 242 px as blend counts a fade, 16.82 px a frame " +
-  "through the render's fade, against a rate read off ±2° nudges where both sides show whole (feel/laws/" +
-  "continuous.ts; the law's, m2-feel-laws, M2)"
+const BOX_BLEND = "dragging the box by its right side from noticing, the side Parcel fades out before it goes " +
+  "edge-on fades back in by the kernel's `fadeIn` as the box turns back (JOIN_FADES): 0.03 of it between settled " +
+  "frames at -9.41° and -7.47° as the pointer moves 1.5 px, 17.64 px as blend counts a fade, against the 6.41 px " +
+  "read where the state is, whose renders draw the side whole (m2-drag, M2); with `fadeIn` off, from the start " +
+  "placed off the middle and leaning, the box's vary pressed by its top shows it turned 30.17° and then 57.3° as " +
+  "the pointer moves 1.49 px, body.right drawn 35.68 px away, against 10.47 px (for m2-diagnose, M2)"
 const FACE_BLEND = "dragging an eye, the glint fades 0.6 in one 1.39 px step, 331 px as blend counts a fade: Parcel " +
   "shows it over an openness of 0.2 to 0.4 alone (face.ts eye), and the blend toward a wink moves the openness 0.12 " +
   "a step; a wider band changes what Parcel shows, so it is reported, not fixed (Parcel's, for the lead, M2)"
 
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
-  "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 6.75 px " +
-  "that the listed renders' moves allow, 2.10 px a px; the fade they show, 42.97 px a px, let it through while a " +
-  "fade explained a move (for m2-diagnose, M2)"
+  "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
+  "that the listed renders' moves allow where the state is, 3.94 px a px (2.10 at the press); the fade they show at " +
+  "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: PUPIL_AT_REST },

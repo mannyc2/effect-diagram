@@ -133,9 +133,9 @@ const PLANTS: ReadonlyArray<Plant> = [
 
 // Found once a fade the listed renders show no longer explains a mark's move (feel/rate.ts; m2-feel-laws).
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
-  "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 6.75 px " +
-  "that the listed renders' moves allow, 2.10 px a px; the fade they show, 42.97 px a px, let it through while a " +
-  "fade explained a move (for m2-diagnose, M2)"
+  "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
+  "that the listed renders' moves allow where the state is, 3.94 px a px (2.10 at the press); the fade they show at " +
+  "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
 
 describe("blend on Parcel's flaps", () => {
   it.effect.fails(`holds on the correct engine and lid, having checked something, but fails: ${LID_JUMPS}`, () =>

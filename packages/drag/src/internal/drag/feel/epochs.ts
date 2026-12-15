@@ -16,7 +16,7 @@ import * as String from "effect/String"
 import type * as Drag from "../../../Drag.ts"
 import { type Ctx, drawn } from "./context.ts"
 import { move, type Run, type Seen, settledPreview } from "./drive.ts"
-import type { Point } from "./space.ts"
+import { heldKey, type Point } from "./space.ts"
 
 /** Where an epoch's states are drawn from. */
 export interface Start<S, A> {
@@ -200,4 +200,33 @@ export const startsOf = <S, A, R, E>(
       } else out.set(e, yield* nextStart(ctx, from.success, e, id, spec))
     }
     return out
+  })
+
+/** A state a preview shows, drawn by the target from its epoch's start, and the key its held part goes by there. */
+export interface Shown<S> {
+  readonly state: S
+  readonly scene: Scene.Scene
+  readonly key: string
+}
+
+/**
+ * The state `shown` makes from `start` (from the press's where the target chains, whose previews say their state from
+ * the press), drawn by the target from the start's scene, with the key the held part goes by there (`heldKey`); or why
+ * it cannot be drawn so.
+ */
+export const shownFrom = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  start: Start<S, A>,
+  shown: A
+): Effect.Effect<Result.Result<Shown<S>, string>, never, R> =>
+  Effect.gen(function*() {
+    const from = ctx.target.chain === undefined ? start.state : ctx.state
+    const next = ctx.target.apply(from, shown)
+    if (Option.isNone(next)) return Result.fail("the target refuses it there")
+    const scene = yield* drawn(ctx.target, next.value, start.scene)
+    const key = heldKey(ctx.target, ctx.part, ctx.grab, Option.some(shown), from)
+    return Option.match(scene, {
+      onNone: () => Result.fail("its render fails there"),
+      onSome: (onScreen) => Result.succeed({ state: next.value, scene: onScreen, key })
+    })
   })

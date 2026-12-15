@@ -7,14 +7,21 @@
  * change, a whole fade counted as the scene's diagonal. A text two listed renders draw in other words or another face
  * is crossfaded from one to the other, a whole fade of it shown. A frame outruns the rate where some mark moves more
  * than twice what the listed renders move over the pointer's move, and half a px, or fades more than twice what they
- * move or fade: a fade explains no move, and words changing explain a text's fade alone. Plain.
+ * move or fade: a fade explains no move, and words changing explain a text's fade alone. The rate is read at the press
+ * and, where a frame outruns that, where the frame's state is (`rateAt`), and the larger holds. Plain, apart from the
+ * renders `rateAt` draws.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import type { Ctx } from "./context.ts"
+import * as Result from "effect/Result"
+import type * as Drag from "../../../Drag.ts"
+import { type Ctx, drawn } from "./context.ts"
+import type { Seen } from "./drive.ts"
+import { type Shown, shownFrom, type Starts } from "./epochs.ts"
 import { screenAnchors } from "./look.ts"
-import { boxMove, type Drawn, drawnOf, hyp, type Point } from "./space.ts"
+import { boxMove, type Drawn, drawnOf, gripIn, heldKey, hyp, type Point, toScreen } from "./space.ts"
 
 /** How much the listed renders change per screen px of the pointer, at most. */
 export interface Rate {
@@ -204,3 +211,91 @@ export const outrun = <S, A, R, E>(
   }
   return worst
 }
+
+// ── Where the state is ────────────────────────────────────────────────────────
+
+/**
+ * What the listed renders change per screen px of the pointer where a drag shows a state (`rateAmong`): its held part
+ * pressed again there, where the grab sits on it in the state's render, and each state its spec reaches from there,
+ * drawn by the target from that render and found where the grab sits on the held part. Where fewer than two of those
+ * lie a px apart (one past where the held part goes edge-on, say, which the pointer cannot find), the state itself,
+ * found where it is pressed, is read with them. None where its render does not draw the part.
+ */
+export const rateAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.Effect<Option.Option<Rate>, never, R> =>
+  Effect.gen(function*() {
+    const press = gripIn(ctx.driver, at.scene, at.key, ctx.grab)
+    if (Option.isNone(press)) return Option.none()
+    const listings: Array<Listing> = []
+    for (const action of ctx.driver.reach(ctx.target.specAt(at.state, at.scene, at.key, press.value), ctx.target)) {
+      const next = ctx.target.apply(at.state, action)
+      if (Option.isNone(next)) continue
+      const scene = yield* drawn(ctx.target, next.value, at.scene)
+      if (Option.isNone(scene)) continue
+      const held = heldKey(ctx.target, at.key, ctx.grab, Option.some(action), at.state)
+      const anchor = gripIn(ctx.driver, scene.value, held, ctx.grab)
+      if (Option.isSome(anchor)) listings.push(listingOf(toScreen(ctx.zoom, anchor.value), scene.value))
+    }
+    return Option.orElse(
+      rateAmong(ctx, listings),
+      () => rateAmong(ctx, [listingOf(toScreen(ctx.zoom, press.value), at.scene), ...listings])
+    )
+  })
+
+/** The rate where a preview's state is (`rateAt`): none where it shows none, or its state cannot be drawn. */
+const rateShown = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  starts: Starts<S, A>,
+  p: Drag.Preview<A>
+): Effect.Effect<Option.Option<Rate>, never, R> =>
+  Effect.gen(function*() {
+    const start = starts.get(p.epoch)
+    if (start === undefined || Result.isFailure(start) || Option.isNone(p.shown)) return Option.none()
+    const at = yield* shownFrom(ctx, start.success, p.shown.value)
+    if (Result.isFailure(at)) return Option.none()
+    return yield* rateAt(ctx, at.success)
+  })
+
+/** The rate where a seen preview's state is, or none. */
+export type Near<A, R> = (s: Seen<A>) => Effect.Effect<Option.Option<Rate>, never, R>
+
+/**
+ * The rate where each preview's state is (`rateAt`), its state drawn from its epoch's start (`shownFrom`): read once a
+ * preview, and the starts, which `starts` reads, once a run, when first asked.
+ */
+export const ratesNear = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  starts: Effect.Effect<Starts<S, A>, never, R>
+): Near<A, R> => {
+  let read: Starts<S, A> | undefined
+  const known = new Map<Seen<A>, Option.Option<Rate>>()
+  return (s) =>
+    Effect.gen(function*() {
+      const had = known.get(s)
+      if (had !== undefined) return had
+      read = read ?? (yield* starts)
+      const rate = yield* rateShown(ctx, read, s.preview)
+      known.set(s, rate)
+      return rate
+    })
+}
+
+/**
+ * The mark that most outruns the rate from one seen frame to the next, the pointer moving `d` px between them
+ * (`outrun`): the listed renders' rate, or, where some mark outruns that, the largest of it and the rates where the
+ * two frames' states are (`near`), whose listed renders may change faster there than at the press.
+ */
+export const outrunNear = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  rate: Rate,
+  near: Near<A, R>,
+  seen: readonly [Seen<A>, Seen<A>],
+  frames: readonly [Frame, Frame],
+  d: number,
+  extra = 0
+): Effect.Effect<Outrun, never, R> =>
+  Effect.gen(function*() {
+    const most = outrun(ctx, frames[0], frames[1], rate, d, extra)
+    if (most.change <= most.allowed) return most
+    const there = Array.getSomes([yield* near(seen[0]), yield* near(seen[1])])
+    return outrun(ctx, frames[0], frames[1], Array.reduce(there, rate, larger), d, extra)
+  })

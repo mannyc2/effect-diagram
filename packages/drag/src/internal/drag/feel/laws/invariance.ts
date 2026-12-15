@@ -12,21 +12,11 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import {
-  check,
-  HZ120,
-  land,
-  move,
-  moveAt,
-  type Run,
-  type Seen,
-  settle,
-  settledPreview,
-  walk,
-  walkSettled
-} from "../drive.ts"
+import { check, HZ120, land, move, moveAt, type Run, type Seen, settle, settledPreview, walk } from "../drive.ts"
+import { startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, atZoom, idsOf, pairsOf, pressAt, ready, session } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
+import { ratesNear } from "../rate.ts"
 import { drawnOf, hyp, lerp, mostChanged, type Point, rng, toScreen, toward } from "../space.ts"
 import { glides, settleFrames } from "./continuous.ts"
 
@@ -93,14 +83,14 @@ export const small = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
         const step = ctx.feel.jitterPx + 0.5
         yield* walk(run, line(run.sample.at, from, 6), HZ120)
         const start = run.seen.length - 1
-        yield* walkSettled(run, line(from, to, step), HZ120)
+        const specs = yield* walkKeeping(run, line(from, to, step), HZ120)
         const d = hyp(from, to)
         const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d }
         for (const s of switchesOf(run.seen.slice(start)).slice(0, 4)) {
           yield* walk(run, through(run.sample.at, sway(s.at, dir, ctx.feel.stickinessPx), step), HZ120)
         }
         yield* noChatter(ctx, run)
-        yield* glides(ctx, run)
+        yield* glides(ctx, run, ratesNear(ctx, startsOf(ctx, run.seen, specs)))
       })), { concurrency: 1, discard: true })
 
 // ── zoomInvariance ────────────────────────────────────────────────────────────

@@ -13,12 +13,12 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type * as Drag from "../../../../Drag.ts"
-import { type Ctx, drawn } from "../context.ts"
+import type { Ctx } from "../context.ts"
 import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSettled } from "../drive.ts"
-import { type Starts, startsOf, walkKeeping } from "../epochs.ts"
+import { shownFrom, type Starts, startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through } from "../paths.ts"
-import { type Frame, frameOf, outrun, rateOf } from "../rate.ts"
+import { type Frame, frameOf, type Near, outrunNear, rateOf, ratesNear } from "../rate.ts"
 import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
 import { sameAction } from "./stamps.ts"
 
@@ -49,15 +49,17 @@ const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [
 
 /**
  * Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), no mark changes more
- * than twice what the listed states change per px of the pointer's move, and half a px (`rate.ts`).
+ * than twice what the listed states change per px of the pointer's move, at the press or where either preview's state
+ * is (`near`), and half a px (`rate.ts`).
  */
-export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
     const rate = rateOf(ctx)
     if (Option.isNone(rate)) return
     for (const [a, b] of settledPairs(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
-      const most = outrun(ctx, frameOf(a.preview.scene), frameOf(b.preview.scene), rate.value, d)
+      const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
+      const most = yield* outrunNear(ctx, rate.value, near, [a, b], frames, d)
       yield* check(
         most.change <= most.allowed,
         `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`,
@@ -89,14 +91,15 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
  * pointer explains fades in over the scene on screen as the pointer pays (drag-semantics §5), and a frame that shows
  * more of it, while its renders run too, jumps.
  */
-const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
     const rate = rateOf(ctx)
     if (Option.isNone(rate)) return
     for (const [a, b] of sinceSettled(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
       const paid = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
-      const most = outrun(ctx, frameOf(a.preview.scene), frameOf(b.preview.scene), rate.value, d, paid)
+      const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
+      const most = yield* outrunNear(ctx, rate.value, near, [a, b], frames, d, paid)
       yield* check(
         most.change <= most.allowed,
         `mark ${most.id} moved ${most.change.toFixed(2)} px from the last settled frame, past the ${
@@ -127,13 +130,7 @@ const drawShown = <S, A, R, E>(
     if (Result.isFailure(start)) return Result.fail(start.failure)
     const [shown, from] = [p.shown.value, start.success]
     if (Array.some(from.listed, (l) => sameAction(ctx, l, shown))) return Result.succeed(Option.none())
-    const next = ctx.target.apply(ctx.target.chain === undefined ? from.state : ctx.state, shown)
-    if (Option.isNone(next)) return Result.fail("the target refuses it there")
-    const scene = yield* drawn(ctx.target, next.value, from.scene)
-    return Option.match(scene, {
-      onNone: () => Result.fail("its render fails there"),
-      onSome: (drawnScene) => Result.succeed(Option.some(frameOf(drawnScene)))
-    })
+    return Result.map(yield* shownFrom(ctx, from, shown), (at) => Option.some(frameOf(at.scene)))
   })
 
 /**
@@ -144,7 +141,12 @@ const drawShown = <S, A, R, E>(
  * cannot be drawn so (its start not known, or the target refusing it or failing to render it there) is counted, and
  * fails the law: never skipped unseen.
  */
-const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, starts: Starts<S, A>) =>
+const statesGlide = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  run: Run<S, A, R, E>,
+  starts: Starts<S, A>,
+  near: Near<A, R>
+) =>
   Effect.gen(function*() {
     const rate = rateOf(ctx)
     if (Option.isNone(rate)) return
@@ -159,7 +161,7 @@ const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, sta
       const [from, to] = [yield* drawingOf(a), yield* drawingOf(b)]
       if (Option.isNone(from) || Option.isNone(to)) continue
       const d = hyp(a.sample.at, b.sample.at)
-      const most = outrun(ctx, from.value, to.value, rate.value, d)
+      const most = yield* outrunNear(ctx, rate.value, near, [a, b], [from.value, to.value], d)
       yield* check(
         most.change <= most.allowed,
         `the state shown jumped: mark ${most.id} moved ${most.change.toFixed(2)} px as the pointer moved ${
@@ -240,9 +242,11 @@ export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       yield* ready(ctx, run)
       const far = sweep(ctx, 2 * ctx.feel.farPx)
       const specs = yield* walkKeeping(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
-      yield* glides(ctx, run)
-      yield* paced(ctx, run)
-      yield* statesGlide(ctx, run, yield* startsOf(ctx, run.seen, specs))
+      const starts = yield* startsOf(ctx, run.seen, specs)
+      const near = ratesNear(ctx, Effect.succeed(starts))
+      yield* glides(ctx, run, near)
+      yield* paced(ctx, run, near)
+      yield* statesGlide(ctx, run, starts, near)
     }))
 
 /** How near a preview must come to a render to be it: a twentieth of a screen px. */

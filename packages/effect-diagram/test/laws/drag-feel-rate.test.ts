@@ -303,6 +303,45 @@ describe("glides reads its rate where the state is", () => {
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))
+
+  /**
+   * The side gone while the knob's centre is between 100 and 103: at zoom 0.5, as the pointer moves 1.49 px from 97.76
+   * to 100.75, its fade of 0.61 counts 96.76 px of the diagonal, against the 47.7 px its fade where the state is allows.
+   */
+  it.effect("rejects the side fading out whole in a step, past what its fade where the state is allows", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === "side" && knob > 100 && knob < 103 ? gone(m) : m), whole),
+        "blend",
+        rig([side])
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "blend fails on case 0, part knob, zoom 0.5, seed 1: mark side jumped 96.76 px as the pointer moved 1.49 px"
+        )
+      }
+    ))
+
+  /**
+   * The knob drawn 20 px right once its centre passes 100: at zoom 0.5, as the pointer moves 1.49 px from 97.76 to
+   * 100.75, 11.49 px, against the 3.49 px that its 1 px a px allows there as at the press. The side's fade there
+   * explains a fade alone: a rate it raised for every mark would allow 47.7 px, and let it through.
+   */
+  it.effect("rejects the knob jumping 20 px where the side fades, which explains no move", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 100 ? { ...m, x: m.x + 20 } : m), whole),
+        "blend",
+        rig([side])
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "blend fails on case 0, part knob, zoom 0.5, seed 1: mark knob jumped 11.49 px as the pointer moved 1.49 px"
+        )
+      }
+    ))
 })
 
 // ── Where the nudges give no rate ─────────────────────────────────────────────
@@ -339,4 +378,20 @@ describe("glides reads the state itself with its nudges where they give no rate"
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))
+
+  /**
+   * The knob gone while its centre is between 94 and 97: at zoom 0.5, as the pointer moves 1.49 px from 91.79 to 94.78,
+   * its fade of 0.51 counts 81.12 px of the diagonal, against the 59.5 px that the state itself and its nudge 8 units
+   * back allow, fading it 0.5 over 4 px.
+   */
+  it.effect("rejects the knob gone in a step as it fades", () =>
+    Effect.map(
+      lawOn(planted((m, knob) => (m.id === KNOB && knob > 94 && knob < 97 ? gone(m) : m), whole), "blend", edge),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "blend fails on case 0, part knob, zoom 0.5, seed 1: mark knob jumped 81.12 px as the pointer moved 1.49 px"
+        )
+      }
+    ))
 })

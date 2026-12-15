@@ -9,12 +9,15 @@ import * as Array from "effect/Array"
 import * as String from "effect/String"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { type Options, svgOf } from "./marks.ts"
+import { type Options, SCHEME_VARIABLE, svgOf } from "./marks.ts"
 import { said } from "./said.ts"
 
-const ATTR_DARK_CSS = `[data-theme="dark"] .ed-root,.ed-root[data-theme="dark"]{color-scheme:dark}`
+const ATTR_DARK_CSS = `[data-theme="dark"] .ed-root,.ed-root[data-theme="dark"],` +
+  `[data-theme="dark"] .ed-board,.ed-board[data-theme="dark"]{${SCHEME_VARIABLE}:dark}`
 /**
- * The style that darkens a drawing under a dark `data-theme`, for the `attribute` scheme.
+ * The style that darkens a drawing under a dark `data-theme`, on an ancestor or on the drawing or board itself, for
+ * the `attribute` scheme: it sets the variable the drawing's and the board's own `color-scheme` reads
+ * (`ATTRIBUTE_SCHEME`), which an inline `color-scheme` would outrank.
  * @stability experimental
  */
 export const attrThemeStyle = <Msg>(h: Html.H<Msg>, scheme: Look.Scheme | undefined) =>

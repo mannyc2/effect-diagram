@@ -92,22 +92,28 @@ interface Known {
 // m2-diagnose's glint and pupil graded with the openness (`FACE_BLEND`, fixed) clear the eye's flip; merged, `follow`
 // on the face meets the mouth held 0.51 px off at a listed state (`FACE_FOLLOW`), and `still` on the face holds, the
 // tremor's weights (`EYE_AT_REST` on v2/phases, `THIN_BLEND`'s) not reaching a between drawn by its join's renders.
+// m2-diagnose cut `FACE_FOLLOW` down to the slider: `follow` against `blend`'s glides at stops under a px apart.
 // m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then meets a
-// landing's fade, as on the face (`FACE_FOLLOW`), and the law's own press off a placed part (`PRESS_OFF_FLAP`).
-const BOX_FOLLOW =
-  "while a landing fades in, the box is drawn as a mix of the scene on screen and the landed render, " +
-  "each holding its grabbed point under the pointer, and the mix does not: box/top's is 0.86 px off the pointer at a " +
-  "listed state's anchor (case 1, noticing; view.ts framedOf's Morph.between, as FACE_FOLLOW, m2-diagnose's to " +
-  "diagnose with it). With the kernel's `fadeIn` off, case 1 holds, and the placed box (case 2) is pressed off " +
-  "box/front, its grabbed point held 124.02 px from the pointer where a listed state's anchor is 119.96 px off " +
-  "(PRESS_OFF_FLAP, m2-feel-laws'); with a placed mark's box read once as well, follow holds on the box (M2)"
+// landing's fade, as on the face, and the law's own press off a placed part (`PRESS_OFF_FLAP`).
+const BOX_FOLLOW = "with the kernel's `fadeIn` on, box/top's grabbed point is 0.86 px from the pointer at a listed " +
+  "state's anchor (case 1, noticing), where with it off case 1 holds: a landing's fade, as on the face (FACE_FOLLOW), " +
+  "not diagnosed further. With `fadeIn` off, the placed box (case 2) is pressed off box/front, its grabbed point held " +
+  "124.02 px from the pointer where a listed state's anchor is 119.96 px off (PRESS_OFF_FLAP, m2-feel-laws'); with " +
+  "a placed mark's box read once as well, follow holds on the box. The held part shifted inside its group " +
+  "(GROUP_SHIFT) is fixed (M2)"
 const BOX_BLEND = "dragging the box by its right side, Parcel fades the side out over the last 3.4° before it goes " +
   "edge-on (shapes.ts facing), 0.44 of it in one 1.48 px step: 242 px as blend counts a fade, 16.82 px a frame " +
   "through the render's fade, against a rate read off ±2° nudges where both sides show whole (feel/laws/" +
   "continuous.ts; the law's, m2-feel-laws, M2)"
-const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth), the grabbed point is 0.51 px from the pointer where a " +
-  "listed state's is under it, with the kernel's `fadeIn` on; off, the mouth holds and the brows (case 2, " +
-  "brows/left) leave it 1.39 px off at a listed state: undiagnosed (m2-drag, M2)"
+const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
+  "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin winks the right eye, its glint dimmed " +
+  "0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more allow for 0.51 px (a spread " +
+  "of 328.63, 335.70 px), so the engine fades the grin in, as blend's glides asks (view.ts landingFade), and " +
+  "follow reads the fade's first frame, the laugh's. At stops under a px apart one of the two laws gives way " +
+  "whatever an engine does (drag/diagnosed-rigs.test.ts FACE_FOLLOW; feel/laws/continuous.ts follow, and spread, " +
+  "which skips stops under a px apart where spec 04 law 5 does not; the laws', m2-feel-laws, M2). With the " +
+  "kernel's `fadeIn` off, the brows (case 2, brows/left) are 1.39 px off: the feel presses them 200.86 px off on the " +
+  "placed case (PRESS_OFF_FLAP)"
 const FACE_PACED = "the brows' blend moves eye.right.glint 166.03 px in a frame where `paced` pays 40.31 px, the " +
   "kernel's `fadeIn` on or off"
 const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list by a fade's pace and the pointer's " +

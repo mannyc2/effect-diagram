@@ -51,7 +51,7 @@ import * as Commits from "./commit.ts"
 import * as Conflict from "./conflict.ts"
 import * as Histories from "./history.ts"
 import * as Hlc from "./hlc.ts"
-import { handle, movable } from "./input.ts"
+import { movable, stepped } from "./input.ts"
 import { reform, retheme } from "./land.ts"
 import {
   abortDrag,
@@ -175,6 +175,7 @@ const liveFor = <M, E, R>(
       scope: yield* Effect.scope,
       services: yield* Effect.context<Text.TextMetrics>(),
       mailbox: yield* Queue.unbounded<Message>(),
+      tools: Array.map(options.tools ?? [], (t) => t.start()),
       camera: yield* SubscriptionRef.make(camera),
       drag: yield* ScopedRef.make((): Option.Option<Drag.Session<M, Diagram.Choice>> => Option.none()),
       doc: yield* TxRef.make(doc),
@@ -199,6 +200,7 @@ const liveFor = <M, E, R>(
           onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
         }),
       onScreen: first.scene,
+      ending: undefined,
       sizes: {},
       moves: undefined,
       pending: 0,
@@ -362,7 +364,7 @@ export const make = <M, E, R>(
       Queue.take(mailbox),
       (input) =>
         Effect.ensuring(
-          handle(live, input),
+          stepped(live, input),
           Effect.sync(() => {
             live.pending -= 1
             syncLatch(live)

@@ -119,6 +119,12 @@ export interface Target<S, A = S, R = never, E = never> {
    */
   readonly hasEnds?: ((part: string, state: S) => boolean) | undefined
   /**
+   * Whether the part keyed `part`, grabbed by its ends (`hasEnds`), has a body a press moves too, in `state` (a
+   * sequence's message: its place among the steps): pressed past both ends' zones, it is grabbed by its body (D7).
+   * Absent, none has: a line is grabbed by its nearer end wherever it is pressed.
+   */
+  readonly hasBody?: ((part: string, state: S) => boolean) | undefined
+  /**
    * The held part's key once `action` is drawn from `state`, the state it applies to (a repeat's `#n` counts the lines
    * before it there). Absent, it keeps its key.
    */

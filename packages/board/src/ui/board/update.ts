@@ -105,24 +105,25 @@ const pointed = ($: Update, phase: "Down" | "Move" | "Up" | "Cancel", { x, y, po
 
 /**
  * The live region's words for the board as it is now, read against what the last change said: a zoom in percent, a
- * drag's end (dropped, or put back), the part a selection names (kept while it stays selected), or what the state says.
+ * drag's end, the part a selection names (kept while it stays selected), or what the state says. A drag's end says
+ * what the board did with it: the board shows a drag till its end is known, so one that ends a version on from the
+ * last change landed its drop (dropped), and one that ends where it was landed nothing (put back), whatever its last
+ * preview showed and whatever cancel a browser sends after the release.
  */
 const changed = /*#__PURE__*/ BoardViewDef.update("ChangedBoard", ($) => {
   const s = $.reads.board.state
   const zoom = Math.round(s.camera.zoom * 100)
   const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
   const selected = drag === undefined ? s.selection[0] : undefined
-  const choice = drag === undefined ? undefined : Option.getOrUndefined(drag.preview.choice)
-  const lands = choice === undefined || choice.key === "stay" ? undefined : choice.label
   const dropped = drag === undefined && $.model.held !== undefined ? labelOf(s.scene, $.model.held) : undefined
   const words = zoom !== $.model.zoom
     ? `Zoomed to ${zoom}%.`
     : dropped !== undefined
-    ? `${dropped} ${$.model.lands === undefined ? "put back" : "dropped"}.`
+    ? `${dropped} ${s.version === $.model.version ? "put back" : "dropped"}.`
     : selected !== undefined && selected === $.model.last
     ? $.model.said
     : sayOf(s, $.props.adapter, selected === undefined ? $.model.last : undefined)
-  return $.evolve({ last: selected, held: drag?.part, said: words, lands, zoom })
+  return $.evolve({ last: selected, held: drag?.part, said: words, version: s.version, zoom })
 })
 
 /**
@@ -133,11 +134,8 @@ export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE_
   PressedPointer: ($, point) => pointed($, "Down", point),
   MovedPointer: ($, point) => pointed($, "Move", point),
   ReleasedPointer: ($, point) => pointed($, "Up", point),
-  // A pointer cancelled puts a held part back, as Escape does.
-  CancelledPointer: ($, point) => pointed($, "Cancel", point).evolve({ lands: undefined }),
-  PressedKey: ($, { key, shift }) =>
-    $.run(commandsOf($.props.adapter).SendKey.make({ key, shift }))
-      .evolve({ lands: (l) => (key === "Escape" ? undefined : l) }),
+  CancelledPointer: ($, point) => pointed($, "Cancel", point),
+  PressedKey: ($, { key, shift }) => $.run(commandsOf($.props.adapter).SendKey.make({ key, shift })),
   // A chord no plugin takes is the page's: nothing runs.
   PressedChord: ($, { key }) =>
     Array.some($.props.plugins, (p) => p.chord?.(key, $.props.scheme) !== undefined)

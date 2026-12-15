@@ -7,10 +7,12 @@
  * - JOINED_REBASE (law 14, `rebase`; the face's BLEND_REBASE): a `between` mixed by a `join`, its members guessed,
  *   rebased while the pointer is still. Fixed by m2-drag: after a rebase the kept scene stays till every member has
  *   faded in, with a join as without one.
- * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asks the target for its spec at the
- *   pointer, not at the drag's grab. m2-drag's.
- * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matches at its own point alone.
- *   m2-drag's.
+ * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asked the target for its spec at the
+ *   pointer, not at the drag's grab. Fixed in the engine: it asks at the grab, as a chained state's spec is asked.
+ * - EDIT_MOVES_HELD (law 14, `rebase`; the body's BODY_REBASE, behind REGRABBED): a rebase whose edit moves the held
+ *   part, the start shown after it, draws the part where the edit puts it, off the pointer. m2-drag's.
+ * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matched at its own point alone.
+ *   Fixed in the engine: each point coalesced into a move is matched in turn, then the move's own.
  * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match held
  *   nothing for the start. Fixed by m2-drag (58c13c5e): the first match holds the start for the stickiness, as a
  *   match it shows.
@@ -28,6 +30,9 @@
  * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out were never
  *   asked for once it landed. Fixed by m2-drag: a landing of numbers the solve has left asks for the newest, where
  *   nothing else is asked for.
+ * - FACE_FOLLOW (law 4, `follow`, against law 5's glides; Parcel's FACE_FOLLOW): two stops under a px apart whose
+ *   renders differ more than the stops a px apart allow for that: the step between them fades in, as glides asks, and
+ *   `follow` reads the fade's first frame. The laws', m2-feel-laws'.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -40,6 +45,9 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
+import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import type { Starter } from "./p4.ts"
 import {
   boxOf,
   continuous,
@@ -101,38 +109,87 @@ describe("JOINED_REBASE: a rebase keeps the scene on screen till a between's mem
   )
 })
 
-describe("REGRABBED: a regenerating rebase asks for the spec at the pointer, not at the drag's grab", () => {
+/**
+ * The slider guessed as a page's target guesses its states: by the grab a press at `at` makes on the scene
+ * (`Drag.grabOf`), as core's catalog target does (target.ts `specAtWith`): the state as it is, and 100, the nearer
+ * taking the match past `stickiness` (the feel's 8 px unless given).
+ */
+const byGrab = (stickiness?: number) =>
+  Drag.target<Slider>({
+    render: (state) => Effect.succeed(sceneAt(state.value)),
+    specAt: (state, scene, part, at) => {
+      const grab = Drag.grabOf(scene, part, at)
+      const values = state.value === 100 ? [100] : [state.value, 100]
+      return Drag.closest(
+        Array.map(values, (value) =>
+          Drag.state<Slider>({ value }, { guess: Drag.grabPoint(sceneAt(value), part, grab) })),
+        { stickiness }
+      )
+    },
+    keyOf
+  })
+
+/**
+ * The knob's box, x, on each frame of a drag of `target` pressed on the knob's centre at 100 and held there, through an
+ * edit from elsewhere that puts the slider at 104, rebased as the default decides (regenerated), and sixteen frames on.
+ */
+const regeneratedKnobs = (start: Starter, target: Drag.Target<Slider>) =>
+  Effect.scoped(Effect.gen(function*() {
+    const s = yield* start(target, pressAt(100))
+    for (let seq = 1; seq <= 4; seq++) {
+      yield* moveTo(s, 100, 50, seq)
+    }
+    yield* s.rebase({ value: 104 }, sceneAt(104))
+    const xs = [boxOf(yield* s.latest, KNOB)?.x]
+    for (let seq = 5; seq <= 20; seq++) {
+      xs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+    }
+    return xs
+  }))
+
+describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab, as a chained state's is asked", () => {
   /**
-   * The slider guessed as a page's target guesses its states: by the grab a press at `at` makes on the scene
-   * (`Drag.grabOf`), as core's catalog target does (target.ts `specAtWith`): the state as it is, and 100. Pressed on
-   * the knob's centre at 100, the grab is the centre; held there, an edit from elsewhere puts the slider at 104.
-   * Regenerated for the drag's grab, 104 is guessed at (104, 50) and 100 at (100, 50), under the pointer: the match
-   * takes 100 (gap 0, against 4), and law 14 keeps the knob's box at 95 every frame (the scene on screen till 100's
-   * render lands). The engine asks for the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part,
-   * m.pointer)`, where a respec asks at the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at
-   * u = 0.1: 104 is guessed at (100, 50), under the pointer, and 100 at (96, 50). The match takes 104, the edit's own
-   * state, drawn as the new scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99,
-   * every frame, as tremor holds what shows.
+   * `byGrab` with no stickiness, so the match takes the nearer state outright. Pressed on the knob's centre at 100,
+   * the grab is the centre; held there, an edit from elsewhere puts the slider at 104. Regenerated for the drag's grab,
+   * 104 is guessed at (104, 50) and 100 at (100, 50), under the pointer: the match takes 100 (gap 0, against 4), and
+   * law 14 keeps the knob's box at 95 every frame (the scene on screen till 100's render lands). The engine asked for
+   * the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part, m.pointer)`, where a respec asks at
+   * the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at u = 0.1: 104 was guessed at
+   * (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own state, drawn as the new
+   * scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99, every frame, as tremor
+   * holds what shows. Now it asks as a respec does; a kernel asking at the pointer (`regrab: false`) draws the knob at
+   * 99 again. With the feel's stickiness the first match after the edit holds 104, the new start, 4 px off: that is
+   * EDIT_MOVES_HELD's, below.
    */
-  it.effect.fails(
-    "a target guessing by the grab at `at`, regenerated while the pointer is still: guessed for the pointer's grab, the edit's state takes the match and the knob is drawn 4 px from the pointer (actor.ts Regenerate's specAt at m.pointer; m2-drag, M2)",
+  it.effect(
+    "a target guessing by the grab at `at`, regenerated while the pointer is still, is guessed for the drag's grab: the state pressed keeps the match, the knob at 95 (actor.ts Regenerate asks as engine.ts respec does)",
     () =>
       Effect.gen(function*() {
-        const target = Drag.target<Slider>({
-          render: (state) => Effect.succeed(sceneAt(state.value)),
-          specAt: (state, scene, part, at) => {
-            const grab = Drag.grabOf(scene, part, at)
-            const values = state.value === 100 ? [100] : [state.value, 100]
-            return Drag.closest(Array.map(values, (value) =>
-              Drag.state<Slider>({ value }, { guess: Drag.grabPoint(sceneAt(value), part, grab) })))
-          },
-          keyOf
-        })
-        const s = yield* Drag.start(target, pressAt(100))
+        expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(95, 17))
+        const atPointer = makeEngine({ ...defaultKernel, regrab: false })
+        expect(yield* regeneratedKnobs(atPointer, byGrab(0))).toEqual(Array.replicate(99, 17))
+      })
+  )
+})
+
+describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the start there, off the pointer", () => {
+  /**
+   * The slider between stops at 100 and 150, pressed on the knob's centre at 100 and held there, the start shown with
+   * its box at 95; an edit from elsewhere puts the slider at 104, and the rebase keeps no choice (each writes the
+   * knob's value, which the edit wrote). The start, now 104, shows. Law 14(a) holds the held part's grab within 0.5
+   * screen px of the pointer through an edit: the knob's box at 95, every frame. The engine draws the start as the
+   * edit's scene draws it: once the start shows, the scene kept on screen goes at once (actor.ts `reflowIn`), and the
+   * reflow eases only the marks the drag does not hold (reflow.ts), so the knob's box is at 99, 4 px off, every frame.
+   */
+  it.effect.fails(
+    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (actor.ts reflowIn, reflow.ts; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(slider({ spec: () => stops([100, 150]) }), pressAt(100))
         for (let seq = 1; seq <= 4; seq++) {
           yield* moveTo(s, 100, 50, seq)
         }
-        yield* s.rebase({ value: 104 }, sceneAt(104))
+        yield* s.rebase({ value: 104 }, sceneAt(104), { decide: () => ({ _tag: "Rebase", keep: [] }) })
         const knobs = [boxOf(yield* s.latest, KNOB)?.x]
         for (let seq = 5; seq <= 20; seq++) {
           knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
@@ -140,44 +197,59 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the pointer, not
         expect(knobs).toEqual(Array.replicate(95, 17))
       })
   )
+
+  /**
+   * REGRABBED's drag with the feel's stickiness: regenerated for the drag's grab, 104 is guessed at (104, 50), 4 px
+   * from the pointer, and 100 at (100, 50), under it. The first match holds the start's own state for the stickiness
+   * (match.ts `pick`, `startAmong`; m2-drag's 58c13c5e, FIRST_NO_HOLD's fix), and after the edit the start is 104:
+   * 4 - 0 is under 8, so 104 shows as the edit draws it, the knob's box at 99, 4 px off, every frame; law 14(a) wants
+   * 95, 100 shown under the pointer.
+   */
+  it.effect.fails(
+    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (match.ts pick startAmong; m2-drag, M2)",
+    () => Effect.map(regeneratedKnobs(Drag.start, byGrab()), (knobs) => expect(knobs).toEqual(Array.replicate(95, 17)))
+  )
 })
 
-describe("COALESCED: a 60 Hz move matches at its own point alone, never at the points coalesced into it", () => {
+describe("COALESCED: a 60 Hz move matches at each point coalesced into it, then at its own, as at 120 Hz", () => {
   /**
    * The slider between stops at 100 and 113, each guessed where its knob is drawn, pressed on the knob at 100, and a
    * path out and back at 120 Hz: 103, 106, 111, 108, 105, 102. The start holds 103 and 106 (100 is nearer); at 111, 113
    * is 9 px nearer than 100, past the 8 px stickiness, and takes it; 108 and 105 hold it (100 is 3 px nearer at most);
    * at 102, 100 is 9 px nearer and takes it back: "", value=113, "". Law 12 sends the same path at 60 Hz, every other
    * point coalesced into the next sample (103 into 106, 111 into 108, 105 into 102), and asks for the same deduplicated
-   * matches. The engine matches a move at its `at` alone (kernel.ts `defaultKernel.matched`; actor.ts runs `step` on
-   * each point it gives), the coalesced points feeding the velocity only, so 111 is never matched and the start holds
-   * at 106, 108 and 102: "". A kernel matching each coalesced point in turn gives the 120 Hz matches, and holds the
-   * docs body's `rateInvariance` at every case and zoom.
+   * matches. The engine matched a move at its `at` alone (kernel.ts `defaultKernel.matched`; actor.ts runs `step` on
+   * each point it gives), the coalesced points feeding the velocity only, so 111 was never matched and the start held
+   * at 106, 108 and 102: "". Now it matches each coalesced point in turn, then the move's own: the 120 Hz matches, and
+   * the docs body's `rateInvariance` holds. A kernel matching a move at its `at` alone gives "" at 60 Hz again.
    */
-  it.effect.fails(
-    "a path out and back, sent at 60 Hz with every other point coalesced, never matches the stop it crossed at a coalesced point (kernel.ts defaultKernel.matched; m2-drag, M2)",
+  it.effect(
+    "a path out and back, sent at 60 Hz with every other point coalesced, matches the stop it crossed at a coalesced point, as at 120 Hz (kernel.ts defaultKernel.matched)",
     () =>
       Effect.gen(function*() {
         const path = [103, 106, 111, 108, 105, 102]
         const target = slider({ spec: () => stops([100, 113]) })
-        const fast = yield* Drag.start(target, pressAt(100))
-        const at120 = [(yield* fast.latest).matchId]
-        for (const [i, x] of path.entries()) at120.push((yield* moveTo(fast, x, 50, i + 1)).matchId)
-        const slow = yield* Drag.start(target, pressAt(100))
-        const at60 = [(yield* slow.latest).matchId]
-        for (let i = 1; i < path.length; i += 2) {
-          const [merged = 0, x = 0] = [path[i - 1], path[i]]
-          const seq = i + 1
-          const coalesced = [{ at: { x: merged, y: 50 }, t: 16 * i }]
-          yield* slow.move({ ...Drag.sample({ x, y: 50 }, seq, 16 * seq), coalesced })
-          yield* Stream.runHead(Stream.filter(slow.previews, (p) => p.pointerSeq >= seq))
-          yield* slow.awaitSettled
-          at60.push((yield* slow.latest).matchId)
-        }
-        expect({ at120: Array.dedupeAdjacent(at120), at60: Array.dedupeAdjacent(at60) }).toEqual({
-          at120: ["", "value=113", ""],
-          at60: ["", "value=113", ""]
-        })
+        const matches = (start: Starter) =>
+          Effect.scoped(Effect.gen(function*() {
+            const fast = yield* start(target, pressAt(100))
+            const at120 = [(yield* fast.latest).matchId]
+            for (const [i, x] of path.entries()) at120.push((yield* moveTo(fast, x, 50, i + 1)).matchId)
+            const slow = yield* start(target, pressAt(100))
+            const at60 = [(yield* slow.latest).matchId]
+            for (let i = 1; i < path.length; i += 2) {
+              const [merged = 0, x = 0] = [path[i - 1], path[i]]
+              const seq = i + 1
+              const coalesced = [{ at: { x: merged, y: 50 }, t: 16 * i }]
+              yield* slow.move({ ...Drag.sample({ x, y: 50 }, seq, 16 * seq), coalesced })
+              yield* Stream.runHead(Stream.filter(slow.previews, (p) => p.pointerSeq >= seq))
+              yield* slow.awaitSettled
+              at60.push((yield* slow.latest).matchId)
+            }
+            return { at120: Array.dedupeAdjacent(at120), at60: Array.dedupeAdjacent(at60) }
+          }))
+        expect(yield* matches(Drag.start)).toEqual({ at120: ["", "value=113", ""], at60: ["", "value=113", ""] })
+        const atItsOwn = makeEngine({ ...defaultKernel, matched: (s) => [{ at: s.at, t: s.t }] })
+        expect(yield* matches(atItsOwn)).toEqual({ at120: ["", "value=113", ""], at60: [""] })
       })
   )
 })
@@ -521,6 +593,81 @@ describe("UNASKED: a vary's numbers solved while its first render is out are ask
         const asAsked = yield* settled(false)
         const held = yield* settled(true)
         expect([asAsked, held]).toEqual([{ tag: 295, value: 300 }, { tag: 295, value: 300 }])
+      })
+  )
+})
+
+describe("FACE_FOLLOW: a step between stops under a px apart that differ more than the spread allows fades in", () => {
+  /**
+   * The slider at `value` with a lamp: a 10 × 10 box in no part, lit, dimmed to 0.4 at 100.51 and lit again from
+   * 100.51 ± 0.51, as Parcel's right pupil and glint dim as a face winks.
+   */
+  const lampAt = (value: number): Scene.Scene => {
+    const scene = sceneAt(value)
+    const opacity = 1 - 0.6 * Math.max(0, 1 - Math.abs(value - 100.51) / 0.51)
+    const lamp: Scene.Mark = {
+      _tag: "Rect",
+      id: "lamp",
+      role: "node",
+      x: 280,
+      y: 4,
+      width: 10,
+      height: 10,
+      paint: { opacity }
+    }
+    return { ...scene, marks: [...scene.marks, lamp] }
+  }
+  const stop = (value: number) => Drag.state<Slider>({ value }, { guess: knobAt(value) })
+  const join = (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({
+    value: Array.reduce(weighted, 0, (v, [s, w]) => v + w * s.value)
+  })
+  const lamp = slider({
+    spec: () => Drag.between([stop(100), stop(100.51), stop(110)], { join }),
+    render: (state) => Effect.succeed(lampAt(state.value))
+  })
+
+  /**
+   * Pressed on the knob at 100, out to 110 and back to 100 (by 5 px, 3.5 and 1.5, each landed), then 0.51 px on to
+   * 100.51: the settled preview's knob centre and lamp opacity, to thousandths.
+   */
+  const atNear = (start: Starter) =>
+    Effect.scoped(Effect.gen(function*() {
+      const s = yield* start(lamp, { ...pressAt(100), scene: lampAt(100) })
+      const moves = [[110, 1], [105, 2], [101.5, 3], [100, 4], [100.51, 5]] as const
+      yield* Effect.forEach(moves, ([x, seq]) => moveTo(s, x, 50, seq), { concurrency: 1, discard: true })
+      const p = yield* s.latest
+      const opacity = Array.findFirst(p.scene.marks, (m) => m.id === "lamp").pipe(
+        Option.flatMap((m) => Option.fromUndefinedOr(m.paint?.opacity))
+      )
+      return [Number.round((boxOf(p, KNOB)?.x ?? NaN) + 5, 3), Number.round(Option.getOrElse(opacity, () => NaN), 3)]
+    }))
+
+  /**
+   * The three stops' anchors are where they draw the knob, 100, 100.51 and 110. On the 300 × 100 track, 316.23 px
+   * across, the lamp's 0.6 is 189.74 px. What a mark moves per px between two stops a px apart or more (the law's
+   * `spread`, continuous.ts; the engine's `leverageOf`, view.ts, reads the same off the stops drawn) is at most 189.74
+   * over 100.51 to 110's 9.49 px, 19.99; 100 and 100.51 are under a px apart, and neither reads them (their 189.74 px
+   * over 0.51 would be 372.03). So the step on from 100 to 100.51 explains 2 × 19.99 × 0.51 + 0.5 = 20.89 px at most,
+   * and `blend`'s glides allows as much: 100.51's render, landing, dims the lamp by 189.74, and the engine fades it in
+   * (view.ts `landingFade`). The settled preview is the fade's first frame, 100's render: the knob at 100, 0.51 px
+   * from the pointer at 100.51's anchor, where `follow` allows half a px. Shown at once (the kernel's `fadeIn` off),
+   * the knob is under the pointer and the lamp dims 0.6 in the frame: 189.74 px where glides allows 20.89. One of the
+   * two laws gives way at stops under a px apart whatever an engine does, as Parcel's mouth shows between laughing
+   * and grinning, 0.51 px apart at its grab, the right glint dimmed 0.76 (419.31 px of 551.73) against a spread of
+   * 328.63 (FACE_FOLLOW).
+   */
+  it.effect("the engine fades the step to 100.51 in, its first frame 100's; shown at once, the lamp dims 0.6 in a frame", () =>
+    Effect.gen(function*() {
+      expect(yield* atNear(Drag.start)).toEqual([100, 1])
+      expect(yield* atNear(makeEngine({ ...defaultKernel, fadeIn: false }))).toEqual([100.51, 0.4])
+    }))
+
+  it.effect.fails(
+    "at 100.51's anchor, 0.51 px on from 100's, the settled preview draws the knob within half a px of the pointer, as follow asks: it draws 100's, its landing fading in as glides asks (follow and glides at stops under a px apart: the laws', m2-feel-laws, M2)",
+    () =>
+      Effect.gen(function*() {
+        const [knob] = yield* atNear(Drag.start)
+        expect(Math.abs((knob ?? NaN) - 100.51)).toBeLessThanOrEqual(0.5)
       })
   )
 })

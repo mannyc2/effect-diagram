@@ -158,6 +158,15 @@ export interface Target<S, A = S, R = never, E = never> {
    */
   readonly hasEnds?: ((part: string, state: S) => boolean) | undefined
   /**
+   * Whether the part keyed `part`, grabbed by its ends, has a body a press moves too, in `state`: pressed past both
+   * ends' zones (12 CSS px of each, half the board's least target), it is grabbed by its body. Absent, none has, and a
+   * line is grabbed by its nearer end wherever it is pressed. Why (M2, D7): a sequence's message is a line whose place
+   * among the steps is an edit too; grabbed by its nearer end wherever it was pressed, it could be re-pointed but never
+   * moved up or down, by pointer or by keys. The engine reads a press as the catalog does, so the target says which
+   * lines have a body. Additive: a target without it grabs every line as before.
+   */
+  readonly hasBody?: ((part: string, state: S) => boolean) | undefined
+  /**
    * The held part's key once `action` is drawn from `state`, the state it applies to. Absent, it keeps its key. Why
    * (M2): a line keyed by its ends that an end move makes a repeat is drawn `a->b#2`, its `#n` counted over the lines
    * that join those ends before it in `state`; with no state the key named the earlier line, or none. Additive: a

@@ -15,13 +15,26 @@
  *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. Fixed: two
  *   states drawn at one place are the first listed's from the pointer's next move, whatever was shown; and the side of
  *   a `whenFar` it does not show lets go of its picks, so a tour past gapOut picks afresh.
+ * - PAINT_SNAPS (law 2, `still`): a fill or a stroke one state draws and the other lacks, as Gantt's bars take a
+ *   stroke, GitGraph's dots drop a fill and Pie's swatches a stroke, blended by a landing's fade. Fixed in morph: a
+ *   paint one state lacks mixes with clear by the weights. `still` fails on the three still, at the fade's first frame,
+ *   which draws the stroke at 0.069 where the frame before draws none: the law reads a paint one drawing lacks as a
+ *   whole change at any alpha (`FAINT_WHOLE` in `../laws/drag-feel.test.ts`), the measure's.
+ * - ALPHA_ROUNDS (law 2, `still`): a blend's alpha written to three places, so a whole fade's frames at 120 Hz step
+ *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
+ *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
+ *   alpha is written to four places.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Color from "effect-diagram/Color"
 import * as Drag from "effect-diagram/Drag"
+import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { boxOf, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
@@ -294,4 +307,77 @@ describe("SNAP_TIMING: two stops drawn at one point settle alike however their r
         "value=150"
       ])
     }))
+})
+
+describe("PAINT_SNAPS: a fill or a stroke one state lacks fades in and out by weight", () => {
+  /** The slider at `value`, its knob stroked with `stroke` where given, none where not; a palette with one token. */
+  const stroked = (value: number, stroke: string | undefined): Scene.Scene => {
+    const scene = sceneAt(value)
+    return {
+      ...scene,
+      palette: { accentLine: { light: "#2255cc", dark: "#88aaff" } },
+      marks: Array.map(scene.marks, (m) => (stroke === undefined ? m : { ...m, paint: { stroke } }))
+    }
+  }
+  /** The alpha of the knob's stroke blended at `t`, light and dark, to a hundredth; none where it draws none. */
+  const alphasAt = (from: Scene.Scene, to: Scene.Scene, t: number) => {
+    const blended = Morph.between(from, to, t)
+    const stroke = Array.findFirst(blended.marks, (m) => m.id === KNOB).pipe(
+      Option.flatMap((m) => Option.fromUndefinedOr(m.paint?.stroke))
+    )
+    const alpha = (colour: string) =>
+      Option.getOrUndefined(Option.map(Color.toOklab(colour), (c) => Number.round(c[3], 2)))
+    return Option.getOrUndefined(Option.map(stroke, (v) => {
+      const swatch = blended.palette[v]
+      return swatch === undefined ? [alpha(v)] : [alpha(swatch.light), alpha(swatch.dark ?? swatch.light)]
+    }))
+  }
+  /**
+   * The knob stroked at 50 and not at 150, blended at 0.25, 0.49, 0.51 and 0.75, as a landing's fade mixes the scene on
+   * screen with the render landed (`Morph.between`, view.ts). A stroke one state lacks is clear there (the SVG writer
+   * draws none), so premultiplied OKLab mixes the stroke with clear: at 1 - t of its alpha, 0.75, 0.51, 0.49 and 0.25,
+   * a written colour's and a palette token's alike, light and dark (spec 02 §3.3: no dark fringe mixing with
+   * `transparent`). Law 2 counts a whole change of a stroke, opaque to clear, as the scene's diagonal (spec 04 §4.1): a
+   * fade of 2/15 a sample moves it 2/15 of that, as it moves the knob's box. The blend took the heavier side's stroke
+   * (morph blend.ts paintOf's `colour`: `tokenMix` answers none where a value is absent, and the heavier side's
+   * stands): opaque till 0.5, then none, a whole change in one frame, as Gantt, GitGraph and Pie show at rest.
+   */
+  it.effect(
+    "a stroke one state lacks fades with the weights, a written colour's and a token's, light and dark: at 0.25, 0.49, 0.51 and 0.75 its alpha is 0.75, 0.51, 0.49 and 0.25 (morph blend.ts paintOf; m2-diagnose, M2)",
+    () =>
+      Effect.sync(() => {
+        const ts = [0.25, 0.49, 0.51, 0.75]
+        const written = Array.map(ts, (t) => alphasAt(stroked(50, "#d03030"), stroked(150, undefined), t))
+        const token = Array.map(ts, (t) => alphasAt(stroked(50, "accentLine"), stroked(150, undefined), t))
+        expect({ written, token }).toEqual({
+          written: [[0.75], [0.51], [0.49], [0.25]],
+          token: [[0.75, 0.75], [0.51, 0.51], [0.49, 0.49], [0.25, 0.25]]
+        })
+      })
+  )
+})
+
+describe("ALPHA_ROUNDS: a fade's alpha is written as finely as its frames step", () => {
+  /**
+   * A stroke faded in from clear over a whole fade at 120 Hz, as a landing's frames weigh it: 1/14.4 more a frame,
+   * 8.33 ms of `admitMs`' 120, mixed with `transparent` as morph mixes a paint one state lacks (`Color.mixMany`). Law 2
+   * allows a frame 1/14.4 of the scene's diagonal and half a px; on Mindmap's 1369.03 px diagonal, an alpha step 0.001
+   * over is 1.37 px. Written to three places (the scene's Color.ts `written`), the alphas run 0.069, 0.139, 0.208,
+   * 0.278, ..., 0.972, stepping 0.070 and 0.069 by turns, 0.00056 off 1/14.4: Mindmap's nodes/X takes its stroke so
+   * once PAINT_SNAPS is fixed, 0.070 of 1369.03 px, 95.83 px in a frame for the 95.80 allowed (95.07, half a px and
+   * the pointer's 0.23; `still`, case 5). Written to four, they step 0.0695 and 0.0694, 0.000056 off.
+   */
+  it.effect(
+    "a stroke faded in from clear at 120 Hz over admitMs steps its written alpha by 1/14.4 a frame to within 0.0001 (the scene's Color.ts written; m2-diagnose, M2)",
+    () =>
+      Effect.sync(() => {
+        const alphas = Array.makeBy(14, (k) => {
+          const w = (k + 1) / 14.4
+          const mixed = Color.mixMany(["transparent", "#808790"], [1 - w, w])
+          return Option.getOrElse(Option.flatMap(mixed, (c) => Option.map(Color.toOklab(c), (lab) => lab[3])), () => 0)
+        })
+        const off = Array.makeBy(13, (k) => Math.abs((alphas[k + 1] ?? 0) - (alphas[k] ?? 0) - 1 / 14.4))
+        expect(Array.reduce(off, 0, (most, d) => Math.max(most, d))).toBeLessThanOrEqual(0.0001)
+      })
+  )
 })

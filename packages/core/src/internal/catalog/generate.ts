@@ -124,6 +124,16 @@ export const endsIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): b
     Array.every(ends, (field) => element[field] !== undefined)
 }
 
+/**
+ * Whether a line in `model` has a body a press moves (D7): it has ends there (`endsIn`), and its collection gives its
+ * parts places, kept in order or held by a part of their own (a sequence's steps, by their block), and holds another
+ * part. A flowchart's lines keep no order and nothing holds them: a press anywhere on one takes an end.
+ */
+export const bodyIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): boolean =>
+  endsIn(catalog, part, model) && Part.elementsOf(model, part.collection).length > 1 &&
+  (Array.some(catalog.collections, (c) => c.key === part.collection && c.order) ||
+    Array.some(catalog.refs, (r) => r.from === part.collection && r.parent && r.at.length === 1))
+
 /** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
 const INDEX = /^#*(0|[1-9]\d*)$/
 

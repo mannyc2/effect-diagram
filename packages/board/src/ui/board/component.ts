@@ -14,7 +14,10 @@ import { view } from "./view.ts"
  */
 export const BoardView = /*#__PURE__*/ Component.provide(
   /*#__PURE__*/ BoardViewDef.make({
-    init: ($) => ({ seq: 0, said: "", zoom: Math.round($.props.adapter.state.value.camera.zoom * 100) }),
+    init: ($) => {
+      const s = $.props.adapter.state.value
+      return { seq: 0, said: "", version: s.version, zoom: Math.round(s.camera.zoom * 100) }
+    },
     update,
     view
   }),

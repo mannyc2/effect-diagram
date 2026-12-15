@@ -91,6 +91,21 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
   }
 }
 
+/**
+ * The custom property the views' rule for a dark `data-theme` sets (`attrThemeStyle`), named outside the palette's
+ * (`--ed-` and a token), so no token sets it.
+ * @stability experimental
+ */
+export const SCHEME_VARIABLE = "--ed_scheme"
+
+/**
+ * The `attribute` scheme's `color-scheme`, inline on each drawing and on a board's box: light, unless the views' rule
+ * for a dark `data-theme` sets `SCHEME_VARIABLE`. Written as `light`, it outranked that rule, so a page that set
+ * `data-theme="dark"` kept a light drawing.
+ * @stability experimental
+ */
+export const ATTRIBUTE_SCHEME = `var(${SCHEME_VARIABLE},light)`
+
 export interface Options {
   readonly label?: string | undefined
   readonly scheme?: Look.Scheme | undefined
@@ -108,6 +123,11 @@ export interface Options {
   readonly inherit?: boolean | undefined
   /** The live board's state per part (`selected`, `dragging`), on every mark of the part. */
   readonly parts?: ReadonlyMap<string, string> | undefined
+  /**
+   * Nothing cuts what leaves the frame (`overflow:visible`): the live board's, while the pointer can carry a held part
+   * past the scene's edge.
+   */
+  readonly uncut?: boolean | undefined
 }
 
 const linkedMark = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, o: Options) => {
@@ -217,14 +237,21 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   })
   const schemeCss = o.inherit === true
     ? ""
-    : { auto: ";color-scheme:light dark", attribute: ";color-scheme:light", light: "", dark: "" }[p.scheme]
+    : {
+      auto: ";color-scheme:light dark",
+      attribute: `;color-scheme:${ATTRIBUTE_SCHEME}`,
+      light: "",
+      dark: ""
+    }[p.scheme]
   return h.svg.attrs({
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",
     viewBox: `0 0 ${Svg.num(scene.width)} ${Svg.num(scene.height)}`,
     width: fill ? "100%" : Svg.num(width),
     height: fill ? undefined : Svg.num(height),
-    style: `font-family:${Svg.fontStack(face)};stroke-linejoin:round;paint-order:stroke${schemeCss}${sizing}`,
+    style: `font-family:${Svg.fontStack(face)};stroke-linejoin:round;paint-order:stroke${schemeCss}${sizing}${
+      o.uncut === true ? ";overflow:visible" : ""
+    }`,
     role: "img",
     "aria-label": title
   }).children(

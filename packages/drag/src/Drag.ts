@@ -358,12 +358,14 @@ export const mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark> 
 
 /**
  * Where a press at `at` falls on the part keyed `part`: a line's nearer end where `ends` (the target grabs it by its
- * ends), else that point of its main mark's box, 0 to 1 across and down. Plain.
+ * ends), unless `body` (it has a body a press moves, `Target.hasBody`) and the press is past both ends' zones (12 CSS
+ * px of each, half the board's least target, read at the scene's fit); else that point of its main mark's box, 0 to 1
+ * across and down. Plain.
  *
  * @stability unstable
  */
-export const grabOf = (scene: Scene.Scene, part: string, at: Scene.Point, ends?: boolean): Grab =>
-  Memory.grabOf(scene, part, at, ends === true)
+export const grabOf = (scene: Scene.Scene, part: string, at: Scene.Point, ends?: boolean, body?: boolean): Grab =>
+  Memory.grabOf(scene, part, at, ends === true, body === true)
 
 /**
  * The point a grab sits at on the part keyed `part` as `scene` draws it: an end of a line, or the point of its main

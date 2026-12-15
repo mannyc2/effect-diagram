@@ -6,8 +6,9 @@
  * to its parent's initial child). Pure: the same chart, context and inputs walk the same
  * path, so a page can test a tool with no stage, and a board keeps its own phases as one (`pointer`).
  *
- * `tool(root, context)` makes the `Tool` a stage or a board runs beside its own input (`Stage.Options.tools`), the
- * context's type closed over. Salvaged from `v2/p4-board`, its API kept (contract C4's `Stage.Tool`).
+ * `tool(root, context)` makes the `Tool` a stage or a board runs beside its own input (`Stage.Options.tools`,
+ * `Board.Options.tools`), the context's type closed over. Salvaged from `v2/p4-board`, its API kept (contract C4's
+ * `Stage.Tool`).
  *
  * @since 1.0.0
  */

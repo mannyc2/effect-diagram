@@ -17,7 +17,8 @@
  *   stroke, GitGraph's dots drop a fill and Pie's swatches a stroke, blended by a landing's fade. Morph's.
  * - ALPHA_ROUNDS (law 2, `still`): a blend's alpha written to three places, so a whole fade's frames at 120 Hz step
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
- *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through.
+ *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
+ *   alpha is written to four places.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -284,7 +285,7 @@ describe("ALPHA_ROUNDS: a fade's alpha is written as finely as its frames step",
    * once PAINT_SNAPS is fixed, 0.070 of 1369.03 px, 95.83 px in a frame for the 95.80 allowed (95.07, half a px and
    * the pointer's 0.23; `still`, case 5). Written to four, they step 0.0695 and 0.0694, 0.000056 off.
    */
-  it.effect.fails(
+  it.effect(
     "a stroke faded in from clear at 120 Hz over admitMs steps its written alpha by 1/14.4 a frame to within 0.0001 (the scene's Color.ts written; m2-diagnose, M2)",
     () =>
       Effect.sync(() => {

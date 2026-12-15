@@ -321,15 +321,26 @@ export interface MixOptions {
 
 const fixed = (v: number, digits: number): string => globalThis.Number(v.toFixed(digits)).toString()
 
+/**
+ * The places a written alpha keeps: a fade's frames step by their weights to within 0.0001, which a whole fade across
+ * a large scene asks (at 120 Hz over 120 ms a frame weighs 1/14.4; three places step 0.070 and 0.069 by turns, and a
+ * step 0.001 over is 1.37 px of a 1369 px diagonal).
+ */
+const ALPHA_PLACES = 4
+
+/** The least alpha written as opaque: one that rounds to 1 at `ALPHA_PLACES`. */
+const OPAQUE = 1 - 0.5 * 10 ** -ALPHA_PLACES
+
 /** A blended colour written in a gamut: mapped into it as CSS Color 4 maps colours, then as CSS. */
 const written = (c: Perceptual.Weighted, gamut: Perceptual.Gamut): string => {
   const [r, g, b] = Perceptual.mapToGamut(c.lab, gamut)
+  const alpha = fixed(c.alpha, ALPHA_PLACES)
   if (gamut === "p3") {
     const body = `${fixed(r, 4)} ${fixed(g, 4)} ${fixed(b, 4)}`
-    return c.alpha >= 0.9995 ? `color(display-p3 ${body})` : `color(display-p3 ${body} / ${fixed(c.alpha, 3)})`
+    return c.alpha >= OPAQUE ? `color(display-p3 ${body})` : `color(display-p3 ${body} / ${alpha})`
   }
-  if (c.alpha >= 0.9995) return hex(r * 255, g * 255, b * 255)
-  return `rgba(${Math.round(toByte(r))}, ${Math.round(toByte(g))}, ${Math.round(toByte(b))}, ${fixed(c.alpha, 3)})`
+  if (c.alpha >= OPAQUE) return hex(r * 255, g * 255, b * 255)
+  return `rgba(${Math.round(toByte(r))}, ${Math.round(toByte(g))}, ${Math.round(toByte(b))}, ${alpha})`
 }
 
 /** A colour as OKLab with its alpha (each channel read from 0 to 255, alpha from 0 to 1). */

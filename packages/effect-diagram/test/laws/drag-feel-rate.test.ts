@@ -15,7 +15,7 @@ import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
-import { continuous, KNOB, sceneAt, type Slider, slider } from "../drag/slider.ts"
+import { continuous, KNOB, knobAt, sceneAt, type Slider, slider } from "../drag/slider.ts"
 
 /** The real engine, as the suite drives it. */
 const real: Driver = {
@@ -151,4 +151,51 @@ describe("glides counts a text whose words the listed renders change", () => {
         )
       }
     ))
+})
+
+// ── Points ────────────────────────────────────────────────────────────────────
+
+/** The real engine with every landing shown whole (the kernel's `fadeIn` off), as the docs' face was measured. */
+const whole: Driver = { ...real, start: makeEngine({ ...defaultKernel, fadeIn: false }) }
+
+/**
+ * A mouth below the knob, three points: corners at (120, y) and (180, y) and its middle at (150, y'), the corners 3 px
+ * up and the middle 3 px down for each unit of the value past 50. At 40 and at 60 it spans y 30 to 90 alike, an arch
+ * and a cup; at 50 it is flat at 60.
+ */
+const mouth = (value: number): Scene.Mark => {
+  const k = 3 * (value - 50)
+  return {
+    _tag: "Path",
+    id: "mouth",
+    role: "decoration",
+    outline: Scene.polyline([{ x: 120, y: 60 - k }, { x: 150, y: 60 + k }, { x: 180, y: 60 - k }])
+  }
+}
+
+/** The slider between 40 and 60, joined by their weights (the value a weighted mean), the mouth drawn with it. */
+const joined = {
+  target: slider({
+    spec: () =>
+      Drag.between<Slider, Slider>([
+        Drag.state({ value: 40 }, { guess: knobAt(40) }),
+        Drag.state({ value: 60 }, { guess: knobAt(60) })
+      ], { join: (_, weighted) => ({ value: Array.reduce(weighted, 0, (sum, [s, w]) => sum + s.value * w) }) }),
+    render: (state: Slider) => Effect.succeed(drawnWith(state.value, [mouth]))
+  }),
+  cases: [{ state: { value: 50 }, scene: drawnWith(50, [mouth]) }]
+}
+
+describe("glides reads a mark's move off its outline's points, not its box alone", () => {
+  /**
+   * The join moves each of the mouth's points 3 px a unit, and its box's top edge as fast, the middle's to 50 and the
+   * corners' after; but the listed renders, the arch and the cup, draw it in one box. At zoom 0.5 `small`'s 2.5 px
+   * steps, 5 units, move the top edge 7.5 px, against the 5.5 px that 1 px a px allows, the knob's alone. Between the
+   * anchors, 10 px apart, the mouth's points move 30 px: 3 px a px.
+   */
+  it.effect("small holds on a mouth the join moves point by point, whose box the listed renders keep", () =>
+    Effect.map(lawOn(whole, "small", joined), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
 })

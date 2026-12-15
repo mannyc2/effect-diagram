@@ -66,16 +66,9 @@ export type ZoomKey = "+" | "=" | "-" | "0"
 /** Whether a key moves the camera. */
 export const isZoomKey = (key: string): key is ZoomKey => key === "+" || key === "=" || key === "-" || key === "0"
 
-/**
- * A wheel, with Command held (`meta`) apart from Control (`ctrl`), as the board's view gives it. C4's frozen `Input`
- * does not name `meta`, so a host sets it on the wheel it gives, and the camera reads it here.
- */
-export type CameraWheel = Extract<Input, { readonly _tag: "Wheel" }> & { readonly meta?: boolean | undefined }
-
-/** An input that moves the camera: a wheel, a pinch or a zoom key. */
+/** An input that moves the camera: a wheel, with Control (`ctrl`) or Command (`meta`) held or not, a pinch or a key. */
 export type CameraInput =
-  | CameraWheel
-  | Extract<Input, { readonly _tag: "Pinch" }>
+  | Extract<Input, { readonly _tag: "Wheel" | "Pinch" }>
   | { readonly _tag: "Key"; readonly key: ZoomKey }
 
 /** The camera moved by a wheel's deltas, in view px. */

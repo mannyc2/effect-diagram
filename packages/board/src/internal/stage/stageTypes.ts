@@ -52,6 +52,8 @@ export type Input =
     readonly deltaX: number
     readonly deltaY: number
     readonly ctrl?: boolean | undefined
+    /** Command held, apart from Control (`ctrl`): the wheel zooms at a plain wheel's rate, under "pan" too. */
+    readonly meta?: boolean | undefined
   }
   | { readonly _tag: "Pinch"; readonly at: Scene.Point; readonly scale: number }
 

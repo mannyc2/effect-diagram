@@ -19,6 +19,17 @@
  *   (10, -16.67) + (30, 50) / 0.75 = (50, 50): the knob.
  * - Pointer 2 presses the track, which holds nothing, and moves onto the knob: idle, a pointer that never moved with no
  *   press of its own being no mouse.
+ * - The pointer at (150, 50): idle. The keys walk to the knob (ArrowDown): the knob, the hover now the keys', and `+`
+ *   leaves it there, the stage keeping no mouse's point till the mouse moves again. It moves to (150, 50), which shows
+ *   (50, 16.67) + (150, 50) / 1.5 = (150, 50): idle.
+ * - The pointer at (150, 50), then cancelled, as the mouse leaving the view is: a pinch of 0.5 about (250, 50) takes
+ *   the camera to (250, 50) (1 - 2) = (-250, -50), zoom 0.5, where (150, 50) shows (-250, -50) + (150, 50) / 0.5 =
+ *   (50, 50), the knob: idle all the same, the mouse's point forgotten as it left.
+ *
+ * Shown failing on the stage before, and on mutants planted for the check (not kept): a camera change that re-hovers
+ * nothing (`stage.ts`), the key's and the wheel's; the keys' walk that leaves the mouse's point, the walk's; every
+ * pointer's move hovering, or a pressed pointer's move taken for the mouse's (`pointers.ts`), the pressed pointer's; a
+ * wheel whose point is not the mouse's, the wheel's; the mouse's cancel that keeps its point, the cancel's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Stage from "effect-diagram/Stage"
@@ -26,7 +37,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { down, key, move, stageOf, wheel } from "./kit.ts"
+import { cancel, down, key, move, stageOf, wheel } from "./kit.ts"
 
 type Slider = { readonly value: number }
 
@@ -78,6 +89,28 @@ describe("Stage: the hover follows the mouse", () => {
       yield* stage.input(key("-"))
       expect(yield* cameraOf(stage)).toEqual([10, -16.666666667, 0.75])
       expect(yield* shown(stage)).toEqual(KNOB)
+    }))
+
+  it.effect("the keys' walk takes the hover from a resting mouse till the mouse moves again", () =>
+    Effect.gen(function*() {
+      const stage = yield* stageOf({ camera: { wheelBehavior: "pan" } })
+      yield* stage.input(move(150, 0))
+      yield* stage.input(key("ArrowDown"))
+      expect(yield* shown(stage)).toEqual(KNOB)
+      yield* stage.input(key("+"))
+      expect(yield* shown(stage)).toEqual(KNOB)
+      yield* stage.input(move(150, 1))
+      expect(yield* shown(stage)).toEqual(IDLE)
+    }))
+
+  it.effect("the mouse's cancel forgets its point: a pinch that brings the knob under it hovers nothing", () =>
+    Effect.gen(function*() {
+      const stage = yield* stageOf({ camera: { wheelBehavior: "pan" } })
+      yield* stage.input(move(150, 0))
+      yield* stage.input(cancel(150, 1))
+      yield* stage.input({ _tag: "Pinch", at: { x: 250, y: 50 }, scale: 0.5 })
+      expect(yield* cameraOf(stage)).toEqual([-250, -50, 0.5])
+      expect(yield* shown(stage)).toEqual(IDLE)
     }))
 
   it.effect("a pointer pressed with nothing held, moving onto the knob: no hover", () =>

@@ -25,12 +25,24 @@
  *   `0` takes the zoom back to 1: (128, 150), nothing. Told: the docs, then none.
  * - The page moves the camera's point from (234, 86) to (438, 86), the mouse resting on p: p shows (332, 104), #1, in
  *   the state that shows the camera. Told: the docs, then #1.
+ * - The mouse carries the docs 12 px right, and the page moves the camera the same way: the drag is still shown, and
+ *   no hover is read under the mouse while a part is in hand. Told: the docs, as the mouse came to them, alone.
  * - A finger taps q, the mouse resting on p: the tap selects #1, and the hover stays on the docs, the finger's leaving
  *   the screen (its `pointerleave`, which the mount sends the board as the finger's cancel) the finger's own, not the
  *   mouse's. `+` then re-hovers at p, which shows (163.33, 98): still the docs, so nothing more is told.
  * - A finger carries the docs, and the page removes them under it: the drag ends, and the finger, still down, moves on
  *   to q and lifts. Nothing is hovered, before, during or after the drag, and nothing told: a pointer is the mouse only
  *   once it moves with no press of its own, which a touch never does.
+ *
+ * Shown failing on the board before, and on mutants planted for the check (not kept): the camera's follower that only
+ * publishes (`board.ts`), the page's case; a follower that re-hovers where the board framed the drawing too,
+ * `../board/drag.test.ts`'s drop, idle after it; a re-hover over a part in hand (`live.ts`), the drag's; the re-hover
+ * read through the camera before it moved, or its change not told, the pinch's, the key's and the page's; every
+ * cancel letting the hover go (`input.ts`), the tap's; every pointer's move hovering, or a pressed pointer's move taken
+ * for the mouse's (`../../../board/src/internal/stage/pointers.ts`), the finger's whose drag ended. Two change nothing
+ * these cases see: a camera input whose own state re-hovers nothing (`input.ts`'s `look`), as the camera's follower
+ * re-hovers once the input is handled (look's own keeps the next input reading the camera it moved), and a re-hover
+ * with no mouse letting the hover go, as on a board only the mouse hovers.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -159,6 +171,18 @@ describe("the hover follows the mouse: every camera change re-hovers at its last
         "(438, 86) cards/#1"
       ])
       expect(yield* told(recorded)).toEqual(["cards/docs", "cards/#1"])
+    })))
+
+  it.effect("the page moving the camera with a part in hand: the drag stays shown, and nothing is hovered", () =>
+    run(Effect.gen(function*() {
+      const { t, recorded } = yield* mounted
+      yield* t.hover(p)
+      yield* t.down(p)
+      yield* t.move({ x: p.x + 12, y: p.y })
+      yield* SubscriptionRef.set(t.board.camera, Camera.make({ x: 438, y: 86 }))
+      yield* t.frame()
+      expect(hoverOf(yield* SubscriptionRef.get(t.board.state))).toBe("Dragging")
+      expect(yield* told(recorded)).toEqual(["cards/docs"])
     })))
 
   it.effect("a finger's tap under a resting mouse: it selects, and the hover stays the mouse's", () =>

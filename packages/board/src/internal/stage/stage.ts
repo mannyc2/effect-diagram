@@ -36,6 +36,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as A11y from "../board/a11y.ts"
 import { ended, holding, labelOf, percentOf, selected, zoomed } from "../board/words.ts"
 import { cameraAfter, type CameraInput, isZoomKey, toScene, toView } from "./camera.ts"
+import * as Pointers from "./pointers.ts"
 import {
   type CameraOptions,
   type Input,
@@ -92,6 +93,11 @@ interface Actor<S, A, R, E> {
   view: Camera.Camera
   tools: ReadonlyArray<Running>
   held: Held<S, A> | undefined
+  /**
+   * The pointers followed for the hover (`pointers.ts`): those pressed, and the mouse's last point in view px, where
+   * every camera change re-hovers; none once the keys walk to a part, whose hover is then theirs till the mouse moves.
+   */
+  readonly pointers: Pointers.Pointers
   /** What the stage says aloud: the page's announcer, read optionally as it is made; none says nothing. */
   readonly voice: Option.Option<A11y.Announcer["Service"]>
 }
@@ -327,6 +333,7 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
     for (let p = parts[i]; p !== undefined && !movable(a, p); p = parts[i]) i += step
     const next = parts[i]
     if (next === undefined || next === current) return
+    a.pointers.mouse = undefined
     yield* interact(a.shown, { _tag: "Hover", part: next })
     yield* say(a, selected(labelOf(a.drawn, next), false, true), "selection")
   })
@@ -369,18 +376,21 @@ const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effec
 
 /**
  * The camera after a camera input, a new zoom said in whole percent; with a drag in hand the camera holds still (the
- * drag keeps its press's camera). A wheel's or a pinch's point stays where it is on the screen as the scene moves under
- * it, so the hover is the part now under it.
+ * drag keeps its press's camera). The hover is read again under the mouse's last point (`Pointers.mouse`): the mouse
+ * stays where it is on the screen as the scene moves under it, so the hover is the part now under it. A wheel's point
+ * is the mouse's; a pinch's and a key are not. With no mouse, the hover stays as it is: a touch never hovers.
  */
 const zoom = <S, A, R, E>(a: Actor<S, A, R, E>, input: CameraInput): Effect.Effect<void> => {
+  if (input._tag === "Wheel") Pointers.wheel(a.pointers, input.at)
   if (a.held !== undefined) return Effect.void
   const next = cameraAfter(a.view, input, { width: a.drawn.width, height: a.drawn.height }, a.cameraOptions)
   if (next === a.view) return Effect.void
   const [was, now] = [percentOf(a.view.zoom), percentOf(next.zoom)]
   a.view = next
+  const mouse = a.pointers.mouse
   return Effect.gen(function*() {
     yield* SubscriptionRef.set(a.shown.camera, next)
-    if (input._tag !== "Key") yield* hover(a, input.at)
+    if (mouse !== undefined) yield* hover(a, mouse.at)
     if (now !== was) yield* say(a, zoomed(now), "zoom")
   })
 }
@@ -399,12 +409,17 @@ const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonl
   return walk(a, input.key, input.shift === true)
 }
 
-const pointed = <S, A, R, E>(
-  a: Actor<S, A, R, E>,
-  input: Extract<Input, { readonly _tag: "Down" | "Move" | "Up" | "Cancel" }>
-) => {
+type Pointer = Extract<Input, { readonly _tag: "Down" | "Move" | "Up" | "Cancel" }>
+
+/**
+ * A pointer's input, its pointer followed first (`Pointers.track`): a press holds the part under it, the drag's own
+ * pointer moves it and lets it go. With nothing in hand, only the mouse hovers: its move hovers the part under it, and
+ * its cancel none; another pointer's, a touch's, changes no hover.
+ */
+const pointed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Pointer) => {
   const h = a.held
   const own = h !== undefined && h.pointer === input.pointer
+  const mouse = Pointers.track(a.pointers, input) && h === undefined
   switch (input._tag) {
     case "Down":
       return h === undefined
@@ -414,11 +429,11 @@ const pointed = <S, A, R, E>(
         )
         : Effect.void
     case "Move":
-      return h === undefined ? hover(a, input.sample.at) : own ? moved(h, input.sample) : Effect.void
+      return mouse ? hover(a, input.sample.at) : own ? moved(h, input.sample) : Effect.void
     case "Up":
       return own ? end(a, h, "drop") : Effect.void
     case "Cancel":
-      return h === undefined ? hover(a, undefined) : own ? end(a, h, "cancel") : Effect.void
+      return mouse ? hover(a, undefined) : own ? end(a, h, "cancel") : Effect.void
   }
 }
 
@@ -639,6 +654,7 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
       view: Camera.identity,
       tools: Array.map(options.tools ?? [], (t) => t.start()),
       held: undefined,
+      pointers: Pointers.make(),
       voice: yield* Effect.serviceOption(A11y.Announcer)
     }
     // Added before the actor is forked, so it runs after the actor is stopped.

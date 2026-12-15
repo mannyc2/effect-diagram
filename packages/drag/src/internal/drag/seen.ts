@@ -18,11 +18,27 @@ type Mark = Scene.Mark
 const UNSEEN_PX = 0.5
 
 /**
- * A just-noticeable colour difference: ΔE 0.02 in OKLab, the space `between` mixes colours in. OKLab is built so that
- * its distance is how far apart two colours look, lightness 0 (black) to 1 (white), and CSS Color 4 takes 0.02 as the
- * difference one cannot see (its gamut mapping stops within it, as `Color.toGamut` does).
+ * A just-noticeable colour difference: ΔE 0.02 in OKLab, the space `between` mixes colours in, its lightness read as
+ * one sees it (`lightness`). OKLab is built so that its distance is how far apart two colours look, lightness 0
+ * (black) to 1 (white), and CSS Color 4 takes 0.02 as the difference one cannot see (its gamut mapping stops within
+ * it, as `Color.toGamut` does).
  */
 const UNSEEN_DE = 0.02
+
+/**
+ * OKLab's lightness as one sees it, okhsl's toe of it (Ottosson's `Lr`, black 0 and white 1 kept), as the feel laws
+ * read it too (feel/space.ts): OKLab's L rises steeply out of black, where it reads #020101 against #000000, a step no
+ * one sees, as 0.07 of black to white; the toe reads it as 0.02, and about 1.15 times L's steps in the middle.
+ */
+const lightness = (L: number): number => {
+  const [k1, k2] = [0.206, 0.03]
+  const k3 = (1 + k1) / (1 + k2)
+  const x = k3 * L - k1
+  return (x + Math.sqrt(x * x + 4 * k2 * k3 * L)) / 2
+}
+
+/** A colour as one sees it: OKLab, its lightness `lightness`'s, with its alpha. */
+const seenAs = (c: Color.Oklab): Color.Oklab => [lightness(c[0]), c[1], c[2], c[3]]
 
 /** Two drawings compared: the zoom (screen px a scene px), and a whole fade's worth, the diagonal in screen px. */
 interface Pair {
@@ -109,12 +125,14 @@ const shapeMove = (a: Mark, b: Mark): number => {
   return Infinity
 }
 
-/** A paint value's colour in each palette, light then dark, as OKLab with its alpha; none where it names no colour. */
+/** A paint value's colour in each palette, light then dark, as one sees it (`seenAs`); none where it names none. */
 const swatchOf = (scene: Scene.Scene, v: string): readonly [Color.Oklab, Color.Oklab] | undefined => {
   if (scene.defs?.fills !== undefined && Record.has(scene.defs.fills, v)) return undefined
   const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
   const [light, dark] = swatch === undefined ? [v, v] : [swatch.light, swatch.dark ?? swatch.light]
-  return Option.getOrUndefined(Option.all([Color.toOklab(light), Color.toOklab(dark)]))
+  return Option.getOrUndefined(
+    Option.all([Option.map(Color.toOklab(light), seenAs), Option.map(Color.toOklab(dark), seenAs)])
+  )
 }
 
 /** Whether a paint value draws the same in both scenes: a gradient's own, a token's swatch; a colour is itself. */
@@ -197,7 +215,7 @@ const shownTints = (
     : Array.map(swatch, (c) => [c[0] * c[3] * shows, c[1] * c[3] * shows, c[2] * c[3] * shows] as const)
 }
 
-/** How far a premultiplied colour moved in OKLab, the most either palette did; none where either names no colour. */
+/** How far a premultiplied colour moved as one sees it, the most either palette did; none where either names none. */
 const tintMove = (
   p: ReadonlyArray<readonly [number, number, number]> | undefined,
   q: ReadonlyArray<readonly [number, number, number]> | undefined
@@ -229,8 +247,8 @@ const markMove = (pair: Pair, old: Mark, mark: Mark, paint: boolean): number => 
 /**
  * How far one sees `b` move from `a`, in screen px at `zoom`, as spec 04's law 2 counts a mark's move: the most any
  * mark's box (as drawn, through every map) moves, or its opacity changes, or where `paint` says so its fill's or its
- * stroke's colour (OKLab, premultiplied by how much of it shows, either palette), a whole fade or a whole change (black
- * to white) counted as `diag` px; a mark one lacks as faded out. What a landing's fade spreads.
+ * stroke's colour (OKLab with `lightness`, premultiplied by how much of it shows, either palette), a whole fade or a
+ * whole change (black to white) counted as `diag` px; a mark one lacks as faded out. What a landing's fade spreads.
  */
 export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, paint: boolean): number => {
   const pair: Pair = { a, b, zoom, diag }

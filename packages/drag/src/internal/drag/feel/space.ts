@@ -128,8 +128,23 @@ export const mostChanged = (
   return best
 }
 
-/** A colour as a law compares it: OKLab, premultiplied by how much of it shows (its alpha, by its mark's opacity). */
+/**
+ * A colour as a law compares it: OKLab with okhsl's lightness (its toe, `lightness`), premultiplied by how much of it
+ * shows (its alpha, by its mark's opacity).
+ */
 export type Tint = readonly [L: number, a: number, b: number]
+
+/**
+ * OKLab's lightness as one sees it, okhsl's toe of it (Ottosson's `Lr`, black 0 and white 1 kept): OKLab's L rises
+ * steeply out of black, where it reads #020101 against #000000, a step no one sees, as 0.07 of black to white; the toe
+ * reads it as 0.02, and about 1.15 times L's steps in the middle.
+ */
+const lightness = (L: number): number => {
+  const [k1, k2] = [0.206, 0.03]
+  const k3 = (1 + k1) / (1 + k2)
+  const x = k3 * L - k1
+  return (x + Math.sqrt(x * x + 4 * k2 * k3 * L)) / 2
+}
 
 /** Each mark's fill and stroke as drawn, by its id: each a tint, none where it reads as no colour (a gradient). */
 export type Colours = ReadonlyMap<string, readonly [fill: Tint | undefined, stroke: Tint | undefined]>
@@ -139,7 +154,7 @@ const tintOf = (scene: Scene.Scene, v: string | undefined, shows: number): Tint 
   if (v === undefined) return undefined
   const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
   const c = Option.getOrUndefined(Color.toOklab(swatch === undefined ? v : swatch.light))
-  return c === undefined ? undefined : [c[0] * c[3] * shows, c[1] * c[3] * shows, c[2] * c[3] * shows]
+  return c === undefined ? undefined : [lightness(c[0]) * c[3] * shows, c[1] * c[3] * shows, c[2] * c[3] * shows]
 }
 
 /** Every mark's colours as drawn (`Colours`), a token read through the scene's light palette. */
@@ -156,9 +171,9 @@ const tintMove = (p: Tint | undefined, q: Tint | undefined): number =>
   p === undefined || q === undefined ? 0 : Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
 
 /**
- * The mark whose fill or stroke changed most between two drawings, in screen px: its OKLab distance with a whole change
- * (1, black to white) counted as `fade` px, as a whole fade is. A mark one drawing lacks, and a paint that reads as no
- * colour, are `mostChanged`'s.
+ * The mark whose fill or stroke changed most between two drawings, in screen px: its distance as a `Tint`, a whole
+ * change (1, black to white) counted as `fade` px, as a whole fade is. A mark one drawing lacks, and a paint that reads
+ * as no colour, are `mostChanged`'s.
  */
 export const mostRepainted = (
   a: Colours,

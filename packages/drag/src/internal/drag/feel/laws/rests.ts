@@ -102,9 +102,9 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
 /**
  * `still`: over any stretch with the pointer within half a px and no command, the match holds, and no mark changes
  * faster than a whole fade over `admitMs` (the scene's diagonal per `admitMs`), renders landing meanwhile: its box, its
- * opacity, or its fill's or stroke's colour, a whole change (black to white in OKLab) counted as a whole fade. The
- * first stop is reached by a move past the press's tremor radius (`movedTo`), so a rest holds a match a move has made,
- * never meets the first one (drag-semantics §1).
+ * opacity, or its fill's or stroke's colour (OKLab, its lightness as okhsl's toe reads it: `lightness`), a whole change
+ * (black to white) counted as a whole fade. The first stop is reached by a move past the press's tremor radius
+ * (`movedTo`), so a rest holds a match a move has made, never meets the first one (drag-semantics §1).
  */
 export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, {}, (run) =>

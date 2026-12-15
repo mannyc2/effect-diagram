@@ -34,15 +34,15 @@ export const anchorPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Po
   Array.map(screenAnchors(ctx), (a) => a.at)
 
 /**
- * The key the held part goes by in a preview: the shown state's word for it. Until the shown state's render lands
- * (drag-semantics §5) an unsettled preview may still show the start's scene, which draws the part under the press's
- * key.
+ * The key the held part goes by in a preview: the shown state's word for it, its action applied to `held.state` (the
+ * case's, or after a rebase the edit's). Until the shown state's render lands (drag-semantics §5) an unsettled preview
+ * may still show the start's scene, which draws the part under the press's key.
  */
 export const heldIn = <S, A, R, E>(
-  held: Pick<Ctx<S, A, R, E>, "target" | "part" | "grab">,
+  held: Pick<Ctx<S, A, R, E>, "target" | "part" | "grab" | "state">,
   preview: Drag.Preview<A>
 ): string => {
-  const key = heldKey(held.target, held.part, held.grab, preview.shown)
+  const key = heldKey(held.target, held.part, held.grab, preview.shown, held.state)
   return preview.settled || partMarks(preview.scene, key).size > 0 ? key : held.part
 }
 

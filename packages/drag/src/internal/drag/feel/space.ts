@@ -149,14 +149,18 @@ export const atGrip = (box: Box, grip: Grip): Point => ({
 export const gripIn = (driver: Driver, scene: Scene.Scene, part: string, grab: Drag.Grab): Option.Option<Point> =>
   Option.fromUndefinedOr(driver.grabPoint(scene, part, grab))
 
-/** The key the held part goes by once `action` is shown: the target's word for it, by the grab (a line's moved end). */
+/**
+ * The key the held part goes by once `action` is shown from `state`, the state it applies to: the target's word for
+ * it, by the grab (a line's moved end).
+ */
 export const heldKey = <S, A, R, E>(
   target: Drag.Target<S, A, R, E>,
   part: string,
   grab: Drag.Grab,
-  shown: Option.Option<A>
+  shown: Option.Option<A>,
+  state: S
 ): string =>
   Option.match(shown, {
     onNone: () => part,
-    onSome: (a) => target.heldAfter?.(part, a, grab) ?? part
+    onSome: (a) => target.heldAfter?.(part, a, grab, state) ?? part
   })

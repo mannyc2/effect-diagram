@@ -73,33 +73,36 @@ interface Known {
 // the same; the rest found moving this test off v1, named by no lane. m2-drag's second round (36847ac6) fixed the
 // face's and the box's first-sample bugs, and with them small on the face; behind them, still on the face a pupil's
 // jump, and still on the box a rest across the press's tremor radius, which was the law's (m2-feel-laws now reaches
-// its first stop by a move), and behind that a finger's jump. What small and order found on the box (a finger jumping
-// 33.11 px as the pointer moved 5.89 px; the vary settling on two shapes 41.42 px apart by its renders' timing) was the
-// law's too: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the
-// part's placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the
-// flaps). Pressed on them, both hold. Read once, the marks' boxes are tight round their outlines, so a pupil's jump at
-// rest reads 89.80 px, not 72.79, and the face's blend first jumps where its state shown flips a glint.
+// its first stop by a move). m2-diagnose found the rest: a landing's fade took each group whole from the heavier side
+// (`GROUP_SNAPS`, morph's, fixed), which cleared still on the box and the hands and small on the box; the engine's
+// `THIN_BLEND` and `GROUP_SHIFT`, each cut down to the slider in
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`; a glint Parcel shows over a narrow band; and a
+// side's fade that blend's rate does not count. m2-feel-laws' `order`, which holds a drag's renders to its stop
+// against their landing as asked, found the box's vary settling on two shapes 41.42 px apart by its renders' timing,
+// which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`). On the box it was the
+// law's: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the part's
+// placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the flaps).
+// Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
-const FINGER_AT_REST = "at rest, dragging the box by its vary, a finger (hands.left/finger.0, from the squashed " +
-  "start) jumps 40.80 px in a frame, past a whole fade's pace (38.96 px), as blend on the box finds a finger's jump " +
-  "(undiagnosed; m2-diagnose, M2)"
-const PUPIL_AT_REST = "at rest over the face's between, a pupil jumps 89.80 px as the pointer moves under half a px, " +
-  "past a whole fade's pace, with every landing faded in too (undiagnosed: Parcel's join or drawing, or the " +
-  "engine's; m2-drag, M2)"
-const HANDS_JUMP = "at rest, a pose the hands fall into shows a finger 104 px from where it was a frame before, with " +
-  "the kernel's `fadeIn` on or off (undiagnosed: not a landing's fade; m2-drag, M2)"
-const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.8 px from the pointer where a listed state's is on it, " +
-  "and 1.4 px with the kernel's `fadeIn` off (undiagnosed: the solve, or its render's fade; m2-drag, M2)"
-const BOX_BLEND = "dragging the box by its vary, a finger jumps 21 px as the pointer moves 1.5 px; with the kernel's " +
-  "`fadeIn` off the box's side jumps 242 px (undiagnosed: the solve jumps between solutions; m2-drag, M2)"
-const FACE_BLEND = "dragging an eye, the state the blend shows flips the right eye's glint 331 px as the pointer " +
-  "moves 1.4 px, and with the kernel's `fadeIn` off the scene shows the flip too (undiagnosed: Parcel's join, its " +
-  "drawing's fades, or the engine's; m2-drag, M2)"
+const PUPIL_AT_REST = "at rest over the face's between, a quarter px of tremor moves 13% of the blend onto " +
+  "eyes-wink, whose target is 1.66 px off the line through the others, and the right pupil, which the wink does " +
+  "not draw, fades 0.13, 72.79 px: the weights are read at the trembling pointer (match.ts weighed, via glide.ts " +
+  "step; drag/diagnosed-rigs.test.ts THIN_BLEND; m2-drag, M2)"
+const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
+  "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
+  "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
+  "it is drawn but added to its own points, inside the group (view.ts placedOf; drag/diagnosed-rigs.test.ts " +
+  "GROUP_SHIFT; m2-drag, M2)"
+const BOX_BLEND = "dragging the box by its right side, Parcel fades the side out over the last 3.4° before it goes " +
+  "edge-on (shapes.ts facing), 0.44 of it in one 1.48 px step: 242 px as blend counts a fade, 16.82 px a frame " +
+  "through the render's fade, against a rate read off ±2° nudges where both sides show whole (feel/laws/" +
+  "continuous.ts; the law's, m2-feel-laws, M2)"
+const FACE_BLEND = "dragging an eye, the glint fades 0.6 in one 1.39 px step, 331 px as blend counts a fade: Parcel " +
+  "shows it over an openness of 0.2 to 0.4 alone (face.ts eye), and the blend toward a wink moves the openness 0.12 " +
+  "a step; a wider band changes what Parcel shows, so it is reported, not fixed (Parcel's, for the lead, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "box", bug: FINGER_AT_REST },
-  { law: "still", on: "hands", bug: HANDS_JUMP },
   { law: "still", on: "face", bug: PUPIL_AT_REST },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: JOIN_FADES },

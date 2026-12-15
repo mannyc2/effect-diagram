@@ -3,12 +3,14 @@
  * a part drags the catalog's generated drags, the type's own over them (`Options.drag`), and a page's over the type's
  * (`DragTargetOptions.drag`); a choice applies as its patch, checked by the type's Schema, and draws as `drawTotal`
  * draws it from the scene the drag started on. Two choices in turn are one (`chain`), a line is grabbed by its ends,
- * and a line keyed by its ends is held under its new key once an end moves (`heldAfter`). A type that moves by a
+ * and the held part goes by the key the drawing gives it once the choice's whole patch lands on the state it applies
+ * to (`heldAfter`): a line keyed by its ends takes its new ends, a repeat's `#n` counted there. A type that moves by a
  * manner has a join for its `between`s (`Generated.join`) and plays a change of state as its own move (`move`).
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
+import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Mix from "@effect-diagram/motion/Mix"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -83,11 +85,17 @@ export const chain = (before: Choice, after: Choice): Choice => ({
 })
 
 /**
- * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by its nearer end), the
- * catalog's drags generated for that grab, the type's own over them, and the page's over the type's, both told the
+ * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by its nearer end, a part
+ * that has no ends in the model by its body), the catalog's drags generated for that grab and judged under the layout
+ * layer the target draws with (`layer`), the type's own over them, and the page's over the type's, both told the
  * press. A key that names no part reaches nothing.
  */
-const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, join: Join<M> | undefined) =>
+const specAtWith = <M, E>(
+  self: Diagram<M, E>,
+  page: Override<M> | undefined,
+  join: Join<M> | undefined,
+  layer: Layout.Settings | undefined
+) =>
 (
   model: M,
   scene: Scene.Scene,
@@ -99,9 +107,19 @@ const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, jo
     onSome: (part) => {
       const press: Drag.Press = {
         at,
-        grab: Drag.grabOf(scene, key, at, Catalog.hasEnds(self.catalog, part.collection))
+        grab: Drag.grabOf(scene, key, at, Catalog.endsIn(self.catalog, part, model))
       }
-      const generated = Catalog.generate(self.catalog, self.engines, join, model, scene, part, press.grab)
+      const generated = Catalog.generate(
+        self.catalog,
+        self.engines,
+        self.forms,
+        join,
+        model,
+        scene,
+        part,
+        press.grab,
+        layer
+      )
       const own = Option.match(self.drag, {
         onNone: () => generated.all,
         onSome: (drag) => drag(generated, model, part, press)
@@ -117,12 +135,12 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
     apply: (model, choice) => Result.getSuccess(apply(model, choice.patch)),
     render: (model, from) =>
       Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...draw }), (d) => d.scene),
-    specAt: specAtWith(self, drag, joinOf(self)),
+    specAt: specAtWith(self, drag, joinOf(self), draw.layout),
     keyOf: (choice) => choice.key,
     labelOf: (choice) => choice.label,
     chain,
-    hasEnds: (part) => Option.exists(Part.fromKey(part), (ref) => Catalog.hasEnds(self.catalog, ref.collection)),
-    heldAfter: Catalog.heldAfter,
+    hasEnds: (part) => Option.exists(Part.fromKey(part), (ref) => Catalog.hasEnds(self.catalog, ref)),
+    heldAfter: (part, choice, _grab, state) => Catalog.heldAfter(self.catalog, part, choice, state),
     move: moveOf(self, draw)
   }
 }
@@ -148,7 +166,16 @@ const generateWith = <M, E>(
   part: Part.Ref,
   press?: Drag.Press
 ): Generated<M> =>
-  Catalog.generate(self.catalog, self.engines, joinOf(self), model, scene, part, press?.grab ?? Catalog.CENTER)
+  Catalog.generate(
+    self.catalog,
+    self.engines,
+    self.forms,
+    joinOf(self),
+    model,
+    scene,
+    part,
+    press?.grab ?? Catalog.CENTER
+  )
 
 /**
  * A part's generated drags on the scene on screen, for a press (at its middle unless given): `stay`, one spec per
@@ -173,16 +200,19 @@ const movesWith = <M, E>(
   scene: Scene.Scene,
   part: Part.Ref,
   options?: { readonly drag?: Override<M> | undefined }
-): ReadonlyArray<Choice> =>
-  Array.filter(
-    Drag.actionsOf(dragTargetWith(self, { drag: options?.drag }), model, scene, Part.key(part)),
-    (choice) => choice.patch.length > 0
+): ReadonlyArray<Choice> => {
+  const target = dragTargetWith(self, { drag: options?.drag })
+  return Array.filter(
+    Drag.actionsOf(target, model, scene, Part.key(part)),
+    (choice) => choice.patch.length > 0 && Option.isSome(target.apply(model, choice))
   )
+}
 
 /**
- * Every choice a part's drags reach wherever a board grabs it that edits something (not `stay`): a line at each end,
- * any other part at its middle; each key once, in the keyboard's order, a value nudged a step each way. What an agent
- * and the keyboard are offered. Plain.
+ * Every choice a part's drags reach wherever a board grabs it that edits something (not `stay`) and that the model
+ * takes (`Patch.apply` accepts its patch: a drag never shows a state its target refuses, so neither do the keys): a
+ * line at each end, any other part at its middle; each key once, in the keyboard's order, a value nudged a step each
+ * way. What an agent and the keyboard are offered. Plain.
  */
 export const moves: {
   <M>(

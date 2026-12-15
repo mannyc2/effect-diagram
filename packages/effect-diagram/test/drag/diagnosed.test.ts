@@ -1,14 +1,16 @@
 /**
- * Engine bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`,
- * `../DragClock.test.ts`), each found on the type and cut down to the slider (`slider.ts`): the smallest drag that
- * shows it, its answer worked by hand from the law it breaks. Each is `it.fails` till m2-drag's fix; when it lands,
- * its entry here and the `KNOWN` entry it names go.
+ * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`),
+ * each found on the type and cut down to the slider (`slider.ts`): the smallest drag that shows it, its answer worked
+ * by hand from the law it breaks. Each is `it.fails` till its fix lands; then it passes here, and the `KNOWN` entries
+ * that name it go.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
- *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`).
- * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is.
+ *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). m2-drag's.
+ * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is. m2-drag's.
  * - TEXT_SNAPS (law 2, `still`): a label whose words change between two states, as a card's meta does on a Kanban
- *   whose cards are keyed by place.
+ *   whose cards are keyed by place. Fixed in morph: `Morph.between` crossfades the two in the box they mix to.
+ * - SNAP_TIMING (law 6, `order`): `whenFar` over a `closest` whose two stops are drawn at one point, the renders
+ *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. m2-drag's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -16,22 +18,8 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { KNOB, knobAt, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
-
-/** The preview answering the `seq`-th sample, at (x, y) screen px, 16 ms a sample. */
-const moveTo = (s: Drag.Session<Slider, Slider>, x: number, y: number, seq: number) =>
-  Effect.gen(function*() {
-    yield* s.move(Drag.sample({ x, y }, seq, 16 * seq))
-    yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
-    yield* s.awaitSettled
-    return yield* s.latest
-  })
-
-/** A mark's box on a preview, by id. */
-const boxOf = (p: Drag.Preview<Slider>, id: string): Scene.Box | undefined =>
-  Option.getOrUndefined(Option.map(Array.findFirst(p.scene.marks, (m) => m.id === id), (m) => Scene.bounds([m])))
+import { boxOf, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
 describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () => {
   /**
@@ -100,7 +88,7 @@ describe("REBASED_BLEND: a rebase lets the kept scene go before a between's memb
   )
 })
 
-describe("TEXT_SNAPS: a landing's fade mixes a label's words whole at its middle", () => {
+describe("TEXT_SNAPS: a landing's fade mixes a label whose words change", () => {
   const font = { family: "sans-serif", size: 12 }
   /** The slider with a caption at (20, 80), its words at 150 only: 120 px of them, none at 50. */
   const captioned = (value: number): Scene.Scene => {
@@ -124,12 +112,12 @@ describe("TEXT_SNAPS: a landing's fade mixes a label's words whole at its middle
    * and fades in over `admitMs` (120 ms), 2/15 a 16 ms sample (`fade.test.ts`). Law 2 lets a mark move, at rest, the
    * scene's diagonal per `admitMs`: sqrt(300² + 100²) = 316.23 px, so 316.23 × 16 / 120 + 0.5 = 42.66 px a sample. The
    * caption's right edge goes from 20 to 140: mixed with the fade it moves 16 px a sample (120 × 2/15), well within.
-   * The fade mixes the two scenes by `Morph.between` (view.ts `framedOf`), whose Text mix (morph marks.ts `mixMarks`)
-   * averages x and y only and takes the lines, widths, font and anchor whole from the heavier side: the caption stays
-   * empty till the fade passes 0.5, then is 120 px at once.
+   * The fade mixes the two scenes by `Morph.between` (view.ts `framedOf`), which draws both captions in the box the
+   * two mix to (morph text.ts), their opacities crossing. It took the words, widths, font and anchor whole from the
+   * heavier side, so the caption stayed empty till the fade passed 0.5, then was 120 px at once.
    */
-  it.effect.fails(
-    "a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor whole from the heavier side: a caption whose words change widens 120 px in one sample at rest, past still's 42.66 (view.ts framedOf, morph marks.ts mixMarks; m2-drag, M2)",
+  it.effect(
+    "a landing's fade crossfades a caption whose words change in the box its two mix to: its right edge moves 16 px a sample at rest, within still's 42.66, and ends at 140",
     () =>
       Effect.gen(function*() {
         const gate = yield* Deferred.make<void>()
@@ -152,6 +140,71 @@ describe("TEXT_SNAPS: a landing's fade mixes a label's words whole at its middle
         expect(edges[edges.length - 1]).toBe(140)
         // No step past the bound: none of 120 px at once.
         expect(Array.filter(steps, (step) => step > 42.66)).toEqual([])
+      })
+  )
+})
+
+describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the start is shown", () => {
+  /**
+   * The type's drag for a line's end, `whenFar(closest([stay, ...]), stay, 40 to 48 px)`, over the start at 50 and two
+   * stops, 250 and 150, each guessed at its value. 250 is drawn where 150 is (its knob at 150), as a flowchart's
+   * re-layout draws a line's end at one point for two nodes. Pressed on the knob at 50, the pointer walks to 150 along
+   * the track, 10 px a sample, its renders landing as asked or held till it is there; then it goes 80 px down and
+   * back, and the drag settles. The settled `matchId`.
+   */
+  const settledOn = (held: boolean) =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      if (!held) yield* Deferred.succeed(gate, undefined)
+      const start = Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) })
+      const target = slider({
+        spec: () =>
+          Drag.closest([
+            start,
+            Drag.state<Slider>({ value: 250 }, { guess: knobAt(250) }),
+            Drag.state<Slider>({ value: 150 }, { guess: knobAt(150) })
+          ]).pipe(Drag.whenFar(start, { gapIn: 40, gapOut: 48 })),
+        render: (state) => Effect.as(Deferred.await(gate), sceneAt(state.value === 250 ? 150 : state.value))
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      let seq = 0
+      // A held render is not waited for: each sample waits for its answer alone.
+      for (const x of Array.makeBy(10, (i) => 60 + 10 * i)) {
+        seq += 1
+        yield* s.move(Drag.sample({ x, y: 50 }, seq, 16 * seq))
+        yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+      }
+      yield* Deferred.succeed(gate, undefined)
+      yield* s.awaitSettled
+      const tour = [...Array.makeBy(8, (i) => 60 + 10 * i), ...Array.makeBy(8, (i) => 120 - 10 * i)]
+      for (const y of tour) yield* moveTo(s, 150, y, ++seq)
+      return (yield* moveTo(s, 150, 50, ++seq)).matchId
+    })
+
+  /**
+   * Along the track the start's gap is x - 50, and 150's is 150 - x, at its guess and at its render alike. At 100 both
+   * are 50, past gapOut: whenFar goes far and shows the start. At 110 the start is 60 px off and the nearest stop 40,
+   * 20 px nearer, past the 8 px stickiness: closest leaves the start, and 40 is inside gapIn, so whenFar shows it.
+   *
+   * - As asked, both renders have landed and been adopted by the first sample (adopting them changes nothing shown),
+   *   so 250 and 150 are both at 150 from then on. At 110 they tie at 40, and `pick` gives a tie to the first: 250.
+   * - Held, 250 is still at its guess, 140 px off at 110: closest shows 150. At 150 both renders land, and 250 and 150
+   *   tie at every point from then on: the one shown, 150, holds.
+   *
+   * The tour goes 80 px down from 150. At y 100 the stops are 50 px off, past gapOut: whenFar goes far and shows the
+   * start. Back at y 90 they are 40 px off, inside gapIn: whenFar shows closest's pick again. closest holds the one
+   * shown (`Drag.closest`; the kernel's `hysteresis`: the match holds what it shows), and while far that is the start,
+   * 107.70 px off at y 90. So closest picks afresh: 250 and 150 tie at every point of the tour, and the first, 250,
+   * wins. Both arrivals settle on value=250, as law 6 asks.
+   *
+   * Held, the drag settles on value=150. `pick` reads `winners`, which `evalClosest` commits on every match, under
+   * whenFar's far as well, where the start is shown and closest's pick is not. That holds 150 through the tour.
+   */
+  it.effect.fails(
+    "closest holds the pick render timing made through whenFar's far, where the start is shown: with 250 and 150 drawn alike at 150, held renders settle on 150 after a tour past gapOut, renders landing as asked on 250 (match.ts evalWhenFar over evalClosest's winners; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        expect([yield* settledOn(false), yield* settledOn(true)]).toEqual(["value=250", "value=250"])
       })
   )
 })

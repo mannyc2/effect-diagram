@@ -4,10 +4,12 @@
  *
  * Worked by hand on a small free chart: A pinned at 100, 50 and B unpinned, a line from A to B, each box 35 by 40 (the
  * test's text). The drawing has a 16 px margin and no title, and no mark passes the margin, so the engine's 0, 0 is
- * drawn at 16, 16: A's middle at 116, 66. The manual engine puts B right of the pinned, 24 px past A's right edge
- * (117.5), so B's middle is at 159, 20 in the engine's frame, drawn at 175, 36. A moves a step (8 px) each way from its
- * pin: 92, 50; 108, 50; 100, 42; 100, 58, each drawn 8 px from 116, 66. B moves from 159, 20 to 151, 20; 167, 20 and
- * 159, 28, not up: a pin keeps the box inside the engine's frame, and B's top is at its edge.
+ * drawn at 16, 16: A's middle at 116, 66. The manual engine puts B where its grid does, whatever is pinned: two nodes
+ * make two columns, each cell the largest box and 24 px across, 59 px, and B is in the second, so B's middle is at
+ * 76.5, 20 in the engine's frame, drawn at 92.5, 36 (A, where it is pinned, lies over B's corner: a pin puts a node
+ * where it is dropped and moves no other). A moves a step (8 px) each way from its pin: 92, 50; 108, 50; 100, 42;
+ * 100, 58, each drawn 8 px from 116, 66. B moves from 76.5, 20 to 68.5, 20; 84.5, 20 and 76.5, 28, not up: a pin keeps
+ * the box inside the engine's frame, and B's top is at its edge.
  *
  * Checked on `Diagram.moves`, and shown failing on the scene with no frame named (its pins read in the scene's own
  * frame: A's would be 108, 66 and the like, drawn 16 px further right and down than offered).
@@ -48,10 +50,10 @@ const ANSWERS = [
     ["move:pin:100:42", [116, 58]],
     ["move:pin:100:58", [116, 74]]
   ]],
-  ["nodes/b", [175, 36], [
-    ["move:pin:151:20", [167, 36]],
-    ["move:pin:167:20", [183, 36]],
-    ["move:pin:159:28", [175, 44]]
+  ["nodes/b", [92.5, 36], [
+    ["move:pin:68.5:20", [84.5, 36]],
+    ["move:pin:84.5:20", [100.5, 36]],
+    ["move:pin:76.5:28", [92.5, 44]]
   ]]
 ]
 

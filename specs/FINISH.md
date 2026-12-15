@@ -281,6 +281,32 @@ _In progress, led from gpu since 2026-12-14._
       Feel-4′ and a kept-weights plant, and it found SNAP_TIMING (a flowchart line's end) and BOX_ORDER (Parcel's
       box).
     - Parcel's feel laws run a test file per group: 68 s on four workers, from 180.
+  - `v2/m2-interaction`'s third round, with its answers to the outside audit (9fa0b028):
+    - C2's `heldAfter` is told the state its action applies to, and reads the whole patch, chains included. A line that
+      an end move makes a repeat is held as `a->b#2`. Bug #15's old test had encoded the wrong key.
+    - `Diagram.moves` offers only moves the model takes (`offeredMovesApplyLaw`, in suite 5), and the law fails a part
+      offered nothing. A step with no ends (an id'd else) is pressed by its body, and a sequence block's order move
+      carries the steps it holds.
+    - A line's end is judged by every form the fit may draw a move in, under the target's own layout layer.
+    - On a free (manual) layout, pinning one node moves no other. The grid is laid over every node, and an engine that
+      honours `Pin` keeps its own frame. RE_GRID and the free layout's SCENE_GROWS flipped.
+    - On a board, an edit that lands under a drag shows through the drag's rebase, and a change that plays follows a
+      target that moves while it plays.
+    - It found SIDE_FLIPS: as a pin moves 1 px, the router turns line a->c onto another side of node c, and the line's
+      head jumps 31.66 px.
+  - `v2/m2-diagnose`'s phases 1b and 2, with its answers to the outside audit (de0e5bab):
+    - **Morph:**
+      - a text whose words or face differ crossfades (TEXT_SNAPS flipped);
+      - a group blends its transform and opacity by weight (FINGER_AT_REST, HANDS_JUMP and BOX_SMALL flipped);
+      - paint reads palette tokens through each state's palette (TOKEN_SWAP);
+      - every mix draws each id once, and names its copies past every id;
+      - a text past either end is floored as a shape is.
+    - **Every docs and Parcel entry has a diagnosed cause,** each cut down to an `it.fails` repro in
+      `test/drag/diagnosed-rigs.test.ts`:
+      - Eight are the engine's, queued to m2-drag after its current round: SNAP_TIMING, UNASKED (BOX_ORDER),
+        FIRST_NO_HOLD, JOINED_REBASE, REGRABBED, COALESCED, THIN_BLEND and GROUP_SHIFT.
+      - Three are the laws', for m2-feel-laws: WORDS_UNCOUNTED, MOUTH_OUTRUNS's `glides` part, and BOX_BLEND.
+      - OPEN_INTO_CLOSED (morph) and FACE_BLEND (Parcel's glint) are m2-diagnose's.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -305,8 +331,9 @@ _In progress, led from gpu since 2026-12-14._
     moves marks further than the pointer's movement explains still fade. This replaces the earlier call to judge blend
     trailing by hand in M6, because `follow` and `blend` catch it on the hand, docs' face and Parcel's flaps.
   - M2 fixes the feel bugs the ported v1 tests found before it closes. They are bugs in M2's own engine and laws.
-    ROUTE_JUMPS and HALO are the exceptions: each is a drawing that is discontinuous by design, and fixing it changes
-    what a layout or a chart shows. They move to M5, and their `it.fails` stay until then.
+    ROUTE_JUMPS, HALO and SIDE_FLIPS are the exceptions. Each is a drawing that is discontinuous by design (SIDE_FLIPS:
+    the router turns a line onto another side of a node), and fixing it changes what a layout or a chart shows. They
+    move to M5, and their `it.fails` stay until then.
   - Law 2's `v_max` is the diagonal of the scene the drag started on, per `admitMs` (spec 04 §4.1, amended). A landing
     whose marks would outrun it fades in for longer than `admitMs`, as the spec's "at least" allows. So SCENE_GROWS is
     the engine's: bounded speed is the point of the law, and a re-layout that grows the scene doesn't raise the limit.
@@ -329,6 +356,16 @@ _In progress, led from gpu since 2026-12-14._
     `blend` on a continuous walk. m2-feel-laws restates it, and m2-drag's merge waits for that.
   - TOKEN_SWAP, WORDS_UNCOUNTED, SNAP_TIMING and BOX_ORDER are M2's, like the ported tests' other bugs. Each is a
     discontinuity or a timing dependence in M2's engine, morph mix, catalog or solver, and M2's laws catch it.
+  - C2's `Target.hasEnds` gains the state, as `heldAfter` did, and the change is additive. An id'd else in a sequence is
+    a step with no ends, and only the model can say so, so the engine grabs it by its body, as the catalog does.
+  - The engine's "nothing visible changed" measure and the laws' colour reading measure lightness with okhsl's toe.
+    OKLab's L reads the first 8-bit step out of black (#020101 to #000000) as 62 px of a 120 Hz frame's 64, a change
+    nobody can see. With the toe it reads 15 px.
+  - A text mixed between different line counts keeps its id's box continuous, so its size dips in the middle of the
+    mix (7.45 where both ends are 10). Centring at the mixed size would jump the box 6.25 px, which `small` and `blend`
+    reject. M5's morph work may revisit it.
+  - An example's look may change to clear a feel law. Parcel's glint grades in and out at its band's edges
+    (FACE_BLEND), rather than fading 0.6 in one 1.39 px step.
 - **Outside audit** (2026-12-14, of `v2/phases` @ 606c4649 and the running lanes): the report is
   `~/Documents/effect-diagram-v2-notes/m2/audit-2026-12-14.md`. Each lane has its findings, to fix red first or to
   answer with evidence:
@@ -341,22 +378,32 @@ _In progress, led from gpu since 2026-12-14._
     - `seen.ts` measured against `still`'s measure;
     - `match.ts`'s hold and `startAmong`;
     - duplicate SVG ids from `ids.ts`.
-  - **m2-diagnose:**
-    - a three-way nested blend that pops a carried copy;
-    - duplicate `~k` ids;
-    - authored `foo~1` marks taken for copies;
-    - `laidIn`'s widths and font size;
-    - `text.ts` missing from morph's `etc/files.txt`.
-  - **m2-interaction:**
-    - `hasEnds` drops every move of Sequence's blocks and of id'd notes and branches, and `offeredMovesApplyLaw` missed
-      it;
-    - `endAfter` reads only the first patch op;
-    - a stale `ctx` in `carry.ts`;
-    - the free layout's normalise skip;
-    - `drawnBy`.
+  - **m2-diagnose** (answered at de0e5bab):
+    - A three-way nested blend that pops a carried copy: fixed. A blend's copies are told apart by how much each is
+      drawn, not by how their ids are spelled.
+    - Duplicate `~k` ids: fixed.
+    - Authored `foo~1` marks taken for copies: fixed.
+    - `laidIn`'s widths: the audit is wrong, because glyphs are drawn to the widths, as `textLength`.
+    - `laidIn`'s font size across different line counts: right, and kept (see "Decided").
+    - `text.ts` missing from morph's `etc/files.txt`: fixed.
+  - **m2-interaction** (answered at 9fa0b028):
+    - `hasEnds`: partly right.
+      - An id'd else was grabbed by its end. That is fixed in the catalog, and comes to the engine through C2's
+        `hasEnds` in round 4.
+      - Notes were offered moves all along.
+      - Blocks got none because their order moves left their steps behind. That is fixed, and the law now fails a part
+        that is offered nothing.
+    - `endAfter` reads only the first patch op: fixed.
+    - A stale `ctx` in `carry.ts`: wrong, because `pairsByPart` reads only the tally. The edited `ctx` is passed anyway.
+    - The free layout's normalise skip: wrong. The extent starts at the origin, and a pin keeps its own frame.
+    - `drawnBy`:
+      - It is right to read every form.
+      - Not reading the target's own layer was a real bug, now fixed.
+      - `movesWith`'s cost, a `Patch.apply` per choice, is round 4's.
   - **Debt:**
     - `board.ts`'s `formsOf` (M2, 81fbdf7e) runs `Diagram.responsive` with `Effect.runSync` and reads the doc outside a
-      transaction. M2 fixes it, so that it is gone before M4 brings an async solver into `draw`.
+      transaction. M2 fixes it in m2-interaction's round 4, so that it is gone before M4 brings an async solver into
+      `draw`.
     - The board's three others are from before M2, and join M6's Phase 0 list.
   - **Spec 04 §5's boxes:** each is ticked on its own, naming what M6 still owes:
     - `layerCobyla` is not Powell's COBYLA yet;
@@ -436,6 +483,9 @@ _In progress, led from gpu since 2026-12-14._
     - ROUTE_JUMPS: the router's bracket detour (`layout/detour.ts` `around`) is discontinuous in node positions;
     - HALO: a label's halo is drawn only while a dot touches its spot (quadrant; xychart, sankey, gantt and wardley
       halo the same way). Grading it changes what charts show, so decide the look first;
+    - SIDE_FLIPS: the router turns a line onto another side of a node as a pin moves 1 px (the free chart's `blend`,
+      in `test/laws/drag-feel-diagram.test.ts`);
+  - a text mixed between different line counts dips in size mid-mix (M2 kept its box continuous; see M2's "Decided");
   - ELK orphans and parent cycles;
   - kits-a2's `FIXED_*` port constraints.
 - **Laws:**
@@ -525,6 +575,24 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
     motion. Delete the shims and the misleading audit scoring, and untick 05-2.
 - **D3 64 KB/frame.** resvg appears to hand out pixels only as a copy. Either keep the target and find a zero-copy path,
   or restate it as the honest steady-state figure.
+- **D6 farPx** (asked 2026-12-14).
+  - The problem: core's `generate` reads `Feel.defaultValue()`, so `layerFeel({ farPx })` never reaches a drag that
+    core generates.
+  - Recommended: C2's `Gaps.gapIn`/`gapOut` become optional and are resolved at the press from the feel in hand, with
+    out = farPx and in = farPx − stickinessPx (48/40 by default).
+  - If this is unanswered when m2-drag's round after items 18–27 starts, the lead goes with the recommendation, and the
+    user may overrule it.
+- **D7 Moving a sequence message up or down** (2026-12-14).
+  - The problem: the engine grabs a line by its nearer end wherever it is pressed (`memory.ts` `grabOf`). So a message
+    can be re-pointed, but never moved among the steps, by pointer or by keys.
+  - Recommended:
+    - A press within the end zone of a line's end (the board's 24 px least target) takes that end.
+    - A press elsewhere on the line takes its body, where the type offers body moves (a message's place among the
+      steps).
+    - Otherwise it takes the nearer end, so a flowchart's lines behave as they do now.
+    - The keyboard gets the same two grabs.
+  - The alternative: ends only, and a message moves only by editing its source.
+  - Held, like D6.
 
 D2, D4 and D5 are settled:
 

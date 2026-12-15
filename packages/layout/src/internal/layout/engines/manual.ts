@@ -1,6 +1,7 @@
 /**
- * The manual engine: pinned parts where they are pinned (one axis or both), the rest in a grid to the right of
- * them. Honours Pin and Size.
+ * The manual engine, a free layout's: every node in a grid, in the graph's order, and a pinned part where it is pinned
+ * (on one axis or both). The grid is laid over every node, pinned or not, so pinning one moves no other: a node a drag
+ * drops on a free chart is pinned there, and the rest keep the places the grid gave them. Honours Pin and Size.
  */
 import * as Array from "effect/Array"
 import type * as Layout from "../layoutTypes.ts"
@@ -9,26 +10,17 @@ import * as P from "../place.ts"
 const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const [n, index] = [graph.nodes.length, P.indexOf(graph)]
   const size = P.sizes(graph, index)
-  const [x, y, pins] = [new Float64Array(n).fill(NaN), new Float64Array(n).fill(NaN), P.pinsOf(graph)]
-  let right = 0
+  const [x, y, pins] = [new Float64Array(n), new Float64Array(n), P.pinsOf(graph)]
+  const cols = Math.max(1, Math.ceil(Math.sqrt(n)))
+  // Each cell holds the largest node, pinned or not, so a pin changes no cell.
+  const [cw, ch] = [
+    Array.reduce(size.w, 0, (m, w) => Math.max(m, w)) + spacing.node,
+    Array.reduce(size.h, 0, (m, h) => Math.max(m, h)) + spacing.rank
+  ]
   Array.forEach(graph.nodes, (node, i) => {
     const pin = pins.get(node.id)
-    if (pin?.x !== undefined) [x[i], right] = [pin.x, Math.max(right, pin.x + P.v(size.w, i) / 2)]
-    if (pin?.y !== undefined) y[i] = pin.y
-  })
-  const loose = Array.filter(
-    Array.map(graph.nodes, (_, i) => i),
-    (i) => Number.isNaN(x[i] ?? NaN) || Number.isNaN(y[i] ?? NaN)
-  )
-  const cols = Math.max(1, Math.ceil(Math.sqrt(loose.length)))
-  const [cw, ch] = [
-    Math.max(0, ...Array.map(loose, (i) => P.v(size.w, i))) + spacing.node,
-    Math.max(0, ...Array.map(loose, (i) => P.v(size.h, i))) + spacing.rank
-  ]
-  const left = right > 0 ? right + spacing.node : 0
-  Array.forEach(loose, (i, k) => {
-    if (Number.isNaN(x[i] ?? NaN)) x[i] = left + (k % cols) * cw + P.v(size.w, i) / 2
-    if (Number.isNaN(y[i] ?? NaN)) y[i] = Math.floor(k / cols) * ch + P.v(size.h, i) / 2
+    x[i] = pin?.x ?? (i % cols) * cw + P.v(size.w, i) / 2
+    y[i] = pin?.y ?? Math.floor(i / cols) * ch + P.v(size.h, i) / 2
   })
   return P.finishPlaced(graph, index, x, y, size, [])
 }

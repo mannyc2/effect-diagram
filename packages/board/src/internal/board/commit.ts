@@ -358,7 +358,11 @@ export const commit: Commit = (live, p) =>
     ({ hoverGone, value }) => (value._tag === "Landed" ? { ...value, hoverGone } : value)
   )
 
-/** After a change lands: it plays from the scene on screen; a part that went with the scene, and the drawing, told. */
+/**
+ * After a change lands: it plays from the scene on screen, unless a drag is in hand, which owns the screen and shows
+ * the change through its rebase (spec 04 law 14: the held part stays at the pointer, the rest reflows); a part that
+ * went with the scene, and the drawing, told.
+ */
 const after = <M, E>(
   live: Live<M, E>,
   ready: Extract<Ready<M>, { readonly _tag: "Ready" }>,
@@ -366,9 +370,11 @@ const after = <M, E>(
 ) =>
   Effect.gen(function*() {
     const { motion, prepared } = ready
-    yield* Predicate.isFunction(motion)
-      ? motion(prepared.drawn.scene, prepared.model)
-      : play(live, () => live.drawn.value.scene, motion)
+    if (live.held?.phase._tag !== "Dragging") {
+      yield* Predicate.isFunction(motion)
+        ? motion(prepared.drawn.scene, prepared.model)
+        : play(live, () => live.drawn.value.scene, motion)
+    }
     if (landed.hoverGone) yield* tell(live, { _tag: "Hovered", part: Option.none() })
     yield* tell(live, { _tag: "Drawn", version: landed.doc.version, provisional: false })
     return landed.doc.version

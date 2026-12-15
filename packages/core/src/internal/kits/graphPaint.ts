@@ -450,7 +450,11 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const give = room !== undefined && width > room && width - room <= ROUNDING ? (width - room) / 2 : 0
   const marks = shift(out, -give, 0)
   width -= 2 * give
-  const points: Record<string, Scene.Point> = { center: { x: width / 2, y: (bottom + margin) / 2 } }
+  // `origin`: where the engine's 0, 0 is drawn, the frame a `Pin` rule reads (a drag's pin is written in it).
+  const points: Record<string, Scene.Point> = {
+    center: { x: width / 2, y: (bottom + margin) / 2 },
+    origin: { x: margin + dx - give, y: top + dy }
+  }
   Array.forEach(p.nodes, (n, i) => {
     points[n.key] = { x: v(at.x, i) + dx - give, y: v(at.y, i) + dy }
   })

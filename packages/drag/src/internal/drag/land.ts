@@ -17,6 +17,7 @@ import {
   type BlendMemory,
   boxOf,
   grabIn,
+  heldAt,
   hyp,
   isBad,
   isDrawn,
@@ -44,11 +45,11 @@ export type Job<M, A> =
 const boxGap = (b: Box, p: Point) =>
   Math.hypot(Math.max(b.x - p.x, 0, p.x - b.x - b.width), Math.max(b.y - p.y, 0, p.y - b.y - b.height))
 
-/** How far a leaf is from the pointer, by what the match uses now: the order a keep evicts in. */
+/** How far a leaf is from the grabbed point where held (`heldAt`), by what the match uses now: a keep evicts by it. */
 export const distance = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): number => {
-  const g = leaf.geom
-  if (g._tag === "Point") return g.eff !== undefined ? hyp(g.eff, m.pointer) : 1e9
-  return g.effBox !== undefined ? boxGap(g.effBox, m.pointer) : 1e9
+  const [g, at] = [leaf.geom, heldAt(m)]
+  if (g._tag === "Point") return g.eff !== undefined ? hyp(g.eff, at) : 1e9
+  return g.effBox !== undefined ? boxGap(g.effBox, at) : 1e9
 }
 
 const undrawn = <M, A>(leaf: Leaf<M, A>): boolean => !isDrawn(leaf) && !isBad(leaf)
@@ -97,15 +98,15 @@ const open = <M, A>(leaf: Leaf<M, A>, running: Job<M, A> | undefined): boolean =
   undrawn(leaf) && !(running?._tag === "Leaf" && running.leaf === leaf)
 
 /**
- * The nearest leaf undrawn and not running, by the press's spatial index over the targets known then; past those, the
- * leaves with no target known, in the spec's order.
+ * The nearest leaf undrawn and not running to the grabbed point where held, by the press's spatial index over the
+ * targets known then; past those, the leaves with no target known, in the spec's order.
  */
 const nearest = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Leaf<M, A> | undefined => {
   const keep = (key: string) => {
     const leaf = m.leaves.get(key)
     return leaf !== undefined && open(leaf, running)
   }
-  const [key] = Scene.index(m.targets).kNearest(m.pointer, 1, keep)
+  const [key] = Scene.index(m.targets).kNearest(heldAt(m), 1, keep)
   const indexed = key === undefined ? undefined : m.leaves.get(key)
   return indexed ?? Option.getOrUndefined(Array.findFirst(m.list, (l) => open(l, running)))
 }
@@ -345,5 +346,6 @@ export const switched = <M, A>(
     decide: true
   })
   memory.anchor = m.anchor
+  memory.switched = m.switched
   return { memory, stack: frame.stack, spec }
 }

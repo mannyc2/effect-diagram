@@ -86,10 +86,9 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       expect(grabbed?.y).toBeCloseTo(at.y, 9)
     }))
 
-  it.effect.fails(
-    "targetOf reads a state that gives back the start where the drag reads it, in the scene it started on, fails: it " +
-      "draws the state afresh, so a part drawn in a group with a map is read where the type draws it, not under the " +
-      "pointer (clock.ts targetOf; m2-drag, M2)",
+  it.effect(
+    "targetOf reads a state that gives back the start where the drag reads it, in the scene it started on: a part " +
+      "drawn in a group with a map, under the pointer",
     () =>
       Effect.gen(function*() {
         const model = branching(6) as Model

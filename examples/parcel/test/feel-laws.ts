@@ -88,37 +88,50 @@ interface Known {
 // a fade the listed renders show no longer explains a mark's move (feel/rate.ts), blend found the right lid's vary
 // jumping far past its anchors, which that fade had let through (`LID_JUMPS`, beside the lid's plants in
 // `../../../packages/effect-diagram/test/laws/drag-feel-parcel.test.ts`).
-const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
-  "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
-const EYE_AT_REST = "at rest over the face's between, dragging the mouth, whose grin with a wink is 0.04 px from its " +
-  "smile with the eyes at rest and its laugh with them wide 0.54 px off, 0.45 px of tremor takes the blend from the " +
-  "smile whole to 66% of the grin and 34% of the laugh: the right eye goes from 1 to 0.42 open, and its glint, " +
-  "graded with the openness (face.ts graded), fades 0.12 in a frame as that render fades in, 68.25 px against " +
-  "39.27: the weights are read at the trembling pointer (match.ts weighed, via glide.ts step; " +
-  "drag/diagnosed-rigs.test.ts THIN_BLEND; m2-drag, M2)"
+// m2-drag's item 20 (the engine reads the grabbed point where the press holds it) fixed small on the box, and shows the
+// feel pressing a placed flap off it; with m2-feel-laws' `blend` (the state shown glides too) and `order`, the
+// off-flap press fails those on the flaps as well. Its item 21 draws a between with a join by the join's renders
+// alone, the start standing in till the first lands, not by its members' marks mixed by weights the tremor moves:
+// `still` holds on the face (the pupil's jump, which `THIN_BLEND` cuts down for a between with no join). It shows at
+// once a landing that goes on drawing a blend as far as the pointer's travel explains (`JOIN_FADES`): `follow` on the
+// face met the eye's flip (`EYE_FLIP`), whose landing faded in, and `blend` meets `paced` (`PACED_LEVERAGE`).
+// m2-diagnose's glint and pupil graded with the openness (`FACE_BLEND`, fixed) clear the eye's flip; merged, `follow`
+// on the face meets the mouth held 0.51 px off at a listed state (`FACE_FOLLOW`), and `still` on the face holds, the
+// tremor's weights (`EYE_AT_REST` on v2/phases, `THIN_BLEND`'s) not reaching a between drawn by its join's renders.
+// Merged with m2-feel-laws' `boxOf`, which reads a placed mark's map once, the feel presses a flap on it: `follow`
+// and `order` hold on the flaps (`PRESS_OFF_FLAP`, `OFF_FLAP_WALK`), and `blend` meets `LID_JUMPS`; `order` holds on
+// the box (`BOX_ORDER`, which met `UNASKED` there through the same press).
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
   "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
   "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
   "it is drawn but added to its own points, inside the group (view.ts placedOf; drag/diagnosed-rigs.test.ts " +
   "GROUP_SHIFT; m2-drag, M2)"
-const BOX_BLEND = "dragging the box by its right side from noticing, the side Parcel fades out before it goes " +
-  "edge-on fades back in by the kernel's `fadeIn` as the box turns back (JOIN_FADES): 0.03 of it between settled " +
-  "frames at -9.41° and -7.47° as the pointer moves 1.5 px, 17.64 px as blend counts a fade, against the 6.41 px " +
-  "read where the state is, whose renders draw the side whole (m2-drag, M2); with `fadeIn` off, from the start " +
-  "placed off the middle and leaning, the box's vary pressed by its top shows it turned 30.17° and then 57.3° as " +
-  "the pointer moves 1.49 px, body.right drawn 35.68 px away, against 10.47 px (for m2-diagnose, M2)"
+const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
+  "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
+  "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, from " +
+  "noticing, the side Parcel fades out before it goes edge-on fading back in by the kernel's `fadeIn` as the box " +
+  "turned back (JOIN_FADES)"
 
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
   "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
   "that the listed renders' moves allow where the state is, 3.94 px a px (2.10 at the press); the fade they show at " +
   "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
+const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth), the grabbed point is 0.51 px from the pointer where a " +
+  "listed state's is under it, with the kernel's `fadeIn` on; off, the mouth holds and the brows (case 2, " +
+  "brows/left) leave it 1.39 px off at a listed state: undiagnosed (m2-drag, M2)"
+const FACE_PACED = "the brows' blend moves eye.right.glint 166.03 px in a frame where `paced` pays 40.31 px, the " +
+  "kernel's `fadeIn` on or off"
+const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list by a fade's pace and the pointer's " +
+  "own travel, mark for px, while a vary's or a blend's marks move by its leverage, as `glides` allows: a landing " +
+  "the pointer explains, shown at once (JOIN_FADES), or taken as the end of a fade under way, moves more " +
+  "(feel/laws/continuous.ts paced; m2-feel-laws, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "face", bug: EYE_AT_REST },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
-  { law: "follow", on: "face", bug: JOIN_FADES },
+  { law: "follow", on: "face", bug: FACE_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "blend", on: "flaps", bug: LID_JUMPS }
+  { law: "blend", on: "flaps", bug: LID_JUMPS },
+  { law: "blend", on: "face", bug: `${PACED_LEVERAGE}: ${FACE_PACED}` }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

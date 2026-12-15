@@ -10,8 +10,9 @@
  *   pointer, not at the drag's grab. m2-drag's.
  * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matches at its own point alone.
  *   m2-drag's.
- * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match holds
- *   nothing for the start. m2-drag's.
+ * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match held
+ *   nothing for the start. Fixed by m2-drag (58c13c5e): the first match holds the start for the stickiness, as a
+ *   match it shows.
  * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights follow tremor at rest. m2-drag's.
  * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part is shifted inside its group by a delta
  *   measured where it is drawn. m2-drag's.
@@ -173,19 +174,18 @@ describe("COALESCED: a 60 Hz move matches at its own point alone, never at the p
   )
 })
 
-describe("FIRST_NO_HOLD: the first match holds nothing for the start, so a stop nearer than the stickiness never hands back", () => {
+describe("FIRST_NO_HOLD: the first match holds the start, so a stop nearer than the stickiness never takes it", () => {
   /**
    * The slider between stops at 100 and 106, each guessed where its knob is drawn, 6 px apart, under the 8 px
    * stickiness. Pressed on the knob at 100, out to 106 in one sample and back. Law 3 changes the match only across a
    * boundary by the stickiness: 106 is never 8 px nearer than 100 (two gaps differ by 6 px at most, anywhere), so the
    * start holds out and back, and law 13 finds it at the press: "", the knob's box at 95, and the drop lands nothing.
-   * The first match has no winner to hold (match.ts `pick`: `was` undefined), so the nearest, 106, takes it as the
-   * pointer leaves the tremor radius; from then on 106 is the winner, and the start, 6 px nearer back at the press,
-   * never takes it back: value=106, the knob at 101, and the drop lands 106. A first move to 97, where the start is
-   * the nearest, makes the start the winner, and then 106 never takes it (out and back: "", 95).
+   * The first match had no winner to hold (match.ts `pick`: `was` undefined), so the nearest, 106, took it as the
+   * pointer left the tremor radius, and the start, 6 px nearer back at the press, never took it back: value=106, the
+   * knob at 101, and the drop landed 106. At the first match the start is now the winner it holds (`startAmong`).
    */
-  it.effect.fails(
-    "out to a stop 6 px from the press and back, the stop takes the first match and the start never takes it back (match.ts pick, the first match's; FIRST_MATCH's cause; m2-drag, M2)",
+  it.effect(
+    "out to a stop 6 px from the press and back, the start holds the first match and the drop lands nothing",
     () =>
       Effect.gen(function*() {
         const s = yield* Drag.start(slider({ spec: () => stops([100, 106]) }), pressAt(100))

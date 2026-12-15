@@ -257,55 +257,46 @@ interface Known {
 }
 
 // `JOIN_FADES` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off, follow and blend hold. Its
-// second round (36847ac6) fixed the face's first-sample bug, and brought the first match made where the pointer leaves
-// the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a blend that does not reach the face's, blended by its
-// join. jitter's still point inside the press's tremor radius, where its tremor made the first match, was the law's
-// (m2-feel-laws now matches it by a move first); behind it, jitter found the mouth outrunning its join
-// (`MOUTH_OUTRUNS`), below. What still and small found on the face, a landing at rest moving the mouth over half a px
-// at once (`HALF_PX`) and the mouth outrunning the pointer, was the law's too: it read a mark drawn by a map of its own
-// (the mouth's) with that map applied twice (feel/space.ts boxOf). Read once, both hold: the landing moves the mouth
-// under the half px the engine's own measure found (view.ts landsUnseen).
-const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
-  "blend trails the pointer: the grab lags past the nearest listed state's distance (m2-drag, M2)"
-const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
-  "when the pointer leaves the tremor radius, so the squat pose takes it, and the start takes it back 5.23 px on at " +
-  "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; " +
-  "drag/diagnosed-rigs.test.ts FIRST_NO_HOLD; m2-drag, M2)"
-const BLEND_REBASE = "after a rebase, the face's between keeps the scene on screen only till a render of its join " +
-  "lands (view.ts sceneOf's guard, 844d6e8b): happy, not yet faded in, weighs nothing (match.ts weighed), so that " +
-  "render is the edit's face, its grab 8.80 px from the pointer, easing back as happy fades in; with the kernel's " +
-  "`fadeIn` off too (drag/diagnosed-rigs.test.ts JOINED_REBASE; m2-drag, M2)"
-// m2-diagnose found `BLEND_REBASE` and the three below, the engine's, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS`, the law's and morph's. Its
+// second round (36847ac6) fixed the face's first-sample bug, and brought `HALF_PX` (with every landing faded in, still
+// holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a
+// blend that does not reach the face's, blended by its join. jitter's still point inside the press's tremor radius,
+// where its tremor made the first match, was the law's (m2-feel-laws now matches it by a move first); behind it, jitter
+// finds `MOUTH_OUTRUNS`: tremor moves the mouth 4.26 px (case 3, at zoom 2). m2-drag's fourth
+// round holds the start for the stickiness at the first match, as it holds any match it shows: `small` and
+// `chainRoundTrip` hold on the body; and after a rebase keeps the scene on screen till the join's render of the blend's
+// newest weights lands, not one of weights since left: `rebase` holds on the face. Merged with m2-feel-laws' `still`,
+// which reaches its first stop by a move past the press's tremor radius, it no longer meets `HALF_PX`'s landing at rest
+// (0.58 px at once): `still` holds on the face. It shows at once a landing that goes on drawing the blend as far as the
+// pointer's travel explains, and fades in one that moves a mark further (`JOIN_FADES`): `blend` and `small` hold on the
+// face, and `follow` meets `MOUTH_OUTRUNS`, a render that moves the mouth's box further fading in while the grab trails.
+// m2-diagnose found `RATE_MATCHES` and `BODY_REBASE` the engine's, each cut down to the slider in
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's. Its
 // morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
-// small, blend and jitter on the face hold. Its law part was small's, with the kernel's `fadeIn` off: the face's join
-// moves the mouth point by point, its box's top edge the upper lip's middle while it frowns and its corners once it
-// smiles, faster than the listed renders' boxes, which glides read alone. It reads a mark's move off its outline's
-// points too now (feel/rate.ts; `../../../packages/effect-diagram/test/laws/drag-feel-rate.test.ts`), and small holds
-// on the face with `fadeIn` off. jitter does not, there: from the oops face at zoom 2 the join moves the mouth over 2
-// px a px of the pointer, so a 2 px tremor moves it 4.26 px, past jitter's fixed 4 px however it is drawn (spec 04 §4.1
-// item 11; for the lead, M2).
+// small and blend on the face hold. Its law part stays where landings the pointer's travel explains are shown at once:
+// follow and jitter on the face. glides read the listed renders' boxes alone, which the join's mouth outruns point by
+// point; it reads a mark's move off its outline's points too now (feel/rate.ts;
+// `../../../packages/effect-diagram/test/laws/drag-feel-rate.test.ts`), and small holds on the face with the kernel's
+// `fadeIn` off. follow meets the engine's own reading of boxes, and jitter its fixed bound (`MOUTH_OUTRUNS`).
 const RATE_MATCHES = "a 60 Hz move is matched at its own point alone, its coalesced points feeding the velocity only " +
   "(kernel.ts defaultKernel.matched): the start's narrow window between two poses at zoom 0.5 never shows at 60 Hz; " +
   "matching each coalesced point in turn holds it (spec 04 §4.1 law 12; drag/diagnosed-rigs.test.ts COALESCED; " +
   "m2-drag, M2)"
-const BODY_ROUND_TRIP =
-  "the first match holds nothing for the start (match.ts pick; FIRST_MATCH's cause): at zoom 0.5 " +
-  "tall's anchor is 5.75 px from the press, so tall takes the first match there, and back at the press the start, " +
-  "5.75 px nearer, under the 8 px stickiness, never takes it back: tall, 32.90 px from the start (spec 04 law 13; " +
-  "drag/diagnosed-rigs.test.ts FIRST_NO_HOLD; m2-drag, M2)"
+const MOUTH_OUTRUNS = "from the oops face at zoom 2 the face's join moves the mouth over 2 px a px of the pointer, " +
+  "so tremor moves it 4.26 px, past jitter's fixed 4 px however it is drawn (jitter, case 3; spec 04 §4.1 item 11; " +
+  "m2-feel-laws, M2); and a join's render that moves the mouth's box 6.70 px as the pointer goes 2.96 px at zoom 2, " +
+  "past the 6.43 px twice its members' most (1.00 px a px) explains, fades in, the engine reading boxes alone as " +
+  "glides did before it read the outline's points too (seen.ts seenMove; feel/rate.ts), and the grab trails 7.73 px " +
+  "from the pointer where a listed state's is 6.75 px off (follow, case 3; m2-drag, M2)"
 const BODY_REBASE = "a regenerating rebase asks the target for its spec at the pointer, not at the drag's grab " +
   "(actor.ts Regenerate's specAt; a respec asks at the grab's point): core's catalog grabs the squat body elsewhere, " +
   "the stay is guessed under the pointer, takes the match, and is drawn with the grab 34.97 px off, held by tremor " +
   "(spec 04 §4.1 law 14; drag/diagnosed-rigs.test.ts REGRABBED; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "small", on: "body", bug: FIRST_MATCH },
-  { law: "follow", on: "face", bug: JOIN_FADES },
+  { law: "follow", on: "face", bug: MOUTH_OUTRUNS },
+  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
-  { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
-  { law: "rebase", on: "body", bug: BODY_REBASE },
-  { law: "rebase", on: "face", bug: BLEND_REBASE }
+  { law: "rebase", on: "body", bug: BODY_REBASE }
 ]
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */

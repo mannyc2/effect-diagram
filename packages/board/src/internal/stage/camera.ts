@@ -78,8 +78,24 @@ const panned = (camera: Camera.Camera, dx: number, dy: number): Camera.Camera =>
 }
 
 /**
+ * A wheel's zoom for `deltaY` px: `2 ^ (-deltaY / 500)`, 500 px of wheel up doubling it. With Control or Command
+ * (`ctrl`), `exp(-deltaY / 100)`: Chrome sends a trackpad's pinch of `s` as Control wheels summing to `-100 ln s`, so
+ * the camera follows the fingers. Each such wheel's zoom is capped at `2 ^ (max(|deltaY|, 100) / 500)`, a plain
+ * wheel's for its own delta or for 100 px, the more: a mouse's notch with Control, 100 px or more, zooms as without it
+ * (`2 ^ 0.2` for 100 px, not e), and notches the browser coalesced into one wheel as that many notches. The cap first
+ * binds at `20 ln 2` = 13.86 px, past any wheel of a pinch's (a few px each). A delta that is not finite zooms nothing.
+ */
+const wheelZoom = (deltaY: number, ctrl: boolean): number => {
+  if (!ctrl) return Math.pow(2, -deltaY / 500)
+  const d = Math.abs(deltaY)
+  const by = Math.min(Math.exp(d / 100), Math.pow(2, Math.max(d, 100) / 500))
+  return deltaY < 0 ? by : 1 / by
+}
+
+/**
  * The camera after a camera input, over a scene `room` px in size: the same camera where the input moves nothing. A
- * wheel's zoom is `2 ^ (-deltaY / 500)`: 500 px of wheel up doubles it.
+ * wheel zooms by `wheelZoom`: `2 ^ (-deltaY / 500)`, 500 px of wheel up doubling it, and with `ctrl`, a trackpad's
+ * pinch, by `exp(-deltaY / 100)`, each wheel's capped at a plain wheel's zoom for 100 px or for its own delta.
  */
 export const cameraAfter = (
   camera: Camera.Camera,
@@ -94,7 +110,7 @@ export const cameraAfter = (
       if (behavior === "none") return camera
       return behavior === "pan" && input.ctrl !== true
         ? panned(camera, input.deltaX, input.deltaY)
-        : zoomed(camera, Math.pow(2, -input.deltaY / 500), input.at, bounds)
+        : zoomed(camera, wheelZoom(input.deltaY, input.ctrl === true), input.at, bounds)
     }
     case "Pinch":
       return zoomed(camera, input.scale, input.at, bounds)

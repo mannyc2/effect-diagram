@@ -169,6 +169,11 @@ describe("Stage: the camera", () => {
     Effect.gen(function*() {
       yield* stage.input(wheel(trackpad, -100, 0, true))
       yield* expectCamera(stage, 60 - 60 / 2 ** 0.2, 40 - 40 / 2 ** 0.2, 2 ** 0.2)
+      // A Control wheel whose delta is no number of px (not a number, or infinite either way) leaves it.
+      for (const deltaY of [globalThis.Number.NaN, Infinity, -Infinity]) {
+        yield* stage.input(wheel(trackpad, deltaY, 0, true))
+      }
+      yield* expectCamera(stage, 60 - 60 / 2 ** 0.2, 40 - 40 / 2 ** 0.2, 2 ** 0.2)
     })
 
   it.effect("Control with a mouse's notch zooms as a plain notch does, not by e", () =>

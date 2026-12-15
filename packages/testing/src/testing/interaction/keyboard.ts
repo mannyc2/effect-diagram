@@ -1,7 +1,8 @@
 /**
  * Suite 5 of spec 04 §4.2: what a reader without a pointer meets. An announcer says at most one thing a key every
- * window, the latest of a burst said when its window ends (`announceRateLaw`); and a part carried by the keys goes
- * where a pointer could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`).
+ * window, the latest of a burst said when its window ends (`announceRateLaw`); a part carried by the keys goes where a
+ * pointer could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`); and every move the keyboard
+ * and an agent are offered (`Diagram.moves`) is one the model takes (`offeredMovesApplyLaw`).
  *
  * @stability unstable
  * @since 1.0.0
@@ -10,7 +11,7 @@ import * as A11y from "@effect-diagram/board/A11y"
 import type * as Board from "@effect-diagram/board/Board"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
-import type * as Patch from "@effect-diagram/doc/Patch"
+import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -38,9 +39,9 @@ import {
   type Tested,
   toldSince
 } from "../../internal/testing/interaction.ts"
-import { broken, check } from "../../internal/testing/run.ts"
+import { broken, check, explain, given } from "../../internal/testing/run.ts"
 import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
+import { arbitrary, type LawOptions } from "../models.ts"
 
 /** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
 export type AnnouncerMaker = (
@@ -395,4 +396,54 @@ export const keyboardDragLaw = <M, E, R>(
       ...options,
       runs: options?.runs ?? 200
     })
+  })
+
+/** What offers a part's moves on a model drawn as a scene: `Diagram.moves` unless a law is given another. */
+export type Moves<M> = (model: M, scene: Scene.Scene, part: Part.Ref) => ReadonlyArray<Diagram.Choice>
+
+/** How `offeredMovesApplyLaw` runs: over which models (`LawOptions`), and what offers the moves. */
+export interface OfferedMovesOptions<M> extends LawOptions {
+  /** What offers a part's moves; `Diagram.moves` unless given. */
+  readonly moves?: Moves<M> | undefined
+}
+
+/**
+ * Every move `Diagram.moves` offers is one the model takes: on each model drawn (the guide example, then those
+ * `arbitrary` draws, or the models given), for each part its drawing shows, each move offered applies to the model (its
+ * patch, through `Patch.apply`: the type's Schema and checks accept it). What the keyboard and an agent are offered:
+ * an agent offered a move the model refuses fails with it, and the keys never show one (a drag never shows a state
+ * its target refuses). A law that met no move checked nothing.
+ */
+export const offeredMovesApplyLaw = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: OfferedMovesOptions<M>
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  counted("no model drew a part that is offered a move", (tally) => {
+    const apply = Patch.apply(diagram)
+    const moves: Moves<M> = options?.moves ?? ((model, scene, part) => Diagram.moves(diagram, model, scene, part))
+    const offered = (model: M, scene: Scene.Scene, key: string): ReadonlyArray<Diagram.Choice> =>
+      Option.match(Part.fromKey(key), { onNone: () => [], onSome: (part) => moves(model, scene, part) })
+    const holds = (model: M) =>
+      Effect.gen(function*() {
+        const { scene } = yield* Diagram.drawTotal(diagram, model)
+        for (const key of Drag.mainMarks(scene).keys()) {
+          for (const choice of offered(model, scene, key)) {
+            tally.checked += 1
+            const took = apply(model, choice.patch)
+            if (Result.isFailure(took)) {
+              return yield* broken(
+                { model, part: key, key: choice.key, patch: choice.patch },
+                `${key} is offered ${choice.key}, which the model refuses (${explain(took.failure)})`
+              )
+            }
+          }
+        }
+      })
+    return check(
+      "offeredMovesApplyLaw",
+      options?.models === undefined ? arbitrary(diagram) : undefined,
+      given(diagram, options),
+      holds,
+      options
+    )
   })

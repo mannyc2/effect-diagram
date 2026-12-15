@@ -29,6 +29,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import type { Running } from "../stage/stageTypes.ts"
 import type {
   AcceptResult,
   Author,
@@ -227,6 +228,11 @@ export interface Live<M, E> {
   readonly services: Context.Context<Text.TextMetrics>
   /** The inputs and the rebases, read in order by one fiber. */
   readonly mailbox: Queue.Queue<Message>
+  /**
+   * The page's tools as they stand (`Options.tools`): each started once, with the board, and stepped with every input
+   * before the board handles it (`input.ts`'s `stepped`).
+   */
+  tools: ReadonlyArray<Running>
   /** The camera a page moves (`Board.camera`); the state shows it. */
   readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
   /** The scope of the drag in hand, its session in it: a new drag's replaces it, a drag's end closes it. */
@@ -261,6 +267,12 @@ export interface Live<M, E> {
   readonly reduced: () => boolean
   onScreen: Scene.Scene
   held?: Held<M> | undefined
+  /**
+   * The version the document stood at as the drag in hand began to end (`input.ts`'s `end`: its drop through `accept`
+   * and landing, or its cancel); none once it has. While the document stands there the state shows the drag, so the
+   * change that shows it ended shows what it landed: a drop's commit, at its version, or the version it began at.
+   */
+  ending: number | undefined
   sizes: Readonly<Record<string, Size>>
   /**
    * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
@@ -386,7 +398,7 @@ type Viewing<M> = Pick<State<M>, "selection" | "interaction">
 /**
  * The state as a view reads it: the document and its drawing as committed, and the camera, over the view's own (`s`'s
  * selection and interaction). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no
- * longer held shows as idle.
+ * longer held shows as idle once its end is known: its drop's commit, or the end itself (`ending`).
  */
 const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const doc = live.doc.value
@@ -394,7 +406,8 @@ const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
   const kept = (part: string) => present === undefined || present.has(part)
   const i = s.interaction
-  const gone = (i._tag === "Dragging" && live.held === undefined) || (i._tag === "Hover" && !kept(i.part))
+  const gone = (i._tag === "Dragging" && live.held === undefined && live.ending !== doc.version) ||
+    (i._tag === "Hover" && !kept(i.part))
   return {
     ...s,
     model: doc.model,

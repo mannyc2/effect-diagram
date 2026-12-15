@@ -87,10 +87,10 @@ _Frozen 2026-12-14 as contract C2 (M1): the compiled declarations are
 [`dragTesting.ts`](../../packages/effect-diagram/test/contracts/dragTesting.ts), each changed decision with its why,
 held by [`drag-board.type.test.ts`](../../packages/effect-diagram/test/types/drag-board.type.test.ts). This text was
 edited to match; where they still differ, the contract wins. The decisions that changed this sheet: a drag renders a
-`Scene`; `VaryProblem` and `VarySolver.solve` are plain; `Target` gains `chain`, `hasEnds` and `heldAfter`, while
-`v2/p4-drag`'s `blend` moves to `between`'s `join` and its `move` to core; `custom` picks among child specs (no
-`Match`, no `OperatorContext`); `Preview` gains `shown` and `continuous`; `Session.spec` is an Effect and `rebase`
-answers `Rebased<A>`; `start` and `feel` fail with `never`._
+`Scene`; `VaryProblem` and `VarySolver.solve` are plain; `Target` gains `chain`, `hasEnds` and `heldAfter` (and, in
+M2 for D7, `hasBody`), while `v2/p4-drag`'s `blend` moves to `between`'s `join` and its `move` to core; `custom` picks
+among child specs (no `Match`, no `OperatorContext`); `Preview` gains `shown` and `continuous`; `Session.spec` is an
+Effect and `rebase` answers `Rebased<A>`; `start` and `feel` fail with `never`._
 
 ```ts
 import type * as Transition from "@effect-diagram/morph/Transition"
@@ -164,7 +164,8 @@ export interface Press {
  * from the start (`chainRoundTrip`); `hasEnds`/`heldAfter` let an end drag be read off a render (`reach`, `follow`),
  * `hasEnds` in the state pressed (a key says nothing of ends where a collection holds lines and other parts alike;
  * M2), `heldAfter` from the state its action applies to, its whole patch read (two actions chained too; a repeat line's
- * `#n` counts the lines before it there; M2).
+ * `#n` counts the lines before it there; M2); `hasBody` grabs a line by its body where pressed past both ends' zones,
+ * where it has one (a sequence's message, its place among the steps; D7, M2).
  * No `unchanged` (structural `Equal`), no `blend` (`between`'s `join`), no `move` (core's `Diagram.DragTarget`).
  */
 export interface Target<S, A = S, R = never, E = never> {
@@ -175,6 +176,7 @@ export interface Target<S, A = S, R = never, E = never> {
   readonly labelOf?: ((action: A) => string) | undefined
   readonly chain?: ((before: A, after: A) => A) | undefined
   readonly hasEnds?: ((part: string, state: S) => boolean) | undefined
+  readonly hasBody?: ((part: string, state: S) => boolean) | undefined
   readonly heldAfter?: ((part: string, action: A, grab: Grab, state: S) => string) | undefined
 }
 

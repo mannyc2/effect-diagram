@@ -273,12 +273,19 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
     if (next !== undefined && next !== current) yield* interact(a.shown, { _tag: "Hover", part: next })
   })
 
-/** Space or Enter with nothing in hand: the hovered part picked up at its middle on screen, held by the keys. */
-const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>) =>
+/**
+ * Space or Enter with nothing in hand: the hovered part picked up at its middle on screen, held by the keys; with
+ * Shift, a line at its end `from`, as a press within that end's zone takes it (D7).
+ */
+const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>, shift: boolean) =>
   Effect.gen(function*() {
     const now = yield* SubscriptionRef.get(a.shown.interaction)
-    const at = now._tag === "Hover" ? middle(yield* SubscriptionRef.get(a.shown.scene), now.part) : undefined
-    if (now._tag !== "Hover" || at === undefined) return
+    if (now._tag !== "Hover") return
+    const scene = yield* SubscriptionRef.get(a.shown.scene)
+    const at = shift && a.target.hasEnds?.(now.part, a.state) === true
+      ? Drag.grabPoint(scene, now.part, { _tag: "End", end: "from" })
+      : middle(scene, now.part)
+    if (at === undefined) return
     const t = yield* Clock.currentTimeMillis
     yield* press(a, now.part, Drag.sample(toView(a.view, at), 0, t))
   })
@@ -303,7 +310,9 @@ const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonl
   const h = a.held
   if (isZoomKey(input.key)) return zoom(a, { _tag: "Key", key: input.key })
   if (input.key === "Escape") return h === undefined ? interact(a.shown, IDLE) : end(a, h, "cancel")
-  if (input.key === "Space" || input.key === "Enter") return h === undefined ? pickUp(a) : end(a, h, "drop")
+  if (input.key === "Space" || input.key === "Enter") {
+    return h === undefined ? pickUp(a, input.shift === true) : end(a, h, "drop")
+  }
   const direction = DIRS[input.key]
   // With a drag in hand the arrows move it; Tab, Home and End do nothing.
   if (h !== undefined) return direction === undefined ? Effect.void : nudge(h, direction, input.shift === true)

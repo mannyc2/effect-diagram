@@ -73,7 +73,7 @@ export type Event =
  */
 export type Input = Stage.Input
 
-/** A page's tool (`Stage.Tool`): kept in `Options.tools`, which the stage's lane wires. */
+/** A page's tool (`Stage.Tool`, `ToolState.tool` makes one), as `Options.tools` takes it. */
 export type Tool = Stage.Tool
 
 /** How the camera moves: the zooms the keys step through, its bounds, and what a wheel does (`Stage.CameraOptions`). */
@@ -169,7 +169,11 @@ export interface Options<M, R = never> {
    */
   readonly target?: Diagram.DragTarget<M> | undefined
   readonly bindings?: ReadonlyArray<Binding<M>> | undefined
-  /** A page's tools, kept for the stage's lane to wire. */
+  /**
+   * A page's tools, as a stage takes them: each started once, with the board, and stepped with every input, in the
+   * order given, before the board handles it. One that throws fails that input alone: the board leaves it unhandled,
+   * logs the defect with its cause, and goes on.
+   */
   readonly tools?: ReadonlyArray<Tool> | undefined
   /**
    * How the board's camera answers a wheel, a pinch and the keys `+ = - 0`: as the stage's does, the zoom steps, the

@@ -2,9 +2,10 @@
  * The live board's input, one at a time: a press holds a part, a move past the slop starts its drag (`Drag.start` on
  * the board's target, the session in the scope `Live.drag` holds), each move goes to the session and each preview it
  * makes to the state's `interaction`; a release drops it, landing the choice's patch as one change, and a cancel or
- * Escape lands nothing. With nothing held, the keys walk the parts that move and Space or Enter picks one up; held,
- * the arrows move it (`Session.towards`). A change that lands under a drag in hand rebases it, in turn with the inputs.
- * A wheel, a pinch and the keys `+ = - 0` move the board's camera as they move the stage's (`../stage/camera.ts`).
+ * Escape lands nothing. With nothing held, the keys walk the parts that move and Space or Enter picks one up (with
+ * Shift, a line by its end `from`); held, the arrows move it (`Session.towards`). A change that lands under a drag in
+ * hand rebases it, in turn with the inputs. A wheel, a pinch and the keys `+ = - 0` move the board's camera as they
+ * move the stage's (`../stage/camera.ts`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -12,6 +13,7 @@ import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -162,24 +164,39 @@ const back = <M, E>(live: Live<M, E>, d: Dragging<M>, motion: Transition.Transit
     : home(live, d.mover, d.preview, motion)
 
 /**
- * Ends the drag: a drop lands the choice's patch as one change (through `accept`, made against the version the drag's
- * actions are made on); a cancel, or a drop on nothing or refused, plays back to the board's state.
+ * A drag's end decided: a drop lands the choice's patch as one change (through `accept`, made against the version the
+ * drag's actions are made on); a cancel, or a drop on nothing, lands nothing. Its transitions, and whether it landed.
+ */
+const decided = <M, E>(live: Live<M, E>, h: Held<M>, d: Dragging<M>, how: "drop" | "cancel") =>
+  Effect.gen(function*() {
+    const motion = Drag.transitions(yield* d.session.spec).drop
+    const choice = how === "drop"
+      ? yield* d.session.drop
+      : yield* Effect.as(d.session.cancel, Option.none<Choice>())
+    const plays = d.mover === undefined ? motion : landing(live, d.mover, d.preview, motion)
+    const landed = yield* Option.match(choice, {
+      onNone: () => Effect.succeed(false),
+      onSome: (c) => Effect.map(Effect.exit(land(live, "model", c.patch, "user", plays, h.baseVersion)), Exit.isSuccess)
+    })
+    return [motion, landed] as const
+  })
+
+/**
+ * Ends the drag (`decided`), the state showing it till its end is known (`Live.ending`): a drop that lands shows it
+ * ended in its own commit, at its version; one that lands nothing, or a cancel, as it ends, at the version it began
+ * at. A cancel, or a drop on nothing or refused, plays back to the board's state.
  */
 const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
   Effect.gen(function*() {
     live.held = undefined
     const d = h.phase
     if (d._tag !== "Dragging") return
-    const motion = Drag.transitions(yield* d.session.spec).drop
-    const choice = how === "drop"
-      ? yield* d.session.drop
-      : yield* Effect.as(d.session.cancel, Option.none<Choice>())
-    yield* release(live)
-    const plays = d.mover === undefined ? motion : landing(live, d.mover, d.preview, motion)
-    const landed = yield* Option.match(choice, {
-      onNone: () => Effect.succeed(false),
-      onSome: (c) => Effect.map(Effect.exit(land(live, "model", c.patch, "user", plays, h.baseVersion)), Exit.isSuccess)
+    live.ending = live.doc.value.version
+    const ended = Effect.suspend(() => {
+      live.ending = undefined
+      return release(live)
     })
+    const [motion, landed] = yield* Effect.ensuring(decided(live, h, d, how), ended)
     if (!landed) yield* back(live, d, motion)
   })
 
@@ -208,11 +225,29 @@ const walkParts = <M, E>(live: Live<M, E>, s: State<M>, keyName: Key["key"], shi
   return next !== undefined && next !== selected ? set(live, { selection: [next] }) : Effect.void
 }
 
-/** Space or Enter with nothing held: the selected part picked up at its middle, its drag started at once. */
-const pickUp = <M, E>(live: Live<M, E>, s: State<M>) =>
+/**
+ * Where the keys press a part: at its middle, as a pointer takes a message's body there; with Shift, a line at its end
+ * `from`, as a press within that end's zone takes it (D7). A part with no ends, at its middle either way.
+ */
+const keyedAt = <S>(
+  target: Pick<Drag.Target<S, unknown>, "hasEnds">,
+  state: S,
+  scene: Scene.Scene,
+  part: string,
+  shift: boolean
+): Scene.Point | undefined =>
+  shift && target.hasEnds?.(part, state) === true
+    ? Drag.grabPoint(scene, part, { _tag: "End", end: "from" })
+    : middle(scene, part)
+
+/**
+ * Space or Enter with nothing held: the selected part picked up where the keys press it (`keyedAt`: Shift takes a
+ * line by its end `from`), its drag started at once.
+ */
+const pickUp = <M, E>(live: Live<M, E>, s: State<M>, shift: boolean) =>
   Effect.gen(function*() {
     const part = s.selection[0]
-    const at = part === undefined ? undefined : middle(s.scene, part)
+    const at = part === undefined ? undefined : keyedAt(live.target, s.model, s.scene, part, shift)
     const found = part === undefined || at === undefined ? undefined : pressed(live, s, part, at)
     if (part === undefined || at === undefined || found === undefined) return
     const camera = live.dragCamera(s.camera, s.scene)
@@ -262,7 +297,9 @@ const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
   const h = live.held
   if (isZoomKey(input.key)) return look(live, s, { _tag: "Key", key: input.key })
   if (input.key === "Escape") return h === undefined ? set(live, { selection: [] }) : end(live, h, "cancel")
-  if (input.key === "Space" || input.key === "Enter") return h === undefined ? pickUp(live, s) : end(live, h, "drop")
+  if (input.key === "Space" || input.key === "Enter") {
+    return h === undefined ? pickUp(live, s, input.shift === true) : end(live, h, "drop")
+  }
   // Home, End and Tab do nothing while a part is held.
   return h === undefined ? walkParts(live, s, input.key, input.shift === true) : nudge(h, input)
 }
@@ -386,6 +423,36 @@ export const handle = <M, E>(live: Live<M, E>, input: Message) =>
         return input satisfies never
     }
   })
+
+/**
+ * The board's own handling of a message (`handle`), a defect in it ending that message alone, as a stage's does: the
+ * page's code it runs may throw (a type's or a page's drags, asked for a press's). Logged with its cause, since no
+ * caller waits on an input; the board goes on with the next. An interrupt is the board's scope closing, and goes on.
+ */
+const alone = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
+  Effect.catchCauseIf(
+    handle(live, message),
+    Cause.hasDies,
+    (cause) => Effect.logError("A board's input died as it was handled: the board goes on with the next", cause)
+  )
+
+/**
+ * One message, in order: an input steps every tool (`Options.tools`) with it, in the order given, then the board
+ * handles it (`alone`); a rebase is the board's alone. A tool that throws fails that input alone, as a stage's does:
+ * the board leaves the input unhandled, the tools as they stood, and goes on with the next. No caller waits on an
+ * input (`Board.input` answers once it is offered), so the defect is logged with its cause.
+ */
+export const stepped = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
+  message._tag === "Rebase"
+    ? alone(live, message)
+    : Effect.matchCauseEffect(Effect.sync(() => Array.map(live.tools, (t) => t.step(message))), {
+      onFailure: (cause) => Effect.logError("A board's tool threw: its input is left unhandled", cause),
+      onSuccess: (tools) =>
+        Effect.suspend(() => {
+          live.tools = tools
+          return alone(live, message)
+        })
+    })
 
 /** A press's part: the mark under it, else the nearest whose 24 px press plate holds the point. */
 export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefined => {

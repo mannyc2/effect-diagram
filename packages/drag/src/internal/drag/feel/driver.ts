@@ -23,8 +23,11 @@ export interface Driver {
   readonly reach: <S, A>(spec: Drag.Spec<S, A>, target?: Pick<Drag.Target<S, A>, "keyOf">) => ReadonlyArray<A>
   /** `Drag.mainMarks`: the mark that draws each part, by the part's key. */
   readonly mainMarks: (scene: Scene.Scene) => ReadonlyMap<string, Scene.Mark>
-  /** `Drag.grabOf`: where a press falls on a part, a line's nearer end where the target grabs it by its ends. */
-  readonly grabOf: (scene: Scene.Scene, part: string, at: Scene.Point, ends?: boolean) => Drag.Grab
+  /**
+   * `Drag.grabOf`: where a press falls on a part, a line's nearer end where the target grabs it by its ends, its body
+   * where it has one (`body`) and the press is past both ends' zones.
+   */
+  readonly grabOf: (scene: Scene.Scene, part: string, at: Scene.Point, ends?: boolean, body?: boolean) => Drag.Grab
   /** `Drag.grabPoint`: where a grab sits on a part as a scene draws it; undefined where it draws no such part. */
   readonly grabPoint: (scene: Scene.Scene, part: string, grab: Drag.Grab) => Scene.Point | undefined
   /** The feel the engine drags with (`Drag.Feel` in context). */

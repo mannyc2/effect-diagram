@@ -230,10 +230,17 @@ const putIn = (cx: Context, field: string, to: string | undefined, runs: boolean
   })
 }
 
+/** Whether the part is a line in the model: its element names a part by a reference its collection marks an end. */
+const isLine = (cx: Context): boolean =>
+  Array.some(cx.catalog.refs, (r) =>
+    r.from === cx.part.collection && r.end !== undefined && r.at.length === 1 &&
+    cx.element[r.at[0] ?? ""] !== undefined)
+
 /**
  * Order: an ordered collection puts the part before each sibling, or after the last, with the parts after it that it
  * holds (a sequence's block moves with its steps, which must follow it): before a sibling is where the sibling
- * stands, after the last is past the parts that one holds.
+ * stands, after the last is past the parts that one holds. A slot is guessed across from the sibling it goes by,
+ * but a line's across from itself: its ends keep it there (a sequence's message, between its lifelines; D7).
  */
 export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const siblings = cx.placed
@@ -246,6 +253,7 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
   }
   const along: "x" | "y" = spread("x") >= spread("y") ? "x" : "y"
   const others = Array.filter(siblings, (s) => s.j !== cx.i).sort((a, b) => a.box[along] - b.box[along])
+  const across = cx.home !== undefined && isLine(cx) ? center(cx.home) : undefined
   const out: Array<Spec<M>> = []
   for (let s = 0; s <= others.length; s++) {
     const [after, before] = [others[s - 1], others[s]]
@@ -254,7 +262,7 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
     const at = before !== undefined ? before.j : ref.j + runAt(cx, field, ref.j)
     const to = at > cx.i ? at - n : at
     if (to === cx.i) continue
-    const [pos, c] = [slotPos(after, before, along, 8, 0), center(ref.box)]
+    const [pos, c] = [slotPos(after, before, along, 8, 0), across ?? center(ref.box)]
     const label = `Put ${cx.label} ${slotWhere(cx, after, before)}`
     out.push(
       fixed(

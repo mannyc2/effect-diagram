@@ -12,7 +12,8 @@
  * Keyboard: with nothing held, the arrow keys, Tab/Shift+Tab, Home and End walk the parts that move, in order
  * (nodes and groups before lines), and stop at an end. Space or Enter picks the part up; then the arrows go to the
  * next target in their direction (a `vary` is nudged by its step, five times with Shift), Space drops and Escape
- * cancels.
+ * cancels. A page's tools (`Options.tools`, `ToolState.tool`) hear every input, in order, before the board handles it,
+ * as a stage's do; one that throws fails that input alone, its defect logged.
  *
  * A pointer drag past the 3 px slop starts a `Drag.start` session in a child scope of the board, with the type's
  * drags and the page's `drag` over them. Its frames are the board's while it lasts, a change of state playing from

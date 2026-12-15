@@ -29,6 +29,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import type { Running } from "../stage/stageTypes.ts"
 import type {
   AcceptResult,
   Author,
@@ -227,6 +228,11 @@ export interface Live<M, E> {
   readonly services: Context.Context<Text.TextMetrics>
   /** The inputs and the rebases, read in order by one fiber. */
   readonly mailbox: Queue.Queue<Message>
+  /**
+   * The page's tools as they stand (`Options.tools`): each started once, with the board, and stepped with every input
+   * before the board handles it (`input.ts`'s `stepped`).
+   */
+  tools: ReadonlyArray<Running>
   /** The camera a page moves (`Board.camera`); the state shows it. */
   readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
   /** The scope of the drag in hand, its session in it: a new drag's replaces it, a drag's end closes it. */

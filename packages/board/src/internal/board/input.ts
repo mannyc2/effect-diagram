@@ -402,6 +402,24 @@ export const handle = <M, E>(live: Live<M, E>, input: Message) =>
     }
   })
 
+/**
+ * One message, in order: an input steps every tool (`Options.tools`) with it, in the order given, then the board
+ * handles it (`handle`); a rebase is the board's alone. A tool that throws fails that input alone, as a stage's does:
+ * the board leaves the input unhandled, the tools as they stood, and goes on with the next. No caller waits on an
+ * input (`Board.input` answers once it is offered), so the defect is logged with its cause.
+ */
+export const stepped = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
+  message._tag === "Rebase"
+    ? handle(live, message)
+    : Effect.matchCauseEffect(Effect.sync(() => Array.map(live.tools, (t) => t.step(message))), {
+      onFailure: (cause) => Effect.logError("A board's tool threw: its input is left unhandled", cause),
+      onSuccess: (tools) =>
+        Effect.suspend(() => {
+          live.tools = tools
+          return handle(live, message)
+        })
+    })
+
 /** A press's part: the mark under it, else the nearest whose 24 px press plate holds the point. */
 export const pressedAt = (scene: Scene.Scene, at: Scene.Point): string | undefined => {
   const under = Option.getOrUndefined(Scene.hit(scene, at))?.part

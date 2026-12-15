@@ -245,13 +245,19 @@ const Spot = /*#__PURE__*/ Schema.Struct({ x: Share, y: Share })
 
 const between = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 
-/** A camera input: a wheel (often a whole 500 px, which doubles or halves the zoom), a pinch, or a zoom key. */
+/**
+ * A camera input: a wheel, a pinch, or a zoom key. A wheel is often a whole 500 px, which doubles or halves the zoom,
+ * or one that tells the rules for a wheel with `ctrl` apart: a few px, as Chrome sends a trackpad's pinch (row 14 of
+ * m2's `ui-events.md`: 1.15 to 4.78 px); either side of 13.86 px, where its cap starts to bind; either side of 100 px,
+ * where the cap stops being a notch's and becomes the wheel's own.
+ */
 const Turn = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Wheel", {
     at: Spot,
     deltaX: /*#__PURE__*/ between(-300, 300),
     deltaY: /*#__PURE__*/ Schema.Union([
       /*#__PURE__*/ Schema.Literals([-1000, -500, 500, 1000]),
+      /*#__PURE__*/ Schema.Literals([-4.78, -1.15, 1.15, 4.78, -14, -13, 13, 14, -101, -100, -99, 99, 100, 101]),
       /*#__PURE__*/ between(-800, 800)
     ]),
     ctrl: Schema.Boolean
@@ -298,6 +304,27 @@ const FIRST: Case = {
   ]
 }
 
+/**
+ * Control with the wheel at each edge of its rule, under the default options: a trackpad's pinch's few px, up and down;
+ * either side of 13.86 px, where its cap starts to bind; under and over 100 px, where the cap stops being a notch's;
+ * and a whole 500 px, which doubles the zoom as a plain wheel's does. From zoom 1 to 3.15 and back to 2.71, within the
+ * default bounds, so each wheel's zoom shows.
+ */
+const CONTROL: Case = {
+  steps: "default",
+  bounds: "default",
+  wheel: "default",
+  turns: [
+    { _tag: "Wheel", at: { x: 33, y: 50 }, deltaX: 0, deltaY: -4.78, ctrl: true },
+    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: -13, ctrl: true },
+    { _tag: "Wheel", at: { x: 0, y: 0 }, deltaX: 0, deltaY: -14, ctrl: true },
+    { _tag: "Wheel", at: { x: 100, y: 100 }, deltaX: 0, deltaY: -99, ctrl: true },
+    { _tag: "Wheel", at: { x: 50, y: 50 }, deltaX: 0, deltaY: -500, ctrl: true },
+    { _tag: "Wheel", at: { x: 25, y: 75 }, deltaX: 0, deltaY: 101, ctrl: true },
+    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: 1.15, ctrl: true }
+  ]
+}
+
 const optionsOf = (c: Case): Stage.CameraOptions => ({
   zoomSteps: c.steps === "default" ? undefined : c.steps,
   minZoom: c.bounds === "default" ? undefined : Math.min(c.bounds.a, c.bounds.b),
@@ -320,11 +347,21 @@ type Motion =
   | { readonly _tag: "Still" }
 
 /**
- * How an input moves a view at `zoom` over a room of `size`, as `Stage.camera` says: a wheel zooms by
- * `2 ^ (-deltaY / 500)` about its point (with `ctrl` under "pan" too), pans by its deltas under "pan", and does nothing
- * under "none"; a pinch zooms by its scale about its point; `+` and `=` go to the next step up, `-` down (staying past
- * the last), and `0` to zoom 1, about the room's middle. Every zoom is kept within `minZoom` and `maxZoom`, the steps'
- * ends and 1 unless given.
+ * A wheel's zoom, as `Stage.camera` says: `2 ^ (-deltaY / 500)`; with `ctrl`, `exp(-deltaY / 100)`, a trackpad's
+ * pinch's own scale, its log kept within that of the cap `2 ^ (max(|deltaY|, 100) / 500)` either way.
+ */
+const wheelZoom = (deltaY: number, ctrl: boolean): number => {
+  if (!ctrl) return 2 ** (-deltaY / 500)
+  const most = (Math.LN2 * Math.max(Math.abs(deltaY), 100)) / 500
+  return Math.exp(Number.clamp(-deltaY / 100, { minimum: -most, maximum: most }))
+}
+
+/**
+ * How an input moves a view at `zoom` over a room of `size`, as `Stage.camera` says: a wheel zooms by `wheelZoom`
+ * about its point (with `ctrl` under "pan" too), pans by its deltas under "pan", and does nothing under "none"; a pinch
+ * zooms by its scale about its point; `+` and `=` go to the next step up, `-` down (staying past the last), and `0` to
+ * zoom 1, about the room's middle. Every zoom is kept within `minZoom` and `maxZoom`, the steps' ends and 1 unless
+ * given.
  */
 const motionOf = (input: CameraInput, zoom: number, size: Scene.Size, o: Stage.CameraOptions): Motion => {
   const steps = Array.sort(o.zoomSteps ?? DEFAULT_STEPS, Order.Number)
@@ -336,7 +373,7 @@ const motionOf = (input: CameraInput, zoom: number, size: Scene.Size, o: Stage.C
       if (behavior === "none") return { _tag: "Still" }
       return behavior === "pan" && input.ctrl !== true
         ? { _tag: "Pan", by: { x: -input.deltaX, y: -input.deltaY } }
-        : { _tag: "Zoom", to: kept(zoom * 2 ** (-input.deltaY / 500)), about: input.at }
+        : { _tag: "Zoom", to: kept(zoom * wheelZoom(input.deltaY, input.ctrl === true)), about: input.at }
     }
     case "Pinch":
       return { _tag: "Zoom", to: kept(zoom * input.scale), about: input.at }
@@ -520,7 +557,10 @@ export const unifiedCameraLaw = <R>(hosts: CameraHosts<R>, options?: LawOptions)
     const seen: Seen = { moved: 0, pinned: 0 }
     const law = "unifiedCameraLaw"
     return Effect.map(
-      check(law, Arbitrary.schema(Case), [FIRST], camerasAgree(hosts, seen), { ...options, runs: options?.runs ?? 50 }),
+      check(law, Arbitrary.schema(Case), [FIRST, CONTROL], camerasAgree(hosts, seen), {
+        ...options,
+        runs: options?.runs ?? 50
+      }),
       (result) =>
         !result.ok
           ? result

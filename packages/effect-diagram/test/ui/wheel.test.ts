@@ -14,7 +14,8 @@
  * by hand as in `../board/camera.test.ts`: the board's camera centres the scene on screen, `w × h`; its `(x, y)` is the
  * scene point at the middle `m = (w / 2, h / 2)` and home is `m` at zoom 1, which shows each scene point at its own
  * px. A zoom to `z'` about the view point `a` keeps the scene point `s` under `a`: `(x', y') = s - (a - m) / z'`; a pan
- * by the view deltas `d` moves the camera by `d / z`; a wheel's zoom is `2 ^ (-deltaY / 500)`.
+ * by the view deltas `d` moves the camera by `d / z`; a wheel's zoom is `2 ^ (-deltaY / 500)`, with Control or Command
+ * too for a wheel of 100 px or more, as each here is (a trackpad's pinch, a few px a wheel: `./trackpad.test.ts`).
  *
  * Each check is also run on a planted mutant, which it must reject: the view as it was before it read the board's
  * `wheelBehavior` (`ViewAdapter.wheelBehavior`), every plain wheel the page's; and, for a board given none, a view that

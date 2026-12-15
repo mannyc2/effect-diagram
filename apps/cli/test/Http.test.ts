@@ -1,0 +1,179 @@
+/**
+ * The bin's pictures by address (spec 07 §2.2, item 2): a config's `Assets.layerHttp` fetches over the host's client
+ * (`Http.layerPinned`), here over a resolver and a transport of the test's own, which never reach the network. The
+ * client resolves each name itself and checks every address it gets: a name that resolves to one that is not public
+ * is refused before the transport is asked, and one that resolves to public addresses is pinned, the request sent to
+ * the first of them under the name's `Host` header and SNI.
+ */
+import * as Assets from "@effect-diagram/render/Assets"
+import { describe, expect, it } from "@effect/vitest"
+import * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
+import * as Base64 from "effect/encoding/Base64"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import * as Headers from "effect/http/Headers"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpClientResponse from "effect/http/HttpClientResponse"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import * as Schedule from "effect/Schedule"
+import * as Http from "../src/http.ts"
+
+/** A 1×1 PNG, its bytes in an `ArrayBuffer` of their own, as a `Response` takes them: the transport's every answer. */
+const DOT = Uint8Array.from(Result.getOrThrow(
+  Base64.decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=")
+))
+
+/** A request the transport was asked to send: where to, its `Host`, and the fetch options it ran under. */
+interface Sent {
+  readonly href: string
+  readonly host: string | undefined
+  /** Bun's `tls.serverName`: the name sent in SNI, and the one the certificate is checked against. */
+  readonly serverName: string | undefined
+  readonly redirect: string | undefined
+}
+
+/**
+ * A resolver that answers each name as `table` does (a name it lacks resolves to no address), and a transport that
+ * answers every request with a 1×1 PNG: each keeps what it was asked.
+ */
+const fakes = (table: Readonly<Record<string, ReadonlyArray<string>>>) => {
+  const sent: Array<Sent> = []
+  const looked: Array<string> = []
+  const transport = HttpClient.make((request, url, _signal, fiber) =>
+    Effect.sync(() => {
+      const init: BunFetchRequestInit = Option.getOrElse(
+        Context.getOption(fiber.context, FetchHttpClient.RequestInit),
+        () => ({})
+      )
+      sent.push({
+        href: url.href,
+        host: Option.getOrUndefined(Headers.get(request.headers, "host")),
+        serverName: init.tls?.serverName,
+        redirect: init.redirect
+      })
+      return HttpClientResponse.fromWeb(request, new Response(DOT, { headers: { "content-type": "image/png" } }))
+    })
+  )
+  const resolve = (hostname: string) =>
+    Effect.sync(() => {
+      looked.push(hostname)
+      return table[hostname] ?? []
+    })
+  return { sent, looked, transport, resolve }
+}
+
+/**
+ * What `Assets.layerHttp` makes of `href` over the host's client, names resolved by `table`, and the library's
+ * `resolveHost` when given: its media type or why it was refused, what was sent, and the names the host looked up.
+ */
+const through = (
+  href: string,
+  table: Readonly<Record<string, ReadonlyArray<string>>>,
+  resolveHost?: (hostname: string) => Effect.Effect<ReadonlyArray<string>>
+) => {
+  const { sent, looked, transport, resolve } = fakes(table)
+  const client = Layer.merge(Layer.succeed(HttpClient.HttpClient, transport), Layer.succeed(Http.Resolver, resolve))
+  return Effect.gen(function*() {
+    const assets = yield* Assets.Assets
+    const outcome = yield* Effect.match(assets.resolve(href), {
+      onFailure: (e) => `refused: ${e.reason}`,
+      onSuccess: (r) => r.mime
+    })
+    return { outcome, sent, looked }
+  }).pipe(
+    Effect.provide(
+      Assets.layerHttp({ allow: () => true, retry: Schedule.recurs(0), resolveHost }).pipe(
+        Layer.provide(Http.layerPinned),
+        Layer.provide(client)
+      )
+    )
+  )
+}
+
+/** `layerHttp`'s words for a request to `https://<host>/a.png` the host's client refused, and why. */
+const refusal = (host: string, why: string) =>
+  `refused: it did not load: Transport: ${host} ${why} (GET https://${host}/a.png)`
+
+describe("the host's client", () => {
+  it.effect("refuses a name that resolves to loopback or link-local, every address checked, before sending", () =>
+    Effect.gen(function*() {
+      const table = {
+        "loop.test": ["127.0.0.1"],
+        "metadata.test": ["169.254.169.254"],
+        // A public address listed first lets no private one through.
+        "mixed.test": ["93.184.216.34", "10.0.0.1"],
+        "six.test": ["2606:2800:220:1:248:1893:25c8:1946", "::1"]
+      }
+      const refused = yield* Effect.forEach(
+        ["loop.test", "metadata.test", "mixed.test", "six.test", "nowhere.test"],
+        (host) => Effect.map(through(`https://${host}/a.png`, table), (r) => [r.outcome, r.sent.length]),
+        { concurrency: 1 }
+      )
+      expect(refused).toEqual([
+        [refusal("loop.test", "resolves to 127.0.0.1, which is not a public address"), 0],
+        [refusal("metadata.test", "resolves to 169.254.169.254, which is not a public address"), 0],
+        [refusal("mixed.test", "resolves to 10.0.0.1, which is not a public address"), 0],
+        [refusal("six.test", "resolves to ::1, which is not a public address"), 0],
+        [refusal("nowhere.test", "resolves to no address"), 0]
+      ])
+      // Asked for directly, not through the library, an address written as an IP is checked as itself.
+      const { transport, resolve, sent } = fakes({})
+      const direct = yield* Effect.flip(
+        Http.pinned(transport, resolve).execute(HttpClientRequest.get("http://169.254.169.254/latest/meta-data"))
+      )
+      expect([direct.message, sent]).toEqual([
+        "Transport: 169.254.169.254 is not a public address (GET http://169.254.169.254/latest/meta-data)",
+        []
+      ])
+    }))
+
+  it.effect("pins a name that resolves to public addresses: sent to the first, under the name's Host and SNI", () =>
+    Effect.gen(function*() {
+      const table = {
+        "cdn.test": ["93.184.216.34", "93.184.216.35"],
+        "six.test": ["2606:2800:220:1:248:1893:25c8:1946"],
+        "plain.test": ["93.184.216.36"]
+      }
+      const tls = yield* through("https://cdn.test:8443/a.png?size=2", table)
+      expect([tls.outcome, tls.sent, tls.looked]).toEqual([
+        "image/png",
+        [{
+          href: "https://93.184.216.34:8443/a.png?size=2",
+          host: "cdn.test:8443",
+          serverName: "cdn.test",
+          redirect: "manual"
+        }],
+        ["cdn.test"]
+      ])
+      expect((yield* through("https://six.test/a.png", table)).sent).toEqual([
+        {
+          href: "https://[2606:2800:220:1:248:1893:25c8:1946]/a.png",
+          host: "six.test",
+          serverName: "six.test",
+          redirect: "manual"
+        }
+      ])
+      // Plain HTTP has no TLS to name.
+      expect((yield* through("http://plain.test/a.png", table)).sent).toEqual([
+        { href: "http://93.184.216.36/a.png", host: "plain.test", serverName: undefined, redirect: "manual" }
+      ])
+    }))
+
+  it.effect("connects to the addresses the library checked, when its resolveHost gave them, and looks up none", () =>
+    Effect.gen(function*() {
+      // The host's resolver would answer otherwise: it is not asked.
+      const handed = yield* through(
+        "https://cdn.test/a.png",
+        { "cdn.test": ["127.0.0.1"] },
+        () => Effect.succeed(["93.184.216.37"])
+      )
+      expect([handed.outcome, handed.sent, handed.looked]).toEqual([
+        "image/png",
+        [{ href: "https://93.184.216.37/a.png", host: "cdn.test", serverName: "cdn.test", redirect: "manual" }],
+        []
+      ])
+    }))
+})

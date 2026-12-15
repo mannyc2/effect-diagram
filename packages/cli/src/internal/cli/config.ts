@@ -201,10 +201,13 @@ const load = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
 
 /**
  * The config's layer: the file `--config` names, else `./effect-diagram.config.ts` when it exists, else nothing. What
- * it builds is provided over the host's services, to every subcommand, with `Loaded`.
+ * it builds is provided over the host's services, to every subcommand, with `Loaded`. A `Loaded` in context already is
+ * a config its host keeps built (the bin's `--watch`): it stands, and nothing is loaded again.
  */
 export const layer = (given: Option.Option<string>): Layer.Layer<Loaded, ConfigFileError, CliRequirements> =>
   Layer.unwrap(Effect.gen(function*() {
+    const kept = yield* Effect.serviceOption(Loaded)
+    if (Option.isSome(kept)) return Layer.succeed(Loaded, kept.value)
     if (Option.isSome(given)) return yield* load(given.value)
     const fs = yield* FileSystem.FileSystem
     const there = yield* Effect.mapError(

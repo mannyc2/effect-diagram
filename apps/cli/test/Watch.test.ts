@@ -1,0 +1,168 @@
+/**
+ * `--watch` (spec 07 §2.4). `Watch.loop` runs a command on a build of its layers kept in a `LayerRef`, read afresh
+ * by each run, and releases the build before as it makes the next. The bin, watching in a folder of the test's own,
+ * draws again when its config file changes, on the rasterizer the new file builds, once the old one is released: the
+ * config's rasterizer says on stderr when it is built and released, and draws every PNG as its version's bytes.
+ */
+import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpawner"
+import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
+import * as BunPath from "@effect/platform-bun/BunPath"
+import { describe, expect, it } from "@effect/vitest"
+import * as Array from "effect/Array"
+import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
+import * as FileSystem from "effect/FileSystem"
+import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Queue from "effect/Queue"
+import * as Ref from "effect/Ref"
+import * as Schedule from "effect/Schedule"
+import * as Stream from "effect/Stream"
+import * as String from "effect/String"
+import * as Host from "../src/host.ts"
+import * as Watch from "../src/watch.ts"
+
+/** Which build of its layer a run reads: the n-th. */
+class Build extends Context.Service<Build, number>()("test/Build") {}
+
+describe("Watch.loop", () => {
+  it.effect("runs on each build in turn, the build before released as the next is made, the last as it stops", () =>
+    Effect.gen(function*() {
+      const said = yield* Ref.make<ReadonlyArray<string>>([])
+      const say = (line: string) => Ref.update(said, Array.append(line))
+      const builds = yield* Ref.make(0)
+      const layer = Layer.effect(
+        Build,
+        Effect.acquireRelease(
+          Effect.tap(Ref.updateAndGet(builds, Number.increment), (n) => say(`built ${n}`)),
+          (n) => say(`released ${n}`)
+        )
+      )
+      const [changes, ran] = [yield* Queue.unbounded<void>(), yield* Queue.unbounded<void>()]
+      const run = Effect.gen(function*() {
+        yield* say(`ran on ${yield* Build}`)
+        yield* Queue.offer(ran, undefined)
+      })
+      const loop = yield* Effect.forkChild(Watch.loop(run, layer, Stream.fromQueue(changes), () => Effect.void))
+      const change = Effect.andThen(Queue.offer(changes, undefined), Queue.take(ran))
+      yield* change
+      // The run has ended, and let go of its build, which stands until the next change.
+      yield* Effect.repeat(Effect.yieldNow, { times: 100 })
+      expect(yield* Ref.get(said)).toEqual(["built 1", "ran on 1"])
+      yield* change
+      yield* Fiber.interrupt(loop)
+      expect(yield* Ref.get(said)).toEqual([
+        "built 1",
+        "ran on 1",
+        "released 1",
+        "built 2",
+        "ran on 2",
+        "released 2"
+      ])
+    }))
+})
+
+/** Bun's processes, and the files and paths they need. */
+const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))
+
+/** What a stream of bytes has said, read as it comes: `now`, so far, and `whole`, once it has ended. */
+const reading = (bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>) =>
+  Effect.gen(function*() {
+    const text = yield* Ref.make("")
+    const reader = yield* Effect.forkScoped(
+      Stream.runForEach(Stream.decodeText(bytes), (chunk) => Ref.update(text, (all) => all + chunk))
+    )
+    return { now: Ref.get(text), whole: Effect.andThen(Fiber.join(reader), Ref.get(text)) }
+  })
+
+/** The bin on Bun, in `cwd`, killed as the scope closes: what it says on stdout and stderr, and how to stop it. */
+const binIn = (cwd: string, ...argv: ReadonlyArray<string>) =>
+  Effect.gen(function*() {
+    const [spawner, path] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* Path.Path]
+    const bin = path.join(import.meta.dirname, "../bin/effect-diagram.ts")
+    const child = yield* spawner.spawn(
+      ChildProcess.make("bun", ["--conditions=@effect-diagram/source", bin, ...argv], { cwd, stdin: "ignore" })
+    )
+    const [stdout, stderr] = [yield* reading(child.stdout), yield* reading(child.stderr)]
+    return { stdout, stderr, stop: child.kill({ forceKillAfter: Duration.seconds(5) }) }
+  })
+
+/** `read` every 50 ms until what it gives passes `done`, for 30 s at most. */
+const until = <A, E, R>(read: Effect.Effect<A, E, R>, done: (a: A) => boolean) =>
+  read.pipe(
+    Effect.repeat({ until: done, schedule: Schedule.spaced(Duration.millis(50)) }),
+    Effect.timeout(Duration.seconds(30))
+  )
+
+/** A config whose rasterizer says on stderr when it is built and released, and draws every PNG as `version`'s bytes. */
+const configOf = (version: string) =>
+  `import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Png from "effect-diagram/Png"
+
+const say = (line: string) => Effect.sync(() => process.stderr.write(line + "\\n"))
+const drawn = Png.Rasterizer.of({ rasterize: () => Effect.succeed(new TextEncoder().encode("${version}")) })
+
+export default {
+  rasterizer: Layer.effect(
+    Png.Rasterizer,
+    Effect.acquireRelease(Effect.as(say("built ${version}"), drawn), () => say("released ${version}"))
+  )
+}
+`
+
+describe("--watch", () => {
+  it.live(
+    "draws again when the config changes, on what the new config builds, once the old build is released",
+    () =>
+      Effect.gen(function*() {
+        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "watch-" })
+        const at = (name: string) => path.join(dir, name)
+        // The config imports effect and effect-diagram as a project's own would: from its folder's node_modules.
+        yield* fs.symlink(path.join(import.meta.dirname, "../../../node_modules"), at("node_modules"))
+        yield* fs.writeFileString(at("flow.mmd"), "flowchart LR\n  a --> b\n")
+        yield* fs.writeFileString(at("effect-diagram.config.ts"), configOf("v1"))
+        const bin = yield* binIn(dir, "draw", "flow.mmd", "--png", "out.png", "--watch")
+        // What it has drawn, how many answers it has printed, and what it has said on stderr.
+        const seen = Effect.all([
+          Effect.orElseSucceed(fs.readFileString(at("out.png")), () => ""),
+          Effect.map(bin.stdout.now, (out) => String.split(out, `"wrote"`).length - 1),
+          bin.stderr.now
+        ], { concurrency: 1 })
+        // The first run's build is kept once the run ends: built, and not released.
+        expect(
+          yield* until(seen, ([png, answers, said]) => png === "v1" && answers >= 1 && String.includes("v1\n")(said))
+        ).toEqual(["v1", 1, "built v1\n"])
+        yield* fs.writeFileString(at("effect-diagram.config.ts"), configOf("v2"))
+        expect(
+          yield* until(seen, ([png, answers, said]) => png === "v2" && answers >= 2 && String.includes("v2\n")(said))
+        ).toEqual(["v2", 2, "built v1\nreleased v1\nbuilt v2\n"])
+        // Stopped, it releases the build it kept.
+        yield* bin.stop
+        expect(yield* bin.stderr.whole).toBe("built v1\nreleased v1\nbuilt v2\nreleased v2\n")
+      }).pipe(Effect.scoped, Effect.provide(platform)),
+    90_000
+  )
+})
+
+describe("host", () => {
+  it("takes --watch out of the arguments, before any --, and finds the config file to watch", () => {
+    expect(Host.watch(["draw", "a.mmd", "--watch"])).toEqual({ args: ["draw", "a.mmd"], watch: true })
+    expect(Host.watch(["check", "--", "--watch"])).toEqual({ args: ["check", "--", "--watch"], watch: false })
+    expect(Host.configFile(["draw", "a.mmd", "--config", "brand.ts"])).toEqual(Option.some("brand.ts"))
+    expect(Host.configFile(["--config=brand.ts", "draw", "a.mmd"])).toEqual(Option.some("brand.ts"))
+    expect(Host.configFile(["draw", "a.mmd"])).toEqual(Option.none())
+    // After a --, or with no file before one, --config names none.
+    expect(Host.configFile(["check", "--", "--config", "brand.ts"])).toEqual(Option.none())
+    expect(Host.configFile(["check", "--config", "--", "brand.ts"])).toEqual(Option.none())
+    expect(Host.configFile(["check", "a.mmd", "--config"])).toEqual(Option.none())
+  })
+})

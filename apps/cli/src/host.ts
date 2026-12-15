@@ -5,11 +5,16 @@
  *
  * Of the command's optional capabilities (`Cli.capabilities`, which `effect-diagram doctor` says), it promises `png`:
  * the rasterizer, which reads `@resvg/resvg-wasm`, an optional peer dependency, on the first PNG. It holds no assets and
- * no faces beyond the default face, which a config file adds, and finds ffmpeg where PATH has it.
+ * no faces beyond the default face, which a config file adds, and finds ffmpeg where PATH has it. A config's pictures
+ * by address go over the host's own client (`./http.ts`), each request pinned to an address resolved and checked here.
  *
  * The host's own knobs (`knobs`) are read through `effect/Config` from the `ConfigProvider` in context, the environment
  * by default, and never from `process.env`: the library under `packages/` reads no environment at all, and a flag or a
  * file sets every option of the command itself.
+ *
+ * Under `--watch` (`watching`), the command runs again whenever its config file changes: the command's services and
+ * the config's layers over them, the rasterizer among them, are kept in a `LayerRef` (`./watch.ts`) and built afresh
+ * after each change, the config imported anew.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Cli from "@effect-diagram/cli/Cli"
@@ -20,54 +25,101 @@ import * as Types from "@effect-diagram/types/Types"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as CliError from "effect/cli/CliError"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as DevTools from "effect/devtools/DevTools"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import type * as LogLevel from "effect/LogLevel"
 import * as Otlp from "effect/observability/Otlp"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as References from "effect/References"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
+import * as Http from "./http.ts"
 import { layerFfmpeg, layerFfmpegFirst } from "./video.ts"
+import * as Watch from "./watch.ts"
 
-/** What the host runs on, with the rasterizer and the video encoder it was given. */
-const layerOf = (
+/** What the command runs on, given by the host: the verbs' services, a rasterizer, a video encoder, a web client. */
+type Services = Cli.CliRequirements | Png.Rasterizer | Video.Encoder | HttpClient.HttpClient
+
+/** The command's services on Bun's platform, with the rasterizer, the video encoder and the import given. */
+const servicesOf = (
   rasterizer: Layer.Layer<Png.Rasterizer, Png.PngError, BunServices.BunServices>,
-  encoder: Layer.Layer<Video.Encoder, never, BunServices.BunServices>
-): Layer.Layer<Cli.CliRequirements | Png.Rasterizer | Video.Encoder | BunServices.BunServices, Png.PngError> =>
+  encoder: Layer.Layer<Video.Encoder, never, BunServices.BunServices>,
+  importer: Layer.Layer<Cli.ConfigImport>
+) =>
   Layer.mergeAll(
     Agent.refs(),
     Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
     rasterizer,
     encoder,
     Types.layer,
-    Layer.succeed(Cli.ConfigImport, (url: string) => import(url)),
-    Layer.succeed(Logger.LogToStderr, true),
+    importer,
+    Http.layer,
     Cli.layerOutput
-  ).pipe(Layer.provideMerge(BunServices.layer))
+  )
+
+/** Bun's platform, with every log line on stderr. */
+const platform: Layer.Layer<BunServices.BunServices> = /*#__PURE__*/ Layer.merge(
+  BunServices.layer,
+  /*#__PURE__*/ Layer.succeed(Logger.LogToStderr, true)
+)
+
+/** Modules imported by Bun, each once. */
+const layerImport: Layer.Layer<Cli.ConfigImport> = /*#__PURE__*/ Layer.succeed(
+  Cli.ConfigImport,
+  (url: string) => import(url)
+)
 
 /**
- * What the command runs on: the verbs' services, a rasterizer, a video encoder (ffmpeg on PATH, `layerFfmpeg`), the
- * platform's, the import, the output, and logs on stderr.
+ * Modules imported afresh on each build of the layer, as `--watch` needs: Bun keeps a module once imported, by its
+ * path, and reads no query on a file URL, so each build asks for the file's path with a query of its own, which Bun
+ * takes for another module. A module the config imports in turn is the one imported first.
  */
-export const layer: Layer.Layer<
-  Cli.CliRequirements | Png.Rasterizer | Video.Encoder | BunServices.BunServices,
-  Png.PngError
-> = /*#__PURE__*/ layerOf(Png.layerWasm, layerFfmpeg)
+const layerImportFresh = (): Layer.Layer<Cli.ConfigImport> => {
+  let builds = 0
+  return Layer.sync(Cli.ConfigImport, () => {
+    builds += 1
+    const query = `?build=${builds}`
+    return (url: string) => import(`${Bun.fileURLToPath(url)}${query}`)
+  })
+}
+
+/** What the host runs on, with the rasterizer and the video encoder it was given. */
+const layerOf = (
+  rasterizer: Layer.Layer<Png.Rasterizer, Png.PngError, BunServices.BunServices>,
+  encoder: Layer.Layer<Video.Encoder, never, BunServices.BunServices>
+): Layer.Layer<Services | BunServices.BunServices, Png.PngError> =>
+  Layer.provideMerge(servicesOf(rasterizer, encoder, layerImport), platform)
 
 /**
- * What `runMain` reports on its own, logged where this host logs: a failure nothing said yet (a defect), on stderr.
- * The bin runs `runMain` with its reporting off, since it logs outside the host's services, on stdout.
+ * What the command runs on: the verbs' services, a rasterizer, a video encoder (ffmpeg on PATH, `layerFfmpeg`), a web
+ * client that pins each request (`Http.layer`), the platform's, the import, the output, and logs on stderr.
  */
-export const logUnreported = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
-  Cause.hasInterruptsOnly(cause) || !Runtime.getErrorReported(Cause.squash(cause))
-    ? Effect.void
-    : Effect.logError(cause)
+export const layer: Layer.Layer<Services | BunServices.BunServices, Png.PngError> = /*#__PURE__*/ layerOf(
+  Png.layerWasm,
+  layerFfmpeg
+)
+
+/**
+ * What `runMain` reports on its own, said where this host speaks: a failure nothing said yet, in one line on stderr
+ * when it carries the command's words (`CliError.userMessage`: a config that fails to build under `--watch`), else (a
+ * defect) logged on stderr. The bin runs `runMain` with its reporting off, since it logs outside the host's services,
+ * on stdout.
+ */
+export const logUnreported = (cause: Cause.Cause<unknown>): Effect.Effect<void> => {
+  if (Cause.hasInterruptsOnly(cause)) return Effect.void
+  const failure = Cause.squash(cause)
+  if (!Runtime.getErrorReported(failure)) return Effect.void
+  const said = Predicate.isObject(failure) ? CliError.getUserMessage(failure) : undefined
+  return said === undefined ? Effect.logError(cause) : Console.error(`effect-diagram: ${said}`)
+}
 
 /** `--<name>[=value]` taken out of the arguments, when it comes before any `--`: the arguments left, and its value. */
 const takeFlag = (name: string) =>
@@ -108,6 +160,28 @@ export const otlp = (argv: ReadonlyArray<string>): {
 } => {
   const { args, value } = takeFlag("otlp")(argv)
   return { args, otlp: value }
+}
+
+/** `--watch` taken out of the arguments, before any `--`: the arguments left, and whether it was there. */
+export const watch = (argv: ReadonlyArray<string>): {
+  readonly args: ReadonlyArray<string>
+  readonly watch: boolean
+} => {
+  const { args, value } = takeFlag("watch")(argv)
+  return { args, watch: Option.isSome(value) }
+}
+
+/** The file `--config` names, as `--config <file>` or `--config=<file>` before any `--`; none when it names none. */
+export const configFile = (argv: ReadonlyArray<string>): Option.Option<string> => {
+  const head = Option.getOrElse(Array.findFirstIndex(argv, (arg) => arg === "--"), () => argv.length)
+  const at = Array.findFirstIndex(
+    argv,
+    (arg, i) => i < head && (arg === "--config" || String.startsWith("--config=")(arg))
+  )
+  return Option.flatMap(at, (i) =>
+    argv[i] === "--config"
+      ? Option.filter(Option.fromUndefinedOr(argv[i + 1]), () => i + 1 < head)
+      : Option.some(String.slice(argv[i] ?? "", "--config=".length)))
 }
 
 /** Where an OpenTelemetry collector listens for OTLP over HTTP by default. */
@@ -163,6 +237,40 @@ export const layerOtlp = (url: string): Layer.Layer<never> =>
     Layer.provide(FetchHttpClient.layer)
   )
 
+/** The knobs, a malformed one said on stderr in one line. */
+const readKnobs = /*#__PURE__*/ Effect.tapError(
+  knobs,
+  (error) => Console.error(`effect-diagram: ${String.replace(error.message, /\s*\n\s*/g, " ")}`)
+)
+
+/** The rasterizer the knobs ask for: on `EFFECT_DIAGRAM_WORKERS` workers when set above 0, else in place. */
+const rasterizerOf = (read: Knobs) =>
+  Option.match(Option.filter(read.workers, (n) => n > 0), {
+    onNone: () => Png.layerWasm,
+    onSome: (size) => Png.layerWasmPool({ size })
+  })
+
+/** The encoder the knobs ask for: the ffmpeg `EFFECT_DIAGRAM_FFMPEG` names tried before PATH's. */
+const encoderOf = (read: Knobs) =>
+  Option.match(read.ffmpeg, { onNone: () => layerFfmpeg, onSome: (path) => layerFfmpegFirst([path, "ffmpeg"]) })
+
+/** `base`, with DevTools, OTLP and the least level logged, where the flags or the knobs ask for them. */
+const withExtras = <A, E>(
+  base: Layer.Layer<A, E>,
+  read: Knobs,
+  flag: Option.Option<string | undefined>,
+  otlpFlag: Option.Option<string | undefined>
+): Layer.Layer<A, E> =>
+  Array.reduce(
+    [
+      ...Option.toArray(Option.map(devtoolsUrl(flag, read), (url) => DevTools.layer(url))),
+      ...Option.toArray(Option.map(otlpUrl(otlpFlag, read), layerOtlp)),
+      ...Option.toArray(Option.map(read.logLevel, (level) => Layer.succeed(References.MinimumLogLevel, level)))
+    ],
+    base,
+    (all, extra) => Layer.merge(all, extra)
+  )
+
 /**
  * What the bin runs on: the host's services, with PNG frames on `EFFECT_DIAGRAM_WORKERS` workers when set, the
  * ffmpeg `EFFECT_DIAGRAM_FFMPEG` names tried before PATH's, DevTools when the flag or `EFFECT_DIAGRAM_DEVTOOLS` asks,
@@ -173,33 +281,34 @@ export const layerOtlp = (url: string): Layer.Layer<never> =>
 export const layerWith = (
   flag: Option.Option<string | undefined>,
   otlpFlag: Option.Option<string | undefined> = Option.none()
-): Layer.Layer<
-  Cli.CliRequirements | Png.Rasterizer | Video.Encoder | BunServices.BunServices,
-  Png.PngError | Config.ConfigError
-> =>
+): Layer.Layer<Services | BunServices.BunServices, Png.PngError | Config.ConfigError> =>
   Layer.unwrap(
-    Effect.map(
-      Effect.tapError(knobs, (error) =>
-        Console.error(`effect-diagram: ${String.replace(error.message, /\s*\n\s*/g, " ")}`)),
-      (read) => {
-        const rasterizer = Option.match(
-          Option.filter(read.workers, (n) =>
-            n > 0),
-          {
-            onNone: () => Png.layerWasm,
-            onSome: (size) => Png.layerWasmPool({ size })
-          }
-        )
-        const encoder = Option.match(read.ffmpeg, {
-          onNone: () => layerFfmpeg,
-          onSome: (path) => layerFfmpegFirst([path, "ffmpeg"])
-        })
-        const extras = [
-          ...Option.toArray(Option.map(devtoolsUrl(flag, read), (url) => DevTools.layer(url))),
-          ...Option.toArray(Option.map(otlpUrl(otlpFlag, read), layerOtlp)),
-          ...Option.toArray(Option.map(read.logLevel, (level) => Layer.succeed(References.MinimumLogLevel, level)))
-        ]
-        return Array.reduce(extras, layerOf(rasterizer, encoder), (all, extra) => Layer.merge(all, extra))
-      }
-    )
+    Effect.map(readKnobs, (read) => withExtras(layerOf(rasterizerOf(read), encoderOf(read)), read, flag, otlpFlag))
   )
+
+/**
+ * What `watching` runs on, built once for the whole watch: Bun's platform, logs on stderr, and DevTools, OTLP and the
+ * least level logged as `layerWith` reads them from the flags and the knobs.
+ */
+export const layerWatching = (
+  flag: Option.Option<string | undefined>,
+  otlpFlag: Option.Option<string | undefined>
+): Layer.Layer<BunServices.BunServices, Config.ConfigError> =>
+  Layer.unwrap(Effect.map(readKnobs, (read) => withExtras(platform, read, flag, otlpFlag)))
+
+/**
+ * `run` under `--watch`: run once, then again whenever the config file changes (`given`, else
+ * `./effect-diagram.config.ts`). The command's services, by the knobs, and the config file's layers over them are kept
+ * in a `LayerRef` (`Watch.loop`): built once for the runs between two changes, built afresh after each, the config
+ * imported anew, and the build before released. A failure is said as `logUnreported` says it, and the watch goes on.
+ */
+export const watching = <E, R>(run: Effect.Effect<void, E, R>, given: Option.Option<string>) =>
+  Effect.gen(function*() {
+    const read = yield* knobs
+    const kept = Layer.provideMerge(
+      Cli.layerConfig(given),
+      servicesOf(rasterizerOf(read), encoderOf(read), layerImportFresh())
+    )
+    const file = Option.getOrElse(given, () => "effect-diagram.config.ts")
+    return yield* Watch.loop(run, kept, Watch.runs(file), logUnreported)
+  })

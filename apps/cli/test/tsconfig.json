@@ -1,6 +1,7 @@
 {
-  // The bin's tests: they run it on Bun from its TypeScript, with the source condition.
+  // The bin's tests: they run it on Bun from its TypeScript, with the source condition, and import its host, which is
+  // Bun's code (typed as the bin is, though vitest runs the tests themselves under Node).
   "extends": "../../../tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
+  "compilerOptions": { "types": ["bun"] },
   "include": ["."]
 }

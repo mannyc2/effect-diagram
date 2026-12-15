@@ -23,7 +23,11 @@
  *   the first finger's, so the first pinch zooms about (332, 100.875), on Parse the grammar, and the board hovers it
  *   from then on; the pinches' product, 1.5, is its zoom. Its bus is told Write the docs, then Parse the grammar.
  *
- * Shown failing on the board before, whose hover stayed on the part the mouse last moved over.
+ * Shown failing on the board before, whose hover stayed on the part the mouse last moved over, and on mutants planted
+ * in `input.ts` and `live.ts` for the check (not kept): the hover read through the camera before it moved, the wheel's
+ * check fails; a pinch that moves no hover, the pinch's; the camera moved before the state that shows the hover, or
+ * outside the state's lock, the wheel's, a state showing the board moved and the hover left behind; the hover never
+ * let go to none as the camera moves, the wheel's; its change not told, both.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"

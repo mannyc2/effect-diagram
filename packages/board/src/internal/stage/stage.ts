@@ -369,7 +369,8 @@ const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effec
 
 /**
  * The camera after a camera input, a new zoom said in whole percent; with a drag in hand the camera holds still (the
- * drag keeps its press's camera).
+ * drag keeps its press's camera). A wheel's or a pinch's point stays where it is on the screen as the scene moves under
+ * it, so the hover is the part now under it.
  */
 const zoom = <S, A, R, E>(a: Actor<S, A, R, E>, input: CameraInput): Effect.Effect<void> => {
   if (a.held !== undefined) return Effect.void
@@ -377,10 +378,11 @@ const zoom = <S, A, R, E>(a: Actor<S, A, R, E>, input: CameraInput): Effect.Effe
   if (next === a.view) return Effect.void
   const [was, now] = [percentOf(a.view.zoom), percentOf(next.zoom)]
   a.view = next
-  return Effect.andThen(
-    SubscriptionRef.set(a.shown.camera, next),
-    now === was ? Effect.void : say(a, zoomed(now), "zoom")
-  )
+  return Effect.gen(function*() {
+    yield* SubscriptionRef.set(a.shown.camera, next)
+    if (input._tag !== "Key") yield* hover(a, input.at)
+    if (now !== was) yield* say(a, zoomed(now), "zoom")
+  })
 }
 
 const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonly _tag: "Key" }>) => {

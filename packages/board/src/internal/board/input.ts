@@ -12,6 +12,7 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Transition from "@effect-diagram/morph/Transition"
+import type * as Camera from "@effect-diagram/scene/Camera"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -352,6 +353,9 @@ const nudge = <M>(h: Held<M>, input: Key) =>
 /**
  * A camera input: the board's camera moved as the stage's is (`cameraAfter`), read with its point at the view's
  * `(0, 0)` and centred again, then shown. With a part in hand the camera holds still: the drag keeps its press's camera.
+ * A wheel's or a pinch's point stays where it is on the screen as the board moves under it, so the hover is the part
+ * now under it, shown in the state that shows the camera: the wheel carries its point, and the browser's `pointerover`,
+ * which the gesture mount does not hear, plays no part.
  */
 const look = <M, E>(live: Live<M, E>, s: State<M>, input: CameraInput) =>
   Effect.gen(function*() {
@@ -359,8 +363,8 @@ const look = <M, E>(live: Live<M, E>, s: State<M>, input: CameraInput) =>
     const at = dragCamera(yield* SubscriptionRef.get(live.camera), s.scene)
     const next = cameraAfter(at, input, viewportOf(s.scene), live.options.camera)
     if (next === at) return
-    yield* SubscriptionRef.set(live.camera, centred(next, s.scene))
-    yield* set(live, {})
+    const camera = centred(next, s.scene)
+    yield* input._tag === "Key" ? set(live, {}, false, camera) : hover(live, s, sceneAt(next, input.at), camera)
   })
 
 const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
@@ -375,15 +379,18 @@ const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
   return h === undefined ? walkParts(live, s, input.key, input.shift === true) : nudge(h, input)
 }
 
-const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
+/**
+ * The hover at a scene point: the part under it, or none, shown and told (`Hovered`) where the state shows another.
+ * Where the camera moves (`camera`), it moves in the state that shows the hover, whether the hover changed or not.
+ */
+const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point, camera?: Camera.Camera) => {
   const part = at === undefined ? undefined : Option.getOrUndefined(Scene.hit(s.scene, at))?.part
   const current = s.interaction._tag === "Hover" ? s.interaction.part : undefined
-  return part === current
-    ? Effect.void
-    : Effect.andThen(
-      set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }),
-      tell(live, { _tag: "Hovered", part: Option.fromUndefinedOr(part) })
-    )
+  if (part === current) return camera === undefined ? Effect.void : set(live, {}, false, camera)
+  return Effect.andThen(
+    set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }, false, camera),
+    tell(live, { _tag: "Hovered", part: Option.fromUndefinedOr(part) })
+  )
 }
 
 /**

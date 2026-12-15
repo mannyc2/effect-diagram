@@ -11,7 +11,9 @@
  * takes the camera to (75, 25), zoom 2: (150, 50) still shows the scene's (150, 50), no part: `Idle`, as the pointer,
  * still at (50, 50), now shows (100, 50), off the knob too.
  *
- * Also run on a planted change, which it must reject: each wheel's and pinch's point lost, at the view's origin.
+ * Also run on a planted change, which it must reject: each wheel's and pinch's point lost, at the view's origin. Shown
+ * failing on the stage before, and on mutants planted in `stage.ts` for the check (not kept): a pinch that moves no
+ * hover; the hover read through the camera before it moved.
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Stage from "effect-diagram/Stage"

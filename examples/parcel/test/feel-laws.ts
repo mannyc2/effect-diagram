@@ -136,8 +136,8 @@ const BOX_BLEND = "pressed by the right side's corner from standing (case 0, box
   "pointer explains, so the landing fades in as the pointer pays. Blend's walk goes 1.48 px a sample, under the 2 px " +
   "jitter, so every other sample is tremor (glide.ts step), paid by time: 4.44 px (64 px over 120 ms, a 120 Hz " +
   "sample), against 1.48 px by travel. The fade stands at 0.023, 0.093 and 0.116 on three samples running, and " +
-  "label.paper jumps 9.22 px in the second, against 5.71 px allowed. With case 0 left out, blend meets, from " +
-  "thinking (case 3), the side's vary, its top slid to the end of its range, kept in a minimum 13.57 px off the " +
+  "label.paper jumps 9.22 px in the second, against 5.71 px allowed. With case 0 left out, blend meets the side's " +
+  "vary pressed in thinking (case 3), its top slid to the end of its range, kept in a minimum 13.57 px off the " +
   "pointer till a move ends it, then squashing the box from 0.72 to 0.86 at once: body.front jumped 25.56 px against " +
   "8.62 px (FOLD_JUMPS' fold). Before m2-drag's EDGE_STUCK the spin stayed at the end of its range, and blend met " +
   "first the top's vary turned 30.17° and then 57.3° from the start placed off the middle and leaning, body.right " +

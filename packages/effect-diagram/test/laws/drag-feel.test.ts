@@ -123,7 +123,8 @@ interface Known {
 // Found moving these laws off v1, and as m2-drag's second round moved the first match out of the tremor radius
 // (36847ac6); none was named by another lane. A planted pick that makes the start's own state the closest's winner at
 // the first match clears Gantt's chatter, not the ones `CHATTER` names. The second round fixed Sankey's `still` (a
-// vary's first sample made its match), and the free layout's first-match chatter gave way to `ROUTE_JUMPS`.
+// vary's first sample made its match), and the free layout's first-match chatter gave way to `ROUTE_JUMPS`. Its third
+// round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`.
 const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
   "when the pointer leaves the tremor radius, so a state whose place is a hair nearer than the start's own (a task's " +
   "order) takes it, and the start takes it back 4.16 px on, under the 8 px stickiness (match.ts pick; m2-drag, M2)"
@@ -136,6 +137,10 @@ const STILL_JUMPS = "at rest, a mark the landed render moves (an arrowhead, a co
 const ROUTE_JUMPS = "dragging a node by its vary, a line jumps: 12.55 px as the pointer moves 5.66 px, and 9.83 px " +
   "for 1.49 px as blend walks; with the kernel's `fadeIn` off, 39 to 45 px (undiagnosed: the free layout's routing, " +
   "or the engine's; m2-drag, M2)"
+const TOKEN_SWAP = "at rest, a landing's fade swaps a palette token at its half: the fade is `Morph.between`, which " +
+  "mixes written colours only, so a mark filled or stroked by a token (a slice's, a period's, a task's) shows the " +
+  "old token till the fade is half done and the new one after, a jump of up to ΔE 0.44 in a frame that `still` " +
+  "counts since it reads colours (view.ts framedOf; m2-drag, M2)"
 const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
   "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
   "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
@@ -149,6 +154,7 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "small", on: ["Gantt"], bug: FIRST_MATCH },
   { law: "still", on: ["GitGraph", "Ishikawa", "Kanban", "Mindmap"], bug: STILL_JUMPS },
+  { law: "still", on: ["Gantt", "Journey", "Pie", "Timeline"], bug: TOKEN_SWAP },
   { law: "reach", on: ["Pie"], bug: RACED_REACH },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]

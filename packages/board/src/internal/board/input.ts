@@ -92,7 +92,8 @@ const counted = <M, E>(live: Live<M, E>, target: Diagram.DragTarget<M>): Diagram
 
 /**
  * A preview shown: the state's interaction, and on screen a change of state plays from the scene there, the part held
- * at the pointer throughout; a character's plays as its move (`move.ts`).
+ * at the pointer throughout; a character's plays as its move (`move.ts`). The drag in hand owns the screen: a change
+ * still playing as it begins ends there, its own playing on from the scene on screen to its first preview.
  */
 const show = <M, E>(live: Live<M, E>, h: Held<M>, d: Dragging<M>, preview: Drag.Preview<Choice>, initial = false) =>
   Effect.gen(function*() {
@@ -105,7 +106,7 @@ const show = <M, E>(live: Live<M, E>, h: Held<M>, d: Dragging<M>, preview: Drag.
     const plain = play(live, latest, { duration: 120, ...motion }, h.part)
     // While a change plays, its next frame shows the part at the pointer.
     if (d.mover !== undefined) yield* follow(live, d.mover, prev, preview, initial, latest, plain)
-    else if (branched) yield* plain
+    else if (branched || (initial && live.play !== undefined)) yield* plain
     else if (live.play === undefined) yield* emit(live, preview.scene)
   })
 

@@ -20,16 +20,6 @@ import { TRACKPAD_PINCH } from "./trackpad.ts"
 
 type Slider = { readonly value: number }
 
-/** A wheel as the board's view sends it: Command held (`meta`) apart from Control (`ctrl`). */
-interface KeyedWheel {
-  readonly _tag: "Wheel"
-  readonly at: { readonly x: number; readonly y: number }
-  readonly deltaX: number
-  readonly deltaY: number
-  readonly ctrl: boolean
-  readonly meta: boolean
-}
-
 /** The camera's place and zoom, each to 1e-9. */
 const expectCamera = (stage: Stage.Stage<Slider>, x: number, y: number, zoom: number) =>
   Effect.map(SubscriptionRef.get(stage.camera), (c) => {
@@ -195,13 +185,13 @@ describe("Stage: the camera", () => {
     }))
 
   /**
-   * Command with the wheel, as the board's view sends it: `meta`, apart from Control's `ctrl`, which C4's frozen `Input`
-   * does not name, so the wheel is built apart. Where the page asks a wheel to pan, Command with it zooms, as Control
-   * with it does, but at a plain wheel's rate: 60 wheels of 5 px up at a = (60, 40), as a Mac's two-finger scroll sends
-   * them with Command held, each by `2 ^ (5 / 500)`, so all by `2 ^ 0.6` about a: (x, y) = a - a / 2 ^ 0.6. Panned by
-   * them, the camera would be at (0, -300) at zoom 1; at a pinch's rate, e³, it would be held at the most zoom, 4.
+   * Command with the wheel, as the board's view sends it and a host gives it through the stage's own `Input`: `meta`,
+   * apart from Control's `ctrl`. Where the page asks a wheel to pan, Command with it zooms, as Control with it does,
+   * but at a plain wheel's rate: 60 wheels of 5 px up at a = (60, 40), as a Mac's two-finger scroll sends them with
+   * Command held, each by `2 ^ (5 / 500)`, so all by `2 ^ 0.6` about a: (x, y) = a - a / 2 ^ 0.6. Panned by them, the
+   * camera would be at (0, -300) at zoom 1; at a pinch's rate, e³, it would be held at the most zoom, 4.
    */
-  const commandWheel = (at: { readonly x: number; readonly y: number }, deltaY: number): KeyedWheel => ({
+  const commandWheel = (at: { readonly x: number; readonly y: number }, deltaY: number): Stage.Input => ({
     _tag: "Wheel",
     at,
     deltaX: 0,

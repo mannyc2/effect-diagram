@@ -199,8 +199,12 @@ const switching = (embedded: Adapter, panned: Adapter) =>
     view: (h) => BoardView.make(h.props.board === "embedded" ? embedded : panned)(h)
   })
 
-/** The keys a wheel is given to the board with: Control as `ctrl`, and Command apart from it, as `meta`. */
-const keysOf = (held: Wheel["held"]) => held === "Command" ? { ctrl: false, meta: true } : { ctrl: held === "Control" }
+/**
+ * The keys a wheel is given to the board with, through the board's own `Input`: Control as `ctrl`, and Command apart
+ * from it, as `meta`.
+ */
+const keysOf = (held: Wheel["held"]): Pick<Extract<Board.Input, { readonly _tag: "Wheel" }>, "ctrl" | "meta"> =>
+  held === "Command" ? { ctrl: false, meta: true } : { ctrl: held === "Control" }
 
 /**
  * The board took the wheel: its default prevented, the wheel given as it came, with the keys held, and the camera at

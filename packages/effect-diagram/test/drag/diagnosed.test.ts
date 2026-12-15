@@ -501,9 +501,11 @@ describe("PAST_REACH: a vary's held part is drawn where its numbers put it, at t
    * the pointer less the press's offset, `heldAt`, as it moves a floating part): the knob jumps back 50 px at the drop.
    * The two-link arm (`../feel/arm.ts`) does the same: walked straight out past its reach to (707.70, 300), its hand
    * stops at (578.95, 300), the elbow at its least bend, and its knob is drawn at the pointer, 128.74 px off the hand.
+   * Drawn where the numbers shown put it, the knob's box is at 295 on the last preview, and the drop lands on 300,
+   * whose render draws it at 295 too: nothing jumps.
    */
-  it.effect.fails(
-    "past a vary's reach the held part stays where the numbers shown draw it: the slider's knob walked to 350 shows value 300 and its box at 295, not under the pointer at 345 (view.ts placedOf; m2-drag, M2)",
+  it.effect(
+    "past a vary's reach the held part stays where the numbers shown draw it: the slider's knob walked to 350 shows value 300 and its box at 295, not under the pointer at 345, and the drop lands it there (view.ts placedOf)",
     () =>
       Effect.gen(function*() {
         const s = yield* Drag.start(slider({ spec: (state) => continuous(state) }), pressAt(250))
@@ -511,9 +513,11 @@ describe("PAST_REACH: a vary's held part is drawn where its numbers put it, at t
         for (let k = 1; k <= 25; k++) p = yield* moveTo(s, 250 + 4 * k, 50, k)
         const value = Option.getOrUndefined(Option.map(p.shown, (v) => Number.round(v.value, 2)))
         const knob = boxOf(p, KNOB)
-        expect({ value, knob: knob === undefined ? undefined : Number.round(knob.x, 2) }).toEqual({
+        const dropped = Option.getOrUndefined(Option.map(yield* s.drop, (v) => Number.round(v.value, 2)))
+        expect({ value, knob: knob === undefined ? undefined : Number.round(knob.x, 2), dropped }).toEqual({
           value: 300,
-          knob: 295
+          knob: 295,
+          dropped: 300
         })
       })
   )

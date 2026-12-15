@@ -5,16 +5,19 @@
  *   each is matched from the press; the nearest wins once it is `stickiness` screen px nearer than the shown one. The
  *   chain switches to each state it reaches (a new epoch, the state the new start) and pops back to a frame it
  *   returns to; its knob floats under the pointer. Stops under a far home (`Spec.far`) show the start past its
- *   `gapOut` from every stop, and the nearest again inside its `gapIn` of one.
+ *   `gapOut` from every stop, and the nearest again inside its `gapIn` of one; a far vary (`Far.vary`) shows the knob
+ *   following the pointer along the rail there instead, continuous, its id the knob's.
  * - **vary** (`b`): the knob's value solved every sample so the grabbed point sits under the pointer, clamped to the rail.
  * - **between** (`c`): linear weights between the anchors either side of the pointer, each anchor's render faded in.
- *   A continuous drag shows its combinator's own state from its first move on, even back at the press; a drop there
- *   lands nothing, as anywhere its state is drawn within half a screen px of the start's scene.
+ *   A continuous drag shows its combinator's own state from its first move past `jitterPx` of the press on, even back
+ *   at the press; a drop there lands nothing, as anywhere its state is drawn within half a screen px of the start's
+ *   scene.
  * - **zones** (`e`): a zone is known only from its own render, and owes `admitPx` of travel once drawn; the pointer
  *   enters a drawn, admitted zone that holds it, and leaves the shown one once `stickiness` outside it.
  *
- * Moves under `jitterPx` are tremor: they match nothing and pay admission by time (`admitMs`). A landed render the
- * drag shows fades in over `admitPx` of travel, a third at most per sample, or over `admitMs` while the pointer rests.
+ * Moves under `jitterPx` are tremor: they make no first match (drag-semantics §1), switch no stop or zone, and pay
+ * admission by time (`admitMs`); a continuous kind once matched follows them. A landed render the drag shows fades in
+ * over `admitPx` of travel, a third at most per sample, or over `admitMs` while the pointer rests.
  */
 import type * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
@@ -95,10 +98,14 @@ export interface Mem {
   passed: Array<Passed>
   value: number
   weights: ReadonlyArray<number>
+  /** The weights a between keeps once its first render has landed, under `weightsAtFirstLanding`. */
+  kept: ReadonlyArray<number> | undefined
   frames: Array<Frame>
   /** The stops' far home, where the spec has one, and whether it has the match now. */
   readonly home: Far | undefined
   far: boolean
+  /** The stops' values, where the spec gives its own. */
+  readonly values: ReadonlyArray<number> | undefined
   firstChoice: Option.Option<Act>
   left: boolean
   reflowFrom: { readonly from: Scene.Scene; readonly t0: number } | undefined
@@ -156,9 +163,11 @@ export const make = (kernel: Kernel, feel: Feel, spec: Spec, options: Drag.Start
     passed: [{ at: options.pointer.at, t: options.pointer.t }],
     value: options.state[knob],
     weights: [],
+    kept: undefined,
     frames: [],
     home: spec.far,
     far: false,
+    values: spec.values,
     firstChoice: Option.none(),
     left: false,
     reflowFrom: undefined,
@@ -225,9 +234,12 @@ const chainTo = (m: Mem, st: St): void => {
   for (const s of m.states) [s.scene, s.penalty, s.fade] = [undefined, 0, 0]
 }
 
+/** Whether a far vary has the match: the knob following the pointer along the rail. */
+const farVary = (m: Mem): boolean => m.far && m.home?.vary === true
+
 /**
- * Whether the far home has the match: it takes it past `gapOut` from every stop (the start shown again), and hands it
- * back inside `gapIn` of one, to the nearest.
+ * Whether the far home has the match: it takes it past `gapOut` from every stop (the start shown again, or under a far
+ * vary the knob following the pointer), and hands it back inside `gapIn` of one, to the nearest.
  */
 const decideFar = (m: Mem, gapOf: (value: number) => number): boolean => {
   if (m.home === undefined) return false
@@ -239,13 +251,13 @@ const decideFar = (m: Mem, gapOf: (value: number) => number): boolean => {
   if (!m.far) {
     if (near.gap <= m.home.gapOut) return false
     m.far = true
-    switchTo(m, "")
-    return true
-  }
-  if (near.gap < m.home.gapIn) {
+    switchTo(m, m.home.vary === true ? m.knob : "")
+  } else if (near.gap < m.home.gapIn) {
     m.far = false
     switchTo(m, near.key)
+    return true
   }
+  if (farVary(m)) m.value = clamp(along(m), 0, 4)
   return true
 }
 
@@ -295,15 +307,21 @@ const decideContinuous = (m: Mem): void => {
   else {
     const values = Array.map(m.states, (s) => s.act.value)
     const distances = Array.map(values, (v) => hyp(m.pointer, anchorOf(m, v)) * scaleOf(m))
-    m.weights = m.kernel.weights(along(m), values, distances)
+    m.weights = m.kept ?? m.kernel.weights(along(m), values, distances)
     m.value = Array.reduce(m.weights, 0, (sum, w, i) => sum + w * (values[i] ?? 0))
   }
   m.shown = m.knob
 }
 
-/** Matches the pointer: a continuous kind every sample, the rest on moves (and on every sample when zones are read off the screen). */
+/**
+ * Matches the pointer: a continuous kind every sample once matched, the rest on moves (and on every sample when zones
+ * are read off the screen). A tremor sample never makes the first match (drag-semantics §1).
+ */
 export const decide = (m: Mem, tremor: boolean): void => {
-  if (m.kind === "vary" || m.kind === "between") return decideContinuous(m)
+  if (m.kind === "vary" || m.kind === "between") {
+    if (!tremor || m.shown !== "") decideContinuous(m)
+    return
+  }
   if (tremor && !(m.kind === "zones" && m.kernel.zonesOnScreen)) return
   if (m.kind === "zones") decideZones(m)
   else decideStops(m)
@@ -345,6 +363,7 @@ export const land = (m: Mem, epoch: number, key: string, scene: Scene.Scene, ord
   if (m.kernel.dropsLateLandings && order < m.lastLanded) return
   m.lastLanded = Math.max(m.lastLanded, order)
   st.scene = scene
+  if (m.kind === "between" && m.kernel.weightsAtFirstLanding) m.kept ??= m.weights
   st.penalty = m.kind === "zones" && !m.kernel.decideOnLanding ? m.feel.admitPx : 0
   st.fade = m.kernel.popsIn ? 1 : 0
   if (key === m.shown) m.display = { from: m.drawn, fade: m.kernel.popsIn || m.kernel.landsWhole ? 1 : 0 }
@@ -370,6 +389,7 @@ const drawnOf = (m: Mem): Scene.Scene => {
       return blend(scenes, weights)
     }
     default: {
+      if (farVary(m)) return draw({ ...m.base, [m.knob]: m.value })
       const shown = m.shown === "" ? m.baseScene : byKey(m, m.shown)?.scene
       return shown === undefined ? m.display.from : mix(m.display.from, shown, m.display.fade)
     }
@@ -397,10 +417,13 @@ export const compose = (m: Mem): Scene.Scene => {
   return scene
 }
 
+/** Whether the drag is continuous where it shows a state: a vary, a between, or stops under a far vary that has it. */
+const continuous = (m: Mem): boolean => m.kind === "vary" || m.kind === "between" || farVary(m)
+
 /** The shown state, the chain's composed with it. */
 const shownOf = (m: Mem): Option.Option<Act> => {
   if (m.ended === "cancelled") return Option.none()
-  if (m.kind === "vary" || m.kind === "between") {
+  if (continuous(m)) {
     return m.shown === "" ? Option.none() : Option.some({ knob: m.knob, value: m.value })
   }
   if (m.kind === "chain") {
@@ -428,7 +451,7 @@ const within = (m: Mem, a: Scene.Scene, b: Scene.Scene): boolean => {
  * px of the start's scene (out and back, its numbers are the start's).
  */
 export const choiceOf = (m: Mem): Option.Option<Act> => {
-  const back = (m.kind === "vary" || m.kind === "between") && m.kernel.backLandsNothing &&
+  const back = continuous(m) && m.kernel.backLandsNothing &&
     within(m, m.baseScene, draw({ ...m.base, [m.knob]: m.value }))
   return back ? Option.none() : shownOf(m)
 }
@@ -437,7 +460,7 @@ export const choiceOf = (m: Mem): Option.Option<Act> => {
 export const matchIdOf = (m: Mem): string => {
   if (m.ended === "cancelled") return ""
   if (m.kind === "chain") return Array.join(Array.map(m.frames, (f) => f.key), ">")
-  if (m.kind === "vary" || m.kind === "between") return m.shown === "" ? "" : m.kernel.continuousId(m.knob, m.value)
+  if (continuous(m)) return m.shown === "" ? "" : m.kernel.continuousId(m.knob, m.value)
   return m.shown
 }
 
@@ -455,7 +478,7 @@ export const preview = (m: Mem, stamp: number, pending: number): Drag.Preview<Ac
     matchId: matchIdOf(m),
     choice,
     shown: shownOf(m),
-    continuous: (m.kind === "vary" || m.kind === "between") && m.shown !== "" && m.ended !== "cancelled",
+    continuous: continuous(m) && m.shown !== "" && m.ended !== "cancelled",
     scene,
     pointer: m.pointer,
     velocity,
@@ -465,13 +488,16 @@ export const preview = (m: Mem, stamp: number, pending: number): Drag.Preview<Ac
   }
 }
 
-/** What a drop lands on, checked by `apply` (unless the engine drops the pointer's own place unchecked). */
-export const dropOf = (m: Mem): Option.Option<Act> => {
+/**
+ * What a drop lands on, checked from the start by the target's `apply` (unless the engine drops the pointer's own place
+ * unchecked).
+ */
+export const dropOf = (m: Mem, apply: (state: Slider, act: Act) => Option.Option<Slider>): Option.Option<Act> => {
   if (m.kernel.drop === "raw") {
     return Option.some({ knob: m.knob, value: Number.round((m.pointer.x - X0) / UNIT, 2) })
   }
   const choice = m.kernel.drop === "first" ? m.firstChoice : choiceOf(m)
-  return Option.filter(choice, (act) => Option.isSome(target.apply(m.start, act)))
+  return Option.filter(choice, (act) => Option.isSome(apply(m.start, act)))
 }
 
 /** An edit from elsewhere: decided on what the drag holds, then the drag goes on from the new state, reflowing. */

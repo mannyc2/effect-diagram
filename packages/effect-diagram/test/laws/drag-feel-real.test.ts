@@ -4,9 +4,10 @@
  * dragged where admission shows (`../feel/stops.ts`): its stops blended, and its stops with the middle one unguessed;
  * each pressed at 50 and at 150. A law holds, having checked something, on every target it reaches, and says it
  * checked nothing on any other. A law that finds a bug in the engine is `it.fails` on the targets showing it, naming
- * the bug and its milestone; when the fix lands its entry goes, and the law runs on every target. Then the four kernel
- * mutants planted through the engine's seam (drag-semantics.md), each rejected by the laws aimed at it, which the
- * real kernel passes. Seed 1, as the gate runs (T1).
+ * the bug and its milestone; when the fix lands its entry goes, and the law runs on every target. Then a drop that
+ * lands on nothing, planted at the session, which `reach` rejects; and the four kernel mutants planted through the
+ * engine's seam (drag-semantics.md), each rejected by the laws aimed at it, which the real kernel passes. Seed 1, as
+ * the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -14,13 +15,14 @@ import * as DragTesting from "effect-diagram/DragTesting"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { continuous, slider, stops } from "../drag/slider.ts"
-import { blended, cases, unguessed } from "../feel/stops.ts"
+import { blended, cases, swingCases, swinging, unguessed } from "../feel/stops.ts"
 
 const TARGETS = {
   stops: slider({ spec: () => stops() }),
@@ -137,6 +139,33 @@ const MUTANTS: ReadonlyArray<Mutant> = [
     ]
   }
 ]
+
+/** The real engine behind a session whose drop lands on nothing, whatever is shown (m2-v1-out's plant in the actor). */
+const landsNothing = (base: Driver): Driver => ({
+  ...base,
+  start: (target, options) =>
+    Effect.map(base.start(target, options), (session) => ({ ...session, drop: Effect.as(session.drop, Option.none()) }))
+})
+
+describe("a drop that lands on nothing, whatever is shown", () => {
+  for (const name of ["stops", "continuous"] as const) {
+    it.effect(`reach on ${name} rejects it`, () =>
+      Effect.gen(function*() {
+        const [result] = yield* feelWith(landsNothing(planted({})))(TARGETS[name], cases, { laws: ["reach"] })
+        expect(result?.message).toMatch(
+          /^reach fails on case \d, part knob, zoom [\d.]+, seed 1: the drop is not the latest preview's choice$/
+        )
+      }))
+  }
+})
+
+describe("blend on a blend without a join whose members are drawn far apart", () => {
+  it.effect("holds by the real kernel: the needle moves with the weights, as glides bounds it, not with a fade", () =>
+    Effect.map(feelWith(planted({}))(swinging, swingCases, { laws: ["blend"] }), ([result]) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+})
 
 describe("the kernel mutants, each rejected by the laws aimed at it", () => {
   for (const mutant of MUTANTS) {

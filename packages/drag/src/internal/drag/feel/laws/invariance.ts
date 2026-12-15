@@ -2,8 +2,8 @@
  * The laws on what must not change the match: `small` (the match goes back only after `stickinessPx` of travel, and a
  * continuous state glides), `zoomInvariance` (at another zoom, every hysteresis band is as wide on the screen),
  * `rateInvariance` (60 Hz with the 120 Hz points coalesced gives the same matches as 120 Hz, and the release velocity
- * within 5%) and `order` (whatever order the renders land in, the settled match is the same, and a continuous
- * state's scene within half a screen px).
+ * within 5%) and `order` (whenever and in whatever order the renders land, the settled match is the same, and a
+ * continuous state's scene within half a screen px).
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -291,55 +291,88 @@ export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 // ── order ─────────────────────────────────────────────────────────────────────
 
 /**
- * One arrival order: the drag led to `at` with every render held, the renders let through as `pick` says; then a tour
- * and back, every render let through, `2 · admitMs` at rest, and the settled preview.
+ * When the renders land: each as soon as it is asked, or every one held from the press till the pointer is at the
+ * stop, let through there one at a time as `pick` says (`name`d for a counterexample), and held again through the
+ * tour till the drag settles.
  */
-const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, pick: (n: number) => number) =>
-  session(ctx, {}, (run) =>
+type Landing =
+  | { readonly _tag: "AsAsked" }
+  | { readonly _tag: "AtStop"; readonly name: string; readonly pick: (waiting: number) => number }
+
+/** How a landing lets the renders through, for a counterexample. */
+const howOf = (landing: Landing): string =>
+  landing._tag === "AsAsked" ? "landing as asked" : `held till the stop and let through ${landing.name}`
+
+/**
+ * One arrival: the drag led to `at`, a tour and back, and `2 · admitMs` at rest, its renders landing as `landing`
+ * says. The settled preview, and the most renders that waited at once when one was let through at the stop.
+ */
+const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, landing: Landing) =>
+  session(ctx, { opened: landing._tag === "AsAsked" }, (run) =>
     Effect.gen(function*() {
+      let most = 0
+      const pick = (waiting: number) => {
+        most = Math.max(most, waiting)
+        return landing._tag === "AtStop" ? landing.pick(waiting) : 0
+      }
       yield* walk(run, line(pressAt(ctx), at, 6), HZ120)
       while (yield* land(run, pick)) yield* move(run, at, HZ120)
       yield* walk(run, through(at, [tour, at], 6), HZ120)
       yield* settle(run)
       for (let i = 0; i < settleFrames(ctx); i++) yield* move(run, at, HZ120)
-      return yield* settledPreview(run)
+      return { end: yield* settledPreview(run), most }
     }))
 
+/** An arrival's settled preview, with how its renders landed, for a counterexample. */
+type Arrived<A> = readonly [how: string, end: Drag.Preview<A>]
+
+/** Two arrivals agree: the same match, and where both are continuous, every mark within half a px. */
+const agree = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, [how, end]: Arrived<A>, [other, first]: Arrived<A>) =>
+  Effect.gen(function*() {
+    yield* check(
+      end.matchId === first.matchId,
+      `the renders ${how} settled the match on ${end.matchId}, not on ${first.matchId} as the renders ${other} do`,
+      () => ({ at })
+    )
+    if (end.continuous && first.continuous) {
+      const most = mostChanged(drawnOf(first.scene), drawnOf(end.scene), ctx.zoom, ctx.diag)
+      yield* check(
+        most.change <= 0.5,
+        `the renders ${how} moved mark ${most.id} ${most.change.toFixed(2)} px from where the renders ${other} put it`,
+        () => ({ at })
+      )
+    }
+    ctx.tally.checked += 1
+  })
+
 /**
- * `order`: whatever order the renders land in (as asked, reversed, three seeded shuffles), once the pointer has toured
- * and come back and the drag has settled, the match is the same, and a continuous state's scene within half a px.
+ * `order`: whenever and in whatever order the renders land (each as soon as it is asked; or held from the press till
+ * the pointer is at a stop, let through there first-asked first, last-asked first, or in three seeded orders, and held
+ * again through a tour and back till the drag settles), every two arrivals settle alike: the same match, and a
+ * continuous state's scene within half a px. An engine that renders one at a time lands them in the order it asks
+ * them whatever the gate picks, so the landings as asked, each under the pointer where it was asked, are what tell its
+ * arrivals apart; and where no render waited with another at the stop, every pick lets them through alike, and the
+ * first held arrival stands for the rest, which would replay it.
  */
 export const order = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(shuffle(ctx.random, anchorPoints(ctx)).slice(0, 3), (at) =>
     Effect.gen(function*() {
       const tour = toward(at, ctx.random() * 2 * Math.PI, 1.2 * ctx.feel.admitPx)
       const seeds = Array.makeBy(3, () => Math.floor(ctx.random() * 2 ** 32))
-      const picks: ReadonlyArray<(n: number) => number> = [
-        () => 0,
-        (n) => n - 1,
-        ...Array.map(seeds, (seed) => {
+      const landings: ReadonlyArray<Landing> = [
+        { _tag: "AsAsked" },
+        { _tag: "AtStop", name: "first-asked first", pick: () => 0 },
+        { _tag: "AtStop", name: "last-asked first", pick: (n) => n - 1 },
+        ...Array.map(seeds, (seed): Landing => {
           const random = rng(seed)
-          return (n: number) => Math.floor(random() * n)
+          return { _tag: "AtStop", name: `in the order seed ${seed} picks`, pick: (n) => Math.floor(random() * n) }
         })
       ]
-      const ends: Array<Drag.Preview<A>> = []
-      for (const pick of picks) ends.push(yield* arrival(ctx, at, tour, pick))
-      const first = ends[0]
-      if (first === undefined) return
-      for (const end of ends.slice(1)) {
-        yield* check(
-          end.matchId === first.matchId,
-          `the renders' arrival order settled the match on ${end.matchId}, not ${first.matchId}`,
-          () => ({ at })
-        )
-        if (end.continuous && first.continuous) {
-          const most = mostChanged(drawnOf(first.scene), drawnOf(end.scene), ctx.zoom, ctx.diag)
-          yield* check(
-            most.change <= 0.5,
-            `the renders' arrival order moved mark ${most.id} ${most.change.toFixed(2)} px`,
-            () => ({ at })
-          )
-        }
-        ctx.tally.checked += 1
+      const ends: Array<Arrived<A>> = []
+      for (const landing of landings) {
+        const { end, most } = yield* arrival(ctx, at, tour, landing)
+        for (const before of ends) yield* agree(ctx, at, [howOf(landing), end], before)
+        ends.push([howOf(landing), end])
+        if (landing._tag === "AtStop" && most <= 1) break
       }
     }), { concurrency: 1, discard: true })

@@ -136,7 +136,8 @@ interface Known {
 // dragged node placed every other node again, right of it, which `still` read on the free layout (`RE_GRID`) and on a
 // page's between there, as `SCENE_GROWS` (the scene grew from 290 px wide past 470 as the other nodes moved right).
 // With pinning one node moving no other (m2-interaction's third round), both hold, and so does `rebase`, which met it
-// too; its `blend` is still the router's (`ROUTE_JUMPS`).
+// too; its `blend` is still the router's (`ROUTE_JUMPS`). m2-feel-laws' `order`, which holds a drag's renders to its
+// stop against their landing as asked, found `SNAP_TIMING`.
 const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
   "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
   "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
@@ -157,20 +158,24 @@ const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: a
   "free node's pins in the engine's frame, and pinning one node moving no other), blend's first case is " +
   "edges/n0->n2 jumping 2.78 px for 1.50 px, the router's: as n0's pin moves from 37.0, 102.0 to 37.1, 102.1, the " +
   "line's box goes from 196 px wide to 110"
-const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
-  "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
-  "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
 const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touches its spot: dragging a dot under " +
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
+
+const SNAP_TIMING = "a line's end settles on the node its renders' timing picks: dragging edges/n0->n2's end to " +
+  "(246.2, 148.0), renders landing as asked match nodes/n3 on the way and keep it at the stop; held, nothing " +
+  "matches on the way or as they land at the stop, and the tour's first move matches nodes/n4. The tour, 1.2 " +
+  "admitPx away and back, leaves either for the start at (200.7, 120.5) and comes back to the node it left at " +
+  "(215.9, 129.7) (undiagnosed: the catalog guesses a line's end at a node's centre, gestures.ts endSpecs, and a " +
+  "render puts it on the border; closest's winner is kept through whenFar's far, as CHATTER's; m2-diagnose, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "still", on: ["Gantt", "GitGraph", "Ishikawa", "Journey"], bug: TEXT_SNAPS },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
-  { law: "reach", on: ["Pie"], bug: RACED_REACH },
-  { law: "small", on: ["QuadrantChart"], bug: HALO }
+  { law: "small", on: ["QuadrantChart"], bug: HALO },
+  { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
 ]
 
 /** `law` on `target`: where it reaches the target it holds, having checked something; elsewhere it checked nothing. */

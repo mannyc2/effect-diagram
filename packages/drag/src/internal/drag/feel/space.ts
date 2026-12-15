@@ -77,12 +77,17 @@ export interface Drawn {
   readonly part: string | undefined
 }
 
-/** Every mark of a scene as drawn, by its id. */
+const drawnCache = /*#__PURE__*/ new WeakMap<Scene.Scene, ReadonlyMap<string, Drawn>>()
+
+/** Every mark of a scene as drawn, by its id (cached per immutable scene). */
 export const drawnOf = (scene: Scene.Scene): ReadonlyMap<string, Drawn> => {
+  const cached = drawnCache.get(scene)
+  if (cached !== undefined) return cached
   const out = new Map<string, Drawn>()
   for (const mark of scene.marks) {
     out.set(mark.id, { box: boxOf(scene, mark), opacity: Scene.effectiveOpacity(scene, mark), part: mark.part })
   }
+  drawnCache.set(scene, out)
   return out
 }
 
@@ -114,6 +119,7 @@ export const mostChanged = (
   fade: number,
   skip: (id: string) => boolean = () => false
 ): { readonly id: string; readonly change: number } => {
+  if (a === b) return { id: "", change: 0 }
   let best = { id: "", change: 0 }
   const visit = (id: string) => {
     if (skip(id)) return
@@ -218,13 +224,27 @@ const fillOf = (scene: Scene.Scene, mark: Scene.Mark): string | undefined => {
   return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
 }
 
-/** Every mark's colours as drawn (`Colours`), a token read through each of the scene's palettes. */
+const coloursCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Colours>()
+
+/** Every mark's colours as drawn (`Colours`), a token read through each of the scene's palettes (cached per scene). */
 export const coloursOf = (scene: Scene.Scene): Colours => {
+  const cached = coloursCache.get(scene)
+  if (cached !== undefined) return cached
+  const tints = new Map<string, Tint>()
+  const read = (v: string | undefined): Tint => {
+    if (v === undefined) return undefined
+    const had = tints.get(v)
+    if (had !== undefined || tints.has(v)) return had
+    const next = tintOf(scene, v)
+    tints.set(v, next)
+    return next
+  }
   const out = new Map<string, readonly [Tint, Tint, number]>()
   for (const mark of scene.marks) {
     const shows = Scene.effectiveOpacity(scene, mark)
-    out.set(mark.id, [tintOf(scene, fillOf(scene, mark)), tintOf(scene, mark.paint?.stroke), shows])
+    out.set(mark.id, [read(fillOf(scene, mark)), read(mark.paint?.stroke), shows])
   }
+  coloursCache.set(scene, out)
   return out
 }
 
@@ -261,6 +281,7 @@ export const mostRepainted = (
   b: Colours,
   fade: number
 ): { readonly id: string; readonly change: number } => {
+  if (a === b) return { id: "", change: 0 }
   let best = { id: "", change: 0 }
   for (const [id, before] of a) {
     const now = b.get(id)
@@ -294,6 +315,7 @@ export const repaintedPast = (
   fade: number,
   paced: number
 ): { readonly id: string; readonly change: number; readonly allowed: number } => {
+  if (a === b) return { id: "", change: 0, allowed: paced + 0.5 }
   const [before, after] = [coloursOf(a), coloursOf(b)]
   let worst = { id: "", change: 0, allowed: paced + 0.5 }
   for (const [id, p] of before) {

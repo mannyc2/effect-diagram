@@ -61,9 +61,20 @@ interface Drawn {
   readonly opacity: number
 }
 
+const drawnCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<Mark, Drawn>>()
+
 const drawnAs = (scene: Scene.Scene, mark: Mark): Drawn => {
+  let byMark = drawnCache.get(scene)
+  if (byMark === undefined) {
+    byMark = new Map()
+    drawnCache.set(scene, byMark)
+  }
+  const cached = byMark.get(mark)
+  if (cached !== undefined) return cached
   const placed = placedMark(scene, mark)
-  return { placed, box: Scene.bounds([placed]), opacity: Scene.effectiveOpacity(scene, mark) }
+  const out: Drawn = { placed, box: Scene.bounds([placed]), opacity: Scene.effectiveOpacity(scene, mark) }
+  byMark.set(mark, out)
+  return out
 }
 
 /** How far a box moved: the most any of its edges did. */
@@ -288,6 +299,16 @@ const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
     colourSeen(pair, fillOf(pair.a, old), fillOf(pair.b, mark), shows) || colourSeen(pair, p.stroke, q.stroke, shows)
 }
 
+const outlineCache = /*#__PURE__*/ new WeakMap<Mark, ReadonlyArray<ReadonlyArray<number>>>()
+
+const contoursOf = (mark: Mark): ReadonlyArray<ReadonlyArray<number>> => {
+  const cached = outlineCache.get(mark)
+  if (cached !== undefined) return cached
+  const out = Array.map(Scene.outline(mark).contours, (c) => c.points)
+  outlineCache.set(mark, out)
+  return out
+}
+
 /**
  * How far any point of a mark's outline moved, each through its whole map, along the axis it moved most (as a box's
  * edges move), where both draw it alike, of the same contours and as many points in each, as the feel laws read two
@@ -295,16 +316,25 @@ const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
  * faster, and two renders may keep a box that a mark changes between them. 0 where they are not drawn alike.
  */
 const outlineMove = (a: Mark, b: Mark): number => {
-  const [p, q] = [Scene.outline(a).contours, Scene.outline(b).contours]
+  if (a === b) return 0
+  const [p, q] = [contoursOf(a), contoursOf(b)]
   if (p.length !== q.length) return 0
+  const [ta, tb] = [a.transform, b.transform]
   let most = 0
   for (let i = 0; i < p.length; i++) {
-    const [c, d] = [p[i]?.points ?? [], q[i]?.points ?? []]
+    const [c, d] = [p[i] ?? [], q[i] ?? []]
     if (c.length !== d.length) return 0
     for (let k = 0; k + 1 < c.length; k += 2) {
-      const [x0, y0] = through(a.transform, c[k] ?? 0, c[k + 1] ?? 0)
-      const [x1, y1] = through(b.transform, d[k] ?? 0, d[k + 1] ?? 0)
-      most = Math.max(most, Math.abs(x1 - x0), Math.abs(y1 - y0))
+      const [ax, ay] = [c[k] ?? 0, c[k + 1] ?? 0]
+      const [bx, by] = [d[k] ?? 0, d[k + 1] ?? 0]
+      const x0 = ta === undefined ? ax : ta[0] * ax + ta[2] * ay + ta[4]
+      const y0 = ta === undefined ? ay : ta[1] * ax + ta[3] * ay + ta[5]
+      const x1 = tb === undefined ? bx : tb[0] * bx + tb[2] * by + tb[4]
+      const y1 = tb === undefined ? by : tb[1] * bx + tb[3] * by + tb[5]
+      const dx = Math.abs(x1 - x0)
+      const dy = Math.abs(y1 - y0)
+      if (dx > most) most = dx
+      if (dy > most) most = dy
     }
   }
   return most
@@ -331,6 +361,7 @@ const markMove = (pair: Pair, old: Mark, mark: Mark, apart: Apart | undefined): 
 
 /** How far one sees each mark move from `a` to `b` (`markMove`), by id, a mark one lacks as faded out. */
 const movesOf = (pair: Pair, apart: Apart | undefined): ReadonlyMap<string, number> => {
+  if (pair.a === pair.b) return new Map()
   const was = new Map(Array.map(pair.a.marks, (mark) => [mark.id, mark] as const))
   const moves = new Map<string, number>()
   const moved = (id: string, move: number) => moves.set(id, Math.max(moves.get(id) ?? 0, move))
@@ -393,6 +424,7 @@ export const rendersMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: 
  * one lacks faded out. The effects the scenes define are the same.
  */
 export const unseen = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): boolean => {
+  if (a === b) return true
   if (!Equal.equals(a.defs?.effects, b.defs?.effects)) return false
   const pair: Pair = { a, b, zoom, diag, outline: false }
   const was = new Map(Array.map(a.marks, (mark) => [mark.id, mark] as const))

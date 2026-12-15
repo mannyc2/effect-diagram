@@ -53,9 +53,11 @@ const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [
  */
 export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
+    const pairs = settledPairs(run.seen)
+    if (pairs.length === 0) return
     const leeway = leewayOf(ctx)
     if (Option.isNone(leeway)) return
-    for (const [a, b] of settledPairs(run.seen)) {
+    for (const [a, b] of pairs) {
       const d = hyp(a.sample.at, b.sample.at)
       const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
       const most = yield* outrunNear(ctx, leeway.value, near, [a, b], frames, d)
@@ -92,9 +94,11 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
+    const pairs = sinceSettled(run.seen)
+    if (pairs.length === 0) return
     const leeway = leewayOf(ctx)
     if (Option.isNone(leeway)) return
-    for (const [a, b] of sinceSettled(run.seen)) {
+    for (const [a, b] of pairs) {
       const d = hyp(a.sample.at, b.sample.at)
       const paid = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
       const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
@@ -147,6 +151,8 @@ const statesGlide = <S, A, R, E>(
   near: Near<A, R>
 ) =>
   Effect.gen(function*() {
+    const pairs = settledPairs(run.seen)
+    if (pairs.length === 0) return
     const leeway = leewayOf(ctx)
     if (Option.isNone(leeway)) return
     const drawings = new Map<Seen<A>, Drawing>()
@@ -156,7 +162,7 @@ const statesGlide = <S, A, R, E>(
         drawings.set(s, known)
         return Result.getOrElse(known, () => Option.none<Frame>())
       })
-    for (const [a, b] of settledPairs(run.seen)) {
+    for (const [a, b] of pairs) {
       const [from, to] = [yield* drawingOf(a), yield* drawingOf(b)]
       if (Option.isNone(from) || Option.isNone(to)) continue
       const d = hyp(a.sample.at, b.sample.at)
@@ -439,16 +445,23 @@ const mixError = <S, A, R, E>(
   b: ReadonlyMap<string, Drawn>,
   t: number
 ): number => {
+  const s = 1 - t
+  const zoom = ctx.zoom
+  const diag = ctx.diag
   let worst = 0
   for (const [id, mark] of shown) {
-    const [p, q] = [a.get(id) ?? b.get(id), b.get(id) ?? a.get(id)]
+    const qa = a.get(id)
+    const qb = b.get(id)
+    const p = qa ?? qb
+    const q = qb ?? qa
     if (p === undefined || q === undefined) return Infinity
-    const [ep, eq, em] = [edges(p), edges(q), edges(mark)]
-    for (let k = 0; k < em.length; k++) {
-      worst = Math.max(worst, Math.abs((em[k] ?? 0) - ((ep[k] ?? 0) * (1 - t) + (eq[k] ?? 0) * t)) * ctx.zoom)
-    }
-    const opacity = (a.get(id)?.opacity ?? 0) * (1 - t) + (b.get(id)?.opacity ?? 0) * t
-    worst = Math.max(worst, Math.abs(mark.opacity - opacity) * ctx.diag)
+    const [pb, qb2, mb] = [p.box, q.box, mark.box]
+    const dx0 = Math.abs(mb.x - (pb.x * s + qb2.x * t)) * zoom
+    const dy0 = Math.abs(mb.y - (pb.y * s + qb2.y * t)) * zoom
+    const dx1 = Math.abs(mb.x + mb.width - ((pb.x + pb.width) * s + (qb2.x + qb2.width) * t)) * zoom
+    const dy1 = Math.abs(mb.y + mb.height - ((pb.y + pb.height) * s + (qb2.y + qb2.height) * t)) * zoom
+    const op = Math.abs(mark.opacity - ((qa?.opacity ?? 0) * s + (qb?.opacity ?? 0) * t)) * diag
+    worst = Math.max(worst, dx0, dy0, dx1, dy1, op)
   }
   return worst
 }
@@ -474,28 +487,36 @@ const within = <S, A, R, E>(
   return true
 }
 
-/** The nearest a drawing comes to a mix of two candidates (or one), in screen px: the best pair at its best share. */
+/**
+ * The nearest a drawing comes to a mix of two candidates (or one), in screen px: the best pair at its best share.
+ * Stops as soon as a candidate or pair meets `goal` (0.5 px), so passing points skip the remaining pairs while any
+ * failing point still searches every pair to report its true distance.
+ */
 const nearestMix = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
   shown: ReadonlyMap<string, Drawn>,
-  candidates: ReadonlyArray<ReadonlyMap<string, Drawn>>
+  candidates: ReadonlyArray<ReadonlyMap<string, Drawn>>,
+  goal = 0.5
 ): number => {
   let best = Infinity
+  for (const a of candidates) {
+    best = Math.min(best, mixError(ctx, shown, a, a, 0))
+    if (best <= goal) return best
+  }
   for (let i = 0; i < candidates.length; i++) {
-    const a = candidates[i] ?? new Map<string, Drawn>()
-    for (const b of candidates.slice(i)) {
+    const a = candidates[i]
+    if (a === undefined) continue
+    for (let j = i + 1; j < candidates.length; j++) {
+      const b = candidates[j]
+      if (b === undefined) continue
       let [lo, hi] = [0, 1]
-      for (let k = 0; k < 60; k++) {
+      for (let k = 0; k < 32; k++) {
         const [m1, m2] = [lo + (hi - lo) / 3, hi - (hi - lo) / 3]
         if (mixError(ctx, shown, a, b, m1) <= mixError(ctx, shown, a, b, m2)) hi = m2
         else lo = m1
       }
-      best = Math.min(
-        best,
-        mixError(ctx, shown, a, b, (lo + hi) / 2),
-        mixError(ctx, shown, a, b, 0),
-        mixError(ctx, shown, a, b, 1)
-      )
+      best = Math.min(best, mixError(ctx, shown, a, b, (lo + hi) / 2))
+      if (best <= goal) return best
     }
   }
   return best

@@ -77,6 +77,10 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
         to: summary(b.preview),
         after: b.why
       }))
+      if (a.preview.scene === b.preview.scene) {
+        ctx.tally.checked += 1
+        continue
+      }
       const dt = b.sample.t - a.sample.t
       const paced = (ctx.diag * dt) / ctx.feel.admitMs + hyp(a.sample.at, b.sample.at)
       const moved = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
@@ -172,6 +176,10 @@ export const jitter = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
             from: summary(base),
             to: summary(p)
           }))
+          if (p.scene === base.scene) {
+            ctx.tally.checked += 1
+            continue
+          }
           const most = outrunEach(ctx, frame, frameOf(p.scene), rates, 4)
           yield* check(
             most.change <= most.allowed + 1e-9,

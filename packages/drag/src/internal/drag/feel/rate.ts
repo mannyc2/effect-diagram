@@ -43,11 +43,17 @@ export interface Frame {
   readonly texts: ReadonlyMap<string, Scene.Text>
 }
 
-/** A scene as a rate is read against it. */
+const frameCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Frame>()
+
+/** A scene as a rate is read against it (cached per immutable scene). */
 export const frameOf = (scene: Scene.Scene): Frame => {
+  const cached = frameCache.get(scene)
+  if (cached !== undefined) return cached
   const texts = new Map<string, Scene.Text>()
   for (const m of scene.marks) if (m._tag === "Text") texts.set(m.id, m)
-  return { drawn: drawnOf(scene), texts }
+  const frame: Frame = { drawn: drawnOf(scene), texts }
+  frameCache.set(scene, frame)
+  return frame
 }
 
 /** An outline as drawn: each contour's points through the mark's whole map, flat (`x0, y0, x1, y1, …`). */
@@ -88,12 +94,23 @@ interface Listing {
   readonly points: ReadonlyMap<string, Points>
 }
 
-/** A render the pointer finds at `at`, as a rate is read off it. */
-const listingOf = (at: Point, scene: Scene.Scene): Listing => {
+const pointsCache = /*#__PURE__*/ new WeakMap<Scene.Scene, ReadonlyMap<string, Points>>()
+
+const pointsMapOf = (scene: Scene.Scene): ReadonlyMap<string, Points> => {
+  const cached = pointsCache.get(scene)
+  if (cached !== undefined) return cached
   const points = new Map<string, Points>()
   for (const m of scene.marks) points.set(m.id, pointsOf(scene, m))
-  return { at, frame: frameOf(scene), points }
+  pointsCache.set(scene, points)
+  return points
 }
+
+/** A render the pointer finds at `at`, as a rate is read off it. */
+const listingOf = (at: Point, scene: Scene.Scene): Listing => ({
+  at,
+  frame: frameOf(scene),
+  points: pointsMapOf(scene)
+})
 
 /** The most any point of mark `id` moves from one listing to the other, in screen px at `zoom` (`pointsMove`). */
 const pointsMoved = (a: Listing, b: Listing, id: string, zoom: number): number => {
@@ -210,25 +227,40 @@ export interface Leeway {
   readonly twins: ReadonlyArray<Twins>
 }
 
+const leewayCache = /*#__PURE__*/ new WeakMap<object, Map<string, Option.Option<Leeway>>>()
+
 /**
  * What the listed states allow a frame: their rate (`rateAmong`), and every two of them that are twins (`Twins`).
- * None with fewer than two whose anchors lie a px or more apart.
+ * None with fewer than two whose anchors lie a px or more apart. Cached per `(ctx.listed, zoom, diag)`.
  */
 export const leewayOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<Leeway> => {
+  let byZoom = leewayCache.get(ctx.listed)
+  if (byZoom === undefined) {
+    byZoom = new Map()
+    leewayCache.set(ctx.listed, byZoom)
+  }
+  const key = `${ctx.zoom}:${ctx.diag}`
+  const cached = byZoom.get(key)
+  if (cached !== undefined) return cached
   const listings = Array.map(screenAnchors(ctx), (a) => listingOf(a.at, a.listed.scene))
   const twins = Array.flatMap(
     pairsOf(listings),
     ([a, b]): ReadonlyArray<Twins> =>
       hyp(a.at, b.at) < 1 ? [{ at: [a.at, b.at], changes: changesBetween(ctx, a, b) }] : []
   )
-  return Option.map(rateAmong(ctx, listings), (rate) => ({ rate, twins }))
+  const result = Option.map(rateAmong(ctx, listings), (rate) => ({ rate, twins }))
+  byZoom.set(key, result)
+  return result
 }
+
+const NO_TWINS: ReadonlyMap<string, Change> = /*#__PURE__*/ new Map()
 
 /**
  * How much each mark may change as the pointer steps from `p` to `q` past twins, by id: the most any twins whose
  * anchors both lie within a px of the step change it.
  */
 const passedBy = (twins: ReadonlyArray<Twins>, p: Point, q: Point): ReadonlyMap<string, Change> => {
+  if (twins.length === 0) return NO_TWINS
   const most = new Map<string, Change>()
   for (const twin of twins) {
     if (!Array.every(twin.at, (at) => toSegment(at, p, q) <= 1)) continue
@@ -260,20 +292,24 @@ export const outrun = <S, A, R, E>(
   rate: Rate,
   d: number,
   extra = 0,
-  passed: ReadonlyMap<string, Change> = new Map()
+  passed: ReadonlyMap<string, Change> = NO_TWINS
 ): Outrun => {
   const bound = (r: number) => 2 * r * d + 0.5 + extra
   const [moved, faded] = [bound(rate.moves), bound(Math.max(rate.moves, rate.fades))]
+  if (a === b) return { id: "", change: 0, allowed: moved }
   const worded = bound(Math.max(rate.moves, rate.fades, rate.words))
   let worst: Outrun = { id: "", change: 0, allowed: moved }
-  for (const id of idsOf(a, b)) {
+  const visit = (id: string) => {
     const { fade, move } = changeOf(a.drawn.get(id), b.drawn.get(id), ctx.zoom, ctx.diag)
     const text = a.texts.has(id) || b.texts.has(id)
-    const twins = passed.get(id) ?? { move: 0, fade: 0 }
-    for (const [change, ok] of [[move, moved + twins.move], [fade, (text ? worded : faded) + twins.fade]] as const) {
-      if (change - ok > worst.change - worst.allowed) worst = { id, change, allowed: ok }
-    }
+    const twins = passed.get(id)
+    const okMove = moved + (twins?.move ?? 0)
+    if (move - okMove > worst.change - worst.allowed) worst = { id, change: move, allowed: okMove }
+    const okFade = (text ? worded : faded) + (twins?.fade ?? 0)
+    if (fade - okFade > worst.change - worst.allowed) worst = { id, change: fade, allowed: okFade }
   }
+  for (const id of a.drawn.keys()) visit(id)
+  for (const id of b.drawn.keys()) if (!a.drawn.has(id)) visit(id)
   return worst
 }
 
@@ -408,6 +444,22 @@ const marksAmong = <S, A, R, E>(ctx: Ctx<S, A, R, E>, states: ReadonlyArray<List
   return most
 }
 
+const baseMarksCache = /*#__PURE__*/ new WeakMap<object, Map<string, ReadonlyMap<string, Rate>>>()
+
+const baseMarksOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyMap<string, Rate> => {
+  let byZoom = baseMarksCache.get(ctx.listed)
+  if (byZoom === undefined) {
+    byZoom = new Map()
+    baseMarksCache.set(ctx.listed, byZoom)
+  }
+  const key = `${ctx.zoom}:${ctx.diag}`
+  const cached = byZoom.get(key)
+  if (cached !== undefined) return cached
+  const computed = marksAmong(ctx, Array.map(screenAnchors(ctx), (a) => listingOf(a.at, a.listed.scene)))
+  byZoom.set(key, computed)
+  return computed
+}
+
 /**
  * What each mark changes per screen px of the pointer where a preview's state is, by id: read as `rateAt` reads the
  * listed renders there, one mark at a time (`marksAmong`), and among those at the press, the larger of each. The
@@ -419,16 +471,18 @@ export const marksNear = <S, A, R, E>(
   p: Drag.Preview<A>
 ): Effect.Effect<ReadonlyMap<string, Rate>, never, R> =>
   Effect.gen(function*() {
-    const most = marksAmong(ctx, Array.map(screenAnchors(ctx), (a) => listingOf(a.at, a.listed.scene)))
+    const base = baseMarksOf(ctx)
     const start = starts.get(p.epoch)
-    if (start === undefined || Result.isFailure(start) || Option.isNone(p.shown)) return most
+    if (start === undefined || Result.isFailure(start) || Option.isNone(p.shown)) return base
     const at = yield* shownFrom(ctx, start.success, p.shown.value)
-    if (Result.isFailure(at)) return most
+    if (Result.isFailure(at)) return base
     const there = Option.map(yield* listingsAt(ctx, at.success), ({ itself, reached }) => {
       const own = marksAmong(ctx, reached)
       return own.size > 0 ? own : marksAmong(ctx, [itself, ...reached])
     })
-    for (const [id, rate] of Option.getOrElse(there, () => new Map<string, Rate>())) {
+    if (Option.isNone(there) || there.value.size === 0) return base
+    const most = new Map(base)
+    for (const [id, rate] of there.value) {
       const had = most.get(id)
       most.set(id, had === undefined ? rate : larger(had, rate))
     }
@@ -448,15 +502,20 @@ export const outrunEach = <S, A, R, E>(
   rates: ReadonlyMap<string, Rate>,
   reach: number
 ): Outrun => {
+  if (a === b) return { id: "", change: 0, allowed: reach }
   let worst: Outrun = { id: "", change: 0, allowed: reach }
-  for (const id of idsOf(a, b)) {
+  const visit = (id: string) => {
     const { fade, move } = changeOf(a.drawn.get(id), b.drawn.get(id), ctx.zoom, ctx.diag)
-    const r = rates.get(id) ?? { moves: 0, fades: 0, words: 0 }
-    const words = a.texts.has(id) || b.texts.has(id) ? r.words : 0
-    const [moved, faded] = [reach * Math.max(1, r.moves), reach * Math.max(1, r.moves, r.fades, words)]
-    for (const [change, ok] of [[move, moved], [fade, faded]] as const) {
-      if (change - ok > worst.change - worst.allowed) worst = { id, change, allowed: ok }
-    }
+    const r = rates.get(id)
+    const [moves, fades, words] = r === undefined
+      ? [0, 0, 0]
+      : [r.moves, r.fades, a.texts.has(id) || b.texts.has(id) ? r.words : 0]
+    const moved = reach * Math.max(1, moves)
+    if (move - moved > worst.change - worst.allowed) worst = { id, change: move, allowed: moved }
+    const faded = reach * Math.max(1, moves, fades, words)
+    if (fade - faded > worst.change - worst.allowed) worst = { id, change: fade, allowed: faded }
   }
+  for (const id of a.drawn.keys()) visit(id)
+  for (const id of b.drawn.keys()) if (!a.drawn.has(id)) visit(id)
   return worst
 }

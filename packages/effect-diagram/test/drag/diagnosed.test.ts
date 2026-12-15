@@ -40,8 +40,8 @@
  * - LANE_ZONE (no law sees it): a drop zone over a part drawn as a label on a body, as a Kanban column's heading on
  *   its lane. The zone is read off the part's main mark, the heading, so a card let go over the lane below it misses
  *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found
- *   making the catalog's `into` a drop zone (`../catalog/zones.test.ts`, which keeps a state for every container).
- *   m2-diagnose's.
+ *   making the catalog's `into` a drop zone (`../catalog/zones.test.ts`). Fixed: a zone is the box round every mark
+ *   that draws its part or shows it (`./zones.test.ts` holds a Cynefin domain's).
  * - NESTED_HOLDS (no law sees it): two drop zones, one inside the other, as a sequence's block inside a block. Inside
  *   both, each zone's gap is 0, so the one shown keeps winning within the stickiness, and the outer, shown first on the
  *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. m2-diagnose's.
@@ -633,12 +633,12 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
    * the start, guessed there, and a zone over Done, in the start's drawing, that moves the card into Done; the nearer
    * wins. Carried to (536, 94) in six steps of 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, so the start
    * shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there lands it. The
-   * zone is read off the column's main mark (press.ts and land.ts: `boxOf(mainMark(scene, zone))`), and a Kanban
-   * column's main mark is its heading, the mark named as the part; its lane, `columns/done/lane`, is not, so the zone
-   * holds the pointer over "Done" alone, and the card is put back. Naming the lane as the column would move each column
-   * ahead of every card in the keys' walk, which reads the parts in the order their main marks are drawn, lanes first.
+   * zone is every mark the column draws, its lane (`columns/done/lane`) with its heading, the mark named as the part
+   * and so its main mark. Read off the main mark alone, it held the pointer over "Done" alone, and the card was put
+   * back; naming the lane as the column instead would move each column ahead of every card in the keys' walk, which
+   * reads the parts in the order their main marks are drawn, lanes first.
    */
-  it.effect.fails(
+  it.effect(
     "a zone over Done takes the card let go anywhere over Done's lane, not over its heading alone (press.ts, land.ts; m2-diagnose, M2)",
     () =>
       Effect.gen(function*() {

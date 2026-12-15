@@ -60,7 +60,7 @@ describe("a zone over a part drawn with no main mark: a Cynefin domain, by its r
    * and (282.67, 283) are left of clear's region (x under 330.31), so the start shows; (336, 323) and the rest are
    * inside it, so the move into clear shows, and a drop there lands it.
    */
-  it.effect.fails("a zone over clear takes the item let go over clear's region (press.ts, land.ts; M2)", () =>
+  it.effect("a zone over clear takes the item let go over clear's region (press.ts, land.ts; M2)", () =>
     Effect.gen(function*() {
       const model: CynefinModel = Cynefin.guide.example
       const { scene } = yield* Diagram.drawTotal(Cynefin, model)

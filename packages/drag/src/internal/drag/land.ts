@@ -15,7 +15,6 @@ import { activeLeaf, checked, decide } from "./match.ts"
 import {
   type Active,
   type BlendMemory,
-  boxOf,
   grabIn,
   heldAt,
   hyp,
@@ -27,7 +26,8 @@ import {
   type Memory,
   partAfter,
   reading,
-  type VaryMemory
+  type VaryMemory,
+  zoneOf
 } from "./memory.ts"
 import { type Keys, make, nodeOf, type Params, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
@@ -187,7 +187,7 @@ export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene
   const g = leaf.geom
   if (g._tag === "Zone") {
     if (g.zoneIn === "state") {
-      g.box = boxOf(mainMark(scene, g.zone))
+      g.box = zoneOf(scene, g.zone)
       if (g.effBox === undefined && g.box !== undefined) [g.effBox, leaf.penalty] = [g.box, m.feel.admit]
     }
   } else {

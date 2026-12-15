@@ -203,7 +203,7 @@ describe("Parcel", () => {
    * at 0.6, and all from 0.74; the glint 0.24 at 0.04, 0.45 at 0.25, 0.55 at 0.35, 1 - 0.1² / 0.4 = 0.975 at 0.8 (eyes
    * crossed), and all from 0.9, at rest (1) and wide (1.15) as before.
    */
-  it.fails(
+  it(
     "grades an eye's pupil and glint with its openness: never faster than the openness, half shown at each band's middle as before, whole at rest",
     () => {
       const shown = (id: "pupil" | "glint", open: number) => {

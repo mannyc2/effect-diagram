@@ -12,7 +12,7 @@
  *   m2-drag's.
  * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match holds
  *   nothing for the start. m2-drag's.
- * - THIN_BLEND (law 2, `still`; Parcel's PUPIL_AT_REST): a between's weights follow tremor at rest. m2-drag's.
+ * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights follow tremor at rest. m2-drag's.
  * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part is shifted inside its group by a delta
  *   measured where it is drawn. m2-drag's.
  * - OPEN_INTO_CLOSED (law 3, `small`, and law 11, `jitter`: the face's mouth under a landing's fade, behind

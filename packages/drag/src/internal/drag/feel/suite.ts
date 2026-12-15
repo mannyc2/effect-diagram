@@ -83,12 +83,14 @@ const pressAll = <S, A, R, E>(
       if (c === undefined) continue
       const marks: Array<readonly [string, Scene.Mark]> = [...driver.mainMarks(c.scene)]
       marks.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      // Each part pressed where the scene draws its main mark: the scene's own, which a driver may give placed already.
+      const own = new Map(Array.map(c.scene.marks, (m) => [m.id, m] as const))
       const pressed: Array<Pressed<S, A, R, E>> = []
       for (let j = 0; j < marks.length; j++) {
         const [part, mark] = marks[j] ?? ["", undefined]
         if (mark === undefined) continue
         const base = { driver, feel, target, state: c.state, scene: c.scene, caseIndex: i }
-        const p = yield* press(base, part, mark, gripFor(rng(mixSeed(seed, i, j))))
+        const p = yield* press(base, part, own.get(mark.id) ?? mark, gripFor(rng(mixSeed(seed, i, j))))
         if (Option.isSome(p)) pressed.push(p.value)
       }
       for (const p of pressed) {

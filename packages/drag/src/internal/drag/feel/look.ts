@@ -7,7 +7,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Scope from "effect/Scope"
 import type * as Drag from "../../../Drag.ts"
-import { anchors, type Ctx, type Listed } from "./context.ts"
+import { anchors, type Ctx, heldFrom, type Listed } from "./context.ts"
 import { type Begin, begin, bounded, fail, type Failure, HZ120, rest, type Run, type Seen, settle } from "./drive.ts"
 import { gripIn, heldKey, hyp, partMarks, type Point, toScreen } from "./space.ts"
 
@@ -46,9 +46,16 @@ export const heldIn = <S, A, R, E>(
   return preview.settled || partMarks(preview.scene, key).size > 0 ? key : held.part
 }
 
-/** Where the grab sits on the held part in a preview, on the screen; none when the preview does not draw it. */
+/**
+ * Where the pointer holds the grab in a preview, on the screen: where the grab sits on the held part, and the press's
+ * offset from it (`Pressed.offset`), so it is under the pointer where the engine holds it; none when the preview does
+ * not draw the part.
+ */
 export const heldGrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>, preview: Drag.Preview<A>): Option.Option<Point> =>
-  Option.map(gripIn(ctx.driver, preview.scene, heldIn(ctx, preview), ctx.grab), (p) => toScreen(ctx.zoom, p))
+  Option.map(
+    gripIn(ctx.driver, preview.scene, heldIn(ctx, preview), ctx.grab),
+    (p) => toScreen(ctx.zoom, heldFrom(p, ctx.offset))
+  )
 
 /**
  * Runs `body` on a session pressed as `options` says, in a scope of its own; every held render is let go after, and a

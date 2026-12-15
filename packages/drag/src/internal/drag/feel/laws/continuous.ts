@@ -1,7 +1,7 @@
 /**
  * The laws on continuous states (a `vary`, a `between`'s blend), read off the previews marked `continuous`: `follow`
  * (the grabbed point is no farther from the pointer than the nearest listed state would put it), `blend` (marks glide
- * with the pointer, never jump, and a frame fading a render in shows no more of it than the pointer pays; the state
+ * with the pointer, never jump, and no frame shows more than the pointer explains with the fade it pays for; the state
  * shown glides too),
  * `betweenExactAtVertices` (at an anchor the preview is that state's render) and `betweenFarField` (far outside the
  * anchors, a blend mixes at most two of the listed renders). The weights themselves are not in a preview: the last two
@@ -12,10 +12,13 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import { type Ctx, drawn } from "../context.ts"
+import type * as Drag from "../../../../Drag.ts"
+import type { Ctx } from "../context.ts"
 import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSettled } from "../drive.ts"
+import { shownFrom, type Starts, startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
-import { line, middleOf, shuffle, through } from "../paths.ts"
+import { line, middleOf, shuffle, through, toSegment } from "../paths.ts"
+import { type Frame, frameOf, leewayOf, type Near, outrunNear, ratesNear } from "../rate.ts"
 import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
 import { sameAction } from "./stamps.ts"
 
@@ -23,57 +26,44 @@ import { sameAction } from "./stamps.ts"
 export const settleFrames = <S, A, R, E>(ctx: Ctx<S, A, R, E>): number => Math.ceil((2 * ctx.feel.admitMs) / HZ120)
 
 /**
- * How far a mark moves per screen px the pointer moves between two listed states, at most: the most any mark changes
- * between two listed renders over the distance between their anchors. None with fewer than two anchors.
+ * Each continuous preview, settled or not, with the last settled one before it in its epoch, none but continuous ones
+ * between: the last whose scene stands for its state (an unsettled preview's need not yet: drag-semantics §5).
  */
-const spread = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<number> => {
-  const states = Array.map(screenAnchors(ctx), (a) => ({ at: a.at, marks: drawnOf(a.listed.scene) }))
-  let most = Option.none<number>()
-  for (let i = 0; i < states.length; i++) {
-    const a = states[i]
-    for (const b of states.slice(i + 1)) {
-      const d = a === undefined ? 0 : hyp(a.at, b.at)
-      if (a === undefined || d < 1) continue
-      const rate = mostChanged(a.marks, b.marks, ctx.zoom, ctx.diag).change / d
-      most = Option.some(Math.max(rate, Option.getOrElse(most, () => 0)))
-    }
-  }
-  return most
-}
-
-/**
- * Each settled continuous preview with the settled one before it in its epoch, none but continuous ones between (an
- * unsettled preview's scene need not stand for its state yet: drag-semantics §5).
- */
-const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> => {
+const sinceSettled = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> => {
   const out: Array<readonly [Seen<A>, Seen<A>]> = []
   let last: Seen<A> | undefined
   for (const b of seen) {
-    if (!b.preview.continuous) last = undefined
-    if (!b.preview.continuous || !b.preview.settled) continue
-    const a = last
-    last = b
-    if (a !== undefined && a.preview.epoch === b.preview.epoch) out.push([a, b])
+    if (!b.preview.continuous) {
+      last = undefined
+      continue
+    }
+    if (last !== undefined && last.preview.epoch === b.preview.epoch) out.push([last, b])
+    if (b.preview.settled) last = b
   }
   return out
 }
 
+/** Each settled continuous preview with the settled one before it in its epoch, none but continuous ones between. */
+const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> =>
+  Array.filter(sinceSettled(seen), ([, b]) => b.preview.settled)
+
 /**
  * Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), no mark changes more
- * than twice what the listed states change per px of the pointer's move, and half a px.
+ * than twice what the listed states change per px of the pointer's move, at the press or where either preview's state
+ * is (`near`), and half a px, and as much as two the pointer passes and cannot tell apart change it (`rate.ts`).
  */
-export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
-    const rate = spread(ctx)
-    if (Option.isNone(rate)) return
+    const leeway = leewayOf(ctx)
+    if (Option.isNone(leeway)) return
     for (const [a, b] of settledPairs(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
-      const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
-      const allowed = 2 * rate.value * d + 0.5
+      const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
+      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], frames, d)
       yield* check(
-        most.change <= allowed,
+        most.change <= most.allowed,
         `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`,
-        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId })
+        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId })
       )
       ctx.tally.checked += 1
     }
@@ -92,76 +82,112 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
   return Math.max(moving, still)
 }
 
-/** Whether a preview shows a state the spec does not list: a vary's numbers, a blend's join. */
-const unlisted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, shown: Option.Option<A>): shown is Option.Some<A> =>
-  Option.isSome(shown) && !Array.some(ctx.listed, (l) => sameAction(ctx, l.action, shown.value))
-
 /**
- * A frame shows no more of a fade than the pointer pays for: where two settled continuous previews in an epoch
- * (`settledPairs`) each show a state the spec does not list (a vary's numbers, a blend's join), whose render fades in
- * over the scene on screen as it lands (drag-semantics §5), never shown whole at once, no mark changes from one to the
- * next more than that share (`admitted`) of a whole fade, counted as the scene's diagonal as `still` counts it, with
- * the pointer's own travel and half a px. A blend without a join shows a listed member, and is drawn as a mix of its
- * members' renders by their weights, no render fading in: its marks move as fast as the weights do, which `glides`
- * bounds.
+ * A frame shows no more than the pointer explains, with the fade it pays for: from the last settled continuous preview
+ * in an epoch to each continuous preview after it, settled or not (`sinceSettled`), no mark changes more than `glides`
+ * allows over the pointer's move (twice the listed rate, half a px, and what two it passes and cannot tell apart
+ * change), which a continuous match may show at once, unfaded, as it tracks the pointer (JOIN_FADES), and the share of
+ * a whole fade the pointer pays for over that move and its time (`admitted`), counted as the scene's diagonal as
+ * `still` counts it. What moves marks further than the pointer explains fades in over the scene on screen as the
+ * pointer pays (drag-semantics §5), and a frame that shows more of it, while its renders run too, jumps.
  */
-const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
-    for (const [a, b] of settledPairs(run.seen)) {
-      if (!unlisted(ctx, a.preview.shown) || !unlisted(ctx, b.preview.shown)) continue
+    const leeway = leewayOf(ctx)
+    if (Option.isNone(leeway)) return
+    for (const [a, b] of sinceSettled(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
-      const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
-      const allowed = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag + d + 0.5
+      const paid = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
+      const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
+      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], frames, d, paid)
       yield* check(
-        most.change <= allowed,
-        `mark ${most.id} moved ${most.change.toFixed(2)} px in a frame, past the ${
-          allowed.toFixed(2)
-        } px a frame pays of a fade`,
-        () => ({ at: b.sample.at, matchId: b.preview.matchId })
+        most.change <= most.allowed,
+        `mark ${most.id} moved ${most.change.toFixed(2)} px from the last settled frame, past the ${
+          most.allowed.toFixed(2)
+        } px the pointer's ${d.toFixed(2)} px move explains with the fade it pays for`,
+        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId, settled: b.preview.settled })
       )
       ctx.tally.checked += 1
     }
   })
 
+/** A frame's state shown, drawn: none where its epoch's spec lists it; else why it cannot be drawn from its start. */
+type Drawing = Result.Result<Option.Option<Frame>, string>
+
+/**
+ * The state a preview shows, drawn by the law through the target's own `render` from its epoch's own start (the
+ * press's, or a switch's: `epochs.ts`): what it shows applied to the start's state (to the press's where the target
+ * chains, whose previews say their state from the press). None where it shows nothing, or what its epoch's spec lists.
+ */
+const drawShown = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  starts: Starts<S, A>,
+  p: Drag.Preview<A>
+): Effect.Effect<Drawing, never, R> =>
+  Effect.gen(function*() {
+    const start = starts.get(p.epoch) ?? Result.fail(`its start is not known: epoch ${p.epoch} was never seen`)
+    if (Option.isNone(p.shown)) return Result.succeed(Option.none())
+    if (Result.isFailure(start)) return Result.fail(start.failure)
+    const [shown, from] = [p.shown.value, start.success]
+    if (Array.some(from.listed, (l) => sameAction(ctx, l, shown))) return Result.succeed(Option.none())
+    return Result.map(yield* shownFrom(ctx, from, shown), (at) => Option.some(frameOf(at.scene)))
+  })
+
 /**
  * The state a continuous preview shows glides as its picture does, however that fades: where two settled continuous
- * previews in an epoch (`settledPairs`) each show a state the spec does not list (a vary's numbers, a blend by its join;
- * not a blend's heaviest member, listed, which stands for it till its join's render lands), each drawn by the law
- * through the target's own `render` from the case's state, no mark changes from one to the next more than `glides`
- * allows.
+ * previews in an epoch (`settledPairs`) each show a state its spec does not list (a vary's numbers, a blend by its
+ * join; not a blend's heaviest member, listed, which stands for it till its join's render lands), each drawn from the
+ * epoch's own start (`drawShown`), no mark changes from one to the next more than `glides` allows. A frame whose state
+ * cannot be drawn so (its start not known, or the target refusing it or failing to render it there) is counted, and
+ * fails the law: never skipped unseen.
  */
-const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+const statesGlide = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  run: Run<S, A, R, E>,
+  starts: Starts<S, A>,
+  near: Near<A, R>
+) =>
   Effect.gen(function*() {
-    const rate = spread(ctx)
-    if (Option.isNone(rate)) return
-    const drawings = new Map<A, Option.Option<ReadonlyMap<string, Drawn>>>()
-    const drawingOf = (shown: Option.Option<A>) =>
+    const leeway = leewayOf(ctx)
+    if (Option.isNone(leeway)) return
+    const drawings = new Map<Seen<A>, Drawing>()
+    const drawingOf = (s: Seen<A>) =>
       Effect.gen(function*() {
-        if (!unlisted(ctx, shown)) return Option.none<ReadonlyMap<string, Drawn>>()
-        const known = drawings.get(shown.value)
-        if (known !== undefined) return known
-        const drawing = yield* Option.match(ctx.target.apply(ctx.state, shown.value), {
-          onNone: () => Effect.succeed(Option.none<ReadonlyMap<string, Drawn>>()),
-          onSome: (next) => Effect.map(drawn(ctx.target, next, ctx.scene), Option.map(drawnOf))
-        })
-        drawings.set(shown.value, drawing)
-        return drawing
+        const known = drawings.get(s) ?? (yield* drawShown(ctx, starts, s.preview))
+        drawings.set(s, known)
+        return Result.getOrElse(known, () => Option.none<Frame>())
       })
     for (const [a, b] of settledPairs(run.seen)) {
-      const [from, to] = [yield* drawingOf(a.preview.shown), yield* drawingOf(b.preview.shown)]
+      const [from, to] = [yield* drawingOf(a), yield* drawingOf(b)]
       if (Option.isNone(from) || Option.isNone(to)) continue
       const d = hyp(a.sample.at, b.sample.at)
-      const most = mostChanged(from.value, to.value, ctx.zoom, ctx.diag)
-      const allowed = 2 * rate.value * d + 0.5
+      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], [from.value, to.value], d)
       yield* check(
-        most.change <= allowed,
+        most.change <= most.allowed,
         `the state shown jumped: mark ${most.id} moved ${most.change.toFixed(2)} px as the pointer moved ${
           d.toFixed(2)
         } px`,
-        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId })
+        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId })
       )
       ctx.tally.checked += 1
     }
+    // Every frame that shows a state its spec does not list, and those of them that cannot be drawn, with why.
+    const undrawn: Array<readonly [Seen<A>, string]> = []
+    let frames = 0
+    for (const [s, d] of drawings) {
+      if (Result.isSuccess(d) && Option.isNone(d.success)) continue
+      frames += 1
+      if (Result.isFailure(d)) undrawn.push([s, d.failure])
+    }
+    const [first] = undrawn
+    if (first === undefined) return
+    yield* check(
+      false,
+      `${undrawn.length} of ${frames} frames show a state that cannot be drawn from its epoch's start (epoch ${
+        first[0].preview.epoch
+      }: ${first[1]})`,
+      () => ({ at: first[0].sample.at, matchId: first[0].preview.matchId })
+    )
   })
 
 /** The anchors on the screen, in a seeded order, with points `reach` px past the first and the last. */
@@ -207,7 +233,7 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 
 /**
  * `blend`: walking in 1.5 px steps through the anchors and well past them, settling at each, continuous previews glide
- * (`glides`), a frame that shows a state the spec does not list shows no more of its fade than the pointer pays for
+ * (`glides`), every continuous frame, settled or not, shows no more than the pointer explains with the fade it pays for
  * (`paced`), and the state each shows glides too (`statesGlide`).
  */
 export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
@@ -215,10 +241,12 @@ export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     Effect.gen(function*() {
       yield* ready(ctx, run)
       const far = sweep(ctx, 2 * ctx.feel.farPx)
-      yield* walkSettled(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
-      yield* glides(ctx, run)
-      yield* paced(ctx, run)
-      yield* statesGlide(ctx, run)
+      const specs = yield* walkKeeping(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
+      const starts = yield* startsOf(ctx, run.seen, specs)
+      const near = ratesNear(ctx, Effect.succeed(starts))
+      yield* glides(ctx, run, near)
+      yield* paced(ctx, run, near)
+      yield* statesGlide(ctx, run, starts, near)
     }))
 
 /** How near a preview must come to a render to be it: a twentieth of a screen px. */
@@ -273,13 +301,6 @@ const hullOf = (points: ReadonlyArray<Point>): ReadonlyArray<Point> => {
     return out.slice(0, -1)
   }
   return [...chain(sorted), ...chain([...sorted].reverse())]
-}
-
-const toSegment = (p: Point, a: Point, b: Point): number => {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
-  const l2 = dx * dx + dy * dy
-  const t = l2 === 0 ? 0 : Number.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, { minimum: 0, maximum: 1 })
-  return hyp(p, { x: a.x + t * dx, y: a.y + t * dy })
 }
 
 /** How far a point lies outside a hull: zero inside it. */

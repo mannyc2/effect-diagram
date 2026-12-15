@@ -26,9 +26,11 @@ import {
   summary,
   walk
 } from "../drive.ts"
+import { startsOf } from "../epochs.ts"
 import type { Job } from "../gate.ts"
 import { type Anchor, anchorPoints, pressAt, screenAnchors, session } from "../look.ts"
 import { around, flick as flickPath, line, middleOf, movedTo, shuffle, tremor } from "../paths.ts"
+import { frameOf, marksNear, outrunEach } from "../rate.ts"
 import {
   coloursOf,
   drawnOf,
@@ -150,8 +152,10 @@ const stillPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => 
 
 /**
  * `jitter`: at a still point a move has matched (one inside the press's tremor radius reached from past it, `movedTo`:
- * drag-semantics §1), once settled, a second of tremor uniform in a `jitterPx` disk never changes the match and moves no
- * mark more than 4 px from where it was.
+ * drag-semantics §1), once settled, a second of tremor uniform in a `jitterPx` disk never changes the match and moves
+ * no mark more than 4 px from where it was, twice the tremor's reach for a mark that moves with the pointer, times what
+ * the listed renders move it per px of the pointer where it moves faster: read as `glides` reads it at the still point,
+ * there and at the press, the larger, a mark at a time (`marksNear`), with no half px (`outrunEach`).
  */
 export const jitter = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(stillPoints(ctx), (at) =>
@@ -165,7 +169,8 @@ export const jitter = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
         yield* settle(run)
         yield* rest(run, Math.ceil((2 * ctx.feel.admitMs) / HZ120), HZ120)
         const base = run.last
-        const marks = drawnOf(base.scene)
+        const rates = yield* marksNear(ctx, yield* startsOf(ctx, run.seen, new Map()), base)
+        const frame = frameOf(base.scene)
         for (const q of tremor(ctx.random, at, ctx.feel.jitterPx, Math.round(1000 / HZ120))) {
           const p = yield* move(run, q, HZ120)
           yield* check(p.matchId === base.matchId, "tremor changed the match", () => ({
@@ -173,10 +178,12 @@ export const jitter = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
             from: summary(base),
             to: summary(p)
           }))
-          const most = mostChanged(marks, drawnOf(p.scene), ctx.zoom, ctx.diag)
+          const most = outrunEach(ctx, frame, frameOf(p.scene), rates, 4)
           yield* check(
-            most.change <= 4 + 1e-9,
-            `tremor moved mark ${most.id} ${most.change.toFixed(2)} px`,
+            most.change <= most.allowed + 1e-9,
+            `tremor moved mark ${most.id} ${most.change.toFixed(2)} px, past the ${
+              most.allowed.toFixed(2)
+            } px its rate allows`,
             () => ({ at })
           )
           ctx.tally.checked += 1

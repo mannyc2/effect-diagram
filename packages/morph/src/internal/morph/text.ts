@@ -112,11 +112,8 @@ export interface Copies {
   readonly at: ReadonlyMap<string, number>
 }
 
-/** No copies. */
-export const NONE: Copies = { base: new Map(), of: new Map(), at: new Map() }
-
-/** The copies `scene` draws of its texts: each that may be one (`mayCopy`) whose id names a text the scene draws. */
-export const copiesIn = (scene: Scene.Scene): Copies => {
+/** The copies `scene` draws of its texts, if any: each that may be one (`mayCopy`) whose id names a text it draws. */
+export const copiesIn = (scene: Scene.Scene): Copies | undefined => {
   const texts = new Map<string, readonly [Scene.Text, number]>()
   for (const [i, m] of scene.marks.entries()) if (m._tag === "Text") texts.set(m.id, [m, i])
   const base = new Map<string, Scene.Text>()
@@ -130,7 +127,7 @@ export const copiesIn = (scene: Scene.Scene): Copies => {
     of.set(b.id, [...(of.get(b.id) ?? []), t])
     at.set(t.id, i).set(b.id, j)
   }
-  return base.size === 0 ? NONE : { base, of, at }
+  return base.size === 0 ? undefined : { base, of, at }
 }
 
 /** A key's texts that cross-fade, with the copies each state draws of its own, in the order the states draw them. */
@@ -145,16 +142,19 @@ export interface Family {
  * words or face differ, or a state draws copies of its. None where the key's marks are not all texts or one state
  * holds them: its mark is then blended as any is, and its copies drawn as they are.
  */
-export const familyOf = (present: ReadonlyArray<Held>, copiesOf: (state: number) => Copies): Family | undefined => {
+export const familyOf = (
+  present: ReadonlyArray<Held>,
+  copiesOf: (state: number) => Copies | undefined
+): Family | undefined => {
   if (present.length < 2 || !Array.every(present, ([m]) => m._tag === "Text")) return undefined
   const carried = Array.flatMap(
     present,
-    ([m, w, i]) => Array.map(copiesOf(i).of.get(m.id) ?? [], (c): Held => [c, w, i])
+    ([m, w, i]) => Array.map(copiesOf(i)?.of.get(m.id) ?? [], (c): Held => [c, w, i])
   )
   if (carried.length === 0 && !crossfades(present)) return undefined
   const byPlace = Order.combine(
     Order.mapInput(Order.Number, ([, , i]: Held) => i),
-    Order.mapInput(Order.Number, ([m, , i]: Held) => copiesOf(i).at.get(m.id) ?? 0)
+    Order.mapInput(Order.Number, ([m, , i]: Held) => copiesOf(i)?.at.get(m.id) ?? 0)
   )
   return {
     mains: present,

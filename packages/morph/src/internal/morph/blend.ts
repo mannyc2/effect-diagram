@@ -40,7 +40,6 @@ import {
   mayCopy,
   mixedBox,
   namesOf,
-  NONE,
   planOf,
   saying
 } from "./text.ts"
@@ -296,10 +295,12 @@ const familiesOf = (
   key: (m: Mark) => string,
   presentAt: (k: string) => ReadonlyArray<Held>
 ) => {
-  const found: Array<Copies | undefined> = []
-  const copiesOf = (i: number): Copies => {
+  const found = new Map<number, Copies | undefined>()
+  const copiesOf = (i: number): Copies | undefined => {
     const s = states[i]
-    return s === undefined || lists[i]?.copies !== true ? NONE : (found[i] ??= copiesIn(s))
+    if (s === undefined || lists[i]?.copies !== true) return undefined
+    if (!found.has(i)) found.set(i, copiesIn(s))
+    return found.get(i)
   }
   if (!Array.some(lists, (l) => l.copies)) {
     return {
@@ -317,7 +318,7 @@ const familiesOf = (
     return family
   }
   const isCarried = ([m, , i]: Held): boolean => {
-    const base = copiesOf(i).base.get(m.id)
+    const base = copiesOf(i)?.base.get(m.id)
     if (base === undefined) return false
     const k = key(base)
     at(k, presentAt(k))

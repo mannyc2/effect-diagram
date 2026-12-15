@@ -249,6 +249,18 @@ _In progress, led from gpu since 2026-12-14._
       Parcel's flaps and `order` the teeth to reject real faults;
     - undiagnosed: CHATTER, STILL_JUMPS, ROUTE_JUMPS, HALO, a rebase over a `between` blended by its join, and docs'
       and Parcel's own, for m2-diagnose.
+  - `v2/m2-diagnose` phase 1 found the root cause of every undiagnosed entry on the built-in types and the hand:
+    - **The engine's,** each cut down to a slider repro (`test/drag/diagnosed.test.ts`) and queued to m2-drag:
+      - CHATTER: `whenFar` undoes a switch its `closest` made inside the stickiness.
+      - REBASED_BLEND: a guess-less `between` is matched before its members are placed, so a rebase lets the kept
+        scene go at once.
+    - **Morph's** (TEXT_SNAPS): `Morph.between` takes a text's words, widths, font and anchor whole from the heavier
+      side, so a label snaps halfway through a landing's fade.
+    - **The law's or the engine's** (SCENE_GROWS): a landing whose scene grows past the start's moves marks faster than
+      the start's diagonal per `admitMs`.
+    - **Drawing's:**
+      - ROUTE_JUMPS: the router's detour swaps a route whole once a sampled point enters another node's box.
+      - HALO: the quadrant chart draws a label's halo only while a dot touches its spot.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -273,6 +285,13 @@ _In progress, led from gpu since 2026-12-14._
     moves marks further than the pointer's movement explains still fade. This replaces the earlier call to judge blend
     trailing by hand in M6, because `follow` and `blend` catch it on the hand, docs' face and Parcel's flaps.
   - M2 fixes the feel bugs the ported v1 tests found before it closes. They are bugs in M2's own engine and laws.
+    ROUTE_JUMPS and HALO are the exceptions: each is a drawing that is discontinuous by design, and fixing it changes
+    what a layout or a chart shows. They move to M5, and their `it.fails` stay until then.
+  - Law 2's `v_max` is the diagonal of the scene the drag started on, per `admitMs` (spec 04 §4.1, amended). A landing
+    whose marks would outrun it fades in for longer than `admitMs`, as the spec's "at least" allows. So SCENE_GROWS is
+    the engine's: bounded speed is the point of the law, and a re-layout that grows the scene doesn't raise the limit.
+  - A text mix is continuous. Where two texts' words or font differ, `Morph.between` crossfades them, so a label
+    doesn't snap halfway through a fade. This is fixed in M2 because law 2 catches it. M5's morph work is unchanged.
 
 - **Drag:**
   - Code:
@@ -343,6 +362,10 @@ _In progress, led from gpu since 2026-12-14._
   - `Effect.context` clobbering in AgUi and video;
   - `Kanban.move`;
   - chart scales (inverted domains, NaN, empty Gantt/XyChart);
+  - from M2's ported feel tests, kept as `it.fails` in `test/laws/drag-feel.test.ts`:
+    - ROUTE_JUMPS: the router's bracket detour (`layout/detour.ts` `around`) is discontinuous in node positions;
+    - HALO: a label's halo is drawn only while a dot touches its spot (quadrant; xychart, sankey, gantt and wardley
+      halo the same way). Grading it changes what charts show, so decide the look first;
   - ELK orphans and parent cycles;
   - kits-a2's `FIXED_*` port constraints.
 - **Laws:**

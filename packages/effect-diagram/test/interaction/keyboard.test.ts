@@ -9,6 +9,13 @@
  * the first move offered instead of the one shown, one whose pointer, let go, lands nothing (so on nodes in groups and
  * alone a pointer is carried and compared; a free node's moves lie closer than a pointer tells apart, so there the keys
  * alone are), and one whose keys reach a line's end `from` alone.
+ *
+ * The law runs too on every other type whose parts move, over the models `arbitrary` draws (50 runs each), and checks
+ * nothing on those none of whose parts move: info, radar and Venn. Pinned, it fails where the keys land a move a pointer
+ * finds no place for (`Drag.targetOf`: the state draws no held part), or carry another edit than `Diagram.moves`
+ * offers: on a Wardley link's end moved onto its own other end, at 50 runs on a link's end moved onto a part of the
+ * pipeline it joins, on a treemap's node moved out of its section where it has less than a pixel of room, on a
+ * swimlane's line moved onto an empty lane, and on a quadrant's point or an XY chart's bar off the grid a drop rounds to.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
@@ -17,8 +24,14 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Part from "effect-diagram/Part"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
+import * as Types from "effect-diagram/Types"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
+import { QuadrantChart } from "effect-diagram/types/quadrant"
+import { Swimlane } from "effect-diagram/types/swimlane"
+import { Treemap } from "effect-diagram/types/treemap"
+import { Wardley } from "effect-diagram/types/wardley"
+import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
@@ -283,4 +296,102 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
       const nodes = yield* InteractionLaws.keyboardDragLaw(Flowchart, dropless(Flowchart), { models: NODES })
       expect([nodes.ok, nodes.message]).toEqual([false, otherwise])
     }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+/** The types none of whose parts move: info draws none, and a radar's and a Venn's reach no move pressed. */
+const STILL: ReadonlyArray<string> = ["info", "radar", "venn"]
+
+/** Kanban and flowchart, run above over the models `arbitrary` draws, at the law's 200 runs. */
+const ABOVE: ReadonlyArray<string> = ["kanban", "flowchart"]
+
+/**
+ * The types whose keys, at `RUNS`, land a move a pointer finds no place for: Wardley, a link's end `from` moved onto a
+ * part of the pipeline its end `to` is, which the map draws as the pipeline's box, not as a line.
+ */
+const NO_PLACE: ReadonlyArray<string> = ["wardley"]
+
+/** Each type's runs: 50 (seed 1), about 28 s for all of them on one worker. */
+const RUNS = 50
+
+describe("InteractionLaws, suite 5: keyboardDragLaw on every type whose parts move", () => {
+  for (const folder of Types.folders) {
+    if (ABOVE.includes(folder)) continue
+    const diagram: Diagram.Any = Types.byFolder[folder].mermaid.diagram
+    const law = InteractionLaws.keyboardDragLaw(diagram, boardFor(diagram), { runs: RUNS })
+    if (STILL.includes(folder)) {
+      it.effect(`keyboardDragLaw checks nothing on ${folder}, none of whose parts move`, () =>
+        Effect.gen(function*() {
+          const result = yield* law
+          expect([result.ok, result.message]).toEqual([false, "checked nothing: no model drew a part that moves"])
+        }).pipe(Effect.provide(Testing.fixedText())))
+    } else {
+      ;(NO_PLACE.includes(folder) ? it.effect.fails : it.effect)(
+        `keyboardDragLaw holds on ${folder}`,
+        () =>
+          Effect.gen(function*() {
+            expect(yield* law).toEqual(OK("keyboardDragLaw"))
+          }).pipe(Effect.provide(Testing.fixedText()))
+      )
+    }
+  }
+})
+
+/** The law over one model, 100 runs: a gesture drawn for it each run. */
+const overOne = <M, E>(diagram: Diagram.Diagram<M, E>, model: M) =>
+  InteractionLaws.keyboardDragLaw(diagram, boardFor(diagram), { models: [model], runs: 100 }).pipe(
+    Effect.provide(Testing.fixedText())
+  )
+
+describe("InteractionLaws, suite 5: the moves the keys make that a pointer cannot, or that offer another edit", () => {
+  // Fails: "Drag.targetOf finds no place for end:to:nodes/a". The map draws no link from a component to itself.
+  it.effect.fails("keyboardDragLaw holds on a Wardley link whose end to the keys move onto its end from (M2)", () =>
+    Effect.gen(function*() {
+      const model = {
+        nodes: [{ id: "a", visibility: 80, evolution: 20 }, { id: "b", visibility: 40, evolution: 60 }],
+        links: [{ from: "a", to: "b" }]
+      }
+      expect(yield* overOne(Wardley, model)).toEqual(OK("keyboardDragLaw"))
+    }))
+
+  // Fails: "Drag.targetOf finds no place for into:parent:-". Out of Operations, Tools is a thousandth of the chart, a
+  // strip under a pixel wide once the gap round the chart is taken: it has no room to be drawn.
+  it.effect.fails("keyboardDragLaw holds on a treemap node the keys move out of its section (M2)", () =>
+    Effect.gen(function*() {
+      const model = {
+        nodes: [{ id: "ops", name: "Operations", value: 1000 }, { id: "tools", name: "Tools", parent: "ops", value: 1 }]
+      }
+      expect(yield* overOne(Treemap, model)).toEqual(OK("keyboardDragLaw"))
+    }))
+
+  // Fails: "Drag.targetOf finds no place for end:to:groups/l3". The lanes' layout gives a line to an empty lane no
+  // route, so draws it not at all.
+  it.effect.fails("keyboardDragLaw holds on a swimlane line whose end to the keys move onto an empty lane (M2)", () =>
+    Effect.gen(function*() {
+      const model = {
+        nodes: [{ id: "a", group: "l1" }, { id: "b", group: "l2" }],
+        edges: [{ from: "a", to: "b" }],
+        groups: [{ id: "l1" }, { id: "l2" }, { id: "l3" }]
+      }
+      expect(yield* overOne(Swimlane, model)).toEqual(OK("keyboardDragLaw"))
+    }))
+
+  // Fails: "value:0.262,0.123 carries another edit than Diagram.moves offers". The keys show a nudge as a drop lands it,
+  // rounded to thousandths (x 0.262, y 0.123); `Diagram.moves` offers it unrounded (x 0.26234, y 0.1234).
+  it.effect.fails("keyboardDragLaw holds on a quadrant point off the thousandths a drop rounds to (M2)", () =>
+    Effect.gen(function*() {
+      const model = { points: [{ label: "Docs", x: 0.31234, y: 0.1234 }] }
+      expect(yield* overOne(QuadrantChart, model)).toEqual(OK("keyboardDragLaw"))
+    }))
+
+  // Fails: "value:25.12 carries another edit than Diagram.moves offers": the keys show 25.12, the hundredths a drop
+  // rounds to; `Diagram.moves` offers 25.123.
+  it.effect.fails("keyboardDragLaw holds on an XY chart's bar off the hundredths a drop rounds to (M2)", () =>
+    Effect.gen(function*() {
+      const model = {
+        series: [{ kind: "bar" as const }],
+        rows: [{ label: "Q1", values: [20.123] }, { label: "Q2", values: [50] }],
+        y: { min: 0, max: 100 }
+      }
+      expect(yield* overOne(XyChart, model)).toEqual(OK("keyboardDragLaw"))
+    }))
 })

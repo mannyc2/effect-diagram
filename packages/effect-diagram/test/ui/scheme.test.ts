@@ -11,7 +11,8 @@
  * scheme its plugins' drawings take), is light whatever the page's own `color-scheme` (a page dark by its own
  * `:root{color-scheme:dark}`, with no `data-theme`, is still light), and dark once `data-theme="dark"` sits on the
  * page's root or on the view's box. A page that found it in Chrome set `data-theme="dark"` and its board stayed light:
- * the drawing wrote `color-scheme:light` inline, which outranks the views' own rule for a dark `data-theme`.
+ * the drawing wrote `color-scheme:light` inline, which outranks the views' own rule for a dark `data-theme`. A page that
+ * shows one `DiagramView` alone has no other view to bring that rule, and its box is the drawing itself.
  *
  * Each view is drawn afresh for each page, the attribute set before the first read: happy-dom keeps an element's
  * computed style through a change of the root's attributes. The check is also run on three planted mutants of a view's
@@ -26,7 +27,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
-import { Figure, Responsive } from "effect-diagram/ui"
+import { DiagramView, Figure, Responsive } from "effect-diagram/ui"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -81,6 +82,14 @@ const views: ReadonlyArray<Viewed> = [
     name: "Figure",
     view: Effect.succeed((h: Html.H<never>) => Figure(h, Kanban, kanban, { scheme: "attribute" })),
     box: ".ed-figure"
+  },
+  {
+    name: "DiagramView alone, 640 px wide",
+    view: Effect.map(
+      Effect.orDie(Diagram.draw(Kanban, kanban, { width: 640 })),
+      (d) => (h: Html.H<never>) => DiagramView(h, d.scene, { scheme: "attribute" })
+    ),
+    box: "svg.ed-root"
   }
 ]
 

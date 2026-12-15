@@ -6,8 +6,8 @@
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import type { VaryProblem } from "./dragTypes.ts"
-import type { Memory, VaryMemory } from "./memory.ts"
-import type { Params } from "./nodes.ts"
+import { hyp, type Memory, type VaryMemory } from "./memory.ts"
+import { fitsConstraint, nudged, type Params } from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
 
 type Point = Scene.Point
@@ -54,15 +54,18 @@ export const sameNumbers = <A>(v: VaryMemory<A>, a: Params, b: Params): boolean 
   return Math.hypot(...Array.map(a, (x, i) => (x - (b[i] ?? 0)) * (scale[i] ?? 1))) < 1e-4
 }
 
-/** A vary's solve as the solver reads it: the grabbed point's miss from `p` at some numbers, and the constraints. */
-export const problemOf = <A>(v: VaryMemory<A>, p: Point): VaryProblem | undefined => {
-  const g0 = predict(v, v.params)
+/**
+ * A vary's solve as the solver reads it, from `from` (its numbers unless given): the grabbed point's miss from `p` at
+ * some numbers, and the constraints.
+ */
+export const problemOf = <A>(v: VaryMemory<A>, p: Point, from: Params = v.params): VaryProblem | undefined => {
+  const g0 = predict(v, from)
   if (g0 === undefined) return undefined
   const constraint = v.node.constraint
-  const rows = constraint === undefined ? 0 : constraint(v.params).length
+  const rows = constraint === undefined ? 0 : constraint(from).length
   return {
-    params: v.params,
-    scale: scaleAt(v, v.params, g0),
+    params: from,
+    scale: scaleAt(v, from, g0),
     residual: (q) => {
       const g = predict(v, q) ?? g0
       return [p.x - g.x, p.y - g.y]
@@ -73,20 +76,102 @@ export const problemOf = <A>(v: VaryMemory<A>, p: Point): VaryProblem | undefine
   }
 }
 
-/** The numbers that put the grabbed point under `p`: the solver's (`Drag.VarySolver`), within the constraints. */
-export const solve = <A>(v: VaryMemory<A>, p: Point, solver: VarySolverShape): Params => {
-  const problem = problemOf(v, p)
-  if (problem === undefined) return v.params
+/**
+ * The numbers that put the grabbed point under `p`: the solver's (`Drag.VarySolver`), within the constraints, from
+ * `from` (the vary's numbers unless given).
+ */
+export const solve = <A>(v: VaryMemory<A>, p: Point, solver: VarySolverShape, from: Params = v.params): Params => {
+  const problem = problemOf(v, p, from)
+  if (problem === undefined) return from
   const q = solver.solve(problem)
   // A slope read off renders that saturate (a slice near the whole pie) can send a step past any number: kept.
-  return Array.every(q, globalThis.Number.isFinite) ? q : v.params
+  return Array.every(q, globalThis.Number.isFinite) ? q : from
 }
 
 /**
  * A vary with no constraint of its own is kept to what the check accepts, as a discrete state is: a solve whose state
- * fails it (a slice's value below 0, its Schema's floor) keeps the numbers it had, so a drop is always one it accepts.
+ * fails it (a slice's value below 0, its Schema's floor) keeps the numbers it had (`from`, its own unless given), so a
+ * drop is always one it accepts.
  */
-export const kept = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, q: Params): Params =>
-  q === v.params || v.node.constraint !== undefined || m.check(m.model, v.node.state(q).action) !== undefined
-    ? q
-    : v.params
+export const kept = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, q: Params, from: Params = v.params): Params =>
+  q === from || v.node.constraint !== undefined || m.check(m.model, v.node.state(q).action) !== undefined ? q : from
+
+/** How far some numbers put the grabbed point from `p`: endless where that is not known. */
+const missOf = <A>(v: VaryMemory<A>, q: Params, p: Point): number => {
+  const g = predict(v, q)
+  return g === undefined ? Infinity : hyp(g, p)
+}
+
+/** How many steps a scan for the numbers nearest the pointer takes each way along each number. */
+const SCAN = 64
+
+/**
+ * The numbers nearest `p` a step at a time from `from`: of them, and those that steps of one number (its own step, 8
+ * unless given: `nudged`) put within the constraints, `SCAN` each way along each, the ones whose grabbed point lies
+ * nearest. A switch's first solve starts from them too: the numbers it is handed may sit in a minimum of the miss far
+ * from the pointer, which the solve, going downhill, never leaves for a nearer one.
+ */
+const nearestNumbers = <A>(v: VaryMemory<A>, p: Point, from: Params): Params => {
+  let [best, least] = [from, missOf(v, from, p)]
+  Array.forEach(from, (_, i) => {
+    for (const sign of [-1, 1]) {
+      for (let k = 1; k <= SCAN; k++) {
+        const q = nudged(v.node, i, sign, k, from)
+        if (!fitsConstraint(v.node, q)) break
+        const miss = missOf(v, q, p)
+        if (miss < least) [best, least] = [q, miss]
+      }
+    }
+  })
+  return best
+}
+
+/** How many pieces a paced way through the numbers is read in, the grabbed point's path along it chord by chord. */
+const PIECES = 32
+
+/**
+ * The numbers shown on their way from `shown` to `aim`, in a straight line through the numbers: as far along it as puts
+ * the grabbed point `allowed` along its path, or `aim` where the path is no longer. The path is read at its middle
+ * first, then chord by chord where that makes it longer than `allowed`: a way that goes far and comes back is long.
+ */
+const paced = <A>(v: VaryMemory<A>, shown: Params, aim: Params, allowed: number): Params => {
+  const at = (t: number) => Array.map(shown, (x, i) => x + ((aim[i] ?? x) - x) * t)
+  const [g0, gm, g1] = [predict(v, shown), predict(v, at(0.5)), predict(v, aim)]
+  if (g0 === undefined || gm === undefined || g1 === undefined || hyp(g0, gm) + hyp(gm, g1) <= allowed) return aim
+  let [g, gone] = [g0, 0]
+  for (let k = 1; k <= PIECES; k++) {
+    const next = predict(v, at(k / PIECES)) ?? g
+    const piece = hyp(g, next)
+    if (gone + piece > allowed) return at((k - 1 + (allowed - gone) / piece) / PIECES)
+    ;[g, gone] = [next, gone + piece]
+  }
+  return aim
+}
+
+/**
+ * A vary's numbers solved for `p`, and those it shows. The solve goes on from the numbers it is in (`VaryMemory.aim`,
+ * else those shown); at a switch's first solve, where the vary was not shown at the last sample, from the numbers
+ * nearest the pointer too where it leaves the grabbed point off it, the nearer of the two shown at once. Shown before,
+ * the numbers shown go toward the solve's as far as the pointer's move since explains (`paced`): twice it, as law 5
+ * lets the state shown move a vary's marks, taken to move with its grabbed point (view.ts `leverageOf`), so a move
+ * that ends the minimum of the miss the solve was in sends them gliding to another, and at rest they keep still. New
+ * numbers, in whatever array a solver answers them (one may copy them), only where they put the grabbed point a
+ * ten-thousandth of a px or more from the numbers before (`sameNumbers`).
+ */
+export const solveShown = <M, A>(
+  m: Memory<M, A>,
+  v: VaryMemory<A>,
+  p: Point
+): { readonly q: Params; readonly aim: Params | undefined } => {
+  const from = v.aim ?? v.params
+  const solved = (start: Params) => kept(m, v, solve(v, p, m.solver, start), from)
+  let aim = solved(from)
+  if (v.at === undefined && missOf(v, aim, p) > m.feel.scale / 2) {
+    const other = solved(nearestNumbers(v, p, from))
+    if (missOf(v, other, p) < missOf(v, aim, p)) aim = other
+  }
+  if (sameNumbers(v, aim, from)) aim = from
+  const shown = v.at === undefined ? aim : kept(m, v, paced(v, v.params, aim, 2 * hyp(p, v.at)), v.params)
+  const q = sameNumbers(v, shown, v.params) ? v.params : shown
+  return { q, aim: sameNumbers(v, q, aim) ? undefined : aim }
+}

@@ -211,5 +211,18 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   m.shown = decide(m, p, { commit: true, hold: tremor || back })
   if (matchIdOf(m) !== was) m.switched = { at: held, from: was, within: m.shown.within ?? m.feel.stickiness }
   adoptPending(m)
+  heldWhere(m)
   glideHeld(m, paid, from)
+}
+
+/**
+ * The vary shown, floating or not, keeps where the pointer holds its grabbed point (`VaryMemory.at`), which paces its
+ * next solve; any other lets go of it and of the numbers it was on its way to, its next solve a switch's first.
+ */
+const heldWhere = <M, A>(m: Memory<M, A>): void => {
+  const a = m.shown.active
+  for (const v of m.varies.values()) {
+    if (a._tag === "Vary" && a.vary === v) v.at = heldAt(m)
+    else [v.at, v.aim] = [undefined, undefined]
+  }
 }

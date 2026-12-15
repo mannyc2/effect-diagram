@@ -39,7 +39,10 @@
  *   change each mark as much more as the twins the pointer passed since the render drawn last changed change it.
  * - FOLD_JUMPS (law 5, `blend`'s states, and law 3, `small`; Parcel's LID_JUMPS and LID_SHUTS): a vary's miss with
  *   two minima, the pointer off its reach; the solve keeps the one it is in till a move ends it, then shows the other
- *   at once, however far. m2-drag's: a vary paced to what the pointer explains glides (or the lead lets it jump).
+ *   at once, however far. Fixed by m2-drag: the numbers a vary shows are paced to what the pointer explains, the
+ *   grabbed point moving along their way to the solve's no farther than twice the pointer's travel a sample (solve.ts
+ *   `solveShown`), so they glide to the other minimum; a switch's first solve starts from the numbers nearest the
+ *   pointer (`./diagnosed-varies.test.ts`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -757,8 +760,9 @@ describe("FOLD_JUMPS: a vary shows its solve at once where a move ends the minim
    * LM's answer to 1.5 px of the grabbed point a solve, blend holds on Parcel's flaps; to 3 px, small does.
    * Paced, the numbers shown go from where they are toward the solve's, the knob at most twice the pointer's move along
    * its way a sample, 3 px for 1.5: on the first leg the knob moves 1.5 px a step, as the pointer; from x = 201 the
-   * numbers shown go round the corner and down the second leg toward 170, 3 px of the track a step, 2.55 px straight
-   * across the corner, to 102.5, then 3.00 px a step. The solve goes on from 170, the minimum it is in.
+   * numbers shown go round the corner and down the second leg toward 170, 3 px of the knob's way a step, measured in
+   * 32 straight pieces of it: the first, 99.5 to 101.70, cuts the corner, 1.77 px, so the step reaches 102.93, 2.97 px
+   * straight from (199.5, 50), then 3.00 px a step. The solve goes on from 170, the minimum it is in.
    */
   it.effect(
     "on an L-shaped track, led 70 px off its first leg and along it in 1.5 px steps, the knob the state shown draws moves at most the 3.5 px law 5 allows a step: past the corner the numbers shown glide toward 170, 3 px of the track a step (m2-drag, M2)",

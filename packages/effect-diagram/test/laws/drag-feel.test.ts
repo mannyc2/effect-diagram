@@ -134,8 +134,10 @@ interface Known {
 // layout's `small`; with the held key right, the pointer reached the order moves of Gantt and Journey, whose labels
 // snapped as a landing's fade mixed them (`TEXT_SNAPS`, cut down to the slider too). Morph now crossfades a text whose
 // words change (m2-diagnose's fix), which clears `still` on Gantt, GitGraph, Ishikawa and Journey; it shows Sankey's
-// label crossfading as its number changes, which `small` reads as no listed change lets it (`WORDS_UNCOUNTED`). The
-// free layout's `still` was the manual engine's: pinning the dragged node placed every other node again, right of it,
+// label crossfading as its number changes, which `small` read as no listed change let it (`WORDS_UNCOUNTED`): the
+// law's, its rate reading the listed renders' boxes and not their words. It now counts a text they draw in other words
+// as a whole fade, for a text's fade alone (feel/rate.ts; `./drag-feel-rate.test.ts`), and `small` holds. The free
+// layout's `still` was the manual engine's: pinning the dragged node placed every other node again, right of it,
 // which `still` read on the free layout (`RE_GRID`) and on a page's between there, as `SCENE_GROWS` (the scene grew
 // from 290 px wide past 470 as the other nodes moved right). With pinning one node moving no other (m2-interaction's
 // third round), both hold, and so does `rebase`, which met it too; its `blend` is still the router's (`ROUTE_JUMPS`).
@@ -159,6 +161,10 @@ interface Known {
 // reads a paint that draws nothing (none named, or `none`) as clear, and a text's or an icon's fill it names none of
 // as the ink it is drawn in (as morph mixes it since `INK_SNAPS`), in the engine's measure and in the law's alike:
 // `still` holds on all three.
+// m2-feel-laws reads a grab where the pointer holds it, the press's offset from it (`OFFSET_ANCHORS`), so `rebase` now
+// checks a line pressed off its end, which it passed as never under the pointer, and found `REGENERATED_END`: a
+// regenerating rebase asked for its spec at the pointer, not at the grab, as m2-diagnose found on the docs' body
+// (REGRABBED). Since the engine asks at the drag's grab in the edit's scene (28590835), `rebase` holds there.
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
@@ -166,18 +172,12 @@ const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: a
   "free node's pins in the engine's frame, and pinning one node moving no other), blend's first case is " +
   "edges/n0->n2 jumping 2.78 px for 1.50 px, the router's: as n0's pin moves from 37.0, 102.0 to 37.1, 102.1, the " +
   "line's box goes from 196 px wide to 110"
-const WORDS_UNCOUNTED = "a landing's fade crossfades a label whose words change (morph text.ts, since TEXT_SNAPS), " +
-  "and glides counts the fade's opacity at the scene's diagonal while the rate it allows counts no change of " +
-  "words between the listed renders, only their boxes: Sankey's vary on links/Power->Homes fades 'Power 69.5' for " +
-  "'Power 65', 84.11 px of the 930.8 px diagonal a sample as the pointer moves 5.78 px, against 2 x 2.94 px a px " +
-  "(feel/laws/continuous.ts spread and glides; the law's, m2-feel-laws, M2)"
 const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touches its spot: dragging a dot under " +
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]
 

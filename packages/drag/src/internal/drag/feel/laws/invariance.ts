@@ -12,21 +12,11 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import {
-  check,
-  HZ120,
-  land,
-  move,
-  moveAt,
-  type Run,
-  type Seen,
-  settle,
-  settledPreview,
-  walk,
-  walkSettled
-} from "../drive.ts"
+import { check, HZ120, land, move, moveAt, type Run, type Seen, settle, settledPreview, walk } from "../drive.ts"
+import { startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, atZoom, idsOf, pairsOf, pressAt, ready, session } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
+import { ratesNear } from "../rate.ts"
 import { drawnOf, hyp, lerp, mostChanged, type Point, rng, toScreen, toward } from "../space.ts"
 import { glides, settleFrames } from "./continuous.ts"
 
@@ -93,14 +83,14 @@ export const small = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
         const step = ctx.feel.jitterPx + 0.5
         yield* walk(run, line(run.sample.at, from, 6), HZ120)
         const start = run.seen.length - 1
-        yield* walkSettled(run, line(from, to, step), HZ120)
+        const specs = yield* walkKeeping(run, line(from, to, step), HZ120)
         const d = hyp(from, to)
         const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d }
         for (const s of switchesOf(run.seen.slice(start)).slice(0, 4)) {
           yield* walk(run, through(run.sample.at, sway(s.at, dir, ctx.feel.stickinessPx), step), HZ120)
         }
         yield* noChatter(ctx, run)
-        yield* glides(ctx, run)
+        yield* glides(ctx, run, ratesNear(ctx, startsOf(ctx, run.seen, specs)))
       })), { concurrency: 1, discard: true })
 
 // ── zoomInvariance ────────────────────────────────────────────────────────────
@@ -218,10 +208,10 @@ export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 // ── rateInvariance ────────────────────────────────────────────────────────────
 
 /**
- * A path at 120 Hz, an even number of points: through the anchors in a seeded order, two frames at each (so a stop is a
- * sample at 60 Hz too: a coalesced point is never matched), then on past the last in a run that speeds up to the end.
- * No 60 Hz frame travels a third of `admitPx`, the most admission pays a sample: past it a capped admission pays less
- * at 60 Hz than at 120 Hz, and a landed target's glide (drag-semantics §10) could part the rates by right.
+ * A path at 120 Hz, an even number of points: through the anchors in a seeded order, two frames at each (a stop is a
+ * sample at 60 Hz too), then on past the last in a run that speeds up to the end, its last 60 Hz frames travelling
+ * past a third of `admitPx`, the most admission pays a point, up to the whole of it. A coalesced point is matched in
+ * turn and pays its own admission (drag-semantics §8), so however fast a frame goes the two rates pay alike.
  */
 const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
   const press = pressAt(ctx)
@@ -233,11 +223,10 @@ const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
     from = stop
   }
   const before = out.length > 2 ? out[out.length - 3] ?? press : press
-  const most = ctx.feel.admitPx / 6 - 0.01
   let [at, step] = [from, 1.5]
   const angle = hyp(before, from) < 1e-6 ? ctx.random() * 2 * Math.PI : Math.atan2(from.y - before.y, from.x - before.x)
-  for (let i = 0; i < 6; i++) {
-    at = toward(at, angle, Math.min(step, most))
+  for (let i = 0; i < 9; i++) {
+    at = toward(at, angle, step)
     out.push(at)
     step *= 1.5
   }

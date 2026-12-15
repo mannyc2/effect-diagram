@@ -78,10 +78,17 @@ interface Known {
 // `THIN_BLEND` and `GROUP_SHIFT`, each cut down to the slider in
 // `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`; a glint, and behind it a pupil, Parcel showed
 // over narrow bands of the openness, now graded with it (`../src/internal/face.ts`), which cleared blend on the face;
-// and a side's fade that blend's rate does not count. m2-feel-laws' `order`, which holds a drag's renders to its stop
-// against their landing as asked, found `BOX_ORDER`: the engine's, a vary's solved numbers never asked for while its
-// first render is out (`UNASKED`, cut down to the slider beside `GROUP_SHIFT`). m2-drag's sixth round asks for the
-// newest numbers once that render lands: `order` holds on the box, and on the flaps, which `OFF_FLAP_WALK` named.
+// and a side's fade before it goes edge-on that blend's rate, read at the press, did not count: read where the state is
+// too (feel/rate.ts), it holds, and the kernel's fade shows behind it. m2-feel-laws' `order`, which holds a drag's
+// renders to its stop against their landing as asked, found the box's vary settling on two shapes 41.42 px apart by its
+// renders' timing, which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`), which
+// m2-drag's sixth round fixed: a vary asks for its newest numbers once its first render lands. On the box it was the
+// law's too: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the part's
+// placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the flaps).
+// Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines. Once a fade the
+// listed renders show no longer explains a mark's move (feel/rate.ts), blend found the right lid's vary jumping far
+// past its anchors, which that fade had let through (`LID_JUMPS`, beside the lid's plants in
+// `../../../packages/effect-diagram/test/laws/drag-feel-parcel.test.ts`).
 // m2-drag's item 20 (the engine reads the grabbed point where the press holds it) fixed small on the box, and shows the
 // feel pressing a placed flap off it; with m2-feel-laws' `blend` (the state shown glides too) and `order`, the
 // off-flap press fails those on the flaps as well. Its item 21 draws a between with a join by the join's renders
@@ -92,51 +99,57 @@ interface Known {
 // m2-diagnose's glint and pupil graded with the openness (`FACE_BLEND`, fixed) clear the eye's flip; merged, `follow`
 // on the face meets the mouth held 0.51 px off at a listed state (`FACE_FOLLOW`), and `still` on the face holds, the
 // tremor's weights (`EYE_AT_REST` on v2/phases, `THIN_BLEND`'s) not reaching a between drawn by its join's renders.
+// Merged with m2-feel-laws' `boxOf`, which reads a placed mark's map once, the feel presses a flap on it: `follow`
+// and `order` hold on the flaps (`PRESS_OFF_FLAP`, `OFF_FLAP_WALK`), and `blend` meets `LID_JUMPS`; `order` holds on
+// the box (`BOX_ORDER`, which met `UNASKED` there through the same press). On the lid, with both merged, `small`
+// meets the lid's vary shut for its first frame (`LID_SHUTS`). `blend` holds on the face: the brows' blend fading
+// eye.right.glint 166.03 px in a 1.5 px step that pays 38.31 px of fade (`PACED_LEVERAGE`) is within what `paced`
+// allows since it adds what the pointer pays to `glides`' bound, the face's listed renders fading 242.15 px a px; and
+// the mouth's step between two faces whose anchors lie 0.47 px apart, the state shown drawing the glint 547.16 px on,
+// may change it as much as those two do, which the pointer cannot tell apart (feel/rate.ts `Twins`).
 // m2-diagnose cut `FACE_FOLLOW` down to the slider: `follow` against `blend`'s glides at stops under a px apart.
+// Since the twins, glides lets a step past two faces under a px apart show at once what they change, and with the
+// kernel's `fadeIn` off `follow` and `blend` hold on the face: what is left is the engine's fade, and the walk's rest.
 // m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then meets a
-// landing's fade, as on the face, and the law's own press off a placed part (`PRESS_OFF_FLAP`).
+// landing's fade, as on the face.
 const BOX_FOLLOW = "with the kernel's `fadeIn` on, box/top's grabbed point is 0.86 px from the pointer at a listed " +
-  "state's anchor (case 1, noticing), where with it off case 1 holds: a landing's fade, as on the face (FACE_FOLLOW), " +
-  "not diagnosed further. With `fadeIn` off, the placed box (case 2) is pressed off box/front, its grabbed point held " +
-  "124.02 px from the pointer where a listed state's anchor is 119.96 px off (PRESS_OFF_FLAP, m2-feel-laws'); with " +
-  "a placed mark's box read once as well, follow holds on the box. The held part shifted inside its group " +
-  "(GROUP_SHIFT) is fixed (M2)"
-const BOX_BLEND = "dragging the box by its right side, Parcel fades the side out over the last 3.4° before it goes " +
-  "edge-on (shapes.ts facing), 0.44 of it in one 1.48 px step: 242 px as blend counts a fade, 16.82 px a frame " +
-  "through the render's fade, against a rate read off ±2° nudges where both sides show whole (feel/laws/" +
-  "continuous.ts; the law's, m2-feel-laws, M2)"
-const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
-  "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin winks the right eye, its glint dimmed " +
-  "0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more allow for 0.51 px (a spread " +
-  "of 328.63, 335.70 px), so the engine fades the grin in, as blend's glides asks (view.ts landingFade), and " +
-  "follow reads the fade's first frame, the laugh's. At stops under a px apart one of the two laws gives way " +
-  "whatever an engine does (drag/diagnosed-rigs.test.ts FACE_FOLLOW; feel/laws/continuous.ts follow, and spread, " +
-  "which skips stops under a px apart where spec 04 law 5 does not; the laws', m2-feel-laws, M2). With the " +
-  "kernel's `fadeIn` off, the brows (case 2, brows/left) are 1.39 px off: the feel presses them 200.86 px off on the " +
-  "placed case (PRESS_OFF_FLAP)"
-const FACE_PACED = "the brows' blend moves eye.right.glint 166.03 px in a frame where `paced` pays 40.31 px, the " +
-  "kernel's `fadeIn` on or off"
-const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list by a fade's pace and the pointer's " +
-  "own travel, mark for px, while a vary's or a blend's marks move by its leverage, as `glides` allows: a landing " +
-  "the pointer explains, shown at once (JOIN_FADES), or taken as the end of a fade under way, moves more " +
-  "(feel/laws/continuous.ts paced; m2-feel-laws, M2)"
+  "state's anchor (case 1, noticing), where with it off case 1 holds: a landing's fade, as on the face " +
+  "(FACE_FOLLOW), not diagnosed further. With `fadeIn` off, follow holds on the box, the placed box pressed on it " +
+  "since a placed mark's box is read once (PRESS_OFF_FLAP). The held part shifted inside its group (GROUP_SHIFT) is " +
+  "fixed (M2)"
+const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
+  "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
+  "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, " +
+  "from noticing, the side Parcel fades out before it goes edge-on fading back in by the kernel's `fadeIn` as the " +
+  "box turned back (JOIN_FADES)"
 
-const PRESS_OFF_FLAP = "the feel presses a flap 172 to 189 px off it: `boxOf` maps a placed mark a second time " +
-  "(feel/space.ts: `Drag.mainMarks` gives it placed, and `Scene.bounds` already applies its map), so the grab is " +
-  "clamped to the flap's edge and held that far from the pointer (drag-semantics 7), while follow reads the grabbed " +
-  "point under the pointer (feel/laws/continuous.ts; m2-feel-laws, M2)"
-const OFF_FLAP_WALK = "pressed off the flap (`PRESS_OFF_FLAP`), the feel walks the pointer through the poses' " +
-  "places, and the held point as far off them, where the open that brings the flap nearest jumps from one side of " +
-  "its arc to the other: the state shown moves body.inside 609.32 px as the pointer moves 1.48 px; pressed on the " +
-  "flap, it holds (feel/space.ts boxOf; m2-feel-laws, M2)"
+const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
+  "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
+  "that the listed renders' moves allow where the state is, 3.94 px a px (2.10 at the press); the fade they show at " +
+  "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
+const LID_SHUTS = "from the start placed off the middle and leaning, as small's walk across the left lid's poses " +
+  "(standing up, laid back) leaves them for the lid's vary, the vary's first frame draws the numbers it starts from, " +
+  "the lid shut and the tape across the top whole, the lid carried toward the pointer inside its placed group " +
+  "(GROUP_SHIFT), and the next, 2.35 px on, its solve's, the lid at the end of its range (160.43°) and the tape " +
+  "gone: tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (for " +
+  "m2-diagnose, M2)"
+const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
+  "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin's landing fades in, and follow reads the " +
+  "fade's first frame, the laugh's. Two causes, either enough. The engine's: the grin winks the right eye, its glint " +
+  "dimmed 0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more explain for 0.51 px (a " +
+  "spread of 328.63, 335.70 px), and view.ts landingFade counts nothing for the two faces under a px apart, which " +
+  "blend's glides lets a step past both change at once (feel/rate.ts Twins; drag/diagnosed-rigs.test.ts " +
+  "FACE_FOLLOW cuts it down). The walk's: follow's walk turns back there (y 280.04, 280.59, 280.08), three " +
+  "samples within half the jitter of each other, which the engine takes for the pointer at rest (actor.ts atRest), " +
+  "and a landing at rest fades in (law 2). With the kernel's `fadeIn` off, follow and blend hold on the face (for " +
+  "the lead to route, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
+  { law: "small", on: "flaps", bug: LID_SHUTS },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
-  { law: "follow", on: "flaps", bug: PRESS_OFF_FLAP },
   { law: "follow", on: "face", bug: FACE_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "blend", on: "flaps", bug: OFF_FLAP_WALK },
-  { law: "blend", on: "face", bug: `${PACED_LEVERAGE}: ${FACE_PACED}` }
+  { law: "blend", on: "flaps", bug: LID_JUMPS }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

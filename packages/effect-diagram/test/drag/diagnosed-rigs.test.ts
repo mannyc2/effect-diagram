@@ -1,6 +1,6 @@
 /**
  * Bugs behind the docs character's and Parcel's `it.fails` (`apps/docs/test/posing.test.ts`,
- * `examples/parcel/test/Laws.test.ts`), each found on the rig and cut down to the slider (`slider.ts`) or to a blend of
+ * `examples/parcel/test/feel-laws.ts`), each found on the rig and cut down to the slider (`slider.ts`) or to a blend of
  * two scenes: the smallest case that shows it, its answer worked by hand from the law it breaks. Each is `it.fails`
  * till its fix lands; then it passes here, and the `KNOWN` entries that name it go.
  *
@@ -17,8 +17,11 @@
  *   measured where it is drawn. m2-drag's.
  * - OPEN_INTO_CLOSED (law 3, `small`, and law 11, `jitter`: the face's mouth under a landing's fade, behind
  *   MOUTH_OUTRUNS and TREMOR_FIRST): an open line blended into a closed outline pulls its far corner in. Morph's.
- * - GROUP_SNAPS (law 2, `still`; Parcel's HANDS_JUMP, BOX_SMALL, FACE_BLEND and the finger in REST_IN_TREMOR): a
- *   landing's fade takes each group whole from the heavier side, so a mark its group places jumps at 0.5. Morph's.
+ * - GROUP_SNAPS (law 2, `still`; Parcel's HANDS_JUMP, BOX_SMALL and FINGER_AT_REST): a landing's fade took each
+ *   group whole from the heavier side, so a mark its group places jumped at 0.5. Fixed in morph: a blend mixes each
+ *   group's transform and opacity by weight.
+ * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out are never
+ *   asked for once it lands. m2-drag's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -27,6 +30,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import {
@@ -313,7 +317,7 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
       const shut = lip(outline([[0, 10], [10, 10], [20, 10], [16, 12], [10, 12], [4, 12]], true))
       const rights = Array.map([0.1, 0.25, 0.5, 0.75, 0.9], (t) => {
         const b = Scene.boundsOf(Morph.between(open, shut, t), ["lip"])
-        return Number((b.x + b.width).toFixed(2))
+        return Number.round(b.x + b.width, 2)
       })
       expect(rights).toEqual([20, 20, 20, 20, 20])
     }
@@ -367,6 +371,58 @@ describe("GROUP_SNAPS: a landing's fade moves a mark its group places as the gro
         expect(edges[edges.length - 1]).toBe(145)
         // No step past the bound: none of 100 px at once.
         expect(Array.filter(steps, (step) => step > 42.66)).toEqual([])
+      })
+  )
+})
+
+describe("UNASKED: a vary's numbers solved while its first render is out are not asked for once it lands", () => {
+  /** The slider with a tag drawn where its value is: a 10 × 10 box centred on (value, 20), which no drag holds. */
+  const tagged = (value: number): Scene.Scene => {
+    const scene = sceneAt(value)
+    const tag: Scene.Mark = { _tag: "Rect", id: "tag", role: "node", x: value - 5, y: 15, width: 10, height: 10 }
+    return { ...scene, marks: [...scene.marks, tag] }
+  }
+  /**
+   * The vary of the value, pressed on the knob at 150 and led to (350, 50), past the track's end, where it rests: the
+   * solve holds the value at 300, the track's end. Its tag (`tag`, drawn at the value) and the drop, once settled.
+   * `hold` holds the first render, the start's numbers' (150, which calibrates the guess), till the pointer is there.
+   */
+  const settled = (hold: boolean) =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      if (!hold) yield* Deferred.succeed(gate, undefined)
+      const target = slider({
+        spec: (state) => continuous(state),
+        render: (state) => Effect.as(state.value === 150 ? Deferred.await(gate) : Effect.void, tagged(state.value))
+      })
+      const s = yield* Drag.start(target, { ...pressAt(150), scene: tagged(150) })
+      for (let seq = 1; seq <= 4; seq++) {
+        yield* s.move(Drag.sample({ x: 350, y: 50 }, seq, 16 * seq))
+        yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+      }
+      yield* Deferred.succeed(gate, undefined)
+      let p = yield* moveTo(s, 350, 50, 5)
+      for (let seq = 6; seq <= 16; seq++) p = yield* moveTo(s, 350, 50, seq)
+      // To hundredths: the solve holds the value at the track's end to its tolerance, 1e-6.
+      const round = (x: number | undefined) => (x === undefined ? undefined : Number.round(x, 2))
+      return { tag: round(Scene.boundsOf(p.scene, ["tag"]).x), value: round(Option.getOrUndefined(p.choice)?.value) }
+    })
+
+  /**
+   * Law 6 (`order`) has a continuous state's scene settle alike whenever its renders land. Landing as asked, 300's
+   * render lands: the tag is drawn at 300, its box from 295, and the drop is 300. With the first render held, the value
+   * is 300 too, but nothing asks for 300's render: match.ts `evalVary` wants a solve's numbers only when the solve moves
+   * them, and while the start's render is out it keeps wanting that one; once it lands (land.ts `landVary` clears
+   * `wanted`) the solve, held at the track's end, gives back the numbers it has, and the drag settles on 150's render,
+   * the knob shifted under the pointer and the tag left at 150, from 145, though the drop is 300.
+   */
+  it.effect.fails(
+    "a vary whose first render is out while the solve goes on to the track's end settles on that render: the tag drawn at 150 while the value, and the drop, are 300 (match.ts evalVary wants only numbers a solve moves; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const asAsked = yield* settled(false)
+        const held = yield* settled(true)
+        expect([asAsked, held]).toEqual([{ tag: 295, value: 300 }, { tag: 295, value: 300 }])
       })
   )
 })

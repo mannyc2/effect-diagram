@@ -78,7 +78,8 @@ interface Known {
 // `THIN_BLEND` and `GROUP_SHIFT`, each cut down to the slider in
 // `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`; a glint Parcel shows over a narrow band; and a
 // side's fade that blend's rate does not count. m2-feel-laws' `order`, which holds a drag's renders to its stop
-// against their landing as asked, found `BOX_ORDER`.
+// against their landing as asked, found `BOX_ORDER`: the engine's, a vary's solved numbers never asked for while its
+// first render is out (`UNASKED`, cut down to the slider beside `GROUP_SHIFT`).
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
 const PUPIL_AT_REST = "at rest over the face's between, a quarter px of tremor moves 13% of the blend onto " +
@@ -99,9 +100,12 @@ const FACE_BLEND = "dragging an eye, the glint fades 0.6 in one 1.39 px step, 33
   "a step; a wider band changes what Parcel shows, so it is reported, not fixed (Parcel's, for the lead, M2)"
 
 const BOX_ORDER = "dragging the box by its right side from the start placed off the middle and leaning, renders " +
-  "landing as asked and renders held till the pointer stops settle the vary on two shapes 41.42 px apart: held, " +
-  "the body is 159 px tall, not 200, 147 px wide, not 134, and the lid 36 px lower (undiagnosed: the solve finds " +
-  "another solution by where it starts, as BOX_BLEND's jumps; m2-diagnose, M2)"
+  "held from the press leave the drag on the start's render: the solve puts squash and rack at their ends (1.3, 0.6) " +
+  "while the first render, of the start's numbers (1.0, 0), is out, and once it lands nothing asks for theirs " +
+  "(match.ts evalVary wants a solve's numbers only when the solve moves them, and not while that render is out; " +
+  "land.ts landVary clears it), so flap.right is drawn 41.42 px from where renders landing as asked put it, though " +
+  "the drop is 1.3, 0.6; with fadeIn off too, and on m2-drag's branch (45.76 px on box/front) (UNASKED, " +
+  "drag/diagnosed-rigs.test.ts; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: PUPIL_AT_REST },

@@ -223,8 +223,8 @@ export interface Display {
   readonly to: Scene.Scene
   fade: number
   /**
-   * How many whole fades the landing takes: 1, or the most any mark moves as one sees it (`seenMove`) over the press's
-   * scene's diagonal, where a landing moves one farther than that (spec 04 law 2's "at least").
+   * How many whole fades the landing takes: 1, or the fastest a fade moves what one sees (`fadePace`) over the press's
+   * scene's diagonal a fade, where a landing moves one faster than that (spec 04 law 2's "at least").
    */
   readonly span: number
 }
@@ -283,6 +283,22 @@ export interface Memory<M, A> {
   shown: Shown<M, A>
   /** A landed render still fading in; undefined once it is in. */
   display: Display | undefined
+  /**
+   * The held part kept where an edit found it on screen (law 14(a)); undefined where no edit moved it, or once it is
+   * home.
+   */
+  hold: Hold | undefined
+}
+
+/**
+ * After a rebase whose edit moved the held part from under the pointer, how far from where the scene draws the part it
+ * is drawn (`by`), so its grabbed point stays where it was on screen, under the pointer: the drag in hand keeps it,
+ * whatever the edit does to it. It stays while the pointer rests; once the pointer moves past the jitter (`free`), it
+ * glides home as the pointer pays, as a target glides to its render (`glide.ts`).
+ */
+export interface Hold {
+  by: Point
+  free: boolean
 }
 
 /**

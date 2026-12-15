@@ -23,9 +23,9 @@
  * renders run behind the pointer, nearest first, each on a fiber of its own that posts its result to the actor, and
  * the pointer pays for every change: a target read from a render glides from its guess at most a third of `admitPx` a
  * sample, and under hand tremor (`jitterPx`) by time instead (`admitMs`), never changing the match nor making the
- * first, so a press held still matches nothing. The feel's distances are screen px, divided by the camera's zoom
- * (`StartOptions.camera`), so a drag feels the same at every zoom. Previews are stamped with the sample they answer,
- * the epoch and the match's id.
+ * first, so a press held still matches nothing. The feel's distances are screen px, read once at the press at the
+ * camera's zoom (`StartOptions.camera`, fixed for the drag's life), so a drag feels the same at every zoom. Previews
+ * are stamped with the sample they answer, the epoch and the match's id.
  *
  * Imports `scene` and `morph`, and `motion` for the clock helpers' `Script.Unreachable` until M6 (specs/FINISH.md):
  * no `Part`, `Patch`, `Layout` or `Text` (PAT-19).
@@ -225,7 +225,9 @@ export const custom = <S, A>(operator: {
 
 /**
  * `background` while the pointer is far from the spec's nearest target: on past `gapOut` screen px, off again inside
- * `gapIn` (hysteresis, so a pointer on the boundary never chatters).
+ * `gapIn` (hysteresis, so a pointer on the boundary never chatters). A gap left out is the feel's in effect at the
+ * press: `gapOut` its `farPx`, `gapIn` that less its `stickinessPx` (48 and 40 by default), so `{}` follows a host's
+ * `layerFeel`.
  */
 export const whenFar: {
   <S, A>(background: Spec<S, A>, options: Gaps): (self: Spec<S, A>) => Spec<S, A>
@@ -237,8 +239,8 @@ export const whenFar: {
       _tag: "WhenFar",
       node: node(self),
       background: node(background),
-      gapIn: Math.min(options.gapIn, options.gapOut),
-      gapOut: Math.max(options.gapIn, options.gapOut)
+      gapIn: options.gapIn,
+      gapOut: options.gapOut
     })
 )
 

@@ -413,6 +413,11 @@ _In progress, led from gpu since 2026-12-14._
     - **Found and routed:**
       - A Kanban card let go over a lane can be put back; it goes to m2-diagnose.
       - A trackpad pinch zooms 1.06× for the fingers' 1.5×; it goes to m2-ui's round 3.
+  - `v2/m2-ui`'s round 3 (9f6068d3): **a trackpad pinch follows the fingers.** A wheel with Control zooms by
+    `exp(-deltaY / 100)`, which is how Chrome encodes a pinch. Each wheel is capped at what a plain wheel zooms for its
+    own delta, or for 100 px if that's more, so a mouse notch zooms as much with Control as without it. The board and
+    the stage share the camera, so both change. `unifiedCameraLaw`'s model was restated in step, and it rejects the
+    old rule, an uncapped `exp` and a fixed cap.
   - `v2/m2-diagnose`'s phase 5 (fa65f6c7):
     - **INK_SNAPS fixed in morph.** When one state lacks a text's or an icon's fill, it mixes with the ink the text is
       drawn in (the palette's `text`, `text2` for an icon, or black), by the weights. A fill of `none` mixes with clear.
@@ -505,6 +510,10 @@ _In progress, led from gpu since 2026-12-14._
     grab within 0.5 px of the pointer, whatever the edit does to it (EDIT_MOVES_HELD).
   - **A paint that one drawing lacks reads as clear,** in the engine's measure and in `still`'s alike (FAINT_WHOLE).
     Before, it read as unread, which hid a snap between none and a colour.
+  - **Command with the wheel keeps the plain wheel's rate.** Only Control, which is Chrome's pinch, zooms at the
+    pinch's rate. A Mac trackpad's two-finger scroll with Command then zooms 1.5× for 300 px, not about e³ with its
+    momentum on top. The gesture mount reports Command apart from Control. This is m2-interaction's next round, with
+    `camera.ts` following.
   - **A press cancelled before it moves leaves the selection as it was** (PINCH_SELECTS). A pinch's first finger, or a
     touch the page takes for a scroll, neither selects nor clears.
   - **A part let go anywhere over a container lands in it.** Core's catalog makes each `into` a drop zone: the
@@ -599,6 +608,8 @@ _In progress, led from gpu since 2026-12-14._
 - **Page tools during a drag.** A drag reads its feel at the press's zoom, and its session's camera is fixed for the
   drag's life (M2). A page tool that moves the camera mid-drag, such as a touch pan or a pinch, must either end the
   drag or carry the new camera into the session. Spec 04 says this; the page-tools contract decides which.
+- **Safari's trackpad pinch.** Safari sends a pinch as WebKit's `gesturechange`, not as a Control wheel, and the
+  gesture mount reads no `GestureEvent`. Check it in Safari with the page tools.
 - **Touch on a real phone.** In headless Chrome under CDP, a touch that landed on a part reached the board only with
   the touch's next event, 70 ms late in a drag (m2-ui, `ui-events.md`). That may be how CDP dispatches touches. Check a
   touch drag on a phone before touch is called done.

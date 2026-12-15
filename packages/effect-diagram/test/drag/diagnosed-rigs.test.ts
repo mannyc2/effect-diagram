@@ -5,27 +5,33 @@
  * till its fix lands; then it passes here, and the `KNOWN` entries that name it go.
  *
  * - JOINED_REBASE (law 14, `rebase`; the face's BLEND_REBASE): a `between` mixed by a `join`, its members guessed,
- *   rebased while the pointer is still. m2-drag's.
+ *   rebased while the pointer is still. Fixed by m2-drag: after a rebase the kept scene stays till every member has
+ *   faded in, with a join as without one.
  * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asked the target for its spec at the
  *   pointer, not at the drag's grab. Fixed in the engine: it asks at the grab, as a chained state's spec is asked.
  * - EDIT_MOVES_HELD (law 14, `rebase`; the body's BODY_REBASE, behind REGRABBED): a rebase whose edit moves the held
- *   part, the start shown after it, draws the part where the edit puts it, off the pointer. m2-drag's.
+ *   part, the start shown after it, drew the part where the edit puts it, off the pointer. Fixed by m2-drag: the drag
+ *   keeps the held part where the edit found it on screen while the pointer rests, and it glides home as the pointer
+ *   pays once it moves.
  * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matched at its own point alone.
  *   Fixed in the engine: each point coalesced into a move is matched in turn, then the move's own.
  * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match held
  *   nothing for the start. Fixed by m2-drag (58c13c5e): the first match holds the start for the stickiness, as a
  *   match it shows.
- * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights follow tremor at rest. m2-drag's.
- * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part is shifted inside its group by a delta
- *   measured where it is drawn. m2-drag's.
+ * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights followed tremor at rest. Fixed by m2-drag:
+ *   within half a screen px of where the pointer last moved, a between is read there.
+ * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part was shifted inside its group by a delta
+ *   measured where it is drawn. Fixed by m2-drag: the delta is taken back through the group's map (and the camera's,
+ *   and a pose about a fixed point) before it moves the part's own points.
  * - OPEN_INTO_CLOSED (law 3, `small`, and law 11, `jitter`: the face's mouth under a landing's fade, behind
  *   MOUTH_OUTRUNS and TREMOR_FIRST): an open line blended into a closed outline pulled its far corner in. Fixed in
  *   morph: the line is retraced, out and back, and fitted closed to closed, its ends on the outline's corners.
  * - GROUP_SNAPS (law 2, `still`; Parcel's HANDS_JUMP, BOX_SMALL and FINGER_AT_REST): a landing's fade took each
  *   group whole from the heavier side, so a mark its group places jumped at 0.5. Fixed in morph: a blend mixes each
  *   group's transform and opacity by weight.
- * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out are never
- *   asked for once it lands. m2-drag's.
+ * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out were never
+ *   asked for once it landed. Fixed by m2-drag: a landing of numbers the solve has left asks for the newest, where
+ *   nothing else is asked for.
  * - FACE_FOLLOW (law 4, `follow`, against law 5's glides; Parcel's FACE_FOLLOW): two stops under a px apart whose
  *   renders differ more than the stops a px apart allow for that: the step between them fades in, as glides asks, and
  *   `follow` reads the fade's first frame. The laws', m2-feel-laws'.
@@ -64,7 +70,7 @@ const centreX = (p: Drag.Preview<Slider>, id: string): number => {
   return b.x + b.width / 2
 }
 
-describe("JOINED_REBASE: a rebase lets the kept scene go once a between's join has a render, its members not faded in", () => {
+describe("JOINED_REBASE: a rebase keeps the scene on screen till a between's members have faded in, join or not", () => {
   /**
    * A `between` of the slider at 50 and at 150, each guessed where its knob is drawn, mixed by a join (the value the
    * weights average to), pressed on the knob at 100 and held there. An edit from elsewhere puts the slider at 50.
@@ -74,11 +80,15 @@ describe("JOINED_REBASE: a rebase lets the kept scene go once a between's join h
    * 16/120 a sample): each member weighs its fade times its share (match.ts `weighed`) and the join mixes the shares
    * among those that weigh (memory.ts `joinedChoice`), 50 + 100·f/(1 + f), 61.76 one sample in. 844d6e8b's guard keeps
    * the scene on screen only while no render of the join has landed (view.ts `sceneOf`, `a.blend?.scene ===
-   * undefined`), though the blend is not whole: the join's first render is drawn, the knob's box at 56.76, 38.24 px
-   * from the pointer, easing back to 95 as 150 fades in. Without the join the guard holds: 95 every frame.
+   * undefined`), though the blend is not whole: the join's first render was drawn, the knob's box at 56.76, 38.24 px
+   * from the pointer, easing back to 95 as 150 faded in. Without the join the guard held: 95 every frame.
+   *
+   * The kept scene now stays till the members hold the whole blend (view.ts `blendedOf`, `a.held`), with a join as
+   * without one: 150 fades in by time, 16/120 a sample, whole on the eighth, where the weights are 0.5 and 0.5 and the
+   * join's value 100, whose render draws the knob's box at 95 too. 95 every frame.
    */
-  it.effect.fails(
-    "a between by a join, its members guessed, rebased while the pointer is still: the join's first render, its other member not faded in, lets the kept scene go, and the knob is drawn 38.24 px from the pointer (view.ts sceneOf's guard, 844d6e8b; match.ts weighed; m2-drag, M2)",
+  it.effect(
+    "a between by a join, its members guessed, rebased while the pointer is still: the kept scene stays till its other member has faded in, and the knob is drawn at 95, under the pointer, every frame",
     () =>
       Effect.gen(function*() {
         const join = (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({
@@ -122,8 +132,9 @@ const byGrab = (stickiness?: number) =>
   })
 
 /**
- * The knob's box, x, on each frame of a drag of `target` pressed on the knob's centre at 100 and held there, through an
- * edit from elsewhere that puts the slider at 104, rebased as the default decides (regenerated), and sixteen frames on.
+ * The match and the knob's box, x, on each frame of a drag of `target` pressed on the knob's centre at 100 and held
+ * there, through an edit from elsewhere that puts the slider at 104, rebased as the default decides (regenerated), and
+ * sixteen frames on.
  */
 const regeneratedKnobs = (start: Starter, target: Drag.Target<Slider>) =>
   Effect.scoped(Effect.gen(function*() {
@@ -132,11 +143,12 @@ const regeneratedKnobs = (start: Starter, target: Drag.Target<Slider>) =>
       yield* moveTo(s, 100, 50, seq)
     }
     yield* s.rebase({ value: 104 }, sceneAt(104))
-    const xs = [boxOf(yield* s.latest, KNOB)?.x]
+    const frame = (p: Drag.Preview<Slider>) => [p.matchId, boxOf(p, KNOB)?.x] as const
+    const frames = [frame(yield* s.latest)]
     for (let seq = 5; seq <= 20; seq++) {
-      xs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+      frames.push(frame(yield* moveTo(s, 100, 50, seq)))
     }
-    return xs
+    return frames
   }))
 
 describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab, as a chained state's is asked", () => {
@@ -149,39 +161,46 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab,
    * the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at u = 0.1: 104 was guessed at
    * (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own state, drawn as the new
    * scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99, every frame, as tremor
-   * holds what shows. Now it asks as a respec does; a kernel asking at the pointer (`regrab: false`) draws the knob at
-   * 99 again. With the feel's stickiness the first match after the edit holds 104, the new start, 4 px off: that is
+   * holds what shows. Now it asks as a respec does, and 100 is matched; a kernel asking at the pointer (`regrab: false`)
+   * shows the start, 104, again, the knob kept where the edit found it on screen, at 95 (EDIT_MOVES_HELD's fix, below;
+   * before it, at 99). With the feel's stickiness the first match after the edit holds 104, the new start, 4 px off: that is
    * EDIT_MOVES_HELD's, below.
    */
   it.effect(
     "a target guessing by the grab at `at`, regenerated while the pointer is still, is guessed for the drag's grab: the state pressed keeps the match, the knob at 95 (actor.ts Regenerate asks as engine.ts respec does)",
     () =>
       Effect.gen(function*() {
-        expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(95, 17))
+        expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(["value=100", 95], 17))
         const atPointer = makeEngine({ ...defaultKernel, regrab: false })
-        expect(yield* regeneratedKnobs(atPointer, byGrab(0))).toEqual(Array.replicate(99, 17))
+        expect(yield* regeneratedKnobs(atPointer, byGrab(0))).toEqual(Array.replicate(["", 95], 17))
       })
   )
 })
 
-describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the start there, off the pointer", () => {
+describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part keeps it where it was on screen, under the pointer", () => {
   /**
    * The slider between stops at 100 and 150, pressed on the knob's centre at 100 and held there, the start shown with
    * its box at 95; an edit from elsewhere puts the slider at 104, and the rebase keeps no choice (each writes the
    * knob's value, which the edit wrote). The start, now 104, shows. Law 14(a) holds the held part's grab within 0.5
    * screen px of the pointer through an edit: the knob's box at 95, every frame. The engine draws the start as the
-   * edit's scene draws it: once the start shows, the scene kept on screen goes at once (actor.ts `reflowIn`), and the
-   * reflow eases only the marks the drag does not hold (reflow.ts), so the knob's box is at 99, 4 px off, every frame.
+   * edit's scene draws it: once the start showed, the scene kept on screen went at once (actor.ts `reflowIn`), and the
+   * reflow eased only the marks the drag does not hold (reflow.ts), so the knob's box was at 99, 4 px off, every frame.
+   * Now the drag keeps the held part where the edit found it on screen while the pointer rests (`Memory.hold`): 95.
    */
-  it.effect.fails(
-    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (actor.ts reflowIn, reflow.ts; m2-drag, M2)",
+  const rebasedAt104 = Effect.gen(function*() {
+    const s = yield* Drag.start(slider({ spec: () => stops([100, 150]) }), pressAt(100))
+    for (let seq = 1; seq <= 4; seq++) {
+      yield* moveTo(s, 100, 50, seq)
+    }
+    yield* s.rebase({ value: 104 }, sceneAt(104), { decide: () => ({ _tag: "Rebase", keep: [] }) })
+    return s
+  })
+
+  it.effect(
+    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (actor.ts reflowIn, Memory.hold)",
     () =>
       Effect.gen(function*() {
-        const s = yield* Drag.start(slider({ spec: () => stops([100, 150]) }), pressAt(100))
-        for (let seq = 1; seq <= 4; seq++) {
-          yield* moveTo(s, 100, 50, seq)
-        }
-        yield* s.rebase({ value: 104 }, sceneAt(104), { decide: () => ({ _tag: "Rebase", keep: [] }) })
+        const s = yield* rebasedAt104
         const knobs = [boxOf(yield* s.latest, KNOB)?.x]
         for (let seq = 5; seq <= 20; seq++) {
           knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
@@ -191,15 +210,34 @@ describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the sta
   )
 
   /**
+   * Once the pointer moves past the jitter (2 px), the knob goes home, to where the start's scene draws it, as the
+   * pointer pays, as a target glides to its render: 3 px right, to (103, 50), pays 3 px of its 4, its box at 98; 3 px
+   * more, the last 1, at 99, its place in 104's scene. No other state is kept, so the start shows throughout.
+   */
+  it.effect("the knob kept where the edit found it goes home as the pointer pays once it moves: 98, then 99", () =>
+    Effect.gen(function*() {
+      const s = yield* rebasedAt104
+      const knobs = [boxOf(yield* moveTo(s, 100, 50, 5), KNOB)?.x]
+      knobs.push(boxOf(yield* moveTo(s, 103, 50, 6), KNOB)?.x)
+      knobs.push(boxOf(yield* moveTo(s, 106, 50, 7), KNOB)?.x)
+      expect(knobs).toEqual([95, 98, 99])
+    }))
+
+  /**
    * REGRABBED's drag with the feel's stickiness: regenerated for the drag's grab, 104 is guessed at (104, 50), 4 px
    * from the pointer, and 100 at (100, 50), under it. The first match holds the start's own state for the stickiness
    * (match.ts `pick`, `startAmong`; m2-drag's 58c13c5e, FIRST_NO_HOLD's fix), and after the edit the start is 104:
-   * 4 - 0 is under 8, so 104 shows as the edit draws it, the knob's box at 99, 4 px off, every frame; law 14(a) wants
-   * 95, 100 shown under the pointer.
+   * 4 - 0 is under 8, so 104 shows, drawn as the edit draws it the knob's box was at 99, 4 px off, every frame, where
+   * law 14(a) wants 95, under the pointer. Kept where the edit found it on screen, the start, 104, shows with the knob at
+   * 95.
    */
-  it.effect.fails(
-    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (match.ts pick startAmong; m2-drag, M2)",
-    () => Effect.map(regeneratedKnobs(Drag.start, byGrab()), (knobs) => expect(knobs).toEqual(Array.replicate(95, 17)))
+  it.effect(
+    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (actor.ts reflowIn, Memory.hold)",
+    () =>
+      Effect.map(
+        regeneratedKnobs(Drag.start, byGrab()),
+        (frames) => expect(frames).toEqual(Array.replicate(["", 95], 17))
+      )
   )
 })
 
@@ -273,7 +311,7 @@ describe("FIRST_NO_HOLD: the first match holds the start, so a stop nearer than 
   )
 })
 
-describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
+describe("THIN_BLEND: a between's weights hold at rest, tremor or not", () => {
   /** Where each state draws the knob's centre (the start, 0, at (95, 50)), and the tag's: at 20, but at 280 for 3. */
   const KNOBS: Readonly<Record<number, Scene.Point>> = {
     0: { x: 95, y: 50 },
@@ -300,9 +338,13 @@ describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
    * quarter of the third target's height off the line: barycentric weights 0.375, 0.375 and 0.25, the tag at
    * 20 + 0.25 × 260 = 85, 65 px on. Law 2 lets a mark move at rest the scene's diagonal per `admitMs` plus the
    * pointer's move: sqrt(300² + 100²) × 16 / 120 + 0.25 + 0.5 = 42.91 px a sample.
+   *
+   * The tremor is 0.25 px from where the pointer last moved, (95, 50), within the half px law 2 counts as rest: the
+   * between is read there (match.ts `restingAt`), the weights stay a half and a half, and the tag at 20. Read at the
+   * trembling pointer, the tag jumped the 65 px.
    */
-  it.effect.fails(
-    "a quarter px of tremor moves a quarter of a between's weight onto a target a px off the line through the others: a mark that member draws elsewhere jumps 65 px at rest, past still's 42.91 (match.ts weighed reads the weights at the trembling pointer, glide.ts step; m2-drag, M2)",
+  it.effect(
+    "a quarter px of tremor moves no weight of a between at rest, even onto a target a px off the line through the others: the tag that member draws elsewhere stays at 20",
     () =>
       Effect.gen(function*() {
         const target = slider({
@@ -317,11 +359,12 @@ describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
         const trembled = yield* moveTo(s, 95, 50.25, 13)
         expect(centreX(rest, "tag")).toBeCloseTo(20, 6)
         expect(Math.abs(centreX(trembled, "tag") - centreX(rest, "tag"))).toBeLessThanOrEqual(42.91)
+        expect(centreX(trembled, "tag")).toBeCloseTo(20, 6)
       })
   )
 })
 
-describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift applied inside its group", () => {
+describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift taken back through its group's map", () => {
   /** The slider drawn twice as large by a group: the knob's own box as `sceneAt` draws it, doubled by the group. */
   const grouped = (value: number): Scene.Scene => ({
     ...Scene.empty(600, 200),
@@ -346,10 +389,11 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ap
    * led to (650, 100), past the track's end: the solve keeps the value at 300, where the knob is drawn centred on
    * (600, 100), and a vary's held part is drawn with its grabbed point under the pointer (view.ts `placedOf`), 50 px
    * on: centred on 650. Drawn at scale 2 by `sceneAt(value, 2)` it is. Drawn by a group that doubles it, the 50 px are
-   * added to the knob's own points and doubled with them: centred on 700, 50 px past the pointer.
+   * taken back through the group's map, 25 of the knob's own px, which the group doubles: centred on 650 too. Added to
+   * the knob's own points as drawn, they were doubled with them: centred on 700, 50 px past the pointer.
    */
-  it.effect.fails(
-    "a vary's held part inside a group that scales it lands off the pointer: the knob 50 px past it, where the same drawing without the group puts it under (view.ts placedOf/shift moves a mark's own points by a drawn delta; m2-drag, M2)",
+  it.effect(
+    "a vary's held part inside a group that scales it lands under the pointer, as the same drawing without the group does",
     () =>
       Effect.gen(function*() {
         const plain = yield* drag((value) => sceneAt(value, 2))
@@ -528,7 +572,7 @@ describe("GROUP_SNAPS: a landing's fade moves a mark its group places as the gro
   )
 })
 
-describe("UNASKED: a vary's numbers solved while its first render is out are not asked for once it lands", () => {
+describe("UNASKED: a vary's numbers solved while its first render is out are asked for once it lands", () => {
   /** The slider with a tag drawn where its value is: a 10 × 10 box centred on (value, 20), which no drag holds. */
   const tagged = (value: number): Scene.Scene => {
     const scene = sceneAt(value)
@@ -564,13 +608,16 @@ describe("UNASKED: a vary's numbers solved while its first render is out are not
   /**
    * Law 6 (`order`) has a continuous state's scene settle alike whenever its renders land. Landing as asked, 300's
    * render lands: the tag is drawn at 300, its box from 295, and the drop is 300. With the first render held, the value
-   * is 300 too, but nothing asks for 300's render: match.ts `evalVary` wants a solve's numbers only when the solve
-   * moves them, and while the start's render is out it keeps wanting that one; once it lands (land.ts `landVary`
-   * clears `wanted`) the solve, held at the track's end, gives back the numbers it has, and the drag settles on 150's
-   * render, the knob shifted under the pointer and the tag left at 150, from 145, though the drop is 300.
+   * is 300 too, and the start's render, of 150, lands after the solve has left it: nothing else is asked for, so its
+   * landing asks for the newest numbers, 300 (land.ts `landVary`), whose render lands as well: the tag at 295 again.
+   *
+   * Nothing asked for 300's render before: match.ts `evalVary` wants a solve's numbers only when the solve moves them,
+   * and while the start's render was out it kept wanting that one; once it landed (`landVary` cleared `wanted`) the
+   * solve, held at the track's end, gave back the numbers it had, and the drag settled on 150's render, the knob
+   * shifted under the pointer and the tag left at 150, from 145, though the drop was 300.
    */
-  it.effect.fails(
-    "a vary whose first render is out while the solve goes on to the track's end settles on that render: the tag drawn at 150 while the value, and the drop, are 300 (match.ts evalVary wants only numbers a solve moves; m2-drag, M2)",
+  it.effect(
+    "a vary whose first render is out while the solve goes on to the track's end settles on the newest numbers' render: the tag drawn at 300, as the value and the drop are",
     () =>
       Effect.gen(function*() {
         const asAsked = yield* settled(false)

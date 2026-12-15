@@ -31,7 +31,7 @@ import {
 } from "./memory.ts"
 import { type Keys, make, nodeOf, type Params, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
-import { predict } from "./solve.ts"
+import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -224,8 +224,8 @@ const markProbe = <A>(v: VaryMemory<A>, probe: number, delta: number, slope?: Po
   v.wanted = nextMissingProbe(v)
 }
 
-/** A vary's render landed: the offset (or, with no guess, the slope) the next solves correct by. */
-export const landVary = <M, A>(
+/** What a vary's render landing says of it: the offset (or, with no guess, the slope) the next solves correct by. */
+const calibrate = <M, A>(
   m: Memory<M, A>,
   v: VaryMemory<A>,
   params: Params,
@@ -264,6 +264,21 @@ export const landVary = <M, A>(
     }))
   }
   v.anchor = { params, grab: g }
+}
+
+/**
+ * A vary's render landed (`calibrate`). Where it was of numbers the solve has since left, as the first is (it
+ * calibrates the guess, and lands after the solve has gone on), and nothing else is asked for, the newest numbers are:
+ * a solve that stays where it is moves nothing, so no render would ever draw them.
+ */
+export const landVary = <M, A>(
+  m: Memory<M, A>,
+  v: VaryMemory<A>,
+  params: Params,
+  scene: Scene.Scene | undefined
+): void => {
+  calibrate(m, v, params, scene)
+  if (v.wanted === undefined && params !== v.params && !sameNumbers(v, params, v.params)) v.wanted = v.params
 }
 
 /** A start the drag went on from: its state, and the action from the press to it and its keys. */

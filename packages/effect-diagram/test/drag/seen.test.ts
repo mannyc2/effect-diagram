@@ -315,16 +315,47 @@ const boxed = (fill: string | undefined, opacity = 1): Scene.Scene => ({
 /** A whole fade on `boxed`'s scene: its diagonal. */
 const WHOLE = Math.hypot(300, 100)
 
+/**
+ * The inks a text and an icon naming no fill are drawn in: `text` black in the light palette and white in the dark,
+ * `text2` grey (#808080) in both.
+ */
+const INKS: Scene.Scene["palette"] = { text: { light: "#000000", dark: "#ffffff" }, text2: { light: "#808080" } }
+
+/**
+ * A text (one line, 24 px wide, at (10, 20)) or a 16 px icon (at (10, 10)) on `boxed`'s 300 × 100 scene, filled `fill`
+ * (none named where not given), on `palette` (no token unless given).
+ */
+const inked = (tag: "Text" | "Icon", fill: string | undefined, palette: Scene.Scene["palette"] = {}): Scene.Scene => {
+  const paint = fill === undefined ? {} : { paint: { fill } }
+  const font = { family: "sans-serif", size: 12 }
+  const mark: Scene.Mark = tag === "Text"
+    ? {
+      _tag: "Text",
+      id: "ink",
+      role: "label",
+      x: 10,
+      y: 20,
+      lines: ["ink"],
+      widths: [24],
+      font,
+      anchor: "start",
+      ...paint
+    }
+    : { _tag: "Icon", id: "ink", role: "label", x: 10, y: 10, size: 16, name: "star", ...paint }
+  return { ...Scene.empty(300, 100), palette, marks: [mark] }
+}
+
 describe("Drag's measure of a change and still's agree", () => {
   // `still` lets a frame move a mark its fade's pace over the frame's time, the pointer's travel and half a px: shown
   // at once with the pointer still, half a px. What the engine shows at once or lands nothing for (`unseen`) is what
   // still's reading of a repaint (`mostRepainted`) puts under half a px, each counting a whole change as a whole fade.
+  const both = (from: Scene.Scene, to: Scene.Scene) =>
+    [
+      unseen(from, to, 1, WHOLE),
+      Number.round(mostRepainted(coloursOf(from), coloursOf(to), WHOLE).change, 1)
+    ] as const
+
   it("reads a colour's change alike, what the engine counts unseen still accepts at once, and no more", () => {
-    const both = (from: Scene.Scene, to: Scene.Scene) =>
-      [
-        unseen(from, to, 1, WHOLE),
-        Number.round(mostRepainted(coloursOf(from), coloursOf(to), WHOLE).change, 1)
-      ] as const
     expect([
       // The first step out of black, #020101 (OKLab L 0.07245) to #000000: 0.0194 by okhsl's toe, 6.14 px.
       both(boxed("#020101"), boxed("#000000")),
@@ -332,13 +363,45 @@ describe("Drag's measure of a change and still's agree", () => {
       both(boxed("oklab(0.6 0 0)"), boxed("oklab(0.601 0 0)")),
       // Black to clear, its alpha 1 to 0: a whole change.
       both(boxed("#000000"), boxed("rgba(0, 0, 0, 0)")),
-      // No fill to red: a paint one drawing lacks, a whole change.
+      // No fill to red: a paint one drawing lacks, read as clear, red's alpha from 0 to 1: a whole change.
       both(boxed(undefined), boxed("#ff0000")),
+      // No fill to red at alpha 0.001: read as clear, its alpha 0.001 apart and its colour by it, 0.32 px.
+      both(boxed(undefined), boxed("rgba(255, 0, 0, 0.001)")),
       // Red to red in the light palette, blue to red in the dark: OKLab 0.452 −0.032 −0.312 to 0.628 0.225 0.126, the
       // toe's lightness 0.367 to 0.568, 0.546 apart, 172.66 px.
       both(boxed("night"), boxed("ember")),
       // Black to white, the box at half opacity: a whole change, by half the mark showing.
       both(boxed("#000000", 0.5), boxed("#ffffff", 0.5))
-    ]).toEqual([[false, 6.1], [true, 0.4], [false, 316.2], [false, 316.2], [false, 172.7], [false, 158.1]])
+    ]).toEqual([
+      [false, 6.1],
+      [true, 0.4],
+      [false, 316.2],
+      [false, 316.2],
+      [true, 0.3],
+      [false, 172.7],
+      [false, 158.1]
+    ])
+  })
+
+  // A text that names no fill is drawn in its palette's `text`, an icon in its `text2`, either in black where the
+  // palette lacks the token (the writers' `describeMark`), and `between` mixes it so (morph's INK_SNAPS): its ink, not
+  // clear. A fill of `none` draws nothing: clear, as `between` mixes it, for any mark.
+  it("reads a text's or an icon's fill it names none of as its ink, and a fill of none as clear, alike", () => {
+    expect([
+      // A text naming no fill on a palette with no `text`: black, as filled black, nothing moves.
+      both(inked("Text", undefined), inked("Text", "#000000")),
+      // On INKS: `text`, as filled `text`, black to black in the light palette and white to white in the dark.
+      both(inked("Text", undefined, INKS), inked("Text", "text", INKS)),
+      // An icon naming no fill on INKS: `text2`, as filled `text2`, #808080 in both palettes.
+      both(inked("Icon", undefined, INKS), inked("Icon", "text2", INKS)),
+      // A text filled `none` to one naming none: clear to its ink, black, alpha 0 to 1: a whole change.
+      both(inked("Text", "none"), inked("Text", undefined)),
+      // A box filled `none` to red: clear to red, alpha 0 to 1: a whole change.
+      both(boxed("none"), boxed("#ff0000")),
+      // `none` to red at alpha 0.001: clear, as from no fill, 0.001 of a whole change, 0.32 px.
+      both(boxed("none"), boxed("rgba(255, 0, 0, 0.001)")),
+      // No fill to `none`: clear to clear, nothing moves.
+      both(boxed(undefined), boxed("none"))
+    ]).toEqual([[true, 0], [true, 0], [true, 0], [false, 316.2], [false, 316.2], [true, 0.3], [true, 0]])
   })
 })

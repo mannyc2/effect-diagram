@@ -12,6 +12,7 @@ import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as String from "effect/String"
 import * as Between from "./between.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
 import {
@@ -228,10 +229,20 @@ const startAmong = <M, A>(
     return leaf !== undefined && (leaf.same || (c.commit && checked(c.m, leaf) && leaf.same))
   }))
 
+/** Whether two results are states drawn at one place: one target point, or one zone's box, exactly. */
+const onePlace = <M, A>(a: Result<M, A>, b: Result<M, A>): boolean => {
+  const [x, y] = [activeLeaf(a.active)?.geom, activeLeaf(b.active)?.geom]
+  if (x?._tag === "Point") return y?._tag === "Point" && x.eff !== undefined && Equal.equals(x.eff, y.eff)
+  return x?._tag === "Zone" && y?._tag === "Zone" && x.effBox !== undefined && Equal.equals(x.effBox, y.effBox)
+}
+
 /**
- * The nearest result, ties to the smaller zone. With hysteresis the one shown keeps winning within `stickiness`,
- * outright while it is within `lockPast` of the pointer, and under tremor while it is a pick at all; at the first
- * match the start's own state is the one shown (drag-semantics 1).
+ * The nearest result, ties to the smaller zone, then to the first listed. With hysteresis the one shown keeps winning
+ * within `stickiness`, outright while it is within `lockPast` of the pointer, and under tremor while it is a pick at
+ * all; at the first match the start's own state is the one shown (drag-semantics 1). Off tremor, never against a
+ * state drawn at its place, at its gap: two states the pointer cannot tell apart have no boundary between them for a
+ * hold to keep, and are the first listed's from the pointer's next move, so they settle alike however their renders
+ * land (law 6), and a render landing at rest changes nothing shown (law 2).
  */
 const pick = <M, A>(
   c: Ctx<M, A>,
@@ -249,8 +260,11 @@ const pick = <M, A>(
   const was = c.m.winners.get(path) ??
     (startShown(c.m) ? startAmong(c, results, (r) => r.gap - gap < stickiness || r.gap <= lockPast) : undefined)
   const w = was === undefined ? undefined : results[was]
+  const b = results[best]
   if (was === undefined || w === undefined || w.gap === Infinity) return best
-  if (c.hold || w.gap <= lockPast) return was
+  if (c.hold) return was
+  if (b !== undefined && w.gap === gap && onePlace(w, b)) return best
+  if (w.gap <= lockPast) return was
   return w.gap - gap < stickiness ? was : best
 }
 
@@ -385,11 +399,26 @@ const joined = <M, A>(
   return b
 }
 
+/** Half a screen px: a pointer that moves less than it from where it last moved is at rest, as law 2 counts one. */
+const REST_PX = 0.5
+
+/**
+ * Where a between is read: where the pointer last moved past the jitter (`Memory.anchor`) while it rests within half a
+ * screen px of there, as law 2 counts a rest; else where it is. Its weights can turn far faster than the pointer moves
+ * (a target a px off the line through two others takes a quarter of the weight for a quarter px), so a rest's tremor
+ * would move them; read where the pointer last moved, a rest moves none.
+ */
+const restingAt = <M, A>(c: Ctx<M, A>): Ctx<M, A> =>
+  hyp(c.pointer, c.m.anchor) < REST_PX * c.m.feel.scale
+    ? { ...c, p: heldAt(c.m, c.m.anchor), pointer: c.m.anchor }
+    : c
+
 const evalBetween = <M, A>(
-  c: Ctx<M, A>,
+  at: Ctx<M, A>,
   s: Extract<Keyed<M, A>, { readonly _tag: "Between" }>,
   path: string
 ): Result<M, A> => {
+  const c = restingAt(at)
   // Every child first: a vary among them is solved for the pointer before the weights are read.
   const results = Array.map(s.nodes, (n, i) => evaluate(c, n, `${path}.${i}`))
   const near = nearOf(results)
@@ -457,21 +486,45 @@ const evalCustom = <M, A>(
   return { ...won, near }
 }
 
+type WhenFar<M, A> = Extract<Keyed<M, A>, { readonly _tag: "WhenFar" }>
+
+/**
+ * A `whenFar`'s gaps in the scene's px, the smaller first: each the spec's, else the feel's at the press, `farPx` out
+ * and that less `stickinessPx` back (none below 0).
+ */
+const gapsOf = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>): readonly [inside: number, outside: number] => {
+  const feel = c.m.feel
+  const outside = s.gapOut === undefined ? feel.far : s.gapOut * feel.scale
+  const inside = s.gapIn === undefined ? Math.max(0, feel.far - feel.stickiness) : s.gapIn * feel.scale
+  return [Math.min(inside, outside), Math.max(inside, outside)]
+}
+
+/**
+ * A side of a `whenFar` the match does not show lets go of its picks (each `closest`'s and custom pick's winner below
+ * it): a pick holds what it shows, so a side shown again picks afresh, as at the first match, holding the start only
+ * where the start is what shows.
+ */
+const letGo = <M, A>(c: Ctx<M, A>, side: string): void => {
+  if (!c.commit) return
+  for (const path of c.m.winners.keys()) {
+    if (path === side || String.startsWith(path, `${side}.`)) c.m.winners.delete(path)
+  }
+}
+
 /**
  * The background past `gapOut` from the nearest target below, handed back inside `gapIn` (hysteresis, so a pointer on
- * the boundary never chatters); under tremor, whichever is on stays on. Without hysteresis it turns at `gapOut`.
+ * the boundary never chatters); under tremor, whichever is on stays on. Without hysteresis it turns at `gapOut`. The
+ * side not shown lets go of its picks.
  */
-const evalWhenFar = <M, A>(
-  c: Ctx<M, A>,
-  s: Extract<Keyed<M, A>, { readonly _tag: "WhenFar" }>,
-  path: string
-): Result<M, A> => {
+const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>, path: string): Result<M, A> => {
   const r = evaluate(c, s.node, `${path}.s`)
   const wasFar = c.m.shown.far.has(path)
   const hysteresis = c.m.kernel.hysteresis
+  const [inside, outside] = gapsOf(c, s)
   const near = hysteresis && c.hold
     ? !wasFar
-    : r.near <= (hysteresis && wasFar ? s.gapIn : s.gapOut) * c.m.feel.scale
+    : r.near <= (hysteresis && wasFar ? inside : outside)
+  letGo(c, near ? `${path}.b` : `${path}.s`)
   if (near) return r
   c.mods.far.add(path)
   return evaluate(c, s.background, `${path}.b`)

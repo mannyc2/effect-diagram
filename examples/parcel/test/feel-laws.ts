@@ -81,12 +81,13 @@ interface Known {
 // and a side's fade before it goes edge-on that blend's rate, read at the press, did not count: read where the state is
 // too (feel/rate.ts), it holds, and the kernel's fade shows behind it. m2-feel-laws' `order`, which holds a drag's
 // renders to its stop against their landing as asked, found the box's vary settling on two shapes 41.42 px apart by its
-// renders' timing, which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`). On the
-// box it was the law's: from the start placed off the middle and leaning, it pressed each of the box's parts beside it,
-// the part's placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for
-// the flaps). Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines. Once
-// a fade the listed renders show no longer explains a mark's move (feel/rate.ts), blend found the right lid's vary
-// jumping far past its anchors, which that fade had let through (`LID_JUMPS`, beside the lid's plants in
+// renders' timing, which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`), which
+// m2-drag's sixth round fixed: a vary asks for its newest numbers once its first render lands. On the box it was the
+// law's too: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the part's
+// placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the flaps).
+// Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines. Once a fade the
+// listed renders show no longer explains a mark's move (feel/rate.ts), blend found the right lid's vary jumping far
+// past its anchors, which that fade had let through (`LID_JUMPS`, beside the lid's plants in
 // `../../../packages/effect-diagram/test/laws/drag-feel-parcel.test.ts`).
 // m2-drag's item 20 (the engine reads the grabbed point where the press holds it) fixed small on the box, and shows the
 // feel pressing a placed flap off it; with m2-feel-laws' `blend` (the state shown glides too) and `order`, the
@@ -109,11 +110,13 @@ interface Known {
 // m2-diagnose cut `FACE_FOLLOW` down to the slider: `follow` against `blend`'s glides at stops under a px apart.
 // Since the twins, glides lets a step past two faces under a px apart show at once what they change, and with the
 // kernel's `fadeIn` off `follow` and `blend` hold on the face: what is left is the engine's fade, and the walk's rest.
-const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
-  "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
-  "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
-  "it is drawn but added to its own points, inside the group (view.ts placedOf; drag/diagnosed-rigs.test.ts " +
-  "GROUP_SHIFT; m2-drag, M2)"
+// m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then meets a
+// landing's fade, as on the face.
+const BOX_FOLLOW = "with the kernel's `fadeIn` on, box/top's grabbed point is 0.86 px from the pointer at a listed " +
+  "state's anchor (case 1, noticing), where with it off case 1 holds: a landing's fade, as on the face " +
+  "(FACE_FOLLOW), not diagnosed further. With `fadeIn` off, follow holds on the box, the placed box pressed on it " +
+  "since a placed mark's box is read once (PRESS_OFF_FLAP). The held part shifted inside its group (GROUP_SHIFT) is " +
+  "fixed (M2)"
 const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
   "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
   "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, " +

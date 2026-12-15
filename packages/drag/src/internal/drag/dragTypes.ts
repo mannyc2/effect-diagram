@@ -35,7 +35,8 @@ export const tolerance = 1e-6 as const
 // ── Feel, pointer samples and the solver ──────────────────────────────────────
 
 /**
- * The feel's distances in screen px, divided by the camera's zoom every frame, so a drag feels the same at any zoom.
+ * The feel's distances in screen px, read once at the press, at the press's `Camera.zoom`, so a drag feels the same at
+ * any zoom; a session's camera is fixed for the drag's life (M2).
  * Each is a `Units.ScreenPx` (and `admitMs` a `Units.Ms`), so a world length or a frame count does not compile (T2);
  * unstable as `Units` is.
  *
@@ -68,7 +69,10 @@ export interface PointerSample {
   readonly t: number
   /** Monotonic; echoed as `Preview.pointerSeq`. */
   readonly seq: number
-  /** The samples the host merged into this one (`getCoalescedEvents`): they feed the velocity, not the match. */
+  /**
+   * The samples the host merged into this one (`getCoalescedEvents`): each is matched in turn, then `at`, as the
+   * samples it merges would be (law 12), and they feed the velocity.
+   */
   readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
 }
 
@@ -165,10 +169,14 @@ export interface CustomView {
   readonly shown: Option.Option<number>
 }
 
-/** Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`. */
+/**
+ * Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`. A
+ * gap left out is the feel's in effect at the press (`Feel`): `gapOut` its `farPx`, `gapIn` that less its
+ * `stickinessPx`, 48 and 40 by default. Given the other way round, the larger is `gapOut`.
+ */
 export interface Gaps {
-  readonly gapIn: number
-  readonly gapOut: number
+  readonly gapIn?: number | undefined
+  readonly gapOut?: number | undefined
 }
 
 // ── Sessions ──────────────────────────────────────────────────────────────────
@@ -236,8 +244,9 @@ export interface Held<A> {
 }
 
 /**
- * What to do with a drag in hand when an edit lands (spec 04 §3.2): end it, list its choices again at the pointer, or
- * keep the choices `keep` names, their renders marked stale and drawn again nearest first.
+ * What to do with a drag in hand when an edit lands (spec 04 §3.2): end it; list its choices again, the spec asked at
+ * the drag's grab in the edit's scene, as a chained state's is, and matched at the pointer; or keep the choices `keep`
+ * names, their renders marked stale and drawn again nearest first.
  */
 export type RebaseDecision =
   | { readonly _tag: "Abort" }

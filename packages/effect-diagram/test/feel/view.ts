@@ -2,32 +2,51 @@
  * What the hand-built engines draw with: the slider's drawings mixed mark by mark, a part moved or left out, and the
  * pointer's velocity by least squares. Plain.
  */
+import * as Color from "effect-diagram/Color"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 
 type Point = Scene.Point
 
 const lerpN = (a: number, b: number, t: number): number => a + (b - a) * t
 
-/** A mark a share `t` of the way to another of the same id: a box's edges, the rest of `a` kept. */
-const mixMark = (a: Scene.Mark, b: Scene.Mark | undefined, t: number): Scene.Mark =>
-  b === undefined || a._tag !== "Rect" || b._tag !== "Rect"
-    ? (t < 0.5 || b === undefined ? a : b)
-    : {
-      ...a,
-      x: lerpN(a.x, b.x, t),
-      y: lerpN(a.y, b.y, t),
-      width: lerpN(a.width, b.width, t),
-      height: lerpN(a.height, b.height, t)
-    }
+/** Two fills a share `t` of the way apart in OKLab (the slider's are opaque), as `oklab()`; `b`'s at once if `now`. */
+const mixFill = (a: string | undefined, b: string | undefined, t: number, now: boolean): string | undefined => {
+  if (a === b || a === undefined || b === undefined || now) return now ? b : a
+  const [p, q] = [Color.toOklab(a), Color.toOklab(b)]
+  if (Option.isNone(p) || Option.isNone(q)) return t < 0.5 ? a : b
+  const [x, y] = [p.value, q.value]
+  return `oklab(${lerpN(x[0], y[0], t)} ${lerpN(x[1], y[1], t)} ${lerpN(x[2], y[2], t)})`
+}
 
-/** Two drawings mixed: each mark of `a` a share `t` of the way to `b`'s mark of the same id. */
-export const mix = (a: Scene.Scene, b: Scene.Scene, t: number): Scene.Scene => {
+/**
+ * A mark a share `t` of the way to another of the same id: a box's edges and its fill, the rest of `a` kept; with
+ * `paintAtOnce`, the fill `b`'s already.
+ */
+const mixMark = (a: Scene.Mark, b: Scene.Mark | undefined, t: number, paintAtOnce: boolean): Scene.Mark => {
+  if (b === undefined || a._tag !== "Rect" || b._tag !== "Rect") return t < 0.5 || b === undefined ? a : b
+  const fill = mixFill(a.paint?.fill, b.paint?.fill, t, paintAtOnce)
+  return {
+    ...a,
+    x: lerpN(a.x, b.x, t),
+    y: lerpN(a.y, b.y, t),
+    width: lerpN(a.width, b.width, t),
+    height: lerpN(a.height, b.height, t),
+    ...(fill === a.paint?.fill ? {} : { paint: { ...a.paint, fill } })
+  }
+}
+
+/**
+ * Two drawings mixed: each mark of `a` a share `t` of the way to `b`'s mark of the same id; with `paintAtOnce`, each
+ * box mixed but its fill `b`'s already.
+ */
+export const mix = (a: Scene.Scene, b: Scene.Scene, t: number, paintAtOnce = false): Scene.Scene => {
   if (t <= 0) return a
   if (t >= 1) return b
   const byId = new Map(Array.map(b.marks, (m) => [m.id, m] as const))
-  return Scene.modify(a, () => ({ marks: Array.map(a.marks, (m) => mixMark(m, byId.get(m.id), t)) }))
+  return Scene.modify(a, () => ({ marks: Array.map(a.marks, (m) => mixMark(m, byId.get(m.id), t, paintAtOnce)) }))
 }
 
 /** Drawings mixed by weights that sum to 1 (as `mix`, a mark at a time); the first drawing gives the marks' order. */
@@ -61,7 +80,7 @@ export const reflow = (from: Scene.Scene, to: Scene.Scene, part: string, t: numb
   return Scene.modify(to, (s) => ({
     marks: Array.map(s.marks, (m) => {
       const old = byId.get(m.id)
-      return m.part === part || old === undefined ? m : mixMark(old, m, t)
+      return m.part === part || old === undefined ? m : mixMark(old, m, t, false)
     })
   }))
 }

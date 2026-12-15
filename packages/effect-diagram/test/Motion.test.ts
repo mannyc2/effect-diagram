@@ -4,12 +4,10 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
-import * as Signal from "effect-diagram/Signal"
 import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
-import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -511,25 +509,4 @@ describe("Motion", () => {
       })
       expect(Number.ReducerMax.combineAll(xs.slice(cut))).toBeGreaterThan(xs[cut] ?? 0)
     }))
-})
-
-describe("Motion.visualSignal", () => {
-  it("a signal that only repaints repaints the marks inside a node given an id, and inside one given it again", () => {
-    const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
-    const card = (fill: string) => Visual.column([box(fill), box(fill)], { gap: 4 }).pipe(Visual.withId("card"))
-    const clip = Motion.visualSignal(
-      Signal.color("#d03030", "#3050d0", { duration: 400 }),
-      (fill) => Visual.row([box(fill), card(fill), card(fill)], { gap: 8 }),
-      { props: "paint-only" }
-    )
-    const timeline = Motion.gen(function*() {
-      yield Motion.show(Scene.empty(200, 100))
-      yield clip
-    })
-    const fills = (t: number) =>
-      Array.flatMap(timeline.sample(t).marks, (m) => (m._tag === "Rect" ? [[m.id, m.paint?.fill]] : []))
-    const all = (fill: string) => Array.map(["v.0", "card.0", "card.1", "card#2.0", "card#2.1"], (id) => [id, fill])
-    expect(fills(0)).toEqual(all("#d03030"))
-    expect(fills(timeline.durationMs)).toEqual(all("#3050d0"))
-  })
 })

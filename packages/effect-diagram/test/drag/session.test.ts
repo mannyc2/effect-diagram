@@ -72,6 +72,87 @@ describe("Drag session: stamps", () => {
       expect(stampOf(yield* s.latest)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "" })
     }))
 
+  it.effect("holds the start for the stickiness at the first match, guessed or not, as it holds a match it shows", () =>
+    Effect.gen(function*() {
+      // The start at 50 and a stop at 60, pressed at 50. At 55.5, past the 2 px of tremor, the first match: 60 is
+      // 4.5 px off and the start 5.5, 1 px farther, under the 8 px of stickiness: the start holds. At 59 the start is
+      // 9 px off and 60 1, 8 px nearer: 60 takes it. Back at 51, 60 is 9 px off and the start 1: the start takes it
+      // back, 8 px on.
+      const unguessed = Drag.closest([
+        Drag.state<Slider>({ value: 50 }),
+        Drag.state<Slider>({ value: 60 }, { guess: knobAt(60) })
+      ])
+      for (const spec of [stops([50, 60]), unguessed]) {
+        const s = yield* Drag.start(slider({ spec: () => spec }), pressAt(50))
+        const seen: Array<string> = []
+        for (const [i, x] of [55.5, 59, 51].entries()) {
+          yield* s.move(sample(x, i + 1))
+          yield* s.awaitSettled
+          seen.push((yield* s.latest).matchId)
+        }
+        expect(seen).toEqual(["", "value=60", ""])
+      }
+    }))
+
+  it.effect("goes on to a third state within the stickiness past a change, holding only against going back", () =>
+    Effect.gen(function*() {
+      // The start at 50, stops at 80 and 100, pressed at 50. At 89.5 the start is 39.5 px off, 80 9.5 and 100 10.5: 80
+      // takes it. 4.5 px on, at 94, 80 is 14 px off and 100 6, 8 px nearer: 100 takes it, though the match changed
+      // only 4.5 px back, since it does not go back to the start (law 3 holds only a change back).
+      const s = yield* Drag.start(slider({ spec: () => stops([50, 80, 100]) }), pressAt(50))
+      const seen: Array<string> = []
+      for (const [i, x] of [89.5, 94].entries()) {
+        yield* s.move(sample(x, i + 1))
+        yield* s.awaitSettled
+        seen.push((yield* s.latest).matchId)
+      }
+      expect(seen).toEqual(["value=80", "value=100"])
+    }))
+
+  it.effect("holds whenFar's own change back within the stickiness past it, its gaps nearer each other than that", () =>
+    Effect.gen(function*() {
+      // The stop at 90 near, the start at 50 the background past 46 px from it, back inside 44 (gapOut less gapIn,
+      // 2 px, under the 8 px of stickiness). Pressed at 50: at 55, 35 px from 90, the first match is 90. At 43.9,
+      // 46.1 px off, whenFar goes far: the start. At 46.5, 43.5 px off, whenFar alone would come back near, to the match
+      // it changed from 2.6 px back: law 3 holds the start. At 52, 8.1 px past the change, 90 takes it back.
+      const target = slider({
+        spec: () =>
+          Drag.closest([Drag.state<Slider>({ value: 90 }, { guess: knobAt(90) })]).pipe(
+            Drag.whenFar(Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) }), { gapIn: 44, gapOut: 46 })
+          )
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      const seen: Array<string> = []
+      for (const [i, x] of [55, 43.9, 46.5, 52].entries()) {
+        yield* s.move(sample(x, i + 1))
+        yield* s.awaitSettled
+        seen.push((yield* s.latest).matchId)
+      }
+      expect(seen).toEqual(["value=90", "", "", "value=90"])
+    }))
+
+  it.effect("holds the start at a closest's first match only while the start shows, not on entering one mid-drag", () =>
+    Effect.gen(function*() {
+      // The stop at 90 near, and past 48 px from it a closest of the start at 50 and a stop at 36. Pressed at 50: at
+      // 55, 35 px from 90, the first match is 90. At 41, 49 px off it, whenFar goes far, to a closest that has picked
+      // nothing yet: 36 is 5 px off and the start 9, 4 px farther, under the 8 px of stickiness. The start does not
+      // show (90 does), so nothing holds it there: 36 takes it, as the nearer.
+      const target = slider({
+        spec: () =>
+          Drag.closest([Drag.state<Slider>({ value: 90 }, { guess: knobAt(90) })]).pipe(
+            Drag.whenFar(stops([50, 36]), { gapIn: 40, gapOut: 48 })
+          )
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      const seen: Array<string> = []
+      for (const [i, x] of [55, 41].entries()) {
+        yield* s.move(sample(x, i + 1))
+        yield* s.awaitSettled
+        seen.push((yield* s.latest).matchId)
+      }
+      expect(seen).toEqual(["value=90", "value=36"])
+    }))
+
   it.effect("ignores a sample older than one it answered", () =>
     Effect.gen(function*() {
       const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))

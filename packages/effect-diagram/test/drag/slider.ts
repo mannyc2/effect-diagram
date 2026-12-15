@@ -83,6 +83,13 @@ export const slider = <R = never, E = never>(options: Options<R, E>): Drag.Targe
 export const sample = (x: number, seq: number, y = 50, t = 16 * seq): Drag.PointerSample =>
   Drag.sample({ x, y }, seq, t)
 
+/** Moves the pointer along `xs` (screen px, on the line `y`) from the `seq`-th sample, each answered and drawn. */
+export const along = <S, A>(s: Drag.Session<S, A>, xs: ReadonlyArray<number>, seq: number, y = 50) =>
+  Effect.forEach(xs, (x, i) => Effect.andThen(s.move(sample(x, seq + i, y)), s.awaitSettled), {
+    concurrency: 1,
+    discard: true
+  })
+
 /** The preview answering the `seq`-th sample, at (x, y) screen px, 16 ms a sample, once the drag has settled. */
 export const moveTo = <S, A>(s: Drag.Session<S, A>, x: number, y: number, seq: number) =>
   Effect.gen(function*() {

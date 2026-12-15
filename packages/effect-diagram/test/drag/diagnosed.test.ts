@@ -5,8 +5,10 @@
  * that name it go.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
- *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). m2-drag's.
- * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is. m2-drag's.
+ *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). Fixed: a match does not change
+ *   back within the stickiness past where it changed, whichever combinator changed it.
+ * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is. Fixed: the
+ *   kept scene stays till every member is placed and the blend stands for them.
  * - TEXT_SNAPS (law 2, `still`): a label whose words change between two states, as a card's meta does on a Kanban
  *   whose cards are keyed by place. Fixed in morph: `Morph.between` crossfades the two in the box they mix to.
  * - SNAP_TIMING (law 6, `order`): `whenFar` over a `closest` whose two stops are drawn at one point, the renders
@@ -21,7 +23,7 @@ import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import { boxOf, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
-describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () => {
+describe("CHATTER: a match does not change back within the stickiness past where it changed", () => {
   /**
    * The start at 50 and a stop at 90, 40 px apart, each guessed where its knob is drawn, the start the background
    * too. Pressed on the knob at (50, 50), the pointer goes round the stop at 90, 45 px from it, from (45, 50), 5 px
@@ -29,13 +31,16 @@ describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () 
    * so `whenFar` stays near (the nearer gap is 45 at most, under `gapOut`). At 105° the start is 51.90 px off, 6.90
    * more than the stop, under the 8 px stickiness: the start holds. At 100° it is 54.77 px off, 9.77 more: the stop at
    * 90 takes it, 45 px off. Then 3.5 px straight out from 90, to 48.5 px from it (57.26 from the start): the nearer
-   * gap passes `gapOut`, and `whenFar` goes far, to the start. Law 3 holds a match 8 px past where it switched, so
-   * 3.5 px on the stop at 90 still shows. It shows the start: `whenFar`'s far/near hysteresis (match.ts
-   * `evalWhenFar`, on the nearest gap) is apart from `closest`'s stickiness (`pick`), so a switch `closest` makes with
-   * the nearest gap between `gapIn` and `gapOut` is undone by `whenFar` as little as `gapOut` minus that gap on.
+   * gap passes `gapOut`, and `whenFar` would go far, back to the start. Law 3 holds a match against changing back
+   * within 8 px of where it changed, whichever combinator would change it, so 3.5 px on the stop at 90 still shows,
+   * 7.5 px on (52.5 px from it), and back at 4.5 px on; 8.5 px on, 53.5 px from it and 60.98 from the start, `whenFar`
+   * goes far, to the start. (Each step goes more than the 2 px of tremor, under which nothing shown gives way either.)
+   * `whenFar`'s far/near hysteresis (match.ts `evalWhenFar`, on the nearest gap) is apart from `closest`'s stickiness
+   * (`pick`): a switch `closest` made with the nearest gap between `gapIn` and `gapOut` was undone by `whenFar` as
+   * little as `gapOut` minus that gap on.
    */
-  it.effect.fails(
-    "whenFar undoes the switch closest made 45 px from the stop: 3.5 px on, past gapOut (48), it shows the start again, inside the 8 px stickiness (match.ts evalWhenFar over pick; m2-drag, M2)",
+  it.effect(
+    "a switch closest made 45 px from the stop holds up to 7.5 px on, past gapOut (48), where whenFar alone would go far, and gives way 8.5 px on: a match does not change back within the 8 px stickiness past where it changed",
     () =>
       Effect.gen(function*() {
         const start = Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) })
@@ -53,26 +58,29 @@ describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () 
         const seen: Array<string> = []
         for (const [i, at] of round.entries()) seen.push((yield* moveTo(s, at.x, at.y, i + 1)).matchId)
         const out = (100 * Math.PI) / 180
-        const last = yield* moveTo(s, 90 + 48.5 * Math.cos(out), 50 + 48.5 * Math.sin(out), round.length + 1)
-        seen.push(last.matchId)
-        // The start's own state shows as "", as the press does: twelve samples of it, then 90, held 3.5 px on.
-        expect(seen).toEqual([...Array.replicate("", 12), "value=90", "value=90"])
+        for (const [i, r] of [48.5, 52.5, 49.5, 53.5].entries()) {
+          const at = { x: 90 + r * Math.cos(out), y: 50 + r * Math.sin(out) }
+          seen.push((yield* moveTo(s, at.x, at.y, round.length + 1 + i)).matchId)
+        }
+        // The start's own state shows as "", as the press does: twelve samples of it, then 90, held 3.5, 7.5 and 4.5 px
+        // on, and the start 8.5 px on.
+        expect(seen).toEqual([...Array.replicate("", 12), "value=90", "value=90", "value=90", "value=90", ""])
       })
   )
 })
 
-describe("REBASED_BLEND: a rebase lets the kept scene go before a between's members are placed", () => {
+describe("REBASED_BLEND: a rebase keeps the scene on screen till a between's members are placed", () => {
   /**
    * A `between` of the slider at 50 and at 150, neither guessed (a hand's `fixed` choices are not), pressed on the knob
    * at 50 and held there till both renders land. An edit from elsewhere puts the slider at 150. Regenerated there, the
    * between is matched at the pointer, still on 50's knob: the blend is all of 50, the knob's box at 45 (centred on the
-   * pointer at 50), and law 14 keeps the grab under the pointer every frame after the rebase. Matched before 50's
-   * target is known (its render is asked from the new scene), the blend is all of 150, the start, which `whole` draws
-   * as the new epoch's own (view.ts `sceneOf`), so `reflowIn` lets the kept scene go at once: the knob is drawn at 145,
-   * 100 px from the pointer, then eases back to 45 over `admitMs` as 50's render lands and its weight fades in.
+   * pointer at 50), and law 14 keeps the grab under the pointer every frame after the rebase. A member with no guess is
+   * unplaced till its fresh render lands (50's is asked from the new scene), so the scene on screen stays till then: it
+   * was let go at once, the blend all of 150, the start, which `whole` drew as the new epoch's own (view.ts `sceneOf`),
+   * the knob drawn at 145, 100 px from the pointer, easing back to 45 over `admitMs` as 50's weight faded in.
    */
-  it.effect.fails(
-    "a between without guesses, rebased, is matched before its other member is placed: all of the edit's state, it lets the kept scene go, and the knob is drawn 100 px from the pointer (rebase.ts matchedHere, view.ts sceneOf's whole; m2-drag, M2)",
+  it.effect(
+    "a between without guesses, rebased, keeps the scene on screen till its members' fresh renders land: the knob stays under the pointer every frame, not drawn at the edit's state",
     () =>
       Effect.gen(function*() {
         const target = slider({

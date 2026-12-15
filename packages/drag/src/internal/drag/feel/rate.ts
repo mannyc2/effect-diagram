@@ -1,25 +1,27 @@
 /**
  * The rate a continuous drag's frames are held to (spec 04 §4.1 items 3 and 5): how much the listed renders change per
- * screen px of the pointer, at most, any two of them over the distance between their anchors. A mark changes by its
- * box's move or by its fade, a whole fade counted as the scene's diagonal; between two listed renders, by the move of
- * any point of its outline too, where both draw it of the same contours and points (a box's edge is its outermost point
- * and moves no faster than its fastest point, but a join moving each point straight may move it unevenly, and two
- * renders keep a box it changes between them). A text two listed renders draw in other words or another face is
- * crossfaded from one to the other, a whole fade of it shown: that rate is a text's fade's alone, since words changing
- * explain no box's move. A frame outruns the rate where some mark changes more than twice it over the pointer's move,
- * and half a px. Plain.
+ * screen px of the pointer, at most, any two of them over the distance between their anchors. A mark moves by its box's
+ * move and, between two listed renders, by the move of any point of its outline where both draw it of the same contours
+ * and points (a box's edge is its outermost point and moves no faster than its fastest point, but a join moving each
+ * point straight may move it unevenly, and two renders keep a box it changes between them). It fades by its opacity's
+ * change, a whole fade counted as the scene's diagonal. A text two listed renders draw in other words or another face
+ * is crossfaded from one to the other, a whole fade of it shown. A frame outruns the rate where some mark moves more
+ * than twice what the listed renders move over the pointer's move, and half a px, or fades more than twice what they
+ * move or fade: a fade explains no move, and words changing explain a text's fade alone. Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import type { Ctx } from "./context.ts"
 import { screenAnchors } from "./look.ts"
-import { boxMove, type Drawn, drawnOf, hyp, mostChanged, type Point } from "./space.ts"
+import { boxMove, type Drawn, drawnOf, hyp, type Point } from "./space.ts"
 
 /** How much the listed renders change per screen px of the pointer, at most. */
 export interface Rate {
-  /** Any mark's move or fade. */
-  readonly marks: number
+  /** Any mark's move: its box's, or a point's of its outline. */
+  readonly moves: number
+  /** Any mark's fade, a whole fade counted as the scene's diagonal. */
+  readonly fades: number
   /** A text's fade, where two listed renders draw it in other words or another face. */
   readonly words: number
 }
@@ -110,12 +112,40 @@ const wordsChange = (a: Frame, b: Frame, fade: number): number => {
 }
 
 /** Two rates as one: the larger of each. */
-const larger = (a: Rate, b: Rate): Rate => ({ marks: Math.max(a.marks, b.marks), words: Math.max(a.words, b.words) })
+const larger = (a: Rate, b: Rate): Rate => ({
+  moves: Math.max(a.moves, b.moves),
+  fades: Math.max(a.fades, b.fades),
+  words: Math.max(a.words, b.words)
+})
+
+/** How a mark changes from one frame to another: its box's move in screen px, and its fade, a whole one as `fade` px. */
+const changeOf = (p: Drawn | undefined, q: Drawn | undefined, zoom: number, fade: number) => ({
+  move: p === undefined || q === undefined ? 0 : boxMove(p.box, q.box) * zoom,
+  fade: Math.abs((p?.opacity ?? 0) - (q?.opacity ?? 0)) * fade
+})
+
+/** Each mark two frames draw, by id, either drawing it: one lacks a mark the other draws, faded out there. */
+const idsOf = (a: Frame, b: Frame): ReadonlyArray<string> => [
+  ...a.drawn.keys(),
+  ...Array.filter([...b.drawn.keys()], (id) => !a.drawn.has(id))
+]
+
+/** The most any mark two frames draw moves, by its box, and the most any fades, a whole fade counted as `fade` px. */
+const changesOf = (
+  a: Frame,
+  b: Frame,
+  zoom: number,
+  fade: number
+): { readonly moves: number; readonly fades: number } =>
+  Array.reduce(idsOf(a, b), { moves: 0, fades: 0 }, (most, id) => {
+    const change = changeOf(a.drawn.get(id), b.drawn.get(id), zoom, fade)
+    return { moves: Math.max(most.moves, change.move), fades: Math.max(most.fades, change.fade) }
+  })
 
 /**
  * What some listed renders change per screen px of the pointer, at most: over every two whose anchors lie a px or
- * more apart, the most any mark changes, by its box, its points or its fade, and the most a text whose words change
- * shows. None with fewer than two such.
+ * more apart, the most any mark moves, by its box or its points, the most any fades, and the most a text whose words
+ * change shows. None with fewer than two such.
  */
 const rateAmong = <S, A, R, E>(ctx: Ctx<S, A, R, E>, states: ReadonlyArray<Listing>): Option.Option<Rate> => {
   let most = Option.none<Rate>()
@@ -124,9 +154,10 @@ const rateAmong = <S, A, R, E>(ctx: Ctx<S, A, R, E>, states: ReadonlyArray<Listi
     for (const b of states.slice(i + 1)) {
       const d = a === undefined ? 0 : hyp(a.at, b.at)
       if (a === undefined || d < 1) continue
-      const moved = mostChanged(a.frame.drawn, b.frame.drawn, ctx.zoom, ctx.diag).change
+      const changes = changesOf(a.frame, b.frame, ctx.zoom, ctx.diag)
       const rate = {
-        marks: Math.max(moved, pointsChange(a, b, ctx.zoom)) / d,
+        moves: Math.max(changes.moves, pointsChange(a, b, ctx.zoom)) / d,
+        fades: changes.fades / d,
         words: wordsChange(a.frame, b.frame, ctx.diag) / d
       }
       most = Option.some(Option.match(most, { onNone: () => rate, onSome: (r) => larger(r, rate) }))
@@ -147,9 +178,10 @@ export interface Outrun {
 }
 
 /**
- * The mark that most outruns `rate` from one frame to the next, the pointer moving `d` px between them: its move, or
- * its fade, a whole fade counted as the scene's diagonal, against twice the rate over `d`, half a px and `extra` px
- * more; a text's fade against twice the larger of the two rates. Where none outruns it, the one nearest to.
+ * The mark that most outruns `rate` from one frame to the next, the pointer moving `d` px between them, against twice
+ * the rate over `d`, half a px and `extra` px more: its move against what the listed renders move; its fade, a whole
+ * fade counted as the scene's diagonal, against what they move or fade, and a text's against what its words show too.
+ * Where none outruns it, the one nearest to.
  */
 export const outrun = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
@@ -159,19 +191,16 @@ export const outrun = <S, A, R, E>(
   d: number,
   extra = 0
 ): Outrun => {
-  const allowed = 2 * rate.marks * d + 0.5 + extra
-  const faded = 2 * Math.max(rate.marks, rate.words) * d + 0.5 + extra
-  let worst: Outrun = { id: "", change: 0, allowed }
-  const visit = (id: string) => {
-    const [p, q] = [a.drawn.get(id), b.drawn.get(id)]
-    const move = p === undefined || q === undefined ? 0 : boxMove(p.box, q.box) * ctx.zoom
-    const fade = Math.abs((p?.opacity ?? 0) - (q?.opacity ?? 0)) * ctx.diag
+  const bound = (r: number) => 2 * r * d + 0.5 + extra
+  const [moved, faded] = [bound(rate.moves), bound(Math.max(rate.moves, rate.fades))]
+  const worded = bound(Math.max(rate.moves, rate.fades, rate.words))
+  let worst: Outrun = { id: "", change: 0, allowed: moved }
+  for (const id of idsOf(a, b)) {
+    const { fade, move } = changeOf(a.drawn.get(id), b.drawn.get(id), ctx.zoom, ctx.diag)
     const text = a.texts.has(id) || b.texts.has(id)
-    for (const [change, ok] of [[move, allowed], [fade, text ? faded : allowed]] as const) {
+    for (const [change, ok] of [[move, moved], [fade, text ? worded : faded]] as const) {
       if (change - ok > worst.change - worst.allowed) worst = { id, change, allowed: ok }
     }
   }
-  for (const id of a.drawn.keys()) visit(id)
-  for (const id of b.drawn.keys()) if (!a.drawn.has(id)) visit(id)
   return worst
 }

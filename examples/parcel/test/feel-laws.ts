@@ -82,7 +82,10 @@ interface Known {
 // which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`). On the box it was the
 // law's: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the part's
 // placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the flaps).
-// Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines.
+// Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines. Once a fade the
+// listed renders show no longer explains a mark's move (feel/rate.ts), blend found the right lid's vary jumping far
+// past its anchors, which that fade had let through (`LID_JUMPS`, beside the lid's plants in
+// `../../../packages/effect-diagram/test/laws/drag-feel-parcel.test.ts`).
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
 const PUPIL_AT_REST = "at rest over the face's between, a quarter px of tremor moves 13% of the blend onto " +
@@ -102,11 +105,17 @@ const FACE_BLEND = "dragging an eye, the glint fades 0.6 in one 1.39 px step, 33
   "shows it over an openness of 0.2 to 0.4 alone (face.ts eye), and the blend toward a wink moves the openness 0.12 " +
   "a step; a wider band changes what Parcel shows, so it is reported, not fixed (Parcel's, for the lead, M2)"
 
+const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
+  "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 6.75 px " +
+  "that the listed renders' moves allow, 2.10 px a px; the fade they show, 42.97 px a px, let it through while a " +
+  "fade explained a move (for m2-diagnose, M2)"
+
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: PUPIL_AT_REST },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "box", bug: BOX_BLEND },
+  { law: "blend", on: "flaps", bug: LID_JUMPS },
   { law: "blend", on: "face", bug: FACE_BLEND }
 ]
 

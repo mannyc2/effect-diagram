@@ -1,15 +1,15 @@
 /**
  * `effect-diagram/ui/testing`: `TestBoard` drives a board's view (`BoardView.make`) on Effect UI's test host, with no
  * browser: a board from `Board.makeRecorded`, settled as `TestSession` settles one, plus the DOM. Where the test has a
- * DOM (happy-dom), a press, a drag, a wheel and a pinch fire the pointer and wheel events Chrome fires for them, in its
- * order, at the view's own gesture mount, run on a box of the hands' own (`hands.ts`), and what the mount makes of them
- * goes on to the view: so a browser's event the mount misreads (a `lostpointercapture` after a release, taken as a
- * cancel) reaches the board as it would in Chrome. With no DOM, the mount cannot run: the hands answer for it with what
- * it reports for a mouse inside the board's box, points in the drawing's box, which the view maps to its messages. A
- * key fires at the board's box, so every input reaches the board through the view's own handlers and Commands. `frame`
- * moves the TestClock and fires an animation frame; `marks` and `svg` read what the view drew, and `page` is the
- * mounted page, for a locator and the view's message log. `mount` mounts the view a page makes of a recorded board,
- * one at a time over the same board.
+ * DOM (happy-dom), a press, a drag (or its press, moves and release one at a time), a wheel and a pinch fire the
+ * pointer and wheel events Chrome fires for them, in its order, at the view's own gesture mount, run on a box of the
+ * hands' own (`hands.ts`), and what the mount makes of them goes on to the view: so a browser's event the mount
+ * misreads (a `lostpointercapture` after a release, taken as a cancel) reaches the board as it would in Chrome. With no
+ * DOM, the mount cannot run: the hands answer for it with what it reports for a mouse inside the board's box, points in
+ * the drawing's box, which the view maps to its messages. A key fires at the board's box, so every input reaches the
+ * board through the view's own handlers and Commands. `frame` moves the TestClock and fires an animation frame; `marks`
+ * and `svg` read what the view drew, and `page` is the mounted page, for a locator and the view's message log. `mount`
+ * mounts the view a page makes of a recorded board, one at a time over the same board.
  *
  * @stability experimental
  * @since 1.0.0
@@ -68,6 +68,23 @@ export interface TestBoard<M> {
   readonly marks: () => ReadonlyMap<string, Readonly<Record<string, string>>>
   /** The drawing's `svg` element's attributes. */
   readonly svg: () => Readonly<Record<string, string>>
+  /** A press, the main button held: with a DOM, its events as Chrome fires them; with none, the mount's report. */
+  readonly down: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
+  /**
+   * A move with the main button held: with a DOM, a `pointermove` as Chrome fires it, listing the points the browser
+   * merged into it (`merged`, each `before` ms before it) and then its own; with none, the mount's report of it. Where
+   * `late` is given, the view takes what the mount reports that many ms on the TestClock after the event, as a busy
+   * page would.
+   */
+  readonly move: (
+    at: Scene.Point,
+    options?: {
+      readonly merged?: ReadonlyArray<Hands.Merged> | undefined
+      readonly late?: number | undefined
+    }
+  ) => Effect.Effect<void, Play.StepError>
+  /** The main button let go: with a DOM, its events as Chrome fires them; with none, the mount's report. */
+  readonly up: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /**
    * Control with the wheel, or Command (`key`), `deltaY` px at a point: with a DOM, the board's only where its
    * `wheelBehavior` takes it, as the gesture mount sends it; with none, the board's always.
@@ -174,7 +191,7 @@ export const mount = <M>(
     yield* settle
     const counts = () => ({ ...recorded.cost(), frames: frameCount })
     let base = counts()
-    const act = (send: Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
+    const act = (send: Effect.Effect<void, Play.StepError>): Effect.Effect<void, Play.StepError> =>
       Effect.suspend(() => {
         base = counts()
         return Effect.andThen(send, settle)
@@ -199,14 +216,32 @@ export const mount = <M>(
       })
     const answer = (...gestures: ReadonlyArray<Gesture>) => tell(TrackGestures.name, gestures)
     const pointer = (phase: "Down" | "Move" | "Up", at: Scene.Point) => Gesture[phase]({ ...at, pointer: 1 })
+    // What the hands' mount reports while a late step holds it, for the view's mount once the TestClock moves on.
+    let held: Array<Gesture> | undefined
     // With a DOM, the browser's events at the view's own gesture mount, which goes on to the one on the board's box.
     const hands = Hands.hasDom()
       ? yield* Hands.make(
-        (gesture) => Option.map(mountOf(TrackGestures.name), (m) => m.answer(gesture)),
+        (gesture) =>
+          held === undefined
+            ? Option.map(mountOf(TrackGestures.name), (m) => m.answer(gesture))
+            : held.push(gesture),
         () => Hands.argsOf(Option.getOrUndefined(mountOf(TrackGestures.name))?.mount.args)
       )
       : undefined
-    const byHand = (fired: (h: Hands.Hands) => Effect.Effect<void>, answered: () => Effect.Effect<void>) =>
+    // A step whose report the view takes `late` ms on: the hands' mount hears its events now, and what it reports is
+    // held while the TestClock moves on, then given to the view's mount.
+    const later = (late: number, fired: Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
+      late <= 0 ? fired : Effect.gen(function*() {
+        const taken: Array<Gesture> = []
+        held = taken
+        yield* Effect.ensuring(Effect.andThen(fired, ui), Effect.sync(() => (held = undefined)))
+        yield* TestClock.adjust(late)
+        yield* answer(...taken)
+      })
+    const byHand = (
+      fired: (h: Hands.Hands) => Effect.Effect<void, Play.StepError>,
+      answered: () => Effect.Effect<void>
+    ): Effect.Effect<void, Play.StepError> =>
       Effect.suspend(() => {
         if (hands === undefined) return answered()
         return Option.isNone(mountOf(TrackGestures.name)) ? unmounted(TrackGestures.name) : fired(hands)
@@ -240,6 +275,14 @@ export const mount = <M>(
           yield* act(byHand((h) => h.up(to), () => answer(pointer("Up", to))))
           base = start
         }),
+      down: (at) => act(Effect.andThen(pressCovers(at), byHand((h) => h.down(at), () => answer(pointer("Down", at))))),
+      move: (at, options) => {
+        const late = Math.max(0, options?.late ?? 0)
+        const answered = () =>
+          late > 0 ? Effect.andThen(TestClock.adjust(late), answer(pointer("Move", at))) : answer(pointer("Move", at))
+        return act(byHand((h) => later(late, h.move(at, options?.merged)), answered))
+      },
+      up: (at) => act(byHand((h) => h.up(at), () => answer(pointer("Up", at)))),
       key: (key, shift = false) => act(fire(key === "Space" ? " " : key, false, shift)),
       resize: (width, sizes) => act(answer(Gesture.Measured({ width, sizes: sizes ?? {} }))),
       frame: (delta = 16) =>

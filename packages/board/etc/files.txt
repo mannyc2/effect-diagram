@@ -48,6 +48,8 @@ dist/internal/board/rebase.d.ts
 dist/internal/board/rebase.js
 dist/internal/board/space.d.ts
 dist/internal/board/space.js
+dist/internal/board/words.d.ts
+dist/internal/board/words.js
 dist/internal/stage/camera.d.ts
 dist/internal/stage/camera.js
 dist/internal/stage/stage.d.ts
@@ -66,6 +68,8 @@ dist/ui/board/definition.d.ts
 dist/ui/board/definition.js
 dist/ui/board/gestures.d.ts
 dist/ui/board/gestures.js
+dist/ui/board/heard.d.ts
+dist/ui/board/heard.js
 dist/ui/board/messages.d.ts
 dist/ui/board/messages.js
 dist/ui/board/plane.d.ts

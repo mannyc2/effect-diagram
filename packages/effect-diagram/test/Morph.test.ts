@@ -1,9 +1,10 @@
 /**
- * A text mixed by `Morph.between` (`effect-diagram/Morph`): a mix is continuous. Two texts whose words or face differ
- * are both drawn, laid in the box their boxes mix to, their opacities crossing; the one drawn most keeps the id, the
- * other is `id~1`. The same words in the same face at another anchor or size are one text, its drawn box mixed, so it
- * slides and grows and is drawn once (an anchor that lays two lines out otherwise crossfades too). Either end is that
- * end's text exactly.
+ * A text and a group mixed by `Morph.between` (`effect-diagram/Morph`): a mix is continuous. Two texts whose words or
+ * face differ are both drawn, laid in the box their boxes mix to, their opacities crossing; the one drawn most keeps
+ * the id, the other is `id~1`. The same words in the same face at another anchor or size are one text, its drawn box
+ * mixed, so it slides and grows and is drawn once (an anchor that lays two lines out otherwise crossfades too). A
+ * group is drawn once, its transform and opacity mixed by the weights of the states that draw it, so a mark it places
+ * moves as one its own transform places does. Either end is that end's text and groups exactly.
  *
  * Every box is Scene's (`Scene.bounds`), worked by hand: as wide as the widest line, placed by the anchor (start at x,
  * middle about it, end at it), from 0.95 of the size above the first baseline, 1.2 of the size tall for one line and
@@ -14,6 +15,7 @@ import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 
 /** A number to a millionth, so a box worked by hand compares with one summed in floating point. */
 const r = Number.round(6)
@@ -212,5 +214,68 @@ describe("Morph.between, a text", () => {
         ["title", ["Done"], 0.594, box]
       ])
     })
+  })
+})
+
+describe("Morph.between, a group", () => {
+  /** A tag, a 10 × 10 box about its group's origin, in group `tags` placed by `transform`; and the groups given. */
+  const grouped = (
+    tags: Omit<Scene.Group, "id">,
+    groups: ReadonlyArray<Scene.Group> = [],
+    marks: ReadonlyArray<Scene.Mark> = []
+  ): Scene.Scene => ({
+    ...Scene.empty(300, 100),
+    groups: [{ id: "tags", ...tags }, ...groups],
+    marks: [{ _tag: "Rect", id: "tag", role: "node", group: "tags", x: -5, y: -5, width: 10, height: 10 }, ...marks]
+  })
+  /** The tag's box as drawn, its group's map applied: x, y, width, height. */
+  const tag = (s: Scene.Scene) => {
+    const b = Scene.boundsOf(s, ["tag"])
+    return [r(b.x), r(b.y), r(b.width), r(b.height)]
+  }
+
+  it("moved 100 px: the tag it places goes 40 and 60 px of the way at 0.4 and 0.6, as a mark's own move does", () => {
+    // The group at (50, 20), then at (150, 20): at 0.4 it is at 90, the tag from (85, 15); at 0.6 at 110, from 105.
+    const [a, b] = [grouped({ transform: [1, 0, 0, 1, 50, 20] }), grouped({ transform: [1, 0, 0, 1, 150, 20] })]
+    expect([tag(Morph.between(a, b, 0.4)), tag(Morph.between(a, b, 0.6))]).toEqual([[85, 15, 10, 10], [
+      105,
+      15,
+      10,
+      10
+    ]])
+  })
+
+  it("scaled 1 and 3: a quarter of the way it scales 1.5, the tag 15 px square about the group's origin", () => {
+    // Scale and shift each averaged (polar): 1.5 at (75, 20), so the tag's box is from (75 − 7.5, 20 − 7.5), 15 square.
+    const [a, b] = [grouped({ transform: [1, 0, 0, 1, 50, 20] }), grouped({ transform: [3, 0, 0, 3, 150, 20] })]
+    expect(tag(Morph.between(a, b, 0.25))).toEqual([67.5, 12.5, 15, 15])
+  })
+
+  it("at another opacity: mixed by the weights of the states that draw it; one that one state alone draws keeps its own", () => {
+    // `tags` at 1 (unset) and 0.5: 0.6 × 1 + 0.4 × 0.5 = 0.8 at 0.4. `extra`, drawn by the second alone at 0.6, stays
+    // at 0.6, its mark fading in by the second's weight, 0.4: the fade is the mark's alone, not the group's as well.
+    const more: Scene.Mark = {
+      _tag: "Rect",
+      id: "more",
+      role: "node",
+      group: "extra",
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10
+    }
+    const a = grouped({ transform: [1, 0, 0, 1, 50, 20] })
+    const b = grouped({ transform: [1, 0, 0, 1, 50, 20], opacity: 0.5 }, [{ id: "extra", opacity: 0.6 }], [more])
+    const mid = Morph.between(a, b, 0.4)
+    expect({
+      groups: Array.map(mid.groups ?? [], (g) => [g.id, r(g.opacity ?? 1)]),
+      more: r(Option.getOrUndefined(Array.findFirst(mid.marks, (m) => m.id === "more"))?.paint?.opacity ?? 1)
+    }).toEqual({ groups: [["tags", 0.8], ["extra", 0.6]], more: 0.4 })
+  })
+
+  it("is each end's groups exactly at 0 and 1", () => {
+    const a = grouped({ transform: [1, 0, 0, 1, 50, 20] })
+    const b = grouped({ transform: [2, 0, 0, 2, 150, 20], opacity: 0.5 }, [{ id: "extra", opacity: 0.6 }])
+    expect([Morph.between(a, b, 0).groups, Morph.between(a, b, 1).groups]).toEqual([a.groups, b.groups])
   })
 })

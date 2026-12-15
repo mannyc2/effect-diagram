@@ -17,12 +17,15 @@
  *   measured where it is drawn. m2-drag's.
  * - OPEN_INTO_CLOSED (law 3, `small`, and law 11, `jitter`: the face's mouth under a landing's fade, behind
  *   MOUTH_OUTRUNS and TREMOR_FIRST): an open line blended into a closed outline pulls its far corner in. Morph's.
+ * - GROUP_SNAPS (law 2, `still`; Parcel's HANDS_JUMP, BOX_SMALL, FACE_BLEND and the finger in REST_IN_TREMOR): a
+ *   landing's fade takes each group whole from the heavier side, so a mark its group places jumps at 0.5. Morph's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
@@ -314,5 +317,56 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
       })
       expect(rights).toEqual([20, 20, 20, 20, 20])
     }
+  )
+})
+
+describe("GROUP_SNAPS: a landing's fade moves a mark its group places as the group moves", () => {
+  /** The slider with a tag in group `tags`, a 10 × 10 box about the group's origin, the group moved to (value, 20). */
+  const grouped = (value: number): Scene.Scene => {
+    const scene = sceneAt(value)
+    const tag: Scene.Mark = {
+      _tag: "Rect",
+      id: "tag",
+      role: "node",
+      group: "tags",
+      x: -5,
+      y: -5,
+      width: 10,
+      height: 10
+    }
+    return { ...scene, groups: [{ id: "tags", transform: [1, 0, 0, 1, value, 20] }], marks: [...scene.marks, tag] }
+  }
+  /** The tag's left edge as drawn, its group's map applied. */
+  const left = (p: Drag.Preview<Slider>) => Scene.boundsOf(p.scene, ["tag"]).x
+
+  /**
+   * Pressed at 50 and moved onto the stop at 150, whose render is held back till the pointer rests there; then it lands
+   * and fades in over `admitMs` (120 ms), 2/15 a 16 ms sample (`fade.test.ts`). Law 2 lets a mark move, at rest, the
+   * scene's diagonal per `admitMs`: sqrt(300² + 100²) × 16 / 120 + 0.5 = 42.66 px a sample. The tag's group moves
+   * 100 px, the tag itself alike in both, so mixed with the fade the tag moves 100 × 2/15 = 13.33 px a sample and ends
+   * at 145. The fade mixes the two scenes by `Morph.between` (view.ts `framedOf`), which took each group whole from the
+   * heavier side (morph blend.ts `blendScene`): the tag stayed at 45 while the fade was under 0.5, then jumped 100 px.
+   */
+  it.effect(
+    "a landing's fade moves a mark its group places with the group: 13.33 px a sample at rest, within still's 42.66, to 145",
+    () =>
+      Effect.gen(function*() {
+        const gate = yield* Deferred.make<void>()
+        const target = slider({
+          spec: () =>
+            Drag.closest(Array.map([50, 150], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) }))),
+          render: (state) => Effect.as(state.value === 150 ? Deferred.await(gate) : Effect.void, grouped(state.value))
+        })
+        const s = yield* Drag.start(target, { ...pressAt(50), scene: grouped(50) })
+        yield* s.move(Drag.sample({ x: 150, y: 50 }, 1, 16))
+        yield* Deferred.succeed(gate, undefined)
+        yield* s.awaitSettled
+        const edges = [left(yield* s.latest)]
+        for (let seq = 2; seq <= 9; seq++) edges.push(left(yield* moveTo(s, 150, 50, seq)))
+        const steps = Array.map(Array.zip(edges, Array.drop(edges, 1)), ([a, b]) => Math.abs(b - a))
+        expect(edges[edges.length - 1]).toBe(145)
+        // No step past the bound: none of 100 px at once.
+        expect(Array.filter(steps, (step) => step > 42.66)).toEqual([])
+      })
   )
 })

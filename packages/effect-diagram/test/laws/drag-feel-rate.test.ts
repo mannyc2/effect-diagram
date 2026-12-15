@@ -397,3 +397,43 @@ describe("glides reads the state itself with its nudges where they give no rate"
       }
     ))
 })
+
+// ── Twins ─────────────────────────────────────────────────────────────────────
+
+/** A lamp below the track, 20 × 10 at (200, 70): lit up to 59.5, out from 60. */
+const lamp = (value: number): Scene.Mark => ({
+  _tag: "Rect",
+  id: "lamp",
+  role: "decoration",
+  x: 200,
+  y: 70,
+  width: 20,
+  height: 10,
+  paint: { opacity: value < 59.75 ? 1 : 0 }
+})
+
+/** The slider between 40, 59.5 and 60, each guessed where its knob is drawn, the lamp drawn with it, pressed at 40. */
+const lamps = {
+  target: slider({
+    spec: () =>
+      Drag.between(Array.map([40, 59.5, 60], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) }))),
+    render: (state: Slider) => Effect.succeed(drawnWith(state.value, [lamp]))
+  }),
+  cases: [{ state: { value: 40 }, scene: drawnWith(40, [lamp]) }]
+}
+
+describe("glides lets a mark change between two listed renders the pointer cannot tell apart as they change it", () => {
+  /**
+   * Found where the press's grab sits on each knob, at zoom 0.5 the three lie on a line at 18.91, 28.66 and 28.91 px
+   * across, and the engine weighs the nearest two: the lamp, lit at 40 and at 59.5 and out at 60, goes out between the
+   * last two, 0.25 px apart, which the pointer cannot tell apart. `blend`'s walk steps 1.49 px over both, from 27.85 to
+   * 29.34 (the knob from 57.87 to 60.85), and the lamp goes from lit to out, a whole fade, the 158.11 px diagonal: past
+   * the 47.6 px that the listed renders a px or more apart allow (40 and 60, 10 px apart, fade it whole, 15.81 px a
+   * px), and within what the two the step passes change it.
+   */
+  it.effect("blend holds on a lamp put out between 59.5 and 60, having checked something", () =>
+    Effect.map(lawOn(real, "blend", lamps), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+})

@@ -44,7 +44,8 @@
  *   that draws its part or shows it (`./zones.test.ts` holds a Cynefin domain's).
  * - NESTED_HOLDS (no law sees it): two drop zones, one inside the other, as a sequence's block inside a block. Inside
  *   both, each zone's gap is 0, so the one shown keeps winning within the stickiness, and the outer, shown first on the
- *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. m2-diagnose's.
+ *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. Fixed: of two zones that hold the pointer, the
+ *   smaller takes it; a zone shown holds the pointer over its box, but not over a smaller zone inside it.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -676,12 +677,12 @@ describe("NESTED_HOLDS: of two drop zones that hold the pointer, one inside the 
    * arrow's middle, (113.95, 121), above both. Its drag: the start, guessed there, and a zone over each frame, in the
    * start's drawing, that moves it into that block. Carried to (200, 300) in six steps of (14.34, 29.83): the first
    * three are inside outer's frame alone (y under 220), so outer's zone shows; the last three are inside inner's too,
-   * the smaller, which `pick` takes where the two tie ("ties to the smaller zone"), and a drop there lands Hello in
-   * inner. But a zone's gap is 0 anywhere inside it, so outer's, shown, is within the stickiness of inner's (0 of 8
-   * px), and `pick` keeps it (match.ts: `w.gap - gap < stickiness`): the drag shows outer to the end and the drop lands
-   * Hello in outer. A zone inside the one shown that holds the pointer is nearer by every measure but the gap.
+   * the smaller, which takes the pointer from outer, shown, and a drop there lands Hello in inner. Each zone is its
+   * frame with its words. A zone's gap is 0 anywhere inside it, so outer's, shown, was within the stickiness of inner's
+   * (0 of 8 px), and `pick` kept it (match.ts: `w.gap - gap < stickiness`): the drag showed outer to the end and the
+   * drop landed Hello in outer.
    */
-  it.effect.fails(
+  it.effect(
     "carried through outer's frame into inner's, the drag shows inner and lands there (match.ts pick; m2-diagnose, M2)",
     () =>
       Effect.gen(function*() {

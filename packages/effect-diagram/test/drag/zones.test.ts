@@ -1,7 +1,8 @@
 /**
- * Drop zones in the engine (`Drag.dropTarget`), each answer worked by hand off the marks drawn: what a zone covers.
- * Each is `it.fails` till the fix it waits on lands. LANE_ZONE and NESTED_HOLDS, found making the catalog's `into` a
- * drop zone, are in `./diagnosed.test.ts`; the catalog's own walks are in `../catalog/zones.test.ts`.
+ * Drop zones in the engine (`Drag.dropTarget`), each answer worked by hand off the marks drawn: what a zone covers, and
+ * how zones one inside another hold the pointer. Each is `it.fails` till the fix it waits on lands. LANE_ZONE and
+ * NESTED_HOLDS, found making the catalog's `into` a drop zone, are in `./diagnosed.test.ts`; the catalog's own walks
+ * are in `../catalog/zones.test.ts`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -9,6 +10,7 @@ import * as Drag from "effect-diagram/Drag"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Cynefin, type Model_ as CynefinModel } from "effect-diagram/types/cynefin"
+import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -75,4 +77,52 @@ describe("a zone over a part drawn with no main mark: a Cynefin domain, by its r
         into.key
       ])
     }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+describe("zones one inside another: no match flips back and forth", () => {
+  /** `./diagnosed.test.ts`'s NESTED_HOLDS: Hello in no block, then outer holding Pay, inner (holding Check), and Done. */
+  const nested: SequenceModel = {
+    participants: [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
+    steps: [
+      { type: "message", id: "hello", from: "web", to: "api", text: "Hello" },
+      { type: "alt", id: "outer", label: "card" },
+      { type: "message", from: "web", to: "api", text: "Pay", in: "outer" },
+      { type: "alt", id: "inner", label: "3ds", in: "outer" },
+      { type: "message", from: "api", to: "bank", text: "Check", in: "inner" },
+      { type: "else", id: "otherwise", label: "invoice", in: "outer" },
+      { type: "message", from: "api", to: "web", text: "Done", in: "outer" }
+    ]
+  }
+  /**
+   * Hello's drag: the start and a zone over each block, in the start's drawing or in each state's. The smaller of two
+   * zones that hold the pointer takes it from the one shown, which holds it over its box and, shown, a stickiness
+   * round it: crossing inner's edge either way changes the match once, and resting by it, a frame's tremor, none.
+   * `flick` and `nestedReflow` rest by every edge of every mark but Hello's, renders landing, and find no match that
+   * flips back and forth.
+   */
+  for (const zoneIn of ["start", "state"] as const) {
+    it.effect(`a zone over each block, in the ${zoneIn}'s drawing, under flick and nestedReflow`, () =>
+      Effect.gen(function*() {
+        const { scene } = yield* Diagram.drawTotal(Sequence, nested)
+        const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
+        const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
+        const results = yield* Testing.dragFeel(Sequence, {
+          models: [nested],
+          drag: (generated, _model, part) =>
+            part.id === "hello"
+              ? Drag.closest([
+                generated.stay,
+                Drag.dropTarget("steps/outer", outer, { in: zoneIn }),
+                Drag.dropTarget("steps/inner", inner, { in: zoneIn })
+              ])
+              : Drag.closest([]),
+          laws: ["flick", "nestedReflow"],
+          zoomLevels: [1]
+        })
+        expect(Array.map(results, (r) => [r.law, r.ok, r.checked > 0, r.message])).toEqual([
+          ["flick", true, true, undefined],
+          ["nestedReflow", true, true, undefined]
+        ])
+      }).pipe(Effect.provide(Testing.fixedText())))
+  }
 })

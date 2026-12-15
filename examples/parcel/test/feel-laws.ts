@@ -80,7 +80,8 @@ interface Known {
 // over narrow bands of the openness, now graded with it (`../src/internal/face.ts`), which cleared blend on the face;
 // and a side's fade that blend's rate does not count. m2-feel-laws' `order`, which holds a drag's renders to its stop
 // against their landing as asked, found `BOX_ORDER`: the engine's, a vary's solved numbers never asked for while its
-// first render is out (`UNASKED`, cut down to the slider beside `GROUP_SHIFT`).
+// first render is out (`UNASKED`, cut down to the slider beside `GROUP_SHIFT`). m2-drag's sixth round asks for the
+// newest numbers once that render lands: `order` holds on the box, and on the flaps, which `OFF_FLAP_WALK` named.
 // m2-drag's item 20 (the engine reads the grabbed point where the press holds it) fixed small on the box, and shows the
 // feel pressing a placed flap off it; with m2-feel-laws' `blend` (the state shown glides too) and `order`, the
 // off-flap press fails those on the flaps as well. Its item 21 draws a between with a join by the join's renders
@@ -116,16 +117,8 @@ const PRESS_OFF_FLAP = "the feel presses a flap 172 to 189 px off it: `boxOf` ma
   "point under the pointer (feel/laws/continuous.ts; m2-feel-laws, M2)"
 const OFF_FLAP_WALK = "pressed off the flap (`PRESS_OFF_FLAP`), the feel walks the pointer through the poses' " +
   "places, and the held point as far off them, where the open that brings the flap nearest jumps from one side of " +
-  "its arc to the other: the state shown moves body.inside 609.32 px as the pointer moves 1.48 px, and renders " +
-  "held till the stop put it 719.95 px from where those landing as asked do; pressed on the flap, both hold " +
-  "(feel/space.ts boxOf; m2-feel-laws, M2)"
-const BOX_ORDER = "dragging the box by its right side from the start placed off the middle and leaning, renders " +
-  "held from the press leave the drag on the start's render: the solve puts squash and rack at their ends (1.3, 0.6) " +
-  "while the first render, of the start's numbers (1.0, 0), is out, and once it lands nothing asks for theirs " +
-  "(match.ts evalVary wants a solve's numbers only when the solve moves them, and not while that render is out; " +
-  "land.ts landVary clears it), so flap.right is drawn 41.42 px from where renders landing as asked put it, though " +
-  "the drop is 1.3, 0.6; with fadeIn off too, and on m2-drag's branch (45.76 px on box/front) (UNASKED, " +
-  "drag/diagnosed-rigs.test.ts; m2-drag, M2)"
+  "its arc to the other: the state shown moves body.inside 609.32 px as the pointer moves 1.48 px; pressed on the " +
+  "flap, it holds (feel/space.ts boxOf; m2-feel-laws, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "follow", on: "box", bug: BOX_FOLLOW },
@@ -133,9 +126,7 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "follow", on: "face", bug: FACE_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
   { law: "blend", on: "flaps", bug: OFF_FLAP_WALK },
-  { law: "blend", on: "face", bug: `${PACED_LEVERAGE}: ${FACE_PACED}` },
-  { law: "order", on: "box", bug: BOX_ORDER },
-  { law: "order", on: "flaps", bug: OFF_FLAP_WALK }
+  { law: "blend", on: "face", bug: `${PACED_LEVERAGE}: ${FACE_PACED}` }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

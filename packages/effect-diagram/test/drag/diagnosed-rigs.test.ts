@@ -22,8 +22,9 @@
  * - GROUP_SNAPS (law 2, `still`; Parcel's HANDS_JUMP, BOX_SMALL and FINGER_AT_REST): a landing's fade took each
  *   group whole from the heavier side, so a mark its group places jumped at 0.5. Fixed in morph: a blend mixes each
  *   group's transform and opacity by weight.
- * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out are never
- *   asked for once it lands. m2-drag's.
+ * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out were never
+ *   asked for once it landed. Fixed by m2-drag: a landing of numbers the solve has left asks for the newest, where
+ *   nothing else is asked for.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -456,7 +457,7 @@ describe("GROUP_SNAPS: a landing's fade moves a mark its group places as the gro
   )
 })
 
-describe("UNASKED: a vary's numbers solved while its first render is out are not asked for once it lands", () => {
+describe("UNASKED: a vary's numbers solved while its first render is out are asked for once it lands", () => {
   /** The slider with a tag drawn where its value is: a 10 × 10 box centred on (value, 20), which no drag holds. */
   const tagged = (value: number): Scene.Scene => {
     const scene = sceneAt(value)
@@ -492,13 +493,16 @@ describe("UNASKED: a vary's numbers solved while its first render is out are not
   /**
    * Law 6 (`order`) has a continuous state's scene settle alike whenever its renders land. Landing as asked, 300's
    * render lands: the tag is drawn at 300, its box from 295, and the drop is 300. With the first render held, the value
-   * is 300 too, but nothing asks for 300's render: match.ts `evalVary` wants a solve's numbers only when the solve
-   * moves them, and while the start's render is out it keeps wanting that one; once it lands (land.ts `landVary`
-   * clears `wanted`) the solve, held at the track's end, gives back the numbers it has, and the drag settles on 150's
-   * render, the knob shifted under the pointer and the tag left at 150, from 145, though the drop is 300.
+   * is 300 too, and the start's render, of 150, lands after the solve has left it: nothing else is asked for, so its
+   * landing asks for the newest numbers, 300 (land.ts `landVary`), whose render lands as well: the tag at 295 again.
+   *
+   * Nothing asked for 300's render before: match.ts `evalVary` wants a solve's numbers only when the solve moves them,
+   * and while the start's render was out it kept wanting that one; once it landed (`landVary` cleared `wanted`) the
+   * solve, held at the track's end, gave back the numbers it had, and the drag settled on 150's render, the knob
+   * shifted under the pointer and the tag left at 150, from 145, though the drop was 300.
    */
-  it.effect.fails(
-    "a vary whose first render is out while the solve goes on to the track's end settles on that render: the tag drawn at 150 while the value, and the drop, are 300 (match.ts evalVary wants only numbers a solve moves; m2-drag, M2)",
+  it.effect(
+    "a vary whose first render is out while the solve goes on to the track's end settles on the newest numbers' render: the tag drawn at 300, as the value and the drop are",
     () =>
       Effect.gen(function*() {
         const asAsked = yield* settled(false)

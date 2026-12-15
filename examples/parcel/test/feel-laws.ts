@@ -113,7 +113,8 @@ interface Known {
 // m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then meets a
 // landing's fade, as on the face. It draws a vary's part past its reach where the numbers shown put it (`PAST_REACH`):
 // `follow` on the flaps then meets the left lid's solve kept in the farther of the two minima its miss has off its
-// reach (`LID_FOLLOW`, the fold `FOLD_JUMPS` cuts down), which the lid drawn under the pointer hid.
+// reach (`LID_FOLLOW`, the fold `FOLD_JUMPS` cuts down), which the lid drawn under the pointer hid. It counts the
+// twins a landing's step passes, as glides does (`FACE_FOLLOW` on the rig): `follow` on the face meets the walk's rest.
 const BOX_FOLLOW = "with the kernel's `fadeIn` on, box/top's grabbed point is 0.86 px from the pointer at a listed " +
   "state's anchor (case 1, noticing), where with it off case 1 holds: a landing's fade, as on the face " +
   "(FACE_FOLLOW), not diagnosed further. With `fadeIn` off, follow holds on the box, the placed box pressed on it " +
@@ -142,14 +143,12 @@ const LID_FOLLOW = "pressed by the left lid from standing, follow's sweep 40 px 
   "31.83 px from the pointer; drawn under the pointer, it hid the fold (FOLD_JUMPS, m2-drag's, M2)"
 const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
   "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin's landing fades in, and follow reads the " +
-  "fade's first frame, the laugh's. Two causes, either enough. The engine's: the grin winks the right eye, its glint " +
-  "dimmed 0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more explain for 0.51 px (a " +
-  "spread of 328.63, 335.70 px), and view.ts landingFade counts nothing for the two faces under a px apart, which " +
-  "blend's glides lets a step past both change at once (feel/rate.ts Twins; drag/diagnosed-rigs.test.ts " +
-  "FACE_FOLLOW cuts it down). The walk's: follow's walk turns back there (y 280.04, 280.59, 280.08), three " +
-  "samples within half the jitter of each other, which the engine takes for the pointer at rest (actor.ts atRest), " +
-  "and a landing at rest fades in (law 2). With the kernel's `fadeIn` off, follow and blend hold on the face (for " +
-  "the lead to route, M2)"
+  "fade's first frame, the laugh's. follow's walk turns back there (y 280.04, 280.59, 280.08), three samples " +
+  "within half the jitter of each other, which the engine takes for the pointer at rest (actor.ts atRest), and a " +
+  "landing at rest fades in (law 2): brow.right moves 5.80 px in it. The engine's other cause is fixed: it counts " +
+  "the two faces under a px apart that the step passes, which glides lets it change at once, the glint dimmed 0.76 " +
+  "(view.ts twinsPassed; drag/diagnosed-rigs.test.ts FACE_FOLLOW). With the kernel's `fadeIn` off, follow and " +
+  "blend hold on the face (for the lead to route, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },

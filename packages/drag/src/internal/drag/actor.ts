@@ -138,6 +138,8 @@ export interface Actor<S, A, R, E> {
   recent: ReadonlyArray<Point>
   /** How far the pointer went since the render drawn last changed, scene px, a third of `admitPx` a frame at most. */
   travel: number
+  /** Where the pointer was when the render drawn last changed, scene px: where `travel` set out from. */
+  travelFrom: Point
   running: Running<S, A> | undefined
   nextId: number
   /** A render's cost, ms: an exponentially weighted mean of those landed. */
@@ -331,10 +333,10 @@ const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | unde
   const m = actor.memory
   const after = drawnRender(m)
   if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
-  const diag = m.feel.fade / m.feel.scale
-  const travel = actor.travel / m.feel.scale
+  const [diag, travel, from] = [m.feel.fade / m.feel.scale, actor.travel / m.feel.scale, actor.travelFrom]
   actor.travel = 0
-  m.display = landingFade(m, actor.onScreen, { before, after, fading: m.display, travel, still, diag })
+  actor.travelFrom = m.pointer
+  m.display = landingFade(m, actor.onScreen, { before, after, fading: m.display, travel, from, still, diag })
 }
 
 /**

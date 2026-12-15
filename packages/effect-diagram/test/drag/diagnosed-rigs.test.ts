@@ -34,8 +34,9 @@
  *   nothing else is asked for.
  * - FACE_FOLLOW (law 4, `follow`; Parcel's FACE_FOLLOW): two stops under a px apart, twins the pointer cannot tell
  *   apart, whose renders differ more than the stops a px apart allow for that. Glides lets a step that passes both
- *   change each mark as much as they change it (feel/rate.ts `Twins`); the engine counts nothing for them (view.ts
- *   `landingFade`), so the step fades in, and `follow` reads the fade's first frame. m2-drag's.
+ *   change each mark as much as they change it (feel/rate.ts `Twins`); the engine counted nothing for them (view.ts
+ *   `landingFade`), so the step faded in, and `follow` read the fade's first frame. Fixed by m2-drag: a landing may
+ *   change each mark as much more as the twins the pointer passed since the render drawn last changed change it.
  * - SEEN_BY_BOX (law 4, `follow`; the docs face's SEEN_BY_BOX): a blend whose members' outlines move faster than their
  *   boxes, as the docs face's mouth does between moods. The engine read the members' moves off their boxes alone
  *   (view.ts `leverageOf`), so a landing their outlines explain faded in, and `follow` read the fade's first frame.
@@ -692,11 +693,12 @@ describe("FACE_FOLLOW: a step past two stops the pointer cannot tell apart is sh
    * that passes both change each mark as much more as they change it (`Twins`): the lamp 189.74 px, the knob 0.51. The
    * step on from 100 to 100.51 passes both, so glides allows the lamp 2 × 19.99 × 0.51 + 0.5 + 189.74 = 210.63 px:
    * 100.51's render, landing, dims it by 189.74, the knob 0.51 px on. Shown at once, as with the kernel's `fadeIn`
-   * off, the settled preview draws the knob under the pointer and the lamp at 0.4: [100.51, 0.4]. The engine counts
-   * nothing for twins (view.ts `landingFade`): the lamp's 189.74 px is past the 20.89 that the step's 0.51 px of travel
-   * explains, so it fades in, and the settled preview is the fade's first frame, 100's render, [100, 1], as Parcel's
-   * mouth steps between laughing and grinning, 0.51 px apart at its grab, the right glint dimmed 0.76 (419.31 px of
-   * 551.73) against a spread of 328.63 (FACE_FOLLOW).
+   * off, the settled preview draws the knob under the pointer and the lamp at 0.4: [100.51, 0.4]. The engine reads the
+   * twins the pointer passed since the render drawn last changed, at 100, as glides does (view.ts `twinsPassed`).
+   * Counting nothing for them, it faded in the lamp's 189.74 px, past the 20.89 that the step's 0.51 px of travel
+   * explains, and the settled preview was the fade's first frame, 100's render, [100, 1], as Parcel's mouth stepped
+   * between laughing and grinning, 0.51 px apart at its grab, the right glint dimmed 0.76 (419.31 px of 551.73)
+   * against a spread of 328.63 (FACE_FOLLOW).
    */
   it.effect("the step to 100.51, past the twins 100 and 100.51, is shown at once: the knob at 100.51 and the lamp at 0.4, as with fadeIn off", () =>
     Effect.gen(function*() {
@@ -705,7 +707,7 @@ describe("FACE_FOLLOW: a step past two stops the pointer cannot tell apart is sh
     }))
 
   it.effect(
-    "at 100.51's anchor, 0.51 px on from 100's, the settled preview draws the knob within half a px of the pointer, as follow asks (view.ts landingFade; m2-drag, M2)",
+    "at 100.51's anchor, 0.51 px on from 100's, the settled preview draws the knob within half a px of the pointer, as follow asks (view.ts landingFade, twinsPassed; m2-drag, M2)",
     () =>
       Effect.gen(function*() {
         const [knob] = yield* atNear(Drag.start)

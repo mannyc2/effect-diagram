@@ -8,6 +8,7 @@ import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import { onSegment } from "./between.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
 import { missedAt, snappedOf } from "./glide.ts"
 import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
@@ -27,7 +28,7 @@ import {
   type VaryMemory
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
-import { fadePace, rendersMove, seenMove, unseen } from "./seen.ts"
+import { fadePace, rendersMove, seenMoves, unseen } from "./seen.ts"
 import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
@@ -359,29 +360,58 @@ const placedMember = <M, A>(member: Member<M, A>): { readonly scene: Scene.Scene
   return scene === undefined || at === undefined ? undefined : { scene, at }
 }
 
+/** A blend's members whose renders and grabbed points are known (`placedMember`). */
+const placedMembers = <M, A>(members: ReadonlyArray<Member<M, A>>) =>
+  Array.flatMap(members, (member) => {
+    const p = placedMember(member)
+    return p === undefined ? [] : [p]
+  })
+
 /**
  * How far the match's marks move per screen px of the pointer, at most (`glides` bounds a continuous preview by its
  * listed states' so). A blend's is read off its members' renders, whatever they weigh, as glides reads the listed
  * renders: the most one sees any mark's box, any point of its outline or its opacity move (`rendersMove`, a whole fade
  * `diag`) between two of them, over the screen px between where they put the grabbed point; 0 with fewer than two
- * placed and drawn a px apart. A vary lists no states, and the
- * renders it has landed cannot tell a lever from a jump (a re-layout at its first render would count as either), so
- * its marks are taken to move with the grabbed point: 1. 0 for any other match.
+ * placed and drawn a px apart. A vary lists no states, and the renders it has landed cannot tell a lever from a jump
+ * (a re-layout at its first render would count as either), so its marks are taken to move with the grabbed point: 1.
+ * 0 for any other match.
  */
 export const leverageOf = <M, A>(m: Memory<M, A>, diag: number): number => {
   const a = m.shown.active
   if (a._tag === "Vary") return 1
   if (a._tag !== "Blended") return 0
   const zoom = 1 / m.feel.scale
-  const placed = Array.flatMap(a.members, (member) => {
-    const p = placedMember(member)
-    return p === undefined ? [] : [p]
-  })
+  const placed = placedMembers(a.members)
   let most = 0
   Array.forEach(placed, (p, i) => {
     for (const q of placed.slice(i + 1)) {
       const apart = hyp(p.at, q.at) * zoom
       if (apart >= 1) most = Math.max(most, rendersMove(p.scene, q.scene, zoom, diag) / apart)
+    }
+  })
+  return most
+}
+
+/**
+ * How far the twins the pointer passed since `from` change each mark, by id, in screen px: two of a blend's members
+ * that put the grabbed point under a screen px apart, which the pointer cannot tell apart (`leverageOf` reads nothing
+ * off them, and the weights swing between them as steeply as they lie close), both within a screen px of the straight
+ * way the pointer held the grabbed point along from `from`; the most one sees any two such move a mark, as a landing's
+ * step is seen (`seenMoves`, paint too). As glides reads twins (feel/rate.ts `Twins`).
+ */
+const twinsPassed = <M, A>(m: Memory<M, A>, from: Point, diag: number): ReadonlyMap<string, number> => {
+  const most = new Map<string, number>()
+  const a = m.shown.active
+  if (a._tag !== "Blended") return most
+  const zoom = 1 / m.feel.scale
+  const [start, end] = [heldAt(m, from), heldAt(m)]
+  const passed = Array.filter(placedMembers(a.members), (p) => onSegment(start, end, p.at).d * zoom <= 1)
+  Array.forEach(passed, (p, i) => {
+    for (const q of passed.slice(i + 1)) {
+      if (hyp(p.at, q.at) * zoom >= 1) continue
+      for (const [id, move] of seenMoves(p.scene, q.scene, zoom, diag, true)) {
+        most.set(id, Math.max(most.get(id) ?? 0, move))
+      }
     }
   })
   return most
@@ -396,6 +426,8 @@ export interface Landing {
   readonly fading: Display | undefined
   /** How far the pointer went since the render drawn last changed, a frame paying a third of `admitPx` at most. */
   readonly travel: number
+  /** Where the pointer was when the render drawn last changed, scene px: where `travel` set out from. */
+  readonly from: Point
   /** Whether the pointer is at rest. */
   readonly still: boolean
   /** The press's scene's diagonal: a whole fade's worth. */
@@ -408,10 +440,11 @@ export interface Landing {
  * (`landsUnseen`), and where it goes on drawing a continuous match as the pointer moves (a vary's newer numbers, a
  * blend's newer weights: the match on screen, the pointer not at rest) and moves no mark further than the pointer's
  * travel explains: the match's own leverage (`leverageOf`) twice over that travel, and half a px, as `glides` bounds a
- * continuous preview. Such a landing over a fade under way is measured from the render before it and becomes that
- * fade's end, the fade going on. Else a fade from the scene on screen, over `admitMs` (or `admitPx` of travel), or
- * over as many as the fastest it moves what one sees is the press's scene's diagonals a fade (`span`), so nothing
- * moves faster than a whole fade over `admitMs` (spec 04 law 2). One sees a step as `seenMove` counts it, paint too,
+ * continuous preview, each mark as much more as the twins the pointer passed on its way change it (`twinsPassed`).
+ * Such a landing over a fade under way is measured from the render before it and becomes that fade's end, the fade
+ * going on. Else a fade from the scene on screen, over `admitMs` (or `admitPx` of travel), or over as many as the
+ * fastest it moves what one sees is the press's scene's diagonals a fade (`span`), so nothing moves faster than a
+ * whole fade over `admitMs` (spec 04 law 2). One sees a step as `seenMoves` counts it, a mark at a time, paint too,
  * and a fade as `fadePace` does, a lightness near white faster than its ends apart; a whole fade or change the
  * diagonal.
  */
@@ -421,10 +454,11 @@ export const landingFade = <M, A>(m: Memory<M, A>, onScreen: OnScreen, l: Landin
   const now = framedOf(m)
   const [shown, framed] = [following(m, onScreen, now), now.scene]
   if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m)) {
-    const step = l.fading === undefined || l.before === undefined
-      ? seenMove(shown, framed, zoom, l.diag, true)
-      : seenMove(l.before, l.after, zoom, l.diag, true)
-    if (step <= 2 * leverageOf(m, l.diag) * l.travel + 0.5) {
+    const steps = l.fading === undefined || l.before === undefined
+      ? seenMoves(shown, framed, zoom, l.diag, true)
+      : seenMoves(l.before, l.after, zoom, l.diag, true)
+    const [explained, twins] = [2 * leverageOf(m, l.diag) * l.travel + 0.5, twinsPassed(m, l.from, l.diag)]
+    if (Array.every([...steps], ([id, step]) => step <= explained + (twins.get(id) ?? 0))) {
       return l.fading === undefined ? undefined : { ...l.fading, to: l.after }
     }
   }

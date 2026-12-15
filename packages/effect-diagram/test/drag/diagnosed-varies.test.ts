@@ -1,5 +1,5 @@
 /**
- * Bugs in a vary's solve behind `it.fails` elsewhere (`examples/parcel/test/feel-laws.ts`, `../laws/drag-feel.test.ts`,
+ * Bugs in a vary's solve behind `it.fails` elsewhere (`examples/parcel/test/feel-laws.ts`, `../laws/drag-feel.ts`,
  * `../DragTesting.test.ts`), each found there and cut down to the slider (`slider.ts`): the smallest drag that shows
  * it, its answer worked by hand from the law it breaks. Each is `it.fails` till its fix lands; then it passes here, and
  * the `KNOWN` entries that name it go. Beside the rest (`./diagnosed.test.ts`).
@@ -104,7 +104,7 @@ describe("REST_CYCLE: a vary at rest asks for no render, however its render roun
    * 55.08, whose render draws it at 55.1: +0.02; then 55.02 (-0.02), 55.06 (+0.04), 55 (0), 55.04 (-0.04), and round
    * again, each 0.02 px or more from the numbers the vary has, past `sameNumbers`' ten-thousandth: a render asked at
    * each of the ten samples at rest, 55.08, 55.02, 55.06, 55, 55.04 twice over, where drag-semantics §7 asks for none.
-   * The free layout's pin cycled so at rest past its reach (`../laws/drag-feel.test.ts`), each landing fading in, so
+   * The free layout's pin cycled so at rest past its reach (`../laws/drag-feel.ts`), each landing fading in, so
    * `follow` found its preview off the render of the state shown. Since m2-drag's seventh round the numbers shown move
    * no farther than twice the pointer's travel since the sample before: at rest, not at all, whatever the landings
    * correct, so nothing new is asked (REST_CYCLE: m2-drag, M2).

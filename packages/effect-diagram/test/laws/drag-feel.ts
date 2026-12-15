@@ -7,8 +7,13 @@
  * something, where it reaches, and says it checked nothing elsewhere; that a laid-out flowchart gives `follow` and
  * `blend` nothing is `../DragTesting.test.ts`'s. A law that finds a bug is `it.fails` where it shows, naming the bug
  * and the lane to fix it; when the fix lands its entry goes.
+ *
+ * The targets are split over four test files (`./drag-feel-flowcharts.test.ts` and `./drag-feel-types-1.test.ts` to
+ * `-3`), so the gate's workers run them side by side, and a target's laws run in one `dragFeel`, shared through
+ * `@effect/vitest` `layer(...)`, so its models are drawn and pressed once, not once per law. The suite judges each law
+ * on its own seed, so a law's result is the one it has run alone.
  */
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, layer } from "@effect/vitest"
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import type * as DragTesting from "effect-diagram/DragTesting"
@@ -31,7 +36,9 @@ import { Treemap } from "effect-diagram/types/treemap"
 import { TreeView } from "effect-diagram/types/treeview"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import { branching, free, nested } from "../drag-models.ts"
 
@@ -55,64 +62,86 @@ const blending: Diagram.Override<Model> = (generated) =>
       ...Array.map(Drag.reach(generated.move), (choice) => Drag.fixed<Model, Diagram.Choice>(choice))
     ], { sharpness: 2 }).pipe(Drag.withFloating)
 
+type Laws = ReadonlyArray<DragTesting.Law>
+
+/** A law's result on a target, with the moves it checked. */
+type Entry = Testing.LawResult & { readonly checked: number }
+
 /** One target: a type, the models it runs on (or `runs` its Schema draws), a page's drags, and the laws to check. */
 interface Target {
   readonly name: string
-  readonly run: (law: DragTesting.Law) => Effect.Effect<ReadonlyArray<Testing.LawResult & { readonly checked: number }>>
-  readonly laws: ReadonlyArray<DragTesting.Law>
+  /** `laws` in one run of the suite: a result each, in their order. */
+  readonly run: (laws: Laws) => Effect.Effect<ReadonlyArray<Entry>>
+  readonly laws: Laws
   /** The laws that have nothing to check on it. */
-  readonly none?: ReadonlyArray<DragTesting.Law>
+  readonly none?: Laws
 }
 
-const onModels = (models: ReadonlyArray<Model>, drag?: Diagram.Override<Model>) => (law: DragTesting.Law) =>
-  Testing.dragFeel(Flowchart, { models, drag, laws: [law], zoomLevels: [1] }).pipe(
+const onModels = (models: ReadonlyArray<Model>, drag?: Diagram.Override<Model>) => (laws: Laws) =>
+  Testing.dragFeel(Flowchart, { models, drag, laws, zoomLevels: [1] }).pipe(
     Effect.provide(Testing.TestTextMetrics.layer())
   )
 
-const onType = (type: Diagram.Any) => (law: DragTesting.Law) =>
-  Testing.dragFeel(type, { runs: 8, laws: [law], zoomLevels: [1] }).pipe(
+const onType = (type: Diagram.Any) => (laws: Laws) =>
+  Testing.dragFeel(type, { runs: 8, laws, zoomLevels: [1] }).pipe(
     Effect.provide(Testing.TestTextMetrics.layer())
   )
 
 /** v1's per-type laws: a drop reaches its state, a drag held still is still, and a little move moves a little. */
-const PER_TYPE: ReadonlyArray<DragTesting.Law> = ["reach", "still", "small"]
+const PER_TYPE: Laws = ["reach", "still", "small"]
 
-const TARGETS: ReadonlyArray<Target> = [
-  { name: "the laid-out flowcharts", run: onModels(LAID), laws: ["reach", "still", "small", "order", "escape"] },
-  {
-    name: "a free layout",
-    run: onModels(FREE),
-    // `rebase` too: an edit under a drag pins a node, which must move no other.
-    laws: ["reach", "still", "small", "follow", "blend", "order", "escape", "rebase"]
-  },
-  { name: "a page's between on a free layout", run: onModels(FREE, blending), laws: ["reach", "still", "blend"] },
-  ...Array.map(
-    [
+/** Every other type that drags, on v1's per-type laws. */
+const onTypes = (types: ReadonlyArray<readonly [string, Diagram.Any]>): ReadonlyArray<Target> =>
+  Array.map(types, ([name, type]): Target => ({
+    name,
+    run: onType(type),
+    laws: PER_TYPE,
+    // A single-series row is a vary alone: `small` walks between two states a spec lists, and it lists none.
+    none: name === "XyChart" ? ["small"] : []
+  }))
+
+/** The test files the targets are split over. */
+export type Part = "flowcharts" | "types-1" | "types-2" | "types-3"
+
+/**
+ * The targets by test file. The laid-out flowcharts' run is the longest, about 35 s on one worker, so they have a file
+ * to themselves; the free layout's two go with the first of the types, so the other three take about 28 s each.
+ */
+const TARGETS: Readonly<Record<Part, ReadonlyArray<Target>>> = {
+  flowcharts: [
+    { name: "the laid-out flowcharts", run: onModels(LAID), laws: ["reach", "still", "small", "order", "escape"] }
+  ],
+  "types-1": [
+    {
+      name: "a free layout",
+      run: onModels(FREE),
+      // `rebase` too: an edit under a drag pins a node, which must move no other.
+      laws: ["reach", "still", "small", "follow", "blend", "order", "escape", "rebase"]
+    },
+    { name: "a page's between on a free layout", run: onModels(FREE, blending), laws: ["reach", "still", "blend"] },
+    ...onTypes([
       ["EventModeling", EventModeling],
-      ["Gantt", Gantt],
       ["GitGraph", GitGraph],
       ["Ishikawa", Ishikawa],
-      ["Journey", Journey],
-      ["Kanban", Kanban],
-      ["Mindmap", Mindmap],
-      ["Pie", Pie],
-      ["QuadrantChart", QuadrantChart],
       ["Sankey", Sankey],
-      ["Sequence", Sequence],
-      ["Timeline", Timeline],
-      ["Treemap", Treemap],
-      ["TreeView", TreeView],
       ["XyChart", XyChart]
-    ] as const,
-    ([name, type]): Target => ({
-      name,
-      run: onType(type),
-      laws: PER_TYPE,
-      // A single-series row is a vary alone: `small` walks between two states a spec lists, and it lists none.
-      none: name === "XyChart" ? ["small"] : []
-    })
-  )
-]
+    ])
+  ],
+  "types-2": onTypes([
+    ["Journey", Journey],
+    ["Kanban", Kanban],
+    ["Mindmap", Mindmap],
+    ["Pie", Pie],
+    ["Timeline", Timeline],
+    ["Treemap", Treemap]
+  ]),
+  "types-3": onTypes([
+    ["Gantt", Gantt],
+    ["QuadrantChart", QuadrantChart],
+    ["Sequence", Sequence],
+    ["TreeView", TreeView]
+  ])
+}
 
 /** A bug a law finds, on the targets that show it. */
 interface Known {
@@ -193,24 +222,43 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]
 
+/** A target's laws, each one's result by name. */
+class FeelResults extends Context.Service<FeelResults, ReadonlyMap<DragTesting.Law, Entry>>()("drag-feel/Results") {}
+
+/** `target`'s laws in one run. */
+const resultsLayer = (target: Target) =>
+  Layer.effect(
+    FeelResults,
+    Effect.map(target.run(target.laws), (results) => new Map(Array.zip(target.laws, results)))
+  )
+
 /** `law` on `target`: where it reaches the target it holds, having checked something; elsewhere it checked nothing. */
 const holdsOn = (target: Target, law: DragTesting.Law) =>
-  Effect.map(target.run(law), ([result]) => {
+  Effect.gen(function*() {
+    const result = (yield* FeelResults).get(law)
     if (target.none?.includes(law)) return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
     expect(result?.message).toBeUndefined()
     expect(result?.ok).toBe(true)
     expect(result?.checked).toBeGreaterThan(0)
   })
 
-describe("the feel laws on the built-in types' drags", () => {
-  for (const target of TARGETS) {
-    for (const law of target.laws) {
-      const known = Array.findFirst(KNOWN, (k) => k.law === law && k.on.includes(target.name))
-      if (Option.isSome(known)) {
-        it.effect.fails(`${law} on ${target.name} fails: ${known.value.bug}`, () => holdsOn(target, law))
-      } else {
-        it.effect(`${law} on ${target.name}`, () => holdsOn(target, law))
-      }
+/**
+ * The feel laws on `part`'s targets, a test each: `it.fails` where `KNOWN` names the bug a law finds there. A target's
+ * run gets the guard each of its laws had alone (the config's 120 s).
+ */
+export const feelLawsOn = (part: Part): void => {
+  describe("the feel laws on the built-in types' drags", () => {
+    for (const target of TARGETS[part]) {
+      layer(resultsLayer(target), { timeout: 120_000 * target.laws.length })((it) => {
+        for (const law of target.laws) {
+          const known = Array.findFirst(KNOWN, (k) => k.law === law && k.on.includes(target.name))
+          if (Option.isSome(known)) {
+            it.effect.fails(`${law} on ${target.name} fails: ${known.value.bug}`, () => holdsOn(target, law))
+          } else {
+            it.effect(`${law} on ${target.name}`, () => holdsOn(target, law))
+          }
+        }
+      })
     }
-  }
-})
+  })
+}

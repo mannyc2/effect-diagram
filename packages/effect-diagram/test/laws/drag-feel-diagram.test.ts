@@ -8,7 +8,7 @@
  * chart laid out free, by the manual engine, where a node's move is a vary whose pin follows the pointer: the runs
  * that catch an engine that places the other nodes again once one is pinned (`blend` and `rebase` on its nodes, and
  * `chainRoundTrip`, which finds the start's own place pinned moving the line). Then how a law reads the held line,
- * which a moved end re-keys.
+ * which a moved end re-keys, once moved and once more after a switch.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -161,12 +161,26 @@ describe("a law reads the held line where the preview draws it", () => {
     patch: [{ op: "replace", path: "/edges/a->c/from", value: "b" }],
     layout: []
   }
-  const preview = (scene: Scene.Scene, settled: boolean): Drag.Preview<Diagram.Choice> => ({
+  // Then, the drag gone on from b->c (a switch), its `to` end moved to A: the preview shows both moves chained from
+  // the press's state, b->c then b->a, so the line is keyed b->a there, not b->c, the key the first move gave it.
+  const toA: Diagram.Choice = {
+    key: "end:to:nodes/a",
+    gesture: "end",
+    label: "Connect b->c to A",
+    patch: [{ op: "replace", path: "/edges/b->c/to", value: "a" }],
+    layout: []
+  }
+  const both = target.chain?.(toB, toA) ?? toA
+  const previewOf = (
+    shown: Diagram.Choice,
+    epoch: number
+  ) =>
+  (scene: Scene.Scene, settled: boolean): Drag.Preview<Diagram.Choice> => ({
     pointerSeq: 1,
-    epoch: 0,
-    matchId: toB.key,
-    choice: Option.some(toB),
-    shown: Option.some(toB),
+    epoch,
+    matchId: shown.key,
+    choice: Option.some(shown),
+    shown: Option.some(shown),
     continuous: false,
     scene,
     pointer: { x: 0, y: 0 },
@@ -175,10 +189,12 @@ describe("a law reads the held line where the preview draws it", () => {
     states: 1,
     settled
   })
+  const preview = previewOf(toB, 0)
   const scenes = Effect.gen(function*() {
     const { scene } = yield* Diagram.drawTotal(Flowchart, model)
     const moved = yield* target.render(Option.getOrThrow(target.apply(model, toB)), scene)
-    return { scene, moved }
+    const switched = yield* target.render(Option.getOrThrow(target.apply(model, both)), scene)
+    return { scene, moved, switched }
   }).pipe(Effect.provide(Testing.TestTextMetrics.layer()))
 
   it.effect("under its new key once the moved end's render shows, settled or not", () =>
@@ -191,5 +207,11 @@ describe("a law reads the held line where the preview draws it", () => {
     Effect.gen(function*() {
       const { scene } = yield* scenes
       expect(heldIn(held, preview(scene, false))).toBe("edges/a->c")
+    }))
+  it.effect("after a switch, under the key the moves chained from the press give it", () =>
+    Effect.gen(function*() {
+      const { switched } = yield* scenes
+      expect(heldIn(held, previewOf(both, 1)(switched, true))).toBe("edges/b->a")
+      expect(heldIn(held, previewOf(both, 1)(switched, false))).toBe("edges/b->a")
     }))
 })

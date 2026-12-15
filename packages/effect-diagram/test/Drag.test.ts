@@ -304,7 +304,14 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       links: [{ source: "a", target: "b", value: 1 }, { source: "a", target: "b", value: 2 }]
     }
     expect(sankey.heldAfter?.("links/a->b", fromC, body, flows)).toBe("links/c->b")
-    expect(sankey.heldAfter?.("links/a->b#2", fromC, body, flows)).toBe("links/c->b")
+    // The second link moved from c is the first from c to b: no #N.
+    const secondFromC: Diagram.Choice = {
+      ...fromC,
+      patch: [{ op: "replace", path: "/links/a->b#2/source", value: "c" }]
+    }
+    expect(sankey.heldAfter?.("links/a->b#2", secondFromC, body, flows)).toBe("links/c->b")
+    // The first link moved from c, not the second, which is the one link from a to b then: `a->b`.
+    expect(sankey.heldAfter?.("links/a->b#2", fromC, body, flows)).toBe("links/a->b")
     const fromZ: Diagram.Choice = {
       key: "end:from:nodes/z",
       gesture: "end",

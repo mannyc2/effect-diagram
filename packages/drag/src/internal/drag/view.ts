@@ -225,12 +225,19 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
 
 /**
  * The scene the match draws with a floating or varied part on the pointer: its grabbed point where the pointer holds
- * it, the press's offset from it (`heldAt`), where a vary's solve puts it too; drawn over every other mark.
+ * it, the press's offset from it (`heldAt`), where a vary's solve puts it too; drawn over every other mark. Any other
+ * part held, where an edit moved it, as far from where its scene draws it as the hold says (`Memory.hold`).
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
   const g = s.floating || s.active._tag === "Vary" ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
-  if (g === undefined || snappedOf(m, s)) return { ...drawn, follows: [] }
+  if (g === undefined || snappedOf(m, s)) {
+    return {
+      ...drawn,
+      scene: m.hold === undefined ? drawn.scene : shift(drawn.scene, [drawn.part], m.hold.by),
+      follows: []
+    }
+  }
   const to = heldAt(m)
   const scene = overAll(shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), [drawn.part])
   return { ...drawn, scene, follows: [drawn.part] }

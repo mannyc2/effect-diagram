@@ -10,7 +10,9 @@
  * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asked the target for its spec at the
  *   pointer, not at the drag's grab. Fixed in the engine: it asks at the grab, as a chained state's spec is asked.
  * - EDIT_MOVES_HELD (law 14, `rebase`; the body's BODY_REBASE, behind REGRABBED): a rebase whose edit moves the held
- *   part, the start shown after it, draws the part where the edit puts it, off the pointer. m2-drag's.
+ *   part, the start shown after it, drew the part where the edit puts it, off the pointer. Fixed by m2-drag: the drag
+ *   keeps the held part where the edit found it on screen while the pointer rests, and it glides home as the pointer
+ *   pays once it moves.
  * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matched at its own point alone.
  *   Fixed in the engine: each point coalesced into a move is matched in turn, then the move's own.
  * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match held
@@ -130,8 +132,9 @@ const byGrab = (stickiness?: number) =>
   })
 
 /**
- * The knob's box, x, on each frame of a drag of `target` pressed on the knob's centre at 100 and held there, through an
- * edit from elsewhere that puts the slider at 104, rebased as the default decides (regenerated), and sixteen frames on.
+ * The match and the knob's box, x, on each frame of a drag of `target` pressed on the knob's centre at 100 and held
+ * there, through an edit from elsewhere that puts the slider at 104, rebased as the default decides (regenerated), and
+ * sixteen frames on.
  */
 const regeneratedKnobs = (start: Starter, target: Drag.Target<Slider>) =>
   Effect.scoped(Effect.gen(function*() {
@@ -140,11 +143,12 @@ const regeneratedKnobs = (start: Starter, target: Drag.Target<Slider>) =>
       yield* moveTo(s, 100, 50, seq)
     }
     yield* s.rebase({ value: 104 }, sceneAt(104))
-    const xs = [boxOf(yield* s.latest, KNOB)?.x]
+    const frame = (p: Drag.Preview<Slider>) => [p.matchId, boxOf(p, KNOB)?.x] as const
+    const frames = [frame(yield* s.latest)]
     for (let seq = 5; seq <= 20; seq++) {
-      xs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+      frames.push(frame(yield* moveTo(s, 100, 50, seq)))
     }
-    return xs
+    return frames
   }))
 
 describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab, as a chained state's is asked", () => {
@@ -157,39 +161,46 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab,
    * the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at u = 0.1: 104 was guessed at
    * (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own state, drawn as the new
    * scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99, every frame, as tremor
-   * holds what shows. Now it asks as a respec does; a kernel asking at the pointer (`regrab: false`) draws the knob at
-   * 99 again. With the feel's stickiness the first match after the edit holds 104, the new start, 4 px off: that is
+   * holds what shows. Now it asks as a respec does, and 100 is matched; a kernel asking at the pointer (`regrab: false`)
+   * shows the start, 104, again, the knob kept where the edit found it on screen, at 95 (EDIT_MOVES_HELD's fix, below;
+   * before it, at 99). With the feel's stickiness the first match after the edit holds 104, the new start, 4 px off: that is
    * EDIT_MOVES_HELD's, below.
    */
   it.effect(
     "a target guessing by the grab at `at`, regenerated while the pointer is still, is guessed for the drag's grab: the state pressed keeps the match, the knob at 95 (actor.ts Regenerate asks as engine.ts respec does)",
     () =>
       Effect.gen(function*() {
-        expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(95, 17))
+        expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(["value=100", 95], 17))
         const atPointer = makeEngine({ ...defaultKernel, regrab: false })
-        expect(yield* regeneratedKnobs(atPointer, byGrab(0))).toEqual(Array.replicate(99, 17))
+        expect(yield* regeneratedKnobs(atPointer, byGrab(0))).toEqual(Array.replicate(["", 95], 17))
       })
   )
 })
 
-describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the start there, off the pointer", () => {
+describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part keeps it where it was on screen, under the pointer", () => {
   /**
    * The slider between stops at 100 and 150, pressed on the knob's centre at 100 and held there, the start shown with
    * its box at 95; an edit from elsewhere puts the slider at 104, and the rebase keeps no choice (each writes the
    * knob's value, which the edit wrote). The start, now 104, shows. Law 14(a) holds the held part's grab within 0.5
    * screen px of the pointer through an edit: the knob's box at 95, every frame. The engine draws the start as the
-   * edit's scene draws it: once the start shows, the scene kept on screen goes at once (actor.ts `reflowIn`), and the
-   * reflow eases only the marks the drag does not hold (reflow.ts), so the knob's box is at 99, 4 px off, every frame.
+   * edit's scene draws it: once the start showed, the scene kept on screen went at once (actor.ts `reflowIn`), and the
+   * reflow eased only the marks the drag does not hold (reflow.ts), so the knob's box was at 99, 4 px off, every frame.
+   * Now the drag keeps the held part where the edit found it on screen while the pointer rests (`Memory.hold`): 95.
    */
-  it.effect.fails(
-    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (actor.ts reflowIn, reflow.ts; m2-drag, M2)",
+  const rebasedAt104 = Effect.gen(function*() {
+    const s = yield* Drag.start(slider({ spec: () => stops([100, 150]) }), pressAt(100))
+    for (let seq = 1; seq <= 4; seq++) {
+      yield* moveTo(s, 100, 50, seq)
+    }
+    yield* s.rebase({ value: 104 }, sceneAt(104), { decide: () => ({ _tag: "Rebase", keep: [] }) })
+    return s
+  })
+
+  it.effect(
+    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (actor.ts reflowIn, Memory.hold)",
     () =>
       Effect.gen(function*() {
-        const s = yield* Drag.start(slider({ spec: () => stops([100, 150]) }), pressAt(100))
-        for (let seq = 1; seq <= 4; seq++) {
-          yield* moveTo(s, 100, 50, seq)
-        }
-        yield* s.rebase({ value: 104 }, sceneAt(104), { decide: () => ({ _tag: "Rebase", keep: [] }) })
+        const s = yield* rebasedAt104
         const knobs = [boxOf(yield* s.latest, KNOB)?.x]
         for (let seq = 5; seq <= 20; seq++) {
           knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
@@ -199,15 +210,34 @@ describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the sta
   )
 
   /**
+   * Once the pointer moves past the jitter (2 px), the knob goes home, to where the start's scene draws it, as the
+   * pointer pays, as a target glides to its render: 3 px right, to (103, 50), pays 3 px of its 4, its box at 98; 3 px
+   * more, the last 1, at 99, its place in 104's scene. No other state is kept, so the start shows throughout.
+   */
+  it.effect("the knob kept where the edit found it goes home as the pointer pays once it moves: 98, then 99", () =>
+    Effect.gen(function*() {
+      const s = yield* rebasedAt104
+      const knobs = [boxOf(yield* moveTo(s, 100, 50, 5), KNOB)?.x]
+      knobs.push(boxOf(yield* moveTo(s, 103, 50, 6), KNOB)?.x)
+      knobs.push(boxOf(yield* moveTo(s, 106, 50, 7), KNOB)?.x)
+      expect(knobs).toEqual([95, 98, 99])
+    }))
+
+  /**
    * REGRABBED's drag with the feel's stickiness: regenerated for the drag's grab, 104 is guessed at (104, 50), 4 px
    * from the pointer, and 100 at (100, 50), under it. The first match holds the start's own state for the stickiness
    * (match.ts `pick`, `startAmong`; m2-drag's 58c13c5e, FIRST_NO_HOLD's fix), and after the edit the start is 104:
-   * 4 - 0 is under 8, so 104 shows as the edit draws it, the knob's box at 99, 4 px off, every frame; law 14(a) wants
-   * 95, 100 shown under the pointer.
+   * 4 - 0 is under 8, so 104 shows, drawn as the edit draws it the knob's box was at 99, 4 px off, every frame, where
+   * law 14(a) wants 95, under the pointer. Kept where the edit found it on screen, the start, 104, shows with the knob at
+   * 95.
    */
-  it.effect.fails(
-    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (match.ts pick startAmong; m2-drag, M2)",
-    () => Effect.map(regeneratedKnobs(Drag.start, byGrab()), (knobs) => expect(knobs).toEqual(Array.replicate(95, 17)))
+  it.effect(
+    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (actor.ts reflowIn, Memory.hold)",
+    () =>
+      Effect.map(
+        regeneratedKnobs(Drag.start, byGrab()),
+        (frames) => expect(frames).toEqual(Array.replicate(["", 95], 17))
+      )
   )
 })
 

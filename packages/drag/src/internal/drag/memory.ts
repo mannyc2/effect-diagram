@@ -283,6 +283,22 @@ export interface Memory<M, A> {
   shown: Shown<M, A>
   /** A landed render still fading in; undefined once it is in. */
   display: Display | undefined
+  /**
+   * The held part kept where an edit found it on screen (law 14(a)); undefined where no edit moved it, or once it is
+   * home.
+   */
+  hold: Hold | undefined
+}
+
+/**
+ * After a rebase whose edit moved the held part from under the pointer, how far from where the scene draws the part it
+ * is drawn (`by`), so its grabbed point stays where it was on screen, under the pointer: the drag in hand keeps it,
+ * whatever the edit does to it. It stays while the pointer rests; once the pointer moves past the jitter (`free`), it
+ * glides home as the pointer pays, as a target glides to its render (`glide.ts`).
+ */
+export interface Hold {
+  by: Point
+  free: boolean
 }
 
 /**

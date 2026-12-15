@@ -10,6 +10,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
+import { grabIn, heldAt, type Hold, hyp, type Memory } from "./memory.ts"
 
 /** How long the marks an edit moved take to get where they go, ms. */
 export const REFLOW_MS = 150
@@ -19,6 +20,25 @@ export interface Reflow {
   readonly from: Scene.Scene
   readonly startedAt: number
 }
+
+/**
+ * Where the held part's grabbed point is drawn in the scene on screen as an edit lands, `part` the key it has there,
+ * where it is under the pointer (within half a screen px of where the pointer holds it, `heldAt`): what the drag keeps
+ * it at, whatever the edit does to it (law 14(a)). None where it is elsewhere, as a landing's fade draws it on its way.
+ */
+export const keptGrabOf = <M, A>(m: Memory<M, A>, scene: Scene.Scene, part: string): Scene.Point | undefined => {
+  const was = grabIn(scene, part, m.grab)
+  return was !== undefined && hyp(was, heldAt(m)) < 0.5 * m.feel.scale ? was : undefined
+}
+
+/**
+ * The held part kept where an edit found it on screen (law 14(a)): its grabbed point was drawn at `was` and the new
+ * scene draws it at `now`; none where either is not drawn, or where they are one point.
+ */
+export const holdOf = (was: Scene.Point | undefined, now: Scene.Point | undefined): Hold | undefined =>
+  was === undefined || now === undefined || (was.x === now.x && was.y === now.y)
+    ? undefined
+    : { by: { x: was.x - now.x, y: was.y - now.y }, free: false }
 
 /** How far a reflow has gone at `now`, from 0 to 1. */
 export const progressOf = (reflow: Reflow, now: number): number =>

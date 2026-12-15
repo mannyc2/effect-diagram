@@ -1,7 +1,8 @@
 /**
  * Pieces of spec 04 §5's first box that no test held at runtime till m2-diagnose's phase 4, each through the public
- * `Drag`, every answer worked by hand: `closest`'s `lockPast`; a `between` whose targets are off a line, weighed in
- * their Delaunay triangles inside the hull and on its nearest edge outside; the velocity's window and rest; the
+ * `Drag`, every answer worked by hand: `closest`'s `lockPast`; `whenFar`'s band, its background on past `gapOut` and
+ * off only inside `gapIn`; a `between` whose targets are off a line, weighed in their Delaunay triangles inside the
+ * hull and on its nearest edge outside; the velocity's window and rest; the
  * `VarySolver` a drag is given, the one it solves by, so the feel laws run under `layerCobyla`
  * (`../laws/drag-feel-real.test.ts`) run COBYLA; and `custom`, an operator of one's own, held to the feel laws as
  * the built-in ones are. On the slider (`slider.ts`), and on a puck drawn by hand on a board.
@@ -54,6 +55,30 @@ describe("closest({ lockPast }): the stop shown holds outright while the pointer
       expect(yield* matchIds(real, undefined)).toEqual(["value=110", "value=130", "value=130"])
       const holdless = makeEngine({ ...defaultKernel, hysteresis: false })
       expect(yield* matchIds(holdless, 15)).toEqual(["value=110", "value=130", "value=130"])
+    }))
+})
+
+describe("whenFar({ gapIn, gapOut }): the background comes on past gapOut and goes off again only inside gapIn", () => {
+  // Pressed at 100: the stop 150, with the start as the background past 40 px from it and till back within 20.
+  const matchIds = (start: Starter) =>
+    Effect.scoped(Effect.gen(function*() {
+      const spec = Drag.state<Slider>({ value: 150 }, { guess: knobAt(150) }).pipe(
+        Drag.whenFar(Drag.state<Slider>({ value: 100 }, { guess: knobAt(100) }), { gapIn: 20, gapOut: 40 })
+      )
+      const s = yield* start(slider({ spec: () => spec }), pressAt(100))
+      return yield* Effect.forEach([[130, 1], [195, 2], [175, 3], [165, 4], [185, 5]] as const, ([x, seq]) =>
+        Effect.map(moveTo(s, x, 50, seq), (p) => p.matchId), { concurrency: 1 })
+    }))
+
+  it.effect("shows the start from 45 px off the stop till back within 20, then the stop out to 40", () =>
+    Effect.gen(function*() {
+      // 150 is 20 px off at 130 (within gapOut: the stop), 45 at 195 (past it: the start, matched as ""), 25 at
+      // 175 (outside gapIn: still the start), 15 at 165 (inside it: the stop) and 35 at 185 (within gapOut: still
+      // the stop).
+      expect(yield* matchIds(real)).toEqual(["value=150", "", "", "value=150", "value=150"])
+      // With the match's hold dropped, the background turns at gapOut both ways: back at 175 already.
+      const holdless = makeEngine({ ...defaultKernel, hysteresis: false })
+      expect(yield* matchIds(holdless)).toEqual(["value=150", "", "value=150", "value=150", "value=150"])
     }))
 })
 

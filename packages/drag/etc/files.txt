@@ -20,6 +20,8 @@ dist/internal/drag/feel/drive.d.ts
 dist/internal/drag/feel/drive.js
 dist/internal/drag/feel/driver.d.ts
 dist/internal/drag/feel/driver.js
+dist/internal/drag/feel/epochs.d.ts
+dist/internal/drag/feel/epochs.js
 dist/internal/drag/feel/gate.d.ts
 dist/internal/drag/feel/gate.js
 dist/internal/drag/feel/laws/carry.d.ts
@@ -36,6 +38,8 @@ dist/internal/drag/feel/look.d.ts
 dist/internal/drag/feel/look.js
 dist/internal/drag/feel/paths.d.ts
 dist/internal/drag/feel/paths.js
+dist/internal/drag/feel/rate.d.ts
+dist/internal/drag/feel/rate.js
 dist/internal/drag/feel/space.d.ts
 dist/internal/drag/feel/space.js
 dist/internal/drag/feel/suite.d.ts

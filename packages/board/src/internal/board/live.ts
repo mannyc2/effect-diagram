@@ -14,8 +14,9 @@ import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import type * as Context from "effect/Context"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import type * as FiberHandle from "effect/FiberHandle"
 import type * as Latch from "effect/Latch"
 import * as Option from "effect/Option"
@@ -30,6 +31,7 @@ import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
 import type { Running } from "../stage/stageTypes.ts"
+import type * as A11y from "./a11y.ts"
 import type {
   AcceptResult,
   Author,
@@ -48,6 +50,7 @@ import type * as Conflict from "./conflict.ts"
 import type { Marks } from "./history.ts"
 import type { Entry } from "./persistence.ts"
 import { atHome, home } from "./space.ts"
+import { labelOf, selected, unpinned } from "./words.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
 
@@ -172,7 +175,7 @@ export interface Mover<M> {
 
 /**
  * A drag in hand: its session (whose scope `Live.drag` holds), what it showed last, the model its actions apply to
- * (the press's, then each rebase's), and a character's mover.
+ * (the press's, then each rebase's), a character's mover, and its words: the part's name, and what it said last.
  */
 export interface Dragging<M> {
   readonly _tag: "Dragging"
@@ -181,6 +184,10 @@ export interface Dragging<M> {
   mover: Mover<M> | undefined
   preview: Drag.Preview<Diagram.Choice>
   origin: M
+  /** The part's name, as the scene it began on gives it (`words.ts`'s `labelOf`). */
+  readonly label: string
+  /** The words the drag said last (`input.ts`'s `show`): a preview says only new ones. None before its first. */
+  said: string | undefined
 }
 
 /** Lifecycle of a held interaction: pressed within slop, or dragging. */
@@ -189,6 +196,8 @@ type DragPhase<M> = { readonly _tag: "Pressed" } | Dragging<M>
 export interface Held<M> {
   readonly part: string
   readonly source: Source
+  /** The line's end the keys took it by (D7, Shift with Space or Enter); none for its body, or a pointer's press. */
+  readonly end?: "from" | "to" | undefined
   /** The press's sample, in the view's px: where the drag starts. */
   readonly from: Drag.PointerSample
   /** The camera of the press, as a drag reads it (`space.ts`): a drag keeps it. */
@@ -205,6 +214,17 @@ export interface Held<M> {
   /** The part was the selection before this press: with `pin`, a press that drags nothing lets it go. */
   readonly was: boolean
   phase: DragPhase<M>
+}
+
+/**
+ * A pointer's press as the selection goes (`input.ts`): the selection it makes is shown at once and said once the press
+ * lands (its release; a drag it begins says its own words), and where it ends before its drag begins (its cancel, or
+ * Escape) the selection goes back to `before`, unsaid (PINCH_SELECTS).
+ */
+export interface Press {
+  readonly pointer: number
+  /** The selection before the press. */
+  readonly before: ReadonlyArray<string>
 }
 
 /** What the board's mailbox reads in order: an input, or a drag in hand to rebase onto the document now. */
@@ -250,6 +270,16 @@ export interface Live<M, E> {
   readonly log: Log | undefined
   /** The state, published from the document and its drawing (`publish`). */
   readonly ref: SubscriptionRef.SubscriptionRef<State<M>>
+  /**
+   * What the board says aloud (`say`): the page's `A11y.Announcer`, where it gives one, else the board's own, which
+   * writes `heard`.
+   */
+  readonly voice: A11y.Announcer["Service"]
+  /**
+   * What the board's own voice said last (`A11y.layerRef` over it), where the page gave no announcer: its view's live
+   * region shows it, each new one coming on `ViewAdapter.changes`. None where the page's announcer speaks.
+   */
+  readonly heard: SubscriptionRef.SubscriptionRef<A11y.Announcement | undefined> | undefined
   readonly frames: PubSub.PubSub<Scene.Scene>
   /** The pictures a film shows over the board (`Board.host`), and the one shown last. */
   readonly shows: PubSub.PubSub<Scene.Scene>
@@ -268,11 +298,17 @@ export interface Live<M, E> {
   onScreen: Scene.Scene
   held?: Held<M> | undefined
   /**
-   * The version the document stood at as the drag in hand began to end (`input.ts`'s `end`: its drop through `accept`
-   * and landing, or its cancel); none once it has. While the document stands there the state shows the drag, so the
-   * change that shows it ended shows what it landed: a drop's commit, at its version, or the version it began at.
+   * The pointer's press whose selection is shown and not yet said (`Press`), till it lands or goes; none once anything
+   * else sets the selection (`publish`), which is then no longer the press's to say or put back.
    */
-  ending: number | undefined
+  press?: Press | undefined
+  /**
+   * Whether the drag let go is ending (`input.ts`'s `end`: its drop through `accept` and landing, or its cancel), its
+   * end not yet settled. While it is, the state shows the drag, whatever lands meanwhile (another change, while the
+   * drop waits in `accept`): the change that shows it ended shows what it landed, the drop's own commit (`Dropping`)
+   * or the end itself, so a drag is never shown ended before the board knows whether its drop landed.
+   */
+  ending: boolean
   sizes: Readonly<Record<string, Size>>
   /**
    * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
@@ -392,13 +428,74 @@ export const abortDrag = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
     return h.phase._tag === "Dragging" ? ScopedRef.set(live.drag, Effect.succeedNone) : Effect.void
   })
 
+/** The middle of a part's main mark: where the keys pick the part up, and a press tests whether it moves. */
+export const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
+  const m = Drag.mainMarks(scene).get(part)
+  if (m === undefined) return undefined
+  const b = Scene.bounds([m])
+  return { x: b.x + 0.5 * b.width, y: b.y + 0.5 * b.height }
+}
+
+/**
+ * The part's drag for a press at `at` (a scene point) and how many actions it reaches; undefined where none of them
+ * changes the model (as `Diagram.moves` leaves out `stay`).
+ */
+export const pressed = <M, E>(
+  live: Live<M, E>,
+  s: State<M>,
+  part: string,
+  at: Scene.Point
+): { readonly spec: Drag.Spec<M, Diagram.Choice>; readonly reached: number } | undefined => {
+  const spec = live.target.specAt(s.model, s.scene, part, at)
+  const reached = Drag.reach(spec, live.target)
+  return Array.some(reached, (choice) => choice.patch.length > 0) ? { spec, reached: reached.length } : undefined
+}
+
+/** Whether a part moves, pressed at its centre; kept for the scene, so a walk tests each part once while drawn. */
+export const movable = <M, E>(live: Live<M, E>, s: State<M>, part: string): boolean => {
+  const known = live.moves?.scene === s.scene ? live.moves.known : new Map<string, boolean>()
+  live.moves = { scene: s.scene, known }
+  const was = known.get(part)
+  if (was !== undefined) return was
+  const moves = pressed(live, s, part, middle(s.scene, part) ?? { x: 0, y: 0 }) !== undefined
+  known.set(part, moves)
+  return moves
+}
+
+/** Says `words` aloud under `key` (`drag`, `selection` or `zoom`, each throttled on its own); none says nothing. */
+export const say = <M, E>(live: Live<M, E>, words: string, key: string): Effect.Effect<void> =>
+  words === "" ? Effect.void : live.voice.announce(words, { key })
+
+/**
+ * What a change of the selection says once it is published, as the board's view said it till M2: the part now selected
+ * (pinned where presses pin, and how Space takes it where it moves), or a pin let go. A change that begins or ends a
+ * drag says nothing of the selection: the drag says its own words. Whether the part moves asks the page's drags, which
+ * may throw: the words go unsaid and the defect is logged, the state published all the same.
+ */
+const told = <M, E>(live: Live<M, E>, before: State<M>, now: State<M>): Effect.Effect<void> => {
+  const [was, part] = [before.selection[0], now.selection[0]]
+  const pin = live.options.pin === true
+  if (part === was || before.interaction._tag === "Dragging" || now.interaction._tag === "Dragging") {
+    return Effect.void
+  }
+  if (part === undefined) {
+    return pin && was !== undefined ? say(live, unpinned(labelOf(before.scene, was)), "selection") : Effect.void
+  }
+  return Effect.catchDefect(
+    Effect.suspend(() =>
+      say(live, selected(labelOf(now.scene, part), pin, !pin && movable(live, now, part)), "selection")
+    ),
+    (defect) => Effect.logError("A board's words for its selection died: they go unsaid", defect)
+  )
+}
+
 /** What the state holds of the view's own, beside the document, its drawing and the camera. */
 type Viewing<M> = Pick<State<M>, "selection" | "interaction">
 
 /**
  * The state as a view reads it: the document and its drawing as committed, and the camera, over the view's own (`s`'s
  * selection and interaction). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no
- * longer held shows as idle once its end is known: its drop's commit, or the end itself (`ending`).
+ * longer held shows as idle once its end is settled: its drop's own commit, or the end itself (`ending`).
  */
 const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const doc = live.doc.value
@@ -406,7 +503,7 @@ const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
   const kept = (part: string) => present === undefined || present.has(part)
   const i = s.interaction
-  const gone = (i._tag === "Dragging" && live.held === undefined && live.ending !== doc.version) ||
+  const gone = (i._tag === "Dragging" && live.held === undefined && !live.ending) ||
     (i._tag === "Hover" && !kept(i.part))
   return {
     ...s,
@@ -450,20 +547,31 @@ const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
 /**
  * Publishes the state from the committed document and its drawing, with `next`'s changes to the view's own: the only
  * way the state is written, so it never holds a model the document does not. A drag in hand made against an older
- * version is sent to be rebased. Says whether the part under the mouse went with the scene.
+ * version is sent to be rebased, and a change of the selection is said (`told`), but a press's own (`quiet`), which
+ * is said once the press lands (`saySelection`). A selection set otherwise ends the press's hold on it (`Live.press`).
+ * Says whether the part under the mouse went with the scene.
  */
-export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>): Effect.Effect<boolean> =>
-  Effect.andThen(
-    Effect.andThen(Effect.sync(() => due(live)), framing(live)),
-    SubscriptionRef.modify(live.ref, (s) => {
+export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>, quiet = false): Effect.Effect<boolean> =>
+  Effect.gen(function*() {
+    if (next?.selection !== undefined && !quiet) live.press = undefined
+    due(live)
+    yield* framing(live)
+    const [before, asked, now] = yield* SubscriptionRef.modify(live.ref, (s) => {
       const asked = next === undefined ? s : { ...s, ...next }
       const now = project(live, asked)
-      return [asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover", now] as const
+      return [[s, asked, now] as const, now] as const
     })
-  )
+    if (!quiet) yield* told(live, before, now)
+    return asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover"
+  })
 
-/** Publishes the state with `next`'s changes to the view's own (selection, interaction). */
-export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>) => Effect.asVoid(publish(live, next))
+/** Publishes the state with `next`'s changes to the view's own (selection, interaction); a press's own `quiet`. */
+export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>, quiet = false) =>
+  Effect.asVoid(publish(live, next, quiet))
+
+/** Says a press's change of the selection as the press lands (`input.ts`): from `before`, the selection before it. */
+export const saySelection = <M, E>(live: Live<M, E>, before: ReadonlyArray<string>): Effect.Effect<void> =>
+  Effect.flatMap(SubscriptionRef.get(live.ref), (now) => told(live, { ...now, selection: before }, now))
 
 export const emit = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
   Effect.suspend(() => (live.onScreen = scene, live.log?.frames.push(scene), PubSub.publish(live.frames, scene)))
@@ -477,10 +585,40 @@ export const tell = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> 
   Effect.tx(Effect.andThen(TxPubSub.publish(live.bus, event), logged(live, event)))
 
 /**
+ * The boards whose drag's drop the fiber lands (`input.ts`'s `decided`): a commit there that moves the document's
+ * version is the drop's own, and settles the drag's end as landed (`Live.ending`). The fiber's own, so another's
+ * change landing while the drop waits in `accept` settles nothing.
+ */
+export class Dropping extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
+  "~effect-diagram/board/Dropping",
+  { defaultValue: () => [] }
+) {}
+
+/** `effect` run as the fiber that lands `live`'s drop (`Dropping`). */
+export const dropping = <M, E, A, Err, R>(
+  live: Live<M, E>,
+  effect: Effect.Effect<A, Err, R>
+): Effect.Effect<A, Err, R> =>
+  Effect.gen(function*() {
+    return yield* Effect.provideService(effect, Dropping, [...(yield* Dropping), live])
+  })
+
+/** The transaction, and whether it moved the document's version: a change it landed. */
+const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) => {
+  const version = Effect.map(TxRef.get(live.doc), (doc) => doc.version)
+  return Effect.tx(Effect.gen(function*() {
+    const was = yield* version
+    const value = yield* transaction
+    return { value, moved: (yield* version) !== was }
+  }))
+}
+
+/**
  * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the
  * transaction or just after it leaves the state agreeing with the document. A board with no width draws its forms
- * first (`formed`), so a view that reads the state reads the forms of its document. Says, beside the transaction's
- * answer, whether the part under the mouse went with the scene.
+ * first (`formed`), so a view that reads the state reads the forms of its document. A change the fiber lands for the
+ * drag's drop settles the drag's end first (`Dropping`), so the state shows the drag ended in the drop's own commit.
+ * Says, beside the transaction's answer, whether the part under the mouse went with the scene.
  */
 export const committing = <M, E, A>(
   live: Live<M, E>,
@@ -489,11 +627,13 @@ export const committing = <M, E, A>(
   Effect.suspend(() => {
     const told = { hoverGone: false }
     return Effect.map(
-      Effect.onExit(Effect.tap(Effect.tx(transaction), () => formed(live)), () =>
-        Effect.map(publish(live), (gone) => {
-          told.hoverGone = gone
+      Effect.onExit(Effect.tap(moving(live, transaction), () => formed(live)), (exit) =>
+        Effect.gen(function*() {
+          const drops = Exit.isSuccess(exit) && exit.value.moved && (yield* Dropping).includes(live)
+          if (drops) live.ending = false
+          told.hoverGone = yield* publish(live)
         })),
-      (value) => ({ value, hoverGone: told.hoverGone })
+      ({ value }) => ({ value, hoverGone: told.hoverGone })
     )
   })
 

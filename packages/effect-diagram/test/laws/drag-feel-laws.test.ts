@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
@@ -14,7 +15,11 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { driver } from "../feel/engine.ts"
 import { asBuilt, correct, type Kernel, variants } from "../feel/kernel.ts"
-import { type Act, cases, draw, type Far, farTarget, type Slider, Spec, target } from "../feel/slider.ts"
+import { type Act, cases, draw, type Far, farTarget, type Slider, Spec, target, UNIT, X0 } from "../feel/slider.ts"
+
+/** `blend`'s fade bound (`paced`): a frame shows more than the pointer explains, with the fade it pays for. */
+const PACED =
+  /: mark \S+ moved \d+\.\d\d px from the last settled frame, past the \d+\.\d\d px the pointer's \d+\.\d\d px move explains with the fade it pays for$/
 
 describe("the feel laws on the correct slider engine", () => {
   for (const law of laws) {
@@ -65,7 +70,6 @@ describe("a law that compares a scene with what it shows reads settled previews 
   })
   const laws = [
     "follow",
-    "blend",
     "small",
     "order",
     "chainRoundTrip",
@@ -84,6 +88,14 @@ describe("a law that compares a scene with what it shows reads settled previews 
     Effect.gen(function*() {
       const [result] = yield* feelWith(unsettledFirst(driver(correct)))(target, cases, { laws: ["still"] })
       expect(result?.message).toMatch(/^still fails on case \d, part knob:[a-e], zoom [\d.]+, seed 1: mark /)
+    }))
+  // `blend` reads every frame for its fade bound (JOIN_FADES): a frame that shows the start's scene again once the
+  // walk has gone on from it shows more than the pointer explains, settled or not, as a screen would flicker.
+  it.effect("nor does blend: the start's scene shown again mid-walk is a jump the pointer did not pay for", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(unsettledFirst(driver(correct)))(target, cases, { laws: ["blend"] })
+      expect(result?.message).toMatch(/^blend fails on case \d, part knob:[a-e], zoom [\d.]+, seed 1: /)
+      expect(result?.message).toMatch(PACED)
     }))
 })
 
@@ -239,6 +251,66 @@ describe("a point inside the press's tremor radius is still only once a move has
         expect(result?.checked).toBeGreaterThan(0)
       }))
   }
+})
+
+describe("blend's fade bound is past what the pointer explains (JOIN_FADES)", () => {
+  // `c` with a lever: a 10 px square under the rails that moves 40 px for each px the knob moves, as a lid's far edge
+  // swings further than the point it is held by. Only `c` drags. The blend of `c` tracks the pointer at once, unfaded:
+  // a 1.5 px step of the walk moves the lever 60 screen px, within twice the listed renders' 40 px a px over the step
+  // and half a px (120.5 px), which the pointer explains (the first match, past the tremor radius, moves it 120 px
+  // for the walk's second 1.5 px step). The fade bound alone would allow a frame's 1/14.4 of the scene's 624.82 px
+  // diagonal, and 1.5 px and half a px: 45.39 screen px at zoom 1, 23.70 at zoom 0.5.
+  const LEVER = 40
+  const levered = (s: Slider): Scene.Scene =>
+    Scene.overlay(draw(s), [{
+      _tag: "Rect",
+      id: "lever",
+      role: "decoration",
+      ...Scene.box(X0 + LEVER * UNIT * s.c - 5, 370, 10, 10)
+    }])
+  const lever: Drag.Target<Slider, Act> = {
+    ...target,
+    render: (state) => Effect.succeed(levered(state)),
+    specAt: (state, scene, part, at) =>
+      part === "knob:c" ? target.specAt(state, scene, part, at) : new Spec(undefined, state)
+  }
+  const leverCases = Array.map(cases, ({ state }) => ({ state, scene: levered(state) }))
+  it.effect("blend holds where a between moves a lever 40 px for each px of the pointer, drawn at once", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver(correct))(lever, leverCases, { laws: ["blend"] })
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+  // A between whose member's fade, while the drag is unsettled, runs to its end before the pointer pays for it: the
+  // correct engine behind a session that answers each sample first, before it settles, with the render of `c`'s anchor
+  // nearest the state shown, whole, as if that member stood in for the blend while a render ran; then as the engine
+  // answers it. Its settled previews are the correct engine's, so `glides`, `statesGlide` and a fade bound that reads
+  // settled previews alone pass it. A whole unit from the nearest anchor the knob stands in 100 scene px from where the
+  // blend drew it a step before: 50 screen px at zoom 0.5, past the 3.5 px the pointer's 1.5 px step explains (the
+  // knob's listed 1 px a px, twice, and half a px) and the 21.70 px of the diagonal a frame pays of a fade.
+  const standsIn = (base: Driver): Driver => ({
+    ...base,
+    start: (target, options) =>
+      Effect.map(base.start(target, options), (session) => {
+        // The suite is generic over the state; this session stands in for the slider's alone (a test's casts).
+        const state = options.state as unknown as Slider
+        let answered = 0
+        const first = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
+          if (p.pointerSeq <= answered) return p
+          answered = p.pointerSeq
+          const shown = Option.getOrUndefined(p.shown) as unknown as Act | undefined
+          if (shown?.knob !== "c") return p
+          return { ...p, scene: draw({ ...state, c: Math.round(shown.value / 2) * 2 }), settled: false }
+        }
+        return { ...session, latest: Effect.map(session.latest, first) }
+      })
+  })
+  it.effect("blend rejects a between that shows its nearest member whole while unsettled", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(standsIn(driver(correct)))(target, cases, { laws: ["blend"] })
+      expect(result?.message).toMatch(/^blend fails on case \d, part knob:c, zoom [\d.]+, seed 1: /)
+      expect(result?.message).toMatch(PACED)
+    }))
 })
 
 describe("no vacuous pass", () => {

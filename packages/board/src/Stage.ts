@@ -16,8 +16,10 @@
  * The keys: with a drag in hand, the arrows move it to its nearest target that way (`Session.towards`, Shift for a
  * bigger step), Space or Enter drops it and Escape cancels it. With nothing in hand, Tab, Shift+Tab, the arrows, Home
  * and End walk the parts that move (as `Hover`, which then names the keys' part), Space or Enter picks the hovered
- * part up at its middle (with Shift, a line at its end `from`), and Escape lets it go (`Idle`). `+`/`=`, `-` and `0`
- * step the zoom.
+ * part up at its middle (with Shift, a line at its end `from`, and with Shift again, that end in hand, at its end
+ * `to`), and Escape lets it go (`Idle`). `+`/`=`, `-` and `0` step the zoom. Through the page's `A11y.Announcer`, read
+ * optionally as the stage is made, it says what the board says: the part the keys walk to, a part picked up, the place
+ * its drag shows (`Target.labelOf`), its drop landed or put back, and each zoom; given none, it says nothing.
  *
  * The camera: the stage is given no viewport, so its camera is read as the drag reads `StartOptions.camera`. Its
  * `(x, y)` is the scene point at the view's `(0, 0)` and its zoom is view px per scene px: a view point `p` shows the
@@ -60,7 +62,8 @@ export const isStage = (u: unknown): u is Stage<unknown, unknown> =>
 /**
  * A stage for `options.state`, drawn from `options.scene` (`Scene.empty(0, 0)` unless given), living as long as the
  * scope. Its error is the target's, from the first render; its `R` the target's and a scope, tracked exactly. The drag
- * solver (`Drag.VarySolver`) and the motion preferences are read optionally, from where the stage is made.
+ * solver (`Drag.VarySolver`), the motion preferences and the page's `A11y.Announcer` are read optionally, from where
+ * the stage is made.
  */
 export const make: <S, A = S, R = never, E = never>(
   options: Options<S, A, R, E>

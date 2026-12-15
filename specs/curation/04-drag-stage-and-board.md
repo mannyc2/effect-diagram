@@ -596,6 +596,11 @@ export interface CameraOptions {
 
 export type AcceptResult = { readonly _tag: "Accept" } | { readonly _tag: "Reject"; readonly reason: string }
 
+/**
+ * What a board and a stage say aloud (M2, spec 04 §3.3): each reads the page's optionally as it is made, under the
+ * keys `"selection"`, `"drag"` and `"zoom"`. Given none, a board speaks through its own (`layerRef`), which its view's
+ * live region shows (`ViewAdapter.changes`), and a stage says nothing.
+ */
 export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
   readonly announce: (
     message: string,
@@ -655,7 +660,10 @@ export declare namespace Stage {
     readonly tools?: ReadonlyArray<Tool> | undefined
   }
   export const isStage: (u: unknown) => u is Stage<unknown, unknown>
-  /** `R` the target's and a scope, tracked exactly (T6); the solver and preferences are read optionally. */
+  /**
+   * `R` the target's and a scope, tracked exactly (T6); the solver, preferences and the page's `A11y.Announcer` (M2)
+   * are read optionally.
+   */
   export const make: <S, A = S, R = never, E = never>(
     options: Options<S, A, R, E>
   ) => Effect.Effect<Stage<S, A>, E, Scope.Scope | R>
@@ -736,7 +744,10 @@ export interface ViewAdapter<M> {
   readonly moves: (part: string) => boolean
   readonly pin: boolean
   readonly shown: () => Option.Option<Scene.Scene>
-  /** Every change of the state, every frame and every picture a film shows, from when it is read: a view redraws. */
+  /**
+   * Every change of the state, every frame and every picture a film shows, from when it is read: a view redraws. Where
+   * the page gives no `A11y.Announcer`, the board's words too: `BoardView` hears them through `Heard` (M2).
+   */
   readonly changes: Stream.Stream<unknown>
   /** Every form for the model and look the board stands at, each from its width: what a view given no width draws. */
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
@@ -808,6 +819,7 @@ export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
 }
 
 export const isBoard: (u: unknown) => u is Board<unknown>
+/** Persistence, the solvers, the motion preferences and the page's `A11y.Announcer` (M2) are read optionally. */
 export const make: {
   <M, R = never>(
     model: M,
@@ -896,7 +908,8 @@ export declare namespace BoardView {
     /**
      * The board's zoom in its toolbar, in percent (`150%` at 1.5), between buttons that send the keys `-`, `+` and
      * `0` to the board: its own camera steps through `Options.camera`'s `zoomSteps` within its bounds, about the
-     * view's middle, or goes back to 1, and the live region says each zoom.
+     * view's middle, or goes back to 1, and the board says each zoom (`A11y`: the page's announcer, else the view's
+     * live region).
      */
     readonly zoomHud: <M>() => BoardPlugin<M>
     /**

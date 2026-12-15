@@ -127,7 +127,11 @@ export interface ViewAdapter<M> {
   readonly pin: boolean
   /** The picture a film shows over the board (`host`); none until one is shown. Plain. */
   readonly shown: () => Option.Option<Scene.Scene>
-  /** Every change of the state, every frame, and every picture a film shows over the board, from when it is read. */
+  /**
+   * Every change of the state, every frame, and every picture a film shows over the board, from when it is read; and,
+   * where the page gave the board no announcer, each `A11y.Announcement` its own voice makes from then on: `BoardView`
+   * hears them through `Heard`, and its live region shows them.
+   */
   readonly changes: Stream.Stream<unknown>
   /**
    * The board's every form for the model and look it stands at, each from the width it starts at: what a view given

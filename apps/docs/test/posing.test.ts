@@ -310,7 +310,10 @@ interface Known {
 // `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's. Its
 // morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
 // small and blend on the face hold. Its law part stays where landings the pointer's travel explains are shown at once:
-// follow and jitter on the face.
+// follow and jitter on the face. glides read the listed renders' boxes alone, which the join's mouth outruns point by
+// point; it reads a mark's move off its outline's points too now (feel/rate.ts;
+// `../../../packages/effect-diagram/test/laws/drag-feel-rate.test.ts`), and small holds on the face with the kernel's
+// `fadeIn` off. follow meets the engine's own reading of boxes, and jitter its fixed bound (`MOUTH_OUTRUNS`).
 // m2-diagnose then fixed both in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
 // coalesced into it is matched now, so rateInvariance holds on the body and `RATE_MATCHES` is gone), and REGRABBED, a
 // regenerating rebase asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind
@@ -318,20 +321,23 @@ interface Known {
 // 9.19 px off the pointer. m2-drag's sixth round keeps the held part where the edit found it while the pointer rests:
 // `rebase` holds on the body. It reads a fill of `none` as clear, as `between` mixes it (spec 04 law 2), and so saw
 // the mouth's fill turn whole as the mouth closed into a shape at 0.4 px open (`MOUTH_FILLS`: a whole change no travel
-// explains, which the engine fades in, so the face trailed the pointer: small, blend and flick on the face). The face
-// now draws its mouth as one closed shape at every openness, its fill one paint growing with its area, as an example's
-// look may change to clear a feel law (FINISH): the three hold.
-const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
-  "upper lip's middle while it frowns and its corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for " +
-  "a 2.38 px step against 5.26 (glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2), " +
-  "and tremor moves it 4.26 px (jitter, case 3); a join's render that moves the mouth's box 6.70 px as the pointer " +
-  "goes 2.96 px at zoom 2, past the 6.43 px twice its members' most (1.00 px a px) explains, fades in as the engine " +
-  "reads boxes too (seen.ts seenMove, as glides), and the grab trails 7.73 px from the pointer where a listed " +
-  "state's is 6.75 px off (follow, case 3)"
+// explains, which the engine fades in, so the face trailed the pointer: small, blend and flick on the face, and follow
+// at zoom 0.5). The face now draws its mouth as one closed shape at every openness, its fill one paint growing with its
+// area, as an example's look may change to clear a feel law (FINISH): the three hold, and follow meets what lay behind.
+// The lead restated jitter's bound (spec 04 §4.1 item 11, M2): 4 px, twice the tremor's reach, times the larger of 1
+// and what the listed renders move the mark a px of the pointer, read as glides reads it at the still point. The join
+// moves the mouth 2.26 px a px there, so jitter runs on the face as on any part, and follow's part of `MOUTH_OUTRUNS`
+// is the engine's alone: `SEEN_BY_BOX`.
+const SEEN_BY_BOX = "the engine reads how far a landing moves a mark off its box alone: from the oops face at zoom " +
+  "2, a join's render moves the mouth's box 6.70 px as the pointer goes 2.96 px, past the 6.43 px that twice its " +
+  "members' most and half a px explain, the most read off their boxes, 1.00 px a px (from the oops face to the happy " +
+  "one, whose anchors lie 8.56 px apart at zoom 1, the mouth's box moves 8.56 px and its outline's points 19.36 px, " +
+  "2.26 px a px, as glides reads them), so it fades in, and follow reads the fade's first frame: the grab trails " +
+  "7.73 px from the pointer where a listed state's is 6.75 px off (follow, case 3; seen.ts seenMove, as view.ts " +
+  "leverageOf and landingFade read it; feel/rate.ts; m2-drag's, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "follow", on: "face", bug: MOUTH_OUTRUNS },
-  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS }
+  { law: "follow", on: "face", bug: SEEN_BY_BOX }
 ]
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */

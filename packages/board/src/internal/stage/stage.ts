@@ -33,6 +33,8 @@ import * as Scope from "effect/Scope"
 import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as A11y from "../board/a11y.ts"
+import { ended, holding, labelOf, percentOf, selected, zoomed } from "../board/words.ts"
 import { cameraAfter, type CameraInput, isZoomKey, toScene, toView } from "./camera.ts"
 import {
   type CameraOptions,
@@ -44,7 +46,10 @@ import {
   TypeId
 } from "./stageTypes.ts"
 
-/** The drag in hand: its part, the pointer that holds it (none: the keys do), and the last sample it was given. */
+/**
+ * The drag in hand: its part, the pointer that holds it (none: the keys do), the last sample it was given, and its
+ * words: the part's name, the line's end the keys took it by, and what it said last.
+ */
 interface Held<S, A> {
   readonly part: string
   readonly pointer: number | undefined
@@ -53,6 +58,9 @@ interface Held<S, A> {
   /** In view px: where the keys move the drag from. */
   last: Drag.PointerSample
   shown: Drag.Preview<A>
+  readonly label: string
+  readonly end: "from" | "to" | undefined
+  said: string | undefined
 }
 
 type Message<S, A> =
@@ -84,6 +92,8 @@ interface Actor<S, A, R, E> {
   view: Camera.Camera
   tools: ReadonlyArray<Running>
   held: Held<S, A> | undefined
+  /** What the stage says aloud: the page's announcer, read optionally as it is made; none says nothing. */
+  readonly voice: Option.Option<A11y.Announcer["Service"]>
 }
 
 /**
@@ -130,6 +140,27 @@ const show = <S, A>(shown: Shown<S, A>, scene: Scene.Scene): Effect.Effect<void>
 const interact = <S, A>(shown: Shown<S, A>, next: Interaction<A>): Effect.Effect<void> =>
   SubscriptionRef.set(shown.interaction, next)
 
+/** Says `words` under `key` through the page's announcer, if it gave one; none, or no words, says nothing. */
+const say = <S, A, R, E>(a: Actor<S, A, R, E>, words: string, key: string): Effect.Effect<void> =>
+  Option.match(a.voice, {
+    onNone: () => Effect.void,
+    onSome: (voice) => (words === "" ? Effect.void : voice.announce(words, { key }))
+  })
+
+/**
+ * A preview's words, said where they are new: the label of the action a drop would land (`Target.labelOf`, none
+ * without one), else how the part is held (by its body, or by the end the keys took).
+ */
+const spoken = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, preview: Drag.Preview<A>): Effect.Effect<void> => {
+  const words = Option.match(preview.choice, {
+    onNone: () => holding(h.label, h.end),
+    onSome: (action) => a.target.labelOf?.(action) ?? ""
+  })
+  if (words === h.said) return Effect.void
+  h.said = words
+  return say(a, words, "drag")
+}
+
 /** `next` drawn from the state's drawing, made the stage's state and shown; false where its drawing fails (refused). */
 const draw = <S, A, R, E>(a: Actor<S, A, R, E>, next: S): Effect.Effect<boolean, never, R> =>
   Effect.gen(function*() {
@@ -160,15 +191,21 @@ const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
 
+/** How a drag is pressed: by a pointer (its id) or by the keys, and by a line's end the keys took, if any. */
+interface Hand {
+  readonly pointer?: number | undefined
+  readonly end?: "from" | "to" | undefined
+}
+
 /**
  * Starts a drag of `part`, pressed at `sample`, in a scope of its own; its previews are forwarded to the mailbox. The
  * clips playing end first, and the drag starts from the scene they left on screen, so no mark jumps; it holds the
  * screen until it is over (a press that fails before the drag is in hand gives it back).
  */
-const press = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, pointer?: number) =>
-  Effect.onError(pressed(a, part, sample, pointer), () => (a.held === undefined ? freeScreen(a.films) : Effect.void))
+const press = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, hand: Hand = {}) =>
+  Effect.onError(pressed(a, part, sample, hand), () => (a.held === undefined ? freeScreen(a.films) : Effect.void))
 
-const pressed = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, pointer?: number) =>
+const pressed = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, hand: Hand) =>
   Effect.gen(function*() {
     yield* holdScreen(a.films)
     const scene = yield* SubscriptionRef.get(a.shown.scene)
@@ -181,19 +218,36 @@ const pressed = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.Po
       camera: a.view
     }).pipe(Scope.provide(scope))
     const first = yield* session.latest
-    const held: Held<S, A> = { part, pointer, session, scope, last: sample, shown: first }
+    const held: Held<S, A> = {
+      part,
+      pointer: hand.pointer,
+      session,
+      scope,
+      last: sample,
+      shown: first,
+      label: labelOf(scene, part),
+      end: hand.end,
+      said: undefined
+    }
     a.held = held
     yield* Stream.runForEach(session.previews, (preview) => Queue.offer(a.mailbox, { _tag: "Preview", held, preview }))
       .pipe(Effect.forkIn(scope))
     yield* show(a.shown, first.scene)
+    yield* spoken(a, held, first)
     yield* interact(a.shown, { _tag: "Dragging", part, preview: first })
   })
 
-/** A preview of the drag in hand, shown; one of a drag no longer in hand, or shown already, is passed over. */
+/**
+ * A preview of the drag in hand, shown and said, its interaction last; one of a drag no longer in hand, or shown
+ * already, is passed over.
+ */
 const previewed = <S, A, R, E>(a: Actor<S, A, R, E>, held: Held<S, A>, preview: Drag.Preview<A>) => {
   if (a.held !== held || held.shown === preview) return Effect.void
   held.shown = preview
-  return Effect.andThen(show(a.shown, preview.scene), interact(a.shown, { _tag: "Dragging", part: held.part, preview }))
+  return Effect.andThen(
+    Effect.andThen(show(a.shown, preview.scene), spoken(a, held, preview)),
+    interact(a.shown, { _tag: "Dragging", part: held.part, preview })
+  )
 }
 
 /**
@@ -209,18 +263,20 @@ const after = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>): Effect.Effect<v
   })
 
 /**
- * Ends the drag in hand: a drop lands its action through `apply` and draws it; a cancel, or a refusal, puts back.
+ * Ends the drag in hand: a drop lands its action through `apply` and draws it; a cancel, or a refusal, puts back, and
+ * it is said so: dropped where it landed, else put back (a switch of ends is a cancel the next press speaks for).
  * Ended however it ends, the page's code failing too (`apply`, the drawing): what it lands is shown, else the state's
  * drawing as it was, and the stage is idle, the defect told to the caller.
  */
-const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "cancel") =>
+const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "cancel" | "switch") =>
   Effect.ensuring(
     Effect.gen(function*() {
       a.held = undefined
       const choice = how === "drop" ? yield* h.session.drop : yield* Effect.as(h.session.cancel, Option.none<A>())
       yield* Scope.close(h.scope, Exit.void)
       const next = Option.flatMap(choice, (action) => a.target.apply(a.state, action))
-      if (Option.isSome(next)) yield* draw(a, next.value)
+      const landed = Option.isSome(next) && (yield* draw(a, next.value))
+      if (how !== "switch") yield* say(a, ended(h.label, landed), "drag")
     }),
     after(a, h)
   )
@@ -270,7 +326,18 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
     let i = from >= 0 && key !== "Home" && key !== "End" ? from + step : back ? parts.length - 1 : 0
     for (let p = parts[i]; p !== undefined && !movable(a, p); p = parts[i]) i += step
     const next = parts[i]
-    if (next !== undefined && next !== current) yield* interact(a.shown, { _tag: "Hover", part: next })
+    if (next === undefined || next === current) return
+    yield* interact(a.shown, { _tag: "Hover", part: next })
+    yield* say(a, selected(labelOf(a.drawn, next), false, true), "selection")
+  })
+
+/** The keys' press on `part`: at a line's `end` they take it by (as a press in its zone does), else its middle. */
+const keyPress = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, end: "from" | "to" | undefined) =>
+  Effect.gen(function*() {
+    const scene = yield* SubscriptionRef.get(a.shown.scene)
+    const at = end === undefined ? middle(scene, part) : Drag.grabPoint(scene, part, { _tag: "End", end })
+    if (at === undefined) return
+    yield* press(a, part, Drag.sample(toView(a.view, at), 0, yield* Clock.currentTimeMillis), { end })
   })
 
 /**
@@ -278,17 +345,14 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
  * Shift, a line at its end `from`, as a press within that end's zone takes it (D7).
  */
 const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>, shift: boolean) =>
-  Effect.gen(function*() {
-    const now = yield* SubscriptionRef.get(a.shown.interaction)
-    if (now._tag !== "Hover") return
-    const scene = yield* SubscriptionRef.get(a.shown.scene)
-    const at = shift && a.target.hasEnds?.(now.part, a.state) === true
-      ? Drag.grabPoint(scene, now.part, { _tag: "End", end: "from" })
-      : middle(scene, now.part)
-    if (at === undefined) return
-    const t = yield* Clock.currentTimeMillis
-    yield* press(a, now.part, Drag.sample(toView(a.view, at), 0, t))
-  })
+  Effect.flatMap(SubscriptionRef.get(a.shown.interaction), (now) =>
+    now._tag !== "Hover"
+      ? Effect.void
+      : keyPress(a, now.part, shift && a.target.hasEnds?.(now.part, a.state) === true ? "from" : undefined))
+
+/** Shift with Space or Enter, a line held by an end the keys took: let go unsaid, and taken by its other end (D7). */
+const switched = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, by: "from" | "to") =>
+  Effect.andThen(end(a, h, "switch"), keyPress(a, h.part, by === "from" ? "to" : "from"))
 
 /** An arrow with a drag in hand: the drag's nearest target that way (`Session.towards`), one frame after its last. */
 const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effect.Effect<void> =>
@@ -297,13 +361,20 @@ const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effec
     onSome: (to) => moved(h, Drag.sample(to, h.last.seq + 1, h.last.t + 16))
   })
 
-/** The camera after a camera input; with a drag in hand the camera holds still (the drag keeps its press's camera). */
+/**
+ * The camera after a camera input, a new zoom said in whole percent; with a drag in hand the camera holds still (the
+ * drag keeps its press's camera).
+ */
 const zoom = <S, A, R, E>(a: Actor<S, A, R, E>, input: CameraInput): Effect.Effect<void> => {
   if (a.held !== undefined) return Effect.void
   const next = cameraAfter(a.view, input, { width: a.drawn.width, height: a.drawn.height }, a.cameraOptions)
   if (next === a.view) return Effect.void
+  const [was, now] = [percentOf(a.view.zoom), percentOf(next.zoom)]
   a.view = next
-  return SubscriptionRef.set(a.shown.camera, next)
+  return Effect.andThen(
+    SubscriptionRef.set(a.shown.camera, next),
+    now === was ? Effect.void : say(a, zoomed(now), "zoom")
+  )
 }
 
 const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonly _tag: "Key" }>) => {
@@ -311,7 +382,8 @@ const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonl
   if (isZoomKey(input.key)) return zoom(a, { _tag: "Key", key: input.key })
   if (input.key === "Escape") return h === undefined ? interact(a.shown, IDLE) : end(a, h, "cancel")
   if (input.key === "Space" || input.key === "Enter") {
-    return h === undefined ? pickUp(a, input.shift === true) : end(a, h, "drop")
+    if (h === undefined) return pickUp(a, input.shift === true)
+    return input.shift === true && h.end !== undefined ? switched(a, h, h.end) : end(a, h, "drop")
   }
   const direction = DIRS[input.key]
   // With a drag in hand the arrows move it; Tab, Home and End do nothing.
@@ -330,7 +402,7 @@ const pointed = <S, A, R, E>(
       return h === undefined
         ? Effect.flatMap(
           partAt(a, input.sample.at),
-          (part) => part === undefined ? Effect.void : press(a, part, input.sample, input.pointer)
+          (part) => part === undefined ? Effect.void : press(a, part, input.sample, { pointer: input.pointer })
         )
         : Effect.void
     case "Move":
@@ -374,6 +446,7 @@ const setState = <S, A, R, E>(a: Actor<S, A, R, E>, next: S): Effect.Effect<bool
     yield* show(a.shown, scene.value)
     yield* interact(a.shown, IDLE)
     yield* freeScreen(a.films)
+    yield* say(a, ended(h.label, false), "drag")
     return true
   })
 
@@ -557,7 +630,8 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
       drawn: first,
       view: Camera.identity,
       tools: Array.map(options.tools ?? [], (t) => t.start()),
-      held: undefined
+      held: undefined,
+      voice: yield* Effect.serviceOption(A11y.Announcer)
     }
     // Added before the actor is forked, so it runs after the actor is stopped.
     yield* Scope.addFinalizer(scope, Effect.andThen(close(mailbox), PubSub.shutdown(shown.frames)))

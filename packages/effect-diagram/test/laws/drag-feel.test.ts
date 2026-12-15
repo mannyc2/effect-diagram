@@ -135,7 +135,8 @@ interface Known {
 // words change (m2-diagnose's fix), which clears `still` on Gantt, GitGraph, Ishikawa and Journey; it shows Sankey's
 // label crossfading as its number changes, which `small` reads as no listed change lets it (`WORDS_UNCOUNTED`). The
 // free layout's `blend` meets the router's swap on another line (`ROUTE_JUMPS`); its `still` is `RE_GRID`.
-// m2-feel-laws' `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`.
+// m2-feel-laws' `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`:
+// the engine's, closest's pick held through whenFar's far, cut down to the slider in `../drag/diagnosed.test.ts`.
 const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
   "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
   "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
@@ -163,12 +164,12 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
-const SNAP_TIMING = "a line's end settles on the node its renders' timing picks: dragging edges/n0->n2's end to " +
-  "(246.2, 148.0), renders landing as asked match nodes/n3 on the way and keep it at the stop; held, nothing " +
-  "matches on the way or as they land at the stop, and the tour's first move matches nodes/n4. The tour, 1.2 " +
-  "admitPx away and back, leaves either for the start at (200.7, 120.5) and comes back to the node it left at " +
-  "(215.9, 129.7) (undiagnosed: the catalog guesses a line's end at a node's centre, gestures.ts endSpecs, and a " +
-  "render puts it on the border; closest's winner is kept through whenFar's far, as CHATTER's; m2-diagnose, M2)"
+const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
+  "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +
+  "nodes/n4 alike (it swaps their rows), renders landing as asked tie the two and pick the first, n3; held, the " +
+  "guesses (each node's centre on the press's scene, n4's 41.5 px off and n3's 82.7) pick n4 while whenFar is far, " +
+  "and either pick is held through the tour (match.ts evalWhenFar over evalClosest's winners; " +
+  "drag/diagnosed.test.ts SNAP_TIMING; not JOIN_FADES: with the kernel's fadeIn off it fails alike; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },

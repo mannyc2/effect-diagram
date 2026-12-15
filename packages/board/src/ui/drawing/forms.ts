@@ -24,7 +24,10 @@ export const attrThemeStyle = <Msg>(h: Html.H<Msg>, scheme: Look.Scheme | undefi
   scheme === "attribute" ? h.el("style").children(ATTR_DARK_CSS) : undefined
 
 /**
- * A scene as an `svg` element with title, description and a viewBox.
+ * A scene as an `svg` element with title, description and a viewBox. Under the `attribute` scheme the drawing brings
+ * the views' rule for a dark `data-theme` (`attrThemeStyle`), so a page that shows it alone darkens it too: the rule
+ * and the `svg` sit in a `span` that draws no box of its own (`display:contents`), since a `<style>` inside the `svg`
+ * fails Effect UI's hydration in happy-dom (s1 F7).
  * @stability experimental
  */
 export const DiagramView = <Msg>(
@@ -35,7 +38,12 @@ export const DiagramView = <Msg>(
     readonly scheme?: Look.Scheme | undefined
     readonly state?: ReadonlyMap<string, string> | undefined
   }
-): View.Content<Msg> => svgOf(h, scene, options ?? {})
+): View.Content<Msg> => {
+  const svg = svgOf(h, scene, options ?? {})
+  return options?.scheme === "attribute"
+    ? h.span.attrs({ style: "display:contents" }).children(attrThemeStyle(h, options.scheme), svg)
+    : svg
+}
 
 /**
  * The forms, each shown by a container query on the box's width; the first from no width at all.

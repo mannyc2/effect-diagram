@@ -270,21 +270,33 @@ const HALF_PX = "a landing at rest moves the mouth 0.58 px at once, at zoom 0.5,
   "fade it ends; m2-drag, M2)"
 const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
   "when the pointer leaves the tremor radius, so the squat pose takes it, and the start takes it back 5.23 px on at " +
-  "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; m2-drag, M2)"
-const BLEND_REBASE = "after a rebase, the face's between, blended by its join, leaves the grab 8.80 px from the " +
-  "pointer; m2-drag's fix for a blend (844d6e8b) does not reach it (undiagnosed; m2-drag, M2)"
-// Named by no lane: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
-const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches differently from it at 120 Hz (spec 04 " +
-  "§4.1 law 12; not named by m2-feel, undiagnosed; m2-drag, M2)"
-const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: it jumps past `glides`' bound " +
-  "as the pointer moves, and over 4 px under tremor, with the kernel's `fadeIn` off too (not named by m2-feel, " +
-  "undiagnosed: the engine's, or the rig's; m2-drag, M2)"
+  "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; " +
+  "drag/diagnosed-rigs.test.ts FIRST_NO_HOLD; m2-drag, M2)"
+const BLEND_REBASE = "after a rebase, the face's between keeps the scene on screen only till a render of its join " +
+  "lands (view.ts sceneOf's guard, 844d6e8b): happy, not yet faded in, weighs nothing (match.ts weighed), so that " +
+  "render is the edit's face, its grab 8.80 px from the pointer, easing back as happy fades in; with the kernel's " +
+  "`fadeIn` off too (drag/diagnosed-rigs.test.ts JOINED_REBASE; m2-drag, M2)"
+// m2-diagnose found `BLEND_REBASE` and the three below but one the engine's, each cut down to the slider in
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's.
+const RATE_MATCHES = "a 60 Hz move is matched at its own point alone, its coalesced points feeding the velocity only " +
+  "(kernel.ts defaultKernel.matched): the start's narrow window between two poses at zoom 0.5 never shows at 60 Hz; " +
+  "matching each coalesced point in turn holds it (spec 04 §4.1 law 12; drag/diagnosed-rigs.test.ts COALESCED; " +
+  "m2-drag, M2)"
+const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
+  "upper lip's middle while it frowns and its corners once it smiles, so oops toward happy moves it all 3.52 px in " +
+  "the first 18% of the blend, 5.53 px for a 2.45 px step at zoom 2 against 5.39, with the kernel's `fadeIn` off " +
+  "(glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2); with it on, a join's " +
+  "render crossfades in (JOIN_FADES), an open mouth into a closed one whose far corner morph pulls in " +
+  "(drag/diagnosed-rigs.test.ts OPEN_INTO_CLOSED; m2-diagnose, M2), and jitter finds tremor moving the mouth 4.31 px"
 const BODY_ROUND_TRIP =
-  "back at the press after a round trip, the unsure body shows the tall pose, not the start (spec " +
-  "04 law 13; named by no lane, undiagnosed: the start's own target, or closest's stickiness; m2-drag, M2)"
-const BODY_REBASE =
-  "after a rebase the body shows the start's new scene with its grab 35 px from the pointer (spec 04 " +
-  "§4.1 law 16; named by no lane, undiagnosed; m2-drag, M2)"
+  "the first match holds nothing for the start (match.ts pick; FIRST_MATCH's cause): at zoom 0.5 " +
+  "tall's anchor is 5.75 px from the press, so tall takes the first match there, and back at the press the start, " +
+  "5.75 px nearer, under the 8 px stickiness, never takes it back: tall, 32.90 px from the start (spec 04 law 13; " +
+  "drag/diagnosed-rigs.test.ts FIRST_NO_HOLD; m2-drag, M2)"
+const BODY_REBASE = "a regenerating rebase asks the target for its spec at the pointer, not at the drag's grab " +
+  "(actor.ts Regenerate's specAt; a respec asks at the grab's point): core's catalog grabs the squat body elsewhere, " +
+  "the stay is guessed under the pointer, takes the match, and is drawn with the grab 34.97 px off, held by tremor " +
+  "(spec 04 §4.1 law 14; drag/diagnosed-rigs.test.ts REGRABBED; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: HALF_PX },

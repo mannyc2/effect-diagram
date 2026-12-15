@@ -332,13 +332,23 @@ describe("Drag's measure of a change and still's agree", () => {
       both(boxed("oklab(0.6 0 0)"), boxed("oklab(0.601 0 0)")),
       // Black to clear, its alpha 1 to 0: a whole change.
       both(boxed("#000000"), boxed("rgba(0, 0, 0, 0)")),
-      // No fill to red: a paint one drawing lacks, a whole change.
+      // No fill to red: a paint one drawing lacks, read as clear, red's alpha from 0 to 1: a whole change.
       both(boxed(undefined), boxed("#ff0000")),
+      // No fill to red at alpha 0.001: read as clear, its alpha 0.001 apart and its colour by it, 0.32 px.
+      both(boxed(undefined), boxed("rgba(255, 0, 0, 0.001)")),
       // Red to red in the light palette, blue to red in the dark: OKLab 0.452 −0.032 −0.312 to 0.628 0.225 0.126, the
       // toe's lightness 0.367 to 0.568, 0.546 apart, 172.66 px.
       both(boxed("night"), boxed("ember")),
       // Black to white, the box at half opacity: a whole change, by half the mark showing.
       both(boxed("#000000", 0.5), boxed("#ffffff", 0.5))
-    ]).toEqual([[false, 6.1], [true, 0.4], [false, 316.2], [false, 316.2], [false, 172.7], [false, 158.1]])
+    ]).toEqual([
+      [false, 6.1],
+      [true, 0.4],
+      [false, 316.2],
+      [false, 316.2],
+      [true, 0.3],
+      [false, 172.7],
+      [false, 158.1]
+    ])
   })
 })

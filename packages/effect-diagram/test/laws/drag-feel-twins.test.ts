@@ -2,8 +2,9 @@
  * Twins: two listed states whose anchors lie under a screen px apart, which the pointer cannot tell apart, so a blend's
  * weights between them swing as steeply as they lie close (feel/rate.ts `Twins`). `glides` lets a step that passes both
  * change each mark as much as they change it (spec 04 §4.1 item 5), `follow` lets the grabbed point lie at the farther
- * of them (item 4, `twinReach`), and `jitter` keeps no allowance for them (item 11, TWIN_TREMOR). On m2-drag's slider
- * (`../drag/slider.ts`) between stops, on the real engine, seed 1, as the gate runs (T1).
+ * of them (item 4, `twinReach`), `betweenExactAtVertices` lets the preview at a twin's anchor be either twin's render
+ * or a split between them (item 5), and `jitter` keeps no allowance for them (item 11, TWIN_TREMOR). On m2-drag's
+ * slider (`../drag/slider.ts`) between stops, on the real engine, seed 1, as the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -17,7 +18,7 @@ import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
-import { KNOB, knobAt, sceneAt, type Slider, slider } from "../drag/slider.ts"
+import { keyOf, KNOB, knobAt, sceneAt, type Slider, slider } from "../drag/slider.ts"
 
 /** The real engine, as the suite drives it. */
 const real: Driver = {
@@ -180,52 +181,76 @@ describe("follow lets the grabbed point lie at either of two listed states the p
 
 // ── Tremor ────────────────────────────────────────────────────────────────────
 
-/**
- * FACE_FOLLOW's lamp (`../drag/diagnosed-rigs.test.ts`): a 10 × 10 box at (280, 4), lit, dimmed to 0.4 at 100.51 and
- * lit again from 100.51 ± 0.51, as Parcel's right glint dims as a face winks.
- */
-const dimmed = (value: number): Scene.Mark => ({
-  _tag: "Rect",
-  id: "lamp",
-  role: "node",
-  x: 280,
-  y: 4,
-  width: 10,
-  height: 10,
-  paint: { opacity: 1 - 0.6 * Math.max(0, 1 - Math.abs(value - 100.51) / 0.51) }
-})
+/** The slider's value, and whether its lamp is lit. */
+interface Lit extends Slider {
+  readonly lit: boolean
+}
 
-/** The slider between 100, 100.51 and 110, joined by their weights, the lamp drawn with it, pressed at 100. */
+/** The slider at `state.value` with its lamp, a 10 × 10 box at (280, 4): lit, or dimmed to 0.4. */
+const litAt = (state: Lit): Scene.Scene =>
+  drawnWith(state.value, [() => ({
+    _tag: "Rect",
+    id: "lamp",
+    role: "node",
+    x: 280,
+    y: 4,
+    width: 10,
+    height: 10,
+    paint: { opacity: state.lit ? 1 : 0.4 }
+  })])
+
+/** How much a blend's weights give the stop at `value`. */
+const weightOf = (weighted: ReadonlyArray<readonly [Lit, number]>, value: number): number =>
+  Array.reduce(weighted, 0, (total, [s, w]) => (s.value === value ? total + w : total))
+
+/** The stops: 100 lit, its twin 100.51 dimmed, and 110 dimmed. */
+const STOPS: ReadonlyArray<Lit> = [{ value: 100, lit: true }, { value: 100.51, lit: false }, { value: 110, lit: false }]
+
+/**
+ * The slider between 100, 100.51 and 110, joined by their weights, pressed at 100, with a lamp that winks with the twin
+ * that weighs: lit at 100, dimmed at 100.51 and at 110, and in a blend lit while 100 weighs more than 100.51. Their
+ * anchors lie 0.25 px apart at zoom 0.5 and 0.51 px at 1, twins the pointer cannot tell apart. The lamp follows which
+ * twin weighs, not the value: a lamp dimmed between 100 and 100.51 by the value, as FACE_FOLLOW's dims
+ * (`../drag/diagnosed-rigs.test.ts`), changes faster than the pointer can resolve, so any blend near the twins crosses
+ * its dip, whatever the engine holds; that is the drawing's fault, as MOUTH_FILLS was the face's. This lamp changes
+ * only where the split between the twins turns over: it pins what the engine controls, whether tremor swings the blend
+ * between them.
+ */
 const winking = {
-  target: slider({
-    spec: () =>
-      Drag.between(Array.map([100, 100.51, 110], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) })), {
-        join: (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({
-          value: Array.reduce(weighted, 0, (v, [s, w]) => v + w * s.value)
+  target: Drag.target<Lit>({
+    render: litAt,
+    specAt: () =>
+      Drag.between(Array.map(STOPS, (s) => Drag.state<Lit>(s, { guess: knobAt(s.value) })), {
+        join: (_, weighted) => ({
+          value: Array.reduce(weighted, 0, (v, [s, w]) => v + w * s.value),
+          lit: weightOf(weighted, 100) > weightOf(weighted, 100.51)
         })
       }),
-    render: (state: Slider) => Effect.succeed(drawnWith(state.value, [dimmed]))
+    keyOf
   }),
-  cases: [{ state: { value: 100 }, scene: drawnWith(100, [dimmed]) }]
+  cases: [{ state: { value: 100, lit: true }, scene: litAt({ value: 100, lit: true }) }]
 }
 
 const TWIN_TREMOR = "under tremor the engine swings between two listed states under a px apart, which the pointer " +
-  "cannot tell apart, and a mark they change flickers: it should hold one (m2-drag's round 6, beside item 4's " +
-  "twins, M2)"
+  "cannot tell apart, and the lamp that follows which weighs winks: it should keep the split it had where the " +
+  "pointer rested (m2-drag's round 7, item 5, M2)"
 
 describe("jitter keeps no allowance for twins", () => {
   /**
    * Pressed on the knob at 100, 2.18 px left of its centre: at zoom 0.5 the stops' anchors lie at 48.91, 49.17 and
-   * 53.91 px across, 100 and 100.51 0.25 px apart. The lamp's rate is what 100.51 to 110 change it a px, 0.6 of the
-   * 158.11 px diagonal over 4.75 px, 19.99 (two stops under a px apart give none: feel/rate.ts `Twins`), so tremor may
-   * move it 79.97 px. `jitter`'s first still point is 48.34, 0.57 px short of 100's anchor: the blend is 100 there and
-   * the lamp lit. Tremor's eighth sample, at (49.20, 25.71), lies past 100.51's anchor: the blend shows 100.574, the
-   * knob drawn there, and the lamp dimmed to 0.475, 0.525 of the diagonal, 83.04 px.
+   * 53.91 px across, 100's and 100.51's 0.25 px apart, their middle at 49.04. The lamp's rate is what 100 and 110
+   * change it a px, 0.6 of the 158.11 px diagonal over their anchors' 5.00 px, 18.97 (100.51 and 110 change it none,
+   * and twins give none: feel/rate.ts `Twins`), so tremor may move it 75.89 px. `jitter`'s first two still points,
+   * 54.74 and 110's anchor, lie past 100.51's, where the lamp is dimmed whatever the weights. Its third is 48.34, 0.57
+   * px short of 100's anchor (0.4 of the 8 px stickiness short of the middle of 100.51's and 110's): the blend is 100
+   * there, the lamp lit. Tremor's third sample, at (49.05, 22.53), 1.82 px from it, lies 0.01 px past the twins'
+   * middle: 100.51 weighs 0.555 and 100 0.445, the knob drawn at 100.28 and the lamp dimmed to 0.4, 0.6 of the
+   * diagonal, 94.87 px.
    */
-  it.effect(`fails on the lamp dimmed between two stops 0.51 apart, as the engine flickers: ${TWIN_TREMOR}`, () =>
+  it.effect(`fails on the lamp that winks with the twin that weighs, as the engine swings: ${TWIN_TREMOR}`, () =>
     Effect.map(lawOn(real, "jitter", winking), (result) => {
       expect(result?.message).toBe(
-        "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark lamp 83.04 px, past the 79.97 px its " +
+        "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark lamp 94.87 px, past the 75.89 px its " +
           "rate allows"
       )
     }))

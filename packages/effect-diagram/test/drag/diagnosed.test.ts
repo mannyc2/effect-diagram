@@ -153,14 +153,21 @@ describe("TEXT_SNAPS: a landing's fade mixes a label whose words change", () => 
 })
 
 describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the start is shown", () => {
+  /** Where 250 is guessed and where its render draws its knob; 150 is guessed and drawn at 150. */
+  interface Stop250 {
+    readonly guess: number
+    readonly drawn: number
+  }
+
   /**
    * The type's drag for a line's end, `whenFar(closest([stay, ...]), stay, 40 to 48 px)`, over the start at 50 and two
-   * stops, 250 and 150, each guessed at its value. 250 is drawn where 150 is (its knob at 150), as a flowchart's
-   * re-layout draws a line's end at one point for two nodes. Pressed on the knob at 50, the pointer walks to 150 along
-   * the track, 10 px a sample, its renders landing as asked or held till it is there; then it goes 80 px down and
-   * back, and the drag settles. The settled `matchId`.
+   * stops, 250 and 150, 150 guessed and drawn at 150 and 250 as `stop250` says. Drawn at 150, 250 is where 150 is, as
+   * a flowchart's re-layout draws a line's end at one point for two nodes. Pressed on the knob at 50, the pointer walks
+   * to 150 along the track, 10 px a sample, its renders landing as asked or held till it is there; then it goes
+   * `depth` px down and back, 10 px a sample, and rests at 150 for 16 samples (2 `admitMs`), as law 6 rests. The
+   * settled `matchId`.
    */
-  const settledOn = (held: boolean) =>
+  const settledOn = (held: boolean, stop250: Stop250, depth: number) =>
     Effect.gen(function*() {
       const gate = yield* Deferred.make<void>()
       if (!held) yield* Deferred.succeed(gate, undefined)
@@ -169,10 +176,10 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
         spec: () =>
           Drag.closest([
             start,
-            Drag.state<Slider>({ value: 250 }, { guess: knobAt(250) }),
+            Drag.state<Slider>({ value: 250 }, { guess: knobAt(stop250.guess) }),
             Drag.state<Slider>({ value: 150 }, { guess: knobAt(150) })
           ]).pipe(Drag.whenFar(start, { gapIn: 40, gapOut: 48 })),
-        render: (state) => Effect.as(Deferred.await(gate), sceneAt(state.value === 250 ? 150 : state.value))
+        render: (state) => Effect.as(Deferred.await(gate), sceneAt(state.value === 250 ? stop250.drawn : state.value))
       })
       const s = yield* Drag.start(target, pressAt(50))
       let seq = 0
@@ -184,9 +191,12 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
       }
       yield* Deferred.succeed(gate, undefined)
       yield* s.awaitSettled
-      const tour = [...Array.makeBy(8, (i) => 60 + 10 * i), ...Array.makeBy(8, (i) => 120 - 10 * i)]
+      const steps = depth / 10
+      const tour = [...Array.makeBy(steps, (i) => 60 + 10 * i), ...Array.makeBy(steps, (i) => 40 + depth - 10 * i)]
       for (const y of tour) yield* moveTo(s, 150, y, ++seq)
-      return (yield* moveTo(s, 150, 50, ++seq)).matchId
+      let end = yield* moveTo(s, 150, 50, ++seq)
+      for (let i = 0; i < 16; i++) end = yield* moveTo(s, 150, 50, ++seq)
+      return end.matchId
     })
 
   /**
@@ -212,7 +222,27 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
     "closest holds the pick render timing made through whenFar's far, where the start is shown: with 250 and 150 drawn alike at 150, held renders settle on 150 after a tour past gapOut, renders landing as asked on 250 (match.ts evalWhenFar over evalClosest's winners; m2-drag, M2)",
     () =>
       Effect.gen(function*() {
-        expect([yield* settledOn(false), yield* settledOn(true)]).toEqual(["value=250", "value=250"])
+        const drawnAt150 = { guess: 250, drawn: 150 }
+        expect([yield* settledOn(false, drawnAt150, 80), yield* settledOn(true, drawnAt150, 80)]).toEqual([
+          "value=250",
+          "value=250"
+        ])
       })
   )
+
+  /**
+   * The same two stops drawn at 150, and a tour of 30 px, never past gapOut: the stops are 30 px off at its end, and the
+   * start 104.40. As asked, 250 and 150 tie from the first sample and the first, 250, is shown, held through the tour.
+   * Held, 150 is shown before 250's render lands, and once it lands they tie at every point: two states the pointer
+   * cannot tell apart, at one gap and of one size, which no hold need keep apart. Law 6 asks both arrivals to settle
+   * alike, and a tie goes to the first: value=250 both. The one shown held the tie (match.ts `pick`): value=150.
+   */
+  it.effect("two stops drawn at one point settle on the first listed however their renders land, with no tour past gapOut", () =>
+    Effect.gen(function*() {
+      const drawnAt150 = { guess: 250, drawn: 150 }
+      expect([yield* settledOn(false, drawnAt150, 30), yield* settledOn(true, drawnAt150, 30)]).toEqual([
+        "value=250",
+        "value=250"
+      ])
+    }))
 })

@@ -16,6 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { Mount } from "effect/ui"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
@@ -58,6 +59,60 @@ describe("the board under the events Chrome fires", () => {
         yield* recorded.settle
         const s = yield* SubscriptionRef.get(recorded.board.state)
         expect({ interaction: s.interaction._tag, version: s.version }).toEqual({ interaction: "Idle", version: began })
+      }))
+  )
+
+  /**
+   * REMOVED_HELD. A page that takes the board's box out of the document mid-press ends the press's pointer capture,
+   * and Chrome fires the `lostpointercapture` at the document, the box having left it. In Chrome (the "removeDom" run:
+   * Share link carried over In progress in four moves, then its box's parent emptied, `replaceChildren()`) the
+   * `lostpointercapture` came at the document, its `buttons` 1, and the moves and the release after it at the element
+   * under the pointer. The mount hears its box alone, so it reports nothing more, and the board holds the part, as
+   * above. Expected, by the mount's own word for a capture lost while its pointer is pressed ("one lost while it is
+   * pressed cancels it", `gestures.ts`): the press, its moves, then a cancel of its pointer.
+   */
+  it.effect.fails(
+    "a press whose box the page takes out of the document is cancelled, its capture lost at the document (REMOVED_HELD: the mount listens on its box alone, gestures.ts listen; m2-interaction, M2)",
+    () =>
+      run(Effect.gen(function*() {
+        const [page, node] = [document.createElement("div"), document.createElement("div")]
+        page.append(node)
+        document.body.append(page)
+        const got: Array<string> = []
+        yield* Effect.forkScoped(
+          Mount.run(TrackGestures, {
+            node,
+            args: { wheelBehavior: undefined },
+            send: (g) => Effect.sync(() => void got.push("pointer" in g ? `${g._tag} ${g.pointer}` : g._tag))
+          }),
+          { startImmediately: true }
+        )
+        // The mouse as Chrome fired it: pressed, its capture shown at its first move, two moves with the button held.
+        const mouse = (type: string, x: number, button: number, buttons: number) =>
+          new PointerEvent(type, {
+            clientX: x,
+            clientY: docs.y,
+            pointerId: 1,
+            pointerType: "mouse",
+            isPrimary: true,
+            button,
+            buttons,
+            bubbles: true,
+            cancelable: true,
+            composed: true
+          })
+        for (const e of [mouse("pointerdown", docs.x, 0, 1), mouse("gotpointercapture", docs.x + 10, -1, 1)]) {
+          node.dispatchEvent(e)
+        }
+        node.dispatchEvent(mouse("pointermove", docs.x + 10, -1, 1))
+        node.dispatchEvent(mouse("pointermove", docs.x + 20, -1, 1))
+        page.replaceChildren()
+        document.dispatchEvent(mouse("lostpointercapture", docs.x + 20, -1, 1))
+        // The moves and the release after it, at what is under the pointer now: the page's own ground.
+        document.body.dispatchEvent(mouse("pointermove", docs.x + 30, -1, 1))
+        document.body.dispatchEvent(mouse("pointerup", docs.x + 30, 0, 0))
+        yield* TestHost.settle
+        expect(got).toEqual(["Down 1", "Move 1", "Move 1", "Cancel 1"])
       }))
   )
 })

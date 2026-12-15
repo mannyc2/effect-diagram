@@ -2,15 +2,17 @@
  * Pieces of spec 04 §5's first box that no test held at runtime till m2-diagnose's phase 4, each through the public
  * `Drag`, every answer worked by hand: `closest`'s `lockPast`; `whenFar`'s band, its background on past `gapOut` and
  * off only inside `gapIn`; a `between` whose targets are off a line, weighed in their Delaunay triangles inside the
- * hull and on its nearest edge outside; the velocity's window and rest; the
- * `VarySolver` a drag is given, the one it solves by, so the feel laws run under `layerCobyla`
- * (`../laws/drag-feel-real.test.ts`) run COBYLA; and `custom`, an operator of one's own, held to the feel laws as
- * the built-in ones are. On the slider (`slider.ts`), and on a puck drawn by hand on a board.
+ * hull and on its nearest edge outside; the velocity's window and rest; the feel a layer gives (`Drag.layerFeel`),
+ * its distances read in screen px at any zoom; the `VarySolver` a drag is given, the one it solves by, so the feel
+ * laws run under `layerCobyla` (`../laws/drag-feel-real.test.ts`) run COBYLA; and `custom`, an operator of one's own,
+ * held to the feel laws as the built-in ones are. On the slider (`slider.ts`), and on a puck drawn by hand on a board.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
 import * as Drag from "effect-diagram/Drag"
 import * as DragTesting from "effect-diagram/DragTesting"
 import * as Scene from "effect-diagram/Scene"
+import * as Units from "effect-diagram/Units"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -186,6 +188,30 @@ describe("the pointer's velocity: a fit over its last 100 ms, and still after a 
       const atRest = [yield* velocityAt(240, 21), yield* velocityAt(281, 22)]
       expect({ windowed, atRest }).toEqual({ windowed: { x: 0.5, y: 0 }, atRest: [{ x: 0.5, y: 0 }, { x: 0, y: 0 }] })
     })))
+})
+
+describe("Drag.Feel: a drag reads the feel its context gives, its distances in screen px", () => {
+  // Pressed on the stop at 50, then moved to 100, 106, 108 and 112, every render landed: 150 shows once it is the
+  // stickiness nearer than 50. By the default 8 px it shows from 106 (56 px from 50, 44 from 150); by 20 px only at
+  // 112 (62 against 38), 108 being 16 px nearer. At zoom 2 the slider is drawn half as large, so the path is the same
+  // in screen px, and 20 screen px are 10 of the scene's.
+  const idsAlong = (scale: number, zoom: number) =>
+    Effect.scoped(Effect.gen(function*() {
+      const s = yield* Drag.start(slider({ spec: () => stops(STOPS, scale), scale }), {
+        ...pressAt(50, { scale, at: knobAt(50) }),
+        camera: Camera.make({ zoom })
+      })
+      const idAt = (x: number, i: number) => Effect.map(moveTo(s, x, 50, i + 1), (p) => p.matchId)
+      return yield* Effect.forEach([100, 106, 108, 112], idAt, { concurrency: 1 })
+    }))
+  const sticky = Drag.layerFeel({ stickinessPx: Units.ScreenPx.set(20) })
+
+  it.effect("holds the start till 150 is 20 px nearer under layerFeel({ stickinessPx: 20 }), at zoom 1 and at 2", () =>
+    Effect.gen(function*() {
+      expect(yield* idsAlong(1, 1)).toEqual(["", "value=150", "value=150", "value=150"])
+      const layered = [yield* Effect.provide(idsAlong(1, 1), sticky), yield* Effect.provide(idsAlong(0.5, 2), sticky)]
+      expect(layered).toEqual([["", "", "", "value=150"], ["", "", "", "value=150"]])
+    }))
 })
 
 describe("VarySolver: a drag solves a vary by the solver its context gives", () => {

@@ -125,28 +125,26 @@ interface Known {
 // (36847ac6); none was named by another lane. A planted pick that makes the start's own state the closest's winner at
 // the first match clears Gantt's chatter, not the ones `CHATTER` names. The second round fixed Sankey's `still` (a
 // vary's first sample made its match), and the free layout's first-match chatter gave way to `ROUTE_JUMPS`.
-// m2-diagnose found the causes of the rest: two the engine's (`CHATTER`, `TEXT_SNAPS`), each cut down to the slider in
+// m2-diagnose found the causes of the rest: one the engine's (`CHATTER`), cut down to the slider in
 // `../drag/diagnosed.test.ts`; one the law's reading of spec 04 law 2, or the engine's fade (`SCENE_GROWS`), the
 // lead's to say; and two a drawing's, a layout's routing and a chart's halo, reported as too large to fix there. None
 // is `JOIN_FADES` in disguise: no join draws any of them, and the fade only spreads each jump (with the kernel's
 // `fadeIn` off, the route's is 80.80 px). m2-interaction's catalog fixes (a part keyed by its place followed through an
 // order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
-// layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
-// snap. The free layout's `still` and `blend` changed with them. Its `still` was the manual engine's: pinning the
-// dragged node placed every other node again, right of it, which `still` read on the free layout (`RE_GRID`) and on a
-// page's between there, as `SCENE_GROWS` (the scene grew from 290 px wide past 470 as the other nodes moved right).
-// With pinning one node moving no other (m2-interaction's third round), both hold, and so does `rebase`, which met it
-// too; its `blend` is still the router's (`ROUTE_JUMPS`). m2-feel-laws' `order`, which holds a drag's renders to its
-// stop against their landing as asked, found `SNAP_TIMING`.
+// layout's `small`; with the held key right, the pointer reached the order moves of Gantt and Journey, whose labels
+// snapped as a landing's fade mixed them (`TEXT_SNAPS`, cut down to the slider too). Morph now crossfades a text whose
+// words change (m2-diagnose's fix), which clears `still` on Gantt, GitGraph, Ishikawa and Journey; it shows Sankey's
+// label crossfading as its number changes, which `small` reads as no listed change lets it (`WORDS_UNCOUNTED`). The
+// free layout's `still` was the manual engine's: pinning the dragged node placed every other node again, right of it,
+// which `still` read on the free layout (`RE_GRID`) and on a page's between there, as `SCENE_GROWS` (the scene grew
+// from 290 px wide past 470 as the other nodes moved right). With pinning one node moving no other (m2-interaction's
+// third round), both hold, and so does `rebase`, which met it too; its `blend` is still the router's (`ROUTE_JUMPS`).
+// m2-feel-laws' `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`:
+// the engine's, closest's pick held through whenFar's far, cut down to the slider in `../drag/diagnosed.test.ts`.
 const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
   "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
   "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
   "apart from closest's (match.ts evalWhenFar and pick; drag/diagnosed.test.ts CHATTER; m2-drag, M2)"
-const TEXT_SNAPS = "at rest, a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor " +
-  "whole from the heavier side, so it jumps at the fade's middle: a task's label or score keyed by its place and " +
-  "handed to the next task (Gantt's 74.90 px, Journey's 50.48 px), a commit's chip (chip/8, 55.92 px), a cause's " +
-  "label turned from middle to end (view.ts framedOf, morph marks.ts mixMarks; drag/diagnosed.test.ts TEXT_SNAPS; " +
-  "a text mix crossfades, m2-diagnose, M2)"
 const SCENE_GROWS = "at rest, a render that lands on a larger scene moves a mark farther than the press's scene's " +
   "diagonal in its admitMs fade, and still bounds it by that diagonal: a Mindmap line 138.89 px against 95.88 " +
   "(1994.5 px in 120 ms) as the map grows from 1144 px wide to 3080 (spec 04 law 2 bounds it by the start's " +
@@ -158,22 +156,27 @@ const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: a
   "free node's pins in the engine's frame, and pinning one node moving no other), blend's first case is " +
   "edges/n0->n2 jumping 2.78 px for 1.50 px, the router's: as n0's pin moves from 37.0, 102.0 to 37.1, 102.1, the " +
   "line's box goes from 196 px wide to 110"
+const WORDS_UNCOUNTED = "a landing's fade crossfades a label whose words change (morph text.ts, since TEXT_SNAPS), " +
+  "and glides counts the fade's opacity at the scene's diagonal while the rate it allows counts no change of " +
+  "words between the listed renders, only their boxes: Sankey's vary on links/Power->Homes fades 'Power 69.5' for " +
+  "'Power 65', 84.11 px of the 930.8 px diagonal a sample as the pointer moves 5.78 px, against 2 x 2.94 px a px " +
+  "(feel/laws/continuous.ts spread and glides; the law's, m2-feel-laws, M2)"
 const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touches its spot: dragging a dot under " +
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
-const SNAP_TIMING = "a line's end settles on the node its renders' timing picks: dragging edges/n0->n2's end to " +
-  "(246.2, 148.0), renders landing as asked match nodes/n3 on the way and keep it at the stop; held, nothing " +
-  "matches on the way or as they land at the stop, and the tour's first move matches nodes/n4. The tour, 1.2 " +
-  "admitPx away and back, leaves either for the start at (200.7, 120.5) and comes back to the node it left at " +
-  "(215.9, 129.7) (undiagnosed: the catalog guesses a line's end at a node's centre, gestures.ts endSpecs, and a " +
-  "render puts it on the border; closest's winner is kept through whenFar's far, as CHATTER's; m2-diagnose, M2)"
+const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
+  "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +
+  "nodes/n4 alike (it swaps their rows), renders landing as asked tie the two and pick the first, n3; held, the " +
+  "guesses (each node's centre on the press's scene, n4's 41.5 px off and n3's 82.7) pick n4 while whenFar is far, " +
+  "and either pick is held through the tour (match.ts evalWhenFar over evalClosest's winners; " +
+  "drag/diagnosed.test.ts SNAP_TIMING; not JOIN_FADES: with the kernel's fadeIn off it fails alike; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "still", on: ["Gantt", "GitGraph", "Ishikawa", "Journey"], bug: TEXT_SNAPS },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
+  { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
   { law: "small", on: ["QuadrantChart"], bug: HALO },
   { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
 ]

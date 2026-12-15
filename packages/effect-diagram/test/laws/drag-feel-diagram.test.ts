@@ -4,8 +4,11 @@
  * apart (a page's `drag` leaves the other parts still). M2's order (specs/FINISH.md): the slider passes first
  * (`drag-feel-real.test.ts`), then a diagram. A law holds, having checked something, where it reaches, and says it
  * checked nothing elsewhere. A law that finds a bug in the engine or the catalog is `it.fails` on the parts that show
- * it, naming the bug and its milestone; when the fix lands its entry goes, and the law runs there too. Then how a law
- * reads the held line, which a moved end re-keys.
+ * it, naming the bug and its milestone; when the fix lands its entry goes, and the law runs there too. Then the same
+ * chart laid out free, by the manual engine, where a node's move is a vary whose pin follows the pointer: the runs
+ * that catch an engine that places the other nodes again once one is pinned (`blend` and `rebase` on its nodes, and
+ * `chainRoundTrip`, which finds the start's own place pinned moving the line). Then how a law reads the held line,
+ * which a moved end re-keys.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -58,10 +61,13 @@ interface Known {
 
 const KNOWN: ReadonlyArray<Known> = []
 
-/** `law` on `parts` alone: where it reaches them it holds, having checked something; elsewhere it checked nothing. */
-const holdsOn = (law: DragTesting.Law, parts: Parts) =>
-  Effect.map(Testing.dragFeel(Flowchart, { models: [model], drag: only(parts), laws: [law] }), ([result]) => {
-    if (!reaches(law).includes(parts)) {
+/**
+ * `law` on `parts` alone, on `drawing` (the chart laid out, else as given): where it reaches them it holds, having
+ * checked something; elsewhere it checked nothing.
+ */
+const holdsOn = (law: DragTesting.Law, parts: Parts, drawing: Model = model, reached = reaches(law)) =>
+  Effect.map(Testing.dragFeel(Flowchart, { models: [drawing], drag: only(parts), laws: [law] }), ([result]) => {
+    if (!reached.includes(parts)) {
       return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
     }
     expect(result?.message).toBeUndefined()
@@ -77,6 +83,51 @@ describe("the feel laws on a flowchart's drags", () => {
         it.effect.fails(`${law} on the ${parts} fails: ${known.value.bug}`, () => holdsOn(law, parts))
       } else {
         it.effect(`${law} on the ${parts}`, () => holdsOn(law, parts))
+      }
+    }
+  }
+})
+
+/** The chart laid out free: by the manual engine, each node in a grid until a drag pins it. */
+const free: Model = { ...model, layout: { engine: "manual" } }
+
+/**
+ * Where a law has something to check on the free chart: a node's move is a vary, which the laws that read a
+ * continuous state read, but not `betweenFarField`, which reads a page's `between`; `zoomInvariance` compares where
+ * discrete drops land, the line's; and the line's every edit re-keys it, as laid out, so it has nothing to rebase on.
+ */
+const reachesFree = (law: DragTesting.Law): ReadonlyArray<Parts> => {
+  switch (law) {
+    case "follow":
+    case "blend":
+    case "betweenExactAtVertices":
+    case "rebase":
+      return ["nodes"]
+    case "zoomInvariance":
+      return ["line"]
+    case "betweenFarField":
+      return []
+    default:
+      return PARTS
+  }
+}
+
+const TREMOR = "at a still point on the free chart, the settled preview draws node a on the pointer and its line " +
+  "where the drag began, and through the second of tremor the line eases over to the node, 4.07 px at zoom 1 (4.20 " +
+  "at 0.5, 4.23 at 2), past the 4 px the tremor may move a mark: the line's catch-up is read as the tremor's (feel " +
+  "laws rests.ts jitter, or the engine's vary; m2-drag, M2)"
+
+const KNOWN_FREE: ReadonlyArray<Known> = [{ law: "jitter", on: "nodes", bug: TREMOR }]
+
+describe("the feel laws on a free chart's drags", () => {
+  for (const law of laws) {
+    for (const parts of PARTS) {
+      const known = Array.findFirst(KNOWN_FREE, (k) => k.law === law && k.on === parts)
+      const run = () => holdsOn(law, parts, free, reachesFree(law))
+      if (Option.isSome(known)) {
+        it.effect.fails(`${law} on the free chart's ${parts} fails: ${known.value.bug}`, run)
+      } else {
+        it.effect(`${law} on the free chart's ${parts}`, run)
       }
     }
   }

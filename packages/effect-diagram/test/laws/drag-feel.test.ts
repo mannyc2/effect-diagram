@@ -1,12 +1,12 @@
 /**
  * The feel laws v1's fuzzer held the built-in types' drags to, on the new drag (`Testing.dragFeel`): a flowchart's
  * generated drags, laid out by rank, in groups in groups, on the rail and on the grid; a free layout's, whose moves are
- * varies that `follow` reads; a page's `between` over those moves, sharp and floating, which `blend` reads; and every
- * other type that drags, on its guide example and 8 models its Schema draws. At zoom 1, as v1's fuzzer ran; the suite's
- * other zooms run on m2-feel's targets. A law holds, having checked something, where it reaches, and says it checked
- * nothing elsewhere; that a laid-out flowchart gives `follow` and `blend` nothing is `../DragTesting.test.ts`'s. A law
- * that finds a bug is `it.fails` where it shows, naming the bug and the lane to fix it; when the fix lands its entry
- * goes.
+ * varies that `follow` reads and whose edits `rebase` lands under a drag; a page's `between` over those moves, sharp
+ * and floating, which `blend` reads; and every other type that drags, on its guide example and 8 models its Schema
+ * draws. At zoom 1, as v1's fuzzer ran; the suite's other zooms run on m2-feel's targets. A law holds, having checked
+ * something, where it reaches, and says it checked nothing elsewhere; that a laid-out flowchart gives `follow` and
+ * `blend` nothing is `../DragTesting.test.ts`'s. A law that finds a bug is `it.fails` where it shows, naming the bug
+ * and the lane to fix it; when the fix lands its entry goes.
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Diagram from "effect-diagram/Diagram"
@@ -82,7 +82,8 @@ const TARGETS: ReadonlyArray<Target> = [
   {
     name: "a free layout",
     run: onModels(FREE),
-    laws: ["reach", "still", "small", "follow", "blend", "order", "escape"]
+    // `rebase` too: an edit under a drag pins a node, which must move no other.
+    laws: ["reach", "still", "small", "follow", "blend", "order", "escape", "rebase"]
   },
   { name: "a page's between on a free layout", run: onModels(FREE, blending), laws: ["reach", "still", "blend"] },
   ...Array.map(

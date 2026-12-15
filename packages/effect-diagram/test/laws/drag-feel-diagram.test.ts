@@ -114,8 +114,10 @@ const reachesFree = (law: DragTesting.Law): ReadonlyArray<Parts> => {
 
 const TREMOR = "at a still point on the free chart, the settled preview draws node a on the pointer and its line " +
   "where the drag began, and through the second of tremor the line eases over to the node, 4.07 px at zoom 1 (4.20 " +
-  "at 0.5, 4.23 at 2), past the 4 px the tremor may move a mark: the line's catch-up is read as the tremor's (feel " +
-  "laws rests.ts jitter, or the engine's vary; m2-drag, M2)"
+  "at 0.5, 4.23 at 2), past the 4 px the tremor may move a mark: the pin's numbers solved while the first render " +
+  "was out are never asked for once it lands, so the line waits for the tremor's moves to ask for them (`UNASKED`, " +
+  "the engine's: land.ts landVary clears what the vary wants without asking for its newest numbers; with that asked, " +
+  "jitter holds; drag/diagnosed-rigs.test.ts; m2-drag, M2)"
 
 const SIDE_FLIPS =
   "as node a's pin moves 1 px on the free chart, the router turns the line a->c onto another side of " +

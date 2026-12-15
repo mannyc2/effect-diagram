@@ -871,8 +871,18 @@ close").
 
 ### M4: Phase 3 for real (G5 and G2 green)
 
-**Exit bar.** M4 ends the moment these pass: the Solver wiring (G5 green), the Visual migration as D1 scopes it, the
-listed motion and render fixes, Spec 06's figure and reel (D3), and G2 green. Anything else goes to M5 or M6.
+_In progress from 2026-12-15, in four lanes: m4-solver, m4-visual, m4-motion and m4-g2._
+
+**Exit bar.** M4 ends the moment these pass. Anything else goes to M5 or M6.
+
+- [ ] The Solver wiring, G5 green (m4-solver).
+- [ ] C1 frozen, and the Visual pilot of D1: flowchart, sequence and one kit type draw a Visual, measured (m4-visual).
+- [ ] Carry for animated marks, the last frame's overlays, the five `visualSignal` faults, `awaitSettled` when its
+      scope closes (m4-motion).
+- [ ] The worker pool on interrupt, `bake` at scale 0, the encoder layer and `Layers.render`, G2 green, and spec 06
+      restated to the measured figure with a recorded v2 reel run (D3; m4-g2).
+
+The items below are the detail.
 
 - **Solver wiring.**
   - `draw` reads the optional Solver and runs `solveAll` concurrently, in place of the 32-round loop.
@@ -1068,15 +1078,6 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
 
 ## Open decisions for the user
 
-- **D1 Visual migration scope.** This is the biggest cost in the plan.
-  - Full migration: all 33 types draw a Visual, the shims are deleted, and the audit becomes honest. About 6–10
-    lane-weeks; the types are about 23.5K lines plus about 3.6K lines of kits.
-  - Pilot first (recommended): migrate three types behind C1 (flowchart, sequence, and one kit type), then measure
-    alloc, small-edit movement and code size before committing to the rest.
-  - Amend the spec: Scene stays the draw output, and Visual stays the authoring layer for hand-built pictures (G1) and
-    motion. Delete the shims and the misleading audit scoring, and untick 05-2.
-- **D3 64 KB/frame.** resvg appears to hand out pixels only as a copy. Either keep the target and find a zero-copy path,
-  or restate it as the honest steady-state figure.
 - **D6 farPx** (asked 2026-12-14).
   - The problem: core's `generate` reads `Feel.defaultValue()`, so `layerFeel({ farPx })` never reaches a drag that
     core generates.
@@ -1099,7 +1100,12 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
   - Held, like D6. 2026-12-15: still unanswered, so the recommendation goes ahead as part of m2-interaction's round 5,
     which owns `grabOf` for it. The user may still overrule it.
 
-D2, D4 and D5 are settled:
+D1 to D5 are settled:
+
+- **D1 Visual migration scope** (2026-12-15): pilot first. Three types (flowchart, sequence and one kit type) draw a
+  Visual behind C1, and M4 measures alloc, small-edit movement and code size before the rest is decided.
+- **D3 64 KB/frame** (2026-12-15): restated honestly. Spec 06 records the measured steady-state figure; no zero-copy
+  research in M4.
 
 - **D2 Commits:** git is left to the lead.
 - **D4 How lanes run** (2026-12-14): the M1 lanes finish on the Mac and merge into `v2/phases`; then `v2/phases` is

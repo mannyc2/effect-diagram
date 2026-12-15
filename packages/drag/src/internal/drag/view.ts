@@ -81,6 +81,16 @@ const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scen
     }
 
 /**
+ * Some parts' marks drawn after every other mark, each kept in its order: a drawing paints its marks in the scene's
+ * order, so a part on the pointer shows over the state behind it (`Drag.withFloating`).
+ */
+const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene => {
+  const held = (mk: Mark) => mk.part !== undefined && parts.includes(mk.part)
+  const over = Array.filter(scene.marks, held)
+  return over.length === 0 ? scene : { ...scene, marks: [...Array.filter(scene.marks, (mk) => !held(mk)), ...over] }
+}
+
+/**
  * A blend of scenes by weight (`Morph.blend`), marks matched by id over the union of the states: a mark one state
  * lacks fades by its weight instead of popping at a crossover; geometry, transforms and written colours blend.
  */
@@ -215,19 +225,21 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
 
 /**
  * The scene the match draws with a floating or varied part on the pointer: its grabbed point where the pointer holds
- * it, the press's offset from it (`heldAt`), where a vary's solve puts it too.
+ * it, the press's offset from it (`heldAt`), where a vary's solve puts it too; drawn over every other mark.
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
   const g = s.floating || s.active._tag === "Vary" ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
   if (g === undefined || snappedOf(m, s)) return { ...drawn, follows: [] }
   const to = heldAt(m)
-  return { ...drawn, scene: shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), follows: [drawn.part] }
+  const scene = overAll(shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), [drawn.part])
+  return { ...drawn, scene, follows: [drawn.part] }
 }
 
 /**
  * The scene the match shows, before the spec's `during` (`placedOf`); a render that landed under the pointer fading in
- * over the scene that was on screen then, whose parts on the pointer go on following it, so no mark jumps.
+ * over the scene that was on screen then, whose parts on the pointer go on following it, over every other mark, so no
+ * mark jumps.
  */
 export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const drawn = sceneOf(m, kept)
@@ -235,10 +247,11 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const d = m.display
   if (d === undefined || drawn.standIn || d.to !== drawn.scene) return placed
   const from = shift(d.from.scene, d.from.follows, { x: m.pointer.x - d.from.at.x, y: m.pointer.y - d.from.at.y })
+  const follows = Array.union(d.from.follows, placed.follows)
   return {
     ...placed,
-    scene: d.fade <= 0 ? from : Morph.between(from, placed.scene, d.fade, { match: "id" }),
-    follows: Array.union(d.from.follows, placed.follows)
+    scene: d.fade <= 0 ? from : overAll(Morph.between(from, placed.scene, d.fade, { match: "id" }), follows),
+    follows
   }
 }
 

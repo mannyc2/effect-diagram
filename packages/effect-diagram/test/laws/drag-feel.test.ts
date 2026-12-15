@@ -132,7 +132,11 @@ interface Known {
 // `fadeIn` off, the route's is 80.80 px). m2-interaction's catalog fixes (a part keyed by its place followed through an
 // order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
 // layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
-// snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again.
+// snap. The free layout's `still` and `blend` changed with them. Its `still` was the manual engine's: pinning the
+// dragged node placed every other node again, right of it, which `still` read on the free layout (`RE_GRID`) and on a
+// page's between there, as `SCENE_GROWS` (the scene grew from 290 px wide past 470 as the other nodes moved right).
+// With pinning one node moving no other (m2-interaction's third round), both hold, and so does `rebase`, which met it
+// too; its `blend` is still the router's (`ROUTE_JUMPS`).
 const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
   "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
   "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
@@ -143,17 +147,16 @@ const TEXT_SNAPS = "at rest, a landing's fade mixes a label by Morph, which take
   "label turned from middle to end (view.ts framedOf, morph marks.ts mixMarks; drag/diagnosed.test.ts TEXT_SNAPS; " +
   "a text mix crossfades, m2-diagnose, M2)"
 const SCENE_GROWS = "at rest, a render that lands on a larger scene moves a mark farther than the press's scene's " +
-  "diagonal in its admitMs fade, and still bounds it by that diagonal: an arrowhead 29.90 px a sample against 29.25 " +
-  "as the free layout grows from 290 px wide past 470, a Mindmap line 138.89 px against 95.88 (1994.5 px in 120 ms) " +
-  "as the map grows from 1144 px wide to 3080 (spec 04 law 2 bounds it by the start's diagonal, as rests.ts reads: " +
-  "the engine fades for longer, m2-drag, M2)"
-const RE_GRID = "at rest on a free layout, dragging nodes/n2, node n3's label jumps 32.64 px: SCENE_GROWS, or the " +
-  "manual engine placing the unpinned nodes again once one is pinned (m2-interaction's finding); m2-diagnose, M2"
+  "diagonal in its admitMs fade, and still bounds it by that diagonal: a Mindmap line 138.89 px against 95.88 " +
+  "(1994.5 px in 120 ms) as the map grows from 1144 px wide to 3080 (spec 04 law 2 bounds it by the start's " +
+  "diagonal, as rests.ts reads: the engine fades for longer, m2-drag, M2)"
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
-  "(packages/layout detour.ts around and throughBoxes; the layout's, moved to M5). Since m2-interaction's pin fix, " +
-  "blend's first case is edges/n0->n2 jumping 3.84 px for 1.50 px; m2-diagnose checks it is still the router"
+  "(packages/layout detour.ts around and throughBoxes; the layout's, moved to M5). Since m2-interaction's fixes (a " +
+  "free node's pins in the engine's frame, and pinning one node moving no other), blend's first case is " +
+  "edges/n0->n2 jumping 2.78 px for 1.50 px, the router's: as n0's pin moves from 37.0, 102.0 to 37.1, 102.1, the " +
+  "line's box goes from 196 px wide to 110"
 const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
   "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
   "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
@@ -163,8 +166,6 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
-  { law: "still", on: ["a free layout"], bug: RE_GRID },
-  { law: "still", on: ["a page's between on a free layout"], bug: SCENE_GROWS },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "still", on: ["Gantt", "GitGraph", "Ishikawa", "Journey"], bug: TEXT_SNAPS },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },

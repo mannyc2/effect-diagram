@@ -1,7 +1,7 @@
 /**
  * The composer's levels put back together: each level's placement moved into its group's box in its parent, rules
  * it did not meet said (or explained, when a later rule overrode them), lines routed round groups and their ends
- * fixed, and the whole moved to start at zero. Plain.
+ * fixed, and the whole moved to start at zero, but where its engine honours `Pin`. Plain.
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -147,6 +147,11 @@ const assemble = (k: K): Out => {
   return out
 }
 
+/**
+ * The whole moved to start at zero, unless its engine honours `Pin` (the manual engine): a pin is in px from that
+ * engine's origin, so nothing past the top or left edge (a box pinned there, a line's loop, a label) moves what it
+ * placed, and pinning one node moves no other. The drawing's frame takes what passes the edge (`points.origin`).
+ */
 const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } => {
   const { G, X, Y, labels, routes } = out
   const ext: Extent = [0, 0, 0, 0]
@@ -161,7 +166,7 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
       growBox(ext, lx, P.v(labels, i * 2 + 1), e.label.width, e.label.height)
     }
   })
-  if (ext[0] < 0 || ext[1] < 0) {
+  if ((ext[0] < 0 || ext[1] < 0) && k.engine.capabilities?.honours.has("Pin") !== true) {
     const [sx, sy] = [-ext[0], -ext[1]]
     P.moveFlat(X, sx, 0, 1)
     P.moveFlat(Y, sy, 0, 1)

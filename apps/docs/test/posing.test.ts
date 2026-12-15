@@ -276,8 +276,10 @@ const BLEND_REBASE = "after a rebase, the face's between keeps the scene on scre
   "render is the edit's face, its grab 8.80 px from the pointer, easing back as happy fades in; with the kernel's " +
   "`fadeIn` off too (drag/diagnosed-rigs.test.ts JOINED_REBASE; m2-drag, M2)"
 // m2-diagnose found `BLEND_REBASE` and the three below, the engine's, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS`, the law's and morph's. Its
-// morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS`, the law's and morph's.
+// `BODY_REBASE` was REGRABBED there, a regenerating rebase asking for the spec at the pointer, which m2-diagnose fixed
+// (it asks at the drag's grab); behind it the rebase law found EDIT_MOVES_HELD. `MOUTH_OUTRUNS`'s morph part, an
+// open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
 // small, blend and jitter on the face hold. Its law part shows with the kernel's `fadeIn` off alone: the join is
 // linear point by point but the mouth's box is not, its top edge the upper lip's middle while it frowns and its
 // corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for a 2.38 px step against 5.26, and tremor
@@ -291,10 +293,11 @@ const BODY_ROUND_TRIP =
   "tall's anchor is 5.75 px from the press, so tall takes the first match there, and back at the press the start, " +
   "5.75 px nearer, under the 8 px stickiness, never takes it back: tall, 32.90 px from the start (spec 04 law 13; " +
   "drag/diagnosed-rigs.test.ts FIRST_NO_HOLD; m2-drag, M2)"
-const BODY_REBASE = "a regenerating rebase asks the target for its spec at the pointer, not at the drag's grab " +
-  "(actor.ts Regenerate's specAt; a respec asks at the grab's point): core's catalog grabs the squat body elsewhere, " +
-  "the stay is guessed under the pointer, takes the match, and is drawn with the grab 34.97 px off, held by tremor " +
-  "(spec 04 §4.1 law 14; drag/diagnosed-rigs.test.ts REGRABBED; m2-drag, M2)"
+const BODY_REBASE = "held at its press in the happy mood at zoom 0.5, the body is rebased keeping every choice on " +
+  "an edit that squashes it 0.35, moving it under the pointer: the start shows as the edit draws it, the grab 9.19 " +
+  "px from the pointer, which law 14(a) holds within 0.5 (actor.ts reflowIn lets the kept scene go once the start " +
+  "shows, and reflow.ts eases only what the drag does not hold; spec 04 §4.1 law 14; drag/diagnosed-rigs.test.ts " +
+  "EDIT_MOVES_HELD; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: HALF_PX },

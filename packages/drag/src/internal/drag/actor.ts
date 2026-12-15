@@ -456,8 +456,13 @@ const rebase = <S, A, R, E>(
       yield* emit(actor, ch, startPreview(actor, cmd.scene))
       actor.done = true
     } else {
+      // A regenerated spec is asked at the drag's grab in the edit's scene, as a chained state's is.
+      const respec = () =>
+        actor.kernel.regrab
+          ? actor.respec(cmd.state, cmd.scene, m.part)
+          : actor.target.specAt(cmd.state, cmd.scene, m.part, m.pointer)
       actor.memory = decision._tag === "Regenerate"
-        ? regenerated(m, cmd.state, cmd.scene, actor.target.specAt(cmd.state, cmd.scene, m.part, m.pointer), actor.keys)
+        ? regenerated(m, cmd.state, cmd.scene, respec(), actor.keys)
         : rebased(m, cmd.state, cmd.scene, decision.keep)
       if (decision._tag === "Regenerate") actor.stack = []
       actor.origin = { state: cmd.state, scene: cmd.scene }

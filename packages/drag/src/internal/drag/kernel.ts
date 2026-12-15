@@ -10,7 +10,8 @@
  * gives a `vary` a float match id; `reflow: false` shows a rebase's new scene at once, the marks its edit moved
  * jumping; `interrupts: () => true` gives way to every newer render, so under steady movement none lands; `fadeIn:
  * false` shows a render landed under the pointer whole at once (the engine as first built), so one landing at rest
- * jumps.
+ * jumps; `regrab: false` asks a regenerating rebase for its spec at the pointer, so a target that guesses by the grab
+ * there guesses for another grab than the drag's.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type { PointerSample } from "./dragTypes.ts"
@@ -50,6 +51,11 @@ export interface Kernel {
   readonly matched: (sample: PointerSample) => ReadonlyArray<Passed>
   /** The scene a render draws from, given the press's and the epoch's: the epoch's (a rebase's new scene). */
   readonly drawFrom: (press: Scene.Scene, epoch: Scene.Scene) => Scene.Scene
+  /**
+   * Whether a regenerating rebase asks the target for its spec at the drag's grab in the edit's scene, as a chained
+   * state's spec is asked (`Actor.respec`), rather than at the pointer.
+   */
+  readonly regrab: boolean
   /** Whether the status is written on going from `before` to `after`: only when it changes. */
   readonly writeStatus: (before: Status, after: Status) => boolean
   /**
@@ -79,6 +85,7 @@ export const defaultKernel: Kernel = {
   varyId: (id) => id,
   matched: (sample) => [{ at: sample.at, t: sample.t }],
   drawFrom: (_press, epoch) => epoch,
+  regrab: true,
   writeStatus: (before, after) => before !== after,
   reflow: true,
   interrupts: (elapsed, cost, sinceLanding) =>

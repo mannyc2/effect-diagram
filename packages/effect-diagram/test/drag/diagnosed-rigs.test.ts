@@ -6,8 +6,8 @@
  *
  * - JOINED_REBASE (law 14, `rebase`; the face's BLEND_REBASE): a `between` mixed by a `join`, its members guessed,
  *   rebased while the pointer is still. m2-drag's.
- * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asks the target for its spec at the
- *   pointer, not at the drag's grab. m2-drag's.
+ * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asked the target for its spec at the
+ *   pointer, not at the drag's grab. Fixed in the engine: it asks at the grab, as a chained state's spec is asked.
  * - EDIT_MOVES_HELD (law 14, `rebase`; the body's BODY_REBASE, behind REGRABBED): a rebase whose edit moves the held
  *   part, the start shown after it, draws the part where the edit puts it, off the pointer. m2-drag's.
  * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matches at its own point alone.
@@ -37,6 +37,9 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
+import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
+import type { Starter } from "./p4.ts"
 import {
   boxOf,
   continuous,
@@ -94,21 +97,22 @@ describe("JOINED_REBASE: a rebase lets the kept scene go once a between's join h
   )
 })
 
-describe("REGRABBED: a regenerating rebase asks for the spec at the pointer, not at the drag's grab", () => {
+describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab, as a chained state's is asked", () => {
   /**
    * The slider guessed as a page's target guesses its states: by the grab a press at `at` makes on the scene
    * (`Drag.grabOf`), as core's catalog target does (target.ts `specAtWith`): the state as it is, and 100. Pressed on
    * the knob's centre at 100, the grab is the centre; held there, an edit from elsewhere puts the slider at 104.
    * Regenerated for the drag's grab, 104 is guessed at (104, 50) and 100 at (100, 50), under the pointer: the match
    * takes 100 (gap 0, against 4), and law 14 keeps the knob's box at 95 every frame (the scene on screen till 100's
-   * render lands). The engine asks for the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part,
+   * render lands). The engine asked for the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part,
    * m.pointer)`, where a respec asks at the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at
-   * u = 0.1: 104 is guessed at (100, 50), under the pointer, and 100 at (96, 50). The match takes 104, the edit's own
+   * u = 0.1: 104 was guessed at (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own
    * state, drawn as the new scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99,
-   * every frame, as tremor holds what shows.
+   * every frame, as tremor holds what shows. Now it asks as a respec does; a kernel asking at the pointer
+   * (`regrab: false`) draws the knob at 99 again.
    */
-  it.effect.fails(
-    "a target guessing by the grab at `at`, regenerated while the pointer is still: guessed for the pointer's grab, the edit's state takes the match and the knob is drawn 4 px from the pointer (actor.ts Regenerate's specAt at m.pointer; m2-drag, M2)",
+  it.effect(
+    "a target guessing by the grab at `at`, regenerated while the pointer is still, is guessed for the drag's grab: the state pressed keeps the match, the knob at 95 (actor.ts Regenerate asks as engine.ts respec does)",
     () =>
       Effect.gen(function*() {
         const target = Drag.target<Slider>({
@@ -121,16 +125,21 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the pointer, not
           },
           keyOf
         })
-        const s = yield* Drag.start(target, pressAt(100))
-        for (let seq = 1; seq <= 4; seq++) {
-          yield* moveTo(s, 100, 50, seq)
-        }
-        yield* s.rebase({ value: 104 }, sceneAt(104))
-        const knobs = [boxOf(yield* s.latest, KNOB)?.x]
-        for (let seq = 5; seq <= 20; seq++) {
-          knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
-        }
-        expect(knobs).toEqual(Array.replicate(95, 17))
+        const knobs = (start: Starter) =>
+          Effect.scoped(Effect.gen(function*() {
+            const s = yield* start(target, pressAt(100))
+            for (let seq = 1; seq <= 4; seq++) {
+              yield* moveTo(s, 100, 50, seq)
+            }
+            yield* s.rebase({ value: 104 }, sceneAt(104))
+            const xs = [boxOf(yield* s.latest, KNOB)?.x]
+            for (let seq = 5; seq <= 20; seq++) {
+              xs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+            }
+            return xs
+          }))
+        expect(yield* knobs(Drag.start)).toEqual(Array.replicate(95, 17))
+        expect(yield* knobs(makeEngine({ ...defaultKernel, regrab: false }))).toEqual(Array.replicate(99, 17))
       })
   )
 })

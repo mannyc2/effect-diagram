@@ -38,6 +38,14 @@ _Built 2026-12-14 as golden tests (`packages/effect-diagram/test/golden/`: G1, G
 - _`effect-diagram/Layers` is built (curation/04); `Layers.headless` provides `Text.Fonts` too, so G5's PNG needs no
   more than it and the program's own rasterizer._
 
+_Built 2026-12-15 as a golden test (`g4.test.ts`, M3), over the real `Board/EventLog`:_
+
+- _G4: `BoardView` is its own module, `effect-diagram/BoardView`; the model type is `Flowchart.Model_` here too;
+  `react`'s unused `changed` is `_changed`, and it maps and filters with `effect/Array` (the lint's
+  `prefer-effect-array`). The delete it leaves to its reader can't be a plain remove: `Patch.apply` refuses a model
+  whose edge names a node that is gone (`dangling-ref`), so `keepEdgesAttached` never sees a dangling edge, and the
+  test deletes with `Patch.remove`, which takes the node's edges in the same patch._
+
 _Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
 
 - _G2: `Motion.gen` takes `yield` today (a Clip isn't iterable), and `Story.drawAll`'s array may be shorter than
@@ -46,9 +54,6 @@ _Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
   `<KanbanState>` fixes `R` and `E` to `never` and a render needing `TextMetrics` would not compile; the render
   returns a `Scene` (`Visual.compile`), not a `PreparedVisual`; the unused `Option` import is gone. It compiles
   against the contract modules and the real `Layers`._
-- _G4 (M1, against contract C4): `BoardView` is its own module, `effect-diagram/BoardView`; the model type is
-  `Flowchart.Model_` here too, and `react`'s unused `changed` is `_changed`. It compiles against the contract modules
-  and the real `Layers`, with a stand-in for `Board/EventLog` (M3)._
 
 ### Golden Program 1: Standalone Static Graphic (Layer 0–1 + `Svg`, Zero `Diagram` Imports)
 
@@ -307,6 +312,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Layers from "effect-diagram/Layers"
 import * as Look from "effect-diagram/Look"
 import * as Flowchart from "effect-diagram/types/flowchart"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -316,10 +322,10 @@ const keepEdgesAttached: Board.Binding<Flowchart.Model_> = {
   from: Flowchart.Flowchart.part("edges", "*"),
   to: Flowchart.Flowchart.part("nodes", "*"),
   react: (model, _changed) => {
-    const validIds = new Set(model.nodes.map((n) => n.id))
-    const dangling = model.edges.filter((e) => !validIds.has(e.from) || !validIds.has(e.to))
+    const validIds = new Set(Array.map(model.nodes, (n) => n.id))
+    const dangling = Array.filter(model.edges, (e) => !validIds.has(e.from) || !validIds.has(e.to))
     if (dangling.length === 0) return Option.none()
-    const next = { ...model, edges: model.edges.filter((e) => validIds.has(e.from) && validIds.has(e.to)) }
+    const next = { ...model, edges: Array.filter(model.edges, (e) => validIds.has(e.from) && validIds.has(e.to)) }
     return Option.some(Flowchart.Flowchart.differ.diff(model, next))
   }
 }

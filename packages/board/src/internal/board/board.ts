@@ -216,6 +216,7 @@ const liveFor = <M, E, R>(
       shown: undefined,
       playing: yield* FiberHandle.make<void, never>(),
       cap: Histories.capOf(options.history),
+      made: { model, look },
       marks: seams.marks ?? Histories.byId,
       commit: seams.commit ?? Commits.commit,
       decide: seams.decide ?? Conflict.decide,

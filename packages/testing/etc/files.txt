@@ -26,6 +26,8 @@ dist/testing/edits.d.ts
 dist/testing/edits.js
 dist/testing/effectLaws.d.ts
 dist/testing/effectLaws.js
+dist/testing/eventLogLaws.d.ts
+dist/testing/eventLogLaws.js
 dist/testing/formLaws.d.ts
 dist/testing/formLaws.js
 dist/testing/index.d.ts

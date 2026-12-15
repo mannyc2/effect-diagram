@@ -10,6 +10,8 @@ dist/Assets.d.ts
 dist/Assets.js
 dist/Board.d.ts
 dist/Board.js
+dist/Board/EventLog.d.ts
+dist/Board/EventLog.js
 dist/BoardView.d.ts
 dist/BoardView.js
 dist/Camera.d.ts

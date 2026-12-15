@@ -1,6 +1,7 @@
 /**
  * The ecosystem laws (`EcosystemLaws`): the opt-in integrations, each over a web, a model and a board of its own;
- * the encoder swap under every rasterizer this host has (`LayerTransparencyLaws.providerSubstitutionLaw`).
+ * the encoder swap under every rasterizer this host has (`LayerTransparencyLaws.providerSubstitutionLaw`); the event
+ * log's convergence on kanban (`./kanbanSync.ts`), whose mutants `./mutants.test.ts` plants.
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import { describe, expect, it } from "@effect/vitest"
@@ -11,10 +12,12 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
+import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import { scenario } from "./kanbanSync.ts"
 
 const { EcosystemLaws, LayerTransparencyLaws } = Testing
 
@@ -67,6 +70,12 @@ describe("EcosystemLaws", () => {
     Effect.gen(function*() {
       const result = yield* EcosystemLaws.hotReloadServiceLaw(Flowchart, Flowchart.guide.example as FlowModel)
       expect(result, result.message).toEqual({ law: "hotReloadServiceLaw", ok: true })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("eventLogHlcConvergenceLaw", () =>
+    Effect.gen(function*() {
+      const result = yield* EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario)
+      expect(result, result.message).toEqual({ law: "eventLogHlcConvergenceLaw", ok: true })
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("encoderSwapLaw, under every rasterizer", () =>

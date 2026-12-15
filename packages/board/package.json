@@ -37,6 +37,11 @@
       "types": "./dist/BoardView.d.ts",
       "default": "./dist/BoardView.js"
     },
+    "./EventLog": {
+      "@effect-diagram/source": "./src/EventLog.ts",
+      "types": "./dist/EventLog.d.ts",
+      "default": "./dist/EventLog.js"
+    },
     "./Layers": {
       "@effect-diagram/source": "./src/Layers.ts",
       "types": "./dist/Layers.d.ts",

@@ -6,6 +6,8 @@ dist/Board.d.ts
 dist/Board.js
 dist/BoardView.d.ts
 dist/BoardView.js
+dist/EventLog.d.ts
+dist/EventLog.js
 dist/Layers.d.ts
 dist/Layers.js
 dist/Stage.d.ts
@@ -50,6 +52,16 @@ dist/internal/board/space.d.ts
 dist/internal/board/space.js
 dist/internal/board/words.d.ts
 dist/internal/board/words.js
+dist/internal/eventlog/events.d.ts
+dist/internal/eventlog/events.js
+dist/internal/eventlog/hub.d.ts
+dist/internal/eventlog/hub.js
+dist/internal/eventlog/replay.d.ts
+dist/internal/eventlog/replay.js
+dist/internal/eventlog/store.d.ts
+dist/internal/eventlog/store.js
+dist/internal/eventlog/sync.d.ts
+dist/internal/eventlog/sync.js
 dist/internal/stage/camera.d.ts
 dist/internal/stage/camera.js
 dist/internal/stage/stage.d.ts

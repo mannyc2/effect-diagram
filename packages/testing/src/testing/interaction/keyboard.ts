@@ -22,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -407,12 +408,37 @@ export interface OfferedMovesOptions<M> extends LawOptions {
   readonly moves?: Moves<M> | undefined
 }
 
+/** Whether a part is a line in `model`: its collection's elements have ends, and its own holds every end field. */
+const isLine = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, part: Part.Ref): boolean => {
+  const keyings = Part.keyings(diagram.catalog)
+  const ends = Option.getOrUndefined(Array.findFirst(keyings, (k) => k.key === part.collection))?.ends ?? []
+  const element = Part.elementsOf(model, part.collection)[Part.indexOf(keyings, model, part.collection, part.id)]
+  return ends.length > 0 && Predicate.isObject(element) && Array.every(ends, (field) => element[field] !== undefined)
+}
+
+/**
+ * The keys of the moves a part's drags reach pressed by its body at its middle (the type's own drags over the
+ * catalog's, `Diagram.generate`) that edit something the model takes, however the catalog reads a press there.
+ */
+const byBody = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, scene: Scene.Scene, part: Part.Ref) => {
+  const [key, apply, grab] = [Part.key(part), Patch.apply(diagram), { _tag: "Body", u: 0.5, v: 0.5 } as const]
+  const press: Drag.Press = { at: Drag.grabPoint(scene, key, grab) ?? { x: 0, y: 0 }, grab }
+  const generated = Diagram.generate(diagram, model, scene, part, press)
+  const spec = Option.match(diagram.drag, {
+    onNone: () => generated.all,
+    onSome: (own) => own(generated, model, part, press)
+  })
+  const takes = (c: Diagram.Choice) => c.patch.length > 0 && Result.isSuccess(apply(model, c.patch))
+  return Array.map(Array.filter(Drag.reach(spec, Diagram.dragTarget(diagram)), takes), (c) => c.key)
+}
+
 /**
  * Every move `Diagram.moves` offers is one the model takes: on each model drawn (the guide example, then those
- * `arbitrary` draws, or the models given), for each part its drawing shows, each move offered applies to the model (its
- * patch, through `Patch.apply`: the type's Schema and checks accept it). What the keyboard and an agent are offered:
- * an agent offered a move the model refuses fails with it, and the keys never show one (a drag never shows a state
- * its target refuses). A law that met no move checked nothing.
+ * `arbitrary` draws, or the models given) in `options.look`, for each part its drawing shows, each move offered
+ * applies to the model (its patch, through `Patch.apply`: the type's Schema and checks accept it). What the keyboard
+ * and an agent are offered: an agent offered a move the model refuses fails with it, and the keys never show one (a
+ * drag never shows a state its target refuses). And none is dropped silently: a part that is no line, offered no move,
+ * reaches none the model takes pressed by its body. A law that met no move checked nothing.
  */
 export const offeredMovesApplyLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -425,9 +451,22 @@ export const offeredMovesApplyLaw = <M, E>(
       Option.match(Part.fromKey(key), { onNone: () => [], onSome: (part) => moves(model, scene, part) })
     const holds = (model: M) =>
       Effect.gen(function*() {
-        const { scene } = yield* Diagram.drawTotal(diagram, model)
+        const { scene } = yield* Diagram.drawTotal(diagram, model, { look: options?.look })
         for (const key of Drag.mainMarks(scene).keys()) {
-          for (const choice of offered(model, scene, key)) {
+          const all = offered(model, scene, key)
+          const part = Option.getOrUndefined(Part.fromKey(key))
+          const dropped = all.length > 0 || part === undefined || isLine(diagram, model, part)
+            ? []
+            : byBody(diagram, model, scene, part)
+          if (dropped.length > 0) {
+            return yield* broken(
+              { model, part: key, reached: dropped },
+              `${key} is offered no move, though pressed by its body its drags reach ${
+                Array.join(dropped, ", ")
+              }, which the model takes`
+            )
+          }
+          for (const choice of all) {
             tally.checked += 1
             const took = apply(model, choice.patch)
             if (Result.isFailure(took)) {

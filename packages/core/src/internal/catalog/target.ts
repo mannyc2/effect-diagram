@@ -84,9 +84,9 @@ export const chain = (before: Choice, after: Choice): Choice => ({
 })
 
 /**
- * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by its nearer end), the
- * catalog's drags generated for that grab, the type's own over them, and the page's over the type's, both told the
- * press. A key that names no part reaches nothing.
+ * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by its nearer end, a part
+ * that has no ends in the model by its body), the catalog's drags generated for that grab, the type's own over them,
+ * and the page's over the type's, both told the press. A key that names no part reaches nothing.
  */
 const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, join: Join<M> | undefined) =>
 (
@@ -100,7 +100,7 @@ const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, jo
     onSome: (part) => {
       const press: Drag.Press = {
         at,
-        grab: Drag.grabOf(scene, key, at, Catalog.hasEnds(self.catalog, part))
+        grab: Drag.grabOf(scene, key, at, Catalog.endsIn(self.catalog, part, model))
       }
       const generated = Catalog.generate(self.catalog, self.engines, self.forms, join, model, scene, part, press.grab)
       const own = Option.match(self.drag, {

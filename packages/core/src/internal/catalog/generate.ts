@@ -118,6 +118,19 @@ const PLACED = /^#(0|[1-9]\d*)$/
 export const hasEnds = (catalog: Part.Catalog, part: Part.Ref): boolean =>
   Array.some(catalog.refs, (r) => r.from === part.collection && r.end !== undefined) && !PLACED.test(part.id)
 
+/**
+ * Whether the part has ends in `model`, what a press on it is read by: its collection's parts may (`hasEnds`), and its
+ * element holds its collection's end fields. A key says nothing of ends where a collection holds lines and other parts
+ * with ids alike: in a sequence's steps a message with an id is a line, an else or a note with one is not.
+ */
+export const endsIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): boolean => {
+  const keyings = Part.keyings(catalog)
+  const ends = Option.getOrUndefined(Array.findFirst(keyings, (k) => k.key === part.collection))?.ends ?? []
+  const element = Part.elementsOf(model, part.collection)[Part.indexOf(keyings, model, part.collection, part.id)]
+  return hasEnds(catalog, part) && ends.length > 0 && Predicate.isObject(element) &&
+    Array.every(ends, (field) => element[field] !== undefined)
+}
+
 /** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
 const INDEX = /^#*(0|[1-9]\d*)$/
 

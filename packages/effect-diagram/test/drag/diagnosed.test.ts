@@ -27,6 +27,11 @@
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
  *   alpha is written to four places.
+ * - PAST_REACH (no law sees it): a vary's held part past the vary's reach, as the slider's knob past the track's end
+ *   and the arm's knob past where its hand reaches (`../feel/arm.ts`). The preview draws it under the pointer whatever
+ *   the numbers, off the state it shows, where drag-semantics §7 puts it at the nearest point the constraints allow:
+ *   a drop lands on that state and the part jumps back. `follow` reads the part drawn under the pointer as following.
+ *   m2-drag's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -39,7 +44,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { boxOf, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
+import { boxOf, continuous, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
 describe("CHATTER: a match does not change back within the stickiness past where it changed", () => {
   /**
@@ -397,6 +402,35 @@ describe("ALPHA_ROUNDS: a fade's alpha is written as finely as its frames step",
         })
         const off = Array.makeBy(13, (k) => Math.abs((alphas[k + 1] ?? 0) - (alphas[k] ?? 0) - 1 / 14.4))
         expect(Array.reduce(off, 0, (most, d) => Math.max(most, d))).toBeLessThanOrEqual(0.0001)
+      })
+  )
+})
+
+describe("PAST_REACH: a vary's held part is drawn where its numbers put it, at the nearest point its constraints allow", () => {
+  /**
+   * The slider's continuous drag, kept on the track (0 to 300), pressed on the knob's centre at 250. The pointer walks
+   * along the track to 350, 4 px a sample, the drag settling at each. Past 300 the constraint `value - 300` stops the
+   * solve at the track's end: the value shown is 300, whose render draws the knob's box from 295 to 305, and a drop
+   * lands on 300 (drag-semantics §7: a pointer past the vary's reach puts the part at the nearest point the
+   * constraints allow, in one solve). The preview drew the knob under the pointer whatever the numbers, its box from
+   * 345 to 355, 50 px past the end of the track the value shown stops at (view.ts placedOf moves a vary's held part to
+   * the pointer less the press's offset, `heldAt`, as it moves a floating part): the knob jumps back 50 px at the drop.
+   * The two-link arm (`../feel/arm.ts`) does the same: walked straight out past its reach to (707.70, 300), its hand
+   * stops at (578.95, 300), the elbow at its least bend, and its knob is drawn at the pointer, 128.74 px off the hand.
+   */
+  it.effect.fails(
+    "past a vary's reach the held part stays where the numbers shown draw it: the slider's knob walked to 350 shows value 300 and its box at 295, not under the pointer at 345 (view.ts placedOf; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(slider({ spec: (state) => continuous(state) }), pressAt(250))
+        let p = yield* s.latest
+        for (let k = 1; k <= 25; k++) p = yield* moveTo(s, 250 + 4 * k, 50, k)
+        const value = Option.getOrUndefined(Option.map(p.shown, (v) => Number.round(v.value, 2)))
+        const knob = boxOf(p, KNOB)
+        expect({ value, knob: knob === undefined ? undefined : Number.round(knob.x, 2) }).toEqual({
+          value: 300,
+          knob: 295
+        })
       })
   )
 })

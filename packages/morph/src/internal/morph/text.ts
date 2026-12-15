@@ -59,16 +59,17 @@ export const mixedBox = (present: ReadonlyArray<Held>) => {
 /**
  * `t` laid in `box`: its lines stretched across the box's width (each in proportion to its own), its size filling the
  * box's height (its line height kept as a share of its size), moved onto it, all as Scene measures a text's box. A
- * text of no lines is given an empty one, so it has a box to be laid in.
+ * text of no lines is given an empty one, so it has a box to be laid in. Scene measures a text across by its widths
+ * and anchor alone and down from its first baseline in proportion to its size, so its box at size 1 gives its box at
+ * any: one measure lays it.
  */
 export const laidIn = (t: Scene.Text, box: Scene.Box): Scene.Text => {
   const lines = t.lines.length === 0 ? [""] : t.lines
   const wide = widest(t)
   const widths = wide > 0 ? Array.map(t.widths, (w) => (w / wide) * box.width) : Array.map(lines, () => box.width)
-  const unit = boxOf({ ...t, lines, widths, font: { ...t.font, size: 1 } }).height
-  const font = unit > 0 ? { ...t.font, size: box.height / unit } : t.font
-  const at = boxOf({ ...t, lines, widths, font })
-  return { ...t, lines, widths, font, x: t.x + box.x - at.x, y: t.y + box.y - at.y }
+  const unit = boxOf({ ...t, lines, widths, font: { ...t.font, size: 1 } })
+  const font = unit.height > 0 ? { ...t.font, size: box.height / unit.height } : t.font
+  return { ...t, lines, widths, font, x: t.x + box.x - unit.x, y: box.y - (unit.y - t.y) * font.size }
 }
 
 /** A copy of a text drawn under another name: drawn, but not pressed, matched, read or followed as what it draws. */

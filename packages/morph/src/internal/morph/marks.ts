@@ -160,7 +160,10 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
   /* oxlint-enable effecttsgo/prefer-effect-array */
 }
 
-/** A mark with no size under 0: a box, a corner, an ellipse or an icon a curve shrinks past nothing stays nothing. */
+/**
+ * A mark with no size under 0: a box, a corner, an ellipse, an icon or a text (its lines' widths, its size and its line
+ * height) a curve shrinks past nothing stays nothing.
+ */
 export const floored = (m: Mark): Mark => {
   switch (m._tag) {
     case "Rect":
@@ -175,6 +178,16 @@ export const floored = (m: Mark): Mark => {
       return { ...m, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) }
     case "Icon":
       return { ...m, size: Math.max(0, m.size) }
+    case "Text":
+      return {
+        ...m,
+        widths: Array.map(m.widths, (w) => Math.max(0, w)),
+        font: {
+          ...m.font,
+          size: Math.max(0, m.font.size),
+          ...(m.font.lineHeight !== undefined && { lineHeight: Math.max(0, m.font.lineHeight) })
+        }
+      }
     default:
       return m
   }

@@ -172,9 +172,10 @@ export interface Kind {
 
 /**
  * The kinds of text a family draws, in the order the states draw them. The newest state's text, where no other state
- * draws one text with it, is said by the first copy another state draws instead of by a kind of its own: that copy's
- * words go over to the newest state's from where its presence was, so a fade begun over a fade takes up the copy the
- * fade before it drew instead of drawing one more.
+ * draws one text with it, is said by the first copy only other states draw instead of by a kind of its own: that
+ * copy's words go over to the newest state's from where its presence was, so a fade begun over a fade takes up the
+ * copy the fade before it drew instead of drawing one more. A text the newest state draws keeps its words, so near
+ * that state each text is drawn as it draws it.
  */
 export const planOf = (family: Family): ReadonlyArray<Kind> => {
   const kinds = kindsOf(family.marks)
@@ -187,7 +188,7 @@ export const planOf = (family: Family): ReadonlyArray<Kind> => {
   const carrier = !alone || words?._tag !== "Text" ? undefined : Option.getOrUndefined(
     Array.findFirstIndex(
       kinds,
-      (k, j) => j !== newest && Array.some(k, ([m, , i]) => i !== last && family.carried.has(m))
+      (k, j) => j !== newest && Array.every(k, ([, , i]) => i !== last) && Array.some(k, ([m]) => family.carried.has(m))
     )
   )
   return Array.flatMap(kinds, (k, j): ReadonlyArray<Kind> =>

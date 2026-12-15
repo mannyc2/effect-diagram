@@ -28,7 +28,7 @@ import {
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
 import { seenMove, unseen } from "./seen.ts"
-import { predict } from "./solve.ts"
+import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
 
@@ -212,8 +212,9 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   }
 }
 
-/** A vary's render at its newest numbers, once it has landed. */
-const varyLanded = <A>(v: VaryMemory<A>): Scene.Scene | undefined => (v.sceneParams === v.params ? v.scene : undefined)
+/** A vary's render at its newest numbers, once it has landed: drawn at numbers no solve tells from them. */
+const varyLanded = <A>(v: VaryMemory<A>): Scene.Scene | undefined =>
+  v.sceneParams !== undefined && sameNumbers(v, v.sceneParams, v.params) ? v.scene : undefined
 
 /**
  * The render of the state a drop on a continuous match lands on, once it has landed: a vary's at its newest numbers, a

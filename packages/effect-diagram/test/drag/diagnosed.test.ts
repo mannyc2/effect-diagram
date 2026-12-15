@@ -266,4 +266,30 @@ describe("SNAP_TIMING: two stops drawn at one point settle alike however their r
         held: yield* settledThenMoved(true, drawnAt150, 30)
       }).toEqual({ asAsked: ["value=250", "value=250"], held: ["value=150", "value=250"] })
     }))
+
+  /**
+   * 250 guessed 3 px short of 150, at 147, and drawn 3 px past it, at 153: never at 150's place, so whichever of the
+   * two is shown holds the other off within the 8 px stickiness.
+   *
+   * - As asked, both renders land by the first sample. At 100 the stops are 50 and 53 px off, past gapOut, and whenFar
+   *   shows the start; at 110 they are 40 and 43, inside gapIn, and the nearer, 150, is shown, then held to 150.
+   * - Held, 250 is at its guess on the way. At 100 it is 47 px off, inside gapOut, and the start, 3 px farther, holds;
+   *   at 110 it is 37, 23 px nearer than the start, and is shown, then held to 150 (3 px off, where 150 is 0), where
+   *   its render lands 3 px off as well.
+   *
+   * The tour goes 80 px down. At y 100 the stops are 50 and 50.09 px off, past gapOut: whenFar shows the start. Back at
+   * y 90 they are 40 and 40.11, inside gapIn. closest holds the one shown, and while far that is the start, 107.70 px
+   * off at y 90: it picks afresh, the nearer, 150, in both arrivals, as law 6 asks.
+   *
+   * Held, the drag settled on 250: `pick` read `winners`, which `evalClosest` commits under whenFar's far as well,
+   * where the start is shown and closest's pick is not, so 250 held through the tour.
+   */
+  it.effect("a tour past gapOut, where whenFar shows the start, ends closest's hold: both arrivals settle on the nearer stop", () =>
+    Effect.gen(function*() {
+      const besideIt = { guess: 147, drawn: 153 }
+      expect([yield* settledOn(false, besideIt, 80), yield* settledOn(true, besideIt, 80)]).toEqual([
+        "value=150",
+        "value=150"
+      ])
+    }))
 })

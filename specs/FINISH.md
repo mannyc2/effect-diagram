@@ -556,6 +556,22 @@ _In progress, led from gpu since 2026-12-14._
 
       Both are m2-diagnose's phase 8. A zone's reach isn't carried across a rebase (`rebase.ts:91`); that is
       m2-drag's round 7.
+  - `v2/m2-ui`'s round 6 (94892c2e):
+    - **A touch's press waits in the gesture mount until it is known** (decided):
+      - a touch scroll gives the board nothing, and a pinch gives it only the pinches, so neither blinks the
+        selection;
+      - a tap selects at its release;
+      - a touch drag gives the press, at its own point and time, at its first move.
+
+      `TestBoard`'s hands gain fingers.
+    - **Switching a held line's ends goes straight from one hold to the other,** on a board and on a stage, never
+      `Idle` between.
+    - **A wheel or a pinch moves the hover with the board,** in the state that shows the camera: `publish` moves the
+      camera under the state's lock.
+    - **Open, m2-ui's round 7:**
+      - a touchscreen pinch hovers the part under its midpoint;
+      - a zoom key, the page's camera or a page scroll leaves the hover stale;
+      - a mouse's press joined by a finger reads as a pinch.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -672,6 +688,9 @@ _In progress, led from gpu since 2026-12-14._
   - **The keys reach every move a pointer can make** (WCAG 2.1.1). A move with no place gets one the keys reach. If a
     move can't have a place, the pointer can't make it either. `keyboardDragLaw` runs in the gate on every type that
     has moves. This is m2-diagnose's phase 8.
+  - **The hover follows the mouse.** The board remembers a mouse's or a pen's last point. Every camera change (a wheel,
+    a pinch, a zoom key, the page's camera) and a page scroll re-hover there. A touch never hovers. A pinch is two
+    fingers: a finger that lands while a mouse or a pen holds a press is ignored. This is m2-ui's round 7.
   - **A vary doesn't jump at a fold** (FOLD_JUMPS). When a move ends the minimum of its miss that the solve is in, the
     engine paces the solve toward the other, against what the pointer explains. The laws are not loosened.
   - **A touch's press waits until it is known.** The view sends it at the touch's release, or at a move the page

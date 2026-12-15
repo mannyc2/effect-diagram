@@ -12,6 +12,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
 import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown, type VaryMemory } from "./memory.ts"
+import { paceTo, sameNumbers, showNumbers } from "./solve.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -97,10 +98,27 @@ export const glideHeld = <M, A>(m: Memory<M, A>, d: number, from: Point = heldAt
   v.drawn = off === undefined && at === to ? undefined : at
 }
 
-/** Whether the held part of the vary shown is still on its way to where it goes (`glideHeld`). */
+/**
+ * Whether the held part of the vary shown is still on its way to where it goes (`glideHeld`), or the numbers it shows
+ * to those its solve is in (`restVary`).
+ */
 export const heldGlides = <M, A>(m: Memory<M, A>): boolean => {
+  const a = m.shown.active
+  if (a._tag === "Vary" && a.vary.aim !== undefined) return true
   const v = heldVary(m)
   return v?.drawn !== undefined && hyp(v.drawn, missedAt(m, v) ?? heldAt(m)) > 0
+}
+
+/**
+ * The vary shown goes on toward the numbers its solve is in (`VaryMemory.aim`) as far as the pointer's rest pays, as a
+ * landing's fade does: stopped past a fold, the pointer does not leave it showing numbers its solve has left.
+ */
+const restVary = <M, A>(m: Memory<M, A>, paid: number): void => {
+  const a = m.shown.active
+  const aim = a._tag === "Vary" ? a.vary.aim : undefined
+  if (a._tag !== "Vary" || aim === undefined) return
+  const q = paceTo(m, a.vary, aim, paid)
+  showNumbers(a.vary, q, sameNumbers(a.vary, q, aim) ? undefined : aim, heldAt(m))
 }
 
 /**
@@ -114,6 +132,7 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
   m.t = t
   const paid = m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
   glide(m, paid)
+  restVary(m, paid)
   glideHeld(m, paid)
 }
 
@@ -196,6 +215,8 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   const paid = tremor
     ? m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
     : m.kernel.admission(hyp(p, m.pointer), admit)
+  // What the rest pays the numbers a vary shows, beyond what the move explains: its time, under tremor.
+  for (const v of m.varies.values()) v.rest = tremor ? paid : 0
   if (!tremor) {
     m.anchor = p
     if (m.hold !== undefined) m.hold.free = true

@@ -2,7 +2,8 @@
  * Drop zones in the engine (`Drag.dropTarget`), each answer worked by hand off the marks drawn: what a zone covers, how
  * far past it the zone reaches, and how zones one inside another, or a zone and a state drawn inside it, hold the
  * pointer. Each was `it.fails` till its fix landed. LANE_ZONE and NESTED_HOLDS, found making the catalog's `into` a
- * drop zone, are in `./diagnosed.test.ts`; the catalog's own walks are in `../catalog/zones.test.ts`.
+ * drop zone, are in `./diagnosed.test.ts`; the catalog's own walks are in `../catalog/zones.test.ts`. REBASED_REACH, a
+ * zone's reach across a rebase, is open, in `./diagnosed-places.test.ts`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"

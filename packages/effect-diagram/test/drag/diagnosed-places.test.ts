@@ -12,14 +12,33 @@
  *   state refused as it lands, as one whose render fails, and as one the drag would go on from is (`./refuse.test.ts`):
  *   a state's `if (g.target === undefined) return refuse(m, leaf)`, a zone's `if (g.reach === undefined) return
  *   refuse(m, leaf)` after `landZone`. The keys skip a refused state: neither the pointer nor the keys make the move.
+ * - REBASED_REACH (no law sees it): a zone shown by its reach, as the catalog's `into` is past its container's box,
+ *   under an edit from elsewhere. A rebase keeps each state it keeps where the drag last saw it: a state's target, a
+ *   zone's box (`rebase.ts:91`), but not a zone's reach. Off its box, the zone is nowhere till its render lands, and
+ *   then owes the admission, as a state first drawn does. m2-drag's. Suggested, in the zone's branch at
+ *   `rebase.ts:91`, beside `g.effBox = was.effBox ?? g.effBox`: `g.reach = was.reach ?? g.reach`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import type * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import { keyOf, KNOB, knobAt, moveTo, pressAt, sceneAt, slider, stops, TAG, type Tagged, taggedAt } from "./slider.ts"
+import {
+  along,
+  keyOf,
+  KNOB,
+  knobAt,
+  moveTo,
+  pressAt,
+  sceneAt,
+  slider,
+  stops,
+  TAG,
+  type Tagged,
+  taggedAt
+} from "./slider.ts"
 
 describe("PLACELESS: a state whose render draws no held part is refused, as one whose render fails", () => {
   /** A scene with every mark drawn under another part, `other`: no knob, so no place for the move it draws. */
@@ -77,6 +96,57 @@ describe("PLACELESS: a state whose render draws no held part is refused, as one 
         expect({ matchId: p.matchId, drop: yield* s.drop }).toEqual({
           matchId: "value=250",
           drop: Option.some({ value: 250, tag: 160 })
+        })
+      })
+  )
+})
+
+describe("REBASED_REACH: a rebase keeps a zone's reach, as it keeps a state's target", () => {
+  /**
+   * On the slider with a tag (`./slider.ts`), the knob's move to 150 is a zone over the tag at 100 (its box 95 to 105
+   * by 15 to 25), the other move a state at 200. Pressed at 50 and carried along the track to 160, 20 px a sample and
+   * 10 the last: the zone's render lands at the press, its reach (150, 50) owing the 64 px admission, which the 110 px
+   * the pointer travels pays. At 160 the zone shows by its reach, 10 px off; 200 is 40 px off. An edit moves the tag to
+   * 120, and the rebase keeps both moves, their renders held back. Kept as the drag last saw it, the zone is 10 px off
+   * still and keeps the pointer. Its render lands owing nothing, as a kept state's does (its target kept), so it still
+   * shows, and a drop lands it. Today the rebase keeps a zone's box, not its reach: off its box the zone is nowhere at
+   * once, so 200 shows; and its render lands owing the admission, 74 px against 200's 40. Suggested, in the zone's
+   * branch at `rebase.ts:91`, beside `g.effBox = was.effBox ?? g.effBox`: `g.reach = was.reach ?? g.reach`.
+   */
+  it.effect.fails(
+    "a zone shown by its reach keeps the pointer across an edit, and owes no new admission (REBASED_REACH: m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        let held = false
+        const gate = yield* Deferred.make<void>()
+        const target = Drag.target<Tagged>({
+          render: (
+            state
+          ) => (held ? Effect.as(Deferred.await(gate), taggedAt(state)) : Effect.succeed(taggedAt(state))),
+          specAt: (state) =>
+            Drag.closest([
+              Drag.dropTarget<Tagged>(TAG, { ...state, value: 150 }, { in: "start" }),
+              Drag.state<Tagged>({ ...state, value: 200 }, { guess: knobAt(200) })
+            ]),
+          keyOf
+        })
+        const start: Tagged = { value: 50, tag: 100 }
+        const pointer = Drag.sample(knobAt(50), 0, 0)
+        const s = yield* Drag.start(target, { state: start, scene: taggedAt(start), part: KNOB, pointer })
+        yield* along(s, [70, 90, 110, 130, 150, 160], 1)
+        const read = (p: Drag.Preview<Tagged>) => [p.epoch, p.matchId]
+        const before = read(yield* s.latest)
+        held = true
+        const edited: Tagged = { value: 50, tag: 120 }
+        yield* s.rebase(edited, taggedAt(edited), { decide: () => ({ _tag: "Rebase", keep: [0, 1] }) })
+        const rebased = read(yield* s.latest)
+        yield* Deferred.succeed(gate, undefined)
+        yield* s.awaitSettled
+        expect({ before, rebased, landed: read(yield* s.latest), drop: yield* s.drop }).toEqual({
+          before: [0, "value=150"],
+          rebased: [1, "value=150"],
+          landed: [1, "value=150"],
+          drop: Option.some({ value: 150, tag: 100 })
         })
       })
   )

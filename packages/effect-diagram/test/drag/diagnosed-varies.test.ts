@@ -111,6 +111,34 @@ describe("REST_CYCLE: a vary at rest asks for no render, however its render roun
    */
   it.effect("ten samples at rest ask for no render, the knob drawn to tenths (REST_CYCLE: m2-drag, M2)", () =>
     Effect.map(askedAtRest, (asked) => expect(asked).toEqual([])))
+
+  /** The values the slider's continuous drag asks renders of, the pointer moving a px a sample from 55.04 to 60.04. */
+  const askedMoving = Effect.gen(function*() {
+    const asked: Array<number> = []
+    const target = slider({
+      spec: (state) => continuous(state),
+      render: (state) =>
+        Effect.sync(() => {
+          asked.push(state.value)
+          return sceneAt(tenths(state.value))
+        })
+    })
+    const s = yield* Drag.start(target, pressAt(50))
+    for (let k = 0; k <= 5; k++) yield* moveTo(s, 55.04 + k, 50, k + 1)
+    return Array.map(asked, (value) => Number.round(value, 2))
+  })
+
+  /**
+   * Pressed on the knob at 50 and moved to 55.04, then a px a sample to 60.04, each landing before the next. The start's
+   * numbers, 50, are asked first, to calibrate the guess (drawn at 50.0: no correction). Drawn to tenths, each landing
+   * corrects the guess by its rounding (land.ts `calibrate`), and the next solve answers it: 55.04 drawn at 55.0
+   * (-0.04), so 56.04 solves 56.08, drawn at 56.1 (+0.02); 57.04 solves 57.02 (-0.02), 58.04 solves 58.06 (+0.04),
+   * 59.04 solves 59 (0), 60.04 solves 60.04: asked 50, 55.04, 56.08, 57.02, 58.06, 59, 60.04, the knob drawn against
+   * the pointer by the rounding of the render before. A landing's correction smaller than its render's rounding is
+   * none: each solve answers the pointer, 55.04, 56.04, 57.04, 58.04, 59.04, 60.04 (REST_CYCLE in motion: m2-drag, M2).
+   */
+  it.effect("moving a px a sample, the values asked are the pointer's, the knob drawn to tenths (REST_CYCLE: m2-drag)", () =>
+    Effect.map(askedMoving, (asked) => expect(asked).toEqual([50, 55.04, 56.04, 57.04, 58.04, 59.04, 60.04])))
 })
 
 describe("FOLD_JUMPS at a switch: a vary a switch shows starts from the numbers nearest the pointer", () => {

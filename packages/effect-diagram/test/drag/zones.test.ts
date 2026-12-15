@@ -1,8 +1,8 @@
 /**
- * Drop zones in the engine (`Drag.dropTarget`), each answer worked by hand off the marks drawn: what a zone covers, and
- * how zones one inside another hold the pointer. Each is `it.fails` till the fix it waits on lands. LANE_ZONE and
- * NESTED_HOLDS, found making the catalog's `into` a drop zone, are in `./diagnosed.test.ts`; the catalog's own walks
- * are in `../catalog/zones.test.ts`.
+ * Drop zones in the engine (`Drag.dropTarget`), each answer worked by hand off the marks drawn: what a zone covers, how
+ * far past it the zone reaches, and how zones one inside another hold the pointer. Each is `it.fails` till the fix it
+ * waits on lands. LANE_ZONE and NESTED_HOLDS, found making the catalog's `into` a drop zone, are in
+ * `./diagnosed.test.ts`; the catalog's own walks are in `../catalog/zones.test.ts`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -10,6 +10,7 @@ import * as Drag from "effect-diagram/Drag"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Cynefin, type Model_ as CynefinModel } from "effect-diagram/types/cynefin"
+import { Flowchart, type Model_ as FlowchartModel } from "effect-diagram/types/flowchart"
 import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -74,6 +75,66 @@ describe("a zone over a part drawn with no main mark: a Cynefin domain, by its r
       const path = stepsTo({ x: 176, y: 203 }, { x: 496, y: 443 }, 6)
       expect(yield* shownAlong(Diagram.dragTarget(Cynefin), model, scene, "items/probe", spec, path)).toEqual([
         ["", "", into.key, into.key, into.key, into.key],
+        into.key
+      ])
+    }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+describe("a zone also takes the pointer where its move draws the part, as a state there does", () => {
+  /** `../interaction/keyboard.test.ts`'s first flowchart: a in g1, b in g2, c alone, no lines. */
+  const grouped: FlowchartModel = {
+    nodes: [{ id: "a", label: "Write", group: "g1" }, { id: "b", label: "Check", group: "g2" }, {
+      id: "c",
+      label: "Draw"
+    }],
+    edges: [],
+    groups: [{ id: "g1", label: "One" }, { id: "g2", label: "Two" }]
+  }
+  /**
+   * Drawn at its own size, c is centred on (61.5, 36) and g2's frame, with its words, runs from (16, 200) to (107, 296).
+   * The move into g2 draws c at (61.5, 198) (`Drag.targetOf`, where the keys carry a pointer), 2 px above g2's frame.
+   * c is pressed at its middle; its drag is the start, guessed there, and a zone over g2 in the start's drawing.
+   * Carried to (61.5, 198) in six steps of 27 px, it is never over g2's frame: 63 and 90 are nearer the start (27 and 54
+   * px) than where the move draws c (135 and 108); at 117 the two are 81 px off, and the start holds within the
+   * stickiness; from 144 the move is 54, 27 and 0 px off, the start 108 and more: the move into g2 shows, and a drop
+   * there lands it. A zone that takes the pointer over its box alone never shows: the drop puts c back.
+   */
+  it.effect.fails("carried to where the move into g2 draws c, 2 px above g2's frame, the move shows (match.ts; M2)", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.drawTotal(Flowchart, grouped)
+      const into = moveOf(Flowchart, grouped, scene, ["nodes", "c"], "into:group:groups/g2")
+      const spec = Drag.closest([
+        Drag.fixed<FlowchartModel, Diagram.Choice>(STAY, { guess: { x: 61.5, y: 36 } }),
+        Drag.dropTarget<FlowchartModel, Diagram.Choice>("groups/g2", into, { in: "start" })
+      ])
+      const path = stepsTo({ x: 61.5, y: 36 }, { x: 61.5, y: 198 }, 6)
+      expect(yield* shownAlong(Diagram.dragTarget(Flowchart), grouped, scene, "nodes/c", spec, path)).toEqual([
+        ["", "", "", into.key, into.key, into.key],
+        into.key
+      ])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  /**
+   * The sequence guide's example, drawn at its own size: POST /orders (Web app to API) is in no block, pressed at its
+   * arrow's middle, (129.95, 179), by its body, so the pointer is the held point; alt1's frame, with its words, runs from
+   * (176.5, 193) to (405.5, 372). The move into alt1 draws the message as alt1's first step, its middle at (129.95, 217),
+   * left of the frame. Its drag: the start, guessed there, and a zone over alt1 in the start's drawing. Carried to
+   * (129.95, 217) in six steps of 6.33 px, it is never over alt1's frame: 185.33 and 191.67 are nearer the start (6.33
+   * and 12.67 px) than the move (31.67 and 25.33); at 198 the two are 19 px off, and the start holds; from 204.33 the
+   * move is 12.67, 6.33 and 0 px off, the start 25.33 and more: the move into alt1 shows, and a drop lands it.
+   */
+  it.effect.fails("carried to where the move into alt1 draws POST /orders, left of alt1's frame, the move shows (M2)", () =>
+    Effect.gen(function*() {
+      const model: SequenceModel = Sequence.guide.example
+      const { scene } = yield* Diagram.drawTotal(Sequence, model)
+      const into = moveOf(Sequence, model, scene, ["steps", "web->api"], "into:in:steps/alt1")
+      const spec = Drag.closest([
+        Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: { x: 129.95, y: 179 } }),
+        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/alt1", into, { in: "start" })
+      ])
+      const path = stepsTo({ x: 129.95, y: 179 }, { x: 129.95, y: 217 }, 6)
+      expect(yield* shownAlong(Diagram.dragTarget(Sequence), model, scene, "steps/web->api", spec, path)).toEqual([
+        ["", "", "", into.key, into.key, into.key],
         into.key
       ])
     }).pipe(Effect.provide(Testing.fixedText())))

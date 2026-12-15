@@ -12,6 +12,7 @@ import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -403,20 +404,32 @@ export const handle = <M, E>(live: Live<M, E>, input: Message) =>
   })
 
 /**
+ * The board's own handling of a message (`handle`), a defect in it ending that message alone, as a stage's does: the
+ * page's code it runs may throw (a type's or a page's drags, asked for a press's). Logged with its cause, since no
+ * caller waits on an input; the board goes on with the next. An interrupt is the board's scope closing, and goes on.
+ */
+const alone = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
+  Effect.catchCauseIf(
+    handle(live, message),
+    Cause.hasDies,
+    (cause) => Effect.logError("A board's input died as it was handled: the board goes on with the next", cause)
+  )
+
+/**
  * One message, in order: an input steps every tool (`Options.tools`) with it, in the order given, then the board
- * handles it (`handle`); a rebase is the board's alone. A tool that throws fails that input alone, as a stage's does:
+ * handles it (`alone`); a rebase is the board's alone. A tool that throws fails that input alone, as a stage's does:
  * the board leaves the input unhandled, the tools as they stood, and goes on with the next. No caller waits on an
  * input (`Board.input` answers once it is offered), so the defect is logged with its cause.
  */
 export const stepped = <M, E>(live: Live<M, E>, message: Message): Effect.Effect<void> =>
   message._tag === "Rebase"
-    ? handle(live, message)
+    ? alone(live, message)
     : Effect.matchCauseEffect(Effect.sync(() => Array.map(live.tools, (t) => t.step(message))), {
       onFailure: (cause) => Effect.logError("A board's tool threw: its input is left unhandled", cause),
       onSuccess: (tools) =>
         Effect.suspend(() => {
           live.tools = tools
-          return handle(live, message)
+          return alone(live, message)
         })
     })
 

@@ -11,8 +11,9 @@
  * - `bindingHoldsLaw`: after any edit a board lands, every binding holds, the reactions landed in the edit's own
  *   commit and undo step; `keyBetweenOrderedLaw`: a key made between two others sorts between them.
  * - `acceptEffectServicesLaw`: an `accept` that needs a service and waits refuses a change cleanly, holding no lock
- *   while it waits; `unifiedCameraLaw`: a zoom keeps the scene point under its anchor and moves as its options say,
- *   pinned marks stay put on screen, and a stage's camera and a board's agree.
+ *   while it waits, and a hand's drop it holds shows in hand till it answers; `unifiedCameraLaw`: a zoom keeps the
+ *   scene point under its anchor and moves as its options say, pinned marks stay put on screen, and a stage's camera
+ *   and a board's agree.
  * - `announceRateLaw`: an announcer says at most one thing a key every 250 ms, the latest of a burst said when its
  *   window ends; `keyboardDragLaw`: a part carried by the keys goes where a pointer could carry it and lands what a
  *   pointer's drop there lands; `offeredMovesApplyLaw`: every move `Diagram.moves` offers, the keyboard's and an

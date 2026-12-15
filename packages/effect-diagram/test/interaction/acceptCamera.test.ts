@@ -1,11 +1,12 @@
 /**
  * Suite 4 of the interaction laws (`InteractionLaws`, spec 04 §4.2): an `accept` that needs a service and waits refuses
- * cleanly and holds no lock while it waits (`acceptEffectServicesLaw`), passing on the board for a kanban and a
- * flowchart, and rejecting `v2/p4-board`'s commit (one lock every change took as it asked `accept`) and a board that
- * lands what the page refuses; and a camera's zoom is anchored, stepped and bounded as its options say, its pinned
- * marks staying put on screen (`unifiedCameraLaw`), passing on a stage, and on a board and a stage given the same
- * options, their cameras agreeing, and rejecting a zoom about the view's origin, a stage that drops the options it is
- * given, a view that takes its camera into its pinned marks too, and two stages that show no point alike.
+ * cleanly and holds no lock while it waits, a hand's drop it holds shown in hand till it answers
+ * (`acceptEffectServicesLaw`), passing on the board for a kanban and a flowchart, and rejecting `v2/p4-board`'s commit
+ * (one lock every change took as it asked `accept`) and a board that lands what the page refuses; and a camera's zoom
+ * is anchored, stepped and bounded as its options say, its pinned marks staying put on screen (`unifiedCameraLaw`),
+ * passing on a stage, and on a board and a stage given the same options, their cameras agreeing, and rejecting a zoom
+ * about the view's origin, a stage that drops the options it is given, a view that takes its camera into its pinned
+ * marks too, and two stages that show no point alike.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"

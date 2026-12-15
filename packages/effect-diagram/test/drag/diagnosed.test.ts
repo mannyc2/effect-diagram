@@ -36,8 +36,9 @@
  *   a drop landed on that state and the part jumped back. Fixed by m2-drag: the part is drawn where the numbers shown
  *   put it (the arm's knob at its hand, (578.95, 300)), going there as far as the pointer pays, as a landed target
  *   glides, so a solve that moves it far does not jump it; the scene a landing fades in over follows it there.
- * - FRESH_NUMBERS (law 6, `order`, which hangs on it): a `VarySolver` that answers the numbers a vary has in a new
- *   array, as one written with `Array.map` does, asks for a render at every sample, at rest too. m2-drag's.
+ * - FRESH_NUMBERS (law 6, `order`, which hung on it): a `VarySolver` that answers the numbers a vary has in a new
+ *   array, as one written with `Array.map` does, asked for a render at every sample, at rest too. Fixed by m2-drag: a
+ *   solve's numbers are new where they put the grabbed point a ten-thousandth of a px from the vary's (`sameNumbers`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -554,10 +555,11 @@ describe("FRESH_NUMBERS: a solve that finds the numbers a vary has asks for no r
    * is under a millionth of a px, so Levenberg-Marquardt's loop never runs and it answers the array it was given. No
    * render is asked for at rest (drag-semantics §7: a sample where the last one was finds the numbers it already has
    * and asks for no render). The same numbers in a new array asked for one at every sample, ten of ten: match.ts
-   * evalVary reads a solve's numbers as new by reference (`q !== v.params`), where view.ts reads a render's by
+   * evalVary read a solve's numbers as new by reference (`q !== v.params`), where view.ts reads a render's by
    * `sameNumbers`, to a ten-thousandth of a px. A `VarySolver` is swappable (PAT-20), and nothing asks it to answer the
-   * array it was given. Law 6 (`order`) hangs on it rather than failing: at a stop it lets a held render land and moves
-   * to the same point again while one is held, and each move asks for another.
+   * array it was given. Law 6 (`order`) hung on it rather than failing: at a stop it lets a held render land and moves
+   * to the same point again while one is held, and each move asked for another. Read by `sameNumbers` too, neither
+   * asks for one.
    */
   it.effect(
     "ten samples at rest ask for no render, the solver's numbers the vary's in the array it was given or in a new one (match.ts evalVary; m2-drag, M2)",

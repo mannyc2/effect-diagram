@@ -238,8 +238,11 @@ interface Known {
 }
 
 // `follow` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off it holds here again. Its second
-// round (36847ac6) fixed `still` (a between's first sample made its match), and brought `blend` on the middle start;
-// its fix for `rebase` on a blend (844d6e8b) does not reach this between, blended by its join.
+// round (36847ac6) fixed `still` (a between's first sample made its match), and brought `blend` on the middle start.
+// Its fix for `rebase` on a blend (844d6e8b) keeps the scene on screen while the blend is not whole; this one is whole
+// at once. Its ends are `fixed` choices with no guess, so the rebase matches it before the other end is placed: the
+// blend is all the edit's state. Not the join's doing: the plain hand, mixed with no join, does the same; nor the
+// fade's: cut down to the slider, with `fadeIn` off, the knob is still drawn at the edit's stop first (m2-diagnose).
 const KNOWN: ReadonlyArray<Known> = [
   {
     law: "follow",
@@ -257,8 +260,10 @@ const KNOWN: ReadonlyArray<Known> = [
   {
     law: "rebase",
     on: [0, 90],
-    bug: "after a rebase, the between blended by its join leaves the grab 282.84 px from the pointer at zoom 2, the " +
-      "chord between its ends; m2-drag's fix for a blend (844d6e8b) does not reach it (undiagnosed; m2-drag, M2)"
+    bug: "a between with no guesses, rebased, is matched before its other end is placed: all the edit's state, it " +
+      "is whole, so the kept scene goes, and the tip is drawn at the edit's end, the chord (282.84 px at zoom 2) from " +
+      "the pointer, easing back over admitMs (rebase.ts matchedHere, view.ts sceneOf; drag/diagnosed.test.ts " +
+      "REBASED_BLEND; m2-drag, M2)"
   }
 ]
 

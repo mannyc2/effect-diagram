@@ -3,7 +3,7 @@
  * The board under the events Chrome fires, where they leave it wrong: each found by recording Chrome 151's events for a
  * gesture over a Kanban board and the inputs the board got (m2's `ui-events.md`), cut down here to the smallest case
  * that shows it, its answer worked by hand from the recording and the board's rules. Each is `it.fails` till its fix
- * lands, naming the bug, where it lives and its owner.
+ * lands, naming the bug, where it lives and its owner; each fixed names its fix.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -39,10 +39,11 @@ describe("the board under the events Chrome fires", () => {
    * the mouse's next moves carry it with no button held (each a `Move` from the pointer that holds it), its next click
    * dropping it there. Expected: a view's end ends the drag its pointer holds, as the pointer's cancel would: the board
    * idle again at the version it began at. A view mounted again over it then carries nothing: the mouse's move with no
-   * button held, 20 px on from where the drag was let go, is a hover, and the board stays at that version.
+   * button held, 20 px on from where the drag was let go, is a hover, and the board stays at that version. Fixed: the
+   * view keeps the pointers it pressed on the board, and its end cancels each it left there (`pressed.ts`).
    */
-  it.effect.fails(
-    "a view unmounted mid-drag leaves its board holding nothing: idle, at the version it began at, and a view mounted again carries nothing (UNMOUNT_HELD: the view's end sends the board nothing, gestures.ts or component.ts; m2-ui, M2)",
+  it.effect(
+    "a view unmounted mid-drag leaves its board holding nothing: idle, at the version it began at, and a view mounted again carries nothing (UNMOUNT_HELD)",
     () =>
       run(Effect.gen(function*() {
         const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640 })

@@ -1,8 +1,8 @@
 /**
  * The board's view's update, a slice per message, and the Commands it runs: each input goes to the board through its
- * adapter (`ViewAdapter.dispatch`, `resize`) in order, and a chord runs the plugin's that takes it. It reads only the
- * Model, the props, the message and the board as seen (`$.reads.board`): what the board says arrives as `Said`, from
- * what the view hears (`Heard`).
+ * adapter (`ViewAdapter.dispatch`, `resize`) in order, the pointers it presses kept for the view's end to let go of
+ * (`pressed.ts`), and a chord runs the plugin's that takes it. It reads only the Model, the props, the message and the
+ * board as seen (`$.reads.board`): what the board says arrives as `Said`, from what the view hears (`Heard`).
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Array from "effect/Array"
@@ -15,6 +15,7 @@ import { PICKED } from "../../internal/board/words.ts"
 import { memo } from "../memo.ts"
 import { BoardViewDef, type Placed } from "./definition.ts"
 import { BoardViewMessage, CHORD_RUN, KEY_ARGS, PINCH_ARGS, POINTER, RESIZE_ARGS, WHEEL_ARGS } from "./messages.ts"
+import { Pressed } from "./pressed.ts"
 import type { Viewed } from "./seen.ts"
 
 const commandsFor = (adapter: Viewed) => ({
@@ -24,7 +25,12 @@ const commandsFor = (adapter: Viewed) => ({
     ({ phase, x, y, pointer, seq }) =>
       Effect.gen(function*() {
         const sample = Drag.sample({ x, y }, seq, yield* Clock.currentTimeMillis)
+        // The view's own pressed pointers (`pressed.ts`): a press told before the board takes it, the rest after.
+        const pressed = yield* Effect.serviceOption(Pressed)
+        const sent = () => Option.isSome(pressed) && pressed.value.sent(phase, pointer, seq, adapter)
+        if (phase === "Down") sent()
         yield* adapter.dispatch({ _tag: phase, sample, pointer })
+        if (phase !== "Down") sent()
         return Component.noop
       })
   ),

@@ -26,6 +26,9 @@
  *   group's transform and opacity by weight.
  * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out are never
  *   asked for once it lands. m2-drag's.
+ * - FACE_FOLLOW (law 4, `follow`, against law 5's glides; Parcel's FACE_FOLLOW): two stops under a px apart whose
+ *   renders differ more than the stops a px apart allow for that: the step between them fades in, as glides asks, and
+ *   `follow` reads the fade's first frame. The laws', m2-feel-laws'.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -573,6 +576,81 @@ describe("UNASKED: a vary's numbers solved while its first render is out are not
         const asAsked = yield* settled(false)
         const held = yield* settled(true)
         expect([asAsked, held]).toEqual([{ tag: 295, value: 300 }, { tag: 295, value: 300 }])
+      })
+  )
+})
+
+describe("FACE_FOLLOW: a step between stops under a px apart that differ more than the spread allows fades in", () => {
+  /**
+   * The slider at `value` with a lamp: a 10 × 10 box in no part, lit, dimmed to 0.4 at 100.51 and lit again from
+   * 100.51 ± 0.51, as Parcel's right pupil and glint dim as a face winks.
+   */
+  const lampAt = (value: number): Scene.Scene => {
+    const scene = sceneAt(value)
+    const opacity = 1 - 0.6 * Math.max(0, 1 - Math.abs(value - 100.51) / 0.51)
+    const lamp: Scene.Mark = {
+      _tag: "Rect",
+      id: "lamp",
+      role: "node",
+      x: 280,
+      y: 4,
+      width: 10,
+      height: 10,
+      paint: { opacity }
+    }
+    return { ...scene, marks: [...scene.marks, lamp] }
+  }
+  const stop = (value: number) => Drag.state<Slider>({ value }, { guess: knobAt(value) })
+  const join = (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({
+    value: Array.reduce(weighted, 0, (v, [s, w]) => v + w * s.value)
+  })
+  const lamp = slider({
+    spec: () => Drag.between([stop(100), stop(100.51), stop(110)], { join }),
+    render: (state) => Effect.succeed(lampAt(state.value))
+  })
+
+  /**
+   * Pressed on the knob at 100, out to 110 and back to 100 (by 5 px, 3.5 and 1.5, each landed), then 0.51 px on to
+   * 100.51: the settled preview's knob centre and lamp opacity, to thousandths.
+   */
+  const atNear = (start: Starter) =>
+    Effect.scoped(Effect.gen(function*() {
+      const s = yield* start(lamp, { ...pressAt(100), scene: lampAt(100) })
+      const moves = [[110, 1], [105, 2], [101.5, 3], [100, 4], [100.51, 5]] as const
+      yield* Effect.forEach(moves, ([x, seq]) => moveTo(s, x, 50, seq), { concurrency: 1, discard: true })
+      const p = yield* s.latest
+      const opacity = Array.findFirst(p.scene.marks, (m) => m.id === "lamp").pipe(
+        Option.flatMap((m) => Option.fromUndefinedOr(m.paint?.opacity))
+      )
+      return [Number.round((boxOf(p, KNOB)?.x ?? NaN) + 5, 3), Number.round(Option.getOrElse(opacity, () => NaN), 3)]
+    }))
+
+  /**
+   * The three stops' anchors are where they draw the knob, 100, 100.51 and 110. On the 300 × 100 track, 316.23 px
+   * across, the lamp's 0.6 is 189.74 px. What a mark moves per px between two stops a px apart or more (the law's
+   * `spread`, continuous.ts; the engine's `leverageOf`, view.ts, reads the same off the stops drawn) is at most 189.74
+   * over 100.51 to 110's 9.49 px, 19.99; 100 and 100.51 are under a px apart, and neither reads them (their 189.74 px
+   * over 0.51 would be 372.03). So the step on from 100 to 100.51 explains 2 × 19.99 × 0.51 + 0.5 = 20.89 px at most,
+   * and `blend`'s glides allows as much: 100.51's render, landing, dims the lamp by 189.74, and the engine fades it in
+   * (view.ts `landingFade`). The settled preview is the fade's first frame, 100's render: the knob at 100, 0.51 px
+   * from the pointer at 100.51's anchor, where `follow` allows half a px. Shown at once (the kernel's `fadeIn` off),
+   * the knob is under the pointer and the lamp dims 0.6 in the frame: 189.74 px where glides allows 20.89. One of the
+   * two laws gives way at stops under a px apart whatever an engine does, as Parcel's mouth shows between laughing
+   * and grinning, 0.51 px apart at its grab, the right glint dimmed 0.76 (419.31 px of 551.73) against a spread of
+   * 328.63 (FACE_FOLLOW).
+   */
+  it.effect("the engine fades the step to 100.51 in, its first frame 100's; shown at once, the lamp dims 0.6 in a frame", () =>
+    Effect.gen(function*() {
+      expect(yield* atNear(Drag.start)).toEqual([100, 1])
+      expect(yield* atNear(makeEngine({ ...defaultKernel, fadeIn: false }))).toEqual([100.51, 0.4])
+    }))
+
+  it.effect.fails(
+    "at 100.51's anchor, 0.51 px on from 100's, the settled preview draws the knob within half a px of the pointer, as follow asks: it draws 100's, its landing fading in as glides asks (follow and glides at stops under a px apart: the laws', m2-feel-laws, M2)",
+    () =>
+      Effect.gen(function*() {
+        const [knob] = yield* atNear(Drag.start)
+        expect(Math.abs((knob ?? NaN) - 100.51)).toBeLessThanOrEqual(0.5)
       })
   )
 })

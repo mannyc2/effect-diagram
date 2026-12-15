@@ -233,7 +233,10 @@ const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
   return out.length % 2 === 0 ? out : [press, ...out]
 }
 
-/** The path at 120 Hz, or at 60 Hz with every other point coalesced into the sample after it: matches and velocity. */
+/**
+ * The path at 120 Hz, or at 60 Hz with every other point coalesced into the sample after it: matches and velocity, and
+ * the match each preview showed, the first at the press.
+ */
 const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, sixty: boolean) =>
   session(ctx, { opened: true }, (run) =>
     Effect.gen(function*() {
@@ -247,14 +250,34 @@ const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, si
         const t = run.sample.t + HZ120
         yield* moveAt(run, p, t + HZ120, [{ at: merged, t }])
       }
-      return { ids: idsOf(run.seen.slice(from)), velocity: run.last.velocity }
+      const seen = run.seen.slice(from)
+      return { ids: idsOf(seen), matches: Array.map(seen, (s) => s.preview.matchId), velocity: run.last.velocity }
     }))
+
+/**
+ * The path cut where its 120 Hz samples first change the match at a step under `stickinessPx`, `matches` theirs from
+ * the press on, and sent back a step: up to the point before the change, the point it changed at, and back at the point
+ * before. At 60 Hz the point it changed at is coalesced into the frame that ends back a step (the point before
+ * repeated where it would be coalesced itself), so that frame shows the state its coalesced point alone crossed into,
+ * held there by the stickiness (`small`), as the 120 Hz samples show it. None where no step changes the match so.
+ */
+const backOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, matches: ReadonlyArray<string>) => {
+  const points = [pressAt(ctx), ...path]
+  for (let k = 0; k < path.length; k++) {
+    const [back, at, to] = [points[k], points[k + 1], matches[k + 1]]
+    if (back === undefined || at === undefined || to === undefined || to === matches[k]) continue
+    if (hyp(back, at) >= ctx.feel.stickinessPx) continue
+    return Option.some({ to, path: [...path.slice(0, k), ...(k % 2 === 0 ? [] : [back]), at, back] })
+  }
+  return Option.none()
+}
 
 const speed = (v: Point): number => Math.hypot(v.x, v.y)
 
 /**
  * `rateInvariance`: one path sent at 120 Hz and at 60 Hz with every other point coalesced gives the same deduplicated
- * matches and a release velocity within 5%.
+ * matches and a release velocity within 5%; and sent back a step where its match first changes (`backOf`), so a
+ * coalesced point alone crosses into a state, the same deduplicated matches.
  */
 export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
@@ -273,6 +296,16 @@ export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
         at120: fast.velocity,
         at60: slow.velocity
       })
+    )
+    ctx.tally.checked += 1
+    const back = backOf(ctx, path, fast.matches)
+    if (Option.isNone(back)) return
+    const [there, coalesced] = [yield* atRate(ctx, back.value.path, false), yield* atRate(ctx, back.value.path, true)]
+    const to = back.value.to === "" ? "the start" : back.value.to
+    yield* check(
+      sameIds(there.ids, coalesced.ids),
+      `a path crossing into ${to} at a coalesced point alone, and back, matches differently at 120 Hz and at 60 Hz`,
+      () => ({ at120: there.ids, at60: coalesced.ids })
     )
     ctx.tally.checked += 1
   })

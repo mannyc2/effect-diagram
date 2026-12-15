@@ -16,7 +16,8 @@
  * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part is shifted inside its group by a delta
  *   measured where it is drawn. m2-drag's.
  * - OPEN_INTO_CLOSED (law 3, `small`, and law 11, `jitter`: the face's mouth under a landing's fade, behind
- *   MOUTH_OUTRUNS and TREMOR_FIRST): an open line blended into a closed outline pulls its far corner in. Morph's.
+ *   MOUTH_OUTRUNS and TREMOR_FIRST): an open line blended into a closed outline pulled its far corner in. Fixed in
+ *   morph: the line is retraced, out and back, and fitted closed to closed, its ends on the outline's corners.
  * - GROUP_SNAPS (law 2, `still`; Parcel's HANDS_JUMP, BOX_SMALL and FINGER_AT_REST): a landing's fade took each
  *   group whole from the heavier side, so a mark its group places jumped at 0.5. Fixed in morph: a blend mixes each
  *   group's transform and opacity by weight.
@@ -286,7 +287,7 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ap
   )
 })
 
-describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its far corner in", () => {
+describe("OPEN_INTO_CLOSED: an open line blended into a closed outline is retraced, its ends on the outline's corners", () => {
   /** A polygon as the docs rig draws one (Shapes.ts `polygon`): a straight cubic a side, open or closed. */
   const outline = (pts: ReadonlyArray<readonly [number, number]>, closed: boolean): Scene.Outline => {
     const out: Array<number> = [pts[0]?.[0] ?? 0, pts[0]?.[1] ?? 0]
@@ -306,13 +307,13 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
    * A shut mouth, an open line from (0, 10) through (10, 10) to (20, 10), blended into the same mouth opened 2 px: the
    * upper lip again, then the lower lip back at 0.8 of its width, closed, as the docs face draws its mouth once it
    * opens past 0.4 px (Shapes.ts `faceMarks`: 7 points open, 14 closed). Both span x from 0 to 20, each with a corner
-   * at (20, 10), so every blend spans 0 to 20 too, only the lower lip growing in. Morph runs a closed outline met by an
-   * open one as an open chain from its start round to its end, the start again (outline.ts `align`, `fitOpen`), so
-   * the line's far end goes toward (0, 10): the right edge is at 18 a tenth of the way in, 15.49 at a quarter, 15.52
-   * half way. On the docs face, a landing's fade of the shut mouth into one 5% open pulls its right corner 12 px in.
+   * at (20, 10), so every blend spans 0 to 20 too, only the lower lip growing in. Morph ran a closed outline met by an
+   * open one as an open chain from its start round to its end, the start again, so the line's far end went toward
+   * (0, 10): the right edge at 18 a tenth of the way in, 15.49 at a quarter, 15.52 half way (on the docs face, a
+   * landing's fade of the shut mouth into one 5% open pulled its right corner 12 px in). Now it retraces the line.
    */
-  it.fails(
-    "an open line blended into a closed outline of its extent keeps its extent: its far corner goes toward the closed outline's start, 4.51 px in at a quarter (morph outline.ts align runs the closed outline open; morph's, M2)",
+  it(
+    "an open line blended into a closed outline of its extent keeps its extent: its far corner stays on the outline's (morph outline.ts retraced)",
     () => {
       const open = lip(outline([[0, 10], [10, 10], [20, 10]], false))
       const shut = lip(outline([[0, 10], [10, 10], [20, 10], [16, 12], [10, 12], [4, 12]], true))
@@ -340,8 +341,8 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
    * lower lip meets the line straight above it: the lip grows down from the line, the box 20 wide from x 0 and 2t deep
    * from y 10 at t, the closed mouth's weight. Closing or opening, by a blend or a transition, alike.
    */
-  it.fails(
-    "an open line and a closed outline blend either way, and by a transition, within the extent they share, the lower lip growing down from the line (morph outline.ts align runs the closed outline open; morph's, M2)",
+  it(
+    "an open line and a closed outline blend either way, and by a transition, within the extent they share, the lower lip growing down from the line (morph outline.ts retraced)",
     () => {
       const open = lip(outline([[0, 10], [10, 10], [20, 10]], false))
       const shut = lip(outline([[0, 10], [10, 10], [20, 10], [16, 12], [10, 12], [4, 12]], true))
@@ -360,8 +361,8 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
    * again. Retraced, the line runs out along the upper curve and back along the lower, so the lens grows from the line:
    * the curves' extremes, 8.5 and 11.5 at their middles, are 10 ∓ 1.5t at t, the box from y 10 - 1.5t, 3t deep.
    */
-  it.fails(
-    "a line blended into a lens of as many points as written grows the lens from the line within the line's extent (morph outline.ts fitsAsWritten takes any open contour as written; morph's, M2)",
+  it(
+    "a line blended into a lens of as many points grows the lens from the line within the line's extent, not as written (morph outline.ts fitsAsWritten, retraced)",
     () => {
       const line = lip(outline([[0, 10], [10, 10], [20, 10]], false))
       const lens = lip(
@@ -387,8 +388,8 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
    * 10 segments apart each way. Each fade after meets a closed loop of 20 with the line's ends on its corners 0 and
    * 10, so it stays 20, and closed. Run open, the count grew a segment every round or so: 33 after forty.
    */
-  it.fails(
-    "fades begun over fades of an open lip and a closed one keep its count: 20 segments, closed, every time (morph outline.ts align runs the closed outline open; morph's, M2)",
+  it(
+    "fades begun over fades of an open lip and a closed one keep its count: 20 segments, closed, every time (morph outline.ts retraced)",
     () => {
       const open = lip(outline([[0, 10], [10, 10], [20, 10]], false))
       const shut = lip(outline([[0, 10], [10, 10], [20, 10], [16, 12], [10, 12], [4, 12]], true))
@@ -491,10 +492,10 @@ describe("UNASKED: a vary's numbers solved while its first render is out are not
   /**
    * Law 6 (`order`) has a continuous state's scene settle alike whenever its renders land. Landing as asked, 300's
    * render lands: the tag is drawn at 300, its box from 295, and the drop is 300. With the first render held, the value
-   * is 300 too, but nothing asks for 300's render: match.ts `evalVary` wants a solve's numbers only when the solve moves
-   * them, and while the start's render is out it keeps wanting that one; once it lands (land.ts `landVary` clears
-   * `wanted`) the solve, held at the track's end, gives back the numbers it has, and the drag settles on 150's render,
-   * the knob shifted under the pointer and the tag left at 150, from 145, though the drop is 300.
+   * is 300 too, but nothing asks for 300's render: match.ts `evalVary` wants a solve's numbers only when the solve
+   * moves them, and while the start's render is out it keeps wanting that one; once it lands (land.ts `landVary`
+   * clears `wanted`) the solve, held at the track's end, gives back the numbers it has, and the drag settles on 150's
+   * render, the knob shifted under the pointer and the tag left at 150, from 145, though the drop is 300.
    */
   it.effect.fails(
     "a vary whose first render is out while the solve goes on to the track's end settles on that render: the tag drawn at 150 while the value, and the drop, are 300 (match.ts evalVary wants only numbers a solve moves; m2-drag, M2)",

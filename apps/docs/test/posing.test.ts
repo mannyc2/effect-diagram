@@ -261,11 +261,10 @@ interface Known {
 // holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a
 // blend that does not reach the face's, blended by its join. jitter's still point inside the press's tremor radius,
 // where its tremor made the first match, was the law's (m2-feel-laws now matches it by a move first); behind it, jitter
-// finds `MOUTH_OUTRUNS`: at that point, (97.06, 96.37) at zoom 0.5, tremor moves the mouth 4.31 px.
+// found the mouth outrunning its join (`MOUTH_OUTRUNS`), below.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
-  "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
-  "catches up (m2-drag, M2)"
-const HALF_PX = "a landing at rest moves the mouth 0.58 px at once, at zoom 0.5, though a landing that moves a mark " +
+  "blend trails the pointer: the grab lags past the nearest listed state's distance (m2-drag, M2)"
+const HALF_PX = "a landing at rest moves the mouth 0.67 px at once, at zoom 1, though a landing that moves a mark " +
   "half a screen px fades in (view.ts landsUnseen, 94d2e7e1; undiagnosed: the rule's measure and the law's, or the " +
   "fade it ends; m2-drag, M2)"
 const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
@@ -276,18 +275,17 @@ const BLEND_REBASE = "after a rebase, the face's between keeps the scene on scre
   "lands (view.ts sceneOf's guard, 844d6e8b): happy, not yet faded in, weighs nothing (match.ts weighed), so that " +
   "render is the edit's face, its grab 8.80 px from the pointer, easing back as happy fades in; with the kernel's " +
   "`fadeIn` off too (drag/diagnosed-rigs.test.ts JOINED_REBASE; m2-drag, M2)"
-// m2-diagnose found `BLEND_REBASE` and the three below but one the engine's, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's.
+// m2-diagnose found `BLEND_REBASE` and the three below, the engine's, each cut down to the slider in
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS`, the law's and morph's. Its
+// morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
+// small, blend and jitter on the face hold. Its law part shows with the kernel's `fadeIn` off alone: the join is
+// linear point by point but the mouth's box is not, its top edge the upper lip's middle while it frowns and its
+// corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for a 2.38 px step against 5.26, and tremor
+// moves it 4.26 px (glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2).
 const RATE_MATCHES = "a 60 Hz move is matched at its own point alone, its coalesced points feeding the velocity only " +
   "(kernel.ts defaultKernel.matched): the start's narrow window between two poses at zoom 0.5 never shows at 60 Hz; " +
   "matching each coalesced point in turn holds it (spec 04 §4.1 law 12; drag/diagnosed-rigs.test.ts COALESCED; " +
   "m2-drag, M2)"
-const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
-  "upper lip's middle while it frowns and its corners once it smiles, so oops toward happy moves it all 3.52 px in " +
-  "the first 18% of the blend, 5.53 px for a 2.45 px step at zoom 2 against 5.39, with the kernel's `fadeIn` off " +
-  "(glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2); with it on, a join's " +
-  "render crossfades in (JOIN_FADES), an open mouth into a closed one whose far corner morph pulls in " +
-  "(drag/diagnosed-rigs.test.ts OPEN_INTO_CLOSED; m2-diagnose, M2), and jitter finds tremor moving the mouth 4.31 px"
 const BODY_ROUND_TRIP =
   "the first match holds nothing for the start (match.ts pick; FIRST_MATCH's cause): at zoom 0.5 " +
   "tall's anchor is 5.75 px from the press, so tall takes the first match there, and back at the press the start, " +
@@ -301,10 +299,7 @@ const BODY_REBASE = "a regenerating rebase asks the target for its spec at the p
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: HALF_PX },
   { law: "small", on: "body", bug: FIRST_MATCH },
-  { law: "small", on: "face", bug: MOUTH_OUTRUNS },
   { law: "follow", on: "face", bug: JOIN_FADES },
-  { law: "blend", on: "face", bug: JOIN_FADES },
-  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
   { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
   { law: "rebase", on: "body", bug: BODY_REBASE },

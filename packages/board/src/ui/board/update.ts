@@ -154,7 +154,5 @@ export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE_
   // Focus from the keyboard (Tab) says how the keys walk; the view sends it only when at least one part moves.
   FocusedBoard: ($) => $.evolve({ said: `Arrow keys choose a part. ${PICKED}` }),
   MeasuredBoard: ($, { width, sizes }) => $.run(commandsOf($.props.adapter).ResizeBoard.make({ width, sizes })),
-  // Sent by no read since M2: the board says its own words, and the view hears them (`Said`).
-  ChangedBoard: ($) => $.model,
   Said: said
 })

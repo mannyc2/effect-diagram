@@ -75,7 +75,7 @@ export const CHORD_RUN = { key: Schema.String, scheme: /*#__PURE__*/ Schema.opti
 
 /**
  * The board's view's messages. Points are in the view's px (the drawing's viewBox), which the board reads through its
- * camera. `ChangedBoard` says the board changed: the update reads what it is now (`$.reads.board`).
+ * camera. The view reads the board as it is now (`$.reads.board`), and hears what it says (`Said`).
  */
 export const BoardViewMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   PressedPointer: POINT,
@@ -88,7 +88,6 @@ export const BoardViewMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   Pinched: PINCH_ARGS,
   FocusedBoard: {},
   MeasuredBoard: RESIZE_ARGS,
-  ChangedBoard: {},
   Said: { words: Schema.String }
 })
 export type BoardViewMessage = typeof BoardViewMessage.Type

@@ -130,6 +130,10 @@ const drawsNone = (v: string | undefined): boolean => v === undefined || v === "
 const inkOf = (mark: Mark): string | undefined =>
   mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
 
+/** An ink as a state draws it: its palette's token, or black where that palette lacks it. */
+const inkIn = (ink: string, state: number, paints: Paints): string =>
+  paints.swatchIn(state, ink) === undefined ? BLACK : ink
+
 /**
  * A paint some states draw and some draw none of, mixed with clear where none is drawn, each by its weight: the paint
  * fades in and out as premultiplied OKLab mixes `transparent` (spec 02 §3.3), never whole at the heavier side's turn.
@@ -177,7 +181,7 @@ const paintOf = (
     const named = Array.map(present, ([m]) => get(m.paint ?? {}))
     const values = ink === undefined || Array.every(named, (v) => v === undefined)
       ? named
-      : Array.map(named, (v, j) => v ?? (paints.swatchIn(states[j] ?? -1, ink) === undefined ? BLACK : ink))
+      : Array.map(named, (v, j) => v ?? inkIn(ink, states[j] ?? -1, paints))
     const same = Array.every(values, (v) => v === own)
     if (same && (own === undefined || present.length < 2 || !paints.isToken(own))) return own
     const weights = Array.map(present, ([, w]) => Math.max(0, w))
@@ -349,23 +353,30 @@ const normalized = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<nu
 }
 
 /**
- * A text's guard: the written colours it blends from, by weight, and its floor, from each state's own contrast against
- * the fill under it there. None when none of its colours is written.
+ * A text's guard: the written colours it blends from, by weight, and its floor in each palette, from each state's own
+ * contrast against the fill under it there: its colour as that state's palette reads it, a token's light and dark,
+ * and where it names no fill the ink it is drawn in. None when none of its colours is written.
  */
 const guardedOf = (
   present: ReadonlyArray<Held>,
   states: ReadonlyArray<Scene.Scene>,
   min: number,
-  tokens: (k: string) => boolean
+  paints: Paints
 ): Guarded | undefined => {
-  const written = Array.filter(present, ([p]) => isLiteral(p.paint?.fill, tokens))
+  const written = Array.filter(present, ([p]) => isLiteral(p.paint?.fill, paints.isToken))
   if (written.length === 0) return undefined
-  const ends = Array.flatMap(written, ([p, , i]) => {
+  const ends = Array.flatMap(present, ([p, , i]) => {
     const marks = states[i]?.marks ?? []
-    const bg = background(marks, marks.indexOf(p), tokens)
-    return bg === undefined ? [] : [ratio(p.paint?.fill ?? "", bg)]
+    const bg = background(marks, marks.indexOf(p), paints.isToken)
+    const ink = inkOf(p)
+    const fill = p.paint?.fill ?? (ink === undefined ? undefined : inkIn(ink, i, paints))
+    const s = fill === undefined ? undefined : paints.swatchIn(i, fill)
+    return bg === undefined || s === undefined ? [] : [[ratio(s.light, bg), ratio(s.dark ?? s.light, bg)] as const]
   })
-  return { colours: Array.map(written, ([p, w]) => [p.paint?.fill ?? "", w] as const), floor: floorOf(min, ends) }
+  return {
+    colours: Array.map(written, ([p, w]) => [p.paint?.fill ?? "", w] as const),
+    floor: { light: floorOf(min, Array.map(ends, ([l]) => l)), dark: floorOf(min, Array.map(ends, ([, d]) => d)) }
+  }
 }
 
 /**
@@ -379,7 +390,6 @@ export const blendMarks = (
   options: BlendOptions,
   paints: Paints
 ): void => {
-  const tokens = paints.isToken
   const key = keyOf(options.match)
   const lists = keyed(states, key)
   const ranked = rankedBy(weights, states.length)
@@ -392,7 +402,7 @@ export const blendMarks = (
     drawn.add(m.id)
     out.push(m)
     if (options.contrast !== undefined && m._tag === "Text") {
-      const guarded = guardedOf(held, states, options.contrast.min, tokens)
+      const guarded = guardedOf(held, states, options.contrast.min, paints)
       if (guarded !== undefined) texts.set(m.id, guarded)
     }
   }
@@ -414,7 +424,7 @@ export const blendMarks = (
     if (m !== undefined) draw(m, present)
   }
   if (options.contrast !== undefined && texts.size > 0) {
-    const kept = guard(out, texts, options.contrast, tokens)
+    const kept = guard(out, texts, options.contrast, paints)
     out.length = 0
     out.push(...kept)
   }

@@ -496,7 +496,7 @@ describe("Morph.between, its contrast guard", () => {
   }
   const hold = { contrast: { min: 4.5, policy: "hold" } } as const
 
-  it.fails("a text mixed from a written colour and a palette token is read at the contrast its light and its dark colours stand at", () => {
+  it("a text mixed from a written colour and a palette token is read at the contrast its light and its dark colours stand at", () => {
     // Black, then `ink` (#222222, #111111 in the dark), on a white card. Halfway the two mix in OKLab, light: black
     // (lightness 0) and #222222 (linear 0.015996, lightness its cube root, 0.251963) to lightness 0.125982, linear
     // 0.0019995, which sRGB writes as 12.92 × 0.0019995 = 0.025834, 6.59 of 255: #070707. Dark: #111111 (linear
@@ -510,7 +510,7 @@ describe("Morph.between, its contrast guard", () => {
     })
   })
 
-  it.fails("a palette token under its floor in one palette is taken toward black or white in that one, as far as it falls short", () => {
+  it("a palette token under its floor in one palette is taken toward black or white in that one, as far as it falls short", () => {
     // Black, then `ink` (black, white in the dark), on a grey card, #777777 (linear 0.184474): black reads 4.69 on it
     // and white 4.48, so the light floor is 4.5 and the dark one 4.48, the dark end's own. Halfway the light mix is
     // black (4.69); the dark mixes black and white to lightness 0.5, linear 0.125, sRGB 0.388573, 99.09 of 255:

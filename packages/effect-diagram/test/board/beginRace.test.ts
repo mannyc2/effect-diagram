@@ -1,9 +1,15 @@
 /**
  * A change that lands while a drag starts (`internal/board/input.ts`'s `begin`): `begin` reads the board's state,
  * starts the drag on it, and only then marks the hold dragging, made against that state's version. A change that lands
- * in between finds the hold not yet dragging, so its publish asks no rebase; once `begin` has marked the drag, a rebase
- * is asked (its own `due`, and its first publish's), and the drag goes on from the document with the change in it: its
- * preview shows the change once the fresh render lands. A drag left on the document before the change shows the old.
+ * in between finds the hold not yet dragging, so its publish asks no rebase; once `begin` has marked the drag, its first
+ * publish asks one (`due`), and the drag goes on from the document with the change in it: its preview shows the change
+ * once the fresh render lands. A drag left on the document before the change shows the old.
+ *
+ * A change that lands earlier, while the part is pressed and before the move past the slop, is in the state `begin`
+ * reads: the drag starts on it, made against its version, so no rebase is asked of it (the board's `decide` seam
+ * counts the decisions asked). A drag stamped with the version of the press instead is rebased over a change its state
+ * already holds: listed again where the change left the held part alone, and ended where a choice was shown, as every
+ * choice reads the held part.
  *
  * The race needs the change to land while `begin` is mid-start, which no input can time. A clock gated as the kit's
  * `gate` is holds it there: the drag engine reads the clock once as it starts (`Drag.start`'s sample clock, before
@@ -25,7 +31,9 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import { type Gate, gate, rename, within } from "./kit.ts"
+import * as Boards from "../../../board/src/internal/board/board.ts"
+import * as Conflict from "../../../board/src/internal/board/conflict.ts"
+import { type Gate, gate, type Model, rename, retitle, within } from "./kit.ts"
 
 /** A clock that, once armed, holds the first read of its time on `held` until let go; every other read passes. */
 const gatedClock = (base: Clock.Clock, held: Gate, armed: { on: boolean }): Clock.Clock => ({
@@ -96,5 +104,33 @@ describe("a change that lands while a drag starts", () => {
       expect([held.asked, after.version, linesOf(after.scene, "columns/todo")]).toEqual([1, 1, ["Backlog"]])
       if (after.interaction._tag !== "Dragging") return expect.fail(`the drag is ${after.interaction._tag}`)
       expect(linesOf(after.interaction.preview.scene, "columns/todo")).toEqual(["Backlog"])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("is in the drag when it lands while the part is pressed: the drag starts on it and asks no rebase", () =>
+    Effect.gen(function*() {
+      const asked: Array<string> = []
+      const counted: Conflict.Rule = (seen) => {
+        const decision = Conflict.decide(seen)
+        asked.push(decision._tag)
+        return decision
+      }
+      const options: Board.Options<Model> = { animate: false }
+      const tested = yield* Boards.makeRecorded(Kanban, Kanban.guide.example, options, { decide: counted })
+      const state = SubscriptionRef.get(tested.board.state)
+      const s = yield* state
+      const at = Board.toScreen(s, middleOf(s.scene, "cards/docs"))
+      const pointer = (tag: "Down" | "Move", dx: number, seq: number) =>
+        tested.board.input({ _tag: tag, sample: Drag.sample({ x: at.x + dx, y: at.y + dx }, seq, 0), pointer: 1 })
+      yield* pointer("Down", 0, 1)
+      yield* tested.settle
+      // The held card retitled while it is pressed, before the move past the slop starts its drag.
+      expect(yield* within(tested.board.edit(retitle("Write the docs again")))).toBe(true)
+      yield* tested.settle
+      yield* pointer("Move", 24, 2)
+      yield* tested.settle
+      yield* TestClock.adjust(1000)
+      yield* tested.settle
+      const after = yield* state
+      expect([after.version, after.interaction._tag, asked]).toEqual([1, "Dragging", []])
     }).pipe(Effect.provide(Testing.fixedText())))
 })

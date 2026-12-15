@@ -1,9 +1,10 @@
 /**
  * Suite 6 of the interaction laws (`InteractionLaws`, spec 04 §4.2), `viewAdapterProxyLaw`'s suite beside it
- * (`viewAdapterProxy.test.ts`): a press during a stage's film hands off without a jump
- * (`stagePlayToInteractHandoffLaw`), passing on the slider's stage, and rejecting a stage that cuts the film to its last
- * frame before the press's drag starts and one whose film plays on past the press; and a board's scope closed with a
- * drag, a change in `accept`, its persistence and an announcement under way leaves no fiber running
+ * (`viewAdapterProxy.test.ts`): a press during a stage's film hands off without a jump, and the drag then owns the
+ * screen (`stagePlayToInteractHandoffLaw`), passing on the slider's stage, and rejecting a stage that cuts the film to
+ * its last frame before the press's drag starts, one whose film plays on past the press, one that plays a film begun
+ * with the drag in hand over it, and one that shows such a film's first frame; and a board's scope closed with a drag,
+ * a change in `accept`, its persistence and an announcement under way leaves no fiber running
  * (`boardScopeZeroLeakLaw`), passing on the board for a kanban and a flowchart, and rejecting a board that forks the
  * fibers it runs for its life detached from its scope. Beside them, the stage's `play` as the handoff leaves it, a film
  * the stage runs for its caller: interrupting the caller ends the film on the frame it showed, and closing the stage's
@@ -22,6 +23,7 @@ import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as Option from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -67,16 +69,45 @@ const fromLastFrame = Effect.map(stageOf(), (stage): Stage.Stage<Slider> => {
   }
 })
 
+/** A film played by a player of its own, its frames shown on the stage's screen as they come, until it ends. */
+const filmed = (stage: Stage.Stage<Slider>, clip: Motion.Clip | Motion.Timeline) =>
+  Effect.scoped(Effect.gen(function*() {
+    const player = yield* Motion.player(clip)
+    yield* Effect.forkScoped(Stream.runForEach(player.frames, (scene) => SubscriptionRef.set(stage.scene, scene)))
+    yield* player.awaitSettled
+  }))
+
 /** Broken: a stage whose film plays on past a press: its `play` shows the film's frames itself, until the film ends. */
-const playingOn = Effect.map(stageOf(), (stage): Stage.Stage<Slider> => ({
-  ...stage,
-  play: (clip) =>
-    Effect.scoped(Effect.gen(function*() {
-      const player = yield* Motion.player(clip)
-      yield* Effect.forkScoped(Stream.runForEach(player.frames, (scene) => SubscriptionRef.set(stage.scene, scene)))
-      yield* player.awaitSettled
-    }))
-}))
+const playingOn = Effect.map(
+  stageOf(),
+  (stage): Stage.Stage<Slider> => ({ ...stage, play: (clip) => filmed(stage, clip) })
+)
+
+/** A stage whose `play`, begun with a drag in hand, is `withDrag`'s; else the stage's own. */
+const playingWithDrag = (
+  withDrag: (stage: Stage.Stage<Slider>, clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
+) =>
+  Effect.map(stageOf(), (stage): Stage.Stage<Slider> => ({
+    ...stage,
+    play: (clip) =>
+      Effect.flatMap(
+        SubscriptionRef.get(stage.interaction),
+        (now) => (now._tag === "Dragging" ? withDrag(stage, clip) : stage.play(clip))
+      )
+  }))
+
+/** Broken: a stage that plays a film begun with a drag in hand over the drag, until the film ends. */
+const overDrag = playingWithDrag(filmed)
+
+/** Broken: a stage whose play, begun with a drag in hand, completes at once but shows the film's first frame over it. */
+const firstFrame = playingWithDrag((stage, clip) =>
+  Motion.isTimeline(clip)
+    ? Effect.flatMap(
+      Stream.runHead(Motion.frames(clip, { paced: false })),
+      Option.match({ onNone: () => Effect.void, onSome: (scene) => SubscriptionRef.set(stage.scene, scene) })
+    )
+    : Effect.void
+)
 
 const OK = (law: string) => ({ law, ok: true })
 
@@ -100,6 +131,17 @@ describe("InteractionLaws, suite 6: a film handing off to a press, and a board's
         false,
         "a press 75 ms into the film left the film playing: its play did not end"
       ])
+    }))
+
+  it.effect("stagePlayToInteractHandoffLaw fails on a film played over the drag in hand, and on one showing a frame", () =>
+    Effect.gen(function*() {
+      const over = yield* InteractionLaws.stagePlayToInteractHandoffLaw(overDrag)
+      expect([over.ok, over.message]).toEqual([
+        false,
+        "a film played with knob in hand played on: its play did not complete at once"
+      ])
+      const first = yield* InteractionLaws.stagePlayToInteractHandoffLaw(firstFrame)
+      expect([first.ok, first.message]).toEqual([false, "a film played with knob in hand showed over the drag"])
     }))
 
   it.effect("boardScopeZeroLeakLaw holds on the board for a kanban and a flowchart", () =>

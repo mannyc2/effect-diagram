@@ -103,8 +103,9 @@ export interface Stage<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspecta
   readonly setState: (next: S) => Effect.Effect<void>
   /**
    * A clip or a timeline played on the stage's frames; it completes once settled, once a press that picks a part up
-   * ends it (the press's drag starts from the scene it left on screen), or once the stage's scope closes. Interrupted,
-   * it ends the clip on the frame it showed.
+   * ends it (the press's drag starts from the scene it left on screen), or once the stage's scope closes. Begun with a
+   * drag in hand, it shows nothing and completes at once: the drag owns the screen. Interrupted, it ends the clip on
+   * the frame it showed.
    */
   readonly play: (clip: Motion.Clip | Motion.Timeline) => Effect.Effect<void>
 }

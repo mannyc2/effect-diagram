@@ -3,9 +3,12 @@
  * 250 ms, the latest of a burst said when its window ends (`announceRateLaw`), passing on `A11y.make` and rejecting an
  * announcer with no window and one whose window every key shares; and a part carried by the keys goes where a pointer
  * could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`), passing on the board for kanbans whose
- * cards have ids and for flowcharts of nodes in groups, and rejecting a board whose Enter commits the first move
- * offered instead of the one shown. Over the models `arbitrary` draws, and on a free flowchart, it meets three bugs of
- * other lanes, each run `it.fails` naming its bug.
+ * cards have ids, for the kanbans `arbitrary` draws, for flowcharts of nodes in groups and of nodes alone, and for free
+ * flowcharts of nodes alone (each move a pin, in the frame the `Pin` rule reads), and rejecting a board whose Enter
+ * commits the first move offered instead of the one shown, and one whose pointer, let go, lands nothing (so on nodes in
+ * groups and alone a pointer is carried and compared; a free node's moves lie closer than a pointer tells apart, so
+ * there the keys alone are). Over the flowcharts `arbitrary` draws, and on free flowcharts with lines, it meets bugs
+ * still open, each run `it.fails` naming its bug.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
@@ -88,6 +91,20 @@ const firstOnEnter =
       }
     }))
 
+/** Broken: a board whose pointer, let go with a part held, lands nothing: the drag is cancelled, not dropped. */
+const dropless = <M, E>(diagram: Diagram.Diagram<M, E>): Testing.InteractionLaws.BoardMaker<M, Text.TextMetrics> =>
+(
+  model,
+  options
+) =>
+  Effect.map(Board.makeRecorded(diagram)(model, options), (made) => ({
+    ...made,
+    board: {
+      ...made.board,
+      input: (input: Board.Input) => made.board.input(input._tag === "Up" ? { ...input, _tag: "Cancel" } : input)
+    }
+  }))
+
 const OK = (law: string) => ({ law, ok: true })
 
 /** Kanbans whose cards all have ids: cards to reorder in a column, columns to carry them to, one column empty. */
@@ -112,7 +129,7 @@ const KANBANS = [
 
 /**
  * Layered flowcharts of nodes in groups, with no edge: nodes to carry into a group, out of one, or into one inside
- * another. (Of nodes alone, every move the arrows reach is drawn where the node stood, so no pointer compares.)
+ * another.
  */
 const NODES = [
   {
@@ -135,7 +152,28 @@ const NODES = [
   }
 ]
 
+/** Layered flowcharts of nodes alone, with no edge: one rank, each node to carry to another place in it. */
+const ALONE = [
+  {
+    nodes: [{ id: "a", label: "Write" }, { id: "b", label: "Check" }, { id: "c", label: "Draw" }],
+    edges: [],
+    groups: []
+  },
+  {
+    nodes: [{ id: "a", label: "Plan" }, { id: "b", label: "Build" }, { id: "c", label: "Ship" }, {
+      id: "d",
+      label: "Rest"
+    }],
+    edges: [],
+    groups: []
+  }
+]
+
+/** Free flowcharts (the manual engine's), branching, with lines. */
 const FREE = Array.map([4, 5, 6, 7], free)
+
+/** The same free flowcharts with no line: each node the arrows nudge, a pin a step each way. */
+const FREE_NODES = Array.map(FREE, (model) => ({ ...model, edges: [] }))
 
 describe("InteractionLaws, suite 5: what a reader without a pointer meets", () => {
   it.effect("announceRateLaw holds on A11y.make, and fails on an announcer with no window or one window for all", () =>
@@ -147,7 +185,7 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
       expect([one.ok, one.message]).toEqual([false, expect.stringMatching(/^key [abc] said otherwise$/)])
     }))
 
-  it.effect("keyboardDragLaw holds on kanbans whose cards have ids and on flowcharts of nodes in groups", () =>
+  it.effect("keyboardDragLaw holds on kanbans whose cards have ids and on flowcharts of nodes in groups or alone", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban), { models: KANBANS })).toEqual(
         OK("keyboardDragLaw")
@@ -155,12 +193,12 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
       expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: NODES })).toEqual(
         OK("keyboardDragLaw")
       )
+      expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: ALONE })).toEqual(
+        OK("keyboardDragLaw")
+      )
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  // Core's catalog (m2-core's, M2): `Catalog.heldAfter` keeps an id-less card's key, its place in the list, across an
-  // order move that moves it, so the state's render draws no such part and `Drag.targetOf` finds the state no place:
-  // "Put #1 before . draws no cards/#1" (the card is `cards/#0` there).
-  it.effect.fails("keyboardDragLaw holds on the kanbans arbitrary draws", () =>
+  it.effect("keyboardDragLaw holds on the kanbans arbitrary draws", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban))).toEqual(OK("keyboardDragLaw"))
     }).pipe(Effect.provide(Testing.fixedText())))
@@ -168,18 +206,29 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
   // m2-drag (M2): the engine matches a line grabbed off its end (the keys pick a line up at its middle, grabbing the
   // nearer end; a pointer can't press a line on its end, the node's there) with the end itself under the pointer, while
   // `Drag.targetOf` answers the end's place plus the press's offset from it (drag-semantics §7, "Grab offset"): a
-  // pointer carried there lands nothing. Behind it, core's catalog (m2-core's, M2): it offers to move a line's end onto
-  // a group that holds its other end, a line the layout draws not at all, so `Drag.targetOf` finds that state no place
-  // ("Connect j_ from j draws no edges/j_").
+  // pointer carried there lands nothing. Behind it, two of core's (M2, open; the lead's to decide): a line keyed by its
+  // ends that an end move makes a repeat is drawn as `a->b#2`, but `heldAfter` answers `a->b` (C2's `heldAfter` has no
+  // model to count earlier lines with), so `Drag.targetOf` finds another line, or none; and the catalog offers what the
+  // engine that drew the scene draws, while the fit may lay a candidate out in another form (a rail drawing's candidate
+  // drawn layered, where a line between a group and a part inside it is not drawn).
   it.effect.fails("keyboardDragLaw holds on the flowcharts arbitrary draws", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart))).toEqual(OK("keyboardDragLaw"))
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  // Core's catalog (m2-core's, M2): `Diagram.moves` offers a free node's pins in the scene's frame (`pinSpec` reads the
-  // node's place off the scene), while the `Pin` rule reads a pin in the layout's, so the moves offered put the node
-  // elsewhere than the keys' nudge does: "the first arrow shows move:pin:35:20, which no move offers".
-  it.effect.fails("keyboardDragLaw holds on a free flowchart, whose nodes the arrows nudge", () =>
+  // A free node's moves are pins a step (8 px) from where it stands, closer than a pointer tells apart (16 px): the
+  // keys are compared with `Diagram.moves` and Enter, and no pointer is carried (a pointer's free move is the feel law
+  // `follow`'s).
+  it.effect("keyboardDragLaw holds on free flowcharts of nodes alone, whose nodes the arrows nudge", () =>
+    Effect.gen(function*() {
+      expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: FREE_NODES })).toEqual(
+        OK("keyboardDragLaw")
+      )
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  // m2-drag (M2): the grab offset above, on a free flowchart's lines: "a pointer carried to end:from:nodes/n0's place
+  // landed otherwise than Enter there", the line pressed at its middle.
+  it.effect.fails("keyboardDragLaw holds on free flowcharts with lines", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart), { models: FREE })).toEqual(
         OK("keyboardDragLaw")
@@ -194,5 +243,17 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
       expect([cards.ok, cards.message]).toEqual([false, landed])
       const nodes = yield* InteractionLaws.keyboardDragLaw(Flowchart, firstOnEnter(Flowchart), { models: NODES })
       expect([nodes.ok, nodes.message]).toEqual([false, landed])
+      const pins = yield* InteractionLaws.keyboardDragLaw(Flowchart, firstOnEnter(Flowchart), { models: FREE_NODES })
+      expect([pins.ok, pins.message]).toEqual([false, landed])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("keyboardDragLaw fails on a board whose pointer lands nothing: a pointer compares on nodes alone or in groups", () =>
+    Effect.gen(function*() {
+      // A pointer carried to a move's place and let go lands nothing, where Enter there landed the move.
+      const otherwise = expect.stringMatching(/^a pointer carried to \S+'s place landed otherwise than Enter there$/)
+      const alone = yield* InteractionLaws.keyboardDragLaw(Flowchart, dropless(Flowchart), { models: ALONE })
+      expect([alone.ok, alone.message]).toEqual([false, otherwise])
+      const nodes = yield* InteractionLaws.keyboardDragLaw(Flowchart, dropless(Flowchart), { models: NODES })
+      expect([nodes.ok, nodes.message]).toEqual([false, otherwise])
     }).pipe(Effect.provide(Testing.fixedText())))
 })

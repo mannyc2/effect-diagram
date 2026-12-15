@@ -156,9 +156,12 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
   const s = seen.state
   const o = optionsOf(v, seen, label, scheme)
   const drag = s.interaction._tag === "Dragging"
-  const style = `position:relative;${o.uncut ? "" : "overflow-x:auto;"}container-type:inline-size;color-scheme:${
-    COLOR_SCHEME[scheme ?? "light"]
-  }${drag ? ";user-select:none" : ""}`
+  // A drawing wider than the box scrolls across in it; nothing scrolls it up or down, so a wheel or a swipe the board
+  // does not take goes on to the page (`overflow-x:auto` alone makes `overflow-y` auto, and the live region and the
+  // description at the box's foot overflow it by a px).
+  const style = `position:relative;${
+    o.uncut ? "" : "overflow-x:auto;overflow-y:hidden;"
+  }container-type:inline-size;color-scheme:${COLOR_SCHEME[scheme ?? "light"]}${drag ? ";user-select:none" : ""}`
   // Focus from the keyboard says how the keys walk only when at least one part of the scene drawn moves.
   const moves = () => Array.some([...Drag.mainMarks(s.scene).keys()], v.moves)
   const chorded = (key: string) => Array.some(plugins, (p) => p.chord?.(key, scheme) !== undefined)

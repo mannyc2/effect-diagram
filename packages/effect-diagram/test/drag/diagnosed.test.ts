@@ -20,10 +20,22 @@
  *   paint one state lacks mixes with clear by the weights. `still` fails on the three still, at the fade's first frame,
  *   which draws the stroke at 0.069 where the frame before draws none: the law reads a paint one drawing lacks as a
  *   whole change at any alpha (`FAINT_WHOLE` in `../laws/drag-feel.test.ts`), the measure's.
+ * - INK_SNAPS (law 2, `still`): a text's or an icon's fill one state names and the other lacks, which PAINT_SNAPS's
+ *   fix left to the heavier side's turn. Fixed in morph: such a fill mixes by the weights with the ink the mark draws
+ *   where it names none (its palette's `text`, an icon's `text2`, black where the palette lacks it), and a fill of
+ *   `none` with clear. `still` reads it as it reads PAINT_SNAPS's: a fill one drawing names and the other does not is
+ *   a whole change (`FAINT_WHOLE`), and a text's or an icon's is its ink there, not clear.
  * - ALPHA_ROUNDS (law 2, `still`): a blend's alpha written to three places, so a whole fade's frames at 120 Hz step
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
  *   alpha is written to four places.
+ * - PAST_REACH (no law sees it): a vary's held part past the vary's reach, as the slider's knob past the track's end
+ *   and the arm's knob past where its hand reaches (`../feel/arm.ts`). The preview draws it under the pointer whatever
+ *   the numbers, off the state it shows, where drag-semantics §7 puts it at the nearest point the constraints allow:
+ *   a drop lands on that state and the part jumps back. `follow` reads the part drawn under the pointer as following.
+ *   m2-drag's.
+ * - FRESH_NUMBERS (law 6, `order`, which hangs on it): a `VarySolver` that answers the numbers a vary has in a new
+ *   array, as one written with `Array.map` does, asks for a render at every sample, at rest too. m2-drag's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -33,10 +45,12 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { boxOf, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
+import { levenbergMarquardt } from "../../../drag/src/internal/drag/services.ts"
+import { boxOf, continuous, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
 describe("CHATTER: a match does not change back within the stickiness past where it changed", () => {
   /**
@@ -357,6 +371,99 @@ describe("PAINT_SNAPS: a fill or a stroke one state lacks fades in and out by we
   )
 })
 
+describe("INK_SNAPS: a text's or an icon's fill one state lacks mixes by weight with the ink it draws there", () => {
+  /**
+   * A label, an icon and a note on a 200 × 100 board under `palette`, each filled white (`filled`), or else the label
+   * and the icon naming no fill and the note `none`.
+   */
+  const board = (filled: boolean, palette: Scene.Scene["palette"]): Scene.Scene => {
+    const fill = filled ? { paint: { fill: "#ffffff" } } : {}
+    const font = { family: "Geist", size: 14 }
+    return {
+      ...Scene.empty(200, 100),
+      palette,
+      marks: [
+        {
+          _tag: "Text",
+          id: "label",
+          role: "label",
+          x: 20,
+          y: 30,
+          lines: ["a"],
+          widths: [8],
+          font,
+          anchor: "start",
+          ...fill
+        },
+        { _tag: "Icon", id: "icon", role: "label", x: 100, y: 20, size: 16, name: "check", ...fill },
+        {
+          _tag: "Text",
+          id: "note",
+          role: "label",
+          x: 20,
+          y: 70,
+          lines: ["b"],
+          widths: [8],
+          font,
+          anchor: "start",
+          paint: { fill: filled ? "#ffffff" : "none" }
+        }
+      ]
+    }
+  }
+  /** Each mark's fill blended at `t`: a token's light and dark colours, a written colour itself; the note's alpha. */
+  const fillsAt = (palette: Scene.Scene["palette"], t: number) => {
+    const blended = Morph.between(board(true, palette), board(false, palette), t)
+    const fillOf = (id: string) =>
+      Option.getOrUndefined(
+        Option.flatMap(Array.findFirst(blended.marks, (m) => m.id === id), (m) => Option.fromUndefinedOr(m.paint?.fill))
+      )
+    const colours = (v: string | undefined) => {
+      const swatch = v === undefined ? undefined : blended.palette[v]
+      return swatch === undefined ? [v] : [swatch.light, swatch.dark ?? swatch.light]
+    }
+    const note = fillOf("note")
+    const alpha = note === undefined
+      ? undefined
+      : Option.getOrUndefined(Option.map(Color.toOklab(note), (c) => Number.round(c[3], 2)))
+    return { label: colours(fillOf("label")), icon: colours(fillOf("icon")), alpha }
+  }
+  /**
+   * The three blended from white at 0.25, 0.49, 0.51 and 0.75, as a landing's fade mixes the scene on screen with the
+   * render landed (`Morph.between`). A text that names no fill is drawn in its palette's `text`, an icon in its
+   * `text2`, and either in black where the palette has no such token (the SVG writer's `attrs`, `describeMark`): so
+   * the fill mixes white with that ink by the weights, in OKLab (spec 02 §3.3). Here `text` is black, white in the
+   * dark, and `text2` black in both: white at 1 - t and black at t give the lightness 1 - t, which sRGB writes as
+   * #aeaeae, #666666, #606060 and #222222 (173.74, 101.92, 96.27 and 33.53 of 255), the label's dark white throughout
+   * and the icon's dark as its light. A note that names `none` draws nothing, so it fades with clear, as a stroke one
+   * state lacks does (PAINT_SNAPS): at 1 - t of its alpha, 0.75, 0.51, 0.49 and 0.25. With no palette, the label's ink
+   * is black written out. The blend took the heavier side's fill (morph blend.ts paintOf's `colour`: `tokenMix`
+   * answers none where a value is absent or is `none`, and the heavier side's stands): white till 0.5, then none named
+   * or `none`, the ink or nothing in one frame.
+   */
+  it.effect(
+    "a text's fill one state lacks mixes with its palette's text by the weights, an icon's with text2, black where the palette has neither, and a fill of none with clear: at 0.25, 0.49, 0.51 and 0.75 (morph blend.ts paintOf; m2-diagnose, M2)",
+    () =>
+      Effect.sync(() => {
+        const ts = [0.25, 0.49, 0.51, 0.75]
+        const palette = { text: { light: "#000000", dark: "#ffffff" }, text2: { light: "#000000", dark: "#000000" } }
+        const toned = Array.map(ts, (t) => fillsAt(palette, t))
+        const bare = Array.map(ts, (t) => fillsAt({}, t).label)
+        expect({
+          label: Array.map(toned, (f) => f.label),
+          icon: Array.map(toned, (f) => f.icon),
+          note: Array.map(toned, (f) => f.alpha),
+          bare
+        }).toEqual({
+          label: [["#aeaeae", "#ffffff"], ["#666666", "#ffffff"], ["#606060", "#ffffff"], ["#222222", "#ffffff"]],
+          icon: [["#aeaeae", "#aeaeae"], ["#666666", "#666666"], ["#606060", "#606060"], ["#222222", "#222222"]],
+          note: [0.75, 0.51, 0.49, 0.25],
+          bare: [["#aeaeae"], ["#666666"], ["#606060"], ["#222222"]]
+        })
+      })
+  )
+})
+
 describe("ALPHA_ROUNDS: a fade's alpha is written as finely as its frames step", () => {
   /**
    * A stroke faded in from clear over a whole fade at 120 Hz, as a landing's frames weigh it: 1/14.4 more a frame,
@@ -378,6 +485,81 @@ describe("ALPHA_ROUNDS: a fade's alpha is written as finely as its frames step",
         })
         const off = Array.makeBy(13, (k) => Math.abs((alphas[k + 1] ?? 0) - (alphas[k] ?? 0) - 1 / 14.4))
         expect(Array.reduce(off, 0, (most, d) => Math.max(most, d))).toBeLessThanOrEqual(0.0001)
+      })
+  )
+})
+
+describe("PAST_REACH: a vary's held part is drawn where its numbers put it, at the nearest point its constraints allow", () => {
+  /**
+   * The slider's continuous drag, kept on the track (0 to 300), pressed on the knob's centre at 250. The pointer walks
+   * along the track to 350, 4 px a sample, the drag settling at each. Past 300 the constraint `value - 300` stops the
+   * solve at the track's end: the value shown is 300, whose render draws the knob's box from 295 to 305, and a drop
+   * lands on 300 (drag-semantics §7: a pointer past the vary's reach puts the part at the nearest point the
+   * constraints allow, in one solve). The preview drew the knob under the pointer whatever the numbers, its box from
+   * 345 to 355, 50 px past the end of the track the value shown stops at (view.ts placedOf moves a vary's held part to
+   * the pointer less the press's offset, `heldAt`, as it moves a floating part): the knob jumps back 50 px at the drop.
+   * The two-link arm (`../feel/arm.ts`) does the same: walked straight out past its reach to (707.70, 300), its hand
+   * stops at (578.95, 300), the elbow at its least bend, and its knob is drawn at the pointer, 128.74 px off the hand.
+   */
+  it.effect.fails(
+    "past a vary's reach the held part stays where the numbers shown draw it: the slider's knob walked to 350 shows value 300 and its box at 295, not under the pointer at 345 (view.ts placedOf; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(slider({ spec: (state) => continuous(state) }), pressAt(250))
+        let p = yield* s.latest
+        for (let k = 1; k <= 25; k++) p = yield* moveTo(s, 250 + 4 * k, 50, k)
+        const value = Option.getOrUndefined(Option.map(p.shown, (v) => Number.round(v.value, 2)))
+        const knob = boxOf(p, KNOB)
+        expect({ value, knob: knob === undefined ? undefined : Number.round(knob.x, 2) }).toEqual({
+          value: 300,
+          knob: 295
+        })
+      })
+  )
+})
+
+describe("FRESH_NUMBERS: a solve that finds the numbers a vary has asks for no render, in whatever array it answers", () => {
+  /** Levenberg-Marquardt's numbers in a new array each time, as a solver written with `Array.map` answers them. */
+  const copied = Layer.succeed(
+    Drag.VarySolver,
+    Drag.VarySolver.of({ solve: (problem) => [...levenbergMarquardt.solve(problem)] })
+  )
+  /** The renders the slider's continuous drag asks for while the pointer rests at 100, walked there from 50. */
+  const askedAtRest = (solver: Layer.Layer<Drag.VarySolver>) =>
+    Effect.gen(function*() {
+      let asked = 0
+      const target = slider({
+        spec: (state) => continuous(state),
+        render: (state) =>
+          Effect.sync(() => {
+            asked += 1
+            return sceneAt(state.value)
+          })
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      for (let k = 1; k <= 10; k++) yield* moveTo(s, 50 + 5 * k, 50, k)
+      const walked = asked
+      for (let k = 11; k <= 20; k++) yield* moveTo(s, 100, 50, k)
+      return asked - walked
+    }).pipe(Effect.provide(solver))
+  /**
+   * Pressed on the knob at 50, the pointer walks to 100, 5 px a sample, then rests there ten samples, the drag settling
+   * at each. At rest the knob is under the pointer and each solve finds the numbers the vary has, value 100: the miss
+   * is under a millionth of a px, so Levenberg-Marquardt's loop never runs and it answers the array it was given. No
+   * render is asked for at rest (drag-semantics §7: a sample where the last one was finds the numbers it already has
+   * and asks for no render). The same numbers in a new array asked for one at every sample, ten of ten: match.ts
+   * evalVary reads a solve's numbers as new by reference (`q !== v.params`), where view.ts reads a render's by
+   * `sameNumbers`, to a ten-thousandth of a px. A `VarySolver` is swappable (PAT-20), and nothing asks it to answer the
+   * array it was given. Law 6 (`order`) hangs on it rather than failing: at a stop it lets a held render land and moves
+   * to the same point again while one is held, and each move asks for another.
+   */
+  it.effect.fails(
+    "ten samples at rest ask for no render, the solver's numbers the vary's in the array it was given or in a new one (match.ts evalVary; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const own = yield* askedAtRest(Drag.layerLevenbergMarquardt)
+        const fresh = yield* askedAtRest(copied)
+        expect({ own, fresh }).toEqual({ own: 0, fresh: 0 })
       })
   )
 })

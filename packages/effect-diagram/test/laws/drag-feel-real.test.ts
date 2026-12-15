@@ -2,38 +2,58 @@
  * The black-box feel laws (specs/04 §4.1) on the drag every caller gets: `DragTesting.feel` over `Drag.start`, under
  * each solver. The targets are m2-drag's slider (`../drag/slider.ts`) dragged between its stops and continuously, and
  * dragged where admission shows (`../feel/stops.ts`): its stops blended, and its stops with the middle one unguessed;
- * each pressed at 50 and at 150. A law holds, having checked something, on every target it reaches, and says it
- * checked nothing on any other. A law that finds a bug in the engine is `it.fails` on the targets showing it, naming
- * the bug and its milestone; when the fix lands its entry goes, and the law runs on every target. Then a drop that
- * lands on nothing, planted at the session, which `reach` rejects; and the four kernel mutants planted through the
- * engine's seam (drag-semantics.md), each rejected by the laws aimed at it, which the real kernel passes. Seed 1, as
- * the gate runs (T1).
+ * each pressed at 50 and at 150. And a two-link arm (`../feel/arm.ts`) pressed at rest: a vary of two numbers whose
+ * grabbed point is not linear in them, so each solver solves more than a slider's one straight line (spec 04 §5, box
+ * 2). A law holds, having checked something, on every target it reaches, and says it checked nothing on any other. A
+ * law that finds a bug in the engine is `it.fails` on the targets showing it, naming the bug and its milestone; when
+ * the fix lands its entry goes, and the law runs on every target. Then a drop that lands on nothing, planted at the
+ * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md), each
+ * rejected by the laws aimed at it, which the real kernel passes; and a solver planted through `VarySolver` that moves
+ * a vary's first number alone, which the arm shows and the slider, with one number, cannot. Seed 1, as the gate runs
+ * (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import * as DragTesting from "effect-diagram/DragTesting"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import type * as Layer from "effect/Layer"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
+import { levenbergMarquardt } from "../../../drag/src/internal/drag/services.ts"
 import { continuous, slider, stops } from "../drag/slider.ts"
+import { arm, armCases } from "../feel/arm.ts"
 import { blended, cases, swingCases, swinging, unguessed } from "../feel/stops.ts"
 
+/** The laws over an engine: the real one's (`DragTesting.feel`), or a planted one's (`feelWith`). */
+type Suite = <S, A>(
+  target: Drag.Target<S, A>,
+  cases: ReadonlyArray<DragTesting.Case<S>>,
+  options: { readonly laws: ReadonlyArray<DragTesting.Law> }
+) => Effect.Effect<ReadonlyArray<DragTesting.Result>>
+
+/** A target pressed in its cases, run on some laws by a suite. */
+type Subject = (suite: Suite, laws: ReadonlyArray<DragTesting.Law>) => Effect.Effect<ReadonlyArray<DragTesting.Result>>
+
+const subject =
+  <S, A>(target: Drag.Target<S, A>, pressed: ReadonlyArray<DragTesting.Case<S>>): Subject => (suite, laws) =>
+    suite(target, pressed, { laws })
+
 const TARGETS = {
-  stops: slider({ spec: () => stops() }),
-  continuous: slider({ spec: (state) => continuous(state) }),
-  blended,
-  unguessed
+  stops: subject(slider({ spec: () => stops() }), cases),
+  continuous: subject(slider({ spec: (state) => continuous(state) }), cases),
+  blended: subject(blended, cases),
+  unguessed: subject(unguessed, cases),
+  arm: subject(arm, armCases)
 }
 
 type Name = keyof typeof TARGETS
 
-const ALL: ReadonlyArray<Name> = ["stops", "continuous", "blended", "unguessed"]
+const ALL: ReadonlyArray<Name> = ["stops", "continuous", "blended", "unguessed", "arm"]
 
 /**
  * The targets a law has something to check on: every one, but where the law reads continuous previews only (a vary's,
@@ -44,7 +64,7 @@ const reaches = (law: DragTesting.Law): ReadonlyArray<Name> => {
     case "follow":
     case "blend":
     case "betweenExactAtVertices":
-      return ["continuous", "blended"]
+      return ["continuous", "blended", "arm"]
     case "betweenFarField":
       return ["blended"]
     case "zoomInvariance":
@@ -74,7 +94,7 @@ const SOLVERS: ReadonlyArray<readonly [string, Layer.Layer<Drag.VarySolver>]> = 
  */
 const holdsOn = (law: DragTesting.Law, names: ReadonlyArray<Name>, solver: Layer.Layer<Drag.VarySolver>) =>
   Effect.forEach(names, (name) =>
-    Effect.map(DragTesting.feel(TARGETS[name], cases, { laws: [law] }), ([result]) => {
+    Effect.map(TARGETS[name](DragTesting.feel, [law]), ([result]) => {
       if (!reaches(law).includes(name)) {
         return expect(result?.message, `${law} on ${name}`).toBe(`${law} checked nothing: no case reached it`)
       }
@@ -151,7 +171,7 @@ describe("a drop that lands on nothing, whatever is shown", () => {
   for (const name of ["stops", "continuous"] as const) {
     it.effect(`reach on ${name} rejects it`, () =>
       Effect.gen(function*() {
-        const [result] = yield* feelWith(landsNothing(planted({})))(TARGETS[name], cases, { laws: ["reach"] })
+        const [result] = yield* TARGETS[name](feelWith(landsNothing(planted({}))), ["reach"])
         expect(result?.message).toMatch(
           /^reach fails on case \d, part knob, zoom [\d.]+, seed 1: the drop is not the latest preview's choice$/
         )
@@ -172,14 +192,55 @@ describe("the kernel mutants, each rejected by the laws aimed at it", () => {
     for (const [law, name, symptom] of mutant.rejects) {
       it.effect(`${law} on ${name} rejects ${mutant.name}, as it passes the real kernel`, () =>
         Effect.gen(function*() {
-          const [real] = yield* feelWith(planted({}))(TARGETS[name], cases, { laws: [law] })
+          const [real] = yield* TARGETS[name](feelWith(planted({})), [law])
           expect(real?.message).toBeUndefined()
           expect(real?.checked).toBeGreaterThan(0)
-          const [result] = yield* feelWith(planted(mutant.change))(TARGETS[name], cases, { laws: [law] })
+          const [result] = yield* TARGETS[name](feelWith(planted(mutant.change)), [law])
           expect(result?.ok, `${law} passed ${mutant.name}`).toBe(false)
           expect(result?.message).toMatch(new RegExp(`^${law} fails on case \\d, part knob, zoom [\\d.]+, seed 1: `))
           expect(result?.message).toContain(symptom)
         }))
     }
   }
+})
+
+/**
+ * A solver that moves a vary's first number alone, the rest held where they are: Levenberg-Marquardt on that one. It
+ * answers the numbers it was given where the first stays put, as the real solvers do (drag-semantics §7: a sample where
+ * the last one was asks for no render).
+ */
+const firstAlone = Layer.succeed(
+  Drag.VarySolver,
+  Drag.VarySolver.of({
+    solve: (p) => {
+      const rest = Array.drop(p.params, 1)
+      const head = levenbergMarquardt.solve({
+        params: Array.take(p.params, 1),
+        scale: Array.take(p.scale, 1),
+        residual: (q) => p.residual([...q, ...rest]),
+        constraints: Array.map(p.constraints, (c) => (q: ReadonlyArray<number>) => c([...q, ...rest]))
+      })
+      return head[0] === p.params[0] ? p.params : [...head, ...rest]
+    }
+  })
+)
+
+describe("a solver that moves a vary's first number alone", () => {
+  /**
+   * The arm's listed states nudge each angle 0.05 each way. An elbow's nudge puts the knob 13 px across the forearm,
+   * 9.1 px nearer the shoulder: off the circle the shoulder alone swings the hand round, so no shoulder angle draws the
+   * arm there. At that anchor `betweenExactAtVertices` finds the arm drawn off its render. The slider has one number,
+   * which this solver solves as Levenberg-Marquardt does: there it holds.
+   */
+  it.effect("betweenExactAtVertices rejects it on the arm, at an elbow's nudge, and holds it on the slider", () =>
+    Effect.gen(function*() {
+      const [slid] = yield* TARGETS.continuous(DragTesting.feel, ["betweenExactAtVertices"])
+      const [result] = yield* TARGETS.arm(DragTesting.feel, ["betweenExactAtVertices"])
+      expect(slid?.message).toBeUndefined()
+      expect(slid?.checked).toBeGreaterThan(0)
+      expect(result?.ok).toBe(false)
+      expect(result?.message).toMatch(
+        /^betweenExactAtVertices fails on case 0, part knob, zoom [\d.]+, seed 1: at a listed state's anchor, mark links is [\d.]+ px off its render$/
+      )
+    }).pipe(Effect.provide(firstAlone)))
 })

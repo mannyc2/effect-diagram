@@ -117,8 +117,18 @@ const unionOrder = (
 /** What a mark draws where it draws no paint, as a blend mixes it: clear. */
 const CLEAR = "transparent"
 
+/** What a text or an icon is filled with where its palette has no ink for it: black, SVG's own fill. */
+const BLACK = "#000000"
+
 /** Whether a paint value draws nothing: none named, or `none`. */
 const drawsNone = (v: string | undefined): boolean => v === undefined || v === "none"
+
+/**
+ * The ink a mark is filled with where it names no fill, as the writers draw it (`describeMark`): its palette's `text`
+ * for a text, `text2` for an icon; none for any other mark, which is filled with nothing there.
+ */
+const inkOf = (mark: Mark): string | undefined =>
+  mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
 
 /**
  * A paint some states draw and some draw none of, mixed with clear where none is drawn, each by its weight: the paint
@@ -146,8 +156,9 @@ const fadedPaint = (
 
 /**
  * Numbers of each present paint averaged; the anchor's discrete paint; written colours blended, and palette tokens
- * through the palettes of `states`, the state each present paint is in (`tokenMix`); a stroke, or a fill a text or an
- * icon does not ink, that some states draw none of faded with clear there (`fadedPaint`).
+ * through the palettes of `states`, the state each present paint is in (`tokenMix`); a text's or an icon's fill that
+ * some states name and some do not read in those as the ink it is drawn in there, its state's token or else black
+ * (`inkOf`); and a paint that some states draw none of faded with clear there (`fadedPaint`).
  */
 const paintOf = (
   present: ReadonlyArray<readonly [Mark, number]>,
@@ -161,13 +172,16 @@ const paintOf = (
     Array.reduce(present, 0, (s, [m, w]) => s + (get(m.paint ?? {}) ?? fb) * w) / (sum > 0 ? sum : 1)
   const has = (get: (p: Scene.Paint) => number | undefined) =>
     Array.some(present, ([m]) => get(m.paint ?? {}) !== undefined)
-  const colour = (get: (p: Scene.Paint) => string | undefined, clearWhereNone: boolean): string | undefined => {
+  const colour = (get: (p: Scene.Paint) => string | undefined, ink: string | undefined): string | undefined => {
     const own = get(base.paint ?? {})
-    const values = Array.map(present, ([m]) => get(m.paint ?? {}))
+    const named = Array.map(present, ([m]) => get(m.paint ?? {}))
+    const values = ink === undefined || Array.every(named, (v) => v === undefined)
+      ? named
+      : Array.map(named, (v, j) => v ?? (paints.swatchIn(states[j] ?? -1, ink) === undefined ? BLACK : ink))
     const same = Array.every(values, (v) => v === own)
     if (same && (own === undefined || present.length < 2 || !paints.isToken(own))) return own
     const weights = Array.map(present, ([, w]) => Math.max(0, w))
-    if (clearWhereNone && Array.some(values, drawsNone) && !Array.every(values, drawsNone)) {
+    if (Array.some(values, drawsNone) && !Array.every(values, drawsNone)) {
       return fadedPaint(values, weights, states, paints) ?? own
     }
     if (same || !Array.every(values, (v) => isLiteral(v, paints.isToken))) {
@@ -175,10 +189,8 @@ const paintOf = (
     }
     return Option.getOrElse(mixColors(Array.map(values, (v) => v ?? ""), weights, space), () => own)
   }
-  // A text or an icon names no fill to draw its palette's ink; a stroke, or any other mark's fill, draws none.
-  const inked = base._tag === "Text" || base._tag === "Icon"
-  const fill = colour((p) => p.fill, !inked)
-  const stroke = colour((p) => p.stroke, true)
+  const fill = colour((p) => p.fill, inkOf(base))
+  const stroke = colour((p) => p.stroke, undefined)
   return {
     ...base.paint,
     ...(fill !== undefined && { fill }),

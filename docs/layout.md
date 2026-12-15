@@ -80,8 +80,10 @@ diagram: an actor is handed to `Script.plan`, and `Diagram.actor` makes one of a
 
 `drag` sits below `core` because the engine knows nothing of a diagram: a session is handed a `Drag.Target`, which
 checks and draws a state (`apply`, `render`), and `Diagram.dragTarget` makes one of a diagram. A board and an agent
-drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read the
-engine's memory, so they stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
+drive it through `Drag` alone (`mainMarks`, `specAt`, `moves`, `start`, `transitions`). Its feel laws read an engine
+through `Drag` alone, its session and its previews, never its memory, so the real engine and a planted one are checked
+alike (`test/architecture/feel-blind.test.ts` holds their imports to Effect, the scene, their own modules and `Drag`'s
+types). They stay beside it, in `DragTesting`, which `testing`'s `dragFeel` runs on a type's models.
 
 The layers test lists today's violations (its `KNOWN` table), each with the plan phase that removes it. Each is a reach
 into another group's internal modules (LAY-05): `ui/testing.ts` (board) makes its board with `Board.makeRecorded`, as

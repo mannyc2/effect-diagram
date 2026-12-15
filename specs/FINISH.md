@@ -396,6 +396,23 @@ _In progress, led from gpu since 2026-12-14._
       (`~/Documents/effect-diagram-v2-notes/m2/s5-boxes-1-2.md`). FINISH's three M6 deferrals are confirmed.
     - **Box 2:** met as worded, but only the slider runs under both solvers, and "zero reads of internal memory" isn't
       enforced. Phase 5 adds a vary that isn't linear in its numbers, and the `feel-blind` architecture test.
+  - `v2/m2-ui`'s round 2 (992bfc45):
+    - **`DiagramView` alone turns dark under `attribute`.** It brings the views' rule for a dark `data-theme` beside its
+      svg, in a `span` that draws no box (`display:contents`).
+    - **A board's box never takes the page's scroll.** It scrolls a wide drawing across, and nothing up or down
+      (`overflow-y:hidden`).
+    - **`TestBoard` fires Chrome's own events.** Where a test has a DOM, a press, drag, wheel or pinch reaches the
+      view's gesture mount as Chrome's events, in Chrome's order (`ui/hands.ts`). So an event the mount misreads
+      reaches the board as it would in Chrome.
+    - **Recorded Chrome event sequences:** 19 gestures, with a table of what each does to the board, in
+      `~/Documents/effect-diagram-v2-notes/m2/ui-events.md`. Three bugs in m2-interaction's files are pinned as
+      `it.fails` for its next round:
+      - UNMOUNT_HELD: a view unmounted mid-drag leaves the board holding the part.
+      - REMOVED_HELD: a box taken out of the page mid-press leaves the board holding the part.
+      - PINCH_SELECTS: a pinch's first finger selects.
+    - **Found and routed:**
+      - A Kanban card let go over a lane can be put back; it goes to m2-diagnose.
+      - A trackpad pinch zooms 1.06× for the fingers' 1.5×; it goes to m2-ui's round 3.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -475,6 +492,10 @@ _In progress, led from gpu since 2026-12-14._
     grab within 0.5 px of the pointer, whatever the edit does to it (EDIT_MOVES_HELD).
   - **A paint that one drawing lacks reads as clear,** in the engine's measure and in `still`'s alike (FAINT_WHOLE).
     Before, it read as unread, which hid a snap between none and a colour.
+  - **A press cancelled before it moves leaves the selection as it was** (PINCH_SELECTS). A pinch's first finger, or a
+    touch the page takes for a scroll, neither selects nor clears.
+  - **Under `attribute`, `DiagramView`'s root is a `span`,** so that it brings its own dark rule. It can't then sit
+    inside another svg. Under the other schemes it is the svg, as before.
   - **The feel is read in screen px at the press's zoom,** and a drag session's camera is fixed for the drag's life.
     Spec 04 is amended to say so, not the engine (`engine.ts:57`). M3's page tools must end a drag or carry the
     camera into it.
@@ -559,6 +580,9 @@ _In progress, led from gpu since 2026-12-14._
 - **Page tools during a drag.** A drag reads its feel at the press's zoom, and its session's camera is fixed for the
   drag's life (M2). A page tool that moves the camera mid-drag, such as a touch pan or a pinch, must either end the
   drag or carry the new camera into the session. Spec 04 says this; the page-tools contract decides which.
+- **Touch on a real phone.** In headless Chrome under CDP, a touch that landed on a part reached the board only with
+  the touch's next event, 70 ms late in a drag (m2-ui, `ui-events.md`). That may be how CDP dispatches touches. Check a
+  touch drag on a phone before touch is called done.
 
 ### M4: Phase 3 for real (G5 and G2 green)
 

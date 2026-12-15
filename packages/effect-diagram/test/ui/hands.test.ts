@@ -1,0 +1,101 @@
+// @vitest-environment happy-dom
+/**
+ * `TestBoard`'s hands where the test has a DOM: each fires at the view's own gesture mount the events Chrome fires for
+ * its gesture, and the board gets what the mount makes of them. Before this, the hands answered the mount with what it
+ * was assumed to report, so a release the mount misread (Chrome's `lostpointercapture` after `pointerup`, taken as a
+ * cancel: a drop announced "put back") never showed in a `TestBoard` test.
+ *
+ * Worked by hand from the events recorded in headless Chrome 151 (m2's `ui-events.md`) and the mount's reading of them
+ * (`gestures.ts`). A mouse that comes to a point from elsewhere moves there first with no button held, a hover
+ * (`Move`); a press is `Down`; each move while pressed a `Move`; the release `Up`, and the `lostpointercapture` and the
+ * `click` Chrome fires after it nothing more. Two fingers are touches 2 and 3: the first's press is a `Down`, which the
+ * second's press cancels (`Cancel 2`); each finger's move is then a `Pinch`, two to a step over four steps; the second
+ * finger's lift is nothing more, and the first's is its `Up`, then a `Cancel` as it leaves the screen with no pointer
+ * left on the box. Chrome's own run of the same pinch gave the board this order. The pinch's moves spread the fingers
+ * from 100 px apart to 150, each finger's move a pinch of the new gap over the last, so the board's zoom ends at the
+ * product of them, 150 / 100. Control with the wheel is the board's where its page gives no `wheelBehavior` ("only
+ * Control or Command with the wheel", spec 04 §3), the mouse coming to it first, zooming it by `2 ^ (100 / 500)` for
+ * a wheel up 100 px; and the page's where it gives "none", so the board hears the mouse come and no wheel. With no DOM,
+ * the hands answer the mount, whose reading they cannot run: the board hears no hover, one pinch, and every wheel.
+ *
+ * Planted in `gestures.ts` for the check (not kept): the mount's release as it was before m2-interaction's round 5,
+ * which took the `lostpointercapture` after a release as a cancel, gives the board a `Cancel` after the press's `Up`
+ * and after each finger's lift, and the press's and the pinch's checks fail.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as BoardView from "effect-diagram/BoardView"
+import * as Text from "effect-diagram/Text"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as TestBoard from "effect-diagram/ui/testing"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { TestAnimationFrames } from "effect/ui/html/testing"
+import { TestHost } from "effect/ui/testing"
+
+type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
+const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
+  f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
+
+const kanban = Kanban.guide.example as KanbanModel
+
+/** The board's zoom now, as its state holds it. */
+const zoomOf = <M>(t: TestBoard.TestBoard<M>) => Effect.map(SubscriptionRef.get(t.board.state), (s) => s.camera.zoom)
+
+/** Write the docs, Todo's first card (192 x 36 at (32, 76)): its middle. */
+const docs = { x: 128, y: 94 }
+
+/** A board's view whose adapter records each input the view gives the board: its tag, and its pointer's id. */
+const recordedView = (options?: Board.Options<KanbanModel>) =>
+  Effect.gen(function*() {
+    const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640, ...options })
+    const adapter = recorded.board.viewAdapter
+    const given: Array<string> = []
+    const recording: Board.ViewAdapter<KanbanModel> = {
+      ...adapter,
+      dispatch: (input) =>
+        Effect.andThen(
+          Effect.sync(() => given.push("pointer" in input ? `${input._tag} ${input.pointer}` : input._tag)),
+          adapter.dispatch(input)
+        )
+    }
+    const t = yield* TestBoard.mount(recorded, BoardView.make(recording))
+    return { t, given }
+  })
+
+describe("TestBoard's hands, with a DOM: the board gets what the gesture mount makes of Chrome's events", () => {
+  it.effect("a press, then a drag from where it pressed: a hover there first, then each pointer's end once", () =>
+    run(Effect.gen(function*() {
+      const { t, given } = yield* recordedView()
+      yield* t.press(docs)
+      const pressed = given.length
+      expect(given).toEqual(["Move 1", "Down 1", "Up 1"])
+      yield* t.drag(docs, { x: docs.x + 40, y: docs.y }, 4)
+      expect(Array.drop(given, pressed)).toEqual(["Down 1", "Move 1", "Move 1", "Move 1", "Move 1", "Up 1"])
+    })))
+
+  it.effect("two fingers: a press the second cancels, a pinch per finger's move, then the first's end", () =>
+    run(Effect.gen(function*() {
+      const { t, given } = yield* recordedView()
+      yield* t.pinch({ x: 300, y: 150 }, 1.5)
+      expect(given).toEqual(["Down 2", "Cancel 2", ...Array.replicate("Pinch", 8), "Up 2", "Cancel 2"])
+      expect((yield* zoomOf(t)) - 1.5).toBeCloseTo(0, 9)
+    })))
+
+  it.effect("Control with the wheel: the board's with no wheelBehavior given, the page's under \"none\"", () =>
+    run(Effect.gen(function*() {
+      const taken = yield* recordedView()
+      yield* taken.t.wheel({ x: 100, y: 50 }, -100)
+      expect(taken.given).toEqual(["Move 1", "Wheel"])
+      expect((yield* zoomOf(taken.t)) - 2 ** (100 / 500)).toBeCloseTo(0, 9)
+      // The page keeps the wheel, and the board is told nothing of it: a tool it steps with each input sees none.
+      const left = yield* recordedView({ camera: { wheelBehavior: "none" } })
+      yield* left.t.wheel({ x: 100, y: 50 }, -100)
+      expect(left.given).toEqual(["Move 1"])
+      expect(yield* zoomOf(left.t)).toBe(1)
+    })))
+})

@@ -212,6 +212,12 @@ export const layerOutput: Layer.Layer<never> = /*#__PURE__*/ Layer.mergeAll(
 )
 
 /**
+ * The config's layers as `--config` finds them, for a host that keeps them built (`--watch`): the command loads none.
+ * @stability unstable
+ */
+export const layerConfig = Loader.layer
+
+/**
  * The root command: one subcommand per verb, `render`, `film`, `mcp`, `types` and `doctor`, with `--config` shared by
  * all of them.
  * @stability unstable

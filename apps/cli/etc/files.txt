@@ -3,4 +3,6 @@ README.md
 bin/effect-diagram.ts
 package.json
 src/host.ts
+src/http.ts
 src/video.ts
+src/watch.ts

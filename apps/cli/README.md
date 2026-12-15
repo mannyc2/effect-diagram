@@ -40,4 +40,28 @@ import { mermaid as orgChart } from "./orgChart.ts"
 export default { types: Diagram.register([orgChart]) } satisfies Cli.Config // also fonts, assets, rasterizer, engines
 ```
 
+`--watch` keeps the command running: it runs once, then again whenever the config file changes (`--config`'s, else
+`./effect-diagram.config.ts`, even one written after it starts). Each run after a change imports the file anew and
+builds the command's services and the config's layers afresh, the rasterizer among them, once the build before is
+released: its finalizers run, so what a slot held open, a worker pool or a browser, is closed, not left behind. A
+change stops a run still going; a run or a config that fails says why on stderr, and the next change runs it again.
+Ctrl-C stops the watch. The diagram files are not watched, and a module the config imports is read once.
+
+```sh
+bunx effect-diagram draw flow.mmd --png flow.png --watch   # flow.png drawn again each time the config is saved
+```
+
+A config's `assets` slot that leaves its `HttpClient` to the command fetches pictures by address over the command's
+own client, which pins each request: it resolves the name itself, refuses it when any address it resolves to is
+loopback, link-local or private, and connects to the first address it checked, the name kept for `Host` and TLS, so a
+name that answers otherwise when asked again (DNS rebinding) is never reached. `Cli.Config` does not type a slot that
+needs a client, so such a config goes without `satisfies`:
+
+```ts
+// effect-diagram.config.ts
+import * as Assets from "effect-diagram/Assets"
+
+export default { assets: Assets.layerHttp({ allow: (url) => url.hostname === "img.example.com" }) }
+```
+
 MIT licensed.

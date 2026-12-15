@@ -26,7 +26,9 @@
   "files": [
     "bin/effect-diagram.ts",
     "src/host.ts",
-    "src/video.ts"
+    "src/http.ts",
+    "src/video.ts",
+    "src/watch.ts"
   ],
   "publishConfig": {
     "access": "public",

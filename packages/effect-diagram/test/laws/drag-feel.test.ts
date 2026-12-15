@@ -131,7 +131,8 @@ interface Known {
 // `fadeIn` off, the route's is 80.80 px). m2-interaction's catalog fixes (a part keyed by its place followed through an
 // order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
 // layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
-// snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again.
+// snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again. m2-feel-laws'
+// `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`.
 const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
   "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
   "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
@@ -157,6 +158,13 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
+const SNAP_TIMING = "a line's end settles on the node its renders' timing picks: dragging edges/n0->n2's end to " +
+  "(246.2, 148.0), renders landing as asked match nodes/n3 on the way and keep it at the stop; held, nothing " +
+  "matches on the way or as they land at the stop, and the tour's first move matches nodes/n4. The tour, 1.2 " +
+  "admitPx away and back, leaves either for the start at (200.7, 120.5) and comes back to the node it left at " +
+  "(215.9, 129.7) (undiagnosed: the catalog guesses a line's end at a node's centre, gestures.ts endSpecs, and a " +
+  "render puts it on the border; closest's winner is kept through whenFar's far, as CHATTER's; m2-diagnose, M2)"
+
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
   { law: "still", on: ["a free layout"], bug: RE_GRID },
@@ -164,7 +172,8 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "still", on: ["Gantt", "GitGraph", "Ishikawa", "Journey"], bug: TEXT_SNAPS },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
-  { law: "small", on: ["QuadrantChart"], bug: HALO }
+  { law: "small", on: ["QuadrantChart"], bug: HALO },
+  { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
 ]
 
 /** `law` on `target`: where it reaches the target it holds, having checked something; elsewhere it checked nothing. */

@@ -100,7 +100,8 @@ interface Known {
 // the same; the rest found moving this test off v1, named by no lane. m2-drag's second round (36847ac6) fixed the
 // face's and the box's first-sample bugs, and with them small on the face; behind them, still on the face a pupil's
 // jump, and still on the box a rest across the press's tremor radius, which was the law's (m2-feel-laws now reaches
-// its first stop by a move), and behind that a finger's jump.
+// its first stop by a move), and behind that a finger's jump. m2-feel-laws' `order`, which holds a drag's renders to
+// its stop against their landing as asked, found `BOX_ORDER`.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
 const FINGER_AT_REST = "at rest, dragging the box by its vary, a finger (hands.left/finger.0, from the squashed " +
@@ -121,6 +122,11 @@ const BOX_BLEND = "dragging the box by its vary, a finger jumps 21 px as the poi
 const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointer moves 1.5 px; with the kernel's " +
   "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
 
+const BOX_ORDER = "dragging the box by its right side from the start placed off the middle and leaning, renders " +
+  "landing as asked and renders held till the pointer stops settle the vary on two shapes 41.42 px apart: held, " +
+  "the body is 159 px tall, not 200, 147 px wide, not 134, and the lid 36 px lower (undiagnosed: the solve finds " +
+  "another solution by where it starts, as BOX_BLEND's jumps; m2-diagnose, M2)"
+
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "box", bug: FINGER_AT_REST },
   { law: "still", on: "hands", bug: HANDS_JUMP },
@@ -129,7 +135,8 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "blend", on: "face", bug: FACE_BLEND }
+  { law: "blend", on: "face", bug: FACE_BLEND },
+  { law: "order", on: "box", bug: BOX_ORDER }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

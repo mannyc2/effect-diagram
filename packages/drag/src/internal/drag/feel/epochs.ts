@@ -98,7 +98,7 @@ const wentBack = <S, A>(from: Start<S, A>, id: string): Start<S, A> => {
   return at
 }
 
-/** A start as the drag goes on from it, before it is drawn: its path, state, the action to it and the start before it. */
+/** A start as the drag goes on from it, not yet drawn: its path, state, the action to it and the start before it. */
 interface Next<S, A> {
   readonly path: string
   readonly state: S

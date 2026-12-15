@@ -125,7 +125,7 @@ const larger = (a: Rate, b: Rate): Rate => ({
   words: Math.max(a.words, b.words)
 })
 
-/** How a mark changes from one frame to another: its box's move in screen px, and its fade, a whole one as `fade` px. */
+/** How a mark changes between two frames: its box's move in screen px, and its fade, a whole one as `fade` px. */
 const changeOf = (p: Drawn | undefined, q: Drawn | undefined, zoom: number, fade: number) => ({
   move: p === undefined || q === undefined ? 0 : boxMove(p.box, q.box) * zoom,
   fade: Math.abs((p?.opacity ?? 0) - (q?.opacity ?? 0)) * fade

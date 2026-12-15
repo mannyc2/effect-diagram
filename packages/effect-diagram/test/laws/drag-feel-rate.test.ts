@@ -138,8 +138,9 @@ describe("glides counts a text whose words the listed renders change", () => {
     ))
 
   /**
-   * The caption gone while its knob's centre is between 52 and 55: at zoom 0.5, at 54, its fade of 0.90 counts
-   * 142.54 px of the 158.11 px diagonal, against the 79.56 px its words allow as the pointer moves 2 px.
+   * The caption gone while its knob's centre is between 52 and 55: at zoom 0.5, as the pointer moves 2 px from 50 to
+   * 54, it goes from whole (the landing at 50 shown at once, JOIN_FADES) to gone, a whole fade, the 158.11 px
+   * diagonal, against the 79.56 px its words allow.
    */
   it.effect("rejects the caption fading out whole in a step, past what its words allow", () =>
     Effect.map(
@@ -151,7 +152,7 @@ describe("glides counts a text whose words the listed renders change", () => {
       (result) => {
         expect(result?.ok).toBe(false)
         expect(result?.message).toBe(
-          "small fails on case 0, part knob, zoom 0.5, seed 1: mark caption jumped 142.54 px as the pointer moved 2.00 px"
+          "small fails on case 0, part knob, zoom 0.5, seed 1: mark caption jumped 158.11 px as the pointer moved 2.00 px"
         )
       }
     ))
@@ -306,7 +307,8 @@ describe("glides reads its rate where the state is", () => {
 
   /**
    * The side gone while the knob's centre is between 100 and 103: at zoom 0.5, as the pointer moves 1.49 px from 97.76
-   * to 100.75, its fade of 0.61 counts 96.76 px of the diagonal, against the 47.7 px its fade where the state is allows.
+   * to 100.75, its fade of 0.61 counts 96.76 px of the diagonal, against the 47.7 px its fade where the state is
+   * allows.
    */
   it.effect("rejects the side fading out whole in a step, past what its fade where the state is allows", () =>
     Effect.map(
@@ -369,9 +371,9 @@ const edge = {
 describe("glides reads the state itself with its nudges where they give no rate", () => {
   /**
    * The knob fades a sixteenth a unit from 84: at zoom 0.5, as `blend` walks out from the press in 1.49 px steps, 2.99
-   * units, from 82.84 to 85.82 it fades 0.11, 17.99 px of the 158.11 px diagonal, against the 3.49 px the listed renders
-   * at 42 and 58 allow. Pressed again where the state is, past 92 a nudge 8 units on draws no knob: the state itself and
-   * the nudge 8 units back, 4 px apart, fade it 0.5, 19.76 px a px, which allows 59.5 px a step.
+   * units, from 82.84 to 85.82 it fades 0.11, 17.99 px of the 158.11 px diagonal, against the 3.49 px the listed
+   * renders at 42 and 58 allow. Pressed again where the state is, past 92 a nudge 8 units on draws no knob: the state
+   * itself and the nudge 8 units back, 4 px apart, fade it 0.5, 19.76 px a px, which allows 59.5 px a step.
    */
   it.effect("blend holds on a knob that fades out and goes, having checked something", () =>
     Effect.map(lawOn(whole, "blend", edge), (result) => {

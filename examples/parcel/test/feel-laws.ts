@@ -100,7 +100,8 @@ interface Known {
 // tremor's weights (`EYE_AT_REST` on v2/phases, `THIN_BLEND`'s) not reaching a between drawn by its join's renders.
 // Merged with m2-feel-laws' `boxOf`, which reads a placed mark's map once, the feel presses a flap on it: `follow`
 // and `order` hold on the flaps (`PRESS_OFF_FLAP`, `OFF_FLAP_WALK`), and `blend` meets `LID_JUMPS`; `order` holds on
-// the box (`BOX_ORDER`, which met `UNASKED` there through the same press).
+// the box (`BOX_ORDER`, which met `UNASKED` there through the same press). On the lid, with both merged, `small`
+// meets the lid's vary shut for its first frame (`LID_SHUTS`).
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
   "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
   "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
@@ -108,14 +109,20 @@ const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the poi
   "GROUP_SHIFT; m2-drag, M2)"
 const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
   "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
-  "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, from " +
-  "noticing, the side Parcel fades out before it goes edge-on fading back in by the kernel's `fadeIn` as the box " +
-  "turned back (JOIN_FADES)"
+  "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, " +
+  "from noticing, the side Parcel fades out before it goes edge-on fading back in by the kernel's `fadeIn` as the " +
+  "box turned back (JOIN_FADES)"
 
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
   "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
   "that the listed renders' moves allow where the state is, 3.94 px a px (2.10 at the press); the fade they show at " +
   "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
+const LID_SHUTS = "from the start placed off the middle and leaning, as small's walk across the left lid's poses " +
+  "(standing up, laid back) leaves them for the lid's vary, the vary's first frame draws the numbers it starts from, " +
+  "the lid shut and the tape across the top whole, the lid carried toward the pointer inside its placed group " +
+  "(GROUP_SHIFT), and the next, 2.35 px on, its solve's, the lid at the end of its range (160.43°) and the tape " +
+  "gone: tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (for " +
+  "m2-diagnose, M2)"
 const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth), the grabbed point is 0.51 px from the pointer where a " +
   "listed state's is under it, with the kernel's `fadeIn` on; off, the mouth holds and the brows (case 2, " +
   "brows/left) leave it 1.39 px off at a listed state: undiagnosed (m2-drag, M2)"
@@ -127,6 +134,7 @@ const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list
   "(feel/laws/continuous.ts paced; m2-feel-laws, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
+  { law: "small", on: "flaps", bug: LID_SHUTS },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: FACE_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },

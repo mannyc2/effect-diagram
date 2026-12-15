@@ -8,9 +8,10 @@
  * law that finds a bug in the engine is `it.fails` on the targets showing it, naming the bug and its milestone; when
  * the fix lands its entry goes, and the law runs on every target. Then a drop that lands on nothing, planted at the
  * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md's
- * table) and its `matched` seam's, each rejected by the laws aimed at it, which the real kernel passes; and a solver
+ * table) and its `matched` seam's, each rejected by the laws aimed at it, which the real kernel passes; a solver
  * planted through `VarySolver` that moves a vary's first number alone, which the arm shows and the slider, with one
- * number, cannot. Seed 1, as the gate runs (T1).
+ * number, cannot; and one that answers a vary's numbers in a new array (FRESH_NUMBERS), on which `order` fails rather
+ * than hangs. Seed 1, as the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -262,4 +263,33 @@ describe("a solver that moves a vary's first number alone", () => {
         /^betweenExactAtVertices fails on case 0, part knob, zoom [\d.]+, seed 1: at a listed state's anchor, mark links is [\d.]+ px off its render$/
       )
     }).pipe(Effect.provide(firstAlone)))
+})
+
+/** Levenberg-Marquardt's numbers in a new array each time, as a solver written with `Array.map` answers them. */
+const copied = Layer.succeed(
+  Drag.VarySolver,
+  Drag.VarySolver.of({ solve: (p) => [...levenbergMarquardt.solve(p)] })
+)
+
+describe("a solver that answers a vary's numbers in a new array each time (m2-diagnose's FRESH_NUMBERS)", () => {
+  /**
+   * The engine reads a solve's numbers as new by reference, so with this solver the slider's continuous drag asks for a
+   * render at every sample, at rest too (`../drag/diagnosed.test.ts`). `order` holds the renders from the press till
+   * the pointer is at an anchor, then lets one through there and sends a sample there, till none waits: here one always
+   * waits, a new one asked each time. Pressed at 50 (case 0) at zoom 0.5, the vary's listed states are its value
+   * nudged 8 each way, anchors 4 screen px from the press; a step there matches the vary and asks a render, held. The
+   * first arrival that holds them meets it, and `order` fails once `2 · admitMs` of samples at the anchor, 29 at
+   * 120 Hz, have each asked another, rather than hang till the test's time runs out.
+   */
+  it.effect(
+    "order fails on the slider's vary at its first held arrival, a render asked each time one lands, not hanging",
+    () =>
+      Effect.map(TARGETS.continuous(DragTesting.feel, ["order"]), ([result]) => {
+        expect(result?.message).toBe(
+          "order fails on case 0, part knob, zoom 0.5, seed 1: the pointer resting at the stop, the drag asked for " +
+            "another render each time one landed there, 29 times in a row"
+        )
+      }).pipe(Effect.provide(copied)),
+    30_000
+  )
 })

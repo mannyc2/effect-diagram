@@ -4,8 +4,8 @@
  * steps of 10° or 45°, or dropped back to where the drag began on every other half degree, so the lid flickers. Each is
  * planted as m2-v1-out planted it: the fade through the engine's kernel seam, the lid in the patch its vary saves
  * (Parcel's `varied`), which the drag renders and a drop lands. `blend` rejects each, and holds, having checked
- * something, on the correct engine and lid. Parcel's starts and drags are its own laws test's
- * (`examples/parcel/test/Laws.test.ts`), at zoom 1, seed 1.
+ * something, on the correct engine and lid. Parcel's starts and drags are those its own feel laws run from
+ * (`examples/parcel/test/feel-laws.ts`), at zoom 1, seed 1.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"

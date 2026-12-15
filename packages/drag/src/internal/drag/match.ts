@@ -399,11 +399,26 @@ const joined = <M, A>(
   return b
 }
 
+/** Half a screen px: a pointer that moves less than it from where it last moved is at rest, as law 2 counts one. */
+const REST_PX = 0.5
+
+/**
+ * Where a between is read: where the pointer last moved past the jitter (`Memory.anchor`) while it rests within half a
+ * screen px of there, as law 2 counts a rest; else where it is. Its weights can turn far faster than the pointer moves
+ * (a target a px off the line through two others takes a quarter of the weight for a quarter px), so a rest's tremor
+ * would move them; read where the pointer last moved, a rest moves none.
+ */
+const restingAt = <M, A>(c: Ctx<M, A>): Ctx<M, A> =>
+  hyp(c.pointer, c.m.anchor) < REST_PX * c.m.feel.scale
+    ? { ...c, p: heldAt(c.m, c.m.anchor), pointer: c.m.anchor }
+    : c
+
 const evalBetween = <M, A>(
-  c: Ctx<M, A>,
+  at: Ctx<M, A>,
   s: Extract<Keyed<M, A>, { readonly _tag: "Between" }>,
   path: string
 ): Result<M, A> => {
+  const c = restingAt(at)
   // Every child first: a vary among them is solved for the pointer before the weights are read.
   const results = Array.map(s.nodes, (n, i) => evaluate(c, n, `${path}.${i}`))
   const near = nearOf(results)

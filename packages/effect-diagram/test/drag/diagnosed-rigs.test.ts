@@ -13,7 +13,8 @@
  * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match held
  *   nothing for the start. Fixed by m2-drag (58c13c5e): the first match holds the start for the stickiness, as a
  *   match it shows.
- * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights follow tremor at rest. m2-drag's.
+ * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights followed tremor at rest. Fixed by m2-drag:
+ *   within half a screen px of where the pointer last moved, a between is read there.
  * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part was shifted inside its group by a delta
  *   measured where it is drawn. Fixed by m2-drag: the delta is taken back through the group's map (and the camera's,
  *   and a pose about a fixed point) before it moves the part's own points.
@@ -203,7 +204,7 @@ describe("FIRST_NO_HOLD: the first match holds the start, so a stop nearer than 
   )
 })
 
-describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
+describe("THIN_BLEND: a between's weights hold at rest, tremor or not", () => {
   /** Where each state draws the knob's centre (the start, 0, at (95, 50)), and the tag's: at 20, but at 280 for 3. */
   const KNOBS: Readonly<Record<number, Scene.Point>> = {
     0: { x: 95, y: 50 },
@@ -230,9 +231,13 @@ describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
    * quarter of the third target's height off the line: barycentric weights 0.375, 0.375 and 0.25, the tag at
    * 20 + 0.25 × 260 = 85, 65 px on. Law 2 lets a mark move at rest the scene's diagonal per `admitMs` plus the
    * pointer's move: sqrt(300² + 100²) × 16 / 120 + 0.25 + 0.5 = 42.91 px a sample.
+   *
+   * The tremor is 0.25 px from where the pointer last moved, (95, 50), within the half px law 2 counts as rest: the
+   * between is read there (match.ts `restingAt`), the weights stay a half and a half, and the tag at 20. Read at the
+   * trembling pointer, the tag jumped the 65 px.
    */
-  it.effect.fails(
-    "a quarter px of tremor moves a quarter of a between's weight onto a target a px off the line through the others: a mark that member draws elsewhere jumps 65 px at rest, past still's 42.91 (match.ts weighed reads the weights at the trembling pointer, glide.ts step; m2-drag, M2)",
+  it.effect(
+    "a quarter px of tremor moves no weight of a between at rest, even onto a target a px off the line through the others: the tag that member draws elsewhere stays at 20",
     () =>
       Effect.gen(function*() {
         const target = slider({
@@ -247,6 +252,7 @@ describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
         const trembled = yield* moveTo(s, 95, 50.25, 13)
         expect(centreX(rest, "tag")).toBeCloseTo(20, 6)
         expect(Math.abs(centreX(trembled, "tag") - centreX(rest, "tag"))).toBeLessThanOrEqual(42.91)
+        expect(centreX(trembled, "tag")).toBeCloseTo(20, 6)
       })
   )
 })

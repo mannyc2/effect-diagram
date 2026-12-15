@@ -7,10 +7,10 @@
  * 2). A law holds, having checked something, on every target it reaches, and says it checked nothing on any other. A
  * law that finds a bug in the engine is `it.fails` on the targets showing it, naming the bug and its milestone; when
  * the fix lands its entry goes, and the law runs on every target. Then a drop that lands on nothing, planted at the
- * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md), each
- * rejected by the laws aimed at it, which the real kernel passes; and a solver planted through `VarySolver` that moves
- * a vary's first number alone, which the arm shows and the slider, with one number, cannot. Seed 1, as the gate runs
- * (T1).
+ * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md's
+ * table) and its `matched` seam's, each rejected by the laws aimed at it, which the real kernel passes; and a solver
+ * planted through `VarySolver` that moves a vary's first number alone, which the arm shows and the slider, with one
+ * number, cannot. Seed 1, as the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -157,6 +157,25 @@ const MUTANTS: ReadonlyArray<Mutant> = [
       ["still", "continuous", "the match changed with the pointer at rest"],
       ["jitter", "continuous", "tremor changed the match"]
     ]
+  },
+  /**
+   * The engine before COALESCED (drag-semantics §8): a move matched at its own point alone, what a host coalesced into
+   * it feeding the velocity only. Pressed at 50 (case 0) at zoom 0.5, the stops' anchors lie 50 screen px apart on one
+   * line; walking from the start's toward the others 3 px a sample, the pointer gives value=150 the match at its first
+   * point more than 29 px along, where 150's anchor is 8 px nearer than the start's, the sample before holding the
+   * start. The path sent again with the pointer back at that sample as the next frame's own, the point the match
+   * changed at coalesced into it: at 120 Hz value=150 shows there and holds back a step, the start taking it back only
+   * under 21 px along, and at 60 Hz, each coalesced point matched, it shows too. Matched at the frame's own point
+   * alone, 150's anchor is never 8 px nearer, and value=150 never shows.
+   */
+  {
+    name: "a move matched at its own point alone",
+    change: { matched: (s) => [{ at: s.at, t: s.t }] },
+    rejects: [[
+      "rateInvariance",
+      "stops",
+      "a path crossing into value=150 at a coalesced point alone, and back, matches differently at 120 Hz and at 60 Hz"
+    ]]
   }
 ]
 

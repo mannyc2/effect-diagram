@@ -57,6 +57,11 @@ export interface Kernel {
   ) => ReadonlyArray<number>
   /** The velocity in screen px per ms. */
   readonly velocity: (passed: ReadonlyArray<Passed>, now: number) => Scene.Point
+  /**
+   * A move is matched at each point a host coalesced into it, in turn, then at its own, each paying its own admission
+   * (drag-semantics §8); else at its own alone, the coalesced points feeding the velocity only.
+   */
+  readonly matchesCoalesced: boolean
   /** A switch zeroes the velocity. */
   readonly resetsVelocity: boolean
   /** A switch's preview leaves the held part out. */
@@ -111,6 +116,7 @@ export const correct: Kernel = {
   keepsGrip: true,
   weights: (q, anchors) => linear(q, anchors),
   velocity: fitted(2),
+  matchesCoalesced: true,
   resetsVelocity: false,
   losesHeld: false,
   chainKeepsFirst: false,
@@ -194,6 +200,9 @@ export const variants: ReadonlyArray<Variant> = [
   }),
   variant("feel in the scene's px, not screen px", ["zoomInvariance", "small"], { screenPx: false }),
   variant("a velocity from the last two samples: it depends on the rate", ["rateInvariance"], { velocity: lastTwo }),
+  variant("a move matched at its own point alone, what it coalesced feeding the velocity only", ["rateInvariance"], {
+    matchesCoalesced: false
+  }),
   variant("a switch zeroes the velocity", ["handoff"], { resetsVelocity: true }),
   variant("a switch's preview loses the held part", ["handoff"], { losesHeld: true }),
   variant("a chain that never pops and drops on its first switch", ["chainRoundTrip"], { chainKeepsFirst: true }),

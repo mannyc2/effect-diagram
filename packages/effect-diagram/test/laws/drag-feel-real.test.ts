@@ -326,4 +326,22 @@ describe("follow on m2-diagnose's PAST_REACH slider", () => {
         expect(result?.counterexample).toMatchObject({ found: { pointer: { x: expect.closeTo(167.91, 2) } } })
       }
     ))
+
+  /**
+   * The same drag under `Drag.withFloating`: the knob is drawn on the pointer wherever it goes, past the track's end
+   * too, so at rest at 167.91 its grabbed point is on the pointer, the knob centred at 338.00, while the track and all
+   * else are where the render of 300 draws them. The engine says the knob floats (`Driver.floats`), so `follow` holds
+   * its grabbed point to the pointer and every other mark to the render.
+   */
+  it.effect("floating, the knob on the pointer past the track's end: follow holds, having checked something", () =>
+    Effect.map(
+      DragTesting.feel(slider({ spec: (state) => Drag.withFloating(continuous(state)) }), pressed, {
+        laws: ["follow"]
+      }),
+      ([result]) => {
+        expect(result?.message).toBeUndefined()
+        expect(result?.ok).toBe(true)
+        expect(result?.checked).toBeGreaterThan(0)
+      }
+    ))
 })

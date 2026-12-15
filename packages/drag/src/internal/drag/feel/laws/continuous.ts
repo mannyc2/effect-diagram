@@ -16,10 +16,10 @@ import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
 import { check, HZ120, rest, type Run, type Seen, settledPreview, walk } from "../drive.ts"
 import { shownFrom, type Starts, startsOf, walkKeeping } from "../epochs.ts"
-import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
+import { anchorPoints, heldGrip, heldIn, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through, toSegment } from "../paths.ts"
 import { type Frame, frameOf, leewayOf, type Near, outrunNear, ratesNear } from "../rate.ts"
-import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
+import { type Drawn, drawnOf, hyp, mostChanged, partMarks, type Point } from "../space.ts"
 import { sameAction } from "./stamps.ts"
 
 /** Samples enough for any fade to end by time: `2 · admitMs` at 120 Hz. */
@@ -226,8 +226,8 @@ const twinReach = (anchors: ReadonlyArray<Point>, p: Point): number => {
  * epoch's own start (`drawShown`), landed and faded in (drag-semantics §5): every mark within half a screen px of where
  * the render draws it, the held part too, which past the numbers' reach stays where they stop (§7). Read at rest, not
  * on every settled frame, which may still be fading a landing in (law 2); a state that cannot be drawn so is
- * `statesGlide`'s to count. A part under `withFloating` is drawn on the pointer, but a law reads no spec's insides
- * (`Driver`): such a part past its vary's reach fails here (spec 04 §4.1 item 4, M2).
+ * `statesGlide`'s to count. A held part the engine floats (`Driver.floats`, `withFloating`) is drawn on the pointer
+ * instead: its grabbed point within half a px of it, every other mark where the render draws it (spec 04 §4.1 item 4).
  */
 const drawnAtRest = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
@@ -244,10 +244,16 @@ const drawnAtRest = <S, A, R, E>(
       const p = yield* settledPreview(run)
       const drawing = p.continuous ? yield* drawShown(ctx, yield* startsOf(ctx, run.seen, specs), p) : undefined
       if (drawing === undefined || Result.isFailure(drawing) || Option.isNone(drawing.success)) continue
-      const most = mostChanged(drawnOf(p.scene), drawing.success.value.drawn, ctx.zoom, ctx.diag)
+      const floats = ctx.driver.floats?.(specs.get(p.epoch) ?? ctx.spec, p.matchId) ?? false
+      const held = floats ? partMarks(p.scene, heldIn(ctx, p)) : new Set<string>()
+      const most = mostChanged(drawnOf(p.scene), drawing.success.value.drawn, ctx.zoom, ctx.diag, (id) => held.has(id))
+      const miss = floats ? Option.match(heldGrip(ctx, p), { onNone: () => Infinity, onSome: (g) => hyp(g, end) }) : 0
+      const what = most.change > 0.5
+        ? `mark ${most.id} is ${most.change.toFixed(2)} px from where the state shown draws it`
+        : `the floating part's grabbed point is ${miss.toFixed(2)} px from the pointer`
       yield* check(
-        most.change <= 0.5,
-        `at rest past the anchors, mark ${most.id} is ${most.change.toFixed(2)} px from where the state shown draws it`,
+        most.change <= 0.5 && miss <= 0.5,
+        `at rest past the anchors, ${what}`,
         () => ({ pointer: end, matchId: p.matchId })
       )
       ctx.tally.checked += 1

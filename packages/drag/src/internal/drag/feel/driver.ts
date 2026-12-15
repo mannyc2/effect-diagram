@@ -30,6 +30,11 @@ export interface Driver {
   readonly grabOf: (scene: Scene.Scene, part: string, at: Scene.Point, ends?: boolean, body?: boolean) => Drag.Grab
   /** `Drag.grabPoint`: where a grab sits on a part as a scene draws it; undefined where it draws no such part. */
   readonly grabPoint: (scene: Scene.Scene, part: string, grab: Drag.Grab) => Scene.Point | undefined
+  /**
+   * Whether the match `matchId` of `spec` draws the held part on the pointer, over the state behind it, as
+   * `Drag.withFloating` draws it: the engine's own reading of the spec, as `reach` is. Absent, no part floats.
+   */
+  readonly floats?: (<S, A>(spec: Drag.Spec<S, A>, matchId: string) => boolean) | undefined
   /** The feel the engine drags with (`Drag.Feel` in context). */
   readonly feel: Effect.Effect<Drag.FeelConfig>
 }

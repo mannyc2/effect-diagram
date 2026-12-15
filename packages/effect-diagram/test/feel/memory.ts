@@ -76,6 +76,8 @@ export interface Mem {
   readonly feel: Feel
   readonly knob: Knob
   readonly kind: Kind
+  /** The vary's knob is drawn on the pointer (`Spec.floating`), as `Drag.withFloating` draws a part. */
+  readonly floating: boolean
   readonly part: string
   readonly zoom: number
   grip: { readonly u: number; readonly v: number }
@@ -142,6 +144,7 @@ export const make = (kernel: Kernel, feel: Feel, spec: Spec, options: Drag.Start
     feel,
     knob,
     kind: KIND[knob],
+    floating: spec.floating,
     part: options.part,
     zoom,
     grip: { u: (pointer.x - knobBox.x) / SIDE, v: (pointer.y - knobBox.y) / SIDE },
@@ -419,7 +422,7 @@ const float = (m: Mem, scene: Scene.Scene): Scene.Scene => {
 export const compose = (m: Mem): Scene.Scene => {
   if (m.ended === "cancelled") return m.startScene
   m.drawn = drawnOf(m)
-  const floats = m.kind === "chain" || (m.kind === "vary" && m.kernel.floatsVary)
+  const floats = m.kind === "chain" || (m.kind === "vary" && ((m.floating && m.kernel.floats) || m.kernel.floatsVary))
   let scene = floats ? float(m, m.drawn) : m.drawn
   if (m.reflowFrom !== undefined) {
     const t = m.kernel.rebaseJumps ? 1 : clamp((m.t - m.reflowFrom.t0) / 150, 0, 1)

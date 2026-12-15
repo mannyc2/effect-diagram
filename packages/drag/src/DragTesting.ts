@@ -6,13 +6,53 @@
  *
  * @since 1.0.0
  */
+import * as Array from "effect/Array"
 import type * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as String from "effect/String"
 import * as Drag from "./Drag.ts"
 import type { Driver } from "./internal/drag/feel/driver.ts"
 import { feelWith } from "./internal/drag/feel/suite.ts"
 import type { Case, Law, Result } from "./internal/drag/feel/types.ts"
+import * as Nodes from "./internal/drag/nodes.ts"
 
 export type { Case, Law, Result } from "./internal/drag/feel/types.ts"
+
+/**
+ * Whether the match `matchId` of `spec` floats: its own id (after the starts a switch went through) names a `vary` or
+ * a `between` the spec holds under `withFloating`, as the engine names its nodes (`Nodes.resolve`), whose part it
+ * draws on the pointer over the state behind it.
+ */
+const floats = <S, A>(spec: Drag.Spec<S, A>, matchId: string): boolean => {
+  const own = Array.lastNonEmpty(String.split(matchId, ">"))
+  const under = (n: Nodes.Keyed<S, A>, floating: boolean): Option.Option<boolean> => {
+    switch (n._tag) {
+      case "Vary":
+        return n.id === own ? Option.some(floating) : Option.none()
+      case "Between":
+        return n.id === own ? Option.some(floating) : among(n.nodes, floating)
+      case "Closest":
+      case "Custom":
+        return among(n.nodes, floating)
+      case "WhenFar":
+        return Option.orElse(under(n.node, floating), () => under(n.background, floating))
+      case "Floating":
+        return under(n.node, true)
+      case "OnDrop":
+      case "During":
+      case "Chaining":
+      case "Transition":
+        return under(n.node, floating)
+      case "Fixed":
+      case "DropTarget":
+      case "Switch":
+        return Option.none()
+    }
+  }
+  const among = (nodes: ReadonlyArray<Nodes.Keyed<S, A>>, floating: boolean): Option.Option<boolean> =>
+    Array.findFirst(nodes, (c) => under(c, floating))
+  return Option.getOrElse(under(Nodes.resolve(Nodes.nodeOf(spec), {}), false), () => false)
+}
 
 /** The drag every caller gets, as the suite drives it. */
 const engine: Driver = {
@@ -21,6 +61,7 @@ const engine: Driver = {
   mainMarks: Drag.mainMarks,
   grabOf: Drag.grabOf,
   grabPoint: Drag.grabPoint,
+  floats,
   feel: Drag.Feel
 }
 

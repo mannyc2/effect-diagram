@@ -6,6 +6,7 @@ import * as Camera from "@effect-diagram/scene/Camera"
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import type * as Drag from "../../../Drag.ts"
@@ -147,16 +148,64 @@ const lightness = (L: number): number => {
 /** Each mark's fill and stroke as drawn (`Tint`), and how much of the mark shows (its opacity), by its id. */
 export type Colours = ReadonlyMap<string, readonly [fill: Tint, stroke: Tint, shows: number]>
 
-/** A paint value as each palette draws it (`Tint`). */
-const tintOf = (scene: Scene.Scene, v: string | undefined): Tint => {
+/**
+ * A paint value as each palette names it, light then dark: none where it draws nothing (none named, or `none`), and
+ * `"unread"` where it names a fill the scene defines (a gradient).
+ */
+const namedIn = (scene: Scene.Scene, v: string | undefined): undefined | "unread" | readonly [string, string] => {
   if (v === undefined || v === "none") return undefined
   if (scene.defs?.fills !== undefined && Record.has(scene.defs.fills, v)) return "unread"
   const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
-  const [light, dark] = swatch === undefined ? [v, v] : [swatch.light, swatch.dark ?? swatch.light]
-  const both = Option.getOrUndefined(Option.all([Color.toOklab(light), Color.toOklab(dark)]))
-  return both === undefined
-    ? "unread"
-    : Array.map(both, (c) => [lightness(c[0]) * c[3], c[1] * c[3], c[2] * c[3], c[3]] as const)
+  return swatch === undefined ? [v, v] : [swatch.light, swatch.dark ?? swatch.light]
+}
+
+/** A colour as `Tint` reads it: OKLab with okhsl's lightness, premultiplied by its alpha, that alpha last. */
+const readOf = (c: Color.Oklab): readonly [number, number, number, number] => [
+  lightness(c[0]) * c[3],
+  c[1] * c[3],
+  c[2] * c[3],
+  c[3]
+]
+
+/** A paint value as each palette draws it (`Tint`). */
+const tintOf = (scene: Scene.Scene, v: string | undefined): Tint => {
+  const named = namedIn(scene, v)
+  if (named === undefined || named === "unread") return named
+  const both = Option.getOrUndefined(Option.all([Color.toOklab(named[0]), Color.toOklab(named[1])]))
+  return both === undefined ? "unread" : Array.map(both, readOf)
+}
+
+/** A channel half a byte either way, kept within the bytes a colour is written in. */
+const HALF_BYTE = [-0.5, 0.5] as const
+
+/**
+ * How far a colour may lie from the one it was written for, as `tintMove` reads a colour, a whole change 1: written to
+ * whole bytes of sRGB (scene `Color`'s `written`), each channel up to half a byte off the mix, so the most any corner
+ * of that half-byte box (within 0 to 255) moves its reading; 0 where it does not read as sRGB.
+ */
+const roundingOf = (v: string): number =>
+  Option.match(Color.rgba(v), {
+    onNone: () => 0,
+    onSome: ([r, g, b, alpha]) => {
+      const at = readOf(Color.oklab([r, g, b, alpha]))
+      const byte = (c: number, d: number) => Number.clamp(c + d, { minimum: 0, maximum: 255 })
+      let most = 0
+      for (const dr of HALF_BYTE) {
+        for (const dg of HALF_BYTE) {
+          for (const db of HALF_BYTE) {
+            const q = readOf(Color.oklab([byte(r, dr), byte(g, dg), byte(b, db), alpha]))
+            most = Math.max(most, Math.hypot(q[0] - at[0], q[1] - at[1], q[2] - at[2]))
+          }
+        }
+      }
+      return most
+    }
+  })
+
+/** A paint value's rounding as written (`roundingOf`), the more of its two palettes'; 0 where it draws no colour. */
+const paintRounding = (scene: Scene.Scene, v: string | undefined): number => {
+  const named = namedIn(scene, v)
+  return named === undefined || named === "unread" ? 0 : Math.max(roundingOf(named[0]), roundingOf(named[1]))
 }
 
 /**
@@ -197,6 +246,10 @@ const tintMove = (p: Tint, q: Tint): number => {
   })
 }
 
+/** How far a mark's fill or stroke moved (`tintMove`), by as much of the mark as shows, a whole change 1. */
+const repaint = (a: readonly [Tint, Tint, number], b: readonly [Tint, Tint, number]): number =>
+  Math.max(tintMove(a[0], b[0]), tintMove(a[1], b[1])) * Math.max(a[2], b[2])
+
 /**
  * The mark whose fill or stroke changed most between two drawings, in screen px: its move as `tintMove` reads it, by
  * as much of the mark as shows (the more of its two opacities; a change of opacity is `mostChanged`'s, as `between`
@@ -209,13 +262,50 @@ export const mostRepainted = (
   fade: number
 ): { readonly id: string; readonly change: number } => {
   let best = { id: "", change: 0 }
-  for (const [id, [fill, stroke, shows]] of a) {
+  for (const [id, before] of a) {
     const now = b.get(id)
     if (now === undefined) continue
-    const change = Math.max(tintMove(fill, now[0]), tintMove(stroke, now[1])) * Math.max(shows, now[2]) * fade
+    const change = repaint(before, now) * fade
     if (change > best.change) best = { id, change }
   }
   return best
+}
+
+/**
+ * How far a mark's fill and stroke may each be off between two drawings by their rounding as written (`roundingOf`):
+ * half a byte in each channel of each drawing, the more of the two paints', by as much of the mark as shows.
+ */
+const roundings = (a: Scene.Scene, b: Scene.Scene, id: string, shows: number): number => {
+  const [p, q] = [Array.findFirst(a.marks, (m) => m.id === id), Array.findFirst(b.marks, (m) => m.id === id)]
+  if (Option.isNone(p) || Option.isNone(q)) return 0
+  const fill = paintRounding(a, fillOf(a, p.value)) + paintRounding(b, fillOf(b, q.value))
+  const stroke = paintRounding(a, p.value.paint?.stroke) + paintRounding(b, q.value.paint?.stroke)
+  return Math.max(fill, stroke) * shows
+}
+
+/**
+ * The mark whose fill or stroke changed furthest past what it is allowed between two drawings, in screen px, read as
+ * `mostRepainted` reads a change: `paced` px, and half a px or, where more, what both drawings' rounding as written
+ * may move it (`roundings`), a whole change counted as `fade` px. Where none passes, the one that changed most.
+ */
+export const repaintedPast = (
+  a: Scene.Scene,
+  b: Scene.Scene,
+  fade: number,
+  paced: number
+): { readonly id: string; readonly change: number; readonly allowed: number } => {
+  const [before, after] = [coloursOf(a), coloursOf(b)]
+  let worst = { id: "", change: 0, allowed: paced + 0.5 }
+  for (const [id, p] of before) {
+    const q = after.get(id)
+    if (q === undefined) continue
+    const change = repaint(p, q) * fade
+    const allowed = change <= paced + 0.5
+      ? paced + 0.5
+      : paced + Math.max(0.5, roundings(a, b, id, Math.max(p[2], q[2])) * fade)
+    if (change - allowed > worst.change - worst.allowed) worst = { id, change, allowed }
+  }
+  return worst
 }
 
 /** The marks that draw a part (its own and those that show it), by id. */

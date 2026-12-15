@@ -144,15 +144,12 @@ interface Known {
 // m2-drag's third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`, a palette token swapped at a fade's
 // half: morph's, fixed (a paint mix reads tokens through each palette). Its fourth keeps a match from changing back
 // within the stickiness past where it changed, whichever combinator would change it: `CHATTER` is gone. Its colour
-// reading takes OKLab's lightness as it stands, with no toe near black (`NEAR_BLACK`).
+// reading took OKLab's lightness as it stands, with no toe near black, and read Journey's step out of black (a stroke
+// from #020101 to #000000) as 0.07 of black to white, a jump; it reads lightness as okhsl's toe does, 0.02.
 const SCENE_GROWS = "at rest, a render that lands on a larger scene moves a mark farther than the press's scene's " +
   "diagonal in its admitMs fade, and still bounds it by that diagonal: a Mindmap line 138.89 px against 95.88 " +
   "(1994.5 px in 120 ms) as the map grows from 1144 px wide to 3080 (spec 04 law 2 bounds it by the start's " +
   "diagonal, as rests.ts reads: the engine fades for longer, m2-drag, M2)"
-const NEAR_BLACK = "at rest, a landing's fade moves a box's stroke from #020101 to #000000, the first 8-bit step " +
-  "out of black, which `still` reads past a frame's whole fade: OKLab's lightness has no toe near black, so a step " +
-  "nobody sees counts as 0.07 of black to white (Journey's tasks/c/box; feel/space.ts and seen.ts read lightness " +
-  "with okhsl's toe, m2-drag, M2)"
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
@@ -178,7 +175,6 @@ const SNAP_TIMING = "closest holds its pick through whenFar's far, where the sta
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "still", on: ["Journey"], bug: NEAR_BLACK },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
   { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
   { law: "small", on: ["QuadrantChart"], bug: HALO },

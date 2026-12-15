@@ -32,13 +32,14 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Drag from "effect-diagram/Drag"
-import type * as Scene from "effect-diagram/Scene"
+import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { seenMove } from "../../../drag/src/internal/drag/seen.ts"
 import { along, continuous, KNOB, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
 
 /** A value to six places. */
@@ -222,4 +223,18 @@ describe("Drag session: a render landing at rest counts what one sees", () => {
     Effect.gen(function*() {
       expect(yield* landing(lit(150), 150.15)).toEqual([145.15, 145.15])
     }))
+})
+
+describe("Drag's measure of a change: a colour's lightness as one sees it", () => {
+  /** A 10 × 10 box stroked `stroke`, on a scene whose whole fade is counted as 100 px. */
+  const stroked = (stroke: string): Scene.Scene => ({
+    ...Scene.empty(100, 100),
+    marks: [{ _tag: "Rect", id: "box", role: "node", x: 0, y: 0, width: 10, height: 10, paint: { stroke } }]
+  })
+
+  it("counts a stroke's step out of black, #020101 to #000000, by okhsl's toe: 1.94 px of a 100 px fade, not 7.28", () => {
+    // #020101 is OKLab L 0.07245, a 0.00628, b 0.00214, 0.0728 from black; okhsl's toe reads L as 0.01825, so it is
+    // 0.0194 from black, a whole change (black to white) being 1.
+    expect(seenMove(stroked("#020101"), stroked("#000000"), 1, 100, true)).toBeCloseTo(1.94, 2)
+  })
 })

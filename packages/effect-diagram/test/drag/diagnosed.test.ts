@@ -13,7 +13,8 @@
  *   whose cards are keyed by place. Fixed in morph: `Morph.between` crossfades the two in the box they mix to.
  * - SNAP_TIMING (law 6, `order`): `whenFar` over a `closest` whose two stops are drawn at one point, the renders
  *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. Fixed: two
- *   states drawn at one place are the first listed's from the pointer's next move, whatever was shown.
+ *   states drawn at one place are the first listed's from the pointer's next move, whatever was shown; and the side of
+ *   a `whenFar` it does not show lets go of its picks, so a tour past gapOut picks afresh.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -281,8 +282,9 @@ describe("SNAP_TIMING: two stops drawn at one point settle alike however their r
    * y 90 they are 40 and 40.11, inside gapIn. closest holds the one shown, and while far that is the start, 107.70 px
    * off at y 90: it picks afresh, the nearer, 150, in both arrivals, as law 6 asks.
    *
-   * Held, the drag settled on 250: `pick` read `winners`, which `evalClosest` commits under whenFar's far as well,
-   * where the start is shown and closest's pick is not, so 250 held through the tour.
+   * Held, the drag settled on 250: `pick` read `winners`, which `evalClosest` committed under whenFar's far as well,
+   * where the start was shown and closest's pick was not, so 250 held through the tour. Now the side whenFar does not
+   * show lets go of its picks (match.ts `letGo`).
    */
   it.effect("a tour past gapOut, where whenFar shows the start, ends closest's hold: both arrivals settle on the nearer stop", () =>
     Effect.gen(function*() {

@@ -12,6 +12,7 @@ import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as String from "effect/String"
 import * as Between from "./between.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
 import {
@@ -484,8 +485,21 @@ const gapsOf = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>): readonly [inside: number,
 }
 
 /**
+ * A side of a `whenFar` the match does not show lets go of its picks (each `closest`'s and custom pick's winner below
+ * it): a pick holds what it shows, so a side shown again picks afresh, as at the first match, holding the start only
+ * where the start is what shows.
+ */
+const letGo = <M, A>(c: Ctx<M, A>, side: string): void => {
+  if (!c.commit) return
+  for (const path of c.m.winners.keys()) {
+    if (path === side || String.startsWith(path, `${side}.`)) c.m.winners.delete(path)
+  }
+}
+
+/**
  * The background past `gapOut` from the nearest target below, handed back inside `gapIn` (hysteresis, so a pointer on
- * the boundary never chatters); under tremor, whichever is on stays on. Without hysteresis it turns at `gapOut`.
+ * the boundary never chatters); under tremor, whichever is on stays on. Without hysteresis it turns at `gapOut`. The
+ * side not shown lets go of its picks.
  */
 const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>, path: string): Result<M, A> => {
   const r = evaluate(c, s.node, `${path}.s`)
@@ -495,6 +509,7 @@ const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>, path: string): Result
   const near = hysteresis && c.hold
     ? !wasFar
     : r.near <= (hysteresis && wasFar ? inside : outside)
+  letGo(c, near ? `${path}.b` : `${path}.s`)
   if (near) return r
   c.mods.far.add(path)
   return evaluate(c, s.background, `${path}.b`)

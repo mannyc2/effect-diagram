@@ -14,6 +14,7 @@ import { activeLeaf, heaviestOf } from "./match.ts"
 import {
   type Active,
   grabIn,
+  heldAt,
   hyp,
   isDrawn,
   type Leaf,
@@ -186,14 +187,14 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
 }
 
 /**
- * The scene the match draws with a floating or varied part on the pointer: a floating part's grabbed point the press's
- * offset from it (`Memory.offset`), a vary's under it, where its solve puts it.
+ * The scene the match draws with a floating or varied part on the pointer: its grabbed point where the pointer holds
+ * it, the press's offset from it (`heldAt`), where a vary's solve puts it too.
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
   const g = s.floating || s.active._tag === "Vary" ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
   if (g === undefined || snappedOf(m, s)) return { ...drawn, follows: [] }
-  const to = s.active._tag === "Vary" ? m.pointer : { x: m.pointer.x - m.offset.x, y: m.pointer.y - m.offset.y }
+  const to = heldAt(m)
   return { ...drawn, scene: shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), follows: [drawn.part] }
 }
 
@@ -292,7 +293,7 @@ export const previewOf = <M, A>(
 
 /** What the keyboard reads off a frame, plain and immutable: the targets on screen, or a vary's nudges. */
 export interface Keyboard {
-  /** Every target but the shown one's, on screen. */
+  /** Where the pointer lands every target but the shown one's (its target plus the press's offset), on screen. */
   readonly targets: ReadonlyArray<Point>
   /** The shown vary's nudges, one step and five, each way along each number: how far each moves the grabbed point on screen. */
   readonly nudges: ReadonlyArray<Point> | undefined
@@ -340,9 +341,10 @@ const nudgesOf = <A>(v: VaryMemory<A>, camera: Camera.Camera, shift: number): Re
 export const keyboardOf = <M, A>(m: Memory<M, A>, camera: Camera.Camera): Keyboard => {
   const vary = keyedVary(m)
   const shown = activeLeaf(m.shown.active)
+  // Where the pointer lands each: the press's offset from its target, as `Drag.targetOf` answers.
   const targets = Array.flatMap(m.list, (l) => {
     const t = l.status._tag === "Bad" || l === shown ? undefined : leafCenter(l)
-    return t === undefined ? [] : [toScreen(camera, t)]
+    return t === undefined ? [] : [toScreen(camera, { x: t.x + m.offset.x, y: t.y + m.offset.y })]
   })
   return {
     targets,

@@ -11,8 +11,12 @@
  *   `withDropTransition`, `withBranchTransition`.
  *
  * Distance is read from rendered states, as in the paper: an action's target is where the grabbed point sits when the
- * state it makes is drawn. What a drag drags is a `Target<S, A, R, E>`: how an action applies to a state, how a state
- * draws, and which spec a press drags (`target` makes one where a drag's actions are its states).
+ * state it makes is drawn. A press off the grabbed point (a line pressed along it holds its nearer end, a small mark
+ * pressed beside its box the box's nearest point) holds it the press's offset from the pointer, and every distance is
+ * read there, the pointer less that offset: the match, a snap, a `vary`'s solve, where a held part is drawn, so a
+ * pointer lands each action where `targetOf` says. What a drag drags is a `Target<S, A, R, E>`: how an action applies
+ * to a state, how a state draws, and which spec a press drags (`target` makes one where a drag's actions are its
+ * states).
  *
  * A session (`start`) is a single-owner actor: one fiber owns the kernel's memory; moves reach it through a sliding
  * queue (the latest wins), commands (`drop`, `cancel`, `rebase`) through a bounded one taken first each turn. The
@@ -123,14 +127,14 @@ export const fixed = <S, A>(action: A, options?: Words & { readonly guess?: Scen
   Nodes.make({ _tag: "Fixed", state: written(action, options), guess: options?.guess })
 
 /**
- * A continuous family of actions, one for each value of some numbers: the numbers that put the grabbed point under the
- * pointer, within `constraints` (each met where it is at most `tolerance`), by the `VarySolver` on `guess`, corrected
- * by the last landed render; with no `guess`, on the slope read off landed renders, each number first nudged by its
- * step. With no constraint the target's `apply` stands in: a solution it refuses keeps the numbers before it. Its
- * match id is its own, never its numbers. A drop lands nothing where its numbers are drawn back where nothing one sees
- * differs from the start's scene (no box or path point half a screen px off, no other words, no colour a
- * just-noticeable difference apart): a solver comes back only as near as it converges, and a drag out and back is no
- * edit.
+ * A continuous family of actions, one for each value of some numbers: the numbers that put the grabbed point where the
+ * pointer holds it (under it, less the press's offset from it), within `constraints` (each met where it is at most
+ * `tolerance`), by the `VarySolver` on `guess`, corrected by the last landed render; with no `guess`, on the slope read
+ * off landed renders, each number first nudged by its step. With no constraint the target's `apply` stands in: a
+ * solution it refuses keeps the numbers before it. Its match id is its own, never its numbers. A drop lands nothing
+ * where its numbers are drawn back where nothing one sees differs from the start's scene (no box or path point half a
+ * screen px off, no other words, no colour a just-noticeable difference apart): a solver comes back only as near as it
+ * converges, and a drag out and back is no edit.
  */
 export const vary = <S, A = S>(options: VaryOptions<A>): Spec<S, A> => {
   const { action, constraints } = options
@@ -148,7 +152,10 @@ export const vary = <S, A = S>(options: VaryOptions<A>): Spec<S, A> => {
   })
 }
 
-/** One action while the pointer is inside `zone` as its state draws it, or as the scene on screen does (`start`). */
+/**
+ * One action while the grabbed point, where the pointer holds it, is inside `zone` as its state draws it, or as the
+ * scene on screen does (`start`).
+ */
 export const dropTarget = <S, A = S>(
   zone: string,
   action: A,
@@ -171,13 +178,13 @@ export const closest = <S, A>(
   })
 
 /**
- * A blend of states. Inside the hull of their targets, the pointer's barycentric weights in the Delaunay triangle it
- * falls in (two states: along their segment), so the blend equals each state exactly at its target; outside, the
- * pointer projected onto the hull, so at most two states weigh. A `vary` among them is solved for the pointer first and
- * weighs at its solution's point. `sharpness` (2) is the inverse-distance power used where a zone is among them. With
- * a `join` the states are mixed by it and that state drawn, and a drop lands on it; else the states' marks are mixed
- * (`Morph.blend`) and a drop lands on the heaviest. Where that is drawn back where nothing one sees differs from the
- * start's scene, a drop lands nothing, as a `vary`'s. Its match id is its own, never its weights.
+ * A blend of states. Inside the hull of their targets, the barycentric weights of the grabbed point (where the pointer
+ * holds it) in the Delaunay triangle it falls in (two states: along their segment), so the blend equals each state
+ * exactly at its target; outside, the point projected onto the hull, so at most two states weigh. A `vary` among them
+ * is solved for it first and weighs at its solution's point. `sharpness` (2) is the inverse-distance power used where a
+ * zone is among them. With a `join` the states are mixed by it and that state drawn, and a drop lands on it; else the
+ * states' marks are mixed (`Morph.blend`) and a drop lands on the heaviest. Where that is drawn back where nothing one
+ * sees differs from the start's scene, a drop lands nothing, as a `vary`'s. Its match id is its own, never its weights.
  */
 export const between = <S, A>(
   specs: ReadonlyArray<Spec<S, A>>,
@@ -245,7 +252,10 @@ export const withChaining = <S, A>(self: Spec<S, A>): Spec<S, A> => Nodes.make({
 /** The grabbed part drawn at the pointer over the state behind it, so it never leaves the pointer. */
 export const withFloating = <S, A>(self: Spec<S, A>): Spec<S, A> => Nodes.make({ _tag: "Floating", node: node(self) })
 
-/** Within `radiusPx` screen px of the winning state's target, a floating part snaps to its place in that state. */
+/**
+ * A floating part whose grabbed point, where the pointer holds it, comes within `radiusPx` screen px of the winning
+ * state's target snaps to its place in that state.
+ */
 export const withSnapRadius: {
   (radiusPx: number): <S, A>(self: Spec<S, A>) => Spec<S, A>
   <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A>
@@ -398,8 +408,8 @@ export const solve: {
 /**
  * Where the press at `at` sits once a drag of `part` lands on `action`: its state drawn from `scene`, the grabbed point
  * read in it as the engine reads every state's target, and the press as far from that as it was from the grabbed point
- * at the press. A floating part keeps that offset under the pointer, so a drag let go there draws the part where the
- * drop puts it (a `vary` puts its grabbed point itself under the pointer: `solve` answers for it). Fails with
+ * at the press. The engine reads the grabbed point there, the pointer less that offset, so a drag let go there lands
+ * `action` and draws the part where the drop puts it (a `vary`'s solve puts its grabbed point there too). Fails with
  * `Unreachable` where the target refuses the action, or its state draws no such part.
  *
  * @stability unstable

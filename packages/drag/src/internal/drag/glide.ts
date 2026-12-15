@@ -11,7 +11,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { activeLeaf, decide, gapOf, sameActive } from "./match.ts"
-import { hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown } from "./memory.ts"
+import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown } from "./memory.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -64,10 +64,11 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
   glide(m, m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit))
 }
 
+/** Whether a floating part snaps to its place in the state shown: its grabbed point, where held, within the radius. */
 export const snappedOf = <M, A>(m: Memory<M, A>, s: Shown<M, A>): boolean => {
   if (s.snap === undefined) return false
   const leaf = activeLeaf(s.active)
-  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined && hyp(leaf.geom.eff, m.pointer) <= s.snap
+  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined && hyp(leaf.geom.eff, heldAt(m)) <= s.snap
 }
 
 const sameFar = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
@@ -109,9 +110,10 @@ const owes = <M, A>(l: Leaf<M, A>): boolean => {
 export const adoptPending = <M, A>(m: Memory<M, A>): void => {
   // The 8 nearest in one pass, each gap read once: a step never sorts every state.
   const near: Array<{ readonly gap: number; readonly leaf: Leaf<M, A> }> = []
+  const at = heldAt(m)
   for (const leaf of m.list) {
     if (!owes(leaf)) continue
-    const gap = gapOf(m, leaf, m.pointer)
+    const gap = gapOf(m, leaf, at)
     if (near.length === 8) {
       if (gap >= (near[7]?.gap ?? Infinity)) continue
       near.pop()

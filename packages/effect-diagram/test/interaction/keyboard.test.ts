@@ -165,12 +165,10 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
       expect(yield* InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban))).toEqual(OK("keyboardDragLaw"))
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  // m2-drag (M2): the engine matches a line grabbed off its end (the keys pick a line up at its middle, grabbing the
-  // nearer end; a pointer can't press a line on its end, the node's there) with the end itself under the pointer, while
-  // `Drag.targetOf` answers the end's place plus the press's offset from it (drag-semantics §7, "Grab offset"): a
-  // pointer carried there lands nothing. Behind it, core's catalog (m2-core's, M2): it offers to move a line's end onto
-  // a group that holds its other end, a line the layout draws not at all, so `Drag.targetOf` finds that state no place
-  // ("Connect j_ from j draws no edges/j_").
+  // Core's catalog (m2-core's, M2): it offers to move a line's end onto a group that holds its other end, a line the
+  // layout draws not at all, so `Drag.targetOf` finds that state no place ("Drag.targetOf finds no place for
+  // end:to:groups/.-2"). m2-drag's bug beside it (the engine read a line's end under the pointer, not the press's
+  // offset from it) is fixed: the keys and a pointer carried to `Drag.targetOf`'s place land alike.
   it.effect.fails("keyboardDragLaw holds on the flowcharts arbitrary draws", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart))).toEqual(OK("keyboardDragLaw"))

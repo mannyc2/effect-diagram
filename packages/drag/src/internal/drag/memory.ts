@@ -213,8 +213,10 @@ export interface Memory<M, A> {
   readonly part: string
   readonly grab: Grab
   /**
-   * The pointer's offset from the grabbed point at the drag's press, kept through a switch and a rebase: a floating
-   * part is drawn that far from the pointer, so it never jumps to put the grabbed point (a line's end) under it.
+   * The pointer's offset from the grabbed point at the drag's press, kept through a switch and a rebase: a line pressed
+   * along it holds its nearer end that far off, and a small mark pressed beside its box the box's nearest point. The
+   * grabbed point is where the pointer holds it, that far from the pointer (`heldAt`), so a held part never jumps to
+   * put it under the pointer.
    */
   readonly offset: Point
   readonly root: Keyed<M, A>
@@ -259,6 +261,17 @@ export interface Memory<M, A> {
 }
 
 export const isFinitePoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)
+
+/**
+ * Where the pointer at `p` holds the grabbed point: `p` less the press's offset from it (`offset`). Every state's
+ * target is a grabbed point, so whatever reads where the grabbed point is or should be reads it here, as
+ * `Drag.targetOf` answers: the match, a snap, the renders' order, a vary's solve, where a floating or varied part is
+ * drawn.
+ */
+export const heldAt = <M, A>(m: Memory<M, A>, p: Point = m.pointer): Point => ({
+  x: p.x - m.offset.x,
+  y: p.y - m.offset.y
+})
 
 // A step measures every state's gap: the square root is several times faster than Math.hypot, and pixels never
 // overflow it.

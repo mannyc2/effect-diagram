@@ -141,7 +141,10 @@ export interface VaryOptions<A> {
 export interface CustomView {
   /** The pointer, in the scene's space. */
   readonly pointer: Scene.Point
-  /** Each child's distance from the pointer in screen px; `Infinity` for one with no target yet. */
+  /**
+   * Each child's distance from the pointer in screen px: from where the pointer lands it (its target plus the press's
+   * offset from the grabbed point, as `targetOf` answers); `Infinity` for one with no target yet.
+   */
   readonly distancesPx: ReadonlyArray<number>
   /** The child shown before this move. */
   readonly shown: Option.Option<number>
@@ -261,7 +264,10 @@ export interface Session<S, A = S> {
     nextScene: Scene.Scene,
     options?: RebaseOptions<A>
   ) => Effect.Effect<Rebased<A>>
-  /** The keyboard, in screen px: the nearest target in `direction` (within 45°), or a `vary` nudged by its step. */
+  /**
+   * The keyboard, in screen px: from `from`, the nearest place the pointer lands a target (as `targetOf` answers) in
+   * `direction` (within 45°), or a `vary` nudged by its step.
+   */
   readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Option.Option<Scene.Point>
   /**
    * Waits (`TxRef` + `Effect.txRetry`) until no render runs and none waits: a test settles on it. A reflow under way

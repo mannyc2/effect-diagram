@@ -101,7 +101,8 @@ interface Known {
 // `../../../apps/docs/test/posing.test.ts` name them; the rest found moving this test off v1, named by no lane.
 // m2-drag's second round (36847ac6) fixed the face's and the box's first-sample bugs, and with them small on the
 // face; behind them, still on the box meets the still law's rest across the tremor radius, and still on the face a
-// pupil's jump.
+// pupil's jump. Its item 20 (the engine reads the grabbed point where the press holds it) fixed small on the box, and
+// shows the feel pressing a placed flap off it.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
 const RACED_REACH = "a drop racing a move lands on the lid's vary the move matched, and the reach law reads whether " +
@@ -116,8 +117,6 @@ const PUPIL_AT_REST = "at rest over the face's between, a pupil jumps 72.79 px a
   "engine's; m2-drag, M2)"
 const HANDS_JUMP = "at rest, a pose the hands fall into shows a finger 104 px from where it was a frame before, with " +
   "the kernel's `fadeIn` on or off (undiagnosed: not a landing's fade; m2-drag, M2)"
-const BOX_SMALL = "dragging the box by its vary, a finger jumps 33.11 px as the pointer moves 5.89 px, as blend on " +
-  "the box finds (undiagnosed; m2-drag, M2)"
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.8 px from the pointer where a listed state's is on it, " +
   "and 6.9 px where one's is 5.9 px off with the kernel's `fadeIn` off (undiagnosed: the solve, or its render's fade; " +
   "m2-drag, M2)"
@@ -125,13 +124,17 @@ const BOX_BLEND = "dragging the box by its vary, a finger jumps 21 px as the poi
   "`fadeIn` off the box's side jumps 242 px (undiagnosed: the solve jumps between solutions; m2-drag, M2)"
 const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointer moves 1.5 px; with the kernel's " +
   "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
+const PRESS_OFF_FLAP = "the feel presses a flap 172 to 189 px off it: `boxOf` maps a placed mark a second time " +
+  "(feel/space.ts: `Drag.mainMarks` gives it placed, and `Scene.bounds` already applies its map), so the grab is " +
+  "clamped to the flap's edge and held that far from the pointer (drag-semantics 7), while follow reads the grabbed " +
+  "point under the pointer (feel/laws/continuous.ts; m2-feel-laws, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "reach", on: "flaps", bug: RACED_REACH },
+  { law: "follow", on: "flaps", bug: PRESS_OFF_FLAP },
   { law: "still", on: "box", bug: REST_IN_TREMOR },
   { law: "still", on: "hands", bug: HANDS_JUMP },
   { law: "still", on: "face", bug: PUPIL_AT_REST },
-  { law: "small", on: "box", bug: BOX_SMALL },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "box", bug: BOX_BLEND },

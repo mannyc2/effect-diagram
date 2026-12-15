@@ -2,8 +2,9 @@
  * The match: which state the pointer is matched to under the targets in force. Each combinator is read as Dragology
  * reads it: the nearest target (`closest`, sticky), a blend weighed by where the targets sit (`between`, hull and
  * Delaunay, a `vary` among them solved first), a background past a gap (`whenFar`, with hysteresis), an operator's own
- * pick (`custom`). A pick is checked by the target before it is first shown. Plain: `decide` mutates the memory only
- * when it commits.
+ * pick (`custom`). Every target is a grabbed point, and is measured from where the pointer holds the grabbed point (the
+ * pointer less the press's offset, `heldAt`), as `Drag.targetOf` answers. A pick is checked by the target before it is
+ * first shown. Plain: `decide` mutates the memory only when it commits.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -18,6 +19,7 @@ import {
   type BlendMemory,
   EMPTY_ACTIVE,
   grabIn,
+  heldAt,
   hyp,
   inBox,
   inflate,
@@ -53,7 +55,10 @@ interface Mods<M, A> {
 
 interface Ctx<M, A> extends DecideOptions {
   readonly m: Memory<M, A>
+  /** Where the pointer holds the grabbed point (`heldAt`): what every target is measured from. */
   readonly p: Point
+  /** The pointer itself, which a custom pick is told. */
+  readonly pointer: Point
   readonly mods: Mods<M, A>
 }
 
@@ -353,7 +358,7 @@ const evalCustom = <M, A>(
   const was = c.m.winners.get(path)
   const held = c.hold && c.m.kernel.hysteresis && was !== undefined && (results[was]?.gap ?? Infinity) < Infinity
   const chosen = held ? Option.fromUndefinedOr(was) : s.choose({
-    pointer: c.p,
+    pointer: c.pointer,
     distancesPx: Array.map(results, (r) => r.gap / c.m.feel.scale),
     shown: Option.fromUndefinedOr(was)
   })
@@ -426,9 +431,12 @@ const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>, path: string): Result<M, A
   }
 }
 
-/** The state the pointer at `p` is matched to under the targets in force, and the modifiers over it. */
-export const decide = <M, A>(m: Memory<M, A>, p: Point, options: DecideOptions): Shown<M, A> => {
+/**
+ * The state the pointer at `pointer` is matched to under the targets in force, every target measured from where it
+ * holds the grabbed point (`heldAt`), and the modifiers over it.
+ */
+export const decide = <M, A>(m: Memory<M, A>, pointer: Point, options: DecideOptions): Shown<M, A> => {
   const mods: Mods<M, A> = { far: new Set(), floating: false, snap: undefined, onDrop: [], during: [], chaining: false }
-  const r = evaluate({ ...options, m, p, mods }, m.root, "")
+  const r = evaluate({ ...options, m, p: heldAt(m, pointer), pointer, mods }, m.root, "")
   return { active: r.active, ...mods }
 }

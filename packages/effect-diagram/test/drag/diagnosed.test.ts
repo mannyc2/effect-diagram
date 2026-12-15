@@ -39,13 +39,12 @@
  *   array, as one written with `Array.map` does, asks for a render at every sample, at rest too. m2-drag's.
  * - LANE_ZONE (no law sees it): a drop zone over a part drawn as a label on a body, as a Kanban column's heading on
  *   its lane. The zone is read off the part's main mark, the heading, so a card let go over the lane below it misses
- *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found by
- *   the catalog's `into` as a drop zone (`../catalog/zones.test.ts`), which keeps a state for such a container till
- *   the fix lands. m2-drag's.
+ *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found
+ *   making the catalog's `into` a drop zone (`../catalog/zones.test.ts`, which keeps a state for every container).
+ *   m2-drag's.
  * - NESTED_HOLDS (no law sees it): two drop zones, one inside the other, as a sequence's block inside a block. Inside
  *   both, each zone's gap is 0, so the one shown keeps winning within the stickiness, and the outer, shown first on the
- *   way in, keeps the pointer from the inner. The catalog keeps two frames that share room as states till the fix
- *   lands. m2-drag's.
+ *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. m2-drag's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"

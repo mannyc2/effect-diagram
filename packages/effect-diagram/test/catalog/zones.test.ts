@@ -1,8 +1,14 @@
 // @vitest-environment happy-dom
 /**
- * A part let go anywhere over a container lands in it: the catalog's `into` is a drop zone over the container's box as
- * the press found it (`Drag.dropTarget(container, into, { in: "start" })`), with the `into` choice it had, where the
- * engine reads that box (`framesOf` in core's `catalog/gestures.ts`). The keys and their order stay as they were.
+ * A part let go anywhere over a container lands in it (brief p6, item 1), as a drop zone over the container's box as
+ * the press found it would land it (`Drag.dropTarget(container, into, { in: "start" })`), the keys and their order as
+ * they are. The catalog keeps a state for every container, so each walk here into a container is `it.fails`. A zone
+ * alone does not do: as pressed, it misses the place a move's layout draws the part at, where `keyboardDragLaw`
+ * carries a pointer (the flowchart below); in each state's drawing (`in: "state"`), a container's frame can cover the
+ * press and the way to another container. And the engine reads a zone off its part's main mark, and lets the zone
+ * shown keep the pointer from a smaller one inside it (LANE_ZONE and NESTED_HOLDS in `../drag/diagnosed.test.ts`,
+ * m2-drag's). What lands them all: a move that takes the pointer over its container as pressed and where it draws the
+ * part, as a state does there.
  *
  * Worked by hand on the sequence guide's example, drawn at its own size. POST /orders (Web app to API) is in no block;
  * alt1's frame runs from (176.5, 193) to (405.5, 372). Pressed at its arrow's middle, (129.95, 179), the message is
@@ -13,9 +19,9 @@
  *   step, (163.29, 205.83), is left of the frame (x under 176.5) and 42.80 px from the press, within `whenFar`'s 48
  *   (`gapOut`): the start. Each later step is inside the frame: the move into alt1. Let go, the message is alt1's first
  *   step, the nearest place where alt1 holds it (`into.test.ts`).
- * - Before, the move into alt1 was a state at (129.95, 217). The second step is 68.50 px from it, 85.60 from the press
- *   and 154.47 from the place after alt1, and each later step farther from the nearest of the three (108.68 px at the
- *   third): past 48, so the drag showed the start throughout and a drop put the message back.
+ * - As a state, the move into alt1 is at (129.95, 217), left of alt1's frame. The second step is 68.50 px from it,
+ *   85.60 from the press and 154.47 from the place after alt1, and each later step farther from the nearest of the
+ *   three (108.68 px at the third): past 48, so the drag shows the start throughout and a drop puts the message back.
  *
  * On the page's Kanban (`release`), on `TestBoard` at width 640, where the board's pointer is the scene's: the lanes
  * Backlog, In progress and Done run across x 28 to 228, 232 to 432 and 436 to 636, each from y 28 to 160. Share link
@@ -32,8 +38,8 @@
  * - To (536, 180), under every lane: the last step is 20 px under Done's lane and 99.98 px from where Done draws the
  *   card, past 48 from every state. Let go, the card is put back. This holds before and after.
  *
- * The two lanes are `it.fails`, blocked on the engine (LANE_ZONE in `../drag/diagnosed.test.ts`, m2-drag's): a zone is
- * read off its part's main mark, and a Kanban column's main mark is its heading, so the catalog keeps a column's state.
+ * A zone over a lane needs the engine to read it off the lane: it reads a zone off its part's main mark, and a Kanban
+ * column's main mark is its heading (LANE_ZONE).
  *
  * Nested containers tie to the smaller zone. On an alt `outer` holding Pay, an alt `inner` (holding Check), the else
  * and Done, with Hello (Web app to API) in no block before outer: outer's frame runs from (38.5, 135) to (278, 404),
@@ -45,8 +51,17 @@
  * - To (60, 300) in six steps of (-8.99, 29.83): each is inside outer's frame and left of inner's (x under 139.5):
  *   into outer. Let go, Hello is in outer.
  *
- * `it.fails`, blocked on the engine (NESTED_HOLDS in `../drag/diagnosed.test.ts`, m2-drag's): the zone shown keeps the
- * pointer from a smaller one inside it, so the catalog keeps two frames that share room as states.
+ * As zones, the one shown keeps the pointer from a smaller one inside it (NESTED_HOLDS): outer to the end.
+ *
+ * On `keyboard.test.ts`'s first flowchart (a in g1, b in g2, c alone, no lines), drawn at its own size: c is centred on
+ * (61.5, 36), g1's frame runs from (16, 80) to (107, 176) and g2's from (16, 200) to (107, 296). The move into g2 lays
+ * g2 out from (16, 136) to (107, 458) and draws c at (61.5, 198) (`Drag.targetOf`), 2 px above g2's frame as pressed.
+ * c is pressed at its middle and carried in six even steps:
+ *
+ * - to (61.5, 198), where the move into g2 draws it: c lands in g2, as the keys land it (`keyboardDragLaw`). As a
+ *   state, the move is there; a zone over g2's frame as pressed would miss it, and the drop would put c back.
+ * - to g2's middle as pressed, (61.5, 248): c lands in g2, let go over its frame. As a state, the move is 50 px off,
+ *   past `whenFar`'s 48, and the drop puts c back.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -54,6 +69,7 @@ import * as Drag from "effect-diagram/Drag"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
+import { Flowchart, type Model_ as FlowchartModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
@@ -245,4 +261,39 @@ describe("a Kanban card let go anywhere over a lane lands in it (TestBoard, widt
       const [choices, column] = yield* letGo({ x: 536, y: 180 })
       expect([Array.last(choices), column]).toEqual([Option.some("none"), Option.some("todo")])
     }))
+})
+
+/** `keyboard.test.ts`'s first flowchart: a in g1, b in g2, c alone. */
+const GROUPED: FlowchartModel = {
+  nodes: [{ id: "a", label: "Write", group: "g1" }, { id: "b", label: "Check", group: "g2" }, {
+    id: "c",
+    label: "Draw"
+  }],
+  edges: [],
+  groups: [{ id: "g1", label: "One" }, { id: "g2", label: "Two" }]
+}
+const INTO_G2 = "into:group:groups/g2"
+
+/** c pressed at its middle, carried in six even steps to `to`, each landed, and let go: what the drop lands on. */
+const letGoC = (to: Scene.Point) =>
+  Effect.scoped(Effect.gen(function*() {
+    const flow = Diagram.dragTarget(Flowchart)
+    const { scene } = yield* Diagram.drawTotal(Flowchart, GROUPED)
+    const from = Option.getOrThrow(
+      Option.fromUndefinedOr(Drag.grabPoint(scene, "nodes/c", { _tag: "Body", u: 0.5, v: 0.5 }))
+    )
+    const pointer = Drag.sample(from, 0, 0)
+    const session = yield* Drag.start(flow, { state: GROUPED, scene, part: "nodes/c", pointer })
+    for (let k = 1; k <= 6; k++) {
+      yield* session.move(Drag.sample(along(from, to, k, 6), k, 16 * k))
+      yield* session.awaitSettled
+    }
+    return Option.getOrElse(Option.map(yield* session.drop, (c) => c.key), () => "none")
+  }))
+
+describe("a flowchart's node let go where a move into a group draws it, or over the group's frame, lands in it", () => {
+  it.effect.fails("c carried to where the move into g2 draws it, or to g2's middle as pressed, lands in g2", () =>
+    Effect.gen(function*() {
+      expect([yield* letGoC({ x: 61.5, y: 198 }), yield* letGoC({ x: 61.5, y: 248 })]).toEqual([INTO_G2, INTO_G2])
+    }).pipe(Effect.provide(Testing.fixedText())))
 })

@@ -73,43 +73,38 @@ interface Known {
 // the same; the rest found moving this test off v1, named by no lane. m2-drag's second round (36847ac6) fixed the
 // face's and the box's first-sample bugs, and with them small on the face; behind them, still on the face a pupil's
 // jump, and still on the box a rest across the press's tremor radius, which was the law's (m2-feel-laws now reaches
-// its first stop by a move), and behind that a finger's jump. m2-feel-laws' `order`, which holds a drag's renders to
-// its stop against their landing as asked, found `BOX_ORDER`.
+// its first stop by a move), and behind that a finger's jump. What small and order found on the box (a finger jumping
+// 33.11 px as the pointer moved 5.89 px; the vary settling on two shapes 41.42 px apart by its renders' timing) was the
+// law's too: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the
+// part's placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the
+// flaps). Pressed on them, both hold. Read once, the marks' boxes are tight round their outlines, so a pupil's jump at
+// rest reads 89.80 px, not 72.79, and the face's blend first jumps where its state shown flips a glint.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
 const FINGER_AT_REST = "at rest, dragging the box by its vary, a finger (hands.left/finger.0, from the squashed " +
-  "start) jumps 40.80 px in a frame, past a whole fade's pace (38.96 px), as small and blend on the box find " +
+  "start) jumps 40.80 px in a frame, past a whole fade's pace (38.96 px), as blend on the box finds a finger's jump " +
   "(undiagnosed; m2-diagnose, M2)"
-const PUPIL_AT_REST = "at rest over the face's between, a pupil jumps 72.79 px as the pointer moves under half a px, " +
+const PUPIL_AT_REST = "at rest over the face's between, a pupil jumps 89.80 px as the pointer moves under half a px, " +
   "past a whole fade's pace, with every landing faded in too (undiagnosed: Parcel's join or drawing, or the " +
   "engine's; m2-drag, M2)"
 const HANDS_JUMP = "at rest, a pose the hands fall into shows a finger 104 px from where it was a frame before, with " +
   "the kernel's `fadeIn` on or off (undiagnosed: not a landing's fade; m2-drag, M2)"
-const BOX_SMALL = "dragging the box by its vary, a finger jumps 33.11 px as the pointer moves 5.89 px, as blend on " +
-  "the box finds (undiagnosed; m2-drag, M2)"
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.8 px from the pointer where a listed state's is on it, " +
-  "and 6.9 px where one's is 5.9 px off with the kernel's `fadeIn` off (undiagnosed: the solve, or its render's fade; " +
-  "m2-drag, M2)"
+  "and 1.4 px with the kernel's `fadeIn` off (undiagnosed: the solve, or its render's fade; m2-drag, M2)"
 const BOX_BLEND = "dragging the box by its vary, a finger jumps 21 px as the pointer moves 1.5 px; with the kernel's " +
   "`fadeIn` off the box's side jumps 242 px (undiagnosed: the solve jumps between solutions; m2-drag, M2)"
-const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointer moves 1.5 px; with the kernel's " +
-  "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
-
-const BOX_ORDER = "dragging the box by its right side from the start placed off the middle and leaning, renders " +
-  "landing as asked and renders held till the pointer stops settle the vary on two shapes 41.42 px apart: held, " +
-  "the body is 159 px tall, not 200, 147 px wide, not 134, and the lid 36 px lower (undiagnosed: the solve finds " +
-  "another solution by where it starts, as BOX_BLEND's jumps; m2-diagnose, M2)"
+const FACE_BLEND = "dragging an eye, the state the blend shows flips the right eye's glint 331 px as the pointer " +
+  "moves 1.4 px, and with the kernel's `fadeIn` off the scene shows the flip too (undiagnosed: Parcel's join, its " +
+  "drawing's fades, or the engine's; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "box", bug: FINGER_AT_REST },
   { law: "still", on: "hands", bug: HANDS_JUMP },
   { law: "still", on: "face", bug: PUPIL_AT_REST },
-  { law: "small", on: "box", bug: BOX_SMALL },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "blend", on: "face", bug: FACE_BLEND },
-  { law: "order", on: "box", bug: BOX_ORDER }
+  { law: "blend", on: "face", bug: FACE_BLEND }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

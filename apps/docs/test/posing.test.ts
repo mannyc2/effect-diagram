@@ -257,17 +257,16 @@ interface Known {
 }
 
 // `JOIN_FADES` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off, follow and blend hold. Its
-// second round (36847ac6) fixed the face's first-sample bug, and brought `HALF_PX` (with every landing faded in, still
-// holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a
-// blend that does not reach the face's, blended by its join. jitter's still point inside the press's tremor radius,
-// where its tremor made the first match, was the law's (m2-feel-laws now matches it by a move first); behind it, jitter
-// finds `MOUTH_OUTRUNS`: at that point, (97.06, 96.37) at zoom 0.5, tremor moves the mouth 4.31 px.
+// second round (36847ac6) fixed the face's first-sample bug, and brought the first match made where the pointer leaves
+// the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a blend that does not reach the face's, blended by its
+// join. jitter's still point inside the press's tremor radius, where its tremor made the first match, was the law's
+// (m2-feel-laws now matches it by a move first); behind it, jitter finds `MOUTH_OUTRUNS`. What still and small found on
+// the face, a landing at rest moving the mouth 0.58 px at once and the mouth outrunning the pointer, was the law's too:
+// it read a mark drawn by a map of its own (the mouth's) with that map applied twice (feel/space.ts boxOf). Read once,
+// both hold: the landing moves the mouth under the half px the engine's own measure found (view.ts landsUnseen).
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
   "catches up (m2-drag, M2)"
-const HALF_PX = "a landing at rest moves the mouth 0.58 px at once, at zoom 0.5, though a landing that moves a mark " +
-  "half a screen px fades in (view.ts landsUnseen, 94d2e7e1; undiagnosed: the rule's measure and the law's, or the " +
-  "fade it ends; m2-drag, M2)"
 const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
   "when the pointer leaves the tremor radius, so the squat pose takes it, and the start takes it back 5.23 px on at " +
   "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; m2-drag, M2)"
@@ -276,9 +275,9 @@ const BLEND_REBASE = "after a rebase, the face's between, blended by its join, l
 // Named by no lane: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
 const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches differently from it at 120 Hz (spec 04 " +
   "§4.1 law 12; not named by m2-feel, undiagnosed; m2-drag, M2)"
-const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: it jumps past `glides`' bound " +
-  "as the pointer moves, and over 4 px under tremor, with the kernel's `fadeIn` off too (not named by m2-feel, " +
-  "undiagnosed: the engine's, or the rig's; m2-drag, M2)"
+const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: tremor at (97.06, 96.37), " +
+  "zoom 0.5, moves it 4.31 px, and with the kernel's `fadeIn` off tremor at zoom 2 moves it 4.26 px (not named by " +
+  "m2-feel, undiagnosed: the engine's, or the rig's; m2-drag, M2)"
 const BODY_ROUND_TRIP =
   "back at the press after a round trip, the unsure body shows the tall pose, not the start (spec " +
   "04 law 13; named by no lane, undiagnosed: the start's own target, or closest's stickiness; m2-drag, M2)"
@@ -287,9 +286,7 @@ const BODY_REBASE =
   "§4.1 law 16; named by no lane, undiagnosed; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "face", bug: HALF_PX },
   { law: "small", on: "body", bug: FIRST_MATCH },
-  { law: "small", on: "face", bug: MOUTH_OUTRUNS },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "face", bug: JOIN_FADES },
   { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },

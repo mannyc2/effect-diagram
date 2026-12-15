@@ -55,19 +55,15 @@ export const toScene = (zoom: number, p: Point): Point => ({ x: p.x / zoom, y: p
 /** A box. */
 export type Box = Scene.Box
 
-/** A mark's box as drawn (its transform, pose and groups applied), in the scene's space. */
+/**
+ * A mark's box as drawn, in the scene's space: its outline through its whole map (its transform, its pose, its groups'
+ * and the camera's) applied once, as the engine places a part's main mark (`Drag.mainMarks`). A mark no group, pose or
+ * camera places, a copy so placed among them, is drawn by its own transform alone.
+ */
 export const boxOf = (scene: Scene.Scene, mark: Scene.Mark): Box => {
-  const b = Scene.bounds([mark])
-  // SVG's matrix(a, b, c, d, e, f): x' = a x + c y + e, y' = b x + d y + f.
-  const [ma, mb, mc, md, me, mf] = Scene.worldTransform(scene, mark)
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const x of [b.x, b.x + b.width]) {
-    for (const y of [b.y, b.y + b.height]) {
-      const [px, py] = [ma * x + mc * y + me, mb * x + md * y + mf]
-      ;[x0, y0, x1, y1] = [Math.min(x0, px), Math.min(y0, py), Math.max(x1, px), Math.max(y1, py)]
-    }
-  }
-  return Scene.box(x0, y0, x1 - x0, y1 - y0)
+  if (mark.group === undefined && mark.pose === undefined && scene.camera === undefined) return Scene.bounds([mark])
+  const { group: _group, pose: _pose, ...own } = mark
+  return Scene.bounds([{ ...own, transform: Scene.worldTransform(scene, mark) }])
 }
 
 /** A mark as a law compares it: its box as drawn and how much of it shows. */

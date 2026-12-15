@@ -107,6 +107,8 @@ interface Known {
 // the mouth's step between two faces whose anchors lie 0.47 px apart, the state shown drawing the glint 547.16 px on,
 // may change it as much as those two do, which the pointer cannot tell apart (feel/rate.ts `Twins`).
 // m2-diagnose cut `FACE_FOLLOW` down to the slider: `follow` against `blend`'s glides at stops under a px apart.
+// Since the twins, glides lets a step past two faces under a px apart show at once what they change, and with the
+// kernel's `fadeIn` off `follow` and `blend` hold on the face: what is left is the engine's fade, and the walk's rest.
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
   "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
   "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
@@ -129,14 +131,15 @@ const LID_SHUTS = "from the start placed off the middle and leaning, as small's 
   "gone: tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (for " +
   "m2-diagnose, M2)"
 const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
-  "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin winks the right eye, its glint dimmed " +
-  "0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more allow for 0.51 px (a spread " +
-  "of 328.63, 335.70 px), so the engine fades the grin in, as blend's glides asks (view.ts landingFade), and " +
-  "follow reads the fade's first frame, the laugh's. At stops under a px apart one of the two laws gives way " +
-  "whatever an engine does (drag/diagnosed-rigs.test.ts FACE_FOLLOW; feel/laws/continuous.ts follow, and spread, " +
-  "which skips stops under a px apart where spec 04 law 5 does not; the laws', m2-feel-laws, M2). With the " +
-  "kernel's `fadeIn` off, the brows (case 2, brows/left) are 1.39 px off: the feel presses them 200.86 px off on the " +
-  "placed case (PRESS_OFF_FLAP)"
+  "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin's landing fades in, and follow reads the " +
+  "fade's first frame, the laugh's. Two causes, either enough. The engine's: the grin winks the right eye, its glint " +
+  "dimmed 0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more explain for 0.51 px (a " +
+  "spread of 328.63, 335.70 px), and view.ts landingFade counts nothing for the two faces under a px apart, which " +
+  "blend's glides lets a step past both change at once (feel/rate.ts Twins; drag/diagnosed-rigs.test.ts " +
+  "FACE_FOLLOW cuts it down). The walk's: follow's walk turns back there (y 280.04, 280.59, 280.08), three " +
+  "samples within half the jitter of each other, which the engine takes for the pointer at rest (actor.ts atRest), " +
+  "and a landing at rest fades in (law 2). With the kernel's `fadeIn` off, follow and blend hold on the face (for " +
+  "the lead to route, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },

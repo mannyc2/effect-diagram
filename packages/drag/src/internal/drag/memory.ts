@@ -169,8 +169,9 @@ export type Active<M, A> =
     /** The blend by the between's join, where it has one: drawn, and dropped on. */
     readonly blend: BlendMemory<A> | undefined
     /**
-     * Whether every child's target is known: a guess-less one is unplaced till its render lands, and the weights
-     * stand for the members placed only. After a rebase the scene on screen stays till all are (`view.ts` sceneOf).
+     * Whether every child is placed: a guess-less state is unplaced till its render lands, a nested between till each
+     * of its own children is, and the weights stand for the members placed only (match.ts `unplaced`). After a rebase
+     * the scene on screen stays till all are (`view.ts` blendedOf).
      */
     readonly placed: boolean
   }

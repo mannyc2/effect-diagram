@@ -534,6 +534,28 @@ _In progress, led from gpu since 2026-12-14._
       `follow` can't yet tell a part under `withFloating` from one drawn wrongly; that is m2-feel-laws' round 3.
     - **TWIN_TREMOR pinned:** tremor carries the lamp's blend across two twins 0.51 px apart, and dims it 83.04 px
       against the 79.97 its rate allows. It is m2-drag's, with the twins fade.
+  - `v2/m2-diagnose`'s phase 7 (b65fc327), the drop zones end to end:
+    - **What a zone covers:** the box round every mark that draws its part, not its main mark alone (LANE_ZONE). A
+      Kanban card let go anywhere over a lane lands in it. A Cynefin domain, drawn with no main mark, has a zone.
+    - **Nested zones:** of two zones that hold the pointer, the smaller takes it (NESTED_HOLDS). `flick` and
+      `nestedReflow` find no period-2 over nested zones.
+    - **A zone's reach:**
+      - Past its box, a zone's gap is the distance to where its move draws the part, as a `fixed`'s is there. It is
+        read when the render lands, and owes the admission until then.
+      - A zone shown gives the pointer up within the stickiness of where another move draws the part, unless its own
+        move draws it there too.
+      - The keys aim at a zone's reach.
+    - **The catalog's `into` is a drop zone** over the container as pressed, on all 20 types with a parent reference.
+      - A container round the part's own keeps its state, guessed at its middle.
+      - The moves, their keys and their order are unchanged.
+      - `dropTarget`'s doc, in `Drag.ts` and C2, says what a zone is.
+    - **Open:**
+      - The gate runs `keyboardDragLaw` on Kanban and Flowchart alone. Run on every type, it fails on Quadrant,
+        Treemap and Wardley.
+      - A move into Cynefin's full confusion has no place the keys reach.
+
+      Both are m2-diagnose's phase 8. A zone's reach isn't carried across a rebase (`rebase.ts:91`); that is
+      m2-drag's round 7.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -646,7 +668,10 @@ _In progress, led from gpu since 2026-12-14._
 
     A Kanban card let go over a lane lands first in that lane. Placing it among another lane's cards by where it's let
     go (spec 08 G3's one state per slot) comes later; it is not M2's. Phase 6 found the faults this needs (LANE_ZONE,
-    NESTED_HOLDS), and m2-diagnose's phase 7 fixes them.
+    NESTED_HOLDS), and phase 7 fixed them (b65fc327).
+  - **The keys reach every move a pointer can make** (WCAG 2.1.1). A move with no place gets one the keys reach. If a
+    move can't have a place, the pointer can't make it either. `keyboardDragLaw` runs in the gate on every type that
+    has moves. This is m2-diagnose's phase 8.
   - **A vary doesn't jump at a fold** (FOLD_JUMPS). When a move ends the minimum of its miss that the solve is in, the
     engine paces the solve toward the other, against what the pointer explains. The laws are not loosened.
   - **A touch's press waits until it is known.** The view sends it at the touch's release, or at a move the page

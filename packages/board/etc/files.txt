@@ -110,6 +110,8 @@ dist/ui/figure.d.ts
 dist/ui/figure.js
 dist/ui/frameClock.d.ts
 dist/ui/frameClock.js
+dist/ui/hands.d.ts
+dist/ui/hands.js
 dist/ui/memo.d.ts
 dist/ui/memo.js
 dist/ui/preferences.d.ts

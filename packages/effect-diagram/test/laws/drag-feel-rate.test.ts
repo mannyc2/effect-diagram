@@ -272,3 +272,71 @@ describe("glides holds a mark's move to what the listed renders move, and its fa
       }
     ))
 })
+
+// ── Where the state is ────────────────────────────────────────────────────────
+
+/**
+ * A side, a 20 × 20 box at (200, 10), whole up to 90 and faded out by 110, a twentieth a unit, as a box's side fades
+ * before it goes edge-on: the listed renders, at 42 and 58, both draw it whole.
+ */
+const side = (value: number): Scene.Mark => ({
+  _tag: "Rect",
+  id: "side",
+  role: "decoration",
+  x: 200,
+  y: 10,
+  width: 20,
+  height: 20,
+  paint: { opacity: Number.clamp((110 - value) / 20, { minimum: 0, maximum: 1 }) }
+})
+
+describe("glides reads its rate where the state is", () => {
+  /**
+   * `blend` walks out from the press and past the anchors: at zoom 0.5 in 1.49 px steps, 2.99 units, and from 88.81 to
+   * 91.79 the side fades 0.09, 14.16 px of the 158.11 px diagonal, against the 3.49 px that the listed renders at 42
+   * and 58 allow, which move the knob 1 px a px and fade nothing. Pressed again where the state is, its nudges 8 units
+   * either side, 8 px apart, fade the side up to 0.8, 15.81 px a px, which allows 47.7 px a step; at 91.79 they fade it
+   * 0.49, which allows 29.4 px.
+   */
+  it.effect("blend holds on a vary that fades a mark out far from the press, having checked something", () =>
+    Effect.map(lawOn(whole, "blend", rig([side])), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+})
+
+// ── Where the nudges give no rate ─────────────────────────────────────────────
+
+/**
+ * The slider at `value` with its knob fading out from 84, a sixteenth a unit, and not drawn past 100, as a box's side
+ * fades and goes edge-on: a nudge past 100 draws no knob, which the pointer cannot find.
+ */
+const fadingAt = (value: number): Scene.Scene => {
+  const scene = sceneAt(value)
+  const opacity = Number.clamp((100 - value) / 16, { minimum: 0, maximum: 1 })
+  const marks = Array.filter(scene.marks, (m) => m.id !== KNOB || value <= 100)
+  return { ...scene, marks: Array.map(marks, (m) => (m.id === KNOB ? { ...m, paint: { ...m.paint, opacity } } : m)) }
+}
+
+/** The slider dragged by its value, its knob fading out from 84 and gone past 100, pressed at 50. */
+const edge = {
+  target: slider({
+    spec: (state: Slider) => continuous(state),
+    render: (state: Slider) => Effect.succeed(fadingAt(state.value))
+  }),
+  cases: [{ state: { value: 50 }, scene: fadingAt(50) }]
+}
+
+describe("glides reads the state itself with its nudges where they give no rate", () => {
+  /**
+   * The knob fades a sixteenth a unit from 84: at zoom 0.5, as `blend` walks out from the press in 1.49 px steps, 2.99
+   * units, from 82.84 to 85.82 it fades 0.11, 17.99 px of the 158.11 px diagonal, against the 3.49 px the listed renders
+   * at 42 and 58 allow. Pressed again where the state is, past 92 a nudge 8 units on draws no knob: the state itself and
+   * the nudge 8 units back, 4 px apart, fade it 0.5, 19.76 px a px, which allows 59.5 px a step.
+   */
+  it.effect("blend holds on a knob that fades out and goes, having checked something", () =>
+    Effect.map(lawOn(whole, "blend", edge), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+})

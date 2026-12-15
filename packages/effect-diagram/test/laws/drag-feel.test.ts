@@ -123,20 +123,37 @@ interface Known {
 // Found moving these laws off v1, and as m2-drag's second round moved the first match out of the tremor radius
 // (36847ac6); none was named by another lane. A planted pick that makes the start's own state the closest's winner at
 // the first match clears Gantt's chatter, not the ones `CHATTER` names. The second round fixed Sankey's `still` (a
-// vary's first sample made its match), and the free layout's first-match chatter gave way to `ROUTE_JUMPS`. Its third
-// round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`.
-const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
-  "when the pointer leaves the tremor radius, so a state whose place is a hair nearer than the start's own (a task's " +
-  "order) takes it, and the start takes it back 4.16 px on, under the 8 px stickiness (match.ts pick; m2-drag, M2)"
-const CHATTER = "the match leaves the start for a nearby state (a group's nest, a slot) and comes back within the " +
-  "8 px stickiness, every render landed; the start planted as the first match's winner does not clear it " +
-  "(undiagnosed; m2-drag, M2)"
-const STILL_JUMPS = "at rest, a mark the landed render moves (an arrowhead, a commit's chip, a label, a card's meta, " +
-  "a line) jumps up to 45% past the fade's pace, the scene's diagonal per admitMs, though the fade is linear in " +
-  "time (undiagnosed; m2-drag, M2)"
-const ROUTE_JUMPS = "dragging a node by its vary, a line jumps: 12.55 px as the pointer moves 5.66 px, and 9.83 px " +
-  "for 1.49 px as blend walks; with the kernel's `fadeIn` off, 39 to 45 px (undiagnosed: the free layout's routing, " +
-  "or the engine's; m2-drag, M2)"
+// vary's first sample made its match), and the free layout's first-match chatter gave way to `ROUTE_JUMPS`.
+// m2-diagnose found the causes of the rest: two the engine's (`CHATTER`, `TEXT_SNAPS`), each cut down to the slider in
+// `../drag/diagnosed.test.ts`; one the law's reading of spec 04 law 2, or the engine's fade (`SCENE_GROWS`), the
+// lead's to say; and two a drawing's, a layout's routing and a chart's halo, reported as too large to fix there. None
+// is `JOIN_FADES` in disguise: no join draws any of them, and the fade only spreads each jump (with the kernel's
+// `fadeIn` off, the route's is 80.80 px). m2-interaction's catalog fixes (a part keyed by its place followed through an
+// order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
+// layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
+// snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again. m2-drag's
+// third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`.
+const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
+  "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
+  "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
+  "apart from closest's (match.ts evalWhenFar and pick; drag/diagnosed.test.ts CHATTER; m2-drag, M2)"
+const TEXT_SNAPS = "at rest, a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor " +
+  "whole from the heavier side, so it jumps at the fade's middle: a task's label or score keyed by its place and " +
+  "handed to the next task (Gantt's 74.90 px, Journey's 50.48 px), a commit's chip (chip/8, 55.92 px), a cause's " +
+  "label turned from middle to end (view.ts framedOf, morph marks.ts mixMarks; drag/diagnosed.test.ts TEXT_SNAPS; " +
+  "a text mix crossfades, m2-diagnose, M2)"
+const SCENE_GROWS = "at rest, a render that lands on a larger scene moves a mark farther than the press's scene's " +
+  "diagonal in its admitMs fade, and still bounds it by that diagonal: an arrowhead 29.90 px a sample against 29.25 " +
+  "as the free layout grows from 290 px wide past 470, a Mindmap line 138.89 px against 95.88 (1994.5 px in 120 ms) " +
+  "as the map grows from 1144 px wide to 3080 (spec 04 law 2 bounds it by the start's diagonal, as rests.ts reads: " +
+  "the engine fades for longer, m2-drag, M2)"
+const RE_GRID = "at rest on a free layout, dragging nodes/n2, node n3's label jumps 32.64 px: SCENE_GROWS, or the " +
+  "manual engine placing the unpinned nodes again once one is pinned (m2-interaction's finding); m2-diagnose, M2"
+const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
+  "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
+  "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
+  "(packages/layout detour.ts around and throughBoxes; the layout's, moved to M5). Since m2-interaction's pin fix, " +
+  "blend's first case is edges/n0->n2 jumping 3.84 px for 1.50 px; m2-diagnose checks it is still the router"
 const TOKEN_SWAP = "at rest, a landing's fade swaps a palette token at its half: the fade is `Morph.between`, which " +
   "mixes written colours only, so a mark filled or stroked by a token (a slice's, a period's, a task's) shows the " +
   "old token till the fade is half done and the new one after, a jump of up to ΔE 0.44 in a frame that `still` " +
@@ -144,17 +161,19 @@ const TOKEN_SWAP = "at rest, a landing's fade swaps a palette token at its half:
 const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
   "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
   "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
-const HALO = "dragging a point, another point's halo jumps 30.75 px as the pointer moves 2.36 px (undiagnosed: the " +
-  "chart's drawing or the engine's; m2-drag, M2)"
+const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touches its spot: dragging a dot under " +
+  "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
+  "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
-  { law: "still", on: ["a free layout", "a page's between on a free layout"], bug: STILL_JUMPS },
-  { law: "small", on: ["a free layout"], bug: ROUTE_JUMPS },
+  { law: "still", on: ["a free layout"], bug: RE_GRID },
+  { law: "still", on: ["a page's between on a free layout"], bug: SCENE_GROWS },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "small", on: ["Gantt"], bug: FIRST_MATCH },
-  { law: "still", on: ["GitGraph", "Ishikawa", "Kanban", "Mindmap"], bug: STILL_JUMPS },
-  { law: "still", on: ["Gantt", "Journey", "Pie", "Timeline"], bug: TOKEN_SWAP },
+  { law: "still", on: ["Gantt", "Journey"], bug: `${TEXT_SNAPS}; and ${TOKEN_SWAP}` },
+  { law: "still", on: ["GitGraph", "Ishikawa"], bug: TEXT_SNAPS },
+  { law: "still", on: ["Pie", "Timeline"], bug: TOKEN_SWAP },
+  { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
   { law: "reach", on: ["Pie"], bug: RACED_REACH },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]

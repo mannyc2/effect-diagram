@@ -16,7 +16,10 @@ export interface Listed<S, A> {
   readonly action: A
   readonly state: S
   readonly scene: Scene.Scene
-  /** Where the grab sits on the held part in this render, in the scene's space: where the pointer finds the state. */
+  /**
+   * Where the pointer finds the state, in the scene's space: where the grab sits on the held part in this render, and
+   * the press's offset from it (`Pressed.offset`).
+   */
   readonly anchor: Option.Option<Point>
   /** The held part's key in this state. */
   readonly held: string
@@ -35,6 +38,12 @@ export interface Pressed<S, A, R, E> {
   readonly grab: Drag.Grab
   /** The press, in the scene's space. */
   readonly press: Point
+  /**
+   * The press's offset from the grabbed point, in the scene's space (none where the pressed scene draws no grab): a
+   * line pressed along it holds its nearer end that far from the pointer, and the engine reads the grabbed point there,
+   * the pointer less the offset, as `Drag.targetOf` answers (drag-semantics §7).
+   */
+  readonly offset: Point
   readonly spec: Drag.Spec<S, A>
   readonly listed: ReadonlyArray<Listed<S, A>>
   /**
@@ -55,6 +64,9 @@ export interface Ctx<S, A, R, E> extends Pressed<S, A, R, E> {
   readonly random: () => number
   readonly tally: { checked: number }
 }
+
+/** `p` moved by `offset`: a grabbed point, where the pointer holds it. */
+export const heldFrom = (p: Point, offset: Point): Point => ({ x: p.x + offset.x, y: p.y + offset.y })
 
 /** Draws a state the law's way: the target's `render`, ungated; none where it refuses. */
 export const drawn = <S, A, R, E>(
@@ -87,6 +99,10 @@ export const press = <S, A, R, E>(
   Effect.gen(function*() {
     const at = atGrip(boxOf(base.scene, mark), grip)
     const grab = base.driver.grabOf(base.scene, part, at, base.target.hasEnds?.(part, base.state) ?? false)
+    const offset = Option.match(gripIn(base.driver, base.scene, part, grab), {
+      onNone: () => ({ x: 0, y: 0 }),
+      onSome: (g) => ({ x: at.x - g.x, y: at.y - g.y })
+    })
     const spec = base.target.specAt(base.state, base.scene, part, at)
     const actions = base.driver.reach(spec, base.target)
     if (actions.length === 0) return Option.none()
@@ -101,14 +117,14 @@ export const press = <S, A, R, E>(
         action,
         state: next.value,
         scene: scene.value,
-        anchor: gripIn(base.driver, scene.value, held, grab),
+        anchor: Option.map(gripIn(base.driver, scene.value, held, grab), (g) => heldFrom(g, offset)),
         held
       })
     }
-    return Option.some({ ...base, part, grab, press: at, spec, listed, edits: [] })
+    return Option.some({ ...base, part, grab, press: at, offset, spec, listed, edits: [] })
   })
 
-/** The anchors of the listed states, in the scene's space. */
+/** Where the pointer finds each listed state, in the scene's space. */
 export const anchors = <S, A>(listed: ReadonlyArray<Listed<S, A>>): ReadonlyArray<Point> => {
   const out: Array<Point> = []
   for (const l of listed) if (Option.isSome(l.anchor)) out.push(l.anchor.value)

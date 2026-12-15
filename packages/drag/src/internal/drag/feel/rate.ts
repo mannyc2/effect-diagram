@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type * as Drag from "../../../Drag.ts"
-import { type Ctx, drawn } from "./context.ts"
+import { type Ctx, drawn, heldFrom } from "./context.ts"
 import type { Seen } from "./drive.ts"
 import { type Shown, shownFrom, type Starts } from "./epochs.ts"
 import { screenAnchors } from "./look.ts"
@@ -216,14 +216,15 @@ export const outrun = <S, A, R, E>(
 
 /**
  * What the listed renders change per screen px of the pointer where a drag shows a state (`rateAmong`): its held part
- * pressed again there, where the grab sits on it in the state's render, and each state its spec reaches from there,
- * drawn by the target from that render and found where the grab sits on the held part. Where fewer than two of those
- * lie a px apart (one past where the held part goes edge-on, say, which the pointer cannot find), the state itself,
- * found where it is pressed, is read with them. None where its render does not draw the part.
+ * pressed again there, where the pointer finds it in the state's render (where the grab sits on it, and the press's
+ * offset), and each state its spec reaches from there, drawn by the target from that render and found where the
+ * pointer finds it. Where fewer than two of those lie a px apart (one past where the held part goes edge-on, say, which
+ * the pointer cannot find), the state itself, found where it is pressed, is read with them. None where its render does
+ * not draw the part.
  */
 export const rateAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.Effect<Option.Option<Rate>, never, R> =>
   Effect.gen(function*() {
-    const press = gripIn(ctx.driver, at.scene, at.key, ctx.grab)
+    const press = Option.map(gripIn(ctx.driver, at.scene, at.key, ctx.grab), (g) => heldFrom(g, ctx.offset))
     if (Option.isNone(press)) return Option.none()
     const listings: Array<Listing> = []
     for (const action of ctx.driver.reach(ctx.target.specAt(at.state, at.scene, at.key, press.value), ctx.target)) {
@@ -232,7 +233,7 @@ export const rateAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.E
       const scene = yield* drawn(ctx.target, next.value, at.scene)
       if (Option.isNone(scene)) continue
       const held = heldKey(ctx.target, at.key, ctx.grab, Option.some(action), at.state)
-      const anchor = gripIn(ctx.driver, scene.value, held, ctx.grab)
+      const anchor = Option.map(gripIn(ctx.driver, scene.value, held, ctx.grab), (g) => heldFrom(g, ctx.offset))
       if (Option.isSome(anchor)) listings.push(listingOf(toScreen(ctx.zoom, anchor.value), scene.value))
     }
     return Option.orElse(

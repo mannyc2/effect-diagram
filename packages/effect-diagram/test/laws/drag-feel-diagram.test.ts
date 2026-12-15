@@ -126,15 +126,7 @@ const SIDE_FLIPS =
   "m2-feel-laws' round draws each state shown, reads it as the state jumping (packages/layout's routing, as " +
   "ROUTE_JUMPS; the layout's, moved to M5)"
 
-const OFFSET_ANCHORS = "the law walks the pointer through each state's grabbed point, not where the pointer finds " +
-  "it: since m2-drag's item 20 the engine holds the grabbed point the press's offset from the pointer, as " +
-  "`Drag.targetOf` answers (drag-semantics 7), so the line, pressed 14.40 px below its end, is walked 14.40 px off " +
-  "its targets; at zoom 2 the walk's middle lies past whenFar's 48 px gap, so the band there is whenFar's gaps met " +
-  "off the line, 11.00 screen px, and at zoom 1 closest's stickiness, 9.00 (feel/context.ts press: a listed state's " +
-  "anchor is `gripIn`; with the press's offset added the bands are 8.25 and 8.00; m2-feel-laws, M2)"
-
 const KNOWN_FREE: ReadonlyArray<Known> = [
-  { law: "zoomInvariance", on: "line", bug: OFFSET_ANCHORS },
   { law: "jitter", on: "nodes", bug: TREMOR },
   { law: "blend", on: "nodes", bug: SIDE_FLIPS }
 ]

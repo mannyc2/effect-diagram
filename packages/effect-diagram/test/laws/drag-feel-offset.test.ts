@@ -11,6 +11,7 @@ import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Stream from "effect/Stream"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
@@ -78,6 +79,22 @@ const cases = [{ state: { value: 40 }, scene: wireAt(40) }]
 const lawOn = (driver: Driver, law: Law, target: Drag.Target<Slider>) =>
   Effect.map(feelWith(driver)(target, cases, { laws: [law] }), ([r]) => r)
 
+/** The `base` driver whose previews draw the wire `dx` scene px right of where the engine draws it. */
+const shifted = (dx: number, base: Driver = real): Driver => ({
+  ...base,
+  start: (target, options) =>
+    Effect.map(base.start(target, options), (session) => {
+      const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => ({
+        ...p,
+        scene: {
+          ...p.scene,
+          marks: Array.map(p.scene.marks, (m) => (m.id === WIRE ? { ...m, transform: [1, 0, 0, 1, dx, 0] } : m))
+        }
+      })
+      return { ...session, latest: Effect.map(session.latest, plant), previews: Stream.map(session.previews, plant) }
+    })
+})
+
 describe("the anchors where the pointer finds each state, the press holding the grab off it", () => {
   /**
    * Pressed 5.65 px right of its from-end, the wire holds that end 5.65 px left of the pointer, so the pointer finds
@@ -91,6 +108,16 @@ describe("the anchors where the pointer finds each state, the press holding the 
       expect(result?.checked).toBeGreaterThan(0)
     }))
 
+  /** The wire drawn 1 px right of where the engine draws it: at zoom 0.5, 0.5 px off each state's render. */
+  it.effect("betweenExactAtVertices rejects the wire drawn 1 px off", () =>
+    Effect.map(lawOn(shifted(1), "betweenExactAtVertices", blended), (result) => {
+      expect(result?.ok).toBe(false)
+      expect(result?.message).toBe(
+        "betweenExactAtVertices fails on case 0, part wire, zoom 0.5, seed 1: at a listed state's anchor, mark wire " +
+          "is 0.500 px off its render"
+      )
+    }))
+
   /**
    * The vary holds the from-end 5.65 px left of the pointer wherever it goes, where the pointer holds it. Read at the
    * pointer, at zoom 0.5 it was 2.82 px off, past the 1.77 px the pointer was, two 1.47 px steps from the press (the
@@ -101,5 +128,18 @@ describe("the anchors where the pointer finds each state, the press holding the 
     Effect.map(lawOn(real, "follow", varied), (result) => {
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
+    }))
+
+  /**
+   * The wire drawn 4 px right of where the engine draws it: at zoom 0.5 its end is 2 px from where the pointer holds
+   * it, two steps from the press 1.07 px from where the pointer finds the wire at 48, (21.82, 25).
+   */
+  it.effect("follow rejects the wire drawn 4 px off", () =>
+    Effect.map(lawOn(shifted(4), "follow", varied), (result) => {
+      expect(result?.ok).toBe(false)
+      expect(result?.message).toBe(
+        "follow fails on case 0, part wire, zoom 0.5, seed 1: the grabbed point is 2.00 px from the pointer, 1.07 px " +
+          "from a listed state"
+      )
     }))
 })

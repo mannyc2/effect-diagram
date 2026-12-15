@@ -3,11 +3,11 @@
  * the target from that epoch's own start, as the engine draws them, and a state shown that cannot be drawn so is
  * counted, not skipped. On m2-drag's slider (`../drag/slider.ts`) pressed at 50, whose drag is the nearest of 50 and a
  * switch to 150 that follows the value from there (`../drag/back.test.ts`), with an `apply` that keeps the knob on its
- * track (0 to 300) and takes a value past 150 only from 150 on: past the switch the state shown is the switch's to
- * draw, never the press's. Two engines planted at the session, each showing the switch's state as it does not stand
- * for it: stepped 20 a step past 150, and moved off the track; each rejected at zoom 0.5, where the real engine holds.
- * At zoom 1 and 2 `blend` finds the real engine's own state shown jumping at the switch (`SWITCH_SHOWN`). Seed 1, as
- * the gate runs (T1).
+ * track (0 to 300, to a px, as a solve kept there comes back only as near as it converges) and takes a value past 150
+ * only from 150 on: past the switch the state shown is the switch's to draw, never the press's. Two engines planted at
+ * the session, each showing the switch's state as it does not stand for it: stepped 20 a step past 150, and moved off
+ * the track; each rejected at zoom 0.5, where the real engine holds. At zoom 1 and 2 `blend` finds the real engine's
+ * own state shown jumping at the switch (`SWITCH_SHOWN`). Seed 1, as the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -29,7 +29,7 @@ const switching = slider({
       Drag.switchToStateAndFollow({ value: 150 }, (state) => continuous(state))
     ]),
   apply: (state, action) =>
-    Number.between(action.value, { minimum: 0, maximum: 300 }) && (state.value >= 150 || action.value <= 150)
+    Number.between(action.value, { minimum: -1, maximum: 301 }) && (state.value >= 150 || action.value <= 150)
       ? Option.some(action)
       : Option.none()
 })

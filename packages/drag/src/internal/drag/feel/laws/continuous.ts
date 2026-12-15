@@ -12,8 +12,10 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import type * as Drag from "../../../../Drag.ts"
 import { type Ctx, drawn } from "../context.ts"
 import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSettled } from "../drive.ts"
+import { type Starts, startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through } from "../paths.ts"
 import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
@@ -97,10 +99,6 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
   return Math.max(moving, still)
 }
 
-/** Whether a preview shows a state the spec does not list: a vary's numbers, a blend's join. */
-const unlisted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, shown: Option.Option<A>): shown is Option.Some<A> =>
-  Option.isSome(shown) && !Array.some(ctx.listed, (l) => sameAction(ctx, l.action, shown.value))
-
 /**
  * A frame shows no more than the pointer explains, with the fade it pays for: from the last settled continuous preview
  * in an epoch to each continuous preview after it, settled or not (`sinceSettled`), no mark changes more than `glides`
@@ -129,32 +127,55 @@ const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
     }
   })
 
+/** A frame's state shown, drawn: none where its epoch's spec lists it; else why it cannot be drawn from its start. */
+type Drawing = Result.Result<Option.Option<ReadonlyMap<string, Drawn>>, string>
+
+/**
+ * The state a preview shows, drawn by the law through the target's own `render` from its epoch's own start (the
+ * press's, or a switch's: `epochs.ts`): what it shows applied to the start's state (to the press's where the target
+ * chains, whose previews say their state from the press). None where it shows nothing, or what its epoch's spec lists.
+ */
+const drawShown = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  starts: Starts<S, A>,
+  p: Drag.Preview<A>
+): Effect.Effect<Drawing, never, R> =>
+  Effect.gen(function*() {
+    const start = starts.get(p.epoch) ?? Result.fail(`its start is not known: epoch ${p.epoch} was never seen`)
+    if (Option.isNone(p.shown)) return Result.succeed(Option.none())
+    if (Result.isFailure(start)) return Result.fail(start.failure)
+    const [shown, from] = [p.shown.value, start.success]
+    if (Array.some(from.listed, (l) => sameAction(ctx, l, shown))) return Result.succeed(Option.none())
+    const next = ctx.target.apply(ctx.target.chain === undefined ? from.state : ctx.state, shown)
+    if (Option.isNone(next)) return Result.fail("the target refuses it there")
+    const scene = yield* drawn(ctx.target, next.value, from.scene)
+    return Option.match(scene, {
+      onNone: () => Result.fail("its render fails there"),
+      onSome: (drawnScene) => Result.succeed(Option.some(drawnOf(drawnScene)))
+    })
+  })
+
 /**
  * The state a continuous preview shows glides as its picture does, however that fades: where two settled continuous
- * previews in an epoch (`settledPairs`) each show a state the spec does not list (a vary's numbers, a blend by its join;
- * not a blend's heaviest member, listed, which stands for it till its join's render lands), each drawn by the law
- * through the target's own `render` from the case's state, no mark changes from one to the next more than `glides`
- * allows.
+ * previews in an epoch (`settledPairs`) each show a state its spec does not list (a vary's numbers, a blend by its
+ * join; not a blend's heaviest member, listed, which stands for it till its join's render lands), each drawn from the
+ * epoch's own start (`drawShown`), no mark changes from one to the next more than `glides` allows. A frame whose state
+ * cannot be drawn so (its start not known, or the target refusing it or failing to render it there) is counted, and
+ * fails the law: never skipped unseen.
  */
-const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, starts: Starts<S, A>) =>
   Effect.gen(function*() {
     const rate = spread(ctx)
     if (Option.isNone(rate)) return
-    const drawings = new Map<A, Option.Option<ReadonlyMap<string, Drawn>>>()
-    const drawingOf = (shown: Option.Option<A>) =>
+    const drawings = new Map<Seen<A>, Drawing>()
+    const drawingOf = (s: Seen<A>) =>
       Effect.gen(function*() {
-        if (!unlisted(ctx, shown)) return Option.none<ReadonlyMap<string, Drawn>>()
-        const known = drawings.get(shown.value)
-        if (known !== undefined) return known
-        const drawing = yield* Option.match(ctx.target.apply(ctx.state, shown.value), {
-          onNone: () => Effect.succeed(Option.none<ReadonlyMap<string, Drawn>>()),
-          onSome: (next) => Effect.map(drawn(ctx.target, next, ctx.scene), Option.map(drawnOf))
-        })
-        drawings.set(shown.value, drawing)
-        return drawing
+        const known = drawings.get(s) ?? (yield* drawShown(ctx, starts, s.preview))
+        drawings.set(s, known)
+        return Result.getOrElse(known, () => Option.none<ReadonlyMap<string, Drawn>>())
       })
     for (const [a, b] of settledPairs(run.seen)) {
-      const [from, to] = [yield* drawingOf(a.preview.shown), yield* drawingOf(b.preview.shown)]
+      const [from, to] = [yield* drawingOf(a), yield* drawingOf(b)]
       if (Option.isNone(from) || Option.isNone(to)) continue
       const d = hyp(a.sample.at, b.sample.at)
       const most = mostChanged(from.value, to.value, ctx.zoom, ctx.diag)
@@ -168,6 +189,23 @@ const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
       )
       ctx.tally.checked += 1
     }
+    // Every frame that shows a state its spec does not list, and those of them that cannot be drawn, with why.
+    const undrawn: Array<readonly [Seen<A>, string]> = []
+    let frames = 0
+    for (const [s, d] of drawings) {
+      if (Result.isSuccess(d) && Option.isNone(d.success)) continue
+      frames += 1
+      if (Result.isFailure(d)) undrawn.push([s, d.failure])
+    }
+    const [first] = undrawn
+    if (first === undefined) return
+    yield* check(
+      false,
+      `${undrawn.length} of ${frames} frames show a state that cannot be drawn from its epoch's start (epoch ${
+        first[0].preview.epoch
+      }: ${first[1]})`,
+      () => ({ at: first[0].sample.at, matchId: first[0].preview.matchId })
+    )
   })
 
 /** The anchors on the screen, in a seeded order, with points `reach` px past the first and the last. */
@@ -221,10 +259,10 @@ export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     Effect.gen(function*() {
       yield* ready(ctx, run)
       const far = sweep(ctx, 2 * ctx.feel.farPx)
-      yield* walkSettled(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
+      const specs = yield* walkKeeping(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
       yield* glides(ctx, run)
       yield* paced(ctx, run)
-      yield* statesGlide(ctx, run)
+      yield* statesGlide(ctx, run, yield* startsOf(ctx, run.seen, specs))
     }))
 
 /** How near a preview must come to a render to be it: a twentieth of a screen px. */

@@ -218,7 +218,7 @@ export const mount = <M>(
         return out
       },
       svg: () => attrsOf(root.all(DRAWN)[0]),
-      wheel: (at, deltaY) => act(answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY }))),
+      wheel: (at, deltaY) => act(answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY, ctrl: true }))),
       pinch: (at, by) => act(answer(Gesture.Pinch({ ...at, scale: by }))),
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),

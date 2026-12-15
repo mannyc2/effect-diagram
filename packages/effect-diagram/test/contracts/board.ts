@@ -112,7 +112,7 @@ export interface Snapshot<M> {
  * What a view reads of a board, as a public field (no `WeakMap`, no `hosted` door into the board's internals). Why
  * more than the sheet's five members: `BoardView` already reads the scene on screen, whether a part moves (its
  * `touch-action`), whether presses pin, and a film's picture over the board. M2 may add members a view needs; it
- * added three, `changes`, `forms` and `camera`.
+ * added four: `changes`, `forms`, `camera` and `wheelBehavior`.
  */
 export interface ViewAdapter<M> {
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
@@ -140,6 +140,13 @@ export interface ViewAdapter<M> {
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
   /** The board's camera (`Board.camera`): where a view looks, read and set by a plugin, as a minimap's press does (M2). */
   readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
+  /**
+   * What a wheel does on the board as the page gave it (`Options.camera.wheelBehavior`), `undefined` where it gave
+   * none. Why (M2): a view gives the board only the wheels the page meant for it: every wheel where "zoom" or "pan",
+   * none where "none", and where it is not given only Control or Command with the wheel, so an embedded board never
+   * takes the page's scroll.
+   */
+  readonly wheelBehavior: "zoom" | "pan" | "none" | undefined
 }
 
 /**

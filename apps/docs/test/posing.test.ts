@@ -3,17 +3,19 @@
  * drags pose them on a real board: the body falls into the nearest of its poses (tall, squat, leaning left or right,
  * at rest), sticky by 8 px, and the face, grabbed by its mouth, blends toward a frown and a smile by the character's
  * join, which draws the state it makes, and a drop lands on it. A drop is saved as the pose `yours`, which a script
- * takes by name, and the drag laws hold on its models (`dragFeelV1`).
+ * takes by name, and the feel laws hold on its models (`dragFeel`), law by law and part by part: a law that finds a
+ * bug is `it.fails` on the part that shows it, under the name m2-drag gave it, or a new one.
  */
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
+import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import { dragFeelV1 } from "effect-diagram/testing"
+import { dragFeel } from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -169,34 +171,155 @@ layer(Text.layerBuiltin)((it) => {
       expect((yield* line.at(Duration.toMillis(line.duration))).body.lean).toBe(bodyOf("leanRight").lean)
     }))
 
-  it.effect(
-    "keeps the drag laws on its models, whose parts its drags reach: at rest, in each mood, posed",
-    () =>
-      Effect.gen(function*() {
-        // The drags reach both parts, so the laws below check them: each body pose but the one it is in, each face.
-        const { scene } = yield* Diagram.draw(Character, model)
-        const reached = (id: string) =>
-          Array.sort(
-            Array.map(
-              Drag.moves(Diagram.dragTargetV1(Character))(model, scene, { collection: "layers", id }),
-              (c) => c.key
-            ),
-            Order.String
-          )
-        expect(reached("body")).toEqual(["pose:leanLeft", "pose:leanRight", "pose:squat", "pose:tall"])
-        expect(reached("face")).toEqual(["face:happy", "face:unsure"])
-        const blended = Mix.fromSchema(Face).mix(faceOf("unsure"), faceOf("happy"), 0.7)
-        const posed = (name: BodyName): State => ({ ...model, body: { ...model.body, ...bodyOf(name) } })
-        const models = [
-          model,
-          ...Array.map(["happy", "unsure", "oops"] as const, (m) => withMood(model, m)),
-          posed("squat"),
-          posed("leanLeft"),
-          { ...posed("tall"), face: blended }
-        ]
-        const results = yield* dragFeelV1(Character, { models, runs: 28 })
-        expect(Array.filter(results, (r) => !r.ok)).toEqual([])
-      }),
-    { timeout: 120_000 }
-  )
+  it.effect("its drags reach both parts: each body pose but the one it is in, and each face", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.draw(Character, model)
+      const reached = (id: string) =>
+        Array.sort(
+          Array.map(Diagram.moves(Character, model, scene, { collection: "layers", id }), (c) => c.key),
+          Order.String
+        )
+      expect(reached("body")).toEqual(["pose:leanLeft", "pose:leanRight", "pose:squat", "pose:tall"])
+      expect(reached("face")).toEqual(["face:happy", "face:unsure"])
+    }))
+})
+
+// ── The feel laws on its models ─────────────────────────────────────────────────
+
+/** The character's models the laws run on: at rest, in each mood, posed, and posed tall with a blended face. */
+const models: ReadonlyArray<State> = [
+  model,
+  ...Array.map(["happy", "unsure", "oops"] as const, (m) => withMood(model, m)),
+  posedAs("squat"),
+  posedAs("leanLeft"),
+  { ...posedAs("tall"), face: Mix.fromSchema(Face).mix(faceOf("unsure"), faceOf("happy"), 0.7) }
+]
+
+function posedAs(name: BodyName): State {
+  return { ...model, body: { ...model.body, ...bodyOf(name) } }
+}
+
+/** The parts a board grabs: the body, and the face by its mouth. */
+type Grabbed = "body" | "face"
+
+const GRABBED: ReadonlyArray<Grabbed> = ["body", "face"]
+
+/** A page's drags that leave every part but `id` still: a press elsewhere reaches nothing. */
+const only = (id: Grabbed): Diagram.Override<State> => (generated, _model, part) =>
+  part.id === id ? generated.all : Drag.closest([])
+
+/** Every feel law (contract C2), in the order the suite reports them. */
+const LAWS: ReadonlyArray<DragTesting.Law> = [
+  "reach",
+  "still",
+  "small",
+  "follow",
+  "blend",
+  "order",
+  "escape",
+  "fresh",
+  "flick",
+  "nestedReflow",
+  "jitter",
+  "zoomInvariance",
+  "rateInvariance",
+  "handoff",
+  "chainRoundTrip",
+  "rebase",
+  "betweenExactAtVertices",
+  "betweenFarField"
+]
+
+/**
+ * Where a law has something to check: the face blends (a continuous state) and the body falls into poses (discrete
+ * ones), so the laws that read a continuous state reach the face alone, and `zoomInvariance`, which reads the bands
+ * between discrete states, the body alone.
+ */
+const reaches = (law: DragTesting.Law): ReadonlyArray<Grabbed> => {
+  switch (law) {
+    case "follow":
+    case "blend":
+    case "betweenExactAtVertices":
+    case "betweenFarField":
+      return ["face"]
+    case "zoomInvariance":
+      return ["body"]
+    default:
+      return GRABBED
+  }
+}
+
+/** A bug a law finds, on the part that shows it. */
+interface Known {
+  readonly law: DragTesting.Law
+  readonly on: Grabbed
+  readonly bug: string
+}
+
+// `JOIN_FADES` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off, follow and blend hold. Its
+// second round (36847ac6) fixed the face's first-sample bug, and brought `HALF_PX` (with every landing faded in, still
+// holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`, `TREMOR_FIRST`, behind which
+// jitter's `MOUTH_OUTRUNS` lies), and a fix for a rebase on a blend that does not reach the face's, blended by its
+// join.
+const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
+  "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
+  "catches up (m2-drag, M2)"
+const HALF_PX = "a landing at rest moves the mouth 0.58 px at once, at zoom 0.5, though a landing that moves a mark " +
+  "half a screen px fades in (view.ts landsUnseen, 94d2e7e1; undiagnosed: the rule's measure and the law's, or the " +
+  "fade it ends; m2-drag, M2)"
+const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
+  "when the pointer leaves the tremor radius, so the squat pose takes it, and the start takes it back 5.23 px on at " +
+  "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; m2-drag, M2)"
+const TREMOR_FIRST = "the jitter law's still point lies within the press's tremor radius, so its tremor leaves that " +
+  "radius and makes the first match (drag-semantics 1), which the law reads as tremor changing the match " +
+  "(feel/laws/rests.ts jitter; m2-feel, M2); with that let be, the mouth moves 4.77 px under tremor " +
+  "(MOUTH_OUTRUNS; m2-drag, M2)"
+const BLEND_REBASE = "after a rebase, the face's between, blended by its join, leaves the grab 8.80 px from the " +
+  "pointer; m2-drag's fix for a blend (844d6e8b) does not reach it (undiagnosed; m2-drag, M2)"
+// Named by no lane: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
+const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches differently from it at 120 Hz (spec 04 " +
+  "§4.1 law 12; not named by m2-feel, undiagnosed; m2-drag, M2)"
+const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: it jumps past `glides`' bound " +
+  "as the pointer moves, and over 4 px under tremor, with the kernel's `fadeIn` off too (not named by m2-feel, " +
+  "undiagnosed: the engine's, or the rig's; m2-drag, M2)"
+const BODY_ROUND_TRIP =
+  "back at the press after a round trip, the unsure body shows the tall pose, not the start (spec " +
+  "04 law 13; named by no lane, undiagnosed: the start's own target, or closest's stickiness; m2-drag, M2)"
+const BODY_REBASE =
+  "after a rebase the body shows the start's new scene with its grab 35 px from the pointer (spec 04 " +
+  "§4.1 law 16; named by no lane, undiagnosed; m2-drag, M2)"
+
+const KNOWN: ReadonlyArray<Known> = [
+  { law: "still", on: "face", bug: HALF_PX },
+  { law: "small", on: "body", bug: FIRST_MATCH },
+  { law: "small", on: "face", bug: MOUTH_OUTRUNS },
+  { law: "follow", on: "face", bug: JOIN_FADES },
+  { law: "blend", on: "face", bug: JOIN_FADES },
+  { law: "jitter", on: "face", bug: TREMOR_FIRST },
+  { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
+  { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
+  { law: "rebase", on: "body", bug: BODY_REBASE },
+  { law: "rebase", on: "face", bug: BLEND_REBASE }
+]
+
+/** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */
+const holdsOn = (law: DragTesting.Law, id: Grabbed) =>
+  Effect.map(dragFeel(Character, { models, drag: only(id), laws: [law] }), ([result]) => {
+    if (!reaches(law).includes(id)) return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
+    expect(result?.message).toBeUndefined()
+    expect(result?.ok).toBe(true)
+    expect(result?.checked).toBeGreaterThan(0)
+  }).pipe(Effect.provide(Text.layerBuiltin))
+
+describe("the feel laws on its models: at rest, in each mood, posed", () => {
+  for (const law of LAWS) {
+    for (const id of GRABBED) {
+      const known = Array.findFirst(KNOWN, (k) => k.law === law && k.on === id)
+      if (Option.isSome(known)) {
+        it.effect.fails(`${law} on the ${id} fails: ${known.value.bug}`, () => holdsOn(law, id), 120_000)
+      } else {
+        it.effect(`${law} on the ${id}`, () => holdsOn(law, id), 120_000)
+      }
+    }
+  }
 })

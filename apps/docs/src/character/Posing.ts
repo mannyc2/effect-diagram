@@ -11,7 +11,7 @@
  *
  * Each state is expected where the pressed point sits in it as the board draws it, till the drag has drawn it. Where a
  * drop lands is saved as the pose `yours` too (`Drag.onDrop`), one more op on its patch: data in the state, which a
- * tour takes by name, as it takes a mood. The v1 drags, for the v1 callers left (the drag laws), are `PosingV1.ts`.
+ * tour takes by name, as it takes a mood.
  */
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"

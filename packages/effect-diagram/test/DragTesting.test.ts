@@ -1,86 +1,83 @@
-/** The drag engine's feel laws from outside, through `effect-diagram/DragTesting`: cases in, one result per law out. */
-import { expect, layer } from "@effect/vitest"
-import * as Draw from "effect-diagram/Diagram"
-import * as DragTesting from "effect-diagram/DragTestingV1"
-import * as Drag from "effect-diagram/DragV1"
+/**
+ * The drag engine's feel laws from outside, through `effect-diagram/DragTesting`: cases in, one result per law out, on
+ * a diagram as a drag's target (`Diagram.dragTarget`). A free layout's node drags by a vary, which `follow` checks; a
+ * laid-out flowchart has no continuous state, so `blend` has nothing there, and a page's `between` over a free layout's
+ * moves gives it its checks; and `small` runs over a `whenFar` under the spec's root. The suite's own shape (one result
+ * per law, in order; the same verdict for the same seed; none for no cases) is `laws/drag-feel-laws.test.ts`'s.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
+import * as DragTesting from "effect-diagram/DragTesting"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 import { type Hand, PlainHand, tipAt, turned } from "./dial.ts"
 import { branching, free, nested } from "./drag-models.ts"
 
-const LAWS: ReadonlyArray<DragTesting.Law> = ["reach", "still", "small", "follow", "blend", "order", "escape"]
-const cases = (models: ReadonlyArray<Model>) =>
-  Effect.forEach(models, (model) => Effect.map(Draw.draw(Flowchart, model), ({ scene }) => ({ model, scene })), {
+/** Each model drawn as a drag starts from it. */
+const cases = <M, E>(diagram: Diagram.Diagram<M, E>, models: ReadonlyArray<M>) =>
+  Effect.forEach(models, (state) => Effect.map(Diagram.drawTotal(diagram, state), ({ scene }) => ({ state, scene })), {
     concurrency: 1
   })
-const checked = (results: ReadonlyArray<DragTesting.Result>, law: DragTesting.Law) =>
-  Option.getOrUndefined(Array.findFirst(results, (r) => r.law === law))?.checked
-const label = (id: string, value: string): Drag.Choice => ({
-  key: `label:${id}`,
-  gesture: "custom",
-  label: value,
-  patch: [{ op: "replace", path: `/nodes/${id}/label`, value }],
-  layout: []
-})
 
-layer(Testing.TestTextMetrics.layer())("DragTesting.feel", (it) => {
-  it.effect("one result per law, in order, each kept, and the same for the same cases", () =>
-    Effect.gen(function*() {
-      const target = Draw.dragTargetV1(Flowchart)
-      const runs = yield* cases([branching(6), nested(6), branching(9)] as ReadonlyArray<Model>)
-      const results = yield* DragTesting.feel(target, runs)
-      expect(Array.map(results, (r) => r.law)).toEqual(LAWS)
-      expect(Array.filter(results, (r) => !r.ok)).toEqual([])
-      // One drop per case.
-      expect(checked(results, "reach")).toBe(runs.length)
-      expect(checked(results, "small")).toBeGreaterThan(0)
-      expect(yield* DragTesting.feel(target, runs)).toEqual(results)
-    }))
+/** The one law's verdict, held having checked something. */
+const holds = (result: DragTesting.Result | undefined) => {
+  expect(result?.message).toBeUndefined()
+  expect(result?.ok).toBe(true)
+  expect(result?.checked).toBeGreaterThan(0)
+}
 
-  it.effect("no cases: every law kept, none checked", () =>
+describe("DragTesting.feel on a diagram's drags", () => {
+  it.effect("follow checks a free layout's vary: a node keeps its grabbed point under the pointer", () =>
     Effect.gen(function*() {
-      const results = yield* DragTesting.feel(Draw.dragTargetV1(Flowchart), [])
-      expect(results).toEqual(Array.map(LAWS, (law) => ({ law, ok: true, checked: 0 })))
-    }))
+      const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Model>)
+      const [result] = yield* DragTesting.feel(Diagram.dragTarget(Flowchart), pinned, { laws: ["follow"] })
+      holds(result)
+    }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 
-  it.effect("checks a free layout's vary, and a page's drags over the type's", () =>
+  it.effect("blend has nothing on a laid-out flowchart, and holds on a page's between over a free layout's moves", () =>
     Effect.gen(function*() {
-      const target = Draw.dragTargetV1(Flowchart)
-      // A free layout pins a dragged node: a vary, which `follow` checks.
-      const pinned = yield* cases([free(5), free(7)] as ReadonlyArray<Model>)
-      expect(checked(yield* DragTesting.feel(target, pinned), "follow")).toBeGreaterThan(0)
-      // A laid-out flowchart has no `between`; a page's drags blending two states give `blend` its checks.
-      const runs = yield* cases([branching(6), nested(6)] as ReadonlyArray<Model>)
-      expect(checked(yield* DragTesting.feel(target, runs), "blend")).toBe(0)
-      const page: Drag.Override<Model> = () =>
-        Drag.between([Drag.fixed(label("n0", "A")), Drag.fixed(label("n1", "B"))])
-      const blended = yield* DragTesting.feel(target, runs, { drag: page })
-      expect(Array.filter(blended, (r) => !r.ok)).toEqual([])
-      expect(checked(blended, "blend")).toBeGreaterThan(0)
-    }))
+      const laid = yield* cases(Flowchart, [branching(6), nested(6)] as ReadonlyArray<Model>)
+      const [plain] = yield* DragTesting.feel(Diagram.dragTarget(Flowchart), laid, { laws: ["blend"] })
+      expect(plain).toMatchObject({ ok: false, checked: 0, message: "blend checked nothing: no case reached it" })
+      // Between where the node is and each place its free move nudges it to: no text changes, so every mark can glide.
+      const page: Diagram.Override<Model> = (generated) =>
+        generated.move === undefined
+          ? generated.all
+          : Drag.between([
+            generated.stay,
+            ...Array.map(Drag.reach(generated.move), (choice) => Drag.fixed<Model, Diagram.Choice>(choice))
+          ])
+      const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Model>)
+      const [blended] = yield* DragTesting.feel(Diagram.dragTarget(Flowchart, { drag: page }), pinned, {
+        laws: ["blend"]
+      })
+      holds(blended)
+    }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 
-  it.effect("small: a whenFar inside the spec switches at its own gap, not the 48 px of one at the root", () =>
-    Effect.gen(function*() {
-      const target = Draw.dragTargetV1(PlainHand)
-      const runs = yield* Effect.forEach(
-        [0, 30, 60, 90, 0, 45],
-        (turn) => Effect.map(Draw.draw(PlainHand, { turn }), ({ scene }) => ({ model: { turn }, scene })),
-        { concurrency: 1 }
-      )
-      // The nearer of no turn and a quarter turn, back to where the hand was past 12 px, every drop mapped as a page
-      // that saves its drops maps them: the whenFar under the onDrop, not at the spec's root.
-      const poses = Drag.closest<Hand>([
-        Drag.fixed(turned(0), { guess: tipAt(0) }),
-        Drag.fixed(turned(90), { guess: tipAt(90) })
-      ])
-      const page: Drag.Override<Hand> = (generated) =>
-        poses.pipe(Drag.whenFar(generated.stay, { gap: 12 }), Drag.onDrop((choice) => choice))
-      const results = yield* DragTesting.feel(target, runs, { drag: page })
-      expect(Array.filter(results, (r) => !r.ok)).toEqual([])
-      expect(checked(results, "small")).toBeGreaterThan(0)
-    }))
+  it.effect(
+    "small holds over a whenFar under the spec's root",
+    () =>
+      Effect.gen(function*() {
+        const runs = yield* cases(PlainHand, Array.map([0, 30, 60, 90, 0, 45], (turn): Hand => ({ turn })))
+        // The nearer of no turn and a quarter turn, back to where the hand was past 16 px and near again within 8 (a
+        // band as wide as the stickiness), every drop mapped as a page that saves its drops maps them.
+        const poses = Drag.closest<Hand, Diagram.Choice>([
+          Drag.fixed(turned(0), { guess: tipAt(0) }),
+          Drag.fixed(turned(90), { guess: tipAt(90) })
+        ])
+        const page: Diagram.Override<Hand> = (generated) =>
+          poses.pipe(
+            Drag.whenFar(generated.stay, { gapIn: 8, gapOut: 16 }),
+            Drag.onDrop((choice: Diagram.Choice) => choice)
+          )
+        const [result] = yield* DragTesting.feel(Diagram.dragTarget(PlainHand, { drag: page }), runs, {
+          laws: ["small"]
+        })
+        holds(result)
+      }).pipe(Effect.provide(Testing.TestTextMetrics.layer()))
+  )
 })

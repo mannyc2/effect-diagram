@@ -35,11 +35,12 @@ import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Board, PageOptions, State } from "./boardTypes.ts"
 import { boardKey } from "./host.ts"
-import { middle, past, pressed, pressedAt } from "./input.ts"
+import { middle, pressed, pressedAt } from "./input.ts"
 import { drawOf, type Live, liveOf, type Mover } from "./live.ts"
 import { lasts, moverOf } from "./move.ts"
 import { changeOf, keep } from "./play.ts"
 import { apply } from "./rebase.ts"
+import { past } from "./space.ts"
 
 /**
  * What a board among a film's cast is told besides how it names its parts: the rate its frames are worked out at,

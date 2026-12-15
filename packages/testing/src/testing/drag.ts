@@ -1,8 +1,7 @@
 /**
  * The feel laws of a diagram type's drags (specs/04 §4.1), with no browser: the type's models, each drawn as a drag
  * starts from it, handed to the drag group's black-box suite (`DragTesting.feel`) over the type as a drag's target
- * (`Diagram.dragTarget`), on the drag every caller gets. The v1 laws stand aside at `dragFeelV1` (`./dragV1.ts`) until
- * their callers move.
+ * (`Diagram.dragTarget`), on the drag every caller gets.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as DragTesting from "@effect-diagram/drag/DragTesting"

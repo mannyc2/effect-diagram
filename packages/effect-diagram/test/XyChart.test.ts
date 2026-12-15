@@ -1,7 +1,7 @@
 import { expect, layer } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { XyChart } from "effect-diagram/types/xychart"
@@ -13,7 +13,6 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import * as Engine from "../../drag/src/internal/dragV1/engine.ts"
 import docs from "./corpus/xychart-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -313,33 +312,31 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   })
 
   it.effect("drags a single-series bar or line point along the value axis, keeping multi-series rows untouched", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const settle = (n: number) =>
-        Effect.gen(function*() {
-          for (let i = 0; i < n; i++) yield* Effect.yieldNow
-        })
+    Effect.gen(function*() {
+      /** A row's mark pressed at its middle and moved by (dx, dy) in twelve steps, every render landed after each. */
       const dragRow = (model: Model, row: string, dx: number, dy: number) =>
-        Effect.gen(function*() {
+        Effect.scoped(Effect.gen(function*() {
           const { scene } = yield* draw(model, 768)
           const b = box(scene, `rows/${row}.#0`)
           const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-          const session = yield* Engine.start(
-            Diagram.dragTargetV1(XyChart),
-            model,
+          const session = yield* Drag.start(Diagram.dragTarget(XyChart), {
+            state: model,
             scene,
-            { collection: "rows", id: row },
-            at
-          )
+            part: `rows/${row}`,
+            pointer: Drag.sample(at, 0, 0)
+          })
           for (let k = 1; k <= 12; k++) {
-            yield* session.move({ x: at.x + (dx * k) / 12, y: at.y + (dy * k) / 12 })
-            yield* settle(60)
+            yield* session.move(Drag.sample({ x: at.x + (dx * k) / 12, y: at.y + (dy * k) / 12 }, k, 16 * k))
+            yield* session.awaitSettled
           }
-          return { reach: Array.map(Drag.reach(session.spec), (c) => c.key), drop: yield* session.drop }
-        })
-      const valOf = (drop: Drag.Choice | undefined, path: string) => {
-        const op = Option.getOrUndefined(Array.findFirst(drop?.patch ?? [], (o) => o.path === path))
+          return { reach: Array.map(Drag.reach(yield* session.spec), (c) => c.key), drop: yield* session.drop }
+        }))
+      const valOf = (drop: Option.Option<Diagram.Choice>, path: string) => {
+        const patch = Option.match(drop, { onNone: () => [], onSome: (c) => c.patch })
+        const op = Option.getOrUndefined(Array.findFirst(patch, (o) => o.path === path))
         return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : globalThis.Number.NaN
       }
+      const gesture = (drop: Option.Option<Diagram.Choice>) => Option.map(drop, (c) => c.gesture)
       // Single-series bar on a fixed axis: pulling up raises the value; pulling far past stops at y.max.
       const bars: Model = {
         y: { min: 0, max: 100 },
@@ -348,7 +345,7 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       }
       const up = yield* dragRow(bars, "Q1", 0, -60)
       expect(up.reach).toEqual(["value:20", "value:30"])
-      expect(up.drop?.gesture).toBe("value")
+      expect(gesture(up.drop)).toEqual(Option.some("value"))
       expect(valOf(up.drop, "/rows/Q1/values/0")).toBeGreaterThan(40)
       const capped = yield* dragRow(bars, "Q1", 0, -600)
       expect(valOf(capped.drop, "/rows/Q1/values/0")).toBe(100)
@@ -359,14 +356,15 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
         rows: globalThis.Array.from({ length: 50 }, (_, i) => ({ label: globalThis.String(i), values: [315 + i * 2] }))
       }
       const pulled = yield* dragRow(line, "25", 0, -40)
-      expect(pulled.drop?.gesture).toBe("value")
+      expect(gesture(pulled.drop)).toEqual(Option.some("value"))
       expect(valOf(pulled.drop, "/rows/25/values/0")).toBeGreaterThan(365)
-      // Multi-series chart: a row holds one value per series, so no single-value drag is offered.
+      // Multi-series chart: a row holds one value per series, so no single-value drag is offered: the row's drags reach
+      // only where it is (C2's generated `stay`), and a drop changes nothing.
       const multi: Model = {
         series: [{ kind: "bar" }, { kind: "line" }],
         rows: [{ label: "Q1", values: [25, 30] }, { label: "Q2", values: [45, 40] }]
       }
       const kept = yield* dragRow(multi, "Q1", 0, -60)
-      expect([kept.reach, kept.drop]).toEqual([[], undefined])
-    })))
+      expect([kept.reach, kept.drop]).toEqual([["stay"], Option.none()])
+    }))
 })

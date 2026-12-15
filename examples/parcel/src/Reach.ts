@@ -9,7 +9,8 @@
  *
  * @since 0.1.0
  */
-import * as Drag from "effect-diagram/DragV1"
+import type * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import type * as Page from "effect-diagram/Page"
 import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
@@ -48,20 +49,23 @@ const HAND = { x: { minimum: -1.6, maximum: 1 }, y: { minimum: -0.8, maximum: 2 
  * The hand's place as a drag's `vary`: its two numbers, held to the hand's reach, and the drawing's own tip for them.
  * Nothing on a diagram changes, so its one state is a custom choice that names the reach.
  */
-const handVary = (state: State, side: Side): Drag.Spec<never> => {
+const handVary = (state: State, side: Side): Drag.Spec<never, Diagram.Choice> => {
   const { x, y } = state.numbers.hands[side]
-  return Drag.vary({
+  return Drag.vary<never, Diagram.Choice>({
     params: [Number.clamp(x, HAND.x), Number.clamp(y, HAND.y)],
-    state: () => ({
+    action: () => ({
       key: `reach:${side}`,
       gesture: "custom",
       label: `Reach with the ${side} mitten`,
       patch: [],
       layout: []
     }),
-    constraint: (
-      [hx = 0, hy = 0]
-    ) => [HAND.x.minimum - hx, hx - HAND.x.maximum, HAND.y.minimum - hy, hy - HAND.y.maximum],
+    constraints: [
+      ([hx = 0]) => HAND.x.minimum - hx,
+      ([hx = 0]) => hx - HAND.x.maximum,
+      ([, hy = 0]) => HAND.y.minimum - hy,
+      ([, hy = 0]) => hy - HAND.y.maximum
+    ],
     guess: ([hx = 0, hy = 0]) => tipOf(handAt(state, side, hx, hy), side)
   })
 }

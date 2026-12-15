@@ -6,8 +6,9 @@
  * back. The board shares its input, its camera options, its tools and its interaction (`Board.Input` is `Input`).
  *
  * One fiber owns a stage and reads its mailbox in order: `input` and `setState` complete once handled. A press on a
- * part (the mark under the pointer, on the state's own drawing) holds it and starts its drag (`Drag.start`), one at a
- * time, in a scope forked from the stage's; its previews show on `frames`, `scene` and `interaction` (`Dragging`). The
+ * part (the mark under the pointer, on the scene on screen) holds it and starts its drag (`Drag.start`) from that
+ * scene, one at a time, in a scope forked from the stage's; its previews show on `frames`, `scene` and `interaction`
+ * (`Dragging`). The
  * release lands the drop's action through `Target.apply` and draws it; `Cancel`, or Escape, puts the state's drawing
  * back exactly; a second pointer's events never touch the first one's drag. With nothing in hand, the pointer's moves
  * set `Hover` and `Idle`. `setState` with a drag in hand rebases the drag onto the new state, regenerating.
@@ -31,7 +32,10 @@
  * stage handles it. A tool that throws fails that input alone: its caller sees the defect, the stage leaves the input
  * unhandled and the tools as they were, and goes on. So does a target whose drawing throws as a release lands: the
  * drag is over, and the stage is idle on the state it had, drawn as it was. A clip (`play`) plays in a player of its
- * own on the frame clock, presets and motion preferences the stage was made in.
+ * own on the frame clock, presets and motion preferences the stage was made in, until it settles or a press picks a
+ * part up: the press ends the clips playing (their `play` completes then), and its drag starts from the scene they left
+ * on screen, so no mark jumps. A clip whose caller is interrupted ends too, and all end once the stage's scope closes
+ * (their `play` completing).
  *
  * @since 1.0.0
  */

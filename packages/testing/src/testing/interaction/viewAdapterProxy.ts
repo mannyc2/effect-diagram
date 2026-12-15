@@ -48,7 +48,8 @@ const MEMBERS: { readonly [K in keyof Board.ViewAdapter<unknown>]: true } = {
   shown: true,
   changes: true,
   forms: true,
-  camera: true
+  camera: true,
+  wheelBehavior: true
 }
 const NAMES: ReadonlyArray<string> = /*#__PURE__*/ Record.keys(MEMBERS)
 

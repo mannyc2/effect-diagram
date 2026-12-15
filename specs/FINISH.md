@@ -210,8 +210,15 @@ _In progress, led from gpu since 2026-12-14._
     - a chain that never goes on from a state that draws no held part (it used to livelock);
     - law 14(c): a reflow pairs marks by part.
 
-    The slider and flowchart feel lists are empty. G3 has one entry, `rebase`, waiting on `Visual` numbering marks
-    from their `withId`.
+    Its third round:
+    - `Visual` numbers each mark under the id above it, so a reorder no longer hands one card's ids to the next;
+    - `VisualLaws.idsOnce`: no id names two marks or two groups;
+    - a continuous drag back at its start lands nothing.
+
+    Every feel list is empty, the slider's, the flowchart's and G3's.
+  - **M2's G3 check is met** (757ee0ac). `g3.stage.test.ts` has FINISH.md's two hand-worked assertions, b to column
+    2's slot 1 and a release past 56 px. `g3.feel.test.ts` asserts 14 of the 18 laws with no `it.fails`; the four
+    continuous laws report that they checked nothing.
   - `v2/m2-view`: `effect-diagram/BoardView`. `make` reads the board through its public `ViewAdapter` alone, through
     one `UiAtom` family. The six plugins (`zoomHud`, `minimap`, `snapGuides`, `build`, `cards`, `copy`) are values a
     page loads one by one. It also fixed the board's camera, which ignored its `CameraOptions`, and a build that kept
@@ -219,6 +226,29 @@ _In progress, led from gpu since 2026-12-14._
   - **M2's type check is met** (a101805d): `test/types/drag-board.type.test.ts` passes against the real `Drag`,
     `Board`, `Stage`, `BoardView` and `Diagram`, with only its imports switched. C4 records what M2 added for the view,
     and `boardView-contract.type.test.ts` holds BoardView to it.
+  - `v2/m2-view`'s wheel round: the view gives the board only the wheels its `wheelBehavior` says are the board's.
+    "zoom" or "pan" takes a plain wheel, "none" takes none, and where it is not given a plain wheel scrolls the page
+    and Ctrl or Cmd with the wheel zooms. C4's `ViewAdapter` records `wheelBehavior`, the fourth member M2 added
+    (b372c6a8).
+  - `v2/m2-interaction`: the six `InteractionLaws` suites, eleven laws, each shown rejecting planted mutants. It fixed
+    two real bugs:
+    - `ToolState.pointer` was out of step with the board: it dragged inside the 3 px slop, ignored Enter and Space,
+      and lost the press that ends a pinch.
+    - A press during a film dragged from the state's drawing while the film played on over it. Now the press ends the
+      film, whose `play` completes, and drags from the scene on screen. `Stage.play` also ends with its caller and
+      with the stage's scope.
+
+    Three `keyboardDragLaw` runs are `it.fails`, each naming a bug in core's catalog or the engine. The interaction
+    lane's second round and m2-drag's item 20 fix them.
+  - `v2/m2-v1-out`: every caller is on the new Drag, and v1 is deleted: `DragV1`, `DragTestingV1`, `internal/dragV1`
+    and `Diagram.dragTargetV1`. drag imports only scene, morph and motion, and `layers.test.ts` holds it there. v1's
+    drag tests were ported, not dropped: the built-in types' feel tests, DragClock, DragPress, docs' posing and
+    Parcel's laws. They found 36 bugs the M2 suites missed, each an `it.fails` naming it:
+    - the engine's, diagnosed: FIRST_MATCH, JOIN_FADES, HALF_PX and `targetOf`, queued to m2-drag;
+    - the laws' own: RACED_REACH, TREMOR_FIRST and REST_IN_TREMOR, for m2-feel-laws, which also gives `blend` on
+      Parcel's flaps and `order` the teeth to reject real faults;
+    - undiagnosed: CHATTER, STILL_JUMPS, ROUTE_JUMPS, HALO, a rebase over a `between` blended by its join, and docs'
+      and Parcel's own, for m2-diagnose.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -231,6 +261,18 @@ _In progress, led from gpu since 2026-12-14._
   - A landing whose marks all move under 0.5 screen px from what is on screen is shown at once, unfaded.
   - A continuous drag whose scene is back within 0.5 screen px of its start's lands nothing. A drag out and back is
     no edit; `chainRoundTrip` loses its continuous escape.
+  - The drag in hand owns the screen: a `Stage.play` begun during a drag shows no frame and completes at once, as a
+    press ends the films already playing.
+  - Wherever the engine reads where a grabbed point is, it reads where the point is drawn: the pointer less the press's
+    offset, as `Drag.targetOf` and the floating part already do. A press inside a part's box has no offset; a line's
+    end has one, and so does a press beside a small mark (the board's 24 px least target, WCAG 2.5.8).
+  - Core's catalog offers no move of a line's end onto a group that holds its other end wherever the layout draws no
+    such line.
+  - A fade hides a discontinuity. A continuous match (a vary at new numbers, a `between`'s blend at new weights)
+    tracks the pointer while it moves and doesn't trail it. A switch of match, a landing at rest, and a landing that
+    moves marks further than the pointer's movement explains still fade. This replaces the earlier call to judge blend
+    trailing by hand in M6, because `follow` and `blend` catch it on the hand, docs' face and Parcel's flaps.
+  - M2 fixes the feel bugs the ported v1 tests found before it closes. They are bugs in M2's own engine and laws.
 
 - **Drag:**
   - Code:
@@ -330,9 +372,7 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
 - **Phase 4:**
   - real COBYLA;
   - hull drop zones;
-  - natural-neighbour weights for `between`, which uses Delaunay weights today;
-  - judge by hand a blend under steady movement, which trails the pointer until it rests (each landing restarts the
-    fade from the scene on screen; the laws allow it).
+  - natural-neighbour weights for `between`, which uses Delaunay weights today.
 
   M2 built the quadratic velocity fit and the chain stack's pops.
 - **Curation:** a script diffs each sheet's export list against the built API.

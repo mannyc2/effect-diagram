@@ -8,7 +8,6 @@ import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import * as DragV1 from "effect-diagram/DragV1"
 import * as Page from "effect-diagram/Page"
 import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
@@ -28,7 +27,6 @@ import * as Drawing from "../src/Drawing.ts"
 import { Moving } from "../src/Motion.ts"
 import * as Poses from "../src/Poses.ts"
 import * as Posing from "../src/Posing.ts"
-import * as PosingV1 from "../src/PosingV1.ts"
 import { acted, offstage, posedAs, type State } from "../src/State.ts"
 import { update } from "../src/Update.ts"
 
@@ -111,27 +109,31 @@ describe("a drop by hand", () => {
   })
 
   it("offers each drag's states within the kit's ranges, the mittens' only while they are worn", () => {
-    const states = (spec: DragV1.Spec<State>) => Array.map(DragV1.reach(spec), (choice) => landed(standing, choice))
+    const reached = (plan: Posing.Plan) => Drag.reach(Posing.specOf(Moving, plan, undefined))
+    const states = (plan: Posing.Plan) => Array.map(reached(plan), (choice) => landed(standing, choice))
     const atEdge = { ...standing, numbers: Poses.setting(standing.numbers, { "body.squash": 1.3, "body.rack": -0.6 }) }
-    expect(Array.map(DragV1.reach(PosingV1.side(Moving, atEdge, middle("box/front", ANY))), (c) => c.label)).toEqual([
+    expect(Array.map(reached(Posing.side(atEdge, middle("box/front", ANY))), (c) => c.label)).toEqual([
       "The box squashed to 1.28, its top slid -0.6 across",
       "The box squashed to 1.3, its top slid -0.58 across"
     ])
-    // The flap's poses but the one it is in, then the lid opened a step by hand, still in that pose.
-    const flaps = states(PosingV1.flap(Moving, standing, middle("flaps/left", ANY), "left"))
+    // The flap as it is (the drag reaches the state it starts in too), its poses but the one it is in, then the lid
+    // opened a step by hand, still in that pose.
+    const flaps = states(Posing.flap(Moving, standing, middle("flaps/left", ANY), "left"))
     expect(Array.map(flaps, (s) => [s.held.leftFlap, s.numbers.flaps.left.open])).toEqual([
+      ["left-flap-shut", 0],
       ["left-flap-ajar", Body.degrees(0.5)],
       ["left-flap-up", 90],
       ["left-flap-back", Body.degrees(2.6)],
       ["left-flap-shut", 4]
     ])
     const hands = middle("hands/left", ANY)
-    expect(Option.isNone(PosingV1.mitten(Moving, { ...standing, mittens: false }, hands, "left"))).toBe(true)
+    expect(Option.isNone(Posing.mitten(Moving, { ...standing, mittens: false }, hands, "left"))).toBe(true)
+    // The hands as they are, at rest, then each pose of the hands that moves the left one.
     const lefts = Option.map(
-      PosingV1.mitten(Moving, standing, hands, "left"),
-      (spec) => Array.map(states(spec), (s) => s.held.hands)
+      Posing.mitten(Moving, standing, hands, "left"),
+      (plan) => Array.map(states(plan), (s) => s.held.hands)
     )
-    expect(lefts).toEqual(Option.some(["shrug", "hips", "hooray"]))
+    expect(lefts).toEqual(Option.some(["hands-rest", "shrug", "hips", "hooray"]))
   })
 
   it("names a second pose of a layer after the first, and never takes a name of the table", () => {
@@ -142,10 +144,7 @@ describe("a drop by hand", () => {
   })
 })
 
-/** Parcel as the v1 drag's target, for the v1 callers left (deleted with the v1 drag before M2 closes). */
-const targetV1 = Diagram.dragTargetV1(Moving)
-
-/** Parcel as a board's drag target: its own drags on the new Drag. */
+/** Parcel as a board's drag target: its own drags. */
 const target = Diagram.dragTarget(Moving)
 
 /** The middle of a part's main mark, as Parcel in a state draws it. */
@@ -168,19 +167,29 @@ const walk = (from: Scene.Point, to: Scene.Point): ReadonlyArray<Scene.Point> =>
 const dragged = (model: State, part: Part.Ref, path: (scene: Scene.Scene) => ReadonlyArray<Scene.Point>) =>
   Effect.gen(function*() {
     const { scene } = yield* Diagram.draw(Moving, model)
-    const frames = yield* Stream.runCollect(DragV1.play(targetV1)(model, scene, part, path(scene)))
-    return Option.flatMap(Array.last(Array.fromIterable(frames)), (frame) => Option.fromNullishOr(frame.choice))
+    const previews = yield* Stream.runCollect(Drag.play(target, model, scene, Part.key(part), path(scene)))
+    return Option.flatMap(Array.last(Array.fromIterable(previews)), (preview) => preview.choice)
   })
 
 /** The state a drop lands on, by the target as a board lands it. */
 const dropped = (model: State, choice: Option.Option<Diagram.Choice>): Option.Option<State> =>
-  Option.flatMap(choice, (c) => targetV1.apply(model, c.patch))
+  Option.flatMap(choice, (c) => target.apply(model, c))
 
 /** A part's middle moved by some px. */
 const from = (key: string, by: Scene.Point) => (scene: Scene.Scene) => {
   const at = middleOf(scene, key)
   return walk(at, { x: at.x + by.x, y: at.y + by.y })
 }
+
+/**
+ * Where the mouth is pulled from its middle so the face blends two faces. Each attitude's face puts the mouth's middle
+ * on one line straight down through it: standing, the smile 0.75 px above it, the grin 0.19 px below, hmm 1.30, the
+ * laugh 1.38 and the gasp 5 (turned, -0.90, -0.09, 1.54, 1.08 and 4.83). Off that line and level between hmm and the
+ * gasp, the pointer falls on the faces' hull at the edge between those two, so `between` weighs those two alone (C2);
+ * their eyes and their mouths differ, so the blend's are no face of the table's. On v1, which weighed every face by
+ * its distance, the tests pulled 8 px down; C2's `between` takes the gasp alone there, which saves nothing.
+ */
+const BLENDS: Scene.Point = { x: 6, y: 3 }
 
 describe("a drag of Parcel's", () => {
   it.effect("side squashes the box, and its drop is a pose a script takes by name", () =>
@@ -224,7 +233,7 @@ describe("a drag of Parcel's", () => {
 
   it.effect("face goes between faces, blended by Parcel's join, and its drop saves the eyes and the mouth", () =>
     Effect.gen(function*() {
-      const choice = yield* dragged(standing, { collection: "face", id: "mouth" }, from("face/mouth", { x: 2, y: 8 }))
+      const choice = yield* dragged(standing, { collection: "face", id: "mouth" }, from("face/mouth", BLENDS))
       expect(Option.map(choice, (c) => c.label)).toEqual(
         Option.some(expect.stringMatching(/%, saved as eyes-1 and mouth-1$/))
       )
@@ -267,7 +276,7 @@ describe("a drop of Parcel's own drags", () => {
       const opened = Option.getOrThrow(dropped(turned, lid))
       expect(opened.numbers.flaps.left.open).toBeGreaterThan(turned.numbers.flaps.left.open)
       expect(opened.numbers.body).toEqual(turned.numbers.body)
-      const face = yield* dragged(turned, { collection: "face", id: "mouth" }, from("face/mouth", { x: 2, y: 8 }))
+      const face = yield* dragged(turned, { collection: "face", id: "mouth" }, from("face/mouth", BLENDS))
       expect(Option.getOrThrow(dropped(turned, face)).numbers.body).toEqual(turned.numbers.body)
     }).pipe(Effect.provide(Testing.fixedText())))
 })
@@ -287,11 +296,11 @@ describe("each state of Parcel's drags", () => {
   )("is guessed where a render puts the part pressed: %s", ([, model, key]) =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Moving, model)
-      const [part, at] = [Option.getOrThrow(Part.fromKey(key)), middleOf(scene, key)]
-      const states = DragV1.reach(DragV1.specAt(targetV1)(model, scene, part, at))
+      const at = middleOf(scene, key)
+      const states = Drag.reach(target.specAt(model, scene, key, at), target)
       expect(states.length).toBeGreaterThan(0)
       const misses = yield* Effect.forEach(states, (choice) =>
-        Effect.map(DragV1.targetOf(targetV1)(model, scene, part, at, choice), (drawnAt) => {
+        Effect.map(Drag.targetOf(target, model, scene, key, at, choice), (drawnAt) => {
           const guessed = Option.getOrThrow(Posing.grabbedIn(landed(model, choice), middle(key, at)))
           return Math.hypot(guessed.x - drawnAt.x, guessed.y - drawnAt.y)
         }), { concurrency: 1 })

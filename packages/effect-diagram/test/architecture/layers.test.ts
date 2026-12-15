@@ -105,7 +105,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
     /^(Diagram\.ts|Fit\.ts|Mermaid\.ts|Story\.ts|kit\/[^/]+\.ts|internal\/(run|kits|catalog|formats\/mermaid)\/[^/]+)$/
   ],
   ["types", /^(Types\.ts|types\/.+)$/],
-  ["drag", /^(Drag(Testing)?(V1)?\.ts|internal\/drag(V1)?\/.+)$/],
+  ["drag", /^(Drag(Testing)?\.ts|internal\/drag\/.+)$/],
   ["board", /^((A11y|Board|BoardView|Layers|Stage|ToolState)\.ts|ui\/.+|internal\/(board|stage)\/[^/]+)$/],
   ["agent", /^((Agent|AgUi)\.ts|internal\/agent\/[^/]+)$/],
   ["cli", /^(Cli\.ts|internal\/cli\/[^/]+)$/],
@@ -139,7 +139,9 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
   motion: ["doc", "text", "scene", "morph"],
   core: ["doc", "grammar", "scale", "text", "scene", "layout", "morph", "motion", "drag"],
   types: TO_CORE,
-  drag: ["doc", "text", "scene", "layout", "morph", "motion"],
+  // No Part, Patch, Layout or Text (spec 04 §2, PAT-19); motion only for the clock helpers' `Script.Unreachable`,
+  // until M6 (Drag.ts's header).
+  drag: ["scene", "morph", "motion"],
   board: TO_CORE,
   agent: TO_CORE,
   cli: [...TO_CORE, "types", "agent"],

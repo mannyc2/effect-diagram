@@ -1,8 +1,8 @@
 /**
  * The board's view: the scene on screen under the board's camera (or every form, switched by container queries, until
  * the box is measured), marked by the selection and the drag; the plugins' layers over the drawing and their toolbar
- * beside the board; the keys and focus on the board's box, and the one mount that takes the pointer, Control or
- * Command with the wheel, a pinch and the box's size, its gestures mapped to the view's messages.
+ * beside the board; the keys and focus on the board's box, and the one mount that takes the pointer, the wheels the
+ * board's `wheelBehavior` makes its own, a pinch and the box's size, its gestures mapped to the view's messages.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Svg from "@effect-diagram/render/Svg"
@@ -43,7 +43,7 @@ const messageOf = /*#__PURE__*/ Gesture.$match({
   Move: ({ x, y, pointer }) => BoardViewMessage.MovedPointer({ x, y, pointer }),
   Up: ({ x, y, pointer }) => BoardViewMessage.ReleasedPointer({ x, y, pointer }),
   Cancel: ({ x, y, pointer }) => BoardViewMessage.CancelledPointer({ x, y, pointer }),
-  Wheel: ({ x, y, deltaX, deltaY }) => BoardViewMessage.Wheeled({ x, y, deltaX, deltaY }),
+  Wheel: ({ x, y, deltaX, deltaY, ctrl }) => BoardViewMessage.Wheeled({ x, y, deltaX, deltaY, ctrl }),
   Pinch: ({ x, y, scale }) => BoardViewMessage.Pinched({ x, y, scale }),
   Measured: ({ width, sizes }) => BoardViewMessage.MeasuredBoard({ width, sizes })
 })
@@ -167,7 +167,7 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
     return keyOf(key, shift)
   }, { preventDefault: true })
     .on("focus", ({ focusVisible }) => (focusVisible && moves() ? BoardViewMessage.FocusedBoard() : undefined))
-    .onMount(TrackGestures().pipe(Mount.map(messageOf)))
+    .onMount(TrackGestures({ wheelBehavior: v.wheelBehavior }).pipe(Mount.map(messageOf)))
     .children(
       drawingOf(h, v, seen, o, plugins),
       attrThemeStyle(h, scheme),

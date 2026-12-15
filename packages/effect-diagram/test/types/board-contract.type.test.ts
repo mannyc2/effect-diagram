@@ -4,9 +4,9 @@
  * `Choice`, its `preview` a new `Drag.Preview`), `Snapshot`, the `ViewAdapter` with its `state` and `dispatch` (the
  * stage's `Input`, its pointer events carrying a `Drag.PointerSample`), `Hlc`, `AcceptResult`, `Change`,
  * `BatchOptions`, `Options` with its `target` (a `Diagram.DragTarget`, which replaced v1's `Options.drag`), the
- * board's members with its `state` and `input`, and `make`'s two forms. The adapter's `changes`, `forms` and `camera`,
- * which M2 added for the view as C4 allows, are in the contract too. Each check is a function that compiles and is
- * never called.
+ * board's members with its `state` and `input`, and `make`'s two forms. The adapter's `changes`, `forms`, `camera` and
+ * `wheelBehavior`, which M2 added for the view as C4 allows, are in the contract too. Each check is a function that
+ * compiles and is never called.
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"

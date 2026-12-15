@@ -2,7 +2,7 @@ import { expect, layer } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -16,7 +16,6 @@ import * as Formatter from "effect/Formatter"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import * as Engine from "../../drag/src/internal/dragV1/engine.ts"
 import docs from "./corpus/quadrant-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -292,60 +291,58 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
     }))
 
   it.effect("drags a point in x and y at once, solved under the pointer and kept inside the chart", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const settle = (n: number) =>
-        Effect.gen(function*() {
-          for (let i = 0; i < n; i++) yield* Effect.yieldNow
-        })
+    Effect.gen(function*() {
+      /**
+       * A drag of point a pressed at `from` on `model` drawn as `scene`, moved by `step` `n` times, every render
+       * landed: the keys its spec reaches, and the numbers a drop sets, in the patch's order.
+       */
+      const dragged = (model: Model, scene: Scene.Scene, from: Scene.Point, step: Scene.Point, n: number) =>
+        Effect.scoped(Effect.gen(function*() {
+          const session = yield* Drag.start(Diagram.dragTarget(QuadrantChart), {
+            state: model,
+            scene,
+            part: "points/a",
+            pointer: Drag.sample(from, 0, 0)
+          })
+          const keys = Array.map(Drag.reach(yield* session.spec), (c) => c.key)
+          for (let k = 1; k <= n; k++) {
+            yield* session.move(Drag.sample({ x: from.x + step.x * k, y: from.y + step.y * k }, k, 16 * k))
+            yield* session.awaitSettled
+          }
+          const dropped = yield* session.drop
+          const of = (field: string) => {
+            const patch = Option.match(dropped, { onNone: () => [], onSome: (c) => c.patch })
+            const op = Option.getOrUndefined(Array.findFirst(patch, (o) => o.path === `/points/a/${field}`))
+            return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : Number.NaN
+          }
+          return { keys, gesture: Option.map(dropped, (c) => c.gesture), x: of("x"), y: of("y") }
+        }))
       const model: Model = { points: [{ label: "a", x: 0.3, y: 0.4 }, { label: "b", x: 0.7, y: 0.6 }] }
       const { scene } = yield* draw(model, 768)
-      const part = { collection: "points", id: "a" }
       const dot = box(scene, "points/a")
       const at = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 }
-      const session = yield* Engine.start(Diagram.dragTargetV1(QuadrantChart), model, scene, part, at)
-      expect(Array.map(Drag.reach(session.spec), (c) => c.key)).toEqual([
-        "value:0.25,0.4",
-        "value:0.35,0.4",
-        "value:0.3,0.35",
-        "value:0.3,0.45"
-      ])
-      // Right and up by a fifth of the plot: the point follows, about 0.2 more on each axis.
+      // Right and up by a fifth of the plot and a little more (0.20246 on each axis, between thousandths): the point
+      // follows, about 0.2 more on each axis.
       const plot = box(scene, "points/b")
-      const step = (plot.x - dot.x) / 0.4 / 50
-      for (let k = 1; k <= 10; k++) {
-        yield* session.move({ x: at.x + step * k, y: at.y - step * k })
-        yield* settle(60)
-      }
-      const dropped = yield* session.drop
-      const of = (field: string) => {
-        const op = Option.getOrUndefined(Array.findFirst(dropped?.patch ?? [], (o) => o.path === `/points/a/${field}`))
-        return op !== undefined && "value" in op && typeof op.value === "number" ? op.value : Number.NaN
-      }
-      expect(dropped?.gesture).toBe("value")
-      expect(of("x")).toBeCloseTo(0.5, 1)
-      expect(of("y")).toBeGreaterThan(0.45)
+      const step = ((plot.x - dot.x) / 0.4 / 50) * 1.0123
+      const moved = yield* dragged(model, scene, at, { x: step, y: -step }, 10)
+      expect(moved.keys).toEqual(["value:0.25,0.4", "value:0.35,0.4", "value:0.3,0.35", "value:0.3,0.45"])
+      expect(moved.gesture).toEqual(Option.some("value"))
+      expect(moved.x).toBeCloseTo(0.5, 1)
+      expect(moved.y).toBeGreaterThan(0.45)
       // The drop is in thousandths, though the renders on the way drew the solved numbers whole.
-      expect(Array.every([of("x"), of("y")], (v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9)).toBe(true)
+      expect(Array.every([moved.x, moved.y], (v) => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-9)).toBe(true)
       // Far past the corner, it stops at the edge.
-      const far = yield* Engine.start(Diagram.dragTargetV1(QuadrantChart), model, scene, part, at)
-      for (let k = 1; k <= 20; k++) {
-        yield* far.move({ x: at.x + 100 * k, y: at.y - 100 * k })
-        yield* settle(60)
-      }
-      const corner = Array.map((yield* far.drop)?.patch ?? [], (o) => ("value" in o ? o.value : undefined))
-      expect(corner).toEqual([1, 1])
+      const far = yield* dragged(model, scene, at, { x: 100, y: -100 }, 20)
+      expect([far.x, far.y]).toEqual([1, 1])
       // A point at the corner reads its slopes nudged back into the chart, not past its edge where nothing moves.
       const edged: Model = { points: [{ label: "a", x: 1, y: 1 }, { label: "b", x: 0.5, y: 0.5 }] }
       const edgedScene = (yield* draw(edged, 768)).scene
       const [ea, eb] = [box(edgedScene, "points/a"), box(edgedScene, "points/b")]
       const from = { x: ea.x + ea.width / 2, y: ea.y + ea.height / 2 }
       const [w, h] = [(ea.x - eb.x) / 0.5, (eb.y - ea.y) / 0.5]
-      const back = yield* Engine.start(Diagram.dragTargetV1(QuadrantChart), edged, edgedScene, part, from)
-      for (let k = 1; k <= 10; k++) {
-        yield* back.move({ x: from.x - (w / 40) * k, y: from.y + (h / 40) * k })
-        yield* settle(60)
-      }
-      const inside = Array.map((yield* back.drop)?.patch ?? [], (o) => ("value" in o ? Number(o.value) : NaN))
+      const back = yield* dragged(edged, edgedScene, from, { x: -w / 40, y: h / 40 }, 10)
+      const inside = [back.x, back.y]
       expect(Array.map(inside, (v) => Math.abs(v - 0.75) < 0.01), Formatter.format(inside)).toEqual([true, true])
-    })))
+    }))
 })

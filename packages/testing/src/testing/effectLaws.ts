@@ -5,7 +5,7 @@
  * (`durationValidationLaw`). The first and last are plain; the second draws, so it is an Effect.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import * as Drag from "@effect-diagram/drag/DragV1"
+import * as Drag from "@effect-diagram/drag/Drag"
 import * as Curve from "@effect-diagram/morph/Curve"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Film from "@effect-diagram/motion/Film"

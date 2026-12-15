@@ -9,8 +9,8 @@
  * pose, a named partial state on that layer kept in the state's poses as data, and the layer holds it, so the state
  * is the one a script's `Posed` of the name makes. A drop on a pose of the table, or on one made before, saves nothing.
  *
- * Each drag is written once as a plan (`Plan`: the states, their guesses, what a drop saves), which `drags` builds on
- * `Drag` for the board, and `PosingV1` on the v1 drag for the v1 callers left.
+ * Each drag is written as a plan (`Plan`: the states, their guesses, what a drop saves), which `specOf` builds on
+ * `Drag`: `drags` for the board.
  *
  * @since 0.1.0
  */
@@ -312,13 +312,16 @@ const posing = (model: State, layer: Poses.Layer): ReadonlyArray<readonly [strin
 /** Hundredths, for a label. */
 const shown = (n: number | undefined): string => `${hundredths(n ?? 0)}`
 
-/** How far from its nearest pose a flap is let go to follow the pointer, in px. */
+/**
+ * How near its nearest pose a flap following the pointer is caught again, in px. It is let go 8 px farther out, a band
+ * as wide as the poses' stickiness, so a pointer on either line does not flip it between a pose and the pointer.
+ */
 export const FREE = 12
 
 /**
- * One of Parcel's own drags, as a drag engine builds it (`drags` here, `PosingV1` on the v1 drag): a vary of some
- * numbers, its drop saved; the nearest of some states, sticky by 8 px, and more than `FREE` px from any a vary of
- * `far`'s numbers, its drop saved, where given; or between some states, by Parcel's join, its drop saved.
+ * One of Parcel's own drags, as `specOf` builds it on `Drag`: a vary of some numbers, its drop saved; the nearest of
+ * some states, sticky by 8 px, and past `FREE` + 8 px from all of them, till back within `FREE`, a vary of `far`'s
+ * numbers, its drop saved, where given; or between some states, by Parcel's join, its drop saved.
  */
 export type Plan =
   | { readonly _tag: "Vary"; readonly varied: Varied }
@@ -408,8 +411,8 @@ export const atCorner = (model: State, face: Box.Side, at: Scene.Point): boolean
 }
 
 /**
- * A top flap, dragged: it falls into the nearest of its poses, sticky by 8 px, and more than `FREE` px from any, the
- * lid opens as far as the pointer takes it, a drop there saved.
+ * A top flap, dragged: it falls into the nearest of its poses, sticky by 8 px, and past `FREE` + 8 px from them all,
+ * till back within `FREE`, the lid opens as far as the pointer takes it, a drop there saved.
  */
 export const flap = <E>(type: Type<E>, model: State, pressed: Pressed, which: "left" | "right"): Plan => {
   const key = `flaps.${which}.open`
@@ -522,7 +525,7 @@ const fixed = (states: ReadonlyArray<Onto>): ReadonlyArray<Drag.Spec<State, Diag
   Array.map(states, ({ choice, guess }) => Drag.fixed<State, Diagram.Choice>(choice, { guess }))
 
 /** A plan as a drag, its blends mixed by `join` (Parcel's, which the generated drags carry). */
-const specOf = <E>(
+export const specOf = <E>(
   type: Type<E>,
   plan: Plan,
   join: Diagram.Join<State> | undefined
@@ -532,7 +535,9 @@ const specOf = <E>(
       return varying(type, plan.varied)
     case "Closest": {
       const near = Drag.closest(fixed(plan.onto), { stickiness: 8 })
-      return plan.far === undefined ? near : Drag.whenFar(near, varying(type, plan.far), { gapIn: FREE, gapOut: FREE })
+      return plan.far === undefined
+        ? near
+        : Drag.whenFar(near, varying(type, plan.far), { gapIn: FREE, gapOut: FREE + 8 })
     }
     case "Between":
       return Drag.onDrop(Drag.between(fixed(plan.onto), { join }), save(type))

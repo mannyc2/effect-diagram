@@ -35,8 +35,8 @@ const commandsFor = (adapter: Viewed) => ({
   SendWheel: Command.make(
     "effect-diagram/BoardView/SendWheel",
     { args: WHEEL_ARGS },
-    ({ x, y, deltaX, deltaY }) =>
-      Effect.as(adapter.dispatch({ _tag: "Wheel", at: { x, y }, deltaX, deltaY, ctrl: true }), Component.noop)
+    ({ x, y, deltaX, deltaY, ctrl }) =>
+      Effect.as(adapter.dispatch({ _tag: "Wheel", at: { x, y }, deltaX, deltaY, ctrl }), Component.noop)
   ),
   SendPinch: Command.make(
     "effect-diagram/BoardView/SendPinch",
@@ -143,7 +143,8 @@ export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE_
     Array.some($.props.plugins, (p) => p.chord?.(key, $.props.scheme) !== undefined)
       ? $.run(chordOf($.props.plugins).make({ key, scheme: $.props.scheme }))
       : $.model,
-  Wheeled: ($, { x, y, deltaX, deltaY }) => $.run(commandsOf($.props.adapter).SendWheel.make({ x, y, deltaX, deltaY })),
+  Wheeled: ($, { x, y, deltaX, deltaY, ctrl }) =>
+    $.run(commandsOf($.props.adapter).SendWheel.make({ x, y, deltaX, deltaY, ctrl })),
   Pinched: ($, { x, y, scale }) => $.run(commandsOf($.props.adapter).SendPinch.make({ x, y, scale })),
   // Focus from the keyboard (Tab) says how the keys walk; the view sends it only when at least one part moves.
   FocusedBoard: ($) => $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }),

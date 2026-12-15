@@ -114,7 +114,11 @@ interface Known {
 // landing's fade, as on the face, box/top's grabbed point 0.86 px from the pointer at a listed state's anchor (case 1,
 // noticing). Since `follow` lets the grabbed point lie as far as the farther of two anchors under a px apart (spec 04
 // item 4, M2), it holds on the box, and on the face the walk's rest, the mouth 0.51 px off between two faces, is within
-// that reach too: what is left on the face is the engine's fade (`FACE_FOLLOW`).
+// that reach too: what is left on the face is the engine's fade (`FACE_FOLLOW`). m2-diagnose cut `LID_JUMPS` and
+// `LID_SHUTS` down to one cause (`FOLD_JUMPS`): off the lid's reach its vary's miss has two minima, and the solve,
+// keeping the one it is in till a move ends it, then shows the other at once. A `VarySolver` that cuts LM's answer to
+// 1.5 px of the grabbed point a solve, `blend` holds on the flaps; to 3 px, `small` does: what clears them is a vary
+// paced to what the pointer explains (m2-drag's).
 const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
   "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
   "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, " +
@@ -123,13 +127,18 @@ const BOX_BLEND = "from the start placed off the middle and leaning, the box's v
 
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
   "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
-  "that the listed renders' moves allow where the state is, 3.94 px a px (2.10 at the press); the fade they show at " +
-  "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
+  "that the listed renders' moves allow where the state is. The walk runs 33.8 px inside the arc the lid's grabbed " +
+  "point takes, where the miss has two minima: the solve keeps the one it is in, at 87.75° (33.798 px, 0.013 px " +
+  "deep, where the lid's box passes from the free edge's corner to the hinge's at 89°), till 1.49 px on it is gone, " +
+  "then shows the other at once (FOLD_JUMPS, cut down to the slider in " +
+  "`../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`: m2-drag's, M2)"
 const LID_SHUTS = "from the start placed off the middle and leaning, as small's walk across the left lid's poses " +
-  "(standing up, laid back) leaves them for the lid's vary, the vary's first frame draws the numbers it starts from, " +
-  "the lid shut and the tape across the top whole, the lid carried toward the pointer, and the next, 2.35 px on, its " +
-  "solve's, the lid at the end of its range (160.43°) and the tape gone: tape.top jumped 719.95 px, a whole fade, " +
-  "against the 350.93 px the listed renders' fades allow (for m2-diagnose, M2)"
+  "(standing up, laid back) leaves them for the lid's vary, 64.79 px from its grabbed point, the vary's first frame " +
+  "shows its start, the lid shut and the tape across the top whole: 0° is a minimum of its miss, held by the range's " +
+  "floor (64.793 px, 64.814 at 4°, the lid opening carrying the point right before up). 2.35 px on it is gone, the " +
+  "miss falling to 15.62 px at 160.25°, and the solve shows the range's end (160.43°) at once, the tape gone: " +
+  "tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (FOLD_JUMPS, as " +
+  "LID_JUMPS: m2-drag's, M2)"
 const FACE_FOLLOW = "dragging the right eye (case 3, thinking, eyes/right), the grabbed point is 2.90 px from the " +
   "pointer where a listed state's anchor is 2.35 px off: a landing's fade (with the kernel's `fadeIn` off follow " +
   "holds on the face), the engine fading in a step past two anchors under a px apart, which blend's glides lets it " +

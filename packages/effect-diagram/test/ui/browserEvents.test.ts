@@ -3,7 +3,7 @@
  * The board under the events Chrome fires, where they leave it wrong: each found by recording Chrome 151's events for a
  * gesture over a Kanban board and the inputs the board got (m2's `ui-events.md`), cut down here to the smallest case
  * that shows it, its answer worked by hand from the recording and the board's rules. Each is `it.fails` till its fix
- * lands, naming the bug, where it lives and its owner.
+ * lands, naming the bug, where it lives and its owner; each fixed names its fix.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -38,14 +38,20 @@ describe("the board under the events Chrome fires", () => {
    * followed landed on the page. The board outlives its view, so a view mounted again over it shows the part held, and
    * the mouse's next moves carry it with no button held (each a `Move` from the pointer that holds it), its next click
    * dropping it there. Expected: a view's end ends the drag its pointer holds, as the pointer's cancel would: the board
-   * idle again at the version it began at.
+   * idle again at the version it began at. A view mounted again over it then carries nothing: the mouse's move with no
+   * button held, 20 px on from where the drag was let go, is a hover, and the board stays at that version. Fixed: the
+   * view keeps the pointers it pressed on the board, and its end cancels each it left there (`pressed.ts`).
    */
-  it.effect.fails(
-    "a view unmounted mid-drag leaves its board holding nothing: idle, at the version it began at (UNMOUNT_HELD: the view's end sends the board nothing, gestures.ts or component.ts; m2-interaction, M2)",
+  it.effect(
+    "a view unmounted mid-drag leaves its board holding nothing: idle, at the version it began at, and a view mounted again carries nothing (UNMOUNT_HELD)",
     () =>
       run(Effect.gen(function*() {
         const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640 })
         const began = (yield* SubscriptionRef.get(recorded.board.state)).version
+        const now = Effect.map(SubscriptionRef.get(recorded.board.state), (s) => ({
+          interaction: s.interaction._tag,
+          version: s.version
+        }))
         yield* Effect.scoped(Effect.gen(function*() {
           const t = yield* TestBoard.mount(recorded, BoardView.make(recorded.board))
           // Pressed at its middle and carried 40 px right: past the board's 3 px slop, so it drags.
@@ -54,11 +60,17 @@ describe("the board under the events Chrome fires", () => {
             yield* t.answer(TrackGestures.name, Gesture.Move({ x: docs.x + 10 * i, y: docs.y, pointer: 1 }))
             yield* t.frame(16)
           }
-          expect((yield* SubscriptionRef.get(recorded.board.state)).interaction._tag).toBe("Dragging")
+          expect((yield* now).interaction).toBe("Dragging")
         }))
         yield* recorded.settle
-        const s = yield* SubscriptionRef.get(recorded.board.state)
-        expect({ interaction: s.interaction._tag, version: s.version }).toEqual({ interaction: "Idle", version: began })
+        expect(yield* now).toEqual({ interaction: "Idle", version: began })
+        yield* Effect.scoped(Effect.gen(function*() {
+          const again = yield* TestBoard.mount(recorded, BoardView.make(recorded.board))
+          yield* again.answer(TrackGestures.name, Gesture.Move({ x: docs.x + 60, y: docs.y, pointer: 1 }))
+          yield* again.frame(16)
+          expect((yield* now).interaction).not.toBe("Dragging")
+          expect((yield* now).version).toBe(began)
+        }))
       }))
   )
 
@@ -69,10 +81,12 @@ describe("the board under the events Chrome fires", () => {
    * `lostpointercapture` came at the document, its `buttons` 1, and the moves and the release after it at the element
    * under the pointer. The mount hears its box alone, so it reports nothing more, and the board holds the part, as
    * above. Expected, by the mount's own word for a capture lost while its pointer is pressed ("one lost while it is
-   * pressed cancels it", `gestures.ts`): the press, its moves, then a cancel of its pointer.
+   * pressed cancels it", `gestures.ts`): the press, its moves, then a cancel of its pointer. Fixed: the mount hears a
+   * capture lost at its box's document too. A press and release on the box before it, its capture lost after the
+   * release at the box and so at the document too as it bubbles there, is its press and release alone.
    */
-  it.effect.fails(
-    "a press whose box the page takes out of the document is cancelled, its capture lost at the document (REMOVED_HELD: the mount listens on its box alone, gestures.ts listen; m2-interaction, M2)",
+  it.effect(
+    "a press whose box the page takes out of the document is cancelled, its capture lost at the document (REMOVED_HELD)",
     () =>
       run(Effect.gen(function*() {
         const [page, node] = [document.createElement("div"), document.createElement("div")]
@@ -101,6 +115,10 @@ describe("the board under the events Chrome fires", () => {
             cancelable: true,
             composed: true
           })
+        // A click first, its capture lost at the box after its release, as Chrome fires it.
+        for (const type of ["pointerdown", "pointerup", "lostpointercapture"]) {
+          node.dispatchEvent(mouse(type, docs.x, 0, type === "pointerdown" ? 1 : 0))
+        }
         for (const e of [mouse("pointerdown", docs.x, 0, 1), mouse("gotpointercapture", docs.x + 10, -1, 1)]) {
           node.dispatchEvent(e)
         }
@@ -112,7 +130,7 @@ describe("the board under the events Chrome fires", () => {
         document.body.dispatchEvent(mouse("pointermove", docs.x + 30, -1, 1))
         document.body.dispatchEvent(mouse("pointerup", docs.x + 30, 0, 0))
         yield* TestHost.settle
-        expect(got).toEqual(["Down 1", "Move 1", "Move 1", "Cancel 1"])
+        expect(got).toEqual(["Down 1", "Up 1", "Down 1", "Move 1", "Move 1", "Cancel 1"])
       }))
   )
 

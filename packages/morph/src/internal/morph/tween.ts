@@ -27,6 +27,7 @@ import {
   type Guarded,
   isLiteral,
   mixColors,
+  paintsOf,
   ratio,
   type Space
 } from "./paint.ts"
@@ -377,6 +378,9 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     tweens.set(j, list)
   }
   const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, ctx)
+  // The guard reads paint as a blend does, and a token it writes joins the frame's palette.
+  const mixes = new Map<string, Scene.Swatch>()
+  const paints = paintsOf([from, to], palette, mixes)
   const rank = new Map(Array.map(entering, (j, k) => [j, k]))
   const rawS = plan.staggerMs
   const n = entering.length
@@ -403,13 +407,14 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
       marks,
       new Map(Array.map(texts, ([id, x, y, floor]): readonly [string, Guarded] => [id, {
         colours: [[x, 1 - clamp01(p)], [y, clamp01(p)]],
-        floor
+        floor: { light: floor, dark: floor }
       }])),
       plan.contrast,
-      ctx.tokens
+      paints
     )
     const frame = {
       ...shared,
+      ...(mixes.size > 0 && { palette: { ...palette, ...Record.fromEntries(mixes) } }),
       // The canvas holds its size between the two: only what is drawn runs past.
       width: lerp(from.width, to.width, clamp01(p)),
       height: lerp(from.height, to.height, clamp01(p)),

@@ -2,11 +2,11 @@
  * The stage's camera (`Stage.camera`, `CameraOptions`). The stage is given no viewport, so its camera is read the way
  * a drag reads `StartOptions.camera`: its `(x, y)` is the scene point at the view's `(0, 0)`, and a view point `p`
  * shows the scene point `(x, y) + p / zoom` (`Camera.unproject` over a 0 × 0 viewport). A wheel zooms about its point
- * (`wheelBehavior` "zoom", the default; also any wheel with `ctrl`, a trackpad's pinch, unless the wheel does nothing),
- * pans by its deltas ("pan"), or does nothing ("none"); a pinch zooms by its `scale` about its point; `+` and `=` step
- * up through `zoomSteps`, `-` down, and `0` goes back to zoom 1, about the middle of the scene's room as the view
- * shows it at zoom 1. Every zoom is anchored (the scene point under the anchor stays under it) and kept within
- * `minZoom` and `maxZoom`, which default to the steps' ends.
+ * (`wheelBehavior` "zoom", the default; also any wheel with Control, `ctrl`, as a trackpad's pinch comes, or with
+ * Command, `meta`, unless the wheel does nothing), pans by its deltas ("pan"), or does nothing ("none"); a pinch zooms
+ * by its `scale` about its point; `+` and `=` step up through `zoomSteps`, `-` down, and `0` goes back to zoom 1,
+ * about the middle of the scene's room as the view shows it at zoom 1. Every zoom is anchored (the scene point under
+ * the anchor stays under it) and kept within `minZoom` and `maxZoom`, which default to the steps' ends.
  */
 import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -66,9 +66,16 @@ export type ZoomKey = "+" | "=" | "-" | "0"
 /** Whether a key moves the camera. */
 export const isZoomKey = (key: string): key is ZoomKey => key === "+" || key === "=" || key === "-" || key === "0"
 
+/**
+ * A wheel, with Command held (`meta`) apart from Control (`ctrl`), as the board's view gives it. C4's frozen `Input`
+ * does not name `meta`, so a host sets it on the wheel it gives, and the camera reads it here.
+ */
+export type CameraWheel = Extract<Input, { readonly _tag: "Wheel" }> & { readonly meta?: boolean | undefined }
+
 /** An input that moves the camera: a wheel, a pinch or a zoom key. */
 export type CameraInput =
-  | Extract<Input, { readonly _tag: "Wheel" | "Pinch" }>
+  | CameraWheel
+  | Extract<Input, { readonly _tag: "Pinch" }>
   | { readonly _tag: "Key"; readonly key: ZoomKey }
 
 /** The camera moved by a wheel's deltas, in view px. */
@@ -78,12 +85,14 @@ const panned = (camera: Camera.Camera, dx: number, dy: number): Camera.Camera =>
 }
 
 /**
- * A wheel's zoom for `deltaY` px: `2 ^ (-deltaY / 500)`, 500 px of wheel up doubling it. With Control or Command
- * (`ctrl`), `exp(-deltaY / 100)`: Chrome sends a trackpad's pinch of `s` as Control wheels summing to `-100 ln s`, so
- * the camera follows the fingers. Each such wheel's zoom is capped at `2 ^ (max(|deltaY|, 100) / 500)`, a plain
- * wheel's for its own delta or for 100 px, the more: a mouse's notch with Control, 100 px or more, zooms as without it
- * (`2 ^ 0.2` for 100 px, not e), and notches the browser coalesced into one wheel as that many notches. The cap first
- * binds at `20 ln 2` = 13.86 px, past any wheel of a pinch's (a few px each). A delta that is not finite zooms nothing.
+ * A wheel's zoom for `deltaY` px: `2 ^ (-deltaY / 500)`, 500 px of wheel up doubling it. With Control (`ctrl`),
+ * `exp(-deltaY / 100)`: Chrome sends a trackpad's pinch of `s` as Control wheels summing to `-100 ln s`, so the camera
+ * follows the fingers. Each such wheel's zoom is capped at `2 ^ (max(|deltaY|, 100) / 500)`, a plain wheel's for its
+ * own delta or for 100 px, the more: a mouse's notch with Control, 100 px or more, zooms as without it (`2 ^ 0.2` for
+ * 100 px, not e), and notches the browser coalesced into one wheel as that many notches. The cap first binds at
+ * `20 ln 2` = 13.86 px, past any wheel of a pinch's (a few px each). Command alone (`meta`) keeps a plain wheel's
+ * zoom: a Mac's two-finger scroll with Command held sends a few px a wheel, and with its momentum would zoom to the
+ * most at a pinch's. A delta that is not finite zooms nothing.
  */
 const wheelZoom = (deltaY: number, ctrl: boolean): number => {
   if (!ctrl) return Math.pow(2, -deltaY / 500)
@@ -95,7 +104,8 @@ const wheelZoom = (deltaY: number, ctrl: boolean): number => {
 /**
  * The camera after a camera input, over a scene `room` px in size: the same camera where the input moves nothing. A
  * wheel zooms by `wheelZoom`: `2 ^ (-deltaY / 500)`, 500 px of wheel up doubling it, and with `ctrl`, a trackpad's
- * pinch, by `exp(-deltaY / 100)`, each wheel's capped at a plain wheel's zoom for 100 px or for its own delta.
+ * pinch, by `exp(-deltaY / 100)`, each wheel's capped at a plain wheel's zoom for 100 px or for its own delta. One with
+ * `ctrl` or `meta` zooms under "pan" too.
  */
 export const cameraAfter = (
   camera: Camera.Camera,
@@ -108,7 +118,7 @@ export const cameraAfter = (
     case "Wheel": {
       const behavior = options?.wheelBehavior ?? "zoom"
       if (behavior === "none") return camera
-      return behavior === "pan" && input.ctrl !== true
+      return behavior === "pan" && input.ctrl !== true && input.meta !== true
         ? panned(camera, input.deltaX, input.deltaY)
         : zoomed(camera, wheelZoom(input.deltaY, input.ctrl === true), input.at, bounds)
     }

@@ -48,6 +48,13 @@ const said = Effect.flatMap(A11y.AnnouncementLog, (log) => log.said).pipe(
   Effect.map((all) => Array.map(all, (a) => `${a.message}@${a.at}`))
 )
 
+/**
+ * `wait`, bounded in the scheduler's turns (10 000), not in time, since the TestClock stands still between frames: a
+ * board that never gets there fails at once, saying what it never did, not at vitest's 120 s.
+ */
+const soon = <A, E, R>(wait: Effect.Effect<A, E, R>, never: string): Effect.Effect<A, E, R> =>
+  Effect.raceFirst(wait, Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 10_000 }), Effect.die(never)))
+
 /** C renamed Cee: an agent's change. */
 const renameC = (m: Model): Model => ({
   ...m,
@@ -80,9 +87,10 @@ describe("a drop's end is settled as landed or not", () => {
       yield* s.key("ArrowDown")
       yield* s.frame(A11y.WINDOW_MS)
       yield* s.board.input({ _tag: "Key", key: "Enter" })
-      yield* Deferred.await(entered)
+      yield* soon(Deferred.await(entered), "the drop never reached the page's accept")
 
-      expect(yield* s.board.update(renameC, { by: "agent:helper" })).toBe(1)
+      const agent = s.board.update(renameC, { by: "agent:helper" })
+      expect(yield* soon(agent, "the agent's change never landed while the drop waited")).toBe(1)
       const meanwhile = yield* s.state
       expect([meanwhile.version, meanwhile.interaction._tag]).toEqual([1, "Dragging"])
       expect(meanwhile.interaction._tag === "Dragging" && meanwhile.interaction.part).toBe(ONE)

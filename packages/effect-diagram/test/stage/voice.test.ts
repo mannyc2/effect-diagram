@@ -54,6 +54,17 @@ const said = Effect.flatMap(A11y.AnnouncementLog, (log) => log.said).pipe(
   Effect.map((all) => Array.map(all, (a) => `${a.message}@${a.at}`))
 )
 
+/**
+ * The drag's settled preview for the first key's move (`answered`), waited for in the scheduler's turns (10 000):
+ * `answered`'s own bound is 2 s of the clock, which stands still here, so a stage that never shows the move would
+ * hang until vitest's 120 s; this fails at once, saying so.
+ */
+const shown = <S, A>(stage: Stage.Stage<S, A>) =>
+  Effect.raceFirst(
+    answered(stage, 1),
+    Effect.andThen(Effect.repeat(Effect.yieldNow, { times: 10_000 }), Effect.die("the stage never showed the move"))
+  )
+
 const stageOf = Effect.flatMap(
   Diagram.drawTotal(Sequence, ABC),
   ({ scene }) => Stage.make({ state: ABC, target: Diagram.dragTarget(Sequence), scene })
@@ -72,7 +83,7 @@ describe("Stage: what it says through the page's announcer", () => {
       yield* stage.input(key("Space", true))
       yield* TestClock.adjust(A11y.WINDOW_MS)
       yield* stage.input(key("ArrowRight"))
-      yield* answered(stage, 1)
+      yield* shown(stage)
       yield* TestClock.adjust(A11y.WINDOW_MS)
       yield* stage.input(key("Enter"))
       expect(yield* said).toEqual([`${BY_START}@0`, `${FROM_B}@250`, `${DROPPED}@500`])
@@ -87,7 +98,7 @@ describe("Stage: what it says through the page's announcer", () => {
       yield* stage.input(key("Space", true))
       yield* TestClock.adjust(A11y.WINDOW_MS)
       yield* stage.input(key("ArrowRight"))
-      yield* answered(stage, 1)
+      yield* shown(stage)
       yield* TestClock.adjust(A11y.WINDOW_MS)
       yield* stage.input(key("Enter"))
       expect(yield* said).toEqual([`${BY_START}@0`, `${BY_END}@250`, `${TO_C}@500`, `${DROPPED}@750`])

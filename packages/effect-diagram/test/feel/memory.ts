@@ -9,13 +9,15 @@
  *   following the pointer along the rail there instead, continuous, its id the knob's.
  * - **vary** (`b`): the knob's value solved every sample so the grabbed point sits under the pointer, clamped to the rail.
  * - **between** (`c`): linear weights between the anchors either side of the pointer, each anchor's render faded in.
- *   A continuous drag shows its combinator's own state from its first move on, even back at the press; a drop there
- *   lands nothing, as anywhere its state is drawn within half a screen px of the start's scene.
+ *   A continuous drag shows its combinator's own state from its first move past `jitterPx` of the press on, even back
+ *   at the press; a drop there lands nothing, as anywhere its state is drawn within half a screen px of the start's
+ *   scene.
  * - **zones** (`e`): a zone is known only from its own render, and owes `admitPx` of travel once drawn; the pointer
  *   enters a drawn, admitted zone that holds it, and leaves the shown one once `stickiness` outside it.
  *
- * Moves under `jitterPx` are tremor: they match nothing and pay admission by time (`admitMs`). A landed render the
- * drag shows fades in over `admitPx` of travel, a third at most per sample, or over `admitMs` while the pointer rests.
+ * Moves under `jitterPx` are tremor: they make no first match (drag-semantics §1), switch no stop or zone, and pay
+ * admission by time (`admitMs`); a continuous kind once matched follows them. A landed render the drag shows fades in
+ * over `admitPx` of travel, a third at most per sample, or over `admitMs` while the pointer rests.
  */
 import type * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
@@ -308,9 +310,15 @@ const decideContinuous = (m: Mem): void => {
   m.shown = m.knob
 }
 
-/** Matches the pointer: a continuous kind every sample, the rest on moves (and on every sample when zones are read off the screen). */
+/**
+ * Matches the pointer: a continuous kind every sample once matched, the rest on moves (and on every sample when zones
+ * are read off the screen). A tremor sample never makes the first match (drag-semantics §1).
+ */
 export const decide = (m: Mem, tremor: boolean): void => {
-  if (m.kind === "vary" || m.kind === "between") return decideContinuous(m)
+  if (m.kind === "vary" || m.kind === "between") {
+    if (!tremor || m.shown !== "") decideContinuous(m)
+    return
+  }
   if (tremor && !(m.kind === "zones" && m.kernel.zonesOnScreen)) return
   if (m.kind === "zones") decideZones(m)
   else decideStops(m)

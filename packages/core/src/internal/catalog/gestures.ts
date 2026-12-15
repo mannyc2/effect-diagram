@@ -214,6 +214,8 @@ export const endSpecs = <M>(cx: Context, engines: ReadonlyArray<Layout.Engine>):
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
     if (r.from !== cx.part.collection || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
+    // Only an end the element has: a step among lines (a sequence's else) has none to move.
+    if (el[field] === undefined) continue
     const q = Array.findFirst(cx.catalog.refs, (q) => q.from === r.from && q.end !== undefined && q.end !== r.end)
     // The line's other end: a part is taken only by a line that shares it (decided once, not per line).
     const sharesOther = Option.match(Option.flatMap(q, (q) => Array.head(q.at)), {

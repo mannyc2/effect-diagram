@@ -82,14 +82,18 @@ export const generate = <M>(
   return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
 }
 
-/** Whether a collection's parts have ends a drag can move (a line's `from` and `to`). */
-export const hasEnds = (catalog: Part.Catalog, collection: string): boolean =>
-  Array.some(catalog.refs, (r) => r.from === collection && r.end !== undefined)
-
 const ARROW = "->"
 
 /** A part known by its place: a list's element with no id and no ends, keyed by its index (`#3`). */
 const PLACED = /^#(0|[1-9]\d*)$/
+
+/**
+ * Whether a part has ends a drag can move (a line's `from` and `to`): its collection's parts may, and it is not known
+ * by its place. A part keyed by its place has no id and not both ends (`Part.keysOf`): in a collection that holds
+ * lines and other steps, as a sequence's does, an else or a note is a step, pressed by its body.
+ */
+export const hasEnds = (catalog: Part.Catalog, part: Part.Ref): boolean =>
+  Array.some(catalog.refs, (r) => r.from === part.collection && r.end !== undefined) && !PLACED.test(part.id)
 
 /** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
 const INDEX = /^#*(0|[1-9]\d*)$/

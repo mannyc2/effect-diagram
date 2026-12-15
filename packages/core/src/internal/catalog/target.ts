@@ -99,7 +99,7 @@ const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, jo
     onSome: (part) => {
       const press: Drag.Press = {
         at,
-        grab: Drag.grabOf(scene, key, at, Catalog.hasEnds(self.catalog, part.collection))
+        grab: Drag.grabOf(scene, key, at, Catalog.hasEnds(self.catalog, part))
       }
       const generated = Catalog.generate(self.catalog, self.engines, join, model, scene, part, press.grab)
       const own = Option.match(self.drag, {
@@ -121,7 +121,7 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
     keyOf: (choice) => choice.key,
     labelOf: (choice) => choice.label,
     chain,
-    hasEnds: (part) => Option.exists(Part.fromKey(part), (ref) => Catalog.hasEnds(self.catalog, ref.collection)),
+    hasEnds: (part) => Option.exists(Part.fromKey(part), (ref) => Catalog.hasEnds(self.catalog, ref)),
     heldAfter: Catalog.heldAfter,
     move: moveOf(self, draw)
   }
@@ -173,16 +173,19 @@ const movesWith = <M, E>(
   scene: Scene.Scene,
   part: Part.Ref,
   options?: { readonly drag?: Override<M> | undefined }
-): ReadonlyArray<Choice> =>
-  Array.filter(
-    Drag.actionsOf(dragTargetWith(self, { drag: options?.drag }), model, scene, Part.key(part)),
-    (choice) => choice.patch.length > 0
+): ReadonlyArray<Choice> => {
+  const target = dragTargetWith(self, { drag: options?.drag })
+  return Array.filter(
+    Drag.actionsOf(target, model, scene, Part.key(part)),
+    (choice) => choice.patch.length > 0 && Option.isSome(target.apply(model, choice))
   )
+}
 
 /**
- * Every choice a part's drags reach wherever a board grabs it that edits something (not `stay`): a line at each end,
- * any other part at its middle; each key once, in the keyboard's order, a value nudged a step each way. What an agent
- * and the keyboard are offered. Plain.
+ * Every choice a part's drags reach wherever a board grabs it that edits something (not `stay`) and that the model
+ * takes (`Patch.apply` accepts its patch: a drag never shows a state its target refuses, so neither do the keys): a
+ * line at each end, any other part at its middle; each key once, in the keyboard's order, a value nudged a step each
+ * way. What an agent and the keyboard are offered. Plain.
  */
 export const moves: {
   <M>(

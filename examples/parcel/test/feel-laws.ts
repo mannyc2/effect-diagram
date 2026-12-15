@@ -82,7 +82,7 @@ interface Known {
 // too (feel/rate.ts), it holds, and the kernel's fade shows behind it. m2-feel-laws' `order`, which holds a drag's
 // renders to its stop against their landing as asked, found the box's vary settling on two shapes 41.42 px apart by its
 // renders' timing, which m2-diagnose cut down to the slider as the engine's (`UNASKED`, beside `GROUP_SHIFT`), which
-// m2-drag's sixth round fixed: a vary asks for its newest numbers once its first render lands. On the box it was the
+// m2-drag's fifth round fixed: a vary asks for its newest numbers once its first render lands. On the box it was the
 // law's too: from the start placed off the middle and leaning, it pressed each of the box's parts beside it, the part's
 // placed copy (`Drag.mainMarks`) read with its map applied twice (feel/space.ts boxOf, m2-drag's find for the flaps).
 // Pressed on them, order holds on the box. Read once, the marks' boxes are tight round their outlines. Once a fade the
@@ -110,7 +110,7 @@ interface Known {
 // m2-diagnose cut `FACE_FOLLOW` down to the slider: `follow` against `blend`'s glides at stops under a px apart.
 // Since the twins, glides lets a step past two faces under a px apart show at once what they change, and with the
 // kernel's `fadeIn` off `follow` and `blend` hold on the face: what is left is the engine's fade, and the walk's rest.
-// m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then met a
+// m2-drag's fifth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then met a
 // landing's fade, as on the face, box/top's grabbed point 0.86 px from the pointer at a listed state's anchor (case 1,
 // noticing). Since `follow` lets the grabbed point lie as far as the farther of two anchors under a px apart (spec 04
 // item 4, M2), it holds on the box, and on the face the walk's rest, the mouth 0.51 px off between two faces, is within

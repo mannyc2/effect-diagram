@@ -140,7 +140,9 @@ const BOX_BLEND = "pressed by the right side's corner from standing (case 0, box
   "thinking (case 3), the side's vary, its top slid to the end of its range, kept in a minimum 13.57 px off the " +
   "pointer till a move ends it, then squashing the box from 0.72 to 0.86 at once: body.front jumped 25.56 px against " +
   "8.62 px (FOLD_JUMPS' fold). Before m2-drag's EDGE_STUCK the spin stayed at the end of its range, and blend met " +
-  "first the top's vary turned 30.17° and then 57.3° from the start placed off the middle and leaning (m2-drag's)"
+  "first the top's vary turned 30.17° and then 57.3° from the start placed off the middle and leaning, body.right " +
+  "drawn 35.68 px away against 10.47, 12.98 px under a vary paced to 1.5 px of the grabbed point a solve: the lids' " +
+  "fold, it seems (m2-drag's, M2)"
 
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
   "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +

@@ -36,6 +36,7 @@ import { isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
 import { kept, predict, sameNumbers, solve } from "./solve.ts"
 
 type Point = Scene.Point
+type Box = Scene.Box
 
 /** How a match runs: whether it keeps what it finds (winners, checks, a vary's numbers), and under tremor. */
 export interface DecideOptions {
@@ -108,17 +109,31 @@ export const matchIdOf = <M, A>(m: Memory<M, A>, active: Active<M, A> = m.shown.
 /** Whether the match shows `leaf` now: a zone it shows holds the pointer over its start box too. */
 const isShown = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => activeLeaf(m.shown.active) === leaf
 
-/** A leaf's gap as the match sees it now: its effective target plus what it still owes, or that inside its zone. */
+/**
+ * Where a zone holds the pointer: over its box, and, with hysteresis, while it is shown, over its box as shown and as it
+ * started, grown by the stickiness, so a zone that reflows away from the pointer when its state is drawn never hands
+ * back and forth.
+ */
+const holdOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): Box | undefined => {
+  const g = leaf.geom
+  if (g._tag !== "Zone" || g.effBox === undefined) return undefined
+  if (!m.kernel.hysteresis || !isShown(m, leaf)) return g.effBox
+  return inflate(union(g.effBox, g.startBox) ?? g.effBox, m.feel.stickiness)
+}
+
+/**
+ * A leaf's gap as the match sees it now: its effective target plus what it still owes. A zone's is 0 where it holds the
+ * pointer (what a box first known from its render still owes, as that render's target does), and past that the
+ * distance to where its state draws the grabbed point, as a state there has: a zone also takes the pointer where its
+ * move draws the part.
+ */
 export const gapOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): number => {
   if (leaf.status._tag === "Bad") return Infinity
   const g = leaf.geom
   if (g._tag === "Point") return g.eff === undefined ? Infinity : hyp(g.eff, p) + leaf.penalty
-  if (g.effBox === undefined) return Infinity
-  if (inBox(g.effBox, p)) return leaf.penalty
-  // Hysteresis: a zone shown holds the pointer over its box as shown and as it started, grown by the stickiness, so a
-  // zone that reflows away from the pointer when its state is drawn never hands back and forth.
-  const held = m.kernel.hysteresis && isShown(m, leaf) ? union(g.effBox, g.startBox) : undefined
-  return held !== undefined && inBox(inflate(held, m.feel.stickiness), p) ? leaf.penalty : Infinity
+  const hold = holdOf(m, leaf)
+  if (hold !== undefined && inBox(hold, p)) return g.startBox === undefined ? leaf.penalty : 0
+  return g.reach === undefined ? Infinity : hyp(g.reach, p) + leaf.penalty
 }
 
 const areaOf = <M, A>(leaf: Leaf<M, A>): number =>
@@ -150,6 +165,7 @@ export const checked = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => {
   } else {
     g.box = g.startBox
     g.effBox ??= g.box
+    g.reach = grabIn(m.scene, leaf.part, m.grab)
   }
   leaf.fade = 1
   return true
@@ -241,13 +257,70 @@ const onePlace = <M, A>(a: Result<M, A>, b: Result<M, A>): boolean => {
   return x?._tag === "Zone" && y?._tag === "Zone" && x.effBox !== undefined && Equal.equals(x.effBox, y.effBox)
 }
 
+/** Whether a result is a zone's state where the zone holds the pointer (`holdOf`). */
+const holding = <M, A>(c: Ctx<M, A>, r: Result<M, A> | undefined): boolean => {
+  const hold = r?.active._tag === "Leaf" ? holdOf(c.m, r.active.leaf) : undefined
+  return hold !== undefined && inBox(hold, c.p)
+}
+
 /**
- * The nearest result, ties to the smaller zone, then to the first listed. With hysteresis the one shown keeps winning
- * within `stickiness`, outright while it is within `lockPast` of the pointer, and under tremor while it is a pick at
- * all; at the first match the start's own state is the one shown (drag-semantics 1). Off tremor, never against a
- * state drawn at its place, at its gap: two states the pointer cannot tell apart have no boundary between them for a
- * hold to keep, and are the first listed's from the pointer's next move, so they settle alike however their renders
- * land (law 6), and a render landing at rest changes nothing shown (law 2).
+ * How far from the pointer a state's place is, where it draws the grabbed point, with what it still owes: a state's
+ * gap; a zone's reach, wherever its box is.
+ */
+const placeGap = <M, A>(c: Ctx<M, A>, r: Result<M, A>): number => {
+  const leaf = r.active._tag === "Leaf" ? r.active.leaf : undefined
+  if (leaf?.geom._tag !== "Zone") return leaf === undefined ? Infinity : r.gap
+  const reach = leaf.geom.reach
+  return reach === undefined ? Infinity : hyp(reach, c.p) + leaf.penalty
+}
+
+/** The result whose place is nearest the pointer, within `within`, if any. */
+const placeNear = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>, within: number): number | undefined => {
+  let [place, gap] = [-1, within]
+  Array.forEach(results, (r, i) => {
+    const d = placeGap(c, r)
+    if (d < gap) [place, gap] = [i, d]
+  })
+  return place < 0 ? undefined : place
+}
+
+/**
+ * The nearest result, ties to the smaller zone, then to the first listed; but where that is a zone whose box holds the
+ * pointer, the state whose place is nearest it within `within`, if any (`placeNear`): the pointer is where that state
+ * draws the part. With that place.
+ */
+const nearestOf = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>, within: number) => {
+  let [best, gap, area] = [-1, Infinity, Infinity]
+  Array.forEach(results, (r, i) => {
+    if (r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) return
+    ;[best, gap, area] = [i, r.gap, r.area]
+  })
+  const place = placeNear(c, results, within)
+  return { best: place !== undefined && holding(c, results[best]) ? place : best, place }
+}
+
+/**
+ * Whether a zone shown gives up the pointer it holds to `b`: a smaller zone that holds it too, or the state whose place
+ * is by it (`place`). A zone holds the pointer over its box, but not over a smaller zone inside it, nor within the
+ * stickiness of where another move draws the part, which have no other way to take it (inside a zone its gap is 0);
+ * unless its own place is within the stickiness too, where it holds as a state there does (`within`).
+ */
+const yields = <M, A>(
+  c: Ctx<M, A>,
+  w: Result<M, A>,
+  b: Result<M, A> | undefined,
+  place: boolean,
+  within: number
+): boolean =>
+  holding(c, w) && placeGap(c, w) >= within && (place || (b !== undefined && b.area < w.area && holding(c, b)))
+
+/**
+ * The nearest result (`nearestOf`). With hysteresis the one shown keeps winning within `stickiness`, outright while it
+ * is within `lockPast` of the pointer, and under tremor while it is a pick at all; at the first match the start's own
+ * state is the one shown (drag-semantics 1). Off tremor, never against a state drawn at its place, at its gap: two
+ * states the pointer cannot tell apart have no boundary between them for a hold to keep, and are the first listed's
+ * from the pointer's next move, so they settle alike however their renders land (law 6), and a render landing at rest
+ * changes nothing shown (law 2). Nor, a zone, where it yields (`yields`).
  */
 const pick = <M, A>(
   c: Ctx<M, A>,
@@ -256,19 +329,17 @@ const pick = <M, A>(
   stickiness: number,
   lockPast: number
 ): number => {
-  let [best, gap, area] = [-1, Infinity, Infinity]
-  Array.forEach(results, (r, i) => {
-    if (r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) return
-    ;[best, gap, area] = [i, r.gap, r.area]
-  })
+  const { best, place } = nearestOf(c, results, stickiness)
   if (!c.m.kernel.hysteresis) return best
+  const b = results[best]
+  const gap = b?.gap ?? Infinity
   const was = c.m.winners.get(path) ??
     (startShown(c.m) ? startAmong(c, results, (r) => r.gap - gap < stickiness || r.gap <= lockPast) : undefined)
   const w = was === undefined ? undefined : results[was]
-  const b = results[best]
   if (was === undefined || w === undefined || w.gap === Infinity) return best
   if (c.hold) return was
   if (b !== undefined && w.gap === gap && onePlace(w, b)) return best
+  if (yields(c, w, b, best === place, stickiness)) return best
   if (w.gap <= lockPast) return was
   return w.gap - gap < stickiness ? was : best
 }

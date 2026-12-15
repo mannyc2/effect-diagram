@@ -52,7 +52,7 @@ export const feelOf = (config: FeelConfig, zoom: number, scene: Scene.Scene): Fe
   }
 }
 
-/** Target geometry of a discrete leaf: a grabbed point (`fixed`, a switch) or a mark's box (`dropTarget`). */
+/** Target geometry of a discrete leaf: a grabbed point (`fixed`, a switch) or a part's zone (`dropTarget`, `zoneOf`). */
 export type LeafTarget =
   | { readonly _tag: "Point"; target: Point | undefined; eff: Point | undefined }
   | {
@@ -63,6 +63,8 @@ export type LeafTarget =
     readonly startBox: Box | undefined
     box: Box | undefined
     effBox: Box | undefined
+    /** Where the state's render draws the grabbed point: past its box, the zone reaches the pointer by its distance. */
+    reach: Point | undefined
   }
 
 /** A leaf's life: checked by the target, then drawn (its scene let go past `keep`, its model past a switch's need). */
@@ -413,6 +415,34 @@ export const mainMarks = (scene: Scene.Scene): Map<string, Mark> => {
 
 /** A part's main mark (`mainMarks`). */
 export const mainMark = (scene: Scene.Scene, part: string): Mark | undefined => mainMarks(scene).get(part)
+
+const zoneCache = /*#__PURE__*/ new WeakMap<Scene.Scene, Map<string, Box>>()
+
+/**
+ * Every part's zone, cached per scene: the box round every mark that draws the part or shows it (`Scene.ofPart`), each
+ * where it is drawn (`placedMark`). A Kanban column's is its lane with its heading; a Cynefin domain, which has no main
+ * mark, has its region's with its words.
+ */
+const zones = (scene: Scene.Scene): Map<string, Box> => {
+  const cached = zoneCache.get(scene)
+  if (cached !== undefined) return cached
+  const marks = new Map<string, Array<Mark>>()
+  for (const m of scene.marks) {
+    for (const part of [m.part, ...(m.parts ?? [])]) {
+      if (part === undefined) continue
+      const drawn = marks.get(part)
+      if (drawn === undefined) marks.set(part, [placedMark(scene, m)])
+      else drawn.push(placedMark(scene, m))
+    }
+  }
+  const out = new Map<string, Box>()
+  for (const [part, drawn] of marks) out.set(part, Scene.bounds(drawn))
+  zoneCache.set(scene, out)
+  return out
+}
+
+/** Where a scene draws a part, its body as well as its main mark (`zones`): none where no mark draws it. */
+export const zoneOf = (scene: Scene.Scene, part: string): Box | undefined => zones(scene).get(part)
 
 /** An outline's points, every contour's one after the other: its first is where it starts, its last where it ends. */
 const pointsOf = (o: Scene.Outline): ReadonlyArray<number> =>

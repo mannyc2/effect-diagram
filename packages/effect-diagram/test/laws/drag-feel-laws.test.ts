@@ -15,7 +15,19 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { driver } from "../feel/engine.ts"
 import { asBuilt, correct, type Kernel, variants } from "../feel/kernel.ts"
-import { type Act, cases, draw, type Far, farTarget, type Slider, Spec, target, UNIT, X0 } from "../feel/slider.ts"
+import {
+  type Act,
+  cases,
+  draw,
+  type Far,
+  farTarget,
+  floatingTarget,
+  type Slider,
+  Spec,
+  target,
+  UNIT,
+  X0
+} from "../feel/slider.ts"
 
 /** `blend`'s fade bound (`paced`): a frame shows more than the pointer explains, with the fade it pays for. */
 const PACED =
@@ -50,6 +62,40 @@ describe("each law rejects the broken engines aimed at it", () => {
         }))
     }
   }
+})
+
+describe("a vary under withFloating, drawn on the pointer past its reach", () => {
+  /**
+   * The slider's vary `b` floating (`Spec.floating`), pressed 0.29 across its knob at 0.5 (case 0): at zoom 0.5 the
+   * pointer finds the nudge 0.42 at 39.32 px, and `follow`'s walk rests 40 px past it, at -0.68 (-1.36 in the scene).
+   * The solve stops at the rail's start, value 0, whose render puts the knob at 32 to 48; floating, the knob is drawn
+   * with its grabbed point on the pointer, at -6.00 to 10.00, 38 scene px off the render, 19.00 screen px, as the
+   * engine that draws it so unfloated draws it (`floatsVary`). The engine says the knob floats (`Driver.floats`), so
+   * `follow` holds its grabbed point to the pointer and every other mark to the render.
+   */
+  it.effect("follow holds on the correct engine floating it, having checked something", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver(correct))(floatingTarget, cases, { laws: ["follow"] })
+      expect(result?.message).toBeUndefined()
+      expect(result?.ok).toBe(true)
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+
+  /**
+   * An engine that keeps the floating knob where its value puts it, at 32 to 48 there: its grabbed point, 0.29 across,
+   * at 36.64, is 38 scene px from the pointer at -1.36, 19.00 screen px. The walk's own check allows it, the nudge's
+   * anchor 40 px away.
+   */
+  it.effect("follow rejects an engine that keeps the floating knob where its value puts it, past the rail's end", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver({ ...correct, floats: false }))(floatingTarget, cases, {
+        laws: ["follow"]
+      })
+      expect(result?.message).toBe(
+        "follow fails on case 0, part knob:b, zoom 0.5, seed 1: at rest past the anchors, the floating part's " +
+          "grabbed point is 19.00 px from the pointer"
+      )
+    }))
 })
 
 describe("a law that compares a scene with what it shows reads settled previews only", () => {

@@ -118,7 +118,7 @@ export interface Far {
 /**
  * The spec a press on a knob drags: plain data the engines read (`spec.knob`, `spec.state`, and a stops knob's `far`
  * home where it has one, and its `values` where they are not its knob's own: a stops knob's stops, a vary's nudges);
- * none for other parts.
+ * none for other parts. A vary `floating` is drawn on the pointer wherever it goes, as `Drag.withFloating` draws it.
  */
 export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
   readonly [Drag.SpecTypeId] = { _S: (s: Slider) => s, _A: (a: never): Act => a }
@@ -126,12 +126,14 @@ export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
   readonly state: Slider
   readonly far: Far | undefined
   readonly values: ReadonlyArray<number> | undefined
-  constructor(knob: Knob | undefined, state: Slider, far?: Far, values?: ReadonlyArray<number>) {
+  readonly floating: boolean
+  constructor(knob: Knob | undefined, state: Slider, far?: Far, values?: ReadonlyArray<number>, floating = false) {
     super()
     this.knob = knob
     this.state = state
     this.far = far
     this.values = values
+    this.floating = floating
   }
   toJSON(): unknown {
     return { _id: "SliderSpec", knob: this.knob }
@@ -173,6 +175,13 @@ export const target: Drag.Target<Slider, Act> = {
   specAt: (state, _scene, part) =>
     new Spec(Option.getOrUndefined(Array.findFirst(KNOBS, (k) => part === `knob:${k}`)), state),
   keyOf: (act) => `${act.knob}=${act.value}`
+}
+
+/** The slider with its vary `b` floating (`Spec.floating`): its knob drawn on the pointer, past the rail's ends too. */
+export const floatingTarget: Drag.Target<Slider, Act> = {
+  ...target,
+  specAt: (state, scene, part, at) =>
+    part === "knob:b" ? new Spec("b", state, undefined, undefined, true) : target.specAt(state, scene, part, at)
 }
 
 /** `a`'s far home: past 36 screen px from every stop, back inside 16 of one. */

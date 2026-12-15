@@ -556,6 +556,30 @@ _In progress, led from gpu since 2026-12-14._
 
       Both are m2-diagnose's phase 8. A zone's reach isn't carried across a rebase (`rebase.ts:91`); that is
       m2-drag's round 7.
+  - `v2/m2-ui`'s round 6 (94892c2e):
+    - **A touch's press waits in the gesture mount until it is known** (decided):
+      - a touch scroll gives the board nothing, and a pinch gives it only the pinches, so neither blinks the
+        selection;
+      - a tap selects at its release;
+      - a touch drag gives the press, at its own point and time, at its first move.
+
+      `TestBoard`'s hands gain fingers.
+    - **Switching a held line's ends goes straight from one hold to the other,** on a board and on a stage, never
+      `Idle` between.
+    - **A wheel or a pinch moves the hover with the board,** in the state that shows the camera: `publish` moves the
+      camera under the state's lock.
+    - **Open, m2-ui's round 7:**
+      - a touchscreen pinch hovers the part under its midpoint;
+      - a zoom key, the page's camera or a page scroll leaves the hover stale;
+      - a mouse's press joined by a finger reads as a pinch.
+  - `v2/m2-feel-laws`' round 3 (2d859b08):
+    - **BYTE_ROUNDS cleared.** `still` allows a written colour its rounding. For a fill's or a stroke's change, the
+      bound's 0.5 px becomes, where that is more, the most that half a byte in each channel of each of the two frames
+      moves the colour as the law reads it. A fade 2 bytes a frame past pace still fails.
+    - **`follow` knows a floating part.** `Driver.floats`, which is optional, says which matches float, and
+      `DragTesting`'s engine answers it from the spec. Past the reach, at rest, a floating part's grabbed point lies
+      within 0.5 px of the pointer, and every other mark within 0.5 px of its render.
+    - m2-feel-laws has nothing left in M2.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -646,8 +670,8 @@ _In progress, led from gpu since 2026-12-14._
   - **A written colour is allowed its rounding.** Colours are written to whole sRGB bytes, the format every SVG consumer
     reads. Each frame's colour is off by up to half a byte, so a change between two written frames can be off by a
     whole byte. `still` allows a change that much past pace and travel, as a position is allowed its rounding
-    (BYTE_ROUNDS, m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey the entry
-    runs 0.61 of a byte past.
+    (BYTE_ROUNDS, cleared in m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey
+    the entry runs 0.61 of a byte past.
   - **`jitter` follows a mark's rate.** Tremor may move a mark 4 px × the larger of 1 and the rate at which the listed
     renders move it, with no 0.5 added. A mark at 1 px a px or less keeps 4 px. The docs face's mouth, at 2.26 px a px,
     gets 9.05 px; the engine moves it 4.26 px.
@@ -672,6 +696,9 @@ _In progress, led from gpu since 2026-12-14._
   - **The keys reach every move a pointer can make** (WCAG 2.1.1). A move with no place gets one the keys reach. If a
     move can't have a place, the pointer can't make it either. `keyboardDragLaw` runs in the gate on every type that
     has moves. This is m2-diagnose's phase 8.
+  - **The hover follows the mouse.** The board remembers a mouse's or a pen's last point. Every camera change (a wheel,
+    a pinch, a zoom key, the page's camera) and a page scroll re-hover there. A touch never hovers. A pinch is two
+    fingers: a finger that lands while a mouse or a pen holds a press is ignored. This is m2-ui's round 7.
   - **A vary doesn't jump at a fold** (FOLD_JUMPS). When a move ends the minimum of its miss that the solve is in, the
     engine paces the solve toward the other, against what the pointer explains. The laws are not loosened.
   - **A touch's press waits until it is known.** The view sends it at the touch's release, or at a move the page

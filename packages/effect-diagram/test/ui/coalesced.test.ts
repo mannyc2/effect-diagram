@@ -8,7 +8,7 @@
  *
  * Worked by hand. The page's clock (`performance.now()`) is held still, so an event fired now is 0 ms old as the mount
  * hears it, and a point merged `before` ms before it is `before` ms old. happy-dom lays nothing out, so a point of the
- * page is the view's own. From TestClock `c`, TestBoard's hands press Write the docs at its middle d = (128, 94): the
+ * page is the view's own. From TestClock `c`, TestBoard's hands press Write the docs at d = (128, 94): the
  * mouse comes to it, a hover and the view's first sample, then presses, its second, each at `c`. At `c + 16` the mouse
  * moves on to d + (30, 0), and the browser merged two points into the move: d + (10, 0), 10 ms before it, and
  * d + (20, 0), 5 ms before. Chrome lists the move's own point last, as the move, so it is the sample's point and not a
@@ -66,7 +66,7 @@ const pageClockHeld = Effect.acquireRelease(
   (held) => Effect.sync(() => held.mockRestore())
 )
 
-/** Write the docs, Todo's first card (192 x 36 at (32, 76)): its middle. */
+/** Write the docs, Todo's first card (192 x 56 at (32, 76)): a point on it, its middle across, 18 px down. */
 const d = { x: 128, y: 94 }
 
 /** The press, and the move with two points merged into it that the view takes 40 ms late, as worked above. */

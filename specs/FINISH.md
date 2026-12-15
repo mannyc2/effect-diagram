@@ -413,6 +413,19 @@ _In progress, led from gpu since 2026-12-14._
     - **Found and routed:**
       - A Kanban card let go over a lane can be put back; it goes to m2-diagnose.
       - A trackpad pinch zooms 1.06× for the fingers' 1.5×; it goes to m2-ui's round 3.
+  - `v2/m2-diagnose`'s phase 5 (fa65f6c7):
+    - **INK_SNAPS fixed in morph.** When one state lacks a text's or an icon's fill, it mixes with the ink the text is
+      drawn in (the palette's `text`, `text2` for an icon, or black), by the weights. A fill of `none` mixes with clear.
+    - **`feel-blind`:** an architecture test that holds the feel laws to reading an engine through `Drag` alone, never
+      its memory.
+    - **Spec 04 §5 box 2 evidence:** a two-link arm, a vary that isn't linear in its numbers, runs all 18 laws under
+      both solvers, and every verdict agrees. A planted solver that moves only the first number holds every law on the
+      slider, but the arm rejects it.
+    - **Two engine bugs found, pinned as `it.fails` for m2-drag:**
+      - PAST_REACH: past a vary's reach, the held part is drawn under the pointer, not where the shown state puts it.
+      - FRESH_NUMBERS: a solver that answers unchanged numbers in a new array asks for a render on every sample at rest.
+    - **Kanban's put-back is the catalog's spec, not a bug.** Each lane offers one `into` state anchored at its top
+      slot, so `whenFar`'s 48 px puts back a card let go over a lane's foot. See Decided.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -494,6 +507,12 @@ _In progress, led from gpu since 2026-12-14._
     Before, it read as unread, which hid a snap between none and a colour.
   - **A press cancelled before it moves leaves the selection as it was** (PINCH_SELECTS). A pinch's first finger, or a
     touch the page takes for a scroll, neither selects nor clears.
+  - **A part let go anywhere over a container lands in it.** Core's catalog makes each `into` a drop zone: the
+    container's box at the press, with today's `into` choice. A Kanban card let go over a lane lands first in that lane.
+    Placing it among another lane's cards by where it's let go (spec 08 G3's one state per slot) comes later; it is not
+    M2's. This is m2-diagnose's phase 6.
+  - **A text's or an icon's missing fill is its ink,** not clear, in morph's mix and in both measures. A fill of `none`
+    reads as clear.
   - **Under `attribute`, `DiagramView`'s root is a `span`,** so that it brings its own dark rule. It can't then sit
     inside another svg. Under the other schemes it is the svg, as before.
   - **The feel is read in screen px at the press's zoom,** and a drag session's camera is fixed for the drag's life.

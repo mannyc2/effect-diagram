@@ -6,7 +6,6 @@
  */
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
 import * as Part from "effect-diagram/Part"
 import * as Solver from "effect-diagram/Solver"
 import * as Text from "effect-diagram/Text"
@@ -62,7 +61,6 @@ describe("draw is a dual, never curried twice (D3)", () => {
     expectTypeOf(Diagram.draw(Flowchart, model)).toEqualTypeOf(Flowchart.pipe(Diagram.draw(model)))
     expectTypeOf(Diagram.drawTotal(Flowchart, model)).toEqualTypeOf(Flowchart.pipe(Diagram.drawTotal(model)))
     expectTypeOf(Diagram.check(Flowchart, raw)).toEqualTypeOf(Flowchart.pipe(Diagram.check(raw)))
-    expectTypeOf(Diagram.dragTargetV1(Flowchart)).toEqualTypeOf<Drag.Target<Flow.Model_>>()
     expect(curried).toBeTypeOf("function")
   })
 })

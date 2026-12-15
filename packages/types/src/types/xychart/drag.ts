@@ -5,7 +5,6 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import * as DragV1 from "@effect-diagram/drag/DragV1"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
@@ -74,11 +73,4 @@ export const drag: Diagram.Override<XyChart> = (generated, model, part) =>
   Option.match(valueOf(model, part), {
     onNone: () => generated.all,
     onSome: (args) => Diagram.valueSpec(...args)
-  })
-
-/** The v1 drag, `Diagram.Options.dragV1`, for the old path until its callers move: deleted before M2 closes. */
-export const dragV1: DragV1.Override<XyChart> = (generated, model, part) =>
-  Option.match(valueOf(model, part), {
-    onNone: () => generated.all,
-    onSome: (args) => DragV1.valueSpec(...args)
   })

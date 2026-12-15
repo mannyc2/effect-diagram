@@ -22,7 +22,6 @@
  * A diagram compiles through the public `Visual` API too: `toVisual` is its drawing as a visual, which
  * `Visual.compile` turns into the scene `draw` draws. `dragTarget` is the bridge from a type's catalog to a drag
  * (contract C2): the catalog's drags (`generate`, `moves`, `valueSpec`) with a type's and a page's own over them.
- * `dragTargetV1` is the v1 bridge, set aside until its callers move.
  *
  * @since 1.0.0
  */
@@ -31,7 +30,6 @@ import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as DragV1 from "@effect-diagram/drag/DragV1"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
@@ -54,9 +52,8 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Fit from "./Fit.ts"
 import type { Override } from "./internal/catalog/catalogTypes.ts"
-import { joinOf } from "./internal/catalog/target.ts"
 import { counted } from "./internal/kits/describe.ts"
-import { fromMotion, type Motion, moveOf, type Moving, thesis } from "./internal/run/actor.ts"
+import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
   type Any,
@@ -138,11 +135,6 @@ export interface Options<M> {
   readonly table?: Data.Table | undefined
   /** The type's own drags over the generated ones (`generate`); absent, the generated `all`. */
   readonly drag?: Override<M> | undefined
-  /**
-   * The type's own v1 drags over the generated ones (`DragV1.generate`); absent, the generated `all`. The v1 drag API,
-   * set aside so `drag` can take the new `Override`: deleted before M2 closes (specs/FINISH.md), once its callers move.
-   */
-  readonly dragV1?: DragV1.Override<M> | undefined
   /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
   readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
   /** The rule fields its drawing honours itself (`Drawable.draws`). */
@@ -188,7 +180,6 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
   readonly guide: Guide<M>
   readonly table: Option.Option<Data.Table>
   readonly drag: Option.Option<Override<M>>
-  readonly dragV1: Option.Option<DragV1.Override<M>>
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
   readonly catalog: Part.Catalog
   readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
@@ -208,7 +199,6 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
     this.guide = members.guide
     this.table = members.table
     this.drag = members.drag
-    this.dragV1 = members.dragV1
     this.codes = members.codes
     this.catalog = members.catalog
     this.collections = members.collections
@@ -255,7 +245,6 @@ export const make: {
     guide: options.guide,
     table: Option.fromUndefinedOr(options.table),
     drag: Option.fromUndefinedOr(options.drag),
-    dragV1: Option.fromUndefinedOr(options.dragV1),
     codes: options.codes ?? [],
     catalog,
     collections: Part.keyings(catalog),
@@ -438,40 +427,6 @@ export const drawUnknown: {
   ): <M, E>(self: Diagram<M, E>) => Effect.Effect<Drawn<M>, never, Text.TextMetrics>
   <M, E>(self: Diagram<M, E>, input: unknown, options?: DrawOptions): Effect.Effect<Drawn<M>, never, Text.TextMetrics>
 } = /*#__PURE__*/ dual(first, drawUnknownWith)
-
-/** A v1 drag's blend: the type's join (`joinOf`), its choice's patch. */
-const blendOf = <M, E>(self: Diagram<M, E>): DragV1.Target<M>["blend"] => {
-  const join = joinOf(self)
-  return join === undefined ? undefined : (from, weighted) => join(from, weighted).patch
-}
-
-const dragTargetV1With = <M, E>(self: Diagram<M, E>, options?: DrawOptions): DragV1.Target<M> => {
-  const apply = Patch.apply(self)
-  return {
-    catalog: self.catalog,
-    engines: self.engines,
-    drag: Option.getOrUndefined(self.dragV1),
-    apply: (model, patch) => Result.getSuccess(apply(model, patch)),
-    render: (model, from) =>
-      Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...options }), (d) => d.scene),
-    blend: blendOf(self),
-    move: moveOf(self, options)
-  }
-}
-
-/**
- * The v1 bridge from a type's catalog to a v1 drag (`DragV1.start`): a diagram as a v1 drag's target, with its
- * catalog, engines and own v1 drags (`dragV1`); a state is checked by its Schema (`Patch.apply`) and drawn as the scene
- * the drag starts from was, at that scene's width and from it. A type that moves by a manner blends a `between`'s
- * states by its join (`DragV1.Target.blend`), and plays a change of state as that manner's move
- * (`DragV1.Target.move`, DESIGN-3 §17). `options` go over those: a page's look (a scene records only its look's name)
- * and the width it draws at. Set aside for `dragTarget` over the new drag: deleted before M2 closes
- * (specs/FINISH.md), once its callers move.
- */
-export const dragTargetV1: {
-  (options?: DrawOptions): <M, E>(self: Diagram<M, E>) => DragV1.Target<M>
-  <M, E>(self: Diagram<M, E>, options?: DrawOptions): DragV1.Target<M>
-} = /*#__PURE__*/ dual(first, dragTargetV1With)
 
 /**
  * Any diagram type as a script's actor (`Script.plan`): its Schema, its drawing and its `motion`. A type with no

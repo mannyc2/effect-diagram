@@ -6,7 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
 import * as Frames from "effect-diagram/Frames"
 import * as Grammar from "effect-diagram/Grammar"
 import * as Kernel from "effect-diagram/Kernel"
@@ -192,19 +192,23 @@ describe("dual", () => {
       expect(Grammar.read(renamed)(text)).toStrictEqual(
         Grammar.read(Grammar.withKeyword(grammar, "flow", ["flows"]))(text)
       )
-      const target = pipe(Flowchart, Diagram.dragTargetV1({ width: 640 }))
-      expect(target.catalog).toBe(Diagram.dragTargetV1(Flowchart, { width: 640 }).catalog)
-      expect(pipe(Flowchart, Diagram.dragTargetV1()).engines).toBe(Diagram.dragTargetV1(Flowchart).engines)
+      // A diagram as a drag's target draws a state the same either way, at its options' width over the scene's.
+      const drawnBy = (target: Diagram.DragTarget<typeof model>) =>
+        target.render(model, scene).pipe(Effect.provide(Testing.fixedText()))
+      const narrow = yield* drawnBy(Diagram.dragTarget(Flowchart, { width: 320 }))
+      expect(yield* drawnBy(pipe(Flowchart, Diagram.dragTarget({ width: 320 })))).toStrictEqual(narrow)
+      const plain = yield* drawnBy(Diagram.dragTarget(Flowchart))
+      expect(yield* drawnBy(pipe(Flowchart, Diagram.dragTarget()))).toStrictEqual(plain)
+      expect([narrow.fit.given, plain.fit.given]).toEqual([320, 640])
     }).pipe(Effect.provide(Text.layerFontsBuiltin)))
 
   it.effect("Drag: data-first and data-last agree", () =>
     Effect.gen(function*() {
-      const choice = (key: string): Drag.Choice => ({ key, gesture: "custom", label: key, patch: [], layout: [] })
-      const slide = Drag.vary<unknown>({
+      const slide = Drag.vary<unknown, string>({
         params: [0, 0],
-        state: ([x = 0, y = 0]) => choice(`${x},${y}`),
+        action: ([x = 0, y = 0]) => `${x},${y}`,
         guess: ([x = 0, y = 0]) => ({ x: 2 * x, y: y + 10 }),
-        constraint: ([x = 0]) => [x - 40]
+        constraints: [([x = 0]) => x - 40]
       })
       expect(yield* pipe(slide, Drag.solve({ x: 30, y: 50 }))).toStrictEqual(yield* Drag.solve(slide, { x: 30, y: 50 }))
       const far = { x: 120, y: 50 }

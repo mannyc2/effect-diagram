@@ -1,457 +1,429 @@
+/**
+ * The drag engine on diagrams (`Drag.start` over `Diagram.dragTarget`), each behaviour through the public API: the
+ * renders behind the pointer nearest first; a drop that stops them; the public combinators on Kanban (`dropTarget`,
+ * `whenFar`, `withSnapRadius`, `switchToStateAndFollow`, `withChaining`, `during`, `withBranchTransition`) and how
+ * `during` and `onDrop` compose; the transitions a nested spec asks for; the key a held line is drawn under once a
+ * `source` end moves; a grab on a transformed line, and a pointer sample that is no point; and a render that fails,
+ * which refuses its state once rather than being run again for ever.
+ */
 import { expect, layer } from "@effect/vitest"
-import * as Draw from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import { Sankey } from "effect-diagram/types/sankey"
 import * as Array from "effect/Array"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import * as Number from "effect/Number"
+import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as String from "effect/String"
-import * as SubscriptionRef from "effect/SubscriptionRef"
-import * as Engine from "../../drag/src/internal/dragV1/engine.ts"
-import * as Land from "../../drag/src/internal/dragV1/land.ts"
-import * as Match from "../../drag/src/internal/dragV1/match.ts"
-import * as Memory from "../../drag/src/internal/dragV1/memory.ts"
-import * as Nodes from "../../drag/src/internal/dragV1/nodes.ts"
-import * as View from "../../drag/src/internal/dragV1/view.ts"
 import { branching, nested } from "./drag-models.ts"
 
-const settle = (n: number) =>
-  Effect.gen(function*() {
-    for (let i = 0; i < n; i++) yield* Effect.yieldNow
-  })
-const centre = (scene: Scene.Scene, part: string) => {
-  const b = Scene.bounds([Memory.mainMark(scene, part)!])
+/** The middle of a part's main mark. */
+const centre = (scene: Scene.Scene, part: string): Scene.Point => {
+  const mark = Drag.mainMarks(scene).get(part)
+  expect(mark).toBeDefined()
+  const b = Scene.bounds(mark === undefined ? [] : [mark])
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
-const pointTarget = <M>(leaf: Memory.Leaf<M>) => (leaf.geom._tag === "Point" ? leaf.geom.target : undefined)
-const pointEff = <M>(leaf: Memory.Leaf<M>) => (leaf.geom._tag === "Point" ? leaf.geom.eff : undefined)
-const activeLeafKey = <M>(m: Memory.Memory<M>) =>
-  m.shown.active._tag === "Leaf" || m.shown.active._tag === "Blended" ? m.shown.active.leaf.key : undefined
+const gap = (a: Scene.Point, b: Scene.Point) => Math.hypot(a.x - b.x, a.y - b.y)
 
-layer(Testing.TestTextMetrics.layer())("Drag.start, the engine", (it) => {
-  it.effect("draws nothing on the pointer's path, and the nearest states first behind it", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const model = branching(12) as Model
-      const { scene } = yield* Draw.draw(Flowchart, model)
-      // A line's end reaches every other node: eleven states.
-      const at = Memory.grabIn(scene, "edges/n2->n5", { _tag: "End", end: "to" })!
-      const session = yield* Engine.start(Draw.dragTargetV1(Flowchart), model, scene, {
-        collection: "edges",
-        id: "n2->n5"
-      }, at)
-      const memory = session.memory()
-      // The guesses as the drag started, before any render landed.
-      const guesses = Array.map(
-        Array.filter(memory.list, (l) => l.choice.patch.length > 0 && pointEff(l) !== undefined),
-        (l) => ({ key: l.key, at: pointEff(l)! })
-      )
-      const drawn = () => Array.filter(memory.list, Memory.isDrawn).length
-      const before = drawn()
-      yield* session.move({ x: at.x + 6, y: at.y + 2 })
-      expect(drawn()).toBe(before)
-      // Record exact landing order as each leaf transitions to `Drawn`/`Evicted`.
-      const landOrder: Array<string> = []
-      const seen = new Set<string>()
-      for (let i = 0; i < 400; i++) {
-        yield* Effect.yieldNow
-        for (const l of memory.list) {
-          if (Memory.isDrawn(l) && l.choice.patch.length > 0 && !seen.has(l.key)) {
-            seen.add(l.key)
-            landOrder.push(l.key)
-          }
-        }
-      }
-      expect(landOrder.length).toBeGreaterThan(4)
-      // The first four drawn are among the six nearest by guess when the drag started.
-      const byGuess = Array.map(
-        guesses
-          .sort((a, b) => Math.hypot(a.at.x - at.x, a.at.y - at.y) - Math.hypot(b.at.x - at.x, b.at.y - at.y))
-          .slice(0, 6),
-        (l) => l.key
-      )
-      for (const key of landOrder.slice(0, 4)) expect(byGuess).toContain(key)
-    })))
+/** Turns enough for any fiber that could run to have run. */
+const turns = (n: number) => Effect.forEach(Array.range(1, n), () => Effect.yieldNow, { concurrency: 1, discard: true })
 
-  it.effect("escape gives back exactly the start", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const model = nested(14) as Model
-      const { scene } = yield* Draw.draw(Flowchart, model)
-      const at = centre(scene, "nodes/n4")
-      const session = yield* Engine.start(
-        Draw.dragTargetV1(Flowchart),
-        model,
-        scene,
-        { collection: "nodes", id: "n4" },
-        at
-      )
-      for (let k = 1; k <= 30; k++) {
-        yield* session.move({ x: at.x + 3 * k, y: at.y + 2 * k })
-        yield* settle(5)
-      }
-      yield* session.cancel
-      const frame = yield* SubscriptionRef.get(session.frame)
-      expect(frame.choice).toBeUndefined()
-      expect(frame.scene).toBe(scene)
-      const drawn = Array.filter(session.memory().list, Memory.isDrawn).length
-      yield* settle(100)
-      expect(Array.filter(session.memory().list, Memory.isDrawn).length).toBe(drawn)
-    })))
-
-  it.effect("a drop lands on the state under the pointer, checked, and stops the renders", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const model = nested(14) as Model
-      const { scene } = yield* Draw.draw(Flowchart, model)
-      const at = centre(scene, "nodes/n4")
-      const session = yield* Engine.start(
-        Draw.dragTargetV1(Flowchart),
-        model,
-        scene,
-        { collection: "nodes", id: "n4" },
-        at
-      )
-      yield* settle(2000)
-      const memory = session.memory()
-      const into = Option.getOrUndefined(
-        Array.findFirst(
-          memory.list,
-          (l) => String.startsWith(l.key, "into:") && pointTarget(l) !== undefined && !Memory.isBad(l)
-        )
-      )!
-      const intoTarget = pointTarget(into)!
-      // Walk to the state's own target in small steps, so every target glides in on the way.
-      let p = at
-      for (let k = 0; k < 4000 && Math.hypot(p.x - intoTarget.x, p.y - intoTarget.y) > 0; k++) {
-        const d = Math.hypot(intoTarget.x - p.x, intoTarget.y - p.y)
-        p = d <= 2
-          ? intoTarget
-          : { x: p.x + (2 * (intoTarget.x - p.x)) / d, y: p.y + (2 * (intoTarget.y - p.y)) / d }
-        yield* session.move(p)
-      }
-      const dropped = yield* session.drop
-      expect(dropped).toBeDefined()
-      // Another state may draw the part at the same place; then the one shown is within the stickiness of it.
-      const shownTarget = pointTarget(memory.leaves.get(dropped!.key)!)!
-      expect(Math.hypot(shownTarget.x - p.x, shownTarget.y - p.y)).toBeLessThanOrEqual(8 + 1e-6)
-      expect(Array.map(Drag.reach(session.spec), (c) => c.key)).toContain(dropped!.key)
-    })))
-
-  it.effect("public combinators: dropTarget, whenFar, withSnapRadius, switchToStateAndFollow, withChaining", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban, kb)
-      const cardAt = centre(scene, "cards/docs")
-      const doneAt = centre(scene, "columns/done")
-      const moveDone: Drag.Choice = {
-        key: "to:done",
-        gesture: "into",
-        label: "Move to Done",
-        patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }],
-        layout: []
-      }
-      const moveTodo: Drag.Choice = {
-        key: "to:todo",
-        gesture: "into",
-        label: "Back to Todo",
-        patch: [{ op: "replace", path: "/cards/docs/column", value: "todo" }],
-        layout: []
-      }
-      const stay: Drag.Choice = { key: "stay", gesture: "custom", label: "Stay", patch: [], layout: [] }
-
-      // dropTarget (in: "start") matches pointer inside the target zone's bbox.
-      const dropSpec: Drag.Override<KanbanModel> = () =>
-        Drag.closest([Drag.fixed(stay, { guess: cardAt }), Drag.dropTarget("columns/done", moveDone, { in: "start" })])
-      const s1 = yield* Engine.start(
-        Draw.dragTargetV1(Kanban),
-        kb,
-        scene,
-        { collection: "cards", id: "docs" },
-        cardAt,
-        {
-          drag: dropSpec
-        }
-      )
-      yield* settle(400)
-      yield* s1.move(doneAt)
-      expect((yield* s1.drop)?.key).toBe("to:done")
-
-      // whenFar matches main near doneAt and falls back to background once past gap px.
-      const farSpec: Drag.Override<KanbanModel> = () =>
-        Drag.fixed<KanbanModel>(moveDone, { guess: doneAt }).pipe(
-          Drag.whenFar(Drag.fixed(stay, { guess: cardAt }), { gap: 20 })
-        )
-      const s2 = yield* Engine.start(
-        Draw.dragTargetV1(Kanban),
-        kb,
-        scene,
-        { collection: "cards", id: "docs" },
-        cardAt,
-        {
-          drag: farSpec
-        }
-      )
-      yield* settle(400)
-      const farTarget = pointTarget(s2.memory().leaves.get("to:done")!)!
-      yield* s2.move(farTarget)
-      expect(activeLeafKey(s2.memory())).toBe("to:done")
-      yield* s2.move({ x: farTarget.x + 200, y: farTarget.y + 200 })
-      expect(activeLeafKey(s2.memory())).toBe("stay")
-      expect(yield* s2.drop).toBeUndefined()
-
-      // withSnapRadius snaps a floating mark onto its target when within radius px.
-      const snapSpec: Drag.Override<KanbanModel> = () =>
-        Drag.fixed<KanbanModel>(moveDone, { guess: doneAt }).pipe(Drag.withFloating, Drag.withSnapRadius(40))
-      const s3 = yield* Engine.start(
-        Draw.dragTargetV1(Kanban),
-        kb,
-        scene,
-        { collection: "cards", id: "docs" },
-        cardAt,
-        {
-          drag: snapSpec
-        }
-      )
-      yield* settle(400)
-      const target = pointTarget(s3.memory().leaves.get("to:done")!)!
-      yield* s3.move({ x: target.x + 10, y: target.y })
-      const nearBox = Scene.bounds([Memory.mainMark((yield* SubscriptionRef.get(s3.frame)).scene, "cards/docs")!])
-      const targetBox = Scene.bounds([
-        Memory.mainMark(Memory.leafScene(s3.memory().leaves.get("to:done")!)!, "cards/docs")!
-      ])
-      expect(nearBox.x).toBeCloseTo(targetBox.x, 1)
-
-      // switchToStateAndFollow chains into a follow-up spec and preserves prior patch ops.
-      const followSpec: Drag.Override<KanbanModel> = () =>
-        Drag.closest([
-          Drag.fixed(stay, { guess: cardAt }),
-          Drag.switchToStateAndFollow(moveDone, () => Drag.fixed(moveTodo, { guess: cardAt }))
-        ])
-      const s4 = yield* Engine.start(
-        Draw.dragTargetV1(Kanban),
-        kb,
-        scene,
-        { collection: "cards", id: "docs" },
-        cardAt,
-        {
-          drag: followSpec
-        }
-      )
-      yield* settle(400)
-      yield* s4.move(doneAt)
-      yield* settle(400)
-      yield* s4.move(cardAt)
-      const chained = yield* s4.drop
-      expect(chained?.patch.length).toBeGreaterThanOrEqual(1)
-
-      // withChaining marks the spec's memory with chaining enabled and remains reachable.
-      const chainSpec = Drag.closest<KanbanModel>([
-        Drag.fixed<KanbanModel>(stay, { guess: cardAt }),
-        Drag.fixed<KanbanModel>(moveDone, { guess: doneAt })
-      ])
-        .pipe(Drag.withChaining)
-      const s5 = yield* Engine.start(
-        Draw.dragTargetV1(Kanban),
-        kb,
-        scene,
-        { collection: "cards", id: "docs" },
-        cardAt,
-        {
-          drag: () => chainSpec
-        }
-      )
-      expect(s5.memory().chains).toBe(true)
-      expect(Array.map(Drag.reach(chainSpec), (c) => c.key)).toEqual(["to:done"])
-
-      // during decorates the rendered scene without altering the drop choice.
-      const decorated = Drag.fixed<KanbanModel>(stay, { guess: cardAt }).pipe(
-        Drag.during((sc) => ({ ...sc, description: `${sc.description}|overlay` }))
-      )
-      const s6 = yield* Engine.start(
-        Draw.dragTargetV1(Kanban),
-        kb,
-        scene,
-        { collection: "cards", id: "docs" },
-        cardAt,
-        {
-          drag: () => decorated
-        }
-      )
-      yield* s6.move(cardAt)
-      expect((yield* SubscriptionRef.get(s6.frame)).scene.description).toMatch(/\|overlay$/)
-      expect(activeLeafKey(s6.memory())).toBe("stay")
-      expect(yield* s6.drop).toBeUndefined()
-
-      // withBranchTransition registers branch transition options on top-level specs.
-      const branched = Drag.fixed<KanbanModel>(stay, { guess: cardAt }).pipe(
-        Drag.withBranchTransition({ duration: 120, curve: "linear" })
-      )
-      expect(Nodes.transitions(Nodes.nodeOf(branched)).branch).toEqual({
-        duration: 120,
-        curve: "linear"
-      })
-    })))
-
-  it.effect("during and onDrop compose inner-before-outer (bug #13)", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban, kb)
-      const cardAt = centre(scene, "cards/docs")
-      const moveDone: Drag.Choice = {
-        key: "to:done",
-        gesture: "into",
-        label: "base",
-        patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }],
-        layout: []
-      }
-      const spec = Drag.fixed<KanbanModel>(moveDone, { guess: cardAt }).pipe(
-        Drag.during((sc) => ({ ...sc, description: `${sc.description}>inner` })),
-        Drag.during((sc) => ({ ...sc, description: `${sc.description}>outer` })),
-        Drag.onDrop((c) => ({ ...c, label: `${c.label}>inner` })),
-        Drag.onDrop((c) => ({ ...c, label: `${c.label}>outer` }))
-      )
-      const s = yield* Engine.start(Draw.dragTargetV1(Kanban), kb, scene, { collection: "cards", id: "docs" }, cardAt, {
-        drag: () => spec
-      })
-      yield* s.move(cardAt)
-      const f = yield* SubscriptionRef.get(s.frame)
-      expect(f.scene.description).toMatch(/>inner>outer$/)
-      expect(f.choice?.label).toBe("base>inner>outer")
-    })))
-
-  it("transitions() finds nested withBranchTransition inside closest (bug #14)", () => {
-    const stay: Drag.Choice = { key: "stay", gesture: "custom", label: "Stay", patch: [], layout: [] }
-    const nestedSpec = Drag.closest([
-      Drag.fixed<KanbanModel>(stay).pipe(Drag.withBranchTransition({ duration: 90 }))
-    ])
-    expect(Nodes.transitions(Nodes.nodeOf(nestedSpec)).branch).toEqual({ duration: 90 })
+/** The fibers a supervised region left alive, past the one asking. */
+const leftAlive = (diagnostics: FiberDiagnostics.FiberDiagnostics) =>
+  Effect.gen(function*() {
+    yield* FiberDiagnostics.settle(diagnostics)
+    const self = yield* Effect.fiberId
+    return Array.filter(FiberDiagnostics.snapshotUnsafe(diagnostics), (entry) => entry.fiber.id !== self)
   })
 
-  it("partAfter handles non-from end fields (sankey source) and #N duplicate suffixes (bug #15)", () => {
-    const srcChoice: Drag.Choice = {
+const KB = Kanban.guide.example as KanbanModel
+const DOCS = "cards/docs"
+const moveDone: Diagram.Choice = {
+  key: "to:done",
+  gesture: "into",
+  label: "Move to Done",
+  patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }],
+  layout: []
+}
+const moveTodo: Diagram.Choice = {
+  key: "to:todo",
+  gesture: "into",
+  label: "Back to Todo",
+  patch: [{ op: "replace", path: "/cards/docs/column", value: "todo" }],
+  layout: []
+}
+const stay: Diagram.Choice = { key: "stay", gesture: "custom", label: "Stay", patch: [], layout: [] }
+
+/** A session on the Kanban example's docs card, pressed at `at`, dragging `spec` (a page's drag over the type's). */
+const onDocs = (scene: Scene.Scene, at: Scene.Point, spec: Drag.Spec<KanbanModel, Diagram.Choice>) =>
+  Drag.start(Diagram.dragTarget(Kanban, { drag: () => spec }), {
+    state: KB,
+    scene,
+    part: DOCS,
+    pointer: Drag.sample(at, 0, 0)
+  })
+
+/** The session moved to `at` as its `seq`-th sample, every render behind it landed: the preview then. */
+const moveTo = <A>(session: Drag.Session<KanbanModel, A>, at: Scene.Point, seq: number) =>
+  Effect.gen(function*() {
+    yield* session.move(Drag.sample(at, seq, 16 * seq))
+    yield* session.awaitSettled
+    return yield* session.latest
+  })
+
+layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
+  it.effect("renders the states behind the pointer nearest first", () =>
+    Effect.gen(function*() {
+      const model = branching(12) as Model
+      const { scene } = yield* Diagram.draw(Flowchart, model)
+      const base = Diagram.dragTarget(Flowchart)
+      const part = "edges/n2->n5"
+      // A line's end reaches every other node. Pressed at its `to` end: where that end goes in each state, read off
+      // the state drawn, and the node it goes to.
+      const at = Option.getOrThrow(Option.fromUndefinedOr(Drag.grabPoint(scene, part, { _tag: "End", end: "to" })))
+      const ends = Array.filter(Drag.reach(base.specAt(model, scene, part, at)), (c) => c.gesture === "end")
+      const nodeOf = (c: Diagram.Choice) => {
+        const op = c.patch[0]
+        return op !== undefined && "value" in op && typeof op.value === "string" ? op.value : ""
+      }
+      const placed = yield* Effect.forEach(
+        ends,
+        (c) => Effect.map(Drag.targetOf(base, model, scene, part, at, c), (p) => ({ node: nodeOf(c), d: gap(p, at) })),
+        { concurrency: 1 }
+      )
+      expect(placed.length).toBeGreaterThan(6)
+      const nearest = Array.map(
+        Array.take(Array.sort(placed, Order.mapInput(Order.Number, (p: { readonly d: number }) => p.d)), 6),
+        (p) => p.node
+      )
+      // The order the renders start in: each state by the node its line's end goes to.
+      const line = Array.findFirstIndex(model.edges, (e) => e.from === "n2" && e.to === "n5").pipe(Option.getOrThrow)
+      const started: Array<string> = []
+      const recorded: Diagram.DragTarget<Model> = {
+        ...base,
+        render: (m, from) =>
+          Effect.suspend(() => {
+            const to = m.edges[line]?.to ?? ""
+            if (!started.includes(to)) started.push(to)
+            return base.render(m, from)
+          })
+      }
+      yield* Effect.scoped(Effect.gen(function*() {
+        const session = yield* Drag.start(recorded, { state: model, scene, part, pointer: Drag.sample(at, 0, 0) })
+        yield* session.awaitSettled
+      }))
+      expect(started.length).toBeGreaterThan(4)
+      // The first four started are among the six whose end lands nearest the press.
+      for (const node of Array.take(started, 4)) expect(nearest).toContain(node)
+    }))
+
+  it.effect("a drop stops the renders: nothing the session forked runs on, its scope still open", () =>
+    Effect.gen(function*() {
+      const model = nested(14) as Model
+      const { scene } = yield* Diagram.draw(Flowchart, model)
+      const at = centre(scene, "nodes/n4")
+      const base = Diagram.dragTarget(Flowchart)
+      // Every render runs for ever once it has said it started.
+      const started: Array<number> = []
+      const stuck: Diagram.DragTarget<Model> = {
+        ...base,
+        render: () => Effect.andThen(Effect.sync(() => started.push(1)), Effect.never)
+      }
+      const diagnostics = FiberDiagnostics.makeUnsafe()
+      const alive = yield* Effect.scoped(Effect.gen(function*() {
+        const session = yield* Drag.start(stuck, {
+          state: model,
+          scene,
+          part: "nodes/n4",
+          pointer: Drag.sample(at, 0, 0)
+        })
+        yield* session.move(Drag.sample({ x: at.x + 30, y: at.y + 20 }, 1, 16))
+        yield* turns(50)
+        expect(started.length).toBeGreaterThan(0)
+        yield* session.drop
+        return yield* leftAlive(diagnostics)
+      })).pipe(Effect.withSupervisor(diagnostics))
+      expect(alive).toEqual([])
+    }))
+
+  it.effect("public combinators: dropTarget, whenFar, withSnapRadius, switchToStateAndFollow, withChaining, during", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.draw(Kanban, KB)
+      const cardAt = centre(scene, DOCS)
+      const doneAt = centre(scene, "columns/done")
+      const key = (p: Drag.Preview<Diagram.Choice>) => Option.map(p.shown, (c) => c.key)
+
+      // dropTarget, in the start's drawing: the pointer inside the Done column's box as pressed matches it.
+      const zone = Drag.closest([
+        Drag.fixed<KanbanModel, Diagram.Choice>(stay, { guess: cardAt }),
+        Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", moveDone, { in: "start" })
+      ])
+      const dropped = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* onDocs(scene, cardAt, zone)
+        yield* moveTo(s, doneAt, 1)
+        return yield* s.drop
+      }))
+      expect(Option.map(dropped, (c) => c.key)).toEqual(Option.some("to:done"))
+
+      // whenFar: the state near its target (guessed where it is drawn), the background once the pointer is past the gap.
+      const there = yield* Drag.targetOf(Diagram.dragTarget(Kanban), KB, scene, DOCS, cardAt, moveDone)
+      const far = Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: there }).pipe(
+        Drag.whenFar(Drag.fixed<KanbanModel, Diagram.Choice>(stay, { guess: cardAt }), { gapIn: 20, gapOut: 20 })
+      )
+      const farKeys = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* onDocs(scene, cardAt, far)
+        yield* s.awaitSettled
+        const near = key(yield* moveTo(s, there, 1))
+        const away = key(yield* moveTo(s, { x: there.x + 200, y: there.y + 200 }, 2))
+        return { near, away, drop: yield* s.drop }
+      }))
+      expect(farKeys).toEqual({ near: Option.some("to:done"), away: Option.none(), drop: Option.none() })
+
+      // withSnapRadius: a floating card within the radius of its state's target is drawn where that state puts it.
+      const snap = Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: doneAt }).pipe(
+        Drag.withFloating,
+        Drag.withSnapRadius(40)
+      )
+      const placedDone = yield* Diagram.dragTarget(Kanban).render(
+        Option.getOrThrow(Diagram.dragTarget(Kanban).apply(KB, moveDone)),
+        scene
+      )
+      const doneBox = Scene.bounds([Drag.mainMarks(placedDone).get(DOCS)!])
+      const snapped = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* onDocs(scene, cardAt, snap)
+        yield* s.awaitSettled
+        return yield* moveTo(s, { x: there.x + 10, y: there.y }, 1)
+      }))
+      const snappedBox = Scene.bounds([Drag.mainMarks(snapped.scene).get(DOCS)!])
+      expect(snappedBox.x).toBeCloseTo(doneBox.x, 1)
+
+      // switchToStateAndFollow: once Done is reached the drag goes on from it, its follow-up's state chained after it.
+      const follow = Drag.closest([
+        Drag.fixed<KanbanModel, Diagram.Choice>(stay, { guess: cardAt }),
+        Drag.switchToStateAndFollow<KanbanModel, Diagram.Choice>(
+          moveDone,
+          () => Drag.fixed<KanbanModel, Diagram.Choice>(moveTodo, { guess: cardAt })
+        )
+      ])
+      const switched = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* onDocs(scene, cardAt, follow)
+        yield* s.awaitSettled
+        const atDone = yield* moveTo(s, there, 1)
+        const back = yield* moveTo(s, cardAt, 2)
+        return { epochs: [atDone.epoch, back.epoch], drop: yield* s.drop }
+      }))
+      expect(switched.epochs[0]).toBeGreaterThan(0)
+      expect(Option.map(switched.drop, (c) => [c.key, c.patch.length])).toEqual(Option.some(["to:done>to:todo", 2]))
+
+      // withChaining: the drag goes on from each state it reaches, in a new epoch; its states are its spec's.
+      const chain = Drag.closest<KanbanModel, Diagram.Choice>([
+        Drag.fixed(stay, { guess: cardAt }),
+        Drag.fixed(moveDone, { guess: doneAt })
+      ]).pipe(Drag.withChaining)
+      expect(Array.map(Drag.reach(chain), (c) => c.key)).toEqual(["stay", "to:done"])
+      const chained = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* onDocs(scene, cardAt, chain)
+        yield* s.awaitSettled
+        return yield* moveTo(s, there, 1)
+      }))
+      expect(chained.epoch).toBeGreaterThan(0)
+
+      // during: what the drag shows is decorated; what a drop does is not.
+      const decorated = Drag.fixed<KanbanModel, Diagram.Choice>(stay, { guess: cardAt }).pipe(
+        Drag.during((sc: Scene.Scene) => ({ ...sc, description: `${sc.description}|overlay` }))
+      )
+      const shown = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* onDocs(scene, cardAt, decorated)
+        // Out of the tremor radius (2 px) and back, so the state is matched: a press held within it matches nothing,
+        // and shows the start undecorated (drag-semantics 1).
+        yield* moveTo(s, { x: cardAt.x + 3, y: cardAt.y }, 1)
+        const p = yield* moveTo(s, cardAt, 2)
+        return { description: p.scene.description, drop: yield* s.drop }
+      }))
+      expect(String.endsWith(shown.description, "|overlay")).toBe(true)
+      expect(shown.drop).toEqual(Option.none())
+
+      // withBranchTransition: the branch transition a spec asks for.
+      const branched = Drag.fixed<KanbanModel, Diagram.Choice>(stay, { guess: cardAt }).pipe(
+        Drag.withBranchTransition({ duration: 120, curve: "linear" })
+      )
+      expect(Drag.transitions(branched).branch).toEqual({ duration: 120, curve: "linear" })
+    }))
+
+  it.effect("during and onDrop compose inner-before-outer (bug #13)", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.draw(Kanban, KB)
+      const cardAt = centre(scene, DOCS)
+      const base: Diagram.Choice = { ...moveDone, label: "base" }
+      const spec = Drag.fixed<KanbanModel, Diagram.Choice>(base, { guess: cardAt }).pipe(
+        Drag.during((sc: Scene.Scene) => ({ ...sc, description: `${sc.description}>inner` })),
+        Drag.during((sc: Scene.Scene) => ({ ...sc, description: `${sc.description}>outer` })),
+        Drag.onDrop((c: Diagram.Choice) => ({ ...c, label: `${c.label}>inner` })),
+        Drag.onDrop((c: Diagram.Choice) => ({ ...c, label: `${c.label}>outer` }))
+      )
+      const p = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* onDocs(scene, cardAt, spec)
+        // Out of the tremor radius and back, so the state is matched (drag-semantics 1).
+        yield* moveTo(s, { x: cardAt.x + 3, y: cardAt.y }, 1)
+        return yield* moveTo(s, cardAt, 2)
+      }))
+      expect(String.endsWith(p.scene.description, ">inner>outer")).toBe(true)
+      expect(Option.map(p.choice, (c) => c.label)).toEqual(Option.some("base>inner>outer"))
+    }))
+
+  it("transitions finds a withBranchTransition nested inside closest (bug #14)", () => {
+    const nestedSpec = Drag.closest([
+      Drag.fixed<KanbanModel, Diagram.Choice>(stay).pipe(Drag.withBranchTransition({ duration: 90 }))
+    ])
+    expect(Drag.transitions(nestedSpec).branch).toEqual({ duration: 90 })
+  })
+
+  it("a held line follows a moved `source` end, a repeat's #N dropped (bug #15)", () => {
+    // A sankey link is grabbed by its band's body, so which end moved is read off the patch: its `source` field.
+    const body: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
+    const fromC: Diagram.Choice = {
       key: "end:source:nodes/c",
       gesture: "end",
       label: "Connect from c",
       patch: [{ op: "replace", path: "/links/a->b/source", value: "c" }],
       layout: []
     }
-    expect(Memory.partAfter("links/a->b", srcChoice)).toBe("links/c->b")
-    expect(Memory.partAfter("links/a->b#2", srcChoice)).toBe("links/c->b")
-    const dupFrom: Drag.Choice = {
+    const sankey = Diagram.dragTarget(Sankey)
+    expect(sankey.heldAfter?.("links/a->b", fromC, body)).toBe("links/c->b")
+    expect(sankey.heldAfter?.("links/a->b#2", fromC, body)).toBe("links/c->b")
+    const fromZ: Diagram.Choice = {
       key: "end:from:nodes/z",
       gesture: "end",
       label: "Connect from z",
       patch: [{ op: "replace", path: "/edges/a->b#3/from", value: "z" }],
       layout: []
     }
-    expect(Memory.partAfter("edges/a->b#3", dupFrom)).toBe("edges/z->b")
+    expect(Diagram.dragTarget(Flowchart).heldAfter?.("edges/a->b#3", fromZ, body)).toBe("edges/z->b")
   })
 
-  it("glide guards NaN pointer and grabIn/grabOf apply transform on Path endpoints", () => {
-    const pathScene = Scene.overlay(Scene.empty(100, 100), [
-      {
-        _tag: "Path",
-        id: "edges/a->b",
-        part: "edges/a->b",
-        role: "edge",
-        outline: Scene.cubicOutline([{ points: [0, 0, 10, 0, 20, 0, 30, 0], closed: false }]),
-        transform: [1, 0, 0, 1, 50, 25]
-      }
-    ])
-    expect(Memory.grabIn(pathScene, "edges/a->b", { _tag: "End", end: "from" })).toEqual({ x: 50, y: 25 })
-    expect(Memory.grabIn(pathScene, "edges/a->b", { _tag: "End", end: "to" })).toEqual({ x: 80, y: 25 })
-    expect(Memory.grabOf(pathScene, "edges/a->b", { x: 79, y: 25 }, true)).toEqual({ _tag: "End", end: "to" })
-    const stay: Drag.Choice = { key: "stay", gesture: "custom", label: "Stay", patch: [], layout: [] }
-    const mem = Match.press({
-      model: {},
-      scene: pathScene,
-      part: "edges/a->b",
-      at: { x: 50, y: 25 },
-      root: { _tag: "Fixed", state: stay },
-      check: () => ({ next: {} })
-    })
-    expect(Match.glide(mem, { x: globalThis.Number.NaN, y: 10 })).toBe(false)
-    expect(Match.glide(mem, { x: globalThis.Number.POSITIVE_INFINITY, y: 10 })).toBe(false)
-    expect(mem.pointer).toEqual({ x: 50, y: 25 })
-  })
-
-  it("landVary retries -step when initial +step probe fails near upper bound, and towards uses step[1] for Y", () => {
-    const sceneAt = (x: number) =>
-      Scene.overlay(Scene.empty(200, 200), [
-        { _tag: "Rect", id: "p/a", part: "p/a", role: "node", x, y: 50, width: 10, height: 10 }
-      ])
-    const varyNode: Nodes.VaryNode = {
-      _tag: "Vary",
-      params: [100],
-      step: [10, 25],
-      state: ([v = 100]) => ({
-        key: `v:${v}`,
-        gesture: "value",
-        label: `v=${v}`,
-        patch: [{ op: "replace", path: "/v", value: v }],
-        layout: []
-      })
-    }
-    const mem = Match.press({
-      model: { v: 100 },
-      scene: sceneAt(100),
-      part: "p/a",
-      at: { x: 105, y: 55 },
-      root: varyNode,
-      check: (_m, patch) => {
-        const op = patch[0]
-        const v = op !== undefined && op.op !== "remove" && typeof op.value === "number" ? op.value : 0
-        return Number.between(v, { minimum: 0, maximum: 100 }) ? { next: { v } } : undefined
-      }
-    })
-    const job1 = Land.next(mem)
-    expect(job1 && "vary" in job1 ? job1.params : undefined).toEqual([110])
-    if (job1 && "vary" in job1) Land.landVary(mem, job1.vary, job1.params, undefined)
-    const job2 = Land.next(mem)
-    expect(job2 && "vary" in job2 ? job2.params : undefined).toEqual([90])
-    if (job2 && "vary" in job2) Land.landVary(mem, job2.vary, job2.params, sceneAt(90))
-    expect(Land.next(mem)).toBeUndefined()
-    // Move left from upper bound now solves smoothly below 100.
-    Match.step(mem, { x: 75, y: 55 })
-    expect(View.frame(mem).choice?.key).toBe("v:70")
-    // towards() uses step[1] (25) for Y axis and step[0] (10) for X axis.
-    expect(View.towards(mem, { x: 0, y: 0 }, { x: 1, y: 0 }, false)).toEqual({ x: 10, y: 0 })
-    expect(View.towards(mem, { x: 0, y: 0 }, { x: 0, y: 1 }, false)).toEqual({ x: 0, y: 25 })
-  })
-
-  it.effect("non-interrupt draw defect marks leaf Bad instead of spinning forever", () =>
-    Effect.scoped(Effect.gen(function*() {
-      const kb = Kanban.guide.example as KanbanModel
-      const { scene } = yield* Draw.draw(Kanban, kb)
-      const cardAt = centre(scene, "cards/docs")
-      const doneAt = centre(scene, "columns/done")
-      let calls = 0
-      const moveDone: Drag.Choice = {
-        key: "to:done",
-        gesture: "into",
-        label: "Move",
-        patch: [{ op: "replace", path: "/cards/docs/column", value: "done" }],
-        layout: []
-      }
-      const s = yield* Engine.launch({
-        target: Draw.dragTargetV1(Kanban),
-        model: kb,
-        scene,
-        part: { collection: "cards", id: "docs" },
-        at: cardAt,
-        options: { drag: () => Drag.fixed<KanbanModel>(moveDone, { guess: doneAt }) },
-        drew: () => {
-          calls++
-          throw new Error("boom")
+  it.effect("a line's ends are read through its transform, and a sample that is no point moves nothing", () =>
+    Effect.gen(function*() {
+      const pathScene = Scene.overlay(Scene.empty(100, 100), [
+        {
+          _tag: "Path",
+          id: "edges/a->b",
+          part: "edges/a->b",
+          role: "edge",
+          outline: Scene.cubicOutline([{ points: [0, 0, 10, 0, 20, 0, 30, 0], closed: false }]),
+          transform: [1, 0, 0, 1, 50, 25]
         }
+      ])
+      expect(Drag.grabPoint(pathScene, "edges/a->b", { _tag: "End", end: "from" })).toEqual({ x: 50, y: 25 })
+      expect(Drag.grabPoint(pathScene, "edges/a->b", { _tag: "End", end: "to" })).toEqual({ x: 80, y: 25 })
+      expect(Drag.grabOf(pathScene, "edges/a->b", { x: 79, y: 25 }, true)).toEqual({ _tag: "End", end: "to" })
+      // Pressed at the from end; then two samples that are no point: the pointer stays where it was pressed.
+      const still = Drag.target<{ readonly at: number }>({
+        render: () => pathScene,
+        specAt: () => Drag.state({ at: 1 }, { guess: { x: 80, y: 25 } })
       })
-      yield* settle(60)
-      expect(calls).toBe(1)
-      expect(s.memory().leaves.get("to:done")?.status._tag).toBe("Bad")
-      expect(s.idle()).toBe(true)
-    })))
+      const pointer = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* Drag.start(still, {
+          state: { at: 0 },
+          scene: pathScene,
+          part: "edges/a->b",
+          pointer: Drag.sample({ x: 50, y: 25 }, 0, 0)
+        })
+        yield* s.move(Drag.sample({ x: globalThis.Number.NaN, y: 10 }, 1, 16))
+        yield* s.move(Drag.sample({ x: globalThis.Number.POSITIVE_INFINITY, y: 10 }, 2, 32))
+        yield* s.awaitSettled
+        return (yield* s.latest).pointer
+      }))
+      expect(pointer).toEqual({ x: 50, y: 25 })
+    }))
+
+  /**
+   * The docs card dragged toward Done by `spec`, every render of it failing (a defect, not an interrupt) once `gate`
+   * opens: the target, and how many renders ran.
+   */
+  const failing = (spec: Drag.Spec<KanbanModel, Diagram.Choice>, gate: Effect.Effect<void>) => {
+    const ran = { calls: 0 }
+    const target: Diagram.DragTarget<KanbanModel> = {
+      ...Diagram.dragTarget(Kanban, { drag: () => spec }),
+      render: () =>
+        Effect.andThen(
+          gate,
+          Effect.sync(() => {
+            ran.calls++
+            throw new Error("boom")
+          })
+        )
+    }
+    return { target, ran }
+  }
+  /** What the drag shows once settled, and what a drop lands on. */
+  const outcome = (s: Drag.Session<KanbanModel, Diagram.Choice>) =>
+    Effect.gen(function*() {
+      yield* s.awaitSettled
+      return { shown: (yield* s.latest).matchId, drop: yield* s.drop }
+    })
+  /** A refused state: nothing shown, nothing to drop on. */
+  const REFUSED = { shown: "", drop: Option.none() }
+
+  it.effect("a render that fails runs once, not again for ever, and the drag settles", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.draw(Kanban, KB)
+      const [cardAt, doneAt] = [centre(scene, DOCS), centre(scene, "columns/done")]
+      const { ran, target } = failing(Drag.closest([Drag.fixed(moveDone, { guess: doneAt })]), Effect.void)
+      const settled = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* Drag.start(target, { state: KB, scene, part: DOCS, pointer: Drag.sample(cardAt, 0, 0) })
+        yield* s.move(Drag.sample(doneAt, 1, 16))
+        // Settled, or a thousand turns on: a render run again for ever never settles.
+        yield* Effect.raceFirst(s.awaitSettled, turns(1000))
+        return (yield* s.latest).settled
+      }))
+      expect({ calls: ran.calls, settled }).toEqual({ calls: 1, settled: true })
+    }))
+
+  it.effect(
+    "a state whose render fails after the match picked it is never shown nor dropped on",
+    () =>
+      Effect.gen(function*() {
+        const { scene } = yield* Diagram.draw(Kanban, KB)
+        const [cardAt, doneAt] = [centre(scene, DOCS), centre(scene, "columns/done")]
+        const open = yield* Deferred.make<void>()
+        const spec = Drag.closest([Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: doneAt })])
+        const { target } = failing(spec, Deferred.await(open))
+        const after = yield* Effect.scoped(Effect.gen(function*() {
+          const s = yield* Drag.start(target, { state: KB, scene, part: DOCS, pointer: Drag.sample(cardAt, 0, 0) })
+          // The move matched while the render runs; then the render fails.
+          yield* s.move(Drag.sample(doneAt, 1, 16))
+          yield* turns(50)
+          yield* Deferred.succeed(open, undefined)
+          return yield* outcome(s)
+        }))
+        expect(after).toEqual(REFUSED)
+      })
+  )
+
+  it.effect(
+    "a state alone at its spec's root, its render failed, is not shown nor dropped on",
+    () =>
+      Effect.gen(function*() {
+        const { scene } = yield* Diagram.draw(Kanban, KB)
+        const [cardAt, doneAt] = [centre(scene, DOCS), centre(scene, "columns/done")]
+        const { target } = failing(Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: doneAt }), Effect.void)
+        const after = yield* Effect.scoped(Effect.gen(function*() {
+          const s = yield* Drag.start(target, { state: KB, scene, part: DOCS, pointer: Drag.sample(cardAt, 0, 0) })
+          // The press's render fails first; the move is matched after it.
+          yield* turns(50)
+          yield* s.move(Drag.sample(doneAt, 1, 16))
+          return yield* outcome(s)
+        }))
+        expect(after).toEqual(REFUSED)
+      })
+  )
 })

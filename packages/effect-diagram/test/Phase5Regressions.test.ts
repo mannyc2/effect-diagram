@@ -6,7 +6,7 @@ import { describe, expect, expectTypeOf, it, layer } from "@effect/vitest"
 import type * as Agent from "effect-diagram/Agent"
 import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Drag from "effect-diagram/DragV1"
+import * as Drag from "effect-diagram/Drag"
 import * as FontFiles from "effect-diagram/FontFiles"
 import type * as Look from "effect-diagram/Look"
 import type * as Motion from "effect-diagram/Motion"
@@ -140,14 +140,16 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         edges: [{ from: "a", to: "b" }]
       }
       const { scene } = yield* Diagram.draw(Flowchart, model, { width: 600 })
-      const handle = yield* Drag.start(Diagram.dragTargetV1(Flowchart))(
-        model,
+      const handle = yield* Drag.start(Diagram.dragTarget(Flowchart), {
+        state: model,
         scene,
-        { collection: "nodes", id: "a" },
-        { x: Number.NaN, y: Number.POSITIVE_INFINITY }
-      )
-      const frame = yield* handle.move({ x: 80, y: 40 })
-      const mark = Option.getOrUndefined(Array.findFirst(frame.scene.marks, (m) => m.part === "nodes/a"))
+        part: "nodes/a",
+        pointer: Drag.sample({ x: Number.NaN, y: Number.POSITIVE_INFINITY }, 0, 0)
+      })
+      yield* handle.move(Drag.sample({ x: 80, y: 40 }, 1, 16))
+      yield* handle.awaitSettled
+      const preview = yield* handle.latest
+      const mark = Option.getOrUndefined(Array.findFirst(preview.scene.marks, (m) => m.part === "nodes/a"))
       expect(mark?._tag).toBe("Rect")
       if (mark?._tag === "Rect") {
         expect(Number.isFinite(mark.x)).toBe(true)

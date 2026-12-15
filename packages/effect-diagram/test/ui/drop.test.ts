@@ -135,6 +135,15 @@ describe("BoardView: a pointer's drop, let go as a browser lets go", () => {
       expect(dropped).toEqual({ told: ["Edited"], version: 1, column: "done", said: "Write the docs dropped." })
     })))
 
+  // The gesture mount reports each pointer's end once: the lostpointercapture a browser fires after the pointerup ends
+  // a press that has ended already, and is no cancel of it (the board, and a page's tools, would hear one after every
+  // release, and lose the part under the pointer).
+  it.effect("a press, its carry and its release, fired as a browser fires them, reach the board as one press, the moves and one release", () =>
+    run(Effect.gen(function*() {
+      const { given } = yield* carried(intoDone)
+      expect(given).toEqual(["Down", ...Array.replicate("Move", 20), "Up"])
+    })))
+
   it.effect("a drop that lands nothing is said put back: let go in its own place, or refused by the page", () =>
     run(Effect.gen(function*() {
       expect((yield* carried(stays)).dropped).toEqual({

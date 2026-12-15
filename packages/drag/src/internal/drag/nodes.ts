@@ -86,8 +86,10 @@ export type Node<M, A, L> =
     readonly _tag: "WhenFar"
     readonly node: Node<M, A, L>
     readonly background: Node<M, A, L>
-    readonly gapIn: number
-    readonly gapOut: number
+    /** Screen px; absent, `Feel`'s `farPx` less its `stickinessPx`. */
+    readonly gapIn?: number | undefined
+    /** Screen px; absent, `Feel`'s `farPx`. */
+    readonly gapOut?: number | undefined
   }
   | {
     readonly _tag: "Switch"

@@ -277,7 +277,18 @@ interface Known {
 // m2-diagnose then fixed both in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
 // coalesced into it is matched now, so rateInvariance holds on the body and `RATE_MATCHES` is gone), and REGRABBED, a
 // regenerating rebase asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind
-// it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` names now.
+// it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` named next: an edit squashing the body moved its grab
+// 9.19 px off the pointer. m2-drag's sixth round keeps the held part where the edit found it while the pointer rests:
+// `rebase` holds on the body. It reads a fill of `none` as clear, as `between` mixes it (spec 04 law 2), and so sees
+// the mouth's fill turn whole as the mouth closes into a shape: `MOUTH_FILLS`, small, blend and flick on the face.
+const MOUTH_FILLS = "the mouth, a line filled `none` (Shapes.ts paint: an open path takes no fill), closes into a " +
+  "shape filled `textOnAccent` once it opens past 0.4 px, so one render of the join turns its fill from nothing to " +
+  "whole while its box moves as little as the pointer; read as clear, that is a whole change no travel explains, and " +
+  "the engine fades the landing in (view.ts landingFade, which counts paint with boxes), so as the pointer crosses " +
+  "and recrosses the opening the face trails it and catches up: at zoom 2 the mouth jumps 5.00 px as the pointer " +
+  "moves 2.00 px (small, case 1) and 3.51 px for 1.49 (blend, case 0), and at zoom 0.5 a 96 px frame draws the grip " +
+  "9.28 px off where a 22.33 px one does (flick, case 3). Read by its boxes and opacities alone, such a landing " +
+  "shows at once and all three hold, the fill turning whole as the pointer moves (the engine's or the drawing's, M2)"
 const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
   "upper lip's middle while it frowns and its corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for " +
   "a 2.38 px step against 5.26 (glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2), " +
@@ -285,16 +296,13 @@ const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's
   "goes 2.96 px at zoom 2, past the 6.43 px twice its members' most (1.00 px a px) explains, fades in as the engine " +
   "reads boxes too (seen.ts seenMove, as glides), and the grab trails 7.73 px from the pointer where a listed " +
   "state's is 6.75 px off (follow, case 3)"
-const BODY_REBASE = "held at its press in the happy mood at zoom 0.5, the body is rebased keeping every choice on " +
-  "an edit that squashes it 0.35, moving it under the pointer: the start shows as the edit draws it, the grab 9.19 " +
-  "px from the pointer, which law 14(a) holds within 0.5 (actor.ts reflowIn lets the kept scene go once the start " +
-  "shows, and reflow.ts eases only what the drag does not hold; spec 04 §4.1 law 14; drag/diagnosed-rigs.test.ts " +
-  "EDIT_MOVES_HELD; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
+  { law: "small", on: "face", bug: MOUTH_FILLS },
   { law: "follow", on: "face", bug: MOUTH_OUTRUNS },
-  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
-  { law: "rebase", on: "body", bug: BODY_REBASE }
+  { law: "blend", on: "face", bug: MOUTH_FILLS },
+  { law: "flick", on: "face", bug: MOUTH_FILLS },
+  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS }
 ]
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */

@@ -152,23 +152,24 @@ describe("Stage: a drag", () => {
 
   /**
    * The drag's stops follow the state (a stop 100 below it, itself, 100 above). Pressed at 50, then the state set to
-   * 60: the drag goes on from 60 in epoch 1, its choices listed again at the pointer, where the new start (10 px off)
-   * is nearest, so the held knob is drawn at 60; moved to 150 it shows 160 (from 50 it would show 150), and the
-   * release lands 160.
+   * 60: the drag goes on from 60 in epoch 1, its choices listed again, where the new start (10 px off) is nearest, so
+   * the start is shown, its knob kept where the edit found it on screen, at 50, under the pointer (spec 04 law 14(a));
+   * moved to 150 it shows 160 (from 50 it would show 150), and the release lands 160.
    */
   const rebases = (stage: Stage.Stage<{ readonly value: number }>) =>
     Effect.gen(function*() {
       yield* stage.input(down(50, 0))
       yield* stage.setState({ value: 60 })
       const rebased = yield* answered(stage, 0, 1)
-      expect([valuesOf(rebased), rebased.scene]).toEqual([{ choice: undefined, shown: undefined }, sceneAt(60)])
+      // 60's drawing, its knob kept at 50: the knob alone, as 50's drawing draws it.
+      expect([valuesOf(rebased), rebased.scene]).toEqual([{ choice: undefined, shown: undefined }, sceneAt(50)])
       yield* stage.input(move(150, 1))
       expect(valuesOf(yield* answered(stage, 1, 1))).toEqual({ choice: 160, shown: 160 })
       yield* stage.input(up(150, 2))
       expect(yield* valueOf(stage)).toBe(160)
     })
 
-  it.live("setState mid-drag rebases the drag, and the held knob follows the new state", () =>
+  it.live("setState mid-drag rebases the drag: the held knob stays under the pointer, the drag goes on from the new state", () =>
     Effect.gen(function*() {
       const spec = (s: { readonly value: number }) => stops([s.value - 100, s.value, s.value + 100])
       yield* rebases(yield* stageOf({ spec }))

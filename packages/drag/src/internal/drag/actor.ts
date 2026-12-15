@@ -33,10 +33,10 @@ import { restTill, step } from "./glide.ts"
 import { FRAME_MS, type Kernel, type Status } from "./kernel.ts"
 import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
-import { huddled, hyp, mainMark, type Memory, type OnScreen } from "./memory.ts"
+import { grabIn, huddled, hyp, mainMark, type Memory, type OnScreen } from "./memory.ts"
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
-import { movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
+import { holdOf, keptGrabOf, movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
 import {
   choiceOf,
@@ -151,6 +151,8 @@ export interface Actor<S, A, R, E> {
   onScreen: OnScreen
   /** After a rebase, the scene kept on screen till the new epoch's own comes in. */
   kept: Scene.Scene | undefined
+  /** And where the held part's grabbed point was on it, which the drag keeps it at (`Memory.hold`). */
+  keptGrab: Point | undefined
   /** The reflow under way. */
   reflow: Reflow | undefined
   /** The timer that carries a fade or a reflow on while one is under way, a tick a frame. */
@@ -162,6 +164,9 @@ export interface Actor<S, A, R, E> {
 
 /** How much a new cost moves the mean. */
 const EWMA_ALPHA = 0.3
+
+/** A drag ended, by a rebase or as an ended drag answers one. */
+const ABORT: RebaseDecision = { _tag: "Abort" }
 
 /** How often the timer ticks a fade or a reflow on, ms: at least once a frame. */
 const TICK_MS = 16
@@ -345,7 +350,8 @@ const atRest = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
 
 /**
  * After a rebase, once the new epoch's own scene comes in (a render of what is shown landed, or the start shown): the
- * kept scene let go, and where the edit moved a mark the drag does not hold, a reflow from the scene on screen begun.
+ * kept scene let go, the held part kept where it was on it (`Memory.hold`, law 14(a)), and where the edit moved a mark
+ * the drag does not hold, a reflow from the scene on screen begun.
  */
 const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
   Effect.gen(function*() {
@@ -354,6 +360,7 @@ const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
     if (framed.standIn) return
     actor.kept = undefined
     actor.memory.display = undefined
+    actor.memory.hold = holdOf(actor.keptGrab, grabIn(framed.scene, framed.part, actor.memory.grab))
     if (!movesOutside(actor.framed, framed.scene, framed.part)) return
     actor.reflow = { from: actor.framed, startedAt: yield* dragNow(actor) }
   })
@@ -480,12 +487,14 @@ const rebase = <S, A, R, E>(
     const m = actor.memory
     const held = heldOf(m, actor.latest)
     const decision: RebaseDecision = mainMark(cmd.scene, m.part) === undefined
-      ? { _tag: "Abort" }
+      ? ABORT
       : (cmd.decide?.(held) ?? { _tag: "Regenerate" })
     if (decision._tag === "Abort") {
       yield* emit(actor, ch, startPreview(actor, cmd.scene))
       actor.done = true
     } else {
+      // Where the held part's grabbed point is on screen, under the pointer: the drag keeps it there (law 14(a)).
+      actor.keptGrab = keptGrabOf(m, actor.framed, framedOf(m, actor.kept).part)
       // A regenerated spec is asked at the drag's grab in the edit's scene, as a chained state's is.
       const respec = () =>
         actor.kernel.regrab
@@ -558,11 +567,7 @@ const answerEnded = <S, A, R, E>(
       return void Deferred.doneUnsafe(cmd.reply, died ?? Exit.void)
     case "Rebase": {
       if (died !== undefined) return void Deferred.doneUnsafe(cmd.reply, died)
-      const rebased: Rebased<A> = {
-        held: heldOf(actor.memory, actor.latest),
-        decision: { _tag: "Abort" },
-        epoch: actor.epoch
-      }
+      const rebased: Rebased<A> = { held: heldOf(actor.memory, actor.latest), decision: ABORT, epoch: actor.epoch }
       return void Deferred.doneUnsafe(cmd.reply, Exit.succeed(rebased))
     }
     default:

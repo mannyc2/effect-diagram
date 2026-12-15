@@ -7,9 +7,9 @@
  * a mind map's topic carried up past the top of its short drawing cut off at the drawing's edge.
  *
  * A drawing paints its marks in their order, the scene's (`Scene.nested`), so the held part shows over the state
- * behind it only where its marks come after every other mark. The preview's scene keeps them where they are in the
- * scene's order: drag's `view.ts`, `placedOf`, moves the part's marks to the pointer in place (`shift`). The engine's,
- * so m2-drag's: `it.fails` till its fix lands.
+ * behind it only where its marks come after every other mark. The preview's scene kept them where they were in the
+ * scene's order (drag's `view.ts`, `placedOf`, moved the part's marks to the pointer in place, `shift`); it draws them
+ * after every other mark now (m2-drag's, M2).
  *
  * The pointer can carry the held part past the scene's frame, which the drawing's `viewBox` shows. A browser cuts what
  * leaves an element whose `overflow` is not `visible` (an `svg` in a page by its own style sheet's rule), so the part
@@ -125,9 +125,9 @@ describe("the held part, over the state behind it", () => {
       )
     })))
 
-  // Drawn under Export PNG: the preview's scene keeps the card's marks before Export PNG's (`placedOf` in drag's
-  // `view.ts` moves a floating part's marks in place). m2-drag's, M2: the part on the pointer goes last in the scene.
-  it.effect.fails("a Kanban card carried over the next card is painted over it, after every other mark", () =>
+  // Drawn under Export PNG while the preview's scene kept the card's marks before Export PNG's (`placedOf` in drag's
+  // `view.ts` moved a floating part's marks in place). m2-drag's, M2: the part on the pointer goes last in the scene.
+  it.effect("a Kanban card carried over the next card is painted over it, after every other mark", () =>
     run(Effect.gen(function*() {
       const { t } = yield* overExport
       expect(onTop(painted(t))).toBe(true)

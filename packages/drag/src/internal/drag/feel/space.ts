@@ -129,9 +129,10 @@ export const mostChanged = (
 }
 
 /**
- * A fill or a stroke as a law compares it: absent (`undefined`); what it cannot read as a colour, a gradient or a value
- * no colour parses as (`"unread"`); else its colour in each palette, light then dark, as one sees it: OKLab with
- * okhsl's lightness (`lightness`), premultiplied by its alpha as `between` mixes colours, that alpha last.
+ * A fill or a stroke as a law compares it: drawing nothing, none named or `none` (`undefined`); what it cannot read as
+ * a colour, a gradient or a value no colour parses as (`"unread"`); else its colour in each palette, light then dark,
+ * as one sees it: OKLab with okhsl's lightness (`lightness`), premultiplied by its alpha as `between` mixes colours,
+ * that alpha last.
  */
 export type Tint = undefined | "unread" | ReadonlyArray<readonly [L: number, a: number, b: number, alpha: number]>
 
@@ -152,7 +153,7 @@ export type Colours = ReadonlyMap<string, readonly [fill: Tint, stroke: Tint, sh
 
 /** A paint value as each palette draws it (`Tint`). */
 const tintOf = (scene: Scene.Scene, v: string | undefined): Tint => {
-  if (v === undefined) return undefined
+  if (v === undefined || v === "none") return undefined
   if (scene.defs?.fills !== undefined && Record.has(scene.defs.fills, v)) return "unread"
   const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
   const [light, dark] = swatch === undefined ? [v, v] : [swatch.light, swatch.dark ?? swatch.light]
@@ -162,25 +163,40 @@ const tintOf = (scene: Scene.Scene, v: string | undefined): Tint => {
     : Array.map(both, (c) => [lightness(c[0]) * c[3], c[1] * c[3], c[2] * c[3], c[3]] as const)
 }
 
+/**
+ * The fill a mark is drawn in, as the writers draw it and `between` mixes it: the one it names; a text naming none, its
+ * palette's `text`, an icon its `text2`, either black where the palette lacks the token (SVG's own fill); none for any
+ * other mark.
+ */
+const fillOf = (scene: Scene.Scene, mark: Scene.Mark): string | undefined => {
+  const ink = mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
+  return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
+}
+
 /** Every mark's colours as drawn (`Colours`), a token read through each of the scene's palettes. */
 export const coloursOf = (scene: Scene.Scene): Colours => {
   const out = new Map<string, readonly [Tint, Tint, number]>()
   for (const mark of scene.marks) {
     const shows = Scene.effectiveOpacity(scene, mark)
-    out.set(mark.id, [tintOf(scene, mark.paint?.fill), tintOf(scene, mark.paint?.stroke), shows])
+    out.set(mark.id, [tintOf(scene, fillOf(scene, mark)), tintOf(scene, mark.paint?.stroke), shows])
   }
   return out
 }
 
+/** No paint, as `between` mixes a paint that draws nothing: clear, in each palette. */
+const CLEAR: Exclude<Tint, undefined | "unread"> = [[0, 0, 0, 0], [0, 0, 0, 0]]
+
 /**
  * How far a paint moved, a whole change (black to white, opaque to clear) 1: the most either palette's colour or its
- * alpha moved; a paint one drawing has and the other lacks, a whole change; none where either is unread.
+ * alpha moved; a paint that draws nothing read as clear, as `between` mixes it, and a whole change against one unread;
+ * none where both draw and either is unread.
  */
 const tintMove = (p: Tint, q: Tint): number => {
-  if (p === undefined || q === undefined) return p === q ? 0 : 1
-  if (p === "unread" || q === "unread") return 0
-  return Array.reduce(p, 0, (most, t, i) => {
-    const u = q[i] ?? t
+  if (p === undefined && q === undefined) return 0
+  if (p === "unread" || q === "unread") return p === undefined || q === undefined ? 1 : 0
+  const [a, b] = [p ?? CLEAR, q ?? CLEAR]
+  return Array.reduce(a, 0, (most, t, i) => {
+    const u = b[i] ?? t
     return Math.max(most, Math.hypot(t[0] - u[0], t[1] - u[1], t[2] - u[2]), Math.abs(t[3] - u[3]))
   })
 }

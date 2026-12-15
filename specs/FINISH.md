@@ -579,7 +579,47 @@ _In progress, led from gpu since 2026-12-14._
     - **`follow` knows a floating part.** `Driver.floats`, which is optional, says which matches float, and
       `DragTesting`'s engine answers it from the spec. Past the reach, at rest, a floating part's grabbed point lies
       within 0.5 px of the pointer, and every other mark within 0.5 px of its render.
-    - m2-feel-laws has nothing left in M2.
+    - m2-feel-laws had nothing left in M2 until TWIN_TREMOR came back to it (see Decided).
+  - `v2/m2-drag`'s round 6 (2805d844):
+    - **MOUTH_FILLS fixed in the drawing.** The docs face's mouth is one closed shape at every openness, and its fill
+      grows with its area. Shut, the same 7 points run out and back, with round ends.
+    - **PAST_REACH:** past a vary's reach, the held part is drawn where the numbers shown put it, gliding there as the
+      pointer pays. A floating part stays on the pointer. `follow`'s finds on the slider, the wire, the free chart and
+      Parcel hold.
+    - **FRESH_NUMBERS:** a solve's numbers are new only where they move the grabbed point, so a solver that copies
+      them asks for no render at rest.
+    - **SEEN_BY_BOX:** a blend's leverage reads its members' outlines' points, as `glides` reads the listed renders.
+    - **SWITCH_SHOWN:** a vary takes the grabbed point's offset from its guess where its start draws it, before its
+      first render lands.
+    - **FACE_FOLLOW:** a landing may change each mark as much as the twins the pointer passed change it. `follow`
+      holds on the face.
+    - **EDGE_STUCK:** a vary solved to its constraints' edge reads its slope a step back, and follows the pointer back.
+    - **Pinned:** REST_CYCLE. At rest past its anchors, the free layout's vary is recalibrated against a render rounded
+      to 0.1 px, so it asks for a render at every sample.
+    - **Open, m2-drag's round 7:**
+      - FOLD_JUMPS, with Parcel's LID_JUMPS, LID_SHUTS, LID_FOLLOW and BOX_FOLLOW;
+      - BOX_BLEND: a steady walk under the jitter is read as tremor;
+      - REST_CYCLE;
+      - the zone's reach across a rebase;
+      - TWIN_TREMOR.
+  - `v2/m2-diagnose`'s phase 8 (deeb6521), the keys reach every move a pointer can make:
+    - **`keyboardDragLaw` runs on every type with moves,** at 50 runs each; Kanban and Flowchart stay at 200. Info,
+      Radar and Venn have no moves, and their tests say so. It adds 17 s to the keyboard file on one worker, and
+      nothing to the gate, since that file runs beside `drag-feel`'s.
+    - **Quadrant and XY chart:** a key steps along the grid a drop rounds to, from where a drop leaves the value. So a
+      key's move is the edit its drop lands, as `Diagram.moves` offers it. A value's states are drawn to a millionth
+      of that grid.
+    - **Cynefin's full confusion:** each item it counts is drawn at its "+N more" as a box with no paint, its place.
+      An item moved into a full confusion lands there, by the pointer or by the keys. A press on the "+N more" takes
+      the last item it counts.
+    - **Pinned for m2-drag's round 7:**
+      - PLACELESS: three moves draw no held part. They are a Treemap node out of its section, a Wardley link's `to`
+        end onto its own pipeline, and a Swimlane line onto an empty lane. None can have a place today, so the pointer
+        must not make them either. The engine is to refuse a state or a zone whose render draws no held part, as it
+        already refuses a state the drag would go on from that draws none. Wardley's 50-run test waits on it too.
+      - REBASED_REACH: a zone shown by its reach loses it across an edit, and owes the 64 px admission again.
+    - **Open, M5:** `Diagram.moves` still offers the three moves PLACELESS bars, so an agent can make an edit the
+      drawing leaves out (see M5).
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -677,7 +717,12 @@ _In progress, led from gpu since 2026-12-14._
     gets 9.05 px; the engine moves it 4.26 px.
   - **`follow` counts twins** (FACE_FOLLOW). Within 1 px of the pointer, its bound reaches the farther of two listed
     anchors under 1 px apart. The pointer can't tell them apart, so the engine may show either. The engine's fade
-    counts twins too; that is m2-drag's round 6.
+    counts twins too (m2-drag's round 6).
+  - **Twins under tremor** (TWIN_TREMOR). The engine holds one twin under tremor and doesn't swing between them.
+    `betweenExactAtVertices` allows twins, as `follow` and `blend` do. A drawing that changes faster than the pointer
+    can resolve, such as a lamp that dims between two values whose anchors lie 0.25 px apart, is the drawing's fault,
+    as MOUTH_FILLS was. So TWIN_TREMOR's rig lights its lamp by which twin weighs. The law and rig changes are
+    m2-feel-laws' round 4, and the hold is m2-drag's round 7.
   - **Command with the wheel keeps the plain wheel's rate.** Only Control, which is Chrome's pinch, zooms at the
     pinch's rate. A Mac trackpad's two-finger scroll with Command then zooms 1.5× for 300 px, not about e³ with its
     momentum on top. The gesture mount reports Command apart from Control. m2-ui's round 4 did it (3604119e).
@@ -843,6 +888,10 @@ _In progress, led from gpu since 2026-12-14._
       in `test/laws/drag-feel-diagram.test.ts`);
   - a text mixed between different line counts dips in size mid-mix (M2 kept its box continuous; see M2's "Decided");
   - ELK orphans and parent cycles;
+  - the three moves PLACELESS bars in M2 (a Treemap node out of its section, a Wardley link's `to` end onto its own
+    pipeline, a Swimlane line onto an empty lane): `Diagram.moves` still offers them, so an agent can make an edit the
+    drawing leaves out. Each type stops offering its move, or its drawing gives it a place (Swimlane: a route to an
+    empty lane, in `packages/layout`);
   - kits-a2's `FIXED_*` port constraints.
 - **Laws:**
   - `retargetC1`: a real right derivative.

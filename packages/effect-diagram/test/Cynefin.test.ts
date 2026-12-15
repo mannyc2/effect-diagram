@@ -1,4 +1,8 @@
 import { expect, layer } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { Cynefin } from "effect-diagram/types/cynefin"
 import type { Model_ as Model } from "effect-diagram/types/cynefin"
@@ -6,8 +10,10 @@ import { mermaid } from "effect-diagram/types/cynefin/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import docs from "./corpus/cynefin-docs.json" with { type: "json" }
 import * as TestDiagram from "./TestDiagram.ts"
 
@@ -74,6 +80,51 @@ cynefin-beta
       expect(Array.some(d.scene.marks, (k) => k.id === "more.confusion")).toBe(true)
       expect(Array.map(d.problems, (p) => p.code)).toContain("omitted")
       expect(Array.some(d.scene.marks, (k) => k.id === "moves/complex-complicated#label")).toBe(true)
+    }))
+
+  it.effect("an item moved into a full confusion is counted at its +1 more: a pointer lands it there, the keys reach it (M2)", () =>
+    Effect.gen(function*() {
+      // Confusion shows its first three items and counts the rest. Test, in complex, moved into it is its fourth,
+      // counted: drawn at the "+1 more" that counts it. Pressed at its middle, its place is that box's middle, as the
+      // moved model draws it; and an arrow from the press reaches it.
+      const item = (id: string, domain: string) => ({ id, domain, text: id })
+      const full: Model = {
+        domains: [{ id: "x", name: "confusion" }, { id: "c", name: "complex" }],
+        items: [item("one", "x"), item("two", "x"), item("three", "x"), item("Test", "c")],
+        moves: []
+      }
+      const moved: Model = { ...full, items: [...full.items.slice(0, 3), item("Test", "x")] }
+      const [{ scene }, after] = [yield* Diagram.drawTotal(Cynefin, full), yield* Diagram.drawTotal(Cynefin, moved)]
+      const more = Array.findFirst(after.scene.marks, (k) => k.id === "more.confusion")
+      const middle = Option.map(more, (k) => {
+        const b = Scene.bounds([k])
+        return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+      })
+      const into = Array.findFirst(
+        Diagram.moves(Cynefin, full, scene, { collection: "items", id: "Test" }),
+        (c) => c.key === "into:domain:domains/x"
+      )
+      const press = Drag.grabPoint(scene, "items/Test", { _tag: "Body", u: 0.5, v: 0.5 }) ?? { x: 0, y: 0 }
+      const place = yield* Effect.result(
+        Drag.targetOf(Diagram.dragTarget(Cynefin), full, scene, "items/Test", press, Option.getOrThrow(into))
+      )
+      expect(place).toEqual(Result.succeed(Option.getOrThrow(middle)))
+      const reached = yield* Effect.scoped(Effect.gen(function*() {
+        const made = yield* Board.makeRecorded(Cynefin)(full, { animate: false })
+        const key = (k: "Space" | "Escape" | "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight") =>
+          Effect.andThen(made.board.input({ _tag: "Key", key: k, shift: false }), made.settle)
+        const shown: Array<string> = []
+        for (const arrow of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] as const) {
+          yield* made.board.select(["items/Test"])
+          yield* key("Space")
+          yield* key(arrow)
+          const held = (yield* SubscriptionRef.get(made.board.state)).interaction
+          if (held._tag === "Dragging") shown.push(...Option.toArray(Option.map(held.preview.choice, (c) => c.key)))
+          yield* key("Escape")
+        }
+        return shown
+      }))
+      expect(reached).toContain("into:domain:domains/x")
     }))
 
   it.effect("honours Nudge on items and words, keeps the regions, and applies the look's rules", () =>

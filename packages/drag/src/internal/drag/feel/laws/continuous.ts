@@ -2,10 +2,9 @@
  * The laws on continuous states (a `vary`, a `between`'s blend), read off the previews marked `continuous`: `follow`
  * (the grabbed point is no farther from the pointer than the nearest listed state would put it), `blend` (marks glide
  * with the pointer, never jump, and no frame shows more than the pointer explains with the fade it pays for; the state
- * shown glides too),
- * `betweenExactAtVertices` (at an anchor the preview is that state's render) and `betweenFarField` (far outside the
- * anchors, a blend mixes at most two of the listed renders). The weights themselves are not in a preview: the last two
- * laws read them off the scene, which is as close as a black box gets.
+ * shown glides too), `betweenExactAtVertices` (at an anchor the preview is that state's render, at twins' either's) and
+ * `betweenFarField` (far outside the anchors, a blend mixes at most two of the listed renders). The weights themselves
+ * are not in a preview: the last two laws read them off the scene, which is as close as a black box gets.
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -16,10 +15,10 @@ import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
 import { check, HZ120, rest, type Run, type Seen, settledPreview, walk } from "../drive.ts"
 import { shownFrom, type Starts, startsOf, walkKeeping } from "../epochs.ts"
-import { anchorPoints, heldGrip, heldIn, pressAt, ready, screenAnchors, session } from "../look.ts"
+import { type Anchor, anchorPoints, heldGrip, heldIn, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through, toSegment } from "../paths.ts"
 import { type Frame, frameOf, leewayOf, type Near, outrunNear, ratesNear } from "../rate.ts"
-import { type Drawn, drawnOf, hyp, mostChanged, partMarks, type Point } from "../space.ts"
+import { type Drawn, drawnOf, hyp, markChange, mostChanged, partMarks, type Point } from "../space.ts"
 import { sameAction } from "./stamps.ts"
 
 /** Samples enough for any fade to end by time: `2 · admitMs` at 120 Hz. */
@@ -312,26 +311,62 @@ export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 const EXACT = 0.05
 
 /**
+ * How far apart the listed state at `a` and its twins draw each mark, by id, the most of them: its twins the listed
+ * states whose anchors lie under a screen px from its, which the pointer cannot tell from it (feel/rate.ts `Twins`).
+ * Empty without twins.
+ */
+const twinsApart = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  anchors: ReadonlyArray<Anchor<S, A>>,
+  a: Anchor<S, A>
+): ReadonlyMap<string, number> => {
+  const [apart, own] = [new Map<string, number>(), drawnOf(a.listed.scene)]
+  for (const b of anchors) {
+    if (b === a || hyp(a.at, b.at) >= 1) continue
+    const twin = drawnOf(b.listed.scene)
+    for (const id of new Set([...own.keys(), ...twin.keys()])) {
+      apart.set(id, Math.max(apart.get(id) ?? 0, markChange(own.get(id), twin.get(id), ctx.zoom, ctx.diag)))
+    }
+  }
+  return apart
+}
+
+/** The mark that lies furthest off a render past what `apart` allows it: its id, how far off, and how far allowed. */
+const mostPast = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  shown: ReadonlyMap<string, Drawn>,
+  render: ReadonlyMap<string, Drawn>,
+  apart: ReadonlyMap<string, number>
+): { readonly id: string; readonly change: number; readonly apart: number } => {
+  let most = { id: "", change: 0, apart: 0 }
+  for (const id of new Set([...shown.keys(), ...render.keys()])) {
+    const [change, allowed] = [markChange(shown.get(id), render.get(id), ctx.zoom, ctx.diag), apart.get(id) ?? 0]
+    if (change - allowed > most.change - most.apart) most = { id, change, apart: allowed }
+  }
+  return most
+}
+
+/**
  * `betweenExactAtVertices`: settled at a listed state's anchor, a continuous preview is that state's render, every mark
- * within `EXACT` px.
+ * within `EXACT` px. At an anchor with twins, which the pointer cannot tell apart, it may show either twin's render or
+ * any split between them: each mark as far off as the twins draw it apart (`twinsApart`), and `EXACT` px.
  */
 export const betweenExactAtVertices = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>
     Effect.gen(function*() {
       yield* ready(ctx, run)
-      for (const a of shuffle(ctx.random, screenAnchors(ctx))) {
+      const anchors = screenAnchors(ctx)
+      for (const a of shuffle(ctx.random, anchors)) {
         yield* walk(run, line(run.sample.at, a.at, 6), HZ120)
         yield* rest(run, settleFrames(ctx), HZ120)
         const p = yield* settledPreview(run)
         if (!p.continuous) continue
-        const most = mostChanged(drawnOf(p.scene), drawnOf(a.listed.scene), ctx.zoom, ctx.diag)
+        const most = mostPast(ctx, drawnOf(p.scene), drawnOf(a.listed.scene), twinsApart(ctx, anchors, a))
+        const twins = most.apart > 0 ? `, past the ${most.apart.toFixed(3)} px the twins draw it apart` : ""
         yield* check(
-          most.change <= EXACT,
-          `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render`,
-          () => ({
-            anchor: a.at,
-            matchId: p.matchId
-          })
+          most.change <= most.apart + EXACT,
+          `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render${twins}`,
+          () => ({ anchor: a.at, matchId: p.matchId })
         )
         ctx.tally.checked += 1
       }

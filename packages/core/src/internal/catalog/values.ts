@@ -66,9 +66,21 @@ const valueVary = <M>(
   })
 
 /**
+ * An axis on the grid a drop rounds to: from its value as a drop leaves it (within its bounds), nudged by a whole
+ * number of the grid's units, as near `step` as that comes and one at least.
+ */
+const onGrid = (a: ValueAxis, prec: number): ValueAxis => ({
+  ...a,
+  value: Number.clamp(roundAt(a.value, prec), { minimum: a.min ?? -Infinity, maximum: a.max ?? Infinity }),
+  step: Math.max(1, Math.round(a.step * prec)) / prec
+})
+
+/**
  * A value along scales the drag solves for, one number per axis, each at its pointer `path` from `value`, kept within
- * `min` and `max` and nudged by `step`. Its states are drawn exact (or rounded to `fine`) so the slope read off them
- * is true, and a drop rounds to `precision` (100: hundredths).
+ * `min` and `max` and nudged by `step`. Its states are drawn to `fine` (a millionth of the grid a drop rounds to unless
+ * given), so the slope read off them is true, and a drop rounds to `precision` (100: hundredths). The keys step along
+ * that grid, from where a drop leaves each number, a whole number of its units a key (`onGrid`): a key's move is the
+ * edit its drop lands, as `Diagram.moves` offers it.
  */
 export const valueSpec = <M>(
   axes: ReadonlyArray<ValueAxis>,
@@ -76,7 +88,8 @@ export const valueSpec = <M>(
   options?: { readonly precision?: number | undefined; readonly fine?: number | undefined }
 ): Drag.Spec<M, Choice> => {
   const prec = options?.precision ?? 100
-  return Drag.onDrop(valueVary<M>(axes, label, prec, options?.fine), (choice: Choice) => ({
+  const grid = Array.map(axes, (a) => onGrid(a, prec))
+  return Drag.onDrop(valueVary<M>(grid, label, prec, options?.fine ?? prec * 1e6), (choice: Choice) => ({
     ...choice,
     patch: Array.map(
       choice.patch,

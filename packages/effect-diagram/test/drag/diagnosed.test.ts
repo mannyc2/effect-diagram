@@ -642,9 +642,9 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
    * Share link is pressed at (77, 94), inside its words (its main mark), so the pointer is the held point. Its drag, as
    * the catalog builds one: the start, guessed there, and a zone over Done, in the start's drawing, that moves the card
    * into Done, the nearer winning; and the start again past 48 px of both (`whenFar`, back inside 40). The move draws
-   * the card at (485, 94), and a zone takes the pointer there too, by its distance. Carried to (536, 94) in six steps of
-   * 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, the nearer state 76.5, 153, 178.5 and 102 px off, so
-   * the start shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there
+   * the card at (485, 94), and a zone takes the pointer there too, by its distance. Carried to (536, 94) in six steps
+   * of 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, the nearer state 76.5, 153, 178.5 and 102 px off,
+   * so the start shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there
    * lands it. The zone is every mark the column draws, its lane (`columns/done/lane`) with its heading, the mark named
    * as the part and so its main mark. Read off the main mark alone, it held the pointer over "Done" alone: at 536 the
    * move is 51 px off, past 48, and the card was put back. Naming the lane as the column instead would move each column

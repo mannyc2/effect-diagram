@@ -1,10 +1,12 @@
 /**
  * A text and a group mixed by `Morph.between` (`effect-diagram/Morph`): a mix is continuous. Two texts whose words or
  * face differ are both drawn, laid in the box their boxes mix to, their opacities crossing; the one drawn most keeps
- * the id, the other is `id~1`. The same words in the same face at another anchor or size are one text, its drawn box
- * mixed, so it slides and grows and is drawn once (an anchor that lays two lines out otherwise crossfades too). A
- * group is drawn once, its transform and opacity mixed by the weights of the states that draw it, so a mark it places
- * moves as one its own transform places does. Either end is that end's text and groups exactly.
+ * the id, the other is a copy under a name no mark has, `id~1` and on. A text a blend drew is a text of its own when
+ * that blend is blended again: it fades where it was drawn, so every text's opacity is continuous, a fade begun over
+ * a fade included. The same words in the same face at another anchor or size are one text, its drawn box mixed, so
+ * it slides and grows and is drawn once (an anchor that lays two lines out otherwise crossfades too). A group is drawn
+ * once, its transform and opacity mixed by the weights of the states that draw it, so a mark it places moves as one
+ * its own transform places does. Either end is that end's text and groups exactly.
  *
  * Every box is Scene's (`Scene.bounds`), worked by hand: as wide as the widest line, placed by the anchor (start at x,
  * middle about it, end at it), from 0.95 of the size above the first baseline, 1.2 of the size tall for one line and
@@ -45,6 +47,41 @@ const drawn = (s: Scene.Scene) =>
 /** Each text a blend draws: its id, anchor, x and part. */
 const placed = (s: Scene.Scene) =>
   Array.map(s.marks, (m) => [m.id, m._tag === "Text" ? m.anchor : undefined, m._tag === "Text" ? r(m.x) : NaN, m.part])
+
+/** The largest of some numbers, 0 for none. */
+const largest = (xs: ReadonlyArray<number>): number => Array.reduce(xs, 0, (a, b) => Math.max(a, b))
+
+/** How much of each text's words a drawing shows: the opacities of the marks that draw them, summed. */
+const byWords = (s: Scene.Scene): ReadonlyMap<string, number> => {
+  const out = new Map<string, number>()
+  for (const m of s.marks) {
+    const words = m._tag === "Text" ? Array.join(m.lines, "\n") : m.id
+    out.set(words, (out.get(words) ?? 0) + (m.paint?.opacity ?? 1))
+  }
+  return out
+}
+
+/** How much of each mark a drawing shows, by its id. */
+const byId = (s: Scene.Scene): ReadonlyMap<string, number> =>
+  new Map(Array.map(s.marks, (m) => [m.id, m.paint?.opacity ?? 1] as const))
+
+/** The most any one's share moved from one drawing to the next, one a drawing lacks counted as 0 there. */
+const most = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): number =>
+  largest(Array.map(Array.dedupe([...a.keys(), ...b.keys()]), (k) => Math.abs((a.get(k) ?? 0) - (b.get(k) ?? 0))))
+
+/** The most any edge of a mark's box moved from one drawing to the next, among the ids both draw. */
+const boxMoved = (a: Scene.Scene, b: Scene.Scene): number => {
+  const boxes = new Map(Array.map(b.marks, (m) => [m.id, Scene.bounds([m])] as const))
+  return largest(Array.flatMap(a.marks, (m) => {
+    const [p, q] = [Scene.bounds([m]), boxes.get(m.id)]
+    return q === undefined ? [] : [
+      Math.abs(p.x - q.x),
+      Math.abs(p.y - q.y),
+      Math.abs(p.x + p.width - q.x - q.width),
+      Math.abs(p.y + p.height - q.y - q.height)
+    ]
+  }))
+}
 
 describe("Morph.between, a text", () => {
   // "Draft", 30 wide, into "Final review", 70: both at x 10, from 20 − 9.5 = 10.5, 12 tall (one line at 10).
@@ -166,28 +203,58 @@ describe("Morph.between, a text", () => {
       expect(Morph.between(quarter, scene(done), 1).marks).toEqual([{ ...done, paint: { opacity: 1 } }])
     })
 
-    it("the new words go on in the copy drawn, its presence from where it was: no third text", () => {
-      // At 0.5: "Draft" 0.75 × 0.5 = 0.375; the copy says "Done" at 0.25 × 0.5 + 0.5 = 0.625, so it takes the id and
-      // "Draft" its copy's name. The box mixes the two texts the key draws: (40 + 26) / 2 = 33 wide.
-      expect(drawn(Morph.between(quarter, scene(done), 0.5))).toEqual([
-        ["title~1", ["Draft"], 0.375, [10, 10.5, 33, 12]],
-        ["title", ["Done"], 0.625, [10, 10.5, 33, 12]]
-      ])
-      // Just past 0 each text is where it was, by id, the copy now saying "Done": 0.25 × 0.99 + 0.01 = 0.2575.
+    it("each text that blend drew fades where it was drawn, and the new words come in as a text of their own", () => {
+      // Just past 0 each text is as it was: "Draft" 0.75 × 0.99 = 0.7425 keeps the id, "Final review" 0.25 × 0.99 =
+      // 0.2475 its copy's name and box, and "Done" comes in at 0.01 under a name no mark has. The box "title" draws in
+      // mixes the two texts "title" holds: 40 × 0.99 + 26 × 0.01 = 39.86 wide.
       expect(drawn(Morph.between(quarter, scene(done), 0.01))).toEqual([
         ["title", ["Draft"], 0.7425, [10, 10.5, 39.86, 12]],
-        ["title~1", ["Done"], 0.2575, [10, 10.5, 39.86, 12]]
+        ["title~2", ["Done"], 0.01, [10, 10.5, 39.86, 12]],
+        ["title~1", ["Final review"], 0.2475, [10, 10.5, 40, 12]]
+      ])
+      // At 0.5 "Done", 0.5, is drawn more than "Draft", 0.75 × 0.5 = 0.375, and takes the id; the box is 33 wide.
+      expect(drawn(Morph.between(quarter, scene(done), 0.5))).toEqual([
+        ["title~2", ["Draft"], 0.375, [10, 10.5, 33, 12]],
+        ["title", ["Done"], 0.5, [10, 10.5, 33, 12]],
+        ["title~1", ["Final review"], 0.125, [10, 10.5, 40, 12]]
       ])
       expect(placed(Morph.between(quarter, scene(done), 0.5))).toEqual([
-        ["title~1", "start", 10, undefined],
-        ["title", "start", 10, "nodes/title"]
+        ["title~2", "start", 10, undefined],
+        ["title", "start", 10, "nodes/title"],
+        ["title~1", "start", 10, undefined]
       ])
     })
 
-    it("over and over, two texts at most, the newest words in the one rising", () => {
-      // Each step 0.3 of the way to new words, from the step before: the newest take up the copy, so the texts are
-      // "Draft" 1; "Draft" 0.7 and A 0.3; A's copy says B at 0.3 × 0.7 + 0.3 = 0.51 and "Draft" 0.49; "Draft"'s
-      // says C at 0.49 × 0.7 + 0.3 = 0.643 and B 0.357; B's says D at 0.357 × 0.7 + 0.3 = 0.5499 and C 0.4501.
+    it("toward a third text: every text's opacity continuous in t, interrupted landings included", () => {
+      // Half "Hello" (30 wide), half "World" (40): both 35 wide, "Hello" keeping the id as the earlier of two alike.
+      // Toward "Gamma" (50) at 0.001: "Hello" 0.5 × 0.999 = 0.4995 in a box 35 × 0.999 + 50 × 0.001 = 35.015 wide,
+      // "Gamma" 0.001 in it under a name no mark has, and "World" 0.4995 where it was: neither pops.
+      const say = (words: string, width: number) => scene(text("lbl", { lines: [words], widths: [width] }))
+      const [hello, world, gamma] = [say("Hello", 30), say("World", 40), say("Gamma", 50)]
+      const half = Morph.between(hello, world, 0.5)
+      expect(drawn(half)).toEqual([
+        ["lbl", ["Hello"], 0.5, [10, 10.5, 35, 12]],
+        ["lbl~1", ["World"], 0.5, [10, 10.5, 35, 12]]
+      ])
+      expect(drawn(Morph.between(half, gamma, 0.001))).toEqual([
+        ["lbl", ["Hello"], 0.4995, [10, 10.5, 35.015, 12]],
+        ["lbl~2", ["Gamma"], 0.001, [10, 10.5, 35.015, 12]],
+        ["lbl~1", ["World"], 0.4995, [10, 10.5, 35, 12]]
+      ])
+      // From 0 to 1 by thousandths: each text's opacity is its state's weight times its own there, so no words' moves
+      // more than a thousandth a step; nor does any id's, though "lbl" passes from "Hello" to "Gamma" at 1/3, where
+      // both are drawn at 1/3 in one box; and no id's box moves more than that box does, 15 × 0.001 px a step.
+      const frames = Array.makeBy(1001, (k) => Morph.between(half, gamma, k / 1000))
+      const steps = Array.zip(frames, Array.drop(frames, 1))
+      expect(largest(Array.map(steps, ([a, b]) => most(byWords(a), byWords(b))))).toBeLessThanOrEqual(0.001 + 1e-9)
+      expect(largest(Array.map(steps, ([a, b]) => most(byId(a), byId(b))))).toBeLessThanOrEqual(0.001 + 1e-9)
+      expect(largest(Array.map(steps, ([a, b]) => boxMoved(a, b)))).toBeLessThanOrEqual(0.015 + 1e-9)
+    })
+
+    it("over and over, each step's words fading where they were drawn, the newest in a text of their own", () => {
+      // Each step 0.3 of the way to new words, all 30 wide, from the step before: every text drawn fades by 0.7 where
+      // it is, and the new words come in at 0.3 under a name no mark has. "Draft" keeps the id while it is drawn most,
+      // 0.7, 0.49 and 0.343; at the fourth step it is 0.2401 against D's 0.3, and D takes the id.
       const step = (s: Scene.Scene, words: string) =>
         Morph.between(s, scene(text("title", { lines: [words], widths: [30] })), 0.3)
       const s1 = step(scene(draft), "A")
@@ -196,22 +263,37 @@ describe("Morph.between, a text", () => {
       const s4 = step(s3, "D")
       const box = [10, 10.5, 30, 12]
       expect(drawn(s1)).toEqual([["title", ["Draft"], 0.7, box], ["title~1", ["A"], 0.3, box]])
-      expect(drawn(s2)).toEqual([["title~1", ["Draft"], 0.49, box], ["title", ["B"], 0.51, box]])
-      expect(drawn(s3)).toEqual([["title", ["C"], 0.643, box], ["title~1", ["B"], 0.357, box]])
-      expect(drawn(s4)).toEqual([["title~1", ["C"], 0.4501, box], ["title", ["D"], 0.5499, box]])
+      expect(drawn(s2)).toEqual([
+        ["title", ["Draft"], 0.49, box],
+        ["title~2", ["B"], 0.3, box],
+        ["title~1", ["A"], 0.21, box]
+      ])
+      expect(drawn(s3)).toEqual([
+        ["title", ["Draft"], 0.343, box],
+        ["title~3", ["C"], 0.3, box],
+        ["title~2", ["B"], 0.21, box],
+        ["title~1", ["A"], 0.147, box]
+      ])
+      expect(drawn(s4)).toEqual([
+        ["title~4", ["Draft"], 0.2401, box],
+        ["title", ["D"], 0.3, box],
+        ["title~3", ["C"], 0.21, box],
+        ["title~2", ["B"], 0.147, box],
+        ["title~1", ["A"], 0.1029, box]
+      ])
     })
 
-    it("into a blend that crossfades it too, each text the end draws in its own words, near the end as at it", () => {
-      // The end draws "Done" 0.6 as "title" and "Final review" 0.4 as "title~1", in a box 26 × 0.6 + 70 × 0.4 = 43.6
-      // wide. At 0.99 "Final review" is both ends' own: 0.25 × 0.01 + 0.4 × 0.99 = 0.3985, keeping its copy's name;
-      // "Done" 0.6 × 0.99 = 0.594 keeps the id; "Draft" 0.75 × 0.01 = 0.0075 takes a new copy's name. The box mixes
-      // the texts the key draws, 40 × 0.01 + 43.6 × 0.99 = 43.564 wide; no text says what neither end has it say.
+    it("into a blend that crossfades it too, each text drawn with its own key's", () => {
+      // The end draws "Done" 0.6 as "title" and "Final review" 0.4 as "title~1", both 26 × 0.6 + 70 × 0.4 = 43.6
+      // wide. At 0.99 "Done" 0.6 × 0.99 = 0.594 keeps the id and "Draft" 0.75 × 0.01 = 0.0075 takes a name no mark
+      // has, in a box 40 × 0.01 + 43.6 × 0.99 = 43.564 wide; "Final review", "title~1" at both ends, is one text
+      // there, 0.25 × 0.01 + 0.4 × 0.99 = 0.3985, its box mixed as one text's is, to the same 43.564.
       const end = Morph.between(scene(done), scene(review), 0.4)
       const box = [10, 10.5, 43.564, 12]
       expect(drawn(Morph.between(quarter, end, 0.99))).toEqual([
         ["title~2", ["Draft"], 0.0075, box],
-        ["title~1", ["Final review"], 0.3985, box],
-        ["title", ["Done"], 0.594, box]
+        ["title", ["Done"], 0.594, box],
+        ["title~1", ["Final review"], 0.3985, box]
       ])
     })
   })

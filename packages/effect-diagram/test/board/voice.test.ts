@@ -13,7 +13,11 @@
  *   before three". Enter lands it: "one dropped." Each 250 ms after the one before, each is said as it comes: at 0,
  *   250, 500 and 750.
  * - Shift+Space picks one up by its start, the end `from`: "Holding one by its start. Arrow keys choose where it
- *   starts, Space drops, Escape cancels." ArrowRight shows the move from B, "Connect one from B", and Enter lands it.
+ *   starts, Shift+Space takes its end, Space drops, Escape cancels." ArrowRight shows the move from B, "Connect one
+ *   from B", and Enter lands it.
+ * - Shift+Space again takes it by its end, `to`, the start let go unsaid (nothing landed, nothing over): "Holding one by
+ *   its end. Arrow keys choose where it ends, Shift+Space takes its start, Space drops, Escape cancels." ArrowRight
+ *   shows the move to C, "Connect one to C", and Enter lands it: at 0, 250, 500, 750 and 1000.
  * - In one burst at 0, the selection and the pick-up each open their key's window and are said at once; the place
  *   and the drop wait in the drag's window, the drop the latest, said as the window ends at 250. An announcer with no
  *   window says all four at 0.
@@ -44,9 +48,13 @@ const ONE = "steps/a->b"
 
 const SELECTED = "one selected. Space picks it up."
 const HOLDING = "Holding one. Arrow keys choose a place, Space drops, Escape cancels."
-const BY_START = "Holding one by its start. Arrow keys choose where it starts, Space drops, Escape cancels."
+const BY_START =
+  "Holding one by its start. Arrow keys choose where it starts, Shift+Space takes its end, Space drops, Escape cancels."
+const BY_END =
+  "Holding one by its end. Arrow keys choose where it ends, Shift+Space takes its start, Space drops, Escape cancels."
 const BEFORE_THREE = "Put one before three"
 const FROM_B = "Connect one from B"
+const TO_C = "Connect one to C"
 const DROPPED = "one dropped."
 
 /** Broken: an announcer that says everything at once, with no window, and keeps it as the recorder does. */
@@ -94,6 +102,19 @@ const carried = (shift: boolean, arrow: "ArrowDown" | "ArrowRight", gap: number)
     return yield* said
   }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
+/** One selected, picked up by its start, then by its end, carried right and dropped, a step each 250 ms: what was said. */
+const switched = Effect.gen(function*() {
+  const s = yield* TestSession.make(Sequence)(ABC, { animate: false, width: 640 })
+  yield* s.board.select([ONE])
+  yield* s.settle
+  for (const step of [s.key("Space", true), s.key("Space", true), s.key("ArrowRight"), s.key("Enter")]) {
+    yield* s.frame(A11y.WINDOW_MS)
+    yield* step
+  }
+  yield* s.frame(A11y.WINDOW_MS)
+  return yield* said
+}).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
+
 /** A check that must fail. */
 const rejects = <A, E, R>(check: Effect.Effect<A, E, R>) =>
   Effect.map(Effect.exit(check), (exit) => expect(Exit.isFailure(exit)).toBe(true))
@@ -116,6 +137,17 @@ describe("a board says what it does through the page's announcer, with no view",
         `${BY_START}@250`,
         `${FROM_B}@500`,
         `${DROPPED}@750`
+      ])
+    }).pipe(Effect.provide(A11y.layerRecorder)))
+
+  it.effect("Shift+Space again takes the line by its end and says so, the start let go unsaid", () =>
+    Effect.gen(function*() {
+      expect(yield* switched).toEqual([
+        `${SELECTED}@0`,
+        `${BY_START}@250`,
+        `${BY_END}@500`,
+        `${TO_C}@750`,
+        `${DROPPED}@1000`
       ])
     }).pipe(Effect.provide(A11y.layerRecorder)))
 

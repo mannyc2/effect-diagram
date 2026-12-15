@@ -8,8 +8,11 @@
  * its camera at rest: one (A to B) runs from (56, 121) to (119.9, 121), labelled "one".
  *
  * - The pointer on one's middle hovers it, which says nothing. Shift+Space picks it up by its start: "Holding one by
- *   its start. Arrow keys choose where it starts, Space drops, Escape cancels." At 250, ArrowRight shows the move from
- *   B, whose label is "Connect one from B"; at 500, Enter lands it: "one dropped.".
+ *   its start. Arrow keys choose where it starts, Shift+Space takes its end, Space drops, Escape cancels." At 250,
+ *   ArrowRight shows the move from B, whose label is "Connect one from B"; at 500, Enter lands it: "one dropped.".
+ * - Picked up so at 0, at 250 Shift+Space again takes it by its end, the start let go unsaid: "Holding one by its end.
+ *   Arrow keys choose where it ends, Shift+Space takes its start, Space drops, Escape cancels." At 500 ArrowRight
+ *   shows the move to C, "Connect one to C"; at 750 Enter lands it: "one dropped.".
  * - With nothing in hand, ArrowDown walks to the first part that moves: A, the first participant (the participants
  *   are ordered, so each moves among them), "A selected. Space picks it up."; + steps the zoom from 1 to 1.5, "Zoomed
  *   to 150%.", under a key of its own, so both are said at once.
@@ -38,8 +41,12 @@ const ABC: Model = {
   ]
 }
 
-const BY_START = "Holding one by its start. Arrow keys choose where it starts, Space drops, Escape cancels."
+const BY_START =
+  "Holding one by its start. Arrow keys choose where it starts, Shift+Space takes its end, Space drops, Escape cancels."
+const BY_END =
+  "Holding one by its end. Arrow keys choose where it ends, Shift+Space takes its start, Space drops, Escape cancels."
 const FROM_B = "Connect one from B"
+const TO_C = "Connect one to C"
 const DROPPED = "one dropped."
 
 /** What the stage said, each as `words@ms`. */
@@ -69,6 +76,21 @@ describe("Stage: what it says through the page's announcer", () => {
       yield* TestClock.adjust(A11y.WINDOW_MS)
       yield* stage.input(key("Enter"))
       expect(yield* said).toEqual([`${BY_START}@0`, `${FROM_B}@250`, `${DROPPED}@500`])
+    })))
+
+  it.effect("Shift+Space again takes the line by its end and says so, the start let go unsaid", () =>
+    provided(Effect.gen(function*() {
+      const stage = yield* stageOf
+      yield* stage.input(move(87.95, 0, 1, 121))
+      yield* stage.input(key("Space", true))
+      yield* TestClock.adjust(A11y.WINDOW_MS)
+      yield* stage.input(key("Space", true))
+      yield* TestClock.adjust(A11y.WINDOW_MS)
+      yield* stage.input(key("ArrowRight"))
+      yield* answered(stage, 1)
+      yield* TestClock.adjust(A11y.WINDOW_MS)
+      yield* stage.input(key("Enter"))
+      expect(yield* said).toEqual([`${BY_START}@0`, `${BY_END}@250`, `${TO_C}@500`, `${DROPPED}@750`])
     })))
 
   it.effect("the keys' walk names the part they reach, and a zoom is said under its own key", () =>

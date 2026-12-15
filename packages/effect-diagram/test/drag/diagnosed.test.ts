@@ -559,7 +559,7 @@ describe("FRESH_NUMBERS: a solve that finds the numbers a vary has asks for no r
    * array it was given. Law 6 (`order`) hangs on it rather than failing: at a stop it lets a held render land and moves
    * to the same point again while one is held, and each move asks for another.
    */
-  it.effect.fails(
+  it.effect(
     "ten samples at rest ask for no render, the solver's numbers the vary's in the array it was given or in a new one (match.ts evalVary; m2-drag, M2)",
     () =>
       Effect.gen(function*() {

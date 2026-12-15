@@ -162,7 +162,8 @@ export interface Press {
  * Polymorphic drag target over arbitrary state `S` and commit action `A` (zero Diagram/Patch/TextMetrics coupling!).
  * `render` takes and gives a `Scene` (a drag shows scenes, whatever D1 makes of `Visual`). `chain` composes two actions
  * from the start (`chainRoundTrip`); `hasEnds`/`heldAfter` let an end drag be read off a render (`reach`, `follow`),
- * `heldAfter` from the state its action applies to (a repeat line's `#n` counts the lines before it there; M2).
+ * `heldAfter` from the state its action applies to, its whole patch read (two actions chained too; a repeat line's
+ * `#n` counts the lines before it there; M2).
  * No `unchanged` (structural `Equal`), no `blend` (`between`'s `join`), no `move` (core's `Diagram.DragTarget`).
  */
 export interface Target<S, A = S, R = never, E = never> {

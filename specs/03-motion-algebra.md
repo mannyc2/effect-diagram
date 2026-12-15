@@ -312,7 +312,9 @@ velocity carry it names is never tested. Each gap has a milestone in [FINISH.md]
 
 - `Transition.between` runs its own engine (`tween.ts`), not `Morph.between`, and still leaves `~from` ghost
   marks (§1.3). (M5)
-- The contrast guard skips palette fills; `"crossfade"` can reach zero contrast and `"hold"` jumps. (M5)
+- The contrast guard reads a palette token, and a mix of one with a written colour, at its light and dark colours
+  (M2). It still skips a text whose ends are both tokens, a token background, and a `Transition` text with a token
+  end; `"crossfade"` can reach zero contrast and `"hold"` jumps. (M5)
 - `Player.interrupt` carries no velocity for marks that `animate` and emphasis clips move: `carry.ts` reads each
   mark's own pose, and those clips move holder groups. (M4)
 - `visualSignal` decides "paint only" from its first and last values, ignores a top-level opacity, numbers children

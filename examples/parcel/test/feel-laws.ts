@@ -148,11 +148,10 @@ const FACE_FOLLOW = "dragging the right eye (case 3, thinking, eyes/right), the 
   "round, item 4, M2)"
 
 const PAST_REACH = "past a vary's reach the engine draws the held part under the pointer, not where the state " +
-  "shown puts it: follow rests 40 px past the anchors at each end of its walk, from the start placed off the middle " +
-  "and leaning (case 0), and there flap.left is drawn 84.23 px from the render of the lid's state shown " +
-  "(flaps/left), body.front 74.66 px from the box's (box/front). With the engine drawing a vary's part where its " +
-  "render does (a probe), follow's rest holds on both (m2-diagnose's PAST_REACH; view.ts placedOf, m2-drag's round 6 " +
-  "item 2, M2)"
+  "shown puts it: follow rests 40 px past the anchors at each end of its walk, and from Parcel at ease (case 0) " +
+  "flap.left is drawn there 84.23 px from the render of the lid's state shown (flaps/left), body.front 74.66 px " +
+  "from the box's (box/front). With the engine drawing a vary's part where its render does (a probe), follow's " +
+  "rest holds on both (m2-diagnose's PAST_REACH; view.ts placedOf, m2-drag's round 6 item 2, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },

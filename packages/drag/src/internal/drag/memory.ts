@@ -160,6 +160,11 @@ export type Active<M, A> =
     readonly held: number
     /** The blend by the between's join, where it has one: drawn, and dropped on. */
     readonly blend: BlendMemory<A> | undefined
+    /**
+     * Whether every child's target is known: a guess-less one is unplaced till its render lands, and the weights
+     * stand for the members placed only. After a rebase the scene on screen stays till all are (`view.ts` sceneOf).
+     */
+    readonly placed: boolean
   }
 
 export const EMPTY_ACTIVE: Extract<Active<never, never>, { readonly _tag: "Empty" }> = { _tag: "Empty" }

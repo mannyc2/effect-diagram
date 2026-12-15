@@ -306,6 +306,13 @@ const pointIn = <M, A>(active: Active<M, A>): Point | undefined => {
   return leaf?.geom._tag === "Point" ? leaf.geom.eff : undefined
 }
 
+/** Whether a between's child is a state whose target is not known yet: guess-less, its render still to land. */
+const unplaced = <M, A>(active: Active<M, A>): boolean => {
+  const leaf = activeLeaf(active)
+  if (leaf === undefined || leaf.status._tag === "Bad") return false
+  return leaf.geom._tag === "Point" ? leaf.geom.eff === undefined : leaf.geom.effBox === undefined
+}
+
 /** The children a between weighs: each with a target known and not refused, drawn or still to be. */
 const weighable = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>): Array<Weighable<M, A>> =>
   Array.flatMap(results, (r) => {
@@ -374,9 +381,18 @@ const evalBetween = <M, A>(
   const weights = weighed(c, weighable(c, results), s.sharpness)
   const total = Array.reduce(weights, 0, (t, [, w]) => t + w)
   const heaviest = heaviestOf(weights)
+  const placed = !Array.some(results, (r) => unplaced(r.active))
   // No member weighs yet: the blend is all the start's, still the between's own (its id), though no parent picks it.
   if (total === 0 || heaviest === undefined) {
-    const start = { _tag: "Blended", id: s.id, heaviest: undefined, weights: [], held: 0, blend: undefined } as const
+    const start = {
+      _tag: "Blended",
+      id: s.id,
+      heaviest: undefined,
+      weights: [],
+      held: 0,
+      blend: undefined,
+      placed
+    } as const
     return { gap: Infinity, near, area: Infinity, active: start }
   }
   // The members' shares among themselves: what the join mixes and a drop lands by.
@@ -386,7 +402,15 @@ const evalBetween = <M, A>(
     gap,
     near,
     area: Infinity,
-    active: { _tag: "Blended", id: s.id, heaviest: heaviest[0], weights: shares, held: Math.min(1, total), blend }
+    active: {
+      _tag: "Blended",
+      id: s.id,
+      heaviest: heaviest[0],
+      weights: shares,
+      held: Math.min(1, total),
+      blend,
+      placed
+    }
   }
 }
 

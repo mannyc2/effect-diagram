@@ -125,30 +125,44 @@ export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
   }
 }
 
+/**
+ * A between's blend as drawn: by the join, once a render of it has landed; the members' marks mixed till then, the
+ * start's holding what they do not. After a rebase the scene on screen (`standIn`) stays till every member is placed (a
+ * guess-less one by its fresh render) and the blend is drawn as it stands: by the join's render of the newest weights,
+ * or with no join by the members' renders whole (each landed, faded in). Never over the start's scene, as a shown state
+ * is not, nor by a join's render of weights since left.
+ */
+const blendedOf = <M, A>(
+  m: Memory<M, A>,
+  a: Extract<Active<M, A>, { readonly _tag: "Blended" }>,
+  kept: Scene.Scene | undefined,
+  standIn: Drawn
+): Drawn => {
+  const scenes = Array.flatMap(a.weights, ([member, w]) => {
+    const sc = memberScene(member)
+    return sc === undefined ? [] : [[sc, w * a.held] as const]
+  })
+  const own = a.blend === undefined
+    ? a.held >= 1 && scenes.length === a.weights.length
+    : a.blend.scene !== undefined && a.blend.sceneChoice === a.blend.choice
+  if (kept !== undefined && !(a.placed && own)) return standIn
+  const scene = a.blend?.scene ?? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
+  const first = a.weights[0]?.[0]
+  const part = first === undefined
+    ? m.part
+    : first._tag === "Leaf"
+    ? first.leaf.part
+    : partAfter(m, m.part, first.vary.choice)
+  return scene === undefined ? standIn : { scene, part, standIn: false }
+}
+
 /** The scene the match shows and the part held in it: the start's (or `kept`) until a render lands. */
 const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn => {
   const standIn: Drawn = { scene: kept ?? m.scene, part: m.part, standIn: true }
   const a = m.shown.active
   switch (a._tag) {
-    case "Blended": {
-      // The blend by the join, drawn, once a render of it has landed; the members' marks mixed till then, the start's
-      // holding what they do not. After a rebase the scene on screen stays till the members' fresh renders carry the
-      // blend whole (each landed, faded in): they are never drawn over the start's scene, as a shown state is not.
-      const scenes = Array.flatMap(a.weights, ([member, w]) => {
-        const sc = memberScene(member)
-        return sc === undefined ? [] : [[sc, w * a.held] as const]
-      })
-      const whole = a.held >= 1 && scenes.length === a.weights.length
-      if (kept !== undefined && a.blend?.scene === undefined && !whole) return standIn
-      const scene = a.blend?.scene ?? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
-      const first = a.weights[0]?.[0]
-      const part = first === undefined
-        ? m.part
-        : first._tag === "Leaf"
-        ? first.leaf.part
-        : partAfter(m, m.part, first.vary.choice)
-      return scene === undefined ? standIn : { scene, part, standIn: false }
-    }
+    case "Blended":
+      return blendedOf(m, a, kept, standIn)
     case "Leaf": {
       const sc = leafScene(a.leaf)
       return sc === undefined ? standIn : { scene: sc, part: a.leaf.part, standIn: false }

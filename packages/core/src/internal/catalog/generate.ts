@@ -68,7 +68,7 @@ export const generate = <M>(
   const { free, places } = moveSpecs<M>(cx, engines)
   const into = intoSpecs<M>(cx)
   const order = orderSpecs<M>(cx)
-  const end = endSpecs<M>(cx)
+  const end = endSpecs<M>(cx, engines)
   const value = valueOf<M>(cx)
   const some = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from

@@ -118,6 +118,8 @@ const real: Moves = (model, scene, part) => Diagram.moves(Sequence, model, scene
 /** Broken: every move the else's drags reach that edits something, the ones the model refuses among them. */
 const everyReached: Moves = (model, scene, part) =>
   Array.filter(Drag.actionsOf(target, model, scene, Part.key(part)), (c) => c.patch.length > 0)
+/** A part keyed by its place (`#3`): what a key alone says has no ends, where its collection holds lines. */
+const PLACED = /^#\d+$/
 /**
  * Broken: a press read as an end wherever the part's collection holds lines and the part is not keyed by its place,
  * the catalog's drags generated for that grab (as the catalog read a step with an id), the model's refusals left out.
@@ -127,7 +129,7 @@ const endsByKey: Moves = (model, scene, part) =>
     drag: (_generated, state, pressed, press) =>
       Diagram.generate(Sequence, state, scene, pressed, {
         at: press.at,
-        grab: Drag.grabOf(scene, Part.key(pressed), press.at, target.hasEnds?.(Part.key(pressed)) ?? false)
+        grab: Drag.grabOf(scene, Part.key(pressed), press.at, !PLACED.test(pressed.id))
       }).all
   })
 
@@ -160,7 +162,7 @@ const pressesOf = (scene: Scene.Scene, key: string): ReadonlyArray<Scene.Point> 
 describe("Diagram.moves: a sequence's else is a step, pressed by its body and offered the moves the model takes", () => {
   it.effect("the guide example's else: never grabbed by ends, put before Authorise or after the note", () =>
     Effect.gen(function*() {
-      expect([target.hasEnds?.("steps/#3"), target.hasEnds?.("steps/web->api")]).toEqual([false, true])
+      expect([target.hasEnds?.("steps/#3", MODEL), target.hasEnds?.("steps/web->api", MODEL)]).toEqual([false, true])
       expect(yield* offered(real, MODEL, ELSE)).toEqual(ANSWERS)
       expect(yield* offered(everyReached, MODEL, ELSE)).not.toEqual(ANSWERS)
     }).pipe(Effect.provide(Testing.fixedText())))
@@ -174,7 +176,7 @@ describe("Diagram.moves: a sequence's else is a step, pressed by its body and of
       )
       expect(ends.length).toBe(2)
       for (const at of ends) {
-        const grab = Drag.grabOf(scene, Part.key(ELSE), at, target.hasEnds?.(Part.key(ELSE)) ?? false)
+        const grab = Drag.grabOf(scene, Part.key(ELSE), at, target.hasEnds?.(Part.key(ELSE), MODEL) ?? false)
         const generated = Diagram.generate(Sequence, MODEL, scene, ELSE, { at, grab })
         expect([grab._tag, generated.end]).toEqual(["Body", undefined])
         const byEnd = Diagram.generate(Sequence, MODEL, scene, ELSE, { at, grab: { _tag: "End", end: "from" } })
@@ -252,6 +254,10 @@ describe("the engine: a sequence's else with an id is grabbed by its body, as th
   it.effect("pressed at its divider's middle and dragged to inner's, it is moved into inner", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, NESTED)
+      expect([target.hasEnds?.(Part.key(OTHERWISE), NESTED), target.hasEnds?.("steps/web->api", NESTED)]).toEqual([
+        false,
+        true
+      ])
       expect(dividerIn(scene)).toEqual([{ x: 32, y: 272 }, { x: 257.5, y: 272 }])
       const into = Option.getOrThrow(
         Array.findFirst(Drag.actionsOf(target, NESTED, scene, Part.key(OTHERWISE)), (c) => c.key === INTO_INNER)

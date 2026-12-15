@@ -57,11 +57,11 @@ const STAY: Diagram.Choice = { key: "stay", gesture: "custom", label: "Put it ba
 describe("a zone over a part drawn with no main mark: a Cynefin domain, by its region and its words", () => {
   /**
    * The Cynefin guide's example, drawn at its own size (672 by 516). Its item, Run a chaos experiment, is in complex,
-   * its box from (89, 188.5) to (263, 217.5), pressed at its middle, (176, 203), so the pointer is the held point. clear
-   * is drawn as its region, from (330.31, 274.20) to (656, 500), with its name and its two notes inside it, and no mark
-   * is named as it: it has no main mark. The item's drag: the start, guessed there, and a zone over clear, in the
-   * start's drawing, that moves the item into clear. Carried to (496, 443) in six steps of (53.33, 40): (229.33, 243)
-   * and (282.67, 283) are left of clear's region (x under 330.31), so the start shows; (336, 323) and the rest are
+   * its box from (89, 188.5) to (263, 217.5), pressed at its middle, (176, 203), so the pointer is the held point.
+   * clear is drawn as its region, from (330.31, 274.20) to (656, 500), with its name and its two notes inside it, and
+   * no mark is named as it: it has no main mark. The item's drag: the start, guessed there, and a zone over clear, in
+   * the start's drawing, that moves the item into clear. Carried to (496, 443) in six steps of (53.33, 40): (229.33,
+   * 243) and (282.67, 283) are left of clear's region (x under 330.31), so the start shows; (336, 323) and the rest are
    * inside it, so the move into clear shows, and a drop there lands it.
    */
   it.effect("a zone over clear takes the item let go over clear's region (press.ts, land.ts; M2)", () =>
@@ -92,11 +92,11 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
     groups: [{ id: "g1", label: "One" }, { id: "g2", label: "Two" }]
   }
   /**
-   * Drawn at its own size, c is centred on (61.5, 36) and g2's frame, with its words, runs from (16, 200) to (107, 296).
-   * The move into g2 draws c at (61.5, 198) (`Drag.targetOf`, where the keys carry a pointer), 2 px above g2's frame.
-   * c is pressed at its middle; its drag is the start, guessed there, and a zone over g2 in the start's drawing.
-   * Carried to (61.5, 198) in six steps of 27 px, it is never over g2's frame: 63 and 90 are nearer the start (27 and 54
-   * px) than where the move draws c (135 and 108); at 117 the two are 81 px off, and the start holds within the
+   * Drawn at its own size, c is centred on (61.5, 36) and g2's frame, with its words, runs from (16, 200) to (107,
+   * 296). The move into g2 draws c at (61.5, 198) (`Drag.targetOf`, where the keys carry a pointer), 2 px above g2's
+   * frame. c is pressed at its middle; its drag is the start, guessed there, and a zone over g2 in the start's drawing.
+   * Carried to (61.5, 198) in six steps of 27 px, it is never over g2's frame: 63 and 90 are nearer the start (27 and
+   * 54 px) than where the move draws c (135 and 108); at 117 the two are 81 px off, and the start holds within the
    * stickiness; from 144 the move is 54, 27 and 0 px off, the start 108 and more: the move into g2 shows, and a drop
    * there lands it. A zone that takes the pointer over its box alone never shows: the drop puts c back.
    */
@@ -117,12 +117,13 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
 
   /**
    * The sequence guide's example, drawn at its own size: POST /orders (Web app to API) is in no block, pressed at its
-   * arrow's middle, (129.95, 179), by its body, so the pointer is the held point; alt1's frame, with its words, runs from
-   * (176.5, 193) to (405.5, 372). The move into alt1 draws the message as alt1's first step, its middle at (129.95, 217),
-   * left of the frame. Its drag: the start, guessed there, and a zone over alt1 in the start's drawing. Carried to
-   * (129.95, 217) in six steps of 6.33 px, it is never over alt1's frame: 185.33 and 191.67 are nearer the start (6.33
-   * and 12.67 px) than the move (31.67 and 25.33); at 198 the two are 19 px off, and the start holds; from 204.33 the
-   * move is 12.67, 6.33 and 0 px off, the start 25.33 and more: the move into alt1 shows, and a drop lands it.
+   * arrow's middle, (129.95, 179), by its body, so the pointer is the held point; alt1's frame, with its words, runs
+   * from (176.5, 193) to (405.5, 372). The move into alt1 draws the message as alt1's first step, its middle at
+   * (129.95, 217), left of the frame. Its drag: the start, guessed there, and a zone over alt1 in the start's drawing.
+   * Carried to (129.95, 217) in six steps of 6.33 px, it is never over alt1's frame: 185.33 and 191.67 are nearer the
+   * start (6.33 and 12.67 px) than the move (31.67 and 25.33); at 198 the two are 19 px off, and the start holds; from
+   * 204.33 the move is 12.67, 6.33 and 0 px off, the start 25.33 and more: the move into alt1 shows, and a drop lands
+   * it.
    */
   it.effect("carried to where the move into alt1 draws POST /orders, left of alt1's frame, the move shows (M2)", () =>
     Effect.gen(function*() {
@@ -164,10 +165,10 @@ describe("a zone shown gives the pointer up within the stickiness of where anoth
    * there, and a zone over each block in the start's drawing. Carried straight down to (113.95, 244) in six steps of
    * 20.5 px: from 141.5 each is inside outer's frame and left of inner's, so outer's zone holds the pointer and shows
    * (at 162, 3 px from where outer draws Hello); at 223.5, where the move into inner draws Hello is 20.5 px off, past
-   * the stickiness (8): outer holds; at 244 the pointer is there: that move shows, and a drop lands Hello in inner.
-   * A zone shown holds the pointer over its box, but not within the stickiness of where another move draws the part.
-   * Before, it held it against a state drawn there, at its gap, 0 (`lockPast`): the drag showed outer to the end and the
-   * drop landed Hello in outer.
+   * the stickiness (8): outer holds; at 244 the pointer is there: that move shows, and a drop lands Hello in inner. A
+   * zone shown holds the pointer over its box, but not within the stickiness of where another move draws the part.
+   * Before, it held it against a state drawn there, at its gap, 0 (`lockPast`): the drag showed outer to the end and
+   * the drop landed Hello in outer.
    */
   it.effect("carried to where the move into inner draws Hello, inside outer's frame, that move shows (match.ts; M2)", () =>
     Effect.gen(function*() {

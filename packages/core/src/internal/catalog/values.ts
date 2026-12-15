@@ -66,8 +66,8 @@ const valueVary = <M>(
   })
 
 /**
- * An axis on the grid a drop rounds to: from its value as a drop leaves it (within its bounds), nudged by a whole number
- * of the grid's units, as near `step` as that comes and one at least.
+ * An axis on the grid a drop rounds to: from its value as a drop leaves it (within its bounds), nudged by a whole
+ * number of the grid's units, as near `step` as that comes and one at least.
  */
 const onGrid = (a: ValueAxis, prec: number): ValueAxis => ({
   ...a,

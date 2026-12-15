@@ -6,13 +6,16 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import type * as DragTesting from "effect-diagram/DragTesting"
-import type * as Scene from "effect-diagram/Scene"
+import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
-import { continuous, sceneAt, type Slider, slider } from "../drag/slider.ts"
+import { continuous, KNOB, sceneAt, type Slider, slider } from "../drag/slider.ts"
 
 /** The real engine, as the suite drives it. */
 const real: Driver = {
@@ -24,10 +27,27 @@ const real: Driver = {
   feel: Drag.Feel
 }
 
+/** The real engine whose previews draw each mark as `mark` redraws it, by where the knob's centre is drawn. */
+const planted = (mark: (m: Scene.Mark, knob: number) => Scene.Mark): Driver => ({
+  ...real,
+  start: (target, options) =>
+    Effect.map(real.start(target, options), (session) => {
+      const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
+        const knob = Array.findFirst(p.scene.marks, (m) => m.id === KNOB && m._tag === "Rect")
+        const at = Option.match(knob, { onNone: () => NaN, onSome: (m) => Scene.bounds([m]).x + 5 })
+        return { ...p, scene: { ...p.scene, marks: Array.map(p.scene.marks, (m) => mark(m, at)) } }
+      }
+      return { ...session, latest: Effect.map(session.latest, plant), previews: Stream.map(session.previews, plant) }
+    })
+})
+
+/** A mark drawn wholly faded out. */
+const gone = (m: Scene.Mark): Scene.Mark => ({ ...m, paint: { ...m.paint, opacity: 0 } })
+
 /** The slider at `value` with `marks` drawn after the knob, each by the value. */
 const drawnWith = (value: number, marks: ReadonlyArray<(value: number) => Scene.Mark>): Scene.Scene => {
   const scene = sceneAt(value)
-  return { ...scene, marks: [...scene.marks, ...marks.map((mark) => mark(value))] }
+  return { ...scene, marks: [...scene.marks, ...Array.map(marks, (mark) => mark(value))] }
 }
 
 /** The slider dragged by its value (nudged 8 each way: listed at 42 and 58), `marks` drawn with it, pressed at 50. */
@@ -92,4 +112,43 @@ describe("glides counts a text whose words the listed renders change", () => {
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))
+
+  /**
+   * The knob drawn 20 px right once its centre passes 55: at zoom 0.5, as the pointer moves 2 px from 54 to 58, 12 px,
+   * against the 4.5 px the knob's and the bar's 1 px a px allows. The caption's words explain a text's fade alone: a
+   * rate they raised for every mark, 19.76 px a px, would allow 79.56 px, and let it through.
+   */
+  it.effect("rejects the knob jumping 20 px where the caption's words change, which they do not explain", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 55 ? { ...m, x: m.x + 20 } : m)),
+        "small",
+        rig([bar, caption])
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "small fails on case 0, part knob, zoom 0.5, seed 1: mark knob jumped 12.00 px as the pointer moved 2.00 px"
+        )
+      }
+    ))
+
+  /**
+   * The caption gone while its knob's centre is between 52 and 55: at zoom 0.5, at 54, its fade of 0.90 counts
+   * 142.54 px of the 158.11 px diagonal, against the 79.56 px its words allow as the pointer moves 2 px.
+   */
+  it.effect("rejects the caption fading out whole in a step, past what its words allow", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === "caption" && knob > 52 && knob < 55 ? gone(m) : m)),
+        "small",
+        rig([bar, caption])
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "small fails on case 0, part knob, zoom 0.5, seed 1: mark caption jumped 142.54 px as the pointer moved 2.00 px"
+        )
+      }
+    ))
 })

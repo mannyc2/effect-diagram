@@ -18,30 +18,12 @@ import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSett
 import { type Starts, startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through } from "../paths.ts"
+import { type Frame, frameOf, outrun, rateOf } from "../rate.ts"
 import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
 import { sameAction } from "./stamps.ts"
 
 /** Samples enough for any fade to end by time: `2 · admitMs` at 120 Hz. */
 export const settleFrames = <S, A, R, E>(ctx: Ctx<S, A, R, E>): number => Math.ceil((2 * ctx.feel.admitMs) / HZ120)
-
-/**
- * How far a mark moves per screen px the pointer moves between two listed states, at most: the most any mark changes
- * between two listed renders over the distance between their anchors. None with fewer than two anchors.
- */
-const spread = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<number> => {
-  const states = Array.map(screenAnchors(ctx), (a) => ({ at: a.at, marks: drawnOf(a.listed.scene) }))
-  let most = Option.none<number>()
-  for (let i = 0; i < states.length; i++) {
-    const a = states[i]
-    for (const b of states.slice(i + 1)) {
-      const d = a === undefined ? 0 : hyp(a.at, b.at)
-      if (a === undefined || d < 1) continue
-      const rate = mostChanged(a.marks, b.marks, ctx.zoom, ctx.diag).change / d
-      most = Option.some(Math.max(rate, Option.getOrElse(most, () => 0)))
-    }
-  }
-  return most
-}
 
 /**
  * Each continuous preview, settled or not, with the last settled one before it in its epoch, none but continuous ones
@@ -67,20 +49,19 @@ const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [
 
 /**
  * Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), no mark changes more
- * than twice what the listed states change per px of the pointer's move, and half a px.
+ * than twice what the listed states change per px of the pointer's move, and half a px (`rate.ts`).
  */
 export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
-    const rate = spread(ctx)
+    const rate = rateOf(ctx)
     if (Option.isNone(rate)) return
     for (const [a, b] of settledPairs(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
-      const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
-      const allowed = 2 * rate.value * d + 0.5
+      const most = outrun(ctx, frameOf(a.preview.scene), frameOf(b.preview.scene), rate.value, d)
       yield* check(
-        most.change <= allowed,
+        most.change <= most.allowed,
         `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`,
-        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId })
+        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId })
       )
       ctx.tally.checked += 1
     }
@@ -110,25 +91,25 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
-    const rate = spread(ctx)
+    const rate = rateOf(ctx)
     if (Option.isNone(rate)) return
     for (const [a, b] of sinceSettled(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
-      const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
-      const allowed = 2 * rate.value * d + 0.5 + admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
+      const paid = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
+      const most = outrun(ctx, frameOf(a.preview.scene), frameOf(b.preview.scene), rate.value, d, paid)
       yield* check(
-        most.change <= allowed,
+        most.change <= most.allowed,
         `mark ${most.id} moved ${most.change.toFixed(2)} px from the last settled frame, past the ${
-          allowed.toFixed(2)
+          most.allowed.toFixed(2)
         } px the pointer's ${d.toFixed(2)} px move explains with the fade it pays for`,
-        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId, settled: b.preview.settled })
+        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId, settled: b.preview.settled })
       )
       ctx.tally.checked += 1
     }
   })
 
 /** A frame's state shown, drawn: none where its epoch's spec lists it; else why it cannot be drawn from its start. */
-type Drawing = Result.Result<Option.Option<ReadonlyMap<string, Drawn>>, string>
+type Drawing = Result.Result<Option.Option<Frame>, string>
 
 /**
  * The state a preview shows, drawn by the law through the target's own `render` from its epoch's own start (the
@@ -151,7 +132,7 @@ const drawShown = <S, A, R, E>(
     const scene = yield* drawn(ctx.target, next.value, from.scene)
     return Option.match(scene, {
       onNone: () => Result.fail("its render fails there"),
-      onSome: (drawnScene) => Result.succeed(Option.some(drawnOf(drawnScene)))
+      onSome: (drawnScene) => Result.succeed(Option.some(frameOf(drawnScene)))
     })
   })
 
@@ -165,27 +146,26 @@ const drawShown = <S, A, R, E>(
  */
 const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, starts: Starts<S, A>) =>
   Effect.gen(function*() {
-    const rate = spread(ctx)
+    const rate = rateOf(ctx)
     if (Option.isNone(rate)) return
     const drawings = new Map<Seen<A>, Drawing>()
     const drawingOf = (s: Seen<A>) =>
       Effect.gen(function*() {
         const known = drawings.get(s) ?? (yield* drawShown(ctx, starts, s.preview))
         drawings.set(s, known)
-        return Result.getOrElse(known, () => Option.none<ReadonlyMap<string, Drawn>>())
+        return Result.getOrElse(known, () => Option.none<Frame>())
       })
     for (const [a, b] of settledPairs(run.seen)) {
       const [from, to] = [yield* drawingOf(a), yield* drawingOf(b)]
       if (Option.isNone(from) || Option.isNone(to)) continue
       const d = hyp(a.sample.at, b.sample.at)
-      const most = mostChanged(from.value, to.value, ctx.zoom, ctx.diag)
-      const allowed = 2 * rate.value * d + 0.5
+      const most = outrun(ctx, from.value, to.value, rate.value, d)
       yield* check(
-        most.change <= allowed,
+        most.change <= most.allowed,
         `the state shown jumped: mark ${most.id} moved ${most.change.toFixed(2)} px as the pointer moved ${
           d.toFixed(2)
         } px`,
-        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId })
+        () => ({ allowed: most.allowed, at: b.sample.at, matchId: b.preview.matchId })
       )
       ctx.tally.checked += 1
     }

@@ -14,6 +14,19 @@
  * moves and its release, nothing of the finger, and no pinch. The camera still frames the drawing as drawn (its point
  * the drawing's middle, at zoom 1: no pinch zoomed or moved it), the drop lands (version 1, the card in Done), and the
  * region says "Write the docs dropped.".
+ *
+ * Once the mouse lets go, a finger is the board's again: the mouse presses and lets go on p, then a finger taps q. The
+ * board hears the mouse's move, press and release, then the finger's press and release, sent at its release, and its
+ * leaving the screen as its cancel; the tap selects Parse the grammar.
+ *
+ * Nor is a finger already down a pinch's with a mouse: a finger rests on q, its press held till it is known, and the
+ * mouse drags the docs 20 px down in 4 moves, their own place, and lets go; then the finger lifts. The board hears the
+ * mouse's move, press, 4 moves and release, then the finger's tap, which selects Parse the grammar.
+ *
+ * Shown failing on the mount before, and on mutants planted in `gestures.ts` for the check (not kept): a finger that
+ * lands on a mouse's press not ignored, the drag's case (the board hears its press, moves and tap); a mouse's events
+ * taken for a pinch's, as before, the resting finger's (the mouse's press joins it, and its moves pinch); a mouse's
+ * press never let go, the tap after it, ignored.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -84,5 +97,33 @@ describe("a pinch is two fingers: a finger that lands on a mouse's press is igno
       expect([s.version, Option.getOrUndefined(docs)?.column]).toEqual([1, "done"])
       expect(t.said()).toBe("Write the docs dropped.")
       expect(Array.filter(yield* recorded.events, (e) => e._tag === "Edited").length).toBe(1)
+    })))
+
+  it.effect("a finger already down makes no pinch with the mouse's press, which goes at once", () =>
+    run(Effect.gen(function*() {
+      const { t, given } = yield* recordedView
+      yield* t.touchDown(q)
+      yield* t.drag(p, { x: p.x, y: p.y + 20 }, 4)
+      yield* t.touchUp(q)
+      expect(given).toEqual([
+        "Move 1",
+        "Down 1",
+        ...Array.replicate("Move 1", 4),
+        "Up 1",
+        "Down 2",
+        "Up 2",
+        "Cancel 2"
+      ])
+      expect((yield* SubscriptionRef.get(t.board.state)).selection).toEqual(["cards/#1"])
+    })))
+
+  it.effect("once the mouse lets go, a finger's tap is the board's again", () =>
+    run(Effect.gen(function*() {
+      const { t, given } = yield* recordedView
+      yield* t.press(p)
+      yield* t.touchDown(q)
+      yield* t.touchUp(q)
+      expect(given).toEqual(["Move 1", "Down 1", "Up 1", "Down 2", "Up 2", "Cancel 2"])
+      expect((yield* SubscriptionRef.get(t.board.state)).selection).toEqual(["cards/#1"])
     })))
 })

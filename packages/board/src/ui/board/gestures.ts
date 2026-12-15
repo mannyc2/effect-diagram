@@ -12,7 +12,9 @@
  * the touch's release, or at a move the page can't take (the touch landed under `touch-action: none`, as the view draws
  * a part that moves), as it was heard, at its own point and time; where the page takes the touch (its
  * `pointercancel`) or a second finger lands first, nothing of the touch is sent. A mouse's or a pen's press goes at
- * once. The view maps each to its message (`Mount.map`).
+ * once. A pinch is two fingers: a mouse or a pen is never a pinch's, and a finger that lands while a mouse or a pen
+ * holds a press is ignored, nothing of it sent, so the press or its drag carries on (spec 04 §3.3). The view maps each
+ * to its message (`Mount.map`).
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -207,8 +209,12 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
   }
   const two = pinchOf(at, send, node, behavior, joined)
   const active = new Set<number>()
+  // The presses a mouse or a pen holds: a finger that lands meanwhile is spent, no pinch's.
+  const steady = new Set<number>()
   const down = (e: PointerEvent) => {
     if (e.button !== 0 || owned(e)) return
+    if (e.pointerType === "touch" && steady.size > 0) return void spent.add(e.pointerId)
+    if (e.pointerType !== "touch") steady.add(e.pointerId)
     try {
       node.setPointerCapture?.(e.pointerId)
     } catch {
@@ -233,6 +239,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
   // pointercancel ends a press that has ended already; one lost while it is pressed cancels it. A touch held till its
   // release is a tap, its press sent then; one the page takes, or loses, goes unsent.
   const end = (e: PointerEvent) => {
+    steady.delete(e.pointerId)
     const ended = !active.delete(e.pointerId)
     if (ended && (owned(e) || e.type === "lostpointercapture")) return
     if (two.take(e) || spent.has(e.pointerId)) return
@@ -286,8 +293,9 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
 }
 
 /**
- * The camera's gestures: the wheels the board takes (`takes`, by `behavior` now); a second finger ends the first's
- * press (`joined`, given the first's pointer and the second's press); 3rd+ ignored.
+ * The camera's gestures: the wheels the board takes (`takes`, by `behavior` now); two fingers' pinch, a second finger
+ * ending the first's press (`joined`, given the first's pointer and the second's press), a third and on ignored. A
+ * mouse or a pen is never a pinch's: their events are not its.
  */
 const pinchOf = (
   at: (cx: number, cy: number) => Scene.Point,
@@ -313,8 +321,9 @@ const pinchOf = (
     pinch = spread()?.d ?? 0
     return true
   }
-  /** Whether a pinch takes the pointer's event. */
+  /** Whether a pinch takes the pointer's event: a finger's only. */
   const take = (e: PointerEvent): boolean => {
+    if (e.pointerType !== "touch") return false
     const was = pinch !== undefined
     if (isEnd(e.type)) {
       if (points.delete(e.pointerId) && points.size < 2) pinch = undefined

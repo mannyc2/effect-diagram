@@ -5,9 +5,9 @@
  * different kinds or counts are brought to one outline first, every corner of each kept and their windings matched;
  * an outline with fewer contours grows the missing ones from a point. A text is mixed as its drawn box (its edges,
  * line widths and size) when its words and face are the same; where they differ, each is drawn, laid in the box the
- * two mix to, their opacities crossing: the one drawn most keeps the id, each other is a copy, `id~1` and on. A blend
- * of a scene that draws copies takes each in with its text, and the newest state's words go on in a copy drawn, so a
- * fade begun over a fade draws as many texts as the one before it, not one more. Transforms blend in polar form
+ * two mix to, their opacities crossing: the one drawn most keeps the id, each other is a copy under a name no mark
+ * has, `id~1` and on. A blend of a scene that draws copies draws each as a text of its own, fading where it was, so
+ * every text's opacity is continuous, a fade begun over a fade included. Transforms blend in polar form
  * (`R(θ)·S`, turns unwrapped about an anchor's), so a half turn stays a turn instead of collapsing; a group is drawn
  * once, its transform and opacity mixed across the states that draw it, so what it places moves as a mark does;
  * colours written out blend in premultiplied OKLab. A contrast guard can keep a text legible against the fill under

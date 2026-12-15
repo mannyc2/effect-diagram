@@ -7,10 +7,12 @@
  * 2). A law holds, having checked something, on every target it reaches, and says it checked nothing on any other. A
  * law that finds a bug in the engine is `it.fails` on the targets showing it, naming the bug and its milestone; when
  * the fix lands its entry goes, and the law runs on every target. Then a drop that lands on nothing, planted at the
- * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md), each
- * rejected by the laws aimed at it, which the real kernel passes; and a solver planted through `VarySolver` that moves
- * a vary's first number alone, which the arm shows and the slider, with one number, cannot. Seed 1, as the gate runs
- * (T1).
+ * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md's
+ * table) and its `matched` seam's, each rejected by the laws aimed at it, which the real kernel passes; a solver
+ * planted through `VarySolver` that moves a vary's first number alone, which the arm shows and the slider, with one
+ * number, cannot; one that answers a vary's numbers in a new array (FRESH_NUMBERS), on which `order` fails rather than
+ * hangs; and `follow` on m2-diagnose's PAST_REACH slider, pressed at 250, at rest past the track's end. Seed 1, as the
+ * gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -25,7 +27,7 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { levenbergMarquardt } from "../../../drag/src/internal/drag/services.ts"
-import { continuous, slider, stops } from "../drag/slider.ts"
+import { continuous, sceneAt, slider, stops } from "../drag/slider.ts"
 import { arm, armCases } from "../feel/arm.ts"
 import { blended, cases, swingCases, swinging, unguessed } from "../feel/stops.ts"
 
@@ -83,7 +85,18 @@ interface Known {
   readonly bug: string
 }
 
-const KNOWN: ReadonlyArray<Known> = []
+/**
+ * PAST_REACH (m2-diagnose's, `../drag/diagnosed.test.ts`): past a vary's reach the preview draws the held part under
+ * the pointer, where drag-semantics §7 puts it at the nearest point the constraints allow, as the state shown's render
+ * draws it. `follow` rests at each end of its walk, 40 screen px past the anchors, and reads it there.
+ */
+const PAST_REACH = "pressed 2.18 px left of the knob's centre at 50 (case 0), at zoom 0.5 the pointer finds the " +
+  "values 42 and 58 (the vary nudged a step each way) at 19.91 and 27.91 px on the screen, and follow's walk rests " +
+  "40 px past the first, at -20.09 (-40.18 in the scene): the solve stops at the track's start, value 0, whose " +
+  "render centres the knob at 0, and the preview draws the knob under the pointer, centred at -38.00, 19.00 screen " +
+  "px off (view.ts placedOf; m2-drag's round 6 item 2, M2)"
+
+const KNOWN: ReadonlyArray<Known> = [{ law: "follow", on: ["continuous"], bug: PAST_REACH }]
 
 const SOLVERS: ReadonlyArray<readonly [string, Layer.Layer<Drag.VarySolver>]> = [
   ["Levenberg-Marquardt", Drag.layerLevenbergMarquardt],
@@ -159,6 +172,25 @@ const MUTANTS: ReadonlyArray<Mutant> = [
       ["still", "continuous", "the match changed with the pointer at rest"],
       ["jitter", "continuous", "tremor changed the match"]
     ]
+  },
+  /**
+   * The engine before COALESCED (drag-semantics §8): a move matched at its own point alone, what a host coalesced into
+   * it feeding the velocity only. Pressed at 50 (case 0) at zoom 0.5, the stops' anchors lie 50 screen px apart on one
+   * line; walking from the start's toward the others 3 px a sample, the pointer gives value=150 the match at its first
+   * point more than 29 px along, where 150's anchor is 8 px nearer than the start's, the sample before holding the
+   * start. The path sent again with the pointer back at that sample as the next frame's own, the point the match
+   * changed at coalesced into it: at 120 Hz value=150 shows there and holds back a step, the start taking it back only
+   * under 21 px along, and at 60 Hz, each coalesced point matched, it shows too. Matched at the frame's own point
+   * alone, 150's anchor is never 8 px nearer, and value=150 never shows.
+   */
+  {
+    name: "a move matched at its own point alone",
+    change: { matched: (s) => [{ at: s.at, t: s.t }] },
+    rejects: [[
+      "rateInvariance",
+      "stops",
+      "a path crossing into value=150 at a coalesced point alone, and back, matches differently at 120 Hz and at 60 Hz"
+    ]]
   }
 ]
 
@@ -245,4 +277,55 @@ describe("a solver that moves a vary's first number alone", () => {
         /^betweenExactAtVertices fails on case 0, part knob, zoom [\d.]+, seed 1: at a listed state's anchor, mark links is [\d.]+ px off its render$/
       )
     }).pipe(Effect.provide(firstAlone)))
+})
+
+/** Levenberg-Marquardt's numbers in a new array each time, as a solver written with `Array.map` answers them. */
+const copied = Layer.succeed(
+  Drag.VarySolver,
+  Drag.VarySolver.of({ solve: (p) => [...levenbergMarquardt.solve(p)] })
+)
+
+describe("a solver that answers a vary's numbers in a new array each time (m2-diagnose's FRESH_NUMBERS)", () => {
+  /**
+   * The engine reads a solve's numbers as new by reference, so with this solver the slider's continuous drag asks for a
+   * render at every sample, at rest too (`../drag/diagnosed.test.ts`). `order` holds the renders from the press till
+   * the pointer is at an anchor, then lets one through there and sends a sample there, till none waits: here one always
+   * waits, a new one asked each time. Pressed at 50 (case 0) at zoom 0.5, the vary's listed states are its value
+   * nudged 8 each way, anchors 4 screen px from the press; a step there matches the vary and asks a render, held. The
+   * first arrival that holds them meets it, and `order` fails once `2 · admitMs` of samples at the anchor, 29 at
+   * 120 Hz, have each asked another, rather than hang till the test's time runs out.
+   */
+  it.effect(
+    "order fails on the slider's vary at its first held arrival, a render asked each time one lands, not hanging",
+    () =>
+      Effect.map(TARGETS.continuous(DragTesting.feel, ["order"]), ([result]) => {
+        expect(result?.message).toBe(
+          "order fails on case 0, part knob, zoom 0.5, seed 1: the pointer resting at the stop, the drag asked for " +
+            "another render each time one landed there, 29 times in a row"
+        )
+      }).pipe(Effect.provide(copied)),
+    30_000
+  )
+})
+
+describe("follow on m2-diagnose's PAST_REACH slider", () => {
+  const pressed = [{ state: { value: 250 }, scene: sceneAt(250) }]
+  /**
+   * The slider's continuous drag pressed at 250, 2.18 px left of the knob's centre (the suite's grip for case 0): at
+   * zoom 0.5 the pointer finds the values 242 and 258 at 119.91 and 127.91 px on the screen, and `follow`'s walk rests
+   * 40 px past the last, at 167.91 (335.82 in the scene). The solve stops at the track's end, value 300, whose render
+   * centres the knob at 300; the preview draws the knob under the pointer less the grip's offset, centred at 338.00:
+   * 38 scene px, 19.00 screen px off. Once the engine draws it at 300 (m2-drag's round 6 item 2), `follow` holds here.
+   */
+  it.effect("at rest past the track's end, the knob drawn 19.00 px off the value shown's render (PAST_REACH)", () =>
+    Effect.map(
+      DragTesting.feel(slider({ spec: (state) => continuous(state) }), pressed, { laws: ["follow"] }),
+      ([result]) => {
+        expect(result?.message).toBe(
+          "follow fails on case 0, part knob, zoom 0.5, seed 1: at rest past the anchors, mark knob is 19.00 px from " +
+            "where the state shown draws it"
+        )
+        expect(result?.counterexample).toMatchObject({ found: { pointer: { x: expect.closeTo(167.91, 2) } } })
+      }
+    ))
 })

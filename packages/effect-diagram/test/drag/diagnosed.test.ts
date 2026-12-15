@@ -30,15 +30,17 @@
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
  *   alpha is written to four places.
- * - PAST_REACH (no law saw it): a vary's held part past the vary's reach, as the slider's knob past the track's end
- *   and the arm's knob past where its hand reaches (`../feel/arm.ts`). The preview drew it under the pointer whatever
- *   the numbers, off the state it shows, where drag-semantics §7 puts it at the nearest point the constraints allow:
- *   a drop landed on that state and the part jumped back. Fixed by m2-drag: the part is drawn where the numbers shown
- *   put it (the arm's knob at its hand, (578.95, 300)), going there as far as the pointer pays, as a landed target
- *   glides, so a solve that moves it far does not jump it; the scene a landing fades in over follows it there.
- * - FRESH_NUMBERS (law 6, `order`, which hung on it): a `VarySolver` that answers the numbers a vary has in a new
- *   array, as one written with `Array.map` does, asked for a render at every sample, at rest too. Fixed by m2-drag: a
- *   solve's numbers are new where they put the grabbed point a ten-thousandth of a px from the vary's (`sameNumbers`).
+ * - PAST_REACH (law 4, `follow`, at rest past the anchors since m2-feel-laws' second round; found when no law saw it):
+ *   a vary's held part past the vary's reach, as the slider's knob past the track's end and the arm's knob past where
+ *   its hand reaches (`../feel/arm.ts`). The preview drew it under the pointer whatever the numbers, off the state it
+ *   shows, where drag-semantics §7 puts it at the nearest point the constraints allow: a drop landed on that state and
+ *   the part jumped back. Fixed by m2-drag: the part is drawn where the numbers shown put it (the arm's knob at its
+ *   hand, (578.95, 300)), going there as far as the pointer pays, as a landed target glides, so a solve that moves it
+ *   far does not jump it; the scene a landing fades in over follows it there.
+ * - FRESH_NUMBERS (law 6, `order`, which hung on it, and fails on it since its landings at a stop are bounded): a
+ *   `VarySolver` that answers the numbers a vary has in a new array, as one written with `Array.map` does, asked for a
+ *   render at every sample, at rest too. Fixed by m2-drag: a solve's numbers are new where they put the grabbed point a
+ *   ten-thousandth of a px from the vary's (`sameNumbers`).
  * - EDGE_STUCK (law 4, `follow`; Parcel's BOX_FOLLOW): a vary whose guess holds its numbers within its constraints, as
  *   Parcel's holds each in the kit's range (`Posing.ts` `varied`), solved to their edge. The solvers read each
  *   number's slope a step on from the numbers (services.ts `jacobian`, COBYLA's simplex), past the edge, where the
@@ -46,12 +48,25 @@
  *   box squashed to its 1.3 stayed so, its front 16.19 px from the pointer where 1.16 draws it 0.84 px off; drawn
  *   under the pointer, before PAST_REACH, the front hid it. Fixed by m2-drag: a slope is read a step back where the
  *   step on leaves the constraints (services.ts `inward`).
+ * - LANE_ZONE (no law sees it): a drop zone over a part drawn as a label on a body, as a Kanban column's heading on
+ *   its lane. The zone is read off the part's main mark, the heading, so a card let go over the lane below it misses
+ *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found
+ *   making the catalog's `into` a drop zone (`../catalog/zones.test.ts`, which keeps a state for every container).
+ *   m2-drag's.
+ * - NESTED_HOLDS (no law sees it): two drop zones, one inside the other, as a sequence's block inside a block. Inside
+ *   both, each zone's gap is 0, so the one shown keeps winning within the stickiness, and the outer, shown first on the
+ *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. m2-drag's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
+import * as Testing from "effect-diagram/testing"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import { type Model_ as SequenceModel, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -564,9 +579,9 @@ describe("FRESH_NUMBERS: a solve that finds the numbers a vary has asks for no r
    * and asks for no render). The same numbers in a new array asked for one at every sample, ten of ten: match.ts
    * evalVary read a solve's numbers as new by reference (`q !== v.params`), where view.ts reads a render's by
    * `sameNumbers`, to a ten-thousandth of a px. A `VarySolver` is swappable (PAT-20), and nothing asks it to answer the
-   * array it was given. Law 6 (`order`) hung on it rather than failing: at a stop it lets a held render land and moves
-   * to the same point again while one is held, and each move asked for another. Read by `sameNumbers` too, neither
-   * asks for one.
+   * array it was given. Law 6 (`order`) fails on it: at a stop it lets a held render land and moves to the same point
+   * again while one is held, and each move asked for another, `settleFrames` times in a row (before its landings
+   * there were bounded, it hung). Read by `sameNumbers` too, neither asks for one.
    */
   it.effect(
     "ten samples at rest ask for no render, the solver's numbers the vary's in the array it was given or in a new one (match.ts evalVary; m2-drag, M2)",
@@ -618,5 +633,130 @@ describe("EDGE_STUCK: a vary solved to its constraints' edge follows the pointer
         const cobyla = yield* walked(Drag.layerCobyla)
         expect({ lm, cobyla }).toEqual({ lm: { value: 250, knob: 245 }, cobyla: { value: 250, knob: 245 } })
       })
+  )
+})
+
+/** What a drag along `path` of `part` shows at each point, each landed, and what a drop at its end lands on. */
+const shownAlong = <M>(
+  target: Diagram.DragTarget<M>,
+  state: M,
+  scene: Scene.Scene,
+  part: string,
+  spec: Drag.Spec<M, Diagram.Choice>,
+  path: ReadonlyArray<Scene.Point>
+) =>
+  Effect.scoped(Effect.gen(function*() {
+    const [from, ...rest] = path
+    const pointer = Drag.sample(from ?? { x: 0, y: 0 }, 0, 0)
+    const s = yield* Drag.start(target, { state, scene, part, pointer, spec })
+    const shown: Array<string> = []
+    for (const [k, at] of rest.entries()) {
+      yield* s.move(Drag.sample(at, k + 1, 16 * (k + 1)))
+      yield* s.awaitSettled
+      shown.push((yield* s.latest).matchId)
+    }
+    return [shown, Option.getOrElse(Option.map(yield* s.drop, (c) => c.key), () => "none")]
+  }))
+
+/** The `n + 1` points of `n` even steps from `from` to `to`. */
+const stepsTo = (from: Scene.Point, to: Scene.Point, n: number): ReadonlyArray<Scene.Point> =>
+  Array.makeBy(n + 1, (k) => ({ x: from.x + ((to.x - from.x) * k) / n, y: from.y + ((to.y - from.y) * k) / n }))
+
+/** A choice `Diagram.moves` offers the part `id` of `collection`, by its key. */
+const moveOf = <M>(
+  type: Diagram.Diagram<M, unknown>,
+  state: M,
+  scene: Scene.Scene,
+  [collection, id]: readonly [string, string],
+  key: string
+) => Option.getOrThrow(Array.findFirst(Diagram.moves(type, state, scene, { collection, id }), (c) => c.key === key))
+
+const STAY: Diagram.Choice = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }
+
+describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its body too", () => {
+  /** The page's Kanban, as `../catalog/zones.test.ts` drags it. */
+  const release = {
+    columns: [{ id: "todo", name: "Backlog" }, { id: "doing", name: "In progress" }, { id: "done", name: "Done" }],
+    cards: [
+      { id: "share", name: "Share link", column: "todo" },
+      { id: "export", name: "Export PNG", column: "todo" },
+      { id: "dark", name: "Dark mode", column: "doing" },
+      { id: "keys", name: "Keyboard drag", column: "doing" },
+      { id: "import", name: "Mermaid import", column: "done" }
+    ]
+  } as KanbanModel
+  /**
+   * Drawn at width 640, Done's lane runs from (436, 28) to (636, 160), its heading from (452, 39.3) to (480, 56.1).
+   * Share link is pressed at (77, 94), inside its words (its main mark), so the pointer is the held point. Its drag:
+   * the start, guessed there, and a zone over Done, in the start's drawing, that moves the card into Done; the nearer
+   * wins. Carried to (536, 94) in six steps of 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, so the start
+   * shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there lands it. The
+   * zone is read off the column's main mark (press.ts and land.ts: `boxOf(mainMark(scene, zone))`), and a Kanban
+   * column's main mark is its heading, the mark named as the part; its lane, `columns/done/lane`, is not, so the zone
+   * holds the pointer over "Done" alone, and the card is put back. Naming the lane as the column would move each column
+   * ahead of every card in the keys' walk, which reads the parts in the order their main marks are drawn, lanes first.
+   */
+  it.effect.fails(
+    "a zone over Done takes the card let go anywhere over Done's lane, not over its heading alone (press.ts, land.ts; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const { scene } = yield* Diagram.drawTotal(Kanban, release, { width: 640 })
+        const into = moveOf(Kanban, release, scene, ["cards", "share"], "into:column:columns/done")
+        const spec = Drag.closest([
+          Drag.fixed<KanbanModel, Diagram.Choice>(STAY, { guess: { x: 77, y: 94 } }),
+          Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", into, { in: "start" })
+        ])
+        const path = stepsTo({ x: 77, y: 94 }, { x: 536, y: 94 }, 6)
+        expect(yield* shownAlong(Diagram.dragTarget(Kanban), release, scene, "cards/share", spec, path)).toEqual([
+          ["", "", "", "", into.key, into.key],
+          into.key
+        ])
+      }).pipe(Effect.provide(Testing.fixedText()))
+  )
+})
+
+describe("NESTED_HOLDS: of two drop zones that hold the pointer, one inside the other, the smaller takes it", () => {
+  /** Hello in no block, then outer holding Pay, inner (holding Check), the else and Done. */
+  const nested: SequenceModel = {
+    participants: [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
+    steps: [
+      { type: "message", id: "hello", from: "web", to: "api", text: "Hello" },
+      { type: "alt", id: "outer", label: "card" },
+      { type: "message", from: "web", to: "api", text: "Pay", in: "outer" },
+      { type: "alt", id: "inner", label: "3ds", in: "outer" },
+      { type: "message", from: "api", to: "bank", text: "Check", in: "inner" },
+      { type: "else", id: "otherwise", label: "invoice", in: "outer" },
+      { type: "message", from: "api", to: "web", text: "Done", in: "outer" }
+    ]
+  }
+  /**
+   * outer's frame runs from (38.5, 135) to (278, 404), inner's from (139.5, 220) to (268, 305). Hello is pressed at its
+   * arrow's middle, (113.95, 121), above both. Its drag: the start, guessed there, and a zone over each frame, in the
+   * start's drawing, that moves it into that block. Carried to (200, 300) in six steps of (14.34, 29.83): the first
+   * three are inside outer's frame alone (y under 220), so outer's zone shows; the last three are inside inner's too,
+   * the smaller, which `pick` takes where the two tie ("ties to the smaller zone"), and a drop there lands Hello in
+   * inner. But a zone's gap is 0 anywhere inside it, so outer's, shown, is within the stickiness of inner's (0 of 8
+   * px), and `pick` keeps it (match.ts: `w.gap - gap < stickiness`): the drag shows outer to the end and the drop lands
+   * Hello in outer. A zone inside the one shown that holds the pointer is nearer by every measure but the gap.
+   */
+  it.effect.fails(
+    "carried through outer's frame into inner's, the drag shows inner and lands there (match.ts pick; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const target = Diagram.dragTarget(Sequence)
+        const { scene } = yield* Diagram.drawTotal(Sequence, nested)
+        const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
+        const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
+        const spec = Drag.closest([
+          Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: { x: 113.95, y: 121 } }),
+          Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/outer", outer, { in: "start" }),
+          Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/inner", inner, { in: "start" })
+        ])
+        const path = stepsTo({ x: 113.95, y: 121 }, { x: 200, y: 300 }, 6)
+        expect(yield* shownAlong(target, nested, scene, "steps/hello", spec, path)).toEqual([
+          [outer.key, outer.key, outer.key, inner.key, inner.key, inner.key],
+          inner.key
+        ])
+      }).pipe(Effect.provide(Testing.fixedText()))
   )
 })

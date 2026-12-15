@@ -49,6 +49,11 @@ export interface Kernel {
   readonly backLandsNothing: boolean
   /** A vary keeps the grabbed point under the pointer (not the knob's middle). */
   readonly keepsGrip: boolean
+  /**
+   * A vary's knob is drawn under the pointer wherever it goes, past the rail's ends too, not where its value puts it
+   * (PAST_REACH; drag-semantics §7: past a vary's reach, at the nearest point its constraints allow).
+   */
+  readonly floatsVary: boolean
   /** A between's weights over its anchors at `q` units along the rail, the pointer `distances` (screen px) away. */
   readonly weights: (
     q: number,
@@ -57,6 +62,11 @@ export interface Kernel {
   ) => ReadonlyArray<number>
   /** The velocity in screen px per ms. */
   readonly velocity: (passed: ReadonlyArray<Passed>, now: number) => Scene.Point
+  /**
+   * A move is matched at each point a host coalesced into it, in turn, then at its own, each paying its own admission
+   * (drag-semantics §8); else at its own alone, the coalesced points feeding the velocity only.
+   */
+  readonly matchesCoalesced: boolean
   /** A switch zeroes the velocity. */
   readonly resetsVelocity: boolean
   /** A switch's preview leaves the held part out. */
@@ -109,8 +119,10 @@ export const correct: Kernel = {
   drop: "latest",
   backLandsNothing: true,
   keepsGrip: true,
+  floatsVary: false,
   weights: (q, anchors) => linear(q, anchors),
   velocity: fitted(2),
+  matchesCoalesced: true,
   resetsVelocity: false,
   losesHeld: false,
   chainKeepsFirst: false,
@@ -187,6 +199,7 @@ export const variants: ReadonlyArray<Variant> = [
   variant("a drop lands on the first choice, not the latest", ["reach"], { drop: "first" }),
   variant("a drop lands on the pointer's own place, unchecked", ["reach"], { drop: "raw" }),
   variant("a vary puts the knob's middle under the pointer, not the grabbed point", ["follow"], { keepsGrip: false }),
+  variant("a vary's knob drawn under the pointer past the rail's ends", ["follow"], { floatsVary: true }),
   variant("a between that jumps: its weights in quarters", ["blend"], { weights: stepped }),
   variant("a between never exact at an anchor: softmax weights", ["betweenExactAtVertices"], { weights: softmax }),
   variant("a between with every anchor weighted past the rail's ends", ["betweenFarField"], {
@@ -194,6 +207,9 @@ export const variants: ReadonlyArray<Variant> = [
   }),
   variant("feel in the scene's px, not screen px", ["zoomInvariance", "small"], { screenPx: false }),
   variant("a velocity from the last two samples: it depends on the rate", ["rateInvariance"], { velocity: lastTwo }),
+  variant("a move matched at its own point alone, what it coalesced feeding the velocity only", ["rateInvariance"], {
+    matchesCoalesced: false
+  }),
   variant("a switch zeroes the velocity", ["handoff"], { resetsVelocity: true }),
   variant("a switch's preview loses the held part", ["handoff"], { losesHeld: true }),
   variant("a chain that never pops and drops on its first switch", ["chainRoundTrip"], { chainKeepsFirst: true }),

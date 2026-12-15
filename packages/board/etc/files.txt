@@ -90,6 +90,8 @@ dist/ui/board/plugins/snapGuides.d.ts
 dist/ui/board/plugins/snapGuides.js
 dist/ui/board/plugins/zoomHud.d.ts
 dist/ui/board/plugins/zoomHud.js
+dist/ui/board/pressed.d.ts
+dist/ui/board/pressed.js
 dist/ui/board/seen.d.ts
 dist/ui/board/seen.js
 dist/ui/board/update.d.ts

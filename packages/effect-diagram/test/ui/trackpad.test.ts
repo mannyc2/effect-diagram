@@ -5,7 +5,10 @@
  * gesture mount. Chrome encodes a pinch's scale `s` as deltas summing to `-100 ln s`, so the board zooms by
  * `exp(-deltaY / 100)` for each, and by 1.5 (to 1e-7) in all, the deltas summing to -40.5465 px: the fingers' own
  * spread. A mouse's notch with Control held, 100 px up, zooms by the cap: a plain notch's `2 ^ (100 / 500)`, not e.
- * The board is given no `wheelBehavior`, so Control with the wheel is its own (spec 04 §3).
+ * Command with the wheel zooms at a plain wheel's rate, `2 ^ (-deltaY / 500)`, whatever its deltas: a Mac's two-finger
+ * scroll with Command held sends a few px a wheel, and with its momentum would zoom to the most at a pinch's. The view
+ * gives Command to the board apart from Control (`meta`, not `ctrl`). The board is given no `wheelBehavior`, so
+ * Control or Command with the wheel is its own (spec 04 §3).
  *
  * Worked by hand as in `./wheel.test.ts`. happy-dom lays nothing out, so a point of the page is the view's own: both
  * are made at (336, 98), the drawing point Chrome's pinch was made at. The board's camera centres the scene on screen,
@@ -14,8 +17,8 @@
  * `(x', y') = s - (a - m) / z'`. From home, `s` is `a`.
  *
  * Each check is also run on a planted mutant, which it must reject, made by rewriting what the view gives the board:
- * the pinch's wheels without Control, which zoom at a plain wheel's 500 px per doubling, 1.058 in all; and the notch as
- * a pinch of e at its point, an uncapped exp's zoom.
+ * the pinch's wheels without Control, which zoom at a plain wheel's 500 px per doubling, 1.058 in all; the notch as a
+ * pinch of e at its point, an uncapped exp's zoom; and Command's wheels given to the board as Control's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -87,6 +90,19 @@ const notches = <M>(t: TestBoard.TestBoard<M>) =>
     expect(near([c.x, c.y, c.zoom])).toEqual(near([a.x - (a.x - m.x) / z, a.y - (a.y - m.y) / z, z]))
   })
 
+/**
+ * Command with the wheel, 60 wheels of 5 px up at a: each at a plain wheel's rate, `2 ^ (5 / 500)`, so all by
+ * `2 ^ (300 / 500)` = 1.516 about a, the camera at `a - (a - m) / 2 ^ 0.6`. At a pinch's rate each would zoom by
+ * `exp(5 / 100)`, all by e³ = 20.1, held at the most zoom, 4.
+ */
+const scrolls = <M>(t: TestBoard.TestBoard<M>) =>
+  Effect.gen(function*() {
+    for (let i = 0; i < 60; i++) yield* t.wheel(a, -5, "Command")
+    const { camera: c, m } = yield* cameraOf(t)
+    const z = 2 ** 0.6
+    expect(near([c.x, c.y, c.zoom])).toEqual(near([a.x - (a.x - m.x) / z, a.y - (a.y - m.y) / z, z]))
+  })
+
 /** A check that must fail: on a planted mutant, its assertions. */
 const rejects = <A, E, R>(check: Effect.Effect<A, E, R>) =>
   Effect.map(Effect.exit(check), (exit) => expect(Exit.isFailure(exit)).toBe(true))
@@ -106,5 +122,14 @@ describe("A trackpad's pinch over the board: Control with the wheel as Chrome se
       yield* rejects(
         notches(yield* mounted((i) => i._tag === "Wheel" ? [{ _tag: "Pinch", at: i.at, scale: Math.E }] : [i]))
       )
+    })))
+
+  it.effect("Command with the wheel zooms the board at a plain wheel's rate: 60 wheels of 5 px by 2 ^ 0.6, not e³", () =>
+    run(Effect.gen(function*() {
+      yield* scrolls(yield* mounted())
+      // Mutant: Command's wheels given to the board as Control's, at a pinch's rate.
+      const asControl: Rewrite = (i) =>
+        i._tag === "Wheel" ? [{ _tag: "Wheel", at: i.at, deltaX: i.deltaX, deltaY: i.deltaY, ctrl: true }] : [i]
+      yield* rejects(scrolls(yield* mounted(asControl)))
     })))
 })

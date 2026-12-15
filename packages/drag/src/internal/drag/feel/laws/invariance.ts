@@ -12,7 +12,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import { check, HZ120, land, move, moveAt, type Run, type Seen, settle, settledPreview, walk } from "../drive.ts"
+import { check, fail, HZ120, land, move, moveAt, type Run, type Seen, settle, settledPreview, walk } from "../drive.ts"
 import { startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, atZoom, idsOf, pairsOf, pressAt, ready, session } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
@@ -233,7 +233,10 @@ const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
   return out.length % 2 === 0 ? out : [press, ...out]
 }
 
-/** The path at 120 Hz, or at 60 Hz with every other point coalesced into the sample after it: matches and velocity. */
+/**
+ * The path at 120 Hz, or at 60 Hz with every other point coalesced into the sample after it: matches and velocity, and
+ * the match each preview showed, the first at the press.
+ */
 const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, sixty: boolean) =>
   session(ctx, { opened: true }, (run) =>
     Effect.gen(function*() {
@@ -247,14 +250,34 @@ const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, si
         const t = run.sample.t + HZ120
         yield* moveAt(run, p, t + HZ120, [{ at: merged, t }])
       }
-      return { ids: idsOf(run.seen.slice(from)), velocity: run.last.velocity }
+      const seen = run.seen.slice(from)
+      return { ids: idsOf(seen), matches: Array.map(seen, (s) => s.preview.matchId), velocity: run.last.velocity }
     }))
+
+/**
+ * The path cut where its 120 Hz samples first change the match at a step under `stickinessPx`, `matches` theirs from
+ * the press on, and sent back a step: up to the point before the change, the point it changed at, and back at the point
+ * before. At 60 Hz the point it changed at is coalesced into the frame that ends back a step (the point before
+ * repeated where it would be coalesced itself), so that frame shows the state its coalesced point alone crossed into,
+ * held there by the stickiness (`small`), as the 120 Hz samples show it. None where no step changes the match so.
+ */
+const backOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, matches: ReadonlyArray<string>) => {
+  const points = [pressAt(ctx), ...path]
+  for (let k = 0; k < path.length; k++) {
+    const [back, at, to] = [points[k], points[k + 1], matches[k + 1]]
+    if (back === undefined || at === undefined || to === undefined || to === matches[k]) continue
+    if (hyp(back, at) >= ctx.feel.stickinessPx) continue
+    return Option.some({ to, path: [...path.slice(0, k), ...(k % 2 === 0 ? [] : [back]), at, back] })
+  }
+  return Option.none()
+}
 
 const speed = (v: Point): number => Math.hypot(v.x, v.y)
 
 /**
  * `rateInvariance`: one path sent at 120 Hz and at 60 Hz with every other point coalesced gives the same deduplicated
- * matches and a release velocity within 5%.
+ * matches and a release velocity within 5%; and sent back a step where its match first changes (`backOf`), so a
+ * coalesced point alone crosses into a state, the same deduplicated matches.
  */
 export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
@@ -275,6 +298,16 @@ export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       })
     )
     ctx.tally.checked += 1
+    const back = backOf(ctx, path, fast.matches)
+    if (Option.isNone(back)) return
+    const [there, coalesced] = [yield* atRate(ctx, back.value.path, false), yield* atRate(ctx, back.value.path, true)]
+    const to = back.value.to === "" ? "the start" : back.value.to
+    yield* check(
+      sameIds(there.ids, coalesced.ids),
+      `a path crossing into ${to} at a coalesced point alone, and back, matches differently at 120 Hz and at 60 Hz`,
+      () => ({ at120: there.ids, at60: coalesced.ids })
+    )
+    ctx.tally.checked += 1
   })
 
 // ── order ─────────────────────────────────────────────────────────────────────
@@ -293,6 +326,29 @@ const howOf = (landing: Landing): string =>
   landing._tag === "AsAsked" ? "landing as asked" : `held till the stop and let through ${landing.name}`
 
 /**
+ * Lets the renders held till the stop `at` through there one at a time, as `pick` says, a sample at the stop after
+ * each, till none waits. With the pointer at rest a sample asks for no render (drag-semantics §7), so a drag that asks
+ * for another each time one lands, `settleFrames` times in a row, never runs them out: the law fails there.
+ */
+const landAtStop = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  run: Run<S, A, R, E>,
+  at: Point,
+  pick: (waiting: number) => number
+) =>
+  Effect.gen(function*() {
+    let [asked, inRow] = [run.gate.jobs.length, 0]
+    while (yield* land(run, pick)) {
+      yield* move(run, at, HZ120)
+      inRow = run.gate.jobs.length > asked ? inRow + 1 : 0
+      asked = run.gate.jobs.length
+      if (inRow < settleFrames(ctx)) continue
+      const each = "the drag asked for another render each time one landed there"
+      return yield* fail(`the pointer resting at the stop, ${each}, ${inRow} times in a row`, { at, asked })
+    }
+  })
+
+/**
  * One arrival: the drag led to `at`, a tour and back, and `2 · admitMs` at rest, its renders landing as `landing`
  * says. The settled preview, and the most renders that waited at once when one was let through at the stop.
  */
@@ -305,7 +361,7 @@ const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, landi
         return landing._tag === "AtStop" ? landing.pick(waiting) : 0
       }
       yield* walk(run, line(pressAt(ctx), at, 6), HZ120)
-      while (yield* land(run, pick)) yield* move(run, at, HZ120)
+      yield* landAtStop(ctx, run, at, pick)
       yield* walk(run, through(at, [tour, at], 6), HZ120)
       yield* settle(run)
       for (let i = 0; i < settleFrames(ctx); i++) yield* move(run, at, HZ120)
@@ -341,7 +397,8 @@ const agree = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, [how, end]: Arrived<
  * continuous state's scene within half a px. An engine that renders one at a time lands them in the order it asks
  * them whatever the gate picks, so the landings as asked, each under the pointer where it was asked, are what tell its
  * arrivals apart; and where no render waited with another at the stop, every pick lets them through alike, and the
- * first held arrival stands for the rest, which would replay it.
+ * first held arrival stands for the rest, which would replay it. A drag that asks for another render each time one
+ * lands at the stop, the pointer resting there, never runs them out, and fails (`landAtStop`).
  */
 export const order = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(shuffle(ctx.random, anchorPoints(ctx)).slice(0, 3), (at) =>

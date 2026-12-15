@@ -25,14 +25,15 @@
  * `(x, y)` is the scene point at the view's `(0, 0)` and its zoom is view px per scene px: a view point `p` shows the
  * scene point `(x, y) + p / zoom` (`Camera.unproject` over a 0 × 0 viewport), and a press passes the camera to
  * `Drag.start` as it is. A wheel zooms by `2 ^ (-deltaY / 500)` about its point (`wheelBehavior` "zoom", the default;
- * also a wheel with `ctrl`, a trackpad's pinch, under "pan"), pans by its deltas ("pan"), or does nothing ("none").
- * With `ctrl` its zoom is `exp(-deltaY / 100)` instead, the scale Chrome sends a trackpad's pinch in, so the camera
- * follows the fingers, capped for each wheel at a plain wheel's zoom for 100 px or for its own delta, the more: a
- * mouse's notch with Control zooms as without it, by `2 ^ 0.2` for 100 px, not by e. A pinch zooms by its `scale`
- * about its point; `+`/`=` and `-` step through `zoomSteps` (`[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]` unless given) and
- * `0` goes back to zoom 1, about the middle of the scene's room as the view shows it at zoom 1. Every zoom keeps the
- * scene point under its anchor and stays within `minZoom` and `maxZoom` (the steps' ends, and 1, unless given). A drag
- * keeps the camera of its press, so the camera holds still while a drag is in hand.
+ * also a wheel with `ctrl`, Control, as a trackpad's pinch comes, under "pan"), pans by its deltas ("pan"), or does
+ * nothing ("none"). With `ctrl` its zoom is `exp(-deltaY / 100)` instead, the scale Chrome sends a trackpad's pinch in,
+ * so the camera follows the fingers, capped for each wheel at a plain wheel's zoom for 100 px or for its own delta, the
+ * more: a mouse's notch with Control zooms as without it, by `2 ^ 0.2` for 100 px, not by e. Command with the wheel,
+ * which the board's view gives as `meta` apart from `ctrl`, zooms as a plain wheel does, under "pan" too. A pinch
+ * zooms by its `scale` about its point; `+`/`=` and `-` step through `zoomSteps` (`[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]`
+ * unless given) and `0` goes back to zoom 1, about the middle of the scene's room as the view shows it at zoom 1. Every
+ * zoom keeps the scene point under its anchor and stays within `minZoom` and `maxZoom` (the steps' ends, and 1, unless
+ * given). A drag keeps the camera of its press, so the camera holds still while a drag is in hand.
  *
  * The page's tools run beside the stage: each is started once and stepped with every input, in order, before the
  * stage handles it. A tool that throws fails that input alone: its caller sees the defect, the stage leaves the input

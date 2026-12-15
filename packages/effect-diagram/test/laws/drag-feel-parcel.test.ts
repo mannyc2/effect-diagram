@@ -3,7 +3,8 @@
  * saving its opening in steps of 10° or 45°, or dropped back to where the drag began on every other half degree, so the
  * lid flickers, each planted as m2-v1-out planted it, in the patch its vary saves (Parcel's `varied`), which the drag
  * renders and a drop lands. `blend` rejects each on the left lid from standing, which the correct engine and lid pass
- * before blend finds the right lid's vary jumping far past its anchors (`LID_JUMPS`).
+ * before blend finds the right lid's vary jumping far past its anchors (`LID_JUMPS`, a vary's solve shown at once
+ * where a move ends the minimum of its miss it was in: `FOLD_JUMPS`).
  * m2-v1-out's fourth plant, the kernel's fade turned off, so a render that lands shows whole at once (drag-semantics
  * §5), is `still`'s to reject: a continuous landing within `glides`' bound is explained by the pointer and may show at
  * once (JOIN_FADES), so on `blend`'s walk the fade turned off can look as the correct engine does, where a landing at
@@ -131,11 +132,13 @@ const PLANTS: ReadonlyArray<Plant> = [
   }
 ]
 
-// Found once a fade the listed renders show no longer explains a mark's move (feel/rate.ts; m2-feel-laws).
+// Found once a fade the listed renders show no longer explains a mark's move (feel/rate.ts; m2-feel-laws). Cut down
+// to the slider by m2-diagnose (`FOLD_JUMPS`, `../drag/diagnosed-rigs.test.ts`).
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
   "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
-  "that the listed renders' moves allow where the state is, 3.94 px a px (2.10 at the press); the fade they show at " +
-  "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
+  "that the listed renders' moves allow where the state is. The walk runs 33.8 px inside the arc the lid's grabbed " +
+  "point takes, where the miss has two minima: the solve keeps the one it is in, at 87.75°, till 1.49 px on it is " +
+  "gone, then shows the other at once (FOLD_JUMPS: m2-drag's, M2)"
 
 describe("blend on Parcel's flaps", () => {
   it.effect.fails(`holds on the correct engine and lid, having checked something, but fails: ${LID_JUMPS}`, () =>

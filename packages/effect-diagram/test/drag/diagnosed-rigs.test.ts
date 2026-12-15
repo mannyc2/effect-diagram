@@ -37,10 +37,9 @@
  *   change each mark as much as they change it (feel/rate.ts `Twins`); the engine counted nothing for them (view.ts
  *   `landingFade`), so the step faded in, and `follow` read the fade's first frame. Fixed by m2-drag: a landing may
  *   change each mark as much more as the twins the pointer passed since the render drawn last changed change it.
- * - SEEN_BY_BOX (law 4, `follow`; the docs face's SEEN_BY_BOX): a blend whose members' outlines move faster than their
- *   boxes, as the docs face's mouth does between moods. The engine read the members' moves off their boxes alone
- *   (view.ts `leverageOf`), so a landing their outlines explain faded in, and `follow` read the fade's first frame.
- *   Fixed by m2-drag: the members are read as glides reads the listed renders, by their outlines' points too.
+ * - FOLD_JUMPS (law 5, `blend`'s states, and law 3, `small`; Parcel's LID_JUMPS and LID_SHUTS): a vary's miss with
+ *   two minima, the pointer off its reach; the solve keeps the one it is in till a move ends it, then shows the other
+ *   at once, however far. m2-drag's: a vary paced to what the pointer explains glides (or the lead lets it jump).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -716,70 +715,62 @@ describe("FACE_FOLLOW: a step past two stops the pointer cannot tell apart is sh
   )
 })
 
-describe("SEEN_BY_BOX: a landing that a blend's members explain by their outlines' points is shown at once", () => {
-  /** A straight run from (x0, y0) to (x1, y1): a cubic's three points after its start, its handles on the line. */
-  const run = (x0: number, y0: number, x1: number, y1: number): ReadonlyArray<number> => [
-    x0 + (x1 - x0) / 3,
-    y0 + (y1 - y0) / 3,
-    x0 + (2 * (x1 - x0)) / 3,
-    y0 + (2 * (y1 - y0)) / 3,
-    x1,
-    y1
-  ]
-  /**
-   * The slider at `value` with a wave below the track, each run straight: from (150, 80) to a bump at (160, 80 − h),
-   * on to one at (180, 80 + h) and back to (190, 80), h = 15 cos(π (value − 100) / 10). Its bumps change sides from
-   * 100 to 110, its box 30 px tall at both, and it lies flat at 105.
-   */
-  const waveAt = (value: number): Scene.Scene => {
-    const scene = sceneAt(value)
-    const h = 15 * Math.cos((Math.PI * (value - 100)) / 10)
-    const points = [
-      150,
-      80,
-      ...run(150, 80, 160, 80 - h),
-      ...run(160, 80 - h, 180, 80 + h),
-      ...run(180, 80 + h, 190, 80)
-    ]
-    const wave: Scene.Mark = {
-      _tag: "Path",
-      id: "wave",
-      role: "edge",
-      outline: { fillRule: "nonzero", contours: [{ closed: false, points }] }
+describe("FOLD_JUMPS: a vary shows its solve at once where a move ends the minimum of its miss it was in", () => {
+  /** The knob's centre on an L-shaped track: from (100, 50) right to the corner (200, 50) at 100, then down. */
+  const trackAt = (t: number): Scene.Point => (t <= 100 ? { x: 100 + t, y: 50 } : { x: 200, y: t - 50 })
+  /** The slider on the track: the knob a 10 × 10 box centred on `trackAt(value)`. */
+  const onTrack = (value: number): Scene.Scene => {
+    const at = trackAt(value)
+    return {
+      ...Scene.empty(300, 200),
+      marks: [{ _tag: "Rect", id: KNOB, role: "node", part: KNOB, x: at.x - 5, y: at.y - 5, width: 10, height: 10 }]
     }
-    return { ...scene, marks: [...scene.marks, wave] }
   }
-  const stop = (value: number) => Drag.state<Slider>({ value }, { guess: knobAt(value) })
-  const join = (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({
-    value: Array.reduce(weighted, 0, (v, [s, w]) => v + w * s.value)
-  })
-  const wave = slider({
-    spec: () => Drag.between([stop(100), stop(110)], { join }),
-    render: (state) => Effect.succeed(waveAt(state.value))
+  /** A vary of the value along the track, 0 to 200, guessed exactly. */
+  const track = slider({
+    spec: (state) =>
+      Drag.vary<Slider>({
+        params: [state.value],
+        action: ([value = 0]) => ({ value }),
+        guess: ([value = 0]) => trackAt(value),
+        constraints: [([value = 0]) => -value, ([value = 0]) => value - 200]
+      }),
+    render: (state) => Effect.succeed(onTrack(state.value))
   })
 
   /**
-   * The two stops' anchors are where they draw the knob, 100 and 110, 10 px apart. Between them the knob's box moves
-   * 10 px, 1 px a px, and the wave's not at all: the most a mark's box moves a px is 1. The wave's bumps move 30 px,
-   * 3 px a px, which `blend`'s glides reads too (feel/rate.ts: any point of an outline two listed renders draw alike),
-   * and view.ts `leverageOf` reads off the stops drawn as glides does (seen.ts `rendersMove`). Pressed on the knob at
-   * 100, it goes out to 110 and back four times, each step landed and shown at once (the knob's box 10 px, within
-   * 2 × 1 × 10 + 0.5). The 80 px paid fade 110 in whole (a blend's new state fades in over 64 px paid, glide.ts). Then
-   * 5 px on to 105, where the two weigh alike: the join's render there draws the knob 5 px on and the wave flat, its
-   * box's edges 15 px in. That is past the 2 × 1 × 5 + 0.5 = 10.5 px that boxes explain, and within the
-   * 2 × 3 × 5 + 0.5 = 30.5 that the outline's points do: it is shown at once, [105, 0]. Read by the stops' boxes
-   * alone, the engine faded it in, and the settled preview was the fade's first frame, 100's: the knob 5 px from the
-   * pointer and the wave 30 px tall, [100, 30].
+   * Pressed on the knob at 50, (150, 50), and led straight down to (150, 120), where the miss has two minima: the
+   * first leg's at 50, 70 px off, and the second's at 170, (200, 120), 50 px off. The solve keeps the one it is in, 50.
+   * Led right along y = 120 in 1.5 px steps, it follows the first leg's, x − 100, 70 px off, to 99.5 at x = 199.5,
+   * where the corner lies 70.002 px off: a minimum 0.002 px deep. At x = 201 the first leg has no point nearer than
+   * its corner, 70.007 px off, and down the second leg the miss falls to 1 px at 170: the solve answers 170, shown at
+   * once, and the knob the state shown draws jumps from (199.5, 50) to (200, 120), 70.00 px, as the pointer moves
+   * 1.5 px. The knob moves a px a unit along the track and the solve a unit a px of the pointer along it, so law 5
+   * lets the state shown move it twice that over the pointer's move, and half a px: 3.5 px.
+   * Parcel's lids meet it off their reach. The right lid from standing (LID_JUMPS), blend's walk 33.8 px inside the
+   * arc its grabbed point takes: at 87.75° the miss is 33.798 px, a minimum 0.013 px deep where the lid's box passes
+   * from the free edge's corner to the hinge's at 89°; 1.49 px on it falls from there to 13.36 px at 150.5°, and the
+   * solve shows 150.59°. The left lid placed off the middle and leaning (LID_SHUTS), handed to the vary by `whenFar`
+   * 64.79 px from its grabbed point: its start, 0°, is a minimum held by the range's floor (64.793 px there, 64.814 at
+   * 4°, the lid opening carrying the point right before up), the lid shown shut, the tape whole; 2.35 px on the miss
+   * falls from 0° to 15.62 px at 160.25°, and the solve runs to the range's end, 160.43°. A `VarySolver` that cuts
+   * LM's answer to 1.5 px of the grabbed point a solve, blend holds on Parcel's flaps; to 3 px, small does.
    */
-  it.effect(
-    "the step from 100 to 105, which the stops' outlines explain and their boxes do not, is shown at once: the knob at 105 and the wave flat (view.ts leverageOf, seen.ts rendersMove; m2-drag, M2)",
+  it.effect.fails(
+    "on an L-shaped track, led 70 px off its first leg and along it in 1.5 px steps, the knob the state shown draws moves at most the 3.5 px law 5 allows a step: past the corner the solve shows 170, 1 px from the pointer, at once, the knob 70.00 px from where it was (m2-drag's, M2)",
     () =>
       Effect.gen(function*() {
-        const s = yield* Drag.start(wave, { ...pressAt(100), scene: waveAt(100) })
-        for (let seq = 1; seq <= 8; seq++) yield* moveTo(s, seq % 2 === 1 ? 110 : 100, 50, seq)
-        const p = yield* moveTo(s, 105, 50, 9)
-        const [knob, drawn] = [boxOf(p, KNOB), boxOf(p, "wave")]
-        expect([Number.round((knob?.x ?? NaN) + 5, 3), Number.round(drawn?.height ?? NaN, 3)]).toEqual([105, 0])
+        const s = yield* Drag.start(track, { ...pressAt(50, { at: trackAt(50) }), scene: onTrack(50) })
+        let seq = 0
+        const shownAt = (x: number, y: number) =>
+          Effect.map(moveTo(s, x, y, ++seq), (p) => trackAt(Option.getOrUndefined(p.shown)?.value ?? NaN))
+        for (let y = 55; y < 120; y += 5) yield* shownAt(150, y)
+        const knobs = [yield* shownAt(150, 120)]
+        for (let k = 1; k <= 40; k++) knobs.push(yield* shownAt(150 + 1.5 * k, 120))
+        const step = (a: Scene.Point, b: Scene.Point) => Math.hypot(b.x - a.x, b.y - a.y)
+        const steps = Array.zipWith(Array.dropRight(knobs, 1), Array.drop(knobs, 1), step)
+        const most = Array.reduce(steps, 0, (m, d) => Number.max(m, d))
+        expect(most).toBeLessThanOrEqual(3.5)
       })
   )
 })

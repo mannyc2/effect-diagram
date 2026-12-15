@@ -48,7 +48,10 @@ export interface MorphOptions {
   readonly anchor?: number | undefined
   /** The shortest segment a closed outline is cut to when two shapes differ, in world px (2 unless given). */
   readonly resample?: number | undefined
-  /** Keeps a text's colour at a WCAG contrast of at least `min` against the fill under it, by `hold` or `crossfade`. */
+  /**
+   * Keeps a text's colour at a WCAG contrast of at least `min` against the fill under it, by `hold` or `crossfade`; a
+   * palette token's colour as the light palette reads it and as the dark does.
+   */
   readonly contrast?: { readonly min: number; readonly policy: "hold" | "crossfade" } | undefined
   /** Poses held throughout the blend, by part or mark id: a dragged part stays where it is held. */
   readonly pinnedPoses?: ReadonlyMap<string, Scene.Pose> | undefined

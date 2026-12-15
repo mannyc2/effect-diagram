@@ -327,20 +327,31 @@ export const decide = (m: Mem, tremor: boolean): void => {
   else decideStops(m)
 }
 
-/** A sample: admission paid by travel (or by time under tremor), then the match; true when it switched epochs. */
-export const step = (m: Mem, sample: Drag.PointerSample): boolean => {
-  const p = toScene(m.zoom, sample.at)
-  const dt = Math.max(0, sample.t - m.t)
-  for (const c of sample.coalesced ?? []) m.passed.push({ at: c.at, t: c.t, coalesced: true })
-  m.passed.push({ at: sample.at, t: sample.t })
-  if (m.passed.length > 64) m.passed.splice(0, m.passed.length - 64)
-  ;[m.pointer, m.t, m.seq] = [p, sample.t, sample.seq]
+/** One point the pointer passed, on the screen: admission paid by travel (or by time under tremor), then the match. */
+const pass = (m: Mem, at: Point, t: number): void => {
+  const p = toScene(m.zoom, at)
+  const dt = Math.max(0, t - m.t)
+  ;[m.pointer, m.t] = [p, t]
   const travel = hyp(p, m.anchor) * scaleOf(m)
   const tremor = travel < m.kernel.jitter(m.feel)
   if (!tremor) m.anchor = p
   admitBy(m, tremor ? (m.feel.admitPx * dt) / m.feel.admitMs : m.kernel.admit(travel, m.feel))
-  const epoch = m.epoch
   decide(m, tremor)
+}
+
+/**
+ * A sample: each point a host coalesced into it passed in turn where the kernel matches them (drag-semantics §8), then
+ * its own; every one feeds the velocity. True when it switched epochs.
+ */
+export const step = (m: Mem, sample: Drag.PointerSample): boolean => {
+  const coalesced = sample.coalesced ?? []
+  for (const c of coalesced) m.passed.push({ at: c.at, t: c.t, coalesced: true })
+  m.passed.push({ at: sample.at, t: sample.t })
+  if (m.passed.length > 64) m.passed.splice(0, m.passed.length - 64)
+  m.seq = sample.seq
+  const epoch = m.epoch
+  for (const c of m.kernel.matchesCoalesced ? coalesced : []) pass(m, c.at, c.t)
+  pass(m, sample.at, sample.t)
   return m.epoch !== epoch
 }
 
@@ -408,7 +419,8 @@ const float = (m: Mem, scene: Scene.Scene): Scene.Scene => {
 export const compose = (m: Mem): Scene.Scene => {
   if (m.ended === "cancelled") return m.startScene
   m.drawn = drawnOf(m)
-  let scene = m.kind === "chain" ? float(m, m.drawn) : m.drawn
+  const floats = m.kind === "chain" || (m.kind === "vary" && m.kernel.floatsVary)
+  let scene = floats ? float(m, m.drawn) : m.drawn
   if (m.reflowFrom !== undefined) {
     const t = m.kernel.rebaseJumps ? 1 : clamp((m.t - m.reflowFrom.t0) / 150, 0, 1)
     scene = reflow(m.reflowFrom.from, scene, m.part, t)

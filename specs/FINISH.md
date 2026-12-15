@@ -475,6 +475,65 @@ _In progress, led from gpu since 2026-12-14._
       - SEEN_BY_BOX, for m2-drag: the engine's `seenMove` reads boxes alone;
       - FACE_FOLLOW, now Parcel's, for m2-drag's twins fade and `follow`'s twins;
       - LID_JUMPS and LID_SHUTS, Parcel's lid, for m2-diagnose.
+  - `v2/m2-interaction`'s round 7 (4ded154f):
+    - **PINCH_SELECTS fixed in the board.** A press shows its selection at once, and says it at the release. A cancel or
+      Escape before the press moves past the slop puts the selection back as it was, and says nothing. A drag the press
+      starts says only the drag's words. `escapeNoHistoryLaw` holds it, and rejects a planted `keepsPress`.
+    - **C4's docs, additively:** `ViewAdapter.changes` carries the board's words, through `Heard`, when the page gives
+      no announcer. `make` reads `A11y.Announcer` if given.
+  - `v2/m2-interaction`'s round 8 (bbc079df): `escapeNoHistoryLaw` draws a press kept within the slop on every model it
+    checks. Its random drags reach one rarely, so it now rejects `keepsPress` on the Kanban too, not just the flowchart.
+    C4's `Stage.make` reads the page's `A11y.Announcer` if given. m2-interaction has nothing left in M2.
+  - `v2/m2-ui`'s round 4 (3604119e):
+    - **UNMOUNT_HELD and REMOVED_HELD fixed.** A view unmounted mid-drag ends its drag: the board cancels and puts the
+      part back. A view mounted again over the board carries nothing while no button is held. If the board's box is
+      taken out of the page mid-press, the board hears the capture lost at the document, and cancels.
+    - **Command apart from Control on the wheel.** Command zooms at the plain wheel's rate, under `"pan"` too. Control,
+      Chrome's pinch, keeps the pinch's rate. Spec 04 §3's `wheelBehavior` bullet says so. Until C4's `Input` names
+      `meta`, `camera.ts`'s `CameraWheel` carries it; m2-ui's round 5 adds it to the contract.
+    - **The view's samples carry their events' times and the browser's coalesced points.** A sample's time is its
+      event's on the Effect Clock: the Clock's now, less the event's age. A move's sample carries the points
+      `getCoalescedEvents()` gives before the move's own, each at its time.
+    - **The view's `ChangedBoard` is removed,** and the stale docs on the parts' boxes and the zoom HUD are fixed.
+  - `v2/m2-diagnose`'s phase 6 (5c8efa54):
+    - **The contrast guard reads a palette token,** and a mix of one with a written colour, at its light and its dark
+      colours, each against its own floor. Spec 03 and M5 list what it still skips.
+    - **The drop zone over a container is not in yet.** The catalog's zone failed `keyboardDragLaw` and was reverted.
+      Three faults block it:
+      - LANE_ZONE (pinned): a zone is read off the container's main mark. A Kanban column's main mark is its heading,
+        and Cynefin's domains have none.
+      - NESTED_HOLDS (pinned): a zone shown holds the pointer even over a smaller zone inside it.
+      - A zone as pressed misses where the move draws the part.
+
+      The catalog's walks into containers are `it.fails` in `zones.test.ts`. m2-diagnose's phase 7 takes all of it.
+    - **FOLD_JUMPS diagnosed.** With the pointer off a vary's reach, the vary's miss has two minima. When a move ends
+      the minimum the solve is in, the solve shows the other at once: 70 px for a 1.5 px move on an L-shaped track.
+      Parcel's LID_JUMPS and LID_SHUTS are this, and BOX_BLEND looks like it. It is m2-drag's round 7.
+  - `v2/m2-ui`'s round 5 (418fa5e6):
+    - **C4's `Input` names `meta` on the wheel,** beside `ctrl`, additively. The board and the stage pass Command
+      through their own `Input`, and `CameraWheel` is gone.
+    - **`unifiedCameraLaw` draws Command wheels** beside Control's, and states Command's rule: a plain wheel's rate,
+      and a zoom under `"pan"`. It rejects a camera that gives Command the pinch's rate, and one that pans a Command
+      wheel under `"pan"`.
+    - **A real Chrome pass over the merged board** (`ui-events.md`, 21 rows) found no new bug. Rows 2 and 4, a card
+      let go mid-lane, wait on the drop zones. It found three warts, all three in m2-ui's round 6:
+      - a touch's press blinks the selection;
+      - switching a held line's ends shows the board `Idle` for about 2 ms;
+      - a wheel under a still mouse leaves the hover on the part that was there.
+  - `v2/m2-feel-laws`' round 2 (8ac192d4):
+    - **`follow` counts twins:** the grabbed point may lie at the farther of two anchors under a px apart, both within a
+      px of the pointer (`twinReach`).
+    - **`rateInvariance` rejects the `matched` mutant.** Where the match first changes, the law sends its path again,
+      back a step, so a point merged into a 60 Hz frame crosses into a state alone.
+    - **`order`'s landings at the stop are bounded.** A drag that asks for another render each time one lands, for
+      `2 · admitMs` of samples in a row, fails law 6 with a message instead of hanging (FRESH_NUMBERS).
+    - **`follow` reads PAST_REACH.** At rest, 40 screen px past the outermost anchors at each end of its walk, every mark
+      lies within 0.5 px of where the shown state's render draws it, the held part included. It reads at rest, not on
+      every settled frame, since a settled frame may still be fading a landing in (law 2). Its finds, on the slider,
+      the wire, the free chart, the free layout and Parcel's flaps, are pinned for m2-drag's PAST_REACH fix.
+      `follow` can't yet tell a part under `withFloating` from one drawn wrongly; that is m2-feel-laws' round 3.
+    - **TWIN_TREMOR pinned:** tremor carries the lamp's blend across two twins 0.51 px apart, and dims it 83.04 px
+      against the 79.97 its rate allows. It is m2-drag's, with the twins fade.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -563,8 +622,10 @@ _In progress, led from gpu since 2026-12-14._
     openness, and its fill grows with its area. Both measures count a paint change as whole, whatever the mark's area.
     Weighing a change by area is not M2's.
   - **A written colour is allowed its rounding.** Colours are written to whole sRGB bytes, the format every SVG consumer
-    reads. Where half a written byte, as `still` reads that colour, is more than half a px, `still` allows a frame that
-    much instead, as a position is allowed its rounding (BYTE_ROUNDS, m2-feel-laws).
+    reads. Each frame's colour is off by up to half a byte, so a change between two written frames can be off by a
+    whole byte. `still` allows a change that much past pace and travel, as a position is allowed its rounding
+    (BYTE_ROUNDS, m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey the entry
+    runs 0.61 of a byte past.
   - **`jitter` follows a mark's rate.** Tremor may move a mark 4 px × the larger of 1 and the rate at which the listed
     renders move it, with no 0.5 added. A mark at 1 px a px or less keeps 4 px. The docs face's mouth, at 2.26 px a px,
     gets 9.05 px; the engine moves it 4.26 px.
@@ -573,14 +634,25 @@ _In progress, led from gpu since 2026-12-14._
     counts twins too; that is m2-drag's round 6.
   - **Command with the wheel keeps the plain wheel's rate.** Only Control, which is Chrome's pinch, zooms at the
     pinch's rate. A Mac trackpad's two-finger scroll with Command then zooms 1.5× for 300 px, not about e³ with its
-    momentum on top. The gesture mount reports Command apart from Control. This is m2-interaction's next round, with
-    `camera.ts` following.
+    momentum on top. The gesture mount reports Command apart from Control. m2-ui's round 4 did it (3604119e).
   - **A press cancelled before it moves leaves the selection as it was** (PINCH_SELECTS). A pinch's first finger, or a
     touch the page takes for a scroll, neither selects nor clears.
-  - **A part let go anywhere over a container lands in it.** Core's catalog makes each `into` a drop zone: the
-    container's box at the press, with today's `into` choice. A Kanban card let go over a lane lands first in that lane.
-    Placing it among another lane's cards by where it's let go (spec 08 G3's one state per slot) comes later; it is not
-    M2's. This is m2-diagnose's phase 6.
+  - **A part let go anywhere over a container lands in it.** Core's catalog makes each `into` a drop zone, with
+    today's `into` choice.
+    - The zone covers the container as drawn at the press, its body as well as its main mark.
+    - It also takes the pointer where the move into the container draws the part, so the keys and the pointer agree
+      (`keyboardDragLaw`, unchanged).
+    - Of two zones that hold the pointer, the smaller takes it.
+
+    A Kanban card let go over a lane lands first in that lane. Placing it among another lane's cards by where it's let
+    go (spec 08 G3's one state per slot) comes later; it is not M2's. Phase 6 found the faults this needs (LANE_ZONE,
+    NESTED_HOLDS), and m2-diagnose's phase 7 fixes them.
+  - **A vary doesn't jump at a fold** (FOLD_JUMPS). When a move ends the minimum of its miss that the solve is in, the
+    engine paces the solve toward the other, against what the pointer explains. The laws are not loosened.
+  - **A touch's press waits until it is known.** The view sends it at the touch's release, or at a move the page
+    can't take, each at its own time. A touch the page takes, or one that a second finger joins first, sends nothing.
+    A mouse's or a pen's press goes through at once. So a touch scroll or a pinch never blinks the selection, and
+    once the board has a press, it still shows its selection at once.
   - **A text's or an icon's missing fill is its ink,** not clear, in morph's mix and in both measures. A fill of `none`
     reads as clear.
   - **Under `attribute`, `DiagramView`'s root is a `span`,** so that it brings its own dark rule. It can't then sit
@@ -700,7 +772,8 @@ _In progress, led from gpu since 2026-12-14._
 - **Bugs:**
   - morph:
     - one morph engine, `Transition.between` built on `Morph.between`;
-    - the three contrast-guard faults;
+    - the contrast guard's gaps: a text whose ends are both tokens, a token background, and a `Transition` text with
+      a token end go unguarded; `"crossfade"` can reach zero contrast, and `"hold"` jumps;
     - `tween.ts`'s undefined keys;
   - `extend` on curved signals, and `loop(loop(s))`;
   - `Camera.interpolate` at deep zoom, checked against the `-asinh` closed form;

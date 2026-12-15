@@ -10,8 +10,8 @@
  *   pointer, not at the drag's grab. Fixed in the engine: it asks at the grab, as a chained state's spec is asked.
  * - EDIT_MOVES_HELD (law 14, `rebase`; the body's BODY_REBASE, behind REGRABBED): a rebase whose edit moves the held
  *   part, the start shown after it, draws the part where the edit puts it, off the pointer. m2-drag's.
- * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matches at its own point alone.
- *   m2-drag's.
+ * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matched at its own point alone.
+ *   Fixed in the engine: each point coalesced into a move is matched in turn, then the move's own.
  * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match holds
  *   nothing for the start. m2-drag's.
  * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights follow tremor at rest. m2-drag's.
@@ -171,42 +171,45 @@ describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the sta
   )
 })
 
-describe("COALESCED: a 60 Hz move matches at its own point alone, never at the points coalesced into it", () => {
+describe("COALESCED: a 60 Hz move matches at each point coalesced into it, then at its own, as at 120 Hz", () => {
   /**
    * The slider between stops at 100 and 113, each guessed where its knob is drawn, pressed on the knob at 100, and a
    * path out and back at 120 Hz: 103, 106, 111, 108, 105, 102. The start holds 103 and 106 (100 is nearer); at 111, 113
    * is 9 px nearer than 100, past the 8 px stickiness, and takes it; 108 and 105 hold it (100 is 3 px nearer at most);
    * at 102, 100 is 9 px nearer and takes it back: "", value=113, "". Law 12 sends the same path at 60 Hz, every other
    * point coalesced into the next sample (103 into 106, 111 into 108, 105 into 102), and asks for the same deduplicated
-   * matches. The engine matches a move at its `at` alone (kernel.ts `defaultKernel.matched`; actor.ts runs `step` on
-   * each point it gives), the coalesced points feeding the velocity only, so 111 is never matched and the start holds
-   * at 106, 108 and 102: "". A kernel matching each coalesced point in turn gives the 120 Hz matches, and holds the
-   * docs body's `rateInvariance` at every case and zoom.
+   * matches. The engine matched a move at its `at` alone (kernel.ts `defaultKernel.matched`; actor.ts runs `step` on
+   * each point it gives), the coalesced points feeding the velocity only, so 111 was never matched and the start held
+   * at 106, 108 and 102: "". Now it matches each coalesced point in turn, then the move's own: the 120 Hz matches, and
+   * the docs body's `rateInvariance` holds. A kernel matching a move at its `at` alone gives "" at 60 Hz again.
    */
-  it.effect.fails(
-    "a path out and back, sent at 60 Hz with every other point coalesced, never matches the stop it crossed at a coalesced point (kernel.ts defaultKernel.matched; m2-drag, M2)",
+  it.effect(
+    "a path out and back, sent at 60 Hz with every other point coalesced, matches the stop it crossed at a coalesced point, as at 120 Hz (kernel.ts defaultKernel.matched)",
     () =>
       Effect.gen(function*() {
         const path = [103, 106, 111, 108, 105, 102]
         const target = slider({ spec: () => stops([100, 113]) })
-        const fast = yield* Drag.start(target, pressAt(100))
-        const at120 = [(yield* fast.latest).matchId]
-        for (const [i, x] of path.entries()) at120.push((yield* moveTo(fast, x, 50, i + 1)).matchId)
-        const slow = yield* Drag.start(target, pressAt(100))
-        const at60 = [(yield* slow.latest).matchId]
-        for (let i = 1; i < path.length; i += 2) {
-          const [merged = 0, x = 0] = [path[i - 1], path[i]]
-          const seq = i + 1
-          const coalesced = [{ at: { x: merged, y: 50 }, t: 16 * i }]
-          yield* slow.move({ ...Drag.sample({ x, y: 50 }, seq, 16 * seq), coalesced })
-          yield* Stream.runHead(Stream.filter(slow.previews, (p) => p.pointerSeq >= seq))
-          yield* slow.awaitSettled
-          at60.push((yield* slow.latest).matchId)
-        }
-        expect({ at120: Array.dedupeAdjacent(at120), at60: Array.dedupeAdjacent(at60) }).toEqual({
-          at120: ["", "value=113", ""],
-          at60: ["", "value=113", ""]
-        })
+        const matches = (start: Starter) =>
+          Effect.scoped(Effect.gen(function*() {
+            const fast = yield* start(target, pressAt(100))
+            const at120 = [(yield* fast.latest).matchId]
+            for (const [i, x] of path.entries()) at120.push((yield* moveTo(fast, x, 50, i + 1)).matchId)
+            const slow = yield* start(target, pressAt(100))
+            const at60 = [(yield* slow.latest).matchId]
+            for (let i = 1; i < path.length; i += 2) {
+              const [merged = 0, x = 0] = [path[i - 1], path[i]]
+              const seq = i + 1
+              const coalesced = [{ at: { x: merged, y: 50 }, t: 16 * i }]
+              yield* slow.move({ ...Drag.sample({ x, y: 50 }, seq, 16 * seq), coalesced })
+              yield* Stream.runHead(Stream.filter(slow.previews, (p) => p.pointerSeq >= seq))
+              yield* slow.awaitSettled
+              at60.push((yield* slow.latest).matchId)
+            }
+            return { at120: Array.dedupeAdjacent(at120), at60: Array.dedupeAdjacent(at60) }
+          }))
+        expect(yield* matches(Drag.start)).toEqual({ at120: ["", "value=113", ""], at60: ["", "value=113", ""] })
+        const atItsOwn = makeEngine({ ...defaultKernel, matched: (s) => [{ at: s.at, t: s.t }] })
+        expect(yield* matches(atItsOwn)).toEqual({ at120: ["", "value=113", ""], at60: [""] })
       })
   )
 })

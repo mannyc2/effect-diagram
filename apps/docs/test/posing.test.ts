@@ -275,19 +275,17 @@ const BLEND_REBASE = "after a rebase, the face's between keeps the scene on scre
   "lands (view.ts sceneOf's guard, 844d6e8b): happy, not yet faded in, weighs nothing (match.ts weighed), so that " +
   "render is the edit's face, its grab 8.80 px from the pointer, easing back as happy fades in; with the kernel's " +
   "`fadeIn` off too (drag/diagnosed-rigs.test.ts JOINED_REBASE; m2-drag, M2)"
-// m2-diagnose found `BLEND_REBASE` and the three below, the engine's, each cut down to the slider in
+// m2-diagnose found `BLEND_REBASE` and the two below, the engine's, each cut down to the slider in
 // `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS`, the law's and morph's.
-// `BODY_REBASE` was REGRABBED there, a regenerating rebase asking for the spec at the pointer, which m2-diagnose fixed
-// (it asks at the drag's grab); behind it the rebase law found EDIT_MOVES_HELD. `MOUTH_OUTRUNS`'s morph part, an
-// open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
-// small, blend and jitter on the face hold. Its law part shows with the kernel's `fadeIn` off alone: the join is
-// linear point by point but the mouth's box is not, its top edge the upper lip's middle while it frowns and its
-// corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for a 2.38 px step against 5.26, and tremor
-// moves it 4.26 px (glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2).
-const RATE_MATCHES = "a 60 Hz move is matched at its own point alone, its coalesced points feeding the velocity only " +
-  "(kernel.ts defaultKernel.matched): the start's narrow window between two poses at zoom 0.5 never shows at 60 Hz; " +
-  "matching each coalesced point in turn holds it (spec 04 §4.1 law 12; drag/diagnosed-rigs.test.ts COALESCED; " +
-  "m2-drag, M2)"
+// Two more there m2-diagnose fixed in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
+// coalesced into it is matched now, which cleared rateInvariance on the body), and REGRABBED, a regenerating rebase
+// asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind it the rebase law
+// found EDIT_MOVES_HELD. `MOUTH_OUTRUNS`'s morph part, an open mouth blended into a closed one pulling its far corner
+// in (OPEN_INTO_CLOSED there), is fixed: small, blend and jitter on the face hold. Its law part shows with the
+// kernel's `fadeIn` off alone: the join is linear point by point but the mouth's box is not, its top edge the upper
+// lip's middle while it frowns and its corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for a 2.38 px
+// step against 5.26, and tremor moves it 4.26 px (glides reads a mark's speed off its box, feel/laws/continuous.ts;
+// m2-feel-laws, M2).
 const BODY_ROUND_TRIP =
   "the first match holds nothing for the start (match.ts pick; FIRST_MATCH's cause): at zoom 0.5 " +
   "tall's anchor is 5.75 px from the press, so tall takes the first match there, and back at the press the start, " +
@@ -303,7 +301,6 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: HALF_PX },
   { law: "small", on: "body", bug: FIRST_MATCH },
   { law: "follow", on: "face", bug: JOIN_FADES },
-  { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
   { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
   { law: "rebase", on: "body", bug: BODY_REBASE },
   { law: "rebase", on: "face", bug: BLEND_REBASE }

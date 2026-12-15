@@ -27,6 +27,13 @@
  *   TestClock `c`; at `c + 16` it moves 30 px right. Nothing is given at the landing; at the move, the press at d and
  *   `c`, its own point and time, the view's first sample, then the move at d + (30, 0) and `c + 16`.
  * - A mouse's press on d: the board is given it at once, and shows Write the docs selected before the release.
+ *
+ * Shown failing on the mount before the touch's press waited (it sent every press at once), and on mutants of its
+ * hold planted in `gestures.ts` for the check (not kept): the press sent at its first move's point and time, the
+ * touch drag's check fails; a touch on a part held till its release, the same; the page's cancel sending the press
+ * and then cancelling it, the scroll's check; only a touch the page may take held, the pinch's, the tap's and the touch
+ * drag's (and the hands' pinch); a second finger sending the held press and then cancelling it, or the pinch's
+ * fingers heard again once it ends, the pinch's.
  */
 import { describe, expect, it, vi } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"

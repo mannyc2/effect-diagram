@@ -1,19 +1,20 @@
 /**
- * What a drag counts as a change one sees: a scene drawn after another looks the same only where no mark's box or path
- * point moves half a screen px, no text says other words, and no paint differs by a just-noticeable difference (ΔE
- * 0.02 in OKLab, as `between` mixes colours). A continuous drag drawn back where nothing seen differs from its start
- * lands nothing (spec 04 §4.1 law 13, `back.test.ts`); one drawn back where only a colour, a text or a path's point
- * differs lands its state, though no box moved half a px: a hue knob tinting a swatch, a number scrubbed, a curve bent
- * inside its box. And a render landing at rest that changes only what one sees fades in, as one that moves a box half a
- * px does (`fade.test.ts`); one that changes nothing seen is shown at once.
+ * What a drag counts as a change one sees: a scene drawn after another looks the same only where no mark's box, corner
+ * or path point moves half a screen px, no text says other words, and no paint moves half a screen px as `still` counts
+ * it (spec 04 §4.1 law 2): OKLab as `between` mixes colours, its lightness as okhsl's toe reads it, a whole change
+ * (black to white) the diagonal of the scene pressed on, 316.23 px on the slider. A continuous drag drawn back where
+ * nothing seen differs from its start lands nothing (spec 04 §4.1 law 13, `back.test.ts`); one drawn back where only a
+ * colour, a text or a path's point differs lands its state, though no box moved half a px: a hue knob tinting a
+ * swatch, a number scrubbed, a curve bent inside its box. And a render landing at rest that changes only what one sees
+ * fades in, as one that moves a box half a px does (`fade.test.ts`); one that changes nothing seen is shown at once.
  *
  * On the slider (`slider.ts`) dragged by its `vary` from 50, out to 60 and back: the knob's box moves with the value,
  * under half a px back at 50.4 or nearer, which by itself lands nothing. Beside it, one more mark follows the value
  * steeply:
  * - a swatch filled `oklch(0.6 0.15 h)`, its hue h 300° a px of value: back at 50.4 it is 120° round, ΔE 2 · 0.15 ·
  *   sin 60° = 0.26 from the start's;
- * - a swatch filled `oklab(L 0 0)`, L 0.6 at 50 and 0.1 more a px: back at 50.15, ΔE 0.015, under the difference; at
- *   50.25, 0.025, over it;
+ * - a swatch filled `oklab(L 0 0)`, L 0.6 at 50 and 0.1 more a px: back at 50.01, L 0.001 more, which the toe reads
+ *   as 0.00115, 0.36 px, under half a px; at 50.02, 0.73 px, over it;
  * - a swatch filled by a palette's token, `warm` (#ff0000) at the start and another past 50.2: `also` (#ff0000 too),
  *   the same; `cool` (#0000ff), ΔE 0.54 (OKLab red 0.628 0.225 0.126, blue 0.452 −0.032 −0.312); `night`, red in the
  *   light palette and blue in the dark;
@@ -27,7 +28,12 @@
  * knob at 150 (its box's left at 145) and moved 3 px down, the stop's render held back till then; each mark beside the
  * knob follows the value from 150 as it does from 50 above. At 150.3 the knob moves 0.3 px, the hue 90° (ΔE 2 · 0.15 ·
  * sin 45° = 0.21), the readout from 150.0 to 150.3 and the bend 30 px: each fades in, the knob's box from 145. At
- * 150.15 the lightness moves 0.015: shown at once.
+ * 150.01 the lightness moves 0.36 px: shown at once; at 150.02, 0.73 px: faded in. So does each landing, at 150.3,
+ * that a box as drawn misses: a picture (20 × 20, at (220, 40)) turned upside down about its middle, its box where it
+ * was and every corner 20 px away; a round corner drawn twice as large, a 10 × 10 box's radius 2 drawn through a map
+ * that doubles it (its box and corners as the 20 × 20 box's of radius 2 it becomes, its corner 4 px against 2); and a
+ * swatch's opacity from 1 to 0.9 on a render whose own scene is 0 × 0, a tenth of a whole fade, the 316.23 px of the
+ * scene pressed on (31.62 px), not of the render's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
@@ -139,11 +145,11 @@ describe("Drag session: a continuous drag back at the start counts what one sees
       expect(yield* droppedAt(hued(50), 50.4)).toEqual(Option.some(50.4))
     }))
 
-  it.effect("lands a fill a just-noticeable difference away, not one nearer", () =>
+  it.effect("lands a fill whose colour moves half a screen px of a whole fade, not one nearer", () =>
     Effect.gen(function*() {
-      expect([yield* droppedAt(lit(50), 50.15), yield* droppedAt(lit(50), 50.25)]).toEqual([
+      expect([yield* droppedAt(lit(50), 50.01), yield* droppedAt(lit(50), 50.02)]).toEqual([
         Option.none(),
-        Option.some(50.25)
+        Option.some(50.02)
       ])
     }))
 
@@ -175,6 +181,41 @@ describe("Drag session: a continuous drag back at the start counts what one sees
       ]).toEqual([Option.none(), Option.some(50.006), Option.some(50.004)])
     }))
 })
+
+/** A 20 × 20 picture at (220, 40), turned upside down about its middle (230, 50) where `turned`. */
+const picture = (turned: boolean): Scene.Mark => ({
+  _tag: "Image",
+  id: "picture",
+  role: "node",
+  x: 220,
+  y: 40,
+  width: 20,
+  height: 20,
+  href: "asset:arrow",
+  ...(turned ? { transform: [-1, 0, 0, -1, 460, 100] as const } : {})
+})
+
+/** A map that doubles every length about (220, 40): x' = 2x − 220, y' = 2y − 40. */
+const DOUBLED: Scene.Matrix = [2, 0, 0, 2, -220, -40]
+
+/** A `size` × `size` box at (220, 40), its corners round by 2, drawn through `transform`. */
+const rounded = (size: number, transform: Scene.Matrix | undefined): Scene.Mark => ({
+  _tag: "Rect",
+  id: "rounded",
+  role: "node",
+  x: 220,
+  y: 40,
+  width: size,
+  height: size,
+  radius: 2,
+  ...(transform === undefined ? {} : { transform })
+})
+
+/** The slider with a swatch beside it, its opacity 0.9 past 150 on a render whose own scene is 0 × 0. */
+const shrunk = (value: number): Scene.Scene => {
+  const s = beside(() => ({ ...swatch("#808080"), paint: { fill: "#808080", opacity: value > 150 ? 0.9 : 1 } }))(value)
+  return value > 150 ? { ...s, width: 0, height: 0 } : s
+}
 
 /** The left edge of the knob's box on a preview, to a millionth of a px. */
 const knobOf = (p: Drag.Preview<Slider>) =>
@@ -219,9 +260,21 @@ describe("Drag session: a render landing at rest counts what one sees", () => {
       ]).toEqual(Array.replicate([145, 145.3], 3))
     }))
 
-  it.effect("shows at once a colour that changes less than a just-noticeable difference", () =>
+  it.effect("shows at once a colour that moves under half a screen px of a whole fade, and fades in one past it", () =>
     Effect.gen(function*() {
-      expect(yield* landing(lit(150), 150.15)).toEqual([145.15, 145.15])
+      expect([yield* landing(lit(150), 150.01), yield* landing(lit(150), 150.02)]).toEqual([
+        [145.01, 145.01],
+        [145, 145.02]
+      ])
+    }))
+
+  it.effect("fades in a turn, a round corner through a map, and a fade on a render drawn on no scene's size", () =>
+    Effect.gen(function*() {
+      expect([
+        yield* landing(beside((value) => picture(value > 150)), 150.3),
+        yield* landing(beside((value) => (value > 150 ? rounded(20, undefined) : rounded(10, DOUBLED))), 150.3),
+        yield* landing(shrunk, 150.3)
+      ]).toEqual(Array.replicate([145, 145.3], 3))
     }))
 })
 

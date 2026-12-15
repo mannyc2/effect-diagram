@@ -44,7 +44,11 @@ interface Kinds {
 
 const kinds = (): Kinds => ({ marks: new Set(), groups: new Set() })
 
-/** The ids the scenes brought in hold, as the tree lays them: what an id given or a number gives way to. */
+/**
+ * The ids the scenes brought in hold, as the tree lays them: what an id given or a number gives way to. A scene brought
+ * in again under the same id lays its ids here as the first does; `claim` draws it apart from the first (x#2/m), and
+ * where a node's id spells one it is drawn with, the scene's mark gives way again (x#2/m#2): no id is drawn twice.
+ */
 const broughtIn = (root: Laid): Kinds => {
   const out = kinds()
   walk(root, (l) => {

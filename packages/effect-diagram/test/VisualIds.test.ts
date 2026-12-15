@@ -111,6 +111,17 @@ describe("Visual: ids (a mark numbered under the id above it, no id drawn twice)
     ])
   })
 
+  it("draws no id twice where a node's id spells a scene's id drawn apart: the scene's gives way again", () => {
+    // Two scenes brought in under x: the second is drawn x#2, its marks x#2/m and x#2/n. A box given x#2/m spells one of
+    // them, which only the scene brought in first holds as laid (x/m): the box keeps its id, and the second scene's m,
+    // drawn apart already, takes the first #n nothing holds.
+    const as = Visual.row(
+      [Visual.fromScene(brought, { id: "x" }), Visual.fromScene(brought, { id: "x" }), named("x#2/m")],
+      { gap: 8 }
+    )
+    expect(ids(sync(as))).toEqual([["x/m", "x/n", "x#2/m#2", "x#2/n", "x#2/m"], ["x", "x/g", "x#2", "x#2/g"]])
+  })
+
   it("keeps a scene's ids: a mark's number, or an id given a mark, that spells one is drawn apart", () => {
     /** A scene of marks v.0 and a: the number of a row's first child, and an id. */
     const spelled: Scene.Scene = {

@@ -10,7 +10,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import type { Choice, Preview } from "./dragTypes.ts"
 import { snappedOf } from "./glide.ts"
-import { activeLeaf, heaviestOf } from "./match.ts"
+import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
 import {
   type Active,
   grabIn,
@@ -90,28 +90,6 @@ export const fromStart = <M, A>(m: Memory<M, A>, own: Choice<A> | undefined): Ch
   if (own === undefined) return { key: Array.join(m.beforeKeys, ">"), label: "", action: before }
   const action = m.chain === undefined ? own.action : m.chain(before, own.action)
   return { ...own, key: Array.join([...m.beforeKeys, own.key], ">"), action }
-}
-
-/** The match's own id: the shown leaf's key, a vary's or a between's own id, never their numbers or weights. */
-const ownId = <M, A>(m: Memory<M, A>, a: Active<M, A>): string | undefined => {
-  switch (a._tag) {
-    case "Vary":
-      return m.kernel.varyId(a.vary.id, a.vary.params)
-    case "Blended":
-      return a.id
-    case "Leaf":
-      return a.leaf.same ? undefined : a.leaf.key
-    case "Empty":
-      return undefined
-    default:
-      return a satisfies never
-  }
-}
-
-/** The match's id, after the keys of the starts a switch moved through: `""` at the start. */
-export const matchIdOf = <M, A>(m: Memory<M, A>): string => {
-  const own = ownId(m, m.shown.active)
-  return Array.join(own === undefined ? m.beforeKeys : [...m.beforeKeys, own], ">")
 }
 
 /** The scene the match draws, the part held in it, and whether it stands in for a render still to land. */

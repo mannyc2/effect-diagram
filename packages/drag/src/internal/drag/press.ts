@@ -162,6 +162,7 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
     targets: targetsOf(list),
     pointer: at,
     anchor: at,
+    switched: undefined,
     t: o.t,
     matched: o.decide,
     shown: emptyShown(),

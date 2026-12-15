@@ -51,6 +51,7 @@ interface Mods<M, A> {
   readonly onDrop: Array<(choice: Choice<A>, model: M) => Choice<A>>
   readonly during: Array<(scene: Scene.Scene, preview: Preview<A>) => Scene.Scene>
   chaining: boolean
+  within: number | undefined
 }
 
 interface Ctx<M, A> extends DecideOptions {
@@ -79,6 +80,28 @@ const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
 export const activeLeaf = <M, A>(a: Active<M, A>): Leaf<M, A> | undefined => {
   if (a._tag === "Leaf") return a.leaf
   return a._tag === "Blended" && a.heaviest?._tag === "Leaf" ? a.heaviest.leaf : undefined
+}
+
+/** The match's own id: the shown leaf's key, a vary's or a between's own id, never their numbers or weights. */
+const ownId = <M, A>(m: Memory<M, A>, a: Active<M, A>): string | undefined => {
+  switch (a._tag) {
+    case "Vary":
+      return m.kernel.varyId(a.vary.id, a.vary.params)
+    case "Blended":
+      return a.id
+    case "Leaf":
+      return a.leaf.same ? undefined : a.leaf.key
+    case "Empty":
+      return undefined
+    default:
+      return a satisfies never
+  }
+}
+
+/** A match's id (the one shown unless given), after the keys of the starts a switch went through: `""` at the start. */
+export const matchIdOf = <M, A>(m: Memory<M, A>, active: Active<M, A> = m.shown.active): string => {
+  const own = ownId(m, active)
+  return Array.join(own === undefined ? m.beforeKeys : [...m.beforeKeys, own], ">")
 }
 
 /** Whether the match shows `leaf` now: a zone it shows holds the pointer over its start box too. */
@@ -247,7 +270,10 @@ const evalClosest = <M, A>(
     results[best] = nothing()
     best = pick(c, results, path, stickiness, lockPast)
   }
-  if (c.commit && best >= 0) c.m.winners.set(path, best)
+  if (c.commit && best >= 0) {
+    if (c.m.winners.get(path) !== best) c.mods.within = Math.min(c.mods.within ?? Infinity, stickiness)
+    c.m.winners.set(path, best)
+  }
   const won = results[best]
   const near = nearOf(results)
   return won === undefined ? nothing(near) : { ...won, near }
@@ -453,7 +479,15 @@ const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>, path: string): Result<M, A
  * holds the grabbed point (`heldAt`), and the modifiers over it.
  */
 export const decide = <M, A>(m: Memory<M, A>, pointer: Point, options: DecideOptions): Shown<M, A> => {
-  const mods: Mods<M, A> = { far: new Set(), floating: false, snap: undefined, onDrop: [], during: [], chaining: false }
+  const mods: Mods<M, A> = {
+    far: new Set(),
+    floating: false,
+    snap: undefined,
+    onDrop: [],
+    during: [],
+    chaining: false,
+    within: undefined
+  }
   const r = evaluate({ ...options, m, p: heldAt(m, pointer), pointer, mods }, m.root, "")
   return { active: r.active, ...mods }
 }

@@ -5,8 +5,8 @@
  * the test states the behaviour, and the `KNOWN` entry it names goes.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
- *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). Fixed: a match holds for the
- *   stickiness past where it switched, whichever combinator made the switch.
+ *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). Fixed: a match does not change
+ *   back within the stickiness past where it changed, whichever combinator changed it.
  * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is.
  * - TEXT_SNAPS (law 2, `still`): a label whose words change between two states, as a card's meta does on a Kanban
  *   whose cards are keyed by place.
@@ -34,7 +34,7 @@ const moveTo = (s: Drag.Session<Slider, Slider>, x: number, y: number, seq: numb
 const boxOf = (p: Drag.Preview<Slider>, id: string): Scene.Box | undefined =>
   Option.getOrUndefined(Option.map(Array.findFirst(p.scene.marks, (m) => m.id === id), (m) => Scene.bounds([m])))
 
-describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () => {
+describe("CHATTER: a match does not change back within the stickiness past where it changed", () => {
   /**
    * The start at 50 and a stop at 90, 40 px apart, each guessed where its knob is drawn, the start the background
    * too. Pressed on the knob at (50, 50), the pointer goes round the stop at 90, 45 px from it, from (45, 50), 5 px
@@ -42,14 +42,16 @@ describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () 
    * so `whenFar` stays near (the nearer gap is 45 at most, under `gapOut`). At 105° the start is 51.90 px off, 6.90
    * more than the stop, under the 8 px stickiness: the start holds. At 100° it is 54.77 px off, 9.77 more: the stop at
    * 90 takes it, 45 px off. Then 3.5 px straight out from 90, to 48.5 px from it (57.26 from the start): the nearer
-   * gap passes `gapOut`, and `whenFar` would go far, to the start. Law 3 holds a match 8 px past where it switched,
-   * whichever combinator made the switch, so 3.5 px on the stop at 90 still shows: `whenFar`'s far/near hysteresis
-   * (match.ts `evalWhenFar`, on the nearest gap) is apart from `closest`'s stickiness (`pick`), and a switch `closest`
-   * made with the nearest gap between `gapIn` and `gapOut` was undone by `whenFar` as little as `gapOut` minus that
-   * gap on.
+   * gap passes `gapOut`, and `whenFar` would go far, back to the start. Law 3 holds a match against changing back
+   * within 8 px of where it changed, whichever combinator would change it, so 3.5 px on the stop at 90 still shows,
+   * 7.5 px on (52.5 px from it), and back at 4.5 px on; 8.5 px on, 53.5 px from it and 60.98 from the start, `whenFar`
+   * goes far, to the start. (Each step goes more than the 2 px of tremor, under which nothing shown gives way either.)
+   * `whenFar`'s far/near hysteresis (match.ts `evalWhenFar`, on the nearest gap) is apart from `closest`'s stickiness
+   * (`pick`): a switch `closest` made with the nearest gap between `gapIn` and `gapOut` was undone by `whenFar` as
+   * little as `gapOut` minus that gap on.
    */
   it.effect(
-    "a switch closest made 45 px from the stop holds 3.5 px on, past gapOut (48), where whenFar alone would go far: a match holds for the 8 px stickiness past where it switched",
+    "a switch closest made 45 px from the stop holds up to 7.5 px on, past gapOut (48), where whenFar alone would go far, and gives way 8.5 px on: a match does not change back within the 8 px stickiness past where it changed",
     () =>
       Effect.gen(function*() {
         const start = Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) })
@@ -67,10 +69,13 @@ describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () 
         const seen: Array<string> = []
         for (const [i, at] of round.entries()) seen.push((yield* moveTo(s, at.x, at.y, i + 1)).matchId)
         const out = (100 * Math.PI) / 180
-        const last = yield* moveTo(s, 90 + 48.5 * Math.cos(out), 50 + 48.5 * Math.sin(out), round.length + 1)
-        seen.push(last.matchId)
-        // The start's own state shows as "", as the press does: twelve samples of it, then 90, held 3.5 px on.
-        expect(seen).toEqual([...Array.replicate("", 12), "value=90", "value=90"])
+        for (const [i, r] of [48.5, 52.5, 49.5, 53.5].entries()) {
+          const at = { x: 90 + r * Math.cos(out), y: 50 + r * Math.sin(out) }
+          seen.push((yield* moveTo(s, at.x, at.y, round.length + 1 + i)).matchId)
+        }
+        // The start's own state shows as "", as the press does: twelve samples of it, then 90, held 3.5, 7.5 and 4.5 px
+        // on, and the start 8.5 px on.
+        expect(seen).toEqual([...Array.replicate("", 12), "value=90", "value=90", "value=90", "value=90", ""])
       })
   )
 })

@@ -132,8 +132,8 @@ interface Known {
 // order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
 // layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
 // snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again. m2-drag's
-// third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`. Its fourth holds a match for the stickiness
-// past where it switched, whichever combinator made the switch: `CHATTER` is gone.
+// third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`. Its fourth keeps a match from changing back
+// within the stickiness past where it changed, whichever combinator would change it: `CHATTER` is gone.
 const TEXT_SNAPS = "at rest, a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor " +
   "whole from the heavier side, so it jumps at the fade's middle: a task's label or score keyed by its place and " +
   "handed to the next task (Gantt's 74.90 px, Journey's 50.48 px), a commit's chip (chip/8, 55.92 px), a cause's " +

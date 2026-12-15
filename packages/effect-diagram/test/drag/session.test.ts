@@ -94,6 +94,21 @@ describe("Drag session: stamps", () => {
       }
     }))
 
+  it.effect("goes on to a third state within the stickiness past a change, holding only against going back", () =>
+    Effect.gen(function*() {
+      // The start at 50, stops at 80 and 100, pressed at 50. At 89.5 the start is 39.5 px off, 80 9.5 and 100 10.5: 80
+      // takes it. 4.5 px on, at 94, 80 is 14 px off and 100 6, 8 px nearer: 100 takes it, though the match changed
+      // only 4.5 px back, since it does not go back to the start (law 3 holds only a change back).
+      const s = yield* Drag.start(slider({ spec: () => stops([50, 80, 100]) }), pressAt(50))
+      const seen: Array<string> = []
+      for (const [i, x] of [89.5, 94].entries()) {
+        yield* s.move(sample(x, i + 1))
+        yield* s.awaitSettled
+        seen.push((yield* s.latest).matchId)
+      }
+      expect(seen).toEqual(["value=80", "value=100"])
+    }))
+
   it.effect("ignores a sample older than one it answered", () =>
     Effect.gen(function*() {
       const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))

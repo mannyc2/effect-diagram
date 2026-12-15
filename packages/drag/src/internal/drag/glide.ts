@@ -10,7 +10,7 @@
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import { activeLeaf, decide, gapOf, sameActive } from "./match.ts"
+import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
 import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown } from "./memory.ts"
 
 type Point = Scene.Point
@@ -128,7 +128,9 @@ export const adoptPending = <M, A>(m: Memory<M, A>): void => {
 /**
  * A pointer sample at `p` (the scene's space) at `t` ms: tremor within the jitter of where the pointer last moved,
  * else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
- * first, so a press held still matches nothing (drag-semantics 1). Plain, O(states).
+ * first, so a press held still matches nothing (drag-semantics 1). Under tremor nothing shown gives way, nor does it
+ * give way back to what it changed from within the stickiness of where it changed, whichever combinator changed it
+ * (law 3: a trial match finds the way back first). Plain, O(states).
  */
 export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   if (!isFinitePoint(p)) return
@@ -144,6 +146,10 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   glide(m, paid)
   if (tremor && !m.matched) return
   m.matched = true
-  m.shown = decide(m, p, { commit: true, hold: tremor })
+  const [held, was, last] = [heldAt(m, p), matchIdOf(m), m.switched]
+  const back = !tremor && m.kernel.hysteresis && last !== undefined && hyp(held, last.at) < last.within &&
+    matchIdOf(m, decide(m, p, { commit: false, hold: false }).active) === last.from
+  m.shown = decide(m, p, { commit: true, hold: tremor || back })
+  if (matchIdOf(m) !== was) m.switched = { at: held, from: was, within: m.shown.within ?? m.feel.stickiness }
   adoptPending(m)
 }

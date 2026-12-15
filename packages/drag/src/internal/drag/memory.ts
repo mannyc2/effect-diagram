@@ -174,6 +174,8 @@ export interface Shown<M, A> {
   readonly chaining: boolean
   /** Which `whenFar` backgrounds are on, by path: part of the match, so adopting a target never flips one. */
   readonly far: ReadonlySet<string>
+  /** The least stickiness of the `closest`s whose pick changed in the match that made this, if any did. */
+  readonly within?: number | undefined
 }
 
 export const emptyShown = <M, A>(): Shown<M, A> => ({
@@ -248,6 +250,8 @@ export interface Memory<M, A> {
   pointer: Point
   /** Where the pointer last moved past the jitter: a sample within `jitter` of it is tremor. */
   anchor: Point
+  /** The match's last change of id (`Switched`); undefined till it changes. */
+  switched: Switched | undefined
   /** The last sample's time, ms, run on by the time the pointer rests with no sample (`glide.ts`'s `restTill`). */
   t: number
   /**
@@ -258,6 +262,17 @@ export interface Memory<M, A> {
   shown: Shown<M, A>
   /** A landed render still fading in; undefined once it is in. */
   display: Display | undefined
+}
+
+/**
+ * A change of the match's id, whatever combinator made it: where the pointer held the grabbed point then (`heldAt`),
+ * the id it changed from, and how far past it the match does not change back (`within`, the stickiness of the
+ * `closest` whose pick changed, the feel's where none did): law 3's hold, `glide.ts`'s `step`.
+ */
+export interface Switched {
+  readonly at: Point
+  readonly from: string
+  readonly within: number
 }
 
 export const isFinitePoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)

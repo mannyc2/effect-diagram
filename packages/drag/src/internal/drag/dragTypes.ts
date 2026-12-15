@@ -44,7 +44,10 @@ export const tolerance = 1e-6 as const
 export interface FeelConfig {
   /** Displacement that pays a landed render in (64): a third of it at most per sample, so a flick never pops. */
   readonly admitPx: Units.ScreenPx
-  /** How much nearer another state must be before the shown one gives way (8). */
+  /**
+   * How much nearer another state must be before the shown one gives way, and how far past where the match last
+   * changed it does not change back, whatever changed it (8).
+   */
   readonly stickinessPx: Units.ScreenPx
   /** How far from every state a generated drag's background takes over (48). */
   readonly farPx: Units.ScreenPx

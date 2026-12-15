@@ -7,8 +7,8 @@
  * carries a pointer (the flowchart below); in each state's drawing (`in: "state"`), a container's frame can cover the
  * press and the way to another container. And the engine reads a zone off its part's main mark, and lets the zone
  * shown keep the pointer from a smaller one inside it (LANE_ZONE and NESTED_HOLDS in `../drag/diagnosed.test.ts`,
- * m2-drag's). What lands them all: a move that takes the pointer over its container as pressed and where it draws the
- * part, as a state does there.
+ * m2-diagnose's). What lands them all: a move that takes the pointer over its container as pressed and where it draws
+ * the part, as a state does there.
  *
  * Worked by hand on the sequence guide's example, drawn at its own size. POST /orders (Web app to API) is in no block;
  * alt1's frame runs from (176.5, 193) to (405.5, 372). Pressed at its arrow's middle, (129.95, 179), the message is

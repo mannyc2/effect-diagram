@@ -41,10 +41,10 @@
  *   its lane. The zone is read off the part's main mark, the heading, so a card let go over the lane below it misses
  *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found
  *   making the catalog's `into` a drop zone (`../catalog/zones.test.ts`, which keeps a state for every container).
- *   m2-drag's.
+ *   m2-diagnose's.
  * - NESTED_HOLDS (no law sees it): two drop zones, one inside the other, as a sequence's block inside a block. Inside
  *   both, each zone's gap is 0, so the one shown keeps winning within the stickiness, and the outer, shown first on the
- *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. m2-drag's.
+ *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. m2-diagnose's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -639,7 +639,7 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
    * ahead of every card in the keys' walk, which reads the parts in the order their main marks are drawn, lanes first.
    */
   it.effect.fails(
-    "a zone over Done takes the card let go anywhere over Done's lane, not over its heading alone (press.ts, land.ts; m2-drag, M2)",
+    "a zone over Done takes the card let go anywhere over Done's lane, not over its heading alone (press.ts, land.ts; m2-diagnose, M2)",
     () =>
       Effect.gen(function*() {
         const { scene } = yield* Diagram.drawTotal(Kanban, release, { width: 640 })
@@ -682,7 +682,7 @@ describe("NESTED_HOLDS: of two drop zones that hold the pointer, one inside the 
    * Hello in outer. A zone inside the one shown that holds the pointer is nearer by every measure but the gap.
    */
   it.effect.fails(
-    "carried through outer's frame into inner's, the drag shows inner and lands there (match.ts pick; m2-drag, M2)",
+    "carried through outer's frame into inner's, the drag shows inner and lands there (match.ts pick; m2-diagnose, M2)",
     () =>
       Effect.gen(function*() {
         const target = Diagram.dragTarget(Sequence)

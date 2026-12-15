@@ -184,6 +184,10 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     ["pointerleave", leave]
   ] as const
   for (const [name, f] of on) node.addEventListener(name, f, { signal })
+  // A press whose box the page takes out of the document loses its capture there: the browser fires the
+  // lostpointercapture at the document, which the box no longer reaches (Chrome 151, REMOVED_HELD). One that comes up
+  // from the box is ended already by then.
+  node.ownerDocument.addEventListener("lostpointercapture", end, { signal })
   node.addEventListener("wheel", two.wheel, { passive: false, signal })
   return () => listening.abort()
 }

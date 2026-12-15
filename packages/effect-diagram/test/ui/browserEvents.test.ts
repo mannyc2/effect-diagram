@@ -81,10 +81,12 @@ describe("the board under the events Chrome fires", () => {
    * `lostpointercapture` came at the document, its `buttons` 1, and the moves and the release after it at the element
    * under the pointer. The mount hears its box alone, so it reports nothing more, and the board holds the part, as
    * above. Expected, by the mount's own word for a capture lost while its pointer is pressed ("one lost while it is
-   * pressed cancels it", `gestures.ts`): the press, its moves, then a cancel of its pointer.
+   * pressed cancels it", `gestures.ts`): the press, its moves, then a cancel of its pointer. Fixed: the mount hears a
+   * capture lost at its box's document too. A press and release on the box before it, its capture lost after the
+   * release at the box and so at the document too as it bubbles there, is its press and release alone.
    */
-  it.effect.fails(
-    "a press whose box the page takes out of the document is cancelled, its capture lost at the document (REMOVED_HELD: the mount listens on its box alone, gestures.ts listen; m2-interaction, M2)",
+  it.effect(
+    "a press whose box the page takes out of the document is cancelled, its capture lost at the document (REMOVED_HELD)",
     () =>
       run(Effect.gen(function*() {
         const [page, node] = [document.createElement("div"), document.createElement("div")]
@@ -113,6 +115,10 @@ describe("the board under the events Chrome fires", () => {
             cancelable: true,
             composed: true
           })
+        // A click first, its capture lost at the box after its release, as Chrome fires it.
+        for (const type of ["pointerdown", "pointerup", "lostpointercapture"]) {
+          node.dispatchEvent(mouse(type, docs.x, 0, type === "pointerdown" ? 1 : 0))
+        }
         for (const e of [mouse("pointerdown", docs.x, 0, 1), mouse("gotpointercapture", docs.x + 10, -1, 1)]) {
           node.dispatchEvent(e)
         }
@@ -124,7 +130,7 @@ describe("the board under the events Chrome fires", () => {
         document.body.dispatchEvent(mouse("pointermove", docs.x + 30, -1, 1))
         document.body.dispatchEvent(mouse("pointerup", docs.x + 30, 0, 0))
         yield* TestHost.settle
-        expect(got).toEqual(["Down 1", "Move 1", "Move 1", "Cancel 1"])
+        expect(got).toEqual(["Down 1", "Up 1", "Down 1", "Move 1", "Move 1", "Cancel 1"])
       }))
   )
 

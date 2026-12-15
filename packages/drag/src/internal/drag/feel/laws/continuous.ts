@@ -14,7 +14,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSettled } from "../drive.ts"
+import { check, HZ120, rest, type Run, type Seen, settledPreview, walk } from "../drive.ts"
 import { shownFrom, type Starts, startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through, toSegment } from "../paths.ts"
@@ -206,8 +206,59 @@ const sweep = <S, A, R, E>(ctx: Ctx<S, A, R, E>, reach: number): ReadonlyArray<P
 }
 
 /**
+ * How far from `p` a listed state could put the grabbed point: the nearest anchor, or where two anchors lie under a px
+ * apart, both within a px of `p`, the farther of them, the pointer telling the two apart no more than `glides` does
+ * (feel/rate.ts `Twins`; spec 04 §4.1 item 4, M2).
+ */
+const twinReach = (anchors: ReadonlyArray<Point>, p: Point): number => {
+  let most = Array.reduce(anchors, Infinity, (d, a) => Math.min(d, hyp(a, p)))
+  Array.forEach(anchors, (a, i) => {
+    for (const b of anchors.slice(i + 1)) {
+      if (hyp(a, b) < 1 && hyp(a, p) <= 1 && hyp(b, p) <= 1) most = Math.max(most, hyp(a, p), hyp(b, p))
+    }
+  })
+  return most
+}
+
+/**
+ * At rest `settleFrames` samples at each of `ends`, past the anchors, a settled continuous preview that shows a state
+ * its epoch's spec does not list (a vary's numbers, a blend by its join) is that state's render, drawn from the
+ * epoch's own start (`drawShown`), landed and faded in (drag-semantics §5): every mark within half a screen px of where
+ * the render draws it, the held part too, which past the numbers' reach stays where they stop (§7). Read at rest, not
+ * on every settled frame, which may still be fading a landing in (law 2); a state that cannot be drawn so is
+ * `statesGlide`'s to count. A part under `withFloating` is drawn on the pointer, but a law reads no spec's insides
+ * (`Driver`): such a part past its vary's reach fails here (spec 04 §4.1 item 4, M2).
+ */
+const drawnAtRest = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  run: Run<S, A, R, E>,
+  specs: Map<number, Drag.Spec<S, A>>,
+  ends: ReadonlyArray<Point>
+) =>
+  Effect.gen(function*() {
+    for (const end of ends) {
+      for (const [e, spec] of yield* walkKeeping(run, line(run.sample.at, end, 6), HZ120)) {
+        if (!specs.has(e)) specs.set(e, spec)
+      }
+      yield* rest(run, settleFrames(ctx), HZ120)
+      const p = yield* settledPreview(run)
+      const drawing = p.continuous ? yield* drawShown(ctx, yield* startsOf(ctx, run.seen, specs), p) : undefined
+      if (drawing === undefined || Result.isFailure(drawing) || Option.isNone(drawing.success)) continue
+      const most = mostChanged(drawnOf(p.scene), drawing.success.value.drawn, ctx.zoom, ctx.diag)
+      yield* check(
+        most.change <= 0.5,
+        `at rest past the anchors, mark ${most.id} is ${most.change.toFixed(2)} px from where the state shown draws it`,
+        () => ({ pointer: end, matchId: p.matchId })
+      )
+      ctx.tally.checked += 1
+    }
+  })
+
+/**
  * `follow`: in a settled continuous preview the grabbed point is no farther from the pointer than the pointer is from
- * the nearest listed state's anchor (and half a px): under it wherever a listed state could put it.
+ * the nearest listed state's anchor (and half a px): under it wherever a listed state could put it. Near two anchors
+ * under a px apart, the farther of them (`twinReach`): an engine may show either. At rest at each end of the walk, past
+ * the anchors, the preview is the state it shows, drawn (`drawnAtRest`).
  */
 export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>
@@ -216,19 +267,21 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const anchors = anchorPoints(ctx)
       if (anchors.length === 0) return
       const from = run.seen.length
-      yield* walkSettled(run, through(run.sample.at, sweep(ctx, 40), 1.5), HZ120)
+      const swept = sweep(ctx, 40)
+      const specs = new Map(yield* walkKeeping(run, through(run.sample.at, swept, 1.5), HZ120))
       for (const s of run.seen.slice(from)) {
         if (!s.preview.continuous || !s.preview.settled) continue
         const grip = heldGrip(ctx, s.preview)
-        const nearest = Array.reduce(anchors, Infinity, (d, a) => Math.min(d, hyp(a, s.sample.at)))
+        const reach = twinReach(anchors, s.sample.at)
         const miss = Option.match(grip, { onNone: () => Infinity, onSome: (g) => hyp(g, s.sample.at) })
         yield* check(
-          miss <= nearest + 0.5,
-          `the grabbed point is ${miss.toFixed(2)} px from the pointer, ${nearest.toFixed(2)} px from a listed state`,
+          miss <= reach + 0.5,
+          `the grabbed point is ${miss.toFixed(2)} px from the pointer, ${reach.toFixed(2)} px from a listed state`,
           () => ({ pointer: s.sample.at, grip: Option.getOrUndefined(grip), matchId: s.preview.matchId })
         )
         ctx.tally.checked += 1
       }
+      yield* drawnAtRest(ctx, run, specs, Array.getSomes([Array.last(swept), Array.head(swept)]))
     }))
 
 /**

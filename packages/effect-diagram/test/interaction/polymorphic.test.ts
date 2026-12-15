@@ -2,7 +2,8 @@
  * Suite 1 of the interaction laws (`InteractionLaws.dragPolymorphicLaw`, spec 04 §4.2): an app's own drag target, a
  * knob over a state of its own with no diagram (`./app.ts`), passes every feel law on the drag every caller gets, in
  * each of its modes, the blended knob's included (m2-drag's fixes emptied `test/laws/drag-feel-real.test.ts`'s KNOWN
- * list, and this suite's with it). Then the four kernel mutants planted through the engine's seam
+ * list, and this suite's with it), but `follow`, which reads the continuous knob past its reach as it reads the
+ * slider (`KNOWN`). Then the four kernel mutants planted through the engine's seam
  * (drag-semantics.md), each rejected by the law on the mode its feel law is aimed at, which the real kernel passes. A
  * target that measures text is refused by the law's type (`polymorphic.type.test.ts`).
  */
@@ -23,13 +24,26 @@ const { InteractionLaws } = Testing
 
 const OK = { law: "dragPolymorphicLaw", ok: true }
 
+/**
+ * A bug in the engine a feel law finds on the knob, by the law. PAST_REACH: the continuous knob is the slider's vary,
+ * kept on its track, and `follow` reads it as `test/laws/drag-feel-real.test.ts` reads the slider.
+ */
+const KNOWN: Partial<Record<DragTesting.Law, string>> = {
+  follow: "pressed at 50 in its continuous mode (case 2), at zoom 0.5, at rest 40 screen px past its anchors the " +
+    "solve stops at the track's start, value 0, and the engine draws the knob under the pointer, 19.00 px from its " +
+    "render (m2-diagnose's PAST_REACH; view.ts placedOf, m2-drag's round 6 item 2, M2)"
+}
+
 describe("dragPolymorphicLaw: an app's own knob feels as a diagram's drags do", () => {
   for (const law of laws) {
-    it.effect(`${law} holds on the knob ${Array.join(MODES, ", ")}`, () =>
+    const known = KNOWN[law]
+    const run = () =>
       Effect.map(
         InteractionLaws.dragPolymorphicLaw(app, casesOf(MODES), { laws: [law] }),
         (result) => expect(result).toEqual(OK)
-      ))
+      )
+    if (known === undefined) it.effect(`${law} holds on the knob ${Array.join(MODES, ", ")}`, run)
+    else it.effect.fails(`${law} on the knob fails: ${known}`, run)
   }
 })
 

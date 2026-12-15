@@ -2,11 +2,12 @@
  * Suite 4 of the interaction laws (`InteractionLaws`, spec 04 §4.2): an `accept` that needs a service and waits refuses
  * cleanly and holds no lock while it waits, a hand's drop it holds shown in hand till it answers
  * (`acceptEffectServicesLaw`), passing on the board for a kanban and a flowchart, and rejecting `v2/p4-board`'s commit
- * (one lock every change took as it asked `accept`) and a board that lands what the page refuses; and a camera's zoom
- * is anchored, stepped and bounded as its options say, its pinned marks staying put on screen (`unifiedCameraLaw`),
- * passing on a stage, and on a board and a stage given the same options, their cameras agreeing, and rejecting a zoom
- * about the view's origin, a stage that drops the options it is given, a view that takes its camera into its pinned
- * marks too, and two stages that show no point alike.
+ * (one lock every change took as it asked `accept`), a board that lands what the page refuses, and one that shows a
+ * drag ended at any change that lands while its drop waits (round 5's); and a camera's zoom is anchored, stepped and
+ * bounded as its options say, its pinned marks staying put on screen (`unifiedCameraLaw`), passing on a stage, and on
+ * a board and a stage given the same options, their cameras agreeing, and rejecting a zoom about the view's origin, a
+ * stage that drops the options it is given, a view that takes its camera into its pinned marks too, and two stages
+ * that show no point alike.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -53,6 +54,21 @@ const lockedAccept = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model,
     const commit: Commit = (live, p) => Effect.ensuring(Commits.commit(live, p), lock.release(1))
     return yield* Boards.makeRecorded(diagram, model, { ...options, accept }, { commit })
   })
+
+/**
+ * Broken: a board that shows a drag ended at any change that lands while its drop waits in `accept`, as round 5's read
+ * the drop's end from the version: each commit settles the drag's end before it publishes.
+ */
+const endedByAnyChange = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) => {
+  const commit: Commit = (live, p) =>
+    Effect.andThen(
+      Effect.sync(() => {
+        live.ending = false
+      }),
+      Commits.commit(live, p)
+    )
+  return Boards.makeRecorded(diagram, model, options, { commit })
+}
 
 /** Broken: a board that asks the page's `accept` and lands the change whatever the page answers. */
 const deaf = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) => {
@@ -135,7 +151,7 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       )
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  it.effect("acceptEffectServicesLaw fails on a board that asks accept under a lock, and on one deaf to a refusal", () =>
+  it.effect("acceptEffectServicesLaw fails on a board that asks accept under a lock, one deaf to a refusal, and one that shows a drop ended at any change", () =>
     Effect.gen(function*() {
       const locked = yield* InteractionLaws.acceptEffectServicesLaw(Kanban, lockedAccept(Kanban))
       expect([locked.ok, locked.message]).toEqual([
@@ -144,6 +160,11 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       ])
       const landed = yield* InteractionLaws.acceptEffectServicesLaw(Kanban, deaf(Kanban))
       expect([landed.ok, landed.message]).toEqual([false, "a change the page refused landed"])
+      const early = yield* InteractionLaws.acceptEffectServicesLaw(Kanban, endedByAnyChange(Kanban))
+      expect([early.ok, early.message]).toEqual([
+        false,
+        "while a drop waited in the page's accept, a second change landed and the board showed the part let go"
+      ])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("unifiedCameraLaw holds on a stage", () =>

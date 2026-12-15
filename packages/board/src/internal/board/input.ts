@@ -28,6 +28,7 @@ import { land } from "./commit.ts"
 import * as Conflict from "./conflict.ts"
 import {
   type Dragging,
+  dropping,
   emit,
   type Held,
   IDLE,
@@ -172,25 +173,29 @@ const decided = <M, E>(live: Live<M, E>, h: Held<M>, d: Dragging<M>, how: "drop"
     const plays = d.mover === undefined ? motion : landing(live, d.mover, d.preview, motion)
     const landed = yield* Option.match(choice, {
       onNone: () => Effect.succeed(false),
-      onSome: (c) => Effect.map(Effect.exit(land(live, "model", c.patch, "user", plays, h.baseVersion)), Exit.isSuccess)
+      onSome: (c) =>
+        Effect.map(
+          Effect.exit(dropping(live, land(live, "model", c.patch, "user", plays, h.baseVersion))),
+          Exit.isSuccess
+        )
     })
     return [motion, landed] as const
   })
 
 /**
- * Ends the drag (`decided`), the state showing it till its end is known (`Live.ending`): a drop that lands shows it
- * ended in its own commit, at its version; one that lands nothing, or a cancel, as it ends, at the version it began
- * at. Its end is said from what the board landed: dropped, else put back. A cancel, or a drop on nothing or refused,
- * plays back to the board's state.
+ * Ends the drag (`decided`), the state showing it till its end is settled (`Live.ending`), whatever lands meanwhile: a
+ * drop that lands shows it ended in its own commit (`dropping`); one that lands nothing, refused or on nothing, or a
+ * cancel, as it ends. Its end is said from what the board landed: dropped, else put back. A cancel, or a drop on
+ * nothing or refused, plays back to the board's state.
  */
 const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
   Effect.gen(function*() {
     live.held = undefined
     const d = h.phase
     if (d._tag !== "Dragging") return
-    live.ending = live.doc.value.version
+    live.ending = true
     const over = Effect.suspend(() => {
-      live.ending = undefined
+      live.ending = false
       return release(live)
     })
     const [motion, landed] = yield* Effect.ensuring(decided(live, h, d, how), over)

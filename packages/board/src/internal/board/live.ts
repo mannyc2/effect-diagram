@@ -14,8 +14,9 @@ import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import type * as Context from "effect/Context"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import type * as FiberHandle from "effect/FiberHandle"
 import type * as Latch from "effect/Latch"
 import * as Option from "effect/Option"
@@ -286,11 +287,12 @@ export interface Live<M, E> {
   onScreen: Scene.Scene
   held?: Held<M> | undefined
   /**
-   * The version the document stood at as the drag in hand began to end (`input.ts`'s `end`: its drop through `accept`
-   * and landing, or its cancel); none once it has. While the document stands there the state shows the drag, so the
-   * change that shows it ended shows what it landed: a drop's commit, at its version, or the version it began at.
+   * Whether the drag let go is ending (`input.ts`'s `end`: its drop through `accept` and landing, or its cancel), its
+   * end not yet settled. While it is, the state shows the drag, whatever lands meanwhile (another change, while the
+   * drop waits in `accept`): the change that shows it ended shows what it landed, the drop's own commit (`Dropping`)
+   * or the end itself, so a drag is never shown ended before the board knows whether its drop landed.
    */
-  ending: number | undefined
+  ending: boolean
   sizes: Readonly<Record<string, Size>>
   /**
    * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
@@ -477,7 +479,7 @@ type Viewing<M> = Pick<State<M>, "selection" | "interaction">
 /**
  * The state as a view reads it: the document and its drawing as committed, and the camera, over the view's own (`s`'s
  * selection and interaction). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no
- * longer held shows as idle once its end is known: its drop's commit, or the end itself (`ending`).
+ * longer held shows as idle once its end is settled: its drop's own commit, or the end itself (`ending`).
  */
 const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const doc = live.doc.value
@@ -485,7 +487,7 @@ const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
   const kept = (part: string) => present === undefined || present.has(part)
   const i = s.interaction
-  const gone = (i._tag === "Dragging" && live.held === undefined && live.ending !== doc.version) ||
+  const gone = (i._tag === "Dragging" && live.held === undefined && !live.ending) ||
     (i._tag === "Hover" && !kept(i.part))
   return {
     ...s,
@@ -560,10 +562,40 @@ export const tell = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> 
   Effect.tx(Effect.andThen(TxPubSub.publish(live.bus, event), logged(live, event)))
 
 /**
+ * The boards whose drag's drop the fiber lands (`input.ts`'s `decided`): a commit there that moves the document's
+ * version is the drop's own, and settles the drag's end as landed (`Live.ending`). The fiber's own, so another's
+ * change landing while the drop waits in `accept` settles nothing.
+ */
+export class Dropping extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
+  "~effect-diagram/board/Dropping",
+  { defaultValue: () => [] }
+) {}
+
+/** `effect` run as the fiber that lands `live`'s drop (`Dropping`). */
+export const dropping = <M, E, A, Err, R>(
+  live: Live<M, E>,
+  effect: Effect.Effect<A, Err, R>
+): Effect.Effect<A, Err, R> =>
+  Effect.gen(function*() {
+    return yield* Effect.provideService(effect, Dropping, [...(yield* Dropping), live])
+  })
+
+/** The transaction, and whether it moved the document's version: a change it landed. */
+const moving = <M, E, A>(live: Live<M, E>, transaction: Effect.Effect<A>) => {
+  const version = Effect.map(TxRef.get(live.doc), (doc) => doc.version)
+  return Effect.tx(Effect.gen(function*() {
+    const was = yield* version
+    const value = yield* transaction
+    return { value, moved: (yield* version) !== was }
+  }))
+}
+
+/**
  * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the
  * transaction or just after it leaves the state agreeing with the document. A board with no width draws its forms
- * first (`formed`), so a view that reads the state reads the forms of its document. Says, beside the transaction's
- * answer, whether the part under the mouse went with the scene.
+ * first (`formed`), so a view that reads the state reads the forms of its document. A change the fiber lands for the
+ * drag's drop settles the drag's end first (`Dropping`), so the state shows the drag ended in the drop's own commit.
+ * Says, beside the transaction's answer, whether the part under the mouse went with the scene.
  */
 export const committing = <M, E, A>(
   live: Live<M, E>,
@@ -572,11 +604,13 @@ export const committing = <M, E, A>(
   Effect.suspend(() => {
     const told = { hoverGone: false }
     return Effect.map(
-      Effect.onExit(Effect.tap(Effect.tx(transaction), () => formed(live)), () =>
-        Effect.map(publish(live), (gone) => {
-          told.hoverGone = gone
+      Effect.onExit(Effect.tap(moving(live, transaction), () => formed(live)), (exit) =>
+        Effect.gen(function*() {
+          const drops = Exit.isSuccess(exit) && exit.value.moved && (yield* Dropping).includes(live)
+          if (drops) live.ending = false
+          told.hoverGone = yield* publish(live)
         })),
-      (value) => ({ value, hoverGone: told.hoverGone })
+      ({ value }) => ({ value, hoverGone: told.hoverGone })
     )
   })
 

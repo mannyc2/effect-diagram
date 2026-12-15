@@ -32,6 +32,8 @@
  *   the numbers, off the state it shows, where drag-semantics §7 puts it at the nearest point the constraints allow:
  *   a drop lands on that state and the part jumps back. `follow` reads the part drawn under the pointer as following.
  *   m2-drag's.
+ * - FRESH_NUMBERS (law 6, `order`, which hangs on it): a `VarySolver` that answers the numbers a vary has in a new
+ *   array, as one written with `Array.map` does, asks for a render at every sample, at rest too. m2-drag's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -41,9 +43,11 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { levenbergMarquardt } from "../../../drag/src/internal/drag/services.ts"
 import { boxOf, continuous, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
 describe("CHATTER: a match does not change back within the stickiness past where it changed", () => {
@@ -431,6 +435,52 @@ describe("PAST_REACH: a vary's held part is drawn where its numbers put it, at t
           value: 300,
           knob: 295
         })
+      })
+  )
+})
+
+describe("FRESH_NUMBERS: a solve that finds the numbers a vary has asks for no render, in whatever array it answers", () => {
+  /** Levenberg-Marquardt's numbers in a new array each time, as a solver written with `Array.map` answers them. */
+  const copied = Layer.succeed(
+    Drag.VarySolver,
+    Drag.VarySolver.of({ solve: (problem) => [...levenbergMarquardt.solve(problem)] })
+  )
+  /** The renders the slider's continuous drag asks for while the pointer rests at 100, walked there from 50. */
+  const askedAtRest = (solver: Layer.Layer<Drag.VarySolver>) =>
+    Effect.gen(function*() {
+      let asked = 0
+      const target = slider({
+        spec: (state) => continuous(state),
+        render: (state) =>
+          Effect.sync(() => {
+            asked += 1
+            return sceneAt(state.value)
+          })
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      for (let k = 1; k <= 10; k++) yield* moveTo(s, 50 + 5 * k, 50, k)
+      const walked = asked
+      for (let k = 11; k <= 20; k++) yield* moveTo(s, 100, 50, k)
+      return asked - walked
+    }).pipe(Effect.provide(solver))
+  /**
+   * Pressed on the knob at 50, the pointer walks to 100, 5 px a sample, then rests there ten samples, the drag settling
+   * at each. At rest the knob is under the pointer and each solve finds the numbers the vary has, value 100: the miss
+   * is under a millionth of a px, so Levenberg-Marquardt's loop never runs and it answers the array it was given. No
+   * render is asked for at rest (drag-semantics §7: a sample where the last one was finds the numbers it already has
+   * and asks for no render). The same numbers in a new array asked for one at every sample, ten of ten: match.ts
+   * evalVary reads a solve's numbers as new by reference (`q !== v.params`), where view.ts reads a render's by
+   * `sameNumbers`, to a ten-thousandth of a px. A `VarySolver` is swappable (PAT-20), and nothing asks it to answer the
+   * array it was given. Law 6 (`order`) hangs on it rather than failing: at a stop it lets a held render land and moves
+   * to the same point again while one is held, and each move asks for another.
+   */
+  it.effect.fails(
+    "ten samples at rest ask for no render, the solver's numbers the vary's in the array it was given or in a new one (match.ts evalVary; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const own = yield* askedAtRest(Drag.layerLevenbergMarquardt)
+        const fresh = yield* askedAtRest(copied)
+        expect({ own, fresh }).toEqual({ own: 0, fresh: 0 })
       })
   )
 })

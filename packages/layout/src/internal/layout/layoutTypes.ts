@@ -172,6 +172,11 @@ export interface Placed {
   /** Rules the engine honours but could not meet (a pin inside another node, a cycle of orders). */
   readonly unmet: ReadonlyArray<Rule>
   /**
+   * Where the content starts when it passes the top or left edge and stays there (an engine that honours `Pin` keeps a
+   * box pinned past it where it is pinned): the least x and y, the one below 0 or 0. Absent, the content starts at 0.
+   */
+  readonly origin?: { readonly x: number; readonly y: number } | undefined
+  /**
    * What the composer found on the way, each `at` a rule's place in the graph's `rules` (`/layout/rules/2`), which
    * a drawing maps to the model's: a rule a group's engine does not honour, a clash, a pin against the flow, a rule
    * that names no part.

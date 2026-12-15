@@ -149,8 +149,14 @@ export interface Target<S, A = S, R = never, E = never> {
   readonly labelOf?: ((action: A) => string) | undefined
   /** Two actions in turn as one, from the start. Absent, the later, which is right where an action is a state. */
   readonly chain?: ((before: A, after: A) => A) | undefined
-  /** Whether the part keyed `part` is grabbed by its ends (a line). Absent, no part is. */
-  readonly hasEnds?: ((part: string) => boolean) | undefined
+  /**
+   * Whether the part keyed `part` is grabbed by its ends (a line) in `state`, the state it is pressed in. Absent, no
+   * part is. Why (M2): a key says nothing of ends where a collection holds lines and other parts with ids alike (in a
+   * sequence's steps a message with an id is a line, an else or a note with one is not), so with no state the engine
+   * grabbed an else with an id by an end the catalog never reads its press by. Additive: a target that ignores the
+   * state still fits.
+   */
+  readonly hasEnds?: ((part: string, state: S) => boolean) | undefined
   /**
    * The held part's key once `action` is drawn from `state`, the state it applies to. Absent, it keeps its key. Why
    * (M2): a line keyed by its ends that an end move makes a repeat is drawn `a->b#2`, its `#n` counted over the lines

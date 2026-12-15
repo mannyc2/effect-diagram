@@ -26,6 +26,24 @@
  * Checked on `Diagram.moves` and `Diagram.generate`, and shown failing on what offers every move the else's drags
  * reach, refusals and all, and on a catalog that reads a press on a step with an id as an end wherever its collection
  * holds lines, as the catalog did (it offered the else with an id nothing).
+ *
+ * The engine reads the press as the catalog does: a pointer drag of the else with an id grabs it by its body. Worked
+ * by hand on an alt `outer` (over Web, API and Bank) holding Pay (Web to API), an alt `inner` holding Check (API to
+ * Bank), the else `otherwise` and Done (API to Web). The lifelines stand at x 66, 143 and 223.5. A block's frame
+ * reaches 24 px past its outer lifelines, 10 more for each block nested in it: outer's from 32 to 257.5, inner's from
+ * 119 to 247.5. The else's divider runs across the frame of the block that takes it: under outer, at y 272, inner's
+ * frame closing above it at 258; moved into inner (inner then takes it, its run being inner, Check and the else), at
+ * y 258.
+ *
+ * - Pressed at the middle of its divider, (144.75, 272), the else is held there: in the state where inner takes it,
+ *   at the middle of inner's, (183.25, 258) (`Drag.targetOf`).
+ * - Moved there in six even steps, the pointer is 40.97 px from where the else stands, nearer the move into inner by
+ *   the 8 px the shown state keeps over another from the fourth step on (13.66 px from it, 27.31 from the start), so
+ *   the drag shows the start three steps and the move into inner from the fourth, and its drop commits that move.
+ * - Grabbed by an end, as the engine read any step with an id where its collection holds lines, the press keeps
+ *   112.75 px from the divider's nearer end, `from`; inner's divider starts at 119, so the move into inner is drawn
+ *   for a pointer at (231.75, 258), 48.5 px past its middle, and at its middle the pointer stays nearer the start
+ *   (40.97 px): the drag never shows the move, and a drop puts the else back.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -100,6 +118,8 @@ const real: Moves = (model, scene, part) => Diagram.moves(Sequence, model, scene
 /** Broken: every move the else's drags reach that edits something, the ones the model refuses among them. */
 const everyReached: Moves = (model, scene, part) =>
   Array.filter(Drag.actionsOf(target, model, scene, Part.key(part)), (c) => c.patch.length > 0)
+/** A part keyed by its place (`#3`): what a key alone says has no ends, where its collection holds lines. */
+const PLACED = /^#\d+$/
 /**
  * Broken: a press read as an end wherever the part's collection holds lines and the part is not keyed by its place,
  * the catalog's drags generated for that grab (as the catalog read a step with an id), the model's refusals left out.
@@ -109,7 +129,7 @@ const endsByKey: Moves = (model, scene, part) =>
     drag: (_generated, state, pressed, press) =>
       Diagram.generate(Sequence, state, scene, pressed, {
         at: press.at,
-        grab: Drag.grabOf(scene, Part.key(pressed), press.at, target.hasEnds?.(Part.key(pressed)) ?? false)
+        grab: Drag.grabOf(scene, Part.key(pressed), press.at, !PLACED.test(pressed.id))
       }).all
   })
 
@@ -142,7 +162,7 @@ const pressesOf = (scene: Scene.Scene, key: string): ReadonlyArray<Scene.Point> 
 describe("Diagram.moves: a sequence's else is a step, pressed by its body and offered the moves the model takes", () => {
   it.effect("the guide example's else: never grabbed by ends, put before Authorise or after the note", () =>
     Effect.gen(function*() {
-      expect([target.hasEnds?.("steps/#3"), target.hasEnds?.("steps/web->api")]).toEqual([false, true])
+      expect([target.hasEnds?.("steps/#3", MODEL), target.hasEnds?.("steps/web->api", MODEL)]).toEqual([false, true])
       expect(yield* offered(real, MODEL, ELSE)).toEqual(ANSWERS)
       expect(yield* offered(everyReached, MODEL, ELSE)).not.toEqual(ANSWERS)
     }).pipe(Effect.provide(Testing.fixedText())))
@@ -156,7 +176,7 @@ describe("Diagram.moves: a sequence's else is a step, pressed by its body and of
       )
       expect(ends.length).toBe(2)
       for (const at of ends) {
-        const grab = Drag.grabOf(scene, Part.key(ELSE), at, target.hasEnds?.(Part.key(ELSE)) ?? false)
+        const grab = Drag.grabOf(scene, Part.key(ELSE), at, target.hasEnds?.(Part.key(ELSE), MODEL) ?? false)
         const generated = Diagram.generate(Sequence, MODEL, scene, ELSE, { at, grab })
         expect([grab._tag, generated.end]).toEqual(["Body", undefined])
         const byEnd = Diagram.generate(Sequence, MODEL, scene, ELSE, { at, grab: { _tag: "End", end: "from" } })
@@ -181,5 +201,81 @@ describe("Diagram.moves: a sequence's else is a step, pressed by its body and of
         const reached = Drag.reach(target.specAt(IDS, scene, Part.key(OTHERWISE), at), target)
         expect(Array.map(Array.filter(reached, takes), (c) => c.key)).toEqual(["order:0", "order:2"])
       }
+    }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+/** An alt `outer` holding Pay, an alt `inner` holding Check, the else `otherwise` and Done. */
+const NESTED: Model = {
+  participants: [{ id: "web", label: "Web" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
+  steps: [
+    { type: "alt", id: "outer", label: "card" },
+    { type: "message", from: "web", to: "api", text: "Pay", in: "outer" },
+    { type: "alt", id: "inner", label: "3ds", in: "outer" },
+    { type: "message", from: "api", to: "bank", text: "Check", in: "inner" },
+    { type: "else", id: "otherwise", label: "invoice", in: "outer" },
+    { type: "message", from: "api", to: "web", text: "Done", in: "outer" }
+  ]
+}
+const INTO_INNER = "into:in:steps/inner"
+/** The middle of the else's divider, where it is pressed; and of its divider once inner takes it. */
+const PRESS: Scene.Point = { x: 144.75, y: 272 }
+const HELD: Scene.Point = { x: 183.25, y: 258 }
+/** From the press to where the move into inner holds the else, in six even steps. */
+const PATH = Array.makeBy(7, (i): Scene.Point => ({
+  x: PRESS.x + ((HELD.x - PRESS.x) * i) / 6,
+  y: PRESS.y + ((HELD.y - PRESS.y) * i) / 6
+}))
+/** The answer, by hand: the start shown three steps, the move into inner from the fourth on, and dropped on it. */
+const LANDS = [["", "", "", "", INTO_INNER, INTO_INNER, INTO_INNER], INTO_INNER]
+
+/** Broken: the engine grabbing the else by an end, as it read any step with an id where its collection holds lines. */
+const byKey: Diagram.DragTarget<Model> = { ...target, hasEnds: () => true }
+
+/** The else's divider's two ends in `scene`. */
+const dividerIn = (scene: Scene.Scene) =>
+  Array.map(["from", "to"] as const, (end) => Drag.grabPoint(scene, Part.key(OTHERWISE), { _tag: "End", end }))
+
+/** A pointer drag of the else along `PATH`, through the engine: the key it shows at each point, and what it drops. */
+const dragged = (t: Diagram.DragTarget<Model>, scene: Scene.Scene) =>
+  Effect.scoped(Effect.gen(function*() {
+    const pointer = { at: PRESS, t: 0, seq: 0 }
+    const session = yield* Drag.start(t, { state: NESTED, scene, part: Part.key(OTHERWISE), pointer })
+    const shown: Array<string> = []
+    for (const [seq, at] of PATH.entries()) {
+      if (seq > 0) yield* session.move({ at, t: seq * 16, seq })
+      yield* session.awaitSettled
+      shown.push((yield* session.latest).matchId)
+    }
+    const dropped = yield* session.drop
+    return [shown, Option.getOrElse(Option.map(dropped, (c) => c.key), () => "none")]
+  }))
+
+describe("the engine: a sequence's else with an id is grabbed by its body, as the catalog reads its press", () => {
+  it.effect("pressed at its divider's middle and dragged to inner's, it is moved into inner", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.drawTotal(Sequence, NESTED)
+      expect([target.hasEnds?.(Part.key(OTHERWISE), NESTED), target.hasEnds?.("steps/web->api", NESTED)]).toEqual([
+        false,
+        true
+      ])
+      expect(dividerIn(scene)).toEqual([{ x: 32, y: 272 }, { x: 257.5, y: 272 }])
+      const into = Option.getOrThrow(
+        Array.findFirst(Drag.actionsOf(target, NESTED, scene, Part.key(OTHERWISE)), (c) => c.key === INTO_INNER)
+      )
+      const moved = Option.getOrThrow(target.apply(NESTED, into))
+      expect(Array.map(moved.steps, (s) => ("in" in s ? s.in : undefined))).toEqual([
+        undefined,
+        "outer",
+        "outer",
+        "inner",
+        "inner",
+        "outer"
+      ])
+      expect(dividerIn(yield* target.render(moved, scene))).toEqual([{ x: 119, y: 258 }, { x: 247.5, y: 258 }])
+      const there = (t: Diagram.DragTarget<Model>) => Drag.targetOf(t, NESTED, scene, Part.key(OTHERWISE), PRESS, into)
+      expect(yield* there(target)).toEqual(HELD)
+      expect(yield* dragged(target, scene)).toEqual(LANDS)
+      expect(yield* there(byKey)).toEqual({ x: 231.75, y: 258 })
+      expect(yield* dragged(byKey, scene)).not.toEqual(LANDS)
     }).pipe(Effect.provide(Testing.fixedText())))
 })

@@ -53,7 +53,8 @@ export interface GraphOptions {
 
 /**
  * A graph laid out inside a visual: the nodes and labels measured, the engine run on their sizes, each child put at
- * its box and each edge drawn along its route.
+ * its box and each edge drawn along its route. The visual's box is the placement's frame (`Solver.Placed.frame`),
+ * moved to start at 0, 0, so what an engine keeps past the top or left edge (a box pinned there) is inside it.
  */
 export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
   const labels = Array.flatMap(options.edges, (e) =>
@@ -94,10 +95,12 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
         ...(options.rules === undefined ? {} : { rules: options.rules })
       }
       return Effect.map(solver.solve(request), (placed) => {
-        const positions = new Map(Array.map(Record.values(placed.nodes), (n) => [n.id, { x: n.box.x, y: n.box.y }]))
+        const [dx, dy] = [-Math.min(0, placed.frame?.x ?? 0), -Math.min(0, placed.frame?.y ?? 0)]
+        const moved = (p: { readonly x: number; readonly y: number }) => ({ x: p.x + dx, y: p.y + dy })
+        const positions = new Map(Array.map(Record.values(placed.nodes), (n) => [n.id, moved(n.box)]))
         for (const { id, node, port } of ports) {
           const at = placed.nodes[node]?.ports?.[port]
-          if (at !== undefined) positions.set(id, at)
+          if (at !== undefined) positions.set(id, moved(at))
         }
         Array.forEach(labels, ({ edge: edgeId, id }) => {
           const edge = placed.edges[edgeId]
@@ -108,13 +111,13 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
             )
           )
           if (centre !== undefined) {
-            positions.set(id, { x: centre.x - size(id).width / 2, y: centre.y - size(id).height / 2 })
+            positions.set(id, moved({ x: centre.x - size(id).width / 2, y: centre.y - size(id).height / 2 }))
           }
         })
         return {
-          size: placed.size,
+          size: { width: placed.size.width + dx, height: placed.size.height + dy },
           positions,
-          routes: new Map(Array.map(Record.values(placed.edges), (e) => [e.id, e.points]))
+          routes: new Map(Array.map(Record.values(placed.edges), (e) => [e.id, Array.map(e.points, moved)]))
         }
       })
     }

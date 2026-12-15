@@ -17,14 +17,15 @@
  *   a `whenFar` it does not show lets go of its picks, so a tour past gapOut picks afresh.
  * - PAINT_SNAPS (law 2, `still`): a fill or a stroke one state draws and the other lacks, as Gantt's bars take a
  *   stroke, GitGraph's dots drop a fill and Pie's swatches a stroke, blended by a landing's fade. Fixed in morph: a
- *   paint one state lacks mixes with clear by the weights. `still` fails on the three still, at the fade's first frame,
- *   which draws the stroke at 0.069 where the frame before draws none: the law reads a paint one drawing lacks as a
- *   whole change at any alpha (`FAINT_WHOLE` in `../laws/drag-feel.test.ts`), the measure's.
+ *   paint one state lacks mixes with clear by the weights. `still` failed on the three still, at the fade's first
+ *   frame, which draws the stroke at 0.069 where the frame before draws none: the law read a paint one drawing lacks as
+ *   a whole change at any alpha (`FAINT_WHOLE`), the measure's. Fixed by m2-drag: both measures read a paint that
+ *   draws nothing (none named, or `none`) as clear (`./seen.test.ts`).
  * - INK_SNAPS (law 2, `still`): a text's or an icon's fill one state names and the other lacks, which PAINT_SNAPS's
  *   fix left to the heavier side's turn. Fixed in morph: such a fill mixes by the weights with the ink the mark draws
  *   where it names none (its palette's `text`, an icon's `text2`, black where the palette lacks it), and a fill of
- *   `none` with clear. `still` reads it as it reads PAINT_SNAPS's: a fill one drawing names and the other does not is
- *   a whole change (`FAINT_WHOLE`), and a text's or an icon's is its ink there, not clear.
+ *   `none` with clear. Both measures read it so (m2-drag, `./seen.test.ts`): a text's or an icon's fill it names none
+ *   of as its ink there, not clear, and a fill of `none` as clear.
  * - ALPHA_ROUNDS (law 2, `still`): a blend's alpha written to three places, so a whole fade's frames at 120 Hz step
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's

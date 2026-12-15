@@ -200,11 +200,28 @@ const paced: Apart = (t, u) => {
   )
 }
 
+/** No paint, as `between` mixes a paint that draws nothing: clear, in each palette. */
+const CLEAR: readonly [Color.Oklab, Color.Oklab] = [[0, 0, 0, 0], [0, 0, 0, 0]]
+
+/** Whether a paint draws nothing: none named, or `none`. */
+const drawsNone = (v: string | undefined): v is undefined | "none" => v === undefined || v === "none"
+
+/**
+ * The fill a mark is drawn in, as the writers draw it (`describeMark`) and `between` mixes it: the one it names; a text
+ * naming none, its palette's `text`, an icon its `text2`, either black where the palette lacks the token (SVG's own
+ * fill); none for any other mark.
+ */
+const fillOf = (scene: Scene.Scene, mark: Mark): string | undefined => {
+  const ink = mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
+  return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
+}
+
 /**
  * How far a fill or a stroke moved as one sees it (`apart`), a whole change (black to white, opaque to clear) 1: the
  * most either palette's colour moved, by as much of the mark as shows (the more of its two opacities, whose own change
- * is counted apart, as `between` mixes it apart); a paint one drawing has and the other lacks, a whole change of what
- * shows; none where either names no colour (a gradient), which `colourSeen` reads by what it draws.
+ * is counted apart, as `between` mixes it apart); a paint that draws nothing (none named, or `none`) read as clear, as
+ * `between` mixes it, and a whole change against one that names no colour; none where both draw and either names no
+ * colour (a gradient), which `colourSeen` reads by what it draws.
  */
 const paintMove = (
   pair: Pair,
@@ -213,17 +230,17 @@ const paintMove = (
   w: string | undefined,
   shows: readonly [number, number]
 ): number => {
+  if (drawsNone(v) && drawsNone(w)) return 0
   const most = Math.max(shows[0], shows[1])
-  if (v === undefined || w === undefined) return v === w ? 0 : most
-  const [p, q] = [swatchOf(pair.a, v), swatchOf(pair.b, w)]
-  if (p === undefined || q === undefined) return 0
+  const [p, q] = [drawsNone(v) ? CLEAR : swatchOf(pair.a, v), drawsNone(w) ? CLEAR : swatchOf(pair.b, w)]
+  if (p === undefined || q === undefined) return drawsNone(v) || drawsNone(w) ? most : 0
   return most * Math.max(apart(p[0], q[0]), apart(p[1], q[1]))
 }
 
 /**
  * Whether a fill or a stroke is seen to change: by half a screen px as `paintMove` counts a step (`stepped`), a whole
- * change the press's scene's diagonal; one that names no colour (a gradient, a value no colour parses as) by any change
- * of what it draws.
+ * change the press's scene's diagonal; two that draw, one naming no colour (a gradient, a value no colour parses as),
+ * by any change of what they draw.
  */
 const colourSeen = (
   pair: Pair,
@@ -231,7 +248,7 @@ const colourSeen = (
   w: string | undefined,
   shows: readonly [number, number]
 ): boolean => {
-  if (v !== undefined && w !== undefined && (swatchOf(pair.a, v) === undefined || swatchOf(pair.b, w) === undefined)) {
+  if (!drawsNone(v) && !drawsNone(w) && (swatchOf(pair.a, v) === undefined || swatchOf(pair.b, w) === undefined)) {
     return v !== w || !sameMeaning(pair, v)
   }
   return paintMove(pair, stepped, v, w, shows) * pair.diag >= UNSEEN_PX
@@ -264,8 +281,8 @@ const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
   if (Math.abs(was.opacity - now.opacity) * pair.diag >= UNSEEN_PX || old.class !== mark.class) return true
   const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
   const shows = [was.opacity, now.opacity] as const
-  return lineSeen(pair, p, q, stretchOf(now.placed.transform)) || colourSeen(pair, p.fill, q.fill, shows) ||
-    colourSeen(pair, p.stroke, q.stroke, shows)
+  return lineSeen(pair, p, q, stretchOf(now.placed.transform)) ||
+    colourSeen(pair, fillOf(pair.a, old), fillOf(pair.b, mark), shows) || colourSeen(pair, p.stroke, q.stroke, shows)
 }
 
 /**
@@ -276,9 +293,10 @@ const markMove = (pair: Pair, old: Mark, mark: Mark, apart: Apart | undefined): 
   const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
   const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
   const shows = [was.opacity, now.opacity] as const
-  const tint = apart === undefined
-    ? 0
-    : Math.max(paintMove(pair, apart, p.fill, q.fill, shows), paintMove(pair, apart, p.stroke, q.stroke, shows))
+  const tint = apart === undefined ? 0 : Math.max(
+    paintMove(pair, apart, fillOf(pair.a, old), fillOf(pair.b, mark), shows),
+    paintMove(pair, apart, p.stroke, q.stroke, shows)
+  )
   return Math.max(
     boxMove(was.box, now.box) * pair.zoom,
     Math.max(Math.abs(was.opacity - now.opacity), tint) * pair.diag

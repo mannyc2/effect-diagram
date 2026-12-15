@@ -40,8 +40,9 @@ export interface Kernel {
   readonly admission: (moved: number, admit: number) => number
   /**
    * Whether the match holds what it shows: `closest`'s stickiness (the feel's, where the spec gives none) and
-   * `lockPast`, `whenFar`'s two gaps, a shown zone's hold over its start box, and tremor, under which nothing shown
-   * gives way. Without it each pick is the nearest, and `whenFar` turns at `gapOut` both ways.
+   * `lockPast`, `whenFar`'s two gaps, a shown zone's hold over its start box, tremor, under which nothing shown gives
+   * way, and the stickiness past where the match last changed, within which it does not change back. Without it each
+   * pick is the nearest, and `whenFar` turns at `gapOut` both ways.
    */
   readonly hysteresis: boolean
   /** The `pointerSeq` of a preview answering `sample`, the previous preview having carried `before`. */

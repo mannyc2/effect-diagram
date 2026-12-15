@@ -304,9 +304,60 @@ _In progress, led from gpu since 2026-12-14._
     - **Every docs and Parcel entry has a diagnosed cause,** each cut down to an `it.fails` repro in
       `test/drag/diagnosed-rigs.test.ts`:
       - Eight are the engine's, queued to m2-drag after its current round: SNAP_TIMING, UNASKED (BOX_ORDER),
-        FIRST_NO_HOLD, JOINED_REBASE, REGRABBED, COALESCED, THIN_BLEND and GROUP_SHIFT.
+        FIRST_NO_HOLD, JOINED_REBASE, REGRABBED, COALESCED, THIN_BLEND and GROUP_SHIFT. On 2026-12-15, REGRABBED
+        (`actor.ts`'s `Regenerate`) and COALESCED (`kernel.ts`'s `matched`) moved to m2-diagnose's phase 4. Both sit
+        outside the files m2-drag is changing.
       - Three are the laws', for m2-feel-laws: WORDS_UNCOUNTED, MOUTH_OUTRUNS's `glides` part, and BOX_BLEND.
       - OPEN_INTO_CLOSED (morph) and FACE_BLEND (Parcel's glint) are m2-diagnose's.
+  - `v2/m2-interaction`'s round 4 (4e23aae9):
+    - C2's `hasEnds` is told the state pressed, so the engine grabs an id'd else by its body. The red drags it through
+      the engine into a narrower nested block.
+    - A move into or out of a block carries the part and its run to the nearest place the block holds them.
+    - On a board:
+      - a look that only paints lands under a drag with nothing played;
+      - a change still playing as a drag begins ends there, and the drag's own 120 ms change plays on from the screen.
+    - The forms of a board with no width are drawn in an effect wherever its document changes, reading the document
+      in a transaction. `formsOf`'s `Effect.runSync` is gone (audit §5.2).
+    - `Solver.Placed` carries its `frame`, so `visualGraph` keeps a box that the manual engine pinned past the top-left.
+    - `Patch.apply(diagram)` encodes a model once per part, not once per choice: one encode where there were 8.
+  - `v2/m2-diagnose`'s phase 3 (5fb0b4e3):
+    - **OPEN_INTO_CLOSED fixed in morph.** A line met by a closed outline is retraced out and back, then fitted closed
+      to closed, with its ends on the outline's nearest corners. Over many fades its count stays bounded: before the
+      fix it reached 510–566 segments in 2,000 fades, after it 27–33.
+    - **The docs face's small, blend and jitter entries came out.** MOUTH_OUTRUNS is left only as the law's part,
+      which shows with `fadeIn` off (m2-feel-laws).
+    - **FACE_BLEND fixed in Parcel.** The pupil and the glint grade with the openness, never faster than it moves.
+      PUPIL_AT_REST is restated as EYE_AT_REST (THIN_BLEND's).
+  - `v2/m2-drag`'s items 18–27 and its answers to the outside audit's §2 (3e732c1f):
+    - **One measure of what one sees,** shared by the engine and `still`. It counts paint, words, path points and
+      corners through their maps. A colour is read in OKLab, with lightness through okhsl's toe, premultiplied by its
+      alpha. Spec 04's law 2 and law 13 say so.
+    - **Ids drawn once.**
+    - **The grabbed point is read where it is held,** everywhere the engine reads it.
+    - **JOIN_FADES:** a continuous landing that the pointer's travel explains shows at once, and a join's blend is
+      drawn by its renders.
+    - **Engine fixes:** FIRST_MATCH, HALF_PX, `targetOf` on the start's scene, CHATTER, REBASED_BLEND, SCENE_GROWS (a
+      landing that outruns a whole fade fades over as many), NEAR_BLACK and LANDED_BY_IDENTITY.
+    - **Audit fixes:** the solver holds an active set of constraints; `startAmong` holds the start only while the start
+      shows; a nested `between` is unplaced until its members are.
+    - **Audit rebuttals, accepted:** invisible marks, `whenFar`'s hold, a stale `from`, `blendedOf` through fast moves,
+      and 2.4's ids (`data-group`).
+    - **New KNOWN entries, each owned:**
+      - morph's PAINT_SNAPS (`still` on Gantt, GitGraph and Pie) goes to m2-diagnose;
+      - FACE_FOLLOW, undiagnosed, goes to m2-diagnose;
+      - the laws' PACED_LEVERAGE, OFFSET_ANCHORS, PRESS_OFF_FLAP and OFF_FLAP_WALK (`boxOf` applies a placed mark's
+        map twice) go to m2-feel-laws.
+    - **Still m2-drag's:** SNAP_TIMING, UNASKED (with TREMOR and BOX_ORDER), GROUP_SHIFT, THIN_BLEND and JOINED_REBASE,
+      plus D6 and the toe's slope near white, in its round 5.
+  - **The rebuilt explainer** (`v2/explainer`, never merged) is published to the user's artifact. Making it, in Chrome,
+    found four browser bugs:
+    - a drop announced "put back", because a browser's `lostpointercapture` after `pointerup` was taken as a cancel.
+      Fixed on m2-interaction's round 5;
+    - a live drawing that stays light under the `attribute` scheme in dark mode;
+    - a dragged kanban card drawn under the cards after it;
+    - a mind map's mid-drag preview cut off at the board's top edge.
+
+    The last three are the new m2-ui lane's.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -353,7 +404,8 @@ _In progress, led from gpu since 2026-12-14._
     bound (twice the listed rate per px of the pointer, plus 0.5 px) is explained by the pointer, and may land
     unfaded. `paced` bounds only what exceeds that, by the fade the pointer pays for, on every frame, fading ones
     included. The fade turned off is then caught by `still`, where a landing at rest shows whole, rather than by
-    `blend` on a continuous walk. m2-feel-laws restates it, and m2-drag's merge waits for that.
+    `blend` on a continuous walk. m2-feel-laws restates it. m2-drag merged first, at 3e732c1f, with its branch green
+    and the laws' entries named (PACED_LEVERAGE among them). So m2-feel-laws merges second, and clears those entries.
   - TOKEN_SWAP, WORDS_UNCOUNTED, SNAP_TIMING and BOX_ORDER are M2's, like the ported tests' other bugs. Each is a
     discontinuity or a timing dependence in M2's engine, morph mix, catalog or solver, and M2's laws catch it.
   - C2's `Target.hasEnds` gains the state, as `heldAfter` did, and the change is additive. An id'd else in a sequence is
@@ -364,8 +416,17 @@ _In progress, led from gpu since 2026-12-14._
   - A text mixed between different line counts keeps its id's box continuous, so its size dips in the middle of the
     mix (7.45 where both ends are 10). Centring at the mixed size would jump the box 6.25 px, which `small` and `blend`
     reject. M5's morph work may revisit it.
-  - An example's look may change to clear a feel law. Parcel's glint grades in and out at its band's edges
-    (FACE_BLEND), rather than fading 0.6 in one 1.39 px step.
+  - An example's look may change to clear a feel law. Parcel's glint used to fade 0.6 in one 1.39 px step
+    (FACE_BLEND). Now the glint and the pupil grade with the eye's openness, half shown at each band's old middle and
+    reaching nothing 0.6 below it. So a shut eye shows a faint, thin pupil (0.36) and glint (0.2) inside its sliver.
+  - On a board, a drag that begins while a change plays replaces it with its own 120 ms change from the screen, the
+    held part at the pointer. A stage freezes the change instead. The board can't, because its drag runs on the
+    state's drawing, which is the change's end. A look that only paints, landed under a drag, shows as the drag ends.
+    Spec 04 law 14 states both.
+  - `ViewAdapter.forms` is drawn where the document changes, never on the read. It is empty once the board has a
+    width. Every document write goes through `committing`, which draws the forms, so a new write path must too.
+  - `Patch.apply(diagram)` keeps each model's encoding, which assumes a model is never mutated in place.
+    `Solver.Placed.frame` is optional. A custom solver that keeps content past the top-left edge must set it.
 - **Outside audit** (2026-12-14, of `v2/phases` @ 606c4649 and the running lanes): the report is
   `~/Documents/effect-diagram-v2-notes/m2/audit-2026-12-14.md`. Each lane has its findings, to fix red first or to
   answer with evidence:
@@ -399,13 +460,14 @@ _In progress, led from gpu since 2026-12-14._
     - `drawnBy`:
       - It is right to read every form.
       - Not reading the target's own layer was a real bug, now fixed.
-      - `movesWith`'s cost, a `Patch.apply` per choice, is round 4's.
+      - `movesWith`'s cost, a `Patch.apply` per choice: fixed in round 4.
   - **Debt:**
-    - `board.ts`'s `formsOf` (M2, 81fbdf7e) runs `Diagram.responsive` with `Effect.runSync` and reads the doc outside a
-      transaction. M2 fixes it in m2-interaction's round 4, so that it is gone before M4 brings an async solver into
-      `draw`.
+    - `board.ts`'s `formsOf` (M2, 81fbdf7e) ran `Diagram.responsive` with `Effect.runSync` and read the doc outside a
+      transaction. Fixed in m2-interaction's round 4 (4e23aae9), before M4 brings an async solver into `draw`. The
+      red was a measure that waits, under which `runSync` died.
     - The board's three others are from before M2, and join M6's Phase 0 list.
-  - **Spec 04 §5's boxes:** each is ticked on its own, naming what M6 still owes:
+  - **Spec 04 §5's boxes:** each is ticked on its own. Two lanes are gathering the evidence (2026-12-15):
+    m2-diagnose for boxes 1 and 2, and m2-interaction for boxes 4 and 5. Each box names what M6 still owes:
     - `layerCobyla` is not Powell's COBYLA yet;
     - drop zones are boxes (hulls come in M6);
     - `between` blends by Delaunay (natural neighbour comes in M6).
@@ -582,6 +644,8 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
     out = farPx and in = farPx − stickinessPx (48/40 by default).
   - If this is unanswered when m2-drag's round after items 18–27 starts, the lead goes with the recommendation, and the
     user may overrule it.
+  - 2026-12-15: still unanswered, so the recommendation goes ahead as m2-drag's round 5, item 1. The user may still
+    overrule it.
 - **D7 Moving a sequence message up or down** (2026-12-14).
   - The problem: the engine grabs a line by its nearer end wherever it is pressed (`memory.ts` `grabOf`). So a message
     can be re-pointed, but never moved among the steps, by pointer or by keys.
@@ -592,7 +656,8 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
     - Otherwise it takes the nearer end, so a flowchart's lines behave as they do now.
     - The keyboard gets the same two grabs.
   - The alternative: ends only, and a message moves only by editing its source.
-  - Held, like D6.
+  - Held, like D6. 2026-12-15: still unanswered, so the recommendation goes ahead as part of m2-interaction's round 5,
+    which owns `grabOf` for it. The user may still overrule it.
 
 D2, D4 and D5 are settled:
 

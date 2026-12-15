@@ -10,8 +10,8 @@
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import { activeLeaf, decide, gapOf, sameActive } from "./match.ts"
-import { hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown } from "./memory.ts"
+import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
+import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown } from "./memory.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -47,7 +47,7 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
   }
   const display = m.display
   if (display !== undefined) {
-    display.fade = Math.min(1, display.fade + d / m.feel.admit)
+    display.fade = Math.min(1, display.fade + d / (m.feel.admit * display.span))
     if (display.fade >= 1) m.display = undefined
   }
 }
@@ -64,10 +64,11 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
   glide(m, m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit))
 }
 
+/** Whether a floating part snaps to its place in the state shown: its grabbed point, where held, within the radius. */
 export const snappedOf = <M, A>(m: Memory<M, A>, s: Shown<M, A>): boolean => {
   if (s.snap === undefined) return false
   const leaf = activeLeaf(s.active)
-  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined && hyp(leaf.geom.eff, m.pointer) <= s.snap
+  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined && hyp(leaf.geom.eff, heldAt(m)) <= s.snap
 }
 
 const sameFar = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
@@ -109,9 +110,10 @@ const owes = <M, A>(l: Leaf<M, A>): boolean => {
 export const adoptPending = <M, A>(m: Memory<M, A>): void => {
   // The 8 nearest in one pass, each gap read once: a step never sorts every state.
   const near: Array<{ readonly gap: number; readonly leaf: Leaf<M, A> }> = []
+  const at = heldAt(m)
   for (const leaf of m.list) {
     if (!owes(leaf)) continue
-    const gap = gapOf(m, leaf, m.pointer)
+    const gap = gapOf(m, leaf, at)
     if (near.length === 8) {
       if (gap >= (near[7]?.gap ?? Infinity)) continue
       near.pop()
@@ -126,7 +128,9 @@ export const adoptPending = <M, A>(m: Memory<M, A>): void => {
 /**
  * A pointer sample at `p` (the scene's space) at `t` ms: tremor within the jitter of where the pointer last moved,
  * else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
- * first, so a press held still matches nothing (drag-semantics 1). Plain, O(states).
+ * first, so a press held still matches nothing (drag-semantics 1). Under tremor nothing shown gives way, nor does it
+ * give way back to what it changed from within the stickiness of where it changed, whichever combinator changed it
+ * (law 3: a trial match finds the way back first). Plain, O(states).
  */
 export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   if (!isFinitePoint(p)) return
@@ -142,6 +146,10 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   glide(m, paid)
   if (tremor && !m.matched) return
   m.matched = true
-  m.shown = decide(m, p, { commit: true, hold: tremor })
+  const [held, was, last] = [heldAt(m, p), matchIdOf(m), m.switched]
+  const back = !tremor && m.kernel.hysteresis && last !== undefined && hyp(held, last.at) < last.within &&
+    matchIdOf(m, decide(m, p, { commit: false, hold: false }).active) === last.from
+  m.shown = decide(m, p, { commit: true, hold: tremor || back })
+  if (matchIdOf(m) !== was) m.switched = { at: held, from: was, within: m.shown.within ?? m.feel.stickiness }
   adoptPending(m)
 }

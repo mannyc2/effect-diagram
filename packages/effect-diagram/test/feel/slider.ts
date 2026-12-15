@@ -1,11 +1,11 @@
 /**
  * The feel laws' own target: five knobs on rails, each dragged by a spec of its own kind, so a law's verdict on the
  * hand-built engines (`./engine.ts`) can be worked out by hand. Every knob's value `v` puts it at x = 40 + 100 v on its
- * row; a 16 px square draws it. The kinds: `a` the closest of five stops (stickiness 8 screen px); `b` a vary along
- * the rail; `c` a between of three anchors (0, 2, 4) with a dot that rises off the rail between them; `d` the closest
- * of five stops with chaining, its knob floating under the pointer; `e` three drop zones that reflow (the shown zone
- * slides 30 px right). `farTarget` puts `a`'s stops under a far home (`whenFar`); a far home may be a vary instead
- * (`Far.vary`), as Parcel's flap opens free past its poses.
+ * row; a 16 px square draws it, and `a`'s readout follows `a`, its grey too (`greyOf`). The kinds: `a` the closest of
+ * five stops (stickiness 8 screen px); `b` a vary along the rail; `c` a between of three anchors (0, 2, 4) with a dot
+ * that rises off the rail between them; `d` the closest of five stops with chaining, its knob floating under the
+ * pointer; `e` three drop zones that reflow (the shown zone slides 30 px right). `farTarget` puts `a`'s stops under a
+ * far home (`whenFar`); a far home may be a vary instead (`Far.vary`), as Parcel's flap opens free past its poses.
  */
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
@@ -56,6 +56,9 @@ export const SLIDE = 30
 /** Where value `v` puts a knob's middle on the rail. */
 export const xOf = (v: number): number => X0 + UNIT * v
 
+/** The grey of `a`'s readout for value `v`: OKLab lightness 0.2 at 0, 0.15 more a unit (0.8 at 4). */
+export const greyOf = (v: number): string => `oklab(${0.2 + 0.15 * v} 0 0)`
+
 /** The dot of `c`, drawn for value `v`: it rises 20 px off its line between the anchors. */
 export const dotY = (v: number): number => 190 - 20 * Math.sin((Math.PI * v) / 4)
 
@@ -86,7 +89,10 @@ export const draw = (s: Slider): Scene.Scene => {
     marks.push(rect(`rail:${k}`, "axis", Scene.box(X0, ROW[k] - 1, 4 * UNIT, 2)))
     marks.push(rect(`knob:${k}`, "node", Scene.box(xOf(s[k]) - SIDE / 2, ROW[k] - SIDE / 2, SIDE, SIDE), `knob:${k}`))
   }
-  marks.push(rect("readout", "label", Scene.box(xOf(s.a) - 5, READOUT_Y - 5, 10, 10)))
+  marks.push({
+    ...rect("readout", "label", Scene.box(xOf(s.a) - 5, READOUT_Y - 5, 10, 10)),
+    paint: { fill: greyOf(s.a) }
+  })
   marks.push(rect("dot", "decoration", Scene.box(xOf(s.c) - 3, dotY(s.c) - 3, 6, 6)))
   for (const k of [1, 2, 3]) marks.push(rect(`zone:${k}`, "lane", zoneBox(k, s.e)))
   return Scene.modify(Scene.empty(4 * UNIT + 2 * X0, 400), () => ({ marks }))

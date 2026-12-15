@@ -22,6 +22,7 @@ import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 import {
+  keyOf,
   KNOB,
   knobAt,
   pressAt,
@@ -268,5 +269,84 @@ describe("Drag session: what a rebase shows", () => {
       yield* s.move(sample(130, 25))
       yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 25))
       expect(boxes(yield* s.latest).knob).toBe(125)
+    }))
+
+  it.effect("lets the scene on screen go once every member's render lands, one with no knob unplaced for good", () =>
+    Effect.gen(function*() {
+      // A between of 50 and 150, neither guessed, the tag at 200; 150 is drawn with no knob, so its target is never
+      // known. Pressed at 50 and held there, the blend is all of 50. The edit moves the tag to 275: once 50's fresh
+      // render has landed and faded in, the blend is drawn as it stands, and the tag eases there (its box's left from
+      // 195 to 270 over 150 ms). Waited on till 150 had a target, the scene on screen stayed for good, the tag at 195.
+      const knobless = (state: Tagged): Scene.Scene => {
+        const scene = taggedAt(state)
+        return { ...scene, marks: Array.filter(scene.marks, (mark) => mark.part !== KNOB) }
+      }
+      const target = Drag.target<Tagged>({
+        render: (state) => Effect.succeed(state.value === 150 ? knobless(state) : taggedAt(state)),
+        specAt: (state) =>
+          Drag.between([
+            Drag.state<Tagged>({ value: 50, tag: state.tag }),
+            Drag.state<Tagged>({ value: 150, tag: state.tag })
+          ]),
+        keyOf
+      })
+      const s = yield* Drag.start(target, pressed)
+      yield* restAt(s, 50, 1)
+      yield* s.rebase(edited, taggedAt(edited))
+      yield* restAt(s, 50, 9, 30)
+      expect(boxes(yield* s.latest)).toEqual({ knob: 45, tag: 270, settled: true })
+    }))
+})
+
+describe("Drag session: a rebase waits on every member a between weighs", () => {
+  /** The knob's box's left edge on the latest preview, to a millionth of a px. */
+  const knobNow = <S, A>(s: Drag.Session<S, A>) =>
+    Effect.map(s.latest, (p) =>
+      Option.getOrUndefined(Option.map(
+        Array.findFirst(p.scene.marks, (mark) => mark.part === KNOB),
+        (mark) => (mark._tag === "Rect" ? Number.round(mark.x, 6) : undefined)
+      )))
+
+  /**
+   * The slider pressed on the knob at 50, held there till the press's renders land and fade in, then edited to 150:
+   * the knob's box then and at each of the next `n` samples at 50, every render but 150's drawn from the edit's scene
+   * held back till the `open`-th of them.
+   */
+  const rebasedAt50 = (spec: Drag.Spec<Slider>, n: number, open: number) =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      const target = slider({
+        spec: () => spec,
+        render: (state, from) =>
+          Effect.as(
+            Equal.equals(from, sceneAt(150)) && state.value !== 150 ? Deferred.await(gate) : Effect.void,
+            sceneAt(state.value)
+          )
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* restAt(s, 50, 1)
+      yield* s.rebase({ value: 150 }, sceneAt(150))
+      const knobs = [yield* knobNow(s)]
+      for (let seq = 9; seq < 9 + n; seq++) {
+        if (seq === 9 + open) yield* Deferred.succeed(gate, undefined)
+        yield* s.move(sample(50, seq))
+        yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+        knobs.push(yield* knobNow(s))
+      }
+      return knobs
+    })
+
+  // Spec 04 law 14 keeps the grab under the pointer every frame after a rebase, so the scene on screen stays till the
+  // blend can be drawn as it stands, every member it weighs placed (REBASED_BLEND, df3dd098). Pressed at 50, on 50's
+  // knob, the blend is all of 50's state, the knob's box at 45 under the pointer. After the edit, 150 is guessed and
+  // placed at once; 50 is not till its render lands, held back here for twelve samples, past `admitMs`. Weighed
+  // without it, the blend is all of 150, the edit's state: the knob at 145, 100 px from the pointer.
+
+  it.effect("waits on a member of a between nested in another, as on its own members", () =>
+    Effect.gen(function*() {
+      const nested = Drag.between([
+        Drag.between([Drag.state<Slider>({ value: 50 }), Drag.state<Slider>({ value: 150 }, { guess: knobAt(150) })])
+      ])
+      expect(yield* rebasedAt50(nested, 24, 12)).toEqual(Array.replicate(45, 25))
     }))
 })

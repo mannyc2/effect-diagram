@@ -391,7 +391,7 @@ const drawnOf = (m: Mem): Scene.Scene => {
     default: {
       if (farVary(m)) return draw({ ...m.base, [m.knob]: m.value })
       const shown = m.shown === "" ? m.baseScene : byKey(m, m.shown)?.scene
-      return shown === undefined ? m.display.from : mix(m.display.from, shown, m.display.fade)
+      return shown === undefined ? m.display.from : mix(m.display.from, shown, m.display.fade, m.kernel.paintAtOnce)
     }
   }
 }

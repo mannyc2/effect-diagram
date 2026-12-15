@@ -261,36 +261,30 @@ interface Known {
 // holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a
 // blend that does not reach the face's, blended by its join. jitter's still point inside the press's tremor radius,
 // where its tremor made the first match, was the law's (m2-feel-laws now matches it by a move first); behind it, jitter
-// found the mouth outrunning its join (`MOUTH_OUTRUNS`), below.
-const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
-  "blend trails the pointer: the grab lags past the nearest listed state's distance (m2-drag, M2)"
-const HALF_PX = "a landing at rest moves the mouth 0.67 px at once, at zoom 1, though a landing that moves a mark " +
-  "half a screen px fades in (view.ts landsUnseen, 94d2e7e1; undiagnosed: the rule's measure and the law's, or the " +
-  "fade it ends; m2-drag, M2)"
-const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
-  "when the pointer leaves the tremor radius, so the squat pose takes it, and the start takes it back 5.23 px on at " +
-  "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; " +
-  "drag/diagnosed-rigs.test.ts FIRST_NO_HOLD; m2-drag, M2)"
-const BLEND_REBASE = "after a rebase, the face's between keeps the scene on screen only till a render of its join " +
-  "lands (view.ts sceneOf's guard, 844d6e8b): happy, not yet faded in, weighs nothing (match.ts weighed), so that " +
-  "render is the edit's face, its grab 8.80 px from the pointer, easing back as happy fades in; with the kernel's " +
-  "`fadeIn` off too (drag/diagnosed-rigs.test.ts JOINED_REBASE; m2-drag, M2)"
-// m2-diagnose found `BLEND_REBASE` and the two below, the engine's, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS`, the law's and morph's.
-// Two more there m2-diagnose fixed in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
-// coalesced into it is matched now, which cleared rateInvariance on the body), and REGRABBED, a regenerating rebase
-// asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind it the rebase law
-// found EDIT_MOVES_HELD. `MOUTH_OUTRUNS`'s morph part, an open mouth blended into a closed one pulling its far corner
-// in (OPEN_INTO_CLOSED there), is fixed: small, blend and jitter on the face hold. Its law part shows with the
-// kernel's `fadeIn` off alone: the join is linear point by point but the mouth's box is not, its top edge the upper
-// lip's middle while it frowns and its corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for a 2.38 px
-// step against 5.26, and tremor moves it 4.26 px (glides reads a mark's speed off its box, feel/laws/continuous.ts;
-// m2-feel-laws, M2).
-const BODY_ROUND_TRIP =
-  "the first match holds nothing for the start (match.ts pick; FIRST_MATCH's cause): at zoom 0.5 " +
-  "tall's anchor is 5.75 px from the press, so tall takes the first match there, and back at the press the start, " +
-  "5.75 px nearer, under the 8 px stickiness, never takes it back: tall, 32.90 px from the start (spec 04 law 13; " +
-  "drag/diagnosed-rigs.test.ts FIRST_NO_HOLD; m2-drag, M2)"
+// finds `MOUTH_OUTRUNS`: tremor moves the mouth 4.26 px (case 3, at zoom 2). m2-drag's fourth
+// round holds the start for the stickiness at the first match, as it holds any match it shows: `small` and
+// `chainRoundTrip` hold on the body; and after a rebase keeps the scene on screen till the join's render of the blend's
+// newest weights lands, not one of weights since left: `rebase` holds on the face. Merged with m2-feel-laws' `still`,
+// which reaches its first stop by a move past the press's tremor radius, it no longer meets `HALF_PX`'s landing at rest
+// (0.58 px at once): `still` holds on the face. It shows at once a landing that goes on drawing the blend as far as the
+// pointer's travel explains, and fades in one that moves a mark further (`JOIN_FADES`): `blend` and `small` hold on the
+// face, and `follow` meets `MOUTH_OUTRUNS`, a render that moves the mouth's box further fading in while the grab trails.
+// m2-diagnose found `RATE_MATCHES` and `BODY_REBASE` the engine's, each cut down to the slider in
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's. Its
+// morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
+// small and blend on the face hold. Its law part stays where landings the pointer's travel explains are shown at once:
+// follow and jitter on the face.
+// m2-diagnose then fixed both in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
+// coalesced into it is matched now, so rateInvariance holds on the body and `RATE_MATCHES` is gone), and REGRABBED, a
+// regenerating rebase asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind
+// it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` names now.
+const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
+  "upper lip's middle while it frowns and its corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for " +
+  "a 2.38 px step against 5.26 (glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2), " +
+  "and tremor moves it 4.26 px (jitter, case 3); a join's render that moves the mouth's box 6.70 px as the pointer " +
+  "goes 2.96 px at zoom 2, past the 6.43 px twice its members' most (1.00 px a px) explains, fades in as the engine " +
+  "reads boxes too (seen.ts seenMove, as glides), and the grab trails 7.73 px from the pointer where a listed " +
+  "state's is 6.75 px off (follow, case 3)"
 const BODY_REBASE = "held at its press in the happy mood at zoom 0.5, the body is rebased keeping every choice on " +
   "an edit that squashes it 0.35, moving it under the pointer: the start shows as the edit draws it, the grab 9.19 " +
   "px from the pointer, which law 14(a) holds within 0.5 (actor.ts reflowIn lets the kept scene go once the start " +
@@ -298,12 +292,9 @@ const BODY_REBASE = "held at its press in the happy mood at zoom 0.5, the body i
   "EDIT_MOVES_HELD; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "face", bug: HALF_PX },
-  { law: "small", on: "body", bug: FIRST_MATCH },
-  { law: "follow", on: "face", bug: JOIN_FADES },
-  { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
-  { law: "rebase", on: "body", bug: BODY_REBASE },
-  { law: "rebase", on: "face", bug: BLEND_REBASE }
+  { law: "follow", on: "face", bug: MOUTH_OUTRUNS },
+  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
+  { law: "rebase", on: "body", bug: BODY_REBASE }
 ]
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */

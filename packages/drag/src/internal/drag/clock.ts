@@ -9,6 +9,7 @@ import * as Script from "@effect-diagram/motion/Script"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
@@ -99,7 +100,8 @@ const grabAt = <S, A, R, E>(
 /**
  * `Drag.targetOf`: the state an action makes, drawn from the scene the drag starts on, and the press read in it: the
  * grabbed point there, and the press as far from it as it was from the grabbed point in the scene pressed, the offset a
- * floating part keeps (`Memory.offset`).
+ * floating part keeps (`Memory.offset`). A state that gives back the start is the start, read in the scene the drag
+ * started on, as the engine reads it (match.ts `checked`): not drawn afresh.
  */
 export const targetOf = <S, A, R, E>(
   target: Target<S, A, R, E>,
@@ -114,7 +116,7 @@ export const targetOf = <S, A, R, E>(
     const label = target.labelOf?.(action) ?? target.keyOf?.(action) ?? "the action"
     const drawn = yield* Option.match(target.apply(state, action), {
       onNone: () => Effect.fail(unreachable(`The state refuses ${label}.`)),
-      onSome: (next) => target.render(next, scene)
+      onSome: (next) => Equal.equals(next, state) ? Effect.succeed(scene) : target.render(next, scene)
     })
     const held = target.heldAfter?.(part, action, grab, state) ?? part
     const there = yield* Effect.fromOption(

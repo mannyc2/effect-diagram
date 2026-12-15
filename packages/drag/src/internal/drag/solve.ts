@@ -42,6 +42,18 @@ const scaleAt = <A>(v: VaryMemory<A>, q: Params, g0: Point): ReadonlyArray<numbe
     return globalThis.Number.isFinite(px) && px > 1e-9 ? px : 1
   })
 
+/**
+ * Two of a vary's numbers no solve tells apart: they put the grabbed point within a ten-thousandth of a px of each
+ * other, each number weighed by its px per unit as a solve weighs it. A solve converges to a millionth of a px
+ * (services.ts), so two to the same point answer numbers that near, seldom the same.
+ */
+export const sameNumbers = <A>(v: VaryMemory<A>, a: Params, b: Params): boolean => {
+  if (a === b) return true
+  if (a.length !== b.length) return false
+  const scale = scaleAt(v, a, predict(v, a) ?? { x: 0, y: 0 })
+  return Math.hypot(...Array.map(a, (x, i) => (x - (b[i] ?? 0)) * (scale[i] ?? 1))) < 1e-4
+}
+
 /** A vary's solve as the solver reads it: the grabbed point's miss from `p` at some numbers, and the constraints. */
 export const problemOf = <A>(v: VaryMemory<A>, p: Point): VaryProblem | undefined => {
   const g0 = predict(v, v.params)

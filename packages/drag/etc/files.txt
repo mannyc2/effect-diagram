@@ -60,6 +60,8 @@ dist/internal/drag/rebase.d.ts
 dist/internal/drag/rebase.js
 dist/internal/drag/reflow.d.ts
 dist/internal/drag/reflow.js
+dist/internal/drag/seen.d.ts
+dist/internal/drag/seen.js
 dist/internal/drag/services.d.ts
 dist/internal/drag/services.js
 dist/internal/drag/solve.d.ts

@@ -114,13 +114,10 @@ const reachesFree = (law: DragTesting.Law): ReadonlyArray<Parts> => {
 
 const TREMOR = "at a still point on the free chart, the settled preview draws node a on the pointer and its line " +
   "where the drag began, and through the second of tremor the line eases over to the node, 4.07 px at zoom 1 (4.20 " +
-  "at 0.5, 4.23 at 2), past the 4 px the tremor may move a mark: the line's catch-up is read as the tremor's (feel " +
-  "laws rests.ts jitter, or the engine's vary; m2-drag, M2)"
-
-const LANDED_BY_IDENTITY = "out and back on the free chart, node a's pin comes back to the start's own place " +
-  "and draws the start's scene, yet the drop lands it: the vary's newest numbers, [17.5, 20.00000000029587], are not " +
-  "the array its render was drawn at, [17.5, 20], so the drop reads them as not yet drawn and lands them (view.ts " +
-  "varyLanded compares the arrays by identity; m2-drag, M2)"
+  "at 0.5, 4.23 at 2), past the 4 px the tremor may move a mark: the pin's numbers solved while the first render " +
+  "was out are never asked for once it lands, so the line waits for the tremor's moves to ask for them (`UNASKED`, " +
+  "the engine's: land.ts landVary clears what the vary wants without asking for its newest numbers; with that asked, " +
+  "jitter holds; drag/diagnosed-rigs.test.ts; m2-drag, M2)"
 
 const SIDE_FLIPS =
   "as node a's pin moves 1 px on the free chart, the router turns the line a->c onto another side of " +
@@ -129,9 +126,16 @@ const SIDE_FLIPS =
   "m2-feel-laws' round draws each state shown, reads it as the state jumping (packages/layout's routing, as " +
   "ROUTE_JUMPS; the layout's, moved to M5)"
 
+const OFFSET_ANCHORS = "the law walks the pointer through each state's grabbed point, not where the pointer finds " +
+  "it: since m2-drag's item 20 the engine holds the grabbed point the press's offset from the pointer, as " +
+  "`Drag.targetOf` answers (drag-semantics 7), so the line, pressed 14.40 px below its end, is walked 14.40 px off " +
+  "its targets; at zoom 2 the walk's middle lies past whenFar's 48 px gap, so the band there is whenFar's gaps met " +
+  "off the line, 11.00 screen px, and at zoom 1 closest's stickiness, 9.00 (feel/context.ts press: a listed state's " +
+  "anchor is `gripIn`; with the press's offset added the bands are 8.25 and 8.00; m2-feel-laws, M2)"
+
 const KNOWN_FREE: ReadonlyArray<Known> = [
+  { law: "zoomInvariance", on: "line", bug: OFFSET_ANCHORS },
   { law: "jitter", on: "nodes", bug: TREMOR },
-  { law: "chainRoundTrip", on: "nodes", bug: LANDED_BY_IDENTITY },
   { law: "blend", on: "nodes", bug: SIDE_FLIPS }
 ]
 

@@ -17,6 +17,8 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
+import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
+import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { cases } from "../feel/stops.ts"
@@ -202,8 +204,18 @@ const nearest = (hold: boolean) =>
 /** The laws that read only a continuous preview (a vary's, a between's), which a drag between stops never shows. */
 const CONTINUOUS: ReadonlyArray<DragTesting.Law> = ["follow", "blend", "betweenExactAtVertices", "betweenFarField"]
 
+/** The suite's driver over the engine with the match's hold dropped (the kernel's `hysteresis`), as a law's mutant. */
+const holdless: Driver = {
+  start: makeEngine({ ...defaultKernel, hysteresis: false }),
+  reach: Drag.reach,
+  mainMarks: Drag.mainMarks,
+  grabOf: Drag.grabOf,
+  grabPoint: Drag.grabPoint,
+  feel: Drag.Feel
+}
+
 describe("custom: an operator of one's own is held to the feel laws as the built-in ones are", () => {
-  it.effect("the nearest stop, holding the one shown, keeps every law a drag between stops reaches; small rejects it unheld", () =>
+  it.effect("the nearest stop, holding the one shown, keeps every law a drag between stops reaches; small rejects it unheld on an engine that holds nothing", () =>
     Effect.gen(function*() {
       const results = yield* DragTesting.feel(slider({ spec: () => nearest(true) }), cases, { laws })
       expect(Array.map(results, (r) => ({ law: r.law, ok: r.ok, checked: r.checked > 0, message: r.message }))).toEqual(
@@ -212,8 +224,10 @@ describe("custom: an operator of one's own is held to the feel laws as the built
             ? { law, ok: false, checked: false, message: `${law} checked nothing: no case reached it` }
             : { law, ok: true, checked: true, message: undefined })
       )
-      // Unheld, the match goes back and forth about the midpoint between two stops, within less than the stickiness.
-      const [small] = yield* DragTesting.feel(slider({ spec: () => nearest(false) }), cases, { laws: ["small"] })
-      expect(small).toMatchObject({ law: "small", ok: false })
+      // With no hold in the operator nor in the engine, swaying across the switch between two stops turns the match
+      // back within less than the stickiness.
+      const [small] = yield* feelWith(holdless)(slider({ spec: () => nearest(false) }), cases, { laws: ["small"] })
+      expect(small?.ok).toBe(false)
+      expect(small?.message).toContain("the match went ")
     }))
 })

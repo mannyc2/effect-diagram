@@ -12,8 +12,9 @@
  *   part, the start shown after it, draws the part where the edit puts it, off the pointer. m2-drag's.
  * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matched at its own point alone.
  *   Fixed in the engine: each point coalesced into a move is matched in turn, then the move's own.
- * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match holds
- *   nothing for the start. m2-drag's.
+ * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match held
+ *   nothing for the start. Fixed by m2-drag (58c13c5e): the first match holds the start for the stickiness, as a
+ *   match it shows.
  * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights follow tremor at rest. m2-drag's.
  * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part is shifted inside its group by a delta
  *   measured where it is drawn. m2-drag's.
@@ -97,49 +98,65 @@ describe("JOINED_REBASE: a rebase lets the kept scene go once a between's join h
   )
 })
 
+/**
+ * The slider guessed as a page's target guesses its states: by the grab a press at `at` makes on the scene
+ * (`Drag.grabOf`), as core's catalog target does (target.ts `specAtWith`): the state as it is, and 100, the nearer
+ * taking the match past `stickiness` (the feel's 8 px unless given).
+ */
+const byGrab = (stickiness?: number) =>
+  Drag.target<Slider>({
+    render: (state) => Effect.succeed(sceneAt(state.value)),
+    specAt: (state, scene, part, at) => {
+      const grab = Drag.grabOf(scene, part, at)
+      const values = state.value === 100 ? [100] : [state.value, 100]
+      return Drag.closest(
+        Array.map(values, (value) =>
+          Drag.state<Slider>({ value }, { guess: Drag.grabPoint(sceneAt(value), part, grab) })),
+        { stickiness }
+      )
+    },
+    keyOf
+  })
+
+/**
+ * The knob's box, x, on each frame of a drag of `target` pressed on the knob's centre at 100 and held there, through an
+ * edit from elsewhere that puts the slider at 104, rebased as the default decides (regenerated), and sixteen frames on.
+ */
+const regeneratedKnobs = (start: Starter, target: Drag.Target<Slider>) =>
+  Effect.scoped(Effect.gen(function*() {
+    const s = yield* start(target, pressAt(100))
+    for (let seq = 1; seq <= 4; seq++) {
+      yield* moveTo(s, 100, 50, seq)
+    }
+    yield* s.rebase({ value: 104 }, sceneAt(104))
+    const xs = [boxOf(yield* s.latest, KNOB)?.x]
+    for (let seq = 5; seq <= 20; seq++) {
+      xs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+    }
+    return xs
+  }))
+
 describe("REGRABBED: a regenerating rebase asks for the spec at the drag's grab, as a chained state's is asked", () => {
   /**
-   * The slider guessed as a page's target guesses its states: by the grab a press at `at` makes on the scene
-   * (`Drag.grabOf`), as core's catalog target does (target.ts `specAtWith`): the state as it is, and 100. Pressed on
-   * the knob's centre at 100, the grab is the centre; held there, an edit from elsewhere puts the slider at 104.
-   * Regenerated for the drag's grab, 104 is guessed at (104, 50) and 100 at (100, 50), under the pointer: the match
-   * takes 100 (gap 0, against 4), and law 14 keeps the knob's box at 95 every frame (the scene on screen till 100's
-   * render lands). The engine asked for the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part,
-   * m.pointer)`, where a respec asks at the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at
-   * u = 0.1: 104 was guessed at (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own
-   * state, drawn as the new scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99,
-   * every frame, as tremor holds what shows. Now it asks as a respec does; a kernel asking at the pointer
-   * (`regrab: false`) draws the knob at 99 again.
+   * `byGrab` with no stickiness, so the match takes the nearer state outright. Pressed on the knob's centre at 100,
+   * the grab is the centre; held there, an edit from elsewhere puts the slider at 104. Regenerated for the drag's grab,
+   * 104 is guessed at (104, 50) and 100 at (100, 50), under the pointer: the match takes 100 (gap 0, against 4), and
+   * law 14 keeps the knob's box at 95 every frame (the scene on screen till 100's render lands). The engine asked for
+   * the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part, m.pointer)`, where a respec asks at
+   * the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at u = 0.1: 104 was guessed at
+   * (100, 50), under the pointer, and 100 at (96, 50). The match took 104, the edit's own state, drawn as the new
+   * scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99, every frame, as tremor
+   * holds what shows. Now it asks as a respec does; a kernel asking at the pointer (`regrab: false`) draws the knob at
+   * 99 again. With the feel's stickiness the first match after the edit holds 104, the new start, 4 px off: that is
+   * EDIT_MOVES_HELD's, below.
    */
   it.effect(
     "a target guessing by the grab at `at`, regenerated while the pointer is still, is guessed for the drag's grab: the state pressed keeps the match, the knob at 95 (actor.ts Regenerate asks as engine.ts respec does)",
     () =>
       Effect.gen(function*() {
-        const target = Drag.target<Slider>({
-          render: (state) => Effect.succeed(sceneAt(state.value)),
-          specAt: (state, scene, part, at) => {
-            const grab = Drag.grabOf(scene, part, at)
-            const values = state.value === 100 ? [100] : [state.value, 100]
-            return Drag.closest(Array.map(values, (value) =>
-              Drag.state<Slider>({ value }, { guess: Drag.grabPoint(sceneAt(value), part, grab) })))
-          },
-          keyOf
-        })
-        const knobs = (start: Starter) =>
-          Effect.scoped(Effect.gen(function*() {
-            const s = yield* start(target, pressAt(100))
-            for (let seq = 1; seq <= 4; seq++) {
-              yield* moveTo(s, 100, 50, seq)
-            }
-            yield* s.rebase({ value: 104 }, sceneAt(104))
-            const xs = [boxOf(yield* s.latest, KNOB)?.x]
-            for (let seq = 5; seq <= 20; seq++) {
-              xs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
-            }
-            return xs
-          }))
-        expect(yield* knobs(Drag.start)).toEqual(Array.replicate(95, 17))
-        expect(yield* knobs(makeEngine({ ...defaultKernel, regrab: false }))).toEqual(Array.replicate(99, 17))
+        expect(yield* regeneratedKnobs(Drag.start, byGrab(0))).toEqual(Array.replicate(95, 17))
+        const atPointer = makeEngine({ ...defaultKernel, regrab: false })
+        expect(yield* regeneratedKnobs(atPointer, byGrab(0))).toEqual(Array.replicate(99, 17))
       })
   )
 })
@@ -168,6 +185,18 @@ describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the sta
         }
         expect(knobs).toEqual(Array.replicate(95, 17))
       })
+  )
+
+  /**
+   * REGRABBED's drag with the feel's stickiness: regenerated for the drag's grab, 104 is guessed at (104, 50), 4 px
+   * from the pointer, and 100 at (100, 50), under it. The first match holds the start's own state for the stickiness
+   * (match.ts `pick`, `startAmong`; m2-drag's 58c13c5e, FIRST_NO_HOLD's fix), and after the edit the start is 104:
+   * 4 - 0 is under 8, so 104 shows as the edit draws it, the knob's box at 99, 4 px off, every frame; law 14(a) wants
+   * 95, 100 shown under the pointer.
+   */
+  it.effect.fails(
+    "an edit that moves the held part, regenerated while the pointer is still, leaves the knob under the pointer though the edit's state is within the stickiness (match.ts pick startAmong; m2-drag, M2)",
+    () => Effect.map(regeneratedKnobs(Drag.start, byGrab()), (knobs) => expect(knobs).toEqual(Array.replicate(95, 17)))
   )
 })
 
@@ -214,19 +243,18 @@ describe("COALESCED: a 60 Hz move matches at each point coalesced into it, then 
   )
 })
 
-describe("FIRST_NO_HOLD: the first match holds nothing for the start, so a stop nearer than the stickiness never hands back", () => {
+describe("FIRST_NO_HOLD: the first match holds the start, so a stop nearer than the stickiness never takes it", () => {
   /**
    * The slider between stops at 100 and 106, each guessed where its knob is drawn, 6 px apart, under the 8 px
    * stickiness. Pressed on the knob at 100, out to 106 in one sample and back. Law 3 changes the match only across a
    * boundary by the stickiness: 106 is never 8 px nearer than 100 (two gaps differ by 6 px at most, anywhere), so the
    * start holds out and back, and law 13 finds it at the press: "", the knob's box at 95, and the drop lands nothing.
-   * The first match has no winner to hold (match.ts `pick`: `was` undefined), so the nearest, 106, takes it as the
-   * pointer leaves the tremor radius; from then on 106 is the winner, and the start, 6 px nearer back at the press,
-   * never takes it back: value=106, the knob at 101, and the drop lands 106. A first move to 97, where the start is
-   * the nearest, makes the start the winner, and then 106 never takes it (out and back: "", 95).
+   * The first match had no winner to hold (match.ts `pick`: `was` undefined), so the nearest, 106, took it as the
+   * pointer left the tremor radius, and the start, 6 px nearer back at the press, never took it back: value=106, the
+   * knob at 101, and the drop landed 106. At the first match the start is now the winner it holds (`startAmong`).
    */
-  it.effect.fails(
-    "out to a stop 6 px from the press and back, the stop takes the first match and the start never takes it back (match.ts pick, the first match's; FIRST_MATCH's cause; m2-drag, M2)",
+  it.effect(
+    "out to a stop 6 px from the press and back, the start holds the first match and the drop lands nothing",
     () =>
       Effect.gen(function*() {
         const s = yield* Drag.start(slider({ spec: () => stops([100, 106]) }), pressAt(100))

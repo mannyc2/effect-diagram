@@ -33,12 +33,22 @@ import { restTill, step } from "./glide.ts"
 import { FRAME_MS, type Kernel, type Status } from "./kernel.ts"
 import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
-import { mainMark, type Memory, type OnScreen } from "./memory.ts"
+import { huddled, hyp, mainMark, type Memory, type OnScreen } from "./memory.ts"
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
 import { movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
-import { choiceOf, drawnRender, framedOf, type Keyboard, keyboardOf, landsUnseen, previewOf, toScene } from "./view.ts"
+import {
+  choiceOf,
+  drawnRender,
+  framedOf,
+  type Keyboard,
+  keyboardOf,
+  landingFade,
+  onScreenOf,
+  previewOf,
+  toScene
+} from "./view.ts"
 
 type Point = Scene.Point
 
@@ -124,6 +134,10 @@ export interface Actor<S, A, R, E> {
   /** Defects `apply` threw as the drag checked a state, each refusing it: logged at the end of the turn. */
   readonly thrown: Array<unknown>
   velocity: Point
+  /** Where the newest three samples put the pointer, newest last: within half the jitter of each other, it rests. */
+  recent: ReadonlyArray<Point>
+  /** How far the pointer went since the render drawn last changed, scene px, a third of `admitPx` a frame at most. */
+  travel: number
   running: Running<S, A> | undefined
   nextId: number
   /** A render's cost, ms: an exponentially weighted mean of those landed. */
@@ -168,7 +182,7 @@ const dragNow = <S, A, R, E>(actor: Actor<S, A, R, E>): Effect.Effect<number> =>
 const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled: boolean) =>
   Effect.gen(function*() {
     const framed = framedOf(actor.memory, actor.kept)
-    actor.onScreen = { scene: framed.scene, follows: framed.follows, at: actor.memory.pointer }
+    actor.onScreen = onScreenOf(actor.memory, framed)
     const r = actor.reflow
     const scene = r === undefined
       ? framed.scene
@@ -304,17 +318,30 @@ const rested = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
   })
 
 /**
- * A landing that changed the render the match draws fades it in over the scene on screen, but for one that moves no
- * mark half a screen px from it, shown at once (`landsUnseen`); not while a rebase keeps its scene (the reflow eases
- * that).
+ * A landing that changed the render the match draws fades it in over the scene on screen, or shows at once
+ * (`landingFade`); not while a rebase keeps its scene (the reflow eases that).
  */
-const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | undefined): void => {
+const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | undefined, still: boolean): void => {
   const m = actor.memory
   const after = drawnRender(m)
   if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
-  m.display = undefined
-  if (!landsUnseen(m, actor.onScreen)) m.display = { from: actor.onScreen, to: after, fade: 0 }
+  const diag = m.feel.fade / m.feel.scale
+  const travel = actor.travel / m.feel.scale
+  actor.travel = 0
+  m.display = landingFade(m, actor.onScreen, { before, after, fading: m.display, travel, still, diag })
 }
+
+/**
+ * Whether the pointer is at rest: its newest three samples all within half the jitter of each other (a walk passing
+ * through, however short its steps, leaves them), or none came for a frame.
+ */
+const atRest = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
+  Effect.map(
+    dragNow(actor),
+    (now) =>
+      (actor.recent.length === 3 && huddled(actor.recent, actor.memory.feel.jitter / 2)) ||
+      now - actor.sampleT > FRAME_MS
+  )
 
 /**
  * After a rebase, once the new epoch's own scene comes in (a render of what is shown landed, or the start shown): the
@@ -391,7 +418,10 @@ const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample:
     for (const c of sample.coalesced ?? []) track(actor.ring, c)
     track(actor.ring, sample)
     actor.velocity = velocityOf(actor.ring)
+    const from = actor.memory.pointer
     for (const p of actor.kernel.matched(sample)) step(actor.memory, toScene(actor.camera, p.at), p.t)
+    actor.recent = [...actor.recent.slice(-2), actor.memory.pointer]
+    actor.travel += actor.kernel.admission(hyp(actor.memory.pointer, from), actor.memory.feel.admit)
     actor.sampleT = actor.memory.t
     actor.sampleClock = yield* Clock.currentTimeMillis
     actor.pointerSeq = actor.kernel.pointerSeq(sample, actor.pointerSeq)
@@ -416,9 +446,9 @@ const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: L
     // A render of an epoch that is over is discarded; an interrupted one refuses nothing.
     if (msg.epoch !== actor.epoch || interrupted) return yield* settle(actor, ch, false)
     yield* rested(actor)
-    const before = drawnRender(actor.memory)
+    const [before, still] = [drawnRender(actor.memory), yield* atRest(actor)]
     landJob(actor.memory, msg.job, Exit.isSuccess(msg.exit) ? msg.exit.value : undefined)
-    fadeIn(actor, before)
+    fadeIn(actor, before, still)
     yield* switchIfShown(actor, ch)
     yield* settle(actor, ch, true)
   })

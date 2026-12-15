@@ -70,37 +70,185 @@ const norm2 = (r: readonly [number, number]): number => r[0] * r[0] + r[1] * r[1
 
 const finite = (q: ReadonlyArray<number>): boolean => Array.every(q, globalThis.Number.isFinite)
 
+const dot = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): number =>
+  Number.sumAll(Array.map(a, (x, i) => x * (b[i] ?? 0)))
+
+/** A number's units per screen px of the grabbed point's move. */
+const unitsPerPx = (p: VaryProblem, i: number): number => 1 / Math.max(1e-9, p.scale[i] ?? 1)
+
+/** A number's step for a slope by differences: a thousandth of it, of a unit, or of a px's worth, whichever is most. */
+const stepOf = (p: VaryProblem, x: number, i: number): number => 1e-3 * Math.max(1, Math.abs(x), unitsPerPx(p, i))
+
 /** The residual's Jacobian at `q`, by forward differences sized by each number's scale: two rows, one per axis. */
 const jacobian = (p: VaryProblem, q: ReadonlyArray<number>, r0: readonly [number, number]) =>
   Array.map(q, (x, i) => {
-    const h = 1e-3 * Math.max(1, Math.abs(x), 1 / Math.max(1e-9, p.scale[i] ?? 1))
+    const h = stepOf(p, x, i)
     const r1 = p.residual(Array.map(q, (y, j) => (j === i ? y + h : y)))
     // The residual is pointer less point: the point's slope is its negative.
     return [(r0[0] - r1[0]) / h, (r0[1] - r1[1]) / h] as const
   })
 
+/** How near a constraint, in screen px, a solve's numbers count as at it: a step pushing on past it slides along it. */
+const AT_PX = 1e-3
+
+/** A constraint a solve's numbers are at, and its slope per screen px each number moves the grabbed point. */
+interface Bound {
+  readonly c: (q: ReadonlyArray<number>) => number
+  readonly slope: ReadonlyArray<number>
+}
+
+/** A constraint's slope at `q`, per screen px each number moves the grabbed point, by central differences. */
+const slopeOf = (p: VaryProblem, c: Bound["c"], q: ReadonlyArray<number>): ReadonlyArray<number> =>
+  Array.map(q, (x, i) => {
+    const h = stepOf(p, x, i)
+    const at = (d: number) => c(Array.map(q, (y, j) => (j === i ? y + d : y)))
+    return ((at(h) - at(-h)) / (2 * h)) * unitsPerPx(p, i)
+  })
+
+/** The constraints the numbers are at: each met within `AT_PX` of where it stops them, by its slope. */
+const boundsAt = (p: VaryProblem, q: ReadonlyArray<number>): ReadonlyArray<Bound> =>
+  Array.flatMap(p.constraints, (c) => {
+    const slope = slopeOf(p, c, q)
+    const n = Math.hypot(...slope)
+    return finite(slope) && n > 0 && c(q) >= -AT_PX * n ? [{ c, slope }] : []
+  })
+
+/** `v` with its part along each of `basis` (orthonormal) taken out: what of a move goes along every constraint held. */
+const along = (v: ReadonlyArray<number>, basis: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<number> =>
+  Array.reduce(basis, v, (w, u) => {
+    const d = dot(w, u)
+    return Array.map(w, (x, i) => x - d * (u[i] ?? 0))
+  })
+
+const NO_BASIS: ReadonlyArray<ReadonlyArray<number>> = []
+
+/** An orthonormal basis of the slopes of the constraints held, by Gram-Schmidt: one that adds nothing is left out. */
+const basisOf = (held: ReadonlyArray<Bound>): ReadonlyArray<ReadonlyArray<number>> =>
+  Array.reduce(held, NO_BASIS, (basis, b) => {
+    const w = along(b.slope, basis)
+    const n = Math.hypot(...w)
+    return n > 1e-9 * Math.hypot(...b.slope) ? [...basis, Array.map(w, (x) => x / n)] : basis
+  })
+
 /**
- * One damped step in the dual form: `dq = D·J̃ᵀ(J̃J̃ᵀ + μI)⁻¹·r`, with `J̃ = J·D` and `D` each number's px per unit
- * inverted. The 2×2 system is always invertible (μ > 0), so a rank-deficient or diagonal constraint never freezes.
+ * One damped step in the dual form, in screen px each number moves the grabbed point: `x = J̃ᵀ(J̃J̃ᵀ + μI)⁻¹·r`, with
+ * `J̃` the Jacobian per px each number moves it, its rows taken along the constraints held. The 2×2 system is always
+ * invertible (μ > 0), so a rank-deficient or diagonal constraint never freezes.
  */
-const dampedStep = (
-  p: VaryProblem,
-  J: ReadonlyArray<readonly [number, number]>,
+const dual = (
+  rows: readonly [ReadonlyArray<number>, ReadonlyArray<number>],
+  held: ReadonlyArray<Bound>,
   r: readonly [number, number],
   mu: number
 ): ReadonlyArray<number> => {
-  const D = Array.map(J, (_, i) => 1 / Math.max(1e-9, p.scale[i] ?? 1))
-  const Js = Array.map(J, (c, i) => [c[0] * (D[i] ?? 1), c[1] * (D[i] ?? 1)] as const)
-  let [a, b, d] = [mu, 0, mu]
-  for (const c of Js) [a, b, d] = [a + c[0] * c[0], b + c[0] * c[1], d + c[1] * c[1]]
+  const basis = basisOf(held)
+  const [u, v] = [along(rows[0], basis), along(rows[1], basis)]
+  // Held constraints can leave the two rows alike: damped by less than a billionth of their size, the step would be
+  // rounding, the residual's part off the constraints magnified into it.
+  const m = Math.max(mu, 1e-9 * (dot(u, u) + dot(v, v)))
+  const [a, b, d] = [m + dot(u, u), dot(u, v), m + dot(v, v)]
   const det = a * d - b * b
-  if (!globalThis.Number.isFinite(det) || Math.abs(det) < 1e-300) return Array.map(J, () => 0)
-  const y0 = (d * r[0] - b * r[1]) / det
-  const y1 = (a * r[1] - b * r[0]) / det
-  return Array.map(Js, (c, i) => (c[0] * y0 + c[1] * y1) * (D[i] ?? 1))
+  if (!globalThis.Number.isFinite(det) || Math.abs(det) < 1e-300) return Array.map(u, () => 0)
+  const [y0, y1] = [(d * r[0] - b * r[1]) / det, (a * r[1] - b * r[0]) / det]
+  return Array.map(u, (x, i) => x * y0 + (v[i] ?? 0) * y1)
 }
 
-/** Levenberg-Marquardt in the dual 2×2 form, each step held within the constraints. */
+/** How hard a step pushes on past a constraint the numbers are at: its px along the constraint's slope. */
+const pushOf = (b: Bound, x: ReadonlyArray<number>): number => dot(b.slope, x) / Math.hypot(...b.slope)
+
+/** Whether a step pushes on past a constraint the numbers are at. */
+const pushes = (b: Bound, x: ReadonlyArray<number>): boolean => pushOf(b, x) > 0
+
+/**
+ * A damped step (`dual`) that slides along the constraints the numbers are at and it would push past: held one at a
+ * time, the one pushed hardest first, and let go where the step without it draws away from it (an active set), so a
+ * pull past a constraint slides along it to the nearest point it reaches, rather than creeping there a step a solve.
+ * Each number's change, and the constraints it slides along.
+ */
+const heldStep = (
+  p: VaryProblem,
+  q: ReadonlyArray<number>,
+  J: ReadonlyArray<readonly [number, number]>,
+  r: readonly [number, number],
+  mu: number
+): { readonly dq: ReadonlyArray<number>; readonly held: ReadonlyArray<Bound> } => {
+  const rows = [
+    Array.map(J, (c, i) => c[0] * unitsPerPx(p, i)),
+    Array.map(J, (c, i) => c[1] * unitsPerPx(p, i))
+  ] as const
+  const bounds = boundsAt(p, q)
+  let held: ReadonlyArray<Bound> = []
+  let x = dual(rows, held, r, mu)
+  for (let k = 0; k < 2 * bounds.length; k++) {
+    let hardest: Bound | undefined
+    for (const b of bounds) {
+      if (!held.includes(b) && pushes(b, x) && (hardest === undefined || pushOf(b, x) > pushOf(hardest, x))) hardest = b
+    }
+    if (hardest !== undefined) {
+      held = [...held, hardest]
+      x = dual(rows, held, r, mu)
+      continue
+    }
+    const freed = Array.findFirst(held, (b) => !pushes(b, dual(rows, Array.filter(held, (h) => h !== b), r, mu)))
+    if (freed._tag === "None") break
+    held = Array.filter(held, (h) => h !== freed.value)
+    x = dual(rows, held, r, mu)
+  }
+  return { dq: Array.map(x, (xi, i) => xi * unitsPerPx(p, i)), held }
+}
+
+/**
+ * The numbers a step slid along constraints, back on any it went past (a slide along a curved one leaves it): a few
+ * rounds of a Newton step along each one's slope. `within` keeps what is left over within them.
+ */
+const restore = (p: VaryProblem, q: ReadonlyArray<number>, held: ReadonlyArray<Bound>): ReadonlyArray<number> => {
+  let at = q
+  for (let round = 0; round < 4; round++) {
+    const past = Array.filter(held, (b) => b.c(at) > tolerance)
+    if (past.length === 0) break
+    for (const b of past) {
+      const [v, g] = [b.c(at), slopeOf(p, b.c, at)]
+      const n2 = dot(g, g)
+      if (finite(g) && n2 > 0) at = Array.map(at, (y, i) => y - ((g[i] ?? 0) * v * unitsPerPx(p, i)) / n2)
+    }
+  }
+  return at
+}
+
+/** A step's landing: the numbers it reaches, and the residual there (the pointer less the grabbed point). */
+type Landing = readonly [ReadonlyArray<number>, readonly [number, number]]
+
+/** How far a landing leaves the grabbed point from the pointer, squared: endless where it is not a number. */
+const missOf = ([q, r]: Landing): number => (finite(q) && finite(r) ? norm2(r) : Infinity)
+
+/**
+ * Where a step lands: `q` moved by `dq`, back on the constraints it slid along (`restore`) and within them all
+ * (`within`). A slide reads a curved constraint as straight, so where the pointer is far past it the slide overshoots
+ * the nearest point: a step that slid tries its halves too, keeping each that comes nearer the pointer.
+ */
+const landing = (
+  p: VaryProblem,
+  q: ReadonlyArray<number>,
+  dq: ReadonlyArray<number>,
+  held: ReadonlyArray<Bound>
+): Landing => {
+  const at = (s: number): Landing => {
+    const next = within(p, q, restore(p, Array.map(q, (x, i) => x + (dq[i] ?? 0) * s), held))
+    return [next, p.residual(next)]
+  }
+  let best = at(1)
+  for (let s = 0.5; held.length > 0 && s > 1e-3; s /= 2) {
+    const half = at(s)
+    if (missOf(half) >= missOf(best)) break
+    best = half
+  }
+  return best
+}
+
+/**
+ * Levenberg-Marquardt in the dual 2×2 form, each step held within the constraints: the numbers it pushes against one
+ * held (`heldStep`), then landed within them (`landing`).
+ */
 export const levenbergMarquardt: VarySolverShape = {
   solve: (p) => {
     let q = p.params
@@ -108,9 +256,8 @@ export const levenbergMarquardt: VarySolverShape = {
     if (!finite(r)) return p.params
     let mu = 1e-3
     for (let it = 0; it < 12 && norm2(r) > 1e-12; it++) {
-      const dq = dampedStep(p, jacobian(p, q, r), r, mu)
-      const next = within(p, q, Array.map(q, (x, i) => x + (dq[i] ?? 0)))
-      const rn = p.residual(next)
+      const { dq, held } = heldStep(p, q, jacobian(p, q, r), r, mu)
+      const [next, rn] = landing(p, q, dq, held)
       if (finite(next) && norm2(rn) < norm2(r)) {
         const moved = Math.hypot(...Array.map(next, (x, i) => (x - (q[i] ?? 0)) * (p.scale[i] ?? 1)))
         ;[q, r, mu] = [next, rn, Math.max(1e-9, mu / 3)]
@@ -127,7 +274,7 @@ export const levenbergMarquardt: VarySolverShape = {
 /**
  * Constrained optimisation by linear approximations, derivative-free: a linear model of the residual read off a
  * simplex of `n + 1` points, a step on it within a trust radius `ρ` (in px), and `ρ` halved where the step fails.
- * Constraints are held by the same projection as the default solve. Not Powell's COBYLA yet (M6): the constraints are
+ * Constraints are held as the default solve holds them. Not Powell's COBYLA yet (M6): the constraints are
  * projected onto, not modelled.
  */
 export const cobyla: VarySolverShape = {
@@ -143,11 +290,10 @@ export const cobyla: VarySolverShape = {
         const r1 = p.residual(Array.map(q, (y, j) => (j === i ? y + h : y)))
         return [(r[0] - r1[0]) / h, (r[1] - r1[1]) / h] as const
       })
-      const dq = dampedStep(p, J, r, 1e-12)
+      const { dq, held } = heldStep(p, q, J, r, 1e-12)
       const len = Math.hypot(...Array.map(dq, (x, i) => x * (p.scale[i] ?? 1)))
       const s = len > rho ? rho / len : 1
-      const next = within(p, q, Array.map(q, (x, i) => x + (dq[i] ?? 0) * s))
-      const rn = p.residual(next)
+      const [next, rn] = landing(p, q, Array.map(dq, (x) => x * s), held)
       if (finite(next) && norm2(rn) < norm2(r)) [q, r] = [next, rn]
       else rho /= 2
     }

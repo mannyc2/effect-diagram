@@ -19,6 +19,7 @@ import * as Anchors from "./anchors.ts"
 import { fail } from "./arrange.ts"
 import * as Cache from "./cache.ts"
 import * as Emit from "./emit.ts"
+import { name } from "./ids.ts"
 import { boxIn, type Env, type Laid, link, reach, walk } from "./laid.ts"
 import { lay, type Solve, type Solves } from "./layout.ts"
 import { fontOf } from "./leaf.ts"
@@ -57,38 +58,6 @@ const Proto = {
 /** Whether a value is a prepared visual. */
 export const isPrepared = (u: unknown): u is Prepared =>
   Predicate.hasProperty(u, PreparedTypeId) && u[PreparedTypeId] === PreparedTypeId && Predicate.hasProperty(u, "cache")
-
-/**
- * Ids, given once the tree is settled. A node's id is its own (`withId`, else its first name, qualified) the first time
- * the tree gives it, else its number under its parent's id (`v.0` under the root, `card:a.1` under `card:a`): so the
- * marks inside a node with an id keep their ids wherever it moves among the others. No id is given twice: an own id
- * given again, and a number some node's own id spells, take the first of `#2`, `#3`, ... that nothing holds
- * (`card:a#2`). A node's key stays its path from the root.
- */
-const name = (root: Laid): void => {
-  const owned = new Set<string>()
-  walk(root, (l) => {
-    if (l.ownId !== undefined) owned.add(l.ownId)
-  })
-  const held = new Set<string>()
-  const again = (id: string): string => {
-    let n = 2
-    while (held.has(`${id}#${n}`) || owned.has(`${id}#${n}`)) n++
-    return `${id}#${n}`
-  }
-  const idOf = (own: string | undefined, number: string): string => {
-    if (own !== undefined) return held.has(own) ? again(own) : own
-    return held.has(number) || owned.has(number) ? again(number) : number
-  }
-  const visit = (l: Laid, key: string, number: string, parent: Laid | undefined): void => {
-    l.key = key
-    l.id = idOf(l.ownId, number)
-    l.parent = parent
-    held.add(l.id)
-    Array.forEach(l.children, (c, i) => visit(c, `${key}.${i}`, `${l.id}.${i}`, l))
-  }
-  visit(root, "v", "v", undefined)
-}
 
 const sealedAbove = (l: Laid): Laid | undefined => {
   for (let p = l.parent; p !== undefined; p = p.parent) if (p.sealed) return p
@@ -148,7 +117,7 @@ export const previousOf = (options: CompileOptions | undefined): Cache.Store | u
 }
 
 /** A prepared visual from a settled, named and linked tree. */
-const make = (root: Laid, look: Look.Look, cache: Cache.Store): Prepared => {
+const make = (root: Laid, look: Look.Look, cache: Cache.Store, taken: ReadonlySet<string>): Prepared => {
   const [width, height] = [root.width, root.height]
   const out: Prepared = Object.assign(Object.create(Proto), {
     [PreparedTypeId]: PreparedTypeId,
@@ -156,10 +125,11 @@ const make = (root: Laid, look: Look.Look, cache: Cache.Store): Prepared => {
     look,
     width,
     height,
+    taken,
     size: { width, height },
     cache,
     index: Names.index(root, undefined, true),
-    scene: Emit.evaluate({ root, look, width, height }, {})
+    scene: Emit.evaluate({ root, look, width, height, taken }, {})
   })
   return out
 }
@@ -183,9 +153,9 @@ export const pass = (
   const { x1, y1 } = reach(root)
   root.width = Number.max(root.width, x1)
   root.height = Number.max(root.height, y1)
-  name(root)
+  const taken = name(root)
   links(root)
-  return make(root, env.look, cache)
+  return make(root, env.look, cache, taken)
 }
 
 export type { Solve }

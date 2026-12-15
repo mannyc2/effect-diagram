@@ -81,14 +81,16 @@ interface Known {
 // and a side's fade that blend's rate does not count. m2-feel-laws' `order`, which holds a drag's renders to its stop
 // against their landing as asked, found `BOX_ORDER`: the engine's, a vary's solved numbers never asked for while its
 // first render is out (`UNASKED`, cut down to the slider beside `GROUP_SHIFT`).
-const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
-  "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
-const EYE_AT_REST = "at rest over the face's between, dragging the mouth, whose grin with a wink is 0.04 px from its " +
-  "smile with the eyes at rest and its laugh with them wide 0.54 px off, 0.45 px of tremor takes the blend from the " +
-  "smile whole to 66% of the grin and 34% of the laugh: the right eye goes from 1 to 0.42 open, and its glint, " +
-  "graded with the openness (face.ts graded), fades 0.12 in a frame as that render fades in, 68.25 px against " +
-  "39.27: the weights are read at the trembling pointer (match.ts weighed, via glide.ts step; " +
-  "drag/diagnosed-rigs.test.ts THIN_BLEND; m2-drag, M2)"
+// m2-drag's item 20 (the engine reads the grabbed point where the press holds it) fixed small on the box, and shows the
+// feel pressing a placed flap off it; with m2-feel-laws' `blend` (the state shown glides too) and `order`, the
+// off-flap press fails those on the flaps as well. Its item 21 draws a between with a join by the join's renders
+// alone, the start standing in till the first lands, not by its members' marks mixed by weights the tremor moves:
+// `still` holds on the face (the pupil's jump, which `THIN_BLEND` cuts down for a between with no join). It shows at
+// once a landing that goes on drawing a blend as far as the pointer's travel explains (`JOIN_FADES`): `follow` on the
+// face met the eye's flip (`EYE_FLIP`), whose landing faded in, and `blend` meets `paced` (`PACED_LEVERAGE`).
+// m2-diagnose's glint and pupil graded with the openness (`FACE_BLEND`, fixed) clear the eye's flip; merged, `follow`
+// on the face meets the mouth held 0.51 px off at a listed state (`FACE_FOLLOW`), and `still` on the face holds, the
+// tremor's weights (`EYE_AT_REST` on v2/phases, `THIN_BLEND`'s) not reaching a between drawn by its join's renders.
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
   "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
   "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
@@ -98,7 +100,25 @@ const BOX_BLEND = "dragging the box by its right side, Parcel fades the side out
   "edge-on (shapes.ts facing), 0.44 of it in one 1.48 px step: 242 px as blend counts a fade, 16.82 px a frame " +
   "through the render's fade, against a rate read off ±2° nudges where both sides show whole (feel/laws/" +
   "continuous.ts; the law's, m2-feel-laws, M2)"
+const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth), the grabbed point is 0.51 px from the pointer where a " +
+  "listed state's is under it, with the kernel's `fadeIn` on; off, the mouth holds and the brows (case 2, " +
+  "brows/left) leave it 1.39 px off at a listed state: undiagnosed (m2-drag, M2)"
+const FACE_PACED = "the brows' blend moves eye.right.glint 166.03 px in a frame where `paced` pays 40.31 px, the " +
+  "kernel's `fadeIn` on or off"
+const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list by a fade's pace and the pointer's " +
+  "own travel, mark for px, while a vary's or a blend's marks move by its leverage, as `glides` allows: a landing " +
+  "the pointer explains, shown at once (JOIN_FADES), or taken as the end of a fade under way, moves more " +
+  "(feel/laws/continuous.ts paced; m2-feel-laws, M2)"
 
+const PRESS_OFF_FLAP = "the feel presses a flap 172 to 189 px off it: `boxOf` maps a placed mark a second time " +
+  "(feel/space.ts: `Drag.mainMarks` gives it placed, and `Scene.bounds` already applies its map), so the grab is " +
+  "clamped to the flap's edge and held that far from the pointer (drag-semantics 7), while follow reads the grabbed " +
+  "point under the pointer (feel/laws/continuous.ts; m2-feel-laws, M2)"
+const OFF_FLAP_WALK = "pressed off the flap (`PRESS_OFF_FLAP`), the feel walks the pointer through the poses' " +
+  "places, and the held point as far off them, where the open that brings the flap nearest jumps from one side of " +
+  "its arc to the other: the state shown moves body.inside 609.32 px as the pointer moves 1.48 px, and renders " +
+  "held till the stop put it 719.95 px from where those landing as asked do; pressed on the flap, both hold " +
+  "(feel/space.ts boxOf; m2-feel-laws, M2)"
 const BOX_ORDER = "dragging the box by its right side from the start placed off the middle and leaning, renders " +
   "held from the press leave the drag on the start's render: the solve puts squash and rack at their ends (1.3, 0.6) " +
   "while the first render, of the start's numbers (1.0, 0), is out, and once it lands nothing asks for theirs " +
@@ -108,11 +128,14 @@ const BOX_ORDER = "dragging the box by its right side from the start placed off 
   "drag/diagnosed-rigs.test.ts; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "face", bug: EYE_AT_REST },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
-  { law: "follow", on: "face", bug: JOIN_FADES },
+  { law: "follow", on: "flaps", bug: PRESS_OFF_FLAP },
+  { law: "follow", on: "face", bug: FACE_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "order", on: "box", bug: BOX_ORDER }
+  { law: "blend", on: "flaps", bug: OFF_FLAP_WALK },
+  { law: "blend", on: "face", bug: `${PACED_LEVERAGE}: ${FACE_PACED}` },
+  { law: "order", on: "box", bug: BOX_ORDER },
+  { law: "order", on: "flaps", bug: OFF_FLAP_WALK }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

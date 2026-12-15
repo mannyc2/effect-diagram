@@ -3,9 +3,9 @@
  * 250 ms, the latest of a burst said when its window ends (`announceRateLaw`), passing on `A11y.make` and rejecting an
  * announcer with no window and one whose window every key shares; and a part carried by the keys goes where a pointer
  * could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`), passing on the board for kanbans whose
- * cards have ids and for flowcharts of nodes in groups, and rejecting a board whose Enter commits the first move
- * offered instead of the one shown. Over the models `arbitrary` draws, and on a free flowchart, it meets three bugs of
- * other lanes, each run `it.fails` naming its bug.
+ * cards have ids, for the kanbans `arbitrary` draws and for flowcharts of nodes in groups, and rejecting a board whose
+ * Enter commits the first move offered instead of the one shown. Over the flowcharts `arbitrary` draws, and on a free
+ * flowchart, it meets bugs still open, each run `it.fails` naming its bug.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
@@ -157,10 +157,7 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
       )
     }).pipe(Effect.provide(Testing.fixedText())))
 
-  // Core's catalog (m2-core's, M2): `Catalog.heldAfter` keeps an id-less card's key, its place in the list, across an
-  // order move that moves it, so the state's render draws no such part and `Drag.targetOf` finds the state no place:
-  // "Put #1 before . draws no cards/#1" (the card is `cards/#0` there).
-  it.effect.fails("keyboardDragLaw holds on the kanbans arbitrary draws", () =>
+  it.effect("keyboardDragLaw holds on the kanbans arbitrary draws", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Kanban, boardFor(Kanban))).toEqual(OK("keyboardDragLaw"))
     }).pipe(Effect.provide(Testing.fixedText())))

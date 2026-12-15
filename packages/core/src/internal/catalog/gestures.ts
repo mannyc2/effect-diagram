@@ -81,29 +81,29 @@ export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
   return out
 }
 
-/** Resolves an array element patch token safely even when collection elements carry numeric IDs like `"0"` or `"1"`. */
-const safeIndexToken = (keys: ReadonlyArray<string>, index: number): string | number | undefined => {
-  if (index >= keys.length) return "-"
-  const text = `${index}`
-  if (!keys.includes(text) || keys.indexOf(text) === index) return index
-  const own = keys[index]
-  return own !== undefined && keys.indexOf(own) === index ? own : undefined
+/**
+ * An index as a token no key takes: the index, `#`-prefixed while a part's key is that text (the fallback a pointer
+ * resolves as the index). `keys` are the list's keys before the move: a removal takes none away that the add's token
+ * must step round, and a part keyed by its place (`#3`) names that place, so stepping round it is safe too.
+ */
+const indexToken = (keys: ReadonlyArray<string>, index: number): string | number => {
+  let token: string | number = index
+  while (keys.includes(`${token}`)) token = `#${token}`
+  return token
 }
 
-/** The part taken out of its collection and put back at `to`: by index tokens where they are safe, else whole. */
-const reorder = (cx: Context, to: number): Patch.Patch => {
-  const removeTok = safeIndexToken(cx.own.keys, cx.i)
-  const addTok = safeIndexToken(Array.filter(cx.own.keys, (_, k) => k !== cx.i), to)
-  if (removeTok !== undefined && addTok !== undefined) {
-    return [
-      { op: "remove", path: Part.pointer([cx.part.collection, removeTok]) },
-      { op: "add", path: Part.pointer([cx.part.collection, addTok]), value: Patch.toJson(cx.own.elements[cx.i]) }
-    ]
+/**
+ * The part taken out of its collection and put back at `to` (its index once it is out; the length, at the end), both
+ * by index tokens, so the patch says where the part goes: what `heldAfter` reads for a part known by its place.
+ */
+const reorder = (cx: Context, to: number): Patch.Patch => [
+  { op: "remove", path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, cx.i)]) },
+  {
+    op: "add",
+    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, to)]),
+    value: Patch.toJson(cx.own.elements[cx.i])
   }
-  const reordered = Array.filter(cx.own.elements, (_, k) => k !== cx.i)
-  reordered.splice(to, 0, cx.own.elements[cx.i])
-  return [{ op: "replace", path: Part.pointer([cx.part.collection]), value: Patch.toJson(reordered) }]
-}
+]
 
 /** Order: an ordered collection puts the part before each sibling, or after the last. */
 export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {

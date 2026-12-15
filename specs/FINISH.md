@@ -847,16 +847,22 @@ _Closed 2026-12-15 (see "The close" at the end of "Merged so far"). Led from gpu
 
 ### M3: Phase 5 (G4 green)
 
-_In progress from 2026-12-15, in three lanes: m3-sync, m3-cli and m3-agui._
+_Done 2026-12-15, in three one-round lanes merged as m3-agui (bc0c24b5), m3-cli (c1812096) and m3-sync (0018b0e1), and gated once._
 
 **Exit bar.** M3 ends the moment these pass. Anything else found on the way goes to M5 or M6 as one bullet.
 
-- [ ] EventLog with HLC as `Board.Persistence` (`effect-diagram/Board/EventLog`), plus `eventLogHlcConvergence` with
-      non-converging mutants (m3-sync).
-- [ ] Type tests E2 and E3 (m3-sync).
-- [ ] G4 green (m3-sync).
-- [ ] `LayerRef` live reload: a cli `--watch`, and its docs (m3-cli).
-- [ ] DNS resolve-and-pin by default in apps/cli (m3-cli).
+- [x] EventLog with HLC as `Board.Persistence` (`effect-diagram/Board/EventLog`), plus `eventLogHlcConvergence` with
+      non-converging mutants (m3-sync). Boards replay the log in HLC order and ask `accept` again; the law runs on a
+      kanban worked by hand, and rejects replay by integer version, replay without `accept`, and a compaction that
+      keeps the log's order.
+- [x] Type tests E2 and E3 (m3-sync). E2 turns off the Effect language service's `missingEffectContext` on the one
+      line whose error it shows, as `motion.type.test.ts` does: `@ts-expect-error` doesn't reach that diagnostic.
+- [x] G4 green (m3-sync, `golden/g4.test.ts`). Spec 08's program maps with `effect/Array`, and deletes with
+      `Patch.remove`.
+- [x] `LayerRef` live reload: a cli `--watch`, and its docs (m3-cli, c1812096). The config's layers live in Effect's
+      `LayerRef`; a change invalidates the build, which releases it, and runs again on the next.
+- [x] DNS resolve-and-pin by default in apps/cli (m3-cli, c1812096). The host's `HttpClient` resolves each name,
+      checks every address with `Assets.isPublicAddress`, and sends to a checked one under the name's Host and SNI.
 - [x] AgUi's `animate` verb (m3-agui, bc0c24b5): each call's animation is previewed as keyframes, in a `CUSTOM`
       `effect-diagram/animation` event after its result.
 
@@ -952,7 +958,26 @@ listed motion and render fixes, Spec 06's figure and reel (D3), and G2 green. An
   - AgUi's `animate` takes any finite `fps`, and its audit builds `duration × fps / 1000` sample times, so a huge one
     can exhaust memory;
   - AgUi's preview runs `animate` a second time, as frames: one more compile per call;
-  - the preview's keyframes fall at clip ends, so a pulse previews only at rest.
+  - the preview's keyframes fall at clip ends, so a pulse previews only at rest;
+  - the CLI pins to the first checked address only, with no fallback, and a refusal is a `TransportError`, which
+    `layerHttp`'s `retryTransient` tries twice more (about 600 ms);
+  - `--watch` imports only the config module again (Bun keeps its imports cached), watches no diagram input, and
+    restarts `mcp` mid-session;
+  - `Cli.Config`'s slots admit only `CliRequirements`, so `satisfies Cli.Config` rejects an `assets` slot on the
+    host's `HttpClient` (add `HttpClient` to `SlotLayer`);
+  - the CLI resolves names with its own `Resolver` over `Bun.dns.lookup`, as Effect's `effect/net/Dns` is
+    experimental;
+  - the board's event log:
+    - nothing writes snapshots yet, and as a snapshot covers every older event, an older event that arrives late
+      would be lost;
+    - once the log holds look events, they override the host's live theme;
+    - `accept` is asked on replay with `by: "user"`, as the payload carries no author;
+    - a write the log refuses is only logged, and that board's pulls then wait forever;
+    - of the setup's misuses only "no store" is caught: replica ids are taken to be unique, and boards on one document
+      must start from the same model and look;
+    - an undo after pulls applies the recorded inverse;
+    - the hub keeps entries for boards that never sync, and each sync step reads all of `log.entries` again;
+  - G4's `keepEdgesAttached` binding never fires on a delete: a plain remove is refused (`dangling-ref`).
 - **Laws:**
   - `retargetC1`: a real right derivative.
   - `playerLifecycle`: carry left on, velocities asserted, `awaitSettled` raced against scope close.
@@ -997,7 +1022,10 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
   name the deferrals: `layerCobyla` isn't COBYLA, zones are boxes with a reach, and `between` uses Delaunay weights.
 - **Curation:** a script diffs each sheet's export list against the built API.
 - **From M3's lanes:** curation/05 §3.1 describes an old AgUi surface (`PROVISIONAL_SCENE` events, a `stream`
-  method); `packages/agent/README.md` lists only `Agent`.
+  method); `packages/agent/README.md` lists only `Agent`. `apps/docs` has no `LayerRef` reload (spec 07 §2.4), its CLI
+  guide doesn't mention `--watch`, and the root command's description names `--devtools` but not `--watch` or `--otlp`. `Board/EventLog` exports `events`
+  and `compact` beyond spec 07's list. `EcosystemLaws` and `effect-diagram/testing` are `@stability unstable`, as the
+  law exposes `effect/eventlog`; a subpath of its own would keep `testing` stable.
 
 ### M7: ship (goals 3 and 4)
 

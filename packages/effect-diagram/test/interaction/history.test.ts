@@ -1,11 +1,12 @@
 /**
  * Suite 2 of the interaction laws (`InteractionLaws`, spec 04 §4.2): a drag a hand completes lands one change, one undo
  * step that undo puts back and redo puts again, as `board.update` and `board.modify` do (`oneDragOneUndoLaw`); a drag
- * escaped or cancelled lands nothing (`escapeNoHistoryLaw`); and throughout a pointer's drag the board drags exactly
- * when `ToolState.pointer` is in `dragging`. Both pass on the board for a kanban and a flowchart, and reject a board
- * whose drop lands its change twice, one whose redo puts nothing back, and one whose Escape leaves an undo step; and
- * the chart as it was before this suite (dragging on a press's first move, deaf to Enter, losing the press that ends a
- * pinch), each of its three faults alone.
+ * escaped or cancelled lands nothing, and a press so ended before its drag begins leaves the selection as it was
+ * (`escapeNoHistoryLaw`); and throughout a pointer's drag the board drags exactly when `ToolState.pointer` is in
+ * `dragging`. Both pass on the board for a kanban and a flowchart, and reject a board whose drop lands its change
+ * twice, one whose redo puts nothing back, and one whose Escape leaves an undo step; and the chart as it was before
+ * this suite (dragging on a press's first move, deaf to Enter, losing the press that ends a pinch), each of its three
+ * faults alone.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"

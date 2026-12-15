@@ -127,7 +127,7 @@ describe("the board under the events Chrome fires", () => {
    * (6, 190), where Chrome's touch began the page's scroll. Expected: two fingers zoom and leave the selection as it
    * was, none on a board that had none, and Write the docs where a press had selected it.
    */
-  it.effect.fails(
+  it.effect(
     "two fingers leave the selection as it was: a pinch whose first finger lands on a card selects nothing, and one whose first finger lands on nothing keeps the card selected (PINCH_SELECTS: the first finger's press reaches the board, gestures.ts pinchOf or the board's cancel of a press; m2-interaction, M2)",
     () =>
       run(Effect.gen(function*() {

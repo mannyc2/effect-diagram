@@ -122,6 +122,19 @@ describe("Morph.between, a text", () => {
     expect(placed(Morph.between(a, b, 0.75))).toEqual([["total", "end", 110, "nodes/total"]])
   })
 
+  it("of two lines measured anew: each line's width mixed, its anchor held at its place across the box", () => {
+    // Lines 50 and 40 wide into 40 and 50, about x 100: each box from 75, 50 wide. At 0.25 the lines are 47.5 and
+    // 42.5, about 100 still, so the box is 47.5 wide from 76.25; neither end's widths whole, nor a middle that drifts.
+    const before = text("note", { lines: ["Write the", "docs"], widths: [50, 40], anchor: "middle", x: 100 })
+    const after = { ...before, widths: [40, 50] }
+    const quarter = Morph.between(scene(before), scene(after), 0.25)
+    expect(drawn(quarter)).toEqual([["note", ["Write the", "docs"], 1, [76.25, 10.5, 47.5, 24.5]]])
+    expect(Array.map(quarter.marks, (m) => (m._tag === "Text" ? [m.widths, r(m.x)] : []))).toEqual([[
+      [47.5, 42.5],
+      100
+    ]])
+  })
+
   it("of two lines at another anchor: crossfaded, each copy's lines laid out by its own anchor in the mixed box", () => {
     // Moved by its anchor, a short second line would jump across the box at the middle; two copies slide instead.
     const start = text("note", { lines: ["Write the", "docs"], widths: [50, 25], x: 20, y: 40 })
@@ -141,15 +154,49 @@ describe("Morph.between, a text", () => {
     ])
   })
 
-  it("from a blend that already crossfades it: the copy drawn most keeps the id, a new copy takes an unused name", () => {
-    // The middle of "Draft" into "Final review": both 0.5, 50 wide. Into "Done", 26 wide, at 0.5: "Draft" at
-    // 0.5 × 0.5 = 0.25 and "Done" at 0.5 share the box 38 wide; "title~1" is taken, so "Draft" is "title~2".
-    const mid = Morph.between(scene(draft), scene(review), 0.5)
+  describe("from a blend that crossfades it, as a fade begun over a fade is", () => {
+    // A quarter of "Draft" into "Final review": "Draft" 0.75 as "title", "Final review" 0.25 as "title~1", 40 wide.
+    const quarter = Morph.between(scene(draft), scene(review), 0.25)
     const done = text("title", { lines: ["Done"], widths: [26] })
-    expect(drawn(Morph.between(mid, scene(done), 0.5))).toEqual([
-      ["title~2", ["Draft"], 0.25, [10, 10.5, 38, 12]],
-      ["title", ["Done"], 0.5, [10, 10.5, 38, 12]],
-      ["title~1", ["Final review"], 0.25, [10, 10.5, 50, 12]]
-    ])
+
+    it("is that blend exactly at 0, its copy as drawn, and the new text alone at 1", () => {
+      expect(Morph.between(quarter, scene(done), 0).marks).toEqual(quarter.marks)
+      expect(Morph.between(quarter, scene(done), 1).marks).toEqual([{ ...done, paint: { opacity: 1 } }])
+    })
+
+    it("the new words go on in the copy drawn, its presence from where it was: no third text", () => {
+      // At 0.5: "Draft" 0.75 × 0.5 = 0.375; the copy says "Done" at 0.25 × 0.5 + 0.5 = 0.625, so it takes the id and
+      // "Draft" its copy's name. The box mixes the two texts the key draws: (40 + 26) / 2 = 33 wide.
+      expect(drawn(Morph.between(quarter, scene(done), 0.5))).toEqual([
+        ["title~1", ["Draft"], 0.375, [10, 10.5, 33, 12]],
+        ["title", ["Done"], 0.625, [10, 10.5, 33, 12]]
+      ])
+      // Just past 0 each text is where it was, by id, the copy now saying "Done": 0.25 × 0.99 + 0.01 = 0.2575.
+      expect(drawn(Morph.between(quarter, scene(done), 0.01))).toEqual([
+        ["title", ["Draft"], 0.7425, [10, 10.5, 39.86, 12]],
+        ["title~1", ["Done"], 0.2575, [10, 10.5, 39.86, 12]]
+      ])
+      expect(placed(Morph.between(quarter, scene(done), 0.5))).toEqual([
+        ["title~1", "start", 10, undefined],
+        ["title", "start", 10, "nodes/title"]
+      ])
+    })
+
+    it("over and over, two texts at most, the newest words in the one rising", () => {
+      // Each step 0.3 of the way to new words, from the step before: the newest take up the copy, so the texts are
+      // "Draft" 1; "Draft" 0.7 and A 0.3; A's copy says B at 0.3 × 0.7 + 0.3 = 0.51 and "Draft" 0.49; "Draft"'s
+      // says C at 0.49 × 0.7 + 0.3 = 0.643 and B 0.357; B's says D at 0.357 × 0.7 + 0.3 = 0.5499 and C 0.4501.
+      const step = (s: Scene.Scene, words: string) =>
+        Morph.between(s, scene(text("title", { lines: [words], widths: [30] })), 0.3)
+      const s1 = step(scene(draft), "A")
+      const s2 = step(s1, "B")
+      const s3 = step(s2, "C")
+      const s4 = step(s3, "D")
+      const box = [10, 10.5, 30, 12]
+      expect(drawn(s1)).toEqual([["title", ["Draft"], 0.7, box], ["title~1", ["A"], 0.3, box]])
+      expect(drawn(s2)).toEqual([["title~1", ["Draft"], 0.49, box], ["title", ["B"], 0.51, box]])
+      expect(drawn(s3)).toEqual([["title", ["C"], 0.643, box], ["title~1", ["B"], 0.357, box]])
+      expect(drawn(s4)).toEqual([["title~1", ["C"], 0.4501, box], ["title", ["D"], 0.5499, box]])
+    })
   })
 })

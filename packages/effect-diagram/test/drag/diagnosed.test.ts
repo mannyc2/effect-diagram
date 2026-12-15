@@ -1,14 +1,14 @@
 /**
- * Engine bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`,
- * `../DragClock.test.ts`), each found on the type and cut down to the slider (`slider.ts`): the smallest drag that
- * shows it, its answer worked by hand from the law it breaks. Each is `it.fails` till m2-drag's fix; when it lands,
- * its entry here and the `KNOWN` entry it names go.
+ * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`),
+ * each found on the type and cut down to the slider (`slider.ts`): the smallest drag that shows it, its answer worked
+ * by hand from the law it breaks. Each is `it.fails` till its fix lands; then it passes here, and the `KNOWN` entries
+ * that name it go.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
- *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`).
- * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is.
+ *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). m2-drag's.
+ * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is. m2-drag's.
  * - TEXT_SNAPS (law 2, `still`): a label whose words change between two states, as a card's meta does on a Kanban
- *   whose cards are keyed by place.
+ *   whose cards are keyed by place. Fixed in morph: `Morph.between` crossfades the two in the box they mix to.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -100,7 +100,7 @@ describe("REBASED_BLEND: a rebase lets the kept scene go before a between's memb
   )
 })
 
-describe("TEXT_SNAPS: a landing's fade mixes a label's words whole at its middle", () => {
+describe("TEXT_SNAPS: a landing's fade mixes a label whose words change", () => {
   const font = { family: "sans-serif", size: 12 }
   /** The slider with a caption at (20, 80), its words at 150 only: 120 px of them, none at 50. */
   const captioned = (value: number): Scene.Scene => {
@@ -124,12 +124,12 @@ describe("TEXT_SNAPS: a landing's fade mixes a label's words whole at its middle
    * and fades in over `admitMs` (120 ms), 2/15 a 16 ms sample (`fade.test.ts`). Law 2 lets a mark move, at rest, the
    * scene's diagonal per `admitMs`: sqrt(300² + 100²) = 316.23 px, so 316.23 × 16 / 120 + 0.5 = 42.66 px a sample. The
    * caption's right edge goes from 20 to 140: mixed with the fade it moves 16 px a sample (120 × 2/15), well within.
-   * The fade mixes the two scenes by `Morph.between` (view.ts `framedOf`), whose Text mix (morph marks.ts `mixMarks`)
-   * averages x and y only and takes the lines, widths, font and anchor whole from the heavier side: the caption stays
-   * empty till the fade passes 0.5, then is 120 px at once.
+   * The fade mixes the two scenes by `Morph.between` (view.ts `framedOf`), which draws both captions in the box the
+   * two mix to (morph text.ts), their opacities crossing. It took the words, widths, font and anchor whole from the
+   * heavier side, so the caption stayed empty till the fade passed 0.5, then was 120 px at once.
    */
-  it.effect.fails(
-    "a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor whole from the heavier side: a caption whose words change widens 120 px in one sample at rest, past still's 42.66 (view.ts framedOf, morph marks.ts mixMarks; m2-drag, M2)",
+  it.effect(
+    "a landing's fade crossfades a caption whose words change in the box its two mix to: its right edge moves 16 px a sample at rest, within still's 42.66, and ends at 140",
     () =>
       Effect.gen(function*() {
         const gate = yield* Deferred.make<void>()

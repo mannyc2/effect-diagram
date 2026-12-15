@@ -140,20 +140,52 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
+/** `./diagnosed.test.ts`'s NESTED_HOLDS: Hello in no block, then outer holding Pay, inner (holding Check), and Done. */
+const nested: SequenceModel = {
+  participants: [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
+  steps: [
+    { type: "message", id: "hello", from: "web", to: "api", text: "Hello" },
+    { type: "alt", id: "outer", label: "card" },
+    { type: "message", from: "web", to: "api", text: "Pay", in: "outer" },
+    { type: "alt", id: "inner", label: "3ds", in: "outer" },
+    { type: "message", from: "api", to: "bank", text: "Check", in: "inner" },
+    { type: "else", id: "otherwise", label: "invoice", in: "outer" },
+    { type: "message", from: "api", to: "web", text: "Done", in: "outer" }
+  ]
+}
+
+describe("a zone shown gives the pointer up within the stickiness of where another move draws the part", () => {
+  /**
+   * `nested`, drawn at its own size: outer's frame, with its words, runs from (38.5, 135) to (278, 404), inner's from
+   * (139.5, 220) to (268, 305). Hello is pressed at its arrow's middle, (113.95, 121), above both. The move into outer
+   * draws it at (113.95, 159); the move into inner draws it as inner's first step, at (113.95, 244), left of inner's
+   * frame as pressed and inside outer's (`Drag.targetOf`, where the keys carry a pointer). Its drag: the start, guessed
+   * there, and a zone over each block in the start's drawing. Carried straight down to (113.95, 244) in six steps of
+   * 20.5 px: from 141.5 each is inside outer's frame and left of inner's, so outer's zone holds the pointer and shows
+   * (at 162, 3 px from where outer draws Hello); at 223.5, where the move into inner draws Hello is 20.5 px off, past
+   * the stickiness (8): outer holds; at 244 the pointer is there: that move shows, and a drop lands Hello in inner.
+   * Before, a zone shown held the pointer over its box against a state drawn there, at its gap, 0 (`lockPast`): the drag
+   * showed outer to the end and the drop landed Hello in outer.
+   */
+  it.effect.fails("carried to where the move into inner draws Hello, inside outer's frame, that move shows (match.ts; M2)", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.drawTotal(Sequence, nested)
+      const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
+      const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
+      const spec = Drag.closest([
+        Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: { x: 113.95, y: 121 } }),
+        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/outer", outer, { in: "start" }),
+        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/inner", inner, { in: "start" })
+      ])
+      const path = stepsTo({ x: 113.95, y: 121 }, { x: 113.95, y: 244 }, 6)
+      expect(yield* shownAlong(Diagram.dragTarget(Sequence), nested, scene, "steps/hello", spec, path)).toEqual([
+        [outer.key, outer.key, outer.key, outer.key, outer.key, inner.key],
+        inner.key
+      ])
+    }).pipe(Effect.provide(Testing.fixedText())))
+})
+
 describe("zones one inside another: no match flips back and forth", () => {
-  /** `./diagnosed.test.ts`'s NESTED_HOLDS: Hello in no block, then outer holding Pay, inner (holding Check), and Done. */
-  const nested: SequenceModel = {
-    participants: [{ id: "web", label: "Web app" }, { id: "api", label: "API" }, { id: "bank", label: "Bank" }],
-    steps: [
-      { type: "message", id: "hello", from: "web", to: "api", text: "Hello" },
-      { type: "alt", id: "outer", label: "card" },
-      { type: "message", from: "web", to: "api", text: "Pay", in: "outer" },
-      { type: "alt", id: "inner", label: "3ds", in: "outer" },
-      { type: "message", from: "api", to: "bank", text: "Check", in: "inner" },
-      { type: "else", id: "otherwise", label: "invoice", in: "outer" },
-      { type: "message", from: "api", to: "web", text: "Done", in: "outer" }
-    ]
-  }
   /**
    * Hello's drag: the start and a zone over each block, in the start's drawing or in each state's. The smaller of two
    * zones that hold the pointer takes it from the one shown, which holds it over its box and, shown, a stickiness

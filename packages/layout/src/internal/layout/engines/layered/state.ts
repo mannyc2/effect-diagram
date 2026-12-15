@@ -1,6 +1,7 @@
 /**
  * The state a layered run starts from and works in: ranks and chains, a first order (depth first from the nodes in
- * rank), the rules' pins and orders across, the last scene's positions to keep to, and scratch arrays.
+ * rank, each rank in the rules' orders across), the rules' pins and orders across, the last scene's positions to keep
+ * to, and scratch arrays.
  */
 import * as Array from "effect/Array"
 import * as G from "../../graphOps.ts"
@@ -69,6 +70,10 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing) => {
   const c = chains(g, dag, rank, P.sizes(g, index), tb)
   const { N } = c
   const layers = initialOrder(n, c)
+  // The rules' orders across from the start: a downward sweep never re-sorts the first rank, and a chart of one rank
+  // has no sweep, so its first order is the one drawn.
+  const rules = rulesAndRecall(g, index, N, tb, sign)
+  for (const layer of layers) for (const { t } of rules.orderAcross) P.reorder(layer, t)
   const pos = new Int32Array(N)
   for (const layer of layers) for (let i = 0; i < layer.length; i++) pos[v(layer, i)] = i
   let most = 1
@@ -86,7 +91,7 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing) => {
   }
   return {
     ...c,
-    ...rulesAndRecall(g, index, N, tb, sign),
+    ...rules,
     phase: -1,
     sweep: 0,
     bestCross: Infinity,

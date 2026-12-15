@@ -15,6 +15,9 @@
  *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. m2-drag's.
  * - PAINT_SNAPS (law 2, `still`): a fill or a stroke one state draws and the other lacks, as Gantt's bars take a
  *   stroke, GitGraph's dots drop a fill and Pie's swatches a stroke, blended by a landing's fade. Morph's.
+ * - ALPHA_ROUNDS (law 2, `still`): a blend's alpha written to three places, so a whole fade's frames at 120 Hz step
+ *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
+ *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -267,6 +270,31 @@ describe("PAINT_SNAPS: a fill or a stroke one state lacks fades in and out by we
           written: [[0.75], [0.51], [0.49], [0.25]],
           token: [[0.75, 0.75], [0.51, 0.51], [0.49, 0.49], [0.25, 0.25]]
         })
+      })
+  )
+})
+
+describe("ALPHA_ROUNDS: a fade's alpha is written as finely as its frames step", () => {
+  /**
+   * A stroke faded in from clear over a whole fade at 120 Hz, as a landing's frames weigh it: 1/14.4 more a frame,
+   * 8.33 ms of `admitMs`' 120, mixed with `transparent` as morph mixes a paint one state lacks (`Color.mixMany`). Law 2
+   * allows a frame 1/14.4 of the scene's diagonal and half a px; on Mindmap's 1369.03 px diagonal, an alpha step 0.001
+   * over is 1.37 px. Written to three places (the scene's Color.ts `written`), the alphas run 0.069, 0.139, 0.208,
+   * 0.278, ..., 0.972, stepping 0.070 and 0.069 by turns, 0.00056 off 1/14.4: Mindmap's nodes/X takes its stroke so
+   * once PAINT_SNAPS is fixed, 0.070 of 1369.03 px, 95.83 px in a frame for the 95.80 allowed (95.07, half a px and
+   * the pointer's 0.23; `still`, case 5). Written to four, they step 0.0695 and 0.0694, 0.000056 off.
+   */
+  it.effect.fails(
+    "a stroke faded in from clear at 120 Hz over admitMs steps its written alpha by 1/14.4 a frame to within 0.0001 (the scene's Color.ts written; m2-diagnose, M2)",
+    () =>
+      Effect.sync(() => {
+        const alphas = Array.makeBy(14, (k) => {
+          const w = (k + 1) / 14.4
+          const mixed = Color.mixMany(["transparent", "#808790"], [1 - w, w])
+          return Option.getOrElse(Option.flatMap(mixed, (c) => Option.map(Color.toOklab(c), (lab) => lab[3])), () => 0)
+        })
+        const off = Array.makeBy(13, (k) => Math.abs((alphas[k + 1] ?? 0) - (alphas[k] ?? 0) - 1 / 14.4))
+        expect(Array.reduce(off, 0, (most, d) => Math.max(most, d))).toBeLessThanOrEqual(0.0001)
       })
   )
 })

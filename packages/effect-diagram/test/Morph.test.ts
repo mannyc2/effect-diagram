@@ -6,7 +6,8 @@
  * a fade included. The same words in the same face at another anchor or size are one text, its drawn box mixed, so
  * it slides and grows and is drawn once (an anchor that lays two lines out otherwise crossfades too). A group is drawn
  * once, its transform and opacity mixed by the weights of the states that draw it, so a mark it places moves as one
- * its own transform places does. Either end is that end's text and groups exactly.
+ * its own transform places does. Either end is that end's text and groups exactly. A text the contrast guard keeps
+ * legible stands at the contrast its colour reads at in the light palette and in the dark, a palette token's too.
  *
  * Every box is Scene's (`Scene.bounds`), worked by hand: as wide as the widest line, placed by the anchor (start at x,
  * middle about it, end at it), from 0.95 of the size above the first baseline, 1.2 of the size tall for one line and
@@ -475,5 +476,51 @@ describe("Morph.between, a paint", () => {
       [["title", "#222222"], ["title~1", "#222222"]],
       [["title~1", "#aeaeae"], ["title", "#aeaeae"]]
     ])
+  })
+})
+
+describe("Morph.between, its contrast guard", () => {
+  /** "label" in `fill` on a card filled `card`, drawn with `palette`. */
+  const carded = (card: string, fill: string, palette: Scene.Scene["palette"] = {}): Scene.Scene => {
+    const rect: Scene.Rect = { _tag: "Rect", id: "card", role: "node", x: 0, y: 0, width: 200, height: 100 }
+    const words = text("label", { lines: ["Ready"], widths: [30] })
+    return {
+      ...Scene.overlay(Scene.empty(200, 100), [{ ...rect, paint: { fill: card } }, { ...words, paint: { fill } }]),
+      palette
+    }
+  }
+  /** The label's fill as the blend's palette reads it, light and dark; a written colour as itself. */
+  const label = (s: Scene.Scene) => {
+    const fill = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === "label"))?.paint?.fill ?? ""
+    return s.palette[fill] ?? fill
+  }
+  const hold = { contrast: { min: 4.5, policy: "hold" } } as const
+
+  it.fails("a text mixed from a written colour and a palette token is read at the contrast its light and its dark colours stand at", () => {
+    // Black, then `ink` (#222222, #111111 in the dark), on a white card. Halfway the two mix in OKLab, light: black
+    // (lightness 0) and #222222 (linear 0.015996, lightness its cube root, 0.251963) to lightness 0.125982, linear
+    // 0.0019995, which sRGB writes as 12.92 × 0.0019995 = 0.025834, 6.59 of 255: #070707. Dark: #111111 (linear
+    // 0.0056055, lightness 0.177639) to 0.0888195, linear 0.00070069, 2.31 of 255: #020202. On white #070707 reads
+    // 1.05 / 0.052125 = 20.14 and #020202 20.75, past the floor (4.5: black reads 21, #222222 15.91 and #111111
+    // 18.88), so the guard keeps the mix: a token whose light is #070707 and whose dark is #020202.
+    const ink = { ink: { light: "#222222", dark: "#111111" } }
+    expect(label(Morph.between(carded("#ffffff", "#000000"), carded("#ffffff", "ink", ink), 0.5, hold))).toEqual({
+      light: "#070707",
+      dark: "#020202"
+    })
+  })
+
+  it.fails("a palette token under its floor in one palette is taken toward black or white in that one, as far as it falls short", () => {
+    // Black, then `ink` (black, white in the dark), on a grey card, #777777 (linear 0.184474): black reads 4.69 on it
+    // and white 4.48, so the light floor is 4.5 and the dark one 4.48, the dark end's own. Halfway the light mix is
+    // black (4.69); the dark mixes black and white to lightness 0.5, linear 0.125, sRGB 0.388573, 99.09 of 255:
+    // #636363, which reads 0.234474 / 0.174781 = 1.34 on the card. Held, it is taken toward black, which reads better
+    // there, till it stands at 4.48: #080808 (linear 0.0024282) reads 4.47 and #070707 (0.0021247) 4.50, so the dark
+    // is #070707, the light black.
+    const ink = { ink: { light: "#000000", dark: "#ffffff" } }
+    expect(label(Morph.between(carded("#777777", "#000000"), carded("#777777", "ink", ink), 0.5, hold))).toEqual({
+      light: "#000000",
+      dark: "#070707"
+    })
   })
 })

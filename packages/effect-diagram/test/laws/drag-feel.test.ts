@@ -132,11 +132,8 @@ interface Known {
 // order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
 // layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
 // snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again. m2-drag's
-// third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`.
-const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
-  "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
-  "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
-  "apart from closest's (match.ts evalWhenFar and pick; drag/diagnosed.test.ts CHATTER; m2-drag, M2)"
+// third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`. Its fourth holds a match for the stickiness
+// past where it switched, whichever combinator made the switch: `CHATTER` is gone.
 const TEXT_SNAPS = "at rest, a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor " +
   "whole from the heavier side, so it jumps at the fade's middle: a task's label or score keyed by its place and " +
   "handed to the next task (Gantt's 74.90 px, Journey's 50.48 px), a commit's chip (chip/8, 55.92 px), a cause's " +
@@ -166,7 +163,6 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
   { law: "still", on: ["a free layout"], bug: RE_GRID },
   { law: "still", on: ["a page's between on a free layout"], bug: SCENE_GROWS },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },

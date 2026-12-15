@@ -2,10 +2,11 @@
  * Engine bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`,
  * `../DragClock.test.ts`), each found on the type and cut down to the slider (`slider.ts`): the smallest drag that
  * shows it, its answer worked by hand from the law it breaks. Each is `it.fails` till m2-drag's fix; when it lands,
- * its entry here and the `KNOWN` entry it names go.
+ * the test states the behaviour, and the `KNOWN` entry it names goes.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
- *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`).
+ *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). Fixed: a match holds for the
+ *   stickiness past where it switched, whichever combinator made the switch.
  * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is.
  * - TEXT_SNAPS (law 2, `still`): a label whose words change between two states, as a card's meta does on a Kanban
  *   whose cards are keyed by place.
@@ -41,13 +42,14 @@ describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () 
    * so `whenFar` stays near (the nearer gap is 45 at most, under `gapOut`). At 105° the start is 51.90 px off, 6.90
    * more than the stop, under the 8 px stickiness: the start holds. At 100° it is 54.77 px off, 9.77 more: the stop at
    * 90 takes it, 45 px off. Then 3.5 px straight out from 90, to 48.5 px from it (57.26 from the start): the nearer
-   * gap passes `gapOut`, and `whenFar` goes far, to the start. Law 3 holds a match 8 px past where it switched, so
-   * 3.5 px on the stop at 90 still shows. It shows the start: `whenFar`'s far/near hysteresis (match.ts
-   * `evalWhenFar`, on the nearest gap) is apart from `closest`'s stickiness (`pick`), so a switch `closest` makes with
-   * the nearest gap between `gapIn` and `gapOut` is undone by `whenFar` as little as `gapOut` minus that gap on.
+   * gap passes `gapOut`, and `whenFar` would go far, to the start. Law 3 holds a match 8 px past where it switched,
+   * whichever combinator made the switch, so 3.5 px on the stop at 90 still shows: `whenFar`'s far/near hysteresis
+   * (match.ts `evalWhenFar`, on the nearest gap) is apart from `closest`'s stickiness (`pick`), and a switch `closest`
+   * made with the nearest gap between `gapIn` and `gapOut` was undone by `whenFar` as little as `gapOut` minus that
+   * gap on.
    */
-  it.effect.fails(
-    "whenFar undoes the switch closest made 45 px from the stop: 3.5 px on, past gapOut (48), it shows the start again, inside the 8 px stickiness (match.ts evalWhenFar over pick; m2-drag, M2)",
+  it.effect(
+    "a switch closest made 45 px from the stop holds 3.5 px on, past gapOut (48), where whenFar alone would go far: a match holds for the 8 px stickiness past where it switched",
     () =>
       Effect.gen(function*() {
         const start = Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) })

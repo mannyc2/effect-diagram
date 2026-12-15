@@ -1,10 +1,11 @@
 /**
- * What a board says aloud for a reader of assistive technology: an `Announcer` a board tells when a part is picked up,
- * moves to a target, lands or goes home. A host provides one: a page's live region (`layerRef`), a test's recorder
- * (`layerRecorder`), or none, and the board says nothing. Announcements are throttled per key (Zag's live region): a
- * key says at most one thing every 250 ms, the latest of a burst said when its window ends, so a keyboard drag over
- * ten targets says where it is without a queue of stale words. Salvaged from `v2/p4-board`'s `A11y.ts`; not yet
- * exported: the lane that wires the board's announcements and `Layers.browser`'s announcer gives it its public face.
+ * What a board or a stage says aloud for a reader of assistive technology: an `Announcer` each tells when a part is
+ * selected, picked up, moves to a target, lands or goes home, and when the camera zooms (`words.ts`). A host provides
+ * one: a page's live regions (`Layers.browser`), a ref a view shows (`layerRef`), a test's recorder (`layerRecorder`).
+ * Given none, a board speaks through its own, `layerRef` over a ref its view's live region shows, and a stage says
+ * nothing. Announcements are throttled per key (Zag's live region): a key says at most one thing every 250 ms, the
+ * latest of a burst said when its window ends, so a keyboard drag over ten targets says where it is without a queue of
+ * stale words. Salvaged from `v2/p4-board`'s `A11y.ts`; public as `A11y` (`../../A11y.ts`).
  */
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"

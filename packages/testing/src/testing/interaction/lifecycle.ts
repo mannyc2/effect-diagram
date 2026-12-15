@@ -256,7 +256,8 @@ const midway = <M, R>(make: BoardMaker<M, R>, model: M, [held, landed, n]: Midwa
     const dragging = (yield* hand.state).interaction._tag === "Dragging"
     const waiting = entered && Array.some(asked, (f) => f.pollUnsafe() === undefined)
     const persisted = Option.exists(stored, (exit) => Exit.isSuccess(exit) && Option.isSome(exit.value))
-    const pending = said.length === 1
+    // The board says its own words too (a part pressed and carried): of the law's two, the second still waits.
+    const pending = Array.filter(said, (a) => a.key === "law").length === 1
     yield* Scope.close(scope, Exit.void)
     return dragging && waiting && persisted && pending
   })

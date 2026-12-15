@@ -1,8 +1,9 @@
 /**
  * Suite 5 of spec 04 §4.2: what a reader without a pointer meets. An announcer says at most one thing a key every
- * window, the latest of a burst said when its window ends (`announceRateLaw`); a part carried by the keys goes where a
- * pointer could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`); and every move the keyboard
- * and an agent are offered (`Diagram.moves`) is one the model takes (`offeredMovesApplyLaw`).
+ * window, the latest of a burst said when its window ends (`announceRateLaw`); a part carried by the keys, a line by
+ * its body or either end, goes where a pointer could carry it and lands what a pointer's drop there lands
+ * (`keyboardDragLaw`); and every move the keyboard and an agent are offered (`Diagram.moves`) is one the model takes
+ * (`offeredMovesApplyLaw`).
  *
  * @stability unstable
  * @since 1.0.0
@@ -180,16 +181,31 @@ export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Eff
     options
   )
 
-/** A keyboard drag: which part that moves (counted round them), the arrows pressed, and whether Enter or Escape ends it. */
+/**
+ * A keyboard drag: which part that moves (counted round them), the arrows pressed, whether Enter or Escape ends it, and
+ * how the keys take a line (by its body, or by its end `from` or `to`; a part with no ends by its body whatever).
+ */
 const Gesture = /*#__PURE__*/ Schema.Struct({
   part: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 })),
   arrows: /*#__PURE__*/ Schema.Array(Arrow).check(/*#__PURE__*/ Schema.isBetweenLength(1, 4)),
-  end: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 3 }))
+  end: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 3 })),
+  grab: /*#__PURE__*/ Schema.Literals(["body", "from", "to"])
 })
 type Gesture = typeof Gesture.Type
+type Grab = Gesture["grab"]
 
 /** How a gesture ends: Escape one time in four, Enter else. */
 const endOf = (g: Gesture): "Enter" | "Escape" => (g.end === 0 ? "Escape" : "Enter")
+
+/**
+ * The Spaces that take a part as `grab` says, Shift held where each says (D7): Space its body; Shift+Space a line's
+ * end `from`; and Shift+Space again, that end in hand, its end `to`.
+ */
+const SPACES: Record<Grab, ReadonlyArray<boolean>> = { body: [false], from: [true], to: [true, true] }
+
+/** The Spaces of `SPACES[grab]`, as a hand reads them. */
+const spaces = (grab: Grab): string =>
+  Array.join(Array.map(SPACES[grab], (shift) => (shift ? "Shift+Space" : "Space")), ", ")
 
 /** What the keys left: what the drag chose last, and the edits and state its end left. */
 interface Carried<M> {
@@ -199,11 +215,19 @@ interface Carried<M> {
 }
 
 /**
- * `part` picked up with Space on `tested`, made for `model`, carried by the gesture's arrows and ended by its Enter or
- * Escape. Fails where Space holds no drag of the part at its start, an arrow lets go of it, the first arrow shows a
- * choice `Diagram.moves` does not offer, or a choice shown under an offered key carries another edit than offered.
+ * `part` picked up on `tested`, made for `model`, as `grab` takes it (`SPACES`), carried by the gesture's arrows and
+ * ended by its Enter or Escape. Fails where the Spaces hold no drag of the part at its start, an arrow lets go of it,
+ * the first arrow shows a choice `Diagram.moves` does not offer, or a choice shown under an offered key carries another
+ * edit than offered.
  */
-const carried = <M, E>(diagram: Diagram.Diagram<M, E>, tested: Tested<M>, model: M, part: string, g: Gesture) =>
+const carried = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  tested: Tested<M>,
+  model: M,
+  part: string,
+  g: Gesture,
+  grab: Grab
+) =>
   Effect.gen(function*() {
     const hand = hands(tested)
     const start = yield* hand.state
@@ -212,10 +236,10 @@ const carried = <M, E>(diagram: Diagram.Diagram<M, E>, tested: Tested<M>, model:
       onSome: (ref) => Diagram.moves(diagram, model, start.scene, ref)
     })
     yield* tested.board.select([part])
-    yield* hand.key("Space")
+    for (const shift of SPACES[grab]) yield* hand.key("Space", shift)
     const held = (yield* hand.state).interaction
     if (held._tag !== "Dragging" || held.part !== part || Option.isSome(held.preview.choice)) {
-      return yield* broken({ model, part }, `Space did not pick ${part} up at its start (${held._tag})`)
+      return yield* broken({ model, part, grab }, `${spaces(grab)} did not pick ${part} up at its start (${held._tag})`)
     }
     let choice = Option.none<Diagram.Choice>()
     for (const [i, arrow] of g.arrows.entries()) {
@@ -309,21 +333,31 @@ const placesOf = <M>(
 
 const samePoint = (a: Scene.Point, b: Scene.Point) => a.x === b.x && a.y === b.y
 
-/** A case: the model, the scene its board was made with, the part the keys carried, and the case as reported. */
+/**
+ * A case: the model, the scene its board was made with, the part the keys carried and how they took it, and the case
+ * as reported.
+ */
 interface Case<M> {
   readonly model: M
   readonly scene: Scene.Scene
   readonly part: string
+  readonly grab: Grab
   readonly at: unknown
 }
 
+/** Where a pointer presses a part as the keys took it: at a line's end they took, else its middle, else `pressOn`'s. */
+const pressesOf = <M>(c: Case<M>): ReadonlyArray<Scene.Point> =>
+  c.grab === "body"
+    ? Array.dedupeWith(Array.getSomes([middleOf(c.scene, c.part), pressOn(c.scene, c.part)]), samePoint)
+    : Array.getSomes([Option.fromUndefinedOr(Drag.grabPoint(c.scene, c.part, { _tag: "End", end: c.grab }))])
+
 /**
- * What Enter landed, landed by a pointer: pressed where the keys press the part (its middle), else where `pressOn`
- * presses it, at the first of those whose drag reaches the choice (a line's press grabs the end nearer it) and that
- * holds the part; carried to the place `Drag.targetOf` gives the choice, it lands what Enter landed, in one edit.
- * Fails where the choice has no place; checks nothing where another state's place lies by it (a pointer cannot tell
- * the two apart: a move that leaves the part where it stood, beside its start), or where no press both reaches the
- * choice and holds the part.
+ * What Enter landed, landed by a pointer: pressed where the keys press the part (its middle, or a line's end they took
+ * it by), else where `pressOn` presses it, at the first of those whose drag reaches the choice (a line's press by its
+ * body grabs the end nearer it) and that holds the part; carried to the place `Drag.targetOf` gives the choice, it
+ * lands what Enter landed, in one edit. Fails where the choice has no place; checks nothing where another state's
+ * place lies by it (a pointer cannot tell the two apart: a move that leaves the part where it stood, beside its
+ * start), or where no press both reaches the choice and holds the part.
  */
 const byPointer = <M, R>(
   make: BoardMaker<M, R>,
@@ -333,7 +367,7 @@ const byPointer = <M, R>(
   keys: Carried<M>
 ) =>
   Effect.gen(function*() {
-    const presses = Array.dedupeWith(Array.getSomes([middleOf(c.scene, c.part), pressOn(c.scene, c.part)]), samePoint)
+    const presses = pressesOf(c)
     for (const press of presses) {
       const places = yield* placesOf(target, c.model, c.scene, c.part, press)
       const goal = Array.findFirst(places, ([key]) => key === choice.key)
@@ -363,15 +397,17 @@ const byPointer = <M, R>(
 
 /**
  * A part carried by the keys goes where a pointer could carry it and lands what a pointer's drop there lands: on a
- * board made for a model, a part that moves selected and picked up with Space (held at its start, nothing chosen), then
- * carried by one to four arrows (Shift among them), then Enter or Escape. The first arrow's choice is one
+ * board made for a model, a part that moves selected and picked up (held at its start, nothing chosen) with Space, or,
+ * a line, by its end `from` with Shift+Space or by its end `to` with Shift+Space twice (D7: the second takes the other
+ * end; M2), then carried by one to four arrows (Shift among them), then Enter or Escape. The first arrow's choice is one
  * `Diagram.moves` offers (what the keyboard and an agent are offered), and every choice under an offered key carries
  * the edit offered. Escape lands nothing: no version, no edit, the model as it was, the part let go. Enter lands the
  * choice shown last as one edit, its patch exactly (nothing where none is shown); and a pointer pressed on the part
- * where the keys press it (its middle; else where `pressOn` presses it), carried as a hand carries it to the place
- * `Drag.targetOf` gives that choice (where the press lands once the candidate is drawn), rested there and let go, on a
- * board made alike, lands the same model in one edit. The guide example and the models `arbitrary` draws (those given
- * in their place), each with a gesture drawn for it; a law that met no part that moves checked nothing.
+ * where the keys press it (its middle, or the end they took; else where `pressOn` presses it), carried as a hand
+ * carries it to the place `Drag.targetOf` gives that choice (where the press lands once the candidate is drawn),
+ * rested there and let go, on a board made alike, lands the same model in one edit. The guide example and the models
+ * `arbitrary` draws (those given in their place), each with a gesture drawn for it; a law that met no part that moves
+ * checked nothing.
  */
 export const keyboardDragLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
@@ -387,11 +423,12 @@ export const keyboardDragLaw = <M, E, R>(
         const picked = pick(tested, scene, g.part)
         if (Option.isNone(picked)) return
         const part = picked.value
+        const grab = target.hasEnds?.(part, model) === true ? g.grab : "body"
         const at = { model, part, g }
-        const keys = yield* carried(diagram, tested, model, part, g)
+        const keys = yield* carried(diagram, tested, model, part, g, grab)
         const lands = yield* ended(model, g, keys, at)
         tally.checked += 1
-        if (Option.isSome(lands)) yield* byPointer(make, target, { model, scene, part, at }, lands.value, keys)
+        if (Option.isSome(lands)) yield* byPointer(make, target, { model, scene, part, grab, at }, lands.value, keys)
       }))
     return overModelsDrawn("keyboardDragLaw", diagram, () => Arbitrary.schema(Gesture), holds, {
       ...options,

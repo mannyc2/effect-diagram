@@ -37,7 +37,7 @@ import type { Play } from "effect/ui/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import * as Board from "../Board.ts"
 import * as BoardView from "../BoardView.ts"
-import { toScene } from "../internal/board/space.ts"
+import { toScene, viewportOf } from "../internal/board/space.ts"
 import { Gesture, TrackGestures } from "./board/gestures.ts"
 import * as Hands from "./hands.ts"
 
@@ -273,7 +273,8 @@ export const mount = <M>(
             ? Option.map(mountOf(TrackGestures.name), (m) => m.answer(gesture))
             : held.push(gesture),
         () => Hands.argsOf(Option.getOrUndefined(mountOf(TrackGestures.name))?.mount.args),
-        drawnAt
+        drawnAt,
+        () => viewportOf(SubscriptionRef.getUnsafe(board.state).scene)
       )
       : undefined
     // A step whose report the view takes `late` ms on: the hands' mount hears its events now, and what it reports is

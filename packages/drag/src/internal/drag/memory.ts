@@ -21,7 +21,8 @@ type Mark = Scene.Mark
 /**
  * The feel's distances in the scene's px (screen px over the camera's zoom): a landed render is admitted over `admit`
  * of travel, a state is sticky by `stickiness`, a `whenFar` background is `far` away, and a pointer within `jitter`
- * of where it was matched is hand tremor, admitted by time (`admitMs`) instead of by travel.
+ * of where it was matched is hand tremor, admitted by time (`admitMs`) instead of by travel. A whole fade, or a whole
+ * change of colour, counts as `fade`, the diagonal of the scene the drag was pressed on (spec 04's law 2).
  */
 export interface FeelPx {
   /** Scene px per screen px: a spec's own distances (stickiness, `whenFar`'s gaps, a snap) are screen px times it. */
@@ -31,10 +32,14 @@ export interface FeelPx {
   readonly far: number
   readonly jitter: number
   readonly admitMs: number
+  readonly fade: number
 }
 
-/** The feel in the scene's px at `zoom` screen px per scene px (1 where the zoom is not a number above 0). */
-export const feelOf = (config: FeelConfig, zoom: number): FeelPx => {
+/**
+ * The feel in the scene's px at `zoom` screen px per scene px (1 where the zoom is not a number above 0), pressed on
+ * `scene`.
+ */
+export const feelOf = (config: FeelConfig, zoom: number, scene: Scene.Scene): FeelPx => {
   const z = globalThis.Number.isFinite(zoom) && zoom > 0 ? zoom : 1
   return {
     scale: 1 / z,
@@ -42,7 +47,8 @@ export const feelOf = (config: FeelConfig, zoom: number): FeelPx => {
     stickiness: Units.value(config.stickinessPx) / z,
     far: Units.value(config.farPx) / z,
     jitter: Units.value(config.jitterPx) / z,
-    admitMs: Math.max(1, Units.value(config.admitMs))
+    admitMs: Math.max(1, Units.value(config.admitMs)),
+    fade: Math.hypot(scene.width, scene.height)
   }
 }
 

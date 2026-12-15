@@ -325,7 +325,7 @@ const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | unde
   const m = actor.memory
   const after = drawnRender(m)
   if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
-  const diag = Math.hypot(actor.pressScene.width, actor.pressScene.height) / m.feel.scale
+  const diag = m.feel.fade / m.feel.scale
   const travel = actor.travel / m.feel.scale
   actor.travel = 0
   m.display = landingFade(m, actor.onScreen, { before, after, fading: m.display, travel, still, diag })

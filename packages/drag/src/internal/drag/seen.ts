@@ -1,6 +1,7 @@
 /**
- * Whether a change is seen: a scene drawn after another looks the same where no mark's box or path point moves half a
- * screen px, no text says other words, and no paint differs by a just-noticeable difference. A render landing that
+ * Whether a change is seen: a scene drawn after another looks the same where no mark's box, corner or path point moves
+ * half a screen px, no text says other words, and no paint moves half a screen px as a fade counts it (a whole change,
+ * black to white, the press's scene's diagonal), as spec 04's law 2 (`still`) counts each. A render landing that
  * changes nothing seen shows at once (`landsUnseen`), and a continuous drag drawn back where nothing seen differs from
  * its start lands nothing (`choiceOf`). Plain.
  */
@@ -18,14 +19,6 @@ type Mark = Scene.Mark
 const UNSEEN_PX = 0.5
 
 /**
- * A just-noticeable colour difference: ΔE 0.02 in OKLab, the space `between` mixes colours in, its lightness read as
- * one sees it (`lightness`). OKLab is built so that its distance is how far apart two colours look, lightness 0
- * (black) to 1 (white), and CSS Color 4 takes 0.02 as the difference one cannot see (its gamut mapping stops within
- * it, as `Color.toGamut` does).
- */
-const UNSEEN_DE = 0.02
-
-/**
  * OKLab's lightness as one sees it, okhsl's toe of it (Ottosson's `Lr`, black 0 and white 1 kept), as the feel laws
  * read it too (feel/space.ts): OKLab's L rises steeply out of black, where it reads #020101 against #000000, a step no
  * one sees, as 0.07 of black to white; the toe reads it as 0.02, and about 1.15 times L's steps in the middle.
@@ -40,7 +33,10 @@ const lightness = (L: number): number => {
 /** A colour as one sees it: OKLab, its lightness `lightness`'s, with its alpha. */
 const seenAs = (c: Color.Oklab): Color.Oklab => [lightness(c[0]), c[1], c[2], c[3]]
 
-/** Two drawings compared: the zoom (screen px a scene px), and a whole fade's worth, the diagonal in screen px. */
+/**
+ * Two drawings compared: the zoom (screen px a scene px), and a whole fade's worth, the press's scene's diagonal in
+ * screen px, as `still` counts one.
+ */
 interface Pair {
   readonly a: Scene.Scene
   readonly b: Scene.Scene
@@ -107,22 +103,48 @@ const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
 const samePicture = (a: Scene.Image, b: Scene.Image): boolean =>
   a.href === b.href && a.fit === b.fit && Equal.equals(a.focus, b.focus) && Equal.equals(a.natural, b.natural)
 
-/** How far a round corner moved: its radius's change, through the map. */
+/** How far a round corner moved: its radius, each through its own map. */
 const cornerMove = (a: Scene.Rect | Scene.Image, b: Scene.Rect | Scene.Image): number =>
-  Math.abs((a.radius ?? 0) - (b.radius ?? 0)) * stretchOf(b.transform)
+  Math.abs((a.radius ?? 0) * stretchOf(a.transform) - (b.radius ?? 0) * stretchOf(b.transform))
+
+/** The four corners of a mark's own box, its map not applied: top left, top right, bottom left, bottom right. */
+const cornersOf = (mark: Mark): ReadonlyArray<readonly [number, number]> => {
+  const b = Scene.bounds([{ ...mark, transform: undefined }])
+  return [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]
+}
 
 /**
- * How far a mark's shape moved past what its box shows, in the scene's px: a path's points, a round corner; endless
- * where it draws something else (another kind of mark, other words, another icon or picture).
+ * How far a mark's own box moved, each corner through its map, by the axis it moved most along: what its box as drawn
+ * misses, a turn or a flip about its middle (a label upside down keeps its box).
+ */
+const cornersMove = (a: Mark, b: Mark): number => {
+  const [p, q] = [cornersOf(a), cornersOf(b)]
+  return Array.reduce(p, 0, (most, c, i) => {
+    const d = q[i] ?? c
+    const [x0, y0] = through(a.transform, c[0], c[1])
+    const [x1, y1] = through(b.transform, d[0], d[1])
+    return Math.max(most, Math.abs(x1 - x0), Math.abs(y1 - y0))
+  })
+}
+
+/**
+ * How far a mark's shape moved past what its box shows, in the scene's px: a path's points; a box's corners through
+ * its map, a round corner; endless where it draws something else (another kind of mark, other words, another icon or
+ * picture).
  */
 const shapeMove = (a: Mark, b: Mark): number => {
   if (a._tag === "Path" && b._tag === "Path") return pointsMove(a, b)
-  if (a._tag === "Rect" && b._tag === "Rect") return cornerMove(a, b)
-  if (a._tag === "Ellipse" && b._tag === "Ellipse") return 0
-  if (a._tag === "Text" && b._tag === "Text") return sameWords(a, b) ? 0 : Infinity
-  if (a._tag === "Icon" && b._tag === "Icon") return a.name === b.name ? 0 : Infinity
-  if (a._tag === "Image" && b._tag === "Image") return samePicture(a, b) ? cornerMove(a, b) : Infinity
-  return Infinity
+  if (a._tag === "Path" || b._tag === "Path" || a._tag !== b._tag) return Infinity
+  const same = a._tag === "Text" && b._tag === "Text"
+    ? sameWords(a, b)
+    : a._tag === "Icon" && b._tag === "Icon"
+    ? a.name === b.name
+    : a._tag !== "Image" || b._tag !== "Image" || samePicture(a, b)
+  if (!same) return Infinity
+  const corner = (a._tag === "Rect" && b._tag === "Rect") || (a._tag === "Image" && b._tag === "Image")
+    ? cornerMove(a, b)
+    : 0
+  return Math.max(corner, cornersMove(a, b))
 }
 
 /** A paint value's colour in each palette, light then dark, as one sees it (`seenAs`); none where it names none. */
@@ -142,20 +164,39 @@ const sameMeaning = (pair: Pair, v: string): boolean => {
   return Equal.equals(Record.get(pair.a.palette, v), Record.get(pair.b.palette, v))
 }
 
-/**
- * Whether two colours look apart: each as much of it as shows (its alpha, by the mark's opacity), that share's change
- * a fade (the diagonal a whole one), and the colours, premultiplied by it as `between` mixes them, more than a
- * just-noticeable difference apart.
- */
-const tintSeen = (pair: Pair, p: Color.Oklab, q: Color.Oklab, shows: readonly [number, number]): boolean => {
-  const [s, t] = [p[3] * shows[0], q[3] * shows[1]]
-  if (Math.abs(s - t) * pair.diag >= UNSEEN_PX) return true
-  return Math.hypot(p[0] * s - q[0] * t, p[1] * s - q[1] * t, p[2] * s - q[2] * t) > UNSEEN_DE
+/** A paint's colour in each palette as one sees it (`seenAs`), premultiplied by its alpha as `between` mixes it. */
+type Shown = ReadonlyArray<readonly [L: number, a: number, b: number, alpha: number]>
+
+/** A paint value's colours as drawn (`Shown`); none where it names no colour. */
+const shownOf = (scene: Scene.Scene, v: string): Shown | undefined => {
+  const swatch = swatchOf(scene, v)
+  return swatch === undefined
+    ? undefined
+    : Array.map(swatch, (c) => [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]] as const)
 }
 
 /**
- * Whether a fill or a stroke is seen to change: its colour in either palette as `tintSeen` reads it, a gradient or a
- * value that reads as no colour by any change at all.
+ * How far a fill or a stroke moved as one sees it, a whole change (black to white, opaque to clear) 1: the most either
+ * palette's colour (premultiplied by its alpha, as `between` mixes colours) or that alpha moved, by as much of the mark
+ * as shows (the more of its two opacities, whose own change is counted apart, as `between` mixes it apart); a paint
+ * one drawing has and the other lacks, a whole change of what shows; none where either names no colour (a gradient),
+ * which `colourSeen` reads by what it draws.
+ */
+const paintMove = (pair: Pair, v: string | undefined, w: string | undefined, shows: readonly [number, number]) => {
+  const most = Math.max(shows[0], shows[1])
+  if (v === undefined || w === undefined) return v === w ? 0 : most
+  const [p, q] = [shownOf(pair.a, v), shownOf(pair.b, w)]
+  if (p === undefined || q === undefined) return 0
+  return most * Array.reduce(p, 0, (far, t, i) => {
+    const u = q[i] ?? t
+    return Math.max(far, Math.hypot(t[0] - u[0], t[1] - u[1], t[2] - u[2]), Math.abs(t[3] - u[3]))
+  })
+}
+
+/**
+ * Whether a fill or a stroke is seen to change: by half a screen px as `paintMove` counts it, a whole change the
+ * press's scene's diagonal; one that names no colour (a gradient, a value no colour parses as) by any change of what
+ * it draws.
  */
 const colourSeen = (
   pair: Pair,
@@ -163,13 +204,10 @@ const colourSeen = (
   w: string | undefined,
   shows: readonly [number, number]
 ): boolean => {
-  if (v === w) return v !== undefined && !sameMeaning(pair, v) && changed(pair, v, v, shows)
-  return v === undefined || w === undefined || changed(pair, v, w, shows)
-}
-
-const changed = (pair: Pair, v: string, w: string, shows: readonly [number, number]): boolean => {
-  const [p, q] = [swatchOf(pair.a, v), swatchOf(pair.b, w)]
-  return p === undefined || q === undefined || tintSeen(pair, p[0], q[0], shows) || tintSeen(pair, p[1], q[1], shows)
+  if (v !== undefined && w !== undefined && (swatchOf(pair.a, v) === undefined || swatchOf(pair.b, w) === undefined)) {
+    return v !== w || !sameMeaning(pair, v)
+  }
+  return paintMove(pair, v, w, shows) * pair.diag >= UNSEEN_PX
 }
 
 const NO_PAINT: Scene.Paint = {}
@@ -203,28 +241,6 @@ const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
     colourSeen(pair, p.stroke, q.stroke, shows)
 }
 
-/** A paint value's colour in each palette, premultiplied by how much of it shows; none where it names no colour. */
-const shownTints = (
-  scene: Scene.Scene,
-  v: string | undefined,
-  shows: number
-): ReadonlyArray<readonly [number, number, number]> | undefined => {
-  const swatch = v === undefined ? undefined : swatchOf(scene, v)
-  return swatch === undefined
-    ? undefined
-    : Array.map(swatch, (c) => [c[0] * c[3] * shows, c[1] * c[3] * shows, c[2] * c[3] * shows] as const)
-}
-
-/** How far a premultiplied colour moved as one sees it, the most either palette did; none where either names none. */
-const tintMove = (
-  p: ReadonlyArray<readonly [number, number, number]> | undefined,
-  q: ReadonlyArray<readonly [number, number, number]> | undefined
-): number =>
-  p === undefined || q === undefined ? 0 : Array.reduce(p, 0, (most, t, i) => {
-    const u = q[i] ?? t
-    return Math.max(most, Math.hypot(t[0] - u[0], t[1] - u[1], t[2] - u[2]))
-  })
-
 /**
  * How far one sees a mark move, in screen px: its box as drawn, its opacity, and where `paint` says so its fill's and
  * its stroke's colours.
@@ -232,11 +248,9 @@ const tintMove = (
 const markMove = (pair: Pair, old: Mark, mark: Mark, paint: boolean): number => {
   const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
   const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
+  const shows = [was.opacity, now.opacity] as const
   const tint = paint
-    ? Math.max(
-      tintMove(shownTints(pair.a, p.fill, was.opacity), shownTints(pair.b, q.fill, now.opacity)),
-      tintMove(shownTints(pair.a, p.stroke, was.opacity), shownTints(pair.b, q.stroke, now.opacity))
-    )
+    ? Math.max(paintMove(pair, p.fill, q.fill, shows), paintMove(pair, p.stroke, q.stroke, shows))
     : 0
   return Math.max(
     boxMove(was.box, now.box) * pair.zoom,
@@ -247,8 +261,9 @@ const markMove = (pair: Pair, old: Mark, mark: Mark, paint: boolean): number => 
 /**
  * How far one sees `b` move from `a`, in screen px at `zoom`, as spec 04's law 2 counts a mark's move: the most any
  * mark's box (as drawn, through every map) moves, or its opacity changes, or where `paint` says so its fill's or its
- * stroke's colour (OKLab with `lightness`, premultiplied by how much of it shows, either palette), a whole fade or a
- * whole change (black to white) counted as `diag` px; a mark one lacks as faded out. What a landing's fade spreads.
+ * stroke's colour (`paintMove`: OKLab with `lightness`, premultiplied by how much of it shows, either palette), a
+ * whole fade or a whole change (black to white) counted as `diag` px; a mark one lacks as faded out. What a landing's
+ * fade spreads.
  */
 export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, paint: boolean): number => {
   const pair: Pair = { a, b, zoom, diag }
@@ -265,14 +280,14 @@ export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: num
 
 /**
  * Whether nothing one sees changes from `a` to `b` at `zoom` (screen px a scene px): no mark's box (as drawn, through
- * every map, cut to its clip) or path point moves half a screen px; none says other words or draws another icon or
- * picture; none's paint differs by a just-noticeable difference (`UNSEEN_DE`), a token read through each palette; and
- * none fades, a change of opacity counted with a whole fade as the scene's diagonal, a mark one lacks faded out. The
- * effects the scenes define are the same.
+ * every map, cut to its clip), corner or path point moves half a screen px; none says other words or draws another
+ * icon or picture; none's paint moves half a screen px (`paintMove`), a token read through each palette; and none
+ * fades by half a screen px, a whole change or fade counted as `diag` (the press's scene's diagonal, screen px), a mark
+ * one lacks faded out. The effects the scenes define are the same.
  */
-export const unseen = (a: Scene.Scene, b: Scene.Scene, zoom: number): boolean => {
+export const unseen = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): boolean => {
   if (!Equal.equals(a.defs?.effects, b.defs?.effects)) return false
-  const pair: Pair = { a, b, zoom, diag: Math.hypot(b.width, b.height) * zoom }
+  const pair: Pair = { a, b, zoom, diag }
   const was = new Map(Array.map(a.marks, (mark) => [mark.id, mark] as const))
   for (const mark of b.marks) {
     const old = was.get(mark.id)

@@ -53,9 +53,9 @@ export const makeEngine =
   (kernel: Kernel): Engine => <S, A, R, E>(target: Target<S, A, R, E>, options: StartOptions<S, A>) =>
     Effect.gen(function*() {
       const camera = options.camera ?? Camera.identity
-      const feel = feelOf(yield* Feel, camera.zoom)
-      const solver = Option.getOrElse(yield* Effect.serviceOption(VarySolver), () => levenbergMarquardt)
       const { part, scene, state } = options
+      const feel = feelOf(yield* Feel, camera.zoom, scene)
+      const solver = Option.getOrElse(yield* Effect.serviceOption(VarySolver), () => levenbergMarquardt)
       const at = toScene(camera, options.pointer.at)
       const grab = grabOf(scene, part, at, target.hasEnds?.(part) ?? false)
       const spec = options.spec ?? target.specAt(state, scene, part, at)

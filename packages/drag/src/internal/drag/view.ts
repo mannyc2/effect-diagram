@@ -237,7 +237,7 @@ const landedOf = <M, A>(a: Active<M, A>): Scene.Scene | undefined => {
  */
 export const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
   const landed = landedOf(m.shown.active)
-  const back = landed !== undefined && unseen(m.scene, landed, 1 / m.feel.scale)
+  const back = landed !== undefined && unseen(m.scene, landed, 1 / m.feel.scale, m.feel.fade / m.feel.scale)
   const base = back ? undefined : landsOn(m.shown.active)
   return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.onDrop, base, (c, f) => f(c, m.model)))
 }
@@ -259,7 +259,7 @@ export const continuous = <M, A>(m: Memory<M, A>): boolean =>
  * following it there): a render landing with nothing to see fade in, shown at once. Read with no landing fading in.
  */
 export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean =>
-  unseen(following(m, onScreen), framedOf(m).scene, 1 / m.feel.scale)
+  unseen(following(m, onScreen), framedOf(m).scene, 1 / m.feel.scale, m.feel.fade / m.feel.scale)
 
 /** The scene on screen with its parts on the pointer where the pointer is now. */
 const following = <M, A>(m: Memory<M, A>, onScreen: OnScreen): Scene.Scene =>

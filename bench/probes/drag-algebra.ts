@@ -90,7 +90,6 @@ const load = async (ctx: Context) => {
   const draw = (model: Any): Any => run<Any>(Diagram.draw(Flowchart, model)).scene
   const target = Diagram.dragTarget(Flowchart)
   const check = Engine.checkOf(target, [])
-  const feel = Memory.feelOf(Services.Feel.defaultValue(), 1)
   /** What `Drag.start` does before its actor runs: the grab, the spec for the press, the memory, the first preview. */
   const press = (model: Any, scene: Any, key: string, at: Any): Any => {
     const memory = Press.press({
@@ -103,7 +102,7 @@ const load = async (ctx: Context) => {
       check,
       keep: 8,
       grab: Memory.grabOf(scene, key, at, target.hasEnds?.(key) ?? false),
-      feel,
+      feel: Memory.feelOf(Services.Feel.defaultValue(), 1, scene),
       solver: Services.levenbergMarquardt,
       kernel: Kernel.defaultKernel,
       chain: target.chain,

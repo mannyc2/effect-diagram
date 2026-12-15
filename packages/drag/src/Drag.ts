@@ -132,9 +132,9 @@ export const fixed = <S, A>(action: A, options?: Words & { readonly guess?: Scen
  * `tolerance`), by the `VarySolver` on `guess`, corrected by the last landed render; with no `guess`, on the slope read
  * off landed renders, each number first nudged by its step. With no constraint the target's `apply` stands in: a
  * solution it refuses keeps the numbers before it. Its match id is its own, never its numbers. A drop lands nothing
- * where its numbers are drawn back where nothing one sees differs from the start's scene (no box or path point half a
- * screen px off, no other words, no colour a just-noticeable difference apart): a solver comes back only as near as it
- * converges, and a drag out and back is no edit.
+ * where its numbers are drawn back where nothing one sees differs from the start's scene (no box, corner or path point
+ * half a screen px off, no other words, no opacity or colour moved half a px as spec 04's `still` counts it): a solver
+ * comes back only as near as it converges, and a drag out and back is no edit.
  */
 export const vary = <S, A = S>(options: VaryOptions<A>): Spec<S, A> => {
   const { action, constraints } = options

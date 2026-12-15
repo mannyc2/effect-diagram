@@ -175,8 +175,9 @@ export interface Preview<A> {
   readonly matchId: string
   /**
    * What a drop now lands on; `None` at the start, where a drop puts the part back, and where a continuous state is
-   * drawn back where nothing one sees differs from the start's scene: no box or path point half a screen px off, no
-   * other words, no colour a just-noticeable difference apart (a drag out and back is no edit).
+   * drawn back where nothing one sees differs from the start's scene: no box, corner or path point half a screen px
+   * off, no other words, no opacity or colour moved half a px as spec 04's `still` counts it (a drag out and back is
+   * no edit).
    */
   readonly choice: Option.Option<A>
   /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */

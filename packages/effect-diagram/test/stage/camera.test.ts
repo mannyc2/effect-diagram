@@ -16,6 +16,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { sceneAt } from "../drag/slider.ts"
 import { answered, down, key, move, rejects, rewriting, stageOf, up, wheel } from "./kit.ts"
+import { TRACKPAD_PINCH } from "./trackpad.ts"
 
 type Slider = { readonly value: number }
 
@@ -134,6 +135,48 @@ describe("Stage: the camera", () => {
       yield* expectCamera(still, 0, 0, 1)
       // Mutant: the wheel's behaviour is not wired (it zooms).
       yield* rejects(pans(yield* stageOf()))
+    }))
+
+  /**
+   * Control with the wheel as a trackpad's pinch sends it (`./trackpad.ts`): 16 wheels summing to -40.5465 px, each
+   * zooming by `exp(-deltaY / 100)`, the scale Chrome encodes, so all together by exp(0.405465) = 1.5 (to 1e-7), about
+   * the pinch's point a = (60, 40). From (0, 0) at zoom 1 the scene point under a is a, and it stays there:
+   * (x, y) + a / z = a.
+   */
+  const trackpad = { x: 60, y: 40 }
+  const pinchesByWheel = (stage: Stage.Stage<Slider>) =>
+    Effect.gen(function*() {
+      for (const deltaY of TRACKPAD_PINCH) yield* stage.input(wheel(trackpad, deltaY, 0, true))
+      const c = yield* SubscriptionRef.get(stage.camera)
+      expect(Math.abs(c.zoom / 1.5 - 1)).toBeLessThan(0.005)
+      const near = (v: number) => Number.round(v, 9)
+      expect(Array.map([c.x + trackpad.x / c.zoom, c.y + trackpad.y / c.zoom], near)).toEqual([60, 40])
+    })
+
+  it.effect("Control with the wheel, a trackpad's pinch, zooms by the scale the pinch made, about its point", () =>
+    Effect.gen(function*() {
+      yield* pinchesByWheel(yield* stageOf())
+      // Mutant: Control with the wheel zooms at a plain wheel's 500 px per doubling, 1.058 here.
+      const stage = yield* stageOf()
+      yield* rejects(pinchesByWheel(rewriting(stage, (i) => (i._tag === "Wheel" ? [{ ...i, ctrl: false }] : [i]))))
+    }))
+
+  /**
+   * Control with a mouse's notch, 100 px up at a = (60, 40): by the cap, a plain notch's 2 ^ (100 / 500) = 2 ^ 0.2, not
+   * by exp(100 / 100) = e. So (x, y) = a - a / 2 ^ 0.2.
+   */
+  const notch = (stage: Stage.Stage<Slider>) =>
+    Effect.gen(function*() {
+      yield* stage.input(wheel(trackpad, -100, 0, true))
+      yield* expectCamera(stage, 60 - 60 / 2 ** 0.2, 40 - 40 / 2 ** 0.2, 2 ** 0.2)
+    })
+
+  it.effect("Control with a mouse's notch zooms as a plain notch does, not by e", () =>
+    Effect.gen(function*() {
+      yield* notch(yield* stageOf())
+      // Mutant: the notch zooms by exp(100 / 100) = e about its point, as an uncapped exp would.
+      const stage = yield* stageOf()
+      yield* rejects(notch(rewriting(stage, (i) => (i._tag === "Wheel" ? [pinch(i.at, Math.E)] : [i]))))
     }))
 
   /** With a drag in hand the camera holds still (the drag keeps its press's camera); the drag goes on. */

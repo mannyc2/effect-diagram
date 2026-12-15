@@ -125,7 +125,7 @@ export const start = <R, E>(
           case "Drop": {
             yield* wake
             const ended = m.ended !== ""
-            const dropped = ended ? Option.none() : Memory.dropOf(m)
+            const dropped = ended ? Option.none() : Memory.dropOf(m, target.apply)
             m.ended = "dropped"
             yield* stop
             // Once more at the end (drag-semantics §1).
@@ -168,7 +168,7 @@ export const start = <R, E>(
         return yield* Deferred.await(reply)
       })
     return {
-      spec: Effect.sync(() => new Spec(m.knob, m.base, m.home)),
+      spec: Effect.sync(() => new Spec(m.knob, m.base, m.home, m.values)),
       previews: Stream.fromPubSub(pubsub),
       latest: Effect.sync(() => latest),
       move: (sample) =>

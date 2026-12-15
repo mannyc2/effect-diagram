@@ -135,6 +135,7 @@ interface Known {
 // words change (m2-diagnose's fix), which clears `still` on Gantt, GitGraph, Ishikawa and Journey; it shows Sankey's
 // label crossfading as its number changes, which `small` reads as no listed change lets it (`WORDS_UNCOUNTED`). The
 // free layout's `blend` meets the router's swap on another line (`ROUTE_JUMPS`); its `still` is `RE_GRID`.
+// m2-feel-laws' `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`.
 const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
   "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
   "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
@@ -158,12 +159,16 @@ const WORDS_UNCOUNTED = "a landing's fade crossfades a label whose words change 
   "words between the listed renders, only their boxes: Sankey's vary on links/Power->Homes fades 'Power 69.5' for " +
   "'Power 65', 84.11 px of the 930.8 px diagonal a sample as the pointer moves 5.78 px, against 2 x 2.94 px a px " +
   "(feel/laws/continuous.ts spread and glides; the law's, m2-feel-laws, or the lead's to say)"
-const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
-  "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
-  "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
 const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touches its spot: dragging a dot under " +
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
+
+const SNAP_TIMING = "a line's end settles on the node its renders' timing picks: dragging edges/n0->n2's end to " +
+  "(246.2, 148.0), renders landing as asked match nodes/n3 on the way and keep it at the stop; held, nothing " +
+  "matches on the way or as they land at the stop, and the tour's first move matches nodes/n4. The tour, 1.2 " +
+  "admitPx away and back, leaves either for the start at (200.7, 120.5) and comes back to the node it left at " +
+  "(215.9, 129.7) (undiagnosed: the catalog guesses a line's end at a node's centre, gestures.ts endSpecs, and a " +
+  "render puts it on the border; closest's winner is kept through whenFar's far, as CHATTER's; m2-diagnose, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
@@ -172,8 +177,8 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
   { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
-  { law: "reach", on: ["Pie"], bug: RACED_REACH },
-  { law: "small", on: ["QuadrantChart"], bug: HALO }
+  { law: "small", on: ["QuadrantChart"], bug: HALO },
+  { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
 ]
 
 /** `law` on `target`: where it reaches the target it holds, having checked something; elsewhere it checked nothing. */

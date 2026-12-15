@@ -270,6 +270,17 @@ _In progress, led from gpu since 2026-12-14._
     - **Drawing's:**
       - ROUTE_JUMPS: the router's detour swaps a route whole once a sampled point enters another node's box.
       - HALO: the quadrant chart draws a label's halo only while a dot touches its spot.
+  - `v2/m2-feel-laws` fixed the faults the port found in the laws themselves, each red first on a hand-built engine:
+    - `reach` checks a drop against the preview it lands from. A drop that races a move lands on the vary the move
+      matched, so RACED_REACH flipped on Pie and on Parcel's flaps.
+    - `jitter` and `still` reach their still points by a move past the tremor radius, so the first match is a move's.
+      Behind them, docs' face finds MOUTH_OUTRUNS and Parcel's box FINGER_AT_REST.
+    - `blend` holds a fading frame to the fade the pointer pays for (`paced`), and holds the states the spec doesn't
+      list to glide (`statesGlide`). On Parcel's flaps it rejects the lid opening in 10° and 45° steps and a flicker.
+    - `order` sets renders that land as soon as asked against renders held to the stop. It now rejects Feel-4,
+      Feel-4′ and a kept-weights plant, and it found SNAP_TIMING (a flowchart line's end) and BOX_ORDER (Parcel's
+      box).
+    - Parcel's feel laws run a test file per group: 68 s on four workers, from 180.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -307,6 +318,50 @@ _In progress, led from gpu since 2026-12-14._
   - The drag in hand owns the board's screen too: a change that lands under a drag shows through the drag's rebase
     (law 14), never as a board film over it.
   - In a free (manual) layout, pinning one node moves no other: each unpinned node keeps the place the grid gave it.
+  - `order` (spec 04 §4.1 item 6) reads arrival as when each render lands, not only the order renders land in.
+    Renders that land as soon as asked and renders held to the stop must settle on the same match, with continuous
+    marks within 0.5 screen px. An engine that renders one at a time can differ only in when its renders land, so the
+    narrower reading could reject no fault of it. A drag's outcome must not depend on its renders' latency.
+  - `blend`'s `paced` agrees with a continuous match that tracks the pointer. A continuous landing within `glides`'
+    bound (twice the listed rate per px of the pointer, plus 0.5 px) is explained by the pointer, and may land
+    unfaded. `paced` bounds only what exceeds that, by the fade the pointer pays for, on every frame, fading ones
+    included. The fade turned off is then caught by `still`, where a landing at rest shows whole, rather than by
+    `blend` on a continuous walk. m2-feel-laws restates it, and m2-drag's merge waits for that.
+  - TOKEN_SWAP, WORDS_UNCOUNTED, SNAP_TIMING and BOX_ORDER are M2's, like the ported tests' other bugs. Each is a
+    discontinuity or a timing dependence in M2's engine, morph mix, catalog or solver, and M2's laws catch it.
+- **Outside audit** (2026-12-14, of `v2/phases` @ 606c4649 and the running lanes): the report is
+  `~/Documents/effect-diagram-v2-notes/m2/audit-2026-12-14.md`. Each lane has its findings, to fix red first or to
+  answer with evidence:
+  - **m2-feel-laws:**
+    - `paced`, as decided above;
+    - `statesGlide` draws across epochs from the press's state;
+    - `boxOf` in `feel/space.ts`.
+  - **m2-drag:**
+    - the solver's `heldBy` probe, and constraints that are coupled;
+    - `seen.ts` measured against `still`'s measure;
+    - `match.ts`'s hold and `startAmong`;
+    - duplicate SVG ids from `ids.ts`.
+  - **m2-diagnose:**
+    - a three-way nested blend that pops a carried copy;
+    - duplicate `~k` ids;
+    - authored `foo~1` marks taken for copies;
+    - `laidIn`'s widths and font size;
+    - `text.ts` missing from morph's `etc/files.txt`.
+  - **m2-interaction:**
+    - `hasEnds` drops every move of Sequence's blocks and of id'd notes and branches, and `offeredMovesApplyLaw` missed
+      it;
+    - `endAfter` reads only the first patch op;
+    - a stale `ctx` in `carry.ts`;
+    - the free layout's normalise skip;
+    - `drawnBy`.
+  - **Debt:**
+    - `board.ts`'s `formsOf` (M2, 81fbdf7e) runs `Diagram.responsive` with `Effect.runSync` and reads the doc outside a
+      transaction. M2 fixes it, so that it is gone before M4 brings an async solver into `draw`.
+    - The board's three others are from before M2, and join M6's Phase 0 list.
+  - **Spec 04 §5's boxes:** each is ticked on its own, naming what M6 still owes:
+    - `layerCobyla` is not Powell's COBYLA yet;
+    - drop zones are boxes (hulls come in M6);
+    - `between` blends by Delaunay (natural neighbour comes in M6).
 
 - **Drag:**
   - Code:
@@ -400,7 +455,12 @@ _In progress, led from gpu since 2026-12-14._
 Walk every MUST, every acceptance item and all five curation sheets. Each gets a test, or a spec edit the user decides.
 Size it after M5 by counting what is still unlinked. Known items to start from:
 
-- **Phase 0:** the env var names; `Units.millisUnsafe`; `Effect.runSync` in library code.
+- **Phase 0:**
+  - the env var names;
+  - `Units.millisUnsafe`;
+  - `Effect.runSync` in library code, including `packages/board`'s `ui/figure.ts`;
+  - the board's two disable comments from before M2: `ui/memo.ts`'s `no-module-let` and `ui/board/copy.ts`'s
+    `newPromise:off`.
 - **Phase 1:** `Scene.CombinerDefs`; `clipAwareHitLaw`.
 - **Phase 2:**
   - `Signal` and `Motion` take `Curve`;

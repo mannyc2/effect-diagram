@@ -22,7 +22,6 @@ import * as Inspectable from "effect/Inspectable"
 import * as Latch from "effect/Latch"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
-import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Random from "effect/Random"
@@ -58,6 +57,7 @@ import {
   abortDrag,
   type Commit,
   type Drawn,
+  formed,
   IDLE,
   type Landed,
   LIVE,
@@ -204,7 +204,8 @@ const liveFor = <M, E, R>(
       pending: 0,
       busy: false,
       settled: Latch.makeUnsafe(true),
-      cost: { draws: 0, reached: 0 }
+      cost: { draws: 0, reached: 0 },
+      forms: undefined
     }
     return { live, theme }
   })
@@ -233,22 +234,8 @@ const eventsOf = (bus: TxPubSub.TxPubSub<Event>): Stream.Stream<Event> =>
     Stream.catchCause((cause) => (Cause.hasInterruptsOnly(cause) ? Stream.empty : Stream.failCause(cause)))
   )
 
-/** Every form of the model and look the board stands at, from the width each starts at, drawn once for each pair. */
-const formsOf = <M, E>(live: Live<M, E>): ViewAdapter<M>["forms"] => {
-  // Benign memo (PAT-19): a pure function of the model and the look, kept no longer than the model is.
-  const drawn = new WeakMap<object, { readonly look: Look.Look; readonly forms: ReturnType<ViewAdapter<M>["forms"]> }>()
-  return () => {
-    const { look, model } = live.doc.value
-    const known = Predicate.isObject(model) ? drawn.get(model) : undefined
-    if (known !== undefined && known.look === look) return known.forms
-    const all = Effect.runSync(
-      Effect.provideContext(Diagram.responsive(live.diagram, model, { look, min: 320, max: 1440 }), live.services)
-    )
-    const forms = Array.map(all, (d) => ({ from: d.from, scene: d.drawn.scene }))
-    if (Predicate.isObject(model)) drawn.set(model, { look, forms })
-    return forms
-  }
-}
+/** Every form of the document the board stands at, while it has no width: drawn where the document changes (`formed`). */
+const formsOf = <M, E>(live: Live<M, E>): ViewAdapter<M>["forms"] => () => live.forms?.forms ?? []
 
 /** What an agent sees when it looks: the document and its drawing as committed. */
 const snapshotOf = <M, E>(live: Live<M, E>): Effect.Effect<Snapshot<M>> =>
@@ -355,6 +342,7 @@ export const make = <M, E, R>(
 ): Effect.Effect<Made<M, E>, never, Scope.Scope | Text.TextMetrics | R> =>
   Effect.gen(function*() {
     const { live, theme } = yield* liveFor(diagram, model, options, log, seams)
+    yield* formed(live)
     const fork = seams.fork ?? forkScoped
     const mailbox = live.mailbox
     yield* Effect.addFinalizer(() =>

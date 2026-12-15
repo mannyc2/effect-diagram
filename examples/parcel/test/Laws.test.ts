@@ -97,17 +97,15 @@ interface Known {
 }
 
 // m2-drag's name for the join's fade (`../../../packages/effect-diagram/test/DragClock.test.ts`), where Parcel shows
-// the same; the laws' own, for m2-feel, as `../../../packages/effect-diagram/test/laws/drag-feel.test.ts` and
-// `../../../apps/docs/test/posing.test.ts` name them; the rest found moving this test off v1, named by no lane.
-// m2-drag's second round (36847ac6) fixed the face's and the box's first-sample bugs, and with them small on the
-// face; behind them, still on the box meets the still law's rest across the tremor radius, and still on the face a
-// pupil's jump.
+// the same; the rest found moving this test off v1, named by no lane. m2-drag's second round (36847ac6) fixed the
+// face's and the box's first-sample bugs, and with them small on the face; behind them, still on the face a pupil's
+// jump, and still on the box a rest across the press's tremor radius, which was the law's (m2-feel-laws now reaches
+// its first stop by a move), and behind that a finger's jump.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
-const REST_IN_TREMOR = "the still law counts a walk in steps under half a px as a rest, and one that leaves the " +
-  "press's tremor radius makes the first match there (drag-semantics 1), which the law reads as the match changing " +
-  "at rest (feel/laws/rests.ts still; m2-feel, M2); with that let be, a finger jumps 40.80 px at rest, past a " +
-  "whole fade's pace (undiagnosed, as on small and blend; m2-drag, M2)"
+const FINGER_AT_REST = "at rest, dragging the box by its vary, a finger (hands.left/finger.0, from the squashed " +
+  "start) jumps 40.80 px in a frame, past a whole fade's pace (38.96 px), as small and blend on the box find " +
+  "(undiagnosed; m2-diagnose, M2)"
 const PUPIL_AT_REST = "at rest over the face's between, a pupil jumps 72.79 px as the pointer moves under half a px, " +
   "past a whole fade's pace, with every landing faded in too (undiagnosed: Parcel's join or drawing, or the " +
   "engine's; m2-drag, M2)"
@@ -124,7 +122,7 @@ const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointe
   "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "box", bug: REST_IN_TREMOR },
+  { law: "still", on: "box", bug: FINGER_AT_REST },
   { law: "still", on: "hands", bug: HANDS_JUMP },
   { law: "still", on: "face", bug: PUPIL_AT_REST },
   { law: "small", on: "box", bug: BOX_SMALL },

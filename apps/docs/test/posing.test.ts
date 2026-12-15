@@ -258,9 +258,10 @@ interface Known {
 
 // `JOIN_FADES` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off, follow and blend hold. Its
 // second round (36847ac6) fixed the face's first-sample bug, and brought `HALF_PX` (with every landing faded in, still
-// holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`, `TREMOR_FIRST`, behind which
-// jitter's `MOUTH_OUTRUNS` lies), and a fix for a rebase on a blend that does not reach the face's, blended by its
-// join.
+// holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a
+// blend that does not reach the face's, blended by its join. jitter's still point inside the press's tremor radius,
+// where its tremor made the first match, was the law's (m2-feel-laws now matches it by a move first); behind it, jitter
+// finds `MOUTH_OUTRUNS`: at that point, (97.06, 96.37) at zoom 0.5, tremor moves the mouth 4.31 px.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
   "catches up (m2-drag, M2)"
@@ -270,10 +271,6 @@ const HALF_PX = "a landing at rest moves the mouth 0.58 px at once, at zoom 0.5,
 const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
   "when the pointer leaves the tremor radius, so the squat pose takes it, and the start takes it back 5.23 px on at " +
   "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; m2-drag, M2)"
-const TREMOR_FIRST = "the jitter law's still point lies within the press's tremor radius, so its tremor leaves that " +
-  "radius and makes the first match (drag-semantics 1), which the law reads as tremor changing the match " +
-  "(feel/laws/rests.ts jitter; m2-feel, M2); with that let be, the mouth moves 4.77 px under tremor " +
-  "(MOUTH_OUTRUNS; m2-drag, M2)"
 const BLEND_REBASE = "after a rebase, the face's between, blended by its join, leaves the grab 8.80 px from the " +
   "pointer; m2-drag's fix for a blend (844d6e8b) does not reach it (undiagnosed; m2-drag, M2)"
 // Named by no lane: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
@@ -295,7 +292,7 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "face", bug: MOUTH_OUTRUNS },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "face", bug: JOIN_FADES },
-  { law: "jitter", on: "face", bug: TREMOR_FIRST },
+  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
   { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
   { law: "rebase", on: "body", bug: BODY_REBASE },

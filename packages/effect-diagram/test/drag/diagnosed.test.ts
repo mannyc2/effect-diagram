@@ -1,8 +1,8 @@
 /**
- * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`), and
- * one behind Parcel's box's (`examples/parcel/test/feel-laws.ts`), each found there and cut down to the slider
- * (`slider.ts`): the smallest drag that shows it, its answer worked by hand from the law it breaks. Each is `it.fails`
- * till its fix lands; then it passes here, and the `KNOWN` entries that name it go.
+ * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`), each
+ * found there and cut down to the slider (`slider.ts`): the smallest drag that shows it, its answer worked by hand from
+ * the law it breaks. Each is `it.fails` till its fix lands; then it passes here, and the `KNOWN` entries that name it
+ * go. Those in a vary's solve found since are in `./diagnosed-varies.test.ts`.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
  *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). Fixed: a match does not change
@@ -41,13 +41,6 @@
  *   `VarySolver` that answers the numbers a vary has in a new array, as one written with `Array.map` does, asked for a
  *   render at every sample, at rest too. Fixed by m2-drag: a solve's numbers are new where they put the grabbed point a
  *   ten-thousandth of a px from the vary's (`sameNumbers`).
- * - EDGE_STUCK (law 4, `follow`; Parcel's BOX_FOLLOW): a vary whose guess holds its numbers within its constraints, as
- *   Parcel's holds each in the kit's range (`Posing.ts` `varied`), solved to their edge. The solvers read each
- *   number's slope a step on from the numbers (services.ts `jacobian`, COBYLA's simplex), past the edge, where the
- *   guess draws the part as at the edge: no slope, and the solve stayed there when the pointer came back. Parcel's
- *   box squashed to its 1.3 stayed so, its front 16.19 px from the pointer where 1.16 draws it 0.84 px off; drawn
- *   under the pointer, before PAST_REACH, the front hid it. Fixed by m2-drag: a slope is read a step back where the
- *   step on leaves the constraints (services.ts `inward`).
  * - LANE_ZONE (no law sees it): a drop zone over a part drawn as a label on a body, as a Kanban column's heading on
  *   its lane. The zone is read off the part's main mark, the heading, so a card let go over the lane below it misses
  *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found
@@ -591,48 +584,6 @@ describe("FRESH_NUMBERS: a solve that finds the numbers a vary has asks for no r
         const own = yield* askedAtRest(Drag.layerLevenbergMarquardt)
         const fresh = yield* askedAtRest(copied)
         expect({ own, fresh }).toEqual({ own: 0, fresh: 0 })
-      })
-  )
-})
-
-describe("EDGE_STUCK: a vary solved to its constraints' edge follows the pointer back", () => {
-  /** The slider's vary of its value, kept on the track (0 to 300), its guess holding the value there too. */
-  const held = (from: Slider): Drag.Spec<Slider> =>
-    Drag.vary<Slider>({
-      params: [from.value],
-      action: ([value = 0]) => ({ value }),
-      guess: ([value = 0]) => knobAt(Number.clamp(value, { minimum: 0, maximum: 300 })),
-      constraints: [([value = 0]) => -value, ([value = 0]) => value - 300]
-    })
-  /** Pressed on the knob at 250, walked to 350 and back, 4 px a sample, settling at each: the value, the knob's box. */
-  const walked = (solver: Layer.Layer<Drag.VarySolver>) =>
-    Effect.gen(function*() {
-      const s = yield* Drag.start(slider({ spec: (state) => held(state) }), pressAt(250))
-      let p = yield* s.latest
-      for (let k = 1; k <= 25; k++) p = yield* moveTo(s, 250 + 4 * k, 50, k)
-      for (let k = 26; k <= 50; k++) p = yield* moveTo(s, 450 - 4 * k, 50, k)
-      const value = Option.getOrUndefined(Option.map(p.shown, (v) => Number.round(v.value, 2)))
-      const knob = boxOf(p, KNOB)
-      return { value, knob: knob === undefined ? undefined : Number.round(knob.x, 2) }
-    }).pipe(Effect.provide(solver))
-
-  /**
-   * Past 300 the constraint `value - 300` stops the solve at the track's end, to its tolerance: 300 and a millionth at
-   * most (dragTypes.ts `tolerance`). The knob is drawn there, its box from 295 (PAST_REACH), and stays while the
-   * pointer comes back to 300. Read back from the edge where the step on leaves the constraints, as the engine reads a
-   * guess-less vary's slope (memory.ts `reading`), the value's slope is 1 there, and the solve follows the pointer
-   * back: value 250, the knob's box from 245, under the pointer. Back on the track, at 298, Levenberg-Marquardt read it
-   * a step on, 0.3 (a thousandth of the value), at 300.3, where the guess draws the knob at 300 as at the edge: the
-   * slope was 0, and so was the step, so the value stayed at 300 and the knob's box at 295 while the pointer went on to
-   * 250. COBYLA read it the same way, its step as far on as the pointer was from the knob.
-   */
-  it.effect(
-    "the slider walked past the track's end to 350 and back to 250 shows value 250, its knob under the pointer, with either solver: the slope read back from the edge (services.ts inward; m2-drag, M2)",
-    () =>
-      Effect.gen(function*() {
-        const lm = yield* walked(Drag.layerLevenbergMarquardt)
-        const cobyla = yield* walked(Drag.layerCobyla)
-        expect({ lm, cobyla }).toEqual({ lm: { value: 250, knob: 245 }, cobyla: { value: 250, knob: 245 } })
       })
   )
 })

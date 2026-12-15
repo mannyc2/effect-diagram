@@ -32,19 +32,22 @@ const holds = (result: DragTesting.Result | undefined) => {
 
 describe("DragTesting.feel on a diagram's drags", () => {
   /**
-   * A node keeps its grabbed point under the pointer as far as its pin reaches. Past that the engine draws it under the
-   * pointer still, not where the pin stops (m2-diagnose's PAST_REACH, `./drag/diagnosed.test.ts`; view.ts placedOf,
-   * m2-drag's round 6 item 2): the pin keeps n0's box in the engine's frame, and at rest 40 screen px past its anchors,
-   * at zoom 0.5, the preview draws n0 28.28 px from its render (`laws/drag-feel.test.ts` works it at zoom 1). Once the
-   * engine draws it where the pin stops, `follow` holds here.
+   * A node keeps its grabbed point under the pointer as far as its pin reaches, and past that where the pin stops: the
+   * pin keeps n0's box in the engine's frame, its x stopped at 35 by the frame's left edge. At rest there, 40 screen px
+   * past its anchors at zoom 0.5, each solve, corrected by the last landed render, whose pin is rounded to a tenth of
+   * a px, answers new numbers, the pin's y 84.5943, 84.5629, 84.5314, then 84.6000 and round again (REST_CYCLE,
+   * `./drag/diagnosed-varies.test.ts`; `laws/drag-feel.test.ts` works it at zoom 1): a render lands at every sample
+   * at rest and fades in, and the preview draws edges/n0->n1 2.25 px from its render. Before m2-drag's sixth round
+   * drew n0 where the pin stops (PAST_REACH), it drew it 28.28 px off. Once a vary at rest asks for no render,
+   * `follow` holds here.
    */
-  it.effect("follow checks a free layout's vary, and finds a node past its pin's reach off its render", () =>
+  it.effect("follow checks a free layout's vary, and finds a node's lines off their render at rest past it", () =>
     Effect.gen(function*() {
       const pinned = yield* cases(Flowchart, [free(5), free(7)] as ReadonlyArray<Model>)
       const [result] = yield* DragTesting.feel(Diagram.dragTarget(Flowchart), pinned, { laws: ["follow"] })
       expect(result?.message).toBe(
-        "follow fails on case 0, part nodes/n0, zoom 0.5, seed 1: at rest past the anchors, mark nodes/n0 is " +
-          "28.28 px from where the state shown draws it"
+        "follow fails on case 0, part nodes/n0, zoom 0.5, seed 1: at rest past the anchors, mark edges/n0->n1 is " +
+          "2.25 px from where the state shown draws it"
       )
       expect(result?.checked).toBeGreaterThan(0)
     }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))

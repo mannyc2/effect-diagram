@@ -42,9 +42,10 @@
  * - EDGE_STUCK (law 4, `follow`; Parcel's BOX_FOLLOW): a vary whose guess holds its numbers within its constraints, as
  *   Parcel's holds each in the kit's range (`Posing.ts` `varied`), solved to their edge. The solvers read each
  *   number's slope a step on from the numbers (services.ts `jacobian`, COBYLA's simplex), past the edge, where the
- *   guess draws the part as at the edge: no slope, and the solve stays there when the pointer comes back. Parcel's
- *   box squashed to its 1.3 stays so, its front 16.19 px from the pointer where 1.16 draws it 0.84 px off; drawn under
- *   the pointer, before PAST_REACH, the front hid it. m2-drag's.
+ *   guess draws the part as at the edge: no slope, and the solve stayed there when the pointer came back. Parcel's
+ *   box squashed to its 1.3 stayed so, its front 16.19 px from the pointer where 1.16 draws it 0.84 px off; drawn
+ *   under the pointer, before PAST_REACH, the front hid it. Fixed by m2-drag: a slope is read a step back where the
+ *   step on leaves the constraints (services.ts `inward`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -602,15 +603,15 @@ describe("EDGE_STUCK: a vary solved to its constraints' edge follows the pointer
   /**
    * Past 300 the constraint `value - 300` stops the solve at the track's end, to its tolerance: 300 and a millionth at
    * most (dragTypes.ts `tolerance`). The knob is drawn there, its box from 295 (PAST_REACH), and stays while the
-   * pointer comes back to 300. Back on the track, at 298, Levenberg-Marquardt reads the value's slope a step on, 0.3 (a
-   * thousandth of the value), at 300.3, where the guess draws the knob at 300 as at the edge: the slope is 0, and so is
-   * the step, so the value stays at 300 and the knob's box at 295 while the pointer goes on to 250. COBYLA reads it the
-   * same way, its step as far on as the pointer is from the knob. Read back from the edge where the step on leaves the
-   * constraints, as the engine reads a guess-less vary's slope (memory.ts `reading`), the slope is 1, and the solve
-   * follows the pointer back: value 250, the knob's box from 245, under the pointer.
+   * pointer comes back to 300. Read back from the edge where the step on leaves the constraints, as the engine reads a
+   * guess-less vary's slope (memory.ts `reading`), the value's slope is 1 there, and the solve follows the pointer
+   * back: value 250, the knob's box from 245, under the pointer. Back on the track, at 298, Levenberg-Marquardt read it
+   * a step on, 0.3 (a thousandth of the value), at 300.3, where the guess draws the knob at 300 as at the edge: the
+   * slope was 0, and so was the step, so the value stayed at 300 and the knob's box at 295 while the pointer went on to
+   * 250. COBYLA read it the same way, its step as far on as the pointer was from the knob.
    */
   it.effect(
-    "the slider walked past the track's end to 350 and back to 250 shows value 250, its knob under the pointer, with either solver: the slope read back from the edge (services.ts jacobian; m2-drag, M2)",
+    "the slider walked past the track's end to 350 and back to 250 shows value 250, its knob under the pointer, with either solver: the slope read back from the edge (services.ts inward; m2-drag, M2)",
     () =>
       Effect.gen(function*() {
         const lm = yield* walked(Drag.layerLevenbergMarquardt)

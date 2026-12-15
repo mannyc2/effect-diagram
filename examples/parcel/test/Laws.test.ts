@@ -104,9 +104,6 @@ interface Known {
 // pupil's jump.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
-const RACED_REACH = "a drop racing a move lands on the lid's vary the move matched, and the reach law reads whether " +
-  "the drag showed a continuous state before the drop's own preview comes in, so it reads the lid's open as " +
-  "unreached (feel/laws/stamps.ts dropChecked; m2-feel, M2)"
 const REST_IN_TREMOR = "the still law counts a walk in steps under half a px as a rest, and one that leaves the " +
   "press's tremor radius makes the first match there (drag-semantics 1), which the law reads as the match changing " +
   "at rest (feel/laws/rests.ts still; m2-feel, M2); with that let be, a finger jumps 40.80 px at rest, past a " +
@@ -127,7 +124,6 @@ const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointe
   "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "reach", on: "flaps", bug: RACED_REACH },
   { law: "still", on: "box", bug: REST_IN_TREMOR },
   { law: "still", on: "hands", bug: HANDS_JUMP },
   { law: "still", on: "face", bug: PUPIL_AT_REST },

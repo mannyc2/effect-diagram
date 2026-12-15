@@ -136,9 +136,6 @@ const STILL_JUMPS = "at rest, a mark the landed render moves (an arrowhead, a co
 const ROUTE_JUMPS = "dragging a node by its vary, a line jumps: 12.55 px as the pointer moves 5.66 px, and 9.83 px " +
   "for 1.49 px as blend walks; with the kernel's `fadeIn` off, 39 to 45 px (undiagnosed: the free layout's routing, " +
   "or the engine's; m2-drag, M2)"
-const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
-  "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
-  "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
 const HALO = "dragging a point, another point's halo jumps 30.75 px as the pointer moves 2.36 px (undiagnosed: the " +
   "chart's drawing or the engine's; m2-drag, M2)"
 
@@ -149,7 +146,6 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "small", on: ["Gantt"], bug: FIRST_MATCH },
   { law: "still", on: ["GitGraph", "Ishikawa", "Kanban", "Mindmap"], bug: STILL_JUMPS },
-  { law: "reach", on: ["Pie"], bug: RACED_REACH },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]
 

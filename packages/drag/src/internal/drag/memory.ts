@@ -109,7 +109,7 @@ export interface VaryMemory<A> {
   readonly id: string
   readonly node: VaryNode<Choice<A>>
   params: Params
-  /** The grabbed point's offset from `guess`, as the last landed render showed it. */
+  /** The grabbed point's offset from `guess`, as the last landed render showed it; till one lands, the start's scene. */
   offset: Point
   choice: Choice<A>
   scene: Scene.Scene | undefined
@@ -468,11 +468,21 @@ export const reading = <L>(node: VaryNode<L>, i: number, tried = 0): Params | un
   return undefined
 }
 
+/**
+ * The grabbed point's offset from a vary's guess at its start numbers, where the start's scene draws it (`start`): what
+ * its first render there shows (land.ts `calibrate`), known before it lands, so a solve made at once (a switch's)
+ * keeps the grab under the pointer. Nought with no guess or no grabbed point drawn.
+ */
+const startOffset = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): Point => {
+  const at = start === undefined ? undefined : node.guess?.(node.params)
+  return start === undefined || at === undefined ? { x: 0, y: 0 } : { x: start.x - at.x, y: start.y - at.y }
+}
+
 export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): VaryMemory<A> => ({
   id: node.id,
   node,
   params: node.params,
-  offset: { x: 0, y: 0 },
+  offset: startOffset(node, start),
   choice: node.state(node.params),
   scene: undefined,
   sceneParams: undefined,

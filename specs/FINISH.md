@@ -520,6 +520,20 @@ _In progress, led from gpu since 2026-12-14._
       - a touch's press blinks the selection;
       - switching a held line's ends shows the board `Idle` for about 2 ms;
       - a wheel under a still mouse leaves the hover on the part that was there.
+  - `v2/m2-feel-laws`' round 2 (8ac192d4):
+    - **`follow` counts twins:** the grabbed point may lie at the farther of two anchors under a px apart, both within a
+      px of the pointer (`twinReach`).
+    - **`rateInvariance` rejects the `matched` mutant.** Where the match first changes, the law sends its path again,
+      back a step, so a point merged into a 60 Hz frame crosses into a state alone.
+    - **`order`'s landings at the stop are bounded.** A drag that asks for another render each time one lands, for
+      `2 · admitMs` of samples in a row, fails law 6 with a message instead of hanging (FRESH_NUMBERS).
+    - **`follow` reads PAST_REACH.** At rest, 40 screen px past the outermost anchors at each end of its walk, every mark
+      lies within 0.5 px of where the shown state's render draws it, the held part included. It reads at rest, not on
+      every settled frame, since a settled frame may still be fading a landing in (law 2). Its finds, on the slider,
+      the wire, the free chart, the free layout and Parcel's flaps, are pinned for m2-drag's PAST_REACH fix.
+      `follow` can't yet tell a part under `withFloating` from one drawn wrongly; that is m2-feel-laws' round 3.
+    - **TWIN_TREMOR pinned:** tremor carries the lamp's blend across two twins 0.51 px apart, and dims it 83.04 px
+      against the 79.97 its rate allows. It is m2-drag's, with the twins fade.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -608,8 +622,10 @@ _In progress, led from gpu since 2026-12-14._
     openness, and its fill grows with its area. Both measures count a paint change as whole, whatever the mark's area.
     Weighing a change by area is not M2's.
   - **A written colour is allowed its rounding.** Colours are written to whole sRGB bytes, the format every SVG consumer
-    reads. Where half a written byte, as `still` reads that colour, is more than half a px, `still` allows a frame that
-    much instead, as a position is allowed its rounding (BYTE_ROUNDS, m2-feel-laws).
+    reads. Each frame's colour is off by up to half a byte, so a change between two written frames can be off by a
+    whole byte. `still` allows a change that much past pace and travel, as a position is allowed its rounding
+    (BYTE_ROUNDS, m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey the entry
+    runs 0.61 of a byte past.
   - **`jitter` follows a mark's rate.** Tremor may move a mark 4 px × the larger of 1 and the rate at which the listed
     renders move it, with no 0.5 added. A mark at 1 px a px or less keeps 4 px. The docs face's mouth, at 2.26 px a px,
     gets 9.05 px; the engine moves it 4.26 px.

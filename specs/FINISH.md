@@ -602,6 +602,24 @@ _In progress, led from gpu since 2026-12-14._
       - REST_CYCLE;
       - the zone's reach across a rebase;
       - TWIN_TREMOR.
+  - `v2/m2-diagnose`'s phase 8 (deeb6521), the keys reach every move a pointer can make:
+    - **`keyboardDragLaw` runs on every type with moves,** at 50 runs each; Kanban and Flowchart stay at 200. Info,
+      Radar and Venn have no moves, and their tests say so. It adds 17 s to the keyboard file on one worker, and
+      nothing to the gate, since that file runs beside `drag-feel`'s.
+    - **Quadrant and XY chart:** a key steps along the grid a drop rounds to, from where a drop leaves the value. So a
+      key's move is the edit its drop lands, as `Diagram.moves` offers it. A value's states are drawn to a millionth
+      of that grid.
+    - **Cynefin's full confusion:** each item it counts is drawn at its "+N more" as a box with no paint, its place.
+      An item moved into a full confusion lands there, by the pointer or by the keys. A press on the "+N more" takes
+      the last item it counts.
+    - **Pinned for m2-drag's round 7:**
+      - PLACELESS: three moves draw no held part. They are a Treemap node out of its section, a Wardley link's `to`
+        end onto its own pipeline, and a Swimlane line onto an empty lane. None can have a place today, so the pointer
+        must not make them either. The engine is to refuse a state or a zone whose render draws no held part, as it
+        already refuses a state the drag would go on from that draws none. Wardley's 50-run test waits on it too.
+      - REBASED_REACH: a zone shown by its reach loses it across an edit, and owes the 64 px admission again.
+    - **Open, M5:** `Diagram.moves` still offers the three moves PLACELESS bars, so an agent can make an edit the
+      drawing leaves out (see M5).
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -870,6 +888,10 @@ _In progress, led from gpu since 2026-12-14._
       in `test/laws/drag-feel-diagram.test.ts`);
   - a text mixed between different line counts dips in size mid-mix (M2 kept its box continuous; see M2's "Decided");
   - ELK orphans and parent cycles;
+  - the three moves PLACELESS bars in M2 (a Treemap node out of its section, a Wardley link's `to` end onto its own
+    pipeline, a Swimlane line onto an empty lane): `Diagram.moves` still offers them, so an agent can make an edit the
+    drawing leaves out. Each type stops offering its move, or its drawing gives it a place (Swimlane: a route to an
+    empty lane, in `packages/layout`);
   - kits-a2's `FIXED_*` port constraints.
 - **Laws:**
   - `retargetC1`: a real right derivative.

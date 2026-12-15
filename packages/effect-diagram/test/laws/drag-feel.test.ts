@@ -132,8 +132,10 @@ interface Known {
 // order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
 // layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
 // snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again. m2-drag's
-// third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`. Its fourth keeps a match from changing back
-// within the stickiness past where it changed, whichever combinator would change it: `CHATTER` is gone.
+// third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`, decided M2 and m2-diagnose's (it is in
+// morph). Its fourth keeps a match from changing back within the stickiness past where it changed, whichever
+// combinator would change it: `CHATTER` is gone. m2-feel-laws' `order`, which holds a drag's renders to its stop
+// against their landing as asked, found `SNAP_TIMING`.
 const TEXT_SNAPS = "at rest, a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor " +
   "whole from the heavier side, so it jumps at the fade's middle: a task's label or score keyed by its place and " +
   "handed to the next task (Gantt's 74.90 px, Journey's 50.48 px), a commit's chip (chip/8, 55.92 px), a cause's " +
@@ -154,13 +156,17 @@ const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: a
 const TOKEN_SWAP = "at rest, a landing's fade swaps a palette token at its half: the fade is `Morph.between`, which " +
   "mixes written colours only, so a mark filled or stroked by a token (a slice's, a period's, a task's) shows the " +
   "old token till the fade is half done and the new one after, a jump of up to ΔE 0.44 in a frame that `still` " +
-  "counts since it reads colours (view.ts framedOf; m2-drag, M2)"
-const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
-  "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
-  "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
+  "counts since it reads colours (view.ts framedOf, morph's mix; m2-diagnose, M2)"
 const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touches its spot: dragging a dot under " +
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
+
+const SNAP_TIMING = "a line's end settles on the node its renders' timing picks: dragging edges/n0->n2's end to " +
+  "(246.2, 148.0), renders landing as asked match nodes/n3 on the way and keep it at the stop; held, nothing " +
+  "matches on the way or as they land at the stop, and the tour's first move matches nodes/n4. The tour, 1.2 " +
+  "admitPx away and back, leaves either for the start at (200.7, 120.5) and comes back to the node it left at " +
+  "(215.9, 129.7) (undiagnosed: the catalog guesses a line's end at a node's centre, gestures.ts endSpecs, and a " +
+  "render puts it on the border; closest's winner is kept through whenFar's far, as CHATTER's; m2-diagnose, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: ["a free layout"], bug: RE_GRID },
@@ -170,8 +176,8 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: ["GitGraph", "Ishikawa"], bug: TEXT_SNAPS },
   { law: "still", on: ["Pie", "Timeline"], bug: TOKEN_SWAP },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
-  { law: "reach", on: ["Pie"], bug: RACED_REACH },
-  { law: "small", on: ["QuadrantChart"], bug: HALO }
+  { law: "small", on: ["QuadrantChart"], bug: HALO },
+  { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
 ]
 
 /** `law` on `target`: where it reaches the target it holds, having checked something; elsewhere it checked nothing. */

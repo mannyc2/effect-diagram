@@ -28,7 +28,7 @@ import {
 } from "../drive.ts"
 import type { Job } from "../gate.ts"
 import { type Anchor, anchorPoints, pressAt, screenAnchors, session } from "../look.ts"
-import { around, flick as flickPath, line, middleOf, shuffle, tremor } from "../paths.ts"
+import { around, flick as flickPath, line, middleOf, movedTo, shuffle, tremor } from "../paths.ts"
 import {
   coloursOf,
   drawnOf,
@@ -102,7 +102,9 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
 /**
  * `still`: over any stretch with the pointer within half a px and no command, the match holds, and no mark changes
  * faster than a whole fade over `admitMs` (the scene's diagonal per `admitMs`), renders landing meanwhile: its box, its
- * opacity, or its fill's or stroke's colour, a whole change (black to white in OKLab) counted as a whole fade.
+ * opacity, or its fill's or stroke's colour, a whole change (black to white in OKLab) counted as a whole fade. The
+ * first stop is reached by a move past the press's tremor radius (`movedTo`), so a rest holds a match a move has made,
+ * never meets the first one (drag-semantics §1).
  */
 export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, {}, (run) =>
@@ -119,8 +121,9 @@ export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       for (let i = 0; i < 4; i++) {
         stops.push({ x: area.x0 + ctx.random() * (area.x1 - area.x0), y: area.y0 + ctx.random() * (area.y1 - area.y0) })
       }
-      for (const at of stops) {
-        yield* walk(run, line(run.sample.at, at, 6), HZ120)
+      for (let i = 0; i < stops.length; i++) {
+        const at = stops[i] ?? press
+        yield* walk(run, i === 0 ? movedTo(press, at, ctx.feel.jitterPx) : line(run.sample.at, at, 6), HZ120)
         yield* restAt(ctx, run, at, 24)
       }
       for (const group of restsOf(run.seen)) yield* restHolds(ctx, group)
@@ -146,14 +149,15 @@ const stillPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => 
 }
 
 /**
- * `jitter`: at a still point, once settled, a second of tremor uniform in a `jitterPx` disk never changes the match
- * and moves no mark more than 4 px from where it was.
+ * `jitter`: at a still point a move has matched (one inside the press's tremor radius reached from past it, `movedTo`:
+ * drag-semantics §1), once settled, a second of tremor uniform in a `jitterPx` disk never changes the match and moves no
+ * mark more than 4 px from where it was.
  */
 export const jitter = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(stillPoints(ctx), (at) =>
     session(ctx, {}, (run) =>
       Effect.gen(function*() {
-        yield* walk(run, line(pressAt(ctx), at, 6), HZ120)
+        yield* walk(run, movedTo(pressAt(ctx), at, ctx.feel.jitterPx), HZ120)
         for (let i = 0; i < 64 && run.gate.waiting().length > 0; i++) {
           yield* land(run, anyOf(ctx))
           yield* move(run, at, HZ120)

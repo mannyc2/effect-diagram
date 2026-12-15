@@ -226,6 +226,20 @@ _In progress, led from gpu since 2026-12-14._
   - **M2's type check is met** (a101805d): `test/types/drag-board.type.test.ts` passes against the real `Drag`,
     `Board`, `Stage`, `BoardView` and `Diagram`, with only its imports switched. C4 records what M2 added for the view,
     and `boardView-contract.type.test.ts` holds BoardView to it.
+  - `v2/m2-view`'s wheel round: the view gives the board only the wheels its `wheelBehavior` says are the board's.
+    "zoom" or "pan" takes a plain wheel, "none" takes none, and where it is not given a plain wheel scrolls the page
+    and Ctrl or Cmd with the wheel zooms. C4's `ViewAdapter` records `wheelBehavior`, the fourth member M2 added
+    (b372c6a8).
+  - `v2/m2-interaction`: the six `InteractionLaws` suites, eleven laws, each shown rejecting planted mutants. It fixed
+    two real bugs:
+    - `ToolState.pointer` was out of step with the board: it dragged inside the 3 px slop, ignored Enter and Space,
+      and lost the press that ends a pinch.
+    - A press during a film dragged from the state's drawing while the film played on over it. Now the press ends the
+      film, whose `play` completes, and drags from the scene on screen. `Stage.play` also ends with its caller and
+      with the stage's scope.
+
+    Three `keyboardDragLaw` runs are `it.fails`, each naming a bug in core's catalog or the engine. The interaction
+    lane's second round and m2-drag's item 20 fix them.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -238,6 +252,13 @@ _In progress, led from gpu since 2026-12-14._
   - A landing whose marks all move under 0.5 screen px from what is on screen is shown at once, unfaded.
   - A continuous drag whose scene is back within 0.5 screen px of its start's lands nothing. A drag out and back is
     no edit; `chainRoundTrip` loses its continuous escape.
+  - The drag in hand owns the screen: a `Stage.play` begun during a drag shows no frame and completes at once, as a
+    press ends the films already playing.
+  - Wherever the engine reads where a grabbed point is, it reads where the point is drawn: the pointer less the press's
+    offset, as `Drag.targetOf` and the floating part already do. A press inside a part's box has no offset; a line's
+    end has one, and so does a press beside a small mark (the board's 24 px least target, WCAG 2.5.8).
+  - Core's catalog offers no move of a line's end onto a group that holds its other end wherever the layout draws no
+    such line.
 
 - **Drag:**
   - Code:

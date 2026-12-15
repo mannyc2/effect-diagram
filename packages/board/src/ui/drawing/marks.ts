@@ -91,6 +91,21 @@ const markOf = <Msg>(h: Html.H<Msg>, p: Paints, m: Scene.Mark, face: string, k: 
   }
 }
 
+/**
+ * The custom property the views' rule for a dark `data-theme` sets (`attrThemeStyle`), named outside the palette's
+ * (`--ed-` and a token), so no token sets it.
+ * @stability experimental
+ */
+export const SCHEME_VARIABLE = "--ed_scheme"
+
+/**
+ * The `attribute` scheme's `color-scheme`, inline on each drawing and on a board's box: light, unless the views' rule
+ * for a dark `data-theme` sets `SCHEME_VARIABLE`. Written as `light`, it outranked that rule, so a page that set
+ * `data-theme="dark"` kept a light drawing.
+ * @stability experimental
+ */
+export const ATTRIBUTE_SCHEME = `var(${SCHEME_VARIABLE},light)`
+
 export interface Options {
   readonly label?: string | undefined
   readonly scheme?: Look.Scheme | undefined
@@ -217,7 +232,12 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   })
   const schemeCss = o.inherit === true
     ? ""
-    : { auto: ";color-scheme:light dark", attribute: ";color-scheme:light", light: "", dark: "" }[p.scheme]
+    : {
+      auto: ";color-scheme:light dark",
+      attribute: `;color-scheme:${ATTRIBUTE_SCHEME}`,
+      light: "",
+      dark: ""
+    }[p.scheme]
   return h.svg.attrs({
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",

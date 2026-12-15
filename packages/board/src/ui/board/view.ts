@@ -14,7 +14,7 @@ import * as String from "effect/String"
 import { Mount } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { attrThemeStyle, forms } from "../drawing/forms.ts"
-import { type Marking, type Options, svgOf, titleOf, UNMARKED } from "../drawing/marks.ts"
+import { ATTRIBUTE_SCHEME, type Marking, type Options, svgOf, titleOf, UNMARKED } from "../drawing/marks.ts"
 import { HIDDEN, said } from "../drawing/said.ts"
 import { BoardViewDef, type Placed } from "./definition.ts"
 import { Gesture, TrackGestures } from "./gestures.ts"
@@ -114,8 +114,11 @@ const toolbarOf = <Msg>(h: Html.H<Msg>, plugins: ReadonlyArray<Placed>) => {
   }).children(tools)
 }
 
-/** The scheme the board's box gives a plugin that draws in `auto`'s colours (`Options.inherit`). */
-const COLOR_SCHEME = { light: "light", dark: "dark", attribute: "light", auto: "light dark" } as const
+/**
+ * The scheme the board's box gives a plugin that draws in `auto`'s colours (`Options.inherit`); under `attribute`, dark
+ * beneath a dark `data-theme` as the drawing is.
+ */
+const COLOR_SCHEME = { light: "light", dark: "dark", attribute: ATTRIBUTE_SCHEME, auto: "light dark" } as const
 
 /** The drawing: the plane under the camera with the plugins' layers, or every form until the box is measured. */
 const drawingOf = <Msg>(h: Html.H<Msg>, v: Viewed, seen: Seen, o: Options, plugins: ReadonlyArray<Placed>) => {

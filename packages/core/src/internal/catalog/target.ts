@@ -3,9 +3,9 @@
  * a part drags the catalog's generated drags, the type's own over them (`Options.drag`), and a page's over the type's
  * (`DragTargetOptions.drag`); a choice applies as its patch, checked by the type's Schema, and draws as `drawTotal`
  * draws it from the scene the drag started on. Two choices in turn are one (`chain`), a line is grabbed by its ends,
- * and a line keyed by its ends is held under its new key once an end moves, a repeat's `#n` counted in the state the
- * move applies to (`heldAfter`). A type that moves by a manner has a join for its `between`s (`Generated.join`) and
- * plays a change of state as its own move (`move`).
+ * and the held part goes by the key the drawing gives it once the choice's whole patch lands on the state it applies
+ * to (`heldAfter`): a line keyed by its ends takes its new ends, a repeat's `#n` counted there. A type that moves by a
+ * manner has a join for its `between`s (`Generated.join`) and plays a change of state as its own move (`move`).
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"

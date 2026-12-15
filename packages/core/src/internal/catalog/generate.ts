@@ -135,22 +135,14 @@ export const endsIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): b
 const INDEX = /^#*(0|[1-9]\d*)$/
 
 /**
- * Where a patch leaves the element at `index` of `collection`: each operation on the list's elements moves it as it
- * moves the list (one removed or added before it), and one that takes it out puts it back at the index of the next
- * element added. Unknown where an operation names an element by id or by `-`, or writes the whole list, or replaces
- * the element itself, or where it is taken out and not put back.
+ * The index an element token names in a list, as a patch resolves it against the list each operation finds: a part's
+ * key wins, then `-`, the end (where an add appends), then an index token.
  */
-const placeAfter = (collection: string, index: number, patch: Patch.Patch): Option.Option<number> => {
-  let at: number | undefined = index
-  for (const op of patch) {
-    const tokens = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
-    if (tokens[0] !== collection || tokens.length > 2) continue
-    const i = Option.flatMap(Option.fromUndefinedOr(tokens[1]), (t) => Option.fromNullishOr(INDEX.exec(t)?.[1]))
-    const j = Option.map(i, (s) => globalThis.Number(s))
-    if (Option.isNone(j) || (op.op === "replace" && j.value === at)) return Option.none()
-    at = shifted(at, op.op, j.value)
-  }
-  return Option.fromUndefinedOr(at)
+const indexIn = (elements: ReadonlyArray<unknown>, keying: Part.Keying, token: string): Option.Option<number> => {
+  const i = Part.keysOf(elements, keying).indexOf(token)
+  if (i >= 0) return Option.some(i)
+  if (token === "-") return Option.some(elements.length)
+  return Option.map(Option.fromNullishOr(INDEX.exec(token)?.[1]), (n) => globalThis.Number(n))
 }
 
 /**
@@ -164,53 +156,76 @@ const shifted = (at: number | undefined, op: Patch.Operation["op"], j: number): 
   return j === at ? undefined : at - 1
 }
 
+/** The held part's list as a patch goes through it: its elements, and the held one's place (undefined while out). */
+interface Walk {
+  readonly elements: ReadonlyArray<unknown>
+  readonly at: number | undefined
+}
+
 /**
- * The held part's key once `choice` is drawn from `state`, the model it applies to. A part known by its place takes the
- * key of the place the choice leaves it in (an order move puts `cards/#1` first: `cards/#0`). A line keyed by its ends
- * takes the key the drawing gives it once the end its patch writes is moved (`Part.keysOf`): `from->to`, or
- * `from->to#n` where it is the nth line in `state` to join those ends with no id of its own, a repeat counted among
- * the lines before it. Any other part, and a line with an id of its own, keeps its key.
+ * One operation on the held part's list: an element added or removed moves the list, and the held element with it
+ * (`shifted`); one replaced keeps its place; a field written changes its element, and so may change its key (its id,
+ * an end); anything deeper changes no key, nor does an operation on another list. None where the operation writes the
+ * whole list, or the whole model, or names no element of the list.
+ */
+const step = (keying: Part.Keying, collection: string) => (walk: Walk, op: Patch.Operation): Option.Option<Walk> => {
+  const [head, token, field, ...deeper] = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
+  if (head === undefined) return Option.none()
+  if (head !== collection || deeper.length > 0) return Option.some(walk)
+  const { elements, at } = walk
+  const j = token === undefined ? Option.none() : indexIn(elements, keying, token)
+  if (field !== undefined) {
+    return Option.flatMap(
+      j,
+      (j) =>
+        Option.flatMap(Option.filter(Array.get(elements, j), Predicate.isObject), (element) =>
+          Option.map(
+            Array.replace(elements, j, { ...element, [field]: op.op === "remove" ? undefined : op.value }),
+            (written) => ({ elements: written, at })
+          ))
+    )
+  }
+  return Option.flatMap(j, (j): Option.Option<Walk> => {
+    switch (op.op) {
+      case "add":
+        return Option.map(Array.insertAt(elements, j, op.value), (added) => ({
+          elements: added,
+          at: shifted(at, "add", j)
+        }))
+      case "remove":
+        return j < elements.length
+          ? Option.some({ elements: Array.remove(elements, j), at: shifted(at, "remove", j) })
+          : Option.none()
+      case "replace":
+        return Option.map(Array.replace(elements, j, op.value), (replaced) => ({ elements: replaced, at }))
+    }
+  })
+}
+
+/**
+ * The held part's key once `choice` is drawn from `state`, the model it applies to: the key the drawing gives the
+ * held element (`Part.keysOf`) once the choice's whole patch lands, each operation in turn as the patch applies it,
+ * so two moves chained as one (a switch's, from the start) and an operation on another part first are read as they
+ * land. A part known by its place takes the key of its new place (an order move puts `cards/#1` first: `cards/#0`); a
+ * line keyed by its ends takes `from->to` once an end moves, or `from->to#n` where it is the nth line to join those
+ * ends with no id of its own, a repeat counted among the lines before it (as an order move past another such line
+ * swaps their `#n`); a part with an id keeps it. Where the patch writes the part's whole list, or takes the part out
+ * and puts nothing back, or names an element its list does not hold, it keeps its key.
  */
 export const heldAfter = (catalog: Part.Catalog, part: string, choice: Choice, state: unknown): string =>
-  choice.gesture === "end" ? endAfter(catalog, part, choice, state) : placedAfter(part, choice)
-
-/** A part known by its place, at the place the choice's patch leaves it; any other part as it was. */
-const placedAfter = (part: string, choice: Choice): string =>
-  Option.getOrElse(
-    Option.flatMap(Part.fromKey(part), (ref) =>
-      Option.flatMap(
-        Option.fromNullishOr(PLACED.exec(ref.id)?.[1]),
-        (index) =>
-          Option.map(
-            placeAfter(ref.collection, globalThis.Number(index), choice.patch),
-            (at) => Part.key({ collection: ref.collection, id: `#${at}` })
-          )
-      )),
-    () => part
-  )
-
-/**
- * A line keyed by its ends, under the key its element takes in `state` once the end the patch's first operation
- * writes holds the part it names: the element's own end field, at its place in the list (an end move moves none).
- */
-const endAfter = (catalog: Part.Catalog, part: string, choice: Choice, state: unknown): string =>
   Option.getOrElse(
     Option.gen(function*() {
-      const op = yield* Array.head(choice.patch)
       const ref = yield* Part.fromKey(part)
       const keying = yield* Array.findFirst(Part.keyings(catalog), (k) => k.key === ref.collection)
-      const tokens = yield* Part.tokens(op.path)
-      const field = tokens[2]
-      const ends = keying.ends ?? []
-      if (op.op === "remove" || tokens.length !== 3 || tokens[0] !== ref.collection || field === undefined) {
-        return yield* Option.none()
-      }
-      if (!Array.contains(ends, field)) return yield* Option.none()
       const elements = Part.elementsOf(state, ref.collection)
-      const i = yield* Array.findFirstIndex(Part.keysOf(elements, keying), (k) => k === ref.id)
-      const line = yield* Option.filter(Array.get(elements, i), Predicate.isObject)
-      const moved = yield* Array.replace(elements, i, { ...line, [field]: op.value })
-      const id = yield* Array.get(Part.keysOf(moved, keying), i)
+      const start = yield* Array.findFirstIndex(Part.keysOf(elements, keying), (k) => k === ref.id)
+      const walk = yield* Array.reduce(
+        choice.patch,
+        Option.some<Walk>({ elements, at: start }),
+        (w, op) => Option.flatMap(w, (w) => step(keying, ref.collection)(w, op))
+      )
+      const at = yield* Option.fromUndefinedOr(walk.at)
+      const id = yield* Array.get(Part.keysOf(walk.elements, keying), at)
       return Part.key({ collection: ref.collection, id })
     }),
     () => part

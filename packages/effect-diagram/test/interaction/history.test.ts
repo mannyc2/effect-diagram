@@ -175,15 +175,20 @@ describe("InteractionLaws, suite 2: a board's history and its pointer's phases",
       expect(yield* run(deafToEnter)).toEqual([false, "after Enter the board is Idle where the chart is in dragging"])
     }).pipe(Effect.provide(Testing.fixedText())))
 
+  // On each target the law runs on: its random drags reached a press kept within the slop on the flowchart alone, so
+  // on the kanban the planted board passed.
   it.effect("escapeNoHistoryLaw fails on a board whose press, cancelled before it moves, keeps the selection it made", () =>
     Effect.gen(function*() {
-      const kept = yield* InteractionLaws.escapeNoHistoryLaw(Flowchart, keepsPress(Flowchart))
-      expect([kept.ok, kept.message]).toEqual([
+      const kept = <M, E>(diagram: Diagram.Diagram<M, E>) =>
+        Effect.map(InteractionLaws.escapeNoHistoryLaw(diagram, keepsPress(diagram)), (r) => [r.ok, r.message])
+      const fails = [
         false,
         expect.stringMatching(
           /^(Cancel|Escape) on no change, its drag not begun, left the selection \[\S+\] where it was \[\]: a press cancelled before it moves leaves the selection as it was$/
         )
-      ])
+      ]
+      expect(yield* kept(Kanban)).toEqual(fails)
+      expect(yield* kept(Flowchart)).toEqual(fails)
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("escapeNoHistoryLaw fails on a board whose Escape lands the change its drag showed", () =>

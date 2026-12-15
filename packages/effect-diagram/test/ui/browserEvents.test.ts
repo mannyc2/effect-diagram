@@ -115,4 +115,30 @@ describe("the board under the events Chrome fires", () => {
         expect(got).toEqual(["Down 1", "Move 1", "Move 1", "Cancel 1"])
       }))
   )
+
+  /**
+   * PINCH_SELECTS. Two fingers land one after the other, and the mount reports the first's press before the second
+   * lands. The second's press cancels the first's (`pinchOf`), but the board has taken the press already: on a part it
+   * selected the part, and on nothing it cleared the selection; a cancel before any move ends the press and keeps
+   * what it did. In Chrome (the "pinchTouch" run: two fingers about the drawing's middle, the first on In progress's
+   * lane) the board said "In progress selected. Space picks it up." before it zoomed, and kept In progress selected,
+   * every part it does not tie faded to 0.2 (view.ts `optionsOf`). `TestBoard`'s first finger lands 50 px above the
+   * pinch's point: about (128, 144) on Write the docs' middle, about (6, 240) on the drawing's empty corner at
+   * (6, 190), where Chrome's touch began the page's scroll. Expected: two fingers zoom and leave the selection as it
+   * was, none on a board that had none, and Write the docs where a press had selected it.
+   */
+  it.effect.fails(
+    "two fingers leave the selection as it was: a pinch whose first finger lands on a card selects nothing, and one whose first finger lands on nothing keeps the card selected (PINCH_SELECTS: the first finger's press reaches the board, gestures.ts pinchOf or the board's cancel of a press; m2-interaction, M2)",
+    () =>
+      run(Effect.gen(function*() {
+        const selectionOf = <M>(t: TestBoard.TestBoard<M>) =>
+          Effect.map(SubscriptionRef.get(t.board.state), (s) => s.selection)
+        const none = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
+        yield* none.pinch({ x: docs.x, y: docs.y + 50 }, 1.5)
+        const one = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
+        yield* one.press(docs)
+        yield* one.pinch({ x: 6, y: 240 }, 1.5)
+        expect([yield* selectionOf(none), yield* selectionOf(one)]).toEqual([[], ["cards/docs"]])
+      }))
+  )
 })

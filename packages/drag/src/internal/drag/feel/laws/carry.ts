@@ -353,7 +353,7 @@ const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: bo
       // From the rebase on, a preview's action applies to the edit's state: the held part's key is read from there.
       const edited = { ...ctx, state: edit.state }
       yield* keptUnder(edited, after, under)
-      yield* pairsByPart(ctx, after, before)
+      yield* pairsByPart(edited, after, before)
       yield* reflows(edited, after, before, t0)
       ctx.tally.checked += 1
     }))

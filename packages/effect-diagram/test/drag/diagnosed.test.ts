@@ -30,11 +30,12 @@
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
  *   alpha is written to four places.
- * - PAST_REACH (no law sees it): a vary's held part past the vary's reach, as the slider's knob past the track's end
- *   and the arm's knob past where its hand reaches (`../feel/arm.ts`). The preview draws it under the pointer whatever
+ * - PAST_REACH (no law saw it): a vary's held part past the vary's reach, as the slider's knob past the track's end
+ *   and the arm's knob past where its hand reaches (`../feel/arm.ts`). The preview drew it under the pointer whatever
  *   the numbers, off the state it shows, where drag-semantics §7 puts it at the nearest point the constraints allow:
- *   a drop lands on that state and the part jumps back. `follow` reads the part drawn under the pointer as following.
- *   m2-drag's.
+ *   a drop landed on that state and the part jumped back. Fixed by m2-drag: the part is drawn where the numbers shown
+ *   put it (the arm's knob at its hand, (578.95, 300)), going there as far as the pointer pays, as a landed target
+ *   glides, so a solve that moves it far does not jump it; the scene a landing fades in over follows it there.
  * - FRESH_NUMBERS (law 6, `order`, which hangs on it): a `VarySolver` that answers the numbers a vary has in a new
  *   array, as one written with `Array.map` does, asks for a render at every sample, at rest too. m2-drag's.
  */

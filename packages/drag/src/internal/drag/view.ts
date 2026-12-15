@@ -9,7 +9,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import type { Choice, Preview } from "./dragTypes.ts"
-import { snappedOf } from "./glide.ts"
+import { missedAt, snappedOf } from "./glide.ts"
 import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
 import {
   type Active,
@@ -141,11 +141,15 @@ interface Drawn {
 
 /**
  * The scene a frame shows before the spec's `during`, the part held in it, and whether it stands in for a render
- * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`); and the parts whose marks are on
- * the pointer in it (`OnScreen`): a floating or varied part's, and those of the scene a render landing fades in over.
+ * still to land (the start's scene, or the scene a rebase keeps on screen: `kept`); the parts drawn with the held part
+ * where the match places it (`OnScreen`), a floating or varied part's, and those of the scene a render landing fades in
+ * over; where the match places the held part's grabbed point, where it places it (`heldPointOf`); and where the frame
+ * draws it off the pointer (`OnScreen.off`).
  */
 export interface Framed extends Drawn {
   readonly follows: ReadonlyArray<string>
+  readonly held: Point | undefined
+  readonly off: Point | undefined
 }
 
 /** The render the match draws whole, where it draws one: the shown leaf's, a vary's newest, a blend's by its join. */
@@ -224,9 +228,23 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
 }
 
 /**
- * The scene the match draws with a floating or varied part on the pointer: its grabbed point where the pointer holds
- * it, the press's offset from it (`heldAt`), where a vary's solve puts it too; drawn over every other mark. Any other
- * part held, where an edit moved it, as far from where its scene draws it as the hold says (`Memory.hold`).
+ * Where a held part's grabbed point is drawn, and whether that is on the pointer: a floating part's where the pointer
+ * holds it, the press's offset from it (`heldAt`); a vary's where its last solve put it, under the pointer too while
+ * the pointer is within the vary's reach, and past it at the nearest point the constraints allow (drag-semantics §7),
+ * or where the numbers the check kept put it (`missedAt`), so far as the pointer has paid its way there (`glideHeld`).
+ * A render landing since moves it nowhere: the next solve reads what it shows. On the pointer while the numbers' point
+ * is not known.
+ */
+const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: boolean } => {
+  const a = m.shown.active
+  const at = m.shown.floating || a._tag !== "Vary" ? undefined : a.vary.drawn ?? missedAt(m, a.vary)
+  return at === undefined ? { at: heldAt(m), on: true } : { at, on: false }
+}
+
+/**
+ * The scene the match draws with a floating or varied part held: its grabbed point where `heldPointOf` puts it, so a
+ * drop moves nothing; drawn over every other mark. Any other part held, where an edit moved it, as far from where its
+ * scene draws it as the hold says (`Memory.hold`).
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
@@ -235,30 +253,45 @@ const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
     return {
       ...drawn,
       scene: m.hold === undefined ? drawn.scene : shift(drawn.scene, [drawn.part], m.hold.by),
-      follows: []
+      follows: [],
+      held: undefined,
+      off: undefined
     }
   }
-  const to = heldAt(m)
-  const scene = overAll(shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), [drawn.part])
-  return { ...drawn, scene, follows: [drawn.part] }
+  const { at, on } = heldPointOf(m)
+  const scene = overAll(shift(drawn.scene, [drawn.part], { x: at.x - g.x, y: at.y - g.y }), [drawn.part])
+  return { ...drawn, scene, follows: [drawn.part], held: at, off: on ? undefined : at }
 }
 
 /**
- * The scene the match shows, before the spec's `during` (`placedOf`); a render that landed under the pointer fading in
- * over the scene that was on screen then, whose parts on the pointer go on following it, over every other mark, so no
- * mark jumps.
+ * How far the parts a frame drew with the held part (`OnScreen.follows`) go to follow it: from where the frame drew its
+ * grabbed point to where the match places it now (`held`), as far as the pointer went while both are on the pointer.
+ * Where the match places it no more, as far as the pointer went if the frame drew it on the pointer, else nowhere.
+ */
+const followedBy = <M, A>(m: Memory<M, A>, from: OnScreen, held: Point | undefined): Point => {
+  const then = from.off ?? heldAt(m, from.at)
+  const now = held ?? (from.off === undefined ? heldAt(m) : then)
+  return { x: now.x - then.x, y: now.y - then.y }
+}
+
+/**
+ * The scene the match shows, before the spec's `during` (`placedOf`); a render that landed fading in over the scene
+ * that was on screen then, whose parts drawn with the held part go on following it (`followedBy`), over every other
+ * mark, so no mark jumps.
  */
 export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const drawn = sceneOf(m, kept)
   const placed = placedOf(m, drawn)
   const d = m.display
   if (d === undefined || drawn.standIn || d.to !== drawn.scene) return placed
-  const from = shift(d.from.scene, d.from.follows, { x: m.pointer.x - d.from.at.x, y: m.pointer.y - d.from.at.y })
+  const from = shift(d.from.scene, d.from.follows, followedBy(m, d.from, placed.held))
   const follows = Array.union(d.from.follows, placed.follows)
   return {
     ...placed,
     scene: d.fade <= 0 ? from : overAll(Morph.between(from, placed.scene, d.fade, { match: "id" }), follows),
-    follows
+    follows,
+    // Where the match places the held part no more, it stays where the scene faded from drew it.
+    off: placed.held === undefined ? d.from.off : placed.off
   }
 }
 
@@ -297,6 +330,7 @@ export const onScreenOf = <M, A>(m: Memory<M, A>, framed: Framed): OnScreen => (
   scene: framed.scene,
   follows: framed.follows,
   at: m.pointer,
+  off: framed.off,
   matchId: matchIdOf(m)
 })
 
@@ -305,15 +339,17 @@ export const continuous = <M, A>(m: Memory<M, A>): boolean =>
   m.shown.active._tag === "Vary" || m.shown.active._tag === "Blended"
 
 /**
- * Whether the scene the match draws changes nothing seen from the scene on screen (`unseen`; its parts on the pointer
- * following it there): a render landing with nothing to see fade in, shown at once. Read with no landing fading in.
+ * Whether the scene the match draws changes nothing seen from the scene on screen (`unseen`; its parts drawn with the
+ * held part following it): a render landing with nothing to see fade in, shown at once. Read with no landing fading in.
  */
-export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean =>
-  unseen(following(m, onScreen), framedOf(m).scene, 1 / m.feel.scale, m.feel.fade / m.feel.scale)
+export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean => {
+  const framed = framedOf(m)
+  return unseen(following(m, onScreen, framed), framed.scene, 1 / m.feel.scale, m.feel.fade / m.feel.scale)
+}
 
-/** The scene on screen with its parts on the pointer where the pointer is now. */
-const following = <M, A>(m: Memory<M, A>, onScreen: OnScreen): Scene.Scene =>
-  shift(onScreen.scene, onScreen.follows, { x: m.pointer.x - onScreen.at.x, y: m.pointer.y - onScreen.at.y })
+/** The scene on screen with its parts drawn with the held part where they follow it to in `framed` (`followedBy`). */
+const following = <M, A>(m: Memory<M, A>, onScreen: OnScreen, framed: Framed): Scene.Scene =>
+  shift(onScreen.scene, onScreen.follows, followedBy(m, onScreen, framed.held))
 
 /** A member's render and where it puts the grabbed point, once both are known. */
 const placedMember = <M, A>(member: Member<M, A>): { readonly scene: Scene.Scene; readonly at: Point } | undefined => {
@@ -366,8 +402,8 @@ export interface Landing {
 }
 
 /**
- * The fade a landing that changed the render the match draws shows, from the scene on screen (its parts on the pointer
- * following it); none where it shows at once. At once where it changes nothing one sees from that scene
+ * The fade a landing that changed the render the match draws shows, from the scene on screen (its parts drawn with the
+ * held part following it); none where it shows at once. At once where it changes nothing one sees from that scene
  * (`landsUnseen`), and where it goes on drawing a continuous match as the pointer moves (a vary's newer numbers, a
  * blend's newer weights: the match on screen, the pointer not at rest) and moves no mark further than the pointer's
  * travel explains: the match's own leverage (`leverageOf`) twice over that travel, and half a px, as `glides` bounds a
@@ -381,7 +417,8 @@ export interface Landing {
 export const landingFade = <M, A>(m: Memory<M, A>, onScreen: OnScreen, l: Landing): Display | undefined => {
   if (landsUnseen(m, onScreen)) return undefined
   const zoom = 1 / m.feel.scale
-  const [shown, framed] = [following(m, onScreen), framedOf(m).scene]
+  const now = framedOf(m)
+  const [shown, framed] = [following(m, onScreen, now), now.scene]
   if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m)) {
     const step = l.fading === undefined || l.before === undefined
       ? seenMove(shown, framed, zoom, l.diag, true)

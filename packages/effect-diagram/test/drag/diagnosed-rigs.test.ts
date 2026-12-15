@@ -371,26 +371,32 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ta
     groups: [{ id: "track", transform: [2, 0, 0, 2, 0, 0] }],
     marks: Array.map(sceneAt(value).marks, (m) => ({ ...m, group: "track" }))
   })
-  /** The knob's centre, at rest at (650, 100) after a press on it at 150, drawn by `draw`. */
+  /**
+   * The knob's centre on the preview answering a move to (500, 100) after a press on it at 150, drawn by `draw`: only
+   * the start's value is ever drawn, so the preview draws its render with the knob moved.
+   */
   const drag = (draw: (value: number) => Scene.Scene) =>
     Effect.gen(function*() {
       const target = slider({
         spec: (state) => continuous(state, 2),
-        render: (state) => Effect.succeed(draw(state.value))
+        render: (state) => (state.value === 150 ? Effect.succeed(draw(state.value)) : Effect.never)
       })
       const s = yield* Drag.start(target, { ...pressAt(150, { scale: 2 }), scene: draw(150) })
-      let p = yield* moveTo(s, 650, 100, 1)
-      for (let seq = 2; seq <= 12; seq++) p = yield* moveTo(s, 650, 100, seq)
-      return centreX(p, KNOB)
+      yield* s.awaitSettled
+      yield* s.move(Drag.sample({ x: 500, y: 100 }, 1, 16))
+      const p = yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1))
+      return Option.getOrUndefined(Option.map(p, (p) => centreX(p, KNOB)))
     })
 
   /**
    * The vary of the value, guessed exactly (`knobAt(value, 2)`), pressed on the knob's centre at 150, (300, 100), and
-   * led to (650, 100), past the track's end: the solve keeps the value at 300, where the knob is drawn centred on
-   * (600, 100), and a vary's held part is drawn with its grabbed point under the pointer (view.ts `placedOf`), 50 px
-   * on: centred on 650. Drawn at scale 2 by `sceneAt(value, 2)` it is. Drawn by a group that doubles it, the 50 px are
-   * taken back through the group's map, 25 of the knob's own px, which the group doubles: centred on 650 too. Added to
-   * the knob's own points as drawn, they were doubled with them: centred on 700, 50 px past the pointer.
+   * led to (500, 100): the solve puts the value at 250, whose render never lands, and a vary's held part is drawn with
+   * its grabbed point where the numbers put it, under the pointer (view.ts `placedOf`): the start's render, its knob
+   * centred on 300, moved 200 px, centred on 500. Drawn at scale 2 by `sceneAt(value, 2)` it is. Drawn by a group that
+   * doubles it, the 200 px are taken back through the group's map, 100 of the knob's own px, which the group doubles:
+   * centred on 500 too. Added to the knob's own points as drawn, they were doubled with them: centred on 700, 200 px
+   * past the pointer. (Led past the track's end, as this rig was at first, the knob now stays where the value 300 puts
+   * it, the render there landed, and nothing is moved: PAST_REACH, `./diagnosed.test.ts`.)
    */
   it.effect(
     "a vary's held part inside a group that scales it lands under the pointer, as the same drawing without the group does",
@@ -398,7 +404,7 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ta
       Effect.gen(function*() {
         const plain = yield* drag((value) => sceneAt(value, 2))
         const inGroup = yield* drag(grouped)
-        expect([plain, inGroup]).toEqual([650, 650])
+        expect([plain, inGroup]).toEqual([500, 500])
       })
   )
 })

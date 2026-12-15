@@ -93,20 +93,22 @@ const free: Model = { ...model, layout: { engine: "manual" } }
 
 /**
  * Where a law has something to check on the free chart: a node's move is a vary, which the laws that read a
- * continuous state read, but not `betweenFarField`, which reads a page's `between`; `zoomInvariance` compares where
- * discrete drops land, the line's; and the line's every edit re-keys it, as laid out, so it has nothing to rebase on.
+ * continuous state read, `betweenFarField` too: the grid sets a at the frame's corner and b on its top edge, where the
+ * pin's floors hold them (x and y at least half the node), so a far point above or left of the frame draws the node
+ * held there, past the vary's reach (drag-semantics §7), within what the nudges its spec lists draw. `zoomInvariance`
+ * compares where discrete drops land, the line's; and the line's every edit re-keys it, as laid out, so it has nothing
+ * to rebase on.
  */
 const reachesFree = (law: DragTesting.Law): ReadonlyArray<Parts> => {
   switch (law) {
     case "follow":
     case "blend":
     case "betweenExactAtVertices":
+    case "betweenFarField":
     case "rebase":
       return ["nodes"]
     case "zoomInvariance":
       return ["line"]
-    case "betweenFarField":
-      return []
     default:
       return PARTS
   }

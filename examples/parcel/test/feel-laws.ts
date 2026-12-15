@@ -111,7 +111,9 @@ interface Known {
 // Since the twins, glides lets a step past two faces under a px apart show at once what they change, and with the
 // kernel's `fadeIn` off `follow` and `blend` hold on the face: what is left is the engine's fade, and the walk's rest.
 // m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then meets a
-// landing's fade, as on the face.
+// landing's fade, as on the face. It draws a vary's part past its reach where the numbers shown put it (`PAST_REACH`):
+// `follow` on the flaps then meets the left lid's solve kept in the farther of the two minima its miss has off its
+// reach (`LID_FOLLOW`, the fold `FOLD_JUMPS` cuts down), which the lid drawn under the pointer hid.
 const BOX_FOLLOW = "with the kernel's `fadeIn` on, box/top's grabbed point is 0.86 px from the pointer at a listed " +
   "state's anchor (case 1, noticing), where with it off case 1 holds: a landing's fade, as on the face " +
   "(FACE_FOLLOW), not diagnosed further. With `fadeIn` off, follow holds on the box, the placed box pressed on it " +
@@ -133,6 +135,11 @@ const LID_SHUTS = "from the start placed off the middle and leaning, as small's 
   "(GROUP_SHIFT), and the next, 2.35 px on, its solve's, the lid at the end of its range (160.43°) and the tape " +
   "gone: tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (for " +
   "m2-diagnose, M2)"
+const LID_FOLLOW = "pressed by the left lid from standing, follow's sweep 40 px past the lid's anchors takes the " +
+  "pointer to (109.00, 149.82), off the lid's reach, where its miss has two minima: 32.01 px at 22.25° and about " +
+  "28.5 px at the range's end, 160.4°, nearer than the listed state 29.63 px off. The solve keeps the one the lid's " +
+  "way there left it in, 22.25°, and the lid is drawn where those numbers put it (PAST_REACH), its grabbed point " +
+  "31.83 px from the pointer; drawn under the pointer, it hid the fold (FOLD_JUMPS, m2-drag's, M2)"
 const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
   "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin's landing fades in, and follow reads the " +
   "fade's first frame, the laugh's. Two causes, either enough. The engine's: the grin winks the right eye, its glint " +
@@ -148,6 +155,7 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: FACE_FOLLOW },
+  { law: "follow", on: "flaps", bug: LID_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
   { law: "blend", on: "flaps", bug: LID_JUMPS }
 ]

@@ -3,7 +3,8 @@
  * drag a hand completes, by a pointer or by the keys, lands one change: one edit told, one undo step, which undo puts
  * back and redo puts again; so do `board.update` and `board.modify` (`oneDragOneUndoLaw`). A drag escaped or cancelled
  * lands nothing, and a press escaped or cancelled before its drag begins leaves the selection as it was
- * (`escapeNoHistoryLaw`). Throughout a pointer's drag, in both, the board drags exactly when the chart is in `dragging`.
+ * (`escapeNoHistoryLaw`). Throughout a pointer's drag, in both, the board drags exactly when the chart is in
+ * `dragging`.
  *
  * @stability unstable
  * @since 1.0.0

@@ -74,7 +74,7 @@ const fresh = () =>
     root: Nodes.resolve(Nodes.nodeOf(target.specAt(model, scene, key, at)), target),
     check: Engine.checkOf(target, []),
     keep: 8,
-    grab: Memory.grabOf(scene, key, at, target.hasEnds?.(key) ?? false),
+    grab: Memory.grabOf(scene, key, at, target.hasEnds?.(key, model) ?? false),
     feel: Memory.feelOf(Services.Feel.defaultValue(), 1, scene),
     solver: Services.levenbergMarquardt,
     kernel: Kernel.defaultKernel,

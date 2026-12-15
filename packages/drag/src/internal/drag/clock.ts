@@ -89,8 +89,13 @@ export const solve = <M, A>(
   })
 
 /** The grab of a press at `at`: a line's end where the target grabs the part by its ends, else a point in its box. */
-const grabAt = <S, A, R, E>(target: Target<S, A, R, E>, scene: Scene.Scene, part: string, at: Point): Grab =>
-  grabOf(scene, part, at, target.hasEnds?.(part) ?? false)
+const grabAt = <S, A, R, E>(
+  target: Target<S, A, R, E>,
+  state: S,
+  scene: Scene.Scene,
+  part: string,
+  at: Point
+): Grab => grabOf(scene, part, at, target.hasEnds?.(part, state) ?? false)
 
 /**
  * `Drag.targetOf`: the state an action makes, drawn from the scene the drag starts on, and the press read in it: the
@@ -107,7 +112,7 @@ export const targetOf = <S, A, R, E>(
   action: A
 ): Effect.Effect<Point, Script.Unreachable | E, R> =>
   Effect.gen(function*() {
-    const grab = grabAt(target, scene, part, at)
+    const grab = grabAt(target, state, scene, part, at)
     const label = target.labelOf?.(action) ?? target.keyOf?.(action) ?? "the action"
     const drawn = yield* Option.match(target.apply(state, action), {
       onNone: () => Effect.fail(unreachable(`The state refuses ${label}.`)),
@@ -135,7 +140,7 @@ export const actionsOf = <S, A, R, E>(
   part: string
 ): ReadonlyArray<A> => {
   const out = new Map<string, A>()
-  for (const press of (target.hasEnds?.(part) ?? false) ? ENDS : [CENTER_GRAB]) {
+  for (const press of (target.hasEnds?.(part, state) ?? false) ? ENDS : [CENTER_GRAB]) {
     const at = grabIn(scene, part, press) ?? { x: 0, y: 0 }
     const root = Nodes.resolve(Nodes.nodeOf(target.specAt(state, scene, part, at)), target)
     for (const c of Nodes.reach(root, target)) if (!out.has(c.key)) out.set(c.key, c.action)

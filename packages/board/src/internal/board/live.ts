@@ -28,7 +28,7 @@ import * as ScopedRef from "effect/ScopedRef"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
-import type * as TxRef from "effect/TxRef"
+import * as TxRef from "effect/TxRef"
 import type {
   AcceptResult,
   Author,
@@ -278,7 +278,47 @@ export interface Live<M, E> {
   readonly settled: Latch.Latch
   /** What presses cost (`TestBoard`): the draws run, a drag's renders among them, and the states the last press reached. */
   readonly cost: { draws: number; reached: number }
+  /** Every form of the document as committed while the board has no width (`formed`); none once it has one. */
+  forms: Forms<M> | undefined
 }
+
+/** A document's every form, each from the width it starts at: what a view given no width draws until it measures. */
+export interface Forms<M> {
+  readonly model: M
+  readonly look: Look.Look
+  readonly forms: ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+}
+
+/** The document and its drawing as committed now, read in one transaction. */
+const standing = <M, E>(live: Live<M, E>) =>
+  Effect.tx(Effect.all([TxRef.get(live.doc), TxRef.get(live.drawn)], { concurrency: 1 }))
+
+/**
+ * Draws every form of the document as committed, while the board is drawn at no width (`ViewAdapter.forms`, which a
+ * view's render reads, plainly): again only when the document's model or look moved, and kept only while the document
+ * still holds what they were drawn from and the board still has no width. A board drawn at a width keeps none.
+ */
+export const formed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
+  Effect.gen(function*() {
+    const [doc, drawn] = yield* standing(live)
+    if (drawn.width !== undefined) {
+      live.forms = undefined
+      return
+    }
+    const was = live.forms
+    if (was !== undefined && was.model === doc.model && was.look === doc.look) return
+    const all = yield* Effect.provideContext(
+      Diagram.responsive(live.diagram, doc.model, { look: doc.look, min: 320, max: 1440 }),
+      live.services
+    )
+    const [now, still] = yield* standing(live)
+    if (still.width !== undefined || now.model !== doc.model || now.look !== doc.look) return yield* formed(live)
+    live.forms = {
+      model: doc.model,
+      look: doc.look,
+      forms: Array.map(all, (d) => ({ from: d.from, scene: d.drawn.scene }))
+    }
+  })
 
 /**
  * Where a board keeps its live context for the board's own functions that replay or host it (`Board.cast`, `host`,
@@ -425,8 +465,9 @@ export const tell = <M, E>(live: Live<M, E>, event: Event): Effect.Effect<void> 
 
 /**
  * Runs a commit's transaction, then publishes the state from what it left, whatever its exit: an interrupt in the
- * transaction or just after it leaves the state agreeing with the document. Says, beside the transaction's answer,
- * whether the part under the mouse went with the scene.
+ * transaction or just after it leaves the state agreeing with the document. A board with no width draws its forms
+ * first (`formed`), so a view that reads the state reads the forms of its document. Says, beside the transaction's
+ * answer, whether the part under the mouse went with the scene.
  */
 export const committing = <M, E, A>(
   live: Live<M, E>,
@@ -435,7 +476,7 @@ export const committing = <M, E, A>(
   Effect.suspend(() => {
     const told = { hoverGone: false }
     return Effect.map(
-      Effect.onExit(Effect.tx(transaction), () =>
+      Effect.onExit(Effect.tap(Effect.tx(transaction), () => formed(live)), () =>
         Effect.map(publish(live), (gone) => {
           told.hoverGone = gone
         })),

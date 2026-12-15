@@ -110,12 +110,14 @@ const relooked = <M, E>(live: Live<M, E>, base: Base<M>, look: Look.Look): Effec
 /**
  * A new look from the host's live theme (`Look.ThemeService`), landed as a look change draws (nothing, a repaint, or a
  * draw from the scene on screen) and played from it. It is the host's, not an edit: nothing to undo, no version, no
- * veto. A drag in hand ends first only when the look moves parts (`Look.affects` says `layout` or `redraw`).
+ * veto. A drag in hand ends first only when the look moves parts (`Look.affects` says `layout` or `redraw`); one that
+ * only paints leaves it in hand, and the drag owns the screen (as for a change that lands under it: `commit.ts`'s
+ * `after`), so nothing plays over it: the new paint shows as the drag ends.
  */
 export const retheme = <M, E>(live: Live<M, E>, look: Look.Look): Effect.Effect<void> =>
   Effect.gen(function*() {
     const done = yield* redraw(live, (base) => relooked(live, base, look))
     if (Option.isNone(done) || done.value.drawn === done.value.base.drawn) return
-    yield* play(live, () => live.drawn.value.scene)
+    if (live.held?.phase._tag !== "Dragging") yield* play(live, () => live.drawn.value.scene)
     yield* told(live, done.value)
   })

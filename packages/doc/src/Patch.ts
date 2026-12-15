@@ -12,6 +12,7 @@ import type * as Differ from "effect/Differ"
 import type * as Equivalence from "effect/Equivalence"
 import { dual, pipe } from "effect/Function"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Reducer from "effect/Reducer"
 import * as Result from "effect/Result"
@@ -74,17 +75,31 @@ const plain = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, ops: Patch): Check
 const run = (colls: ReadonlyArray<Keys.Coll>, doc: unknown, patch: unknown): Checked<unknown> =>
   Result.flatMap(decodePatch(patch), (ops) => plain(colls, doc, ops))
 
-/** Applies a patch to the encoded model, then decodes through the diagram, so every check runs. */
+/**
+ * Applies a patch to the encoded model, then decodes through the diagram, so every check runs. One `apply(diagram)`
+ * encodes a model once however many patches it is given (a part's moves try each choice on the one encoding):
+ * `JsonPatch` copies what an operation changes, so no patch writes the encoding another reads.
+ */
 export const apply = <M, E>(diagram: Part.Cataloged<M, E>): {
   (patch: Patch): (model: M) => Result.Result<M, Problem.DiagramError>
   (model: M, patch: Patch): Result.Result<M, Problem.DiagramError>
-} =>
-  dual(
+} => {
+  // Benign memo (PAT-19): a model's encoding is a pure function of it, kept no longer than the model is.
+  const encoded = new WeakMap<object, unknown>()
+  const encode = (model: M): unknown => {
+    if (!Predicate.isObject(model)) return Check.encode(diagram.schema, model)
+    const known = encoded.get(model)
+    if (known !== undefined) return known
+    const doc = Check.encode(diagram.schema, model)
+    encoded.set(model, doc)
+    return doc
+  }
+  return dual(
     2,
     (model: M, patch: Patch): Checked<M> =>
-      Result.flatMap(run(diagram.collections, Check.encode(diagram.schema, model), patch), (doc) =>
-        Check.check(diagram.schema, doc))
+      Result.flatMap(run(diagram.collections, encode(model), patch), (doc) => Check.check(diagram.schema, doc))
   )
+}
 
 /**
  * Applies a patch to input that does not decode yet, then checks it: how a checker's fix reaches a broken model

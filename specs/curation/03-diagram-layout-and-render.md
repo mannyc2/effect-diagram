@@ -147,6 +147,8 @@ export interface Placed {
   readonly routes: ReadonlyArray<Float64Array>
   readonly labels?: Float64Array | undefined
   readonly unmet: ReadonlyArray<Rule>
+  /** Where the content starts when it passes the top or left edge and stays there (an engine that honours `Pin`; M2). */
+  readonly origin?: { readonly x: number; readonly y: number } | undefined
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
 }
 export interface RunOptions { readonly engines?: ReadonlyArray<Engine> | undefined }

@@ -261,7 +261,7 @@ interface Known {
 // holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a
 // blend that does not reach the face's, blended by its join. jitter's still point inside the press's tremor radius,
 // where its tremor made the first match, was the law's (m2-feel-laws now matches it by a move first); behind it, jitter
-// finds `MOUTH_OUTRUNS`: at that point, (97.06, 96.37) at zoom 0.5, tremor moves the mouth 4.31 px. m2-drag's fourth
+// finds `MOUTH_OUTRUNS`: tremor moves the mouth 4.26 px (case 3, at zoom 2). m2-drag's fourth
 // round holds the start for the stickiness at the first match, as it holds any match it shows: `small` and
 // `chainRoundTrip` hold on the body; and after a rebase keeps the scene on screen till the join's render of the blend's
 // newest weights lands, not one of weights since left: `rebase` holds on the face. Merged with m2-feel-laws' `still`,
@@ -270,20 +270,21 @@ interface Known {
 // pointer's travel explains, and fades in one that moves a mark further (`JOIN_FADES`): `blend` and `small` hold on the
 // face, and `follow` meets `MOUTH_OUTRUNS`, a render that moves the mouth's box further fading in while the grab trails.
 // m2-diagnose found `RATE_MATCHES` and `BODY_REBASE` the engine's, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's.
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's. Its
+// morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
+// small and blend on the face hold. Its law part stays where landings the pointer's travel explains are shown at once:
+// follow and jitter on the face.
 const RATE_MATCHES = "a 60 Hz move is matched at its own point alone, its coalesced points feeding the velocity only " +
   "(kernel.ts defaultKernel.matched): the start's narrow window between two poses at zoom 0.5 never shows at 60 Hz; " +
   "matching each coalesced point in turn holds it (spec 04 §4.1 law 12; drag/diagnosed-rigs.test.ts COALESCED; " +
   "m2-drag, M2)"
 const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
-  "upper lip's middle while it frowns and its corners once it smiles, so oops toward happy moves it all 3.52 px in " +
-  "the first 18% of the blend, 5.53 px for a 2.45 px step at zoom 2 against 5.39, with the kernel's `fadeIn` off " +
-  "(glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2); with it on, a join's render " +
-  "that moves the mouth's box 6.70 px as the pointer goes 2.96 px at zoom 2, past the 6.43 px twice its members' " +
-  "most (1.00 px a px) explains, fades in as the engine reads boxes too (seen.ts seenMove, as glides), and the grab " +
-  "trails 7.73 px from the pointer where a listed state's is 6.75 px off; it crossfades an open mouth into a closed " +
-  "one whose far corner morph pulls in (drag/diagnosed-rigs.test.ts OPEN_INTO_CLOSED; m2-diagnose, M2), and jitter " +
-  "finds tremor moving the mouth 4.31 px"
+  "upper lip's middle while it frowns and its corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for " +
+  "a 2.38 px step against 5.26 (glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2), " +
+  "and tremor moves it 4.26 px (jitter, case 3); a join's render that moves the mouth's box 6.70 px as the pointer " +
+  "goes 2.96 px at zoom 2, past the 6.43 px twice its members' most (1.00 px a px) explains, fades in as the engine " +
+  "reads boxes too (seen.ts seenMove, as glides), and the grab trails 7.73 px from the pointer where a listed " +
+  "state's is 6.75 px off (follow, case 3)"
 const BODY_REBASE = "a regenerating rebase asks the target for its spec at the pointer, not at the drag's grab " +
   "(actor.ts Regenerate's specAt; a respec asks at the grab's point): core's catalog grabs the squat body elsewhere, " +
   "the stay is guessed under the pointer, takes the match, and is drawn with the grab 34.97 px off, held by tremor " +

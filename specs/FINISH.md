@@ -481,6 +481,9 @@ _In progress, led from gpu since 2026-12-14._
       starts says only the drag's words. `escapeNoHistoryLaw` holds it, and rejects a planted `keepsPress`.
     - **C4's docs, additively:** `ViewAdapter.changes` carries the board's words, through `Heard`, when the page gives
       no announcer. `make` reads `A11y.Announcer` if given.
+  - `v2/m2-interaction`'s round 8 (bbc079df): `escapeNoHistoryLaw` draws a press kept within the slop on every model it
+    checks. Its random drags reach one rarely, so it now rejects `keepsPress` on the Kanban too, not just the flowchart.
+    C4's `Stage.make` reads the page's `A11y.Announcer` if given. m2-interaction has nothing left in M2.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,

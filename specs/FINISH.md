@@ -509,6 +509,17 @@ _In progress, led from gpu since 2026-12-14._
     - **FOLD_JUMPS diagnosed.** With the pointer off a vary's reach, the vary's miss has two minima. When a move ends
       the minimum the solve is in, the solve shows the other at once: 70 px for a 1.5 px move on an L-shaped track.
       Parcel's LID_JUMPS and LID_SHUTS are this, and BOX_BLEND looks like it. It is m2-drag's round 7.
+  - `v2/m2-ui`'s round 5 (418fa5e6):
+    - **C4's `Input` names `meta` on the wheel,** beside `ctrl`, additively. The board and the stage pass Command
+      through their own `Input`, and `CameraWheel` is gone.
+    - **`unifiedCameraLaw` draws Command wheels** beside Control's, and states Command's rule: a plain wheel's rate,
+      and a zoom under `"pan"`. It rejects a camera that gives Command the pinch's rate, and one that pans a Command
+      wheel under `"pan"`.
+    - **A real Chrome pass over the merged board** (`ui-events.md`, 21 rows) found no new bug. Rows 2 and 4, a card
+      let go mid-lane, wait on the drop zones. It found three warts, all three in m2-ui's round 6:
+      - a touch's press blinks the selection;
+      - switching a held line's ends shows the board `Idle` for about 2 ms;
+      - a wheel under a still mouse leaves the hover on the part that was there.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -622,6 +633,10 @@ _In progress, led from gpu since 2026-12-14._
     NESTED_HOLDS), and m2-diagnose's phase 7 fixes them.
   - **A vary doesn't jump at a fold** (FOLD_JUMPS). When a move ends the minimum of its miss that the solve is in, the
     engine paces the solve toward the other, against what the pointer explains. The laws are not loosened.
+  - **A touch's press waits until it is known.** The view sends it at the touch's release, or at a move the page
+    can't take, each at its own time. A touch the page takes, or one that a second finger joins first, sends nothing.
+    A mouse's or a pen's press goes through at once. So a touch scroll or a pinch never blinks the selection, and
+    once the board has a press, it still shows its selection at once.
   - **A text's or an icon's missing fill is its ink,** not clear, in morph's mix and in both measures. A fill of `none`
     reads as clear.
   - **Under `attribute`, `DiagramView`'s root is a `span`,** so that it brings its own dark rule. It can't then sit

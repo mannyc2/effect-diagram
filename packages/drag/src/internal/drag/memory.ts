@@ -215,12 +215,17 @@ export interface OnScreen {
 /**
  * A render landed under the pointer, fading in over the scene that was on screen as the pointer pays (`glide.ts`),
  * whose parts on the pointer go on following it: `to` is the render the match draws, and the fade holds while the
- * match still draws it.
+ * match still draws it. It takes `span` whole fades, so no mark moves faster than a whole fade's pace.
  */
 export interface Display {
   readonly from: OnScreen
   readonly to: Scene.Scene
   fade: number
+  /**
+   * How many whole fades the landing takes: 1, or the most any mark moves as one sees it (`seenMove`) over the press's
+   * scene's diagonal, where a landing moves one farther than that (spec 04 law 2's "at least").
+   */
+  readonly span: number
 }
 
 export interface Memory<M, A> {

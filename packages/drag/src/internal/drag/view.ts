@@ -322,8 +322,10 @@ export interface Landing {
  * blend's newer weights: the match on screen, the pointer not at rest) and moves no mark further than the pointer's
  * travel explains: the match's own leverage (`leverageOf`) twice over that travel, and half a px, as `glides` bounds a
  * continuous preview. Such a landing over a fade under way is measured from the render before it and becomes that
- * fade's end, the fade going on. Else a fade from the scene on screen, over `admitMs` (or `admitPx` of travel). One
- * sees a move as `seenMove` counts it, paint too, a whole fade or change the diagonal.
+ * fade's end, the fade going on. Else a fade from the scene on screen, over `admitMs` (or `admitPx` of travel), or
+ * over as many as the most it moves a mark is the press's scene's diagonals (`span`), so none moves faster than a
+ * whole fade over `admitMs` (spec 04 law 2). One sees a move as `seenMove` counts it, paint too, a whole fade or
+ * change the diagonal.
  */
 export const landingFade = <M, A>(m: Memory<M, A>, onScreen: OnScreen, l: Landing): Display | undefined => {
   if (landsUnseen(m, onScreen)) return undefined
@@ -335,7 +337,10 @@ export const landingFade = <M, A>(m: Memory<M, A>, onScreen: OnScreen, l: Landin
   if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m) && step <= explained) {
     return l.fading === undefined ? undefined : { ...l.fading, to: l.after }
   }
-  return { from: onScreen, to: l.after, fade: 0 }
+  const moved = l.fading === undefined || l.before === undefined
+    ? step
+    : seenMove(following(m, onScreen), framedOf(m).scene, zoom, l.diag, true)
+  return { from: onScreen, to: l.after, fade: 0, span: Math.max(1, moved / l.diag) }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

@@ -47,7 +47,7 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
   }
   const display = m.display
   if (display !== undefined) {
-    display.fade = Math.min(1, display.fade + d / m.feel.admit)
+    display.fade = Math.min(1, display.fade + d / (m.feel.admit * display.span))
     if (display.fade >= 1) m.display = undefined
   }
 }

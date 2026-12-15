@@ -109,6 +109,28 @@ describe("Drag session: stamps", () => {
       expect(seen).toEqual(["value=80", "value=100"])
     }))
 
+  it.effect("holds whenFar's own change back within the stickiness past it, its gaps nearer each other than that", () =>
+    Effect.gen(function*() {
+      // The stop at 90 near, the start at 50 the background past 46 px from it, back inside 44 (gapOut less gapIn,
+      // 2 px, under the 8 px of stickiness). Pressed at 50: at 55, 35 px from 90, the first match is 90. At 43.9,
+      // 46.1 px off, whenFar goes far: the start. At 46.5, 43.5 px off, whenFar alone would come back near, to the match
+      // it changed from 2.6 px back: law 3 holds the start. At 52, 8.1 px past the change, 90 takes it back.
+      const target = slider({
+        spec: () =>
+          Drag.closest([Drag.state<Slider>({ value: 90 }, { guess: knobAt(90) })]).pipe(
+            Drag.whenFar(Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) }), { gapIn: 44, gapOut: 46 })
+          )
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      const seen: Array<string> = []
+      for (const [i, x] of [55, 43.9, 46.5, 52].entries()) {
+        yield* s.move(sample(x, i + 1))
+        yield* s.awaitSettled
+        seen.push((yield* s.latest).matchId)
+      }
+      expect(seen).toEqual(["value=90", "", "", "value=90"])
+    }))
+
   it.effect("ignores a sample older than one it answered", () =>
     Effect.gen(function*() {
       const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))

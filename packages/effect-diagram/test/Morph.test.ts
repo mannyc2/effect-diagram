@@ -443,3 +443,37 @@ describe("Morph.between, its ids", () => {
     expect(ids(Morph.between(a, b, 0.25, { match: "part" }))).toEqual(["x", "x~1"])
   })
 })
+
+describe("Morph.between, a paint", () => {
+  /** A slice filled by `fill`, drawn with a palette whose `a` is black (white in the dark) and `b` the other way. */
+  const slice = (fill: string): Scene.Scene => ({
+    ...Scene.empty(100, 100),
+    palette: { a: { light: "#000000", dark: "#ffffff" }, b: { light: "#ffffff", dark: "#000000" } },
+    marks: [{ _tag: "Rect", id: "slice", role: "node", x: 0, y: 0, width: 10, height: 10, paint: { fill } }]
+  })
+  /** The slice's fill as each palette reads it. */
+  const reads = (s: Scene.Scene) => s.palette[s.marks[0]?.paint?.fill ?? ""]
+
+  it("from one palette token to another: a token of their mix, as the light palette reads them and the dark", () => {
+    // At 0.25, light: black 0.75 and white 0.25 mix in OKLab to lightness 0.25, linear 0.25³ = 0.015625, which is
+    // 1.055 × 0.015625^(1/2.4) − 0.055 = 0.1315 in sRGB, 33.5 of 255: #222222. Dark: white 0.75, lightness 0.75,
+    // linear 0.421875, 0.6813 in sRGB, 173.7: #aeaeae. A written white is white in both: light #222222, dark white.
+    expect(reads(Morph.between(slice("a"), slice("b"), 0.25))).toEqual({ light: "#222222", dark: "#aeaeae" })
+    expect(reads(Morph.between(slice("a"), slice("#ffffff"), 0.25))).toEqual({ light: "#222222", dark: "#ffffff" })
+    // Either end is that end's token.
+    expect(Array.map([0, 1], (t) => Morph.between(slice("a"), slice("b"), t).marks[0]?.paint?.fill)).toEqual(["a", "b"])
+  })
+
+  it("of a text whose words and colour change: each kind drawn in the colour the two mix to, so its id's is unbroken", () => {
+    // "Draft" in black, "Final review" in white: both drawn in their mix, #222222 at 0.25 and #aeaeae at 0.75 (as
+    // above), so "title", which passes from "Draft" to "Final review" at 0.5, changes colour only as the mix does.
+    const draft = text("title", { lines: ["Draft"], widths: [30], paint: { fill: "#000000" } })
+    const review = text("title", { lines: ["Final review"], widths: [70], paint: { fill: "#ffffff" } })
+    const fills = (t: number) =>
+      Array.map(Morph.between(scene(draft), scene(review), t).marks, (m) => [m.id, m.paint?.fill])
+    expect([fills(0.25), fills(0.75)]).toEqual([
+      [["title", "#222222"], ["title~1", "#222222"]],
+      [["title~1", "#aeaeae"], ["title", "#aeaeae"]]
+    ])
+  })
+})

@@ -186,6 +186,38 @@ describe("a zone shown gives the pointer up within the stickiness of where anoth
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
+describe("the keys go where `Drag.targetOf` puts a zone's move, as a state's", () => {
+  /**
+   * `nested` and Hello's drag as above, pressed at (113.95, 121), the held point, every render landed. Down from the
+   * press, the keys go to the nearest place within 45° of down where the pointer lands a move (`towards`): where the
+   * move into outer draws Hello, (113.95, 159), 38 px off, as `Drag.targetOf` answers; the move into inner draws it 123
+   * px off. Before, the keys aimed at a zone's middle: outer's, (158.25, 269.5), 154.97 px off, nearer than inner's,
+   * (203.75, 262.5), 167.59 px off; but outer's middle is inside inner's frame, where inner takes the pointer, so no
+   * arrow reached the move into outer.
+   */
+  it.effect.fails("down from Hello, the keys go to where the move into outer draws it (view.ts; M2)", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const { scene } = yield* Diagram.drawTotal(Sequence, nested)
+      const target = Diagram.dragTarget(Sequence)
+      const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")
+      const inner = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/inner")
+      const press = { x: 113.95, y: 121 }
+      const spec = Drag.closest([
+        Drag.fixed<SequenceModel, Diagram.Choice>(STAY, { guess: press }),
+        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/outer", outer, { in: "start" }),
+        Drag.dropTarget<SequenceModel, Diagram.Choice>("steps/inner", inner, { in: "start" })
+      ])
+      const pointer = Drag.sample(press, 0, 0)
+      const s = yield* Drag.start(target, { state: nested, scene, part: "steps/hello", pointer, spec })
+      yield* s.awaitSettled
+      const place = yield* Drag.targetOf(target, nested, scene, "steps/hello", press, outer)
+      expect([s.towards(press, { x: 0, y: 1 }), place]).toEqual([
+        Option.some({ x: 113.95, y: 159 }),
+        { x: 113.95, y: 159 }
+      ])
+    })).pipe(Effect.provide(Testing.fixedText())))
+})
+
 describe("zones one inside another: no match flips back and forth", () => {
   /**
    * Hello's drag: the start and a zone over each block, in the start's drawing or in each state's. The smaller of two

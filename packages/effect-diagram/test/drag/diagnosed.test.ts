@@ -1,5 +1,5 @@
 /**
- * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`), each
+ * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.ts`, `../DragClock.test.ts`), each
  * found there and cut down to the slider (`slider.ts`): the smallest drag that shows it, its answer worked by hand from
  * the law it breaks. Each is `it.fails` till its fix lands; then it passes here, and the `KNOWN` entries that name it
  * go. Those in a vary's solve found since are in `./diagnosed-varies.test.ts`.

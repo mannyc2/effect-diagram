@@ -23,9 +23,9 @@
  * renders run behind the pointer, nearest first, each on a fiber of its own that posts its result to the actor, and
  * the pointer pays for every change: a target read from a render glides from its guess at most a third of `admitPx` a
  * sample, and under hand tremor (`jitterPx`) by time instead (`admitMs`), never changing the match nor making the
- * first, so a press held still matches nothing. The feel's distances are screen px, divided by the camera's zoom
- * (`StartOptions.camera`), so a drag feels the same at every zoom. Previews are stamped with the sample they answer,
- * the epoch and the match's id.
+ * first, so a press held still matches nothing. The feel's distances are screen px, read once at the press at the
+ * camera's zoom (`StartOptions.camera`, fixed for the drag's life), so a drag feels the same at every zoom. Previews
+ * are stamped with the sample they answer, the epoch and the match's id.
  *
  * Imports `scene` and `morph`, and `motion` for the clock helpers' `Script.Unreachable` until M6 (specs/FINISH.md):
  * no `Part`, `Patch`, `Layout` or `Text` (PAT-19).

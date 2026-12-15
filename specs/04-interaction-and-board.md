@@ -56,7 +56,11 @@ export interface Spec<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectab
   readonly [SpecTypeId]: { readonly _S: Types.Invariant<S>; readonly _A: Types.Covariant<A> }
 }
 
-/** Screen-px feel constants (`Context.Reference`, converted with active `Camera.zoom` every frame), branded (T2). */
+/**
+ * Screen-px feel constants (`Context.Reference`), branded (T2). M2: read once at the press, in screen px at the press's
+ * `Camera.zoom`; a session's camera is fixed for the drag's life. M3's page tools (touch panning, a pinch) must end a
+ * drag or carry the camera into it.
+ */
 export interface FeelConfig {
   readonly admitPx: Units.ScreenPx      // 64 screen px (displacement-based, capped <= 1/3 fade per frame)
   readonly stickinessPx: Units.ScreenPx // 8 screen px
@@ -192,7 +196,7 @@ Do NOT put the 120 Hz drag kernel into `Effect.tx` or `TxPriorityQueue`. Use ONE
 
 | Event                                                     | Primitive (Effect 4.2.1)                                                                             | Invariant                                                                                                                                                                                   |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pointer move (120 Hz)                                     | `Queue.sliding(1)` carrying `PointerSample`                                                          | Latest move wins; `coalesced` points feed the least-squares velocity tracker                                                                                                                |
+| Pointer move (120 Hz)                                     | `Queue.sliding(1)` carrying `PointerSample`                                                          | Latest move wins; its `coalesced` points are matched in turn, then its own `at`, as the samples it merges would be (M2), and feed the least-squares velocity tracker                        |
 | Commands (`drop`, `cancel`, `rebase`, `switch`)           | `Queue.bounded(64)` polled **before** moves each turn                                                | Never dropped; `drop` processes latest move first, then commits                                                                                                                             |
 | Kernel step (`match`, `glide`, `adopt`, `chaining` stack) | Plain mutable `Memory` owned exclusively by actor fiber (`PAT-04`)                                   | Zero `mem !== memory` race guards, zero STM retries/allocs; outline hit-test + hysteresis region `(B_shown ∪ B_start) ⊕ stickiness` breaks nested-reflow 2-cycles; displacement admission ` |
 | Render job selection                                      | Static `Scene.index(candidates).kNearest(pointer, k)`                                                | Replaces `TxPriorityQueue`; candidates stay fixed per spec `epoch`                                                                                                                          |
@@ -209,7 +213,7 @@ Do NOT put the 120 Hz drag kernel into `Effect.tx` or `TxPriorityQueue`. Use ONE
   - Overlap $p \bowtie q$: token-wise prefix overlap.
   - **Rule:**
     1. **Abort** iff dragged part's id is deleted in $E(\text{model})$ OR $\varphi(E) \bowtie (\varphi(\Pi_{\text{shown}}) \cup \rho(\Pi_{\text{shown}}))$.
-    2. **Regenerate** iff $\varphi(E) \bowtie \sigma(\text{spec})$ (re-run spec at current pointer, keep session alive).
+    2. **Regenerate** iff $\varphi(E) \bowtie \sigma(\text{spec})$ (re-run spec at the drag's grab in $E$'s scene, as a chained state's spec is asked (M2), keep session alive).
     3. **Otherwise Rebase:** keep candidates $c$ whose $\varphi(\Pi_c) \cup \rho(\Pi_c)$ does not overlap $\varphi(E)$, mark kept renders `Stale`, re-render nearest-first, keep shown preview on screen until fresh render lands, animate reflow of unrelated marks over $\ge 150\text{ ms}$!
 - **The board's predicate as built (M2, `board/src/internal/board/conflict.ts`, tests in `effect-diagram/test/board/conflict.test.ts` and `rebase.test.ts`):** $\varphi(E)$ is read from the board's landed operations (positions, each as its operation found the document), walked from the model the drag's actions apply to, each collection member named by its key (`/nodes/1/label` while b stood second is `/nodes/@b/label`); a change of members, or a member known by another key since (a line whose ends moved), also writes `/coll/#` and the keys that came or went; a collection whose members are known only by their place (`#0`, `#1`) is written whole once its membership changes. A choice's patch is resolved against the same model. "Deleted" is the held part's key present in the drag's model and absent from the one the edit left (a collection replaced whole that keeps it is no delete). $\rho(\Pi)$ is the held part's subtree, plus its collection's membership for an `order` choice; `Patch` has no `test` operations, so there are none to read. $\sigma$ is every collection's membership plus the held part's subtree. The engine also ends a drag whose part's main mark has left the new scene, whatever `decide` answers.
 - **`Session.rebase` carries the decision (C2):** `rebase(nextState, nextScene, { decide })` answers `Rebased<A>` (`held`, `decision`, `epoch`). `decide` reads `Held<A>` (the shown action and every listed choice) and answers `Abort`, `Regenerate` or `Rebase { keep }` (indices into `choices`); the board's is `Conflict.decide`. One actor turn reads, decides and acts, so no move lands between them.

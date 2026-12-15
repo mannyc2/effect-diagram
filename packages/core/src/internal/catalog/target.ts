@@ -2,10 +2,11 @@
  * A diagram as a drag's target (contract C2, core's side): the one bridge from a type's catalog to the drag. A press on
  * a part drags the catalog's generated drags, the type's own over them (`Options.drag`), and a page's over the type's
  * (`DragTargetOptions.drag`); a choice applies as its patch, checked by the type's Schema, and draws as `drawTotal`
- * draws it from the scene the drag started on. Two choices in turn are one (`chain`), a line is grabbed by its ends,
- * and the held part goes by the key the drawing gives it once the choice's whole patch lands on the state it applies
- * to (`heldAfter`): a line keyed by its ends takes its new ends, a repeat's `#n` counted there. A type that moves by a
- * manner has a join for its `between`s (`Generated.join`) and plays a change of state as its own move (`move`).
+ * draws it from the scene the drag started on. Two choices in turn are one (`chain`), a line is grabbed by its ends
+ * (by its body past both ends' zones, where it has one: `hasBody`), and the held part goes by the key the drawing
+ * gives it once the choice's whole patch lands on the state it applies to (`heldAfter`): a line keyed by its ends
+ * takes its new ends, a repeat's `#n` counted there. A type that moves by a manner has a join for its `between`s
+ * (`Generated.join`) and plays a change of state as its own move (`move`).
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
@@ -85,10 +86,11 @@ export const chain = (before: Choice, after: Choice): Choice => ({
 })
 
 /**
- * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by its nearer end, a part
- * that has no ends in the model by its body), the catalog's drags generated for that grab and judged under the layout
- * layer the target draws with (`layer`), the type's own over them, and the page's over the type's, both told the
- * press. A key that names no part reaches nothing.
+ * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by the end whose zone the
+ * press is in, else by its body where it has one, else by its nearer end; a part that has no ends in the model by its
+ * body), the catalog's drags generated for that grab and judged under the layout layer the target draws with
+ * (`layer`), the type's own over them, and the page's over the type's, both told the press. A key that names no part
+ * reaches nothing.
  */
 const specAtWith = <M, E>(
   self: Diagram<M, E>,
@@ -107,7 +109,13 @@ const specAtWith = <M, E>(
     onSome: (part) => {
       const press: Drag.Press = {
         at,
-        grab: Drag.grabOf(scene, key, at, Catalog.endsIn(self.catalog, part, model))
+        grab: Drag.grabOf(
+          scene,
+          key,
+          at,
+          Catalog.endsIn(self.catalog, part, model),
+          Catalog.bodyIn(self.catalog, part, model)
+        )
       }
       const generated = Catalog.generate(
         self.catalog,
@@ -140,6 +148,7 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
     labelOf: (choice) => choice.label,
     chain,
     hasEnds: (part, state) => Option.exists(Part.fromKey(part), (ref) => Catalog.endsIn(self.catalog, ref, state)),
+    hasBody: (part, state) => Option.exists(Part.fromKey(part), (ref) => Catalog.bodyIn(self.catalog, ref, state)),
     heldAfter: (part, choice, _grab, state) => Catalog.heldAfter(self.catalog, part, choice, state),
     move: moveOf(self, draw)
   }
@@ -202,8 +211,12 @@ const movesWith = <M, E>(
   options?: { readonly drag?: Override<M> | undefined }
 ): ReadonlyArray<Choice> => {
   const target = dragTargetWith(self, { drag: options?.drag })
+  const key = Part.key(part)
+  // A line with a body is grabbed by it too, pressed at its middle (D7); `Drag.actionsOf` presses a line at its ends.
+  const middle = Catalog.bodyIn(self.catalog, part, model) ? Drag.grabPoint(scene, key, Catalog.CENTER) : undefined
+  const body = middle === undefined ? [] : Drag.reach(target.specAt(model, scene, key, middle), target)
   return Array.filter(
-    Drag.actionsOf(target, model, scene, Part.key(part)),
+    Array.dedupeWith([...Drag.actionsOf(target, model, scene, key), ...body], (a, b) => a.key === b.key),
     (choice) => choice.patch.length > 0 && Option.isSome(target.apply(model, choice))
   )
 }
@@ -211,8 +224,9 @@ const movesWith = <M, E>(
 /**
  * Every choice a part's drags reach wherever a board grabs it that edits something (not `stay`) and that the model
  * takes (`Patch.apply` accepts its patch: a drag never shows a state its target refuses, so neither do the keys): a
- * line at each end, any other part at its middle; each key once, in the keyboard's order, a value nudged a step each
- * way. What an agent and the keyboard are offered. Plain.
+ * line at each end, then at its middle where it has a body a press moves (a sequence's message, D7), any other part
+ * at its middle; each key once, in the keyboard's order, a value nudged a step each way. What an agent and the
+ * keyboard are offered. Plain.
  */
 export const moves: {
   <M>(

@@ -2,9 +2,10 @@
  * The live board's input, one at a time: a press holds a part, a move past the slop starts its drag (`Drag.start` on
  * the board's target, the session in the scope `Live.drag` holds), each move goes to the session and each preview it
  * makes to the state's `interaction`; a release drops it, landing the choice's patch as one change, and a cancel or
- * Escape lands nothing. With nothing held, the keys walk the parts that move and Space or Enter picks one up; held,
- * the arrows move it (`Session.towards`). A change that lands under a drag in hand rebases it, in turn with the inputs.
- * A wheel, a pinch and the keys `+ = - 0` move the board's camera as they move the stage's (`../stage/camera.ts`).
+ * Escape lands nothing. With nothing held, the keys walk the parts that move and Space or Enter picks one up (with
+ * Shift, a line by its end `from`); held, the arrows move it (`Session.towards`). A change that lands under a drag in
+ * hand rebases it, in turn with the inputs. A wheel, a pinch and the keys `+ = - 0` move the board's camera as they
+ * move the stage's (`../stage/camera.ts`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -224,11 +225,29 @@ const walkParts = <M, E>(live: Live<M, E>, s: State<M>, keyName: Key["key"], shi
   return next !== undefined && next !== selected ? set(live, { selection: [next] }) : Effect.void
 }
 
-/** Space or Enter with nothing held: the selected part picked up at its middle, its drag started at once. */
-const pickUp = <M, E>(live: Live<M, E>, s: State<M>) =>
+/**
+ * Where the keys press a part: at its middle, as a pointer takes a message's body there; with Shift, a line at its end
+ * `from`, as a press within that end's zone takes it (D7). A part with no ends, at its middle either way.
+ */
+const keyedAt = <S>(
+  target: Pick<Drag.Target<S, unknown>, "hasEnds">,
+  state: S,
+  scene: Scene.Scene,
+  part: string,
+  shift: boolean
+): Scene.Point | undefined =>
+  shift && target.hasEnds?.(part, state) === true
+    ? Drag.grabPoint(scene, part, { _tag: "End", end: "from" })
+    : middle(scene, part)
+
+/**
+ * Space or Enter with nothing held: the selected part picked up where the keys press it (`keyedAt`: Shift takes a
+ * line by its end `from`), its drag started at once.
+ */
+const pickUp = <M, E>(live: Live<M, E>, s: State<M>, shift: boolean) =>
   Effect.gen(function*() {
     const part = s.selection[0]
-    const at = part === undefined ? undefined : middle(s.scene, part)
+    const at = part === undefined ? undefined : keyedAt(live.target, s.model, s.scene, part, shift)
     const found = part === undefined || at === undefined ? undefined : pressed(live, s, part, at)
     if (part === undefined || at === undefined || found === undefined) return
     const camera = live.dragCamera(s.camera, s.scene)
@@ -278,7 +297,9 @@ const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
   const h = live.held
   if (isZoomKey(input.key)) return look(live, s, { _tag: "Key", key: input.key })
   if (input.key === "Escape") return h === undefined ? set(live, { selection: [] }) : end(live, h, "cancel")
-  if (input.key === "Space" || input.key === "Enter") return h === undefined ? pickUp(live, s) : end(live, h, "drop")
+  if (input.key === "Space" || input.key === "Enter") {
+    return h === undefined ? pickUp(live, s, input.shift === true) : end(live, h, "drop")
+  }
   // Home, End and Tab do nothing while a part is held.
   return h === undefined ? walkParts(live, s, input.key, input.shift === true) : nudge(h, input)
 }

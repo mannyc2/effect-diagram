@@ -86,7 +86,13 @@ export const press = <S, A, R, E>(
 ): Effect.Effect<Option.Option<Pressed<S, A, R, E>>, never, R> =>
   Effect.gen(function*() {
     const at = atGrip(boxOf(base.scene, mark), grip)
-    const grab = base.driver.grabOf(base.scene, part, at, base.target.hasEnds?.(part, base.state) ?? false)
+    const grab = base.driver.grabOf(
+      base.scene,
+      part,
+      at,
+      base.target.hasEnds?.(part, base.state) ?? false,
+      base.target.hasBody?.(part, base.state) ?? false
+    )
     const spec = base.target.specAt(base.state, base.scene, part, at)
     const actions = base.driver.reach(spec, base.target)
     if (actions.length === 0) return Option.none()

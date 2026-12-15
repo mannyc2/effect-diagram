@@ -36,9 +36,9 @@
  *   renders differ more than the stops a px apart allow for that: the step between them fades in, as glides asks, and
  *   `follow` reads the fade's first frame. The laws', m2-feel-laws'.
  * - SEEN_BY_BOX (law 4, `follow`; the docs face's SEEN_BY_BOX): a blend whose members' outlines move faster than their
- *   boxes, as the docs face's mouth does between moods. The engine reads the members' moves off their boxes alone
- *   (view.ts `leverageOf`), so a landing their outlines explain fades in, and `follow` reads the fade's first frame.
- *   m2-drag's.
+ *   boxes, as the docs face's mouth does between moods. The engine read the members' moves off their boxes alone
+ *   (view.ts `leverageOf`), so a landing their outlines explain faded in, and `follow` read the fade's first frame.
+ *   Fixed by m2-drag: the members are read as glides reads the listed renders, by their outlines' points too.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -756,19 +756,19 @@ describe("SEEN_BY_BOX: a landing that a blend's members explain by their outline
 
   /**
    * The two stops' anchors are where they draw the knob, 100 and 110, 10 px apart. Between them the knob's box moves
-   * 10 px, 1 px a px, and the wave's not at all: the most a mark's box moves a px, which is all view.ts `leverageOf`
-   * reads off the stops drawn (seen.ts `seenMove`), is 1. The wave's bumps move 30 px, 3 px a px, which `blend`'s
-   * glides reads too (feel/rate.ts: any point of an outline two listed renders draw alike). Pressed on the knob at 100,
-   * it goes out to 110 and back four times, each step landed and shown at once (the knob's box 10 px, within
+   * 10 px, 1 px a px, and the wave's not at all: the most a mark's box moves a px is 1. The wave's bumps move 30 px,
+   * 3 px a px, which `blend`'s glides reads too (feel/rate.ts: any point of an outline two listed renders draw alike),
+   * and view.ts `leverageOf` reads off the stops drawn as glides does (seen.ts `rendersMove`). Pressed on the knob at
+   * 100, it goes out to 110 and back four times, each step landed and shown at once (the knob's box 10 px, within
    * 2 × 1 × 10 + 0.5). The 80 px paid fade 110 in whole (a blend's new state fades in over 64 px paid, glide.ts). Then
    * 5 px on to 105, where the two weigh alike: the join's render there draws the knob 5 px on and the wave flat, its
    * box's edges 15 px in. That is past the 2 × 1 × 5 + 0.5 = 10.5 px that boxes explain, and within the
-   * 2 × 3 × 5 + 0.5 = 30.5 that the outline's points do. The engine fades it in, and the settled preview is the fade's
-   * first frame, 100's: the knob 5 px from the pointer and the wave 30 px tall, [100, 30]. Read as the laws read the
-   * stops, it is shown at once: [105, 0].
+   * 2 × 3 × 5 + 0.5 = 30.5 that the outline's points do: it is shown at once, [105, 0]. Read by the stops' boxes
+   * alone, the engine faded it in, and the settled preview was the fade's first frame, 100's: the knob 5 px from the
+   * pointer and the wave 30 px tall, [100, 30].
    */
   it.effect(
-    "the step from 100 to 105, which the stops' outlines explain and their boxes do not, is shown at once: the knob at 105 and the wave flat (view.ts leverageOf, seen.ts seenMove; m2-drag, M2)",
+    "the step from 100 to 105, which the stops' outlines explain and their boxes do not, is shown at once: the knob at 105 and the wave flat (view.ts leverageOf, seen.ts rendersMove; m2-drag, M2)",
     () =>
       Effect.gen(function*() {
         const s = yield* Drag.start(wave, { ...pressAt(100), scene: waveAt(100) })

@@ -40,11 +40,12 @@
  * - LANE_ZONE (no law sees it): a drop zone over a part drawn as a label on a body, as a Kanban column's heading on
  *   its lane. The zone is read off the part's main mark, the heading, so a card let go over the lane below it misses
  *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found
- *   making the catalog's `into` a drop zone (`../catalog/zones.test.ts`, which keeps a state for every container).
- *   m2-drag's.
+ *   making the catalog's `into` a drop zone (`../catalog/zones.test.ts`). Fixed: a zone is the box round every mark
+ *   that draws its part or shows it (`./zones.test.ts` holds a Cynefin domain's).
  * - NESTED_HOLDS (no law sees it): two drop zones, one inside the other, as a sequence's block inside a block. Inside
  *   both, each zone's gap is 0, so the one shown keeps winning within the stickiness, and the outer, shown first on the
- *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. m2-drag's.
+ *   way in, keeps the pointer from the inner. Found as LANE_ZONE was. Fixed: of two zones that hold the pointer, the
+ *   smaller takes it; a zone shown holds the pointer over its box, but not over a smaller zone inside it.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Color from "effect-diagram/Color"
@@ -629,25 +630,26 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
   } as KanbanModel
   /**
    * Drawn at width 640, Done's lane runs from (436, 28) to (636, 160), its heading from (452, 39.3) to (480, 56.1).
-   * Share link is pressed at (77, 94), inside its words (its main mark), so the pointer is the held point. Its drag:
-   * the start, guessed there, and a zone over Done, in the start's drawing, that moves the card into Done; the nearer
-   * wins. Carried to (536, 94) in six steps of 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, so the start
-   * shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there lands it. The
-   * zone is read off the column's main mark (press.ts and land.ts: `boxOf(mainMark(scene, zone))`), and a Kanban
-   * column's main mark is its heading, the mark named as the part; its lane, `columns/done/lane`, is not, so the zone
-   * holds the pointer over "Done" alone, and the card is put back. Naming the lane as the column would move each column
+   * Share link is pressed at (77, 94), inside its words (its main mark), so the pointer is the held point. Its drag, as
+   * the catalog builds one: the start, guessed there, and a zone over Done, in the start's drawing, that moves the card
+   * into Done, the nearer winning; and the start again past 48 px of both (`whenFar`, back inside 40). The move draws
+   * the card at (485, 94), and a zone takes the pointer there too, by its distance. Carried to (536, 94) in six steps of
+   * 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, the nearer state 76.5, 153, 178.5 and 102 px off, so
+   * the start shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there
+   * lands it. The zone is every mark the column draws, its lane (`columns/done/lane`) with its heading, the mark named
+   * as the part and so its main mark. Read off the main mark alone, it held the pointer over "Done" alone: at 536 the
+   * move is 51 px off, past 48, and the card was put back. Naming the lane as the column instead would move each column
    * ahead of every card in the keys' walk, which reads the parts in the order their main marks are drawn, lanes first.
    */
-  it.effect.fails(
-    "a zone over Done takes the card let go anywhere over Done's lane, not over its heading alone (press.ts, land.ts; m2-drag, M2)",
+  it.effect(
+    "a zone over Done takes the card let go anywhere over Done's lane, not over its heading alone (press.ts, land.ts; m2-diagnose, M2)",
     () =>
       Effect.gen(function*() {
         const { scene } = yield* Diagram.drawTotal(Kanban, release, { width: 640 })
         const into = moveOf(Kanban, release, scene, ["cards", "share"], "into:column:columns/done")
-        const spec = Drag.closest([
-          Drag.fixed<KanbanModel, Diagram.Choice>(STAY, { guess: { x: 77, y: 94 } }),
-          Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", into, { in: "start" })
-        ])
+        const stay = Drag.fixed<KanbanModel, Diagram.Choice>(STAY, { guess: { x: 77, y: 94 } })
+        const zone = Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", into, { in: "start" })
+        const spec = Drag.whenFar(Drag.closest([stay, zone]), stay, { gapIn: 40, gapOut: 48 })
         const path = stepsTo({ x: 77, y: 94 }, { x: 536, y: 94 }, 6)
         expect(yield* shownAlong(Diagram.dragTarget(Kanban), release, scene, "cards/share", spec, path)).toEqual([
           ["", "", "", "", into.key, into.key],
@@ -676,13 +678,13 @@ describe("NESTED_HOLDS: of two drop zones that hold the pointer, one inside the 
    * arrow's middle, (113.95, 121), above both. Its drag: the start, guessed there, and a zone over each frame, in the
    * start's drawing, that moves it into that block. Carried to (200, 300) in six steps of (14.34, 29.83): the first
    * three are inside outer's frame alone (y under 220), so outer's zone shows; the last three are inside inner's too,
-   * the smaller, which `pick` takes where the two tie ("ties to the smaller zone"), and a drop there lands Hello in
-   * inner. But a zone's gap is 0 anywhere inside it, so outer's, shown, is within the stickiness of inner's (0 of 8
-   * px), and `pick` keeps it (match.ts: `w.gap - gap < stickiness`): the drag shows outer to the end and the drop lands
-   * Hello in outer. A zone inside the one shown that holds the pointer is nearer by every measure but the gap.
+   * the smaller, which takes the pointer from outer, shown, and a drop there lands Hello in inner. Each zone is its
+   * frame with its words. A zone's gap is 0 anywhere inside it, so outer's, shown, was within the stickiness of inner's
+   * (0 of 8 px), and `pick` kept it (match.ts: `w.gap - gap < stickiness`): the drag showed outer to the end and the
+   * drop landed Hello in outer.
    */
-  it.effect.fails(
-    "carried through outer's frame into inner's, the drag shows inner and lands there (match.ts pick; m2-drag, M2)",
+  it.effect(
+    "carried through outer's frame into inner's, the drag shows inner and lands there (match.ts pick; m2-diagnose, M2)",
     () =>
       Effect.gen(function*() {
         const target = Diagram.dragTarget(Sequence)

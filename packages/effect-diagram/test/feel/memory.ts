@@ -419,7 +419,8 @@ const float = (m: Mem, scene: Scene.Scene): Scene.Scene => {
 export const compose = (m: Mem): Scene.Scene => {
   if (m.ended === "cancelled") return m.startScene
   m.drawn = drawnOf(m)
-  let scene = m.kind === "chain" ? float(m, m.drawn) : m.drawn
+  const floats = m.kind === "chain" || (m.kind === "vary" && m.kernel.floatsVary)
+  let scene = floats ? float(m, m.drawn) : m.drawn
   if (m.reflowFrom !== undefined) {
     const t = m.kernel.rebaseJumps ? 1 : clamp((m.t - m.reflowFrom.t0) / 150, 0, 1)
     scene = reflow(m.reflowFrom.from, scene, m.part, t)

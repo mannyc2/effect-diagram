@@ -10,8 +10,9 @@
  * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md's
  * table) and its `matched` seam's, each rejected by the laws aimed at it, which the real kernel passes; a solver
  * planted through `VarySolver` that moves a vary's first number alone, which the arm shows and the slider, with one
- * number, cannot; and one that answers a vary's numbers in a new array (FRESH_NUMBERS), on which `order` fails rather
- * than hangs. Seed 1, as the gate runs (T1).
+ * number, cannot; one that answers a vary's numbers in a new array (FRESH_NUMBERS), on which `order` fails rather than
+ * hangs; and `follow` on m2-diagnose's PAST_REACH slider, pressed at 250, at rest past the track's end. Seed 1, as the
+ * gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -26,7 +27,7 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { levenbergMarquardt } from "../../../drag/src/internal/drag/services.ts"
-import { continuous, slider, stops } from "../drag/slider.ts"
+import { continuous, sceneAt, slider, stops } from "../drag/slider.ts"
 import { arm, armCases } from "../feel/arm.ts"
 import { blended, cases, swingCases, swinging, unguessed } from "../feel/stops.ts"
 
@@ -82,7 +83,18 @@ interface Known {
   readonly bug: string
 }
 
-const KNOWN: ReadonlyArray<Known> = []
+/**
+ * PAST_REACH (m2-diagnose's, `../drag/diagnosed.test.ts`): past a vary's reach the preview draws the held part under
+ * the pointer, where drag-semantics §7 puts it at the nearest point the constraints allow, as the state shown's render
+ * draws it. `follow` rests at each end of its walk, 40 screen px past the anchors, and reads it there.
+ */
+const PAST_REACH = "pressed 2.18 px left of the knob's centre at 50 (case 0), at zoom 0.5 the pointer finds the " +
+  "values 42 and 58 (the vary nudged a step each way) at 19.91 and 27.91 px on the screen, and follow's walk rests " +
+  "40 px past the first, at -20.09 (-40.18 in the scene): the solve stops at the track's start, value 0, whose " +
+  "render centres the knob at 0, and the preview draws the knob under the pointer, centred at -38.00, 19.00 screen " +
+  "px off (view.ts placedOf; m2-drag's round 6 item 2, M2)"
+
+const KNOWN: ReadonlyArray<Known> = [{ law: "follow", on: ["continuous"], bug: PAST_REACH }]
 
 const SOLVERS: ReadonlyArray<readonly [string, Layer.Layer<Drag.VarySolver>]> = [
   ["Levenberg-Marquardt", Drag.layerLevenbergMarquardt],
@@ -292,4 +304,26 @@ describe("a solver that answers a vary's numbers in a new array each time (m2-di
       }).pipe(Effect.provide(copied)),
     30_000
   )
+})
+
+describe("follow on m2-diagnose's PAST_REACH slider", () => {
+  const pressed = [{ state: { value: 250 }, scene: sceneAt(250) }]
+  /**
+   * The slider's continuous drag pressed at 250, 2.18 px left of the knob's centre (the suite's grip for case 0): at
+   * zoom 0.5 the pointer finds the values 242 and 258 at 119.91 and 127.91 px on the screen, and `follow`'s walk rests
+   * 40 px past the last, at 167.91 (335.82 in the scene). The solve stops at the track's end, value 300, whose render
+   * centres the knob at 300; the preview draws the knob under the pointer less the grip's offset, centred at 338.00:
+   * 38 scene px, 19.00 screen px off. Once the engine draws it at 300 (m2-drag's round 6 item 2), `follow` holds here.
+   */
+  it.effect("at rest past the track's end, the knob drawn 19.00 px off the value shown's render (PAST_REACH)", () =>
+    Effect.map(
+      DragTesting.feel(slider({ spec: (state) => continuous(state) }), pressed, { laws: ["follow"] }),
+      ([result]) => {
+        expect(result?.message).toBe(
+          "follow fails on case 0, part knob, zoom 0.5, seed 1: at rest past the anchors, mark knob is 19.00 px from " +
+            "where the state shown draws it"
+        )
+        expect(result?.counterexample).toMatchObject({ found: { pointer: { x: expect.closeTo(167.91, 2) } } })
+      }
+    ))
 })

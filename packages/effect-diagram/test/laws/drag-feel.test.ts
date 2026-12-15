@@ -165,6 +165,8 @@ interface Known {
 // checks a line pressed off its end, which it passed as never under the pointer, and found `REGENERATED_END`: a
 // regenerating rebase asked for its spec at the pointer, not at the grab, as m2-diagnose found on the docs' body
 // (REGRABBED). Since the engine asks at the drag's grab in the edit's scene (28590835), `rebase` holds there.
+// m2-feel-laws' `follow` rests at each end of its walk past the anchors, where a preview stands for the state it
+// shows, and found `PAST_REACH` on the free layout, m2-diagnose's (`../drag/diagnosed.test.ts`).
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
@@ -176,7 +178,19 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
+const PAST_REACH = "past a vary's reach the engine draws the held part under the pointer, not where the state " +
+  "shown puts it (view.ts placedOf; m2-drag's round 6 item 2, M2): the free layout's pin keeps a node's box in the " +
+  "engine's frame, its centre half its size in from the frame's top and left, and follow's walk rests 40 px past " +
+  "n0's anchors, at (70.52, 36.26): the pin stops at the frame's top, and the preview draws n0 28.28 px above its " +
+  "render. Behind it, the engine's too (m2-drag's): at rest there each solve, corrected by the last landed render, " +
+  "whose pin is rounded to 0.1 px, answers new numbers (the pin's x 71.287, 71.271, 71.255, 71.239, then 71.324, " +
+  "and so on), so a render is asked and lands at every sample at rest, against drag-semantics §7; with the engine " +
+  "drawing a vary's part where its render does (a probe), follow finds the preview still fading at rest by the " +
+  "frame's left edge, edges/n0->n2 4.12 px off its render, which the router moves so as the pin's y goes from 56.2 " +
+  "to 56.1 (ROUTE_JUMPS)"
+
 const KNOWN: ReadonlyArray<Known> = [
+  { law: "follow", on: ["a free layout"], bug: PAST_REACH },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]

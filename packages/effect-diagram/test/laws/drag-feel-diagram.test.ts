@@ -119,7 +119,14 @@ const SIDE_FLIPS =
   "m2-feel-laws' round draws each state shown, reads it as the state jumping (packages/layout's routing, as " +
   "ROUTE_JUMPS; the layout's, moved to M5)"
 
+const PAST_REACH = "past a vary's reach the engine draws the held part under the pointer, not where the state " +
+  "shown puts it: the free chart's pin keeps a node's box in the engine's frame, and at zoom 0.5 follow's walk rests " +
+  "40 screen px past node a's anchors, where the pin stops and the preview draws a 28.28 px from its render " +
+  "(m2-diagnose's PAST_REACH, `../drag/diagnosed.test.ts`; view.ts placedOf, m2-drag's round 6 item 2, M2). With " +
+  "the engine drawing a vary's part where its render does (a probe), follow holds here"
+
 const KNOWN_FREE: ReadonlyArray<Known> = [
+  { law: "follow", on: "nodes", bug: PAST_REACH },
   { law: "blend", on: "nodes", bug: SIDE_FLIPS }
 ]
 

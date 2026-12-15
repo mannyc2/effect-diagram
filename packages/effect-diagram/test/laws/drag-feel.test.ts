@@ -140,7 +140,9 @@ interface Known {
 // from 290 px wide past 470 as the other nodes moved right). With pinning one node moving no other (m2-interaction's
 // third round), both hold, and so does `rebase`, which met it too; its `blend` is still the router's (`ROUTE_JUMPS`).
 // m2-feel-laws' `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`:
-// the engine's, closest's pick held through whenFar's far, cut down to the slider in `../drag/diagnosed.test.ts`.
+// the engine's, a pick held where two nodes' states tie, cut down to the slider in `../drag/diagnosed.test.ts`. Since
+// m2-drag's sixth round two states drawn at one place are the first listed's from the pointer's next move, whatever
+// was shown: `order` holds there.
 // m2-drag's third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`, a palette token swapped at a fade's
 // half: morph's, fixed (a paint mix reads tokens through each palette). Its fourth keeps a match from changing back
 // within the stickiness past where it changed, whichever combinator would change it: `CHATTER` is gone. Its colour
@@ -172,19 +174,11 @@ const PAINT_SNAPS = "a landing's fade draws a fill or a stroke one side has and 
   "colour in a frame at rest (880.95, 573.08 and 556.70 px; morph blend.ts paintOf's `colour`: `tokenMix` answers " +
   "none where a value is absent, and the heaviest state's value stands; m2-diagnose's, M2)"
 
-const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
-  "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +
-  "nodes/n4 alike (it swaps their rows), renders landing as asked tie the two and pick the first, n3; held, the " +
-  "guesses (each node's centre on the press's scene, n4's 41.5 px off and n3's 82.7) pick n4 while whenFar is far, " +
-  "and either pick is held through the tour (match.ts evalWhenFar over evalClosest's winners; " +
-  "drag/diagnosed.test.ts SNAP_TIMING; not JOIN_FADES: with the kernel's fadeIn off it fails alike; m2-drag, M2)"
-
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "still", on: ["Gantt", "GitGraph", "Pie"], bug: PAINT_SNAPS },
   { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
-  { law: "small", on: ["QuadrantChart"], bug: HALO },
-  { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
+  { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]
 
 /** `law` on `target`: where it reaches the target it holds, having checked something; elsewhere it checked nothing. */

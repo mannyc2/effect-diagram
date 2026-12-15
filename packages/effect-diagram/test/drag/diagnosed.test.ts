@@ -12,7 +12,8 @@
  * - TEXT_SNAPS (law 2, `still`): a label whose words change between two states, as a card's meta does on a Kanban
  *   whose cards are keyed by place. Fixed in morph: `Morph.between` crossfades the two in the box they mix to.
  * - SNAP_TIMING (law 6, `order`): `whenFar` over a `closest` whose two stops are drawn at one point, the renders
- *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. m2-drag's.
+ *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. Fixed: two
+ *   states drawn at one place are the first listed's from the pointer's next move, whatever was shown.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -152,7 +153,7 @@ describe("TEXT_SNAPS: a landing's fade mixes a label whose words change", () => 
   )
 })
 
-describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the start is shown", () => {
+describe("SNAP_TIMING: two stops drawn at one point settle alike however their renders land", () => {
   /** Where 250 is guessed and where its render draws its knob; 150 is guessed and drawn at 150. */
   interface Stop250 {
     readonly guess: number
@@ -218,20 +219,21 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
    *
    * - As asked, both renders have landed and been adopted by the first sample (adopting them changes nothing shown),
    *   so 250 and 150 are both at 150 from then on. At 110 they tie at 40, and `pick` gives a tie to the first: 250.
-   * - Held, 250 is still at its guess, 140 px off at 110: closest shows 150. At 150 both renders land, and 250 and 150
-   *   tie at every point from then on: the one shown, 150, holds.
+   * - Held, 250 is still at its guess, 140 px off at 110: closest shows 150. At 150 both renders land, and 250's
+   *   target glides from its guess at the pointer's pace, 10 px a sample of the tour: adopting it would change what is
+   *   shown, a tie going to the first.
    *
    * The tour goes 80 px down from 150. At y 100 the stops are 50 px off, past gapOut: whenFar goes far and shows the
-   * start. Back at y 90 they are 40 px off, inside gapIn: whenFar shows closest's pick again. closest holds the one
-   * shown (`Drag.closest`; the kernel's `hysteresis`: the match holds what it shows), and while far that is the start,
-   * 107.70 px off at y 90. So closest picks afresh: 250 and 150 tie at every point of the tour, and the first, 250,
-   * wins. Both arrivals settle on value=250, as law 6 asks.
+   * start whatever closest picks, so adopting 250's target changes nothing shown, and it is adopted (glide.ts
+   * `adoptPending`). From y 110 on, 250 and 150 tie at every point, and a move gives the tie to the first, 250, though
+   * 150 was shown. Back at y 90 they are 40 px off, inside gapIn: whenFar shows closest's pick again, 250. Both
+   * arrivals settle on value=250, as law 6 asks.
    *
-   * Held, the drag settles on value=150. `pick` reads `winners`, which `evalClosest` commits on every match, under
-   * whenFar's far as well, where the start is shown and closest's pick is not. That holds 150 through the tour.
+   * Held, the drag settled on value=150: the one shown held the tie, and `pick` read `winners`, which `evalClosest`
+   * commits on every match, under whenFar's far as well, so 150 held through the tour.
    */
-  it.effect.fails(
-    "closest holds the pick render timing made through whenFar's far, where the start is shown: with 250 and 150 drawn alike at 150, held renders settle on 150 after a tour past gapOut, renders landing as asked on 250 (match.ts evalWhenFar over evalClosest's winners; m2-drag, M2)",
+  it.effect(
+    "with 250 and 150 drawn alike at 150, a tour past gapOut and back settles on the first listed, 250, renders landing as asked or held till the stop",
     () =>
       Effect.gen(function*() {
         const drawnAt150 = { guess: 250, drawn: 150 }

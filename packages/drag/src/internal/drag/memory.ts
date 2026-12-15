@@ -403,10 +403,19 @@ export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | un
 }
 
 /**
- * Where a press fell on a part: a line's end, when the part has ends (`ends`) and is drawn as an open line with
- * endpoints; else its box (a closed outline, such as a Sankey band, holds the shape for a value drag).
+ * A line's end zone, CSS px from the end: half the board's least target (24 px across, WCAG 2.5.8), the plate the
+ * board reads a press beside a line within. Read in the scene's px at its fit, the camera's zoom aside, so the engine
+ * and the catalog, which knows no camera, read a press alike (D7).
  */
-export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true): Grab => {
+const END_ZONE = 12
+
+/**
+ * Where a press fell on a part: a line's end, when the part has ends (`ends`) and is drawn as an open line with
+ * endpoints: the nearer, where the press is within its zone (`END_ZONE`) or the line has no body a press moves
+ * (`body`, a sequence's message has: its place among the steps); else its box (a line pressed past both ends' zones,
+ * a part with no ends, a closed outline, such as a Sankey band, which holds the shape for a value drag).
+ */
+export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true, body = false): Grab => {
   const finite = isFinitePoint(at)
   const m = mainMark(scene, part)
   if (
@@ -414,9 +423,11 @@ export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true)
   ) {
     if (!finite) return { _tag: "End", end: "from" }
     const p = pointsOf(m.outline)
-    const from = applyMatrix({ x: p[0] ?? 0, y: p[1] ?? 0 }, m.transform)
-    const to = applyMatrix({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }, m.transform)
-    return { _tag: "End", end: hyp(at, from) <= hyp(at, to) ? "from" : "to" }
+    const from = hyp(at, applyMatrix({ x: p[0] ?? 0, y: p[1] ?? 0 }, m.transform))
+    const to = hyp(at, applyMatrix({ x: p[p.length - 2] ?? 0, y: p[p.length - 1] ?? 0 }, m.transform))
+    if (!body || Math.min(from, to) <= END_ZONE / (scene.fit.scale || 1)) {
+      return { _tag: "End", end: from <= to ? "from" : "to" }
+    }
   }
   const b = boxOf(m) ?? { x: finite ? at.x : 0, y: finite ? at.y : 0, width: 0, height: 0 }
   const rel = (d: number, size: number) =>

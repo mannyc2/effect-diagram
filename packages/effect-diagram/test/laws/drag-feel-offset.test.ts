@@ -1,10 +1,11 @@
 /**
- * Where the feel laws find a state when the press holds the grab off the pointer (drag-semantics §7): a line pressed
- * along it holds its nearer end the press's offset from the pointer, and the engine reads the grabbed point there, the
- * pointer less that offset, as `Drag.targetOf` answers. A listed state's anchor is where the pointer finds it, its
- * grabbed point and the offset, and a preview's grabbed point is read where the pointer holds it. On a wire drawn as
- * m2-drag's slider draws its knob (`../drag/slider.ts`), on the real engine, seed 1, as the gate runs (T1): the suite
- * presses the wire at 0.28 of its box (its grip for case 0's first part), 5.65 px right of its from-end.
+ * Where the feel laws find a state when the press holds the grab off the pointer (drag-semantics §7): a line grabbed by
+ * its nearer end (it has no body a press moves, `hasBody`), pressed along it, holds that end the press's offset from
+ * the pointer, and the engine reads the grabbed point there, the pointer less that offset, as `Drag.targetOf` answers.
+ * A listed state's anchor is where the pointer finds it, its grabbed point and the offset, and a preview's grabbed
+ * point is read where the pointer holds it. On a wire drawn as m2-drag's slider draws its knob (`../drag/slider.ts`),
+ * on the real engine, seed 1, as the gate runs (T1): the suite presses the wire at 0.28 of its box (its grip for case
+ * 0's first part), 5.65 px right of its from-end.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"

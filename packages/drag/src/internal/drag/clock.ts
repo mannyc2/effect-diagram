@@ -88,14 +88,17 @@ export const solve = <M, A>(
     )
   })
 
-/** The grab of a press at `at`: a line's end where the target grabs the part by its ends, else a point in its box. */
+/**
+ * The grab of a press at `at`: a line's end where the target grabs the part by its ends (its body past both ends' zones
+ * where it has one, `hasBody`), else a point in its box.
+ */
 const grabAt = <S, A, R, E>(
   target: Target<S, A, R, E>,
   state: S,
   scene: Scene.Scene,
   part: string,
   at: Point
-): Grab => grabOf(scene, part, at, target.hasEnds?.(part, state) ?? false)
+): Grab => grabOf(scene, part, at, target.hasEnds?.(part, state) ?? false, target.hasBody?.(part, state) ?? false)
 
 /**
  * `Drag.targetOf`: the state an action makes, drawn from the scene the drag starts on, and the press read in it: the

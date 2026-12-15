@@ -34,14 +34,17 @@ export interface Pressed<S, A, R, E> {
   readonly scene: Scene.Scene
   readonly caseIndex: number
   readonly part: string
-  /** Where the press grabbed the part, by the engine's rule: a line by its nearer end, where the target has ends. */
+  /**
+   * Where the press grabbed the part, by the engine's rule: a line by its nearer end, where the target has ends, but by
+   * its body where it has one (`hasBody`) and the press is past both ends' zones.
+   */
   readonly grab: Drag.Grab
   /** The press, in the scene's space. */
   readonly press: Point
   /**
    * The press's offset from the grabbed point, in the scene's space (none where the pressed scene draws no grab): a
-   * line pressed along it holds its nearer end that far from the pointer, and the engine reads the grabbed point there,
-   * the pointer less the offset, as `Drag.targetOf` answers (drag-semantics §7).
+   * line grabbed by an end, pressed along it, holds that end that far from the pointer, and the engine reads the
+   * grabbed point there, the pointer less the offset, as `Drag.targetOf` answers (drag-semantics §7).
    */
   readonly offset: Point
   readonly spec: Drag.Spec<S, A>
@@ -98,7 +101,13 @@ export const press = <S, A, R, E>(
 ): Effect.Effect<Option.Option<Pressed<S, A, R, E>>, never, R> =>
   Effect.gen(function*() {
     const at = atGrip(boxOf(base.scene, mark), grip)
-    const grab = base.driver.grabOf(base.scene, part, at, base.target.hasEnds?.(part, base.state) ?? false)
+    const grab = base.driver.grabOf(
+      base.scene,
+      part,
+      at,
+      base.target.hasEnds?.(part, base.state) ?? false,
+      base.target.hasBody?.(part, base.state) ?? false
+    )
     const offset = Option.match(gripIn(base.driver, base.scene, part, grab), {
       onNone: () => ({ x: 0, y: 0 }),
       onSome: (g) => ({ x: at.x - g.x, y: at.y - g.y })

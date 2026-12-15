@@ -75,7 +75,7 @@ export const BoardViewProps = /*#__PURE__*/ Schema.Struct({
 /**
  * The board's view's Model: the pointer's samples counted, so the board reads them in order whatever adapter it was
  * given; the live region's words; and what the board's last change said that the next one reads (the part selected,
- * the part a drag held, where its drop would land, and the zoom the live region said).
+ * the part a drag held, the board's version, and the zoom the live region said).
  * @stability unstable
  */
 export const BoardViewModel = /*#__PURE__*/ Schema.Struct({
@@ -85,8 +85,8 @@ export const BoardViewModel = /*#__PURE__*/ Schema.Struct({
   last: /*#__PURE__*/ Schema.optional(Schema.String),
   /** The part a drag held at the last change. */
   held: /*#__PURE__*/ Schema.optional(Schema.String),
-  /** The words of what a drop would land on (none: it goes back). */
-  lands: /*#__PURE__*/ Schema.optional(Schema.String),
+  /** The board's version at the last change: a drag that ends a version on landed its drop. */
+  version: Schema.Finite,
   /** The camera's zoom at the last change, in percent. */
   zoom: Schema.Finite
 })

@@ -129,11 +129,17 @@ describe("BoardView's update, in Stories", () => {
       assert.deepStrictEqual([s.model.zoom, s.model.said], [100, "Zoomed to 100%."])
     })))
 
-  it.effect("says where a held part went: dropped where it lands, or put back by Escape", () =>
+  // The words say what the board did with the drop, read off its state as the drag ends: a drop that landed leaves it a
+  // version on from the one the part was held at, dropped; one that landed nothing leaves it there, put back. What the
+  // last preview showed is no guide: the page may refuse it, and a browser follows each release with the cancel its
+  // press's capture ends with (`lostpointercapture`), both before the board's change comes back (`drop.test.ts`).
+  it.effect("says what a drop did: dropped where the board landed it, put back where it landed nothing", () =>
     run(Effect.gen(function*() {
-      const { adapter, seen, SendKey } = yield* kanbanBoard()
+      const { adapter, seen, SendKey, SendPointer } = yield* kanbanBoard()
       const s = yield* Story.make(View, { adapter, plugins: [] })
       const selected = at(seen, { selection: ["cards/docs"] })
+      /** The board once a drop of the card landed on `from`: a version on, the card selected. */
+      const landed = (from: Read) => at(from, { selection: ["cards/docs"], version: from.state.version + 1 })
       s.shared(Seen, seen).shared(Seen, selected)
       assert.strictEqual(s.model.said, "Write the docs selected. Space picks it up.")
       s.shared(Seen, holding(seen, "cards/docs"))
@@ -143,16 +149,30 @@ describe("BoardView's update, in Stories", () => {
       )
       s.shared(Seen, holding(seen, "cards/docs", "Into Done."))
       assert.strictEqual(s.model.said, "Into Done.")
-      s.shared(Seen, selected)
+      const one = landed(seen)
+      s.shared(Seen, one)
       assert.strictEqual(s.model.said, "Write the docs dropped.")
       // The words stand while that part stays selected.
-      s.shared(Seen, at(selected, { width: 641 }))
+      s.shared(Seen, at(one, { width: 641 }))
       assert.strictEqual(s.model.said, "Write the docs dropped.")
-      // Escape forgets where it would land, so the part goes back.
-      s.shared(Seen, holding(seen, "cards/docs")).shared(Seen, holding(seen, "cards/docs", "Into Done."))
+      // A drop the page refused ends the drag at the version it was held at: put back, though the preview showed a move.
+      s.shared(Seen, holding(one, "cards/docs", "Into Todo.")).shared(Seen, one)
+      assert.strictEqual(s.model.said, "Write the docs put back.")
+      // Let go as a browser lets go: the release, then the cancel its capture ends with, before the board's change
+      // comes back. The drop landed: dropped.
+      s.shared(Seen, holding(one, "cards/docs", "Into Done."))
+      s.send(Msg.ReleasedPointer({ x: 332, y: 116, pointer: 1 }))
+      s.expectExact(SendPointer.make({ phase: "Up", x: 332, y: 116, pointer: 1, seq: 1 }))
+      s.resolve(SendPointer, Component.noop).send(Msg.CancelledPointer({ x: 332, y: 116, pointer: 1 }))
+      s.expectExact(SendPointer.make({ phase: "Cancel", x: 332, y: 116, pointer: 1, seq: 2 }))
+      s.resolve(SendPointer, Component.noop).shared(Seen, landed(one))
+      assert.strictEqual(s.model.said, "Write the docs dropped.")
+      // Escape: the board puts the part back, landing nothing.
+      const two = landed(one)
+      s.shared(Seen, holding(two, "cards/docs")).shared(Seen, holding(two, "cards/docs", "Into Done."))
       s.send(Msg.PressedKey({ key: "Escape", shift: false }))
       s.expectExact(SendKey.make({ key: "Escape", shift: false })).resolve(SendKey, Component.noop)
-      s.shared(Seen, selected)
+      s.shared(Seen, two)
       assert.strictEqual(s.model.said, "Write the docs put back.")
     })))
 

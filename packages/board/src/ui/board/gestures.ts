@@ -142,8 +142,11 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     point(e, "Down")
   }
   const move = (e: PointerEvent) => owned(e) || two.take(e) || point(e, "Move")
+  // A pointer's end, once: the lostpointercapture a browser fires after a captured pointer's pointerup or
+  // pointercancel ends a press that has ended already; one lost while it is pressed cancels it.
   const end = (e: PointerEvent) => {
-    if (!active.delete(e.pointerId) && owned(e)) return
+    const ended = !active.delete(e.pointerId)
+    if (ended && (owned(e) || e.type === "lostpointercapture")) return
     if (two.take(e)) return
     point(e, e.type === "pointerup" ? "Up" : "Cancel")
   }

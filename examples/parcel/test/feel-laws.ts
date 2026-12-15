@@ -4,15 +4,19 @@
  * renders land, and lets go) on states it starts from: placed, posed, turned, with mittens and without. Law by law and
  * group by group (the box, its flaps, the hands, the face), at zoom 1 as v1's fuzzer ran: a law that finds a bug is
  * `it.fails` on the group that shows it, naming the bug and the lane to fix it. Each group is a test file of its own
- * (`Feel<Group>.test.ts`), so the gate's workers run the groups side by side.
+ * (`Feel<Group>.test.ts`), so the gate's workers run the groups side by side, and a group's laws run in one
+ * `dragFeel`, shared through `@effect/vitest` `layer(...)`, so its starts are drawn and pressed once, not once per law.
+ * The suite judges each law on its own seed, so a law's result is the one it has run alone.
  */
-import { describe, expect, it } from "@effect/vitest"
+import { describe, expect, layer } from "@effect/vitest"
 import type * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import { Moving } from "../src/Motion.ts"
 import * as Poses from "../src/Poses.ts"
@@ -160,28 +164,47 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: "box", bug: BOX_BLEND }
 ]
 
+/** A law's result on a group, with the moves it checked. */
+type Entry = Testing.LawResult & { readonly checked: number }
+
+/** A group's laws, each one's result by name. */
+class FeelResults extends Context.Service<FeelResults, ReadonlyMap<DragTesting.Law, Entry>>()("parcel-feel/Results") {}
+
+/** Every law on the group's drags, in one run. */
+const resultsLayer = (group: Group) =>
+  Layer.effect(
+    FeelResults,
+    Effect.map(
+      Testing.dragFeel(Moving, { models: STARTS, drag: only(group), laws: LAWS, zoomLevels: [1] }),
+      (results) => new Map(Array.zip(LAWS, results))
+    )
+  ).pipe(Layer.provide(Testing.fixedText()))
+
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */
 const holdsOn = (law: DragTesting.Law, group: Group) =>
-  Effect.map(
-    Testing.dragFeel(Moving, { models: STARTS, drag: only(group), laws: [law], zoomLevels: [1] }),
-    ([result]) => {
-      if (!reaches(law, group)) return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
-      expect(result?.message).toBeUndefined()
-      expect(result?.ok).toBe(true)
-      expect(result?.checked).toBeGreaterThan(0)
-    }
-  ).pipe(Effect.provide(Testing.fixedText()))
+  Effect.gen(function*() {
+    const result = (yield* FeelResults).get(law)
+    if (!reaches(law, group)) return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
+    expect(result?.message).toBeUndefined()
+    expect(result?.ok).toBe(true)
+    expect(result?.checked).toBeGreaterThan(0)
+  })
 
-/** The feel laws on `group`'s drags, a test each: `it.fails` where `KNOWN` names the bug a law finds there. */
+/**
+ * The feel laws on `group`'s drags, a test each: `it.fails` where `KNOWN` names the bug a law finds there. The group's
+ * run gets the guard each of its laws had alone (the config's 120 s).
+ */
 export const feelLawsOn = (group: Group): void => {
   describe("the feel laws on Parcel's own drags, from its starts", () => {
-    for (const law of LAWS) {
-      const known = Array.findFirst(KNOWN, (k) => k.law === law && k.on === group)
-      if (Option.isSome(known)) {
-        it.effect.fails(`${law} on the ${group} fails: ${known.value.bug}`, () => holdsOn(law, group))
-      } else {
-        it.effect(`${law} on the ${group}`, () => holdsOn(law, group))
+    layer(resultsLayer(group), { timeout: 120_000 * LAWS.length })((it) => {
+      for (const law of LAWS) {
+        const known = Array.findFirst(KNOWN, (k) => k.law === law && k.on === group)
+        if (Option.isSome(known)) {
+          it.effect.fails(`${law} on the ${group} fails: ${known.value.bug}`, () => holdsOn(law, group))
+        } else {
+          it.effect(`${law} on the ${group}`, () => holdsOn(law, group))
+        }
       }
-    }
+    })
   })
 }

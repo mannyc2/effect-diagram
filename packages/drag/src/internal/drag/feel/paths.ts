@@ -81,6 +81,18 @@ export const flick = (random: () => number, from: Point, area: Area, frames: num
   return out
 }
 
+/**
+ * From the press `from` to `at`, the last sample a move of more than `jitter` px, so a match is made at `at` and the
+ * drag's tremor is measured from there (drag-semantics §1: within `jitter` px of the press no sample matches): where
+ * `at` lies within `jitter` px of the press, out `jitter + 1` px past it, away from the press (rightwards, at the press
+ * itself), and back; else straight there, 6 px a sample.
+ */
+export const movedTo = (from: Point, at: Point, jitter: number): ReadonlyArray<Point> => {
+  const d = hyp(from, at)
+  if (d > jitter) return line(from, at, 6)
+  return [toward(at, d === 0 ? 0 : Math.atan2(at.y - from.y, at.x - from.x), jitter + 1), at]
+}
+
 /** `n` points uniform in the disk of radius `r` around `c` (each strictly less than `r` from it). */
 export const tremor = (random: () => number, c: Point, r: number, n: number): ReadonlyArray<Point> => {
   const out: Array<Point> = []

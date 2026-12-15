@@ -4,7 +4,8 @@
  * row; a 16 px square draws it. The kinds: `a` the closest of five stops (stickiness 8 screen px); `b` a vary along
  * the rail; `c` a between of three anchors (0, 2, 4) with a dot that rises off the rail between them; `d` the closest
  * of five stops with chaining, its knob floating under the pointer; `e` three drop zones that reflow (the shown zone
- * slides 30 px right). `farTarget` puts `a`'s stops under a far home (`whenFar`).
+ * slides 30 px right). `farTarget` puts `a`'s stops under a far home (`whenFar`); a far home may be a vary instead
+ * (`Far.vary`), as Parcel's flap opens free past its poses.
  */
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
@@ -104,22 +105,27 @@ export const fits = (knob: Knob, value: number): boolean =>
 export interface Far {
   readonly gapIn: number
   readonly gapOut: number
+  /** The home is a vary: the knob follows the pointer along the rail (as Parcel's flap opens free), not the start. */
+  readonly vary?: boolean | undefined
 }
 
 /**
  * The spec a press on a knob drags: plain data the engines read (`spec.knob`, `spec.state`, and a stops knob's `far`
- * home where it has one); none for other parts.
+ * home where it has one, and its `values` where they are not its knob's own: a stops knob's stops, a vary's nudges);
+ * none for other parts.
  */
 export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
   readonly [Drag.SpecTypeId] = { _S: (s: Slider) => s, _A: (a: never): Act => a }
   readonly knob: Knob | undefined
   readonly state: Slider
   readonly far: Far | undefined
-  constructor(knob: Knob | undefined, state: Slider, far?: Far) {
+  readonly values: ReadonlyArray<number> | undefined
+  constructor(knob: Knob | undefined, state: Slider, far?: Far, values?: ReadonlyArray<number>) {
     super()
     this.knob = knob
     this.state = state
     this.far = far
+    this.values = values
   }
   toJSON(): unknown {
     return { _id: "SliderSpec", knob: this.knob }
@@ -136,8 +142,9 @@ export class Spec extends Pipeable.Class implements Drag.Spec<Slider, Act> {
 export const NUDGE = 0.08
 
 /**
- * What a slider spec reaches: its knob's values; a vary its two nudges inside the rail; and a far home, listed apart
- * from the stops as `whenFar` lists its background, the start's own value again.
+ * What a slider spec reaches: its knob's values, a vary its two nudges inside the rail (or else the spec's own values);
+ * and a far home, listed apart from the stops as `whenFar` lists its background, the start's own value again (a far
+ * vary lists nothing: its numbers are no list's).
  */
 export const reach = (spec: Spec): ReadonlyArray<Act> => {
   const knob = spec.knob
@@ -145,12 +152,12 @@ export const reach = (spec: Spec): ReadonlyArray<Act> => {
   if (knob === "b") {
     const v = spec.state.b
     return Array.filterMap(
-      [v - NUDGE, v + NUDGE],
+      spec.values ?? [v - NUDGE, v + NUDGE],
       (value) => Number.between(value, { minimum: 0, maximum: 4 }) ? Result.succeed({ knob, value }) : Result.failVoid
     )
   }
-  const stops = Array.map(VALUES[knob], (value) => ({ knob, value }))
-  return spec.far === undefined ? stops : [...stops, { knob, value: spec.state[knob] }]
+  const stops = Array.map(spec.values ?? VALUES[knob], (value) => ({ knob, value }))
+  return spec.far === undefined || spec.far.vary === true ? stops : [...stops, { knob, value: spec.state[knob] }]
 }
 
 /** The slider as a drag's target. */

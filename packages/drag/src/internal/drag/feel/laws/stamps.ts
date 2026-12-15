@@ -1,7 +1,8 @@
 /**
  * The laws on what a session answers: `fresh` (each preview names the sample it answers, never an older one, and the
  * last answers the last), `escape` (a cancel or a closed scope ends the drag on the start and leaves no render
- * running) and `reach` (a drop lands on a state the spec reaches, the latest preview's choice, which the target takes).
+ * running) and `reach` (a drop takes the move it races first and lands on its preview's choice, which the target takes
+ * and the spec reaches).
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -172,35 +173,30 @@ const reachable = <S, A, R, E>(
 }
 
 /**
- * A drop, checked: the target takes what it lands on; the spec reaches it (unless the drag showed a continuous state,
- * whose numbers no list holds); and when nothing raced the drop, it is the latest preview's choice.
+ * A drop, checked against the preview it lands from: the latest once the drop has returned, which answers the newest
+ * sample sent, a drop taking the move it races first (drag-semantics §9). It lands on that preview's choice, none where
+ * the target refuses it; and the spec reaches what it lands on, unless that preview shows a continuous state, whose
+ * numbers no list holds.
  */
-const dropChecked = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, raced: boolean) =>
+const dropChecked = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
-    const before = run.last
+    const dropped = yield* command(run, "drop", run.session.drop)
+    const landed = run.last
+    ctx.tally.checked += 1
+    yield* check(landed.pointerSeq >= run.sample.seq, "the drop did not take the move it raced", () => ({
+      sample: run.sample.seq,
+      preview: summary(landed)
+    }))
+    const takes = Option.isSome(Option.flatMap(landed.choice, (a) => ctx.target.apply(ctx.state, a)))
+    const expected = takes ? landed.choice : Option.none()
+    yield* check(sameOption(dropped, expected), "the drop is not the latest preview's choice", () => ({
+      dropped,
+      choice: landed.choice
+    }))
+    if (Option.isNone(dropped) || landed.continuous) return
+    const a = dropped.value
     const now = yield* run.session.spec
     const seen = Array.flatMap(run.seen, (s) => Option.toArray(s.preview.choice))
-    const continuous = Array.some(run.seen, (s) => s.preview.continuous)
-    const dropped = yield* command(run, "drop", run.session.drop)
-    ctx.tally.checked += 1
-    if (!raced) {
-      const takes = Option.isSome(Option.flatMap(before.choice, (a) => ctx.target.apply(ctx.state, a)))
-      const expected = takes ? before.choice : Option.none()
-      yield* check(sameOption(dropped, expected), "the drop is not the latest preview's choice", () => ({
-        dropped,
-        choice: before.choice
-      }))
-    }
-    if (Option.isNone(dropped)) return
-    const a = dropped.value
-    yield* check(
-      Option.isSome(ctx.target.apply(ctx.state, a)),
-      "the drop landed on an action the target refuses",
-      () => ({
-        dropped: a
-      })
-    )
-    if (continuous) return
     yield* check(
       Array.some(reachable(ctx, now, seen), (b) => sameAction(ctx, a, b)),
       "the drop landed on a state the spec does not reach",
@@ -209,9 +205,10 @@ const dropChecked = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, rac
   })
 
 /**
- * `reach`: a drop lands on the latest preview's choice (none where the target refuses it), which the target takes and
- * the spec reaches, as listed at the press or now, chained or not (a continuous state's numbers aside): after a walk to
- * each anchor, after a flick, and racing a move.
+ * `reach`: a drop takes the move it races first and lands on the choice of the preview that answers it, the latest
+ * once the drop has returned (none where the target refuses it); the spec reaches what it lands on, as listed at the
+ * press or once the drop has landed, chained or not, unless that preview shows a continuous state, whose numbers no
+ * list holds: after a walk to each anchor, after a flick, and racing a move.
  */
 export const reach = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
@@ -220,22 +217,23 @@ export const reach = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       yield* session(ctx, {}, (run) =>
         Effect.gen(function*() {
           yield* walkLanding(ctx, run, line(press, a.at, 6), 3)
-          yield* dropChecked(ctx, run, false)
+          yield* dropChecked(ctx, run)
         }))
     }
     const area = around([press, ...anchorPoints(ctx)], 60)
     yield* session(ctx, {}, (run) =>
       Effect.gen(function*() {
         yield* walkLanding(ctx, run, flick(ctx.random, press, area, 12), 2, HZ60)
-        yield* dropChecked(ctx, run, false)
+        yield* dropChecked(ctx, run)
       }))
     yield* session(ctx, {}, (run) =>
       Effect.gen(function*() {
         const path = line(press, farthest(ctx), 6)
         const half = path.slice(0, Math.max(1, Math.floor(path.length / 2)))
         yield* walkLanding(ctx, run, half, 3)
-        const next = path[half.length] ?? press
-        yield* run.session.move({ at: next, t: run.sample.t + HZ120, seq: run.sample.seq + 1 })
-        yield* dropChecked(ctx, run, true)
+        // A move sent and not waited for: the drop races it.
+        run.sample = { at: path[half.length] ?? press, t: run.sample.t + HZ120, seq: run.sample.seq + 1 }
+        yield* run.session.move(run.sample)
+        yield* dropChecked(ctx, run)
       }))
   })

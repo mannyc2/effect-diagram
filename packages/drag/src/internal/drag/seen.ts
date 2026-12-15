@@ -185,6 +185,66 @@ const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
     colourSeen(pair, p.stroke, q.stroke, shows)
 }
 
+/** A paint value's colour in each palette, premultiplied by how much of it shows; none where it names no colour. */
+const shownTints = (
+  scene: Scene.Scene,
+  v: string | undefined,
+  shows: number
+): ReadonlyArray<readonly [number, number, number]> | undefined => {
+  const swatch = v === undefined ? undefined : swatchOf(scene, v)
+  return swatch === undefined
+    ? undefined
+    : Array.map(swatch, (c) => [c[0] * c[3] * shows, c[1] * c[3] * shows, c[2] * c[3] * shows] as const)
+}
+
+/** How far a premultiplied colour moved in OKLab, the most either palette did; none where either names no colour. */
+const tintMove = (
+  p: ReadonlyArray<readonly [number, number, number]> | undefined,
+  q: ReadonlyArray<readonly [number, number, number]> | undefined
+): number =>
+  p === undefined || q === undefined ? 0 : Array.reduce(p, 0, (most, t, i) => {
+    const u = q[i] ?? t
+    return Math.max(most, Math.hypot(t[0] - u[0], t[1] - u[1], t[2] - u[2]))
+  })
+
+/**
+ * How far one sees a mark move, in screen px: its box as drawn, its opacity, and where `paint` says so its fill's and
+ * its stroke's colours.
+ */
+const markMove = (pair: Pair, old: Mark, mark: Mark, paint: boolean): number => {
+  const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
+  const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
+  const tint = paint
+    ? Math.max(
+      tintMove(shownTints(pair.a, p.fill, was.opacity), shownTints(pair.b, q.fill, now.opacity)),
+      tintMove(shownTints(pair.a, p.stroke, was.opacity), shownTints(pair.b, q.stroke, now.opacity))
+    )
+    : 0
+  return Math.max(
+    boxMove(was.box, now.box) * pair.zoom,
+    Math.max(Math.abs(was.opacity - now.opacity), tint) * pair.diag
+  )
+}
+
+/**
+ * How far one sees `b` move from `a`, in screen px at `zoom`, as spec 04's law 2 counts a mark's move: the most any
+ * mark's box (as drawn, through every map) moves, or its opacity changes, or where `paint` says so its fill's or its
+ * stroke's colour (OKLab, premultiplied by how much of it shows, either palette), a whole fade or a whole change (black
+ * to white) counted as `diag` px; a mark one lacks as faded out. What a landing's fade spreads.
+ */
+export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, paint: boolean): number => {
+  const pair: Pair = { a, b, zoom, diag }
+  const was = new Map(Array.map(a.marks, (mark) => [mark.id, mark] as const))
+  let most = 0
+  for (const mark of b.marks) {
+    const old = was.get(mark.id)
+    was.delete(mark.id)
+    most = Math.max(most, old === undefined ? Scene.effectiveOpacity(b, mark) * diag : markMove(pair, old, mark, paint))
+  }
+  for (const old of was.values()) most = Math.max(most, Scene.effectiveOpacity(a, old) * diag)
+  return most
+}
+
 /**
  * Whether nothing one sees changes from `a` to `b` at `zoom` (screen px a scene px): no mark's box (as drawn, through
  * every map, cut to its clip) or path point moves half a screen px; none says other words or draws another icon or

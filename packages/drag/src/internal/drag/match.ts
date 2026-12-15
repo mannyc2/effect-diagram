@@ -378,7 +378,9 @@ const evalBetween = <M, A>(
   const results = Array.map(s.nodes, (n, i) => evaluate(c, n, `${path}.${i}`))
   const near = nearOf(results)
   const gap = Array.reduce(results, Infinity, (g, r) => Math.min(g, r.gap))
-  const weights = weighed(c, weighable(c, results), s.sharpness)
+  const children = weighable(c, results)
+  const weights = weighed(c, children, s.sharpness)
+  const members = Array.flatMap(children, ({ member }) => (member === undefined ? [] : [member]))
   const total = Array.reduce(weights, 0, (t, [, w]) => t + w)
   const heaviest = heaviestOf(weights)
   const placed = !Array.some(results, (r) => unplaced(r.active))
@@ -389,6 +391,7 @@ const evalBetween = <M, A>(
       id: s.id,
       heaviest: undefined,
       weights: [],
+      members,
       held: 0,
       blend: undefined,
       placed
@@ -407,6 +410,7 @@ const evalBetween = <M, A>(
       id: s.id,
       heaviest: heaviest[0],
       weights: shares,
+      members,
       held: Math.min(1, total),
       blend,
       placed

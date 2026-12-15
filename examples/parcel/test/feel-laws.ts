@@ -78,9 +78,9 @@ interface Known {
 // where the press holds it) fixed small on the box, and shows the feel pressing a placed flap off it; merged with
 // m2-feel-laws' `blend` (the state shown glides too) and `order`, the off-flap press fails those on the flaps as well.
 // Its item 21 draws a between with a join by the join's renders alone, the start standing in till the first lands, not
-// by its members' marks mixed by weights the tremor moves: `still` holds on the face (the pupil's jump).
-const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
-  "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
+// by its members' marks mixed by weights the tremor moves: `still` holds on the face (the pupil's jump). It shows at
+// once a landing that goes on drawing a blend as far as the pointer's travel explains (`JOIN_FADES`): `follow` on the
+// face meets the eye's flip (`EYE_FLIP`), whose landing fades in, and `blend` meets `paced` (`PACED_LEVERAGE`).
 const FINGER_AT_REST = "at rest, dragging the box by its vary, a finger (hands.left/finger.0, from the squashed " +
   "start) jumps 40.80 px in a frame, past a whole fade's pace (38.96 px), as small and blend on the box find " +
   "(undiagnosed; m2-diagnose, M2)"
@@ -93,6 +93,14 @@ const BOX_BLEND = "dragging the box by its vary, a finger jumps 21 px as the poi
   "`fadeIn` off the box's side jumps 242 px (undiagnosed: the solve jumps between solutions; m2-drag, M2)"
 const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointer moves 1.5 px; with the kernel's " +
   "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
+const EYE_FLIP = "dragging an eye (case 0, eyes/right), Parcel's join draws two blends 1.46 px of the pointer apart " +
+  "348.78 px apart (the glint `FACE_BLEND` names), so that landing fades in as a jump does, and the grab lags 2.43 " +
+  "px from the pointer where a listed state's is 0.87 px off (Parcel's join or drawing; m2-diagnose, M2)"
+const FACE_PACED = "the brows' blend moves eye.right.pupil 551.72 px in a frame where `paced` pays 39.97 px"
+const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list by a fade's pace and the pointer's " +
+  "own travel, mark for px, while a vary's or a blend's marks move by its leverage, as `glides` allows: a landing " +
+  "the pointer explains, shown at once (JOIN_FADES), or taken as the end of a fade under way, moves more " +
+  "(feel/laws/continuous.ts paced; m2-feel-laws, M2)"
 
 const PRESS_OFF_FLAP = "the feel presses a flap 172 to 189 px off it: `boxOf` maps a placed mark a second time " +
   "(feel/space.ts: `Drag.mainMarks` gives it placed, and `Scene.bounds` already applies its map), so the grab is " +
@@ -115,9 +123,9 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: "flaps", bug: OFF_FLAP_WALK },
   { law: "order", on: "flaps", bug: OFF_FLAP_WALK },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
-  { law: "follow", on: "face", bug: JOIN_FADES },
+  { law: "follow", on: "face", bug: EYE_FLIP },
   { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "blend", on: "face", bug: FACE_BLEND },
+  { law: "blend", on: "face", bug: `${PACED_LEVERAGE}: ${FACE_PACED}; and ${FACE_BLEND}` },
   { law: "order", on: "box", bug: BOX_ORDER }
 ]
 

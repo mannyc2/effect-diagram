@@ -13,6 +13,7 @@ import { snappedOf } from "./glide.ts"
 import { activeLeaf, heaviestOf, matchIdOf } from "./match.ts"
 import {
   type Active,
+  type Display,
   grabIn,
   heldAt,
   hyp,
@@ -26,7 +27,7 @@ import {
   type VaryMemory
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
-import { unseen } from "./seen.ts"
+import { seenMove, unseen } from "./seen.ts"
 import { predict } from "./solve.ts"
 
 type Point = Scene.Point
@@ -126,11 +127,13 @@ export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
 }
 
 /**
- * A between's blend as drawn: by the join, once a render of it has landed; the members' marks mixed till then, the
- * start's holding what they do not. After a rebase the scene on screen (`standIn`) stays till every member is placed (a
- * guess-less one by its fresh render) and the blend is drawn as it stands: by the join's render of the newest weights,
- * or with no join by the members' renders whole (each landed, faded in). Never over the start's scene, as a shown state
- * is not, nor by a join's render of weights since left.
+ * A between's blend as drawn: with a join, by its render once one has landed, the start's scene (`standIn`) till then,
+ * as for a shown state (the members' marks mixed are not the join's picture, and its first render fades in over the
+ * scene on screen); with none, the members' marks mixed by their weights, the start's holding what they do not. After a
+ * rebase the scene on screen (`standIn`) stays till every member is placed (a guess-less one by its fresh render) and
+ * the blend is drawn as it stands: by the join's render of the newest weights, or with no join by the members' renders
+ * whole (each landed, faded in). Never over the start's scene, as a shown state is not, nor by a join's render of
+ * weights since left.
  */
 const blendedOf = <M, A>(
   m: Memory<M, A>,
@@ -146,7 +149,9 @@ const blendedOf = <M, A>(
     ? a.held >= 1 && scenes.length === a.weights.length
     : a.blend.scene !== undefined && a.blend.sceneChoice === a.blend.choice
   if (kept !== undefined && !(a.placed && own)) return standIn
-  const scene = a.blend?.scene ?? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
+  const scene = a.blend === undefined
+    ? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
+    : a.blend.scene
   const first = a.weights[0]?.[0]
   const part = first === undefined
     ? m.part
@@ -236,16 +241,100 @@ export const choiceOf = <M, A>(m: Memory<M, A>): Choice<A> | undefined => {
   return fromStart(m, base === undefined ? undefined : Array.reduce(m.shown.onDrop, base, (c, f) => f(c, m.model)))
 }
 
+/** The scene a frame shows as on screen (`OnScreen`): the match it draws, where the pointer is. */
+export const onScreenOf = <M, A>(m: Memory<M, A>, framed: Framed): OnScreen => ({
+  scene: framed.scene,
+  follows: framed.follows,
+  at: m.pointer,
+  matchId: matchIdOf(m)
+})
+
+/** Whether the match is continuous: a vary, or a between's blend. */
+export const continuous = <M, A>(m: Memory<M, A>): boolean =>
+  m.shown.active._tag === "Vary" || m.shown.active._tag === "Blended"
+
 /**
  * Whether the scene the match draws changes nothing seen from the scene on screen (`unseen`; its parts on the pointer
  * following it there): a render landing with nothing to see fade in, shown at once. Read with no landing fading in.
  */
-export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean => {
-  const was = shift(onScreen.scene, onScreen.follows, {
-    x: m.pointer.x - onScreen.at.x,
-    y: m.pointer.y - onScreen.at.y
+export const landsUnseen = <M, A>(m: Memory<M, A>, onScreen: OnScreen): boolean =>
+  unseen(following(m, onScreen), framedOf(m).scene, 1 / m.feel.scale)
+
+/** The scene on screen with its parts on the pointer where the pointer is now. */
+const following = <M, A>(m: Memory<M, A>, onScreen: OnScreen): Scene.Scene =>
+  shift(onScreen.scene, onScreen.follows, { x: m.pointer.x - onScreen.at.x, y: m.pointer.y - onScreen.at.y })
+
+/** A member's render and where it puts the grabbed point, once both are known. */
+const placedMember = <M, A>(member: Member<M, A>): { readonly scene: Scene.Scene; readonly at: Point } | undefined => {
+  const [scene, at] = member._tag === "Leaf"
+    ? [leafScene(member.leaf), member.leaf.geom._tag === "Point" ? member.leaf.geom.target : undefined]
+    : [member.vary.scene, member.vary.grab]
+  return scene === undefined || at === undefined ? undefined : { scene, at }
+}
+
+/**
+ * How far the match's marks move per screen px of the pointer, at most (`glides` bounds a continuous preview by its
+ * listed states' so). A blend's is read off its members' renders, whatever they weigh: the most one sees any mark's box
+ * or opacity move (`seenMove` without paint, a whole fade `diag`) between two of them, over the screen px between where
+ * they put the grabbed point; 0 with fewer than two placed and drawn a px apart. A vary lists no states, and the
+ * renders it has landed cannot tell a lever from a jump (a re-layout at its first render would count as either), so
+ * its marks are taken to move with the grabbed point: 1. 0 for any other match.
+ */
+export const leverageOf = <M, A>(m: Memory<M, A>, diag: number): number => {
+  const a = m.shown.active
+  if (a._tag === "Vary") return 1
+  if (a._tag !== "Blended") return 0
+  const zoom = 1 / m.feel.scale
+  const placed = Array.flatMap(a.members, (member) => {
+    const p = placedMember(member)
+    return p === undefined ? [] : [p]
   })
-  return unseen(was, framedOf(m).scene, 1 / m.feel.scale)
+  let most = 0
+  Array.forEach(placed, (p, i) => {
+    for (const q of placed.slice(i + 1)) {
+      const apart = hyp(p.at, q.at) * zoom
+      if (apart >= 1) most = Math.max(most, seenMove(p.scene, q.scene, zoom, diag, false) / apart)
+    }
+  })
+  return most
+}
+
+/** A render that landed, as its fade reads it: all in screen px. */
+export interface Landing {
+  /** The render drawn before it, and itself. */
+  readonly before: Scene.Scene | undefined
+  readonly after: Scene.Scene
+  /** The fade under way when it landed, if any. */
+  readonly fading: Display | undefined
+  /** How far the pointer went since the render drawn last changed, a frame paying a third of `admitPx` at most. */
+  readonly travel: number
+  /** Whether the pointer is at rest. */
+  readonly still: boolean
+  /** The press's scene's diagonal: a whole fade's worth. */
+  readonly diag: number
+}
+
+/**
+ * The fade a landing that changed the render the match draws shows, from the scene on screen (its parts on the pointer
+ * following it); none where it shows at once. At once where it changes nothing one sees from that scene
+ * (`landsUnseen`), and where it goes on drawing a continuous match as the pointer moves (a vary's newer numbers, a
+ * blend's newer weights: the match on screen, the pointer not at rest) and moves no mark further than the pointer's
+ * travel explains: the match's own leverage (`leverageOf`) twice over that travel, and half a px, as `glides` bounds a
+ * continuous preview. Such a landing over a fade under way is measured from the render before it and becomes that
+ * fade's end, the fade going on. Else a fade from the scene on screen, over `admitMs` (or `admitPx` of travel). One
+ * sees a move as `seenMove` counts it, paint too, a whole fade or change the diagonal.
+ */
+export const landingFade = <M, A>(m: Memory<M, A>, onScreen: OnScreen, l: Landing): Display | undefined => {
+  if (landsUnseen(m, onScreen)) return undefined
+  const zoom = 1 / m.feel.scale
+  const step = l.fading === undefined || l.before === undefined
+    ? seenMove(following(m, onScreen), framedOf(m).scene, zoom, l.diag, true)
+    : seenMove(l.before, l.after, zoom, l.diag, true)
+  const explained = 2 * leverageOf(m, l.diag) * l.travel + 0.5
+  if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m) && step <= explained) {
+    return l.fading === undefined ? undefined : { ...l.fading, to: l.after }
+  }
+  return { from: onScreen, to: l.after, fade: 0 }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */
@@ -273,7 +362,7 @@ export const previewOf = <M, A>(
     matchId: matchIdOf(m),
     choice: Option.map(Option.fromUndefinedOr(choice), (c) => c.action),
     shown: Option.map(Option.fromUndefinedOr(shown), (c) => c.action),
-    continuous: s.active._tag === "Vary" || s.active._tag === "Blended",
+    continuous: continuous(m),
     scene,
     pointer: m.pointer,
     drawn: Array.filter(m.list, isDrawn).length +

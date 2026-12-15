@@ -27,7 +27,7 @@ import { nodeOf, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
 import { Feel, levenbergMarquardt, VarySolver } from "./services.ts"
 import { type Sample, track } from "./velocity.ts"
-import { framedOf, keyboardOf, previewOf, toScene, towards } from "./view.ts"
+import { framedOf, keyboardOf, onScreenOf, previewOf, toScene, towards } from "./view.ts"
 
 /** A drag engine: what `Drag.start` is, over some kernel. */
 export type Engine = <S, A, R, E>(
@@ -117,6 +117,8 @@ export const makeEngine =
         ring,
         thrown,
         velocity: ZERO,
+        recent: [],
+        travel: 0,
         running: undefined,
         nextId: 0,
         ewma: undefined,
@@ -124,7 +126,7 @@ export const makeEngine =
         status: "busy",
         latest: first,
         framed: framed.scene,
-        onScreen: { scene: framed.scene, follows: framed.follows, at: memory.pointer },
+        onScreen: onScreenOf(memory, framed),
         kept: undefined,
         reflow: undefined,
         ticker: undefined,

@@ -267,22 +267,22 @@ interface Known {
 // lands, not one of weights since left: `rebase` holds on the face. Merged with m2-feel-laws' `still`, which reaches
 // its first stop by a move past the press's tremor radius, it no longer meets `HALF_PX`'s landing at rest (0.58 px at
 // once): `still` holds on the face. It shows at once a landing that goes on drawing the blend as far as the pointer's
-// travel explains, and fades in one that moves a mark further (`JOIN_FADES`): `blend` and `small` hold on the face.
-const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
-  "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
-  "catches up (m2-drag, M2)"
+// travel explains, and fades in one that moves a mark further (`JOIN_FADES`): `blend` and `small` hold on the face,
+// and `follow` meets `MOUTH_OUTRUNS`, a render that moves the mouth further fading in while the grab trails.
 // Named by no lane: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
 const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches differently from it at 120 Hz (spec 04 " +
   "§4.1 law 12; not named by m2-feel, undiagnosed; m2-drag, M2)"
-const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: it jumps past `glides`' bound " +
-  "as the pointer moves, and over 4 px under tremor, with the kernel's `fadeIn` off too (not named by m2-feel, " +
+const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows, as the mouth's box reads: " +
+  "over 4 px under tremor, with the kernel's `fadeIn` off too; and as the pointer goes 2.96 px at zoom 2, a render " +
+  "of it moves the mouth 6.70 px, past the 6.43 px that twice its members' most (1.00 px a px) explains, so it fades " +
+  "in and the grab trails 7.73 px from the pointer where a listed state's is 6.75 px off (not named by m2-feel, " +
   "undiagnosed: the engine's, or the rig's; m2-drag, M2)"
 const BODY_REBASE =
   "after a rebase the body shows the start's new scene with its grab 35 px from the pointer (spec 04 " +
   "§4.1 law 16; named by no lane, undiagnosed; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "follow", on: "face", bug: JOIN_FADES },
+  { law: "follow", on: "face", bug: MOUTH_OUTRUNS },
   { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
   { law: "rebase", on: "body", bug: BODY_REBASE }

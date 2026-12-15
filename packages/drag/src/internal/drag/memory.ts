@@ -153,6 +153,8 @@ export type Active<M, A> =
     readonly heaviest: Member<M, A> | undefined
     /** The members' shares among themselves, summing to 1: what the join mixes and a drop lands by. */
     readonly weights: ReadonlyArray<readonly [Member<M, A>, number]>
+    /** Every member drawn, whatever it weighs here: how far its marks move between them is its leverage. */
+    readonly members: ReadonlyArray<Member<M, A>>
     /**
      * How much of the blend the members hold, out of 1: the rest is the start's scene, standing in for a member still
      * to land or still fading in.
@@ -200,6 +202,8 @@ export interface OnScreen {
   readonly scene: Scene.Scene
   readonly follows: ReadonlyArray<string>
   readonly at: Point
+  /** The match it showed. */
+  readonly matchId: string
 }
 
 /**
@@ -296,6 +300,10 @@ export const heldAt = <M, A>(m: Memory<M, A>, p: Point = m.pointer): Point => ({
 // A step measures every state's gap: the square root is several times faster than Math.hypot, and pixels never
 // overflow it.
 export const hyp = (a: Point, b: Point): number => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2)
+
+/** Whether some points all lie within `r` of each other. */
+export const huddled = (points: ReadonlyArray<Point>, r: number): boolean =>
+  Array.every(points, (p, i) => Array.every(points.slice(i + 1), (q) => hyp(p, q) < r))
 
 export const inBox = (b: Box, p: Point): boolean =>
   Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&

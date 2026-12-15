@@ -27,6 +27,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -320,6 +321,55 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
         return Number.round(b.x + b.width, 2)
       })
       expect(rights).toEqual([20, 20, 20, 20, 20])
+    }
+  )
+
+  /** A blend or a transition's frame, `t` of the way, as its lip's box: x, y, width and height, to hundredths. */
+  const boxAt = (scene: Scene.Scene): ReadonlyArray<number> => {
+    const b = Scene.boundsOf(scene, ["lip"])
+    return Array.map([b.x, b.y, b.width, b.height], (v) => Number.round(v, 2))
+  }
+  const film = (from: Scene.Scene, to: Scene.Scene) => (t: number) =>
+    Transition.between(from, to, { curve: "linear" }).at(t * 200)
+  const AT = [0.1, 0.25, 0.5, 0.75, 0.9]
+
+  /**
+   * Retraced, the line runs out along the upper lip and back along the lower, its ends on the outline's corners at
+   * (0, 10) and (20, 10): out along two sides of 10 px, back along four (4.47, 6, 6 and 4.47 px), each way cut in ten.
+   * The way back is 2 px a piece across, and so is the lower lip (its sides cut 2, 3, 3 and 2), so each point of the
+   * lower lip meets the line straight above it: the lip grows down from the line, the box 20 wide from x 0 and 2t deep
+   * from y 10 at t, the closed mouth's weight. Closing or opening, by a blend or a transition, alike.
+   */
+  it.fails(
+    "an open line and a closed outline blend either way, and by a transition, within the extent they share, the lower lip growing down from the line (morph outline.ts align runs the closed outline open; morph's, M2)",
+    () => {
+      const open = lip(outline([[0, 10], [10, 10], [20, 10]], false))
+      const shut = lip(outline([[0, 10], [10, 10], [20, 10], [16, 12], [10, 12], [4, 12]], true))
+      const opening = Array.map(AT, (t) => [0, 10, 20, Number.round(2 * t, 2)])
+      const closing = Array.map(AT, (t) => [0, 10, 20, Number.round(2 * (1 - t), 2)])
+      expect(Array.map(AT, (t) => boxAt(Morph.between(open, shut, t)))).toEqual(opening)
+      expect(Array.map(AT, (t) => boxAt(Morph.between(shut, open, t)))).toEqual(closing)
+      expect(Array.map(AT, (t) => boxAt(film(open, shut)(t)))).toEqual(opening)
+      expect(Array.map(AT, (t) => boxAt(film(shut, open)(t)))).toEqual(closing)
+    }
+  )
+
+  /**
+   * A line of two sides into a lens of two curves, (0, 10) over (5, 8) and (15, 8) to (20, 10) and back under (15, 12)
+   * and (5, 12), has as many points, so a blend took it point by point as written: the line's end met the lens's start
+   * again. Retraced, the line runs out along the upper curve and back along the lower, so the lens grows from the line:
+   * the curves' extremes, 8.5 and 11.5 at their middles, are 10 ∓ 1.5t at t, the box from y 10 - 1.5t, 3t deep.
+   */
+  it.fails(
+    "a line blended into a lens of as many points as written grows the lens from the line within the line's extent (morph outline.ts fitsAsWritten takes any open contour as written; morph's, M2)",
+    () => {
+      const line = lip(outline([[0, 10], [10, 10], [20, 10]], false))
+      const lens = lip(
+        Scene.cubicOutline([{ points: [0, 10, 5, 8, 15, 8, 20, 10, 15, 12, 5, 12, 0, 10], closed: true }])
+      )
+      const grown = Array.map([0.1, 0.5, 0.9], (t) => [0, Number.round(10 - 1.5 * t, 2), 20, Number.round(3 * t, 2)])
+      expect(Array.map([0.1, 0.5, 0.9], (t) => boxAt(Morph.between(line, lens, t)))).toEqual(grown)
+      expect(Array.map([0.1, 0.5, 0.9], (t) => boxAt(film(line, lens)(t)))).toEqual(grown)
     }
   )
 })

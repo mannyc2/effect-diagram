@@ -507,9 +507,10 @@ describe("jitter holds each mark to 4 px times the larger of 1 and its own rate"
     }))
 
   /**
-   * The knob drawn three times as far across from 50 as the engine draws it: at zoom 0.5, as tremor moves the pointer
-   * 1.62 px across from the first still point, it moves 4.87 px, past the 4 px its own 1 px a px allows, which the
-   * lever's 3 px a px does not raise.
+   * The knob drawn three times as far across from 50 as the engine draws it: at zoom 0.5, tremor's first sample moves
+   * the pointer 1.95 px across from the first still point (3.90 scene px, from x 41.42 to 45.32), and the engine draws
+   * the knob under it, so the plant moves it 5.84 px, past the 4 px its own 1 px a px allows, which the lever's 3 px a
+   * px does not raise.
    */
   it.effect("rejects the knob's tremor tripled, past what its own rate allows", () =>
     Effect.map(
@@ -521,7 +522,7 @@ describe("jitter holds each mark to 4 px times the larger of 1 and its own rate"
       (result) => {
         expect(result?.ok).toBe(false)
         expect(result?.message).toBe(
-          "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark knob 4.87 px, past the 4.00 px its " +
+          "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark knob 5.84 px, past the 4.00 px its " +
             "rate allows"
         )
       }

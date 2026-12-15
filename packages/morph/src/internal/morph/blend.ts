@@ -32,6 +32,7 @@ import {
   asMain,
   type Copies,
   copiesIn,
+  crossfades,
   type Family,
   familyOf,
   type Held,
@@ -302,7 +303,7 @@ const familiesOf = (
   }
   if (!Array.some(lists, (l) => l.copies)) {
     return {
-      at: (_k: string, present: ReadonlyArray<Held>) => familyOf(present, copiesOf),
+      at: (_k: string, present: ReadonlyArray<Held>) => (crossfades(present) ? familyOf(present, copiesOf) : undefined),
       uncarried: (present: ReadonlyArray<Held>) => present
     }
   }

@@ -35,6 +35,9 @@
  * - FACE_FOLLOW (law 4, `follow`, against law 5's glides; Parcel's FACE_FOLLOW): two stops under a px apart whose
  *   renders differ more than the stops a px apart allow for that: the step between them fades in, as glides asks, and
  *   `follow` reads the fade's first frame. The laws', m2-feel-laws'.
+ * - FOLD_JUMPS (law 5, `blend`'s states, and law 3, `small`; Parcel's LID_JUMPS and LID_SHUTS): a vary's miss with
+ *   two minima, the pointer off its reach; the solve keeps the one it is in till a move ends it, then shows the other
+ *   at once, however far. m2-drag's: a vary paced to what the pointer explains glides (or the lead lets it jump).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -698,6 +701,66 @@ describe("FACE_FOLLOW: a step between stops under a px apart that differ more th
       Effect.gen(function*() {
         const [knob] = yield* atNear(Drag.start)
         expect(Math.abs((knob ?? NaN) - 100.51)).toBeLessThanOrEqual(0.5)
+      })
+  )
+})
+
+describe("FOLD_JUMPS: a vary shows its solve at once where a move ends the minimum of its miss it was in", () => {
+  /** The knob's centre on an L-shaped track: from (100, 50) right to the corner (200, 50) at 100, then down. */
+  const trackAt = (t: number): Scene.Point => (t <= 100 ? { x: 100 + t, y: 50 } : { x: 200, y: t - 50 })
+  /** The slider on the track: the knob a 10 × 10 box centred on `trackAt(value)`. */
+  const onTrack = (value: number): Scene.Scene => {
+    const at = trackAt(value)
+    return {
+      ...Scene.empty(300, 200),
+      marks: [{ _tag: "Rect", id: KNOB, role: "node", part: KNOB, x: at.x - 5, y: at.y - 5, width: 10, height: 10 }]
+    }
+  }
+  /** A vary of the value along the track, 0 to 200, guessed exactly. */
+  const track = slider({
+    spec: (state) =>
+      Drag.vary<Slider>({
+        params: [state.value],
+        action: ([value = 0]) => ({ value }),
+        guess: ([value = 0]) => trackAt(value),
+        constraints: [([value = 0]) => -value, ([value = 0]) => value - 200]
+      }),
+    render: (state) => Effect.succeed(onTrack(state.value))
+  })
+
+  /**
+   * Pressed on the knob at 50, (150, 50), and led straight down to (150, 120), where the miss has two minima: the
+   * first leg's at 50, 70 px off, and the second's at 170, (200, 120), 50 px off. The solve keeps the one it is in, 50.
+   * Led right along y = 120 in 1.5 px steps, it follows the first leg's, x − 100, 70 px off, to 99.5 at x = 199.5,
+   * where the corner lies 70.002 px off: a minimum 0.002 px deep. At x = 201 the first leg has no point nearer than
+   * its corner, 70.007 px off, and down the second leg the miss falls to 1 px at 170: the solve answers 170, shown at
+   * once, and the knob the state shown draws jumps from (199.5, 50) to (200, 120), 70.00 px, as the pointer moves
+   * 1.5 px. The knob moves a px a unit along the track and the solve a unit a px of the pointer along it, so law 5
+   * lets the state shown move it twice that over the pointer's move, and half a px: 3.5 px.
+   * Parcel's lids meet it off their reach. The right lid from standing (LID_JUMPS), blend's walk 33.8 px inside the
+   * arc its grabbed point takes: at 87.75° the miss is 33.798 px, a minimum 0.013 px deep where the lid's box passes
+   * from the free edge's corner to the hinge's at 89°; 1.49 px on it falls from there to 13.36 px at 150.5°, and the
+   * solve shows 150.59°. The left lid placed off the middle and leaning (LID_SHUTS), handed to the vary by `whenFar`
+   * 64.79 px from its grabbed point: its start, 0°, is a minimum held by the range's floor (64.793 px there, 64.814 at
+   * 4°, the lid opening carrying the point right before up), the lid shown shut, the tape whole; 2.35 px on the miss
+   * falls from 0° to 15.62 px at 160.25°, and the solve runs to the range's end, 160.43°. A `VarySolver` that cuts
+   * LM's answer to 1.5 px of the grabbed point a solve, blend holds on Parcel's flaps; to 3 px, small does.
+   */
+  it.effect.fails(
+    "on an L-shaped track, led 70 px off its first leg and along it in 1.5 px steps, the knob the state shown draws moves at most the 3.5 px law 5 allows a step: past the corner the solve shows 170, 1 px from the pointer, at once, the knob 70.00 px from where it was (m2-drag's, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(track, { ...pressAt(50, { at: trackAt(50) }), scene: onTrack(50) })
+        let seq = 0
+        const shownAt = (x: number, y: number) =>
+          Effect.map(moveTo(s, x, y, ++seq), (p) => trackAt(Option.getOrUndefined(p.shown)?.value ?? NaN))
+        for (let y = 55; y < 120; y += 5) yield* shownAt(150, y)
+        const knobs = [yield* shownAt(150, 120)]
+        for (let k = 1; k <= 40; k++) knobs.push(yield* shownAt(150 + 1.5 * k, 120))
+        const step = (a: Scene.Point, b: Scene.Point) => Math.hypot(b.x - a.x, b.y - a.y)
+        const steps = Array.zipWith(Array.dropRight(knobs, 1), Array.drop(knobs, 1), step)
+        const most = Array.reduce(steps, 0, (m, d) => Number.max(m, d))
+        expect(most).toBeLessThanOrEqual(3.5)
       })
   )
 })

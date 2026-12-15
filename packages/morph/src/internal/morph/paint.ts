@@ -2,7 +2,7 @@
  * Paint blended: a colour written out blends with another in premultiplied OKLab (`Color.mixMany`), or along an OKLCH
  * hue arc when a two-way blend asks; a palette token, read through the palettes, blends as its light and its dark
  * colour apart, under a token of the mix (`tokenMix`); and the contrast guard, which keeps a text's colour legible
- * against the fill under it while both blend. Plain.
+ * against the fill under it while both blend, in the light palette and the dark. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -45,10 +45,14 @@ export const mixColors = (
   return Color.mixMany([a, ...colors.slice(1)], weights)
 }
 
-/** How a blend reads paint: what names a palette token, a value's swatch in a state's palette, and a mix's token. */
+/**
+ * How a blend reads paint: what names a palette token, a value's swatch in a state's palette and in the blend's (a
+ * mix's, a token's, a written colour's own; none for a value that reads as no colour), and a mix's token.
+ */
 export interface Paints {
   readonly isToken: (k: string) => boolean
   readonly swatchIn: (state: number, value: string) => Scene.Swatch | undefined
+  readonly swatchOf: (value: string) => Scene.Swatch | undefined
   readonly tokenOf: (swatch: Scene.Swatch) => string
 }
 
@@ -74,6 +78,7 @@ export const paintsOf = (
       if (Record.has(own, value)) return own[value]
       return Option.isSome(Color.toOklab(value)) ? { light: value } : undefined
     },
+    swatchOf: (value) => held(value) ?? (Option.isSome(Color.toOklab(value)) ? { light: value } : undefined),
     tokenOf: (swatch) => {
       let h = 0
       for (const c of `${swatch.light} ${swatch.dark ?? swatch.light}`) {
@@ -142,11 +147,17 @@ export const background = (
 /** The contrast of two colours, 1 when either does not read. */
 export const ratio = (a: string, b: string): number => Option.getOrElse(Color.ratio(a, b), () => 1)
 
-/** A text the guard keeps legible: the colours it blends from, by weight, and the least contrast it may fall to. */
+/**
+ * A text the guard keeps legible: the colours it blends from, by weight, and the least contrast it may fall to in the
+ * light palette and in the dark.
+ */
 export interface Guarded {
   readonly colours: ReadonlyArray<readonly [string, number]>
-  /** `min`, or the lower of the ends' own contrasts when one is under it: the guard never pops a text at an end. */
-  readonly floor: number
+  /**
+   * In each palette, `min`, or the lowest of the ends' own contrasts there when one is under it: the guard never pops
+   * a text at an end.
+   */
+  readonly floor: { readonly light: number; readonly dark: number }
 }
 
 /**
@@ -189,16 +200,17 @@ export const namer = (taken: Set<string>) => (id: string): string => {
 }
 
 /**
- * Texts kept legible: each guarded text whose blended colour falls under its floor against the fill under it is
- * taken toward black or white just far enough to stand at the floor (`hold`), or, when it blends between colours
- * that differ, is drawn once in each of them, faded by its weight, each after the first under a name no mark has,
- * `id~1` and on (`crossfade`).
+ * Texts kept legible: each guarded text whose blended colour falls under its floor against the fill under it, in
+ * the light palette or the dark (a palette token, a mix's too, read as each palette reads it; a value that reads as no
+ * colour stands at 1), is taken toward black or white just far enough to stand at the floor, in each palette apart,
+ * under a token of the two where they differ (`hold`); or, when it blends between colours that differ, is drawn once
+ * in each of them, faded by its weight, each after the first under a name no mark has, `id~1` and on (`crossfade`).
  */
 export const guard = (
   marks: ReadonlyArray<Mark>,
   texts: ReadonlyMap<string, Guarded>,
   contrast: Contrast,
-  tokens: (k: string) => boolean
+  paints: Pick<Paints, "isToken" | "swatchOf" | "tokenOf">
 ): ReadonlyArray<Mark> => {
   if (texts.size === 0) return marks
   let fresh: ((id: string) => string) | undefined
@@ -206,11 +218,14 @@ export const guard = (
     const g = m._tag === "Text" ? texts.get(m.id) : undefined
     const fill = m.paint?.fill
     if (g === undefined || fill === undefined) return [m]
-    const bg = background(marks, i, tokens)
-    if (bg === undefined || ratio(fill, bg) >= g.floor) return [m]
+    const bg = background(marks, i, paints.isToken)
+    const swatch = paints.swatchOf(fill) ?? { light: fill }
+    const [light, dark] = [swatch.light, swatch.dark ?? swatch.light]
+    if (bg === undefined || (ratio(light, bg) >= g.floor.light && ratio(dark, bg) >= g.floor.dark)) return [m]
     const distinct = new Set(Array.map(g.colours, ([c]) => c)).size > 1
     if (contrast.policy === "hold" || !distinct) {
-      return [{ ...m, paint: { ...m.paint, fill: legible(fill, bg, g.floor) } }]
+      const [l, d] = [legible(light, bg, g.floor.light), legible(dark, bg, g.floor.dark)]
+      return [{ ...m, paint: { ...m.paint, fill: l === d ? l : paints.tokenOf({ light: l, dark: d }) } }]
     }
     const op = m.paint?.opacity ?? 1
     const sum = Array.reduce(g.colours, 0, (s, c) => s + c[1])

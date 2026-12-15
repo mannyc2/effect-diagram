@@ -26,6 +26,7 @@ import {
   type Guarded,
   isLiteral,
   mixColors,
+  namer,
   ratio,
   type Space
 } from "./paint.ts"
@@ -271,15 +272,8 @@ const crossfaded = (
  * copy has taken before it, so a blend from a blend that draws copies names its own past theirs.
  */
 const namesFor = (states: ReadonlyArray<Scene.Scene>): (id: string) => string => {
-  let taken: Set<string> | undefined
-  return (id) => {
-    taken ??= new Set(Array.flatMap(states, (s) => Array.map(s.marks, (m) => m.id)))
-    let k = 1
-    while (taken.has(`${id}~${k}`)) k++
-    const name = `${id}~${k}`
-    taken.add(name)
-    return name
-  }
+  let next: ((id: string) => string) | undefined
+  return (id) => (next ??= namer(new Set(Array.flatMap(states, (s) => Array.map(s.marks, (m) => m.id)))))(id)
 }
 
 /** The states by weight, heaviest first, the earlier first of two alike. */
@@ -329,7 +323,11 @@ export const blendMarks = (
   const ranked = rankedBy(weights, states.length)
   const texts = new Map<string, Guarded>()
   const next = namesFor(states)
-  const draw = (m: Mark, held: ReadonlyArray<Held>) => {
+  const drawn = new Set<string>()
+  // A mark whose id one drawn before it has (two parts whose heavier marks share one) takes a name no mark has.
+  const draw = (mark: Mark, held: ReadonlyArray<Held>) => {
+    const m = drawn.has(mark.id) ? { ...mark, id: next(mark.id) } : mark
+    drawn.add(m.id)
     out.push(m)
     if (options.contrast !== undefined && m._tag === "Text") {
       const guarded = guardedOf(held, states, options.contrast.min, tokens)

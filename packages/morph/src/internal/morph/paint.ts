@@ -105,10 +105,20 @@ const legible = (colour: string, bg: string, floor: number): string => {
   return best
 }
 
+/** Names under none of `taken`: `id~1`, `id~2` and on, each the first no mark has and none given before it. */
+export const namer = (taken: Set<string>) => (id: string): string => {
+  let k = 1
+  while (taken.has(`${id}~${k}`)) k++
+  const name = `${id}~${k}`
+  taken.add(name)
+  return name
+}
+
 /**
  * Texts kept legible: each guarded text whose blended colour falls under its floor against the fill under it is
  * taken toward black or white just far enough to stand at the floor (`hold`), or, when it blends between colours
- * that differ, is drawn once in each of them, faded by its weight (`crossfade`).
+ * that differ, is drawn once in each of them, faded by its weight, each after the first under a name no mark has,
+ * `id~1` and on (`crossfade`).
  */
 export const guard = (
   marks: ReadonlyArray<Mark>,
@@ -117,6 +127,7 @@ export const guard = (
   tokens: (k: string) => boolean
 ): ReadonlyArray<Mark> => {
   if (texts.size === 0) return marks
+  let fresh: ((id: string) => string) | undefined
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
     const g = m._tag === "Text" ? texts.get(m.id) : undefined
     const fill = m.paint?.fill
@@ -129,9 +140,10 @@ export const guard = (
     }
     const op = m.paint?.opacity ?? 1
     const sum = Array.reduce(g.colours, 0, (s, c) => s + c[1])
+    const named = (fresh ??= namer(new Set(Array.map(marks, (n) => n.id))))
     return Array.map(g.colours, ([c, w], k) => ({
       ...m,
-      id: k === 0 ? m.id : `${m.id}~${k}`,
+      id: k === 0 ? m.id : named(m.id),
       paint: { ...m.paint, fill: c, opacity: sum > 0 ? (op * w) / sum : op }
     }))
   })

@@ -427,13 +427,49 @@ describe("glides lets a mark change between two listed renders the pointer canno
    * Found where the press's grab sits on each knob, at zoom 0.5 the three lie on a line at 18.91, 28.66 and 28.91 px
    * across, and the engine weighs the nearest two: the lamp, lit at 40 and at 59.5 and out at 60, goes out between the
    * last two, 0.25 px apart, which the pointer cannot tell apart. `blend`'s walk steps 1.49 px over both, from 27.85 to
-   * 29.34 (the knob from 57.87 to 60.85), and the lamp goes from lit to out, a whole fade, the 158.11 px diagonal: past
-   * the 47.6 px that the listed renders a px or more apart allow (40 and 60, 10 px apart, fade it whole, 15.81 px a
-   * px), and within what the two the step passes change it.
+   * 29.34, past 60's anchor (the knob drawn from 57.87 to 60), and the lamp goes from lit to out, a whole fade, the
+   * 158.11 px diagonal: past the 47.6 px that the listed renders a px or more apart allow (40 and 60, 10 px apart, fade
+   * it whole, 15.81 px a px), and within what the two the step passes change it.
    */
   it.effect("blend holds on a lamp put out between 59.5 and 60, having checked something", () =>
     Effect.map(lawOn(real, "blend", lamps), (result) => {
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))
+
+  /**
+   * The lamp gone while the knob's centre is between 50 and 53, far from the two that put it out: at zoom 0.5, as the
+   * pointer steps 1.49 px from 23.38 to 24.87 (the knob from 48.94 to 51.92), a whole fade, the 158.11 px diagonal,
+   * against the 47.6 px that 15.81 px a px allows: the step passes no two under a px apart.
+   */
+  it.effect("rejects the lamp gone in a step away from the two that put it out", () =>
+    Effect.map(
+      lawOn(planted((m, knob) => (m.id === "lamp" && knob > 50 && knob < 53 ? gone(m) : m)), "blend", lamps),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "blend fails on case 0, part knob, zoom 0.5, seed 1: mark lamp jumped 158.11 px as the pointer moved 1.49 px"
+        )
+      }
+    ))
+
+  /**
+   * The knob drawn 20 px right once its centre passes 59.75: at zoom 0.5, as the pointer steps 1.49 px over the two and
+   * past 60's anchor, the knob drawn from 57.87 (0.92 of the way from 40 to 59.5) to 60 and 20 on, its box moves 22.13
+   * units, 11.06 px, against its 1 px a px, half a px, and the 0.25 px that the two move it: 3.73 px.
+   */
+  it.effect("rejects the knob jumping 20 px between the two, which move it a quarter px", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 59.75 ? { ...m, x: m.x + 20 } : m)),
+        "blend",
+        lamps
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "blend fails on case 0, part knob, zoom 0.5, seed 1: mark knob jumped 11.06 px as the pointer moved 1.49 px"
+        )
+      }
+    ))
 })

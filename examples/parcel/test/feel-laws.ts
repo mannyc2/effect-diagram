@@ -101,7 +101,11 @@ interface Known {
 // Merged with m2-feel-laws' `boxOf`, which reads a placed mark's map once, the feel presses a flap on it: `follow`
 // and `order` hold on the flaps (`PRESS_OFF_FLAP`, `OFF_FLAP_WALK`), and `blend` meets `LID_JUMPS`; `order` holds on
 // the box (`BOX_ORDER`, which met `UNASKED` there through the same press). On the lid, with both merged, `small`
-// meets the lid's vary shut for its first frame (`LID_SHUTS`).
+// meets the lid's vary shut for its first frame (`LID_SHUTS`). `blend` holds on the face: the brows' blend fading
+// eye.right.glint 166.03 px in a 1.5 px step that pays 38.31 px of fade (`PACED_LEVERAGE`) is within what `paced`
+// allows since it adds what the pointer pays to `glides`' bound, the face's listed renders fading 242.15 px a px; and
+// the mouth's step between two faces whose anchors lie 0.47 px apart, the state shown drawing the glint 547.16 px on,
+// may change it as much as those two do, which the pointer cannot tell apart (feel/rate.ts `Twins`).
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
   "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
   "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
@@ -126,20 +130,13 @@ const LID_SHUTS = "from the start placed off the middle and leaning, as small's 
 const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth), the grabbed point is 0.51 px from the pointer where a " +
   "listed state's is under it, with the kernel's `fadeIn` on; off, the mouth holds and the brows (case 2, " +
   "brows/left) leave it 1.39 px off at a listed state: undiagnosed (m2-drag, M2)"
-const FACE_PACED = "the brows' blend moves eye.right.glint 166.03 px in a frame where `paced` pays 40.31 px, the " +
-  "kernel's `fadeIn` on or off"
-const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list by a fade's pace and the pointer's " +
-  "own travel, mark for px, while a vary's or a blend's marks move by its leverage, as `glides` allows: a landing " +
-  "the pointer explains, shown at once (JOIN_FADES), or taken as the end of a fade under way, moves more " +
-  "(feel/laws/continuous.ts paced; m2-feel-laws, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: FACE_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "blend", on: "flaps", bug: LID_JUMPS },
-  { law: "blend", on: "face", bug: `${PACED_LEVERAGE}: ${FACE_PACED}` }
+  { law: "blend", on: "flaps", bug: LID_JUMPS }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

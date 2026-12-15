@@ -17,8 +17,8 @@ import type { Ctx } from "../context.ts"
 import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSettled } from "../drive.ts"
 import { shownFrom, type Starts, startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
-import { line, middleOf, shuffle, through } from "../paths.ts"
-import { type Frame, frameOf, type Near, outrunNear, rateOf, ratesNear } from "../rate.ts"
+import { line, middleOf, shuffle, through, toSegment } from "../paths.ts"
+import { type Frame, frameOf, leewayOf, type Near, outrunNear, ratesNear } from "../rate.ts"
 import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
 import { sameAction } from "./stamps.ts"
 
@@ -50,16 +50,16 @@ const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [
 /**
  * Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), no mark changes more
  * than twice what the listed states change per px of the pointer's move, at the press or where either preview's state
- * is (`near`), and half a px (`rate.ts`).
+ * is (`near`), and half a px, and as much as two the pointer passes and cannot tell apart change it (`rate.ts`).
  */
 export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
-    const rate = rateOf(ctx)
-    if (Option.isNone(rate)) return
+    const leeway = leewayOf(ctx)
+    if (Option.isNone(leeway)) return
     for (const [a, b] of settledPairs(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
       const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
-      const most = yield* outrunNear(ctx, rate.value, near, [a, b], frames, d)
+      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], frames, d)
       yield* check(
         most.change <= most.allowed,
         `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`,
@@ -85,21 +85,21 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
 /**
  * A frame shows no more than the pointer explains, with the fade it pays for: from the last settled continuous preview
  * in an epoch to each continuous preview after it, settled or not (`sinceSettled`), no mark changes more than `glides`
- * allows over the pointer's move (twice the listed rate, and half a px), which a continuous match may show at once,
- * unfaded, as it tracks the pointer (JOIN_FADES), and the share of a whole fade the pointer pays for over that move and
- * its time (`admitted`), counted as the scene's diagonal as `still` counts it. What moves marks further than the
- * pointer explains fades in over the scene on screen as the pointer pays (drag-semantics §5), and a frame that shows
- * more of it, while its renders run too, jumps.
+ * allows over the pointer's move (twice the listed rate, half a px, and what two it passes and cannot tell apart
+ * change), which a continuous match may show at once, unfaded, as it tracks the pointer (JOIN_FADES), and the share of
+ * a whole fade the pointer pays for over that move and its time (`admitted`), counted as the scene's diagonal as
+ * `still` counts it. What moves marks further than the pointer explains fades in over the scene on screen as the
+ * pointer pays (drag-semantics §5), and a frame that shows more of it, while its renders run too, jumps.
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>, near: Near<A, R>) =>
   Effect.gen(function*() {
-    const rate = rateOf(ctx)
-    if (Option.isNone(rate)) return
+    const leeway = leewayOf(ctx)
+    if (Option.isNone(leeway)) return
     for (const [a, b] of sinceSettled(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
       const paid = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
       const frames = [frameOf(a.preview.scene), frameOf(b.preview.scene)] as const
-      const most = yield* outrunNear(ctx, rate.value, near, [a, b], frames, d, paid)
+      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], frames, d, paid)
       yield* check(
         most.change <= most.allowed,
         `mark ${most.id} moved ${most.change.toFixed(2)} px from the last settled frame, past the ${
@@ -148,8 +148,8 @@ const statesGlide = <S, A, R, E>(
   near: Near<A, R>
 ) =>
   Effect.gen(function*() {
-    const rate = rateOf(ctx)
-    if (Option.isNone(rate)) return
+    const leeway = leewayOf(ctx)
+    if (Option.isNone(leeway)) return
     const drawings = new Map<Seen<A>, Drawing>()
     const drawingOf = (s: Seen<A>) =>
       Effect.gen(function*() {
@@ -161,7 +161,7 @@ const statesGlide = <S, A, R, E>(
       const [from, to] = [yield* drawingOf(a), yield* drawingOf(b)]
       if (Option.isNone(from) || Option.isNone(to)) continue
       const d = hyp(a.sample.at, b.sample.at)
-      const most = yield* outrunNear(ctx, rate.value, near, [a, b], [from.value, to.value], d)
+      const most = yield* outrunNear(ctx, leeway.value, near, [a, b], [from.value, to.value], d)
       yield* check(
         most.change <= most.allowed,
         `the state shown jumped: mark ${most.id} moved ${most.change.toFixed(2)} px as the pointer moved ${
@@ -301,13 +301,6 @@ const hullOf = (points: ReadonlyArray<Point>): ReadonlyArray<Point> => {
     return out.slice(0, -1)
   }
   return [...chain(sorted), ...chain([...sorted].reverse())]
-}
-
-const toSegment = (p: Point, a: Point, b: Point): number => {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
-  const l2 = dx * dx + dy * dy
-  const t = l2 === 0 ? 0 : Number.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, { minimum: 0, maximum: 1 })
-  return hyp(p, { x: a.x + t * dx, y: a.y + t * dy })
 }
 
 /** How far a point lies outside a hull: zero inside it. */

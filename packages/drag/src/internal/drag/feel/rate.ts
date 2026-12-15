@@ -7,9 +7,10 @@
  * change, a whole fade counted as the scene's diagonal. A text two listed renders draw in other words or another face
  * is crossfaded from one to the other, a whole fade of it shown. A frame outruns the rate where some mark moves more
  * than twice what the listed renders move over the pointer's move, and half a px, or fades more than twice what they
- * move or fade: a fade explains no move, and words changing explain a text's fade alone. The rate is read at the press
- * and, where a frame outruns that, where the frame's state is (`rateAt`), and the larger holds. Plain, apart from the
- * renders `rateAt` draws.
+ * move or fade: a fade explains no move, and words changing explain a text's fade alone. Two listed renders whose
+ * anchors lie under a px apart give no rate: the pointer cannot tell them apart (`Twins`), and a step that passes both
+ * may change each mark as much as they change it, besides. The rate is read at the press and, where a frame outruns
+ * that, where the frame's state is (`rateAt`), and the larger holds. Plain, apart from the renders `rateAt` draws.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -21,6 +22,7 @@ import { type Ctx, drawn, heldFrom } from "./context.ts"
 import type { Seen } from "./drive.ts"
 import { type Shown, shownFrom, type Starts } from "./epochs.ts"
 import { screenAnchors } from "./look.ts"
+import { toSegment } from "./paths.ts"
 import { boxMove, type Drawn, drawnOf, gripIn, heldKey, hyp, type Point, toScreen } from "./space.ts"
 
 /** How much the listed renders change per screen px of the pointer, at most. */
@@ -91,15 +93,15 @@ const listingOf = (at: Point, scene: Scene.Scene): Listing => {
   return { at, frame: frameOf(scene), points }
 }
 
-/** The most any point of a mark two listings draw alike moves, in screen px at `zoom`. */
-const pointsChange = (a: Listing, b: Listing, zoom: number): number => {
-  let most = 0
-  for (const [id, p] of a.points) {
-    const q = b.points.get(id)
-    if (q !== undefined) most = Math.max(most, Option.getOrElse(pointsMove(p, q), () => 0) * zoom)
-  }
-  return most
+/** The most any point of mark `id` moves from one listing to the other, in screen px at `zoom` (`pointsMove`). */
+const pointsMoved = (a: Listing, b: Listing, id: string, zoom: number): number => {
+  const [p, q] = [a.points.get(id), b.points.get(id)]
+  return p === undefined || q === undefined ? 0 : Option.getOrElse(pointsMove(p, q), () => 0) * zoom
 }
+
+/** The most any point of a mark two listings draw alike moves, in screen px at `zoom`. */
+const pointsChange = (a: Listing, b: Listing, zoom: number): number =>
+  Array.reduce([...a.points.keys()], 0, (most, id) => Math.max(most, pointsMoved(a, b, id, zoom)))
 
 /** Whether two texts draw the same words in the same face: their lines, and their font but for its size. */
 const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
@@ -107,16 +109,19 @@ const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
   (a.font.style ?? "normal") === (b.font.style ?? "normal") && a.font.src === b.font.src &&
   a.lines.length === b.lines.length && Array.every(a.lines, (line, i) => line === b.lines[i])
 
-/** The most a text two frames draw in other words or another face shows in either, a whole fade counted as `fade`. */
-const wordsChange = (a: Frame, b: Frame, fade: number): number => {
-  let most = 0
-  for (const [id, text] of a.texts) {
-    const other = b.texts.get(id)
-    if (other === undefined || sameWords(text, other)) continue
-    most = Math.max(most, (a.drawn.get(id)?.opacity ?? 0) * fade, (b.drawn.get(id)?.opacity ?? 0) * fade)
-  }
-  return most
+/**
+ * How much of text `id` two frames show in either where they draw it in other words or another face, a whole fade
+ * counted as `fade`: none where they draw it alike, or one does not draw it as a text.
+ */
+const wordsShown = (a: Frame, b: Frame, id: string, fade: number): number => {
+  const [p, q] = [a.texts.get(id), b.texts.get(id)]
+  if (p === undefined || q === undefined || sameWords(p, q)) return 0
+  return Math.max(a.drawn.get(id)?.opacity ?? 0, b.drawn.get(id)?.opacity ?? 0) * fade
 }
+
+/** The most a text two frames draw in other words or another face shows in either, a whole fade counted as `fade`. */
+const wordsChange = (a: Frame, b: Frame, fade: number): number =>
+  Array.reduce([...a.texts.keys()], 0, (most, id) => Math.max(most, wordsShown(a, b, id, fade)))
 
 /** Two rates as one: the larger of each. */
 const larger = (a: Rate, b: Rate): Rate => ({
@@ -149,33 +154,89 @@ const changesOf = (
     return { moves: Math.max(most.moves, change.move), fades: Math.max(most.fades, change.fade) }
   })
 
+/** Every two of some listings, each two once. */
+const pairsOf = (states: ReadonlyArray<Listing>): ReadonlyArray<readonly [Listing, Listing]> =>
+  Array.flatMap(states, (a, i) => Array.map(states.slice(i + 1), (b) => [a, b] as const))
+
 /**
  * What some listed renders change per screen px of the pointer, at most: over every two whose anchors lie a px or
  * more apart, the most any mark moves, by its box or its points, the most any fades, and the most a text whose words
  * change shows. None with fewer than two such.
  */
-const rateAmong = <S, A, R, E>(ctx: Ctx<S, A, R, E>, states: ReadonlyArray<Listing>): Option.Option<Rate> => {
-  let most = Option.none<Rate>()
-  for (let i = 0; i < states.length; i++) {
-    const a = states[i]
-    for (const b of states.slice(i + 1)) {
-      const d = a === undefined ? 0 : hyp(a.at, b.at)
-      if (a === undefined || d < 1) continue
-      const changes = changesOf(a.frame, b.frame, ctx.zoom, ctx.diag)
-      const rate = {
-        moves: Math.max(changes.moves, pointsChange(a, b, ctx.zoom)) / d,
-        fades: changes.fades / d,
-        words: wordsChange(a.frame, b.frame, ctx.diag) / d
-      }
-      most = Option.some(Option.match(most, { onNone: () => rate, onSome: (r) => larger(r, rate) }))
+const rateAmong = <S, A, R, E>(ctx: Ctx<S, A, R, E>, states: ReadonlyArray<Listing>): Option.Option<Rate> =>
+  Array.reduce(pairsOf(states), Option.none<Rate>(), (most, [a, b]) => {
+    const d = hyp(a.at, b.at)
+    if (d < 1) return most
+    const changes = changesOf(a.frame, b.frame, ctx.zoom, ctx.diag)
+    const rate = {
+      moves: Math.max(changes.moves, pointsChange(a, b, ctx.zoom)) / d,
+      fades: changes.fades / d,
+      words: wordsChange(a.frame, b.frame, ctx.diag) / d
+    }
+    return Option.some(Option.match(most, { onNone: () => rate, onSome: (r) => larger(r, rate) }))
+  })
+
+/** How much a mark changes from one drawing to another, in screen px. */
+export interface Change {
+  /** Its move, by its box or its points. */
+  readonly move: number
+  /** Its fade, a whole fade counted as the scene's diagonal; its move, or what a text's other words show, if more. */
+  readonly fade: number
+}
+
+/**
+ * Two listed renders whose anchors lie under a px apart, which the pointer cannot tell apart and `rateAmong` reads no
+ * rate off: a blend's weights between them swing as steeply as they lie close, so a step past them may show what one
+ * draws, and the next the other. Where the pointer finds each, and how much each mark changes from one to the other.
+ */
+export interface Twins {
+  readonly at: readonly [Point, Point]
+  readonly changes: ReadonlyMap<string, Change>
+}
+
+/** How much each mark two listings draw changes from one to the other, by id (`Change`). */
+const changesBetween = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Listing, b: Listing): ReadonlyMap<string, Change> =>
+  new Map(Array.map(idsOf(a.frame, b.frame), (id) => {
+    const box = changeOf(a.frame.drawn.get(id), b.frame.drawn.get(id), ctx.zoom, ctx.diag)
+    const move = Math.max(box.move, pointsMoved(a, b, id, ctx.zoom))
+    return [id, { move, fade: Math.max(move, box.fade, wordsShown(a.frame, b.frame, id, ctx.diag)) }] as const
+  }))
+
+/** What the listed renders allow a frame: what they change per screen px of the pointer, and their twins. */
+export interface Leeway {
+  readonly rate: Rate
+  readonly twins: ReadonlyArray<Twins>
+}
+
+/**
+ * What the listed states allow a frame: their rate (`rateAmong`), and every two of them that are twins (`Twins`).
+ * None with fewer than two whose anchors lie a px or more apart.
+ */
+export const leewayOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<Leeway> => {
+  const listings = Array.map(screenAnchors(ctx), (a) => listingOf(a.at, a.listed.scene))
+  const twins = Array.flatMap(
+    pairsOf(listings),
+    ([a, b]): ReadonlyArray<Twins> =>
+      hyp(a.at, b.at) < 1 ? [{ at: [a.at, b.at], changes: changesBetween(ctx, a, b) }] : []
+  )
+  return Option.map(rateAmong(ctx, listings), (rate) => ({ rate, twins }))
+}
+
+/**
+ * How much each mark may change as the pointer steps from `p` to `q` past twins, by id: the most any twins whose
+ * anchors both lie within a px of the step change it.
+ */
+const passedBy = (twins: ReadonlyArray<Twins>, p: Point, q: Point): ReadonlyMap<string, Change> => {
+  const most = new Map<string, Change>()
+  for (const twin of twins) {
+    if (!Array.every(twin.at, (at) => toSegment(at, p, q) <= 1)) continue
+    for (const [id, change] of twin.changes) {
+      const had = most.get(id) ?? { move: 0, fade: 0 }
+      most.set(id, { move: Math.max(had.move, change.move), fade: Math.max(had.fade, change.fade) })
     }
   }
   return most
 }
-
-/** What the listed states change per screen px of the pointer, at most (`rateAmong`). */
-export const rateOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<Rate> =>
-  rateAmong(ctx, Array.map(screenAnchors(ctx), (a) => listingOf(a.at, a.listed.scene)))
 
 /** A mark's change from one frame to another, and what it is allowed. */
 export interface Outrun {
@@ -186,9 +247,9 @@ export interface Outrun {
 
 /**
  * The mark that most outruns `rate` from one frame to the next, the pointer moving `d` px between them, against twice
- * the rate over `d`, half a px and `extra` px more: its move against what the listed renders move; its fade, a whole
- * fade counted as the scene's diagonal, against what they move or fade, and a text's against what its words show too.
- * Where none outruns it, the one nearest to.
+ * the rate over `d`, half a px and `extra` px more, and as much as the twins the pointer passes change it (`passed`):
+ * its move against what the listed renders move; its fade, a whole fade counted as the scene's diagonal, against what
+ * they move or fade, and a text's against what its words show too. Where none outruns it, the one nearest to.
  */
 export const outrun = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
@@ -196,7 +257,8 @@ export const outrun = <S, A, R, E>(
   b: Frame,
   rate: Rate,
   d: number,
-  extra = 0
+  extra = 0,
+  passed: ReadonlyMap<string, Change> = new Map()
 ): Outrun => {
   const bound = (r: number) => 2 * r * d + 0.5 + extra
   const [moved, faded] = [bound(rate.moves), bound(Math.max(rate.moves, rate.fades))]
@@ -205,7 +267,8 @@ export const outrun = <S, A, R, E>(
   for (const id of idsOf(a, b)) {
     const { fade, move } = changeOf(a.drawn.get(id), b.drawn.get(id), ctx.zoom, ctx.diag)
     const text = a.texts.has(id) || b.texts.has(id)
-    for (const [change, ok] of [[move, moved], [fade, text ? worded : faded]] as const) {
+    const twins = passed.get(id) ?? { move: 0, fade: 0 }
+    for (const [change, ok] of [[move, moved + twins.move], [fade, (text ? worded : faded) + twins.fade]] as const) {
       if (change - ok > worst.change - worst.allowed) worst = { id, change, allowed: ok }
     }
   }
@@ -283,11 +346,12 @@ export const ratesNear = <S, A, R, E>(
 /**
  * The mark that most outruns the rate from one seen frame to the next, the pointer moving `d` px between them
  * (`outrun`): the listed renders' rate, or, where some mark outruns that, the largest of it and the rates where the
- * two frames' states are (`near`), whose listed renders may change faster there than at the press.
+ * two frames' states are (`near`), whose listed renders may change faster there than at the press; either with what
+ * the twins the pointer passes from one frame's sample to the other's change (`passedBy`).
  */
 export const outrunNear = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
-  rate: Rate,
+  leeway: Leeway,
   near: Near<A, R>,
   seen: readonly [Seen<A>, Seen<A>],
   frames: readonly [Frame, Frame],
@@ -295,8 +359,9 @@ export const outrunNear = <S, A, R, E>(
   extra = 0
 ): Effect.Effect<Outrun, never, R> =>
   Effect.gen(function*() {
-    const most = outrun(ctx, frames[0], frames[1], rate, d, extra)
+    const passed = passedBy(leeway.twins, seen[0].sample.at, seen[1].sample.at)
+    const most = outrun(ctx, frames[0], frames[1], leeway.rate, d, extra, passed)
     if (most.change <= most.allowed) return most
     const there = Array.getSomes([yield* near(seen[0]), yield* near(seen[1])])
-    return outrun(ctx, frames[0], frames[1], Array.reduce(there, rate, larger), d, extra)
+    return outrun(ctx, frames[0], frames[1], Array.reduce(there, leeway.rate, larger), d, extra, passed)
   })

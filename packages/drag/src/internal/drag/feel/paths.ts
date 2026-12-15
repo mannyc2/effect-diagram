@@ -13,6 +13,14 @@ export const line = (a: Point, b: Point, step: number): ReadonlyArray<Point> => 
   return out
 }
 
+/** How far `p` lies from the segment from `a` to `b`, a step of a path. */
+export const toSegment = (p: Point, a: Point, b: Point): number => {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const l2 = dx * dx + dy * dy
+  const t = l2 === 0 ? 0 : Number.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, { minimum: 0, maximum: 1 })
+  return hyp(p, { x: a.x + t * dx, y: a.y + t * dy })
+}
+
 /** A walk from `from` through each stop in turn, `step` px a sample. */
 export const through = (from: Point, stops: ReadonlyArray<Point>, step: number): ReadonlyArray<Point> => {
   const out: Array<Point> = []

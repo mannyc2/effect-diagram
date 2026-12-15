@@ -74,7 +74,16 @@ const filmOver = <Msg>(h: Html.H<Msg>, seen: Seen, o: Options) =>
     }
   })
 
-/** How the board marks its parts: the selection pinned and what it ties, the part held, the parts that move. */
+/** Whether the drawing is wider than the box it was given, which then scrolls it. */
+const scrolls = (scene: Scene.Scene) =>
+  scene.fit.given !== undefined && scene.width * scene.fit.scale > scene.fit.given + 0.5
+
+/**
+ * How the board marks its parts: the selection pinned and what it ties, the part held, the parts that move. While a
+ * part is held, the pointer can carry it past the scene's edge (`Drag.withFloating`: it never leaves the pointer), so
+ * nothing cuts what leaves the drawing (`uncut`) where the drawing fits its box and its camera is at home; a zoomed or
+ * panned drawing is a window onto the scene, and one wider than its box scrolls in it, each cut at its edge.
+ */
 const optionsOf = (v: Viewed, seen: Seen, label: string | undefined, scheme: Look.Scheme | undefined): Options => {
   const s = seen.state
   const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
@@ -87,7 +96,9 @@ const optionsOf = (v: Viewed, seen: Seen, label: string | undefined, scheme: Loo
     grab: (part) => part !== undefined && v.moves(part),
     held: drag?.part
   }
-  return { label, scheme, parts, fill: true, desc: false, live: { marking, ring: pinned, transform: transformOf(s) } }
+  const transform = transformOf(s)
+  const uncut = drag !== undefined && transform === undefined && s.width !== undefined && !scrolls(seen.onScreen)
+  return { label, scheme, parts, fill: true, desc: false, uncut, live: { marking, ring: pinned, transform } }
 }
 
 /** Each plugin's layer over the drawing, in the drawing's box, taking no pointer but where the plugin's own parts do. */
@@ -124,15 +135,13 @@ const COLOR_SCHEME = { light: "light", dark: "dark", attribute: ATTRIBUTE_SCHEME
 const drawingOf = <Msg>(h: Html.H<Msg>, v: Viewed, seen: Seen, o: Options, plugins: ReadonlyArray<Placed>) => {
   const scene: Scene.Scene = seen.onScreen
   const naturalW = scene.width * scene.fit.scale
-  const minW = scene.fit.given !== undefined && naturalW > scene.fit.given + 0.5
-    ? `min-width:${Svg.num(naturalW)}px;`
-    : ""
+  const minW = scrolls(scene) ? `min-width:${Svg.num(naturalW)}px;` : ""
   // Given no width and not yet measured, every form, switched by container queries, so nothing re-forms on load.
   return seen.state.width === undefined
     ? forms(h, v.forms(), o)
     : h.div.attrs({
       class: "ed-plane",
-      style: `position:relative;max-width:${Svg.num(naturalW)}px;${minW}overflow:hidden`
+      style: `position:relative;max-width:${Svg.num(naturalW)}px;${minW}overflow:${o.uncut ? "visible" : "hidden"}`
     }).children(svgOf(h, scene, o), filmOver(h, seen, o), overlaysOf(h, plugins))
 }
 
@@ -147,7 +156,7 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
   const s = seen.state
   const o = optionsOf(v, seen, label, scheme)
   const drag = s.interaction._tag === "Dragging"
-  const style = `position:relative;overflow-x:auto;container-type:inline-size;color-scheme:${
+  const style = `position:relative;${o.uncut ? "" : "overflow-x:auto;"}container-type:inline-size;color-scheme:${
     COLOR_SCHEME[scheme ?? "light"]
   }${drag ? ";user-select:none" : ""}`
   // Focus from the keyboard says how the keys walk only when at least one part of the scene drawn moves.

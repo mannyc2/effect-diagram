@@ -447,6 +447,15 @@ _In progress, led from gpu since 2026-12-14._
     - **Pinned:**
       - MOUTH_FILLS, the docs face, goes to m2-drag's round 6.
       - BYTE_ROUNDS, `still`'s reading of a written byte, goes to m2-feel-laws.
+  - `v2/m2-interaction`'s round 6 (cace8748):
+    - **One voice.** The board and the stage say what they do through the page's `A11y.Announcer`, once per step, keyed
+      "selection", "drag" and "zoom", each throttled to one announcement per 250 ms. Given no announcer, the board makes
+      its own, and its view hears it (`Heard`) and shows it in the live region. Spec 04 §5 box 4 is met whole.
+    - **A drop's end is settled before the board lets go of it.** Only the drop's own commit settles it, landed or not.
+      So a drop the page refuses after another change landed is put back, never dropped. `acceptEffectServicesLaw`
+      also drives a keyboard drop held in `accept`.
+    - **The keys take a line's other end.** Shift with Space or Enter, again, switches the end held, on a board and on
+      a stage. Since `keyboardDragLaw` found it, the keys take a line by an end wherever the line can move.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -526,6 +535,10 @@ _In progress, led from gpu since 2026-12-14._
     grab within 0.5 px of the pointer, whatever the edit does to it (EDIT_MOVES_HELD).
   - **A paint that one drawing lacks reads as clear,** in the engine's measure and in `still`'s alike (FAINT_WHOLE).
     Before, it read as unread, which hid a snap between none and a colour.
+  - **While a drop waits for the page's `accept`,** another change that commits plays on screen, and the part shows in
+    hand until the page answers. Holding the screen would delay a collaborator's edit for as long as the page takes.
+  - **The view passes the browser's coalesced points, at the events' own times** (m2-ui's round 4). Today no sample from
+    a browser carries any, so the engine's coalesced matching (law 12) runs only in tests.
   - **MOUTH_FILLS is the drawing's to fix.** A fill that turns from nothing to whole, with no travel to explain it, is a
     discontinuity, and the engine is right to fade it in. So the docs face draws its mouth as one closed shape at every
     openness, and its fill grows with its area. Both measures count a paint change as whole, whatever the mark's area.

@@ -378,3 +378,54 @@ describe("Morph.between, a group", () => {
     expect([Morph.between(a, b, 0).groups, Morph.between(a, b, 1).groups]).toEqual([a.groups, b.groups])
   })
 })
+
+describe("Morph.between, its ids", () => {
+  // Every mix draws each id once (`idsOnce`), whatever its marks are matched by.
+  const ids = (s: Scene.Scene) => Array.map(s.marks, (m) => m.id)
+  const rect = (id: string, part: string): Scene.Rect => ({
+    _tag: "Rect",
+    id,
+    role: "node",
+    part,
+    x: 0,
+    y: 0,
+    width: 10,
+    height: 10
+  })
+
+  it("a text kept legible by a crossfade draws its second colour under a name no mark has", () => {
+    // "title" black, then white, on a grey card (#777777: black reads 4.69 on it and white 4.48, so its floor is
+    // 4.48). Halfway it mixes to a grey of OKLab lightness 0.5, which reads 1.34 there, so the guard draws it black
+    // and white, at 0.5 each. "title~1" is a subtitle of the author's: the white is "title~2".
+    const card: Scene.Mark = { ...rect("card", "nodes/card"), width: 200, height: 100, paint: { fill: "#777777" } }
+    const title = (fill: string) => ({ ...text("title", { lines: ["Draft"], widths: [30] }), paint: { fill } })
+    const sub = text("title~1", { lines: ["v2"], widths: [12], y: 40 })
+    const drawing = (fill: string) => Scene.overlay(Scene.empty(200, 100), [card, title(fill), sub])
+    const [a, b] = [drawing("#000000"), drawing("#ffffff")]
+    const mid = Morph.between(a, b, 0.5, { contrast: { min: 4.5, policy: "crossfade" } })
+    expect(Array.map(mid.marks, (m) => [m.id, m.paint?.fill, r(m.paint?.opacity ?? 1)])).toEqual([
+      ["card", "#777777", 1],
+      ["title", "#000000", 0.5],
+      ["title~2", "#ffffff", 0.5],
+      ["title~1", undefined, 1]
+    ])
+  })
+
+  it("matched by part, a text crossfading from one id to another names its copy past every mark's id", () => {
+    // Part P says "Draft" as "a", then "Final review" as "b"; part Q says "Note" as "b" in the first state alone. At
+    // 0.25 "a" is drawn most and keeps its id; the copy may not be "b", which Q draws: it is "a~1".
+    const say = (id: string, part: string, words: string, y: number) =>
+      text(id, { part, lines: [words], widths: [30], y })
+    const a = Scene.overlay(Scene.empty(200, 100), [say("a", "p", "Draft", 20), say("b", "q", "Note", 60)])
+    const b = Scene.overlay(Scene.empty(200, 100), [say("b", "p", "Final review", 20)])
+    expect(ids(Morph.between(a, b, 0.25, { match: "part" }))).toEqual(["a", "a~1", "b"])
+  })
+
+  it("matched by part, two parts whose heavier marks share an id draw it once, the later under a new name", () => {
+    // "x" draws P in the first state and Q in the second, where "y" draws P. At 0.25 P is drawn as the heavier's
+    // "x", and Q, the second's alone, as "x" too: Q's takes a name no mark has, "x~1".
+    const a = Scene.overlay(Scene.empty(200, 100), [rect("x", "p")])
+    const b = Scene.overlay(Scene.empty(200, 100), [rect("x", "q"), rect("y", "p")])
+    expect(ids(Morph.between(a, b, 0.25, { match: "part" }))).toEqual(["x", "x~1"])
+  })
+})

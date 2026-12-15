@@ -13,7 +13,6 @@ import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as String from "effect/String"
 import type { Choice, Generated, Join } from "./catalogTypes.ts"
 import { contextOf, fixed } from "./context.ts"
 import { endSpecs, intoSpecs, orderSpecs } from "./gestures.ts"
@@ -82,8 +81,6 @@ export const generate = <M>(
   return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
 }
 
-const ARROW = "->"
-
 /** A part known by its place: a list's element with no id and no ends, keyed by its index (`#3`). */
 const PLACED = /^#(0|[1-9]\d*)$/
 
@@ -129,13 +126,14 @@ const shifted = (at: number | undefined, op: Patch.Operation["op"], j: number): 
 }
 
 /**
- * The held part's key once `choice` is drawn. A part known by its place takes the key of the place the choice leaves
- * it in (an order move puts `cards/#1` first: `cards/#0`). A line keyed by its ends (`edges/a->b`, a repeat's `#2`
- * dropped) follows the end it moved to the part it names now. Any other part, and a line with an id of its own, keeps
- * its key.
+ * The held part's key once `choice` is drawn from `state`, the model it applies to. A part known by its place takes the
+ * key of the place the choice leaves it in (an order move puts `cards/#1` first: `cards/#0`). A line keyed by its ends
+ * takes the key the drawing gives it once the end its patch writes is moved (`Part.keysOf`): `from->to`, or
+ * `from->to#n` where it is the nth line in `state` to join those ends with no id of its own, a repeat counted among
+ * the lines before it. Any other part, and a line with an id of its own, keeps its key.
  */
-export const heldAfter = (part: string, choice: Choice, grab: Drag.Grab): string =>
-  choice.gesture === "end" ? endAfter(part, choice, grab) : placedAfter(part, choice)
+export const heldAfter = (catalog: Part.Catalog, part: string, choice: Choice, state: unknown): string =>
+  choice.gesture === "end" ? endAfter(catalog, part, choice, state) : placedAfter(part, choice)
 
 /** A part known by its place, at the place the choice's patch leaves it; any other part as it was. */
 const placedAfter = (part: string, choice: Choice): string =>
@@ -152,22 +150,29 @@ const placedAfter = (part: string, choice: Choice): string =>
     () => part
   )
 
-/** A line keyed by its ends, under the key that names its new ends once an end moved. */
-const endAfter = (part: string, choice: Choice, grab: Drag.Grab): string => {
-  const op = choice.patch[0]
-  if (op === undefined || op.op === "remove") return part
-  const moved = op.value
-  if (!Predicate.isString(moved) && !Predicate.isNumber(moved)) return part
-  const isFrom = grab._tag === "End"
-    ? grab.end === "from"
-    : String.endsWith(op.path, "/from") || String.endsWith(op.path, "/source")
-  const after = Option.flatMap(String.indexOf(part, "/"), (slash) => {
-    const prefix = String.slice(part, 0, slash + 1)
-    const id = String.replace(String.slice(part, slash + 1), /#\d+$/, "")
-    return Option.map(String.indexOf(id, ARROW), (arrow) =>
-      isFrom
-        ? `${prefix}${moved}${ARROW}${String.slice(id, arrow + ARROW.length)}`
-        : `${prefix}${String.slice(id, 0, arrow)}${ARROW}${moved}`)
-  })
-  return Option.getOrElse(after, () => part)
-}
+/**
+ * A line keyed by its ends, under the key its element takes in `state` once the end the patch's first operation
+ * writes holds the part it names: the element's own end field, at its place in the list (an end move moves none).
+ */
+const endAfter = (catalog: Part.Catalog, part: string, choice: Choice, state: unknown): string =>
+  Option.getOrElse(
+    Option.gen(function*() {
+      const op = yield* Array.head(choice.patch)
+      const ref = yield* Part.fromKey(part)
+      const keying = yield* Array.findFirst(Part.keyings(catalog), (k) => k.key === ref.collection)
+      const tokens = yield* Part.tokens(op.path)
+      const field = tokens[2]
+      const ends = keying.ends ?? []
+      if (op.op === "remove" || tokens.length !== 3 || tokens[0] !== ref.collection || field === undefined) {
+        return yield* Option.none()
+      }
+      if (!Array.contains(ends, field)) return yield* Option.none()
+      const elements = Part.elementsOf(state, ref.collection)
+      const i = yield* Array.findFirstIndex(Part.keysOf(elements, keying), (k) => k === ref.id)
+      const line = yield* Option.filter(Array.get(elements, i), Predicate.isObject)
+      const moved = yield* Array.replace(elements, i, { ...line, [field]: op.value })
+      const id = yield* Array.get(Part.keysOf(moved, keying), i)
+      return Part.key({ collection: ref.collection, id })
+    }),
+    () => part
+  )

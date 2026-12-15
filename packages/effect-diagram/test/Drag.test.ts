@@ -287,7 +287,7 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
     expect(Drag.transitions(nestedSpec).branch).toEqual({ duration: 90 })
   })
 
-  it("a held line follows a moved `source` end, a repeat's #N dropped (bug #15)", () => {
+  it("a held line follows a moved `source` end, a repeat moved off its ends keeping no #N (bug #15)", () => {
     // A sankey link is grabbed by its band's body, so which end moved is read off the patch: its `source` field.
     const body: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
     const fromC: Diagram.Choice = {

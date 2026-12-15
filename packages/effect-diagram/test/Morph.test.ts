@@ -193,6 +193,20 @@ describe("Morph.between, a text", () => {
     ])
   })
 
+  it("past either end, never under 0 wide nor at a size under 0, as a shape is never under 0 wide", () => {
+    // "Total" at 20, 20 wide, into the same words at 10, 40 wide. At −2 (weights 3 and −2) the width runs to
+    // 3 × 20 − 2 × 40 = −20, held at 0, and the size to 3 × 20 − 2 × 10 = 40; at 3 (weights −2 and 3) the width runs
+    // to −2 × 20 + 3 × 40 = 80 and the size to −2 × 20 + 3 × 10 = −10, held at 0.
+    const big = text("total", { lines: ["Total"], widths: [20], font: { family: "sans-serif", size: 20 } })
+    const small = { ...big, widths: [40], font: { family: "sans-serif", size: 10 } }
+    const at = (t: number) =>
+      Array.map(
+        Morph.between(scene(big), scene(small), t).marks,
+        (m) => (m._tag === "Text" ? [m.widths, m.font.size] : [])
+      )
+    expect([at(-2), at(3)]).toEqual([[[[0], 40]], [[[80], 0]]])
+  })
+
   it("beside a text an author named as a copy is named, each its own: the copy takes a name no mark has", () => {
     // "foo~1" is a note of its own that draws no part, 20 wide, from y 60 to 80: at 0.25 at 65, its box from 55.5.
     // "foo" says "Draft", then "Final review": its box 30 × 0.75 + 70 × 0.25 = 40 wide, and its copy "foo~2".

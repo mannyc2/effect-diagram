@@ -1,15 +1,18 @@
 /**
- * `blend` on Parcel's flaps (`examples/parcel`), against the plants m2-v1-out found it let through: the kernel's fade
- * turned off, so a render that lands shows whole at once (drag-semantics §5), and the lid's vary saving its opening in
- * steps of 10° or 45°, or dropped back to where the drag began on every other half degree, so the lid flickers. Each is
- * planted as m2-v1-out planted it: the fade through the engine's kernel seam, the lid in the patch its vary saves
- * (Parcel's `varied`), which the drag renders and a drop lands. `blend` rejects each, and holds, having checked
- * something, on the correct engine and lid. Parcel's starts and drags are those its own feel laws run from
- * (`examples/parcel/test/feel-laws.ts`), at zoom 1, seed 1.
+ * `blend` on Parcel's flaps (`examples/parcel`), against the plants m2-v1-out found it let through: the lid's vary
+ * saving its opening in steps of 10° or 45°, or dropped back to where the drag began on every other half degree, so the
+ * lid flickers, each planted as m2-v1-out planted it, in the patch its vary saves (Parcel's `varied`), which the drag
+ * renders and a drop lands. `blend` rejects each, and holds, having checked something, on the correct engine and lid.
+ * m2-v1-out's fourth plant, the kernel's fade turned off, so a render that lands shows whole at once (drag-semantics
+ * §5), is `still`'s to reject: a continuous landing within `glides`' bound is explained by the pointer and may show at
+ * once (JOIN_FADES), so on `blend`'s walk the fade turned off can look as the correct engine does, where a landing at
+ * rest cannot. Parcel's starts and drags are those its own feel laws run from (`examples/parcel/test/feel-laws.ts`), at
+ * zoom 1, seed 1.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
+import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -89,9 +92,9 @@ const lidSaving = (lid: (open: number, from: number) => number): Diagram.DragTar
     )
 })
 
-/** `blend` alone on the flaps from every start, at zoom 1. */
-const blendOn = (driver: Driver, target: Diagram.DragTarget<State>) =>
-  Effect.flatMap(cases, (all) => feelWith(driver)(target, all, { laws: ["blend"], zoomLevels: [1] })).pipe(
+/** `law` alone on the flaps from every start, at zoom 1. */
+const lawOn = (law: DragTesting.Law, driver: Driver, target: Diagram.DragTarget<State>) =>
+  Effect.flatMap(cases, (all) => feelWith(driver)(target, all, { laws: [law], zoomLevels: [1] })).pipe(
     Effect.provide(Testing.fixedText())
   )
 
@@ -103,19 +106,10 @@ interface Plant {
   readonly symptom: RegExp
 }
 
-/** A frame shows more of a fade than the pointer pays for: a render shown whole. */
-const UNPACED = /: mark \S+ moved \d+\.\d\d px in a frame, past the \d+\.\d\d px a frame pays of a fade$/
-
 /** The state shown jumps, however its picture fades. */
 const JUMPS = /: the state shown jumped: mark \S+ moved \d+\.\d\d px as the pointer moved \d\.\d\d px$/
 
 const PLANTS: ReadonlyArray<Plant> = [
-  {
-    name: "the kernel's fade turned off: a render that lands shows whole at once",
-    driver: planted({ fadeIn: false }),
-    target: flaps,
-    symptom: UNPACED
-  },
   {
     name: "the lid opening in 10° steps",
     driver: planted({}),
@@ -138,17 +132,33 @@ const PLANTS: ReadonlyArray<Plant> = [
 
 describe("blend on Parcel's flaps", () => {
   it.effect("holds on the correct engine and lid, having checked something", () =>
-    Effect.map(blendOn(planted({}), flaps), ([result]) => {
+    Effect.map(lawOn("blend", planted({}), flaps), ([result]) => {
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))
 
   for (const plant of PLANTS) {
     it.effect(`rejects ${plant.name}`, () =>
-      Effect.map(blendOn(plant.driver, plant.target), ([result]) => {
+      Effect.map(lawOn("blend", plant.driver, plant.target), ([result]) => {
         expect(result?.ok, `blend passed ${plant.name}`).toBe(false)
         expect(result?.message).toMatch(/^blend fails on case \d, part flaps\/(left|right), zoom 1, seed 1: /)
         expect(result?.message).toMatch(plant.symptom)
       }))
   }
+})
+
+describe("still on Parcel's flaps, against the kernel's fade turned off", () => {
+  it.effect("holds on the correct engine, having checked something", () =>
+    Effect.map(lawOn("still", planted({}), flaps), ([result]) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+
+  it.effect("rejects it: a render that lands at rest shows whole at once", () =>
+    Effect.map(lawOn("still", planted({ fadeIn: false }), flaps), ([result]) => {
+      expect(result?.ok, "still passed the kernel's fade turned off").toBe(false)
+      expect(result?.message).toMatch(
+        /^still fails on case \d, part flaps\/(left|right), zoom 1, seed 1: mark \S+ jumped /
+      )
+    }))
 })

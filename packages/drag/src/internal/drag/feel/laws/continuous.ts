@@ -1,7 +1,7 @@
 /**
  * The laws on continuous states (a `vary`, a `between`'s blend), read off the previews marked `continuous`: `follow`
  * (the grabbed point is no farther from the pointer than the nearest listed state would put it), `blend` (marks glide
- * with the pointer, never jump, and a frame fading a render in shows no more of it than the pointer pays; the state
+ * with the pointer, never jump, and no frame shows more than the pointer explains with the fade it pays for; the state
  * shown glides too),
  * `betweenExactAtVertices` (at an anchor the preview is that state's render) and `betweenFarField` (far outside the
  * anchors, a blend mixes at most two of the listed renders). The weights themselves are not in a preview: the last two
@@ -42,21 +42,26 @@ const spread = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<number> => {
 }
 
 /**
- * Each settled continuous preview with the settled one before it in its epoch, none but continuous ones between (an
- * unsettled preview's scene need not stand for its state yet: drag-semantics §5).
+ * Each continuous preview, settled or not, with the last settled one before it in its epoch, none but continuous ones
+ * between: the last whose scene stands for its state (an unsettled preview's need not yet: drag-semantics §5).
  */
-const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> => {
+const sinceSettled = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> => {
   const out: Array<readonly [Seen<A>, Seen<A>]> = []
   let last: Seen<A> | undefined
   for (const b of seen) {
-    if (!b.preview.continuous) last = undefined
-    if (!b.preview.continuous || !b.preview.settled) continue
-    const a = last
-    last = b
-    if (a !== undefined && a.preview.epoch === b.preview.epoch) out.push([a, b])
+    if (!b.preview.continuous) {
+      last = undefined
+      continue
+    }
+    if (last !== undefined && last.preview.epoch === b.preview.epoch) out.push([last, b])
+    if (b.preview.settled) last = b
   }
   return out
 }
+
+/** Each settled continuous preview with the settled one before it in its epoch, none but continuous ones between. */
+const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> =>
+  Array.filter(sinceSettled(seen), ([, b]) => b.preview.settled)
 
 /**
  * Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), no mark changes more
@@ -97,27 +102,28 @@ const unlisted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, shown: Option.Option<A>): sh
   Option.isSome(shown) && !Array.some(ctx.listed, (l) => sameAction(ctx, l.action, shown.value))
 
 /**
- * A frame shows no more of a fade than the pointer pays for: where two settled continuous previews in an epoch
- * (`settledPairs`) each show a state the spec does not list (a vary's numbers, a blend's join), whose render fades in
- * over the scene on screen as it lands (drag-semantics §5), never shown whole at once, no mark changes from one to the
- * next more than that share (`admitted`) of a whole fade, counted as the scene's diagonal as `still` counts it, with
- * the pointer's own travel and half a px. A blend without a join shows a listed member, and is drawn as a mix of its
- * members' renders by their weights, no render fading in: its marks move as fast as the weights do, which `glides`
- * bounds.
+ * A frame shows no more than the pointer explains, with the fade it pays for: from the last settled continuous preview
+ * in an epoch to each continuous preview after it, settled or not (`sinceSettled`), no mark changes more than `glides`
+ * allows over the pointer's move (twice the listed rate, and half a px), which a continuous match may show at once,
+ * unfaded, as it tracks the pointer (JOIN_FADES), and the share of a whole fade the pointer pays for over that move and
+ * its time (`admitted`), counted as the scene's diagonal as `still` counts it. What moves marks further than the
+ * pointer explains fades in over the scene on screen as the pointer pays (drag-semantics §5), and a frame that shows
+ * more of it, while its renders run too, jumps.
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
-    for (const [a, b] of settledPairs(run.seen)) {
-      if (!unlisted(ctx, a.preview.shown) || !unlisted(ctx, b.preview.shown)) continue
+    const rate = spread(ctx)
+    if (Option.isNone(rate)) return
+    for (const [a, b] of sinceSettled(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
       const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
-      const allowed = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag + d + 0.5
+      const allowed = 2 * rate.value * d + 0.5 + admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag
       yield* check(
         most.change <= allowed,
-        `mark ${most.id} moved ${most.change.toFixed(2)} px in a frame, past the ${
+        `mark ${most.id} moved ${most.change.toFixed(2)} px from the last settled frame, past the ${
           allowed.toFixed(2)
-        } px a frame pays of a fade`,
-        () => ({ at: b.sample.at, matchId: b.preview.matchId })
+        } px the pointer's ${d.toFixed(2)} px move explains with the fade it pays for`,
+        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId, settled: b.preview.settled })
       )
       ctx.tally.checked += 1
     }
@@ -207,7 +213,7 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 
 /**
  * `blend`: walking in 1.5 px steps through the anchors and well past them, settling at each, continuous previews glide
- * (`glides`), a frame that shows a state the spec does not list shows no more of its fade than the pointer pays for
+ * (`glides`), every continuous frame, settled or not, shows no more than the pointer explains with the fade it pays for
  * (`paced`), and the state each shows glides too (`statesGlide`).
  */
 export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>

@@ -6,11 +6,11 @@
  * a move with no button held; a press captures its pointer, which shows at the next pointer event
  * (`gotpointercapture`); each move while pressed holds the main button (`buttons` 1, `button` -1); the release is a
  * `pointerup` and at once a `lostpointercapture`, and a `click` where nothing moved between. Control with a wheel is a
- * `wheel` with `ctrlKey`. Two fingers are touches, each with its own pointer (the first primary): both press, then each
- * move is one finger's at a time, and each lift is a `pointerup`, a `lostpointercapture`, and the `pointerout` and
- * `pointerleave` a finger fires as it leaves the screen. Chrome fires more around these that the mount does not hear
- * (`pointerover`, the compatibility mouse and touch events, the box's focus on a press, with no focus ring), and the
- * hands leave them out.
+ * `wheel` with `ctrlKey`, Command with it one with `metaKey`. Two fingers are touches, each with its own pointer (the
+ * first primary): both press, then each move is one finger's at a time, and each lift is a `pointerup`, a
+ * `lostpointercapture`, and the `pointerout` and `pointerleave` a finger fires as it leaves the screen. Chrome fires
+ * more around these that the mount does not hear (`pointerover`, the compatibility mouse and touch events, the box's
+ * focus on a press, with no focus ring), and the hands leave them out.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -87,17 +87,26 @@ const PINCH_GAP = 100
 const PINCH_STEPS = 4
 
 /**
- * Control with the wheel as Chrome fires it, a `MouseEvent` carrying its point and keys: happy-dom's `WheelEvent` is a
- * `UIEvent` that keeps only the deltas, so where the point or the key is missing it is set on the event.
+ * The key a wheel is turned with: Control, as a trackpad's pinch comes, or Command, as a Mac's mouse or two-finger
+ * scroll does with it held.
+ * @stability unstable
  */
-const ctrlWheel = (at: Scene.Point, deltaY: number): Event => {
-  const init = { clientX: at.x, clientY: at.y, deltaX: 0, deltaY, deltaMode: 0, ctrlKey: true }
+export type WheelKey = "Control" | "Command"
+
+/**
+ * Control or Command with the wheel as Chrome fires it, a `MouseEvent` carrying its point and keys: happy-dom's
+ * `WheelEvent` is a `UIEvent` that keeps only the deltas, so where the point or the key is missing it is set on it.
+ */
+const heldWheel = (at: Scene.Point, deltaY: number, key: WheelKey): Event => {
+  const [ctrlKey, metaKey] = [key === "Control", key === "Command"]
+  const init = { clientX: at.x, clientY: at.y, deltaX: 0, deltaY, deltaMode: 0, ctrlKey, metaKey }
   const e = new WheelEvent("wheel", { ...init, bubbles: true, cancelable: true, composed: true })
-  return e.ctrlKey === true && e.clientX === at.x && e.clientY === at.y ? e : Object.defineProperties(e, {
+  const kept = e.ctrlKey === ctrlKey && e.metaKey === metaKey && e.clientX === at.x && e.clientY === at.y
+  return kept ? e : Object.defineProperties(e, {
     clientX: { value: at.x },
     clientY: { value: at.y },
-    ctrlKey: { value: true },
-    metaKey: { value: false },
+    ctrlKey: { value: ctrlKey },
+    metaKey: { value: metaKey },
     shiftKey: { value: false },
     altKey: { value: false }
   })
@@ -116,8 +125,8 @@ export interface Hands {
   readonly move: (at: Scene.Point) => Effect.Effect<void>
   /** The main button let go. */
   readonly up: (at: Scene.Point) => Effect.Effect<void>
-  /** Control with the wheel, `deltaY` px. */
-  readonly wheel: (at: Scene.Point, deltaY: number) => Effect.Effect<void>
+  /** Control with the wheel, or Command (`key`), `deltaY` px. */
+  readonly wheel: (at: Scene.Point, deltaY: number, key?: WheelKey) => Effect.Effect<void>
   /**
    * Two fingers spread `by` times about a point: pressed 100 px apart, the first above the point, then moved apart in
    * four moves each, the first finger and then the second, and lifted, the second first.
@@ -187,7 +196,7 @@ export const make = (
         return fire([...shown(at), mouse("pointermove", at, -1, 1)])
       },
       up: (at) => fire(released(at)),
-      wheel: (at, deltaY) => fire([...to(at), ctrlWheel(at, deltaY)]),
+      wheel: (at, deltaY, key = "Control") => fire([...to(at), heldWheel(at, deltaY, key)]),
       pinch: (at, by) => fire(pinched(at, by))
     }
   })

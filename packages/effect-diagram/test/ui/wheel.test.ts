@@ -3,10 +3,11 @@
  * The board's view and the board's wheel (`Options.camera.wheelBehavior`, spec 04 §3.3): which wheels over the board
  * are the board's, the same on every host. Given "zoom" or "pan", a plain wheel over the board is the board's: the view
  * prevents its default (the page does not scroll) and gives it to the board with `ctrl` false, so it zooms about the
- * pointer or pans by its deltas as the stage's camera does; Control or Command with the wheel zooms. Given "none", no
- * wheel is the board's: every wheel, with Control or not, is the page's. Given none at all, a plain wheel is the
- * page's, so an embedded board never takes the page's scroll, and Control or Command with the wheel zooms the board.
- * A view whose board changes follows the new board's option.
+ * pointer or pans by its deltas as the stage's camera does; Control or Command with the wheel zooms, Control given as
+ * `ctrl` and Command apart from it, as `meta`. Given "none", no wheel is the board's: every wheel, with Control or
+ * not, is the page's. Given none at all, a plain wheel is the page's, so an embedded board never takes the page's
+ * scroll, and Control or Command with the wheel zooms the board. A view whose board changes follows the new board's
+ * option.
  *
  * The view is hydrated over the server's markup in happy-dom (`ssr`), so its gesture mount listens on a real box, and
  * each wheel is a DOM event fired over the drawing. happy-dom lays nothing out, so a point of the page is the view's
@@ -14,8 +15,9 @@
  * by hand as in `../board/camera.test.ts`: the board's camera centres the scene on screen, `w × h`; its `(x, y)` is the
  * scene point at the middle `m = (w / 2, h / 2)` and home is `m` at zoom 1, which shows each scene point at its own
  * px. A zoom to `z'` about the view point `a` keeps the scene point `s` under `a`: `(x', y') = s - (a - m) / z'`; a pan
- * by the view deltas `d` moves the camera by `d / z`; a wheel's zoom is `2 ^ (-deltaY / 500)`, with Control or Command
- * too for a wheel of 100 px or more, as each here is (a trackpad's pinch, a few px a wheel: `./trackpad.test.ts`).
+ * by the view deltas `d` moves the camera by `d / z`; a wheel's zoom is `2 ^ (-deltaY / 500)`, with Command too, and
+ * with Control for a wheel of 100 px or more, as each here is (a trackpad's pinch, a few px a wheel:
+ * `./trackpad.test.ts`).
  *
  * Each check is also run on a planted mutant, which it must reject: the view as it was before it read the board's
  * `wheelBehavior` (`ViewAdapter.wheelBehavior`), every plain wheel the page's; and, for a board given none, a view that
@@ -197,10 +199,16 @@ const switching = (embedded: Adapter, panned: Adapter) =>
     view: (h) => BoardView.make(h.props.board === "embedded" ? embedded : panned)(h)
   })
 
-/** The board took the wheel: its default prevented, the wheel given as it came, and the camera at `camera`. */
-const taken = (wheel: Wheel, ctrl: boolean, camera: ReadonlyArray<number>): Wheeled => ({
+/** The keys a wheel is given to the board with: Control as `ctrl`, and Command apart from it, as `meta`. */
+const keysOf = (held: Wheel["held"]) => held === "Command" ? { ctrl: false, meta: true } : { ctrl: held === "Control" }
+
+/**
+ * The board took the wheel: its default prevented, the wheel given as it came, with the keys held, and the camera at
+ * `camera`.
+ */
+const taken = (wheel: Wheel, camera: ReadonlyArray<number>): Wheeled => ({
   prevented: true,
-  given: [{ _tag: "Wheel", at: wheel.at, deltaX: wheel.deltaX, deltaY: wheel.deltaY, ctrl }],
+  given: [{ _tag: "Wheel", at: wheel.at, deltaX: wheel.deltaX, deltaY: wheel.deltaY, ...keysOf(wheel.held) }],
   camera: near(camera)
 })
 
@@ -221,16 +229,19 @@ describe("BoardView: the board's wheel", () => {
   /**
    * "pan": Control with the wheel 500 px up at the middle m doubles the zoom about m, which keeps the camera's point:
    * (w / 2, h / 2) at zoom 2. A plain wheel of (30, 40) then pans by those deltas over the zoom, (15, 20): the camera
-   * goes to (w / 2 + 15, h / 2 + 20). The board takes both: each default prevented, the plain one given with `ctrl`
-   * false.
+   * goes to (w / 2 + 15, h / 2 + 20). Command with the wheel 500 px up at m zooms too, given with `meta` and not `ctrl`:
+   * it doubles the zoom again about m, to 4, the camera's point kept. The board takes all three: each default
+   * prevented, the plain one given with neither key.
    */
   const pans = (v: Viewing) =>
     Effect.gen(function*() {
       const m = { x: v.w / 2, y: v.h / 2 }
       const zoom: Wheel = { at: m, deltaX: 0, deltaY: -500, held: "Control" }
-      expect(yield* v.wheel(zoom)).toEqual(taken(zoom, true, [m.x, m.y, 2]))
+      expect(yield* v.wheel(zoom)).toEqual(taken(zoom, [m.x, m.y, 2]))
       const pan: Wheel = { at: { x: 100, y: 50 }, deltaX: 30, deltaY: 40 }
-      expect(yield* v.wheel(pan)).toEqual(taken(pan, false, [m.x + 15, m.y + 20, 2]))
+      expect(yield* v.wheel(pan)).toEqual(taken(pan, [m.x + 15, m.y + 20, 2]))
+      const command: Wheel = { at: m, deltaX: 0, deltaY: -500, held: "Command" }
+      expect(yield* v.wheel(command)).toEqual(taken(command, [m.x + 15, m.y + 20, 4]))
     })
 
   it.effect("given \"pan\", a plain wheel pans the board by its deltas over the zoom, and the page does not scroll", () =>
@@ -248,7 +259,7 @@ describe("BoardView: the board's wheel", () => {
       const [a, z] = [{ x: 100, y: 50 }, 2 ** 0.4]
       const wheel: Wheel = { at: a, deltaX: 0, deltaY: -200 }
       expect(yield* v.wheel(wheel)).toEqual(
-        taken(wheel, false, [a.x - (a.x - v.w / 2) / z, a.y - (a.y - v.h / 2) / z, z])
+        taken(wheel, [a.x - (a.x - v.w / 2) / z, a.y - (a.y - v.h / 2) / z, z])
       )
     })
 
@@ -260,15 +271,15 @@ describe("BoardView: the board's wheel", () => {
 
   /**
    * No `wheelBehavior`: a plain wheel of (30, 40) is the page's, neither given to the board nor prevented, so the page
-   * scrolls, and the camera stays home (m, zoom 1). Command with the wheel 500 px up at m is the board's: it doubles the
-   * zoom about m, which keeps the camera's point.
+   * scrolls, and the camera stays home (m, zoom 1). Command with the wheel 500 px up at m is the board's, given with
+   * `meta` and not `ctrl`: it doubles the zoom about m, which keeps the camera's point.
    */
   const embeds = (v: Viewing) =>
     Effect.gen(function*() {
       const m = { x: v.w / 2, y: v.h / 2 }
       expect(yield* v.wheel({ at: { x: 100, y: 50 }, deltaX: 30, deltaY: 40 })).toEqual(left([m.x, m.y, 1]))
       const zoom: Wheel = { at: m, deltaX: 0, deltaY: -500, held: "Command" }
-      expect(yield* v.wheel(zoom)).toEqual(taken(zoom, true, [m.x, m.y, 2]))
+      expect(yield* v.wheel(zoom)).toEqual(taken(zoom, [m.x, m.y, 2]))
     })
 
   it.effect("given no wheelBehavior, a plain wheel is the page's and Control or Command with the wheel zooms", () =>
@@ -313,7 +324,7 @@ describe("BoardView: the board's wheel", () => {
       root.setProps({ board: "panned" })
       yield* settle(panned)
       expect(yield* wheelOver(container, panned, wheel)).toEqual(
-        taken(wheel, false, [panned.w / 2 + 30, panned.h / 2 + 40, 1])
+        taken(wheel, [panned.w / 2 + 30, panned.h / 2 + 40, 1])
       )
     })
 

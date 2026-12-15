@@ -69,10 +69,10 @@ export interface TestBoard<M> {
   /** The drawing's `svg` element's attributes. */
   readonly svg: () => Readonly<Record<string, string>>
   /**
-   * Control with the wheel, `deltaY` px at a point: with a DOM, the board's only where its `wheelBehavior` takes it, as
-   * the gesture mount sends it; with none, the board's always.
+   * Control with the wheel, or Command (`key`), `deltaY` px at a point: with a DOM, the board's only where its
+   * `wheelBehavior` takes it, as the gesture mount sends it; with none, the board's always.
    */
-  readonly wheel: (at: Scene.Point, deltaY: number) => Effect.Effect<void, Play.StepError>
+  readonly wheel: (at: Scene.Point, deltaY: number, key?: Hands.WheelKey) => Effect.Effect<void, Play.StepError>
   /**
    * Two fingers spread `by` times about a point: with a DOM, pressed 100 px apart, the first above the point, then
    * spread in four moves each, as Chrome fires them; with none, one pinch of `by` about the point, as the gesture
@@ -251,8 +251,11 @@ export const mount = <M>(
         return out
       },
       svg: () => attrsOf(root.all(DRAWN)[0]),
-      wheel: (at, deltaY) =>
-        act(byHand((h) => h.wheel(at, deltaY), () => answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY, ctrl: true })))),
+      wheel: (at, deltaY, key = "Control") =>
+        act(byHand(
+          (h) => h.wheel(at, deltaY, key),
+          () => answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY, ctrl: true }))
+        )),
       pinch: (at, by) => act(byHand((h) => h.pinch(at, by), () => answer(Gesture.Pinch({ ...at, scale: by })))),
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),

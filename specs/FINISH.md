@@ -572,6 +572,14 @@ _In progress, led from gpu since 2026-12-14._
       - a touchscreen pinch hovers the part under its midpoint;
       - a zoom key, the page's camera or a page scroll leaves the hover stale;
       - a mouse's press joined by a finger reads as a pinch.
+  - `v2/m2-feel-laws`' round 3 (2d859b08):
+    - **BYTE_ROUNDS cleared.** `still` allows a written colour its rounding. For a fill's or a stroke's change, the
+      bound's 0.5 px becomes, where that is more, the most that half a byte in each channel of each of the two frames
+      moves the colour as the law reads it. A fade 2 bytes a frame past pace still fails.
+    - **`follow` knows a floating part.** `Driver.floats`, which is optional, says which matches float, and
+      `DragTesting`'s engine answers it from the spec. Past the reach, at rest, a floating part's grabbed point lies
+      within 0.5 px of the pointer, and every other mark within 0.5 px of its render.
+    - m2-feel-laws has nothing left in M2.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -662,8 +670,8 @@ _In progress, led from gpu since 2026-12-14._
   - **A written colour is allowed its rounding.** Colours are written to whole sRGB bytes, the format every SVG consumer
     reads. Each frame's colour is off by up to half a byte, so a change between two written frames can be off by a
     whole byte. `still` allows a change that much past pace and travel, as a position is allowed its rounding
-    (BYTE_ROUNDS, m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey the entry
-    runs 0.61 of a byte past.
+    (BYTE_ROUNDS, cleared in m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey
+    the entry runs 0.61 of a byte past.
   - **`jitter` follows a mark's rate.** Tremor may move a mark 4 px × the larger of 1 and the rate at which the listed
     renders move it, with no 0.5 added. A mark at 1 px a px or less keeps 4 px. The docs face's mouth, at 2.26 px a px,
     gets 9.05 px; the engine moves it 4.26 px.

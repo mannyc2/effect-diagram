@@ -1,8 +1,9 @@
 /**
  * The catalog's drags as specs (s1's generator, on the new drag's algebra): every state is a `fixed` with a guess read
- * from the scene on screen in one pass, or a `vary`. A part gets one spec per gesture it has, and `all`, the default.
- * Also what the target reads off the catalog for a drag's ends: whether a part is grabbed by its ends, and which part
- * is held once an end has moved. Moved from v1's drag (B7). Plain.
+ * from the scene on screen in one pass, a `vary`, or a drop zone over a container drawn as a frame (`intoSpecs`). A
+ * part gets one spec per gesture it has, and `all`, the default. Also what the target reads off the catalog for a
+ * drag's ends: whether a part is grabbed by its ends, and which part is held once an end has moved. Moved from v1's
+ * drag (B7). Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"

@@ -37,13 +37,16 @@
  *
  * - Pressed at the middle of its divider, (144.75, 272), the else is held there: in the state where inner takes it,
  *   at the middle of inner's, (183.25, 258) (`Drag.targetOf`).
- * - Moved there in six even steps, the pointer is 40.97 px from where the else stands, nearer the move into inner by
- *   the 8 px the shown state keeps over another from the fourth step on (13.66 px from it, 27.31 from the start), so
- *   the drag shows the start three steps and the move into inner from the fourth, and its drop commits that move.
+ * - Moved there in six even steps, 40.97 px: the move into inner is a drop zone over inner's frame as pressed, from
+ *   (119, 173) to (247.5, 258) (`zones.test.ts`). The pointer, holding the else where it was pressed, is first inside
+ *   it at the sixth step, on its foot; till then the start is nearest, 6.83 px further each step (34.14 at the fifth,
+ *   within `whenFar`'s 40). So the drag shows the start five steps and the move into inner at the sixth, and its drop
+ *   commits that move. (As a state, held at (183.25, 258), the move showed from the fourth step on, 4.67 px under the
+ *   frame.)
  * - Grabbed by an end, as the engine read any step with an id where its collection holds lines, the press keeps
  *   112.75 px from the divider's nearer end, `from`; inner's divider starts at 119, so the move into inner is drawn
- *   for a pointer at (231.75, 258), 48.5 px past its middle, and at its middle the pointer stays nearer the start
- *   (40.97 px): the drag never shows the move, and a drop puts the else back.
+ *   for a pointer at (231.75, 258), 48.5 px past its middle, and the end the pointer holds runs from (32, 272) to
+ *   (70.5, 258), left of inner's frame: the drag never shows the move, and a drop puts the else back.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -225,8 +228,8 @@ const PATH = Array.makeBy(7, (i): Scene.Point => ({
   x: PRESS.x + ((HELD.x - PRESS.x) * i) / 6,
   y: PRESS.y + ((HELD.y - PRESS.y) * i) / 6
 }))
-/** The answer, by hand: the start shown three steps, the move into inner from the fourth on, and dropped on it. */
-const LANDS = [["", "", "", "", INTO_INNER, INTO_INNER, INTO_INNER], INTO_INNER]
+/** The answer, by hand: the start at the press and five steps on, the move into inner at the sixth, dropped on it. */
+const LANDS = [["", "", "", "", "", "", INTO_INNER], INTO_INNER]
 
 /** Broken: the engine grabbing the else by an end, as it read any step with an id where its collection holds lines. */
 const byKey: Diagram.DragTarget<Model> = { ...target, hasEnds: () => true }

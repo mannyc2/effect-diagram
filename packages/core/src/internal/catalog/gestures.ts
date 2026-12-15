@@ -1,12 +1,14 @@
 /**
  * The catalog's gestures that edit the model's own fields: into a parent (each part a parent reference may name, or
  * out of it), a place in an ordered collection, a line's end moved to another part. Each state is a `fixed` with its
- * guess. Moved from v1's drag (B7). Plain.
+ * guess, but a move into a container drawn as a frame, a drop zone over the frame as pressed (`intoSpecs`). Moved from
+ * v1's drag (B7). Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
-import type * as Drag from "@effect-diagram/drag/Drag"
+import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -16,6 +18,11 @@ import type { Choice } from "./catalogTypes.ts"
 import { at, boxMid, center, type Context, fixed, nameOf, type Rec, slotPos, slotWhere } from "./context.ts"
 
 type Spec<M> = Drag.Spec<M, Choice>
+
+/** Whether a point is inside a box, its edges too. */
+const inside = (b: Scene.Box, p: Scene.Point): boolean =>
+  Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&
+  Number.between(p.y, { minimum: b.y, maximum: b.y + b.height })
 
 /** The part and every part it holds, by a parent reference within its own collection. */
 const heldBy = (cx: Context, field: string, inOwn: boolean): ReadonlySet<string> => {
@@ -52,13 +59,43 @@ const outOf = <M>(cx: Context, field: string, to: ReadonlyArray<string>, current
   return fixed({ key: `into:${field}:-`, gesture: "into", label, patch, layout: [] }, guess)
 }
 
+/** Whether two boxes share some room. */
+const overlap = (a: Scene.Box, b: Scene.Box): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+/**
+ * Of the containers named (`zones`), those a part let go anywhere over lands in, as drop zones: each whose main mark,
+ * where the engine reads a zone, is a group's frame with room in it, as a sequence's block's is (a Kanban column's is
+ * its heading, and a Cynefin domain and a git branch have none); that does not hold the part where pressed (a block
+ * around the part's own: the part is in it already, and its own block, which is no move, could not take the pointer
+ * back from it); and that shares no room with another such (the zone shown would keep the pointer from a smaller one
+ * inside it). Every other container keeps a state, where the part lands in it.
+ */
+const framesOf = (cx: Context, zones: ReadonlyArray<string>, pressed: Scene.Point | undefined): ReadonlySet<string> => {
+  const mains = Drag.mainMarks(cx.scene)
+  const frames = Array.flatMap(zones, (zone) => {
+    const [main, box] = [mains.get(zone), cx.boxes.get(zone)]
+    const framed = main?.role === "group" && box !== undefined && box.width > 0 && box.height > 0 &&
+      (pressed === undefined || !inside(box, pressed))
+    return framed ? [[zone, box] as const] : []
+  })
+  return new Set(
+    Array.flatMap(frames, ([zone, box]) =>
+      Array.some(frames, ([other, b]) => other !== zone && overlap(box, b))
+        ? []
+        : [zone])
+  )
+}
+
 /**
  * Into: a parent reference takes each part of its collections (never the part itself or what it holds), or none. In a
  * collection that keeps runs (a sequence's steps, each block's right after it), a move into one of its own parts, or
- * out, carries the part and its run to where the parent holds them (`putIn`).
+ * out, carries the part and its run to where the parent holds them (`putIn`). A container drawn as a frame is a drop
+ * zone over its box as pressed (`framesOf`): let go anywhere over it, the part lands in it.
  */
 export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const out: Array<Spec<M>> = []
+  const pressed = Drag.grabPoint(cx.scene, Part.key(cx.part), cx.grab)
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
     if (
@@ -68,18 +105,23 @@ export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
     const current = cx.element[field]
     const held = heldBy(cx, field, r.to.includes(cx.part.collection))
     const runs = keepsRuns(cx, field)
-    for (const t of r.to) {
+    const into = Array.flatMap(r.to, (t) => {
       const target = cx.coll(t)
-      if (target === undefined) continue
-      Array.forEach(target.keys, (k, j) => {
-        if (k === current || (t === cx.part.collection && held.has(k))) return
-        const box = cx.boxes.get(`${t}/${k}`)
+      return target === undefined ? [] : Array.flatMap(target.keys, (k, j): Array<readonly [string, Choice]> => {
+        if (k === current || (t === cx.part.collection && held.has(k))) return []
         const patch = putIn(cx, field, k, runs && t === cx.part.collection)
         const label = `Move ${cx.label} into ${nameOf(target, j)}`
-        out.push(
-          fixed({ key: `into:${field}:${t}/${k}`, gesture: "into", label, patch, layout: [] }, box && center(box))
-        )
+        return [[`${t}/${k}`, { key: `into:${field}:${t}/${k}`, gesture: "into", label, patch, layout: [] }]]
       })
+    })
+    const frames = framesOf(cx, Array.map(into, ([zone]) => zone), pressed)
+    for (const [zone, choice] of into) {
+      const box = cx.boxes.get(zone)
+      out.push(
+        frames.has(zone)
+          ? Drag.dropTarget<M, Choice>(zone, choice, { in: "start", key: choice.key, label: choice.label })
+          : fixed(choice, box && center(box))
+      )
     }
     if (r.optional && typeof current === "string") out.push(outOf(cx, field, r.to, current, runs))
   }

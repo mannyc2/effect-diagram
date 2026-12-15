@@ -125,6 +125,10 @@ interface Known {
 // hid, the solve kept in the minimum its way there left it in (`LID_FOLLOW`, `BOX_FOLLOW`). It reads a vary's slope a
 // step back where a step on leaves its constraints (`EDGE_STUCK` on the rig): the box's spin comes back off the end
 // of its range, and `blend` on the box meets the right side's label fading in (`BOX_BLEND`).
+// m2-drag's seventh round paces the numbers a vary shows to what the pointer's move explains, so where a move ends the
+// minimum of the miss the solve was in they glide to the other, and starts a switch's first solve from the numbers
+// nearest the pointer (`FOLD_JUMPS`): `blend` holds on the flaps, the right lid's numbers gliding where they jumped
+// from 87.85° to 150.59° (`LID_JUMPS`), and `small` too, the left lid's vary not starting shut (`LID_SHUTS`).
 const BOX_FOLLOW = "pressed by the top's corner from standing (case 0, box/top), follow's sweep 40 px past the " +
   "spin's anchors turns the box -29.60°, the grabbed point's farthest right. Coming back, the solve turns on, to the " +
   "end of its range (-57.30°), not back to the start: at (154.13, 183.17) the miss has two minima, 2.46 px at the " +
@@ -144,20 +148,6 @@ const BOX_BLEND = "pressed by the right side's corner from standing (case 0, box
   "drawn 35.68 px away against 10.47, 12.98 px under a vary paced to 1.5 px of the grabbed point a solve: the lids' " +
   "fold, it seems (m2-drag's, M2)"
 
-const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
-  "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
-  "that the listed renders' moves allow where the state is. The walk runs 33.8 px inside the arc the lid's grabbed " +
-  "point takes, where the miss has two minima: the solve keeps the one it is in, at 87.75° (33.798 px, 0.013 px " +
-  "deep, where the lid's box passes from the free edge's corner to the hinge's at 89°), till 1.49 px on it is gone, " +
-  "then shows the other at once (FOLD_JUMPS, cut down to the slider in " +
-  "`../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`: m2-drag's, M2)"
-const LID_SHUTS = "from the start placed off the middle and leaning, as small's walk across the left lid's poses " +
-  "(standing up, laid back) leaves them for the lid's vary, 64.79 px from its grabbed point, the vary's first frame " +
-  "shows its start, the lid shut and the tape across the top whole: 0° is a minimum of its miss, held by the range's " +
-  "floor (64.793 px, 64.814 at 4°, the lid opening carrying the point right before up). 2.35 px on it is gone, the " +
-  "miss falling to 15.62 px at 160.25°, and the solve shows the range's end (160.43°) at once, the tape gone: " +
-  "tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (FOLD_JUMPS, as " +
-  "LID_JUMPS: m2-drag's, M2)"
 const LID_FOLLOW = "pressed by the left lid from standing, follow's sweep 40 px past the lid's anchors takes the " +
   "pointer to (109.00, 149.82), off the lid's reach, where its miss has two minima: 32.01 px at 22.25° and about " +
   "28.5 px at the range's end, 160.4°, nearer than the listed state 29.63 px off. The solve keeps the one the lid's " +
@@ -165,11 +155,9 @@ const LID_FOLLOW = "pressed by the left lid from standing, follow's sweep 40 px 
   "31.83 px from the pointer; drawn under the pointer, it hid the fold (FOLD_JUMPS, m2-drag's, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "small", on: "flaps", bug: LID_SHUTS },
   { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "flaps", bug: LID_FOLLOW },
-  { law: "blend", on: "box", bug: BOX_BLEND },
-  { law: "blend", on: "flaps", bug: LID_JUMPS }
+  { law: "blend", on: "box", bug: BOX_BLEND }
 ]
 
 /** `law` on the group alone: where it reaches the group it holds, having checked something; else it checked nothing. */

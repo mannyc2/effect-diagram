@@ -129,6 +129,17 @@ export interface VaryMemory<A> {
    * it is drawn on the pointer, and while the vary is not shown.
    */
   drawn: Point | undefined
+  /**
+   * The numbers the solve is in, where those shown (`params`) are on their way to them: a move that ended the minimum
+   * of its miss it was in sends them on to another at the pace the pointer explains (solve.ts `paced`). None where
+   * they are the numbers shown.
+   */
+  aim: Params | undefined
+  /**
+   * Where the pointer held the grabbed point at the last sample the vary was shown at, scene px: where its next move
+   * sets out from, which paces the numbers shown. None while it is not shown; its next solve is a switch's first.
+   */
+  at: Point | undefined
   wanted: Params | undefined
   /** With no `guess`: the grabbed point's slope per number (Broyden), through `anchor`, the last landed render. */
   slope: Array<Point | undefined>
@@ -536,6 +547,8 @@ export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): 
   grab: undefined,
   miss: undefined,
   drawn: undefined,
+  aim: undefined,
+  at: undefined,
   // With no guess the slope is read first: the state nudged along each number, one render each.
   wanted: node.guess === undefined ? (node.params.length > 0 ? reading(node, 0) : undefined) : node.params,
   slope: Array.map(node.params, () => undefined),

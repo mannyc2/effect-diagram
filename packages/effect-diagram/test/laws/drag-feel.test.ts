@@ -181,17 +181,14 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
 // m2-drag's sixth round draws a vary's part where the numbers shown put it (view.ts placedOf): past its pin's reach a
 // node is drawn where the pin stops, its centre half its size in from the frame's top and left, and follow's rest at
 // (70.52, 36.26), by the frame's top, holds, where the preview drew n0 28.28 px above its render (`PAST_REACH`). At
-// its other end follow meets the solve cycling at rest (`REST_CYCLE`), which m2-feel-laws found there too.
-const REST_CYCLE =
-  "follow's walk rests 40 px past n0's anchors by the frame's left edge, at (5.95, 100.83), the pin's " +
-  "x stopped at 35. Each solve there, corrected by the last landed render, whose pin is rounded to a tenth of a px, " +
-  "answers new numbers, the pin's y 56.3320, 56.3163, 56.3006 and down by 0.0157 to 56.2377, then 56.3219 and round " +
-  "again, so a render is asked and lands at every sample at rest, against drag-semantics §7, and fades in: the " +
-  "preview draws edges/n0->n2 4.12 px from the render of the state shown (REST_CYCLE, cut down to the slider in " +
-  "`../drag/diagnosed-varies.test.ts`: m2-drag's, M2)"
+// its other end follow met the solve cycling at rest (`REST_CYCLE`, `../drag/diagnosed-varies.test.ts`): at (5.95,
+// 100.83), the pin's x stopped at 35, each solve, corrected by the last landed render, whose pin is rounded to a tenth
+// of a px, answered new numbers, the pin's y 56.3320, 56.3163 and on down by 0.0157, then round again, so a render
+// landed at every sample at rest and faded in, edges/n0->n2 drawn 4.12 px from the render of the state shown. Its
+// seventh round paces the numbers shown by the pointer's move (`FOLD_JUMPS`): at rest they keep still, and follow
+// holds.
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "follow", on: ["a free layout"], bug: REST_CYCLE },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]

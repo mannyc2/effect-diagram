@@ -14,10 +14,17 @@
  * - REST_CYCLE (law 4, `follow`, at rest past the anchors; the free layout's): a vary whose render rounds its numbers,
  *   as the free layout's router pins a node to a tenth of a px. A landed render corrects the guess by where it draws
  *   the grabbed point, and each sample at rest solves again under it: numbers a rounding off, a render asked for them,
- *   whose landing corrects the guess again, at every sample, where drag-semantics §7 asks for none. m2-drag's.
+ *   whose landing corrects the guess again, at every sample, where drag-semantics §7 asks for none. Held at rest by
+ *   m2-drag's seventh round: the numbers shown move no farther than twice the pointer's travel since the sample
+ *   before, none at rest (solve.ts `solveShown`, FOLD_JUMPS' pacing).
+ * - FOLD_JUMPS at a switch (law 3, `small`; Parcel's LID_SHUTS): a vary a switch shows, solved from its start's
+ *   numbers, keeps a minimum of its miss far from the pointer where another lies near, and shows it, till a move ends
+ *   it and the solve shows the other (`./diagnosed-rigs.test.ts` FOLD_JUMPS). Fixed by m2-drag: a switch's first
+ *   solve, half a px or more off the pointer, solves again from the numbers nearest it (solve.ts `nearestNumbers`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as Layer from "effect/Layer"
@@ -97,9 +104,59 @@ describe("REST_CYCLE: a vary at rest asks for no render, however its render roun
    * 55.08, whose render draws it at 55.1: +0.02; then 55.02 (-0.02), 55.06 (+0.04), 55 (0), 55.04 (-0.04), and round
    * again, each 0.02 px or more from the numbers the vary has, past `sameNumbers`' ten-thousandth: a render asked at
    * each of the ten samples at rest, 55.08, 55.02, 55.06, 55, 55.04 twice over, where drag-semantics §7 asks for none.
-   * The free layout's pin cycles so at rest past its reach (`../laws/drag-feel.test.ts`), each landing fading in, so
-   * `follow` finds its preview off the render of the state shown. m2-drag's (M2).
+   * The free layout's pin cycled so at rest past its reach (`../laws/drag-feel.test.ts`), each landing fading in, so
+   * `follow` found its preview off the render of the state shown. Since m2-drag's seventh round the numbers shown move
+   * no farther than twice the pointer's travel since the sample before: at rest, not at all, whatever the landings
+   * correct, so nothing new is asked (REST_CYCLE: m2-drag, M2).
    */
-  it.effect.fails("ten samples at rest ask for no render, the knob drawn to tenths (REST_CYCLE: m2-drag, M2)", () =>
+  it.effect("ten samples at rest ask for no render, the knob drawn to tenths (REST_CYCLE: m2-drag, M2)", () =>
     Effect.map(askedAtRest, (asked) => expect(asked).toEqual([])))
+})
+
+describe("FOLD_JUMPS at a switch: a vary a switch shows starts from the numbers nearest the pointer", () => {
+  /** The knob's centre on an L-shaped track: from (100, 50) right to the corner (200, 50) at 100, then down. */
+  const trackAt = (t: number): Scene.Point => (t <= 100 ? { x: 100 + t, y: 50 } : { x: 200, y: t - 50 })
+  /** The slider on the track: the knob a 10 × 10 box centred on `trackAt(value)`. */
+  const onTrack = (value: number): Scene.Scene => {
+    const at = trackAt(value)
+    return {
+      ...Scene.empty(300, 200),
+      marks: [{ _tag: "Rect", id: KNOB, role: "node", part: KNOB, x: at.x - 5, y: at.y - 5, width: 10, height: 10 }]
+    }
+  }
+  /** The start, held within 50 px of its knob; past that, a vary of the value along the track, 0 to 200. */
+  const handed = slider({
+    spec: (state) =>
+      Drag.whenFar(
+        Drag.closest([Drag.state<Slider>(state, { guess: trackAt(state.value) })]),
+        Drag.vary<Slider>({
+          params: [state.value],
+          action: ([value = 0]) => ({ value }),
+          guess: ([value = 0]) => trackAt(value),
+          constraints: [([value = 0]) => -value, ([value = 0]) => value - 200]
+        }),
+        { gapIn: 40, gapOut: 50 }
+      ),
+    render: (state) => Effect.succeed(onTrack(state.value))
+  })
+
+  /**
+   * Pressed on the knob at 50, (150, 50), and led in 5 px steps, 4 right and 3 down: the start holds the pointer to
+   * (190, 80), 50 px from its knob, and at (194, 83) hands it to the vary, whose numbers are the start's, 50. There its
+   * miss has two minima: the first leg's at 94, (194, 50), 33 px off, and the second's at 133, (200, 83), 6 px off.
+   * Solved from 50, the solve slides along the first leg to 94, the corner between it and the second, and shows it.
+   * The numbers a step of the track (8, a vary's default) from 50 puts nearest the pointer are 130, (200, 80), 6.71 px
+   * off; solved from there, it shows 133. LID_SHUTS: the left lid handed to its vary shut, the start's numbers, a
+   * minimum held by its range's floor 64.79 px from the pointer, where 160.25° lies 15.62 px off.
+   */
+  it.effect(
+    "handed to the vary 55 px from the start's knob, it shows 133, its knob 6 px from the pointer on the second leg, not 94, 33 px off on the first: solved from the numbers nearest the pointer (m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(handed, { ...pressAt(50, { at: trackAt(50) }), scene: onTrack(50) })
+        for (let k = 1; k <= 10; k++) yield* moveTo(s, 150 + 4 * k, 50 + 3 * k, k)
+        const p = yield* moveTo(s, 194, 83, 11)
+        expect(Option.map(p.shown, (v) => Number.round(v.value, 2))).toEqual(Option.some(133))
+      })
+  )
 })

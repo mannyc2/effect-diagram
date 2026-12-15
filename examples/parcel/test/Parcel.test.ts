@@ -192,6 +192,41 @@ describe("Parcel", () => {
     expect(high[0]?.paint?.opacity ?? 1).toBeLessThan(low[0]?.paint?.opacity ?? 0)
   })
 
+  /**
+   * An eye shows its pupil and its glint by its openness. The pupil showed over 0.08 to 0.2 alone, the glint over 0.2
+   * to 0.4, each 1 over its band's width as fast as the openness moves (8.3 and 5 times), so dragging an eye toward a
+   * wink, a 1.39 px step moving the openness 0.12, faded the glint 0.6 at once, and behind it the pupil a third.
+   * Graded in and out at its band's edges each moves one for one with the openness, half shown at its band's middle
+   * as before (the pupil at 0.14, the glint at 0.3), a quadratic over the last 0.2 at each end taking it to none 0.6
+   * under its middle and all 0.6 over, so nothing kinks: over 0 to 1.15 by 0.01 the steepest step of either is 0.01.
+   * The pupil shows 0.36 shut (0), 0.4 at a wink's 0.04, 0.56 at 0.2, 0.86 at 0.5, 0.5 + 0.5 - 0.14² / 0.4 = 0.951
+   * at 0.6, and all from 0.74; the glint 0.24 at 0.04, 0.45 at 0.25, 0.55 at 0.35, 1 - 0.1² / 0.4 = 0.975 at 0.8 (eyes
+   * crossed), and all from 0.9, at rest (1) and wide (1.15) as before.
+   */
+  it.fails(
+    "grades an eye's pupil and glint with its openness: never faster than the openness, half shown at each band's middle as before, whole at rest",
+    () => {
+      const shown = (id: "pupil" | "glint", open: number) => {
+        const n = rest.numbers
+        const scene = Parcel.draw({ ...rest, numbers: { ...n, eyes: { ...n.eyes, right: { open } } } })
+        const mark = Array.findFirst(scene.marks, (m) => m.id === `eye.right.${id}`)
+        return Option.match(mark, { onNone: () => 0, onSome: (m) => m.paint?.opacity ?? 1 })
+      }
+      for (const id of ["pupil", "glint"] as const) {
+        const shares = Array.makeBy(116, (i) => shown(id, i / 100))
+        const steps = Array.map(Array.zip(shares, Array.drop(shares, 1)), ([a, b]) => Math.abs(b - a))
+        expect(Array.reduce(steps, 0, (most, s) => Math.max(most, s)), id).toBeCloseTo(0.01, 9)
+      }
+      const want = {
+        pupil: [[0, 0.36], [0.04, 0.4], [0.14, 0.5], [0.2, 0.56], [0.5, 0.86], [0.6, 0.951], [0.74, 1], [1, 1]],
+        glint: [[0.04, 0.24], [0.25, 0.45], [0.3, 0.5], [0.35, 0.55], [0.8, 0.975], [0.9, 1], [1, 1], [1.15, 1]]
+      } as const
+      for (const id of ["pupil", "glint"] as const) {
+        for (const [open, share] of want[id]) expect(shown(id, open), `${id} ${open}`).toBeCloseTo(share, 9)
+      }
+    }
+  )
+
   it("says what it is doing", () => {
     expect(Diagram.describe(Parcel.Parcel, rest)).toContain("Its eyes are open")
     expect(Diagram.describe(Parcel.Parcel, { ...rest, mittens: false })).toContain("It wears no mittens.")

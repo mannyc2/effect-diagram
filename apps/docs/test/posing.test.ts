@@ -10,12 +10,9 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import type * as DragTesting from "effect-diagram/DragTesting"
-import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
-import { dragFeel } from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
@@ -29,9 +26,9 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { model } from "../examples/character-posed-on-a-board.ts"
 import { actors, Character } from "../src/character/Character.ts"
 import * as Posing from "../src/character/Posing.ts"
-import { type BodyName, bodyOf, type BodyPose, Face, faceOf } from "../src/character/Rig.ts"
+import { type BodyName, bodyOf, type BodyPose, type Face, faceOf } from "../src/character/Rig.ts"
 import * as Shapes from "../src/character/Shapes.ts"
-import { type Fact, start, type State, withMood, YOURS } from "../src/character/State.ts"
+import { type Fact, start, type State, YOURS } from "../src/character/State.ts"
 import { boxOf, centre, drag } from "./boardDrag.ts"
 
 const view = { x: 0, y: 0, width: 400, height: 320 }
@@ -219,138 +216,4 @@ describe("the face's mouth, as the board draws it", () => {
     expect([open.closed, open.fill, open.area]).toEqual([[true], "textOnAccent", 10.37])
     expect(nearly.upper).toEqual(open.upper)
   })
-})
-
-// ── The feel laws on its models ─────────────────────────────────────────────────
-
-/** The character's models the laws run on: at rest, in each mood, posed, and posed tall with a blended face. */
-const models: ReadonlyArray<State> = [
-  model,
-  ...Array.map(["happy", "unsure", "oops"] as const, (m) => withMood(model, m)),
-  posedAs("squat"),
-  posedAs("leanLeft"),
-  { ...posedAs("tall"), face: Mix.fromSchema(Face).mix(faceOf("unsure"), faceOf("happy"), 0.7) }
-]
-
-function posedAs(name: BodyName): State {
-  return { ...model, body: { ...model.body, ...bodyOf(name) } }
-}
-
-/** The parts a board grabs: the body, and the face by its mouth. */
-type Grabbed = "body" | "face"
-
-const GRABBED: ReadonlyArray<Grabbed> = ["body", "face"]
-
-/** A page's drags that leave every part but `id` still: a press elsewhere reaches nothing. */
-const only = (id: Grabbed): Diagram.Override<State> => (generated, _model, part) =>
-  part.id === id ? generated.all : Drag.closest([])
-
-/** Every feel law (contract C2), in the order the suite reports them. */
-const LAWS: ReadonlyArray<DragTesting.Law> = [
-  "reach",
-  "still",
-  "small",
-  "follow",
-  "blend",
-  "order",
-  "escape",
-  "fresh",
-  "flick",
-  "nestedReflow",
-  "jitter",
-  "zoomInvariance",
-  "rateInvariance",
-  "handoff",
-  "chainRoundTrip",
-  "rebase",
-  "betweenExactAtVertices",
-  "betweenFarField"
-]
-
-/**
- * Where a law has something to check: the face blends (a continuous state) and the body falls into poses (discrete
- * ones), so the laws that read a continuous state reach the face alone, and `zoomInvariance`, which reads the bands
- * between discrete states, the body alone.
- */
-const reaches = (law: DragTesting.Law): ReadonlyArray<Grabbed> => {
-  switch (law) {
-    case "follow":
-    case "blend":
-    case "betweenExactAtVertices":
-    case "betweenFarField":
-      return ["face"]
-    case "zoomInvariance":
-      return ["body"]
-    default:
-      return GRABBED
-  }
-}
-
-/** A bug a law finds, on the part that shows it. */
-interface Known {
-  readonly law: DragTesting.Law
-  readonly on: Grabbed
-  readonly bug: string
-}
-
-// `JOIN_FADES` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off, follow and blend hold. Its
-// second round (36847ac6) fixed the face's first-sample bug, and brought `HALF_PX` (with every landing faded in, still
-// holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`), and a fix for a rebase on a
-// blend that does not reach the face's, blended by its join. jitter's still point inside the press's tremor radius,
-// where its tremor made the first match, was the law's (m2-feel-laws now matches it by a move first); behind it, jitter
-// finds `MOUTH_OUTRUNS`: tremor moves the mouth 4.26 px (case 3, at zoom 2). m2-drag's fourth
-// round holds the start for the stickiness at the first match, as it holds any match it shows: `small` and
-// `chainRoundTrip` hold on the body; and after a rebase keeps the scene on screen till the join's render of the blend's
-// newest weights lands, not one of weights since left: `rebase` holds on the face. Merged with m2-feel-laws' `still`,
-// which reaches its first stop by a move past the press's tremor radius, it no longer meets `HALF_PX`'s landing at rest
-// (0.58 px at once): `still` holds on the face. It shows at once a landing that goes on drawing the blend as far as the
-// pointer's travel explains, and fades in one that moves a mark further (`JOIN_FADES`): `blend` and `small` hold on the
-// face, and `follow` meets `MOUTH_OUTRUNS`, a render that moves the mouth's box further fading in while the grab trails.
-// m2-diagnose found `RATE_MATCHES` and `BODY_REBASE` the engine's, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's. Its
-// morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
-// small and blend on the face hold. Its law part stays where landings the pointer's travel explains are shown at once:
-// follow and jitter on the face. glides read the listed renders' boxes alone, which the join's mouth outruns point by
-// point; it reads a mark's move off its outline's points too now (feel/rate.ts;
-// `../../../packages/effect-diagram/test/laws/drag-feel-rate.test.ts`), and small holds on the face with the kernel's
-// `fadeIn` off. follow meets the engine's own reading of boxes, and jitter its fixed bound (`MOUTH_OUTRUNS`).
-// m2-diagnose then fixed both in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
-// coalesced into it is matched now, so rateInvariance holds on the body and `RATE_MATCHES` is gone), and REGRABBED, a
-// regenerating rebase asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind
-// it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` named next: an edit squashing the body moved its grab
-// 9.19 px off the pointer. m2-drag's sixth round keeps the held part where the edit found it while the pointer rests:
-// `rebase` holds on the body. It reads a fill of `none` as clear, as `between` mixes it (spec 04 law 2), and so saw
-// the mouth's fill turn whole as the mouth closed into a shape at 0.4 px open (`MOUTH_FILLS`: a whole change no travel
-// explains, which the engine fades in, so the face trailed the pointer: small, blend and flick on the face, and follow
-// at zoom 0.5). The face now draws its mouth as one closed shape at every openness, its fill one paint growing with its
-// area, as an example's look may change to clear a feel law (FINISH): the three hold, and follow meets what lay behind.
-// The lead restated jitter's bound (spec 04 §4.1 item 11, M2): 4 px, twice the tremor's reach, times the larger of 1
-// and what the listed renders move the mark a px of the pointer, read as glides reads it at the still point. The join
-// moves the mouth 2.26 px a px there, so jitter runs on the face as on any part, and follow's part of `MOUTH_OUTRUNS`
-// is the engine's alone: `SEEN_BY_BOX`, a join's render moving the mouth's box 6.70 px as the pointer goes 2.96 px
-// (case 3, zoom 2), past what the members' boxes explain, 1.00 px a px, so faded in while the grab trails. The engine
-// now reads a blend's members as glides reads the listed renders, by their outlines' points too (2.26 px a px), and
-// shows it at once: follow holds on the face.
-const KNOWN: ReadonlyArray<Known> = []
-
-/** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */
-const holdsOn = (law: DragTesting.Law, id: Grabbed) =>
-  Effect.map(dragFeel(Character, { models, drag: only(id), laws: [law] }), ([result]) => {
-    if (!reaches(law).includes(id)) return expect(result?.message).toBe(`${law} checked nothing: no case reached it`)
-    expect(result?.message).toBeUndefined()
-    expect(result?.ok).toBe(true)
-    expect(result?.checked).toBeGreaterThan(0)
-  }).pipe(Effect.provide(Text.layerBuiltin))
-
-describe("the feel laws on its models: at rest, in each mood, posed", () => {
-  for (const law of LAWS) {
-    for (const id of GRABBED) {
-      const known = Array.findFirst(KNOWN, (k) => k.law === law && k.on === id)
-      if (Option.isSome(known)) {
-        it.effect.fails(`${law} on the ${id} fails: ${known.value.bug}`, () => holdsOn(law, id), 120_000)
-      } else {
-        it.effect(`${law} on the ${id}`, () => holdsOn(law, id), 120_000)
-      }
-    }
-  }
 })

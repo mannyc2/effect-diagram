@@ -280,13 +280,17 @@ interface Known {
 // m2-diagnose then fixed both in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
 // coalesced into it is matched now, so rateInvariance holds on the body and `RATE_MATCHES` is gone), and REGRABBED, a
 // regenerating rebase asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind
-// it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` names now.
-const MOUTH_OUTRUNS = "from the oops face at zoom 2 the face's join moves the mouth over 2 px a px of the pointer, " +
-  "so tremor moves it 4.26 px, past jitter's fixed 4 px however it is drawn (jitter, case 3; spec 04 §4.1 item 11; " +
-  "m2-feel-laws, M2); and a join's render that moves the mouth's box 6.70 px as the pointer goes 2.96 px at zoom 2, " +
-  "past the 6.43 px twice its members' most (1.00 px a px) explains, fades in, the engine reading boxes alone as " +
-  "glides did before it read the outline's points too (seen.ts seenMove; feel/rate.ts), and the grab trails 7.73 px " +
-  "from the pointer where a listed state's is 6.75 px off (follow, case 3; m2-drag, M2)"
+// it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` names now. The lead restated jitter's bound (spec 04
+// §4.1 item 11, M2): 4 px, twice the tremor's reach, times the larger of 1 and what the listed renders move the mark a
+// px of the pointer, read as glides reads it at the still point. The join moves the mouth 2.26 px a px there, so
+// jitter runs on the face as on any part, and follow's part of `MOUTH_OUTRUNS` is the engine's alone: `SEEN_BY_BOX`.
+const SEEN_BY_BOX = "the engine reads how far a landing moves a mark off its box alone: from the oops face at zoom " +
+  "2, a join's render moves the mouth's box 6.70 px as the pointer goes 2.96 px, past the 6.43 px that twice its " +
+  "members' most and half a px explain, the most read off their boxes, 1.00 px a px (from the oops face to the happy " +
+  "one, whose anchors lie 8.56 px apart at zoom 1, the mouth's box moves 8.56 px and its outline's points 19.36 px, " +
+  "2.26 px a px, as glides reads them), so it fades in, and follow reads the fade's first frame: the grab trails " +
+  "7.73 px from the pointer where a listed state's is 6.75 px off (follow, case 3; seen.ts seenMove, as view.ts " +
+  "leverageOf and landingFade read it; feel/rate.ts; m2-drag's, M2)"
 const BODY_REBASE = "held at its press in the happy mood at zoom 0.5, the body is rebased keeping every choice on " +
   "an edit that squashes it 0.35, moving it under the pointer: the start shows as the edit draws it, the grab 9.19 " +
   "px from the pointer, which law 14(a) holds within 0.5 (actor.ts reflowIn lets the kept scene go once the start " +
@@ -294,8 +298,7 @@ const BODY_REBASE = "held at its press in the happy mood at zoom 0.5, the body i
   "EDIT_MOVES_HELD; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "follow", on: "face", bug: MOUTH_OUTRUNS },
-  { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
+  { law: "follow", on: "face", bug: SEEN_BY_BOX },
   { law: "rebase", on: "body", bug: BODY_REBASE }
 ]
 

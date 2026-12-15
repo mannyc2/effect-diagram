@@ -114,9 +114,40 @@ const unionOrder = (
   return out
 }
 
+/** What a mark draws where it draws no paint, as a blend mixes it: clear. */
+const CLEAR = "transparent"
+
+/** Whether a paint value draws nothing: none named, or `none`. */
+const drawsNone = (v: string | undefined): boolean => v === undefined || v === "none"
+
+/**
+ * A paint some states draw and some draw none of, mixed with clear where none is drawn, each by its weight: the paint
+ * fades in and out as premultiplied OKLab mixes `transparent` (spec 02 §3.3), never whole at the heavier side's turn.
+ * A state drawing none that weighs nothing is left out, so either end draws that end's paint as it is; none where no
+ * state that draws the paint weighs anything.
+ */
+const fadedPaint = (
+  values: ReadonlyArray<string | undefined>,
+  weights: ReadonlyArray<number>,
+  states: ReadonlyArray<number>,
+  paints: Paints
+): string | undefined => {
+  const weighs = (i: number) => (weights[i] ?? 0) > 0
+  const kept = Array.filter(Array.makeBy(values.length, (i) => i), (i) => !drawsNone(values[i]) || weighs(i))
+  if (!Array.some(kept, (i) => !drawsNone(values[i]) && weighs(i))) return undefined
+  const [first] = kept
+  if (kept.length === 1 && first !== undefined) return values[first]
+  const read = Array.map(kept, (i) => values[i] === undefined || values[i] === "none" ? CLEAR : values[i] ?? CLEAR)
+  const ws = Array.map(kept, (i) => weights[i] ?? 0)
+  return Array.every(read, (v) => isLiteral(v, paints.isToken))
+    ? Option.getOrUndefined(mixColors(read, ws, "oklab"))
+    : tokenMix(read, Array.map(kept, (i) => states[i] ?? -1), ws, paints, "oklab")
+}
+
 /**
  * Numbers of each present paint averaged; the anchor's discrete paint; written colours blended, and palette tokens
- * through the palettes of `states`, the state each present paint is in (`tokenMix`).
+ * through the palettes of `states`, the state each present paint is in (`tokenMix`); a stroke, or a fill a text or an
+ * icon does not ink, that some states draw none of faded with clear there (`fadedPaint`).
  */
 const paintOf = (
   present: ReadonlyArray<readonly [Mark, number]>,
@@ -130,19 +161,24 @@ const paintOf = (
     Array.reduce(present, 0, (s, [m, w]) => s + (get(m.paint ?? {}) ?? fb) * w) / (sum > 0 ? sum : 1)
   const has = (get: (p: Scene.Paint) => number | undefined) =>
     Array.some(present, ([m]) => get(m.paint ?? {}) !== undefined)
-  const colour = (get: (p: Scene.Paint) => string | undefined): string | undefined => {
+  const colour = (get: (p: Scene.Paint) => string | undefined, clearWhereNone: boolean): string | undefined => {
     const own = get(base.paint ?? {})
     const values = Array.map(present, ([m]) => get(m.paint ?? {}))
     const same = Array.every(values, (v) => v === own)
     if (same && (own === undefined || present.length < 2 || !paints.isToken(own))) return own
     const weights = Array.map(present, ([, w]) => Math.max(0, w))
+    if (clearWhereNone && Array.some(values, drawsNone) && !Array.every(values, drawsNone)) {
+      return fadedPaint(values, weights, states, paints) ?? own
+    }
     if (same || !Array.every(values, (v) => isLiteral(v, paints.isToken))) {
       return tokenMix(values, states, weights, paints, space) ?? own
     }
     return Option.getOrElse(mixColors(Array.map(values, (v) => v ?? ""), weights, space), () => own)
   }
-  const fill = colour((p) => p.fill)
-  const stroke = colour((p) => p.stroke)
+  // A text or an icon names no fill to draw its palette's ink; a stroke, or any other mark's fill, draws none.
+  const inked = base._tag === "Text" || base._tag === "Icon"
+  const fill = colour((p) => p.fill, !inked)
+  const stroke = colour((p) => p.stroke, true)
   return {
     ...base.paint,
     ...(fill !== undefined && { fill }),

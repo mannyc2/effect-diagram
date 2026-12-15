@@ -14,7 +14,10 @@
  * - SNAP_TIMING (law 6, `order`): `whenFar` over a `closest` whose two stops are drawn at one point, the renders
  *   landing as asked or held till the stop, as a flowchart's re-layout draws a line's end for two nodes. m2-drag's.
  * - PAINT_SNAPS (law 2, `still`): a fill or a stroke one state draws and the other lacks, as Gantt's bars take a
- *   stroke, GitGraph's dots drop a fill and Pie's swatches a stroke, blended by a landing's fade. Morph's.
+ *   stroke, GitGraph's dots drop a fill and Pie's swatches a stroke, blended by a landing's fade. Fixed in morph: a
+ *   paint one state lacks mixes with clear by the weights. `still` fails on the three still, at the fade's first frame,
+ *   which draws the stroke at 0.069 where the frame before draws none: the law reads a paint one drawing lacks as a
+ *   whole change at any alpha (`FAINT_WHOLE` in `../laws/drag-feel.test.ts`), the measure's.
  * - ALPHA_ROUNDS (law 2, `still`): a blend's alpha written to three places, so a whole fade's frames at 120 Hz step
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
@@ -260,7 +263,7 @@ describe("PAINT_SNAPS: a fill or a stroke one state lacks fades in and out by we
    * (morph blend.ts paintOf's `colour`: `tokenMix` answers none where a value is absent, and the heavier side's
    * stands): opaque till 0.5, then none, a whole change in one frame, as Gantt, GitGraph and Pie show at rest.
    */
-  it.effect.fails(
+  it.effect(
     "a stroke one state lacks fades with the weights, a written colour's and a token's, light and dark: at 0.25, 0.49, 0.51 and 0.75 its alpha is 0.75, 0.51, 0.49 and 0.25 (morph blend.ts paintOf; m2-diagnose, M2)",
     () =>
       Effect.sync(() => {

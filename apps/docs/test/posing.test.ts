@@ -274,10 +274,10 @@ interface Known {
 // morph part, an open mouth blended into a closed one pulling its far corner in (OPEN_INTO_CLOSED there), is fixed:
 // small and blend on the face hold. Its law part stays where landings the pointer's travel explains are shown at once:
 // follow and jitter on the face.
-const RATE_MATCHES = "a 60 Hz move is matched at its own point alone, its coalesced points feeding the velocity only " +
-  "(kernel.ts defaultKernel.matched): the start's narrow window between two poses at zoom 0.5 never shows at 60 Hz; " +
-  "matching each coalesced point in turn holds it (spec 04 §4.1 law 12; drag/diagnosed-rigs.test.ts COALESCED; " +
-  "m2-drag, M2)"
+// m2-diagnose then fixed both in the engine: COALESCED, a 60 Hz move matched at its own point alone (each point
+// coalesced into it is matched now, so rateInvariance holds on the body and `RATE_MATCHES` is gone), and REGRABBED, a
+// regenerating rebase asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind
+// it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` names now.
 const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
   "upper lip's middle while it frowns and its corners once it smiles, so oops at zoom 2 moves the mouth 5.39 px for " +
   "a 2.38 px step against 5.26 (glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2), " +
@@ -285,15 +285,15 @@ const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's
   "goes 2.96 px at zoom 2, past the 6.43 px twice its members' most (1.00 px a px) explains, fades in as the engine " +
   "reads boxes too (seen.ts seenMove, as glides), and the grab trails 7.73 px from the pointer where a listed " +
   "state's is 6.75 px off (follow, case 3)"
-const BODY_REBASE = "a regenerating rebase asks the target for its spec at the pointer, not at the drag's grab " +
-  "(actor.ts Regenerate's specAt; a respec asks at the grab's point): core's catalog grabs the squat body elsewhere, " +
-  "the stay is guessed under the pointer, takes the match, and is drawn with the grab 34.97 px off, held by tremor " +
-  "(spec 04 §4.1 law 14; drag/diagnosed-rigs.test.ts REGRABBED; m2-drag, M2)"
+const BODY_REBASE = "held at its press in the happy mood at zoom 0.5, the body is rebased keeping every choice on " +
+  "an edit that squashes it 0.35, moving it under the pointer: the start shows as the edit draws it, the grab 9.19 " +
+  "px from the pointer, which law 14(a) holds within 0.5 (actor.ts reflowIn lets the kept scene go once the start " +
+  "shows, and reflow.ts eases only what the drag does not hold; spec 04 §4.1 law 14; drag/diagnosed-rigs.test.ts " +
+  "EDIT_MOVES_HELD; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "follow", on: "face", bug: MOUTH_OUTRUNS },
   { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
-  { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
   { law: "rebase", on: "body", bug: BODY_REBASE }
 ]
 

@@ -10,7 +10,9 @@
  * gives a `vary` a float match id; `reflow: false` shows a rebase's new scene at once, the marks its edit moved
  * jumping; `interrupts: () => true` gives way to every newer render, so under steady movement none lands; `fadeIn:
  * false` shows a render landed under the pointer whole at once (the engine as first built), so one landing at rest
- * jumps.
+ * jumps; `regrab: false` asks a regenerating rebase for its spec at the pointer, so a target that guesses by the grab
+ * there guesses for another grab than the drag's; `matched` giving a move's `at` alone matches none of the points a
+ * host coalesced into it, so a 60 Hz move misses a stop its 120 Hz samples match.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type { PointerSample } from "./dragTypes.ts"
@@ -47,10 +49,18 @@ export interface Kernel {
   readonly pointerSeq: (sample: PointerSample, before: number) => number
   /** A `vary`'s match id, from its own id and its numbers: its own id alone. */
   readonly varyId: (id: string, params: ReadonlyArray<number>) => string
-  /** The points one move is matched at, in turn: its `at` alone (its coalesced points feed the velocity only). */
+  /**
+   * The points one move is matched at, in turn: the points the host coalesced into it, then its `at`, each a step of
+   * its own, so a 60 Hz move matches as the 120 Hz samples it merges would (spec 04 §4.1 law 12).
+   */
   readonly matched: (sample: PointerSample) => ReadonlyArray<Passed>
   /** The scene a render draws from, given the press's and the epoch's: the epoch's (a rebase's new scene). */
   readonly drawFrom: (press: Scene.Scene, epoch: Scene.Scene) => Scene.Scene
+  /**
+   * Whether a regenerating rebase asks the target for its spec at the drag's grab in the edit's scene, as a chained
+   * state's spec is asked (`Actor.respec`), rather than at the pointer.
+   */
+  readonly regrab: boolean
   /** Whether the status is written on going from `before` to `after`: only when it changes. */
   readonly writeStatus: (before: Status, after: Status) => boolean
   /**
@@ -78,8 +88,9 @@ export const defaultKernel: Kernel = {
   hysteresis: true,
   pointerSeq: (sample) => sample.seq,
   varyId: (id) => id,
-  matched: (sample) => [{ at: sample.at, t: sample.t }],
+  matched: (sample) => [...(sample.coalesced ?? []), { at: sample.at, t: sample.t }],
   drawFrom: (_press, epoch) => epoch,
+  regrab: true,
   writeStatus: (before, after) => before !== after,
   reflow: true,
   interrupts: (elapsed, cost, sinceLanding) =>

@@ -5,7 +5,8 @@
  * distorts corners and strokes); shapes of different kinds or counts are brought to one outline first; transforms
  * blend in polar form; written colours blend in premultiplied OKLab. A text whose words or face differ across the
  * states is drawn once for each, laid in the box they mix to, each at its own presence, and the copies a blend drew
- * so are drawn with the text they copy when the blend is blended again (`text.ts`). Plain.
+ * so are drawn with the text they copy when the blend is blended again (`text.ts`). A group is drawn once, its
+ * transform and opacity mixed across the states that draw it (`groups.ts`). Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -13,6 +14,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
+import { groupsOf } from "./groups.ts"
 import { floored, identity, isShape, mixMarks } from "./marks.ts"
 import { blendMatrices, ID, type TransformOptions } from "./matrix.ts"
 import { alignMany, fitsAsWritten } from "./outline.ts"
@@ -421,7 +423,7 @@ const mergeDefs = (all: ReadonlyArray<Scene.Scene["defs"]>): Scene.Scene["defs"]
   return out
 }
 
-/** The scene fields of the blend: the heaviest state's, its size and camera blended, palettes and groups merged. */
+/** The scene fields of the blend: the heaviest state's, its size, camera and groups blended, palettes merged. */
 export const blendScene = (
   states: ReadonlyArray<Scene.Scene>,
   weights: ReadonlyArray<number>,
@@ -438,11 +440,7 @@ export const blendScene = (
     Array.reduce(live, 0, (sum, i) => sum + get(states[i] ?? top) * (ws[i] ?? 0))
   const cameras = Array.some(live, (i) => states[i]?.camera !== undefined)
   const palette = Array.reduce([...live].reverse(), {}, (p, i) => ({ ...p, ...states[i]?.palette }))
-  const groupIds = new Set<string>()
-  const groups = Array.flatMap(
-    live,
-    (i) => Array.filter(states[i]?.groups ?? [], (g) => (groupIds.has(g.id) ? false : (groupIds.add(g.id), true)))
-  )
+  const groups = groupsOf(states, ws, live, options)
   const marks = into
   marks.length = 0
   blendMarks(marks, states, ws, options)

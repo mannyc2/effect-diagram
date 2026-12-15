@@ -12,7 +12,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Drag from "../../../../Drag.ts"
 import type { Ctx } from "../context.ts"
-import { check, HZ120, land, move, moveAt, type Run, type Seen, settle, settledPreview, walk } from "../drive.ts"
+import { check, fail, HZ120, land, move, moveAt, type Run, type Seen, settle, settledPreview, walk } from "../drive.ts"
 import { startsOf, walkKeeping } from "../epochs.ts"
 import { anchorPoints, atZoom, idsOf, pairsOf, pressAt, ready, session } from "../look.ts"
 import { line, shuffle, through } from "../paths.ts"
@@ -326,6 +326,29 @@ const howOf = (landing: Landing): string =>
   landing._tag === "AsAsked" ? "landing as asked" : `held till the stop and let through ${landing.name}`
 
 /**
+ * Lets the renders held till the stop `at` through there one at a time, as `pick` says, a sample at the stop after
+ * each, till none waits. With the pointer at rest a sample asks for no render (drag-semantics §7), so a drag that asks
+ * for another each time one lands, `settleFrames` times in a row, never runs them out: the law fails there.
+ */
+const landAtStop = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  run: Run<S, A, R, E>,
+  at: Point,
+  pick: (waiting: number) => number
+) =>
+  Effect.gen(function*() {
+    let [asked, inRow] = [run.gate.jobs.length, 0]
+    while (yield* land(run, pick)) {
+      yield* move(run, at, HZ120)
+      inRow = run.gate.jobs.length > asked ? inRow + 1 : 0
+      asked = run.gate.jobs.length
+      if (inRow < settleFrames(ctx)) continue
+      const each = "the drag asked for another render each time one landed there"
+      return yield* fail(`the pointer resting at the stop, ${each}, ${inRow} times in a row`, { at, asked })
+    }
+  })
+
+/**
  * One arrival: the drag led to `at`, a tour and back, and `2 · admitMs` at rest, its renders landing as `landing`
  * says. The settled preview, and the most renders that waited at once when one was let through at the stop.
  */
@@ -338,7 +361,7 @@ const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, landi
         return landing._tag === "AtStop" ? landing.pick(waiting) : 0
       }
       yield* walk(run, line(pressAt(ctx), at, 6), HZ120)
-      while (yield* land(run, pick)) yield* move(run, at, HZ120)
+      yield* landAtStop(ctx, run, at, pick)
       yield* walk(run, through(at, [tour, at], 6), HZ120)
       yield* settle(run)
       for (let i = 0; i < settleFrames(ctx); i++) yield* move(run, at, HZ120)
@@ -374,7 +397,8 @@ const agree = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, [how, end]: Arrived<
  * continuous state's scene within half a px. An engine that renders one at a time lands them in the order it asks
  * them whatever the gate picks, so the landings as asked, each under the pointer where it was asked, are what tell its
  * arrivals apart; and where no render waited with another at the stop, every pick lets them through alike, and the
- * first held arrival stands for the rest, which would replay it.
+ * first held arrival stands for the rest, which would replay it. A drag that asks for another render each time one
+ * lands at the stop, the pointer resting there, never runs them out, and fails (`landAtStop`).
  */
 export const order = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(shuffle(ctx.random, anchorPoints(ctx)).slice(0, 3), (at) =>

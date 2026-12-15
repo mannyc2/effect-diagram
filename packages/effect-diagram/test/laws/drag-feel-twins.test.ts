@@ -230,3 +230,44 @@ describe("jitter keeps no allowance for twins", () => {
       )
     }))
 })
+
+// ── At an anchor ──────────────────────────────────────────────────────────────
+
+describe("betweenExactAtVertices lets the preview at a twin's anchor be either twin's render", () => {
+  /**
+   * Pressed on the knob at 100, 2.18 px left of its centre: at zoom 0.5 the stops' anchors lie at 48.91, 49.17 and
+   * 53.91 px across, 100's and 100.51's 0.25 px apart, twins. The law goes to 110's anchor first, then in one step of
+   * 4.74 px, past the 2 px jitter, to 100.51's, where the engine shows 100.51's render, and then 0.25 px on to 100's:
+   * tremor, within half a px of where the pointer last moved, where the engine reads the blend still (match.ts
+   * `restingAt`) and shows 100.51's render. Against 100's, its lamp is dimmed to 0.4 where 100's is lit, 0.6 of the
+   * 158.11 px diagonal, 94.87 px, and its knob lies 0.51 units right, 0.255 px: as far as the twins draw them apart. At
+   * zoom 1 the twins lie 0.51 px apart, past half a px, and at 2 1.02 px, not twins: the engine shows each anchor's own
+   * render there.
+   */
+  it.effect("holds on the lamp rig, the engine showing 100.51's render at 100's anchor, having checked something", () =>
+    Effect.map(lawOn(real, "betweenExactAtVertices", winking), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+
+  /**
+   * The knob drawn 1 unit right while its centre lies left of 105, near the twins: at zoom 0.5, at 100.51's anchor the
+   * engine shows 100.51's render, the knob 0.500 px off it, past the 0.255 px the twins draw it apart and the 0.05 px a
+   * render is read to.
+   */
+  it.effect("rejects the knob drawn 1 unit off near the twins, further than they draw it apart", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob < 105 ? { ...m, x: m.x + 1 } : m)),
+        "betweenExactAtVertices",
+        winking
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "betweenExactAtVertices fails on case 0, part knob, zoom 0.5, seed 1: at a listed state's anchor, mark " +
+            "knob is 0.500 px off its render, past the 0.255 px the twins draw it apart"
+        )
+      }
+    ))
+})

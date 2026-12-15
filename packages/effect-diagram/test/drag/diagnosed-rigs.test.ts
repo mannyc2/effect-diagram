@@ -755,9 +755,13 @@ describe("FOLD_JUMPS: a vary shows its solve at once where a move ends the minim
    * 4°, the lid opening carrying the point right before up), the lid shown shut, the tape whole; 2.35 px on the miss
    * falls from 0° to 15.62 px at 160.25°, and the solve runs to the range's end, 160.43°. A `VarySolver` that cuts
    * LM's answer to 1.5 px of the grabbed point a solve, blend holds on Parcel's flaps; to 3 px, small does.
+   * Paced, the numbers shown go from where they are toward the solve's, the knob at most twice the pointer's move along
+   * its way a sample, 3 px for 1.5: on the first leg the knob moves 1.5 px a step, as the pointer; from x = 201 the
+   * numbers shown go round the corner and down the second leg toward 170, 3 px of the track a step, 2.55 px straight
+   * across the corner, to 102.5, then 3.00 px a step. The solve goes on from 170, the minimum it is in.
    */
-  it.effect.fails(
-    "on an L-shaped track, led 70 px off its first leg and along it in 1.5 px steps, the knob the state shown draws moves at most the 3.5 px law 5 allows a step: past the corner the solve shows 170, 1 px from the pointer, at once, the knob 70.00 px from where it was (m2-drag's, M2)",
+  it.effect(
+    "on an L-shaped track, led 70 px off its first leg and along it in 1.5 px steps, the knob the state shown draws moves at most the 3.5 px law 5 allows a step: past the corner the numbers shown glide toward 170, 3 px of the track a step (m2-drag, M2)",
     () =>
       Effect.gen(function*() {
         const s = yield* Drag.start(track, { ...pressAt(50, { at: trackAt(50) }), scene: onTrack(50) })

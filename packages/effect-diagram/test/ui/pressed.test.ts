@@ -4,7 +4,7 @@
  * view keeps the pointers it pressed, so a page that drops one of two views of a board mid-drag ends that view's drag.
  *
  * Two views of the Kanban board, 640 px wide, on one page, the first above the second. The first view's gesture mount
- * reports a press of pointer 1 on Write the docs (Todo's first card, its middle (128, 94)) and four moves 10 px right,
+ * reports a press of pointer 1 on Write the docs (Todo's first card, at (128, 94)) and four moves 10 px right,
  * a frame apart: past the board's 3 px slop, so the board drags. The page then drops the first view and keeps the
  * second: the first's end cancels its press, as the pointer's own cancel would, so the board is idle again at the
  * version it began at.
@@ -37,7 +37,7 @@ const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
 
 const kanban = Kanban.guide.example as KanbanModel
 
-/** Write the docs, Todo's first card (192 x 36 at (32, 76)): its middle. */
+/** Write the docs, Todo's first card (192 x 56 at (32, 76)): a point on it, its middle across, 18 px down. */
 const docs = { x: 128, y: 94 }
 
 /** A page with two views of one board: the first shown while its props say `both`, the second always. */

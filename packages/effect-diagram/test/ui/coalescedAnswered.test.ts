@@ -3,7 +3,7 @@
  * move at the TestClock's now, each merged point `before` ms before it, and the view taking it `late` ms on. The mount
  * reports a press with no time, so the view stamps it as it sends it.
  *
- * Worked by hand as there, with no hover: from TestClock `c`, a press on Write the docs at its middle d = (128, 94),
+ * Worked by hand as there, with no hover: from TestClock `c`, a press on Write the docs at d = (128, 94),
  * the view's first sample, at `c`; at `c + 16` a move to d + (30, 0) with d + (10, 0) merged 10 ms before it and
  * d + (20, 0) 5 ms before, which the view takes at `c + 56`. Expected: its second sample, at d + (30, 0) and `c + 16`,
  * with the merged points d + (10, 0) at `c + 6` and d + (20, 0) at `c + 11`. Also run on the planted mutant that
@@ -51,7 +51,7 @@ const mounted = (rewrite: Rewrite = (input) => [input]) =>
     return { t: yield* TestBoard.mount(recorded, BoardView.make(recording)), given }
   })
 
-/** Write the docs, Todo's first card (192 x 36 at (32, 76)): its middle. */
+/** Write the docs, Todo's first card (192 x 56 at (32, 76)): a point on it, its middle across, 18 px down. */
 const d = { x: 128, y: 94 }
 
 /** The press, and the move with two points merged into it that the view takes 40 ms late, as worked above. */

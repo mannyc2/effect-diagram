@@ -380,6 +380,22 @@ _In progress, led from gpu since 2026-12-14._
       end.
     - **Spec 04 §5 evidence:** box 4 is met except `A11y.Announcer`, which is built but never called, and box 5 is met
       (`~/Documents/effect-diagram-v2-notes/m2/s5-boxes-4-5.md`).
+  - `v2/m2-diagnose`'s phase 4 (5c9630c7):
+    - **REGRABBED fixed in the engine:** a regenerating rebase asks for the spec at the drag's grab, in the edit's
+      scene. The kernel's `regrab` seam is the mutant.
+    - **COALESCED fixed in the engine:** a move is matched at each point coalesced into it, then at its own, as law 12
+      asks. RATE_MATCHES is out, and `bugs.test.ts`'s test 4 now holds this.
+    - **PAINT_SNAPS fixed in morph:** a paint that one state lacks mixes with clear by the weights.
+    - **ALPHA_ROUNDS fixed in scene's `Color.ts`:** alpha is written to four places, because three stepped a whole fade
+      by up to 1.37 px of a large diagonal.
+    - **New repros:**
+      - EDIT_MOVES_HELD (now behind docs' BODY_REBASE) goes to m2-drag;
+      - FAINT_WHOLE, what's left of PAINT_SNAPS on Gantt, GitGraph and Pie, goes to m2-drag;
+      - FACE_FOLLOW, the laws', goes to m2-feel-laws.
+    - **Spec 04 §5, box 1:** met, with runtime tests added for seven pieces that had none
+      (`~/Documents/effect-diagram-v2-notes/m2/s5-boxes-1-2.md`). FINISH's three M6 deferrals are confirmed.
+    - **Box 2:** met as worded, but only the slider runs under both solvers, and "zero reads of internal memory" isn't
+      enforced. Phase 5 adds a vary that isn't linear in its numbers, and the `feel-blind` architecture test.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -455,6 +471,13 @@ _In progress, led from gpu since 2026-12-14._
     `accept` can refuse a drop while another edit commits. Both are m2-interaction's round 6, so that box 4 is ticked
     whole in M2.
   - **D7's keys reach both ends of a line,** as the pointer does. Round 6 gives the keys the `to` end.
+  - **Law 14(a) covers an edit that moves the held part.** While the part is still drawn, the drag in hand keeps the
+    grab within 0.5 px of the pointer, whatever the edit does to it (EDIT_MOVES_HELD).
+  - **A paint that one drawing lacks reads as clear,** in the engine's measure and in `still`'s alike (FAINT_WHOLE).
+    Before, it read as unread, which hid a snap between none and a colour.
+  - **The feel is read in screen px at the press's zoom,** and a drag session's camera is fixed for the drag's life.
+    Spec 04 is amended to say so, not the engine (`engine.ts:57`). M3's page tools must end a drag or carry the
+    camera into it.
 - **Outside audit** (2026-12-14, of `v2/phases` @ 606c4649 and the running lanes): the report is
   `~/Documents/effect-diagram-v2-notes/m2/audit-2026-12-14.md`. Each lane has its findings, to fix red first or to
   answer with evidence:
@@ -533,6 +556,9 @@ _In progress, led from gpu since 2026-12-14._
 - `LayerRef` live reload: a cli `--watch`, and the docs.
 - AgUi's `animate` verb.
 - DNS resolve-and-pin by default in apps/cli.
+- **Page tools during a drag.** A drag reads its feel at the press's zoom, and its session's camera is fixed for the
+  drag's life (M2). A page tool that moves the camera mid-drag, such as a touch pan or a pinch, must either end the
+  drag or carry the new camera into the session. Spec 04 says this; the page-tools contract decides which.
 
 ### M4: Phase 3 for real (G5 and G2 green)
 

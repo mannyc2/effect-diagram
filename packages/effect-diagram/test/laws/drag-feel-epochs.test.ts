@@ -7,7 +7,7 @@
  * only from 150 on: past the switch the state shown is the switch's to draw, never the press's. Two engines planted at
  * the session, each showing the switch's state as it does not stand for it: stepped 20 a step past 150, and moved off
  * the track; each rejected at zoom 0.5, where the real engine holds. At zoom 1 and 2 `blend` finds the real engine's
- * own state shown jumping at the switch (`SWITCH_SHOWN`). Seed 1, as the gate runs (T1).
+ * own state shown jumping at the switch (`SWITCH_SHOWN`), now fixed. Seed 1, as the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -65,11 +65,18 @@ const showing = (value: (shown: number) => number): Driver => ({
 const blendOn = (driver: Driver, zoomLevels: ReadonlyArray<number>) =>
   Effect.map(feelWith(driver)(switching, cases, { laws: ["blend"], zoomLevels }), ([r]) => r)
 
-/** What `blend` finds on the real engine at zoom 1 and 2, the first frame after the switch. */
+/**
+ * What `blend` found on the real engine at zoom 1 and 2, the first frame after the switch: the first preview of the
+ * vary it follows showed its numbers solved with the knob's centre under the pointer (104.68), not the point grabbed,
+ * while its settled scene drew them with the grab kept (106.86), so the state shown jumped 3.67 px as the pointer moved
+ * 1.5 px at zoom 1, and 5.85 px at zoom 2. The press grabbed the knob 2.18 px left of its centre, which the vary's
+ * guess (`knobAt`) names; the vary took the grabbed point's offset from its guess as nought till its first render
+ * landed (memory.ts `varyOf`, land.ts `calibrate`), and after a switch it is solved at once, before that render lands.
+ * Taken where its start draws the grabbed point, the offset is 2.18 px left from the first solve, which keeps the grab
+ * under the pointer: the knob's centre 2.18 px right of it, 106.86 as settled (m2-drag, M2).
+ */
 const SWITCH_SHOWN = "after the switch, the first preview of the vary it follows shows its numbers solved with the " +
-  "knob's centre under the pointer (104.68), not the point grabbed, while its settled scene draws them with the grab " +
-  "kept (106.86): the state shown jumps 3.67 px as the pointer moves 1.5 px at zoom 1, and 5.85 px at zoom 2 " +
-  "(undiagnosed; m2-drag, M2)"
+  "knob's centre under the pointer, not the point grabbed (memory.ts varyOf)"
 
 describe("blend after a switch, each epoch drawn from its own start", () => {
   it.effect("holds on the real engine at zoom 0.5, having checked something", () =>
@@ -78,7 +85,7 @@ describe("blend after a switch, each epoch drawn from its own start", () => {
       expect(result?.checked).toBeGreaterThan(0)
     }))
 
-  it.effect.fails(`on the real engine at zoom 1 and 2 fails: ${SWITCH_SHOWN}`, () =>
+  it.effect(`holds on the real engine at zoom 1 and 2, where it found that ${SWITCH_SHOWN}`, () =>
     Effect.map(blendOn(real, [1, 2]), (result) => {
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)

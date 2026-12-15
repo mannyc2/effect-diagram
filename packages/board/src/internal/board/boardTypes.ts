@@ -129,8 +129,8 @@ export interface ViewAdapter<M> {
   readonly shown: () => Option.Option<Scene.Scene>
   /**
    * Every change of the state, every frame, and every picture a film shows over the board, from when it is read; and,
-   * where the page gave the board no announcer, each `A11y.Announcement` its own voice makes from then on, which the
-   * view's live region shows.
+   * where the page gave the board no announcer, each `A11y.Announcement` its own voice makes from then on: `BoardView`
+   * hears them through `Heard`, and its live region shows them.
    */
   readonly changes: Stream.Stream<unknown>
   /**

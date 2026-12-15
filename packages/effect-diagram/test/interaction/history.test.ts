@@ -1,11 +1,12 @@
 /**
  * Suite 2 of the interaction laws (`InteractionLaws`, spec 04 §4.2): a drag a hand completes lands one change, one undo
  * step that undo puts back and redo puts again, as `board.update` and `board.modify` do (`oneDragOneUndoLaw`); a drag
- * escaped or cancelled lands nothing (`escapeNoHistoryLaw`); and throughout a pointer's drag the board drags exactly
- * when `ToolState.pointer` is in `dragging`. Both pass on the board for a kanban and a flowchart, and reject a board
- * whose drop lands its change twice, one whose redo puts nothing back, and one whose Escape leaves an undo step; and
- * the chart as it was before this suite (dragging on a press's first move, deaf to Enter, losing the press that ends a
- * pinch), each of its three faults alone.
+ * escaped or cancelled lands nothing, and a press so ended before its drag begins leaves the selection as it was
+ * (`escapeNoHistoryLaw`); and throughout a pointer's drag the board drags exactly when `ToolState.pointer` is in
+ * `dragging`. Both pass on the board for a kanban and a flowchart, and reject a board whose drop lands its change
+ * twice, one whose redo puts nothing back, one whose Escape leaves an undo step, and one whose press, cancelled before
+ * it moves, keeps the selection it made (PINCH_SELECTS); and the chart as it was before this suite (dragging on a
+ * press's first move, deaf to Enter, losing the press that ends a pinch), each of its three faults alone.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -80,6 +81,26 @@ const noRedo = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, optio
     board: { ...made.board, redo: Effect.void }
   }))
 
+/**
+ * Broken: a board whose press, cancelled or escaped before its drag begins, keeps the selection it made, as the board
+ * did before M2's round 7 (PINCH_SELECTS): the selection before the cancel set again after it.
+ */
+const keepsPress = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) =>
+  Effect.map(Board.makeRecorded(diagram)(model, options), (made) => ({
+    ...made,
+    board: {
+      ...made.board,
+      input: (input: Board.Input) =>
+        Effect.gen(function*() {
+          const was = yield* SubscriptionRef.get(made.board.state)
+          yield* made.board.input(input)
+          yield* made.settle
+          const cancels = input._tag === "Cancel" || (input._tag === "Key" && input.key === "Escape")
+          if (cancels && was.interaction._tag !== "Dragging") yield* made.board.select(was.selection)
+        })
+    }
+  }))
+
 type Chart = ToolState.ToolState<ToolState.PointerContext>
 
 /** `ToolState.pointer` with its state `id` answering as `on` does. */
@@ -152,6 +173,17 @@ describe("InteractionLaws, suite 2: a board's history and its pointer's phases",
         "after pointer 1's Move the board is Dragging where the chart is in idle"
       ])
       expect(yield* run(deafToEnter)).toEqual([false, "after Enter the board is Idle where the chart is in dragging"])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("escapeNoHistoryLaw fails on a board whose press, cancelled before it moves, keeps the selection it made", () =>
+    Effect.gen(function*() {
+      const kept = yield* InteractionLaws.escapeNoHistoryLaw(Flowchart, keepsPress(Flowchart))
+      expect([kept.ok, kept.message]).toEqual([
+        false,
+        expect.stringMatching(
+          /^(Cancel|Escape) on no change, its drag not begun, left the selection \[\S+\] where it was \[\]: a press cancelled before it moves leaves the selection as it was$/
+        )
+      ])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("escapeNoHistoryLaw fails on a board whose Escape lands the change its drag showed", () =>

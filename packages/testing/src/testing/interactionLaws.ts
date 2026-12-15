@@ -7,7 +7,8 @@
  *   and one that measures text is refused by the law's type.
  * - `oneDragOneUndoLaw`: a drag a hand completes, by a pointer or the keys, lands one change, one undo step that undo
  *   puts back and redo puts again, as `board.update` and `board.modify` do; `escapeNoHistoryLaw`: a drag escaped or
- *   cancelled lands nothing. In both the board drags exactly when `ToolState.pointer` is in `dragging`.
+ *   cancelled lands nothing, and a press so ended before its drag begins leaves the selection as it was. In both the
+ *   board drags exactly when `ToolState.pointer` is in `dragging`.
  * - `bindingHoldsLaw`: after any edit a board lands, every binding holds, the reactions landed in the edit's own
  *   commit and undo step; `keyBetweenOrderedLaw`: a key made between two others sorts between them.
  * - `acceptEffectServicesLaw`: an `accept` that needs a service and waits refuses a change cleanly, holding no lock

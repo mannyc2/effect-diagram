@@ -186,11 +186,12 @@ layer(Testing.TestTextMetrics.layer())("Diagram.dragTarget", (it) => {
           return yield* session.drop
         }))
       expect(yield* movedAtOnce(beside((generated) => generated.stay))).toEqual(Option.none())
-      // Broken: the start's own state guessed away from the press, 24 px to its left: 28 px off at the move and the
-      // page's choice 20, so the page's choice shows and a drop lands it. (With no guess at all it drops nothing too:
-      // the engine checks an unguessed start where it is at the press.)
+      // Broken: the start's own state guessed away from the press, 40 px to its left: 36 to 44 px off at the move (it
+      // glides from its guess toward the press once a check finds it the start) and the page's choice 20 at most, past
+      // the 8 px of stickiness the first match holds the start for, so the page's choice shows and a drop lands it.
+      // (With no guess at all it drops nothing too: the engine checks an unguessed start where it is at the press.)
       const STAY: Diagram.Choice = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }
-      const away = beside(() => Drag.fixed<Model, Diagram.Choice>(STAY, { guess: { x: at.x - 24, y: at.y } }))
+      const away = beside(() => Drag.fixed<Model, Diagram.Choice>(STAY, { guess: { x: at.x - 40, y: at.y } }))
       expect(yield* movedAtOnce(away)).toEqual(Option.some(rename))
     }))
 })

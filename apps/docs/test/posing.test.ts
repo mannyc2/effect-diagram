@@ -260,8 +260,8 @@ interface Known {
 // second round (36847ac6) fixed the face's first-sample bug, and brought `HALF_PX` (with every landing faded in, still
 // holds), the first match made where the pointer leaves the tremor radius (`TREMOR_FIRST`, behind which jitter's
 // `MOUTH_OUTRUNS` lies), and a fix for a rebase on a blend that does not reach the face's, blended by its join. Its
-// fourth round holds the start for the stickiness at the first match, as it holds any match it shows: `small` holds on
-// the body.
+// fourth round holds the start for the stickiness at the first match, as it holds any match it shows: `small` and
+// `chainRoundTrip` hold on the body.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
   "catches up (m2-drag, M2)"
@@ -280,9 +280,6 @@ const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches diff
 const MOUTH_OUTRUNS = "the face's join moves the mouth faster than its pointer allows: it jumps past `glides`' bound " +
   "as the pointer moves, and over 4 px under tremor, with the kernel's `fadeIn` off too (not named by m2-feel, " +
   "undiagnosed: the engine's, or the rig's; m2-drag, M2)"
-const BODY_ROUND_TRIP =
-  "back at the press after a round trip, the unsure body shows the tall pose, not the start (spec " +
-  "04 law 13; named by no lane, undiagnosed: the start's own target, or closest's stickiness; m2-drag, M2)"
 const BODY_REBASE =
   "after a rebase the body shows the start's new scene with its grab 35 px from the pointer (spec 04 " +
   "§4.1 law 16; named by no lane, undiagnosed; m2-drag, M2)"
@@ -294,7 +291,6 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: "face", bug: JOIN_FADES },
   { law: "jitter", on: "face", bug: TREMOR_FIRST },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
-  { law: "chainRoundTrip", on: "body", bug: BODY_ROUND_TRIP },
   { law: "rebase", on: "body", bug: BODY_REBASE },
   { law: "rebase", on: "face", bug: BLEND_REBASE }
 ]

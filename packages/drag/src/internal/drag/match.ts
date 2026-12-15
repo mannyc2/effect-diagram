@@ -183,8 +183,24 @@ const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
 }
 
 /**
+ * The start's own state among a closest's results, at its first match (no winner yet), as though it had won at the
+ * press: a state the start is held for. Only a result near enough to hold (`holds`) can be the start; one whose check
+ * is not known yet is checked, where the match keeps what it finds, to see whether it gives back the start.
+ */
+const startAmong = <M, A>(
+  c: Ctx<M, A>,
+  results: ReadonlyArray<Result<M, A>>,
+  holds: (r: Result<M, A>) => boolean
+): number | undefined =>
+  Option.getOrUndefined(Array.findFirstIndex(results, (r) => {
+    const leaf = r.active._tag === "Leaf" && holds(r) ? r.active.leaf : undefined
+    return leaf !== undefined && (leaf.same || (c.commit && checked(c.m, leaf) && leaf.same))
+  }))
+
+/**
  * The nearest result, ties to the smaller zone. With hysteresis the one shown keeps winning within `stickiness`,
- * outright while it is within `lockPast` of the pointer, and under tremor while it is a pick at all.
+ * outright while it is within `lockPast` of the pointer, and under tremor while it is a pick at all; at the first
+ * match the start's own state is the one shown (drag-semantics 1).
  */
 const pick = <M, A>(
   c: Ctx<M, A>,
@@ -198,9 +214,10 @@ const pick = <M, A>(
     if (r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) return
     ;[best, gap, area] = [i, r.gap, r.area]
   })
-  const was = c.m.winners.get(path)
+  if (!c.m.kernel.hysteresis) return best
+  const was = c.m.winners.get(path) ?? startAmong(c, results, (r) => r.gap - gap < stickiness || r.gap <= lockPast)
   const w = was === undefined ? undefined : results[was]
-  if (!c.m.kernel.hysteresis || was === undefined || w === undefined || w.gap === Infinity) return best
+  if (was === undefined || w === undefined || w.gap === Infinity) return best
   if (c.hold || w.gap <= lockPast) return was
   return w.gap - gap < stickiness ? was : best
 }

@@ -8,6 +8,9 @@
  * (119.9, 121); ArrowRight shows the move to C, and Enter lands one from A to C. Each interaction the stage shows, a run
  * of the same read once: idle, then one hovered, then held from the first Shift+Space on, through the switch and the
  * arrow, then idle once the drop lands.
+ *
+ * Shown failing on the stage before, idle between the two holds, and on a mutant planted in `stage.ts` for the check
+ * (not kept): no end of a drag shown idle.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"

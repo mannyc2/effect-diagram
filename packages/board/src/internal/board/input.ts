@@ -207,8 +207,9 @@ const pressEnded = <M, E>(live: Live<M, E>, pointer: number, how: "lands" | "goe
  * Ends the drag (`decided`), the state showing it till its end is settled (`Live.ending`), whatever lands meanwhile: a
  * drop that lands shows it ended in its own commit (`dropping`); one that lands nothing, refused or on nothing, or a
  * cancel, as it ends. Its end is said from what the board landed: dropped, else put back; a switch of ends (`switched`)
- * is a cancel the next pick-up speaks for. A cancel, or a drop on nothing or refused, plays back to the board's state.
- * A pointer's press not yet dragging lands or goes (`pressEnded`).
+ * is a cancel the next pick-up speaks for, its drag closed with the state still holding the line, which the pick-up
+ * holds by its other end. A cancel, or a drop on nothing or refused, plays back to the board's state. A pointer's press
+ * not yet dragging lands or goes (`pressEnded`).
  */
 const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel" | "switch") =>
   Effect.gen(function*() {
@@ -221,7 +222,7 @@ const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel" | "switc
     live.ending = true
     const over = Effect.suspend(() => {
       live.ending = false
-      return release(live)
+      return how === "switch" ? ScopedRef.set(live.drag, Effect.succeedNone) : release(live)
     })
     const [motion, landed] = yield* Effect.ensuring(decided(live, h, d, how === "drop" ? "drop" : "cancel"), over)
     if (how !== "switch") yield* say(live, ended(d.label, landed), "drag")
@@ -327,12 +328,15 @@ const picked = <M, E>(live: Live<M, E>, s: State<M>, shift: boolean) => {
 /**
  * Shift with Space or Enter, a line held by an end the keys took: that end let go, landing nothing and saying nothing,
  * and the line picked up by its other end in its place (D7: the keys reach both ends, as a press in either's zone
- * does).
+ * does), the state going straight from the one hold to the other; idle where the other end can't be taken.
  */
 const switched = <M, E>(live: Live<M, E>, h: Held<M>, by: "from" | "to") =>
-  Effect.andThen(
-    end(live, h, "switch"),
-    Effect.flatMap(SubscriptionRef.get(live.ref), (s) => pickUp(live, s, h.part, by === "from" ? "to" : "from"))
+  Effect.ensuring(
+    Effect.andThen(
+      end(live, h, "switch"),
+      Effect.flatMap(SubscriptionRef.get(live.ref), (s) => pickUp(live, s, h.part, by === "from" ? "to" : "from"))
+    ),
+    Effect.suspend(() => (live.held === undefined ? release(live) : Effect.void))
   )
 
 /** An arrow with a part held: the drag moved to the nearest target that way (`Session.towards`), in the view's px. */

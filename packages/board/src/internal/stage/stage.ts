@@ -252,13 +252,13 @@ const previewed = <S, A, R, E>(a: Actor<S, A, R, E>, held: Held<S, A>, preview: 
 
 /**
  * A drag over, however it ended: its scope closed, and the drawing of the state the stage has shown, idle; the screen
- * given back.
+ * given back. A switch of ends leaves the interaction holding the line, for the press of its other end (`switched`).
  */
-const after = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>): Effect.Effect<void> =>
+const after = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, switching: boolean): Effect.Effect<void> =>
   Effect.gen(function*() {
     yield* Scope.close(h.scope, Exit.void)
     yield* show(a.shown, a.drawn)
-    yield* interact(a.shown, IDLE)
+    if (!switching) yield* interact(a.shown, IDLE)
     yield* freeScreen(a.films)
   })
 
@@ -278,7 +278,7 @@ const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "can
       const landed = Option.isSome(next) && (yield* draw(a, next.value))
       if (how !== "switch") yield* say(a, ended(h.label, landed), "drag")
     }),
-    after(a, h)
+    after(a, h, how === "switch")
   )
 
 /** A sample given to the drag in hand. */
@@ -350,9 +350,15 @@ const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>, shift: boolean) =>
       ? Effect.void
       : keyPress(a, now.part, shift && a.target.hasEnds?.(now.part, a.state) === true ? "from" : undefined))
 
-/** Shift with Space or Enter, a line held by an end the keys took: let go unsaid, and taken by its other end (D7). */
+/**
+ * Shift with Space or Enter, a line held by an end the keys took: let go unsaid, and taken by its other end (D7), the
+ * interaction going straight from the one hold to the other; idle where the other end can't be taken.
+ */
 const switched = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, by: "from" | "to") =>
-  Effect.andThen(end(a, h, "switch"), keyPress(a, h.part, by === "from" ? "to" : "from"))
+  Effect.ensuring(
+    Effect.andThen(end(a, h, "switch"), keyPress(a, h.part, by === "from" ? "to" : "from")),
+    Effect.suspend(() => (a.held === undefined ? interact(a.shown, IDLE) : Effect.void))
+  )
 
 /** An arrow with a drag in hand: the drag's nearest target that way (`Session.towards`), one frame after its last. */
 const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effect.Effect<void> =>

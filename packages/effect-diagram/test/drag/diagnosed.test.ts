@@ -1,8 +1,8 @@
 /**
- * Engine bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`),
- * each found on the type and cut down to the slider (`slider.ts`): the smallest drag that shows it, its answer worked
- * by hand from the law it breaks. Each is `it.fails` till m2-drag's fix; when it lands, its entry here and the `KNOWN`
- * entry it names go.
+ * Engine bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`,
+ * `../DragClock.test.ts`), each found on the type and cut down to the slider (`slider.ts`): the smallest drag that
+ * shows it, its answer worked by hand from the law it breaks. Each is `it.fails` till m2-drag's fix; when it lands,
+ * its entry here and the `KNOWN` entry it names go.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
  *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`).
@@ -37,14 +37,14 @@ describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () 
   /**
    * The start at 50 and a stop at 90, 40 px apart, each guessed where its knob is drawn, the start the background
    * too. Pressed on the knob at (50, 50), the pointer goes round the stop at 90, 45 px from it, from (45, 50), 5 px
-   * past the start, in steps of 5°: the start's gap grows as `sqrt(3625 + 3600 cos θ)`, the stop's stays 45, so
-   * `whenFar` stays near (the nearer gap is 45 at most, under `gapOut`). At 105° the start is 51.90 px off, 6.90 more
-   * than the stop, under the 8 px stickiness: the start holds. At 100° it is 54.77 px off, 9.77 more: the stop at 90
-   * takes it, 45 px off. Then 3.5 px straight out from 90, to 48.5 px from it (57.26 from the start): the nearer gap
-   * passes `gapOut`, and `whenFar` goes far, to the start. Law 3 holds a match 8 px past where it switched, so 3.5 px on
-   * the stop at 90 still shows. It shows the start: `whenFar`'s far/near hysteresis (match.ts `evalWhenFar`, on the
-   * nearest gap) is apart from `closest`'s stickiness (`pick`), so a switch `closest` makes with the nearest gap
-   * between `gapIn` and `gapOut` is undone by `whenFar` as little as `gapOut` minus that gap on.
+   * past the start, in steps of 5° and 10°: the start's gap grows as `sqrt(3625 + 3600 cos θ)`, the stop's stays 45,
+   * so `whenFar` stays near (the nearer gap is 45 at most, under `gapOut`). At 105° the start is 51.90 px off, 6.90
+   * more than the stop, under the 8 px stickiness: the start holds. At 100° it is 54.77 px off, 9.77 more: the stop at
+   * 90 takes it, 45 px off. Then 3.5 px straight out from 90, to 48.5 px from it (57.26 from the start): the nearer
+   * gap passes `gapOut`, and `whenFar` goes far, to the start. Law 3 holds a match 8 px past where it switched, so
+   * 3.5 px on the stop at 90 still shows. It shows the start: `whenFar`'s far/near hysteresis (match.ts
+   * `evalWhenFar`, on the nearest gap) is apart from `closest`'s stickiness (`pick`), so a switch `closest` makes with
+   * the nearest gap between `gapIn` and `gapOut` is undone by `whenFar` as little as `gapOut` minus that gap on.
    */
   it.effect.fails(
     "whenFar undoes the switch closest made 45 px from the stop: 3.5 px on, past gapOut (48), it shows the start again, inside the 8 px stickiness (match.ts evalWhenFar over pick; m2-drag, M2)",
@@ -78,10 +78,10 @@ describe("REBASED_BLEND: a rebase lets the kept scene go before a between's memb
    * A `between` of the slider at 50 and at 150, neither guessed (a hand's `fixed` choices are not), pressed on the knob
    * at 50 and held there till both renders land. An edit from elsewhere puts the slider at 150. Regenerated there, the
    * between is matched at the pointer, still on 50's knob: the blend is all of 50, the knob's box at 45 (centred on the
-   * pointer at 50), and law 14 keeps the grab under the pointer every frame after the rebase. Matched before 50's target
-   * is known (its render is asked from the new scene), the blend is all of 150, the start, which `whole` draws as the
-   * new epoch's own (view.ts `sceneOf`), so `reflowIn` lets the kept scene go at once: the knob is drawn at 145, 100 px
-   * from the pointer, then eases back to 45 over `admitMs` as 50's render lands and its weight fades in.
+   * pointer at 50), and law 14 keeps the grab under the pointer every frame after the rebase. Matched before 50's
+   * target is known (its render is asked from the new scene), the blend is all of 150, the start, which `whole` draws
+   * as the new epoch's own (view.ts `sceneOf`), so `reflowIn` lets the kept scene go at once: the knob is drawn at 145,
+   * 100 px from the pointer, then eases back to 45 over `admitMs` as 50's render lands and its weight fades in.
    */
   it.effect.fails(
     "a between without guesses, rebased, is matched before its other member is placed: all of the edit's state, it lets the kept scene go, and the knob is drawn 100 px from the pointer (rebase.ts matchedHere, view.ts sceneOf's whole; m2-drag, M2)",

@@ -260,10 +260,10 @@ const KNOWN: ReadonlyArray<Known> = [
   {
     law: "rebase",
     on: [0, 90],
-    bug: "a between with no guesses, rebased, is matched before its other end is placed: all the edit's state, it " +
-      "is whole, so the kept scene goes, and the tip is drawn at the edit's end, the chord (282.84 px at zoom 2) from " +
-      "the pointer, easing back over admitMs (rebase.ts matchedHere, view.ts sceneOf; drag/diagnosed.test.ts " +
-      "REBASED_BLEND; m2-drag, M2)"
+    bug: "a between with no guesses, rebased, is matched before its other end is placed: all the edit's state, " +
+      "it is whole, so the kept scene goes, and the tip is drawn at the edit's end, the chord (282.84 px at " +
+      "zoom 2) from the pointer, easing back over admitMs (rebase.ts matchedHere, view.ts sceneOf; " +
+      "drag/diagnosed.test.ts REBASED_BLEND; m2-drag, M2)"
   }
 ]
 

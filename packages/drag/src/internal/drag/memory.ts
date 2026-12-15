@@ -126,12 +126,13 @@ export const CENTER_GRAB: Grab = { _tag: "Body", u: 0.5, v: 0.5 }
 
 /**
  * A `between`'s blend by its join: its newest state, which a drop lands on, the state whose render waits, and the
- * newest render landed, shown till the next lands (the marks mixed till the first does).
+ * newest render landed, shown till the next lands (the marks mixed till the first does), and the state it draws.
  */
 export interface BlendMemory<A> {
   choice: Choice<A> | undefined
   wanted: Choice<A> | undefined
   scene: Scene.Scene | undefined
+  sceneChoice: Choice<A> | undefined
 }
 
 /** One state a `between` weighs: a discrete leaf, or a `vary` solved first, at its solution's point. */

@@ -105,8 +105,10 @@ layer(Text.layerBuiltin)((it) => {
       // The character moves by a manner: its generated drags carry its join, which its face's `between` blends by.
       expect(Diagram.generate(Character, model, before.scene, { collection: "layers", id: "face" }).join).toBeDefined()
       const grip = centre(boxOf(before.scene, Posing.parts.face))
-      // Pulled down toward the smile's mouth: a blend of the face it had, the frown and the smile.
-      const shown = yield* drag(recorded, grip, { x: grip.x, y: grip.y + 8 })
+      // Pulled down toward the smile's mouth: a blend of the face it had, the frown and the smile. 16 px, which moves the
+      // mouth some 7 px: 8 px moves no mark of the face half a px, and a blend drawn within half a screen px of the
+      // start's scene lands nothing (spec 04 §4.1 law 13).
+      const shown = yield* drag(recorded, grip, { x: grip.x, y: grip.y + 16 })
       expect(shown._tag).toBe("Dragging")
       if (shown._tag !== "Dragging") return
       // The join keys the state it makes by the weights: `join:` and each face's share.

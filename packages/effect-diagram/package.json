@@ -80,6 +80,11 @@
       "types": "./dist/Board.d.ts",
       "default": "./dist/Board.js"
     },
+    "./BoardView": {
+      "@effect-diagram/source": "./src/BoardView.ts",
+      "types": "./dist/BoardView.d.ts",
+      "default": "./dist/BoardView.js"
+    },
     "./Diagram": {
       "@effect-diagram/source": "./src/Diagram.ts",
       "types": "./dist/Diagram.d.ts",

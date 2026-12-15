@@ -122,9 +122,9 @@ const landsOnStart = <S, A, R, E>(ctx: Ctx<S, A, R, E>, dropped: Option.Option<A
 
 /**
  * `chainRoundTrip`: out through one or two anchors and back along the same points to the press, settled, the scene is
- * the start's (the grab where it was) within half a px, and a drop lands on the start (nothing, or an equal state). A
- * continuous state's numbers come back only as near as its solver comes, so where the drag ends continuous its drop is
- * judged by that scene alone, on the screen, as `order` judges one.
+ * the start's (the grab where it was) within half a px, and a drop lands on the start (nothing, or an equal state).
+ * Where the drag ends continuous, the drop lands nothing at all: a continuous state's numbers come back only as near as
+ * its solver comes, and a scene back within half a screen px of the start's is the start, not an edit.
  */
 export const chainRoundTrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.forEach(
@@ -153,8 +153,10 @@ export const chainRoundTrip = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
           )
           const dropped = yield* command(run, "drop", run.session.drop)
           yield* check(
-            end.continuous || landsOnStart(ctx, dropped),
-            "out and back along one path, the drop does not land on the start",
+            end.continuous ? Option.isNone(dropped) : landsOnStart(ctx, dropped),
+            end.continuous
+              ? "out and back along one path, the drag ends continuous and its drop lands something"
+              : "out and back along one path, the drop does not land on the start",
             () => ({
               stops,
               dropped

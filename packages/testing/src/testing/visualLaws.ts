@@ -12,6 +12,7 @@
  * - `bounds`: every mark of a stacked, gridded or padded visual lies within the scene's size.
  * - `contiguousGroups`: the marks of each group are one run, as writers draw them, and each group is listed once (a
  *   scene drawn again with a visual behind it too).
+ * - `idsOnce`: no id names two marks of a drawn scene, nor two groups, an id given twice too; or of the scenes given.
  *
  * Each law checks a guide visual first and then `runs` (50 unless given) drawn with `effect/Arbitrary`; a failure
  * carries the shrunk counterexample and the token that replays it (`LawResult`).
@@ -47,6 +48,7 @@ import {
   type Move,
   placedOf
 } from "../internal/testing/attached.ts"
+import { CardSchema, GUIDE_NAMED, LayoutSchema, namedVisual, twice } from "../internal/testing/named.ts"
 import { broken, check } from "../internal/testing/run.ts"
 import type { LawResult } from "./law.ts"
 import type { LawOptions } from "./models.ts"
@@ -552,3 +554,38 @@ export const contiguousGroups = (options?: VisualLawOptions): Effect.Effect<LawR
         if (Option.isSome(why)) return yield* broken({ boxes: bs, how }, `${how}: ${why.value}`)
       }
     }), options)
+
+// ── ids ──────────────────────────────────────────────────────────────────────
+
+/** How `idsOnce` runs: as every Visual law, or over drawings given in place of the visuals it draws. */
+export interface IdsOptions extends VisualLawOptions {
+  /** Drawings to check in place of the visuals the law draws, each with its name (the corpus's, say). */
+  readonly scenes?: ReadonlyArray<readonly [name: string, scene: Scene.Scene]> | undefined
+}
+
+/**
+ * No id names two of a drawn scene's marks, nor two of its groups: a writer keys an element by its mark's id (a
+ * view's keyed elements, the SVG's `id`), and a morph or a drag's reflow pairs two drawings' marks by it, so a repeat
+ * draws one mark in another's place. Over cards of two leaves in a row or a column, each card and leaf maybe given an
+ * id from a few that repeat or read as the numbers `Visual` makes (`v`, `v.0`, `a.0`, `a#2`); the cards maybe joined
+ * by labelled connectors with heads, the first called out, maybe framed by a labelled surround, maybe drawn twice as
+ * localized copies (whose ids, unlike their names, are not sealed). With `scenes`, over those drawings instead. A
+ * scene brought in (`fromScene`, `marks`) keeps its marks' and groups' ids as they are, so the cases bring none in.
+ */
+export const idsOnce = (options?: IdsOptions): Effect.Effect<LawResult, never, Text.TextMetrics> => {
+  const onceIn = (scene: Scene.Scene, at: unknown) =>
+    Option.match(twice(scene), { onNone: () => Effect.void, onSome: (why) => broken(at, why) })
+  if (options?.scenes !== undefined) {
+    return check("idsOnce", undefined, options.scenes, ([name, scene]) => onceIn(scene, name), options)
+  }
+  return check(
+    "idsOnce",
+    Arbitrary.all([
+      Arbitrary.array(Arbitrary.schema(CardSchema), { minLength: 1, maxLength: 4 }),
+      Arbitrary.schema(LayoutSchema)
+    ]),
+    GUIDE_NAMED,
+    (c) => Effect.flatMap(prepared(namedVisual(c), c, options), (p) => onceIn(p.scene, c)),
+    options
+  )
+}

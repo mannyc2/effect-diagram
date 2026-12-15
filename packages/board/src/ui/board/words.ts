@@ -9,7 +9,7 @@ import * as String from "effect/String"
 import type * as Board from "../../Board.ts"
 import { boxesOf } from "../drawing/parts.ts"
 import { memo } from "../memo.ts"
-import type { Viewed } from "./definition.ts"
+import type { Viewed } from "./seen.ts"
 
 const idOf = (key: string) =>
   Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (i) => String.slice(key, i + 1) })

@@ -111,7 +111,8 @@ export interface Snapshot<M> {
 /**
  * What a view reads of a board, as a public field (no `WeakMap`, no `hosted` door into the board's internals). Why
  * more than the sheet's five members: `BoardView` already reads the scene on screen, whether a part moves (its
- * `touch-action`), whether presses pin, and a film's picture over the board. M2 may add members a view needs.
+ * `touch-action`), whether presses pin, and a film's picture over the board. M2 may add members a view needs; it
+ * added three, `changes`, `forms` and `camera`.
  */
 export interface ViewAdapter<M> {
   readonly state: SubscriptionRef.SubscriptionRef<State<M>>
@@ -127,6 +128,18 @@ export interface ViewAdapter<M> {
   readonly pin: boolean
   /** The picture a film shows over the board (`host`); none until one is shown. Plain. */
   readonly shown: () => Option.Option<Scene.Scene>
+  /**
+   * Every change of the state, every frame, and every picture a film shows over the board, from when it is read. Why
+   * (M2): `BoardView`'s `UiAtom` family reads the board again at each, in place of v1's change counter.
+   */
+  readonly changes: Stream.Stream<unknown>
+  /**
+   * The board's every form for the model and look it stands at, each from the width it starts at: what a view given
+   * no width draws until it measures its box (M2). Plain, for a view's render.
+   */
+  readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+  /** The board's camera (`Board.camera`): where a view looks, read and set by a plugin, as a minimap's press does (M2). */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
 }
 
 /**

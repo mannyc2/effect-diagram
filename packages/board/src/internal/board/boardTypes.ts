@@ -134,6 +134,11 @@ export interface ViewAdapter<M> {
    * no width draws until it measures its box. Plain, for a view's render.
    */
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
+  /**
+   * The board's camera (`Board.camera`): what a view's plugin reads of where it looks and sets to look elsewhere, as a
+   * minimap's press does.
+   */
+  readonly camera: SubscriptionRef.SubscriptionRef<Camera.Camera>
 }
 
 /**
@@ -158,7 +163,10 @@ export interface Options<M, R = never> {
   readonly bindings?: ReadonlyArray<Binding<M>> | undefined
   /** A page's tools, kept for the stage's lane to wire. */
   readonly tools?: ReadonlyArray<Tool> | undefined
-  /** How the camera moves, kept for the stage's lane to wire. */
+  /**
+   * How the board's camera answers a wheel, a pinch and the keys `+ = - 0`: as the stage's does, the zoom steps, the
+   * bounds and what a wheel does. Absent, the stage's defaults.
+   */
   readonly camera?: CameraOptions | undefined
   /** The page's veto, run before any change lands and outside the commit: it may read services and wait. */
   readonly accept?: ((change: Change<M>) => Effect.Effect<AcceptResult, never, R>) | undefined

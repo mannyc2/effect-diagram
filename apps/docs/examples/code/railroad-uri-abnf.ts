@@ -1,10 +1,9 @@
-// Zooming a tall grammar on a phone without re-running layout. With `zoom` enabled on a board, `+` zooms about the
-// middle, Control or Command with the wheel zooms about the pointer, and `0` resets: each updates `data-zoom` and
-// keeps `cost().draws` at 0.
+// Zooming a tall grammar on a phone without re-running layout. A board's camera zooms: `+` steps in about the middle,
+// Control or Command with the wheel zooms about the pointer, and `0` resets: each moves the camera and keeps
+// `cost().draws` at 0.
 import * as Text from "effect-diagram/Text"
 import { Railroad } from "effect-diagram/types/railroad"
 import { mermaid } from "effect-diagram/types/railroad/mermaid"
-import { zoom } from "effect-diagram/ui"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -23,9 +22,12 @@ const decodeMermaid = Schema.decodeEffect(mermaid.codec)
 
 export const session = Effect.gen(function*() {
   const model = yield* decodeMermaid(uri.text)
-  const view = yield* TestBoard.make(Railroad)(model, { animate: false, zoom, width: 390 })
+  const view = yield* TestBoard.make(Railroad)(model, { animate: false, width: 390 })
   const steps: Array<Step> = []
-  const note = (did: string) => steps.push({ did, zoom: view.svg()["data-zoom"] ?? "", draws: view.cost().draws })
+  const note = (did: string) => {
+    const { x, y, zoom } = view.camera()
+    steps.push({ did, zoom: `${zoom} ${x} ${y}`, draws: view.cost().draws })
+  }
   note("mounted")
   yield* view.zoomKey("+")
   note("+")

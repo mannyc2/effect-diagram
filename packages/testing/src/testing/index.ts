@@ -66,7 +66,7 @@ export { groupsCompose } from "./sceneLaws.ts"
 
 /**
  * `VisualLaws`: the laws of `Visual` itself (ownership, cycles, determinism, sealing, the Stage-1 cache, connectors
- * under live moves, bounds and group runs), each over visuals drawn at random (testing/visualLaws.ts).
+ * under live moves, bounds, group runs and ids drawn once), each over visuals drawn at random (testing/visualLaws.ts).
  */
 export * as VisualLaws from "./visualLaws.ts"
 

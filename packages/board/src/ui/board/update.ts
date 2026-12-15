@@ -1,169 +1,153 @@
 /**
- * The live board's update, a slice per message, and the Commands it runs: each input goes to the session
- * (`Board.input`, `Board.resize`) in order, and a copy runs the page's `copy`. It reads only the Model, the props and
- * the message: what the session says arrives in `ChangedBoard`, and a press names the part it hit.
+ * The board's view's update, a slice per message, and the Commands it runs: each input goes to the board through its
+ * adapter (`ViewAdapter.dispatch`, `resize`) in order, and a chord runs the plugin's that takes it. It reads only the
+ * Model, the props, the message and the board as seen (`$.reads.board`): what the board says arrives as `ChangedBoard`.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
-import * as Camera from "@effect-diagram/scene/Camera"
+import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { Command, Component } from "effect/ui"
-import { toScreen } from "../../internal/board/space.ts"
 import { memo } from "../memo.ts"
-import { type BoardFeature, type Code, type CopyFn, DiagramBoardDef, type Session } from "./definition.ts"
-import { COPY_ARGS, type DiagramBoardMessage, KEY_ARGS, POINTER, RESIZE_ARGS } from "./messages.ts"
-import { SAID } from "./words.ts"
-import { UNZOOMED, zoomSaid } from "./zoom.ts"
+import { BoardViewDef, type Placed } from "./definition.ts"
+import { BoardViewMessage, CHORD_RUN, KEY_ARGS, PINCH_ARGS, POINTER, RESIZE_ARGS, WHEEL_ARGS } from "./messages.ts"
+import type { Viewed } from "./seen.ts"
+import { labelOf, SAID, sayOf } from "./words.ts"
 
-/** The session's Commands, made once per session, since a Command's body reaches only what it closes over. */
-// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
-const commands = /*#__PURE__*/ new WeakMap<Session, ReturnType<typeof commandsFor>>()
-const commandsFor = (board: Session) => {
-  let seq = 0
-  return {
-    // The point, in the drawing's box, sampled where the board's camera shows it, now.
-    SendPointer: Command.make(
-      "effect-diagram/board/SendPointer",
-      { args: POINTER },
-      ({ phase, x, y, pointer }) =>
-        Effect.gen(function*() {
-          const s = board.viewAdapter.state.value
-          const sample = Drag.sample(toScreen(s, { x, y }), ++seq, yield* Clock.currentTimeMillis)
-          yield* board.viewAdapter.dispatch({ _tag: phase, sample, pointer })
-          return Component.noop
-        })
-    ),
-    SendKey: Command.make(
-      "effect-diagram/board/SendKey",
-      { args: KEY_ARGS },
-      ({ key, shift }) => board.viewAdapter.dispatch({ _tag: "Key", key, shift }).pipe(Effect.as(Component.noop))
-    ),
-    ResizeBoard: Command.make(
-      "effect-diagram/board/ResizeBoard",
-      { args: RESIZE_ARGS },
-      ({ width, sizes }) =>
-        board.viewAdapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes).pipe(
-          Effect.as(Component.noop)
-        )
-    )
-  }
-}
-/**
- * The session's Commands, the same for every call with one session: what a Story resolves the board's input with.
- * @stability experimental
- */
-export const commandsOf = (board: Session) => memo(commands, board, () => commandsFor(board))
-
-const makeCopyPicture = (board: Session, write: CopyFn) =>
-  Command.make(
-    "effect-diagram/board/CopyPicture",
-    { args: COPY_ARGS, mode: "switch" },
-    ({ scheme }): Effect.Effect<DiagramBoardMessage | Component.Noop> => write(board.viewAdapter, scheme)
+const commandsFor = (adapter: Viewed) => ({
+  SendPointer: Command.make(
+    "effect-diagram/BoardView/SendPointer",
+    { args: POINTER },
+    ({ phase, x, y, pointer, seq }) =>
+      Effect.gen(function*() {
+        const sample = Drag.sample({ x, y }, seq, yield* Clock.currentTimeMillis)
+        yield* adapter.dispatch({ _tag: phase, sample, pointer })
+        return Component.noop
+      })
+  ),
+  SendKey: Command.make(
+    "effect-diagram/BoardView/SendKey",
+    { args: KEY_ARGS },
+    ({ key, shift }) => Effect.as(adapter.dispatch({ _tag: "Key", key, shift }), Component.noop)
+  ),
+  SendWheel: Command.make(
+    "effect-diagram/BoardView/SendWheel",
+    { args: WHEEL_ARGS },
+    ({ x, y, deltaX, deltaY }) =>
+      Effect.as(adapter.dispatch({ _tag: "Wheel", at: { x, y }, deltaX, deltaY, ctrl: true }), Component.noop)
+  ),
+  SendPinch: Command.make(
+    "effect-diagram/BoardView/SendPinch",
+    { args: PINCH_ARGS },
+    ({ x, y, scale }) => Effect.as(adapter.dispatch({ _tag: "Pinch", at: { x, y }, scale }), Component.noop)
+  ),
+  ResizeBoard: Command.make(
+    "effect-diagram/BoardView/ResizeBoard",
+    { args: RESIZE_ARGS },
+    ({ width, sizes }) =>
+      Effect.as(adapter.resize(width, Record.isEmptyRecord(sizes) ? undefined : sizes), Component.noop)
   )
-// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
-const copyCommands = /*#__PURE__*/ new WeakMap<Session, WeakMap<object, ReturnType<typeof makeCopyPicture>>>()
+})
+// Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache and makes
+// Commands that send to the same board. The pointer's count is the Model's, never the Commands'.
+const commands = /*#__PURE__*/ new WeakMap<Viewed, ReturnType<typeof commandsFor>>()
+
 /**
- * The copy Command for a session and the page's `copy`, the same for every call with the pair (none for a feature with
- * no code): what a Story resolves a copy with.
+ * The Commands that send to a board through its adapter, the same for every call with one adapter: what a Story
+ * resolves the board's input with.
  * @stability experimental
  */
-export const copyPictureOf = (board: Session, feature: BoardFeature<"Copy"> & Code) => {
-  const write = feature.copy
-  return write === undefined
-    ? undefined
-    : memo(memo(copyCommands, board, () => new WeakMap()), write, () => makeCopyPicture(board, write))
-}
+export const commandsOf = (adapter: Viewed) => memo(commands, adapter, () => commandsFor(adapter))
 
-type Props = (typeof DiagramBoardDef)["props"]["Type"]
-type Model = (typeof DiagramBoardDef)["model"]["Type"]
-type Update = Component.Update<Model, DiagramBoardMessage, never, Props>
-type Next = Model | Component.Step<Model, DiagramBoardMessage, never>
+const chordFor = (plugins: ReadonlyArray<Placed>) =>
+  Command.make(
+    "effect-diagram/BoardView/RunChord",
+    { args: CHORD_RUN, mode: "switch" },
+    ({ key, scheme }): Effect.Effect<BoardViewMessage | Component.Noop> =>
+      Option.match(Array.findFirst(plugins, (p) => Option.fromUndefinedOr(p.chord?.(key, scheme))), {
+        onNone: () => Effect.succeed(Component.noop),
+        onSome: (saying) => Effect.map(saying, (words) => BoardViewMessage.Said({ words }))
+      })
+  )
+// Benign memo (PAT-19): a pure function of its key, the page's plugins as placed.
+const chords = /*#__PURE__*/ new WeakMap<ReadonlyArray<Placed>, ReturnType<typeof chordFor>>()
+
+/**
+ * The Command that runs a chord through the first of the page's plugins that takes it, the same for every call with one
+ * array of plugins: what a Story resolves a chord with.
+ * @stability experimental
+ */
+export const chordOf = (plugins: ReadonlyArray<Placed>) => memo(chords, plugins, () => chordFor(plugins))
+
+/** The live region's words, as a plugin's chord says them. */
+const said = /*#__PURE__*/ BoardViewDef.update("Said", ($, { words }) => $.evolve({ said: words }))
+
+type Props = (typeof BoardViewDef)["props"]["Type"]
+type Model = (typeof BoardViewDef)["model"]["Type"]
+type Reads = NonNullable<(typeof BoardViewDef)["reads"]>
+/** `$` in the update, named so a declaration can name it: the view has no queries (`{}`) and reads the board. */
+type Update = Component.Update<Model, BoardViewMessage, never, Props, {}, BoardViewMessage, Reads>
+/** What a message makes of the Model: the Model, or a step that runs a Command. */
+type Next = Model | Component.Step<Model, BoardViewMessage, never>
 interface Point {
   readonly x: number
   readonly y: number
   readonly pointer: number
 }
 
-/**
- * A pointer's message: the point goes to the session through the view's zoom. A press on the ground of a board that
- * zooms pans it, and a move of that pointer moves the view; a reader's press ends a build (feature 58).
- */
-const pointed = (
-  $: Update,
-  phase: "Down" | "Move" | "Up" | "Cancel",
-  { x, y, pointer }: Point,
-  part?: string
-): Next => {
-  const by = $.props.zoom?.zoomed
-  const size = $.model.size
-  const at = Camera.fromSpace({ ...$.model.zoom, rotate: 0 }, { x, y })
-  const run = $.run(commandsOf($.props.board).SendPointer.make({ phase, x: at.x, y: at.y, pointer }))
-  const pan = $.model.pan
-  if (phase === "Down" && pan === undefined && by !== undefined && size !== undefined && part === undefined) {
-    return run.evolve({ pan: { x, y, pointer }, walk: undefined })
-  }
-  if (pan !== undefined && pan.pointer === pointer && size !== undefined && by !== undefined) {
-    const next = by($.model.zoom, size, 1, { x: 0, y: 0 }, { x: x - pan.x, y: y - pan.y })
-    return phase === "Move" ? $.evolve({ zoom: next, pan: { x, y, pointer } }) : run.evolve({ pan: undefined })
-  }
-  // A pointer cancelled puts a held part back, as Escape does.
-  if (phase === "Cancel") return run.evolve({ lands: undefined })
-  return phase === "Down" ? run.evolve({ walk: undefined }) : run
+/** A pointer's message: the point goes to the board as the next sample, in the view's px. */
+const pointed = ($: Update, phase: "Down" | "Move" | "Up" | "Cancel", { x, y, pointer }: Point) => {
+  const seq = $.model.seq + 1
+  return $.run(commandsOf($.props.adapter).SendPointer.make({ phase, x, y, pointer, seq })).evolve({ seq })
 }
+
+/**
+ * The live region's words for the board as it is now, read against what the last change said: a zoom in percent, a
+ * drag's end (dropped, or put back), the part a selection names (kept while it stays selected), or what the state says.
+ */
+const changed = /*#__PURE__*/ BoardViewDef.update("ChangedBoard", ($) => {
+  const s = $.reads.board.state
+  const zoom = Math.round(s.camera.zoom * 100)
+  const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
+  const selected = drag === undefined ? s.selection[0] : undefined
+  const choice = drag === undefined ? undefined : Option.getOrUndefined(drag.preview.choice)
+  const lands = choice === undefined || choice.key === "stay" ? undefined : choice.label
+  const dropped = drag === undefined && $.model.held !== undefined ? labelOf(s.scene, $.model.held) : undefined
+  const words = zoom !== $.model.zoom
+    ? `Zoomed to ${zoom}%.`
+    : dropped !== undefined
+    ? `${dropped} ${$.model.lands === undefined ? "put back" : "dropped"}.`
+    : selected !== undefined && selected === $.model.last
+    ? $.model.said
+    : sayOf(s, $.props.adapter, selected === undefined ? $.model.last : undefined)
+  return $.evolve({ last: selected, held: drag?.part, said: words, lands, zoom })
+})
 
 /**
  * What each message does to the Model, and the Commands it runs.
  * @stability experimental
  */
-export const update: ($: Update, message: DiagramBoardMessage) => Next = /*#__PURE__*/ DiagramBoardDef.update({
-  PressedPointer: ($, { x, y, pointer, part }) => pointed($, "Down", { x, y, pointer }, part),
+export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE__*/ BoardViewDef.update({
+  PressedPointer: ($, point) => pointed($, "Down", point),
   MovedPointer: ($, point) => pointed($, "Move", point),
   ReleasedPointer: ($, point) => pointed($, "Up", point),
-  CancelledPointer: ($, point) => pointed($, "Cancel", point),
+  // A pointer cancelled puts a held part back, as Escape does.
+  CancelledPointer: ($, point) => pointed($, "Cancel", point).evolve({ lands: undefined }),
   PressedKey: ($, { key, shift }) =>
-    $.run(commandsOf($.props.board).SendKey.make({ key, shift }))
-      .evolve({ walk: undefined, lands: (l) => (key === "Escape" ? undefined : l) }),
-  RequestedZoom: ($, { by, x, y }) => {
-    const size = $.model.size
-    const zoomBy = $.props.zoom?.zoomed
-    const zoom = size === undefined || zoomBy === undefined ? undefined : zoomBy($.model.zoom, size, by, { x, y })
-    if (zoom === undefined) return $.model
-    const changedPct = Math.round(zoom.scale * 100) !== Math.round($.model.zoom.scale * 100)
-    return changedPct ? $.evolve({ zoom, said: zoomSaid(zoom) }) : $.evolve({ zoom })
-  },
-  RequestedZoomReset: ($) => $.evolve({ zoom: UNZOOMED, said: zoomSaid(UNZOOMED) }),
-  // Focus from the keyboard (Tab) announces key navigation; the view sends it only when at least one part moves.
+    $.run(commandsOf($.props.adapter).SendKey.make({ key, shift }))
+      .evolve({ lands: (l) => (key === "Escape" ? undefined : l) }),
+  // A chord no plugin takes is the page's: nothing runs.
+  PressedChord: ($, { key }) =>
+    Array.some($.props.plugins, (p) => p.chord?.(key, $.props.scheme) !== undefined)
+      ? $.run(chordOf($.props.plugins).make({ key, scheme: $.props.scheme }))
+      : $.model,
+  Wheeled: ($, { x, y, deltaX, deltaY }) => $.run(commandsOf($.props.adapter).SendWheel.make({ x, y, deltaX, deltaY })),
+  Pinched: ($, { x, y, scale }) => $.run(commandsOf($.props.adapter).SendPinch.make({ x, y, scale })),
+  // Focus from the keyboard (Tab) says how the keys walk; the view sends it only when at least one part moves.
   FocusedBoard: ($) => $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }),
-  PressedCopyShortcut: ($) => {
-    const feature = $.props.copy
-    const command = feature === undefined ? undefined : copyPictureOf($.props.board, feature)
-    return command === undefined ? $.model : $.run(command.make({ scheme: $.props.scheme }))
-  },
-  SucceededCopyPicture: ($) => $.evolve({ said: "Picture copied." }),
-  FailedCopyPicture: ($, { reason }) => $.evolve({ said: `Couldn't copy the picture: ${reason}` }),
-  MeasuredBoard: ($, { width, sizes }) => $.run(commandsOf($.props.board).ResizeBoard.make({ width, sizes })),
-  ChangedBoard: ($, { selected, lands, said, dropped, width, height, length }) => {
-    // A drag just ended says where its part went, which stands while that part stays selected.
-    const words = dropped !== undefined
-      ? `${dropped} ${$.model.lands === undefined ? "put back" : "dropped"}.`
-      : selected !== undefined && selected === $.model.last
-      ? $.model.said
-      : said
-    return $.evolve({
-      seen: $.model.seen + 1,
-      last: selected,
-      said: words,
-      lands,
-      size: { width, height },
-      length,
-      // A board whose build is gone stops walking.
-      walk: (walk) => (length === undefined ? undefined : walk)
-    })
-  },
-  TickedFrame: ($, { delta }) => {
-    const walk = ($.model.walk ?? 0) + Math.min(delta, 100)
-    const length = $.model.length
-    return $.evolve({ walk: length !== undefined && walk >= length ? undefined : walk })
-  }
+  MeasuredBoard: ($, { width, sizes }) => $.run(commandsOf($.props.adapter).ResizeBoard.make({ width, sizes })),
+  ChangedBoard: changed,
+  Said: said
 })

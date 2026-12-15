@@ -1,7 +1,7 @@
 /**
  * A scene's marks as `h` nodes, each keyed by its id, so a new frame patches only the marks that changed: the
  * camera, each group's run and each layer a keyed `<g>`, a linked mark inside its `<a>`, and the whole as an `svg`
- * with its title and viewBox. The live board's marking (faded, draggable, held), its rings and its zoom draw here too.
+ * with its title and viewBox. The live board's marking (faded, draggable, held), its rings and its camera draw here too.
  */
 import * as Svg from "@effect-diagram/render/Svg"
 import type * as Look from "@effect-diagram/scene/Look"
@@ -10,7 +10,6 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import type { Zoom } from "../board/zoom.ts"
 import {
   colour,
   defElement,
@@ -33,6 +32,9 @@ export interface Marking {
   readonly grab: (part: string | undefined) => boolean
   readonly held: string | undefined
 }
+
+/** A drawing over the board marked as nothing a pointer or a keyboard reaches: a film's picture, a build's frame. */
+export const UNMARKED: Marking = { fade: () => 1, grab: () => false, held: undefined }
 
 /**
  * The cut of a picture drawn at `rect` to its box, as CSS `inset()` from the picture's own edges: a page holds many
@@ -98,8 +100,12 @@ export interface Options {
   readonly desc?: boolean | undefined
   /** Width 100% up to the natural width (responsive and live views); a scene that scrolls keeps it as the least. */
   readonly fill?: boolean | undefined
-  /** The live board: its marking, the selection's ring and the view's placement (zoom and pan). */
-  readonly live?: { readonly marking: Marking; readonly ring: ReadonlyArray<string>; readonly zoom: Zoom } | undefined
+  /** The live board: its marking, the selection's ring and its camera's map of the scene into the view (none at home). */
+  readonly live?:
+    | { readonly marking: Marking; readonly ring: ReadonlyArray<string>; readonly transform: string | undefined }
+    | undefined
+  /** No `color-scheme` of its own: the drawing takes its box's (a plugin's drawing over a board, in `auto`'s colours). */
+  readonly inherit?: boolean | undefined
   /** The live board's state per part (`selected`, `dragging`), on every mark of the part. */
   readonly parts?: ReadonlyMap<string, string> | undefined
 }
@@ -195,10 +201,6 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     ? `;max-width:${Svg.num(width)}px;${scrolls ? `min-width:${Svg.num(width)}px;` : ""}height:auto;display:block`
     : ""
   const canvas = paletteOf(p, "canvas")
-  const z = live?.zoom
-  const transform = z !== undefined && (z.scale !== 1 || z.x !== 0 || z.y !== 0)
-    ? `translate(${Svg.num(z.x)} ${Svg.num(z.y)}) scale(${Svg.num(z.scale)})`
-    : undefined
   const accent = paletteOf(p, "accent")
   const rings = live === undefined ? undefined : Array.flatMap(live.ring, (part) => {
     const b = boxesOf(scene).get(part)?.box
@@ -213,8 +215,9 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     }
     return [h.rect.key(`ed-ring:${part}`).attrs({ ...box, fill: "none", style })]
   })
-  const schemeCss =
-    { auto: ";color-scheme:light dark", attribute: ";color-scheme:light", light: "", dark: "" }[p.scheme]
+  const schemeCss = o.inherit === true
+    ? ""
+    : { auto: ";color-scheme:light dark", attribute: ";color-scheme:light", light: "", dark: "" }[p.scheme]
   return h.svg.attrs({
     xmlns: "http://www.w3.org/2000/svg",
     class: "ed-root",
@@ -229,6 +232,6 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
     o.desc !== false && scene.description !== "" && h.el("desc").children(Svg.safeText(scene.description)),
     defsOf(h, p),
     canvas !== undefined && canvasOf(h, p, canvas),
-    live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform }).children(marks, rings)
+    live === undefined ? marks : h.g.attrs({ class: "ed-plane", transform: live.transform }).children(marks, rings)
   )
 }

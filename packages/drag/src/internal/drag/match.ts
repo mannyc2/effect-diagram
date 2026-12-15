@@ -307,7 +307,7 @@ const joined = <M, A>(
   if (s.join === undefined) return undefined
   const known = c.m.blends.get(s.id)
   if (!c.commit) return known
-  const b = known ?? { choice: undefined, wanted: undefined, scene: undefined }
+  const b = known ?? { choice: undefined, wanted: undefined, scene: undefined, sceneChoice: undefined }
   c.m.blends.set(s.id, b)
   const choice = joinedChoice(c.m, s.id, s.join, shares)
   if (choice !== undefined && choice.key !== b.choice?.key) [b.choice, b.wanted] = [choice, choice]

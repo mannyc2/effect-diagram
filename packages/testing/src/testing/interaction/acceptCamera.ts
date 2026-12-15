@@ -318,10 +318,11 @@ const Spot = /*#__PURE__*/ Schema.Struct({ x: Share, y: Share })
 const between = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 
 /**
- * A camera input: a wheel, a pinch, or a zoom key. A wheel is often a whole 500 px, which doubles or halves the zoom,
- * or one that tells the rules for a wheel with `ctrl` apart: a few px, as Chrome sends a trackpad's pinch (row 14 of
- * m2's `ui-events.md`: 1.15 to 4.78 px); either side of 13.86 px, where its cap starts to bind; either side of 100 px,
- * where the cap stops being a notch's and becomes the wheel's own.
+ * A camera input: a wheel, a pinch, or a zoom key. A wheel comes with Control (`ctrl`), Command (`meta`), both or
+ * neither. It is often a whole 500 px, which doubles or halves the zoom, or one that tells the rules for a wheel with
+ * `ctrl` apart, and so for one with `meta`, which keeps a plain wheel's: a few px, as Chrome sends a trackpad's pinch
+ * (row 14 of m2's `ui-events.md`: 1.15 to 4.78 px), and a Mac its two-finger scroll; either side of 13.86 px, where
+ * `ctrl`'s cap starts to bind; either side of 100 px, where the cap stops being a notch's and becomes the wheel's own.
  */
 const Turn = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Wheel", {
@@ -332,7 +333,8 @@ const Turn = /*#__PURE__*/ Schema.Union([
       /*#__PURE__*/ Schema.Literals([-4.78, -1.15, 1.15, 4.78, -14, -13, 13, 14, -101, -100, -99, 99, 100, 101]),
       /*#__PURE__*/ between(-800, 800)
     ]),
-    ctrl: Schema.Boolean
+    ctrl: Schema.Boolean,
+    meta: Schema.Boolean
   }),
   /*#__PURE__*/ Schema.TaggedStruct("Pinch", {
     at: Spot,
@@ -367,12 +369,12 @@ const FIRST: Case = {
   bounds: "default",
   wheel: "default",
   turns: [
-    { _tag: "Wheel", at: { x: 33, y: 50 }, deltaX: 0, deltaY: -500, ctrl: false },
+    { _tag: "Wheel", at: { x: 33, y: 50 }, deltaX: 0, deltaY: -500, ctrl: false, meta: false },
     { _tag: "Pinch", at: { x: 66, y: 25 }, scale: 0.5 },
     { _tag: "Key", key: "+" },
     { _tag: "Key", key: "-" },
     { _tag: "Key", key: "0" },
-    { _tag: "Wheel", at: { x: 0, y: 0 }, deltaX: 0, deltaY: 1000, ctrl: false }
+    { _tag: "Wheel", at: { x: 0, y: 0 }, deltaX: 0, deltaY: 1000, ctrl: false, meta: false }
   ]
 }
 
@@ -387,13 +389,35 @@ const CONTROL: Case = {
   bounds: "default",
   wheel: "default",
   turns: [
-    { _tag: "Wheel", at: { x: 33, y: 50 }, deltaX: 0, deltaY: -4.78, ctrl: true },
-    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: -13, ctrl: true },
-    { _tag: "Wheel", at: { x: 0, y: 0 }, deltaX: 0, deltaY: -14, ctrl: true },
-    { _tag: "Wheel", at: { x: 100, y: 100 }, deltaX: 0, deltaY: -99, ctrl: true },
-    { _tag: "Wheel", at: { x: 50, y: 50 }, deltaX: 0, deltaY: -500, ctrl: true },
-    { _tag: "Wheel", at: { x: 25, y: 75 }, deltaX: 0, deltaY: 101, ctrl: true },
-    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: 1.15, ctrl: true }
+    { _tag: "Wheel", at: { x: 33, y: 50 }, deltaX: 0, deltaY: -4.78, ctrl: true, meta: false },
+    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: -13, ctrl: true, meta: false },
+    { _tag: "Wheel", at: { x: 0, y: 0 }, deltaX: 0, deltaY: -14, ctrl: true, meta: false },
+    { _tag: "Wheel", at: { x: 100, y: 100 }, deltaX: 0, deltaY: -99, ctrl: true, meta: false },
+    { _tag: "Wheel", at: { x: 50, y: 50 }, deltaX: 0, deltaY: -500, ctrl: true, meta: false },
+    { _tag: "Wheel", at: { x: 25, y: 75 }, deltaX: 0, deltaY: 101, ctrl: true, meta: false },
+    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: 1.15, ctrl: true, meta: false }
+  ]
+}
+
+/**
+ * Command with the wheel where a wheel pans ("pan"), under the default options: it zooms, at a plain wheel's rate,
+ * where the pinch's rate would show (a trackpad's few px, either side of 13.86 px, where Control's cap starts to bind)
+ * and where the two meet (a whole 500 px, and 101 px down); then Command and Control both held, as Chrome sends a
+ * trackpad's pinch with Command held, which zooms at the pinch's rate; then a plain wheel, which pans. From zoom 1 up to
+ * 2.09, back to 1.82, then 1.91 with both held, within the default bounds, so each wheel's zoom shows.
+ */
+const COMMAND: Case = {
+  steps: "default",
+  bounds: "default",
+  wheel: "pan",
+  turns: [
+    { _tag: "Wheel", at: { x: 33, y: 50 }, deltaX: 0, deltaY: -4.78, ctrl: false, meta: true },
+    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: -13, ctrl: false, meta: true },
+    { _tag: "Wheel", at: { x: 0, y: 0 }, deltaX: 0, deltaY: -14, ctrl: false, meta: true },
+    { _tag: "Wheel", at: { x: 50, y: 50 }, deltaX: 0, deltaY: -500, ctrl: false, meta: true },
+    { _tag: "Wheel", at: { x: 25, y: 75 }, deltaX: 0, deltaY: 101, ctrl: false, meta: true },
+    { _tag: "Wheel", at: { x: 66, y: 25 }, deltaX: 0, deltaY: -4.78, ctrl: true, meta: true },
+    { _tag: "Wheel", at: { x: 50, y: 50 }, deltaX: 30, deltaY: 40, ctrl: false, meta: false }
   ]
 }
 
@@ -419,8 +443,8 @@ type Motion =
   | { readonly _tag: "Still" }
 
 /**
- * A wheel's zoom, as `Stage.camera` says: `2 ^ (-deltaY / 500)`; with `ctrl`, `exp(-deltaY / 100)`, a trackpad's
- * pinch's own scale, its log kept within that of the cap `2 ^ (max(|deltaY|, 100) / 500)` either way.
+ * A wheel's zoom, as `Stage.camera` says: `2 ^ (-deltaY / 500)`, with `meta` too; with `ctrl`, `exp(-deltaY / 100)`, a
+ * trackpad's pinch's own scale, its log kept within that of the cap `2 ^ (max(|deltaY|, 100) / 500)` either way.
  */
 const wheelZoom = (deltaY: number, ctrl: boolean): number => {
   if (!ctrl) return 2 ** (-deltaY / 500)
@@ -430,10 +454,10 @@ const wheelZoom = (deltaY: number, ctrl: boolean): number => {
 
 /**
  * How an input moves a view at `zoom` over a room of `size`, as `Stage.camera` says: a wheel zooms by `wheelZoom`
- * about its point (with `ctrl` under "pan" too), pans by its deltas under "pan", and does nothing under "none"; a pinch
- * zooms by its scale about its point; `+` and `=` go to the next step up, `-` down (staying past the last), and `0` to
- * zoom 1, about the room's middle. Every zoom is kept within `minZoom` and `maxZoom`, the steps' ends and 1 unless
- * given.
+ * about its point (with `ctrl` or `meta` under "pan" too), pans by its deltas under "pan", and does nothing under
+ * "none"; a pinch zooms by its scale about its point; `+` and `=` go to the next step up, `-` down (staying past the
+ * last), and `0` to zoom 1, about the room's middle. Every zoom is kept within `minZoom` and `maxZoom`, the steps' ends
+ * and 1 unless given.
  */
 const motionOf = (input: CameraInput, zoom: number, size: Scene.Size, o: Stage.CameraOptions): Motion => {
   const steps = Array.sort(o.zoomSteps ?? DEFAULT_STEPS, Order.Number)
@@ -443,7 +467,7 @@ const motionOf = (input: CameraInput, zoom: number, size: Scene.Size, o: Stage.C
     case "Wheel": {
       const behavior = o.wheelBehavior ?? "zoom"
       if (behavior === "none") return { _tag: "Still" }
-      return behavior === "pan" && input.ctrl !== true
+      return behavior === "pan" && input.ctrl !== true && input.meta !== true
         ? { _tag: "Pan", by: { x: -input.deltaX, y: -input.deltaY } }
         : { _tag: "Zoom", to: kept(zoom * wheelZoom(input.deltaY, input.ctrl === true)), about: input.at }
     }
@@ -467,13 +491,17 @@ const motionOf = (input: CameraInput, zoom: number, size: Scene.Size, o: Stage.C
 const r = (v: number): number => Number.round(v, 2)
 const pt = (p: Scene.Point): string => `(${r(p.x)}, ${r(p.y)})`
 
+/** The keys held with a wheel, as a law names them: Control's `ctrl`, Command's `meta`. */
+const held = (wheel: { readonly ctrl?: boolean | undefined; readonly meta?: boolean | undefined }): string =>
+  `${wheel.ctrl === true ? "ctrl " : ""}${wheel.meta === true ? "meta " : ""}`
+
 /** An input as a law names it. */
 const named = (input: CameraInput): string =>
   input._tag === "Key"
     ? `key ${input.key}`
     : input._tag === "Pinch"
     ? `pinch of ${input.scale} at ${pt(input.at)}`
-    : `${input.ctrl === true ? "ctrl " : ""}wheel of (${input.deltaX}, ${input.deltaY}) at ${pt(input.at)}`
+    : `${held(input)}wheel of (${input.deltaX}, ${input.deltaY}) at ${pt(input.at)}`
 
 /** The view points a law follows: a room's corners and its middle. */
 const probes = (size: Scene.Size): ReadonlyArray<Scene.Point> => [
@@ -615,21 +643,22 @@ const camerasAgree = <R>(make: CameraHosts<R>, seen: Seen) => (c: Case) =>
 
 /**
  * The camera is one camera wherever it is: hosts made with the same `CameraOptions` (a stage and a board), given the
- * same camera inputs (wheels, with `ctrl` or not, pinches and the zoom keys, at points over the first host's room),
- * each keep the scene point under an input's anchor within half a px of it, move every corner of the room and its
- * middle as the input says (the zoom of `Stage.camera`, its steps and bounds, what its wheel does), and leave every mark
- * pinned to the viewport (`space: "viewport"`) within half a px of where it showed; and every host shows each corner of
- * the room and its middle where the first host does, to half a px, before any input and after each. A case of the
- * default options and every kind of input, then cases drawn: the steps, the bounds and what the wheel does, each the
- * default or given, and one to eight inputs. A run in which no input moved a camera, or no host showed a pinned mark
- * across one that did, checked nothing.
+ * same camera inputs (wheels, with `ctrl`, `meta`, both or neither, pinches and the zoom keys, at points over the first
+ * host's room), each keep the scene point under an input's anchor within half a px of it, move every corner of the room
+ * and its middle as the input says (the zoom of `Stage.camera`, its steps and bounds, what its wheel does), and leave
+ * every mark pinned to the viewport (`space: "viewport"`) within half a px of where it showed; and every host shows
+ * each corner of the room and its middle where the first host does, to half a px, before any input and after each. A
+ * case of the default options and every kind of input, one of Control's wheels at each edge of its rule, and one of
+ * Command's where a wheel pans, then cases drawn: the steps, the bounds and what the wheel does, each the default or
+ * given, and one to eight inputs. A run in which no input moved a camera, or no host showed a pinned mark across one
+ * that did, checked nothing.
  */
 export const unifiedCameraLaw = <R>(hosts: CameraHosts<R>, options?: LawOptions): Effect.Effect<LawResult, never, R> =>
   Effect.suspend(() => {
     const seen: Seen = { moved: 0, pinned: 0 }
     const law = "unifiedCameraLaw"
     return Effect.map(
-      check(law, Arbitrary.schema(Case), [FIRST, CONTROL], camerasAgree(hosts, seen), {
+      check(law, Arbitrary.schema(Case), [FIRST, CONTROL, COMMAND], camerasAgree(hosts, seen), {
         ...options,
         runs: options?.runs ?? 50
       }),

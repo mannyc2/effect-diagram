@@ -6,8 +6,9 @@
  * drag ended at any change that lands while its drop waits (round 5's); and a camera's zoom is anchored, stepped and
  * bounded as its options say, its pinned marks staying put on screen (`unifiedCameraLaw`), passing on a stage, and on
  * a board and a stage given the same options, their cameras agreeing, and rejecting a zoom about the view's origin, a
- * stage that drops the options it is given, a view that takes its camera into its pinned marks too, and two stages
- * that show no point alike.
+ * stage that drops the options it is given, a view that takes its camera into its pinned marks too, two stages that
+ * show no point alike, a camera that gives Command with the wheel the pinch's rate, and one that pans Command's wheel
+ * where a wheel pans.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -138,6 +139,26 @@ const disagreeing: Hosts = (camera) =>
     return [InteractionLaws.stageHost(one), InteractionLaws.stageHost(two, "second stage")] as const
   })
 
+/** Broken: a camera that gives Command with the wheel the pinch's rate, as Control's: `meta` read as `ctrl`. */
+const commandAsControl: Hosts = (camera) =>
+  Effect.map(
+    showing(sceneAt(50), camera),
+    (s) =>
+      Array.of(InteractionLaws.stageHost(rewriting(s, (input) =>
+        input._tag === "Wheel" && input.meta === true ? [{ ...input, ctrl: true }] : [input])))
+  )
+
+/** Broken: a camera deaf to Command, which reads its wheel as a plain one: under "pan", it pans. */
+const commandUnheard: Hosts = (camera) =>
+  Effect.map(
+    showing(sceneAt(50), camera),
+    (s) =>
+      Array.of(InteractionLaws.stageHost(rewriting(s, (input) =>
+        input._tag === "Wheel"
+          ? [{ _tag: "Wheel", at: input.at, deltaX: input.deltaX, deltaY: input.deltaY, ctrl: input.ctrl }]
+          : [input])))
+  )
+
 const OK = (law: string) => ({ law, ok: true })
 
 describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
@@ -172,6 +193,12 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       expect(yield* InteractionLaws.unifiedCameraLaw(stage)).toEqual(OK("unifiedCameraLaw"))
     }))
 
+  /**
+   * Deaf to its options, a stage pans no wheel where the page asks one to pan: the law's case of Command's wheels, under
+   * "pan", ends with a plain wheel of (30, 40) at the drawing's middle, (150, 50), which pans by (-30, -40). Zoomed by
+   * it instead, by `2 ^ (-40 / 500)` = 0.94606 about (150, 50) (the wheels before it zoom alike either way), it takes
+   * what showed at (0, 0) to (150 - 150 × 0.94606, 50 - 50 × 0.94606) = (8.09, 2.70).
+   */
   it.effect("unifiedCameraLaw fails on a zoom about the origin, deaf options, pinned marks moved, and hosts apart", () =>
     Effect.gen(function*() {
       const origin = yield* InteractionLaws.unifiedCameraLaw(aboutOrigin)
@@ -182,7 +209,7 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       const deafToOptions = yield* InteractionLaws.unifiedCameraLaw(optionless)
       expect([deafToOptions.ok, deafToOptions.message]).toEqual([
         false,
-        expect.stringMatching(/^the stage's .+ zoomed from \S+ to \S+, not \S+$/)
+        "the stage's wheel of (30, 40) at (150, 50) moved what showed at (0, 0) to (8.09, 2.7), not (-30, -40)"
       ])
       const moved = yield* InteractionLaws.unifiedCameraLaw(unpinned)
       expect([moved.ok, moved.message]).toEqual([
@@ -193,6 +220,28 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       expect([apart.ok, apart.message]).toEqual([
         false,
         "before any input, the second stage shows the scene point (300, 0) at (600, 0), the stage at (300, 0)"
+      ])
+    }))
+
+  /**
+   * The law's case of Command with the wheel, under "pan": its first wheel, Command with 4.78 px up (a trackpad's few)
+   * at (99, 50), a third of the way across the slider's 300 × 100 drawing and half way down, zooms from 1 by
+   * `2 ^ (4.78 / 500)` = 1.0066 about that point, as a plain wheel's zoom. Read as Control's, at the pinch's rate, it
+   * zooms by `e ^ 0.0478` = 1.0490 instead, so the far corners, (201, ±50) from the point, land 207.13 × 0.0423 =
+   * 8.76 px from where they belong. Read as a plain wheel, it pans 4.78 px instead, taking the scene point under it
+   * along.
+   */
+  it.effect("unifiedCameraLaw fails on a camera that gives Command the pinch's rate, and one that pans a Command wheel under \"pan\"", () =>
+    Effect.gen(function*() {
+      const pinchRate = yield* InteractionLaws.unifiedCameraLaw(commandAsControl)
+      expect([pinchRate.ok, pinchRate.message]).toEqual([
+        false,
+        "the stage's meta wheel of (0, -4.78) at (99, 50) zoomed from 1 to 1.05, not 1.01"
+      ])
+      const panned = yield* InteractionLaws.unifiedCameraLaw(commandUnheard)
+      expect([panned.ok, panned.message]).toEqual([
+        false,
+        "the stage's meta wheel of (0, -4.78) at (99, 50) moved the scene point under it 4.78 px"
       ])
     }))
 

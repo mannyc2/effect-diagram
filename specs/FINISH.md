@@ -380,6 +380,52 @@ _In progress, led from gpu since 2026-12-14._
       end.
     - **Spec 04 §5 evidence:** box 4 is met except `A11y.Announcer`, which is built but never called, and box 5 is met
       (`~/Documents/effect-diagram-v2-notes/m2/s5-boxes-4-5.md`).
+  - `v2/m2-diagnose`'s phase 4 (5c9630c7):
+    - **REGRABBED fixed in the engine:** a regenerating rebase asks for the spec at the drag's grab, in the edit's
+      scene. The kernel's `regrab` seam is the mutant.
+    - **COALESCED fixed in the engine:** a move is matched at each point coalesced into it, then at its own, as law 12
+      asks. RATE_MATCHES is out, and `bugs.test.ts`'s test 4 now holds this.
+    - **PAINT_SNAPS fixed in morph:** a paint that one state lacks mixes with clear by the weights.
+    - **ALPHA_ROUNDS fixed in scene's `Color.ts`:** alpha is written to four places, because three stepped a whole fade
+      by up to 1.37 px of a large diagonal.
+    - **New repros:**
+      - EDIT_MOVES_HELD (now behind docs' BODY_REBASE) goes to m2-drag;
+      - FAINT_WHOLE, what's left of PAINT_SNAPS on Gantt, GitGraph and Pie, goes to m2-drag;
+      - FACE_FOLLOW, the laws', goes to m2-feel-laws.
+    - **Spec 04 §5, box 1:** met, with runtime tests added for seven pieces that had none
+      (`~/Documents/effect-diagram-v2-notes/m2/s5-boxes-1-2.md`). FINISH's three M6 deferrals are confirmed.
+    - **Box 2:** met as worded, but only the slider runs under both solvers, and "zero reads of internal memory" isn't
+      enforced. Phase 5 adds a vary that isn't linear in its numbers, and the `feel-blind` architecture test.
+  - `v2/m2-ui`'s round 2 (992bfc45):
+    - **`DiagramView` alone turns dark under `attribute`.** It brings the views' rule for a dark `data-theme` beside its
+      svg, in a `span` that draws no box (`display:contents`).
+    - **A board's box never takes the page's scroll.** It scrolls a wide drawing across, and nothing up or down
+      (`overflow-y:hidden`).
+    - **`TestBoard` fires Chrome's own events.** Where a test has a DOM, a press, drag, wheel or pinch reaches the
+      view's gesture mount as Chrome's events, in Chrome's order (`ui/hands.ts`). So an event the mount misreads
+      reaches the board as it would in Chrome.
+    - **Recorded Chrome event sequences:** 19 gestures, with a table of what each does to the board, in
+      `~/Documents/effect-diagram-v2-notes/m2/ui-events.md`. Three bugs in m2-interaction's files are pinned as
+      `it.fails` for its next round:
+      - UNMOUNT_HELD: a view unmounted mid-drag leaves the board holding the part.
+      - REMOVED_HELD: a box taken out of the page mid-press leaves the board holding the part.
+      - PINCH_SELECTS: a pinch's first finger selects.
+    - **Found and routed:**
+      - A Kanban card let go over a lane can be put back; it goes to m2-diagnose.
+      - A trackpad pinch zooms 1.06× for the fingers' 1.5×; it goes to m2-ui's round 3.
+  - `v2/m2-diagnose`'s phase 5 (fa65f6c7):
+    - **INK_SNAPS fixed in morph.** When one state lacks a text's or an icon's fill, it mixes with the ink the text is
+      drawn in (the palette's `text`, `text2` for an icon, or black), by the weights. A fill of `none` mixes with clear.
+    - **`feel-blind`:** an architecture test that holds the feel laws to reading an engine through `Drag` alone, never
+      its memory.
+    - **Spec 04 §5 box 2 evidence:** a two-link arm, a vary that isn't linear in its numbers, runs all 18 laws under
+      both solvers, and every verdict agrees. A planted solver that moves only the first number holds every law on the
+      slider, but the arm rejects it.
+    - **Two engine bugs found, pinned as `it.fails` for m2-drag:**
+      - PAST_REACH: past a vary's reach, the held part is drawn under the pointer, not where the shown state puts it.
+      - FRESH_NUMBERS: a solver that answers unchanged numbers in a new array asks for a render on every sample at rest.
+    - **Kanban's put-back is the catalog's spec, not a bug.** Each lane offers one `into` state anchored at its top
+      slot, so `whenFar`'s 48 px puts back a card let go over a lane's foot. See Decided.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -455,6 +501,23 @@ _In progress, led from gpu since 2026-12-14._
     `accept` can refuse a drop while another edit commits. Both are m2-interaction's round 6, so that box 4 is ticked
     whole in M2.
   - **D7's keys reach both ends of a line,** as the pointer does. Round 6 gives the keys the `to` end.
+  - **Law 14(a) covers an edit that moves the held part.** While the part is still drawn, the drag in hand keeps the
+    grab within 0.5 px of the pointer, whatever the edit does to it (EDIT_MOVES_HELD).
+  - **A paint that one drawing lacks reads as clear,** in the engine's measure and in `still`'s alike (FAINT_WHOLE).
+    Before, it read as unread, which hid a snap between none and a colour.
+  - **A press cancelled before it moves leaves the selection as it was** (PINCH_SELECTS). A pinch's first finger, or a
+    touch the page takes for a scroll, neither selects nor clears.
+  - **A part let go anywhere over a container lands in it.** Core's catalog makes each `into` a drop zone: the
+    container's box at the press, with today's `into` choice. A Kanban card let go over a lane lands first in that lane.
+    Placing it among another lane's cards by where it's let go (spec 08 G3's one state per slot) comes later; it is not
+    M2's. This is m2-diagnose's phase 6.
+  - **A text's or an icon's missing fill is its ink,** not clear, in morph's mix and in both measures. A fill of `none`
+    reads as clear.
+  - **Under `attribute`, `DiagramView`'s root is a `span`,** so that it brings its own dark rule. It can't then sit
+    inside another svg. Under the other schemes it is the svg, as before.
+  - **The feel is read in screen px at the press's zoom,** and a drag session's camera is fixed for the drag's life.
+    Spec 04 is amended to say so, not the engine (`engine.ts:57`). M3's page tools must end a drag or carry the
+    camera into it.
 - **Outside audit** (2026-12-14, of `v2/phases` @ 606c4649 and the running lanes): the report is
   `~/Documents/effect-diagram-v2-notes/m2/audit-2026-12-14.md`. Each lane has its findings, to fix red first or to
   answer with evidence:
@@ -533,6 +596,12 @@ _In progress, led from gpu since 2026-12-14._
 - `LayerRef` live reload: a cli `--watch`, and the docs.
 - AgUi's `animate` verb.
 - DNS resolve-and-pin by default in apps/cli.
+- **Page tools during a drag.** A drag reads its feel at the press's zoom, and its session's camera is fixed for the
+  drag's life (M2). A page tool that moves the camera mid-drag, such as a touch pan or a pinch, must either end the
+  drag or carry the new camera into the session. Spec 04 says this; the page-tools contract decides which.
+- **Touch on a real phone.** In headless Chrome under CDP, a touch that landed on a part reached the board only with
+  the touch's next event, 70 ms late in a drag (m2-ui, `ui-events.md`). That may be how CDP dispatches touches. Check a
+  touch drag on a phone before touch is called done.
 
 ### M4: Phase 3 for real (G5 and G2 green)
 

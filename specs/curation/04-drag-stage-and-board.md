@@ -122,7 +122,11 @@ export interface Spec<S, A = S> extends Pipeable.Pipeable, Inspectable.Inspectab
 
 export const isSpec: (u: unknown) => u is Spec<unknown, unknown>
 
-/** Screen-pixel feel constants converted using active `Camera.zoom` every frame (zoom-invariant), branded (T2). */
+/**
+ * Screen-pixel feel constants (zoom-invariant), branded (T2). M2: read once at the press, in screen px at the press's
+ * `Camera.zoom`; a session's camera is fixed for the drag's life. M3's page tools (touch panning, a pinch) must end a
+ * drag or carry the camera into it.
+ */
 export interface FeelConfig {
   /** Displacement admission threshold in screen px (default `64`, capped <= 1/3 fade per frame). */
   readonly admitPx: Units.ScreenPx
@@ -144,7 +148,10 @@ export interface PointerSample {
   readonly t: number
   /** Monotonic sequence counter echoed verbatim in `Preview.pointerSeq`. */
   readonly seq: number
-  /** Optional browser coalesced high-frequency points feeding the degree-2 least-squares velocity ring. */
+  /**
+   * Optional browser coalesced high-frequency points: matched in turn before the sample's own `at`, as the samples
+   * merged would be (M2), and feeding the degree-2 least-squares velocity ring.
+   */
   readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
 }
 

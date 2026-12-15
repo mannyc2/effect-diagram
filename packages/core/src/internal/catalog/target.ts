@@ -102,7 +102,7 @@ const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, jo
         at,
         grab: Drag.grabOf(scene, key, at, Catalog.hasEnds(self.catalog, part))
       }
-      const generated = Catalog.generate(self.catalog, self.engines, join, model, scene, part, press.grab)
+      const generated = Catalog.generate(self.catalog, self.engines, self.forms, join, model, scene, part, press.grab)
       const own = Option.match(self.drag, {
         onNone: () => generated.all,
         onSome: (drag) => drag(generated, model, part, press)
@@ -149,7 +149,16 @@ const generateWith = <M, E>(
   part: Part.Ref,
   press?: Drag.Press
 ): Generated<M> =>
-  Catalog.generate(self.catalog, self.engines, joinOf(self), model, scene, part, press?.grab ?? Catalog.CENTER)
+  Catalog.generate(
+    self.catalog,
+    self.engines,
+    self.forms,
+    joinOf(self),
+    model,
+    scene,
+    part,
+    press?.grab ?? Catalog.CENTER
+  )
 
 /**
  * A part's generated drags on the scene on screen, for a press (at its middle unless given): `stay`, one spec per

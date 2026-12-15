@@ -46,10 +46,15 @@ const LINES = ["e", "x"] as const
 type Moves = (model: Model, scene: Scene.Scene, line: string) => ReadonlyArray<Diagram.Choice>
 
 const real: Moves = (model, scene, line) => Diagram.moves(Flowchart, model, scene, { collection: "edges", id: line })
-/** Broken: every scene read as the manual engine's, so a line no level draws is offered on a layered drawing. */
-const asManual: Moves = (model, scene, line) => real(model, { ...scene, engine: "manual" }, line)
-/** Broken: every scene read as the layered engine's, so a line the manual engine draws is left out. */
-const asLayered: Moves = (model, scene, line) => real(model, { ...scene, engine: "layered" }, line)
+/**
+ * Broken: every drawing read as the manual engine's (as where the author names it every form lays out with it, and the
+ * scene's engine), so a line no level draws is offered on a layered drawing.
+ */
+const asManual: Moves = (model, scene, line) =>
+  real({ ...model, layout: { engine: "manual" } }, { ...scene, engine: "manual" }, line)
+/** Broken: every drawing read as the layered engine's, so a line the manual engine draws is left out. */
+const asLayered: Moves = (model, scene, line) =>
+  real({ ...model, layout: { engine: "layered" } }, { ...scene, engine: "layered" }, line)
 
 const from = (key: string) => `end:from:${key}`
 const to = (key: string) => `end:to:${key}`

@@ -206,9 +206,7 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
   // m2-drag (M2): the engine matches a line grabbed off its end (the keys pick a line up at its middle, grabbing the
   // nearer end; a pointer can't press a line on its end, the node's there) with the end itself under the pointer, while
   // `Drag.targetOf` answers the end's place plus the press's offset from it (drag-semantics §7, "Grab offset"): a
-  // pointer carried there lands nothing. Behind it, one of core's (M2, open): the catalog offers what the engine that
-  // drew the scene draws, while the fit may lay a candidate out in another form (a rail drawing's candidate drawn
-  // layered, where a line between a group and a part inside it is not drawn).
+  // pointer carried there lands nothing.
   it.effect.fails("keyboardDragLaw holds on the flowcharts arbitrary draws", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart))).toEqual(OK("keyboardDragLaw"))

@@ -136,23 +136,26 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
 }
 
 /**
- * Whether the engine that drew the scene lays groups out level by level, as `Layout`'s composer does an engine that
- * honours `Group` (one that places the whole drawing at once only where a `Group` rule, the last for its group, gives
- * a group a gap or an engine of its own): it draws no line between a group and a part inside it.
+ * Whether an engine lays groups out level by level, as `Layout`'s composer does an engine that honours `Group` (one
+ * that places the whole drawing at once only where a `Group` rule, the last for its group, gives a group a gap or an
+ * engine of its own): it draws no line between a group and a part inside it.
  */
-const levelled = (cx: Context, engines: ReadonlyArray<Layout.Engine>): boolean =>
-  Option.exists(Array.findFirst(engines, (e) => e.name === cx.scene.engine), (engine) => {
-    const level = engine.level ?? engine
-    if (!level.honors.includes("Group")) return false
-    if ((engine.meta ?? level.meta)?.wholeGraph !== true) return true
-    const layout = cx.rec["layout"]
-    const rules = Predicate.isObject(layout) ? layout["rules"] : undefined
-    const own = new Map<unknown, Rec>()
-    if (Array.isArray(rules)) {
-      for (const r of rules) if (Predicate.isObject(r) && r["_tag"] === "Group") own.set(r["group"], r)
-    }
-    return Array.some([...own.values()], (r) => r["gap"] !== undefined || (r["engine"] ?? engine.name) !== engine.name)
-  })
+const levels = (cx: Context, engine: Layout.Engine): boolean => {
+  const level = engine.level ?? engine
+  if (!level.honors.includes("Group")) return false
+  if ((engine.meta ?? level.meta)?.wholeGraph !== true) return true
+  const layout = cx.rec["layout"]
+  const rules = Predicate.isObject(layout) ? layout["rules"] : undefined
+  const own = new Map<unknown, Rec>()
+  if (Array.isArray(rules)) {
+    for (const r of rules) if (Predicate.isObject(r) && r["_tag"] === "Group") own.set(r["group"], r)
+  }
+  return Array.some([...own.values()], (r) => r["gap"] !== undefined || (r["engine"] ?? engine.name) !== engine.name)
+}
+
+/** Whether a move's drawing may lay groups out level by level: an engine it may be laid out by (`drawnBy`) does. */
+const levelled = (cx: Context, engines: ReadonlyArray<Layout.Engine>, drawnBy: ReadonlyArray<string>): boolean =>
+  Array.some(engines, (e) => Array.contains(drawnBy, e.name) && levels(cx, e))
 
 /** The part a part sits in (`collection/key`), by the first parent reference of its own that names one. */
 const parentOf = (cx: Context, part: string): Option.Option<string> =>
@@ -202,15 +205,19 @@ const otherEnd = (cx: Context, q: Option.Option<Part.RefSite>): Option.Option<st
 
 /**
  * End: the grabbed end of a line goes to each other part its reference may name, but where the line would only
- * repeat one already drawn (the same ends, words and look), and, on a drawing whose engine lays groups out level by
- * level (`engines`, by the scene's), where the line would join a part to a group around it, which that layout draws
- * not at all. A repeat is legal, as Mermaid's `A --> B` twice is, and drawn bowed apart; a drag that makes one adds
- * nothing a reader sees but a second copy.
+ * repeat one already drawn (the same ends, words and look), and, where an engine the move's drawing may be laid out
+ * by lays groups out level by level (`drawnBy`, by name among `engines`), where the line would join a part to a group
+ * around it, which that layout draws not at all. A repeat is legal, as Mermaid's `A --> B` twice is, and drawn bowed
+ * apart; a drag that makes one adds nothing a reader sees but a second copy.
  */
-export const endSpecs = <M>(cx: Context, engines: ReadonlyArray<Layout.Engine>): Array<Spec<M>> => {
+export const endSpecs = <M>(
+  cx: Context,
+  engines: ReadonlyArray<Layout.Engine>,
+  drawnBy: ReadonlyArray<string>
+): Array<Spec<M>> => {
   if (cx.grab._tag !== "End") return []
   const out: Array<Spec<M>> = []
-  const [id, el, nested] = [cx.own.info.id, cx.element, levelled(cx, engines)]
+  const [id, el, nested] = [cx.own.info.id, cx.element, levelled(cx, engines, drawnBy)]
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
     if (r.from !== cx.part.collection || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue

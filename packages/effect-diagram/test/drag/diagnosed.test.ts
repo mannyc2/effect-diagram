@@ -18,6 +18,11 @@
  *   paint one state lacks mixes with clear by the weights. `still` fails on the three still, at the fade's first frame,
  *   which draws the stroke at 0.069 where the frame before draws none: the law reads a paint one drawing lacks as a
  *   whole change at any alpha (`FAINT_WHOLE` in `../laws/drag-feel.test.ts`), the measure's.
+ * - INK_SNAPS (law 2, `still`): a text's or an icon's fill one state names and the other lacks, which PAINT_SNAPS's
+ *   fix left to the heavier side's turn. Fixed in morph: such a fill mixes by the weights with the ink the mark draws
+ *   where it names none (its palette's `text`, an icon's `text2`, black where the palette lacks it), and a fill of
+ *   `none` with clear. `still` reads it as it reads PAINT_SNAPS's: a fill one drawing names and the other does not is
+ *   a whole change (`FAINT_WHOLE`), and a text's or an icon's is its ink there, not clear.
  * - ALPHA_ROUNDS (law 2, `still`): a blend's alpha written to three places, so a whole fade's frames at 120 Hz step
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
@@ -273,6 +278,99 @@ describe("PAINT_SNAPS: a fill or a stroke one state lacks fades in and out by we
         expect({ written, token }).toEqual({
           written: [[0.75], [0.51], [0.49], [0.25]],
           token: [[0.75, 0.75], [0.51, 0.51], [0.49, 0.49], [0.25, 0.25]]
+        })
+      })
+  )
+})
+
+describe("INK_SNAPS: a text's or an icon's fill one state lacks mixes by weight with the ink it draws there", () => {
+  /**
+   * A label, an icon and a note on a 200 × 100 board under `palette`, each filled white (`filled`), or else the label
+   * and the icon naming no fill and the note `none`.
+   */
+  const board = (filled: boolean, palette: Scene.Scene["palette"]): Scene.Scene => {
+    const fill = filled ? { paint: { fill: "#ffffff" } } : {}
+    const font = { family: "Geist", size: 14 }
+    return {
+      ...Scene.empty(200, 100),
+      palette,
+      marks: [
+        {
+          _tag: "Text",
+          id: "label",
+          role: "label",
+          x: 20,
+          y: 30,
+          lines: ["a"],
+          widths: [8],
+          font,
+          anchor: "start",
+          ...fill
+        },
+        { _tag: "Icon", id: "icon", role: "label", x: 100, y: 20, size: 16, name: "check", ...fill },
+        {
+          _tag: "Text",
+          id: "note",
+          role: "label",
+          x: 20,
+          y: 70,
+          lines: ["b"],
+          widths: [8],
+          font,
+          anchor: "start",
+          paint: { fill: filled ? "#ffffff" : "none" }
+        }
+      ]
+    }
+  }
+  /** Each mark's fill blended at `t`: a token's light and dark colours, a written colour itself; the note's alpha. */
+  const fillsAt = (palette: Scene.Scene["palette"], t: number) => {
+    const blended = Morph.between(board(true, palette), board(false, palette), t)
+    const fillOf = (id: string) =>
+      Option.getOrUndefined(
+        Option.flatMap(Array.findFirst(blended.marks, (m) => m.id === id), (m) => Option.fromUndefinedOr(m.paint?.fill))
+      )
+    const colours = (v: string | undefined) => {
+      const swatch = v === undefined ? undefined : blended.palette[v]
+      return swatch === undefined ? [v] : [swatch.light, swatch.dark ?? swatch.light]
+    }
+    const note = fillOf("note")
+    const alpha = note === undefined
+      ? undefined
+      : Option.getOrUndefined(Option.map(Color.toOklab(note), (c) => Number.round(c[3], 2)))
+    return { label: colours(fillOf("label")), icon: colours(fillOf("icon")), alpha }
+  }
+  /**
+   * The three blended from white at 0.25, 0.49, 0.51 and 0.75, as a landing's fade mixes the scene on screen with the
+   * render landed (`Morph.between`). A text that names no fill is drawn in its palette's `text`, an icon in its
+   * `text2`, and either in black where the palette has no such token (the SVG writer's `attrs`, `describeMark`): so
+   * the fill mixes white with that ink by the weights, in OKLab (spec 02 §3.3). Here `text` is black, white in the
+   * dark, and `text2` black in both: white at 1 - t and black at t give the lightness 1 - t, which sRGB writes as
+   * #aeaeae, #666666, #606060 and #222222 (173.74, 101.92, 96.27 and 33.53 of 255), the label's dark white throughout
+   * and the icon's dark as its light. A note that names `none` draws nothing, so it fades with clear, as a stroke one
+   * state lacks does (PAINT_SNAPS): at 1 - t of its alpha, 0.75, 0.51, 0.49 and 0.25. With no palette, the label's ink
+   * is black written out. The blend took the heavier side's fill (morph blend.ts paintOf's `colour`: `tokenMix`
+   * answers none where a value is absent or is `none`, and the heavier side's stands): white till 0.5, then none named
+   * or `none`, the ink or nothing in one frame.
+   */
+  it.effect.fails(
+    "a text's fill one state lacks mixes with its palette's text by the weights, an icon's with text2, black where the palette has neither, and a fill of none with clear: at 0.25, 0.49, 0.51 and 0.75 (morph blend.ts paintOf; m2-diagnose, M2)",
+    () =>
+      Effect.sync(() => {
+        const ts = [0.25, 0.49, 0.51, 0.75]
+        const palette = { text: { light: "#000000", dark: "#ffffff" }, text2: { light: "#000000", dark: "#000000" } }
+        const toned = Array.map(ts, (t) => fillsAt(palette, t))
+        const bare = Array.map(ts, (t) => fillsAt({}, t).label)
+        expect({
+          label: Array.map(toned, (f) => f.label),
+          icon: Array.map(toned, (f) => f.icon),
+          note: Array.map(toned, (f) => f.alpha),
+          bare
+        }).toEqual({
+          label: [["#aeaeae", "#ffffff"], ["#666666", "#ffffff"], ["#606060", "#ffffff"], ["#222222", "#ffffff"]],
+          icon: [["#aeaeae", "#aeaeae"], ["#666666", "#666666"], ["#606060", "#606060"], ["#222222", "#222222"]],
+          note: [0.75, 0.51, 0.49, 0.25],
+          bare: [["#aeaeae"], ["#666666"], ["#606060"], ["#222222"]]
         })
       })
   )

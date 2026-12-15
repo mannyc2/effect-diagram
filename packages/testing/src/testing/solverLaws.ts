@@ -8,7 +8,8 @@
  *   per distinct request, several at a time, in batches too, and every request gets its own answer.
  * - `capabilitiesHonestLaw`: every contract tag in `capabilities.honours` (`Pin`, `Order`, `Rank`,
  *   `PortConstraint`) holds of the placement, unreported; every one outside it is kept or reported in `unhonored`
- *   (a solver over several engines says what all of them honour, and a placement what its own engine missed).
+ *   (a solver over several engines says what all of them honour, and a placement what its own engine missed). An
+ *   `Order` is asked of the first rank and of a rank alone, as well as of one below another.
  * - `routeTotalLaw`: `Layout.route` over counting copies of the solver sends every request to exactly one of them,
  *   the first route whose `when` holds, else the fallback, and supports no more than the fallback does.
  *
@@ -82,7 +83,7 @@ const chain = (count: number): ReadonlyArray<Solver.LayoutEdge> =>
 const fan = (count: number): ReadonlyArray<Solver.LayoutEdge> =>
   count < 2 ? [] : Array.map(Array.range(1, count - 1), (i) => ({ id: `e${i}`, from: idOf(0), to: idOf(i) }))
 
-/** The siblings below `n0`, last first: the order an `Order` rule asks of them. */
+/** The nodes after `n0`, last first: the order an `Order` rule asks of them. */
 const ordered = (s: Shape): ReadonlyArray<string> => Array.reverse(Array.map(Array.range(1, last(s)), idOf))
 
 /** A placed node's centre along the flow (`flow`) or along its rank. */
@@ -92,9 +93,21 @@ const centre = (placed: Solver.Placed, id: string, s: Shape, flow: boolean): num
   return flow === s.across ? box.x + box.width / 2 : box.y + box.height / 2
 }
 
-/** The requests that ask `tag`, each satisfiable by an engine that honours it. */
-const asking = (tag: Tag, s: Shape): ReadonlyArray<Solver.LayoutRequest> =>
-  tag === "Rank"
+/**
+ * The requests that ask `tag`, each satisfiable by an engine that honours it. An order across a rank is asked of the
+ * rank below `n0`, of the first rank (each of them a line into `n0`, above it), and of a rank alone (no lines).
+ */
+const asking = (tag: Tag, s: Shape): ReadonlyArray<Solver.LayoutRequest> => {
+  if (tag === "Order") {
+    const rules: ReadonlyArray<Solver.LayoutRule> = [{ _tag: "Order", nodes: ordered(s) }]
+    const below = fan(s.boxes.length)
+    return [
+      { ...base(s), edges: below, rules },
+      { ...base(s), edges: Array.map(below, (e) => ({ ...e, from: e.to, to: e.from })), rules },
+      { ...base(s), rules }
+    ]
+  }
+  return tag === "Rank"
     ? [
       {
         ...base(s),
@@ -108,15 +121,14 @@ const asking = (tag: Tag, s: Shape): ReadonlyArray<Solver.LayoutRequest> =>
       }
     ]
     : [one(tag, s)]
+}
 
-const one = (tag: Exclude<Tag, "Rank">, s: Shape): Solver.LayoutRequest => {
+const one = (tag: Exclude<Tag, "Rank" | "Order">, s: Shape): Solver.LayoutRequest => {
   const r = base(s)
   const n = s.boxes.length
   switch (tag) {
     case "Pin":
       return { ...r, edges: chain(n), rules: [{ _tag: "Pin", node: idOf(1), at: s.pin }] }
-    case "Order":
-      return { ...r, edges: fan(n), rules: [{ _tag: "Order", nodes: ordered(s) }] }
     case "PortConstraint":
       return {
         ...r,

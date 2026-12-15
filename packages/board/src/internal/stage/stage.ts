@@ -5,8 +5,9 @@
  * lives in a scope of its own forked from the stage's, one at a time, and closing that scope ends it and its forwarder,
  * so a preview read late never shows over what came after (the actor also checks the drag it names is still in hand).
  * In each turn the interaction changes last, so a reader who sees it change sees the scene and state that go with it.
- * A clip plays in a fiber of the stage's plays, on the motion services the stage was made with; a press ends the plays
- * and starts its drag from the scene they left on screen, which is also what it hits.
+ * A clip plays in a fiber of the stage's films, on the motion services the stage was made with; a press ends the
+ * films and starts its drag from the scene they left on screen, which is also what it hits. The drag owns the screen
+ * while it is in hand: a clip begun then shows nothing.
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import { FrameClock } from "@effect-diagram/motion/FrameClock"
@@ -29,6 +30,7 @@ import * as Pipeable from "effect/Pipeable"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Scope from "effect/Scope"
+import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { cameraAfter, type CameraInput, isZoomKey, toScene, toView } from "./camera.ts"
@@ -74,8 +76,8 @@ interface Actor<S, A, R, E> {
   readonly shown: Shown<S, A>
   readonly scope: Scope.Scope
   readonly mailbox: Queue.Queue<Message<S, A>>
-  /** The clips playing, each in a fiber of its own: a press ends them. */
-  readonly plays: FiberSet.FiberSet<void>
+  /** The clips playing, and whether a drag holds the screen. */
+  readonly films: Films
   state: S
   /** The state's own drawing: what the stage shows once a drag is over, and what the keys walk. */
   drawn: Scene.Scene
@@ -83,6 +85,24 @@ interface Actor<S, A, R, E> {
   tools: ReadonlyArray<Running>
   held: Held<S, A> | undefined
 }
+
+/**
+ * The clips playing, each in a fiber of its own, and whether a drag holds the screen: a press ends the clips and holds
+ * it until its drag is over, and a clip begun meanwhile shows nothing. The lock keeps a press's ending of the clips and
+ * a play's start of one from interleaving, so no clip starts between the two and plays over the drag.
+ */
+interface Films {
+  readonly plays: FiberSet.FiberSet<void>
+  readonly lock: Semaphore.Semaphore
+  held: boolean
+}
+
+/** A drag takes the screen: the clips playing end, and none begun from now on shows a frame until it gives it back. */
+const holdScreen = (films: Films): Effect.Effect<void> =>
+  films.lock.withPermits(1)(Effect.andThen(Effect.sync(() => (films.held = true)), FiberSet.clear(films.plays)))
+
+/** The drag gives the screen back: a clip begun from now on plays. */
+const freeScreen = (films: Films): Effect.Effect<void> => Effect.sync(() => (films.held = false))
 
 const IDLE: Interaction<never> = { _tag: "Idle" }
 
@@ -142,11 +162,15 @@ const middle = (scene: Scene.Scene, part: string): Scene.Point | undefined => {
 
 /**
  * Starts a drag of `part`, pressed at `sample`, in a scope of its own; its previews are forwarded to the mailbox. The
- * clips playing end first, and the drag starts from the scene they left on screen, so no mark jumps.
+ * clips playing end first, and the drag starts from the scene they left on screen, so no mark jumps; it holds the
+ * screen until it is over (a press that fails before the drag is in hand gives it back).
  */
 const press = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, pointer?: number) =>
+  Effect.onError(pressed(a, part, sample, pointer), () => (a.held === undefined ? freeScreen(a.films) : Effect.void))
+
+const pressed = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, sample: Drag.PointerSample, pointer?: number) =>
   Effect.gen(function*() {
-    yield* FiberSet.clear(a.plays)
+    yield* holdScreen(a.films)
     const scene = yield* SubscriptionRef.get(a.shown.scene)
     const scope = yield* Scope.fork(a.scope)
     const session = yield* Drag.start(a.target, {
@@ -172,12 +196,16 @@ const previewed = <S, A, R, E>(a: Actor<S, A, R, E>, held: Held<S, A>, preview: 
   return Effect.andThen(show(a.shown, preview.scene), interact(a.shown, { _tag: "Dragging", part: held.part, preview }))
 }
 
-/** A drag over, however it ended: its scope closed, and the drawing of the state the stage has shown, idle. */
+/**
+ * A drag over, however it ended: its scope closed, and the drawing of the state the stage has shown, idle; the screen
+ * given back.
+ */
 const after = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>): Effect.Effect<void> =>
   Effect.gen(function*() {
     yield* Scope.close(h.scope, Exit.void)
     yield* show(a.shown, a.drawn)
     yield* interact(a.shown, IDLE)
+    yield* freeScreen(a.films)
   })
 
 /**
@@ -336,6 +364,7 @@ const setState = <S, A, R, E>(a: Actor<S, A, R, E>, next: S): Effect.Effect<bool
     yield* Scope.close(h.scope, Exit.void)
     yield* show(a.shown, scene.value)
     yield* interact(a.shown, IDLE)
+    yield* freeScreen(a.films)
     return true
   })
 
@@ -414,24 +443,41 @@ const play = <S, A>(shown: Shown<S, A>, clip: Motion.Clip | Motion.Timeline): Ef
     if (Option.isSome(final) && final.value !== last) yield* show(shown, final.value)
   }))
 
+/** A clip started in a fiber of the stage's films; none while a drag holds the screen. */
+const started = <S, A>(
+  shown: Shown<S, A>,
+  films: Films,
+  motion: <X>(effect: Effect.Effect<X>) => Effect.Effect<X>,
+  clip: Motion.Clip | Motion.Timeline
+): Effect.Effect<Fiber.Fiber<void> | undefined> =>
+  films.lock.withPermits(1)(
+    Effect.suspend(() => (films.held ? Effect.undefined : FiberSet.run(films.plays, motion(play(shown, clip)))))
+  )
+
 /**
- * A clip played as `play` plays it, in a fiber of the stage's plays, which a press ends: the caller's `play` completes
- * then, as it does once the clip settles. A caller interrupted ends its clip too, and a defect in the clip reaches it.
+ * A clip played as `play` plays it, in a fiber of the stage's films, which a press ends: the caller's `play` completes
+ * then, as it does once the clip settles. Begun while a drag holds the screen, it shows nothing and completes at once.
+ * A caller interrupted ends its clip too, and a defect in the clip reaches it.
  */
 const played = <S, A>(
   shown: Shown<S, A>,
-  plays: FiberSet.FiberSet<void>,
+  films: Films,
   motion: <X>(effect: Effect.Effect<X>) => Effect.Effect<X>
 ) =>
 (clip: Motion.Clip | Motion.Timeline): Effect.Effect<void> =>
   Effect.uninterruptibleMask((restore) =>
-    Effect.flatMap(FiberSet.run(plays, motion(play(shown, clip))), (fiber) =>
-      Effect.onInterrupt(
-        restore(Effect.flatMap(Fiber.await(fiber), (exit) =>
-          Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause) ? Effect.void : Effect.failCause(exit.cause))),
-        () =>
-          Fiber.interrupt(fiber)
-      ))
+    Effect.flatMap(
+      started(shown, films, motion, clip),
+      (fiber) =>
+        fiber === undefined ? Effect.void : Effect.onInterrupt(
+          restore(
+            Effect.flatMap(Fiber.await(fiber), (exit) =>
+              Exit.isSuccess(exit) || Cause.hasInterruptsOnly(exit.cause) ? Effect.void : Effect.failCause(exit.cause))
+          ),
+          () =>
+            Fiber.interrupt(fiber)
+        )
+    )
   )
 
 const json = <S, A>(stage: Stage<S, A>) => ({
@@ -490,14 +536,14 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
       frames: yield* PubSub.unbounded<Scene.Scene>()
     }
     const mailbox = yield* Queue.unbounded<Message<S, A>>()
-    const plays = yield* FiberSet.make<void>()
+    const films: Films = { plays: yield* FiberSet.make<void>(), lock: yield* Semaphore.make(1), held: false }
     const actor: Actor<S, A, R, E> = {
       target: options.target,
       cameraOptions: options.camera,
       shown,
       scope,
       mailbox,
-      plays,
+      films,
       state: options.state,
       drawn: first,
       view: Camera.identity,
@@ -507,5 +553,5 @@ export const make = <S, A, R, E>(options: Options<S, A, R, E>): Effect.Effect<St
     // Added before the actor is forked, so it runs after the actor is stopped.
     yield* Scope.addFinalizer(scope, Effect.andThen(close(mailbox), PubSub.shutdown(shown.frames)))
     yield* Effect.forkIn(run(actor), scope)
-    return new StageImpl(shown, mailbox, played(shown, plays, yield* motionOf))
+    return new StageImpl(shown, mailbox, played(shown, films, yield* motionOf))
   })

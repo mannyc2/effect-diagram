@@ -254,9 +254,10 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
 
   it.effect("solve puts a free engine's pin where the grabbed point should be", () =>
     Effect.gen(function*() {
-      // Drawn by the manual engine, a node moves by a pin of its middle. Grabbed a quarter in from its top left
-      // corner, the grabbed point is a quarter of its size up and left of its middle: to put it at (300, 200), the
-      // pin's numbers are (300, 200) plus a quarter of its width and height.
+      // Drawn by the manual engine, a node moves by a pin of its middle, in the engine's frame, whose 0, 0 the
+      // drawing puts 16 px in (its margin; it has no title). Grabbed a quarter in from its top left corner, the grabbed
+      // point is a quarter of its size up and left of its middle: to put it at (300, 200) on the scene, the pin's
+      // numbers are (300, 200) plus a quarter of its width and height, less 16 each.
       const free: Model = { ...model, layout: { engine: "manual" } }
       const { scene } = yield* Diagram.draw(Flowchart, free, { width: 480 })
       expect(scene.engine).toBe("manual")
@@ -265,7 +266,7 @@ layer(env)("a diagram as an actor, on the new drag", (it) => {
         at: { x: box.x + box.width / 4, y: box.y + box.height / 4 },
         grab: { _tag: "Body", u: 0.25, v: 0.25 }
       }
-      const ANSWER = Array.map([300 + box.width / 4, 200 + box.height / 4], Number.round(3))
+      const ANSWER = Array.map([300 + box.width / 4 - 16, 200 + box.height / 4 - 16], Number.round(3))
       const numbers = (generate: (press: Drag.Press) => Diagram.Generated<Model>) =>
         Effect.gen(function*() {
           const pin = generate(press).move

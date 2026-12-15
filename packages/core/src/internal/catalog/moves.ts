@@ -205,17 +205,21 @@ const sequenceSpecs = <M>(cx: Context, home: Box, cells: boolean): Array<Spec<M>
   return out
 }
 
-/** A free engine moves the part anywhere: a pin it meets exactly, so the guess is exact up to the drawing's offset. */
+/**
+ * A free engine moves the part anywhere: a pin, which it meets exactly. The pin is in the frame the `Pin` rule reads,
+ * the engine's, whose 0, 0 the scene names `origin` (a drawing that names none is read in its own frame), so the
+ * guess is exact while a candidate's drawing keeps the scene's frame (no mark of it past the margin shifts it).
+ */
 const pinSpec = <M>(cx: Context, home: Box): Spec<M> => {
-  const c0 = center(home)
+  const [c0, o] = [center(home), cx.scene.points["origin"] ?? { x: 0, y: 0 }]
   return Drag.vary<M, Choice>({
-    params: [c0.x, c0.y],
+    params: [c0.x - o.x, c0.y - o.y],
     action: ([x = 0, y = 0]) => {
       const rule: Layout.Rule = { _tag: "Pin", part: cx.part.id, x: Number.round(x, 1), y: Number.round(y, 1) }
       return moveChoice(cx, `move:pin:${rule.x}:${rule.y}`, `Move ${cx.label} to ${rule.x}, ${rule.y}`, [rule])
     },
     constraints: [([x = 0]) => home.width / 2 - x, ([, y = 0]) => home.height / 2 - y],
-    guess: ([x = 0, y = 0]) => grabAt(cx, home, { x, y })
+    guess: ([x = 0, y = 0]) => grabAt(cx, home, { x: x + o.x, y: y + o.y })
   })
 }
 

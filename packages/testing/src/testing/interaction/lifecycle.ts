@@ -111,7 +111,8 @@ const ended = (exit: Exit.Exit<unknown, unknown>): string =>
 /**
  * One case: on a stage made for it, a film takes the drawing away, holds it, and eases it back; a press on the part as
  * the film shows it picks the part up, its drag's first preview where the screen showed every mark (and so the screen
- * after it), the film's play completed at once, and the film showing nothing more once its time has passed.
+ * after it), the film's play completed at once, and the film showing nothing more once its time has passed; then the
+ * film played again, with the drag in hand, shows nothing and completes at once.
  */
 const handedOff = <S, A, R>(make: StageMaker<S, A, R>, tally: Tally) => (c: Handoff) =>
   Effect.scoped(Effect.gen(function*() {
@@ -155,22 +156,42 @@ const handedOff = <S, A, R>(make: StageMaker<S, A, R>, tally: Tally) => (c: Hand
     if (Exit.isFailure(play.value)) {
       return yield* broken(c, `${into} ended the film, whose play ${ended(play.value)}, not completed`)
     }
-    yield* TestClock.adjust(film.durationMs)
-    yield* Effect.repeat(Effect.yieldNow, { times: 100 })
-    const later = yield* SubscriptionRef.get(stage.interaction)
-    const screen = yield* SubscriptionRef.get(stage.scene)
-    if (later._tag !== "Dragging" || screen !== later.preview.scene) {
-      return yield* broken(c, `once ${into} took over, the film went on showing over the drag`)
-    }
+    yield* owned(stage, film, c, into, part.value)
     if (farthest(drawn, shown)[1] > STILL) tally.checked += 1
   }))
+
+/** Whether the stage shows its drag, once the clock has moved by `ms`: a drag in hand, its preview's scene on screen. */
+const showsDrag = <S, A>(stage: Stage.Stage<S, A>, ms: number) =>
+  Effect.gen(function*() {
+    yield* TestClock.adjust(ms)
+    yield* Effect.repeat(Effect.yieldNow, { times: 100 })
+    const now = yield* SubscriptionRef.get(stage.interaction)
+    return now._tag === "Dragging" && (yield* SubscriptionRef.get(stage.scene)) === now.preview.scene
+  })
+
+/**
+ * The drag in hand owns the screen: once the film's time has passed the screen shows the drag, and a film played now
+ * shows no frame, its play completing at once (no time passing).
+ */
+const owned = <S, A>(stage: Stage.Stage<S, A>, film: Motion.Timeline, c: Handoff, into: string, part: string) =>
+  Effect.gen(function*() {
+    if (!(yield* showsDrag(stage, film.durationMs))) {
+      return yield* broken(c, `once ${into} took over, the film went on showing over the drag`)
+    }
+    const other = `a film played with ${part} in hand`
+    const again = yield* answered(Fiber.await(yield* Effect.forkScoped(stage.play(film), { startImmediately: true })))
+    if (Option.isNone(again)) return yield* broken(c, `${other} played on: its play did not complete at once`)
+    if (Exit.isFailure(again.value)) return yield* broken(c, `${other} ${ended(again.value)}, not completed`)
+    if (!(yield* showsDrag(stage, film.durationMs))) return yield* broken(c, `${other} showed over the drag`)
+  })
 
 /**
  * `stagePlayToInteractHandoffLaw`: a stage playing a film hands off to a press without a jump. A film takes the stage's
  * drawing away (by the part's size times `dx` and `dy` %), holds it there 100 ms and eases it back in 200 ms; a press
  * on the part as the film shows it, `at` % into the film, picks the part up, and its drag's first preview shows every
  * mark where the screen did (within half a px), as does the screen; the film's play completes at once (no time
- * passing), and once the film's time has passed the screen still shows the drag. Each case is made in a scope of its
+ * passing), and once the film's time has passed the screen still shows the drag. The drag owns the screen: the film
+ * played again with the drag in hand shows no frame, its play completing at once. Each case is made in a scope of its
  * own by `make`. It runs on the caller's `TestClock` (`it.effect` provides one), which plays the film. A run in which
  * no press came while the film showed its part away checked nothing, and fails.
  */

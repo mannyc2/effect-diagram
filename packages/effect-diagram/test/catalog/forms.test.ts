@@ -25,9 +25,17 @@
  * scene alone, as the author naming it would (on the rail drawing it offers five moves whose drawing comes out layered,
  * with no line), and on one that judges every drawing as the layered engine's (it leaves out what the author's rail
  * engine draws).
+ *
+ * A host may lay every state out its own way, with a layer over the model's settings (`DragTargetOptions.layout`, as
+ * `DrawOptions.layout` is for a drawing): under a rail layer every form lays out with the rail engine, as where the
+ * author names it, so at 560 px and at 816 the fit draws the wide form, rail, and each end goes to every part. Checked
+ * on the drags of a target with that layer, and shown failing on one that draws with it but judges a move by the
+ * model's settings alone, as the target did (it offered the lists of a fitted drawing, judged layered).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
+import type * as Layout from "effect-diagram/Layout"
 import * as Part from "effect-diagram/Part"
 import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -54,8 +62,15 @@ const MODEL: Model = {
 }
 const RAIL: Model = { ...MODEL, layout: { direction: "LR", engine: "rail" } }
 
-/** Each drawing: its name, the model and the room the fit draws it in. */
-const DRAWINGS = [["fitted at 560 px", MODEL, 560], ["fitted at 816 px", MODEL, 816], ["rail", RAIL, 560]] as const
+/** A drawing: its name, the model and the room the fit draws it in. */
+type Drawing = readonly [name: string, model: Model, width: number]
+
+/** Each drawing. */
+const DRAWINGS: ReadonlyArray<Drawing> = [
+  ["fitted at 560 px", MODEL, 560],
+  ["fitted at 816 px", MODEL, 816],
+  ["rail", RAIL, 560]
+]
 const LINES = ["s->q", "x->p"] as const
 
 /** The moves offered for a line on a drawing. */
@@ -98,47 +113,53 @@ const FITTED = [
   ]]
 ]
 
+/** Where every form lays out with the rail engine: each end to every part but its own. */
+const EVERY = [
+  ["s->q", [
+    from("nodes/p"),
+    from("nodes/q"),
+    from("nodes/x"),
+    from("groups/h"),
+    from("groups/g"),
+    to("nodes/s"),
+    to("nodes/p"),
+    to("nodes/x"),
+    to("groups/h"),
+    to("groups/g")
+  ]],
+  ["x->p", [
+    from("nodes/s"),
+    from("nodes/p"),
+    from("nodes/q"),
+    from("groups/h"),
+    from("groups/g"),
+    to("nodes/s"),
+    to("nodes/q"),
+    to("nodes/x"),
+    to("groups/h"),
+    to("groups/g")
+  ]]
+]
+
 /** The answers, by hand: each drawing's engine and form, and each line's moves there. */
 const ANSWERS = [
   ["fitted at 560 px", "rail", "rail", FITTED],
   ["fitted at 816 px", "layered", "wide", FITTED],
-  ["rail", "rail", "wide", [
-    ["s->q", [
-      from("nodes/p"),
-      from("nodes/q"),
-      from("nodes/x"),
-      from("groups/h"),
-      from("groups/g"),
-      to("nodes/s"),
-      to("nodes/p"),
-      to("nodes/x"),
-      to("groups/h"),
-      to("groups/g")
-    ]],
-    ["x->p", [
-      from("nodes/s"),
-      from("nodes/p"),
-      from("nodes/q"),
-      from("groups/h"),
-      from("groups/g"),
-      to("nodes/s"),
-      to("nodes/q"),
-      to("nodes/x"),
-      to("groups/h"),
-      to("groups/g")
-    ]]
-  ]]
+  ["rail", "rail", "wide", EVERY]
 ]
 
-const target = Diagram.dragTarget(Flowchart)
 /** Where a move's held line is looked for: its key once the move is drawn, which reads no grab. */
 const BODY = { _tag: "Body", u: 0.5, v: 0.5 } as const
 
-/** Each drawing's engine and form and each line's moves there, and whether each move's drawing shows its line. */
-const offered = (moves: Moves) =>
-  Effect.forEach(DRAWINGS, ([name, model, width]) =>
+/**
+ * Each drawing's engine and form and each line's moves there, and whether each move's drawing shows its line: drawn,
+ * and each move drawn, with `layer` over the model's settings (none, unless a host lays every state out its own way).
+ */
+const offered = (moves: Moves, drawings: ReadonlyArray<Drawing> = DRAWINGS, layer?: Layout.Settings) =>
+  Effect.forEach(drawings, ([name, model, width]) =>
     Effect.gen(function*() {
-      const { scene } = yield* Diagram.drawTotal(Flowchart, model, { width })
+      const target = Diagram.dragTarget(Flowchart, { layout: layer })
+      const { scene } = yield* Diagram.drawTotal(Flowchart, model, { width, layout: layer })
       const lines = yield* Effect.forEach(LINES, (line) =>
         Effect.gen(function*() {
           const [choices, key] = [moves(model, scene, line), Part.key({ collection: "edges", id: line })]
@@ -155,11 +176,45 @@ const offered = (moves: Moves) =>
     }), { concurrency: 1 })
 
 /** The lists offered are the answers, and every move offered draws its line. */
-const holds = (moves: Moves) =>
-  Effect.map(offered(moves), (got) => {
-    expect(Array.map(got, ([listed]) => listed)).toEqual(ANSWERS)
+const holds = (
+  moves: Moves,
+  drawings: ReadonlyArray<Drawing> = DRAWINGS,
+  answers: ReadonlyArray<unknown> = ANSWERS,
+  layer?: Layout.Settings
+) =>
+  Effect.map(offered(moves, drawings, layer), (got) => {
+    expect(Array.map(got, ([listed]) => listed)).toEqual(answers)
     expect(Array.every(Array.flatMap(got, ([, drawn]) => drawn), (d) => d)).toBe(true)
   })
+
+/** A host's layer over every drawing's settings: the rail engine, for every form. */
+const RAIL_LAYER: Layout.Settings = { engine: "rail" }
+
+/** The model as fitted, at both widths, under the host's rail layer. */
+const LAYERED_OVER: ReadonlyArray<Drawing> = [
+  ["under rail at 560 px", MODEL, 560],
+  ["under rail at 816 px", MODEL, 816]
+]
+
+/** The answers, by hand: every form lays out with the host's engine, so each end goes to every part, at both widths. */
+const UNDER_RAIL = [["under rail at 560 px", "rail", "wide", EVERY], ["under rail at 816 px", "rail", "wide", EVERY]]
+
+/** The moves the drags of a target with the host's layer reach for a line, as `Diagram.moves` takes them. */
+const underLayer = (layer: Layout.Settings | undefined): Moves => (model, scene, line) => {
+  const t = Diagram.dragTarget(Flowchart, { layout: layer })
+  return Array.filter(
+    Drag.actionsOf(t, model, scene, Part.key({ collection: "edges", id: line })),
+    (c) => c.patch.length > 0 && Option.isSome(t.apply(model, c))
+  )
+}
+/** Broken: the host's layer drawn but not read, as the target judged a move by the model's settings alone. */
+const layerUnread: Moves = (model, scene, line) => {
+  const [drawn, judged] = [Diagram.dragTarget(Flowchart, { layout: RAIL_LAYER }), Diagram.dragTarget(Flowchart)]
+  return Array.filter(
+    Drag.actionsOf({ ...drawn, specAt: judged.specAt }, model, scene, Part.key({ collection: "edges", id: line })),
+    (c) => c.patch.length > 0 && Option.isSome(drawn.apply(model, c))
+  )
+}
 
 describe("Diagram.moves: no end onto a group around the other where a form the fit may pick is layered", () => {
   it.effect("two lines among nested groups: drawn rail at 560 px, wide at 816, and rail as the author asks", () =>
@@ -170,5 +225,11 @@ describe("Diagram.moves: no end onto a group around the other where a form the f
       // Judged by the scene's engine alone, the rail drawing offers moves whose drawing shows no line.
       const misread = yield* offered(sceneOnly)
       expect(Array.every(Array.flatMap(misread, ([, drawn]) => drawn), (d) => d)).toBe(false)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("a target whose host lays every state out with the rail engine: each end to every part", () =>
+    Effect.gen(function*() {
+      yield* holds(underLayer(RAIL_LAYER), LAYERED_OVER, UNDER_RAIL, RAIL_LAYER)
+      yield* rejects(holds(layerUnread, LAYERED_OVER, UNDER_RAIL, RAIL_LAYER))
     }).pipe(Effect.provide(Testing.fixedText())))
 })

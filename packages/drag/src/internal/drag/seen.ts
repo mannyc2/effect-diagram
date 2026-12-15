@@ -3,8 +3,10 @@
  * half a screen px, no text says other words, and no paint moves half a screen px as a fade counts it (a whole change,
  * black to white, the press's scene's diagonal), as spec 04's law 2 (`still`) counts each. A render landing that
  * changes nothing seen shows at once (`landsUnseen`), and a continuous drag drawn back where nothing seen differs from
- * its start lands nothing (`choiceOf`). How far one sees a step from one drawing to another move a mark (`seenMove`),
- * and how fast a fade from one to the other moves one at its fastest (`fadePace`), pace a landing's fade. Plain.
+ * its start lands nothing (`choiceOf`). How far one sees a step from one drawing to another move each mark
+ * (`seenMoves`; the most, `seenMove`), and how fast a fade from one to the other moves one at its fastest (`fadePace`),
+ * pace a landing's fade; how far one render moves a mark from another, read off its outline's points too as the feel
+ * laws read two listed renders (`rendersMove`), what a blend's members explain. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -41,14 +43,15 @@ const toeSlope = (L: number): number => {
 }
 
 /**
- * Two drawings compared: the zoom (screen px a scene px), and a whole fade's worth, the press's scene's diagonal in
- * screen px, as `still` counts one.
+ * Two drawings compared: the zoom (screen px a scene px), a whole fade's worth, the press's scene's diagonal in screen
+ * px, as `still` counts one, and whether a mark's move is read off its outline's points too (`outlineMove`).
  */
 interface Pair {
   readonly a: Scene.Scene
   readonly b: Scene.Scene
   readonly zoom: number
   readonly diag: number
+  readonly outline: boolean
 }
 
 /** A mark as one sees it: placed through every map on it, its box as drawn, and how much of it shows. */
@@ -286,8 +289,30 @@ const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
 }
 
 /**
- * How far one sees a mark move, in screen px: its box as drawn, its opacity, and where it reads them (`apart`) its
- * fill's and its stroke's colours.
+ * How far any point of a mark's outline moved, each through its whole map, along the axis it moved most (as a box's
+ * edges move), where both draw it alike, of the same contours and as many points in each, as the feel laws read two
+ * listed renders move it (feel/rate.ts): a box's edge is its outermost point, but a mark's inner points may move
+ * faster, and two renders may keep a box that a mark changes between them. 0 where they are not drawn alike.
+ */
+const outlineMove = (a: Mark, b: Mark): number => {
+  const [p, q] = [Scene.outline(a).contours, Scene.outline(b).contours]
+  if (p.length !== q.length) return 0
+  let most = 0
+  for (let i = 0; i < p.length; i++) {
+    const [c, d] = [p[i]?.points ?? [], q[i]?.points ?? []]
+    if (c.length !== d.length) return 0
+    for (let k = 0; k + 1 < c.length; k += 2) {
+      const [x0, y0] = through(a.transform, c[k] ?? 0, c[k + 1] ?? 0)
+      const [x1, y1] = through(b.transform, d[k] ?? 0, d[k + 1] ?? 0)
+      most = Math.max(most, Math.abs(x1 - x0), Math.abs(y1 - y0))
+    }
+  }
+  return most
+}
+
+/**
+ * How far one sees a mark move, in screen px: its box as drawn, where the pair reads it any point of its outline
+ * (`outlineMove`), its opacity, and where it reads them (`apart`) its fill's and its stroke's colours.
  */
 const markMove = (pair: Pair, old: Mark, mark: Mark, apart: Apart | undefined): number => {
   const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
@@ -297,27 +322,33 @@ const markMove = (pair: Pair, old: Mark, mark: Mark, apart: Apart | undefined): 
     paintMove(pair, apart, fillOf(pair.a, old), fillOf(pair.b, mark), shows),
     paintMove(pair, apart, p.stroke, q.stroke, shows)
   )
+  const points = pair.outline ? outlineMove(was.placed, now.placed) : 0
   return Math.max(
-    boxMove(was.box, now.box) * pair.zoom,
+    Math.max(boxMove(was.box, now.box), points) * pair.zoom,
     Math.max(Math.abs(was.opacity - now.opacity), tint) * pair.diag
   )
 }
 
-/** The most one sees any mark move from `a` to `b` (`markMove`), a mark one lacks as faded out. */
-const mostMoved = (pair: Pair, apart: Apart | undefined): number => {
+/** How far one sees each mark move from `a` to `b` (`markMove`), by id, a mark one lacks as faded out. */
+const movesOf = (pair: Pair, apart: Apart | undefined): ReadonlyMap<string, number> => {
   const was = new Map(Array.map(pair.a.marks, (mark) => [mark.id, mark] as const))
-  let most = 0
+  const moves = new Map<string, number>()
+  const moved = (id: string, move: number) => moves.set(id, Math.max(moves.get(id) ?? 0, move))
   for (const mark of pair.b.marks) {
     const old = was.get(mark.id)
     was.delete(mark.id)
-    most = Math.max(
-      most,
+    moved(
+      mark.id,
       old === undefined ? Scene.effectiveOpacity(pair.b, mark) * pair.diag : markMove(pair, old, mark, apart)
     )
   }
-  for (const old of was.values()) most = Math.max(most, Scene.effectiveOpacity(pair.a, old) * pair.diag)
-  return most
+  for (const old of was.values()) moved(old.id, Scene.effectiveOpacity(pair.a, old) * pair.diag)
+  return moves
 }
+
+/** The most one sees any mark move from `a` to `b` (`movesOf`). */
+const mostMoved = (pair: Pair, apart: Apart | undefined): number =>
+  Array.reduce(movesOf(pair, apart).values(), 0, (most, move) => Math.max(most, move))
 
 /**
  * How far one sees `b` move from `a`, in screen px at `zoom`, as spec 04's law 2 counts a mark's move: the most any
@@ -326,7 +357,16 @@ const mostMoved = (pair: Pair, apart: Apart | undefined): number => {
  * either palette), a whole fade or a whole change (black to white) counted as `diag` px; a mark one lacks as faded out.
  */
 export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, paint: boolean): number =>
-  mostMoved({ a, b, zoom, diag }, paint ? stepped : undefined)
+  mostMoved({ a, b, zoom, diag, outline: false }, paint ? stepped : undefined)
+
+/** How far one sees each mark move from `a` to `b`, by id (`seenMove`, the most): one a scene lacks faded out. */
+export const seenMoves = (
+  a: Scene.Scene,
+  b: Scene.Scene,
+  zoom: number,
+  diag: number,
+  paint: boolean
+): ReadonlyMap<string, number> => movesOf({ a, b, zoom, diag, outline: false }, paint ? stepped : undefined)
 
 /**
  * How fast a fade from `a` to `b` moves what one sees at its fastest, in screen px a whole fade at `zoom`: `seenMove`
@@ -334,7 +374,16 @@ export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: num
  * steepest, moves up to 1.165 times what a step from one to the other counts. What a landing's fade spreads.
  */
 export const fadePace = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): number =>
-  mostMoved({ a, b, zoom, diag }, paced)
+  mostMoved({ a, b, zoom, diag, outline: false }, paced)
+
+/**
+ * How far one sees a mark move from one render to another, in screen px at `zoom`, as the feel laws read two listed
+ * renders (feel/rate.ts): its box as drawn, or any point of its outline where both draw it alike (`outlineMove`), or
+ * its opacity, a whole fade counted as `diag` px; a mark one lacks as faded out. Its paint is not read. What a blend's
+ * members move a mark by, read for how far the pointer explains a landing (view.ts `leverageOf`).
+ */
+export const rendersMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): number =>
+  mostMoved({ a, b, zoom, diag, outline: true }, undefined)
 
 /**
  * Whether nothing one sees changes from `a` to `b` at `zoom` (screen px a scene px): no mark's box (as drawn, through
@@ -345,7 +394,7 @@ export const fadePace = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: num
  */
 export const unseen = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): boolean => {
   if (!Equal.equals(a.defs?.effects, b.defs?.effects)) return false
-  const pair: Pair = { a, b, zoom, diag }
+  const pair: Pair = { a, b, zoom, diag, outline: false }
   const was = new Map(Array.map(a.marks, (mark) => [mark.id, mark] as const))
   for (const mark of b.marks) {
     const old = was.get(mark.id)

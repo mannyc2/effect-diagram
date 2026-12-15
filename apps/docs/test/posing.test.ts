@@ -20,6 +20,7 @@ import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
@@ -29,6 +30,7 @@ import { model } from "../examples/character-posed-on-a-board.ts"
 import { actors, Character } from "../src/character/Character.ts"
 import * as Posing from "../src/character/Posing.ts"
 import { type BodyName, bodyOf, type BodyPose, Face, faceOf } from "../src/character/Rig.ts"
+import * as Shapes from "../src/character/Shapes.ts"
 import { type Fact, start, type State, withMood, YOURS } from "../src/character/State.ts"
 import { boxOf, centre, drag } from "./boardDrag.ts"
 
@@ -184,6 +186,41 @@ layer(Text.layerBuiltin)((it) => {
     }))
 })
 
+describe("the face's mouth, as the board draws it", () => {
+  /** The board's drawing of the model's mouth `open` px open, flat (no curve) and of width 0.5: its shape and paint. */
+  const mouthAt = (open: number) => {
+    const mouth = Option.getOrThrow(
+      mouthOf(Posing.drawn({ ...model, face: { ...model.face, mouth: { open: open / 24, curve: 0, width: 0.5 } } }))
+    )
+    const p = Shapes.drawnPoints(mouth)
+    let twice = 0
+    for (let i = 0; i + 3 < p.length; i += 2) twice += p[i]! * p[i + 3]! - p[i + 2]! * p[i + 1]!
+    return {
+      closed: mouth._tag === "Path" ? Array.map(mouth.outline.contours, (c) => c.closed) : [],
+      fill: mouth.paint?.fill,
+      upper: Array.map(Array.take(p, 14), (n) => Number.round(n, 6)),
+      area: Number.round(Math.abs(twice / 2), 2)
+    }
+  }
+
+  /**
+   * The model's radius is 80: a mouth opened 1 is 0.3 × 80 = 24 px open, half its width 0.1 × 80 + 0.3 × 80 × 0.5 = 20
+   * px, and with no curve its upper lip is straight, 24 px under the head's middle, from 20 px left of it to 20 px right
+   * in six steps. Its lower lip runs back under it, `o` px open: seven points 2 × 20 × u × inset across and o (1 − 4u²)
+   * down, u from 0.5 to −0.5 in sixths, the inset drawing in from 1 to 0.8 over the first 0.4 px of opening (0.85 at
+   * 0.3 px). The area between is the lower lip's trapezoids, steps of 40 × inset / 6 under heights o × (0, 5/9, 8/9, 1,
+   * 8/9, 5/9, 0): 40 × inset / 6 × o × 35/9 = 700 × inset × o / 27, 6.61 px² at 0.3 px and 10.37 at 0.5. Both are filled
+   * with the ink look's face paint, `textOnAccent`, and their upper lips are one: the mouth never switches its paint
+   * (the line it was shut, filled `none`, turned whole at 0.4 px: MOUTH_FILLS), and its fill grows with its area.
+   */
+  it("is one closed shape at every openness, its fill one paint and its area all that grows (MOUTH_FILLS)", () => {
+    const [nearly, open] = [mouthAt(0.3), mouthAt(0.5)]
+    expect([nearly.closed, nearly.fill, nearly.area]).toEqual([[true], "textOnAccent", 6.61])
+    expect([open.closed, open.fill, open.area]).toEqual([[true], "textOnAccent", 10.37])
+    expect(nearly.upper).toEqual(open.upper)
+  })
+})
+
 // ── The feel laws on its models ─────────────────────────────────────────────────
 
 /** The character's models the laws run on: at rest, in each mood, posed, and posed tall with a blended face. */
@@ -282,37 +319,19 @@ interface Known {
 // regenerating rebase asking for the spec at the pointer (it asks at the drag's grab), which was `BODY_REBASE`; behind
 // it the rebase law found EDIT_MOVES_HELD, which `BODY_REBASE` named next: an edit squashing the body moved its grab
 // 9.19 px off the pointer. m2-drag's sixth round keeps the held part where the edit found it while the pointer rests:
-// `rebase` holds on the body. It reads a fill of `none` as clear, as `between` mixes it (spec 04 law 2), and so sees
-// the mouth's fill turn whole as the mouth closes into a shape: `MOUTH_FILLS`, small, blend and flick on the face.
-// Merged here, `follow` on the face meets it too, at zoom 0.5, before `SEEN_BY_BOX` at zoom 2.
+// `rebase` holds on the body. It reads a fill of `none` as clear, as `between` mixes it (spec 04 law 2), and so saw
+// the mouth's fill turn whole as the mouth closed into a shape at 0.4 px open (`MOUTH_FILLS`: a whole change no travel
+// explains, which the engine fades in, so the face trailed the pointer: small, blend and flick on the face, and follow
+// at zoom 0.5). The face now draws its mouth as one closed shape at every openness, its fill one paint growing with its
+// area, as an example's look may change to clear a feel law (FINISH): the three hold, and follow meets what lay behind.
 // The lead restated jitter's bound (spec 04 §4.1 item 11, M2): 4 px, twice the tremor's reach, times the larger of 1
 // and what the listed renders move the mark a px of the pointer, read as glides reads it at the still point. The join
 // moves the mouth 2.26 px a px there, so jitter runs on the face as on any part, and follow's part of `MOUTH_OUTRUNS`
-// is the engine's alone: `SEEN_BY_BOX`.
-const MOUTH_FILLS = "the mouth, a line filled `none` (Shapes.ts paint: an open path takes no fill), closes into a " +
-  "shape filled `textOnAccent` once it opens past 0.4 px, so one render of the join turns its fill from nothing to " +
-  "whole while its box moves as little as the pointer; read as clear, that is a whole change no travel explains, and " +
-  "the engine fades the landing in (view.ts landingFade, which counts paint with boxes), so as the pointer crosses " +
-  "and recrosses the opening the face trails it and catches up: at zoom 2 the mouth jumps 5.00 px as the pointer " +
-  "moves 2.00 px (small, case 1) and 3.51 px for 1.49 (blend, case 0), and at zoom 0.5 a 96 px frame draws the grip " +
-  "9.28 px off where a 22.33 px one does (flick, case 3), and the grab trails 4.82 px from the pointer where a " +
-  "listed state's is 4.07 px off (follow, case 0). Read by its boxes and opacities alone, such a landing shows at " +
-  "once and small, blend and flick hold, the fill turning whole as the pointer moves, and follow meets what lies " +
-  "behind it (the engine's or the drawing's, M2)"
-const SEEN_BY_BOX = "the engine reads how far a landing moves a mark off its box alone: from the oops face at zoom " +
-  "2, a join's render moves the mouth's box 6.70 px as the pointer goes 2.96 px, past the 6.43 px that twice its " +
-  "members' most and half a px explain, the most read off their boxes, 1.00 px a px (from the oops face to the happy " +
-  "one, whose anchors lie 8.56 px apart at zoom 1, the mouth's box moves 8.56 px and its outline's points 19.36 px, " +
-  "2.26 px a px, as glides reads them), so it fades in, and follow reads the fade's first frame: the grab trails " +
-  "7.73 px from the pointer where a listed state's is 6.75 px off (follow, case 3; seen.ts seenMove, as view.ts " +
-  "leverageOf and landingFade read it; feel/rate.ts; m2-drag's, M2)"
-
-const KNOWN: ReadonlyArray<Known> = [
-  { law: "small", on: "face", bug: MOUTH_FILLS },
-  { law: "follow", on: "face", bug: `${MOUTH_FILLS}; behind it, ${SEEN_BY_BOX}` },
-  { law: "blend", on: "face", bug: MOUTH_FILLS },
-  { law: "flick", on: "face", bug: MOUTH_FILLS }
-]
+// is the engine's alone: `SEEN_BY_BOX`, a join's render moving the mouth's box 6.70 px as the pointer goes 2.96 px
+// (case 3, zoom 2), past what the members' boxes explain, 1.00 px a px, so faded in while the grab trails. The engine
+// now reads a blend's members as glides reads the listed renders, by their outlines' points too (2.26 px a px), and
+// shows it at once: follow holds on the face.
+const KNOWN: ReadonlyArray<Known> = []
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */
 const holdsOn = (law: DragTesting.Law, id: Grabbed) =>

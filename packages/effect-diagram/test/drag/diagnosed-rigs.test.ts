@@ -32,9 +32,11 @@
  * - UNASKED (law 6, `order`; Parcel's BOX_ORDER): a vary's numbers solved while its first render is out were never
  *   asked for once it landed. Fixed by m2-drag: a landing of numbers the solve has left asks for the newest, where
  *   nothing else is asked for.
- * - FACE_FOLLOW (law 4, `follow`, against law 5's glides; Parcel's FACE_FOLLOW): two stops under a px apart whose
- *   renders differ more than the stops a px apart allow for that: the step between them fades in, as glides asks, and
- *   `follow` reads the fade's first frame. The laws', m2-feel-laws'.
+ * - FACE_FOLLOW (law 4, `follow`; Parcel's FACE_FOLLOW): two stops under a px apart, twins the pointer cannot tell
+ *   apart, whose renders differ more than the stops a px apart allow for that. Glides lets a step that passes both
+ *   change each mark as much as they change it (feel/rate.ts `Twins`); the engine counted nothing for them (view.ts
+ *   `landingFade`), so the step faded in, and `follow` read the fade's first frame. Fixed by m2-drag: a landing may
+ *   change each mark as much more as the twins the pointer passed since the render drawn last changed change it.
  * - FOLD_JUMPS (law 5, `blend`'s states, and law 3, `small`; Parcel's LID_JUMPS and LID_SHUTS): a vary's miss with
  *   two minima, the pointer off its reach; the solve keeps the one it is in till a move ends it, then shows the other
  *   at once, however far. m2-drag's: a vary paced to what the pointer explains glides (or the lead lets it jump).
@@ -374,26 +376,32 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ta
     groups: [{ id: "track", transform: [2, 0, 0, 2, 0, 0] }],
     marks: Array.map(sceneAt(value).marks, (m) => ({ ...m, group: "track" }))
   })
-  /** The knob's centre, at rest at (650, 100) after a press on it at 150, drawn by `draw`. */
+  /**
+   * The knob's centre on the preview answering a move to (500, 100) after a press on it at 150, drawn by `draw`: only
+   * the start's value is ever drawn, so the preview draws its render with the knob moved.
+   */
   const drag = (draw: (value: number) => Scene.Scene) =>
     Effect.gen(function*() {
       const target = slider({
         spec: (state) => continuous(state, 2),
-        render: (state) => Effect.succeed(draw(state.value))
+        render: (state) => (state.value === 150 ? Effect.succeed(draw(state.value)) : Effect.never)
       })
       const s = yield* Drag.start(target, { ...pressAt(150, { scale: 2 }), scene: draw(150) })
-      let p = yield* moveTo(s, 650, 100, 1)
-      for (let seq = 2; seq <= 12; seq++) p = yield* moveTo(s, 650, 100, seq)
-      return centreX(p, KNOB)
+      yield* s.awaitSettled
+      yield* s.move(Drag.sample({ x: 500, y: 100 }, 1, 16))
+      const p = yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1))
+      return Option.getOrUndefined(Option.map(p, (p) => centreX(p, KNOB)))
     })
 
   /**
    * The vary of the value, guessed exactly (`knobAt(value, 2)`), pressed on the knob's centre at 150, (300, 100), and
-   * led to (650, 100), past the track's end: the solve keeps the value at 300, where the knob is drawn centred on
-   * (600, 100), and a vary's held part is drawn with its grabbed point under the pointer (view.ts `placedOf`), 50 px
-   * on: centred on 650. Drawn at scale 2 by `sceneAt(value, 2)` it is. Drawn by a group that doubles it, the 50 px are
-   * taken back through the group's map, 25 of the knob's own px, which the group doubles: centred on 650 too. Added to
-   * the knob's own points as drawn, they were doubled with them: centred on 700, 50 px past the pointer.
+   * led to (500, 100): the solve puts the value at 250, whose render never lands, and a vary's held part is drawn with
+   * its grabbed point where the numbers put it, under the pointer (view.ts `placedOf`): the start's render, its knob
+   * centred on 300, moved 200 px, centred on 500. Drawn at scale 2 by `sceneAt(value, 2)` it is. Drawn by a group that
+   * doubles it, the 200 px are taken back through the group's map, 100 of the knob's own px, which the group doubles:
+   * centred on 500 too. Added to the knob's own points as drawn, they were doubled with them: centred on 700, 200 px
+   * past the pointer. (Led past the track's end, as this rig was at first, the knob now stays where the value 300 puts
+   * it, the render there landed, and nothing is moved: PAST_REACH, `./diagnosed.test.ts`.)
    */
   it.effect(
     "a vary's held part inside a group that scales it lands under the pointer, as the same drawing without the group does",
@@ -401,7 +409,7 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ta
       Effect.gen(function*() {
         const plain = yield* drag((value) => sceneAt(value, 2))
         const inGroup = yield* drag(grouped)
-        expect([plain, inGroup]).toEqual([650, 650])
+        expect([plain, inGroup]).toEqual([500, 500])
       })
   )
 })
@@ -630,7 +638,7 @@ describe("UNASKED: a vary's numbers solved while its first render is out are ask
   )
 })
 
-describe("FACE_FOLLOW: a step between stops under a px apart that differ more than the spread allows fades in", () => {
+describe("FACE_FOLLOW: a step past two stops the pointer cannot tell apart is shown at once", () => {
   /**
    * The slider at `value` with a lamp: a 10 × 10 box in no part, lit, dimmed to 0.4 at 100.51 and lit again from
    * 100.51 ± 0.51, as Parcel's right pupil and glint dim as a face winks.
@@ -677,26 +685,28 @@ describe("FACE_FOLLOW: a step between stops under a px apart that differ more th
 
   /**
    * The three stops' anchors are where they draw the knob, 100, 100.51 and 110. On the 300 × 100 track, 316.23 px
-   * across, the lamp's 0.6 is 189.74 px. What a mark moves per px between two stops a px apart or more (the law's
-   * `spread`, continuous.ts; the engine's `leverageOf`, view.ts, reads the same off the stops drawn) is at most 189.74
-   * over 100.51 to 110's 9.49 px, 19.99; 100 and 100.51 are under a px apart, and neither reads them (their 189.74 px
-   * over 0.51 would be 372.03). So the step on from 100 to 100.51 explains 2 × 19.99 × 0.51 + 0.5 = 20.89 px at most,
-   * and `blend`'s glides allows as much: 100.51's render, landing, dims the lamp by 189.74, and the engine fades it in
-   * (view.ts `landingFade`). The settled preview is the fade's first frame, 100's render: the knob at 100, 0.51 px
-   * from the pointer at 100.51's anchor, where `follow` allows half a px. Shown at once (the kernel's `fadeIn` off),
-   * the knob is under the pointer and the lamp dims 0.6 in the frame: 189.74 px where glides allows 20.89. One of the
-   * two laws gives way at stops under a px apart whatever an engine does, as Parcel's mouth shows between laughing
-   * and grinning, 0.51 px apart at its grab, the right glint dimmed 0.76 (419.31 px of 551.73) against a spread of
-   * 328.63 (FACE_FOLLOW).
+   * across, the lamp's 0.6 is 189.74 px. What a mark changes per px between two stops a px apart or more (glides'
+   * rate, feel/rate.ts; the engine's `leverageOf`, view.ts, reads the same off the stops drawn) is at most 189.74 over
+   * 100.51 to 110's 9.49 px, 19.99. 100 and 100.51 lie under a px apart, and neither reads a rate off them (their
+   * 189.74 px over 0.51 would be 372.03): they are twins, which the pointer cannot tell apart, and glides lets a step
+   * that passes both change each mark as much more as they change it (`Twins`): the lamp 189.74 px, the knob 0.51. The
+   * step on from 100 to 100.51 passes both, so glides allows the lamp 2 × 19.99 × 0.51 + 0.5 + 189.74 = 210.63 px:
+   * 100.51's render, landing, dims it by 189.74, the knob 0.51 px on. Shown at once, as with the kernel's `fadeIn`
+   * off, the settled preview draws the knob under the pointer and the lamp at 0.4: [100.51, 0.4]. The engine reads the
+   * twins the pointer passed since the render drawn last changed, at 100, as glides does (view.ts `twinsPassed`).
+   * Counting nothing for them, it faded in the lamp's 189.74 px, past the 20.89 that the step's 0.51 px of travel
+   * explains, and the settled preview was the fade's first frame, 100's render, [100, 1], as Parcel's mouth stepped
+   * between laughing and grinning, 0.51 px apart at its grab, the right glint dimmed 0.76 (419.31 px of 551.73)
+   * against a spread of 328.63 (FACE_FOLLOW).
    */
-  it.effect("the engine fades the step to 100.51 in, its first frame 100's; shown at once, the lamp dims 0.6 in a frame", () =>
+  it.effect("the step to 100.51, past the twins 100 and 100.51, is shown at once: the knob at 100.51 and the lamp at 0.4, as with fadeIn off", () =>
     Effect.gen(function*() {
-      expect(yield* atNear(Drag.start)).toEqual([100, 1])
+      expect(yield* atNear(Drag.start)).toEqual([100.51, 0.4])
       expect(yield* atNear(makeEngine({ ...defaultKernel, fadeIn: false }))).toEqual([100.51, 0.4])
     }))
 
-  it.effect.fails(
-    "at 100.51's anchor, 0.51 px on from 100's, the settled preview draws the knob within half a px of the pointer, as follow asks: it draws 100's, its landing fading in as glides asks (follow and glides at stops under a px apart: the laws', m2-feel-laws, M2)",
+  it.effect(
+    "at 100.51's anchor, 0.51 px on from 100's, the settled preview draws the knob within half a px of the pointer, as follow asks (view.ts landingFade, twinsPassed; m2-drag, M2)",
     () =>
       Effect.gen(function*() {
         const [knob] = yield* atNear(Drag.start)

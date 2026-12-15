@@ -1,8 +1,8 @@
 /**
- * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`),
- * each found on the type and cut down to the slider (`slider.ts`): the smallest drag that shows it, its answer worked
- * by hand from the law it breaks. Each is `it.fails` till its fix lands; then it passes here, and the `KNOWN` entries
- * that name it go.
+ * Bugs behind the built-in types' and the hand's `it.fails` (`../laws/drag-feel.test.ts`, `../DragClock.test.ts`), each
+ * found there and cut down to the slider (`slider.ts`): the smallest drag that shows it, its answer worked by hand from
+ * the law it breaks. Each is `it.fails` till its fix lands; then it passes here, and the `KNOWN` entries that name it
+ * go. Those in a vary's solve found since are in `./diagnosed-varies.test.ts`.
  *
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
  *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). Fixed: a match does not change
@@ -30,13 +30,17 @@
  *   0.070 and 0.069 by turns for 1/14.4: with PAINT_SNAPS fixed, Mindmap's nodes/X takes its stroke so, 95.83 px in a
  *   frame for 95.80 allowed. The scene's Color writer (`written`), which morph's mixes write through. Fixed: a blend's
  *   alpha is written to four places.
- * - PAST_REACH (no law sees it): a vary's held part past the vary's reach, as the slider's knob past the track's end
- *   and the arm's knob past where its hand reaches (`../feel/arm.ts`). The preview draws it under the pointer whatever
- *   the numbers, off the state it shows, where drag-semantics §7 puts it at the nearest point the constraints allow:
- *   a drop lands on that state and the part jumps back. `follow` reads the part drawn under the pointer as following.
- *   m2-drag's.
- * - FRESH_NUMBERS (law 6, `order`, which hangs on it): a `VarySolver` that answers the numbers a vary has in a new
- *   array, as one written with `Array.map` does, asks for a render at every sample, at rest too. m2-drag's.
+ * - PAST_REACH (law 4, `follow`, at rest past the anchors since m2-feel-laws' second round; found when no law saw it):
+ *   a vary's held part past the vary's reach, as the slider's knob past the track's end and the arm's knob past where
+ *   its hand reaches (`../feel/arm.ts`). The preview drew it under the pointer whatever the numbers, off the state it
+ *   shows, where drag-semantics §7 puts it at the nearest point the constraints allow: a drop landed on that state and
+ *   the part jumped back. Fixed by m2-drag: the part is drawn where the numbers shown put it (the arm's knob at its
+ *   hand, (578.95, 300)), going there as far as the pointer pays, as a landed target glides, so a solve that moves it
+ *   far does not jump it; the scene a landing fades in over follows it there.
+ * - FRESH_NUMBERS (law 6, `order`, which hung on it, and fails on it since its landings at a stop are bounded): a
+ *   `VarySolver` that answers the numbers a vary has in a new array, as one written with `Array.map` does, asked for a
+ *   render at every sample, at rest too. Fixed by m2-drag: a solve's numbers are new where they put the grabbed point a
+ *   ten-thousandth of a px from the vary's (`sameNumbers`).
  * - LANE_ZONE (no law sees it): a drop zone over a part drawn as a label on a body, as a Kanban column's heading on
  *   its lane. The zone is read off the part's main mark, the heading, so a card let go over the lane below it misses
  *   it, and a part drawn with no main mark (a Cynefin domain, by its region and words) has no zone at all. Found
@@ -515,9 +519,11 @@ describe("PAST_REACH: a vary's held part is drawn where its numbers put it, at t
    * the pointer less the press's offset, `heldAt`, as it moves a floating part): the knob jumps back 50 px at the drop.
    * The two-link arm (`../feel/arm.ts`) does the same: walked straight out past its reach to (707.70, 300), its hand
    * stops at (578.95, 300), the elbow at its least bend, and its knob is drawn at the pointer, 128.74 px off the hand.
+   * Drawn where the numbers shown put it, the knob's box is at 295 on the last preview, and the drop lands on 300,
+   * whose render draws it at 295 too: nothing jumps.
    */
-  it.effect.fails(
-    "past a vary's reach the held part stays where the numbers shown draw it: the slider's knob walked to 350 shows value 300 and its box at 295, not under the pointer at 345 (view.ts placedOf; m2-drag, M2)",
+  it.effect(
+    "past a vary's reach the held part stays where the numbers shown draw it: the slider's knob walked to 350 shows value 300 and its box at 295, not under the pointer at 345, and the drop lands it there (view.ts placedOf)",
     () =>
       Effect.gen(function*() {
         const s = yield* Drag.start(slider({ spec: (state) => continuous(state) }), pressAt(250))
@@ -525,9 +531,11 @@ describe("PAST_REACH: a vary's held part is drawn where its numbers put it, at t
         for (let k = 1; k <= 25; k++) p = yield* moveTo(s, 250 + 4 * k, 50, k)
         const value = Option.getOrUndefined(Option.map(p.shown, (v) => Number.round(v.value, 2)))
         const knob = boxOf(p, KNOB)
-        expect({ value, knob: knob === undefined ? undefined : Number.round(knob.x, 2) }).toEqual({
+        const dropped = Option.getOrUndefined(Option.map(yield* s.drop, (v) => Number.round(v.value, 2)))
+        expect({ value, knob: knob === undefined ? undefined : Number.round(knob.x, 2), dropped }).toEqual({
           value: 300,
-          knob: 295
+          knob: 295,
+          dropped: 300
         })
       })
   )
@@ -563,12 +571,13 @@ describe("FRESH_NUMBERS: a solve that finds the numbers a vary has asks for no r
    * is under a millionth of a px, so Levenberg-Marquardt's loop never runs and it answers the array it was given. No
    * render is asked for at rest (drag-semantics §7: a sample where the last one was finds the numbers it already has
    * and asks for no render). The same numbers in a new array asked for one at every sample, ten of ten: match.ts
-   * evalVary reads a solve's numbers as new by reference (`q !== v.params`), where view.ts reads a render's by
+   * evalVary read a solve's numbers as new by reference (`q !== v.params`), where view.ts reads a render's by
    * `sameNumbers`, to a ten-thousandth of a px. A `VarySolver` is swappable (PAT-20), and nothing asks it to answer the
-   * array it was given. Law 6 (`order`) hangs on it rather than failing: at a stop it lets a held render land and moves
-   * to the same point again while one is held, and each move asks for another.
+   * array it was given. Law 6 (`order`) fails on it: at a stop it lets a held render land and moves to the same point
+   * again while one is held, and each move asked for another, `settleFrames` times in a row (before its landings
+   * there were bounded, it hung). Read by `sameNumbers` too, neither asks for one.
    */
-  it.effect.fails(
+  it.effect(
     "ten samples at rest ask for no render, the solver's numbers the vary's in the array it was given or in a new one (match.ts evalVary; m2-drag, M2)",
     () =>
       Effect.gen(function*() {

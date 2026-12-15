@@ -62,8 +62,11 @@ export const delaunay = (pts: ReadonlyArray<Point>): ReadonlyArray<Tri> => {
   )
 }
 
-/** The pointer projected onto the segment `ab`: how far along it (0 to 1) and how far from it. */
-const onSegment = (a: Point, b: Point, p: Point): { readonly t: number; readonly d: number } => {
+/**
+ * `p` projected onto the segment `ab`: how far along it (0 to 1) and how far from it. `p` is the pointer, or where a
+ * blend's member puts the grabbed point (view.ts `twinsPassed`).
+ */
+export const onSegment = (a: Point, b: Point, p: Point): { readonly t: number; readonly d: number } => {
   const [dx, dy] = [b.x - a.x, b.y - a.y]
   const len2 = dx * dx + dy * dy
   const t = len2 < EPS ? 0 : Number.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, { minimum: 0, maximum: 1 })

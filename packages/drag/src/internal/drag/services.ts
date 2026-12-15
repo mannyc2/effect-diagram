@@ -79,10 +79,23 @@ const unitsPerPx = (p: VaryProblem, i: number): number => 1 / Math.max(1e-9, p.s
 /** A number's step for a slope by differences: a thousandth of it, of a unit, or of a px's worth, whichever is most. */
 const stepOf = (p: VaryProblem, x: number, i: number): number => 1e-3 * Math.max(1, Math.abs(x), unitsPerPx(p, i))
 
-/** The residual's Jacobian at `q`, by forward differences sized by each number's scale: two rows, one per axis. */
+/**
+ * A number's step `h` for a slope from `q`: on, or back where on leaves the constraints and back stays within them. At
+ * their edge a guess may hold the numbers within them, drawing the part a step past it as at it: no slope there
+ * (memory.ts `reading` reads a guess-less vary's slope so).
+ */
+const inward = (p: VaryProblem, q: ReadonlyArray<number>, i: number, h: number): number => {
+  const by = (d: number) => Array.map(q, (y, j) => (j === i ? y + d : y))
+  return feasible(p, by(h)) || !feasible(p, by(-h)) ? h : -h
+}
+
+/**
+ * The residual's Jacobian at `q`, by differences sized by each number's scale, a step on or back (`inward`): two rows,
+ * one per axis.
+ */
 const jacobian = (p: VaryProblem, q: ReadonlyArray<number>, r0: readonly [number, number]) =>
   Array.map(q, (x, i) => {
-    const h = stepOf(p, x, i)
+    const h = inward(p, q, i, stepOf(p, x, i))
     const r1 = p.residual(Array.map(q, (y, j) => (j === i ? y + h : y)))
     // The residual is pointer less point: the point's slope is its negative.
     return [(r0[0] - r1[0]) / h, (r0[1] - r1[1]) / h] as const
@@ -284,9 +297,9 @@ export const cobyla: VarySolverShape = {
     if (!finite(r)) return p.params
     let rho = Math.max(1, Math.sqrt(norm2(r)))
     for (let it = 0; it < 40 && rho > 1e-6 && norm2(r) > 1e-12; it++) {
-      // The simplex: q and one vertex `rho` px along each number.
+      // The simplex: q and one vertex `rho` px along each number, on or back (`inward`).
       const J = Array.map(q, (_, i) => {
-        const h = rho / Math.max(1e-9, p.scale[i] ?? 1)
+        const h = inward(p, q, i, rho / Math.max(1e-9, p.scale[i] ?? 1))
         const r1 = p.residual(Array.map(q, (y, j) => (j === i ? y + h : y)))
         return [(r[0] - r1[0]) / h, (r[1] - r1[1]) / h] as const
       })

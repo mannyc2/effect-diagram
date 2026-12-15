@@ -124,16 +124,14 @@ describe("the anchors where the pointer finds each state, the press holding the 
    * pointer, at zoom 0.5 it was 2.82 px off, past the 1.77 px the pointer was, two 1.47 px steps from the press (the
    * first within its 2 px tremor radius), from the end of the wire at 48, the value nudged up (`Drag.reach`), at
    * (19, 25). Its walk holds. At rest 40 screen px past where the pointer finds the wire at 32, at (-26.18, 25) on the
-   * screen, (-52.35, 50) in the scene, the value stops at the track's start, 10, whose render draws the from-end at 0,
-   * and the engine draws it under the pointer less the press's offset, at -58.00: 58 scene px, 29.00 screen px off
-   * (PAST_REACH: view.ts placedOf, m2-drag's round 6 item 2). Once the engine draws it at 0, `follow` holds here.
+   * screen, (-52.35, 50) in the scene, the value stops at the track's start, 10, whose render draws the from-end at 0.
+   * The engine drew it under the pointer less the press's offset, at -58.00: 58 scene px, 29.00 screen px off
+   * (PAST_REACH). Since m2-drag's sixth round draws it at 0 (view.ts placedOf), `follow` holds here.
    */
-  it.effect("follow on the wire's vary fails past its reach alone, its end drawn under the pointer (PAST_REACH)", () =>
+  it.effect("follow holds on the wire's vary, past its reach too, its end drawn where the value shown puts it", () =>
     Effect.map(lawOn(real, "follow", varied), (result) => {
-      expect(result?.message).toBe(
-        "follow fails on case 0, part wire, zoom 0.5, seed 1: at rest past the anchors, mark wire is 29.00 px from " +
-          "where the state shown draws it"
-      )
+      expect(result?.message).toBeUndefined()
+      expect(result?.ok).toBe(true)
       expect(result?.checked).toBeGreaterThan(0)
     }))
 

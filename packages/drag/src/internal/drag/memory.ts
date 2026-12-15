@@ -111,12 +111,24 @@ export interface VaryMemory<A> {
   readonly id: string
   readonly node: VaryNode<Choice<A>>
   params: Params
-  /** The grabbed point's offset from `guess`, as the last landed render showed it. */
+  /** The grabbed point's offset from `guess`, as the last landed render showed it; till one lands, the start's scene. */
   offset: Point
   choice: Choice<A>
   scene: Scene.Scene | undefined
   sceneParams: Params | undefined
   grab: Point | undefined
+  /**
+   * How far the point the pointer holds (`heldAt`) lay from where the numbers put the grabbed point (`predict`) at the
+   * last solve: nought, to the solve's tolerance, within the vary's reach; past it, what of the move the constraints
+   * did not allow (drag-semantics §7), or the check where it kept the numbers. None while no such point is known.
+   */
+  miss: Point | undefined
+  /**
+   * Where the held part's grabbed point is drawn while that is off the pointer: on its way to where the numbers put it
+   * (`miss`), past the reach, or back to the pointer, as far as the pointer pays (`glide.ts`'s `glideHeld`). None where
+   * it is drawn on the pointer, and while the vary is not shown.
+   */
+  drawn: Point | undefined
   wanted: Params | undefined
   /** With no `guess`: the grabbed point's slope per number (Broyden), through `anchor`, the last landed render. */
   slope: Array<Point | undefined>
@@ -204,21 +216,26 @@ export const emptyShown = <M, A>(): Shown<M, A> => ({
 })
 
 /**
- * A scene as a frame showed it (before a rebase's reflow and the spec's `during`): the parts whose marks were on the
- * pointer in it, a floating or varied part's, and where the pointer was.
+ * A scene as a frame showed it (before a rebase's reflow and the spec's `during`): the parts drawn with the held part
+ * where the match placed it, a floating or varied part's, and where the pointer was.
  */
 export interface OnScreen {
   readonly scene: Scene.Scene
   readonly follows: ReadonlyArray<string>
   readonly at: Point
+  /**
+   * Where it drew the held part's grabbed point, where that is off the pointer: past a vary's reach, where its numbers
+   * put it, or on its way there (`VaryMemory.drawn`). None where it drew it on the pointer, the press's offset from it.
+   */
+  readonly off: Point | undefined
   /** The match it showed. */
   readonly matchId: string
 }
 
 /**
  * A render landed under the pointer, fading in over the scene that was on screen as the pointer pays (`glide.ts`),
- * whose parts on the pointer go on following it: `to` is the render the match draws, and the fade holds while the
- * match still draws it. It takes `span` whole fades, so no mark moves faster than a whole fade's pace.
+ * whose parts drawn with the held part go on following it: `to` is the render the match draws, and the fade holds
+ * while the match still draws it. It takes `span` whole fades, so no mark moves faster than a whole fade's pace.
  */
 export interface Display {
   readonly from: OnScreen
@@ -498,15 +515,27 @@ export const reading = <L>(node: VaryNode<L>, i: number, tried = 0): Params | un
   return undefined
 }
 
+/**
+ * The grabbed point's offset from a vary's guess at its start numbers, where the start's scene draws it (`start`): what
+ * its first render there shows (land.ts `calibrate`), known before it lands, so a solve made at once (a switch's)
+ * keeps the grab under the pointer. Nought with no guess or no grabbed point drawn.
+ */
+const startOffset = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): Point => {
+  const at = start === undefined ? undefined : node.guess?.(node.params)
+  return start === undefined || at === undefined ? { x: 0, y: 0 } : { x: start.x - at.x, y: start.y - at.y }
+}
+
 export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): VaryMemory<A> => ({
   id: node.id,
   node,
   params: node.params,
-  offset: { x: 0, y: 0 },
+  offset: startOffset(node, start),
   choice: node.state(node.params),
   scene: undefined,
   sceneParams: undefined,
   grab: undefined,
+  miss: undefined,
+  drawn: undefined,
   // With no guess the slope is read first: the state nudged along each number, one render each.
   wanted: node.guess === undefined ? (node.params.length > 0 ? reading(node, 0) : undefined) : node.params,
   slope: Array.map(node.params, () => undefined),

@@ -119,12 +119,30 @@ interface Known {
 // keeping the one it is in till a move ends it, then shows the other at once. A `VarySolver` that cuts LM's answer to
 // 1.5 px of the grabbed point a solve, `blend` holds on the flaps; to 3 px, `small` does: what clears them is a vary
 // paced to what the pointer explains (m2-drag's).
-const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
-  "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
-  "the 10.47 px read where the state is. A vary paced to 1.5 px of the grabbed point a solve draws it 12.98 px " +
-  "away, against 10.47: the lids' fold, it seems (FOLD_JUMPS, as LID_JUMPS: m2-drag's, M2). Before m2-drag's item " +
-  "21, blend met first, from noticing, the side Parcel fades out before it goes edge-on fading back in by the " +
-  "kernel's `fadeIn` as the box turned back (JOIN_FADES)"
+// m2-drag's sixth round counts the twins a landing's step passes, as glides does (`FACE_FOLLOW` on the rig): `follow`
+// holds on the face. It draws a vary's part past its reach where the numbers shown put it (`PAST_REACH`): `follow`'s
+// rest past the anchors holds on the box and the flaps, and its walk meets the fold the part drawn under the pointer
+// hid, the solve kept in the minimum its way there left it in (`LID_FOLLOW`, `BOX_FOLLOW`). It reads a vary's slope a
+// step back where a step on leaves its constraints (`EDGE_STUCK` on the rig): the box's spin comes back off the end
+// of its range, and `blend` on the box meets the right side's label fading in (`BOX_BLEND`).
+const BOX_FOLLOW = "pressed by the top's corner from standing (case 0, box/top), follow's sweep 40 px past the " +
+  "spin's anchors turns the box -29.60°, the grabbed point's farthest right. Coming back, the solve turns on, to the " +
+  "end of its range (-57.30°), not back to the start: at (154.13, 183.17) the miss has two minima, 2.46 px at the " +
+  "range's end and under 0.01 px at -2°, the listed state 2° back from the start, with 11.92 px at -30° between " +
+  "them, and the solve keeps the one its way there left it in, the grabbed point 2.46 px from the pointer, where the " +
+  "listed states 2° either side lie 0.46 px apart (FOLD_JUMPS' fold, as LID_FOLLOW: m2-drag's, M2)"
+const BOX_BLEND = "pressed by the right side's corner from standing (case 0, box/right), the spin comes back off the " +
+  "end of its range (-16.40°, as far as the side shows), the label on the side showing more as it turns than the " +
+  "pointer explains, so the landing fades in as the pointer pays. Blend's walk goes 1.48 px a sample, under the 2 px " +
+  "jitter, so every other sample is tremor (glide.ts step), paid by time: 4.44 px (64 px over 120 ms, a 120 Hz " +
+  "sample), against 1.48 px by travel. The fade stands at 0.023, 0.093 and 0.116 on three samples running, and " +
+  "label.paper jumps 9.22 px in the second, against 5.71 px allowed. With case 0 left out, blend meets the side's " +
+  "vary pressed in thinking (case 3), its top slid to the end of its range, kept in a minimum 13.57 px off the " +
+  "pointer till a move ends it, then squashing the box from 0.72 to 0.86 at once: body.front jumped 25.56 px against " +
+  "8.62 px (FOLD_JUMPS' fold). Before m2-drag's EDGE_STUCK the spin stayed at the end of its range, and blend met " +
+  "first the top's vary turned 30.17° and then 57.3° from the start placed off the middle and leaning, body.right " +
+  "drawn 35.68 px away against 10.47, 12.98 px under a vary paced to 1.5 px of the grabbed point a solve: the lids' " +
+  "fold, it seems (m2-drag's, M2)"
 
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
   "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +
@@ -140,25 +158,16 @@ const LID_SHUTS = "from the start placed off the middle and leaning, as small's 
   "miss falling to 15.62 px at 160.25°, and the solve shows the range's end (160.43°) at once, the tape gone: " +
   "tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (FOLD_JUMPS, as " +
   "LID_JUMPS: m2-drag's, M2)"
-const FACE_FOLLOW = "dragging the right eye (case 3, thinking, eyes/right), the grabbed point is 2.90 px from the " +
-  "pointer where a listed state's anchor is 2.35 px off: a landing's fade (with the kernel's `fadeIn` off follow " +
-  "holds on the face), the engine fading in a step past two anchors under a px apart, which blend's glides lets it " +
-  "show at once (feel/rate.ts Twins), as view.ts landingFade counts nothing for such two " +
-  "(drag/diagnosed-rigs.test.ts FACE_FOLLOW cuts it down to the slider). With the engine counting them " +
-  "(m2-feel-laws' patch ported onto m2-drag's fifth round, a probe), follow holds on the face (m2-drag's sixth " +
-  "round, item 4, M2)"
-
-const PAST_REACH = "past a vary's reach the engine draws the held part under the pointer, not where the state " +
-  "shown puts it: follow rests 40 px past the anchors at each end of its walk, and from Parcel at ease (case 0) " +
-  "flap.left is drawn there 84.23 px from the render of the lid's state shown (flaps/left), body.front 74.66 px " +
-  "from the box's (box/front). With the engine drawing a vary's part where its render does (a probe), follow's " +
-  "rest holds on both (m2-diagnose's PAST_REACH; view.ts placedOf, m2-drag's round 6 item 2, M2)"
+const LID_FOLLOW = "pressed by the left lid from standing, follow's sweep 40 px past the lid's anchors takes the " +
+  "pointer to (109.00, 149.82), off the lid's reach, where its miss has two minima: 32.01 px at 22.25° and about " +
+  "28.5 px at the range's end, 160.4°, nearer than the listed state 29.63 px off. The solve keeps the one the lid's " +
+  "way there left it in, 22.25°, and the lid is drawn where those numbers put it (PAST_REACH), its grabbed point " +
+  "31.83 px from the pointer; drawn under the pointer, it hid the fold (FOLD_JUMPS, m2-drag's, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },
-  { law: "follow", on: "flaps", bug: PAST_REACH },
-  { law: "follow", on: "box", bug: PAST_REACH },
-  { law: "follow", on: "face", bug: FACE_FOLLOW },
+  { law: "follow", on: "box", bug: BOX_FOLLOW },
+  { law: "follow", on: "flaps", bug: LID_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
   { law: "blend", on: "flaps", bug: LID_JUMPS }
 ]

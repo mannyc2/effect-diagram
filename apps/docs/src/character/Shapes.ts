@@ -213,24 +213,26 @@ export const faceMarks = (b: Body): Array<Mark> => {
   }
   const half = 0.1 * r + 0.3 * r * mouth.width
   const bend = mouth.curve * 0.22 * r
-  const open = mouth.open * 0.3 * r
+  const open = Math.max(0, mouth.open * 0.3 * r)
+  // One closed shape at every openness, so its fill is one paint that grows with its area: the lower lip runs back
+  // under the upper, `open` px below it at the middle, drawing in from the corners to 0.8 of the width over the first
+  // 0.4 px. Shut, it lies on the upper lip and the shape covers nothing.
+  const inset = 1 - 0.2 * Math.min(1, open / 0.4)
   const lips: Array<number> = []
   for (let i = 0; i <= 6; i++) {
     const u = i / 6 - 0.5
     lips.push(...at(2 * half * u + lx * 0.5, 0.3 * r + bend * (1 - 4 * u * u)))
   }
-  if (open > 0.4) {
-    for (let i = 6; i >= 0; i--) {
-      const u = i / 6 - 0.5
-      lips.push(...at(2 * half * u * 0.8 + lx * 0.5, 0.3 * r + bend * (1 - 4 * u * u) + open * (1 - 4 * u * u)))
-    }
+  for (let i = 6; i >= 0; i--) {
+    const u = i / 6 - 0.5
+    lips.push(...at(2 * half * u * inset + lx * 0.5, 0.3 * r + (bend + open) * (1 - 4 * u * u)))
   }
   const marks: Array<Mark> = [
     eye("ch-eye-l", -1),
     eye("ch-eye-r", 1),
     brow("ch-brow-l", -1),
     brow("ch-brow-r", 1),
-    line("ch-mouth", lips, open > 0.4)
+    line("ch-mouth", lips, true)
   ]
   return fade >= 1 ? marks : fade < 0.01 ? [] : Array.map(marks, (m) => ({ ...m, paint: { opacity: fade } }))
 }

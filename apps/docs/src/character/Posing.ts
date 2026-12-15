@@ -43,11 +43,10 @@ const GRIP = 28
 
 const FACE_MARKS = new Set(["ch-eye-l", "ch-eye-r", "ch-brow-l", "ch-brow-r", "ch-mouth"])
 
-/** Where a mouth is grabbed: the middle of its lower lip as drawn, its 4th point, or its 11th once it opens. */
+/** Where a mouth is grabbed: the middle of its lower lip as drawn, its 11th point, on the upper lip's while it is shut. */
 const chinOf = (mouth: Scene.Mark): Option.Option<Scene.Point> => {
   const p = Shapes.drawnPoints(mouth)
-  const i = mouth._tag === "Path" && mouth.outline.contours[0]?.closed === true ? 10 : 3
-  return Option.map(Option.all([Array.get(p, 2 * i), Array.get(p, 2 * i + 1)]), ([x, y]) => ({ x, y }))
+  return Option.map(Option.all([Array.get(p, 20), Array.get(p, 21)]), ([x, y]) => ({ x, y }))
 }
 
 const chinIn = (marks: ReadonlyArray<Scene.Mark>): Option.Option<Scene.Point> =>

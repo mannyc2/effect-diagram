@@ -93,20 +93,22 @@ const free: Model = { ...model, layout: { engine: "manual" } }
 
 /**
  * Where a law has something to check on the free chart: a node's move is a vary, which the laws that read a
- * continuous state read, but not `betweenFarField`, which reads a page's `between`; `zoomInvariance` compares where
- * discrete drops land, the line's; and the line's every edit re-keys it, as laid out, so it has nothing to rebase on.
+ * continuous state read, `betweenFarField` too: the grid sets a at the frame's corner and b on its top edge, where the
+ * pin's floors hold them (x and y at least half the node), so a far point above or left of the frame draws the node
+ * held there, past the vary's reach (drag-semantics §7), within what the nudges its spec lists draw. `zoomInvariance`
+ * compares where discrete drops land, the line's; and the line's every edit re-keys it, as laid out, so it has nothing
+ * to rebase on.
  */
 const reachesFree = (law: DragTesting.Law): ReadonlyArray<Parts> => {
   switch (law) {
     case "follow":
     case "blend":
     case "betweenExactAtVertices":
+    case "betweenFarField":
     case "rebase":
       return ["nodes"]
     case "zoomInvariance":
       return ["line"]
-    case "betweenFarField":
-      return []
     default:
       return PARTS
   }
@@ -119,14 +121,10 @@ const SIDE_FLIPS =
   "m2-feel-laws' round draws each state shown, reads it as the state jumping (packages/layout's routing, as " +
   "ROUTE_JUMPS; the layout's, moved to M5)"
 
-const PAST_REACH = "past a vary's reach the engine draws the held part under the pointer, not where the state " +
-  "shown puts it: the free chart's pin keeps a node's box in the engine's frame, and at zoom 0.5 follow's walk rests " +
-  "40 screen px past node a's anchors, where the pin stops and the preview draws a 28.28 px from its render " +
-  "(m2-diagnose's PAST_REACH, `../drag/diagnosed.test.ts`; view.ts placedOf, m2-drag's round 6 item 2, M2). With " +
-  "the engine drawing a vary's part where its render does (a probe), follow holds here"
-
+// follow found m2-diagnose's PAST_REACH (`../drag/diagnosed.test.ts`) here: at zoom 0.5 its walk rests 40 screen px
+// past node a's anchors, where the pin stops, and the preview drew a under the pointer, 28.28 px from its render. Since
+// m2-drag's sixth round draws a vary's part where the numbers shown put it (view.ts placedOf), follow holds.
 const KNOWN_FREE: ReadonlyArray<Known> = [
-  { law: "follow", on: "nodes", bug: PAST_REACH },
   { law: "blend", on: "nodes", bug: SIDE_FLIPS }
 ]
 

@@ -240,6 +240,15 @@ _In progress, led from gpu since 2026-12-14._
 
     Three `keyboardDragLaw` runs are `it.fails`, each naming a bug in core's catalog or the engine. The interaction
     lane's second round and m2-drag's item 20 fix them.
+  - `v2/m2-v1-out`: every caller is on the new Drag, and v1 is deleted: `DragV1`, `DragTestingV1`, `internal/dragV1`
+    and `Diagram.dragTargetV1`. drag imports only scene, morph and motion, and `layers.test.ts` holds it there. v1's
+    drag tests were ported, not dropped: the built-in types' feel tests, DragClock, DragPress, docs' posing and
+    Parcel's laws. They found 36 bugs the M2 suites missed, each an `it.fails` naming it:
+    - the engine's, diagnosed: FIRST_MATCH, JOIN_FADES, HALF_PX and `targetOf`, queued to m2-drag;
+    - the laws' own: RACED_REACH, TREMOR_FIRST and REST_IN_TREMOR, for m2-feel-laws, which also gives `blend` on
+      Parcel's flaps and `order` the teeth to reject real faults;
+    - undiagnosed: CHATTER, STILL_JUMPS, ROUTE_JUMPS, HALO, a rebase over a `between` blended by its join, and docs'
+      and Parcel's own, for m2-diagnose.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -259,6 +268,11 @@ _In progress, led from gpu since 2026-12-14._
     end has one, and so does a press beside a small mark (the board's 24 px least target, WCAG 2.5.8).
   - Core's catalog offers no move of a line's end onto a group that holds its other end wherever the layout draws no
     such line.
+  - A fade hides a discontinuity. A continuous match (a vary at new numbers, a `between`'s blend at new weights)
+    tracks the pointer while it moves and doesn't trail it. A switch of match, a landing at rest, and a landing that
+    moves marks further than the pointer's movement explains still fade. This replaces the earlier call to judge blend
+    trailing by hand in M6, because `follow` and `blend` catch it on the hand, docs' face and Parcel's flaps.
+  - M2 fixes the feel bugs the ported v1 tests found before it closes. They are bugs in M2's own engine and laws.
 
 - **Drag:**
   - Code:
@@ -358,9 +372,7 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
 - **Phase 4:**
   - real COBYLA;
   - hull drop zones;
-  - natural-neighbour weights for `between`, which uses Delaunay weights today;
-  - judge by hand a blend under steady movement, which trails the pointer until it rests (each landing restarts the
-    fade from the scene on screen; the laws allow it).
+  - natural-neighbour weights for `between`, which uses Delaunay weights today.
 
   M2 built the quadratic velocity fit and the chain stack's pops.
 - **Curation:** a script diffs each sheet's export list against the built API.

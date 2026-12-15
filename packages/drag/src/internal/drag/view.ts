@@ -160,9 +160,10 @@ export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
  * as for a shown state (the members' marks mixed are not the join's picture, and its first render fades in over the
  * scene on screen); with none, the members' marks mixed by their weights, the start's holding what they do not. After a
  * rebase the scene on screen (`standIn`) stays till every member is placed (a guess-less one by its fresh render) and
- * the blend is drawn as it stands: by the join's render of the newest weights, or with no join by the members' renders
- * whole (each landed, faded in). Never over the start's scene, as a shown state is not, nor by a join's render of
- * weights since left.
+ * faded in, the members holding the whole blend (`held`), and the blend is drawn as it stands: by the join's render of
+ * the newest weights, or with no join by the members' renders whole (each landed). Never over the start's scene, as a
+ * shown state is not, nor by a join's render of weights since left, nor by one of weights that leave out a member yet
+ * to fade in.
  */
 const blendedOf = <M, A>(
   m: Memory<M, A>,
@@ -174,9 +175,9 @@ const blendedOf = <M, A>(
     const sc = memberScene(member)
     return sc === undefined ? [] : [[sc, w * a.held] as const]
   })
-  const own = a.blend === undefined
-    ? a.held >= 1 && scenes.length === a.weights.length
-    : a.blend.scene !== undefined && a.blend.sceneChoice === a.blend.choice
+  const own = a.held >= 1 && (a.blend === undefined
+    ? scenes.length === a.weights.length
+    : a.blend.scene !== undefined && a.blend.sceneChoice === a.blend.choice)
   if (kept !== undefined && !(a.placed && own)) return standIn
   const scene = a.blend === undefined
     ? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)

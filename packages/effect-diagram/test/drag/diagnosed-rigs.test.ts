@@ -5,7 +5,8 @@
  * till its fix lands; then it passes here, and the `KNOWN` entries that name it go.
  *
  * - JOINED_REBASE (law 14, `rebase`; the face's BLEND_REBASE): a `between` mixed by a `join`, its members guessed,
- *   rebased while the pointer is still. m2-drag's.
+ *   rebased while the pointer is still. Fixed by m2-drag: after a rebase the kept scene stays till every member has
+ *   faded in, with a join as without one.
  * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asks the target for its spec at the
  *   pointer, not at the drag's grab. m2-drag's.
  * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matches at its own point alone.
@@ -59,7 +60,7 @@ const centreX = (p: Drag.Preview<Slider>, id: string): number => {
   return b.x + b.width / 2
 }
 
-describe("JOINED_REBASE: a rebase lets the kept scene go once a between's join has a render, its members not faded in", () => {
+describe("JOINED_REBASE: a rebase keeps the scene on screen till a between's members have faded in, join or not", () => {
   /**
    * A `between` of the slider at 50 and at 150, each guessed where its knob is drawn, mixed by a join (the value the
    * weights average to), pressed on the knob at 100 and held there. An edit from elsewhere puts the slider at 50.
@@ -69,11 +70,15 @@ describe("JOINED_REBASE: a rebase lets the kept scene go once a between's join h
    * 16/120 a sample): each member weighs its fade times its share (match.ts `weighed`) and the join mixes the shares
    * among those that weigh (memory.ts `joinedChoice`), 50 + 100·f/(1 + f), 61.76 one sample in. 844d6e8b's guard keeps
    * the scene on screen only while no render of the join has landed (view.ts `sceneOf`, `a.blend?.scene ===
-   * undefined`), though the blend is not whole: the join's first render is drawn, the knob's box at 56.76, 38.24 px
-   * from the pointer, easing back to 95 as 150 fades in. Without the join the guard holds: 95 every frame.
+   * undefined`), though the blend is not whole: the join's first render was drawn, the knob's box at 56.76, 38.24 px
+   * from the pointer, easing back to 95 as 150 faded in. Without the join the guard held: 95 every frame.
+   *
+   * The kept scene now stays till the members hold the whole blend (view.ts `blendedOf`, `a.held`), with a join as
+   * without one: 150 fades in by time, 16/120 a sample, whole on the eighth, where the weights are 0.5 and 0.5 and the
+   * join's value 100, whose render draws the knob's box at 95 too. 95 every frame.
    */
-  it.effect.fails(
-    "a between by a join, its members guessed, rebased while the pointer is still: the join's first render, its other member not faded in, lets the kept scene go, and the knob is drawn 38.24 px from the pointer (view.ts sceneOf's guard, 844d6e8b; match.ts weighed; m2-drag, M2)",
+  it.effect(
+    "a between by a join, its members guessed, rebased while the pointer is still: the kept scene stays till its other member has faded in, and the knob is drawn at 95, under the pointer, every frame",
     () =>
       Effect.gen(function*() {
         const join = (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({

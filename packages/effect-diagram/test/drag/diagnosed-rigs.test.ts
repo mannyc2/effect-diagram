@@ -8,6 +8,8 @@
  *   rebased while the pointer is still. m2-drag's.
  * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asks the target for its spec at the
  *   pointer, not at the drag's grab. m2-drag's.
+ * - EDIT_MOVES_HELD (law 14, `rebase`; the body's BODY_REBASE, behind REGRABBED): a rebase whose edit moves the held
+ *   part, the start shown after it, draws the part where the edit puts it, off the pointer. m2-drag's.
  * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matches at its own point alone.
  *   m2-drag's.
  * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match holds
@@ -124,6 +126,33 @@ describe("REGRABBED: a regenerating rebase asks for the spec at the pointer, not
           yield* moveTo(s, 100, 50, seq)
         }
         yield* s.rebase({ value: 104 }, sceneAt(104))
+        const knobs = [boxOf(yield* s.latest, KNOB)?.x]
+        for (let seq = 5; seq <= 20; seq++) {
+          knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+        }
+        expect(knobs).toEqual(Array.replicate(95, 17))
+      })
+  )
+})
+
+describe("EDIT_MOVES_HELD: a rebase whose edit moves the held part draws the start there, off the pointer", () => {
+  /**
+   * The slider between stops at 100 and 150, pressed on the knob's centre at 100 and held there, the start shown with
+   * its box at 95; an edit from elsewhere puts the slider at 104, and the rebase keeps no choice (each writes the
+   * knob's value, which the edit wrote). The start, now 104, shows. Law 14(a) holds the held part's grab within 0.5
+   * screen px of the pointer through an edit: the knob's box at 95, every frame. The engine draws the start as the
+   * edit's scene draws it: once the start shows, the scene kept on screen goes at once (actor.ts `reflowIn`), and the
+   * reflow eases only the marks the drag does not hold (reflow.ts), so the knob's box is at 99, 4 px off, every frame.
+   */
+  it.effect.fails(
+    "an edit that moves the held part, rebased keeping no choice while the pointer is still, leaves the start's knob under the pointer (actor.ts reflowIn, reflow.ts; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(slider({ spec: () => stops([100, 150]) }), pressAt(100))
+        for (let seq = 1; seq <= 4; seq++) {
+          yield* moveTo(s, 100, 50, seq)
+        }
+        yield* s.rebase({ value: 104 }, sceneAt(104), { decide: () => ({ _tag: "Rebase", keep: [] }) })
         const knobs = [boxOf(yield* s.latest, KNOB)?.x]
         for (let seq = 5; seq <= 20; seq++) {
           knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)

@@ -129,10 +129,11 @@ export const mostChanged = (
 }
 
 /**
- * A colour as a law compares it: OKLab with okhsl's lightness (its toe, `lightness`), premultiplied by how much of it
- * shows (its alpha, by its mark's opacity).
+ * A fill or a stroke as a law compares it: absent (`undefined`); what it cannot read as a colour, a gradient or a value
+ * no colour parses as (`"unread"`); else its colour in each palette, light then dark, as one sees it: OKLab with
+ * okhsl's lightness (`lightness`), premultiplied by its alpha as `between` mixes colours, that alpha last.
  */
-export type Tint = readonly [L: number, a: number, b: number]
+export type Tint = undefined | "unread" | ReadonlyArray<readonly [L: number, a: number, b: number, alpha: number]>
 
 /**
  * OKLab's lightness as one sees it, okhsl's toe of it (Ottosson's `Lr`, black 0 and white 1 kept): OKLab's L rises
@@ -146,34 +147,49 @@ const lightness = (L: number): number => {
   return (x + Math.sqrt(x * x + 4 * k2 * k3 * L)) / 2
 }
 
-/** Each mark's fill and stroke as drawn, by its id: each a tint, none where it reads as no colour (a gradient). */
-export type Colours = ReadonlyMap<string, readonly [fill: Tint | undefined, stroke: Tint | undefined]>
+/** Each mark's fill and stroke as drawn (`Tint`), and how much of the mark shows (its opacity), by its id. */
+export type Colours = ReadonlyMap<string, readonly [fill: Tint, stroke: Tint, shows: number]>
 
-/** A paint value as the light palette draws it, as much of it as `shows`; none where it reads as no colour. */
-const tintOf = (scene: Scene.Scene, v: string | undefined, shows: number): Tint | undefined => {
+/** A paint value as each palette draws it (`Tint`). */
+const tintOf = (scene: Scene.Scene, v: string | undefined): Tint => {
   if (v === undefined) return undefined
+  if (scene.defs?.fills !== undefined && Record.has(scene.defs.fills, v)) return "unread"
   const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
-  const c = Option.getOrUndefined(Color.toOklab(swatch === undefined ? v : swatch.light))
-  return c === undefined ? undefined : [lightness(c[0]) * c[3] * shows, c[1] * c[3] * shows, c[2] * c[3] * shows]
+  const [light, dark] = swatch === undefined ? [v, v] : [swatch.light, swatch.dark ?? swatch.light]
+  const both = Option.getOrUndefined(Option.all([Color.toOklab(light), Color.toOklab(dark)]))
+  return both === undefined
+    ? "unread"
+    : Array.map(both, (c) => [lightness(c[0]) * c[3], c[1] * c[3], c[2] * c[3], c[3]] as const)
 }
 
-/** Every mark's colours as drawn (`Colours`), a token read through the scene's light palette. */
+/** Every mark's colours as drawn (`Colours`), a token read through each of the scene's palettes. */
 export const coloursOf = (scene: Scene.Scene): Colours => {
-  const out = new Map<string, readonly [Tint | undefined, Tint | undefined]>()
+  const out = new Map<string, readonly [Tint, Tint, number]>()
   for (const mark of scene.marks) {
     const shows = Scene.effectiveOpacity(scene, mark)
-    out.set(mark.id, [tintOf(scene, mark.paint?.fill, shows), tintOf(scene, mark.paint?.stroke, shows)])
+    out.set(mark.id, [tintOf(scene, mark.paint?.fill), tintOf(scene, mark.paint?.stroke), shows])
   }
   return out
 }
 
-const tintMove = (p: Tint | undefined, q: Tint | undefined): number =>
-  p === undefined || q === undefined ? 0 : Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
+/**
+ * How far a paint moved, a whole change (black to white, opaque to clear) 1: the most either palette's colour or its
+ * alpha moved; a paint one drawing has and the other lacks, a whole change; none where either is unread.
+ */
+const tintMove = (p: Tint, q: Tint): number => {
+  if (p === undefined || q === undefined) return p === q ? 0 : 1
+  if (p === "unread" || q === "unread") return 0
+  return Array.reduce(p, 0, (most, t, i) => {
+    const u = q[i] ?? t
+    return Math.max(most, Math.hypot(t[0] - u[0], t[1] - u[1], t[2] - u[2]), Math.abs(t[3] - u[3]))
+  })
+}
 
 /**
- * The mark whose fill or stroke changed most between two drawings, in screen px: its distance as a `Tint`, a whole
- * change (1, black to white) counted as `fade` px, as a whole fade is. A mark one drawing lacks, and a paint that reads
- * as no colour, are `mostChanged`'s.
+ * The mark whose fill or stroke changed most between two drawings, in screen px: its move as `tintMove` reads it, by
+ * as much of the mark as shows (the more of its two opacities; a change of opacity is `mostChanged`'s, as `between`
+ * mixes it apart from the colours), a whole change counted as `fade` px, as a whole fade is. A mark one drawing lacks
+ * is `mostChanged`'s.
  */
 export const mostRepainted = (
   a: Colours,
@@ -181,10 +197,10 @@ export const mostRepainted = (
   fade: number
 ): { readonly id: string; readonly change: number } => {
   let best = { id: "", change: 0 }
-  for (const [id, [fill, stroke]] of a) {
+  for (const [id, [fill, stroke, shows]] of a) {
     const now = b.get(id)
     if (now === undefined) continue
-    const change = Math.max(tintMove(fill, now[0]), tintMove(stroke, now[1])) * fade
+    const change = Math.max(tintMove(fill, now[0]), tintMove(stroke, now[1])) * Math.max(shows, now[2]) * fade
     if (change > best.change) best = { id, change }
   }
   return best

@@ -145,7 +145,9 @@ interface Known {
 // half: morph's, fixed (a paint mix reads tokens through each palette). Its fourth keeps a match from changing back
 // within the stickiness past where it changed, whichever combinator would change it: `CHATTER` is gone. Its colour
 // reading took OKLab's lightness as it stands, with no toe near black, and read Journey's step out of black (a stroke
-// from #020101 to #000000) as 0.07 of black to white, a jump; it reads lightness as okhsl's toe does, 0.02.
+// from #020101 to #000000) as 0.07 of black to white, a jump; it reads lightness as okhsl's toe does, 0.02. It read
+// the light palette alone, a colour's alpha only through its colour, and a fill or a stroke one drawing lacks as no
+// change (the audit's §2.2); it reads them all, as the engine does, and found `PAINT_SNAPS`: morph's.
 const SCENE_GROWS = "at rest, a render that lands on a larger scene moves a mark farther than the press's scene's " +
   "diagonal in its admitMs fade, and still bounds it by that diagonal: a Mindmap line 138.89 px against 95.88 " +
   "(1994.5 px in 120 ms) as the map grows from 1144 px wide to 3080 (spec 04 law 2 bounds it by the start's " +
@@ -166,6 +168,12 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
+const PAINT_SNAPS = "a landing's fade draws a fill or a stroke one side has and the other lacks as the heavier " +
+  "side's, so it comes or goes whole at the fade's half: Gantt's tasks/#3/bar takes the stroke accentLine, " +
+  "GitGraph's commits/#3/dot drops categorical.1 and Pie's slices/Cats.swatch drops edge, each a whole change of " +
+  "colour in a frame at rest (880.95, 573.08 and 556.70 px; morph blend.ts paintOf's `colour`: `tokenMix` answers " +
+  "none where a value is absent, and the heaviest state's value stands; m2-diagnose's, M2)"
+
 const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
   "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +
   "nodes/n4 alike (it swaps their rows), renders landing as asked tie the two and pick the first, n3; held, the " +
@@ -176,6 +184,7 @@ const SNAP_TIMING = "closest holds its pick through whenFar's far, where the sta
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
+  { law: "still", on: ["Gantt", "GitGraph", "Pie"], bug: PAINT_SNAPS },
   { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
   { law: "small", on: ["QuadrantChart"], bug: HALO },
   { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }

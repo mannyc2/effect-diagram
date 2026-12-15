@@ -589,6 +589,11 @@ export interface CameraOptions {
 
 export type AcceptResult = { readonly _tag: "Accept" } | { readonly _tag: "Reject"; readonly reason: string }
 
+/**
+ * What a board and a stage say aloud (M2, spec 04 §3.3): each reads the page's optionally as it is made, under the
+ * keys `"selection"`, `"drag"` and `"zoom"`. Given none, a board speaks through its own (`layerRef`), which its view's
+ * live region shows (`ViewAdapter.changes`), and a stage says nothing.
+ */
 export class Announcer extends /*#__PURE__*/ Context.Service<Announcer, {
   readonly announce: (
     message: string,
@@ -889,7 +894,8 @@ export declare namespace BoardView {
     /**
      * The board's zoom in its toolbar, in percent (`150%` at 1.5), between buttons that send the keys `-`, `+` and
      * `0` to the board: its own camera steps through `Options.camera`'s `zoomSteps` within its bounds, about the
-     * view's middle, or goes back to 1, and the live region says each zoom.
+     * view's middle, or goes back to 1, and the board says each zoom (`A11y`: the page's announcer, else the view's
+     * live region).
      */
     readonly zoomHud: <M>() => BoardPlugin<M>
     /**

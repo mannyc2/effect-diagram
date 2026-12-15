@@ -1,52 +1,16 @@
 /**
- * The live region's words for the board: a part's name (its label, else a line's ends), what a change says, and the
- * parts a pin keeps lit.
+ * The parts a pin keeps lit. The live region's words are the board's since M2 (`internal/board/words.ts`): it says them
+ * through its announcer, and the view shows what it hears (`heard.ts`).
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
-import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import type * as Board from "../../Board.ts"
 import { boxesOf } from "../drawing/parts.ts"
 import { memo } from "../memo.ts"
-import type { Viewed } from "./seen.ts"
 
 const idOf = (key: string) =>
   Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (i) => String.slice(key, i + 1) })
 const baseId = (key: string) => String.replace(idOf(key), /#\d+$/, "")
-
-export const SAID = { held: "Arrow keys choose a place, Space drops, Escape cancels.", picked: "Space picks it up." }
-
-/** The part's words for the live region: its label; else a line's, from one end's words to the other's; else its id. */
-export const labelOf = (scene: Scene.Scene, part: string): string => {
-  const all = boxesOf(scene)
-  const name = (key: string) => {
-    const l = all.get(key)?.label ?? key
-    return l === key ? idOf(key) : l
-  }
-  const end = (id: string) =>
-    name(Option.getOrElse(Array.findFirst(all.keys(), (k) => idOf(k) === id && !String.includes(k, "->")), () => id))
-  const [from, to] = String.split(baseId(part), "->")
-  return name(part) !== idOf(part) || to === undefined ? name(part) : `the line from ${end(from)} to ${end(to)}`
-}
-
-/** What changed, in words: the place a drop lands, the part held, the part pinned or selected, or the pin let go. */
-export const sayOf = (s: Board.State<unknown>, v: Viewed, gone: string | undefined): string => {
-  if (s.interaction._tag === "Dragging") {
-    const part = s.interaction.part
-    return Option.match(s.interaction.preview.choice, {
-      onNone: () => `Holding ${labelOf(s.scene, part)}. ${SAID.held}`,
-      onSome: (choice) => choice.label
-    })
-  }
-  const part = s.selection[0]
-  const cap = (t: string) => String.replace(t, /^the line /, "The line ")
-  if (part !== undefined) {
-    const suffix = v.pin ? ", pinned." : v.moves(part) ? ` selected. ${SAID.picked}` : " selected."
-    return cap(`${labelOf(s.scene, part)}${suffix}`)
-  }
-  return v.pin && gone !== undefined ? cap(`${labelOf(s.scene, gone)}, unpinned.`) : ""
-}
 
 const contains = (outer: Scene.Box, inner: Scene.Box) =>
   outer.x <= inner.x && outer.y <= inner.y && outer.x + outer.width >= inner.x + inner.width &&

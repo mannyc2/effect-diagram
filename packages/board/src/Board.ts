@@ -17,6 +17,11 @@
  * input, in order, before the board handles it, as a stage's do. A page's code that throws as an input is handled (a
  * tool, its drags) fails that input alone, its defect logged, and the board goes on with the next.
  *
+ * Aloud (`A11y`): the board says the part selected or pinned, a part picked up (by its body, or a line by its start),
+ * the place its drag shows (the move's label), its drop landed or put back, and each zoom, through the page's
+ * `A11y.Announcer`, read optionally as the board is made; given none, through its own, which its view's live region
+ * shows (`ViewAdapter.changes`). Each kind says at most one thing every 250 ms, the latest of a burst as it ends.
+ *
  * A pointer drag past the 3 px slop starts a `Drag.start` session in a child scope of the board, with the type's
  * drags and the page's `drag` over them. Its frames are the board's while it lasts, a change of state playing from
  * the scene on screen; a release drops through `accept` like any edit and the drop travels to its place, and Escape

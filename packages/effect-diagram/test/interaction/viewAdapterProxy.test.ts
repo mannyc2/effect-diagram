@@ -214,32 +214,41 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
       expect(Array.map(run.given, inputOf)).toEqual(inputs)
       // The wheel's 120 px is 2^0.24 = 1.181; the pinch makes it 1.771; + steps to 2 and the HUD's - to 1.5; the
       // minimap's press keeps the zoom, and 0 sets it back to 1.
+      //
+      // The region says what the board says, each key once a window (`A11y.WINDOW_MS`, 250 ms), the latest of a burst
+      // as its window ends. At 0 the keys select Todo and pick it up, each said at once (the selection's key and the
+      // drag's); the place and the drop wait in the drag's window, then the pointer's drag at 240 ms replaces them,
+      // and the docs card's selection waits in the selection's. At 250 both windows end: the selection, then the
+      // drop of the docs card, the one the region keeps. Escape lets the selection go, which says nothing where presses
+      // don't pin. From 480 the wheel's zoom is said at once and the others wait past the first view's end. The second
+      // view hears only what is said once it is mounted: at 480 both windows are open again (from 250 to 500), so its
+      // selection and drop wait, said at 500, the drop last.
       expect(Array.map(run.content, shownIn)).toEqual([
         "100%: ",
         "100%: ",
         "100%: Arrow keys choose a part. Space picks it up.",
         "100%: Todo selected. Space picks it up.",
         "100%, guides: Holding Todo. Arrow keys choose a place, Space drops, Escape cancels.",
-        "100%, guides: Put Todo after Done",
-        "100%: Todo dropped.",
-        "100%: Todo dropped.",
-        "100%: Write the docs selected. Space picks it up.",
+        "100%, guides: Holding Todo. Arrow keys choose a place, Space drops, Escape cancels.",
+        "100%: Holding Todo. Arrow keys choose a place, Space drops, Escape cancels.",
+        "100%: Holding Todo. Arrow keys choose a place, Space drops, Escape cancels.",
+        "100%: Holding Todo. Arrow keys choose a place, Space drops, Escape cancels.",
+        "100%: Holding Todo. Arrow keys choose a place, Space drops, Escape cancels.",
         "100%: Write the docs dropped.",
         "100%: Write the docs dropped.",
-        "100%: ",
         "100%: Couldn't copy the picture: this page has no clipboard.",
         "118%: Zoomed to 118%.",
-        "177%: Zoomed to 177%.",
-        "200%: Zoomed to 200%.",
-        "150%: Zoomed to 150%.",
-        "150%: ",
-        "100%: Zoomed to 100%.",
+        "177%: Zoomed to 118%.",
+        "200%: Zoomed to 118%.",
+        "150%: Zoomed to 118%.",
+        "150%: Zoomed to 118%.",
+        "100%: Zoomed to 118%.",
         // The second view, over the board as the first left it.
         "100%: ",
-        "100%: Write the docs selected. Space picks it up.",
+        "100%: ",
+        "100%: ",
         "100%: Write the docs dropped.",
-        "100%: Write the docs dropped.",
-        "100%: "
+        "100%: Write the docs dropped."
       ])
     }))
 

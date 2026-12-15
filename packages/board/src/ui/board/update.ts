@@ -1,7 +1,8 @@
 /**
  * The board's view's update, a slice per message, and the Commands it runs: each input goes to the board through its
  * adapter (`ViewAdapter.dispatch`, `resize`) in order, and a chord runs the plugin's that takes it. It reads only the
- * Model, the props, the message and the board as seen (`$.reads.board`): what the board says arrives as `ChangedBoard`.
+ * Model, the props, the message and the board as seen (`$.reads.board`): what the board says arrives as `Said`, from
+ * what the view hears (`Heard`).
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Array from "effect/Array"
@@ -10,11 +11,11 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { Command, Component } from "effect/ui"
+import { PICKED } from "../../internal/board/words.ts"
 import { memo } from "../memo.ts"
 import { BoardViewDef, type Placed } from "./definition.ts"
 import { BoardViewMessage, CHORD_RUN, KEY_ARGS, PINCH_ARGS, POINTER, RESIZE_ARGS, WHEEL_ARGS } from "./messages.ts"
 import type { Viewed } from "./seen.ts"
-import { labelOf, SAID, sayOf } from "./words.ts"
 
 const commandsFor = (adapter: Viewed) => ({
   SendPointer: Command.make(
@@ -81,7 +82,7 @@ const chords = /*#__PURE__*/ new WeakMap<ReadonlyArray<Placed>, ReturnType<typeo
  */
 export const chordOf = (plugins: ReadonlyArray<Placed>) => memo(chords, plugins, () => chordFor(plugins))
 
-/** The live region's words, as a plugin's chord says them. */
+/** The live region's words: the board's, as the view hears them, or a plugin's chord's. */
 const said = /*#__PURE__*/ BoardViewDef.update("Said", ($, { words }) => $.evolve({ said: words }))
 
 type Props = (typeof BoardViewDef)["props"]["Type"]
@@ -104,29 +105,6 @@ const pointed = ($: Update, phase: "Down" | "Move" | "Up" | "Cancel", { x, y, po
 }
 
 /**
- * The live region's words for the board as it is now, read against what the last change said: a zoom in percent, a
- * drag's end, the part a selection names (kept while it stays selected), or what the state says. A drag's end says
- * what the board did with it: the board shows a drag till its end is known, so one that ends a version on from the
- * last change landed its drop (dropped), and one that ends where it was landed nothing (put back), whatever its last
- * preview showed and whatever cancel a browser sends after the release.
- */
-const changed = /*#__PURE__*/ BoardViewDef.update("ChangedBoard", ($) => {
-  const s = $.reads.board.state
-  const zoom = Math.round(s.camera.zoom * 100)
-  const drag = s.interaction._tag === "Dragging" ? s.interaction : undefined
-  const selected = drag === undefined ? s.selection[0] : undefined
-  const dropped = drag === undefined && $.model.held !== undefined ? labelOf(s.scene, $.model.held) : undefined
-  const words = zoom !== $.model.zoom
-    ? `Zoomed to ${zoom}%.`
-    : dropped !== undefined
-    ? `${dropped} ${s.version === $.model.version ? "put back" : "dropped"}.`
-    : selected !== undefined && selected === $.model.last
-    ? $.model.said
-    : sayOf(s, $.props.adapter, selected === undefined ? $.model.last : undefined)
-  return $.evolve({ last: selected, held: drag?.part, said: words, version: s.version, zoom })
-})
-
-/**
  * What each message does to the Model, and the Commands it runs.
  * @stability experimental
  */
@@ -145,8 +123,9 @@ export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE_
     $.run(commandsOf($.props.adapter).SendWheel.make({ x, y, deltaX, deltaY, ctrl })),
   Pinched: ($, { x, y, scale }) => $.run(commandsOf($.props.adapter).SendPinch.make({ x, y, scale })),
   // Focus from the keyboard (Tab) says how the keys walk; the view sends it only when at least one part moves.
-  FocusedBoard: ($) => $.evolve({ said: `Arrow keys choose a part. ${SAID.picked}` }),
+  FocusedBoard: ($) => $.evolve({ said: `Arrow keys choose a part. ${PICKED}` }),
   MeasuredBoard: ($, { width, sizes }) => $.run(commandsOf($.props.adapter).ResizeBoard.make({ width, sizes })),
-  ChangedBoard: changed,
+  // Sent by no read since M2: the board says its own words, and the view hears them (`Said`).
+  ChangedBoard: ($) => $.model,
   Said: said
 })

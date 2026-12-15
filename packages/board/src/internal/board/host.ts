@@ -24,8 +24,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Board, PageOptions } from "./boardTypes.ts"
-import { middle } from "./input.ts"
-import { handled, liveOf, show } from "./live.ts"
+import { handled, liveOf, middle, show } from "./live.ts"
 import { toScreen } from "./space.ts"
 
 /** The film's hand on a board: one pointer. */

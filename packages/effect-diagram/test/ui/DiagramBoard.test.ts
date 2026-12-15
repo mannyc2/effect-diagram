@@ -3,9 +3,11 @@
  * with messages and the board as it reads it (`shared(Seen, …)`), Scenes drive its view, and a Play's log replayed
  * through `update` (`Story.fromLog`) checks that `update` reads nothing but the Model, the props, the message and the
  * board as read. v1's view read the board's facts from a `ChangedBoard` message its own stream made; this one reads
- * them from the board's `UiAtom` (spec 04 §3.3), so each change is a `shared` step, and the words are the board's.
+ * them from the board's `UiAtom` (spec 04 §3.3), so each change is a `shared` step. The words are the board's since M2:
+ * it says them (`../board/voice.test.ts`), and the view says each announcement it hears (`Heard`, a `shared` step too).
  */
 import { assert, describe, it } from "@effect/vitest"
+import type * as A11y from "effect-diagram/A11y"
 import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Camera from "effect-diagram/Camera"
@@ -28,6 +30,7 @@ import { Locator, Story, TestHost } from "effect/ui/testing"
 import { BoardView as View } from "../../../board/src/ui/board/component.ts"
 import { placedOf } from "../../../board/src/ui/board/definition.ts"
 import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+import { Heard } from "../../../board/src/ui/board/heard.ts"
 import { BoardViewMessage as Msg } from "../../../board/src/ui/board/messages.ts"
 import { Build, BuildMessage } from "../../../board/src/ui/board/plugins/build.ts"
 import { Seen, type Seen as Read } from "../../../board/src/ui/board/seen.ts"
@@ -81,6 +84,9 @@ const holding = (seen: Read, part: string, choice?: string): Read => {
   return at(seen, { selection: [], interaction: { _tag: "Dragging", part, preview } })
 }
 
+/** An announcement the board made, as its view hears it. */
+const heard = (message: string, key: string, at = 0): A11y.Announcement => ({ message, level: "polite", key, at })
+
 const app = HtmlLocator.role("application")
 const status = HtmlLocator.role("status")
 const plane = Locator.and(Locator.tag("g"), Locator.attr("class", "ed-plane"))
@@ -112,79 +118,46 @@ describe("BoardView's update, in Stories", () => {
     })))
 
   // v1's view zoomed itself, from 1 to 8 times; the board's camera does now (its bounds are the camera's, tested with
-  // it), and the view says each new percentage it reads.
-  it.effect("says each new zoom of the board's camera in percent, and nothing for a zoom it already said", () =>
+  // it), and the board says each new percentage (`./BoardView.test.ts`). The view says what it hears, and nothing of a
+  // change it reads.
+  it.effect("says each announcement it hears, and nothing of a change of the board it reads", () =>
     run(Effect.gen(function*() {
       const { adapter, seen } = yield* kanbanBoard()
       const s = yield* Story.make(View, { adapter, plugins: [] })
-      const zoomed = (zoom: number) => at(seen, { camera: Camera.make({ x: 1, y: 2, zoom }) })
-      s.shared(Seen, seen).shared(Seen, zoomed(1.25))
-      assert.deepStrictEqual([s.model.zoom, s.model.said], [125, "Zoomed to 125%."])
-      s.shared(Seen, zoomed(8))
-      assert.deepStrictEqual([s.model.zoom, s.model.said], [800, "Zoomed to 800%."])
-      // A move of the camera at the same zoom is no new zoom: the words go on to what the board says.
-      s.shared(Seen, at(zoomed(8), { selection: ["cards/docs"] }))
+      s.shared(Seen, seen).shared(Heard, undefined)
+      s.shared(Seen, at(seen, { camera: Camera.make({ x: 1, y: 2, zoom: 1.25 }) }))
+      assert.strictEqual(s.model.said, "")
+      s.shared(Heard, heard("Zoomed to 125%.", "zoom"))
+      assert.strictEqual(s.model.said, "Zoomed to 125%.")
+      s.shared(Seen, at(seen, { selection: ["cards/docs"] }))
+      assert.strictEqual(s.model.said, "Zoomed to 125%.")
+      s.shared(Heard, heard("Write the docs selected. Space picks it up.", "selection"))
       assert.strictEqual(s.model.said, "Write the docs selected. Space picks it up.")
-      s.shared(Seen, zoomed(1))
-      assert.deepStrictEqual([s.model.zoom, s.model.said], [100, "Zoomed to 100%."])
     })))
 
-  // The words say what the board did with the drop, read off its state as the drag ends: a drop that landed leaves it a
-  // version on from the one the part was held at, dropped; one that landed nothing leaves it there, put back. What the
-  // last preview showed is no guide: the page may refuse it, and a browser follows each release with the cancel its
-  // press's capture ends with (`lostpointercapture`), both before the board's change comes back (`drop.test.ts`).
-  it.effect("says what a drop did: dropped where the board landed it, put back where it landed nothing", () =>
+  // The view read a drop's end off its state till M2: a drag that ended a version on had landed, it read, so a drop
+  // the page refused after another edit landed meanwhile was said dropped. The board says it now, from what it landed
+  // (`../board/voice.test.ts`).
+  it.effect("says a drop's end as the board says it, whatever version the state it reads stands at", () =>
     run(Effect.gen(function*() {
-      const { adapter, seen, SendKey, SendPointer } = yield* kanbanBoard()
+      const { adapter, seen } = yield* kanbanBoard()
       const s = yield* Story.make(View, { adapter, plugins: [] })
-      const selected = at(seen, { selection: ["cards/docs"] })
-      /** The board once a drop of the card landed on `from`: a version on, the card selected. */
-      const landed = (from: Read) => at(from, { selection: ["cards/docs"], version: from.state.version + 1 })
-      s.shared(Seen, seen).shared(Seen, selected)
-      assert.strictEqual(s.model.said, "Write the docs selected. Space picks it up.")
-      s.shared(Seen, holding(seen, "cards/docs"))
-      assert.strictEqual(
-        s.model.said,
-        "Holding Write the docs. Arrow keys choose a place, Space drops, Escape cancels."
-      )
-      s.shared(Seen, holding(seen, "cards/docs", "Into Done."))
+      s.shared(Seen, holding(seen, "cards/docs", "Into Done.")).shared(Heard, undefined)
+      s.shared(Heard, heard("Into Done.", "drag"))
+      s.shared(Seen, at(seen, { selection: ["cards/docs"], version: 1 }))
       assert.strictEqual(s.model.said, "Into Done.")
-      const one = landed(seen)
-      s.shared(Seen, one)
-      assert.strictEqual(s.model.said, "Write the docs dropped.")
-      // The words stand while that part stays selected.
-      s.shared(Seen, at(one, { width: 641 }))
-      assert.strictEqual(s.model.said, "Write the docs dropped.")
-      // A drop the page refused ends the drag at the version it was held at: put back, though the preview showed a move.
-      s.shared(Seen, holding(one, "cards/docs", "Into Todo.")).shared(Seen, one)
-      assert.strictEqual(s.model.said, "Write the docs put back.")
-      // Let go as a browser lets go: the release, then the cancel its capture ends with, before the board's change
-      // comes back. The drop landed: dropped.
-      s.shared(Seen, holding(one, "cards/docs", "Into Done."))
-      s.send(Msg.ReleasedPointer({ x: 332, y: 116, pointer: 1 }))
-      s.expectExact(SendPointer.make({ phase: "Up", x: 332, y: 116, pointer: 1, seq: 1 }))
-      s.resolve(SendPointer, Component.noop).send(Msg.CancelledPointer({ x: 332, y: 116, pointer: 1 }))
-      s.expectExact(SendPointer.make({ phase: "Cancel", x: 332, y: 116, pointer: 1, seq: 2 }))
-      s.resolve(SendPointer, Component.noop).shared(Seen, landed(one))
-      assert.strictEqual(s.model.said, "Write the docs dropped.")
-      // Escape: the board puts the part back, landing nothing.
-      const two = landed(one)
-      s.shared(Seen, holding(two, "cards/docs")).shared(Seen, holding(two, "cards/docs", "Into Done."))
-      s.send(Msg.PressedKey({ key: "Escape", shift: false }))
-      s.expectExact(SendKey.make({ key: "Escape", shift: false })).resolve(SendKey, Component.noop)
-      s.shared(Seen, two)
+      s.shared(Heard, heard("Write the docs put back.", "drag", 250))
       assert.strictEqual(s.model.said, "Write the docs put back.")
     })))
 
-  it.effect("keeps the words other messages wrote while the same part stays selected", () =>
+  it.effect("keeps the words other messages wrote till the board says more", () =>
     run(Effect.gen(function*() {
       const { adapter, seen } = yield* kanbanBoard()
       const s = yield* Story.make(View, { adapter, plugins: [] })
-      const selected = at(seen, { selection: ["cards/docs"] })
-      s.shared(Seen, seen).shared(Seen, selected).send(Msg.FocusedBoard())
-      s.shared(Seen, at(selected, { width: 641 }))
+      s.shared(Seen, seen).shared(Heard, undefined).send(Msg.FocusedBoard())
+      s.shared(Seen, at(seen, { selection: ["cards/docs"], width: 641 }))
       assert.strictEqual(s.model.said, "Arrow keys choose a part. Space picks it up.")
-      s.shared(Seen, at(seen, { selection: ["cards/#1"] }))
+      s.shared(Heard, heard("Parse the grammar selected. Space picks it up.", "selection"))
       assert.strictEqual(s.model.said, "Parse the grammar selected. Space picks it up.")
     })))
 
@@ -241,7 +214,8 @@ describe("BoardView's view, in Scenes", () => {
     run(Effect.gen(function*() {
       const { adapter, seen, SendKey } = yield* kanbanBoard()
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(gestures).keydown(app, "ArrowRight").expectDefaultPrevented()
+      s.shared(Seen, seen).shared(Heard, undefined).expectMount(gestures).keydown(app, "ArrowRight")
+      s.expectDefaultPrevented()
       s.expectExact(SendKey.make({ key: "ArrowRight", shift: false })).resolve(SendKey, Component.noop)
       s.keydown(app, " ", { shift: true }).expectExact(SendKey.make({ key: "Space", shift: true }))
       s.resolve(SendKey, Component.noop).keydown(app, "+").expectExact(SendKey.make({ key: "+", shift: false }))
@@ -256,7 +230,8 @@ describe("BoardView's view, in Scenes", () => {
       const { adapter, seen, SendPointer } = yield* kanbanBoard()
       const { width: w, height: h } = seen.state.scene
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(gestures).expect(plane).toHaveAttribute("transform", false)
+      s.shared(Seen, seen).shared(Heard, undefined).expectMount(gestures)
+      s.expect(plane).toHaveAttribute("transform", false)
       // Twice the size about the scene's middle: a scene point p shows at 2p - middle.
       s.shared(Seen, at(seen, { camera: Camera.make({ x: w / 2, y: h / 2, zoom: 2 }) }))
       s.expect(plane).toHaveAttribute("transform", `matrix(2 0 0 2 ${-w / 2} ${-h / 2})`)
@@ -277,7 +252,7 @@ describe("BoardView's view, in Scenes", () => {
         camera: { wheelBehavior: "pan" }
       })
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(TrackGestures({ wheelBehavior: "pan" }))
+      s.shared(Seen, seen).shared(Heard, undefined).expectMount(TrackGestures({ wheelBehavior: "pan" }))
       s.mounted(TrackGestures, Gesture.Measured({ width: 500, sizes: {} }))
       s.expectExact(ResizeBoard.make({ width: 500, sizes: {} })).resolve(ResizeBoard, Component.noop)
       s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false }))
@@ -292,18 +267,19 @@ describe("BoardView's view, in Scenes", () => {
       )
       s.mounted(TrackGestures, Gesture.Pinch({ x: 3, y: 4, scale: 2 }))
       s.expectExact(SendPinch.make({ x: 3, y: 4, scale: 2 })).resolve(SendPinch, Component.noop)
-      s.shared(Seen, at(seen, { camera: Camera.make({ zoom: 2 }) })).expect(status).toHaveText("Zoomed to 200%.")
+      s.shared(Heard, heard("Zoomed to 200%.", "zoom")).expect(status).toHaveText("Zoomed to 200%.")
     })))
 
   it.effect("says how the keys walk the board when Tab brings focus to it, only where a part moves", () =>
     run(Effect.gen(function*() {
       const { adapter, seen } = yield* kanbanBoard()
       const s = yield* HtmlScene.make(View, { adapter, plugins: [] })
-      s.shared(Seen, seen).expectMount(gestures).focus(app)
+      s.shared(Seen, seen).shared(Heard, undefined).expectMount(gestures).focus(app)
       s.expect(status).toHaveText("Arrow keys choose a part. Space picks it up.")
       const still = yield* kanbanBoard({ target: Draw.dragTarget(Kanban, { drag: (g) => g.stay }) })
       const t = yield* HtmlScene.make(View, { adapter: still.adapter, plugins: [] })
-      t.shared(Seen, still.seen).expectMount(gestures).focus(app).expectIgnored().expect(status).toHaveText("")
+      t.shared(Seen, still.seen).shared(Heard, undefined).expectMount(gestures).focus(app).expectIgnored()
+      t.expect(status).toHaveText("")
     })))
 })
 

@@ -2,11 +2,12 @@
  * The live board's input, one at a time: a press holds a part, a move past the slop starts its drag (`Drag.start` on
  * the board's target, the session in the scope `Live.drag` holds), each move goes to the session and each preview it
  * makes to the state's `interaction`; a release drops it, landing the choice's patch as one change, and a cancel or
- * Escape lands nothing. With nothing held, the keys walk the parts that move and Space or Enter picks one up (with
- * Shift, a line by its end `from`, and Shift again, that end held, by its end `to`); held, the arrows move it
- * (`Session.towards`). A change that lands under a drag in hand rebases it, in turn with the inputs. A wheel, a pinch
- * and the keys `+ = - 0` move the board's camera as they move the stage's (`../stage/camera.ts`). A drag says aloud
- * how the part is held, each new place its previews show, and how it ended (`live.ts`'s `say`, `words.ts`).
+ * Escape lands nothing; a press so ended before its drag begins leaves the selection as it was (`pressEnded`). With
+ * nothing held, the keys walk the parts that move and Space or Enter picks one up (with Shift, a line by its end
+ * `from`, and Shift again, that end held, by its end `to`); held, the arrows move it (`Session.towards`). A change that
+ * lands under a drag in hand rebases it, in turn with the inputs. A wheel, a pinch and the keys `+ = - 0` move the
+ * board's camera as they move the stage's (`../stage/camera.ts`). A drag says aloud how the part is held, each new
+ * place its previews show, and how it ended (`live.ts`'s `say`, `words.ts`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
@@ -38,6 +39,7 @@ import {
   movable,
   pressed,
   say,
+  saySelection,
   set,
   tell
 } from "./live.ts"
@@ -115,12 +117,14 @@ const shown = <M, E>(live: Live<M, E>, h: Held<M>, d: Dragging<M>) => (preview: 
 
 /**
  * Starts the held part's drag on the scene on screen: its session in a new scope that `Live.drag` holds (closing any
- * before it), the renders drawn in the board's look, its first preview shown, and its previews shown as they come.
+ * before it), the renders drawn in the board's look, its first preview shown, and its previews shown as they come. A
+ * press that begins its drag lands there, its selection unsaid: the drag says its own words (`Live.press`).
  */
 const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
   ScopedRef.set(
     live.drag,
     Effect.gen(function*() {
+      live.press = undefined
       const session = yield* Drag.start(counted(live, live.target), {
         state: s.model,
         scene: s.scene,
@@ -183,16 +187,37 @@ const decided = <M, E>(live: Live<M, E>, h: Held<M>, d: Dragging<M>, how: "drop"
   })
 
 /**
+ * A pointer's press that began no drag, ended. One that lands (its release, or Space or Enter) says the selection it
+ * made, from the one before it, `unpin` first letting go the part it pressed, pinned before. One that goes (its cancel,
+ * or Escape) puts the selection back as it was before it, unsaid: so a pinch's first finger, whose press the second's
+ * cancels, and a touch the page takes for a scroll leave it alone (PINCH_SELECTS). Nothing where the press no longer
+ * holds the selection (`Live.press`).
+ */
+const pressEnded = <M, E>(live: Live<M, E>, pointer: number, how: "lands" | "goes", unpin = false) =>
+  Effect.gen(function*() {
+    const press = live.press
+    if (press === undefined || press.pointer !== pointer) return
+    live.press = undefined
+    if (how === "goes") return yield* set(live, { selection: press.before }, true)
+    if (unpin) yield* set(live, { selection: [] }, true)
+    yield* saySelection(live, press.before)
+  })
+
+/**
  * Ends the drag (`decided`), the state showing it till its end is settled (`Live.ending`), whatever lands meanwhile: a
  * drop that lands shows it ended in its own commit (`dropping`); one that lands nothing, refused or on nothing, or a
  * cancel, as it ends. Its end is said from what the board landed: dropped, else put back; a switch of ends (`switched`)
  * is a cancel the next pick-up speaks for. A cancel, or a drop on nothing or refused, plays back to the board's state.
+ * A pointer's press not yet dragging lands or goes (`pressEnded`).
  */
 const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel" | "switch") =>
   Effect.gen(function*() {
     live.held = undefined
     const d = h.phase
-    if (d._tag !== "Dragging") return
+    if (d._tag !== "Dragging") {
+      if (h.source._tag === "Pointer") yield* pressEnded(live, h.source.id, how === "cancel" ? "goes" : "lands")
+      return
+    }
     live.ending = true
     const over = Effect.suspend(() => {
       live.ending = false
@@ -357,15 +382,20 @@ const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
     )
 }
 
+/**
+ * A press: the part under it held where it moves, and the selection it makes shown at once, said once the press lands
+ * (`pressEnded`, `Live.press`).
+ */
 const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) => {
   const camera = live.dragCamera(s.camera, s.scene)
   const at = sceneAt(camera, input.sample.at)
   const part = pressedAt(s.scene, at)
   const found = part === undefined ? undefined : pressed(live, s, part, at)
   const was = part !== undefined && s.selection.length === 1 && s.selection[0] === part
+  live.press = { pointer: input.pointer, before: s.selection }
   if (part === undefined || found === undefined) {
     // A part that does not move is pinned by a press where the page allows it, and let go by the next.
-    return set(live, { selection: live.options.pin === true && part !== undefined && !was ? [part] : [] })
+    return set(live, { selection: live.options.pin === true && part !== undefined && !was ? [part] : [] }, true)
   }
   live.cost.reached = found.reached
   live.held = {
@@ -381,7 +411,7 @@ const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) => {
     was,
     phase: { _tag: "Pressed" }
   }
-  return set(live, { selection: [part] })
+  return set(live, { selection: [part] }, true)
 }
 
 const ownsPointer = <M>(h: Held<M> | undefined, pointer: number): h is Held<M> =>
@@ -449,13 +479,13 @@ export const handle = <M, E>(live: Live<M, E>, input: Message) =>
       case "Move":
         return yield* pointerMove(live, s, input)
       case "Up":
-        if (!ownsPointer(h, input.pointer)) return
+        if (!ownsPointer(h, input.pointer)) return yield* pressEnded(live, input.pointer, "lands")
         if (h.phase._tag === "Dragging") return yield* end(live, h, "drop")
         live.held = undefined
-        if (live.options.pin === true && h.was) yield* set(live, { selection: [] })
-        return
+        return yield* pressEnded(live, input.pointer, "lands", live.options.pin === true && h.was)
       case "Cancel":
         if (ownsPointer(h, input.pointer)) return yield* end(live, h, "cancel")
+        yield* pressEnded(live, input.pointer, "goes")
         if (h === undefined) yield* hover(live, s)
         return
       case "Rebase":

@@ -125,7 +125,8 @@ export declare const isStage: (u: unknown) => u is Stage<unknown, unknown>
 
 /**
  * A stage for `options.state`. Its error is the target's (the first render), its `R` the target's and a scope (T6:
- * tracked exactly, nothing erased); the solver and the motion preferences are read optionally (PAT-03).
+ * tracked exactly, nothing erased); the solver, the motion preferences and the page's `A11y.Announcer` (M2: what the
+ * stage says aloud) are read optionally (PAT-03).
  */
 export declare const make: <S, A = S, R = never, E = never>(
   options: Options<S, A, R, E>

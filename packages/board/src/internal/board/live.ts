@@ -216,6 +216,17 @@ export interface Held<M> {
   phase: DragPhase<M>
 }
 
+/**
+ * A pointer's press as the selection goes (`input.ts`): the selection it makes is shown at once and said once the press
+ * lands (its release; a drag it begins says its own words), and where it ends before its drag begins (its cancel, or
+ * Escape) the selection goes back to `before`, unsaid (PINCH_SELECTS).
+ */
+export interface Press {
+  readonly pointer: number
+  /** The selection before the press. */
+  readonly before: ReadonlyArray<string>
+}
+
 /** What the board's mailbox reads in order: an input, or a drag in hand to rebase onto the document now. */
 export type Message = Input | { readonly _tag: "Rebase" }
 
@@ -286,6 +297,11 @@ export interface Live<M, E> {
   readonly reduced: () => boolean
   onScreen: Scene.Scene
   held?: Held<M> | undefined
+  /**
+   * The pointer's press whose selection is shown and not yet said (`Press`), till it lands or goes; none once anything
+   * else sets the selection (`publish`), which is then no longer the press's to say or put back.
+   */
+  press?: Press | undefined
   /**
    * Whether the drag let go is ending (`input.ts`'s `end`: its drop through `accept` and landing, or its cancel), its
    * end not yet settled. While it is, the state shows the drag, whatever lands meanwhile (another change, while the
@@ -531,11 +547,13 @@ const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
 /**
  * Publishes the state from the committed document and its drawing, with `next`'s changes to the view's own: the only
  * way the state is written, so it never holds a model the document does not. A drag in hand made against an older
- * version is sent to be rebased, and a change of the selection is said (`told`). Says whether the part under the mouse
- * went with the scene.
+ * version is sent to be rebased, and a change of the selection is said (`told`), but a press's own (`quiet`), which
+ * is said once the press lands (`saySelection`). A selection set otherwise ends the press's hold on it (`Live.press`).
+ * Says whether the part under the mouse went with the scene.
  */
-export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>): Effect.Effect<boolean> =>
+export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>, quiet = false): Effect.Effect<boolean> =>
   Effect.gen(function*() {
+    if (next?.selection !== undefined && !quiet) live.press = undefined
     due(live)
     yield* framing(live)
     const [before, asked, now] = yield* SubscriptionRef.modify(live.ref, (s) => {
@@ -543,12 +561,17 @@ export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>): Eff
       const now = project(live, asked)
       return [[s, asked, now] as const, now] as const
     })
-    yield* told(live, before, now)
+    if (!quiet) yield* told(live, before, now)
     return asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover"
   })
 
-/** Publishes the state with `next`'s changes to the view's own (selection, interaction). */
-export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>) => Effect.asVoid(publish(live, next))
+/** Publishes the state with `next`'s changes to the view's own (selection, interaction); a press's own `quiet`. */
+export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>, quiet = false) =>
+  Effect.asVoid(publish(live, next, quiet))
+
+/** Says a press's change of the selection as the press lands (`input.ts`): from `before`, the selection before it. */
+export const saySelection = <M, E>(live: Live<M, E>, before: ReadonlyArray<string>): Effect.Effect<void> =>
+  Effect.flatMap(SubscriptionRef.get(live.ref), (now) => told(live, { ...now, selection: before }, now))
 
 export const emit = <M, E>(live: Live<M, E>, scene: Scene.Scene) =>
   Effect.suspend(() => (live.onScreen = scene, live.log?.frames.push(scene), PubSub.publish(live.frames, scene)))

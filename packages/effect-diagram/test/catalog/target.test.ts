@@ -127,12 +127,14 @@ layer(Testing.TestTextMetrics.layer())("Diagram.dragTarget", (it) => {
       expect(chained(target)).toEqual(ANSWER)
       // Broken: the later choice alone, which names a line the start does not have.
       expect(chained({ ...target, chain: (_, after) => after })).not.toEqual(ANSWER)
-      // The line keyed by its ends is held under its new key once an end moves; any other part keeps its key.
+      // The line keyed by its ends is held under its new key once an end moves; any other part keeps its key. A second
+      // line from a to c, told apart by its words, is keyed `a->c#2`.
+      const twice: Model = { ...model, edges: [...model.edges, { from: "a", to: "c", label: "again" }] }
       const held = (on: Diagram.DragTarget<Model>) => [
-        on.heldAfter?.("edges/a->c", first, { _tag: "End", end: "from" }),
-        on.heldAfter?.("edges/a->c", connect("a->c", "to", "b"), { _tag: "End", end: "to" }),
-        on.heldAfter?.("edges/a->c#2", first, { _tag: "End", end: "from" }),
-        on.heldAfter?.("nodes/a", first, { _tag: "Body", u: 0.5, v: 0.5 })
+        on.heldAfter?.("edges/a->c", first, { _tag: "End", end: "from" }, model),
+        on.heldAfter?.("edges/a->c", connect("a->c", "to", "b"), { _tag: "End", end: "to" }, model),
+        on.heldAfter?.("edges/a->c#2", connect("a->c#2", "from", "b"), { _tag: "End", end: "from" }, twice),
+        on.heldAfter?.("nodes/a", first, { _tag: "Body", u: 0.5, v: 0.5 }, model)
       ]
       const HELD = ["edges/b->c", "edges/a->b", "edges/b->c", "nodes/a"]
       expect(held(target)).toEqual(HELD)

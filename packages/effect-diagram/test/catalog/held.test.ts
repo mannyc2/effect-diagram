@@ -54,7 +54,7 @@ const moves = (target: Diagram.DragTarget<Model>, model: Model, part: string) =>
     return yield* Effect.forEach(order === undefined ? [] : Drag.reach(order), (choice) =>
       Effect.gen(function*() {
         const next = Option.getOrThrow(target.apply(model, choice))
-        const key = target.heldAfter?.(part, choice, BODY) ?? part
+        const key = target.heldAfter?.(part, choice, BODY, model) ?? part
         const drawn = yield* target.render(next, scene)
         return [choice.label, Array.map(next.cards, (c) => c.name), key, nameUnder(drawn, key)]
       }), { concurrency: 1 })
@@ -118,7 +118,8 @@ const real = Diagram.dragTarget(Kanban)
 /** Broken: a target whose held card keeps its key across an order move, as one keyed by its id does. */
 const keyKept: Diagram.DragTarget<Model> = {
   ...real,
-  heldAfter: (part, choice, grab) => (choice.gesture === "order" ? part : real.heldAfter?.(part, choice, grab) ?? part)
+  heldAfter: (part, choice, grab, state) =>
+    choice.gesture === "order" ? part : real.heldAfter?.(part, choice, grab, state) ?? part
 }
 
 describe("DragTarget.heldAfter: a card known by its place takes its new place's key once an order move draws", () => {

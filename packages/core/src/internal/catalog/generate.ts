@@ -13,7 +13,7 @@ import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as String from "effect/String"
+import type { Form } from "../run/diagramTypes.ts"
 import type { Choice, Generated, Join } from "./catalogTypes.ts"
 import { contextOf, fixed } from "./context.ts"
 import { endSpecs, intoSpecs, orderSpecs } from "./gestures.ts"
@@ -38,18 +38,46 @@ const gaps = (): Drag.Gaps => {
 }
 
 /**
+ * The engines a move's drawing may be laid out by. The fit draws the first of the type's forms that fits the room
+ * (`Fit.run`), and which form a model fits is known only once it is laid out, so a move from the scene may come out in
+ * any of them: each lays out with the engine the author names, else its own, else the type's first (what `Layout.pick`
+ * falls back on). The author's settings are the model's with `layer` over them, the settings a host lays every state
+ * out with (`DrawOptions.layout`: later settings win). Where the author draws the model as written, the author's
+ * settings alone are drawn. The scene's own engine is among them.
+ */
+export const drawnBy = <M>(
+  forms: ReadonlyArray<Form<M>>,
+  engines: ReadonlyArray<Layout.Engine>,
+  model: M,
+  scene: Scene.Scene,
+  layer?: Layout.Settings
+): ReadonlyArray<string> => {
+  const layout = Predicate.isObject(model) ? model["layout"] : undefined
+  const authored = Predicate.isObject(layout) ? layout : {}
+  const named = layer?.engine ?? (Predicate.isString(authored["engine"]) ? authored["engine"] : undefined)
+  const asked = layer?.forms ?? authored["forms"]
+  const asWritten = Array.isArray(asked) && Array.contains(asked, "as-written")
+  const own = Array.map(asWritten ? [] : forms, (f) => f.settings?.(model, scene.fit.given ?? 0).engine)
+  const fallback = engines[0]?.name ?? "layered"
+  return Array.dedupe([scene.engine, ...Array.map(own.length === 0 ? [undefined] : own, (e) => named ?? e ?? fallback)])
+}
+
+/**
  * The catalog's drags for a press on `part`, grabbed at `grab`: one spec per gesture it has, `all` the default. `stay`
  * is guessed where the press grabbed the part on the scene pressed, its exact target, so the start's own state is known
- * from the press: a board's first move, matched before any render lands, finds it as it finds every other state.
+ * from the press: a board's first move, matched before any render lands, finds it as it finds every other state. A
+ * line's end is judged by every form the fit may draw a move in (`forms`, `drawnBy`), under the host's `layer`.
  */
 export const generate = <M>(
   catalog: Part.Catalog,
   engines: ReadonlyArray<Layout.Engine>,
+  forms: ReadonlyArray<Form<M>>,
   join: Join<M> | undefined,
   model: M,
   scene: Scene.Scene,
   part: Part.Ref,
-  grab: Drag.Grab
+  grab: Drag.Grab,
+  layer?: Layout.Settings
 ): Generated<M> => {
   const stay = fixed<M>(STAY, Drag.grabPoint(scene, Part.key(part), grab))
   const cx = contextOf(catalog, model, scene, part, grab)
@@ -68,7 +96,7 @@ export const generate = <M>(
   const { free, places } = moveSpecs<M>(cx, engines)
   const into = intoSpecs<M>(cx)
   const order = orderSpecs<M>(cx)
-  const end = endSpecs<M>(cx, engines)
+  const end = endSpecs<M>(cx, engines, drawnBy(forms, engines, model, scene, layer))
   const value = valueOf<M>(cx)
   const some = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from
@@ -82,35 +110,42 @@ export const generate = <M>(
   return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
 }
 
-/** Whether a collection's parts have ends a drag can move (a line's `from` and `to`). */
-export const hasEnds = (catalog: Part.Catalog, collection: string): boolean =>
-  Array.some(catalog.refs, (r) => r.from === collection && r.end !== undefined)
-
-const ARROW = "->"
-
 /** A part known by its place: a list's element with no id and no ends, keyed by its index (`#3`). */
 const PLACED = /^#(0|[1-9]\d*)$/
+
+/**
+ * Whether a part has ends a drag can move (a line's `from` and `to`): its collection's parts may, and it is not known
+ * by its place. A part keyed by its place has no id and not both ends (`Part.keysOf`): in a collection that holds
+ * lines and other steps, as a sequence's does, an else or a note is a step, pressed by its body.
+ */
+export const hasEnds = (catalog: Part.Catalog, part: Part.Ref): boolean =>
+  Array.some(catalog.refs, (r) => r.from === part.collection && r.end !== undefined) && !PLACED.test(part.id)
+
+/**
+ * Whether the part has ends in `model`, what a press on it is read by: its collection's parts may (`hasEnds`), and its
+ * element holds its collection's end fields. A key says nothing of ends where a collection holds lines and other parts
+ * with ids alike: in a sequence's steps a message with an id is a line, an else or a note with one is not.
+ */
+export const endsIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): boolean => {
+  const keyings = Part.keyings(catalog)
+  const ends = Option.getOrUndefined(Array.findFirst(keyings, (k) => k.key === part.collection))?.ends ?? []
+  const element = Part.elementsOf(model, part.collection)[Part.indexOf(keyings, model, part.collection, part.id)]
+  return hasEnds(catalog, part) && ends.length > 0 && Predicate.isObject(element) &&
+    Array.every(ends, (field) => element[field] !== undefined)
+}
 
 /** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
 const INDEX = /^#*(0|[1-9]\d*)$/
 
 /**
- * Where a patch leaves the element at `index` of `collection`: each operation on the list's elements moves it as it
- * moves the list (one removed or added before it), and one that takes it out puts it back at the index of the next
- * element added. Unknown where an operation names an element by id or by `-`, or writes the whole list, or replaces
- * the element itself, or where it is taken out and not put back.
+ * The index an element token names in a list, as a patch resolves it against the list each operation finds: a part's
+ * key wins, then `-`, the end (where an add appends), then an index token.
  */
-const placeAfter = (collection: string, index: number, patch: Patch.Patch): Option.Option<number> => {
-  let at: number | undefined = index
-  for (const op of patch) {
-    const tokens = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
-    if (tokens[0] !== collection || tokens.length > 2) continue
-    const i = Option.flatMap(Option.fromUndefinedOr(tokens[1]), (t) => Option.fromNullishOr(INDEX.exec(t)?.[1]))
-    const j = Option.map(i, (s) => globalThis.Number(s))
-    if (Option.isNone(j) || (op.op === "replace" && j.value === at)) return Option.none()
-    at = shifted(at, op.op, j.value)
-  }
-  return Option.fromUndefinedOr(at)
+const indexIn = (elements: ReadonlyArray<unknown>, keying: Part.Keying, token: string): Option.Option<number> => {
+  const i = Part.keysOf(elements, keying).indexOf(token)
+  if (i >= 0) return Option.some(i)
+  if (token === "-") return Option.some(elements.length)
+  return Option.map(Option.fromNullishOr(INDEX.exec(token)?.[1]), (n) => globalThis.Number(n))
 }
 
 /**
@@ -124,46 +159,77 @@ const shifted = (at: number | undefined, op: Patch.Operation["op"], j: number): 
   return j === at ? undefined : at - 1
 }
 
-/**
- * The held part's key once `choice` is drawn. A part known by its place takes the key of the place the choice leaves
- * it in (an order move puts `cards/#1` first: `cards/#0`). A line keyed by its ends (`edges/a->b`, a repeat's `#2`
- * dropped) follows the end it moved to the part it names now. Any other part, and a line with an id of its own, keeps
- * its key.
- */
-export const heldAfter = (part: string, choice: Choice, grab: Drag.Grab): string =>
-  choice.gesture === "end" ? endAfter(part, choice, grab) : placedAfter(part, choice)
+/** The held part's list as a patch goes through it: its elements, and the held one's place (undefined while out). */
+interface Walk {
+  readonly elements: ReadonlyArray<unknown>
+  readonly at: number | undefined
+}
 
-/** A part known by its place, at the place the choice's patch leaves it; any other part as it was. */
-const placedAfter = (part: string, choice: Choice): string =>
-  Option.getOrElse(
-    Option.flatMap(Part.fromKey(part), (ref) =>
-      Option.flatMap(
-        Option.fromNullishOr(PLACED.exec(ref.id)?.[1]),
-        (index) =>
+/**
+ * One operation on the held part's list: an element added or removed moves the list, and the held element with it
+ * (`shifted`); one replaced keeps its place; a field written changes its element, and so may change its key (its id,
+ * an end); anything deeper changes no key, nor does an operation on another list. None where the operation writes the
+ * whole list, or the whole model, or names no element of the list.
+ */
+const step = (keying: Part.Keying, collection: string) => (walk: Walk, op: Patch.Operation): Option.Option<Walk> => {
+  const [head, token, field, ...deeper] = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
+  if (head === undefined) return Option.none()
+  if (head !== collection || deeper.length > 0) return Option.some(walk)
+  const { elements, at } = walk
+  const j = token === undefined ? Option.none() : indexIn(elements, keying, token)
+  if (field !== undefined) {
+    return Option.flatMap(
+      j,
+      (j) =>
+        Option.flatMap(Option.filter(Array.get(elements, j), Predicate.isObject), (element) =>
           Option.map(
-            placeAfter(ref.collection, globalThis.Number(index), choice.patch),
-            (at) => Part.key({ collection: ref.collection, id: `#${at}` })
-          )
-      )),
+            Array.replace(elements, j, { ...element, [field]: op.op === "remove" ? undefined : op.value }),
+            (written) => ({ elements: written, at })
+          ))
+    )
+  }
+  return Option.flatMap(j, (j): Option.Option<Walk> => {
+    switch (op.op) {
+      case "add":
+        return Option.map(Array.insertAt(elements, j, op.value), (added) => ({
+          elements: added,
+          at: shifted(at, "add", j)
+        }))
+      case "remove":
+        return j < elements.length
+          ? Option.some({ elements: Array.remove(elements, j), at: shifted(at, "remove", j) })
+          : Option.none()
+      case "replace":
+        return Option.map(Array.replace(elements, j, op.value), (replaced) => ({ elements: replaced, at }))
+    }
+  })
+}
+
+/**
+ * The held part's key once `choice` is drawn from `state`, the model it applies to: the key the drawing gives the
+ * held element (`Part.keysOf`) once the choice's whole patch lands, each operation in turn as the patch applies it,
+ * so two moves chained as one (a switch's, from the start) and an operation on another part first are read as they
+ * land. A part known by its place takes the key of its new place (an order move puts `cards/#1` first: `cards/#0`); a
+ * line keyed by its ends takes `from->to` once an end moves, or `from->to#n` where it is the nth line to join those
+ * ends with no id of its own, a repeat counted among the lines before it (as an order move past another such line
+ * swaps their `#n`); a part with an id keeps it. Where the patch writes the part's whole list, or takes the part out
+ * and puts nothing back, or names an element its list does not hold, it keeps its key.
+ */
+export const heldAfter = (catalog: Part.Catalog, part: string, choice: Choice, state: unknown): string =>
+  Option.getOrElse(
+    Option.gen(function*() {
+      const ref = yield* Part.fromKey(part)
+      const keying = yield* Array.findFirst(Part.keyings(catalog), (k) => k.key === ref.collection)
+      const elements = Part.elementsOf(state, ref.collection)
+      const start = yield* Array.findFirstIndex(Part.keysOf(elements, keying), (k) => k === ref.id)
+      const walk = yield* Array.reduce(
+        choice.patch,
+        Option.some<Walk>({ elements, at: start }),
+        (w, op) => Option.flatMap(w, (w) => step(keying, ref.collection)(w, op))
+      )
+      const at = yield* Option.fromUndefinedOr(walk.at)
+      const id = yield* Array.get(Part.keysOf(walk.elements, keying), at)
+      return Part.key({ collection: ref.collection, id })
+    }),
     () => part
   )
-
-/** A line keyed by its ends, under the key that names its new ends once an end moved. */
-const endAfter = (part: string, choice: Choice, grab: Drag.Grab): string => {
-  const op = choice.patch[0]
-  if (op === undefined || op.op === "remove") return part
-  const moved = op.value
-  if (!Predicate.isString(moved) && !Predicate.isNumber(moved)) return part
-  const isFrom = grab._tag === "End"
-    ? grab.end === "from"
-    : String.endsWith(op.path, "/from") || String.endsWith(op.path, "/source")
-  const after = Option.flatMap(String.indexOf(part, "/"), (slash) => {
-    const prefix = String.slice(part, 0, slash + 1)
-    const id = String.replace(String.slice(part, slash + 1), /#\d+$/, "")
-    return Option.map(String.indexOf(id, ARROW), (arrow) =>
-      isFrom
-        ? `${prefix}${moved}${ARROW}${String.slice(id, arrow + ARROW.length)}`
-        : `${prefix}${String.slice(id, 0, arrow)}${ARROW}${moved}`)
-  })
-  return Option.getOrElse(after, () => part)
-}

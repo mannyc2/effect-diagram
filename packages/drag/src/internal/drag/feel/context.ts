@@ -96,7 +96,7 @@ export const press = <S, A, R, E>(
       if (Option.isNone(next)) continue
       const scene = yield* drawn(base.target, next.value, base.scene)
       if (Option.isNone(scene)) continue
-      const held = heldKey(base.target, part, grab, Option.some(action))
+      const held = heldKey(base.target, part, grab, Option.some(action), base.state)
       listed.push({
         action,
         state: next.value,

@@ -1,7 +1,8 @@
 /**
  * Suite 5 of spec 04 §4.2: what a reader without a pointer meets. An announcer says at most one thing a key every
- * window, the latest of a burst said when its window ends (`announceRateLaw`); and a part carried by the keys goes
- * where a pointer could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`).
+ * window, the latest of a burst said when its window ends (`announceRateLaw`); a part carried by the keys goes where a
+ * pointer could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`); and every move the keyboard
+ * and an agent are offered (`Diagram.moves`) is one the model takes (`offeredMovesApplyLaw`).
  *
  * @stability unstable
  * @since 1.0.0
@@ -10,7 +11,7 @@ import * as A11y from "@effect-diagram/board/A11y"
 import type * as Board from "@effect-diagram/board/Board"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Part from "@effect-diagram/doc/Part"
-import type * as Patch from "@effect-diagram/doc/Patch"
+import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -21,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -38,9 +40,9 @@ import {
   type Tested,
   toldSince
 } from "../../internal/testing/interaction.ts"
-import { broken, check } from "../../internal/testing/run.ts"
+import { broken, check, explain, given } from "../../internal/testing/run.ts"
 import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
+import { arbitrary, type LawOptions } from "../models.ts"
 
 /** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
 export type AnnouncerMaker = (
@@ -395,4 +397,92 @@ export const keyboardDragLaw = <M, E, R>(
       ...options,
       runs: options?.runs ?? 200
     })
+  })
+
+/** What offers a part's moves on a model drawn as a scene: `Diagram.moves` unless a law is given another. */
+export type Moves<M> = (model: M, scene: Scene.Scene, part: Part.Ref) => ReadonlyArray<Diagram.Choice>
+
+/** How `offeredMovesApplyLaw` runs: over which models (`LawOptions`), and what offers the moves. */
+export interface OfferedMovesOptions<M> extends LawOptions {
+  /** What offers a part's moves; `Diagram.moves` unless given. */
+  readonly moves?: Moves<M> | undefined
+}
+
+/** Whether a part is a line in `model`: its collection's elements have ends, and its own holds every end field. */
+const isLine = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, part: Part.Ref): boolean => {
+  const keyings = Part.keyings(diagram.catalog)
+  const ends = Option.getOrUndefined(Array.findFirst(keyings, (k) => k.key === part.collection))?.ends ?? []
+  const element = Part.elementsOf(model, part.collection)[Part.indexOf(keyings, model, part.collection, part.id)]
+  return ends.length > 0 && Predicate.isObject(element) && Array.every(ends, (field) => element[field] !== undefined)
+}
+
+/**
+ * The keys of the moves a part's drags reach pressed by its body at its middle (the type's own drags over the
+ * catalog's, `Diagram.generate`) that edit something the model takes, however the catalog reads a press there.
+ */
+const byBody = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, scene: Scene.Scene, part: Part.Ref) => {
+  const [key, apply, grab] = [Part.key(part), Patch.apply(diagram), { _tag: "Body", u: 0.5, v: 0.5 } as const]
+  const press: Drag.Press = { at: Drag.grabPoint(scene, key, grab) ?? { x: 0, y: 0 }, grab }
+  const generated = Diagram.generate(diagram, model, scene, part, press)
+  const spec = Option.match(diagram.drag, {
+    onNone: () => generated.all,
+    onSome: (own) => own(generated, model, part, press)
+  })
+  const takes = (c: Diagram.Choice) => c.patch.length > 0 && Result.isSuccess(apply(model, c.patch))
+  return Array.map(Array.filter(Drag.reach(spec, Diagram.dragTarget(diagram)), takes), (c) => c.key)
+}
+
+/**
+ * Every move `Diagram.moves` offers is one the model takes: on each model drawn (the guide example, then those
+ * `arbitrary` draws, or the models given) in `options.look`, for each part its drawing shows, each move offered
+ * applies to the model (its patch, through `Patch.apply`: the type's Schema and checks accept it). What the keyboard
+ * and an agent are offered: an agent offered a move the model refuses fails with it, and the keys never show one (a
+ * drag never shows a state its target refuses). And none is dropped silently: a part that is no line, offered no move,
+ * reaches none the model takes pressed by its body. A law that met no move checked nothing.
+ */
+export const offeredMovesApplyLaw = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  options?: OfferedMovesOptions<M>
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  counted("no model drew a part that is offered a move", (tally) => {
+    const apply = Patch.apply(diagram)
+    const moves: Moves<M> = options?.moves ?? ((model, scene, part) => Diagram.moves(diagram, model, scene, part))
+    const offered = (model: M, scene: Scene.Scene, key: string): ReadonlyArray<Diagram.Choice> =>
+      Option.match(Part.fromKey(key), { onNone: () => [], onSome: (part) => moves(model, scene, part) })
+    const holds = (model: M) =>
+      Effect.gen(function*() {
+        const { scene } = yield* Diagram.drawTotal(diagram, model, { look: options?.look })
+        for (const key of Drag.mainMarks(scene).keys()) {
+          const all = offered(model, scene, key)
+          const part = Option.getOrUndefined(Part.fromKey(key))
+          const dropped = all.length > 0 || part === undefined || isLine(diagram, model, part)
+            ? []
+            : byBody(diagram, model, scene, part)
+          if (dropped.length > 0) {
+            return yield* broken(
+              { model, part: key, reached: dropped },
+              `${key} is offered no move, though pressed by its body its drags reach ${
+                Array.join(dropped, ", ")
+              }, which the model takes`
+            )
+          }
+          for (const choice of all) {
+            tally.checked += 1
+            const took = apply(model, choice.patch)
+            if (Result.isFailure(took)) {
+              return yield* broken(
+                { model, part: key, key: choice.key, patch: choice.patch },
+                `${key} is offered ${choice.key}, which the model refuses (${explain(took.failure)})`
+              )
+            }
+          }
+        }
+      })
+    return check(
+      "offeredMovesApplyLaw",
+      options?.models === undefined ? arbitrary(diagram) : undefined,
+      given(diagram, options),
+      holds,
+      options
+    )
   })

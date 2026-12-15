@@ -1,13 +1,16 @@
 /**
- * Paint blended: a colour written out (not a palette token, which only a look can read) blends with another in
- * premultiplied OKLab (`Color.mixMany`), or along an OKLCH hue arc when a two-way blend asks; and the contrast guard,
- * which keeps a text's colour legible against the fill under it while both blend. Plain.
+ * Paint blended: a colour written out blends with another in premultiplied OKLab (`Color.mixMany`), or along an OKLCH
+ * hue arc when a two-way blend asks; a palette token, read through the palettes, blends as its light and its dark
+ * colour apart, under a token of the mix (`tokenMix`); and the contrast guard, which keeps a text's colour legible
+ * against the fill under it while both blend. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
+import * as String from "effect/String"
 
 type Mark = Scene.Mark
 
@@ -40,6 +43,77 @@ export const mixColors = (
       : Option.none()
   }
   return Color.mixMany([a, ...colors.slice(1)], weights)
+}
+
+/** How a blend reads paint: what names a palette token, a value's swatch in a state's palette, and a mix's token. */
+export interface Paints {
+  readonly isToken: (k: string) => boolean
+  readonly swatchIn: (state: number, value: string) => Scene.Swatch | undefined
+  readonly tokenOf: (swatch: Scene.Swatch) => string
+}
+
+/** Whether two swatches read alike in the light palette and the dark. */
+const sameSwatch = (a: Scene.Swatch, b: Scene.Swatch): boolean =>
+  a.light === b.light && (a.dark ?? a.light) === (b.dark ?? b.light)
+
+/**
+ * The paints of a blend of `states`, whose palettes merge to `palette`. A written colour's swatch is itself in both
+ * palettes. A swatch mixed from tokens goes in `mixes` under a token named by a short hash of its colours
+ * (`mix-1x2y3z`), so it travels as any token does, light and dark; a name a palette holds for another is passed over.
+ */
+export const paintsOf = (
+  states: ReadonlyArray<Scene.Scene>,
+  palette: Scene.Scene["palette"],
+  mixes: Map<string, Scene.Swatch>
+): Paints => {
+  const held = (name: string) => mixes.get(name) ?? (Record.has(palette, name) ? palette[name] : undefined)
+  return {
+    isToken: (k) => Array.some(states, (s) => Record.has(s.palette, k)),
+    swatchIn: (state, value) => {
+      const own = states[state]?.palette ?? {}
+      if (Record.has(own, value)) return own[value]
+      return Option.isSome(Color.toOklab(value)) ? { light: value } : undefined
+    },
+    tokenOf: (swatch) => {
+      let h = 0
+      for (const c of `${swatch.light} ${swatch.dark ?? swatch.light}`) {
+        h = (h * 31 + Option.getOrElse(String.codePointAt(c, 0), () => 0)) >>> 0
+      }
+      let name = `mix-${h.toString(36)}`
+      for (let other = held(name); other !== undefined && !sameSwatch(other, swatch); other = held(name)) {
+        name = `${name}x`
+      }
+      mixes.set(name, swatch)
+      return name
+    }
+  }
+}
+
+/**
+ * Colours some of which name palette tokens, mixed by weight as each palette reads them: each value's swatch (a
+ * token's in the palette of the state that paints with it, a written colour's its own) mixed light and dark apart,
+ * under a token of the mix. None where a value reads as neither, or every one reads alike.
+ */
+export const tokenMix = (
+  values: ReadonlyArray<string | undefined>,
+  states: ReadonlyArray<number>,
+  weights: ReadonlyArray<number>,
+  paints: Paints,
+  space: Space | undefined
+): string | undefined => {
+  const swatches: Array<Scene.Swatch> = []
+  for (const [j, v] of values.entries()) {
+    const s = v === undefined ? undefined : paints.swatchIn(states[j] ?? -1, v)
+    if (s === undefined) return undefined
+    swatches.push(s)
+  }
+  const first = swatches[0]
+  if (first === undefined || Array.every(swatches, (s) => sameSwatch(s, first))) return undefined
+  const light = mixColors(Array.map(swatches, (s) => s.light), weights, space)
+  const dark = mixColors(Array.map(swatches, (s) => s.dark ?? s.light), weights, space)
+  return Option.isSome(light) && Option.isSome(dark)
+    ? paints.tokenOf({ light: light.value, dark: dark.value })
+    : undefined
 }
 
 /** The fill of the shape a text stands on: the nearest earlier shape with a written colour whose box holds its middle. */

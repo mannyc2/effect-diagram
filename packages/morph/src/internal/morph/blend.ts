@@ -27,8 +27,11 @@ import {
   isLiteral,
   mixColors,
   namer,
+  type Paints,
+  paintsOf,
   ratio,
-  type Space
+  type Space,
+  tokenMix
 } from "./paint.ts"
 import { asCopy, asMain, crossfades, type Held, kindsOf, laidIn, mixedBox } from "./text.ts"
 
@@ -111,11 +114,15 @@ const unionOrder = (
   return out
 }
 
-/** Numbers of each present paint averaged; the anchor's discrete paint; written colours blended. */
+/**
+ * Numbers of each present paint averaged; the anchor's discrete paint; written colours blended, and palette tokens
+ * through the palettes of `states`, the state each present paint is in (`tokenMix`).
+ */
 const paintOf = (
   present: ReadonlyArray<readonly [Mark, number]>,
+  states: ReadonlyArray<number>,
   base: Mark,
-  tokens: (k: string) => boolean,
+  paints: Paints,
   space: Space | undefined
 ): Scene.Paint => {
   const sum = Array.reduce(present, 0, (s, [, w]) => s + w)
@@ -126,12 +133,13 @@ const paintOf = (
   const colour = (get: (p: Scene.Paint) => string | undefined): string | undefined => {
     const own = get(base.paint ?? {})
     const values = Array.map(present, ([m]) => get(m.paint ?? {}))
-    if (Array.every(values, (v) => v === own)) return own
-    if (!Array.every(values, (v) => isLiteral(v, tokens))) return own
-    return Option.getOrElse(
-      mixColors(Array.map(values, (v) => v ?? ""), Array.map(present, ([, w]) => Math.max(0, w)), space),
-      () => own
-    )
+    const same = Array.every(values, (v) => v === own)
+    if (same && (own === undefined || present.length < 2 || !paints.isToken(own))) return own
+    const weights = Array.map(present, ([, w]) => Math.max(0, w))
+    if (same || !Array.every(values, (v) => isLiteral(v, paints.isToken))) {
+      return tokenMix(values, states, weights, paints, space) ?? own
+    }
+    return Option.getOrElse(mixColors(Array.map(values, (v) => v ?? ""), weights, space), () => own)
   }
   const fill = colour((p) => p.fill)
   const stroke = colour((p) => p.stroke)
@@ -214,7 +222,7 @@ const heaviestOf = (present: ReadonlyArray<Held>): Held | undefined =>
 const blendKey = (
   present: ReadonlyArray<Held>,
   options: BlendOptions,
-  tokens: (k: string) => boolean,
+  paints: Paints,
   transform = transformOf(present, options)
 ): Mark | undefined => {
   const heaviest = heaviestOf(present)
@@ -226,7 +234,7 @@ const blendKey = (
   const pinned = options.pinnedPoses?.get(base.part ?? base.id) ?? options.pinnedPoses?.get(base.id)
   return {
     ...mixed,
-    paint: paintOf(weighted, base, tokens, options.space),
+    paint: paintOf(weighted, Array.map(present, ([, , i]) => i), base, paints, options.space),
     ...(transform !== undefined && { transform }),
     ...(pinned !== undefined && { pose: pinned })
   }
@@ -234,36 +242,38 @@ const blendKey = (
 
 /**
  * A key's texts that cross-fade (`crossfades`): each kind of text (`kindsOf`) blended on its own, laid in the box the
- * key's texts mix to (`laidIn`) under the transform they blend to, and drawn at its own presence, so the box moves
- * through the mix as any mark's does while the words cross-fade in it, and either end is that end's text alone. The
- * one drawn most (the earlier of two alike) takes the key's id and what its heaviest text draws (`asMain`); each other
- * is a copy under a name no mark has (`next`), the more drawn named first, so two kinds trade names only where they
- * are drawn alike, in one box.
+ * key's texts mix to (`laidIn`) under the transform and in the paint they blend to, and drawn at its own presence, so
+ * the box and its colour move through the mix as any mark's do while the words cross-fade in it, and either end is
+ * that end's text alone. The one drawn most (the earlier of two alike) takes the key's id and what its heaviest text
+ * draws (`asMain`); each other is a copy under a name no mark has (`next`), the more drawn named first, so two kinds
+ * trade names only where they are drawn alike, in one box and one colour. Each is guarded as the key's texts are.
  */
 const crossfaded = (
   present: ReadonlyArray<Held>,
   options: BlendOptions,
-  tokens: (k: string) => boolean,
+  paints: Paints,
   next: (id: string) => string
 ): ReadonlyArray<readonly [Mark, ReadonlyArray<Held>]> => {
   const main = heaviestOf(present)?.[0]
   if (main === undefined) return []
   const [box, transform] = [mixedBox(present), transformOf(present, options)]
+  const states = Array.map(present, ([, , i]) => i)
+  const paint = paintOf(Array.map(present, ([m, w]) => [m, w] as const), states, main, paints, options.space)
   const drawn = Array.flatMap(kindsOf(present), (kind) => {
-    const m = blendKey(kind, options, tokens, transform)
-    return m?._tag === "Text" ? [[laidIn(m, box), kind] as const] : []
+    const m = blendKey(kind, options, paints, transform)
+    return m?._tag === "Text" ? [{ ...laidIn(m, box), paint: { ...paint, opacity: m.paint?.opacity ?? 1 } }] : []
   })
   const most = Order.combine(
-    Order.flip(Order.mapInput(Order.Number, (j: number) => drawn[j]?.[0].paint?.opacity ?? 1)),
+    Order.flip(Order.mapInput(Order.Number, (j: number) => drawn[j]?.paint?.opacity ?? 1)),
     Order.Number
   )
   const names = new Map<number, string>()
   for (const [r, j] of Array.sort(Array.makeBy(drawn.length, (j) => j), most).entries()) {
     names.set(j, r === 0 ? main.id : next(main.id))
   }
-  return Array.map(drawn, ([t, kind], j) => {
+  return Array.map(drawn, (t, j) => {
     const name = names.get(j) ?? main.id
-    return [name === main.id ? asMain(t, name, main) : asCopy(t, name), kind] as const
+    return [name === main.id ? asMain(t, name, main) : asCopy(t, name), present] as const
   })
 }
 
@@ -310,14 +320,18 @@ const guardedOf = (
   return { colours: Array.map(written, ([p, w]) => [p.paint?.fill ?? "", w] as const), floor: floorOf(min, ends) }
 }
 
-/** The blended marks of the states, in the union's drawing order, written into `out`. */
+/**
+ * The blended marks of the states, in the union's drawing order, written into `out`; the paints they read through
+ * `paints`, which keeps the swatches of tokens mixed.
+ */
 export const blendMarks = (
   out: Array<Mark>,
   states: ReadonlyArray<Scene.Scene>,
   weights: ReadonlyArray<number>,
-  options: BlendOptions
+  options: BlendOptions,
+  paints: Paints
 ): void => {
-  const tokens = (k: string) => Array.some(states, (s) => Record.has(s.palette, k))
+  const tokens = paints.isToken
   const key = keyOf(options.match)
   const lists = keyed(states, key)
   const ranked = rankedBy(weights, states.length)
@@ -345,10 +359,10 @@ export const blendMarks = (
   for (const k of unionOrder(lists, ranked)) {
     const present = presentAt(k)
     if (crossfades(present)) {
-      for (const [m, held] of crossfaded(present, options, tokens, next)) draw(m, held)
+      for (const [m, held] of crossfaded(present, options, paints, next)) draw(m, held)
       continue
     }
-    const m = blendKey(present, options, tokens)
+    const m = blendKey(present, options, paints)
     if (m !== undefined) draw(m, present)
   }
   if (options.contrast !== undefined && texts.size > 0) {
@@ -372,7 +386,10 @@ const mergeDefs = (all: ReadonlyArray<Scene.Scene["defs"]>): Scene.Scene["defs"]
   return out
 }
 
-/** The scene fields of the blend: the heaviest state's, its size, camera and groups blended, palettes merged. */
+/**
+ * The scene fields of the blend: the heaviest state's, its size, camera and groups blended, palettes merged, with a
+ * swatch for each mix of tokens its marks are painted with.
+ */
 export const blendScene = (
   states: ReadonlyArray<Scene.Scene>,
   weights: ReadonlyArray<number>,
@@ -392,13 +409,14 @@ export const blendScene = (
   const groups = groupsOf(states, ws, live, options)
   const marks = into
   marks.length = 0
-  blendMarks(marks, states, ws, options)
+  const mixes = new Map<string, Scene.Swatch>()
+  blendMarks(marks, states, ws, options, paintsOf(states, palette, mixes))
   const defs = mergeDefs(Array.map([...live].reverse(), (i) => states[i]?.defs))
   return {
     ...top,
     width: mean((s) => s.width),
     height: mean((s) => s.height),
-    palette,
+    palette: mixes.size === 0 ? palette : { ...palette, ...Record.fromEntries(mixes) },
     marks,
     ...(defs !== undefined && { defs }),
     ...(groups.length > 0 && { groups }),

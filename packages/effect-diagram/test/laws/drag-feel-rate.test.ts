@@ -2,8 +2,9 @@
  * The rate `glides` holds a continuous drag's frames to (spec 04 §4.1 items 3 and 5: twice what the listed renders
  * change per px of the pointer's move, and half a px), and the one `jitter` holds each mark to under tremor (item 11:
  * 4 px times the larger of 1 and the mark's own rate), on m2-drag's slider (`../drag/slider.ts`) pressed at 50 with
- * marks drawn by the value beside the knob, on the real engine; then `jitter` on the docs character's face
- * (`apps/docs`), whose join moves its mouth faster than the pointer. Seed 1, as the gate runs (T1).
+ * marks drawn by the value beside the knob, on the real engine, and the engine's flicker between twins under tremor
+ * (TWIN_TREMOR); then `jitter` on the docs character's face (`apps/docs`), whose join moves its mouth faster than the
+ * pointer. Seed 1, as the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -569,6 +570,57 @@ describe("jitter holds each mark to 4 px times the larger of 1 and its own rate"
         )
       }
     ))
+})
+
+/**
+ * FACE_FOLLOW's lamp (`../drag/diagnosed-rigs.test.ts`): a 10 × 10 box at (280, 4), lit, dimmed to 0.4 at 100.51 and
+ * lit again from 100.51 ± 0.51, as Parcel's right glint dims as a face winks.
+ */
+const dimmed = (value: number): Scene.Mark => ({
+  _tag: "Rect",
+  id: "lamp",
+  role: "node",
+  x: 280,
+  y: 4,
+  width: 10,
+  height: 10,
+  paint: { opacity: 1 - 0.6 * Math.max(0, 1 - Math.abs(value - 100.51) / 0.51) }
+})
+
+/** The slider between 100, 100.51 and 110, joined by their weights, the lamp drawn with it, pressed at 100. */
+const winking = {
+  target: slider({
+    spec: () =>
+      Drag.between(Array.map([100, 100.51, 110], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) })), {
+        join: (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({
+          value: Array.reduce(weighted, 0, (v, [s, w]) => v + w * s.value)
+        })
+      }),
+    render: (state: Slider) => Effect.succeed(drawnWith(state.value, [dimmed]))
+  }),
+  cases: [{ state: { value: 100 }, scene: drawnWith(100, [dimmed]) }]
+}
+
+const TWIN_TREMOR = "under tremor the engine swings between two listed states under a px apart, which the pointer " +
+  "cannot tell apart, and a mark they change flickers: it should hold one (m2-drag's round 6, beside item 4's " +
+  "twins, M2)"
+
+describe("jitter keeps no allowance for twins", () => {
+  /**
+   * Pressed on the knob at 100, 2.18 px left of its centre: at zoom 0.5 the stops' anchors lie at 48.91, 49.17 and
+   * 53.91 px across, 100 and 100.51 0.25 px apart. The lamp's rate is what 100.51 to 110 change it a px, 0.6 of the
+   * 158.11 px diagonal over 4.75 px, 19.99 (two stops under a px apart give none: feel/rate.ts `Twins`), so tremor may
+   * move it 79.97 px. `jitter`'s first still point is 48.34, 0.57 px short of 100's anchor: the blend is 100 there and
+   * the lamp lit. Tremor's eighth sample, at (49.20, 25.71), lies past 100.51's anchor: the blend shows 100.574, the
+   * knob drawn there, and the lamp dimmed to 0.475, 0.525 of the diagonal, 83.04 px.
+   */
+  it.effect(`fails on the lamp dimmed between two stops 0.51 apart, as the engine flickers: ${TWIN_TREMOR}`, () =>
+    Effect.map(lawOn(real, "jitter", winking), (result) => {
+      expect(result?.message).toBe(
+        "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark lamp 83.04 px, past the 79.97 px its " +
+          "rate allows"
+      )
+    }))
 })
 
 /** The docs character as its board starts it (`apps/docs/examples`), its face in the oops mood. */

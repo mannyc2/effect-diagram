@@ -406,11 +406,12 @@ export const solve: {
 } = /*#__PURE__*/ dual((args) => isSpec(args[0]), Clock.solve)
 
 /**
- * Where the press at `at` sits once a drag of `part` lands on `action`: its state drawn from `scene`, the grabbed point
- * read in it as the engine reads every state's target, and the press as far from that as it was from the grabbed point
- * at the press. The engine reads the grabbed point there, the pointer less that offset, so a drag let go there lands
- * `action` and draws the part where the drop puts it (a `vary`'s solve puts its grabbed point there too). Fails with
- * `Unreachable` where the target refuses the action, or its state draws no such part.
+ * Where the press at `at` sits once a drag of `part` lands on `action`: its state drawn from `scene` (one that gives
+ * back the start is `scene` itself, as the drag reads it), the grabbed point read in it as the engine reads every
+ * state's target, and the press as far from that as it was from the grabbed point at the press. The engine reads the
+ * grabbed point there, the pointer less that offset, so a drag let go there lands `action` and draws the part where the
+ * drop puts it (a `vary`'s solve puts its grabbed point there too). Fails with `Unreachable` where the target refuses
+ * the action, or its state draws no such part.
  *
  * @stability unstable
  */

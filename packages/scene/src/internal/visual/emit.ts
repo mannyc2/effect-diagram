@@ -11,8 +11,8 @@ import { ID, move, times } from "../scene/outline.ts"
 import * as Plain from "../scene/scene.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { originIn, poseMatrix } from "../scene/space.ts"
-import type { Laid, Leaf } from "./laid.ts"
-import { drawLink, type Drawn, type Sink } from "./links.ts"
+import type { DrawnAs, Laid, Leaf } from "./laid.ts"
+import { beside, drawLink, type Drawn, type Sink } from "./links.ts"
 import { marked } from "./markers.ts"
 import type { EvaluateOptions } from "./visualTypes.ts"
 
@@ -22,6 +22,8 @@ export interface Prepared {
   readonly look: Look.Look
   readonly width: number
   readonly height: number
+  /** Every id the tree gives: what a mark drawn beside a node's own steps aside from (`apart`). */
+  readonly taken: ReadonlySet<string>
 }
 
 /** What a live override finds a node by: its names, its id, and the id it was given (one given twice is drawn apart). */
@@ -42,16 +44,33 @@ const lookup = <A>(map: ReadonlyMap<string, A> | undefined, l: Laid): A | undefi
 const withOpacity = (paint: Scene.Paint | undefined, opacity: number | undefined): Scene.Paint | undefined =>
   opacity === undefined ? paint : { ...paint, opacity: (paint?.opacity ?? 1) * opacity }
 
-const pathMarks = (id: string, leaf: Extract<Leaf, { _tag: "Path" }>, x: number, y: number, look: Look.Look) => {
+const pathMarks = (id: string, leaf: Extract<Leaf, { _tag: "Path" }>, x: number, y: number, out: Drew) => {
   const { head, tail, ...paint } = leaf.paint
   const moved = move({ _tag: "Path", id, role: leaf.role, outline: leaf.outline }, x, y)
   if (moved._tag !== "Path") return []
   const ink = { color: paint.stroke ?? "edge", width: paint.strokeWidth ?? 1 }
-  const drawn = marked(id, moved.outline, { head, tail }, look, ink, { role: leaf.role })
-  return [{ ...moved, outline: drawn.outline, paint, label: leaf.label }, ...drawn.marks]
+  const drawn = marked(id, moved.outline, { head, tail }, out.look, ink, { role: leaf.role })
+  return [{ ...moved, outline: drawn.outline, paint, label: leaf.label }, ...beside(out.taken, drawn.marks)]
 }
 
-const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, look: Look.Look): ReadonlyArray<Scene.Mark> => {
+/** A mark a scene leaf brings, under the id it is drawn with, in its group as that is drawn. */
+const drawnWith = (m: Scene.Mark, as: DrawnAs): Scene.Mark => {
+  const id = as.marks.get(m.id) ?? m.id
+  const group = m.group === undefined ? undefined : as.groups.get(m.group)
+  return id === m.id && group === undefined ? m : { ...m, id, ...(group === undefined ? {} : { group }) }
+}
+
+/** A group a scene leaf brings, under the id it is drawn with, hung from `under` where it hangs from none. */
+const broughtGroup = (g: Scene.Group, as: DrawnAs | undefined, under: string | undefined): Scene.Group => {
+  const id = as?.groups.get(g.id) ?? g.id
+  const parent = g.parent === undefined ? under : (as?.groups.get(g.parent) ?? g.parent)
+  return id === g.id && parent === g.parent ? g : { ...g, id, ...(parent === undefined ? {} : { parent }) }
+}
+
+/** What a leaf's marks are drawn with: the look, and the ids the tree gives. */
+type Drew = Pick<Out, "look" | "taken">
+
+const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, out: Drew): ReadonlyArray<Scene.Mark> => {
   const { x, y, width, height } = box
   const id = l.id
   switch (leaf._tag) {
@@ -81,7 +100,7 @@ const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, look: Look.Look): Readon
         label: leaf.label
       }]
     case "Path":
-      return pathMarks(id, leaf, x, y, look)
+      return pathMarks(id, leaf, x, y, out)
     case "Text": {
       const at = leaf.anchor === "middle" ? x + width / 2 : leaf.anchor === "end" ? x + width : x
       return [{
@@ -110,11 +129,14 @@ const leafMarks = (l: Laid, leaf: Leaf, box: Scene.Box, look: Look.Look): Readon
         name: leaf.name,
         paint: leaf.paint
       }]
-    case "Marks":
-      // Marks laid where they were drawn are the same marks: scenes are immutable, so they're shared, not copied.
-      return x === 0 && y === 0 && leaf.scope !== true
+    case "Marks": {
+      // Marks laid where they were drawn, under their own ids, are the same marks: scenes are immutable, so they're
+      // shared, not copied.
+      const as = l.drawnAs
+      return x === 0 && y === 0 && as === undefined
         ? leaf.marks
-        : Array.map(leaf.marks, (m) => move(leaf.scope === true ? { ...m, id: `${id}/${m.id}` } : m, x, y))
+        : Array.map(leaf.marks, (m) => move(as === undefined ? m : drawnWith(m, as), x, y))
+    }
     case "None":
       return []
   }
@@ -144,7 +166,7 @@ const leafOut = (
 ) => {
   const paint = lookup(o.paints, l)
   const bulk = l.leaf._tag === "Marks"
-  for (const drawnMark of leafMarks(l, l.leaf, box, out.look)) {
+  for (const drawnMark of leafMarks(l, l.leaf, box, out)) {
     const m = part === undefined || bulk || drawnMark.part !== undefined ? drawnMark : { ...drawnMark, part }
     const painted = paint === undefined ? m.paint : { ...m.paint, ...paint }
     const drawn = withOpacity(painted, bulk ? undefined : opacity)
@@ -185,7 +207,7 @@ const groupOf = (
     ...(opacity === undefined ? {} : { opacity })
   })
   if (l.leaf._tag === "Marks") {
-    for (const g of l.leaf.groups) out.groups.push(g.parent === undefined ? { ...g, parent: l.id } : g)
+    for (const g of l.leaf.groups) out.groups.push(broughtGroup(g, l.drawnAs, l.id))
   }
   return true
 }
@@ -214,9 +236,7 @@ const visit = (
   const grouped = groupOf(l, group, pose, opacity, out)
   // A scene leaf drawn as no group of its own still brings its groups, hung from the group it sits in.
   if (!grouped && l.leaf._tag === "Marks") {
-    for (const g of l.leaf.groups) {
-      out.groups.push(g.parent === undefined && group !== undefined ? { ...g, parent: group } : g)
-    }
+    for (const g of l.leaf.groups) out.groups.push(broughtGroup(g, l.drawnAs, group))
   }
   const inner = grouped ? l.id : group
   if (l.leaf._tag !== "None") {
@@ -277,7 +297,14 @@ const underScene = (p: Prepared, o: EvaluateOptions): Scene.Scene | undefined =>
 export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
   const whole = wholeScene(p, o)
   if (whole !== undefined) return whole
-  const out: Out = { marks: [], groups: [], links: [], look: p.look, live: { boxes: new Map(), matrices: new Map() } }
+  const out: Out = {
+    marks: [],
+    groups: [],
+    links: [],
+    look: p.look,
+    taken: p.taken,
+    live: { boxes: new Map(), matrices: new Map() }
+  }
   visit(p.root, p.root.x, p.root.y, undefined, undefined, o, out)
   for (const d of out.links) drawLink(d, p.look, o, out, visitAt)
   const under = underScene(p, o)

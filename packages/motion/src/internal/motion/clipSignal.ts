@@ -79,32 +79,72 @@ const paintOf = (node: Node): Node | undefined => {
   return Record.isEmptyRecord(paint) ? undefined : paint
 }
 
+/** The nodes that draw their id as a mark (a shape, a link's line); the rest draw it, if at all, as a group. */
+const SHAPES = /*#__PURE__*/ new Set([
+  "Rect",
+  "Circle",
+  "Ellipse",
+  "Line",
+  "Path",
+  "Polygon",
+  "Text",
+  "Image",
+  "Icon",
+  "Connect",
+  "Callout"
+])
+
+/** The ids the scenes a visual's tree as data brings hold (`fromScene`), its marks' and its groups', as laid. */
+const broughtIn = (tree: unknown, out = { marks: new Set<string>(), groups: new Set<string>() }) => {
+  if (!Predicate.isObject(tree)) return out
+  const scene = tree["scene"]
+  if (tree["_tag"] === "FromScene" && Predicate.isObject(scene)) {
+    const stem = Predicate.isString(tree["prefix"]) ? ownOf(tree) : undefined
+    const add = (into: Set<string>, items: unknown) => {
+      if (!Array.isArray(items)) return
+      for (const item of items) {
+        const id = Predicate.isObject(item) ? item["id"] : undefined
+        if (Predicate.isString(id)) into.add(stem === undefined ? id : `${stem}/${id}`)
+      }
+    }
+    add(out.marks, scene["marks"])
+    add(out.groups, scene["groups"])
+  }
+  for (const c of childrenOf(tree)) broughtIn(c, out)
+  return out
+}
+
 /**
- * Each node's paint under the id its mark is drawn with, as `Visual` names the marks it draws (its prepare.ts's
- * `name`): its own id, else its first name, the first time the tree gives it, else its number under its parent's id
- * (`v`, `v.0`, `card.1`); an own id given again, and a number an own id spells, take the first `#2`, `#3`, ... that
- * nothing holds.
+ * Each node's paint under the id its mark is drawn with, as `Visual` names the marks it draws (its ids.ts's `name`):
+ * its own id, else its first name, the first time the tree gives it, else its number under its parent's id (`v`, `v.0`,
+ * `card.1`), the root's `v` whatever the tree gives; an own id given again, a number an own id spells, and one drawn
+ * as a mark (a group) that spells a mark (a group) a scene brought in holds, take the first `#2`, `#3`, ... that nothing
+ * holds.
  */
 const paintsOf = (tree: unknown): ReadonlyMap<string, Node> => {
-  const [owned, held, out] = [ownIds(tree), new Set<string>(), new Map<string, Node>()]
+  const [owned, brought, held, out] = [ownIds(tree), broughtIn(tree), new Set<string>(), new Map<string, Node>()]
   const again = (id: string): string => {
     let n = 2
-    while (held.has(`${id}#${n}`) || owned.has(`${id}#${n}`)) n++
+    const free = (s: string) => !held.has(s) && !owned.has(s) && !brought.marks.has(s) && !brought.groups.has(s)
+    while (!free(`${id}#${n}`)) n++
     return `${id}#${n}`
   }
-  const idOf = (own: string | undefined, number: string): string => {
-    if (own !== undefined) return held.has(own) ? again(own) : own
-    return held.has(number) || owned.has(number) ? again(number) : number
+  const idOf = (node: Node, number: string): string => {
+    const tag = node["_tag"]
+    const spelled = Predicate.isString(tag) && SHAPES.has(tag) ? brought.marks : brought.groups
+    const own = ownOf(node)
+    if (own !== undefined) return held.has(own) || spelled.has(own) ? again(own) : own
+    return held.has(number) || owned.has(number) || spelled.has(number) ? again(number) : number
   }
-  const visit = (node: unknown, number: string): void => {
+  const visit = (node: unknown, number: string, root: boolean): void => {
     if (!Predicate.isObject(node)) return
-    const id = idOf(ownOf(node), number)
+    const id = root && ownOf(node) === undefined ? number : idOf(node, number)
     held.add(id)
     const paint = paintOf(node)
     if (paint !== undefined) out.set(id, paint)
-    Array.forEach(childrenOf(node), (c, i) => visit(c, `${id}.${i}`))
+    Array.forEach(childrenOf(node), (c, i) => visit(c, `${id}.${i}`, false))
   }
-  visit(tree, "v")
+  visit(tree, "v", true)
   return out
 }
 

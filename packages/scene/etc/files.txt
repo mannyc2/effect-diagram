@@ -68,6 +68,8 @@ dist/internal/visual/emit.d.ts
 dist/internal/visual/emit.js
 dist/internal/visual/equal.d.ts
 dist/internal/visual/equal.js
+dist/internal/visual/ids.d.ts
+dist/internal/visual/ids.js
 dist/internal/visual/laid.d.ts
 dist/internal/visual/laid.js
 dist/internal/visual/layout.d.ts

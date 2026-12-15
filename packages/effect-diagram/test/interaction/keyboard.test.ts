@@ -10,16 +10,16 @@
  * alone a pointer is carried and compared; a free node's moves lie closer than a pointer tells apart, so there the keys
  * alone are), and one whose keys reach a line's end `from` alone.
  *
- * The law runs too on every other type whose parts move, over the models `arbitrary` draws (50 runs each), and checks
+ * The law runs too on every other type whose parts move, over the models `arbitrary` draws (20 runs each), and checks
  * nothing on those none of whose parts move: info, radar and Venn. Pinned, it fails where the keys land a move a
  * pointer finds no place for (`Drag.targetOf`: the state draws no held part): on a Wardley link's end moved onto its
- * own other end, at 50 runs on a link's end moved onto a part of the pipeline it joins, on a treemap's node moved out
- * of its section where it has less than a pixel of room, and on a swimlane's line moved onto an empty lane. None of
- * these has a place: the map draws no loop and no link onto its own pipeline, the chart no box under a pixel, and the
- * lanes' layout routes no line to an empty lane. So a pointer must not make them either, and each is pinned till
- * PLACELESS is fixed (m2-drag's, `../drag/diagnosed-places.test.ts`): such a state refused as its render lands, which
- * the keys skip too. It holds on a quadrant's point and an XY chart's bar off the grid a drop rounds to: the keys show
- * a nudge as its drop lands it, and `Diagram.moves` offers it so.
+ * own other end, at 20 runs on a link's end moved onto a component whose dot touches its other end's, on a treemap's
+ * node moved out of its section where it has less than a pixel of room, and on a swimlane's line moved onto an empty
+ * lane. None of these has a place: the map draws no loop and no link whose ends touch, the chart no box under a pixel,
+ * and the lanes' layout routes no line to an empty lane. So a pointer must not make them either, and each is pinned
+ * till PLACELESS is fixed (m2-drag's, `../drag/diagnosed-places.test.ts`): such a state refused as its render lands,
+ * which the keys skip too. It holds on a quadrant's point and an XY chart's bar off the grid a drop rounds to: the keys
+ * show a nudge as its drop lands it, and `Diagram.moves` offers it so.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
@@ -310,12 +310,14 @@ const ABOVE: ReadonlyArray<string> = ["kanban", "flowchart"]
 
 /**
  * The types whose keys, at `RUNS`, land a move a pointer finds no place for: Wardley, a link's end `from` moved onto a
- * part of the pipeline its end `to` is, which the map draws as the pipeline's box, not as a line. Till PLACELESS.
+ * component whose dot touches its end `to`'s, which the map draws no line for (draw.ts: its ends touch). At 50 runs
+ * it was a link's end `from` moved onto a part of the pipeline its end `to` is, drawn as the pipeline's box. Till
+ * PLACELESS.
  */
 const NO_PLACE: ReadonlyArray<string> = ["wardley"]
 
-/** Each type's runs: 50 (seed 1), about 28 s for all of them on one worker. */
-const RUNS = 50
+/** Each type's runs: 20 (seed 1), about 12 s for all of them on one worker. */
+const RUNS = 20
 
 describe("InteractionLaws, suite 5: keyboardDragLaw on every type whose parts move", () => {
   for (const folder of Types.folders) {

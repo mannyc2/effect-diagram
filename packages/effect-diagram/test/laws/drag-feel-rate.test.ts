@@ -1,17 +1,23 @@
 /**
  * The rate `glides` holds a continuous drag's frames to (spec 04 §4.1 items 3 and 5: twice what the listed renders
- * change per px of the pointer's move, and half a px), on m2-drag's slider (`../drag/slider.ts`) pressed at 50 with
- * marks drawn by the value beside the knob, on the real engine. Seed 1, as the gate runs (T1).
+ * change per px of the pointer's move, and half a px), and the one `jitter` holds each mark to under tremor (item 11:
+ * 4 px times the larger of 1 and the mark's own rate), on m2-drag's slider (`../drag/slider.ts`) pressed at 50 with
+ * marks drawn by the value beside the knob, on the real engine; then `jitter` on the docs character's face
+ * (`apps/docs`), whose join moves its mouth faster than the pointer. Seed 1, as the gate runs (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Scene from "effect-diagram/Scene"
+import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import { Character } from "../../../../apps/docs/src/character/Character.ts"
+import { BODY, start, type State, withMood } from "../../../../apps/docs/src/character/State.ts"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
@@ -472,4 +478,134 @@ describe("glides lets a mark change between two listed renders the pointer canno
         )
       }
     ))
+})
+
+// ── Tremor ────────────────────────────────────────────────────────────────────
+
+/** A lever below the track, 10 × 10 at (3 × value − 100, 100): it moves 3 px for each px the knob moves. */
+const lever = (value: number): Scene.Mark => ({
+  _tag: "Rect",
+  id: "lever",
+  role: "decoration",
+  x: 3 * value - 100,
+  y: 100,
+  width: 10,
+  height: 10
+})
+
+describe("jitter holds each mark to 4 px times the larger of 1 and its own rate", () => {
+  /**
+   * Tremor moves the pointer up to 2 px about each still point, and the knob with it, held under the pointer; the
+   * lever moves 3 px for each px the value moves as renders land: at zoom 0.5 up to 5.37 px, past a fixed 4 px. The
+   * listed renders, 8 units either side of the press and of each still point, move the lever 24 units over the knob's
+   * 8: 3 px a px, which allows it 12 px; the knob's 1 px a px allows it 4 px.
+   */
+  it.effect("holds on a lever the value moves 3 px a px, having checked something", () =>
+    Effect.map(lawOn(real, "jitter", rig([lever])), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+
+  /**
+   * The knob drawn three times as far across from 50 as the engine draws it: at zoom 0.5, as tremor moves the pointer
+   * 1.62 px across from the first still point, it moves 4.87 px, past the 4 px its own 1 px a px allows, which the
+   * lever's 3 px a px does not raise.
+   */
+  it.effect("rejects the knob's tremor tripled, past what its own rate allows", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" ? { ...m, x: m.x + 2 * (knob - 50) } : m)),
+        "jitter",
+        rig([lever])
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark knob 4.87 px, past the 4.00 px its " +
+            "rate allows"
+        )
+      }
+    ))
+})
+
+/** The docs character as its board starts it (`apps/docs/examples`), its face in the oops mood. */
+const oops: State = withMood({
+  ...start({ x: 0, y: 0, width: 400, height: 320 }),
+  at: { x: 200, y: 160 },
+  body: { ...BODY, radius: 80 }
+}, "oops")
+
+/** A page's drags over the character that leave every part but its face still. */
+const onlyFace: Diagram.Override<State> = (generated, _model, part) =>
+  part.id === "face" ? generated.all : Drag.closest([])
+
+/** Where `b` lies on an axis drawn so that its ends lie three times as far from `a`'s ends as they do. */
+const thrice = (a0: number, a1: number, b0: number, b1: number) => (v: number): number => {
+  const [lo, hi] = [3 * b0 - 2 * a0, 3 * b1 - 2 * a1]
+  return lo + (v - b0) * (b1 > b0 ? (hi - lo) / (b1 - b0) : 1)
+}
+
+/** A path drawn so that each edge of its box lies three times as far from where `from`'s does: its points stretched. */
+const tripled = (from: Scene.Mark, m: Scene.Mark): Scene.Mark => {
+  if (m._tag !== "Path") return m
+  const [a, b] = [Scene.bounds([from]), Scene.bounds([m])]
+  const x = thrice(a.x, a.x + a.width, b.x, b.x + b.width)
+  const y = thrice(a.y, a.y + a.height, b.y, b.y + b.height)
+  const contours = Array.map(m.outline.contours, (c) => ({
+    ...c,
+    points: Array.map(c.points, (v, i) => (i % 2 === 0 ? x(v) : y(v)))
+  }))
+  return { ...m, outline: { ...m.outline, contours } }
+}
+
+/** The mouth a scene draws, if it draws one. */
+const mouthIn = (scene: Scene.Scene): Option.Option<Scene.Mark> =>
+  Array.findFirst(scene.marks, (m) => m.id === "ch-mouth")
+
+/**
+ * The real engine with the mouth's tremor tripled: each edge of its box drawn three times as far from where the engine
+ * drew it when the pointer last rested (a sample at the point the one before it was at), so a pointer at rest shows it
+ * as the engine does. Planted on `latest` alone, which the suite reads.
+ */
+const mouthTripled: Driver = {
+  ...real,
+  start: (target, options) =>
+    Effect.map(real.start(target, options), (session) => {
+      let rested = mouthIn(options.scene)
+      let last: Drag.Preview<unknown> | undefined
+      const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
+        const still = last !== undefined && p.pointerSeq !== last.pointerSeq && p.pointer.x === last.pointer.x &&
+          p.pointer.y === last.pointer.y
+        if (still) rested = mouthIn(p.scene)
+        last = p
+        return Option.match(rested, {
+          onNone: () => p,
+          onSome: (was) => ({
+            ...p,
+            scene: { ...p.scene, marks: Array.map(p.scene.marks, (m) => (m.id === "ch-mouth" ? tripled(was, m) : m)) }
+          })
+        })
+      }
+      return { ...session, latest: Effect.map(session.latest, plant) }
+    })
+}
+
+describe("jitter holds the docs face's mouth to its own rate", () => {
+  /**
+   * The face's join moves the mouth 2.26 px a px of the pointer: from the oops face to the happy one, whose anchors lie
+   * 8.56 px apart at zoom 1, its box moves 8.56 px and its outline's points 19.36 px; so tremor may move it 9.05 px.
+   * Tripled, at zoom 1 it moves 10.04 px where the engine moves it 3.35 px: past the 9.05 px. At zoom 0.5 the engine
+   * moves it 1.99 px at most, 5.97 px tripled.
+   */
+  it.effect("rejects the mouth's tremor tripled, past the 9.05 px its rate allows", () =>
+    Effect.gen(function*() {
+      const { scene } = yield* Diagram.drawTotal(Character, oops)
+      const face = Diagram.dragTarget(Character, { drag: onlyFace })
+      const [result] = yield* feelWith(mouthTripled)(face, [{ state: oops, scene }], { laws: ["jitter"] })
+      expect(result?.ok).toBe(false)
+      expect(result?.message).toBe(
+        "jitter fails on case 0, part layers/face, zoom 1, seed 1: tremor moved mark ch-mouth 10.04 px, past the " +
+          "9.05 px its rate allows"
+      )
+    }).pipe(Effect.provide(Text.layerBuiltin)))
 })

@@ -10,7 +10,9 @@
  * move or fade: a fade explains no move, and words changing explain a text's fade alone. Two listed renders whose
  * anchors lie under a px apart give no rate: the pointer cannot tell them apart (`Twins`), and a step that passes both
  * may change each mark as much as they change it, besides. The rate is read at the press and, where a frame outruns
- * that, where the frame's state is (`rateAt`), and the larger holds. Plain, apart from the renders `rateAt` draws.
+ * that, where the frame's state is (`rateAt`), and the larger holds. `jitter` reads it a mark at a time where tremor
+ * rests (item 11, `marksNear`): tremor may move a mark 4 px times the larger of 1 and its own rate (`outrunEach`).
+ * Plain, apart from the renders `rateAt` and `marksNear` draw.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -277,19 +279,23 @@ export const outrun = <S, A, R, E>(
 
 // ── Where the state is ────────────────────────────────────────────────────────
 
+/** The listed renders where a drag shows a state: those its spec reaches from there, and the state itself. */
+interface There {
+  readonly reached: ReadonlyArray<Listing>
+  readonly itself: Listing
+}
+
 /**
- * What the listed renders change per screen px of the pointer where a drag shows a state (`rateAmong`): its held part
- * pressed again there, where the pointer finds it in the state's render (where the grab sits on it, and the press's
- * offset), and each state its spec reaches from there, drawn by the target from that render and found where the
- * pointer finds it. Where fewer than two of those lie a px apart (one past where the held part goes edge-on, say, which
- * the pointer cannot find), the state itself, found where it is pressed, is read with them. None where its render does
- * not draw the part.
+ * The listed renders where a drag shows a state: its held part pressed again there, where the pointer finds it in the
+ * state's render (where the grab sits on it, and the press's offset), and each state its spec reaches from there,
+ * drawn by the target from that render and found where the pointer finds it; and the state itself, found where it is
+ * pressed. None where its render does not draw the part.
  */
-export const rateAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.Effect<Option.Option<Rate>, never, R> =>
+const listingsAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.Effect<Option.Option<There>, never, R> =>
   Effect.gen(function*() {
     const press = Option.map(gripIn(ctx.driver, at.scene, at.key, ctx.grab), (g) => heldFrom(g, ctx.offset))
     if (Option.isNone(press)) return Option.none()
-    const listings: Array<Listing> = []
+    const reached: Array<Listing> = []
     for (const action of ctx.driver.reach(ctx.target.specAt(at.state, at.scene, at.key, press.value), ctx.target)) {
       const next = ctx.target.apply(at.state, action)
       if (Option.isNone(next)) continue
@@ -297,13 +303,24 @@ export const rateAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.E
       if (Option.isNone(scene)) continue
       const held = heldKey(ctx.target, at.key, ctx.grab, Option.some(action), at.state)
       const anchor = Option.map(gripIn(ctx.driver, scene.value, held, ctx.grab), (g) => heldFrom(g, ctx.offset))
-      if (Option.isSome(anchor)) listings.push(listingOf(toScreen(ctx.zoom, anchor.value), scene.value))
+      if (Option.isSome(anchor)) reached.push(listingOf(toScreen(ctx.zoom, anchor.value), scene.value))
     }
-    return Option.orElse(
-      rateAmong(ctx, listings),
-      () => rateAmong(ctx, [listingOf(toScreen(ctx.zoom, press.value), at.scene), ...listings])
-    )
+    return Option.some({ reached, itself: listingOf(toScreen(ctx.zoom, press.value), at.scene) })
   })
+
+/**
+ * What the listed renders change per screen px of the pointer where a drag shows a state (`rateAmong`), read off those
+ * its spec reaches from there (`listingsAt`). Where fewer than two of those lie a px apart (one past where the held
+ * part goes edge-on, say, which the pointer cannot find), the state itself is read with them. None where its render
+ * does not draw the part.
+ */
+export const rateAt = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Shown<S>): Effect.Effect<Option.Option<Rate>, never, R> =>
+  Effect.map(
+    listingsAt(ctx, at),
+    Option.flatMap(({ itself, reached }) =>
+      Option.orElse(rateAmong(ctx, reached), () => rateAmong(ctx, [itself, ...reached]))
+    )
+  )
 
 /** The rate where a preview's state is (`rateAt`): none where it shows none, or its state cannot be drawn. */
 const rateShown = <S, A, R, E>(
@@ -365,3 +382,81 @@ export const outrunNear = <S, A, R, E>(
     const there = Array.getSomes([yield* near(seen[0]), yield* near(seen[1])])
     return outrun(ctx, frames[0], frames[1], Array.reduce(there, leeway.rate, larger), d, extra, passed)
   })
+
+// ── Each mark's own ───────────────────────────────────────────────────────────
+
+/**
+ * What each mark changes per screen px of the pointer among some listed renders, at most, by id: `rateAmong`'s, one
+ * mark at a time.
+ */
+const marksAmong = <S, A, R, E>(ctx: Ctx<S, A, R, E>, states: ReadonlyArray<Listing>): Map<string, Rate> => {
+  const most = new Map<string, Rate>()
+  for (const [a, b] of pairsOf(states)) {
+    const d = hyp(a.at, b.at)
+    if (d < 1) continue
+    for (const id of idsOf(a.frame, b.frame)) {
+      const { fade, move } = changeOf(a.frame.drawn.get(id), b.frame.drawn.get(id), ctx.zoom, ctx.diag)
+      const rate = {
+        moves: Math.max(move, pointsMoved(a, b, id, ctx.zoom)) / d,
+        fades: fade / d,
+        words: wordsShown(a.frame, b.frame, id, ctx.diag) / d
+      }
+      const had = most.get(id)
+      most.set(id, had === undefined ? rate : larger(had, rate))
+    }
+  }
+  return most
+}
+
+/**
+ * What each mark changes per screen px of the pointer where a preview's state is, by id: read as `rateAt` reads the
+ * listed renders there, one mark at a time (`marksAmong`), and among those at the press, the larger of each. The
+ * press's alone where the preview shows no state, or its state cannot be drawn from its epoch's start.
+ */
+export const marksNear = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  starts: Starts<S, A>,
+  p: Drag.Preview<A>
+): Effect.Effect<ReadonlyMap<string, Rate>, never, R> =>
+  Effect.gen(function*() {
+    const most = marksAmong(ctx, Array.map(screenAnchors(ctx), (a) => listingOf(a.at, a.listed.scene)))
+    const start = starts.get(p.epoch)
+    if (start === undefined || Result.isFailure(start) || Option.isNone(p.shown)) return most
+    const at = yield* shownFrom(ctx, start.success, p.shown.value)
+    if (Result.isFailure(at)) return most
+    const there = Option.map(yield* listingsAt(ctx, at.success), ({ itself, reached }) => {
+      const own = marksAmong(ctx, reached)
+      return own.size > 0 ? own : marksAmong(ctx, [itself, ...reached])
+    })
+    for (const [id, rate] of Option.getOrElse(there, () => new Map<string, Rate>())) {
+      const had = most.get(id)
+      most.set(id, had === undefined ? rate : larger(had, rate))
+    }
+    return most
+  })
+
+/**
+ * The mark that most outruns its own rate under tremor from one frame to another (`jitter`): its move against `reach`
+ * px times the larger of 1 and what the listed renders move it a px (`rates`); its fade, a whole fade counted as the
+ * scene's diagonal, against `reach` px times the larger of 1 and what they move or fade it, and a text's against what
+ * its words show too. Where none outruns it, the one nearest to.
+ */
+export const outrunEach = <S, A, R, E>(
+  ctx: Ctx<S, A, R, E>,
+  a: Frame,
+  b: Frame,
+  rates: ReadonlyMap<string, Rate>,
+  reach: number
+): Outrun => {
+  let worst: Outrun = { id: "", change: 0, allowed: reach }
+  for (const id of idsOf(a, b)) {
+    const { fade, move } = changeOf(a.drawn.get(id), b.drawn.get(id), ctx.zoom, ctx.diag)
+    const r = rates.get(id) ?? { moves: 0, fades: 0, words: 0 }
+    const words = a.texts.has(id) || b.texts.has(id) ? r.words : 0
+    const [moved, faded] = [reach * Math.max(1, r.moves), reach * Math.max(1, r.moves, r.fades, words)]
+    for (const [change, ok] of [[move, moved], [fade, faded]] as const) {
+      if (change - ok > worst.change - worst.allowed) worst = { id, change, allowed: ok }
+    }
+  }
+  return worst
+}

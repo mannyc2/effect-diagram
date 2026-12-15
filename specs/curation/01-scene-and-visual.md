@@ -227,8 +227,14 @@ export interface Placed {
   readonly nodes: Readonly<Record<string, PlacedNode>>
   /** Routed edges keyed by edge id. */
   readonly edges: Readonly<Record<string, PlacedEdge>>
-  /** Overall content size in world px. */
+  /** The content's far edges in world px, from 0, 0: its size when nothing passes the top or left edge (`frame`). */
   readonly size: Scene.Size
+  /**
+   * The content's box in world px: from its near edges (0, unless something placed passes the top or left edge and
+   * stays there, as a box pinned there does under a solver that honours `Pin`) to its far ones, `size`'s. Absent, the
+   * box from 0, 0 to `size` (M2).
+   */
+  readonly frame?: Scene.Box | undefined
   /** Rule `_tag` values from `request.rules` that this solver could not honor. */
   readonly unhonored: ReadonlyArray<string>
 }

@@ -9,6 +9,7 @@ import type * as DragTesting from "effect-diagram/DragTesting"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
@@ -217,6 +218,56 @@ describe("glides reads a mark's move off its outline's points, not its box alone
         expect(result?.ok).toBe(false)
         expect(result?.message).toBe(
           "small fails on case 0, part knob, zoom 0.5, seed 1: mark mouth jumped 20.00 px as the pointer moved 2.50 px"
+        )
+      }
+    ))
+})
+
+// ── Moves and fades ───────────────────────────────────────────────────────────
+
+/**
+ * A veil above the track, 100 × 10 at (20, 30), whole at 42 and faded out by 58, a sixteenth a unit: the listed renders
+ * draw it whole and gone.
+ */
+const veil = (value: number): Scene.Mark => ({
+  _tag: "Rect",
+  id: "veil",
+  role: "decoration",
+  x: 20,
+  y: 30,
+  width: 100,
+  height: 10,
+  paint: { opacity: Number.clamp((58 - value) / 16, { minimum: 0, maximum: 1 }) }
+})
+
+describe("glides holds a mark's move to what the listed renders move, and its fade to what they move or fade", () => {
+  /**
+   * At zoom 0.5 `small`'s 2 px steps, 4 units, fade the veil 0.25, 39.53 px of the 158.11 px diagonal, against the
+   * 79.56 px its whole fade between the anchors, 8 px apart, allows: 19.76 px a px. The knob moves 2 px, against the
+   * 4.5 px its 1 px a px allows.
+   */
+  it.effect("small holds on a veil the value fades, having checked something", () =>
+    Effect.map(lawOn(whole, "small", rig([veil])), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+
+  /**
+   * The knob drawn 20 px right once its centre passes 52: at zoom 0.5, as the pointer moves 2 px from 50 to 54, 12 px,
+   * against the 4.5 px the knob's 1 px a px allows. The veil's fade explains a fade alone: a rate it raised for every
+   * mark, 19.76 px a px, would allow 79.56 px, and let it through.
+   */
+  it.effect("rejects the knob jumping 20 px where the veil fades, which explains no move", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 52 ? { ...m, x: m.x + 20 } : m), whole),
+        "small",
+        rig([veil])
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "small fails on case 0, part knob, zoom 0.5, seed 1: mark knob jumped 12.00 px as the pointer moved 2.00 px"
         )
       }
     ))

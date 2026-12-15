@@ -23,7 +23,7 @@ import { cameraAfter, type CameraInput, isZoomKey } from "../stage/camera.ts"
 import type { Input, State } from "./boardTypes.ts"
 import { land } from "./commit.ts"
 import * as Conflict from "./conflict.ts"
-import { type Dragging, due, emit, type Held, IDLE, type Live, type Message, set, tell } from "./live.ts"
+import { type Dragging, emit, type Held, IDLE, type Live, type Message, set, tell } from "./live.ts"
 import { follow, home, landing, moverOf } from "./move.ts"
 import { play } from "./play.ts"
 import { centred, dragCamera, past, sceneAt, screenAt, viewportOf } from "./space.ts"
@@ -140,9 +140,10 @@ const begin = <M, E>(live: Live<M, E>, h: Held<M>, s: State<M>) =>
         origin: s.model
       }
       h.phase = d
+      // The drag's actions are made against the state it started on, which holds every change that landed while the
+      // part was pressed. One that lands while it starts finds it not yet dragging: the first show's publish asks its
+      // rebase (`due`).
       h.baseVersion = s.version
-      // A change that landed while the drag started found it not yet dragging: it is rebased onto it now.
-      due(live)
       yield* show(live, h, d, d.preview, true)
       yield* Effect.forkScoped(Stream.runForEach(session.previews, shown(live, h, d)))
       return Option.some(session)

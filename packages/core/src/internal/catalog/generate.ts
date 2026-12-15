@@ -5,6 +5,7 @@
  * is held once an end has moved. Moved from v1's drag (B7). Plain.
  */
 import * as Part from "@effect-diagram/doc/Part"
+import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -67,7 +68,7 @@ export const generate = <M>(
   const { free, places } = moveSpecs<M>(cx, engines)
   const into = intoSpecs<M>(cx)
   const order = orderSpecs<M>(cx)
-  const end = endSpecs<M>(cx)
+  const end = endSpecs<M>(cx, engines)
   const value = valueOf<M>(cx)
   const some = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from
@@ -87,13 +88,70 @@ export const hasEnds = (catalog: Part.Catalog, collection: string): boolean =>
 
 const ARROW = "->"
 
+/** A part known by its place: a list's element with no id and no ends, keyed by its index (`#3`). */
+const PLACED = /^#(0|[1-9]\d*)$/
+
+/** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
+const INDEX = /^#*(0|[1-9]\d*)$/
+
 /**
- * The held part's key once `choice` is drawn: a line keyed by its ends (`edges/a->b`, a repeat's `#2` dropped) follows
- * the end it moved to the part it names now; any other part, and a line with an id of its own, keeps its key.
+ * Where a patch leaves the element at `index` of `collection`: each operation on the list's elements moves it as it
+ * moves the list (one removed or added before it), and one that takes it out puts it back at the index of the next
+ * element added. Unknown where an operation names an element by id or by `-`, or writes the whole list, or replaces
+ * the element itself, or where it is taken out and not put back.
  */
-export const heldAfter = (part: string, choice: Choice, grab: Drag.Grab): string => {
+const placeAfter = (collection: string, index: number, patch: Patch.Patch): Option.Option<number> => {
+  let at: number | undefined = index
+  for (const op of patch) {
+    const tokens = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
+    if (tokens[0] !== collection || tokens.length > 2) continue
+    const i = Option.flatMap(Option.fromUndefinedOr(tokens[1]), (t) => Option.fromNullishOr(INDEX.exec(t)?.[1]))
+    const j = Option.map(i, (s) => globalThis.Number(s))
+    if (Option.isNone(j) || (op.op === "replace" && j.value === at)) return Option.none()
+    at = shifted(at, op.op, j.value)
+  }
+  return Option.fromUndefinedOr(at)
+}
+
+/**
+ * The element's place once an operation on the element at `j` lands: one added or removed before it shifts it, one
+ * removing it takes it out (undefined), and while it is out the next one added puts it back at `j`.
+ */
+const shifted = (at: number | undefined, op: Patch.Operation["op"], j: number): number | undefined => {
+  if (at === undefined) return op === "add" ? j : undefined
+  if (op === "add") return j <= at ? at + 1 : at
+  if (op !== "remove" || j > at) return at
+  return j === at ? undefined : at - 1
+}
+
+/**
+ * The held part's key once `choice` is drawn. A part known by its place takes the key of the place the choice leaves
+ * it in (an order move puts `cards/#1` first: `cards/#0`). A line keyed by its ends (`edges/a->b`, a repeat's `#2`
+ * dropped) follows the end it moved to the part it names now. Any other part, and a line with an id of its own, keeps
+ * its key.
+ */
+export const heldAfter = (part: string, choice: Choice, grab: Drag.Grab): string =>
+  choice.gesture === "end" ? endAfter(part, choice, grab) : placedAfter(part, choice)
+
+/** A part known by its place, at the place the choice's patch leaves it; any other part as it was. */
+const placedAfter = (part: string, choice: Choice): string =>
+  Option.getOrElse(
+    Option.flatMap(Part.fromKey(part), (ref) =>
+      Option.flatMap(
+        Option.fromNullishOr(PLACED.exec(ref.id)?.[1]),
+        (index) =>
+          Option.map(
+            placeAfter(ref.collection, globalThis.Number(index), choice.patch),
+            (at) => Part.key({ collection: ref.collection, id: `#${at}` })
+          )
+      )),
+    () => part
+  )
+
+/** A line keyed by its ends, under the key that names its new ends once an end moved. */
+const endAfter = (part: string, choice: Choice, grab: Drag.Grab): string => {
   const op = choice.patch[0]
-  if (choice.gesture !== "end" || op === undefined || op.op === "remove") return part
+  if (op === undefined || op.op === "remove") return part
   const moved = op.value
   if (!Predicate.isString(moved) && !Predicate.isNumber(moved)) return part
   const isFrom = grab._tag === "End"

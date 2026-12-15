@@ -240,6 +240,15 @@ _In progress, led from gpu since 2026-12-14._
 
     Three `keyboardDragLaw` runs are `it.fails`, each naming a bug in core's catalog or the engine. The interaction
     lane's second round and m2-drag's item 20 fix them.
+
+    Its second round fixed three of core's catalog bugs, each red first with a hand-worked table:
+    - a part keyed by its place is now followed through an order move;
+    - no line's end is moved onto a group that holds its other end where the layout draws no such line;
+    - a free node's pins are in the engine's frame (graph scenes carry `points.origin`).
+
+    It also fixed the layered engine, which never kept an `Order` across its first rank. `capabilitiesHonestLaw` now
+    asks for that. The kanban and free-chart `keyboardDragLaw` runs hold. The flowcharts' run waits on m2-drag's item
+    20 and on repeat lines (round 3).
   - `v2/m2-v1-out`: every caller is on the new Drag, and v1 is deleted: `DragV1`, `DragTestingV1`, `internal/dragV1`
     and `Diagram.dragTargetV1`. drag imports only scene, morph and motion, and `layers.test.ts` holds it there. v1's
     drag tests were ported, not dropped: the built-in types' feel tests, DragClock, DragPress, docs' posing and
@@ -292,6 +301,12 @@ _In progress, led from gpu since 2026-12-14._
     the engine's: bounded speed is the point of the law, and a re-layout that grows the scene doesn't raise the limit.
   - A text mix is continuous. Where two texts' words or font differ, `Morph.between` crossfades them, so a label
     doesn't snap halfway through a fade. This is fixed in M2 because law 2 catches it. M5's morph work is unchanged.
+  - C2's `Target.heldAfter` gains the state its action applies to, as a fourth parameter. A line keyed by its ends
+    that becomes a repeat is drawn as `a->b#2`, and only the model can say so. The change is additive: a target that
+    ignores the parameter still type-checks.
+  - The drag in hand owns the board's screen too: a change that lands under a drag shows through the drag's rebase
+    (law 14), never as a board film over it.
+  - In a free (manual) layout, pinning one node moves no other: each unpinned node keeps the place the grid gave it.
 
 - **Drag:**
   - Code:

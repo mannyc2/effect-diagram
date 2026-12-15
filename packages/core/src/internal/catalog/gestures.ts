@@ -6,6 +6,7 @@
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Drag from "@effect-diagram/drag/Drag"
+import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -81,29 +82,29 @@ export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
   return out
 }
 
-/** Resolves an array element patch token safely even when collection elements carry numeric IDs like `"0"` or `"1"`. */
-const safeIndexToken = (keys: ReadonlyArray<string>, index: number): string | number | undefined => {
-  if (index >= keys.length) return "-"
-  const text = `${index}`
-  if (!keys.includes(text) || keys.indexOf(text) === index) return index
-  const own = keys[index]
-  return own !== undefined && keys.indexOf(own) === index ? own : undefined
+/**
+ * An index as a token no key takes: the index, `#`-prefixed while a part's key is that text (the fallback a pointer
+ * resolves as the index). `keys` are the list's keys before the move: a removal takes none away that the add's token
+ * must step round, and a part keyed by its place (`#3`) names that place, so stepping round it is safe too.
+ */
+const indexToken = (keys: ReadonlyArray<string>, index: number): string | number => {
+  let token: string | number = index
+  while (keys.includes(`${token}`)) token = `#${token}`
+  return token
 }
 
-/** The part taken out of its collection and put back at `to`: by index tokens where they are safe, else whole. */
-const reorder = (cx: Context, to: number): Patch.Patch => {
-  const removeTok = safeIndexToken(cx.own.keys, cx.i)
-  const addTok = safeIndexToken(Array.filter(cx.own.keys, (_, k) => k !== cx.i), to)
-  if (removeTok !== undefined && addTok !== undefined) {
-    return [
-      { op: "remove", path: Part.pointer([cx.part.collection, removeTok]) },
-      { op: "add", path: Part.pointer([cx.part.collection, addTok]), value: Patch.toJson(cx.own.elements[cx.i]) }
-    ]
+/**
+ * The part taken out of its collection and put back at `to` (its index once it is out; the length, at the end), both
+ * by index tokens, so the patch says where the part goes: what `heldAfter` reads for a part known by its place.
+ */
+const reorder = (cx: Context, to: number): Patch.Patch => [
+  { op: "remove", path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, cx.i)]) },
+  {
+    op: "add",
+    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, to)]),
+    value: Patch.toJson(cx.own.elements[cx.i])
   }
-  const reordered = Array.filter(cx.own.elements, (_, k) => k !== cx.i)
-  reordered.splice(to, 0, cx.own.elements[cx.i])
-  return [{ op: "replace", path: Part.pointer([cx.part.collection]), value: Patch.toJson(reordered) }]
-}
+]
 
 /** Order: an ordered collection puts the part before each sibling, or after the last. */
 export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
@@ -135,35 +136,101 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
 }
 
 /**
- * End: the grabbed end of a line goes to each other part its reference may name, but where the line would only
- * repeat one already drawn (the same ends, words and look). Such a line is legal, as Mermaid's `A --> B` twice is,
- * and drawn bowed apart; a drag that makes one adds nothing a reader sees but a second copy.
+ * Whether the engine that drew the scene lays groups out level by level, as `Layout`'s composer does an engine that
+ * honours `Group` (one that places the whole drawing at once only where a `Group` rule, the last for its group, gives
+ * a group a gap or an engine of its own): it draws no line between a group and a part inside it.
  */
-export const endSpecs = <M>(cx: Context): Array<Spec<M>> => {
+const levelled = (cx: Context, engines: ReadonlyArray<Layout.Engine>): boolean =>
+  Option.exists(Array.findFirst(engines, (e) => e.name === cx.scene.engine), (engine) => {
+    const level = engine.level ?? engine
+    if (!level.honors.includes("Group")) return false
+    if ((engine.meta ?? level.meta)?.wholeGraph !== true) return true
+    const layout = cx.rec["layout"]
+    const rules = Predicate.isObject(layout) ? layout["rules"] : undefined
+    const own = new Map<unknown, Rec>()
+    if (Array.isArray(rules)) {
+      for (const r of rules) if (Predicate.isObject(r) && r["_tag"] === "Group") own.set(r["group"], r)
+    }
+    return Array.some([...own.values()], (r) => r["gap"] !== undefined || (r["engine"] ?? engine.name) !== engine.name)
+  })
+
+/** The part a part sits in (`collection/key`), by the first parent reference of its own that names one. */
+const parentOf = (cx: Context, part: string): Option.Option<string> =>
+  Option.flatMap(Part.fromKey(part), (ref) => {
+    const own = cx.coll(ref.collection)
+    const j = own?.index.get(ref.id)
+    const e = j === undefined ? undefined : own?.elements[j]
+    return Array.findFirst(cx.catalog.refs, (r) => {
+      const field = r.at[0]
+      const v = Predicate.isObject(e) && r.from === ref.collection && r.parent && field !== undefined
+        ? e[field]
+        : undefined
+      return typeof v === "string" && r.at.length === 1
+        ? Option.map(Array.findFirst(r.to, (t) => cx.coll(t)?.index.has(v) === true), (t) => `${t}/${v}`)
+        : Option.none()
+    })
+  })
+
+/** The parts around a part, at any depth (a node's group, that group's parent, ...), each once. */
+const around = (cx: Context, part: string): ReadonlySet<string> => {
+  const out = new Set<string>()
+  for (let up = parentOf(cx, part); Option.isSome(up) && !out.has(up.value); up = parentOf(cx, up.value)) {
+    out.add(up.value)
+  }
+  return out
+}
+
+/**
+ * Whether the line's grabbed end may go to the part `to` without joining a part to a group around it: neither `to`
+ * nor the other end (`other`, the part it names) holds the other, at any depth. A part and itself are apart: a loop
+ * is drawn.
+ */
+const apartFrom = (cx: Context, other: Option.Option<string>) => {
+  if (Option.isNone(other)) return () => true
+  const outside = around(cx, other.value)
+  return (to: string) => !outside.has(to) && !around(cx, to).has(other.value)
+}
+
+/** The part the line's other end names, by its reference (`q`): `collection/key`, in the first collection that has it. */
+const otherEnd = (cx: Context, q: Option.Option<Part.RefSite>): Option.Option<string> =>
+  Option.flatMap(q, (ref) => {
+    const v = Option.getOrUndefined(Option.map(Array.head(ref.at), (field) => cx.element[field]))
+    return typeof v === "string"
+      ? Option.map(Array.findFirst(ref.to, (t) => cx.coll(t)?.index.has(v) === true), (t) => `${t}/${v}`)
+      : Option.none()
+  })
+
+/**
+ * End: the grabbed end of a line goes to each other part its reference may name, but where the line would only
+ * repeat one already drawn (the same ends, words and look), and, on a drawing whose engine lays groups out level by
+ * level (`engines`, by the scene's), where the line would join a part to a group around it, which that layout draws
+ * not at all. A repeat is legal, as Mermaid's `A --> B` twice is, and drawn bowed apart; a drag that makes one adds
+ * nothing a reader sees but a second copy.
+ */
+export const endSpecs = <M>(cx: Context, engines: ReadonlyArray<Layout.Engine>): Array<Spec<M>> => {
   if (cx.grab._tag !== "End") return []
   const out: Array<Spec<M>> = []
-  const [id, el] = [cx.own.info.id, cx.element]
+  const [id, el, nested] = [cx.own.info.id, cx.element, levelled(cx, engines)]
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
     if (r.from !== cx.part.collection || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
+    const q = Array.findFirst(cx.catalog.refs, (q) => q.from === r.from && q.end !== undefined && q.end !== r.end)
     // The line's other end: a part is taken only by a line that shares it (decided once, not per line).
-    const sharesOther = Option.match(
-      Option.flatMap(
-        Array.findFirst(cx.catalog.refs, (q) => q.from === r.from && q.end !== undefined && q.end !== r.end),
-        (q) => Array.head(q.at)
-      ),
-      { onNone: () => (_: Rec) => true, onSome: (o) => (x: Rec) => x[o] === el[o] }
-    )
+    const sharesOther = Option.match(Option.flatMap(q, (q) => Array.head(q.at)), {
+      onNone: () => (_: Rec) => true,
+      onSome: (o) => (x: Rec) => x[o] === el[o]
+    })
     const strip = (x: Rec) => ({ ...x, [id]: undefined, [field]: undefined })
     const [base, taken] = [strip(el), new Set<unknown>([el[field]])]
     Array.forEach(cx.own.elements, (x, j) => {
       if (j !== cx.i && Predicate.isObject(x) && sharesOther(x) && Patch.same(strip(x), base)) taken.add(x[field])
     })
+    const apart = nested ? apartFrom(cx, otherEnd(cx, q)) : () => true
     for (const t of r.to) {
       const target = cx.coll(t)
       if (target === undefined) continue
       Array.forEach(target.keys, (k, j) => {
-        if (taken.has(k)) return
+        if (taken.has(k) || !apart(`${t}/${k}`)) return
         const [box, label] = [cx.boxes.get(`${t}/${k}`), `Connect ${cx.label} ${r.end} ${nameOf(target, j)}`]
         const patch: Patch.Patch = [{ op: "replace", path: at(cx, field), value: k }]
         out.push(fixed({ key: `end:${field}:${t}/${k}`, gesture: "end", label, patch, layout: [] }, box && center(box)))

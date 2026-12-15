@@ -94,22 +94,60 @@ const indexToken = (keys: ReadonlyArray<string>, index: number): string | number
 }
 
 /**
- * The part taken out of its collection and put back at `to` (its index once it is out; the length, at the end), both
- * by index tokens, so the patch says where the part goes: what `heldAfter` reads for a part known by its place.
+ * The part and the `n - 1` after it that it holds taken out of its collection and put back from `to` (the index once
+ * they are out; the length, at the end), all by index tokens, so the patch says where the part goes: what `heldAfter`
+ * reads for a part known by its place.
  */
-const reorder = (cx: Context, to: number): Patch.Patch => [
-  { op: "remove", path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, cx.i)]) },
-  {
+const reorder = (cx: Context, to: number, n: number): Patch.Patch => [
+  ...Array.makeBy(n, (): Patch.Operation => ({
+    op: "remove",
+    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, cx.i)])
+  })),
+  ...Array.makeBy(n, (k): Patch.Operation => ({
     op: "add",
-    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, to)]),
-    value: Patch.toJson(cx.own.elements[cx.i])
-  }
+    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, to + k)]),
+    value: Patch.toJson(cx.own.elements[cx.i + k])
+  }))
 ]
 
-/** Order: an ordered collection puts the part before each sibling, or after the last. */
+/** The field of the part's parent reference within its own collection (a sequence's step's `in`), if it has one. */
+const ownParent = (cx: Context): string | undefined =>
+  Option.getOrUndefined(
+    Option.flatMap(
+      Array.findFirst(cx.catalog.refs, (r) =>
+        r.from === cx.part.collection && r.parent && r.at.length === 1 && r.to.includes(cx.part.collection)),
+      (r) =>
+        Array.head(r.at)
+    )
+  )
+
+/**
+ * How many parts from index `j` on the part there holds as a run: itself and every part right after it that it
+ * holds by the parent reference `field`, however deep (a sequence's block and the steps that name it, which follow
+ * it). One where there is no such reference.
+ */
+const runAt = (cx: Context, field: string | undefined, j: number): number => {
+  const held = new Set<string | undefined>([cx.own.keys[j]])
+  let k = j + 1
+  for (; field !== undefined && k < cx.own.elements.length; k++) {
+    const e = cx.own.elements[k]
+    const v = Predicate.isObject(e) ? e[field] : undefined
+    if (typeof v !== "string" || !held.has(v)) break
+    held.add(cx.own.keys[k])
+  }
+  return k - j
+}
+
+/**
+ * Order: an ordered collection puts the part before each sibling, or after the last, with the parts after it that it
+ * holds (a sequence's block moves with its steps, which must follow it): before a sibling is where the sibling
+ * stands, after the last is past the parts that one holds.
+ */
 export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const siblings = cx.placed
   if (!cx.own.info.order || siblings.length < 2 || cx.grab._tag === "End") return []
+  const field = ownParent(cx)
+  const n = runAt(cx, field, cx.i)
   const spread = (axis: "x" | "y") => {
     const v = Array.map(siblings, (s) => boxMid(s.box, axis))
     return Number.ReducerMax.combineAll(v) - Number.ReducerMin.combineAll(v)
@@ -121,13 +159,14 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
     const [after, before] = [others[s - 1], others[s]]
     const ref = before ?? after
     if (ref === undefined) continue
-    const to = before !== undefined ? (before.j > cx.i ? before.j - 1 : before.j) : ref.j > cx.i ? ref.j : ref.j + 1
+    const at = before !== undefined ? before.j : ref.j + runAt(cx, field, ref.j)
+    const to = at > cx.i ? at - n : at
     if (to === cx.i) continue
     const [pos, c] = [slotPos(after, before, along, 8, 0), center(ref.box)]
     const label = `Put ${cx.label} ${slotWhere(cx, after, before)}`
     out.push(
       fixed(
-        { key: `order:${s}`, gesture: "order", label, patch: reorder(cx, to), layout: [] },
+        { key: `order:${s}`, gesture: "order", label, patch: reorder(cx, to, n), layout: [] },
         along === "x" ? { x: pos, y: c.y } : { x: c.x, y: pos }
       )
     )

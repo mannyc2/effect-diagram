@@ -52,6 +52,8 @@ dist/internal/board/words.d.ts
 dist/internal/board/words.js
 dist/internal/stage/camera.d.ts
 dist/internal/stage/camera.js
+dist/internal/stage/pointers.d.ts
+dist/internal/stage/pointers.js
 dist/internal/stage/stage.d.ts
 dist/internal/stage/stage.js
 dist/internal/stage/stageTypes.d.ts

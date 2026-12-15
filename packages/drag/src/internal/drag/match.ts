@@ -315,10 +315,17 @@ const pointIn = <M, A>(active: Active<M, A>): Point | undefined => {
   return leaf?.geom._tag === "Point" ? leaf.geom.eff : undefined
 }
 
-/** Whether a between's child is a state whose target is not known yet: guess-less, its render still to land. */
+/**
+ * Whether a between's child is still to be placed: a state whose target is not known yet (guess-less), its render still
+ * to land. A nested between is placed once each of its own children is. A vary always is: guessed, or anchored where
+ * the press holds its grabbed point (`varyOf`). A state whose render has landed is placed, its target known or not:
+ * one that draws no held part never will be, and the blend stands for the others.
+ */
 const unplaced = <M, A>(active: Active<M, A>): boolean => {
-  const leaf = activeLeaf(active)
-  if (leaf === undefined || leaf.status._tag === "Bad") return false
+  if (active._tag === "Blended") return !active.placed
+  if (active._tag !== "Leaf") return false
+  const leaf = active.leaf
+  if (leaf.status._tag === "Bad" || leaf.status._tag === "Drawn") return false
   return leaf.geom._tag === "Point" ? leaf.geom.eff === undefined : leaf.geom.effBox === undefined
 }
 

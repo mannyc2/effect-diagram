@@ -58,7 +58,8 @@ A test earns its place when:
 
 Working rules:
 
-- Every bug fix starts as a red test, committed in the same lane before the fix.
+- Every bug fix comes with a test that fails without it. Through M2, the red test was its own commit, before the fix.
+  From M3 on, the fix and its test are committed together (see "Lane process").
 - A law that checked nothing fails. Zero cases, zero edits or zero moves is a failure, not a pass.
 - A spec box is ticked only with a link to the law or golden test that proves it.
 - A milestone first turns red the audited bugs its work stands on, and fixes them before building on top.
@@ -172,7 +173,7 @@ already compile against them, after small fixes to their own spec text.
 
 ### M2: Phase 4, drag and board (G3 green)
 
-_In progress, led from gpu since 2026-12-14._
+_Closed 2026-12-15 (see "The close" at the end of "Merged so far"). Led from gpu from 2026-12-14._
 
 - **Merged so far:**
   - The v1 drag set aside as `DragV1`/`DragTestingV1` (4e477800), so C2 is built at its final paths while every
@@ -620,6 +621,22 @@ _In progress, led from gpu since 2026-12-14._
       - REBASED_REACH: a zone shown by its reach loses it across an edit, and owes the 64 px admission again.
     - **Open, M5:** `Diagram.moves` still offers the three moves PLACELESS bars, so an agent can make an edit the
       drawing leaves out (see M5).
+  - **The close (2026-12-15), by the user's call.** M2's two criteria, G3 green and the type test against the real
+    modules, had been met for some 15 hours while the lanes kept finding edge cases. An outside audit
+    (`audit-2026-12-15.md`) counted 700 full gates. The user closed M2 and set the lean process (see "Lane process").
+    The last batch merged:
+    - m2-feel-laws' round 4 (64beaccd): `betweenExactAtVertices` allows twins, each mark as far off as they draw it
+      apart, plus 0.05 px; TWIN_TREMOR pinned on a lamp that winks with the twin that weighs (94.87 px against 75.89);
+    - the gate speed-up (`origin/v2/m2-gate-speed`, 914de4d9): the feel laws cache pure scene reads, skip what has no
+      pairs, short-circuit identical frames, and posing's feel tests run one `dragFeel` per part;
+    - m2-drag's FOLD_JUMPS (5e14fdcf): a vary's numbers shown are paced to what the pointer's move explains;
+    - m2-ui's items 1 and 2 (4d826cf8): the hover follows the mouse, and a pinch is two fingers;
+    - the speed-up's follow-ups (c3988608): `drag-feel.test.ts` split by target into four files that run side by side
+      (127 s on one worker, 39 s on four); Parcel's feel laws one `dragFeel` per group (the same results, no faster:
+      checking the laws is the cost); `keyboardDragLaw` at 20 runs, where Wardley still fails, on another case.
+
+    m2-drag's and m2-ui's unfinished work is parked on `v2/m2-drag-parked` and `v2/m2-ui-parked`. Everything left
+    open is in M5's "Parked at M2's close".
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -830,21 +847,26 @@ _In progress, led from gpu since 2026-12-14._
 
 ### M3: Phase 5 (G4 green)
 
-- EventLog with HLC as `Board.Persistence`, plus `eventLogHlcConvergence` with non-converging mutants. Type tests E2
-  and E3.
-- `LayerRef` live reload: a cli `--watch`, and the docs.
-- AgUi's `animate` verb.
-- DNS resolve-and-pin by default in apps/cli.
-- **Page tools during a drag.** A drag reads its feel at the press's zoom, and its session's camera is fixed for the
-  drag's life (M2). A page tool that moves the camera mid-drag, such as a touch pan or a pinch, must either end the
-  drag or carry the new camera into the session. Spec 04 says this; the page-tools contract decides which.
-- **Safari's trackpad pinch.** Safari sends a pinch as WebKit's `gesturechange`, not as a Control wheel, and the
-  gesture mount reads no `GestureEvent`. Check it in Safari with the page tools.
-- **Touch on a real phone.** In headless Chrome under CDP, a touch that landed on a part reached the board only with
-  the touch's next event, 70 ms late in a drag (m2-ui, `ui-events.md`). That may be how CDP dispatches touches. Check a
-  touch drag on a phone before touch is called done.
+_In progress from 2026-12-15, in three lanes: m3-sync, m3-cli and m3-agui._
+
+**Exit bar.** M3 ends the moment these pass. Anything else found on the way goes to M5 or M6 as one bullet.
+
+- [ ] EventLog with HLC as `Board.Persistence` (`effect-diagram/Board/EventLog`), plus `eventLogHlcConvergence` with
+      non-converging mutants (m3-sync).
+- [ ] Type tests E2 and E3 (m3-sync).
+- [ ] G4 green (m3-sync).
+- [ ] `LayerRef` live reload: a cli `--watch`, and its docs (m3-cli).
+- [ ] DNS resolve-and-pin by default in apps/cli (m3-cli).
+- [x] AgUi's `animate` verb (m3-agui, bc0c24b5): each call's animation is previewed as keyframes, in a `CUSTOM`
+      `effect-diagram/animation` event after its result.
+
+The page tools during a drag, Safari's trackpad pinch and touch on a real phone moved to M5 (see "Parked at M2's
+close").
 
 ### M4: Phase 3 for real (G5 and G2 green)
+
+**Exit bar.** M4 ends the moment these pass: the Solver wiring (G5 green), the Visual migration as D1 scopes it, the
+listed motion and render fixes, Spec 06's figure and reel (D3), and G2 green. Anything else goes to M5 or M6.
 
 - **Solver wiring.**
   - `draw` reads the optional Solver and runs `solveAll` concurrently, in place of the 32-round loop.
@@ -880,7 +902,8 @@ _In progress, led from gpu since 2026-12-14._
   - `Effect.context` clobbering in AgUi and video;
   - `Kanban.move`;
   - chart scales (inverted domains, NaN, empty Gantt/XyChart);
-  - from M2's ported feel tests, kept as `it.fails` in `test/laws/drag-feel.test.ts`:
+  - from M2's ported feel tests, kept as `it.fails` in `test/laws/drag-feel.ts` (run by `drag-feel-flowcharts` and
+    `drag-feel-types-1` to `-3`):
     - ROUTE_JUMPS: the router's bracket detour (`layout/detour.ts` `around`) is discontinuous in node positions;
     - HALO: a label's halo is drawn only while a dot touches its spot (quadrant; xychart, sankey, gantt and wardley
       halo the same way). Grading it changes what charts show, so decide the look first;
@@ -888,11 +911,48 @@ _In progress, led from gpu since 2026-12-14._
       in `test/laws/drag-feel-diagram.test.ts`);
   - a text mixed between different line counts dips in size mid-mix (M2 kept its box continuous; see M2's "Decided");
   - ELK orphans and parent cycles;
-  - the three moves PLACELESS bars in M2 (a Treemap node out of its section, a Wardley link's `to` end onto its own
-    pipeline, a Swimlane line onto an empty lane): `Diagram.moves` still offers them, so an agent can make an edit the
-    drawing leaves out. Each type stops offering its move, or its drawing gives it a place (Swimlane: a route to an
-    empty lane, in `packages/layout`);
   - kits-a2's `FIXED_*` port constraints.
+- **Parked at M2's close** (the user's call, 2026-12-15). m2-drag's unfinished round 7 is on `v2/m2-drag-parked`, with
+  its reds at fd830c82 on `v2/m2-drag`. m2-ui's item 3 is on `v2/m2-ui-parked`, with its reds at 505649bb and 68c79506
+  on `v2/m2-ui`.
+  - The drag engine:
+    - the rest freeze: FOLD_JUMPS's pacing allows nothing at rest (`solve.ts:156`), so a vary stopped past a fold
+      keeps the numbers it had there, and a drop lands them;
+    - `nearestNumbers` scans numbers that break a vary's `m.check` (`solve.ts:96-131`), so a solve can miss a nearer
+      minimum that keeps it;
+    - BOX_BLEND: resetting the tremor anchor at each sample (`glide.ts:200`) reads a steady walk as tremor;
+    - REST_CYCLE: a landing's correction smaller than its render's rounding still counts as a correction;
+    - REBASED_REACH: a zone's reach isn't carried across a rebase (`rebase.ts:91`; the red is in
+      `diagnosed-places.test.ts`);
+    - PLACELESS: a state or a zone whose render draws no held part should be refused (two lines in `land()`; the reds
+      are in `diagnosed-places.test.ts` and `keyboard.test.ts`). Its three moves are a Treemap node out of its section,
+      a Wardley link's `to` end onto its own pipeline, and a Swimlane line onto an empty lane. `Diagram.moves` still
+      offers them, so an agent can make an edit the drawing leaves out. Each type stops offering its move, or its
+      drawing gives it a place (Swimlane: a route to an empty lane, in `packages/layout`);
+    - TWIN_TREMOR: hold one twin under tremor (the pin is in `drag-feel-twins.test.ts`).
+  - The catalog: `values.ts`'s `onGrid` rounds a value's starting numbers, so a pointer drag from an off-grid value
+    snaps on press. The root cause is `Nodes.reach` (`nodes.ts:263`), which passes `OnDrop` without applying its `f`,
+    so `Diagram.moves` offered unrounded values.
+  - The laws: `betweenExactAtVertices` reads a mark against the anchor's render alone, so a mark off by the twins'
+    split, away from the twin, passes. Read it against the twin's render too.
+  - The board and its gestures:
+    - a camera change re-hovers twice (`board.ts:328`; `live.ts:258` and `:362`), and `camera === live.framed` can
+      race on back-to-back framings;
+    - m2-ui's item 3: a page scroll under a still mouse re-hovers;
+    - the audit's gesture catches: the scroll listener's target guard, a scroll that moves the board from under the
+      mouse, a wheel updating the remembered point, and `steady` and `spent` leaking when no `pointerleave` fires.
+  - Cynefin's "+N more": a press there takes the last item it counts. Decide whether it should.
+  - Browser checks:
+    - re-record `ui-events.md` rows 2 and 4, and the drops;
+    - the page tools during a drag: a tool that moves the camera mid-drag ends the drag or carries the camera into
+      the session, as the page-tools contract decides;
+    - Safari's trackpad pinch, sent as WebKit's `gesturechange`;
+    - touch on a real phone, since under CDP a touch reached the board 70 ms late.
+- **From M3's lanes:**
+  - AgUi's `animate` takes any finite `fps`, and its audit builds `duration × fps / 1000` sample times, so a huge one
+    can exhaust memory;
+  - AgUi's preview runs `animate` a second time, as frames: one more compile per call;
+  - the preview's keyframes fall at clip ends, so a pulse previews only at rest.
 - **Laws:**
   - `retargetC1`: a real right derivative.
   - `playerLifecycle`: carry left on, velocities asserted, `awaitSettled` raced against scope close.
@@ -933,7 +993,11 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
     Neither gap shows on Parcel or the docs today.
 
   M2 built the quadratic velocity fit and the chain stack's pops.
+- **Spec 04 §5's boxes:** tick them from the evidence in `s5-boxes-1-2.md` and `s5-boxes-4-5.md` (the M2 notes), and
+  name the deferrals: `layerCobyla` isn't COBYLA, zones are boxes with a reach, and `between` uses Delaunay weights.
 - **Curation:** a script diffs each sheet's export list against the built API.
+- **From M3's lanes:** curation/05 §3.1 describes an old AgUi surface (`PROVISIONAL_SCENE` events, a `stream`
+  method); `packages/agent/README.md` lists only `Agent`.
 
 ### M7: ship (goals 3 and 4)
 
@@ -1020,33 +1084,49 @@ D2, D4 and D5 are settled:
 
 ## Lane process
 
-- Lanes start from the `v2/phases` tip and merge back within about a day. No lane works from a stale base.
-- Lanes run `bun run ready --fast`, with `READY_WORKERS` set when lanes share a machine. The lead runs the full ready
-  at integration and regenerates `etc/files.txt`.
-- Briefs follow the permission-prompt rules: fresh folders, guarded paths, no deletes in loops.
-- Every session ends with its work committed to its lane branch.
+From M3 on, the process is lean, by the user's standing orders of 2026-12-15: build each milestone's deliverables
+first, and hill-climb in M5 and M6.
 
-Every lane brief carries these rules (the M1 briefs did, and every lane kept them):
+- **A hard exit bar.** A milestone ends the moment the deliverables in its "Exit bar" pass. An edge case, polish item
+  or bug found outside the bar is logged as one bullet under M5 or M6. There are no polish or diagnose rounds inside
+  M3 or M4.
+- **Fresh lanes.** Each lane is a fresh subagent for one task, retired after one or two rounds (about three
+  compactions at most). A lane never pins a bug for another lane as `it.fails`. A fix of 10 lines or fewer that no one
+  else is editing lands directly; anything else goes to M5.
+- **Fast loops.**
+  - A lane runs the test files it touches (`bun run test -- <files>`) and `bun run ready --only types,lint`.
+  - Only the lead runs the full `bun run ready`, and regenerates `etc/files.txt`. It runs once per batched integration
+    or milestone close, and never twice on the same tree.
+- **No per-fix ceremony.**
+  - Implementation and tests are committed together. There is no separate red commit, the lead doesn't re-check each
+    commit against its parent, and nobody writes throwaway mutation scripts.
+  - Planted mutants are written once, for a new law only, such as `eventLogHlcConvergence`.
+- **Short records.** FINISH is updated once per milestone, as short checklist bullets. Commit messages are one or two
+  lines.
 
-- One worktree and one branch per lane, made by the lead from the `v2/phases` tip with deps installed. A lane commits
-  only there, never merges into `v2/phases` (the lead does), never pushes, never uses `git stash`, and writes no
+Every lane brief carries these rules:
+
+- **Branches.** One worktree and one branch per lane, made by the lead from the `v2/phases` tip. A lane commits only
+  there and never merges into `v2/phases`; the lead does. A lane never pushes, never uses `git stash`, and writes no
   Co-Authored-By lines.
-- `bun`, never node/npm/npx; `bun x dprint fmt <files>`.
-- No command a permission prompt would flag: no `rm -rf`, `find -delete`, `xargs rm`, deletes in loops, or writes
-  outside the worktree and the session scratchpad.
-- The test standard above. Every bug fix starts as a red test in its own commit, then the fix; a red test that passes
-  on the current code means the report was wrong, and stays as a guard. The law that should have caught a bug changes
-  in the red commit, so that commit shows it failing.
-- No rule relaxed: lint, the PURE-marker gate, max-lines, complexity ≤ 20, no disable comments. Effect 4 idioms the
-  lint demands: `effect/Array`, `effect/String`, `effect/Number` over native methods (`Array.filterMap` takes a
-  `Result`; JS's `Number` is `globalThis.Number` beside `effect/Number`); `String.replace` takes no callback; no
-  `JSON.stringify` in Effect code; `Effect.forEach` needs `{ concurrency }`; no floating promises. Every
-  `@ts-expect-error` starts with its TS codes.
-- Expected answers worked out by hand, never read back from the code under test. An assertion blocked by a known bug
-  elsewhere is `it.fails` with a comment naming the bug and its milestone, and is flipped when that lands.
-- Gate with `READY_WORKERS` set; the full `bun run ready` passes before the lane reports. A timeout under load is
-  re-run once before it is chased.
-- The report: per item, real or not, the red test, the fix commit, what is left open, and every spec text changed.
+- **Tools.** `bun`, never node/npm/npx; `uv` for Python; `bun x dprint fmt <files>`.
+- **Safe commands.** Nothing a permission prompt would flag: no `rm -rf`, `find -delete`, `xargs rm` or deletes in
+  loops, and no writes outside the worktree and the session scratchpad.
+- **No rule relaxed:** lint (`prefer-effect-*`), the PURE-marker gate, `pinned`, max-lines, complexity ≤ 20, dprint,
+  and no disable comments.
+  - The lint wants `effect/Array`, `effect/String` and `effect/Number` over native methods. `Array.filterMap` takes a
+    `Result`, and JS's `Number` is `globalThis.Number` beside `effect/Number`.
+  - `String.replace` takes no callback. There is no `JSON.stringify` in Effect code.
+  - `Effect.forEach` needs `{ concurrency }`, and there are no floating promises.
+  - Every `@ts-expect-error` starts with its TS codes.
+- **Expected answers** are worked out by hand, never read back from the code under test. An assertion a known bug
+  blocks is `it.fails`, naming the bug and its milestone.
+- **The report:** the commits, what passes, the `ready --only types,lint` line, the deferred bullets, and every spec
+  text changed.
+
+Through M2, every fix started as its own red commit, each lane ran the full gate before it reported, and the lead
+re-ran each red against its parent before merging. The outside audit of 2026-12-15 (`audit-2026-12-15.md` in the M2
+notes) counted 700 full gates in M2, and found a loop of rounds feeding each other.
 
 ## Rough size
 

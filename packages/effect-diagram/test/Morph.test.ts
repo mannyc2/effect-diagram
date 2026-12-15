@@ -198,5 +198,19 @@ describe("Morph.between, a text", () => {
       expect(drawn(s3)).toEqual([["title", ["C"], 0.643, box], ["title~1", ["B"], 0.357, box]])
       expect(drawn(s4)).toEqual([["title~1", ["C"], 0.4501, box], ["title", ["D"], 0.5499, box]])
     })
+
+    it("into a blend that crossfades it too, each text the end draws in its own words, near the end as at it", () => {
+      // The end draws "Done" 0.6 as "title" and "Final review" 0.4 as "title~1", in a box 26 × 0.6 + 70 × 0.4 = 43.6
+      // wide. At 0.99 "Final review" is both ends' own: 0.25 × 0.01 + 0.4 × 0.99 = 0.3985, keeping its copy's name;
+      // "Done" 0.6 × 0.99 = 0.594 keeps the id; "Draft" 0.75 × 0.01 = 0.0075 takes a new copy's name. The box mixes
+      // the texts the key draws, 40 × 0.01 + 43.6 × 0.99 = 43.564 wide; no text says what neither end has it say.
+      const end = Morph.between(scene(done), scene(review), 0.4)
+      const box = [10, 10.5, 43.564, 12]
+      expect(drawn(Morph.between(quarter, end, 0.99))).toEqual([
+        ["title~2", ["Draft"], 0.0075, box],
+        ["title~1", ["Final review"], 0.3985, box],
+        ["title", ["Done"], 0.594, box]
+      ])
+    })
   })
 })

@@ -7,17 +7,23 @@
  * one (A to B) runs from (56, 121) to (119.9, 121), two (B to C) and three (C to A) on the rows below it, 47 px apart.
  *
  * - Space on one picks it up at its middle, (87.95, 121), by its body. Its places: before three, its middle then at
- *   (87.95, 168), and after it, at (87.95, 215); until their renders land each waits at its slot, a little right of
- *   one's middle, at most 44.1 px across and 70.5 down, within the 45° of straight down the keys look along. So
- *   ArrowDown goes to the nearer, before three, and Enter lands it: two, one, three.
+ *   (87.95, 168), and after it, at (87.95, 215); until their renders land each is guessed at its slot straight below
+ *   (y 191.5, between two's row and three's, and 223, 8 px past three's), a line's slot lying across from the line
+ *   itself, which its ends keep there. So ArrowDown goes to the nearer, before three, and Enter lands it: two, one,
+ *   three.
+ * - Space on two (B to C, from (128, 168) to (191.9, 168)) picks it up at its middle, (159.95, 168). Its places:
+ *   before one (its middle then at (159.95, 121), guessed at y 113, 8 px above one's row) and after three; before
+ *   three is where it stands. ArrowUp goes straight up to before one, and Enter lands it: two, one, three. Guessed
+ *   across from one, the sibling it goes before, as a part's slot that is no line is, it would wait at (87.95, 113),
+ *   72 px left for 55 up: past the 45° of straight up, so ArrowUp would find nothing.
  * - Shift+Space picks it up at its end `from`, (56, 121), by that end. Its places: from B and from C, at B's and C's
  *   boxes until drawn (centres (128, 52) and (200, 52)), then at their lifelines on one's row ((128, 121) and
  *   (200, 121)); either way within 45° of straight right, B the nearer. So ArrowRight goes to B, and Enter lands one
  *   from B to B.
  *
  * Shown failing on a board whose target takes a line by its nearer end wherever it is pressed, as the engine and the
- * catalog did (Space holds one's end `from`, and nothing lies below it), and on Space without Shift for Shift+Space
- * (one's body, whose places lie down and to the left of right, so ArrowRight finds none).
+ * catalog did (Space holds one's end `from`, and nothing lies below it, nor above two's), and on Space without Shift
+ * for Shift+Space (one's body, whose places lie straight below, so ArrowRight finds none).
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Board from "effect-diagram/Board"
@@ -44,6 +50,7 @@ const ABC: Model = {
   ]
 }
 const ONE = "steps/a->b"
+const TWO = "steps/b->c"
 
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
@@ -70,18 +77,19 @@ const shown = (s: Board.State<Model>) =>
     : s.interaction._tag
 
 /**
- * One picked up with `pick` (Shift held where `shift`), carried with `arrow` and dropped with Enter: where the keys
+ * `part` picked up with Space (Shift held where `shift`), carried with `arrow` and dropped with Enter: where the keys
  * press it, the key the arrow shows, and the steps the drop leaves, each as from, to and words.
  */
 const carried = (
   options: Board.Options<Model>,
+  part: string,
   shift: boolean,
-  arrow: "ArrowDown" | "ArrowRight"
+  arrow: "ArrowDown" | "ArrowRight" | "ArrowUp"
 ) =>
   scoped(Effect.gen(function*() {
     const s = yield* TestSession.make(Sequence)(ABC, { animate: false, width: 640, ...options })
-    expect(yield* s.at(ONE)).toEqual({ x: 87.95, y: 121 })
-    yield* s.board.select([ONE])
+    expect([yield* s.at(ONE), yield* s.at(TWO)]).toEqual([{ x: 87.95, y: 121 }, { x: 159.95, y: 168 }])
+    yield* s.board.select([part])
     yield* s.key("Space", shift)
     const held = yield* s.state
     const pressed = held.interaction._tag === "Dragging" ? held.interaction.preview.pointer : undefined
@@ -108,8 +116,23 @@ describe("the keys take a line as a pointer does (D7)", () => {
         "order:1",
         [["b", "c", "two"], ["a", "b", "one"], ["c", "a", "three"]]
       ]
-      expect(yield* carried({}, false, "ArrowDown")).toEqual(byBody)
-      yield* rejects(Effect.map(carried({ target: broken }, false, "ArrowDown"), (got) => expect(got).toEqual(byBody)))
+      expect(yield* carried({}, ONE, false, "ArrowDown")).toEqual(byBody)
+      yield* rejects(
+        Effect.map(carried({ target: broken }, ONE, false, "ArrowDown"), (got) => expect(got).toEqual(byBody))
+      )
+    }))
+
+  it.effect("Space picks a message up by its body: ArrowUp puts it before the step above it", () =>
+    Effect.gen(function*() {
+      const byBody = [
+        { x: 159.95, y: 168 },
+        "order:0",
+        [["b", "c", "two"], ["a", "b", "one"], ["c", "a", "three"]]
+      ]
+      expect(yield* carried({}, TWO, false, "ArrowUp")).toEqual(byBody)
+      yield* rejects(
+        Effect.map(carried({ target: broken }, TWO, false, "ArrowUp"), (got) => expect(got).toEqual(byBody))
+      )
     }))
 
   it.effect("Shift+Space picks a line up by its end from: ArrowRight points it elsewhere", () =>
@@ -119,8 +142,8 @@ describe("the keys take a line as a pointer does (D7)", () => {
         "end:from:participants/b",
         [["b", "b", "one"], ["b", "c", "two"], ["c", "a", "three"]]
       ]
-      expect(yield* carried({}, true, "ArrowRight")).toEqual(byEnd)
+      expect(yield* carried({}, ONE, true, "ArrowRight")).toEqual(byEnd)
       // Broken: Shift+Space read as Space.
-      yield* rejects(Effect.map(carried({}, false, "ArrowRight"), (got) => expect(got).toEqual(byEnd)))
+      yield* rejects(Effect.map(carried({}, ONE, false, "ArrowRight"), (got) => expect(got).toEqual(byEnd)))
     }))
 })

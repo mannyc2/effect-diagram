@@ -27,11 +27,14 @@ const real: Driver = {
   feel: Drag.Feel
 }
 
-/** The real engine whose previews draw each mark as `mark` redraws it, by where the knob's centre is drawn. */
-const planted = (mark: (m: Scene.Mark, knob: number) => Scene.Mark): Driver => ({
-  ...real,
+/**
+ * The `base` driver (the real engine unless given another) whose previews draw each mark as `mark` redraws it, by where
+ * the knob's centre is drawn.
+ */
+const planted = (mark: (m: Scene.Mark, knob: number) => Scene.Mark, base: Driver = real): Driver => ({
+  ...base,
   start: (target, options) =>
-    Effect.map(real.start(target, options), (session) => {
+    Effect.map(base.start(target, options), (session) => {
       const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
         const knob = Array.findFirst(p.scene.marks, (m) => m.id === KNOB && m._tag === "Rect")
         const at = Option.match(knob, { onNone: () => NaN, onSome: (m) => Scene.bounds([m]).x + 5 })
@@ -198,4 +201,23 @@ describe("glides reads a mark's move off its outline's points, not its box alone
       expect(result?.message).toBeUndefined()
       expect(result?.checked).toBeGreaterThan(0)
     }))
+
+  /**
+   * The mouth drawn 40 px right once the knob's centre passes 52: at zoom 0.5, as the pointer moves 2.5 px and the knob
+   * from 50 to 55, its box's sides move 20 px, past the 15.5 px its points' 3 px a px allows.
+   */
+  it.effect("rejects the mouth jumping 40 px, past what its points allow", () =>
+    Effect.map(
+      lawOn(
+        planted((m, knob) => (m.id === "mouth" && knob > 52 ? { ...m, transform: [1, 0, 0, 1, 40, 0] } : m), whole),
+        "small",
+        joined
+      ),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "small fails on case 0, part knob, zoom 0.5, seed 1: mark mouth jumped 20.00 px as the pointer moved 2.50 px"
+        )
+      }
+    ))
 })

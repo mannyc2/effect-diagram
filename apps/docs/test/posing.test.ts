@@ -276,17 +276,20 @@ const BLEND_REBASE = "after a rebase, the face's between keeps the scene on scre
   "render is the edit's face, its grab 8.80 px from the pointer, easing back as happy fades in; with the kernel's " +
   "`fadeIn` off too (drag/diagnosed-rigs.test.ts JOINED_REBASE; m2-drag, M2)"
 // m2-diagnose found `BLEND_REBASE` and the three below but one the engine's, each cut down to the slider in
-// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's.
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`, and `MOUTH_OUTRUNS` the law's and morph's. The
+// law's part was small's, with the kernel's `fadeIn` off: the face's join moves the mouth point by point, its box's
+// top edge the upper lip's middle while it frowns and its corners once it smiles, faster than the listed renders'
+// boxes, which glides read alone. It reads a mark's move off its outline's points too now (feel/rate.ts;
+// `../../../packages/effect-diagram/test/laws/drag-feel-rate.test.ts`), and small holds on the face with `fadeIn` off.
 const RATE_MATCHES = "a 60 Hz move is matched at its own point alone, its coalesced points feeding the velocity only " +
   "(kernel.ts defaultKernel.matched): the start's narrow window between two poses at zoom 0.5 never shows at 60 Hz; " +
   "matching each coalesced point in turn holds it (spec 04 §4.1 law 12; drag/diagnosed-rigs.test.ts COALESCED; " +
   "m2-drag, M2)"
-const MOUTH_OUTRUNS = "the face's join is linear point by point, but the mouth's box is not: its top edge is the " +
-  "upper lip's middle while it frowns and its corners once it smiles, so oops toward happy moves it all 3.52 px in " +
-  "the first 18% of the blend, 5.53 px for a 2.45 px step at zoom 2 against 5.39, with the kernel's `fadeIn` off " +
-  "(glides reads a mark's speed off its box, feel/laws/continuous.ts; m2-feel-laws, M2); with it on, a join's " +
-  "render crossfades in (JOIN_FADES), an open mouth into a closed one whose far corner morph pulls in " +
-  "(drag/diagnosed-rigs.test.ts OPEN_INTO_CLOSED; m2-diagnose, M2), and jitter finds tremor moving the mouth 4.31 px"
+const MOUTH_OUTRUNS = "tremor moves the face's mouth past jitter's 4 px: at (97.06, 96.37), zoom 0.5, 4.31 px, as a " +
+  "join's render crossfades in (JOIN_FADES), an open mouth into a closed one whose far corner morph pulls in " +
+  "(drag/diagnosed-rigs.test.ts OPEN_INTO_CLOSED; m2-diagnose, M2); with the kernel's `fadeIn` off, 4.26 px at zoom " +
+  "2 from the oops face, where the join moves the mouth over 2 px a px of the pointer, so a 2 px tremor " +
+  "moves it past 4 px however it is drawn (jitter's fixed bound on a blend, spec 04 §4.1 item 11; for the lead, M2)"
 const BODY_ROUND_TRIP =
   "the first match holds nothing for the start (match.ts pick; FIRST_MATCH's cause): at zoom 0.5 " +
   "tall's anchor is 5.75 px from the press, so tall takes the first match there, and back at the press the start, " +

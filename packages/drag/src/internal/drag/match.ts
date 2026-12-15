@@ -253,20 +253,69 @@ const onePlace = <M, A>(a: Result<M, A>, b: Result<M, A>): boolean => {
 }
 
 /** Whether a result is a zone's state where the zone holds the pointer (`holdOf`). */
-const holding = <M, A>(c: Ctx<M, A>, r: Result<M, A>): boolean => {
-  const hold = r.active._tag === "Leaf" ? holdOf(c.m, r.active.leaf) : undefined
+const holding = <M, A>(c: Ctx<M, A>, r: Result<M, A> | undefined): boolean => {
+  const hold = r?.active._tag === "Leaf" ? holdOf(c.m, r.active.leaf) : undefined
   return hold !== undefined && inBox(hold, c.p)
 }
 
 /**
- * The nearest result, ties to the smaller zone, then to the first listed. With hysteresis the one shown keeps winning
- * within `stickiness`, outright while it is within `lockPast` of the pointer, and under tremor while it is a pick at
- * all; at the first match the start's own state is the one shown (drag-semantics 1). Off tremor, never against a
- * state drawn at its place, at its gap: two states the pointer cannot tell apart have no boundary between them for a
- * hold to keep, and are the first listed's from the pointer's next move, so they settle alike however their renders
- * land (law 6), and a render landing at rest changes nothing shown (law 2). Nor, a zone, against a smaller zone where
- * both hold the pointer: a zone holds the pointer over its box, but not over a smaller zone inside it, which has no
- * other way to take it (inside both, both gaps are 0).
+ * How far from the pointer a state's place is, where it draws the grabbed point, with what it still owes: a state's
+ * gap; a zone's reach, wherever its box is.
+ */
+const placeGap = <M, A>(c: Ctx<M, A>, r: Result<M, A>): number => {
+  const leaf = r.active._tag === "Leaf" ? r.active.leaf : undefined
+  if (leaf?.geom._tag !== "Zone") return leaf === undefined ? Infinity : r.gap
+  const reach = leaf.geom.reach
+  return reach === undefined ? Infinity : hyp(reach, c.p) + leaf.penalty
+}
+
+/** The result whose place is nearest the pointer, within `within`, if any. */
+const placeNear = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>, within: number): number | undefined => {
+  let [place, gap] = [-1, within]
+  Array.forEach(results, (r, i) => {
+    const d = placeGap(c, r)
+    if (d < gap) [place, gap] = [i, d]
+  })
+  return place < 0 ? undefined : place
+}
+
+/**
+ * The nearest result, ties to the smaller zone, then to the first listed; but where that is a zone whose box holds the
+ * pointer, the state whose place is nearest it within `within`, if any (`placeNear`): the pointer is where that state
+ * draws the part. With that place.
+ */
+const nearestOf = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>, within: number) => {
+  let [best, gap, area] = [-1, Infinity, Infinity]
+  Array.forEach(results, (r, i) => {
+    if (r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) return
+    ;[best, gap, area] = [i, r.gap, r.area]
+  })
+  const place = placeNear(c, results, within)
+  return { best: place !== undefined && holding(c, results[best]) ? place : best, place }
+}
+
+/**
+ * Whether a zone shown gives up the pointer it holds to `b`: a smaller zone that holds it too, or the state whose place
+ * is by it (`place`). A zone holds the pointer over its box, but not over a smaller zone inside it, nor within the
+ * stickiness of where another move draws the part, which have no other way to take it (inside a zone its gap is 0);
+ * unless its own place is within the stickiness too, where it holds as a state there does (`within`).
+ */
+const yields = <M, A>(
+  c: Ctx<M, A>,
+  w: Result<M, A>,
+  b: Result<M, A> | undefined,
+  place: boolean,
+  within: number
+): boolean =>
+  holding(c, w) && placeGap(c, w) >= within && (place || (b !== undefined && b.area < w.area && holding(c, b)))
+
+/**
+ * The nearest result (`nearestOf`). With hysteresis the one shown keeps winning within `stickiness`, outright while it
+ * is within `lockPast` of the pointer, and under tremor while it is a pick at all; at the first match the start's own
+ * state is the one shown (drag-semantics 1). Off tremor, never against a state drawn at its place, at its gap: two
+ * states the pointer cannot tell apart have no boundary between them for a hold to keep, and are the first listed's
+ * from the pointer's next move, so they settle alike however their renders land (law 6), and a render landing at rest
+ * changes nothing shown (law 2). Nor, a zone, where it yields (`yields`).
  */
 const pick = <M, A>(
   c: Ctx<M, A>,
@@ -275,20 +324,17 @@ const pick = <M, A>(
   stickiness: number,
   lockPast: number
 ): number => {
-  let [best, gap, area] = [-1, Infinity, Infinity]
-  Array.forEach(results, (r, i) => {
-    if (r.gap === Infinity || r.gap > gap || (r.gap === gap && r.area >= area)) return
-    ;[best, gap, area] = [i, r.gap, r.area]
-  })
+  const { best, place } = nearestOf(c, results, stickiness)
   if (!c.m.kernel.hysteresis) return best
+  const b = results[best]
+  const gap = b?.gap ?? Infinity
   const was = c.m.winners.get(path) ??
     (startShown(c.m) ? startAmong(c, results, (r) => r.gap - gap < stickiness || r.gap <= lockPast) : undefined)
   const w = was === undefined ? undefined : results[was]
-  const b = results[best]
   if (was === undefined || w === undefined || w.gap === Infinity) return best
   if (c.hold) return was
   if (b !== undefined && w.gap === gap && onePlace(w, b)) return best
-  if (b !== undefined && b.area < w.area && holding(c, b) && holding(c, w)) return best
+  if (yields(c, w, b, best === place, stickiness)) return best
   if (w.gap <= lockPast) return was
   return w.gap - gap < stickiness ? was : best
 }

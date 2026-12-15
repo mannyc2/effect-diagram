@@ -1,8 +1,8 @@
 /**
  * Drop zones in the engine (`Drag.dropTarget`), each answer worked by hand off the marks drawn: what a zone covers, how
- * far past it the zone reaches, and how zones one inside another hold the pointer. Each is `it.fails` till the fix it
- * waits on lands. LANE_ZONE and NESTED_HOLDS, found making the catalog's `into` a drop zone, are in
- * `./diagnosed.test.ts`; the catalog's own walks are in `../catalog/zones.test.ts`.
+ * far past it the zone reaches, and how zones one inside another, or a zone and a state drawn inside it, hold the
+ * pointer. Each was `it.fails` till its fix landed. LANE_ZONE and NESTED_HOLDS, found making the catalog's `into` a
+ * drop zone, are in `./diagnosed.test.ts`; the catalog's own walks are in `../catalog/zones.test.ts`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -164,10 +164,11 @@ describe("a zone shown gives the pointer up within the stickiness of where anoth
    * 20.5 px: from 141.5 each is inside outer's frame and left of inner's, so outer's zone holds the pointer and shows
    * (at 162, 3 px from where outer draws Hello); at 223.5, where the move into inner draws Hello is 20.5 px off, past
    * the stickiness (8): outer holds; at 244 the pointer is there: that move shows, and a drop lands Hello in inner.
-   * Before, a zone shown held the pointer over its box against a state drawn there, at its gap, 0 (`lockPast`): the drag
-   * showed outer to the end and the drop landed Hello in outer.
+   * A zone shown holds the pointer over its box, but not within the stickiness of where another move draws the part.
+   * Before, it held it against a state drawn there, at its gap, 0 (`lockPast`): the drag showed outer to the end and the
+   * drop landed Hello in outer.
    */
-  it.effect.fails("carried to where the move into inner draws Hello, inside outer's frame, that move shows (match.ts; M2)", () =>
+  it.effect("carried to where the move into inner draws Hello, inside outer's frame, that move shows (match.ts; M2)", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, nested)
       const outer = moveOf(Sequence, nested, scene, ["steps", "hello"], "into:in:steps/outer")

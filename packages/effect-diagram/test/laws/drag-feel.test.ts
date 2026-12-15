@@ -124,23 +124,21 @@ interface Known {
 // (36847ac6); none was named by another lane. A planted pick that makes the start's own state the closest's winner at
 // the first match clears Gantt's chatter, not the ones `CHATTER` names. The second round fixed Sankey's `still` (a
 // vary's first sample made its match), and the free layout's first-match chatter gave way to `ROUTE_JUMPS`.
-// m2-diagnose found the causes of the rest: two the engine's (`CHATTER`, `TEXT_SNAPS`), each cut down to the slider in
+// m2-diagnose found the causes of the rest: one the engine's (`CHATTER`), cut down to the slider in
 // `../drag/diagnosed.test.ts`; one the law's reading of spec 04 law 2, or the engine's fade (`SCENE_GROWS`), the
 // lead's to say; and two a drawing's, a layout's routing and a chart's halo, reported as too large to fix there. None
 // is `JOIN_FADES` in disguise: no join draws any of them, and the fade only spreads each jump (with the kernel's
 // `fadeIn` off, the route's is 80.80 px). m2-interaction's catalog fixes (a part keyed by its place followed through an
 // order move, a free node's pins in the engine's frame) cleared Gantt's `small`, Kanban's `still` and the free
-// layout's `small`; with the held key right, the pointer reaches the order moves of Gantt and Journey, whose labels
-// snap. The free layout's `still` and `blend` changed with them and wait for m2-diagnose to look again.
+// layout's `small`; with the held key right, the pointer reached the order moves of Gantt and Journey, whose labels
+// snapped as a landing's fade mixed them (`TEXT_SNAPS`, cut down to the slider too). Morph now crossfades a text whose
+// words change (m2-diagnose's fix), which clears `still` on Gantt, GitGraph, Ishikawa and Journey; it shows Sankey's
+// label crossfading as its number changes, which `small` reads as no listed change lets it (`WORDS_UNCOUNTED`). The
+// free layout's `blend` meets the router's swap on another line (`ROUTE_JUMPS`); its `still` is `RE_GRID`.
 const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
   "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
   "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
   "apart from closest's (match.ts evalWhenFar and pick; drag/diagnosed.test.ts CHATTER; m2-drag, M2)"
-const TEXT_SNAPS = "at rest, a landing's fade mixes a label by Morph, which takes its words, widths, font and anchor " +
-  "whole from the heavier side, so it jumps at the fade's middle: a task's label or score keyed by its place and " +
-  "handed to the next task (Gantt's 74.90 px, Journey's 50.48 px), a commit's chip (chip/8, 55.92 px), a cause's " +
-  "label turned from middle to end (view.ts framedOf, morph marks.ts mixMarks; drag/diagnosed.test.ts TEXT_SNAPS; " +
-  "a text mix crossfades, m2-diagnose, M2)"
 const SCENE_GROWS = "at rest, a render that lands on a larger scene moves a mark farther than the press's scene's " +
   "diagonal in its admitMs fade, and still bounds it by that diagonal: an arrowhead 29.90 px a sample against 29.25 " +
   "as the free layout grows from 290 px wide past 470, a Mindmap line 138.89 px against 95.88 (1994.5 px in 120 ms) " +
@@ -152,7 +150,14 @@ const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: a
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
   "(packages/layout detour.ts around and throughBoxes; the layout's, moved to M5). Since m2-interaction's pin fix, " +
-  "blend's first case is edges/n0->n2 jumping 3.84 px for 1.50 px; m2-diagnose checks it is still the router"
+  "blend meets it first on edge n0->n2: as n0's pin moves from y 37.8 to 38.2, the line from n0's foot under n1 to " +
+  "n2's foot gives way to a bracket from n0's side round n2's far side, 45 px off, which the fade spreads at 3.84 px " +
+  "as the pointer moves 1.50 px, against 3.15"
+const WORDS_UNCOUNTED = "a landing's fade crossfades a label whose words change (morph text.ts, since TEXT_SNAPS), " +
+  "and glides counts the fade's opacity at the scene's diagonal while the rate it allows counts no change of " +
+  "words between the listed renders, only their boxes: Sankey's vary on links/Power->Homes fades 'Power 69.5' for " +
+  "'Power 65', 84.11 px of the 930.8 px diagonal a sample as the pointer moves 5.78 px, against 2 x 2.94 px a px " +
+  "(feel/laws/continuous.ts spread and glides; the law's, m2-feel-laws, or the lead's to say)"
 const RACED_REACH = "a drop racing a move lands on the vary the move matched, and the reach law reads whether the " +
   "drag showed a continuous state before the drop's own preview comes in, so it reads the vary's value as unreached " +
   "(feel/laws/stamps.ts dropChecked; m2-feel, M2)"
@@ -165,8 +170,8 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: ["a free layout"], bug: RE_GRID },
   { law: "still", on: ["a page's between on a free layout"], bug: SCENE_GROWS },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "still", on: ["Gantt", "GitGraph", "Ishikawa", "Journey"], bug: TEXT_SNAPS },
   { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
+  { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
   { law: "reach", on: ["Pie"], bug: RACED_REACH },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]

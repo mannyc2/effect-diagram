@@ -353,7 +353,7 @@ describe("INK_SNAPS: a text's or an icon's fill one state lacks mixes by weight 
    * answers none where a value is absent or is `none`, and the heavier side's stands): white till 0.5, then none named
    * or `none`, the ink or nothing in one frame.
    */
-  it.effect.fails(
+  it.effect(
     "a text's fill one state lacks mixes with its palette's text by the weights, an icon's with text2, black where the palette has neither, and a fill of none with clear: at 0.25, 0.49, 0.51 and 0.75 (morph blend.ts paintOf; m2-diagnose, M2)",
     () =>
       Effect.sync(() => {

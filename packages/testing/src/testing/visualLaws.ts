@@ -12,7 +12,8 @@
  * - `bounds`: every mark of a stacked, gridded or padded visual lies within the scene's size.
  * - `contiguousGroups`: the marks of each group are one run, as writers draw them, and each group is listed once (a
  *   scene drawn again with a visual behind it too).
- * - `idsOnce`: no id names two marks of a drawn scene, nor two groups, an id given twice too; or of the scenes given.
+ * - `idsOnce`: no id names two marks of a drawn scene, nor two groups, an id given twice or a scene brought in twice
+ *   too; or of the scenes given.
  *
  * Each law checks a guide visual first and then `runs` (50 unless given) drawn with `effect/Arbitrary`; a failure
  * carries the shrunk counterexample and the token that replays it (`LawResult`).
@@ -566,11 +567,15 @@ export interface IdsOptions extends VisualLawOptions {
 /**
  * No id names two of a drawn scene's marks, nor two of its groups: a writer keys an element by its mark's id (a
  * view's keyed elements, the SVG's `id`), and a morph or a drag's reflow pairs two drawings' marks by it, so a repeat
- * draws one mark in another's place. Over cards of two leaves in a row or a column, each card and leaf maybe given an
- * id from a few that repeat or read as the numbers `Visual` makes (`v`, `v.0`, `a.0`, `a#2`); the cards maybe joined
- * by labelled connectors with heads, the first called out, maybe framed by a labelled surround, maybe drawn twice as
- * localized copies (whose ids, unlike their names, are not sealed). With `scenes`, over those drawings instead. A
- * scene brought in (`fromScene`, `marks`) keeps its marks' and groups' ids as they are, so the cases bring none in.
+ * draws one mark in another's place. Over cards of two leaves in a row or a column, each leaf a box, a text, a line
+ * with an arrowhead or a scene brought in (`fromScene`, maybe under an id), each card and leaf maybe given an id from a
+ * few that repeat or read as ids `Visual` makes (`v`, `v.0`, `a.0`, `a#2`; `c.head0`, `c.gap`, `c.label-bg`, the marks
+ * a connector given `c` draws beside its own; `a.head0`, a line's arrowhead); the scene brought in holds a mark in a
+ * group and ids that read as ids given or numbers drawn (`a`, `a.0`, `v.0.0.0.0`, `c.head0`), so a case may bring it
+ * in twice, or beside the node whose id it spells; the cards maybe joined by labelled connectors with heads, labels on
+ * the line and a gap where they cross, the first maybe given the id `c` and called out; maybe framed by a labelled
+ * surround, maybe drawn twice as localized copies (whose ids, unlike their names, are not sealed). With `scenes`, over
+ * those drawings instead.
  */
 export const idsOnce = (options?: IdsOptions): Effect.Effect<LawResult, never, Text.TextMetrics> => {
   const onceIn = (scene: Scene.Scene, at: unknown) =>

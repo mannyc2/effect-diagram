@@ -44,6 +44,93 @@ describe("Visual: ids (a mark numbered under the id above it, no id drawn twice)
     expect(ids(sync(Visual.row([named("v.1"), box()], { gap: 8 })))).toEqual([["v.1", "v.1#2"], []])
   })
 
+  it("keeps the root's number v: a node given v is drawn apart, the numbers under the root unchanged", () => {
+    // The box given v is drawn v#2, as the root held v first; the other box is v.1 as it is with no id given.
+    expect(ids(sync(Visual.row([named("v"), box()], { gap: 8 })))).toEqual([["v#2", "v.1"], []])
+    // A card given v: its group and its boxes numbered under v#2.
+    expect(ids(sync(Visual.row([card("v"), box()], { gap: 8 })))).toEqual([["v#2.0", "v#2.1", "v.1"], ["v#2"]])
+  })
+
+  it("draws the marks a connector or a line draws beside its own apart from an id given that spells one", () => {
+    // Boxes p and q joined by the connector c, its label on the line and a gap under it, across three boxes given the
+    // ids of the gap, the head and the label's backing it draws: those keep them, the connector's take #2. In
+    // drawing order: the boxes, then the gap, the line, its head, the label's backing and the label.
+    const [p, q] = [Visual.ref("p"), Visual.ref("q")]
+    const joined = Visual.row([
+      box().pipe(Visual.bind(p)),
+      named("c.gap"),
+      named("c.head0"),
+      named("c.label-bg"),
+      box().pipe(Visual.bind(q))
+    ], { gap: 30 }).pipe(Visual.withOverlay([
+      Visual.connect(p.right, q.left, { id: "c", label: "to", labelSide: "center", crossing: "gap", arrow: "end" })
+    ]))
+    expect(ids(sync(joined))).toEqual([[
+      "p",
+      "c.gap",
+      "c.head0",
+      "c.label-bg",
+      "q",
+      "c.gap#2",
+      "c",
+      "c.head0#2",
+      "c.label-bg#2",
+      "c.0"
+    ], []])
+    // A line given a, its arrowhead drawn right after it, before the box given that head's id.
+    const headed = Visual.line({ x: 0, y: 5 }, { x: 20, y: 5 }, { head: "arrow" }).pipe(Visual.withId("a"))
+    expect(ids(sync(Visual.row([headed, named("a.head0")], { gap: 8 })))).toEqual([["a", "a.head0#2", "a.head0"], []])
+  })
+
+  /** A scene to bring in: m in the group g, and n in none. */
+  const brought: Scene.Scene = {
+    ...Scene.empty(20, 10),
+    groups: [{ id: "g" }],
+    marks: [
+      { _tag: "Rect", id: "m", role: "node", x: 0, y: 0, width: 10, height: 10, group: "g" },
+      { _tag: "Rect", id: "n", role: "node", x: 10, y: 0, width: 10, height: 10 }
+    ]
+  }
+  /** Each mark's id and group, each group's id and parent. */
+  const hung = (scene: Scene.Scene) => [
+    Array.map(scene.marks, (m) => [m.id, m.group]),
+    Array.map(scene.groups ?? [], (g) => [g.id, g.parent])
+  ]
+
+  it("brings a scene in twice: the first keeps its ids, the second's take #2, its marks in its own groups", () => {
+    const twice = Visual.row([Visual.fromScene(brought), Visual.fromScene(brought)], { gap: 8 })
+    expect(hung(sync(twice))).toEqual([
+      [["m", "g"], ["n", undefined], ["m#2", "g#2"], ["n#2", undefined]],
+      [["g", undefined], ["g#2", undefined]]
+    ])
+    // Under one id given twice: the second is drawn x#2, and its marks and groups take that as their prefix.
+    const as = Visual.row([Visual.fromScene(brought, { id: "x" }), Visual.fromScene(brought, { id: "x" })], { gap: 8 })
+    expect(hung(sync(as))).toEqual([
+      [["x/m", "x/g"], ["x/n", "x"], ["x#2/m", "x#2/g"], ["x#2/n", "x#2"]],
+      [["x", undefined], ["x/g", "x"], ["x#2", undefined], ["x#2/g", "x#2"]]
+    ])
+  })
+
+  it("keeps a scene's ids: a mark's number, or an id given a mark, that spells one is drawn apart", () => {
+    /** A scene of marks v.0 and a: the number of a row's first child, and an id. */
+    const spelled: Scene.Scene = {
+      ...Scene.empty(20, 10),
+      marks: [
+        { _tag: "Rect", id: "v.0", role: "node", x: 0, y: 0, width: 10, height: 10 },
+        { _tag: "Rect", id: "a", role: "node", x: 10, y: 0, width: 10, height: 10 }
+      ]
+    }
+    expect(ids(sync(Visual.row([box(), named("a"), Visual.fromScene(spelled)], { gap: 8 })))).toEqual([
+      ["v.0#2", "a#2", "v.0", "a"],
+      []
+    ])
+    // A card given a draws the group a, and a scene leaf bound to the name v.0 draws at most a group: neither is a
+    // mark, so the scene's marks keep their ids and so do they (a drawing taken apart into scene leaves bound to its
+    // parts' keys compiles back to itself).
+    const parts = Visual.row([card("a"), Visual.fromScene(spelled).pipe(Visual.bind(Visual.ref("v.0")))], { gap: 8 })
+    expect(ids(sync(parts))).toEqual([["a.0", "a.1", "v.0", "a"], ["a"]])
+  })
+
   it.effect("a live pose or paint given by an id given twice reaches both; by the id one is drawn with, that one", () =>
     Effect.gen(function*() {
       const cards = yield* Visual.prepare(Visual.row([card("a"), card("a")], { gap: 8 }))
@@ -102,5 +189,27 @@ describe("Motion.visualSignal: the ids it repaints by are Visual's", () => {
     const all = (fill: string) => Array.map(["v.0", "card.0", "card.1", "card#2.0", "card#2.1"], (id) => [id, fill])
     expect(fills(0)).toEqual(all("#d03030"))
     expect(fills(timeline.durationMs)).toEqual(all("#3050d0"))
+  })
+
+  it("repaints a box under the id Visual draws it with beside a scene that brings its number, and one given v", () => {
+    const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
+    /** A scene of one black mark, v.0: the number of the row's first box. */
+    const spelled: Scene.Scene = {
+      ...Scene.empty(20, 10),
+      marks: [{ _tag: "Rect", id: "v.0", role: "node", x: 0, y: 0, width: 20, height: 10, paint: { fill: "#000000" } }]
+    }
+    const clip = Motion.visualSignal(
+      Signal.color("#d03030", "#3050d0", { duration: 400 }),
+      (fill) => Visual.row([box(fill), box(fill).pipe(Visual.withId("v")), Visual.fromScene(spelled)], { gap: 8 }),
+      { props: "paint-only" }
+    )
+    const timeline = Motion.gen(function*() {
+      yield Motion.show(Scene.empty(200, 100))
+      yield clip
+    })
+    const fills = (t: number) =>
+      Array.flatMap(timeline.sample(t).marks, (m) => (m._tag === "Rect" ? [[m.id, m.paint?.fill]] : []))
+    // The first box is drawn v.0#2, the scene keeping v.0; the box given v is v#2, the root keeping v.
+    expect(fills(timeline.durationMs)).toEqual([["v.0#2", "#3050d0"], ["v#2", "#3050d0"], ["v.0", "#000000"]])
   })
 })

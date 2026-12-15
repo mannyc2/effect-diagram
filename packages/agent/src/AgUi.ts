@@ -6,7 +6,10 @@
  * Each run is `AgUiServer.agent`'s: the run's conversation as a prompt (the client's own instructions dropped), the
  * verbs as server tools and the run's own tools as the page's, rounds until one needs no tool. On top of it, while the
  * model writes a `draw`, `check` or `edit` call's diagram, each time a part of it closes the diagram so far is drawn
- * (`Diagram.prefixes`) and sent as a `CUSTOM` event named `PROVISIONAL`: the picture builds as the model types.
+ * (`Diagram.prefixes`) and sent as a `CUSTOM` event named `PROVISIONAL`: the picture builds as the model types. And
+ * after an `animate` call's result, the animation it set in motion is played again with its keyframes drawn and sent
+ * as a `CUSTOM` event named `ANIMATION`: the page previews it whether or not the call asked for frames, and a refused
+ * call sends none.
  *
  * Serve it with `AgUiServer.handler` (`HttpApiBuilder`) or `AgUiServer.layerHttp`:
  *
@@ -32,9 +35,11 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import type { Requirements, Verb } from "./internal/agent/agentTypes.ts"
+import { animate, AnimateParams } from "./internal/agent/animate.ts"
 import { toolkit, toolkitLayer } from "./internal/agent/toolkit.ts"
 import { instructions } from "./internal/agent/verbs.ts"
 
@@ -60,6 +65,17 @@ export interface Provisional {
   readonly type: string
   readonly svg: string
   readonly problems: ReadonlyArray<Problem.Problem>
+}
+
+/** The name of the `CUSTOM` event that follows an `animate` call's result: its animation, as keyframes to play. */
+export const ANIMATION = "effect-diagram/animation"
+
+/** An `ANIMATION` event's value: which call, how long its animation runs, its labels, and its keyframes as SVG. */
+export interface Animation {
+  readonly toolCallId: string
+  readonly durationMs: number
+  readonly labels: ReadonlyArray<{ readonly name: string; readonly atMs: number }>
+  readonly frames: ReadonlyArray<{ readonly atMs: number; readonly svg: string }>
 }
 
 /**
@@ -170,6 +186,49 @@ const provisional = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
     )
   )
 
+const readAnimate = /*#__PURE__*/ Schema.decodeUnknownResult(
+  /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.toCodecJson(AnimateParams))
+)
+
+/**
+ * An `animate` call's animation, played again with its keyframes drawn: none if its arguments do not read or it was
+ * refused (a refusal draws no frames).
+ */
+const animation = (toolCallId: string, args: string): Stream.Stream<AgUiSchema.Event, never, Requirements> =>
+  Stream.unwrap(Effect.gen(function*() {
+    const params = readAnimate(args)
+    if (Result.isFailure(params)) return Stream.empty
+    const { durationMs, frames, labels } = yield* animate({ ...params.success, as: "frames" })
+    if (frames === undefined) return Stream.empty
+    const value: Animation = { toolCallId, durationMs, labels, frames }
+    return Stream.succeed<AgUiSchema.Event>({ type: "CUSTOM", name: ANIMATION, value })
+  }))
+
+/**
+ * Each event of a run, and after an `animate` call's result, its animation (`ANIMATION`). A host that does not serve
+ * `animate` gets no result for a call to it: the model's call to a tool not served fails the run.
+ */
+const animations = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
+  Stream.suspend(() => {
+    // The arguments so far of each `animate` call not yet answered, by its id.
+    const calls = new Map<string, string>()
+    return Stream.flatMap(self, (event) => {
+      if (event.type === "TOOL_CALL_START" && event.toolCallName === "animate") {
+        calls.set(event.toolCallId, "")
+      } else if (event.type === "TOOL_CALL_ARGS") {
+        const args = calls.get(event.toolCallId)
+        if (args !== undefined) calls.set(event.toolCallId, args + event.delta)
+      } else if (event.type === "TOOL_CALL_RESULT") {
+        const args = calls.get(event.toolCallId)
+        if (args !== undefined) {
+          calls.delete(event.toolCallId)
+          return Stream.concat(Stream.succeed(event), animation(event.toolCallId, args))
+        }
+      }
+      return Stream.succeed(event)
+    })
+  })
+
 /**
  * A handler of AG-UI runs over the program's `LanguageModel`, with the verbs as its tools and the verbs' services
  * taken from where it is made (`Agent.Requirements`, and the types served, rasterizer and assets if there).
@@ -190,7 +249,7 @@ export const handler: (
     const events = Stream.unwrap(
       Effect.map(Effect.result(agent.run(input)), (r) => (Result.isSuccess(r) ? r.success : Stream.succeed(refused)))
     )
-    return (drawing ? provisional(events) : events).pipe(
+    return animations(drawing ? provisional(events) : events).pipe(
       AgUi.withRunLifecycle({ threadId: input.threadId, runId: input.runId }),
       Stream.provide(toolkitLayer),
       Stream.provideContext(context)

@@ -31,6 +31,8 @@ export const handler: (
 ) => Effect.Effect<AgUiHandler, never, Agent.Requirements | LanguageModel.LanguageModel>
 ```
 
+The animation preview: an `animate` call's `TOOL_CALL_RESULT` is followed by a `CUSTOM` event named `effect-diagram/animation` (`AgUi.ANIMATION`), whose value (`AgUi.Animation`) is the call's id, the animation's length and labels, and its keyframes as SVG (at most twelve), whether or not the call asked for frames. A refused call has none.
+
 ### 2.2 Hardened Remote Image Resolution: `Assets.layerHttp` (P0-11)
 
 Enables `Svg.writeSelfContained`, `Png.write`, and `Frames.stream` to resolve `https://` / `http://` image URLs safely with `HttpClient` + `Schedule` retries + `RequestResolver.withCache`, hardened against SSRF, DNS rebinding, SVG XSS, and decoder bombs:

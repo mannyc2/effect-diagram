@@ -1,7 +1,8 @@
 /**
  * The laws on continuous states (a `vary`, a `between`'s blend), read off the previews marked `continuous`: `follow`
  * (the grabbed point is no farther from the pointer than the nearest listed state would put it), `blend` (marks glide
- * with the pointer, never jump, and a frame shows no more of a fade than the pointer pays; the state shown glides too),
+ * with the pointer, never jump, and a frame fading a render in shows no more of it than the pointer pays; the state
+ * shown glides too),
  * `betweenExactAtVertices` (at an anchor the preview is that state's render) and `betweenFarField` (far outside the
  * anchors, a blend mixes at most two of the listed renders). The weights themselves are not in a preview: the last two
  * laws read them off the scene, which is as close as a black box gets.
@@ -91,15 +92,23 @@ const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): numb
   return Math.max(moving, still)
 }
 
+/** Whether a preview shows a state the spec does not list: a vary's numbers, a blend's join. */
+const unlisted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, shown: Option.Option<A>): shown is Option.Some<A> =>
+  Option.isSome(shown) && !Array.some(ctx.listed, (l) => sameAction(ctx, l.action, shown.value))
+
 /**
- * A frame shows no more of a fade than the pointer pays for: from one settled continuous preview to the next in an
- * epoch, no mark changes more than that share (`admitted`) of a whole fade, counted as the scene's diagonal as `still`
- * counts it, with the pointer's own travel and half a px. A render that lands fades in over the scene on screen
- * (drag-semantics §5), never shown whole at once.
+ * A frame shows no more of a fade than the pointer pays for: where two settled continuous previews in an epoch
+ * (`settledPairs`) each show a state the spec does not list (a vary's numbers, a blend's join), whose render fades in
+ * over the scene on screen as it lands (drag-semantics §5), never shown whole at once, no mark changes from one to the
+ * next more than that share (`admitted`) of a whole fade, counted as the scene's diagonal as `still` counts it, with
+ * the pointer's own travel and half a px. A blend without a join shows a listed member, and is drawn as a mix of its
+ * members' renders by their weights, no render fading in: its marks move as fast as the weights do, which `glides`
+ * bounds.
  */
 const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
     for (const [a, b] of settledPairs(run.seen)) {
+      if (!unlisted(ctx, a.preview.shown) || !unlisted(ctx, b.preview.shown)) continue
       const d = hyp(a.sample.at, b.sample.at)
       const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
       const allowed = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag + d + 0.5
@@ -128,9 +137,7 @@ const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
     const drawings = new Map<A, Option.Option<ReadonlyMap<string, Drawn>>>()
     const drawingOf = (shown: Option.Option<A>) =>
       Effect.gen(function*() {
-        if (Option.isNone(shown) || Array.some(ctx.listed, (l) => sameAction(ctx, l.action, shown.value))) {
-          return Option.none<ReadonlyMap<string, Drawn>>()
-        }
+        if (!unlisted(ctx, shown)) return Option.none<ReadonlyMap<string, Drawn>>()
         const known = drawings.get(shown.value)
         if (known !== undefined) return known
         const drawing = yield* Option.match(ctx.target.apply(ctx.state, shown.value), {
@@ -200,8 +207,8 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 
 /**
  * `blend`: walking in 1.5 px steps through the anchors and well past them, settling at each, continuous previews glide
- * (`glides`), a frame shows no more of a fade than the pointer pays for (`paced`), and the state each shows glides too
- * (`statesGlide`).
+ * (`glides`), a frame that shows a state the spec does not list shows no more of its fade than the pointer pays for
+ * (`paced`), and the state each shows glides too (`statesGlide`).
  */
 export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>

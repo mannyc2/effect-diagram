@@ -22,7 +22,7 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { continuous, slider, stops } from "../drag/slider.ts"
-import { blended, cases, unguessed } from "../feel/stops.ts"
+import { blended, cases, swingCases, swinging, unguessed } from "../feel/stops.ts"
 
 const TARGETS = {
   stops: slider({ spec: () => stops() }),
@@ -157,6 +157,14 @@ describe("a drop that lands on nothing, whatever is shown", () => {
         )
       }))
   }
+})
+
+describe("blend on a blend without a join whose members are drawn far apart", () => {
+  it.effect("holds by the real kernel: the needle moves with the weights, as glides bounds it, not with a fade", () =>
+    Effect.map(feelWith(planted({}))(swinging, swingCases, { laws: ["blend"] }), ([result]) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
 })
 
 describe("the kernel mutants, each rejected by the laws aimed at it", () => {

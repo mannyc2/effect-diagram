@@ -358,6 +358,28 @@ _In progress, led from gpu since 2026-12-14._
     - a mind map's mid-drag preview cut off at the board's top edge.
 
     The last three are the new m2-ui lane's.
+  - `v2/m2-ui`'s round 1 (7614bc5b):
+    - **Dark mode under the `attribute` scheme:** a drawing and its board now resolve dark under a dark `data-theme`.
+      The inline `color-scheme` reads `--ed_scheme`, and the test reads the result from the cascade.
+    - **A held part carried past the drawing's edge** shows whole while the camera is at home and the drawing fits.
+    - **A held kanban card painted under the cards after it** is the engine's (`view.ts`'s `placedOf`). It is pinned as
+      an `it.fails` for m2-drag's round 5.
+    - **Still open:** `DiagramView` used on its own under `attribute`. It is m2-ui's round 2, along with real Chrome
+      event sequences checked against `ui/testing`.
+  - `v2/m2-interaction`'s round 5 (a2a2955a):
+    - C4's `forms` doc.
+    - A drop is announced from what the board landed. A browser's `lostpointercapture` after a release is no longer
+      read as a cancel.
+    - A page's `tools` are started and stepped with the board.
+    - A defect in one input ends that input alone, logged, and the board answers the inputs after it. Before, a page's
+      drag throwing on a press left the board deaf.
+    - **D7, by pointer:** a line pressed within an end's 24 px least target (12 px around the end, at the fit's
+      scale) takes that end. Pressed elsewhere, it takes its body where its type moves it by its body (C2's optional
+      `Target.hasBody`; of the built-in types, only sequence messages qualify). Otherwise it takes the nearer end.
+    - **D7, by keys:** Space or Enter picks a message up by its body, and Shift with either picks it up by its `from`
+      end.
+    - **Spec 04 §5 evidence:** box 4 is met except `A11y.Announcer`, which is built but never called, and box 5 is met
+      (`~/Documents/effect-diagram-v2-notes/m2/s5-boxes-4-5.md`).
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -427,6 +449,12 @@ _In progress, led from gpu since 2026-12-14._
     width. Every document write goes through `committing`, which draws the forms, so a new write path must too.
   - `Patch.apply(diagram)` keeps each model's encoding, which assumes a model is never mutated in place.
     `Solver.Placed.frame` is optional. A custom solver that keeps content past the top-left edge must set it.
+  - **One voice:** the board speaks through `A11y.Announcer`, and `BoardView` shows the announcer's words in place of
+    its own live region. So a board with no view, and the stage, speak too, as `A11y.ts`'s doc and spec 04 §3.3 say.
+    A drop is announced from whether the board landed it, never from the version having moved, since an async
+    `accept` can refuse a drop while another edit commits. Both are m2-interaction's round 6, so that box 4 is ticked
+    whole in M2.
+  - **D7's keys reach both ends of a line,** as the pointer does. Round 6 gives the keys the `to` end.
 - **Outside audit** (2026-12-14, of `v2/phases` @ 606c4649 and the running lanes): the report is
   `~/Documents/effect-diagram-v2-notes/m2/audit-2026-12-14.md`. Each lane has its findings, to fix red first or to
   answer with evidence:

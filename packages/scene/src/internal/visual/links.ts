@@ -10,6 +10,7 @@ import { ID, one, polyline, times } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import * as Anchors from "./anchors.ts"
 import { reach, unit } from "./arrange.ts"
+import { apart } from "./ids.ts"
 import type { Laid } from "./laid.ts"
 import { paintOf } from "./leaf.ts"
 import { marked } from "./markers.ts"
@@ -33,11 +34,19 @@ export interface Drawn {
   readonly frame: Scene.Matrix | undefined
 }
 
-/** Where marks go. */
+/** Where marks go, and the ids the tree gives, which a mark drawn beside a node's own steps aside from. */
 export interface Sink {
   readonly marks: Array<Scene.Mark>
   readonly live: Live
+  readonly taken: ReadonlySet<string>
 }
+
+/** Marks drawn beside a node's own (its markers), each under the id `apart` gives it. */
+export const beside = (taken: ReadonlySet<string>, marks: ReadonlyArray<Scene.Mark>): ReadonlyArray<Scene.Mark> =>
+  Array.map(marks, (m) => {
+    const id = apart(taken, m.id)
+    return id === m.id ? m : { ...m, id }
+  })
 
 /** Draws a subtree with its top-left at a point, in a group whose frame has the given map. */
 export type VisitAt<S extends Sink> = (
@@ -131,7 +140,7 @@ const stroked = (
 ): void => {
   const ink = { color: paint.stroke ?? "edge", width: paint.strokeWidth ?? 1 }
   const drawn = marked(id, outline, marks, look, ink, base)
-  out.marks.push({ ...base, _tag: "Path", id, outline: drawn.outline, paint }, ...drawn.marks)
+  out.marks.push({ ...base, _tag: "Path", id, outline: drawn.outline, paint }, ...beside(out.taken, drawn.marks))
 }
 
 /** The centre of a label beside a path at `at`, going `dir`, on a side, `sep` away. */
@@ -175,7 +184,14 @@ const connector = <S extends Sink>(
   const g = group === undefined ? {} : { group }
   if (node.options.crossing === "gap") {
     const halo = { stroke: "canvas", strokeWidth: (paint.strokeWidth ?? 1) + 6 }
-    out.marks.push({ _tag: "Path", id: `${l.id}.gap`, role: "decoration", outline, paint: halo, ...g })
+    out.marks.push({
+      _tag: "Path",
+      id: apart(out.taken, `${l.id}.gap`),
+      role: "decoration",
+      outline,
+      paint: halo,
+      ...g
+    })
   }
   stroked(out, l.id, outline, paint, ends(node.options.arrow, node.options), look, {
     role: node.options.role ?? "edge",
@@ -190,7 +206,7 @@ const connector = <S extends Sink>(
   if (side === "center") {
     out.marks.push({
       _tag: "Rect",
-      id: `${l.id}.label-bg`,
+      id: apart(out.taken, `${l.id}.label-bg`),
       role: "decoration",
       x: x - 2,
       y: y - 1,

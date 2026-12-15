@@ -36,6 +36,8 @@ export interface Kernel {
   readonly decideOnLanding: boolean
   /** A landed render shows at once instead of fading in by travel or time. */
   readonly popsIn: boolean
+  /** A landed render's boxes fade in, but its colours show whole at once. */
+  readonly paintAtOnce: boolean
   /**
    * The shown discrete state's render shows whole once it lands, the start's scene till then (drag-semantics §5, the
    * engine m2-drag built); a blend's members still fade in as admission pays.
@@ -102,6 +104,7 @@ export const correct: Kernel = {
   zonesOnScreen: false,
   decideOnLanding: false,
   popsIn: false,
+  paintAtOnce: false,
   landsWhole: false,
   drop: "latest",
   backLandsNothing: true,
@@ -180,6 +183,7 @@ export const variants: ReadonlyArray<Variant> = [
   variant("renders left running after a cancel", ["escape"], { stopsRenders: false }),
   variant("a landing re-matches while the pointer rests", ["still"], { decideOnLanding: true }),
   variant("a landing pops in at once while the pointer rests", ["still"], { popsIn: true }),
+  variant("a landing's colours show at once while its boxes fade in", ["still"], { paintAtOnce: true }),
   variant("a drop lands on the first choice, not the latest", ["reach"], { drop: "first" }),
   variant("a drop lands on the pointer's own place, unchecked", ["reach"], { drop: "raw" }),
   variant("a vary puts the knob's middle under the pointer, not the grabbed point", ["follow"], { keepsGrip: false }),

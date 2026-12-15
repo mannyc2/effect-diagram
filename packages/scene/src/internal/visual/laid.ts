@@ -87,6 +87,15 @@ export interface Route {
   readonly points: ReadonlyArray<Scene.Point>
 }
 
+/**
+ * The ids a scene leaf's marks and groups are drawn with (`ids.ts`), by those it laid them with: where one is drawn
+ * apart, or under the id its node is drawn with.
+ */
+export interface DrawnAs {
+  readonly marks: ReadonlyMap<string, string>
+  readonly groups: ReadonlyMap<string, string>
+}
+
 /** A laid-out node. Places are in the parent's frame; the numbers move while the node's scope settles. */
 export interface Laid {
   readonly node: Node
@@ -114,10 +123,14 @@ export interface Laid {
   /** A link's nodes by ref name, and its route at rest: set once every relation has run. */
   targets: ReadonlyMap<string, Laid> | undefined
   route: Route | undefined
-  /** Set after Stage 1: its key (its path), its id in the scene, and its parent. */
+  /**
+   * Set after Stage 1: its key (its path), its id in the scene, its parent, and for a scene leaf the ids its marks and
+   * groups are drawn with where any differs.
+   */
   key: string
   id: string
   parent: Laid | undefined
+  drawnAs: DrawnAs | undefined
 }
 
 /** A laid node with nothing in it yet. */
@@ -156,7 +169,8 @@ export const laid = (
   route: undefined,
   key: "",
   id: "",
-  parent: undefined
+  parent: undefined,
+  drawnAs: undefined
 })
 
 /** A deep copy: what the Stage-1 cache keeps and hands out, so later moves never reach a kept subtree. */

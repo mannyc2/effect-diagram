@@ -21,7 +21,8 @@ type Mark = Scene.Mark
 /**
  * The feel's distances in the scene's px (screen px over the camera's zoom): a landed render is admitted over `admit`
  * of travel, a state is sticky by `stickiness`, a `whenFar` background is `far` away, and a pointer within `jitter`
- * of where it was matched is hand tremor, admitted by time (`admitMs`) instead of by travel.
+ * of where it was matched is hand tremor, admitted by time (`admitMs`) instead of by travel. A whole fade, or a whole
+ * change of colour, counts as `fade`, the diagonal of the scene the drag was pressed on (spec 04's law 2).
  */
 export interface FeelPx {
   /** Scene px per screen px: a spec's own distances (stickiness, `whenFar`'s gaps, a snap) are screen px times it. */
@@ -31,10 +32,14 @@ export interface FeelPx {
   readonly far: number
   readonly jitter: number
   readonly admitMs: number
+  readonly fade: number
 }
 
-/** The feel in the scene's px at `zoom` screen px per scene px (1 where the zoom is not a number above 0). */
-export const feelOf = (config: FeelConfig, zoom: number): FeelPx => {
+/**
+ * The feel in the scene's px at `zoom` screen px per scene px (1 where the zoom is not a number above 0), pressed on
+ * `scene`.
+ */
+export const feelOf = (config: FeelConfig, zoom: number, scene: Scene.Scene): FeelPx => {
   const z = globalThis.Number.isFinite(zoom) && zoom > 0 ? zoom : 1
   return {
     scale: 1 / z,
@@ -42,7 +47,8 @@ export const feelOf = (config: FeelConfig, zoom: number): FeelPx => {
     stickiness: Units.value(config.stickinessPx) / z,
     far: Units.value(config.farPx) / z,
     jitter: Units.value(config.jitterPx) / z,
-    admitMs: Math.max(1, Units.value(config.admitMs))
+    admitMs: Math.max(1, Units.value(config.admitMs)),
+    fade: Math.hypot(scene.width, scene.height)
   }
 }
 
@@ -153,6 +159,8 @@ export type Active<M, A> =
     readonly heaviest: Member<M, A> | undefined
     /** The members' shares among themselves, summing to 1: what the join mixes and a drop lands by. */
     readonly weights: ReadonlyArray<readonly [Member<M, A>, number]>
+    /** Every member drawn, whatever it weighs here: how far its marks move between them is its leverage. */
+    readonly members: ReadonlyArray<Member<M, A>>
     /**
      * How much of the blend the members hold, out of 1: the rest is the start's scene, standing in for a member still
      * to land or still fading in.
@@ -160,6 +168,12 @@ export type Active<M, A> =
     readonly held: number
     /** The blend by the between's join, where it has one: drawn, and dropped on. */
     readonly blend: BlendMemory<A> | undefined
+    /**
+     * Whether every child is placed: a guess-less state is unplaced till its render lands, a nested between till each
+     * of its own children is, and the weights stand for the members placed only (match.ts `unplaced`). After a rebase
+     * the scene on screen stays till all are (`view.ts` blendedOf).
+     */
+    readonly placed: boolean
   }
 
 export const EMPTY_ACTIVE: Extract<Active<never, never>, { readonly _tag: "Empty" }> = { _tag: "Empty" }
@@ -174,6 +188,8 @@ export interface Shown<M, A> {
   readonly chaining: boolean
   /** Which `whenFar` backgrounds are on, by path: part of the match, so adopting a target never flips one. */
   readonly far: ReadonlySet<string>
+  /** The least stickiness of the `closest`s whose pick changed in the match that made this, if any did. */
+  readonly within?: number | undefined
 }
 
 export const emptyShown = <M, A>(): Shown<M, A> => ({
@@ -193,17 +209,24 @@ export interface OnScreen {
   readonly scene: Scene.Scene
   readonly follows: ReadonlyArray<string>
   readonly at: Point
+  /** The match it showed. */
+  readonly matchId: string
 }
 
 /**
  * A render landed under the pointer, fading in over the scene that was on screen as the pointer pays (`glide.ts`),
  * whose parts on the pointer go on following it: `to` is the render the match draws, and the fade holds while the
- * match still draws it.
+ * match still draws it. It takes `span` whole fades, so no mark moves faster than a whole fade's pace.
  */
 export interface Display {
   readonly from: OnScreen
   readonly to: Scene.Scene
   fade: number
+  /**
+   * How many whole fades the landing takes: 1, or the most any mark moves as one sees it (`seenMove`) over the press's
+   * scene's diagonal, where a landing moves one farther than that (spec 04 law 2's "at least").
+   */
+  readonly span: number
 }
 
 export interface Memory<M, A> {
@@ -213,8 +236,10 @@ export interface Memory<M, A> {
   readonly part: string
   readonly grab: Grab
   /**
-   * The pointer's offset from the grabbed point at the drag's press, kept through a switch and a rebase: a floating
-   * part is drawn that far from the pointer, so it never jumps to put the grabbed point (a line's end) under it.
+   * The pointer's offset from the grabbed point at the drag's press, kept through a switch and a rebase: a line pressed
+   * along it holds its nearer end that far off, and a small mark pressed beside its box the box's nearest point. The
+   * grabbed point is where the pointer holds it, that far from the pointer (`heldAt`), so a held part never jumps to
+   * put it under the pointer.
    */
   readonly offset: Point
   readonly root: Keyed<M, A>
@@ -246,6 +271,8 @@ export interface Memory<M, A> {
   pointer: Point
   /** Where the pointer last moved past the jitter: a sample within `jitter` of it is tremor. */
   anchor: Point
+  /** The match's last change of id (`Switched`); undefined till it changes. */
+  switched: Switched | undefined
   /** The last sample's time, ms, run on by the time the pointer rests with no sample (`glide.ts`'s `restTill`). */
   t: number
   /**
@@ -258,11 +285,37 @@ export interface Memory<M, A> {
   display: Display | undefined
 }
 
+/**
+ * A change of the match's id, whatever combinator made it: where the pointer held the grabbed point then (`heldAt`),
+ * the id it changed from, and how far past it the match does not change back (`within`, the stickiness of the
+ * `closest` whose pick changed, the feel's where none did): law 3's hold, `glide.ts`'s `step`.
+ */
+export interface Switched {
+  readonly at: Point
+  readonly from: string
+  readonly within: number
+}
+
 export const isFinitePoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)
+
+/**
+ * Where the pointer at `p` holds the grabbed point: `p` less the press's offset from it (`offset`). Every state's
+ * target is a grabbed point, so whatever reads where the grabbed point is or should be reads it here, as
+ * `Drag.targetOf` answers: the match, a snap, the renders' order, a vary's solve, where a floating or varied part is
+ * drawn.
+ */
+export const heldAt = <M, A>(m: Memory<M, A>, p: Point = m.pointer): Point => ({
+  x: p.x - m.offset.x,
+  y: p.y - m.offset.y
+})
 
 // A step measures every state's gap: the square root is several times faster than Math.hypot, and pixels never
 // overflow it.
 export const hyp = (a: Point, b: Point): number => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2)
+
+/** Whether some points all lie within `r` of each other. */
+export const huddled = (points: ReadonlyArray<Point>, r: number): boolean =>
+  Array.every(points, (p, i) => Array.every(points.slice(i + 1), (q) => hyp(p, q) < r))
 
 export const inBox = (b: Box, p: Point): boolean =>
   Number.between(p.x, { minimum: b.x, maximum: b.x + b.width }) &&

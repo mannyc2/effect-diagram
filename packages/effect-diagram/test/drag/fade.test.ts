@@ -8,17 +8,18 @@
  * 16 ms, as m2-feel's laws drive a drag), and by the `Clock` where no sample comes (a tick a 16 ms frame, the pointer
  * at rest since well before the render landed).
  *
- * A render whose landing moves no mark half a screen px from the scene on screen (as the laws measure a mark: its box
- * as drawn, its opacity a whole fade the scene's diagonal; one it adds or drops faded in or out) is shown at once,
- * unfaded: there is nothing to see fade. On the slider between a stop just past 150 and one at 250, pressed on the knob
- * at 150 (its box's left at 145) and moved 3 screen px down, out of the tremor radius, so the stop is matched (a few px
- * off; 250 a hundred), its render held back till then: the stop at 150.3 moves the knob 0.3 px, shown at once; the
- * one at 150.6 moves it 0.6 px, faded in from 145 by the rest; and at zoom 2 the same 0.3 scene px is 0.6 screen px,
- * faded in too.
+ * A render whose landing moves no mark half a screen px from the scene on screen (a mark's box as drawn, its opacity a
+ * whole fade the scene's diagonal; one it adds or drops faded in or out), and changes nothing else one sees (its paint,
+ * words and path points: `seen.test.ts`), is shown at once, unfaded: there is nothing to see fade. On the slider
+ * between a stop just past 150 and one at 250, pressed on the knob at 150 (its box's left at 145) and moved 3 screen px
+ * down, out of the tremor radius, so the stop is matched (a few px off; 250 a hundred), its render held back till
+ * then: the stop at 150.3 moves the knob 0.3 px, shown at once; the one at 150.6 moves it 0.6 px, faded in from 145 by
+ * the rest; and at zoom 2 the same 0.3 scene px is 0.6 screen px, faded in too.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Drag from "effect-diagram/Drag"
+import type * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
@@ -91,6 +92,41 @@ describe("Drag session: a render landing at rest fades in", () => {
         slid.push(knobOf(yield* s.latest))
       }
       expect(slid).toEqual(SLIDE)
+    }))
+})
+
+describe("Drag session: a render landing that moves a mark farther than a whole fade", () => {
+  /**
+   * Spec 04 law 2 bounds a mark at rest by the diagonal of the scene the drag was pressed on (316.23 px, the slider's
+   * 300 × 100) per `admitMs`, a whole fade; a landing whose marks would move farther fades in for longer, as the law's
+   * "at least" allows, so none outruns it. Pressed at 50 and moved onto the stop at 150, whose render is held back and
+   * draws the knob two diagonals off, its box from 45 to 677.455532 on a scene grown to 1000 × 100: the fade takes
+   * 240 ms, 632.455532 px, a fifteenth of it each 16 ms of rest (316.23 px per 120 ms), not 120 ms at twice that.
+   */
+  it.effect("fades it in over as many whole fades as it moves the press's diagonals, each mark within the pace", () =>
+    Effect.gen(function*() {
+      const far: Scene.Scene = { ...sceneAt(682.455532), width: 1000 }
+      const gate = yield* Deferred.make<void>()
+      const target = slider({
+        spec: () => stops(),
+        render: (state) =>
+          state.value === 150 ? Effect.as(Deferred.await(gate), far) : Effect.succeed(sceneAt(state.value))
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* s.move(sample(150, 1))
+      yield* Deferred.succeed(gate, undefined)
+      yield* s.awaitSettled
+      const slid = [knobOf(yield* s.latest)]
+      for (let seq = 2; seq <= 17; seq++) {
+        yield* s.move(sample(150, seq))
+        yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+        slid.push(knobOf(yield* s.latest))
+      }
+      expect(slid).toEqual([
+        ...Array.map(Array.range(0, 14), (k) => Number.round(45 + (632.455532 * k) / 15, 6)),
+        677.455532,
+        677.455532
+      ])
     }))
 })
 

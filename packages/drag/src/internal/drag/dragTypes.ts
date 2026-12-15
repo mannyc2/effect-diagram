@@ -44,7 +44,10 @@ export const tolerance = 1e-6 as const
 export interface FeelConfig {
   /** Displacement that pays a landed render in (64): a third of it at most per sample, so a flick never pops. */
   readonly admitPx: Units.ScreenPx
-  /** How much nearer another state must be before the shown one gives way (8). */
+  /**
+   * How much nearer another state must be before the shown one gives way, and how far past where the match last
+   * changed it does not change back, whatever changed it (8).
+   */
   readonly stickinessPx: Units.ScreenPx
   /** How far from every state a generated drag's background takes over (48). */
   readonly farPx: Units.ScreenPx
@@ -147,7 +150,10 @@ export interface VaryOptions<A> {
 export interface CustomView {
   /** The pointer, in the scene's space. */
   readonly pointer: Scene.Point
-  /** Each child's distance from the pointer in screen px; `Infinity` for one with no target yet. */
+  /**
+   * Each child's distance from the pointer in screen px: from where the pointer lands it (its target plus the press's
+   * offset from the grabbed point, as `targetOf` answers); `Infinity` for one with no target yet.
+   */
   readonly distancesPx: ReadonlyArray<number>
   /** The child shown before this move. */
   readonly shown: Option.Option<number>
@@ -172,7 +178,9 @@ export interface Preview<A> {
   readonly matchId: string
   /**
    * What a drop now lands on; `None` at the start, where a drop puts the part back, and where a continuous state is
-   * drawn back within half a screen px of the start's scene (a drag out and back is no edit).
+   * drawn back where nothing one sees differs from the start's scene: no box, corner or path point half a screen px
+   * off, no other words, no opacity or colour moved half a px as spec 04's `still` counts it (a drag out and back is
+   * no edit).
    */
   readonly choice: Option.Option<A>
   /** The state the scene stands for, before `onDrop`'s maps (a branch transition plays its changes). */
@@ -266,7 +274,10 @@ export interface Session<S, A = S> {
     nextScene: Scene.Scene,
     options?: RebaseOptions<A>
   ) => Effect.Effect<Rebased<A>>
-  /** The keyboard, in screen px: the nearest target in `direction` (within 45°), or a `vary` nudged by its step. */
+  /**
+   * The keyboard, in screen px: from `from`, the nearest place the pointer lands a target (as `targetOf` answers) in
+   * `direction` (within 45°), or a `vary` nudged by its step.
+   */
   readonly towards: (from: Scene.Point, direction: Scene.Point, big?: boolean) => Option.Option<Scene.Point>
   /**
    * Waits (`TxRef` + `Effect.txRetry`) until no render runs and none waits: a test settles on it. A reflow under way

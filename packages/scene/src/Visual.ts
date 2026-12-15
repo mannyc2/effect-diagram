@@ -172,7 +172,13 @@ export const image = (href: string, options: ImageOptions): Visual<"sync"> =>
 export const icon = (name: string, options?: IconOptions): Visual<"sync"> =>
   sync(N.make<N.IconNode>({ _tag: "Icon", _mode: "sync", name, options: options ?? {} }))
 
-/** A scene drawn as it is, at its size; with an id, its marks' and groups' ids take it as a prefix. */
+/**
+ * A scene drawn as it is, at its size, its marks' and groups' ids kept; with an id, they take the id the node is drawn
+ * with as a prefix (`x/m`). Brought in again, or beside another scene that holds the same ids, each of its ids drawn
+ * already takes the first `#2`, `#3`, ... nothing holds (`m#2`, or `x#2/m` under `x` again), its marks' groups
+ * following theirs. A node drawn as a mark whose id or number spells one of its marks (or as a group, one of its
+ * groups) is drawn apart instead, so a drawing taken apart into scene leaves compiles back to itself.
+ */
 export const fromScene = (scene: Scene.Scene, options?: { readonly id?: string | undefined }): Visual<"sync"> =>
   sync(N.make<N.SceneNode>({ _tag: "FromScene", _mode: "sync", scene, prefix: options?.id, id: options?.id }))
 
@@ -392,9 +398,10 @@ export const place: {
  * Gives the visual an id: its mark's, or its group's when it holds others, and the stem the marks inside are numbered
  * from (`card:a.0`, `card:a.1.0`), so they keep their ids wherever the visual moves among others. An id given twice in
  * one drawing is drawn apart the second time (`card:a#2`, its marks `card:a#2.0`), and a live pose, opacity or paint
- * given by it reaches both. It is also the part (`Mark.part`) the marks it draws name, but where an id inside names
- * theirs: what a press finds (`Scene.hit`) and a drag holds (spec 08 §2). A scene brought in (`fromScene`) keeps its
- * marks' ids and parts as they are.
+ * given by it reaches both. So is `v`, which the root holds as its number, and an id that spells one a scene brought
+ * in (`fromScene`) holds for its kind (a mark's for a mark, a group's for a group): the scene keeps its marks' ids and
+ * parts as they are. It is also the part (`Mark.part`) the marks it draws name, but where an id inside names theirs:
+ * what a press finds (`Scene.hit`) and a drag holds (spec 08 §2).
  */
 export const withId: {
   (id: string): <M extends Mode>(self: Visual<M>) => Visual<M>

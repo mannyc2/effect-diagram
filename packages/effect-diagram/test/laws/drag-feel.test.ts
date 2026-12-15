@@ -141,14 +141,15 @@ interface Known {
 // third round), both hold, and so does `rebase`, which met it too; its `blend` is still the router's (`ROUTE_JUMPS`).
 // m2-feel-laws' `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`:
 // the engine's, closest's pick held through whenFar's far, cut down to the slider in `../drag/diagnosed.test.ts`.
-const CHATTER = "whenFar undoes a switch its closest made inside the stickiness: the type's drag, " +
-  "whenFar(closest([stay, ...]), stay, 40 to 48 px), leaves the start for a nearby state (a group's nest, a slot) " +
-  "with the nearest gap between 40 and 48 px, and goes far to the start under 8 px on, as whenFar's hysteresis is " +
-  "apart from closest's (match.ts evalWhenFar and pick; drag/diagnosed.test.ts CHATTER; m2-drag, M2)"
-const SCENE_GROWS = "at rest, a render that lands on a larger scene moves a mark farther than the press's scene's " +
-  "diagonal in its admitMs fade, and still bounds it by that diagonal: a Mindmap line 138.89 px against 95.88 " +
-  "(1994.5 px in 120 ms) as the map grows from 1144 px wide to 3080 (spec 04 law 2 bounds it by the start's " +
-  "diagonal, as rests.ts reads: the engine fades for longer, m2-drag, M2)"
+// m2-drag's third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`, a palette token swapped at a fade's
+// half: morph's, fixed (a paint mix reads tokens through each palette). Its fourth keeps a match from changing back
+// within the stickiness past where it changed, whichever combinator would change it: `CHATTER` is gone. Its colour
+// reading took OKLab's lightness as it stands, with no toe near black, and read Journey's step out of black (a stroke
+// from #020101 to #000000) as 0.07 of black to white, a jump; it reads lightness as okhsl's toe does, 0.02. It read
+// the light palette alone, a colour's alpha only through its colour, and a fill or a stroke one drawing lacks as no
+// change (the audit's §2.2); it reads them all, as the engine does, and found `PAINT_SNAPS`: morph's. Its fifth fades
+// a landing that would move a mark farther than the press's scene's diagonal in `admitMs` over as many whole fades as
+// it moves the diagonals (`SCENE_GROWS`, the engine's, as spec 04 law 2's "at least" allows): still holds on Mindmap.
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
@@ -165,6 +166,12 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
+const PAINT_SNAPS = "a landing's fade draws a fill or a stroke one side has and the other lacks as the heavier " +
+  "side's, so it comes or goes whole at the fade's half: Gantt's tasks/#3/bar takes the stroke accentLine, " +
+  "GitGraph's commits/#3/dot drops categorical.1 and Pie's slices/Cats.swatch drops edge, each a whole change of " +
+  "colour in a frame at rest (880.95, 573.08 and 556.70 px; morph blend.ts paintOf's `colour`: `tokenMix` answers " +
+  "none where a value is absent, and the heaviest state's value stands; m2-diagnose's, M2)"
+
 const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
   "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +
   "nodes/n4 alike (it swaps their rows), renders landing as asked tie the two and pick the first, n3; held, the " +
@@ -173,9 +180,8 @@ const SNAP_TIMING = "closest holds its pick through whenFar's far, where the sta
   "drag/diagnosed.test.ts SNAP_TIMING; not JOIN_FADES: with the kernel's fadeIn off it fails alike; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "small", on: ["the laid-out flowcharts", "EventModeling", "Sequence"], bug: CHATTER },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "still", on: ["Mindmap"], bug: SCENE_GROWS },
+  { law: "still", on: ["Gantt", "GitGraph", "Pie"], bug: PAINT_SNAPS },
   { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
   { law: "small", on: ["QuadrantChart"], bug: HALO },
   { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }

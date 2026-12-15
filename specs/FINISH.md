@@ -328,6 +328,36 @@ _In progress, led from gpu since 2026-12-14._
       which shows with `fadeIn` off (m2-feel-laws).
     - **FACE_BLEND fixed in Parcel.** The pupil and the glint grade with the openness, never faster than it moves.
       PUPIL_AT_REST is restated as EYE_AT_REST (THIN_BLEND's).
+  - `v2/m2-drag`'s items 18–27 and its answers to the outside audit's §2 (3e732c1f):
+    - **One measure of what one sees,** shared by the engine and `still`. It counts paint, words, path points and
+      corners through their maps. A colour is read in OKLab, with lightness through okhsl's toe, premultiplied by its
+      alpha. Spec 04's law 2 and law 13 say so.
+    - **Ids drawn once.**
+    - **The grabbed point is read where it is held,** everywhere the engine reads it.
+    - **JOIN_FADES:** a continuous landing that the pointer's travel explains shows at once, and a join's blend is
+      drawn by its renders.
+    - **Engine fixes:** FIRST_MATCH, HALF_PX, `targetOf` on the start's scene, CHATTER, REBASED_BLEND, SCENE_GROWS (a
+      landing that outruns a whole fade fades over as many), NEAR_BLACK and LANDED_BY_IDENTITY.
+    - **Audit fixes:** the solver holds an active set of constraints; `startAmong` holds the start only while the start
+      shows; a nested `between` is unplaced until its members are.
+    - **Audit rebuttals, accepted:** invisible marks, `whenFar`'s hold, a stale `from`, `blendedOf` through fast moves,
+      and 2.4's ids (`data-group`).
+    - **New KNOWN entries, each owned:**
+      - morph's PAINT_SNAPS (`still` on Gantt, GitGraph and Pie) goes to m2-diagnose;
+      - FACE_FOLLOW, undiagnosed, goes to m2-diagnose;
+      - the laws' PACED_LEVERAGE, OFFSET_ANCHORS, PRESS_OFF_FLAP and OFF_FLAP_WALK (`boxOf` applies a placed mark's
+        map twice) go to m2-feel-laws.
+    - **Still m2-drag's:** SNAP_TIMING, UNASKED (with TREMOR and BOX_ORDER), GROUP_SHIFT, THIN_BLEND and JOINED_REBASE,
+      plus D6 and the toe's slope near white, in its round 5.
+  - **The rebuilt explainer** (`v2/explainer`, never merged) is published to the user's artifact. Making it, in Chrome,
+    found four browser bugs:
+    - a drop announced "put back", because a browser's `lostpointercapture` after `pointerup` was taken as a cancel.
+      Fixed on m2-interaction's round 5;
+    - a live drawing that stays light under the `attribute` scheme in dark mode;
+    - a dragged kanban card drawn under the cards after it;
+    - a mind map's mid-drag preview cut off at the board's top edge.
+
+    The last three are the new m2-ui lane's.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -374,7 +404,8 @@ _In progress, led from gpu since 2026-12-14._
     bound (twice the listed rate per px of the pointer, plus 0.5 px) is explained by the pointer, and may land
     unfaded. `paced` bounds only what exceeds that, by the fade the pointer pays for, on every frame, fading ones
     included. The fade turned off is then caught by `still`, where a landing at rest shows whole, rather than by
-    `blend` on a continuous walk. m2-feel-laws restates it, and m2-drag's merge waits for that.
+    `blend` on a continuous walk. m2-feel-laws restates it. m2-drag merged first, at 3e732c1f, with its branch green
+    and the laws' entries named (PACED_LEVERAGE among them). So m2-feel-laws merges second, and clears those entries.
   - TOKEN_SWAP, WORDS_UNCOUNTED, SNAP_TIMING and BOX_ORDER are M2's, like the ported tests' other bugs. Each is a
     discontinuity or a timing dependence in M2's engine, morph mix, catalog or solver, and M2's laws catch it.
   - C2's `Target.hasEnds` gains the state, as `heldAfter` did, and the change is additive. An id'd else in a sequence is
@@ -613,6 +644,8 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
     out = farPx and in = farPx − stickinessPx (48/40 by default).
   - If this is unanswered when m2-drag's round after items 18–27 starts, the lead goes with the recommendation, and the
     user may overrule it.
+  - 2026-12-15: still unanswered, so the recommendation goes ahead as m2-drag's round 5, item 1. The user may still
+    overrule it.
 - **D7 Moving a sequence message up or down** (2026-12-14).
   - The problem: the engine grabs a line by its nearer end wherever it is pressed (`memory.ts` `grabOf`). So a message
     can be re-pointed, but never moved among the steps, by pointer or by keys.
@@ -623,7 +656,8 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
     - Otherwise it takes the nearer end, so a flowchart's lines behave as they do now.
     - The keyboard gets the same two grabs.
   - The alternative: ends only, and a message moves only by editing its source.
-  - Held, like D6.
+  - Held, like D6. 2026-12-15: still unanswered, so the recommendation goes ahead as part of m2-interaction's round 5,
+    which owns `grabOf` for it. The user may still overrule it.
 
 D2, D4 and D5 are settled:
 

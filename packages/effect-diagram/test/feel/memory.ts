@@ -98,6 +98,8 @@ export interface Mem {
   passed: Array<Passed>
   value: number
   weights: ReadonlyArray<number>
+  /** The weights a between keeps once its first render has landed, under `weightsAtFirstLanding`. */
+  kept: ReadonlyArray<number> | undefined
   frames: Array<Frame>
   /** The stops' far home, where the spec has one, and whether it has the match now. */
   readonly home: Far | undefined
@@ -161,6 +163,7 @@ export const make = (kernel: Kernel, feel: Feel, spec: Spec, options: Drag.Start
     passed: [{ at: options.pointer.at, t: options.pointer.t }],
     value: options.state[knob],
     weights: [],
+    kept: undefined,
     frames: [],
     home: spec.far,
     far: false,
@@ -304,7 +307,7 @@ const decideContinuous = (m: Mem): void => {
   else {
     const values = Array.map(m.states, (s) => s.act.value)
     const distances = Array.map(values, (v) => hyp(m.pointer, anchorOf(m, v)) * scaleOf(m))
-    m.weights = m.kernel.weights(along(m), values, distances)
+    m.weights = m.kept ?? m.kernel.weights(along(m), values, distances)
     m.value = Array.reduce(m.weights, 0, (sum, w, i) => sum + w * (values[i] ?? 0))
   }
   m.shown = m.knob
@@ -360,6 +363,7 @@ export const land = (m: Mem, epoch: number, key: string, scene: Scene.Scene, ord
   if (m.kernel.dropsLateLandings && order < m.lastLanded) return
   m.lastLanded = Math.max(m.lastLanded, order)
   st.scene = scene
+  if (m.kind === "between" && m.kernel.weightsAtFirstLanding) m.kept ??= m.weights
   st.penalty = m.kind === "zones" && !m.kernel.decideOnLanding ? m.feel.admitPx : 0
   st.fade = m.kernel.popsIn ? 1 : 0
   if (key === m.shown) m.display = { from: m.drawn, fade: m.kernel.popsIn || m.kernel.landsWhole ? 1 : 0 }

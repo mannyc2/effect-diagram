@@ -71,6 +71,8 @@ export interface Kernel {
   readonly rebaseJumps: boolean
   /** A render that lands after one asked later is thrown away. */
   readonly dropsLateLandings: boolean
+  /** A between keeps the weights it had where the pointer was when its first render landed. */
+  readonly weightsAtFirstLanding: boolean
 }
 
 /** Linear weights between the two anchors either side of `q`, the end anchor alone past either end. */
@@ -113,7 +115,8 @@ export const correct: Kernel = {
   leavesStart: false,
   rebaseFromOld: false,
   rebaseJumps: false,
-  dropsLateLandings: false
+  dropsLateLandings: false,
+  weightsAtFirstLanding: false
 }
 
 /**
@@ -195,5 +198,8 @@ export const variants: ReadonlyArray<Variant> = [
   variant("a continuous drag out and back lands its numbers", ["chainRoundTrip"], { backLandsNothing: false }),
   variant("a rebase draws from the old scene", ["rebase"], { rebaseFromOld: true }),
   variant("a rebase moves the other marks at once", ["rebase"], { rebaseJumps: true }),
-  variant("a render landing after a later-asked one is thrown away", ["order"], { dropsLateLandings: true })
+  variant("a render landing after a later-asked one is thrown away", ["order"], { dropsLateLandings: true }),
+  variant("a between's weights kept from where the pointer was when its first render landed", ["order"], {
+    weightsAtFirstLanding: true
+  })
 ]

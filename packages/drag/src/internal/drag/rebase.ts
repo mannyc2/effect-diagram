@@ -97,6 +97,8 @@ export const rebased = <M, A>(
     if (!kept.has(m.list.length + j)) return void next.varies.delete(old.id)
     v.params = old.params
     v.offset = old.offset
+    v.miss = old.miss
+    v.drawn = old.drawn
     v.choice = old.choice
     v.slope = [...old.slope]
     v.probed = [...old.probed]

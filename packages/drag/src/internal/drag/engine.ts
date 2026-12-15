@@ -125,6 +125,7 @@ export const makeEngine =
         velocity: ZERO,
         recent: [],
         travel: 0,
+        travelFrom: memory.pointer,
         running: undefined,
         nextId: 0,
         ewma: undefined,

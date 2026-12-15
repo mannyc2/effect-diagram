@@ -168,7 +168,7 @@ export const start = <R, E>(
         return yield* Deferred.await(reply)
       })
     return {
-      spec: Effect.sync(() => new Spec(m.knob, m.base, m.home, m.values)),
+      spec: Effect.sync(() => new Spec(m.knob, m.base, m.home, m.values, m.floating)),
       previews: Stream.fromPubSub(pubsub),
       latest: Effect.sync(() => latest),
       move: (sample) =>
@@ -203,5 +203,6 @@ export const driver = (kernel: Kernel = correct): Driver => ({
   mainMarks,
   grabOf: Drag.grabOf,
   grabPoint: Drag.grabPoint,
+  floats: (spec) => spec instanceof Spec && spec.floating,
   feel: Effect.succeed(FEEL)
 })

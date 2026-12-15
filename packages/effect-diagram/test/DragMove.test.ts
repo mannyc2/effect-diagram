@@ -179,8 +179,11 @@ layer(env)("A character's changes on a board", (it) => {
       yield* s.frame(208)
       const fade = Transition.between(onScreen, landed, { duration: 200 })
       expect((yield* s.frames).slice(before - 1)).toEqual([...Array.makeBy(13, (i) => fade.at(16 * i)), landed])
-      // Half way, the tip is inside the dial, on the chord: two drawings mixed.
-      expect(gap(tipIn(fade.at(96)), MIDDLE)).toBeLessThan(99.9)
+      // Half way, the tip is inside the dial, on the chord: two drawings mixed. The frame on screen is the drag's first
+      // step's, an eighth of the way along the chord to 30°, inside the dial, past the vary's reach: its numbers put the
+      // tip on the dial at 3.64°, the nearest point there, and it is drawn there. The chord to 0° has its middle
+      // 100 cos 1.82° = 99.95 px from the dial's.
+      expect(gap(tipIn(fade.at(96)), MIDDLE)).toBeLessThan(99.96)
     })))
 
   it.effect("a character's drop for a reader who asks for less motion is the reduced cross-fade, and with none a cut", () =>

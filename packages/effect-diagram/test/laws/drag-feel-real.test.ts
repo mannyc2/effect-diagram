@@ -10,9 +10,10 @@
  * session, which `reach` rejects; the four kernel mutants planted through the engine's seam (drag-semantics.md's
  * table) and its `matched` seam's, each rejected by the laws aimed at it, which the real kernel passes; a solver
  * planted through `VarySolver` that moves a vary's first number alone, which the arm shows and the slider, with one
- * number, cannot; one that answers a vary's numbers in a new array (FRESH_NUMBERS), on which `order` fails rather than
- * hangs; and `follow` on m2-diagnose's PAST_REACH slider, pressed at 250, at rest past the track's end. Seed 1, as the
- * gate runs (T1).
+ * number, cannot; one that answers a vary's numbers in a new array (FRESH_NUMBERS), on which `order` holds since the
+ * engine reads a solve's numbers by value; and `follow` on m2-diagnose's PAST_REACH slider, pressed at 250, at rest
+ * past the track's end, which holds since the engine draws the knob where the numbers put it. Seed 1, as the gate runs
+ * (T1).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -59,7 +60,9 @@ const ALL: ReadonlyArray<Name> = ["stops", "continuous", "blended", "unguessed",
 
 /**
  * The targets a law has something to check on: every one, but where the law reads continuous previews only (a vary's,
- * a between's), the far field, which only a between has, and the hysteresis bands, which lie only between stops.
+ * a between's), the far field, and the hysteresis bands, which lie only between stops. The far field is a between's,
+ * and the continuous slider's: a far point off the track draws its knob on the track, past the vary's reach
+ * (drag-semantics §7), within what the nudges its spec lists draw. The arm's far points draw it outside its own.
  */
 const reaches = (law: DragTesting.Law): ReadonlyArray<Name> => {
   switch (law) {
@@ -68,7 +71,7 @@ const reaches = (law: DragTesting.Law): ReadonlyArray<Name> => {
     case "betweenExactAtVertices":
       return ["continuous", "blended", "arm"]
     case "betweenFarField":
-      return ["blended"]
+      return ["continuous", "blended"]
     case "zoomInvariance":
       return ["stops", "unguessed"]
     default:
@@ -84,17 +87,13 @@ interface Known {
 }
 
 /**
- * PAST_REACH (m2-diagnose's, `../drag/diagnosed.test.ts`): past a vary's reach the preview draws the held part under
- * the pointer, where drag-semantics §7 puts it at the nearest point the constraints allow, as the state shown's render
- * draws it. `follow` rests at each end of its walk, 40 screen px past the anchors, and reads it there.
+ * `follow` found PAST_REACH (m2-diagnose's, `../drag/diagnosed.test.ts`) on the continuous drag: pressed 2.18 px left
+ * of the knob's centre at 50 (case 0), at zoom 0.5 its walk rests 40 screen px past the anchors, at -20.09 (-40.18 in
+ * the scene), where the solve stops at the track's start, value 0, and the preview drew the knob under the pointer,
+ * 19.00 screen px from its render. Since m2-drag's sixth round draws a vary's part where the numbers shown put it, as
+ * drag-semantics §7 asks (view.ts placedOf), it holds.
  */
-const PAST_REACH = "pressed 2.18 px left of the knob's centre at 50 (case 0), at zoom 0.5 the pointer finds the " +
-  "values 42 and 58 (the vary nudged a step each way) at 19.91 and 27.91 px on the screen, and follow's walk rests " +
-  "40 px past the first, at -20.09 (-40.18 in the scene): the solve stops at the track's start, value 0, whose " +
-  "render centres the knob at 0, and the preview draws the knob under the pointer, centred at -38.00, 19.00 screen " +
-  "px off (view.ts placedOf; m2-drag's round 6 item 2, M2)"
-
-const KNOWN: ReadonlyArray<Known> = [{ law: "follow", on: ["continuous"], bug: PAST_REACH }]
+const KNOWN: ReadonlyArray<Known> = []
 
 const SOLVERS: ReadonlyArray<readonly [string, Layer.Layer<Drag.VarySolver>]> = [
   ["Levenberg-Marquardt", Drag.layerLevenbergMarquardt],
@@ -285,22 +284,20 @@ const copied = Layer.succeed(
 
 describe("a solver that answers a vary's numbers in a new array each time (m2-diagnose's FRESH_NUMBERS)", () => {
   /**
-   * The engine reads a solve's numbers as new by reference, so with this solver the slider's continuous drag asks for a
-   * render at every sample, at rest too (`../drag/diagnosed.test.ts`). `order` holds the renders from the press till
-   * the pointer is at an anchor, then lets one through there and sends a sample there, till none waits: here one always
-   * waits, a new one asked each time. Pressed at 50 (case 0) at zoom 0.5, the vary's listed states are its value
-   * nudged 8 each way, anchors 4 screen px from the press; a step there matches the vary and asks a render, held. The
-   * first arrival that holds them meets it, and `order` fails once `2 · admitMs` of samples at the anchor, 29 at
-   * 120 Hz, have each asked another, rather than hang till the test's time runs out.
+   * `order` holds the renders from the press till the pointer is at an anchor, then lets one through there and sends a
+   * sample there, till none waits. The engine read a solve's numbers as new by reference, so with this solver the
+   * slider's continuous drag asked for a render at every sample, at rest too (`../drag/diagnosed.test.ts`): one always
+   * waited, and `order` failed once `2 · admitMs` of samples at the anchor, 29 at 120 Hz, had each asked another.
+   * Since m2-drag's sixth round reads a solve's numbers by value (`sameNumbers`), a sample at rest asks for none, and
+   * `order` holds.
    */
   it.effect(
-    "order fails on the slider's vary at its first held arrival, a render asked each time one lands, not hanging",
+    "order holds on the slider's vary, no render asked at rest whatever array the solver answers",
     () =>
       Effect.map(TARGETS.continuous(DragTesting.feel, ["order"]), ([result]) => {
-        expect(result?.message).toBe(
-          "order fails on case 0, part knob, zoom 0.5, seed 1: the pointer resting at the stop, the drag asked for " +
-            "another render each time one landed there, 29 times in a row"
-        )
+        expect(result?.message).toBeUndefined()
+        expect(result?.ok).toBe(true)
+        expect(result?.checked).toBeGreaterThan(0)
       }).pipe(Effect.provide(copied)),
     30_000
   )
@@ -312,18 +309,34 @@ describe("follow on m2-diagnose's PAST_REACH slider", () => {
    * The slider's continuous drag pressed at 250, 2.18 px left of the knob's centre (the suite's grip for case 0): at
    * zoom 0.5 the pointer finds the values 242 and 258 at 119.91 and 127.91 px on the screen, and `follow`'s walk rests
    * 40 px past the last, at 167.91 (335.82 in the scene). The solve stops at the track's end, value 300, whose render
-   * centres the knob at 300; the preview draws the knob under the pointer less the grip's offset, centred at 338.00:
-   * 38 scene px, 19.00 screen px off. Once the engine draws it at 300 (m2-drag's round 6 item 2), `follow` holds here.
+   * centres the knob at 300. The preview drew the knob under the pointer less the grip's offset, centred at 338.00: 38
+   * scene px, 19.00 screen px off. Since m2-drag's sixth round draws it at 300 (view.ts placedOf), `follow` holds here.
    */
-  it.effect("at rest past the track's end, the knob drawn 19.00 px off the value shown's render (PAST_REACH)", () =>
+  it.effect("at rest past the track's end, the knob is drawn where the value shown draws it (PAST_REACH)", () =>
     Effect.map(
       DragTesting.feel(slider({ spec: (state) => continuous(state) }), pressed, { laws: ["follow"] }),
       ([result]) => {
-        expect(result?.message).toBe(
-          "follow fails on case 0, part knob, zoom 0.5, seed 1: at rest past the anchors, mark knob is 19.00 px from " +
-            "where the state shown draws it"
-        )
-        expect(result?.counterexample).toMatchObject({ found: { pointer: { x: expect.closeTo(167.91, 2) } } })
+        expect(result?.message).toBeUndefined()
+        expect(result?.ok).toBe(true)
+        expect(result?.checked).toBeGreaterThan(0)
+      }
+    ))
+
+  /**
+   * The same drag under `Drag.withFloating`: the knob is drawn on the pointer wherever it goes, past the track's end
+   * too, so at rest at 167.91 its grabbed point is on the pointer, the knob centred at 338.00, while the track and all
+   * else are where the render of 300 draws them. The engine says the knob floats (`Driver.floats`), so `follow` holds
+   * its grabbed point to the pointer and every other mark to the render.
+   */
+  it.effect("floating, the knob on the pointer past the track's end: follow holds, having checked something", () =>
+    Effect.map(
+      DragTesting.feel(slider({ spec: (state) => Drag.withFloating(continuous(state)) }), pressed, {
+        laws: ["follow"]
+      }),
+      ([result]) => {
+        expect(result?.message).toBeUndefined()
+        expect(result?.ok).toBe(true)
+        expect(result?.checked).toBeGreaterThan(0)
       }
     ))
 })

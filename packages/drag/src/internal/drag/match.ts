@@ -33,7 +33,7 @@ import {
   union
 } from "./memory.ts"
 import { isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
-import { kept, predict, solve } from "./solve.ts"
+import { kept, predict, sameNumbers, solve } from "./solve.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -210,14 +210,19 @@ const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<
 const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
   const v = c.m.varies.get(s.id)
   if (v === undefined) return nothing()
-  const q = kept(c.m, v, solve(v, c.p, c.m.solver))
+  const answered = kept(c.m, v, solve(v, c.p, c.m.solver))
+  // The numbers the vary has, in whatever array a solver answers them (one may copy them): new only where they put the
+  // grabbed point a ten-thousandth of a px or more from where the vary's do (`sameNumbers`).
+  const q = sameNumbers(v, answered, v.params) ? v.params : answered
+  const solved = predict(v, q)
   if (c.commit && q !== v.params) {
     v.params = q
     v.choice = v.node.state(q)
     // The first render, at the start's numbers, calibrates the guess; it is not displaced by a newer solution.
     if (v.scene !== undefined || v.wanted === undefined) v.wanted = q
   }
-  const at = predict(v, q) ?? v.grab ?? v.anchor?.grab
+  if (c.commit) v.miss = solved === undefined ? undefined : { x: c.p.x - solved.x, y: c.p.y - solved.y }
+  const at = solved ?? v.grab ?? v.anchor?.grab
   const gap = at === undefined ? Infinity : hyp(at, c.p)
   return { gap, near: gap, area: Infinity, active: { _tag: "Vary", vary: v } }
 }

@@ -4,14 +4,14 @@
  * tremor, which pays by time (the admission over `admitMs`) and never changes the match, nor makes the first, so a
  * press held still shows the start; time the pointer rests through with no sample at all pays so too (`restTill`). A
  * landed target glides from its guess by what is paid, a blend's new state fades in by it, so does a render landed
- * under the pointer over the scene that was on screen, and a target whose adoption would change nothing shown is
- * adopted at once. Plain.
+ * under the pointer over the scene that was on screen, a vary's held part goes by it to where its numbers put it off
+ * the pointer (`glideHeld`), and a target whose adoption would change nothing shown is adopted at once. Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
-import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown } from "./memory.ts"
+import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown, type VaryMemory } from "./memory.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -63,16 +63,58 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
   }
 }
 
+/** The vary shown whose held part goes where its numbers put it: none where the part floats, drawn at the pointer. */
+const heldVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
+  const a = m.shown.active
+  return a._tag === "Vary" && !m.shown.floating ? a.vary : undefined
+}
+
+/**
+ * Where the numbers a vary shows put the held part's grabbed point, where that is off the pointer: the point the
+ * pointer holds (`heldAt`) less how far the last solve left it from there (`VaryMemory.miss`). None within the reach.
+ */
+export const missedAt = <M, A>(m: Memory<M, A>, v: VaryMemory<A>): Point | undefined => {
+  const miss = v.miss
+  // Within a ten-thousandth of a px, as two numbers no solve tells apart (`sameNumbers`): on the pointer.
+  if (miss === undefined || Math.hypot(miss.x, miss.y) < 1e-4) return undefined
+  const held = heldAt(m)
+  return { x: held.x - miss.x, y: held.y - miss.y }
+}
+
+/**
+ * The held part of the vary shown goes `d` toward where the numbers put it (`missedAt`), or the pointer within the
+ * reach, from where it is drawn (`VaryMemory.drawn`), or from `from` where the frame before drew it on the pointer;
+ * drawn on the pointer again once there within the reach. Any other vary's let go: drawn afresh when next shown.
+ */
+export const glideHeld = <M, A>(m: Memory<M, A>, d: number, from: Point = heldAt(m)): void => {
+  const v = heldVary(m)
+  for (const other of m.varies.values()) if (other !== v) other.drawn = undefined
+  if (v === undefined) return
+  const off = missedAt(m, v)
+  if (off === undefined && v.drawn === undefined) return
+  const to = off ?? heldAt(m)
+  const at = toward(v.drawn ?? from, to, Math.max(0, d))
+  v.drawn = off === undefined && at === to ? undefined : at
+}
+
+/** Whether the held part of the vary shown is still on its way to where it goes (`glideHeld`). */
+export const heldGlides = <M, A>(m: Memory<M, A>): boolean => {
+  const v = heldVary(m)
+  return v?.drawn !== undefined && hyp(v.drawn, missedAt(m, v) ?? heldAt(m)) > 0
+}
+
 /**
  * The pointer rested till `t` (ms, the drag's time) with no sample: paid as tremor pays, by time, and nothing else
- * moves. What the actor's timer pays while a fade is under way and no sample comes.
+ * moves. What the actor's timer pays while a fade is under way, or a held part glides, and no sample comes.
  */
 export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
   const elapsed = t - m.t
   if (!(elapsed > 0)) return
   const { admit, admitMs } = m.feel
   m.t = t
-  glide(m, m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit))
+  const paid = m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
+  glide(m, paid)
+  glideHeld(m, paid)
 }
 
 /** Whether a floating part snaps to its place in the state shown: its grabbed point, where held, within the radius. */
@@ -141,11 +183,14 @@ export const adoptPending = <M, A>(m: Memory<M, A>): void => {
  * else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
  * first, so a press held still matches nothing (drag-semantics 1). Under tremor nothing shown gives way, nor does it
  * give way back to what it changed from within the stickiness of where it changed, whichever combinator changed it
- * (law 3: a trial match finds the way back first). Plain, O(states).
+ * (law 3: a trial match finds the way back first). A vary's held part then goes as far as the sample pays toward
+ * where the numbers it matched put it (`glideHeld`). Plain, O(states).
  */
 export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   if (!isFinitePoint(p)) return
   const { admit, admitMs, jitter } = m.feel
+  // Where the frame before drew a held part on the pointer.
+  const from = heldAt(m)
   const tremor = hyp(p, m.anchor) <= jitter
   const elapsed = globalThis.Number.isFinite(t) ? Math.max(0, t - m.t) : 0
   const paid = tremor
@@ -166,4 +211,5 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   m.shown = decide(m, p, { commit: true, hold: tremor || back })
   if (matchIdOf(m) !== was) m.switched = { at: held, from: was, within: m.shown.within ?? m.feel.stickiness }
   adoptPending(m)
+  glideHeld(m, paid, from)
 }

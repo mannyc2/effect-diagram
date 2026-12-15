@@ -178,19 +178,20 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
-const PAST_REACH = "past a vary's reach the engine draws the held part under the pointer, not where the state " +
-  "shown puts it (view.ts placedOf; m2-drag's round 6 item 2, M2): the free layout's pin keeps a node's box in the " +
-  "engine's frame, its centre half its size in from the frame's top and left, and follow's walk rests 40 px past " +
-  "n0's anchors, at (70.52, 36.26): the pin stops at the frame's top, and the preview draws n0 28.28 px above its " +
-  "render. Behind it, the engine's too (m2-drag's): at rest there each solve, corrected by the last landed render, " +
-  "whose pin is rounded to 0.1 px, answers new numbers (the pin's x 71.287, 71.271, 71.255, 71.239, then 71.324, " +
-  "and so on), so a render is asked and lands at every sample at rest, against drag-semantics §7; with the engine " +
-  "drawing a vary's part where its render does (a probe), follow finds the preview still fading at rest by the " +
-  "frame's left edge, edges/n0->n2 4.12 px off its render, which the router moves so as the pin's y goes from 56.2 " +
-  "to 56.1 (ROUTE_JUMPS)"
+// m2-drag's sixth round draws a vary's part where the numbers shown put it (view.ts placedOf): past its pin's reach a
+// node is drawn where the pin stops, its centre half its size in from the frame's top and left, and follow's rest at
+// (70.52, 36.26), by the frame's top, holds, where the preview drew n0 28.28 px above its render (`PAST_REACH`). At
+// its other end follow meets the solve cycling at rest (`REST_CYCLE`), which m2-feel-laws found there too.
+const REST_CYCLE =
+  "follow's walk rests 40 px past n0's anchors by the frame's left edge, at (5.95, 100.83), the pin's " +
+  "x stopped at 35. Each solve there, corrected by the last landed render, whose pin is rounded to a tenth of a px, " +
+  "answers new numbers, the pin's y 56.3320, 56.3163, 56.3006 and down by 0.0157 to 56.2377, then 56.3219 and round " +
+  "again, so a render is asked and lands at every sample at rest, against drag-semantics §7, and fades in: the " +
+  "preview draws edges/n0->n2 4.12 px from the render of the state shown (REST_CYCLE, cut down to the slider in " +
+  "`../drag/diagnosed-varies.test.ts`: m2-drag's, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "follow", on: ["a free layout"], bug: PAST_REACH },
+  { law: "follow", on: ["a free layout"], bug: REST_CYCLE },
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]

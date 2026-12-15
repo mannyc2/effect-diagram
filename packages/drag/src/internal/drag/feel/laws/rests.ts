@@ -31,17 +31,7 @@ import type { Job } from "../gate.ts"
 import { type Anchor, anchorPoints, pressAt, screenAnchors, session } from "../look.ts"
 import { around, flick as flickPath, line, middleOf, movedTo, shuffle, tremor } from "../paths.ts"
 import { frameOf, marksNear, outrunEach } from "../rate.ts"
-import {
-  coloursOf,
-  drawnOf,
-  hyp,
-  mostChanged,
-  mostRepainted,
-  partMarks,
-  type Point,
-  toScreen,
-  toward
-} from "../space.ts"
+import { drawnOf, hyp, mostChanged, partMarks, type Point, repaintedPast, toScreen, toward } from "../space.ts"
 import { settleFrames } from "./continuous.ts"
 import { anyOf } from "./stamps.ts"
 
@@ -71,8 +61,9 @@ const restsOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<ReadonlyArray<S
 }
 
 /**
- * A rest's previews: the match held, every mark moving at most as fast as a whole fade over `admitMs` allows, its box,
- * its opacity or its colours (`mostRepainted`).
+ * A rest's previews: the match held, every mark moving at most as fast as a whole fade over `admitMs` allows, with the
+ * pointer's travel and half a px: its box, its opacity or its colours, where a colour may also be off by both frames'
+ * rounding as written, half a byte in each channel of each (`repaintedPast`).
  */
 const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A>>) =>
   Effect.gen(function*() {
@@ -87,10 +78,12 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
         after: b.why
       }))
       const dt = b.sample.t - a.sample.t
-      const allowed = (ctx.diag * dt) / ctx.feel.admitMs + hyp(a.sample.at, b.sample.at) + 0.5
+      const paced = (ctx.diag * dt) / ctx.feel.admitMs + hyp(a.sample.at, b.sample.at)
       const moved = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
-      const painted = mostRepainted(coloursOf(a.preview.scene), coloursOf(b.preview.scene), ctx.diag)
-      const most = painted.change > moved.change ? painted : moved
+      const painted = repaintedPast(a.preview.scene, b.preview.scene, ctx.diag, paced)
+      const [most, allowed] = painted.change - painted.allowed > moved.change - paced - 0.5
+        ? [painted, painted.allowed]
+        : [moved, paced + 0.5]
       yield* check(most.change <= allowed, `mark ${most.id} jumped ${most.change.toFixed(2)} px at rest`, () => ({
         allowed,
         dt,
@@ -105,8 +98,9 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
  * `still`: over any stretch with the pointer within half a px and no command, the match holds, and no mark changes
  * faster than a whole fade over `admitMs` (the scene's diagonal per `admitMs`), renders landing meanwhile: its box, its
  * opacity, or its fill's or stroke's colour (OKLab, its lightness as okhsl's toe reads it: `lightness`), a whole change
- * (black to white) counted as a whole fade. The first stop is reached by a move past the press's tremor radius
- * (`movedTo`), so a rest holds a match a move has made, never meets the first one (drag-semantics §1).
+ * (black to white) counted as a whole fade, each frame's colour allowed its rounding to whole bytes (`restHolds`). The
+ * first stop is reached by a move past the press's tremor radius (`movedTo`), so a rest holds a match a move has made,
+ * never meets the first one (drag-semantics §1).
  */
 export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, {}, (run) =>

@@ -8,7 +8,11 @@
  * the mount's args): every wheel where it is "zoom" or "pan", none where it is "none", and where it is not given only
  * Control or Command with the wheel (a trackpad's pinch comes so), so an embedded board never takes the page's scroll.
  * A wheel the board takes has its default prevented; any other is the page's, and scrolls. A pointer on a plugin's
- * own part (`data-ed-own`, a minimap) is the plugin's. The view maps each to its message (`Mount.map`).
+ * own part (`data-ed-own`, a minimap) is the plugin's. A touch's press waits till it is known (spec 04 §3.3): sent at
+ * the touch's release, or at a move the page can't take (the touch landed under `touch-action: none`, as the view draws
+ * a part that moves), as it was heard, at its own point and time; where the page takes the touch (its
+ * `pointercancel`) or a second finger lands first, nothing of the touch is sent. A mouse's or a pen's press goes at
+ * once. The view maps each to its message (`Mount.map`).
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -114,6 +118,24 @@ const takes = (behavior: WheelBehavior, held: boolean): boolean => behavior === 
 /** Whether a pointer's event is on a plugin's own part, which takes its pointer itself. */
 const owned = (e: Event): boolean => e.target instanceof Element && e.target.closest("[data-ed-own]") !== null
 
+/**
+ * Whether the page may take a touch that lands on `target` for its own pan or zoom: nothing from it up is under
+ * `touch-action: none`, as the view draws a part that moves (`drawing/marks.ts`), so the browser may yet cancel the
+ * touch for its scroll.
+ */
+const pageMayTake = (target: EventTarget | null): boolean => {
+  for (let at = target instanceof Element ? target : null; at !== null; at = at.parentElement) {
+    if (getComputedStyle(at).getPropertyValue("touch-action") === "none") return false
+  }
+  return true
+}
+
+/** A touch's press the mount holds till it is known: as it was heard, and whether the page may take the touch. */
+interface Held {
+  readonly down: Gesture
+  readonly pageMay: boolean
+}
+
 /** A wheel's deltas in px: a line is 16 px, a page the box's height. */
 const pxOf = (e: WheelEvent, node: HTMLElement) => {
   const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? node.clientHeight : 1
@@ -167,13 +189,23 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     const before = Array.filter(listed, (c) => c.timeStamp < e.timeStamp)
     return Array.map(before, (c) => ({ ...at(c.clientX, c.clientY), t: timeOf(c) }))
   }
-  const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") => {
+  const gestureOf = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel"): Gesture => {
     const timeOf = timesOf(clock)
     const p = { ...at(e.clientX, e.clientY), pointer: e.pointerId, t: timeOf(e) }
     const merged = phase === "Move" ? coalesced(e, timeOf) : []
-    send(merged.length > 0 ? Gesture.Move({ ...p, coalesced: merged }) : Gesture[phase](p))
+    return merged.length > 0 ? Gesture.Move({ ...p, coalesced: merged }) : Gesture[phase](p)
   }
-  const two = pinchOf(at, send, node, behavior, (e) => timesOf(clock)(e))
+  const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") => send(gestureOf(e, phase))
+  // A touch's press, held till it is known. The pointers the board gets nothing more of (`spent`) till they leave the
+  // box, as a finger does as it lifts, or press again: a touch whose press went unsent, and the pinch's fingers.
+  const holds = new Map<number, Held>()
+  const spent = new Set<number>()
+  // A second finger lands: the first's press goes, unsent where it is held, else cancelled at the second's time.
+  const joined = (first: number, e: PointerEvent) => {
+    if (!holds.delete(first)) send(Gesture.Cancel({ x: 0, y: 0, pointer: first, t: timesOf(clock)(e) }))
+    spent.add(first)
+  }
+  const two = pinchOf(at, send, node, behavior, joined)
   const active = new Set<number>()
   const down = (e: PointerEvent) => {
     if (e.button !== 0 || owned(e)) return
@@ -183,19 +215,35 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
       // Synthetic or unattached pointer events may reject capture.
     }
     active.add(e.pointerId)
-    if (two.take(e)) return
-    point(e, "Down")
+    spent.delete(e.pointerId)
+    if (two.take(e)) return void spent.add(e.pointerId)
+    if (e.pointerType !== "touch") return point(e, "Down")
+    holds.set(e.pointerId, { down: gestureOf(e, "Down"), pageMay: pageMayTake(e.target) })
   }
-  const move = (e: PointerEvent) => owned(e) || two.take(e) || point(e, "Move")
+  // A touch held where the page may take it moves for the page; where it can't, its first move sends its press.
+  const move = (e: PointerEvent) => {
+    if (owned(e) || two.take(e) || spent.has(e.pointerId)) return
+    const held = holds.get(e.pointerId)
+    if (held?.pageMay === true) return
+    if (held !== undefined) send(held.down)
+    holds.delete(e.pointerId)
+    point(e, "Move")
+  }
   // A pointer's end, once: the lostpointercapture a browser fires after a captured pointer's pointerup or
-  // pointercancel ends a press that has ended already; one lost while it is pressed cancels it.
+  // pointercancel ends a press that has ended already; one lost while it is pressed cancels it. A touch held till its
+  // release is a tap, its press sent then; one the page takes, or loses, goes unsent.
   const end = (e: PointerEvent) => {
     const ended = !active.delete(e.pointerId)
     if (ended && (owned(e) || e.type === "lostpointercapture")) return
-    if (two.take(e)) return
-    point(e, e.type === "pointerup" ? "Up" : "Cancel")
+    if (two.take(e) || spent.has(e.pointerId)) return
+    const [held, up] = [holds.get(e.pointerId), e.type === "pointerup"]
+    holds.delete(e.pointerId)
+    if (held !== undefined && !up) return void spent.add(e.pointerId)
+    if (held !== undefined) send(held.down)
+    point(e, up ? "Up" : "Cancel")
   }
   const leave = (e: PointerEvent) => {
+    if (spent.delete(e.pointerId)) return
     if (active.size === 0) send(Gesture.Cancel({ x: 0, y: 0, pointer: e.pointerId, t: timesOf(clock)(e) }))
   }
   let width = -1
@@ -238,15 +286,15 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
 }
 
 /**
- * The camera's gestures: the wheels the board takes (`takes`, by `behavior` now); a second finger cancels the first's
- * press, at the second's time (`timeOf`); 3rd+ ignored.
+ * The camera's gestures: the wheels the board takes (`takes`, by `behavior` now); a second finger ends the first's
+ * press (`joined`, given the first's pointer and the second's press); 3rd+ ignored.
  */
 const pinchOf = (
   at: (cx: number, cy: number) => Scene.Point,
   send: (g: Gesture) => void,
   node: HTMLElement,
   behavior: () => WheelBehavior,
-  timeOf: (e: Event) => number
+  joined: (first: number, e: PointerEvent) => void
 ) => {
   const points = new Map<number, { x: number; y: number }>()
   let pinch: number | undefined
@@ -260,7 +308,7 @@ const pinchOf = (
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (points.size !== 2) return false
     for (const id of points.keys()) {
-      if (id !== e.pointerId) send(Gesture.Cancel({ x: 0, y: 0, pointer: id, t: timeOf(e) }))
+      if (id !== e.pointerId) joined(id, e)
     }
     pinch = spread()?.d ?? 0
     return true

@@ -534,6 +534,74 @@ _In progress, led from gpu since 2026-12-14._
       `follow` can't yet tell a part under `withFloating` from one drawn wrongly; that is m2-feel-laws' round 3.
     - **TWIN_TREMOR pinned:** tremor carries the lamp's blend across two twins 0.51 px apart, and dims it 83.04 px
       against the 79.97 its rate allows. It is m2-drag's, with the twins fade.
+  - `v2/m2-diagnose`'s phase 7 (b65fc327), the drop zones end to end:
+    - **What a zone covers:** the box round every mark that draws its part, not its main mark alone (LANE_ZONE). A
+      Kanban card let go anywhere over a lane lands in it. A Cynefin domain, drawn with no main mark, has a zone.
+    - **Nested zones:** of two zones that hold the pointer, the smaller takes it (NESTED_HOLDS). `flick` and
+      `nestedReflow` find no period-2 over nested zones.
+    - **A zone's reach:**
+      - Past its box, a zone's gap is the distance to where its move draws the part, as a `fixed`'s is there. It is
+        read when the render lands, and owes the admission until then.
+      - A zone shown gives the pointer up within the stickiness of where another move draws the part, unless its own
+        move draws it there too.
+      - The keys aim at a zone's reach.
+    - **The catalog's `into` is a drop zone** over the container as pressed, on all 20 types with a parent reference.
+      - A container round the part's own keeps its state, guessed at its middle.
+      - The moves, their keys and their order are unchanged.
+      - `dropTarget`'s doc, in `Drag.ts` and C2, says what a zone is.
+    - **Open:**
+      - The gate runs `keyboardDragLaw` on Kanban and Flowchart alone. Run on every type, it fails on Quadrant,
+        Treemap and Wardley.
+      - A move into Cynefin's full confusion has no place the keys reach.
+
+      Both are m2-diagnose's phase 8. A zone's reach isn't carried across a rebase (`rebase.ts:91`); that is
+      m2-drag's round 7.
+  - `v2/m2-ui`'s round 6 (94892c2e):
+    - **A touch's press waits in the gesture mount until it is known** (decided):
+      - a touch scroll gives the board nothing, and a pinch gives it only the pinches, so neither blinks the
+        selection;
+      - a tap selects at its release;
+      - a touch drag gives the press, at its own point and time, at its first move.
+
+      `TestBoard`'s hands gain fingers.
+    - **Switching a held line's ends goes straight from one hold to the other,** on a board and on a stage, never
+      `Idle` between.
+    - **A wheel or a pinch moves the hover with the board,** in the state that shows the camera: `publish` moves the
+      camera under the state's lock.
+    - **Open, m2-ui's round 7:**
+      - a touchscreen pinch hovers the part under its midpoint;
+      - a zoom key, the page's camera or a page scroll leaves the hover stale;
+      - a mouse's press joined by a finger reads as a pinch.
+  - `v2/m2-feel-laws`' round 3 (2d859b08):
+    - **BYTE_ROUNDS cleared.** `still` allows a written colour its rounding. For a fill's or a stroke's change, the
+      bound's 0.5 px becomes, where that is more, the most that half a byte in each channel of each of the two frames
+      moves the colour as the law reads it. A fade 2 bytes a frame past pace still fails.
+    - **`follow` knows a floating part.** `Driver.floats`, which is optional, says which matches float, and
+      `DragTesting`'s engine answers it from the spec. Past the reach, at rest, a floating part's grabbed point lies
+      within 0.5 px of the pointer, and every other mark within 0.5 px of its render.
+    - m2-feel-laws had nothing left in M2 until TWIN_TREMOR came back to it (see Decided).
+  - `v2/m2-drag`'s round 6 (2805d844):
+    - **MOUTH_FILLS fixed in the drawing.** The docs face's mouth is one closed shape at every openness, and its fill
+      grows with its area. Shut, the same 7 points run out and back, with round ends.
+    - **PAST_REACH:** past a vary's reach, the held part is drawn where the numbers shown put it, gliding there as the
+      pointer pays. A floating part stays on the pointer. `follow`'s finds on the slider, the wire, the free chart and
+      Parcel hold.
+    - **FRESH_NUMBERS:** a solve's numbers are new only where they move the grabbed point, so a solver that copies
+      them asks for no render at rest.
+    - **SEEN_BY_BOX:** a blend's leverage reads its members' outlines' points, as `glides` reads the listed renders.
+    - **SWITCH_SHOWN:** a vary takes the grabbed point's offset from its guess where its start draws it, before its
+      first render lands.
+    - **FACE_FOLLOW:** a landing may change each mark as much as the twins the pointer passed change it. `follow`
+      holds on the face.
+    - **EDGE_STUCK:** a vary solved to its constraints' edge reads its slope a step back, and follows the pointer back.
+    - **Pinned:** REST_CYCLE. At rest past its anchors, the free layout's vary is recalibrated against a render rounded
+      to 0.1 px, so it asks for a render at every sample.
+    - **Open, m2-drag's round 7:**
+      - FOLD_JUMPS, with Parcel's LID_JUMPS, LID_SHUTS, LID_FOLLOW and BOX_FOLLOW;
+      - BOX_BLEND: a steady walk under the jitter is read as tremor;
+      - REST_CYCLE;
+      - the zone's reach across a rebase;
+      - TWIN_TREMOR.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -624,14 +692,19 @@ _In progress, led from gpu since 2026-12-14._
   - **A written colour is allowed its rounding.** Colours are written to whole sRGB bytes, the format every SVG consumer
     reads. Each frame's colour is off by up to half a byte, so a change between two written frames can be off by a
     whole byte. `still` allows a change that much past pace and travel, as a position is allowed its rounding
-    (BYTE_ROUNDS, m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey the entry
-    runs 0.61 of a byte past.
+    (BYTE_ROUNDS, cleared in m2-feel-laws' round 3). Half a byte, decided first, counted one frame only: at mid grey
+    the entry runs 0.61 of a byte past.
   - **`jitter` follows a mark's rate.** Tremor may move a mark 4 px × the larger of 1 and the rate at which the listed
     renders move it, with no 0.5 added. A mark at 1 px a px or less keeps 4 px. The docs face's mouth, at 2.26 px a px,
     gets 9.05 px; the engine moves it 4.26 px.
   - **`follow` counts twins** (FACE_FOLLOW). Within 1 px of the pointer, its bound reaches the farther of two listed
     anchors under 1 px apart. The pointer can't tell them apart, so the engine may show either. The engine's fade
-    counts twins too; that is m2-drag's round 6.
+    counts twins too (m2-drag's round 6).
+  - **Twins under tremor** (TWIN_TREMOR). The engine holds one twin under tremor and doesn't swing between them.
+    `betweenExactAtVertices` allows twins, as `follow` and `blend` do. A drawing that changes faster than the pointer
+    can resolve, such as a lamp that dims between two values whose anchors lie 0.25 px apart, is the drawing's fault,
+    as MOUTH_FILLS was. So TWIN_TREMOR's rig lights its lamp by which twin weighs. The law and rig changes are
+    m2-feel-laws' round 4, and the hold is m2-drag's round 7.
   - **Command with the wheel keeps the plain wheel's rate.** Only Control, which is Chrome's pinch, zooms at the
     pinch's rate. A Mac trackpad's two-finger scroll with Command then zooms 1.5× for 300 px, not about e³ with its
     momentum on top. The gesture mount reports Command apart from Control. m2-ui's round 4 did it (3604119e).
@@ -646,7 +719,13 @@ _In progress, led from gpu since 2026-12-14._
 
     A Kanban card let go over a lane lands first in that lane. Placing it among another lane's cards by where it's let
     go (spec 08 G3's one state per slot) comes later; it is not M2's. Phase 6 found the faults this needs (LANE_ZONE,
-    NESTED_HOLDS), and m2-diagnose's phase 7 fixes them.
+    NESTED_HOLDS), and phase 7 fixed them (b65fc327).
+  - **The keys reach every move a pointer can make** (WCAG 2.1.1). A move with no place gets one the keys reach. If a
+    move can't have a place, the pointer can't make it either. `keyboardDragLaw` runs in the gate on every type that
+    has moves. This is m2-diagnose's phase 8.
+  - **The hover follows the mouse.** The board remembers a mouse's or a pen's last point. Every camera change (a wheel,
+    a pinch, a zoom key, the page's camera) and a page scroll re-hover there. A touch never hovers. A pinch is two
+    fingers: a finger that lands while a mouse or a pen holds a press is ignored. This is m2-ui's round 7.
   - **A vary doesn't jump at a fold** (FOLD_JUMPS). When a move ends the minimum of its miss that the solve is in, the
     engine paces the solve toward the other, against what the pointer explains. The laws are not loosened.
   - **A touch's press waits until it is known.** The view sends it at the touch's release, or at a move the page

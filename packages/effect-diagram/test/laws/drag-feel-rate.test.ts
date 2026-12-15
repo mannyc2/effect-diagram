@@ -550,10 +550,13 @@ describe("jitter holds each mark to 4 px times the larger of 1 and its own rate"
     }))
 
   /**
-   * The knob drawn three times as far across from 50 as the engine draws it: at zoom 0.5, tremor's first sample moves
-   * the pointer 1.95 px across from the first still point (3.90 scene px, from x 41.42 to 45.32), and the engine draws
-   * the knob under it, so the plant moves it 5.84 px, past the 4 px its own 1 px a px allows, which the lever's 3 px a
-   * px does not raise.
+   * The knob drawn three times as far across from 50 as the engine draws it: at zoom 0.5, tremor's fourteenth sample
+   * moves the pointer 1.62 px across from the first still point (3.24 scene px, from x 41.42 to 38.18), and the engine
+   * draws the knob under it, so the plant moves it 4.87 px, past the 4 px its own 1 px a px allows, which the lever's
+   * 3 px a px does not raise; the thirteen before move it 3.99 px at most. Before the vary took the grabbed point's
+   * offset from where its start draws it (SWITCH_SHOWN, `./drag-feel-epochs.test.ts`), one more render landed before
+   * the drag settled at the still point, so tremor began a sample later on other seeded numbers: its first sample moved
+   * the pointer 1.95 px (to 45.32) and the plant 5.84 px.
    */
   it.effect("rejects the knob's tremor tripled, past what its own rate allows", () =>
     Effect.map(
@@ -565,7 +568,7 @@ describe("jitter holds each mark to 4 px times the larger of 1 and its own rate"
       (result) => {
         expect(result?.ok).toBe(false)
         expect(result?.message).toBe(
-          "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark knob 5.84 px, past the 4.00 px its " +
+          "jitter fails on case 0, part knob, zoom 0.5, seed 1: tremor moved mark knob 4.87 px, past the 4.00 px its " +
             "rate allows"
         )
       }

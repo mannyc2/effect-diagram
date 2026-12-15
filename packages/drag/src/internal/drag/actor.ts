@@ -29,7 +29,7 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as TxRef from "effect/TxRef"
 import type { Held, PointerSample, Preview, Rebased, RebaseDecision, Spec, Target } from "./dragTypes.ts"
-import { restTill, step } from "./glide.ts"
+import { heldGlides, restTill, step } from "./glide.ts"
 import { FRAME_MS, type Kernel, type Status } from "./kernel.ts"
 import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
@@ -138,6 +138,8 @@ export interface Actor<S, A, R, E> {
   recent: ReadonlyArray<Point>
   /** How far the pointer went since the render drawn last changed, scene px, a third of `admitPx` a frame at most. */
   travel: number
+  /** Where the pointer was when the render drawn last changed, scene px: where `travel` set out from. */
+  travelFrom: Point
   running: Running<S, A> | undefined
   nextId: number
   /** A render's cost, ms: an exponentially weighted mean of those landed. */
@@ -155,7 +157,7 @@ export interface Actor<S, A, R, E> {
   keptGrab: Point | undefined
   /** The reflow under way. */
   reflow: Reflow | undefined
-  /** The timer that carries a fade or a reflow on while one is under way, a tick a frame. */
+  /** The timer that carries a fade, a reflow or a held part's glide on while one is under way, a tick a frame. */
   ticker: Fiber.Fiber<void> | undefined
   /** The command being answered, if any: an ended drag answers it in its stead. */
   current: Command<S, A> | undefined
@@ -168,7 +170,7 @@ const EWMA_ALPHA = 0.3
 /** A drag ended, by a rebase or as an ended drag answers one. */
 const ABORT: RebaseDecision = { _tag: "Abort" }
 
-/** How often the timer ticks a fade or a reflow on, ms: at least once a frame. */
+/** How often the timer ticks a fade, a reflow or a glide on, ms: at least once a frame. */
 const TICK_MS = 16
 
 const emit = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, preview: Preview<A>) =>
@@ -302,10 +304,11 @@ const ticker = <S, A>(ch: Channels<S, A>): Effect.Effect<void> =>
     )
   )
 
-/** The timer runs while a render fades in or a reflow is under way, and only then. */
+/** The timer runs while a render fades in, a reflow is under way or a vary's held part glides, and only then. */
 const ticking = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   Effect.gen(function*() {
-    const wanted = actor.reflow !== undefined || actor.memory.display !== undefined
+    const m = actor.memory
+    const wanted = actor.reflow !== undefined || m.display !== undefined || heldGlides(m)
     if (wanted && actor.ticker === undefined) actor.ticker = yield* FiberSet.run(ch.renders, ticker(ch))
     const stale = actor.ticker
     if (wanted || stale === undefined) return
@@ -330,10 +333,10 @@ const fadeIn = <S, A, R, E>(actor: Actor<S, A, R, E>, before: Scene.Scene | unde
   const m = actor.memory
   const after = drawnRender(m)
   if (!actor.kernel.fadeIn || actor.kept !== undefined || after === undefined || after === before) return
-  const diag = m.feel.fade / m.feel.scale
-  const travel = actor.travel / m.feel.scale
+  const [diag, travel, from] = [m.feel.fade / m.feel.scale, actor.travel / m.feel.scale, actor.travelFrom]
   actor.travel = 0
-  m.display = landingFade(m, actor.onScreen, { before, after, fading: m.display, travel, still, diag })
+  actor.travelFrom = m.pointer
+  m.display = landingFade(m, actor.onScreen, { before, after, fading: m.display, travel, from, still, diag })
 }
 
 /**
@@ -377,8 +380,8 @@ const logThrown = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
 
 /**
  * The end of a turn: a render started where none runs, a reflow begun or, its time up, ended, the timer running while
- * a fade or a reflow is under way, the preview where asked (or settledness changed), the status: settled once no
- * render runs or waits. What `apply` threw meanwhile is logged.
+ * a fade, a reflow or a held part's glide is under way, the preview where asked (or settledness changed), the status:
+ * settled once no render runs or waits. What `apply` threw meanwhile is logged.
  */
 const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publish: boolean) =>
   Effect.gen(function*() {
@@ -393,7 +396,7 @@ const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publis
     yield* logThrown(actor)
   })
 
-/** A frame of a fade or a reflow: the rest paid, drawn further along on the drag's time, or where it goes. */
+/** A frame of a fade, a reflow or a glide: the rest paid, drawn further along on the drag's time, or where it goes. */
 const ticked = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   actor.ticker === undefined ? Effect.void : Effect.andThen(rested(actor), settle(actor, ch, true))
 

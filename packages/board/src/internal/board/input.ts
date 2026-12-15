@@ -12,6 +12,7 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Transition from "@effect-diagram/morph/Transition"
+import type * as Camera from "@effect-diagram/scene/Camera"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -207,8 +208,9 @@ const pressEnded = <M, E>(live: Live<M, E>, pointer: number, how: "lands" | "goe
  * Ends the drag (`decided`), the state showing it till its end is settled (`Live.ending`), whatever lands meanwhile: a
  * drop that lands shows it ended in its own commit (`dropping`); one that lands nothing, refused or on nothing, or a
  * cancel, as it ends. Its end is said from what the board landed: dropped, else put back; a switch of ends (`switched`)
- * is a cancel the next pick-up speaks for. A cancel, or a drop on nothing or refused, plays back to the board's state.
- * A pointer's press not yet dragging lands or goes (`pressEnded`).
+ * is a cancel the next pick-up speaks for, its drag closed with the state still holding the line, which the pick-up
+ * holds by its other end. A cancel, or a drop on nothing or refused, plays back to the board's state. A pointer's press
+ * not yet dragging lands or goes (`pressEnded`).
  */
 const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel" | "switch") =>
   Effect.gen(function*() {
@@ -221,7 +223,7 @@ const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel" | "switc
     live.ending = true
     const over = Effect.suspend(() => {
       live.ending = false
-      return release(live)
+      return how === "switch" ? ScopedRef.set(live.drag, Effect.succeedNone) : release(live)
     })
     const [motion, landed] = yield* Effect.ensuring(decided(live, h, d, how === "drop" ? "drop" : "cancel"), over)
     if (how !== "switch") yield* say(live, ended(d.label, landed), "drag")
@@ -327,12 +329,15 @@ const picked = <M, E>(live: Live<M, E>, s: State<M>, shift: boolean) => {
 /**
  * Shift with Space or Enter, a line held by an end the keys took: that end let go, landing nothing and saying nothing,
  * and the line picked up by its other end in its place (D7: the keys reach both ends, as a press in either's zone
- * does).
+ * does), the state going straight from the one hold to the other; idle where the other end can't be taken.
  */
 const switched = <M, E>(live: Live<M, E>, h: Held<M>, by: "from" | "to") =>
-  Effect.andThen(
-    end(live, h, "switch"),
-    Effect.flatMap(SubscriptionRef.get(live.ref), (s) => pickUp(live, s, h.part, by === "from" ? "to" : "from"))
+  Effect.ensuring(
+    Effect.andThen(
+      end(live, h, "switch"),
+      Effect.flatMap(SubscriptionRef.get(live.ref), (s) => pickUp(live, s, h.part, by === "from" ? "to" : "from"))
+    ),
+    Effect.suspend(() => (live.held === undefined ? release(live) : Effect.void))
   )
 
 /** An arrow with a part held: the drag moved to the nearest target that way (`Session.towards`), in the view's px. */
@@ -348,6 +353,9 @@ const nudge = <M>(h: Held<M>, input: Key) =>
 /**
  * A camera input: the board's camera moved as the stage's is (`cameraAfter`), read with its point at the view's
  * `(0, 0)` and centred again, then shown. With a part in hand the camera holds still: the drag keeps its press's camera.
+ * A wheel's or a pinch's point stays where it is on the screen as the board moves under it, so the hover is the part
+ * now under it, shown in the state that shows the camera: the wheel carries its point, and the browser's `pointerover`,
+ * which the gesture mount does not hear, plays no part.
  */
 const look = <M, E>(live: Live<M, E>, s: State<M>, input: CameraInput) =>
   Effect.gen(function*() {
@@ -355,8 +363,8 @@ const look = <M, E>(live: Live<M, E>, s: State<M>, input: CameraInput) =>
     const at = dragCamera(yield* SubscriptionRef.get(live.camera), s.scene)
     const next = cameraAfter(at, input, viewportOf(s.scene), live.options.camera)
     if (next === at) return
-    yield* SubscriptionRef.set(live.camera, centred(next, s.scene))
-    yield* set(live, {})
+    const camera = centred(next, s.scene)
+    yield* input._tag === "Key" ? set(live, {}, false, camera) : hover(live, s, sceneAt(next, input.at), camera)
   })
 
 const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
@@ -371,15 +379,18 @@ const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
   return h === undefined ? walkParts(live, s, input.key, input.shift === true) : nudge(h, input)
 }
 
-const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
+/**
+ * The hover at a scene point: the part under it, or none, shown and told (`Hovered`) where the state shows another.
+ * Where the camera moves (`camera`), it moves in the state that shows the hover, whether the hover changed or not.
+ */
+const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point, camera?: Camera.Camera) => {
   const part = at === undefined ? undefined : Option.getOrUndefined(Scene.hit(s.scene, at))?.part
   const current = s.interaction._tag === "Hover" ? s.interaction.part : undefined
-  return part === current
-    ? Effect.void
-    : Effect.andThen(
-      set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }),
-      tell(live, { _tag: "Hovered", part: Option.fromUndefinedOr(part) })
-    )
+  if (part === current) return camera === undefined ? Effect.void : set(live, {}, false, camera)
+  return Effect.andThen(
+    set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }, false, camera),
+    tell(live, { _tag: "Hovered", part: Option.fromUndefinedOr(part) })
+  )
 }
 
 /**

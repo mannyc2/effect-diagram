@@ -25,14 +25,13 @@ const { InteractionLaws } = Testing
 const OK = { law: "dragPolymorphicLaw", ok: true }
 
 /**
- * A bug in the engine a feel law finds on the knob, by the law. PAST_REACH: the continuous knob is the slider's vary,
- * kept on its track, and `follow` reads it as `test/laws/drag-feel-real.test.ts` reads the slider.
+ * A bug in the engine a feel law finds on the knob, by the law. `follow` found PAST_REACH (m2-diagnose's): pressed at
+ * 50 in its continuous mode (case 2), at zoom 0.5, at rest 40 screen px past its anchors the solve stops at the
+ * track's start, value 0, and the engine drew the knob under the pointer, 19.00 px from its render, as
+ * `test/laws/drag-feel-real.test.ts` reads the slider. Since m2-drag's sixth round draws a vary's part where the
+ * numbers shown put it (view.ts placedOf), it holds.
  */
-const KNOWN: Partial<Record<DragTesting.Law, string>> = {
-  follow: "pressed at 50 in its continuous mode (case 2), at zoom 0.5, at rest 40 screen px past its anchors the " +
-    "solve stops at the track's start, value 0, and the engine draws the knob under the pointer, 19.00 px from its " +
-    "render (m2-diagnose's PAST_REACH; view.ts placedOf, m2-drag's round 6 item 2, M2)"
-}
+const KNOWN: Partial<Record<DragTesting.Law, string>> = {}
 
 describe("dragPolymorphicLaw: an app's own knob feels as a diagram's drags do", () => {
   for (const law of laws) {

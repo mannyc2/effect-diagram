@@ -54,6 +54,8 @@ export interface Kernel {
    * (PAST_REACH; drag-semantics §7: past a vary's reach, at the nearest point its constraints allow).
    */
   readonly floatsVary: boolean
+  /** A vary under `withFloating` (`Spec.floating`) is drawn on the pointer, past the rail's ends too. */
+  readonly floats: boolean
   /** A between's weights over its anchors at `q` units along the rail, the pointer `distances` (screen px) away. */
   readonly weights: (
     q: number,
@@ -120,6 +122,7 @@ export const correct: Kernel = {
   backLandsNothing: true,
   keepsGrip: true,
   floatsVary: false,
+  floats: true,
   weights: (q, anchors) => linear(q, anchors),
   velocity: fitted(2),
   matchesCoalesced: true,

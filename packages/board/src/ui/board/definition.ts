@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type * as Board from "../../Board.ts"
+import { Heard } from "./heard.ts"
 import { BoardViewMessage, Scheme } from "./messages.ts"
 import { Seen, ViewedSchema } from "./seen.ts"
 
@@ -74,26 +75,20 @@ export const BoardViewProps = /*#__PURE__*/ Schema.Struct({
 
 /**
  * The board's view's Model: the pointer's samples counted, so the board reads them in order whatever adapter it was
- * given; the live region's words; and what the board's last change said that the next one reads (the part selected,
- * the part a drag held, the board's version, and the zoom the live region said).
+ * given, and the live region's words: the board's, as it says them (`Heard`), and the view's own (focus from the
+ * keyboard, a plugin's chord). The board's words are the board's to say since M2, so the view keeps nothing of the
+ * board's last change to read the next one against.
  * @stability unstable
  */
 export const BoardViewModel = /*#__PURE__*/ Schema.Struct({
   seq: Schema.Finite,
-  said: Schema.String,
-  /** The part the live region last named as selected. */
-  last: /*#__PURE__*/ Schema.optional(Schema.String),
-  /** The part a drag held at the last change. */
-  held: /*#__PURE__*/ Schema.optional(Schema.String),
-  /** The board's version at the last change: a drag that ends a version on landed its drop. */
-  version: Schema.Finite,
-  /** The camera's zoom at the last change, in percent. */
-  zoom: Schema.Finite
+  said: Schema.String
 })
 
 /**
  * The board's view's definition, which `make` writes once `component.ts` finishes it. It reads the board through
- * `Seen`, picked by the adapter in its props, and hears of each change as `ChangedBoard`.
+ * `Seen` and hears what the board says through `Heard`, each picked by the adapter in its props: each new
+ * announcement comes to the update as the words its live region says (`Said`).
  * @stability experimental
  */
 export const BoardViewDef = /*#__PURE__*/ Html.component({
@@ -102,10 +97,11 @@ export const BoardViewDef = /*#__PURE__*/ Html.component({
   model: BoardViewModel,
   message: BoardViewMessage,
   reads: {
-    board: {
-      provider: Seen,
+    board: { provider: Seen, select: (_model, props) => props.adapter },
+    heard: {
+      provider: Heard,
       select: (_model, props) => props.adapter,
-      onChange: () => BoardViewMessage.ChangedBoard()
+      onChange: (said) => (said === undefined ? undefined : BoardViewMessage.Said({ words: said.message }))
     }
   }
 })

@@ -10,7 +10,6 @@ import type * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -26,17 +25,6 @@ export const CENTER: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
 
 /** The part where it is: no edit. */
 export const STAY: Choice = { key: "stay", gesture: "custom", label: "Put it back", patch: [], layout: [] }
-
-/**
- * Where `all`'s background takes over: past the feel's `farPx` from every state (48 screen px), and off again inside
- * it less the feel's stickiness (40), so a pointer on the boundary never chatters. The defaults: a spec is plain, so a
- * `Drag.layerFeel` of one's own reaches the engine's distances but not these.
- */
-const gaps = (): Drag.Gaps => {
-  const feel = Drag.Feel.defaultValue()
-  const far = Units.ScreenPx.get(feel.farPx)
-  return { gapIn: far - Units.ScreenPx.get(feel.stickinessPx), gapOut: far }
-}
 
 /**
  * The engines a move's drawing may be laid out by. The fit draws the first of the type's forms that fits the room
@@ -101,13 +89,15 @@ export const generate = <M>(
   const value = valueOf<M>(cx)
   const some = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from
-  // all of them the part floats where it was, or moves freely (a pin, a value).
+  // all of them the part floats where it was, or moves freely (a pin, a value). Far is the feel's: past its `farPx`,
+  // back inside that less its stickiness, read from the feel in effect at the press, as `whenFar` reads a gap left out
+  // (D6), so a host's `Drag.layerFeel` reaches it.
   const discrete = [...into, ...order, ...places, ...end]
   const roaming = free ?? value
   const near = Drag.withFloating(Drag.closest([stay, ...discrete]))
   const all = discrete.length === 0 && roaming !== undefined
     ? roaming
-    : Drag.whenFar(near, roaming ?? Drag.withFloating(stay), gaps())
+    : Drag.whenFar(near, roaming ?? Drag.withFloating(stay), {})
   return { stay, into: some(into), order: some(order), move: free ?? some(places), value, end: some(end), all, join }
 }
 

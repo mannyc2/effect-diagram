@@ -5,9 +5,10 @@
  * could carry it and lands what a pointer's drop there lands (`keyboardDragLaw`), passing on the board for kanbans whose
  * cards have ids, for the kanbans `arbitrary` draws, for flowcharts of nodes in groups and of nodes alone, for free
  * flowcharts of nodes alone (each move a pin, in the frame the `Pin` rule reads), for the flowcharts `arbitrary` draws
- * and for free flowcharts with lines; and rejecting a board whose Enter commits the first move offered instead of the
- * one shown, and one whose pointer, let go, lands nothing (so on nodes in groups and alone a pointer is carried and
- * compared; a free node's moves lie closer than a pointer tells apart, so there the keys alone are).
+ * and for free flowcharts with lines, a line taken by its body or either end; and rejecting a board whose Enter commits
+ * the first move offered instead of the one shown, one whose pointer, let go, lands nothing (so on nodes in groups and
+ * alone a pointer is carried and compared; a free node's moves lie closer than a pointer tells apart, so there the keys
+ * alone are), and one whose keys reach a line's end `from` alone.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
@@ -101,6 +102,30 @@ const dropless = <M, E>(diagram: Diagram.Diagram<M, E>): Testing.InteractionLaws
     board: {
       ...made.board,
       input: (input: Board.Input) => made.board.input(input._tag === "Up" ? { ...input, _tag: "Cancel" } : input)
+    }
+  }))
+
+/**
+ * Broken: a board whose keys reach a line's end `from` alone, as before M2: Shift with Space or Enter, a part held,
+ * drops it, where it takes the line's other end.
+ */
+const fromOnly = <M, E>(diagram: Diagram.Diagram<M, E>): Testing.InteractionLaws.BoardMaker<M, Text.TextMetrics> =>
+(
+  model,
+  options
+) =>
+  Effect.map(Board.makeRecorded(diagram)(model, options), (made) => ({
+    ...made,
+    board: {
+      ...made.board,
+      input: (input: Board.Input) =>
+        Effect.flatMap(SubscriptionRef.get(made.board.state), (s) =>
+          made.board.input(
+            input._tag === "Key" && (input.key === "Space" || input.key === "Enter") &&
+              s.interaction._tag === "Dragging"
+              ? { _tag: "Key", key: input.key }
+              : input
+          ))
     }
   }))
 
@@ -237,6 +262,16 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
       expect([nodes.ok, nodes.message]).toEqual([false, landed])
       const pins = yield* InteractionLaws.keyboardDragLaw(Flowchart, firstOnEnter(Flowchart), { models: FREE_NODES })
       expect([pins.ok, pins.message]).toEqual([false, landed])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("keyboardDragLaw fails on a board whose keys reach a line's end from alone", () =>
+    Effect.gen(function*() {
+      // Shift+Space again drops the end from in hand, so the keys never hold the end to.
+      const lines = yield* InteractionLaws.keyboardDragLaw(Flowchart, fromOnly(Flowchart), { models: FREE })
+      expect([lines.ok, lines.message]).toEqual([
+        false,
+        expect.stringMatching(/^Shift\+Space, Shift\+Space did not pick \S+ up at its start \(Idle\)$/)
+      ])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("keyboardDragLaw fails on a board whose pointer lands nothing: a pointer compares on nodes alone or in groups", () =>

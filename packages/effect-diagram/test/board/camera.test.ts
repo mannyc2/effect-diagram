@@ -6,7 +6,9 @@
  * view point `a` keeps the scene point `s` under `a` where `(x', y') = s - (a - m) / z'`; the keys zoom about `m`, which
  * keeps the camera's point; a pan by the view deltas `d` moves it by `d / z`. Every camera below is worked from that by
  * hand on the drag tests' flowchart (`./flow.ts`), from home (`m`, zoom 1), its size read from its drawing. A wheel's
- * zoom is `2 ^ (-deltaY / 500)`, the stage's. Each check is also run on a planted mutant, which it must reject.
+ * zoom is `2 ^ (-deltaY / 500)`, the stage's, with Control too for a wheel of 100 px or more, as each here is (Control
+ * with a few px a wheel, a trackpad's pinch, zooms by `exp(-deltaY / 100)`: `../ui/trackpad.test.ts`). Each check is
+ * also run on a planted mutant, which it must reject.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"

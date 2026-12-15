@@ -1,10 +1,16 @@
 /**
  * What a board or a stage says aloud for a reader of assistive technology (spec 04 §3.3, curation/04 §3.2): an
- * `Announcer` told when a part is picked up, moves to a target, lands or goes home. A host provides one: a page's live
- * regions (`layerUi`, in `Layers.browser`), a ref a view shows (`layerRef`), a test's recorder (`layerRecorder`), or
- * none, and nothing is said (`announce` reads the announcer optionally). Announcements are throttled per key, as Zag's
- * live region does: a key says at most one thing every 250 ms (`WINDOW_MS`), the latest of a burst said when its window
- * ends, so a keyboard drag over ten targets says where it is without a queue of stale words.
+ * `Announcer` told when a part is selected (pinned, or let go), picked up (a line by its start or its end), moves to a
+ * target (the move's label), lands or goes home, and when the camera zooms. Each reads the announcer optionally as it
+ * is made, and says each kind of step under a key of its own: `"selection"`, `"drag"` and `"zoom"`.
+ *
+ * Where the words land: a host provides an announcer, a page's live regions (`layerUi`, in `Layers.browser`), a ref a
+ * view shows (`layerRef`), a test's recorder (`layerRecorder`), and the board and the stage say everything through it,
+ * once. Given none, a board speaks through its own, `layerRef` over a ref of the board's, which reaches its view
+ * through `ViewAdapter.changes`, and `BoardView`'s live region shows it; a stage given none says nothing, as nothing
+ * is said through `announce` with no announcer in context. Announcements are throttled per key, as Zag's live region
+ * does: a key says at most one thing every 250 ms (`WINDOW_MS`), the latest of a burst said when its window ends, so a
+ * keyboard drag over ten targets says where it is without a queue of stale words.
  *
  * @since 1.0.0
  */

@@ -27,10 +27,11 @@ import {
   type VaryMemory
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
-import { seenMove, unseen } from "./seen.ts"
+import { fadePace, seenMove, unseen } from "./seen.ts"
 import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
+type Mark = Scene.Mark
 
 /** The viewport `StartOptions.camera` is read through: the camera's point shows at the screen's origin. */
 const VIEW = { width: 0, height: 0 }
@@ -42,14 +43,52 @@ export const toScreen = (camera: Camera.Camera, p: Point): Point => Camera.proje
 export const toScene = (camera: Camera.Camera, p: Point): Point =>
   Option.getOrElse(Camera.unproject(camera, VIEW, p), () => p)
 
-/** Moves some parts' marks (their labels and heads too) by a delta. */
+/** A delta taken back through a map's turn and scale; none where the map flattens it. */
+const unmapped = (m: Scene.Matrix, d: Point): Point | undefined => {
+  const det = m[0] * m[3] - m[1] * m[2]
+  return Math.abs(det) > 1e-12 ? { x: (m[3] * d.x - m[2] * d.y) / det, y: (m[0] * d.y - m[1] * d.x) / det } : undefined
+}
+
+/** A scene with no camera: where a mark's own maps are read alone. */
+const BARE = /*#__PURE__*/ Scene.empty(0, 0)
+
+/**
+ * A mark moved so it is drawn `d` further on in the scene's space. `Scene.move` moves its own points (or its
+ * transform's place), which its groups' maps and the scene's camera then turn and scale, so `d` is taken back through
+ * them first; a pose about its own box moves with the mark, and one about a fixed point turns the move too. Where a map
+ * flattens the mark, no move draws it elsewhere, and it stays.
+ */
+const movedBy = (scene: Scene.Scene, mk: Mark, d: Point): Mark => {
+  const fixed = mk.pose?.origin !== undefined && typeof mk.pose.origin === "object" && "x" in mk.pose.origin
+  if (mk.group === undefined && scene.camera === undefined && !fixed) return Scene.move(mk, d)
+  const outer = unmapped(Scene.worldTransform(scene, { ...mk, transform: undefined, pose: undefined }), d)
+  const own = outer === undefined || !fixed
+    ? outer
+    : unmapped(Scene.worldTransform(BARE, { ...mk, group: undefined, transform: undefined }), outer)
+  return own === undefined ? mk : Scene.move(mk, own)
+}
+
+/** Moves some parts' marks (their labels and heads too) so each is drawn a delta further on (`movedBy`). */
 const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scene.Scene =>
   (d.x === 0 && d.y === 0) || parts.length === 0
     ? scene
     : {
       ...scene,
-      marks: Array.map(scene.marks, (mk) => (mk.part !== undefined && parts.includes(mk.part) ? Scene.move(mk, d) : mk))
+      marks: Array.map(
+        scene.marks,
+        (mk) => (mk.part !== undefined && parts.includes(mk.part) ? movedBy(scene, mk, d) : mk)
+      )
     }
+
+/**
+ * Some parts' marks drawn after every other mark, each kept in its order: a drawing paints its marks in the scene's
+ * order, so a part on the pointer shows over the state behind it (`Drag.withFloating`).
+ */
+const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene => {
+  const held = (mk: Mark) => mk.part !== undefined && parts.includes(mk.part)
+  const over = Array.filter(scene.marks, held)
+  return over.length === 0 ? scene : { ...scene, marks: [...Array.filter(scene.marks, (mk) => !held(mk)), ...over] }
+}
 
 /**
  * A blend of scenes by weight (`Morph.blend`), marks matched by id over the union of the states: a mark one state
@@ -131,9 +170,10 @@ export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
  * as for a shown state (the members' marks mixed are not the join's picture, and its first render fades in over the
  * scene on screen); with none, the members' marks mixed by their weights, the start's holding what they do not. After a
  * rebase the scene on screen (`standIn`) stays till every member is placed (a guess-less one by its fresh render) and
- * the blend is drawn as it stands: by the join's render of the newest weights, or with no join by the members' renders
- * whole (each landed, faded in). Never over the start's scene, as a shown state is not, nor by a join's render of
- * weights since left.
+ * faded in, the members holding the whole blend (`held`), and the blend is drawn as it stands: by the join's render of
+ * the newest weights, or with no join by the members' renders whole (each landed). Never over the start's scene, as a
+ * shown state is not, nor by a join's render of weights since left, nor by one of weights that leave out a member yet
+ * to fade in.
  */
 const blendedOf = <M, A>(
   m: Memory<M, A>,
@@ -145,9 +185,9 @@ const blendedOf = <M, A>(
     const sc = memberScene(member)
     return sc === undefined ? [] : [[sc, w * a.held] as const]
   })
-  const own = a.blend === undefined
-    ? a.held >= 1 && scenes.length === a.weights.length
-    : a.blend.scene !== undefined && a.blend.sceneChoice === a.blend.choice
+  const own = a.held >= 1 && (a.blend === undefined
+    ? scenes.length === a.weights.length
+    : a.blend.scene !== undefined && a.blend.sceneChoice === a.blend.choice)
   if (kept !== undefined && !(a.placed && own)) return standIn
   const scene = a.blend === undefined
     ? blend(a.held < 1 ? [...scenes, [m.scene, 1 - a.held] as const] : scenes)
@@ -185,19 +225,28 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
 
 /**
  * The scene the match draws with a floating or varied part on the pointer: its grabbed point where the pointer holds
- * it, the press's offset from it (`heldAt`), where a vary's solve puts it too.
+ * it, the press's offset from it (`heldAt`), where a vary's solve puts it too; drawn over every other mark. Any other
+ * part held, where an edit moved it, as far from where its scene draws it as the hold says (`Memory.hold`).
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
   const g = s.floating || s.active._tag === "Vary" ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
-  if (g === undefined || snappedOf(m, s)) return { ...drawn, follows: [] }
+  if (g === undefined || snappedOf(m, s)) {
+    return {
+      ...drawn,
+      scene: m.hold === undefined ? drawn.scene : shift(drawn.scene, [drawn.part], m.hold.by),
+      follows: []
+    }
+  }
   const to = heldAt(m)
-  return { ...drawn, scene: shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), follows: [drawn.part] }
+  const scene = overAll(shift(drawn.scene, [drawn.part], { x: to.x - g.x, y: to.y - g.y }), [drawn.part])
+  return { ...drawn, scene, follows: [drawn.part] }
 }
 
 /**
  * The scene the match shows, before the spec's `during` (`placedOf`); a render that landed under the pointer fading in
- * over the scene that was on screen then, whose parts on the pointer go on following it, so no mark jumps.
+ * over the scene that was on screen then, whose parts on the pointer go on following it, over every other mark, so no
+ * mark jumps.
  */
 export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const drawn = sceneOf(m, kept)
@@ -205,10 +254,11 @@ export const framedOf = <M, A>(m: Memory<M, A>, kept?: Scene.Scene): Framed => {
   const d = m.display
   if (d === undefined || drawn.standIn || d.to !== drawn.scene) return placed
   const from = shift(d.from.scene, d.from.follows, { x: m.pointer.x - d.from.at.x, y: m.pointer.y - d.from.at.y })
+  const follows = Array.union(d.from.follows, placed.follows)
   return {
     ...placed,
-    scene: d.fade <= 0 ? from : Morph.between(from, placed.scene, d.fade, { match: "id" }),
-    follows: Array.union(d.from.follows, placed.follows)
+    scene: d.fade <= 0 ? from : overAll(Morph.between(from, placed.scene, d.fade, { match: "id" }), follows),
+    follows
   }
 }
 
@@ -323,24 +373,24 @@ export interface Landing {
  * travel explains: the match's own leverage (`leverageOf`) twice over that travel, and half a px, as `glides` bounds a
  * continuous preview. Such a landing over a fade under way is measured from the render before it and becomes that
  * fade's end, the fade going on. Else a fade from the scene on screen, over `admitMs` (or `admitPx` of travel), or
- * over as many as the most it moves a mark is the press's scene's diagonals (`span`), so none moves faster than a
- * whole fade over `admitMs` (spec 04 law 2). One sees a move as `seenMove` counts it, paint too, a whole fade or
- * change the diagonal.
+ * over as many as the fastest it moves what one sees is the press's scene's diagonals a fade (`span`), so nothing
+ * moves faster than a whole fade over `admitMs` (spec 04 law 2). One sees a step as `seenMove` counts it, paint too,
+ * and a fade as `fadePace` does, a lightness near white faster than its ends apart; a whole fade or change the
+ * diagonal.
  */
 export const landingFade = <M, A>(m: Memory<M, A>, onScreen: OnScreen, l: Landing): Display | undefined => {
   if (landsUnseen(m, onScreen)) return undefined
   const zoom = 1 / m.feel.scale
-  const step = l.fading === undefined || l.before === undefined
-    ? seenMove(following(m, onScreen), framedOf(m).scene, zoom, l.diag, true)
-    : seenMove(l.before, l.after, zoom, l.diag, true)
-  const explained = 2 * leverageOf(m, l.diag) * l.travel + 0.5
-  if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m) && step <= explained) {
-    return l.fading === undefined ? undefined : { ...l.fading, to: l.after }
+  const [shown, framed] = [following(m, onScreen), framedOf(m).scene]
+  if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m)) {
+    const step = l.fading === undefined || l.before === undefined
+      ? seenMove(shown, framed, zoom, l.diag, true)
+      : seenMove(l.before, l.after, zoom, l.diag, true)
+    if (step <= 2 * leverageOf(m, l.diag) * l.travel + 0.5) {
+      return l.fading === undefined ? undefined : { ...l.fading, to: l.after }
+    }
   }
-  const moved = l.fading === undefined || l.before === undefined
-    ? step
-    : seenMove(following(m, onScreen), framedOf(m).scene, zoom, l.diag, true)
-  return { from: onScreen, to: l.after, fade: 0, span: Math.max(1, moved / l.diag) }
+  return { from: onScreen, to: l.after, fade: 0, span: Math.max(1, fadePace(shown, framed, zoom, l.diag) / l.diag) }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

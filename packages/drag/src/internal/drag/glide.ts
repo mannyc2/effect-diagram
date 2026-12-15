@@ -32,7 +32,13 @@ const glideBox = (a: Box, b: Box, d: number): Box => {
     : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 
-/** Every gliding target moves toward its render by `d`, every penalty is paid down by it, every fade grows by it. */
+/** Where a held part an edit moved is home: drawn where its scene draws it (`Memory.hold`). */
+const HOME: Point = { x: 0, y: 0 }
+
+/**
+ * Every gliding target moves toward its render by `d`, every penalty is paid down by it, every fade grows by it, and a
+ * held part an edit moved, once the pointer has moved, goes home by it.
+ */
 export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
   if (!(d > 0)) return
   for (const leaf of m.list) {
@@ -49,6 +55,11 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
   if (display !== undefined) {
     display.fade = Math.min(1, display.fade + d / (m.feel.admit * display.span))
     if (display.fade >= 1) m.display = undefined
+  }
+  const hold = m.hold
+  if (hold?.free === true) {
+    hold.by = toward(hold.by, HOME, d)
+    if (hold.by === HOME) m.hold = undefined
   }
 }
 
@@ -140,7 +151,10 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   const paid = tremor
     ? m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
     : m.kernel.admission(hyp(p, m.pointer), admit)
-  if (!tremor) m.anchor = p
+  if (!tremor) {
+    m.anchor = p
+    if (m.hold !== undefined) m.hold.free = true
+  }
   m.pointer = p
   if (globalThis.Number.isFinite(t)) m.t = Math.max(m.t, t)
   glide(m, paid)

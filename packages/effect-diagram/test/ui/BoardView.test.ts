@@ -4,6 +4,7 @@
  * test it follows.
  */
 import { describe, expect, it, vi } from "@effect/vitest"
+import * as A11y from "effect-diagram/A11y"
 import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Draw from "effect-diagram/Diagram"
@@ -72,13 +73,14 @@ describe("TestBoard", () => {
       const pressed = mark(t.page)
       yield* t.press(card)
       expect((yield* state(t)).selection).toEqual(["cards/docs"])
-      // Each of the pointer's messages runs the Command that sends it to the board; the board's change comes back.
+      // Each of the pointer's messages runs the Command that sends it to the board; what the board says of the card
+      // it selected comes back, heard as the region's words.
       expect(logged(t.page, pressed)).toEqual([
         "BoardView: PressedPointer",
         "BoardView runs effect-diagram/BoardView/SendPointer",
         "BoardView: ReleasedPointer",
         "BoardView runs effect-diagram/BoardView/SendPointer",
-        "BoardView: ChangedBoard"
+        "BoardView: Said"
       ])
       expect(t.marks().get("cards/docs/box")?.["data-state"]).toBe("selected")
       expect(t.said()).toBe("Write the docs selected. Space picks it up.")
@@ -92,10 +94,10 @@ describe("TestBoard", () => {
       const escaped = mark(t.page)
       yield* t.key("Escape")
       expect((yield* state(t)).selection).toEqual([])
+      // Nothing selected says nothing where presses don't pin: no words come back.
       expect(logged(t.page, escaped)).toEqual([
         "BoardView: PressedKey",
-        "BoardView runs effect-diagram/BoardView/SendKey",
-        "BoardView: ChangedBoard"
+        "BoardView runs effect-diagram/BoardView/SendKey"
       ])
     })))
 
@@ -162,7 +164,9 @@ describe("pin (features 53 and 54, today's BoardUpdate:48 and :74)", () => {
       // The node, its line to check and check stay; the rest fades.
       expect([opacity(t, "nodes/draw"), opacity(t, "edges/check->draw"), opacity(t, "nodes/check")]).toEqual([1, 1, 1])
       expect([opacity(t, "nodes/write"), opacity(t, "edges/write->check")]).toEqual([0.2, 0.2])
+      // The selection's words wait out the window the pin's opened (`A11y.WINDOW_MS`).
       yield* t.press(draw)
+      yield* t.frame(A11y.WINDOW_MS)
       expect([(yield* state(t)).selection, t.said(), opacity(t, "nodes/write")]).toEqual([[], "Draw, unpinned.", 1])
       yield* t.press(draw)
       yield* t.key("Escape")
@@ -237,16 +241,20 @@ describe("the live region, in words", () => {
     })))
 
   // The zoom is the board's camera's (spec 04 §3.3): `+` steps to the stage's next zoom, 1.5 after 1 (v1's view
-  // zoomed by 1.25), and a wheel 500 px away doubles it (v1's took 200 ln 2 px).
+  // zoomed by 1.25), and a wheel 500 px away doubles it (v1's took 200 ln 2 px). The board says each, a window
+  // (`A11y.WINDOW_MS`) apart.
   it.effect("says each zoom, by + and 0, the wheel and a pinch", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
       yield* t.zoomKey("+")
       expect(t.said()).toBe("Zoomed to 150%.")
+      yield* t.frame(A11y.WINDOW_MS)
       yield* t.wheel({ x: 0, y: 0 }, -500)
       expect(t.said()).toBe("Zoomed to 300%.")
+      yield* t.frame(A11y.WINDOW_MS)
       yield* t.zoomKey("0")
       expect(t.said()).toBe("Zoomed to 100%.")
+      yield* t.frame(A11y.WINDOW_MS)
       yield* t.pinch({ x: 0, y: 0 }, 1.5)
       expect(t.said()).toBe("Zoomed to 150%.")
     })))

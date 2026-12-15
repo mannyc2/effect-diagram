@@ -14,12 +14,13 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
-import type * as Context from "effect/Context"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberHandle from "effect/FiberHandle"
 import * as Inspectable from "effect/Inspectable"
 import * as Latch from "effect/Latch"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as PubSub from "effect/PubSub"
@@ -32,6 +33,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import * as A11y from "./a11y.ts"
 import {
   type AcceptResult,
   type Board,
@@ -51,7 +53,7 @@ import * as Commits from "./commit.ts"
 import * as Conflict from "./conflict.ts"
 import * as Histories from "./history.ts"
 import * as Hlc from "./hlc.ts"
-import { movable, stepped } from "./input.ts"
+import { stepped } from "./input.ts"
 import { reform, retheme } from "./land.ts"
 import {
   abortDrag,
@@ -64,12 +66,15 @@ import {
   type Live,
   type Log,
   type Message,
+  movable,
   publish,
+  say,
   set,
   syncLatch
 } from "./live.ts"
 import { type Entry, Persistence } from "./persistence.ts"
 import { dragCamera, home } from "./space.ts"
+import { percentOf, zoomed } from "./words.ts"
 
 export { pressedAt } from "./input.ts"
 
@@ -132,6 +137,22 @@ const lookOf = (given: Look.Look | undefined, theme: Option.Option<Look.ThemeSer
     })
     : Effect.succeed(given)
 
+/**
+ * The board's voice: the page's announcer, where it gives one (`A11y.Announcer`, read optionally); else the board's
+ * own, `A11y.layerRef` over a ref of the board's (`heard`), whose words its view's live region shows. The waits of its
+ * windows run in the board's scope.
+ */
+const voiceOf: Effect.Effect<
+  { readonly voice: A11y.Announcer["Service"]; readonly heard: Live<unknown, unknown>["heard"] },
+  never,
+  Scope.Scope
+> = /*#__PURE__*/ Effect.gen(function*() {
+  const page = yield* Effect.serviceOption(A11y.Announcer)
+  if (Option.isSome(page)) return { voice: page.value, heard: undefined }
+  const heard = yield* SubscriptionRef.make<A11y.Announcement | undefined>(undefined)
+  return { voice: Context.get(yield* Layer.build(A11y.layerRef(heard)), A11y.Announcer), heard }
+})
+
 /** A board's live context, its first drawing made and its document at version 0. */
 const liveFor = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
@@ -149,6 +170,7 @@ const liveFor = <M, E, R>(
     const doc: BoardDoc<M> = { model, look, version: 0, hlc: Hlc.zero(replica), history: Histories.empty }
     const drawn: Drawn = { scene: first.scene, problems: first.problems, width: options.width }
     const preferences = yield* Effect.serviceOption(Preferences.Preferences)
+    const { voice, heard } = yield* voiceOf
     const accept = options.accept
     const camera = home(first.scene)
     const state: State<M> = {
@@ -185,6 +207,8 @@ const liveFor = <M, E, R>(
       outbox: Option.isSome(yield* Effect.serviceOption(Persistence)) ? yield* TxQueue.unbounded<Entry>() : undefined,
       log,
       ref: yield* SubscriptionRef.make(state),
+      voice,
+      heard,
       frames: yield* PubSub.unbounded<Scene.Scene>(),
       shows: yield* PubSub.unbounded<Scene.Scene>(),
       shown: undefined,
@@ -200,7 +224,7 @@ const liveFor = <M, E, R>(
           onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
         }),
       onScreen: first.scene,
-      ending: undefined,
+      ending: false,
       sizes: {},
       moves: undefined,
       pending: 0,
@@ -252,13 +276,24 @@ const snapshotOf = <M, E>(live: Live<M, E>): Effect.Effect<Snapshot<M>> =>
     }
   })
 
-/** What a view reads of the board (`Board.viewAdapter`). */
+/**
+ * What a view reads of the board (`Board.viewAdapter`). Its `changes` carry, beside the state's, the frames and a
+ * film's pictures, each new announcement of the board's own voice (`Live.heard`), which the view's live region shows:
+ * none where the page's announcer speaks, and none said before they are read.
+ */
 const adapterOf = <M, E>(
   live: Live<M, E>,
   dispatch: (input: Input) => Effect.Effect<void>,
   resize: ViewAdapter<M>["resize"]
 ): ViewAdapter<M> => {
   const frames = Stream.fromPubSub(live.frames)
+  const heard = live.heard === undefined ? [] : [Stream.drop(SubscriptionRef.changes(live.heard), 1)]
+  const changes: ReadonlyArray<Stream.Stream<unknown>> = [
+    SubscriptionRef.changes(live.ref),
+    frames,
+    Stream.fromPubSub(live.shows),
+    ...heard
+  ]
   return {
     state: live.ref,
     frames,
@@ -269,15 +304,31 @@ const adapterOf = <M, E>(
     moves: (part) => movable(live, SubscriptionRef.getUnsafe(live.ref), part),
     pin: live.options.pin === true,
     shown: () => Option.fromUndefinedOr(live.shown),
-    changes: Stream.merge(
-      Stream.merge(SubscriptionRef.changes(live.ref), frames),
-      Stream.fromPubSub(live.shows)
-    ),
+    changes: Stream.mergeAll(changes, { concurrency: changes.length }),
     forms: formsOf(live),
     camera: live.camera,
     wheelBehavior: live.options.camera?.wheelBehavior
   }
 }
+
+/**
+ * The camera followed: each change publishes the state, and a zoom not yet said is said in whole percent, as the
+ * board's view said it till M2.
+ */
+const followed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
+  Effect.suspend(() => {
+    let said = percentOf(SubscriptionRef.getUnsafe(live.camera).zoom)
+    return Stream.runForEach(SubscriptionRef.changes(live.camera), (camera) =>
+      Effect.andThen(
+        publish(live),
+        Effect.suspend(() => {
+          const zoom = percentOf(camera.zoom)
+          if (zoom === said) return Effect.void
+          said = zoom
+          return say(live, zoomed(zoom), "zoom")
+        })
+      ))
+  })
 
 /** What every board inherits: `pipe`. */
 class Piped extends /*#__PURE__*/ Pipeable.Class {}
@@ -387,7 +438,7 @@ export const make = <M, E, R>(
           ? Effect.void
           : FiberHandle.run(resizing, reform(live, width, measured)).pipe(Effect.flatMap(Fiber.await), Effect.asVoid))
     const camera = live.camera
-    yield* fork(Stream.runForEach(SubscriptionRef.changes(camera), () => Effect.asVoid(publish(live))))
+    yield* fork(followed(live))
     if (Option.isSome(theme)) {
       yield* fork(Stream.runForEach(SubscriptionRef.changes(theme.value.current), (next) => retheme(live, next)))
     }

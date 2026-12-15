@@ -5,6 +5,7 @@
  * adapter.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as A11y from "effect-diagram/A11y"
 import * as Board from "effect-diagram/Board"
 import * as BoardView from "effect-diagram/BoardView"
 import * as Camera from "effect-diagram/Camera"
@@ -113,19 +114,22 @@ describe("plugins.zoomHud", () => {
       const from = mark(t.page)
       yield* step("+")
       expect([t.camera().zoom, level(), t.said()]).toEqual([1.5, "150%", "Zoomed to 150%."])
-      // The HUD's own message runs its Command, which sends the key to the board; the board's change comes back to
-      // the view, which says it.
+      // The HUD's own message runs its Command, which sends the key to the board; the board says the zoom, and its
+      // words come back to the view.
       expect(logged(t.page, from)).toEqual([
         "BoardZoomHud: PressedStep",
         "BoardZoomHud runs effect-diagram/BoardView/zoomHud/Step",
-        "BoardView: ChangedBoard"
+        "BoardView: Said"
       ])
       yield* step("+")
       expect([t.camera().zoom, level()]).toEqual([2, "200%"])
       yield* step("-")
       expect([t.camera().zoom, level()]).toEqual([1.5, "150%"])
       yield* step("0")
-      expect([t.camera().zoom, level(), t.said()]).toEqual([1, "100%", "Zoomed to 100%."])
+      // Three steps in one window: the last is said as it ends (`A11y.WINDOW_MS`).
+      expect([t.camera().zoom, level(), t.said()]).toEqual([1, "100%", "Zoomed to 150%."])
+      yield* t.frame(A11y.WINDOW_MS)
+      expect(t.said()).toBe("Zoomed to 100%.")
     })))
 })
 
@@ -178,10 +182,10 @@ describe("plugins.minimap", () => {
       const pressed = mark(t.page)
       yield* t.answer("TrackMinimap", { x: 100, y: 50 })
       expect(camera()).toEqual([100, 50, 1.5])
+      // The camera moves at the zoom it had: the board says nothing.
       expect(logged(t.page, pressed)).toEqual([
         "BoardMinimap: PressedMap",
-        "BoardMinimap runs effect-diagram/BoardView/minimap/Look",
-        "BoardView: ChangedBoard"
+        "BoardMinimap runs effect-diagram/BoardView/minimap/Look"
       ])
       yield* t.answer("TrackMinimap", { x: 120, y: 60 }, { x: 140, y: 70 })
       expect(camera()).toEqual([140, 70, 1.5])

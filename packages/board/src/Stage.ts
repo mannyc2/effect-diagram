@@ -16,18 +16,23 @@
  * The keys: with a drag in hand, the arrows move it to its nearest target that way (`Session.towards`, Shift for a
  * bigger step), Space or Enter drops it and Escape cancels it. With nothing in hand, Tab, Shift+Tab, the arrows, Home
  * and End walk the parts that move (as `Hover`, which then names the keys' part), Space or Enter picks the hovered
- * part up at its middle (with Shift, a line at its end `from`), and Escape lets it go (`Idle`). `+`/`=`, `-` and `0`
- * step the zoom.
+ * part up at its middle (with Shift, a line at its end `from`, and with Shift again, that end in hand, at its end
+ * `to`), and Escape lets it go (`Idle`). `+`/`=`, `-` and `0` step the zoom. Through the page's `A11y.Announcer`, read
+ * optionally as the stage is made, it says what the board says: the part the keys walk to, a part picked up, the place
+ * its drag shows (`Target.labelOf`), its drop landed or put back, and each zoom; given none, it says nothing.
  *
  * The camera: the stage is given no viewport, so its camera is read as the drag reads `StartOptions.camera`. Its
  * `(x, y)` is the scene point at the view's `(0, 0)` and its zoom is view px per scene px: a view point `p` shows the
  * scene point `(x, y) + p / zoom` (`Camera.unproject` over a 0 × 0 viewport), and a press passes the camera to
  * `Drag.start` as it is. A wheel zooms by `2 ^ (-deltaY / 500)` about its point (`wheelBehavior` "zoom", the default;
- * also a wheel with `ctrl`, a trackpad's pinch, under "pan"), pans by its deltas ("pan"), or does nothing ("none"); a
- * pinch zooms by its `scale` about its point; `+`/`=` and `-` step through `zoomSteps` (`[0.25, 0.5, 0.75, 1, 1.5, 2,
- * 3, 4]` unless given) and `0` goes back to zoom 1, about the middle of the scene's room as the view shows it at zoom
- * 1. Every zoom keeps the scene point under its anchor and stays within `minZoom` and `maxZoom` (the steps' ends, and
- * 1, unless given). A drag keeps the camera of its press, so the camera holds still while a drag is in hand.
+ * also a wheel with `ctrl`, a trackpad's pinch, under "pan"), pans by its deltas ("pan"), or does nothing ("none").
+ * With `ctrl` its zoom is `exp(-deltaY / 100)` instead, the scale Chrome sends a trackpad's pinch in, so the camera
+ * follows the fingers, capped for each wheel at a plain wheel's zoom for 100 px or for its own delta, the more: a
+ * mouse's notch with Control zooms as without it, by `2 ^ 0.2` for 100 px, not by e. A pinch zooms by its `scale`
+ * about its point; `+`/`=` and `-` step through `zoomSteps` (`[0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]` unless given) and
+ * `0` goes back to zoom 1, about the middle of the scene's room as the view shows it at zoom 1. Every zoom keeps the
+ * scene point under its anchor and stays within `minZoom` and `maxZoom` (the steps' ends, and 1, unless given). A drag
+ * keeps the camera of its press, so the camera holds still while a drag is in hand.
  *
  * The page's tools run beside the stage: each is started once and stepped with every input, in order, before the
  * stage handles it. A tool that throws fails that input alone: its caller sees the defect, the stage leaves the input

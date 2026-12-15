@@ -140,7 +140,9 @@ interface Known {
 // from 290 px wide past 470 as the other nodes moved right). With pinning one node moving no other (m2-interaction's
 // third round), both hold, and so does `rebase`, which met it too; its `blend` is still the router's (`ROUTE_JUMPS`).
 // m2-feel-laws' `order`, which holds a drag's renders to its stop against their landing as asked, found `SNAP_TIMING`:
-// the engine's, closest's pick held through whenFar's far, cut down to the slider in `../drag/diagnosed.test.ts`.
+// the engine's, a pick held where two nodes' states tie, cut down to the slider in `../drag/diagnosed.test.ts`. Since
+// m2-drag's sixth round two states drawn at one place are the first listed's from the pointer's next move, whatever
+// was shown: `order` holds there.
 // m2-drag's third round's `still` reads colours (43aba9c2), and found `TOKEN_SWAP`, a palette token swapped at a fade's
 // half: morph's, fixed (a paint mix reads tokens through each palette). Its fourth keeps a match from changing back
 // within the stickiness past where it changed, whichever combinator would change it: `CHATTER` is gone. Its colour
@@ -152,7 +154,11 @@ interface Known {
 // it moves the diagonals (`SCENE_GROWS`, the engine's, as spec 04 law 2's "at least" allows): still holds on Mindmap.
 // m2-diagnose fixed `PAINT_SNAPS` in morph: a paint one state lacks mixes with clear by the weights. It fades in, and
 // Mindmap's `still` met its alpha written to three places (`ALPHA_ROUNDS`, the scene's Color, fixed: four). `still`
-// fails on Gantt, GitGraph and Pie as before, now at the fade's first frame: `FAINT_WHOLE`, the measure's.
+// failed on Gantt, GitGraph and Pie as before, now at the fade's first frame, which brings a stroke in at alpha 0.069
+// where the frame before draws none, read as a whole change (`FAINT_WHOLE`, the measure's). m2-drag's sixth round
+// reads a paint that draws nothing (none named, or `none`) as clear, and a text's or an icon's fill it names none of
+// as the ink it is drawn in (as morph mixes it since `INK_SNAPS`), in the engine's measure and in the law's alike:
+// `still` holds on all three.
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
@@ -169,28 +175,10 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
-const FAINT_WHOLE = "a stroke a landing's fade brings in counts as a whole change at the fade's first frame: the " +
-  "frame before draws none, the first draws it at the fade's first weight (alpha 0.069, a 120 Hz frame of " +
-  "admitMs' 120), and `still` reads a paint one drawing has and the other lacks as whole at any alpha (a fade out " +
-  "alike, at its last frame). Gantt's tasks/#3/bar, GitGraph's commits/#6/dot and Pie's slices/Rats.swatch take a " +
-  "stroke so, each read as the scene's diagonal (880.95, 573.08 and 556.70 px) for 0.069 of it. Read as clear, " +
-  "the lacking stroke moves 0.069 of a whole change and `still` holds on all three (feel/space.ts tintMove, as " +
-  "seen.ts paintMove reads it too and spec 04 law 2's 'a paint one drawing lacks' says; morph's part, the paint " +
-  "turning at the fade's half, is fixed: drag/diagnosed.test.ts PAINT_SNAPS; the measure's, m2-drag's, M2)"
-
-const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
-  "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +
-  "nodes/n4 alike (it swaps their rows), renders landing as asked tie the two and pick the first, n3; held, the " +
-  "guesses (each node's centre on the press's scene, n4's 41.5 px off and n3's 82.7) pick n4 while whenFar is far, " +
-  "and either pick is held through the tour (match.ts evalWhenFar over evalClosest's winners; " +
-  "drag/diagnosed.test.ts SNAP_TIMING; not JOIN_FADES: with the kernel's fadeIn off it fails alike; m2-drag, M2)"
-
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "still", on: ["Gantt", "GitGraph", "Pie"], bug: FAINT_WHOLE },
   { law: "small", on: ["Sankey"], bug: WORDS_UNCOUNTED },
-  { law: "small", on: ["QuadrantChart"], bug: HALO },
-  { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
+  { law: "small", on: ["QuadrantChart"], bug: HALO }
 ]
 
 /** `law` on `target`: where it reaches the target it holds, having checked something; elsewhere it checked nothing. */

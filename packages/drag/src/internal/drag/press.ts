@@ -166,7 +166,8 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
     t: o.t,
     matched: o.decide,
     shown: emptyShown(),
-    display: undefined
+    display: undefined,
+    hold: undefined
   }
   // The start's own state, unguessed, found by its check: drawn as the press's scene, its target the grabbed point.
   for (const leaf of list) {

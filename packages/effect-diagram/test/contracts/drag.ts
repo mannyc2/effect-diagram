@@ -43,7 +43,8 @@ export declare const tolerance: 1e-6
 // ── Feel, pointer samples and the solver ──────────────────────────────────────
 
 /**
- * The feel's distances in screen px, divided by the camera's zoom every frame, so a drag feels the same at any zoom.
+ * The feel's distances in screen px, read once at the press, at the press's `Camera.zoom`, so a drag feels the same at
+ * any zoom; a session's camera is fixed for the drag's life (M2).
  * Why (T2): each is a `Units.ScreenPx` (and `admitMs` a `Units.Ms`), so a world length or a frame count does not
  * compile here. A spec's own distances (`closest`'s `stickiness`, `whenFar`'s gaps) stay plain numbers in screen px:
  * G3 writes them as literals.
@@ -77,7 +78,10 @@ export interface PointerSample {
   readonly t: number
   /** Monotonic; echoed as `Preview.pointerSeq`. */
   readonly seq: number
-  /** The samples the host merged into this one (`getCoalescedEvents`): they feed the velocity, not the match. */
+  /**
+   * The samples the host merged into this one (`getCoalescedEvents`): each is matched in turn, then `at`, as the
+   * samples it merges would be (law 12), and they feed the velocity.
+   */
   readonly coalesced?: ReadonlyArray<{ readonly at: Scene.Point; readonly t: number }> | undefined
 }
 
@@ -268,10 +272,15 @@ export declare const custom: <S, A>(operator: {
 
 // ── Combinators and modifiers ─────────────────────────────────────────────────
 
-/** Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`. */
+/**
+ * Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`.
+ * Why (M2, D6): a gap left out is the feel's in effect at the press, `gapOut` its `farPx` and `gapIn` that less its
+ * `stickinessPx` (48 and 40 by default), so a host's `layerFeel` reaches a spec that names no gaps, as the catalog's
+ * `all` names none. Additive: a spec that gives both still fits.
+ */
 export interface Gaps {
-  readonly gapIn: number
-  readonly gapOut: number
+  readonly gapIn?: number | undefined
+  readonly gapOut?: number | undefined
 }
 export declare const whenFar: {
   <S, A>(background: Spec<S, A>, options: Gaps): (self: Spec<S, A>) => Spec<S, A>
@@ -364,9 +373,10 @@ export interface Held<A> {
 }
 
 /**
- * What to do with a drag in hand when an edit lands (spec 04 §3.2): end it, list its choices again at the pointer, or
- * keep the choices `keep` names, their renders marked stale and drawn again nearest first. The board's
- * `Conflict.Decision` is one (its `Abort` carries a reason too).
+ * What to do with a drag in hand when an edit lands (spec 04 §3.2): end it; list its choices again, the spec asked at
+ * the drag's grab in the edit's scene, as a chained state's is, and matched at the pointer; or keep the choices `keep`
+ * names, their renders marked stale and drawn again nearest first. The board's `Conflict.Decision` is one (its `Abort`
+ * carries a reason too).
  */
 export type RebaseDecision =
   | { readonly _tag: "Abort" }

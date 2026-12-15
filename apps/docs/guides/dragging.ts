@@ -43,8 +43,11 @@ export const guide: Guide = {
         text(
           "keyboard-what",
           "Every board works without a pointer. With nothing held, the arrow keys walk the parts that move; Space " +
-            "picks one up, the arrows go from target to target, Space drops and Escape puts it back. `BoardView` " +
-            "says each step in its live region (`role=\"status\"`), which a screen reader reads out."
+            "picks one up, the arrows go from target to target, Space drops and Escape puts it back. Shift+Space " +
+            "picks a line up by its start instead, and Shift+Space again takes it by its end, so the keys re-point " +
+            "either end, as a pointer pressed on it does. The board says each step aloud: through the page's " +
+            "`A11y.Announcer` where it gives one (the live regions of `Layers.browser`), else in `BoardView`'s live " +
+            "region (`role=\"status\"`), which a screen reader reads out."
         ),
         shows("keyboard-only", "drag-keyboard-only"),
         text(

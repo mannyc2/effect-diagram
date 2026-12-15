@@ -134,6 +134,7 @@ export const makeEngine =
         framed: framed.scene,
         onScreen: onScreenOf(memory, framed),
         kept: undefined,
+        keptGrab: undefined,
         reflow: undefined,
         ticker: undefined,
         current: undefined,

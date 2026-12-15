@@ -413,6 +413,11 @@ _In progress, led from gpu since 2026-12-14._
     - **Found and routed:**
       - A Kanban card let go over a lane can be put back; it goes to m2-diagnose.
       - A trackpad pinch zooms 1.06× for the fingers' 1.5×; it goes to m2-ui's round 3.
+  - `v2/m2-ui`'s round 3 (9f6068d3): **a trackpad pinch follows the fingers.** A wheel with Control zooms by
+    `exp(-deltaY / 100)`, which is how Chrome encodes a pinch. Each wheel is capped at what a plain wheel zooms for its
+    own delta, or for 100 px if that's more, so a mouse notch zooms as much with Control as without it. The board and
+    the stage share the camera, so both change. `unifiedCameraLaw`'s model was restated in step, and it rejects the
+    old rule, an uncapped `exp` and a fixed cap.
   - `v2/m2-diagnose`'s phase 5 (fa65f6c7):
     - **INK_SNAPS fixed in morph.** When one state lacks a text's or an icon's fill, it mixes with the ink the text is
       drawn in (the palette's `text`, `text2` for an icon, or black), by the weights. A fill of `none` mixes with clear.
@@ -426,6 +431,31 @@ _In progress, led from gpu since 2026-12-14._
       - FRESH_NUMBERS: a solver that answers unchanged numbers in a new array asks for a render on every sample at rest.
     - **Kanban's put-back is the catalog's spec, not a bug.** Each lane offers one `into` state anchored at its top
       slot, so `whenFar`'s 48 px puts back a card let go over a lane's foot. See Decided.
+  - `v2/m2-drag`'s round 5 (6a0a5686):
+    - **D6:** `whenFar`'s gaps are optional. A missing one comes from the feel at the press: `gapOut` is `farPx`, and
+      `gapIn` is `farPx` less `stickinessPx`. Core's catalog names neither.
+    - **SNAP_TIMING:** two states drawn at one place belong to the first listed from the pointer's next move. The side of
+      a `whenFar` that the match doesn't show lets go of its picks.
+    - **Engine fixes:** UNASKED (with TREMOR and BOX_ORDER), GROUP_SHIFT, THIN_BLEND and JOINED_REBASE.
+    - **A landing's fade is paced by the toe:** by how fast it moves what one sees. A fade near white therefore lasts up
+      to 1.165 × `admitMs`.
+    - **A part on the pointer is drawn over every other mark,** as `withFloating` promises.
+    - **EDIT_MOVES_HELD** (law 14(a)): an edit that moves the held part leaves it under the pointer while the pointer
+      rests. Once the pointer moves past the jitter, the part glides home as the pointer pays for it.
+    - **FAINT_WHOLE:** both measures read a paint that draws nothing as clear, and a text's or an icon's unnamed fill as
+      its ink. `still` holds on Gantt, GitGraph and Pie.
+    - **Pinned:**
+      - MOUTH_FILLS, the docs face, goes to m2-drag's round 6.
+      - BYTE_ROUNDS, `still`'s reading of a written byte, goes to m2-feel-laws.
+  - `v2/m2-interaction`'s round 6 (cace8748):
+    - **One voice.** The board and the stage say what they do through the page's `A11y.Announcer`, once per step, keyed
+      "selection", "drag" and "zoom", each throttled to one announcement per 250 ms. Given no announcer, the board makes
+      its own, and its view hears it (`Heard`) and shows it in the live region. Spec 04 §5 box 4 is met whole.
+    - **A drop's end is settled before the board lets go of it.** Only the drop's own commit settles it, landed or not.
+      So a drop the page refuses after another change landed is put back, never dropped. `acceptEffectServicesLaw`
+      also drives a keyboard drop held in `accept`.
+    - **The keys take a line's other end.** Shift with Space or Enter, again, switches the end held, on a board and on
+      a stage. Since `keyboardDragLaw` found it, the keys take a line by an end wherever the line can move.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -505,6 +535,27 @@ _In progress, led from gpu since 2026-12-14._
     grab within 0.5 px of the pointer, whatever the edit does to it (EDIT_MOVES_HELD).
   - **A paint that one drawing lacks reads as clear,** in the engine's measure and in `still`'s alike (FAINT_WHOLE).
     Before, it read as unread, which hid a snap between none and a colour.
+  - **While a drop waits for the page's `accept`,** another change that commits plays on screen, and the part shows in
+    hand until the page answers. Holding the screen would delay a collaborator's edit for as long as the page takes.
+  - **The view passes the browser's coalesced points, at the events' own times** (m2-ui's round 4). Today no sample from
+    a browser carries any, so the engine's coalesced matching (law 12) runs only in tests.
+  - **MOUTH_FILLS is the drawing's to fix.** A fill that turns from nothing to whole, with no travel to explain it, is a
+    discontinuity, and the engine is right to fade it in. So the docs face draws its mouth as one closed shape at every
+    openness, and its fill grows with its area. Both measures count a paint change as whole, whatever the mark's area.
+    Weighing a change by area is not M2's.
+  - **A written colour is allowed its rounding.** Colours are written to whole sRGB bytes, the format every SVG consumer
+    reads. Where half a written byte, as `still` reads that colour, is more than half a px, `still` allows a frame that
+    much instead, as a position is allowed its rounding (BYTE_ROUNDS, m2-feel-laws).
+  - **`jitter` follows a mark's rate.** Tremor may move a mark 4 px × the larger of 1 and the rate at which the listed
+    renders move it, with no 0.5 added. A mark at 1 px a px or less keeps 4 px. The docs face's mouth, at 2.26 px a px,
+    gets 9.05 px; the engine moves it 4.26 px.
+  - **`follow` counts twins** (FACE_FOLLOW). Within 1 px of the pointer, its bound reaches the farther of two listed
+    anchors under 1 px apart. The pointer can't tell them apart, so the engine may show either. The engine's fade
+    counts twins too; that is m2-drag's round 6.
+  - **Command with the wheel keeps the plain wheel's rate.** Only Control, which is Chrome's pinch, zooms at the
+    pinch's rate. A Mac trackpad's two-finger scroll with Command then zooms 1.5× for 300 px, not about e³ with its
+    momentum on top. The gesture mount reports Command apart from Control. This is m2-interaction's next round, with
+    `camera.ts` following.
   - **A press cancelled before it moves leaves the selection as it was** (PINCH_SELECTS). A pinch's first finger, or a
     touch the page takes for a scroll, neither selects nor clears.
   - **A part let go anywhere over a container lands in it.** Core's catalog makes each `into` a drop zone: the
@@ -599,6 +650,8 @@ _In progress, led from gpu since 2026-12-14._
 - **Page tools during a drag.** A drag reads its feel at the press's zoom, and its session's camera is fixed for the
   drag's life (M2). A page tool that moves the camera mid-drag, such as a touch pan or a pinch, must either end the
   drag or carry the new camera into the session. Spec 04 says this; the page-tools contract decides which.
+- **Safari's trackpad pinch.** Safari sends a pinch as WebKit's `gesturechange`, not as a Control wheel, and the
+  gesture mount reads no `GestureEvent`. Check it in Safari with the page tools.
 - **Touch on a real phone.** In headless Chrome under CDP, a touch that landed on a part reached the board only with
   the touch's next event, 70 ms late in a drag (m2-ui, `ui-events.md`). That may be how CDP dispatches touches. Check a
   touch drag on a phone before touch is called done.

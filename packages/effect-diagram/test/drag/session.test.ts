@@ -131,6 +131,28 @@ describe("Drag session: stamps", () => {
       expect(seen).toEqual(["value=90", "", "", "value=90"])
     }))
 
+  it.effect("holds the start at a closest's first match only while the start shows, not on entering one mid-drag", () =>
+    Effect.gen(function*() {
+      // The stop at 90 near, and past 48 px from it a closest of the start at 50 and a stop at 36. Pressed at 50: at
+      // 55, 35 px from 90, the first match is 90. At 41, 49 px off it, whenFar goes far, to a closest that has picked
+      // nothing yet: 36 is 5 px off and the start 9, 4 px farther, under the 8 px of stickiness. The start does not
+      // show (90 does), so nothing holds it there: 36 takes it, as the nearer.
+      const target = slider({
+        spec: () =>
+          Drag.closest([Drag.state<Slider>({ value: 90 }, { guess: knobAt(90) })]).pipe(
+            Drag.whenFar(stops([50, 36]), { gapIn: 40, gapOut: 48 })
+          )
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      const seen: Array<string> = []
+      for (const [i, x] of [55, 41].entries()) {
+        yield* s.move(sample(x, i + 1))
+        yield* s.awaitSettled
+        seen.push((yield* s.latest).matchId)
+      }
+      expect(seen).toEqual(["value=90", "value=36"])
+    }))
+
   it.effect("ignores a sample older than one it answered", () =>
     Effect.gen(function*() {
       const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))

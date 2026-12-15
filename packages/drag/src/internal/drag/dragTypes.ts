@@ -159,10 +159,14 @@ export interface CustomView {
   readonly shown: Option.Option<number>
 }
 
-/** Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`. */
+/**
+ * Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`. A
+ * gap left out is the feel's in effect at the press (`Feel`): `gapOut` its `farPx`, `gapIn` that less its
+ * `stickinessPx`, 48 and 40 by default. Given the other way round, the larger is `gapOut`.
+ */
 export interface Gaps {
-  readonly gapIn: number
-  readonly gapOut: number
+  readonly gapIn?: number | undefined
+  readonly gapOut?: number | undefined
 }
 
 // ── Sessions ──────────────────────────────────────────────────────────────────

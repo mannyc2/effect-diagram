@@ -225,7 +225,9 @@ export const custom = <S, A>(operator: {
 
 /**
  * `background` while the pointer is far from the spec's nearest target: on past `gapOut` screen px, off again inside
- * `gapIn` (hysteresis, so a pointer on the boundary never chatters).
+ * `gapIn` (hysteresis, so a pointer on the boundary never chatters). A gap left out is the feel's in effect at the
+ * press: `gapOut` its `farPx`, `gapIn` that less its `stickinessPx` (48 and 40 by default), so `{}` follows a host's
+ * `layerFeel`.
  */
 export const whenFar: {
   <S, A>(background: Spec<S, A>, options: Gaps): (self: Spec<S, A>) => Spec<S, A>
@@ -237,8 +239,8 @@ export const whenFar: {
       _tag: "WhenFar",
       node: node(self),
       background: node(background),
-      gapIn: Math.min(options.gapIn, options.gapOut),
-      gapOut: Math.max(options.gapIn, options.gapOut)
+      gapIn: options.gapIn,
+      gapOut: options.gapOut
     })
 )
 

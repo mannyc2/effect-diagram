@@ -117,10 +117,13 @@ export const between: <S, A>(
     readonly join?: ((from: S, weighted: ReadonlyArray<readonly [S, number]>) => A) | undefined // a character's own join
   }
 ) => Spec<S, A>
-/** Hysteresis thresholds (`gapOut > gapIn`) eliminating boundary chatter (Dragology). */
+/**
+ * Hysteresis thresholds (`gapOut > gapIn`) eliminating boundary chatter (Dragology). A gap left out is the feel's in
+ * effect at the press: `gapOut` = `farPx`, `gapIn` = `farPx - stickinessPx` (M2, D6: the catalog's `all` names none).
+ */
 export const whenFar: {
-  <S, A>(background: Spec<S, A>, options: { readonly gapIn: number; readonly gapOut: number }): (self: Spec<S, A>) => Spec<S, A>
-  <S, A>(self: Spec<S, A>, background: Spec<S, A>, options: { readonly gapIn: number; readonly gapOut: number }): Spec<S, A>
+  <S, A>(background: Spec<S, A>, options: { readonly gapIn?: number; readonly gapOut?: number }): (self: Spec<S, A>) => Spec<S, A>
+  <S, A>(self: Spec<S, A>, background: Spec<S, A>, options: { readonly gapIn?: number; readonly gapOut?: number }): Spec<S, A>
 }
 export const switchToStateAndFollow: <S, A>(action: A, follow: (state: S) => Spec<S, A>, options?: Words) => Spec<S, A>
 export const withChaining: <S, A>(self: Spec<S, A>) => Spec<S, A> // maintains frame stack: switching back POPS!

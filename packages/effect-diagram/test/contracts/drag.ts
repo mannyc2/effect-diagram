@@ -259,10 +259,15 @@ export declare const custom: <S, A>(operator: {
 
 // ── Combinators and modifiers ─────────────────────────────────────────────────
 
-/** Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`. */
+/**
+ * Hysteresis: the background comes on past `gapOut` screen px from the nearest state, and off again inside `gapIn`.
+ * Why (M2, D6): a gap left out is the feel's in effect at the press, `gapOut` its `farPx` and `gapIn` that less its
+ * `stickinessPx` (48 and 40 by default), so a host's `layerFeel` reaches a spec that names no gaps, as the catalog's
+ * `all` names none. Additive: a spec that gives both still fits.
+ */
 export interface Gaps {
-  readonly gapIn: number
-  readonly gapOut: number
+  readonly gapIn?: number | undefined
+  readonly gapOut?: number | undefined
 }
 export declare const whenFar: {
   <S, A>(background: Spec<S, A>, options: Gaps): (self: Spec<S, A>) => Spec<S, A>

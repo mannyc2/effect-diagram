@@ -457,21 +457,31 @@ const evalCustom = <M, A>(
   return { ...won, near }
 }
 
+type WhenFar<M, A> = Extract<Keyed<M, A>, { readonly _tag: "WhenFar" }>
+
+/**
+ * A `whenFar`'s gaps in the scene's px, the smaller first: each the spec's, else the feel's at the press, `farPx` out
+ * and that less `stickinessPx` back (none below 0).
+ */
+const gapsOf = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>): readonly [inside: number, outside: number] => {
+  const feel = c.m.feel
+  const outside = s.gapOut === undefined ? feel.far : s.gapOut * feel.scale
+  const inside = s.gapIn === undefined ? Math.max(0, feel.far - feel.stickiness) : s.gapIn * feel.scale
+  return [Math.min(inside, outside), Math.max(inside, outside)]
+}
+
 /**
  * The background past `gapOut` from the nearest target below, handed back inside `gapIn` (hysteresis, so a pointer on
  * the boundary never chatters); under tremor, whichever is on stays on. Without hysteresis it turns at `gapOut`.
  */
-const evalWhenFar = <M, A>(
-  c: Ctx<M, A>,
-  s: Extract<Keyed<M, A>, { readonly _tag: "WhenFar" }>,
-  path: string
-): Result<M, A> => {
+const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>, path: string): Result<M, A> => {
   const r = evaluate(c, s.node, `${path}.s`)
   const wasFar = c.m.shown.far.has(path)
   const hysteresis = c.m.kernel.hysteresis
+  const [inside, outside] = gapsOf(c, s)
   const near = hysteresis && c.hold
     ? !wasFar
-    : r.near <= (hysteresis && wasFar ? s.gapIn : s.gapOut) * c.m.feel.scale
+    : r.near <= (hysteresis && wasFar ? inside : outside)
   if (near) return r
   c.mods.far.add(path)
   return evaluate(c, s.background, `${path}.b`)

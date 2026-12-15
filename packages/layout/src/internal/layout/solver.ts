@@ -307,10 +307,12 @@ export const placedOf = (
     ...Array.map(placed.unmet, (r) => (r._tag === "Port" ? "PortConstraint" : r._tag)),
     ...(kept ? [] : ["PortConstraint"])
   ])
+  const [ox, oy] = [placed.origin?.x ?? 0, placed.origin?.y ?? 0]
   return {
     nodes,
     edges,
     size: { width: placed.width, height: placed.height },
+    frame: { x: ox, y: oy, width: placed.width - ox, height: placed.height - oy },
     unhonored: Array.filter(asked, (tag) => !honours.has(tag) || missed.has(tag))
   }
 }

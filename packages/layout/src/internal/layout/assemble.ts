@@ -150,7 +150,8 @@ const assemble = (k: K): Out => {
 /**
  * The whole moved to start at zero, unless its engine honours `Pin` (the manual engine): a pin is in px from that
  * engine's origin, so nothing past the top or left edge (a box pinned there, a line's loop, a label) moves what it
- * placed, and pinning one node moves no other. The drawing's frame takes what passes the edge (`points.origin`).
+ * placed, and pinning one node moves no other; the placement says where it starts (`origin`). The drawing's frame takes
+ * what passes the edge (`points.origin`), and a visual's graph its own (`Solver.Placed.frame`).
  */
 const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } => {
   const { G, X, Y, labels, routes } = out
@@ -166,7 +167,9 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
       growBox(ext, lx, P.v(labels, i * 2 + 1), e.label.width, e.label.height)
     }
   })
-  if ((ext[0] < 0 || ext[1] < 0) && k.engine.capabilities?.honours.has("Pin") !== true) {
+  const past = ext[0] < 0 || ext[1] < 0
+  const kept = k.engine.capabilities?.honours.has("Pin") === true
+  if (past && !kept) {
     const [sx, sy] = [-ext[0], -ext[1]]
     P.moveFlat(X, sx, 0, 1)
     P.moveFlat(Y, sy, 0, 1)
@@ -175,7 +178,8 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
     P.moveFlat(labels, sx, sy)
     ;[ext[2], ext[3]] = [ext[2] + sx, ext[3] + sy]
   }
-  return { width: ext[2], height: ext[3], x: X, y: Y, routes, groups: G, unmet: out.unmet, labels }
+  const origin = past && kept ? { origin: { x: ext[0], y: ext[1] } } : {}
+  return { width: ext[2], height: ext[3], x: X, y: Y, routes, groups: G, unmet: out.unmet, labels, ...origin }
 }
 
 /** The levels put together, lines routed round groups, and the whole moved to start at zero; with the problems. */

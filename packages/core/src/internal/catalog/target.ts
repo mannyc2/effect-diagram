@@ -10,6 +10,7 @@
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Drag from "@effect-diagram/drag/Drag"
+import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Mix from "@effect-diagram/motion/Mix"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -85,10 +86,16 @@ export const chain = (before: Choice, after: Choice): Choice => ({
 
 /**
  * The spec a press at `at` on the part keyed `key` drags: the part grabbed there (a line by its nearer end, a part
- * that has no ends in the model by its body), the catalog's drags generated for that grab, the type's own over them,
- * and the page's over the type's, both told the press. A key that names no part reaches nothing.
+ * that has no ends in the model by its body), the catalog's drags generated for that grab and judged under the layout
+ * layer the target draws with (`layer`), the type's own over them, and the page's over the type's, both told the
+ * press. A key that names no part reaches nothing.
  */
-const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, join: Join<M> | undefined) =>
+const specAtWith = <M, E>(
+  self: Diagram<M, E>,
+  page: Override<M> | undefined,
+  join: Join<M> | undefined,
+  layer: Layout.Settings | undefined
+) =>
 (
   model: M,
   scene: Scene.Scene,
@@ -102,7 +109,17 @@ const specAtWith = <M, E>(self: Diagram<M, E>, page: Override<M> | undefined, jo
         at,
         grab: Drag.grabOf(scene, key, at, Catalog.endsIn(self.catalog, part, model))
       }
-      const generated = Catalog.generate(self.catalog, self.engines, self.forms, join, model, scene, part, press.grab)
+      const generated = Catalog.generate(
+        self.catalog,
+        self.engines,
+        self.forms,
+        join,
+        model,
+        scene,
+        part,
+        press.grab,
+        layer
+      )
       const own = Option.match(self.drag, {
         onNone: () => generated.all,
         onSome: (drag) => drag(generated, model, part, press)
@@ -118,7 +135,7 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
     apply: (model, choice) => Result.getSuccess(apply(model, choice.patch)),
     render: (model, from) =>
       Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...draw }), (d) => d.scene),
-    specAt: specAtWith(self, drag, joinOf(self)),
+    specAt: specAtWith(self, drag, joinOf(self), draw.layout),
     keyOf: (choice) => choice.key,
     labelOf: (choice) => choice.label,
     chain,

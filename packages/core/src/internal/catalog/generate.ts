@@ -41,19 +41,21 @@ const gaps = (): Drag.Gaps => {
  * The engines a move's drawing may be laid out by. The fit draws the first of the type's forms that fits the room
  * (`Fit.run`), and which form a model fits is known only once it is laid out, so a move from the scene may come out in
  * any of them: each lays out with the engine the author names, else its own, else the type's first (what `Layout.pick`
- * falls back on). Where the author draws the model as written, the author's settings alone are drawn. The scene's own
- * engine is among them.
+ * falls back on). The author's settings are the model's with `layer` over them, the settings a host lays every state
+ * out with (`DrawOptions.layout`: later settings win). Where the author draws the model as written, the author's
+ * settings alone are drawn. The scene's own engine is among them.
  */
 export const drawnBy = <M>(
   forms: ReadonlyArray<Form<M>>,
   engines: ReadonlyArray<Layout.Engine>,
   model: M,
-  scene: Scene.Scene
+  scene: Scene.Scene,
+  layer?: Layout.Settings
 ): ReadonlyArray<string> => {
   const layout = Predicate.isObject(model) ? model["layout"] : undefined
   const authored = Predicate.isObject(layout) ? layout : {}
-  const named = Predicate.isString(authored["engine"]) ? authored["engine"] : undefined
-  const asked = authored["forms"]
+  const named = layer?.engine ?? (Predicate.isString(authored["engine"]) ? authored["engine"] : undefined)
+  const asked = layer?.forms ?? authored["forms"]
   const asWritten = Array.isArray(asked) && Array.contains(asked, "as-written")
   const own = Array.map(asWritten ? [] : forms, (f) => f.settings?.(model, scene.fit.given ?? 0).engine)
   const fallback = engines[0]?.name ?? "layered"
@@ -64,7 +66,7 @@ export const drawnBy = <M>(
  * The catalog's drags for a press on `part`, grabbed at `grab`: one spec per gesture it has, `all` the default. `stay`
  * is guessed where the press grabbed the part on the scene pressed, its exact target, so the start's own state is known
  * from the press: a board's first move, matched before any render lands, finds it as it finds every other state. A
- * line's end is judged by every form the fit may draw a move in (`forms`, `drawnBy`).
+ * line's end is judged by every form the fit may draw a move in (`forms`, `drawnBy`), under the host's `layer`.
  */
 export const generate = <M>(
   catalog: Part.Catalog,
@@ -74,7 +76,8 @@ export const generate = <M>(
   model: M,
   scene: Scene.Scene,
   part: Part.Ref,
-  grab: Drag.Grab
+  grab: Drag.Grab,
+  layer?: Layout.Settings
 ): Generated<M> => {
   const stay = fixed<M>(STAY, Drag.grabPoint(scene, Part.key(part), grab))
   const cx = contextOf(catalog, model, scene, part, grab)
@@ -93,7 +96,7 @@ export const generate = <M>(
   const { free, places } = moveSpecs<M>(cx, engines)
   const into = intoSpecs<M>(cx)
   const order = orderSpecs<M>(cx)
-  const end = endSpecs<M>(cx, engines, drawnBy(forms, engines, model, scene))
+  const end = endSpecs<M>(cx, engines, drawnBy(forms, engines, model, scene, layer))
   const value = valueOf<M>(cx)
   const some = (specs: ReadonlyArray<Drag.Spec<M, Choice>>) => (specs.length === 0 ? undefined : Drag.closest(specs))
   // One flat closest over every discrete state, so its stickiness is the only boundary between two of them; far from

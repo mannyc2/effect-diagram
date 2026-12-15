@@ -1,0 +1,98 @@
+// @vitest-environment happy-dom
+/**
+ * A page's scroll under a still mouse re-hovers (spec 04 §3.3, decided in M2): the view hears the page scroll, and
+ * gives the board the mouse's last point again, read against where the board's box is now, so the board's hover is the
+ * part now under the mouse. Chrome fires `scroll` and no move as the page scrolls under a still mouse, so the board kept
+ * its hover on the part the mouse was over before, as it did under a wheel that moved the board (`wheelHover.test.ts`).
+ *
+ * Worked by hand on the kanban guide's board, 640 px wide, through `TestBoard`'s hands. Its camera frames the drawing
+ * as drawn, 468 x 172, at zoom 1, so a view px is the scene's own. Write the docs is 192 x 56 at (32, 76), its middle
+ * p = (128, 104); Parse the grammar (`cards/#1`) is the same at (236, 76), 204 px to its right, its middle (332, 104).
+ * The mouse rests on p: the docs. The page scrolls 204 px across: the box moves 204 px left on the screen, so the still
+ * mouse is over the view's (332, 104): #1. 204 px back: the docs. 100 px down: the mouse is over (128, 204), below the
+ * drawing: nothing. Then the mouse moves to where the view's (332, 104) now is on the screen, (332, 4): read against
+ * the box, now 100 px up, it is (332, 104) of the view: #1. Told: the docs, #1, the docs, none, #1. The camera never
+ * moves.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as BoardView from "effect-diagram/BoardView"
+import * as Text from "effect-diagram/Text"
+import { Kanban } from "effect-diagram/types/kanban"
+import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
+import * as TestBoard from "effect-diagram/ui/testing"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import type * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { TestAnimationFrames } from "effect/ui/html/testing"
+import { TestHost } from "effect/ui/testing"
+
+type Needs = TestHost.TestHost | TestAnimationFrames.TestAnimationFrames | Scope.Scope | Text.TextMetrics
+const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
+  f.pipe(Effect.scoped, Effect.provide(Layer.mergeAll(TestHost.layer(), TestAnimationFrames.layer, Text.layerBuiltin)))
+
+const kanban = Kanban.guide.example as KanbanModel
+type State = Board.State<KanbanModel>
+
+/** Write the docs' middle. */
+const p = { x: 128, y: 104 }
+/** Parse the grammar's middle. */
+const q = { x: 332, y: 104 }
+
+/** The kanban board 640 px wide in its view, for `TestBoard`'s hands. */
+const mounted = Effect.gen(function*() {
+  const recorded = yield* Board.makeRecorded(Kanban)(kanban, { width: 640 })
+  return { t: yield* TestBoard.mount(recorded, BoardView.make(recorded.board.viewAdapter)), recorded }
+})
+
+/** The part a state hovers, or its interaction's tag where it hovers none. */
+const hoverOf = (s: State) => (s.interaction._tag === "Hover" ? s.interaction.part : s.interaction._tag)
+
+/** Every state the board publishes from now on, the one now first. */
+const states = (t: TestBoard.TestBoard<KanbanModel>) =>
+  Effect.gen(function*() {
+    const seen: Array<State> = []
+    yield* Effect.forkScoped(
+      Stream.runForEach(SubscriptionRef.changes(t.board.state), (s) => Effect.sync(() => void seen.push(s))),
+      { startImmediately: true }
+    )
+    return seen
+  })
+
+/** The parts the board's bus was told the mouse is over (`Hovered`), in order: none as "none". */
+const told = (recorded: Board.Recorded<KanbanModel>) =>
+  Effect.map(
+    recorded.events,
+    Array.filterMap((e) =>
+      e._tag === "Hovered" ? Result.succeed(Option.getOrElse(e.part, () => "none")) : Result.failVoid
+    )
+  )
+
+describe("a page's scroll under a still mouse re-hovers", () => {
+  it.effect("the hover is the part now under the mouse, read against where the box is now", () =>
+    run(Effect.gen(function*() {
+      const { t, recorded } = yield* mounted
+      const seen = yield* states(t)
+      yield* t.hover(p)
+      yield* t.scrollPage({ x: 204, y: 0 })
+      yield* t.scrollPage({ x: -204, y: 0 })
+      yield* t.scrollPage({ x: 0, y: 100 })
+      yield* t.hover(q)
+      expect(Array.dedupeAdjacent(Array.map(seen, hoverOf))).toEqual([
+        "Idle",
+        "cards/docs",
+        "cards/#1",
+        "cards/docs",
+        "Idle",
+        "cards/#1"
+      ])
+      expect(yield* told(recorded)).toEqual(["cards/docs", "cards/#1", "cards/docs", "none", "cards/#1"])
+      const c = t.camera()
+      expect([c.x, c.y, c.zoom]).toEqual([234, 86, 1])
+    })))
+})

@@ -2,17 +2,17 @@
  * `effect-diagram/ui/testing`: `TestBoard` drives a board's view (`BoardView.make`) on Effect UI's test host, with no
  * browser: a board from `Board.makeRecorded`, settled as `TestSession` settles one, plus the DOM. Where the test has a
  * DOM (happy-dom), a hover, a press, a drag (or its press, moves and release one at a time), a wheel, with a key held
- * or none, and a pinch fire the pointer and wheel events Chrome fires for them, in its order, at the view's own gesture
- * mount, run on a box of the hands' own (`hands.ts`), and what the mount makes of them goes on to the view: so a
- * browser's event the mount misreads (a `lostpointercapture` after a release, taken as a cancel) reaches the board as
- * it would in Chrome. A finger's press lands on what the view drew under it, as the board's scene hits it through the
- * board's camera: the mark's style says whether the page may take the touch for its scroll (`touch-action`). With no
- * DOM, the mount cannot run: the hands answer for it with what it reports for a mouse inside the board's box, points in
- * the drawing's box, which the view maps to its messages, and a finger, whose reading is the mount's alone, dies. A key
- * fires at the board's box, so every input reaches the board through the view's own handlers and Commands. `frame`
- * moves the TestClock and fires an animation frame; `marks` and `svg` read what the view drew, and `page` is the
- * mounted page, for a locator and the view's message log. `mount` mounts the view a page makes of a recorded board, one
- * at a time over the same board.
+ * or none, a pinch and the page's scroll fire the pointer, wheel and scroll events Chrome fires for them, in its order,
+ * at the view's own gesture mount, run on a box of the hands' own (`hands.ts`), and what the mount makes of them goes
+ * on to the view: so a browser's event the mount misreads (a `lostpointercapture` after a release, taken as a cancel)
+ * reaches the board as it would in Chrome. A finger's press lands on what the view drew under it, as the board's scene
+ * hits it through the board's camera: the mark's style says whether the page may take the touch for its scroll
+ * (`touch-action`). With no DOM, the mount cannot run: the hands answer for it with what it reports for a mouse inside
+ * the board's box, points in the drawing's box, which the view maps to its messages, and a finger or the page's scroll,
+ * whose reading is the mount's alone, dies. A key fires at the board's box, so every input reaches the board through
+ * the view's own handlers and Commands. `frame` moves the TestClock and fires an animation frame; `marks` and `svg`
+ * read what the view drew, and `page` is the mounted page, for a locator and the view's message log. `mount` mounts the
+ * view a page makes of a recorded board, one at a time over the same board.
  *
  * @stability experimental
  * @since 1.0.0
@@ -122,6 +122,12 @@ export interface TestBoard<M> {
   readonly touchMove: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /** The finger lifts: its release, the capture lost, and the finger off the screen; nothing where the page took it. */
   readonly touchUp: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
+  /**
+   * The page scrolls `by` px across (`x`) and down (`y`) under the still mouse, as Chrome scrolls it: the board's box
+   * moves as far up and left on the screen, and the document hears `scroll`, no pointer event; the mouse, where it was
+   * on the screen, is over the view's point `by` further on. Needs a DOM.
+   */
+  readonly scrollPage: (by: Scene.Point) => Effect.Effect<void, Play.StepError>
   /** A camera key on the board's box: `+`/`=` and `-` step the zoom, `0` sets it back to 1. */
   readonly zoomKey: (key: "+" | "=" | "-" | "0") => Effect.Effect<void, Play.StepError>
   /** Control or Command with C at the board's box: its picture to the clipboard through the `copy` plugin. */
@@ -288,16 +294,21 @@ export const mount = <M>(
         if (hands === undefined) return answered()
         return Option.isNone(mountOf(TrackGestures.name)) ? unmounted(TrackGestures.name) : fired(hands)
       })
-    // A finger's step: the mount's reading of a touch has no stand-in, so with no DOM it dies.
-    const byTouch = (fired: (h: Hands.Hands) => Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
-      act(byHand(fired, () => Effect.die(new Error("TestBoard's fingers need a DOM: the gesture mount reads a touch"))))
+    // A finger's step, or the page's scroll: the mount's reading of them has no stand-in, so with no DOM it dies.
+    const byDom = (fired: (h: Hands.Hands) => Effect.Effect<void>): Effect.Effect<void, Play.StepError> =>
+      act(byHand(fired, () =>
+        Effect.die(new Error("TestBoard's fingers and the page's scroll need a DOM: the gesture mount reads them"))))
     // A press lands on what covers the board there first, then on the board's box, as the browser's event bubbles.
     const pressCovers = (at: Scene.Point) =>
       Effect.sync(() => {
-        for (const cover of root.all(COVER)) Locator.fire(cover, "pointerdown", { ...POINTER, ...at })
+        for (const cover of root.all(COVER)) {
+          Locator.fire(cover, "pointerdown", { ...POINTER, ...at })
+        }
       })
     const fire = (key: string, ctrl = false, shift = false) =>
-      Effect.sync(() => Locator.fire(box(), "keydown", { ...KEY, key, ctrl, shift }))
+      Effect.sync(() =>
+        Locator.fire(box(), "keydown", { ...KEY, key, ctrl, shift })
+      )
     return {
       board,
       page: root,
@@ -352,9 +363,10 @@ export const mount = <M>(
           () => answer(Gesture.Wheel({ ...at, deltaX: by.x, deltaY: by.y, ctrl: false, meta: false }))
         )),
       pinch: (at, by) => act(byHand((h) => h.pinch(at, by), () => answer(Gesture.Pinch({ ...at, scale: by })))),
-      touchDown: (at) => byTouch((h) => h.touchDown(at)),
-      touchMove: (at) => byTouch((h) => h.touchMove(at)),
-      touchUp: (at) => byTouch((h) => h.touchUp(at)),
+      touchDown: (at) => byDom((h) => h.touchDown(at)),
+      touchMove: (at) => byDom((h) => h.touchMove(at)),
+      touchUp: (at) => byDom((h) => h.touchUp(at)),
+      scrollPage: (by) => byDom((h) => h.scrollPage(by)),
       zoomKey: (key) => act(fire(key)),
       copy: act(fire("c", true)),
       focus: act(Effect.sync(() => Locator.fire(box(), "focus", FOCUS))),

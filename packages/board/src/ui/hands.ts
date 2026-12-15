@@ -15,9 +15,11 @@
  * its first move, or at its lift; where the page may take it, the page's scroll does at its first move, and Chrome
  * fires a `pointercancel` at the page's (0, 0), the capture lost, and the finger off the screen, and nothing more of
  * it. Two fingers both press, then each move is one finger's at a time, and each lift is a `pointerup`, a
- * `lostpointercapture`, and the `pointerout` and `pointerleave` a finger fires as it leaves the screen. Chrome fires
- * more around these that the mount does not hear (`pointerover`, the compatibility mouse and touch events, the box's
- * focus on a press, with no focus ring), and the hands leave them out.
+ * `lostpointercapture`, and the `pointerout` and `pointerleave` a finger fires as it leaves the screen. The page's
+ * scroll under a still mouse moves the box on the screen (its `getBoundingClientRect`), as far up and left as the page
+ * scrolled, and every event after shows its point of the view so moved (`clientX`, `clientY`): Chrome fires `scroll` at
+ * the document, and no move. Chrome fires more around these that the mount does not hear (`pointerover`, the
+ * compatibility mouse and touch events, the box's focus on a press, with no focus ring), and the hands leave them out.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -145,8 +147,8 @@ const wheelEvent = (at: Scene.Point, by: Scene.Point, key: WheelKey | undefined)
   const e = new WheelEvent("wheel", { ...init, bubbles: true, cancelable: true, composed: true })
   const kept = e.ctrlKey === ctrlKey && e.metaKey === metaKey && e.clientX === at.x && e.clientY === at.y
   return kept ? e : Object.defineProperties(e, {
-    clientX: { value: at.x },
-    clientY: { value: at.y },
+    clientX: { value: at.x, configurable: true },
+    clientY: { value: at.y, configurable: true },
     ctrlKey: { value: ctrlKey },
     metaKey: { value: metaKey },
     shiftKey: { value: false },
@@ -187,6 +189,12 @@ export interface Hands {
   readonly touchMove: (at: Scene.Point) => Effect.Effect<void>
   /** The finger lifts, its capture shown first where it never moved; nothing once the page has taken it. */
   readonly touchUp: (at: Scene.Point) => Effect.Effect<void>
+  /**
+   * The page scrolls `by` px across (`x`) and down (`y`) under the still mouse: the box moves as far up and left on the
+   * screen, and Chrome fires `scroll` at the document. The mouse, where it was on the screen, is over the view's point
+   * `by` further on.
+   */
+  readonly scrollPage: (by: Scene.Point) => Effect.Effect<void>
 }
 
 /** The finger on the screen, as Chrome follows it. */
@@ -233,6 +241,18 @@ export const make = (
       { startImmediately: true }
     )
     let mouseAt: Scene.Point | undefined
+    // How far the page has scrolled: the box as far up and left on the screen, so each event's point shows there.
+    let scrolled: Scene.Point = { x: 0, y: 0 }
+    // A view point's event at the screen's point: as far up and left as the page scrolled. Chrome cancels a touch the
+    // page takes at the page's (0, 0), wherever it has scrolled.
+    const onScreen = (e: Event): void => {
+      if ((scrolled.x === 0 && scrolled.y === 0) || !(e instanceof MouseEvent) || e.type === "pointercancel") return
+      Object.defineProperties(e, {
+        clientX: { value: e.clientX - scrolled.x, configurable: true },
+        clientY: { value: e.clientY - scrolled.y, configurable: true }
+      })
+      if (e instanceof PointerEvent) { for (const c of e.getCoalescedEvents()) onScreen(c) }
+    }
     // The capture a press takes shows at the next pointer event; a release with no move between is a click.
     let capturing = false
     let still = false
@@ -250,6 +270,7 @@ export const make = (
         SubscriptionRef.set(given, args()),
         Effect.sync(() => {
           for (const e of events) {
+            onScreen(e instanceof Event ? e : e.press)
             if (e instanceof Event) node.dispatchEvent(e)
             else {
               const under = landing(e.landing)
@@ -327,7 +348,18 @@ export const make = (
           finger = undefined
           if (f === undefined || f.taken) return Effect.void
           return fire([...fingerShown(f, at), ...lifted(FINGERS[0], at, "pointerup")])
-        })
+        }),
+      scrollPage: (by) =>
+        Effect.andThen(
+          SubscriptionRef.set(given, args()),
+          Effect.sync(() => {
+            scrolled = { x: scrolled.x + by.x, y: scrolled.y + by.y }
+            const box = new DOMRect(-scrolled.x, -scrolled.y, 0, 0)
+            Object.defineProperty(node, "getBoundingClientRect", { value: () => box, configurable: true })
+            if (mouseAt !== undefined) mouseAt = { x: mouseAt.x + by.x, y: mouseAt.y + by.y }
+            document.dispatchEvent(new Event("scroll", { bubbles: true }))
+          })
+        )
     }
   })
 

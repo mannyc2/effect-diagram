@@ -1,8 +1,8 @@
 /**
  * An edit from elsewhere under a drag (spec 04 §3.2): what the drag held, read in the actor's turn, and the memory it
- * goes on with, drawn from the new scene. `Regenerate` lists the spec's choices again at the pointer, as the target
- * gives them for the new state; `Rebase` keeps the choices `keep` names, each at its target as the drag last saw it,
- * checked against the new state and drawn again, nearest first, the rest let go. Plain.
+ * goes on with, drawn from the new scene. `Regenerate` lists the spec's choices again, as the target gives them for
+ * the new state at the drag's grab, matched at the pointer; `Rebase` keeps the choices `keep` names, each at its
+ * target as the drag last saw it, checked against the new state and drawn again, nearest first, the rest let go. Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -55,7 +55,10 @@ const matchedHere = <M, A>(next: Memory<M, A>): Memory<M, A> => {
   return next
 }
 
-/** `Regenerate`: the spec the target gives for the new state, at the pointer, matched there; the chain starts again. */
+/**
+ * `Regenerate`: the spec the target gives for the new state at the drag's grab, matched at the pointer; the chain
+ * starts again.
+ */
 export const regenerated = <M, A>(
   m: Memory<M, A>,
   state: M,

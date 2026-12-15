@@ -152,6 +152,9 @@ interface Known {
 // change (the audit's §2.2); it reads them all, as the engine does, and found `PAINT_SNAPS`: morph's. Its fifth fades
 // a landing that would move a mark farther than the press's scene's diagonal in `admitMs` over as many whole fades as
 // it moves the diagonals (`SCENE_GROWS`, the engine's, as spec 04 law 2's "at least" allows): still holds on Mindmap.
+// m2-diagnose fixed `PAINT_SNAPS` in morph: a paint one state lacks mixes with clear by the weights. It fades in, and
+// Mindmap's `still` met its alpha written to three places (`ALPHA_ROUNDS`, the scene's Color, fixed: four). `still`
+// fails on Gantt, GitGraph and Pie as before, now at the fade's first frame: `FAINT_WHOLE`, the measure's.
 // m2-feel-laws reads a grab where the pointer holds it, the press's offset from it (`OFFSET_ANCHORS`), so `rebase` now
 // checks a line pressed off its end, which it passed as never under the pointer, and found `REGENERATED_END`.
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
@@ -165,11 +168,14 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
   "another point's label adds the 22 x 16 halo whole, between x 0.033 and 0.034 (0.75 px), and the fade's first " +
   "0.0369 of it counts 30.75 px of the 832.9 px diagonal (types quadrant/draw.ts; the chart's, moved to M5)"
 
-const PAINT_SNAPS = "a landing's fade draws a fill or a stroke one side has and the other lacks as the heavier " +
-  "side's, so it comes or goes whole at the fade's half: Gantt's tasks/#3/bar takes the stroke accentLine, " +
-  "GitGraph's commits/#3/dot drops categorical.1 and Pie's slices/Cats.swatch drops edge, each a whole change of " +
-  "colour in a frame at rest (880.95, 573.08 and 556.70 px; morph blend.ts paintOf's `colour`: `tokenMix` answers " +
-  "none where a value is absent, and the heaviest state's value stands; m2-diagnose's, M2)"
+const FAINT_WHOLE = "a stroke a landing's fade brings in counts as a whole change at the fade's first frame: the " +
+  "frame before draws none, the first draws it at the fade's first weight (alpha 0.069, a 120 Hz frame of " +
+  "admitMs' 120), and `still` reads a paint one drawing has and the other lacks as whole at any alpha (a fade out " +
+  "alike, at its last frame). Gantt's tasks/#3/bar, GitGraph's commits/#6/dot and Pie's slices/Rats.swatch take a " +
+  "stroke so, each read as the scene's diagonal (880.95, 573.08 and 556.70 px) for 0.069 of it. Read as clear, " +
+  "the lacking stroke moves 0.069 of a whole change and `still` holds on all three (feel/space.ts tintMove, as " +
+  "seen.ts paintMove reads it too and spec 04 law 2's 'a paint one drawing lacks' says; morph's part, the paint " +
+  "turning at the fade's half, is fixed: drag/diagnosed.test.ts PAINT_SNAPS; the measure's, m2-drag's, M2)"
 
 const SNAP_TIMING = "closest holds its pick through whenFar's far, where the start is shown, so the tour past gapOut " +
   "never picks afresh: dragging edges/n0->n2's end to (246.2, 148.0), where the re-layout draws it for nodes/n3 and " +
@@ -189,7 +195,7 @@ const REGENERATED_END = "an edit under the drag of a line pressed off its end, d
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
   { law: "rebase", on: ["a free layout"], bug: REGENERATED_END },
-  { law: "still", on: ["Gantt", "GitGraph", "Pie"], bug: PAINT_SNAPS },
+  { law: "still", on: ["Gantt", "GitGraph", "Pie"], bug: FAINT_WHOLE },
   { law: "small", on: ["QuadrantChart"], bug: HALO },
   { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }
 ]

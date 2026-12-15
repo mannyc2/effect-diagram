@@ -106,6 +106,7 @@ interface Known {
 // allows since it adds what the pointer pays to `glides`' bound, the face's listed renders fading 242.15 px a px; and
 // the mouth's step between two faces whose anchors lie 0.47 px apart, the state shown drawing the glint 547.16 px on,
 // may change it as much as those two do, which the pointer cannot tell apart (feel/rate.ts `Twins`).
+// m2-diagnose cut `FACE_FOLLOW` down to the slider: `follow` against `blend`'s glides at stops under a px apart.
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
   "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
   "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
@@ -127,9 +128,15 @@ const LID_SHUTS = "from the start placed off the middle and leaning, as small's 
   "(GROUP_SHIFT), and the next, 2.35 px on, its solve's, the lid at the end of its range (160.43°) and the tape " +
   "gone: tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (for " +
   "m2-diagnose, M2)"
-const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth), the grabbed point is 0.51 px from the pointer where a " +
-  "listed state's is under it, with the kernel's `fadeIn` on; off, the mouth holds and the brows (case 2, " +
-  "brows/left) leave it 1.39 px off at a listed state: undiagnosed (m2-drag, M2)"
+const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
+  "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin winks the right eye, its glint dimmed " +
+  "0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more allow for 0.51 px (a spread " +
+  "of 328.63, 335.70 px), so the engine fades the grin in, as blend's glides asks (view.ts landingFade), and " +
+  "follow reads the fade's first frame, the laugh's. At stops under a px apart one of the two laws gives way " +
+  "whatever an engine does (drag/diagnosed-rigs.test.ts FACE_FOLLOW; feel/laws/continuous.ts follow, and spread, " +
+  "which skips stops under a px apart where spec 04 law 5 does not; the laws', m2-feel-laws, M2). With the " +
+  "kernel's `fadeIn` off, the brows (case 2, brows/left) are 1.39 px off: the feel presses them 200.86 px off on the " +
+  "placed case (PRESS_OFF_FLAP)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },

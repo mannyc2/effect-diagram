@@ -10,8 +10,10 @@
  * 2. The awaitSettled latch race: the renderer let waiters go after a move had cleared the flag they wait on, so a
  *    waiter returned with the move's render still to run.
  * 3. A status write storm: every move wrote the status, waking every waiter to find nothing changed.
- * 4. A match per coalesced point: each point a host merged into a move was matched, so a move that ends near the start
- *    showed a state its coalesced points passed.
+ * 4. A match per coalesced point: p4 matched each point a host merged into a move, so a move that ends near the start
+ *    showed a state its coalesced points passed, and the audit took that for a bug. Law 12 (`rateInvariance`, spec 04
+ *    §4.1) asks for it: a 60 Hz move matches as the 120 Hz samples it merges would. The engine matched a move at its
+ *    own point alone till m2-diagnose's phase 4 (`diagnosed-rigs.test.ts` COALESCED); that engine is the mutant now.
  * 5. A stale pre-rebase scene: renders after a rebase drew from the press's scene.
  */
 import { describe, expect, it } from "@effect/vitest"
@@ -151,7 +153,7 @@ describe("p4's session bugs, held off by the actor", () => {
       expect(yield* runs(mutant({ writeStatus: () => true }))).toBeGreaterThan(2)
     }))
 
-  it.effect("4. a match per coalesced point: each move is matched once, at its point; its coalesced points feed the velocity", () =>
+  it.effect("4. a match per coalesced point: a move is matched at each point a host merged into it, then at its own, as the samples would be; they feed the velocity too", () =>
     Effect.gen(function*() {
       const moved = (start: Starter) =>
         Effect.scoped(Effect.gen(function*() {
@@ -164,13 +166,11 @@ describe("p4's session bugs, held off by the actor", () => {
           const v = (n: number) => Number.round(n, 6) || 0
           return { ...stampOf(p), velocity: { x: v(p.velocity.x), y: v(p.velocity.y) } }
         }))
-      // At 97 the start's stop is 47 px off and 150's 53: the start shows. The velocity is the slope at the newest of the
-      // parabola through the press and the move's two points, x = 50 + 10.59375 t - 0.28515625 t² (50 at 0 ms, 140 at
-      // 24, 97 at 32): 10.59375 - 0.5703125 × 32 px a ms.
-      expect(yield* moved(real)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "", velocity: { x: -7.65625, y: 0 } })
-      // Matched at 140 too, 150 shows from there (10 px off, the start's 90), and at 97 holds: 53 - 47 is under 8.
-      const atEvery = mutant({ matched: (s) => [...(s.coalesced ?? []), { at: s.at, t: s.t }] })
-      expect(yield* moved(atEvery)).toEqual({
+      // Matched at 140 first, 150 shows from there (10 px off, the start's 90), and at 97 holds: 53 - 47 is under 8, as
+      // the two samples sent apart show (law 12). The velocity is the slope at the newest of the parabola through the
+      // press and the move's two points, x = 50 + 10.59375 t - 0.28515625 t² (50 at 0 ms, 140 at 24, 97 at 32):
+      // 10.59375 - 0.5703125 × 32 px a ms.
+      expect(yield* moved(real)).toEqual({
         pointerSeq: 1,
         epoch: 0,
         matchId: "value=150",
@@ -178,6 +178,9 @@ describe("p4's session bugs, held off by the actor", () => {
         shown: 150,
         velocity: { x: -7.65625, y: 0 }
       })
+      // Matched at 97 alone, the move never sees the stop it passed: there the start's stop is 47 px off and 150's 53.
+      const atItsOwn = mutant({ matched: (s) => [{ at: s.at, t: s.t }] })
+      expect(yield* moved(atItsOwn)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "", velocity: { x: -7.65625, y: 0 } })
     }))
 
   it.effect("5. a stale pre-rebase scene: every render after a rebase draws from the rebase's scene", () =>

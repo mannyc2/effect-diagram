@@ -298,8 +298,13 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       layout: []
     }
     const sankey = Diagram.dragTarget(Sankey)
-    expect(sankey.heldAfter?.("links/a->b", fromC, body)).toBe("links/c->b")
-    expect(sankey.heldAfter?.("links/a->b#2", fromC, body)).toBe("links/c->b")
+    // The state each move applies to: two links from a to b, the second keyed `a->b#2`.
+    const flows = {
+      nodes: [{ name: "a" }, { name: "b" }, { name: "c" }],
+      links: [{ source: "a", target: "b", value: 1 }, { source: "a", target: "b", value: 2 }]
+    }
+    expect(sankey.heldAfter?.("links/a->b", fromC, body, flows)).toBe("links/c->b")
+    expect(sankey.heldAfter?.("links/a->b#2", fromC, body, flows)).toBe("links/c->b")
     const fromZ: Diagram.Choice = {
       key: "end:from:nodes/z",
       gesture: "end",
@@ -307,7 +312,12 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       patch: [{ op: "replace", path: "/edges/a->b#3/from", value: "z" }],
       layout: []
     }
-    expect(Diagram.dragTarget(Flowchart).heldAfter?.("edges/a->b#3", fromZ, body)).toBe("edges/z->b")
+    // Three lines from a to b, told apart by their words: the third is keyed `a->b#3`.
+    const lines: Model = {
+      nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }, { id: "z", label: "Z" }],
+      edges: Array.map(["1", "2", "3"], (label) => ({ from: "a", to: "b", label }))
+    }
+    expect(Diagram.dragTarget(Flowchart).heldAfter?.("edges/a->b#3", fromZ, body, lines)).toBe("edges/z->b")
   })
 
   it.effect("a line's ends are read through its transform, and a sample that is no point moves nothing", () =>

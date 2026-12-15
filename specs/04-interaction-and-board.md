@@ -80,7 +80,7 @@ export interface PointerSample {
 /** Shared numeric tolerance used by BOTH constraint solver and `reach` (eliminates nodes.ts:68 vs :94 mismatch). */
 export const tolerance = 1e-6
 
-/** A drag shows scenes, whatever D1 makes of `Visual`. `chain`: two actions as one (`chainRoundTrip`); `hasEnds`/`heldAfter`: end drags (`reach`, `follow`). */
+/** A drag shows scenes, whatever D1 makes of `Visual`. `chain`: two actions as one (`chainRoundTrip`); `hasEnds`/`heldAfter`: end drags (`reach`, `follow`), `heldAfter` from the state its action applies to (a repeat's `#n` counts the lines before it there; M2). */
 export interface Target<S, A = S, R = never, E = never> {
   readonly apply: (state: S, action: A) => Option.Option<S>
   readonly render: (state: S, from: Scene.Scene) => Effect.Effect<Scene.Scene, E, R>
@@ -89,7 +89,7 @@ export interface Target<S, A = S, R = never, E = never> {
   readonly labelOf?: ((action: A) => string) | undefined
   readonly chain?: ((before: A, after: A) => A) | undefined
   readonly hasEnds?: ((part: string) => boolean) | undefined
-  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
+  readonly heldAfter?: ((part: string, action: A, grab: Grab, state: S) => string) | undefined
 }
 
 /** Tier-1 direct-state target constructor (`S4`): defaults `apply` to `(_, next) => Option.some(next)` for `A = S` widgets. */

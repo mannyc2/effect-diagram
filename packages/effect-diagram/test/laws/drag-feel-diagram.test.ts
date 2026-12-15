@@ -83,9 +83,10 @@ describe("the feel laws on a flowchart's drags", () => {
 })
 
 describe("a law reads the held line where the preview draws it", () => {
-  // The line a->c grabbed by its `from` end, moved to B: the catalog keys it b->c from then on (`heldAfter`).
+  // The line a->c grabbed by its `from` end, moved to B: the catalog keys it b->c from then on (`heldAfter`, from the
+  // state the move applies to).
   const target = Diagram.dragTarget(Flowchart)
-  const held = { target, part: "edges/a->c", grab: { _tag: "End", end: "from" } } as const
+  const held = { target, part: "edges/a->c", grab: { _tag: "End", end: "from" }, state: model } as const
   const toB: Diagram.Choice = {
     key: "end:from:nodes/b",
     gesture: "end",

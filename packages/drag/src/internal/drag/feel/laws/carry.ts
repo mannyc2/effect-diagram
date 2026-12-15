@@ -350,9 +350,11 @@ const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: bo
       // The reflow ends where the drag settles: a settled preview's scene stands for what it shows.
       yield* settledPreview(run)
       const after = run.seen.slice(from)
-      yield* keptUnder(ctx, after, under)
+      // From the rebase on, a preview's action applies to the edit's state: the held part's key is read from there.
+      const edited = { ...ctx, state: edit.state }
+      yield* keptUnder(edited, after, under)
       yield* pairsByPart(ctx, after, before)
-      yield* reflows(ctx, after, before, t0)
+      yield* reflows(edited, after, before, t0)
       ctx.tally.checked += 1
     }))
 

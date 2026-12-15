@@ -151,8 +151,13 @@ export interface Target<S, A = S, R = never, E = never> {
   readonly chain?: ((before: A, after: A) => A) | undefined
   /** Whether the part keyed `part` is grabbed by its ends (a line). Absent, no part is. */
   readonly hasEnds?: ((part: string) => boolean) | undefined
-  /** The held part's key once `action` is drawn. Absent, it keeps its key. */
-  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
+  /**
+   * The held part's key once `action` is drawn from `state`, the state it applies to. Absent, it keeps its key. Why
+   * (M2): a line keyed by its ends that an end move makes a repeat is drawn `a->b#2`, its `#n` counted over the lines
+   * that join those ends before it in `state`; with no state the key named the earlier line, or none. Additive: a
+   * target that ignores the state still fits.
+   */
+  readonly heldAfter?: ((part: string, action: A, grab: Grab, state: S) => string) | undefined
 }
 
 /**

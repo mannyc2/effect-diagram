@@ -71,7 +71,7 @@ const offered = (moves: Moves) =>
       Effect.gen(function*() {
         const next = target.apply(MODEL, choice)
         if (Option.isNone(next)) return [choice.key, choice.label, "refused"] as const
-        const held = target.heldAfter?.(Part.key(ELSE), choice, BODY) ?? Part.key(ELSE)
+        const held = target.heldAfter?.(Part.key(ELSE), choice, BODY, MODEL) ?? Part.key(ELSE)
         const drawn = yield* target.render(next.value, scene)
         const shown = Array.some(drawn.marks, (m) => m.part === held)
         return [choice.key, choice.label, Array.map(next.value.steps, named), held, shown] as const

@@ -327,18 +327,11 @@ interface Known {
 // The lead restated jitter's bound (spec 04 §4.1 item 11, M2): 4 px, twice the tremor's reach, times the larger of 1
 // and what the listed renders move the mark a px of the pointer, read as glides reads it at the still point. The join
 // moves the mouth 2.26 px a px there, so jitter runs on the face as on any part, and follow's part of `MOUTH_OUTRUNS`
-// is the engine's alone: `SEEN_BY_BOX`.
-const SEEN_BY_BOX = "the engine reads how far a landing moves a mark off its box alone: from the oops face at zoom " +
-  "2, a join's render moves the mouth's box 6.70 px as the pointer goes 2.96 px, past the 6.43 px that twice its " +
-  "members' most and half a px explain, the most read off their boxes, 1.00 px a px (from the oops face to the happy " +
-  "one, whose anchors lie 8.56 px apart at zoom 1, the mouth's box moves 8.56 px and its outline's points 19.36 px, " +
-  "2.26 px a px, as glides reads them), so it fades in, and follow reads the fade's first frame: the grab trails " +
-  "7.73 px from the pointer where a listed state's is 6.75 px off (follow, case 3; seen.ts seenMove, as view.ts " +
-  "leverageOf and landingFade read it; feel/rate.ts; m2-drag's, M2)"
-
-const KNOWN: ReadonlyArray<Known> = [
-  { law: "follow", on: "face", bug: SEEN_BY_BOX }
-]
+// is the engine's alone: `SEEN_BY_BOX`, a join's render moving the mouth's box 6.70 px as the pointer goes 2.96 px
+// (case 3, zoom 2), past what the members' boxes explain, 1.00 px a px, so faded in while the grab trails. The engine
+// now reads a blend's members as glides reads the listed renders, by their outlines' points too (2.26 px a px), and
+// shows it at once: follow holds on the face.
+const KNOWN: ReadonlyArray<Known> = []
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */
 const holdsOn = (law: DragTesting.Law, id: Grabbed) =>

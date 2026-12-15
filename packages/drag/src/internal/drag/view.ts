@@ -27,7 +27,7 @@ import {
   type VaryMemory
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
-import { fadePace, seenMove, unseen } from "./seen.ts"
+import { fadePace, rendersMove, seenMove, unseen } from "./seen.ts"
 import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
@@ -361,9 +361,10 @@ const placedMember = <M, A>(member: Member<M, A>): { readonly scene: Scene.Scene
 
 /**
  * How far the match's marks move per screen px of the pointer, at most (`glides` bounds a continuous preview by its
- * listed states' so). A blend's is read off its members' renders, whatever they weigh: the most one sees any mark's box
- * or opacity move (`seenMove` without paint, a whole fade `diag`) between two of them, over the screen px between where
- * they put the grabbed point; 0 with fewer than two placed and drawn a px apart. A vary lists no states, and the
+ * listed states' so). A blend's is read off its members' renders, whatever they weigh, as glides reads the listed
+ * renders: the most one sees any mark's box, any point of its outline or its opacity move (`rendersMove`, a whole fade
+ * `diag`) between two of them, over the screen px between where they put the grabbed point; 0 with fewer than two
+ * placed and drawn a px apart. A vary lists no states, and the
  * renders it has landed cannot tell a lever from a jump (a re-layout at its first render would count as either), so
  * its marks are taken to move with the grabbed point: 1. 0 for any other match.
  */
@@ -380,7 +381,7 @@ export const leverageOf = <M, A>(m: Memory<M, A>, diag: number): number => {
   Array.forEach(placed, (p, i) => {
     for (const q of placed.slice(i + 1)) {
       const apart = hyp(p.at, q.at) * zoom
-      if (apart >= 1) most = Math.max(most, seenMove(p.scene, q.scene, zoom, diag, false) / apart)
+      if (apart >= 1) most = Math.max(most, rendersMove(p.scene, q.scene, zoom, diag) / apart)
     }
   })
   return most

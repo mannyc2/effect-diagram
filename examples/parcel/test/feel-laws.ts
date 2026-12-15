@@ -77,14 +77,13 @@ interface Known {
 // its stop against their landing as asked, found `BOX_ORDER`. m2-drag's item 20 (the engine reads the grabbed point
 // where the press holds it) fixed small on the box, and shows the feel pressing a placed flap off it; merged with
 // m2-feel-laws' `blend` (the state shown glides too) and `order`, the off-flap press fails those on the flaps as well.
+// Its item 21 draws a between with a join by the join's renders alone, the start standing in till the first lands, not
+// by its members' marks mixed by weights the tremor moves: `still` holds on the face (the pupil's jump).
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
 const FINGER_AT_REST = "at rest, dragging the box by its vary, a finger (hands.left/finger.0, from the squashed " +
   "start) jumps 40.80 px in a frame, past a whole fade's pace (38.96 px), as small and blend on the box find " +
   "(undiagnosed; m2-diagnose, M2)"
-const PUPIL_AT_REST = "at rest over the face's between, a pupil jumps 72.79 px as the pointer moves under half a px, " +
-  "past a whole fade's pace, with every landing faded in too (undiagnosed: Parcel's join or drawing, or the " +
-  "engine's; m2-drag, M2)"
 const HANDS_JUMP = "at rest, a pose the hands fall into shows a finger 104 px from where it was a frame before, with " +
   "the kernel's `fadeIn` on or off (undiagnosed: not a landing's fade; m2-drag, M2)"
 const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.8 px from the pointer where a listed state's is on it, " +
@@ -112,7 +111,6 @@ const BOX_ORDER = "dragging the box by its right side from the start placed off 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "box", bug: FINGER_AT_REST },
   { law: "still", on: "hands", bug: HANDS_JUMP },
-  { law: "still", on: "face", bug: PUPIL_AT_REST },
   { law: "follow", on: "flaps", bug: PRESS_OFF_FLAP },
   { law: "blend", on: "flaps", bug: OFF_FLAP_WALK },
   { law: "order", on: "flaps", bug: OFF_FLAP_WALK },

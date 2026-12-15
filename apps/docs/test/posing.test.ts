@@ -266,7 +266,8 @@ interface Known {
 // hold on the body; and after a rebase keeps the scene on screen till the join's render of the blend's newest weights
 // lands, not one of weights since left: `rebase` holds on the face. Merged with m2-feel-laws' `still`, which reaches
 // its first stop by a move past the press's tremor radius, it no longer meets `HALF_PX`'s landing at rest (0.58 px at
-// once): `still` holds on the face.
+// once): `still` holds on the face. It shows at once a landing that goes on drawing the blend as far as the pointer's
+// travel explains, and fades in one that moves a mark further (`JOIN_FADES`): `blend` and `small` hold on the face.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
   "catches up (m2-drag, M2)"
@@ -281,9 +282,7 @@ const BODY_REBASE =
   "§4.1 law 16; named by no lane, undiagnosed; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "small", on: "face", bug: MOUTH_OUTRUNS },
   { law: "follow", on: "face", bug: JOIN_FADES },
-  { law: "blend", on: "face", bug: JOIN_FADES },
   { law: "jitter", on: "face", bug: MOUTH_OUTRUNS },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
   { law: "rebase", on: "body", bug: BODY_REBASE }

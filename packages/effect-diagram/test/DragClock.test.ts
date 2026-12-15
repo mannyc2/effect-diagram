@@ -243,22 +243,10 @@ interface Known {
 // at once. Its ends are `fixed` choices with no guess, so the rebase matches it before the other end is placed: the
 // blend is all the edit's state. Not the join's doing: the plain hand, mixed with no join, does the same; nor the
 // fade's: cut down to the slider, with `fadeIn` off, the knob is still drawn at the edit's stop first (m2-diagnose).
-// Its fourth round keeps the scene on screen till every end is placed (REBASED_BLEND): `rebase` holds.
-const KNOWN: ReadonlyArray<Known> = [
-  {
-    law: "follow",
-    on: STARTS,
-    bug: "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the blend " +
-      "trails the pointer: its grab lags past the nearest listed state's distance (m2-drag, M2)"
-  },
-  {
-    law: "blend",
-    on: [45],
-    bug: "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`): pressed at the " +
-      "blend's middle, the tip jumps 2.89 px as the pointer moves 1.49 px at zoom 2, past glides' bound; it holds " +
-      "with `fadeIn` off, and with the tremor guard planted away (m2-drag, M2)"
-  }
-]
+// Its fourth round keeps the scene on screen till every end is placed (REBASED_BLEND): `rebase` holds; and it shows
+// at once a landing that goes on drawing the blend as far as the pointer's travel explains (JOIN_FADES): `follow` and
+// `blend` hold.
+const KNOWN: ReadonlyArray<Known> = []
 
 /** `law` on the hand pressed at each of `starts`: where it reaches them it holds, having checked something. */
 const holdsOn = (law: DragTesting.Law, starts: ReadonlyArray<number>) =>

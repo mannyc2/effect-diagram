@@ -205,10 +205,18 @@ const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
   return { gap, near: gap, area: Infinity, active: { _tag: "Vary", vary: v } }
 }
 
+/** Whether the start's own state is what the match shows: nothing matched yet (the press), or the start's state. */
+const startShown = <M, A>(m: Memory<M, A>): boolean => {
+  const active = m.shown.active
+  return active._tag === "Empty" || activeLeaf(active)?.same === true
+}
+
 /**
- * The start's own state among a closest's results, at its first match (no winner yet), as though it had won at the
- * press: a state the start is held for. Only a result near enough to hold (`holds`) can be the start; one whose check
- * is not known yet is checked, where the match keeps what it finds, to see whether it gives back the start.
+ * The start's own state among a closest's results, at its first match (no winner yet) while the start is what shows,
+ * as though it had won at the press: a state the start is held for, as a match shown is. Only a result near enough to
+ * hold (`holds`) can be the start; one whose check is not known yet is checked, where the match keeps what it finds,
+ * to see whether it gives back the start. A closest first reached while another state shows (a `whenFar` background
+ * gone far to) holds nothing: its nearest wins.
  */
 const startAmong = <M, A>(
   c: Ctx<M, A>,
@@ -238,7 +246,8 @@ const pick = <M, A>(
     ;[best, gap, area] = [i, r.gap, r.area]
   })
   if (!c.m.kernel.hysteresis) return best
-  const was = c.m.winners.get(path) ?? startAmong(c, results, (r) => r.gap - gap < stickiness || r.gap <= lockPast)
+  const was = c.m.winners.get(path) ??
+    (startShown(c.m) ? startAmong(c, results, (r) => r.gap - gap < stickiness || r.gap <= lockPast) : undefined)
   const w = was === undefined ? undefined : results[was]
   if (was === undefined || w === undefined || w.gap === Infinity) return best
   if (c.hold || w.gap <= lockPast) return was

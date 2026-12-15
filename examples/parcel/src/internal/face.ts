@@ -2,7 +2,6 @@
  * The kit's layout of the face (Layout.ts): the eyes, the brows and the mouth, drawn on the front as the face sees it,
  * turned on itself by the face's spin.
  */
-import * as Number from "effect/Number"
 import { FRONT, type Geometry } from "./box.ts"
 import type { Model } from "./model.ts"
 import * as Shapes from "./shapes.ts"
@@ -23,6 +22,17 @@ export interface Eye {
   readonly shown: number
   readonly pupilShown: number
   readonly glintShown: number
+}
+
+/**
+ * How much of a pupil or a glint shows at an eye's openness: half at `middle`, and as much more or less as the
+ * openness is from there, graded in and out over the last 0.2 at each end (a quadratic, so nothing kinks), none 0.6
+ * under `middle` and all 0.6 over: it never fades faster than the openness moves it.
+ */
+const graded = (open: number, middle: number): number => {
+  const d = Math.abs(open - middle)
+  const off = d <= 0.4 ? d : d >= 0.6 ? 0.5 : 0.5 - (0.6 - d) ** 2 / 0.4
+  return open < middle ? 0.5 - off : 0.5 + off
 }
 
 /** An eye, `side` -1 for the left and 1 for the right, as open as its own open and the shared lid leave it. */
@@ -49,8 +59,9 @@ export const eye = (model: Model, g: Geometry, side: number, shown: number): Eye
       front
     ),
     shown,
-    pupilShown: Number.clamp((open - 0.08) / 0.12, { minimum: 0, maximum: 1 }),
-    glintShown: Number.clamp((open - 0.2) / 0.2, { minimum: 0, maximum: 1 })
+    // Half shown in the middle of the kit's bands, 0.08 to 0.2 for the pupil and 0.2 to 0.4 for the glint.
+    pupilShown: graded(open, 0.14),
+    glintShown: graded(open, 0.3)
   }
 }
 

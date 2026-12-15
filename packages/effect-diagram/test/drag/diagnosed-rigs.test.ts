@@ -1,0 +1,318 @@
+/**
+ * Bugs behind the docs character's and Parcel's `it.fails` (`apps/docs/test/posing.test.ts`,
+ * `examples/parcel/test/Laws.test.ts`), each found on the rig and cut down to the slider (`slider.ts`) or to a blend of
+ * two scenes: the smallest case that shows it, its answer worked by hand from the law it breaks. Each is `it.fails`
+ * till its fix lands; then it passes here, and the `KNOWN` entries that name it go.
+ *
+ * - JOINED_REBASE (law 14, `rebase`; the face's BLEND_REBASE): a `between` mixed by a `join`, its members guessed,
+ *   rebased while the pointer is still. m2-drag's.
+ * - REGRABBED (law 14, `rebase`; the body's BODY_REBASE): a regenerating rebase asks the target for its spec at the
+ *   pointer, not at the drag's grab. m2-drag's.
+ * - COALESCED (law 12, `rateInvariance`; the body's RATE_MATCHES): a 60 Hz move matches at its own point alone.
+ *   m2-drag's.
+ * - FIRST_NO_HOLD (law 13, `chainRoundTrip`; the body's BODY_ROUND_TRIP, and FIRST_MATCH): the first match holds
+ *   nothing for the start. m2-drag's.
+ * - THIN_BLEND (law 2, `still`; Parcel's PUPIL_AT_REST): a between's weights follow tremor at rest. m2-drag's.
+ * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part is shifted inside its group by a delta
+ *   measured where it is drawn. m2-drag's.
+ * - OPEN_INTO_CLOSED (law 3, `small`, and law 11, `jitter`: the face's mouth under a landing's fade, behind
+ *   MOUTH_OUTRUNS and TREMOR_FIRST): an open line blended into a closed outline pulls its far corner in. Morph's.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Drag from "effect-diagram/Drag"
+import * as Morph from "effect-diagram/Morph"
+import * as Scene from "effect-diagram/Scene"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
+import {
+  boxOf,
+  continuous,
+  keyOf,
+  KNOB,
+  knobAt,
+  moveTo,
+  pressAt,
+  sceneAt,
+  type Slider,
+  slider,
+  stops
+} from "./slider.ts"
+
+/** A mark's centre as drawn (every group's map applied), x. */
+const centreX = (p: Drag.Preview<Slider>, id: string): number => {
+  const b = Scene.boundsOf(p.scene, [id])
+  return b.x + b.width / 2
+}
+
+describe("JOINED_REBASE: a rebase lets the kept scene go once a between's join has a render, its members not faded in", () => {
+  /**
+   * A `between` of the slider at 50 and at 150, each guessed where its knob is drawn, mixed by a join (the value the
+   * weights average to), pressed on the knob at 100 and held there. An edit from elsewhere puts the slider at 50.
+   * Regenerated there, 50 is the edit's own state (drawn as the new scene, faded in at once) and 150 is guessed at 150.
+   * The pointer at 100 lies half way: the weights are 0.5 and 0.5, the join's value 100, the knob's box at 95, and law
+   * 14 keeps it there every frame after the rebase. But 150 is yet to fade in (its fade 0, paid by time under tremor,
+   * 16/120 a sample): each member weighs its fade times its share (match.ts `weighed`) and the join mixes the shares
+   * among those that weigh (memory.ts `joinedChoice`), 50 + 100·f/(1 + f), 61.76 one sample in. 844d6e8b's guard keeps
+   * the scene on screen only while no render of the join has landed (view.ts `sceneOf`, `a.blend?.scene ===
+   * undefined`), though the blend is not whole: the join's first render is drawn, the knob's box at 56.76, 38.24 px
+   * from the pointer, easing back to 95 as 150 fades in. Without the join the guard holds: 95 every frame.
+   */
+  it.effect.fails(
+    "a between by a join, its members guessed, rebased while the pointer is still: the join's first render, its other member not faded in, lets the kept scene go, and the knob is drawn 38.24 px from the pointer (view.ts sceneOf's guard, 844d6e8b; match.ts weighed; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const join = (_: Slider, weighted: ReadonlyArray<readonly [Slider, number]>): Slider => ({
+          value: Array.reduce(weighted, 0, (v, [s, w]) => v + w * s.value)
+        })
+        const target = slider({
+          spec: () =>
+            Drag.between([
+              Drag.state<Slider>({ value: 50 }, { guess: knobAt(50) }),
+              Drag.state<Slider>({ value: 150 }, { guess: knobAt(150) })
+            ], { join })
+        })
+        const s = yield* Drag.start(target, pressAt(100))
+        for (let seq = 1; seq <= 4; seq++) yield* moveTo(s, 100, 50, seq)
+        yield* s.rebase({ value: 50 }, sceneAt(50))
+        const knobs = [boxOf(yield* s.latest, KNOB)?.x]
+        for (let seq = 5; seq <= 20; seq++) knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+        expect(knobs).toEqual(Array.replicate(95, 17))
+      })
+  )
+})
+
+describe("REGRABBED: a regenerating rebase asks for the spec at the pointer, not at the drag's grab", () => {
+  /**
+   * The slider guessed as a page's target guesses its states: by the grab a press at `at` makes on the scene
+   * (`Drag.grabOf`), as core's catalog target does (target.ts `specAtWith`): the state as it is, and 100. Pressed on
+   * the knob's centre at 100, the grab is the centre; held there, an edit from elsewhere puts the slider at 104.
+   * Regenerated for the drag's grab, 104 is guessed at (104, 50) and 100 at (100, 50), under the pointer: the match
+   * takes 100 (gap 0, against 4), and law 14 keeps the knob's box at 95 every frame (the scene on screen till 100's
+   * render lands). The engine asks for the spec at the pointer (actor.ts `Regenerate`: `specAt(state, scene, part,
+   * m.pointer)`, where a respec asks at the grab's point, engine.ts `respec`), and on the knob at 104 the pointer is at
+   * u = 0.1: 104 is guessed at (100, 50), under the pointer, and 100 at (96, 50). The match takes 104, the edit's own
+   * state, drawn as the new scene, where the drag's grab, the knob's centre, is 4 px from the pointer: its box at 99,
+   * every frame, as tremor holds what shows.
+   */
+  it.effect.fails(
+    "a target guessing by the grab at `at`, regenerated while the pointer is still: guessed for the pointer's grab, the edit's state takes the match and the knob is drawn 4 px from the pointer (actor.ts Regenerate's specAt at m.pointer; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const target = Drag.target<Slider>({
+          render: (state) => Effect.succeed(sceneAt(state.value)),
+          specAt: (state, scene, part, at) => {
+            const grab = Drag.grabOf(scene, part, at)
+            const values = state.value === 100 ? [100] : [state.value, 100]
+            return Drag.closest(Array.map(values, (value) =>
+              Drag.state<Slider>({ value }, { guess: Drag.grabPoint(sceneAt(value), part, grab) })))
+          },
+          keyOf
+        })
+        const s = yield* Drag.start(target, pressAt(100))
+        for (let seq = 1; seq <= 4; seq++) {
+          yield* moveTo(s, 100, 50, seq)
+        }
+        yield* s.rebase({ value: 104 }, sceneAt(104))
+        const knobs = [boxOf(yield* s.latest, KNOB)?.x]
+        for (let seq = 5; seq <= 20; seq++) {
+          knobs.push(boxOf(yield* moveTo(s, 100, 50, seq), KNOB)?.x)
+        }
+        expect(knobs).toEqual(Array.replicate(95, 17))
+      })
+  )
+})
+
+describe("COALESCED: a 60 Hz move matches at its own point alone, never at the points coalesced into it", () => {
+  /**
+   * The slider between stops at 100 and 113, each guessed where its knob is drawn, pressed on the knob at 100, and a
+   * path out and back at 120 Hz: 103, 106, 111, 108, 105, 102. The start holds 103 and 106 (100 is nearer); at 111, 113
+   * is 9 px nearer than 100, past the 8 px stickiness, and takes it; 108 and 105 hold it (100 is 3 px nearer at most);
+   * at 102, 100 is 9 px nearer and takes it back: "", value=113, "". Law 12 sends the same path at 60 Hz, every other
+   * point coalesced into the next sample (103 into 106, 111 into 108, 105 into 102), and asks for the same deduplicated
+   * matches. The engine matches a move at its `at` alone (kernel.ts `defaultKernel.matched`; actor.ts runs `step` on
+   * each point it gives), the coalesced points feeding the velocity only, so 111 is never matched and the start holds
+   * at 106, 108 and 102: "". A kernel matching each coalesced point in turn gives the 120 Hz matches, and holds the
+   * docs body's `rateInvariance` at every case and zoom.
+   */
+  it.effect.fails(
+    "a path out and back, sent at 60 Hz with every other point coalesced, never matches the stop it crossed at a coalesced point (kernel.ts defaultKernel.matched; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const path = [103, 106, 111, 108, 105, 102]
+        const target = slider({ spec: () => stops([100, 113]) })
+        const fast = yield* Drag.start(target, pressAt(100))
+        const at120 = [(yield* fast.latest).matchId]
+        for (const [i, x] of path.entries()) at120.push((yield* moveTo(fast, x, 50, i + 1)).matchId)
+        const slow = yield* Drag.start(target, pressAt(100))
+        const at60 = [(yield* slow.latest).matchId]
+        for (let i = 1; i < path.length; i += 2) {
+          const [merged = 0, x = 0] = [path[i - 1], path[i]]
+          const seq = i + 1
+          const coalesced = [{ at: { x: merged, y: 50 }, t: 16 * i }]
+          yield* slow.move({ ...Drag.sample({ x, y: 50 }, seq, 16 * seq), coalesced })
+          yield* Stream.runHead(Stream.filter(slow.previews, (p) => p.pointerSeq >= seq))
+          yield* slow.awaitSettled
+          at60.push((yield* slow.latest).matchId)
+        }
+        expect({ at120: Array.dedupeAdjacent(at120), at60: Array.dedupeAdjacent(at60) }).toEqual({
+          at120: ["", "value=113", ""],
+          at60: ["", "value=113", ""]
+        })
+      })
+  )
+})
+
+describe("FIRST_NO_HOLD: the first match holds nothing for the start, so a stop nearer than the stickiness never hands back", () => {
+  /**
+   * The slider between stops at 100 and 106, each guessed where its knob is drawn, 6 px apart, under the 8 px
+   * stickiness. Pressed on the knob at 100, out to 106 in one sample and back. Law 3 changes the match only across a
+   * boundary by the stickiness: 106 is never 8 px nearer than 100 (two gaps differ by 6 px at most, anywhere), so the
+   * start holds out and back, and law 13 finds it at the press: "", the knob's box at 95, and the drop lands nothing.
+   * The first match has no winner to hold (match.ts `pick`: `was` undefined), so the nearest, 106, takes it as the
+   * pointer leaves the tremor radius; from then on 106 is the winner, and the start, 6 px nearer back at the press,
+   * never takes it back: value=106, the knob at 101, and the drop lands 106. A first move to 97, where the start is
+   * the nearest, makes the start the winner, and then 106 never takes it (out and back: "", 95).
+   */
+  it.effect.fails(
+    "out to a stop 6 px from the press and back, the stop takes the first match and the start never takes it back (match.ts pick, the first match's; FIRST_MATCH's cause; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(slider({ spec: () => stops([100, 106]) }), pressAt(100))
+        yield* moveTo(s, 106, 50, 1)
+        const back = yield* moveTo(s, 100, 50, 2)
+        const dropped = yield* s.drop
+        expect({ matchId: back.matchId, knob: boxOf(back, KNOB)?.x, dropped: Option.getOrUndefined(dropped) }).toEqual({
+          matchId: "",
+          knob: 95,
+          dropped: undefined
+        })
+      })
+  )
+})
+
+describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
+  /** Where each state draws the knob's centre (the start, 0, at (95, 50)), and the tag's: at 20, but at 280 for 3. */
+  const KNOBS: Readonly<Record<number, Scene.Point>> = {
+    0: { x: 95, y: 50 },
+    1: { x: 100, y: 50 },
+    2: { x: 90, y: 50 },
+    3: { x: 95, y: 51 }
+  }
+  const drawn = (value: number): Scene.Scene => {
+    const k = KNOBS[value] ?? { x: 0, y: 0 }
+    return {
+      ...Scene.empty(300, 100),
+      marks: [
+        { _tag: "Rect", id: KNOB, role: "node", part: KNOB, x: k.x - 5, y: k.y - 5, width: 10, height: 10 },
+        { _tag: "Rect", id: "tag", role: "node", x: (value === 3 ? 280 : 20) - 5, y: 15, width: 10, height: 10 }
+      ]
+    }
+  }
+  /**
+   * A `between` of three states whose knobs, where the pointer finds each (its target: the grabbed point in its render,
+   * guessed there too), are at (100, 50), (90, 50) and (95, 51): the third a px off the line through the others, as the
+   * face's poses put the grabbed brow within 1.66 px of a line on Parcel. The third draws a tag at 280, the others at
+   * 20. Pressed on the start's knob at (95, 50) and rested there, on that line, after a move off it, the blend is half
+   * the first and half the second: the tag at 20. Tremor of a quarter px to (95, 50.25), within `jitterPx` (2), is a
+   * quarter of the third target's height off the line: barycentric weights 0.375, 0.375 and 0.25, the tag at
+   * 20 + 0.25 × 260 = 85, 65 px on. Law 2 lets a mark move at rest the scene's diagonal per `admitMs` plus the
+   * pointer's move: sqrt(300² + 100²) × 16 / 120 + 0.25 + 0.5 = 42.91 px a sample.
+   */
+  it.effect.fails(
+    "a quarter px of tremor moves a quarter of a between's weight onto a target a px off the line through the others: a mark that member draws elsewhere jumps 65 px at rest, past still's 42.91 (match.ts weighed reads the weights at the trembling pointer, glide.ts step; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const target = slider({
+          spec: () =>
+            Drag.between(Array.map([1, 2, 3], (value) => Drag.state<Slider>({ value }, { guess: KNOBS[value] }))),
+          render: (state) => Effect.succeed(drawn(state.value))
+        })
+        const s = yield* Drag.start(target, { ...pressAt(0, { at: { x: 95, y: 50 } }), scene: drawn(0) })
+        yield* moveTo(s, 95, 45, 1)
+        let rest = yield* moveTo(s, 95, 50, 2)
+        for (let seq = 3; seq <= 12; seq++) rest = yield* moveTo(s, 95, 50, seq)
+        const trembled = yield* moveTo(s, 95, 50.25, 13)
+        expect(centreX(rest, "tag")).toBeCloseTo(20, 6)
+        expect(Math.abs(centreX(trembled, "tag") - centreX(rest, "tag"))).toBeLessThanOrEqual(42.91)
+      })
+  )
+})
+
+describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift applied inside its group", () => {
+  /** The slider drawn twice as large by a group: the knob's own box as `sceneAt` draws it, doubled by the group. */
+  const grouped = (value: number): Scene.Scene => ({
+    ...Scene.empty(600, 200),
+    groups: [{ id: "track", transform: [2, 0, 0, 2, 0, 0] }],
+    marks: Array.map(sceneAt(value).marks, (m) => ({ ...m, group: "track" }))
+  })
+  /** The knob's centre, at rest at (650, 100) after a press on it at 150, drawn by `draw`. */
+  const drag = (draw: (value: number) => Scene.Scene) =>
+    Effect.gen(function*() {
+      const target = slider({
+        spec: (state) => continuous(state, 2),
+        render: (state) => Effect.succeed(draw(state.value))
+      })
+      const s = yield* Drag.start(target, { ...pressAt(150, { scale: 2 }), scene: draw(150) })
+      let p = yield* moveTo(s, 650, 100, 1)
+      for (let seq = 2; seq <= 12; seq++) p = yield* moveTo(s, 650, 100, seq)
+      return centreX(p, KNOB)
+    })
+
+  /**
+   * The vary of the value, guessed exactly (`knobAt(value, 2)`), pressed on the knob's centre at 150, (300, 100), and
+   * led to (650, 100), past the track's end: the solve keeps the value at 300, where the knob is drawn centred on
+   * (600, 100), and a vary's held part is drawn with its grabbed point under the pointer (view.ts `placedOf`), 50 px
+   * on: centred on 650. Drawn at scale 2 by `sceneAt(value, 2)` it is. Drawn by a group that doubles it, the 50 px are
+   * added to the knob's own points and doubled with them: centred on 700, 50 px past the pointer.
+   */
+  it.effect.fails(
+    "a vary's held part inside a group that scales it lands off the pointer: the knob 50 px past it, where the same drawing without the group puts it under (view.ts placedOf/shift moves a mark's own points by a drawn delta; m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const plain = yield* drag((value) => sceneAt(value, 2))
+        const inGroup = yield* drag(grouped)
+        expect([plain, inGroup]).toEqual([650, 650])
+      })
+  )
+})
+
+describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its far corner in", () => {
+  /** A polygon as the docs rig draws one (Shapes.ts `polygon`): a straight cubic a side, open or closed. */
+  const outline = (pts: ReadonlyArray<readonly [number, number]>, closed: boolean): Scene.Outline => {
+    const out: Array<number> = [pts[0]?.[0] ?? 0, pts[0]?.[1] ?? 0]
+    for (let i = 1; i <= (closed ? pts.length : pts.length - 1); i++) {
+      const [a = [0, 0], b = [0, 0]] = [pts[i - 1], pts[i % pts.length]]
+      out.push(a[0], a[1], b[0], b[1], b[0], b[1])
+    }
+    return Scene.cubicOutline([{ points: out, closed }])
+  }
+  /** A scene of one lip. */
+  const lip = (o: Scene.Outline): Scene.Scene => ({
+    ...Scene.empty(40, 20),
+    marks: [{ _tag: "Path", id: "lip", role: "decoration", outline: o }]
+  })
+
+  /**
+   * A shut mouth, an open line from (0, 10) through (10, 10) to (20, 10), blended into the same mouth opened 2 px: the
+   * upper lip again, then the lower lip back at 0.8 of its width, closed, as the docs face draws its mouth once it
+   * opens past 0.4 px (Shapes.ts `faceMarks`: 7 points open, 14 closed). Both span x from 0 to 20, each with a corner
+   * at (20, 10), so every blend spans 0 to 20 too, only the lower lip growing in. Morph runs a closed outline met by an
+   * open one as an open chain from its start round to its end, the start again (outline.ts `align`, `fitOpen`), so
+   * the line's far end goes toward (0, 10): the right edge is at 18 a tenth of the way in, 15.49 at a quarter, 15.52
+   * half way. On the docs face, a landing's fade of the shut mouth into one 5% open pulls its right corner 12 px in.
+   */
+  it.fails(
+    "an open line blended into a closed outline of its extent keeps its extent: its far corner goes toward the closed outline's start, 4.51 px in at a quarter (morph outline.ts align runs the closed outline open; morph's, M2)",
+    () => {
+      const open = lip(outline([[0, 10], [10, 10], [20, 10]], false))
+      const shut = lip(outline([[0, 10], [10, 10], [20, 10], [16, 12], [10, 12], [4, 12]], true))
+      const rights = Array.map([0.1, 0.25, 0.5, 0.75, 0.9], (t) => {
+        const b = Scene.boundsOf(Morph.between(open, shut, t), ["lip"])
+        return Number((b.x + b.width).toFixed(2))
+      })
+      expect(rights).toEqual([20, 20, 20, 20, 20])
+    }
+  )
+})

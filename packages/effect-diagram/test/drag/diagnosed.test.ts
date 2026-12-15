@@ -16,22 +16,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
-import * as Stream from "effect/Stream"
-import { KNOB, knobAt, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
-
-/** The preview answering the `seq`-th sample, at (x, y) screen px, 16 ms a sample. */
-const moveTo = (s: Drag.Session<Slider, Slider>, x: number, y: number, seq: number) =>
-  Effect.gen(function*() {
-    yield* s.move(Drag.sample({ x, y }, seq, 16 * seq))
-    yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
-    yield* s.awaitSettled
-    return yield* s.latest
-  })
-
-/** A mark's box on a preview, by id. */
-const boxOf = (p: Drag.Preview<Slider>, id: string): Scene.Box | undefined =>
-  Option.getOrUndefined(Option.map(Array.findFirst(p.scene.marks, (m) => m.id === id), (m) => Scene.bounds([m])))
+import { boxOf, KNOB, knobAt, moveTo, pressAt, sceneAt, type Slider, slider } from "./slider.ts"
 
 describe("CHATTER: whenFar undoes a closest's switch inside the stickiness", () => {
   /**

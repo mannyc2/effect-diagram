@@ -122,9 +122,17 @@ const LANDED_BY_IDENTITY = "out and back on the free chart, node a's pin comes b
   "the array its render was drawn at, [17.5, 20], so the drop reads them as not yet drawn and lands them (view.ts " +
   "varyLanded compares the arrays by identity; m2-drag, M2)"
 
+const SIDE_FLIPS =
+  "as node a's pin moves 1 px on the free chart, the router turns the line a->c onto another side of " +
+  "c, and its head jumps: pinned at -60, 20 the line enters c from its left, at -59, 20 from its top, the head 31.66 px " +
+  "away (47.20 px between 61, 0 and 62, 0, from c's top to its bottom), b and c where they were; `blend`, which since " +
+  "m2-feel-laws' round draws each state shown, reads it as the state jumping (packages/layout's routing, as " +
+  "ROUTE_JUMPS; the layout's, moved to M5)"
+
 const KNOWN_FREE: ReadonlyArray<Known> = [
   { law: "jitter", on: "nodes", bug: TREMOR },
-  { law: "chainRoundTrip", on: "nodes", bug: LANDED_BY_IDENTITY }
+  { law: "chainRoundTrip", on: "nodes", bug: LANDED_BY_IDENTITY },
+  { law: "blend", on: "nodes", bug: SIDE_FLIPS }
 ]
 
 describe("the feel laws on a free chart's drags", () => {

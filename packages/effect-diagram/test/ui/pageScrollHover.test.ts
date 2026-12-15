@@ -25,6 +25,19 @@
  *   pointer's moves do off the box. Then 194 px across and 88 px up: the mouse is over (332, 116), into Done 20 px
  *   above its foot (`drop.test.ts`); it rests 250 ms (16 frames) and lets go where it is. The drop lands: one `Edited`,
  *   version 1, the docs in Done, and the region says "Write the docs dropped.".
+ * - Zoomed in to 2 by the keys (`+` twice, about the view's middle, the camera's point kept at (234, 86)), a view
+ *   point v shows the scene's (117, 43) + v / 2, and the mouse on p still shows the docs, (181, 95). The page scrolls
+ *   120 px up, the box 120 px down on the screen: the mouse is at the view's (128, -16), above the box, where the
+ *   camera shows (181, 35), inside Todo's column (28 to 228 across, 28 to 136 down), which the view cuts off at its
+ *   top (43). The box's leave comes first, so the hover lets go, and the scroll after it re-hovers nothing. Told: the
+ *   docs, none.
+ * - The mouse rests on p, and a finger taps q: Parse the grammar selected, the hover still the docs, a touch never
+ *   hovering. The page scrolls 204 px across: the hover follows the mouse, not the finger, to #1. Told: the docs, #1.
+ *
+ * Shown failing on the mount before, and on mutants planted in `gestures.ts` for the check (not kept): no scroll heard,
+ * every case but the zoomed one's; a point read from the screen's (0, 0), not the box's, the first, the second, the
+ * drag's and the finger's; the mouse's point not taken from a `pointerover`, the second; the mouse's leave that keeps
+ * its point, the zoomed one's; a finger's point taken for the mouse's, the finger's.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -138,5 +151,33 @@ describe("a page's scroll under a still mouse re-hovers", () => {
       expect([s.version, Option.getOrUndefined(docs)?.column]).toEqual([1, "done"])
       expect(t.said()).toBe("Write the docs dropped.")
       expect(Array.filter(yield* recorded.events, (e) => e._tag === "Edited").length).toBe(1)
+    })))
+
+  it.effect("the box the page takes from under the mouse, zoomed in: the hover lets go, though a part lies there", () =>
+    run(Effect.gen(function*() {
+      const { t, recorded } = yield* mounted
+      const seen = yield* states(t)
+      yield* t.hover(p)
+      yield* t.zoomKey("+")
+      yield* t.zoomKey("+")
+      yield* t.scrollPage({ x: 0, y: -120 })
+      expect(Array.dedupeAdjacent(Array.map(seen, (s) => `${Math.round(s.camera.zoom * 100)}% ${hoverOf(s)}`)))
+        .toEqual(["100% Idle", "100% cards/docs", "150% cards/docs", "200% cards/docs", "200% Idle"])
+      expect(yield* told(recorded)).toEqual(["cards/docs", "none"])
+      const c = t.camera()
+      expect([c.x, c.y, c.zoom]).toEqual([234, 86, 2])
+    })))
+
+  it.effect("a finger's tap under the resting mouse: the page's scroll after it re-hovers at the mouse's point", () =>
+    run(Effect.gen(function*() {
+      const { t, recorded } = yield* mounted
+      const seen = yield* states(t)
+      yield* t.hover(p)
+      yield* t.touchDown(q)
+      yield* t.touchUp(q)
+      yield* t.scrollPage({ x: 204, y: 0 })
+      expect(Array.dedupeAdjacent(Array.map(seen, hoverOf))).toEqual(["Idle", "cards/docs", "cards/#1"])
+      expect(yield* told(recorded)).toEqual(["cards/docs", "cards/#1"])
+      expect((yield* SubscriptionRef.get(t.board.state)).selection).toEqual(["cards/#1"])
     })))
 })

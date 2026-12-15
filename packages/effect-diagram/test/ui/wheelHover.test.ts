@@ -2,8 +2,9 @@
 /**
  * A wheel moves the board's hover with the board (spec 04 §3.3): once a wheel has panned the board under a still
  * mouse, the board's hover is the part now under the wheel's point, which is the mouse's. The wheel carries its point,
- * as the gesture mount reads it; the browser's `pointerover`, which the mount does not hear, plays no part. A pinch, a
- * zoom key and the page's camera re-hover at the mouse's point too (`./hoverFollows.test.ts`).
+ * as the gesture mount reads it; the browser's `pointerover`, which the mount hears for the mouse's point alone, sending
+ * nothing, plays no part. A pinch, a zoom key, the page's camera and the page's scroll re-hover at the mouse's point
+ * too (`./hoverFollows.test.ts`, `./pageScrollHover.test.ts`).
  * Found in Chrome 151 (m2's `ui-events.md`, round 5, its run `commandWheelPan`): under "pan", a plain wheel of (30, 40)
  * brought Keys under a still mouse over Dark, Chrome firing `pointerout` and `pointerover` with no move between, and the
  * board's hover stayed on Dark.

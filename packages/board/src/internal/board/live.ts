@@ -136,6 +136,11 @@ export interface Prepared<M> {
   /** The patch as positions (`positions`), for a later patch made against an older version. */
   readonly ops: Patch.Patch
   readonly history: (history: History) => Option.Option<History>
+  /**
+   * A pull's (`commit.ts`'s `Pull`, `EventLog.sync`): what other replicas' edits leave, already in the host's event log,
+   * so its commit offers the store no entry.
+   */
+  readonly pulled?: boolean | undefined
 }
 
 /**
@@ -288,6 +293,8 @@ export interface Live<M, E> {
   readonly playing: FiberHandle.FiberHandle<void, never>
   /** The undo steps kept (`Options.history`). */
   readonly cap: number
+  /** The model and look the board was made with: where a replica's event log replays from (`EventLog.sync`). */
+  readonly made: Pick<BoardDoc<M>, "model" | "look">
   readonly marks: Marks
   readonly commit: Commit
   /** How a drag in hand meets changes landed under it (`Conflict.decide`, or a test's mutant). */

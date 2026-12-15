@@ -43,32 +43,33 @@ const byClock = (entries: ReadonlyArray<Entry>): ReadonlyArray<Entry> =>
 
 /**
  * A store in memory: every entry kept, in clock order, then each one appended after the reader subscribed. The
- * subscription and the read are one transaction, and so is each append, so no append falls between them.
+ * subscription and the read are one transaction, and so is each append, so no append falls between them. What
+ * `layerMemory` provides, and what the event log's store keeps (`EventLog.layer`).
  */
-export const layerMemory: Layer.Layer<Persistence> = /*#__PURE__*/ Layer.effect(
-  Persistence,
-  /*#__PURE__*/ Effect.gen(function*() {
-    const kept = yield* TxRef.make<ReadonlyArray<Entry>>([])
-    const fresh = yield* TxPubSub.unbounded<Entry>()
-    const reading = Effect.acquireRelease(
-      Effect.tx(Effect.gen(function*() {
-        const queue = yield* TxPubSub.acquireSubscriber(fresh)
-        return { queue, all: yield* TxRef.get(kept) }
-      })),
-      ({ queue }) => Effect.tx(TxPubSub.releaseSubscriber(fresh, queue))
-    )
-    return Persistence.of({
-      append: (entry) =>
-        Effect.tx(
-          Effect.andThen(TxRef.update(kept, (all) => [...all, entry]), Effect.asVoid(TxPubSub.publish(fresh, entry)))
-        ),
-      entries: Stream.unwrap(
-        Effect.map(
-          reading,
-          ({ all, queue }) =>
-            Stream.concat(Stream.fromIterable(byClock(all)), Stream.fromEffectRepeat(TxQueue.take(queue)))
-        )
+export const makeMemory: Effect.Effect<Persistence["Service"]> = /*#__PURE__*/ Effect.gen(function*() {
+  const kept = yield* TxRef.make<ReadonlyArray<Entry>>([])
+  const fresh = yield* TxPubSub.unbounded<Entry>()
+  const reading = Effect.acquireRelease(
+    Effect.tx(Effect.gen(function*() {
+      const queue = yield* TxPubSub.acquireSubscriber(fresh)
+      return { queue, all: yield* TxRef.get(kept) }
+    })),
+    ({ queue }) => Effect.tx(TxPubSub.releaseSubscriber(fresh, queue))
+  )
+  return Persistence.of({
+    append: (entry) =>
+      Effect.tx(
+        Effect.andThen(TxRef.update(kept, (all) => [...all, entry]), Effect.asVoid(TxPubSub.publish(fresh, entry)))
+      ),
+    entries: Stream.unwrap(
+      Effect.map(
+        reading,
+        ({ all, queue }) =>
+          Stream.concat(Stream.fromIterable(byClock(all)), Stream.fromEffectRepeat(TxQueue.take(queue)))
       )
-    })
+    )
   })
-)
+})
+
+/** A store in memory (`makeMemory`). */
+export const layerMemory: Layer.Layer<Persistence> = /*#__PURE__*/ Layer.effect(Persistence, makeMemory)

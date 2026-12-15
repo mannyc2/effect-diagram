@@ -80,6 +80,11 @@
       "types": "./dist/Board.d.ts",
       "default": "./dist/Board.js"
     },
+    "./Board/EventLog": {
+      "@effect-diagram/source": "./src/Board/EventLog.ts",
+      "types": "./dist/Board/EventLog.d.ts",
+      "default": "./dist/Board/EventLog.js"
+    },
     "./BoardView": {
       "@effect-diagram/source": "./src/BoardView.ts",
       "types": "./dist/BoardView.d.ts",

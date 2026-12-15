@@ -13,6 +13,9 @@
  * - `hotReloadServiceLaw`: a running board given no look follows the host's live theme (`Look.ThemeService`): a new
  *   look set on it is the board's look and drawing, on the same board, with no restart; and a layer kept in a
  *   `LayerRef` is built once while kept, released when invalidated, built afresh after, and leaves no fiber running.
+ * - `eventLogHlcConvergenceLaw` (`./eventLogLaws.ts`): two boards over one in-memory event log that edit a document at
+ *   once agree with each other and with the log replayed in time order, `accept` asked of each edit; a drag on a part
+ *   no edit touches is still in hand once they synced; and the log's compaction keeps the events in time order.
  *
  * @stability experimental
  */
@@ -52,6 +55,8 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { LawResult } from "./law.ts"
+
+export { type Convergence, eventLogHlcConvergenceLaw, type EventLogParts } from "./eventLogLaws.ts"
 
 /** A law's verdict: holds, or the first thing that broke it. */
 const verdict = (law: string, broke: string | undefined, counterexample?: unknown): LawResult =>

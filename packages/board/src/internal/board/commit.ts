@@ -77,6 +77,14 @@ export type Request<M> =
   }
   | { readonly _tag: "Undo" | "Redo" }
   | { readonly _tag: "Bail"; readonly name: string }
+  | {
+    /** Where other replicas' edits leave the document (`EventLog.sync`): a patch from it at `base`. */
+    readonly _tag: "Pull"
+    readonly target: "model" | "look"
+    readonly patch: Patch.Patch
+    readonly base: number
+    readonly by: Author
+  }
 
 /** The boards whose `accept` the fiber runs: an edit of one made inside its own `accept` fails at once. */
 class Accepting extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
@@ -298,6 +306,25 @@ const bailing = <M, E>(live: Live<M, E>, name: string, base: Base<M>) =>
     return ready(live, base, [entry.target, "undo", entry.inverse], landed, (now) => Histories.dropped(now, entry))
   })
 
+/**
+ * A pull made ready: where the event log's entries leave the document, made against `base` and refused without a word
+ * where the document moved since (the sync makes it again). No `accept` and no bindings, for the replay asked the page
+ * of each entry it lands; no undo step, for undo takes back this replica's own edits; and no entry for the store, whose
+ * event log has them all.
+ */
+const pulling = <M, E>(live: Live<M, E>, request: Extract<Request<M>, { readonly _tag: "Pull" }>, base: Base<M>) =>
+  Effect.gen(function*() {
+    if (base.doc.version !== request.base) {
+      return yield* invalid(`pulled against version ${request.base}; the board is at ${base.doc.version}`)
+    }
+    const { target, by, patch } = request
+    const applied = apply(live.diagram, base.doc, target, patch)
+    if ("error" in applied) return yield* applied.error
+    const landed = { ...applied, drawn: yield* drawnFor(live, base, target, applied) }
+    const made = ready(live, base, [target, by, patch], landed, Option.some)
+    return made._tag === "Ready" ? { ...made, prepared: { ...made.prepared, pulled: true } } : made
+  })
+
 const prepare = <M, E>(live: Live<M, E>, request: Request<M>, base: Base<M>, batch: Batch | undefined) => {
   switch (request._tag) {
     case "Do":
@@ -307,6 +334,8 @@ const prepare = <M, E>(live: Live<M, E>, request: Request<M>, base: Base<M>, bat
       return stepping(live, request._tag, base)
     case "Bail":
       return bailing(live, request.name, base)
+    case "Pull":
+      return pulling(live, request, base)
   }
 }
 
@@ -337,7 +366,7 @@ export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<O
       const landed = { version: next.version, target: p.target, ops: p.ops }
       yield* TxRef.update(live.landed, (all) => Array.takeRight([...all, landed], live.cap))
     }
-    if (live.outbox !== undefined) {
+    if (live.outbox !== undefined && p.pulled !== true) {
       yield* TxQueue.offer(live.outbox, { hlc: next.hlc, patch: p.patch, target: p.target })
     }
     return { _tag: "Landed", doc: next, hoverGone: false } as const
@@ -426,6 +455,16 @@ export const change = <M, E>(live: Live<M, E>, request: Request<M>): Effect.Effe
     const batch = Array.findLast(yield* Batching, (b) => b.live === live)
     return yield* showingCommitted(live, attempt(live, request, Option.getOrUndefined(batch)))
   })
+
+/**
+ * The board's clock once it hears of `heard`, another replica's time (`Hlc.receive`): later than both, so every commit
+ * after it sorts after what was heard. The clock alone: no version, no event.
+ */
+export const hear = <M, E>(live: Live<M, E>, heard: Hlc.Hlc): Effect.Effect<void> =>
+  Effect.flatMap(
+    Clock.currentTimeMillis,
+    (now) => Effect.tx(TxRef.update(live.doc, (doc) => ({ ...doc, hlc: Hlc.receive(doc.hlc, heard, now) })))
+  )
 
 /** Whether the fiber runs this board's `accept`: a resize there is skipped, as an edit there fails. */
 export const accepting = <M, E>(live: Live<M, E>): Effect.Effect<boolean> =>

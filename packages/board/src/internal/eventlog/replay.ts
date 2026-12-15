@@ -1,0 +1,89 @@
+/**
+ * A document's events replayed, as every replica replays them (spec 07 §2.3): from the newest snapshot, else the
+ * document the board was made with, each patch after it in time order applied and asked of the page's `accept` again,
+ * so an edit the page refuses once it comes after another replica's is skipped on every replica alike. And a
+ * document's events compacted (`compact`): the newest snapshot and every event after it, in time order, which a log
+ * replays as they come (`EventLog.groupCompaction` keeps the order it is written in).
+ */
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import type * as Order from "effect/Order"
+import * as Schema from "effect/Schema"
+import type { Change } from "../board/boardTypes.ts"
+import type { Live } from "../board/live.ts"
+import type { On } from "../board/positions.ts"
+import { apply } from "../board/rebase.ts"
+import { byTime, type DiagramEvent, SnapshotBody } from "./events.ts"
+
+/** Whether an event is a snapshot. */
+const isSnapshot = (event: DiagramEvent): boolean => event._tag === "SnapshotCompacted"
+
+/**
+ * A document's events compacted: the newest snapshot and every event after it, in time order (`byTime`); every event,
+ * in time order, where there is no snapshot. What a log keeps of a document when it compacts it.
+ */
+export const compact = (events: ReadonlyArray<DiagramEvent>): ReadonlyArray<DiagramEvent> => {
+  const inOrder = Array.sort(events, byTime)
+  return Option.match(Array.findLastIndex(inOrder, isSnapshot), {
+    onNone: () => inOrder,
+    onSome: (newest) => Array.drop(inOrder, newest)
+  })
+}
+
+const decodeBody = /*#__PURE__*/ Schema.decodeUnknownOption(SnapshotBody)
+
+/** What a snapshot holds, as the board's document: none where it does not decode as one of the board's type. */
+const restored = <M, E>(live: Live<M, E>, event: DiagramEvent): Option.Option<On<M>> =>
+  event._tag === "SnapshotCompacted"
+    ? Option.flatMap(
+      decodeBody(event.payload.snapshot),
+      (body) =>
+        Option.map(Schema.decodeUnknownOption(live.diagram.schema)(body.model), (model) => ({ model, look: body.look }))
+    )
+    : Option.none()
+
+/** Where a replay starts: past the newest snapshot that decodes, from what it holds; else from the board's first. */
+const startOf = <M, E>(live: Live<M, E>, events: ReadonlyArray<DiagramEvent>) =>
+  Option.getOrElse(
+    Array.findLast(events, (event, i) => Option.map(restored(live, event), (on) => ({ on, from: i + 1 }))),
+    () => ({ on: live.made, from: 0 })
+  )
+
+/** What a replay leaves: the model and the look, and whether the log said anything of the look. */
+export interface Replayed<M> extends On<M> {
+  readonly restyled: boolean
+}
+
+/**
+ * What a document's events leave, replayed in `order`: from where they start (`startOf`), each patch applied to what
+ * the ones before it left and, where `accepts`, asked of the page's `accept` as the user's; one that does not apply or
+ * that the page refuses is skipped. The look counts as the log's (`restyled`) once a snapshot or a look's patch says
+ * anything of it; else it is the host's, whose live theme the replay leaves alone.
+ */
+export const replay = <M, E>(
+  live: Live<M, E>,
+  events: ReadonlyArray<DiagramEvent>,
+  order: Order.Order<DiagramEvent>,
+  accepts: boolean
+): Effect.Effect<Replayed<M>> =>
+  Effect.gen(function*() {
+    const inOrder = Array.sort(events, order)
+    const start = startOf(live, inOrder)
+    let now: On<M> = start.on
+    for (const event of Array.drop(inOrder, start.from)) {
+      if (event._tag === "SnapshotCompacted") continue
+      const target = event._tag === "ModelPatched" ? "model" : "look"
+      const patch = event.payload.patch
+      const applied = apply(live.diagram, now, target, patch)
+      if ("error" in applied) continue
+      const change: Change<M> = target === "model"
+        ? { target, patch, by: "user", next: applied.model }
+        : { target, patch, by: "user", next: applied.look }
+      const answer = accepts && live.accept !== undefined ? yield* live.accept(change) : undefined
+      if (answer?._tag === "Reject") continue
+      now = { model: applied.model, look: applied.look }
+    }
+    const restyled = start.from > 0 || Array.some(inOrder, (event) => event._tag === "LookPatched")
+    return { ...now, restyled }
+  })

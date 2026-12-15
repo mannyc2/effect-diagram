@@ -1,20 +1,25 @@
 /**
- * Each law fails once on a planted mutation of the toy type, so a law that passes everything cannot hide here.
- * `bun run laws` reruns them; each logs the counterexample's message.
+ * Each law fails once on a planted mutation of the toy type (the event log law, of the event log, on kanban), so a law
+ * that passes everything cannot hide here. `bun run laws` reruns them; each logs the counterexample's message.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
+import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as String from "effect/String"
+import * as Sync from "../../../board/src/internal/eventlog/sync.ts"
 import { drawing, example, fields, Model, Node, options } from "../toy.ts"
+import { scenario } from "./kanbanSync.ts"
 
 /** drawTotal's mutant: the drawing titles itself with every node's label, which is optional ("done" has none). */
 const ReadsEveryLabel = Diagram.make(Model, {
@@ -155,6 +160,25 @@ const DropsLastEdge = Schema.fromJsonString(
   )
 )
 
+/**
+ * eventLogHlcConvergenceLaw's mutants, each of the event log's own but for one part: replicas that replay by an integer
+ * version (the clock's count alone, each its own edits first on a tie), replicas that replay without asking `accept`,
+ * and a compaction that keeps the log's order.
+ */
+const BoardsOwn: Testing.EcosystemLaws.EventLogParts = {
+  layer: BoardEventLog.layer,
+  sync: BoardEventLog.sync,
+  compact: BoardEventLog.compact
+}
+const byVersion = (own: string): Order.Order<BoardEventLog.DiagramEvent> =>
+  Order.combine(
+    Order.mapInput(Order.Number, (e: BoardEventLog.DiagramEvent) => e.payload.hlc.logical),
+    Order.mapInput(Order.Boolean, (e: BoardEventLog.DiagramEvent) => e.payload.hlc.replicaId !== own)
+  )
+const ByVersion = { ...BoardsOwn, sync: Sync.make({ ...Sync.SEAMS, order: byVersion }) }
+const NoAccept = { ...BoardsOwn, sync: Sync.make({ ...Sync.SEAMS, accepts: false }) }
+const LogOrder = { ...BoardsOwn, compact: (events: ReadonlyArray<BoardEventLog.DiagramEvent>) => events }
+
 const fails = (result: Testing.LawResult) =>
   Effect.sync(() => {
     // it.effect silences Effect's logger; whoever reruns `bun run laws` reads the counterexample here.
@@ -200,6 +224,27 @@ describe("each law fails on a planted mutation", () => {
 
   it.effect("reducedCuts: a drawing whose camera moves with its model, so a reduced transition pans", () =>
     Testing.reducedCuts(Pans).pipe(Effect.flatMap(fails), Effect.provide(Testing.fixedText())))
+
+  it.effect("eventLogHlcConvergenceLaw: replicas that replay by integer version, each its own edits first", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, ByVersion)
+      yield* fails(result)
+      expect(result.message).toContain("do not agree")
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("eventLogHlcConvergenceLaw: replicas that replay without asking accept", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, NoAccept)
+      yield* fails(result)
+      expect(result.message).toContain("not with the log replayed in time order")
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("eventLogHlcConvergenceLaw: a compaction that keeps the log's order", () =>
+    Effect.gen(function*() {
+      const result = yield* Testing.EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, LogOrder)
+      yield* fails(result)
+      expect(result.message).toContain("does not keep the events in time order")
+    }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("roundTrip: a writer that drops the last edge", () =>
     Testing.roundTrip(DropsLastEdge, Testing.arbitrary(Diagram.make(Model, options))).pipe(Effect.flatMap(fails)))

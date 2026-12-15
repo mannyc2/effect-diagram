@@ -1,0 +1,115 @@
+/**
+ * `effect-diagram/Board/EventLog` (spec 07 §2.3) on the kanban scenario worked by hand (`../laws/kanbanSync.ts`): two
+ * boards made under its store over one in-memory event log, each editing before either syncs, end at the hand-worked
+ * model; the log holds nothing till a sync writes the edits held for it, then the four, in the order the boards' stores
+ * wrote them, which its compaction puts in time order (a1, b1, a2, b2); and an edit and an undo made while both sync
+ * reach the other board. Under the TestClock every time is 0 ms, so a time is its count and replica.
+ */
+import * as Ordered from "@effect-diagram/doc/Order"
+import { describe, expect, it } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
+import * as BoardEventLog from "effect-diagram/Board/EventLog"
+import * as Testing from "effect-diagram/testing"
+import * as Kanban from "effect-diagram/types/kanban"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as EventJournal from "effect/eventlog/EventJournal"
+import * as EventLog from "effect/eventlog/EventLog"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as String from "effect/String"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import { accept, expected, initial, scenario } from "../laws/kanbanSync.ts"
+
+const DOCUMENT = "kanban"
+
+const inMemory = EventLog.layerEventLog.pipe(
+  Layer.provide(EventJournal.layerMemory),
+  Layer.provide(
+    Layer.succeed(
+      EventLog.Identity,
+      EventLog.Identity.of({ publicKey: "test", privateKey: Redacted.make(new Uint8Array(32)) })
+    )
+  )
+)
+
+const made = (replica: string) =>
+  Board.makeRecorded(Kanban.Kanban)(initial, { accept: (c) => Effect.succeed(accept(c)), animate: false, replica })
+    .pipe(Effect.provide(BoardEventLog.layer))
+
+/** Each event by its replica and count, as the log or a compaction holds them. */
+const times = (events: ReadonlyArray<BoardEventLog.DiagramEvent>) =>
+  Array.map(events, (e) => `${e.payload.hlc.replicaId}${e.payload.hlc.logical}`)
+
+/** Waits, at most 200 turns, till both boards' models are `model`. */
+const both = (a: Board.Recorded<Kanban.Model_>, b: Board.Recorded<Kanban.Model_>, model: Kanban.Model_) =>
+  Effect.gen(function*() {
+    const models = Effect.all([SubscriptionRef.get(a.board.state), SubscriptionRef.get(b.board.state)], {
+      concurrency: 1
+    })
+    for (let turn = 0; turn < 200; turn++) {
+      yield* Effect.andThen(a.settle, b.settle)
+      const [sa, sb] = yield* models
+      if (Equal.equals(sa.model, model) && Equal.equals(sb.model, model)) return
+      yield* Effect.yieldNow
+    }
+  })
+
+/** The two boards of the scenario, each with its edits made, neither synced. */
+const edited = Effect.gen(function*() {
+  const [a, b] = [yield* made("a"), yield* made("b")]
+  for (const edit of scenario.edits[0]) yield* a.board.update(edit)
+  for (const edit of scenario.edits[1]) yield* b.board.update(edit)
+  return { a, b }
+})
+
+const indexOf = (model: Kanban.Model_, id: string): number =>
+  Option.getOrElse(Array.findFirstIndex(model.cards, (c) => c.id === id), () => -1)
+
+describe("Board/EventLog", () => {
+  it.effect("two boards that edit at once end at the model replayed in time order, b's move refused", () =>
+    Effect.gen(function*() {
+      const { a, b } = yield* edited
+      expect(yield* BoardEventLog.events(DOCUMENT)).toEqual([])
+      yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+      yield* a.board.pipe(BoardEventLog.sync({ documentId: DOCUMENT }))
+      yield* both(a, b, expected)
+      const [sa, sb] = [yield* SubscriptionRef.get(a.board.state), yield* SubscriptionRef.get(b.board.state)]
+      expect(sa.model).toEqual(expected)
+      expect(sb.model).toEqual(expected)
+      const events = yield* BoardEventLog.events(DOCUMENT)
+      expect(Array.sort(times(events), String.Order)).toEqual(["a1", "a2", "b1", "b2"])
+      expect(times(BoardEventLog.compact(events))).toEqual(["a1", "b1", "a2", "b2"])
+      // The pulls are no undo steps: each board's history holds its own two edits.
+      expect([sa.canUndo, sb.canUndo]).toEqual([true, true])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+
+  it.effect("an edit and an undo made while both sync reach the other board", () =>
+    Effect.gen(function*() {
+      const { a, b } = yield* edited
+      yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      yield* both(a, b, expected)
+      // e into Done after d (keys between V and the end: l).
+      yield* a.board.update((m) => Kanban.move(m, indexOf(m, "e"), { column: "done", index: 1 }))
+      const shipped: Kanban.Model_ = {
+        ...expected,
+        cards: Array.map(
+          expected.cards,
+          (c) => (c.id === "e" ? { ...c, column: "done", order: Ordered.OrderKey.make("l") } : c)
+        )
+      }
+      yield* both(a, b, shipped)
+      expect((yield* SubscriptionRef.get(b.board.state)).model).toEqual(shipped)
+      // b's undo takes back its own last edit, the rename.
+      yield* b.board.undo
+      const unnamed: Kanban.Model_ = {
+        ...shipped,
+        cards: Array.map(shipped.cards, (c) => (c.id === "c" ? { ...c, name: "Write the code" } : c))
+      }
+      yield* both(a, b, unnamed)
+      expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(unnamed)
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+})

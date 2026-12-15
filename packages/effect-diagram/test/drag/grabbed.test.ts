@@ -1,11 +1,11 @@
 /**
- * A press off the grabbed point holds it where it is drawn: the pointer less the press's offset from it (`Memory.offset`,
- * drag-semantics §7). A line is grabbed by its nearer end wherever it is pressed along it, and a small mark pressed
- * beside it, inside the board's 24 px least target but outside its box, by the point of its box nearest the press
- * (`Drag.grabOf` clamps a press to the box). Wherever the engine reads where the grabbed point is or should be, it reads
- * it there, as `Drag.targetOf` answers and a floating part is drawn: the match (each state's gap, a zone, a `whenFar`'s
- * distance, a custom pick's distances), a `between`'s weights, a `vary`'s solve and where its part is drawn, a snap,
- * the order renders run in, and where the keys carry the pointer. Each case worked by hand.
+ * A press off the grabbed point holds it where it is drawn: the pointer less the press's offset from it
+ * (`Memory.offset`, drag-semantics §7). A line is grabbed by its nearer end wherever it is pressed along it, and a
+ * small mark pressed beside it, inside the board's 24 px least target but outside its box, by the point of its box
+ * nearest the press (`Drag.grabOf` clamps a press to the box). Wherever the engine reads where the grabbed point is or
+ * should be, it reads it there, as `Drag.targetOf` answers and a floating part is drawn: the match (each state's gap,
+ * a zone, a `whenFar`'s distance, a custom pick's distances), a `between`'s weights, a `vary`'s solve and where its
+ * part is drawn, a snap, the order renders run in, and where the keys carry the pointer. Each case worked by hand.
  */
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -139,15 +139,15 @@ layer(Testing.TestTextMetrics.layer())("Drag session: the grabbed point, where i
       )
       const place = yield* Drag.targetOf(target, LONG, scene, part, press, choice)
       expect([place.x, place.y]).toEqual([expect.closeTo(e.x + n, 9), expect.closeTo(e.y, 9)])
-      // Carried there, rested and let go: the port lands, its end drawn on E. Read under the pointer instead, the end is
-      // N px from E there, and the line floats back to the stay.
+      // Carried there, rested and let go: the port lands, its end drawn on E. Read under the pointer instead, the end
+      // is N px from E there, and the line floats back to the stay.
       const s = yield* Drag.start(target, { state: LONG, scene, part, pointer: Drag.sample(press, 0, 0) })
       const shown = Drag.grabPoint((yield* carried(s, press, place)).scene, "edges/c->b", FROM)
       expect(shown).toEqual({ x: expect.closeTo(e.x, 9), y: expect.closeTo(e.y, 9) })
       expect(Option.map(yield* s.drop, (c) => c.key)).toEqual(Option.some("end:from:nodes/c"))
     }))
 
-  it.effect("a knob pressed beside its box moves as far as the pointer does, never jumping to put its edge under it", () =>
+  it.effect("a knob pressed beside its box moves as far as the pointer does, never jumping its edge under it", () =>
     Effect.gen(function*() {
       // The slider's knob is 10 × 10, centred on (150, 50): its box 145 to 155 across. Pressed at (159, 50), 4 px past
       // its right edge (inside the board's 24 px least target, 12 px each way), the press is clamped to the box: the
@@ -206,7 +206,9 @@ layer(Testing.TestTextMetrics.layer())("Drag session: the grabbed point, where i
       // The node's box is 45 to 55 across, 15 to 25 down. At (57, 28) the end is drawn at (54, 24), inside it, though
       // the pointer is not: the drop lands the zone's state, the line's from-end on the node.
       const onNode: Line = { ...START, x: 50 }
-      const spec = Drag.withFloating(Drag.closest([lineState(100), Drag.dropTarget(NODE, onNode, { in: "start" })]))
+      const spec = Drag.withFloating(
+        Drag.closest([lineState(100), Drag.dropTarget<Line>(NODE, onNode, { in: "start" })])
+      )
       const s = yield* pressed(lineTarget(spec))
       yield* restedAt(s, { x: 57, y: 28 })
       expect(yield* s.drop).toEqual(Option.some(onNode))
@@ -249,7 +251,54 @@ layer(Testing.TestTextMetrics.layer())("Drag session: the grabbed point, where i
       expect(drawn).toEqual([60, 144])
     }))
 
-  it.effect("the keys carry the pointer where a pointer lands each state: its end's place plus the press's offset", () =>
+  it.effect("a keep lets go of the scene farthest from the end as drawn", () =>
+    Effect.gen(function*() {
+      // Held at the press, the end is drawn at (100, 50): the line at 80 is 20 px from it and drawn first, the line at
+      // 124 24 px and drawn next. A keep of one lets go of the farther, 124's (from the pointer, (103, 54), 80's is the
+      // farther: 23.35 px to 21.38). Carried to (127, 54), the end is drawn at (124, 50): 124 shows, drawn again.
+      const drawn: Array<number> = []
+      const record = (state: Line) => {
+        drawn.push(state.x)
+        return lineAt(state)
+      }
+      const target = lineTarget(Drag.closest(Array.map([100, 80, 124], lineState)), record)
+      const s = yield* Drag.start(target, {
+        state: START,
+        scene: lineAt(START),
+        part: LINE,
+        pointer: Drag.sample(PRESS, 0, 0),
+        keep: 1
+      })
+      yield* s.awaitSettled
+      yield* s.move(sample(127, 1, 54))
+      yield* s.awaitSettled
+      expect([drawn, Option.map((yield* s.latest).shown, (l) => l.x)]).toEqual([[80, 124, 124], Option.some(124)])
+    }))
+
+  it.effect("a landed target is adopted nearest the end as drawn first", () =>
+    Effect.gen(function*() {
+      // Lines at 60 to 150, 10 px apart, none guessed: each render lands at rest, its end owing the admission (64 px),
+      // as nothing is matched yet. Pressed at (140, 50), the line's middle, the end is held 40 px left of the pointer.
+      const target = lineTarget(
+        Drag.closest(
+          Array.map([100, 60, 70, 80, 90, 110, 120, 130, 140, 150], (x) => Drag.state<Line>({ ...START, x }))
+        )
+      )
+      const s = yield* Drag.start(target, { state: START, scene: lineAt(START), part: LINE, pointer: sample(140, 0) })
+      yield* s.awaitSettled
+      // 3 px on, (143, 50) pays 3 px of each debt (61 left) and shows the start, its end at (103, 50). The eight ends
+      // nearest it (110 7 px off, 90 13, …, 60 43; not 150, 47) are adopted, owing nothing; from the pointer, 60 is the
+      // ninth (83 px), and 150 one of the eight (7 px).
+      yield* s.move(sample(143, 1))
+      yield* s.awaitSettled
+      // At (100, 50) the end is held at (60, 50), on 60's, and 40 px from the start's: 60 shows. Unadopted, 60 would owe
+      // 61 − 21.33 (the move pays a third of the admission) = 39.67 px, past 70's 10: 70 would show.
+      yield* s.move(sample(100, 2))
+      yield* s.awaitSettled
+      expect(Option.map((yield* s.latest).shown, (l) => l.x)).toEqual(Option.some(60))
+    }))
+
+  it.effect("the keys carry the pointer where it lands each state: its end's place plus the press's offset", () =>
     Effect.gen(function*() {
       // The line at 140 draws its from-end at (140, 50); the press lands 3 right and 4 below it, at (143, 54), where
       // `Drag.targetOf` puts it. The right arrow takes the pointer there, and a drop there lands the line at 140.

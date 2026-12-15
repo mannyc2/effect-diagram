@@ -72,6 +72,28 @@ describe("Drag session: stamps", () => {
       expect(stampOf(yield* s.latest)).toEqual({ pointerSeq: 1, epoch: 0, matchId: "" })
     }))
 
+  it.effect("holds the start for the stickiness at the first match, guessed or not, as it holds a match it shows", () =>
+    Effect.gen(function*() {
+      // The start at 50 and a stop at 60, pressed at 50. At 55.5, past the 2 px of tremor, the first match: 60 is
+      // 4.5 px off and the start 5.5, 1 px farther, under the 8 px of stickiness: the start holds. At 59 the start is
+      // 9 px off and 60 1, 8 px nearer: 60 takes it. Back at 51, 60 is 9 px off and the start 1: the start takes it
+      // back, 8 px on.
+      const unguessed = Drag.closest([
+        Drag.state<Slider>({ value: 50 }),
+        Drag.state<Slider>({ value: 60 }, { guess: knobAt(60) })
+      ])
+      for (const spec of [stops([50, 60]), unguessed]) {
+        const s = yield* Drag.start(slider({ spec: () => spec }), pressAt(50))
+        const seen: Array<string> = []
+        for (const [i, x] of [55.5, 59, 51].entries()) {
+          yield* s.move(sample(x, i + 1))
+          yield* s.awaitSettled
+          seen.push((yield* s.latest).matchId)
+        }
+        expect(seen).toEqual(["", "value=60", ""])
+      }
+    }))
+
   it.effect("ignores a sample older than one it answered", () =>
     Effect.gen(function*() {
       const s = yield* Drag.start(slider({ spec: () => stops() }), pressAt(50))

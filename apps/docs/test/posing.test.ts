@@ -258,18 +258,16 @@ interface Known {
 
 // `JOIN_FADES` came with m2-drag's follow-up (5334b58e): with the kernel's `fadeIn` off, follow and blend hold. Its
 // second round (36847ac6) fixed the face's first-sample bug, and brought `HALF_PX` (with every landing faded in, still
-// holds), the first match made where the pointer leaves the tremor radius (`FIRST_MATCH`, `TREMOR_FIRST`, behind which
-// jitter's `MOUTH_OUTRUNS` lies), and a fix for a rebase on a blend that does not reach the face's, blended by its
-// join.
+// holds), the first match made where the pointer leaves the tremor radius (`TREMOR_FIRST`, behind which jitter's
+// `MOUTH_OUTRUNS` lies), and a fix for a rebase on a blend that does not reach the face's, blended by its join. Its
+// fourth round holds the start for the stickiness at the first match, as it holds any match it shows: `small` holds on
+// the body.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
   "catches up (m2-drag, M2)"
 const HALF_PX = "a landing at rest moves the mouth 0.58 px at once, at zoom 0.5, though a landing that moves a mark " +
   "half a screen px fades in (view.ts landsUnseen, 94d2e7e1; undiagnosed: the rule's measure and the law's, or the " +
   "fade it ends; m2-drag, M2)"
-const FIRST_MATCH = "the first match is made with no stickiness toward the start: no state is the closest's winner " +
-  "when the pointer leaves the tremor radius, so the squat pose takes it, and the start takes it back 5.23 px on at " +
-  "zoom 0.5, under the 8 px stickiness; with the start planted as the winner it holds (match.ts pick; m2-drag, M2)"
 const TREMOR_FIRST = "the jitter law's still point lies within the press's tremor radius, so its tremor leaves that " +
   "radius and makes the first match (drag-semantics 1), which the law reads as tremor changing the match " +
   "(feel/laws/rests.ts jitter; m2-feel, M2); with that let be, the mouth moves 4.77 px under tremor " +
@@ -291,7 +289,6 @@ const BODY_REBASE =
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "still", on: "face", bug: HALF_PX },
-  { law: "small", on: "body", bug: FIRST_MATCH },
   { law: "small", on: "face", bug: MOUTH_OUTRUNS },
   { law: "follow", on: "face", bug: JOIN_FADES },
   { law: "blend", on: "face", bug: JOIN_FADES },

@@ -14,8 +14,9 @@
  *   nothing for the start. Fixed by m2-drag (58c13c5e): the first match holds the start for the stickiness, as a
  *   match it shows.
  * - THIN_BLEND (law 2, `still`; Parcel's EYE_AT_REST): a between's weights follow tremor at rest. m2-drag's.
- * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part is shifted inside its group by a delta
- *   measured where it is drawn. m2-drag's.
+ * - GROUP_SHIFT (law 4, `follow`; Parcel's BOX_FOLLOW): a vary's held part was shifted inside its group by a delta
+ *   measured where it is drawn. Fixed by m2-drag: the delta is taken back through the group's map (and the camera's,
+ *   and a pose about a fixed point) before it moves the part's own points.
  * - OPEN_INTO_CLOSED (law 3, `small`, and law 11, `jitter`: the face's mouth under a landing's fade, behind
  *   MOUTH_OUTRUNS and TREMOR_FIRST): an open line blended into a closed outline pulled its far corner in. Fixed in
  *   morph: the line is retraced, out and back, and fitted closed to closed, its ends on the outline's corners.
@@ -250,7 +251,7 @@ describe("THIN_BLEND: a between's weights follow tremor at rest", () => {
   )
 })
 
-describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift applied inside its group", () => {
+describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift taken back through its group's map", () => {
   /** The slider drawn twice as large by a group: the knob's own box as `sceneAt` draws it, doubled by the group. */
   const grouped = (value: number): Scene.Scene => ({
     ...Scene.empty(600, 200),
@@ -275,10 +276,11 @@ describe("GROUP_SHIFT: a vary puts its held part under the pointer by a shift ap
    * led to (650, 100), past the track's end: the solve keeps the value at 300, where the knob is drawn centred on
    * (600, 100), and a vary's held part is drawn with its grabbed point under the pointer (view.ts `placedOf`), 50 px
    * on: centred on 650. Drawn at scale 2 by `sceneAt(value, 2)` it is. Drawn by a group that doubles it, the 50 px are
-   * added to the knob's own points and doubled with them: centred on 700, 50 px past the pointer.
+   * taken back through the group's map, 25 of the knob's own px, which the group doubles: centred on 650 too. Added to
+   * the knob's own points as drawn, they were doubled with them: centred on 700, 50 px past the pointer.
    */
-  it.effect.fails(
-    "a vary's held part inside a group that scales it lands off the pointer: the knob 50 px past it, where the same drawing without the group puts it under (view.ts placedOf/shift moves a mark's own points by a drawn delta; m2-drag, M2)",
+  it.effect(
+    "a vary's held part inside a group that scales it lands under the pointer, as the same drawing without the group does",
     () =>
       Effect.gen(function*() {
         const plain = yield* drag((value) => sceneAt(value, 2))

@@ -92,11 +92,15 @@ interface Known {
 // m2-diagnose's glint and pupil graded with the openness (`FACE_BLEND`, fixed) clear the eye's flip; merged, `follow`
 // on the face meets the mouth held 0.51 px off at a listed state (`FACE_FOLLOW`), and `still` on the face holds, the
 // tremor's weights (`EYE_AT_REST` on v2/phases, `THIN_BLEND`'s) not reaching a between drawn by its join's renders.
-const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
-  "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
-  "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
-  "it is drawn but added to its own points, inside the group (view.ts placedOf; drag/diagnosed-rigs.test.ts " +
-  "GROUP_SHIFT; m2-drag, M2)"
+// m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then meets a
+// landing's fade, as on the face (`FACE_FOLLOW`), and the law's own press off a placed part (`PRESS_OFF_FLAP`).
+const BOX_FOLLOW =
+  "while a landing fades in, the box is drawn as a mix of the scene on screen and the landed render, " +
+  "each holding its grabbed point under the pointer, and the mix does not: box/top's is 0.86 px off the pointer at a " +
+  "listed state's anchor (case 1, noticing; view.ts framedOf's Morph.between, as FACE_FOLLOW, m2-diagnose's to " +
+  "diagnose with it). With the kernel's `fadeIn` off, case 1 holds, and the placed box (case 2) is pressed off " +
+  "box/front, its grabbed point held 124.02 px from the pointer where a listed state's anchor is 119.96 px off " +
+  "(PRESS_OFF_FLAP, m2-feel-laws'); with a placed mark's box read once as well, follow holds on the box (M2)"
 const BOX_BLEND = "dragging the box by its right side, Parcel fades the side out over the last 3.4° before it goes " +
   "edge-on (shapes.ts facing), 0.44 of it in one 1.48 px step: 242 px as blend counts a fade, 16.82 px a frame " +
   "through the render's fade, against a rate read off ±2° nudges where both sides show whole (feel/laws/" +

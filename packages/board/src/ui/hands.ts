@@ -211,7 +211,11 @@ export const make = (
   drawnAt: (at: Scene.Point) => string | undefined
 ): Effect.Effect<Hands, never, Scope.Scope> =>
   Effect.gen(function*() {
-    const node = document.createElement("div")
+    // In the document, as the view's box is, so what is drawn in it has a computed style (`touch-action`).
+    const node = yield* Effect.acquireRelease(
+      Effect.sync(() => document.body.appendChild(document.createElement("div"))),
+      (box) => Effect.sync(() => box.remove())
+    )
     const given = yield* SubscriptionRef.make(args())
     yield* Effect.forkScoped(
       Mount.run(TrackGestures, {

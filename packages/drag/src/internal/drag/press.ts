@@ -11,7 +11,6 @@ import type { Choice, Grab } from "./dragTypes.ts"
 import type { Kernel } from "./kernel.ts"
 import { checked, decide } from "./match.ts"
 import {
-  boxOf,
   type Check,
   emptyShown,
   type FeelPx,
@@ -19,10 +18,10 @@ import {
   isFinitePoint,
   type Leaf,
   type LeafTarget,
-  mainMark,
   type Memory,
   type VaryMemory,
-  varyOf
+  varyOf,
+  zoneOf
 } from "./memory.ts"
 import type { Keyed, WrittenNode } from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
@@ -102,14 +101,15 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
       }
       case "DropTarget": {
         if (leaves.has(s.state.key)) return
-        const box = boxOf(mainMark(scene, s.zone))
+        const box = zoneOf(scene, s.zone)
         const geom = {
           _tag: "Zone",
           zone: s.zone,
           zoneIn: s.in,
           startBox: box,
           box: s.in === "start" ? box : undefined,
-          effBox: box
+          effBox: box,
+          reach: undefined
         } as const
         return addLeaf(s.state, geom, false)
       }

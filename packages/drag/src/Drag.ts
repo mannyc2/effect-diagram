@@ -5,7 +5,7 @@
  * pointer is matched to them:
  *
  * - primitives: `state` and `fixed` (one action), `vary` (a continuous family the pointer solves for), `dropTarget`
- *   (one action while the pointer is inside a mark);
+ *   (one action over a part, and near where its state draws the held part);
  * - combinators: `closest`, `between`, `whenFar`, `switchToStateAndFollow`, and `custom`, an operator of one's own;
  * - modifiers: `withFloating`, `withSnapRadius`, `onDrop`, `onDropModel`, `during`, `withChaining`,
  *   `withDropTransition`, `withBranchTransition`.
@@ -153,8 +153,11 @@ export const vary = <S, A = S>(options: VaryOptions<A>): Spec<S, A> => {
 }
 
 /**
- * One action while the grabbed point, where the pointer holds it, is inside `zone` as its state draws it, or as the
- * scene on screen does (`start`).
+ * One action, over a part (`zone`): the box round every mark that draws or shows it, as the action's state draws it, or
+ * as the scene on screen does (`start`). Its gap is 0 while the grabbed point, where the pointer holds it, is inside
+ * the box, and past the box the distance to where the state draws the grabbed point, as a `fixed` action's there is.
+ * Of two zones that both hold the pointer, the smaller takes it; and an action whose state draws the grabbed point
+ * within the stickiness of where the pointer holds it takes it from a zone that holds it by its box.
  */
 export const dropTarget = <S, A = S>(
   zone: string,

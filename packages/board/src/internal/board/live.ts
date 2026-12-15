@@ -549,25 +549,37 @@ const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
  * way the state is written, so it never holds a model the document does not. A drag in hand made against an older
  * version is sent to be rebased, and a change of the selection is said (`told`), but a press's own (`quiet`), which
  * is said once the press lands (`saySelection`). A selection set otherwise ends the press's hold on it (`Live.press`).
- * Says whether the part under the mouse went with the scene.
+ * Where a camera is given, the camera moves to it in the same step, under the state's lock: the camera's follower
+ * (`board.ts`), woken by the move, publishes only after, so no state shows the camera moved without `next`. Says
+ * whether the part under the mouse went with the scene.
  */
-export const publish = <M, E>(live: Live<M, E>, next?: Partial<Viewing<M>>, quiet = false): Effect.Effect<boolean> =>
+export const publish = <M, E>(
+  live: Live<M, E>,
+  next?: Partial<Viewing<M>>,
+  quiet = false,
+  camera?: Camera.Camera
+): Effect.Effect<boolean> =>
   Effect.gen(function*() {
     if (next?.selection !== undefined && !quiet) live.press = undefined
     due(live)
     yield* framing(live)
-    const [before, asked, now] = yield* SubscriptionRef.modify(live.ref, (s) => {
-      const asked = next === undefined ? s : { ...s, ...next }
-      const now = project(live, asked)
-      return [[s, asked, now] as const, now] as const
-    })
+    const moved = camera === undefined ? Effect.void : SubscriptionRef.set(live.camera, camera)
+    const [before, asked, now] = yield* SubscriptionRef.modifyEffect(live.ref, (s) =>
+      Effect.map(moved, () => {
+        const asked = next === undefined ? s : { ...s, ...next }
+        const now = project(live, asked)
+        return [[s, asked, now] as const, now] as const
+      }))
     if (!quiet) yield* told(live, before, now)
     return asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover"
   })
 
-/** Publishes the state with `next`'s changes to the view's own (selection, interaction); a press's own `quiet`. */
-export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>, quiet = false) =>
-  Effect.asVoid(publish(live, next, quiet))
+/**
+ * Publishes the state with `next`'s changes to the view's own (selection, interaction); a press's own `quiet`; the
+ * camera moved to `camera` in the same step, where given (`publish`).
+ */
+export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>, quiet = false, camera?: Camera.Camera) =>
+  Effect.asVoid(publish(live, next, quiet, camera))
 
 /** Says a press's change of the selection as the press lands (`input.ts`): from `before`, the selection before it. */
 export const saySelection = <M, E>(live: Live<M, E>, before: ReadonlyArray<string>): Effect.Effect<void> =>

@@ -121,9 +121,10 @@ interface Known {
 // paced to what the pointer explains (m2-drag's).
 const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
   "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
-  "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, " +
-  "from noticing, the side Parcel fades out before it goes edge-on fading back in by the kernel's `fadeIn` as the " +
-  "box turned back (JOIN_FADES)"
+  "the 10.47 px read where the state is. A vary paced to 1.5 px of the grabbed point a solve draws it 12.98 px " +
+  "away, against 10.47: the lids' fold, it seems (FOLD_JUMPS, as LID_JUMPS: m2-drag's, M2). Before m2-drag's item " +
+  "21, blend met first, from noticing, the side Parcel fades out before it goes edge-on fading back in by the " +
+  "kernel's `fadeIn` as the box turned back (JOIN_FADES)"
 
 const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows it opened 87.85° and then 150.59° " +
   "as blend's walk past its anchors moves the pointer 1.49 px, flap.right drawn 62.01 px away, against the 12.26 px " +

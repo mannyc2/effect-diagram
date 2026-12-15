@@ -17,8 +17,12 @@
  * from 100 px apart to 150, each finger's move a pinch of the new gap over the last, so the board's zoom ends at the
  * product of them, 150 / 100. Control with the wheel is the board's where its page gives no `wheelBehavior` ("only
  * Control or Command with the wheel", spec 04 §3), the mouse coming to it first, zooming it by `2 ^ (100 / 500)` for
- * a wheel up 100 px; and the page's where it gives "none", so the board hears the mouse come and no wheel. With no DOM,
- * the hands answer the mount, whose reading they cannot run: the board hears no hover, one pinch, and every wheel.
+ * a wheel up 100 px; and the page's where it gives "none", so the board hears the mouse come and no wheel. The mouse's
+ * hover is a `Move` where it comes from elsewhere, and nothing where it is there already. The wheel with no key held is
+ * the board's under "pan", which pans the camera by its deltas: (30, 40) takes its point from the drawing's middle,
+ * (234, 86), to (264, 126); and the page's where the page gives no `wheelBehavior`, so the board hears the mouse come
+ * and no wheel. With no DOM, the hands answer the mount, whose reading they cannot run: the board hears no hover before
+ * a press, one pinch, and every wheel.
  *
  * Planted in `gestures.ts` for the check (not kept): the mount's release as it was before m2-interaction's round 5,
  * which took the `lostpointercapture` after a release as a cancel, gives the board a `Cancel` after the press's `Up`
@@ -99,5 +103,21 @@ describe("TestBoard's hands, with a DOM: the board gets what the gesture mount m
       yield* left.t.wheel({ x: 100, y: 50 }, -100)
       expect(left.given).toEqual(["Move 1"])
       expect(yield* zoomOf(left.t)).toBe(1)
+    })))
+
+  it.effect("the mouse's hover, and the wheel with no key: the board's under \"pan\", the page's with no wheelBehavior", () =>
+    run(Effect.gen(function*() {
+      const panned = yield* recordedView({ camera: { wheelBehavior: "pan" } })
+      yield* panned.t.hover(docs)
+      yield* panned.t.hover(docs)
+      yield* panned.t.scroll(docs, { x: 30, y: 40 })
+      expect(panned.given).toEqual(["Move 1", "Wheel"])
+      const c = panned.t.camera()
+      expect([c.x, c.y, c.zoom]).toEqual([264, 126, 1])
+      const left = yield* recordedView()
+      yield* left.t.scroll(docs, { x: 30, y: 40 })
+      expect(left.given).toEqual(["Move 1"])
+      const still = left.t.camera()
+      expect([still.x, still.y, still.zoom]).toEqual([234, 86, 1])
     })))
 })

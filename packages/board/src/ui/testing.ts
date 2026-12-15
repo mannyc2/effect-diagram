@@ -1,18 +1,18 @@
 /**
  * `effect-diagram/ui/testing`: `TestBoard` drives a board's view (`BoardView.make`) on Effect UI's test host, with no
  * browser: a board from `Board.makeRecorded`, settled as `TestSession` settles one, plus the DOM. Where the test has a
- * DOM (happy-dom), a press, a drag (or its press, moves and release one at a time), a wheel and a pinch fire the
- * pointer and wheel events Chrome fires for them, in its order, at the view's own gesture mount, run on a box of the
- * hands' own (`hands.ts`), and what the mount makes of them goes on to the view: so a browser's event the mount
- * misreads (a `lostpointercapture` after a release, taken as a cancel) reaches the board as it would in Chrome. A
- * finger's press lands on what the view drew under it, as the board's scene hits it through the board's camera: the
- * mark's style says whether the page may take the touch for its scroll (`touch-action`). With no DOM, the mount cannot
- * run: the hands answer for it with what it reports for a mouse inside the board's box, points in the drawing's box,
- * which the view maps to its messages, and a finger, whose reading is the mount's alone, dies. A key fires at the
- * board's box, so every input reaches the
- * board through the view's own handlers and Commands. `frame` moves the TestClock and fires an animation frame; `marks`
- * and `svg` read what the view drew, and `page` is the mounted page, for a locator and the view's message log. `mount`
- * mounts the view a page makes of a recorded board, one at a time over the same board.
+ * DOM (happy-dom), a hover, a press, a drag (or its press, moves and release one at a time), a wheel, with a key held
+ * or none, and a pinch fire the pointer and wheel events Chrome fires for them, in its order, at the view's own gesture
+ * mount, run on a box of the hands' own (`hands.ts`), and what the mount makes of them goes on to the view: so a
+ * browser's event the mount misreads (a `lostpointercapture` after a release, taken as a cancel) reaches the board as
+ * it would in Chrome. A finger's press lands on what the view drew under it, as the board's scene hits it through the
+ * board's camera: the mark's style says whether the page may take the touch for its scroll (`touch-action`). With no
+ * DOM, the mount cannot run: the hands answer for it with what it reports for a mouse inside the board's box, points in
+ * the drawing's box, which the view maps to its messages, and a finger, whose reading is the mount's alone, dies. A key
+ * fires at the board's box, so every input reaches the board through the view's own handlers and Commands. `frame`
+ * moves the TestClock and fires an animation frame; `marks` and `svg` read what the view drew, and `page` is the
+ * mounted page, for a locator and the view's message log. `mount` mounts the view a page makes of a recorded board, one
+ * at a time over the same board.
  *
  * @stability experimental
  * @since 1.0.0
@@ -91,10 +91,21 @@ export interface TestBoard<M> {
   /** The main button let go: with a DOM, its events as Chrome fires them; with none, the mount's report. */
   readonly up: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
   /**
+   * The mouse moved to a point with no button held, a hover: with a DOM, a `pointermove` as Chrome fires it, none where
+   * the mouse is there already; with none, the mount's report of it.
+   */
+  readonly hover: (at: Scene.Point) => Effect.Effect<void, Play.StepError>
+  /**
    * Control with the wheel, or Command (`key`), `deltaY` px at a point: with a DOM, the board's only where its
    * `wheelBehavior` takes it, as the gesture mount sends it; with none, the board's always.
    */
   readonly wheel: (at: Scene.Point, deltaY: number, key?: Hands.WheelKey) => Effect.Effect<void, Play.StepError>
+  /**
+   * The wheel with no key held, `by` px across (`x`) and down (`y`) at a point, as a mouse's wheel or a trackpad's two
+   * fingers turn it: with a DOM, the board's only where its `wheelBehavior` takes every wheel ("zoom", "pan"), as the
+   * gesture mount sends it, and the page's otherwise; with none, the board's always.
+   */
+  readonly scroll: (at: Scene.Point, by: Scene.Point) => Effect.Effect<void, Play.StepError>
   /**
    * Two fingers spread `by` times about a point: with a DOM, pressed 100 px apart, the first above the point, then
    * spread in four moves each, as Chrome fires them; with none, one pinch of `by` about the point, as the gesture
@@ -329,10 +340,16 @@ export const mount = <M>(
         act(TestClock.adjust(delta).pipe(Effect.andThen(Effect.provide(TestAnimationFrames.fire(delta), context)))),
       marks,
       svg: () => attrsOf(root.all(DRAWN)[0]),
+      hover: (at) => act(byHand((h) => h.hover(at), () => answer(pointer("Move", at)))),
       wheel: (at, deltaY, key = "Control") =>
         act(byHand(
           (h) => h.wheel(at, deltaY, key),
           () => answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY, ctrl: key === "Control", meta: key === "Command" }))
+        )),
+      scroll: (at, by) =>
+        act(byHand(
+          (h) => h.scroll(at, by),
+          () => answer(Gesture.Wheel({ ...at, deltaX: by.x, deltaY: by.y, ctrl: false, meta: false }))
         )),
       pinch: (at, by) => act(byHand((h) => h.pinch(at, by), () => answer(Gesture.Pinch({ ...at, scale: by })))),
       touchDown: (at) => byTouch((h) => h.touchDown(at)),

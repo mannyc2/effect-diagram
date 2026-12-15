@@ -2,18 +2,19 @@
  * A browser's hands for `TestBoard`, where the test has a DOM (happy-dom's, a browser's): the view's gesture mount
  * (`TrackGestures`, with the args the view gave it) runs on a box of the hands' own, and each hand fires there the
  * pointer and wheel events Chrome fires for it, in Chrome's order, so the board gets what the mount makes of them and
- * nothing else. Recorded in headless Chrome 151 (m2's `ui-events.md`): a mouse goes to a point before it presses there,
- * a move with no button held; a press captures its pointer, which shows at the next pointer event
- * (`gotpointercapture`); each move while pressed holds the main button (`buttons` 1, `button` -1), and lists the
- * points the browser merged into it and then its own (`getCoalescedEvents`), each stamped when it happened
- * (`timeStamp`, on the page's clock); the release is a `pointerup` and at once a `lostpointercapture`, and a `click`
- * where nothing moved between. Control with a wheel is a
- * `wheel` with `ctrlKey`, Command with it one with `metaKey`. A finger is a touch with its own pointer (the first
- * primary), its press fired at what the view drew under it (`drawnAt`), which says whether the page may take the touch
- * for its scroll (nothing there drawn with `touch-action:none`, as a part that moves is): its capture shows at its
- * first move, or at its lift; where the page may take it, the page's scroll does at its first move, and Chrome fires a
- * `pointercancel` at the page's (0, 0), the capture lost, and the finger off the screen, and nothing more of it. Two
- * fingers both press, then each move is one finger's at a time, and each lift is a `pointerup`, a
+ * nothing else. Recorded in headless Chrome 151 (m2's `ui-events.md`): a mouse goes to a point, to hover there or
+ * before it presses there, in a move with no button held (`buttons` 0, `button` -1); a press captures its pointer,
+ * which shows at the next pointer event (`gotpointercapture`); each move while pressed holds the main button (`buttons`
+ * 1, `button` -1), and lists the points the browser merged into it and then its own (`getCoalescedEvents`), each
+ * stamped when it happened (`timeStamp`, on the page's clock); the release is a `pointerup` and at once a
+ * `lostpointercapture`, and a `click` where nothing moved between. Control with a wheel is a `wheel` with `ctrlKey`,
+ * Command with it one with `metaKey`, and a wheel with no key held, a mouse's or a trackpad's two fingers, one with
+ * neither, its deltas across and down as given (`deltaX`, `deltaY`). A finger is a touch with its own pointer (the
+ * first primary), its press fired at what the view drew under it (`drawnAt`), which says whether the page may take the
+ * touch for its scroll (nothing there drawn with `touch-action:none`, as a part that moves is): its capture shows at
+ * its first move, or at its lift; where the page may take it, the page's scroll does at its first move, and Chrome
+ * fires a `pointercancel` at the page's (0, 0), the capture lost, and the finger off the screen, and nothing more of
+ * it. Two fingers both press, then each move is one finger's at a time, and each lift is a `pointerup`, a
  * `lostpointercapture`, and the `pointerout` and `pointerleave` a finger fires as it leaves the screen. Chrome fires
  * more around these that the mount does not hear (`pointerover`, the compatibility mouse and touch events, the box's
  * focus on a press, with no focus ring), and the hands leave them out.
@@ -134,12 +135,13 @@ const PINCH_STEPS = 4
 export type WheelKey = "Control" | "Command"
 
 /**
- * Control or Command with the wheel as Chrome fires it, a `MouseEvent` carrying its point and keys: happy-dom's
- * `WheelEvent` is a `UIEvent` that keeps only the deltas, so where the point or the key is missing it is set on it.
+ * The wheel as Chrome fires it, `by` px across and down, with Control or Command held (`key`) or neither, a
+ * `MouseEvent` carrying its point and keys: happy-dom's `WheelEvent` is a `UIEvent` that keeps only the deltas, so
+ * where the point or a key is missing it is set on it.
  */
-const heldWheel = (at: Scene.Point, deltaY: number, key: WheelKey): Event => {
+const wheelEvent = (at: Scene.Point, by: Scene.Point, key: WheelKey | undefined): Event => {
   const [ctrlKey, metaKey] = [key === "Control", key === "Command"]
-  const init = { clientX: at.x, clientY: at.y, deltaX: 0, deltaY, deltaMode: 0, ctrlKey, metaKey }
+  const init = { clientX: at.x, clientY: at.y, deltaX: by.x, deltaY: by.y, deltaMode: 0, ctrlKey, metaKey }
   const e = new WheelEvent("wheel", { ...init, bubbles: true, cancelable: true, composed: true })
   const kept = e.ctrlKey === ctrlKey && e.metaKey === metaKey && e.clientX === at.x && e.clientY === at.y
   return kept ? e : Object.defineProperties(e, {
@@ -165,8 +167,12 @@ export interface Hands {
   readonly move: (at: Scene.Point, merged?: ReadonlyArray<Merged>) => Effect.Effect<void>
   /** The main button let go. */
   readonly up: (at: Scene.Point) => Effect.Effect<void>
+  /** The mouse moves to a point with no button held, a hover: nothing where it is there already. */
+  readonly hover: (at: Scene.Point) => Effect.Effect<void>
   /** Control with the wheel, or Command (`key`), `deltaY` px. */
   readonly wheel: (at: Scene.Point, deltaY: number, key?: WheelKey) => Effect.Effect<void>
+  /** The wheel with no key held, `by` px across (`x`) and down (`y`): a mouse's wheel, or a trackpad's two fingers. */
+  readonly scroll: (at: Scene.Point, by: Scene.Point) => Effect.Effect<void>
   /**
    * Two fingers spread `by` times about a point: pressed 100 px apart, the first above the point, then moved apart in
    * four moves each, the first finger and then the second, and lifted, the second first.
@@ -297,7 +303,9 @@ export const make = (
         return fire([...shown(at), pressedMove(at, merged)])
       },
       up: (at) => fire(released(at)),
-      wheel: (at, deltaY, key = "Control") => fire([...to(at), heldWheel(at, deltaY, key)]),
+      hover: (at) => fire(to(at)),
+      wheel: (at, deltaY, key = "Control") => fire([...to(at), wheelEvent(at, { x: 0, y: deltaY }, key)]),
+      scroll: (at, by) => fire([...to(at), wheelEvent(at, by, undefined)]),
       pinch: (at, by) => fire(pinched(at, by)),
       touchDown: (at) =>
         Effect.suspend(() => {

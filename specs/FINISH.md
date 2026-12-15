@@ -431,6 +431,50 @@ _In progress, led from gpu since 2026-12-14._
       - FRESH_NUMBERS: a solver that answers unchanged numbers in a new array asks for a render on every sample at rest.
     - **Kanban's put-back is the catalog's spec, not a bug.** Each lane offers one `into` state anchored at its top
       slot, so `whenFar`'s 48 px puts back a card let go over a lane's foot. See Decided.
+  - `v2/m2-drag`'s round 5 (6a0a5686):
+    - **D6:** `whenFar`'s gaps are optional. A missing one comes from the feel at the press: `gapOut` is `farPx`, and
+      `gapIn` is `farPx` less `stickinessPx`. Core's catalog names neither.
+    - **SNAP_TIMING:** two states drawn at one place belong to the first listed from the pointer's next move. The side of
+      a `whenFar` that the match doesn't show lets go of its picks.
+    - **Engine fixes:** UNASKED (with TREMOR and BOX_ORDER), GROUP_SHIFT, THIN_BLEND and JOINED_REBASE.
+    - **A landing's fade is paced by the toe:** by how fast it moves what one sees. A fade near white therefore lasts up
+      to 1.165 × `admitMs`.
+    - **A part on the pointer is drawn over every other mark,** as `withFloating` promises.
+    - **EDIT_MOVES_HELD** (law 14(a)): an edit that moves the held part leaves it under the pointer while the pointer
+      rests. Once the pointer moves past the jitter, the part glides home as the pointer pays for it.
+    - **FAINT_WHOLE:** both measures read a paint that draws nothing as clear, and a text's or an icon's unnamed fill as
+      its ink. `still` holds on Gantt, GitGraph and Pie.
+    - **Pinned:**
+      - MOUTH_FILLS, the docs face, goes to m2-drag's round 6.
+      - BYTE_ROUNDS, `still`'s reading of a written byte, goes to m2-feel-laws.
+  - `v2/m2-interaction`'s round 6 (cace8748):
+    - **One voice.** The board and the stage say what they do through the page's `A11y.Announcer`, once per step, keyed
+      "selection", "drag" and "zoom", each throttled to one announcement per 250 ms. Given no announcer, the board makes
+      its own, and its view hears it (`Heard`) and shows it in the live region. Spec 04 §5 box 4 is met whole.
+    - **A drop's end is settled before the board lets go of it.** Only the drop's own commit settles it, landed or not.
+      So a drop the page refuses after another change landed is put back, never dropped. `acceptEffectServicesLaw`
+      also drives a keyboard drop held in `accept`.
+    - **The keys take a line's other end.** Shift with Space or Enter, again, switches the end held, on a board and on
+      a stage. Since `keyboardDragLaw` found it, the keys take a line by an end wherever the line can move.
+  - `v2/m2-feel-laws`, merged second (65969152):
+    - **`paced` restated:** it bounds only what exceeds `glides`' bound, by the fade the pointer pays for, on every
+      frame, fading ones included.
+    - **What the laws read, made right:**
+      - a mark's box has its whole map applied once;
+      - `statesGlide` draws each epoch's states from that epoch's own start;
+      - `glides`' rate counts a text's words, a mark's outline points, and what the listed renders move or fade, read
+        where the frame's state is as well as at the press;
+      - each listed state's anchor is where the pointer finds it, and the grab is held off it.
+    - **Twins:** two listed renders whose anchors lie under 1 px apart can't be told apart by the pointer. A step that
+      passes within 1 px of both may change each mark by as much more as those two renders change it.
+    - **`jitter`** is restated to follow a mark's rate (see Decided). **Law 12** loses its 60 Hz clause, and tests a
+      faster run.
+    - **Cleared:** PRESS_OFF_FLAP, OFF_FLAP_WALK, OFFSET_ANCHORS, PACED_LEVERAGE, REGENERATED_END (fixed by
+      m2-diagnose's REGRABBED), and the docs face's `jitter`.
+    - **Pinned:**
+      - SEEN_BY_BOX, for m2-drag: the engine's `seenMove` reads boxes alone;
+      - FACE_FOLLOW, now Parcel's, for m2-drag's twins fade and `follow`'s twins;
+      - LID_JUMPS and LID_SHUTS, Parcel's lid, for m2-diagnose.
 - **Decided:**
   - After a rebase, the engine keeps the shown scene until the fresh render lands, and it animates the reflow over at
     least 150 ms. Spec 04 §3.2 asks for both, and law 14 is stated over the previews, so this is the engine's work,
@@ -510,6 +554,23 @@ _In progress, led from gpu since 2026-12-14._
     grab within 0.5 px of the pointer, whatever the edit does to it (EDIT_MOVES_HELD).
   - **A paint that one drawing lacks reads as clear,** in the engine's measure and in `still`'s alike (FAINT_WHOLE).
     Before, it read as unread, which hid a snap between none and a colour.
+  - **While a drop waits for the page's `accept`,** another change that commits plays on screen, and the part shows in
+    hand until the page answers. Holding the screen would delay a collaborator's edit for as long as the page takes.
+  - **The view passes the browser's coalesced points, at the events' own times** (m2-ui's round 4). Today no sample from
+    a browser carries any, so the engine's coalesced matching (law 12) runs only in tests.
+  - **MOUTH_FILLS is the drawing's to fix.** A fill that turns from nothing to whole, with no travel to explain it, is a
+    discontinuity, and the engine is right to fade it in. So the docs face draws its mouth as one closed shape at every
+    openness, and its fill grows with its area. Both measures count a paint change as whole, whatever the mark's area.
+    Weighing a change by area is not M2's.
+  - **A written colour is allowed its rounding.** Colours are written to whole sRGB bytes, the format every SVG consumer
+    reads. Where half a written byte, as `still` reads that colour, is more than half a px, `still` allows a frame that
+    much instead, as a position is allowed its rounding (BYTE_ROUNDS, m2-feel-laws).
+  - **`jitter` follows a mark's rate.** Tremor may move a mark 4 px × the larger of 1 and the rate at which the listed
+    renders move it, with no 0.5 added. A mark at 1 px a px or less keeps 4 px. The docs face's mouth, at 2.26 px a px,
+    gets 9.05 px; the engine moves it 4.26 px.
+  - **`follow` counts twins** (FACE_FOLLOW). Within 1 px of the pointer, its bound reaches the farther of two listed
+    anchors under 1 px apart. The pointer can't tell them apart, so the engine may show either. The engine's fade
+    counts twins too; that is m2-drag's round 6.
   - **Command with the wheel keeps the plain wheel's rate.** Only Control, which is Chrome's pinch, zooms at the
     pinch's rate. A Mac trackpad's two-finger scroll with Command then zooms 1.5× for 300 px, not about e³ with its
     momentum on top. The gesture mount reports Command apart from Control. This is m2-interaction's next round, with
@@ -690,7 +751,12 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
 - **Phase 4:**
   - real COBYLA;
   - hull drop zones;
-  - natural-neighbour weights for `between`, which uses Delaunay weights today.
+  - natural-neighbour weights for `between`, which uses Delaunay weights today. Revisit the twins rule's gaps then:
+    - twins are read only among the states listed at the press;
+    - a step across the thin triangles that twins make farther away, or through a nearly flat triangle of three anchors,
+      can still show part of their change (m2-feel-laws, 28f5f123).
+
+    Neither gap shows on Parcel or the docs today.
 
   M2 built the quadratic velocity fit and the chain stack's pops.
 - **Curation:** a script diffs each sheet's export list against the built API.

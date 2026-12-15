@@ -5,7 +5,10 @@
  * `make(board, options)` answers the view to place in a parent's view with the parent's `h`. It draws the scene on
  * screen under the board's camera, marked by the selection and the drag; every press, move, key, wheel the board takes,
  * pinch and resize on its box goes to the board through `ViewAdapter.dispatch` and `resize`, in order, and the live
- * region says what the board did. The wheels the board takes follow its `wheelBehavior` (`ViewAdapter.wheelBehavior`):
+ * region says what the board says (`A11y`): where the page gives the board no announcer, the board speaks through its
+ * own, and the region shows each announcement as it comes on `ViewAdapter.changes`; where it gives one, that one says
+ * the board's words, once, and the region says only the view's own (focus from the keyboard, a plugin's chord). The
+ * wheels the board takes follow its `wheelBehavior` (`ViewAdapter.wheelBehavior`):
  * every wheel where it is "zoom" or "pan", none where it is "none", and where it is not given only Control or Command
  * with the wheel, which zooms, so an embedded board leaves a plain wheel to scroll the page. Given no width, the
  * server writes every form switched by container queries, and the live board starts in the form for the box it

@@ -245,7 +245,7 @@ describe("BoardView's view, in Scenes", () => {
     })))
 
   // The board's wheelBehavior goes to the gesture mount, which says which wheels are the board's (./wheel.test.ts);
-  // each wheel it reports goes to the board as it came, with Control or Command or without.
+  // each wheel it reports goes to the board as it came, with Control or without, and Command apart from it.
   it.effect("maps the box's measure, the wheels and a pinch to the board's inputs, its wheelBehavior to the mount", () =>
     run(Effect.gen(function*() {
       const { adapter, seen, ResizeBoard, SendWheel, SendPinch } = yield* kanbanBoard({
@@ -255,13 +255,18 @@ describe("BoardView's view, in Scenes", () => {
       s.shared(Seen, seen).shared(Heard, undefined).expectMount(TrackGestures({ wheelBehavior: "pan" }))
       s.mounted(TrackGestures, Gesture.Measured({ width: 500, sizes: {} }))
       s.expectExact(ResizeBoard.make({ width: 500, sizes: {} })).resolve(ResizeBoard, Component.noop)
-      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false }))
-      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false })).resolve(
+      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false, meta: false }))
+      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 30, deltaY: 40, ctrl: false, meta: false })).resolve(
         SendWheel,
         Component.noop
       )
-      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true }))
-      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true })).resolve(
+      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true, meta: false }))
+      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 0, deltaY: -500, ctrl: true, meta: false })).resolve(
+        SendWheel,
+        Component.noop
+      )
+      s.mounted(TrackGestures, Gesture.Wheel({ x: 3, y: 4, deltaX: 0, deltaY: -5, ctrl: false, meta: true }))
+      s.expectExact(SendWheel.make({ x: 3, y: 4, deltaX: 0, deltaY: -5, ctrl: false, meta: true })).resolve(
         SendWheel,
         Component.noop
       )

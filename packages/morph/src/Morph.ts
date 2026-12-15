@@ -7,11 +7,12 @@
  * line widths and size) when its words and face are the same; where they differ, each is drawn, laid in the box the
  * two mix to, their opacities crossing: the one drawn most keeps the id, each other is a copy under a name no mark
  * has, `id~1` and on. A blend of a scene that draws copies draws each as a text of its own, fading where it was, so
- * every text's opacity is continuous, a fade begun over a fade included. Transforms blend in polar form
- * (`R(θ)·S`, turns unwrapped about an anchor's), so a half turn stays a turn instead of collapsing; a group is drawn
- * once, its transform and opacity mixed across the states that draw it, so what it places moves as a mark does;
- * colours written out blend in premultiplied OKLab. A contrast guard can keep a text legible against the fill under
- * it throughout.
+ * every text's opacity is continuous, a fade begun over a fade included. Transforms blend in polar form (`R(θ)·S`,
+ * turns unwrapped about an anchor's), so a half turn stays a turn instead of collapsing; a group is drawn once, its
+ * transform and opacity mixed across the states that draw it, so what it places moves as a mark does; colours written
+ * out blend in premultiplied OKLab, and palette tokens as their palettes read them, light and dark apart, under a token
+ * of the mix the blend's palette carries. A contrast guard can keep a text legible against the fill under it
+ * throughout.
  *
  * `between` is the two-scene blend at a share, exactly `blend([a, b], [1 − t, t])`, and the one place OKLCH hue
  * blending is allowed. `blendInto` is `blend` writing its marks into a scene's own mark array, for a hot loop.

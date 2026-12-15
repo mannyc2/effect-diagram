@@ -2,8 +2,9 @@
  * Suite 2 of spec 04 §4.2: a board's history as a hand makes it, and its phases as `ToolState.pointer` charts them. A
  * drag a hand completes, by a pointer or by the keys, lands one change: one edit told, one undo step, which undo puts
  * back and redo puts again; so do `board.update` and `board.modify` (`oneDragOneUndoLaw`). A drag escaped or cancelled
- * lands nothing (`escapeNoHistoryLaw`). Throughout a pointer's drag, in both, the board drags exactly when the chart is
- * in `dragging`.
+ * lands nothing, and a press escaped or cancelled before its drag begins leaves the selection as it was
+ * (`escapeNoHistoryLaw`). Throughout a pointer's drag, in both, the board drags exactly when the chart is in
+ * `dragging`.
  *
  * @stability unstable
  * @since 1.0.0
@@ -82,6 +83,29 @@ const dragsEnding = (ends: ReadonlyArray<End>, keys: ReadonlyArray<"Enter" | "Es
 
 const Drops = /*#__PURE__*/ dragsEnding(["Up", "Enter"], ["Enter"])
 const Escapes = /*#__PURE__*/ dragsEnding(["Cancel", "Escape"], ["Escape"])
+
+/** A step of a press kept within the slop: at most 1 px each way, so two reach 2.83 px at most, the board's slop 3. */
+const Nudge = /*#__PURE__*/ Schema.Literals([-1, 0, 1])
+
+/**
+ * A pointer's press kept within the slop, ended by its cancel or Escape, as a pinch's first finger and a touch the
+ * page takes for a scroll are (PINCH_SELECTS): a pinch just before it or not, one or two steps of at most 1 px each
+ * way, a second pointer about as `Escapes` has it. The drags `Escapes` draws reach one rarely, their steps up to 80 px
+ * (on the kanban, none in 100 cases), so `escapeNoHistoryLaw` draws these too, on every model it checks.
+ */
+const KeptPress = /*#__PURE__*/ Schema.Struct({
+  by: /*#__PURE__*/ Schema.Literal("pointer"),
+  part: Part,
+  pinch: Schema.Boolean,
+  steps: /*#__PURE__*/ Schema.Array(
+    /*#__PURE__*/ Schema.Struct({
+      dx: Nudge,
+      dy: Nudge,
+      other: /*#__PURE__*/ Schema.Literals(["none", "move", "press"])
+    })
+  ).check(/*#__PURE__*/ Schema.isBetweenLength(1, 2)),
+  end: /*#__PURE__*/ Schema.Literals(["Cancel", "Escape"])
+})
 /** A drag drawn: either law's, whose ends differ only in the values drawn. */
 type Gesture = typeof Drops.Type
 type ByPointer = Extract<Gesture, { readonly by: "pointer" }>
@@ -94,10 +118,14 @@ const named = (input: Board.Input): string =>
     ? `a ${input._tag}`
     : `pointer ${input.pointer}'s ${input._tag}`
 
-/** What a drag left before its end: the choice the board showed (a change, none for `stay`), and the events before it. */
+/**
+ * What a drag left before its end: the choice the board showed (a change, none for `stay`), the events before it, and
+ * whether it began (a pointer's press kept within the slop never does).
+ */
 interface Dragged {
   readonly choice: Option.Option<Diagram.Choice>
   readonly told: number
+  readonly began: boolean
 }
 
 const shownOf = <M>(s: Board.State<M>): Option.Option<Diagram.Choice> =>
@@ -154,9 +182,9 @@ const byPointer = <M>(
       p = { x: p.x + step.dx, y: p.y + step.dy }
       yield* sent(hand.pointer("Move", p))
     }
-    const choice = shownOf(yield* hand.state)
+    const before = yield* hand.state
     yield* sent(g.end === "Up" || g.end === "Cancel" ? hand.pointer(g.end, p) : hand.key(g.end))
-    const done: Dragged = { choice, told }
+    const done: Dragged = { choice: shownOf(before), told, began: before.interaction._tag === "Dragging" }
     return Option.some(done)
   })
 
@@ -170,7 +198,7 @@ const byKeys = <M>(tested: Tested<M>, part: string, g: Extract<Gesture, { readon
     for (const arrow of g.arrows) yield* hand.key(arrow.key, arrow.shift)
     const choice = shownOf(yield* hand.state)
     yield* hand.key(g.end)
-    const done: Dragged = { choice, told }
+    const done: Dragged = { choice, told, began: true }
     return Option.some(done)
   })
 
@@ -233,6 +261,25 @@ const noStep = <M>(tested: Tested<M>, what: string, before: Board.State<M>, told
       ? undefined
       : "the model moved"
     if (left !== undefined) return yield* broken({ at, edits: n }, `${what} left ${left}: it lands nothing`)
+  })
+
+/** A selection as a message names it. */
+const listed = (selection: ReadonlyArray<string>) => `[${Array.join(selection, ", ")}]`
+
+/**
+ * What a press ended before its drag began left: the selection as it was before the press (PINCH_SELECTS: a pinch's
+ * first finger, a touch the page takes for a scroll).
+ */
+const selectionKept = <M>(tested: Tested<M>, what: string, before: Board.State<M>, at: unknown) =>
+  Effect.gen(function*() {
+    const now = (yield* hands(tested).state).selection
+    if (listed(now) !== listed(before.selection)) {
+      return yield* broken(
+        { at, selection: [before.selection, now] },
+        `${what}, its drag not begun, left the selection ${listed(now)} where it was ${listed(before.selection)}: a ` +
+          "press cancelled before it moves leaves the selection as it was"
+      )
+    }
   })
 
 /** A drag of the case's part as `g` makes it, on a board made for `model`; none where no part moves or none is held. */
@@ -318,28 +365,40 @@ export const oneDragOneUndoLaw = <M, E, R>(
 /**
  * A drag escaped or cancelled lands nothing: on a board made for a model, a part that moves dragged by a pointer (as
  * `oneDragOneUndoLaw` drags it) and ended by its cancel or Escape, or by the keys and ended by Escape, tells no edit,
- * moves no version, leaves no step to undo or redo, and leaves the model as it was. Throughout a pointer's drag the
- * board drags exactly when the chart (`ToolState.pointer`) is in `dragging`. The guide example and the models
- * `arbitrary` draws (those given in their place), each with a drag drawn for it.
+ * moves no version, leaves no step to undo or redo, and leaves the model as it was. A pointer's press so ended before
+ * its drag began (each of its steps kept within the slop) leaves the selection as it was before the press. Throughout
+ * a pointer's drag the board drags exactly when the chart (`ToolState.pointer`) is in `dragging`. The guide example
+ * and the models `arbitrary` draws (those given in their place), each with a drag drawn for it (`Escapes`); then each
+ * with a press kept within the slop (`KeptPress`), which the drags reach rarely, so that every target the law runs on
+ * meets one: where none holds a part, the law checked nothing, and fails.
  */
 export const escapeNoHistoryLaw = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   make: BoardMaker<M, R>,
   options?: ChartOptions
-): Effect.Effect<LawResult, never, R> =>
-  counted("no model drew a part that a drag holds", (tally) => {
-    const chart = options?.chart ?? ToolState.pointer
-    const holds = ([model, g]: readonly [M, Gesture]) =>
-      Effect.scoped(Effect.gen(function*() {
-        const dragged = yield* drag(make, chart, model, g)
-        if (Option.isNone(dragged)) return
-        const { at, choice, start, tested, told } = dragged.value
-        tally.checked += 1
-        const what = `${g.end} on ${Option.match(choice, { onNone: () => "no change", onSome: (c) => c.key })}`
-        yield* noStep(tested, what, start, told, at)
-      }))
-    return overModelsDrawn("escapeNoHistoryLaw", diagram, () => Arbitrary.schema(Escapes), holds, {
-      ...options,
-      runs: options?.runs ?? 100
+): Effect.Effect<LawResult, never, R> => {
+  const chart = options?.chart ?? ToolState.pointer
+  const over = (gestures: typeof Escapes | typeof KeptPress, why: string) =>
+    counted(why, (tally) => {
+      const holds = ([model, g]: readonly [M, Gesture]) =>
+        Effect.scoped(Effect.gen(function*() {
+          const dragged = yield* drag(make, chart, model, g)
+          if (Option.isNone(dragged)) return
+          const { at, began, choice, start, tested, told } = dragged.value
+          tally.checked += 1
+          const what = `${g.end} on ${Option.match(choice, { onNone: () => "no change", onSome: (c) => c.key })}`
+          yield* noStep(tested, what, start, told, at)
+          if (!began) yield* selectionKept(tested, what, start, at)
+        }))
+      return overModelsDrawn("escapeNoHistoryLaw", diagram, () => Arbitrary.schema(gestures), holds, {
+        ...options,
+        runs: options?.runs ?? 100
+      })
     })
-  })
+  // The drags' result where it failed, else the kept presses'.
+  return Effect.filterOrElse(
+    over(Escapes, "no model drew a part that a drag holds"),
+    (drawn) => !drawn.ok,
+    () => over(KeptPress, "no model drew a part that a press kept within the slop holds")
+  )
+}

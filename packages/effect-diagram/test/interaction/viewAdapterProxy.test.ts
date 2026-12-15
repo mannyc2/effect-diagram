@@ -217,12 +217,12 @@ describe("viewAdapterProxyLaw (spec 04 §4.2 item 6, PAT-19)", () => {
       //
       // The region says what the board says, each key once a window (`A11y.WINDOW_MS`, 250 ms), the latest of a burst
       // as its window ends. At 0 the keys select Todo and pick it up, each said at once (the selection's key and the
-      // drag's); the place and the drop wait in the drag's window, then the pointer's drag at 240 ms replaces them,
-      // and the docs card's selection waits in the selection's. At 250 both windows end: the selection, then the
-      // drop of the docs card, the one the region keeps. Escape lets the selection go, which says nothing where presses
-      // don't pin. From 480 the wheel's zoom is said at once and the others wait past the first view's end. The second
-      // view hears only what is said once it is mounted: at 480 both windows are open again (from 250 to 500), so its
-      // selection and drop wait, said at 500, the drop last.
+      // drag's); the place and the drop wait in the drag's window, then the pointer's drag at 240 ms replaces them, the
+      // docs card its press selects unsaid, as a drag says its own words. At 250 the drag's window ends: the drop of
+      // the docs card, which the region keeps. Escape lets the selection go, which says nothing where presses don't
+      // pin. From 480 the wheel's zoom is said at once and the others wait past the first view's end. The second view
+      // hears only what is said once it is mounted: at 480 the drag's window is open again (from 250 to 500), so its
+      // drop waits, said at 500.
       expect(Array.map(run.content, shownIn)).toEqual([
         "100%: ",
         "100%: ",

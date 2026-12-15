@@ -117,11 +117,6 @@ const TREMOR = "at a still point on the free chart, the settled preview draws no
   "at 0.5, 4.23 at 2), past the 4 px the tremor may move a mark: the line's catch-up is read as the tremor's (feel " +
   "laws rests.ts jitter, or the engine's vary; m2-drag, M2)"
 
-const LANDED_BY_IDENTITY = "out and back on the free chart, node a's pin comes back to the start's own place " +
-  "and draws the start's scene, yet the drop lands it: the vary's newest numbers, [17.5, 20.00000000029587], are not " +
-  "the array its render was drawn at, [17.5, 20], so the drop reads them as not yet drawn and lands them (view.ts " +
-  "varyLanded compares the arrays by identity; m2-drag, M2)"
-
 const SIDE_FLIPS =
   "as node a's pin moves 1 px on the free chart, the router turns the line a->c onto another side of " +
   "c, and its head jumps: pinned at -60, 20 the line enters c from its left, at -59, 20 from its top, the head 31.66 px " +
@@ -139,7 +134,6 @@ const OFFSET_ANCHORS = "the law walks the pointer through each state's grabbed p
 const KNOWN_FREE: ReadonlyArray<Known> = [
   { law: "zoomInvariance", on: "line", bug: OFFSET_ANCHORS },
   { law: "jitter", on: "nodes", bug: TREMOR },
-  { law: "chainRoundTrip", on: "nodes", bug: LANDED_BY_IDENTITY },
   { law: "blend", on: "nodes", bug: SIDE_FLIPS }
 ]
 

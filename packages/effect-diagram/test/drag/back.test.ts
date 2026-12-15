@@ -10,14 +10,16 @@
  * (x · zoom, y · zoom)). Half a screen px is a box's edge moving half a px over the zoom: the knob 0.4 scene px from
  * the start is 0.4 screen px at zoom 1 (nothing lands), 0.8 at zoom 2 (the value lands), and 0.8 scene px is 0.4
  * screen px at zoom 0.5 (nothing). Only a render that has landed is read: a drop before the newest numbers are drawn
- * lands them, whatever an older render drew. And the same of a `between` blended by a join, whose state a drop lands
- * on: back at the stop pressed on, which weighs all there, it is the start's value exactly, and still no edit.
+ * lands them, whatever an older render drew; a render at numbers no solve tells from them (the grabbed point a
+ * ten-thousandth of a px away) is theirs. And the same of a `between` blended by a join, whose state a drop lands on:
+ * back at the stop pressed on, which weighs all there, it is the start's value exactly, and still no edit.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
 import * as Drag from "effect-diagram/Drag"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
@@ -28,6 +30,20 @@ const varied = slider({ spec: (state) => continuous(state) })
 
 /** A value to six places. */
 const valueOf = (s: Slider) => Number.round(s.value, 6)
+
+/**
+ * The value that puts the knob under the pointer, 1e-10 past it: a solve that converges to ten places, as
+ * Levenberg-Marquardt does, so back at the press it answers the start's numbers to ten places, not exactly.
+ */
+const nearly = Layer.succeed(
+  Drag.VarySolver,
+  Drag.VarySolver.of({
+    solve: (p) => {
+      const [x = 0] = p.params
+      return [x + (p.residual(p.params)[0] / (p.scale[0] ?? 1)) + 1e-10]
+    }
+  })
+)
 
 describe("Drag session: a continuous drag back at the start", () => {
   it.effect("lands nothing out and back to the press, its preview choosing nothing while it shows the value", () =>
@@ -77,6 +93,25 @@ describe("Drag session: a continuous drag back at the start", () => {
       yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1))
       expect(Option.map(yield* s.drop, valueOf)).toEqual(Option.some(150))
     }))
+
+  it.effect("lands nothing back at the press before its newest numbers are drawn, the start's to ten places", () =>
+    Effect.gen(function*() {
+      // Only the start's value is ever drawn: the vary's first render, at the press's numbers. Out to 150 and back to
+      // 50, the newest numbers are 50 + 1e-10, which no render draws; the start's, drawn 1e-10 px from them, is theirs.
+      const target = slider({
+        spec: (state) => continuous(state),
+        render: (state) => (state.value === 50 ? Effect.succeed(sceneAt(50)) : Effect.never)
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* s.awaitSettled
+      yield* Effect.forEach(
+        [60, 100, 150, 100, 60, 50],
+        (x, i) =>
+          Effect.andThen(s.move(sample(x, i + 1)), Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq > i))),
+        { concurrency: 1, discard: true }
+      )
+      expect(yield* s.drop).toEqual(Option.none())
+    }).pipe(Effect.provide(nearly)))
 
   it.effect("after a switch, lands the switch alone back at its state", () =>
     Effect.gen(function*() {

@@ -7,17 +7,20 @@
  *
  * Worked by hand on the board's flowchart (`flow.ts`), its changes played: b carried along the hand path from its
  * middle, 33.5, 100, toward 116.5, 20 in 29 steps, for 14 of them, to 73.57, 61.38 (33.5 + 83 · 14/29, 100 - 80 ·
- * 14/29); the clock run on 400 ms, so nothing plays; then a renamed "A much longer name" from another fiber, which
- * touches nothing b's drag lists, so the drag goes on. The test's text sets a word at 7 px a letter in a box 28 px
+ * 14/29), the last of which switches the drag to another of its states, whose change the board plays for 120 ms; then
+ * a renamed "A much longer name" from another fiber, which touches nothing b's drag lists, so the drag goes on. The test's text sets a word at 7 px a letter in a box 28 px
  * wider, so a's box grows from 35 px wide to 154, and the layered layout puts c, in the next rank, 48 px past the
  * wider of a and b: its box moves from x 99 to 218, a move of 119 px, so no frame's step may pass 30.25 px, and c is
  * not within 1.19 px of 218 in the first 100 ms.
  *
+ * - The edit lands with nothing playing (the clock run on 400 ms first), or at once, as the switch plays.
  * - Every frame from the edit on draws b's middle at the pointer, 73.57, 61.38.
  * - c's left edge goes from 99 to 218 by 400 ms, never in a step over 30.25 px, and is not there in the first 100 ms.
  *
  * Shown failing on a board that plays the edit from the screen over the drag, as the board did (b slides home, to 93,
- * 100), and on one that shows the edit's drawing at once (b home in one frame).
+ * 100), and on one that shows the edit's drawing at once (b home in one frame). As the switch played, the board
+ * showed none of the reflow until the switch's change ended, and then jumped to it: c stood at 99 for 112 ms and
+ * stepped 88.85 px in one frame.
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Patch from "effect-diagram/Patch"
@@ -66,14 +69,15 @@ const run = (m: Made, ms: number) =>
 
 /**
  * b carried 14 steps, the clock run `wait` ms on, a renamed from another fiber, and every frame shown in the 400 ms
- * after it; c's left edge on screen as the edit lands.
+ * after it; whether a change played and c's left edge on screen as the edit landed.
  */
 const screen = (wait: number, seams: Boards.Seams) =>
   scoped(Effect.gen(function*() {
     const m = yield* made({ animate: true }, undefined, seams)
     yield* carry(m, Array.take(handPath((yield* m.state).scene), 15))
     yield* run(m, wait)
-    const [frames, before] = [m.live.log?.frames ?? [], boxOf(m.live.onScreen, "nodes/c").x]
+    const [frames, playing] = [m.live.log?.frames ?? [], m.live.play !== undefined]
+    const before = boxOf(m.live.onScreen, "nodes/c").x
     const out: Array<Frame> = []
     let seen = frames.length
     yield* Effect.forkChild(m.board.edit(RENAMED), { startImmediately: true })
@@ -85,15 +89,16 @@ const screen = (wait: number, seams: Boards.Seams) =>
       seen = frames.length
       yield* run(m, 16)
     }
-    return { before, frames: out, interaction: (yield* m.state).interaction._tag }
+    return { playing, before, frames: out, interaction: (yield* m.state).interaction._tag }
   }))
 
 /** What law 14 asks of the screen from the edit on. */
 const reading = (wait: number, seams: Boards.Seams = {}) =>
-  Effect.map(screen(wait, seams), ({ before, frames, interaction }) => {
+  Effect.map(screen(wait, seams), ({ before, frames, interaction, playing }) => {
     const cs = [before, ...Array.map(frames, (f) => f.c)]
     return {
       interaction,
+      playing,
       from: before,
       atPointer: frames.length > 0 &&
         Array.every(frames, (f) => Math.hypot(f.b.x - POINTER.x, f.b.y - POINTER.y) <= 0.5),
@@ -103,7 +108,16 @@ const reading = (wait: number, seams: Boards.Seams = {}) =>
     }
   })
 
-const OWNED = { interaction: "Dragging", from: FROM, atPointer: true, steps: true, early: true, there: true }
+/** The answers, by hand, for an edit that lands with nothing playing (`playing` false) or as the switch plays. */
+const owned = (playing: boolean) => ({
+  interaction: "Dragging",
+  playing,
+  from: FROM,
+  atPointer: true,
+  steps: true,
+  early: true,
+  there: true
+})
 
 /** Broken: a change that lands plays from the screen whatever is in hand, as the board did. */
 const filmOver: Commit = (live, p) =>
@@ -118,7 +132,13 @@ const cutOver: Commit = (live, p) =>
 describe("an edit that lands under a drag shows through the drag's rebase", () => {
   it.effect("a renamed while b is carried: b stays at the pointer, and c reflows over 100 ms or more", () =>
     Effect.gen(function*() {
-      expect(yield* reading(400)).toEqual(OWNED)
-      for (const commit of [filmOver, cutOver]) expect(yield* reading(400, { commit })).not.toEqual(OWNED)
+      expect(yield* reading(400)).toEqual(owned(false))
+      for (const commit of [filmOver, cutOver]) expect(yield* reading(400, { commit })).not.toEqual(owned(false))
+    }))
+
+  it.effect("a renamed as b's drag switches: the reflow shows through the switch's change, never all at once", () =>
+    Effect.gen(function*() {
+      expect(yield* reading(0)).toEqual(owned(true))
+      for (const commit of [filmOver, cutOver]) expect(yield* reading(0, { commit })).not.toEqual(owned(true))
     }))
 })

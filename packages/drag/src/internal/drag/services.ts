@@ -100,7 +100,34 @@ const dampedStep = (
   return Array.map(Js, (c, i) => (c[0] * y0 + c[1] * y1) * (D[i] ?? 1))
 }
 
-/** Levenberg-Marquardt in the dual 2×2 form, each step held within the constraints. */
+/**
+ * The numbers a step pushes against a constraint they are at already: moved alone the least bit its way (a billionth of
+ * the step), one fails. A solve holds them and steps the others as the problem without them asks (an active set), so a
+ * pull past a constraint slides along it to the nearest point it reaches, rather than creeping there a step a solve.
+ */
+const heldBy = (p: VaryProblem, q: ReadonlyArray<number>, dq: ReadonlyArray<number>): ReadonlyArray<boolean> =>
+  Array.map(q, (x, i) => {
+    const d = dq[i] ?? 0
+    return d !== 0 && !feasible(p, Array.map(q, (y, j) => (j === i ? x + 1e-9 * d : y)))
+  })
+
+/** A damped step (`dampedStep`) with the numbers it pushes against a constraint held where they are (`heldBy`). */
+const heldStep = (
+  p: VaryProblem,
+  q: ReadonlyArray<number>,
+  J: ReadonlyArray<readonly [number, number]>,
+  r: readonly [number, number],
+  mu: number
+): ReadonlyArray<number> => {
+  const dq = dampedStep(p, J, r, mu)
+  const held = heldBy(p, q, dq)
+  return Array.some(held, (h) => h) ? dampedStep(p, Array.map(J, (c, i) => (held[i] ? [0, 0] as const : c)), r, mu) : dq
+}
+
+/**
+ * Levenberg-Marquardt in the dual 2×2 form, each step held within the constraints: the numbers it pushes against one
+ * held (`heldStep`), then projected (`within`).
+ */
 export const levenbergMarquardt: VarySolverShape = {
   solve: (p) => {
     let q = p.params
@@ -108,7 +135,7 @@ export const levenbergMarquardt: VarySolverShape = {
     if (!finite(r)) return p.params
     let mu = 1e-3
     for (let it = 0; it < 12 && norm2(r) > 1e-12; it++) {
-      const dq = dampedStep(p, jacobian(p, q, r), r, mu)
+      const dq = heldStep(p, q, jacobian(p, q, r), r, mu)
       const next = within(p, q, Array.map(q, (x, i) => x + (dq[i] ?? 0)))
       const rn = p.residual(next)
       if (finite(next) && norm2(rn) < norm2(r)) {
@@ -127,7 +154,7 @@ export const levenbergMarquardt: VarySolverShape = {
 /**
  * Constrained optimisation by linear approximations, derivative-free: a linear model of the residual read off a
  * simplex of `n + 1` points, a step on it within a trust radius `ρ` (in px), and `ρ` halved where the step fails.
- * Constraints are held by the same projection as the default solve. Not Powell's COBYLA yet (M6): the constraints are
+ * Constraints are held as the default solve holds them. Not Powell's COBYLA yet (M6): the constraints are
  * projected onto, not modelled.
  */
 export const cobyla: VarySolverShape = {
@@ -143,7 +170,7 @@ export const cobyla: VarySolverShape = {
         const r1 = p.residual(Array.map(q, (y, j) => (j === i ? y + h : y)))
         return [(r[0] - r1[0]) / h, (r[1] - r1[1]) / h] as const
       })
-      const dq = dampedStep(p, J, r, 1e-12)
+      const dq = heldStep(p, q, J, r, 1e-12)
       const len = Math.hypot(...Array.map(dq, (x, i) => x * (p.scale[i] ?? 1)))
       const s = len > rho ? rho / len : 1
       const next = within(p, q, Array.map(q, (x, i) => x + (dq[i] ?? 0) * s))

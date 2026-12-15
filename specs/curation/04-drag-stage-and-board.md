@@ -660,7 +660,10 @@ export declare namespace Stage {
     readonly tools?: ReadonlyArray<Tool> | undefined
   }
   export const isStage: (u: unknown) => u is Stage<unknown, unknown>
-  /** `R` the target's and a scope, tracked exactly (T6); the solver and preferences are read optionally. */
+  /**
+   * `R` the target's and a scope, tracked exactly (T6); the solver, preferences and the page's `A11y.Announcer` (M2)
+   * are read optionally.
+   */
   export const make: <S, A = S, R = never, E = never>(
     options: Options<S, A, R, E>
   ) => Effect.Effect<Stage<S, A>, E, Scope.Scope | R>
@@ -741,7 +744,10 @@ export interface ViewAdapter<M> {
   readonly moves: (part: string) => boolean
   readonly pin: boolean
   readonly shown: () => Option.Option<Scene.Scene>
-  /** Every change of the state, every frame and every picture a film shows, from when it is read: a view redraws. */
+  /**
+   * Every change of the state, every frame and every picture a film shows, from when it is read: a view redraws. Where
+   * the page gives no `A11y.Announcer`, the board's words too: `BoardView` hears them through `Heard` (M2).
+   */
   readonly changes: Stream.Stream<unknown>
   /** Every form for the model and look the board stands at, each from its width: what a view given no width draws. */
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
@@ -813,6 +819,7 @@ export interface Board<M> extends Pipeable.Pipeable, Inspectable.Inspectable {
 }
 
 export const isBoard: (u: unknown) => u is Board<unknown>
+/** Persistence, the solvers, the motion preferences and the page's `A11y.Announcer` (M2) are read optionally. */
 export const make: {
   <M, R = never>(
     model: M,

@@ -130,7 +130,9 @@ export interface ViewAdapter<M> {
   readonly shown: () => Option.Option<Scene.Scene>
   /**
    * Every change of the state, every frame, and every picture a film shows over the board, from when it is read. Why
-   * (M2): `BoardView`'s `UiAtom` family reads the board again at each, in place of v1's change counter.
+   * (M2): `BoardView`'s `UiAtom` family reads the board again at each, in place of v1's change counter. Where the page
+   * gives the board no `A11y.Announcer`, the board's words come on it too, each `A11y.Announcement` its own voice
+   * makes: `BoardView` hears them through `Heard`, and its live region shows them (M2, spec 04 §3.3's one voice).
    */
   readonly changes: Stream.Stream<unknown>
   /**
@@ -240,7 +242,8 @@ export declare const isBoard: (u: unknown) => u is Board<unknown>
 
 /**
  * A board for a model, dual (the diagram first or last). Its error is `never` (the first draw is total); its `R` the
- * scope, the text metrics and `accept`'s. Persistence, the solvers and the motion preferences are read optionally.
+ * scope, the text metrics and `accept`'s. Persistence, the solvers, the motion preferences and the page's
+ * `A11y.Announcer` (M2: what the board says aloud) are read optionally.
  */
 export declare const make: {
   <M, R = never>(

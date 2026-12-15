@@ -113,7 +113,8 @@ export const isBoard = (u: unknown): u is Board<unknown> => Predicate.hasPropert
 /**
  * A board for a model, the diagram first or last; it lives as long as the scope. Its error is `never` (the first draw
  * is total). The page's `accept` may need services (`R`): the board takes them from where it is made. The host's
- * `Persistence`, the motion `Preferences` and a live theme (`Look.ThemeService`) are read optionally.
+ * `Persistence`, the motion `Preferences`, a live theme (`Look.ThemeService`) and the page's `A11y.Announcer` are read
+ * optionally.
  */
 export const make: {
   <M, R = never>(

@@ -193,6 +193,23 @@ describe("Morph.between, a text", () => {
     ])
   })
 
+  it("beside a text an author named as a copy is named, each its own: the copy takes a name no mark has", () => {
+    // "foo~1" is a note of its own that draws no part, 20 wide, from y 60 to 80: at 0.25 at 65, its box from 55.5.
+    // "foo" says "Draft", then "Final review": its box 30 × 0.75 + 70 × 0.25 = 40 wide, and its copy "foo~2".
+    const foo = text("foo", { lines: ["Draft"], widths: [30] })
+    const { part: _, ...note } = text("foo~1", { lines: ["note"], widths: [20], y: 60 })
+    const a = Scene.overlay(Scene.empty(200, 100), [foo, note])
+    const b = Scene.overlay(Scene.empty(200, 100), [{ ...foo, lines: ["Final review"], widths: [70] }, {
+      ...note,
+      y: 80
+    }])
+    expect(drawn(Morph.between(a, b, 0.25))).toEqual([
+      ["foo", ["Draft"], 0.75, [10, 10.5, 40, 12]],
+      ["foo~2", ["Final review"], 0.25, [10, 10.5, 40, 12]],
+      ["foo~1", ["note"], 1, [10, 55.5, 20, 12]]
+    ])
+  })
+
   describe("from a blend that crossfades it, as a fade begun over a fade is", () => {
     // A quarter of "Draft" into "Final review": "Draft" 0.75 as "title", "Final review" 0.25 as "title~1", 40 wide.
     const quarter = Morph.between(scene(draft), scene(review), 0.25)

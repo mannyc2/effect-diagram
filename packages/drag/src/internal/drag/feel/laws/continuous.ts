@@ -206,8 +206,24 @@ const sweep = <S, A, R, E>(ctx: Ctx<S, A, R, E>, reach: number): ReadonlyArray<P
 }
 
 /**
+ * How far from `p` a listed state could put the grabbed point: the nearest anchor, or where two anchors lie under a px
+ * apart, both within a px of `p`, the farther of them, the pointer telling the two apart no more than `glides` does
+ * (feel/rate.ts `Twins`; spec 04 §4.1 item 4, M2).
+ */
+const twinReach = (anchors: ReadonlyArray<Point>, p: Point): number => {
+  let most = Array.reduce(anchors, Infinity, (d, a) => Math.min(d, hyp(a, p)))
+  Array.forEach(anchors, (a, i) => {
+    for (const b of anchors.slice(i + 1)) {
+      if (hyp(a, b) < 1 && hyp(a, p) <= 1 && hyp(b, p) <= 1) most = Math.max(most, hyp(a, p), hyp(b, p))
+    }
+  })
+  return most
+}
+
+/**
  * `follow`: in a settled continuous preview the grabbed point is no farther from the pointer than the pointer is from
- * the nearest listed state's anchor (and half a px): under it wherever a listed state could put it.
+ * the nearest listed state's anchor (and half a px): under it wherever a listed state could put it. Near two anchors
+ * under a px apart, the farther of them (`twinReach`): an engine may show either.
  */
 export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>
@@ -220,11 +236,11 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       for (const s of run.seen.slice(from)) {
         if (!s.preview.continuous || !s.preview.settled) continue
         const grip = heldGrip(ctx, s.preview)
-        const nearest = Array.reduce(anchors, Infinity, (d, a) => Math.min(d, hyp(a, s.sample.at)))
+        const reach = twinReach(anchors, s.sample.at)
         const miss = Option.match(grip, { onNone: () => Infinity, onSome: (g) => hyp(g, s.sample.at) })
         yield* check(
-          miss <= nearest + 0.5,
-          `the grabbed point is ${miss.toFixed(2)} px from the pointer, ${nearest.toFixed(2)} px from a listed state`,
+          miss <= reach + 0.5,
+          `the grabbed point is ${miss.toFixed(2)} px from the pointer, ${reach.toFixed(2)} px from a listed state`,
           () => ({ pointer: s.sample.at, grip: Option.getOrUndefined(grip), matchId: s.preview.matchId })
         )
         ctx.tally.checked += 1

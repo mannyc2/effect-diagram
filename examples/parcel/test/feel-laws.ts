@@ -110,13 +110,11 @@ interface Known {
 // m2-diagnose cut `FACE_FOLLOW` down to the slider: `follow` against `blend`'s glides at stops under a px apart.
 // Since the twins, glides lets a step past two faces under a px apart show at once what they change, and with the
 // kernel's `fadeIn` off `follow` and `blend` hold on the face: what is left is the engine's fade, and the walk's rest.
-// m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then meets a
-// landing's fade, as on the face.
-const BOX_FOLLOW = "with the kernel's `fadeIn` on, box/top's grabbed point is 0.86 px from the pointer at a listed " +
-  "state's anchor (case 1, noticing), where with it off case 1 holds: a landing's fade, as on the face " +
-  "(FACE_FOLLOW), not diagnosed further. With `fadeIn` off, follow holds on the box, the placed box pressed on it " +
-  "since a placed mark's box is read once (PRESS_OFF_FLAP). The held part shifted inside its group (GROUP_SHIFT) is " +
-  "fixed (M2)"
+// m2-drag's sixth round shifts a held part through its group's map (`GROUP_SHIFT`): `follow` on the box then met a
+// landing's fade, as on the face, box/top's grabbed point 0.86 px from the pointer at a listed state's anchor (case 1,
+// noticing). Since `follow` lets the grabbed point lie as far as the farther of two anchors under a px apart (spec 04
+// item 4, M2), it holds on the box, and on the face the walk's rest, the mouth 0.51 px off between two faces, is within
+// that reach too: what is left on the face is the engine's fade (`FACE_FOLLOW`).
 const BOX_BLEND = "from the start placed off the middle and leaning, the box's vary pressed by its top shows it " +
   "turned 30.17° and then 57.3° as blend's walk moves the pointer 1.49 px, body.right drawn 35.68 px away, against " +
   "the 10.47 px read where the state is (for m2-diagnose, M2); before m2-drag's item 21, blend met first, " +
@@ -129,24 +127,19 @@ const LID_JUMPS = "pressed by the right lid from standing, the lid's vary shows 
   "the press, 42.97 px a px, let it through while a fade explained a move (for m2-diagnose, M2)"
 const LID_SHUTS = "from the start placed off the middle and leaning, as small's walk across the left lid's poses " +
   "(standing up, laid back) leaves them for the lid's vary, the vary's first frame draws the numbers it starts from, " +
-  "the lid shut and the tape across the top whole, the lid carried toward the pointer inside its placed group " +
-  "(GROUP_SHIFT), and the next, 2.35 px on, its solve's, the lid at the end of its range (160.43°) and the tape " +
-  "gone: tape.top jumped 719.95 px, a whole fade, against the 350.93 px the listed renders' fades allow (for " +
-  "m2-diagnose, M2)"
-const FACE_FOLLOW = "dragging the mouth (case 0, face/mouth) from the laughing face's anchor to the grinning one's, " +
-  "0.51 px on, the grabbed point stays 0.51 px from the pointer: the grin's landing fades in, and follow reads the " +
-  "fade's first frame, the laugh's. Two causes, either enough. The engine's: the grin winks the right eye, its glint " +
-  "dimmed 0.76 (419.31 px of the 551.73 px diagonal), more than the faces a px apart or more explain for 0.51 px (a " +
-  "spread of 328.63, 335.70 px), and view.ts landingFade counts nothing for the two faces under a px apart, which " +
-  "blend's glides lets a step past both change at once (feel/rate.ts Twins; drag/diagnosed-rigs.test.ts " +
-  "FACE_FOLLOW cuts it down). The walk's: follow's walk turns back there (y 280.04, 280.59, 280.08), three " +
-  "samples within half the jitter of each other, which the engine takes for the pointer at rest (actor.ts atRest), " +
-  "and a landing at rest fades in (law 2). With the kernel's `fadeIn` off, follow and blend hold on the face (for " +
-  "the lead to route, M2)"
+  "the lid shut and the tape across the top whole, the lid carried toward the pointer, and the next, 2.35 px on, its " +
+  "solve's, the lid at the end of its range (160.43°) and the tape gone: tape.top jumped 719.95 px, a whole fade, " +
+  "against the 350.93 px the listed renders' fades allow (for m2-diagnose, M2)"
+const FACE_FOLLOW = "dragging the right eye (case 3, thinking, eyes/right), the grabbed point is 2.90 px from the " +
+  "pointer where a listed state's anchor is 2.35 px off: a landing's fade (with the kernel's `fadeIn` off follow " +
+  "holds on the face), the engine fading in a step past two anchors under a px apart, which blend's glides lets it " +
+  "show at once (feel/rate.ts Twins), as view.ts landingFade counts nothing for such two " +
+  "(drag/diagnosed-rigs.test.ts FACE_FOLLOW cuts it down to the slider). With the engine counting them " +
+  "(m2-feel-laws' patch ported onto m2-drag's fifth round, a probe), follow holds on the face (m2-drag's sixth " +
+  "round, item 4, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "flaps", bug: LID_SHUTS },
-  { law: "follow", on: "box", bug: BOX_FOLLOW },
   { law: "follow", on: "face", bug: FACE_FOLLOW },
   { law: "blend", on: "box", bug: BOX_BLEND },
   { law: "blend", on: "flaps", bug: LID_JUMPS }

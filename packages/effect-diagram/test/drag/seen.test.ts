@@ -45,7 +45,8 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
-import { seenMove } from "../../../drag/src/internal/drag/seen.ts"
+import { coloursOf, mostRepainted } from "../../../drag/src/internal/drag/feel/space.ts"
+import { seenMove, unseen } from "../../../drag/src/internal/drag/seen.ts"
 import { along, continuous, KNOB, pressAt, sample, sceneAt, type Slider, slider, stops } from "./slider.ts"
 
 /** A value to six places. */
@@ -289,5 +290,55 @@ describe("Drag's measure of a change: a colour's lightness as one sees it", () =
     // #020101 is OKLab L 0.07245, a 0.00628, b 0.00214, 0.0728 from black; okhsl's toe reads L as 0.01825, so it is
     // 0.0194 from black, a whole change (black to white) being 1.
     expect(seenMove(stroked("#020101"), stroked("#000000"), 1, 100, true)).toBeCloseTo(1.94, 2)
+  })
+})
+
+/**
+ * A 10 × 10 box on a 300 × 100 scene, its whole fade 316.23 px, filled `fill` (none where not given) at `opacity`:
+ * `night` red in the light palette and blue in the dark, `ember` red in both.
+ */
+const boxed = (fill: string | undefined, opacity = 1): Scene.Scene => ({
+  ...Scene.empty(300, 100),
+  palette: { night: { light: "#ff0000", dark: "#0000ff" }, ember: { light: "#ff0000", dark: "#ff0000" } },
+  marks: [{
+    _tag: "Rect",
+    id: "box",
+    role: "node",
+    x: 10,
+    y: 10,
+    width: 10,
+    height: 10,
+    paint: { ...(fill === undefined ? {} : { fill }), opacity }
+  }]
+})
+
+/** A whole fade on `boxed`'s scene: its diagonal. */
+const WHOLE = Math.hypot(300, 100)
+
+describe("Drag's measure of a change and still's agree", () => {
+  // `still` lets a frame move a mark its fade's pace over the frame's time, the pointer's travel and half a px: shown
+  // at once with the pointer still, half a px. What the engine shows at once or lands nothing for (`unseen`) is what
+  // still's reading of a repaint (`mostRepainted`) puts under half a px, each counting a whole change as a whole fade.
+  it("reads a colour's change alike, what the engine counts unseen still accepts at once, and no more", () => {
+    const both = (from: Scene.Scene, to: Scene.Scene) =>
+      [
+        unseen(from, to, 1, WHOLE),
+        Number.round(mostRepainted(coloursOf(from), coloursOf(to), WHOLE).change, 1)
+      ] as const
+    expect([
+      // The first step out of black, #020101 (OKLab L 0.07245) to #000000: 0.0194 by okhsl's toe, 6.14 px.
+      both(boxed("#020101"), boxed("#000000")),
+      // L 0.6 to 0.601: the toe's 0.00115, 0.36 px.
+      both(boxed("oklab(0.6 0 0)"), boxed("oklab(0.601 0 0)")),
+      // Black to clear, its alpha 1 to 0: a whole change.
+      both(boxed("#000000"), boxed("rgba(0, 0, 0, 0)")),
+      // No fill to red: a paint one drawing lacks, a whole change.
+      both(boxed(undefined), boxed("#ff0000")),
+      // Red to red in the light palette, blue to red in the dark: OKLab 0.452 −0.032 −0.312 to 0.628 0.225 0.126, the
+      // toe's lightness 0.367 to 0.568, 0.546 apart, 172.66 px.
+      both(boxed("night"), boxed("ember")),
+      // Black to white, the box at half opacity: a whole change, by half the mark showing.
+      both(boxed("#000000", 0.5), boxed("#ffffff", 0.5))
+    ]).toEqual([[false, 6.1], [true, 0.4], [false, 316.2], [false, 316.2], [false, 172.7], [false, 158.1]])
   })
 })

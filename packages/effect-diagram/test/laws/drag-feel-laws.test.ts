@@ -7,6 +7,7 @@ import { describe, expect, it } from "@effect/vitest"
 import type * as Drag from "effect-diagram/Drag"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
@@ -153,6 +154,68 @@ describe("a band is measured only across a handover the matches show (G3's kanba
       expect(once).toMatchObject({ ok: true })
       expect(twice).toMatchObject({ ok: true })
       expect(twice?.checked).toBeLessThan(once?.checked ?? 0)
+    }))
+})
+
+describe("a drop takes the move it races first, and lands on what that move shows (drag-semantics §9)", () => {
+  // `a` torn off: its start its one stop, under a far vary (past 42 screen px from it the knob follows the pointer
+  // along the rail, as Parcel's flap opens free past its poses; back inside 16, the start again), its numbers any the
+  // rail holds. Its one anchor the press, `reach` races its drop with a move 80 px out in steps of 80 / 14 px: from
+  // 40 px, the start's still, to 45.71, past 42. That move makes the first match, the vary's, and the drop, taking it
+  // first, lands on the vary's numbers, which no list holds; no preview before the drop's shows a continuous state.
+  const torn: Drag.Target<Slider, Act> = {
+    ...target,
+    apply: (state, act) =>
+      act.knob !== "a"
+        ? target.apply(state, act)
+        : Number.between(act.value, { minimum: 0, maximum: 4 })
+        ? Option.some({ ...state, a: act.value })
+        : Option.none(),
+    specAt: (state, _scene, part) =>
+      new Spec(part === "knob:a" ? "a" : undefined, state, { gapIn: 16, gapOut: 42, vary: true }, [state.a])
+  }
+  it.effect("reach holds on the correct engine, having checked something", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver(correct))(torn, cases, { laws: ["reach"] })
+      expect(result?.message).toBeUndefined()
+      expect(result?.ok).toBe(true)
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+  // A broken engine: the correct one behind a session that hands it a move only once that move's preview is read, and
+  // drops with the move it holds thrown away, landing on what the drag showed before it.
+  const dropsRaced = (base: Driver): Driver => ({
+    ...base,
+    start: (target, options) =>
+      Effect.map(base.start(target, options), (session) => {
+        let pending: Drag.PointerSample | undefined
+        const handOn = Effect.suspend(() => {
+          const sample = pending
+          pending = undefined
+          return sample === undefined ? Effect.void : session.move(sample)
+        })
+        return {
+          ...session,
+          move: (sample) =>
+            Effect.sync(() => {
+              pending = sample
+            }),
+          latest: Effect.andThen(handOn, session.latest),
+          awaitSettled: Effect.andThen(handOn, session.awaitSettled),
+          drop: Effect.andThen(
+            Effect.sync(() => {
+              pending = undefined
+            }),
+            session.drop
+          )
+        }
+      })
+  })
+  it.effect("and rejects an engine whose drop throws the move it races away", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(dropsRaced(driver(correct)))(target, cases, { laws: ["reach"] })
+      expect(result?.message).toMatch(
+        /^reach fails on case \d, part knob:[a-e], zoom [\d.]+, seed 1: the drop did not take the move it raced$/
+      )
     }))
 })
 

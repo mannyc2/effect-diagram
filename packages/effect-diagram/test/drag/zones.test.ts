@@ -195,7 +195,7 @@ describe("the keys go where `Drag.targetOf` puts a zone's move, as a state's", (
    * (203.75, 262.5), 167.59 px off; but outer's middle is inside inner's frame, where inner takes the pointer, so no
    * arrow reached the move into outer.
    */
-  it.effect.fails("down from Hello, the keys go to where the move into outer draws it (view.ts; M2)", () =>
+  it.effect("down from Hello, the keys go to where the move into outer draws it (view.ts; M2)", () =>
     Effect.scoped(Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Sequence, nested)
       const target = Diagram.dragTarget(Sequence)

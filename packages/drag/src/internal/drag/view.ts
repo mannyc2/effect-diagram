@@ -440,8 +440,7 @@ export interface Keyboard {
 const leafCenter = <M, A>(l: Leaf<M, A>): Point | undefined => {
   const g = l.geom
   if (g._tag === "Point") return g.eff
-  const b = g.effBox
-  return b === undefined ? undefined : { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+  return g.reach
 }
 
 /** The vary the keyboard nudges: the one shown, or the spec's only state. */

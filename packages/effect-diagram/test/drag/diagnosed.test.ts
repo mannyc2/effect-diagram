@@ -165,9 +165,9 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
    * a flowchart's re-layout draws a line's end at one point for two nodes. Pressed on the knob at 50, the pointer walks
    * to 150 along the track, 10 px a sample, its renders landing as asked or held till it is there; then it goes
    * `depth` px down and back, 10 px a sample, and rests at 150 for 16 samples (2 `admitMs`), as law 6 rests. The
-   * settled `matchId`.
+   * session, its last sample's `seq`, and its settled preview.
    */
-  const settledOn = (held: boolean, stop250: Stop250, depth: number) =>
+  const arrive = (held: boolean, stop250: Stop250, depth: number) =>
     Effect.gen(function*() {
       const gate = yield* Deferred.make<void>()
       if (!held) yield* Deferred.succeed(gate, undefined)
@@ -196,7 +196,19 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
       for (const y of tour) yield* moveTo(s, 150, y, ++seq)
       let end = yield* moveTo(s, 150, 50, ++seq)
       for (let i = 0; i < 16; i++) end = yield* moveTo(s, 150, 50, ++seq)
-      return end.matchId
+      return { s, seq, end }
+    })
+
+  /** The settled `matchId` of `arrive`. */
+  const settledOn = (held: boolean, stop250: Stop250, depth: number) =>
+    Effect.map(arrive(held, stop250, depth), ({ end }) => end.matchId)
+
+  /** The settled `matchId` of `arrive`, and the one after a move 3 px down from 150, past the 2 px of tremor. */
+  const settledThenMoved = (held: boolean, stop250: Stop250, depth: number) =>
+    Effect.gen(function*() {
+      const { end, s, seq } = yield* arrive(held, stop250, depth)
+      const moved = yield* moveTo(s, 150, 53, seq + 1)
+      return [end.matchId, moved.matchId]
     })
 
   /**
@@ -232,17 +244,24 @@ describe("SNAP_TIMING: closest holds its pick through whenFar's far, where the s
 
   /**
    * The same two stops drawn at 150, and a tour of 30 px, never past gapOut: the stops are 30 px off at its end, and the
-   * start 104.40. As asked, 250 and 150 tie from the first sample and the first, 250, is shown, held through the tour.
-   * Held, 150 is shown before 250's render lands, and once it lands they tie at every point: two states the pointer
-   * cannot tell apart, at one gap and of one size, which no hold need keep apart. Law 6 asks both arrivals to settle
-   * alike, and a tie goes to the first: value=250 both. The one shown held the tie (match.ts `pick`): value=150.
+   * start 104.40. As asked, 250 and 150 tie from the first sample and the first, 250, is shown, held through the tour
+   * and after it.
+   *
+   * Held, 150 is shown before 250's render lands. Once it lands, 250's target glides from its guess, 100 px off, at the
+   * pointer's pace: 10 px a sample of the tour, 60 px in all, so it is at 190 as the pointer comes to rest. At rest it
+   * glides by time, 64 × 16 / 120 = 8.53 px a 16 ms sample, and reaches 150 on the fifth: 250 and 150 tie only at
+   * rest, where the match holds whatever lands (law 2), so the drag settles on 150. Two states the pointer cannot tell
+   * apart, at one gap and of one size, have no boundary between them for a hold to keep, and a tie goes to the first:
+   * the pointer's next move, 3 px on, past the 2 px of tremor, shows 250, as the arrival as asked does (law 6).
+   *
+   * The one shown held the tie (match.ts `pick`): value=150 after the move too.
    */
-  it.effect("two stops drawn at one point settle on the first listed however their renders land, with no tour past gapOut", () =>
+  it.effect("two stops drawn at one point are the first listed's from the pointer's next move, however their renders land, with no tour past gapOut", () =>
     Effect.gen(function*() {
       const drawnAt150 = { guess: 250, drawn: 150 }
-      expect([yield* settledOn(false, drawnAt150, 30), yield* settledOn(true, drawnAt150, 30)]).toEqual([
-        "value=250",
-        "value=250"
-      ])
+      expect({
+        asAsked: yield* settledThenMoved(false, drawnAt150, 30),
+        held: yield* settledThenMoved(true, drawnAt150, 30)
+      }).toEqual({ asAsked: ["value=250", "value=250"], held: ["value=150", "value=250"] })
     }))
 })

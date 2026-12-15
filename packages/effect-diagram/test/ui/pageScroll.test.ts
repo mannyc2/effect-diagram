@@ -128,7 +128,7 @@ describe("BoardView: a wheel or a swipe the board does not take scrolls the page
   it.effect("a board mid-drag: nothing between its drawing and the page scrolls up or down", () =>
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Kanban)(kanban, { width: 640 })
-      // Write the docs, Todo's first card (192 x 36 at (32, 76)), pressed at its middle and carried 40 px right.
+      // Write the docs, Todo's first card (192 x 56 at (32, 76)), pressed on it and carried 40 px right.
       yield* t.answer(TrackGestures.name, Gesture.Down({ x: 128, y: 94, pointer: 1 }))
       for (let i = 1; i <= 4; i++) {
         yield* t.answer(TrackGestures.name, Gesture.Move({ x: 128 + 10 * i, y: 94, pointer: 1 }))

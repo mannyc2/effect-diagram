@@ -27,7 +27,7 @@ const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
 
 const kanban = Kanban.guide.example as KanbanModel
 
-/** Write the docs, Todo's first card (192 x 36 at (32, 76)): its middle. */
+/** Write the docs, Todo's first card (192 x 56 at (32, 76)): a point on it, its middle across, 18 px down. */
 const docs = { x: 128, y: 94 }
 
 describe("the board under the events Chrome fires", () => {
@@ -54,7 +54,7 @@ describe("the board under the events Chrome fires", () => {
         }))
         yield* Effect.scoped(Effect.gen(function*() {
           const t = yield* TestBoard.mount(recorded, BoardView.make(recorded.board))
-          // Pressed at its middle and carried 40 px right: past the board's 3 px slop, so it drags.
+          // Pressed on it and carried 40 px right: past the board's 3 px slop, so it drags.
           yield* t.answer(TrackGestures.name, Gesture.Down({ ...docs, pointer: 1 }))
           for (let i = 1; i <= 4; i++) {
             yield* t.answer(TrackGestures.name, Gesture.Move({ x: docs.x + 10 * i, y: docs.y, pointer: 1 }))

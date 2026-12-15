@@ -52,7 +52,7 @@ const kanban = Kanban.guide.example as KanbanModel
 /** The board's zoom now, as its state holds it. */
 const zoomOf = <M>(t: TestBoard.TestBoard<M>) => Effect.map(SubscriptionRef.get(t.board.state), (s) => s.camera.zoom)
 
-/** Write the docs, Todo's first card (192 x 36 at (32, 76)): its middle. */
+/** Write the docs, Todo's first card (192 x 56 at (32, 76)): a point on it, its middle across, 18 px down. */
 const docs = { x: 128, y: 94 }
 
 /** A board's view whose adapter records each input the view gives the board: its tag, and its pointer's id. */

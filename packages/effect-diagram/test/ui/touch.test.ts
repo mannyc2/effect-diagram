@@ -11,10 +11,10 @@
  * a pinch's first finger selected In progress till the second landed.
  *
  * Worked by hand on the kanban guide's board, 640 px wide, through `TestBoard`'s hands, which fire a touch's events as
- * Chrome fires them, its press at what the view drew under the finger. Write the docs, Todo's first card (192 x 36 at
- * (32, 76)), moves, so the view draws it with `touch-action:none`: its middle is d = (128, 94). The drawing's empty
- * corner, (6, 190), is drawn with nothing, so the page may take a touch there. The board's selection is read at every
- * state it publishes (`board.state`), not only between the hands' steps.
+ * Chrome fires them, its press at what the view drew under the finger. Write the docs, Todo's first card (192 x 56 at
+ * (32, 76)), moves, so the view draws it with `touch-action:none`: d = (128, 94) is on it. The drawing (468 x 172) is
+ * drawn with nothing at its corner (6, 166), left of the lanes, so the page may take a touch there. The board's
+ * selection is read at every state it publishes (`board.state`), not only between the hands' steps.
  *
  * - A touch the page takes, with Write the docs selected by the mouse first: it lands on the empty corner and moves
  *   20 px up, and the page's scroll takes it there, Chrome cancelling the pointer; the finger then lifts, which Chrome
@@ -58,10 +58,10 @@ const run = <A, E>(f: Effect.Effect<A, E, Needs>) =>
 
 const kanban = Kanban.guide.example as KanbanModel
 
-/** Write the docs, Todo's first card (192 x 36 at (32, 76)): its middle. */
+/** Write the docs, Todo's first card (192 x 56 at (32, 76)): a point on it, its middle across, 18 px down. */
 const d = { x: 128, y: 94 }
-/** The drawing's empty corner, where nothing is drawn. */
-const corner = { x: 6, y: 190 }
+/** The drawing's empty corner, left of the lanes, where nothing is drawn. */
+const corner = { x: 6, y: 166 }
 
 /** The kanban board 640 px wide in its view, for `TestBoard`'s hands, and the inputs the view gives it. */
 const mounted = Effect.gen(function*() {

@@ -223,8 +223,8 @@ export interface Display {
   readonly to: Scene.Scene
   fade: number
   /**
-   * How many whole fades the landing takes: 1, or the most any mark moves as one sees it (`seenMove`) over the press's
-   * scene's diagonal, where a landing moves one farther than that (spec 04 law 2's "at least").
+   * How many whole fades the landing takes: 1, or the fastest a fade moves what one sees (`fadePace`) over the press's
+   * scene's diagonal a fade, where a landing moves one faster than that (spec 04 law 2's "at least").
    */
   readonly span: number
 }

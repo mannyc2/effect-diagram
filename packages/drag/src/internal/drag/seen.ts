@@ -3,7 +3,8 @@
  * half a screen px, no text says other words, and no paint moves half a screen px as a fade counts it (a whole change,
  * black to white, the press's scene's diagonal), as spec 04's law 2 (`still`) counts each. A render landing that
  * changes nothing seen shows at once (`landsUnseen`), and a continuous drag drawn back where nothing seen differs from
- * its start lands nothing (`choiceOf`). Plain.
+ * its start lands nothing (`choiceOf`). How far one sees a step from one drawing to another move a mark (`seenMove`),
+ * and how fast a fade from one to the other moves one at its fastest (`fadePace`), pace a landing's fade. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -18,20 +19,26 @@ type Mark = Scene.Mark
 /** Half a screen px: a move under it is not seen. */
 const UNSEEN_PX = 0.5
 
+/** okhsl's toe (Ottosson's `k1`, `k2` and `k3`). */
+const K1 = 0.206
+const K2 = 0.03
+const K3 = (1 + K1) / (1 + K2)
+
 /**
  * OKLab's lightness as one sees it, okhsl's toe of it (Ottosson's `Lr`, black 0 and white 1 kept), as the feel laws
  * read it too (feel/space.ts): OKLab's L rises steeply out of black, where it reads #020101 against #000000, a step no
  * one sees, as 0.07 of black to white; the toe reads it as 0.02, and about 1.15 times L's steps in the middle.
  */
 const lightness = (L: number): number => {
-  const [k1, k2] = [0.206, 0.03]
-  const k3 = (1 + k1) / (1 + k2)
-  const x = k3 * L - k1
-  return (x + Math.sqrt(x * x + 4 * k2 * k3 * L)) / 2
+  const x = K3 * L - K1
+  return (x + Math.sqrt(x * x + 4 * K2 * K3 * L)) / 2
 }
 
-/** A colour as one sees it: OKLab, its lightness `lightness`'s, with its alpha. */
-const seenAs = (c: Color.Oklab): Color.Oklab => [lightness(c[0]), c[1], c[2], c[3]]
+/** How fast `lightness` moves as OKLab's L does: the toe's slope, rising from 0.17 at black to 1.165 at white. */
+const toeSlope = (L: number): number => {
+  const x = K3 * L - K1
+  return (K3 + (x * K3 + 2 * K2 * K3) / Math.sqrt(x * x + 4 * K2 * K3 * L)) / 2
+}
 
 /**
  * Two drawings compared: the zoom (screen px a scene px), and a whole fade's worth, the press's scene's diagonal in
@@ -147,14 +154,12 @@ const shapeMove = (a: Mark, b: Mark): number => {
   return Math.max(corner, cornersMove(a, b))
 }
 
-/** A paint value's colour in each palette, light then dark, as one sees it (`seenAs`); none where it names none. */
+/** A paint value's colour in each palette, light then dark, in OKLab; none where it names none. */
 const swatchOf = (scene: Scene.Scene, v: string): readonly [Color.Oklab, Color.Oklab] | undefined => {
   if (scene.defs?.fills !== undefined && Record.has(scene.defs.fills, v)) return undefined
   const swatch = Option.getOrUndefined(Record.get(scene.palette, v))
   const [light, dark] = swatch === undefined ? [v, v] : [swatch.light, swatch.dark ?? swatch.light]
-  return Option.getOrUndefined(
-    Option.all([Option.map(Color.toOklab(light), seenAs), Option.map(Color.toOklab(dark), seenAs)])
-  )
+  return Option.getOrUndefined(Option.all([Color.toOklab(light), Color.toOklab(dark)]))
 }
 
 /** Whether a paint value draws the same in both scenes: a gradient's own, a token's swatch; a colour is itself. */
@@ -164,39 +169,61 @@ const sameMeaning = (pair: Pair, v: string): boolean => {
   return Equal.equals(Record.get(pair.a.palette, v), Record.get(pair.b.palette, v))
 }
 
-/** A paint's colour in each palette as one sees it (`seenAs`), premultiplied by its alpha as `between` mixes it. */
-type Shown = ReadonlyArray<readonly [L: number, a: number, b: number, alpha: number]>
+/** How far one sees a colour move to another (each OKLab, its alpha last), a whole change (black to white) 1. */
+type Apart = (t: Color.Oklab, u: Color.Oklab) => number
 
-/** A paint value's colours as drawn (`Shown`); none where it names no colour. */
-const shownOf = (scene: Scene.Scene, v: string): Shown | undefined => {
-  const swatch = swatchOf(scene, v)
-  return swatch === undefined
-    ? undefined
-    : Array.map(swatch, (c) => [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]] as const)
+/**
+ * A step from one colour to the other as one sees it: OKLab with `lightness`, premultiplied by its alpha as `between`
+ * mixes colours, or that alpha, whichever moved more.
+ */
+const stepped: Apart = (t, u) =>
+  Math.max(
+    Math.hypot(lightness(t[0]) * t[3] - lightness(u[0]) * u[3], t[1] * t[3] - u[1] * u[3], t[2] * t[3] - u[2] * u[3]),
+    Math.abs(t[3] - u[3])
+  )
+
+/**
+ * A fade from one colour to the other at its fastest as one sees it (each as `stepped` reads it), a whole fade 1: the
+ * fade mixes them evenly, premultiplied by their alphas (`between`), so their chroma and alpha move evenly and their
+ * lightness as the toe gives (`toeSlope`), with what the alpha's change adds. L goes one way, from one end's to the
+ * other's (an end with no alpha at the other's), and the rate one sees only grows as the fade goes on (by the toe's
+ * bend, the alpha and the square of how fast L moves), so it is at its most at an end. Black to white, 1.165: the
+ * toe's slope at white, where a step reads 1.
+ */
+const paced: Apart = (t, u) => {
+  const [dL, dAlpha] = [u[0] * u[3] - t[0] * t[3], u[3] - t[3]]
+  const rate = (L: number) => Math.abs(toeSlope(L) * dL + (lightness(L) - L * toeSlope(L)) * dAlpha)
+  const [from, to] = [t[3] > 0 ? t[0] : u[0], u[3] > 0 ? u[0] : t[0]]
+  return Math.max(
+    Math.hypot(Math.max(rate(from), rate(to)), u[1] * u[3] - t[1] * t[3], u[2] * u[3] - t[2] * t[3]),
+    Math.abs(dAlpha)
+  )
 }
 
 /**
- * How far a fill or a stroke moved as one sees it, a whole change (black to white, opaque to clear) 1: the most either
- * palette's colour (premultiplied by its alpha, as `between` mixes colours) or that alpha moved, by as much of the mark
- * as shows (the more of its two opacities, whose own change is counted apart, as `between` mixes it apart); a paint
- * one drawing has and the other lacks, a whole change of what shows; none where either names no colour (a gradient),
- * which `colourSeen` reads by what it draws.
+ * How far a fill or a stroke moved as one sees it (`apart`), a whole change (black to white, opaque to clear) 1: the
+ * most either palette's colour moved, by as much of the mark as shows (the more of its two opacities, whose own change
+ * is counted apart, as `between` mixes it apart); a paint one drawing has and the other lacks, a whole change of what
+ * shows; none where either names no colour (a gradient), which `colourSeen` reads by what it draws.
  */
-const paintMove = (pair: Pair, v: string | undefined, w: string | undefined, shows: readonly [number, number]) => {
+const paintMove = (
+  pair: Pair,
+  apart: Apart,
+  v: string | undefined,
+  w: string | undefined,
+  shows: readonly [number, number]
+): number => {
   const most = Math.max(shows[0], shows[1])
   if (v === undefined || w === undefined) return v === w ? 0 : most
-  const [p, q] = [shownOf(pair.a, v), shownOf(pair.b, w)]
+  const [p, q] = [swatchOf(pair.a, v), swatchOf(pair.b, w)]
   if (p === undefined || q === undefined) return 0
-  return most * Array.reduce(p, 0, (far, t, i) => {
-    const u = q[i] ?? t
-    return Math.max(far, Math.hypot(t[0] - u[0], t[1] - u[1], t[2] - u[2]), Math.abs(t[3] - u[3]))
-  })
+  return most * Math.max(apart(p[0], q[0]), apart(p[1], q[1]))
 }
 
 /**
- * Whether a fill or a stroke is seen to change: by half a screen px as `paintMove` counts it, a whole change the
- * press's scene's diagonal; one that names no colour (a gradient, a value no colour parses as) by any change of what
- * it draws.
+ * Whether a fill or a stroke is seen to change: by half a screen px as `paintMove` counts a step (`stepped`), a whole
+ * change the press's scene's diagonal; one that names no colour (a gradient, a value no colour parses as) by any change
+ * of what it draws.
  */
 const colourSeen = (
   pair: Pair,
@@ -207,7 +234,7 @@ const colourSeen = (
   if (v !== undefined && w !== undefined && (swatchOf(pair.a, v) === undefined || swatchOf(pair.b, w) === undefined)) {
     return v !== w || !sameMeaning(pair, v)
   }
-  return paintMove(pair, v, w, shows) * pair.diag >= UNSEEN_PX
+  return paintMove(pair, stepped, v, w, shows) * pair.diag >= UNSEEN_PX
 }
 
 const NO_PAINT: Scene.Paint = {}
@@ -242,41 +269,54 @@ const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
 }
 
 /**
- * How far one sees a mark move, in screen px: its box as drawn, its opacity, and where `paint` says so its fill's and
- * its stroke's colours.
+ * How far one sees a mark move, in screen px: its box as drawn, its opacity, and where it reads them (`apart`) its
+ * fill's and its stroke's colours.
  */
-const markMove = (pair: Pair, old: Mark, mark: Mark, paint: boolean): number => {
+const markMove = (pair: Pair, old: Mark, mark: Mark, apart: Apart | undefined): number => {
   const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
   const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
   const shows = [was.opacity, now.opacity] as const
-  const tint = paint
-    ? Math.max(paintMove(pair, p.fill, q.fill, shows), paintMove(pair, p.stroke, q.stroke, shows))
-    : 0
+  const tint = apart === undefined
+    ? 0
+    : Math.max(paintMove(pair, apart, p.fill, q.fill, shows), paintMove(pair, apart, p.stroke, q.stroke, shows))
   return Math.max(
     boxMove(was.box, now.box) * pair.zoom,
     Math.max(Math.abs(was.opacity - now.opacity), tint) * pair.diag
   )
 }
 
+/** The most one sees any mark move from `a` to `b` (`markMove`), a mark one lacks as faded out. */
+const mostMoved = (pair: Pair, apart: Apart | undefined): number => {
+  const was = new Map(Array.map(pair.a.marks, (mark) => [mark.id, mark] as const))
+  let most = 0
+  for (const mark of pair.b.marks) {
+    const old = was.get(mark.id)
+    was.delete(mark.id)
+    most = Math.max(
+      most,
+      old === undefined ? Scene.effectiveOpacity(pair.b, mark) * pair.diag : markMove(pair, old, mark, apart)
+    )
+  }
+  for (const old of was.values()) most = Math.max(most, Scene.effectiveOpacity(pair.a, old) * pair.diag)
+  return most
+}
+
 /**
  * How far one sees `b` move from `a`, in screen px at `zoom`, as spec 04's law 2 counts a mark's move: the most any
  * mark's box (as drawn, through every map) moves, or its opacity changes, or where `paint` says so its fill's or its
- * stroke's colour (`paintMove`: OKLab with `lightness`, premultiplied by how much of it shows, either palette), a
- * whole fade or a whole change (black to white) counted as `diag` px; a mark one lacks as faded out. What a landing's
- * fade spreads.
+ * stroke's colour (`paintMove` of a step, `stepped`: OKLab with `lightness`, premultiplied by how much of it shows,
+ * either palette), a whole fade or a whole change (black to white) counted as `diag` px; a mark one lacks as faded out.
  */
-export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, paint: boolean): number => {
-  const pair: Pair = { a, b, zoom, diag }
-  const was = new Map(Array.map(a.marks, (mark) => [mark.id, mark] as const))
-  let most = 0
-  for (const mark of b.marks) {
-    const old = was.get(mark.id)
-    was.delete(mark.id)
-    most = Math.max(most, old === undefined ? Scene.effectiveOpacity(b, mark) * diag : markMove(pair, old, mark, paint))
-  }
-  for (const old of was.values()) most = Math.max(most, Scene.effectiveOpacity(a, old) * diag)
-  return most
-}
+export const seenMove = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number, paint: boolean): number =>
+  mostMoved({ a, b, zoom, diag }, paint ? stepped : undefined)
+
+/**
+ * How fast a fade from `a` to `b` moves what one sees at its fastest, in screen px a whole fade at `zoom`: `seenMove`
+ * with paint, each colour as the fade moves it at its fastest (`paced`), so a lightness near white, where the toe is
+ * steepest, moves up to 1.165 times what a step from one to the other counts. What a landing's fade spreads.
+ */
+export const fadePace = (a: Scene.Scene, b: Scene.Scene, zoom: number, diag: number): number =>
+  mostMoved({ a, b, zoom, diag }, paced)
 
 /**
  * Whether nothing one sees changes from `a` to `b` at `zoom` (screen px a scene px): no mark's box (as drawn, through

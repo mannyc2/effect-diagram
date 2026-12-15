@@ -27,7 +27,7 @@ import {
   type VaryMemory
 } from "./memory.ts"
 import { fitsConstraint, nudged } from "./nodes.ts"
-import { seenMove, unseen } from "./seen.ts"
+import { fadePace, seenMove, unseen } from "./seen.ts"
 import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
@@ -353,24 +353,24 @@ export interface Landing {
  * travel explains: the match's own leverage (`leverageOf`) twice over that travel, and half a px, as `glides` bounds a
  * continuous preview. Such a landing over a fade under way is measured from the render before it and becomes that
  * fade's end, the fade going on. Else a fade from the scene on screen, over `admitMs` (or `admitPx` of travel), or
- * over as many as the most it moves a mark is the press's scene's diagonals (`span`), so none moves faster than a
- * whole fade over `admitMs` (spec 04 law 2). One sees a move as `seenMove` counts it, paint too, a whole fade or
- * change the diagonal.
+ * over as many as the fastest it moves what one sees is the press's scene's diagonals a fade (`span`), so nothing
+ * moves faster than a whole fade over `admitMs` (spec 04 law 2). One sees a step as `seenMove` counts it, paint too,
+ * and a fade as `fadePace` does, a lightness near white faster than its ends apart; a whole fade or change the
+ * diagonal.
  */
 export const landingFade = <M, A>(m: Memory<M, A>, onScreen: OnScreen, l: Landing): Display | undefined => {
   if (landsUnseen(m, onScreen)) return undefined
   const zoom = 1 / m.feel.scale
-  const step = l.fading === undefined || l.before === undefined
-    ? seenMove(following(m, onScreen), framedOf(m).scene, zoom, l.diag, true)
-    : seenMove(l.before, l.after, zoom, l.diag, true)
-  const explained = 2 * leverageOf(m, l.diag) * l.travel + 0.5
-  if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m) && step <= explained) {
-    return l.fading === undefined ? undefined : { ...l.fading, to: l.after }
+  const [shown, framed] = [following(m, onScreen), framedOf(m).scene]
+  if (!l.still && continuous(m) && onScreen.matchId === matchIdOf(m)) {
+    const step = l.fading === undefined || l.before === undefined
+      ? seenMove(shown, framed, zoom, l.diag, true)
+      : seenMove(l.before, l.after, zoom, l.diag, true)
+    if (step <= 2 * leverageOf(m, l.diag) * l.travel + 0.5) {
+      return l.fading === undefined ? undefined : { ...l.fading, to: l.after }
+    }
   }
-  const moved = l.fading === undefined || l.before === undefined
-    ? step
-    : seenMove(following(m, onScreen), framedOf(m).scene, zoom, l.diag, true)
-  return { from: onScreen, to: l.after, fade: 0, span: Math.max(1, moved / l.diag) }
+  return { from: onScreen, to: l.after, fade: 0, span: Math.max(1, fadePace(shown, framed, zoom, l.diag) / l.diag) }
 }
 
 /** What a session stamps a frame with: the sample it answers, the epoch, the velocity, and whether it settled. */

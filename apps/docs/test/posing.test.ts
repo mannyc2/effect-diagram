@@ -284,6 +284,7 @@ interface Known {
 // 9.19 px off the pointer. m2-drag's sixth round keeps the held part where the edit found it while the pointer rests:
 // `rebase` holds on the body. It reads a fill of `none` as clear, as `between` mixes it (spec 04 law 2), and so sees
 // the mouth's fill turn whole as the mouth closes into a shape: `MOUTH_FILLS`, small, blend and flick on the face.
+// Merged here, `follow` on the face meets it too, at zoom 0.5, before `SEEN_BY_BOX` at zoom 2.
 // The lead restated jitter's bound (spec 04 §4.1 item 11, M2): 4 px, twice the tremor's reach, times the larger of 1
 // and what the listed renders move the mark a px of the pointer, read as glides reads it at the still point. The join
 // moves the mouth 2.26 px a px there, so jitter runs on the face as on any part, and follow's part of `MOUTH_OUTRUNS`
@@ -294,8 +295,10 @@ const MOUTH_FILLS = "the mouth, a line filled `none` (Shapes.ts paint: an open p
   "the engine fades the landing in (view.ts landingFade, which counts paint with boxes), so as the pointer crosses " +
   "and recrosses the opening the face trails it and catches up: at zoom 2 the mouth jumps 5.00 px as the pointer " +
   "moves 2.00 px (small, case 1) and 3.51 px for 1.49 (blend, case 0), and at zoom 0.5 a 96 px frame draws the grip " +
-  "9.28 px off where a 22.33 px one does (flick, case 3). Read by its boxes and opacities alone, such a landing " +
-  "shows at once and all three hold, the fill turning whole as the pointer moves (the engine's or the drawing's, M2)"
+  "9.28 px off where a 22.33 px one does (flick, case 3), and the grab trails 4.82 px from the pointer where a " +
+  "listed state's is 4.07 px off (follow, case 0). Read by its boxes and opacities alone, such a landing shows at " +
+  "once and small, blend and flick hold, the fill turning whole as the pointer moves, and follow meets what lies " +
+  "behind it (the engine's or the drawing's, M2)"
 const SEEN_BY_BOX = "the engine reads how far a landing moves a mark off its box alone: from the oops face at zoom " +
   "2, a join's render moves the mouth's box 6.70 px as the pointer goes 2.96 px, past the 6.43 px that twice its " +
   "members' most and half a px explain, the most read off their boxes, 1.00 px a px (from the oops face to the happy " +
@@ -306,7 +309,7 @@ const SEEN_BY_BOX = "the engine reads how far a landing moves a mark off its box
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "small", on: "face", bug: MOUTH_FILLS },
-  { law: "follow", on: "face", bug: SEEN_BY_BOX },
+  { law: "follow", on: "face", bug: `${MOUTH_FILLS}; behind it, ${SEEN_BY_BOX}` },
   { law: "blend", on: "face", bug: MOUTH_FILLS },
   { law: "flick", on: "face", bug: MOUTH_FILLS }
 ]

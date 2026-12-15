@@ -435,7 +435,7 @@ export const pressed = <M, E>(
   return Array.some(reached, (choice) => choice.patch.length > 0) ? { spec, reached: reached.length } : undefined
 }
 
-/** Whether a part moves, pressed at its centre; kept for the scene, so a walk tests each part once while it is drawn. */
+/** Whether a part moves, pressed at its centre; kept for the scene, so a walk tests each part once while drawn. */
 export const movable = <M, E>(live: Live<M, E>, s: State<M>, part: string): boolean => {
   const known = live.moves?.scene === s.scene ? live.moves.known : new Map<string, boolean>()
   live.moves = { scene: s.scene, known }

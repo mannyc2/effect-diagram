@@ -1,8 +1,8 @@
 /**
  * What a board and a stage say aloud (`A11y.Announcer`, spec 04 §3.3): a part's name, and the words for a part
  * selected, pinned or let go, picked up (a line by an end, D7), the place its drag shows (its move's own label), its
- * drop landed or put back, and a zoom. The board's view made these from the state it read till M2 (`ui/board/words.ts`),
- * so a page with no view heard none of them.
+ * drop landed or put back, and a zoom. The board's view made these from the state it read till M2
+ * (`ui/board/words.ts`), so a page with no view heard none of them.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -38,18 +38,24 @@ export const labelOf = (scene: Scene.Scene, part: string): string => {
 /** Words that open with a line's name, as a sentence opens. */
 const cap = (words: string) => String.replace(words, /^the line /, "The line ")
 
-/** A part the keys or a press reached: pinned where presses pin, else selected, and how Space takes it where it moves. */
+/**
+ * A part the keys or a press reached: pinned where presses pin, else selected, and how Space takes it where it moves.
+ */
 export const selected = (label: string, pin: boolean, moves: boolean): string =>
   cap(`${label}${pin ? ", pinned." : moves ? ` selected. ${PICKED}` : " selected."}`)
 
 /** A pinned part let go. */
 export const unpinned = (label: string): string => cap(`${label}, unpinned.`)
 
-/** A part held: by its body, how the keys carry it; by a line's end, which end and where the keys carry it. */
+/**
+ * A part held: by its body, how the keys carry it; by a line's end, which end, where the keys carry it, and how
+ * Shift+Space takes the other end in its place (D7).
+ */
 export const holding = (label: string, end?: "from" | "to"): string => {
   if (end === undefined) return `Holding ${label}. ${HELD}`
-  const [name, verb] = ENDS[end]
-  return `Holding ${label} by its ${name}. Arrow keys choose where it ${verb}, Space drops, Escape cancels.`
+  const [[name, verb], [other]] = [ENDS[end], ENDS[end === "from" ? "to" : "from"]]
+  return `Holding ${label} by its ${name}. Arrow keys choose where it ${verb}, Shift+Space takes its ${other}, ` +
+    "Space drops, Escape cancels."
 }
 
 /** A drag's end: dropped where it landed, put back where it landed nothing. */

@@ -264,11 +264,11 @@ const after = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>): Effect.Effect<v
 
 /**
  * Ends the drag in hand: a drop lands its action through `apply` and draws it; a cancel, or a refusal, puts back, and
- * it is said so: dropped where it landed, else put back. Ended however it ends, the page's code failing too (`apply`,
- * the drawing): what it lands is shown, else the state's drawing as it was, and the stage is idle, the defect told to
- * the caller.
+ * it is said so: dropped where it landed, else put back (a switch of ends is a cancel the next press speaks for).
+ * Ended however it ends, the page's code failing too (`apply`, the drawing): what it lands is shown, else the state's
+ * drawing as it was, and the stage is idle, the defect told to the caller.
  */
-const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "cancel") =>
+const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "cancel" | "switch") =>
   Effect.ensuring(
     Effect.gen(function*() {
       a.held = undefined
@@ -276,7 +276,7 @@ const end = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, how: "drop" | "can
       yield* Scope.close(h.scope, Exit.void)
       const next = Option.flatMap(choice, (action) => a.target.apply(a.state, action))
       const landed = Option.isSome(next) && (yield* draw(a, next.value))
-      yield* say(a, ended(h.label, landed), "drag")
+      if (how !== "switch") yield* say(a, ended(h.label, landed), "drag")
     }),
     after(a, h)
   )
@@ -331,21 +331,28 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
     yield* say(a, selected(labelOf(a.drawn, next), false, true), "selection")
   })
 
+/** The keys' press on `part`: at a line's `end` they take it by (as a press in its zone does), else its middle. */
+const keyPress = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, end: "from" | "to" | undefined) =>
+  Effect.gen(function*() {
+    const scene = yield* SubscriptionRef.get(a.shown.scene)
+    const at = end === undefined ? middle(scene, part) : Drag.grabPoint(scene, part, { _tag: "End", end })
+    if (at === undefined) return
+    yield* press(a, part, Drag.sample(toView(a.view, at), 0, yield* Clock.currentTimeMillis), { end })
+  })
+
 /**
  * Space or Enter with nothing in hand: the hovered part picked up at its middle on screen, held by the keys; with
  * Shift, a line at its end `from`, as a press within that end's zone takes it (D7).
  */
 const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>, shift: boolean) =>
-  Effect.gen(function*() {
-    const now = yield* SubscriptionRef.get(a.shown.interaction)
-    if (now._tag !== "Hover") return
-    const scene = yield* SubscriptionRef.get(a.shown.scene)
-    const end = shift && a.target.hasEnds?.(now.part, a.state) === true ? "from" : undefined
-    const at = end === undefined ? middle(scene, now.part) : Drag.grabPoint(scene, now.part, { _tag: "End", end })
-    if (at === undefined) return
-    const t = yield* Clock.currentTimeMillis
-    yield* press(a, now.part, Drag.sample(toView(a.view, at), 0, t), { end })
-  })
+  Effect.flatMap(SubscriptionRef.get(a.shown.interaction), (now) =>
+    now._tag !== "Hover"
+      ? Effect.void
+      : keyPress(a, now.part, shift && a.target.hasEnds?.(now.part, a.state) === true ? "from" : undefined))
+
+/** Shift with Space or Enter, a line held by an end the keys took: let go unsaid, and taken by its other end (D7). */
+const switched = <S, A, R, E>(a: Actor<S, A, R, E>, h: Held<S, A>, by: "from" | "to") =>
+  Effect.andThen(end(a, h, "switch"), keyPress(a, h.part, by === "from" ? "to" : "from"))
 
 /** An arrow with a drag in hand: the drag's nearest target that way (`Session.towards`), one frame after its last. */
 const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effect.Effect<void> =>
@@ -375,7 +382,8 @@ const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonl
   if (isZoomKey(input.key)) return zoom(a, { _tag: "Key", key: input.key })
   if (input.key === "Escape") return h === undefined ? interact(a.shown, IDLE) : end(a, h, "cancel")
   if (input.key === "Space" || input.key === "Enter") {
-    return h === undefined ? pickUp(a, input.shift === true) : end(a, h, "drop")
+    if (h === undefined) return pickUp(a, input.shift === true)
+    return input.shift === true && h.end !== undefined ? switched(a, h, h.end) : end(a, h, "drop")
   }
   const direction = DIRS[input.key]
   // With a drag in hand the arrows move it; Tab, Home and End do nothing.

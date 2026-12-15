@@ -139,7 +139,7 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
     keyOf: (choice) => choice.key,
     labelOf: (choice) => choice.label,
     chain,
-    hasEnds: (part) => Option.exists(Part.fromKey(part), (ref) => Catalog.hasEnds(self.catalog, ref)),
+    hasEnds: (part, state) => Option.exists(Part.fromKey(part), (ref) => Catalog.endsIn(self.catalog, ref, state)),
     heldAfter: (part, choice, _grab, state) => Catalog.heldAfter(self.catalog, part, choice, state),
     move: moveOf(self, draw)
   }

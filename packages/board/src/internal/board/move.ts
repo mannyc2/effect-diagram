@@ -86,8 +86,9 @@ const playMove = <M, E>(
 
 /**
  * A character's drag preview: a switch to another of the spec's states plays its move from the state on screen to the
- * one shown; a state that moves with the pointer shows at once, any change that plays cut short; any other preview
- * shows once no change plays. `latest()` is the newest preview's scene, which a switch ends on.
+ * one shown; a state that moves with the pointer shows at once, any change that plays cut short; the first, with a
+ * change still playing as the drag begins, plays on from the scene on screen (`plain`); any other preview shows once
+ * no change plays. `latest()` is the newest preview's scene, which a switch ends on.
  */
 export const follow = <M, E>(
   live: Live<M, E>,
@@ -102,6 +103,7 @@ export const follow = <M, E>(
     if (preview.continuous) return yield* cut(live, preview.scene)
     if (initial || (!prev.continuous && prev.matchId === preview.matchId)) {
       if (live.play === undefined) yield* emit(live, preview.scene)
+      else if (initial) yield* plain
       return
     }
     const to = mover.shownIn(preview)

@@ -3,8 +3,11 @@
  * Casteljau) in proportion to its length, so every corner of both shapes stays a corner; a closed contour is closed
  * explicitly, turned to the same winding as the one it meets (reversed when its signed area has the other sign, both
  * ways tried when one has none) and then cycled to the start that fits best; an open one is tried both ways round.
- * Outlines of different numbers of contours pair in order, a missing contour (a hole one shape lacks) a point at the
- * centroid of the one it meets, so it grows from nothing. Plain.
+ * A line (an open contour whose ends are apart) met by a closed one is retraced, out to its end and back, a loop that
+ * encloses nothing, its ends on the closed one's two corners nearest them and each way cut alike, so the line keeps
+ * its extent and the outline grows from it; both then close, so a fade begun over that fade meets loops. Outlines of
+ * different numbers of contours pair in order, a missing contour (a hole one shape lacks) a point at the centroid of
+ * the one it meets, so it grows from nothing. Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -183,9 +186,11 @@ const fitClosed = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): Readonly
 
 /**
  * Whether closed contours of as many points already fit as written: `cb` winds as `ca` does and fits it best from
- * its own start, so blending them point by point turns nothing inside out. Open contours always do.
+ * its own start, so blending them point by point turns nothing inside out. Open contours always do, but a line met by
+ * a closed contour, which is retraced to fit it.
  */
 export const fitsAsWritten = (ca: Scene.Contour, cb: Scene.Contour): boolean => {
+  if (linesMeetLoops([ca, cb])) return false
   if (!ca.closed || !cb.closed) return true
   const [pa, pb] = [closedExplicitly(ca.points), closedExplicitly(cb.points)]
   if (pa.length !== pb.length) return true
@@ -206,12 +211,162 @@ const openDistance = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): numbe
 const fitOpen = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): ReadonlyArray<number> =>
   openDistance(a, reversed(b)) < openDistance(a, b) ? reversed(b) : b
 
+/** A point. */
+type Point = readonly [x: number, y: number]
+
+/** The on-curve point `s` of a chain (its start, then each segment's end), about `c`. */
+const about = (
+  p: ReadonlyArray<number>,
+  s: number,
+  [cx, cy]: Point
+): Point => [pt(p, 6 * s) - cx, pt(p, 6 * s + 1) - cy]
+
+/** The squared distance of two points. */
+const apart = ([ax, ay]: Point, [bx, by]: Point): number => (ax - bx) ** 2 + (ay - by) ** 2
+
+/** Whether a chain ends where it starts. */
+const comesBack = (p: ReadonlyArray<number>): boolean =>
+  p.length >= 2 && pt(p, 0) === pt(p, p.length - 2) && pt(p, 1) === pt(p, p.length - 1)
+
+/** A line: an open contour whose ends are apart. A closed contour, or an open one that comes back, is a loop. */
+const isLine = (c: Scene.Contour): boolean => !c.closed && !comesBack(c.points)
+
+/** Whether a line meets a closed contour among `cs`: then each line is retraced (`retraced`), not run open. */
+const linesMeetLoops = (cs: ReadonlyArray<Scene.Contour>): boolean =>
+  Array.some(cs, (c) => c.closed) && Array.some(cs, isLine)
+
+/** A loop as a chain: closed explicitly, of two segments at least (a loop of one is cut at its middle). */
+const loopOf = (c: Scene.Contour): ReadonlyArray<number> => {
+  const p = c.closed ? closedExplicitly(c.points) : c.points
+  return segmentsOf(p) === 1 ? subdivide(p, 2) : p
+}
+
+/** A line's ends, about the mean of its on-curve points. */
+const endsOf = (p: ReadonlyArray<number>): readonly [Point, Point] => {
+  const n = segmentsOf(p)
+  const c = centroid(p, n + 1)
+  return [about(p, 0, c), about(p, n, c)]
+}
+
+/**
+ * The two corners of loop `p` that a line's ends meet: of every two, the pair nearest `ends`, each about its own
+ * shape's centroid, so where the shapes stand does not sway it; the earlier of two pairs alike. When the loop has
+ * room, only pairs that leave each way `least` segments (the line's) count, so a fade begun over a fade cuts the
+ * loop to no more segments than it has.
+ */
+const marksOf = (
+  p: ReadonlyArray<number>,
+  [start, end]: readonly [Point, Point],
+  least: number
+): readonly [number, number] => {
+  const n = segmentsOf(p)
+  const c = centroid(p, n)
+  const room = n >= 2 * least
+  let [best, most]: [readonly [number, number], number] = [[0, 1], Infinity]
+  for (let i = 0; i < n; i++) {
+    const a = apart(about(p, i, c), start)
+    for (let j = 0; j < n && a < most; j++) {
+      const k = (j - i + n) % n
+      const d = a + apart(about(p, j, c), end)
+      if (j !== i && (!room || (k >= least && n - k >= least)) && d < most) [best, most] = [[i, j], d]
+    }
+  }
+  return best
+}
+
+/** A line run whichever way round puts its ends nearer `ends`: forwards unless backwards is strictly nearer. */
+const facing = (p: ReadonlyArray<number>, [start, end]: readonly [Point, Point]): ReadonlyArray<number> => {
+  const [a, b] = endsOf(p)
+  return apart(b, start) + apart(a, end) < apart(a, start) + apart(b, end) ? reversed(p) : p
+}
+
+/** A chain's way out and way back: a line's out to its end and back the same way, a loop's from corner to corner. */
+type Runs = readonly [out: ReadonlyArray<number>, back: ReadonlyArray<number>]
+
+/** Loop `p` from its corner `i` to its corner `j`, and on round to `i` again. */
+const loopRuns = (p: ReadonlyArray<number>, [i, j]: readonly [number, number]): Runs => {
+  const n = segmentsOf(p)
+  const turned = rotated(p, i)
+  const k = (j - i + n) % n
+  return [turned.slice(0, 2 + 6 * k), turned.slice(6 * k)]
+}
+
+/** The winding the loops among `chains` take: the lead's, or the first that encloses something; 0 when none does. */
+const windingOf = (chains: ReadonlyArray<ReadonlyArray<number>>, lines: ReadonlyArray<boolean>, lead: number) => {
+  const own = lines[lead] ? 0 : Math.sign(signedArea(chains[lead] ?? []))
+  if (own !== 0) return own
+  const first = Array.findFirst(chains, (p, i) => !lines[i] && signedArea(p) !== 0)
+  return Option.match(first, { onNone: () => 0, onSome: (p) => Math.sign(signedArea(p)) })
+}
+
+/**
+ * Where the lines' ends go, about the lead's centroid: a line lead's own ends; a loop lead's two corners nearest the
+ * ends of the first line (`marksOf`, each way left `least` segments).
+ */
+const endsFor = (
+  chains: ReadonlyArray<ReadonlyArray<number>>,
+  lines: ReadonlyArray<boolean>,
+  lead: number,
+  least: number
+): readonly [Point, Point] => {
+  const head = chains[lead] ?? []
+  if (lines[lead]) return endsOf(head)
+  const line = Option.getOrElse(Array.findFirst(chains, (_, i) => lines[i] === true), () => head)
+  const [i, j] = marksOf(head, endsOf(line), least)
+  const c = centroid(head, segmentsOf(head))
+  return [about(head, i, c), about(head, j, c)]
+}
+
+/**
+ * Contours of which some close and some are lines, as closed chains of as many segments: each line run out and back
+ * the same way (retraced: a loop that encloses nothing), each loop turned to one winding and cut at the two corners
+ * the lines' ends meet (`endsFor`), and every chain's way out cut to as many segments as every other's, its way back
+ * too, so the lines' ends stay on those corners all through. At least `SEGMENTS` in all (held to one a `resample` px
+ * of the longest), shared out by the lead's two ways' lengths. None when a contour has no segment.
+ */
+const retraced = (
+  contours: ReadonlyArray<Scene.Contour>,
+  lead: number,
+  resample: number
+): ReadonlyArray<ReadonlyArray<number>> | undefined => {
+  const lines = Array.map(contours, isLine)
+  const chains = Array.map(contours, (c, i) => (lines[i] ? c.points : loopOf(c)))
+  if (Array.some(chains, (p) => segmentsOf(p) === 0)) return undefined
+  const least = Array.reduce(chains, 0, (most, p, i) => (lines[i] ? Math.max(most, segmentsOf(p)) : most))
+  const ends = endsFor(chains, lines, lead, least)
+  const sign = windingOf(chains, lines, lead)
+  const runs = Array.map(chains, (p, i): Runs => {
+    if (lines[i]) {
+      const line = facing(p, ends)
+      return [line, reversed(line)]
+    }
+    const turned = sign !== 0 && Math.sign(signedArea(p)) === -sign ? reversed(p) : p
+    return loopRuns(turned, marksOf(turned, ends, least))
+  })
+  const [outMin, backMin] = Array.reduce(runs, [1, 1], ([o, b], [out, back]) => [
+    Math.max(o, segmentsOf(out)),
+    Math.max(b, segmentsOf(back))
+  ])
+  const longest = Array.reduce(runs, 0, (l, [out, back]) => Math.max(l, lengthOf(out) + lengthOf(back)))
+  const floor = Number.clamp(Math.floor(longest / Math.max(1e-9, resample)), { minimum: 1, maximum: SEGMENTS })
+  const total = Math.max(outMin + backMin, floor)
+  const [l1 = 0, l2 = 0] = Array.map(runs[lead] ?? [], lengthOf)
+  const share = l1 + l2 > 0 ? (total * l1) / (l1 + l2) : total / 2
+  const m = Number.clamp(Math.round(share), { minimum: outMin, maximum: total - backMin })
+  return Array.map(runs, ([out, back]) => [...subdivide(out, m), ...subdivide(back, total - m).slice(2)])
+}
+
 /**
  * Two contours as chains of as many segments, `to` fitted to `from`. Contours of one count that both close or both
- * stay open keep their points; otherwise both are cut to the larger count, and to at least `SEGMENTS` (held to one a
- * `resample` px of the longer) when either closes. None when either has no segment.
+ * stay open keep their points; a line met by a closed contour is retraced (`retraced`), and the pair closes; otherwise
+ * both are cut to the larger count, and to at least `SEGMENTS` (held to one a `resample` px of the longer) when either
+ * closes. None when either has no segment.
  */
 export const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paired | undefined => {
+  if (linesMeetLoops([ca, cb])) {
+    const [from, to] = retraced([ca, cb], 0, resample) ?? []
+    return from === undefined || to === undefined ? undefined : { from, to, closed: true }
+  }
   const closed = ca.closed && cb.closed
   const [pa, pb] = closed ? [closedExplicitly(ca.points), closedExplicitly(cb.points)] : [ca.points, cb.points]
   const [sa, sb] = [segmentsOf(pa), segmentsOf(pb)]
@@ -240,8 +395,39 @@ const collapsed = (c: Scene.Contour): Scene.Contour => {
 }
 
 /**
+ * One contour of each outline brought to one count of points, each fitted to the anchor's (`own[anchor]`); lines met
+ * by a closed contour retraced (`retraced`), led by `own[lead]`, and every one of them closed. None when one fails.
+ */
+const fitted = (
+  own: ReadonlyArray<Scene.Contour>,
+  anchor: number,
+  lead: number,
+  resample: number | undefined
+): ReadonlyArray<Scene.Contour> | undefined => {
+  if (linesMeetLoops(own)) {
+    const loops = retraced(own, lead, resample ?? 2)
+    return loops === undefined ? undefined : Array.map(loops, (points) => ({ points, closed: true }))
+  }
+  const head = own[anchor] ?? own[lead]
+  if (head === undefined) return undefined
+  const pairs = Array.map(own, (c) => align(head, c, resample))
+  // Each pair may cut the anchor to its own count: cut every pair's to the most, then fit again.
+  const n = Array.reduce(pairs, 0, (most, q) => Math.max(most, q === undefined ? 0 : segmentsOf(q.from)))
+  const from = subdivide(head.closed ? closedExplicitly(head.points) : head.points, n)
+  const out: Array<Scene.Contour> = []
+  for (const [i, c] of own.entries()) {
+    const shaped = subdivide(c.closed && head.closed ? closedExplicitly(c.points) : c.points, n)
+    if (shaped.length !== from.length) return undefined
+    const points = i === anchor ? from : head.closed && c.closed ? fitClosed(from, shaped) : fitOpen(from, shaped)
+    out.push({ points, closed: c.closed })
+  }
+  return out
+}
+
+/**
  * Any number of outlines brought to one shape of points, each fitted to the anchor's (index `anchor`): contour by
- * contour, a missing one a point at the anchor's (or the first present) contour's centroid. None when one fails.
+ * contour (`fitted`), a missing one a point at the anchor's (or the first present) contour's centroid. None when one
+ * fails.
  */
 export const alignMany = (
   outlines: ReadonlyArray<Scene.Outline>,
@@ -254,21 +440,15 @@ export const alignMany = (
   const out = Array.map(outlines, (): Array<Scene.Contour> => [])
   for (let k = 0; k < most; k++) {
     const present = Array.map(outlines, (o) => o.contours[k])
-    const lead = present[anchor] ??
-      Option.getOrUndefined(Array.findFirst(present, (c): c is Scene.Contour => c !== undefined))
-    if (lead === undefined) return undefined
-    const own = Array.map(present, (c) => c ?? collapsed(lead))
-    const head = own[anchor] ?? lead
-    const pairs = Array.map(own, (c) => align(head, c, resample))
-    // Each pair may cut the anchor to its own count: cut every pair's to the most, then fit again.
-    const n = Array.reduce(pairs, 0, (most, q) => Math.max(most, q === undefined ? 0 : segmentsOf(q.from)))
-    const from = subdivide(head.closed ? closedExplicitly(head.points) : head.points, n)
-    for (const [i, c] of own.entries()) {
-      const shaped = subdivide(c.closed && head.closed ? closedExplicitly(c.points) : c.points, n)
-      if (shaped.length !== from.length) return undefined
-      const to = i === anchor ? from : head.closed && c.closed ? fitClosed(from, shaped) : fitOpen(from, shaped)
-      out[i]?.push({ points: to, closed: c.closed })
-    }
+    const lead = present[anchor] === undefined
+      ? Option.getOrElse(Array.findFirstIndex(present, (c) => c !== undefined), () => anchor)
+      : anchor
+    const first = present[lead]
+    if (first === undefined) return undefined
+    const own = Array.map(present, (c) => c ?? collapsed(first))
+    const contours = fitted(own, anchor, lead, resample)
+    if (contours === undefined) return undefined
+    for (const [i, c] of own.entries()) out[i]?.push(contours[i] ?? c)
   }
   return Array.map(outlines, (o, i) => ({ contours: out[i] ?? [], fillRule: o.fillRule }))
 }

@@ -57,7 +57,7 @@ export const makeEngine =
       const solver = Option.getOrElse(yield* Effect.serviceOption(VarySolver), () => levenbergMarquardt)
       const { part, scene, state } = options
       const at = toScene(camera, options.pointer.at)
-      const grab = grabOf(scene, part, at, target.hasEnds?.(part) ?? false)
+      const grab = grabOf(scene, part, at, target.hasEnds?.(part, state) ?? false)
       const spec = options.spec ?? target.specAt(state, scene, part, at)
       const thrown: Array<unknown> = []
       const memory = press({

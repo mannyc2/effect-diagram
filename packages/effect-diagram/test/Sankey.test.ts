@@ -307,7 +307,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       const b = box(scene, part)
       const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
       // A link has ends, but its band is a closed outline: a press on it holds the band's body, not an end.
-      expect(target.hasEnds?.(part)).toBe(true)
+      expect(target.hasEnds?.(part, model)).toBe(true)
       expect(Drag.grabOf(scene, part, at, true)._tag).toBe("Body")
       const session = yield* Drag.start(target, { state: model, scene, part, pointer: Drag.sample(at, 0, 0) })
       expect(Array.map(Drag.reach(yield* session.spec), (c) => [c.gesture, c.patch[0]?.path])).toEqual([

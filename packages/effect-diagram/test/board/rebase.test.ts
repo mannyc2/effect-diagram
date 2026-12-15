@@ -1,13 +1,15 @@
 /**
- * An edit from another fiber while node b is dragged along the hand path (`flow.ts`): the drag meets it as
- * `Conflict.decide` says (`Session.rebase`), each answer worked out by hand.
+ * An edit from another fiber while node b is dragged along the hand path (`flow.ts`) by the mouse, which comes to b
+ * before it presses, as a mouse does: the drag meets it as `Conflict.decide` says (`Session.rebase`), each answer
+ * worked out by hand.
  *
  * - Half way, c given a link touches nothing b's drag lists, so the drag goes on, rebased onto the new document, and
  *   its drop lands the catalog's patch there: the edit took version 1, the drop takes 2, and the model is both.
  * - At the path's end, b's move to c's rank shown, b renamed is a change to what the shown move reads (b): the drag
  *   ends with `interaction` Idle, and the release lands nothing, so the version stays at 1.
  * - Half way, b removed is the held part gone: the drag ends, the rest of the path only hovers (it ends over c), and
- *   nothing more lands. (The engine ends a drag whose part has left the scene whatever the rule says, so this one is
+ *   nothing more lands. The board takes a pointer for the mouse once it moves with no press of its own (spec 04 §3.3:
+ *   a touch never hovers), so a pointer that pressed at once would hover nothing here. (The engine ends a drag whose part has left the scene whatever the rule says, so this one is
  *   no check of the rule: the rename is.)
  *
  * Shown failing on two planted rules: one that ends every drag an edit lands under, and one that rebases every drag.
@@ -41,15 +43,16 @@ const RENAMED: Patch.Patch = [{ op: "replace", path: "/nodes/b/label", value: "B
 const GONE: Patch.Patch = [{ op: "remove", path: "/nodes/b" }]
 
 /**
- * b carried along the first `upTo` points of the hand path (half of it unless named), `edit` landed from another
- * fiber, the rest carried and dropped, with the board's rule at `seams`: the interaction once the edit is met, the
- * edits told, and the document and interaction after the release.
+ * The mouse moved onto b, b carried along the first `upTo` points of the hand path (half of it unless named), `edit`
+ * landed from another fiber, the rest carried and dropped, with the board's rule at `seams`: the interaction once the
+ * edit is met, the edits told, and the document and interaction after the release.
  */
 const midDrag = (edit: Patch.Patch, seams: Boards.Seams = {}, upTo?: number) =>
   scoped(Effect.gen(function*() {
     const m = yield* made({}, model, seams)
     const path = handPath((yield* m.state).scene)
     const until = upTo ?? Math.floor(path.length / 2)
+    yield* m.send("Move", path[0] ?? { x: 0, y: 0 })
     yield* carry(m, Array.take(path, until))
     yield* Fiber.join(yield* Effect.forkChild(m.board.edit(edit)))
     yield* m.settle
@@ -90,7 +93,7 @@ const ENDED = {
   model: { ...model, nodes: [a, { ...b, label: "Bee" }, c] },
   after: "Idle"
 }
-/** What the drag ended by b's removal leaves: b gone, nothing more, and the pointer over c. */
+/** What the drag ended by b's removal leaves: b gone, nothing more, and the mouse over c. */
 const GONE_ENDS = {
   met: "Idle",
   told: [[1, GONE, "user"]],

@@ -1,19 +1,19 @@
 /**
  * A stage moves its hover with its camera as a board does (spec 04 §3.3, `../ui/wheelHover.test.ts`): once a wheel or
- * a pinch has panned or zoomed the stage under a still pointer, the stage's hover is the part now under the input's
- * point. It stayed on the part the pointer last moved over, as the board's did.
+ * a pinch has panned or zoomed the stage under a still pointer, the stage's hover is the part now under the pointer's
+ * last point, a wheel's point being the pointer's (`./hoverFollows.test.ts`). It stayed on the part the pointer last
+ * moved over, as the board's did.
  *
  * Worked by hand on the slider's stage (`./kit.ts`: a 10 x 10 knob centred at (50, 50) on a 300 x 100 track), given
  * `wheelBehavior` "pan": its camera's point is the scene point at the view's (0, 0), at zoom 1 a view px is the scene's
  * own, a wheel with no key moves the point by its deltas over the zoom, and a pinch zooms about its point. The pointer
  * moves onto the knob's middle, (50, 50): `Hover`. A wheel 100 px across there pans the camera to (100, 0): (50, 50)
  * shows the scene's (150, 50), on the track, no part: `Idle`. 100 px back: `Hover` again. A pinch of 2 about (150, 50)
- * takes the camera to (75, 25), zoom 2: (150, 50) still shows the scene's (150, 50), no part: `Idle`, as the pointer,
- * still at (50, 50), now shows (100, 50), off the knob too.
+ * takes the camera to (75, 25), zoom 2: the pointer, still at (50, 50), now shows (100, 50), off the knob: `Idle`.
  *
  * Also run on a planted change, which it must reject: each wheel's and pinch's point lost, at the view's origin. Shown
- * failing on the stage before, and on mutants planted in `stage.ts` for the check (not kept): a pinch that moves no
- * hover; the hover read through the camera before it moved.
+ * failing on the stage before, and on mutants planted in `stage.ts` for the check (not kept): a camera change that
+ * moves no hover; the hover read through the camera before it moved.
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Stage from "effect-diagram/Stage"

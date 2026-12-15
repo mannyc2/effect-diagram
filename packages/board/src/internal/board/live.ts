@@ -30,6 +30,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import type { Pointers } from "../stage/pointers.ts"
 import type { Running } from "../stage/stageTypes.ts"
 import type * as A11y from "./a11y.ts"
 import type {
@@ -49,7 +50,7 @@ import type {
 import type * as Conflict from "./conflict.ts"
 import type { Marks } from "./history.ts"
 import type { Entry } from "./persistence.ts"
-import { atHome, home } from "./space.ts"
+import { atHome, home, sceneAt } from "./space.ts"
 import { labelOf, selected, unpinned } from "./words.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
@@ -309,6 +310,16 @@ export interface Live<M, E> {
    * or the end itself, so a drag is never shown ended before the board knows whether its drop landed.
    */
   ending: boolean
+  /**
+   * The pointers followed for the hover (`../stage/pointers.ts`, `input.ts`): those pressed, and the mouse's last point
+   * in the view's px, where every camera change re-hovers (`rehover`).
+   */
+  readonly pointers: Pointers
+  /**
+   * The camera the board moved itself to, to frame the drawing it follows (`framing`): a change of the drawing, which
+   * re-hovers nothing, unlike the page's or an input's move of the camera.
+   */
+  framed: Camera.Camera | undefined
   sizes: Readonly<Record<string, Size>>
   /**
    * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
@@ -535,31 +546,56 @@ export const due = <M, E>(live: Live<M, E>): void => {
   Queue.offerUnsafe(live.mailbox, REBASE)
 }
 
-/** A camera that frames the scene on screen as drawn follows the drawing to the scene it is published with. */
+/**
+ * A camera that frames the scene on screen as drawn follows the drawing to the scene it is published with, the camera
+ * it moves to kept as the board's own (`Live.framed`); any other camera is left as it is, unpublished.
+ */
 const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.suspend(() => {
     const [shown, next] = [SubscriptionRef.getUnsafe(live.ref).scene, live.drawn.value.scene]
-    return shown === next
-      ? Effect.void
-      : SubscriptionRef.update(live.camera, (c) => (atHome(c, shown) ? home(next) : c))
+    if (shown === next) return Effect.void
+    return SubscriptionRef.updateSome(live.camera, (c) => {
+      if (!atHome(c, shown)) return Option.none()
+      live.framed = home(next)
+      return Option.some(live.framed)
+    })
   })
 
+/** The part a state hovers, or none. */
+const hovered = <M>(
+  s: State<M>
+): string | undefined => (s.interaction._tag === "Hover" ? s.interaction.part : undefined)
+
 /**
- * Publishes the state from the committed document and its drawing, with `next`'s changes to the view's own: the only
- * way the state is written, so it never holds a model the document does not. A drag in hand made against an older
- * version is sent to be rebased, and a change of the selection is said (`told`), but a press's own (`quiet`), which
- * is said once the press lands (`saySelection`). A selection set otherwise ends the press's hold on it (`Live.press`).
- * Where a camera is given, the camera moves to it in the same step, under the state's lock: the camera's follower
- * (`board.ts`), woken by the move, publishes only after, so no state shows the camera moved without `next`. Says
- * whether the part under the mouse went with the scene.
+ * The hover under the mouse's last point (`Pointers.mouse`), read through a state's own camera: the part there, or
+ * none. The state's own interaction where the mouse has no point (none has moved, or it left the box) or a part is in
+ * hand: pressed, dragged, or let go and not yet ended.
  */
-export const publish = <M, E>(
-  live: Live<M, E>,
-  next?: Partial<Viewing<M>>,
-  quiet = false,
-  camera?: Camera.Camera
-): Effect.Effect<boolean> =>
+const underMouse = <M, E>(live: Live<M, E>, s: State<M>): Interaction => {
+  const mouse = live.pointers.mouse
+  if (mouse === undefined || live.held !== undefined || s.interaction._tag === "Dragging") return s.interaction
+  const part = Option.getOrUndefined(Scene.hit(s.scene, sceneAt(live.dragCamera(s.camera, s.scene), mouse.at)))?.part
+  return part === undefined ? IDLE : { _tag: "Hover", part }
+}
+
+/**
+ * What a write of the state asks: `next`'s changes to the view's own, a press's own (`quiet`), the camera moved to
+ * `camera`, and the hover read again under the mouse (`rehover`).
+ */
+interface Ask<M> {
+  readonly next?: Partial<Viewing<M>> | undefined
+  readonly quiet?: boolean | undefined
+  readonly camera?: Camera.Camera | undefined
+  readonly rehover?: boolean | undefined
+}
+
+/**
+ * Writes the state from the committed document and its drawing, as `publish` and `rehover` ask: the camera moved and
+ * the hover read in the same step, under the state's lock. The state before, the state asked, and the state now.
+ */
+const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
   Effect.gen(function*() {
+    const { camera, next, quiet = false } = ask
     if (next?.selection !== undefined && !quiet) live.press = undefined
     due(live)
     yield* framing(live)
@@ -567,19 +603,48 @@ export const publish = <M, E>(
     const [before, asked, now] = yield* SubscriptionRef.modifyEffect(live.ref, (s) =>
       Effect.map(moved, () => {
         const asked = next === undefined ? s : { ...s, ...next }
-        const now = project(live, asked)
+        const projected = project(live, asked)
+        const now = ask.rehover === true ? { ...projected, interaction: underMouse(live, projected) } : projected
         return [[s, asked, now] as const, now] as const
       }))
     if (!quiet) yield* told(live, before, now)
-    return asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover"
+    return [before, asked, now] as const
   })
 
 /**
- * Publishes the state with `next`'s changes to the view's own (selection, interaction); a press's own `quiet`; the
- * camera moved to `camera` in the same step, where given (`publish`).
+ * Publishes the state from the committed document and its drawing, with `next`'s changes to the view's own: it and
+ * `rehover` are the only ways the state is written, so it never holds a model the document does not. A drag in hand
+ * made against an older version is sent to be rebased, and a change of the selection is said (`told`), but a press's
+ * own (`quiet`), which is said once the press lands (`saySelection`). A selection set otherwise ends the press's hold
+ * on it (`Live.press`). Says whether the part under the mouse went with the scene.
  */
-export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>, quiet = false, camera?: Camera.Camera) =>
-  Effect.asVoid(publish(live, next, quiet, camera))
+export const publish = <M, E>(
+  live: Live<M, E>,
+  next?: Partial<Viewing<M>>,
+  quiet = false
+): Effect.Effect<boolean> =>
+  Effect.map(
+    write(live, { next, quiet }),
+    ([, asked, now]) => asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover"
+  )
+
+/** Publishes the state with `next`'s changes to the view's own (selection, interaction); a press's own `quiet`. */
+export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>, quiet = false) =>
+  Effect.asVoid(publish(live, next, quiet))
+
+/**
+ * The camera moved, and the hover read again under the mouse's last point (`Pointers.mouse`) through it: the part there,
+ * or none, published with the camera moved to `camera` where given, in the same step, under the state's lock, so no
+ * state shows the camera moved and the hover left behind (the camera's follower, `board.ts`, woken by the move, reads
+ * the hover again only after). The page is told (`Hovered`) where the part changed. With no mouse, or a part in hand,
+ * the hover is left as it is: a touch never hovers.
+ */
+export const rehover = <M, E>(live: Live<M, E>, camera?: Camera.Camera): Effect.Effect<void> =>
+  Effect.gen(function*() {
+    const [before, , now] = yield* write(live, { camera, rehover: true })
+    const part = hovered(now)
+    if (part !== hovered(before)) yield* tell(live, { _tag: "Hovered", part: Option.fromUndefinedOr(part) })
+  })
 
 /** Says a press's change of the selection as the press lands (`input.ts`): from `before`, the selection before it. */
 export const saySelection = <M, E>(live: Live<M, E>, before: ReadonlyArray<string>): Effect.Effect<void> =>

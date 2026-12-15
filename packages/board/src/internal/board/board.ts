@@ -33,6 +33,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import * as Pointers from "../stage/pointers.ts"
 import * as A11y from "./a11y.ts"
 import {
   type AcceptResult,
@@ -68,6 +69,7 @@ import {
   type Message,
   movable,
   publish,
+  rehover,
   say,
   set,
   syncLatch
@@ -225,6 +227,8 @@ const liveFor = <M, E, R>(
         }),
       onScreen: first.scene,
       ending: false,
+      pointers: Pointers.make(),
+      framed: undefined,
       sizes: {},
       moves: undefined,
       pending: 0,
@@ -312,15 +316,16 @@ const adapterOf = <M, E>(
 }
 
 /**
- * The camera followed: each change publishes the state, and a zoom not yet said is said in whole percent, as the
- * board's view said it till M2.
+ * The camera followed: each change publishes the state, the hover read again under the mouse's last point (`rehover`:
+ * the page's camera, a minimap's, an input's) but where the board moved it to frame the drawing it follows
+ * (`Live.framed`), and a zoom not yet said is said in whole percent, as the board's view said it till M2.
  */
 const followed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.suspend(() => {
     let said = percentOf(SubscriptionRef.getUnsafe(live.camera).zoom)
     return Stream.runForEach(SubscriptionRef.changes(live.camera), (camera) =>
       Effect.andThen(
-        publish(live),
+        camera === live.framed ? publish(live) : rehover(live),
         Effect.suspend(() => {
           const zoom = percentOf(camera.zoom)
           if (zoom === said) return Effect.void

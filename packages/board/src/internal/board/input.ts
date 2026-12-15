@@ -12,7 +12,6 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Transition from "@effect-diagram/morph/Transition"
-import type * as Camera from "@effect-diagram/scene/Camera"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -25,6 +24,7 @@ import * as ScopedRef from "effect/ScopedRef"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { cameraAfter, type CameraInput, isZoomKey } from "../stage/camera.ts"
+import * as Pointers from "../stage/pointers.ts"
 import type { Input, State } from "./boardTypes.ts"
 import { land } from "./commit.ts"
 import * as Conflict from "./conflict.ts"
@@ -39,6 +39,7 @@ import {
   middle,
   movable,
   pressed,
+  rehover,
   say,
   saySelection,
   set,
@@ -352,19 +353,18 @@ const nudge = <M>(h: Held<M>, input: Key) =>
 
 /**
  * A camera input: the board's camera moved as the stage's is (`cameraAfter`), read with its point at the view's
- * `(0, 0)` and centred again, then shown. With a part in hand the camera holds still: the drag keeps its press's camera.
- * A wheel's or a pinch's point stays where it is on the screen as the board moves under it, so the hover is the part
- * now under it, shown in the state that shows the camera: the wheel carries its point, and the browser's `pointerover`,
- * which the gesture mount does not hear, plays no part.
+ * `(0, 0)` and centred again, then shown, the hover read again under the mouse's last point through it (`rehover`), in
+ * the state that shows the camera: the mouse stays where it is on the screen as the board moves under it, so the hover
+ * is the part now under it. A pinch's fingers and a key are not the mouse; a wheel's point is (`handle`). The browser's
+ * `pointerover`, which the gesture mount does not hear, plays no part. With a part in hand the camera holds still: the
+ * drag keeps its press's camera.
  */
 const look = <M, E>(live: Live<M, E>, s: State<M>, input: CameraInput) =>
   Effect.gen(function*() {
     if (live.held !== undefined) return
     const at = dragCamera(yield* SubscriptionRef.get(live.camera), s.scene)
     const next = cameraAfter(at, input, viewportOf(s.scene), live.options.camera)
-    if (next === at) return
-    const camera = centred(next, s.scene)
-    yield* input._tag === "Key" ? set(live, {}, false, camera) : hover(live, s, sceneAt(next, input.at), camera)
+    if (next !== at) yield* rehover(live, centred(next, s.scene))
   })
 
 const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
@@ -379,16 +379,13 @@ const key = <M, E>(live: Live<M, E>, input: Key, s: State<M>) => {
   return h === undefined ? walkParts(live, s, input.key, input.shift === true) : nudge(h, input)
 }
 
-/**
- * The hover at a scene point: the part under it, or none, shown and told (`Hovered`) where the state shows another.
- * Where the camera moves (`camera`), it moves in the state that shows the hover, whether the hover changed or not.
- */
-const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point, camera?: Camera.Camera) => {
+/** The hover at a scene point: the part under it, or none, shown and told (`Hovered`) where the state shows another. */
+const hover = <M, E>(live: Live<M, E>, s: State<M>, at?: Scene.Point) => {
   const part = at === undefined ? undefined : Option.getOrUndefined(Scene.hit(s.scene, at))?.part
   const current = s.interaction._tag === "Hover" ? s.interaction.part : undefined
-  if (part === current) return camera === undefined ? Effect.void : set(live, {}, false, camera)
+  if (part === current) return Effect.void
   return Effect.andThen(
-    set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }, false, camera),
+    set(live, { interaction: part === undefined ? IDLE : { _tag: "Hover", part } }),
     tell(live, { _tag: "Hovered", part: Option.fromUndefinedOr(part) })
   )
 }
@@ -428,10 +425,13 @@ const pointerDown = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) => {
 const ownsPointer = <M>(h: Held<M> | undefined, pointer: number): h is Held<M> =>
   h !== undefined && h.source._tag === "Pointer" && h.source.id === pointer
 
-const pointerMove = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) =>
+/** A pointer's move: its drag's, where it holds one; with nothing held, the hover where it is the mouse's (`track`). */
+const pointerMove = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer, mouse: boolean) =>
   Effect.gen(function*() {
     const h = live.held
-    if (h === undefined) return yield* hover(live, s, sceneAt(live.dragCamera(s.camera, s.scene), input.sample.at))
+    if (h === undefined && mouse) {
+      return yield* hover(live, s, sceneAt(live.dragCamera(s.camera, s.scene), input.sample.at))
+    }
     if (!ownsPointer(h, input.pointer)) return
     if (h.phase._tag === "Pressed" && past(input.sample.at, h.from.at)) yield* begin(live, h, s)
     if (h.phase._tag === "Dragging") yield* moved(h, h.phase, input.sample)
@@ -477,18 +477,20 @@ const rebase = <M, E>(live: Live<M, E>) =>
     d.mover = moverOf(live, live.target, doc.model, drawn.scene)
   })
 
-/** One message, in order: a press holds a part, a move past the slop starts its drag, a release drops it. */
-export const handle = <M, E>(live: Live<M, E>, input: Message) =>
+/**
+ * A pointer's input, its pointer followed first (`Pointers.track`): a press holds a part, a move past the slop starts
+ * its drag, a release drops it. With nothing held, the mouse's cancel (it left the box) lets the hover go; another
+ * pointer's is its own, as a finger's as it leaves the screen.
+ */
+const pointed = <M, E>(live: Live<M, E>, s: State<M>, input: Pointer) =>
   Effect.gen(function*() {
-    const s = yield* SubscriptionRef.get(live.ref)
     const h = live.held
+    const mouse = Pointers.track(live.pointers, input)
     switch (input._tag) {
-      case "Key":
-        return yield* key(live, input, s)
       case "Down":
         return h === undefined ? yield* pointerDown(live, s, input) : undefined
       case "Move":
-        return yield* pointerMove(live, s, input)
+        return yield* pointerMove(live, s, input, mouse)
       case "Up":
         if (!ownsPointer(h, input.pointer)) return yield* pressEnded(live, input.pointer, "lands")
         if (h.phase._tag === "Dragging") return yield* end(live, h, "drop")
@@ -497,15 +499,26 @@ export const handle = <M, E>(live: Live<M, E>, input: Message) =>
       case "Cancel":
         if (ownsPointer(h, input.pointer)) return yield* end(live, h, "cancel")
         yield* pressEnded(live, input.pointer, "goes")
-        if (h === undefined) yield* hover(live, s)
-        return
+        if (h === undefined && mouse) yield* hover(live, s)
+    }
+  })
+
+/** One message, in order: a pointer's (`pointed`), a key's, a camera's input, or a rebase of the drag in hand. */
+export const handle = <M, E>(live: Live<M, E>, input: Message) =>
+  Effect.gen(function*() {
+    const s = yield* SubscriptionRef.get(live.ref)
+    switch (input._tag) {
+      case "Key":
+        return yield* key(live, input, s)
       case "Rebase":
         return yield* rebase(live)
       case "Wheel":
+        Pointers.wheel(live.pointers, input.at)
+        return yield* look(live, s, input)
       case "Pinch":
         return yield* look(live, s, input)
       default:
-        return input satisfies never
+        return yield* pointed(live, s, input)
     }
   })
 

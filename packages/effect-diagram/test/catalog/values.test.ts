@@ -1,12 +1,15 @@
 /**
  * `Diagram.valueSpec`, as the charts write their own value drags on it: on a single-series XY chart a pointer at a
  * hand-computed height gives the value the axis says there, dropped to the chart's hundredths; the keyboard's step and
- * the axis's bounds hold; and a quadrant chart's point stays in `[0, 1]`, a twentieth a key.
+ * the axis's bounds hold; a quadrant chart's point stays in `[0, 1]`, a twentieth a key; and a key's move is the edit
+ * its drop lands, `Diagram.moves` offering it so and the keys landing it, on a point and a bar off the grid a drop
+ * rounds to.
  *
  * Each is checked on the type's own drag (`Options.drag`) and shown failing on a stand-in broken just so, given as a
  * page's drag: ones that round a drop to whole numbers or as good as not at all, and ones that drop the bounds.
  */
 import { expect, layer } from "@effect/vitest"
+import * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
@@ -19,6 +22,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 
 /** One bar series on a value axis from 0 to 100: Q1 at 20, Q2 at 50. */
 const chart: Xy.Model_ = {
@@ -159,6 +163,39 @@ layer(Testing.TestTextMetrics.layer())("Diagram.valueSpec", (it) => {
       expect(yield* held(unbounded)).not.toEqual(ANSWER)
     }))
 
+  it.effect("a key's move is the edit its drop lands, on a point and a bar off the grid a drop rounds to (M2)", () =>
+    Effect.gen(function*() {
+      // A drop puts Docs, at 0.31234 across and 0.1234 up, on the quadrant's thousandths: 0.312 and 0.123. A key moves
+      // it a twentieth from there: 0.262 or 0.362 across, 0.073 or 0.173 up, each offered as its drop lands it.
+      const points: Quadrant.Model_ = { points: [{ label: "Docs", x: 0.31234, y: 0.1234 }] }
+      const quadrant = yield* Diagram.draw(QuadrantChart, points, { width: 480 })
+      const docs = { collection: "points", id: "Docs" }
+      const valued = (c: Diagram.Choice) => [c.key, ...Array.map(c.patch, (op) => ("value" in op ? op.value : op.op))]
+      expect(Array.map(Diagram.moves(QuadrantChart, points, quadrant.scene, docs), valued)).toEqual([
+        ["value:0.262,0.123", 0.262, 0.123],
+        ["value:0.362,0.123", 0.362, 0.123],
+        ["value:0.312,0.073", 0.312, 0.073],
+        ["value:0.312,0.173", 0.312, 0.173]
+      ])
+      // The keys land the one offered: Space, Up, Enter on a board leave Docs at 0.312 across and 0.173 up.
+      const landed = yield* Effect.scoped(Effect.gen(function*() {
+        const made = yield* Board.makeRecorded(QuadrantChart)(points, { animate: false })
+        const key = (k: "Space" | "ArrowUp" | "Enter") =>
+          Effect.andThen(made.board.input({ _tag: "Key", key: k, shift: false }), made.settle)
+        yield* made.board.select(["points/Docs"])
+        for (const k of ["Space", "ArrowUp", "Enter"] as const) yield* key(k)
+        return Array.map((yield* SubscriptionRef.get(made.board.state)).model.points, (p) => [p.x, p.y])
+      }))
+      expect(landed).toEqual([[0.312, 0.173]])
+      // Q1 at 20.123 drops to the chart's hundredths, 20.12; a key moves it a step of 5: 15.12 or 25.12.
+      const bar: Xy.Model_ = { ...chart, rows: [{ label: "Q1", values: [20.123] }, { label: "Q2", values: [50] }] }
+      const xy = yield* Diagram.draw(XyChart, bar, { width: 480 })
+      expect(Array.map(Diagram.moves(XyChart, bar, xy.scene, q1), valued)).toEqual([
+        ["value:15.12", 15.12],
+        ["value:25.12", 25.12]
+      ])
+    }))
+
   it.effect("keys and words a value by the numbers shown, to the precision", () =>
     Effect.sync(() => {
       const spec = Diagram.valueSpec<unknown>(
@@ -166,7 +203,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.valueSpec", (it) => {
         ([x, y]) => `${x} by ${y}`,
         { precision: 10 }
       )
-      // x nudged to 0.375 and 0.625, shown to tenths (0.4 and 0.6); y only up, its floor at 2.
+      // x nudged a step of 0.125 on the tenths a drop rounds to, a tenth: to 0.4 and 0.6; y only up, its floor at 2.
       expect(Array.map(Drag.reach(spec), (c) => [c.key, c.label])).toEqual([
         ["value:0.4,2", "0.4 by 2"],
         ["value:0.6,2", "0.6 by 2"],

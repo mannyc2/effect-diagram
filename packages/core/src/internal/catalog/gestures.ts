@@ -61,8 +61,9 @@ const inside = (b: Scene.Box, p: Scene.Point): boolean =>
 /**
  * A move into a container: a drop zone over the container as the press found it, every mark that draws it
  * (`Drag.dropTarget`), so the part lands in it let go anywhere over it, or where the move draws the part. But a
- * container whose zone holds the grabbed point where pressed, a block round the part's own, keeps a state guessed at its
- * middle: the part is in it already, so its zone would take the pointer from the start as the pointer left the press.
+ * container whose zone holds the grabbed point where pressed, a block round the part's own, keeps a state guessed at
+ * its middle: the part is in it already, so its zone would take the pointer from the start as the pointer left the
+ * press.
  */
 const intoOne = <M>(cx: Context, zone: string, choice: Choice, pressed: Scene.Point | undefined): Spec<M> => {
   const drawn = Scene.ofPart(cx.scene, zone).length > 0 ? Scene.boundsOf(cx.scene, [zone]) : undefined

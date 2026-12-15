@@ -3,8 +3,10 @@
  * picture, tinted and split by wavy boundaries (seeded, so a model draws the same each time) and the cliff, a steep S
  * between clear and chaotic; confusion is the oval at the middle. A domain writes its name, its way of deciding and
  * its kind of practice (unless `showDescriptions` is false), then its items as boxes; confusion shows three items and
- * counts the rest (`omitted`). A move is an arrow bowing away from the middle, its words on a pill. One form,
- * `quarters`: in a room a quarter is at most half of it, and grows taller, not wider, to keep its words off the oval.
+ * counts the rest (`omitted`) on a "+N more", each counted one drawn there as a box of no paint: its place, so an item
+ * moved into a full confusion has one, the keys reach it and a pointer lands it there (M2). A move is an arrow bowing
+ * away from the middle, its words on a pill. One form, `quarters`: in a room a quarter is at most half of it, and grows
+ * taller, not wider, to keep its words off the oval.
  * Rules: `Nudge` moves an item, or a domain's or a move's words; the regions and the moves' lines, the framework's
  * geometry, stay, and every other rule is `unhonored`. The look's rules paint a region, an item, a move's line and
  * words.
@@ -113,20 +115,25 @@ const kit = (model: Cynefin, context: Diagram.DrawEnv, wrap: number) => {
     taken.push([x - b.width / 2, top, b.width, b.height])
     return D.text(id, part, "label", b, font, [x, top], fill, "middle")
   }
-  const words = (id: string, part: string | undefined, said: string, more = false) => {
+  // `counts`: the items a "+N more" counts, each drawn there as a box of no paint, its place.
+  const words = (id: string, part: string | undefined, said: string, counts: ReadonlyArray<string> = []) => {
     const b = box(said, f.item, Math.min(200, wrap - 2 * PADX))
-    return { id, part, box: b, w: b.width + 2 * PADX, h: Math.max(b.height, f.item.size * 1.5) + 2 * PADY, more }
+    const h = Math.max(b.height, f.item.size * 1.5) + 2 * PADY
+    return { id, part, box: b, w: b.width + 2 * PADX, h, more: counts.length > 0, counts }
   }
   const block = (name: Name) => {
     const of = Array.filter(model.domains, (d) => d.name === name)
     const items = Array.filter(model.items, (i) => Array.some(of, (d) => d.id === i.domain))
     const shown = items.slice(0, name === "confusion" ? MOST : undefined)
     const list = Array.map(shown, (i) => words(`items/${i.id}`, `items/${i.id}`, i.text))
-    for (const i of items.slice(list.length)) {
+    const counted = items.slice(list.length)
+    for (const i of counted) {
       const message = `Confusion shows ${MOST} of its ${items.length} items: ${i.id} is counted, not written`
       problems.push(Problem.make("omitted", `/items/${i.id}`, message))
     }
-    if (list.length < items.length) list.push(words(`more.${name}`, undefined, `+${items.length - MOST} more`, true))
+    if (counted.length > 0) {
+      list.push(words(`more.${name}`, undefined, `+${counted.length} more`, Array.map(counted, (i) => `items/${i.id}`)))
+    }
     const title = context.measure({ text: META[name][0], font: f.head })
     const notes = model.showDescriptions === false ? [] : Array.map(META[name].slice(1), (t) => box(t, f.note, wrap))
     const w = Math.max(title.width, ...Array.map(notes, (n) => n.width), ...Array.map(list, (i) => i.w))
@@ -228,6 +235,7 @@ const place = (k: Kit, b: Block): Array<Scene.Mark> => {
     k.taken.push([x, y + GAP, it.w, it.h])
     const top = y + GAP + (it.h - it.box.height) / 2
     out.push(k.text(`${it.id}#text`, it.part, it.box, k.f.item, [b.cx, top], it.more ? "text2" : "text"))
+    for (const part of it.counts) out.push(D.rect(part, "note", part, [x, y + GAP, it.w, it.h], { fill: "none" }, 6))
     y += GAP + it.h
   }
   return out

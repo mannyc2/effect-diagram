@@ -26,10 +26,32 @@ const Size = /*#__PURE__*/ Schema.Struct({
   height: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
 })
 const Sizes = /*#__PURE__*/ Schema.Record(Schema.String, Size)
-/** A pointer's point in the view's px (the drawing's viewBox), which the board reads through its camera. */
-const POINT = { x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite }
-/** A pointer's sample for the board: its phase, its point, its pointer and its place in the view's order. */
-export const POINTER = { phase: Phase, x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite, seq: Schema.Finite }
+/** When a pointer's event happened, on the Effect `Clock`, where the gesture mount heard one. */
+const TIME = /*#__PURE__*/ Schema.optional(Schema.Finite)
+/** The points the browser merged into a move before its own (`getCoalescedEvents`), each at its time, where any. */
+const COALESCED = /*#__PURE__*/ Schema.optional(
+  /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ x: Schema.Finite, y: Schema.Finite, t: Schema.Finite }))
+)
+/**
+ * A pointer's point in the view's px (the drawing's viewBox), which the board reads through its camera, at its event's
+ * time.
+ */
+const POINT = { x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite, t: TIME }
+/** A move's point at its event's time, and the points the browser merged into it. */
+const MOVED = { x: Schema.Finite, y: Schema.Finite, pointer: Schema.Finite, t: TIME, coalesced: COALESCED }
+/**
+ * A pointer's sample for the board: its phase, its point, its pointer and its place in the view's order; its event's
+ * time, and a move's merged points.
+ */
+export const POINTER = {
+  phase: Phase,
+  x: Schema.Finite,
+  y: Schema.Finite,
+  pointer: Schema.Finite,
+  seq: Schema.Finite,
+  t: TIME,
+  coalesced: COALESCED
+}
 export const KEY_ARGS = { key: Key, shift: Schema.Boolean }
 export const RESIZE_ARGS = { width: Schema.Finite, sizes: Sizes }
 /**
@@ -57,7 +79,7 @@ export const CHORD_RUN = { key: Schema.String, scheme: /*#__PURE__*/ Schema.opti
  */
 export const BoardViewMessage = /*#__PURE__*/ UiSchema.TaggedEnum({
   PressedPointer: POINT,
-  MovedPointer: POINT,
+  MovedPointer: MOVED,
   ReleasedPointer: POINT,
   CancelledPointer: POINT,
   PressedKey: KEY_ARGS,

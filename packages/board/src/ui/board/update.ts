@@ -1,8 +1,9 @@
 /**
  * The board's view's update, a slice per message, and the Commands it runs: each input goes to the board through its
- * adapter (`ViewAdapter.dispatch`, `resize`) in order, the pointers it presses kept for the view's end to let go of
- * (`pressed.ts`), and a chord runs the plugin's that takes it. It reads only the Model, the props, the message and the
- * board as seen (`$.reads.board`): what the board says arrives as `Said`, from what the view hears (`Heard`).
+ * adapter (`ViewAdapter.dispatch`, `resize`) in order, a pointer's sample at its event's time with a move's merged
+ * points (`gestures.ts`), the pointers it presses kept for the view's end to let go of (`pressed.ts`), and a chord
+ * runs the plugin's that takes it. It reads only the Model, the props, the message and the board as seen
+ * (`$.reads.board`): what the board says arrives as `Said`, from what the view hears (`Heard`).
  */
 import * as Drag from "@effect-diagram/drag/Drag"
 import * as Array from "effect/Array"
@@ -23,9 +24,13 @@ const commandsFor = (adapter: Viewed) => ({
   SendPointer: Command.make(
     "effect-diagram/BoardView/SendPointer",
     { args: POINTER },
-    ({ phase, x, y, pointer, seq }) =>
+    ({ phase, x, y, pointer, seq, t, coalesced }) =>
       Effect.gen(function*() {
-        const sample = Drag.sample({ x, y }, seq, yield* Clock.currentTimeMillis)
+        // At its event's time, where the gesture mount heard one, else now; a move's merged points before its own.
+        const own = Drag.sample({ x, y }, seq, t ?? (yield* Clock.currentTimeMillis))
+        const sample: Drag.PointerSample = coalesced === undefined || coalesced.length === 0
+          ? own
+          : { ...own, coalesced: Array.map(coalesced, (c) => ({ at: { x: c.x, y: c.y }, t: c.t })) }
         // The view's own pressed pointers (`pressed.ts`): a press told before the board takes it, the rest after.
         const pressed = yield* Effect.serviceOption(Pressed)
         const sent = () => Option.isSome(pressed) && pressed.value.sent(phase, pointer, seq, adapter)
@@ -106,12 +111,26 @@ interface Point {
   readonly x: number
   readonly y: number
   readonly pointer: number
+  readonly t?: number | undefined
+  readonly coalesced?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly t: number }> | undefined
 }
 
-/** A pointer's message: the point goes to the board as the next sample, in the view's px. */
-const pointed = ($: Update, phase: "Down" | "Move" | "Up" | "Cancel", { x, y, pointer }: Point) => {
+/**
+ * A pointer's message: the point goes to the board as the next sample, in the view's px, with its event's time and a
+ * move's merged points where the gesture mount gave them.
+ */
+const pointed = ($: Update, phase: "Down" | "Move" | "Up" | "Cancel", { x, y, pointer, t, coalesced }: Point) => {
   const seq = $.model.seq + 1
-  return $.run(commandsOf($.props.adapter).SendPointer.make({ phase, x, y, pointer, seq })).evolve({ seq })
+  const sent = {
+    phase,
+    x,
+    y,
+    pointer,
+    seq,
+    ...(t === undefined ? {} : { t }),
+    ...(coalesced === undefined ? {} : { coalesced })
+  }
+  return $.run(commandsOf($.props.adapter).SendPointer.make(sent)).evolve({ seq })
 }
 
 /**

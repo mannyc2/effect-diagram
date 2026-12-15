@@ -37,12 +37,23 @@ const keyOf = (key: string, shift: boolean): BoardViewMessage | undefined => {
 const onFocusedLink = (): boolean =>
   typeof document !== "undefined" && document.activeElement?.closest?.("a[href]") != null
 
+/** A pointer's point for its message, with its event's time where the mount gave one. */
+const pointOf = (
+  { x, y, pointer, t }: {
+    readonly x: number
+    readonly y: number
+    readonly pointer: number
+    readonly t?: number | undefined
+  }
+) => t === undefined ? { x, y, pointer } : { x, y, pointer, t }
+
 /** The message of a gesture on the board's box. */
 const messageOf = /*#__PURE__*/ Gesture.$match({
-  Down: ({ x, y, pointer }) => BoardViewMessage.PressedPointer({ x, y, pointer }),
-  Move: ({ x, y, pointer }) => BoardViewMessage.MovedPointer({ x, y, pointer }),
-  Up: ({ x, y, pointer }) => BoardViewMessage.ReleasedPointer({ x, y, pointer }),
-  Cancel: ({ x, y, pointer }) => BoardViewMessage.CancelledPointer({ x, y, pointer }),
+  Down: (g) => BoardViewMessage.PressedPointer(pointOf(g)),
+  Move: (g) =>
+    BoardViewMessage.MovedPointer(g.coalesced === undefined ? pointOf(g) : { ...pointOf(g), coalesced: g.coalesced }),
+  Up: (g) => BoardViewMessage.ReleasedPointer(pointOf(g)),
+  Cancel: (g) => BoardViewMessage.CancelledPointer(pointOf(g)),
   Wheel: ({ x, y, deltaX, deltaY, ctrl, meta }) => BoardViewMessage.Wheeled({ x, y, deltaX, deltaY, ctrl, meta }),
   Pinch: ({ x, y, scale }) => BoardViewMessage.Pinched({ x, y, scale }),
   Measured: ({ width, sizes }) => BoardViewMessage.MeasuredBoard({ width, sizes })

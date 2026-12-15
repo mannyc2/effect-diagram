@@ -1,7 +1,10 @@
 /**
  * The board's gestures, in one mount on its box, reported as they come: the pointer in the view's px (the drawing's
- * viewBox), captured for a press; the box's width and the measured copies of the page's cards; the wheels the board
- * takes, and two fingers. Which wheels are the board's follows the page's `wheelBehavior` (`ViewAdapter.wheelBehavior`,
+ * viewBox), captured for a press, each at its event's time, and a move with the points the browser merged into it
+ * (`getCoalescedEvents`), each at its own; the box's width and the measured copies of the page's cards; the wheels the
+ * board takes, and two fingers. An event's time is on the Effect `Clock`: the Clock's now as the mount hears it, less
+ * the event's age on the page's clock (`performance.now() - timeStamp`), so a sample the view sends late keeps it.
+ * Which wheels are the board's follows the page's `wheelBehavior` (`ViewAdapter.wheelBehavior`,
  * the mount's args): every wheel where it is "zoom" or "pan", none where it is "none", and where it is not given only
  * Control or Command with the wheel (a trackpad's pinch comes so), so an embedded board never takes the page's scroll.
  * A wheel the board takes has its default prevented; any other is the page's, and scrolls. A pointer on a plugin's
@@ -9,6 +12,7 @@
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -23,18 +27,32 @@ interface Point {
   readonly x: number
   readonly y: number
   readonly pointer: number
+  /** When its event happened, on the Effect `Clock`, where the mount heard one: else the view stamps it as it sends. */
+  readonly t?: number | undefined
+}
+
+/** A point the browser merged into a move, at its own time on the Effect `Clock`. */
+interface Coalesced {
+  readonly x: number
+  readonly y: number
+  readonly t: number
+}
+
+/** A move's point, and the points the browser merged into it before its own, in order, where it merged any. */
+interface Moved extends Point {
+  readonly coalesced?: ReadonlyArray<Coalesced> | undefined
 }
 
 /**
  * What the gesture mount reports: a pointer's press, move, release or cancel at a point of the view (the drawing's
- * viewBox); a wheel the board takes, its deltas at a point, with Control held (`ctrl`, as a trackpad's pinch comes) or
+ * viewBox), at its event's time, a move with the points the browser merged into it; a wheel the board takes, its deltas at a point, with Control held (`ctrl`, as a trackpad's pinch comes) or
  * not, and Command (`meta`) apart from it; two fingers spread by a scale about a point; and the box's width with the
  * sizes its cards' hidden copies measured at.
  * @stability unstable
  */
 export type Gesture = Data.TaggedEnum<{
   Down: Point
-  Move: Point
+  Move: Moved
   Up: Point
   Cancel: Point
   Wheel: {
@@ -77,9 +95,11 @@ export const TrackGestures = /*#__PURE__*/ Mount.makeStream(
       let behavior = args.wheelBehavior
       return Effect.andThen(
         Effect.forkScoped(Stream.runForEach(changes, (now) => Effect.sync(() => (behavior = now.wheelBehavior)))),
-        Effect.acquireRelease(
-          Effect.sync(() => listen(node, () => behavior, (g) => Queue.offerUnsafe(queue, g))),
-          (stop) => Effect.sync(stop)
+        Clock.clockWith((clock) =>
+          Effect.acquireRelease(
+            Effect.sync(() => listen(node, () => behavior, (g) => Queue.offerUnsafe(queue, g), clock)),
+            (stop) => Effect.sync(stop)
+          )
         )
       )
     })
@@ -121,16 +141,39 @@ export const inViewBox = (svg: SVGSVGElement, cx: number, cy: number): Scene.Poi
   }
 }
 
-const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gesture) => void) => {
+/**
+ * When events happened, on the Effect `Clock`, read as the mount hears one: the Clock's now, less each event's age on
+ * the page's clock (`performance.now() - timeStamp`); an event of no age, or of none a number reads, at now. Both
+ * clocks are read once, so a move's merged events keep their order.
+ */
+const timesOf = (clock: Clock.Clock): (e: Event) => number => {
+  const [now, page] = [clock.currentTimeMillisUnsafe(), performance.now()]
+  return (e) => {
+    const age = page - e.timeStamp
+    return Number.isFinite(age) && age > 0 ? now - age : now
+  }
+}
+
+const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gesture) => void, clock: Clock.Clock) => {
   // The shown form's viewBox (a hidden form is 0 wide); the drawing's is the first.
   const at = (cx: number, cy: number) =>
     Option.match(Array.findFirst(node.querySelectorAll<SVGSVGElement>("svg.ed-root"), (s) => s.clientWidth > 0), {
       onNone: () => ({ x: cx, y: cy }),
       onSome: (svg) => inViewBox(svg, cx, cy)
     })
-  const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") =>
-    send(Gesture[phase]({ ...at(e.clientX, e.clientY), pointer: e.pointerId }))
-  const two = pinchOf(at, send, node, behavior)
+  // A move's merged points: the events its `getCoalescedEvents` lists before its own, which the browser lists last.
+  const coalesced = (e: PointerEvent, timeOf: (e: Event) => number) => {
+    const listed = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : []
+    const before = Array.filter(listed, (c) => c.timeStamp < e.timeStamp)
+    return Array.map(before, (c) => ({ ...at(c.clientX, c.clientY), t: timeOf(c) }))
+  }
+  const point = (e: PointerEvent, phase: "Down" | "Move" | "Up" | "Cancel") => {
+    const timeOf = timesOf(clock)
+    const p = { ...at(e.clientX, e.clientY), pointer: e.pointerId, t: timeOf(e) }
+    const merged = phase === "Move" ? coalesced(e, timeOf) : []
+    send(merged.length > 0 ? Gesture.Move({ ...p, coalesced: merged }) : Gesture[phase](p))
+  }
+  const two = pinchOf(at, send, node, behavior, (e) => timesOf(clock)(e))
   const active = new Set<number>()
   const down = (e: PointerEvent) => {
     if (e.button !== 0 || owned(e)) return
@@ -153,7 +196,7 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     point(e, e.type === "pointerup" ? "Up" : "Cancel")
   }
   const leave = (e: PointerEvent) => {
-    if (active.size === 0) send(Gesture.Cancel({ x: 0, y: 0, pointer: e.pointerId }))
+    if (active.size === 0) send(Gesture.Cancel({ x: 0, y: 0, pointer: e.pointerId, t: timesOf(clock)(e) }))
   }
   let width = -1
   let lastSizes: Readonly<Record<string, Board.Size>> = {}
@@ -196,13 +239,14 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
 
 /**
  * The camera's gestures: the wheels the board takes (`takes`, by `behavior` now); a second finger cancels the first's
- * press; 3rd+ ignored.
+ * press, at the second's time (`timeOf`); 3rd+ ignored.
  */
 const pinchOf = (
   at: (cx: number, cy: number) => Scene.Point,
   send: (g: Gesture) => void,
   node: HTMLElement,
-  behavior: () => WheelBehavior
+  behavior: () => WheelBehavior,
+  timeOf: (e: Event) => number
 ) => {
   const points = new Map<number, { x: number; y: number }>()
   let pinch: number | undefined
@@ -216,7 +260,7 @@ const pinchOf = (
     points.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (points.size !== 2) return false
     for (const id of points.keys()) {
-      if (id !== e.pointerId) send(Gesture.Cancel({ x: 0, y: 0, pointer: id }))
+      if (id !== e.pointerId) send(Gesture.Cancel({ x: 0, y: 0, pointer: id, t: timeOf(e) }))
     }
     pinch = spread()?.d ?? 0
     return true

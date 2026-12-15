@@ -19,6 +19,7 @@ import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -278,9 +279,15 @@ export const mount = <M>(
       down: (at) => act(Effect.andThen(pressCovers(at), byHand((h) => h.down(at), () => answer(pointer("Down", at))))),
       move: (at, options) => {
         const late = Math.max(0, options?.late ?? 0)
+        const merged = options?.merged ?? []
+        // With no DOM, the mount's report: the move at the TestClock's now, each merged point `before` ms before it.
         const answered = () =>
-          late > 0 ? Effect.andThen(TestClock.adjust(late), answer(pointer("Move", at))) : answer(pointer("Move", at))
-        return act(byHand((h) => later(late, h.move(at, options?.merged)), answered))
+          Effect.flatMap(Clock.currentTimeMillis, (now) => {
+            const coalesced = Array.map(merged, (m) => ({ ...m.at, t: now - m.before }))
+            const moved = Gesture.Move({ ...at, pointer: 1, t: now, ...(merged.length === 0 ? {} : { coalesced }) })
+            return late > 0 ? Effect.andThen(TestClock.adjust(late), answer(moved)) : answer(moved)
+          })
+        return act(byHand((h) => later(late, h.move(at, merged)), answered))
       },
       up: (at) => act(byHand((h) => h.up(at), () => answer(pointer("Up", at)))),
       key: (key, shift = false) => act(fire(key === "Space" ? " " : key, false, shift)),

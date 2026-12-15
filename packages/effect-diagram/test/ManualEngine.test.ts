@@ -18,15 +18,17 @@
  *
  * - b pinned at 300, 260: b there, and a, c and d where the grid puts them.
  * - c pinned at x 300 alone: c at 300, 93, still on its row, and the rest where the grid puts them.
- * - a pinned at 500, 15 and d at 30, 400: b and c where the grid puts them.
+ * - a pinned at 500, 0 and d at 0, 400, their boxes past the frame's top and left edges: b and c where the grid puts
+ *   them. The engine keeps its frame, a pin's: what passes its edge moves nothing (the drawing's frame takes it).
  *
- * Then on one to nine nodes, each a size of its own: each node pinned on x, on y and on both, away from the grid,
- * moves no other node, and keeps the grid's place on an axis it is not pinned on. Every pin keeps its box inside the
- * engine's frame, as a free chart's moves do, and these nodes have no lines: whatever passes the frame's top or left
- * edge, a box or a line's detour, moves the whole drawing to start at zero, every engine's alike (the composer's).
+ * Then on one to nine nodes, each a size of its own, the first joined to the rest: each node pinned on x, on y and
+ * on both, past the frame's edges and away from the grid, and onto the first node's place (where the line between
+ * the two loops past the frame's top), moves no other node, and keeps the grid's place on an axis it is not pinned on.
  *
  * Shown failing on an engine that grids the nodes no pin holds among themselves, as the engine did before M2 (which
- * put that grid right of the pinned nodes besides), and on one that sizes the cells by those nodes alone.
+ * put that grid right of the pinned nodes besides); on one that sizes the cells by those nodes alone; and on one that
+ * moves the drawing to start at zero when anything passes the top or left edge, as the composer does an engine's that
+ * honours no `Pin`.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Layout from "effect-diagram/Layout"
@@ -42,11 +44,13 @@ type ById = Record.ReadonlyRecord<string, Middle>
 /** Each node's middle once placed, by id. */
 type Middles = (graph: Layout.Graph) => Effect.Effect<ById, Problem.DiagramError>
 
-const real: Middles = (graph) =>
+const middlesOf = (engine: Layout.Engine): Middles => (graph) =>
   Effect.map(
-    place(Layout.manual, graph),
+    place(engine, graph),
     (placed) => Record.fromEntries(Array.map(graph.nodes, (n) => [n.id, at(graph, placed, n.id)] as const))
   )
+
+const real = middlesOf(Layout.manual)
 
 /** The nodes a pin holds on both axes, and where. */
 const held = (graph: Layout.Graph): ReadonlyMap<string, Middle> =>
@@ -72,6 +76,13 @@ const unsized: Middles = (graph) => {
   return real({ ...graph, nodes: Array.map(graph.nodes, (n) => (pins.has(n.id) ? { ...n, width: 0, height: 0 } : n)) })
 }
 
+const CLAIMED = Layout.capabilitiesOf(Layout.manual)
+/** Broken: the manual engine as one that honours no `Pin`, whose drawing the composer moves to start at zero. */
+const shifted = middlesOf(Layout.engine({
+  ...(Layout.manual.level ?? Layout.manual),
+  capabilities: { ...CLAIMED, honours: new Set(Array.filter([...CLAIMED.honours], (tag) => tag !== "Pin")) }
+}))
+
 /** The fan with b 100 px wide. */
 const FAN: Layout.Graph = { ...fan, nodes: Array.map(fan.nodes, (n) => (n.id === "b" ? { ...n, width: 100 } : n)) }
 
@@ -92,11 +103,11 @@ const ANSWERS: ReadonlyArray<readonly [string, Layout.Graph, ById]> = [
     c: [300, 93],
     d: [154, 93]
   }],
-  ["a and d pinned", pinned({ _tag: "Pin", part: "a", x: 500, y: 15 }, { _tag: "Pin", part: "d", x: 30, y: 400 }), {
-    a: [500, 15],
+  ["a and d pinned", pinned({ _tag: "Pin", part: "a", x: 500, y: 0 }, { _tag: "Pin", part: "d", x: 0, y: 400 }), {
+    a: [500, 0],
     b: [174, 15],
     c: [30, 93],
-    d: [30, 400]
+    d: [0, 400]
   }]
 ]
 
@@ -108,21 +119,24 @@ const table = (middles: Middles) =>
     concurrency: 1
   })
 
-/** `n` nodes, each a size of its own, and no lines. */
+/** `n` nodes, each a size of its own, the first joined to the rest. */
 const sized = (n: number): Layout.Graph => ({
   direction: "TB",
   nodes: Array.makeBy(n, (i) => ({ ...node(`n${i}`), width: 20 + ((i * 37) % 90), height: 10 + ((i * 23) % 50) })),
-  edges: [],
+  edges: Array.makeBy(n - 1, (i) => ({ id: `e${i}`, from: "n0", to: `n${i + 1}` })),
   groups: [],
   rules: []
 })
 
-/** Each pin on each node, away from the grid and inside the frame: x alone, y alone, both. */
-const PINS = [{ x: 700 }, { y: 999 }, { x: 640, y: 515 }] as const
+/** Each pin on each node: x alone past the left edge, y alone, both past the top, and onto the first node's place. */
+const pinsFor = (grid: ById): ReadonlyArray<{ readonly x?: number; readonly y?: number }> => {
+  const [x, y] = grid["n0"] ?? [NaN, NaN]
+  return [{ x: -70 }, { y: 999 }, { x: 640, y: -15 }, { x, y }]
+}
 
 /**
- * Over one to nine nodes, each node pinned each way: the moves of other nodes, and of the pinned node's free
- * axis, from the grid's places, and how many pins were tried.
+ * Over one to nine nodes, each node pinned each way: the moves of other nodes, and of the pinned node's free axis,
+ * from the grid's places, and how many pins were tried.
  */
 const pinsMoveNothing = (middles: Middles) =>
   Effect.gen(function*() {
@@ -132,13 +146,13 @@ const pinsMoveNothing = (middles: Middles) =>
       const graph = sized(n)
       const grid = yield* middles(graph)
       for (const target of graph.nodes) {
-        for (const pin of PINS) {
+        for (const pin of pinsFor(grid)) {
           const got = yield* middles({ ...graph, rules: [{ _tag: "Pin", part: target.id, ...pin }] })
           tried += 1
           for (const other of graph.nodes) {
             const [was, now] = [grid[other.id] ?? [NaN, NaN], got[other.id] ?? [NaN, NaN]]
             const mine = other.id === target.id
-            const kept = [mine && "x" in pin ? pin.x : was[0], mine && "y" in pin ? pin.y : was[1]]
+            const kept = [mine ? pin.x ?? was[0] : was[0], mine ? pin.y ?? was[1] : was[1]]
             if (now[0] !== kept[0] || now[1] !== kept[1]) moved.push(`${n} nodes, ${target.id} pinned: ${other.id}`)
           }
         }
@@ -151,13 +165,15 @@ describe("the manual engine: pinning one node moves no other", () => {
   it.effect("the fan, nothing pinned, b pinned, c pinned on x, a and d pinned: each middle worked by hand", () =>
     Effect.gen(function*() {
       expect(yield* table(real)).toEqual(WANT)
-      for (const broken of [regridded, unsized]) expect(yield* table(broken)).not.toEqual(WANT)
+      for (const broken of [regridded, unsized, shifted]) expect(yield* table(broken)).not.toEqual(WANT)
     }))
 
-  it.effect("one to nine nodes of their own sizes, each node pinned on x, on y and on both", () =>
+  it.effect("one to nine nodes of their own sizes, each node pinned on x, on y, on both and onto the first", () =>
     Effect.gen(function*() {
-      // 45 nodes, three pins each.
-      expect(yield* pinsMoveNothing(real)).toEqual({ moved: [], tried: 135 })
-      for (const broken of [regridded, unsized]) expect((yield* pinsMoveNothing(broken)).moved).not.toEqual([])
+      // 45 nodes, four pins each.
+      expect(yield* pinsMoveNothing(real)).toEqual({ moved: [], tried: 180 })
+      for (const broken of [regridded, unsized, shifted]) {
+        expect((yield* pinsMoveNothing(broken)).moved).not.toEqual([])
+      }
     }))
 })

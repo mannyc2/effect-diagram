@@ -372,6 +372,36 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline pulls its
       expect(Array.map([0.1, 0.5, 0.9], (t) => boxAt(film(line, lens)(t)))).toEqual(grown)
     }
   )
+
+  /** The lip's contour as a blend leaves it: how many segments, and whether it closes. */
+  const shapeOf = (scene: Scene.Scene): string => {
+    const m = scene.marks[0]
+    const c = m?._tag === "Path" ? m.outline.contours[0] : undefined
+    return c === undefined ? "none" : `${(c.points.length - 2) / 6} ${c.closed ? "closed" : "open"}`
+  }
+
+  /**
+   * A drag's landings begin fades over fades: here the lip shut, then open, then open again, each fade 0.7 of the way
+   * to the new, forty times. The shut lip runs 40.94 px round (the upper lip 20, its sides 4.47 each and the lower lip
+   * 12) and the line 40 retraced, so at a segment every 2 px each is cut to 20, the line's ends on the lip's corners
+   * 10 segments apart each way. Each fade after meets a closed loop of 20 with the line's ends on its corners 0 and
+   * 10, so it stays 20, and closed. Run open, the count grew a segment every round or so: 33 after forty.
+   */
+  it.fails(
+    "fades begun over fades of an open lip and a closed one keep its count: 20 segments, closed, every time (morph outline.ts align runs the closed outline open; morph's, M2)",
+    () => {
+      const open = lip(outline([[0, 10], [10, 10], [20, 10]], false))
+      const shut = lip(outline([[0, 10], [10, 10], [20, 10], [16, 12], [10, 12], [4, 12]], true))
+      const renders = [shut, open, open]
+      const shapes: Array<string> = []
+      let shown = open
+      for (let k = 0; k < 40; k++) {
+        shown = Morph.between(shown, renders[k % 3] ?? open, 0.7)
+        shapes.push(shapeOf(shown))
+      }
+      expect(shapes).toEqual(Array.makeBy(40, () => "20 closed"))
+    }
+  )
 })
 
 describe("GROUP_SNAPS: a landing's fade moves a mark its group places as the group moves", () => {

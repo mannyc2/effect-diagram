@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import type * as Drag from "effect-diagram/Drag"
+import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
@@ -14,7 +15,7 @@ import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { driver } from "../feel/engine.ts"
 import { asBuilt, correct, type Kernel, variants } from "../feel/kernel.ts"
-import { type Act, cases, draw, type Far, farTarget, type Slider, Spec, target } from "../feel/slider.ts"
+import { type Act, cases, draw, type Far, farTarget, type Slider, Spec, target, UNIT, X0 } from "../feel/slider.ts"
 
 describe("the feel laws on the correct slider engine", () => {
   for (const law of laws) {
@@ -239,6 +240,36 @@ describe("a point inside the press's tremor radius is still only once a move has
         expect(result?.checked).toBeGreaterThan(0)
       }))
   }
+})
+
+describe("blend's fade bound is past what the pointer explains (JOIN_FADES)", () => {
+  // `c` with a lever: a 10 px square under the rails that moves 40 px for each px the knob moves, as a lid's far edge
+  // swings further than the point it is held by. Only `c` drags. The blend of `c` tracks the pointer at once, unfaded:
+  // a 1.5 px step of the walk moves the lever 60 screen px, within twice the listed renders' 40 px a px over the step
+  // and half a px (120.5 px), which the pointer explains (the first match, past the tremor radius, moves it 120 px
+  // for the walk's second 1.5 px step). The fade bound alone would allow a frame's 1/14.4 of the scene's 624.82 px
+  // diagonal, and 1.5 px and half a px: 45.39 screen px at zoom 1, 23.70 at zoom 0.5.
+  const LEVER = 40
+  const levered = (s: Slider): Scene.Scene =>
+    Scene.overlay(draw(s), [{
+      _tag: "Rect",
+      id: "lever",
+      role: "decoration",
+      ...Scene.box(X0 + LEVER * UNIT * s.c - 5, 370, 10, 10)
+    }])
+  const lever: Drag.Target<Slider, Act> = {
+    ...target,
+    render: (state) => Effect.succeed(levered(state)),
+    specAt: (state, scene, part, at) =>
+      part === "knob:c" ? target.specAt(state, scene, part, at) : new Spec(undefined, state)
+  }
+  const leverCases = Array.map(cases, ({ state }) => ({ state, scene: levered(state) }))
+  it.effect("blend holds where a between moves a lever 40 px for each px of the pointer, drawn at once", () =>
+    Effect.gen(function*() {
+      const [result] = yield* feelWith(driver(correct))(lever, leverCases, { laws: ["blend"] })
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
 })
 
 describe("no vacuous pass", () => {

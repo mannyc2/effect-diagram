@@ -193,6 +193,12 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       expect(yield* InteractionLaws.unifiedCameraLaw(stage)).toEqual(OK("unifiedCameraLaw"))
     }))
 
+  /**
+   * Deaf to its options, a stage pans no wheel where the page asks one to pan: the law's case of Command's wheels, under
+   * "pan", ends with a plain wheel of (30, 40) at the drawing's middle, (150, 50), which pans by (-30, -40). Zoomed by
+   * it instead, by `2 ^ (-40 / 500)` = 0.94606 about (150, 50) (the wheels before it zoom alike either way), it takes
+   * what showed at (0, 0) to (150 - 150 × 0.94606, 50 - 50 × 0.94606) = (8.09, 2.70).
+   */
   it.effect("unifiedCameraLaw fails on a zoom about the origin, deaf options, pinned marks moved, and hosts apart", () =>
     Effect.gen(function*() {
       const origin = yield* InteractionLaws.unifiedCameraLaw(aboutOrigin)
@@ -203,7 +209,7 @@ describe("InteractionLaws, suite 4: a page's accept, and the camera", () => {
       const deafToOptions = yield* InteractionLaws.unifiedCameraLaw(optionless)
       expect([deafToOptions.ok, deafToOptions.message]).toEqual([
         false,
-        expect.stringMatching(/^the stage's .+ zoomed from \S+ to \S+, not \S+$/)
+        "the stage's wheel of (30, 40) at (150, 50) moved what showed at (0, 0) to (8.09, 2.7), not (-30, -40)"
       ])
       const moved = yield* InteractionLaws.unifiedCameraLaw(unpinned)
       expect([moved.ok, moved.message]).toEqual([

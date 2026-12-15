@@ -12,10 +12,11 @@
  *
  * The law runs too on every other type whose parts move, over the models `arbitrary` draws (50 runs each), and checks
  * nothing on those none of whose parts move: info, radar and Venn. Pinned, it fails where the keys land a move a pointer
- * finds no place for (`Drag.targetOf`: the state draws no held part), or carry another edit than `Diagram.moves`
- * offers: on a Wardley link's end moved onto its own other end, at 50 runs on a link's end moved onto a part of the
- * pipeline it joins, on a treemap's node moved out of its section where it has less than a pixel of room, on a
- * swimlane's line moved onto an empty lane, and on a quadrant's point or an XY chart's bar off the grid a drop rounds to.
+ * finds no place for (`Drag.targetOf`: the state draws no held part): on a Wardley link's end moved onto its own other
+ * end, at 50 runs on a link's end moved onto a part of the pipeline it joins, on a treemap's node moved out of its
+ * section where it has less than a pixel of room, and on a swimlane's line moved onto an empty lane. It holds on a
+ * quadrant's point and an XY chart's bar off the grid a drop rounds to: the keys show a nudge as its drop lands it, and
+ * `Diagram.moves` offers it so.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
@@ -375,17 +376,16 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
       expect(yield* overOne(Swimlane, model)).toEqual(OK("keyboardDragLaw"))
     }))
 
-  // Fails: "value:0.262,0.123 carries another edit than Diagram.moves offers". The keys show a nudge as a drop lands it,
-  // rounded to thousandths (x 0.262, y 0.123); `Diagram.moves` offers it unrounded (x 0.26234, y 0.1234).
-  it.effect.fails("keyboardDragLaw holds on a quadrant point off the thousandths a drop rounds to (M2)", () =>
+  // The keys show a nudge as a drop lands it, on thousandths (x 0.262, y 0.123), and `Diagram.moves` offers it so: the
+  // keys step from where a drop leaves the point (`valueSpec`).
+  it.effect("keyboardDragLaw holds on a quadrant point off the thousandths a drop rounds to (M2)", () =>
     Effect.gen(function*() {
       const model = { points: [{ label: "Docs", x: 0.31234, y: 0.1234 }] }
       expect(yield* overOne(QuadrantChart, model)).toEqual(OK("keyboardDragLaw"))
     }))
 
-  // Fails: "value:25.12 carries another edit than Diagram.moves offers": the keys show 25.12, the hundredths a drop
-  // rounds to; `Diagram.moves` offers 25.123.
-  it.effect.fails("keyboardDragLaw holds on an XY chart's bar off the hundredths a drop rounds to (M2)", () =>
+  // The same on hundredths: the keys show 25.12, and `Diagram.moves` offers it.
+  it.effect("keyboardDragLaw holds on an XY chart's bar off the hundredths a drop rounds to (M2)", () =>
     Effect.gen(function*() {
       const model = {
         series: [{ kind: "bar" as const }],

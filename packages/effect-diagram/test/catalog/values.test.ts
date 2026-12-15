@@ -163,7 +163,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.valueSpec", (it) => {
       expect(yield* held(unbounded)).not.toEqual(ANSWER)
     }))
 
-  it.effect.fails("a key's move is the edit its drop lands, on a point and a bar off the grid a drop rounds to (M2)", () =>
+  it.effect("a key's move is the edit its drop lands, on a point and a bar off the grid a drop rounds to (M2)", () =>
     Effect.gen(function*() {
       // A drop puts Docs, at 0.31234 across and 0.1234 up, on the quadrant's thousandths: 0.312 and 0.123. A key moves
       // it a twentieth from there: 0.262 or 0.362 across, 0.073 or 0.173 up, each offered as its drop lands it.
@@ -203,7 +203,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.valueSpec", (it) => {
         ([x, y]) => `${x} by ${y}`,
         { precision: 10 }
       )
-      // x nudged to 0.375 and 0.625, shown to tenths (0.4 and 0.6); y only up, its floor at 2.
+      // x nudged a step of 0.125 on the tenths a drop rounds to, a tenth: to 0.4 and 0.6; y only up, its floor at 2.
       expect(Array.map(Drag.reach(spec), (c) => [c.key, c.label])).toEqual([
         ["value:0.4,2", "0.4 by 2"],
         ["value:0.6,2", "0.6 by 2"],

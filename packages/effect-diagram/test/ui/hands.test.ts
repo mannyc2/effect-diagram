@@ -8,10 +8,12 @@
  * Worked by hand from the events recorded in headless Chrome 151 (m2's `ui-events.md`) and the mount's reading of them
  * (`gestures.ts`). A mouse that comes to a point from elsewhere moves there first with no button held, a hover
  * (`Move`); a press is `Down`; each move while pressed a `Move`; the release `Up`, and the `lostpointercapture` and the
- * `click` Chrome fires after it nothing more. Two fingers are touches 2 and 3: the first's press is a `Down`, which the
- * second's press cancels (`Cancel 2`); each finger's move is then a `Pinch`, two to a step over four steps; the second
- * finger's lift is nothing more, and the first's is its `Up`, then a `Cancel` as it leaves the screen with no pointer
- * left on the box. Chrome's own run of the same pinch gave the board this order. The pinch's moves spread the fingers
+ * `click` Chrome fires after it nothing more. Two fingers are touches 2 and 3, each pressed at what the view drew where
+ * it lands: the first's press waits in the mount till it is known (spec 04 §3.3), and the second lands before the
+ * first moves, so it is never sent; each finger's move is then a `Pinch`, two to a step over four steps; both fingers
+ * are the pinch's, so their lifts are nothing more. Chrome's own run of the same pinch gave the board, before the
+ * touch's press waited, the first's `Down`, its `Cancel` at the second's press, the pinches, the first's `Up` and a
+ * `Cancel` as it left the screen. The pinch's moves spread the fingers
  * from 100 px apart to 150, each finger's move a pinch of the new gap over the last, so the board's zoom ends at the
  * product of them, 150 / 100. Control with the wheel is the board's where its page gives no `wheelBehavior` ("only
  * Control or Command with the wheel", spec 04 §3), the mouse coming to it first, zooming it by `2 ^ (100 / 500)` for
@@ -78,11 +80,11 @@ describe("TestBoard's hands, with a DOM: the board gets what the gesture mount m
       expect(Array.drop(given, pressed)).toEqual(["Down 1", "Move 1", "Move 1", "Move 1", "Move 1", "Up 1"])
     })))
 
-  it.effect("two fingers: a press the second cancels, a pinch per finger's move, then the first's end", () =>
+  it.effect("two fingers: the first's press never sent, a pinch per finger's move, and nothing of their lifts", () =>
     run(Effect.gen(function*() {
       const { t, given } = yield* recordedView()
       yield* t.pinch({ x: 300, y: 150 }, 1.5)
-      expect(given).toEqual(["Down 2", "Cancel 2", ...Array.replicate("Pinch", 8), "Up 2", "Cancel 2"])
+      expect(given).toEqual(Array.replicate("Pinch", 8))
       expect((yield* zoomOf(t)) - 1.5).toBeCloseTo(0, 9)
     })))
 

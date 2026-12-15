@@ -135,7 +135,9 @@ export interface ViewAdapter<M> {
   readonly changes: Stream.Stream<unknown>
   /**
    * The board's every form for the model and look it stands at, each from the width it starts at: what a view given
-   * no width draws until it measures its box (M2). Plain, for a view's render.
+   * no width draws until it measures its box (M2). Drawn where the document changes, not on the read; none once the
+   * board has a width. Why (M2): a draw may wait (a text measure that suspends), which a plain read cannot, and a
+   * board with a width draws the one form its scene is. Plain, for a view's render.
    */
   readonly forms: () => ReadonlyArray<{ readonly from: number; readonly scene: Scene.Scene }>
   /** The board's camera (`Board.camera`): where a view looks, read and set by a plugin, as a minimap's press does (M2). */

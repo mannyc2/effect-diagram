@@ -162,24 +162,39 @@ const back = <M, E>(live: Live<M, E>, d: Dragging<M>, motion: Transition.Transit
     : home(live, d.mover, d.preview, motion)
 
 /**
- * Ends the drag: a drop lands the choice's patch as one change (through `accept`, made against the version the drag's
- * actions are made on); a cancel, or a drop on nothing or refused, plays back to the board's state.
+ * A drag's end decided: a drop lands the choice's patch as one change (through `accept`, made against the version the
+ * drag's actions are made on); a cancel, or a drop on nothing, lands nothing. Its transitions, and whether it landed.
+ */
+const decided = <M, E>(live: Live<M, E>, h: Held<M>, d: Dragging<M>, how: "drop" | "cancel") =>
+  Effect.gen(function*() {
+    const motion = Drag.transitions(yield* d.session.spec).drop
+    const choice = how === "drop"
+      ? yield* d.session.drop
+      : yield* Effect.as(d.session.cancel, Option.none<Choice>())
+    const plays = d.mover === undefined ? motion : landing(live, d.mover, d.preview, motion)
+    const landed = yield* Option.match(choice, {
+      onNone: () => Effect.succeed(false),
+      onSome: (c) => Effect.map(Effect.exit(land(live, "model", c.patch, "user", plays, h.baseVersion)), Exit.isSuccess)
+    })
+    return [motion, landed] as const
+  })
+
+/**
+ * Ends the drag (`decided`), the state showing it till its end is known (`Live.ending`): a drop that lands shows it
+ * ended in its own commit, at its version; one that lands nothing, or a cancel, as it ends, at the version it began
+ * at. A cancel, or a drop on nothing or refused, plays back to the board's state.
  */
 const end = <M, E>(live: Live<M, E>, h: Held<M>, how: "drop" | "cancel") =>
   Effect.gen(function*() {
     live.held = undefined
     const d = h.phase
     if (d._tag !== "Dragging") return
-    const motion = Drag.transitions(yield* d.session.spec).drop
-    const choice = how === "drop"
-      ? yield* d.session.drop
-      : yield* Effect.as(d.session.cancel, Option.none<Choice>())
-    yield* release(live)
-    const plays = d.mover === undefined ? motion : landing(live, d.mover, d.preview, motion)
-    const landed = yield* Option.match(choice, {
-      onNone: () => Effect.succeed(false),
-      onSome: (c) => Effect.map(Effect.exit(land(live, "model", c.patch, "user", plays, h.baseVersion)), Exit.isSuccess)
+    live.ending = live.doc.value.version
+    const ended = Effect.suspend(() => {
+      live.ending = undefined
+      return release(live)
     })
+    const [motion, landed] = yield* Effect.ensuring(decided(live, h, d, how), ended)
     if (!landed) yield* back(live, d, motion)
   })
 

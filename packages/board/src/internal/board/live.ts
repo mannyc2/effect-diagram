@@ -261,6 +261,12 @@ export interface Live<M, E> {
   readonly reduced: () => boolean
   onScreen: Scene.Scene
   held?: Held<M> | undefined
+  /**
+   * The version the document stood at as the drag in hand began to end (`input.ts`'s `end`: its drop through `accept`
+   * and landing, or its cancel); none once it has. While the document stands there the state shows the drag, so the
+   * change that shows it ended shows what it landed: a drop's commit, at its version, or the version it began at.
+   */
+  ending: number | undefined
   sizes: Readonly<Record<string, Size>>
   /**
    * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
@@ -386,7 +392,7 @@ type Viewing<M> = Pick<State<M>, "selection" | "interaction">
 /**
  * The state as a view reads it: the document and its drawing as committed, and the camera, over the view's own (`s`'s
  * selection and interaction). A part the scene no longer draws is let go: unselected, no longer hovered; a drag no
- * longer held shows as idle.
+ * longer held shows as idle once its end is known: its drop's commit, or the end itself (`ending`).
  */
 const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const doc = live.doc.value
@@ -394,7 +400,8 @@ const project = <M, E>(live: Live<M, E>, s: State<M>): State<M> => {
   const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
   const kept = (part: string) => present === undefined || present.has(part)
   const i = s.interaction
-  const gone = (i._tag === "Dragging" && live.held === undefined) || (i._tag === "Hover" && !kept(i.part))
+  const gone = (i._tag === "Dragging" && live.held === undefined && live.ending !== doc.version) ||
+    (i._tag === "Hover" && !kept(i.part))
   return {
     ...s,
     model: doc.model,

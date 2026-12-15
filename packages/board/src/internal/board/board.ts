@@ -199,6 +199,7 @@ const liveFor = <M, E, R>(
           onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
         }),
       onScreen: first.scene,
+      ending: undefined,
       sizes: {},
       moves: undefined,
       pending: 0,

@@ -94,22 +94,60 @@ const indexToken = (keys: ReadonlyArray<string>, index: number): string | number
 }
 
 /**
- * The part taken out of its collection and put back at `to` (its index once it is out; the length, at the end), both
- * by index tokens, so the patch says where the part goes: what `heldAfter` reads for a part known by its place.
+ * The part and the `n - 1` after it that it holds taken out of its collection and put back from `to` (the index once
+ * they are out; the length, at the end), all by index tokens, so the patch says where the part goes: what `heldAfter`
+ * reads for a part known by its place.
  */
-const reorder = (cx: Context, to: number): Patch.Patch => [
-  { op: "remove", path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, cx.i)]) },
-  {
+const reorder = (cx: Context, to: number, n: number): Patch.Patch => [
+  ...Array.makeBy(n, (): Patch.Operation => ({
+    op: "remove",
+    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, cx.i)])
+  })),
+  ...Array.makeBy(n, (k): Patch.Operation => ({
     op: "add",
-    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, to)]),
-    value: Patch.toJson(cx.own.elements[cx.i])
-  }
+    path: Part.pointer([cx.part.collection, indexToken(cx.own.keys, to + k)]),
+    value: Patch.toJson(cx.own.elements[cx.i + k])
+  }))
 ]
 
-/** Order: an ordered collection puts the part before each sibling, or after the last. */
+/** The field of the part's parent reference within its own collection (a sequence's step's `in`), if it has one. */
+const ownParent = (cx: Context): string | undefined =>
+  Option.getOrUndefined(
+    Option.flatMap(
+      Array.findFirst(cx.catalog.refs, (r) =>
+        r.from === cx.part.collection && r.parent && r.at.length === 1 && r.to.includes(cx.part.collection)),
+      (r) =>
+        Array.head(r.at)
+    )
+  )
+
+/**
+ * How many parts from index `j` on the part there holds as a run: itself and every part right after it that it
+ * holds by the parent reference `field`, however deep (a sequence's block and the steps that name it, which follow
+ * it). One where there is no such reference.
+ */
+const runAt = (cx: Context, field: string | undefined, j: number): number => {
+  const held = new Set<string | undefined>([cx.own.keys[j]])
+  let k = j + 1
+  for (; field !== undefined && k < cx.own.elements.length; k++) {
+    const e = cx.own.elements[k]
+    const v = Predicate.isObject(e) ? e[field] : undefined
+    if (typeof v !== "string" || !held.has(v)) break
+    held.add(cx.own.keys[k])
+  }
+  return k - j
+}
+
+/**
+ * Order: an ordered collection puts the part before each sibling, or after the last, with the parts after it that it
+ * holds (a sequence's block moves with its steps, which must follow it): before a sibling is where the sibling
+ * stands, after the last is past the parts that one holds.
+ */
 export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const siblings = cx.placed
   if (!cx.own.info.order || siblings.length < 2 || cx.grab._tag === "End") return []
+  const field = ownParent(cx)
+  const n = runAt(cx, field, cx.i)
   const spread = (axis: "x" | "y") => {
     const v = Array.map(siblings, (s) => boxMid(s.box, axis))
     return Number.ReducerMax.combineAll(v) - Number.ReducerMin.combineAll(v)
@@ -121,13 +159,14 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
     const [after, before] = [others[s - 1], others[s]]
     const ref = before ?? after
     if (ref === undefined) continue
-    const to = before !== undefined ? (before.j > cx.i ? before.j - 1 : before.j) : ref.j > cx.i ? ref.j : ref.j + 1
+    const at = before !== undefined ? before.j : ref.j + runAt(cx, field, ref.j)
+    const to = at > cx.i ? at - n : at
     if (to === cx.i) continue
     const [pos, c] = [slotPos(after, before, along, 8, 0), center(ref.box)]
     const label = `Put ${cx.label} ${slotWhere(cx, after, before)}`
     out.push(
       fixed(
-        { key: `order:${s}`, gesture: "order", label, patch: reorder(cx, to), layout: [] },
+        { key: `order:${s}`, gesture: "order", label, patch: reorder(cx, to, n), layout: [] },
         along === "x" ? { x: pos, y: c.y } : { x: c.x, y: pos }
       )
     )
@@ -136,23 +175,26 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
 }
 
 /**
- * Whether the engine that drew the scene lays groups out level by level, as `Layout`'s composer does an engine that
- * honours `Group` (one that places the whole drawing at once only where a `Group` rule, the last for its group, gives
- * a group a gap or an engine of its own): it draws no line between a group and a part inside it.
+ * Whether an engine lays groups out level by level, as `Layout`'s composer does an engine that honours `Group` (one
+ * that places the whole drawing at once only where a `Group` rule, the last for its group, gives a group a gap or an
+ * engine of its own): it draws no line between a group and a part inside it.
  */
-const levelled = (cx: Context, engines: ReadonlyArray<Layout.Engine>): boolean =>
-  Option.exists(Array.findFirst(engines, (e) => e.name === cx.scene.engine), (engine) => {
-    const level = engine.level ?? engine
-    if (!level.honors.includes("Group")) return false
-    if ((engine.meta ?? level.meta)?.wholeGraph !== true) return true
-    const layout = cx.rec["layout"]
-    const rules = Predicate.isObject(layout) ? layout["rules"] : undefined
-    const own = new Map<unknown, Rec>()
-    if (Array.isArray(rules)) {
-      for (const r of rules) if (Predicate.isObject(r) && r["_tag"] === "Group") own.set(r["group"], r)
-    }
-    return Array.some([...own.values()], (r) => r["gap"] !== undefined || (r["engine"] ?? engine.name) !== engine.name)
-  })
+const levels = (cx: Context, engine: Layout.Engine): boolean => {
+  const level = engine.level ?? engine
+  if (!level.honors.includes("Group")) return false
+  if ((engine.meta ?? level.meta)?.wholeGraph !== true) return true
+  const layout = cx.rec["layout"]
+  const rules = Predicate.isObject(layout) ? layout["rules"] : undefined
+  const own = new Map<unknown, Rec>()
+  if (Array.isArray(rules)) {
+    for (const r of rules) if (Predicate.isObject(r) && r["_tag"] === "Group") own.set(r["group"], r)
+  }
+  return Array.some([...own.values()], (r) => r["gap"] !== undefined || (r["engine"] ?? engine.name) !== engine.name)
+}
+
+/** Whether a move's drawing may lay groups out level by level: an engine it may be laid out by (`drawnBy`) does. */
+const levelled = (cx: Context, engines: ReadonlyArray<Layout.Engine>, drawnBy: ReadonlyArray<string>): boolean =>
+  Array.some(engines, (e) => Array.contains(drawnBy, e.name) && levels(cx, e))
 
 /** The part a part sits in (`collection/key`), by the first parent reference of its own that names one. */
 const parentOf = (cx: Context, part: string): Option.Option<string> =>
@@ -202,18 +244,24 @@ const otherEnd = (cx: Context, q: Option.Option<Part.RefSite>): Option.Option<st
 
 /**
  * End: the grabbed end of a line goes to each other part its reference may name, but where the line would only
- * repeat one already drawn (the same ends, words and look), and, on a drawing whose engine lays groups out level by
- * level (`engines`, by the scene's), where the line would join a part to a group around it, which that layout draws
- * not at all. A repeat is legal, as Mermaid's `A --> B` twice is, and drawn bowed apart; a drag that makes one adds
- * nothing a reader sees but a second copy.
+ * repeat one already drawn (the same ends, words and look), and, where an engine the move's drawing may be laid out
+ * by lays groups out level by level (`drawnBy`, by name among `engines`), where the line would join a part to a group
+ * around it, which that layout draws not at all. A repeat is legal, as Mermaid's `A --> B` twice is, and drawn bowed
+ * apart; a drag that makes one adds nothing a reader sees but a second copy.
  */
-export const endSpecs = <M>(cx: Context, engines: ReadonlyArray<Layout.Engine>): Array<Spec<M>> => {
+export const endSpecs = <M>(
+  cx: Context,
+  engines: ReadonlyArray<Layout.Engine>,
+  drawnBy: ReadonlyArray<string>
+): Array<Spec<M>> => {
   if (cx.grab._tag !== "End") return []
   const out: Array<Spec<M>> = []
-  const [id, el, nested] = [cx.own.info.id, cx.element, levelled(cx, engines)]
+  const [id, el, nested] = [cx.own.info.id, cx.element, levelled(cx, engines, drawnBy)]
   for (const r of cx.catalog.refs) {
     const field = r.at[0]
     if (r.from !== cx.part.collection || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
+    // Only an end the element has: a step among lines (a sequence's else) has none to move.
+    if (el[field] === undefined) continue
     const q = Array.findFirst(cx.catalog.refs, (q) => q.from === r.from && q.end !== undefined && q.end !== r.end)
     // The line's other end: a part is taken only by a line that shares it (decided once, not per line).
     const sharesOther = Option.match(Option.flatMap(q, (q) => Array.head(q.at)), {

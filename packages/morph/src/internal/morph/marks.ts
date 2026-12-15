@@ -1,7 +1,8 @@
 /**
  * One mark's geometry blended across weighted peers: a box, an ellipse, an outline of as many points, an icon's
- * place and size, a text's anchor, an image's box, corners and focus. Paint and transforms are blended apart
- * (`paint.ts`, `matrix.ts`). Plain.
+ * place and size, a text's drawn box (across the peers that are one text with it), an image's box, corners and focus.
+ * Paint and transforms are blended apart (`paint.ts`, `matrix.ts`); texts that are not one text cross-fade
+ * (`text.ts`). Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -62,6 +63,55 @@ const pathMix = (base: Scene.Path, peers: ReadonlyArray<readonly [Mark, number]>
   /* oxlint-enable effecttsgo/prefer-effect-array */
 }
 
+/** Where a text's anchor sits along its widest line: 0 at its start, a half at its middle, 1 at its end. */
+const along = (t: Scene.Text) => (t.anchor === "start" ? 0 : t.anchor === "middle" ? 0.5 : 1)
+
+/** A text's widest line, as its box measures it: never under 0. */
+export const widest = (t: Scene.Text): number => Math.max(0, Number.ReducerMax.combineAll(t.widths))
+
+/**
+ * Whether two texts are one text through a mix: the same words in the same face (family, weight, style and file),
+ * laid out alike, so that only their box differs. An anchor lays one line out alike wherever it sits; two or more it
+ * lays out otherwise, a short line at the start, the middle or the end of the box.
+ */
+export const sameText = (a: Scene.Text, b: Scene.Text): boolean =>
+  a === b ||
+  (a.font.family === b.font.family && (a.font.weight ?? 400) === (b.font.weight ?? 400) &&
+    (a.font.style ?? "normal") === (b.font.style ?? "normal") && a.font.src === b.font.src &&
+    a.lines.length === b.lines.length && (a.anchor === b.anchor || a.lines.length <= 1) &&
+    Array.every(a.lines, (line, i) => line === b.lines[i]))
+
+/** Whether two texts that are one text have one box but for its place: one anchor, size, line height and widths. */
+const sameBox = (a: Scene.Text, b: Scene.Text): boolean =>
+  a === b ||
+  (a.anchor === b.anchor && a.font.size === b.font.size && a.font.lineHeight === b.font.lineHeight &&
+    a.widths.length === b.widths.length && Array.every(a.widths, (w, i) => w === b.widths[i]))
+
+/** Scene's line height where a font gives none, as a share of its size (a text's box). */
+const LINE_HEIGHT = 1.25
+
+/**
+ * A text across peers that are one text with it (`sameText`) in other boxes: its drawn box mixed (its left edge and
+ * width, its baseline, each line's width, its size and its line height in px, each by weight) and anchored as `base`
+ * is, at its anchor's place across that box, so it slides and grows, drawn once. Where `base`'s anchor goes over to
+ * another (one line: `sameText`), the box it is drawn in stays put.
+ */
+const textMix = (base: Scene.Text, ts: ReadonlyArray<readonly [Scene.Text, number]>): Scene.Text => {
+  const size = avg(ts, (o) => o.font.size, base.font.size)
+  const px = (o: Scene.Text) => (o.font.lineHeight ?? LINE_HEIGHT) * o.font.size
+  const lineHeight = Array.some(ts, ([o]) => o.font.lineHeight !== undefined) && size > 0
+    ? { lineHeight: avg(ts, px, px(base)) / size }
+    : undefined
+  const left = avg(ts, (o) => o.x - along(o) * widest(o), base.x - along(base) * widest(base))
+  return {
+    ...base,
+    x: left + along(base) * avg(ts, widest, widest(base)),
+    y: avg(ts, (o) => o.y, base.y),
+    widths: Array.map(base.widths, (w, i) => avg(ts, (o) => o.widths[i], w)),
+    font: { ...base.font, size, ...lineHeight }
+  }
+}
+
 /** Blends one mark's numeric geometry across weighted peers (its transform is blended apart). */
 export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number]>): Mark => {
   // pattern-exception: PAT-04 — once per mark of every frame a transition makes (bench: frames of the motion bench's flowchart morph, 1440 to 390 px, 7.4% slower than 3f516fe6 through Effect's Array.filter and Array.some, 3.3% native)
@@ -99,8 +149,10 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
       }
     }
     case "Text": {
-      const ts = peers.filter((e): e is readonly [Scene.Text, number] => e[0]._tag === "Text")
-      return { ...base, x: avg(ts, (o) => o.x, base.x), y: avg(ts, (o) => o.y, base.y) }
+      const ts = peers.filter((e): e is readonly [Scene.Text, number] => e[0]._tag === "Text" && sameText(e[0], base))
+      return ts.every(([o]) => sameBox(o, base))
+        ? { ...base, x: avg(ts, (o) => o.x, base.x), y: avg(ts, (o) => o.y, base.y) }
+        : textMix(base, ts)
     }
     default:
       return base satisfies never
@@ -108,7 +160,10 @@ export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number
   /* oxlint-enable effecttsgo/prefer-effect-array */
 }
 
-/** A mark with no size under 0: a box, a corner, an ellipse or an icon a curve shrinks past nothing stays nothing. */
+/**
+ * A mark with no size under 0: a box, a corner, an ellipse, an icon or a text (its lines' widths, its size and its line
+ * height) a curve shrinks past nothing stays nothing.
+ */
 export const floored = (m: Mark): Mark => {
   switch (m._tag) {
     case "Rect":
@@ -123,6 +178,16 @@ export const floored = (m: Mark): Mark => {
       return { ...m, rx: Math.max(0, m.rx), ry: Math.max(0, m.ry) }
     case "Icon":
       return { ...m, size: Math.max(0, m.size) }
+    case "Text":
+      return {
+        ...m,
+        widths: Array.map(m.widths, (w) => Math.max(0, w)),
+        font: {
+          ...m.font,
+          size: Math.max(0, m.font.size),
+          ...(m.font.lineHeight !== undefined && { lineHeight: Math.max(0, m.font.lineHeight) })
+        }
+      }
     default:
       return m
   }

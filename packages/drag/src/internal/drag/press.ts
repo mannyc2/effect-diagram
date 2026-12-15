@@ -48,7 +48,7 @@ export interface PressOptions<M, A> {
   readonly before?: A | undefined
   readonly beforeKeys?: ReadonlyArray<string> | undefined
   readonly chain?: ((before: A, after: A) => A) | undefined
-  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
+  readonly heldAfter?: ((part: string, action: A, grab: Grab, state: M) => string) | undefined
   /** Match at once: a switch's new start (a rebase's matches once built). A press waits out the tremor radius. */
   readonly decide: boolean
 }
@@ -79,7 +79,7 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
       choice,
       geom,
       follow,
-      part: o.heldAfter === undefined ? part : o.heldAfter(part, choice.action, o.grab),
+      part: o.heldAfter === undefined ? part : o.heldAfter(part, choice.action, o.grab, model),
       same: false,
       penalty: 0,
       fade: 0,

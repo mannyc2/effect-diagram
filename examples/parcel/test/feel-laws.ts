@@ -73,29 +73,35 @@ interface Known {
 // the same; the rest found moving this test off v1, named by no lane. m2-drag's second round (36847ac6) fixed the
 // face's and the box's first-sample bugs, and with them small on the face; behind them, still on the face a pupil's
 // jump, and still on the box a rest across the press's tremor radius, which was the law's (m2-feel-laws now reaches
-// its first stop by a move), and behind that a finger's jump. m2-feel-laws' `order`, which holds a drag's renders to
-// its stop against their landing as asked, found `BOX_ORDER`. m2-drag's item 20 (the engine reads the grabbed point
-// where the press holds it) fixed small on the box, and shows the feel pressing a placed flap off it; merged with
-// m2-feel-laws' `blend` (the state shown glides too) and `order`, the off-flap press fails those on the flaps as well.
-// Its item 21 draws a between with a join by the join's renders alone, the start standing in till the first lands, not
-// by its members' marks mixed by weights the tremor moves: `still` holds on the face (the pupil's jump). It shows at
+// its first stop by a move). m2-diagnose found the rest: a landing's fade took each group whole from the heavier side
+// (`GROUP_SNAPS`, morph's, fixed), which cleared still on the box and the hands and small on the box; the engine's
+// `THIN_BLEND` and `GROUP_SHIFT`, each cut down to the slider in
+// `../../../packages/effect-diagram/test/drag/diagnosed-rigs.test.ts`; a glint Parcel shows over a narrow band; and a
+// side's fade that blend's rate does not count. m2-feel-laws' `order`, which holds a drag's renders to its stop
+// against their landing as asked, found `BOX_ORDER`: the engine's, a vary's solved numbers never asked for while its
+// first render is out (`UNASKED`, cut down to the slider beside `GROUP_SHIFT`).
+// m2-drag's item 20 (the engine reads the grabbed point where the press holds it) fixed small on the box, and shows the
+// feel pressing a placed flap off it; with m2-feel-laws' `blend` (the state shown glides too) and `order`, the
+// off-flap press fails those on the flaps as well. Its item 21 draws a between with a join by the join's renders
+// alone, the start standing in till the first lands, not by its members' marks mixed by weights the tremor moves:
+// `still` holds on the face (the pupil's jump, which `THIN_BLEND` cuts down for a between with no join). It shows at
 // once a landing that goes on drawing a blend as far as the pointer's travel explains (`JOIN_FADES`): `follow` on the
 // face meets the eye's flip (`EYE_FLIP`), whose landing fades in, and `blend` meets `paced` (`PACED_LEVERAGE`).
-const FINGER_AT_REST = "at rest, dragging the box by its vary, a finger (hands.left/finger.0, from the squashed " +
-  "start) jumps 40.80 px in a frame, past a whole fade's pace (38.96 px), as small and blend on the box find " +
-  "(undiagnosed; m2-diagnose, M2)"
-const HANDS_JUMP = "at rest, a pose the hands fall into shows a finger 104 px from where it was a frame before, with " +
-  "the kernel's `fadeIn` on or off (undiagnosed: not a landing's fade; m2-drag, M2)"
-const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.8 px from the pointer where a listed state's is on it, " +
-  "and 6.9 px where one's is 5.9 px off with the kernel's `fadeIn` off (undiagnosed: the solve, or its render's fade; " +
-  "m2-drag, M2)"
-const BOX_BLEND = "dragging the box by its vary, a finger jumps 21 px as the pointer moves 1.5 px; with the kernel's " +
-  "`fadeIn` off the box's side jumps 242 px (undiagnosed: the solve jumps between solutions; m2-drag, M2)"
-const FACE_BLEND = "dragging an eye, the blend moves a palm 6.9 px as the pointer moves 1.5 px; with the kernel's " +
-  "`fadeIn` off the glint flips 331 px (undiagnosed: Parcel's join, its drawing's fades, or the engine's; m2-drag, M2)"
+const BOX_FOLLOW = "the box's vary leaves its grabbed point 0.80 px from the pointer while its renders fade in " +
+  "(JOIN_FADES, m2-drag's item 21); with the kernel's `fadeIn` off, the box in its placed group (scaled 0.85, turned " +
+  "8°) lands 6.91 px off where a listed state's is 5.93 px off: the held part is shifted by a delta measured where " +
+  "it is drawn but added to its own points, inside the group (view.ts placedOf; drag/diagnosed-rigs.test.ts " +
+  "GROUP_SHIFT; m2-drag, M2)"
+const BOX_BLEND = "dragging the box by its right side, Parcel fades the side out over the last 3.4° before it goes " +
+  "edge-on (shapes.ts facing), 0.44 of it in one 1.48 px step: 242 px as blend counts a fade, 16.82 px a frame " +
+  "through the render's fade, against a rate read off ±2° nudges where both sides show whole (feel/laws/" +
+  "continuous.ts; the law's, m2-feel-laws, M2)"
+const FACE_BLEND = "dragging an eye, the glint fades 0.6 in one 1.39 px step, 331 px as blend counts a fade: Parcel " +
+  "shows it over an openness of 0.2 to 0.4 alone (face.ts eye), and the blend toward a wink moves the openness 0.12 " +
+  "a step; a wider band changes what Parcel shows, so it is reported, not fixed (Parcel's, for the lead, M2)"
 const EYE_FLIP = "dragging an eye (case 0, eyes/right), Parcel's join draws two blends 1.46 px of the pointer apart " +
-  "348.78 px apart (the glint `FACE_BLEND` names), so that landing fades in as a jump does, and the grab lags 2.43 " +
-  "px from the pointer where a listed state's is 0.87 px off (Parcel's join or drawing; m2-diagnose, M2)"
+  "348.78 px apart, the glint `FACE_BLEND` names, so that landing fades in as a jump does, and the grab lags 2.43 px " +
+  "from the pointer where a listed state's is 0.87 px off (face.ts eye; Parcel's, for the lead, M2)"
 const FACE_PACED = "the brows' blend moves eye.right.pupil 551.72 px in a frame where `paced` pays 39.97 px"
 const PACED_LEVERAGE = "`paced` bounds a frame of a state the spec does not list by a fade's pace and the pointer's " +
   "own travel, mark for px, while a vary's or a blend's marks move by its leverage, as `glides` allows: a landing " +
@@ -112,13 +118,14 @@ const OFF_FLAP_WALK = "pressed off the flap (`PRESS_OFF_FLAP`), the feel walks t
   "held till the stop put it 719.95 px from where those landing as asked do; pressed on the flap, both hold " +
   "(feel/space.ts boxOf; m2-feel-laws, M2)"
 const BOX_ORDER = "dragging the box by its right side from the start placed off the middle and leaning, renders " +
-  "landing as asked and renders held till the pointer stops settle the vary on two shapes 41.42 px apart: held, " +
-  "the body is 159 px tall, not 200, 147 px wide, not 134, and the lid 36 px lower (undiagnosed: the solve finds " +
-  "another solution by where it starts, as BOX_BLEND's jumps; m2-diagnose, M2)"
+  "held from the press leave the drag on the start's render: the solve puts squash and rack at their ends (1.3, 0.6) " +
+  "while the first render, of the start's numbers (1.0, 0), is out, and once it lands nothing asks for theirs " +
+  "(match.ts evalVary wants a solve's numbers only when the solve moves them, and not while that render is out; " +
+  "land.ts landVary clears it), so flap.right is drawn 41.42 px from where renders landing as asked put it, though " +
+  "the drop is 1.3, 0.6; with fadeIn off too, and on m2-drag's branch (45.76 px on box/front) (UNASKED, " +
+  "drag/diagnosed-rigs.test.ts; m2-drag, M2)"
 
 const KNOWN: ReadonlyArray<Known> = [
-  { law: "still", on: "box", bug: FINGER_AT_REST },
-  { law: "still", on: "hands", bug: HANDS_JUMP },
   { law: "follow", on: "flaps", bug: PRESS_OFF_FLAP },
   { law: "blend", on: "flaps", bug: OFF_FLAP_WALK },
   { law: "order", on: "flaps", bug: OFF_FLAP_WALK },

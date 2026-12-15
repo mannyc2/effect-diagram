@@ -15,7 +15,8 @@
  *   pinned marks stay put on screen, and a stage's camera and a board's agree.
  * - `announceRateLaw`: an announcer says at most one thing a key every 250 ms, the latest of a burst said when its
  *   window ends; `keyboardDragLaw`: a part carried by the keys goes where a pointer could carry it and lands what a
- *   pointer's drop there lands.
+ *   pointer's drop there lands; `offeredMovesApplyLaw`: every move `Diagram.moves` offers, the keyboard's and an
+ *   agent's, is one the model takes.
  * - `viewAdapterProxyLaw`: a board's view behaves the same over its adapter, a proxy that forwards the adapter's
  *   members, and a spread copy: it shows the same and gives the board the same inputs;
  *   `stagePlayToInteractHandoffLaw`: a press during a stage's film starts its drag from the scene on screen, no mark

@@ -115,8 +115,11 @@ export interface Target<S, A = S, R = never, E = never> {
   readonly chain?: ((before: A, after: A) => A) | undefined
   /** Whether the part keyed `part` is grabbed by its ends (a line). Absent, no part is. */
   readonly hasEnds?: ((part: string) => boolean) | undefined
-  /** The held part's key once `action` is drawn. Absent, it keeps its key. */
-  readonly heldAfter?: ((part: string, action: A, grab: Grab) => string) | undefined
+  /**
+   * The held part's key once `action` is drawn from `state`, the state it applies to (a repeat's `#n` counts the lines
+   * before it there). Absent, it keeps its key.
+   */
+  readonly heldAfter?: ((part: string, action: A, grab: Grab, state: S) => string) | undefined
 }
 
 // ── Constructors' options ─────────────────────────────────────────────────────

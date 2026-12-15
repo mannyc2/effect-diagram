@@ -203,9 +203,7 @@ describe("InteractionLaws, suite 5: what a reader without a pointer meets", () =
     }).pipe(Effect.provide(Testing.fixedText())))
 
   // A line the keys pick up at its middle grabs its nearer end, and the engine reads that end where the press holds
-  // it, as `Drag.targetOf` answers (drag-semantics 7): a pointer carried there lands what Enter lands. Two of core's
-  // (M2, open; the lead's to decide) are not met by these draws: a repeat line drawn as `a->b#2` that `heldAfter`
-  // answers as `a->b`, and a candidate the fit lays out in another form than the engine that drew the scene.
+  // it, as `Drag.targetOf` answers (drag-semantics 7): a pointer carried there lands what Enter lands.
   it.effect("keyboardDragLaw holds on the flowcharts arbitrary draws", () =>
     Effect.gen(function*() {
       expect(yield* InteractionLaws.keyboardDragLaw(Flowchart, boardFor(Flowchart))).toEqual(OK("keyboardDragLaw"))

@@ -75,7 +75,9 @@ export const changeOf = (
  * Plays from the scene on screen to `to()` for the transition's time on the Clock: in its reduced form (a cut or
  * a cross-fade) for a reader who asks for less motion, or synchronously after clearing any running transition
  * when `animate: false`. The reduced form is `Transition.reduced`: `Motion.reduced` also takes a Timeline, so
- * it would bring the timeline's builder into every bundle with a board.
+ * it would bring the timeline's builder into every bundle with a board. A `to()` that moves while it plays (a drag's
+ * newest preview, which its rebase reflows) is followed from the same start: each frame is the way from there to
+ * `to()` as it stands then, so what came meanwhile shows as it comes, and the change never ends on a jump.
  */
 export const play = <M, E>(
   live: Live<M, E>,
@@ -86,10 +88,13 @@ export const play = <M, E>(
   Effect.suspend(() => {
     if (live.options.animate === false) return cut(live, to())
     const frames = Effect.gen(function*() {
-      const t = changeOf(live.reduced(), live.onScreen, to(), motion)
+      const from = live.onScreen
+      let [target, t] = [to(), changeOf(live.reduced(), from, to(), motion)]
       const t0 = yield* Clock.currentTimeMillis
       for (let at = 0; at < t.durationMs; at = (yield* Clock.currentTimeMillis) - t0) {
-        yield* emit(live, keep(t.sample(at), to(), part))
+        const now = to()
+        if (now !== target) [target, t] = [now, changeOf(live.reduced(), from, now, motion)]
+        yield* emit(live, keep(t.sample(at), now, part))
         yield* nextFrame(live)
       }
       yield* emit(live, to())

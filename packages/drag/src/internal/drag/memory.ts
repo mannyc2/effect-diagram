@@ -249,7 +249,7 @@ export interface Memory<M, A> {
   /** Two actions in turn as one (`Target.chain`); absent, the later. */
   readonly chain: ((before: A, after: A) => A) | undefined
   /** The held part's key once an action is drawn (`Target.heldAfter`); absent, the part keeps its key. */
-  readonly heldAfter: ((part: string, action: A, grab: Grab) => string) | undefined
+  readonly heldAfter: ((part: string, action: A, grab: Grab, state: M) => string) | undefined
   readonly feel: FeelPx
   readonly solver: VarySolverShape
   readonly kernel: Kernel
@@ -414,7 +414,7 @@ export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true)
 
 /** The held part's key once a state is drawn: the target's word for it (a line keyed by its ends follows a moved end). */
 export const partAfter = <M, A>(m: Memory<M, A>, part: string, choice: Choice<A>, grab?: Grab): string =>
-  m.heldAfter === undefined ? part : m.heldAfter(part, choice.action, grab ?? m.grab)
+  m.heldAfter === undefined ? part : m.heldAfter(part, choice.action, grab ?? m.grab, m.model)
 
 /** The nudge a slope is read off: `+step`, or `-step` where `+step` leaves the constraint (a point at its edge). */
 export const reading = <L>(node: VaryNode<L>, i: number, tried = 0): Params | undefined => {

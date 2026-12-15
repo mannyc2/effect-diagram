@@ -90,6 +90,19 @@ export const along = <S, A>(s: Drag.Session<S, A>, xs: ReadonlyArray<number>, se
     discard: true
   })
 
+/** The preview answering the `seq`-th sample, at (x, y) screen px, 16 ms a sample, once the drag has settled. */
+export const moveTo = <S, A>(s: Drag.Session<S, A>, x: number, y: number, seq: number) =>
+  Effect.gen(function*() {
+    yield* s.move(Drag.sample({ x, y }, seq, 16 * seq))
+    yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+    yield* s.awaitSettled
+    return yield* s.latest
+  })
+
+/** A mark's own box on a preview, by id (its groups' maps not applied); none when the preview draws no such mark. */
+export const boxOf = <A>(p: Drag.Preview<A>, id: string): Scene.Box | undefined =>
+  Option.getOrUndefined(Option.map(Array.findFirst(p.scene.marks, (m) => m.id === id), (m) => Scene.bounds([m])))
+
 /**
  * The pointer rests at `x`: `n` samples there from the `seq`-th, 16 ms apart, each answered. Eight (128 ms) rest past
  * `admitMs` (120), so a render that landed under the pointer has faded all the way in.

@@ -113,7 +113,7 @@ export const targetOf = <S, A, R, E>(
       onNone: () => Effect.fail(unreachable(`The state refuses ${label}.`)),
       onSome: (next) => Equal.equals(next, state) ? Effect.succeed(scene) : target.render(next, scene)
     })
-    const held = target.heldAfter?.(part, action, grab) ?? part
+    const held = target.heldAfter?.(part, action, grab, state) ?? part
     const there = yield* Effect.fromOption(
       Option.fromUndefinedOr(grabIn(drawn, held, grab)),
       () => unreachable(`${label} draws no ${held}.`)

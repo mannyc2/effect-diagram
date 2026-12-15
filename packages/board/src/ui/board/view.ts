@@ -43,7 +43,7 @@ const messageOf = /*#__PURE__*/ Gesture.$match({
   Move: ({ x, y, pointer }) => BoardViewMessage.MovedPointer({ x, y, pointer }),
   Up: ({ x, y, pointer }) => BoardViewMessage.ReleasedPointer({ x, y, pointer }),
   Cancel: ({ x, y, pointer }) => BoardViewMessage.CancelledPointer({ x, y, pointer }),
-  Wheel: ({ x, y, deltaX, deltaY, ctrl }) => BoardViewMessage.Wheeled({ x, y, deltaX, deltaY, ctrl }),
+  Wheel: ({ x, y, deltaX, deltaY, ctrl, meta }) => BoardViewMessage.Wheeled({ x, y, deltaX, deltaY, ctrl, meta }),
   Pinch: ({ x, y, scale }) => BoardViewMessage.Pinched({ x, y, scale }),
   Measured: ({ width, sizes }) => BoardViewMessage.MeasuredBoard({ width, sizes })
 })

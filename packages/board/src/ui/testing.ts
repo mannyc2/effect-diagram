@@ -254,7 +254,7 @@ export const mount = <M>(
       wheel: (at, deltaY, key = "Control") =>
         act(byHand(
           (h) => h.wheel(at, deltaY, key),
-          () => answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY, ctrl: true }))
+          () => answer(Gesture.Wheel({ ...at, deltaX: 0, deltaY, ctrl: key === "Control", meta: key === "Command" }))
         )),
       pinch: (at, by) => act(byHand((h) => h.pinch(at, by), () => answer(Gesture.Pinch({ ...at, scale: by })))),
       zoomKey: (key) => act(fire(key)),

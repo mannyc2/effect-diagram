@@ -33,14 +33,16 @@ export const POINTER = { phase: Phase, x: Schema.Finite, y: Schema.Finite, point
 export const KEY_ARGS = { key: Key, shift: Schema.Boolean }
 export const RESIZE_ARGS = { width: Schema.Finite, sizes: Sizes }
 /**
- * A wheel the board takes: `deltaX` and `deltaY` px at a point of the view, with Control or Command or not (`ctrl`).
+ * A wheel the board takes: `deltaX` and `deltaY` px at a point of the view, with Control held or not (`ctrl`), and
+ * Command (`meta`) apart from it.
  */
 export const WHEEL_ARGS = {
   x: Schema.Finite,
   y: Schema.Finite,
   deltaX: Schema.Finite,
   deltaY: Schema.Finite,
-  ctrl: Schema.Boolean
+  ctrl: Schema.Boolean,
+  meta: Schema.Boolean
 }
 /** Two fingers spread `scale` times about a point of the view. */
 export const PINCH_ARGS = { x: Schema.Finite, y: Schema.Finite, scale: Schema.Finite }

@@ -27,8 +27,9 @@ interface Point {
 
 /**
  * What the gesture mount reports: a pointer's press, move, release or cancel at a point of the view (the drawing's
- * viewBox); a wheel the board takes, its deltas at a point, with Control or Command held (`ctrl`) or not; two fingers
- * spread by a scale about a point; and the box's width with the sizes its cards' hidden copies measured at.
+ * viewBox); a wheel the board takes, its deltas at a point, with Control held (`ctrl`, as a trackpad's pinch comes) or
+ * not, and Command (`meta`) apart from it; two fingers spread by a scale about a point; and the box's width with the
+ * sizes its cards' hidden copies measured at.
  * @stability unstable
  */
 export type Gesture = Data.TaggedEnum<{
@@ -42,6 +43,7 @@ export type Gesture = Data.TaggedEnum<{
     readonly deltaX: number
     readonly deltaY: number
     readonly ctrl: boolean
+    readonly meta: boolean
   }
   Pinch: { readonly x: number; readonly y: number; readonly scale: number }
   Measured: { readonly width: number; readonly sizes: Readonly<Record<string, Board.Size>> }
@@ -237,12 +239,11 @@ const pinchOf = (
     return true
   }
   const wheel = (e: WheelEvent) => {
-    const ctrl = e.ctrlKey || e.metaKey
-    if (!takes(behavior(), ctrl)) return
+    if (!takes(behavior(), e.ctrlKey || e.metaKey)) return
     e.preventDefault()
     const { deltaX, deltaY } = pxOf(e, node)
     if (Number.isFinite(deltaX) && Number.isFinite(deltaY)) {
-      send(Gesture.Wheel({ deltaX, deltaY, ctrl, ...at(e.clientX, e.clientY) }))
+      send(Gesture.Wheel({ deltaX, deltaY, ctrl: e.ctrlKey, meta: e.metaKey, ...at(e.clientX, e.clientY) }))
     }
   }
   return { take, wheel }

@@ -12,6 +12,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { Command, Component } from "effect/ui"
 import { PICKED } from "../../internal/board/words.ts"
+import type { CameraWheel } from "../../internal/stage/camera.ts"
 import { memo } from "../memo.ts"
 import { BoardViewDef, type Placed } from "./definition.ts"
 import { BoardViewMessage, CHORD_RUN, KEY_ARGS, PINCH_ARGS, POINTER, RESIZE_ARGS, WHEEL_ARGS } from "./messages.ts"
@@ -42,8 +43,11 @@ const commandsFor = (adapter: Viewed) => ({
   SendWheel: Command.make(
     "effect-diagram/BoardView/SendWheel",
     { args: WHEEL_ARGS },
-    ({ x, y, deltaX, deltaY, ctrl }) =>
-      Effect.as(adapter.dispatch({ _tag: "Wheel", at: { x, y }, deltaX, deltaY, ctrl }), Component.noop)
+    ({ x, y, deltaX, deltaY, ctrl, meta }) => {
+      // Command apart from Control, as `meta`, given where it is held: the frozen `Input` does not name it.
+      const wheel: CameraWheel = { _tag: "Wheel", at: { x, y }, deltaX, deltaY, ctrl, ...(meta ? { meta } : {}) }
+      return Effect.as(adapter.dispatch(wheel), Component.noop)
+    }
   ),
   SendPinch: Command.make(
     "effect-diagram/BoardView/SendPinch",
@@ -125,8 +129,8 @@ export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE_
     Array.some($.props.plugins, (p) => p.chord?.(key, $.props.scheme) !== undefined)
       ? $.run(chordOf($.props.plugins).make({ key, scheme: $.props.scheme }))
       : $.model,
-  Wheeled: ($, { x, y, deltaX, deltaY, ctrl }) =>
-    $.run(commandsOf($.props.adapter).SendWheel.make({ x, y, deltaX, deltaY, ctrl })),
+  Wheeled: ($, { x, y, deltaX, deltaY, ctrl, meta }) =>
+    $.run(commandsOf($.props.adapter).SendWheel.make({ x, y, deltaX, deltaY, ctrl, meta })),
   Pinched: ($, { x, y, scale }) => $.run(commandsOf($.props.adapter).SendPinch.make({ x, y, scale })),
   // Focus from the keyboard (Tab) says how the keys walk; the view sends it only when at least one part moves.
   FocusedBoard: ($) => $.evolve({ said: `Arrow keys choose a part. ${PICKED}` }),

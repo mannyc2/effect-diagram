@@ -350,6 +350,34 @@ describe("layered: Align and Rank", () => {
       expect(at(tree, placed, "c")[0]).toBeLessThan(at(tree, placed, "b")[0])
     }))
 
+  // By hand: a rank's boxes are 60 wide and 24 apart, the first at the left edge, so their centres across are 30, 114
+  // and 198; the first rank's centres are 15 down (boxes 30 high). Unordered, both ranks keep the nodes' own order.
+  it.effect("keeps parts in order across the first rank: a rank alone, and one above another", () =>
+    Effect.gen(function*() {
+      const alone: Layout.Graph = {
+        direction: "TB",
+        nodes: Array.map(["a", "b", "c"], (id) => node(id)),
+        edges: [],
+        groups: [],
+        rules: []
+      }
+      const one = yield* place(Layout.layered, alone, [{ _tag: "Order", targets: ["c", "a", "b"], axis: "across" }])
+      expect([Array.map(["c", "a", "b"], (id) => at(alone, one, id)), one.unmet]).toEqual([[[30, 15], [114, 15], [
+        198,
+        15
+      ]], []])
+      const above: Layout.Graph = {
+        ...alone,
+        nodes: [...alone.nodes, node("d")],
+        edges: [edge("a", "d"), edge("b", "d"), edge("c", "d")]
+      }
+      const first = yield* place(Layout.layered, above, [{ _tag: "Order", targets: ["c", "b", "a"], axis: "across" }])
+      expect([Array.map(["c", "b", "a"], (id) => at(above, first, id)), first.unmet]).toEqual([
+        [[30, 15], [114, 15], [198, 15]],
+        []
+      ])
+    }))
+
   it.effect("spans the ranks an edge's minlen asks for", () =>
     Effect.gen(function*() {
       const short = yield* place(Layout.layered, fan)

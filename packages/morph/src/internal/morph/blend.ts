@@ -3,7 +3,9 @@
  * weights of the states that have it (times its own opacity there), so a mark one state lacks fades instead of popping
  * at a crossover; its geometry is the weighted mean across the states that have it, directly (never a scale that
  * distorts corners and strokes); shapes of different kinds or counts are brought to one outline first; transforms
- * blend in polar form; written colours blend in premultiplied OKLab. Plain.
+ * blend in polar form; written colours blend in premultiplied OKLab. A text whose words or face differ across the
+ * states is drawn once for each, laid in the box they mix to, each at its own presence, and the copies a blend drew
+ * so are drawn with the text they copy when the blend is blended again (`text.ts`). Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -25,6 +27,22 @@ import {
   ratio,
   type Space
 } from "./paint.ts"
+import {
+  asCopy,
+  asMain,
+  type Copies,
+  copiesIn,
+  type Family,
+  familyOf,
+  type Held,
+  laidIn,
+  mayCopy,
+  mixedBox,
+  namesOf,
+  NONE,
+  planOf,
+  saying
+} from "./text.ts"
 
 type Mark = Scene.Mark
 
@@ -57,12 +75,13 @@ export const keyOf = (match: BlendOptions["match"]) => (m: Mark): string => {
   return `#${m.id}`
 }
 
-/** Each state's marks by key, a key a state holds twice told apart by its count. */
+/** Each state's marks by key, a key a state holds twice told apart by its count, and whether it may draw copies. */
 const keyed = (states: ReadonlyArray<Scene.Scene>, key: (m: Mark) => string) =>
   Array.map(states, (s) => {
     const seen = new Map<string, number>()
     const out = new Map<string, Mark>()
     const order: Array<string> = []
+    let copies = false
     for (const m of s.marks) {
       const k0 = key(m)
       const n = seen.get(k0) ?? 0
@@ -70,8 +89,9 @@ const keyed = (states: ReadonlyArray<Scene.Scene>, key: (m: Mark) => string) =>
       const k = n === 0 ? k0 : `${k0}\u0001${n}`
       out.set(k, m)
       order.push(k)
+      if (!copies && mayCopy(m)) copies = true
     }
-    return { byKey: out, order }
+    return { byKey: out, order, copies }
   })
 
 /** The union's keys in drawing order: the anchor's, each other state's new keys after the key before them there. */
@@ -184,26 +204,32 @@ const sameShape = (a: Scene.Path, b: Scene.Path): boolean =>
   a.outline.contours.length === b.outline.contours.length &&
   Array.every(a.outline.contours, (c, k) => c.points.length === (b.outline.contours[k]?.points.length ?? -1))
 
+/** Where among the held marks the anchor state's is: the first when it holds none. */
+const anchorOf = (present: ReadonlyArray<Held>, options: BlendOptions): number =>
+  Option.getOrElse(Array.findFirstIndex(present, ([, , i]) => i === (options.anchor ?? -1)), () => 0)
+
+/** The transform the held marks blend to, turns unwrapped about the anchor's; none when none has one. */
+const transformOf = (present: ReadonlyArray<Held>, options: BlendOptions): Scene.Matrix | undefined =>
+  Array.some(present, ([m]) => m.transform !== undefined)
+    ? blendMatrices(Array.map(present, ([m]) => m.transform ?? ID), Array.map(present, ([, w]) => w), {
+      ...options,
+      anchor: anchorOf(present, options)
+    })
+    : undefined
+
 /** One union key's mark: geometry, transform and paint blended across the states that hold it. */
 const blendKey = (
-  present: ReadonlyArray<readonly [Mark, number, number]>,
+  present: ReadonlyArray<Held>,
   options: BlendOptions,
   tokens: (k: string) => boolean
 ): Mark | undefined => {
   const heaviest = Array.reduce(present, present[0], (a, b) => (a === undefined || b[1] > a[1] ? b : a))
   if (heaviest === undefined) return undefined
-  const anchorAt = Option.getOrElse(Array.findFirstIndex(present, ([, , i]) => i === (options.anchor ?? -1)), () => 0)
-  const weighted = shaped(Array.map(present, ([m, w]) => [m, w] as const), anchorAt, options.resample)
+  const weighted = shaped(Array.map(present, ([m, w]) => [m, w] as const), anchorOf(present, options), options.resample)
   const base = weighted[present.indexOf(heaviest)]?.[0] ?? heaviest[0]
   const kinds = Array.filter(weighted, ([m]) => m._tag === base._tag)
   const mixed = floored(mixMarks(base, kinds))
-  const hasT = Array.some(present, ([m]) => m.transform !== undefined)
-  const transform = hasT
-    ? blendMatrices(Array.map(present, ([m]) => m.transform ?? ID), Array.map(present, ([, w]) => w), {
-      ...options,
-      anchor: anchorAt
-    })
-    : undefined
+  const transform = transformOf(present, options)
   const pinned = options.pinnedPoses?.get(base.part ?? base.id) ?? options.pinnedPoses?.get(base.id)
   return {
     ...mixed,
@@ -211,6 +237,92 @@ const blendKey = (
     ...(transform !== undefined && { transform }),
     ...(pinned !== undefined && { pose: pinned })
   }
+}
+
+/**
+ * A key's texts that cross-fade (`familyOf`): each kind of text (`planOf`) blended on its own, laid in the box the
+ * key's own texts mix to (`laidIn`) under the transform they blend to, and drawn at its own presence, so the box moves
+ * through the mix as any mark's does while the words cross-fade in it, and either end is that end's text alone. The
+ * one drawn most takes the key's id and what its heaviest text draws (`asMain`); each other is a copy (`namesOf`).
+ */
+const crossfaded = (
+  family: Family,
+  options: BlendOptions,
+  tokens: (k: string) => boolean,
+  next: (id: string) => string
+): ReadonlyArray<readonly [Mark, ReadonlyArray<Held>]> => {
+  const { mains } = family
+  const main = Array.reduce(mains, mains[0], (a, b) => (a === undefined || b[1] > a[1] ? b : a))?.[0]
+  if (main === undefined) return []
+  const [box, transform] = [mixedBox(mains), transformOf(mains, options)]
+  const drawn = Array.flatMap(planOf(family), (kind) => {
+    const m = blendKey(kind.held, options, tokens)
+    if (m?._tag !== "Text") return []
+    const t = laidIn(kind.says === undefined ? m : saying(m, kind.says), box)
+    return [[transform === undefined ? t : { ...t, transform }, kind] as const]
+  })
+  const names = namesOf(Array.map(drawn, ([t, kind]) => [kind.id, t.paint?.opacity ?? 1] as const), main.id, next)
+  return Array.map(drawn, ([t, kind], j) => {
+    const name = names[j] ?? main.id
+    return [name === main.id ? asMain(t, name, main) : asCopy(t, name), kind.held] as const
+  })
+}
+
+/**
+ * The names copies take in one blend: `id~1`, `id~2` and on, each the first that no mark of any state has and no
+ * copy has taken before it, so a blend from a blend that draws copies names its own past theirs.
+ */
+const namesFor = (states: ReadonlyArray<Scene.Scene>): (id: string) => string => {
+  let taken: Set<string> | undefined
+  return (id) => {
+    taken ??= new Set(Array.flatMap(states, (s) => Array.map(s.marks, (m) => m.id)))
+    let k = 1
+    while (taken.has(`${id}~${k}`)) k++
+    const name = `${id}~${k}`
+    taken.add(name)
+    return name
+  }
+}
+
+/**
+ * The keys' cross-fading families (`familyOf`), each found once: a copy a state draws of its text is drawn with that
+ * text's family wherever its own key falls, and not at its key as well (`uncarried`). Where no state may draw a copy,
+ * a key's family is found as its key is drawn, and nothing is kept.
+ */
+const familiesOf = (
+  states: ReadonlyArray<Scene.Scene>,
+  lists: ReadonlyArray<{ readonly copies: boolean }>,
+  key: (m: Mark) => string,
+  presentAt: (k: string) => ReadonlyArray<Held>
+) => {
+  const found: Array<Copies | undefined> = []
+  const copiesOf = (i: number): Copies => {
+    const s = states[i]
+    return s === undefined || lists[i]?.copies !== true ? NONE : (found[i] ??= copiesIn(s))
+  }
+  if (!Array.some(lists, (l) => l.copies)) {
+    return {
+      at: (_k: string, present: ReadonlyArray<Held>) => familyOf(present, copiesOf),
+      uncarried: (present: ReadonlyArray<Held>) => present
+    }
+  }
+  const families = new Map<string, Family | undefined>()
+  const carried = new Set<Mark>()
+  const at = (k: string, present: ReadonlyArray<Held>): Family | undefined => {
+    if (families.has(k)) return families.get(k)
+    const family = familyOf(present, copiesOf)
+    families.set(k, family)
+    for (const c of family?.carried ?? []) carried.add(c)
+    return family
+  }
+  const isCarried = ([m, , i]: Held): boolean => {
+    const base = copiesOf(i).base.get(m.id)
+    if (base === undefined) return false
+    const k = key(base)
+    at(k, presentAt(k))
+    return carried.has(m)
+  }
+  return { at, uncarried: (present: ReadonlyArray<Held>) => Array.filter(present, (h) => !isCarried(h)) }
 }
 
 /** The states by weight, heaviest first, the earlier first of two alike. */
@@ -232,7 +344,7 @@ const normalized = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<nu
  * the fill under it there. None when none of its colours is written.
  */
 const guardedOf = (
-  present: ReadonlyArray<readonly [Mark, number, number]>,
+  present: ReadonlyArray<Held>,
   states: ReadonlyArray<Scene.Scene>,
   min: number,
   tokens: (k: string) => boolean
@@ -255,22 +367,36 @@ export const blendMarks = (
   options: BlendOptions
 ): void => {
   const tokens = (k: string) => Array.some(states, (s) => Record.has(s.palette, k))
-  const lists = keyed(states, keyOf(options.match))
+  const key = keyOf(options.match)
+  const lists = keyed(states, key)
   const ranked = rankedBy(weights, states.length)
   const texts = new Map<string, Guarded>()
-  for (const k of unionOrder(lists, ranked)) {
-    const present: Array<readonly [Mark, number, number]> = []
+  const next = namesFor(states)
+  const draw = (m: Mark, held: ReadonlyArray<Held>) => {
+    out.push(m)
+    if (options.contrast !== undefined && m._tag === "Text") {
+      const guarded = guardedOf(held, states, options.contrast.min, tokens)
+      if (guarded !== undefined) texts.set(m.id, guarded)
+    }
+  }
+  const presentAt = (k: string): Array<Held> => {
+    const present: Array<Held> = []
     for (const [i, l] of lists.entries()) {
       const m = l.byKey.get(k)
       if (m !== undefined && (weights[i] ?? 0) !== 0) present.push([m, weights[i] ?? 0, i])
     }
-    const m = blendKey(present, options, tokens)
-    if (m === undefined) continue
-    out.push(m)
-    if (options.contrast !== undefined && m._tag === "Text") {
-      const guarded = guardedOf(present, states, options.contrast.min, tokens)
-      if (guarded !== undefined) texts.set(m.id, guarded)
+    return present
+  }
+  const families = familiesOf(states, lists, key, presentAt)
+  for (const k of unionOrder(lists, ranked)) {
+    const present = families.uncarried(presentAt(k))
+    const family = families.at(k, present)
+    if (family !== undefined) {
+      for (const [m, held] of crossfaded(family, options, tokens, next)) draw(m, held)
+      continue
     }
+    const m = blendKey(present, options, tokens)
+    if (m !== undefined) draw(m, present)
   }
   if (options.contrast !== undefined && texts.size > 0) {
     const kept = guard(out, texts, options.contrast, tokens)

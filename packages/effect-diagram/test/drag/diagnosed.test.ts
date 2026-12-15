@@ -7,7 +7,8 @@
  * - CHATTER (law 3, `small`; spec 04 §4.1): `whenFar` over a `closest` that holds the start, as the catalog builds a
  *   type's drag (`whenFar(closest([stay, ...]), stay, { gapIn: 40, gapOut: 48 })`). Fixed: a match does not change
  *   back within the stickiness past where it changed, whichever combinator changed it.
- * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is.
+ * - REBASED_BLEND (law 14, `rebase`): a `between` whose members have no `guess`, as a character's hand is. Fixed: the
+ *   kept scene stays till every member is placed and the blend stands for them.
  * - TEXT_SNAPS (law 2, `still`): a label whose words change between two states, as a card's meta does on a Kanban
  *   whose cards are keyed by place.
  */
@@ -80,18 +81,18 @@ describe("CHATTER: a match does not change back within the stickiness past where
   )
 })
 
-describe("REBASED_BLEND: a rebase lets the kept scene go before a between's members are placed", () => {
+describe("REBASED_BLEND: a rebase keeps the scene on screen till a between's members are placed", () => {
   /**
    * A `between` of the slider at 50 and at 150, neither guessed (a hand's `fixed` choices are not), pressed on the knob
    * at 50 and held there till both renders land. An edit from elsewhere puts the slider at 150. Regenerated there, the
    * between is matched at the pointer, still on 50's knob: the blend is all of 50, the knob's box at 45 (centred on the
-   * pointer at 50), and law 14 keeps the grab under the pointer every frame after the rebase. Matched before 50's
-   * target is known (its render is asked from the new scene), the blend is all of 150, the start, which `whole` draws
-   * as the new epoch's own (view.ts `sceneOf`), so `reflowIn` lets the kept scene go at once: the knob is drawn at 145,
-   * 100 px from the pointer, then eases back to 45 over `admitMs` as 50's render lands and its weight fades in.
+   * pointer at 50), and law 14 keeps the grab under the pointer every frame after the rebase. A member with no guess is
+   * unplaced till its fresh render lands (50's is asked from the new scene), so the scene on screen stays till then: it
+   * was let go at once, the blend all of 150, the start, which `whole` drew as the new epoch's own (view.ts `sceneOf`),
+   * the knob drawn at 145, 100 px from the pointer, easing back to 45 over `admitMs` as 50's weight faded in.
    */
-  it.effect.fails(
-    "a between without guesses, rebased, is matched before its other member is placed: all of the edit's state, it lets the kept scene go, and the knob is drawn 100 px from the pointer (rebase.ts matchedHere, view.ts sceneOf's whole; m2-drag, M2)",
+  it.effect(
+    "a between without guesses, rebased, keeps the scene on screen till its members' fresh renders land: the knob stays under the pointer every frame, not drawn at the edit's state",
     () =>
       Effect.gen(function*() {
         const target = slider({

@@ -243,6 +243,7 @@ interface Known {
 // at once. Its ends are `fixed` choices with no guess, so the rebase matches it before the other end is placed: the
 // blend is all the edit's state. Not the join's doing: the plain hand, mixed with no join, does the same; nor the
 // fade's: cut down to the slider, with `fadeIn` off, the knob is still drawn at the edit's stop first (m2-diagnose).
+// Its fourth round keeps the scene on screen till every end is placed (REBASED_BLEND): `rebase` holds.
 const KNOWN: ReadonlyArray<Known> = [
   {
     law: "follow",
@@ -256,14 +257,6 @@ const KNOWN: ReadonlyArray<Known> = [
     bug: "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`): pressed at the " +
       "blend's middle, the tip jumps 2.89 px as the pointer moves 1.49 px at zoom 2, past glides' bound; it holds " +
       "with `fadeIn` off, and with the tremor guard planted away (m2-drag, M2)"
-  },
-  {
-    law: "rebase",
-    on: [0, 90],
-    bug: "a between with no guesses, rebased, is matched before its other end is placed: all the edit's state, " +
-      "it is whole, so the kept scene goes, and the tip is drawn at the edit's end, the chord (282.84 px at " +
-      "zoom 2) from the pointer, easing back over admitMs (rebase.ts matchedHere, view.ts sceneOf; " +
-      "drag/diagnosed.test.ts REBASED_BLEND; m2-drag, M2)"
   }
 ]
 

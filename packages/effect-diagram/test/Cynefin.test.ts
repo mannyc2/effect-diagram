@@ -82,7 +82,7 @@ cynefin-beta
       expect(Array.some(d.scene.marks, (k) => k.id === "moves/complex-complicated#label")).toBe(true)
     }))
 
-  it.effect.fails("an item moved into a full confusion is counted at its +1 more: a pointer lands it there, the keys reach it (M2)", () =>
+  it.effect("an item moved into a full confusion is counted at its +1 more: a pointer lands it there, the keys reach it (M2)", () =>
     Effect.gen(function*() {
       // Confusion shows its first three items and counts the rest. Test, in complex, moved into it is its fourth,
       // counted: drawn at the "+1 more" that counts it. Pressed at its middle, its place is that box's middle, as the

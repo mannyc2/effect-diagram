@@ -121,13 +121,19 @@ const holdOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): Box | undefined => {
   return inflate(union(g.effBox, g.startBox) ?? g.effBox, m.feel.stickiness)
 }
 
-/** A leaf's gap as the match sees it now: its effective target plus what it still owes, or that where its zone holds. */
+/**
+ * A leaf's gap as the match sees it now: its effective target plus what it still owes. A zone's is 0 where it holds the
+ * pointer (what a box first known from its render still owes, as that render's target does), and past that the
+ * distance to where its state draws the grabbed point, as a state there has: a zone also takes the pointer where its
+ * move draws the part.
+ */
 export const gapOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): number => {
   if (leaf.status._tag === "Bad") return Infinity
   const g = leaf.geom
   if (g._tag === "Point") return g.eff === undefined ? Infinity : hyp(g.eff, p) + leaf.penalty
   const hold = holdOf(m, leaf)
-  return hold !== undefined && inBox(hold, p) ? leaf.penalty : Infinity
+  if (hold !== undefined && inBox(hold, p)) return g.startBox === undefined ? leaf.penalty : 0
+  return g.reach === undefined ? Infinity : hyp(g.reach, p) + leaf.penalty
 }
 
 const areaOf = <M, A>(leaf: Leaf<M, A>): number =>
@@ -159,6 +165,7 @@ export const checked = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => {
   } else {
     g.box = g.startBox
     g.effBox ??= g.box
+    g.reach = grabIn(m.scene, leaf.part, m.grab)
   }
   leaf.fade = 1
   return true

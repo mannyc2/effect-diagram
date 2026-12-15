@@ -630,14 +630,16 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
   } as KanbanModel
   /**
    * Drawn at width 640, Done's lane runs from (436, 28) to (636, 160), its heading from (452, 39.3) to (480, 56.1).
-   * Share link is pressed at (77, 94), inside its words (its main mark), so the pointer is the held point. Its drag:
-   * the start, guessed there, and a zone over Done, in the start's drawing, that moves the card into Done; the nearer
-   * wins. Carried to (536, 94) in six steps of 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, so the start
-   * shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there lands it. The
-   * zone is every mark the column draws, its lane (`columns/done/lane`) with its heading, the mark named as the part
-   * and so its main mark. Read off the main mark alone, it held the pointer over "Done" alone, and the card was put
-   * back; naming the lane as the column instead would move each column ahead of every card in the keys' walk, which
-   * reads the parts in the order their main marks are drawn, lanes first.
+   * Share link is pressed at (77, 94), inside its words (its main mark), so the pointer is the held point. Its drag, as
+   * the catalog builds one: the start, guessed there, and a zone over Done, in the start's drawing, that moves the card
+   * into Done, the nearer winning; and the start again past 48 px of both (`whenFar`, back inside 40). The move draws
+   * the card at (485, 94), and a zone takes the pointer there too, by its distance. Carried to (536, 94) in six steps of
+   * 76.5 px: 153.5, 230, 306.5 and 383 are outside Done's lane, the nearer state 76.5, 153, 178.5 and 102 px off, so
+   * the start shows; 459.5 and 536 are inside it, under the heading, so the move into Done shows, and a drop there
+   * lands it. The zone is every mark the column draws, its lane (`columns/done/lane`) with its heading, the mark named
+   * as the part and so its main mark. Read off the main mark alone, it held the pointer over "Done" alone: at 536 the
+   * move is 51 px off, past 48, and the card was put back. Naming the lane as the column instead would move each column
+   * ahead of every card in the keys' walk, which reads the parts in the order their main marks are drawn, lanes first.
    */
   it.effect(
     "a zone over Done takes the card let go anywhere over Done's lane, not over its heading alone (press.ts, land.ts; m2-diagnose, M2)",
@@ -645,10 +647,9 @@ describe("LANE_ZONE: a drop zone over a part is where the part is drawn, its bod
       Effect.gen(function*() {
         const { scene } = yield* Diagram.drawTotal(Kanban, release, { width: 640 })
         const into = moveOf(Kanban, release, scene, ["cards", "share"], "into:column:columns/done")
-        const spec = Drag.closest([
-          Drag.fixed<KanbanModel, Diagram.Choice>(STAY, { guess: { x: 77, y: 94 } }),
-          Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", into, { in: "start" })
-        ])
+        const stay = Drag.fixed<KanbanModel, Diagram.Choice>(STAY, { guess: { x: 77, y: 94 } })
+        const zone = Drag.dropTarget<KanbanModel, Diagram.Choice>("columns/done", into, { in: "start" })
+        const spec = Drag.whenFar(Drag.closest([stay, zone]), stay, { gapIn: 40, gapOut: 48 })
         const path = stepsTo({ x: 77, y: 94 }, { x: 536, y: 94 }, 6)
         expect(yield* shownAlong(Diagram.dragTarget(Kanban), release, scene, "cards/share", spec, path)).toEqual([
           ["", "", "", "", into.key, into.key],

@@ -108,7 +108,8 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
           zoneIn: s.in,
           startBox: box,
           box: s.in === "start" ? box : undefined,
-          effBox: box
+          effBox: box,
+          reach: undefined
         } as const
         return addLeaf(s.state, geom, false)
       }

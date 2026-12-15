@@ -63,6 +63,8 @@ export type LeafTarget =
     readonly startBox: Box | undefined
     box: Box | undefined
     effBox: Box | undefined
+    /** Where the state's render draws the grabbed point: past its box, the zone reaches the pointer by its distance. */
+    reach: Point | undefined
   }
 
 /** A leaf's life: checked by the target, then drawn (its scene let go past `keep`, its model past a switch's need). */

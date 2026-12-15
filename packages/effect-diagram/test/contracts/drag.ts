@@ -221,6 +221,12 @@ export interface VaryOptions<A> {
 }
 /** A continuous family of actions; its match id is the vary's own, never its numbers (a float key breaks `order`). */
 export declare const vary: <S, A = S>(options: VaryOptions<A>) => Spec<S, A>
+/**
+ * One action, over a part (`zone`): the box round every mark that draws or shows it, as the action's state draws it, or
+ * as the scene on screen does (`start`). Its gap is 0 while the grabbed point, where the pointer holds it, is inside
+ * the box, and past the box the distance to where the state draws the grabbed point, as a `fixed` action's there is.
+ * Of two zones that both hold the pointer, the smaller takes it.
+ */
 export declare const dropTarget: <S, A = S>(
   zone: string,
   action: A,

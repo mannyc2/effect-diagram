@@ -22,6 +22,7 @@ import {
   isDrawn,
   type Leaf,
   leafScene,
+  type LeafTarget,
   mainMark,
   type Memory,
   partAfter,
@@ -35,6 +36,7 @@ import { predict, sameNumbers } from "./solve.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
+type ZoneTarget = Extract<LeafTarget, { readonly _tag: "Zone" }>
 
 /** A render to run: a leaf's state, a vary's numbers, a blend by its join. */
 export type Job<M, A> =
@@ -49,7 +51,8 @@ const boxGap = (b: Box, p: Point) =>
 export const distance = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): number => {
   const [g, at] = [leaf.geom, heldAt(m)]
   if (g._tag === "Point") return g.eff !== undefined ? hyp(g.eff, at) : 1e9
-  return g.effBox !== undefined ? boxGap(g.effBox, at) : 1e9
+  const box = g.effBox !== undefined ? boxGap(g.effBox, at) : 1e9
+  return g.reach !== undefined ? Math.min(box, hyp(g.reach, at)) : box
 }
 
 const undrawn = <M, A>(leaf: Leaf<M, A>): boolean => !isDrawn(leaf) && !isBad(leaf)
@@ -175,9 +178,24 @@ const refuse = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): void => {
 }
 
 /**
- * A leaf's render landed (undefined: it failed, so the state is refused): its target is read from the scene. Nothing
- * the match uses moves until the pointer does: a guessed target glides from its guess, an unguessed one enters owing
- * the admission, and a blend's weight fades in. Scenes are kept for the nearest `keep` states only.
+ * A zone's render landed: its box where its state draws it (`in: "state"`), and its reach, where it draws the grabbed
+ * point; each first known so enters owing the admission, as an unguessed target does.
+ */
+const landZone = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, g: ZoneTarget, scene: Scene.Scene): void => {
+  if (g.zoneIn === "state") {
+    g.box = zoneOf(scene, g.zone)
+    if (g.effBox === undefined && g.box !== undefined) [g.effBox, leaf.penalty] = [g.box, m.feel.admit]
+  }
+  const reach = grabIn(scene, leaf.part, m.grab)
+  if (g.reach === undefined && reach !== undefined) leaf.penalty = m.feel.admit
+  g.reach = reach
+}
+
+/**
+ * A leaf's render landed (undefined: it failed, so the state is refused): its target is read from the scene, a zone's
+ * box and reach too (`landZone`). Nothing the match uses moves until the pointer does: a guessed target glides from its
+ * guess, an unguessed one enters owing the admission, and a blend's weight fades in. Scenes are kept for the nearest
+ * `keep` states only.
  */
 export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene | undefined): void => {
   if (scene === undefined) return refuse(m, leaf)
@@ -186,10 +204,7 @@ export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene
   leaf.status = { _tag: "Drawn", scene, next: keepsModel(m, leaf) ? prevNext : undefined }
   const g = leaf.geom
   if (g._tag === "Zone") {
-    if (g.zoneIn === "state") {
-      g.box = zoneOf(scene, g.zone)
-      if (g.effBox === undefined && g.box !== undefined) [g.effBox, leaf.penalty] = [g.box, m.feel.admit]
-    }
+    landZone(m, leaf, g, scene)
   } else {
     g.target = grabIn(scene, leaf.part, m.grab)
     if (g.eff === undefined && g.target !== undefined) [g.eff, leaf.penalty] = [g.target, m.feel.admit]

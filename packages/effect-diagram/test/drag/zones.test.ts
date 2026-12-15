@@ -99,7 +99,7 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
    * stickiness; from 144 the move is 54, 27 and 0 px off, the start 108 and more: the move into g2 shows, and a drop
    * there lands it. A zone that takes the pointer over its box alone never shows: the drop puts c back.
    */
-  it.effect.fails("carried to where the move into g2 draws c, 2 px above g2's frame, the move shows (match.ts; M2)", () =>
+  it.effect("carried to where the move into g2 draws c, 2 px above g2's frame, the move shows (match.ts; M2)", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.drawTotal(Flowchart, grouped)
       const into = moveOf(Flowchart, grouped, scene, ["nodes", "c"], "into:group:groups/g2")
@@ -123,7 +123,7 @@ describe("a zone also takes the pointer where its move draws the part, as a stat
    * and 12.67 px) than the move (31.67 and 25.33); at 198 the two are 19 px off, and the start holds; from 204.33 the
    * move is 12.67, 6.33 and 0 px off, the start 25.33 and more: the move into alt1 shows, and a drop lands it.
    */
-  it.effect.fails("carried to where the move into alt1 draws POST /orders, left of alt1's frame, the move shows (M2)", () =>
+  it.effect("carried to where the move into alt1 draws POST /orders, left of alt1's frame, the move shows (M2)", () =>
     Effect.gen(function*() {
       const model: SequenceModel = Sequence.guide.example
       const { scene } = yield* Diagram.drawTotal(Sequence, model)

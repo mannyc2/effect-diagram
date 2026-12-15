@@ -156,7 +156,9 @@ interface Known {
 // Mindmap's `still` met its alpha written to three places (`ALPHA_ROUNDS`, the scene's Color, fixed: four). `still`
 // fails on Gantt, GitGraph and Pie as before, now at the fade's first frame: `FAINT_WHOLE`, the measure's.
 // m2-feel-laws reads a grab where the pointer holds it, the press's offset from it (`OFFSET_ANCHORS`), so `rebase` now
-// checks a line pressed off its end, which it passed as never under the pointer, and found `REGENERATED_END`.
+// checks a line pressed off its end, which it passed as never under the pointer, and found `REGENERATED_END`: a
+// regenerating rebase asked for its spec at the pointer, not at the grab, as m2-diagnose found on the docs' body
+// (REGRABBED). Since the engine asks at the drag's grab in the edit's scene (28590835), `rebase` holds there.
 const ROUTE_JUMPS = "the free layout's router swaps a line whole for a detour: as a dragged node's pin moves 0.4 px, " +
   "edge n1->n3's curve meets a node's box and detour.ts's `around` puts a bracket round n1's far side in its place, " +
   "80.80 px off (12.55 px a sample through the fade), and the bracket's leg steps 4 px as the pin moves 0.2 px " +
@@ -184,17 +186,8 @@ const SNAP_TIMING = "closest holds its pick through whenFar's far, where the sta
   "and either pick is held through the tour (match.ts evalWhenFar over evalClosest's winners; " +
   "drag/diagnosed.test.ts SNAP_TIMING; not JOIN_FADES: with the kernel's fadeIn off it fails alike; m2-drag, M2)"
 
-const REGENERATED_END = "an edit under the drag of a line pressed off its end, decided `Regenerate`, makes the " +
-  "drag's spec afresh where the pointer is (actor.ts: `specAt` at `m.pointer`), not where the grab sits, as a switch " +
-  "or a chain's step does (engine.ts respec: `grabIn`): since m2-drag's item 20 the grabbed end is held the press's " +
-  "offset from the pointer, which may lie nearer the line's other end, and the page drags that one: edges/n2->n6, " +
-  "pressed 116.33 px from its from-end and joined to n1 by it, shows its to-end joined to n1 after the edit " +
-  "(`end:to:nodes/n1`), whose line, n2->n1, the frame does not draw, so the grab is nowhere near the pointer; made " +
-  "where the grab sits, the rebase holds (the engine's; m2-drag, M2)"
-
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },
-  { law: "rebase", on: ["a free layout"], bug: REGENERATED_END },
   { law: "still", on: ["Gantt", "GitGraph", "Pie"], bug: FAINT_WHOLE },
   { law: "small", on: ["QuadrantChart"], bug: HALO },
   { law: "order", on: ["the laid-out flowcharts"], bug: SNAP_TIMING }

@@ -261,7 +261,8 @@ interface Known {
 // holds), the first match made where the pointer leaves the tremor radius (`TREMOR_FIRST`, behind which jitter's
 // `MOUTH_OUTRUNS` lies), and a fix for a rebase on a blend that does not reach the face's, blended by its join. Its
 // fourth round holds the start for the stickiness at the first match, as it holds any match it shows: `small` and
-// `chainRoundTrip` hold on the body.
+// `chainRoundTrip` hold on the body; and after a rebase keeps the scene on screen till the join's render of the
+// blend's newest weights lands, not one of weights since left: `rebase` holds on the face.
 const JOIN_FADES = "a between's render by its join fades in as a landed state's does (the kernel's `fadeIn`), so the " +
   "blend trails the pointer: the grab lags past the nearest listed state's distance, and the mouth jumps as the fade " +
   "catches up (m2-drag, M2)"
@@ -272,8 +273,6 @@ const TREMOR_FIRST = "the jitter law's still point lies within the press's tremo
   "radius and makes the first match (drag-semantics 1), which the law reads as tremor changing the match " +
   "(feel/laws/rests.ts jitter; m2-feel, M2); with that let be, the mouth moves 4.77 px under tremor " +
   "(MOUTH_OUTRUNS; m2-drag, M2)"
-const BLEND_REBASE = "after a rebase, the face's between, blended by its join, leaves the grab 8.80 px from the " +
-  "pointer; m2-drag's fix for a blend (844d6e8b) does not reach it (undiagnosed; m2-drag, M2)"
 // Named by no lane: found moving this test off v1, not diagnosed (the engine's, or the law's on this rig).
 const RATE_MATCHES = "a path at 60 Hz, every other point coalesced, matches differently from it at 120 Hz (spec 04 " +
   "§4.1 law 12; not named by m2-feel, undiagnosed; m2-drag, M2)"
@@ -291,8 +290,7 @@ const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: "face", bug: JOIN_FADES },
   { law: "jitter", on: "face", bug: TREMOR_FIRST },
   { law: "rateInvariance", on: "body", bug: RATE_MATCHES },
-  { law: "rebase", on: "body", bug: BODY_REBASE },
-  { law: "rebase", on: "face", bug: BLEND_REBASE }
+  { law: "rebase", on: "body", bug: BODY_REBASE }
 ]
 
 /** `law` on `id` alone: where it reaches the part it holds, having checked something; elsewhere it checked nothing. */

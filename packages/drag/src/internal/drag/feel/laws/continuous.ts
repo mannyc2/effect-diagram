@@ -1,20 +1,22 @@
 /**
  * The laws on continuous states (a `vary`, a `between`'s blend), read off the previews marked `continuous`: `follow`
  * (the grabbed point is no farther from the pointer than the nearest listed state would put it), `blend` (marks glide
- * with the pointer, never jump), `betweenExactAtVertices` (at an anchor the preview is that state's render) and
- * `betweenFarField` (far outside the anchors, a blend mixes at most two of the listed renders). The weights themselves
- * are not in a preview: the last two laws read them off the scene, which is as close as a black box gets.
+ * with the pointer, never jump, and a frame shows no more of a fade than the pointer pays; the state shown glides too),
+ * `betweenExactAtVertices` (at an anchor the preview is that state's render) and `betweenFarField` (far outside the
+ * anchors, a blend mixes at most two of the listed renders). The weights themselves are not in a preview: the last two
+ * laws read them off the scene, which is as close as a black box gets.
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import type { Ctx } from "../context.ts"
+import { type Ctx, drawn } from "../context.ts"
 import { check, HZ120, rest, type Run, type Seen, settledPreview, walk, walkSettled } from "../drive.ts"
 import { anchorPoints, heldGrip, pressAt, ready, screenAnchors, session } from "../look.ts"
 import { line, middleOf, shuffle, through } from "../paths.ts"
 import { type Drawn, drawnOf, hyp, mostChanged, type Point } from "../space.ts"
+import { sameAction } from "./stamps.ts"
 
 /** Samples enough for any fade to end by time: `2 · admitMs` at 120 Hz. */
 export const settleFrames = <S, A, R, E>(ctx: Ctx<S, A, R, E>): number => Math.ceil((2 * ctx.feel.admitMs) / HZ120)
@@ -39,27 +41,116 @@ const spread = <S, A, R, E>(ctx: Ctx<S, A, R, E>): Option.Option<number> => {
 }
 
 /**
- * Continuous previews glide: from one settled preview to the next in an epoch, with none but continuous ones between
- * (an unsettled preview's scene need not stand for its state yet: drag-semantics §5), no mark changes more than twice
- * what the listed states change per px of the pointer's move, and half a px.
+ * Each settled continuous preview with the settled one before it in its epoch, none but continuous ones between (an
+ * unsettled preview's scene need not stand for its state yet: drag-semantics §5).
+ */
+const settledPairs = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<readonly [Seen<A>, Seen<A>]> => {
+  const out: Array<readonly [Seen<A>, Seen<A>]> = []
+  let last: Seen<A> | undefined
+  for (const b of seen) {
+    if (!b.preview.continuous) last = undefined
+    if (!b.preview.continuous || !b.preview.settled) continue
+    const a = last
+    last = b
+    if (a !== undefined && a.preview.epoch === b.preview.epoch) out.push([a, b])
+  }
+  return out
+}
+
+/**
+ * Continuous previews glide: from one settled preview to the next in an epoch (`settledPairs`), no mark changes more
+ * than twice what the listed states change per px of the pointer's move, and half a px.
  */
 export const glides = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
     const rate = spread(ctx)
     if (Option.isNone(rate)) return
-    let last: Seen<A> | undefined
-    for (const b of run.seen) {
-      if (!b.preview.continuous) last = undefined
-      if (!b.preview.continuous || !b.preview.settled) continue
-      const a = last
-      last = b
-      if (a === undefined || a.preview.epoch !== b.preview.epoch) continue
+    for (const [a, b] of settledPairs(run.seen)) {
       const d = hyp(a.sample.at, b.sample.at)
       const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
       const allowed = 2 * rate.value * d + 0.5
       yield* check(
         most.change <= allowed,
         `mark ${most.id} jumped ${most.change.toFixed(2)} px as the pointer moved ${d.toFixed(2)} px`,
+        () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId })
+      )
+      ctx.tally.checked += 1
+    }
+  })
+
+/**
+ * How much of a whole fade the pointer pays for from one sample to another, `d` px and `dt` ms apart (spec 04 §3.1's
+ * `FeelConfig`): moving, its travel over `admitPx`, a third a frame at most; within `jitterPx` of where it last moved,
+ * by time, over `admitMs`. The larger of the two, since a preview does not say which a sample was, over a frame's time
+ * at least.
+ */
+const admitted = <S, A, R, E>(ctx: Ctx<S, A, R, E>, d: number, dt: number): number => {
+  const time = Math.max(dt, HZ120)
+  const moving = Math.min(d / ctx.feel.admitPx, time / HZ120 / 3)
+  const still = time / ctx.feel.admitMs
+  return Math.max(moving, still)
+}
+
+/**
+ * A frame shows no more of a fade than the pointer pays for: from one settled continuous preview to the next in an
+ * epoch, no mark changes more than that share (`admitted`) of a whole fade, counted as the scene's diagonal as `still`
+ * counts it, with the pointer's own travel and half a px. A render that lands fades in over the scene on screen
+ * (drag-semantics §5), never shown whole at once.
+ */
+const paced = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+  Effect.gen(function*() {
+    for (const [a, b] of settledPairs(run.seen)) {
+      const d = hyp(a.sample.at, b.sample.at)
+      const most = mostChanged(drawnOf(a.preview.scene), drawnOf(b.preview.scene), ctx.zoom, ctx.diag)
+      const allowed = admitted(ctx, d, b.sample.t - a.sample.t) * ctx.diag + d + 0.5
+      yield* check(
+        most.change <= allowed,
+        `mark ${most.id} moved ${most.change.toFixed(2)} px in a frame, past the ${
+          allowed.toFixed(2)
+        } px a frame pays of a fade`,
+        () => ({ at: b.sample.at, matchId: b.preview.matchId })
+      )
+      ctx.tally.checked += 1
+    }
+  })
+
+/**
+ * The state a continuous preview shows glides as its picture does, however that fades: where two settled continuous
+ * previews in an epoch (`settledPairs`) each show a state the spec does not list (a vary's numbers, a blend by its join;
+ * not a blend's heaviest member, listed, which stands for it till its join's render lands), each drawn by the law
+ * through the target's own `render` from the case's state, no mark changes from one to the next more than `glides`
+ * allows.
+ */
+const statesGlide = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
+  Effect.gen(function*() {
+    const rate = spread(ctx)
+    if (Option.isNone(rate)) return
+    const drawings = new Map<A, Option.Option<ReadonlyMap<string, Drawn>>>()
+    const drawingOf = (shown: Option.Option<A>) =>
+      Effect.gen(function*() {
+        if (Option.isNone(shown) || Array.some(ctx.listed, (l) => sameAction(ctx, l.action, shown.value))) {
+          return Option.none<ReadonlyMap<string, Drawn>>()
+        }
+        const known = drawings.get(shown.value)
+        if (known !== undefined) return known
+        const drawing = yield* Option.match(ctx.target.apply(ctx.state, shown.value), {
+          onNone: () => Effect.succeed(Option.none<ReadonlyMap<string, Drawn>>()),
+          onSome: (next) => Effect.map(drawn(ctx.target, next, ctx.scene), Option.map(drawnOf))
+        })
+        drawings.set(shown.value, drawing)
+        return drawing
+      })
+    for (const [a, b] of settledPairs(run.seen)) {
+      const [from, to] = [yield* drawingOf(a.preview.shown), yield* drawingOf(b.preview.shown)]
+      if (Option.isNone(from) || Option.isNone(to)) continue
+      const d = hyp(a.sample.at, b.sample.at)
+      const most = mostChanged(from.value, to.value, ctx.zoom, ctx.diag)
+      const allowed = 2 * rate.value * d + 0.5
+      yield* check(
+        most.change <= allowed,
+        `the state shown jumped: mark ${most.id} moved ${most.change.toFixed(2)} px as the pointer moved ${
+          d.toFixed(2)
+        } px`,
         () => ({ allowed, at: b.sample.at, matchId: b.preview.matchId })
       )
       ctx.tally.checked += 1
@@ -109,7 +200,8 @@ export const follow = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 
 /**
  * `blend`: walking in 1.5 px steps through the anchors and well past them, settling at each, continuous previews glide
- * (`glides`).
+ * (`glides`), a frame shows no more of a fade than the pointer pays for (`paced`), and the state each shows glides too
+ * (`statesGlide`).
  */
 export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>
@@ -118,6 +210,8 @@ export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const far = sweep(ctx, 2 * ctx.feel.farPx)
       yield* walkSettled(run, through(run.sample.at, [...far, pressAt(ctx)], 1.5), HZ120)
       yield* glides(ctx, run)
+      yield* paced(ctx, run)
+      yield* statesGlide(ctx, run)
     }))
 
 /** How near a preview must come to a render to be it: a twentieth of a screen px. */

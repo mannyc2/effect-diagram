@@ -480,6 +480,48 @@ describe("glides lets a mark change between two listed renders the pointer canno
     ))
 })
 
+/** The slider between 40, 50, 50.8 and 60, each guessed where its knob is drawn, pressed at 40. */
+const pair = {
+  target: slider({
+    spec: () =>
+      Drag.between(Array.map([40, 50, 50.8, 60], (value) => Drag.state<Slider>({ value }, { guess: knobAt(value) }))),
+    render: (state: Slider) => Effect.succeed(drawnWith(state.value, []))
+  }),
+  cases: [{ state: { value: 40 }, scene: drawnWith(40, []) }]
+}
+
+/** An engine that draws the knob at `at` while it would draw it between 50 and 50.9: near the pair, past 50. */
+const heldNear = (at: number) => {
+  const near = (knob: number) => knob > 50 && knob < 50.9
+  return planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && near(knob) ? { ...m, x: m.x + at - knob } : m))
+}
+
+describe("follow lets the grabbed point lie at either of two listed states the pointer cannot tell apart", () => {
+  /**
+   * At zoom 1, 50's and 50.8's anchors lie 0.8 px apart, under a px, and the pointer cannot tell them apart: an engine
+   * may show either near the pair. One that draws the knob at 50 while the pointer stands on 50.8's anchor holds it
+   * 0.80 px from the pointer, 0.00 px from a listed state: within the farther twin's 0.80 px and half a px.
+   */
+  it.effect("holds on an engine that shows the other twin near the pair, having checked something", () =>
+    Effect.map(lawOn(heldNear(50), "follow", pair, [1]), (result) => {
+      expect(result?.message).toBeUndefined()
+      expect(result?.checked).toBeGreaterThan(0)
+    }))
+
+  /**
+   * The knob drawn 0.6 past the farther twin, at 49.4, as the pointer stands on 50.8's anchor: 1.40 px from it, past
+   * the 0.80 px to the farther twin and half a px.
+   */
+  it.effect("rejects an engine that shows the knob past the farther twin", () =>
+    Effect.map(lawOn(heldNear(49.4), "follow", pair, [1]), (result) => {
+      expect(result?.ok).toBe(false)
+      expect(result?.message).toBe(
+        "follow fails on case 0, part knob, zoom 1, seed 1: the grabbed point is 1.40 px from the pointer, " +
+          "0.80 px from a listed state"
+      )
+    }))
+})
+
 // ── Tremor ────────────────────────────────────────────────────────────────────
 
 /** A lever below the track, 10 × 10 at (3 × value − 100, 100): it moves 3 px for each px the knob moves. */

@@ -18,6 +18,7 @@ import * as Transition from "@effect-diagram/morph/Transition"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Signal from "@effect-diagram/motion/Signal"
+import * as Film from "@effect-diagram/render/Frames"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
@@ -267,11 +268,34 @@ const Frames = /*#__PURE__*/ Schema.Struct({
   frame: /*#__PURE__*/ int(0, 1_000_000)
 })
 
+/** Why `Frames` films a seekable as long as frame `i`'s time `t`, or a thousandth of a ms longer, off its frames. */
+const filmedOff = (frame: number, fps: Units.Fps, t: number): string | undefined => {
+  const [num, den] = typeof fps === "number" ? [fps, 1] : fps
+  const film = (durationMs: number) => Film.times({ durationMs, sample: () => SHOWN }, fps)
+  const [onEnd, past] = [film(t), film(t + 1e-3)]
+  const mid = Math.floor(frame / 2)
+  const exact = BigInt(mid) * 1000n * BigInt(den)
+  const [whole, rest] = [globalThis.Number(exact / BigInt(num)), exact % BigInt(num)]
+  const midAt = onEnd[mid] ?? globalThis.Number.NaN
+  if (onEnd.length !== frame + 1 || onEnd[frame] !== t) {
+    return `a film ${t} ms long is filmed in ${onEnd.length} frames, the last at ${onEnd[onEnd.length - 1]} ms`
+  }
+  if (rest === 0n ? midAt !== whole : Math.floor(midAt) !== whole) {
+    return `its frame ${mid} is filmed at ${midAt} ms, not ${whole} and ${rest}/${num} ms`
+  }
+  if (past.length !== frame + 2 || past[frame] !== t || past[frame + 1] !== t + 1e-3) {
+    return `a film a thousandth of a ms longer is filmed in ${past.length} frames, ending ${past[past.length - 1]} ms`
+  }
+  return undefined
+}
+
 /**
  * A frame's time is exact and its frames half-open, at every rate, the NTSC ones too: frame `i` at `num/den` fps is
  * at `i·1000·den/num` ms, a whole ms exactly when that is whole and never drifting by a frame however far in; a film
  * as long as frame `i`'s time ends on frame `i` (`i + 1` frames) and one a thousandth of a ms longer takes frame `i + 1`; and a signal
- * read at frame `i` (`Signal.atFrame`) reads that time (`Units.frameTime`, `Units.frameCount`).
+ * read at frame `i` (`Signal.atFrame`) reads that time (`Units.frameTime`, `Units.frameCount`). Filmed (`Frames.times`,
+ * the times `Frames.stream` draws at), a seekable as long as frame `i`'s time has `i + 1` frames, its last at that time
+ * and its middle one at its exact time, and one a thousandth of a ms longer `i + 2`, the last at its end.
  */
 export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
@@ -296,6 +320,8 @@ export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawRes
         const clock = Signal.extrapolate(Signal.number(0, 0, { duration: 0 }), { right: "identity" })
         const read = Signal.atFrame(clock, frame, fps)
         if (read !== t) return yield* broken(at, `a signal read at frame ${frame} reads ${read} ms, not ${t}`)
+        const filmed = filmedOff(frame, fps, t)
+        if (filmed !== undefined) return yield* broken(at, filmed)
       }),
     options
   )

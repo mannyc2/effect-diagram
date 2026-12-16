@@ -293,4 +293,43 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       expect(Array.flatMap(nudges, (c) => Array.map(c.patch, (o) => ("value" in o ? Number.isFinite(o.value) : false))))
         .toEqual([true, true])
     }))
+
+  it.effect("a slice pulled far past the pie stops under 100 times what the slices come to", () =>
+    Effect.gen(function*() {
+      // The slices come to 30 + 70 = 100, so a drag sets one to 100 × 100 = 10,000 at most: 10,000 of 10,070 is 99.3%
+      // of the pie. The Schema takes any value from 0 up, so it is the drag's target that refuses one past that.
+      const model: Model = { slices: [{ label: "a", value: 30 }, { label: "b", value: 70 }] }
+      const { scene } = yield* draw(model, 768)
+      const target = Diagram.dragTarget(Pie)
+      const set = (value: number): Diagram.Choice => ({
+        key: `value:${value}`,
+        gesture: "value",
+        label: `Set a to ${value}`,
+        patch: [{ op: "replace", path: "/slices/a/value", value }],
+        layout: []
+      })
+      expect(Option.map(target.apply(model, set(10_000)), (m) => m.slices[0]?.value)).toEqual(Option.some(10_000))
+      expect(target.apply(model, set(10_000.01))).toEqual(Option.none())
+      expect(Diagram.problems(Pie, { slices: [{ label: "a", value: 10_000.01 }, { label: "b", value: 70 }] })).toEqual(
+        []
+      )
+      // Pulled down and left as the test above pulls it, five times as far: 600 px, where the pie is 2 × 120 px across.
+      // The pointer is past where any value puts the slice. The solve went on after it, to 18,973,338,761.78; now
+      // the step that passes 10,000 is refused, and the slice keeps the value it had (295.8).
+      const b = box(scene, "slices/a")
+      const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+      const session = yield* Drag.start(target, {
+        state: model,
+        scene,
+        part: "slices/a",
+        pointer: Drag.sample(at, 0, 0)
+      })
+      for (let k = 1; k <= 60; k++) {
+        yield* session.move(Drag.sample({ x: at.x - 6 * k, y: at.y + 8 * k }, k, 16 * k))
+        yield* session.awaitSettled
+      }
+      const landed = Option.flatMap(yield* session.drop, (choice) => target.apply(model, choice))
+      const value = Option.getOrThrow(landed).slices[0]?.value ?? NaN
+      expect(value > 30 && value <= 10_000, `${value}`).toBe(true)
+    }).pipe(Effect.scoped))
 })

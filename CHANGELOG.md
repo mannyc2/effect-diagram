@@ -54,6 +54,11 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 - A board's edits made just before its scope closed never reached `Board/EventLog`. Closing the sync's scope now
   writes what is left first; it waits as long as the log's write does.
 - `effect-diagram render story.json --to mp4` failed when the story's entries differed in size.
+- An `Align` rule along a layered layout's flow (`x` in a left-to-right drawing) lined up its parts' middles whatever
+  its `at` said, and reported nothing. `start` and `end` line up those sides now, and a rule that cannot be met is
+  reported as `unmet`.
+- `Scene.lint` threw on a colour named as a plain object's method (`toString`, `constructor`): a palette is read by
+  its own swatches only.
 
 ### Known in 2.0
 

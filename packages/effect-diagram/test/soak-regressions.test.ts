@@ -26,6 +26,8 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
+import { RequirementDiagram } from "effect-diagram/types/requirement"
+import type { Model_ as RequirementModel } from "effect-diagram/types/requirement"
 import { Swimlane } from "effect-diagram/types/swimlane"
 import { Venn } from "effect-diagram/types/venn"
 import { XyChart } from "effect-diagram/types/xychart"
@@ -225,6 +227,43 @@ describe("the soak's first failures, each at its cause", () => {
         const { scene } = yield* Diagram.drawTotal(Venn, model)
         expect(Array.map(scene.marks, (m) => m.id)).toEqual(["sets/~0", "sets/~0.outline", "sets/~0.label"])
         expect(yield* Testing.reducedCuts(Venn, { models: [model] })).toEqual({ law: "reducedCuts", ok: true })
+      }).pipe(Effect.provide(Testing.fixedText())))
+  })
+
+  describe("layoutHonest: an Align along the flow by its parts' ends (seed 624939)", () => {
+    it.effect("requirement: two cards of one rank share the side the rule names, not only their middles", () =>
+      Effect.gen(function*() {
+        // Right to left, two requirements with no relation share a rank, one over the other: an Align on x runs along
+        // the flow. The plain card is 119 px wide, the one with a verification row 154, and the wider one starts at
+        // the 16 px margin, so it ends at 16 + 154 = 170. The rank's band is the wider card's.
+        const xs = (at: "start" | "center" | "end") =>
+          Effect.gen(function*() {
+            const model: RequirementModel = {
+              layout: {
+                direction: "RL",
+                rules: [{ _tag: "Align", targets: {}, axis: "x", at }]
+              },
+              requirements: [{ id: "." }, { id: ".-2", verification: "test" }],
+              relations: []
+            }
+            const { problems, scene } = yield* Diagram.drawTotal(RequirementDiagram, model)
+            expect(problems).toEqual([])
+            expect(yield* Testing.layoutHonest(RequirementDiagram, { models: [model] })).toEqual({
+              law: "layoutHonest",
+              ok: true
+            })
+            return Array.map(["requirements/.", "requirements/.-2"], (id) => {
+              const [box] = drawnAt(scene, id)
+              return [box?.x, box?.width]
+            })
+          })
+        // Their ends at 170: the narrow card starts at 170 - 119 = 51. It was drawn at 33.5, its middle on the wide
+        // card's, 17.5 px short, and nothing said so.
+        expect(yield* xs("end")).toEqual([[51, 119], [16, 154]])
+        // Their starts at the margin.
+        expect(yield* xs("start")).toEqual([[16, 119], [16, 154]])
+        // Their middles at 16 + 154 / 2 = 93: the narrow card starts at 93 - 119 / 2 = 33.5.
+        expect(yield* xs("center")).toEqual([[33.5, 119], [16, 154]])
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 

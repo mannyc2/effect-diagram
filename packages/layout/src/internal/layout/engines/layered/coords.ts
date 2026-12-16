@@ -197,10 +197,41 @@ const shiftUnpinnedLeft = (st: State): void => {
   if (left !== Infinity) { for (let u = 0; u < st.N; u++) st.x[u] = v(st.x, u) - left }
 }
 
-/** Positions along the flow, layer by layer: a pinned node where it is pinned when the layer before allows. */
+/**
+ * Each `Align` along the flow with the side of its parts it lines up (as the flow runs: a reversed direction's start
+ * is its rank's far side), and each node's side in its rank's band from them: the middle unless a rule of two parts
+ * or more asks for its start or its end.
+ */
+const alignsAlong = (st: State) => {
+  const { sign, tb } = P.dirTransform(st.dir)
+  const side = new Float64Array(st.N)
+  const aligns: Array<{ readonly r: Rule; readonly s: number; readonly t: ReadonlyArray<number> }> = []
+  for (const r of st.g.rules) {
+    if (r._tag !== "Align" || (r.axis === "y") !== tb) continue
+    const [s, t] = [sign * alignSign(r.at), P.members(r.targets, st.index)]
+    if (t.length < 2) continue
+    aligns.push({ r, s, t })
+    for (const u of t) side[u] = s
+  }
+  return { side, aligns }
+}
+
+const verifyAlong = (st: State, aligns: ReturnType<typeof alignsAlong>["aligns"]): void => {
+  for (const { r, s, t } of aligns) {
+    const edge = (u: number) => v(st.y, u) + s * v(st.H, u)
+    if (Array.some(t, (u) => Math.abs(edge(u) - edge(v(t, 0))) > 0.5)) st.unmet.push(r)
+  }
+}
+
+/**
+ * Positions along the flow, layer by layer: a pinned node where it is pinned when the layer before allows, another
+ * in the middle of its rank's band, or at the band's start or end when an `Align` along the flow asks. An `Align`
+ * whose parts' sides still differ (a pin, another rule, another rank) is unmet.
+ */
 export const along = (st: State) => {
   const { H, N, pinV, W, x, y } = st
   shiftUnpinnedLeft(st)
+  const { aligns, side } = alignsAlong(st)
   const rankGap = st.half ? st.s.rank / 2 : st.s.rank, layerH = new Float64Array(st.layers.length)
   let top = 0, first = true
   for (let l = 0; l < st.layers.length; l++) {
@@ -227,10 +258,11 @@ export const along = (st: State) => {
         )
         if (pin !== undefined) st.unmet.push(pin)
       }
-      y[u] = top + h / 2
+      y[u] = top + h / 2 + v(side, u) * (h - hu)
     }
     top = bottom + rankGap
   }
+  verifyAlong(st, aligns)
   let right = 0, low = 0
   for (let u = 0; u < N; u++) {
     right = Math.max(right, v(x, u) + v(W, u) / 2)

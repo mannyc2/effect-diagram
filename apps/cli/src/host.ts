@@ -223,15 +223,15 @@ export const OTLP_URL = "http://localhost:4318"
 
 /** The host's knobs, as `knobs` reads them: each none when unset. */
 export interface Knobs {
-  /** `EFFECT_DIAGRAM_DEVTOOLS`: send traces to Effect DevTools at this URL (`--devtools[=url]` wins over it). */
+  /** `ED_DEVTOOLS_URL`: send traces to Effect DevTools at this URL (`--devtools[=url]` wins over it). */
   readonly devtools: Option.Option<string>
-  /** `EFFECT_DIAGRAM_LOG_LEVEL`: the least level logged on stderr (`Info`, Effect's default, unless set). */
+  /** `ED_LOG_LEVEL`: the least level logged on stderr (`Info`, Effect's default, unless set). */
   readonly logLevel: Option.Option<LogLevel.LogLevel>
-  /** `EFFECT_DIAGRAM_OTLP`: send traces, metrics and logs as OTLP JSON to this collector (`--otlp[=url]` wins). */
+  /** `ED_OTLP_URL`: send traces, metrics and logs as OTLP JSON to this collector (`--otlp[=url]` wins). */
   readonly otlp: Option.Option<string>
-  /** `EFFECT_DIAGRAM_WORKERS`: draw PNG frames on this many worker threads (`Png.layerWasmPool`); 0 or less, in place. */
+  /** `ED_WORKERS`: draw PNG frames on this many worker threads (`Png.layerWasmPool`); 0 or less, in place. */
   readonly workers: Option.Option<number>
-  /** `EFFECT_DIAGRAM_FFMPEG`: the ffmpeg to run, tried before PATH's (`layerFfmpegFirst`). */
+  /** `ED_FFMPEG`: the ffmpeg to run, tried before PATH's (`layerFfmpegFirst`). */
   readonly ffmpeg: Option.Option<string>
 }
 
@@ -241,23 +241,23 @@ export interface Knobs {
  * fails with a `Config.ConfigError`.
  */
 export const knobs: Config.Config<Knobs> = /*#__PURE__*/ Config.all({
-  devtools: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("EFFECT_DIAGRAM_DEVTOOLS")),
-  logLevel: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.LogLevel("EFFECT_DIAGRAM_LOG_LEVEL")),
-  otlp: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("EFFECT_DIAGRAM_OTLP")),
-  workers: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.Int("EFFECT_DIAGRAM_WORKERS")),
-  ffmpeg: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("EFFECT_DIAGRAM_FFMPEG"))
+  devtools: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("ED_DEVTOOLS_URL")),
+  logLevel: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.LogLevel("ED_LOG_LEVEL")),
+  otlp: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("ED_OTLP_URL")),
+  workers: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.Int("ED_WORKERS")),
+  ffmpeg: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("ED_FFMPEG"))
 })
 
 /**
  * Where DevTools listens, if anywhere: the `--devtools[=url]` flag first (`undefined`, the default URL), then
- * `EFFECT_DIAGRAM_DEVTOOLS`.
+ * `ED_DEVTOOLS_URL`.
  */
 export const devtoolsUrl = (flag: Option.Option<string | undefined>, read: Knobs): Option.Option<string | undefined> =>
   Option.orElse(flag, () => read.devtools)
 
 /**
  * Where OTLP goes, if anywhere: the `--otlp[=url]` flag first (`OTLP_URL` when it names none), then
- * `EFFECT_DIAGRAM_OTLP`.
+ * `ED_OTLP_URL`.
  */
 export const otlpUrl = (flag: Option.Option<string | undefined>, read: Knobs): Option.Option<string> =>
   Option.orElse(Option.map(flag, (url) => url ?? OTLP_URL), () => read.otlp)
@@ -277,14 +277,14 @@ const readKnobs = /*#__PURE__*/ Effect.tapError(
   (error) => Console.error(`effect-diagram: ${String.replace(error.message, /\s*\n\s*/g, " ")}`)
 )
 
-/** The rasterizer the knobs ask for: on `EFFECT_DIAGRAM_WORKERS` workers when set above 0, else in place. */
+/** The rasterizer the knobs ask for: on `ED_WORKERS` workers when set above 0, else in place. */
 const rasterizerOf = (read: Knobs) =>
   Option.match(Option.filter(read.workers, (n) => n > 0), {
     onNone: () => Png.layerWasm,
     onSome: (size) => Png.layerWasmPool({ size })
   })
 
-/** The encoder the knobs ask for: the ffmpeg `EFFECT_DIAGRAM_FFMPEG` names tried before PATH's. */
+/** The encoder the knobs ask for: the ffmpeg `ED_FFMPEG` names tried before PATH's. */
 const encoderOf = (read: Knobs) =>
   Option.match(read.ffmpeg, { onNone: () => layerFfmpeg, onSome: (path) => layerFfmpegFirst([path, "ffmpeg"]) })
 
@@ -306,9 +306,9 @@ const withExtras = <A, E>(
   )
 
 /**
- * What the bin runs on: the host's services, with PNG frames on `EFFECT_DIAGRAM_WORKERS` workers when set, the
- * ffmpeg `EFFECT_DIAGRAM_FFMPEG` names tried before PATH's, DevTools when the flag or `EFFECT_DIAGRAM_DEVTOOLS` asks,
- * OTLP when `--otlp` or `EFFECT_DIAGRAM_OTLP` does, and logs from the level `EFFECT_DIAGRAM_LOG_LEVEL` sets. The knobs
+ * What the bin runs on: the host's services, with PNG frames on `ED_WORKERS` workers when set, the
+ * ffmpeg `ED_FFMPEG` names tried before PATH's, DevTools when the flag or `ED_DEVTOOLS_URL` asks,
+ * OTLP when `--otlp` or `ED_OTLP_URL` does, and logs from the level `ED_LOG_LEVEL` sets. The knobs
  * are read once, as the layer builds (`Layer.unwrap`); a malformed one is said on stderr, in one line, and fails the
  * layer.
  */

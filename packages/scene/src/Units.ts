@@ -188,9 +188,9 @@ export const millis = (input: Duration.Input, kind: DurationKind = "clip"): Resu
 }
 
 /**
- * `millis` where a public function takes a time it used to take as a number: a number goes through as it did (the
- * kernels take milliseconds and clamp them as they always have), and any other input is parsed and checked, throwing
- * `InvalidDuration` as `Duration.fromInputUnsafe` throws on what does not parse.
+ * `millis` for a plain function that takes a time: the milliseconds, or `InvalidDuration` thrown, as
+ * `Duration.fromInputUnsafe` throws on what does not parse. Every input is checked for its kind, a number too: a
+ * negative clip length, `NaN` and (but for a loop) `Infinity` throw whether written as `-1` or as `"-1 millis"`.
  */
 export const millisUnsafe = (input: Duration.Input, kind: DurationKind = "clip"): number =>
-  Predicate.isNumber(input) ? input : Result.getOrThrow(millis(input, kind))
+  Result.getOrThrow(millis(input, kind))

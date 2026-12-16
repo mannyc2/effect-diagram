@@ -9,6 +9,7 @@ import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import { combineDefs } from "../scene/place.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import type * as Look from "./lookTypes.ts"
 
@@ -44,10 +45,7 @@ const mergeTypes = (a: Types | undefined, b: Types | undefined): Types | undefin
 
 /** Two sets of defs as one: each family merged by name, the later's def of a name replacing the earlier's. */
 const mergeDefs = (a: Scene.Defs | undefined, b: Scene.Defs | undefined): Scene.Defs | undefined =>
-  a === undefined ? b : b === undefined ? a : {
-    ...((a.fills !== undefined || b.fills !== undefined) && { fills: { ...a.fills, ...b.fills } }),
-    ...((a.effects !== undefined || b.effects !== undefined) && { effects: { ...a.effects, ...b.effects } })
-  }
+  a === undefined ? b : b === undefined ? a : combineDefs(a, b)
 
 /** Two overrides as one: objects one level deep (skipping explicit `undefined`), rules concatenated. Associative. */
 export const combine = (a: Look.Override, b: Look.Override): Look.Override => {

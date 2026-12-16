@@ -402,7 +402,9 @@ const totals: ReadonlyArray<Total> = [
 /**
  * A trace is total: whatever the shape (one with no area too), map (one that flattens everything too), direction (0
  * too), origin, crossing, stroke and setback, `Scene.trace` gives none or a point whose coordinates are numbers; and
- * from the mark's own centre, through a map that can be undone, along a direction that is not 0, always a point.
+ * from the mark's own centre, along a direction that is not 0, always a point. Through a map that flattens everything
+ * the mark is drawn as the one point the map moves to, and the trace is that point, no farther from it than the
+ * setback and a mitre's reach of the stroke (4 half-widths of 2 px, where the stroke is fixed and its outer edge asked).
  */
 export const traceTotal = (options?: LawOptions): Effect.Effect<LawResult> =>
   check("traceTotal", Arbitrary.schema(Total), totals, (c) =>
@@ -419,8 +421,15 @@ export const traceTotal = (options?: LawOptions): Effect.Effect<LawResult> =>
       if (Option.isSome(got) && !finitePoint(got.value)) {
         return yield* broken(c, `traced at ${got.value.x}, ${got.value.y}`)
       }
-      const plain = !c.flat && c.origin === "anchor" && (c.direction.x !== 0 || c.direction.y !== 0)
+      const plain = c.origin === "anchor" && (c.direction.x !== 0 || c.direction.y !== 0)
       if (plain && Option.isNone(got)) return yield* broken(c, "no point from the mark's own centre")
+      if (plain && c.flat && Option.isSome(got)) {
+        const reach = c.setback + (c.stroke === "outer" && c.scaling === "fixed" ? 4 : 0)
+        const off = Math.hypot(got.value.x - c.map.tx, got.value.y - c.map.ty)
+        if (!(off <= reach + tolerance(got.value))) {
+          return yield* broken(c, `a mark drawn as the point ${c.map.tx}, ${c.map.ty} traced ${off} px from it`)
+        }
+      }
     }), options)
 
 /** A scene of marks made from a seed, maybe in a group with a map, and the boxes and points it is asked about. */

@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 /**
  * The `effect-diagram` bin: the CLI (`effect-diagram/Cli`) on its host (`../src/host.ts`). `--devtools[=url]` sends
- * traces to Effect DevTools (ws://localhost:34437 by default), as `EFFECT_DIAGRAM_DEVTOOLS=<url>` does when the flag is
+ * traces to Effect DevTools (ws://localhost:34437 by default), as `ED_DEVTOOLS_URL=<url>` does when the flag is
  * absent, `--otlp[=url]` sends traces, metrics and logs as OTLP JSON (http://localhost:4318 by default), as
- * `EFFECT_DIAGRAM_OTLP=<url>` does, and `EFFECT_DIAGRAM_LOG_LEVEL` sets the least level logged; `EFFECT_DIAGRAM_WORKERS`
- * and `EFFECT_DIAGRAM_FFMPEG` choose PNG workers and the ffmpeg to run (the host's knobs, read through `effect/Config`).
+ * `ED_OTLP_URL=<url>` does, and `ED_LOG_LEVEL` sets the least level logged; `ED_WORKERS`
+ * and `ED_FFMPEG` choose PNG workers and the ffmpeg to run (the host's knobs, read through `effect/Config`).
  * `--watch` runs the command again whenever its config file, a diagram file it reads, or a module beside either changes,
  * until it is stopped (`Host.watching`); `mcp` it runs once. A failure is one line on stderr, as is an invalid
  * invocation, which prints no help on stdout, where the answer goes; a defect is logged on stderr too.

@@ -26,6 +26,7 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Text from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
+import * as Combiner from "effect/Combiner"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Option from "effect/Option"
@@ -44,6 +45,7 @@ import type {
   Box,
   Contour,
   Deform,
+  Defs as SceneDefs,
   Group,
   Image,
   Mark,
@@ -211,6 +213,14 @@ export {
 export const isScene = (u: unknown): u is Scene => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 /**
+ * Two sets of defs as one, for `effect/Combiner`'s folds: each family (`fills`, `effects`) merged by name, the
+ * second's def of a name replacing the first's, the others of both kept, and a family neither has left out. It is
+ * associative, and `{}` changes nothing on either side. `place` puts a host's defs over its guest's this way, and
+ * `Look.merge` a later look's over an earlier's; `repaint` keeps the same order, the look's over the scene's own.
+ */
+export const CombinerDefs: Combiner.Combiner<SceneDefs> = /*#__PURE__*/ Combiner.make(Places.combineDefs)
+
+/**
  * A scene with some of its fields changed: what `f` returns replaces those fields, and the brand stays. The way to
  * derive a scene outside this module, in place of a spread that says nothing of what it keeps.
  */
@@ -287,9 +297,11 @@ export const index = (self: Scene): SpatialIndex => ({
  * applied): the outermost crossing, unless `options.hit` asks for the first, from the centre of the mark's own box
  * unless `options.origin` says otherwise. Exact on each cubic, and worked in the mark's own space, so a mark moved,
  * turned or scaled traces the same point moved, turned or scaled. With `stroke: "outer"` it stops past the stroke's
- * outer edge, and `setback` stops that much farther. With no crossing, where the ray leaves the outline's box. None
- * when the direction is 0 or not a number, the mark's map cannot be undone, its outline has no box, or the ray misses
- * that box; never a point that is not a number.
+ * outer edge, and `setback` stops that much farther. With no crossing, where the ray leaves the outline's box. A mark
+ * its map flattens (a scale of 0 on one axis or on both, so the map cannot be undone) is traced where it is drawn, as
+ * a line or a point, as a mark with no area is: a ray along the line leaves it at its end, and any other ray from the
+ * mark where it starts. None when the direction is 0 or not a number, the mark's map is not a number, its outline has
+ * no box, or the ray misses that box; never a point that is not a number.
  */
 export const trace: {
   (direction: Point, options?: Traces.TraceOptions): (self: Mark) => Option.Option<Point>

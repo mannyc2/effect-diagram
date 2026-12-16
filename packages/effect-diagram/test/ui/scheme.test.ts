@@ -80,7 +80,11 @@ const views: ReadonlyArray<Viewed> = [
   },
   {
     name: "Figure",
-    view: Effect.succeed((h: Html.H<never>) => Figure(h, Kanban, kanban, { scheme: "attribute" })),
+    view: Effect.map(
+      Diagram.responsive(Kanban, kanban, { min: 320, max: 1440 }),
+      (forms) => (h: Html.H<never>) =>
+        Figure(h, Array.map(forms, (f) => ({ from: f.from, scene: f.drawn.scene })), { scheme: "attribute" })
+    ),
     box: ".ed-figure"
   },
   {

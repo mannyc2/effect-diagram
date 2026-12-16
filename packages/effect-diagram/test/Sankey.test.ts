@@ -321,5 +321,16 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       }
       const set = Option.getOrUndefined(Option.flatMap(yield* session.drop, (c) => Array.head(c.patch)))
       expect(set !== undefined && "value" in set && typeof set.value === "number" && set.value > 3).toBe(true)
+      // A drag sets a flow to 100 times what the flows come to at most (3 + 5 + 8 = 16: 1,600), as it does a pie's
+      // slice: its target refuses more, which the Schema takes.
+      const flowOf = (value: number): Diagram.Choice => ({
+        key: `value:${value}`,
+        gesture: "value",
+        label: `Set a to c to ${value}`,
+        patch: [{ op: "replace", path: "/links/a->c/value", value }],
+        layout: []
+      })
+      expect(Option.map(target.apply(model, flowOf(1600)), (m) => m.links[0]?.value)).toEqual(Option.some(1600))
+      expect(target.apply(model, flowOf(1600.01))).toEqual(Option.none())
     })))
 })

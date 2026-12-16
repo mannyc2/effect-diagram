@@ -27,6 +27,7 @@ import { type Diagram, type DrawOptions, TypeId } from "../run/diagramTypes.ts"
 import { totalWith } from "../run/draw.ts"
 import type { Choice, DragTarget, Generated, Join, Override } from "./catalogTypes.ts"
 import * as Catalog from "./generate.ts"
+import { pastReach } from "./values.ts"
 
 /** How `dragTarget` draws (`look`, `width`, ...) and whose drags it runs: a page's own, over the type's. */
 export interface DragTargetOptions<M> extends DrawOptions {
@@ -141,7 +142,8 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
   const { drag, ...draw } = options ?? {}
   const apply = Patch.apply(self)
   return {
-    apply: (model, choice) => Result.getSuccess(apply(model, choice.patch)),
+    apply: (model, choice) =>
+      pastReach(self.catalog, model, choice) ? Option.none() : Result.getSuccess(apply(model, choice.patch)),
     render: (model, from) =>
       Effect.map(totalWith(self, model, { width: from.fit.given, previous: from, ...draw }), (d) => d.scene),
     specAt: specAtWith(self, drag, joinOf(self), draw.layout),
@@ -157,7 +159,8 @@ const dragTargetWith = <M, E>(self: Diagram<M, E>, options?: DragTargetOptions<M
 
 /**
  * The one bridge from a type's catalog to a drag: a `Drag.Target` over the type's models whose actions are its
- * choices. `apply` is `Patch.apply` of a choice's patch (a state the Schema refuses is never shown); a state draws as
+ * choices. `apply` is `Patch.apply` of a choice's patch (a state the Schema refuses is never shown), but of a generated
+ * value set past 100 times what its collection's come to, which it refuses too (`pastReach`); a state draws as
  * `drawTotal` draws it, at the width of the scene the drag started on and from it, so a render never fails; `keyOf` and
  * `labelOf` are a choice's own; `chain` concatenates two patches. A press drags the catalog's generated drags with the
  * type's own over them and `options.drag`'s (a page's) over the type's. A type that moves by a manner plays a change of

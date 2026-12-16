@@ -84,9 +84,9 @@ const MUTANTS: ReadonlyArray<Mutant> = [
   {
     name: "float matchIds",
     change: { varyId: (id, params) => `${id}:${Array.join(Array.map(params, (n) => `${n}`), ",")}` },
-    law: "rateInvariance",
+    law: "still",
     on: "continuous",
-    symptom: "one path matches differently at 120 Hz and at 60 Hz"
+    symptom: "the match changed with the pointer at rest"
   }
 ]
 

@@ -1,9 +1,9 @@
 /**
  * The laws on what must not change the match: `small` (the match goes back only after `stickinessPx` of travel, and a
  * continuous state glides), `zoomInvariance` (at another zoom, every hysteresis band is as wide on the screen),
- * `rateInvariance` (60 Hz with the 120 Hz points coalesced gives the same matches as 120 Hz, and the release velocity
- * within 5%) and `order` (whenever and in whatever order the renders land, the settled match is the same, and a
- * continuous state's scene within half a screen px).
+ * `rateInvariance` (60 Hz with the 120 Hz points coalesced shows the matches 120 Hz shows where a frame ends, and the
+ * release velocity within 5%) and `order` (whenever and in whatever order the renders land, the settled match is the
+ * same, and a continuous state's scene within half a screen px).
  */
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -275,16 +275,27 @@ const backOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, ma
 const speed = (v: Point): number => Math.hypot(v.x, v.y)
 
 /**
- * `rateInvariance`: one path sent at 120 Hz and at 60 Hz with every other point coalesced gives the same deduplicated
- * matches and a release velocity within 5%; and sent back a step where its match first changes (`backOf`), so a
- * coalesced point alone crosses into a state, the same deduplicated matches.
+ * The matches a 120 Hz run showed where a 60 Hz frame of its path ends, each run of one match once: `matches` are its
+ * own from the press on, so the press and every second point after it. A frame shows one preview, its end's. A state
+ * the pointer enters at the point a frame coalesces and leaves by that frame's end is matched in turn (drag-semantics
+ * §8) and never shown at 60 Hz, whatever the engine: stops 15 px apart on the screen, in a frame that travels 28 px.
+ */
+const atFrameEnds = (matches: ReadonlyArray<string>): ReadonlyArray<string> =>
+  Array.dedupeAdjacent(Array.filter(matches, (_, i) => i % 2 === 0))
+
+/**
+ * `rateInvariance`: one path sent at 120 Hz and at 60 Hz with every other point coalesced shows the same deduplicated
+ * matches at the points both sample (`atFrameEnds`) and gives a release velocity within 5%; and sent back a step where
+ * its match first changes (`backOf`), so a coalesced point alone crosses into a state, the same deduplicated matches
+ * there too.
  */
 export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
     const path = ratePath(ctx)
     const [fast, slow] = [yield* atRate(ctx, path, false), yield* atRate(ctx, path, true)]
-    yield* check(sameIds(fast.ids, slow.ids), "one path matches differently at 120 Hz and at 60 Hz", () => ({
-      at120: fast.ids,
+    const ends = atFrameEnds(fast.matches)
+    yield* check(sameIds(ends, slow.ids), "one path matches differently at 120 Hz and at 60 Hz", () => ({
+      at120: ends,
       at60: slow.ids
     }))
     const gap = speed({ x: fast.velocity.x - slow.velocity.x, y: fast.velocity.y - slow.velocity.y })
@@ -302,10 +313,11 @@ export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     if (Option.isNone(back)) return
     const [there, coalesced] = [yield* atRate(ctx, back.value.path, false), yield* atRate(ctx, back.value.path, true)]
     const to = back.value.to === "" ? "the start" : back.value.to
+    const held = atFrameEnds(there.matches)
     yield* check(
-      sameIds(there.ids, coalesced.ids),
+      sameIds(held, coalesced.ids),
       `a path crossing into ${to} at a coalesced point alone, and back, matches differently at 120 Hz and at 60 Hz`,
-      () => ({ at120: there.ids, at60: coalesced.ids })
+      () => ({ at120: held, at60: coalesced.ids })
     )
     ctx.tally.checked += 1
   })

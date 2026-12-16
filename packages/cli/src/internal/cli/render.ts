@@ -18,6 +18,8 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Frames from "@effect-diagram/render/Frames"
 import * as Png from "@effect-diagram/render/Png"
+import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
@@ -68,9 +70,20 @@ const storySpec = /*#__PURE__*/ Schema.decodeUnknownEffect(Story.SpecSchema)
 const isStory = (json: unknown): boolean => Predicate.isObject(json) && "base" in json && "entries" in json
 
 /**
+ * The one frame a story is filmed in: as wide as its widest entry and as tall as its tallest, each entry at its own
+ * scale (`fit: "none"`) in its middle. Every entry is drawn at its own size, and a film's frames must share one (a
+ * video refuses a frame of another size). None for a story that draws nothing.
+ */
+const frameOf = (scenes: ReadonlyArray<Scene.Scene>): Viewport.Viewport | undefined => {
+  const width = Array.reduce(scenes, 0, (most, scene) => Math.max(most, scene.width))
+  const height = Array.reduce(scenes, 0, (most, scene) => Math.max(most, scene.height))
+  return width > 0 && height > 0 ? Viewport.make({ width, height, fit: "none" }) : undefined
+}
+
+/**
  * A story file's timeline: the story read as `Story.fromSpec` reads one, for the type it names among those served, and
- * compiled (`Story.compile`), every entry drawn and played in order. Its problems are what adding and drawing the
- * entries found, then what the timeline's audit finds.
+ * compiled (`Story.compile`), every entry drawn and played in order, in one frame (`frameOf`). Its problems are what
+ * adding and drawing the entries found, then what the timeline's audit finds.
  */
 const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
   const spec = yield* Effect.mapError(
@@ -86,8 +99,9 @@ const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
   const story = Story.fromSpec(diagram.value, spec)
   if (Result.isFailure(story)) return yield* story.failure
   const compiled = yield* Story.compile(story.success)
+  const frame = frameOf(compiled.scenes)
   return {
-    timeline: compiled.timeline,
+    timeline: frame === undefined ? compiled.timeline : Motion.inViewport(compiled.timeline, frame),
     problems: [...compiled.problems, ...Array.map(compiled.audit, (found) => found.problem)]
   }
 })

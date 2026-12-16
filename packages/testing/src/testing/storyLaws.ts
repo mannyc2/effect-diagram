@@ -10,6 +10,9 @@
  * to the same entries, their ids, kinds, parents and models, and the same data again.
  *
  * The two changes it is given must each add a part the other does not, so the rules are told apart by what is drawn.
+ * The law builds its story with `Story`'s own builders unless it is given others (`StoryParts`), which is how a
+ * planted mutant (a scenario that inherits from the scenario before it, a step from the base, a layer from the base)
+ * is shown to fail it.
  *
  * `storyInheritanceProperty` checks the same over generated models (`arbitrary`): a base, its two changes each adding
  * a part of its own (`DiagramLaws.addPart`), and a layer's fresh model, from `seed`, shrinking to the smallest that
@@ -88,22 +91,34 @@ const roundTrip = <M, E>(
   ]
 }
 
+/** The builders the law makes its story with: `Story`'s own (`storyParts`) unless a test plants a mutant of one. */
+export interface StoryParts {
+  readonly make: <M, E>(diagram: Diagram.Diagram<M, E>, base: M) => Story.Story<M, E>
+  readonly scenario: <M, E>(self: Story.Story<M, E>, id: string, override: (base: M) => M) => Story.Story<M, E>
+  readonly step: <M, E>(self: Story.Story<M, E>, id: string, change: (previous: M) => M) => Story.Story<M, E>
+  readonly layer: <M, E>(self: Story.Story<M, E>, id: string, model: M) => Story.Story<M, E>
+}
+
+/** `Story`'s own builders, as the law takes them. */
+export const storyParts: StoryParts = {
+  make: (diagram, base) => Story.make(diagram, base),
+  scenario: (self, id, override) => Story.scenario(self, id, override),
+  step: (self, id, change) => Story.step(self, id, change),
+  layer: (self, id, model) => Story.layer(self, id, model)
+}
+
 /** D2's three inheritance rules on `diagram` from `base`, each as a check that holds or does not. */
 const inheritance = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   base: M,
   a: (model: M) => M,
   b: (model: M) => M,
-  fresh: M
+  fresh: M,
+  parts: StoryParts = storyParts
 ): Effect.Effect<ReadonlyArray<readonly [string, boolean]>, never, Text.TextMetrics> =>
   Effect.gen(function*() {
-    const story = Story.make(diagram, base).pipe(
-      Story.scenario("scenario-a", a),
-      Story.scenario("scenario-b", b),
-      Story.step("step-a", a),
-      Story.step("step-b", b),
-      Story.layer("layer", fresh)
-    )
+    const scenarios = parts.scenario(parts.scenario(parts.make(diagram, base), "scenario-a", a), "scenario-b", b)
+    const story = parts.layer(parts.step(parts.step(scenarios, "step-a", a), "step-b", b), "layer", fresh)
     const expected = [base, a(base), b(base), a(base), b(a(base)), fresh]
     const drawn = yield* Effect.exit(Story.drawAll(story))
     const alone = yield* Effect.exit(Effect.forEach(expected, (m) => Diagram.draw(diagram, m), { concurrency: 1 }))
@@ -141,15 +156,18 @@ const inheritance = <M, E>(
 
 /**
  * D2's three inheritance rules on `diagram` from `base`, told apart by two changes (`a`, `b`) that each add a part the
- * other does not and a `fresh` model for a layer: scenarios `a` and `b` of the base, steps `a` then `b`, and a layer.
+ * other does not and a `fresh` model for a layer: scenarios `a` and `b` of the base, steps `a` then `b`, and a layer,
+ * built with `parts` (`Story`'s own builders unless given).
  */
 export const storyInheritanceLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   base: M,
   a: (model: M) => M,
   b: (model: M) => M,
-  fresh: M
-): Effect.Effect<LawResult, never, Text.TextMetrics> => Effect.map(inheritance(diagram, base, a, b, fresh), first)
+  fresh: M,
+  parts?: StoryParts
+): Effect.Effect<LawResult, never, Text.TextMetrics> =>
+  Effect.map(inheritance(diagram, base, a, b, fresh, parts), first)
 
 /** A change adding a part keyed `key` (`addPart`), the model as the type checks it; the model as it was if none. */
 const adding = <M, E>(diagram: Diagram.Diagram<M, E>, key: string) => (model: M): M =>

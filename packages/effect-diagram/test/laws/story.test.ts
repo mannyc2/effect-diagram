@@ -1,10 +1,16 @@
-/** The story law (spec 05 §3, law 5) on the toy type and on flowchart, by hand and over generated models. */
+/**
+ * The story law (spec 05 §3, law 5) on the toy type and on flowchart, by hand and over generated models, and its
+ * planted mutants: `Story`'s own builders but for one, each breaking one of D2's three rules.
+ */
 import { describe, expect, it } from "@effect/vitest"
+import * as Story from "effect-diagram/Story"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart, Model as FlowchartModel } from "effect-diagram/types/flowchart"
 import { Gantt } from "effect-diagram/types/gantt"
 import { Pie } from "effect-diagram/types/pie"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import { example, type Model, Toy } from "../toy.ts"
 
 const { StoryLaws } = Testing
@@ -16,6 +22,62 @@ const withNode = (id: string) => (m: Model): Model => ({ ...m, nodes: [...m.node
 const flowNode = (id: string) => (m: typeof FlowchartModel.Type): typeof FlowchartModel.Type => ({
   ...m,
   nodes: [...m.nodes, { id, label: id }]
+})
+
+/** A scenario that inherits from the scenario before it (the base when there is none), not from the base. */
+const ChainedScenario: Testing.StoryLaws.StoryParts = {
+  ...StoryLaws.storyParts,
+  scenario: (self, id, override) => {
+    const before = Option.getOrElse(Array.findLast(self.entries, (e) => e.kind === "scenario"), () => self.entries[0])
+    return Story.scenario(self, id, () => override(before.model))
+  }
+}
+
+/** A step that inherits from the base, not from the step before it. */
+const StepFromBase: Testing.StoryLaws.StoryParts = {
+  ...StoryLaws.storyParts,
+  step: (self, id, change) => Story.step(self, id, () => change(self.entries[0].model))
+}
+
+/** A layer that keeps the model of the step before it, not the fresh one it is given. */
+const LayerKeepsStep: Testing.StoryLaws.StoryParts = {
+  ...StoryLaws.storyParts,
+  layer: (self, id) => Story.step(self, id, (previous) => previous)
+}
+
+const alone: Model = { nodes: [{ id: "alone", label: "Alone" }], edges: [] }
+
+/** The law on the toy with `parts`: the rule it says broke, or none when it holds. */
+const brokenBy = (parts: Testing.StoryLaws.StoryParts) =>
+  Effect.map(
+    StoryLaws.storyInheritanceLaw(Toy, example, withNode("added-a"), withNode("added-b"), alone, parts),
+    (r) => (r.ok ? undefined : r.message)
+  )
+
+describe("the story law fails on a planted mutation", () => {
+  // The law's story is scenarios a then b, steps a then b, and a layer; each mutant breaks the one rule named, and the
+  // rules are checked in that order, so the rule it says is the mutant's own.
+  it.effect("Story's own builders, handed in as parts, hold", () =>
+    Effect.gen(function*() {
+      expect(yield* brokenBy(StoryLaws.storyParts)).toBeUndefined()
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("a scenario that inherits from the scenario before it: scenario b draws a's part too", () =>
+    Effect.gen(function*() {
+      expect(yield* brokenBy(ChainedScenario)).toBe(
+        "scenario b draws the base changed by b, without scenario a's change"
+      )
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("a step that inherits from the base: step b loses step a's part", () =>
+    Effect.gen(function*() {
+      expect(yield* brokenBy(StepFromBase)).toBe("step b draws step a changed by b, keeping step a's change")
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("a layer that inherits the step before it: it draws that step's parts, not its own model's", () =>
+    Effect.gen(function*() {
+      expect(yield* brokenBy(LayerKeepsStep)).toBe("the layer draws only its own model's parts, inheriting none")
+    }).pipe(Effect.provide(Testing.fixedText())))
 })
 
 describe("the story law", () => {

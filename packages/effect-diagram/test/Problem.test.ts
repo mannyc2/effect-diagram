@@ -56,3 +56,28 @@ describe("Problem.fixes", () => {
     expect(Problem.isError(warning)).toBe(false)
   })
 })
+
+describe("Problem.oneLine and Problem.summary", () => {
+  const error: Problem.Problem = {
+    code: "dangling-ref",
+    severity: "error",
+    at: "/edges/0/to",
+    message: "names x\n  twice "
+  }
+  const warning: Problem.Problem = { code: "overlap", severity: "warning", at: "", message: "overlaps" }
+  const info: Problem.Problem = { code: "wrapped", severity: "info", at: "", message: "wrapped" }
+
+  it("says a problem on one line: code, place (`/` for the whole) and message, line breaks as `; `", () => {
+    expect(Problem.oneLine(error)).toBe("dangling-ref at /edges/0/to: names x; twice")
+    expect(Problem.oneLine(warning)).toBe("overlap at /: overlaps")
+  })
+
+  it("counts errors and warnings, not information, and names the first error, else the first warning", () => {
+    expect(Problem.summary([])).toBe("no problems")
+    expect(Problem.summary([info])).toBe("no problems")
+    expect(Problem.summary([warning, info])).toBe("0 errors, 1 warning (first: overlap at /: overlaps)")
+    expect(Problem.summary([warning, error, warning])).toBe(
+      "1 error, 2 warnings (first: dangling-ref at /edges/0/to: names x; twice)"
+    )
+  })
+})

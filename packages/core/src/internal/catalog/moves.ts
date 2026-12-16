@@ -97,9 +97,10 @@ const successorBoxes = (cx: Context): Array<Box | undefined> => {
   for (const c of Part.keyings(cx.catalog)) {
     const [from, to] = c.ends ?? []
     if (from === undefined || to === undefined) continue
-    const fromRef = Array.findFirst(cx.catalog.refs, (r) => r.from === c.key && r.end === "from")
+    const refs = Part.refsFrom(cx.catalog, c.key)
+    const fromRef = Array.findFirst(refs, (r) => r.end === "from")
     if (Option.exists(fromRef, (r) => !r.to.includes(cx.part.collection))) continue
-    const toColls = Option.match(Array.findFirst(cx.catalog.refs, (r) => r.from === c.key && r.end === "to"), {
+    const toColls = Option.match(Array.findFirst(refs, (r) => r.end === "to"), {
       onNone: (): ReadonlyArray<string> => [cx.part.collection],
       onSome: (r) => r.to
     })
@@ -108,9 +109,9 @@ const successorBoxes = (cx: Context): Array<Box | undefined> => {
       const targetId = r[to]
       if (r[from] !== cx.part.id || typeof targetId !== "string") continue
       const box = Option.firstSomeOf(
-        Array.map(toColls, (k) => Option.fromUndefinedOr(cx.boxes.get(`${k}/${targetId}`)))
+        Array.map(toColls, (k) => Option.fromUndefinedOr(cx.boxes.get(Part.key({ collection: k, id: targetId }))))
       )
-      out.push(Option.getOrUndefined(box) ?? cx.boxes.get(`${cx.part.collection}/${targetId}`))
+      out.push(Option.getOrUndefined(box) ?? cx.boxes.get(Part.key({ collection: cx.part.collection, id: targetId })))
     }
   }
   return out

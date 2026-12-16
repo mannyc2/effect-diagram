@@ -279,3 +279,83 @@ describe("Part & Keys regressions", () => {
     expect(Keys.errorMessage(42)).toBe("42")
   })
 })
+
+describe("Part keys, mark ids and id-pointers as text", () => {
+  const decode = <A>(codec: Schema.Codec<A, string>) => (text: string) => Schema.decodeOption(codec)(text)
+  const encode = <A>(codec: Schema.Codec<A, string>) => (value: A) => Schema.encodeOption(codec)(value)
+
+  it("reads a part key: the collection before the first `/`, the id all after it", () => {
+    const key = decode(Part.PartKeyFromString)
+    expect(key("nodes/review")).toEqual(Option.some({ collection: "nodes", id: "review" }))
+    expect(key("files/a/b")).toEqual(Option.some({ collection: "files", id: "a/b" }))
+    expect(key("/review")).toEqual(Option.none())
+    expect(key("review")).toEqual(Option.none())
+    expect(encode(Part.PartKeyFromString)({ collection: "files", id: "a/b" })).toEqual(Option.some("files/a/b"))
+    expect(encode(Part.PartKeyFromString)({ collection: "a/b", id: "c" })).toEqual(Option.none())
+    expect(Part.key({ collection: "nodes", id: "review" })).toBe("nodes/review")
+  })
+
+  it("reads a mark id's roles and never a part of its key, and writes it back the same", () => {
+    const mark = decode(Part.MarkIdFromString)
+    const cases = [
+      ["nodes/review", { collection: "nodes", id: "review", roles: [] }],
+      ["nodes/review#label", { collection: "nodes", id: "review", roles: ["label"] }],
+      ["edges/a->b#2#head0", { collection: "edges", id: "a->b#2", roles: ["head0"] }],
+      ["nodes/n#0.1.2#bit-1", { collection: "nodes", id: "n", roles: ["0.1.2", "bit-1"] }],
+      ["nodes/C#", { collection: "nodes", id: "C#", roles: [] }],
+      ["edges/C#->Go", { collection: "edges", id: "C#->Go", roles: [] }],
+      ["steps/#1#label", { collection: "steps", id: "#1", roles: ["label"] }]
+    ] as const
+    for (const [text, parsed] of cases) {
+      expect(mark(text)).toEqual(Option.some(parsed))
+      expect(Part.parseMarkId(text)).toEqual(Option.some(parsed))
+      expect(Part.fromKey(text)).toEqual(Option.some({ collection: parsed.collection, id: parsed.id }))
+      expect(encode(Part.MarkIdFromString)(parsed)).toEqual(Option.some(text))
+      expect(Part.markId(parsed, ...parsed.roles)).toBe(text)
+    }
+    expect(mark("review#label")).toEqual(Option.none())
+    // An id that ends in a role would read back as another mark: it is refused, not written.
+    expect(encode(Part.MarkIdFromString)({ collection: "nodes", id: "a#label", roles: [] })).toEqual(Option.none())
+    expect(encode(Part.MarkIdFromString)({ collection: "nodes", id: "a", roles: ["Label"] })).toEqual(Option.none())
+  })
+
+  it("reads an id-pointer's tokens unescaped, and only a strict RFC 6901 pointer", () => {
+    const tokens = decode(Part.IdPointerFromString)
+    expect(tokens("/nodes/a~1b/label")).toEqual(Option.some(["nodes", "a/b", "label"]))
+    expect(tokens("")).toEqual(Option.some([]))
+    expect(tokens("nodes/a")).toEqual(Option.none())
+    expect(tokens("/nodes/a~2")).toEqual(Option.none())
+    expect(encode(Part.IdPointerFromString)(["nodes", "a/b", "~"])).toEqual(Option.some("/nodes/a~1b/~0"))
+  })
+
+  it("has one index test, which every pointer reader shares (B16)", () => {
+    expect(Array.map(["0", "1", "10", "01", "00", "-1", "1.0", ""], Part.isIndex)).toEqual(
+      [true, true, true, false, false, false, false, false]
+    )
+    expect(Keys.isIndex).toBe(Part.isIndex)
+  })
+})
+
+describe("Part references by part", () => {
+  const catalog = Toy.catalog
+  const has = (model: typeof example) => (part: Part.Ref) =>
+    Part.indexOf(Toy.collections, model, part.collection, part.id) >= 0
+
+  it("reads a collection's references, those in a field, and what holds its parts", () => {
+    expect(Array.map(Part.refsFrom(catalog, "edges"), (r) => r.end)).toEqual(["from", "to"])
+    expect(Array.map(Part.fieldRefs(catalog, "nodes"), (r) => r.field)).toEqual(["group"])
+    expect(Option.map(Part.parentRef(catalog, "nodes"), (r) => r.field)).toEqual(Option.some("group"))
+    expect(Option.map(Part.parentRef(catalog, "groups", "groups"), (r) => r.field)).toEqual(Option.some("parent"))
+    expect(Part.parentRef(catalog, "nodes", "nodes")).toEqual(Option.none())
+    expect(Part.parentRef(catalog, "edges")).toEqual(Option.none())
+  })
+
+  it("resolves a reference's value in the first collection it may name that holds it", () => {
+    const [from] = Part.refsFrom(catalog, "edges")
+    expect(from).toBeDefined()
+    if (from === undefined) return
+    expect(Part.resolveRef(from, "work", has(example))).toEqual(Option.some({ collection: "groups", id: "work" }))
+    expect(Part.resolveRef(from, "draft", has(example))).toEqual(Option.some({ collection: "nodes", id: "draft" }))
+    expect(Part.resolveRef(from, "nobody", has(example))).toEqual(Option.none())
+  })
+})

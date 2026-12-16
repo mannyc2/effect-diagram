@@ -116,7 +116,7 @@ const PLACED = /^#(0|[1-9]\d*)$/
  * lines and other steps, as a sequence's does, an else or a note is a step, pressed by its body.
  */
 export const hasEnds = (catalog: Part.Catalog, part: Part.Ref): boolean =>
-  Array.some(catalog.refs, (r) => r.from === part.collection && r.end !== undefined) && !PLACED.test(part.id)
+  Array.some(Part.refsFrom(catalog, part.collection), (r) => r.end !== undefined) && !PLACED.test(part.id)
 
 /**
  * Whether the part has ends in `model`, what a press on it is read by: its collection's parts may (`hasEnds`), and its
@@ -139,7 +139,7 @@ export const endsIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): b
 export const bodyIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): boolean =>
   endsIn(catalog, part, model) && Part.elementsOf(model, part.collection).length > 1 &&
   (Array.some(catalog.collections, (c) => c.key === part.collection && c.order) ||
-    Array.some(catalog.refs, (r) => r.from === part.collection && r.parent && r.at.length === 1))
+    Option.isSome(Part.parentRef(catalog, part.collection)))
 
 /** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
 const INDEX = /^#*(0|[1-9]\d*)$/

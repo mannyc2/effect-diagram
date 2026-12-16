@@ -13,13 +13,83 @@ import * as Array from "effect/Array"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import * as Keys from "./internal/model/keys.ts"
 import * as PatchSchema from "./internal/model/patch.ts"
-import * as Plain from "./internal/model/problem.ts"
-import { type Code, CODES, Problem, type Severity } from "./internal/model/problem.ts"
 
-export { CodeSchema, Problem, Severity, Span } from "./internal/model/problem.ts"
-export type { Code } from "./internal/model/problem.ts"
+// dprint-ignore: the built-in codes, in the docs' order (a code's severity is `severityOf`'s)
+const CODES = [
+  "duplicate-id", "dangling-ref", "wrong-value", "missing-field", "unknown-field", "cycle", "too-large",
+  "syntax", "unsupported", "lossy",
+  "unhonored", "unmet", "clash", "pin-against-flow", "unknown-engine",
+  "form-changed", "wrapped", "too-narrow", "text-floor", "scrolls", "omitted", "overflow", "moved-label", "thinned-ticks",
+  "low-contrast", "small-text", "series-too-close", "unknown-shape", "unknown-marker", "overlap", "small-target", "split-group", "outside-safe-area",
+  "missing-image", "unknown-effect",
+  "unknown-preset"
+] as const
+
+/** A range in source text; lines and columns count from 1. */
+export const Span = /*#__PURE__*/ Schema.Struct({
+  line: Schema.Int,
+  column: Schema.Int,
+  endLine: Schema.Int,
+  endColumn: Schema.Int
+}).annotate({ identifier: "Span" })
+
+export type Span = typeof Span.Type
+
+export const Severity = /*#__PURE__*/ Schema.Literals(["error", "warning", "info"])
+export type Severity = typeof Severity.Type
+
+/** The built-in codes. Types add their own, namespaced and listed in their `codes`: `sequence/inactive`. */
+export type Code = (typeof CODES)[number]
+
+/** The Schema of a code: a built-in one, or a type's own namespaced one. Closed in shape, so agents can rely on it. */
+export const CodeSchema = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.Literals(CODES),
+  /*#__PURE__*/ Schema.TemplateLiteral([Schema.String, "/", Schema.String])
+])
+
+/** A problem. `at` is a JSON Pointer into the model (an id-pointer when the part has an id); `""` is the whole. */
+export const Problem = /*#__PURE__*/ Schema.Struct({
+  code: CodeSchema,
+  severity: Severity,
+  at: Schema.String,
+  message: Schema.String,
+  /** What would fit: a JSON Schema fragment, an engine name, a width; for `scrolls`, `{ room, needs, overflow }` px. */
+  expected: /*#__PURE__*/ Schema.optionalKey(Schema.Json),
+  fix: /*#__PURE__*/ Schema.optionalKey(PatchSchema.Patch),
+  /** Where in source text, when the model came from text. */
+  span: /*#__PURE__*/ Schema.optionalKey(Span),
+  /** Other places involved: the other rule of a clash, the parts of a cycle. */
+  related: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.String))
+}).annotate({ identifier: "Problem" })
+
+export type Problem = typeof Problem.Type
+
+/** The built-in codes that are errors, and those that are only information: every other code is a warning. */
+const ERRORS: ReadonlyArray<string> = [
+  "duplicate-id",
+  "dangling-ref",
+  "wrong-value",
+  "missing-field",
+  "cycle",
+  "too-large",
+  "syntax"
+] satisfies ReadonlyArray<Code>
+const INFOS: ReadonlyArray<string> = [
+  "lossy",
+  "form-changed",
+  "wrapped",
+  "text-floor",
+  "moved-label",
+  "thinned-ticks",
+  "small-target"
+] satisfies ReadonlyArray<Code>
+
+/** A code's severity: a built-in one's, else a warning (a type's own, `gantt/no-tasks`, too). */
+const severityOfCode = (code: string): Severity =>
+  ERRORS.includes(code) ? "error" : INFOS.includes(code) ? "info" : "warning"
 
 /** One row of the codes table. */
 export interface CodeInfo {
@@ -58,27 +128,28 @@ const DOCS: SameLen<typeof CODES, readonly [summary: string, fix?: string]> = [
 /** Every built-in code, its severity and its fix. The docs page, the agent guide and `guide` read this. */
 export const codes: ReadonlyArray<CodeInfo> = /*#__PURE__*/ Array.map(CODES, (code, i) => {
   const [summary, fix] = DOCS[i] ?? [""]
-  const severity = Plain.severityOf(code)
+  const severity = severityOfCode(code)
   return fix === undefined ? { code, severity, summary } : { code, severity, summary, fix }
 })
 
 /** A built-in code's severity, as `codes` lists it. */
-export const severityOf: (code: Code) => Severity = Plain.severityOf
+export const severityOf: (code: Code) => Severity = severityOfCode
 
 /**
  * Builds a problem: a built-in code at the severity `codes` gives it, a type's own namespaced code
  * (`gantt/no-tasks`) as a warning. `more` adds a fix, the expected value, a span or related places, or sets
  * another severity.
  */
-export const make: (
+export const make = (
   code: Problem["code"],
   at: string,
   message: string,
   more?: Omit<Partial<Problem>, "code" | "at" | "message">
-) => Problem = Plain.problem
+): Problem => ({ code, severity: severityOfCode(code), at, message, ...more })
 
 /** A problem whose fix removes what it is at (a rule not honoured or not met); at the whole document, no fix. */
-export const removable: (code: Problem["code"], at: string, message: string) => Problem = Plain.removable
+export const removable = (code: Problem["code"], at: string, message: string): Problem =>
+  make(code, at, message, at === "" ? {} : { fix: [{ op: "remove", path: at }] })
 
 /**
  * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one, and
@@ -96,6 +167,27 @@ export const isError = (problem: Problem): boolean => problem.severity === "erro
 /** The problems' fixes, concatenated in order. */
 export const fixes = (problems: Iterable<Problem>): PatchSchema.Patch =>
   Array.flatMap(Array.fromIterable(problems), (p) => p.fix ?? [])
+
+/** A problem on one line: its code, where it is (`/` for the whole), and its message, line breaks as `; `. */
+export const oneLine = (problem: Problem): string => {
+  const at = problem.at === "" ? "/" : problem.at
+  return `${problem.code} at ${at}: ${String.replace(String.trim(problem.message), /\s*\n\s*/g, "; ")}`
+}
+
+const counted = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`
+
+/**
+ * Problems on one line: how many errors and warnings, and the first error, else the first warning (`oneLine`);
+ * `no problems` when there are neither. Information is not counted.
+ */
+export const summary = (problems: Iterable<Problem>): string => {
+  const all = Array.fromIterable(problems)
+  const errors = Array.filter(all, isError)
+  const warnings = Array.filter(all, (p) => p.severity === "warning")
+  const first = errors[0] ?? warnings[0]
+  if (first === undefined) return "no problems"
+  return `${counted(errors.length, "error")}, ${counted(warnings.length, "warning")} (first: ${oneLine(first)})`
+}
 
 // Unbranded `TaggedClass`/`TaggedError` keeps direct `new Invalid(...)` construction and public `.d.ts` shapes clean.
 /** The model failed its checks. */

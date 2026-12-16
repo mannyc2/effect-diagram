@@ -21,7 +21,6 @@ import * as Problem from "../../Problem.ts"
 import * as Plain from "../run/run.ts"
 import * as Keys from "./keys.ts"
 import * as PlainPatch from "./patch.ts"
-import { problem } from "./problem.ts"
 
 type Path = Keys.Path
 type Codec<M> = Schema.Codec<M, unknown>
@@ -85,7 +84,7 @@ const memberOf = (union: SchemaAST.Union, value: unknown): Option.Option<Tagged>
 
 /** An error problem. */
 export const error = (code: Problem.Problem["code"], at: string, message: string, more?: Partial<Problem.Problem>) =>
-  problem(code, at, message, { severity: "error", ...more })
+  Problem.make(code, at, message, { severity: "error", ...more })
 
 const invalid = (problems: Problems): Problem.DiagramError => {
   const [first = error("wrong-value", "", "the model did not decode"), ...rest] = problems
@@ -125,9 +124,9 @@ const unexpectedKey = (issue: SchemaIssue.UnexpectedKey, path: PropPath, doc: un
     (n) => Keys.isRec(parent) && !Record.has(parent, n)
   )
   return Option.match(near, {
-    onNone: () => problem("unknown-field", at, `${name} is not a field`, { expected: known }),
+    onNone: () => Problem.make("unknown-field", at, `${name} is not a field`, { expected: known }),
     onSome: (n) =>
-      problem("unknown-field", at, `${name} is not a field; did you mean ${n}?`, {
+      Problem.make("unknown-field", at, `${name} is not a field; did you mean ${n}?`, {
         expected: known,
         fix: [{ op: "remove", path: at }, {
           op: "add",
@@ -306,35 +305,41 @@ const freeName = (id: string, used: (name: string) => boolean): string =>
  * each later one's fix renames it to the first free `id-n`.
  */
 const duplicates = (cat: Part.Catalog, all: ReadonlyArray<Keyed>): Problems =>
-  Array.flatMap(all, ({ coll, keys, tokens, own, taken }, idx) => {
+  Array.flatMap(all, (current, index) => {
+    const { coll, keys, tokens, own, taken } = current
     const peers = peersOf(cat).get(coll.key) ?? []
+    const isPeer = (k: Keyed) => peers.includes(k.coll.key)
     // Most collections share their ids with none.
-    const shared = peers.length === 0 ? [] : Array.filter(all, (k) => peers.includes(k.coll.key))
-    const earlier = shared.length === 0 ? [] : Array.filter(Array.take(all, idx), (k) => peers.includes(k.coll.key))
+    const shared = peers.length === 0 ? [] : Array.filter(all, isPeer)
+    const earlier = Array.filter(Array.take(all, index), isPeer)
     const used = (name: string) => taken.has(name) || Array.some(shared, (k) => k.taken.has(name))
-    // Where an id is already used: "" when earlier in this collection (`tokensOf` gives its key only to the first of
-    // equal keys), else the earlier collection that holds it.
-    const priorOf = (key: string, i: number): Option.Option<string> =>
-      own[i] !== true
-        ? Option.none()
-        : tokens[i] !== key
-        ? Option.some("")
-        : Option.map(Array.findFirst(earlier, (k) => k.ids.has(key)), (k) => k.coll.key)
+    /**
+     * Where the id at `i` is used before it: `""` earlier in this collection (`tokensOf` gives its key only to the
+     * first of equal keys), else the earlier collection that holds it; none for a key that is no id, or used first.
+     */
+    const usedBefore = (key: string, i: number): Option.Option<string> => {
+      if (own[i] !== true) return Option.none()
+      if (tokens[i] !== key) return Option.some("")
+      return Option.map(Array.findFirst(earlier, (k) => k.ids.has(key)), (k) => k.coll.key)
+    }
     // In document order: each rename takes its new id before the next is chosen.
     const rename = (key: string, i: number, where: string): Problem.Problem => {
       const value = freeName(key, used)
       taken.add(value)
-      const tok = tokens[i] ?? i
+      const token = tokens[i] ?? i
       const fix: PlainPatch.Patch = [{
         op: "replace",
-        path: Keys.pointer([coll.key, tok, coll.id]),
+        path: Keys.pointer([coll.key, token, coll.id]),
         value,
         description: `renames the later ${key} to ${value}`
       }]
-      const said = `${coll.key} ${key} is already used${where === "" ? "" : ` in ${where}`}`
-      return error("duplicate-id", Keys.pointer([coll.key, tok]), said, { fix })
+      const inWhere = where === "" ? "" : ` in ${where}`
+      return error("duplicate-id", Keys.pointer([coll.key, token]), `${coll.key} ${key} is already used${inWhere}`, {
+        fix
+      })
     }
-    return Array.getSomes(Array.map(keys, (key, i) => Option.map(priorOf(key, i), (where) => rename(key, i, where))))
+    const renames = Array.map(keys, (key, i) => Option.map(usedBefore(key, i), (where) => rename(key, i, where)))
+    return Array.getSomes(renames)
   })
 
 type Reference = ReturnType<typeof Keys.references>[number]

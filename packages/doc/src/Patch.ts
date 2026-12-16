@@ -316,34 +316,48 @@ export interface RebaseOptions {
 /** An operation as `rebase` moves it: its kind and its path's tokens. */
 type Moved = { readonly op: Operation["op"]; readonly path: ReadonlyArray<string> }
 
-const isIndex = (token: string | undefined): boolean => token !== undefined && /^\d+$/.test(token)
-
-const shiftIndex = (add: boolean, j: number, n: number, insert: boolean, after: boolean): number =>
-  add ? j + (j > n || (j === n && (!insert || after)) ? 1 : 0) : j === n && !insert ? -1 : j - (j > n ? 1 : 0)
+/**
+ * Where index `j` on an array lands once another operation adds or removes the element at index `n` there. An add
+ * moves what sits past `n` up one, and what sits at `n` too, unless it is an insert there that stays ahead of the
+ * add (one not `after` it). A remove moves what sits past `n` down one and takes what sits at `n` (-1), unless it is
+ * an insert there.
+ */
+const shiftIndex = (
+  j: number,
+  n: number,
+  change: { readonly add: boolean; readonly insert: boolean; readonly after: boolean }
+): number => {
+  if (change.add) {
+    const movesUp = j > n || (j === n && (!change.insert || change.after))
+    return movesUp ? j + 1 : j
+  }
+  if (j === n && !change.insert) return -1
+  return j > n ? j - 1 : j
+}
 
 /**
  * `a` moved past `b`, both made against one document: a position on the array `b` adds to or removes from shifts
  * (an insert at `b`'s own position goes after it when `after`); undefined when `b` removed or replaced an ancestor
- * of what `a` reaches, or removed what `a` reaches.
+ * of what `a` reaches, or removed what `a` reaches. Index tokens are `Part.isIndex`'s, as `Patch.resolve` reads
+ * them: `01` names a key, never an index.
  */
 const past = (a: Moved, b: Moved, after: boolean): Moved | undefined => {
-  const d = b.path.length - 1
-  const k = b.path[d]
-  const t = a.path[d]
-  if (k === undefined || t === undefined || Array.some(b.path, (x, i) => i < d && x !== a.path[i])) {
-    return a
-  }
-  if (b.op === "replace") return b.path.length < a.path.length && t === k ? undefined : a
+  // The token `b` changes, and `a`'s at the same depth; `a` is moved only where both sit in one parent.
+  const depth = b.path.length - 1
+  const changed = b.path[depth]
+  const mine = a.path[depth]
+  const sameParent = !Array.some(b.path, (token, i) => i < depth && token !== a.path[i])
+  if (changed === undefined || mine === undefined || !sameParent) return a
+  if (b.op === "replace") return b.path.length < a.path.length && mine === changed ? undefined : a
   const insert = a.op === "add" && a.path.length === b.path.length
-  if (!isIndex(k) || !isIndex(t)) return b.op === "remove" && t === k && !insert ? undefined : a
-  const j = Number(t)
-  const to = shiftIndex(b.op === "add", j, Number(k), insert, after)
-  return to < 0 ? undefined : to === j ? a : { op: a.op, path: Array.map(a.path, (x, i) => (i === d ? `${to}` : x)) }
+  if (!Part.isIndex(changed) || !Part.isIndex(mine)) {
+    return b.op === "remove" && mine === changed && !insert ? undefined : a
+  }
+  const from = Number(mine)
+  const to = shiftIndex(from, Number(changed), { add: b.op === "add", insert, after })
+  if (to < 0) return undefined
+  return to === from ? a : { op: a.op, path: Array.map(a.path, (token, i) => (i === depth ? `${to}` : token)) }
 }
-
-/** A path's tokens; none when it is no strict RFC 6901 pointer. */
-const tokensOf = (pointer: string): ReadonlyArray<string> =>
-  Option.getOrElse(Part.tokens(pointer), (): ReadonlyArray<string> => [])
 
 /**
  * A patch made against a document, moved past `over`, a patch that landed on that document first (its paths as
@@ -358,10 +372,10 @@ export const rebase: {
   (args) => Array.isArray(args[0]) && Array.isArray(args[1]),
   (self: Patch, over: Patch, options?: RebaseOptions): Option.Option<Patch> => {
     const fixed = options?.fixed ?? (() => false)
-    const made = Array.map(self, (op): Moved => ({ op: op.op, path: tokensOf(op.path) }))
+    const made = Array.map(self, (op): Moved => ({ op: op.op, path: Keys.tokens(op.path) }))
     const ops: Array<Moved> = [...made]
     for (const landed of over) {
-      let b: Moved | undefined = { op: landed.op, path: tokensOf(landed.path) }
+      let b: Moved | undefined = { op: landed.op, path: Keys.tokens(landed.path) }
       for (let i = 0; i < ops.length && b !== undefined; i++) {
         const a = ops[i]
         if (a === undefined || fixed(a.path)) continue

@@ -12,7 +12,7 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
-import { memoize, pipe } from "effect/Function"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
@@ -23,9 +23,38 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
 import * as Keys from "./internal/model/keys.ts"
-import type { Catalog, Collection, Keying, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
+import type { Catalog, Collection, Keying, Ref, RefSite, Role, ValueField } from "./internal/model/ref.ts"
 
-export type { Catalog, Collection, Keying, RefSite, Role, ValueField } from "./internal/model/partTypes.ts"
+export type {
+  Catalog,
+  Collection,
+  FieldRef,
+  Keying,
+  MarkId,
+  Ref,
+  RefSite,
+  Role,
+  ValueField
+} from "./internal/model/ref.ts"
+
+// Parts as text, each form with one codec: a part key (`collection/id`), a mark id (`nodes/review#label`) and an
+// id-pointer (`/nodes/review/label`), with the index test every pointer reader shares (`"01"` is no index); and the
+// catalog's references read by part (`refsFrom`, `fieldRefs`, `parentRef`, `resolveRef`).
+export {
+  fieldRefs,
+  fromKey,
+  IdPointerFromString,
+  isIndex,
+  key,
+  markId,
+  MarkIdFromString,
+  parentRef,
+  parentRefs,
+  parseMarkId,
+  PartKeyFromString,
+  refsFrom,
+  resolveRef
+} from "./internal/model/ref.ts"
 
 declare module "effect/Schema" {
   namespace Annotations {
@@ -223,28 +252,6 @@ const catalogOf = /*#__PURE__*/ memoize((root: SchemaAST.AST): Catalog => {
  * ref site however many union members name it, optional when any member's field is.
  */
 export const catalog = (schema: Schema.Top): Catalog => catalogOf(schema.ast)
-
-/** One part: a collection key and an id. */
-export interface Ref {
-  readonly collection: string
-  readonly id: string
-}
-
-/** A part's key, `collection/id`; also the id of the part's main mark (`nodes/review`, `nodes/review#label`). */
-export const key = (ref: Ref): string => `${ref.collection}/${ref.id}`
-
-/** Parses a key or a mark id back into a part. */
-export const fromKey = (key: string): Option.Option<Ref> =>
-  pipe(
-    String.indexOf(key, "/"),
-    Option.filter(Number.isGreaterThan(0)),
-    Option.map((slash) => ({
-      collection: String.slice(key, 0, slash),
-      // Strip only trailing mark suffixes (`#label`, `#head0`, `#bit-1`, `#0.1.2`), never bare `#` (`C#`), edge
-      // arrows (`C#->Go`), leading index keys (`#1`) or repeated-edge numbers (`#2`).
-      id: String.replace(String.slice(key, slash + 1), /(?!^)(?:#(?:[a-z][a-z0-9-]*|\d+(?:\.\d+)+))+$/, "")
-    }))
-  )
 
 /** The keys of `M` whose values are arrays of records. */
 export type Collections<M> =

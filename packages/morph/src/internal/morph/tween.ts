@@ -120,11 +120,16 @@ const painted = (a: Mark, b: Mark, at: (p: number) => Mark, ctx: Ctx): Tween => 
   if (paint.discrete && sameClip(a, b)) {
     return paint.still ? (p, out) => void out.push(at(p)) : (p, out) => void out.push(paint.at(at(p), p))
   }
-  // The earlier mark fades out in its own paint, cut to its own clip when the two are cut apart.
-  const clip = a.clip === b.clip ? undefined : { clip: a.clip }
+  // The earlier mark fades out in its own paint, cut to its own clip when the two are cut apart (none when it is cut
+  // by none: the key left out, never written undefined).
+  const cut = (m: Mark): Mark => {
+    if (a.clip === b.clip) return m
+    const { clip: _clip, ...rest } = m
+    return a.clip === undefined ? rest : { ...rest, clip: a.clip }
+  }
   return (p, out) => {
     const m = at(p)
-    out.push(faded({ ...m, id: `${b.id}~from`, paint: ap, ...clip }, 1 - p), faded(m, p))
+    out.push(faded(cut({ ...m, id: `${b.id}~from`, paint: ap }), 1 - p), faded(m, p))
   }
 }
 
@@ -286,11 +291,17 @@ const mergePalettes = (from: Scene.Scene, to: Scene.Scene) => {
   return {
     palette,
     defs,
+    // Only the paint a mark gives is renamed: a key it leaves out stays out, never written undefined.
     fromMarks: Array.map(from.marks, (m) =>
       m.paint
         ? {
           ...m,
-          paint: { ...m.paint, fill: map(m.paint.fill), stroke: map(m.paint.stroke), effect: named(m.paint.effect) }
+          paint: {
+            ...m.paint,
+            ...(m.paint.fill !== undefined && { fill: map(m.paint.fill) }),
+            ...(m.paint.stroke !== undefined && { stroke: map(m.paint.stroke) }),
+            ...(m.paint.effect !== undefined && { effect: named(m.paint.effect) })
+          }
         }
         : m)
   }

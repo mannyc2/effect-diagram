@@ -63,7 +63,8 @@ export const exportTarget = (
   for (const key of Object.keys(map)) {
     const at = key.indexOf("*")
     if (at < 0) continue
-    const [head, tail] = [key.slice(0, at), key.slice(at + 1)]
+    const head = key.slice(0, at)
+    const tail = key.slice(at + 1)
     if (subpath.startsWith(head) && subpath.endsWith(tail) && subpath.length >= key.length - 1) {
       const bestAt = best === undefined ? -1 : best.key.indexOf("*")
       if (best === undefined || head.length > bestAt || (head.length === bestAt && key.length > best.key.length)) {

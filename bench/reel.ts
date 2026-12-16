@@ -49,7 +49,8 @@ const which = Array.findFirst(
 const LIMIT = flag("--frames") === undefined ? Infinity : globalThis.Number(flag("--frames"))
 const OUT = flag("--out")
 const REUSE = flag("--reuse") ?? "moving"
-const [W, H] = [1080, 1920]
+const W = 1080
+const H = 1920
 const FPS = 30
 /** The frames before the steady state: the buffers fill as the first frames are written and given back. */
 const WARM = 16
@@ -96,7 +97,9 @@ const text = (
 
 const CARD = { width: 460, height: 560 }
 const polaroid = (i: number): ReadonlyArray<Scene.Mark> => {
-  const [x, y, g] = [i % 2 === 0 ? 120 : 500, 260 + i * 640, `p${i}`]
+  const x = i % 2 === 0 ? 120 : 500
+  const y = 260 + i * 640
+  const g = `p${i}`
   return [
     { _tag: "Rect", id: `${g}/card`, role: "node", group: g, x, y, ...CARD, radius: 6, paint: { fill: "surface" } },
     {
@@ -239,7 +242,9 @@ const run = (
     const { reads, reel } = seekable()
     const seen = { bytes: 0 }
     const out = OUT === undefined ? "reel (counted)" : yield* home(OUT)
-    let [count, repeats, atWarm] = [0, 0, 0]
+    let count = 0
+    let repeats = 0
+    let atWarm = 0
     const encoder = OUT === undefined
       ? counting(seen)
       : Video.layerFfmpeg.pipe(Layer.provide(BunServices.layer))

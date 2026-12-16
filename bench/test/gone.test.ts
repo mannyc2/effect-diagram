@@ -18,7 +18,8 @@ const decodeGone = Schema.decodeEffect(Gone)
 layer(Layer.mergeAll(BunFileSystem.layer, Path.layer))("today's removed paths", (it) => {
   it.effect("none comes back", () =>
     Effect.gen(function*() {
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const gone = yield* decodeGone(yield* fs.readFileString(path.join(ROOT, "bench/gone.json")))
       const back = yield* Effect.filter([...gone.dirs, ...gone.files], (p) => fs.exists(path.join(ROOT, p)), {
         concurrency: 1

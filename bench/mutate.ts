@@ -74,7 +74,8 @@ interface Source {
 }
 
 const sourceOf = Effect.fn("bench/mutate/sourceOf")(function*(pkg: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const files = Array.sort(
     yield* walk(
       path.join(ROOT, "packages", pkg, "src"),
@@ -100,9 +101,12 @@ const stamp = Effect.map(DateTime.now, (now) => {
 
 Host.main(
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const pkgs = yield* chosen()
-    const [seed, workers, threads] = [count("--seed", 1), count("--workers", 4), count("--threads", 3)]
+    const seed = count("--seed", 1)
+    const workers = count("--workers", 4)
+    const threads = count("--threads", 3)
     const sources = yield* Effect.forEach(pkgs, sourceOf, { concurrency: 1 })
     const runs = Array.flatMap(
       sources,

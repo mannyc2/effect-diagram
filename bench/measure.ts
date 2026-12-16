@@ -137,7 +137,8 @@ const runMeasures = Effect.fn("bench/measure/runMeasures")(function*(s: Setup) {
 })
 
 const program = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const s = yield* setup(import.meta.dir)
   const startedAt = yield* DateTime.now
   const fixtures = yield* verifyFixtures(s.fixturesDir)

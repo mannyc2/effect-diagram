@@ -176,11 +176,17 @@ const readiness = () => {
     renders++
     Land.land(m, leaf, Land.nextModel(m, leaf) === undefined ? undefined : scenes.get(leaf.key) ?? scene)
     want.delete(leaf.key)
-    if (want.size === 0 && globalThis.Number.isNaN(nearDone)) [nearDone, nearRenders] = [spent, renders]
+    if (want.size === 0 && globalThis.Number.isNaN(nearDone)) {
+      nearDone = spent
+      nearRenders = renders
+    }
     // Ties: any 8 drawn as near as the 8th nearest (within 8 px of it), which the pointer cannot tell apart.
     const tl = truth.leaves.get(leaf.key)
     const d = Memory.hyp((tl ? leafTarget(tl) : undefined) ?? targets.get(leaf.key) ?? at, at)
-    if (d <= tie + 8 && ++tied === 8) [tiedDone, tiedRenders] = [spent, renders]
+    if (d <= tie + 8 && ++tied === 8) {
+      tiedDone = spent
+      tiedRenders = renders
+    }
   }
   return { spent, renders, nearDone, nearRenders, tiedDone, tiedRenders }
 }

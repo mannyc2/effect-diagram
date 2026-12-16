@@ -130,7 +130,8 @@ const notRun = (name: string, why: string): Part => ({ name, ran: { ok: false, s
  * packages/, apps/ or examples/ (macOS's .DS_Store) is never read as one. A project with no inputs yet is skipped.
  */
 const projects = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const found = ["tsconfig.json", "bench/tsconfig.json"]
   const places = [
     ["packages", ["tsconfig.json", "test/tsconfig.json", "bin/tsconfig.json"]],
@@ -149,7 +150,8 @@ const projects = Effect.gen(function*() {
 
 /** Whether a folder holds a test file, of those `keep` takes (by its path inside the folder). */
 const hasTests = Effect.fnUntraced(function*(dir: string, keep: (file: string) => boolean = () => true) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const full = path.join(ROOT, dir)
   if (!(yield* fs.exists(full))) return false
   return Array.some(
@@ -185,7 +187,8 @@ const decodeVitestReport = Schema.decodeEffect(VitestReport)
  * A failure outside every file (vitest's own, an unhandled error) fails every stage of the run.
  */
 const vitest = Effect.fnUntraced(function*(stages: Array.NonEmptyReadonlyArray<VitestStage>) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const empty: Record<VitestStage, boolean> = {
     tests: !(yield* hasTests("packages/effect-diagram/test", (file) => !String.startsWith(file, "laws/"))),
     laws: !(yield* hasTests("packages/effect-diagram/test/laws")),

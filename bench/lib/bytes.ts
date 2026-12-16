@@ -68,7 +68,8 @@ interface Chunk {
 
 /** bench/chunks.ts `renamed`, replicated: chunk names from the modules each holds. */
 const renamed = Effect.fnUntraced(function*(chunks: ReadonlyArray<Chunk>, from: string) {
-  const [path, digest] = [yield* Path.Path, yield* Digest.Digest]
+  const path = yield* Path.Path
+  const digest = yield* Digest.Digest
   const named = Array.filter(chunks, (chunk): chunk is Chunk & { readonly name: string } => chunk.name !== null)
   if (named.length === 0) return Array.map(chunks, ({ text }) => text)
   const found = new RegExp(`(?<![\\w$])(?:${Array.join(Array.map(named, ({ name }) => name), "|")})(?![\\w$])`, "g")

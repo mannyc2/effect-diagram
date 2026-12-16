@@ -66,7 +66,8 @@ const decodePeers = Schema.decodeEffect(Peers)
 // The scratch clone is the only folder this script deletes, by the exact path the temporary folder got; the folder
 // it works in may be the repository itself (--in-place) and is never deleted.
 const scratchClone = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const scratch = yield* Effect.acquireRelease(
     fs.makeTempDirectory({ prefix: "ed-effect-main-" }),
     (dir) => keep ? Console.log(`  kept ${dir}`) : Effect.ignore(fs.remove(dir, { recursive: true, force: true }))
@@ -86,7 +87,8 @@ const url = (name: string): string => `https://pkg.pr.new/Effect-TS/effect/${nam
 
 /** Swaps effect in, reports the peer range, runs the stages: the stages' exit code. */
 const check = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const dir = inPlace ? ROOT : yield* scratchClone
   yield* Console.log(`effect-main: effect and @effect/vitest at Effect-TS/effect@${sha} (pkg.pr.new) in ${dir}`)
   const t0 = performance.now()

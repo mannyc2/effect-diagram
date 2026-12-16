@@ -10,7 +10,8 @@ import type * as PlatformError from "effect/PlatformError"
  * the folder is not there.
  */
 export const walk = Effect.fn("bench/files/walk")(function*(dir: string, keep: (name: string) => boolean) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const under = (at: string): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError> =>
     Effect.flatMap(fs.readDirectoryEntries(at), (found) =>
       Effect.map(

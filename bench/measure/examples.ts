@@ -88,6 +88,18 @@ const resolveLocal = (
   ))
 }
 
+/** Adds `names` to `mine`; true when any was new. */
+const absorb = (mine: Set<string>, names: ReadonlySet<string>): boolean => {
+  let grew = false
+  for (const name of names) {
+    if (!mine.has(name)) {
+      mine.add(name)
+      grew = true
+    }
+  }
+  return grew
+}
+
 /** Each file's types, with the types of every file it imports in the folder, transitively. */
 const reachOf = (
   files: ReadonlyArray<string>,
@@ -100,12 +112,7 @@ const reachOf = (
     for (const file of files) {
       const mine = reach.get(file)!
       for (const next of edges.get(file)!) {
-        for (const name of reach.get(next)!) {
-          if (!mine.has(name)) {
-            mine.add(name)
-            changed = true
-          }
-        }
+        if (absorb(mine, reach.get(next)!)) changed = true
       }
     }
   }
@@ -127,7 +134,8 @@ const methodOf = (config: Config): string => {
 }
 
 export const measureExamples = Effect.fn("bench/measure/examples")(function*(s: Setup) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const types = ((yield* Json.read(path.join(s.fixturesDir, "types.json"))) as Loose).types as ReadonlyArray<TypeRow>
   const exDir = path.join(s.worktree, s.config.examples?.dir ?? "examples")
   const dir = path.relative(s.worktree, exDir)

@@ -14,7 +14,8 @@ const decodeTexts = Schema.decodeEffect(Texts)
 
 /** Every `*-docs.json` file of the corpus folder, by name, in name order. */
 export const loadCorpus = Effect.fn("bench/corpus/loadCorpus")(function*(dir?: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const from = dir ?? path.join(ROOT, "packages/effect-diagram/test/corpus")
   const names = Array.sort(Array.filter(yield* fs.readDirectory(from), String.endsWith("-docs.json")), String.Order)
   const files = yield* Effect.forEach(names, (file) =>

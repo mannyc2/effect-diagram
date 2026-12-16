@@ -103,7 +103,8 @@ const modeRow = Effect.fn("bench/measure/first/mode")(
       if (build === undefined) return { label, ...mode, status: "skipped", reason: "the config names no build command" }
       if (!build.ok) return { label, ...mode, status: "failed", reason: "the build failed", tail: build.tail }
     }
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const bin = mode.runtime === "bun" ? process.execPath : "node"
     const flags = [...conditionFlags(s, mode.from), ...(mode.flags ?? [])]
     const out = path.join(s.tmp, `first-${what}-${mode.runtime}-${mode.from}.json`)

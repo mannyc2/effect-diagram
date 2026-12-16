@@ -54,7 +54,8 @@ export const runProbeMeasure = Effect.fn("bench/measure/runProbeMeasure")(
     if (s.probeFile === undefined) {
       return { status: "unsupported", reason: "no probe given (--probe or the config's probe)" }
     }
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const runtime = extra.runtime ?? "bun"
     const at = yield* Ref.updateAndGet(s.probeRuns, Number.increment)
     const label = Array.join(

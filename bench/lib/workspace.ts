@@ -66,7 +66,8 @@ const ordered = (all: ReadonlyArray<Package>): ReadonlyArray<Package> => {
  * never taken for a package, an app or an example.
  */
 export const folders = Effect.fn("bench/workspace/folders")(function*(dir: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   if (!(yield* fs.exists(dir))) return Array.empty<string>()
   const kept = yield* Effect.filter(
     yield* fs.readDirectoryEntries(dir),
@@ -83,7 +84,8 @@ export const folders = Effect.fn("bench/workspace/folders")(function*(dir: strin
 
 /** Each folder under `dir` with a package.json, as a package: its name, the folder's when the file names none. */
 const manifests = Effect.fnUntraced(function*(dir: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const found = yield* Effect.forEach(yield* folders(dir), (folder) =>
     Effect.gen(function*() {
       const at = path.join(dir, folder)
@@ -131,7 +133,8 @@ export interface Entry {
 // Expands a single-wildcard export pattern against files on disk: a folder's (`./types/*` ->
 // `./src/types/*/index.ts`) or a file's name (`./kit/*` -> `./src/kit/*.ts`).
 const expandPattern = Effect.fnUntraced(function*(pkg: Package, subpath: string, source: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const star = String.indexOf(source, "*")
   if (Option.isNone(star)) return Array.empty<Entry>()
   const dir = path.join(pkg.dir, String.slice(source, 0, star.value))

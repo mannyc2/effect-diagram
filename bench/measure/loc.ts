@@ -36,7 +36,8 @@ const NONE = { total: 0, blank: 0, comment: 0, code: 0 }
 
 /** The config's groups, then every folder under each autoGroups glob's head, in name order. */
 const groupsOf = Effect.fn("bench/measure/loc/groups")(function*(s: Setup) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const groups = [...(s.config.loc?.groups ?? ["src", "test", "examples", "bench", "scripts", "lint"])]
   for (const glob of s.config.loc?.autoGroups ?? ["apps/*", "packages/*"]) {
     const head = Array.headNonEmpty(String.split(glob, "/*"))
@@ -51,7 +52,8 @@ const groupsOf = Effect.fn("bench/measure/loc/groups")(function*(s: Setup) {
 
 /** A file generated above a marker line, cut there: the lines of the generated head and the hand-written tail. */
 const cutAt = Effect.fn("bench/measure/loc/cut")(function*(s: Setup, file: string, marker: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const text = yield* fs.readFileString(path.join(s.worktree, file))
   const at = String.indexOf(text, marker)
   if (Option.isNone(at)) return yield* new NoMarker({ file, marker })
@@ -67,7 +69,8 @@ const cutAt = Effect.fn("bench/measure/loc/cut")(function*(s: Setup, file: strin
 /** One generated file: whether it and its generator exist, whether the generator names it, and its lines. */
 const generatedRow = Effect.fn("bench/measure/loc/generated")(
   function*(s: Setup, entry: Generated, srcFiles: Readonly<Record<string, Loose>>) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const full = path.join(s.worktree, entry.file)
     const exists = yield* fs.exists(full)
     const generator = entry.generator === undefined ? undefined : path.join(s.worktree, entry.generator)
@@ -100,7 +103,8 @@ const generatedRow = Effect.fn("bench/measure/loc/generated")(
 
 /** Every group's lines and bytes per folder, and the source folder's files. */
 const groupRows = Effect.fn("bench/measure/loc/groupRows")(function*(s: Setup, groups: ReadonlyArray<string>) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const srcDir = s.config.loc?.src ?? "src"
   const byGroup: Record<string, Loose> = {}
   let srcFiles: Record<string, Loose> = {}

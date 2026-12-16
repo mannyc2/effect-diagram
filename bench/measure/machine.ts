@@ -90,7 +90,8 @@ const decodeManifest = Schema.decodeEffect(Manifest)
 
 /** Each fixture's SHA-256 and size against the manifest's, and whether all match. */
 export const verifyFixtures = Effect.fn("bench/measure/verifyFixtures")(function*(fixturesDir: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const manifest = yield* decodeManifest(
     yield* fs.readFileString(path.join(fixturesDir, "manifest.json"))
   )

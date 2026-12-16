@@ -175,7 +175,8 @@ const encode = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown, { space
 /** Writes the report and its Markdown, prints the run's verdict and each failed row, and stops with 1 on a failure. */
 export const write = Effect.fn("bench/release/report/write")(
   function*(options: Options, header: Header, done: ReadonlyArray<Done>, seconds: number) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const report = reportOf(header, done, seconds, DateTime.formatIso(yield* DateTime.now), loadNow())
     const jsonFile = path.join(options.outBase, `release-${options.stamp}.json`)
     const mdFile = path.join(options.outBase, `release-${options.stamp}.md`)

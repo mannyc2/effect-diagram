@@ -196,7 +196,8 @@ const sourceConditionsOf = (exports: unknown): ReadonlyArray<string> => {
  */
 const configBeside = Effect.fn("bench/measure/configBeside")(function*(probe: string | undefined) {
   if (probe === undefined) return undefined
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const name = String.replace(path.basename(probe), /\.[^.]+$/, "")
   const found = yield* Effect.findFirst(
     [path.join(path.dirname(probe), `${name}.json`), path.join(path.dirname(probe), "..", "configs", `${name}.json`)],
@@ -217,7 +218,8 @@ const configOf = Effect.fn("bench/measure/configOf")(function*(probe: string | u
 
 /** The arguments read, the config found, the worktree's package read and the run's tmp folder made. */
 export const setup = Effect.fn("bench/measure/setup")(function*(here: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const worktreeArg = flag("--worktree")
   const outArg = flag("--out")
   if (worktreeArg === undefined || outArg === undefined) {

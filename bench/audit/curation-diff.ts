@@ -292,7 +292,8 @@ const some = (names: ReadonlyArray<string>, all: boolean): string =>
     : `${Array.join(Array.take(names, 12), ", ")}, … (${names.length - 12} more: --names)`
 
 Host.main(Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const ts: TypeScript = yield* typescript()
   const all = hasFlag("--names")
   const { built, entries: count, typescript: version } = yield* builtOf()

@@ -137,7 +137,8 @@ const byParts = (sep: string): Order.Order<string> => (a, b) => {
 
 /** loc.py's `files_under`: a file, or every counted file below a folder, sorted, skipping node_modules, dist, .git. */
 export const filesUnder = Effect.fn("bench/loc/filesUnder")(function*(base: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   if (!(yield* fs.exists(base))) return Array.empty<string>()
   if ((yield* fs.stat(base)).type === "File") return Array.of(base)
   const walk = (dir: string): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError> =>

@@ -61,7 +61,8 @@ const tallyOf = (classify: (s: Loose) => Loose) => (symbols: ReadonlyArray<Loose
 }
 
 export const measureExports = Effect.fn("bench/measure/exports")(function*(s: Setup) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const ts = yield* typescript()
   const skip = new Set(s.config.exports?.skip ?? [])
   const conditions = new Set([...s.sourceConditions, "types", "import", "default"])

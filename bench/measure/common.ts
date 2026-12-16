@@ -57,7 +57,8 @@ const skipped = (name: string): boolean => name === "node_modules" || name === "
  */
 export const walkSorted = Effect.fn("bench/measure/walkSorted")(
   function*(dir: string, keep: (file: string) => boolean) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const under = (at: string): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError> =>
       Effect.flatMap(fs.readDirectoryEntries(at), (found) =>
         Effect.map(

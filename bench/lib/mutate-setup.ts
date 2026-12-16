@@ -28,7 +28,8 @@ store[HITS] = new Map()
 
 /** One test file's hits, written as `{ test, hits: { module: [start, ...] } }`. */
 const written = Effect.fn("bench/mutate-setup/written")(function*(test: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const hits = Record.fromEntries(
     Array.map(
       Array.fromIterable(store[HITS] ?? new Map<string, Set<number>>()),

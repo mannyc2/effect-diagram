@@ -183,23 +183,37 @@ const follow = (c: Cells, from: number, l: Link | undefined): void => {
   const horiz = dx !== 0
   const wt = P.v(c.w, to)
   const ht = P.v(c.h, to)
-  let bx = horiz ? (dx > 0 ? P.v(c.x, from) + P.v(c.w, from) : P.v(c.x, from) - wt) : P.v(c.x, from) + pax + shx - qax
-  let by = horiz ? P.v(c.y, from) + pay + shy - qay : (dy > 0 ? P.v(c.y, from) + P.v(c.h, from) : P.v(c.y, from) - ht)
-  if (!facing) {
-    const far = slide(c, bx, by, wt, ht, dx, dy)
-    return put(c, to, bx + dx * far, by + dy * far)
-  }
+  const bx = horiz ? (dx > 0 ? P.v(c.x, from) + P.v(c.w, from) : P.v(c.x, from) - wt) : P.v(c.x, from) + pax + shx - qax
+  const by = horiz ? P.v(c.y, from) + pay + shy - qay : (dy > 0 ? P.v(c.y, from) + P.v(c.h, from) : P.v(c.y, from) - ht)
+  if (facing) return faceAcross(c, to, sp, sq, horiz, bx, by)
+  const far = slide(c, bx, by, wt, ht, dx, dy)
+  put(c, to, bx + dx * far, by + dy * far)
+}
+
+/**
+ * Lays `to`, whose joined side faces the laid item's, from (bx, by): lined up with the median of its other links
+ * (when it has them), then moved across the link to the nearer clear place.
+ */
+const faceAcross = (
+  c: Cells,
+  to: number,
+  sp: Vec,
+  sq: Vec,
+  horiz: boolean,
+  bx: number,
+  by: number
+): void => {
   const med = medianFor(c, to, sp, sq, horiz)
-  if (med !== undefined) {
-    if (horiz) by = med
-    else bx = med
-  }
+  const x = med !== undefined && !horiz ? med : bx
+  const y = med !== undefined && horiz ? med : by
+  const wt = P.v(c.w, to)
+  const ht = P.v(c.h, to)
   const px = horiz ? 0 : 1
   const py = horiz ? 1 : 0
-  const forth = slide(c, bx, by, wt, ht, px, py)
-  const back = forth === 0 ? 0 : slide(c, bx, by, wt, ht, -px, -py)
+  const forth = slide(c, x, y, wt, ht, px, py)
+  const back = forth === 0 ? 0 : slide(c, x, y, wt, ht, -px, -py)
   const near = forth <= back ? forth : -back
-  put(c, to, bx + px * near, by + py * near)
+  put(c, to, x + px * near, y + py * near)
 }
 
 /**

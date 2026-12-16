@@ -73,8 +73,11 @@ export const guide: Guide = {
             "visual landed; it takes an id too. What has an id:\n\n" +
             "- a visual wrapped in `Visual.withId(id)`, and a ref's visual under the ref's name;\n" +
             "- a frame: `surround(build,test)` for `surround([build, test])`, or the `id` its options give;\n" +
-            "- a connector or a callout given an `id` in its options. A connector's line is the mark of that id " +
-            "and its arrowhead the mark `<id>.head0`.\n\n" +
+            "- a connector or a callout given an `id` in its options. The layout gives neither any room, so " +
+            "`boxOf` answers none for its id, and for a ref bound to its label or content: `Scene.boundsOf` " +
+            "reads where each is drawn. A connector's line, or a callout's leader, is the mark of that id and " +
+            "its arrowhead the mark `<id>.head0`; a label or content that is one shape with no name of its own " +
+            "is the mark `<id>.0`.\n\n" +
             "`Scene.boundsOf(scene, ids)` is the box round the marks, parts or groups named, and " +
             "`Scene.find(scene, id)` one mark. In the file, `places.line` is the first connector with its " +
             "arrowhead: it starts on Build's right edge, at 40 + Build's width, ends on Test's left edge, " +

@@ -152,7 +152,11 @@ export interface PreparedVisual extends Inspectable.Inspectable {
   readonly scene: Scene.Scene
   /** The laid-out size in world px. */
   readonly size: Solver.Size
-  /** The world box of a bound ref or an id visible from outside, at rest. */
+  /**
+   * The world box of a bound ref or an id visible from outside, at rest: where the layout put it. None for a name
+   * nothing visible bears, for one two nodes bear, and for a connector's or a callout's (and its label's or
+   * content's): the layout gives a link no room, so read where it is drawn from `scene` (`Scene.boundsOf`).
+   */
   readonly boxOf: (ref: Ref | string) => Option.Option<Scene.Box>
 }
 

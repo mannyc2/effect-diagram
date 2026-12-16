@@ -16,12 +16,13 @@ import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import type * as Stdio from "effect/Stdio"
 import * as String from "effect/String"
-import { DiffResult, DrawPngMeta, DrawResult, Refs } from "./agentTypes.ts"
-import type { Requirements, Verb } from "./agentTypes.ts"
+import { DiffResult, DrawPngMeta, DrawResult, Refs, writeJson } from "./agentTypes.ts"
+import type { Requirements } from "./agentTypes.ts"
 import { capabilities } from "./capabilities.ts"
 import { FilmSheetPngMeta, FilmSheetResult } from "./filmTypes.ts"
 import { refs } from "./refs.ts"
 import { toolkit, toolkitLayer } from "./toolkit.ts"
+import type { Verb } from "./toolkit.ts"
 import { instructions, instructionsFor } from "./verbs.ts"
 
 /** MCP options. Default verbs: guide, check, draw, edit; diff, moves and the motion tools when asked for. */
@@ -30,8 +31,6 @@ export interface McpOptions {
   readonly version?: string | undefined
   readonly verbs?: ReadonlyArray<Verb> | undefined
 }
-
-const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 /** An encoded answer as JSON text; `{}` where it does not encode. */
 const jsonText = (encoded: Result.Result<unknown, unknown>): string =>
@@ -85,26 +84,20 @@ const PROTOCOLS = [
 /** The verbs MCP serves unless told otherwise. */
 const VERBS: ReadonlyArray<Verb> = ["guide", "check", "draw", "edit"]
 
+/** The package's version, what the server says it is (`serverInfo`); a test holds it to package.json's. */
+export const VERSION = "0.1.0-beta.2"
+
 const mcpBase = (options: McpOptions | undefined) => {
-  const one = {
-    guide: McpServer.toolkit(Toolkit.make(toolkit.tools.guide)),
-    check: McpServer.toolkit(Toolkit.make(toolkit.tools.check)),
-    draw: McpServer.toolkit(Toolkit.make(toolkit.tools.draw), { content: { draw: drawContent } }),
-    edit: McpServer.toolkit(Toolkit.make(toolkit.tools.edit)),
-    diff: McpServer.toolkit(Toolkit.make(toolkit.tools.diff), { content: { diff: diffContent } }),
-    moves: McpServer.toolkit(Toolkit.make(toolkit.tools.moves)),
-    cast: McpServer.toolkit(Toolkit.make(toolkit.tools.cast)),
-    film_plan: McpServer.toolkit(Toolkit.make(toolkit.tools.film_plan)),
-    film_sheet: McpServer.toolkit(Toolkit.make(toolkit.tools.film_sheet), { content: { film_sheet: sheetContent } }),
-    animate: McpServer.toolkit(Toolkit.make(toolkit.tools.animate))
-  }
-  const chosen = Array.map(options?.verbs ?? VERBS, (v) => one[v])
+  const chosen = Toolkit.make(...Array.map(options?.verbs ?? VERBS, (v) => toolkit.tools[v]))
   return {
     name: options?.name ?? "effect-diagram",
-    version: options?.version ?? "1.0.0",
+    version: options?.version ?? VERSION,
     instructions,
     protocols: PROTOCOLS,
-    registrations: Layer.provide(Layer.mergeAll(Layer.empty, ...chosen), toolkitLayer)
+    registrations: Layer.provide(
+      McpServer.toolkit(chosen, { content: { draw: drawContent, diff: diffContent, film_sheet: sheetContent } }),
+      toolkitLayer
+    )
   }
 }
 

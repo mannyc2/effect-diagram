@@ -5,11 +5,8 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Random from "effect/Random"
 import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
-import { RefId, Refs } from "./agentTypes.ts"
+import { RefId, Refs, writeJson } from "./agentTypes.ts"
 import type { RefsOptions } from "./agentTypes.ts"
-
-const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 const refHash = (payload: string): RefId =>
   RefId.make(Digest.of(payload, 0x811c9dc5) + Digest.of(payload, 0x9e3779b9) + Digest.ofLong(payload))

@@ -32,6 +32,7 @@ import * as Record from "effect/Record"
 import * as RpcTest from "effect/rpc/RpcTest"
 import * as String from "effect/String"
 import * as TestClock from "effect/testing/TestClock"
+import agentPackage from "../../agent/package.json" with { type: "json" }
 import { boards, host, isPng, sizeOf } from "./host.ts"
 import * as Toy from "./toy.ts"
 
@@ -450,6 +451,24 @@ layer(Agent.handlers.pipe(Layer.provideMerge(boards)))("Agent moves, and TestAge
 })
 
 layer(host)("Agent.mcp via McpTest", (it) => {
+  it.effect("says it is the package's version, as package.json gives it", () =>
+    Effect.sync(() => {
+      expect([Agent.VERSION, Agent.mcp().version]).toEqual([agentPackage.version, agentPackage.version])
+      expect(Agent.mcp({ version: "9" }).version).toBe("9")
+    }))
+
+  it.effect("classifies a diagram text as read tells them apart: the line form a type served reads, else Mermaid", () =>
+    Effect.gen(function*() {
+      expect(yield* Agent.classify("flowchart\na \"Start\"\nb \"End\"\na -> b")).toEqual({
+        form: "lines",
+        type: "flowchart"
+      })
+      expect(yield* Agent.classify(PIE)).toEqual({ form: "mermaid" })
+      // A first word that names no type served, or a line form its type does not read, is Mermaid's to read.
+      expect(yield* Agent.classify("kanban\ntodo")).toEqual({ form: "mermaid" })
+      expect(yield* Agent.classify("flowchart LR\n  A --> B")).toEqual({ form: "mermaid" })
+    }))
+
   it.effect("lists default and requested verbs and runs draw/check/moves in memory", () =>
     Effect.scoped(Effect.gen(function*() {
       const defaults = Agent.mcp()

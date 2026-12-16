@@ -139,7 +139,7 @@ layer(live)("Agent's motion tools", (it) => {
         "flow/nodes/draw#label runs outside the safe area, on frames 0 to 48 (0 to 1.6 s)"
       ]])
       expect(planned.summary).toMatch(
-        /\(49 frames\): 0 errors, 1 warnings \(first: outside-safe-area at \/cast\/0: flow\//
+        /\(49 frames\): 0 errors, 1 warning \(first: outside-safe-area at \/cast\/0: flow\//
       )
     }))
 

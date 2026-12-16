@@ -20,10 +20,8 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { Refs } from "./agentTypes.ts"
+import { readJson, Refs } from "./agentTypes.ts"
 import type { Input, RefId, Reply } from "./agentTypes.ts"
-
-const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
 
 /** A problem with the request as a whole (`at` the root). */
 export const said = (code: Problem.Code, message: string, severity: Problem.Severity = "error"): Problem.Problem =>
@@ -67,11 +65,37 @@ export interface Read {
   readonly budget: Kernel.Limits
 }
 
+/** A text in the line form, where its first line names a type served: that type, and what reading the text gives. */
+const linesRead = (served: ReadonlyArray<Diagram.Served>, text: string, maxSource: number) =>
+  Option.map(
+    Option.flatMap(Data.linesType(text), (name) => Diagram.byName(served, name)),
+    (diagram) => ({ diagram, read: Data.parse(diagram, "lines", { maxSource })(text) })
+  )
+
+/** A diagram text's form: the line form, with the type it names, where a type served reads it so; else Mermaid. */
+export type Classified = { readonly form: "lines"; readonly type: string } | { readonly form: "mermaid" }
+
+/**
+ * Which form a diagram's text is in (`Classified`), as `read` tells them apart: the line form where its first line
+ * names a type served (`Diagram.Types`) and that type reads the text in it, else Mermaid.
+ * @stability unstable
+ */
+export const classify: (text: string) => Effect.Effect<Classified> = /*#__PURE__*/ Effect.fnUntraced(
+  function*(text: string) {
+    const [served, budget] = [yield* Diagram.Types, yield* Kernel.Budget]
+    return Option.match(linesRead(served, text, Kernel.limits(budget).maxSource), {
+      onNone: (): Classified => ({ form: "mermaid" }),
+      onSome: ({ diagram, read }): Classified =>
+        Result.isSuccess(read) ? { form: "lines", type: diagram.name } : { form: "mermaid" }
+    })
+  }
+)
+
 /** A request's diagram (its JSON form, as every reader gives it), or the problems that kept it from being read. */
 export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.Problem>, never, Refs> =
   /*#__PURE__*/ Effect.fnUntraced(function*(input: Input) {
     const [served, budget] = [yield* Diagram.Types, yield* Kernel.Budget]
-    const named = (name: string) => Array.findFirst(Array.map(served, Diagram.typeOf), (d) => d.name === name)
+    const named = (name: string) => Diagram.byName(served, name)
     const unknown = (name: string) =>
       said(
         "unsupported",
@@ -87,12 +111,7 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
     }
     const { maxSource } = Kernel.limits(budget)
     if (input.length > maxSource) return [tooLargeProblem(input.length, maxSource, "source")]
-    const word = Option.getOrElse(Data.linesType(input), () => "")
-    // The line form, where the first word names a type served.
-    const asLines = Option.map(word === "" ? Option.none() : named(word), (diagram) => ({
-      diagram,
-      read: Data.parse(diagram, "lines", { maxSource })(input)
-    }))
+    const asLines = linesRead(served, input, maxSource)
     if (Option.isSome(asLines) && Result.isSuccess(asLines.value.read)) {
       return { diagram: asLines.value.diagram, model: asLines.value.read.success, problems: [], budget }
     }
@@ -108,18 +127,11 @@ export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.
     if (Option.isNone(asLines) || Result.isSuccess(asLines.value.read)) return problemsOf(mermaid.failure)
     // Both refused: a Mermaid reader that takes the first word says what the author needs, the line form after it.
     const line = problemsOf(asLines.value.read.failure)
+    const word = asLines.value.diagram.name
     return Array.some(codecs, (c) => c.keyword === word) ? [...problemsOf(mermaid.failure), ...line] : line
   })
 
 export const isRead = (r: Read | ReadonlyArray<Problem.Problem>): r is Read => !Array.isArray(r)
-/** The problems in one line: how many errors and warnings, and the first. */
-export const errors = (problems: ReadonlyArray<Problem.Problem>): string => {
-  const [e, w] = [Array.filter(problems, Problem.isError), Array.filter(problems, (p) => p.severity === "warning")]
-  const first = e[0] ?? w[0]
-  return e.length + w.length === 0
-    ? "no problems"
-    : `${e.length} errors, ${w.length} warnings (first: ${first?.code} at ${first?.at || "/"}: ${first?.message})`
-}
 /** How many parts each collection holds, in words. */
 export const sizeOf = (d: Diagram.Any, model: unknown): string =>
   Array.join(Array.map(d.catalog.collections, (c) => `${Part.elementsOf(model, c.key).length} ${c.key}`), ", ")

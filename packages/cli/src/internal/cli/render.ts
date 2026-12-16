@@ -90,8 +90,7 @@ const fromStory = /*#__PURE__*/ Effect.fnUntraced(function*(json: unknown) {
     storySpec(json),
     (e) => invalid([wrongValue(`a story is a type, a base and entries (Story.SpecSchema): ${e.message}`)])
   )
-  const served = Array.map(yield* Diagram.Types, Diagram.typeOf)
-  const diagram = Array.findFirst(served, (d) => d.name === spec.type)
+  const diagram = Diagram.byName(yield* Diagram.Types, spec.type)
   if (Option.isNone(diagram)) {
     const none = `the story is of type "${spec.type}", which is not served`
     return yield* invalid([Problem.make("wrong-value", "/type", none, { severity: "error" })])

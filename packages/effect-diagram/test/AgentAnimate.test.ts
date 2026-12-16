@@ -13,6 +13,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as RpcTest from "effect/rpc/RpcTest"
 import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import { host } from "./host.ts"
 
 const types = Diagram.register([flowchart])
@@ -84,15 +85,24 @@ layer(live)("Agent's animate verb", (it) => {
       expect(answer.durationMs).toBeGreaterThan(0)
     }))
 
-  it.effect("refuses both at once, a spec that does not read, and a story whose patch is no patch", () =>
+  it.effect("refuses both at once, a spec that is no Motion.SpecSchema, and a story whose patch is no patch", () =>
     Effect.gen(function*() {
       const verbs = yield* client
       const both = yield* verbs.animate({ diagram, story: [], motion: { clips: [] } })
       expect(both.ok).toBe(false)
       expect(both.problems[0]?.code).toBe("wrong-value")
-      const bad = yield* verbs.animate({ diagram, motion: { clips: "no" } })
-      expect(bad.ok).toBe(false)
-      expect(bad.problems[0]?.at).toBe("/motion")
+      // The spec is typed (Motion.SpecSchema): a request whose spec does not read is refused as it is read, and the
+      // tool's answer says where.
+      expect(Exit.isFailure(decode({ diagram, motion: { clips: "no" } }))).toBe(true)
+      const tools = yield* Agent.toolkit.pipe(Effect.provide(Agent.toolkitLayer))
+      const lines = "flowchart\ncheck \"Check\""
+      const [bad] = yield* Stream.runCollect(
+        yield* tools.handle("animate", { diagram: lines, motion: { clips: "no" } })
+      )
+      expect(bad?.result).toMatchObject({
+        ok: false,
+        problems: [{ code: "wrong-value", message: expect.stringContaining("motion") }]
+      })
       const layer = yield* verbs.animate({ diagram, story: [{ _tag: "Layer", id: "x", model: { nodes: 1 } }] })
       expect(layer.ok).toBe(false)
       expect(layer.problems[0]?.at).toBe("/story")
@@ -117,7 +127,9 @@ layer(live)("Agent's animate verb", (it) => {
     Effect.gen(function*() {
       expect(Array.map([120, 1e9, 0], (fps) => Exit.isSuccess(decode({ diagram, fps })))).toEqual([true, false, false])
       // Called with no request to read, a rate past the cap samples at 120: 49 looks over 400 ms, not 4 × 10⁸.
-      const motion = { clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }] }
+      const motion: Agent.AnimateParams["motion"] = {
+        clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }]
+      }
       const capped = yield* Agent.animate({ diagram, motion, fps: 1e9 })
       expect(capped).toEqual({ ...(yield* Agent.animate({ diagram, motion, fps: 120 })), ref: capped.ref })
     }))

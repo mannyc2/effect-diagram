@@ -41,7 +41,6 @@ import {
   changesOf,
   dedupeProblems,
   encoded,
-  errors,
   isRead,
   linesOf,
   linesPatch,
@@ -79,12 +78,15 @@ const STOP = /*#__PURE__*/ new Set([
 export const guide: (params: GuideParams) => Effect.Effect<GuideResult> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Agent/guide"
 )(function*(params) {
-  const all = Array.map(yield* Diagram.Types, Diagram.typeOf)
-  const types = Array.map(all, (d) => ({ type: d.name, use: d.guide.use, avoid: d.guide.avoid }))
+  const served = yield* Diagram.Types
+  const types = Array.map(served, (t) => {
+    const d = Diagram.typeOf(t)
+    return { type: d.name, use: d.guide.use, avoid: d.guide.avoid }
+  })
   const advice = instructionsFor(yield* capabilities)
   if (params.type !== undefined) {
     const name = params.type
-    return Option.match(Array.findFirst(all, (t) => t.name === name), {
+    return Option.match(Diagram.byName(served, name), {
       onNone: (): GuideResult => ({
         _tag: "Types",
         types,
@@ -131,14 +133,14 @@ export const check: (params: CheckParams) => Effect.Effect<CheckResult, never, R
   "effect-diagram/Agent/check"
 )(function*(params) {
   const r = yield* read(params.diagram)
-  if (!isRead(r)) return { ok: false, problems: r, summary: errors(r) }
+  if (!isRead(r)) return { ok: false, problems: r, summary: Problem.summary(r) }
   const problems = [...r.problems, ...Diagram.problems(r.diagram, r.model, { budget: r.budget })]
   const { model } = Diagram.salvage(r.diagram, r.model, { budget: r.budget })
   const shared = {
     type: r.diagram.name,
     problems,
     ...replyField(r.diagram, model, params.reply),
-    summary: `${r.diagram.name}, ${sizeOf(r.diagram, encoded(r.diagram, model))}: ${errors(problems)}`,
+    summary: `${r.diagram.name}, ${sizeOf(r.diagram, encoded(r.diagram, model))}: ${Problem.summary(problems)}`,
     ref: yield* putRef(r.diagram, r.model)
   }
   return Array.some(problems, Problem.isError) ? { ok: false, ...shared } : { ok: true, ...shared }
@@ -220,7 +222,7 @@ export const draw: (params: DrawParams) => Effect.Effect<DrawResult, never, Requ
   "effect-diagram/Agent/draw"
 )(function*(params) {
   const r = yield* read(params.diagram)
-  if (!isRead(r)) return { _tag: "Refused", problems: r, words: errors(r) }
+  if (!isRead(r)) return { _tag: "Refused", problems: r, words: Problem.summary(r) }
   const ref = yield* putRef(r.diagram, r.model)
   const look = params.look === undefined ? undefined : Look.merge(Look.standard, params.look)
   const widths = params.widths !== undefined && params.widths.length > 0 ? params.widths.slice(0, 6) : [params.width]
@@ -267,7 +269,7 @@ export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs
   const refused = (ps: ReadonlyArray<Problem.Problem>) => ({
     ok: false as const,
     problems: ps,
-    changes: `nothing changed: ${errors(ps)}`,
+    changes: `nothing changed: ${Problem.summary(ps)}`,
     undo: [] as const
   })
   if (!isRead(r)) return refused(r)
@@ -304,7 +306,7 @@ export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requ
   const [a, b] = [yield* read(params.before), yield* read(params.after)]
   if (!isRead(a) || !isRead(b)) {
     const problems = [...(isRead(a) ? [] : a), ...(isRead(b) ? [] : b)]
-    return { problems, words: errors(problems), patch: [] }
+    return { problems, words: Problem.summary(problems), patch: [] }
   }
   if (a.diagram !== b.diagram) {
     const p = said("wrong-value", `before is a ${a.diagram.name} and after a ${b.diagram.name}: diff takes one type`)

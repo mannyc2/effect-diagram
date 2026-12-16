@@ -3,6 +3,7 @@
  * or Mermaid). Every file the command writes is written whole or not at all: staged in a folder beside it, given the
  * mode of what it replaces, then renamed over it (shopify's `upsertAtomic`), so a failed write never leaves half a file.
  */
+import * as Agent from "@effect-diagram/agent/Agent"
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Data from "@effect-diagram/doc/Data"
@@ -33,13 +34,6 @@ export const pretty = /*#__PURE__*/ Schema.encodeEffect(
 /** Whether text is JSON rather than Mermaid or the line form. */
 export const isJsonText = (text: string): boolean => /^\s*[[{]/.test(text)
 
-/** The type a line-form text names: the first word of its first line that is neither blank nor a `#` comment. */
-const headOf = (text: string): Option.Option<string> =>
-  Array.findFirst(String.split(text, /\r\n?|\n/), (raw) => {
-    const line = String.trim(raw)
-    return line === "" || String.startsWith(line, "#") ? Option.none() : Option.fromNullishOr(/^[\w-]+/.exec(line)?.[0])
-  })
-
 /** The served type a bare model fits best: the fewest errors, the first served on a tie. */
 const bestFit = (served: ReadonlyArray<Diagram.Any>, json: unknown): string =>
   Option.match(
@@ -58,17 +52,16 @@ export const readDiagram = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/readDiagr
   type: string | undefined
 ) {
   const text = yield* (yield* FileSystem.FileSystem).readFileString(file)
-  const served = Array.map(yield* Diagram.Types, Diagram.typeOf)
-  if (!isJsonText(text)) {
-    const d = Option.flatMap(headOf(text), (name) => Array.findFirst(served, (t) => t.name === name))
-    const lines = Option.isSome(d) && Result.isSuccess(Data.parse(d.value, "lines")(text))
-    return { file, input: text, form: lines ? "lines" : "mermaid" } satisfies Read
-  }
+  if (!isJsonText(text)) return { file, input: text, form: (yield* Agent.classify(text)).form } satisfies Read
   const json = yield* parse(text)
   if (Predicate.isObject(json) && Predicate.isString(json["type"]) && "model" in json) {
     return { file, input: { type: json["type"], model: json["model"] }, form: "wrapped" } satisfies Read
   }
-  return { file, input: { type: type ?? bestFit(served, json), model: json }, form: "json" } satisfies Read
+  return {
+    file,
+    input: { type: type ?? bestFit(Array.map(yield* Diagram.Types, Diagram.typeOf), json), model: json },
+    form: "json"
+  } satisfies Read
 })
 
 /**
@@ -166,7 +159,7 @@ export const writeBack = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeBack")
   model: unknown,
   what: "fixed" | "edited"
 ) {
-  const d = Array.findFirst(Array.map(yield* Diagram.Types, Diagram.typeOf), (t) => t.name === type)
+  const d = type === undefined ? Option.none() : Diagram.byName(yield* Diagram.Types, type)
   if (Option.isNone(d) || model === undefined) return {} satisfies After
   const out = yield* formatBack(read, d.value, type, model)
   if ("why" in out) {

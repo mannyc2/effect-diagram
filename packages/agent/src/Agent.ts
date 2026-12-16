@@ -58,7 +58,7 @@ export {
   Refs,
   Reply
 } from "./internal/agent/agentTypes.ts"
-export type { RefsOptions, Requirements, Verb } from "./internal/agent/agentTypes.ts"
+export type { RefsOptions, Requirements } from "./internal/agent/agentTypes.ts"
 export { animate, AnimateParams, AnimateResult } from "./internal/agent/animate.ts"
 export { capabilities, describeCapabilities } from "./internal/agent/capabilities.ts"
 export type { Capabilities, Capability } from "./internal/agent/capabilities.ts"
@@ -74,11 +74,13 @@ export {
   FilmSheetResult
 } from "./internal/agent/filmTypes.ts"
 export { cast, filmPlan, filmSheet, motionInstructions } from "./internal/agent/filmVerbs.ts"
-export { mcp, mcpHttp, mcpStdio } from "./internal/agent/mcp.ts"
+export { mcp, mcpHttp, mcpStdio, VERSION } from "./internal/agent/mcp.ts"
 export type { McpOptions } from "./internal/agent/mcp.ts"
 export { motionSkill } from "./internal/agent/motionSkill.ts"
+export { classify } from "./internal/agent/read.ts"
+export type { Classified } from "./internal/agent/read.ts"
 export { refs } from "./internal/agent/refs.ts"
 export { skill } from "./internal/agent/skill.ts"
 export { descriptions, handlers, toolkit, toolkitLayer, Verbs } from "./internal/agent/toolkit.ts"
-export type { Tools, VerbTool } from "./internal/agent/toolkit.ts"
+export type { Tools, Verb, VerbTool } from "./internal/agent/toolkit.ts"
 export { check, diff, draw, edit, guide, instructions, moves } from "./internal/agent/verbs.ts"

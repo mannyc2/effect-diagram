@@ -91,7 +91,7 @@ const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
   const checked = yield* Agent.check({ diagram: input, reply: "none" })
   const kept = checked.ref === undefined ? undefined : (yield* Agent.Refs).get(checked.ref)
   if (kept === undefined) return input
-  const d = Array.findFirst(Array.map(yield* Diagram.Types, Diagram.typeOf), (t) => t.name === kept.type)
+  const d = Diagram.byName(yield* Diagram.Types, kept.type)
   if (Option.isNone(d)) return input
   const applyTo = Patch.applyUnchecked(d.value)
   const fixes = (model: unknown) =>

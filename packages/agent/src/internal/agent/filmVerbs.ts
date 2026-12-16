@@ -34,7 +34,7 @@ import type {
   FilmSheetResult,
   Still
 } from "./filmTypes.ts"
-import { encoded, errors } from "./read.ts"
+import { encoded } from "./read.ts"
 import { write } from "./verbs.ts"
 
 /**
@@ -120,11 +120,11 @@ export const characterInFull = (d: Diagram.Any): Extract<CastResult, { readonly 
 export const cast: (params: CastParams) => Effect.Effect<CastResult> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Agent/cast"
 )(function*(params) {
-  const all = Array.map(yield* Diagram.Types, Diagram.typeOf)
-  const characters = Array.map(all, characterOf)
+  const served = yield* Diagram.Types
+  const characters = Array.map(served, (t) => characterOf(Diagram.typeOf(t)))
   if (params.type === undefined) return { _tag: "Cast", cast: characters, advice: motionInstructions }
   const name = params.type
-  return Option.match(Array.findFirst(all, (d) => d.name === name), {
+  return Option.match(Diagram.byName(served, name), {
     onNone: (): CastResult => ({ _tag: "Cast", cast: characters, advice: `No type here is named ${name}: pick one.` }),
     onSome: characterInFull
   })
@@ -146,7 +146,7 @@ const shapeOf = (film: Film.Film<unknown>): FilmShape => ({
 /** The film in one line: its lines, its length and frames, and its problems. */
 const summaryOf = (planned: PlannedFilm, shape: FilmShape): string =>
   `${planned.lines.length} lines, ${Duration.toMillis(shape.duration) / 1000} s at ${shape.rate} fps (${shape.frames}` +
-  ` frames): ${errors(planned.problems)}`
+  ` frames): ${Problem.summary(planned.problems)}`
 
 /**
  * `film_plan`: a film planned; each line's moments, contacts and spans, and every Problem at its place.
@@ -278,7 +278,7 @@ export const filmSheet: (
       params.line === undefined ? "the film has no line to draw" : `no line of the cast is named ${params.line}`
     )
     const problems = [...planned.problems, missing]
-    return { _tag: "Refused", problems, words: errors(problems) }
+    return { _tag: "Refused", problems, words: Problem.summary(problems) }
   }
   const line = found.value
   const stills = stillsOf(line, planned.film.rate)
@@ -300,5 +300,5 @@ export const filmSheet: (
     ? { _tag: "Png", ...base, png: written.png }
     : written._tag === "Svg"
     ? { _tag: "Svg", ...base, svg: written.svg }
-    : { _tag: "Refused", problems: base.problems, words: errors(base.problems) }
+    : { _tag: "Refused", problems: base.problems, words: Problem.summary(base.problems) }
 })

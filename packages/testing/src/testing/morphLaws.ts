@@ -348,7 +348,7 @@ const Rgb = /*#__PURE__*/ Schema.Tuple([byte, byte, byte])
 type Rgb = typeof Rgb.Type
 
 /** Two states of a text on a card, each its own colours and the text's opacity (in hundredths, 50 to 100). */
-const Card = /*#__PURE__*/ Schema.Struct({ card: Rgb, text: Rgb, opacity: count(50, 100) })
+const Card = /*#__PURE__*/ Schema.Struct({ card: Rgb, text: Rgb, opacity: /*#__PURE__*/ count(50, 100) })
 /** The two states, their colours written out or each named by a palette token of the state's own (`tokened`). */
 const Cards = /*#__PURE__*/ Schema.Struct({ from: Card, to: Card, tokened: Schema.Boolean })
 type Cards = typeof Cards.Type

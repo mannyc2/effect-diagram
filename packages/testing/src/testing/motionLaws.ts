@@ -503,12 +503,15 @@ const speedOver = (from: Scene.Scene | undefined, to: Scene.Scene | undefined): 
   (squareX(to) - squareX(from)) * 1000
 
 /** Lets the subscribers take what was published. */
-const drain = Effect.forEach(Array.range(1, 4), () => Effect.yieldNow, { concurrency: 1, discard: true })
+const drain = /*#__PURE__*/ Effect.forEach(/*#__PURE__*/ Array.range(1, 4), () => Effect.yieldNow, {
+  concurrency: 1,
+  discard: true
+})
 
 /**
  * A player whose scope closes before it settles ends `awaitSettled` (it will never settle): why, if it does not.
  */
-const awaitsClose = Effect.gen(function*() {
+const awaitsClose = /*#__PURE__*/ Effect.gen(function*() {
   const scope = yield* Scope.make()
   const player = yield* Motion.player(Motion.hold(1000)).pipe(Scope.provide(scope))
   const waiting = yield* Effect.forkChild(player.awaitSettled)

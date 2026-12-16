@@ -14,28 +14,25 @@ import type * as Chart from "@effect-diagram/core/kit/Chart"
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model, type Timeline as Line } from "./model.ts"
 
 export * from "./model.ts"
 export type { Timeline as Model_ } from "./model.ts"
 
-export const Timeline = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "What happened when: periods in order, each with its events, grouped in sections.",
-      avoid: "Work with dates and durations (gantt), steps that branch (flowchart), how a user feels (journey).",
-      example: {
-        sections: [{ id: "early", name: "Early web" }],
-        periods: [
-          { name: "1991", section: "early", events: ["The first website"] },
-          { name: "2004", events: ["Facebook", "Gmail"] }
-        ]
-      }
+export const Timeline = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "What happened when: periods in order, each with its events, grouped in sections.",
+    avoid: "Work with dates and durations (gantt), steps that branch (flowchart), how a user feels (journey).",
+    example: {
+      sections: [{ id: "early", name: "Early web" }],
+      periods: [
+        { name: "1991", section: "early", events: ["The first website"] },
+        { name: "2004", events: ["Facebook", "Gmail"] }
+      ]
     }
-  }))()
+  }
+})
 
 /** A period name as a number, a year or an age, where it is one. */
 const numberOf = (name: string): number | undefined => {

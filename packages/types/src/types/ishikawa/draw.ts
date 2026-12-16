@@ -259,6 +259,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layere
 
 export const drawable: Diagram.Drawable<Ishikawa> = {
   name: "ishikawa",
+  describe,
   drawing,
   forms,
   engines,

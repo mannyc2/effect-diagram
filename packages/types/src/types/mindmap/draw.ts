@@ -201,6 +201,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layere
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Mindmap> = {
   name: "mindmap",
+  describe,
   drawing,
   forms,
   engines,

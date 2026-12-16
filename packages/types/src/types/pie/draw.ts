@@ -418,4 +418,4 @@ export const forms: ReadonlyArray<Fit.Form<Pie>> = [
 const collections = [{ key: "slices", id: "label" }] as const
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws a pie; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Pie> = { name: "pie", drawing, forms, engines: [], lint, collections }
+export const drawable: Diagram.Drawable<Pie> = { name: "pie", describe, drawing, forms, engines: [], lint, collections }

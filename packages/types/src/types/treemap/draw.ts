@@ -420,4 +420,11 @@ export const forms: ReadonlyArray<Fit.Form<Treemap>> = [
   { name: "ordered", settings: () => ({ engine: "ordered" }), tight: false }
 ]
 
-export const drawable: Diagram.Drawable<Treemap> = { name: "treemap", drawing, forms, engines: [], draws: ["weight"] }
+export const drawable: Diagram.Drawable<Treemap> = {
+  name: "treemap",
+  describe,
+  drawing,
+  forms,
+  engines: [],
+  draws: ["weight"]
+}

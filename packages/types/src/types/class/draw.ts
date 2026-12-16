@@ -124,6 +124,7 @@ const styles = (model: ClassDiagram) =>
 
 export const drawable: Diagram.Drawable<ClassDiagram> = {
   name: "class",
+  describe,
   drawing,
   forms,
   engines,

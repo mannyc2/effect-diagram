@@ -16,7 +16,7 @@ import * as Array from "effect/Array"
 import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { type Kanban as Board, Model } from "./model.ts"
 import { placesIn } from "./places.ts"
 
@@ -24,22 +24,19 @@ export * from "./model.ts"
 export type { Kanban as Model_ } from "./model.ts"
 export { placesIn } from "./places.ts"
 
-export const Kanban = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "Work by stage: columns such as Todo and Done, each with its cards, their tickets, owners and priorities.",
-      avoid: "Work over dates (gantt), steps that branch (flowchart), what happened when (timeline).",
-      example: {
-        columns: [{ id: "todo", name: "Todo" }, { id: "done", name: "Done" }],
-        cards: [
-          { id: "docs", name: "Write the docs", column: "todo", assigned: "knsv", priority: "High" },
-          { name: "Parse the grammar", column: "done", ticket: "MC-2038" }
-        ]
-      }
+export const Kanban = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "Work by stage: columns such as Todo and Done, each with its cards, their tickets, owners and priorities.",
+    avoid: "Work over dates (gantt), steps that branch (flowchart), what happened when (timeline).",
+    example: {
+      columns: [{ id: "todo", name: "Todo" }, { id: "done", name: "Done" }],
+      cards: [
+        { id: "docs", name: "Write the docs", column: "todo", assigned: "knsv", priority: "High" },
+        { name: "Parse the grammar", column: "done", ticket: "MC-2038" }
+      ]
     }
-  }))()
+  }
+})
 
 /** Where `move` puts a card: its column, and its place among that column's other cards as the column shows them. */
 export interface MoveTo {

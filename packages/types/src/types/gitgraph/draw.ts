@@ -265,4 +265,12 @@ const derive = (model: GitGraph): GitGraph => {
 }
 
 /** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<GitGraph> = { name: "gitGraph", drawing, forms, engines, lint: [lint], derive }
+export const drawable: Diagram.Drawable<GitGraph> = {
+  name: "gitGraph",
+  describe,
+  drawing,
+  forms,
+  engines,
+  lint: [lint],
+  derive
+}

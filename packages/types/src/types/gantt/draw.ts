@@ -542,4 +542,4 @@ export const forms: ReadonlyArray<Fit.Form<Gantt>> = /*#__PURE__*/ K.wideNarrow(
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<Gantt> = { name: "gantt", drawing, forms, engines, lint: [lint] }
+export const drawable: Diagram.Drawable<Gantt> = { name: "gantt", describe, drawing, forms, engines, lint: [lint] }

@@ -219,4 +219,4 @@ export const forms: ReadonlyArray<Fit.Form<Journey>> = /*#__PURE__*/ K.wideNarro
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<Journey> = { name: "journey", drawing, forms, engines, lint: [lint] }
+export const drawable: Diagram.Drawable<Journey> = { name: "journey", describe, drawing, forms, engines, lint: [lint] }

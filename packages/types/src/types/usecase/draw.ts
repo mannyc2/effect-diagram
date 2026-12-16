@@ -148,6 +148,7 @@ export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
 export const drawable: Diagram.Drawable<UseCaseDiagram> = {
   name: "usecase",
+  describe,
   drawing,
   forms,
   engines,

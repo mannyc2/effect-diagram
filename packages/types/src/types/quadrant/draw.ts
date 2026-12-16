@@ -364,6 +364,7 @@ const collections = [{ key: "points", id: "label" }] as const
 /** The Schema-free members: `Diagram.draw(drawable)` draws a quadrant chart; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<QuadrantChart> = {
   name: "quadrantChart",
+  describe,
   drawing,
   forms,
   engines: [],

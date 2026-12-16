@@ -201,4 +201,4 @@ export const forms: ReadonlyArray<Fit.Form<Kanban>> = /*#__PURE__*/ K.wideNarrow
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<Kanban> = { name: "kanban", drawing, forms, engines }
+export const drawable: Diagram.Drawable<Kanban> = { name: "kanban", describe, drawing, forms, engines }

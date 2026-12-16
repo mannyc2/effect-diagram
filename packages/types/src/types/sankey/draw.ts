@@ -360,4 +360,12 @@ export const forms: ReadonlyArray<Fit.Form<Sankey>> = [{ name: "flow", settings:
 const collections = [{ key: "nodes", id: "name" }, { key: "links", ends: ["source", "target"] }] as const
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws a Sankey diagram; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Sankey> = { name: "sankey", drawing, forms, engines: [], lint, collections }
+export const drawable: Diagram.Drawable<Sankey> = {
+  name: "sankey",
+  describe,
+  drawing,
+  forms,
+  engines: [],
+  lint,
+  collections
+}

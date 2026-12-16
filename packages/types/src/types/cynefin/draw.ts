@@ -367,4 +367,4 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
 export const forms: ReadonlyArray<Fit.Form<Cynefin>> = [{ name: "quarters", settings: () => ({}), tight: false }]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Cynefin> = { name: "cynefin", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Cynefin> = { name: "cynefin", describe, drawing, forms, engines: [] }

@@ -302,4 +302,11 @@ const ALL = [Layout.layered, Layout.grid, Layout.manual]
 export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ Array.map(ALL, laned)
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Swimlane> = { name: "swimlane", drawing, forms, engines, draws: DRAWS }
+export const drawable: Diagram.Drawable<Swimlane> = {
+  name: "swimlane",
+  describe,
+  drawing,
+  forms,
+  engines,
+  draws: DRAWS
+}

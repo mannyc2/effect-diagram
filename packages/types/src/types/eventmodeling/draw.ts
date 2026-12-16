@@ -384,4 +384,4 @@ export const forms: ReadonlyArray<Fit.Form<EventModeling>> = /*#__PURE__*/ K.wid
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<EventModeling> = { name: "eventmodeling", drawing, forms, engines }
+export const drawable: Diagram.Drawable<EventModeling> = { name: "eventmodeling", describe, drawing, forms, engines }

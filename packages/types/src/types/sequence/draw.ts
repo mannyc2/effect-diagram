@@ -316,4 +316,4 @@ export const forms: ReadonlyArray<Fit.Form<Sequence>> = [
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Sequence> = { name: "sequence", drawing, forms, engines }
+export const drawable: Diagram.Drawable<Sequence> = { name: "sequence", describe, drawing, forms, engines }

@@ -136,6 +136,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.manual, Layout.laye
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<C4Diagram> = {
   name: "c4",
+  describe,
   drawing,
   forms,
   engines,

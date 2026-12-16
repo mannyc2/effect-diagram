@@ -118,6 +118,7 @@ export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
 export const drawable: Diagram.Drawable<RequirementDiagram> = {
   name: "requirement",
+  describe,
   drawing,
   forms,
   engines,

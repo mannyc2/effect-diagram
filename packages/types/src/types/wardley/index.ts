@@ -15,29 +15,26 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import { placeless } from "./drag.ts"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { Wardley as Model_ } from "./model.ts"
 
-export const Wardley = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    placeless,
-    guide: {
-      use: "Strategy: what a user need depends on, placed by how visible each part is and how far it has evolved.",
-      avoid: "Steps in order (use flowchart); a plain two-axis rating (use quadrantChart); sizes (use treemap).",
-      example: {
-        title: "Tea shop",
-        nodes: [
-          { id: "business", label: "Business", kind: "anchor", visibility: 95, evolution: 63 },
-          { id: "tea", label: "Cup of tea", visibility: 79, evolution: 61 },
-          { id: "water", label: "Hot water", visibility: 52, evolution: 80 },
-          { id: "kettle", label: "Kettle", visibility: 43, evolution: 35, evolve: 62 }
-        ],
-        links: [{ from: "business", to: "tea" }, { from: "tea", to: "water" }, { from: "water", to: "kettle" }]
-      }
+export const Wardley = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  placeless,
+  guide: {
+    use: "Strategy: what a user need depends on, placed by how visible each part is and how far it has evolved.",
+    avoid: "Steps in order (use flowchart); a plain two-axis rating (use quadrantChart); sizes (use treemap).",
+    example: {
+      title: "Tea shop",
+      nodes: [
+        { id: "business", label: "Business", kind: "anchor", visibility: 95, evolution: 63 },
+        { id: "tea", label: "Cup of tea", visibility: 79, evolution: 61 },
+        { id: "water", label: "Hot water", visibility: 52, evolution: 80 },
+        { id: "kettle", label: "Kettle", visibility: 43, evolution: 35, evolve: 62 }
+      ],
+      links: [{ from: "business", to: "tea" }, { from: "tea", to: "water" }, { from: "water", to: "kettle" }]
     }
-  }))()
+  }
+})

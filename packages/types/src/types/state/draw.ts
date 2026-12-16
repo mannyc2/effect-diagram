@@ -107,6 +107,7 @@ const BAR: Look.Style = { fill: "strong", stroke: "strong" }
 
 export const drawable: Diagram.Drawable<StateDiagram> = {
   name: "state",
+  describe,
   drawing,
   forms,
   engines,

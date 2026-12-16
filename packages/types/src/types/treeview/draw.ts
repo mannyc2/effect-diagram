@@ -149,6 +149,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layere
 
 export const drawable: Diagram.Drawable<TreeView> = {
   name: "treeView",
+  describe,
   drawing,
   forms,
   engines,

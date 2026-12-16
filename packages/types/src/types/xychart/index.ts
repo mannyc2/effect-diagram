@@ -19,7 +19,7 @@ import * as Scale from "@effect-diagram/scale/Scale"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
 import { drag } from "./drag.ts"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model, type XyChart as Chart_ } from "./model.ts"
 import { valueRange } from "./prep.ts"
 
@@ -45,32 +45,29 @@ const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<
   }
 }
 
-export const XyChart = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    drag,
-    table,
-    // dprint-ignore: a table, one row per code
-    codes: [
-      { code: "xychart/no-series", severity: "warning", summary: "The chart has no bar or line." },
-      { code: "xychart/no-rows", severity: "warning", summary: "The chart has no rows." },
-      { code: "xychart/values", severity: "warning", summary: "A row with more values than series (the rest are not drawn) or fewer (drawn as gaps).", fix: "cuts the values to one per series or fills them out with gaps" },
-      { code: "xychart/notes", severity: "warning", summary: "A row with more or fewer notes than series.", fix: "cuts the notes to one per series or fills them out with empty ones" },
-      { code: "xychart/axis", severity: "warning", summary: "An axis with one end and not the other, or a min not below its max.", fix: "swaps the min and max" },
-      { code: "xychart/resized", severity: "info", summary: "The chart drawn at another width than it asks for: its room, or the narrowest an XY chart is drawn." },
-      { code: "xychart/range", severity: "warning", summary: "A value past the author's value axis, which is widened to hold it, or past ±10³⁰⁰, drawn there." }
-    ],
-    guide: {
-      use: "Values per category: bars to compare, lines for a trend over ordered categories (months, releases).",
-      avoid: "Parts of one whole (a pie), values at exact dates on a time line (gantt).",
-      example: {
-        title: "Sales",
-        series: [{ kind: "bar", title: "revenue" }, { kind: "line", title: "target" }],
-        rows: [{ label: "Q1", values: [25, 30] }, { label: "Q2", values: [45, 40] }, { label: "Q3", values: [72, 60] }]
-      }
+export const XyChart = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  drag,
+  table,
+  // dprint-ignore: a table, one row per code
+  codes: [
+    { code: "xychart/no-series", severity: "warning", summary: "The chart has no bar or line." },
+    { code: "xychart/no-rows", severity: "warning", summary: "The chart has no rows." },
+    { code: "xychart/values", severity: "warning", summary: "A row with more values than series (the rest are not drawn) or fewer (drawn as gaps).", fix: "cuts the values to one per series or fills them out with gaps" },
+    { code: "xychart/notes", severity: "warning", summary: "A row with more or fewer notes than series.", fix: "cuts the notes to one per series or fills them out with empty ones" },
+    { code: "xychart/axis", severity: "warning", summary: "An axis with one end and not the other, or a min not below its max.", fix: "swaps the min and max" },
+    { code: "xychart/resized", severity: "info", summary: "The chart drawn at another width than it asks for: its room, or the narrowest an XY chart is drawn." },
+    { code: "xychart/range", severity: "warning", summary: "A value past the author's value axis, which is widened to hold it, or past ±10³⁰⁰, drawn there." }
+  ],
+  guide: {
+    use: "Values per category: bars to compare, lines for a trend over ordered categories (months, releases).",
+    avoid: "Parts of one whole (a pie), values at exact dates on a time line (gantt).",
+    example: {
+      title: "Sales",
+      series: [{ kind: "bar", title: "revenue" }, { kind: "line", title: "target" }],
+      rows: [{ label: "Q1", values: [25, 30] }, { label: "Q2", values: [45, 40] }, { label: "Q3", values: [72, 60] }]
     }
-  }))()
+  }
+})
 
 /** An axis's range as the model writes it. */
 const rangeOf = ([min, max]: Chart.Domain) => ({ min, max })

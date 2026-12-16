@@ -472,6 +472,7 @@ export const forms: ReadonlyArray<Fit.Form<Venn>> = [{ name: "circles", settings
 /** The Schema-free members: `Diagram.draw(drawable)` draws a Venn diagram; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Venn> = {
   name: "venn",
+  describe,
   drawing,
   forms,
   engines: [],

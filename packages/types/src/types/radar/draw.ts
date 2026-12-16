@@ -329,6 +329,7 @@ export const forms: ReadonlyArray<Fit.Form<Radar>> = [
 /** The Schema-free members: `Diagram.draw(drawable)` draws a radar; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Radar> = {
   name: "radar",
+  describe,
   drawing,
   forms,
   engines: [],

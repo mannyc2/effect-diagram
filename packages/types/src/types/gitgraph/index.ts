@@ -10,33 +10,30 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { GitGraph as Model_ } from "./model.ts"
 export { plan } from "./plan.ts"
 
-export const GitGraph = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    // dprint-ignore: a table, one row per code
-    codes: [
-      { code: "gitGraph/refused", severity: "warning", summary: "A branch start, merge, cherry-pick, parent or checkout the history does not allow.", fix: "removes it" },
-      { code: "gitGraph/same-id", severity: "warning", summary: "Two commits share a Mermaid id: Mermaid keeps only the later.", fix: "removes the later commit's label" }
-    ],
-    guide: {
-      use: "How work branched and merged: commits on branches in order, merges, cherry-picks, tags.",
-      avoid: "Steps without branches (flowchart), work over dates (gantt), messages between parties (sequence).",
-      example: {
-        branches: [{ id: "main" }, { id: "feature", from: "main" }],
-        commits: [
-          { id: "init", branch: "main" },
-          { id: "work", branch: "feature", message: "Add the form" },
-          { id: "fix", branch: "main", tags: ["v1.0.1"] },
-          { id: "merged", branch: "main", merge: "feature" }
-        ]
-      }
+export const GitGraph = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  // dprint-ignore: a table, one row per code
+  codes: [
+    { code: "gitGraph/refused", severity: "warning", summary: "A branch start, merge, cherry-pick, parent or checkout the history does not allow.", fix: "removes it" },
+    { code: "gitGraph/same-id", severity: "warning", summary: "Two commits share a Mermaid id: Mermaid keeps only the later.", fix: "removes the later commit's label" }
+  ],
+  guide: {
+    use: "How work branched and merged: commits on branches in order, merges, cherry-picks, tags.",
+    avoid: "Steps without branches (flowchart), work over dates (gantt), messages between parties (sequence).",
+    example: {
+      branches: [{ id: "main" }, { id: "feature", from: "main" }],
+      commits: [
+        { id: "init", branch: "main" },
+        { id: "work", branch: "feature", message: "Add the form" },
+        { id: "fix", branch: "main", tags: ["v1.0.1"] },
+        { id: "merged", branch: "main", merge: "feature" }
+      ]
     }
-  }))()
+  }
+})

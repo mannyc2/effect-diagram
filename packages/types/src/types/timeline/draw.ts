@@ -207,4 +207,11 @@ export const forms: ReadonlyArray<Fit.Form<Timeline>> = /*#__PURE__*/ K.wideNarr
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<Timeline> = { name: "timeline", drawing, forms, engines, lint: [lint] }
+export const drawable: Diagram.Drawable<Timeline> = {
+  name: "timeline",
+  describe,
+  drawing,
+  forms,
+  engines,
+  lint: [lint]
+}

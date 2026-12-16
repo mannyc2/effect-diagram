@@ -303,4 +303,12 @@ export const forms: ReadonlyArray<Fit.Form<XyChart>> = [
 const collections = [{ key: "series" }, { key: "rows", id: "label" }] as const
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws an XY chart; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<XyChart> = { name: "xychart", drawing, forms, engines: [], lint, collections }
+export const drawable: Diagram.Drawable<XyChart> = {
+  name: "xychart",
+  describe,
+  drawing,
+  forms,
+  engines: [],
+  lint,
+  collections
+}

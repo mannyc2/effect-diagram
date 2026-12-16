@@ -171,4 +171,11 @@ export const forms: ReadonlyArray<Fit.Form<BlockDiagram>> = [
 export const engines: ReadonlyArray<Layout.Engine> = [Layout.manual, Layout.layered, Layout.grid]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<BlockDiagram> = { name: "block", drawing, forms, engines, draws: Kit.DRAWS }
+export const drawable: Diagram.Drawable<BlockDiagram> = {
+  name: "block",
+  describe,
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS
+}

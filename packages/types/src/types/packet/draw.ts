@@ -223,4 +223,4 @@ export const forms: ReadonlyArray<Fit.Form<Packet>> = [
 ]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Packet> = { name: "packet", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Packet> = { name: "packet", describe, drawing, forms, engines: [] }

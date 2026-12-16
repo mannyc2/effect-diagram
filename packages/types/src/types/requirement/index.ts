@@ -11,23 +11,20 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { RequirementDiagram as Model_ } from "./model.ts"
 
-export const RequirementDiagram = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "Requirements, how they are verified and their risk, and the parts of a system that satisfy or test them.",
-      avoid: "Records and their keys (use er); steps of a process (use flowchart).",
-      example: {
-        requirements: [{ id: "pay", number: "1", text: "Orders are paid online", risk: "high", verification: "test" }],
-        elements: [{ id: "shop", type: "service" }],
-        relations: [{ from: "shop", to: "pay", type: "satisfies" }]
-      }
+export const RequirementDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "Requirements, how they are verified and their risk, and the parts of a system that satisfy or test them.",
+    avoid: "Records and their keys (use er); steps of a process (use flowchart).",
+    example: {
+      requirements: [{ id: "pay", number: "1", text: "Orders are paid online", risk: "high", verification: "test" }],
+      elements: [{ id: "shop", type: "service" }],
+      relations: [{ from: "shop", to: "pay", type: "satisfies" }]
     }
-  }))()
+  }
+})

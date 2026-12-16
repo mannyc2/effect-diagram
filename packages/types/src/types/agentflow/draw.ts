@@ -99,4 +99,11 @@ export const forms = Kit.forms
 export const engines = Kit.engines
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<AgentFlow> = { name: "agentflow", drawing, forms, engines, draws: Kit.DRAWS }
+export const drawable: Diagram.Drawable<AgentFlow> = {
+  name: "agentflow",
+  describe,
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS
+}

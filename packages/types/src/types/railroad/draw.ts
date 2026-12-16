@@ -421,4 +421,4 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
 export const forms: ReadonlyArray<Fit.Form<Railroad>> = [{ name: "tracks", settings: () => ({}), tight: false }]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Railroad> = { name: "railroad", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Railroad> = { name: "railroad", describe, drawing, forms, engines: [] }

@@ -102,4 +102,4 @@ export const forms: ReadonlyArray<Fit.Form<ErDiagram>> = Kit.forms
 
 export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
-export const drawable: Diagram.Drawable<ErDiagram> = { name: "er", drawing, forms, engines, draws: Kit.DRAWS }
+export const drawable: Diagram.Drawable<ErDiagram> = { name: "er", describe, drawing, forms, engines, draws: Kit.DRAWS }

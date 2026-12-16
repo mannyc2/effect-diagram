@@ -70,7 +70,25 @@ describe("Diagram.register", () => {
       expect(second).toBe(Pie)
       expect(Array.filter(served, Diagram.isCodec)).toEqual([mermaid])
       expect(Diagram.typeOf(Pie)).toBe(Pie)
+      // byName finds a type by its name, served as itself or by its codec, either argument first.
+      expect([Diagram.byName(served, "toy"), Diagram.byName("pie")(served), Diagram.byName(served, "venn")])
+        .toEqual([Option.some(Toy), Option.some(Pie), Option.none()])
     }).pipe(Effect.provide(Diagram.register([mermaid, Pie]))))
+
+  it("defines a type from its Schema-free drawable and what only the type knows: make with both spread", () => {
+    const { lint: _, guide, codes, ...drawable } = options
+    const Defined = Diagram.define(Model, { ...drawable, describe: (m) => `${m.nodes.length} nodes` }, {
+      guide,
+      codes
+    })
+    expect([Defined.name, Defined.drawing, Defined.guide, Defined.codes]).toEqual([
+      "toy",
+      options.drawing,
+      guide,
+      codes
+    ])
+    expect([Defined.lint, Diagram.describe(Defined, example)]).toEqual([[], "3 nodes"])
+  })
 })
 
 describe("Diagram.check and Diagram.problems", () => {

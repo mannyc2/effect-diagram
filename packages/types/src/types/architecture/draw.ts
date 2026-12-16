@@ -257,6 +257,7 @@ const v = (q: ReadonlyArray<number>, i: number): number => q[i] ?? 0
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<ArchitectureDiagram> = {
   name: "architecture",
+  describe,
   drawing: (model, context) => Kernel.map(drawing(model, context), (scene) => through(model, scene)),
   forms,
   engines,

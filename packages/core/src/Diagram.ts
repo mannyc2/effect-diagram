@@ -72,6 +72,7 @@ import { measureFor, totalWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Parts from "./internal/run/parts.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
+import { type Served, typeOf } from "./internal/run/served.ts"
 
 export type {
   Choice,
@@ -260,10 +261,31 @@ export const make: {
   })
 })
 
+/**
+ * A built-in type as `make` builds it from its parts: the model Schema, its Schema-free `drawable` (`draw.ts`: the
+ * drawing, forms, engines and `describe`) and what only the type knows (its guide, and any codes, table or drags).
+ * `Diagram.define(Model, drawable, { guide })` is `Diagram.make(Model, { ...drawable, guide })`.
+ */
+export const define = <M, E>(
+  schema: Schema.Codec<M, E>,
+  drawable: Drawable<NoInfer<M>>,
+  options: Omit<Options<NoInfer<M>>, keyof Drawable<M>> & Partial<Options<NoInfer<M>>>
+): Diagram<M, E> => make(schema, { ...drawable, ...options })
+
 /** Whether a value is a diagram type: it carries the type brand (`TypeId`). Total: any value may be asked. */
 export const isDiagram = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 const first = (args: IArguments | ReadonlyArray<unknown>) => isDiagram(args[0])
+
+/** The type of this name among those served (`Types`), each a type or its Mermaid codec: none when no type has it. */
+export const byName: {
+  (name: string): (served: ReadonlyArray<Served>) => Option.Option<Any>
+  (served: ReadonlyArray<Served>, name: string): Option.Option<Any>
+} = /*#__PURE__*/ dual(
+  2,
+  (served: ReadonlyArray<Served>, name: string): Option.Option<Any> =>
+    Array.findFirst(Array.map(served, typeOf), (d) => d.name === name)
+)
 
 /**
  * The type moving on a clock by `motion`, as its `drag` says how it moves under a pointer: a new diagram with the

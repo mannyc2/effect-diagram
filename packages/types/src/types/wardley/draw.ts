@@ -546,6 +546,7 @@ export const forms: ReadonlyArray<Fit.Form<Wardley>> = [{ name: "map", settings:
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Wardley> = {
   name: "wardley",
+  describe,
   drawing,
   forms,
   engines: [],

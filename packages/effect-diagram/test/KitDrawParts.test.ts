@@ -51,3 +51,17 @@ describe("kit/Draw partsOf", () => {
     expect(Fs.existsSync(Path.join(types, "flowchart/visual.ts"))).toBe(false)
   })
 })
+
+describe("kit/Draw board", () => {
+  it("draws its layers in order, under then marks then over, and is its own for each draw", () => {
+    const board = D.board()
+    const mark = (id: string) => D.rect(id, "node", undefined, [0, 0, 1, 1], {})
+    board.over.push(mark("label"))
+    board.marks.push(mark("box"))
+    board.under.push(mark("line"))
+    D.sayOn(board, "omitted", "edges/a->b", "no route")
+    expect(Array.map(D.layered(board), (m) => m.id)).toEqual(["line", "box", "label"])
+    expect(Array.map(board.problems, (p) => [p.code, p.at])).toEqual([["omitted", "/edges/a->b"]])
+    expect(D.layered(D.board())).toEqual([])
+  })
+})

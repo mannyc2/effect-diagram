@@ -74,11 +74,12 @@ const cardMarks = (
 export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
   const margin = D.marginOf(m, room, true)
-  const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
+  const grid = m.space.grid
+  const board = D.board()
   const [px, py, gap] = [3 * grid, 2 * grid, { x: 3 * grid, y: 3 * grid }]
   const fonts = { head: D.fontOf(m, "body", { weight: 600 }), card: D.fontOf(m, "body"), meta: D.fontOf(m, "caption") }
   const [em, cols, cards, measure] = [fonts.head.size, model.columns, model.cards, K.measurer(context.measure)]
-  const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
+  const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const keys = Part.keysOf(cards, { key: "cards", id: "id" })
   const W = stacked && room !== undefined
     ? Number.clamp(room - 2 * (margin + grid + px), {
@@ -125,14 +126,14 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   for (const [j, c] of cols.entries()) {
     const [x, y, , h] = at(lineOf(c.id))
     const lane = [x - grid, y - grid, colW + 2 * grid, (stacked ? h : bottom - y) + 2 * grid] as const
-    behind.push(D.rect(`${lineOf(c.id)}/lane`, "lane", lineOf(c.id), lane, { fill: "subtle" }, m.radius.group))
+    board.under.push(D.rect(`${lineOf(c.id)}/lane`, "lane", lineOf(c.id), lane, { fill: "subtle" }, m.radius.group))
     const head = heads[j]
-    if (head !== undefined) marks.push(K.text(lineOf(c.id), lineOf(c.id), "label", head, [x + px, y + py]))
+    if (head !== undefined) board.marks.push(K.text(lineOf(c.id), lineOf(c.id), "label", head, [x + px, y + py]))
     let cy = stacked ? y + hh : at(`${lineOf(c.id)}/cards`)[1] + 2 * grid
     for (const i of placesIn(cards, c.id)) {
       const [d, s] = [cards[i], shown[i]]
       if (d === undefined || s === undefined) continue
-      marks.push(...cardMarks(m, [`cards/${keys[i]}`, d, s], [x, cy, colW], [grid, px, py]))
+      board.marks.push(...cardMarks(m, [`cards/${keys[i]}`, d, s], [x, cy, colW], [grid, px, py]))
       cy += s.height + 2 * grid
     }
   }
@@ -140,7 +141,7 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
   const [desc, all] = [model.description ?? describe(model), [...solve.problems, ...problems]]
   const size = [width, bottom + 2 * grid + margin] as const
   return Kernel.done(
-    K.finish("kanban", context, size, [...behind, ...marks], model, desc, all, K.boxesOf(solve.solved, margin, top))
+    K.finish("kanban", context, size, D.layered(board), model, desc, all, K.boxesOf(solve.solved, margin, top))
   )
 }
 

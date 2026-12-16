@@ -7,6 +7,8 @@
  *   fade as one (`group`).
  * - Type and room: `fontOf` (a step of the look's type scale, as a style sets it), `wrapWhole`, `textBox`, `marginOf`,
  *   `strokeWidth`, `clamp`.
+ * - One draw's marks as it paints them: a `board` (its layers `under`, `marks` and `over`, drawn in that order by
+ *   `layered`; the boxes labels keep clear of; what painting found, `sayOn`).
  * - The scene: `heading` (the title) and `frameScene` (marks framed inside the margin, the title above), and `tinter`
  *   (an author's CSS colours as the look's tints).
  * - Placing by hand: overlap tests (`meets`, `hits`, `overlapArea`, `crosses`), the cheapest of candidate spots for a

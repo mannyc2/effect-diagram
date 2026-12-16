@@ -86,12 +86,13 @@ const tracksOf = (
 export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
   const margin = D.marginOf(m, room, true)
-  const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
+  const grid = m.space.grid
+  const board = D.board()
   const [px, py, gap] = [3 * grid, 2 * grid, { x: (stacked ? 8 : 3) * grid, y: (stacked ? 3 : 8) * grid }]
   const fonts = { period: D.fontOf(m, "body", { weight: 600 }), event: D.fontOf(m, "caption") }
   const [em, ps, sections] = [fonts.period.size, model.periods, model.sections ?? []]
   const measure = K.measurer(context.measure)
-  const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
+  const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const keys = Part.keysOf(ps, { key: "periods", id: "id" })
   const lineOf = (i: number) => `periods/${keys[i]}`
   // Words at their own width first; every box takes the widest, from 10 em to the look's wrap (half the room, down).
@@ -130,11 +131,11 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
       { onNone: () => "border", onSome: (k) => `categorical.${k % 8}` }
     )
   const chip = (id: string, part: string, [x, y, w, h]: D.Box, paint: Scene.Paint, t?: K.Measured, fill = "text") => {
-    marks.push(
+    board.marks.push(
       D.rect(`${id}/box`, String.startsWith(part, "s") ? "group" : "node", part, [x, y, w, h], paint, m.radius.node)
     )
     if (t !== undefined) {
-      marks.push(K.text(id, part, "label", t, [x + w / 2, y + (h - t.box.height) / 2], fill, "middle"))
+      board.marks.push(K.text(id, part, "label", t, [x + w / 2, y + (h - t.box.height) / 2], fill, "middle"))
     }
   }
   // The arrow of time: under the periods, or between them and their events.
@@ -143,8 +144,8 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const [w, h] = [solved.width + tail, solved.height + tail]
   const [run, head] = K.arrow(m, stacked ? [ax, top, ax, top + h] : [margin, ay, margin + w, ay], 0)
   if (ps.length > 0) {
-    behind.push(D.path("axis", "edge", undefined, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
-    behind.push(D.path("axis/head", "edge", undefined, D.poly(head), { fill: "edge" }, true))
+    board.under.push(D.path("axis", "edge", undefined, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
+    board.under.push(D.path("axis/head", "edge", undefined, D.poly(head), { fill: "edge" }, true))
   }
   for (const r of runs) {
     const xs = Array.map(r.at, (i) => X(lineOf(i)))
@@ -162,7 +163,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     chip(part, part, [x, y, colW, ph], { fill: "surface", stroke: ink(i), strokeWidth: m.stroke.emphasis }, own)
     const cy = y + Math.min(ph, evs[0] === undefined ? 0 : boxH(evs[0])) / 2
     const pts = stacked ? [x + colW, cy, ex, cy] : [x + colW / 2, y + ph, x + colW / 2, ey + eh]
-    if (evs.length > 0) behind.push(D.path(`${part}/spine`, "edge", part, D.poly(pts), thin))
+    if (evs.length > 0) board.under.push(D.path(`${part}/spine`, "edge", part, D.poly(pts), thin))
     let ty = ey
     for (const [j, t] of evs.entries()) {
       chip(`${part}/events/${j}`, part, [ex, ty, colW, boxH(t)], event, t, "text2")
@@ -175,7 +176,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   ] as const
   const desc = model.description ?? describe(model)
   return Kernel.done(
-    K.finish("timeline", context, size, [...behind, ...marks], model, desc, problems, K.boxesOf(solved, margin, top))
+    K.finish("timeline", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
   )
 }
 

@@ -28,7 +28,6 @@ import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Track from "@effect-diagram/layout/Track"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -83,11 +82,12 @@ const tracksOf = (
 export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
   const margin = D.marginOf(m, room, true)
-  const [grid, marks, behind]: [number, Array<Scene.Mark>, Array<Scene.Mark>] = [m.space.grid, [], []]
+  const grid = m.space.grid
+  const board = D.board()
   const [px, py, step, gap] = [3 * grid, 2 * grid, 5 * grid, { x: (stacked ? 6 : 3) * grid, y: 4 * grid }]
   const fonts = { name: D.fontOf(m, "body", { weight: 600 }), small: D.fontOf(m, "caption") }
   const [em, ts, sections, measure] = [fonts.name.size, model.tasks, model.sections ?? [], K.measurer(context.measure)]
-  const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
+  const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const keys = Part.keysOf(ts, { key: "tasks", id: "id" })
   const lineOf = (i: number) => `tasks/${keys[i]}`
   const chips = Array.map(ts, (t) => measure(String(t.score), fonts.small))
@@ -140,18 +140,20 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
       : [Number.ReducerMin.combineAll(xs) - colW / 2, Number.ReducerMax.combineAll(xs) + colW / 2]
     const [, y] = at(r.line)
     const paint = { fill: "subtle", stroke: ink(-1, r.section), strokeWidth: m.stroke.emphasis }
-    marks.push(D.rect(`${r.line}/box`, "group", `sections/${r.section}`, [u, y, v - u, sh], paint, m.radius.node))
-    marks.push(K.text(r.line, `sections/${r.section}`, "label", r.name, [(u + v) / 2, y + py], "text", "middle"))
+    board.marks.push(D.rect(`${r.line}/box`, "group", `sections/${r.section}`, [u, y, v - u, sh], paint, m.radius.node))
+    board.marks.push(K.text(r.line, `sections/${r.section}`, "label", r.name, [(u + v) / 2, y + py], "text", "middle"))
   }
   const path: Array<number> = []
   // Each task's card, its name and actors, and its score's chip, high for a good score (stacked: right).
   Array.forEach(words, ([name, who], i) => {
     const [part, [x, y], [bx, by], c = chips[0]] = [lineOf(i), at(lineOf(i)), at(`${lineOf(i)}/score`), chips[i]]
     const paint = { fill: "surface", stroke: ink(i), strokeWidth: m.stroke.emphasis }
-    marks.push(D.rect(`${part}/box`, "node", part, [x, y, colW, ch], paint, m.radius.node))
-    if (name !== undefined) marks.push(K.text(part, part, "label", name, [x + colW / 2, y + py], "text", "middle"))
+    board.marks.push(D.rect(`${part}/box`, "node", part, [x, y, colW, ch], paint, m.radius.node))
+    if (name !== undefined) {
+      board.marks.push(K.text(part, part, "label", name, [x + colW / 2, y + py], "text", "middle"))
+    }
     if (who !== undefined && texts[i]?.[1]) {
-      marks.push(
+      board.marks.push(
         K.text(`${part}/actors`, part, "label", who, [x + colW / 2, y + ch - py - who.box.height], "text2", "middle")
       )
     }
@@ -165,18 +167,20 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
       stroke: s >= 4 ? "accentLine" : s <= 2 ? "danger" : "border",
       strokeWidth: m.stroke.emphasis
     }
-    marks.push(D.rect(`${part}/score/box`, "decoration", part, [cx - cw / 2, cy - chh / 2, cw, chh], ring, chh / 2))
+    board.marks.push(
+      D.rect(`${part}/score/box`, "decoration", part, [cx - cw / 2, cy - chh / 2, cw, chh], ring, chh / 2)
+    )
     if (c !== undefined) {
-      marks.push(K.text(`${part}/score`, part, "label", c, [cx, cy - c.box.height / 2], "text", "middle"))
+      board.marks.push(K.text(`${part}/score`, part, "label", c, [cx, cy - c.box.height / 2], "text", "middle"))
     }
   })
   if (ts.length > 1) {
-    behind.push(D.path("line", "edge", undefined, D.poly(path), { stroke: "edge", strokeWidth: m.stroke.edge }))
+    board.under.push(D.path("line", "edge", undefined, D.poly(path), { stroke: "edge", strokeWidth: m.stroke.edge }))
   }
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
   return Kernel.done(
-    K.finish("journey", context, size, [...behind, ...marks], model, desc, problems, K.boxesOf(solved, margin, top))
+    K.finish("journey", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
   )
 }
 

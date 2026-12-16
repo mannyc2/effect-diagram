@@ -212,14 +212,12 @@ dist/types/sequence/kinds.d.ts
 dist/types/sequence/kinds.js
 dist/types/sequence/layout.d.ts
 dist/types/sequence/layout.js
-dist/types/sequence/list.d.ts
-dist/types/sequence/list.js
 dist/types/sequence/mermaid.d.ts
 dist/types/sequence/mermaid.js
 dist/types/sequence/model.d.ts
 dist/types/sequence/model.js
-dist/types/sequence/pen.d.ts
-dist/types/sequence/pen.js
+dist/types/sequence/paint.d.ts
+dist/types/sequence/paint.js
 dist/types/sequence/plan.d.ts
 dist/types/sequence/plan.js
 dist/types/sequence/rows.d.ts

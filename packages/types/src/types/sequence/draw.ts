@@ -36,9 +36,8 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { layout } from "./layout.ts"
-import { list } from "./list.ts"
 import type { Sequence } from "./model.ts"
-import { badge, end, fillOf, head, headOf, lineOf, type Pen, pen, tagged, tagLabelAt } from "./pen.ts"
+import { badge, end, fillOf, head, headOf, lineOf, list, type Pen, pen, tagged, tagLabelAt } from "./paint.ts"
 import * as L from "./plan.ts"
 
 /** Boxes and blocks, behind everything. */

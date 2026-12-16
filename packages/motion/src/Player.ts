@@ -18,6 +18,7 @@ import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Deferred from "effect/Deferred"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Inspectable from "effect/Inspectable"
@@ -81,7 +82,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
     clip: Clips.Clip | Motion.Timeline,
     options?: { readonly initialVelocity?: ReadonlyMap<string, ReadonlyArray<number>> | undefined }
   ) => Effect.Effect<void>
-  /** Completes once the player is at its end. */
+  /** Completes once the player is at its end, or once its scope closes (it will never get there then). */
   readonly awaitSettled: Effect.Effect<void>
 }
 
@@ -204,7 +205,13 @@ export const make: (
     const events = yield* PubSub.unbounded<PlayerEvent>()
     const state = yield* SubscriptionRef.make(stateOf(first))
     const model = yield* SynchronizedRef.make(first)
-    yield* Effect.addFinalizer(() => Effect.andThen(PubSub.shutdown(frames), PubSub.shutdown(events)))
+    const closed = yield* Deferred.make<void>()
+    yield* Effect.addFinalizer(() =>
+      Effect.andThen(
+        Deferred.succeed(closed, undefined),
+        Effect.andThen(PubSub.shutdown(frames), PubSub.shutdown(events))
+      )
+    )
     const reducedNow = Option.match(preferences, {
       onNone: () => Effect.succeed(false),
       onSome: (p) => SubscriptionRef.get(p.reducedMotion)
@@ -282,14 +289,18 @@ export const make: (
           updateNow((m, at) => {
             const now = draw(m, reduced)
             const h = 4
-            const velocity = o?.initialVelocity ??
-              (m.status === "playing" && m.timeMs >= h && !reduced
-                ? Array.reduce(
-                  [...Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, false), now, h)],
-                  new Map<string, Carry.Channels>(),
-                  (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * m.rate))
-                )
-                : new Map<string, Carry.Channels>())
+            // Measured as drawn (through the groups a step made), laid back on each mark in its own space.
+            const velocity = Carry.ownVelocities(
+              now,
+              o?.initialVelocity ??
+                (m.status === "playing" && m.timeMs >= h && !reduced
+                  ? Array.reduce(
+                    [...Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, false), now, h)],
+                    new Map<string, Carry.Channels>(),
+                    (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * m.rate))
+                  )
+                  : new Map<string, Carry.Channels>())
+            )
             const clip = Clips.clipOf(more)
             const spec: Clips.Spec = {
               entries: [
@@ -310,8 +321,9 @@ export const make: (
             })
             return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
           })),
-      awaitSettled: Effect.asVoid(
-        Stream.runHead(Stream.filter(SubscriptionRef.changes(state), (s) => s.status === "settled"))
+      awaitSettled: Effect.raceFirst(
+        Effect.asVoid(Stream.runHead(Stream.filter(SubscriptionRef.changes(state), (s) => s.status === "settled"))),
+        Deferred.await(closed)
       )
     }
     const player: Player = Object.assign(Object.create(PlayerProto), fields)

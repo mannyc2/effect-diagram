@@ -60,8 +60,11 @@ type Body =
     readonly target: Target | undefined
     readonly build: Build
     readonly writes: Writes | undefined
-    /** Whether its frames draw marks only known as they are drawn; and a scene its manifest should read. */
-    readonly dynamic: boolean
+    /**
+     * Whether its frames draw marks only known as they are drawn (asked once a manifest is, when a function); and a
+     * scene its manifest should read.
+     */
+    readonly dynamic: boolean | (() => boolean)
     readonly scene: (() => Scene.Scene) | undefined
   }
   | { readonly _tag: "All" | "Seq"; readonly clips: ReadonlyArray<Impl> }
@@ -116,7 +119,7 @@ export const step = (
   target: Target | undefined,
   build: Build,
   writes?: Writes,
-  hints?: { readonly dynamic?: boolean; readonly scene?: () => Scene.Scene }
+  hints?: { readonly dynamic?: boolean | (() => boolean); readonly scene?: () => Scene.Scene }
 ): Impl =>
   make(id, durationMs, {
     _tag: "Step",

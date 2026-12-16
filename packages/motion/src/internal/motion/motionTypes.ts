@@ -179,10 +179,14 @@ export type Step =
       readonly to?: number | undefined
       readonly duration: number
     }
-    /** Marks the caller draws over the scene; `reduced` is their form for less motion (R-CHAR-36). */
+    /**
+     * Marks the caller draws over the scene; `reduced` is their form for less motion (R-CHAR-36). `scene`, when the
+     * marks are a scene's, is read instead of `at`: its groups, palette and defs are drawn with its marks.
+     */
     | {
       readonly _tag: "Overlay"
       readonly at: (t: number) => ReadonlyArray<Scene.Mark>
+      readonly scene?: ((t: number) => Scene.Scene) | undefined
       readonly reduced?: ((t: number) => ReadonlyArray<Scene.Mark>) | undefined
       readonly duration: number
     }

@@ -89,7 +89,7 @@ const aimOf = (box: Box, rotate: number, iw: number, ih: number, b: View) => {
 
 /**
  * The scene through a camera `p` of the way from view `a` to view `b` that frames into `into` (the whole scene when
- * none): as big as fits, held from `b`'s `minZoom` to `maxZoom`, centred and turned about its middle; the scene itself
+ * none): as big as fits, held to `a`'s zoom limits where it starts and `b`'s where it ends, centred and turned about its middle; the scene itself
  * when that moves nothing. The box and the turn are lerped unless a `flight` is given: then the camera flies from one
  * aim to the other along `Camera.interpolate`'s path (van Wijk and Nuij's, zooming out to pan, or the zoom's log
  * moving evenly), planned for the frame's width. Every frame of a move: no view is made.
@@ -104,21 +104,21 @@ export const shoot = (
 ): Scene.Scene => {
   const iw = into === undefined ? scene.width : into.width
   const ih = into === undefined ? scene.height : into.height
-  const lerped = () =>
-    aimOf(
-      {
-        x: mixed(a.box.x, b.box.x, p),
-        y: mixed(a.box.y, b.box.y, p),
-        width: mixed(a.box.width, b.box.width, p),
-        height: mixed(a.box.height, b.box.height, p)
-      },
-      mixed(a.rotate, b.rotate, p),
-      iw,
-      ih,
-      b
-    )
+  // The mixed box's zoom held by `a`'s limits at the start and `b`'s at the end, mixed between: a zoom `b` pins
+  // is where the move ends, not where it starts.
+  const lerped = () => {
+    const box = {
+      x: mixed(a.box.x, b.box.x, p),
+      y: mixed(a.box.y, b.box.y, p),
+      width: mixed(a.box.width, b.box.width, p),
+      height: mixed(a.box.height, b.box.height, p)
+    }
+    const rotate = mixed(a.rotate, b.rotate, p)
+    const end = aimOf(box, rotate, iw, ih, b)
+    return { ...end, zoom: mixed(aimOf(box, rotate, iw, ih, a).zoom, end.zoom, p) }
+  }
   const flown = (f: Flight) => {
-    const [from, to] = [aimOf(a.box, a.rotate, iw, ih, b), aimOf(b.box, b.rotate, iw, ih, b)]
+    const [from, to] = [aimOf(a.box, a.rotate, iw, ih, a), aimOf(b.box, b.rotate, iw, ih, b)]
     return from.zoom > 0 && to.zoom > 0
       ? Camera.interpolate(Camera.make(from), Camera.make(to), p, { mode: f.mode, rho: f.rho, span: iw })
       : lerped()

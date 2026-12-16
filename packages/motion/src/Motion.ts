@@ -138,7 +138,8 @@ export const sequence = (...steps: ReadonlyArray<Step>): Step => ({ _tag: "Seque
 /**
  * A timeline's problems with the times they show (`Finding`): text a camera shrinks under `minText` (11 px unless
  * given) or pushes outside the safe area (the timeline's frame's safe box unless given), from frames taken at `fps`
- * (10 unless given) and at every step's start and end; and presets, targets and cue words that name nothing. Plain.
+ * (10 unless given) and at every step's start and end; and presets, targets and cue words that name nothing. Text
+ * wholly outside the frame (a camera crops it away) is not checked, as a film's is not. Plain.
  *
  * A film's (an Effect, as its frames are): the same checks on its frames, taken at `fps` and on every line's moments,
  * contacts and the ends of its moves, of the text a viewer sees (some of it in the frame), the safe area the whole
@@ -451,9 +452,10 @@ export const overlay: (
 export const fromSignal: (signal: Signals.Signal<Scene.Scene>) => Clips.Clip = Clips.fromSignal
 
 /**
- * A visual drawn from a signal's value. Paint-only (`props: "paint-only"`, or `auto` finding the value changes only
- * colour and opacity) lays the visual out once per timeline and repaints it each frame, its timeline's manifest still
- * static; otherwise it is laid out each frame.
+ * A visual drawn from a signal's value, its groups, palette and defs with its marks. Paint-only (`props: "paint-only"`,
+ * or `auto` finding no frame at 60 a second changes more than colour and opacity) lays the visual out once per timeline
+ * and repaints it each frame, its timeline's manifest still static; otherwise it is laid out each frame. A frame that
+ * changes more than paint is laid out whatever the props say. A visual that does not lay out throws its `LayoutError`.
  */
 export const visualSignal: <A>(
   signal: Signals.Signal<A>,

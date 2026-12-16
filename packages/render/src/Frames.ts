@@ -348,8 +348,11 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
   }
   const rate = rateOf(options?.fps)
   const at = times(timeline, options?.fps)
+  // The last frame's tick can fall past the end: it shows the end itself (its overlays still on), as `times` says.
   const evaluate = (i: number): Scene.Scene =>
-    timeline.atFrame === undefined ? timeline.sample(at[i] ?? 0) : timeline.atFrame(i, rate)
+    timeline.atFrame === undefined || (at[i] ?? 0) < Units.frameTime(i, rate)
+      ? timeline.sample(at[i] ?? 0)
+      : timeline.atFrame(i, rate)
   // The scenes a seekable with no manifest was read through for, kept for the drawing (up to KEEP of them).
   const kept = new Map<number, Scene.Scene>()
   const given = timeline.manifest?.()

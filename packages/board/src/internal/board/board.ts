@@ -242,7 +242,8 @@ const liveFor = <M, E, R>(
 
 /**
  * The host's store keeps every commit, in commit order: a fiber of the board's appends each entry its commits offer
- * (one taken is appended whole), and the board's close appends what is left.
+ * (one begun is appended whole), and the board's close appends what is left. An entry leaves the outbox once the store
+ * has it, so an empty outbox says the store holds every commit made (an event log's sync waits for it as it ends).
  */
 const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
   Effect.gen(function*() {
@@ -254,7 +255,9 @@ const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
       Effect.flatMap(TxQueue.clear(outbox), (rest) => Effect.forEach(rest, append, { concurrency: 1, discard: true }))
     )
     yield* fork(
-      Effect.forever(Effect.uninterruptibleMask((restore) => Effect.flatMap(restore(TxQueue.take(outbox)), append)))
+      Effect.forever(Effect.uninterruptibleMask((restore) =>
+        Effect.andThen(Effect.flatMap(restore(TxQueue.peek(outbox)), append), TxQueue.take(outbox))
+      ))
     )
   })
 

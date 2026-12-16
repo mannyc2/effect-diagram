@@ -14,6 +14,9 @@
  * heard: the board is told (`Refused`), and the next pull takes the edit back, as no replica has it. The log runs an
  * event's handler before its journal commits, so a write that fails at the commit was heard first: the refusal takes
  * the event out of what the sync knows, on every board of the log, as the log does not hold it.
+ *
+ * A sync that ends lets its replica go only once the board's store has every commit the board made (`written`): an
+ * edit made just before the scope closes is in the log, not held for a sync that may never come.
  */
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Look from "@effect-diagram/scene/Look"
@@ -167,10 +170,19 @@ const settle = (s: Syncing): Effect.Effect<void> =>
   Effect.flatMap(Effect.andThen(reread(s), step(s)), (stepped) => (stepped === "Again" ? settle(s) : Effect.void))
 
 /**
+ * Waits till the board's store has every commit the board made: its outbox empty, as the board's own fiber takes an
+ * entry out once it is appended (`board.ts`'s `keep`), here written to the log or refused by it. No clock bounds
+ * the wait: it lasts as long as the log's writes do, as the board's own close does.
+ */
+const written = (outbox: TxQueue.TxQueue<Entry>): Effect.Effect<void> =>
+  Effect.tx(Effect.flatMap(TxQueue.isEmpty(outbox), (empty) => (empty ? Effect.void : Effect.txRetry)))
+
+/**
  * A board kept in step with its document in the event log, as long as the scope: bound, its held entries written,
  * caught up once before it returns, then stepped each time the log takes one of the document's events. A defect for
  * a board made with no store, a second sync of one board at once, a replica id another board's sync took, and a board
- * that starts from another model or look than the document's other boards (`Hubs.bind`).
+ * that starts from another model or look than the document's other boards (`Hubs.bind`). As the scope closes, the
+ * board's commits not yet at its store are written first (`written`), then the replica is let go.
  */
 export const make = (seams: Seams) =>
 <M>(
@@ -179,7 +191,8 @@ export const make = (seams: Seams) =>
 ): Effect.Effect<void, never, Scope.Scope | EventLog.EventLog> =>
   Effect.gen(function*() {
     const live = liveOf(board)
-    if (live.outbox === undefined) {
+    const outbox = live.outbox
+    if (outbox === undefined) {
       return yield* Effect.die("BoardEventLog.sync's board keeps no store: make it under BoardEventLog.layer")
     }
     const log = yield* EventLog.EventLog
@@ -187,7 +200,10 @@ export const make = (seams: Seams) =>
     const own = live.doc.value.hlc.replicaId
     const document = options.documentId
     const heard = yield* TxPubSub.subscribe(hub.heard)
-    const held = yield* Effect.acquireRelease(Hubs.bind(hub, own, document, live), () => Hubs.unbind(hub, own))
+    const held = yield* Effect.acquireRelease(
+      Hubs.bind(hub, own, document, live),
+      () => Effect.andThen(written(outbox), Hubs.unbind(hub, own))
+    )
     const s: Syncing = { live, hub, log, own, document, known: new Map(), read: new Set(), refused: 0, seams }
     yield* Effect.forEach(held, (entry) => Hubs.write(hub, log, document, entry), { concurrency: 1, discard: true })
     yield* Effect.flatMap(TxQueue.clear(heard), (events) => learn(s, events))

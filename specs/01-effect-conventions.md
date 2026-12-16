@@ -235,11 +235,11 @@ Phase 0 landed as four merges (`p5-jit` aside): `v2/p0-workspace`, `v2/p0-channe
   Spec 07 names neither knob.
 - `Units.millisUnsafe` checks a number for its kind (§2.2). A transition or a clip given a negative or `NaN` number of
   ms now throws `InvalidDuration` where it fell back or clamped.
-- `Effect.runSync` in `packages/*/src`: two uses stay, and [`architecture/runs.test.ts`](../packages/effect-diagram/test/architecture/runs.test.ts) fails on a third.
+- `Effect.runSync` in `packages/*/src`: one use stays, and [`architecture/runs.test.ts`](../packages/effect-diagram/test/architecture/runs.test.ts) fails on a second.
   - `doc/src/Data.ts`: `Data.csv` is a plain function that many types and docs call, and `effect/encoding/Csv` (§2.5.5)
     reads only through a `Channel`. The run is pure and cannot suspend.
-  - `board/src/ui/figure.ts`: `Figure(h, forms, options?)` takes forms its host drew and runs no Effect. The older
-    `Figure(h, diagram, model)` still draws on the read, deprecated, until `apps/docs` moves off it.
+  - `board/src/ui/figure.ts` has none: `Figure(h, forms, options?)` takes forms its host drew and runs no Effect. The
+    older `Figure(h, diagram, model)`, which drew on the read, is gone (M7: `apps/docs` draws its own forms).
 - The board's two lint-disable comments are gone: `ui/memo.ts` keeps no module-level count (an identity trie instead),
   and `ui/board/copy.ts` settles its image through `Promise.withResolvers` (ES2024: Chrome 119, Firefox 121,
   Safari 17.4; an older browser is told in words that it cannot copy a picture).

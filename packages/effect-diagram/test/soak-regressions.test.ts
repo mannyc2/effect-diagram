@@ -27,6 +27,7 @@ import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import { Swimlane } from "effect-diagram/types/swimlane"
+import { Venn } from "effect-diagram/types/venn"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -212,6 +213,18 @@ describe("the soak's first failures, each at its cause", () => {
         expect(bx).toBeCloseTo(0, 6)
         expect(by).toBeCloseTo(31.305, 3)
         expect(yield* Testing.layoutHonest(Pie, { models: [model] })).toEqual({ law: "layoutHonest", ok: true })
+      }).pipe(Effect.provide(Testing.fixedText())))
+  })
+
+  describe("reducedCuts: a part whose own id ends as a copy's does (seed 624937)", () => {
+    it.effect("venn: a set named `~0` is drawn as sets/~0, a mark of both scenes and no copy of `sets/`", () =>
+      Effect.gen(function*() {
+        // A transition names a mark's n-th copy `id~n`. A set whose id is "~0" draws the mark sets/~0 itself, so the
+        // law reads an id by what the scenes draw before it reads its ending.
+        const model = { sets: [{ id: "~0" }] }
+        const { scene } = yield* Diagram.drawTotal(Venn, model)
+        expect(Array.map(scene.marks, (m) => m.id)).toEqual(["sets/~0", "sets/~0.outline", "sets/~0.label"])
+        expect(yield* Testing.reducedCuts(Venn, { models: [model] })).toEqual({ law: "reducedCuts", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 

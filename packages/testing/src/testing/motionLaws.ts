@@ -150,7 +150,8 @@ const slid = (
   const stood = Array.flatten(Array.fromIterable(from.values()))
   return Array.findFirst(
     Array.map(frame.marks, (m) => {
-      const own = String.replace(m.id, /~(from|\d+)$/, "")
+      // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
+      const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
       const [was, now] = [from.get(own) ?? [], to.get(own) ?? []]
       const box = drawnBox(frame, m)
       const at = (places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))

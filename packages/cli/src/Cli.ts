@@ -100,7 +100,6 @@ export {
    * The encoder exited with a code other than 0.
    * @stability unstable
    */
-  EncoderFailed,
   /**
    * A config slot built, but holds nothing of what it promises.
    * @stability unstable

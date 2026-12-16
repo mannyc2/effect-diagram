@@ -13,7 +13,7 @@
  * `manifest`: each shown scene and each camera's framing where it starts and rests), so
  * `Frames.stream` reads each frame's scene once, and `Video.encode` writes the frames. Without `--out` the encoder is
  * the bench's own, ten lines that count the bytes and give each frame back (a host's encoder swapped in, PAT-20);
- * with it, the command host's ffmpeg (`layerFfmpeg`) writes a ProRes 4444 `.mov` (alpha kept) to look at.
+ * with it, ffmpeg (`Video.layerFfmpeg`) writes a ProRes 4444 `.mov` (alpha kept) to look at.
  *
  * It says, for each rasterizer: frames and repeats, seconds and ms a frame, how many scenes it read for how many
  * frames, and the bytes of new frame buffer a frame took once past the first 16 frames (`Frames.metrics`).
@@ -30,7 +30,6 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { layerFfmpeg } from "../apps/cli/src/video.ts"
 import * as Assets from "../packages/effect-diagram/src/Assets.ts"
 import * as Frames from "../packages/effect-diagram/src/Frames.ts"
 import * as Look from "../packages/effect-diagram/src/Look.ts"
@@ -243,7 +242,7 @@ const run = (
     let [count, repeats, atWarm] = [0, 0, 0]
     const encoder = OUT === undefined
       ? counting(seen)
-      : layerFfmpeg.pipe(Layer.provide(BunServices.layer))
+      : Video.layerFfmpeg.pipe(Layer.provide(BunServices.layer))
     // pattern-exception: PAT-04 — the reel's frames, drawn, encoded and counted between the clock reads (bench: reel.ts seconds and ms/frame)
     const t0 = performance.now()
     const report = yield* Frames.stream(reel, {

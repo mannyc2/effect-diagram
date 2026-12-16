@@ -215,16 +215,6 @@ export class NoEncoder
   )
 {}
 
-/** The encoder exited with a code other than 0, and said why on its stderr. */
-export class EncoderFailed extends /*#__PURE__*/ Schema.TaggedClass<
-  EncoderFailed,
-  { readonly "~effect-diagram/cli/EncoderFailed": unique symbol }
->()("EncoderFailed", {
-  program: Schema.String,
-  code: Schema.Int,
-  stderr: Schema.String
-}) {}
-
 /** The host's `Video.Encoder` could not write the video, and said why. */
 export class VideoFailed extends /*#__PURE__*/ Schema.TaggedClass<
   VideoFailed,
@@ -279,15 +269,11 @@ export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<
 >()("NoRasterizer", {}) {}
 
 const renderSaid = (
-  r: NoEncoder | EncoderFailed | VideoFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer
+  r: NoEncoder | VideoFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer
 ): string => {
   switch (r._tag) {
     case "NoEncoder":
       return `${r.program} is not on PATH: install ${r.program}, or write PNG frames with --to png`
-    case "EncoderFailed": {
-      const stderr = String.trim(r.stderr)
-      return `${r.program} exited with code ${r.code}${stderr === "" ? "" : `: ${stderr}`}`
-    }
     case "VideoFailed":
       return `the video was not written: ${r.reason}`
     case "NoFrames":
@@ -314,7 +300,6 @@ export class RenderError extends /*#__PURE__*/ Schema.TaggedError<
 >()("RenderError", {
   reason: /*#__PURE__*/ Schema.Union([
     NoEncoder,
-    EncoderFailed,
     VideoFailed,
     NoFrames,
     NotAnimation,

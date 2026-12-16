@@ -57,7 +57,11 @@ export interface Metrics {
       readonly narrow: number
     }
   }
-  /** How close things sit: `compact`, `regular` or `airy`. */
+  /**
+   * How close things sit: `compact`, `regular` or `airy`. Accepted, kept and merged, and not yet read in 2.0: no
+   * drawing spaces by it, so every value draws the same. What sets the room today is `space`, and a layout's own
+   * settings.
+   */
   readonly density: "compact" | "regular" | "airy"
   /** Four weights: grid 1, border 1, edge 1.5, emphasis 2 (px). */
   readonly stroke: {
@@ -368,7 +372,7 @@ export interface Brand {
   readonly background?: string | undefined
   /** The face, when not the default's. */
   readonly font?: Text.Font | undefined
-  /** How close things sit. */
+  /** How close things sit: the look's `metrics.density`, kept and not yet read in 2.0 (every value draws the same). */
   readonly density?: Metrics["density"] | undefined
   /** Rules the look starts with. */
   readonly rules?: ReadonlyArray<Rule> | undefined

@@ -158,6 +158,7 @@ export const settle = (scope: Laid, relations: ReadonlyArray<Relation>, env: Env
       )
     }
   }
+  // Drawn first, behind what they frame; numbered after it (`ids.ts`), so a surround renumbers nothing in the scope.
   scope.children.unshift(...Array.map(Array.sort(frames, byId), (f) => frame(scope, f, env, relay)))
   normalize(scope)
   link(scope)

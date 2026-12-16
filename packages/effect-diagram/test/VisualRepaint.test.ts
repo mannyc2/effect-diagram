@@ -1,0 +1,198 @@
+/**
+ * `Visual.sameLayout` and `Visual.repaint`: a visual that differs from a prepared one only in its paint's values is
+ * drawn at the prepared layout, each mark under the id Stage 1 gave it, as preparing it afresh draws it; anything
+ * more (a scene brought in, a bulk leaf's data, a relation's options, a callback) is a new layout. And
+ * `Motion.visualSignal`, which repaints through them, keeps every frame as the visual draws it.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Motion from "effect-diagram/Motion"
+import * as Scene from "effect-diagram/Scene"
+import * as Signal from "effect-diagram/Signal"
+import * as Text from "effect-diagram/Text"
+import * as Visual from "effect-diagram/Visual"
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+
+const prepared = (v: Visual.Visual<"sync">) =>
+  Result.getOrThrow(Visual.prepareSync(v, { measure: Text.measureBuiltin }))
+const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
+const fills = (scene: Scene.Scene) => Array.map(scene.marks, (m) => [m.id, m.paint?.fill])
+const markOf = (scene: Scene.Scene, id: string) => Array.findFirst(scene.marks, (m) => m.id === id)
+/** A clip's last frame, drawn over an empty scene. */
+const last = (clip: Motion.Clip) => {
+  const timeline = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(Scene.empty(400, 200)), clip])))
+  return timeline.sample(timeline.durationMs)
+}
+const ms = Signal.computed(1000, (t) => t)
+
+describe("Visual.repaint", () => {
+  const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+  /** Backdrops, text, an opacity, a connector with a head and a surround: one each of what a repaint redraws. */
+  const card = (fill: string, ink: string, opacity: number) =>
+    Visual.row([
+      Visual.withBackdrop(Visual.text("A", { fill: ink }), Visual.rect({ fill })).pipe(Visual.bind(a)),
+      Visual.withOpacity(Visual.column([box(fill), box(fill)], { gap: 4 }), opacity).pipe(Visual.bind(b)),
+      Visual.icon("star", { color: ink }),
+      Visual.line({ x: 0, y: 0 }, { x: 20, y: 10 }, { stroke: ink, head: "arrow" })
+    ], { gap: 30 }).pipe(
+      Visual.withOverlay([Visual.connect(a.right, b.left, { arrow: "end", stroke: ink, label: "go" })]),
+      Visual.withRelations([Visual.surround([a, b], { label: "both" })])
+    )
+
+  it("draws a paint-only change at the prepared layout as preparing it afresh draws it", () => {
+    const next = card("#3050d0", "#d03030", 0.25)
+    const out = Visual.repaint(prepared(card("#ffffff", "#000000", 1)), next)
+    expect(Option.getOrThrow(out)).toEqual(prepared(next).scene)
+  })
+
+  it("gives None for a change that lays out anew, or a preparation not made by prepare", () => {
+    const base = prepared(card("#ffffff", "#000000", 1))
+    expect(Option.isNone(Visual.repaint(base, Visual.pad(card("#ffffff", "#000000", 1), 2)))).toBe(true)
+    const plain: Visual.PreparedVisual = {
+      [Visual.PreparedTypeId]: Visual.PreparedTypeId,
+      scene: base.scene,
+      size: base.size,
+      boxOf: base.boxOf
+    }
+    expect(Option.isNone(Visual.repaint(plain, card("#3050d0", "#000000", 1)))).toBe(true)
+  })
+
+  it("repaints a backdrop's host and its backdrop by the numbers layout gives them, the backdrop first", () => {
+    const backed = (host: string, back: string) => Visual.withBackdrop(box(host), Visual.rect({ fill: back }))
+    const out = Visual.repaint(prepared(backed("#ff0000", "#ffffff")), backed("#0000ff", "#eeeeee"))
+    expect(fills(Option.getOrThrow(out))).toEqual([["v.0", "#eeeeee"], ["v.1", "#0000ff"]])
+  })
+})
+
+describe("Visual.sameLayout", () => {
+  it("is alike for paint's values, not for paint given or taken away, nor a stroke's width", () => {
+    expect(Visual.sameLayout(box("#ff0000"), box("#0000ff"))).toBe(true)
+    expect(Visual.sameLayout(box("#ff0000").pipe(Visual.withOpacity(1)), box("#ff0000"))).toBe(false)
+    expect(Visual.sameLayout(box("#ff0000"), Visual.rect({ width: 20, height: 10 }))).toBe(false)
+    const stroked = (strokeWidth: number) => Visual.rect({ width: 20, height: 10, stroke: "edge", strokeWidth })
+    expect(Visual.sameLayout(stroked(1), stroked(2))).toBe(false)
+  })
+
+  it("compares a relation by every field: a distribute's spacing, an align's guide, a surround's options", () => {
+    const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+    const pair = (relation: Visual.Relation) =>
+      Visual.canvas([box("#ff0000").pipe(Visual.bind(a)), box("#ff0000").pipe(Visual.bind(b))]).pipe(
+        Visual.withRelations([relation])
+      )
+    const spaced = (spacing: number) => pair(Visual.distribute("horizontal", [a, b], { spacing }))
+    expect(Visual.sameLayout(spaced(10), spaced(10))).toBe(true)
+    expect(Visual.sameLayout(spaced(10), spaced(40))).toBe(false)
+    const aligned = (guide: "min" | "max") => pair(Visual.align("top", [a, b], { guide }))
+    expect(Visual.sameLayout(aligned("min"), aligned("max"))).toBe(false)
+    const framed = (padding: number) => pair(Visual.surround([a, b], { padding }))
+    expect(Visual.sameLayout(framed(4), framed(16))).toBe(false)
+  })
+
+  it("compares a custom layout's solve and a bulk leaf's encoder by reference, whatever (key, version) says", () => {
+    const solve = () => ({ size: { width: 20, height: 10 }, positions: new Map([["x", { x: 0, y: 0 }]]) })
+    const custom = (f: typeof solve) =>
+      Visual.customLayout({
+        key: "k",
+        version: 1,
+        mode: "sync",
+        children: [{ id: "x", visual: box("#f00") }],
+        solve: f
+      })
+    expect(Visual.sameLayout(custom(solve), custom(solve))).toBe(true)
+    expect(Visual.sameLayout(custom(solve), custom(() => solve()))).toBe(false)
+    const encode = (d: number): Scene.Mark => ({
+      _tag: "Rect",
+      id: `m${d}`,
+      role: "node",
+      x: d,
+      y: 0,
+      width: 4,
+      height: 4
+    })
+    const bulk = (f: typeof encode) =>
+      Visual.marks({ key: "k", version: 1, size: { width: 20, height: 4 }, data: [0, 8], encode: f })
+    expect(Visual.sameLayout(bulk(encode), bulk(encode))).toBe(true)
+    expect(Visual.sameLayout(bulk(encode), bulk((d, i) => encode(d + i)))).toBe(false)
+  })
+})
+
+describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", () => {
+  it("repaints an unnamed node by the id Visual gives it under a surround, which renumbers nothing it frames", () => {
+    const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+    const scoped = (fill: string, relations: ReadonlyArray<Visual.Relation>) =>
+      Visual.row([box(fill).pipe(Visual.bind(a)), box(fill).pipe(Visual.bind(b)), box(fill)], { gap: 8 }).pipe(
+        Visual.withRelations(relations)
+      )
+    const framed = (fill: string) => scoped(fill, [Visual.surround([a, b], { label: "pair" })])
+    // The unnamed box is the row's third child, the row the scope's first: v.0.2, framed or not.
+    expect(Option.isSome(markOf(prepared(framed("#d03030")).scene, "v.0.2"))).toBe(true)
+    expect(Option.isSome(markOf(prepared(scoped("#d03030", [])).scene, "v.0.2"))).toBe(true)
+    const clip = Motion.visualSignal(ms, (t) => framed(t < 500 ? "#d03030" : "#3050d0"), { props: "paint-only" })
+    expect(Option.map(markOf(last(clip), "v.0.2"), (m) => m.paint?.fill)).toEqual(Option.some("#3050d0"))
+  })
+
+  it("repaints a node whose number a bulk leaf's mark spells, under the #n Visual draws it apart with", () => {
+    const spelled: Scene.Mark = { _tag: "Rect", id: "v.1", role: "node", x: 0, y: 0, width: 4, height: 4 }
+    const bulk = Visual.marks({ key: "b", version: 1, size: { width: 4, height: 4 }, data: [0], encode: () => spelled })
+    const clip = Motion.visualSignal(ms, (t) => Visual.row([bulk, box(t < 500 ? "#d03030" : "#3050d0")]), {
+      props: "paint-only"
+    })
+    expect(fills(last(clip))).toEqual([["v.1", undefined], ["v.1#2", "#3050d0"]])
+  })
+
+  it("draws a scene brought in with the paint each frame gives it", () => {
+    const sceneOf = (fill: string): Scene.Scene => ({
+      ...Scene.empty(20, 10),
+      marks: [{ _tag: "Rect", id: "s", role: "node", x: 0, y: 0, width: 20, height: 10, paint: { fill } }]
+    })
+    const clip = Motion.visualSignal(ms, (t) => Visual.fromScene(sceneOf(t < 500 ? "#d03030" : "#3050d0")))
+    expect(fills(last(clip))).toEqual([["s", "#3050d0"]])
+  })
+
+  it("draws a bulk leaf's marks from the data each frame gives it, a datum's fill too", () => {
+    const encode = (d: { readonly fill: string }): Scene.Mark => ({
+      _tag: "Rect",
+      id: "d",
+      role: "node",
+      x: 0,
+      y: 0,
+      width: 4,
+      height: 4,
+      paint: { fill: d.fill }
+    })
+    const size = { width: 4, height: 4 }
+    const clip = Motion.visualSignal(
+      ms,
+      (t) => Visual.marks({ key: "b", version: 1, size, data: [{ fill: t < 500 ? "#d03030" : "#3050d0" }], encode })
+    )
+    expect(fills(last(clip))).toEqual([["d", "#3050d0"]])
+  })
+
+  it("lays out a frame whose relation's options change: a distribute's spacing", () => {
+    const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+    const clip = Motion.visualSignal(
+      ms,
+      (t) =>
+        Visual.canvas([box("#d03030").pipe(Visual.withId("a"), Visual.bind(a)), box("#d03030").pipe(Visual.bind(b))])
+          .pipe(Visual.withRelations([Visual.distribute("horizontal", [a, b], { spacing: t < 500 ? 10 : 40 })]))
+    )
+    const x = Option.flatMap(markOf(last(clip), "b"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+    expect(x).toEqual(Option.some(60))
+  })
+
+  it("lays out a frame whose custom layout's solve is swapped under the same key and version", () => {
+    const at = (x: number) => () => ({ size: { width: 80, height: 10 }, positions: new Map([["x", { x, y: 0 }]]) })
+    const [left, right] = [at(0), at(60)]
+    const clip = Motion.visualSignal(ms, (t) =>
+      Visual.customLayout({
+        key: "k",
+        version: 1,
+        mode: "sync",
+        children: [{ id: "x", visual: box("#d03030").pipe(Visual.withId("x")) }],
+        solve: t < 500 ? left : right
+      }))
+    const x = Option.flatMap(markOf(last(clip), "x"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+    expect(x).toEqual(Option.some(60))
+  })
+})

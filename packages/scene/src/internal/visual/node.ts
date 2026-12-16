@@ -108,7 +108,9 @@ export interface MarksNode extends Common {
   readonly version: number
   readonly size: Solver.Size
   readonly data: ReadonlyArray<unknown>
-  /** Every datum's mark, by the encoder `(key, version)` stands for. */
+  /** The encoder, kept as given: what `sameLayout` compares by reference (`(key, version)` stands for it in `Equal`). */
+  readonly encode: (datum: never, index: number) => Scene.Mark
+  /** Every datum's mark, by the encoder. */
   readonly marks: () => ReadonlyArray<Scene.Mark>
 }
 export interface StackNode extends Common {
@@ -283,8 +285,12 @@ export function visualOf(node: Node): Visual {
   return node
 }
 
-/** A node's child nodes, in order. */
-export const childrenOf = (n: Node): ReadonlyArray<Node> => {
+/**
+ * A node's child nodes in the order layout lays them, and so numbers them (`ids.ts`): a backdrop before what it is
+ * behind. The one order every walk of a tree takes (`emit.ts`'s repaint zips a laid tree with a node's by it); what
+ * layout adds of its own (a custom layout's routes, a surround's frames) is no child of the node.
+ */
+export const layoutChildren = (n: Node): ReadonlyArray<Node> => {
   switch (n._tag) {
     case "Row":
     case "Column":
@@ -304,7 +310,7 @@ export const childrenOf = (n: Node): ReadonlyArray<Node> => {
     case "Local":
       return [n.child]
     case "Backdrop":
-      return [n.child, n.backdrop]
+      return [n.backdrop, n.child]
     case "Overlay":
       return [n.child, ...n.overlays]
     case "Beside":

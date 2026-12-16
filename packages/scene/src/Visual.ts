@@ -26,10 +26,12 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Arrange from "./internal/visual/arrange.ts"
 import * as Emit from "./internal/visual/emit.ts"
+import * as Alike from "./internal/visual/equal.ts"
 import * as Layout from "./internal/visual/layout.ts"
 import * as N from "./internal/visual/node.ts"
 import * as Prep from "./internal/visual/prepare.ts"
@@ -191,6 +193,7 @@ export const marks = <A>(options: MarksOptions<A>): Visual<"sync"> =>
     version: options.version,
     size: options.size,
     data: options.data,
+    encode: options.encode,
     marks: () => Array.map(options.data, (d, i) => options.encode(d, i))
   }))
 
@@ -548,6 +551,31 @@ export const evaluate: {
     Prep.isPrepared(self) && options !== undefined ? Emit.evaluate(self, options) : self.scene
 )
 
+/**
+ * Whether two visuals lay out alike: equal but for their paint's values (fill, stroke, dash, dashOffset, opacity, a
+ * text's or icon's colour, not a stroke's width), which they give alike. A scene brought in, a bulk leaf's data, a
+ * relation and a ref compare whole, a closure (a custom layout's solve, a bulk leaf's encoder) by reference: drawn
+ * from one, the other is a repaint (`repaint`), with no layout.
+ */
+export const sameLayout: {
+  (that: Visual): (self: Visual) => boolean
+  (self: Visual, that: Visual): boolean
+} = /*#__PURE__*/ dual(2, (self: Visual, that: Visual): boolean => Alike.sameLayout(N.nodeOf(self), N.nodeOf(that)))
+
+/**
+ * Stage 2 for a visual that lays out as the one prepared (`sameLayout`): `next` drawn at the preparation's layout,
+ * painted as it paints, each mark under the id Stage 1 gave it. `None` when `next` lays out otherwise (prepare it), or
+ * the preparation was not made by `prepare`.
+ */
+export const repaint: {
+  (next: Visual): (self: PreparedVisual) => Option.Option<Scene.Scene>
+  (self: PreparedVisual, next: Visual): Option.Option<Scene.Scene>
+} = /*#__PURE__*/ dual(
+  2,
+  (self: PreparedVisual, next: Visual): Option.Option<Scene.Scene> =>
+    Prep.isPrepared(self) ? Option.fromUndefinedOr(Emit.repaint(self, N.nodeOf(next))) : Option.none()
+)
+
 const compileWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile")(
   function*(self: Visual, options?: CompileOptions) {
     const prepared = yield* prepareWith(self, options)
@@ -657,13 +685,13 @@ const auditNode = (node: N.Node, placer: Placer, out: Record<keyof Audit, number
     case "Connect":
     case "Callout":
       add("relation", 1)
-      for (const c of N.childrenOf(node)) auditNode(c, "relation", out)
+      for (const c of N.layoutChildren(node)) auditNode(c, "relation", out)
       return
     case "Qualify":
     case "Local":
       return auditNode(node.child, placer, out)
     default:
-      for (const c of N.childrenOf(node)) auditNode(c, "relation", out)
+      for (const c of N.layoutChildren(node)) auditNode(c, "relation", out)
   }
 }
 

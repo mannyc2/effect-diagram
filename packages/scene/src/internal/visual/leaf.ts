@@ -40,6 +40,61 @@ const shapePaint = (o: ShapePaintOptions, m: Look.Metrics): Scene.Paint =>
     ? paintOf(o, { fill: "surface", stroke: "border", strokeWidth: m.stroke.border })
     : paintOf(o)
 
+/** An opacity given, as paint. */
+const faded = (opacity: number | undefined): Scene.Paint => (opacity === undefined ? {} : { opacity })
+
+/**
+ * What a leaf node paints with, from its options and the look: what Stage 1 draws it with, and what a repaint draws a
+ * node alike but for its paint with (`emit.ts`'s `repaint`). None for a node that draws no paint of its own.
+ */
+export const paintFor = (node: N.Node, look: Look.Look): Scene.Paint | undefined => {
+  switch (node._tag) {
+    case "Rect":
+    case "Circle":
+    case "Ellipse":
+    case "Path":
+    case "Polygon":
+      return shapePaint(node.options, look.metrics)
+    case "Line":
+      return paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
+    case "Text":
+      return { fill: node.options.fill ?? "text", ...faded(node.options.opacity) }
+    case "Icon":
+      return { fill: node.options.color ?? "text", ...faded(node.options.opacity) }
+    case "Image":
+      return node.options.opacity === undefined ? undefined : faded(node.options.opacity)
+    default:
+      return undefined
+  }
+}
+
+/** A line's ends, which its paint carries to the markers drawn at them. */
+const endsOf = (node: N.Node): Scene.Paint => {
+  if (node._tag !== "Line") return {}
+  const { head, tail } = node.options
+  return { ...(head === undefined ? {} : { head }), ...(tail === undefined ? {} : { tail }) }
+}
+
+/** A leaf as Stage 1 laid it, painted as `node` (alike but for its paint) paints it. */
+export const repaintLeaf = (leaf: Leaf, node: N.Node, look: Look.Look): Leaf => {
+  const paint = paintFor(node, look)
+  switch (leaf._tag) {
+    case "Rect":
+    case "Ellipse":
+    case "Text":
+    case "Icon":
+      return { ...leaf, paint: paint ?? {} }
+    case "Path":
+      return { ...leaf, paint: { ...paint, ...endsOf(node) } }
+    case "Image": {
+      const { paint: _, ...image } = leaf.image
+      return { ...leaf, image: paint === undefined ? image : { ...image, paint } }
+    }
+    default:
+      return leaf
+  }
+}
+
 const TYPE_STEPS = ["caption", "body", "label", "heading", "title"] as const
 
 /** The font a text node draws in: its step of the look's scale (or its size), weight and face. */
@@ -70,7 +125,7 @@ export const rect = (node: N.RectNode, c: BoxConstraints, who: Named, look: Look
   const leaf: Leaf = {
     _tag: "Rect",
     radius,
-    paint: shapePaint(o, look.metrics),
+    paint: paintFor(node, look) ?? {},
     role: role(o, "node"),
     label: o.ariaLabel
   }
@@ -84,7 +139,7 @@ export const ellipse = (node: N.CircleNode | N.EllipseNode, c: BoxConstraints, w
     ? [node.options.radius, node.options.radius]
     : [node.options.rx, node.options.ry]
   const [w, h] = fit(c, 2 * Number.max(0, rx), 2 * Number.max(0, ry))
-  const leaf: Leaf = { _tag: "Ellipse", paint: shapePaint(o, look.metrics), role: role(o, "node"), label: o.ariaLabel }
+  const leaf: Leaf = { _tag: "Ellipse", paint: paintFor(node, look) ?? {}, role: role(o, "node"), label: o.ariaLabel }
   return leafOf(node, who, w, h, leaf, { _tag: "Ellipse" })
 }
 
@@ -117,20 +172,11 @@ export const path = (
     : polyline(node.points, { closed: true })
   const n = normalized(outline)
   const lineLike = node._tag === "Line"
-  const paint = lineLike
-    ? paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
-    : shapePaint(node.options, look.metrics)
-  const ends = node._tag === "Line"
-    ? {
-      ...(node.options.head === undefined ? {} : { head: node.options.head }),
-      ...(node.options.tail === undefined ? {} : { tail: node.options.tail })
-    }
-    : {}
   const [w, h] = fit(c, n.box.width, n.box.height)
   const leaf: Leaf = {
     _tag: "Path",
     outline: n.outline,
-    paint: { ...paint, ...ends },
+    paint: { ...paintFor(node, look), ...endsOf(node) },
     role: role(node.options, lineLike ? "edge" : "node"),
     label: node.options.ariaLabel
   }
@@ -149,7 +195,7 @@ export const text = (
   const limit = o.maxWidth ?? (globalThis.Number.isFinite(c.maxW) ? c.maxW : undefined)
   const box = env.measure({ text: node.content, font, maxWidth: limit, maxLines: o.maxLines })
   const [w, h] = fit(c, box.width, box.height)
-  const paint: Scene.Paint = { fill: o.fill ?? "text", ...(o.opacity === undefined ? {} : { opacity: o.opacity }) }
+  const paint = paintFor(node, env.look) ?? {}
   const leaf: Leaf = { _tag: "Text", box, font, anchor: o.align ?? "start", paint, role: o.role ?? "label" }
   return leafOf(node, who, w, h, leaf)
 }
@@ -168,7 +214,7 @@ export const image = (node: N.ImageNode, c: BoxConstraints, who: Named): Laid =>
       ...(o.focus === undefined ? {} : { focus: o.focus }),
       ...(o.radius === undefined ? {} : { radius: o.radius }),
       ...(o.alt === undefined ? {} : { alt: o.alt }),
-      ...(o.opacity === undefined ? {} : { paint: { opacity: o.opacity } })
+      ...(o.opacity === undefined ? {} : { paint: faded(o.opacity) })
     }
   }
   return leafOf(node, who, w, h, leaf, { _tag: "Rect", radius: o.radius ?? 0 })
@@ -179,36 +225,24 @@ export const icon = (node: N.IconNode, c: BoxConstraints, who: Named): Laid => {
   const o = node.options
   const side = o.size ?? 20
   const [w, h] = fit(c, side, side)
-  const paint: Scene.Paint = { fill: o.color ?? "text", ...(o.opacity === undefined ? {} : { opacity: o.opacity }) }
+  const paint: Scene.Paint = { fill: o.color ?? "text", ...faded(o.opacity) }
   return leafOf(node, who, w, h, { _tag: "Icon", name: node.name, paint })
 }
 
-const prefixed = (prefix: string | undefined, id: string): string => prefix === undefined ? id : `${prefix}/${id}`
-
-/** A scene drawn as it is, at its own size; with an id, its marks and groups take it as a prefix. */
+/**
+ * A scene drawn as it is, at its own size, its marks and groups under their own ids: the ids they are drawn with (an
+ * id's prefix, one drawn apart) are given once, by `ids.ts`.
+ */
 export const scene = (node: N.SceneNode, c: BoxConstraints, who: Named): Laid => {
   const s = node.scene
-  const p = node.prefix
-  const marks = p === undefined
-    ? s.marks
-    : Array.map(
-      s.marks,
-      (m) => ({ ...m, id: prefixed(p, m.id), ...(m.group === undefined ? {} : { group: prefixed(p, m.group) }) })
-    )
-  const groups = Array.map(s.groups ?? [], (g) =>
-    p === undefined
-      ? g
-      : { ...g, id: prefixed(p, g.id), ...(g.parent === undefined ? {} : { parent: prefixed(p, g.parent) }) })
   const [w, h] = fit(c, s.width, s.height)
-  return leafOf(node, who, w, h, { _tag: "Marks", marks, groups })
+  return leafOf(node, who, w, h, { _tag: "Marks", marks: s.marks, groups: s.groups ?? [] })
 }
 
-/** A bulk leaf: its data encoded into marks, at its declared size. */
+/** A bulk leaf: its data encoded into marks under their own ids (`ids.ts` qualifies them), at its declared size. */
 export const marks = (node: N.MarksNode, c: BoxConstraints, who: Named): Laid => {
   const [w, h] = fit(c, node.size.width, node.size.height)
-  const encoded = node.marks()
-  const marks = who.prefix === "" ? encoded : Array.map(encoded, (m) => ({ ...m, id: `${who.prefix}.${m.id}` }))
-  return leafOf(node, who, w, h, { _tag: "Marks", marks, groups: [] })
+  return leafOf(node, who, w, h, { _tag: "Marks", marks: node.marks(), groups: [] })
 }
 
 /** Nothing, at no size. */

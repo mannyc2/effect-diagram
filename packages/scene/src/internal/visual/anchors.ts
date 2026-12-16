@@ -6,7 +6,8 @@
  * node's anchor is on its posed outline.
  */
 import * as Option from "effect/Option"
-import { apply } from "../scene/outline.ts"
+import { applyXY, invert } from "../geometry/affine.ts"
+import { center, spot } from "../geometry/box.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { trace as traceMark } from "../scene/trace.ts"
 import { SPOT } from "./arrange.ts"
@@ -26,8 +27,6 @@ export const shapeOf = (l: Laid): Shape => {
   const back = l.children[l.shape.index]
   return back === undefined ? { _tag: "Box" } : shapeOf(back)
 }
-
-const center = (b: Scene.Box): Scene.Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 
 const markOf = (t: Target): Scene.Mark => {
   const { x, y, width, height } = t.box
@@ -64,12 +63,9 @@ export const trace = (t: Target, toward: Scene.Point, box: boolean): Scene.Point
 }
 
 /** Where a spot of a box is. */
-export const spotOf = (b: Scene.Box, spot: keyof typeof SPOT): Scene.Point => {
-  const [u, v] = SPOT[spot]
-  return { x: b.x + u * b.width, y: b.y + v * b.height }
-}
+const spotOf = (b: Scene.Box, name: keyof typeof SPOT): Scene.Point => spot(b, ...SPOT[name])
 
-const moved = (t: Target, p: Scene.Point): Scene.Point => (t.matrix === undefined ? p : apply(t.matrix, p.x, p.y))
+const moved = (t: Target, p: Scene.Point): Scene.Point => (t.matrix === undefined ? p : applyXY(t.matrix, p.x, p.y))
 
 /** What an endpoint snaps to: the outline, the box, or nothing (the anchor exactly). */
 export type Snap = "outline" | "box" | "exact"
@@ -127,18 +123,13 @@ export const refsOf = (expr: AnchorExpr): ReadonlyArray<Ref> => {
 export const centred = (expr: AnchorExpr): Ref | undefined =>
   expr._tag === "AnchorRef" && expr.spot === "center" ? expr.ref : undefined
 
-/** A map undone: none when it flattens the plane. */
-export const invert = (m: Scene.Matrix): Scene.Matrix | undefined => {
-  const [a, b, c, d, e, f] = m
-  const det = a * d - b * c
-  if (Math.abs(det) < 1e-12) return undefined
-  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det]
-}
+/** A map undone: none when it flattens the plane or is not a number (`Geometry.invert`). */
+export { invert }
 
 /** A centred end cut where the line toward `next` leaves the node's outline (or box), the node posed. */
 export const cut = (t: Target, next: Scene.Point, box: boolean): Scene.Point => {
   const back = t.matrix === undefined ? undefined : invert(t.matrix)
-  const toward = back === undefined ? next : apply(back, next.x, next.y)
+  const toward = back === undefined ? next : applyXY(back, next.x, next.y)
   return moved(t, trace(t, toward, box))
 }
 

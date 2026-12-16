@@ -135,6 +135,11 @@
       "types": "./dist/FontFiles.d.ts",
       "default": "./dist/FontFiles.js"
     },
+    "./Geometry": {
+      "@effect-diagram/source": "./src/Geometry.ts",
+      "types": "./dist/Geometry.d.ts",
+      "default": "./dist/Geometry.js"
+    },
     "./Grammar": {
       "@effect-diagram/source": "./src/Grammar.ts",
       "types": "./dist/Grammar.d.ts",

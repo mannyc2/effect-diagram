@@ -4,6 +4,7 @@
  */
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Color from "@effect-diagram/scene/Color"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -20,7 +21,7 @@ export type { Box }
  */
 export type Step = keyof Look.Metrics["type"]
 /** One subpath of `unitPath`: its flat cubic points, and whether it closes. */
-export type SubPath = { readonly points: ReadonlyArray<number>; readonly closed: boolean }
+export type SubPath = Geometry.SubPath
 type Part = string | undefined
 type At = readonly [number, number]
 type Role = Scene.Role
@@ -84,11 +85,7 @@ export const wrapWhole = (measure: Text.Measure, text: string, font: Text.Font, 
   return widest <= max ? t : measure({ text, font, maxWidth: widest })
 }
 
-/** Appends a straight segment to flat cubic points, written as the cubic it is, its handles at the thirds. */
-const lineTo = (out: Array<number>, x: number, y: number): void => {
-  const [px, py] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
-  out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
-}
+const lineTo = Geometry.lineTo
 
 /** Straight runs through flat points, as flat cubics. */
 export const poly = (pts: ReadonlyArray<number>): Array<number> => {
@@ -103,8 +100,7 @@ export const lines = (out: Array<number>, ...pts: ReadonlyArray<number>): Array<
   return out
 }
 
-/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius: 4(√2 − 1)/3, rounded. */
-const K = 0.5523
+const K = Geometry.KAPPA
 
 /** Appends a quarter ellipse from the end of `out` to `(x, y)`, leaving along x first or along y first. */
 export const quarter = (out: Array<number>, x: number, y: number, alongX: boolean): Array<number> => {
@@ -309,32 +305,8 @@ export const tinter = (look: Look.Look) => {
   return { palette, problems, of }
 }
 
-/** SVG path data with M, L, C and Z in a unit box, as subpaths of flat cubics; a leading `!` strokes only. */
-export const unitPath = (d: string): ReadonlyArray<SubPath> => {
-  const [out, tokens]: [Array<SubPath>, ReadonlyArray<string>] = [
-    [],
-    Option.getOrElse(String.match(String.replace(d, /^!/, ""), /[MLCZ]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/gi), () => [])
-  ]
-  let [cur, start]: [Array<number>, At] = [[], [0, 0]]
-  for (let i = 0; i < tokens.length;) {
-    const [c, n] = [
-      String.toUpperCase(tokens[i++] ?? ""),
-      (k: number) => Array.map(tokens.slice(i, i += k), globalThis.Number)
-    ]
-    if (c === "M") {
-      if (cur.length > 2) out.push({ points: cur, closed: false })
-      const [sx = 0, sy = 0] = n(2)
-      ;[start, cur] = [[sx, sy], [sx, sy]]
-    } else if (c === "L") {
-      const [x = 0, y = 0] = n(2)
-      lineTo(cur, x, y)
-    } else if (c === "C") cur.push(...n(6))
-    else if (c === "Z") {
-      if (cur.at(-2) !== start[0] || cur.at(-1) !== start[1]) lineTo(cur, ...start)
-      out.push({ points: cur, closed: !String.startsWith(d, "!") })
-      cur = []
-    }
-  }
-  if (cur.length > 2) out.push({ points: cur, closed: false })
-  return out
-}
+/**
+ * SVG path data in a unit box (`M`, `L`, `H`, `V`, `C`, `Z`, absolute or relative) as subpaths of flat cubics; a
+ * leading `!` strokes only. Read once and kept, a bounded number of paths (`Geometry.parsePath`).
+ */
+export const unitPath: (d: string) => ReadonlyArray<SubPath> = Geometry.parsePath

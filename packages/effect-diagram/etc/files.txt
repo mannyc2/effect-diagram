@@ -44,6 +44,8 @@ dist/FrameClock.d.ts
 dist/FrameClock.js
 dist/Frames.d.ts
 dist/Frames.js
+dist/Geometry.d.ts
+dist/Geometry.js
 dist/Grammar.d.ts
 dist/Grammar.js
 dist/GraphView.d.ts

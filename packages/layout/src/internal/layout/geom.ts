@@ -1,10 +1,11 @@
 /**
- * Layout's plain 2D geometry: cubic Bezier evaluation and sampling, box overlap and growth, a corner rounder and a
- * spatial grid.
+ * Layout's plain 2D geometry on its own tuple boxes and flat routes: cubic evaluation and sampling (on
+ * `@effect-diagram/scene/Geometry`), box overlap and growth, a corner rounder and a spatial grid.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 
-/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius: 4(√2 − 1)/3, rounded. */
-export const K = 0.5523
+/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius (`Geometry.KAPPA`). */
+export const K = Geometry.KAPPA
 export type Pt = readonly [number, number]
 export type Box4 = readonly [number, number, number, number]
 export type Extent = [number, number, number, number]
@@ -13,24 +14,17 @@ const NO_BOX: Box4 = [0, 0, 0, 0]
 const at = (a: ArrayLike<number>, i: number): number => a[i] ?? 0
 const cellKey = (cx: number, cy: number): number => (cx + 32_768) * 65_536 + cy + 32_768
 
+/** One coordinate (`axis` 0 for x, 1 for y) at `t` of the cubic whose first handle is at index `i` of a route. */
 export const bezier = (r: ArrayLike<number>, i: number, t: number, axis: number): number => {
-  const u = 1 - t
   const a = i + axis
-  return u * u * u * at(r, a - 2) + 3 * u * u * t * at(r, a) + 3 * u * t * t * at(r, a + 2) + t * t * t * at(r, a + 4)
+  return Geometry.bernstein(at(r, a - 2), at(r, a), at(r, a + 2), at(r, a + 4), t)
 }
 
 export const cubicMid = (r: ArrayLike<number>, axis: number): number =>
   (at(r, axis) + 3 * at(r, axis + 2) + 3 * at(r, axis + 4) + at(r, axis + 6)) / 8
 
-export const sample = (r: ArrayLike<number>, per = 6): Array<number> => {
-  if (r.length < 2) return []
-  const out = [at(r, 0), at(r, 1)]
-  for (let i = 2; i + 5 < r.length; i += 6) {
-    for (let s = 1; s <= per; s++) out.push(bezier(r, i, s / per, 0), bezier(r, i, s / per, 1))
-  }
-  return out
-}
-export const flatten = sample
+/** A route sampled as a polyline: `per` points along each cubic after its start; none for no route. */
+export const sample = (r: ArrayLike<number>, per = 6): Array<number> => (r.length < 2 ? [] : Geometry.flatten(r, per))
 
 export const overlaps = (b: Box4, x0: number, y0: number, x1: number, y1: number, pad = 2): boolean =>
   x0 < b[2] - pad && x1 > b[0] + pad && y0 < b[3] - pad && y1 > b[1] + pad

@@ -5,44 +5,19 @@
  * the same area instead of collapsing through a point, as averaging the six entries would. A map that flips or
  * flattens has no such parts, so a blend with one averages the entries. Plain.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import { lerp } from "./curve.ts"
 
 type Matrix = Scene.Matrix
+type Polar = Geometry.Polar
 
 /** The map that changes nothing. */
-export const ID: Matrix = [1, 0, 0, 1, 0, 0]
+export const ID: Matrix = Geometry.ID
 
 /** How transforms blend: polar unless `"matrix"`, turns the shortest way round unless `"literal"`, about `anchor`. */
-export interface TransformOptions {
-  readonly transform?: "polar" | "matrix" | undefined
-  readonly rotation?: "shortest" | "literal" | undefined
+export interface TransformOptions extends Geometry.MixOptions {
   readonly anchor?: number | undefined
 }
-
-interface Polar {
-  readonly r: number
-  readonly sx: number
-  readonly sy: number
-  readonly sh: number
-}
-
-/** A map turned, scaled and sheared apart (QR); none when it flips or flattens. */
-const polar = (m: Matrix): Polar | undefined => {
-  const [sx, det] = [Math.hypot(m[0], m[1]), m[0] * m[3] - m[1] * m[2]]
-  return sx > 1e-9 && det > 1e-9
-    ? { sx, sy: det / sx, sh: (m[0] * m[2] + m[1] * m[3]) / (sx * sx), r: Math.atan2(m[1], m[0]) }
-    : undefined
-}
-
-/** A turn and its parts put back together, shifted by `tx`, `ty`. */
-const compose = (p: Polar, tx: number, ty: number): Matrix => {
-  const [c, s] = [Math.cos(p.r), Math.sin(p.r)]
-  return [c * p.sx, s * p.sx, c * p.sx * p.sh - s * p.sy, s * p.sx * p.sh + c * p.sy, tx, ty]
-}
-
-/** `d` taken the shortest way round: in (−π, π]. */
-const shortest = (d: number): number => (d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d)
 
 /** Each entry averaged by weight. */
 const entries = (ms: ReadonlyArray<Matrix>, ws: ReadonlyArray<number>, sum: number): Matrix => {
@@ -88,7 +63,7 @@ const sole = (ws: ReadonlyArray<number>, n: number): number | undefined => {
 const polars = (ms: ReadonlyArray<Matrix>): ReadonlyArray<Polar> | undefined => {
   const parts: Array<Polar> = []
   for (const m of ms) {
-    const p = polar(m)
+    const p = Geometry.polar(m)
     if (p === undefined) return undefined
     parts.push(p)
   }
@@ -110,28 +85,14 @@ const polarMean = (
   for (let i = 0; i < parts.length; i++) {
     const [p, m, w] = [parts[i], ms[i], (ws[i] ?? 0) / sum]
     if (p === undefined || m === undefined) continue
-    r += (literal ? p.r - base : shortest(p.r - base)) * w
+    r += (literal ? p.r - base : Geometry.shortestTurn(p.r - base)) * w
     ;[sx, sy, sh, tx, ty] = [sx + p.sx * w, sy + p.sy * w, sh + p.sh * w, tx + m[4] * w, ty + m[5] * w]
   }
-  return compose({ r: base + r, sx, sy, sh }, tx, ty)
+  return Geometry.fromPolar({ r: base + r, sx, sy, sh }, tx, ty)
 }
 
 /**
  * Two transforms mixed at `t`, past either end too (the parallax of a layer nearer than the world is over 1): turned,
  * scaled and sheared apart, so a half turn stays a turn, and moved in a straight line. Exact at both ends.
  */
-export const mix = (x: Matrix, y: Matrix, t: number, options?: TransformOptions): Matrix => {
-  if (t === 0) return x
-  if (t === 1) return y
-  const [a, b] = [polar(x), polar(y)]
-  if (options?.transform === "matrix" || a === undefined || b === undefined) {
-    // dprint-ignore: the six entries
-    return [lerp(x[0], y[0], t), lerp(x[1], y[1], t), lerp(x[2], y[2], t), lerp(x[3], y[3], t), lerp(x[4], y[4], t), lerp(x[5], y[5], t)]
-  }
-  const dr = options?.rotation === "literal" ? b.r - a.r : shortest(b.r - a.r)
-  return compose(
-    { r: a.r + dr * t, sx: lerp(a.sx, b.sx, t), sy: lerp(a.sy, b.sy, t), sh: lerp(a.sh, b.sh, t) },
-    lerp(x[4], y[4], t),
-    lerp(x[5], y[5], t)
-  )
-}
+export const mix: (x: Matrix, y: Matrix, t: number, options?: TransformOptions) => Matrix = Geometry.mix

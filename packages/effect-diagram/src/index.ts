@@ -2,16 +2,16 @@
  * effect-diagram: diagrams as Effect Schemas. Checked, laid out with real freedom, drawn in a designed look that
  * adapts to its width, animated, dragged, read from Mermaid and served to agents.
  *
- * Import modules by path (`effect-diagram/Diagram`, `effect-diagram/types/flowchart`): every module is side-effect
- * free and the package sets `sideEffects: false`. This barrel exists for documentation and quick scripts; library
- * code and pages use deep imports. The barrel leaves out everything under `Board/`, `fonts/`, `kit/`, `testing/`,
- * `types/` and `ui/`, and these modules, reached by their paths only: `A11y`, `Agent`, `AgUi`, `Assets`, `BoardView`,
- * `Cli`, `DragTesting`, `Elk`, `Film`, `FontFiles`, `FrameClock`, `Frames`, `GraphView`, `Host`, `HostTesting`,
+ * Import modules by path (`effect-diagram/Diagram`, `effect-diagram/types/flowchart`): every module is side-effect free
+ * and the package sets `sideEffects: false`. This barrel exists for documentation and quick scripts; library code and
+ * pages use deep imports. The barrel leaves out everything under `Board/`, `fonts/`, `kit/`, `testing/`, `types/` and
+ * `ui/`, and these modules, reached by their paths only: `A11y`, `Agent`, `AgUi`, `Assets`, `BoardView`, `Cli`,
+ * `DragTesting`, `Elk`, `Film`, `FontFiles`, `FrameClock`, `Frames`, `Geometry`, `GraphView`, `Host`, `HostTesting`,
  * `Layers`, `Manner`, `Mix`, `Move`, `Order`, `Page`, `Player`, `Png`, `Pose`, `Position`, `Preferences`, `Script`,
  * `ScriptTesting`, `Signal`, `Stage`, `ToolState`, `Types`, `Units`, `Video` and `View` (layers.test.ts holds this list
  * to the folder). Of those, modules whose types expose a module Effect 4 marks unstable are tagged unstable: `Agent`,
- * `Assets`, `Cli`, `FontFiles`, `GraphView`, `Layers`, `Png` and `testing`; so is `AgUi`, built on Effect's experimental
- * AG-UI modules. Each step of the rewrite adds its modules here.
+ * `Assets`, `Cli`, `FontFiles`, `GraphView`, `Layers`, `Png` and `testing`; so is `AgUi`, built on Effect's
+ * experimental AG-UI modules. Each step of the rewrite adds its modules here.
  *
  * @since 1.0.0
  */

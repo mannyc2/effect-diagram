@@ -226,7 +226,7 @@ export const guide: Guide = {
             "variable, and a malformed value (workers that are not a whole number) stops the command with one line " +
             "on stderr.\n\n" +
             "- `ED_OTLP_URL`: the collector `--otlp` would name.\n" +
-            "- `ED_DEVTOOLS`: the DevTools URL `--devtools` would name.\n" +
+            "- `ED_DEVTOOLS_URL`: the DevTools URL `--devtools` would name.\n" +
             "- `ED_WORKERS`: draw PNG frames on this many worker threads; 0 or less, in place.\n" +
             "- `ED_FFMPEG`: the ffmpeg to run, tried before the one on PATH.\n" +
             "- `ED_LOG_LEVEL`: the least level logged on stderr (`Info` unless set).\n\n" +

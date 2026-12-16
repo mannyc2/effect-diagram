@@ -91,6 +91,7 @@ describe("dual", () => {
       expect(pipe(scene, Scene.worldTransform(mark))).toStrictEqual(Scene.worldTransform(scene, mark))
       expect(pipe(scene, Scene.effectiveOpacity(mark))).toBe(Scene.effectiveOpacity(scene, mark))
       expect(pipe(scene, Scene.project(at))).toStrictEqual(Scene.project(scene, at))
+      expect(pipe(scene, Scene.unproject(at))).toStrictEqual(Scene.unproject(scene, at))
       const grouped = Scene.group(scene, { id: "g", opacity: 0.5 }, [mark])
       expect(pipe(scene, Scene.group({ id: "g", opacity: 0.5 }, [mark]))).toStrictEqual(grouped)
       expect(pipe(grouped, Scene.groupBounds("g"))).toStrictEqual(Scene.groupBounds(grouped, "g"))

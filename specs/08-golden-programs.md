@@ -49,8 +49,8 @@ _Built 2026-12-15 as a golden test (`g4.test.ts`, M3), over the real `Board/Even
 
 _Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
 
-- _G2: `Motion.gen` takes `yield` today (a Clip isn't iterable), and `Story.drawAll`'s array may be shorter than
-  two (M4)._
+- _G2: `Story.drawAll`'s array may be shorter than two (M4). `Motion.gen` takes `yield*` as written since M6: a Clip
+  is iterable._
 - _G3 (M1, against contract C2): `Drag.target` infers `S` from the callbacks' annotations, since an explicit
   `<KanbanState>` fixes `R` and `E` to `never` and a render needing `TextMetrics` would not compile; the render
   returns a `Scene` (`Visual.compile`), not a `PreparedVisual`; the unused `Option` import is gone. It compiles

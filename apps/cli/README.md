@@ -37,13 +37,13 @@ The command's own knobs are environment variables, read once as it starts throug
 its variable, and a malformed value stops the command with one line on stderr. The library reads no environment: a
 config file's slots are set in the file.
 
-| Variable       | What it sets                                                      |
-| -------------- | ----------------------------------------------------------------- |
-| `ED_OTLP_URL`  | The collector `--otlp` would name.                                |
-| `ED_DEVTOOLS`  | The DevTools URL `--devtools` would name.                         |
-| `ED_WORKERS`   | Draw PNG frames on this many worker threads; 0 or less, in place. |
-| `ED_FFMPEG`    | The ffmpeg to run, tried before the one on PATH.                  |
-| `ED_LOG_LEVEL` | The least level logged on stderr (`Info` unless set).             |
+| Variable          | What it sets                                                      |
+| ----------------- | ----------------------------------------------------------------- |
+| `ED_OTLP_URL`     | The collector `--otlp` would name.                                |
+| `ED_DEVTOOLS_URL` | The DevTools URL `--devtools` would name.                         |
+| `ED_WORKERS`      | Draw PNG frames on this many worker threads; 0 or less, in place. |
+| `ED_FFMPEG`       | The ffmpeg to run, tried before the one on PATH.                  |
+| `ED_LOG_LEVEL`    | The least level logged on stderr (`Info` unless set).             |
 
 `doctor` says what the command can do where it runs, and exits 0: the types it serves, the config file it read, and
 each optional capability, found or not: PNGs (it draws one, so a missing `@resvg/resvg-wasm` shows), pictures by

@@ -542,6 +542,15 @@ export const project: {
 } = /*#__PURE__*/ dual((args) => isScene(args[0]), Space.project)
 
 /**
+ * The point of the drawing (the world) that shows at a point of the screen: `project` undone. None when the camera
+ * flattens the drawing to a line or a point, as no one point shows there.
+ */
+export const unproject: {
+  (point: Point): (scene: Scene) => Option.Option<Point>
+  (scene: Scene, point: Point): Option.Option<Point>
+} = /*#__PURE__*/ dual((args) => isScene(args[0]), Space.unproject)
+
+/**
  * Marks added as one group that moves, turns, scales and fades as one: each takes the group's id and they follow
  * the scene's marks, so a writer draws them in one element. A group of the same id is replaced.
  */

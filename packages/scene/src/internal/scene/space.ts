@@ -9,6 +9,7 @@
  * Effect.
  */
 import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import { boxOf, clipOutline, closedAll, flat, flatOf, flatten, ID, outline, rad, ringPoints, times } from "./outline.ts"
 import type { Flat } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
@@ -276,6 +277,16 @@ export const project = (scene: Scene.Scene, point: Point): Point => {
   return c === undefined
     ? point
     : { x: c[0] * point.x + c[2] * point.y + c[4], y: c[1] * point.x + c[3] * point.y + c[5] }
+}
+
+/** The point of the drawing that shows at a point of the viewport: back through the camera; none when the camera flattens it. */
+export const unproject = (scene: Scene.Scene, point: Point): Option.Option<Point> => {
+  const c = scene.camera
+  if (c === undefined) return Option.some(point)
+  const det = c[0] * c[3] - c[1] * c[2]
+  if (det === 0 || !globalThis.Number.isFinite(det)) return Option.none()
+  const [x, y] = [point.x - c[4], point.y - c[5]]
+  return Option.some({ x: (c[3] * x - c[2] * y) / det, y: (c[0] * y - c[1] * x) / det })
 }
 
 /** Some marks added as one group: each takes the group's id, they follow the scene's marks, and the group is listed. */

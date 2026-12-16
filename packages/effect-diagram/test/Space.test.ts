@@ -147,6 +147,19 @@ describe("the camera", () => {
     expect(Scene.project(scene, { x: 10, y: 10 })).toEqual({ x: 20, y: 20 })
   })
 
+  it("unprojects a screen point back through the camera, and to none through a flat one", () => {
+    // The camera doubles: (20, 20) on the screen shows the world's (10, 10).
+    expect(Scene.unproject(scene, { x: 20, y: 20 })).toEqual(Option.some({ x: 10, y: 10 }))
+    // x' = 2x + y + 10, y' = 3y - 6: (17, 6) comes from y = (6 + 6) / 3 = 4, x = (17 - 10 - 4) / 2 = 1.5.
+    const skewed = make([w], { camera: [2, 0, 1, 3, 10, -6] })
+    expect(Scene.project(skewed, { x: 1.5, y: 4 })).toEqual({ x: 17, y: 6 })
+    expect(Scene.unproject(skewed, { x: 17, y: 6 })).toEqual(Option.some({ x: 1.5, y: 4 }))
+    // No camera: the screen is the world.
+    expect(Scene.unproject(make([w]), { x: 3, y: 4 })).toEqual(Option.some({ x: 3, y: 4 }))
+    // Determinant 2 * 2 - 1 * 4 = 0: the world is drawn on a line, and no one point shows at a screen point.
+    expect(Scene.unproject(make([w], { camera: [2, 1, 4, 2, 0, 0] }), { x: 1, y: 1 })).toEqual(Option.none())
+  })
+
   it("is written once around each run it moves, the viewport's runs outside it", () => {
     expect(shape(Svg.write(scene))).toEqual([
       `<g data-camera="" transform="matrix(2 0 0 2 0 0)">`,

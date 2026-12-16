@@ -301,8 +301,8 @@ describe("golden program 2", () => {
       )
     })))
 
-  // Blocked by motion (M5, spec 03 §5): the contrast guard skips a text whose ends are both tokens, so `cache`'s and
-  // `e3`'s labels fade in from 1:1 (1.005 at 1033 ms).
+  // Held for the user's call (spec 03 §5, M6): a text that fades in is under 4.5:1 until it is nearly opaque, so
+  // `cache`'s and `e3`'s labels start from 1:1 (1.005 at 1033 ms). The guard either exempts a fading text or pops it in.
   it.effect.fails("keeps the texts the morph brings in at 4.5:1 or more through it", () =>
     run(Effect.gen(function*() {
       expect(yield* below(entering)).toEqual([])

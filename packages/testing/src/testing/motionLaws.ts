@@ -39,11 +39,12 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { leakFree } from "../internal/testing/leakFree.ts"
-import { broken, check, given, overModelsWith } from "../internal/testing/run.ts"
+import { broken, brokenIf, check, given, overModelsWith } from "../internal/testing/run.ts"
+import { finite, int } from "../internal/testing/schemas.ts"
 import { edits } from "./edits.ts"
 import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import * as TestMotion from "./motion.ts"
-import { int, near, SHOWN } from "./motionClips.ts"
+import { near, SHOWN } from "./motionClips.ts"
 
 export { cameraScopeAndFollow, concurrentTargetClip, noSilentOverlap, specSchemaRoundTrip } from "./motionClips.ts"
 
@@ -63,7 +64,7 @@ const idsSaid = (message: string): ReadonlyArray<string> =>
     (at) => String.startsWith(" is ", at)(message) ? [String.slice(message, 0, at)] : []
   )
 
-const Zoom = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0.1, maximum: 4 }))
+const Zoom = /*#__PURE__*/ finite(0.1, 4)
 
 /**
  * A camera's small text is reported: the type's guide example and the models `arbitrary` draws, each drawn and
@@ -215,7 +216,7 @@ export const reducedCuts = <M, E>(
           // The first and the last frame are the two scenes themselves.
           if (frame === from || frame === to) continue
           const why = slid(was, now, frame)
-          if (Option.isSome(why)) return yield* broken({ from: a, to: b, frame: i }, why.value)
+          yield* brokenIf({ from: a, to: b, frame: i }, why)
         }
       }),
     options

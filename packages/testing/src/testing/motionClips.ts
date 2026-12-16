@@ -18,14 +18,13 @@ import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { approx } from "../internal/testing/measure.ts"
 import { broken, check } from "../internal/testing/run.ts"
+import { int } from "../internal/testing/schemas.ts"
 import type { LawOptions, LawResult } from "./models.ts"
 
 /** Equal to a millionth of their size: what a map's rounding leaves. */
-export const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-6 * (1 + Math.abs(a) + Math.abs(b))
-
-/** A whole number from `minimum` to `maximum`, as a Schema to draw from. */
-export const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+export const near = (a: number, b: number): boolean => approx(a, b)
 
 /** A scene of one square, `a`: what the clip laws show. */
 export const SHOWN: Scene.Scene = /*#__PURE__*/ Scene.overlay(/*#__PURE__*/ Scene.empty(200, 100), [{

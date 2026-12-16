@@ -21,6 +21,7 @@ import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
+import { centreOf } from "../internal/testing/measure.ts"
 
 /** A key a hand presses on a board. */
 export type Key = Extract<Board.Input, { readonly _tag: "Key" }>["key"]
@@ -100,8 +101,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>) =>
         Effect.flatMap(SubscriptionRef.get(board.state), (s) => {
           const m = Drag.mainMarks(s.scene).get(part)
           if (m === undefined) return Effect.die(new Error(`${part} has no mark`))
-          const b = Scene.bounds([m])
-          return Effect.succeed({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
+          return Effect.succeed(centreOf(Scene.bounds([m])))
         }),
       events,
       frames

@@ -24,6 +24,7 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { arbitrary, type LawOptions, type LawResult } from "../../testing/models.ts"
 import type { Key } from "../../testing/session.ts"
+import { centreOf, dist } from "./measure.ts"
 import { check, given, type Holds } from "./run.ts"
 
 /**
@@ -90,8 +91,7 @@ export const pick = <M>(tested: Tested<M>, scene: Scene.Scene, n: number): Optio
 /** The middle of a part's main mark on a scene: where the keys pick it up. None where the scene draws no such part. */
 export const middleOf = (scene: Scene.Scene, part: string): Option.Option<Scene.Point> =>
   Option.map(Option.fromUndefinedOr(Drag.mainMarks(scene).get(part)), (m) => {
-    const b = Scene.bounds([m])
-    return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    return centreOf(Scene.bounds([m]))
   })
 
 /**
@@ -101,7 +101,7 @@ export const middleOf = (scene: Scene.Scene, part: string): Option.Option<Scene.
 export const pressOn = (scene: Scene.Scene, part: string): Option.Option<Scene.Point> =>
   Option.flatMap(Option.fromUndefinedOr(Drag.mainMarks(scene).get(part)), (m) => {
     const b = Scene.bounds([m])
-    const mid = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    const mid = centreOf(b)
     const grid = Array.flatMap(
       Array.range(0, 8),
       (i) =>
@@ -110,7 +110,7 @@ export const pressOn = (scene: Scene.Scene, part: string): Option.Option<Scene.P
           (j) => ({ x: b.x + (b.width * (i + 0.5)) / 9, y: b.y + (b.height * (j + 0.5)) / 9 })
         )
     )
-    const byNearness = Order.mapInput(Order.Number, (p: Scene.Point) => Math.hypot(p.x - mid.x, p.y - mid.y))
+    const byNearness = Order.mapInput(Order.Number, (p: Scene.Point) => dist(p, mid))
     return Array.findFirst(
       [mid, ...Array.sort(grid, byNearness)],
       (p) => Option.exists(Scene.hit(scene, p), (hit) => hit.part === part)

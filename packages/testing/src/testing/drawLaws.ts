@@ -21,7 +21,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { encode, isRec, type Rec } from "../internal/testing/doc.ts"
-import { broken, overModels, thrown, undeclared, verdict } from "../internal/testing/run.ts"
+import { broken, brokenIf, overModels, thrown, undeclared, verdict } from "../internal/testing/run.ts"
 import type { LawOptions, LawResult } from "./models.ts"
 
 /** Input an LLM might still be writing: each top-level field in turn cut off, its list halved, the last part half written. */
@@ -83,7 +83,7 @@ export const drawTotal = <M, E>(
     Effect.gen(function*() {
       for (const width of [undefined, ...(options?.widths ?? [390, 1440])]) {
         const why = yield* draw(model, width)
-        if (Option.isSome(why)) return yield* broken({ model, width }, why.value)
+        yield* brokenIf({ model, width }, why)
       }
       const doc = encode(diagram, model)
       for (const input of isRec(doc) ? [...mistaken(diagram.catalog, doc), ...prefixes(doc)] : []) {
@@ -91,7 +91,7 @@ export const drawTotal = <M, E>(
         if (Result.isFailure(salvaged)) return yield* broken({ input }, salvaged.failure)
         const listed = unlisted(salvaged.success.problems)
         const why = Option.isSome(listed) ? listed : yield* draw(salvaged.success.model, 390)
-        if (Option.isSome(why)) return yield* broken({ input, salvaged: salvaged.success.model }, why.value)
+        yield* brokenIf({ input, salvaged: salvaged.success.model }, why)
       }
       const text = writeJson(doc)
       if (Result.isFailure(text)) return yield* broken({ model }, `does not write as JSON: ${text.failure.message}`)
@@ -101,7 +101,7 @@ export const drawTotal = <M, E>(
         const why = drawn.length === 0
           ? Option.some("prefixes drew nothing")
           : Array.findFirst(drawn, (d) => said(d))
-        if (Option.isSome(why)) return yield* broken({ input }, why.value)
+        yield* brokenIf({ input }, why)
       }
     }), options)
 }

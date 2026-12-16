@@ -12,7 +12,8 @@ export type Lab = readonly [number, number, number]
 /** Encoded channels, each 0 to 1 inside the gamut. */
 export type Rgb = readonly [number, number, number]
 
-const linearOf = (v: number): number => {
+/** An encoded sRGB channel (0 to 1) made linear: the sRGB transfer undone, its sign kept. */
+export const linearOf = (v: number): number => {
   const a = Math.abs(v)
   return Math.sign(v) * (a <= 0.04045 ? a / 12.92 : ((a + 0.055) / 1.055) ** 2.4)
 }

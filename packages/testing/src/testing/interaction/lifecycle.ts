@@ -34,7 +34,6 @@ import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import { int } from "../../internal/testing/attached.ts"
 import {
   answered,
   type BoardMaker,
@@ -48,6 +47,7 @@ import {
 } from "../../internal/testing/interaction.ts"
 import { leakFree } from "../../internal/testing/leakFree.ts"
 import { broken, check, counted, type Tally } from "../../internal/testing/run.ts"
+import { int } from "../../internal/testing/schemas.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { LawOptions, LawResult } from "../models.ts"
 

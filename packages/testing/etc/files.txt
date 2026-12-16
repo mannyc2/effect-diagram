@@ -8,12 +8,16 @@ dist/internal/testing/interaction.d.ts
 dist/internal/testing/interaction.js
 dist/internal/testing/leakFree.d.ts
 dist/internal/testing/leakFree.js
+dist/internal/testing/measure.d.ts
+dist/internal/testing/measure.js
 dist/internal/testing/named.d.ts
 dist/internal/testing/named.js
 dist/internal/testing/oklab.d.ts
 dist/internal/testing/oklab.js
 dist/internal/testing/run.d.ts
 dist/internal/testing/run.js
+dist/internal/testing/schemas.d.ts
+dist/internal/testing/schemas.js
 dist/testing/Ecosystem.d.ts
 dist/testing/Ecosystem.js
 dist/testing/agUiLaws.d.ts

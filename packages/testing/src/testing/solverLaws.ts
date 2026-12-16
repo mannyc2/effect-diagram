@@ -31,6 +31,7 @@ import * as Option from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import { broken, check } from "../internal/testing/run.ts"
+import { int } from "../internal/testing/schemas.ts"
 import type { CheckOptions, LawResult } from "./models.ts"
 
 /** How a solver law runs: how many requests it draws, from which seed, and a replay token. */
@@ -38,8 +39,6 @@ export type SolverLawOptions = CheckOptions
 
 /** How far a placed coordinate may be from where a rule puts it. */
 const EPSILON = 0.5
-
-const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 
 const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(10, 80), h: /*#__PURE__*/ int(10, 60) })
 

@@ -7,6 +7,7 @@
  * @stability unstable
  * @since 1.0.0
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -17,51 +18,50 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { dist } from "../internal/testing/measure.ts"
 import { broken, check } from "../internal/testing/run.ts"
+import { finite, int } from "../internal/testing/schemas.ts"
 import type { LawOptions, LawResult } from "./models.ts"
 
-const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
-const count = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
-
 const Box = /*#__PURE__*/ Schema.TaggedStruct("Box", {
-  x: /*#__PURE__*/ within(-500, 500),
-  y: /*#__PURE__*/ within(-500, 500),
-  width: /*#__PURE__*/ within(1, 400),
-  height: /*#__PURE__*/ within(1, 400),
-  radius: /*#__PURE__*/ within(0, 60)
+  x: /*#__PURE__*/ finite(-500, 500),
+  y: /*#__PURE__*/ finite(-500, 500),
+  width: /*#__PURE__*/ finite(1, 400),
+  height: /*#__PURE__*/ finite(1, 400),
+  radius: /*#__PURE__*/ finite(0, 60)
 })
 const Oval = /*#__PURE__*/ Schema.TaggedStruct("Oval", {
-  cx: /*#__PURE__*/ within(-500, 500),
-  cy: /*#__PURE__*/ within(-500, 500),
-  rx: /*#__PURE__*/ within(1, 300),
-  ry: /*#__PURE__*/ within(1, 300)
+  cx: /*#__PURE__*/ finite(-500, 500),
+  cy: /*#__PURE__*/ finite(-500, 500),
+  rx: /*#__PURE__*/ finite(1, 300),
+  ry: /*#__PURE__*/ finite(1, 300)
 })
 const Star = /*#__PURE__*/ Schema.TaggedStruct("Star", {
-  cx: /*#__PURE__*/ within(-500, 500),
-  cy: /*#__PURE__*/ within(-500, 500),
-  corners: /*#__PURE__*/ count(3, 12),
-  radii: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ within(5, 300)),
-  turn: /*#__PURE__*/ within(0, 6.28),
-  hole: /*#__PURE__*/ within(0, 0.45)
+  cx: /*#__PURE__*/ finite(-500, 500),
+  cy: /*#__PURE__*/ finite(-500, 500),
+  corners: /*#__PURE__*/ int(3, 12),
+  radii: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ finite(5, 300)),
+  turn: /*#__PURE__*/ finite(0, 6.28),
+  hole: /*#__PURE__*/ finite(0, 0.45)
 })
 /**
  * A spur: an open path through a centre, along a way (`angle`): a side across that way `near` on, then back `back`
  * behind the centre, then out along the way to `far` past the side; its last side runs along a ray from the centre.
  */
 const Spur = /*#__PURE__*/ Schema.TaggedStruct("Spur", {
-  cx: /*#__PURE__*/ within(-500, 500),
-  cy: /*#__PURE__*/ within(-500, 500),
-  angle: /*#__PURE__*/ within(0, 6.28),
-  near: /*#__PURE__*/ within(1, 100),
-  half: /*#__PURE__*/ within(1, 100),
-  back: /*#__PURE__*/ within(1, 200),
-  far: /*#__PURE__*/ within(0, 300)
+  cx: /*#__PURE__*/ finite(-500, 500),
+  cy: /*#__PURE__*/ finite(-500, 500),
+  angle: /*#__PURE__*/ finite(0, 6.28),
+  near: /*#__PURE__*/ finite(1, 100),
+  half: /*#__PURE__*/ finite(1, 100),
+  back: /*#__PURE__*/ finite(1, 200),
+  far: /*#__PURE__*/ finite(0, 300)
 })
 /** A mark with no area: a point (`length` 0), or a level or upright line, drawn as a box or as a path. */
 const Flat = /*#__PURE__*/ Schema.TaggedStruct("Flat", {
-  x: /*#__PURE__*/ within(-500, 500),
-  y: /*#__PURE__*/ within(-500, 500),
-  length: /*#__PURE__*/ within(0, 400),
+  x: /*#__PURE__*/ finite(-500, 500),
+  y: /*#__PURE__*/ finite(-500, 500),
+  length: /*#__PURE__*/ finite(0, 400),
   upright: Schema.Boolean,
   path: Schema.Boolean
 })
@@ -73,19 +73,19 @@ type Shape = typeof Shape.Type
 
 /** A map with a determinant over 0: turned, scaled on each axis, sheared and moved. */
 const Map = /*#__PURE__*/ Schema.Struct({
-  turn: /*#__PURE__*/ within(0, 6.28),
-  sx: /*#__PURE__*/ within(0.25, 4),
-  sy: /*#__PURE__*/ within(0.25, 4),
-  shear: /*#__PURE__*/ within(-1, 1),
-  tx: /*#__PURE__*/ within(-1000, 1000),
-  ty: /*#__PURE__*/ within(-1000, 1000)
+  turn: /*#__PURE__*/ finite(0, 6.28),
+  sx: /*#__PURE__*/ finite(0.25, 4),
+  sy: /*#__PURE__*/ finite(0.25, 4),
+  shear: /*#__PURE__*/ finite(-1, 1),
+  tx: /*#__PURE__*/ finite(-1000, 1000),
+  ty: /*#__PURE__*/ finite(-1000, 1000)
 })
 type Map = typeof Map.Type
 
 /** A direction: an angle and a length. */
 const Direction = /*#__PURE__*/ Schema.Struct({
-  angle: /*#__PURE__*/ within(0, 6.28),
-  length: /*#__PURE__*/ within(0.1, 10)
+  angle: /*#__PURE__*/ finite(0, 6.28),
+  length: /*#__PURE__*/ finite(0.1, 10)
 })
 type Direction = typeof Direction.Type
 
@@ -100,10 +100,6 @@ const matrixOf = (m: Map): Scene.Matrix => {
   const s = Math.sin(m.turn)
   return [m.sx * c, m.sx * s, m.shear * c - m.sy * s, m.shear * s + m.sy * c, m.tx, m.ty]
 }
-const apply = (t: Scene.Matrix, p: Scene.Point): Scene.Point => ({
-  x: t[0] * p.x + t[2] * p.y + t[4],
-  y: t[1] * p.x + t[3] * p.y + t[5]
-})
 const linear = (t: Scene.Matrix, p: Scene.Point): Scene.Point => ({
   x: t[0] * p.x + t[2] * p.y,
   y: t[1] * p.x + t[3] * p.y
@@ -193,7 +189,7 @@ const drawnCubics = (mark: Scene.Mark, t: Scene.Matrix | undefined): ReadonlyArr
       p.push(xn + (x0 - xn) / 3, yn + (y0 - yn) / 3, xn + ((x0 - xn) * 2) / 3, yn + ((y0 - yn) * 2) / 3, x0, y0)
     }
     return t === undefined ? p : Array.flatMap(Array.makeBy(p.length / 2, (i) => i), (i) => {
-      const q = apply(t, { x: p[2 * i] ?? 0, y: p[2 * i + 1] ?? 0 })
+      const q = Geometry.apply(t, { x: p[2 * i] ?? 0, y: p[2 * i + 1] ?? 0 })
       return [q.x, q.y]
     })
   })
@@ -215,7 +211,7 @@ const away = (cubics: ReadonlyArray<ReadonlyArray<number>>, q: Scene.Point): num
     for (let i = 0; i + 7 < p.length; i += 6) {
       const d = (s: number) => {
         const b = at(p, i, s)
-        return Math.hypot(b.x - q.x, b.y - q.y)
+        return dist(b, q)
       }
       let s0 = 0
       let d0 = d(0)
@@ -331,7 +327,7 @@ export const traceOnBoundary = (options?: LawOptions): Effect.Effect<LawResult> 
       const [local, inside] = markOf(c.shape)
       const t = matrixOf(c.map)
       const mark = { ...local, transform: t }
-      const o = apply(t, inside)
+      const o = Geometry.apply(t, inside)
       const d = towards(c, t)
       const got = Scene.trace(mark, d, { origin: o })
       if (Option.isNone(got)) return yield* broken(c, "no point from inside the mark")
@@ -364,8 +360,8 @@ export const traceAffine = (options?: LawOptions): Effect.Effect<LawResult> =>
       const plain = Scene.trace(mark, d)
       const mapped = Scene.trace({ ...mark, transform: t }, linear(t, d))
       if (Option.isNone(plain) || Option.isNone(mapped)) return yield* broken(c, "a trace gave no point")
-      const want = apply(t, plain.value)
-      const gap = Math.hypot(mapped.value.x - want.x, mapped.value.y - want.y)
+      const want = Geometry.apply(t, plain.value)
+      const gap = dist(mapped.value, want)
       if (!(gap <= tolerance(want))) {
         return yield* broken(c, `traced at ${mapped.value.x}, ${mapped.value.y}, not the map's ${want.x}, ${want.y}`)
       }
@@ -376,14 +372,14 @@ const Total = /*#__PURE__*/ Schema.Struct({
   shape: Shape,
   map: Map,
   flat: Schema.Boolean,
-  direction: /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ within(-10, 10), y: /*#__PURE__*/ within(-10, 10) }),
+  direction: /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ finite(-10, 10), y: /*#__PURE__*/ finite(-10, 10) }),
   hit: /*#__PURE__*/ Schema.Literals(["outermost", "first"]),
   origin: /*#__PURE__*/ Schema.Union([
     /*#__PURE__*/ Schema.Literals(["anchor", "polylabel"]),
-    /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ within(-2000, 2000), y: /*#__PURE__*/ within(-2000, 2000) })
+    /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ finite(-2000, 2000), y: /*#__PURE__*/ finite(-2000, 2000) })
   ]),
   stroke: /*#__PURE__*/ Schema.Literals(["path", "outer"]),
-  setback: /*#__PURE__*/ within(0, 20),
+  setback: /*#__PURE__*/ finite(0, 20),
   scaling: /*#__PURE__*/ Schema.Literals(["scale", "fixed"])
 })
 type Total = typeof Total.Type
@@ -459,22 +455,22 @@ export const traceTotal = (options?: LawOptions): Effect.Effect<LawResult> =>
 
 /** A scene of marks made from a seed, maybe in a group with a map, and the boxes and points it is asked about. */
 const Spread = /*#__PURE__*/ Schema.Struct({
-  seed: /*#__PURE__*/ count(0, 1_000_000),
-  marks: /*#__PURE__*/ count(0, 300),
+  seed: /*#__PURE__*/ int(0, 1_000_000),
+  marks: /*#__PURE__*/ int(0, 300),
   grouped: Schema.Boolean,
   boxes: /*#__PURE__*/ Schema.Array(
     /*#__PURE__*/ Schema.Struct({
-      x: /*#__PURE__*/ within(-1200, 1200),
-      y: /*#__PURE__*/ within(-1200, 1200),
-      width: /*#__PURE__*/ within(0, 800),
-      height: /*#__PURE__*/ within(0, 800)
+      x: /*#__PURE__*/ finite(-1200, 1200),
+      y: /*#__PURE__*/ finite(-1200, 1200),
+      width: /*#__PURE__*/ finite(0, 800),
+      height: /*#__PURE__*/ finite(0, 800)
     })
   ),
   points: /*#__PURE__*/ Schema.Array(
-    /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ within(-1500, 1500), y: /*#__PURE__*/ within(-1500, 1500) })
+    /*#__PURE__*/ Schema.Struct({ x: /*#__PURE__*/ finite(-1500, 1500), y: /*#__PURE__*/ finite(-1500, 1500) })
   ),
-  k: /*#__PURE__*/ count(0, 12),
-  every: /*#__PURE__*/ count(1, 3)
+  k: /*#__PURE__*/ int(0, 12),
+  every: /*#__PURE__*/ int(1, 3)
 })
 type Spread = typeof Spread.Type
 

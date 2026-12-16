@@ -10,6 +10,7 @@
 import * as Board from "@effect-diagram/board/Board"
 import type * as Stage from "@effect-diagram/board/Stage"
 import * as Camera from "@effect-diagram/scene/Camera"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -21,7 +22,9 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Tested } from "../../internal/testing/interaction.ts"
+import { dist } from "../../internal/testing/measure.ts"
 import { broken, check, countedBy, type Tally } from "../../internal/testing/run.ts"
+import { int } from "../../internal/testing/schemas.ts"
 import type { LawOptions, LawResult } from "../models.ts"
 /** A host whose camera a law moves: what it is called, its input, and the scene it shows as its view draws it. */
 export interface CameraHost {
@@ -42,23 +45,6 @@ export type CameraHosts<R> = (
   camera: Stage.CameraOptions
 ) => Effect.Effect<Array.NonEmptyReadonlyArray<CameraHost>, never, Scope.Scope | R>
 
-const ID: Scene.Matrix = [1, 0, 0, 1, 0, 0]
-
-/** `m` after `n`. */
-const times = (m: Scene.Matrix, n: Scene.Matrix): Scene.Matrix => [
-  m[0] * n[0] + m[2] * n[1],
-  m[1] * n[0] + m[3] * n[1],
-  m[0] * n[2] + m[2] * n[3],
-  m[1] * n[2] + m[3] * n[3],
-  m[0] * n[4] + m[2] * n[5] + m[4],
-  m[1] * n[4] + m[3] * n[5] + m[5]
-]
-
-const apply = (m: Scene.Matrix, p: Scene.Point): Scene.Point => ({
-  x: m[0] * p.x + m[2] * p.y + m[4],
-  y: m[1] * p.x + m[3] * p.y + m[5]
-})
-
 /** The point `m` takes to `p`. */
 const invert = (m: Scene.Matrix, p: Scene.Point): Scene.Point => {
   const det = m[0] * m[3] - m[1] * m[2]
@@ -69,12 +55,10 @@ const invert = (m: Scene.Matrix, p: Scene.Point): Scene.Point => {
 
 const zoomOf = (m: Scene.Matrix): number => Math.hypot(m[0], m[1])
 
-const apart = (p: Scene.Point, q: Scene.Point): number => Math.hypot(p.x - q.x, p.y - q.y)
-
 /** The scene through a view's map of it (after its own camera). */
 const through = (scene: Scene.Scene, view: Scene.Matrix): Scene.Scene => ({
   ...scene,
-  camera: times(view, scene.camera ?? ID)
+  camera: Geometry.times(view, scene.camera ?? Geometry.ID)
 })
 
 /**
@@ -107,10 +91,8 @@ export const boardHost = <M>(tested: Tested<M>, name = "board"): CameraHost => (
 const Zoom = /*#__PURE__*/ Schema.Literals([0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8])
 
 /** A share of the room, in hundredths: where a wheel or a pinch is. */
-const Share = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 100 }))
+const Share = /*#__PURE__*/ int(0, 100)
 const Spot = /*#__PURE__*/ Schema.Struct({ x: Share, y: Share })
-
-const between = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 
 /**
  * A camera input: a wheel, a pinch, or a zoom key. A wheel comes with Control (`ctrl`), Command (`meta`), both or
@@ -122,11 +104,11 @@ const between = (minimum: number, maximum: number) => Schema.Int.check(Schema.is
 const Turn = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Wheel", {
     at: Spot,
-    deltaX: /*#__PURE__*/ between(-300, 300),
+    deltaX: /*#__PURE__*/ int(-300, 300),
     deltaY: /*#__PURE__*/ Schema.Union([
       /*#__PURE__*/ Schema.Literals([-1000, -500, 500, 1000]),
       /*#__PURE__*/ Schema.Literals([-4.78, -1.15, 1.15, 4.78, -14, -13, 13, 14, -101, -100, -99, 99, 100, 101]),
-      /*#__PURE__*/ between(-800, 800)
+      /*#__PURE__*/ int(-800, 800)
     ]),
     ctrl: Schema.Boolean,
     meta: Schema.Boolean
@@ -344,7 +326,7 @@ const viewsOf = (hosts: ReadonlyArray<CameraHost>): Effect.Effect<ReadonlyArray<
 
 /** Where a view's map takes the view point `p` showed before, given the map before. */
 const moving = (before: Scene.Matrix, after: Scene.Matrix) => (p: Scene.Point): Scene.Point =>
-  apply(after, invert(before, p))
+  Geometry.apply(after, invert(before, p))
 
 /**
  * One host's input, from the view it showed before to the one after: the scene point under the input's anchor still
@@ -353,14 +335,14 @@ const moving = (before: Scene.Matrix, after: Scene.Matrix) => (p: Scene.Point): 
  */
 const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stage.CameraOptions) =>
   Effect.gen(function*() {
-    const before = was.scene.camera ?? ID
-    const after = now.scene.camera ?? ID
+    const before = was.scene.camera ?? Geometry.ID
+    const after = now.scene.camera ?? Geometry.ID
     const zoom = zoomOf(before)
     const motion = motionOf(input, zoom, was.scene, o)
     const what = `the ${was.host.name}'s ${named(input)}`
     const to = moving(before, after)
     if (motion._tag === "Zoom") {
-      const off = apart(to(motion.about), motion.about)
+      const off = dist(to(motion.about), motion.about)
       if (off > HALF) return yield* broken(at, `${what} moved the scene point under it ${r(off)} px`)
     }
     const expected = (p: Scene.Point): Scene.Point =>
@@ -372,7 +354,7 @@ const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stag
         : motion._tag === "Pan"
         ? { x: p.x + motion.by.x, y: p.y + motion.by.y }
         : p
-    if (worst(probes(was.scene), (p) => apart(to(p), expected(p))) > HALF) {
+    if (worst(probes(was.scene), (p) => dist(to(p), expected(p))) > HALF) {
       const corner = to({ x: 0, y: 0 })
       return yield* broken(
         at,
@@ -386,7 +368,7 @@ const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stag
     const pinned = pinnedIn(was.scene)
     for (const id of pinned) {
       const pairs = Array.zip(corners(Scene.boundsOf(was.scene, [id])), corners(Scene.boundsOf(now.scene, [id])))
-      const off = worst(pairs, ([p, q]) => apart(p, q))
+      const off = worst(pairs, ([p, q]) => dist(p, q))
       if (off > HALF) return yield* broken(at, `${what} moved ${id}, pinned to the viewport, ${r(off)} px on screen`)
     }
     const moved = motion._tag === "Zoom"
@@ -403,9 +385,9 @@ const agreeing = (at: unknown, views: ReadonlyArray<View>, when: string) =>
     const { host: head, scene: theirs } = first.value
     for (const { host, scene } of Array.drop(views, 1)) {
       for (const p of probes(theirs)) {
-        const mine = apply(scene.camera ?? ID, p)
-        const its = apply(theirs.camera ?? ID, p)
-        if (apart(mine, its) > HALF) {
+        const mine = Geometry.apply(scene.camera ?? Geometry.ID, p)
+        const its = Geometry.apply(theirs.camera ?? Geometry.ID, p)
+        if (dist(mine, its) > HALF) {
           const said = `the ${host.name} shows the scene point ${pt(p)} at ${pt(mine)}, the ${head.name} at ${pt(its)}`
           return yield* broken(at, `${when}, ${said}`)
         }

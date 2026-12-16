@@ -9,9 +9,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-
-/** A whole number in a range. */
-export const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+import { finite, int } from "./schemas.ts"
 
 /** A node's size. */
 export const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(4, 80), h: /*#__PURE__*/ int(4, 80) })
@@ -32,7 +30,7 @@ const GroupPoseSchema = /*#__PURE__*/ Schema.Struct({
   x: /*#__PURE__*/ int(-200, 200),
   y: /*#__PURE__*/ int(-200, 200),
   rotate: /*#__PURE__*/ int(-180, 180),
-  scale: /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0.5, maximum: 2 }))
+  scale: /*#__PURE__*/ finite(0.5, 2)
 })
 type GroupPose = typeof GroupPoseSchema.Type
 

@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { isRec, rec } from "../internal/testing/doc.ts"
-import { broken, failed, overModelsWith, passed } from "../internal/testing/run.ts"
+import { broken, brokenIf, failed, overModelsWith, passed } from "../internal/testing/run.ts"
 import type { LawOptions, LawResult } from "./models.ts"
 
 /**
@@ -142,7 +142,7 @@ export const paintOnly = <M, E>(
         const work = Look.affects(base, recoloured)
         if (work === "layout") return yield* broken({ colours }, "a change of palettes takes layout")
         const moved = unpainted(drawn, yield* draw(model, recoloured))
-        if (Option.isSome(moved)) return yield* broken({ model, colours }, moved.value)
+        yield* brokenIf({ model, colours }, moved)
         if (defs === undefined) return
         const restyled = Look.merge(base, { defs })
         const paint = Look.affects(base, restyled)
@@ -153,7 +153,7 @@ export const paintOnly = <M, E>(
         const own = isRec(model) && isRec(model["look"]) ? model["look"] : undefined
         const painted = Scene.repaint(drawn, Look.forType(Look.merge(restyled, own), diagram.name))
         const stale = unrepainted(painted, yield* draw(model, restyled))
-        if (Option.isSome(stale)) return yield* broken({ model, defs }, stale.value)
+        yield* brokenIf({ model, defs }, stale)
       }),
     options
   )

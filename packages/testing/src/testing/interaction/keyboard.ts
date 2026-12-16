@@ -40,7 +40,9 @@ import {
   type Tested,
   toldSince
 } from "../../internal/testing/interaction.ts"
+import { dist } from "../../internal/testing/measure.ts"
 import { broken, check, counted, explain, given } from "../../internal/testing/run.ts"
+import { int, Pick255 } from "../../internal/testing/schemas.ts"
 import { arbitrary, type LawOptions, type LawResult } from "../models.ts"
 
 /** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
@@ -50,7 +52,7 @@ export type AnnouncerMaker = (
 
 const Gap = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.Literals([0, 1, 125, 249, 250, 251, 500]),
-  /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 400 }))
+  /*#__PURE__*/ int(0, 400)
 ])
 
 /** One announcement of a burst: the ms after the one before, its key and its level. */
@@ -185,9 +187,9 @@ export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Eff
  * how the keys take a line (by its body, or by its end `from` or `to`; a part with no ends by its body whatever).
  */
 const Gesture = /*#__PURE__*/ Schema.Struct({
-  part: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 })),
+  part: Pick255,
   arrows: /*#__PURE__*/ Schema.Array(Arrow).check(/*#__PURE__*/ Schema.isBetweenLength(1, 4)),
-  end: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 3 })),
+  end: /*#__PURE__*/ int(0, 3),
   grab: /*#__PURE__*/ Schema.Literals(["body", "from", "to"])
 })
 type Gesture = typeof Gesture.Type
@@ -379,8 +381,7 @@ const byPointer = <M, R>(
         )
       }
       const to = place.success
-      const near = (p: Result.Result<Scene.Point, unknown>) =>
-        Result.isSuccess(p) && Math.hypot(p.success.x - to.x, p.success.y - to.y) < APART
+      const near = (p: Result.Result<Scene.Point, unknown>) => Result.isSuccess(p) && dist(p.success, to) < APART
       if (Array.some(places, ([key, p]) => key !== choice.key && near(p))) return
       const pointer = yield* pointed(make, c.model, c.part, press, to)
       if (Option.isNone(pointer)) continue

@@ -16,9 +16,8 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { broken, check } from "../internal/testing/run.ts"
+import { finite } from "../internal/testing/schemas.ts"
 import type { CheckOptions, LawResult } from "./models.ts"
-
-const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
 
 /**
  * A box cut to a clip, the map it is drawn through, and a point pressed.
@@ -33,23 +32,23 @@ const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.
  * - `under` puts a box with no clip under everything, for a hidden press to fall through to.
  */
 const Case = /*#__PURE__*/ Schema.Struct({
-  x: /*#__PURE__*/ within(-500, 500),
-  y: /*#__PURE__*/ within(-500, 500),
-  width: /*#__PURE__*/ within(60, 400),
-  height: /*#__PURE__*/ within(60, 400),
+  x: /*#__PURE__*/ finite(-500, 500),
+  y: /*#__PURE__*/ finite(-500, 500),
+  width: /*#__PURE__*/ finite(60, 400),
+  height: /*#__PURE__*/ finite(60, 400),
   shape: /*#__PURE__*/ Schema.Literals(["Rect", "Ellipse", "Outline"]),
-  across: /*#__PURE__*/ within(0, 1),
-  down: /*#__PURE__*/ within(0, 1),
-  hx: /*#__PURE__*/ within(20, 150),
-  hy: /*#__PURE__*/ within(20, 150),
+  across: /*#__PURE__*/ finite(0, 1),
+  down: /*#__PURE__*/ finite(0, 1),
+  hx: /*#__PURE__*/ finite(20, 150),
+  hy: /*#__PURE__*/ finite(20, 150),
   on: /*#__PURE__*/ Schema.Literals(["mark", "group", "outer"]),
-  turn: /*#__PURE__*/ within(0, 6.28),
-  sx: /*#__PURE__*/ within(0.5, 3),
-  sy: /*#__PURE__*/ within(0.5, 3),
-  tx: /*#__PURE__*/ within(-1000, 1000),
-  ty: /*#__PURE__*/ within(-1000, 1000),
-  u: /*#__PURE__*/ within(-0.25, 1.25),
-  v: /*#__PURE__*/ within(-0.25, 1.25),
+  turn: /*#__PURE__*/ finite(0, 6.28),
+  sx: /*#__PURE__*/ finite(0.5, 3),
+  sy: /*#__PURE__*/ finite(0.5, 3),
+  tx: /*#__PURE__*/ finite(-1000, 1000),
+  ty: /*#__PURE__*/ finite(-1000, 1000),
+  u: /*#__PURE__*/ finite(-0.25, 1.25),
+  v: /*#__PURE__*/ finite(-0.25, 1.25),
   under: Schema.Boolean
 })
 type Case = typeof Case.Type

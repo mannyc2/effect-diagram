@@ -29,6 +29,7 @@ import {
   threw,
   undeclared
 } from "../internal/testing/run.ts"
+import { Pick255 } from "../internal/testing/schemas.ts"
 import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import { TestTextMetrics } from "./text.ts"
 
@@ -56,7 +57,7 @@ export const roundTrip = <M>(
 }
 
 /** Which part an edit takes: counted round the model's parts. */
-const Pick = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 }))
+const Pick = Pick255
 
 /**
  * Applying a diff then its inverse gives back the model: for a pair of models, and for a part of the first removed

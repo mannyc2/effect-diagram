@@ -45,12 +45,12 @@ import {
   GUIDE_ATTACH,
   GUIDE_POSED,
   GUIDE_SHAPED,
-  int,
   type Move,
   placedOf
 } from "../internal/testing/attached.ts"
 import { CardSchema, GUIDE_NAMED, LayoutSchema, namedVisual, twice } from "../internal/testing/named.ts"
-import { broken, check } from "../internal/testing/run.ts"
+import { broken, brokenIf, check } from "../internal/testing/run.ts"
+import { int } from "../internal/testing/schemas.ts"
 import type { LawOptions, LawResult } from "./models.ts"
 
 /** How a Visual law runs: how many visuals it draws, from which seed, a replay token, and the look. */
@@ -389,10 +389,10 @@ export const connectAttached = (options?: VisualLawOptions): Effect.Effect<LawRe
         const { boxAt, maps } = placedOf(c)
         for (const i of Array.makeBy(refs.length - 1, (i) => i)) {
           const why = detached(scene, `e${i}`, [boxAt(i), boxAt(i + 1)], c.route === "orthogonal", maps)
-          if (Option.isSome(why)) return yield* broken(c, why.value)
+          yield* brokenIf(c, why)
         }
         const leader = detached(scene, "note", [undefined, boxAt(0)], false, maps)
-        if (Option.isSome(leader)) return yield* broken(c, leader.value)
+        yield* brokenIf(c, leader)
       }),
     options
   )
@@ -588,8 +588,7 @@ export interface IdsOptions extends VisualLawOptions {
  * those drawings instead.
  */
 export const idsOnce = (options?: IdsOptions): Effect.Effect<LawResult, never, Text.TextMetrics> => {
-  const onceIn = (scene: Scene.Scene, at: unknown) =>
-    Option.match(twice(scene), { onNone: () => Effect.void, onSome: (why) => broken(at, why) })
+  const onceIn = (scene: Scene.Scene, at: unknown) => brokenIf(at, twice(scene))
   if (options?.scenes !== undefined) {
     return check("idsOnce", undefined, options.scenes, ([name, scene]) => onceIn(scene, name), options)
   }

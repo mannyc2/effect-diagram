@@ -18,6 +18,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
+import { centreOf, dist } from "../internal/testing/measure.ts"
 import { checklist } from "../internal/testing/run.ts"
 import type { LawResult } from "./models.ts"
 
@@ -125,7 +126,7 @@ const centres = (scene: Scene.Scene, collection: string): ReadonlyMap<string, Sc
   const out = new Map<string, Scene.Point>()
   for (const [part, marks] of byPart) {
     const b = Scene.bounds(marks)
-    out.set(part, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
+    out.set(part, centreOf(b))
   }
   return out
 }
@@ -145,7 +146,7 @@ const moves = <M, E>(
     const now = centres(after, edit.collection)
     const moved = Array.filterMap(Array.fromIterable(was), ([part, p]) => {
       const q = now.get(part)
-      return part === edit.part || q === undefined ? Result.failVoid : Result.succeed(Math.hypot(q.x - p.x, q.y - p.y))
+      return part === edit.part || q === undefined ? Result.failVoid : Result.succeed(dist(q, p))
     })
     const diagonal = Math.hypot(before.width, before.height)
     const mean = moved.length === 0 || diagonal === 0 ? 0 : Number.sumAll(moved) / moved.length / diagonal

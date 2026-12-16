@@ -234,6 +234,8 @@ dist/types/state/mermaid.d.ts
 dist/types/state/mermaid.js
 dist/types/state/model.d.ts
 dist/types/state/model.js
+dist/types/swimlane/drag.d.ts
+dist/types/swimlane/drag.js
 dist/types/swimlane/draw.d.ts
 dist/types/swimlane/draw.js
 dist/types/swimlane/index.d.ts
@@ -284,6 +286,8 @@ dist/types/venn/mermaid.d.ts
 dist/types/venn/mermaid.js
 dist/types/venn/model.d.ts
 dist/types/venn/model.js
+dist/types/wardley/drag.d.ts
+dist/types/wardley/drag.js
 dist/types/wardley/draw.d.ts
 dist/types/wardley/draw.js
 dist/types/wardley/index.d.ts

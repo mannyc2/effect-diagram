@@ -7,9 +7,17 @@ holds it to that), and Effect UI renders every page.
 ```sh
 bun run docs:build                 # apps/docs/dist, from the repository root
 bun apps/docs/src/serve.ts         # dist at http://localhost:4321
+bun apps/docs/src/serve.ts --watch # the same, built first and again on every save
 bun run test --project docs        # every example, the guides' code, the pages
 bun apps/docs/scripts/facts.ts     # the repository's own facts, again, into examples/data
 ```
+
+`--watch` keeps the preview fresh (`src/watch.ts`, spec 07 §2.4). The build is a layer kept in Effect's `LayerRef`:
+it is made as the preview starts and again whenever a file under `guides`, `examples`, `src`, `tours` or `scripts`
+changes, in a process of its own so every module is read anew. A request reads the build through the `LayerRef`, so
+it waits for a build under way and never sees a page half-written; a build that fails answers every page with what it
+said, until the next change. The browser is not told: reload the page. A change to the library under `packages/` is
+not watched; save a file of the docs to build again.
 
 ## Add an example
 
@@ -81,7 +89,8 @@ A new example writes its two snapshots on its first run: read them as you would 
 drawings, `bun run test --project docs -u` writes them again, and the diff shows what moved.
 
 `test/guides.test.ts` checks that each guide shows its files whole, runs them and checks the prose against what they
-return, follows every link a guide makes, and finds every example of a feature shown by one guide, but those
+return (`test/guidePrograms.test.ts` runs the larger programs, each expected value worked by hand beside it), follows
+every link a guide makes, and finds every example of a feature shown by one guide, but those
 `guides/index.ts` leaves on their sheets (`sheetsOnly`). `test/pages.test.ts` renders the guides, with the examples
 they show, and the type pages, decodes their documents and finds every anchor on the page.
 `test/search.test.ts` covers the old gallery's search, and `test/alt.test.ts` its cards' alt text.
@@ -236,7 +245,7 @@ fetches the text (`src/islands/playExample.ts`) before it reads the address.
 A room, a type page's or the homepage's, cuts from form to form until its slider first moves. Then it loads the morph
 (`src/islands/RoomMorph.ts`, plain DOM, bundled on its own as `assets/room-morph.js`) and the page's forms (a JSON file
 the build writes, each scene without its description), and from then on each change of form plays for 200 ms:
-`Motion.between` the scene on screen and the form due, each frame written by `Svg.write` over the hidden forms. A reader
+`Transition.between` the scene on screen and the form due, each frame written by `Svg.write` over the hidden forms. A reader
 who asks for less motion keeps the cut, and loads none of it; so does a page whose one-liner has one form.
 
 ## The character

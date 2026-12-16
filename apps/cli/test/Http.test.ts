@@ -8,6 +8,7 @@
  */
 import * as Assets from "@effect-diagram/render/Assets"
 import { describe, expect, it } from "@effect/vitest"
+import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
@@ -187,7 +188,7 @@ describe("the host's client", () => {
   it.effect("tries the next address checked while one cannot be reached, and says the last one's error", () =>
     Effect.gen(function*() {
       const table = { "cdn.test": ["93.184.216.34", "93.184.216.35", "93.184.216.36"] }
-      const sentTo = (r: { readonly sent: ReadonlyArray<Sent> }) => r.sent.map((s) => s.href)
+      const sentTo = (r: { readonly sent: ReadonlyArray<Sent> }) => Array.map(r.sent, (s) => s.href)
       // The first is down: the second answers, and the third is never asked.
       const second = yield* through("https://cdn.test/a.png", table, undefined, { down: ["93.184.216.34"] })
       expect([second.outcome, sentTo(second), second.sent[1]?.host, second.sent[1]?.serverName]).toEqual([

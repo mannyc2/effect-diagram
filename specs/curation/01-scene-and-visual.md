@@ -1885,3 +1885,25 @@ const scatter = Visual.marks({
 - [x] **AI Agent / LLM Author:** Compact orthogonal vocabulary (`row`/`column`/`grid`/`withBackdrop`/`withOverlay`/`withRelations`);
       `LayoutError` names exact `reason`, `node`, `dimensions`, and conflicting `owners`; `Scene.lint` and `Look.audit`
       return structured `Problem`s; `Look.Schema` and `Scene.Schema` are self-describing Effect Schemas.
+
+## 6. Recorded export differences (M6)
+
+Names the packages export that §3's blocks do not list, found by `bench/audit/curation-diff.ts` (FINISH.md goal 1) and
+recorded here as built, so that the script fails only on a difference nobody has written down. A row "named in the
+sheets" holds names a sheet already names outside the blocks (as `Module.name`, or in §2's audit of v1's exports); a
+row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is documented in its module's source, and
+none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
+stays a failure until it is built or the user strikes it.
+
+| Module         | Names                                                                                                                  | Why                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `scene/Camera` | `Placement`, `fromSpace`, `toSpace`                                                                                    | Named in the sheets outside the blocks      |
+| `scene/Color`  | `outsideOf`, `toOklab`                                                                                                 | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Look`   | `ThemeService`, `layer`, `withOverride`                                                                                | Named in the sheets outside the blocks      |
+| `scene/Look`   | `layerTheme`                                                                                                           | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Scene`  | `Manifest`, `manifestOf`                                                                                               | Named in the sheets outside the blocks      |
+| `scene/Scene`  | `PlaceOptions`, `PlacementOptions`, `Spanning`, `extent`, `isMark`, `matrixOf`, `place`, `placementOf`, `surfaceUnder` | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Solver` | `Size`                                                                                                                 | Named in the sheets outside the blocks      |
+| `scene/Solver` | `isLayoutError`                                                                                                        | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Visual` | `audit`                                                                                                                | Named in the sheets outside the blocks      |
+| `scene/Visual` | `Audit`, `BesideOptions`, `CompileSyncOptions`, `prepareSync`                                                          | In no sheet: as built (M0–M5), not reviewed |

@@ -53,9 +53,15 @@ exports and swappable `Layer`s** (`PAT-20`, `API-09`):
 
 ### 3.1 `@effect-diagram/agent` Additions (`animate` Verb) & Subpath `@effect-diagram/agent/AgUi`
 
+_Restated at M6 to the surface M3 and M5 built. The sheet first sketched an event union of its own
+(`PROVISIONAL_SCENE`, `TEXT_DELTA`) and a `stream` method; the module instead serves AG-UI's own events
+(`effect/ai/AgUiSchema`) through `AgUiServer`, with two `CUSTOM` events on top, and its names lose the `AgUi` prefix
+the module already gives them. `animate` takes a story or a motion spec._
+
 ```ts
+import type * as Story from "@effect-diagram/core/Story"
 import type * as Problem from "@effect-diagram/doc/Problem"
-import type * as Signal from "@effect-diagram/motion/Signal"
+import type * as AgUiSchema from "effect/ai/AgUiSchema"
 import type * as LanguageModel from "effect/ai/LanguageModel"
 import type * as Effect from "effect/Effect"
 import type * as Schema from "effect/Schema"
@@ -65,73 +71,82 @@ import type * as Agent from "./Agent.ts"
 // ── New `animate` Verb on `@effect-diagram/agent/Agent` ──────────────────────
 
 export interface AnimateParams {
-  /** Base diagram (`{ type, model }`, Mermaid string, or `{ ref }`) or sequence of `Story` steps. */
+  /** The diagram (`{ type, model }`, Mermaid or line-form text, or `{ ref }`): a story's base, or what a motion spec moves. */
   readonly diagram: Agent.Input
-  /** Declarative animation spec validated against `Motion.SpecSchema`. */
-  readonly motion: unknown
-  /** Audit frame rate (default `30`). */
-  readonly fps?: Signal.Fps | undefined
-  /** Minimum legible text floor for `Motion.audit` (default `12` px). */
+  /** A story after the diagram: its later entries as `Story.SpecSchema` writes them. Not with `motion`. */
+  readonly story?: ReadonlyArray<Story.EntrySpec> | undefined
+  /** A motion spec, checked against `Motion.SpecSchema`: the diagram is drawn and shown first. Not with `story`. */
+  readonly motion?: unknown
+  /** Frames a second the audit looks at besides every clip's ends: above 0, at most 120 (`10`). */
+  readonly fps?: number | undefined
+  /** The least text size in px a frame may draw (`11`). */
   readonly minText?: number | undefined
-  /** Output format (`"audit"` reports findings only; `"frames"` returns keyframe SVGs/PNGs). */
+  /** `"audit"` (the default) reports what the timeline does and what is wrong with it; `"frames"` adds keyframe SVGs. */
   readonly as?: "audit" | "frames" | undefined
+  readonly scheme?: "light" | "dark" | undefined
 }
 
 export interface AnimateResult {
   readonly ok: boolean
   readonly durationMs: number
+  readonly labels: ReadonlyArray<{ readonly name: string; readonly atMs: number }>
   readonly findings: ReadonlyArray<
-    {
-      readonly startMs: number
-      readonly endMs: number
-      readonly clipId?: string | undefined
-      readonly problem: Problem.Problem
-    }
+    { readonly startMs: number; readonly endMs: number; readonly problem: Problem.Problem }
   >
+  readonly problems: ReadonlyArray<Problem.Problem>
+  /** At most twelve keyframes, with `as: "frames"`. */
+  readonly frames?: ReadonlyArray<{ readonly atMs: number; readonly svg: string }> | undefined
   readonly summary: string
   readonly ref?: Agent.RefId | undefined
 }
 
 export const AnimateParams: Schema.Codec<AnimateParams, unknown>
 export const AnimateResult: Schema.Codec<AnimateResult, unknown>
-/** Compile, audit, and optionally render an agent-authored animation spec (`Effect.fn("effect-diagram/Agent/animate")`). */
+/** Compile, audit, and optionally draw an agent-authored story or motion spec (`Effect.fn("effect-diagram/Agent/animate")`). */
 export const animate: (params: AnimateParams) => Effect.Effect<AnimateResult, never, Agent.Requirements>
 
 // ── Subpath `@effect-diagram/agent/AgUi` (`effect/ai/AgUi`, Tier B) ──────────
 
 export declare namespace AgUi {
-  export interface AgUiOptions {
+  export interface Options {
     /** Which agent verbs to expose to the model (default: `["guide", "check", "draw", "edit", "animate"]`). */
     readonly verbs?: ReadonlyArray<Agent.Verb> | undefined
-    /** Emit incremental `Diagram.prefixes` provisional scenes while the LLM streams model JSON (default `true`). */
+    /** Draw a diagram the model is still writing, as `PROVISIONAL` events (default `true`). */
     readonly streamProvisional?: boolean | undefined
     /** Optional system instructions appended after `Agent.instructions`. */
     readonly system?: string | undefined
+    /** The most rounds a run takes (default `8`). */
+    readonly maxSteps?: number | undefined
   }
 
-  export type AgUiEvent =
-    | { readonly _tag: "RUN_STARTED"; readonly runId: string }
-    | {
-      readonly _tag: "PROVISIONAL_SCENE"
-      readonly runId: string
-      readonly svg: string
-      readonly problems: ReadonlyArray<Problem.Problem>
-    }
-    | { readonly _tag: "TOOL_CALL_RESULT"; readonly runId: string; readonly verb: Agent.Verb; readonly summary: string }
-    | { readonly _tag: "TEXT_DELTA"; readonly runId: string; readonly delta: string }
-    | { readonly _tag: "RUN_FINISHED"; readonly runId: string; readonly ref?: Agent.RefId | undefined }
-    | { readonly _tag: "RUN_ERROR"; readonly runId: string; readonly message: string }
-
-  export interface AgUiHandler {
-    readonly stream: (
-      input: { readonly runId: string; readonly prompt: string; readonly ref?: Agent.RefId | undefined }
-    ) => Stream.Stream<AgUiEvent>
+  /** The name of the `CUSTOM` event that carries a diagram the model is still writing: `"effect-diagram/provisional"`. */
+  export const PROVISIONAL: string
+  export interface Provisional {
+    readonly toolCallId: string
+    readonly verb: Agent.Verb
+    readonly type: string
+    readonly svg: string
+    readonly problems: ReadonlyArray<Problem.Problem>
   }
 
-  /** Build a provider-agnostic AG-UI streaming handler over any `LanguageModel` (`Effect.fn`). */
+  /** The name of the `CUSTOM` event that follows an `animate` call's result: `"effect-diagram/animation"`. */
+  export const ANIMATION: string
+  export interface Animation {
+    readonly toolCallId: string
+    readonly durationMs: number
+    readonly labels: ReadonlyArray<{ readonly name: string; readonly atMs: number }>
+    readonly frames: ReadonlyArray<{ readonly atMs: number; readonly svg: string }>
+  }
+
+  /** A run as AG-UI's own events, what `AgUiServer.handler` serves: `RUN_STARTED` to `RUN_FINISHED`, or `RUN_ERROR`. */
+  export interface Handler {
+    readonly run: (input: AgUiSchema.RunAgentInput) => Stream.Stream<AgUiSchema.Event>
+  }
+
+  /** Build a provider-agnostic AG-UI handler over any `LanguageModel` (`Effect.fn("effect-diagram/AgUi/handler")`). */
   export const handler: (
-    options?: AgUiOptions
-  ) => Effect.Effect<AgUiHandler, never, Agent.Requirements | LanguageModel.LanguageModel>
+    options?: Options
+  ) => Effect.Effect<Handler, never, Agent.Requirements | LanguageModel.LanguageModel>
 }
 ```
 
@@ -183,6 +198,7 @@ export const layerHttp: (options: HttpAssetsOptions) => Layer.Layer<Assets.Asset
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Effect from "effect/Effect"
 import type * as EventGroup from "effect/eventlog/EventGroup"
+import type * as EventJournal from "effect/eventlog/EventJournal"
 import type * as EventLog from "effect/eventlog/EventLog"
 import type * as Layer from "effect/Layer"
 import type * as Schema from "effect/Schema"
@@ -195,12 +211,12 @@ export const HlcSchema: Schema.Codec<Board.Hlc>
 export const DiagramEvents: EventGroup.EventGroup<
   | EventGroup.Event<
     "ModelPatched",
-    { readonly documentId: string; readonly hlc: Board.Hlc; readonly patch: Patch.Patch },
+    { readonly documentId: string; readonly hlc: Board.Hlc; readonly patch: Patch.Patch; readonly by?: string },
     never
   >
   | EventGroup.Event<
     "LookPatched",
-    { readonly documentId: string; readonly hlc: Board.Hlc; readonly patch: Patch.Patch },
+    { readonly documentId: string; readonly hlc: Board.Hlc; readonly patch: Patch.Patch; readonly by?: string },
     never
   >
   | EventGroup.Event<
@@ -209,6 +225,12 @@ export const DiagramEvents: EventGroup.EventGroup<
     never
   >
 >
+
+// `by` is the edit's author (`Board.Author`), a plain string on the wire (the log's binary layout takes no string
+// union); absent, the user, and an author a replica does not know reads as the user (M5).
+
+/** One of the board's events, its tag and its payload (M3). */
+export type DiagramEvent = Event.TaggedPayload<EventGroup.Events<typeof DiagramEvents>> // `effect/eventlog/Event`
 
 /** Live `Board.Persistence` Layer backed by `effect/eventlog` with deterministic HLC replay and drag-preserving rebase. */
 export const layer: Layer.Layer<Board.Persistence, never, EventLog.EventLog>
@@ -223,6 +245,14 @@ export const sync: {
     options: { readonly documentId: string }
   ): Effect.Effect<void, never, Scope.Scope | EventLog.EventLog>
 }
+
+/** A document's events compacted: the newest snapshot and every event after it, in time order (M3; the log's compaction). */
+export const compact: (events: ReadonlyArray<DiagramEvent>) => ReadonlyArray<DiagramEvent>
+
+/** A document's events as the log holds them, in the log's order (M3; a replay orders them by time). */
+export const events: (
+  documentId: string
+) => Effect.Effect<ReadonlyArray<DiagramEvent>, EventJournal.EventJournalError, EventLog.EventLog>
 ```
 
 ### 3.4 Host-Only Adapters (`apps/cli` — Never Under `packages/*`)
@@ -271,3 +301,17 @@ export const layerOtlp: (url: string) => Layer.Layer<never>
       `Board.Persistence`, `Video.Encoder`, `LanguageModel.LanguageModel`) cleanly separable from core bundles.
 - [x] **AI Agent / LLM Author:** `Agent.animate` exposes `Motion.SpecSchema` + `Motion.audit` directly over MCP/Toolkit/AG-UI
       so agents verify legibility and temporal integrity without eyeballing video frames.
+
+## 6. Recorded export differences (M6)
+
+Names the packages export that §3's blocks do not list, found by `bench/audit/curation-diff.ts` (FINISH.md goal 1) and
+recorded here as built, so that the script fails only on a difference nobody has written down. A row "named in the
+sheets" holds names a sheet already names outside the blocks (as `Module.name`, or in §2's audit of v1's exports); a
+row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is documented in its module's source, and
+none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
+stays a failure until it is built or the user strikes it.
+
+| Module        | Names                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Why                                         |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `agent/Agent` | `Capabilities`, `Capability`, `CheckParams`, `CheckResult`, `DiffParams`, `DiffResult`, `DrawParams`, `DrawResult`, `EditParams`, `EditResult`, `GuideParams`, `GuideResult`, `Input`, `McpOptions`, `MovesParams`, `MovesResult`, `RefId`, `Refs`, `RefsOptions`, `Reply`, `Requirements`, `Tools`, `Verb`, `VerbTool`, `Verbs`, `capabilities`, `check`, `describeCapabilities`, `descriptions`, `diff`, `draw`, `edit`, `guide`, `handlers`, `instructions`, `mcp`, `mcpHttp`, `mcpStdio`, `moves`, `refs`, `skill`, `toolkit`, `toolkitLayer` | Named in the sheets outside the blocks      |
+| `agent/Agent` | `CastParams`, `CastResult`, `FilmInput`, `FilmKey`, `FilmLine`, `FilmPlanParams`, `FilmPlanResult`, `FilmSheetParams`, `FilmSheetResult`, `PlannedFilm`, `cast`, `film`, `filmPlan`, `filmSheet`, `motionInstructions`, `motionSkill`                                                                                                                                                                                                                                                                                                             | In no sheet: as built (M0–M5), not reviewed |

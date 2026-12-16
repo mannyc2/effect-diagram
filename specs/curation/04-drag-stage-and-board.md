@@ -1020,3 +1020,26 @@ _Written in M1 against the contracts, each `@ts-expect-error` pinned with its co
       and pass the exact same 18 black-box `DragTesting.feel` & Wrapping laws.
 - [x] **AI Agent / LLM Author:** `Board.Event` & `Board.snapshot` expose structured `Problem`s and HLC versions;
       `DragTesting.feel` reports machine-readable `counterexample`s per law without visual QA.
+
+## 6. Recorded export differences (M6)
+
+Names the packages export that §3's blocks do not list, found by `bench/audit/curation-diff.ts` (FINISH.md goal 1) and
+recorded here as built, so that the script fails only on a difference nobody has written down. A row "named in the
+sheets" holds names a sheet already names outside the blocks (as `Module.name`, or in §2's audit of v1's exports); a
+row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is documented in its module's source, and
+none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
+stays a failure until it is built or the user strikes it.
+
+| Module             | Names                                                                                                                                                | Why                                         |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `board/A11y`       | `layerRecorder`, `layerUi`, `make`                                                                                                                   | Named in the sheets outside the blocks      |
+| `board/A11y`       | `AnnounceOptions`, `Announcement`, `AnnouncementLog`, `Level`, `WINDOW_MS`, `announce`, `layerRef`                                                   | In no sheet: as built (M0–M5), not reviewed |
+| `board/Board`      | `Recorded`, `Size`, `makeRecorded`                                                                                                                   | Named in the sheets outside the blocks      |
+| `board/Board`      | `CastOptions`, `Landed`, `PageOptions`, `acceptWhen`, `accepted`, `cast`, `host`, `landed`, `layerPersistenceMemory`, `page`, `rejected`, `toScreen` | In no sheet: as built (M0–M5), not reviewed |
+| `board/BoardView`  | `Options`                                                                                                                                            | Named in the sheets outside the blocks      |
+| `board/ToolState`  | `start`                                                                                                                                              | Named in the sheets outside the blocks      |
+| `board/ToolState`  | `Active`, `BoardInput`, `PointerContext`, `enter`, `exit`, `isIn`, `pointer`, `pointerIdle`, `run`, `stay`, `step`                                   | In no sheet: as built (M0–M5), not reviewed |
+| `board/ui`         | `DiagramView`, `Figure`, `Responsive`                                                                                                                | Named in the sheets outside the blocks      |
+| `board/ui/testing` | `TestBoard`, `make`                                                                                                                                  | Named in the sheets outside the blocks      |
+| `board/ui/testing` | `mount`                                                                                                                                              | In no sheet: as built (M0–M5), not reviewed |
+| `drag/Drag`        | `actionsOf`, `grabOf`, `grabPoint`, `play`, `sample`, `solve`, `targetOf`                                                                            | In no sheet: as built (M0–M5), not reviewed |

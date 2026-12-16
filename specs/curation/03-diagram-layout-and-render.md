@@ -69,7 +69,7 @@ Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
 | v1 Export                                                                                                                                                                                                                                                                                                      | Cross-Repo Usage                            | Disposition                                    | v2 Contract / Rationale                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Frames.Still`                                                                                                                                                                                                                                                                                                 | `bench/reel.ts`, `cli`                      | **Rename → `Frames.Frame`**                    | Canonical name freed once `Scene.Frame` became `Viewport`; adds ping-pong buffer release handle (`release: Effect.Effect<void>`).                                                                                                                                                          |
-| `Frames.Seekable`, `Options`, `times`, `stream`                                                                                                                                                                                                                                                                | `cli`, `reel.ts`, `docs`                    | **Upgrade**                                    | Integer `Tick` + rational `Signal.Fps`, `Viewport.Viewport`, optional static `manifest()`, single-pass evaluation, K=2×workers ping-pong `Transferable.Uint8Array` pool (`< 64 KB/frame`), static world-space grain seed, `Effect.fn` + `Metric`.                                          |
+| `Frames.Seekable`, `Options`, `times`, `stream`                                                                                                                                                                                                                                                                | `cli`, `reel.ts`, `docs`                    | **Upgrade**                                    | Integer `Tick` + rational `Units.Fps`, `Viewport.Viewport`, optional static `manifest()`, single-pass evaluation, K=2×workers ping-pong `Transferable.Uint8Array` pool (`< 64 KB/frame`), static world-space grain seed, `Effect.fn` + `Metric`.                                           |
 | `Png.write`                                                                                                                                                                                                                                                                                                    | `agent`, `board`, `cli`, `docs`, `fx`       | **Upgrade (`dual` + Literal + Baked Strokes)** | Predicate-form `dual` + `Effect.fn("effect-diagram/Png/write")`; uses `Svg.writeWithFonts({ colorMode: "literal", background, font: "none" })` (zero regex `<rect>` hacks); bakes `strokeScaling: "fixed"` transforms into geometry for `resvg` parity (Appendix A #1); `RcRef` WASM init. |
 | `Png.Rasterizer`, `PngError`, `Format`, `SessionOptions`, `Raster`, `Session`, `layerWasm`, `layerWasmPool`, `layerNative`                                                                                                                                                                                     | `agent`, `board`, `cli`, `reel.ts`, `docs`  | **Keep & Upgrade**                             | Add **`Png.layerAuto`** (`Layer.catchCause` chain: native → WASM pool → WASM); `Session.render` supports preallocated transferable target buffer for ping-pong pooling.                                                                                                                    |
 | `Assets.mimeOf`, `Assets.sizeOf`                                                                                                                                                                                                                                                                               | `agent`, `effect-diagram`                   | **Upgrade → `Option`**                         | Return `Option.Option<Mime>` / `Option.Option<Scene.Size>` instead of `\| undefined` (`API-06`).                                                                                                                                                                                           |
@@ -168,9 +168,10 @@ export interface EffectEngine {
   readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed, Solver.LayoutError>
 }
 
-export const DirectionSchema: Schema.Codec<Direction>
-export const RuleSchema: Schema.Codec<Rule>
-export const SettingsSchema: Schema.Codec<Settings>
+/** Each Schema carries its type's name, as built (`Layout.Rule` is the type and its codec): no `…Schema` twins. */
+export const Direction: Schema.Codec<Direction>
+export const Rule: Schema.Codec<Rule>
+export const Settings: Schema.Codec<Settings>
 export const ReducerSettings: Reducer.Reducer<Settings>
 export const combiner: Combiner.Combiner<Settings>
 
@@ -337,7 +338,8 @@ export const isDiagram: (u: unknown) => u is Any
 
 // ── 2–4. Constructors & Predicate-Form `dual` Operations ─────────────────────
 
-export interface MakeOptions<M> {
+/** `Diagram.Options` as built (the module's name says what it makes). */
+export interface Options<M> {
   readonly name: string
   readonly drawing: Drawing<M>
   readonly guide: Guide<M>
@@ -357,8 +359,8 @@ export interface MakeOptions<M> {
 }
 
 export const make: {
-  <M>(options: MakeOptions<M>): <E>(schema: Schema.Codec<M, E>) => Diagram<M, E>
-  <M, E>(schema: Schema.Codec<M, E>, options: MakeOptions<M>): Diagram<M, E>
+  <M>(options: Options<M>): <E>(schema: Schema.Codec<M, E>) => Diagram<M, E>
+  <M, E>(schema: Schema.Codec<M, E>, options: Options<M>): Diagram<M, E>
 }
 
 export const draw: {
@@ -476,7 +478,7 @@ export const atWidths: {
   ): Stream.Stream<Drawn<M>, Err | DrawError | Solver.LayoutError, R | Text.TextMetrics>
 }
 export const toJsonSchema: <M, E>(self: Diagram<M, E>) => JsonSchema.Document<"draft-2020-12">
-export const register: (entries: ReadonlyArray<Any | MermaidCodec<any>>) => Layer.Layer<never>
+export const register: (entries: ReadonlyArray<Any | Mermaid.Codec<any>>) => Layer.Layer<never>
 
 // ── Story (`@effect-diagram/core/Story` — D2-Style Layer/Scenario/Step) ──────
 
@@ -532,30 +534,91 @@ export declare namespace Story {
   /** Draw every entry sequentially seeding each step from the previous `PreparedVisual` (`smallEditSmallMove`). */
   export const drawAll: {
     (
-      options?: DrawOptions
+      options?: CompileOptions
     ): <M, E>(
       self: Story<M, E>
     ) => Effect.Effect<ReadonlyArray<Drawn<M>>, DrawError | Solver.LayoutError, Text.TextMetrics>
     <M, E>(
       self: Story<M, E>,
-      options?: DrawOptions
+      options?: CompileOptions
     ): Effect.Effect<ReadonlyArray<Drawn<M>>, DrawError | Solver.LayoutError, Text.TextMetrics>
   }
-  /** Compile a story directly into a `Motion.Timeline` morphing across steps. */
-  export const toTimeline: {
+
+  // As built (M4–M6). There is no `toTimeline`: `compile` answers the timeline with what drawing and its audit
+  // found (`CompiledStory.timeline`, a `Motion.Timeline`, so it films through `Frames.stream` and the CLI's
+  // `render story.json`). An entry also keeps where it came from; a change is a patch or a function; a story is data.
+  export const HOLD: number
+  export type Change<M> = Patch.Patch | ((model: M) => M)
+  export interface EntryOptions {
+    readonly look?: Look.Override | undefined
+    readonly transition?: Transition.TransitionOptions | undefined
+    readonly hold?: import("effect/Duration").Input | undefined
+  }
+  export interface CompileOptions extends DrawOptions {
+    readonly hold?: import("effect/Duration").Input | undefined
+  }
+  export interface CompiledStory<M> {
+    readonly ids: ReadonlyArray<string>
+    readonly drawn: ReadonlyArray<Drawn<M>>
+    readonly timeline: Motion.Timeline
+    readonly prepared: ReadonlyArray<Visual.PreparedVisual>
+    readonly scenes: ReadonlyArray<Scene.Scene>
+    readonly problems: ReadonlyArray<Problem.Problem>
+    readonly audit: ReadonlyArray<Motion.Finding>
+  }
+  /** The next beat as a change of one part (`diagram.at`'s optic) of the model the step before it holds. */
+  export const stepAt: {
+    <M, A>(
+      id: string,
+      optic: Optic.Optional<M, A>,
+      f: (a: A) => A,
+      options?: EntryOptions
+    ): <E>(self: Story<M, E>) => Story<M, E>
+    <M, E, A>(
+      self: Story<M, E>,
+      id: string,
+      optic: Optic.Optional<M, A>,
+      f: (a: A) => A,
+      options?: EntryOptions
+    ): Story<M, E>
+  }
+  export const entry: {
+    (id: string): <M, E>(self: Story<M, E>) => Option.Option<Entry<M>>
+    <M, E>(self: Story<M, E>, id: string): Option.Option<Entry<M>>
+  }
+  /** Every entry drawn and played in order on one `Motion.Timeline`, a label at each entry's id. */
+  export const compile: {
     (
-      options?: DrawOptions & { readonly hold?: import("effect/Duration").Input | undefined }
-    ): <M, E>(self: Story<M, E>) => Effect.Effect<Motion.Timeline, DrawError | Solver.LayoutError, Text.TextMetrics>
+      options?: CompileOptions
+    ): <M, E>(self: Story<M, E>) => Effect.Effect<CompiledStory<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
     <M, E>(
       self: Story<M, E>,
-      options?: DrawOptions & { readonly hold?: import("effect/Duration").Input | undefined }
-    ): Effect.Effect<Motion.Timeline, DrawError | Solver.LayoutError, Text.TextMetrics>
+      options?: CompileOptions
+    ): Effect.Effect<CompiledStory<M>, DrawError | Solver.LayoutError, Text.TextMetrics>
+  }
+  /** A story as data, for an agent, MCP, AG-UI or the CLI to write and a file to keep. */
+  export const EntrySpec: Schema.Codec<EntrySpec>
+  export type EntrySpec =
+    | { readonly _tag: "Layer"; readonly id: string; readonly model: unknown }
+    | { readonly _tag: "Scenario"; readonly id: string; readonly patch: Patch.Patch }
+    | { readonly _tag: "Step"; readonly id: string; readonly patch: Patch.Patch }
+  export const SpecSchema: Schema.Codec<Spec>
+  export interface Spec {
+    readonly type: string
+    readonly base: { readonly id: string; readonly model: unknown }
+    readonly entries: ReadonlyArray<EntrySpec>
+  }
+  export const toSpec: <M, E>(self: Story<M, E>) => Spec
+  export const fromSpec: {
+    (spec: Spec): <M, E>(diagram: Diagram<M, E>) => Result.Result<Story<M, E>, Problem.DiagramError>
+    <M, E>(diagram: Diagram<M, E>, spec: Spec): Result.Result<Story<M, E>, Problem.DiagramError>
   }
 }
 
 // ── Mermaid (`@effect-diagram/core/Mermaid` — Zero WeakMap Backdoors, PAT-19) ─
 
-export interface MermaidCodec<M> {
+/** `Mermaid.Codec` as built (its tag keeps the longer name), made by `Mermaid.make`, with `Mermaid.read` and `write`. */
+export interface Codec<M> {
   readonly _tag: "MermaidCodec"
   readonly keyword: string
   readonly keywords: ReadonlyArray<string>
@@ -692,11 +755,11 @@ export declare namespace Frames {
   export interface Seekable {
     readonly durationMs: number
     readonly viewport?: Viewport.Viewport | undefined
-    readonly atFrame: (frame: number, fps: Signal.Fps) => Scene.Scene
-    readonly manifest?: (() => Motion.ResourceManifest) | undefined
+    readonly atFrame: (frame: number, fps: Units.Fps) => Scene.Scene
+    readonly manifest?: (() => Scene.Manifest) | undefined
   }
   export interface Options {
-    readonly fps?: Signal.Fps | undefined
+    readonly fps?: Units.Fps | undefined
     readonly scale?: number | undefined
     readonly format?: Png.Format | undefined
     readonly scheme?: "light" | "dark" | undefined
@@ -715,8 +778,8 @@ export declare namespace Frames {
     readonly release: Effect.Effect<void>
   }
   export const times: {
-    (fps?: Signal.Fps): (self: Seekable) => ReadonlyArray<number>
-    (self: Seekable, fps?: Signal.Fps): ReadonlyArray<number>
+    (fps?: Units.Fps): (self: Seekable) => ReadonlyArray<number>
+    (self: Seekable, fps?: Units.Fps): ReadonlyArray<number>
   }
   export const stream: {
     (
@@ -738,7 +801,7 @@ export declare namespace Video {
   }) {}
   export interface EncodeOptions {
     readonly format: "mp4" | "webm" | "mov" | "gif"
-    readonly fps: Signal.Fps
+    readonly fps: Units.Fps
     readonly width: number
     readonly height: number
     readonly out: string
@@ -834,3 +897,29 @@ export declare namespace Assets {
 - [x] **AI Agent / LLM Author:** `Diagram.drawUnknown` cleanly separates untrusted LLM recovery from internal defects;
       `Diagram.toJsonSchema` exports draft 2020-12 from `.schema`; `Layout.Placed.unmet` & `Solver.Placed.unhonored` report
       exact ignored constraints.
+
+## 6. Recorded export differences (M6)
+
+Names the packages export that §3's blocks do not list, found by `bench/audit/curation-diff.ts` (FINISH.md goal 1) and
+recorded here as built, so that the script fails only on a difference nobody has written down. A row "named in the
+sheets" holds names a sheet already names outside the blocks (as `Module.name`, or in §2's audit of v1's exports); a
+row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is documented in its module's source, and
+none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
+stays a failure until it is built or the user strikes it.
+
+| Module          | Names                                                                                                                                                                                                                            | Why                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `core/Diagram`  | `AnyCodec`, `Choice`, `DragTarget`, `Drawable`, `Members`, `Served`, `Types`, `fields`, `isCodec`, `network`, `prefixes`, `scenes`, `typeOf`, `types`                                                                            | Named in the sheets outside the blocks      |
+| `core/Diagram`  | `DragTargetOptions`, `Generated`, `Gesture`, `Join`, `Motion`, `Moving`, `Override`, `Picture`, `Placeless`, `Played`, `SelectOptions`, `ValueAxis`, `actor`, `generate`, `isDrawable`, `moves`, `moving`, `thesis`, `valueSpec` | In no sheet: as built (M0–M5), not reviewed |
+| `core/Mermaid`  | `read`, `write`                                                                                                                                                                                                                  | Named in the sheets outside the blocks      |
+| `layout/Elk`    | `capabilities`, `layerElkOrBuiltin`, `layerElkWorker`, `planElkThenBuiltin`                                                                                                                                                      | Named in the sheets outside the blocks      |
+| `layout/Elk`    | `Api`, `Elk`, `ElkWorker`, `layerApi`, `layerBundled`, `layerElk`, `layerSolver`, `layerWorker`                                                                                                                                  | In no sheet: as built (M0–M5), not reviewed |
+| `layout/Layout` | `best`, `flowOrder`, `layerBuiltins`, `leastWidth`, `nodeIndex`, `pick`, `quality`, `route`, `ruleAt`, `sizes`, `targetIds`, `visualTrack`                                                                                       | Named in the sheets outside the blocks      |
+| `layout/Layout` | `Route`, `SolveAllOptions`, `VisualGraphOptions`, `VisualTrackOptions`, `builtins`, `capabilitiesOf`, `isBuiltins`, `layerEngine`, `layerEngines`, `singlePass`, `solveAll`                                                      | In no sheet: as built (M0–M5), not reviewed |
+| `render/Assets` | `ResolveImage`                                                                                                                                                                                                                   | Named in the sheets outside the blocks      |
+| `render/Assets` | `Pinned`, `PinnedHost`, `WebAddress`, `isPublicAddress`                                                                                                                                                                          | In no sheet: as built (M0–M5), not reviewed |
+| `render/Frames` | `isSeekable`, `metrics`                                                                                                                                                                                                          | In no sheet: as built (M0–M5), not reviewed |
+| `render/Png`    | `RasterizeOptions`, `Thread`, `faces`, `literalSvg`                                                                                                                                                                              | In no sheet: as built (M0–M5), not reviewed |
+| `render/Svg`    | `DefColour`, `DefNode`, `DescribedMark`, `clipNode`, `containerRules`, `cssVariable`, `describeMark`, `fillNode`, `fontStack`, `groupFilter`, `markFilter`, `num`, `safeCssValue`, `safeText`, `styledMark`, `writeNode`         | Named in the sheets outside the blocks      |
+| `render/Video`  | `Format`                                                                                                                                                                                                                         | Named in the sheets outside the blocks      |
+| `render/Video`  | `durationOf`                                                                                                                                                                                                                     | In no sheet: as built (M0–M5), not reviewed |

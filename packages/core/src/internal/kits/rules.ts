@@ -16,7 +16,7 @@ import type { DrawEnv } from "../run/diagramTypes.ts"
 /** A part as a layout rule names it: its collection, its key, its element, and its name in the drawing (`tasks/a`). */
 export type Named = readonly [collection: string, key: string, element: unknown, name: string]
 
-const names = (id: string, [c, k, , n]: Named) => id === n || id === k || id === `${c}/${k}`
+const names = (id: string, [c, k, , n]: Named) => id === n || id === k || id === Part.key({ collection: c, id: k })
 
 /**
  * What an id names: the parts it names in the first collection where it names one, by key, `collection/key` or name

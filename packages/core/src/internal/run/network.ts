@@ -34,7 +34,14 @@ export const draw = (
       const element: Readonly<Record<string, unknown>> = Predicate.isObject(elements[j]) ? elements[j] : {}
       const said = element[c.label ?? ""]
       const text = typeof said === "string" && said !== "" ? said : undefined
-      return { c, id, key: `${c.key}/${id}`, element, text, line: c.role === "edge" && coll.ends !== undefined }
+      return {
+        c,
+        id,
+        key: Part.key({ collection: c.key, id }),
+        element,
+        text,
+        line: c.role === "edge" && coll.ends !== undefined
+      }
     })
   })
   const boxes = new Set(Array.flatMap(parts, (p) => (p.line ? [] : [p.key])))
@@ -48,7 +55,10 @@ export const draw = (
         const given = typeof v === "string" ? v : undefined
         const to = given === undefined
           ? Option.none<string>()
-          : Option.map(Array.findFirst(s.to, (t) => boxes.has(`${t}/${given}`)), (t) => `${t}/${given}`)
+          : Option.map(
+            Array.findFirst(s.to, (t) => boxes.has(Part.key({ collection: t, id: given }))),
+            (t) => Part.key({ collection: t, id: given })
+          )
         return { to, given, at: `${p.key}/${field}` }
       }
     })

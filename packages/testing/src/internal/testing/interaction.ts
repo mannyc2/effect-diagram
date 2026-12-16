@@ -1,9 +1,9 @@
 /**
  * What the interaction laws share (`testing/interaction/`): how a law makes a board for a model (`BoardMaker`), which
  * part it takes (`pick`) and drives it as a hand would (`hands`, `middleOf`, `pressOn`, `Arrow`), what the board told
- * (`toldSince`, `editsOf`), a bound on a wait that needs no clock (`answered`, `within`), a page's `accept` that waits
- * on a service until let go (`Veto`, `vetoed`, `gated`), a law over models each with a value drawn for it
- * (`overModelsDrawn`), and how a law that met nothing to check says so (`counted`).
+ * (`toldSince`, `editsOf`), a bound on a wait that needs no clock (`answered`), a page's `accept` that waits
+ * on a service until let go (`Veto`, `vetoed`, `gated`), and a law over models each with a value drawn for it
+ * (`overModelsDrawn`).
  */
 import * as Board from "@effect-diagram/board/Board"
 import type * as Diagram from "@effect-diagram/core/Diagram"
@@ -22,9 +22,9 @@ import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import type { LawResult } from "../../testing/law.ts"
-import { arbitrary, type LawOptions } from "../../testing/models.ts"
-import { check, failed, given, type Holds } from "./run.ts"
+import { arbitrary, type LawOptions, type LawResult } from "../../testing/models.ts"
+import type { Key } from "../../testing/session.ts"
+import { check, given, type Holds } from "./run.ts"
 
 /**
  * What a law reads of a board it makes: the board, a wait until it is idle (every input handled, a drag's renders
@@ -44,9 +44,6 @@ export interface Tested<M> {
 export interface BoardMaker<M, R = never> {
   <A = never>(model: M, options: Board.Options<M, A>): Effect.Effect<Tested<M>, never, Scope.Scope | R | A>
 }
-
-/** A key a hand presses on a board. */
-export type Key = Extract<Board.Input, { readonly _tag: "Key" }>["key"]
 
 /** A board driven as `TestSession` drives one: each input sent, then the board settled; each answers the input sent. */
 export interface Hands<M> {
@@ -142,10 +139,6 @@ export const answered = <A, E, R>(
     Effect.as(Effect.repeat(Effect.yieldNow, { times: turns }), Option.none())
   )
 
-/** Whether `wait` ends (in any way) within `turns` turns of the scheduler (`answered`). */
-export const within = <A, E, R>(wait: Effect.Effect<A, E, R>, turns = 10_000): Effect.Effect<boolean, never, R> =>
-  Effect.map(answered(wait, turns), Option.isSome)
-
 /** The service the laws' `accept` needs: its answer to each change it is asked. */
 export class Veto extends /*#__PURE__*/ Context.Service<Veto, {
   readonly ask: Effect.Effect<Board.AcceptResult>
@@ -173,25 +166,6 @@ export const gated = /*#__PURE__*/ Effect.gen(function*() {
   })
   return { gate, veto: Veto.of({ ask }) }
 })
-
-/** How many cases a law reached: one that reached none checked nothing. */
-export interface Tally {
-  checked: number
-}
-
-/** A law's result once its cases are run: a pass that reached no case checked nothing, so it fails, saying `why`. */
-export const reached = (result: LawResult, tally: Tally, why: string): LawResult =>
-  result.ok && tally.checked === 0 ? failed(result.law, undefined, `checked nothing: ${why}`) : result
-
-/** A law that counts the cases it reaches, on a tally made afresh each run: `law` run on it, then `reached`. */
-export const counted = <R>(
-  why: string,
-  law: (tally: Tally) => Effect.Effect<LawResult, never, R>
-): Effect.Effect<LawResult, never, R> =>
-  Effect.suspend(() => {
-    const tally: Tally = { checked: 0 }
-    return Effect.map(law(tally), (result) => reached(result, tally, why))
-  })
 
 /**
  * A law over a type's models, each with a value drawn for it (its edits, a gesture on it): the models `given` returns,

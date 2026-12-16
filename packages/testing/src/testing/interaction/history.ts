@@ -23,7 +23,6 @@ import * as TestClock from "effect/testing/TestClock"
 import {
   Arrow,
   type BoardMaker,
-  counted,
   editsOf,
   hands,
   overModelsDrawn,
@@ -32,10 +31,9 @@ import {
   type Tested,
   toldSince
 } from "../../internal/testing/interaction.ts"
-import { broken } from "../../internal/testing/run.ts"
+import { broken, counted } from "../../internal/testing/run.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
+import type { LawOptions, LawResult } from "../models.ts"
 
 /** The laws' options: the chart a pointer's drag is checked against, `ToolState.pointer` unless given. */
 export interface ChartOptions extends LawOptions {

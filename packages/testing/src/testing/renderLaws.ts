@@ -27,9 +27,7 @@ import * as Svg from "@effect-diagram/render/Svg"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Metric from "effect/Metric"
@@ -37,17 +35,9 @@ import * as Number from "effect/Number"
 import * as Path from "effect/Path"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import type { LawResult } from "./law.ts"
-
-/** A law's verdict: holds, or the first thing that broke it. */
-const verdict = (law: string, broke: string | undefined, counterexample?: unknown): LawResult =>
-  broke === undefined
-    ? { law, ok: true }
-    : { law, ok: false, message: broke, ...(counterexample !== undefined && { counterexample }) }
-
-/** A law that could not run: its failure is the law's. */
-const guarded = <E, R>(law: string, run: Effect.Effect<LawResult, E, R>): Effect.Effect<LawResult, never, R> =>
-  Effect.catchCause(run, (cause) => Effect.succeed(verdict(law, `it failed: ${Cause.pretty(cause)}`)))
+import { leakFree } from "../internal/testing/leakFree.ts"
+import { guarded, outcome } from "../internal/testing/run.ts"
+import type { LawResult } from "./models.ts"
 
 /** An SVG's raw pixels through a session of the program's rasterizer. */
 const pixelsOf = (svg: string, scale: number) =>
@@ -110,15 +100,15 @@ export const pngLiteralParity = (
       const scale = options?.scale ?? 1
       const scheme = options?.scheme ?? "light"
       const literal = Png.literalSvg(scene, { scheme }, () => undefined)
-      if (String.includes(literal, "var(")) return verdict(law, "the literal SVG reads a custom property", literal)
-      if (backings(literal) > 1) return verdict(law, `the literal SVG lays ${backings(literal)} backings`, literal)
+      if (String.includes(literal, "var(")) return outcome(law, "the literal SVG reads a custom property", literal)
+      if (backings(literal) > 1) return outcome(law, `the literal SVG lays ${backings(literal)} backings`, literal)
       const r = yield* Png.Rasterizer
       const written = yield* Png.write(scene, { scale, scheme })
       const direct = yield* r.rasterize(literal, { scale, fonts: yield* Png.faces(scene) })
-      if (!sameBytes(written, direct)) return verdict(law, "Png.write's bytes are not the literal SVG's")
+      if (!sameBytes(written, direct)) return outcome(law, "Png.write's bytes are not the literal SVG's")
       const variables = Svg.write(scene, { scheme, font: "none", background: "canvas" })
       const diff = apart(yield* pixelsOf(literal, scale), yield* pixelsOf(resolveVariables(variables), scale))
-      return verdict(law, diff <= 1 ? undefined : `literal and custom-property colours differ by ${diff}`)
+      return outcome(law, diff <= 1 ? undefined : `literal and custom-property colours differ by ${diff}`)
     })
   )
 
@@ -165,8 +155,8 @@ export const pngStrokeScalingParity = (
       const plain = yield* draw(lineScene(false, "scale"))
       const scaled = yield* draw(lineScene(true, "scale"))
       const diff = apart(fixed, plain)
-      if (diff > 1) return verdict(law, `the fixed line differs from the plain one by ${diff}`, inkedRows(fixed))
-      return verdict(
+      if (diff > 1) return outcome(law, `the fixed line differs from the plain one by ${diff}`, inkedRows(fixed))
+      return outcome(
         law,
         inkedRows(scaled) >= 8 * inkedRows(plain) ? undefined : "a scaling line is not thicker: the law cannot tell"
       )
@@ -204,13 +194,13 @@ export const framesSinglePass = (
         const n = Frames.times(seekable, 30).length
         yield* Stream.runDrain(Frames.stream(seekable, { fps: 30, reuse: "none" }))
         if (asked.count > n) {
-          return verdict(
+          return outcome(
             "framesSinglePass",
             `${asked.count} scenes asked for ${n} frames ${manifest ? "with" : "without"} a manifest`
           )
         }
       }
-      return verdict("framesSinglePass", undefined)
+      return outcome("framesSinglePass", undefined)
     })
   )
 
@@ -244,7 +234,7 @@ export const framesSteadyStateAlloc = (
         )
       )
       const steady = ((yield* read) - (atWarm || start)) / Math.max(1, frames - warm)
-      return verdict(
+      return outcome(
         "framesSteadyStateAlloc",
         steady < STEADY ? undefined : `${Math.round(steady / 1024)} KB of new frame buffer a frame past frame ${warm}`,
         steady
@@ -280,29 +270,23 @@ export const framesEarlyInterruptCleanup = (
           ).pipe(Effect.andThen(session(options)))
       })
       const { seekable } = counting(scenes, true)
-      // @effect-diagnostics-next-line experimentalApiUsage:off -- the one way to see fibers a cut stream left running
-      const diagnostics = yield* FiberDiagnostics.make()
-      const taken = yield* Frames.stream(seekable, { fps: 30 }).pipe(
-        Stream.take(3),
-        Stream.runCollect,
-        Effect.provideService(Png.Rasterizer, counted),
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- FiberDiagnostics is installed as a supervisor
-        Effect.withSupervisor(diagnostics)
+      const { value: taken, left: live } = yield* leakFree(
+        Frames.stream(seekable, { fps: 30 }).pipe(
+          Stream.take(3),
+          Stream.runCollect,
+          Effect.provideService(Png.Rasterizer, counted)
+        )
       )
-      // @effect-diagnostics-next-line experimentalApiUsage:off -- finishing fibers get their turns before the count
-      yield* FiberDiagnostics.settle(diagnostics)
-      // @effect-diagnostics-next-line experimentalApiUsage:off -- the fibers the region left running
-      const live = yield* FiberDiagnostics.snapshot(diagnostics)
       const broke = taken.length !== 3
         ? `${taken.length} frames taken, not 3`
         : open.now !== 0
         ? `${open.now} sessions left open`
-        : live.length > 0
-        ? `${live.length} fibers left running`
+        : live > 0
+        ? `${live} fibers left running`
         : session !== undefined && open.ever === 0
         ? "no session opened: the law did not see one close"
         : undefined
-      return verdict("framesEarlyInterruptCleanup", broke)
+      return outcome("framesEarlyInterruptCleanup", broke)
     })
   )
 
@@ -326,14 +310,14 @@ export const framesReusePixelParity = (
       const exact = yield* collect("exact")
       const whole = yield* collect("none")
       if (exact.length !== whole.length) {
-        return verdict("framesReusePixelParity", `${exact.length} frames pasted, ${whole.length} drawn whole`)
+        return outcome("framesReusePixelParity", `${exact.length} frames pasted, ${whole.length} drawn whole`)
       }
       for (const [i, frame] of exact.entries()) {
         const other = whole[i]
         const diff = other === undefined ? Infinity : apart(frame, other)
-        if (diff > 1) return verdict("framesReusePixelParity", `frame ${i} differs by ${diff}`, i)
+        if (diff > 1) return outcome("framesReusePixelParity", `frame ${i} differs by ${diff}`, i)
       }
-      return verdict("framesReusePixelParity", undefined)
+      return outcome("framesReusePixelParity", undefined)
     })
   )
 
@@ -364,7 +348,7 @@ export const assetBatchDedup: Effect.Effect<LawResult> = /*#__PURE__*/ guarded(
       // @effect-diagnostics-next-line strictEffectProvide:off -- the counting file system is the law's own
       Effect.provide(Assets.layerFiles("/pictures").pipe(Layer.provide(Layer.merge(files, Path.layer))))
     )
-    return verdict(
+    return outcome(
       "assetBatchDedup",
       reads.count === 1 ? undefined : `the file was read ${reads.count} times`,
       reads.count

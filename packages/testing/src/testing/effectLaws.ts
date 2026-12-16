@@ -23,18 +23,12 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import type { LawResult } from "./law.ts"
+import { checklist } from "../internal/testing/run.ts"
+import type { LawResult } from "./models.ts"
 
 const SceneJson = /*#__PURE__*/ Schema.fromJsonString(Scene.Schema)
 const decodeScene = /*#__PURE__*/ Schema.decodeUnknownResult(SceneJson)
 const encodeScene = /*#__PURE__*/ Schema.encodeUnknownResult(SceneJson)
-
-/** The first of `checks` that does not hold, as a failed law, else the law holding. */
-const first = (law: string, checks: ReadonlyArray<readonly [string, boolean]>): LawResult =>
-  Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
-    onNone: () => ({ law, ok: true }),
-    onSome: ([message]) => ({ law, ok: false, message })
-  })
 
 /** Objects that look like the library's values by one key and are none of them. */
 const ducks: ReadonlyArray<readonly [string, unknown]> = [
@@ -69,7 +63,7 @@ export const typeIdGuardLaw = (): LawResult => {
   const tween = Transition.between(scene, Scene.modify(scene, () => ({ width: 160 })))
   const json = encodeScene(scene)
   const roundTrip = Result.flatMap(json, decodeScene)
-  return first("typeIdGuard", [
+  return checklist("typeIdGuard", [
     ["a spread scene keeps its brand", Scene.isScene({ ...scene })],
     ["Scene.modify keeps the brand", Scene.isScene(Scene.modify(scene, () => ({ height: 10 })))],
     ["a repainted scene keeps its brand", Scene.isScene(Scene.repaint(scene, Look.print))],
@@ -108,7 +102,7 @@ export const pipeableAndDualParityLaw = <M, E>(
     const at = Scene.point(scene.width / 2, scene.height / 2)
     const id = Option.match(Array.head(scene.marks), { onNone: () => "none", onSome: (m) => m.id })
     const resize = (s: Scene.Scene) => ({ width: s.width + 1 })
-    return first("pipeableAndDualParity", [
+    return checklist("pipeableAndDualParity", [
       ["Diagram.draw: subject first and piped", Equal.equals(drawn.scene, piped.scene)],
       ["Diagram.draw: x.pipe(f) and pipe(x, f)", Equal.equals(piped.scene, applied.scene)],
       ["Scene.hit", Equal.equals(Scene.hit(scene, at), pipe(scene, Scene.hit(at)))],
@@ -137,7 +131,7 @@ export const durationValidationLaw = (): LawResult => {
   const fails = (input: Duration.Input, kind?: Units.DurationKind) => Result.isFailure(Units.millis(input, kind))
   const throws = (input: Duration.Input, kind?: Units.DurationKind) =>
     Result.isFailure(Result.try(() => Units.millisUnsafe(input, kind)))
-  return first("durationValidation", [
+  return checklist("durationValidation", [
     ["480 is 480 ms", ms(480) === 480],
     ["\"480 millis\" is 480 ms", ms("480 millis") === 480],
     ["\"0.48 seconds\" is 480 ms", ms("0.48 seconds") === 480],

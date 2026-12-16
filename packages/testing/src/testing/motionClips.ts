@@ -19,8 +19,7 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { broken, check } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import type { LawOptions, LawResult } from "./models.ts"
 
 /** Equal to a millionth of their size: what a map's rounding leaves. */
 export const near = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-6 * (1 + Math.abs(a) + Math.abs(b))

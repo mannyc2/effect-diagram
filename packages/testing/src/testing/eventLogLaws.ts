@@ -16,7 +16,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventJournal from "effect/eventlog/EventJournal"
@@ -29,7 +28,8 @@ import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { hands, pressOn } from "../internal/testing/interaction.ts"
-import type { LawResult } from "./law.ts"
+import { guarded, outcome } from "../internal/testing/run.ts"
+import type { LawResult } from "./models.ts"
 
 const LAW = "eventLogHlcConvergenceLaw"
 
@@ -69,11 +69,6 @@ const OWN: EventLogParts = {
   sync: BoardEventLog.sync,
   compact: BoardEventLog.compact
 }
-
-const verdict = (broke: string | undefined, counterexample?: unknown): LawResult =>
-  broke === undefined
-    ? { law: LAW, ok: true }
-    : { law: LAW, ok: false, message: broke, ...(counterexample !== undefined && { counterexample }) }
 
 /** Events in time order, as the law reads the specs: wall time, then counter, then replica. */
 const byTime: Order.Order<BoardEventLog.DiagramEvent> = /*#__PURE__*/ Order.combineAll([
@@ -149,14 +144,14 @@ const checked = <M, E>(diagram: Diagram.Diagram<M, E>, scenario: Convergence<M>,
     }
     const hand = hands(a)
     const at = pressOn((yield* hand.state).scene, scenario.held)
-    if (Option.isNone(at)) return verdict(`the first board draws no ${scenario.held} to press`)
+    if (Option.isNone(at)) return outcome(LAW, `the first board draws no ${scenario.held} to press`)
     yield* hand.pointer("Down", at.value)
     yield* hand.pointer("Move", { x: at.value.x + 18, y: at.value.y + 18 })
     const dragging = Effect.map(
       hand.state,
       (s) => s.interaction._tag === "Dragging" && s.interaction.part === scenario.held
     )
-    if (!(yield* dragging)) return verdict(`a press and a move on ${scenario.held} did not start a drag`)
+    if (!(yield* dragging)) return outcome(LAW, `a press and a move on ${scenario.held} did not start a drag`)
     const before = (yield* hand.state).model
     yield* parts.sync(b.board, { documentId: DOCUMENT })
     yield* parts.sync(a.board, { documentId: DOCUMENT })
@@ -186,7 +181,7 @@ const checked = <M, E>(diagram: Diagram.Diagram<M, E>, scenario: Convergence<M>,
       ? "the log's compaction replays to another model"
       : undefined
     yield* hand.key("Escape")
-    return verdict(broke, { a: ma, b: mb, expected: expected.model, events })
+    return outcome(LAW, broke, { a: ma, b: mb, expected: expected.model, events })
   })
 
 /**
@@ -199,10 +194,10 @@ export const eventLogHlcConvergenceLaw = <M, E>(
   scenario: Convergence<M>,
   parts: EventLogParts = OWN
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.catchCause(
+  guarded(
+    LAW,
     Effect.scoped(Effect.gen(function*() {
       const log = yield* Layer.build(inMemory())
       return yield* Effect.provideContext(checked(diagram, scenario, parts), log)
-    })),
-    (cause) => Effect.succeed(verdict(`it failed: ${Cause.pretty(cause)}`))
+    }))
   )

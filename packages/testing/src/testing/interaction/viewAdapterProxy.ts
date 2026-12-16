@@ -15,8 +15,8 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { failed } from "../../internal/testing/run.ts"
-import type { LawResult } from "../law.ts"
+import { failed, passed } from "../../internal/testing/run.ts"
+import type { LawResult } from "../models.ts"
 
 const LAW = "viewAdapterProxy"
 
@@ -164,5 +164,5 @@ export const viewAdapterProxyLaw = <E, R>(
         `over a spread copy, the view parts from its run over the adapter at ${byCopy.value.at}`
       )
     }
-    return { law: LAW, ok: true }
+    return passed(LAW)
   })

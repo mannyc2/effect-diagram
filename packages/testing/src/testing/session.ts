@@ -22,6 +22,7 @@ import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 
+/** A key a hand presses on a board. */
 export type Key = Extract<Board.Input, { readonly _tag: "Key" }>["key"]
 
 /** A board and the hands that drive it. */

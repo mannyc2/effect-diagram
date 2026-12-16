@@ -22,8 +22,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { encode, isRec, type Rec } from "../internal/testing/doc.ts"
 import { broken, overModels, thrown, undeclared, verdict } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import type { LawOptions, LawResult } from "./models.ts"
 
 /** Input an LLM might still be writing: each top-level field in turn cut off, its list halved, the last part half written. */
 const prefixes = (doc: Rec): Array<unknown> => {

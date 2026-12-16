@@ -31,7 +31,6 @@ import * as TestClock from "effect/testing/TestClock"
 import {
   Arrow,
   type BoardMaker,
-  counted,
   editsOf,
   hands,
   middleOf,
@@ -41,9 +40,8 @@ import {
   type Tested,
   toldSince
 } from "../../internal/testing/interaction.ts"
-import { broken, check, explain, given } from "../../internal/testing/run.ts"
-import type { LawResult } from "../law.ts"
-import { arbitrary, type LawOptions } from "../models.ts"
+import { broken, check, counted, explain, given } from "../../internal/testing/run.ts"
+import { arbitrary, type LawOptions, type LawResult } from "../models.ts"
 
 /** An announcer made as `A11y.make` makes one: each announcement handed to `say`, its waits in the scope. */
 export type AnnouncerMaker = (

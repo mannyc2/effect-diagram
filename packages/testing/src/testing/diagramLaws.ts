@@ -19,10 +19,7 @@
  *
  * Each law takes the thing it checks as an option (`toVisual`, `write`, `draw`), so a planted mutant shows it failing.
  *
- * The fold reads the node kinds a diagram's visual holds today: scene leaves (`Visual.fromScene`, each run of a
- * drawing's marks for one part), the canvas they sit on, the backdrop under it (the drawing emptied of marks), nothing
- * (`Visual.empty`), and a layout of one's own by its registered key, each with the names bound to it and the point it
- * is placed at; any other kind is refused by name, never dropped.
+ * The fold the round trip reads back (`fold`, `unfold`) is `./visualFold.ts`.
  *
  * @stability unstable
  * @since 1.0.0
@@ -47,16 +44,10 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import type { LawResult } from "./law.ts"
+import { checklist, failed } from "../internal/testing/run.ts"
+import type { LawResult } from "./models.ts"
+import { fold, type Registered, type Registry, unfold } from "./visualFold.ts"
 
-/** The first of `checks` that does not hold, as a failed law, else the law holding. */
-const first = (law: string, checks: ReadonlyArray<readonly [string, boolean]>): LawResult =>
-  Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
-    onNone: () => ({ law, ok: true }),
-    onSome: ([message]) => ({ law, ok: false, message })
-  })
-
-const readScene = /*#__PURE__*/ Schema.decodeUnknownResult(Scene.Schema)
 const Json = /*#__PURE__*/ Schema.fromJsonString(Schema.Unknown)
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(Json)
 const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(Json)
@@ -110,7 +101,7 @@ export const diagramBuilderImmutableLaw = <M, E>(diagram: Diagram.Diagram<M, E>)
   const moved = Diagram.moving(diagram, { facts: Script.Fact })
   const written = Reflect.set(diagram, "name", `${diagram.name}-changed`)
   const example = diagram.guide.example
-  return first(law, [
+  return checklist(law, [
     ["the diagram is frozen", Object.isFrozen(diagram)],
     ["a write to a member is refused", !written && diagram.name === options.name],
     ["the diagram is no Schema (it holds one at .schema)", !Predicate.hasProperty(diagram, "ast")],
@@ -194,16 +185,16 @@ export const diagramUsesPublicVisualLaw = <M, E>(
   Effect.gen(function*() {
     const law = "diagramUsesPublicVisual"
     const drawn = yield* Effect.exit(Diagram.draw(diagram, model))
-    if (Exit.isFailure(drawn)) return { law, ok: false, message: `the draw failed: ${Cause.pretty(drawn.cause)}` }
+    if (Exit.isFailure(drawn)) return failed(law, undefined, `the draw failed: ${Cause.pretty(drawn.cause)}`)
     const { form, prepared, scene } = drawn.value
     const env = yield* envOf
     const visual = (options?.toVisual ?? byDiagram)(diagram, model, env)
     const compiled = yield* Effect.exit(Visual.prepare(visual))
     if (Exit.isFailure(compiled)) {
-      return { law, ok: false, message: `the visual did not compile: ${Cause.pretty(compiled.cause)}` }
+      return failed(law, undefined, `the visual did not compile: ${Cause.pretty(compiled.cause)}`)
     }
     const missed = unreached(scene, compiled.value)
-    return first(law, [
+    return checklist(law, [
       [
         "Visual.compile(Diagram.toVisual(d, m)) equals Diagram.draw(d, m).scene",
         Equal.equals(Visual.evaluate(compiled.value), scene)
@@ -225,145 +216,7 @@ export const diagramUsesPublicVisualLaw = <M, E>(
 
 // ── 3. Fold round trip ──────────────────────────────────────────────────────
 
-/** A layout of one's own, as a fold reads it back: its solve, at the version it was written for. */
-export interface Registered {
-  readonly version: number
-  readonly solve: (
-    measured: ReadonlyMap<string, Solver.Size>,
-    constraints: Visual.BoxConstraints
-  ) => Visual.LayoutResult
-}
-
-/** The layouts of one's own a fold may read back, by key. */
-export type Registry = ReadonlyMap<string, Registered>
-
-/**
- * A visual as JSON, by its own `toJSON`: a closure is written as `"<function>"`, never as code. Empty where it
- * does not write (a cycle).
- */
-export const fold = (visual: Visual.Visual): string => Result.getOrElse(writeJson(visual), () => "")
-
-const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
-
-const isPoint = (u: unknown): u is Scene.Point =>
-  isRecord(u) && typeof u["x"] === "number" && typeof u["y"] === "number" && Record.size(u) === 2
-
-/** A node read back with the fields every kind may carry: the names bound to it and where it is placed. */
-const node = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> =>
-  Result.flatMap(kind(u, registry), (visual) => {
-    if (!isRecord(u)) return Result.succeed(visual)
-    const names = u["names"]
-    const at = u["at"]
-    if (at !== undefined && !isPoint(at)) return Result.fail("a node is placed at an anchor, which does not fold")
-    const bound = Array.isArray(names)
-      ? Array.reduce(Array.filter(names, Predicate.isString), visual, (v, name) => Visual.bind(v, Visual.ref(name)))
-      : visual
-    return Result.succeed(at === undefined ? bound : Visual.place(bound, at))
-  })
-
-const kids = (u: unknown, registry: Registry): Result.Result<ReadonlyArray<Visual.Visual>, string> => {
-  if (!Array.isArray(u)) return Result.fail("a container has no children")
-  return Result.all(Array.map(u, (k) => node(k, registry)))
-}
-
-/** A sync node as a backdrop takes it: a canvas of scene leaves, each with its names and place, or a backdrop. */
-const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
-  if (!isRecord(u)) return Result.fail("a node is no object")
-  const names = u["names"]
-  const at = u["at"]
-  if (at !== undefined && !isPoint(at)) return Result.fail("a node is placed at an anchor, which does not fold")
-  const common = (v: Visual.Visual<"sync">): Visual.Visual<"sync"> => {
-    const bound = Array.isArray(names)
-      ? Array.reduce(Array.filter(names, Predicate.isString), v, (w, name) => Visual.bind(w, Visual.ref(name)))
-      : v
-    return at === undefined ? bound : Visual.place(bound, at)
-  }
-  if (u["_tag"] === "FromScene") {
-    return Result.mapBoth(readScene(u["scene"]), {
-      onFailure: (e) => `a scene leaf's scene does not read: ${e.message}`,
-      onSuccess: (scene) => common(Visual.fromScene(scene))
-    })
-  }
-  if (u["_tag"] === "Canvas") {
-    const options = isRecord(u["options"]) ? u["options"] : {}
-    const solver = options["solver"]
-    const children = u["children"]
-    if (!Array.isArray(children)) return Result.fail("a canvas has no children")
-    return Result.map(
-      Result.all(Array.map(children, syncNode)),
-      (kids) => common(Visual.canvas(kids, Predicate.isString(solver) ? { solver } : undefined))
-    )
-  }
-  // A drawing given as a visual (C1) is a backdrop over the type's own, itself a backdrop.
-  if (u["_tag"] === "Backdrop") return Result.map(backdropOf(u), common)
-  const tag = u["_tag"]
-  return Result.fail(`a ${Predicate.isString(tag) ? tag : "nameless"} backdrop does not fold yet`)
-}
-
-/** A canvas read back: its children, its fixed size and the solver that filled it. */
-const canvasOf = (u: Readonly<Record<string, unknown>>, registry: Registry): Result.Result<Visual.Visual, string> => {
-  const options = isRecord(u["options"]) ? u["options"] : {}
-  const width = options["width"]
-  const height = options["height"]
-  const solver = options["solver"]
-  return Result.map(kids(u["children"], registry), (children) =>
-    Visual.canvas(children, {
-      ...(typeof width === "number" ? { width } : {}),
-      ...(typeof height === "number" ? { height } : {}),
-      ...(typeof solver === "string" ? { solver } : {})
-    }))
-}
-
-/** A backdrop read back, over the one host a diagram's visual has: a scene leaf. */
-const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.Visual<"sync">, string> => {
-  const host = u["child"]
-  if (!isRecord(host) || host["_tag"] !== "FromScene" || host["id"] !== undefined) {
-    return Result.fail("a backdrop over other than a scene leaf does not fold yet")
-  }
-  return Result.flatMap(syncNode(u["backdrop"]), (back) =>
-    Result.mapBoth(readScene(host["scene"]), {
-      onFailure: (e) => `a backdrop's host scene does not read: ${e.message}`,
-      onSuccess: (scene) => Visual.withBackdrop(Visual.fromScene(scene), back)
-    }))
-}
-
-const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> => {
-  if (!isRecord(u)) return Result.fail("a node is no object")
-  const tag = u["_tag"]
-  if (tag === "Empty") return Result.succeed(Visual.empty)
-  if (tag === "Canvas") return canvasOf(u, registry)
-  if (tag === "Backdrop") return backdropOf(u)
-  if (tag === "FromScene") {
-    const id = u["id"]
-    return Result.mapBoth(readScene(u["scene"]), {
-      onFailure: (e) => `a scene leaf's scene does not read: ${e.message}`,
-      onSuccess: (scene) => Visual.fromScene(scene, typeof id === "string" ? { id } : undefined)
-    })
-  }
-  if (tag === "Custom") {
-    const key = u["key"]
-    const version = u["version"]
-    const kids = u["children"]
-    if (typeof key !== "string" || typeof version !== "number") return Result.fail("a layout of one's own has no key")
-    const found = registry.get(key)
-    if (found === undefined) return Result.fail(`no layout is registered as ${key}`)
-    if (found.version !== version) return Result.fail(`${key} is registered at ${found.version}, not ${version}`)
-    if (!Array.isArray(kids)) return Result.fail(`${key} has no children`)
-    const children: Array<{ readonly id: string; readonly visual: Visual.Visual }> = []
-    for (const kid of kids) {
-      if (!isRecord(kid) || typeof kid["id"] !== "string") return Result.fail(`a child of ${key} has no id`)
-      const visual = node(kid["visual"], registry)
-      if (Result.isFailure(visual)) return visual
-      children.push({ id: kid["id"], visual: visual.success })
-    }
-    return Result.succeed(Visual.customLayout({ key, version, mode: "sync", children, solve: found.solve }))
-  }
-  return Result.fail(`a ${typeof tag === "string" ? tag : "nameless"} node does not fold yet`)
-}
-
-/** A visual read back from its JSON (`fold`), each layout of one's own by its registered key and version. */
-export const unfold = (text: string, registry: Registry): Result.Result<Visual.Visual, string> =>
-  Result.flatMap(Result.mapError(readJson(text), (e) => e.message), (u) => node(u, registry))
+export { fold, type Registered, type Registry, unfold } from "./visualFold.ts"
 
 /** The layout the law registers: its one child where it is, at its size. */
 const FRAME = "effect-diagram/testing/frame"
@@ -418,9 +271,9 @@ export const visualFoldRoundTripLaw = <M, E>(
     const registry: Registry = new Map([[FRAME, frame]])
     const back = unfold(write(visual), registry)
     const backFramed = unfold(write(framed), registry)
-    if (Result.isFailure(back)) return { law, ok: false, message: `the visual did not read back: ${back.failure}` }
+    if (Result.isFailure(back)) return failed(law, undefined, `the visual did not read back: ${back.failure}`)
     if (Result.isFailure(backFramed)) {
-      return { law, ok: false, message: `the framed visual did not read back: ${backFramed.failure}` }
+      return failed(law, undefined, `the framed visual did not read back: ${backFramed.failure}`)
     }
     const prepared = yield* Effect.exit(
       Effect.all([
@@ -431,13 +284,13 @@ export const visualFoldRoundTripLaw = <M, E>(
       ], { concurrency: 1 })
     )
     if (Exit.isFailure(prepared)) {
-      return { law, ok: false, message: `a visual did not compile: ${Cause.pretty(prepared.cause)}` }
+      return failed(law, undefined, `a visual did not compile: ${Cause.pretty(prepared.cause)}`)
     }
     const [direct, read, framedScene, readFramed] = prepared.value
     const scene = Visual.evaluate(direct)
     const unregistered = unfold(write(framed), new Map())
     const otherVersion = unfold(write(framed), new Map([[FRAME, { ...frame, version: 2 }]]))
-    return first(law, [
+    return checklist(law, [
       ["a visual read back compiles to the same scene", sameScene(scene, Visual.evaluate(read))],
       [
         "a visual read back reaches every part by its key at the same box",
@@ -515,7 +368,7 @@ export const drawSeparatesDefectLaw = <M, E>(
     const tight = Kernel.limits({ maxUnits: 1 })
     const over = yield* Effect.exit(Effect.provideService(draw(diagram, model), Kernel.Budget, tight))
     const overTotal = yield* Effect.provideService(Diagram.drawTotal(diagram, model), Kernel.Budget, tight)
-    return first(law, [
+    return checklist(law, [
       ["a drawing that throws dies", diedOnly(died)],
       ["a drawing whose run throws in a step dies", diedOnly(diedLater)],
       [
@@ -531,4 +384,4 @@ export const drawSeparatesDefectLaw = <M, E>(
 
 // ── 5. Small edits ──────────────────────────────────────────────────────────
 
-export { addPart, displacement, type Edit, nodeEdits, smallEditSmallMoveLaw } from "./smallEditLaw.ts"
+export { addPart, displacement, nodeEdits, type SmallEdit, smallEditSmallMoveLaw } from "./smallEditLaw.ts"

@@ -16,11 +16,10 @@ import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { type BoardMaker, counted, overModelsDrawn } from "../../internal/testing/interaction.ts"
-import { broken, check } from "../../internal/testing/run.ts"
+import { type BoardMaker, overModelsDrawn } from "../../internal/testing/interaction.ts"
+import { broken, check, counted } from "../../internal/testing/run.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
+import type { LawOptions, LawResult } from "../models.ts"
 
 /** The first binding whose `react` on `model`, at either of its ends, still asks for a change: none when all hold. */
 const unheld = <M>(bindings: ReadonlyArray<Board.Binding<M>>, model: M) =>

@@ -30,8 +30,8 @@ import type * as Layer from "effect/Layer"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
-import { failed, given } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
+import { failed, given, passed } from "../internal/testing/run.ts"
+import type { LawResult } from "./models.ts"
 
 /** One way to hold a value apart from itself: a name for reports, and the stand-in it makes. */
 export interface Wrap<V> {
@@ -98,7 +98,7 @@ export const wrappingLaw = <V, A, E, R>(
         )
       }
     }
-    return { law, ok: true }
+    return passed(law)
   })
 }
 
@@ -213,7 +213,7 @@ export const layoutZeroGlobalStateLaw = <M>(
     if (!Equal.equals(before, after)) {
       return failed(law, after.scene.engine, `the offer of ${engine.name} outlived its layer: drawn otherwise after it`)
     }
-    return { law, ok: true }
+    return passed(law)
   })
 }
 

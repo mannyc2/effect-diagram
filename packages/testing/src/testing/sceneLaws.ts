@@ -32,8 +32,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Oracle from "../internal/testing/oklab.ts"
 import { broken, check, overModelsWith } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import type { CheckOptions, LawOptions, LawResult } from "./models.ts"
 
 export { clipAwareHitLaw, type HitTest } from "./clipHitLaw.ts"
 export { indexAgrees, traceAffine, traceOnBoundary, traceTotal } from "./traceLaws.ts"
@@ -154,8 +153,8 @@ export const groupsCompose = <M, E>(
     options
   )
 
-/** How a plain law is checked: how many draws (50), from which seed (1), or the one draw a replay token names. */
-export type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">
+/** How a plain law is checked (`CheckOptions` of `./models.ts`). */
+export type { CheckOptions }
 
 /** A camera a host might hold, a viewport it might show in, a point of that viewport, and a zoom factor. */
 const Zoom = /*#__PURE__*/ Schema.Struct({

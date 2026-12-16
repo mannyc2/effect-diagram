@@ -51,8 +51,7 @@ import {
 } from "../internal/testing/attached.ts"
 import { CardSchema, GUIDE_NAMED, LayoutSchema, namedVisual, twice } from "../internal/testing/named.ts"
 import { broken, check } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import type { LawOptions, LawResult } from "./models.ts"
 
 /** How a Visual law runs: how many visuals it draws, from which seed, a replay token, and the look. */
 export type VisualLawOptions = Pick<LawOptions, "runs" | "seed" | "replay" | "look">

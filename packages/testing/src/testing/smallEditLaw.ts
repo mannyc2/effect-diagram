@@ -18,14 +18,8 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import type { LawResult } from "./law.ts"
-
-/** The first of `checks` that does not hold, as a failed law, else the law holding. */
-const first = (law: string, checks: ReadonlyArray<readonly [string, boolean]>): LawResult =>
-  Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
-    onNone: () => ({ law, ok: true }),
-    onSome: ([message]) => ({ law, ok: false, message })
-  })
+import { checklist } from "../internal/testing/run.ts"
+import type { LawResult } from "./models.ts"
 
 const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
@@ -33,7 +27,7 @@ const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predica
  * A model with one part added or removed, the part's key named: input to draw as an author's edit is, salvaged
  * (`Diagram.drawUnknown`). `collection` is the collection it edits.
  */
-export interface Edit {
+export interface SmallEdit {
   readonly name: "added" | "removed"
   readonly part: string
   readonly collection: string
@@ -69,7 +63,7 @@ const editable = (
  * A model with one part added: a copy of the last element of the collection `editable` picks, keyed `key`, its label
  * (when its key is not its label) marked with a `+`. None when the model has no such collection.
  */
-export const addPart = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, key: string): Option.Option<Edit> => {
+export const addPart = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, key: string): Option.Option<SmallEdit> => {
   if (!isRecord(model)) return Option.none()
   return Option.flatMap(editable(diagram.catalog.collections, model), (c) => {
     const field = c.id ?? "id"
@@ -93,7 +87,7 @@ export const addPart = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, key: str
  * (`addPart`). Each element is keyed as its drawing keys it (`Part.keysOf`: its id, else its index). None when the
  * model has no such collection (a tree written nested, a page of one title).
  */
-export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): ReadonlyArray<Edit> => {
+export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): ReadonlyArray<SmallEdit> => {
   if (!isRecord(model)) return []
   const picked = editable(diagram.catalog.collections, model)
   if (Option.isNone(picked)) return []
@@ -140,7 +134,7 @@ const centres = (scene: Scene.Scene, collection: string): ReadonlyMap<string, Sc
 const moves = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
-  edit: Edit,
+  edit: SmallEdit,
   options?: { readonly layout?: Layout.Settings | undefined }
 ): Effect.Effect<{ readonly mean: number; readonly count: number }, never, Text.TextMetrics> =>
   Effect.gen(function*() {
@@ -165,7 +159,7 @@ const moves = <M, E>(
 export const displacement = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
-  edit: Edit,
+  edit: SmallEdit,
   options?: { readonly layout?: Layout.Settings | undefined }
 ): Effect.Effect<number, never, Text.TextMetrics> => Effect.map(moves(diagram, model, edit, options), (m) => m.mean)
 
@@ -182,7 +176,7 @@ export const smallEditSmallMoveLaw = <M, E>(
   k: number,
   options?: {
     readonly layout?: Layout.Settings | undefined
-    readonly edits?: ReadonlyArray<Edit> | undefined
+    readonly edits?: ReadonlyArray<SmallEdit> | undefined
   }
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
@@ -203,5 +197,5 @@ export const smallEditSmallMoveLaw = <M, E>(
         m.mean <= k
       ])
     }
-    return first(law, checks)
+    return checklist(law, checks)
   })

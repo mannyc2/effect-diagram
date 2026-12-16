@@ -16,8 +16,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { broken, check } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import type { CheckOptions, LawResult } from "./models.ts"
 
 const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
 
@@ -171,7 +170,7 @@ export type HitTest = (scene: Scene.Scene, at: Scene.Point, slop: number) => Opt
  * `hit` is the hit-test checked, `Scene.hit` unless given: a hit-test that reads no clip, or only a mark's own, fails.
  */
 export const clipAwareHitLaw = (
-  options?: Pick<LawOptions, "runs" | "seed" | "replay">,
+  options?: CheckOptions,
   hit: HitTest = Scene.hit
 ): Effect.Effect<LawResult> =>
   check("clipAwareHit", Arbitrary.schema(Case), examples(), (c) => {

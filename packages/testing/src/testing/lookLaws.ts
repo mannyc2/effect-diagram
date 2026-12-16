@@ -18,9 +18,8 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { isRec, rec } from "../internal/testing/doc.ts"
-import { broken, failed, overModelsWith } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import { broken, failed, overModelsWith, passed } from "../internal/testing/run.ts"
+import type { LawOptions, LawResult } from "./models.ts"
 
 /**
  * The look passes `Look.audit`, and authors' colours keep it: every CSS colour name, tinted, is a wash on which the
@@ -45,7 +44,7 @@ export const contrast = (look: Look.Look): LawResult => {
       }
     }
   }
-  return { law: "contrast", ok: true }
+  return passed("contrast")
 }
 
 /** What of an override is colour: its palettes but their dashes. A type reads them as it draws, so they redraw. */

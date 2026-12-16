@@ -18,9 +18,18 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { encode } from "../internal/testing/doc.ts"
-import { type Broken, broken, check, explain, failed, given, threw, undeclared } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import { arbitrary, type LawOptions } from "./models.ts"
+import {
+  type Broken,
+  broken,
+  check,
+  explain,
+  failed,
+  given,
+  passed,
+  threw,
+  undeclared
+} from "../internal/testing/run.ts"
+import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import { TestTextMetrics } from "./text.ts"
 
 /**
@@ -165,5 +174,5 @@ export const corpus = <M>(
       if (Option.isSome(why)) failure ??= failed("corpus", example, why.value)
       else held++
     }
-    return { ...(failure ?? { law: "corpus", ok: true }), held, total: examples.length }
+    return { ...(failure ?? passed("corpus")), held, total: examples.length }
   }).pipe(Effect.provideService(Text.TextMetrics, TestTextMetrics.make()))

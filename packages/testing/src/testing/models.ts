@@ -1,6 +1,7 @@
 /**
- * The models a law checks: random valid models of a type from its catalog (`arbitrary`), the options every law takes
- * (`LawOptions`).
+ * What a law takes and gives: random valid models of a type from its catalog (`arbitrary`), the options every law
+ * takes (`LawOptions`, and `CheckOptions` for a plain law), and one law's result (`LawResult`), shared by every law of
+ * the group and the drag feel (`./drag.ts`).
  *
  * `arbitrary` exposes `effect/Arbitrary`, which Effect 4 marks unstable.
  *
@@ -47,6 +48,23 @@ export interface LawOptions {
   /**
    * A failing result's `replay` token: the law checks that one model again, and the steps that shrank it, in place
    * of the guide example and the models it draws. Give it to the law that reported it.
+   */
+  readonly replay?: string | undefined
+}
+
+/** How a plain law is checked: how many draws (50), from which seed (1), or the one draw a replay token names. */
+export type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">
+
+/** One law's result: the first counterexample, if any, the smallest one checking found. */
+export interface LawResult {
+  readonly law: string
+  readonly ok: boolean
+  readonly counterexample?: unknown
+  readonly message?: string | undefined
+  /**
+   * A token that checks the failing model again, with the steps that shrank it (`LawOptions.replay`): only for a
+   * model the law drew itself, not the guide example or a model it was given. Effect's own token
+   * (`Arbitrary.Replay`), which holds only for the Effect release that made it.
    */
   readonly replay?: string | undefined
 }

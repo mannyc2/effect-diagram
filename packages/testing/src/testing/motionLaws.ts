@@ -30,7 +30,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -39,10 +38,10 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
+import { leakFree } from "../internal/testing/leakFree.ts"
 import { broken, check, given, overModelsWith } from "../internal/testing/run.ts"
 import { edits } from "./edits.ts"
-import type { LawResult } from "./law.ts"
-import { arbitrary, type LawOptions } from "./models.ts"
+import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import * as TestMotion from "./motion.ts"
 import { int, near, SHOWN } from "./motionClips.ts"
 
@@ -632,21 +631,10 @@ export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<
     [{ first: 120, paused: 80, seek: 300, rate: 2, reduced: 20, more: 100 }],
     (p) =>
       Effect.gen(function*() {
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        const diagnostics = yield* FiberDiagnostics.make()
         const reducedMotion = yield* SubscriptionRef.make(false)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        yield* Effect.withSupervisor(playerRun(p, reducedMotion), diagnostics)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        yield* FiberDiagnostics.settle(diagnostics)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        const left = yield* FiberDiagnostics.snapshot(diagnostics)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        const { started } = yield* FiberDiagnostics.stats(diagnostics)
+        const { left, started } = yield* leakFree(playerRun(p, reducedMotion))
         if (started === 0) return yield* broken(p, "no fiber was seen: the diagnostics watched nothing")
-        if (left.length > 0) {
-          return yield* broken(p, `${left.length} of ${started} fibers left running once the scope closed`)
-        }
+        if (left > 0) return yield* broken(p, `${left} of ${started} fibers left running once the scope closed`)
       }).pipe(
         // @effect-diagnostics-next-line strictEffectProvide:off -- the player's own clock: each play is an entry point
         Effect.provide(TestClock.layer())

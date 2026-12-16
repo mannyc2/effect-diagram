@@ -6,6 +6,8 @@ dist/internal/testing/doc.d.ts
 dist/internal/testing/doc.js
 dist/internal/testing/interaction.d.ts
 dist/internal/testing/interaction.js
+dist/internal/testing/leakFree.d.ts
+dist/internal/testing/leakFree.js
 dist/internal/testing/named.d.ts
 dist/internal/testing/named.js
 dist/internal/testing/oklab.d.ts
@@ -14,6 +16,8 @@ dist/internal/testing/run.d.ts
 dist/internal/testing/run.js
 dist/testing/Ecosystem.d.ts
 dist/testing/Ecosystem.js
+dist/testing/agUiLaws.d.ts
+dist/testing/agUiLaws.js
 dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/clipHitLaw.d.ts
@@ -36,12 +40,16 @@ dist/testing/eventLogLaws.d.ts
 dist/testing/eventLogLaws.js
 dist/testing/formLaws.d.ts
 dist/testing/formLaws.js
+dist/testing/geometry.d.ts
+dist/testing/geometry.js
 dist/testing/index.d.ts
 dist/testing/index.js
-dist/testing/interaction/acceptCamera.d.ts
-dist/testing/interaction/acceptCamera.js
+dist/testing/interaction/accept.d.ts
+dist/testing/interaction/accept.js
 dist/testing/interaction/bindings.d.ts
 dist/testing/interaction/bindings.js
+dist/testing/interaction/camera.d.ts
+dist/testing/interaction/camera.js
 dist/testing/interaction/history.d.ts
 dist/testing/interaction/history.js
 dist/testing/interaction/keyboard.d.ts
@@ -54,8 +62,6 @@ dist/testing/interaction/viewAdapterProxy.d.ts
 dist/testing/interaction/viewAdapterProxy.js
 dist/testing/interactionLaws.d.ts
 dist/testing/interactionLaws.js
-dist/testing/law.d.ts
-dist/testing/law.js
 dist/testing/laws.d.ts
 dist/testing/laws.js
 dist/testing/layerTransparency.d.ts
@@ -92,6 +98,8 @@ dist/testing/text.d.ts
 dist/testing/text.js
 dist/testing/traceLaws.d.ts
 dist/testing/traceLaws.js
+dist/testing/visualFold.d.ts
+dist/testing/visualFold.js
 dist/testing/visualLaws.d.ts
 dist/testing/visualLaws.js
 package.json

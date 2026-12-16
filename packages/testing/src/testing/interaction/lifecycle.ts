@@ -26,7 +26,6 @@ import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -39,20 +38,18 @@ import { int } from "../../internal/testing/attached.ts"
 import {
   answered,
   type BoardMaker,
-  counted,
   gated,
   hands,
   overModelsDrawn,
   pick,
   pressOn,
-  type Tally,
   Veto,
   vetoed
 } from "../../internal/testing/interaction.ts"
-import { broken, check } from "../../internal/testing/run.ts"
+import { leakFree } from "../../internal/testing/leakFree.ts"
+import { broken, check, counted, type Tally } from "../../internal/testing/run.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
+import type { LawOptions, LawResult } from "../models.ts"
 
 /** A stage a law plays a film on and presses: made afresh for each case, in the scope the law gives it. */
 export type StageMaker<S, A, R = never> = Effect.Effect<Stage.Stage<S, A>, never, Scope.Scope | R>
@@ -268,19 +265,10 @@ const midway = <M, R>(make: BoardMaker<M, R>, model: M, [held, landed, n]: Midwa
  */
 const closedMidway = <M, R>(make: BoardMaker<M, R>, tally: Tally) => ([model, drawn]: readonly [M, Midway<M>]) =>
   Effect.gen(function*() {
-    // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 04 §4.2 counts leaked fibers with FiberDiagnostics
-    const diagnostics = yield* FiberDiagnostics.make()
-    // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 04 §4.2 counts leaked fibers with FiberDiagnostics
-    const underWay = yield* Effect.withSupervisor(midway(make, model, drawn), diagnostics)
-    // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 04 §4.2 counts leaked fibers with FiberDiagnostics
-    yield* FiberDiagnostics.settle(diagnostics)
-    // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 04 §4.2 counts leaked fibers with FiberDiagnostics
-    const left = yield* FiberDiagnostics.snapshot(diagnostics)
-    // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 04 §4.2 counts leaked fibers with FiberDiagnostics
-    const { started } = yield* FiberDiagnostics.stats(diagnostics)
+    const { value: underWay, left, started } = yield* leakFree(midway(make, model, drawn))
     if (started === 0) return yield* broken(model, "no fiber was seen: the diagnostics watched nothing")
-    if (left.length > 0) {
-      return yield* broken(model, `${left.length} of ${started} fibers were left running once the board's scope closed`)
+    if (left > 0) {
+      return yield* broken(model, `${left} of ${started} fibers were left running once the board's scope closed`)
     }
     if (underWay) tally.checked += 1
   })

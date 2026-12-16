@@ -10,8 +10,8 @@ import * as DragTesting from "@effect-diagram/drag/DragTesting"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import { failed } from "../../internal/testing/run.ts"
-import type { LawResult } from "../law.ts"
+import { failed, passed } from "../../internal/testing/run.ts"
+import type { LawResult } from "../models.ts"
 
 /**
  * A target's requirements with no text measure among them: `unknown` where `R` holds no `Text.TextMetrics`, so any
@@ -57,7 +57,7 @@ export const dragPolymorphicLaw = <S, A, R, E>(
       if (results.length === 0) return failed("dragPolymorphicLaw", undefined, "checked nothing: no feel law ran")
       const broken = Array.filter(results, (r) => !r.ok || r.checked === 0)
       return broken.length === 0
-        ? { law: "dragPolymorphicLaw", ok: true }
+        ? passed("dragPolymorphicLaw")
         : failed(
           "dragPolymorphicLaw",
           Array.map(broken, (r) => r.law),

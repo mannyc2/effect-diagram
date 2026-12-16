@@ -7,13 +7,14 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import type { LawResult } from "../../testing/law.ts"
-import { arbitrary, type LawOptions } from "../../testing/models.ts"
+import { arbitrary, type LawOptions, type LawResult } from "../../testing/models.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
 export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
@@ -47,6 +48,9 @@ export interface Broken {
 /** A law on one model: it holds, or it fails with why. */
 export type Holds<A, R> = (model: A) => Effect.Effect<void, Broken, R>
 
+/** A law holding. */
+export const passed = (law: string): LawResult => ({ law, ok: true })
+
 /** A law's failure, as its result reports it. */
 export const failed = (law: string, counterexample: unknown, message: string): LawResult => ({
   law,
@@ -57,6 +61,54 @@ export const failed = (law: string, counterexample: unknown, message: string): L
 
 /** Breaks a law at `at`, for `message`. */
 export const broken = (at: unknown, message: string): Effect.Effect<never, Broken> => Effect.fail({ at, message })
+
+/** Breaks a law at `at` where `why` says why, else holds. */
+export const brokenIf = (at: unknown, why: Option.Option<string>): Effect.Effect<void, Broken> =>
+  Option.match(why, { onNone: () => Effect.void, onSome: (message) => broken(at, message) })
+
+/** A law's outcome: it holds, or the first thing that broke it, with what it saw where given. */
+export const outcome = (law: string, broke: string | undefined, counterexample?: unknown): LawResult =>
+  broke === undefined
+    ? passed(law)
+    : { law, ok: false, message: broke, ...(counterexample !== undefined && { counterexample }) }
+
+/** A law that could not run: its failure is the law's. */
+export const guarded = <E, R>(law: string, run: Effect.Effect<LawResult, E, R>): Effect.Effect<LawResult, never, R> =>
+  Effect.catchCause(run, (cause) => Effect.succeed(outcome(law, `it failed: ${Cause.pretty(cause)}`)))
+
+/** A law of plain checks: the first of `checks` that does not hold, as its failure, else the law holding. */
+export const checklist = (law: string, checks: ReadonlyArray<readonly [string, boolean]>): LawResult =>
+  Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
+    onNone: () => passed(law),
+    onSome: ([message]): LawResult => ({ law, ok: false, message })
+  })
+
+/** How many cases of each kind a law reached; `checked` where it counts one kind. */
+export type Tally<K extends string = "checked"> = Record<K, number>
+
+/**
+ * A law that counts the cases it reaches, on a tally made afresh each run: a pass that reached no case of a kind
+ * checked nothing, so it fails, saying that kind's `why` (the first such, in the order `whys` gives them).
+ */
+export const countedBy = <K extends string, R>(
+  whys: Readonly<Record<K, string>>,
+  law: (tally: Tally<K>) => Effect.Effect<LawResult, never, R>
+): Effect.Effect<LawResult, never, R> =>
+  Effect.suspend(() => {
+    const kinds = Record.keys(whys)
+    const tally: Tally<K> = Record.map(whys, () => 0)
+    return Effect.map(law(tally), (result) =>
+      Option.match(Array.findFirst(kinds, (k) => result.ok && tally[k] === 0), {
+        onNone: () => result,
+        onSome: (k) => failed(result.law, undefined, `checked nothing: ${whys[k]}`)
+      }))
+  })
+
+/** A law that counts the cases it reaches (`tally.checked`): one that reached none checked nothing, saying `why`. */
+export const counted = <R>(
+  why: string,
+  law: (tally: Tally) => Effect.Effect<LawResult, never, R>
+): Effect.Effect<LawResult, never, R> => countedBy({ checked: why }, law)
 
 /** A thrown value in one line. */
 export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : globalThis.String(e))
@@ -71,7 +123,7 @@ const total = <A, R>(holds: Holds<A, R>) => (model: A): Effect.Effect<boolean, B
 /** A check's outcome as a law's result: its shrunk counterexample, why, and the token that replays it. */
 const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResult =>
   Match.valueTags(r, {
-    Passed: (): LawResult => ({ law, ok: true }),
+    Passed: (): LawResult => passed(law),
     Falsified: (f): LawResult => {
       const why = f.failure._tag === "PropertyError"
         ? f.failure.error
@@ -106,7 +158,7 @@ export const check = <A, R>(
     }
     // A law that checked no model proves nothing, so it fails rather than pass.
     const checkedFirst: LawResult = first.length > 0
-      ? { law, ok: true }
+      ? passed(law)
       : failed(law, undefined, "checked nothing: no model was given or decoded, and none was drawn")
     if (models === undefined) return checkedFirst
     const runs = options?.runs ?? 50

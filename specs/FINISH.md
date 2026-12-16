@@ -1278,6 +1278,57 @@ The list below is what M7 started from.
   caught it.
 - Publishing to npm is the user's call.
 
+### Post-M7 Durable Cleanup (Waves 0–4)
+
+_2026-12-16, on `v2/cleanup-lead` over M7's close (24fb66ec), pushed to `v2/phases` wave by wave. Plan and briefs:
+`effect-diagram-v2-notes/cleanup/`. 15 lanes plus two integration fixes, 78 commits; nothing on main, no tag, no
+publish._
+
+- [x] **Wave 0.** `bench/` loses its dead relics (kits-b, jit, press, report, fx, toy-read: −1,691 lines); `fonts.py`
+      moves to `packages/text/scripts`, `library.ts` to `apps/docs/scripts`, `jit.md` to `docs/archive`. Lint: `max-lines`
+      800 (was 500), `complexity` 20 set once, three rules of our own (`no-tuple-pack-declaration`,
+      `no-unbounded-module-collection`, `no-throw-in-effect`), `no-raw-context-provide` reads the 2-argument form, and
+      the plugin's rules filter nodes in plain JS before an Effect runs. Every Schema class carries a type-level brand
+      `"~effect-diagram/<pkg>/<Tag>"` (57 opt-outs → 1, motion's `Unreachable`, which drag's own feeds); runtime names
+      and encodings unchanged. `effect-diagram/Order` mirrors doc's; LAY-03 checks the umbrella both ways, path for path.
+- [x] **Wave 1.** `Visual.sameLayout`/`repaint` replace motion's toJSON mirror (B1); `Fit.runWith` drops pipeline's
+      WeakMaps (B11, B12); graph paint says into the draw's own canvas (B13). `@effect-diagram/scene/Geometry` (plain
+      vec, affine, cubic, path, box, marker) under scene, core kits, layout and morph; bounded caches (L1–L4, L5); path
+      reading (B3), `invert` (B2), pipeable `Look.merge` (B4), one gamut map (B6), `legible` on a ground not a colour
+      (B7); categorical colours cycle. Render: `Svg`/`Png`/`Frames` facades, finite numbers (B8), `PngError.cause` (B9),
+      `..` paths (B10), a bounds-checked font parser; 2,838 SVGs hashed identical but for B8.
+- [x] **Wave 2.** One `Part` ref/mark-id/pointer codec and one scene `Ids`; `Patch.rebase` agrees with `resolve` on
+      index tokens (B16). Grammar's typed slots and block scopes, the kit's quoting helpers (10,611 Mermaid texts parse
+      and print identically). One `describe()` builder for all 33 types (alt text reworded; 1,677 drawings identical),
+      `Diagram.define`/`byName`, `Draw.Board` for graph paint and seven types, an explicit `Graph.Prepared`.
+- [x] **Wave 3.** Motion: one clip AST built in linear time, a live replan that copies its plan, 16 files folded
+      (8 film scenarios hash identical). Layout: builtins marked by symbol (B14), settle's exhausted budget and one
+      size rule (B15), `contract.ts`, `Kernel.drain`/`tap` (positions identical over 7 engines and the corpus). Agent:
+      ten verbs from one table, `Agent.classify`, `Problem.summary`/`oneLine`, MCP reports `Agent.VERSION`.
+      `Video.layerFfmpeg` moves into render, spawning only through the host's `ChildProcessSpawner`; the CLI's boolean
+      flags (B17); EventLog keeps a write only once it commits, with bounded clocks (B18a); BoardView's plugin memo (L6).
+- [x] **Wave 4.** `max-lines-per-function` 200, `max-depth` 4, `one-var` "never" and the three rules above are errors
+      at the root: about 1,870 findings cleared (1,771 tuple packs), with an override only for the v2.1-fenced drag and
+      board kernel files (32 packs). File merges and dead exports in core, scene and types; testing's shared
+      `run`/`schemas`/`measure` helpers; the docs' throws become typed failures, its islands share one bootstrap.
+      Drawings, mixes and frames hash identical over 5,190 cases.
+
+**The gate** at the push: `ready: ok in 130.0 s`; `check-packed` 97 checks ok; `measure` typeDraw and hot paths flat
+against 24fb66ec (interleaved runs); mutation spot-check on scene, doc and grammar: scene 58% (M5: 42%), doc 50% (67%; its six survivors predate the cleanup), grammar 92% (92%), each ±25 points at `--sample 12 --seed 1`; `soak --seeds 10` fails 3, all found below; `docs:build` 287 pages ok. Net: 854 files
+touched, +22,143/−16,272 lines (unpacked declarations and new tests; `bench/` −1,217); suppressions
+`schemaClassMissingBrand` 57 → 1, `oxlint-disable` 183 → 138, `@effect-diagnostics` 117 → 46.
+
+**Found, not caused, by the cleanup** (each also fails at 24fb66ec): the soak's `paintOnly` law on journey 593849,
+usecase 397431, cynefin 320499 and agentflow 320500 (a label or fold "keeps its paint from before"), and class
+`layoutHonest` 320498 (a Nudge on `classes/.` neither moves it nor reports it).
+
+**Deferred, for the user or v2.1:** B5 (an override's `types` kept on decode) waits on look colours being checked: the
+look Schemas take any string, and drag cannot fade a paint it cannot read; `place()` reads an unplaced `root/x` as
+placed; `Units.MarkId`/`GroupId` stay public; parsers stay on regex statements (no typed-slot move kept output); seven
+per-type bags still to move onto `Draw.Board`, and `scene.description` from `Drawable.describe`; motion's view onto
+`Camera.fitBox`; layered engine/state and motion's type files merge only once their import cycles break; RELEASING.md
+should name `Agent.VERSION`.
+
 ## Golden program assertions
 
 Every expected answer is worked out by hand from the program's inputs.

@@ -31,7 +31,8 @@ import {
   Refs
 } from "./agentTypes.ts"
 import type { Requirements, Verb } from "./agentTypes.ts"
-import { animate, AnimateParams, AnimateResult, refusedAnimate } from "./animate.ts"
+import { animate, AnimateParams, AnimateResult, previewed, refusedAnimate } from "./animate.ts"
+import type { Preview } from "./animate.ts"
 import {
   CastParams,
   CastResult,
@@ -180,21 +181,29 @@ export const toolkit: Toolkit.Toolkit<Tools> = /*#__PURE__*/ Toolkit.make(
 )
 
 /**
- * The Toolkit's handlers: each tool runs its verb in the request's own context over the one the layer is built in
- * (the host's refs, fonts, types and rasterizer), so the request's Scope, span and References (a budget) win.
- * @stability unstable
+ * The Toolkit's handlers, `animate`'s keeping each call's preview in `previews` by its call id when given (AG-UI's):
+ * each tool runs its verb in the request's own context over the one the layer is built in (the host's refs, fonts,
+ * types and rasterizer), so the request's Scope, span and References (a budget) win.
  */
-export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requirements> = /*#__PURE__*/ toolkit.toLayer(
-  /*#__PURE__*/ Effect.map(/*#__PURE__*/ Effect.context<Requirements>(), (built) => {
+const handlersWith = (
+  previews: Map<string, Preview> | undefined
+): Layer.Layer<Tool.HandlersFor<Tools>, never, Requirements> =>
+  toolkit.toLayer(Effect.map(Effect.context<Requirements>(), (built) => {
     // Only the services the verbs need are taken from where the layer is built, and put under the request's context
     // (Toolkit puts the rest there itself): the build's Scope, span and References never replace the request's.
     const host = Context.pick(Refs, Text.TextMetrics, Text.Fonts)(built)
-    const run = <P, A>(verb: Spec<P, A>) => {
+    const run = <P, A>(
+      verb: Spec<P, A>,
+      go: (params: P, toolCallId?: string) => Effect.Effect<A, never, Requirements> = verb.run
+    ) => {
       const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(verb.params))
-      return (input: unknown) =>
+      return (input: unknown, context?: { readonly toolCallId?: string | undefined }) =>
         Effect.flatMap(Effect.result(decode(input)), (r) =>
           Result.isSuccess(r)
-            ? Effect.updateContext(verb.run(r.success), (call: Context.Context<never>) => Context.merge(host, call))
+            ? Effect.updateContext(
+              go(r.success, context?.toolCallId),
+              (call: Context.Context<never>) => Context.merge(host, call)
+            )
             : Effect.succeed(verb.refused(said("wrong-value", r.failure.message))))
     }
     return {
@@ -207,7 +216,29 @@ export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requireme
       cast: run(TABLE.cast),
       film_plan: run(TABLE.film_plan),
       film_sheet: run(TABLE.film_sheet),
-      animate: run(TABLE.animate)
+      animate: previews === undefined ?
+        run(TABLE.animate) :
+        run(TABLE.animate, (params, id) =>
+          Effect.map(previewed(params), ({ answer, preview }) => {
+            if (id !== undefined && preview !== undefined) previews.set(id, preview)
+            return answer
+          }))
     }
-  })
+  }))
+
+/**
+ * The Toolkit's handlers: each tool runs its verb in the request's own context over the one the layer is built in
+ * (the host's refs, fonts, types and rasterizer), so the request's Scope, span and References (a budget) win.
+ * @stability unstable
+ */
+export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requirements> = /*#__PURE__*/ handlersWith(
+  undefined
 )
+
+/**
+ * The Toolkit's handlers as `toolkitLayer`'s, but `animate` compiles once for its answer and for a page's preview,
+ * kept in `previews` by the call's id (AG-UI's `ANIMATION`).
+ */
+export const toolkitLayerPreviewing = (
+  previews: Map<string, Preview>
+): Layer.Layer<Tool.HandlersFor<Tools>, never, Requirements> => handlersWith(previews)

@@ -7,9 +7,9 @@
  * verbs as server tools and the run's own tools as the page's, rounds until one needs no tool. On top of it, while the
  * model writes a `draw`, `check` or `edit` call's diagram, each time a part of it closes the diagram so far is drawn
  * (`Diagram.prefixes`) and sent as a `CUSTOM` event named `PROVISIONAL`: the picture builds as the model types. And
- * after an `animate` call's result, the animation it set in motion is played again with its keyframes drawn and sent
- * as a `CUSTOM` event named `ANIMATION`: the page previews it whether or not the call asked for frames, and a refused
- * call sends none.
+ * after an `animate` call's result, the animation it set in motion is sent as a `CUSTOM` event named `ANIMATION`,
+ * its keyframes drawn by the call itself, compiled once: the page previews it whether or not the call asked for
+ * frames, and a refused call sends none.
  *
  * Serve it with `AgUiServer.handler` (`HttpApiBuilder`) or `AgUiServer.layerHttp`:
  *
@@ -25,22 +25,25 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Assets from "@effect-diagram/render/Assets"
+import * as Png from "@effect-diagram/render/Png"
 import * as Svg from "@effect-diagram/render/Svg"
+import * as Text from "@effect-diagram/text/Text"
 import * as AgUi from "effect/ai/AgUi"
 import type * as AgUiSchema from "effect/ai/AgUiSchema"
 import * as AgUiServer from "effect/ai/AgUiServer"
-import type * as LanguageModel from "effect/ai/LanguageModel"
+import * as LanguageModel from "effect/ai/LanguageModel"
 import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import type { Requirements, Verb } from "./internal/agent/agentTypes.ts"
-import { animate, AnimateParams } from "./internal/agent/animate.ts"
-import { toolkit, toolkitLayer } from "./internal/agent/toolkit.ts"
+import { Refs, type Requirements, type Verb } from "./internal/agent/agentTypes.ts"
+import type { Preview } from "./internal/agent/animate.ts"
+import { toolkit, toolkitLayerPreviewing } from "./internal/agent/toolkit.ts"
 import { instructions } from "./internal/agent/verbs.ts"
 
 /** What a run serves, and how. */
@@ -186,47 +189,18 @@ const provisional = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
     )
   )
 
-const readAnimate = /*#__PURE__*/ Schema.decodeUnknownResult(
-  /*#__PURE__*/ Schema.fromJsonString(/*#__PURE__*/ Schema.toCodecJson(AnimateParams))
-)
-
 /**
- * An `animate` call's animation, played again with its keyframes drawn: none if its arguments do not read or it was
- * refused (a refusal draws no frames).
- */
-const animation = (toolCallId: string, args: string): Stream.Stream<AgUiSchema.Event, never, Requirements> =>
-  Stream.unwrap(Effect.gen(function*() {
-    const params = readAnimate(args)
-    if (Result.isFailure(params)) return Stream.empty
-    const { durationMs, frames, labels } = yield* animate({ ...params.success, as: "frames" })
-    if (frames === undefined) return Stream.empty
-    const value: Animation = { toolCallId, durationMs, labels, frames }
-    return Stream.succeed<AgUiSchema.Event>({ type: "CUSTOM", name: ANIMATION, value })
-  }))
-
-/**
- * Each event of a run, and after an `animate` call's result, its animation (`ANIMATION`). A host that does not serve
+ * Each event of a run, and after an `animate` call's result, its animation (`ANIMATION`): the keyframes its call drew
+ * once for its answer and for this (`previews`, by call id). A refused call left none, and a host that does not serve
  * `animate` gets no result for a call to it: the model's call to a tool not served fails the run.
  */
-const animations = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
-  Stream.suspend(() => {
-    // The arguments so far of each `animate` call not yet answered, by its id.
-    const calls = new Map<string, string>()
-    return Stream.flatMap(self, (event) => {
-      if (event.type === "TOOL_CALL_START" && event.toolCallName === "animate") {
-        calls.set(event.toolCallId, "")
-      } else if (event.type === "TOOL_CALL_ARGS") {
-        const args = calls.get(event.toolCallId)
-        if (args !== undefined) calls.set(event.toolCallId, args + event.delta)
-      } else if (event.type === "TOOL_CALL_RESULT") {
-        const args = calls.get(event.toolCallId)
-        if (args !== undefined) {
-          calls.delete(event.toolCallId)
-          return Stream.concat(Stream.succeed(event), animation(event.toolCallId, args))
-        }
-      }
-      return Stream.succeed(event)
-    })
+const animations = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>, previews: Map<string, Preview>) =>
+  Stream.flatMap(self, (event) => {
+    const preview = event.type === "TOOL_CALL_RESULT" ? previews.get(event.toolCallId) : undefined
+    if (event.type !== "TOOL_CALL_RESULT" || preview === undefined) return Stream.succeed(event)
+    previews.delete(event.toolCallId)
+    const value: Animation = { toolCallId: event.toolCallId, ...preview }
+    return Stream.make<ReadonlyArray<AgUiSchema.Event>>(event, { type: "CUSTOM", name: ANIMATION, value })
   })
 
 /**
@@ -239,21 +213,34 @@ export const handler: (
 ) => Effect.Effect<Handler, never, Requirements | LanguageModel.LanguageModel> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/AgUi/handler"
 )(function*(options?: Options) {
-  const context = yield* Effect.context<Requirements | LanguageModel.LanguageModel>()
+  // Only the services the verbs and the model need are taken from where the handler is made: each run's own Scope,
+  // span and References stand.
+  const services = Context.pick(
+    Refs,
+    Text.TextMetrics,
+    Text.Fonts,
+    LanguageModel.LanguageModel,
+    Diagram.Types,
+    Png.Rasterizer,
+    Assets.Assets
+  )(yield* Effect.context<Requirements | LanguageModel.LanguageModel>())
   const kit = Toolkit.make(...Array.map(options?.verbs ?? SERVED, (verb) => toolkit.tools[verb]))
   const system = options?.system === undefined ? instructions : `${instructions}\n\n${options.system}`
   const agent = AgUiServer.agent({ toolkit: kit, system, maxSteps: options?.maxSteps ?? 8 })
   const drawing = options?.streamProvisional !== false
-  const run = (input: AgUiSchema.RunAgentInput): Stream.Stream<AgUiSchema.Event> => {
-    const refused: AgUiSchema.Event = { type: "RUN_ERROR", message: "a tool the page sent has a verb's name" }
-    const events = Stream.unwrap(
-      Effect.map(Effect.result(agent.run(input)), (r) => (Result.isSuccess(r) ? r.success : Stream.succeed(refused)))
-    )
-    return animations(drawing ? provisional(events) : events).pipe(
-      AgUi.withRunLifecycle({ threadId: input.threadId, runId: input.runId }),
-      Stream.provide(toolkitLayer),
-      Stream.provideContext(context)
-    )
-  }
+  const run = (input: AgUiSchema.RunAgentInput): Stream.Stream<AgUiSchema.Event> =>
+    Stream.suspend(() => {
+      const refused: AgUiSchema.Event = { type: "RUN_ERROR", message: "a tool the page sent has a verb's name" }
+      const events = Stream.unwrap(
+        Effect.map(Effect.result(agent.run(input)), (r) => (Result.isSuccess(r) ? r.success : Stream.succeed(refused)))
+      )
+      // Each `animate` call's keyframes, drawn by the call itself for the run's `ANIMATION` events.
+      const previews = new Map<string, Preview>()
+      return animations(drawing ? provisional(events) : events, previews).pipe(
+        AgUi.withRunLifecycle({ threadId: input.threadId, runId: input.runId }),
+        Stream.provide(toolkitLayerPreviewing(previews)),
+        Stream.provideContext(services)
+      )
+    })
   return { run }
 })

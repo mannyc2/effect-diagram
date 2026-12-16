@@ -22,7 +22,6 @@ import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
@@ -236,7 +235,9 @@ const throughEncoder = <E, R>(
 
 /**
  * A video: the first frame gives its size, then every frame goes to the host's `Video.Encoder` when it has one (the
- * bin's is ffmpeg), else to ffmpeg on PATH run here, at `rate` (`30000/1001`).
+ * bin's is ffmpeg), else to ffmpeg on PATH run here, at `rate` (`30000/1001`). The frames are never peeled: an encoder
+ * may run them again from the first (an `ExecutionPlan` falling back), so the first is drawn once more for its size,
+ * and each run of them counts afresh.
  */
 const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   frames: Stream.Stream<Picture, E, R>,
@@ -244,17 +245,23 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   to: Video,
   rate: string
 ) {
-  const [first, rest] = yield* Stream.peel(frames, Sink.head<Picture>())
+  const first = yield* Stream.runHead(frames)
   if (Option.isNone(first)) return yield* new RenderError({ reason: new NoFrames() })
   const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
-  const all = Stream.make(first.value).pipe(Stream.concat(rest), Stream.tap(counted(shape)))
+  const all = frames.pipe(
+    Stream.onStart(Ref.set(shape, { frames: 0, width: 0, height: 0 })),
+    Stream.tap(counted(shape))
+  )
   const size = { width: first.value.width, height: first.value.height, rate, to }
   const encoder = yield* Effect.serviceOption(VideoModule.Encoder)
-  yield* writeAtomic(target, (staged) =>
+  const write = (
+    staged: string
+  ): Effect.Effect<void, E | RenderError | PlatformError.PlatformError, R | ChildProcessSpawner.ChildProcessSpawner> =>
     Option.match(encoder, {
       onNone: () => encode(Stream.map(all, (s) => s.data), staged, size),
       onSome: (given) => Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, given)
-    }))
+    })
+  yield* writeAtomic(target, write)
   return yield* Ref.get(shape)
 }, Effect.scoped)
 

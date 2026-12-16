@@ -15,6 +15,7 @@ import * as Exit from "effect/Exit"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import { Input, RefId, type Requirements } from "./agentTypes.ts"
 import { dedupeProblems, encoded, errors, isRead, putRef, read, said } from "./read.ts"
 import { write } from "./verbs.ts"
@@ -24,6 +25,8 @@ const field = <S extends Schema.Top>(schema: S, description: string) => opt(sche
 
 /** Keyframes an answer draws at most. */
 const MOST_FRAMES = 12
+/** Frames a second the audit looks at most: it samples `duration × fps / 1000` times, which must fit in memory. */
+const MOST_FPS = 120
 
 export const AnimateParams = /*#__PURE__*/ Schema.Struct({
   diagram: Input,
@@ -37,7 +40,13 @@ export const AnimateParams = /*#__PURE__*/ Schema.Struct({
     "A motion spec (Motion.SpecSchema): clips that reveal, hide, emphasize, move and frame the diagram's parts by id; " +
       "the diagram is drawn and shown first"
   ),
-  fps: /*#__PURE__*/ field(Schema.Finite, "Frames a second the audit looks at besides every clip's ends (10)"),
+  fps: /*#__PURE__*/ field(
+    /*#__PURE__*/ Schema.Finite.check(
+      /*#__PURE__*/ Schema.isGreaterThan(0),
+      /*#__PURE__*/ Schema.isLessThanOrEqualTo(MOST_FPS)
+    ),
+    "Frames a second the audit looks at besides every clip's ends, above 0 and at most 120 (10)"
+  ),
   minText: /*#__PURE__*/ field(Schema.Finite, "The least text size in px a frame may draw (11)"),
   as: /*#__PURE__*/ field(
     /*#__PURE__*/ Schema.Literals(["audit", "frames"]),
@@ -78,9 +87,19 @@ const readMotion = /*#__PURE__*/ Schema.decodeUnknownResult(Motion.SpecSchema)
 interface Compiled {
   readonly timeline: Motion.Timeline
   readonly problems: ReadonlyArray<Problem.Problem>
-  /** Times worth a keyframe: each story entry once it is in, or each clip's end. */
+  /** Times worth a keyframe: each window's end, and the middle of each that moves (`keysOf`). */
   readonly keys: ReadonlyArray<number>
 }
+
+/**
+ * Times worth a keyframe: each window's end (a story entry once it is in, a clip done), and the middle of each window
+ * that takes time and is no hold, so a clip that ends where it began (a pulse) shows mid-way too.
+ */
+const keysOf = (timeline: Motion.Timeline): ReadonlyArray<number> =>
+  Array.flatMap(
+    Motion.windows(timeline),
+    (w) => (w.end > w.start && !String.endsWith(":hold")(w.id) ? [(w.start + w.end) / 2, w.end] : [w.end])
+  )
 
 /** A story over the diagram's model, compiled. */
 const fromStory = (d: Diagram.Any, model: unknown, entries: ReadonlyArray<Story.EntrySpec>) =>
@@ -90,7 +109,7 @@ const fromStory = (d: Diagram.Any, model: unknown, entries: ReadonlyArray<Story.
     const compiled = yield* Effect.exit(Story.compile(built.success))
     if (Exit.isFailure(compiled)) return said("unsupported", "the story did not draw")
     const { timeline, problems } = compiled.value
-    return { timeline, problems, keys: Array.map(Motion.windows(timeline), (w) => w.end) } satisfies Compiled
+    return { timeline, problems, keys: keysOf(timeline) } satisfies Compiled
   })
 
 /**
@@ -110,8 +129,7 @@ const fromMotion = (d: Diagram.Any, model: unknown, motion: unknown) =>
         ...spec.success,
         clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.success.clips]
       })
-    const keys = Array.map(Motion.windows(timeline), (w) => w.end)
-    return { timeline, problems: [...drawn.problems, ...timeline.problems], keys } satisfies Compiled
+    return { timeline, problems: [...drawn.problems, ...timeline.problems], keys: keysOf(timeline) } satisfies Compiled
   })
 
 /** At most `most` of `keys` in order, spread evenly, the first and the last always among them. */
@@ -134,48 +152,82 @@ const framesOf = (compiled: Compiled, scheme: "light" | "dark" | undefined) => {
     })), { concurrency: 1 })
 }
 
+/** An animation's keyframes, for a page to play: how long it runs, its labels, and each keyframe as SVG. */
+export interface Preview {
+  readonly durationMs: number
+  readonly labels: ReadonlyArray<{ readonly name: string; readonly atMs: number }>
+  readonly frames: ReadonlyArray<{ readonly atMs: number; readonly svg: string }>
+}
+
+/** An answer, and the animation's keyframes when they were asked for a preview and it compiled. */
+export interface Previewed {
+  readonly answer: AnimateResult
+  readonly preview: Preview | undefined
+}
+
+const refusing = (problems: ReadonlyArray<Problem.Problem>, ref?: AnimateResult["ref"]): Previewed => ({
+  answer: ref === undefined ? refusedAnimate(problems) : { ...refusedAnimate(problems), ref },
+  preview: undefined
+})
+
+/** One compile of a request: its answer, and with `preview`, its keyframes whatever `as` asked for. */
+const animated = /*#__PURE__*/ Effect.fn("effect-diagram/Agent/animate")(function*(
+  params: AnimateParams,
+  preview: boolean
+) {
+  const r = yield* read(params.diagram)
+  if (!isRead(r)) return refusing(r)
+  if (params.story !== undefined && params.motion !== undefined) {
+    return refusing([said("wrong-value", "give a story or a motion spec, not both")])
+  }
+  const ref = yield* putRef(r.diagram, r.model)
+  const model = encoded(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
+  const compiled = params.story !== undefined
+    ? yield* fromStory(r.diagram, model, params.story)
+    : yield* fromMotion(r.diagram, model, params.motion)
+  if (!("timeline" in compiled)) return refusing([...r.problems, compiled], ref)
+  const audit = Motion.audit(compiled.timeline, {
+    ...(params.fps === undefined ? {} : { fps: Math.min(params.fps, MOST_FPS) }),
+    ...(params.minText === undefined ? {} : { minText: params.minText })
+  })
+  const findings = Array.map(audit, (f) => ({ startMs: f.start, endMs: f.end, problem: f.problem }))
+  const drawn = params.as === "frames" || preview ? yield* framesOf(compiled, params.scheme) : undefined
+  const frames = params.as === "frames" ? drawn : undefined
+  const problems = dedupeProblems([
+    ...r.problems,
+    ...compiled.problems,
+    ...Array.flatMap(frames ?? [], (f) => f.problems)
+  ])
+  const ok = findings.length === 0 && !Array.some(problems, Problem.isError)
+  const durationMs = compiled.timeline.durationMs
+  const labels = Array.map(Array.fromIterable(compiled.timeline.labels), ([name, atMs]) => ({ name, atMs }))
+  const svgs = Array.map(drawn ?? [], (f) => ({ atMs: f.atMs, svg: f.svg }))
+  const answer: AnimateResult = {
+    ok,
+    durationMs,
+    labels,
+    findings,
+    problems,
+    ...(frames === undefined ? {} : { frames: svgs }),
+    summary: `${Math.round(durationMs)} ms, ${labels.length} labels, ${findings.length} finding` +
+      `${findings.length === 1 ? "" : "s"}${
+        ok ? "" : `: ${errors([...problems, ...Array.map(audit, (f) => f.problem)])}`
+      }`,
+    ref
+  }
+  return { answer, preview: drawn === undefined ? undefined : { durationMs, labels, frames: svgs } } satisfies Previewed
+})
+
 /**
  * Compiles, audits and (with `as: "frames"`) draws an animation an agent wrote: a story after the diagram, or a
  * motion spec over it. Neither given: the diagram's build, its parts revealed in reading order.
  */
-export const animate: (params: AnimateParams) => Effect.Effect<AnimateResult, never, Requirements> =
-  /*#__PURE__*/ Effect.fn("effect-diagram/Agent/animate")(function*(params) {
-    const r = yield* read(params.diagram)
-    if (!isRead(r)) return refusedAnimate(r)
-    if (params.story !== undefined && params.motion !== undefined) {
-      return refusedAnimate([said("wrong-value", "give a story or a motion spec, not both")])
-    }
-    const ref = yield* putRef(r.diagram, r.model)
-    const model = encoded(r.diagram, Diagram.salvage(r.diagram, r.model, { budget: r.budget }).model)
-    const compiled = params.story !== undefined
-      ? yield* fromStory(r.diagram, model, params.story)
-      : yield* fromMotion(r.diagram, model, params.motion)
-    if (!("timeline" in compiled)) return { ...refusedAnimate([...r.problems, compiled]), ref }
-    const audit = Motion.audit(compiled.timeline, {
-      ...(params.fps === undefined ? {} : { fps: params.fps }),
-      ...(params.minText === undefined ? {} : { minText: params.minText })
-    })
-    const findings = Array.map(audit, (f) => ({ startMs: f.start, endMs: f.end, problem: f.problem }))
-    const frames = params.as === "frames" ? yield* framesOf(compiled, params.scheme) : undefined
-    const problems = dedupeProblems([
-      ...r.problems,
-      ...compiled.problems,
-      ...Array.flatMap(frames ?? [], (f) => f.problems)
-    ])
-    const ok = findings.length === 0 && !Array.some(problems, Problem.isError)
-    const durationMs = compiled.timeline.durationMs
-    const labels = Array.map(Array.fromIterable(compiled.timeline.labels), ([name, atMs]) => ({ name, atMs }))
-    return {
-      ok,
-      durationMs,
-      labels,
-      findings,
-      problems,
-      ...(frames === undefined ? {} : { frames: Array.map(frames, (f) => ({ atMs: f.atMs, svg: f.svg })) }),
-      summary: `${Math.round(durationMs)} ms, ${labels.length} labels, ${findings.length} finding` +
-        `${findings.length === 1 ? "" : "s"}${
-          ok ? "" : `: ${errors([...problems, ...Array.map(audit, (f) => f.problem)])}`
-        }`,
-      ref
-    }
-  })
+export const animate = (params: AnimateParams): Effect.Effect<AnimateResult, never, Requirements> =>
+  Effect.map(animated(params, false), (r) => r.answer)
+
+/**
+ * `animate`, compiled once for its answer and for a page's preview: the keyframes are drawn whatever `as` asked for,
+ * and the answer is what `animate` gives. A refused request has no preview.
+ */
+export const previewed = (params: AnimateParams): Effect.Effect<Previewed, never, Requirements> =>
+  animated(params, true)

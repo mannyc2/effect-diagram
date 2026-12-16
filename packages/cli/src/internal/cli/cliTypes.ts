@@ -11,6 +11,7 @@ import * as CliError from "effect/cli/CliError"
 import * as Context from "effect/Context"
 import type * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
+import type * as HttpClient from "effect/http/HttpClient"
 import type * as Layer from "effect/Layer"
 import type * as Option from "effect/Option"
 import type * as Path from "effect/Path"
@@ -71,8 +72,12 @@ export class Loaded extends /*#__PURE__*/ Context.Service<Loaded, {
 /** The registries among the slots: a name the host already serves in one is replaced only when the config says so. */
 export type Registry = "types" | "engines"
 
-/** One slot: a layer, built with the host's services and the slots before it. */
-export type SlotLayer = Layer.Layer<never, unknown, CliRequirements>
+/**
+ * One slot: a layer, built with the host's services and the slots before it. Besides what the command needs, a slot
+ * may take the host's `HttpClient` (`Assets.layerHttp`'s): the bin serves one; under a host that serves none, the slot
+ * gets a client that refuses every request, unsent.
+ */
+export type SlotLayer = Layer.Layer<never, unknown, CliRequirements | HttpClient.HttpClient>
 
 /**
  * The default export of `effect-diagram.config.ts`: a record of slots, each one layer, so the loader can check each

@@ -5,6 +5,7 @@ import * as BunPath from "@effect/platform-bun/BunPath"
 import { expect, layer } from "@effect/vitest"
 import type * as Frames from "effect-diagram/Frames"
 import * as Video from "effect-diagram/Video"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -21,6 +22,9 @@ const hasFfmpeg = Effect.gen(function*() {
   const child = yield* spawner.spawn(ChildProcess.make("ffmpeg", ["-version"], { stdout: "ignore", stderr: "ignore" }))
   return (yield* child.exitCode) === 0
 }).pipe(Effect.scoped, Effect.orElseSucceed(() => false))
+
+/** Where a stream runs: the layer's build or the caller's encode, each setting it its own way. */
+class Where extends Context.Reference<string>("test/Where", { defaultValue: () => "nowhere" }) {}
 
 /** `n` frames of `w` by `h` solid colour, counting the frames given back. */
 const frames = (n: number, w: number, h: number, released: { count: number }) =>
@@ -87,5 +91,22 @@ layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
         Effect.provide(layerFfmpegFirst(["/no/such/ffmpeg", "ffmpeg"]))
       )
       expect([report.frames, released.count]).toEqual([6, 6])
+    }).pipe(Effect.scoped))
+
+  it.effect("ffmpeg tried in turn takes only the platform from its build: the caller's own context stands", () =>
+    Effect.gen(function*() {
+      if (!(yield* hasFfmpeg)) return
+      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
+      const seen: Array<string> = []
+      const encoder = layerFfmpegFirst(["ffmpeg"]).pipe(Layer.provide(Layer.succeed(Where, "the build")))
+      const report = yield* frames(2, 16, 16, { count: 0 }).pipe(
+        Stream.tap(() => Effect.map(Effect.service(Where), (where) => void seen.push(where))),
+        Video.encode({ format: "mp4", fps: 30, width: 16, height: 16, out: path.join(dir, "e.mp4") }),
+        Effect.provide(encoder),
+        Effect.provideService(Where, "the caller")
+      )
+      // Two frames, each read where the caller runs the encode, never the layer's build.
+      expect([report.frames, seen]).toEqual([2, ["the caller", "the caller"]])
     }).pipe(Effect.scoped))
 })

@@ -17,6 +17,8 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
+import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
@@ -152,15 +154,29 @@ const measured = (built: Context.Context<never>) =>
       (metrics): Context.Context<never> => Context.merge(built, metrics)
     )
 
+/**
+ * The client a slot fetches over when its host serves none: each request fails, unsent, saying so. A slot that takes
+ * a client still builds (it cannot be told from one that takes none), and what it fetches is refused.
+ */
+const noClient: HttpClient.HttpClient = /*#__PURE__*/ HttpClient.make((request) =>
+  Effect.fail(
+    new HttpClientError.HttpClientError({
+      reason: new HttpClientError.InvalidUrlError({ request, description: "the command's host serves no HttpClient" })
+    })
+  )
+)
+
 /** Builds one slot with the slots before it (`ctx`) provided, checks its promise and its names, and adds it. */
 const buildSlot = /*#__PURE__*/ Effect.fnUntraced(
   function*(file: string, config: Config, ctx: Context.Context<never>, slot: Slot) {
     const layer = config[slot]
     if (layer === undefined) return ctx
     const fail = (reason: BuildFailed | Missing | Clash) => new ConfigFileError({ file, reason })
+    const client = Option.getOrElse(yield* Effect.serviceOption(HttpClient.HttpClient), () => noClient)
     // @effect-diagnostics-next-line anyUnknownInErrorContext:off -- a user's slot fails with anything: caught whole below
     const built = yield* Layer.build(layer).pipe(
       Effect.provideContext(ctx),
+      Effect.provideService(HttpClient.HttpClient, client),
       // Never `orDie` a user's config: a defect in it is said as the slot's failure too.
       Effect.catchCause((cause) =>
         Cause.hasInterruptsOnly(cause)

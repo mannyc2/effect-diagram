@@ -4,6 +4,7 @@
  * and the run after a change builds them afresh. A change interrupts the run in flight and invalidates the build,
  * which is released, its finalizers run, once that run has let go of it.
  */
+import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
@@ -18,27 +19,43 @@ import * as Stream from "effect/Stream"
 /** How long a file stays quiet before its change counts: an editor's save may be more than one write. */
 const QUIET = /*#__PURE__*/ Duration.millis(100)
 
+/** A module, as Bun imports one: a config's own imports are modules beside it. */
+const MODULE = /\.[cm]?[jt]sx?$/i
+
 /**
- * The first run, as soon as `file` is watched, then one for each change to it. Its folder is watched, not the file, so
- * a file an editor replaces whole as it saves, or one written where there was none, is seen too.
+ * The first run, as soon as `files` are watched, then one for each change to one of them or to a module beside one of
+ * them (what a config imports from its folder). Their folders are watched, not the files, so a file an editor replaces
+ * whole as it saves, or one written where there was none, is seen too.
  */
 export const runs = (
-  file: string
+  files: ReadonlyArray<string>
 ): Stream.Stream<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Stream.unwrap(Effect.gen(function*() {
     const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-    const ready = yield* Deferred.make<void>()
-    const name = path.basename(file)
-    const changes = fs.watch(path.dirname(path.resolve(file)), {
-      onReady: () => {
-        Deferred.doneUnsafe(ready, Effect.void)
-      }
-    }).pipe(
-      Stream.filter((event) => path.basename(event.path) === name),
+    const named = new Set(Array.map(files, (file) => path.resolve(file)))
+    const folders = Array.dedupe(Array.map([...named], (file) => path.dirname(file)))
+    const watched = yield* Effect.forEach(folders, (folder) =>
+      Effect.map(Deferred.make<void>(), (ready) => ({
+        ready: Deferred.await(ready),
+        changes: fs.watch(folder, {
+          onReady: () => {
+            Deferred.doneUnsafe(ready, Effect.void)
+          }
+        }).pipe(
+          Stream.filter((event) => {
+            const name = path.basename(event.path)
+            return named.has(path.join(folder, name)) || MODULE.test(name)
+          })
+        )
+      })), { concurrency: 1 })
+    const changes = Stream.mergeAll(Array.map(watched, (w) => w.changes), { concurrency: watched.length }).pipe(
       Stream.debounce(QUIET),
       Stream.map((): void => undefined)
     )
-    return Stream.merge(Stream.fromEffect(Deferred.await(ready)), changes)
+    return Stream.merge(
+      Stream.fromEffect(Effect.forEach(watched, (w) => w.ready, { concurrency: watched.length, discard: true })),
+      changes
+    )
   }))
 
 /**

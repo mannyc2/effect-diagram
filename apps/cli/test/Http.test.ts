@@ -2,17 +2,20 @@
  * The bin's pictures by address (spec 07 §2.2, item 2): a config's `Assets.layerHttp` fetches over the host's client
  * (`Http.layerPinned`), here over a resolver and a transport of the test's own, which never reach the network. The
  * client resolves each name itself and checks every address it gets: a name that resolves to one that is not public
- * is refused before the transport is asked, and one that resolves to public addresses is pinned, the request sent to
- * the first of them under the name's `Host` header and SNI.
+ * is refused before the transport is asked, and never asked again by a retry; one that resolves to public addresses is
+ * pinned, the request sent to the first of them under the name's `Host` header and SNI, and to the next while one
+ * cannot be reached.
  */
 import * as Assets from "@effect-diagram/render/Assets"
 import { describe, expect, it } from "@effect/vitest"
+import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
+import * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as Layer from "effect/Layer"
@@ -37,13 +40,14 @@ interface Sent {
 
 /**
  * A resolver that answers each name as `table` does (a name it lacks resolves to no address), and a transport that
- * answers every request with a 1×1 PNG: each keeps what it was asked.
+ * answers every request with a 1×1 PNG, but those to an address in `down`, which it cannot reach: each keeps what it
+ * was asked.
  */
-const fakes = (table: Readonly<Record<string, ReadonlyArray<string>>>) => {
+const fakes = (table: Readonly<Record<string, ReadonlyArray<string>>>, down: ReadonlyArray<string> = []) => {
   const sent: Array<Sent> = []
   const looked: Array<string> = []
   const transport = HttpClient.make((request, url, _signal, fiber) =>
-    Effect.sync(() => {
+    Effect.suspend(() => {
       const init: BunFetchRequestInit = Option.getOrElse(
         Context.getOption(fiber.context, FetchHttpClient.RequestInit),
         () => ({})
@@ -54,7 +58,13 @@ const fakes = (table: Readonly<Record<string, ReadonlyArray<string>>>) => {
         serverName: init.tls?.serverName,
         redirect: init.redirect
       })
-      return HttpClientResponse.fromWeb(request, new Response(DOT, { headers: { "content-type": "image/png" } }))
+      if (down.includes(url.hostname)) {
+        const reason = new HttpClientError.TransportError({ request, description: "connection refused" })
+        return Effect.fail(new HttpClientError.HttpClientError({ reason }))
+      }
+      return Effect.succeed(
+        HttpClientResponse.fromWeb(request, new Response(DOT, { headers: { "content-type": "image/png" } }))
+      )
     })
   )
   const resolve = (hostname: string) =>
@@ -72,9 +82,10 @@ const fakes = (table: Readonly<Record<string, ReadonlyArray<string>>>) => {
 const through = (
   href: string,
   table: Readonly<Record<string, ReadonlyArray<string>>>,
-  resolveHost?: (hostname: string) => Effect.Effect<ReadonlyArray<string>>
+  resolveHost?: (hostname: string) => Effect.Effect<ReadonlyArray<string>>,
+  o: { readonly down?: ReadonlyArray<string>; readonly retries?: number } = {}
 ) => {
-  const { sent, looked, transport, resolve } = fakes(table)
+  const { sent, looked, transport, resolve } = fakes(table, o.down)
   const client = Layer.merge(Layer.succeed(HttpClient.HttpClient, transport), Layer.succeed(Http.Resolver, resolve))
   return Effect.gen(function*() {
     const assets = yield* Assets.Assets
@@ -85,7 +96,7 @@ const through = (
     return { outcome, sent, looked }
   }).pipe(
     Effect.provide(
-      Assets.layerHttp({ allow: () => true, retry: Schedule.recurs(0), resolveHost }).pipe(
+      Assets.layerHttp({ allow: () => true, retry: Schedule.recurs(o.retries ?? 0), resolveHost }).pipe(
         Layer.provide(Http.layerPinned),
         Layer.provide(client)
       )
@@ -95,7 +106,7 @@ const through = (
 
 /** `layerHttp`'s words for a request to `https://<host>/a.png` the host's client refused, and why. */
 const refusal = (host: string, why: string) =>
-  `refused: it did not load: Transport: ${host} ${why} (GET https://${host}/a.png)`
+  `refused: it did not load: InvalidUrl: ${host} ${why} (GET https://${host}/a.png)`
 
 describe("the host's client", () => {
   it.effect("refuses a name that resolves to loopback or link-local, every address checked, before sending", () =>
@@ -125,7 +136,7 @@ describe("the host's client", () => {
         Http.pinned(transport, resolve).execute(HttpClientRequest.get("http://169.254.169.254/latest/meta-data"))
       )
       expect([direct.message, sent]).toEqual([
-        "Transport: 169.254.169.254 is not a public address (GET http://169.254.169.254/latest/meta-data)",
+        "InvalidUrl: 169.254.169.254 is not a public address (GET http://169.254.169.254/latest/meta-data)",
         []
       ])
     }))
@@ -159,6 +170,38 @@ describe("the host's client", () => {
       // Plain HTTP has no TLS to name.
       expect((yield* through("http://plain.test/a.png", table)).sent).toEqual([
         { href: "http://93.184.216.36/a.png", host: "plain.test", serverName: undefined, redirect: "manual" }
+      ])
+    }))
+
+  it.effect("a refusal is never retried: the name is looked up once, however many retries the layer allows", () =>
+    Effect.gen(function*() {
+      const refused = yield* through("https://loop.test/a.png", { "loop.test": ["127.0.0.1"] }, undefined, {
+        retries: 2
+      })
+      expect([refused.outcome, refused.sent, refused.looked]).toEqual([
+        refusal("loop.test", "resolves to 127.0.0.1, which is not a public address"),
+        [],
+        ["loop.test"]
+      ])
+    }))
+
+  it.effect("tries the next address checked while one cannot be reached, and says the last one's error", () =>
+    Effect.gen(function*() {
+      const table = { "cdn.test": ["93.184.216.34", "93.184.216.35", "93.184.216.36"] }
+      const sentTo = (r: { readonly sent: ReadonlyArray<Sent> }) => Array.map(r.sent, (s) => s.href)
+      // The first is down: the second answers, and the third is never asked.
+      const second = yield* through("https://cdn.test/a.png", table, undefined, { down: ["93.184.216.34"] })
+      expect([second.outcome, sentTo(second), second.sent[1]?.host, second.sent[1]?.serverName]).toEqual([
+        "image/png",
+        ["https://93.184.216.34/a.png", "https://93.184.216.35/a.png"],
+        "cdn.test",
+        "cdn.test"
+      ])
+      // All three down: each asked once, and the last one's error is said.
+      const none = yield* through("https://cdn.test/a.png", table, undefined, { down: table["cdn.test"] })
+      expect([none.outcome, sentTo(none)]).toEqual([
+        "refused: it did not load: Transport: connection refused (GET https://93.184.216.36/a.png)",
+        ["https://93.184.216.34/a.png", "https://93.184.216.35/a.png", "https://93.184.216.36/a.png"]
       ])
     }))
 

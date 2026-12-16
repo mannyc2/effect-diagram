@@ -5,9 +5,9 @@
  * absent, `--otlp[=url]` sends traces, metrics and logs as OTLP JSON (http://localhost:4318 by default), as
  * `EFFECT_DIAGRAM_OTLP=<url>` does, and `EFFECT_DIAGRAM_LOG_LEVEL` sets the least level logged; `EFFECT_DIAGRAM_WORKERS`
  * and `EFFECT_DIAGRAM_FFMPEG` choose PNG workers and the ffmpeg to run (the host's knobs, read through `effect/Config`).
- * `--watch` runs the command again whenever its config file changes, until it is stopped (`Host.watching`). A
- * failure is one line on stderr, as is an invalid invocation, which prints no help on stdout, where the answer goes; a
- * defect is logged on stderr too.
+ * `--watch` runs the command again whenever its config file, a diagram file it reads, or a module beside either changes,
+ * until it is stopped (`Host.watching`); `mcp` it runs once. A failure is one line on stderr, as is an invalid
+ * invocation, which prints no help on stdout, where the answer goes; a defect is logged on stderr too.
  */
 import * as Cli from "@effect-diagram/cli/Cli"
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
@@ -22,7 +22,7 @@ const { args, watch } = Host.watch(flagged)
 const run = Command.runWith(Cli.command, { version: pkg.version })(args)
 
 if (watch) {
-  Host.watching(run, Host.configFile(args)).pipe(
+  Host.watching(run, Host.configFile(args), Host.inputs(args)).pipe(
     Effect.tapCause(Host.logUnreported),
     Effect.provide(Host.layerWatching(devtools, otlp)),
     BunRuntime.runMain({ disableErrorReporting: true })

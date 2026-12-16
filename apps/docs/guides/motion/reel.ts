@@ -38,8 +38,15 @@ export const timeline = Effect.gen(function*() {
   return Motion.gen(function*(m) {
     yield* Motion.show(before.prepared)
     yield* Motion.camera({ focus: [web, api, mail], duration: "600 millis" })
-    yield* m.withPrev(Motion.circumscribe(api, { duration: "600 millis" }))
-    yield* Motion.morph(before.prepared, after.prepared, { duration: "900 millis" })
+    // With the clip before, 200 ms after its start: the frame is drawn round `api` from 200 to 600.
+    yield* m.withPrev(Motion.circumscribe(api, { duration: "400 millis" }), "200 millis")
+    // A morph's options are a transition's. `contrast` keeps a text that both drawings have at 4.5:1 or more against
+    // the fill under it while its colours blend. A text only one of them has, as `queue`'s label here, is not held:
+    // it fades in from nothing.
+    yield* Motion.morph(before.prepared, after.prepared, {
+      duration: "900 millis",
+      contrast: { min: 4.5, policy: "hold" }
+    })
     yield* Motion.camera("reset", { duration: "500 millis" })
     yield* Motion.hold("600 millis")
   }).pipe(

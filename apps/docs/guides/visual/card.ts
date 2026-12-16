@@ -28,8 +28,9 @@ export const graphic = Visual.row([
   // Overlays are drawn over the row and take no room in it: a line from one ref's side to another's, and a note.
   Visual.withOverlay([
     Visual.connect(build.right, test.left, { id: "build-test", arrow: "end" }),
-    Visual.connect(test.right, deploy.left, { label: "green", arrow: "end", stroke: "accent" }),
+    Visual.connect(test.right, deploy.left, { id: "test-deploy", label: "green", arrow: "end", stroke: "accent" }),
     Visual.callout(deploy.top, Visual.text("Only from main", { size: 11 }), {
+      id: "main-only",
       anchor: Visual.Anchor.offset(deploy.top, 0, -28)
     })
   ]),
@@ -61,5 +62,12 @@ export const places = Effect.map(Visual.prepare(graphic), (prepared) => ({
   test: prepared.boxOf(test),
   deploy: prepared.boxOf(deploy),
   frame: prepared.boxOf("surround(build,test)"),
-  line: Scene.boundsOf(prepared.scene, ["build-test", "build-test.head0"])
+  line: Scene.boundsOf(prepared.scene, ["build-test", "build-test.head0"]),
+  // What an overlay holds is numbered from its id: a connector's label is the mark `<id>.0`, and so is a callout's
+  // content, whose leader line is the mark `<id>`.
+  label: Scene.boundsOf(prepared.scene, ["test-deploy.0"]),
+  note: Scene.boundsOf(prepared.scene, ["main-only.0"]),
+  leader: Scene.boundsOf(prepared.scene, ["main-only"]),
+  // The whole graphic, the outer pad included: a scene has a `width` and a `height`.
+  size: { width: prepared.scene.width, height: prepared.scene.height }
 }))

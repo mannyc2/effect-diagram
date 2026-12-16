@@ -3,6 +3,7 @@
  * The board is a file under `boards/` and its entry point is `examples/code/guide-boards.ts` (where entry points may
  * provide layers); test/guidePrograms.test.ts runs both: what a batch, a binding and an undo leave is worked by hand
  * there, and the prose says the same.
+ * test/guideGoal4.test.ts runs the waits, the view's overlays and a patch's paths.
  */
 import { json } from "../src/Example.ts"
 import { initial } from "./boards/board.ts"
@@ -60,6 +61,19 @@ export const guide: Guide = {
             "`Refused` and `Drawn`, `board.frames` gives one scene a frame, and `board.snapshot` is what an agent " +
             "looks at: the SVG, the model, its words and its problems."
         ),
+        note(
+          "read-input",
+          "`board.input(event)` queues the event and returns before the board has handled it, so a read straight " +
+            "after it sees the board as it was. A stage's `input` ([Dragging](/guides/dragging#own-state)) " +
+            "completes once the event is handled; a board's does not. Wait for what the input does: " +
+            "`SubscriptionRef.changes(board.camera)`, like `changes(board.state)`, starts with the value now and " +
+            "then gives each change, so the first value that shows what you expect cannot be missed. `zoomed`, in " +
+            "[the entry point](/guides/boards#shared), presses `+` twice and waits for the camera's zoom to be 4. " +
+            "An edit, `undo`, `redo` and `resize` do complete once the board has drawn. In a test, " +
+            "`Board.makeRecorded(type)(model, options)` answers `{ board, settle }`, where `settle` waits until " +
+            "every input is handled, and `TestBoard`'s hands ([below](/guides/boards#view-test)) settle after each " +
+            "action; both are marked unstable."
+        ),
         section("edit", "Edit it"),
         text(
           "edit-what",
@@ -70,6 +84,14 @@ export const guide: Guide = {
             "- `board.modify(optic, (part) => next)`: one part through an optic. `Flowchart.at(\"nodes\", " +
             "\"api\")` is the optic to the node `api`, typed by the Schema.\n\n" +
             "`board.undo` and `board.redo` step the history, and `board.restyle(patch)` edits the look the same way."
+        ),
+        text(
+          "edit-paths",
+          "A patch's path names a part by its id, `/nodes/queue` or `/nodes/api/label`, or by its place, " +
+            "`/nodes/2`; where a token is both, the id wins. Prefer the id: it names the same part after another " +
+            "edit has moved it. The patches the library writes name parts by id: `update` and `modify` (the " +
+            "type's `differ.diff`), a problem's fix and `Patch.remove`. A patch given to `board.edit` is kept as " +
+            "it was written."
         ),
         text(
           "edit-batch",
@@ -85,7 +107,7 @@ export const guide: Guide = {
           "bindings-what",
           "A flowchart's edge must name two nodes, so a patch that only removes a node is refused: its edges " +
             "would dangle. A binding mends such an edit. The board asks `react` for the model the edit leaves, and " +
-            "lands its answer with the edit. Here `board.edit([{ op: \"remove\", path: \"/nodes/2\" }])` removes " +
+            "lands its answer with the edit. Here `board.edit([{ op: \"remove\", path: \"/nodes/queue\" }])` removes " +
             "`queue`, the binding removes the edge `enqueue` in the same commit, and one `undo` gives back both. " +
             "`Patch.remove(type)(model, { collection, id })` builds the whole patch itself, the part and every " +
             "part that must name it, and needs no binding."
@@ -118,6 +140,14 @@ export const guide: Guide = {
             "A plugin of your own is a `BoardView.BoardPlugin`: what it draws over the board, what it adds to the " +
             "toolbar, and what Control or Command with a key does."
         ),
+        note(
+          "view-width",
+          "What a plugin draws over the board (the minimap, the guides, a build, the cards) shows only once the " +
+            "board has a width; the toolbar's zoom shows either way. A width comes from `Board.make`'s `width`, " +
+            "from `board.resize(width)`, or from the view, which measures its box in a browser. On Effect UI's test " +
+            "host nothing measures, so the view of a board made with no width holds one form of the drawing and " +
+            "the zoom, and after `board.resize(480)` the minimap and the guides as well."
+        ),
         code(
           "view-code",
           "ts",
@@ -145,7 +175,8 @@ export const guide: Guide = {
         text(
           "shared-entry",
           "The entry point of this page's board, whole: first one board renamed and undone beside another, then " +
-            "the host's side of two that share a document, the event log and the boards' store over it."
+            "an input waited for, then the host's side of boards that share a document, the event log and the " +
+            "boards' store over it."
         ),
         file("shared-host", files.main, read),
         text(
@@ -153,6 +184,14 @@ export const guide: Guide = {
           "Boards that share a document start from the same model. `BoardEventLog.events(documentId)` lists the " +
             "document's events as the log holds them, two after `rename`'s two edits, and `BoardEventLog.compact` " +
             "keeps the newest snapshot and what came after it. The module is experimental, as Effect's event log is."
+        ),
+        note(
+          "shared-wait",
+          "A commit reaches the log after the edit returns: a fiber of the board's writes it. `events` read " +
+            "straight after an edit may hold fewer than were made, so wait before reading it, and before closing " +
+            "the board's scope. `sharedMain` waits for the other board, which the log moves, and `soloMain`, with " +
+            "one board, asks the log until it holds both events: the two patches `rename` made, " +
+            "`/nodes/api/label` and `/nodes/queue/label`, each naming its node by id."
         )
       ]
     })

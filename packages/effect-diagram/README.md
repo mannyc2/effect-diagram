@@ -101,7 +101,7 @@ Import each module by its path; the root `effect-diagram` re-exports the core mo
 | `effect-diagram/Kernel`            | layout run in time slices, under a `Kernel.Budget`                                                                                                                              |
 | `effect-diagram/Part`              | a model's parts, the references between them, and their keys and pointers                                                                                                       |
 | `effect-diagram/Patch`             | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                                                                           |
-| `effect-diagram/Problem`           | a problem (code, severity, JSON Pointer, message, fix) and the 36 built-in codes                                                                                                |
+| `effect-diagram/Problem`           | a problem (`code`, `severity`, `at`: a JSON Pointer, `message`, `fix`) and the 36 built-in codes                                                                                |
 | `effect-diagram/Mermaid`           | Mermaid text in and out: `read`, `write`, `make`                                                                                                                                |
 | `effect-diagram/Grammar`           | line grammars that read and write, as Mermaid's readers and the line form use                                                                                                   |
 | `effect-diagram/Types`             | every built-in type by its folder, its Mermaid codec and grammar; `all` to read them all, `layer` to serve them all                                                             |
@@ -178,6 +178,14 @@ installs the packed package (bundler and nodenext resolution with `skipLibCheck:
 without DOM); earlier TypeScript versions are not supported. It is built for Effect ~4.2.0: Effect UI ships inside
 `effect` 4.2 (`effect/ui`, tagged experimental since 4.2.1, so `effect-diagram/ui` is too), and some of the
 other Effect modules it uses are marked unstable, so a minor release of Effect is checked before the range widens.
+
+A consumer's tsconfig needs nothing special: `moduleResolution` `bundler` or `NodeNext`, with no custom condition,
+path mapping or language-service plugin. (Inside this repository, `tsconfig.base.json` adds the
+`@effect-diagram/source` condition and the Effect language service with the repository's rules; a project there that
+checks against the built package drops both.) Most option and model types (`Scene`, `ConnectOptions`, `Timeline`,
+`Board`) are declared under `dist/internal/` of the `@effect-diagram/*` package that owns them and re-exported by
+name; those files ship, so an editor's go-to-definition lands on their fields there (`Scene`'s:
+`node_modules/@effect-diagram/scene/dist/internal/scene/sceneTypes.d.ts`).
 
 The 2.0 release notes, and moving from the betas or from 0.1.0-beta.0: [docs/MIGRATING.md](https://github.com/mannyc2/effect-diagram/blob/main/docs/MIGRATING.md), in
 short in [CHANGELOG.md](https://github.com/mannyc2/effect-diagram/blob/main/CHANGELOG.md).

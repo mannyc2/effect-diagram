@@ -4,6 +4,7 @@
  * Every example's code runs in test/code; the reel is a file under `motion/` and its entry point is
  * `examples/code/guide-motion.ts` (where entry points may provide layers); test/guidePrograms.test.ts runs both, the
  * reel's length, frames and audit worked by hand there.
+ * test/guideGoal4.test.ts runs where a script places a clip, an audit in a vertical frame and the contrast guard.
  */
 import { file, type Guide, note, page, section, shows, text } from "./guide.ts"
 
@@ -107,22 +108,33 @@ export const guide: Guide = {
             "Effect inside `Effect.gen` (a clip is iterable; a plain `yield` places it the same):\n\n" +
             "- `Motion.show(drawing)` shows a scene or a prepared visual. The first `show` has nothing to leave, so " +
             "it takes no time.\n" +
-            "- `Motion.morph(from, to, { duration })` shows `from` for 200 ms, then moves to `to`.\n" +
+            "- `Motion.morph(from, to, { duration })` shows `from` for 200 ms, then moves to `to`. Its options are " +
+            "a transition's: `duration`, `curve` or `spring`, `stagger` (the delay between marks that come in), " +
+            "and how marks blend: `space` (`\"oklab\"` unless given, or `\"oklch-shorter\"` and " +
+            "`\"oklch-longer\"` for the hue's way round), `match` (how marks pair) and `contrast: { min, policy }` " +
+            "([below](/guides/motion#reel-contrast)).\n" +
             "- `Motion.camera({ focus, zoom, duration })` frames a part, several, or a box; " +
             "`Motion.camera(\"reset\", { duration })` frames the whole scene again.\n" +
             "- `Motion.circumscribe`, `passingFlash`, `spotlight` and `emphasis` mark a part; `reveal` and `hide` " +
             "bring parts in and out; `Motion.hold(duration)` waits.\n" +
-            "- The cursor `m` gives a clip a place of its own: `m.withPrev(clip)` starts it with the clip before, " +
-            "`m.overlap(offset, clip)` before that one ends, `m.label(name)` names a time and " +
-            "`m.at(name, offset, clip)` starts a clip from it.\n\n" +
+            "- The cursor `m` gives a clip a place of its own: `m.withPrev(clip, offset)` starts it with the clip " +
+            "before, `offset` after that one's start (0 unless given); `m.overlap(offset, clip)` before that one " +
+            "ends, `m.label(name)` names a time and `m.at(name, offset, clip)` starts a clip from it.\n" +
+            "- \"The clip before\" is always the one yielded just before, wherever it was placed. After a camera " +
+            "at 0, `m.withPrev(flash, \"100 millis\")` starts at 100, and `m.withPrev(ring, \"300 millis\")` " +
+            "after it counts from the flash: 400. A plain `yield*` follows the end of the clip before it, not " +
+            "the latest end on the timeline: after a 600 ms camera and `m.withPrev` of a 300 ms clip, the next " +
+            "clip starts at 300, while the camera still moves. To go on when both have ended, yield them as " +
+            "one, `m.all([camera, clip])`, which ends with its last.\n\n" +
             "A duration is Effect's: `\"600 millis\"`, `\"2 seconds\"`, or a number of milliseconds. A part is " +
             "named as the type names it, `Flowchart.part(\"nodes\", \"api\")`, and a target may be one part, an " +
             "array of them, a `Visual.ref`, or a mark's id."
         ),
         text(
           "reel-length",
-          "So this reel's length is arithmetic. The first show takes 0 ms. The camera and the circumscribe run " +
-            "together, to 600. The morph shows its start for 200 and moves for 900, to 1,700. The camera's reset " +
+          "So this reel's length is arithmetic. The first show takes 0 ms. The camera runs to 600, and the " +
+            "circumscribe, placed with it 200 ms after its start, from 200 to 600. The morph follows the " +
+            "circumscribe's end: it shows its start for 200 and moves for 900, to 1,700. The camera's reset " +
             "ends at 2,200 and the hold at 2,800 ms. At 30 frames a second that is 2,800 × 30 / 1,000 = 84 frame " +
             "steps, so 85 frames: a film ends on its last moment. `timeline.durationMs` and " +
             "`Frames.times(timeline, 30)` say the same, and `Motion.windows(timeline)` lists where each clip was " +
@@ -142,6 +154,22 @@ export const guide: Guide = {
           "reel-note",
           "Move the camera until a label is too small or leaves the safe box, and the audit names the label and " +
             "the milliseconds it shows between. No one needs to watch the video to find it."
+        ),
+        text(
+          "reel-audit-kinds",
+          "The two kinds come together. `audit` takes `fps`, `minText` and `safeArea`, and no option asks for one " +
+            "kind: keep one with `Array.filter(found, (f) => f.problem.code === \"small-text\")`. It also lists a " +
+            "step that names a preset, a target or a narrated word nothing has (`unknown-preset`, " +
+            "`dangling-ref`).\n\n" +
+            "The safe box is the viewport's frame less its margins: all of `Viewport.landscape()`, and of " +
+            "`Viewport.vertical()`, 1,080 × 1,920, the 1,080 × 1,280 below its top 220 px and above its bottom " +
+            "420. A label wholly outside the frame is not checked; one partly in it is. So a camera that zooms " +
+            "in on a drawing wider than the frame is a finding while it flies. This reel's first drawing in " +
+            "`Viewport.vertical()`, under `Motion.camera({ focus: api, zoom: 1.65, duration: \"600 millis\" })`, " +
+            "reports `outside-safe-area` for the labels of `web` and `mail`, the nodes either side of `api`, over " +
+            "the frames in which the frame's edge cuts them: not before, when they are whole, nor after, when " +
+            "they are gone. `safeArea` says what is meant instead: a `Scene.Box` in the frame's px that replaces " +
+            "the safe box, and one wider than the frame lets a label leave by its sides."
         ),
         text(
           "reel-film",
@@ -170,6 +198,18 @@ export const guide: Guide = {
             "and `Color.over(fg, bg, alpha)` is a colour at an opacity over another, for a mark that is fading. " +
             "At 5 frames a second the film is 2,800 × 5 / 1,000 = 14 steps, so 15 frames, each 1,920 × 1,080 × 4 " +
             "bytes of RGBA."
+        ),
+        text(
+          "reel-contrast",
+          "**What the contrast guard holds.** The morph's `contrast: { min: 4.5, policy: \"hold\" }` guards a " +
+            "text that both drawings have, while its colour or the fill under it blends from one to the other: " +
+            "it stays at `min`:1 or more against that fill, or at its own lower end where an end is already " +
+            "under `min`. `\"hold\"` takes its colour toward black or white just far enough, and " +
+            "`\"crossfade\"` draws it once in each colour and fades between them. The guard does not hold a " +
+            "text that comes in or goes out. Such a text fades by its opacity, through every contrast below its " +
+            "final one: at 1,250 ms, halfway through this morph's move, `queue`'s label is at opacity 0.5, so " +
+            "its `#1a2028` over the white box shows as `#8d9094`, 3.2:1 where at rest it is 16.4:1, with the " +
+            "guard or without it."
         ),
         text(
           "reel-story-file",

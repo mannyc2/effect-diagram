@@ -52,12 +52,13 @@ export const target = Drag.target({
     // A press anywhere but on a book moves nothing: the one state it reaches is the one it has.
     if (!String.startsWith(part, "book:")) return Drag.state(state)
     const book = String.slice(part, "book:".length)
-    // Every place the book can go: each slot of each shelf, a state of its own with a key that tells them apart.
+    // Every place the book can go: each slot of each shelf, a state of its own with a key that tells them apart. The
+    // slots are counted with the book taken out, so its own shelf has one fewer and no two keys name one state.
     const places = Array.flatMap(
       state.shelves,
       (shelf) =>
         Array.makeBy(
-          shelf.books.length + 1,
+          Array.filter(shelf.books, (b) => b !== book).length + 1,
           (i) => Drag.state(move(state, book, shelf.id, i), { key: `${shelf.id}:${i}` })
         )
     )
@@ -73,13 +74,18 @@ export const target = Drag.target({
 })
 
 // With no browser: the feel laws (all 18 unless some are named) over every part that drags, read from the drag's
-// previews alone. Each answers `{ law, ok, checked, message }`, and a law that checked nothing is not ok. A test
-// provides `Layers.test`.
+// previews alone. Each answers `{ law, ok, checked, message }`, `checked` the number of moves it checked, and a law
+// that checked nothing is not ok. A test provides `Layers.test`.
 export const feel = (initial: Shelves, laws?: ReadonlyArray<DragTesting.Law>) =>
   Effect.gen(function*() {
     const prepared = yield* Visual.prepare(draw(initial))
     return yield* DragTesting.feel(target, [{ state: initial, scene: prepared.scene }], { laws })
   })
+
+// The verdict over the laws that apply: every law that checked something holds. In plain JavaScript,
+// `results.filter((r) => r.checked > 0).every((r) => r.ok)`.
+export const holds = (results: ReadonlyArray<DragTesting.Result>): boolean =>
+  Array.every(Array.filter(results, (r) => r.checked > 0), (r) => r.ok)
 
 // One drag with no page: `part` pressed at the path's first point and moved along it. The last preview's `choice` is
 // the state a release there lands on.

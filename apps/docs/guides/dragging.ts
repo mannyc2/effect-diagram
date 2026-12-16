@@ -4,6 +4,7 @@
  * drag answers. Every example's code runs in test/code; the drag over one's own state is a file under `dragging/`,
  * and its entry point, a stage driven with no window, is `examples/code/guide-dragging.ts` (where entry points may
  * provide layers); test/guidePrograms.test.ts runs both, the drops worked by hand there.
+ * test/guideGoal4.test.ts runs the states a book can reach.
  */
 import { file, type Guide, note, page, section, shows, text } from "./guide.ts"
 
@@ -110,7 +111,9 @@ export const guide: Guide = {
           "Where a drop lands is arithmetic. A shelf is 184 px wide and the shelves are 20 apart; a book is 160 by " +
             "40 (14 px text on a 20 px line, 10 above and below), inset 12, with 10 between books. So Emma, second " +
             "on the first shelf, has its middle at (12 + 80, 12 + 40 + 10 + 20) = (92, 82), and as the second book " +
-            "of the other shelf at (204 + 12 + 80, 82) = (296, 82). Dragged from the one to the other, the last " +
+            "of the other shelf at (204 + 12 + 80, 82) = (296, 82). A shelf's slots are counted with the held book " +
+            "taken out, so Emma has four places, two on each shelf, and `Drag.reach(spec)` lists five states: " +
+            "those four and the one a far release goes back to. Dragged from the one to the other, the last " +
             "preview's `choice` is `move(initial, \"Emma\", \"done\", 1)`. Dragged to (300, 200), 118 px from " +
             "the nearest slot and past the 56 px `gapOut`, the `choice` is none: a release there puts the book " +
             "back."
@@ -122,9 +125,12 @@ export const guide: Guide = {
             "on a state the spec lists (`reach`). A still pointer changes nothing (`still`). The match changes " +
             "only where the pointer crosses a boundary by the stickiness (`small`). A cancel gives back the exact " +
             "start (`escape`). A tremor of 2 px never changes the match (`jitter`), nor does a fast flick make it " +
-            "flip back and forth (`flick`). Each answers `{ law, ok, checked, message }`. A law that found nothing " +
+            "flip back and forth (`flick`). Each answers `{ law, ok, checked, message }`, where `checked` is a " +
+            "count: the moves the law checked. A law that found nothing " +
             "to check is not ok and says so: `follow`, `blend` and the two " +
-            "`between` laws read a continuous state, which this drag has none of. Set `stickiness` to 0 and " +
+            "`between` laws read a continuous state, which this drag has none of. So the verdict over the laws " +
+            "that apply is `results.filter((r) => r.checked > 0).every((r) => r.ok)`, the file's `holds`. Set " +
+            "`stickiness` to 0 and " +
             "`small` fails, naming the part, the zoom and the seed."
         ),
         text(

@@ -52,7 +52,8 @@ export const rename = (board: Board.Board<Model_>) =>
   )
 
 // The board's view in Effect UI, for a parent's view to place with its own `h`: `view(h)`. A plugin is a value, so a
-// page loads only the ones it names.
+// page loads only the ones it names. What a plugin draws over the board (the minimap, the guides) shows once the board
+// has a width: a browser's view measures its box, and anywhere else `board.resize(width)` says it.
 export const viewOf = (board: Board.Board<Model_>) =>
   BoardView.make(board, {
     label: "Signup flow",

@@ -3,6 +3,7 @@
  * `visual/` which test/guidePrograms.test.ts runs: its cards' places, its frame and its accent are worked by hand there from
  * the numbers the code gives, and the prose says the same numbers. Its entry point, which provides the services, is
  * `examples/code/guide-visual.ts` (where entry points may provide layers), which the same test runs.
+ * test/guideGoal4.test.ts runs the scene's size and the marks an overlay draws.
  */
 import { code, file, type Guide, note, page, section, text } from "./guide.ts"
 
@@ -88,6 +89,20 @@ export const guide: Guide = {
             "about 66.6 px tall, and its width is its wider line plus 2 × 18. The cards are 48 px apart, as the row's " +
             "`gap` says. The frame is the two cards' box grown by its `padding`, 16 px, with a band of 24 px above " +
             "for its label; the outer `pad` puts the frame's top at 24, so the cards' top is at 24 + 24 + 16 = 64."
+        ),
+        text(
+          "places-marks",
+          "A scene has a size of its own, `scene.width` and `scene.height`: the whole graphic, its outer pad " +
+            "included. Here the height is the cards' top, a card, the frame's padding and the pad: " +
+            "64 + 66.6 + 16 + 24, about 170.6 px.\n\n" +
+            "What an overlay draws is named from its id, for `Scene.boundsOf` and `Scene.find`. A connector's " +
+            "line is the mark `<id>`, its arrowhead `<id>.head0` (`<id>.tail0` at its start) and its label " +
+            "`<id>.0`. A callout's leader line is the mark `<id>` and its content `<id>.0`. A label or a content " +
+            "that is one text is that one mark; a container's children are numbered on, `<id>.0.0`, `<id>.0.1`. " +
+            "In the file, `places.note` is the box of `main-only.0`: its middle is over Deploy's, 28 px above " +
+            "the card's top edge, at 64 - 28 = 36. `places.leader` runs from the note's lower edge down to that " +
+            "edge at 64, and `places.label`, the box of `test-deploy.0`, sits over the middle of its line, 24 px " +
+            "on from Test's right edge."
         ),
         section("look", "Colours and the look"),
         text(

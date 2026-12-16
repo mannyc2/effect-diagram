@@ -30,10 +30,16 @@ export interface Replica {
 
 const UNBOUND: Replica = { document: undefined, held: [], pulls: 0 }
 
+/**
+ * What the log's syncs hear: an event of the board's the log took, a local write's or a remote's; or an entry of a
+ * replica's the log refused to write (`write`), so its sync stops waiting for it.
+ */
+export type Heard = DiagramEvent | { readonly _tag: "WriteRefused"; readonly entry: Entry }
+
 /** The log's hub. */
 export class Hub extends /*#__PURE__*/ Context.Service<Hub, {
-  /** Every event of the board's the log took, a local write's or a remote's, as its handler heard it. */
-  readonly heard: TxPubSub.TxPubSub<DiagramEvent>
+  /** Every event of the board's the log took, as its handler heard it, and every entry it refused to write. */
+  readonly heard: TxPubSub.TxPubSub<Heard>
   /** Each replica, by its id. */
   readonly replicas: TxRef.TxRef<ReadonlyMap<string, Replica>>
 }>()("~effect-diagram/board/EventLog/Hub") {}
@@ -80,7 +86,7 @@ export const hubOf: Effect.Effect<Hub["Service"], never, Scope.Scope> = /*#__PUR
     return yield* Effect.die("BoardEventLog reads the event log's Registry, which EventLog.layerEventLog provides")
   }
   const fresh = Hub.of({
-    heard: yield* TxPubSub.unbounded<DiagramEvent>(),
+    heard: yield* TxPubSub.unbounded<Heard>(),
     replicas: yield* TxRef.make<ReadonlyMap<string, Replica>>(new Map())
   })
   const found = yield* Effect.sync(() => {
@@ -133,13 +139,23 @@ export const pulled = (hub: Hub["Service"], id: string): Effect.Effect<void> =>
 
 /**
  * An entry written to the log as its document's event, at its time. A log that fails to take it says so in the log
- * (`Effect.logError`): the store's append does not fail.
+ * (`Effect.logError`) and to the syncs (`WriteRefused`), whose board then takes the edit back: the store's append does
+ * not fail.
  */
-export const write = (log: EventLog.EventLog["Service"], document: string, entry: Entry): Effect.Effect<void> => {
+export const write = (
+  hub: Hub["Service"],
+  log: EventLog.EventLog["Service"],
+  document: string,
+  entry: Entry
+): Effect.Effect<void> => {
   const payload = { documentId: document, hlc: entry.hlc, patch: entry.patch, by: entry.by }
   const event = entry.target === "model" ? "ModelPatched" : "LookPatched"
   return Effect.catchCause(
     Effect.asVoid(log.write({ schema, event, payload })),
-    (cause) => Effect.logError("BoardEventLog: an entry not written", cause)
+    (cause) =>
+      Effect.andThen(
+        Effect.logError("BoardEventLog: an entry not written", cause),
+        Effect.tx(TxPubSub.publish(hub.heard, { _tag: "WriteRefused", entry }))
+      )
   )
 }

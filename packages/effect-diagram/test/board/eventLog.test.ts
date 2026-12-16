@@ -35,6 +35,30 @@ const inMemory = EventLog.layerEventLog.pipe(
   )
 )
 
+/** Whether the journal below refuses every write, as a full disk or a closed database would. */
+let refusing = false
+
+/** `inMemory` over a journal that refuses every write while `refusing`, before any handler runs. */
+const refusable = EventLog.layerEventLog.pipe(
+  Layer.provide(Layer.effect(
+    EventJournal.EventJournal,
+    Effect.map(EventJournal.makeMemory, (journal) =>
+      EventJournal.EventJournal.of({
+        ...journal,
+        writeMany: (options) =>
+          refusing
+            ? Effect.fail(new EventJournal.EventJournalError({ method: "writeMany", cause: "refused" }))
+            : journal.writeMany(options)
+      }))
+  )),
+  Layer.provide(
+    Layer.succeed(
+      EventLog.Identity,
+      EventLog.Identity.of({ publicKey: "test", privateKey: Redacted.make(new Uint8Array(32)) })
+    )
+  )
+)
+
 const made = (replica: string) =>
   Board.makeRecorded(Kanban.Kanban)(initial, { accept: (c) => Effect.succeed(accept(c)), animate: false, replica })
     .pipe(Effect.provide(BoardEventLog.layer))
@@ -134,4 +158,34 @@ describe("Board/EventLog", () => {
       expect(Array.map(yield* BoardEventLog.events(DOCUMENT), (e) => "by" in e.payload ? e.payload.by : undefined))
         .toEqual(["agent:bot"])
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+
+  /**
+   * A write the log refuses reaches the board's sync: the board is told (`Refused`), and the edit is taken back, as
+   * no replica has it; its pulls go on. a and b sync; the log refuses a's move of a into Doing, which a showed: a is
+   * told it refused, and its pull takes the move back to `initial`. Then the log takes b's rename of c, which reaches
+   * a: `initial` with c renamed. (Before, a's sync waited for the refused move's event forever: a kept the move and
+   * never heard the rename.)
+   */
+  it.effect("a write the log refuses is told, taken back, and the pulls go on", () =>
+    Effect.gen(function*() {
+      const [a, b] = [yield* made("a"), yield* made("b")]
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+      const [move, rename] = [scenario.edits[0][0], scenario.edits[1][1]]
+      if (move === undefined || rename === undefined) return
+      refusing = true
+      yield* a.board.update(move)
+      yield* both(a, b, initial)
+      refusing = false
+      yield* b.board.update(rename)
+      const renamed: Kanban.Model_ = {
+        ...initial,
+        cards: Array.map(initial.cards, (c) => (c.id === "c" ? { ...c, name: "Write the code, again" } : c))
+      }
+      yield* both(a, b, renamed)
+      expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(renamed)
+      const told = Array.filter(yield* a.events, (e) => e._tag === "Refused")
+      expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
+      expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(refusable, Testing.fixedText()))))
 })

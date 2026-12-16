@@ -82,6 +82,55 @@ describe("Motion's M4 faults", () => {
     }).pipe(Effect.provide(Layer.merge(rasterizer, Text.layerFontsBuiltin))))
 })
 
+describe("Motion's camera and audit", () => {
+  // A 400 × 200 scene with no frame: the whole scene fits at zoom 1 before any camera.
+  const wide = Scene.empty(400, 200)
+  const zoomAt = (timeline: Motion.Timeline, t: number) => timeline.sample(t).camera?.[0] ?? 1
+  const zoomed = (mode?: "van-wijk-nuij") =>
+    Motion.empty.pipe(Motion.add(Motion.seq([
+      Motion.show(wide),
+      Motion.camera({
+        focus: { x: 0, y: 0, width: 100, height: 50 },
+        zoom: 2,
+        padding: 0,
+        duration: 600,
+        curve: "linear",
+        ...(mode === undefined ? {} : { mode })
+      })
+    ])))
+
+  it("starts a pinned zoom from the framing before the camera and ends at the pin", () => {
+    // Mixed (no padding): halfway the box is 250 × 125, which fits at 1.6 with no pin; the pin's 2 is mixed in by half: 1.8.
+    const mixed = zoomed()
+    expect([zoomAt(mixed, 0), zoomAt(mixed, 300), zoomAt(mixed, 600)]).toEqual([1, 1.8, 2])
+    // Flown, it leaves the whole scene's zoom (1) and lands on the pin (2).
+    const flown = zoomed("van-wijk-nuij")
+    expect([zoomAt(flown, 0), zoomAt(flown, 600)]).toEqual([1, 2])
+  })
+
+  it("checks text partly in the frame against the safe area, and not text wholly out of it", () => {
+    const text = (id: string, x: number): Scene.Mark => ({
+      _tag: "Text",
+      id,
+      role: "label",
+      x,
+      y: 50,
+      lines: [id],
+      widths: [40],
+      font: { family: "Geist", size: 14 },
+      anchor: "start"
+    })
+    // The frame is 0..200 wide: `in` (50..90) is inside the safe box 10..190, `edge` (180..220) crosses the frame's
+    // edge, `gone` (300..340) is wholly past it.
+    const scene = Scene.overlay(Scene.empty(200, 100), [text("in", 50), text("edge", 180), text("gone", 300)])
+    const timeline = Motion.empty.pipe(Motion.add(Motion.show(scene)))
+    const found = Motion.audit(timeline, { minText: 14, safeArea: { x: 10, y: 10, width: 180, height: 80 } })
+    expect(Array.map(found, (f) => [f.problem.code, f.problem.message])).toEqual([
+      ["outside-safe-area", "edge runs outside the safe area"]
+    ])
+  })
+})
+
 describe("visualSignal", () => {
   const over = (clip: Motion.Clip) =>
     Motion.empty.pipe(Motion.add(Motion.all([Motion.show(Scene.empty(200, 100)), clip])))

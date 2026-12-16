@@ -96,13 +96,28 @@ export const runsOf = <A>(samples: ReadonlyArray<Sample<A>>): ReadonlyArray<Run<
 }
 
 /** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
+/** Where a mark is drawn in its scene's frame: its box through every map (its own, its groups', the camera's). */
+const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Scene.Box =>
+  Scene.bounds([{ ...m, transform: Scene.worldTransform(scene, m), pose: undefined }])
+
+/**
+ * The scene without its text that lies wholly outside its frame: what a camera crops away (or a scene's edge) leaves
+ * nothing to read, so nothing to check. Text partly in the frame stays, and is checked.
+ */
+const onFrame = (scene: Scene.Scene): Scene.Scene => {
+  const [w, h] = [scene.width, scene.height]
+  const seen = (b: Scene.Box) => b.x < w && b.y < h && b.x + b.width > 0 && b.y + b.height > 0
+  const marks = Array.filter(scene.marks, (m) => m._tag !== "Text" || seen(drawnBox(scene, m)))
+  return marks.length === scene.marks.length ? scene : { ...scene, marks }
+}
+
 const sampled = (
   timeline: Motion.Timeline,
   times: ReadonlyArray<number>,
   lint: Scene.LintOptions
 ): ReadonlyArray<Motion.Finding> =>
   Array.map(
-    runsOf(Array.map(times, (t) => ({ at: t, problems: Scene.lint(timeline.at(t), lint) }))),
+    runsOf(Array.map(times, (t) => ({ at: t, problems: Scene.lint(onFrame(timeline.at(t)), lint) }))),
     (run): Motion.Finding => ({ start: run.first, end: run.last, problem: run.problem })
   )
 
@@ -156,7 +171,7 @@ const named = (
 
 /**
  * A timeline's problems with the times they show: text the camera shrinks under `minText`, text outside the safe
- * area, presets, targets and cue words that name nothing; in order of when they start.
+ * area (text wholly outside the frame is not checked), presets, targets and cue words that name nothing; in order of when they start.
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const inside = insideOf(timeline)

@@ -7,9 +7,9 @@ import type * as Array from "effect/Array"
 import type * as Duration from "effect/Duration"
 import * as Schema from "effect/Schema"
 import type { Cast } from "./filmTypes.ts"
-import type * as Motion from "./motionTypes.ts"
 import { Box, Part } from "./pageTypes.ts"
 import type { Line } from "./scriptTypes.ts"
+import type * as Motion from "./step.ts"
 
 /** Where the camera looks: the middle of what it shows, in the page's space, and how far in (1 shows the frame). */
 export const View = /*#__PURE__*/ Schema.Struct({

@@ -9,23 +9,19 @@ import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import { type Clip, step } from "./clipCore.ts"
+import { overlayClip } from "./clip.ts"
 import type * as Signals from "./signal.ts"
+import type { Clip } from "./step.ts"
 
 /** A signal of scenes drawn over what shows, for its length. */
 export const fromSignal = (signal: Signals.Signal<Scene.Scene>): Clip =>
-  step(
-    "fromSignal",
-    signal.durationMs,
-    undefined,
-    () => ({
-      _tag: "Overlay",
-      duration: signal.durationMs,
-      at: (t) => signal.sample(t).marks
-    }),
-    undefined,
-    { dynamic: true }
-  )
+  overlayClip({
+    _tag: "Overlay",
+    name: "fromSignal",
+    duration: signal.durationMs,
+    at: (t) => signal.sample(t).marks,
+    dynamic: true
+  })
 
 /**
  * A visual drawn from a signal's value, over what shows: its marks with its groups, palette and defs. Its props say
@@ -69,17 +65,13 @@ export const visualSignal = <A>(
     )
     return still
   }
-  return step(
-    "visualSignal",
-    signal.durationMs,
-    undefined,
-    () => ({
-      _tag: "Overlay",
-      duration: signal.durationMs,
-      at: (t) => sceneAt(t).marks,
-      scene: sceneAt
-    }),
-    undefined,
-    { dynamic: () => !paintOnly(), scene: () => baseOf().prepared.scene }
-  )
+  return overlayClip({
+    _tag: "Overlay",
+    name: "visualSignal",
+    duration: signal.durationMs,
+    at: (t) => sceneAt(t).marks,
+    scene: sceneAt,
+    dynamic: () => !paintOnly(),
+    manifest: () => baseOf().prepared.scene
+  })
 }

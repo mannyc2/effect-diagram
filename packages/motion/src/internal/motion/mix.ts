@@ -7,7 +7,6 @@
  * these.
  */
 import * as Springs from "@effect-diagram/morph/Spring"
-import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -18,7 +17,8 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as Struct from "effect/Struct"
 import { curveOf, lerp } from "./curve.ts"
 import type { Blend, Inner, Join, Length, Mixer, Progress, Timed } from "./mixTypes.ts"
-import type * as Motion from "./motionTypes.ts"
+import type * as Motion from "./step.ts"
+import { ms } from "./step.ts"
 
 /** The annotation that says how a number blends: `angle` (degrees, the short way round) or `step`. */
 export const BLEND = "effect-diagram/Mix/blend"
@@ -211,6 +211,15 @@ const combined = <S>(parts: ReadonlyArray<Timing<S>>): Timing<S> => {
 /** A state whose every number is 0: no velocity. */
 export const still = <S>(mixer: Mixer<S>, state: S): S => mixer.write(state, Array.map(mixer.paths, () => 0))
 
+/**
+ * The velocity, a second, of a state that was `a` `dt` ms before it is `b` (a backward difference), in the state's
+ * shape: what a join carries on and what a live replan keeps.
+ */
+export const velocity = <S>(mixer: Mixer<S>, a: S, b: S, dt: number): S => {
+  const x = mixer.read(a)
+  return mixer.write(b, Array.map(mixer.read(b), (v, i) => ((v - (x[i] ?? v)) / dt) * 1000))
+}
+
 /** The Schema's own join: its mix, eased by `curve` (`ease-in-out` unless given). It carries nothing. */
 export const join = <S>(mixer: Mixer<S>, curve?: Motion.Curve): Join<S> => {
   const ease = curveOf(curve, 1000)
@@ -401,7 +410,7 @@ export interface PaceOptions<S> {
 }
 
 const millisOf = (input: Duration.Input | undefined, otherwise: number): number =>
-  input === undefined ? otherwise : Units.millisUnsafe(input)
+  input === undefined ? otherwise : ms(input)
 
 /**
  * A join that takes longer the farther it goes: `base`, and a second more for every `speed` of distance, held between

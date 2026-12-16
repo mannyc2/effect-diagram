@@ -10,7 +10,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { clamp01, curveOf, lerp, nonNeg } from "./curve.ts"
-import type * as Motion from "./motionTypes.ts"
+import type * as Motion from "./step.ts"
 
 /** A target as it is at a moment, against how it is drawn: posed, at a share of its opacity, blurred, cut, drawn. */
 export interface State {
@@ -258,6 +258,9 @@ export const keyframes = (
   }
 }
 
+/** How much a highlight dims what it doesn't name, at amount 1 (a spotlight's amount is worked from it). */
+export const HIGHLIGHT_DIM = 0.7
+
 const smooth = (u: number) => u * u * (3 - 2 * u)
 /** Up over the first fifth, held, down over the last. */
 const envelope = (x: number) => smooth(clamp01(x / 0.2)) * smooth(clamp01((1 - x) / 0.2))
@@ -290,7 +293,7 @@ export const emphasis = (
     case "highlight":
       return (x) => {
         const e = envelope(x)
-        return { pose: { scale: 1 + 0.06 * amount * e }, dim: Math.min(0.9, 0.7 * amount) * e }
+        return { pose: { scale: 1 + 0.06 * amount * e }, dim: Math.min(0.9, HIGHLIGHT_DIM * amount) * e }
       }
   }
 }

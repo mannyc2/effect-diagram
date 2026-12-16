@@ -17,7 +17,7 @@ import { type AuditOptions, fpsOf, type Run, runsOf } from "./audit.ts"
 import { sceneAt } from "./film.ts"
 import type { Film } from "./filmTypes.ts"
 import { frameAt, frameAtOrAfter, frameCount, frameMillis, onNanos } from "./frames.ts"
-import type { Finding } from "./motionTypes.ts"
+import type { Finding } from "./step.ts"
 
 /**
  * The frames to look at, in order, each once: the frame showing every `1 / fps` s (every frame, at the film's rate or

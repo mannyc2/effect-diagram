@@ -5,13 +5,13 @@
  */
 import * as Units from "@effect-diagram/scene/Units"
 import * as Duration from "effect/Duration"
-import * as Inspectable from "effect/Inspectable"
+import type * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
-import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import { protoOf } from "./step.ts"
 
 export const TypeId = "~effect-diagram/motion/Signal" as const
 export type TypeId = typeof TypeId
@@ -104,22 +104,7 @@ const json = (self: Impl<unknown>) => ({
   right: self.right
 })
 
-const Proto = {
-  [TypeId]: TypeId,
-  pipe() {
-    // oxlint-disable-next-line prefer-rest-params -- Effect's pipeArguments reads the arguments object
-    return pipeArguments(this, arguments)
-  },
-  toJSON(this: Impl<unknown>) {
-    return json(this)
-  },
-  toString(this: Impl<unknown>) {
-    return Inspectable.toStringUnknown(json(this))
-  },
-  [Inspectable.NodeInspectSymbol](this: Impl<unknown>) {
-    return json(this)
-  }
-}
+const Proto = /*#__PURE__*/ protoOf(json, { [TypeId]: TypeId })
 
 /**
  * A signal of `durationMs` reading `raw` inside its range, `left` before it and `right` after it; `extended` past it

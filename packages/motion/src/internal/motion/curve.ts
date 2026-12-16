@@ -13,15 +13,6 @@ export const clamp01 = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x)
 export const nonNeg = (x: number | undefined, fallback: number): number =>
   x !== undefined && Number.isFinite(x) ? Math.max(0, x) : fallback
 
-/** Whether a curve is a spring (a live timeline carries a spring's velocity through an interruption). */
-export const isSpring = (curve: Curve.Curve | Look.CurveSpec | undefined): boolean => {
-  const c = Curve.isCurve(curve)
-    ? (typeof curve.spec === "object" && curve.spec._tag === "Custom" ? undefined : curve.spec)
-    : curve
-  return c === "spring" || c === "snappy" || c === "bouncy" || c === "gentle" ||
-    (typeof c === "object" && (c._tag === "Spring" || c._tag === "SpringPhysics"))
-}
-
 /**
  * The function a curve is, or names as data (`ease-in-out` unless given), held to its ends outside 0 to 1; a spring
  * given in Hz or as physics runs over `duration` ms.

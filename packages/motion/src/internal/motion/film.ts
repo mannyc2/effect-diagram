@@ -23,13 +23,12 @@ import * as Pipeable from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
 import * as Stream from "effect/Stream"
-import type { Cast, Cue, Film, Frame } from "./filmTypes.ts"
-import { TypeId } from "./filmTypes.ts"
+import { type Cast, type Cue, type Film, type Frame, TypeId } from "./filmTypes.ts"
 import { frameAt, frameAtOrAfter, frameCount, frameMillis, frameNanos } from "./frames.ts"
 import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
-import type { Timeline, Transition } from "./motionTypes.ts"
 import type { Point } from "./pageTypes.ts"
 import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
+import { copyId, type Timeline, type Transition } from "./step.ts"
 import { matrix } from "./view.ts"
 import type { View } from "./viewTypes.ts"
 
@@ -62,7 +61,7 @@ class FilmImpl<R> extends Pipeable.Class implements Film<R> {
 const weightOf = (g: Scene.Group): number => (g.space === "viewport" ? 0 : g.parallax ?? 1)
 
 /** The group that holds a root group's share of a folded camera. */
-const lensOf = (weight: number): string => (weight === 1 ? "~camera" : `~camera-${weight}`)
+const lensOf = (weight: number): string => copyId("", weight === 1 ? "camera" : `camera-${weight}`)
 
 /**
  * A scene with its camera folded into its groups, for a host that keeps only its own camera (`Scene.place`): each root

@@ -87,8 +87,7 @@ const endVelocity = <S, R>(
       Tracks.evaluate(segment, segment.end - dt, undefined, line),
       Tracks.evaluate(segment, segment.end, undefined, line)
     ], { concurrency: 1 })
-    const [x, y] = [mixer.read(a), mixer.read(b)]
-    return mixer.write(b, Array.map(y, (v, i) => ((v - (x[i] ?? v)) / dt) * 1000))
+    return Mixes.velocity(mixer, a, b, dt)
   })
 
 /** Places a move's keys from `start`, each joined from the one before, hit-stops held; returns where it ends. */
@@ -572,6 +571,31 @@ export const foldEntries = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   }
   return st
 })
+
+/** A plan's copy, its rows copied: what folding more onto it changes, the plan copied stays as it was. */
+export const copyOf = <S, R>(st: State<S, R>): State<S, R> => ({
+  ...st,
+  rows: {
+    body: [...st.rows.body],
+    layers: new Map(Array.map([...st.rows.layers], ([focus, segments]) => [focus, [...segments]] as const)),
+    raws: [...st.rows.raws],
+    spans: [...st.rows.spans],
+    keys: [...st.rows.keys],
+    problems: [...st.rows.problems],
+    states: [...st.rows.states]
+  }
+})
+
+/**
+ * Entries planned onto a copy of a plan, numbered `offset` on: a live line appends told facts so, and the plan its
+ * playing line was made from (held in a `Ref`) is never written.
+ */
+export const appended = <S, F, R>(
+  st: State<S, R>,
+  actor: Actor<S, F, R>,
+  entries: ReadonlyArray<Planned<F>>,
+  offset: number
+) => foldEntries(copyOf(st), actor, entries, offset, undefined)
 
 /** Folds the script into rows: every fact planned in order against one reading of the page. */
 export const fold = <S, F, R>(

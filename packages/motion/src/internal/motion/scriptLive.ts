@@ -35,7 +35,7 @@ import * as Lines from "./line.ts"
 import * as Mixes from "./mix.ts"
 import type { Mixer } from "./mixTypes.ts"
 import { Page, Snapshot } from "./pageTypes.ts"
-import { begin, foldEntries, type Planned } from "./plan.ts"
+import { appended, begin, foldEntries, type Planned } from "./plan.ts"
 import type { State as Plan } from "./planTypes.ts"
 import { type Actor, type Contact, FrameRate, type Line, type Moment } from "./scriptTypes.ts"
 
@@ -284,10 +284,7 @@ const play = <S, F, R>(lv: Live0<S, F, R>): Effect.Effect<void, never, R> =>
 /** The velocity a line has at `t`, a second, in the state's shape: from the 4 ms (at most) before. */
 const velocityAt = <S, F, R>(lv: Live0<S, F, R>, line: Line<S, R>, t: number, b: S) => {
   const h = Math.min(4, frameLength(lv.rate) / 4)
-  return Effect.map(line.at(t - h), (a) => {
-    const [x, y] = [lv.mixer.read(a), lv.mixer.read(b)]
-    return lv.mixer.write(b, Array.map(y, (v, k) => ((v - (x[k] ?? v)) / h) * 1000))
-  })
+  return Effect.map(line.at(t - h), (a) => Mixes.velocity(lv.mixer, a, b, h))
 }
 
 /** The facts still to come planned again from live frame `next`: its state the start, its velocity kept. */
@@ -345,10 +342,10 @@ const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =
         if (tells.length === 0 && back.length === 0 && !reread) return [false, p] as const
         const next = Math.max(p.drawn + 1, frameAtOrAfter(lv.rate, now))
         if (!reread && back.length === 0 && p.plan.lastEnd + p.plan.hold >= frameMillis(lv.rate, next - p.base)) {
-          yield* foldEntries(p.plan, lv.actor, Array.map(tells, entryOf(lv.rate, p.base)), p.told.length, undefined)
+          const plan = yield* appended(p.plan, lv.actor, Array.map(tells, entryOf(lv.rate, p.base)), p.told.length)
           const told = [...p.told, ...tells]
-          const line = yield* Lines.make(p.plan, lv.actor, Array.map(told, entryOf(lv.rate, p.base)), p.first)
-          return [true, yield* settle(lv, { ...p, line, told, owns: ownsOf(lv.actor, line, told) })] as const
+          const line = yield* Lines.make(plan, lv.actor, Array.map(told, entryOf(lv.rate, p.base)), p.first)
+          return [true, yield* settle(lv, { ...p, plan, line, told, owns: ownsOf(lv.actor, line, told) })] as const
         }
         const kept = [...Array.filter(pending, (k) => !taken.has(k.id)), ...tells]
         const fresh = yield* again(lv, p, next, kept, Array.map(back, (k) => k.id))

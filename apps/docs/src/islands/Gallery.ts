@@ -9,10 +9,10 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { Command, Route, Router, UiSchema } from "effect/ui"
-import type { Renderer } from "effect/ui"
 import { BrowserRouter, Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { counts, Entry, isFiltered, merge, results } from "../search.ts"
 import type { Facet, Query } from "../search.ts"
+import { adopt, stateOf } from "./adopt.ts"
 
 const opt = Schema.optional(Schema.String)
 const search = { q: opt, type: opt, from: opt, feature: opt, level: opt, is: opt, view: opt }
@@ -254,20 +254,13 @@ export const render = (key: string, props: Props) =>
  * page. Its loader (islands/load.ts) runs it on first use, so the first load is the static gallery.
  */
 export const start = (place: HTMLElement, state: unknown, live: () => void): void => {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
-  const s = state as Renderer.State
+  const s = stateOf(state)
   const props = Effect.zipWith(
     HtmlHydrate.decodeProps(Gallery, s),
     Router.props(GalleryRoute),
     (p, { route }) => ({ ...p, route })
   )
-  Effect.gen(function*() {
-    const root = yield* HtmlHydrate.hydrateEffect(Gallery, props, place, s)
-    yield* root.adopted
-    live()
-    return yield* Effect.never
-  }).pipe(
-    Effect.scoped,
+  adopt(HtmlHydrate.hydrateEffect(Gallery, props, place, s), live).pipe(
     Effect.provide(BrowserRouter.layer({ routes: GalleryRoute, focus: false, scroll: false })),
     Effect.runFork
   )

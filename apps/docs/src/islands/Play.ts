@@ -18,13 +18,13 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import { Command, Route, Router, UiSchema } from "effect/ui"
-import type { Renderer } from "effect/ui"
 import { BrowserRouter, Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { formats } from "../Example.ts"
 import type { Format } from "../Example.ts"
 import { isKey, keys } from "../keys.ts"
 import type { Key } from "../keys.ts"
 import { wanted } from "../readers.ts"
+import { adopt, stateOf } from "./adopt.ts"
 import type * as PlayRead from "./PlayRead.ts"
 import { type Out, Shown } from "./playTypes.ts"
 
@@ -279,8 +279,7 @@ export const render = (key: string, props: Omit<Props, "route">) =>
  */
 export const start = (from: Loaders) => (place: HTMLElement, state: unknown, live: () => void): void => {
   loaders = from
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
-  const s = state as Renderer.State
+  const s = stateOf(state)
   const props = Effect.zipWith(
     HtmlHydrate.decodeProps(Play, s),
     Router.props(PlayRoute),
@@ -291,13 +290,7 @@ export const start = (from: Loaders) => (place: HTMLElement, state: unknown, liv
       return asked(p, p.route).first ? Effect.void : Effect.promise(() => loading)
     })
   )
-  Effect.gen(function*() {
-    const root = yield* HtmlHydrate.hydrateEffect(Play, props, place, s)
-    yield* root.adopted
-    live()
-    return yield* Effect.never
-  }).pipe(
-    Effect.scoped,
+  adopt(HtmlHydrate.hydrateEffect(Play, props, place, s), live).pipe(
     Effect.provide(BrowserRouter.layer({ routes: PlayRoute, focus: false, scroll: false })),
     Effect.runFork
   )

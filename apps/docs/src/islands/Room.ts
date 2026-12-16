@@ -14,8 +14,8 @@ import * as Url from "effect/http/Url"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { UiSchema } from "effect/ui"
-import type { Renderer } from "effect/ui"
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
+import { adopt, stateOf } from "./adopt.ts"
 import { importWithJson, reducedMotion } from "./dom.ts"
 
 const RoomMessage = UiSchema.TaggedEnum({ SlidWidth: { width: Schema.Finite } })
@@ -76,14 +76,11 @@ const morphOnFirstMove = (place: HTMLElement, forms: string): void => {
 
 /** Hydrates the room from its server state, calling `live` once it has adopted the page. */
 export const start = (place: HTMLElement, state: unknown, live: () => void): void => {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
-  const s = state as Renderer.State
-  Effect.gen(function*() {
+  const s = stateOf(state)
+  const hydrating = Effect.gen(function*() {
     const props = yield* HtmlHydrate.decodeProps(Room, s)
     if (props.forms !== undefined) morphOnFirstMove(place, props.forms)
-    const root = yield* HtmlHydrate.hydrateEffect(Room, props, place, s)
-    yield* root.adopted
-    live()
-    return yield* Effect.never
-  }).pipe(Effect.scoped, Effect.runFork)
+    return yield* HtmlHydrate.hydrateEffect(Room, props, place, s)
+  })
+  adopt(hydrating, live).pipe(Effect.runFork)
 }

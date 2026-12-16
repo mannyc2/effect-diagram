@@ -31,7 +31,6 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Arrange from "./internal/visual/arrange.ts"
 import * as Emit from "./internal/visual/emit.ts"
-import * as Alike from "./internal/visual/equal.ts"
 import * as Layout from "./internal/visual/layout.ts"
 import * as N from "./internal/visual/node.ts"
 import * as Prep from "./internal/visual/prepare.ts"
@@ -562,7 +561,7 @@ export const evaluate: {
 export const sameLayout: {
   (that: Visual): (self: Visual) => boolean
   (self: Visual, that: Visual): boolean
-} = /*#__PURE__*/ dual(2, (self: Visual, that: Visual): boolean => Alike.sameLayout(N.nodeOf(self), N.nodeOf(that)))
+} = /*#__PURE__*/ dual(2, (self: Visual, that: Visual): boolean => N.sameLayout(N.nodeOf(self), N.nodeOf(that)))
 
 /**
  * Stage 2 for a visual that lays out as the one prepared (`sameLayout`): `next` drawn at the preparation's layout,

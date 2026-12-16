@@ -14,12 +14,11 @@ import { ID, move, times } from "../scene/outline.ts"
 import * as Plain from "../scene/scene.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { originIn, poseMatrix } from "../scene/space.ts"
-import { sameLayout } from "./equal.ts"
 import { type DrawnAs, type Laid, type Leaf, walk } from "./laid.ts"
 import { repaintLeaf } from "./leaf.ts"
 import { beside, drawLink, type Drawn, type Sink } from "./links.ts"
 import { marked } from "./markers.ts"
-import { layoutChildren, type Node } from "./node.ts"
+import { layoutChildren, type Node, sameLayout } from "./node.ts"
 import type { EvaluateOptions } from "./visualTypes.ts"
 
 /** What Stage 2 needs of a preparation. */

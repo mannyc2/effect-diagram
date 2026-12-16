@@ -68,7 +68,7 @@ const entering = (tag: "Reveal" | "Hide") =>
   options: {
     readonly duration: Duration.Input
     readonly preset?: Look.Preset | undefined
-    readonly curve?: Look.CurveSpec | undefined
+    readonly curve?: Motion.Curve | undefined
     readonly stagger?: StaggerInput
   }
 ): Clip => {
@@ -100,7 +100,7 @@ export const animate = (
   keyframes: ReadonlyArray<Motion.Keyframe>,
   options: {
     readonly duration: Duration.Input
-    readonly curve?: Look.CurveSpec | undefined
+    readonly curve?: Motion.Curve | undefined
     readonly composite?: Motion.Composite | undefined
     readonly overwrite?: Motion.Overwrite | undefined
   }
@@ -273,10 +273,10 @@ export const camera = (
     readonly padding?: number | undefined
     readonly mode?: "van-wijk-nuij" | "log-zoom" | undefined
     readonly rho?: number | undefined
-    readonly curve?: Look.CurveSpec | undefined
+    readonly curve?: Motion.Curve | undefined
     readonly duration: Duration.Input
   },
-  resetOptions?: { readonly duration: Duration.Input; readonly curve?: Look.CurveSpec | undefined }
+  resetOptions?: { readonly duration: Duration.Input; readonly curve?: Motion.Curve | undefined }
 ): Clip => {
   if (target === "reset") {
     const d = ms(resetOptions?.duration ?? DURATION)

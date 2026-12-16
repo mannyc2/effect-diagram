@@ -10,7 +10,8 @@
  * A build reveals a diagram part by part in reading order on a layout computed once, so nothing jumps (the docs'
  * explainer and the character use it).
  *
- * Motion with character, as data: curves by name or as springs, Beziers and steps (`Look.CurveSpec`, run by `@effect-diagram/morph/Curve`); presets a target
+ * Motion with character, as data: curves by name or as springs, Beziers and steps (`Look.CurveSpec`, run by
+ * `@effect-diagram/morph/Curve`), or a `Curve` itself wherever a clip takes a curve; presets a target
  * enters and leaves by (`pop`, `slap`, `stamp`, `rise`, `wipe`... or a pose of one's own, `Preset`), registered by
  * name (`register`); keyframed animation, emphasis, staggered targets, and steps that start with the one before, after
  * it by an offset, in a `parallel` or a `sequence`. A timeline given a `Frame` holds every scene to its size and frames
@@ -599,7 +600,9 @@ const cursor: GenCursor = {
 
 /**
  * A timeline written as a generator: each clip yielded goes after the one before, unless the cursor gave it a place
- * of its own (`m.withPrev`, `m.overlap`, `m.at`, `m.onCue`). Plain: it compiles straight to a timeline.
+ * of its own (`m.withPrev`, `m.overlap`, `m.at`, `m.onCue`). A clip is yielded as an Effect is in `Effect.gen`,
+ * with `yield*` (a clip is iterable and gives itself once); a plain `yield` places it the same. Plain: it compiles
+ * straight to a timeline.
  */
 export const gen = (body: (m: GenCursor) => Generator<Clips.Clip, void, unknown>): Timeline => {
   const entries: Array<Clips.Spec["entries"][number]> = []

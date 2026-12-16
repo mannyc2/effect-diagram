@@ -241,7 +241,16 @@ const markProbe = <A>(v: VaryMemory<A>, probe: number, delta: number, slope?: Po
   v.wanted = nextMissingProbe(v)
 }
 
-/** What a vary's render landing says of it: the offset (or, with no guess, the slope) the next solves correct by. */
+/**
+ * How far a render may round where it draws the grabbed point, px, on the scene or on screen, whichever is more: the
+ * free layout pins a node to a tenth of a px. A landing that moves the guess's offset less corrects nothing.
+ */
+const ROUNDING = 0.1
+
+/**
+ * What a vary's render landing says of it: the offset (or, with no guess, the slope) the next solves correct by; an
+ * offset only where it moves past the render's rounding (`ROUNDING`).
+ */
 const calibrate = <M, A>(
   m: Memory<M, A>,
   v: VaryMemory<A>,
@@ -265,7 +274,9 @@ const calibrate = <M, A>(
   if (g === undefined) return
   if (v.node.guess !== undefined) {
     const at = v.node.guess(params)
-    v.offset = { x: g.x - at.x, y: g.y - at.y }
+    const offset = { x: g.x - at.x, y: g.y - at.y }
+    // A correction within the render's rounding is none (REST_CYCLE): each would send the next solve a rounding off.
+    if (hyp(offset, v.offset) >= Math.max(ROUNDING, ROUNDING / m.feel.scale)) v.offset = offset
     return
   }
   if (a === undefined || dq === undefined) return

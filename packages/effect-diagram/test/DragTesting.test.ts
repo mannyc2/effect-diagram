@@ -37,8 +37,8 @@ describe("DragTesting.feel on a diagram's drags", () => {
    * past its anchors at zoom 0.5, each solve, corrected by the last landed render, whose pin is rounded to a tenth of
    * a px, answered new numbers, the pin's y 84.5943, 84.5629, 84.5314, then 84.6000 and round again (REST_CYCLE,
    * `./drag/diagnosed-varies.test.ts`): a render landed at every sample at rest and faded in, the preview drawing
-   * edges/n0->n1 2.25 px from its render. Since m2-drag's seventh round paces the numbers shown by the pointer's move
-   * (FOLD_JUMPS), they keep still at rest, and `follow` holds. Before its sixth round drew n0 where the pin stops
+   * edges/n0->n1 2.25 px from its render. Since M5 a correction within a render's rounding, a tenth of a px, is none
+   * (land.ts `ROUNDING`), and `follow` holds. Before its sixth round drew n0 where the pin stops
    * (PAST_REACH), the preview drew it 28.28 px off.
    */
   it.effect("follow holds on a free layout's vary, past its reach and at rest there too", () =>

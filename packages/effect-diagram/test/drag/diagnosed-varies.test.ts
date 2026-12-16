@@ -14,9 +14,9 @@
  * - REST_CYCLE (law 4, `follow`, at rest past the anchors; the free layout's): a vary whose render rounds its numbers,
  *   as the free layout's router pins a node to a tenth of a px. A landed render corrects the guess by where it draws
  *   the grabbed point, and each sample at rest solves again under it: numbers a rounding off, a render asked for them,
- *   whose landing corrects the guess again, at every sample, where drag-semantics §7 asks for none. Held at rest by
- *   m2-drag's seventh round: the numbers shown move no farther than twice the pointer's travel since the sample
- *   before, none at rest (solve.ts `solveShown`, FOLD_JUMPS' pacing).
+ *   whose landing corrects the guess again, at every sample, where drag-semantics §7 asks for none. Fixed in M5
+ *   (m5-drag-parked): a landing that moves the guess's offset less than a render's rounding, a tenth of a px, corrects
+ *   nothing (land.ts `ROUNDING`).
  * - FOLD_JUMPS at a switch (law 3, `small`; Parcel's LID_SHUTS): a vary a switch shows, solved from its start's
  *   numbers, keeps a minimum of its miss far from the pointer where another lies near, and shows it, till a move ends
  *   it and the solve shows the other (`./diagnosed-rigs.test.ts` FOLD_JUMPS). Fixed by m2-drag: a switch's first
@@ -105,9 +105,9 @@ describe("REST_CYCLE: a vary at rest asks for no render, however its render roun
    * again, each 0.02 px or more from the numbers the vary has, past `sameNumbers`' ten-thousandth: a render asked at
    * each of the ten samples at rest, 55.08, 55.02, 55.06, 55, 55.04 twice over, where drag-semantics §7 asks for none.
    * The free layout's pin cycled so at rest past its reach (`../laws/drag-feel.ts`), each landing fading in, so
-   * `follow` found its preview off the render of the state shown. Since m2-drag's seventh round the numbers shown move
-   * no farther than twice the pointer's travel since the sample before: at rest, not at all, whatever the landings
-   * correct, so nothing new is asked (REST_CYCLE: m2-drag, M2).
+   * `follow` found its preview off the render of the state shown. A correction under a tenth of a px is within the
+   * render's rounding, and corrects nothing (land.ts `ROUNDING`): 55.04's landing leaves the guess as 55's left it, so
+   * the samples at rest solve 55.04 again, and nothing new is asked (REST_CYCLE: m2-drag, M2; M5).
    */
   it.effect("ten samples at rest ask for no render, the knob drawn to tenths (REST_CYCLE: m2-drag, M2)", () =>
     Effect.map(askedAtRest, (asked) => expect(asked).toEqual([])))

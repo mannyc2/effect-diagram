@@ -248,16 +248,20 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   const first = yield* Stream.runHead(frames)
   if (Option.isNone(first)) return yield* new RenderError({ reason: new NoFrames() })
   const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
-  const all = Stream.unwrap(Effect.as(Ref.set(shape, { frames: 0, width: 0, height: 0 }), frames)).pipe(
+  const all = frames.pipe(
+    Stream.onStart(Ref.set(shape, { frames: 0, width: 0, height: 0 })),
     Stream.tap(counted(shape))
   )
   const size = { width: first.value.width, height: first.value.height, rate, to }
   const encoder = yield* Effect.serviceOption(VideoModule.Encoder)
-  yield* writeAtomic(target, (staged) =>
+  const write = (
+    staged: string
+  ): Effect.Effect<void, E | RenderError | PlatformError.PlatformError, R | ChildProcessSpawner.ChildProcessSpawner> =>
     Option.match(encoder, {
       onNone: () => encode(Stream.map(all, (s) => s.data), staged, size),
       onSome: (given) => Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, given)
-    }))
+    })
+  yield* writeAtomic(target, write)
   return yield* Ref.get(shape)
 }, Effect.scoped)
 

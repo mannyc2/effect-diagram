@@ -299,34 +299,102 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
 
 ## 5. Acceptance Criteria
 
-- [ ] `@effect-diagram/morph` (Layer 2) extracted with `Curve` (smoothstep residual + `Extrapolate`), non-snapping per-channel `Spring` + `isSettled`, and `Morph` (`blend`/`blendInto`/`between` with union marks, polar transforms, premultiplied OKLab, winding-normalized corner-preserving `bestTurn`, contrast guard).
-- [ ] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
+- [x] `@effect-diagram/morph` (Layer 2) extracted with `Curve` (smoothstep residual + `Extrapolate`), non-snapping per-channel `Spring` + `isSettled`, and `Morph` (`blend`/`blendInto`/`between` with union marks, polar transforms, premultiplied OKLab, winding-normalized corner-preserving `bestTurn`, contrast guard).
+  - **Proved (M6).** Tests are under `packages/effect-diagram/test/`; the laws are `MorphLaws`
+    (`packages/testing/src/testing/morphLaws.ts`), run by [`laws/morph.test.ts`](../packages/effect-diagram/test/laws/morph.test.ts).
+  - **Layer 2, and nothing sideways (§1.6, §2):** [`architecture/layers.test.ts`](../packages/effect-diagram/test/architecture/layers.test.ts)
+    holds `morph` to doc, text and scene, `motion` to those and `morph`, and `drag` to scene and `morph` alone. Since M6
+    drag's clock helpers fail with drag's own `Drag.Unreachable` ([`DragClock.test.ts`](../packages/effect-diagram/test/DragClock.test.ts)),
+    and `@effect-diagram/drag` no longer lists motion. [`types/morph.type.test.ts`](../packages/effect-diagram/test/types/morph.type.test.ts)
+    holds that motion keeps none of v1's blending helpers.
+  - **`Curve` (§3.1):** `curveStartVelocityLaw` (the smoothstep residual: `y'(0) = T·v0`, `y(1) === 1`);
+    [`MotionSteps.test.ts`](../packages/effect-diagram/test/MotionSteps.test.ts) (names, Beziers, steps, springs, and
+    `SpecSchema`); [`MorphM6.test.ts`](../packages/effect-diagram/test/MorphM6.test.ts) (the four `Extrapolate` modes
+    either side, and a spring as physics read as the same spring in Hz).
+  - **`Spring` (§3.2):** `stepSemigroupLaw`, `retargetC1Law`; [`Spring.test.ts`](../packages/effect-diagram/test/Spring.test.ts)
+    (closed form, `isSettled` by its unit's rest with no snap, `retarget`); `MorphM6.test.ts` (the five rests).
+  - **`Morph` (§3.3):** `unionContinuityLaw` (union marks), `noCollapseLaw` (polar transforms), `noBowTieLaw`
+    (windings and corners), `contrastNeverBelowLaw` (the guard); [`Morph.test.ts`](../packages/effect-diagram/test/Morph.test.ts)
+    (texts, groups, tokens, `match`); [`MorphM5.test.ts`](../packages/effect-diagram/test/MorphM5.test.ts) (the guard
+    reads tokens); `MorphM6.test.ts` (`blendInto`'s buffer, `between` as `blend` of two, `rotation`, `transform`,
+    `anchor`, `pinnedPoses`, the `resample` floor, OKLCH two-way, and a transition's token colours blended in one mark).
+    Premultiplied OKLab is `Color.mixMany`, held by spec 02's `mixOklabAgrees` and `mixContinuous`.
+  - **Deferred to v2.1:** what "Landed" below records as differing (`match: "shape"`, a zero-alloc `blendInto`, N-way
+    OKLCH, `pinnedPoses` blended toward), one engine under `Transition`, and a blended `pose` (both under "Open").
+- [x] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
+  - **Proved (M6).** The laws are `MotionLaws` (`packages/testing/src/testing/motionLaws.ts`), run by
+    [`laws/motion.test.ts`](../packages/effect-diagram/test/laws/motion.test.ts).
+  - **`Signal` (§3.4):** `frameExactBoundaries` (`atFrame`, whole frames at an exact rate), `extrapolationModes` (the
+    functor and reverse laws, the four modes, combinators carried on); [`MotionM5.test.ts`](../packages/effect-diagram/test/MotionM5.test.ts)
+    (curved signals carried on, loops); [`MotionM6.test.ts`](../packages/effect-diagram/test/MotionM6.test.ts) (`at`,
+    `sample`, `atFrame`; `constant`, `colorRamp`, `wave`, `zip`, `zipWith`, `delay`, `stretch`, `slice`, `computed`
+    and its `SignalError("Cycle")`; a `Curve` itself wherever a signal takes a curve).
+  - **`Position`, `composite`, `overwrite` (§3.5):** `afterPreviousAssociative`, `noSilentOverlap`,
+    `concurrentTargetClip` (unique clip ids); `MotionM6.test.ts` (each of `after`, `withPrev`, `atEnd`, `atLabel`, `at`
+    and `percent`, a label nothing has, and a clip on a narrated word).
+  - **Clips and `Motion.gen` (§3.5):** `cameraScopeAndFollow` (a fresh camera per `show`, `preserveCamera`, `follow`),
+    `paintOnlySignalsPrepareOnce` (prop-classified `visualSignal`), `specSchemaRoundTrip` (`Motion.SpecSchema`);
+    [`Motion.test.ts`](../packages/effect-diagram/test/Motion.test.ts), [`MotionSteps.test.ts`](../packages/effect-diagram/test/MotionSteps.test.ts)
+    and [`MotionFaults.test.ts`](../packages/effect-diagram/test/MotionFaults.test.ts) (show, morph, reveal, hide,
+    animate, emphasis, stagger, camera, along, overlay, `visualSignal`, audit); [`types/motion.type.test.ts`](../packages/effect-diagram/test/types/motion.type.test.ts)
+    (`lagRatio` or `each`, never both); `MotionM6.test.ts` (`passingFlash`, `circumscribe`, `spotlight`, the `emphasis`,
+    `along` and `fromSignal` clips, a `Curve` itself in every clip that takes one, the manifest's picture at the most px a
+    camera shows it, and `Motion.gen` taking `yield*` with `m.label`, `m.at`, `m.withPrev`, `m.onCue`, `m.all`, `m.seq`);
+    `afterPreviousAssociative` reads `m.overlap`. G2 ([`golden/g2.test.ts`](../packages/effect-diagram/test/golden/g2.test.ts))
+    runs the whole of it.
+  - **`FrameClock`, `Preferences`, `Player` (§3.6):** `playerLifecycleAndZeroLeak` (two subscribers, `play`, `pause`,
+    `seek`, `setRate`, `append`, reduced motion turned on and off, an interrupt with reduced motion off whose carried
+    velocity is asserted, `awaitSettled` ended by its scope's close, no fiber left); `Motion.test.ts` (events, an
+    interrupt from the scene on screen); `MotionFaults.test.ts` and `MotionM5.test.ts` (position and opacity carried
+    through holder groups, at a rate); `MotionM6.test.ts` (turn, scale and colour carried);
+    [`stage/browser.test.ts`](../packages/effect-diagram/test/stage/browser.test.ts) (`Preferences` fed by a media
+    query, a `FrameClock` on animation frames).
+  - **Deferred to v2.1:** what "Landed" below records as differing (`composite: "accumulate"` as `"add"`,
+    `props: "local-geometry"` as `"layout"`, a `Part.Select`'s `where` and `type` in clips, `along` with no `curve`),
+    `Finding.clipId`, and the two contrast calls under "Open".
 - [x] All 7 `MorphLaws` & `MotionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.
 
-### Open (found 2026-12-14)
+### Open (found 2026-12-14, closed or deferred in M6)
 
-Items 1 and 2 were ticked when the lanes landed. A survey of the code on 2026-12-14 found the gaps below, none of them
-recorded under "Landed". Item 3 holds as worded. Two of its laws couldn't fail for what they name till M5
-(`v2/m5-morph-motion`): `retargetC1Law` now reads the path's derivatives either side of a retarget, and
-`playerLifecycleAndZeroLeak` interrupts with reduced motion off and checks the carried velocity. Each gap has a
-milestone in [FINISH.md](FINISH.md).
+Items 1 and 2 were ticked when the lanes landed, then unticked by a survey of the code on 2026-12-14 that found the
+gaps below, none of them recorded under "Landed". Item 3 held as worded. Two of its laws couldn't fail for what they
+name till M5 (`v2/m5-morph-motion`): `retargetC1Law` now reads the path's derivatives either side of a retarget, and
+`playerLifecycleAndZeroLeak` interrupts with reduced motion off and checks the carried velocity. M6
+(`v2/m6-phase24`) walked every MUST above, fixed what follows as "Fixed in M6", and ticked items 1 and 2 with the
+tests that prove them. What is left is deferred to v2.1, each with its reason.
 
-- `Transition.between` runs its own engine (`tween.ts`), not `Morph.between`, and still leaves `~from` ghost
-  marks (§1.3). (M5)
-- The contrast guard reads a palette token, and a mix of one with a written colour, at its light and dark colours
-  (M2); since M5 it also reads a text whose ends are both tokens, a token background, a `Transition` text that keeps
-  its token, and the text's opacity. A `Transition` text whose fill changes to or from a token is drawn as two copies
-  fading, which the guard does not hold. `"crossfade"` can reach zero contrast, and `"hold"` jumps where the text turns
-  from darker than its fill to lighter; neither can keep 4.5:1 all the way there, so each needs a design call. (M6)
+- Fixed in M6: every signal and clip that takes a curve takes a `Curve.Curve` itself as well as its spec
+  (`Signal.CurveInput`, `Motion.Curve`). A timeline's spec (`Motion.SpecSchema`) still holds data alone.
+- Fixed in M6: a `Clip` is iterable, so `Motion.gen` takes `yield*` as `Effect.gen` does. A plain `yield`
+  still works.
+- Fixed in M6: drag no longer depends on motion. `Drag.solve` and `Drag.targetOf` fail with drag's own
+  `Drag.Unreachable`, the same tag and shape as `Script.Unreachable`.
+- Fixed in M6: a `Transition` colour that changes to or from a palette token is blended in one mark. The frame's
+  palette gains a `mix-…` token whose light and dark colours are mixed apart, as `Morph.between` does, and the
+  contrast guard now holds such a text. A colour that reads as none (`none`, a gradient) still fades as two copies.
+- Deferred to v2.1: `Transition.between` still runs its own engine (`tween.ts`), not `Morph.between`, and still
+  draws a `~from` copy for a change it can't blend (a dash, a head, an effect, a gradient, a clip, a group whose pose
+  differs) (§1.3). One engine would change the frames of every transition, which nine test and law files pin by
+  `~from` (the `reducedCuts` law among them), so it is its own piece of work.
+- Deferred to v2.1 (found in M6): neither `Morph.blend` nor `Transition` blends a mark's or a group's `pose`.
+  A blend draws the heaviest state's pose, and a transition draws the later's from its first frame. A `transform`
+  is blended (§3.3), and clips move marks through holder groups, so no shipped motion shows it.
+- Deferred to v2.1, a design call: `"crossfade"` can reach zero contrast, and `"hold"` jumps where the text turns
+  from darker than its fill to lighter. Neither can keep 4.5:1 all the way there. The same call covers a text that
+  fades in: its opacity counts against it, so an entering text is under 4.5:1 till it is nearly opaque (G2's expected
+  failure in `golden/g2.test.ts`). Either the audit leaves out a text for the time it fades, or a text enters at an
+  opacity that already passes.
+- Deferred to v2.1: a `Finding` has no `clipId`. A finding spans a run of frames, and two clips can overlap in one
+  run, so which clip it names needs a rule first. `Player`'s events carry the clip's id.
 - Fixed in M4 (`v2/m4-motion`): `Player.interrupt` reads each mark's velocity as drawn, through the holder groups
   that `animate`, emphasis, reveal and hide clips move, and lays it back in the mark's own space. `visualSignal` lays
   out any frame that changes more than paint (`auto` checks every frame at 60 a second for its manifest), repaints a
   node's opacity (a group's when it draws one), numbers children as layout does (a backdrop before its host), draws
   its groups, palette and defs with its marks (an `Overlay` step's `scene`), and throws a `LayoutError`. The last
   filmed frame shows the end itself, its overlays on. `Player.awaitSettled` ends once its scope closes.
-- `Signal` and `Motion` reject `Curve.Curve`. (M6) `extrapolate("extend")` carries curved signals and combinators on
-  along their end slope since M5.
-- Drag still depends on motion, and `Finding` has no `clipId`. (M6)
+- Fixed in M5: `extrapolate("extend")` carries curved signals and combinators on along their end slope. The contrast
+  guard reads a text whose ends are both tokens, a token background, a `Transition` text that keeps its token, and the
+  text's opacity (a token and its mix with a written colour since M2).
 
 ### Landed (2026-12-13, branch `v2/phases`)
 

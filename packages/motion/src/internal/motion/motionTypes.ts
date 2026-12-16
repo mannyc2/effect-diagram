@@ -1,5 +1,6 @@
 /** The motion types `Motion` shares with its implementation (`./*.ts` here); `Motion` re-exports them. */
 import type * as Problem from "@effect-diagram/doc/Problem"
+import type * as Curves from "@effect-diagram/morph/Curve"
 import type * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -26,8 +27,12 @@ export type Composite = "replace" | "add" | "accumulate"
  */
 export type Overwrite = "none" | "auto" | "all"
 
-/** How a value moves from where it was to where it goes (`Look.CurveSpec`): a name, a Bezier, a spring or steps. */
-export type Curve = Look.CurveSpec
+/**
+ * How a value moves from where it was to where it goes: a curve as data (`Look.CurveSpec`: a name, a Bezier, a spring
+ * or steps), or a curve itself (`@effect-diagram/morph/Curve`: `Curve.spring`, `Curve.custom`...), as a transition
+ * takes either. A timeline's spec (`Motion.SpecSchema`) keeps data alone.
+ */
+export type Curve = Look.CurveSpec | Curves.Curve
 
 /** How a target enters or leaves (`Look.Preset`): a preset's name, or a pose to enter from. */
 export type Preset = Look.Preset

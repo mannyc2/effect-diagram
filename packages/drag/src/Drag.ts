@@ -27,13 +27,12 @@
  * camera's zoom (`StartOptions.camera`, fixed for the drag's life), so a drag feels the same at every zoom. Previews
  * are stamped with the sample they answer, the epoch and the match's id.
  *
- * Imports `scene` and `morph`, and `motion` for the clock helpers' `Script.Unreachable` until M6 (specs/FINISH.md):
- * no `Part`, `Patch`, `Layout` or `Text` (PAT-19).
+ * Imports `scene` and `morph` alone: no `motion`, and no `Part`, `Patch`, `Layout` or `Text` (PAT-19). The clock
+ * helpers (`solve`, `targetOf`) fail with the drag's own `Unreachable`.
  *
  * @since 1.0.0
  */
 import type * as Transition from "@effect-diagram/morph/Transition"
-import type * as Script from "@effect-diagram/motion/Script"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -60,6 +59,7 @@ import * as Engine from "./internal/drag/engine.ts"
 import * as Memory from "./internal/drag/memory.ts"
 import * as Nodes from "./internal/drag/nodes.ts"
 
+export { Unreachable } from "./internal/drag/clock.ts"
 export { SpecTypeId, tolerance } from "./internal/drag/dragTypes.ts"
 export type {
   CustomView,
@@ -405,12 +405,12 @@ export const solve: {
   (
     at: Scene.Point,
     options?: { readonly tolerance?: number | undefined }
-  ): <S, A>(self: Spec<S, A>) => Effect.Effect<ReadonlyArray<number>, Script.Unreachable>
+  ): <S, A>(self: Spec<S, A>) => Effect.Effect<ReadonlyArray<number>, Clock.Unreachable>
   <S, A>(
     self: Spec<S, A>,
     at: Scene.Point,
     options?: { readonly tolerance?: number | undefined }
-  ): Effect.Effect<ReadonlyArray<number>, Script.Unreachable>
+  ): Effect.Effect<ReadonlyArray<number>, Clock.Unreachable>
 } = /*#__PURE__*/ dual((args) => isSpec(args[0]), Clock.solve)
 
 /**
@@ -430,7 +430,7 @@ export const targetOf: <S, A, R, E>(
   part: string,
   at: Scene.Point,
   action: A
-) => Effect.Effect<Scene.Point, Script.Unreachable | E, R> = Clock.targetOf
+) => Effect.Effect<Scene.Point, Clock.Unreachable | E, R> = Clock.targetOf
 
 /**
  * A drag of `part` along `path`, pressed at its first point: one preview per point, each read once every render

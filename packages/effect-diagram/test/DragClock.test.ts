@@ -92,6 +92,8 @@ layer(Testing.TestTextMetrics.layer())("Drag on a clock", (it) => {
       // Past the constraint: the arm stops at its edge, far from the point.
       for (const t of [1.8, 2.4, 3, -2.2]) {
         const e = yield* Effect.flip(Drag.solve(arm, onArm(t)))
+        // The drag's own error (spec 03 §1.6: the drag imports nothing of motion), tagged as motion's is.
+        expect(e).toBeInstanceOf(Drag.Unreachable)
         expect(e._tag).toBe("Unreachable")
         expect(e.reason).toMatch(/no nearer than [\d.]+ px/)
       }

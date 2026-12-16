@@ -142,9 +142,9 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
   motion: ["doc", "text", "scene", "morph"],
   core: ["doc", "grammar", "scale", "text", "scene", "layout", "morph", "motion", "drag"],
   types: TO_CORE,
-  // No Part, Patch, Layout or Text (spec 04 §2, PAT-19); motion only for the clock helpers' `Script.Unreachable`,
-  // until M6 (Drag.ts's header).
-  drag: ["scene", "morph", "motion"],
+  // No Part, Patch, Layout or Text (spec 04 §2, PAT-19), and no motion (spec 03 §1.6): the clock helpers fail with
+  // the drag's own `Drag.Unreachable`.
+  drag: ["scene", "morph"],
   board: TO_CORE,
   agent: TO_CORE,
   cli: [...TO_CORE, "types", "agent"],

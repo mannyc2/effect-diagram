@@ -32,15 +32,18 @@ export type { Extrapolate, Signal } from "./internal/motion/signal.ts"
 
 type Signal<A> = S.Signal<A>
 
-/** A curve by name or as data (`Look.CurveSpec`); `linear` unless given, so a signal carried on (`extend`) is a line. */
-export type CurveInput = Look.CurveSpec
+/**
+ * A curve by name or as data (`Look.CurveSpec`), or a curve itself (`@effect-diagram/morph/Curve`); `linear` unless
+ * given, so a signal carried on (`extend`) is a line.
+ */
+export type CurveInput = Look.CurveSpec | Curve.Curve
 
 /** Past either end a curve is carried on along its end's slope, so a signal extended (`extend`) goes on as it went. */
 const CARRIED = { left: "extend", right: "extend" } as const
 
 const ease = (curve: CurveInput | undefined, d: number): (x: number) => number => {
   if (curve === undefined || curve === "linear") return (x) => x
-  const c = Curve.fromSpec(curve)
+  const c = Curve.isCurve(curve) ? curve : Curve.fromSpec(curve)
   return (x) => c.sample(x, d, CARRIED)
 }
 

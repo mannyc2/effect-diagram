@@ -143,7 +143,6 @@
       "version": "0.1.0-beta.2",
       "dependencies": {
         "@effect-diagram/morph": "workspace:*",
-        "@effect-diagram/motion": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
       },
       "peerDependencies": {

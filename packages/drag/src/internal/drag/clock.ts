@@ -3,15 +3,15 @@
  * solved to the end so its point lands on a target; where a press lands in a state a drag reaches, read off the state
  * drawn, as the engine reads every state's target and holds a floating part; every action a part's drags reach; and a
  * drag replayed along a path from its press, each frame read once every render behind it has landed. Their failure is
- * motion's `Script.Unreachable` until M6 moves the drag off motion.
+ * the drag's own `Unreachable`: the drag imports nothing of motion (spec 03 §1.6, PAT-19).
  */
-import * as Script from "@effect-diagram/motion/Script"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Choice, Grab, Preview, Spec, StartOptions, Target } from "./dragTypes.ts"
 import { start } from "./engine.ts"
@@ -43,7 +43,21 @@ const varyIn = <M, A, L>(node: Nodes.Node<M, A, L>): Option.Option<Nodes.VaryNod
   }
 }
 
-const unreachable = (reason: string) => new Script.Unreachable({ reason })
+/**
+ * What `Drag.solve` and `Drag.targetOf` fail with: a point no numbers of the vary reach, a spec that is no vary, an
+ * action its target refuses, or a state that draws no such part. `reason` says which, for a reader. Its tag and shape
+ * are those of motion's `Script.Unreachable`, so a script's seam that solves a drag fails as it did; the class is the
+ * drag's own.
+ *
+ * @stability unstable
+ */
+// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
+export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<Unreachable>()("Unreachable", {
+  /** Why, in words: how near the solve came, or what the target refused. */
+  reason: Schema.String
+}) {}
+
+const unreachable = (reason: string) => new Unreachable({ reason })
 const px = (n: number): string => `${Number.round(n, 1)}`
 
 /**
@@ -54,7 +68,7 @@ export const solve = <M, A>(
   spec: Spec<M, A>,
   at: Point,
   options?: { readonly tolerance?: number | undefined }
-): Effect.Effect<ReadonlyArray<number>, Script.Unreachable> =>
+): Effect.Effect<ReadonlyArray<number>, Unreachable> =>
   Effect.gen(function*() {
     const found = varyIn(Nodes.nodeOf(spec))
     if (Option.isNone(found)) {
@@ -113,7 +127,7 @@ export const targetOf = <S, A, R, E>(
   part: string,
   at: Point,
   action: A
-): Effect.Effect<Point, Script.Unreachable | E, R> =>
+): Effect.Effect<Point, Unreachable | E, R> =>
   Effect.gen(function*() {
     const grab = grabAt(target, state, scene, part, at)
     const label = target.labelOf?.(action) ?? target.keyOf?.(action) ?? "the action"

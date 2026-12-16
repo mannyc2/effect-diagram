@@ -27,6 +27,7 @@ import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+import { pictured } from "../flowchart/visual.ts"
 import type { Pie } from "./model.ts"
 
 const TAU = Math.PI * 2
@@ -327,7 +328,8 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   return { cx, cy, d, width, bottom: Math.max(cy + frame / 2, ly + legendH), marks }
 }
 
-export const drawing: Diagram.Drawing<Pie> = (model, context) => {
+/** The drawing's scene. */
+const sceneOf = (model: Pie, context: Diagram.DrawEnv): Scene.Scene => {
   const p = prepare(model, context)
   const { m, g, slots, margin, head, ink } = p
   const problems: Array<Problem.Problem> = []
@@ -389,7 +391,7 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     p.moved,
     true
   )
-  return Kernel.done(Chart.finish({
+  return Chart.finish({
     env: context,
     type: "pie",
     width: Math.max(placed.width, head === undefined ? 0 : head.box.width + 2 * margin),
@@ -401,8 +403,11 @@ export const drawing: Diagram.Drawing<Pie> = (model, context) => {
     problems,
     points: { center: { x: cx, y: cy } },
     palette
-  }))
+  })
 }
+
+/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`../flowchart/visual.ts`). */
+export const drawing: Diagram.Drawing<Pie> = (model, context) => pictured(Kernel.done(sceneOf(model, context)), context)
 
 /** Widest first: the legend beside the pie, then below it (the pie's rail). */
 export const forms: ReadonlyArray<Fit.Form<Pie>> = [

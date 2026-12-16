@@ -14,6 +14,7 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Solver from "@effect-diagram/scene/Solver"
+import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
@@ -21,10 +22,20 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Fit from "../../Fit.ts"
 import type * as Diagram from "./diagramTypes.ts"
-import { drawnOf } from "./drawn.ts"
+import { drawnOf, preparedOf } from "./drawn.ts"
 import * as Solving from "./solving.ts"
+
+/**
+ * The visual each attempt's scene was prepared from, by the scene's marks, which fitting keeps as drawn: what
+ * `finish` prepares the drawing over, for a type whose drawing gives a visual.
+ */
+type Visuals = WeakMap<
+  ReadonlyArray<Scene.Mark>,
+  { readonly visual: Visual.Visual<"sync">; readonly prepared: Visual.PreparedVisual }
+>
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
 type Options = Diagram.DrawOptions & {
@@ -82,10 +93,12 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   // The type's engines come first, so a name it uses is its own engine.
   const engines = Array.flatMap([...self.engines, ...offered], (e) => (waiting ? [waiting(e)] : "run" in e ? [e] : []))
   const { maxWidth, minText, readingWidth } = look.metrics
-  // The last scene reaches only the attempt that drew it (`Fit.run`).
-  const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.DrawEnv => (
+  // The last drawing reaches only the attempt that drew it (`Fit.run`).
+  const context = (settings: Layout.Settings, width?: number, previous?: Visual.PreparedVisual): Diagram.DrawEnv => (
     { look, style, measure: options.measure, engines, settings, width, previous }
   )
+  const visuals: Visuals = new WeakMap()
+  const last = options.previous
   return {
     look,
     style,
@@ -95,10 +108,17 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     authored: waits ? rest : asked,
     width: Math.min(options.width ?? readingWidth, maxWidth[self.name] ?? Infinity),
     minText: options.minText ?? minText,
-    previous: options.previous,
+    measure: options.measure,
+    previous: last === undefined || Visual.isPreparedVisual(last) ? last : preparedOf(last),
     context,
-    draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) =>
-      self.drawing(m, context(settings, width, previous))
+    visuals,
+    draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) =>
+      Kernel.map(self.drawing(m, context(settings, width, previous)), (out) => {
+        if (!Visual.isVisual(out)) return out
+        const prepared = Result.getOrThrow(Visual.prepareSync(out, { look, measure: options.measure, previous }))
+        visuals.set(prepared.scene.marks, { visual: out, prepared })
+        return prepared.scene
+      })
   }
 }
 
@@ -242,7 +262,37 @@ export const finish = <M>(
   ]
   // A drawing that says its own contrast (venn, radar, xychart) is not said twice.
   const said = new Set(Array.flatMap(problems, (q) => (q.code === "low-contrast" ? [q.at] : [])))
-  return drawnOf(model, scene, [...problems, ...Array.filter(legible, (q) => !said.has(q.at))])
+  const all = [...problems, ...Array.filter(legible, (q) => !said.has(q.at))]
+  // A visual whose marks the painting changed (one left out, or not painted as the draw paints) is not the drawing:
+  // the scene stands as it.
+  const kept = Array.every(scene.marks, (m, i) => m === fitted.marks[i]) && scene.marks.length === fitted.marks.length
+  const drew = kept ? p.visuals.get(fitted.marks) : undefined
+  return drew === undefined ? drawnOf(model, scene, all) : pictured(model, p, scene, drew, all)
+}
+
+/** The visual each drawing given by a visual was prepared from, by its preparation: what `Diagram.toVisual` gives. */
+const made = /*#__PURE__*/ new WeakMap<Visual.PreparedVisual, Visual.Visual<"sync">>()
+
+/** The visual a drawing given by a visual was prepared from (`Drawn.prepared`), if it was. */
+export const visualOf = (prepared: Visual.PreparedVisual): Visual.Visual<"sync"> | undefined => made.get(prepared)
+
+/**
+ * A drawing whose type drew a visual: that visual under the painted scene emptied of marks, prepared over the
+ * attempt's preparation (whose kept subtrees it reuses; a scene leaf is never kept). The type painted its marks as
+ * the draw paints them, so the draw's painting left them as they are, and the scene it prepares to is the painted one.
+ */
+const pictured = <M>(
+  model: M,
+  p: Prepared<M>,
+  painted: Scene.Scene,
+  drew: { readonly visual: Visual.Visual<"sync">; readonly prepared: Visual.PreparedVisual },
+  problems: ReadonlyArray<Problem.Problem>
+): Diagram.Drawn<M> => {
+  const visual = Visual.withBackdrop(Visual.fromScene({ ...painted, marks: [] }), drew.visual)
+  const options = { look: p.look, measure: p.measure, previous: drew.prepared }
+  const prepared = Result.getOrThrow(Visual.prepareSync(visual, options))
+  made.set(prepared, visual)
+  return { model, prepared, scene: prepared.scene, problems, form: prepared.scene.fit.form }
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */

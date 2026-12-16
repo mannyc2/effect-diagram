@@ -30,10 +30,12 @@ import * as K from "@effect-diagram/core/kit/Order"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
+import { pictured } from "../flowchart/visual.ts"
 import { layout } from "./layout.ts"
 import { list } from "./list.ts"
 import type { Sequence } from "./model.ts"
@@ -286,7 +288,8 @@ export const describe = (model: Sequence): string => {
   return `${head} of ${among}${within}${first === "" ? "" : `, starting: ${first}`}.`
 }
 
-export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
+/** The drawing's scene: lanes, else the list. */
+const sceneOf = (model: Sequence, context: Diagram.DrawEnv): Scene.Scene => {
   const problems: Array<Problem.Problem> = []
   const engine = context.settings.engine ?? "lanes"
   if (engine !== "lanes" && engine !== "list") {
@@ -294,14 +297,18 @@ export const drawing: Diagram.Drawing<Sequence> = (model, context) => {
     const fix = [{ op: "remove" as const, path: "/layout/engine" }]
     problems.push(Problem.make("unknown-engine", "/layout/engine", message, { expected: ["lanes", "list"], fix }))
   }
-  if (engine === "list") return Kernel.done(list(model, context, problems, model.description ?? describe(model)))
+  if (engine === "list") return list(model, context, problems, model.description ?? describe(model))
   if (context.settings.edgeLabels === "notes") {
     const message = "sequence sets each message's words over its arrow, never as notes"
     problems.push(Problem.removable("unhonored", "/layout/edgeLabels", message))
   }
   const plan = layout(model, context, context.settings.edgeLabels === "beside" ? "narrow" : "wide")
-  return Kernel.done(paint(model, context, plan, problems))
+  return paint(model, context, plan, problems)
 }
+
+/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`../flowchart/visual.ts`). */
+export const drawing: Diagram.Drawing<Sequence> = (model, context) =>
+  pictured(Kernel.done(sceneOf(model, context)), context)
 
 /** Wide, then narrow, then the list; the narrow form and the list have nothing to tighten. */
 export const forms: ReadonlyArray<Fit.Form<Sequence>> = [

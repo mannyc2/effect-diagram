@@ -480,10 +480,15 @@ export const prepare = (spec: Spec, context: DrawEnv) => {
   const titleFont = fontOf(m, "title")
   const title = !spec.title ? undefined : measure(spec.title, titleFont, Math.max(wrap, width - 2 * margin))
   const top = margin + (title === undefined ? 0 : title.height + 12)
-  const previous = recalled(context.previous, [...nodes, ...groups], new Set(Array.flatMap(nudges, (r) => r.keys)), {
-    x: margin,
-    y: top
-  })
+  const previous = recalled(
+    context.previous?.scene,
+    [...nodes, ...groups],
+    new Set(Array.flatMap(nudges, (r) => r.keys)),
+    {
+      x: margin,
+      y: top
+    }
+  )
   const graph: Layout.Graph = {
     direction: dir,
     nodes: Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h, group: n.group })),

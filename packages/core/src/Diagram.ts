@@ -101,6 +101,7 @@ export type {
   Guide,
   Lint,
   Members,
+  Picture,
   SelectOptions
 } from "./internal/run/diagramTypes.ts"
 export { draw, DrawError, drawTotal, isDrawable } from "./internal/run/draw.ts"
@@ -545,9 +546,9 @@ const toVisualWith = <M>(
   const drawn = fitted === undefined
     ? Pipeline.failed(self.name, model, width, "too-large", units)
     : Pipeline.finish(self, model, p, fitted)
-  const { scene } = drawn
+  const { prepared, scene } = drawn
   const solved = Array.some([...self.engines, ...engines], (e) => e.name === scene.engine)
-  return Parts.partsOf(scene, solved ? scene.engine : undefined)
+  return Pipeline.visualOf(prepared) ?? Parts.partsOf(scene, solved ? scene.engine : undefined)
 }
 
 /**
@@ -555,7 +556,8 @@ const toVisualWith = <M>(
  * `draw` draws with the same look, measure and engines, so a diagram composes with any visual. It reads `env`'s
  * look, measure (a `Text.TextMetrics` prepared for the look's font), plain engines, width and last scene; an engine
  * that waits is left out, as `responsive` leaves it, and past the default units the visual draws nothing and says
- * `too-large`. The drawing comes taken apart by part: each run of marks drawing one model part a scene leaf bound to
+ * `too-large`. A type whose drawing gives a visual gives that visual, under its painted scene emptied of marks. Any
+ * other drawing comes taken apart by part: each run of marks drawing one model part a scene leaf bound to
  * the part's key (`Visual.ref("nodes/a")` reaches it), placed on a canvas behind the drawing emptied of marks, the canvas
  * naming the layout engine that placed them when one did; it compiles back to the drawing exactly.
  */

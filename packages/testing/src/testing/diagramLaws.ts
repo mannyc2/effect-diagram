@@ -201,7 +201,7 @@ const kids = (u: unknown, registry: Registry): Result.Result<ReadonlyArray<Visua
   return Result.all(Array.map(u, (k) => node(k, registry)))
 }
 
-/** A sync node as a backdrop takes it: a canvas of scene leaves, each with its names and place. */
+/** A sync node as a backdrop takes it: a canvas of scene leaves, each with its names and place, or a backdrop. */
 const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
   const [names, at] = [u["names"], u["at"]]
@@ -228,6 +228,8 @@ const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
       (kids) => common(Visual.canvas(kids, Predicate.isString(solver) ? { solver } : undefined))
     )
   }
+  // A drawing given as a visual (C1) is a backdrop over the type's own, itself a backdrop.
+  if (u["_tag"] === "Backdrop") return Result.map(backdropOf(u), common)
   const tag = u["_tag"]
   return Result.fail(`a ${Predicate.isString(tag) ? tag : "nameless"} backdrop does not fold yet`)
 }
@@ -245,7 +247,7 @@ const canvasOf = (u: Readonly<Record<string, unknown>>, registry: Registry): Res
 }
 
 /** A backdrop read back, over the one host a diagram's visual has: a scene leaf. */
-const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.Visual, string> => {
+const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.Visual<"sync">, string> => {
   const host = u["child"]
   if (!isRecord(host) || host["_tag"] !== "FromScene" || host["id"] !== undefined) {
     return Result.fail("a backdrop over other than a scene leaf does not fold yet")

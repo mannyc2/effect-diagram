@@ -34,9 +34,10 @@ export interface DrawEnv {
   /**
    * The look's rules resolved for this model, over the type's own styles (`Drawable.styles`): read what you measure
    * or place from it (`Look.Shaping`, and `hidden`); the draw paints fill, stroke, width, dash, opacity and text
-   * colour on every mark by its part and role, but the fields the type `draws` itself.
+   * colour on every mark by its part and role, but the fields the type `draws` itself. A drawing that gives a visual
+   * paints its marks with it (`Look.paint`), as the draw would: the draw's painting then leaves them as they are.
    */
-  readonly style: Look.Styles
+  readonly style: Look.Resolved
   /** The room in CSS px, or undefined for natural size. */
   readonly width: number | undefined
   readonly measure: Text.Measure
@@ -49,15 +50,26 @@ export interface DrawEnv {
    */
   readonly engines: ReadonlyArray<Layout.Engine>
   /**
-   * The last scene of this diagram, so an edit moves only what it must: given only to the attempt that drew it (its
-   * form, as tight and as turned), else undefined.
+   * The last drawing of this diagram as a prepared visual, so an edit moves only what it must: given only to the
+   * attempt that drew it (its form, as tight and as turned), else undefined. Its `scene` is the last scene (what a
+   * layout engine starts from); a drawing that returns a visual is prepared over it, reusing its unchanged subtrees.
    */
-  readonly previous: Scene.Scene | undefined
+  readonly previous: Visual.PreparedVisual | undefined
 }
 
-/** A type's drawing: plain code returning a resumable run (`Kernel.done(scene)` when it is quick). */
+/**
+ * What a drawing gives (contract C1): the scene it drew, or a sync visual that `draw` prepares (`Visual.prepareSync`)
+ * in the attempt's look and measure, over `DrawEnv.previous`. Visuals are sync: a drawing is a plain run, and `draw`
+ * has met any engine that waits before it runs.
+ */
+export type Picture = Scene.Scene | Visual.Visual<"sync">
+
+/**
+ * A type's drawing: plain code returning a resumable run (`Kernel.done(scene)` when it is quick). A run that ends in
+ * a visual may peek scenes on the way (a layout's best so far).
+ */
 export interface Drawing<in M> {
-  (model: M, env: DrawEnv): Kernel.Run<Scene.Scene>
+  (model: M, env: DrawEnv): Kernel.Run<Picture>
 }
 
 /** A lint rule: warnings that never fail a check (an unconnected node, a label too long for any form). */
@@ -170,8 +182,11 @@ export interface DrawOptions {
   readonly minText?: number | undefined
   /** A layout layer over the model's settings (a file, props, an agent's rules). */
   readonly layout?: Layout.Settings | undefined
-  /** The last scene of this diagram: the graph engines start from it, so an edit moves only what it must. */
-  readonly previous?: Scene.Scene | undefined
+  /**
+   * The last drawing of this diagram, as its prepared visual (`Drawn.prepared`) or its scene: the graph engines start
+   * from it, so an edit moves only what it must.
+   */
+  readonly previous?: Visual.PreparedVisual | Scene.Scene | undefined
 }
 
 /**
@@ -182,7 +197,10 @@ export interface DrawOptions {
 export interface Drawn<M = unknown> {
   /** The model drawn: the one given, or what salvage made of unknown input. */
   readonly model: M
-  /** The scene as a prepared visual: what `Visual.evaluate` and a next `Visual.prepare` take. */
+  /**
+   * The drawing as a prepared visual, whose `scene` is `scene`: what `Visual.evaluate` and a next draw's `previous`
+   * take. `Visual.prepare`'s own for a type whose drawing gives a visual; else the scene standing as one.
+   */
   readonly prepared: Visual.PreparedVisual
   readonly scene: Scene.Scene
   readonly problems: ReadonlyArray<Problem.Problem>

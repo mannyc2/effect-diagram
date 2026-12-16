@@ -199,7 +199,7 @@ export const drawAll = <M, E>(
     const drawn = new Map<string, Drawn<M>>()
     const out: Array<Drawn<M>> = []
     for (const e of self.entries) {
-      const previous = e.from === undefined ? undefined : drawn.get(e.from)?.scene
+      const previous = e.from === undefined ? undefined : drawn.get(e.from)?.prepared
       const d = yield* drawWith(self.diagram, e.model, {
         ...options,
         look: e.look === undefined ? look : Look.merge(look, e.look),

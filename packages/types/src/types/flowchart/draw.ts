@@ -25,8 +25,12 @@ import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Layout from "@effect-diagram/layout/Layout"
 import { drawingOf, DRAWS, known, needsOf } from "./drawing.ts"
 import type { Flowchart } from "./model.ts"
+import { pictured } from "./visual.ts"
 
-export const drawing: Diagram.Drawing<Flowchart> = /*#__PURE__*/ drawingOf("flowchart", known)
+const scene = /*#__PURE__*/ drawingOf("flowchart", known)
+
+/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys, as `./visual.ts` makes them. */
+export const drawing: Diagram.Drawing<Flowchart> = (model, context) => pictured(scene(model, context), context, DRAWS)
 
 /** Each form but the last says what it needs from its measured parts before layout, so one that cannot fit is not laid out. */
 const needs = /*#__PURE__*/ needsOf("flowchart", Kit.needs)

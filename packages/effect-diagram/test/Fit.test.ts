@@ -11,12 +11,14 @@ import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
+import * as Visual from "effect-diagram/Visual"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { cuts } from "../../core/src/internal/run/cuts.ts"
@@ -163,9 +165,10 @@ describe("Fit.run: the ladder", () => {
   it.effect("draws the attempt the last scene goes to from it, where an earlier attempt had its settings", () =>
     Effect.gen(function*() {
       // The last scene was drawn tall with the direction held: tall gets it, though wide's scene has tall's settings.
-      const last: Scene.Scene = { ...scene(900, 12), fit: { ...scene(900, 12).fit, form: "tall" } }
-      const given: Array<Scene.Scene | undefined> = []
-      const from = (model: unknown, s: Layout.Settings, _: number | undefined, previous?: Scene.Scene) => {
+      const scened: Scene.Scene = { ...scene(900, 12), fit: { ...scene(900, 12).fit, form: "tall" } }
+      const last = Result.getOrThrow(Visual.prepareSync(Visual.fromScene(scened), { measure: Text.measureBuiltin }))
+      const given: Array<Visual.PreparedVisual | undefined> = []
+      const from = (model: unknown, s: Layout.Settings, _: number | undefined, previous?: Visual.PreparedVisual) => {
         given.push(previous)
         return draw(12)(model, s)
       }

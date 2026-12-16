@@ -190,7 +190,8 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         const once = laid
         laid = 0
         const all = yield* Diagram.draw(bare, m, { width: 320 })
-        expect(told).toEqual(all)
+        // A preparation holds its Stage-1 tree, which vitest compares field by field: preparations are equal by scene.
+        expect({ ...told, prepared: told.prepared.scene }).toEqual({ ...all, prepared: all.prepared.scene })
         expect([once, laid, told.scene.fit.form]).toEqual([1, 2, "wide"])
       }
     }))

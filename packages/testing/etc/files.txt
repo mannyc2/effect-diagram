@@ -8,6 +8,8 @@ dist/internal/testing/interaction.d.ts
 dist/internal/testing/interaction.js
 dist/internal/testing/named.d.ts
 dist/internal/testing/named.js
+dist/internal/testing/oklab.d.ts
+dist/internal/testing/oklab.js
 dist/internal/testing/run.d.ts
 dist/internal/testing/run.js
 dist/testing/agent.d.ts

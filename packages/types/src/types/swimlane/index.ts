@@ -14,6 +14,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import { placeless } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
@@ -24,6 +25,7 @@ export const Swimlane = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    placeless,
     guide: {
       use: "Steps in lanes, a lane for each actor or stage: who does what in a process, and the hand-offs.",
       avoid: "Steps no one owns (use flowchart); messages over time between actors (use sequence).",

@@ -11,15 +11,14 @@
  * alone are), and one whose keys reach a line's end `from` alone.
  *
  * The law runs too on every other type whose parts move, over the models `arbitrary` draws (20 runs each), and checks
- * nothing on those none of whose parts move: info, radar and Venn. Pinned, it fails where the keys land a move a
- * pointer finds no place for (`Drag.targetOf`: the state draws no held part): on a Wardley link's end moved onto its
- * own other end, at 20 runs on a link's end moved onto a component whose dot touches its other end's, on a treemap's
- * node moved out of its section where it has less than a pixel of room, and on a swimlane's line moved onto an empty
- * lane. None of these has a place: the map draws no loop and no link whose ends touch, the chart no box under a pixel,
- * and the lanes' layout routes no line to an empty lane. So a pointer must not make them either, and each is pinned
- * till PLACELESS is fixed (m2-drag's, `../drag/diagnosed-places.test.ts`): such a state refused as its render lands,
- * which the keys skip too. It holds on a quadrant's point and an XY chart's bar off the grid a drop rounds to: the keys
- * show a nudge as its drop lands it, and `Diagram.moves` offers it so.
+ * nothing on those none of whose parts move: info, radar and Venn. It holds where the keys would land a move a pointer
+ * finds no place for (`Drag.targetOf`: the state draws no held part): a Wardley link's end moved onto its own other
+ * end, or onto a component whose dot touches its other end's, a treemap's node moved out of its section where it has
+ * less than a pixel of room, and a swimlane's line moved onto an empty lane. None of these has a place: the map draws
+ * no loop and no link whose ends touch, the chart no box under a pixel, and the lanes' layout routes no line to an
+ * empty lane. The drag refuses such a state as its render lands (PLACELESS, `../drag/diagnosed-places.test.ts`), and
+ * the keys skip it, so neither makes the move. It holds on a quadrant's point and an XY chart's bar off the grid a drop
+ * rounds to: the keys show a nudge as its drop lands it, and `Diagram.moves` offers it so.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as A11y from "effect-diagram/A11y"
@@ -308,14 +307,6 @@ const STILL: ReadonlyArray<string> = ["info", "radar", "venn"]
 /** Kanban and flowchart, run above over the models `arbitrary` draws, at the law's 200 runs. */
 const ABOVE: ReadonlyArray<string> = ["kanban", "flowchart"]
 
-/**
- * The types whose keys, at `RUNS`, land a move a pointer finds no place for: Wardley, a link's end `from` moved onto a
- * component whose dot touches its end `to`'s, which the map draws no line for (draw.ts: its ends touch). At 50 runs
- * it was a link's end `from` moved onto a part of the pipeline its end `to` is, drawn as the pipeline's box. Till
- * PLACELESS.
- */
-const NO_PLACE: ReadonlyArray<string> = ["wardley"]
-
 /** Each type's runs: 20 (seed 1), about 12 s for all of them on one worker. */
 const RUNS = 20
 
@@ -331,7 +322,7 @@ describe("InteractionLaws, suite 5: keyboardDragLaw on every type whose parts mo
           expect([result.ok, result.message]).toEqual([false, "checked nothing: no model drew a part that moves"])
         }).pipe(Effect.provide(Testing.fixedText())))
     } else {
-      ;(NO_PLACE.includes(folder) ? it.effect.fails : it.effect)(
+      it.effect(
         `keyboardDragLaw holds on ${folder}`,
         () =>
           Effect.gen(function*() {
@@ -349,8 +340,8 @@ const overOne = <M, E>(diagram: Diagram.Diagram<M, E>, model: M) =>
   )
 
 describe("InteractionLaws, suite 5: the moves the keys make that a pointer cannot, or that offer another edit", () => {
-  // Fails: "Drag.targetOf finds no place for end:to:nodes/a". The map draws no link from a component to itself.
-  it.effect.fails("keyboardDragLaw holds on a Wardley link whose end to the keys move onto its end from (M2)", () =>
+  // The map draws no link from a component to itself: the drag refuses the state, and the keys skip it (PLACELESS).
+  it.effect("keyboardDragLaw holds on a Wardley link whose end to the keys move onto its end from (M2)", () =>
     Effect.gen(function*() {
       const model = {
         nodes: [{ id: "a", visibility: 80, evolution: 20 }, { id: "b", visibility: 40, evolution: 60 }],
@@ -359,9 +350,9 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
       expect(yield* overOne(Wardley, model)).toEqual(OK("keyboardDragLaw"))
     }))
 
-  // Fails: "Drag.targetOf finds no place for into:parent:-". Out of Operations, Tools is a thousandth of the chart, a
-  // strip under a pixel wide once the gap round the chart is taken: it has no room to be drawn.
-  it.effect.fails("keyboardDragLaw holds on a treemap node the keys move out of its section (M2)", () =>
+  // Out of Operations, Tools is a thousandth of the chart, a strip under a pixel wide once the gap round the chart is
+  // taken: it has no room to be drawn, so the drag refuses the state, and the keys skip it (PLACELESS).
+  it.effect("keyboardDragLaw holds on a treemap node the keys move out of its section (M2)", () =>
     Effect.gen(function*() {
       const model = {
         nodes: [{ id: "ops", name: "Operations", value: 1000 }, { id: "tools", name: "Tools", parent: "ops", value: 1 }]
@@ -369,9 +360,9 @@ describe("InteractionLaws, suite 5: the moves the keys make that a pointer canno
       expect(yield* overOne(Treemap, model)).toEqual(OK("keyboardDragLaw"))
     }))
 
-  // Fails: "Drag.targetOf finds no place for end:to:groups/l3". The lanes' layout gives a line to an empty lane no
-  // route, so draws it not at all.
-  it.effect.fails("keyboardDragLaw holds on a swimlane line whose end to the keys move onto an empty lane (M2)", () =>
+  // The lanes' layout gives a line to an empty lane no route, so draws it not at all: the drag refuses the state, and
+  // the keys skip it (PLACELESS).
+  it.effect("keyboardDragLaw holds on a swimlane line whose end to the keys move onto an empty lane (M2)", () =>
     Effect.gen(function*() {
       const model = {
         nodes: [{ id: "a", group: "l1" }, { id: "b", group: "l2" }],

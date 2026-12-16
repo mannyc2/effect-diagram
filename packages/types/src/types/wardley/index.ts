@@ -14,6 +14,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import { placeless } from "./drag.ts"
 import { describe, drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
@@ -24,6 +25,7 @@ export const Wardley = /*#__PURE__*/ (() =>
   Diagram.make(Model, {
     ...drawable,
     describe,
+    placeless,
     guide: {
       use: "Strategy: what a user need depends on, placed by how visible each part is and how far it has evolved.",
       avoid: "Steps in order (use flowchart); a plain two-axis rating (use quadrantChart); sizes (use treemap).",

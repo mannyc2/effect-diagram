@@ -5,13 +5,20 @@
  *
  * Each list is checked on `Diagram.moves` and shown failing on two broken ones: one that grabs a line at its middle
  * (no ends, so it offers nothing), and one that keeps `stay`, which edits nothing.
+ *
+ * A type leaves out a move its drawing gives the part no place in (`Diagram.Options.placeless`, PLACELESS): a Wardley
+ * link's end onto its other end or a part's onto its own pipeline, a swimlane line's end onto a lane with no node.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Part from "effect-diagram/Part"
+import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
+import { Swimlane } from "effect-diagram/types/swimlane"
+import { Wardley } from "effect-diagram/types/wardley"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as String from "effect/String"
 import { a, b, c, line, type Model, model, scene } from "./flow.ts"
 
@@ -89,4 +96,55 @@ describe("Diagram.moves", () => {
     expect(Diagram.moves(Flowchart, model, scene, a, { drag: page })).toEqual([rename])
     expect(Flowchart.pipe(Diagram.moves(model, scene, b))).toEqual(real(b))
   })
+})
+
+/** The keys `Diagram.moves` offers a part, on the model as drawn. */
+const keysOffered = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, part: Part.Ref) =>
+  Effect.map(
+    Diagram.draw(diagram, model),
+    ({ scene }) => Array.map(Diagram.moves(diagram, model, scene, part), (choice) => choice.key)
+  ).pipe(Effect.provide(Testing.fixedText()))
+
+describe("Diagram.moves leaves out the moves a type's drawing gives no place in (PLACELESS, M5)", () => {
+  /**
+   * By hand. Components `a`, `b`, and `p`, a part of `b`'s pipeline; one link, `p` to `a`. Its `from` end may go to
+   * `a` or `b` (not `p`, where it is): `a` makes a loop, which the map draws not at all, so only `b`. Its `to` end may
+   * go to `b` or `p` (not `a`): `p` makes a loop, and `b` is `p`'s own pipeline, drawn as the pipeline's box, not a
+   * line: neither. Offered: `end:from:nodes/b` alone, where the catalog alone offers all four.
+   */
+  it.effect("Wardley: no link's end onto its other end, nor a part's onto its own pipeline", () =>
+    Effect.map(
+      keysOffered(Wardley, {
+        nodes: [
+          { id: "a", visibility: 80, evolution: 20 },
+          { id: "b", visibility: 40, evolution: 60 },
+          { id: "p", visibility: 30, evolution: 75, pipeline: "b" }
+        ],
+        links: [{ from: "p", to: "a" }]
+      }, { collection: "links", id: "p->a" }),
+      (keys) => expect(keys).toEqual(["end:from:nodes/b"])
+    ))
+
+  /**
+   * By hand. Nodes `a` in lane `l1` and `b` in `l2`, lane `l3` empty; one line, `a` to `b`. Its `from` end may go to
+   * `b`, `l1`, `l2` or `l3`, its `to` end to `a`, `l1`, `l2` or `l3` (each but where it is). A line to a lane goes to
+   * its first node, and `l3` has none, so the lanes route no line to it: both ends' `l3` are left out.
+   */
+  it.effect("Swimlane: no line's end onto a lane with no node", () =>
+    Effect.map(
+      keysOffered(Swimlane, {
+        nodes: [{ id: "a", group: "l1" }, { id: "b", group: "l2" }],
+        edges: [{ from: "a", to: "b" }],
+        groups: [{ id: "l1" }, { id: "l2" }, { id: "l3" }]
+      }, { collection: "edges", id: "a->b" }),
+      (keys) =>
+        expect(keys).toEqual([
+          "end:from:nodes/b",
+          "end:from:groups/l1",
+          "end:from:groups/l2",
+          "end:to:nodes/a",
+          "end:to:groups/l1",
+          "end:to:groups/l2"
+        ])
+    ))
 })

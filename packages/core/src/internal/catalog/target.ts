@@ -126,7 +126,8 @@ const specAtWith = <M, E>(
         scene,
         part,
         press.grab,
-        layer
+        layer,
+        self.placeless
       )
       const own = Option.match(self.drag, {
         onNone: () => generated.all,
@@ -183,7 +184,9 @@ const generateWith = <M, E>(
     model,
     scene,
     part,
-    press?.grab ?? Catalog.CENTER
+    press?.grab ?? Catalog.CENTER,
+    undefined,
+    self.placeless
   )
 
 /**

@@ -209,6 +209,8 @@ export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene
     g.target = grabIn(scene, leaf.part, m.grab)
     if (g.eff === undefined && g.target !== undefined) [g.eff, leaf.penalty] = [g.target, m.feel.admit]
   }
+  // A render that draws no held part leaves the move nowhere to show: refused, as one that fails (PLACELESS).
+  if ((g._tag === "Zone" ? g.reach : g.target) === undefined) return refuse(m, leaf)
   adopt(m, leaf)
   const shown = activeLeaf(m.shown.active)
   let [held, farD] = [0, -1]

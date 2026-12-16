@@ -46,6 +46,14 @@ export interface Generated<M> {
   readonly join: Join<M> | undefined
 }
 
+/**
+ * Whether a type's drawing gives a part no place once a choice lands on the model, as a Wardley map draws no link
+ * whose ends are one component: such a move is never generated, so neither a pointer, the keys nor an agent makes it.
+ */
+export interface Placeless<M> {
+  (model: M, part: Part.Ref, choice: Choice): boolean
+}
+
 /** A type's or a page's drags over the generated ones, told the press. */
 export interface Override<M> {
   (generated: Generated<M>, model: M, part: Part.Ref, press: Drag.Press): Drag.Spec<M, Choice>

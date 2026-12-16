@@ -128,6 +128,35 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       expect(yield* staged).toEqual([])
     }))
 
+  it.effect("an encoder that falls back runs the frames again from the first, all of them, counted once", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at, put } = yield* folder("cli-render-again-")
+      const flow = yield* put("flow.mmd", FLOW)
+      const runs: Array<ReadonlyArray<number>> = []
+      // As an `ExecutionPlan` does: its first step takes a frame and fails, the next runs the frames whole.
+      const again = Video.Encoder.of({
+        encode: (frames, options) =>
+          Effect.gen(function*() {
+            const indices = Stream.map(frames, (f) => f.index)
+            runs.push(yield* Stream.runCollect(Stream.take(indices, 1)))
+            const all = yield* Stream.runCollect(indices)
+            runs.push(all)
+            yield* fs.writeFileString(options.out, "a video")
+            return { out: options.out, frames: all.length, bytes: 7, durationMs: 0 }
+          }).pipe(Effect.orDie)
+      })
+      const { exit, printed } = yield* run("render", flow, "--to", "webm", ...SMALL).pipe(
+        Effect.provideService(Video.Encoder, again)
+      )
+      expect(exit._tag).toBe("Success")
+      const answered = yield* answer(printed)
+      expect(answered).toMatchObject({ problems: [], to: "webm", wrote: at("flow.webm") })
+      // The second run is every frame from the first, and the answer counts them once.
+      expect(answered.frames).toBeGreaterThan(1)
+      expect(runs).toEqual([[0], Array.makeBy(answered.frames, (i) => i)])
+    }))
+
   it.effect("a video is piped through ffmpeg: its arguments, and W × H × 4 bytes a frame", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem

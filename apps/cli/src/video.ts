@@ -8,6 +8,7 @@
 import type * as Frames from "@effect-diagram/render/Frames"
 import * as Video from "@effect-diagram/render/Video"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ExecutionPlan from "effect/ExecutionPlan"
 import * as Fiber from "effect/Fiber"
@@ -154,7 +155,9 @@ export const layerFfmpegFirst = (
 ): Layer.Layer<Video.Encoder, never, Platform> =>
   Layer.effect(
     Video.Encoder,
-    Effect.map(Effect.context<Platform>(), (platform) => {
+    Effect.map(Effect.context<Platform>(), (built) => {
+      // Only the platform is taken from where the layer is built: the caller's Scope, span and References stand.
+      const platform = Context.pick(ChildProcessSpawner.ChildProcessSpawner, FileSystem.FileSystem)(built)
       const [first, ...rest] = executables
       const plan = ExecutionPlan.make(
         { provide: layerFfmpegAt(first) },

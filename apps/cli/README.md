@@ -41,14 +41,16 @@ export default { types: Diagram.register([orgChart]) } satisfies Cli.Config // a
 ```
 
 `--watch` keeps the command running: it runs once, then again whenever the config file changes (`--config`'s, else
-`./effect-diagram.config.ts`, even one written after it starts). Each run after a change imports the file anew and
+`./effect-diagram.config.ts`, even one written after it starts), or a diagram file it reads, or a module beside either
+(what the config imports from its folder). Each run after a change imports the config and those modules anew and
 builds the command's services and the config's layers afresh, the rasterizer among them, once the build before is
 released: its finalizers run, so what a slot held open, a worker pool or a browser, is closed, not left behind. A
 change stops a run still going; a run or a config that fails says why on stderr, and the next change runs it again.
-Ctrl-C stops the watch. The diagram files are not watched, and a module the config imports is read once.
+Ctrl-C stops the watch. `mcp` is never run again mid-session: under `--watch` it runs once. A JSON file a flag names
+is not watched, and a module the config imports from another folder is read again only with the config.
 
 ```sh
-bunx effect-diagram draw flow.mmd --png flow.png --watch   # flow.png drawn again each time the config is saved
+bunx effect-diagram draw flow.mmd --png flow.png --watch   # flow.png drawn again each time flow.mmd or the config is saved
 ```
 
 A config's `assets` slot that leaves its `HttpClient` to the command fetches pictures by address over the command's

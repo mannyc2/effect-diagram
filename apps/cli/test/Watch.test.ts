@@ -1,8 +1,9 @@
 /**
  * `--watch` (spec 07 §2.4). `Watch.loop` runs a command on a build of its layers kept in a `LayerRef`, read afresh
  * by each run, and releases the build before as it makes the next. The bin, watching in a folder of the test's own,
- * draws again when its config file changes, on the rasterizer the new file builds, once the old one is released: the
- * config's rasterizer says on stderr when it is built and released, and draws every PNG as its version's bytes.
+ * draws again when a module its config imports changes, on the rasterizer the config builds anew, once the old one is
+ * released, and again when the diagram file changes: the config's rasterizer says on stderr when it is built and
+ * released, and draws every PNG as its version's bytes, which the config imports.
  */
 import * as BunChildProcessSpawner from "@effect/platform-bun/BunChildProcessSpawner"
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
@@ -101,26 +102,30 @@ const until = <A, E, R>(read: Effect.Effect<A, E, R>, done: (a: A) => boolean) =
     Effect.timeout(Duration.seconds(30))
   )
 
-/** A config whose rasterizer says on stderr when it is built and released, and draws every PNG as `version`'s bytes. */
-const configOf = (version: string) =>
-  `import * as Effect from "effect/Effect"
+/**
+ * A config whose rasterizer says on stderr when it is built and released, and draws every PNG as the bytes of the
+ * version `./version.ts` gives.
+ */
+const CONFIG = `import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Png from "effect-diagram/Png"
+import { version } from "./version.ts"
 
 const say = (line: string) => Effect.sync(() => process.stderr.write(line + "\\n"))
-const drawn = Png.Rasterizer.of({ rasterize: () => Effect.succeed(new TextEncoder().encode("${version}")) })
+const drawn = Png.Rasterizer.of({ rasterize: () => Effect.succeed(new TextEncoder().encode(version)) })
 
 export default {
   rasterizer: Layer.effect(
     Png.Rasterizer,
-    Effect.acquireRelease(Effect.as(say("built ${version}"), drawn), () => say("released ${version}"))
+    Effect.acquireRelease(Effect.as(say("built " + version), drawn), () => say("released " + version))
   )
 }
 `
+const versionOf = (version: string) => `export const version = "${version}"\n`
 
 describe("--watch", () => {
   it.live(
-    "draws again when the config changes, on what the new config builds, once the old build is released",
+    "draws again when a module the config imports changes, then the diagram, each build released before the next",
     () =>
       Effect.gen(function*() {
         const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
@@ -129,7 +134,8 @@ describe("--watch", () => {
         // The config imports effect and effect-diagram as a project's own would: from its folder's node_modules.
         yield* fs.symlink(path.join(import.meta.dirname, "../../../node_modules"), at("node_modules"))
         yield* fs.writeFileString(at("flow.mmd"), "flowchart LR\n  a --> b\n")
-        yield* fs.writeFileString(at("effect-diagram.config.ts"), configOf("v1"))
+        yield* fs.writeFileString(at("version.ts"), versionOf("v1"))
+        yield* fs.writeFileString(at("effect-diagram.config.ts"), CONFIG)
         const bin = yield* binIn(dir, "draw", "flow.mmd", "--png", "out.png", "--watch")
         // What it has drawn, how many answers it has printed, and what it has said on stderr.
         const seen = Effect.all([
@@ -141,13 +147,21 @@ describe("--watch", () => {
         expect(
           yield* until(seen, ([png, answers, said]) => png === "v1" && answers >= 1 && String.includes("v1\n")(said))
         ).toEqual(["v1", 1, "built v1\n"])
-        yield* fs.writeFileString(at("effect-diagram.config.ts"), configOf("v2"))
+        // The module the config imports changes, the config file not: it is read again, and the config built anew.
+        yield* fs.writeFileString(at("version.ts"), versionOf("v2"))
         expect(
           yield* until(seen, ([png, answers, said]) => png === "v2" && answers >= 2 && String.includes("v2\n")(said))
         ).toEqual(["v2", 2, "built v1\nreleased v1\nbuilt v2\n"])
+        // The diagram changes: drawn a third time, on a build of the same version.
+        yield* fs.writeFileString(at("flow.mmd"), "flowchart LR\n  a --> c\n")
+        expect(yield* until(seen, ([, answers]) => answers >= 3)).toEqual([
+          "v2",
+          3,
+          "built v1\nreleased v1\nbuilt v2\nreleased v2\nbuilt v2\n"
+        ])
         // Stopped, it releases the build it kept.
         yield* bin.stop
-        expect(yield* bin.stderr.whole).toBe("built v1\nreleased v1\nbuilt v2\nreleased v2\n")
+        expect(yield* bin.stderr.whole).toBe("built v1\nreleased v1\nbuilt v2\nreleased v2\nbuilt v2\nreleased v2\n")
       }).pipe(Effect.scoped, Effect.provide(platform)),
     90_000
   )
@@ -157,6 +171,19 @@ describe("host", () => {
   it("takes --watch out of the arguments, before any --, and finds the config file to watch", () => {
     expect(Host.watch(["draw", "a.mmd", "--watch"])).toEqual({ args: ["draw", "a.mmd"], watch: true })
     expect(Host.watch(["check", "--", "--watch"])).toEqual({ args: ["check", "--", "--watch"], watch: false })
+    // mcp is never run again mid-session: its flag is taken, and it runs once.
+    expect(Host.watch(["mcp", "--watch"])).toEqual({ args: ["mcp"], watch: false })
+    expect(Host.watch(["--config", "brand.ts", "mcp", "--watch"])).toEqual({
+      args: ["--config", "brand.ts", "mcp"],
+      watch: false
+    })
+    // The files it reads: the words after the subcommand, never a flag's value, stdin, or what follows a --.
+    expect(Host.inputs(["draw", "a.mmd", "--png", "out.png", "--config=brand.ts", "b.mmd", "--", "c.mmd"])).toEqual([
+      "a.mmd",
+      "b.mmd"
+    ])
+    expect(Host.inputs(["--config", "brand.ts", "render", "film.ts", "--to", "mp4"])).toEqual(["film.ts"])
+    expect(Host.inputs(["check", "-"])).toEqual([])
     expect(Host.configFile(["draw", "a.mmd", "--config", "brand.ts"])).toEqual(Option.some("brand.ts"))
     expect(Host.configFile(["--config=brand.ts", "draw", "a.mmd"])).toEqual(Option.some("brand.ts"))
     expect(Host.configFile(["draw", "a.mmd"])).toEqual(Option.none())

@@ -12,9 +12,10 @@
  * by default, and never from `process.env`: the library under `packages/` reads no environment at all, and a flag or a
  * file sets every option of the command itself.
  *
- * Under `--watch` (`watching`), the command runs again whenever its config file changes: the command's services and
- * the config's layers over them, the rasterizer among them, are kept in a `LayerRef` (`./watch.ts`) and built afresh
- * after each change, the config imported anew.
+ * Under `--watch` (`watching`), the command runs again whenever its config file, a diagram file it reads, or a module
+ * beside either changes: the command's services and the config's layers over them, the rasterizer among them, are kept
+ * in a `LayerRef` (`./watch.ts`) and built afresh after each change, the config and the modules it imports imported
+ * anew. `mcp` is never run again mid-session: under `--watch` it runs once.
  */
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Cli from "@effect-diagram/cli/Cli"
@@ -30,6 +31,7 @@ import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as DevTools from "effect/devtools/DevTools"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
@@ -37,7 +39,9 @@ import * as Logger from "effect/Logger"
 import type * as LogLevel from "effect/LogLevel"
 import * as Otlp from "effect/observability/Otlp"
 import * as Option from "effect/Option"
+import * as Path from "effect/Path"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
@@ -77,15 +81,25 @@ const layerImport: Layer.Layer<Cli.ConfigImport> = /*#__PURE__*/ Layer.succeed(
   (url: string) => import(url)
 )
 
+/** Whether Bun's module `key` (a path, a query after it) lies in one of `folders` and outside any `node_modules`. */
+const isLocal = (folders: ReadonlyArray<string>) => (key: string): boolean => {
+  const file = Array.headNonEmpty(String.split(key, "?"))
+  return !String.includes("/node_modules/")(file) &&
+    Array.some(folders, (folder) => String.startsWith(`${folder}/`)(file))
+}
+
 /**
  * Modules imported afresh on each build of the layer, as `--watch` needs: Bun keeps a module once imported, by its
- * path, and reads no query on a file URL, so each build asks for the file's path with a query of its own, which Bun
- * takes for another module. A module the config imports in turn is the one imported first.
+ * path, so each build first lets go of every module it keeps from `folders` (the config's and the diagram files',
+ * never a dependency in `node_modules`), and asks for the file's path with a query of its own, which Bun takes for
+ * another module: the config and the modules it imports from there are read again.
  */
-const layerImportFresh = (): Layer.Layer<Cli.ConfigImport> => {
+const layerImportFresh = (folders: ReadonlyArray<string>): Layer.Layer<Cli.ConfigImport> => {
   let builds = 0
   return Layer.sync(Cli.ConfigImport, () => {
     builds += 1
+    const kept: Record.ReadonlyRecord<string, unknown> = require.cache
+    for (const key of Array.filter(Record.keys(kept), isLocal(folders))) Reflect.deleteProperty(kept, key)
     const query = `?build=${builds}`
     return (url: string) => import(`${Bun.fileURLToPath(url)}${query}`)
   })
@@ -162,13 +176,33 @@ export const otlp = (argv: ReadonlyArray<string>): {
   return { args, otlp: value }
 }
 
-/** `--watch` taken out of the arguments, before any `--`: the arguments left, and whether it was there. */
+/**
+ * The words of the arguments before any `--`, the subcommand first: each that is no flag nor the value after one (every
+ * flag of the command takes a value, as `--png out.png`, unless it is written `--png=out.png`). `-` is a word.
+ */
+const words = (argv: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const head = Option.getOrElse(Array.findFirstIndex(argv, (arg) => arg === "--"), () => argv.length)
+  const isFlag = (arg: string) => arg !== "-" && String.startsWith("-")(arg)
+  return Array.filter(Array.take(argv, head), (arg, i) => {
+    const before = i === 0 ? undefined : argv[i - 1]
+    return !isFlag(arg) && !(before !== undefined && isFlag(before) && !String.includes("=")(before))
+  })
+}
+
+/** The files a command reads, as its arguments name them: the words after the subcommand, but `-` (stdin). */
+export const inputs = (argv: ReadonlyArray<string>): ReadonlyArray<string> =>
+  Array.filter(Array.drop(words(argv), 1), (word) => word !== "-")
+
+/**
+ * `--watch` taken out of the arguments, before any `--`: the arguments left, and whether to watch. `mcp` is never
+ * watched: run again on a change, it would end the session its client holds.
+ */
 export const watch = (argv: ReadonlyArray<string>): {
   readonly args: ReadonlyArray<string>
   readonly watch: boolean
 } => {
   const { args, value } = takeFlag("watch")(argv)
-  return { args, watch: Option.isSome(value) }
+  return { args, watch: Option.isSome(value) && Array.head(words(args)).pipe(Option.getOrUndefined) !== "mcp" }
 }
 
 /** The file `--config` names, as `--config <file>` or `--config=<file>` before any `--`; none when it names none. */
@@ -297,18 +331,29 @@ export const layerWatching = (
   Layer.unwrap(Effect.map(readKnobs, (read) => withExtras(platform, read, flag, otlpFlag)))
 
 /**
- * `run` under `--watch`: run once, then again whenever the config file changes (`given`, else
- * `./effect-diagram.config.ts`). The command's services, by the knobs, and the config file's layers over them are kept
- * in a `LayerRef` (`Watch.loop`): built once for the runs between two changes, built afresh after each, the config
- * imported anew, and the build before released. A failure is said as `logUnreported` says it, and the watch goes on.
+ * `run` under `--watch`: run once, then again whenever the config file (`given`, else `./effect-diagram.config.ts`),
+ * one of the diagram files it reads (`files`), or a module beside one of them changes. The command's services, by the
+ * knobs, and the config file's layers over them are kept in a `LayerRef` (`Watch.loop`): built once for the runs
+ * between two changes, built afresh after each, the config and the modules beside it imported anew, and the build
+ * before released. A failure is said as `logUnreported` says it, and the watch goes on.
  */
-export const watching = <E, R>(run: Effect.Effect<void, E, R>, given: Option.Option<string>) =>
+export const watching = <E, R>(
+  run: Effect.Effect<void, E, R>,
+  given: Option.Option<string>,
+  files: ReadonlyArray<string>
+) =>
   Effect.gen(function*() {
-    const read = yield* knobs
+    const [read, fs, path] = [yield* knobs, yield* FileSystem.FileSystem, yield* Path.Path]
+    const watched = [Option.getOrElse(given, () => "effect-diagram.config.ts"), ...files]
+    // As Bun keeps its modules: by their real paths.
+    const folders = yield* Effect.forEach(
+      Array.dedupe(Array.map(watched, (file) => path.dirname(path.resolve(file)))),
+      (folder) => Effect.orElseSucceed(fs.realPath(folder), () => folder),
+      { concurrency: 1 }
+    )
     const kept = Layer.provideMerge(
       Cli.layerConfig(given),
-      servicesOf(rasterizerOf(read), encoderOf(read), layerImportFresh())
+      servicesOf(rasterizerOf(read), encoderOf(read), layerImportFresh(folders))
     )
-    const file = Option.getOrElse(given, () => "effect-diagram.config.ts")
-    return yield* Watch.loop(run, kept, Watch.runs(file), logUnreported)
+    return yield* Watch.loop(run, kept, Watch.runs(watched), logUnreported)
   })

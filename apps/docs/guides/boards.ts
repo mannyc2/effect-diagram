@@ -188,8 +188,8 @@ export const guide: Guide = {
         note(
           "shared-wait",
           "A commit reaches the log after the edit returns: a fiber of the board's writes it. `events` read " +
-            "straight after an edit may hold fewer than were made, so wait before reading it, and before closing " +
-            "the board's scope. `sharedMain` waits for the other board, which the log moves, and `soloMain`, with " +
+            "straight after an edit may hold fewer than were made, so wait before reading it. Closing the scope " +
+            "needs no wait: it writes what is left before it ends. `sharedMain` waits for the other board, which the log moves, and `soloMain`, with " +
             "one board, asks the log until it holds both events: the two patches `rename` made, " +
             "`/nodes/api/label` and `/nodes/queue/label`, each naming its node by id."
         )

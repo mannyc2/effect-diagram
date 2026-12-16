@@ -39,6 +39,27 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 - The command's environment variables are `ED_OTLP_URL`, `ED_DEVTOOLS_URL`, `ED_WORKERS`, `ED_FFMPEG` and
   `ED_LOG_LEVEL` (they were `EFFECT_DIAGRAM_*`).
 - `Units.millisUnsafe` checks a number as it checks a string, and throws `InvalidDuration` on a bad one.
+- `PreparedVisual.boxOf` answers none for a connector, a callout and what is inside one (it gave an empty box at the
+  wrong place); `Scene.boundsOf` gives what they draw.
+- A one-letter name has no near name: an edge to a missing `c` beside `a` and `b` is removed by its fix, not
+  retargeted to `a`. Among longer names a tie still goes to the first, so read a retarget before applying it.
+- A generated value drag (a pie's slice, a sankey's link) refuses a value over 100 times what its collection came
+  to at the press.
+- `effect-diagram render story.json` films every entry in one frame, the widest entry's width by the tallest's
+  height, each centred; its `png` and `rgba` frames are that size too.
+- `DragTesting.feel`'s `rateInvariance` compares 60 Hz with 120 Hz where a 60 Hz frame ends.
+
+### Fixed, late in 2.0
+
+- A board's edits made just before its scope closed never reached `Board/EventLog`. Closing the sync's scope now
+  writes what is left first; it waits as long as the log's write does.
+- `effect-diagram render story.json --to mp4` failed when the story's entries differed in size.
+
+### Known in 2.0
+
+- A look's `metrics.density` is kept and merged, and nothing reads it yet: every value draws the same.
+- A drop is announced with the label the part had at the press, so a pie slice's new value is not in it.
+- A board that had a write refused by the log does not pull other boards' edits under a later sync.
 
 ### Added
 

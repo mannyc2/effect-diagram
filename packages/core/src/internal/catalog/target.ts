@@ -220,7 +220,8 @@ const movesWith = <M, E>(
   const body = middle === undefined ? [] : Drag.reach(target.specAt(model, scene, key, middle), target)
   return Array.filter(
     Array.dedupeWith([...Drag.actionsOf(target, model, scene, key), ...body], (a, b) => a.key === b.key),
-    (choice) => choice.patch.length > 0 && Option.isSome(target.apply(model, choice))
+    // `stay` stays out even where an `onDrop` adds to its patch (a page saving the pose a drop lands).
+    (choice) => choice.key !== Catalog.STAY.key && choice.patch.length > 0 && Option.isSome(target.apply(model, choice))
   )
 }
 

@@ -346,7 +346,8 @@ const repainted = (root: Laid, next: Node, look: Look.Look): Laid | undefined =>
   const copies = new Map<Laid, Laid>()
   let torn = false
   const copy = (l: Laid, node: Node, parent: Laid | undefined): Laid => {
-    const [own, nodes] = [ownChildren(l), layoutChildren(node)]
+    const own = ownChildren(l)
+    const nodes = layoutChildren(node)
     torn ||= own.length !== nodes.length
     const kids = new Map(Array.zip(own, nodes))
     const out: Laid = {

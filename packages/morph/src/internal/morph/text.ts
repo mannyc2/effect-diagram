@@ -85,7 +85,8 @@ const closedUp = (
   height: number,
   tall: number
 ): Scene.Text["font"] | undefined => {
-  const [size, n] = [t.font.size, lines.length]
+  const size = t.font.size
+  const n = lines.length
   if (n < 2 || !(size > 0) || !(height < tall * size)) return undefined
   const one = boxOf({ ...t, lines: [""], widths: [0], font: { ...t.font, size: 1 } }).height
   const lineHeight = (height / size - one) / (n - 1)

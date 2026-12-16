@@ -103,7 +103,9 @@ export const step: {
   (dtMs: number): (self: Channel) => Channel
   (self: Channel, dtMs: number): Channel
 } = /*#__PURE__*/ dual(2, (self: Channel, dtMs: number): Channel => {
-  const [w, z, t] = [2 * Math.PI * nonNeg(self.config.frequency, 0), nonNeg(self.config.damping, 0), nonNeg(dtMs, 0)]
+  const w = 2 * Math.PI * nonNeg(self.config.frequency, 0)
+  const z = nonNeg(self.config.damping, 0)
+  const t = nonNeg(dtMs, 0)
   const value: Array<number> = []
   const velocity: Array<number> = []
   for (let i = 0; i < self.value.length; i++) {

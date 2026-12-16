@@ -64,8 +64,12 @@ export const leastExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
     const at = by.get(r)
     by.set(r, tb ? (at ?? -rankGap) + n.width + rankGap : Math.max(at ?? 0, n.width))
   })
-  let [sum, most] = [-rankGap, 0]
-  for (const w of by.values()) [sum, most] = [sum + w + rankGap, Math.max(most, w)]
+  let sum = -rankGap
+  let most = 0
+  for (const w of by.values()) {
+    sum = sum + w + rankGap
+    most = Math.max(most, w)
+  }
   return tb ? most : Math.max(0, sum)
 }
 

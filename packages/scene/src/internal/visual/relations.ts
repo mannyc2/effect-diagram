@@ -175,7 +175,8 @@ export const placeOp = (scope: Laid, l: Laid, at: AnchorExpr, idx: Names.Index, 
     const t = byName.get(ref.id) ?? l
     return { box: boxIn(t, scope), shape: Anchors.shapeOf(t) }
   }
-  const [across, down] = [stepper(), stepper()]
+  const across = stepper()
+  const down = stepper()
   return {
     id,
     order,

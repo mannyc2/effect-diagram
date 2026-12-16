@@ -101,7 +101,9 @@ const placeKeys = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
   target: number | undefined
 ) {
   const { rows, mixer, frame, line } = st
-  let [at, from, velocity] = [start, st.at, st.velocity]
+  let at = start
+  let from = st.at
+  let velocity = st.velocity
   for (let j = 0; j < move.keys.length; j++) {
     const key = move.keys[j]
     if (key === undefined) continue
@@ -168,7 +170,8 @@ const placeLayer = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(
   const { rows, mixer, line } = st
   const track = rows.layers.get(focus) ?? []
   const from = yield* Tracks.at(track, start, undefined, line, st.at)
-  let [at, prev] = [start, from]
+  let at = start
+  let prev = from
   const kept = Array.filter(track, (s) => s.start < start)
   const placed: Array<Tracks.Segment<S, R>> = [...kept]
   for (const [j, key] of keys.entries()) {
@@ -273,7 +276,8 @@ const placeBody = /*#__PURE__*/ Effect.fnUntraced(
   function*<S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, free: number) {
     const fitted = fit(spansOf(st, move), pin.index, free, pin.target)
     if (fitted.late > 0.5) {
-      const [late, keys] = [Math.round(fitted.late), Array.getSomes(Array.map(move.keys, (k) => k.name))]
+      const late = Math.round(fitted.late)
+      const keys = Array.getSomes(Array.map(move.keys, (k) => k.name))
       st.rows.problems.push(
         pin.due
           ? Problem.make("script/late", `/${pin.fact}`, `The moment lands ${late} ms after its deadline.`, {
@@ -367,7 +371,8 @@ export const alignLayer = <S, R>(
     const time = Option.getOrUndefined(Option.map(key.name, timeOf))
     if (time !== undefined && time >= (anchors.at(-1)?.[1] ?? -Infinity)) anchors.push([j, time])
   }
-  const [first, last] = [anchors[0], anchors.at(-1)]
+  const first = anchors[0]
+  const last = anchors.at(-1)
   if (first === undefined || last === undefined) return undefined
   // The keys up to the first named one squeezed, if need be, to start no earlier than `earliest`.
   const natural = Array.map(keys, (k) => Duration.toMillis(k.length.natural))
@@ -380,8 +385,10 @@ export const alignLayer = <S, R>(
     if (j >= last[0]) return last[1] + (c - (reached[last[0]] ?? 0))
     // Between two named keys: their time shared as the natural lengths share it.
     const b = Array.findFirstIndex(anchors, ([index]) => index >= j).pipe(Option.getOrElse(() => anchors.length - 1))
-    const [[ia, ta], [ib, tb]] = [anchors[b - 1] ?? first, anchors[b] ?? last]
-    const [ca, cb] = [reached[ia] ?? 0, reached[ib] ?? 0]
+    const [ia, ta] = anchors[b - 1] ?? first
+    const [ib, tb] = anchors[b] ?? last
+    const ca = reached[ia] ?? 0
+    const cb = reached[ib] ?? 0
     return cb > ca ? ta + ((c - ca) * (tb - ta)) / (cb - ca) : tb
   })
   const start = (times[0] ?? first[1]) - (lengths[0] ?? 0)

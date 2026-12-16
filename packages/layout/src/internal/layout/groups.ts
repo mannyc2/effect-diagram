@@ -131,7 +131,8 @@ export const structure = (
     : given
   const nodeIx = P.indexOf(graph)
   const gt = P.groupTree(graph, nodeIx)
-  const [fe, whole] = [flat(engine), metaOf(engine).wholeGraph]
+  const fe = flat(engine)
+  const whole = metaOf(engine).wholeGraph
   const mixed = Array.some(
     [...gt.groupRules.values()],
     (r) => r.gap !== undefined || (r.engine ?? engine.name) !== engine.name
@@ -159,7 +160,8 @@ export const structure = (
     if (!recursive) return ""
     const b = gt.chainOf(e.to)
     const lca = Option.getOrElse(Array.findFirst(gt.chainOf(e.from), (c) => b.includes(c)), () => "")
-    const [ra, rb] = [repAt(e.from, lca), repAt(e.to, lca)]
+    const ra = repAt(e.from, lca)
+    const rb = repAt(e.to, lca)
     if (ra !== undefined && rb !== undefined && (ra !== rb || e.from === e.to)) return lca
     const msg = `the line ${e.id} joins a part to the group around it and is not drawn`
     problems.push(Problem.make("omitted", "", msg, { related: [e.id] }))
@@ -205,7 +207,8 @@ const engineOf = (k: K, g: string): Engine => {
     ? k.engine
     : Option.getOrUndefined(Array.findFirst(k.pool, (e) => e.name === name))
   if (found !== undefined) return found
-  const [parent, at] = [engineOf(k, k.parentOf.get(g) ?? ""), k.pointer(rule)]
+  const parent = engineOf(k, k.parentOf.get(g) ?? "")
+  const at = k.pointer(rule)
   const msg = `no engine named ${name} is available for group ${g}`
   k.problems.push(unknownEngine(at, msg, Array.map(k.pool, (e) => e.name), parent.name, `${at}/engine`))
   return parent
@@ -222,7 +225,8 @@ const levelEdgesOf = (k: K, id: string, edges: ReadonlyArray<number>) => {
       : k.groupIx.has(x)
       ? Option.getOrUndefined(Array.findFirst(graph.nodes, (n) => k.chainOf(n.id).includes(x)))?.id
       : x
-  const [list, of]: [Array<Graph["edges"][number]>, Array<number>] = [[], []]
+  const list: Array<Graph["edges"][number]> = []
+  const of: Array<number> = []
   for (const i of edges) {
     const e = graph.edges[i]
     const [from, to] = e === undefined ? [undefined, undefined] : [end(e.from), end(e.to)]
@@ -240,7 +244,8 @@ const levelRules = (
   memberSet: ReadonlySet<string>,
   edgeIds: ReadonlySet<string>
 ): Array<Rule> => {
-  const [fe, whole] = [flat(eng), metaOf(eng).wholeGraph]
+  const fe = flat(eng)
+  const whole = metaOf(eng).wholeGraph
   const kept: Array<Rule> = []
   for (const r of k.graph.rules) {
     const nr = r._tag === "Group" && !k.recursive && whole ? r : narrow(r, (x) => memberSet.has(x), edgeIds)
@@ -292,10 +297,12 @@ export const measure = (k: K, l: Level): void => {
   const ext: Extent = [Infinity, Infinity, -Infinity, -Infinity]
   growGraph(ext, l.graph.nodes, l.placed.x, l.placed.y, l.placed.routes)
   if (ext[0] === Infinity) ext.fill(0)
-  ;[l.minX, l.minY] = [ext[0], ext[1]]
+  l.minX = ext[0]
+  l.minY = ext[1]
   const b = l.id === "" ? undefined : k.graph.groups[k.groupIx.get(l.id) ?? -1]
   if (b === undefined) {
-    ;[l.w, l.h] = [ext[2] - ext[0], ext[3] - ext[1]]
+    l.w = ext[2] - ext[0]
+    l.h = ext[3] - ext[1]
     return
   }
   const emp = l.graph.nodes.length === 0

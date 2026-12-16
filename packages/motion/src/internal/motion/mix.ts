@@ -374,7 +374,9 @@ export function spring<S>(mixer: Mixer<S>, options?: SpringOptions): Join<S> {
       if (p.share <= 0) return Effect.succeed(from)
       if (p.share >= 1) return Effect.succeed(to)
       const ms = Duration.toMillis(p.length)
-      const [a, b, v] = [mixer.read(from), mixer.read(to), mixer.read(p.velocity)]
+      const a = mixer.read(from)
+      const b = mixer.read(to)
+      const v = mixer.read(p.velocity)
       const target = Array.map(a, (x0, i) => b[i] ?? x0)
       const start = Springs.channel({
         key: "mix",
@@ -385,9 +387,12 @@ export function spring<S>(mixer: Mixer<S>, options?: SpringOptions): Join<S> {
         target
       })
       // What is left at the end is taken out along a smoothstep, flat at both ends: the start keeps its velocity.
-      const [end, now, h] = [Springs.step(start, ms), Springs.step(start, p.share * ms), smoothstep(p.share)]
+      const end = Springs.step(start, ms)
+      const now = Springs.step(start, p.share * ms)
+      const h = smoothstep(p.share)
       const numbers = Array.map(a, (x0, i) => {
-        const [goal, rest] = [target[i] ?? x0, (end.value[i] ?? 0) - (target[i] ?? x0)]
+        const goal = target[i] ?? x0
+        const rest = (end.value[i] ?? 0) - (target[i] ?? x0)
         const x = (now.value[i] ?? 0) - h * rest
         return globalThis.Number.isFinite(x) ? x : lerp(x0, goal, p.share)
       })
@@ -395,7 +400,8 @@ export function spring<S>(mixer: Mixer<S>, options?: SpringOptions): Join<S> {
       return Effect.succeed(mixer.is(sprung) ? sprung : mixer.mix(from, to, p.share))
     },
     length: within === undefined ? undefined : (from, to) => {
-      const [a, b] = [mixer.read(from), mixer.read(to)]
+      const a = mixer.read(from)
+      const b = mixer.read(to)
       const d = Math.hypot(...Array.map(a, (x, i) => x - (b[i] ?? x)))
       return exactly(1000 * settles(d, within, w, z))
     }
@@ -467,7 +473,8 @@ export function arc(given: number | ArcOptions): Join<Point> {
   return {
     ...flight,
     length: (from, to) => {
-      const [natural, least] = [airtime(from, to, gravity, given.clear), airtime(from, to, gravity, 0)]
+      const natural = airtime(from, to, gravity, given.clear)
+      const least = airtime(from, to, gravity, 0)
       if (!(globalThis.Number.isFinite(natural) && globalThis.Number.isFinite(least))) return exactly(0)
       return { ...exactly(1000 * natural), min: Duration.millis(1000 * Math.min(least, natural)) }
     },
@@ -503,7 +510,9 @@ const millisOf = (input: Duration.Input | undefined, otherwise: number): number 
  * `least` and `most`, as the camera and the page's scroll pace their own moves. It moves as `join` does.
  */
 export const paced = <S, R>(join: Join<S, R>, options: PaceOptions<S>): Timed<S, R> => {
-  const [base, least, most] = [millisOf(options.base, 0), millisOf(options.least, 0), millisOf(options.most, Infinity)]
+  const base = millisOf(options.base, 0)
+  const least = millisOf(options.least, 0)
+  const most = millisOf(options.most, Infinity)
   return {
     ...join,
     length: (from, to) => {

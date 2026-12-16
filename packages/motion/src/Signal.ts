@@ -115,7 +115,8 @@ export const colorRamp = (
     if (first === undefined) return "transparent"
     if (x <= first.at) return first.color
     for (let i = 1; i < sorted.length; i++) {
-      const [a, b] = [sorted[i - 1] ?? first, sorted[i] ?? first]
+      const a = sorted[i - 1] ?? first
+      const b = sorted[i] ?? first
       if (x <= b.at) return mixed(a.color, b.color, b.at > a.at ? (x - a.at) / (b.at - a.at) : 1, "oklab")
     }
     return (sorted[sorted.length - 1] ?? first).color
@@ -133,8 +134,10 @@ export const pose = (
 ): Signal<Scene.Pose> => {
   const d = S.msOf(options.duration)
   const c = ease(options.curve, d)
-  const [fs, ts] = [scaleOf(from.scale), scaleOf(to.scale)]
-  const [fk, tk] = [from.skew ?? [0, 0], to.skew ?? [0, 0]]
+  const fs = scaleOf(from.scale)
+  const ts = scaleOf(to.scale)
+  const fk = from.skew ?? [0, 0]
+  const tk = to.skew ?? [0, 0]
   return S.make(d, (ms) => {
     const t = c(shareOf(ms, d))
     const origin = to.origin ?? from.origin
@@ -168,7 +171,8 @@ export const keyframes = <A>(
     if (first === undefined) throw new S.SignalError({ reason: "InvalidDuration", detail: "keyframes need a frame" })
     if (x <= first.at) return first.value
     for (let i = 1; i < sorted.length; i++) {
-      const [a, b] = [sorted[i - 1] ?? first, sorted[i] ?? first]
+      const a = sorted[i - 1] ?? first
+      const b = sorted[i] ?? first
       if (x <= b.at) return options.interpolate(a.value, b.value, b.ease(b.at > a.at ? (x - a.at) / (b.at - a.at) : 1))
     }
     return (sorted[sorted.length - 1] ?? first).value
@@ -185,7 +189,8 @@ export const wave = (
   }
 ): Signal<number> => {
   const period = S.msOf(options.period)
-  const [a, p] = [options.amplitude ?? 1, options.phase ?? 0]
+  const a = options.amplitude ?? 1
+  const p = options.phase ?? 0
   const d = options.duration === undefined ? period : S.msOf(options.duration)
   return S.make(d, (ms) => (period > 0 ? a * Math.sin(2 * Math.PI * (ms / period + p)) : a * Math.sin(2 * Math.PI * p)))
 }
@@ -205,7 +210,8 @@ export const along = (
 ): Signal<{ readonly point: Scene.Point; readonly tangent: Scene.Point; readonly angle: number }> => {
   const d = S.msOf(options.duration)
   const c = ease(options.curve, d)
-  const [from, to] = [options.from ?? 0, options.to ?? 1]
+  const from = options.from ?? 0
+  const to = options.to ?? 1
   return S.make(d, (ms) => Scene.pointAt(outline, { share: lerp(from, to, c(shareOf(ms, d))) }))
 }
 
@@ -245,7 +251,8 @@ export const zipWith: {
 } = /*#__PURE__*/ dual(
   3,
   <A, B, C>(self: Signal<A>, that: Signal<B>, f: (a: A, b: B) => C): Signal<C> => {
-    const [x, y] = [S.extendedOf(self), S.extendedOf(that)]
+    const x = S.extendedOf(self)
+    const y = S.extendedOf(that)
     return S.make(
       Math.max(self.durationMs, that.durationMs),
       (ms) => f(self.sample(ms), that.sample(ms)),
@@ -293,7 +300,8 @@ export const stretch: {
 
 /** The same signal backward: its value at `t` is the original's at `durationMs − t`. */
 export const reverse = <A>(self: Signal<A>): Signal<A> => {
-  const [d, ext] = [self.durationMs, S.extendedOf(self)]
+  const d = self.durationMs
+  const ext = S.extendedOf(self)
   return S.make(d, (ms) => self.sample(d - ms), "through", "through", (ms) => ext(d - ms))
 }
 
@@ -324,7 +332,9 @@ export const slice: {
   (from: Duration.Input, to: Duration.Input): <A>(self: Signal<A>) => Signal<A>
   <A>(self: Signal<A>, from: Duration.Input, to: Duration.Input): Signal<A>
 } = /*#__PURE__*/ dual(3, <A>(self: Signal<A>, from: Duration.Input, to: Duration.Input): Signal<A> => {
-  const [f, t, ext] = [S.msOf(from, "offset"), S.msOf(to, "offset"), S.extendedOf(self)]
+  const f = S.msOf(from, "offset")
+  const t = S.msOf(to, "offset")
+  const ext = S.extendedOf(self)
   return S.make(Math.max(0, t - f), (ms) => self.sample(f + ms), "clamp", "clamp", (ms) => ext(f + ms))
 })
 

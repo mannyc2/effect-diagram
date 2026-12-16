@@ -172,7 +172,8 @@ type Platform = ChildProcessSpawner.ChildProcessSpawner | FileSystem.FileSystem
  */
 export const makeFfmpeg = (executable = "ffmpeg"): Effect.Effect<Encoder["Service"], never, Platform> =>
   Effect.gen(function*() {
-    const [spawner, fs] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* FileSystem.FileSystem]
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const fs = yield* FileSystem.FileSystem
     const encode = <E, R>(frames: Stream.Stream<Frames.Frame, E, R>, options: EncodeOptions) =>
       Effect.gen(function*() {
         const args = [
@@ -194,7 +195,8 @@ export const makeFfmpeg = (executable = "ffmpeg"): Effect.Effect<Encoder["Servic
         )
         const said = yield* Effect.forkScoped(Stream.mkString(Stream.decodeText(ffmpeg.stderr)))
         // Each frame is given back when the pipe asks for the next: ffmpeg's stdin has written the last through.
-        let [count, before]: [number, Frames.Frame | undefined] = [0, undefined]
+        let count: number = 0
+        let before: Frames.Frame | undefined = undefined
         const size = options.width * options.height * 4
         const bytes = frames.pipe(
           Stream.rechunk(1),

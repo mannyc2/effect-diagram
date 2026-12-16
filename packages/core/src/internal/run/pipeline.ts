@@ -123,7 +123,8 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
 
 /** A placement of nothing: what an engine that waits gives a graph it has not placed yet, in a pass thrown away. */
 const blank = (graph: Layout.Graph): Layout.Placed => {
-  const [n, zeros] = [graph.nodes.length, (k: number) => new Float64Array(k)]
+  const n = graph.nodes.length
+  const zeros = (k: number) => new Float64Array(k)
   const routes = Array.map(graph.edges, () => zeros(0))
   return { width: 0, height: 0, x: zeros(n), y: zeros(n), routes, groups: zeros(4 * graph.groups.length), unmet: [] }
 }

@@ -57,7 +57,8 @@ export type Segment<S, R> = Hold<S> | Joined<S, R>
 
 /** The index of the segment `t` falls in: the last that starts at or before it (the first before any); -1 if none. */
 export const findIndex = <S, R>(segments: ReadonlyArray<Segment<S, R>>, t: number): number => {
-  let [lo, hi] = [0, segments.length - 1]
+  let lo = 0
+  let hi = segments.length - 1
   if (hi < 0) return -1
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1
@@ -271,7 +272,8 @@ const drawnScene = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, 
     capacity,
     requireServicesAt: "lookup",
     lookup: (i: number): Effect.Effect<Scene.Scene, never, R> => {
-      const [segment, before] = [body[i], body[i - 1]]
+      const segment = body[i]
+      const before = body[i - 1]
       if (segment === undefined) return Effect.die(new Error(`no segment ${i}`))
       if (before !== undefined && st.same(endOf(before), endOf(segment))) return Cache.get(keys, i - 1)
       const previous = i > 0 ? Effect.asSome(Cache.get(keys, i - 1)) : Effect.succeedNone
@@ -342,7 +344,8 @@ export const make = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   const dt = Math.min(4, frame / 4)
   const momentOf = (raw: Raw) =>
     Effect.gen(function*() {
-      const [p, q] = [yield* pointAt(raw.time, raw.point), yield* pointAt(raw.time - dt, raw.point)]
+      const p = yield* pointAt(raw.time, raw.point)
+      const q = yield* pointAt(raw.time - dt, raw.point)
       const speed = Option.getOrElse(
         Option.zipWith(p, q, (a, b) => Math.hypot(a.x - b.x, a.y - b.y) / (dt / 1000)),
         () => 0

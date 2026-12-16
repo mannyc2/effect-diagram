@@ -58,7 +58,8 @@ export const writeSectioned = <I extends { readonly section?: string | undefined
   writeItem: (item: I) => string,
   report: Grammar.Report
 ): void => {
-  const [said, clean] = [new Set<string>(), cleaner(report)]
+  const said = new Set<string>()
+  const clean = cleaner(report)
   const head = (id: string) => {
     const name = Option.match(Array.findFirst(sections, (s) => s.id === id), {
       onNone: () => id,

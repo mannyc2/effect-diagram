@@ -148,7 +148,8 @@ const auditDefs = (look: Look.Look, out: Array<Problem.Problem>): void => {
 /** The names a look's rules use: its colours (a token, CSS or a def), its effects, its shapes and its line ends. */
 const auditRules = (look: Look.Look, out: Array<Problem.Problem>): void => {
   const colorKeys = Array.filter(Struct.keys(look.light), (k) => Predicate.isString(look.light[k]))
-  const [fills, effects] = [look.defs?.fills ?? {}, look.defs?.effects ?? {}]
+  const fills = look.defs?.fills ?? {}
+  const effects = look.defs?.effects ?? {}
   Array.forEach(look.rules, (rule, i) => {
     for (const e of rule.set.effect === undefined ? [] : Array.ensure(rule.set.effect)) {
       if (!Record.has(effects, e)) {
@@ -157,7 +158,8 @@ const auditRules = (look: Look.Look, out: Array<Problem.Problem>): void => {
       }
     }
     for (const f of ["shape", "head", "tail", "fill", "stroke", "color"] as const) {
-      const [v, at] = [rule.set[f], `/rules/${i}/set/${f}`]
+      const v = rule.set[f]
+      const at = `/rules/${i}/set/${f}`
       if (v === undefined) continue
       if (f === "fill" || f === "stroke" || f === "color") {
         if (reads(look, v) || (f === "fill" && Record.has(fills, v))) continue

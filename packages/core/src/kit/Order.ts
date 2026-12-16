@@ -88,18 +88,27 @@ export const boxOf = (solved: Track.Solved, ox: number, oy: number) => (id: stri
  */
 export const arrow = (m: Look.Metrics, pts: ReadonlyArray<number>, r: number): readonly [number[], number[]] => {
   const at = (i: number) => pts[i] ?? 0
-  const [n, s] = [pts.length, m.stroke.edge]
-  const [x, y, d] = [at(n - 2), at(n - 1), Math.hypot(at(n - 2) - at(n - 4), at(n - 1) - at(n - 3)) || 1]
-  const [dx, dy, L, H] = [
-    (x - at(n - 4)) / d,
-    (y - at(n - 3)) / d,
-    m.arrowhead.lengthPerStroke * s,
-    m.arrowhead.halfWidthPerStroke * s
-  ]
-  const [bx, by, out] = [x - dx * L, y - dy * L, pts.slice(0, 2)]
+  const n = pts.length
+  const s = m.stroke.edge
+  const x = at(n - 2)
+  const y = at(n - 1)
+  const d = Math.hypot(at(n - 2) - at(n - 4), at(n - 1) - at(n - 3)) || 1
+  const dx = (x - at(n - 4)) / d
+  const dy = (y - at(n - 3)) / d
+  const L = m.arrowhead.lengthPerStroke * s
+  const H = m.arrowhead.halfWidthPerStroke * s
+  const bx = x - dx * L
+  const by = y - dy * L
+  const out = pts.slice(0, 2)
   for (let i = 2; i < n - 2; i += 2) {
-    const [x0, y0, x1, y1, x2, y2] = [at(i - 2), at(i - 1), at(i), at(i + 1), at(i + 2), at(i + 3)]
-    const [a, b] = [Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x1, y2 - y1)]
+    const x0 = at(i - 2)
+    const y0 = at(i - 1)
+    const x1 = at(i)
+    const y1 = at(i + 1)
+    const x2 = at(i + 2)
+    const y2 = at(i + 3)
+    const a = Math.hypot(x1 - x0, y1 - y0)
+    const b = Math.hypot(x2 - x1, y2 - y1)
     const k = Math.min(r, a / 2, b / 2)
     if (k < 0.5) lines(out, x1, y1)
     else {
@@ -216,7 +225,8 @@ export const runs = (
 ): Array<{ section: string; line: string; at: Array<number> }> => {
   const out: Array<{ section: string; line: string; at: Array<number> }> = []
   for (const [i, section] of of.entries()) {
-    const [last, again] = [out.at(-1), Array.some(out, (r) => r.section === section)]
+    const last = out.at(-1)
+    const again = Array.some(out, (r) => r.section === section)
     if (section === undefined) continue
     if (last?.section === section && last.at.at(-1) === i - 1) last.at.push(i)
     else out.push({ section, line: `sections/${section}${again ? `/${i}` : ""}`, at: [i] })

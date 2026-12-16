@@ -77,7 +77,8 @@ const placePicture = (
   border: number
 ): Pictured => {
   const { width, height, image } = picture
-  const [ox, oy] = [bx + n.cx * n.w, by + n.cy * n.h]
+  const ox = bx + n.cx * n.w
+  const oy = by + n.cy * n.h
   const [lw, lh] = n.label === "" ? [0, 0] : [n.text.width, n.text.height]
   const gap = m.space.grid
   switch (picture.at) {
@@ -130,7 +131,9 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const box = rect(g.key, g.key, "group", b, { fill: tint, ...edge }, m.radius.group)
     c.marks.push(g.text === undefined ? { ...box, label: g.id } : box)
     if (g.text === undefined) continue
-    const [ink, h, wide] = [g.s.color ?? "text2", g.text.height, g.text.width + icon(g)]
+    const ink = g.s.color ?? "text2"
+    const h = g.text.height
+    const wide = g.text.width + icon(g)
     const passing = Array.flatMap(at.routes, (r) => {
       const xs: Array<number> = []
       for (let i = 0; i + 7 < r.length; i += 6) {
@@ -185,7 +188,8 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       for (const [j, sub] of parse(def.path).entries()) {
         const pts = Array.map(sub.points, (q, i) => {
           const [u, s] = i % 2 === 0 ? [q, v(sub.points, i + 1)] : [v(sub.points, i - 1), q]
-          const [a, b] = [(u - 1) * len, (s - 0.5) * len]
+          const a = (u - 1) * len
+          const b = (s - 0.5) * len
           return i % 2 === 0 ? ex + tx * a - ty * b : ey + ty * a + tx * b
         })
         // An unfilled closed end (a hollow triangle or diamond) is backed by the canvas, so the line stops at it.
@@ -255,7 +259,8 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
   const { m, look, unit, rail } = p
   const { x, y } = at
   Array.forEach(p.nodes, (n, i) => {
-    const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
+    const bx = v(x, i) - n.w / 2
+    const by = v(y, i) - n.h / 2
     c.blocked.push([bx, by, n.w, n.h])
     if (n.s.hidden === true) return
     // A node with a picture is one group: its marks in one run, its labels among them rather than `over` them.
@@ -327,7 +332,8 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     const cx = labelMiddle(n, rail, bx, pic)
     if (n.label !== "") {
       if (pic?.backed === true) {
-        const [w, h] = [n.text.width + 8, n.text.height + 4]
+        const w = n.text.width + 8
+        const h = n.text.height + 4
         over.push(
           rect(`${n.key}#back`, n.key, "label", [cx - w / 2, top - 2, w, h], { fill: paint.fill ?? "surface" }, 3)
         )
@@ -368,13 +374,15 @@ export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     const r = at.routes[k] ?? []
     for (const [end, t] of [[false, e.fromText], [true, e.toText]] as const) {
       if (t === undefined || e.s.hidden === true || r.length < 4) continue
-      const [w, h] = [t.width + 6, t.height + 2]
+      const w = t.width + 6
+      const h = t.height + 2
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
       const flat = Math.abs(tx) > Math.abs(ty)
       const boxes = Array.flatMap([4, 16, 30], (d) =>
         Array.map([1, -1], (side): Box => {
-          const [along, off] = [d + (flat ? w : h) / 2, side * ((flat ? h : w) / 2 + 8)]
+          const along = d + (flat ? w : h) / 2
+          const off = side * ((flat ? h : w) / 2 + 8)
           return [ex - tx * along - ty * off - w / 2, ey - ty * along + tx * off - h / 2, w, h]
         }))
       const box = Option.getOrElse(Array.findFirst(boxes, free), (): Box => boxes[0] ?? [ex, ey, w, h])
@@ -387,7 +395,8 @@ export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
   Array.forEach(p.edges, (e, k) => {
     const r = at.routes[k] ?? []
     if (e.text === undefined || e.s.hidden === true || r.length < 4) return
-    const [w, h] = [e.text.width + 8, e.text.height + 4]
+    const w = e.text.width + 8
+    const h = e.text.height + 4
     const tries: Array<Pt> = globalThis.Number.isNaN(v(at.labels, k * 2)) || at.labels.length <= k * 2
       ? []
       : [[v(at.labels, k * 2), v(at.labels, k * 2 + 1)]]
@@ -423,7 +432,8 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const all = D.layered(c)
   // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
   const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Scene.bounds(all)
-  const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
+  const dx = Math.max(0, margin - bounds.x)
+  const dy = Math.max(0, top - bounds.y)
   let width = Math.max(placed.width + margin, bounds.x + bounds.width) + dx + margin
   let bottom = Math.max(placed.height + top, bounds.y + bounds.height) + dy
   const shift = (ms: ReadonlyArray<Scene.Mark>, x: number, y: number) => {

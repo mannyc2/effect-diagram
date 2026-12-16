@@ -46,16 +46,19 @@ export const pair = (
   kind?: Kind
 ) => {
   const pairs: Array<readonly [Mark, Mark, number]> = []
-  const [usedFrom, usedTo] = [new Uint8Array(from.length), new Uint8Array(to.length)]
+  const usedFrom = new Uint8Array(from.length)
+  const usedTo = new Uint8Array(to.length)
   const link = (i: number, j: number) => {
-    const [a, b] = [from[i], to[j]]
+    const a = from[i]
+    const b = to[j]
     if (a !== undefined && b !== undefined) pairs.push([a, b, j])
     usedFrom[i] = usedTo[j] = 1
   }
   // Each mark's kind, worked out once: a kind is the part of every key a mark is looked up by.
   const [kf, kt] = kind === undefined ? [undefined, undefined] : [Array.map(from, kind.of), Array.map(to, kind.of)]
   const allows = (i: number, j: number) => {
-    const [a, b] = [from[i], to[j]]
+    const a = from[i]
+    const b = to[j]
     return a !== undefined && b !== undefined && compatible(a, b) &&
       (kind === undefined || (kf?.[i] !== undefined && kf[i] === kt?.[j] && kind.alike(a, b)))
   }
@@ -68,7 +71,8 @@ export const pair = (
       (m, i) => (names.includes(m.id) || (m.part !== undefined && names.includes(m.part)) ? [i] : [])
     )
   for (const { pieces, whole } of options.splits ?? []) {
-    const [wf, wt] = [named(from, [whole])[0], named(to, [whole])[0]]
+    const wf = named(from, [whole])[0]
+    const wt = named(to, [whole])[0]
     if (wf !== undefined) { for (const j of named(to, pieces)) if (fits(wf, j)) link(wf, j) }
     if (wt !== undefined) { for (const i of named(from, pieces)) if (!usedFrom[i] && allows(i, wt)) link(i, wt) }
   }
@@ -95,11 +99,15 @@ export const pair = (
   }
   const nearest = () =>
     Array.forEach(from, (m, i) => {
-      const [c, best] = [centre(m), { j: -1, d: Infinity }]
+      const c = centre(m)
+      const best = { j: -1, d: Infinity }
       Array.forEach(to, (n, j) => {
         const q = centre(n)
         const d = n.role === m.role && fits(i, j) ? (q.x - c.x) ** 2 + (q.y - c.y) ** 2 : Infinity
-        if (d < best.d) [best.j, best.d] = [j, d]
+        if (d < best.d) {
+          best.j = j
+          best.d = d
+        }
       })
       if (!usedFrom[i] && best.j >= 0) link(i, best.j)
     })

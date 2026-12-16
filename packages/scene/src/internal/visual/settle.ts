@@ -78,7 +78,8 @@ const frame = (scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay): Laid => 
   const position = o.labelPosition ?? "topLeft"
   const band = label === undefined ? 0 : label.height + 4
   const [above, below] = position === "topLeft" || position === "top" ? [band, 0] : [0, band]
-  const [w, h] = [x1 - x0 + s.left + s.right, y1 - y0 + s.top + s.bottom + above + below]
+  const w = x1 - x0 + s.left + s.right
+  const h = y1 - y0 + s.top + s.bottom + above + below
   const options = {
     ...o,
     radius: o.radius ?? env.look.metrics.radius.group,
@@ -172,7 +173,8 @@ export const settle = (scope: Laid, relations: ReadonlyArray<Relation>, env: Env
  */
 const normalize = (scope: Laid): void => {
   const r = reach(scope)
-  const [minX, minY] = [Number.min(0, r.x0), Number.min(0, r.y0)]
+  const minX = Number.min(0, r.x0)
+  const minY = Number.min(0, r.y0)
   if (minX === 0 && minY === 0) return
   for (const c of scope.children) {
     c.x -= minX

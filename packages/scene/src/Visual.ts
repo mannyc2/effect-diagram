@@ -448,7 +448,8 @@ export const withOverlay: {
     overlays: ReadonlyArray<Visual<Ms>>
   ): Visual<CombineMode<M | Ms>>
 } = /*#__PURE__*/ dual(2, (self: Visual, overlays: ReadonlyArray<Visual>): Visual => {
-  const [child, tops] = [N.nodeOf(self), nodesOf(overlays)]
+  const child = N.nodeOf(self)
+  const tops = nodesOf(overlays)
   return N.make<N.OverlayNode>({ _tag: "Overlay", _mode: N.modeOf([child, ...tops]), child, overlays: tops })
 })
 
@@ -481,7 +482,8 @@ export const beside: {
     options: BesideOptions
   ): Visual<CombineMode<M1 | M2>>
 } = /*#__PURE__*/ dual(3, (self: Visual, that: Visual, options: BesideOptions): Visual => {
-  const [a, b] = [N.nodeOf(self), N.nodeOf(that)]
+  const a = N.nodeOf(self)
+  const b = N.nodeOf(that)
   return N.make<N.BesideNode>({
     _tag: "Beside",
     _mode: N.modeOf([a, b]),

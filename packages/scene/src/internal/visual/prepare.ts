@@ -137,7 +137,8 @@ export const previousOf = (options: CompileOptions | undefined): Cache.Store | u
 
 /** A prepared visual from a settled, named and linked tree. */
 const make = (root: Laid, look: Look.Look, cache: Cache.Store, taken: ReadonlySet<string>): Prepared => {
-  const [width, height] = [root.width, root.height]
+  const width = root.width
+  const height = root.height
   const out: Prepared = Object.assign(Object.create(Proto), {
     [PreparedTypeId]: PreparedTypeId,
     root,
@@ -196,7 +197,8 @@ export const envelopeOf = (
   ux: number,
   uy: number
 ): number => {
-  const [cx, cy] = [size.width / 2, size.height / 2]
+  const cx = size.width / 2
+  const cy = size.height / 2
   const corners = Array.flatMap(scene.marks, (m) => {
     const b = boxed(m)
     return finite(b)

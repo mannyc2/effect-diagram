@@ -164,7 +164,9 @@ export const CurveSpecSchema: Schema.Codec<CurveSpec> = /*#__PURE__*/ (() => {
 // dprint-ignore: the fields of a pose, a few per line
 export const PresetSchema: Schema.Codec<Preset> = /*#__PURE__*/ (() => {
   const opt = Schema.optionalKey
-  const [far, scale, share] = [within(-10_000, 10_000), within(-64, 64), within(0, 1)]
+  const far = within(-10_000, 10_000)
+  const scale = within(-64, 64)
+  const share = within(0, 1)
   const origin = Schema.Union([
     Schema.Literals(["center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]),
     Schema.Tuple([within(-4, 4), within(-4, 4)]), Schema.Struct({ x: far, y: far })

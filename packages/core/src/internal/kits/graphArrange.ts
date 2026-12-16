@@ -116,20 +116,25 @@ export const place = (p: Prep, placed: Layout.Placed) => {
       ? undefined
       : Array.join([e.from, e.to].sort(), " ")
   // A pair's middles are found only when it is repeated: seen at an earlier line.
-  const [seen, repeated] = [new Set<string>(), new Set<string>()]
+  const seen = new Set<string>()
+  const repeated = new Set<string>()
   for (let k = 0; k < edges.length; k++) {
     const pair = lone(k)
     if (pair !== undefined) (seen.has(pair) ? repeated : seen).add(pair)
   }
   Array.forEach(edges, (_, k) => {
-    const [r, pair] = [routes[k], lone(k)]
+    const r = routes[k]
+    const pair = lone(k)
     if (r === undefined || pair === undefined || !repeated.has(pair)) return
     const mids = pairs.get(pair) ?? []
     const [mx, my] = along(r, 0.5)
     const n = Array.countBy(mids, ([qx, qy]) => Math.hypot(qx - mx, qy - my) < 6)
     pairs.set(pair, [...mids, [mx, my]])
     if (n === 0) return
-    const [ax, ay, bx, by] = [v(r, 0), v(r, 1), v(r, r.length - 2), v(r, r.length - 1)]
+    const ax = v(r, 0)
+    const ay = v(r, 1)
+    const bx = v(r, r.length - 2)
+    const by = v(r, r.length - 1)
     const len = Math.hypot(bx - ax, by - ay) || 1
     const off = Math.ceil(n / 2) * 14 * (n % 2 === 1 ? 1 : -1)
     for (let j = 2; j < r.length - 2; j += 2) {
@@ -147,7 +152,8 @@ export const place = (p: Prep, placed: Layout.Placed) => {
     if (n !== undefined && !SQUARE.includes(n.shape) && !DOTS.includes(n.shape) && !(n.figure && n.label !== "")) {
       const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
       const pts = once(FLAT, d, () => flatten(parse(d)[0]?.points ?? []))
-      const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
+      const bx = v(x, i) - n.w / 2
+      const by = v(y, i) - n.h / 2
       out = Array.map(pts, (q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))
     }
     return outlines.set(i, out).get(i)
@@ -157,10 +163,14 @@ export const place = (p: Prep, placed: Layout.Placed) => {
     const poly = i === undefined ? undefined : outlineOf(i)
     if (poly === undefined || i === undefined || r.length < 4) return
     const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
-    const [cx, cy] = [v(x, i), v(y, i)]
+    const cx = v(x, i)
+    const cy = v(y, i)
     let best = Infinity
     for (let j = 0; j + 3 < poly.length; j += 2) {
-      const [ax, ay, bx, by] = [v(poly, j), v(poly, j + 1), v(poly, j + 2), v(poly, j + 3)]
+      const ax = v(poly, j)
+      const ay = v(poly, j + 1)
+      const bx = v(poly, j + 2)
+      const by = v(poly, j + 3)
       const den = (ex - cx) * (by - ay) - (ey - cy) * (bx - ax)
       if (den === 0) continue
       const t = ((ax - cx) * (by - ay) - (ay - cy) * (bx - ax)) / den

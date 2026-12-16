@@ -395,7 +395,9 @@ export const perform = /*#__PURE__*/ Effect.fn("effect-diagram/Film/perform")(fu
  */
 export const record = <R>(film: Film<R>) =>
   Stream.unwrap(Effect.gen(function*() {
-    const [screen, clock, capture] = [yield* Screen, yield* PageClock, yield* Capture]
+    const screen = yield* Screen
+    const clock = yield* PageClock
+    const capture = yield* Capture
     const input = yield* Effect.serviceOption(Input)
     yield* clock.hold
     const one = (i: number) =>
@@ -476,7 +478,8 @@ const seconds = (ms: number): string => `${Math.round(ms) / 1000}`
 
 /** A run of frames as a finding: from the first frame's time to the last's, the frames said after the problem. */
 const foundOver = <R>(film: Film<R>) => (run: Run<number>): Finding => {
-  const [start, end] = [frameMillis(film.rate, run.first), frameMillis(film.rate, run.last)]
+  const start = frameMillis(film.rate, run.first)
+  const end = frameMillis(film.rate, run.last)
   const on = run.first === run.last
     ? `on frame ${run.first} (${seconds(start)} s)`
     : `on frames ${run.first} to ${run.last} (${seconds(start)} to ${seconds(end)} s)`

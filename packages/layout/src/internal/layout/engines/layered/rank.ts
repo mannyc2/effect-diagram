@@ -15,7 +15,8 @@ type Rule = Layout.Rule
 export type Targeted = { readonly rule: Rule; readonly t: ReadonlyArray<number> }
 
 const rankGraph = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.Dag, unit: number, tb: boolean) => {
-  const [extra, same]: [Array<number>, Array<Targeted>] = [[], []]
+  const extra: Array<number> = []
+  const same: Array<Targeted> = []
   for (const r of g.rules) {
     if (r._tag === "Order" && r.axis === "flow") {
       const t = P.members(r.targets, index)
@@ -25,7 +26,9 @@ const rankGraph = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.D
     }
   }
   const total = dag.es.length + (extra.length >> 1)
-  const [src, dst, len] = [new Int32Array(total), new Int32Array(total), new Int32Array(total)]
+  const src = new Int32Array(total)
+  const dst = new Int32Array(total)
+  const len = new Int32Array(total)
   let c = 0
   for (const k of dag.es) {
     src[c] = G.endAt(dag, k, false)
@@ -41,7 +44,8 @@ const rankGraph = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: G.D
 }
 
 const clampRanks = (rank: Int32Array, n: number, unit: number): void => {
-  let low = Infinity, high = -Infinity
+  let low = Infinity
+  let high = -Infinity
   for (let u = 0; u < n; u++) {
     const r = v(rank, u)
     if (r > -1e6 && r < 1e6) {
@@ -68,7 +72,8 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
     for (const u of topo) {
       const ru = v(rank, u)
       for (let j = v(fwd.start, u), end = v(fwd.start, u + 1); j < end; j++) {
-        const t = v(fwd.to, j), want = ru + v(fwd.len, j)
+        const t = v(fwd.to, j)
+        const want = ru + v(fwd.len, j)
         if (v(rank, t) < want) rank[t] = want
       }
     }
@@ -76,7 +81,8 @@ export const ranks = (g: Layout.Graph, index: ReadonlyMap<string, number>, dag: 
   const slide = (use: G.Csr, other: G.Csr, sign: number) => {
     for (let k = 0; k < topo.length; k++) {
       const u = v(topo, sign < 0 ? topo.length - 1 - k : k)
-      const s0 = v(use.start, u), s1 = v(use.start, u + 1)
+      const s0 = v(use.start, u)
+      const s1 = v(use.start, u + 1)
       if (s1 === s0 || v(other.start, u + 1) - v(other.start, u) >= s1 - s0) continue
       let best = -Infinity
       for (let j = s0; j < s1; j++) best = Math.max(best, sign * (v(rank, v(use.to, j)) + sign * v(use.len, j)))
@@ -117,24 +123,34 @@ export const chains = (
   size: ReturnType<typeof P.sizes>,
   tb: boolean
 ) => {
-  const [n, m] = [g.nodes.length, g.edges.length]
+  const n = g.nodes.length
+  const m = g.edges.length
   let N = n
   for (const k of dag.es) N += Math.max(0, v(rank, G.endAt(dag, k, true)) - v(rank, G.endAt(dag, k, false)) - 1)
-  const [W, H, R] = [new Float64Array(N), new Float64Array(N), new Int32Array(N)]
+  const W = new Float64Array(N)
+  const H = new Float64Array(N)
+  const R = new Int32Array(N)
   W.set(tb ? size.w : size.h)
   H.set(tb ? size.h : size.w)
   R.set(rank)
   const segCount = dag.es.length + (N - n)
-  const [segSrc, segDst] = [new Int32Array(segCount), new Int32Array(segCount)]
+  const segSrc = new Int32Array(segCount)
+  const segDst = new Int32Array(segCount)
   const chainStart = new Int32Array(m + 1)
-  const [chain, labelAt] = [new Int32Array(dag.es.length + segCount), new Int32Array(m).fill(-1)]
-  let c = 0, d = n, s = 0
+  const chain = new Int32Array(dag.es.length + segCount)
+  const labelAt = new Int32Array(m).fill(-1)
+  let c = 0
+  let d = n
+  let s = 0
   for (let k = 0; k < m; k++) {
     chainStart[k] = c
     if ((dag.from[k] ?? -1) === -1) continue
-    const a = G.endAt(dag, k, false), b = G.endAt(dag, k, true)
-    const ra = v(rank, a), rb = v(rank, b)
-    const mid = ra + Math.max(1, (rb - ra) >> 1), label = g.edges[k]?.label
+    const a = G.endAt(dag, k, false)
+    const b = G.endAt(dag, k, true)
+    const ra = v(rank, a)
+    const rb = v(rank, b)
+    const mid = ra + Math.max(1, (rb - ra) >> 1)
+    const label = g.edges[k]?.label
     let prev = a
     chain[c++] = a
     for (let r = ra + 1; r < rb; r++) {

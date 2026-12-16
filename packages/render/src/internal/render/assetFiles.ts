@@ -19,7 +19,8 @@ export const layerFiles = (root: string): Layer.Layer<Assets, never, FileSystem.
   Layer.effect(
     Assets,
     Effect.gen(function*() {
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const home = path.resolve(root)
       /** Whether `file` is `base` or inside it: a parent step (`..` alone, or `../`) leaves it; `..x.png` does not. */
       const under = (file: string, base: string) => {

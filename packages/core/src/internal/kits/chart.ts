@@ -60,7 +60,8 @@ export const formatNumber = (v: number, digits = 2): string => {
       n = i < 0
         ? `1${String.repeat("0", n.length)}`
         : `${String.slice(n, 0, i)}${globalThis.Number(n[i]) + 1}${String.repeat("0", n.length - i - 1)}`
-      ;[whole, part] = [String.slice(n, 0, n.length - digits), String.slice(n, n.length - digits)]
+      whole = String.slice(n, 0, n.length - digits)
+      part = String.slice(n, n.length - digits)
     }
   }
   while (String.endsWith(part, "0")) part = String.slice(part, 0, -1)
@@ -141,9 +142,13 @@ export const text = (id: string, box: Text.Box, font: Text.Font, at: At, t?: Tag
 export const arc = (out: Array<number>, cx: number, cy: number, r: number, a0: number, a1: number): Array<number> => {
   const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 2) - 1e-9))
   for (let i = 0; i < n; i++) {
-    const [s, e] = [a0 + ((a1 - a0) * i) / n, a0 + ((a1 - a0) * (i + 1)) / n]
+    const s = a0 + ((a1 - a0) * i) / n
+    const e = a0 + ((a1 - a0) * (i + 1)) / n
     const k = (4 / 3) * Math.tan((e - s) / 4) * r
-    const [x0, y0, x3, y3] = [cx + Math.sin(s) * r, cy - Math.cos(s) * r, cx + Math.sin(e) * r, cy - Math.cos(e) * r]
+    const x0 = cx + Math.sin(s) * r
+    const y0 = cy - Math.cos(s) * r
+    const x3 = cx + Math.sin(e) * r
+    const y3 = cy - Math.cos(e) * r
     out.push(x0 + k * Math.cos(s), y0 + k * Math.sin(s), x3 - k * Math.cos(e), y3 - k * Math.sin(e), x3, y3)
   }
   return out
@@ -191,12 +196,16 @@ export const halo = (id: string, b: Rect, pad: number, t?: Tags): Scene.Rect =>
 export const spread = (wish: ReadonlyArray<number>, size: ReadonlyArray<number>, gap: number): Array<number> => {
   const offset: Array<number> = []
   let sum = 0
-  for (const s of size) [offset[offset.length], sum] = [sum, sum + s + gap]
+  for (const s of size) {
+    offset[offset.length] = sum
+    sum = sum + s + gap
+  }
   const blocks: Array<{ total: number; n: number }> = []
   Array.forEach(wish, (w, i) => {
     blocks.push({ total: w - (offset[i] ?? 0), n: 1 })
     for (let b = blocks.length; b > 1; b = blocks.length) {
-      const [x, y] = [blocks[b - 2] ?? { total: 0, n: 1 }, blocks[b - 1] ?? { total: 0, n: 1 }]
+      const x = blocks[b - 2] ?? { total: 0, n: 1 }
+      const y = blocks[b - 1] ?? { total: 0, n: 1 }
       if (x.total / x.n <= y.total / y.n) break
       blocks.splice(b - 2, 2, { total: x.total + y.total, n: x.n + y.n })
     }
@@ -226,7 +235,8 @@ export const legendFlow = (
   m: Look.Metrics,
   measure: Text.Measure
 ) => {
-  const [font, g] = [D.fontOf(m, "caption"), m.space.grid]
+  const font = D.fontOf(m, "caption")
+  const g = m.space.grid
   const flow = flowWrap(at.x, at.top, at.maxWidth, 5 * g, g)
   const out = Array.map(texts, (t) => {
     const box = measure({ text: t, font, maxWidth: Math.max(3 * g, at.maxWidth - 5 * g) })
@@ -246,7 +256,8 @@ export const legend = (
   m: Look.Metrics,
   measure: Text.Measure
 ) => {
-  const [font, g] = [D.fontOf(m, "caption"), m.space.grid]
+  const font = D.fontOf(m, "caption")
+  const g = m.space.grid
   const flow = legendFlow(Array.map(items, (i) => i.text), at, m, measure)
   const marks: Array<Scene.Mark> = []
   Array.forEach(items, (it, i) => {
@@ -340,7 +351,8 @@ export const resolveDomains = (
   resolve?: Resolve
 ): ReadonlyArray<Domains> => {
   const shared = (axis: "x" | "y") => (resolve?.scale?.[axis] ?? "shared") === "shared"
-  const [x, y] = [union(Array.map(siblings, (s) => s.x)), union(Array.map(siblings, (s) => s.y))]
+  const x = union(Array.map(siblings, (s) => s.x))
+  const y = union(Array.map(siblings, (s) => s.y))
   return Array.map(siblings, (s) => ({
     x: s.x === undefined ? undefined : shared("x") ? x : s.x,
     y: s.y === undefined ? undefined : shared("y") ? y : s.y
@@ -370,10 +382,14 @@ export const settleAxis = <T>(o: {
   readonly passes?: number | undefined
 }): Settled<T> => {
   const most = Math.max(1, o.passes ?? 2)
-  let [room, ticks, passes] = [o.room, o.ticks(o.room), 1]
+  let room = o.room
+  let ticks = o.ticks(o.room)
+  let passes = 1
   let next = o.roomFor(ticks)
   while (Math.abs(next - room) >= 0.01 && passes < most) {
-    ;[room, ticks, passes] = [next, o.ticks(next), passes + 1]
+    room = next
+    ticks = o.ticks(next)
+    passes = passes + 1
     next = o.roomFor(ticks)
   }
   return { room: next, ticks, passes }

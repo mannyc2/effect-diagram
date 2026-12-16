@@ -144,7 +144,9 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
       peek: () => undefined
     }
   }
-  let [i, low, has] = [0, Infinity, false]
+  let i = 0
+  let low = Infinity
+  let has = false
   let winner: Out | undefined
   return {
     get units() {
@@ -159,7 +161,11 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
         if (out === undefined) return undefined
         const raw = score(out)
         const s = globalThis.Number.isNaN(raw) ? Infinity : raw
-        if (!has || s < low) [winner, low, has] = [out, s, true]
+        if (!has || s < low) {
+          winner = out
+          low = s
+          has = true
+        }
         i++
         budget -= Math.max(1, safeUnits(run.units - before))
         if (budget <= 0 && i < runs.length) return undefined
@@ -185,9 +191,11 @@ export interface Over {
  */
 export const slices = <Out>(run: Run<Out>, budget: Limits, now: () => number) => {
   const { maxUnits, sliceMs } = limits(budget)
-  let [per, spent] = [2_000, 0]
+  let per = 2_000
+  let spent = 0
   return (): { readonly value: Out } | Over | undefined => {
-    const [t0, before] = [now(), run.units]
+    const t0 = now()
+    const before = run.units
     // pattern-exception: PAT-04 — once a slice, for every run a draw makes (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
     // oxlint-disable-next-line effecttsgo/prefer-effect-number
     const out = run.step(Math.min(per, Math.max(1, maxUnits - spent)))

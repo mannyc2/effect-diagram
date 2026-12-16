@@ -154,10 +154,12 @@ const grid = (l: Laid, node: N.GridNode): void => {
     ),
     node.shared?.y ?? false
   )
-  const [xs, ys] = [starts(widths, cg), starts(heights, rg)]
+  const xs = starts(widths, cg)
+  const ys = starts(heights, rg)
   const align = node.options.align ?? "start"
   Array.forEach(kids, (c, i) => {
-    const [k, r] = [i % n, Math.floor(i / n)]
+    const k = i % n
+    const r = Math.floor(i / n)
     c.x = (xs[k] ?? 0) + offsetIn(align, widths[k] ?? 0, c.width)
     c.y = (ys[r] ?? 0) + offsetIn(align, heights[r] ?? 0, c.height)
   })
@@ -241,13 +243,17 @@ export const reach = (w: number, h: number, ux: number, uy: number): number => (
 
 /** `that` beside `self`, their centres on the line along `direction`, touching (plus the gap). */
 const beside = (l: Laid, node: N.BesideNode): void => {
-  const [self, that] = [l.children[0], l.children[1]]
+  const self = l.children[0]
+  const that = l.children[1]
   if (self === undefined || that === undefined) return
   const [ux, uy] = unit(node.direction)
   const far = reach(self.width, self.height, ux, uy) + node.gap + reach(that.width, that.height, ux, uy)
-  const [cx, cy] = [self.width / 2 + ux * far, self.height / 2 + uy * far]
-  const [tx, ty] = [cx - that.width / 2, cy - that.height / 2]
-  const [dx, dy] = [-Number.min(0, tx), -Number.min(0, ty)]
+  const cx = self.width / 2 + ux * far
+  const cy = self.height / 2 + uy * far
+  const tx = cx - that.width / 2
+  const ty = cy - that.height / 2
+  const dx = -Number.min(0, tx)
+  const dy = -Number.min(0, ty)
   self.x = dx
   self.y = dy
   that.x = tx + dx
@@ -268,7 +274,8 @@ const backdrop = (l: Laid, relay: (node: N.Node, c: BoxConstraints) => Laid): vo
     host.x = 0
     host.y = 0
   }
-  let [bw, bh] = [w, h]
+  let bw = w
+  let bh = h
   if (at._tag === "Some") {
     const back = l.children[at.value]
     const within = behind(l.c, w, h)
@@ -280,7 +287,10 @@ const backdrop = (l: Laid, relay: (node: N.Node, c: BoxConstraints) => Laid): vo
       l.children[at.value] = again
     }
     const now = l.children[at.value]
-    if (now !== undefined) [bw, bh] = [Number.max(w, now.width), Number.max(h, now.height)]
+    if (now !== undefined) {
+      bw = Number.max(w, now.width)
+      bh = Number.max(h, now.height)
+    }
   }
   l.width = bw
   l.height = bh

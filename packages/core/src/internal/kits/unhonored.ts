@@ -81,12 +81,14 @@ export const nudge = (type: string, context: Diagram.DrawEnv, drawn: Drawn, opti
   const marks = Array.map(drawn.marks, (m) => {
     const pair = options.ends?.(m)
     if (pair !== undefined) {
-      const [a = [0, 0], b = [0, 0]] = [off(pair[0]), off(pair[1])]
+      const a = off(pair[0]) ?? [0, 0]
+      const b = off(pair[1]) ?? [0, 0]
       if (a[0] === 0 && a[1] === 0 && b[0] === 0 && b[1] === 0) return m
       if (m._tag !== "Path" || (a[0] === b[0] && a[1] === b[1])) {
         return Scene.move(m, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })
       }
-      const [la, lb] = [toLocal(m.transform, a), toLocal(m.transform, b)]
+      const la = toLocal(m.transform, a)
+      const lb = toLocal(m.transform, b)
       if (la === undefined || lb === undefined) return Scene.move(m, { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 })
       // Each point moves by a share of the two ends' shifts, by how far along the whole outline it comes.
       const n = Number.sumAll(Array.map(m.outline.contours, (c) => c.points.length / 2)) - 1

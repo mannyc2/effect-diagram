@@ -138,7 +138,8 @@ const pathOf = (scene: Scene.Scene, step: Along) => {
     o = Scene.polyline(stops)
   }
   if (step.from === undefined && step.to === undefined) return { outline: o, reverse: false }
-  const [from, to] = [step.from ?? 0, step.to ?? 1]
+  const from = step.from ?? 0
+  const to = step.to ?? 1
   return from > to
     ? { outline: Scene.trim(o, to, from), reverse: true }
     : { outline: Scene.trim(o, from, to), reverse: false }

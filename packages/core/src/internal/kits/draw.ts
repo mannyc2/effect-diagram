@@ -104,7 +104,8 @@ const K = Geometry.KAPPA
 
 /** Appends a quarter ellipse from the end of `out` to `(x, y)`, leaving along x first or along y first. */
 export const quarter = (out: Array<number>, x: number, y: number, alongX: boolean): Array<number> => {
-  const [x0, y0] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
+  const x0 = out[out.length - 2] ?? x
+  const y0 = out[out.length - 1] ?? y
   if (alongX) out.push(x0 + (x - x0) * K, y0, x, y - (y - y0) * K, x, y)
   else out.push(x0, y0 + (y - y0) * K, x - (x - x0) * K, y, x, y)
   return out
@@ -201,7 +202,10 @@ export const arrowHead = (
   fill: string,
   half = size / 2
 ): Scene.Path => {
-  const [bx, by, nx, ny] = [x - ux * size, y - uy * size, -uy * half, ux * half]
+  const bx = x - ux * size
+  const by = y - uy * size
+  const nx = -uy * half
+  const ny = ux * half
   return path(id, role, part, outline([x, y, bx + nx, by + ny, bx - nx, by - ny], true).contours[0]?.points ?? [], {
     fill
   }, true)
@@ -285,7 +289,8 @@ export const frameScene = (
 
 /** Author CSS colours turned into look tints (4.5:1 text / 3:1 line contrast), cached by short hash in `palette`. */
 export const tinter = (look: Look.Look) => {
-  const [palette, problems]: [Record<string, Scene.Swatch>, Array<Problem.Problem>] = [{}, []]
+  const palette: Record<string, Scene.Swatch> = {}
+  const problems: Array<Problem.Problem> = []
   const of = (css: Part, none: string, at: string): string => {
     if (css === undefined || !String.hasNonWhitespace(css)) return none
     const t = Look.tint(look, css)

@@ -164,7 +164,9 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
     const now = b[coll.key]
     if (!Array.isArray(was) || !Array.isArray(now)) continue
     delete rest[coll.key]
-    let [at, i, j] = [0, 0, 0]
+    let at = 0
+    let i = 0
+    let j = 0
     for (const edit of TextDiff.diff(Keys.keysOf(was, coll), Keys.keysOf(now, coll), { maxEdits: 2_000 })) {
       for (let n = 0; n < edit.items.length; n++) {
         const x = edit._tag === "Insert" ? undefined : was[i++]
@@ -295,7 +297,8 @@ export const resolve =
  * that encode and decode back.
  */
 export const differ = <M, E>(diagram: Part.Cataloged<M, E>): Differ.Differ<M, Patch> => {
-  const [changes, applied] = [diff(diagram), apply(diagram)]
+  const changes = diff(diagram)
+  const applied = apply(diagram)
   return {
     empty,
     diff: (before, after) => changes(before, after),

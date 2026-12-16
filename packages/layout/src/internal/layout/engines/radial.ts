@@ -16,19 +16,27 @@ const ringsOf = (graph: Layout.Graph, index: ReadonlyMap<string, number>, seq: R
   Array.forEach(seq, (i, k) => (position[i] = k))
   const near = P.adjOf(graph, index)
   for (const list of near) list.sort((a, b) => P.v(position, a) - P.v(position, b))
-  const [ring, parent] = [new Int32Array(n).fill(-1), new Int32Array(n).fill(-1)]
+  const ring = new Int32Array(n).fill(-1)
+  const parent = new Int32Array(n).fill(-1)
   const ranks = Array.flatMap(graph.rules, (
     r
   ) => (r._tag === "Rank" ? [{ rank: r.rank, of: P.members(r.targets, index) }] : []))
   const firsts = Array.flatMap(ranks, (r) => (r.rank === "first" ? r.of : []))
   const queue: Array<number> = []
   for (const i of firsts.length > 0 ? firsts : seq.slice(0, 1)) {
-    if (ring[i] === -1) [ring[i], queue[queue.length]] = [0, i]
+    if (ring[i] === -1) {
+      ring[i] = 0
+      queue[queue.length] = i
+    }
   }
   for (let q = 0; q < queue.length; q++) {
     const i = P.v(queue, q)
     for (const j of near[i] ?? []) {
-      if (ring[j] === -1) [ring[j], parent[j], queue[queue.length]] = [P.v(ring, i) + 1, i, j]
+      if (ring[j] === -1) {
+        ring[j] = P.v(ring, i) + 1
+        parent[j] = i
+        queue[queue.length] = j
+      }
     }
   }
   const deepest = Math.max(0, Number.ReducerMax.combineAll(ring))
@@ -48,17 +56,20 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const n = graph.nodes.length
   if (n === 0) return P.empty(graph)
   const index = P.indexOf(graph)
-  const [size, seq] = [P.sizes(graph, index), P.ordered(graph, index)]
+  const size = P.sizes(graph, index)
+  const seq = P.ordered(graph, index)
   const { parent, position, ring } = ringsOf(graph, index, seq)
   const extent = (i: number) => Math.hypot(P.v(size.w, i), P.v(size.h, i))
   const inward = [...seq].sort((a, b) => P.v(ring, a) - P.v(ring, b) || P.v(position, a) - P.v(position, b))
   const wedgeAngles = () => {
-    const [kids, tops] = [P.lists<number>(n), Array.empty<number>()]
+    const kids = P.lists<number>(n)
+    const tops = Array.empty<number>()
     for (const i of inward) {
       const p = P.v(parent, i)
       ;(p >= 0 && P.v(ring, p) < P.v(ring, i) ? kids[p] : tops)?.push(i)
     }
-    const [weight, angle] = [new Float64Array(n), new Float64Array(n)]
+    const weight = new Float64Array(n)
+    const angle = new Float64Array(n)
     for (let k = inward.length - 1; k >= 0; k--) {
       const i = P.v(inward, k)
       weight[i] = Math.max(extent(i) + spacing.node, Array.reduce(kids[i] ?? [], 0, (s, c) => s + P.v(weight, c)))
@@ -81,7 +92,10 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
   const rings = P.lists<number>(Number.ReducerMax.combineAll(ring) + 1)
   for (const i of seq) rings[P.v(ring, i)]?.push(i)
   const radius = new Float64Array(n)
-  let [outer, before, inner, lead] = [0, 0, true, -1]
+  let outer = 0
+  let before = 0
+  let inner = true
+  let lead = -1
   for (const list of rings) {
     if (list.length === 0) continue
     list.sort((a, b) => P.v(angle, a) - P.v(angle, b))
@@ -94,7 +108,9 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
     const r = inner ? chord : Math.max(chord, outer + (before + widest) / 2 + spacing.rank)
     for (const i of list) radius[i] = r
     if (lead === -1 && r > 0) lead = list[0] ?? -1
-    ;[outer, before, inner] = [r, widest, false]
+    outer = r
+    before = widest
+    inner = false
   }
   const turn = lead === -1 ? 0 : -Math.PI / 2 - P.v(angle, lead)
   const x = Float64Array.from(angle, (a, i) => Math.cos(a + turn) * P.v(radius, i))

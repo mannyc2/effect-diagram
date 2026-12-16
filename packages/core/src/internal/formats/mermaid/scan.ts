@@ -22,7 +22,8 @@ export const joinLines = (text: string, more: (line: string) => boolean): Array<
 }
 
 const splitBracedLine = (t: string, line: number, stripComments: boolean, out: Array<Grammar.Line>): void => {
-  let [start, quoted] = [0, false]
+  let start = 0
+  let quoted = false
   const push = (end: number) => {
     const slice = String.slice(t, start, end)
     if (String.trim(slice) !== "") out.push({ line, column: start + 1, endLine: line, text: slice })

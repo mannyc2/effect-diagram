@@ -73,7 +73,8 @@ export interface WriteOptions {
 const backgroundOf = (scene: Scene.Scene, options: WriteOptions | undefined, scheme: "light" | "dark"): string => {
   const background = options?.background ?? "canvas"
   if (background !== "canvas") return background
-  const [look, own] = [options?.look, scene.palette["canvas"]]
+  const look = options?.look
+  const own = scene.palette["canvas"]
   const canvas = look === undefined
     ? (scheme === "dark" ? own?.dark : undefined) ?? own?.light
     : (scheme === "dark" ? look.dark ?? look.light : look.light).canvas

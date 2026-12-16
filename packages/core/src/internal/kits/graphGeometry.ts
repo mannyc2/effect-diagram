@@ -79,7 +79,10 @@ export const parse = Geometry.parsePath
 
 /** The point at `u` on the cubic whose four points start at index `i` of a flat chain. */
 export const bezier = (p: ReadonlyArray<number>, i: number, u: number): Pt => {
-  const [a, b, c, d] = [(1 - u) ** 3, 3 * (1 - u) ** 2 * u, 3 * (1 - u) * u * u, u ** 3]
+  const a = (1 - u) ** 3
+  const b = 3 * (1 - u) ** 2 * u
+  const c = 3 * (1 - u) * u * u
+  const d = u ** 3
   const at = (j: number) => a * v(p, i + j) + b * v(p, i + j + 2) + c * v(p, i + j + 4) + d * v(p, i + j + 6)
   return [at(0), at(1)]
 }
@@ -95,7 +98,8 @@ export const flatten = (p: ReadonlyArray<number>, steps = 8): Array<number> => {
 const crossings = (poly: ReadonlyArray<number>, at: number): Array<number> => {
   const out: Array<number> = []
   for (let i = 0; i + 3 < poly.length; i += 2) {
-    const [p, q] = [v(poly, i + 1), v(poly, i + 3)]
+    const p = v(poly, i + 1)
+    const q = v(poly, i + 3)
     if ((p <= at && q > at) || (q <= at && p > at)) {
       out.push(v(poly, i) + ((at - p) / (q - p)) * (v(poly, i + 2) - v(poly, i)))
     }
@@ -112,17 +116,18 @@ const crossings = (poly: ReadonlyArray<number>, at: number): Array<number> => {
 export const sizeOf = (subs: ReadonlyArray<SubPath>) => {
   const outline = flatten(subs[0]?.points ?? [0, 0, 1, 0, 1, 1, 0, 1, 0, 0])
   const closed = subs[0]?.closed === true
-  let [l, r, t, b] = [0, 1, 0, 1]
+  let l = 0
+  let r = 1
+  let t = 0
+  let b = 1
   for (const sub of subs.slice(1)) {
     const p = flatten(sub.points)
     const xs = Array.filter(p, (_, i) => i % 2 === 0)
     const ys = Array.filter(p, (_, i) => i % 2 === 1)
-    const [x0, x1, y0, y1] = [
-      Number.ReducerMin.combineAll(xs),
-      Number.ReducerMax.combineAll(xs),
-      Number.ReducerMin.combineAll(ys),
-      Number.ReducerMax.combineAll(ys)
-    ]
+    const x0 = Number.ReducerMin.combineAll(xs)
+    const x1 = Number.ReducerMax.combineAll(xs)
+    const y0 = Number.ReducerMin.combineAll(ys)
+    const y1 = Number.ReducerMax.combineAll(ys)
     if (y1 <= 0.4) t = Math.max(t, y1 + 0.03)
     else if (y0 >= 0.6) b = Math.min(b, y0 - 0.03)
     else if (x1 <= 0.4) l = Math.max(l, x1 + 0.03)
@@ -132,7 +137,8 @@ export const sizeOf = (subs: ReadonlyArray<SubPath>) => {
   const span = (at: number) =>
     Math.max(0, Number.ReducerMax.combineAll(across(at))) - Math.min(1, Number.ReducerMin.combineAll(across(at)))
   const apex = subs.length === 1 && closed && Math.min(span(0.02), span(0.98)) < 0.2
-  const [cx, cy] = [(l + r) / 2, apex ? centroid(outline)[1] : (t + b) / 2]
+  const cx = (l + r) / 2
+  const cy = apex ? centroid(outline)[1] : (t + b) / 2
   // Half the room across at a height: to the nearest crossing on each side; an open outline is open on the far side.
   const room = (at: number) => {
     const xs = across(at)
@@ -146,20 +152,27 @@ export const sizeOf = (subs: ReadonlyArray<SubPath>) => {
     )
     return globalThis.Number.isFinite(left) && globalThis.Number.isFinite(right) ? Math.min(left, right) : 0
   }
-  let [bx, by] = [(r - l) / 2, (b - t) / 2]
+  let bx = (r - l) / 2
+  let by = (b - t) / 2
   let best = 0
   for (let k = 1; k <= 24; k++) {
     const hy = (Math.min(cy - t, b - cy) * k) / 24
     let hx = Math.min(cx - l, r - cx)
     for (let j = 0; j <= 6; j++) hx = Math.min(hx, room(cy + ((2 * j) / 6 - 1) * hy * 0.999))
-    if (hx * hy > best) [best, bx, by] = [hx * hy, hx, hy]
+    if (hx * hy > best) {
+      best = hx * hy
+      bx = hx
+      by = hy
+    }
   }
   return { bx, by, cx, cy }
 }
 
 /** A closed polyline's centroid, or the box's centre when it encloses nothing. */
 const centroid = (p: ReadonlyArray<number>): Pt => {
-  let [a, x, y] = [0, 0, 0]
+  let a = 0
+  let x = 0
+  let y = 0
   for (let i = 0; i + 3 < p.length; i += 2) {
     const c = v(p, i) * v(p, i + 3) - v(p, i + 2) * v(p, i + 1)
     a += c
@@ -191,7 +204,8 @@ export const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Arra
   if (routes === "curved" || p.length < 8) return globalThis.Array.from(p)
   const out = [v(p, 0), v(p, 1)]
   for (let i = 2; i + 5 < p.length; i += 6) {
-    const [x, y] = [v(p, i + 4), v(p, i + 5)]
+    const x = v(p, i + 4)
+    const y = v(p, i + 5)
     const [x0 = 0, y0 = 0] = out.slice(-2)
     if (routes === "orthogonal" && Math.abs(x - x0) > 1 && Math.abs(y - y0) > 1) {
       const leaves = across(v(p, i), v(p, i + 1), x0, y0) ?? !tb

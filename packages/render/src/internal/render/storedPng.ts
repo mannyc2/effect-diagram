@@ -24,7 +24,8 @@ const crc = (bytes: Uint8Array, from: number, to: number): number => {
 
 /** Adler-32, as zlib checks what it holds: its sums folded every 5552 bytes, the most that cannot overflow. */
 const adler = (bytes: Uint8Array): number => {
-  let [a, b] = [1, 0]
+  let a = 1
+  let b = 0
   for (let i = 0; i < bytes.length;) {
     const end = Math.min(i + 5552, bytes.length)
     for (; i < end; i++) {

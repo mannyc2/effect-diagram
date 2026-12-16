@@ -119,7 +119,8 @@ const unseen = (m: Scene.Mark) =>
  */
 const shape = (m: Scene.Mark, p: Record<string, unknown>, s: Look.Style, metrics: Look.Metrics): boolean => {
   const line = isLine(m)
-  const [fills, strokes] = [!line && shown(p["fill"]), p["stroke"] !== "canvas" && (line || shown(p["stroke"]))]
+  const fills = !line && shown(p["fill"])
+  const strokes = p["stroke"] !== "canvas" && (line || shown(p["stroke"]))
   if (fills || strokes) {
     put(p, "effect", s.effect)
     put(p, "blend", s.blend)
@@ -174,7 +175,8 @@ export const paint = (
   })
   // A colour chosen for the rule's fill stays off words beside that fill where it would not read (a rail's label).
   const words = (m: Scene.Mark): Scene.Mark => {
-    const [s, on] = [own(m), bodies.get(m.part) ?? []]
+    const s = own(m)
+    const on = bodies.get(m.part) ?? []
     const off = s.color !== undefined && s.fill !== undefined && !reads(look, s.color) && !lies(m, on)
     const color = off ? undefined : s.color
     const ink = color === undefined && on.length > 0 && (m.paint?.fill === undefined || m.paint.fill === "text")

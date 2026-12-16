@@ -69,7 +69,8 @@ export const reserved = (pictures: Iterable<readonly [string, Uint8Array]>): {
   readonly named: ReadonlyMap<string, string>
   readonly images: ReadonlyMap<string, Uint8Array>
 } => {
-  const [named, images] = [new Map<string, string>(), new Map<string, Uint8Array>()]
+  const named = new Map<string, string>()
+  const images = new Map<string, Uint8Array>()
   for (const [href, bytes] of pictures) {
     const at = pictureAt(images.size)
     named.set(href, at)

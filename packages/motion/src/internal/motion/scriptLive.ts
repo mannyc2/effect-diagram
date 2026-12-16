@@ -216,7 +216,8 @@ const reported = <S, F, R>(
 /** The input of a frame: the held part carried to the holder's point first (a drag's move), then each contact due. */
 const sendInput = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>, i: number, t: number) =>
   Effect.gen(function*() {
-    const [performed, input] = [new Set(p.performed), lv.input]
+    const performed = new Set(p.performed)
+    const input = lv.input
     let held = p.held
     if (Option.isNone(input)) return { performed, held }
     if (Option.isSome(held) && held.value.frame < i) {
@@ -245,7 +246,8 @@ const drawFrame = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>, i: number) 
     yield* SubscriptionRef.set(lv.current, state)
     yield* PubSub.publish(lv.frames, state)
     const { held, performed } = yield* sendInput(lv, p, i, t)
-    const [announced, settled] = [new Set(p.announced), new Set(p.settled)]
+    const announced = new Set(p.announced)
+    const settled = new Set(p.settled)
     const owners = new Map(Array.map(p.told, (k) => [p.owns.get(k.id) ?? -1, k] as const))
     for (const [j, m] of p.line.moments.entries()) {
       if (m.frame > i - p.base || announced.has(j)) continue
@@ -361,7 +363,8 @@ const tellOf = <F>(start: number, queue: Queue.Queue<Message<F>>, ids: Ref.Ref<n
   options?: TellOptions
 ) =>
   Effect.gen(function*() {
-    const [done, id] = [yield* Deferred.make<Moment, LiveError>(), yield* Ref.getAndUpdate(ids, Number.increment)]
+    const done = yield* Deferred.make<Moment, LiveError>()
+    const id = yield* Ref.getAndUpdate(ids, Number.increment)
     const at = (yield* Clock.currentTimeMillis) - start
     const due = options?.within === undefined
       ? undefined
@@ -380,10 +383,13 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
   actor: Actor<S, F, R>,
   first: S
 ) {
-  const [rate, page, input] = [yield* FrameRate, yield* Page, yield* Effect.serviceOption(Input)]
+  const rate = yield* FrameRate
+  const page = yield* Page
+  const input = yield* Effect.serviceOption(Input)
   const hash = Hash.string(`${actor.name}\u0000`)
   const start = yield* Clock.currentTimeMillis
-  const [queue, ids] = [yield* Queue.unbounded<Message<F>>(), yield* Ref.make(0)]
+  const queue = yield* Queue.unbounded<Message<F>>()
+  const ids = yield* Ref.make(0)
   const plan = yield* begin(actor, first, hash)
   const lv: Live0<S, F, R> = {
     actor,

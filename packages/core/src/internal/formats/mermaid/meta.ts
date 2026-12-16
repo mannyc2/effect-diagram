@@ -78,7 +78,8 @@ export const directedHeader = <S, B = Grammar.NoScope>(
   pattern: "{kw}{rest:Rest}",
   slots: { kw: { _tag: "Word", of: words } },
   read: (s, v, cx) => {
-    const [kw, d] = [globalThis.String(v["kw"]), String.trim(globalThis.String(v["rest"] ?? ""))]
+    const kw = globalThis.String(v["kw"])
+    const d = String.trim(globalThis.String(v["rest"] ?? ""))
     onWord?.(s, kw, cx)
     if (d === "") return
     const dir = DIRECTIONS[d]

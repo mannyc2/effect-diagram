@@ -114,7 +114,8 @@ const union = (boxes: ReadonlyArray<Box>): Option.Option<Box> =>
 
 /** The smallest view that fits a box into the frame's focus, padded, within the zoom limits. */
 const fitBox = (box: Box, s: Settings): View => {
-  const [w, h] = [box.width + 2 * s.padding, box.height + 2 * s.padding]
+  const w = box.width + 2 * s.padding
+  const h = box.height + 2 * s.padding
   const fits = w > 0 && h > 0 ? Math.min(s.focus.width / w, s.focus.height / h) : s.max
   const zoom = Number.clamp(globalThis.Number.isFinite(fits) ? fits : s.max, { minimum: s.min, maximum: s.max })
   const dx = s.focus.x + s.focus.width / 2 - s.frame.width / 2
@@ -130,7 +131,8 @@ export const solve = (box: Box, frame: Size, framing?: Framing): View => fitBox(
  * and centred when it is wider than the picture.
  */
 export const crop = (view: View, scroll: number, frame: Size): Box => {
-  const [w, h] = [frame.width / view.zoom, frame.height / view.zoom]
+  const w = frame.width / view.zoom
+  const h = frame.height / view.zoom
   const keep = (at: number, size: number, room: number) =>
     size > room ? (room - size) / 2 : Number.clamp(at - size / 2, { minimum: 0, maximum: room - size })
   return { x: keep(view.x, w, frame.width), y: keep(view.y - scroll, h, frame.height), width: w, height: h }
@@ -146,7 +148,8 @@ export const matrix = (view: View, scroll: number, frame: Size): Scene.Matrix =>
 export const shows = (view: View, scroll: number, frame: Size, box: Box, area?: Box): boolean => {
   const c = crop(view, scroll, frame)
   const z = view.zoom
-  const [x0, y0] = [(box.x - c.x) * z, (box.y - scroll - c.y) * z]
+  const x0 = (box.x - c.x) * z
+  const y0 = (box.y - scroll - c.y) * z
   const a = area ?? { x: 0, y: 0, width: frame.width, height: frame.height }
   const slop = 0.5
   return x0 >= a.x - slop && y0 >= a.y - slop && x0 + box.width * z <= a.x + a.width + slop &&
@@ -274,7 +277,8 @@ const actionAt = /*#__PURE__*/ Effect.fnUntraced(function*<R>(
       (span) => Duration.toMillis(span.end) > t && Duration.toMillis(span.start) < until
     )
     if (Option.isNone(next)) continue
-    const [a, b] = [Math.max(t, Duration.toMillis(next.value.start)), Duration.toMillis(next.value.end)]
+    const a = Math.max(t, Duration.toMillis(next.value.start))
+    const b = Duration.toMillis(next.value.end)
     for (const k of SAMPLES) boxes.push(...Option.toArray(yield* extentAt(cast, lerp(a, b, k))))
     const part = next.value.part
     if (part !== undefined) boxes.push(...Option.toArray(partBox(snapshot, part)))

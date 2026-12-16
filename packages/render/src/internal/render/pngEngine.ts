@@ -154,7 +154,8 @@ export const sizeOf = (size: number | undefined): number => Math.max(1, Math.flo
 
 export const wasmService = (pool: Pooling | undefined) =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     return yield* serviceOf(wasmEngine(fs, path, pool))
   })
 
@@ -172,7 +173,8 @@ export const NATIVE = "@resvg/resvg-js"
 const KEPT_FACES = 16
 
 export const nativeService = /*#__PURE__*/ Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   /** Faces as files, in a folder kept while the set is (`ScopedCache`): removed when it is dropped or the layer ends. */
   const filesOf = (set: FontSet) =>
     Effect.gen(function*() {

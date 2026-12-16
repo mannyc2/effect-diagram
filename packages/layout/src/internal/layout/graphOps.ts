@@ -27,7 +27,8 @@ export const csr = (
     if (k >= 0) start[k + 1] = (start[k + 1] ?? 0) + 1
   }
   for (let i = 1; i <= buckets; i++) start[i] = (start[i] ?? 0) + (start[i - 1] ?? 0)
-  const [fill, to] = [start.slice(0, buckets), new Int32Array(start[buckets] ?? 0)]
+  const fill = start.slice(0, buckets)
+  const to = new Int32Array(start[buckets] ?? 0)
   const outLen = len === undefined ? to : new Int32Array(to.length)
   for (let i = 0; i < count; i++) {
     const k = keys[i] ?? -1
@@ -49,19 +50,25 @@ export const acyclic = (
   edges: ReadonlyArray<{ readonly from: string; readonly to: string }>,
   index: ReadonlyMap<string, number>
 ): Dag => {
-  const [m, es] = [edges.length, Array.empty<number>()]
-  const [from, to] = [new Int32Array(m).fill(-1), new Int32Array(m).fill(-1)]
+  const m = edges.length
+  const es = Array.empty<number>()
+  const from = new Int32Array(m).fill(-1)
+  const to = new Int32Array(m).fill(-1)
   for (let k = 0; k < m; k++) {
     const e = edges[k]
     if (e === undefined) continue
-    const a = index.get(e.from), b = index.get(e.to)
+    const a = index.get(e.from)
+    const b = index.get(e.to)
     if (a === undefined || b === undefined || a === b) continue
     from[k] = a
     to[k] = b
     es.push(k)
   }
   const { start, to: out } = csr(n, from, undefined, m)
-  const rev = new Uint8Array(m), mark = new Uint8Array(n), stack = new Int32Array(n), cur = new Int32Array(n)
+  const rev = new Uint8Array(m)
+  const mark = new Uint8Array(n)
+  const stack = new Int32Array(n)
+  const cur = new Int32Array(n)
   for (let root = 0; root < n; root++) {
     if (mark[root] !== 0) continue
     let sp = 1
@@ -112,9 +119,11 @@ export class MinHeap {
     const { k, v } = this
     if (k.length === 0) return undefined
     const top: readonly [number, number] = [k[0] ?? 0, v[0] ?? 0]
-    const lk = k.pop() ?? 0, lv = v.pop() ?? 0
+    const lk = k.pop() ?? 0
+    const lv = v.pop() ?? 0
     for (let i = 0, n = k.length; n > 0;) {
-      const l = 2 * i + 1, r = 2 * i + 2
+      const l = 2 * i + 1
+      const r = 2 * i + 2
       let m = l < n && (k[l] ?? Infinity) < lk ? l : i
       if (r < n && (k[r] ?? Infinity) < (m === i ? lk : k[m] ?? Infinity)) m = r
       if (m === i) {
@@ -166,10 +175,15 @@ export const flowOrder = (
   const n = nodes.length
   const index = new Map(Array.map(nodes, (x, i) => [x.id, i]))
   const dag = acyclic(n, edges, index)
-  const [src, dst, into] = [new Int32Array(dag.es.length), new Int32Array(dag.es.length), new Int32Array(n)]
+  const src = new Int32Array(dag.es.length)
+  const dst = new Int32Array(dag.es.length)
+  const into = new Int32Array(n)
   Array.forEach(dag.es, (k, i) => {
-    const [a, b] = [endAt(dag, k, false), endAt(dag, k, true)]
-    ;[src[i], dst[i], into[b]] = [a, b, (into[b] ?? 0) + 1]
+    const a = endAt(dag, k, false)
+    const b = endAt(dag, k, true)
+    src[i] = a
+    dst[i] = b
+    into[b] = (into[b] ?? 0) + 1
   })
   return Array.map(topoSort(n, csr(n, src, dst, dag.es.length), into, (u) => u), (u) => nodes[u]?.id ?? "")
 }

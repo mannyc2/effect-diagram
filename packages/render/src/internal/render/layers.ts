@@ -135,9 +135,13 @@ const inverse = (m: Matrix): Matrix | undefined => {
 
 /** A box through a map: the box around its four corners. */
 const through = (b: Box, m: Matrix): Box => {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
   for (const [x, y] of [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]]) {
-    const [px, py] = [m[0] * (x ?? 0) + m[2] * (y ?? 0) + m[4], m[1] * (x ?? 0) + m[3] * (y ?? 0) + m[5]]
+    const px = m[0] * (x ?? 0) + m[2] * (y ?? 0) + m[4]
+    const py = m[1] * (x ?? 0) + m[3] * (y ?? 0) + m[5]
     x0 = Math.min(x0, px)
     y0 = Math.min(y0, py)
     x1 = Math.max(x1, px)
@@ -154,7 +158,10 @@ const grow = (b: Box, by: number): Box => ({
 })
 
 const union = (boxes: ReadonlyArray<Box>): Box => {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
   for (const b of boxes) {
     if (
       !(globalThis.Number.isFinite(b.x) && globalThis.Number.isFinite(b.y) && globalThis.Number.isFinite(b.width) &&
@@ -326,8 +333,10 @@ const whole = (to: Matrix, from: Matrix): readonly [number, number] | undefined 
   if (!(near(to[0], from[0]) && near(to[1], from[1]) && near(to[2], from[2]) && near(to[3], from[3]))) {
     return undefined
   }
-  const [dx, dy] = [to[4] - from[4], to[5] - from[5]]
-  const [rx, ry] = [Math.round(dx), Math.round(dy)]
+  const dx = to[4] - from[4]
+  const dy = to[5] - from[5]
+  const rx = Math.round(dx)
+  const ry = Math.round(dy)
   return Math.abs(dx - rx) <= 1e-6 && Math.abs(dy - ry) <= 1e-6 ? [rx, ry] : undefined
 }
 
@@ -349,10 +358,15 @@ const nearest = (
     if (back === undefined) continue
     const by = times(l.map, back)
     // The paste's two scales: the square roots of the eigenvalues of its linear part times its transpose.
-    const [a, b, c, d] = [by[0], by[1], by[2], by[3]]
-    const [p, q] = [a * a + b * b + c * c + d * d, Math.abs(a * d - b * c)]
+    const a = by[0]
+    const b = by[1]
+    const c = by[2]
+    const d = by[3]
+    const p = a * a + b * b + c * c + d * d
+    const q = Math.abs(a * d - b * c)
     const root = Math.sqrt(Math.max(0, p * p / 4 - q * q))
-    const [most, least] = [Math.sqrt(p / 2 + root), Math.sqrt(Math.max(0, p / 2 - root))]
+    const most = Math.sqrt(p / 2 + root)
+    const least = Math.sqrt(Math.max(0, p / 2 - root))
     if (most > LARGEST || least < SMALLEST) continue
     const off = Math.max(Math.abs(Math.log(most)), Math.abs(Math.log(least)))
     if (best === undefined || off < best.off) best = { sprite, by, off }
@@ -407,7 +421,8 @@ export const planner = (options: {
 }) => {
   const known = new Map<string, Known>()
   const sprites = new Map<string, Array<Sprite>>()
-  let [clock, made] = [0, 0]
+  let clock = 0
+  let made = 0
 
   /** A layer's extent and key, kept by its root's id for the frames after while its parts stay the same objects. */
   const measured = (id: string, content: Scene.Scene, parts: ReadonlyArray<unknown>): Known => {
@@ -463,7 +478,8 @@ export const planner = (options: {
   const paste = (frame: Planning, l: Layer, sprite: Sprite, by: Matrix | readonly [number, number]): Scene.Mark => {
     sprite.last = clock
     frame.used.push(sprite.address)
-    const [r, k] = [sprite.rect, frame.k]
+    const r = sprite.rect
+    const k = frame.k
     const moved = by.length === 2
     const [x, y] = moved ? [r.x + by[0], r.y + by[1]] : [r.x, r.y]
     return {
@@ -496,7 +512,8 @@ export const planner = (options: {
       height: Math.ceil(at.y + at.height) + 1 - y0
     }
     if (!(rect.width > 0 && rect.height > 0) || rect.width * rect.height > MOST) return undefined
-    const [s, m] = [options.scale, l.map]
+    const s = options.scale
+    const m = l.map
     const camera: Matrix = [m[0] / s, m[1] / s, m[2] / s, m[3] / s, (m[4] - rect.x) / s, (m[5] - rect.y) / s]
     const content = {
       ...l.content,
@@ -593,6 +610,7 @@ export const snapped = (scene: Scene.Scene, scale: number): Scene.Scene => {
   const c = scene.camera
   if (c === undefined) return scene
   const k = scale * scene.fit.scale
-  const [e, f] = [Math.round(c[4] * k) / k, Math.round(c[5] * k) / k]
+  const e = Math.round(c[4] * k) / k
+  const f = Math.round(c[5] * k) / k
   return e === c[4] && f === c[5] ? scene : { ...scene, camera: [c[0], c[1], c[2], c[3], e, f] }
 }

@@ -22,7 +22,8 @@ export const nonNeg = (x: number | undefined, fallback: number): number =>
 const nearCritical = (x0: number, v0: number, w: number, z: number, t: number): readonly [number, number] => {
   const g = w * Math.sqrt(z * z - 1)
   const zw = z * w
-  const [slow, fast] = [Math.exp((-(w * w) / (zw + g)) * t), Math.exp(-(zw + g) * t)]
+  const slow = Math.exp((-(w * w) / (zw + g)) * t)
+  const fast = Math.exp(-(zw + g) * t)
   // e^(−zwt) cosh(γt), and e^(−zwt) sinh(γt) / γ: through Math.sinh while γt is small, so nothing cancels.
   const ec = (slow + fast) / 2
   const es = g * t < 1
@@ -36,12 +37,16 @@ const nearCritical = (x0: number, v0: number, w: number, z: number, t: number): 
 export const springStep = (x0: number, v0: number, w: number, z: number, t: number): readonly [number, number] => {
   if (w <= 0) return [x0 + v0 * t, v0]
   if (z < 1) {
-    const [wd, e] = [w * Math.sqrt(1 - z * z), Math.exp(-z * w * t)]
-    const [c, sn, b] = [Math.cos(wd * t), Math.sin(wd * t), (v0 + z * w * x0) / wd]
+    const wd = w * Math.sqrt(1 - z * z)
+    const e = Math.exp(-z * w * t)
+    const c = Math.cos(wd * t)
+    const sn = Math.sin(wd * t)
+    const b = (v0 + z * w * x0) / wd
     return [e * (x0 * c + b * sn), e * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * sn)]
   }
   if (z === 1) {
-    const [e, b] = [Math.exp(-w * t), v0 + w * x0]
+    const e = Math.exp(-w * t)
+    const b = v0 + w * x0
     return [(x0 + b * t) * e, (v0 - w * b * t) * e]
   }
   if (z < 1.5) return nearCritical(x0, v0, w, z, t)
@@ -49,15 +54,18 @@ export const springStep = (x0: number, v0: number, w: number, z: number, t: numb
   const finite = Number.isFinite(r2)
   const r1 = finite ? (w * w) / r2 : 0
   const c1 = !finite || r1 === r2 ? x0 : (v0 - r2 * x0) / (r1 - r2)
-  const [e1, e2] = [Math.exp(r1 * t), finite ? Math.exp(r2 * t) : 0]
+  const e1 = Math.exp(r1 * t)
+  const e2 = finite ? Math.exp(r2 * t) : 0
   return [c1 * e1 + (x0 - c1) * e2, r1 * c1 * e1 + (e2 === 0 ? 0 : r2 * (x0 - c1) * e2)]
 }
 
 /** CSS cubic-bezier timing: x(s) solved by bisection, monotone for control points in [0, 1]. */
 export const bezier = ([x1, y1, x2, y2]: readonly [number, number, number, number]) => (x: number): number => {
   const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
-  const [u, v] = [clamp01(x1), clamp01(x2)]
-  let [lo, hi] = [0, 1]
+  const u = clamp01(x1)
+  const v = clamp01(x2)
+  let lo = 0
+  let hi = 1
   for (let i = 0; i < 30; i++) [lo, hi] = at(u, v, (lo + hi) / 2) < x ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2]
   return x <= 0 ? 0 : x >= 1 ? 1 : at(y1, y2, (lo + hi) / 2)
 }
@@ -122,7 +130,8 @@ export const physical = (
   const v = velocity !== undefined && Number.isFinite(velocity) ? velocity : 0
   if ("stiffness" in c) {
     // k, c and m as physics writes them: natural frequency √(k / m) rad/s, damping ratio c / (2 √(k m)).
-    const [k, m] = [nonNeg(c.stiffness, 0), c.mass !== undefined && c.mass > 0 ? c.mass : 1]
+    const k = nonNeg(c.stiffness, 0)
+    const m = c.mass !== undefined && c.mass > 0 ? c.mass : 1
     return { w: Math.sqrt(k / m), z: k > 0 ? nonNeg(c.damping, 0) / (2 * Math.sqrt(k * m)) : 0, v }
   }
   return { w: 2 * Math.PI * nonNeg(c.frequency, 0), z: nonNeg(c.damping, 0), v }

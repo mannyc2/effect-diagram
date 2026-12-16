@@ -34,7 +34,8 @@ export const BlendMode: Schema.Codec<Scene.BlendMode> = /*#__PURE__*/ Schema.Lit
 /** A gradient or a pattern a fill names. */
 // dprint-ignore: the fields of each def, a few per line
 export const FillDef: Schema.Codec<Scene.FillDef> = /*#__PURE__*/ (() => {
-  const [str, opt] = [Schema.String, Schema.optionalKey]
+  const str = Schema.String
+  const opt = Schema.optionalKey
   const path = str.check(Schema.makeFilter((s: string) =>
     s.length <= 4096 && PATH.test(s) ? undefined : "expected SVG path data: commands and numbers"
   ))
@@ -53,7 +54,8 @@ export const FillDef: Schema.Codec<Scene.FillDef> = /*#__PURE__*/ (() => {
 /** A shadow, a sticker's outline, a glow, a blur or grain. */
 // dprint-ignore: the fields of each def, a few per line
 export const EffectDef: Schema.Codec<Scene.EffectDef> = /*#__PURE__*/ (() => {
-  const [str, opt] = [Schema.String, Schema.optionalKey]
+  const str = Schema.String
+  const opt = Schema.optionalKey
   const shadow = {
     dx: within(-256, 256), dy: within(-256, 256), blur: within(0, 128), spread: opt(within(0, 64)), color: str,
     opacity: opt(share)

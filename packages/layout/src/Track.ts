@@ -76,7 +76,8 @@ const place = (
 ) => {
   const index = new Map(Array.map(lines, (name, i) => [name, i] as const))
   const n = lines.length
-  const [before, after] = [new Float64Array(n), new Float64Array(n)]
+  const before = new Float64Array(n)
+  const after = new Float64Array(n)
   const reach = (i: number, b: number, a: number) => {
     before[i] = Math.max(before[i] ?? 0, b)
     after[i] = Math.max(after[i] ?? 0, a)
@@ -90,7 +91,8 @@ const place = (
       if (i !== undefined) reach(i, b, a)
       continue
     }
-    const [i, j] = [index.get(span.from), index.get(span.to)]
+    const i = index.get(span.from)
+    const j = index.get(span.to)
     if (i === undefined || j === undefined) continue
     if (i === j) reach(i, w / 2, w / 2)
     else spans.push({ a: Math.min(i, j), b: Math.max(i, j), w })
@@ -115,14 +117,18 @@ const extent = (
   if ("on" in span) {
     const i = index.get(span.on)
     if (i === undefined) return undefined
-    const [p, g] = [pos[i] ?? 0, span.gap ?? 0]
+    const p = pos[i] ?? 0
+    const g = span.gap ?? 0
     return [span.side === "after" ? p + g : span.side === "before" ? p - g - w : p - w / 2, w]
   }
-  const [i, j] = [index.get(span.from), index.get(span.to)]
+  const i = index.get(span.from)
+  const j = index.get(span.to)
   if (i === undefined || j === undefined) return undefined
-  const [pi, pj] = [pos[i] ?? 0, pos[j] ?? 0]
+  const pi = pos[i] ?? 0
+  const pj = pos[j] ?? 0
   if (i === j) return [pi - w / 2, w]
-  const [a, b] = [Math.min(pi, pj), Math.max(pi, pj)]
+  const a = Math.min(pi, pj)
+  const b = Math.max(pi, pj)
   const align = span.align
   return [
     align === "center" ? (a + b - w) / 2 : align === "end" ? b - w : a,
@@ -141,7 +147,8 @@ export const solve = (
   options: Options = {}
 ): Solved => {
   const names = options.names ?? ((t: Layout.Targets) => ("length" in t ? t : t.ids ?? []))
-  const [em, flow] = [finiteOr(options.em, 1, 16), options.flow ?? "x"]
+  const em = finiteOr(options.em, 1, 16)
+  const flow = options.flow ?? "x"
   const unhonored: Array<{ rule: Layout.Rule; index: number }> = []
   const unmet: Array<{ rule: Layout.Rule; index: number }> = []
   const axes: Record<Axis, Array<string>> = { x: [...new Set(tracks.x)], y: [...new Set(tracks.y)] }
@@ -182,7 +189,8 @@ export const solve = (
     } else if (rule._tag === "Gap") {
       const list = axes[rule.axis]
       const at = (id: string) => list.indexOf(names([id])[0] ?? id)
-      const [a, b] = [at(rule.from), at(rule.to)]
+      const a = at(rule.from)
+      const b = at(rule.to)
       if (a < 0 || b <= a || !Number.isFinite(rule.min) || rule.min < 0) unmet.push(entry)
       else needs[rule.axis].push({ a, b, w: rule.min })
     } else if (rule._tag === "Nudge") {
@@ -213,7 +221,8 @@ export const solve = (
   const itemShift = new Map<string, [number, number]>()
   for (const { dx, dy, names: hit } of nudges) {
     for (const name of hit) {
-      const [ix, iy] = [X.index.get(name), Y.index.get(name)]
+      const ix = X.index.get(name)
+      const iy = Y.index.get(name)
       if (ix !== undefined) X.pos[ix] = (X.pos[ix] ?? 0) + dx
       if (iy !== undefined) Y.pos[iy] = (Y.pos[iy] ?? 0) + dy
       if ((ix === undefined || iy === undefined) && placedIds.has(name)) {
@@ -227,15 +236,21 @@ export const solve = (
   const boxes = new Map<string, { x: number; y: number; width: number; height: number }>()
   Array.forEach(items, (it, i) => {
     const [w, h] = dims[i] ?? [0, 0]
-    const [ex, ey] = [extent(it.x, w, X.pos, X.index), extent(it.y, h, Y.pos, Y.index)]
+    const ex = extent(it.x, w, X.pos, X.index)
+    const ey = extent(it.y, h, Y.pos, Y.index)
     if (ex === undefined || ey === undefined) return
     const sh = itemShift.get(it.id)
     boxes.set(it.id, { x: ex[0] + (sh?.[0] ?? 0), y: ey[0] + (sh?.[1] ?? 0), width: ex[1], height: ey[1] })
   })
-  let [width, height] = [X.size, Y.size]
+  let width = X.size
+  let height = Y.size
   if (nudges.length > 0) {
-    ;[width, height] = [Math.max(0, ...X.pos), Math.max(0, ...Y.pos)]
-    for (const b of boxes.values()) [width, height] = [Math.max(width, b.x + b.width), Math.max(height, b.y + b.height)]
+    width = Math.max(0, ...X.pos)
+    height = Math.max(0, ...Y.pos)
+    for (const b of boxes.values()) {
+      width = Math.max(width, b.x + b.width)
+      height = Math.max(height, b.y + b.height)
+    }
   }
   const lineMap = (axis: Axis, pos: Float64Array) => new Map(Array.map(axes[axis], (n, i) => [n, pos[i] ?? 0] as const))
   return { lines: { x: lineMap("x", X.pos), y: lineMap("y", Y.pos) }, boxes, width, height, unhonored, unmet }

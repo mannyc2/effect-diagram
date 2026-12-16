@@ -64,7 +64,8 @@ export const near = (scene: Scene.Scene, at: Point, radius: number) => {
   const cut = cuts(scene)
   return Array.sort(
     Array.flatMap(candidates(scene, around(at), radius), (i) => {
-      const [mark, there] = [scene.marks[i], drawn[i]]
+      const mark = scene.marks[i]
+      const there = drawn[i]
       const d = there === undefined ? Infinity : (cut ? reachTo(scene, mark, there, at) : distance(there, at))
       return mark === undefined || !(d <= radius) ? [] : [{ mark, distance: d }]
     }),

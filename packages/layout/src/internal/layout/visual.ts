@@ -100,7 +100,8 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
         ...(options.rules === undefined ? {} : { rules: options.rules })
       }
       return Effect.map(Effect.flatMap(solver, (s) => s.solve(request)), (placed) => {
-        const [dx, dy] = [-Math.min(0, placed.frame?.x ?? 0), -Math.min(0, placed.frame?.y ?? 0)]
+        const dx = -Math.min(0, placed.frame?.x ?? 0)
+        const dy = -Math.min(0, placed.frame?.y ?? 0)
         const moved = (p: { readonly x: number; readonly y: number }) => ({ x: p.x + dx, y: p.y + dy })
         const positions = new Map(Array.map(Record.values(placed.nodes), (n) => [n.id, moved(n.box)]))
         for (const { id, node, port } of ports) {

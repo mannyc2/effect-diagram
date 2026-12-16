@@ -124,7 +124,10 @@ export interface SpatialIndex {
 const codec = () => {
   // A scene keeps what it was drawn with, non-finite numbers too, for `lint` to report.
   // oxlint-disable-next-line effecttsgo/schema-number
-  const [num, str, opt, list] = [Schema.Number, Schema.String, Schema.optionalKey, Schema.Array]
+  const num = Schema.Number
+  const str = Schema.String
+  const opt = Schema.optionalKey
+  const list = Schema.Array
   const matrix = Schema.Tuple([num, num, num, num, num, num])
   const origin = Schema.Union([
     Schema.Literals(["center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]),

@@ -140,7 +140,8 @@ export const recallAxes = (
   axes: ReadonlyArray<Float64Array>,
   rounds = 2
 ): void => {
-  const [sums, count] = [Array.map(axes, () => new Float64Array(n)), new Int32Array(n)]
+  const sums = Array.map(axes, () => new Float64Array(n))
+  const count = new Int32Array(n)
   const add = (u: number, o: number) => {
     if (globalThis.Number.isNaN(axes[0]?.[o] ?? NaN)) return
     for (let a = 0; a < axes.length; a++) {
@@ -222,7 +223,8 @@ export const pinsOf = (graph: Graph): Map<string, Pin> => {
 
 /** The middle of the side of a box that faces `(tx, ty)`, and the way out of it. */
 export const facing = (cx: number, cy: number, w: number, h: number, tx: number, ty: number): End => {
-  const [dx, dy] = [tx - cx, ty - cy]
+  const dx = tx - cx
+  const dy = ty - cy
   if (Math.abs(dx) * h > Math.abs(dy) * w) return dx > 0 ? [cx + w / 2, cy, 1, 0] : [cx - w / 2, cy, -1, 0]
   return dy > 0 ? [cx, cy + h / 2, 0, 1] : [cx, cy - h / 2, 0, -1]
 }
@@ -282,7 +284,8 @@ export const portSides = (graph: Graph): Map<string, Layout.Side> => {
 }
 
 const loop = (cx: number, cy: number, w: number, h: number): Float64Array => {
-  const [r, x] = [Math.max(14, h / 2), cx + w / 2]
+  const r = Math.max(14, h / 2)
+  const x = cx + w / 2
   return Float64Array.of(x, cy - h / 4, x + r, cy - h / 4 - r / 2, x + r, cy + h / 4 + r / 2, x, cy + h / 4)
 }
 
@@ -299,11 +302,18 @@ export const routeAll = (
 ): Array<Float64Array> => {
   const sides = portSides(graph)
   return Array.map(graph.edges, (e, k) => {
-    const [a, b] = [index.get(e.from), index.get(e.to)]
+    const a = index.get(e.from)
+    const b = index.get(e.to)
     if (a === undefined || b === undefined || !keep(k)) return NONE
-    const [ax, ay, aw, ah] = [v(x, a), v(y, a), v(w, a), v(h, a)]
+    const ax = v(x, a)
+    const ay = v(y, a)
+    const aw = v(w, a)
+    const ah = v(h, a)
     if (a === b) return loop(ax, ay, aw, ah)
-    const [bx, by, bw, bh] = [v(x, b), v(y, b), v(w, b), v(h, b)]
+    const bx = v(x, b)
+    const by = v(y, b)
+    const bw = v(w, b)
+    const bh = v(h, b)
     return link(
       portEnd(ax, ay, aw, ah, bx, by, sides.get(`${e.id}\u0000from`), dirOf(a)),
       portEnd(bx, by, bw, bh, ax, ay, sides.get(`${e.id}\u0000to`), dirOf(b))
@@ -339,10 +349,12 @@ export const misaligned = (
     if (r._tag !== "Align") continue
     const [at, ext] = r.axis === "x" ? [x, size.w] : [y, size.h]
     const side = r.at === "start" ? -0.5 : r.at === "end" ? 0.5 : 0
-    let [lo, hi] = [Infinity, -Infinity]
+    let lo = Infinity
+    let hi = -Infinity
     for (const i of members(r.targets, index)) {
       const p = v(at, i) + side * v(ext, i)
-      ;[lo, hi] = [Math.min(lo, p), Math.max(hi, p)]
+      lo = Math.min(lo, p)
+      hi = Math.max(hi, p)
     }
     if (hi - lo > 0.5) out.push(r)
   }
@@ -358,7 +370,8 @@ export const finishPlaced = (
   size: { readonly w: Float64Array; readonly h: Float64Array },
   unmet: Array<Rule>
 ): Placed => {
-  let [width, height] = [0, 0]
+  let width = 0
+  let height = 0
   for (let i = 0; i < x.length; i++) {
     width = Math.max(width, v(x, i) + v(size.w, i) / 2)
     height = Math.max(height, v(y, i) + v(size.h, i) / 2)
@@ -381,7 +394,8 @@ export const adjOf = (
 ): Array<Array<number>> => {
   const adj = lists<number>(graph.nodes.length)
   for (const e of graph.edges) {
-    const [a, b] = [index.get(e.from), index.get(e.to)]
+    const a = index.get(e.from)
+    const b = index.get(e.to)
     if (a === undefined || b === undefined || a === b) continue
     adj[a]?.push(b)
     if (undirected) adj[b]?.push(a)
@@ -391,7 +405,8 @@ export const adjOf = (
 
 /** Shifts centres `p` (with extents `ext`) so the least edge sits at 0; returns the resulting span. */
 export const shiftToOrigin = (p: Float64Array, ext: Float64Array): number => {
-  let [lo, hi] = [Infinity, 0]
+  let lo = Infinity
+  let hi = 0
   for (let i = 0; i < p.length; i++) lo = Math.min(lo, v(p, i) - v(ext, i) / 2)
   if (!globalThis.Number.isFinite(lo)) return 0
   for (let i = 0; i < p.length; i++) {

@@ -35,7 +35,8 @@ const shrink = (
   to: Scene.Size
 ): Effect.Effect<Uint8Array, PngError> =>
   Effect.gen(function*() {
-    let [now, size] = [bytes, from]
+    let now = bytes
+    let size = from
     while (size.width > 2 * to.width && size.height > 2 * to.height) {
       const half = { width: Math.ceil(size.width / 2), height: Math.ceil(size.height / 2) }
       now = yield* drawn(draw, scale, now, half)
@@ -51,7 +52,8 @@ const drawn = (
   bytes: Uint8Array,
   size: Scene.Size
 ): Effect.Effect<Uint8Array, PngError> => {
-  const [w, h] = [size.width / scale, size.height / scale]
+  const w = size.width / scale
+  const h = size.height / scale
   return draw(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image href="${
       pictureAt(0)
@@ -70,7 +72,8 @@ export const picturesFor = (draw: Draw, scale: number, wanted: Scene.Manifest["i
   Effect.gen(function*() {
     const found = yield* resolveAll([...wanted.keys()])
     const kept = yield* Effect.forEach(found, ([href, picture]) => {
-      const [own, css] = [sizeOf(picture.bytes), wanted.get(href)]
+      const own = sizeOf(picture.bytes)
+      const css = wanted.get(href)
       if (own === undefined || css === undefined || !(own.width > 0 && own.height > 0)) {
         return Effect.succeed(entry(href, picture.bytes))
       }

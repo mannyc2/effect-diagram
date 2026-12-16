@@ -78,7 +78,8 @@ export const draw = (
     ),
     edges: Array.flatMap(parts, (p): Array<Kit.EdgeSpec> => {
       if (!p.line) return []
-      const [from, to] = [named(p, (r) => r.end === "from").to, named(p, (r) => r.end === "to").to]
+      const from = named(p, (r) => r.end === "from").to
+      const to = named(p, (r) => r.end === "to").to
       if (Option.isSome(from) && Option.isSome(to)) {
         return [{
           ...box(p),

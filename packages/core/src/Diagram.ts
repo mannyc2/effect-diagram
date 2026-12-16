@@ -536,7 +536,8 @@ const responsiveWith = <M, E>(
     const measure = yield* measureFor(look)
     const engines = Record.values((yield* Layout.Engines).engines)
     const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines })
-    const [units, fitted] = [Kernel.limits().maxUnits, new Map<number, Pipeline.Fitted | undefined>()]
+    const units = Kernel.limits().maxUnits
+    const fitted = new Map<number, Pipeline.Fitted | undefined>()
     const same = p.previous === undefined && !Array.some(engines, Layout.isEffectEngine) &&
       Math.max(11, p.minText) === 12 &&
       Kernel.limits(yield* Kernel.Budget).maxUnits >= units

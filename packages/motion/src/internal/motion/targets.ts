@@ -154,7 +154,10 @@ const blurName = (radius: number) => copyId("", `blur-${radius}`)
 
 /** The cut a wipe makes of `b` (a few px wider, so strokes on its edge show), `share` of it shown. */
 const wiped = (b: Scene.Box, wipe: NonNullable<State["wipe"]>): Scene.ClipShape => {
-  const [x, y, w, h] = [b.x - 4, b.y - 4, b.width + 8, b.height + 8]
+  const x = b.x - 4
+  const y = b.y - 4
+  const w = b.width + 8
+  const h = b.height + 8
   const s = wipe.share
   switch (wipe.direction) {
     case "right":

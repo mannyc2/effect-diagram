@@ -52,7 +52,8 @@ const sameBytes = (a: ReadonlyArray<Uint8Array>, b: ReadonlyArray<Uint8Array>): 
   if (a.length !== b.length) return false
   // pattern-exception: PAT-04 — a comparison over a face's every byte (no Effect form: typed-array math)
   for (let k = 0; k < a.length; k++) {
-    const [x, y] = [a[k], b[k]]
+    const x = a[k]
+    const y = b[k]
     if (x === y) continue
     if (x === undefined || y === undefined || x.length !== y.length) return false
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false

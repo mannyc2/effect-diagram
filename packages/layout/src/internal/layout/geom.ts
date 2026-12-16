@@ -44,7 +44,8 @@ export const growPts = (b: Extent, p: ArrayLike<number>): void => {
 }
 
 export const straight = (x0: number, y0: number, x1: number, y1: number): Float64Array => {
-  const [dx, dy] = [(x1 - x0) / 3, (y1 - y0) / 3]
+  const dx = (x1 - x0) / 3
+  const dy = (y1 - y0) / 3
   return Float64Array.of(x0, y0, x0 + dx, y0 + dy, x0 + 2 * dx, y0 + 2 * dy, x1, y1)
 }
 
@@ -53,24 +54,33 @@ export const rounded = (pts: ReadonlyArray<Pt>, radius: number): Float64Array =>
   let [cx, cy] = pts[0] ?? [0, 0]
   const out: Array<number> = [cx, cy]
   const line = (x: number, y: number) => {
-    const [dx, dy] = [(x - cx) / 3, (y - cy) / 3]
+    const dx = (x - cx) / 3
+    const dy = (y - cy) / 3
     out.push(cx + dx, cy + dy, cx + 2 * dx, cy + 2 * dy, x, y)
-    ;[cx, cy] = [x, y]
+    cx = x
+    cy = y
   }
   for (let i = 1; i < pts.length; i++) {
-    const [[px, py], next] = [pts[i] ?? [0, 0], pts[i + 1]]
+    const [px, py] = pts[i] ?? [0, 0]
+    const next = pts[i + 1]
     if (next === undefined) {
       line(px, py)
       break
     }
-    const [l0, l1] = [Math.hypot(px - cx, py - cy), Math.hypot(next[0] - px, next[1] - py)]
+    const l0 = Math.hypot(px - cx, py - cy)
+    const l1 = Math.hypot(next[0] - px, next[1] - py)
     if (l0 < 1e-9 || l1 < 1e-9) continue
-    const [d0x, d0y, d1x, d1y] = [(px - cx) / l0, (py - cy) / l0, (next[0] - px) / l1, (next[1] - py) / l1]
+    const d0x = (px - cx) / l0
+    const d0y = (py - cy) / l0
+    const d1x = (next[0] - px) / l1
+    const d1y = (next[1] - py) / l1
     const r = Math.min(radius, l0 / 2, l1 / 2)
     line(px - d0x * r, py - d0y * r)
-    const [qx, qy] = [px + d1x * r, py + d1y * r]
+    const qx = px + d1x * r
+    const qy = py + d1y * r
     out.push(cx + d0x * r * K, cy + d0y * r * K, qx - d1x * r * K, qy - d1y * r * K, qx, qy)
-    ;[cx, cy] = [qx, qy]
+    cx = qx
+    cy = qy
   }
   return Float64Array.from(out)
 }
@@ -82,12 +92,16 @@ interface SpatialGrid {
 
 /** 2D spatial hash grid; scans linearly below `minCount` or on wide queries (never drops normal boxes). */
 export const spatialGrid = (boxes: ReadonlyArray<Box4>, cell = 128, minCount = 48, maxCells = 64): SpatialGrid => {
-  const count = boxes.length, cells = new Map<number, Array<number>>(), wide = new Array<number>()
+  const count = boxes.length
+  const cells = new Map<number, Array<number>>()
+  const wide = new Array<number>()
   const indexed = count > minCount
   for (let i = 0; indexed && i < count; i++) {
     const b = boxes[i] ?? NO_BOX
-    const cx0 = Math.floor(b[0] / cell), cx1 = Math.floor(b[2] / cell)
-    const cy0 = Math.floor(b[1] / cell), cy1 = Math.floor(b[3] / cell)
+    const cx0 = Math.floor(b[0] / cell)
+    const cx1 = Math.floor(b[2] / cell)
+    const cy0 = Math.floor(b[1] / cell)
+    const cy1 = Math.floor(b[3] / cell)
     if (!((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= maxCells)) {
       wide.push(i)
       continue
@@ -106,8 +120,10 @@ export const spatialGrid = (boxes: ReadonlyArray<Box4>, cell = 128, minCount = 4
   return {
     cell,
     some(x0, y0, x1, y1, test) {
-      const cx0 = Math.floor(x0 / cell), cx1 = Math.floor(x1 / cell)
-      const cy0 = Math.floor(y0 / cell), cy1 = Math.floor(y1 / cell)
+      const cx0 = Math.floor(x0 / cell)
+      const cx1 = Math.floor(x1 / cell)
+      const cy0 = Math.floor(y0 / cell)
+      const cy1 = Math.floor(y1 / cell)
       if (!indexed || !((cx1 - cx0 + 1) * (cy1 - cy0 + 1) <= maxCells * 16)) {
         for (let i = 0; i < count; i++) if (test(i)) return true
         return false

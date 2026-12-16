@@ -94,7 +94,9 @@ const LEANS: ReadonlySet<Scene.PatternKind> = /*#__PURE__*/ new Set(["hatch", "c
 
 /** What one tile of a pattern draws: a dot, lines through its middle, a band over half of it, or its own path. */
 const tile = (p: Pattern): DefNode => {
-  const [s, h, opacity] = [num(p.size), num(p.size / 2), unless(p.opacity, 1)]
+  const s = num(p.size)
+  const h = num(p.size / 2)
+  const opacity = unless(p.opacity, 1)
   const shape = (tag: string, attrs: DefNode["attrs"]): DefNode => ({
     tag,
     attrs: { ...attrs, opacity },
@@ -132,7 +134,8 @@ export const fillNode = (def: Scene.FillDef): DefNode => {
     case "LinearGradient": {
       // The line through the box's middle at the angle, ending where the farthest corners meet it square on.
       const a = (def.angle * Math.PI) / 180
-      const [dx, dy] = [Math.cos(a), Math.sin(a)]
+      const dx = Math.cos(a)
+      const dy = Math.sin(a)
       const r = (Math.abs(dx) + Math.abs(dy)) / 2
       const ends = { x1: fine(0.5 - dx * r), y1: fine(0.5 - dy * r), x2: fine(0.5 + dx * r), y2: fine(0.5 + dy * r) }
       return node("linearGradient", ends, stopsOf(def.stops))
@@ -144,7 +147,8 @@ export const fillNode = (def: Scene.FillDef): DefNode => {
         stopsOf(def.stops)
       )
     case "Pattern": {
-      const [size, angle] = [num(def.size), def.angle ?? (LEANS.has(def.kind) ? 45 : 0)]
+      const size = num(def.size)
+      const angle = def.angle ?? (LEANS.has(def.kind) ? 45 : 0)
       const ground: ReadonlyArray<DefNode> = def.background === undefined ? NONE : [{
         tag: "rect",
         attrs: { width: size, height: size },
@@ -290,7 +294,8 @@ const noiseOf = (out: Array<DefNode>, e: Scene.Grain, at: string, corner: Corner
     }))
     return
   }
-  const [x, y] = [Math.floor(corner.x / TILE) * TILE, Math.floor(corner.y / TILE) * TILE]
+  const x = Math.floor(corner.x / TILE) * TILE
+  const y = Math.floor(corner.y / TILE) * TILE
   out.push(
     {
       tag: "feImage",
@@ -389,7 +394,8 @@ const filterNode = (
   let cur = "SourceGraphic"
   for (const [i, e] of effects.entries()) cur = lower(out, e, cur, `e${i}`, corner, noise)
   if (out.length === 0) return undefined
-  const [w, h] = [box.width, box.height]
+  const w = box.width
+  const h = box.height
   const region = w >= 1 && h >= 1
     ? { x: num(-up(pad / w)), y: num(-up(pad / h)), width: num(1 + 2 * up(pad / w)), height: num(1 + 2 * up(pad / h)) }
     : {
@@ -409,7 +415,8 @@ const filterNode = (
 export const clipNode = (c: Scene.ClipShape): DefNode => {
   switch (c._tag) {
     case "Rect": {
-      const [w, h] = [Math.max(0, c.width), Math.max(0, c.height)]
+      const w = Math.max(0, c.width)
+      const h = Math.max(0, c.height)
       const rx = c.radius !== undefined && c.radius > 0 ? num(Math.min(c.radius, w / 2, h / 2)) : undefined
       return node("clipPath", {}, [node("rect", { x: num(c.x), y: num(c.y), width: num(w), height: num(h), rx })])
     }

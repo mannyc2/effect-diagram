@@ -42,10 +42,12 @@ export const framed = (
   scene: Scene.Scene,
   frame: Viewport.Viewport
 ): { readonly scene: Scene.Scene; readonly home: Box } => {
-  const [sx, sy] = [frame.width / scene.width, frame.height / scene.height]
+  const sx = frame.width / scene.width
+  const sy = frame.height / scene.height
   const raw = frame.fit === "none" ? 1 : frame.fit === "cover" ? Math.max(sx, sy) : Math.min(sx, sy)
   const k = globalThis.Number.isFinite(raw) && raw > 0 ? raw : 1
-  const [e, f] = [(frame.width - k * scene.width) / 2, (frame.height - k * scene.height) / 2]
+  const e = (frame.width - k * scene.width) / 2
+  const f = (frame.height - k * scene.height) / 2
   const home = { x: e, y: f, width: k * scene.width, height: k * scene.height }
   const sized = { ...scene, width: frame.width, height: frame.height }
   if (k === 1 && e === 0 && f === 0) return { scene: sized, home }
@@ -118,13 +120,17 @@ export const shoot = (
     return { ...end, zoom: mixed(aimOf(box, rotate, iw, ih, a).zoom, end.zoom, p) }
   }
   const flown = (f: Flight) => {
-    const [from, to] = [aimOf(a.box, a.rotate, iw, ih, a), aimOf(b.box, b.rotate, iw, ih, b)]
+    const from = aimOf(a.box, a.rotate, iw, ih, a)
+    const to = aimOf(b.box, b.rotate, iw, ih, b)
     return from.zoom > 0 && to.zoom > 0
       ? Camera.interpolate(Camera.make(from), Camera.make(to), p, { mode: f.mode, rho: f.rho, span: iw })
       : lerped()
   }
   const aim = flight !== undefined && p > 0 && p < 1 ? flown(flight) : lerped()
-  const [k, rotate, cx, cy] = [aim.zoom, aim.rotate, aim.x, aim.y]
+  const k = aim.zoom
+  const rotate = aim.rotate
+  const cx = aim.x
+  const cy = aim.y
   if (!globalThis.Number.isFinite(k) || k <= 0) return scene
   const t = scene.camera ?? ID
   const ox = (into === undefined ? 0 : into.x) + iw / 2
@@ -136,7 +142,8 @@ export const shoot = (
     return { ...scene, camera: [k * t[0], k * t[1], k * t[2], k * t[3], k * t[4] + e, k * t[5] + f] }
   }
   const r = (rotate * Math.PI) / 180
-  const [c, s] = [Math.cos(r), Math.sin(r)]
+  const c = Math.cos(r)
+  const s = Math.sin(r)
   const turned: Matrix = [k * c, k * s, -k * s, k * c, ox - k * (c * cx - s * cy), oy - k * (s * cx + c * cy)]
   return { ...scene, camera: after(turned, t) }
 }
@@ -154,6 +161,7 @@ export const mapped = (b: Box, m: Matrix | undefined): Box => {
       py.push(m[1] * cx + m[3] * cy + m[5])
     }
   }
-  const [x0, y0] = [Number.ReducerMin.combineAll(px), Number.ReducerMin.combineAll(py)]
+  const x0 = Number.ReducerMin.combineAll(px)
+  const y0 = Number.ReducerMin.combineAll(py)
   return { x: x0, y: y0, width: Number.ReducerMax.combineAll(px) - x0, height: Number.ReducerMax.combineAll(py) - y0 }
 }

@@ -62,7 +62,8 @@ export const effectsOf = (
 const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<string> | undefined): void => {
   for (const e of effectsOf(scene.defs, names)) {
     if (e._tag !== "Grain" || e.amount <= 0) continue
-    const [size, seed] = [e.size ?? 1, e.seed ?? 0]
+    const size = e.size ?? 1
+    const seed = e.seed ?? 0
     needs.grains.set(grainKey(size, seed), [size, seed])
   }
 }

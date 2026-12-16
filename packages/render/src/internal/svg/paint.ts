@@ -118,7 +118,8 @@ export const define = (w: Writer, n: DefNode): string => {
   const body = writeNode(n, (c) => colourAttr(w, fx, c))
   const known = fx.ids.get(body)
   if (known !== undefined) return known
-  let [h, seed] = [Digest.of(body), 0]
+  let h = Digest.of(body)
+  let seed = 0
   while (fx.taken.has(h)) h = Digest.of(body, ++seed)
   fx.taken.add(h)
   fx.ids.set(body, h)
@@ -161,7 +162,8 @@ export const tilesOf = (
     const key = `${size} ${seed}`
     let ref = made.get(key)
     if (ref === undefined) {
-      const [given, n] = [tile(size, seed), made.size]
+      const given = tile(size, seed)
+      const n = made.size
       const href = given === undefined ? undefined : loadAsIs(given)
       ref = href === undefined ? "" : `#${PREFIX}:noise-${n}`
       if (href !== undefined) {

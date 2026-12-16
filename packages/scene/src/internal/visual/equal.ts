@@ -29,7 +29,8 @@ const fields = (o: object): ReadonlyArray<readonly [string, unknown]> => {
 /** Whether two objects of one prototype have equal fields, closures aside where a key and version stand for them. */
 export const sameFields = (a: object, b: object): boolean => {
   if (a === b) return true
-  const [x, y] = [fields(a), fields(b)]
+  const x = fields(a)
+  const y = fields(b)
   if (x.length !== y.length) return false
   const other = new Map(y)
   return Array.every(x, ([key, value]) => other.has(key) && Equal.equals(value, other.get(key)))

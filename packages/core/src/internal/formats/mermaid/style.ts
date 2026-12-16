@@ -42,7 +42,8 @@ export const classify = (part: { class?: string | undefined }, name: string): vo
 
 /** Mermaid's CSS as a look style: entries missing `:` or unsupported properties are reported `lossy`. */
 export const styleOf = (css: string, cx?: { readonly report: Grammar.Report }): Style => {
-  const [out, left]: [Style, Array<string>] = [{}, []]
+  const out: Style = {}
+  const left: Array<string> = []
   for (const raw of String.split(css, /(?<!\\),(?![^(]*\))/)) {
     const part = String.trim(String.replace(raw, /\\,/g, ","))
     if (part === "") continue
@@ -51,7 +52,8 @@ export const styleOf = (css: string, cx?: { readonly report: Grammar.Report }): 
       left.push(part)
       continue
     }
-    const [k, v] = [String.trim(String.slice(part, 0, at.value)), String.trim(String.slice(part, at.value + 1))]
+    const k = String.trim(String.slice(part, 0, at.value))
+    const v = String.trim(String.slice(part, at.value + 1))
     const n = Number.parseFloat(v)
     if (k === "fill" || k === "stroke" || k === "color") out[k] = v
     else if (k === "stroke-width" && Number.isFinite(n)) out.strokeWidth = n
@@ -87,7 +89,8 @@ export const cssOf = (set: Look.Style): string | undefined => {
  * `classDef default <css>`, one part's of `coll` that `has` as `style <id> <css>`.
  */
 export const ruleLine = (r: Look.Rule, coll: string, has: (id: string) => boolean): string | undefined => {
-  const [css, w] = [cssOf(r.set), r.when]
+  const css = cssOf(r.set)
+  const w = r.when
   if (css === undefined || Struct.keys(w).length !== 1) return undefined
   if (w.class && /^[\p{L}\p{N}_-]+$/u.test(w.class) && w.class !== "default") return `classDef ${w.class} ${css}`
   if (w.collection === coll) return `classDef default ${css}`

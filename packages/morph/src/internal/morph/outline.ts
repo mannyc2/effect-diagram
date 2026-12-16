@@ -34,7 +34,10 @@ export const segmentsOf = (points: ReadonlyArray<number>): number => Math.max(0,
 export const closedExplicitly = (points: ReadonlyArray<number>): ReadonlyArray<number> => {
   const n = points.length
   if (n < 2) return points
-  const [x0, y0, x1, y1] = [pt(points, 0), pt(points, 1), pt(points, n - 2), pt(points, n - 1)]
+  const x0 = pt(points, 0)
+  const y0 = pt(points, 1)
+  const x1 = pt(points, n - 2)
+  const y1 = pt(points, n - 1)
   if (x0 === x1 && y0 === y1) return points
   return [...points, x1 + (x0 - x1) / 3, y1 + (y0 - y1) / 3, x1 + ((x0 - x1) * 2) / 3, y1 + ((y0 - y1) * 2) / 3, x0, y0]
 }
@@ -69,8 +72,12 @@ export const rotated = (points: ReadonlyArray<number>, k: number): ReadonlyArray
 
 /** The mean of a closed chain's `n` corners (its closing point, the start again, left out). */
 const centroid = (p: ReadonlyArray<number>, n: number): readonly [number, number] => {
-  let [x, y] = [0, 0]
-  for (let s = 0; s < n; s++) [x, y] = [x + pt(p, 6 * s) / n, y + pt(p, 6 * s + 1) / n]
+  let x = 0
+  let y = 0
+  for (let s = 0; s < n; s++) {
+    x = x + pt(p, 6 * s) / n
+    y = y + pt(p, 6 * s + 1) / n
+  }
   return [x, y]
 }
 
@@ -90,7 +97,8 @@ const distance = (
   const n = Math.max(1, segmentsOf(a))
   let d = 0
   for (let s = 0; s < n && d < most; s++) {
-    const [i, j] = [6 * s, 6 * ((s + k) % n)]
+    const i = 6 * s
+    const j = 6 * ((s + k) % n)
     d += (pt(a, i) - ax - pt(b, j) + bx) ** 2 + (pt(a, i + 1) - ay - pt(b, j + 1) + by) ** 2
   }
   return d
@@ -99,11 +107,16 @@ const distance = (
 /** The start of closed `b` that fits closed `a` best, and how far off it is. */
 const bestTurn = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): { readonly k: number; readonly d: number } => {
   const n = Math.max(1, segmentsOf(a))
-  const [ca, cb] = [centroid(a, n), centroid(b, n)]
-  let [best, bestD] = [0, Infinity]
+  const ca = centroid(a, n)
+  const cb = centroid(b, n)
+  let best = 0
+  let bestD = Infinity
   for (let k = 0; k < n; k++) {
     const d = distance(a, b, k, bestD, ca, cb)
-    if (d < bestD) [best, bestD] = [k, d]
+    if (d < bestD) {
+      best = k
+      bestD = d
+    }
   }
   return { k: best, d: bestD }
 }
@@ -142,9 +155,18 @@ const shares = (p: ReadonlyArray<number>, total: number): ReadonlyArray<number> 
 /** One cubic split at `t`: the six numbers of its first piece after the start, and its second piece's eight. */
 const split = (c: ReadonlyArray<number>, t: number): readonly [ReadonlyArray<number>, ReadonlyArray<number>] => {
   const l = (a: number, b: number) => pt(c, a) + (pt(c, b) - pt(c, a)) * t
-  const [ax, ay, bx, by, cx, cy] = [l(0, 2), l(1, 3), l(2, 4), l(3, 5), l(4, 6), l(5, 7)]
-  const [dx, dy, ex, ey] = [ax + (bx - ax) * t, ay + (by - ay) * t, bx + (cx - bx) * t, by + (cy - by) * t]
-  const [fx, fy] = [dx + (ex - dx) * t, dy + (ey - dy) * t]
+  const ax = l(0, 2)
+  const ay = l(1, 3)
+  const bx = l(2, 4)
+  const by = l(3, 5)
+  const cx = l(4, 6)
+  const cy = l(5, 7)
+  const dx = ax + (bx - ax) * t
+  const dy = ay + (by - ay) * t
+  const ex = bx + (cx - bx) * t
+  const ey = by + (cy - by) * t
+  const fx = dx + (ex - dx) * t
+  const fy = dy + (ey - dy) * t
   return [[ax, ay, dx, dy, fx, fy], [fx, fy, ex, ey, cx, cy, pt(c, 6), pt(c, 7)]]
 }
 
@@ -175,12 +197,14 @@ const lengthOf = (p: ReadonlyArray<number>): number => {
 
 /** `b` closed and turned to fit closed `a` of as many segments: same winding, best start. */
 const fitClosed = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): ReadonlyArray<number> => {
-  const [sa, sb] = [signedArea(a), signedArea(b)]
+  const sa = signedArea(a)
+  const sb = signedArea(b)
   if (sa !== 0 && sb !== 0) {
     const turned = Math.sign(sa) === Math.sign(sb) ? b : reversed(b)
     return rotated(turned, bestTurn(a, turned).k)
   }
-  const [fwd, back] = [bestTurn(a, b), bestTurn(a, reversed(b))]
+  const fwd = bestTurn(a, b)
+  const back = bestTurn(a, reversed(b))
   return back.d < fwd.d ? rotated(reversed(b), back.k) : rotated(b, fwd.k)
 }
 
@@ -192,7 +216,8 @@ const fitClosed = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): Readonly
 export const fitsAsWritten = (ca: Scene.Contour, cb: Scene.Contour): boolean => {
   if (linesMeetLoops([ca, cb])) return false
   if (!ca.closed || !cb.closed) return true
-  const [pa, pb] = [closedExplicitly(ca.points), closedExplicitly(cb.points)]
+  const pa = closedExplicitly(ca.points)
+  const pb = closedExplicitly(cb.points)
   if (pa.length !== pb.length) return true
   const fitted = fitClosed(pa, pb)
   return fitted === pb
@@ -262,13 +287,17 @@ const marksOf = (
   const n = segmentsOf(p)
   const c = centroid(p, n)
   const room = n >= 2 * least
-  let [best, most]: [readonly [number, number], number] = [[0, 1], Infinity]
+  let best: readonly [number, number] = [0, 1]
+  let most: number = Infinity
   for (let i = 0; i < n; i++) {
     const a = apart(about(p, i, c), start)
     for (let j = 0; j < n && a < most; j++) {
       const k = (j - i + n) % n
       const d = a + apart(about(p, j, c), end)
-      if (j !== i && (!room || (k >= least && n - k >= least)) && d < most) [best, most] = [[i, j], d]
+      if (j !== i && (!room || (k >= least && n - k >= least)) && d < most) {
+        best = [i, j]
+        most = d
+      }
     }
   }
   return best
@@ -369,7 +398,8 @@ export const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paire
   }
   const closed = ca.closed && cb.closed
   const [pa, pb] = closed ? [closedExplicitly(ca.points), closedExplicitly(cb.points)] : [ca.points, cb.points]
-  const [sa, sb] = [segmentsOf(pa), segmentsOf(pb)]
+  const sa = segmentsOf(pa)
+  const sb = segmentsOf(pb)
   if (sa === 0 || sb === 0) return undefined
   const floor = ca.closed || cb.closed
     ? Number.clamp(Math.floor(Math.max(lengthOf(pa), lengthOf(pb)) / Math.max(1e-9, resample)), {
@@ -378,7 +408,8 @@ export const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paire
     })
     : 0
   const n = sa === sb && ca.closed === cb.closed ? sa : Math.max(floor, sa, sb)
-  const [fa, fb] = [subdivide(pa, n), subdivide(pb, n)]
+  const fa = subdivide(pa, n)
+  const fb = subdivide(pb, n)
   if (fa.length !== fb.length) return undefined
   return { from: fa, to: closed ? fitClosed(fa, fb) : fitOpen(fa, fb), closed: cb.closed }
 }
@@ -386,8 +417,12 @@ export const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paire
 /** A contour of `segments` segments all at the centroid of `c`'s points: a hole that grows from nothing. */
 const collapsed = (c: Scene.Contour): Scene.Contour => {
   const n = Math.floor(c.points.length / 2)
-  let [x, y] = [0, 0]
-  for (let i = 0; i < n; i++) [x, y] = [x + pt(c.points, 2 * i) / n, y + pt(c.points, 2 * i + 1) / n]
+  let x = 0
+  let y = 0
+  for (let i = 0; i < n; i++) {
+    x = x + pt(c.points, 2 * i) / n
+    y = y + pt(c.points, 2 * i + 1) / n
+  }
   return {
     points: globalThis.Array.from({ length: c.points.length }, (_, i) => (i % 2 === 0 ? x : y)),
     closed: c.closed
@@ -461,7 +496,8 @@ export const pairOutlines = (
 ): ReadonlyArray<Paired> | undefined => {
   const out: Array<Paired> = []
   for (let k = 0; k < Math.max(oa.contours.length, ob.contours.length); k++) {
-    const [ca, cb] = [oa.contours[k], ob.contours[k]]
+    const ca = oa.contours[k]
+    const cb = ob.contours[k]
     const q = ca !== undefined && cb !== undefined
       ? align(ca, cb, resample)
       : ca !== undefined

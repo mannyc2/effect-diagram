@@ -88,7 +88,8 @@ const colourMix = (x: string | undefined, y: string | undefined, ctx: Ctx): ((p:
       return Option.getOrElse(mixColors([x, y], [1 - t, t], ctx.plan.space), () => (t < 0.5 ? x : y))
     }
   }
-  const [a, b] = [ctx.paints.swatchOf(x), ctx.paints.swatchOf(y)]
+  const a = ctx.paints.swatchOf(x)
+  const b = ctx.paints.swatchOf(y)
   if (a === undefined || b === undefined) return undefined
   return (p) => {
     const t = clamp01(p)
@@ -122,8 +123,11 @@ const after = (t: Tween, f: (m: Mark, p: number) => Mark): Tween => (p, out) => 
 
 /** The paint of `b` at `p` of the way from `a`'s: numbers lerped and written colours blended, where they change. */
 const blendPaint = (a: Scene.Paint, b: Scene.Paint, ctx: Ctx) => {
-  const [op, sw, dO] = [a.opacity !== b.opacity, a.strokeWidth !== b.strokeWidth, a.dashOffset !== b.dashOffset]
-  const [fill, stroke] = [colourMix(a.fill, b.fill, ctx), colourMix(a.stroke, b.stroke, ctx)]
+  const op = a.opacity !== b.opacity
+  const sw = a.strokeWidth !== b.strokeWidth
+  const dO = a.dashOffset !== b.dashOffset
+  const fill = colourMix(a.fill, b.fill, ctx)
+  const stroke = colourMix(a.stroke, b.stroke, ctx)
   const still = !op && !sw && !dO && fill === undefined && stroke === undefined
   return {
     still,
@@ -143,7 +147,8 @@ const blendPaint = (a: Scene.Paint, b: Scene.Paint, ctx: Ctx) => {
 }
 
 const painted = (a: Mark, b: Mark, at: (p: number) => Mark, ctx: Ctx): Tween => {
-  const [ap, bp] = [a.paint ?? {}, b.paint ?? {}]
+  const ap = a.paint ?? {}
+  const bp = b.paint ?? {}
   const paint = blendPaint(ap, bp, ctx)
   if (paint.discrete && sameClip(a, b)) {
     return paint.still ? (p, out) => void out.push(at(p)) : (p, out) => void out.push(paint.at(at(p), p))
@@ -166,7 +171,8 @@ const crossFade = <M extends Mark>(a: M, b: M, move: (m: M, p: number) => Mark =
 
 /** Two shapes morphed: their outlines matched (corners kept, windings alike), else cross-faded. */
 const morph = (a: Shape, b: Shape, ctx: Ctx): Tween => {
-  const [oa, ob] = [Scene.outline(a), Scene.outline(b)]
+  const oa = Scene.outline(a)
+  const ob = Scene.outline(b)
   const pairs = pairOutlines(oa, ob, ctx.plan.resample)
   if (pairs === undefined) return crossFade<Mark>(a, b)
   if (b._tag === "Path" && Array.every(pairs, (q) => sameList(q.from, q.to))) return painted(a, b, () => b, ctx)
@@ -187,7 +193,8 @@ const morph = (a: Shape, b: Shape, ctx: Ctx): Tween => {
 }
 
 const textTween = (a: Scene.Text, b: Scene.Text, ctx: Ctx): Tween => {
-  const [ba, bb] = [Scene.bounds([a]), Scene.bounds([b])]
+  const ba = Scene.bounds([a])
+  const bb = Scene.bounds([b])
   const move = (m: Scene.Text, p: number) => {
     const at = m === a ? ba : bb
     return Scene.move(m, { x: lerp(ba.x, bb.x, p) - at.x, y: lerp(ba.y, bb.y, p) - at.y })
@@ -265,7 +272,8 @@ const nums = (list: ReadonlyArray<number> | undefined): string | undefined => {
 const standing: Kind = {
   of: (m) => {
     const b = Scene.bounds([m])
-    const [transform, box] = [nums(m.transform), nums([b.x, b.y, b.width, b.height])]
+    const transform = nums(m.transform)
+    const box = nums([b.x, b.y, b.width, b.height])
     return transform === undefined || box === undefined ? undefined : `${m._tag}|${transform}|${box}`
   },
   alike
@@ -296,7 +304,8 @@ const mergeDefs = <D>(
  */
 const mergePalettes = (from: Scene.Scene, to: Scene.Scene) => {
   const palette: Record<string, Scene.Swatch> = { ...from.palette, ...to.palette }
-  const [clash, effects] = [new Set<string>(), new Set<string>()]
+  const clash = new Set<string>()
+  const effects = new Set<string>()
   for (const [k, s] of Record.toEntries(from.palette)) {
     const t = Record.get(to.palette, k)
     if (Option.isSome(t) && (s.light !== t.value.light || s.dark !== t.value.dark)) {
@@ -351,7 +360,8 @@ const mergeGroups = (from: Scene.Scene, to: Scene.Scene) => {
     const done = known.get(id)
     if (done !== undefined) return done
     known.set(id, false) // A loop is cut where it closes.
-    const [g, t] = [mine.get(id), theirs.get(id)]
+    const g = mine.get(id)
+    const t = theirs.get(id)
     const out = g !== undefined && t !== undefined &&
       (!Patch.same(g, t) || (g.parent !== undefined && renamed(g.parent)))
     known.set(id, out)
@@ -386,7 +396,8 @@ const textColours = (
   paints: Paints
 ) =>
   Array.flatMap(pairs, ([a, b, j]) => {
-    const [x, y] = [a.paint?.fill, b.paint?.fill]
+    const x = a.paint?.fill
+    const y = b.paint?.fill
     const read = (v: string | undefined) => v === undefined ? undefined : paints.swatchOf(v)
     if (a._tag !== "Text" || b._tag !== "Text" || x === undefined || y === undefined) return []
     // A fill that reads as no colour (a gradient) is drawn as two copies fading, not one the guard can hold.
@@ -394,7 +405,8 @@ const textColours = (
     const ends = Array.flatMap(
       [[a, background(from, from.indexOf(a), paints.isToken)], [b, background(to, j, paints.isToken)]] as const,
       ([m, under]) => {
-        const [s, bg] = [read(m.paint?.fill), read(under)]
+        const s = read(m.paint?.fill)
+        const bg = read(under)
         const op = m.paint?.opacity ?? 1
         return s === undefined || bg === undefined ? [] : [
           [

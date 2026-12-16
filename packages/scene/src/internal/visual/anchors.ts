@@ -86,15 +86,18 @@ export const point = (expr: AnchorExpr, lookup: (ref: Ref) => Target, snap: Snap
       return moved(t, trace(t, { x: c.x + Math.cos(r) * far, y: c.y + Math.sin(r) * far }, snap !== "outline"))
     }
     case "Lerp": {
-      const [a, b] = [point(expr.a, lookup, snap), point(expr.b, lookup, snap)]
+      const a = point(expr.a, lookup, snap)
+      const b = point(expr.b, lookup, snap)
       return { x: a.x + (b.x - a.x) * expr.t, y: a.y + (b.y - a.y) * expr.t }
     }
     case "Hv": {
-      const [a, b] = [point(expr.a, lookup, snap), point(expr.b, lookup, snap)]
+      const a = point(expr.a, lookup, snap)
+      const b = point(expr.b, lookup, snap)
       return { x: b.x, y: a.y }
     }
     case "Vh": {
-      const [a, b] = [point(expr.a, lookup, snap), point(expr.b, lookup, snap)]
+      const a = point(expr.a, lookup, snap)
+      const b = point(expr.b, lookup, snap)
       return { x: a.x, y: b.y }
     }
     case "Offset": {
@@ -138,7 +141,8 @@ export const facing = (expr: AnchorExpr): Scene.Point | undefined => {
   if (expr._tag === "Offset") return facing(expr.base)
   if (expr._tag !== "AnchorRef" || expr.spot === "center") return undefined
   const [u, v] = SPOT[expr.spot]
-  const [x, y] = [u * 2 - 1, v * 2 - 1]
+  const x = u * 2 - 1
+  const y = v * 2 - 1
   const n = Math.hypot(x, y)
   return { x: x / n, y: y / n }
 }

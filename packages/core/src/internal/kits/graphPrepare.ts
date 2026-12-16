@@ -193,7 +193,8 @@ const stackOrder = (spec: Spec): Array<string> => {
   const along = (at: string | undefined): Array<string> => {
     const members = Array.filter([...parentOf.keys()], (k) => parentOf.get(k) === at)
     const edges = Array.flatMap(spec.edges, (e) => {
-      const [from, to] = [memberOf(e.from, at), memberOf(e.to, at)]
+      const from = memberOf(e.from, at)
+      const to = memberOf(e.to, at)
       return from === undefined || to === undefined || from === to ? [] : [{ id: e.key, from, to }]
     })
     return Array.flatMap(
@@ -396,7 +397,8 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
     text: Text.Box,
     picture: ReturnType<typeof pictureOf>
   ): readonly [number, number] => {
-    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
+    const tw = text.width + 2 * pi
+    const th = text.height + 2 * pb
     if (picture.at === "badge") return [tw, th]
     if (picture.at === "fill") return [Math.max(tw, picture.width), Math.max(th, picture.height)]
     const [lw, lh] = n.label === "" ? [0, 0] : [text.width, text.height]
@@ -407,7 +409,8 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
   }
   const nodes = Array.map(spec.nodes, (n) => {
     const s = style(n.key, "node")
-    const [font, rowFont] = [fontOf(m, n.sections === undefined ? "body" : "label", s), fontOf(m, "body", s)]
+    const font = fontOf(m, n.sections === undefined ? "body" : "label", s)
+    const rowFont = fontOf(m, "body", s)
     const shape = shapeOf(n, s)
     const rows = n.sections === undefined ? undefined : Array.map(
       n.sections,
@@ -424,7 +427,8 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
     )
     const sized = s.shape === undefined || s.shape === n.shape ? n : { ...n, figure: undefined }
     const pic = sized.image === undefined ? undefined : pictureOf(sized, sized.image, shape)
-    let [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
+    let tw = text.width + 2 * pi
+    let th = text.height + 2 * pb
     if (pic !== undefined) [tw, th] = around(sized, text, pic)
     const [sw, sh, cx, cy] = sizeNode(sized, shape, text, tw, th, pi, inner, bands, fitOf)
     // The picture keeps the box the shape is drawn round (`content`), which a picture that fills it covers.
@@ -468,11 +472,9 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
   const labelRoom = (e: (typeof edges)[number]) => {
     const ends = Array.flatMap([e.fromText, e.toText], (t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
     if (e.text === undefined && ends.length === 0) return {}
-    const [w, h, more] = [
-      (e.text?.width ?? 0) + 8,
-      (e.text?.height ?? 0) + 4,
-      2 * Math.max(0, Number.ReducerMax.combineAll(ends))
-    ]
+    const w = (e.text?.width ?? 0) + 8
+    const h = (e.text?.height ?? 0) + 4
+    const more = 2 * Math.max(0, Number.ReducerMax.combineAll(ends))
     return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
   }
   const width = room ?? 800

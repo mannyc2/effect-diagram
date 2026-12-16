@@ -33,8 +33,9 @@ Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
     (`Frames.Frame` with K=2×workers ping-pong `Transferable.Uint8Array` buffer pool, `< 64 KB/frame` steady-state alloc),
     swappable `Video.Encoder` + `dual` `Video.encode` accessor, and `Assets` backed by `RequestResolver.withCache`.
 - **Explicit Non-Goals:**
-  - Zero `node:*`, `bun:*`, `@effect/platform-*`, or `ffmpeg` code in `packages/*` (`Video.layerFfmpeg` lives in
-    `apps/cli`; hardened `Assets.layerHttp` lives in Phase 5 Spec 07).
+  - Zero `node:*`, `bun:*` or `@effect/platform-*` code in `packages/*`. `Video.layerFfmpeg` lives in
+    `@effect-diagram/render/Video` (since the 2026-12-16 cleanup) but spawns only through the `ChildProcessSpawner`
+    of `effect/process`, which the host provides; hardened `Assets.layerHttp` lives in Phase 5 Spec 07).
   - Zero interactive pointer state or `effect/ui` bindings (owned by `@effect-diagram/drag` & `@effect-diagram/board`).
 
 ---

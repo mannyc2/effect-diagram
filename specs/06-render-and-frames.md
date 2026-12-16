@@ -1,7 +1,7 @@
 # Spec 06: Provider-Agnostic Render Services (`Rasterizer`, `Video.Encoder`, `Assets`), Single-Pass `Frames.stream`, Ping-Pong Buffer Pool & Literal `Png.write`
 
 - **Phase:** 3
-- **Governs:** `@effect-diagram/render` (`Svg`, `Png`, `Frames`, `Video`, `Assets`), `apps/cli` (`Video.layerFfmpeg`), `bench/reel.ts`, `@effect-diagram/testing` (`RenderLaws`)
+- **Governs:** `@effect-diagram/render` (`Svg`, `Png`, `Frames`, `Video`, `Assets`), `bench/reel.ts`, `@effect-diagram/testing` (`RenderLaws`)
 - **Module Curation Sheet:** [curation/03-diagram-layout-and-render.md](curation/03-diagram-layout-and-render.md) (51-export `render` audit & zero-ellipsis signatures)
 - **Status:** Ready (updated with all audit findings + verified Appendix A #1 + Golden Program seam refinement `S7`)
 
@@ -67,7 +67,7 @@ The current `@effect-diagram/render` package already transfers pixel buffers acr
      ): Effect.Effect<EncodeReport, VideoError | Png.PngError | Text.FontError, Encoder>
    }
    ```
-   - `apps/cli` provides `Video.layerFfmpeg` (`effect/process/ChildProcess`); browser hosts can swap `Video.layerWebCodecs` or cloud transcoders in ~10 LOC.
+   - `Video.layerFfmpeg` ships in render (`effect/process/ChildProcess`; the host provides the `ChildProcessSpawner`, so no platform code enters the package; moved from `apps/cli` in the 2026-12-16 cleanup); browser hosts can swap `Video.layerWebCodecs` or cloud transcoders in ~10 LOC.
 3. **`Assets.Assets` + `RequestResolver.withCache` (P1-12):**
    - Exposes `ResolveImage` and `ProbeImage` `effect/Request`s wrapped with `RequestResolver.withCache` / `asCache` (deduplicating BOTH within a batch window AND across frames!) plus manifest upfront prefetch so frame 0 never stalls.
 

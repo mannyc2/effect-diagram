@@ -270,7 +270,7 @@ export interface HostEnvConfig {
 }
 export const hostEnvConfig: Config.Config<HostEnvConfig>
 
-/** FFmpeg `Video.Encoder` Layer (`apps/cli` only, spawns `ffmpeg` via `effect/process/ChildProcess`). */
+/** FFmpeg `Video.Encoder` Layer (in render since the 2026-12-16 cleanup; spawns `ffmpeg` via `effect/process/ChildProcess`, the host providing the spawner). */
 export const layerFfmpeg: (options?: { readonly executable?: string | undefined }) => Video.EncoderLayer
 
 /** OpenTelemetry JSON tracer + metrics exporter enabled strictly by `apps/cli --otlp[=url]`. */

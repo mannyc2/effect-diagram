@@ -5,17 +5,20 @@
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Look from "@effect-diagram/scene/Look"
-import type * as Solver from "@effect-diagram/scene/Solver"
+import * as Solver from "@effect-diagram/scene/Solver"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import type { Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Pipeline from "./pipeline.ts"
+import * as Solving from "./solving.ts"
 
 /** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
@@ -61,7 +64,61 @@ const measured = (options: DrawOptions | undefined): Effect.Effect<Measured, nev
 /** A draw's own span, named for its type. */
 const spanned = (name: string) => Effect.withSpan("effect-diagram/draw", { ...SPAN, attributes: { type: name } })
 
-/** The drawing's part of a draw, once measured: layout in slices within the budget, then painting. */
+/** The solver in context that places a draw's graphs: none when it is the built-in engines, which draw runs itself. */
+const solverIn = /*#__PURE__*/ Effect.map(
+  /*#__PURE__*/ Effect.serviceOption(Solver.Solver),
+  /*#__PURE__*/ Option.filter((s) => !Layout.isBuiltins(s))
+)
+
+/** Engines that wait run at once on a pass's graphs: a pass asks for few (one a form, one a nested graph). */
+const AT_ONCE = 8
+
+/** A graph an engine that waits is to place. */
+type Waited = Pipeline.Wanted & { readonly engine: Layout.EffectEngine }
+/** A graph the solver in context is to place, in place of a plain engine. */
+type Solved = Pipeline.Wanted & { readonly engine: Layout.Engine }
+const isWaited = (w: Pipeline.Wanted): w is Waited => "effect" in w.engine
+const isSolved = (w: Pipeline.Wanted): w is Solved => "run" in w.engine
+
+/** The solver's placements of graphs, together (`Layout.solveAll`): each distinct graph once, all concurrently. */
+const solveAll = (solved: ReadonlyArray<Solved>, solver: Context.Service.Shape<typeof Solver.Solver>) =>
+  Layout.solveAll(Array.map(solved, (w) => Solving.requestOf(w.engine.name, w.graph, w.spacing))).pipe(
+    Effect.map(Array.forEach((placed, i) => {
+      const w = solved[i]
+      if (w !== undefined) {
+        w.placed = Solving.placementOf(w.graph, placed, Solving.honoursOf(w.engine, solver.capabilities))
+      }
+    })),
+    Effect.provideService(Solver.Solver, solver)
+  )
+
+/**
+ * Places every graph the last pass asked for and lacks, all at once: each engine that waits runs on its graphs side
+ * by side with the others, and the solver places the rest together.
+ */
+const placeAll = (
+  unplaced: ReadonlyArray<Pipeline.Wanted>,
+  solver: Option.Option<Context.Service.Shape<typeof Solver.Solver>>
+): Effect.Effect<void, Solver.LayoutError> => {
+  const own = Effect.forEach(
+    Array.filter(unplaced, isWaited),
+    (w) => Effect.map(w.engine.effect(w.graph, w.spacing), (placed) => (w.placed = placed)),
+    { concurrency: AT_ONCE, discard: true }
+  )
+  const solved = Array.filter(unplaced, isSolved)
+  const asked = Option.match(solver, { onNone: () => Effect.void, onSome: (s) => solveAll(solved, s) })
+  return Effect.withSpan(
+    Effect.all([own, asked], { concurrency: 2, discard: true }),
+    "effect-diagram/engine",
+    SPAN
+  )
+}
+
+/**
+ * The drawing's part of a draw, once measured: layout in slices within the budget, then painting. The graphs a pass
+ * asks an engine that waits, or the solver in context, to place are placed together, and the drawing drawn again with
+ * them, until it asks for none it lacks (at most 32 passes).
+ */
 const drawMeasured = <M>(
   self: Drawable<M>,
   model: M,
@@ -72,14 +129,18 @@ const drawMeasured = <M>(
     const engines = Record.values((yield* Layout.Engines).engines)
     const budget = yield* Kernel.Budget
     const clock = yield* Clock.Clock
+    const solver = yield* solverIn
     const known: Array<Pipeline.Wanted> = []
+    const meet = Pipeline.waiting(known, Option.getOrUndefined(Option.map(solver, (s) => s.capabilities)))
     for (let round = 0;; round++) {
       const began = clock.monotonicTimeNanosUnsafe()
-      const p = Pipeline.prepare(self, model, { ...options, look, engines, measure }, Pipeline.waiting(known))
+      const p = Pipeline.prepare(self, model, { ...options, look, engines, measure }, meet)
       const fitted = yield* Effect.withSpan(
         Kernel.sliced(Pipeline.fit(self, model, p), budget),
         "effect-diagram/layout",
         SPAN
+      ).pipe(
+        Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: String(e.max) }))
       )
       const unplaced = Array.filter(known, (w) => w.placed === undefined)
       if (unplaced.length === 0 || round === 31) {
@@ -91,13 +152,9 @@ const drawMeasured = <M>(
           : finish
         return yield* Effect.withSpan(paint, "effect-diagram/paint", SPAN)
       }
-      for (const w of unplaced) {
-        w.placed = yield* Effect.withSpan(w.engine.effect(w.graph, w.spacing), "effect-diagram/engine", SPAN)
-      }
+      yield* placeAll(unplaced, solver)
     }
-  }).pipe(
-    Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: String(e.max) }))
-  )
+  })
 
 /**
  * Draws in the Effect pipeline: stages as spans, layout in slices within `Kernel.Budget`, measuring with

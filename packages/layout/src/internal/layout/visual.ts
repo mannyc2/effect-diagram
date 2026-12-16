@@ -2,7 +2,7 @@
  * Layouts inside a `Visual` tree, through its public seam (`Visual.customLayout`, PAT-19): a graph placed by a layout
  * engine (`visualGraph`) and items on tracks (`visualTrack`), each child measured by the visual compiler first.
  */
-import type * as Solver from "@effect-diagram/scene/Solver"
+import * as Solver from "@effect-diagram/scene/Solver"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -47,7 +47,7 @@ export interface GraphOptions {
   }>
   /** Rules for the engine, reported back as unhonoured when it does not honour them. */
   readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
-  /** The engine that places it (default `Layout.layered`). */
+  /** The engine that places it; absent, the `Solver` in context, else `Layout.layered`. */
   readonly engine?: Engine | EffectEngine | undefined
 }
 
@@ -72,7 +72,12 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
       id: portId(n.id, q.id),
       visual: Visual.bind(Visual.empty, Visual.ref(portId(n.id, q.id)))
     })))
-  const solver = solverOf([options.engine ?? layered])
+  const own = options.engine === undefined ? Option.none() : Option.some(solverOf([options.engine]))
+  // The engine named, else the solver in context (read where the visual is prepared), else `layered`.
+  const solver = Option.match(own, {
+    onSome: Effect.succeed,
+    onNone: () => Effect.map(Effect.serviceOption(Solver.Solver), Option.getOrElse(() => solverOf([layered])))
+  })
   return Visual.customLayout({
     key: `layout/visualGraph/${options.key}`,
     version: options.version,
@@ -94,7 +99,7 @@ export const visualGraph = (options: GraphOptions): Visual.Visual<"async"> => {
         })),
         ...(options.rules === undefined ? {} : { rules: options.rules })
       }
-      return Effect.map(solver.solve(request), (placed) => {
+      return Effect.map(Effect.flatMap(solver, (s) => s.solve(request)), (placed) => {
         const [dx, dy] = [-Math.min(0, placed.frame?.x ?? 0), -Math.min(0, placed.frame?.y ?? 0)]
         const moved = (p: { readonly x: number; readonly y: number }) => ({ x: p.x + dx, y: p.y + dy })
         const positions = new Map(Array.map(Record.values(placed.nodes), (n) => [n.id, moved(n.box)]))

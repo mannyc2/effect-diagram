@@ -119,10 +119,8 @@ describe("golden program 5: a provider swapped in ten lines", () => {
       expect(error).toMatchObject({ reason: "ExternalFailed", cause: down })
     }))
 
-  // Fails until M4: `Diagram.draw` never reads `Solver.Solver` from context (it runs its own 32-round loop in
-  // core's draw.ts), so the plan's ELK solver is built and never asked. FINISH.md M4 "Solver wiring" turns this green;
-  // flip it to `it.effect` then.
-  it.effect.fails("a spy solver sees the 41-node model", () =>
+  // `Diagram.draw` reads `Solver.Solver` from context: the plan's ELK solver places the flowchart's graph.
+  it.effect("a spy solver sees the 41-node model", () =>
     Effect.gen(function*() {
       const asked = elkGraphs.length
       yield* drawAndExport(model41).pipe(Effect.provide(spyWorker))

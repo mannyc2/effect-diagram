@@ -306,23 +306,26 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
 ### Open (found 2026-12-14)
 
 Items 1 and 2 were ticked when the lanes landed. A survey of the code on 2026-12-14 found the gaps below, none of them
-recorded under "Landed". Item 3 holds as worded, but two of its laws can't fail for what they name: `retargetC1Law`'s
-check is true by construction, and `playerLifecycleAndZeroLeak` turns reduced motion on before it interrupts, so the
-velocity carry it names is never tested. Each gap has a milestone in [FINISH.md](FINISH.md).
+recorded under "Landed". Item 3 holds as worded. Two of its laws couldn't fail for what they name till M5
+(`v2/m5-morph-motion`): `retargetC1Law` now reads the path's derivatives either side of a retarget, and
+`playerLifecycleAndZeroLeak` interrupts with reduced motion off and checks the carried velocity. Each gap has a
+milestone in [FINISH.md](FINISH.md).
 
 - `Transition.between` runs its own engine (`tween.ts`), not `Morph.between`, and still leaves `~from` ghost
   marks (§1.3). (M5)
 - The contrast guard reads a palette token, and a mix of one with a written colour, at its light and dark colours
-  (M2). It still skips a text whose ends are both tokens, a token background, and a `Transition` text with a token
-  end; `"crossfade"` can reach zero contrast and `"hold"` jumps. (M5)
+  (M2); since M5 it also reads a text whose ends are both tokens, a token background, a `Transition` text that keeps
+  its token, and the text's opacity. A `Transition` text whose fill changes to or from a token is drawn as two copies
+  fading, which the guard does not hold. `"crossfade"` can reach zero contrast, and `"hold"` jumps where the text turns
+  from darker than its fill to lighter; neither can keep 4.5:1 all the way there, so each needs a design call. (M6)
 - Fixed in M4 (`v2/m4-motion`): `Player.interrupt` reads each mark's velocity as drawn, through the holder groups
   that `animate`, emphasis, reveal and hide clips move, and lays it back in the mark's own space. `visualSignal` lays
   out any frame that changes more than paint (`auto` checks every frame at 60 a second for its manifest), repaints a
   node's opacity (a group's when it draws one), numbers children as layout does (a backdrop before its host), draws
   its groups, palette and defs with its marks (an `Overlay` step's `scene`), and throws a `LayoutError`. The last
   filmed frame shows the end itself, its overlays on. `Player.awaitSettled` ends once its scope closes.
-- `extrapolate("extend")` clamps on curved signals and on combinators; `Signal` and `Motion` reject
-  `Curve.Curve`. (M5, M6)
+- `Signal` and `Motion` reject `Curve.Curve`. (M6) `extrapolate("extend")` carries curved signals and combinators on
+  along their end slope since M5.
 - Drag still depends on motion, and `Finding` has no `clipId`. (M6)
 
 ### Landed (2026-12-13, branch `v2/phases`)

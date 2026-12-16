@@ -52,10 +52,8 @@ const lex = (s: string): Result.Result<Array<Token>, string> => {
   return Result.succeed(out)
 }
 
-const bare = (s: string) => {
-  const t = String.trim(s)
-  return t.length >= 2 && String.startsWith(t, "\"") && String.endsWith(t, "\"") ? String.slice(t, 1, -1) : t
-}
+/** A token's text without its double quotes, as written inside them. */
+const bare = (s: string) => R.unquote(String.trim(s), { escapes: false })
 
 const reader = (raw: string, cx: Cx) => {
   const tokens = lex(raw)

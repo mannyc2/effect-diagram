@@ -44,7 +44,8 @@ const items = (rest: string, what: string, cx: Cx) => {
       cx.fail(`not ${what}: ${String.slice(s, 0, 40)}`)
       return undefined
     }
-    const [id = "", label = id] = [m[1], m[2] === undefined ? undefined : R.unescape(m[2])]
+    const id = m[1] ?? ""
+    const label = m[2] === undefined ? id : R.unescape(m[2])
     out.push({ id, ...(label === id ? {} : { label }), inside: m[3] })
     s = String.slice(s, m[0].length)
   }

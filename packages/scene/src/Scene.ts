@@ -123,7 +123,7 @@ export interface SpatialIndex {
 // dprint-ignore: the fields of each mark, a few per line
 const codec = () => {
   // A scene keeps what it was drawn with, non-finite numbers too, for `lint` to report.
-  // oxlint-disable-next-line effecttsgo/schema-number
+  /* oxlint-disable effecttsgo/schema-number */
   const num = Schema.Number
   const str = Schema.String
   const opt = Schema.optionalKey
@@ -189,6 +189,7 @@ const codec = () => {
     layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num })),
     groups: opt(list(group)), camera: opt(matrix), defs: opt(Defs.Defs)
   }).annotate({ identifier: "Scene" })
+  /* oxlint-enable effecttsgo/schema-number */
 }
 
 /**

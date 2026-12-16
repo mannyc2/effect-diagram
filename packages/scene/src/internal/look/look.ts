@@ -101,7 +101,7 @@ export const forType = (look: Look.Look, type: string): Look.Look => {
  * The rules one type sees, as `forType(look, type).rules` holds them, with nothing else of the look merged: a drawing
  * that paints by rules needs no more, so its entry carries no `merge`.
  */
-export const rulesOf = (look: Look.Look, type: string): ReadonlyArray<Look.Rule> => [
+const rulesOf = (look: Look.Look, type: string): ReadonlyArray<Look.Rule> => [
   ...look.rules,
   ...(look.types?.[type]?.rules ?? [])
 ]

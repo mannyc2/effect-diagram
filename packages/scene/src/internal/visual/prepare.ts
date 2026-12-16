@@ -129,7 +129,7 @@ const links = (root: Laid): void => {
 }
 
 /** The previous preparation's cache, when there is one. */
-export const previousOf = (options: CompileOptions | undefined): Cache.Store | undefined => {
+const previousOf = (options: CompileOptions | undefined): Cache.Store | undefined => {
   const p = options?.previous
   const prepared = p === undefined ? undefined : Option.isOption(p) ? Option.getOrUndefined(p) : p
   return isPrepared(prepared) ? prepared.cache : undefined

@@ -259,7 +259,7 @@ const Proto = {
 export const isNode = (u: unknown): u is Node => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 /** A node's own fields: what a constructor gives (the prototype gives the rest). */
-export type Fields<N extends Node> =
+type Fields<N extends Node> =
   & Omit<N, typeof TypeId | "names" | "pipe" | "toJSON" | "toString" | typeof Inspectable.NodeInspectSymbol>
   & { readonly names?: ReadonlyArray<string> | undefined }
 

@@ -181,9 +181,6 @@ export const clone = (l: Laid): Laid => ({
   parent: undefined
 })
 
-/** No limits. */
-export const loose: BoxConstraints = { minW: 0, maxW: Infinity, minH: 0, maxH: Infinity }
-
 /** The same largest sizes, no smallest. */
 export const loosen = (c: BoxConstraints): BoxConstraints => ({ minW: 0, maxW: c.maxW, minH: 0, maxH: c.maxH })
 

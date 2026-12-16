@@ -36,7 +36,7 @@ export const index = (root: Laid, from: Laid | undefined, withRoot: boolean): In
 }
 
 /** The names a short name may be from inside a prefix: the innermost first. */
-export const candidates = (prefix: string, name: string): ReadonlyArray<string> => {
+const candidates = (prefix: string, name: string): ReadonlyArray<string> => {
   const parts = prefix === "" ? [] : String.split(prefix, ".")
   return [
     ...Array.makeBy(parts.length, (i) => qualified(Array.join(Array.take(parts, parts.length - i), "."), name)),

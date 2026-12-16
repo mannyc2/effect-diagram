@@ -7,7 +7,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 
 /** Tarjan's strongly connected components of a graph given as each vertex's successors. */
-export const components = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<ReadonlyArray<number>> => {
+const components = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<ReadonlyArray<number>> => {
   const out: Array<Array<number>> = []
   const index = new Map<number, number>()
   const low = new Map<number, number>()

@@ -128,7 +128,7 @@ const within = (min: number, max: number) =>
   }))
 
 /** The curve names, in the docs' order. */
-export const CURVES: ReadonlyArray<CurveName> = [
+const CURVES: ReadonlyArray<CurveName> = [
   "linear",
   "ease",
   "ease-in",

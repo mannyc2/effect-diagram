@@ -68,7 +68,7 @@ const spotOf = (b: Scene.Box, name: keyof typeof SPOT): Scene.Point => spot(b, .
 const moved = (t: Target, p: Scene.Point): Scene.Point => (t.matrix === undefined ? p : applyXY(t.matrix, p.x, p.y))
 
 /** What an endpoint snaps to: the outline, the box, or nothing (the anchor exactly). */
-export type Snap = "outline" | "box" | "exact"
+type Snap = "outline" | "box" | "exact"
 
 /** A point of the anchor algebra, its refs looked up as targets. */
 export const point = (expr: AnchorExpr, lookup: (ref: Ref) => Target, snap: Snap = "outline"): Scene.Point => {

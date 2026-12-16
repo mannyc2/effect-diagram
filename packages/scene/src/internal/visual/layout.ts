@@ -11,7 +11,7 @@ import * as Option from "effect/Option"
 import type * as Solver from "../../Solver.ts"
 import { polyline } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { arrange, claim, claimGrid, claimStack, claimZ, fail, mains, ownerLabel } from "./arrange.ts"
+import { arrange, claim, claimGrid, claimStack, claimZ, fail, ownerLabel } from "./arrange.ts"
 import * as Cache from "./cache.ts"
 import { behind, deflate, type Env, fit, type Laid, laid, loosen, qualified, sides } from "./laid.ts"
 import * as Leaf from "./leaf.ts"
@@ -302,6 +302,3 @@ export const lay = (node: N.Node, c: BoxConstraints, ctx: Ctx): Laid => {
   if (ctx.solves.pending.length === 0) Cache.put(ctx.cache, node, c, ctx.prefix, out)
   return out
 }
-
-/** The children of a node that take part in its layout. */
-export const laidChildren = mains

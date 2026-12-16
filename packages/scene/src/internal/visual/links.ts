@@ -21,7 +21,7 @@ import type { EvaluateOptions, Ref } from "./visualTypes.ts"
 type Point = Scene.Point
 
 /** Where every node is at rest, and the maps of those posed. */
-export interface Live {
+interface Live {
   readonly boxes: Map<Laid, Scene.Box>
   readonly matrices: Map<Laid, Scene.Matrix>
 }
@@ -64,7 +64,7 @@ export type VisitAt<S extends Sink> = (
  * through the frame's inverse, so a link drawn in a posed group finds its ends in the group's own coordinates and the
  * group's pose, applied when the scene is drawn, puts them on the nodes once.
  */
-export const targetOf = (live: Live, l: Laid, back?: Scene.Matrix): Anchors.Target => {
+const targetOf = (live: Live, l: Laid, back?: Scene.Matrix): Anchors.Target => {
   const own = live.matrices.get(l)
   return {
     box: live.boxes.get(l) ?? { x: 0, y: 0, width: 0, height: 0 },
@@ -101,7 +101,7 @@ const samples = (pts: ReadonlyArray<Point>, curved: boolean): ReadonlyArray<Poin
   curved ? Array.makeBy(25, (i) => cubicAt(pts, i / 24)) : pts
 
 /** The point at a share of a polyline's length, and the direction there. */
-export const along = (pts: ReadonlyArray<Point>, share: number): { readonly at: Point; readonly dir: Point } => {
+const along = (pts: ReadonlyArray<Point>, share: number): { readonly at: Point; readonly dir: Point } => {
   const lengths = Array.makeBy(Number.max(0, pts.length - 1), (i) => {
     const a = pts[i]
     const b = pts[i + 1]

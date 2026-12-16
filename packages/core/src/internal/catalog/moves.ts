@@ -230,7 +230,7 @@ const pinSpec = <M>(cx: Context, home: Box): Spec<M> => {
 }
 
 /** A part's moves: a free engine's pin, or the places the engine that drew the scene keeps; none for a line's end. */
-export interface Moves<M> {
+interface Moves<M> {
   readonly free: Spec<M> | undefined
   readonly places: ReadonlyArray<Spec<M>>
 }

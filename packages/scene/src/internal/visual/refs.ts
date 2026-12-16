@@ -131,7 +131,7 @@ export interface Surround extends Relation {
 }
 
 /** Any relation this package makes. */
-export type AnyRelation = Align | Distribute | Surround
+type AnyRelation = Align | Distribute | Surround
 
 /** Whether a relation is one of the kinds this module makes. */
 export const isAnyRelation = (r: Relation): r is AnyRelation =>

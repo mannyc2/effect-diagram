@@ -114,7 +114,7 @@ const gapsOf = (gap: number | readonly [number, number] | undefined): readonly [
   gap === undefined ? [0, 0] : typeof gap === "number" ? [gap, gap] : gap
 
 /** The columns of a grid. */
-export const columnsOf = (node: N.GridNode): number => Number.max(1, Math.floor(node.options.columns))
+const columnsOf = (node: N.GridNode): number => Number.max(1, Math.floor(node.options.columns))
 
 /** A grid's claims on its cells. */
 export const claimGrid = (l: Laid, node: N.GridNode): void => {

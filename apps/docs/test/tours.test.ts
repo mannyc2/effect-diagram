@@ -20,7 +20,10 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { Cast as CastSchema } from "../src/character/Cast.ts"
 import { castKey } from "../src/character/castKey.ts"
 import { align } from "../src/character/Character.ts"
 import * as Geo from "../src/character/Geometry.ts"
@@ -169,6 +172,39 @@ it("each tour file is named for its page's path, the name the character's chunk 
   expect(Array.map(pages, (p) => castKey(p.facts.path))).toEqual(keys)
 })
 
+it.effect("a tour file the build cannot cast fails as CastFailed, naming the file and why", () =>
+  Effect.gen(function*() {
+    const render = Character.renderBlocks({})
+    const why = (facts: Character.Facts, file: unknown) =>
+      Effect.map(Effect.flip(Character.cast(facts, file, render)), (e) => [e._tag, e.message] as const)
+    const [tag, undecoded] = yield* why(Character.playFacts, { tours: [] })
+    expect(tag).toBe("CastFailed")
+    expect(undecoded).toMatch(/^tours\/play\.json: /)
+    expect((yield* why(Character.playFacts, { tours: [{}], edits: { e: {} } }))[1]).toBe(
+      "tours/play.json: edit e on a page with no document"
+    )
+    const documented = Option.getOrThrow(Array.findFirst(pages, (p) => p.facts.doc !== undefined)).facts
+    expect((yield* why(documented, { tours: [{}], edits: { e: { words: "", ops: [] } } }))[1]).toMatch(
+      /: edit e breaks the policy: /
+    )
+    expect((yield* why(Character.playFacts, { tours: [{ nonsense: true }] }))[1]).toMatch(
+      /^tours\/play\.json \/tours\/0/
+    )
+  }))
+
+const decode = /*#__PURE__*/ Schema.decodeUnknownResult(CastSchema)
+
+it("every cast decodes as the chunk decodes it from its JSON; a payload of another shape does not", () => {
+  for (const c of Array.getSomes(found)) {
+    const json: unknown = JSON.parse(JSON.stringify(c))
+    expect(decode(json), c.path).toEqual(Result.succeed(json))
+  }
+  const [first] = Array.getSomes(found)
+  expect(Result.isFailure(decode({ ...first, tours: "none" }))).toBe(true)
+  expect(Result.isFailure(decode({ ...first, edits: { e: { words: "x", ops: [], html: { b: 1 } } } }))).toBe(true)
+  expect(Result.isFailure(decode(null))).toBe(true)
+})
+
 describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of %s", (_, p) => {
   it("decode, and name only anchors its markup has", () => {
     const cast = castFor(p)
@@ -211,10 +247,8 @@ describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of 
     it.effect("end each move in the same place, and the tour in the same page state, in full and reduced motion", () =>
       Effect.gen(function*() {
         for (const tour of castFor(p).tours) {
-          const [full, reduced] = [
-            yield* perform(p, castFor(p), tour),
-            yield* perform(p, castFor(p), tour, true)
-          ]
+          const full = yield* perform(p, castFor(p), tour)
+          const reduced = yield* perform(p, castFor(p), tour, true)
           expect(reduced.chapters.length, tour.id).toBe(full.chapters.length)
           // Each move leaves the character where its state says, the state the next move starts from in either
           // form: the reduced form's marks just before the move's end within 2 px of the full form's (the full form's
@@ -233,7 +267,8 @@ describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of 
                 .toBeLessThanOrEqual(2)
             }
           }
-          const [a, b] = [touched(full.chapters, false), touched(reduced.chapters, true)]
+          const a = touched(full.chapters, false)
+          const b = touched(reduced.chapters, true)
           expect(hidden(a), tour.id).toEqual([])
           expect(hidden(b), tour.id).toEqual([])
           expect(pressed(b), tour.id).toEqual(pressed(a))

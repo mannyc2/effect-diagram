@@ -66,18 +66,18 @@ export const placeOf = (
       Option.map((o) => o.count),
       Option.getOrElse(() => 0)
     )
-  const [s, p, d] = [count(period, "s"), count(period, "p"), count(period - 1, "d")]
+  const s = count(period, "s")
+  const p = count(period, "p")
+  const d = count(period - 1, "d")
   return { row: period, column: p > 0 ? 10 + s + p : s + d }
 }
 
 const drawing: Diagram.Drawing<Model> = (model, cx) => {
   const { font: base, space, type } = cx.look.metrics
-  const [number, symbol, small, heading] = [
-    { ...base, size: type.caption.size, weight: type.caption.weight },
-    { ...base, size: type.label.size, weight: 600 as const },
-    { ...base, size: type.caption.size, weight: type.caption.weight },
-    { ...base, size: type.heading.size, weight: type.heading.weight }
-  ]
+  const number = { ...base, size: type.caption.size, weight: type.caption.weight }
+  const symbol = { ...base, size: type.label.size, weight: 600 as const }
+  const small = { ...base, size: type.caption.size, weight: type.caption.weight }
+  const heading = { ...base, size: type.heading.size, weight: type.heading.weight }
   const W = cx.width ?? 1440
   const margin = W < 600 ? space.margin.narrow : space.margin.wide
   const marks: Array<Scene.Mark> = []
@@ -176,10 +176,14 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   const extent = left + (turned ? 9 * cell + gap : 18 * cell)
 
   // The categories as the look paints them, one swatch each, flowing in lines.
-  let [x, y] = [margin, bottom + 16]
+  let x = margin
+  let y = bottom + 16
   for (const c of model.categories) {
     const m = cx.measure({ text: c.label, font: small })
-    if (x > margin && x + 16 + m.width > margin + room) [x, y] = [margin, y + type.caption.line + 6]
+    if (x > margin && x + 16 + m.width > margin + room) {
+      x = margin
+      y = y + type.caption.line + 6
+    }
     const part = `categories/${c.id}`
     marks.push({
       _tag: "Rect",

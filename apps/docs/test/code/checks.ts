@@ -15,14 +15,14 @@ import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as String from "effect/String"
 import type { Example } from "../../src/Example.ts"
-import { dataJson, exampleFiles, examplesOf } from "../../src/files.ts"
+import { dataJson, exampleFiles, type ExampleMisnamed, examplesOf } from "../../src/files.ts"
 import { type Concern, concerns, isUnder } from "./concerns.ts"
 
 /** The examples with these ids, loaded as the build loads them. */
 export const examplesNamed = examplesOf
 
 /** The example with this id, loaded as the build loads it. */
-export const exampleOf = (id: string): Effect.Effect<Example, never, Path.Path> =>
+export const exampleOf = (id: string): Effect.Effect<Example, ExampleMisnamed, Path.Path> =>
   Effect.map(
     examplesOf([id]),
     (loaded) => Option.getOrThrowWith(Array.head(loaded), () => new Error(`no example ${id}`))

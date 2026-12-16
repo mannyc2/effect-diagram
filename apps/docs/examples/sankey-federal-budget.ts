@@ -52,7 +52,8 @@ const functions = Array.sort(
   Array.map(under("Net Outlays", "F"), (r) => ({ name: r.classification_desc, value: amount(r) })),
   largestFirst
 )
-const [named, others] = [functions.slice(0, 7), functions.slice(7)]
+const named = functions.slice(0, 7)
+const others = functions.slice(7)
 const sum = (xs: ReadonlyArray<{ readonly value: number }>) => Number.sumAll(Array.map(xs, (x) => x.value))
 const rest = Number.round(sum(others), 1)
 const total = (parent: string) => {
@@ -65,7 +66,8 @@ const total = (parent: string) => {
   )
   return billions(t.current_fytd_rcpt_outly_amt)
 }
-const [totalIn, totalOut] = [total("Receipts"), total("Net Outlays")]
+const totalIn = total("Receipts")
+const totalOut = total("Net Outlays")
 const deficit = Number.round(totalOut - totalIn, 1)
 if (Math.abs(sum(receipts) - totalIn) > 0.5 || Math.abs(sum(named) + rest - totalOut) > 0.5) {
   throw new Error("Table 9's lines no longer add up to its totals")

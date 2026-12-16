@@ -216,7 +216,8 @@ register("drag", {
     expect(midGuess).toBeGreaterThan(base)
     expect(afterReveal.version).toBe(2)
     expect(Array.map(afterReveal.model.series, (s) => s.title)).toEqual([xychartGuess.yours, xychartGuess.measured])
-    const [row2021, row2025] = [valuesOf(afterReveal.model, "2021"), valuesOf(afterReveal.model, "2025")]
+    const row2021 = valuesOf(afterReveal.model, "2021")
+    const row2025 = valuesOf(afterReveal.model, "2025")
     expect(row2021?.[0]).toBe(midGuess)
     expect(row2025?.[0]).toBeGreaterThan(base)
     expect(row2025?.[1]).toBe(valuesOf(truth, "2025")?.[0] ?? 0)

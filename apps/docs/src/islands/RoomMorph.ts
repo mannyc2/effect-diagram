@@ -17,6 +17,7 @@ import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import { reducedMotion } from "./dom.ts"
 
 /** One form of a type's one-liner: the width its range starts at, and its scene. */
 export interface Form {
@@ -48,7 +49,8 @@ export const unmeasured: State = { form: -1, moving: undefined, t: 0 }
 export const resized = (s: State, forms: ReadonlyArray<Form>, width: number, reduced: boolean): State => {
   const form = formAt(forms, width)
   if (form === s.form) return s
-  const [from, to] = [s.moving?.at(s.t) ?? forms[s.form]?.scene, forms[form]?.scene]
+  const from = s.moving?.at(s.t) ?? forms[s.form]?.scene
+  const to = forms[form]?.scene
   return from === undefined || to === undefined || reduced
     ? { form, moving: undefined, t: 0 }
     : { form, moving: Transition.between(from, to, { duration }), t: 0 }
@@ -89,7 +91,8 @@ export const start = (box: HTMLElement, forms: unknown): () => void => {
   const playing = `#${globalThis.CSS?.escape?.(box.id) ?? box.id} .ed-responsive>div:not(.ed-said){display:none}` +
     ".room-morph svg{display:block;width:100%;height:auto}"
   let state = unmeasured
-  let [pending, last] = [0, 0]
+  let pending = 0
+  let last = 0
   const stop = (): void => {
     observer.disconnect()
     cancelAnimationFrame(pending)
@@ -108,11 +111,10 @@ export const start = (box: HTMLElement, forms: unknown): () => void => {
     draw()
     ;[pending, last] = state.moving === undefined ? [0, 0] : [requestAnimationFrame(tick), now]
   }
-  const reduced = (): boolean => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
   const observer = new ResizeObserver((entries) => {
     if (!box.isConnected) return stop()
     const width = entries[0]?.contentRect.width ?? 0
-    const next = width > 0 ? resized(state, forms, width, reduced()) : state
+    const next = width > 0 ? resized(state, forms, width, reducedMotion()) : state
     if (next === state) return
     state = next
     if (pending === 0) pending = requestAnimationFrame(tick)

@@ -67,7 +67,8 @@ register("layout", {
   "layout-near-edits": Effect.map(exampleOf("layout-near-edits"), (e) => {
     // Drawn from the drawing before, the nodes an edit leaves alone move less at 1440 px; at 390 px the rail ignores
     // the last scene, so both ways place them the same.
-    const [wide, narrow] = [nearEdits.moves(nearEdits.wide), nearEdits.moves(nearEdits.narrow)]
+    const wide = nearEdits.moves(nearEdits.wide)
+    const narrow = nearEdits.moves(nearEdits.narrow)
     expect(Array.map([1, 2, 3, 4, 5], (k) => nearEdits.untouched(k).length)).toEqual([11, 12, 13, 14, 14])
     expect(wide.near.median).toBeLessThan(wide.fresh.median / 10)
     expect(wide.near.largest).toBeLessThan(wide.fresh.largest)

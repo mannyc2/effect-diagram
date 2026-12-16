@@ -152,7 +152,8 @@ describe("Graphics of your own: the scene's size and what an overlay draws", () 
   it.effect("the scene's height, a callout's content and leader, and a connector's label, by arithmetic", () =>
     Effect.gen(function*() {
       const { places } = yield* cardMain.main
-      const [test, deploy] = [Option.getOrThrow(places.test), Option.getOrThrow(places.deploy)]
+      const test = Option.getOrThrow(places.test)
+      const deploy = Option.getOrThrow(places.deploy)
       const tall = 15 * 20 / 14 + 4 + 12 * 20 / 14 + 2 * 12
       // The whole graphic: the cards' top at 64, a card, the frame's padding 16 and the outer pad 24; across, the
       // outer pad past the last card.

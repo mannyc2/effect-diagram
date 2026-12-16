@@ -41,14 +41,16 @@ const lanes = Effect.gen(function*() {
 /** The name of the tests stage of bench/ready.ts at a commit. */
 const testsAt = Effect.fnUntraced(function*(commit: string) {
   const name = /tests: \(\) => \[\{\s*name: "([^"]+)"/.exec(yield* Repo.git("show", `${commit}:bench/ready.ts`))?.[1]
-  if (name === undefined) throw new Error(`bench/ready.ts at ${commit} has no tests stage`)
+  if (name === undefined) {
+    return yield* new Repo.Unexpected({ message: `bench/ready.ts at ${commit} has no tests stage` })
+  }
   return { commit, tests: name }
 })
 
 // The ready gate's stages, and what its tests stage ran before and after the docs project joined it.
 const readyHistory = Effect.gen(function*() {
   const stages = /const STAGES = \[([^\]]+)\]/.exec(yield* Repo.git("show", "rewrite:bench/ready.ts"))?.[1]
-  if (stages === undefined) throw new Error("bench/ready.ts has no STAGES")
+  if (stages === undefined) return yield* new Repo.Unexpected({ message: "bench/ready.ts has no STAGES" })
   return {
     command: "git show <commit>:bench/ready.ts: STAGES on rewrite, and the tests stage's name at each commit",
     stages: Array.map(String.split(stages, ","), (x) => String.replace(String.trim(x), /"/g, "")),

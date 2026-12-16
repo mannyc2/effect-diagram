@@ -19,6 +19,7 @@ export const after = Result.getOrThrow(Schema.encodeResult(mermaid.codec)(edited
 
 /** The lines that differ, before and after. */
 export const changed = (before: string, later: string) => {
-  const [a, b] = [String.split(before, "\n"), String.split(later, "\n")]
+  const a = String.split(before, "\n")
+  const b = String.split(later, "\n")
   return Array.flatMap(a, (line, i) => (line === b[i] ? [] : [{ before: line, after: b[i] }]))
 }

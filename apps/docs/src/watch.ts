@@ -28,7 +28,8 @@ export const changes = (
   root: string
 ): Stream.Stream<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Stream.unwrap(Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const watched = Array.map(SOURCES, (folder) => fs.watch(path.join(root, folder), { recursive: true }))
     // A watcher a folder, all at once.
     return Stream.mergeAll(watched, { concurrency: SOURCES.length }).pipe(

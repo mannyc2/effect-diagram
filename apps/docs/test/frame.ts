@@ -20,6 +20,7 @@ import * as Character from "../src/character/pages.ts"
 import * as Shapes from "../src/character/Shapes.ts"
 import type { State } from "../src/character/State.ts"
 import * as Tour from "../src/character/Tour.ts"
+import type { ExampleMisnamed } from "../src/files.ts"
 import { perform, tourPages } from "./tourPages.ts"
 
 /** A chapter of a tour as it plays: the tour it is of, its line, and its touches on the page in order of time. */
@@ -32,7 +33,7 @@ export interface Played {
 /** Every chapter of every tour of every page that has a tour file, played on its page's test layout. */
 export const performances: Effect.Effect<
   ReadonlyArray<Played>,
-  PlatformError | Schema.SchemaError,
+  PlatformError | Schema.SchemaError | ExampleMisnamed | Character.CastFailed,
   FileSystem.FileSystem | Path.Path
 > = Effect.gen(function*() {
   const out: Array<Played> = []
@@ -50,7 +51,8 @@ export const performances: Effect.Effect<
 
 /** The time of each frame of a chapter, in ms: one every 1/60 s from 0 to its line's duration. */
 export const frameTimes = (played: Played): ReadonlyArray<number> => {
-  const [times, end] = [new globalThis.Array<number>(), Duration.toMillis(played.line.duration)]
+  const times = new globalThis.Array<number>()
+  const end = Duration.toMillis(played.line.duration)
   for (let t = 0; t <= end; t += 1000 / 60) times.push(t)
   return times
 }

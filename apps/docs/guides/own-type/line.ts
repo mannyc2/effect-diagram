@@ -23,11 +23,14 @@ const Model = Schema.Struct({
 type Model = typeof Model.Type
 
 const drawing: Diagram.Drawing<Model> = (model, cx) => {
-  const [gap, y, r] = [110, 24, 7]
+  const gap = 110
+  const y = 24
+  const r = 7
   const x = new Map(Array.map(model.stops, (s, i) => [s.id, 50 + i * gap]))
   const marks: Array<Scene.Mark> = []
   for (const hop of model.hops) {
-    const [a, b] = [x.get(hop.from), x.get(hop.to)]
+    const a = x.get(hop.from)
+    const b = x.get(hop.to)
     // A hop to a stop that isn't there is skipped, never thrown: drawing is total.
     if (a === undefined || b === undefined) continue
     const part = `hops/${hop.id ?? `${hop.from}->${hop.to}`}`
@@ -41,7 +44,8 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     })
   }
   for (const stop of model.stops) {
-    const [at, part] = [x.get(stop.id) ?? 0, `stops/${stop.id}`]
+    const at = x.get(stop.id) ?? 0
+    const part = `stops/${stop.id}`
     const label = cx.measure({ text: stop.name, font: cx.look.metrics.font })
     marks.push({
       _tag: "Ellipse",

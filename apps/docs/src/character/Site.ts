@@ -220,7 +220,9 @@ export const layer = (
 /** A run's clock: the page's frames, each moving its time on by the time since the frame before, at most 100 ms. */
 export const frames = (win: Window): Clock.Clock => {
   const waiting = new Set<{ readonly until: number; readonly wake: () => void }>()
-  let [time, last, asked] = [0, -1, false]
+  let time = 0
+  let last = -1
+  let asked = false
   const ask = (): void => {
     if (asked) return
     asked = true

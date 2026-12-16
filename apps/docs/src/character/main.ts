@@ -7,10 +7,12 @@ import * as Page from "effect-diagram/Page"
 import * as Effect from "effect/Effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { BrowserHost } from "effect/ui/html"
+import { Cast } from "./Cast.ts"
 import { castKey } from "./castKey.ts"
-import type { Cast } from "./pages.ts"
 import { make, type Runtime } from "./View.ts"
 
 const storage = (get: () => Storage): Storage | undefined => {
@@ -21,11 +23,17 @@ const storage = (get: () => Storage): Storage | undefined => {
   }
 }
 
+const decodeCast = Schema.decodeUnknownEffect(Cast)
+
 const program = Effect.gen(function*() {
   const res = yield* HttpClient.get(`/c/${castKey(location.pathname)}.json`)
   if (res.status !== 200) return
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the build wrote it from the `Cast` type
-  const cast = (yield* res.json) as unknown as Cast
+  // A payload of another shape (a stale or broken file) leaves the page without the character, saying why.
+  const decoded = yield* Effect.result(decodeCast(yield* res.json))
+  if (Result.isFailure(decoded)) {
+    return yield* Effect.logWarning("the character's cast does not decode", decoded.failure)
+  }
+  const cast = decoded.success
   const root = document.createElement("div")
   root.id = "ch-root"
   document.body.append(root)

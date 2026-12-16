@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as Repo from "./repo.ts"
 
 /** Where a line of the catalog stands: in its section (`## §A`) and its group (`### Flowcharts (12)`, counted). */
 interface Place {
@@ -75,7 +76,9 @@ const program = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const file = process.argv[2]
-  if (file === undefined) throw new Error("usage: bun scripts/catalog.ts <path to catalog.md>")
+  if (file === undefined) {
+    return yield* new Repo.Unexpected({ message: "usage: bun scripts/catalog.ts <path to catalog.md>" })
+  }
   const lines = String.split(yield* fs.readFileString(file), "\n")
   const [, read] = Array.mapAccum(lines, { section: "", group: "" }, (place, line) => {
     const here = after(place, line)

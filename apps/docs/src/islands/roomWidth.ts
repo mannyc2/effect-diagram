@@ -8,26 +8,20 @@
  * neither. Plain DOM: a page that has a room loads this, and with no script the slider stays hidden.
  */
 
+import { importWithJson, reducedMotion } from "./dom.ts"
+
 /**
  * The morph's bundle: the build (src/build/islands.ts) bundles islands/RoomMorph.ts on its own under the name `Room.morphEntry` names. Named
  * here rather than imported, so this script carries none of the room island's code.
  */
 const morphFile = "/assets/room-morph.js"
 
-const reduced = (): boolean => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
-
 /** Loads the morph and the forms, and starts the morph in the box once both are in. */
 const playChanges = (box: HTMLElement, forms: string, onFail: () => void): void => {
   // pattern-exception: PAT-06 — a plain DOM script, which a page with a room loads at first and which carries no Effect; the address is the page's own origin and a fixed path, so it parses
   // oxlint-disable-next-line effect-diagram/no-throwing-url-globals
   const url = new URL(morphFile, location.href).href
-  const morph: Promise<typeof import("./RoomMorph.ts")> = import(url)
-  // @effect-diagnostics-next-line globalFetch:off -- a static file the build wrote
-  const drawn = fetch(forms).then((r): Promise<unknown> => {
-    if (!r.ok) throw new Error(`${r.status}`)
-    return r.json()
-  })
-  void Promise.all([morph, drawn]).then(([m, f]) => m.start(box, f), onFail)
+  void importWithJson<typeof import("./RoomMorph.ts")>(url, forms).then(([m, f]) => m.start(box, f), onFail)
 }
 
 const start = (room: HTMLElement): void => {
@@ -43,7 +37,8 @@ const start = (room: HTMLElement): void => {
   // oxlint-disable-next-line effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array
   const edges = (room.dataset["edges"] ?? "").split(" ").filter((e) => e !== "").map(Number)
   const forms = room.dataset["forms"]
-  let [moved, playing] = [false, false]
+  let moved = false
+  let playing = false
   const say = (width: number): void => {
     said.value = `${width} px`
   }
@@ -64,7 +59,7 @@ const start = (room: HTMLElement): void => {
     say(Number(slider.value))
   }
   slider.addEventListener("input", () => {
-    if (!playing && forms !== undefined && !reduced()) {
+    if (!playing && forms !== undefined && !reducedMotion()) {
       playing = true
       playChanges(box, forms, () => {
         playing = false

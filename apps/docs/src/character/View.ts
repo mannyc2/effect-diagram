@@ -62,8 +62,15 @@ const CSS = `#ch-overlay{position:absolute;left:0;top:0;pointer-events:none;over
 .ch-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.ch-rest,.ch-rest .ch-eye{animation:none}}`
 
+/** One path of the resting character: its id, its outline and its classes. */
+interface RestingPath {
+  readonly id: string
+  readonly d: string
+  readonly cls: string
+}
+
 /** The resting character for the dock, drawn once from the rig at rest. */
-const restingPaths = (): ReadonlyArray<{ readonly id: string; readonly d: string; readonly cls: string }> =>
+const restingPaths = (): ReadonlyArray<RestingPath> =>
   Array.flatMap(Shapes.marks({ x: 24, y: 26, rig: REST }), (m) =>
     m._tag === "Path"
       ? [{
@@ -72,6 +79,106 @@ const restingPaths = (): ReadonlyArray<{ readonly id: string; readonly d: string
         cls: `ch-${Shapes.role(m.id)}${String.startsWith(m.id, "ch-eye") ? " ch-eye" : ""}`
       }]
       : [])
+
+/** The model a page starts with: the setting and the offers remembered, at rest, measured on the first read. */
+const initial = (rt: Runtime): Model => {
+  const saved = rt.storage.local?.getItem(Offers.keys.setting)
+  const memory = Offers.remembered(rt.storage.session, rt.storage.local)
+  return {
+    setting: saved === "full" || saved === "reduced" || saved === "off" ? saved : "auto",
+    os: false,
+    open: false,
+    measured: 0,
+    width: 0,
+    height: 0,
+    run: 0,
+    start: null,
+    playing: false,
+    scroll: false,
+    mode: saved === "off" ? "off" : "resting",
+    saying: null,
+    said: "",
+    offer: null,
+    offered: false,
+    dismissed: memory.dismissed,
+    stopped: memory.stopped,
+    signals: [],
+    ask: "",
+    matches: [],
+    edited: false,
+    lastScroll: 0,
+    top: rt.win.scrollY,
+    waiting: null
+  }
+}
+
+/** The dock's panel: the page's tours, the ask box and what answers it, the motion setting, and stop offering. */
+const panelView = (h: Html.H<Msg>, m: Model, tours: ReadonlyArray<Tour>) => {
+  const choice = (value: Setting, label: string) =>
+    h.label.key(value).children(
+      h.input.attrs({ type: "radio", name: "ch-motion", value, ...(m.setting === value ? { checked: "" } : {}) })
+        .on("change", Msg.Set({ setting: value })),
+      ` ${label}`
+    )
+  const tourButton = (t: Tour) =>
+    h.li.key(t.id).children(
+      h.button.attrs({ type: "button" }).on("click", Msg.Pressed({ tour: t.id })).children(t.title)
+    )
+  return h.div.attrs({ class: "ch-panel", id: "ch-panel" }).children(
+    h.p.children(h.strong("Tours of this page")),
+    h.ul(...Array.map(tours, tourButton)),
+    h.label.children(
+      "Ask about this page ",
+      h.input.attrs({ type: "text", value: m.ask, placeholder: "a word, such as draw" })
+        .on("input", ({ value }) => Msg.Asked({ text: value }))
+        .on("change", ({ value }) => Msg.Sent({ text: value }))
+    ),
+    m.matches.length === 0
+      ? null
+      : h.ul(...Array.map(Array.filter(tours, (t) => m.matches.includes(t.id)), tourButton)),
+    h.fieldset.children(
+      h.legend("Motion"),
+      choice("auto", "as the system"),
+      choice("full", "full"),
+      choice("reduced", "reduced"),
+      choice("off", "off")
+    ),
+    m.stopped
+      ? null
+      : h.button.attrs({ type: "button" }).on("click", Msg.StoppedOffering()).children("Stop offering")
+  )
+}
+
+/** The dock's button that opens the panel: the resting character, or the word Tours when the character is off. */
+const dockButton = (
+  h: Html.H<Msg>,
+  m: Model,
+  off: boolean,
+  look: string,
+  resting: ReadonlyArray<RestingPath>
+) =>
+  off
+    ? h.button.attrs({ type: "button", "aria-expanded": m.open ? "true" : "false" }).on("click", Msg.Toggled())
+      .children("Tours")
+    : h.button.attrs({
+      type: "button",
+      class: "ch-me",
+      "aria-expanded": m.open ? "true" : "false",
+      "aria-label": "Tours of this page"
+    })
+      .on("click", Msg.Toggled()).children(
+        h.svg.attrs({
+          viewBox: "0 0 48 48",
+          width: "48",
+          height: "48",
+          class: `ch-${look}`,
+          "aria-hidden": "true"
+        }).children(
+          h.g.attrs({ class: "ch-rest" }).children(
+            ...Array.map(resting, (p) => h.path.key(p.id).attrs({ d: p.d, class: p.cls }))
+          )
+        )
+      )
 
 export const make = (rt: Runtime) => {
   // Made once: the view runs every frame a tour plays, and neither changes.
@@ -85,36 +192,7 @@ export const make = (rt: Runtime) => {
   const { Overlay, Watch } = mounts(rt, names, land)
 
   return Html.component({ name: "Character", model: Model, message: Msg }).make({
-    init: () => {
-      const saved = rt.storage.local?.getItem(Offers.keys.setting)
-      const memory = Offers.remembered(rt.storage.session, rt.storage.local)
-      return {
-        setting: saved === "full" || saved === "reduced" || saved === "off" ? saved : "auto",
-        os: false,
-        open: false,
-        measured: 0,
-        width: 0,
-        height: 0,
-        run: 0,
-        start: null,
-        playing: false,
-        scroll: false,
-        mode: saved === "off" ? "off" : "resting",
-        saying: null,
-        said: "",
-        offer: null,
-        offered: false,
-        dismissed: memory.dismissed,
-        stopped: memory.stopped,
-        signals: [],
-        ask: "",
-        matches: [],
-        edited: false,
-        lastScroll: 0,
-        top: rt.win.scrollY,
-        waiting: null
-      } satisfies Model
-    },
+    init: () => initial(rt),
     update: {
       Measured: ($, { height, start, width }) => {
         const m = { ...$.model, width, height, measured: $.model.measured + 1 }
@@ -237,39 +315,7 @@ export const make = (rt: Runtime) => {
       const how = effective(m.setting, m.os)
       const out = m.playing && how !== "off"
       const look = m.edited ? "pencil" : "ink"
-      const choice = (value: Setting, label: string) =>
-        h.label.key(value).children(
-          h.input.attrs({ type: "radio", name: "ch-motion", value, ...(m.setting === value ? { checked: "" } : {}) })
-            .on("change", Msg.Set({ setting: value })),
-          ` ${label}`
-        )
-      const tourButton = (t: Tour) =>
-        h.li.key(t.id).children(
-          h.button.attrs({ type: "button" }).on("click", Msg.Pressed({ tour: t.id })).children(t.title)
-        )
-      const panel = h.div.attrs({ class: "ch-panel", id: "ch-panel" }).children(
-        h.p.children(h.strong("Tours of this page")),
-        h.ul(...Array.map(tours, tourButton)),
-        h.label.children(
-          "Ask about this page ",
-          h.input.attrs({ type: "text", value: m.ask, placeholder: "a word, such as draw" })
-            .on("input", ({ value }) => Msg.Asked({ text: value }))
-            .on("change", ({ value }) => Msg.Sent({ text: value }))
-        ),
-        m.matches.length === 0
-          ? null
-          : h.ul(...Array.map(Array.filter(tours, (t) => m.matches.includes(t.id)), tourButton)),
-        h.fieldset.children(
-          h.legend("Motion"),
-          choice("auto", "as the system"),
-          choice("full", "full"),
-          choice("reduced", "reduced"),
-          choice("off", "off")
-        ),
-        m.stopped
-          ? null
-          : h.button.attrs({ type: "button" }).on("click", Msg.StoppedOffering()).children("Stop offering")
-      )
+      const panel = panelView(h, m, tours)
       return h.div.attrs({ class: `ch ${how === "full" ? "" : "ch-still"}` }).children(
         h.el("style").children(style),
         h.svg.attrs({
@@ -312,28 +358,7 @@ export const make = (rt: Runtime) => {
             : null,
           m.playing ? h.button.attrs({ type: "button" }).on("click", Msg.Stopped()).children("Stop the tour") : null,
           m.open ? panel : null,
-          how === "off"
-            ? h.button.attrs({ type: "button", "aria-expanded": m.open ? "true" : "false" }).on("click", Msg.Toggled())
-              .children("Tours")
-            : h.button.attrs({
-              type: "button",
-              class: "ch-me",
-              "aria-expanded": m.open ? "true" : "false",
-              "aria-label": "Tours of this page"
-            })
-              .on("click", Msg.Toggled()).children(
-                h.svg.attrs({
-                  viewBox: "0 0 48 48",
-                  width: "48",
-                  height: "48",
-                  class: `ch-${look}`,
-                  "aria-hidden": "true"
-                }).children(
-                  h.g.attrs({ class: "ch-rest" }).children(
-                    ...Array.map(resting, (p) => h.path.key(p.id).attrs({ d: p.d, class: p.cls }))
-                  )
-                )
-              )
+          dockButton(h, m, how === "off", look, resting)
         ),
         h.div.attrs({ class: "ch-sr", role: "status", "aria-live": "polite" }).children(m.said)
       )

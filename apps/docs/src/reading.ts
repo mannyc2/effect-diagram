@@ -101,7 +101,8 @@ const yamlAt = (text: string, message: string) => {
   const named = /^([\s\S]*) at (line|flow offset) (\d+)$/.exec(message)
   const said = named?.[1] ?? message
   if (named?.[2] === "line") return { said, span: lineSpan(lines, Number(named[3]) - 1) }
-  let [lo, hi] = [1, lines.length]
+  let lo = 1
+  let hi = lines.length
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
     if (failsAlike(Array.join(lines.slice(0, mid), "\n"), message)) hi = mid

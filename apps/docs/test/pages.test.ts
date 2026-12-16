@@ -211,10 +211,8 @@ describe("two responsive drawings on one page", () => {
       expect(froms("flow")).toEqual([320, 544, 815])
       expect(froms("pie")).not.toEqual(froms("flow"))
       const indexIn = (text: string) => Option.getOrElse(String.indexOf(html, text), () => -1)
-      const [a, b] = [
-        String.slice(html, indexIn(`id="flow"`), indexIn(`id="pie"`)),
-        String.slice(html, indexIn(`id="pie"`))
-      ]
+      const a = String.slice(html, indexIn(`id="flow"`), indexIn(`id="pie"`))
+      const b = String.slice(html, indexIn(`id="pie"`))
       expect([formClasses(a).size, formClasses(b).size]).toEqual([3, froms("pie").length])
       expect(Array.filter([...formClasses(b)], (name) => formClasses(a).has(name))).toEqual([])
       const added = renderBlocks({})(doc, ["pie"])["pie"] ?? ""

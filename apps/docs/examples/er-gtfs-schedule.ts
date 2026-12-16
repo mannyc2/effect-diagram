@@ -37,19 +37,23 @@ const short = (type: string): string =>
 // The files in reading order, each after the files it points at and just before the first that points at it: an
 // agency, its routes, the calendar and shapes a trip runs on, the trip, then the stops it makes.
 const byStem = new Map(Array.map(value.files, (f) => [stem(f.file), f]))
-const order: Array<string> = []
-const seen = new Set<string>()
-const visit = (s: string): void => {
-  if (seen.has(s)) return
-  seen.add(s)
-  for (const x of byStem.get(s)?.fields ?? []) visit(target(x.type) ?? s)
-  order.push(s)
-}
 const pointedAt = new Set(
   Array.flatMap(value.files, (f) => Array.filter(Array.map(f.fields, (x) => target(x.type)), (t) => t !== stem(f.file)))
 )
-for (const f of value.files) if (!pointedAt.has(stem(f.file))) visit(stem(f.file))
-for (const f of value.files) visit(stem(f.file))
+const readingOrder = (): ReadonlyArray<string> => {
+  const order: Array<string> = []
+  const seen = new Set<string>()
+  const visit = (s: string): void => {
+    if (seen.has(s)) return
+    seen.add(s)
+    for (const x of byStem.get(s)?.fields ?? []) visit(target(x.type) ?? s)
+    order.push(s)
+  }
+  for (const f of value.files) if (!pointedAt.has(stem(f.file))) visit(stem(f.file))
+  for (const f of value.files) visit(stem(f.file))
+  return order
+}
+const order = readingOrder()
 const entities = Array.map(Array.map(order, (s) => byStem.get(s)!), (f) => {
   const keys = String.split(f.primaryKey ?? "", ", ")
   const shown = Array.filter(

@@ -86,6 +86,60 @@ export const homeOf = (view: Reading["snapshot"]["view"], doc: Document): State 
   return { ...s, poses: { ...s.poses, ...Site.posesOn(doc) } }
 }
 
+/**
+ * The page watched for what the character offers on: a drawing it offers coming into view (and a tick once it has
+ * stayed), a selection in a code block it offers, a search that finds nothing, and any change to the page. Each sent
+ * as a message; what it returns stops the watching.
+ */
+const watchPage = (rt: Runtime, send: (m: Msg) => void): () => void => {
+  const now = () => rt.win.performance.now()
+  const io = typeof IntersectionObserver !== "function" ? undefined : new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const block = e.target.id
+      send(Msg.Signalled({ signal: { _tag: e.isIntersecting ? "InView" : "OutOfView", block, at: now() } }))
+      if (e.isIntersecting) {
+        rt.win.setTimeout(() => send(Msg.Signalled({ signal: { _tag: "Tick", at: now() } })), 3050)
+      }
+    }
+  }, { threshold: 0.6 })
+  for (const id of rt.cast.offers.diagrams) {
+    const el = rt.doc.getElementById(id)
+    if (el !== null) io?.observe(el)
+  }
+  const onSelect = () => {
+    const sel = rt.doc.getSelection()
+    const node = sel?.anchorNode ?? null
+    const host = node === null
+      ? null
+      : (node instanceof Element ? node : node.parentElement)?.closest("pre[id]")
+    if (sel !== null && !sel.isCollapsed && host != null && rt.cast.offers.codes[host.id] !== undefined) {
+      send(Msg.Signalled({ signal: { _tag: "Selected", block: host.id, at: now() } }))
+    }
+  }
+  rt.doc.addEventListener("selectionchange", onSelect)
+  const mo = new MutationObserver((records) => {
+    if (
+      Array.some(records, (r) =>
+        r.type === "childList" &&
+        Array.some([...r.addedNodes], (n) => n instanceof Element && n.matches(".empty")))
+    ) {
+      send(Msg.Signalled({ signal: { _tag: "EmptySearch", at: now() } }))
+    }
+    send(Msg.Changed())
+  })
+  const watched = rt.doc.querySelector("main") ?? rt.doc.querySelector("#gallery")
+  if (watched !== null) mo.observe(watched, { childList: true, subtree: true })
+  const ro = typeof ResizeObserver !== "function" ? undefined : new ResizeObserver(() => send(Msg.Changed()))
+  ro?.observe(rt.doc.body)
+  send(Msg.Changed())
+  return () => {
+    io?.disconnect()
+    mo.disconnect()
+    ro?.disconnect()
+    rt.doc.removeEventListener("selectionchange", onSelect)
+  }
+}
+
 /** The mounts of one character, over its runtime, what its page names, and how its edits land. */
 export const mounts = (rt: Runtime, names: Names, land: Lands) => {
   const stepsOf = (s: string) =>
@@ -94,7 +148,8 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       : Option.match(Array.findFirst(rt.cast.tours, (t) => t.id === s), { onNone: () => [], onSome: (t) => t.steps })
   /** A step starting off screen scrolls the page to show it, from the page as read at scroll end. */
   const follow = (fact: Fact, page: Reading, reduced: boolean): void => {
-    const [view, focus] = [page.snapshot.view, Tour.focusOf(fact, page.snapshot)]
+    const view = page.snapshot.view
+    const focus = Tour.focusOf(fact, page.snapshot)
     if (focus === undefined) return
     const above = focus.y < view.y + 40
     const below = focus.y + Math.min(focus.height, view.height * 0.6) > view.y + view.height - 40
@@ -106,10 +161,13 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
   const home = (page: Reading): State => homeOf(page.snapshot.view, rt.doc)
 
   const player = Effect.fnUntraced(function*(send: Send) {
-    const [screen, scope] = [yield* Host.Screen, yield* Scope.Scope]
+    const screen = yield* Host.Screen
+    const scope = yield* Scope.Scope
     const runner = yield* FiberHandle.make<void, never>()
     const current = yield* Ref.make(Option.none<Playing>())
-    let [frame, words, step] = [0, "", -1]
+    let frame = 0
+    let words = ""
+    let step = -1
 
     /** A state drawn: on the screen, and its words, when they change, in the bubble. */
     const show = (s: State) =>
@@ -154,7 +212,8 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
           if (f !== REST && !p.facts.has(id)) p.facts.set(id, f)
           return Effect.forkChild(p.live.tell({ ...f, id }))
         }
-        let [told, i] = [chapters[0]?.facts ?? [], 0]
+        let told = chapters[0]?.facts ?? []
+        let i = 0
         for (;;) {
           const edit = chapters[i]?.edit
           yield* Site.placeDrops(rt, told)
@@ -181,10 +240,8 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     const progress = (p: Scrolled, top: number, page: Reading): number => {
       const ys = Array.map(p.line.states, (s) => s.at.y)
       const view = page.snapshot.view
-      const [lo, hi] = [
-        Number.ReducerMin.combineAll(ys) - view.height * 0.6,
-        Number.ReducerMax.combineAll(ys) - view.height * 0.4
-      ]
+      const lo = Number.ReducerMin.combineAll(ys) - view.height * 0.6
+      const hi = Number.ReducerMax.combineAll(ys) - view.height * 0.4
       const share = Number.clamp((top - lo) / Math.max(1, hi - lo), { minimum: 0, maximum: 1 })
       return share * Duration.toMillis(p.line.duration)
     }
@@ -223,7 +280,11 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         const same = Option.filter(live, () => Option.exists(now, (c) => samePoses(c.poses, first.poses)))
         if (Option.isNone(same)) {
           yield* stop
-          ;[rt.touched, rt.applied, rt.fired, words, step] = [[], new Map(), new Set(), "", -1]
+          rt.touched = []
+          rt.applied = new Map()
+          rt.fired = new Set()
+          words = ""
+          step = -1
         }
         rt.reduced = a.reduced
         yield* SubscriptionRef.set(rt.page, page.snapshot)
@@ -274,55 +335,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     (_node: Element) =>
       Stream.callback<Msg>((queue) =>
         Effect.acquireRelease(
-          Effect.sync(() => {
-            const send = (m: Msg) => Queue.offerUnsafe(queue, m)
-            const now = () => rt.win.performance.now()
-            const io = typeof IntersectionObserver !== "function" ? undefined : new IntersectionObserver((entries) => {
-              for (const e of entries) {
-                const block = e.target.id
-                send(Msg.Signalled({ signal: { _tag: e.isIntersecting ? "InView" : "OutOfView", block, at: now() } }))
-                if (e.isIntersecting) {
-                  rt.win.setTimeout(() => send(Msg.Signalled({ signal: { _tag: "Tick", at: now() } })), 3050)
-                }
-              }
-            }, { threshold: 0.6 })
-            for (const id of rt.cast.offers.diagrams) {
-              const el = rt.doc.getElementById(id)
-              if (el !== null) io?.observe(el)
-            }
-            const onSelect = () => {
-              const sel = rt.doc.getSelection()
-              const node = sel?.anchorNode ?? null
-              const host = node === null
-                ? null
-                : (node instanceof Element ? node : node.parentElement)?.closest("pre[id]")
-              if (sel !== null && !sel.isCollapsed && host != null && rt.cast.offers.codes[host.id] !== undefined) {
-                send(Msg.Signalled({ signal: { _tag: "Selected", block: host.id, at: now() } }))
-              }
-            }
-            rt.doc.addEventListener("selectionchange", onSelect)
-            const mo = new MutationObserver((records) => {
-              if (
-                Array.some(records, (r) =>
-                  r.type === "childList" &&
-                  Array.some([...r.addedNodes], (n) => n instanceof Element && n.matches(".empty")))
-              ) {
-                send(Msg.Signalled({ signal: { _tag: "EmptySearch", at: now() } }))
-              }
-              send(Msg.Changed())
-            })
-            const watched = rt.doc.querySelector("main") ?? rt.doc.querySelector("#gallery")
-            if (watched !== null) mo.observe(watched, { childList: true, subtree: true })
-            const ro = typeof ResizeObserver !== "function" ? undefined : new ResizeObserver(() => send(Msg.Changed()))
-            ro?.observe(rt.doc.body)
-            send(Msg.Changed())
-            return () => {
-              io?.disconnect()
-              mo.disconnect()
-              ro?.disconnect()
-              rt.doc.removeEventListener("selectionchange", onSelect)
-            }
-          }),
+          Effect.sync(() => watchPage(rt, (m) => Queue.offerUnsafe(queue, m))),
           (stop) => Effect.sync(stop)
         )
       )

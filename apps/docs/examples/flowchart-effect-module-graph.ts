@@ -14,13 +14,17 @@ const { data, value } = dataJson(
 
 // The modules Effect's own `Effect` module reaches through its imports, and every import among them.
 const byName = new Map(Array.map(value.graph, (m) => [m.module, m.imports]))
-const reached = new Set<string>()
-const visit = (m: string): void => {
-  if (reached.has(m)) return
-  reached.add(m)
-  for (const next of byName.get(m) ?? []) visit(next)
+const reachedFrom = (start: string): ReadonlySet<string> => {
+  const reached = new Set<string>()
+  const visit = (m: string): void => {
+    if (reached.has(m)) return
+    reached.add(m)
+    for (const next of byName.get(m) ?? []) visit(next)
+  }
+  visit(start)
+  return reached
 }
-visit("Effect")
+const reached = reachedFrom("Effect")
 const modules = [...reached].sort()
 const edges = Array.flatMap(
   modules,

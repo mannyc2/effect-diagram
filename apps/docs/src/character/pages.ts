@@ -11,7 +11,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
-import * as JsonPatch from "effect/JsonPatch"
 import * as Option from "effect/Option"
 import type * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
@@ -24,7 +23,9 @@ import { drawBlocks, type Drawing, marksOf, prepare, scenesOf } from "../draw.ts
 import { tourFile, tourKeys } from "../files.ts"
 import { guidePath } from "../guidesPage.ts"
 import * as Page from "../Page.ts"
+import { isKey } from "../types.ts"
 import { BlockView } from "../views.ts"
+import type { Cast, CastEdit } from "./Cast.ts"
 import { castKey } from "./castKey.ts"
 import * as Doc from "./Document.ts"
 import * as Script from "./Script.ts"
@@ -63,27 +64,8 @@ export const TourFile = Schema.Struct({
 })
 export type TourFile = typeof TourFile.Type
 
-export interface CastEdit extends Doc.Edit {
-  /** The markup of each block the edit adds or changes, rendered by the build as the page renders it. */
-  readonly html: Readonly<Record<string, string>>
-  readonly added: ReadonlyArray<string>
-  readonly marks: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly order: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly anchors: ReadonlyArray<string>
-}
-
-/** The file the browser fetches for a page after idle. */
-export interface Cast {
-  readonly path: string
-  readonly tours: ReadonlyArray<Script.Tour>
-  readonly anchors: ReadonlyArray<string>
-  readonly marks: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly order: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly offers: { readonly diagrams: ReadonlyArray<string>; readonly codes: Readonly<Record<string, string>> }
-  readonly edits: Readonly<Record<string, CastEdit>>
-  readonly doc?: Page.Page | undefined
-  readonly checked: ReadonlyArray<string>
-}
+/** The file the browser fetches for a page after idle, and each edit in it (Cast.ts). */
+export type { Cast, CastEdit } from "./Cast.ts"
 
 const drawn = (b: Block): b is Block & { readonly drawing: Drawing } => b.drawing !== undefined
 
@@ -168,12 +150,16 @@ export const renderBlocks =
     )
   }
 
-/** A page's cast, when it has tours: checked against what the page has (a tour naming what it lacks throws). */
+/** A page's cast, when it has tours: checked against what the page has (a tour naming what it lacks fails). */
 export const castOf = (facts: Facts): Effect.Effect<
   Option.Option<Cast>,
-  PlatformError | Schema.SchemaError,
+  PlatformError | Schema.SchemaError | CastFailed,
   FileSystem.FileSystem | Path.Path
-> => Effect.map(tourFile(facts.key), Option.map((file) => cast(facts, file, renderBlocks(facts.own ?? {}, facts.view))))
+> =>
+  Effect.flatMap(
+    tourFile(facts.key),
+    (file) => Effect.transposeOption(Option.map(file, (f) => cast(facts, f, renderBlocks(facts.own ?? {}, facts.view))))
+  )
 
 /** A drawing's parts in reading order (`Scene.parts`, R-CHAR-07), from its widest form. */
 const orderOf = (d: Drawing): ReadonlyArray<string> => {
@@ -214,7 +200,9 @@ const checkSource = (b: Page.Block, own: Readonly<Record<string, Diagram.Any>>):
   if (b._tag !== "diagram" && b._tag !== "example") return undefined
   if (b.diagram.type !== undefined && own[b.diagram.type] !== undefined) return undefined
   try {
-    const p = prepare(b.diagram.format, b.diagram.text, b.diagram.type as never)
+    const type = b.diagram.type
+    // As the page draws the block (draw.ts): a type that is not one of the 33 reads as the text says.
+    const p = prepare(b.diagram.format, b.diagram.text, type !== undefined && isKey(type) ? type : undefined)
     const errors = Array.filter(p.found, (x) => x.severity === "error")
     return errors.length === 0 ? undefined : `block ${b.id}: ${Array.join(Array.map(errors, (e) => e.code), ", ")}`
   } catch (e) {
@@ -232,37 +220,42 @@ interface Casting {
   readonly render: (doc: Page.Page, ids: ReadonlyArray<string>) => Readonly<Record<string, string>>
 }
 
+/** A tour file the build cannot cast: what is wrong with it, naming the file, so the build stops. */
+export class CastFailed extends /*#__PURE__*/ Schema.TaggedError<
+  CastFailed,
+  { readonly "~effect-diagram/docs/CastFailed": unique symbol }
+>()("CastFailed", {
+  message: Schema.String
+}) {}
+
 const decodeEdit = /*#__PURE__*/ Schema.decodeUnknownResult(Doc.Edit)
-const decodePage = /*#__PURE__*/ Schema.decodeUnknownResult(Page.Page)
 
 /**
  * One edit of a tour file, checked: under the policy, its patched page decoding, each diagram it adds read and
- * checked by the library (and added to `checked`), then applied as the browser applies it. Throws, naming why not.
+ * checked by the library (and added to `checked`), then accepted as the browser accepts it. Fails, naming why not.
  */
-const castEdit = (c: Casting, handle: string, input: unknown): CastEdit => {
+const castEdit = Effect.fnUntraced(function*(c: Casting, handle: string, input: unknown) {
   const { checked, facts, where } = c
+  const failed = (why: string) => new CastFailed({ message: `${where}: edit ${handle}${why}` })
   const doc = facts.doc
-  if (doc === undefined) throw new Error(`${where}: edit ${handle} on a page with no document`)
+  if (doc === undefined) return yield* failed(" on a page with no document")
   const edit = decodeEdit(input)
-  if (Result.isFailure(edit)) {
-    throw new Error(`${where}: edit ${handle} breaks the policy: ${globalThis.String(edit.failure)}`)
-  }
-  const raw = Result.try(() => JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json))
-  const patched = Result.isSuccess(raw) ? decodePage(raw.success) : undefined
-  if (patched === undefined || Result.isFailure(patched)) throw new Error(`${where}: edit ${handle} leaves no page`)
+  if (Result.isFailure(edit)) return yield* failed(` breaks the policy: ${globalThis.String(edit.failure)}`)
+  const patched = Doc.patch(doc, edit.success)
+  if (Result.isFailure(patched)) return yield* failed(` leaves no page: ${patched.failure}`)
   const own = facts.own ?? {}
   for (const b of patched.success.blocks) {
     const k = Doc.sourceKey(b)
     if (k === undefined || checked.has(k)) continue
     const problem = checkSource(b, own)
-    if (problem !== undefined) throw new Error(`${where}: edit ${handle}: ${problem}`)
+    if (problem !== undefined) return yield* failed(`: ${problem}`)
     checked.add(k)
   }
-  const after = Doc.apply(doc, edit.success, checked)
-  if (Result.isFailure(after)) throw new Error(`${where}: edit ${handle}: ${after.failure}`)
+  const after = Doc.accept(doc, patched.success, checked)
+  if (Result.isFailure(after)) return yield* failed(`: ${after.failure}`)
   const next = anchorsOf(documentBlocks(after.success, own), [])
   const added = Doc.added(doc, after.success)
-  return {
+  const castEdit: CastEdit = {
     ...edit.success,
     html: c.render(after.success, Doc.changed(doc, after.success)),
     added,
@@ -270,19 +263,24 @@ const castEdit = (c: Casting, handle: string, input: unknown): CastEdit => {
     marks: Record.filter(next.marks, (_, a) => Array.some(added, (b) => String.startsWith(a, `${b}#`))),
     order: Record.fromEntries(Array.map(added, (b) => [b, next.order[b] ?? []] as const))
   }
-}
+  return castEdit
+})
 
-/** A tour file's tours, each checked against what the page and its edits have. Throws, naming every problem. */
-const checkTours = (where: string, tours: ReadonlyArray<unknown>, known: Script.Known): ReadonlyArray<Script.Tour> => {
-  const problems: Array<string> = []
-  const passed = Array.flatMap(tours, (t, i) => {
-    const r = Script.checkTour(t, known)
-    if (Result.isSuccess(r)) return [r.success]
-    problems.push(...Array.map(r.failure, (p) => `${where} /tours/${i}${p.path}: ${p.code} (${p.fix})`))
-    return []
-  })
-  if (problems.length > 0) throw new Error(Array.join(problems, "\n"))
-  return passed
+/** A tour file's tours, each checked against what the page and its edits have. Fails, naming every problem. */
+const checkTours = (
+  where: string,
+  tours: ReadonlyArray<unknown>,
+  known: Script.Known
+): Effect.Effect<ReadonlyArray<Script.Tour>, CastFailed> => {
+  const checked = Array.map(tours, (t, i) =>
+    Result.mapError(
+      Script.checkTour(t, known),
+      Array.map((p) => `${where} /tours/${i}${p.path}: ${p.code} (${p.fix})`)
+    ))
+  const problems = Array.flatMap(checked, (r) => (Result.isFailure(r) ? r.failure : []))
+  return problems.length > 0
+    ? Effect.fail(new CastFailed({ message: Array.join(problems, "\n") }))
+    : Effect.succeed(Array.flatMap(checked, (r) => (Result.isSuccess(r) ? [r.success] : [])))
 }
 
 /** Each code block with the drawn block after it, the one that shows what the code makes. */
@@ -299,13 +297,15 @@ const decodeTourFile = /*#__PURE__*/ Schema.decodeUnknownResult(TourFile)
 
 /**
  * Checks a page's tour file: each edit under the policy, its patched page decoding and its new diagrams passing the
- * library's checks; then each tour against the anchors the page has before and after its edits. Throws, naming
- * every problem, so the build fails.
+ * library's checks; then each tour against the anchors the page has before and after its edits. Fails, naming
+ * every problem, so the build stops.
  */
-export const cast = (facts: Facts, file: unknown, render: Casting["render"]): Cast => {
+export const cast = Effect.fnUntraced(function*(facts: Facts, file: unknown, render: Casting["render"]) {
   const where = `tours/${facts.key}.json`
   const decoded = decodeTourFile(file)
-  if (Result.isFailure(decoded)) throw new Error(`${where}: ${globalThis.String(decoded.failure)}`)
+  if (Result.isFailure(decoded)) {
+    return yield* new CastFailed({ message: `${where}: ${globalThis.String(decoded.failure)}` })
+  }
   const base = anchorsOf(facts.blocks, facts.ui)
   const checked = new Set<string>()
   for (const b of facts.doc?.blocks ?? []) {
@@ -315,7 +315,7 @@ export const cast = (facts: Facts, file: unknown, render: Casting["render"]): Ca
   const casting: Casting = { where, facts, base, checked, render }
   const edits: Record<string, CastEdit> = {}
   for (const [handle, input] of Record.toEntries(decoded.success.edits ?? {})) {
-    edits[handle] = castEdit(casting, handle, input)
+    edits[handle] = yield* castEdit(casting, handle, input)
   }
   const diagrams = Array.map(Array.filter(facts.blocks, drawn), (b) => b.id)
   const known: Script.Known = {
@@ -323,9 +323,9 @@ export const cast = (facts: Facts, file: unknown, render: Casting["render"]): Ca
     blocks: [...diagrams, ...Array.flatMap(Record.values(edits), (e) => e.added)],
     edits: Record.keys(edits)
   }
-  return {
+  const cast: Cast = {
     path: facts.path,
-    tours: checkTours(where, decoded.success.tours, known),
+    tours: yield* checkTours(where, decoded.success.tours, known),
     anchors: base.anchors,
     marks: base.marks,
     order: base.order,
@@ -334,7 +334,8 @@ export const cast = (facts: Facts, file: unknown, render: Casting["render"]): Ca
     ...(facts.doc === undefined ? {} : { doc: facts.doc }),
     checked: [...checked]
   }
-}
+  return cast
+})
 
 /** The anchors the page's tours and offers name, as published (an edit's new blocks come with the edit). */
 export const used = (c: Cast): ReadonlyArray<string> => {

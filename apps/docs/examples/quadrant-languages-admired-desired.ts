@@ -26,7 +26,8 @@ const axis = (pick: (l: Language) => number) => {
   const half = Number.ReducerMax.combineAll(Array.map(shown, (l) => Math.abs(pick(l) - mid)))
   return { mid, at: (l: Language) => Number.round(0.5 + (pick(l) - mid) / (2 * half), 2) }
 }
-const [desired, admired] = [axis((l) => l.desired), axis((l) => l.admired)]
+const desired = axis((l) => l.desired)
+const admired = axis((l) => l.admired)
 const top = (l: Language) => desired.at(l) >= 0.5 && admired.at(l) >= 0.5
 const both = Array.map(Array.filter(shown, top), (l) => l.language)
 

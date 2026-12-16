@@ -19,7 +19,8 @@ const col = (name: string) => {
   if (i < 0) throw new Error(`NOAA's file has no column ${name}`)
   return i
 }
-const [yearCol, avgCol] = [col("year"), col("average")]
+const yearCol = col("year")
+const avgCol = col("average")
 const byYear = new Map<number, Array<number>>()
 for (const line of raw) {
   const parts = String.split(line, ",")

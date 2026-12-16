@@ -6,7 +6,8 @@ import { code } from "../src/files.ts"
 import { changes, ghosts, question } from "./code/genui-ghost-diagram.ts"
 
 const seen = changes(Effect.runSync(ghosts))
-const [first, last] = [seen[0], seen.at(-1)]
+const first = seen[0]
+const last = seen.at(-1)
 if (first?.example === undefined || last?.example === undefined || seen.length < 2) {
   throw new Error("genui-ghost-diagram: the question no longer turns the ghost from one type to another")
 }

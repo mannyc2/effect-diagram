@@ -31,7 +31,7 @@ import type { Fact, State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
 import { at, drawBlocks, forms, prepareExample, widths } from "../src/draw.ts"
 import { custom, type Example } from "../src/Example.ts"
-import { exampleFiles, examplesOf, read } from "../src/files.ts"
+import { exampleFiles, type ExampleMisnamed, examplesOf, read } from "../src/files.ts"
 import { GuideBlockView, GuidePage, type Listed } from "../src/guidesPage.ts"
 import * as Carry from "../src/islands/Carry.ts"
 import * as Gallery from "../src/islands/Gallery.ts"
@@ -155,23 +155,26 @@ const page = Effect.fnUntraced(function*(
 })
 
 /** Every page with a tour file, in the order of their cast keys. */
-export const tourPages: Effect.Effect<ReadonlyArray<TourPage>, PlatformError, FileSystem.FileSystem | Path.Path> =
-  Effect
-    .gen(function*() {
-      const keys = yield* Character.tourKeys
-      const files = yield* exampleFiles
-      const drawn = yield* examplesOf(
-        Array.flatMap(keys, (key) =>
-          String.startsWith(key, "e-")
-            ? [String.slice(key, 2)]
-            : String.startsWith(key, "t-")
-            ? [oneLinerOf(String.slice(key, 2), files)]
-            : String.startsWith(key, "guides-")
-            ? shownIds(guideOf(key).doc)
-            : [])
-      )
-      return yield* Effect.forEach(keys, (key) => page(key, drawn, files), { concurrency: 1 })
-    })
+export const tourPages: Effect.Effect<
+  ReadonlyArray<TourPage>,
+  PlatformError | ExampleMisnamed,
+  FileSystem.FileSystem | Path.Path
+> = Effect
+  .gen(function*() {
+    const keys = yield* Character.tourKeys
+    const files = yield* exampleFiles
+    const drawn = yield* examplesOf(
+      Array.flatMap(keys, (key) =>
+        String.startsWith(key, "e-")
+          ? [String.slice(key, 2)]
+          : String.startsWith(key, "t-")
+          ? [oneLinerOf(String.slice(key, 2), files)]
+          : String.startsWith(key, "guides-")
+          ? shownIds(guideOf(key).doc)
+          : [])
+    )
+    return yield* Effect.forEach(keys, (key) => page(key, drawn, files), { concurrency: 1 })
+  })
 
 /** A chapter of a tour as planned: its facts, its line, and the page it plays on. */
 export interface Chapter {
@@ -196,10 +199,13 @@ const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
     let parts = page.snapshot.parts
     const box = (key: string) => Option.getOrThrow(HashMap.get(page.snapshot.parts, key)).box
     for (const f of Array.filter(told, (f) => f._tag === "Dropped")) {
-      const [[block, part], [, into], board] = [split(f.part), split(f.into ?? ""), p.board]
+      const [block, part] = split(f.part)
+      const [, into] = split(f.into ?? "")
+      const board = p.board
       const drawing = Array.findFirst(p.facts.blocks, (b) => b.id === block).pipe(Option.getOrThrow).drawing
       if (board === undefined || drawing === undefined) return yield* Effect.die(`${f.part}: no live board`)
-      const [origin, held] = [box(block), box(f.part)]
+      const origin = box(block)
+      const held = box(f.part)
       const at = { x: Geo.grip(held).x - origin.x, y: Geo.grip(held).y - origin.y }
       const place = yield* Carry.dropPlace(board.target, board.model, sceneIn(drawing), { part, into, at })
       const lands = { ...held, x: held.x + place.x - at.x, y: held.y + place.y - at.y }
@@ -225,7 +231,9 @@ export const perform = Effect.fnUntraced(function*(
   const chapters = Tours.chaptersOf(tour.steps, order)
   const actor = reduced ? actors.reduced : actors.full
   const out: Array<Chapter> = []
-  let [page, doc, told] = [layout(facts), facts.doc, chapters[0]?.facts ?? []]
+  let page = layout(facts)
+  let doc = facts.doc
+  let told = chapters[0]?.facts ?? []
   let first = start(page.snapshot.view)
   for (const [i, chapter] of chapters.entries()) {
     page = yield* placed(p, page, told)

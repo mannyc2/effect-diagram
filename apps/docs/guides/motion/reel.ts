@@ -29,11 +29,9 @@ export const timeline = Effect.gen(function*() {
   const [before, after] = yield* Story.drawAll(story)
   if (before === undefined || after === undefined) return yield* Effect.die("the story draws two entries")
   // A part of the model, by its collection and id: what a camera frames and an emphasis marks.
-  const [web, api, mail] = [
-    Flowchart.part("nodes", "web"),
-    Flowchart.part("nodes", "api"),
-    Flowchart.part("nodes", "mail")
-  ]
+  const web = Flowchart.part("nodes", "web")
+  const api = Flowchart.part("nodes", "api")
+  const mail = Flowchart.part("nodes", "mail")
 
   return Motion.gen(function*(m) {
     yield* Motion.show(before.prepared)

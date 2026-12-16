@@ -78,7 +78,8 @@ export const drawn = (s: State): Scene.Scene => {
   // Framed about where it stands, so a pose that grows it (tall, squat, leaning) keeps the frame, and the board.
   const ms = [...named, ...grip]
   const b = Scene.bounds(ms)
-  const [w, h] = [Math.max(b.x + b.width + 40, 2 * s.at.x), Math.max(b.y + b.height + 40, 2 * s.at.y)]
+  const w = Math.max(b.x + b.width + 40, 2 * s.at.x)
+  const h = Math.max(b.y + b.height + 40, 2 * s.at.y)
   return { ...Scene.empty(Math.ceil(w), Math.ceil(h)), marks: ms }
 }
 

@@ -46,7 +46,9 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   const font = cx.look.metrics.font
   const small = { ...font, size: cx.look.metrics.type.caption.size, weight: cx.look.metrics.type.caption.weight }
   const across = cx.settings.direction !== "TB"
-  const [margin, r, gap] = [cx.look.metrics.space.margin.narrow, 6, 14]
+  const margin = cx.look.metrics.space.margin.narrow
+  const r = 6
+  const gap = 14
   const n = model.stops.length
   // Across: a slot per stop, its name wrapped to two slots and set above or below the line in turn. Down: a row each.
   const slot = across ? Math.max(48, ((cx.width ?? 1440) - 2 * margin) / Math.max(1, n)) : 30
@@ -64,7 +66,8 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   const at = new Map(Array.map(model.stops, (s, i) => [s.id, margin + slot / 2 + i * slot]))
   const marks: Array<Scene.Mark> = []
   for (const hop of model.hops) {
-    const [a, b] = [at.get(hop.from), at.get(hop.to)]
+    const a = at.get(hop.from)
+    const b = at.get(hop.to)
     // A hop to a stop that isn't there is skipped, never thrown: drawing is total.
     if (a === undefined || b === undefined) continue
     const part = `hops/${hop.id ?? `${hop.from}->${hop.to}`}`
@@ -79,7 +82,8 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   }
   let extent = 0
   Array.forEach(labels, ({ also, height, hub, name, stop }, i) => {
-    const [c, part] = [at.get(stop.id) ?? 0, `stops/${stop.id}`]
+    const c = at.get(stop.id) ?? 0
+    const part = `stops/${stop.id}`
     marks.push({
       _tag: "Ellipse",
       id: part,

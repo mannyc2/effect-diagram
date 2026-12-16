@@ -42,11 +42,9 @@ const nameOf = (k: string) =>
       onNone: () => k,
       onSome: (p) => p.title
     })
-const [shared, notMermaid, onlyMermaid] = [
-  region(true, true, true),
-  region(false, true, true),
-  region(true, false, false)
-]
+const shared = region(true, true, true)
+const notMermaid = region(false, true, true)
+const onlyMermaid = region(true, false, false)
 const said = new Set([...shared, ...notMermaid, ...onlyMermaid])
 const unsaid = Array.filter(all, (k) => !said.has(k))
 if (unsaid.length > 0) {

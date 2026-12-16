@@ -75,7 +75,9 @@ describe("Graphics of your own: the cards", () => {
   it.effect("places the cards by the row's gap, the texts' lines and the pads", () =>
     Effect.gen(function*() {
       const scene = yield* headless(card.scene)
-      const [build, test, deploy] = [rectOf(scene, "build.0"), rectOf(scene, "test.0"), rectOf(scene, "deploy.0")]
+      const build = rectOf(scene, "build.0")
+      const test = rectOf(scene, "test.0")
+      const deploy = rectOf(scene, "deploy.0")
       // A line of text is size × 20/14 tall: 15 × 20/14 + the column's gap 4 + 12 × 20/14 + the pad's 2 × 12.
       const tall = 15 * 20 / 14 + 4 + 12 * 20 / 14 + 2 * 12
       expect(tall).toBeCloseTo(66.571, 3)
@@ -96,7 +98,9 @@ describe("Graphics of your own: the cards", () => {
   it.effect("frames the first two cards, 16 px out, and leaves the third outside", () =>
     Effect.gen(function*() {
       const scene = yield* headless(card.scene)
-      const [build, test, deploy] = [rectOf(scene, "build.0"), rectOf(scene, "test.0"), rectOf(scene, "deploy.0")]
+      const build = rectOf(scene, "build.0")
+      const test = rectOf(scene, "test.0")
+      const deploy = rectOf(scene, "deploy.0")
       const frame = rectOf(scene, "surround(build,test)")
       expect([frame.x, frame.y]).toEqual([build.x - 16, 24])
       expect(frame.x + frame.width).toBeCloseTo(test.x + test.width + 16, 6)
@@ -119,11 +123,9 @@ describe("Graphics of your own: the cards", () => {
   it.effect("its entry point runs it whole: the first line runs from Build's right edge to Test's left", () =>
     Effect.gen(function*() {
       const { places, problems, svg } = yield* cardMain.main
-      const [build, test, deploy] = [
-        Option.getOrThrow(places.build),
-        Option.getOrThrow(places.test),
-        Option.getOrThrow(places.deploy)
-      ]
+      const build = Option.getOrThrow(places.build)
+      const test = Option.getOrThrow(places.test)
+      const deploy = Option.getOrThrow(places.deploy)
       // The same places the marks have, above: the first card at (40, 64), a card about 66.6 tall.
       const tall = 15 * 20 / 14 + 4 + 12 * 20 / 14 + 2 * 12
       expect([build.x, build.y]).toEqual([40, 64])
@@ -555,7 +557,8 @@ describe("Motion: the reel", () => {
   it.effect("a moment is a scene: queue is not drawn at 500 ms, and its box and label are at 2,700", () =>
     Effect.gen(function*() {
       // The morph starts to move at 800 ms and ends at 1,700: before it `queue` has no mark, after it its two.
-      const [early, late] = [yield* reelMain.sceneAt(500), yield* reelMain.sceneAt(2700)]
+      const early = yield* reelMain.sceneAt(500)
+      const late = yield* reelMain.sceneAt(2700)
       expect([early.width, early.height]).toEqual([1920, 1080])
       expect(Scene.ofPart(early, "nodes/queue")).toEqual([])
       expect(Array.map(Scene.ofPart(late, "nodes/queue"), (m) => [m.id, m._tag])).toEqual([

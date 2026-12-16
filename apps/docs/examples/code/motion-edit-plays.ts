@@ -17,7 +17,8 @@ export const transition = Transition.between(from, to, { duration: 600 })
 /** What the edit did to each part: came, went, moved, or nothing. */
 export const changes = (a: Scene.Scene, b: Scene.Scene) => {
   const boxes = (s: Scene.Scene) => new Map(Array.map(Scene.parts(s), (p) => [p.part, p.box] as const))
-  const [was, now] = [boxes(a), boxes(b)]
+  const was = boxes(a)
+  const now = boxes(b)
   const moved = Array.filter([...now], ([part, box]) => {
     const old = was.get(part)
     return old !== undefined && (Math.abs(old.x - box.x) > 0.5 || Math.abs(old.y - box.y) > 0.5)

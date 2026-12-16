@@ -16,11 +16,13 @@ const day = (iso: string) => String.slice(iso, 0, 10)
 const versions = Record.toEntries(value.time).sort((a, b) => String.localeCompare(a[1], b[1]))
 const span = (tag: string) => {
   const found = Array.filter(versions, ([v]) => String.includes(v, `-${tag}.`))
-  const [first, last] = [found[0], found.at(-1)]
+  const first = found[0]
+  const last = found.at(-1)
   if (first === undefined || last === undefined) throw new Error(`no 4.x ${tag} in the registry's times`)
   return { start: day(first[1]), end: day(last[1]), count: found.length }
 }
-const [beta, rc] = [span("beta"), span("rc")]
+const beta = span("beta")
+const rc = span("rc")
 const releases = Array.filter(versions, ([v]) => /^4\.\d+\.\d+$/.test(v))
 const minors = [...new Set(Array.map(releases, ([v]) => Array.join(String.split(v, ".").slice(0, 2), ".")))]
 

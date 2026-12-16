@@ -12,10 +12,10 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { Command, UiSchema } from "effect/ui"
-import type { Renderer } from "effect/ui"
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import { clockStep, type Graph, medianMs } from "../../examples/code/perf-layout-budgets.ts"
 import type { Example } from "../Example.ts"
+import { adopt, stateOf } from "./adopt.ts"
 
 const Row = Schema.Struct({
   nodes: Schema.Finite,
@@ -165,12 +165,6 @@ export const render = (key: string, e: Example) =>
 
 /** Hydrates the timing from its server state, calling `live` once it has adopted the page. */
 export const start = (place: HTMLElement, state: unknown, live: () => void): void => {
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the server wrote it with serializeState
-  const s = state as Renderer.State
-  Effect.gen(function*() {
-    const root = yield* HtmlHydrate.hydrateEffect(Timing, HtmlHydrate.decodeProps(Timing, s), place, s)
-    yield* root.adopted
-    live()
-    return yield* Effect.never
-  }).pipe(Effect.scoped, Effect.runFork)
+  const s = stateOf(state)
+  adopt(HtmlHydrate.hydrateEffect(Timing, HtmlHydrate.decodeProps(Timing, s), place, s), live).pipe(Effect.runFork)
 }

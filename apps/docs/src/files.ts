@@ -73,31 +73,48 @@ const named = (folder: string, ext: string): Effect.Effect<
 export const exampleFiles: Effect.Effect<ReadonlyArray<string>, PlatformError, FileSystem.FileSystem | Path.Path> =
   Effect.map(named("examples", ".ts"), Array.sort(String.Order))
 
-const load = (files: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<Example>, never, Path.Path> =>
+/** An example file whose default export is another example: its id must be its file name. */
+export class ExampleMisnamed extends /*#__PURE__*/ Schema.TaggedError<
+  ExampleMisnamed,
+  { readonly "~effect-diagram/docs/ExampleMisnamed": unique symbol }
+>()("ExampleMisnamed", {
+  file: Schema.String,
+  id: Schema.String
+}) {
+  override get message(): string {
+    return `examples/${this.file} exports the example ${this.id}`
+  }
+}
+
+const load = (files: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<Example>, ExampleMisnamed, Path.Path> =>
   Effect.gen(function*() {
     const path = yield* Path.Path
     return yield* Effect.forEach(
       files,
       (file) =>
         Effect.promise((): Promise<{ readonly default: Example }> => import(path.join(appDir, "examples", file))).pipe(
-          Effect.map((mod) => {
-            if (`${mod.default.id}.ts` !== file) {
-              throw new Error(`examples/${file} exports the example ${mod.default.id}`)
-            }
-            return mod.default
-          })
+          Effect.flatMap((mod) =>
+            `${mod.default.id}.ts` === file
+              ? Effect.succeed(mod.default)
+              : Effect.fail(new ExampleMisnamed({ file, id: mod.default.id }))
+          )
         ),
       { concurrency: 1 }
     )
   })
 
 /** Every example: each file's default export, whose id must be its file name. */
-export const examples: Effect.Effect<ReadonlyArray<Example>, PlatformError, FileSystem.FileSystem | Path.Path> = Effect
+export const examples: Effect.Effect<
+  ReadonlyArray<Example>,
+  PlatformError | ExampleMisnamed,
+  FileSystem.FileSystem | Path.Path
+> = Effect
   .flatMap(exampleFiles, load)
 
 /** These examples only, by id, each loaded as `examples` loads it (step 14's tests play a few pages). */
-export const examplesOf = (ids: ReadonlyArray<string>): Effect.Effect<ReadonlyArray<Example>, never, Path.Path> =>
-  load(Array.map(ids, (id) => `${id}.ts`))
+export const examplesOf = (
+  ids: ReadonlyArray<string>
+): Effect.Effect<ReadonlyArray<Example>, ExampleMisnamed, Path.Path> => load(Array.map(ids, (id) => `${id}.ts`))
 
 /** The pages that have tours (step 14), by cast key: every file under `tours`. */
 export const tourKeys: Effect.Effect<ReadonlyArray<string>, PlatformError, FileSystem.FileSystem | Path.Path> = Effect

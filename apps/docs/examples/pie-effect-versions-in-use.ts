@@ -20,7 +20,8 @@ for (const [version, n] of Record.toEntries(value.downloads)) {
   lines.set(line, (lines.get(line) ?? 0) + n)
 }
 const ranked = [...lines].sort((a, b) => b[1] - a[1])
-const [shown, rest] = [ranked.slice(0, 6), ranked.slice(6)]
+const shown = ranked.slice(0, 6)
+const rest = ranked.slice(6)
 /** The downloads of some release lines, summed. */
 const sum = (ls: ReadonlyArray<readonly [string, number]>) => Number.sumAll(Array.map(ls, ([, d]) => d))
 const total = sum(ranked)

@@ -156,6 +156,8 @@
       ],
       "rules": {
         "max-lines-per-function": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
+        // 0 throws inside Effect callbacks here: hold that before the root flips in Wave 4.
+        "effect-diagram/no-throw-in-effect": "error",
         "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
         "typescript/no-explicit-any": "error",
         "typescript/no-non-null-assertion": "error",
@@ -266,6 +268,8 @@
       "files": ["examples/*/src/**"],
       "rules": {
         "max-lines-per-function": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
+        // 0 throws inside Effect callbacks here: hold that before the root flips in Wave 4.
+        "effect-diagram/no-throw-in-effect": "error",
         "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
         "typescript/no-explicit-any": "error",
         "typescript/no-non-null-assertion": "error",

@@ -142,28 +142,19 @@ export const og: (options?: ViewportOptions) => Viewport = /*#__PURE__*/ preset(
 export const withFit: {
   (fit: FitMode): (self: Viewport) => Viewport
   (self: Viewport, fit: FitMode): Viewport
-} = /*#__PURE__*/ dual(
-  (args) => isViewport(args[0]),
-  (self: Viewport, fit: FitMode): Viewport => ({ ...self, fit })
-)
+} = /*#__PURE__*/ dual(2, (self: Viewport, fit: FitMode): Viewport => ({ ...self, fit }))
 
 /** The viewport with other margins. Subject first, or piped. */
 export const withSafe: {
   (safe: Margins): (self: Viewport) => Viewport
   (self: Viewport, safe: Margins): Viewport
-} = /*#__PURE__*/ dual(
-  (args) => isViewport(args[0]),
-  (self: Viewport, safe: Margins): Viewport => ({ ...self, safe })
-)
+} = /*#__PURE__*/ dual(2, (self: Viewport, safe: Margins): Viewport => ({ ...self, safe }))
 
 /** The viewport with another backdrop. Subject first, or piped. */
 export const withBackdrop: {
   (backdrop: string): (self: Viewport) => Viewport
   (self: Viewport, backdrop: string): Viewport
-} = /*#__PURE__*/ dual(
-  (args) => isViewport(args[0]),
-  (self: Viewport, backdrop: string): Viewport => ({ ...self, backdrop })
-)
+} = /*#__PURE__*/ dual(2, (self: Viewport, backdrop: string): Viewport => ({ ...self, backdrop }))
 
 /**
  * The box inside a viewport's margins, in its px: where text stays clear of what covers the edges. Any viewport-sized

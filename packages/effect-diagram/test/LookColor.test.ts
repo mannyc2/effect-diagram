@@ -1,0 +1,153 @@
+/**
+ * Colours, looks and scenes made consistent: one gamut map for every colour made in OKLCH, a look piped into a merge,
+ * a type's override kept through its Schema, an unreadable ground that fails legibility, tints and chart ratios kept
+ * per look without gathering authors' colours, and the fixed-arity duals and shared keys of scenes, cameras and
+ * viewports.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Camera from "effect-diagram/Camera"
+import * as Color from "effect-diagram/Color"
+import * as Look from "effect-diagram/Look"
+import * as Scene from "effect-diagram/Scene"
+import * as Viewport from "effect-diagram/Viewport"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
+import { paints } from "../../core/src/internal/kits/chartPaints.ts"
+import * as Palettes from "../../scene/src/internal/look/palettes.ts"
+import * as Presets from "../../scene/src/internal/look/presets.ts"
+import * as Lints from "../../scene/src/internal/scene/lint.ts"
+import * as Scenes from "../../scene/src/internal/scene/scene.ts"
+
+const decodeOverride = Schema.decodeEffect(Look.OverrideSchema)
+const encodeOverride = Schema.encodeEffect(Look.OverrideSchema)
+
+describe("Color in OKLCH (B6)", () => {
+  it("maps a colour made in OKLCH into sRGB as toGamut and mix map theirs", () => {
+    for (const [L, C, H] of [[0.7, 0.4, 145], [0.5, 0.3, 30], [0.9, 0.2, 260], [0.6, 0.05, 90]] as const) {
+      expect(Color.fromOklch(L, C, H)).toBe(Option.getOrThrow(Color.toGamut(`oklch(${L} ${C} ${H})`)))
+    }
+    expect(Color.fromOklch(1.2, 0.1, 0)).toBe("#ffffff")
+    expect(Color.fromOklch(-1, 0.1, 0)).toBe("#000000")
+    expect(Color.fromOklch(0.5, NaN, 0)).toBe("#000000")
+  })
+
+  it("reads OKLCH and OKLab distance on the module's one conversion", () => {
+    expect(Color.oklch([255, 0, 0, 1])[0]).toBe(Color.oklab([255, 0, 0, 1])[0])
+    expect(Color.distance("red", "#ff0000")).toEqual(Option.some(0))
+    expect(Option.getOrThrow(Color.distance("black", "white"))).toBeCloseTo(1, 4)
+    expect(Color.names()).toBe(Color.names())
+    expect(Color.names().length).toBe(148)
+  })
+})
+
+describe("Look.merge (B4)", () => {
+  it("pipes a whole look as an override, as it merges one subject first", () => {
+    const piped = pipe(Look.standard, Look.merge(Look.print))
+    expect(Look.isLook(piped)).toBe(true)
+    expect(piped).toStrictEqual(Look.merge(Look.standard, Look.print))
+    expect(piped.name).toBe("print")
+    const mine = { name: "mine" }
+    expect(pipe(Look.standard, Look.merge(mine))).toStrictEqual(Look.merge(Look.standard, mine))
+    expect(pipe(Look.standard, Look.merge(mine, Look.print))).toStrictEqual(Look.merge(Look.standard, mine, Look.print))
+  })
+})
+
+describe("OverrideSchema (B5)", () => {
+  it.effect("keeps a type's overrides, nested ones too, through decoding and encoding", () =>
+    Effect.gen(function*() {
+      const override: Look.Override = {
+        name: "typed",
+        light: { accent: "#123456" },
+        types: { flowchart: { light: { accent: "#654321" }, types: { pie: { name: "deep" } } } }
+      }
+      const decoded = yield* decodeOverride(override)
+      expect(decoded).toEqual(override)
+      expect(yield* encodeOverride(decoded)).toEqual(override)
+      expect(Look.merge(Look.standard, decoded).types?.["flowchart"]?.light?.accent).toBe("#654321")
+    }))
+})
+
+describe("legible (B7)", () => {
+  it("fails a line on a ground that is no colour, which it used to pass", () => {
+    const scene: Scene.Scene = {
+      ...Scenes.empty(120, 100),
+      palette: { border: Palettes.swatchOf(Presets.standard, "border")! },
+      marks: [
+        { _tag: "Rect", id: "box", role: "node", x: 0, y: 0, width: 120, height: 100, paint: { fill: "not-a-colour" } },
+        {
+          _tag: "Path",
+          id: "line",
+          role: "edge",
+          paint: { stroke: "border", fill: "none" },
+          outline: Scene.cubicOutline([{ points: [10, 50, 40, 50, 70, 50, 100, 50], closed: false }])
+        }
+      ]
+    }
+    const [, problems] = Lints.legible(scene, Presets.standard)
+    const low = Array.filter(problems, (p) => p.code === "low-contrast")
+    expect(low.length).toBe(1)
+    expect(low[0]?.message).toContain("no known contrast")
+  })
+})
+
+describe("caches kept per look (L3, L4)", () => {
+  it("tints spellings of one colour alike, and keeps a bounded number of an author's colours", () => {
+    const first = Look.tint(Look.standard, "red")
+    expect(Look.tint(Look.standard, "#ff0000").swatch).toBe(first.swatch)
+    expect(Look.tint(Look.standard, "rgb(255 0 0)").swatch).toBe(first.swatch)
+    for (let i = 0; i < 300; i++) Look.tint(Look.standard, `rgb(${i % 256} ${Math.floor(i / 256)} 7)`)
+    const again = Look.tint(Look.standard, "red")
+    expect(again.swatch).not.toBe(first.swatch)
+    expect(again).toStrictEqual(first)
+    expect(Look.tint(Look.standard, "nope").problems.length).toBe(1)
+  })
+
+  it("works a chart's ratios and label inks out alike for tokens, kept, and authors' colours, each time", () => {
+    const p = paints(Look.standard)
+    const low = (a: string, b: string) =>
+      Array.reduce(Palettes.schemesOf(Look.standard), Infinity, (least, [, pal]) => {
+        const css = (c: string) => Palettes.colorOf(pal, c) ?? c
+        return Number.min(least, Option.getOrElse(Color.ratio(css(a), css(b)), () => Infinity))
+      })
+    for (const [a, b] of [["accent", "canvas"], ["#123456", "canvas"], ["#123456", "#fedcba"]] as const) {
+      expect(p.ratio(a, b)).toBe(low(a, b))
+      expect(p.ratio(a, b)).toBe(paints(Look.standard).ratio(a, b))
+    }
+    expect(p.worst("accent", "canvas")).toBe(p.worst("accent", "canvas"))
+    expect(p.onFill("#123456")).toStrictEqual(p.onFill("#123456"))
+    expect(p.onFill("accent")).toBe(p.onFill("accent"))
+  })
+})
+
+describe("scene, camera and viewport helpers", () => {
+  it("dispatch fixed-arity duals by their arity", () => {
+    const camera = Camera.make({ x: 1, y: 2 })
+    expect(pipe(camera, Camera.panBy({ x: 3, y: 4 }))).toStrictEqual(Camera.panBy(camera, { x: 3, y: 4 }))
+    const size = { width: 100, height: 100 }
+    expect(pipe(camera, Camera.zoomAt(2, { x: 10, y: 10 }, size))).toStrictEqual(
+      Camera.zoomAt(camera, 2, { x: 10, y: 10 }, size)
+    )
+    const view = Viewport.make({ width: 800, height: 600 })
+    expect(pipe(view, Viewport.withBackdrop("#000"))).toStrictEqual(Viewport.withBackdrop(view, "#000"))
+    const scene = Scenes.empty(10, 10)
+    expect(pipe(scene, Scene.translate({ x: 1, y: 1 }))).toStrictEqual(Scene.translate(scene, { x: 1, y: 1 }))
+  })
+
+  it("name a scene's effects, faces and grain tiles as its manifest does", () => {
+    const grain = { _tag: "Grain", amount: 0.2, size: 2, seed: 3 } as const
+    expect(Scene.effectsOf({ effects: { grain } }, ["grain", "missing"])).toEqual([grain])
+    expect(Scene.effectsOf(undefined, "grain")).toEqual([])
+    expect(Scene.grainKey(2, 3)).toBe("2 3")
+    const manifest = Scene.manifestOf([{
+      ...Scenes.empty(10, 10),
+      defs: { effects: { grain } },
+      marks: [{ _tag: "Rect", id: "r", role: "node", x: 0, y: 0, width: 1, height: 1, paint: { effect: "grain" } }]
+    }])
+    expect(manifest.grains).toEqual([[2, 3]])
+    expect(Scene.fontKey({ family: "Inter", size: 12 })).toBe("Inter\n400\nnormal")
+  })
+})

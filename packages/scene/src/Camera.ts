@@ -133,7 +133,7 @@ export const panBy: {
   (delta: Point): (self: Camera) => Camera
   (self: Camera, delta: Point): Camera
 } = /*#__PURE__*/ dual(
-  (args) => isCamera(args[0]),
+  2,
   (self: Camera, delta: Point): Camera => ({ ...self, x: self.x + delta.x, y: self.y + delta.y })
 )
 
@@ -157,23 +157,20 @@ export const unproject = (camera: Camera, viewport: Size, screen: Point): Option
 export const zoomAt: {
   (factor: number, anchorScreen: Point, viewport: Size): (self: Camera) => Camera
   (self: Camera, factor: number, anchorScreen: Point, viewport: Size): Camera
-} = /*#__PURE__*/ dual(
-  (args) => isCamera(args[0]),
-  (self: Camera, factor: number, anchorScreen: Point, viewport: Size): Camera => {
-    const zoom = self.zoom * factor
-    if (!(factor > 0 && globalThis.Number.isFinite(zoom) && zoom > 0)) return self
-    return Option.match(unproject(self, viewport, anchorScreen), {
-      onNone: () => self,
-      onSome: (world) => {
-        const v = turn(
-          { x: anchorScreen.x - viewport.width / 2, y: anchorScreen.y - viewport.height / 2 },
-          -self.rotate
-        )
-        return { ...self, zoom, x: world.x - v.x / zoom, y: world.y - v.y / zoom }
-      }
-    })
-  }
-)
+} = /*#__PURE__*/ dual(4, (self: Camera, factor: number, anchorScreen: Point, viewport: Size): Camera => {
+  const zoom = self.zoom * factor
+  if (!(factor > 0 && globalThis.Number.isFinite(zoom) && zoom > 0)) return self
+  return Option.match(unproject(self, viewport, anchorScreen), {
+    onNone: () => self,
+    onSome: (world) => {
+      const v = turn(
+        { x: anchorScreen.x - viewport.width / 2, y: anchorScreen.y - viewport.height / 2 },
+        -self.rotate
+      )
+      return { ...self, zoom, x: world.x - v.x / zoom, y: world.y - v.y / zoom }
+    }
+  })
+})
 
 /** Two cameras as one: what `inner` shows, seen through `outer` (each about the viewport's middle). */
 const composeCameras = (outer: Camera, inner: Camera): Camera => {

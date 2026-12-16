@@ -341,25 +341,27 @@ export interface Look {
 /** What a model's `look` field, a file, Mermaid front matter or an LLM writes: any field, one level deep. */
 export interface Override {
   /** A new name. */
-  readonly name?: string
+  readonly name?: string | undefined
   /** Metrics to change: each group one level deep (`maxWidth` whole). */
-  readonly metrics?: { readonly [K in keyof Metrics]?: K extends "maxWidth" ? Metrics[K] : Partial<Metrics[K]> }
+  readonly metrics?:
+    | { readonly [K in keyof Metrics]?: K extends "maxWidth" ? Metrics[K] : Partial<Metrics[K]> }
+    | undefined
   /** Light colours to change. */
-  readonly light?: Partial<Palette>
+  readonly light?: Partial<Palette> | undefined
   /** Dark colours to change. */
-  readonly dark?: Partial<Palette>
+  readonly dark?: Partial<Palette> | undefined
   /** Shapes to add or replace, by name. */
-  readonly shapes?: Readonly<Record<string, ShapeDef>>
+  readonly shapes?: Readonly<Record<string, ShapeDef>> | undefined
   /** Line ends to add or replace, by name. */
-  readonly markers?: Readonly<Record<string, MarkerDef>>
+  readonly markers?: Readonly<Record<string, MarkerDef>> | undefined
   /** Motion defaults to change. */
-  readonly motion?: Partial<Motion>
+  readonly motion?: Partial<Motion> | undefined
   /** Rules added after the look's own. */
-  readonly rules?: ReadonlyArray<Rule>
+  readonly rules?: ReadonlyArray<Rule> | undefined
   /** Per-type refinements, merged per type. */
-  readonly types?: Readonly<Record<string, Override>>
+  readonly types?: Readonly<Record<string, Override>> | undefined
   /** Merged by name: a def given here replaces the look's of that name. */
-  readonly defs?: Scene.Defs
+  readonly defs?: Scene.Defs | undefined
 }
 
 /** What `derive` builds a look from: one brand colour, and optionally a name, a background, a font, a density and rules. */
@@ -411,14 +413,16 @@ const codecs = () => {
   const [shapes, markers] = [Schema.Record(str, ShapeDefSchema), Schema.Record(str, MarkerDefSchema)]
   const rules = Schema.Array(RuleSchema)
   const motion = Schema.Struct({ duration: within(0, 10_000), easing: Motions.CurveSpecSchema, reveal: may(Motions.PresetSchema) })
-  const override = Schema.Struct({
+  // An override's `types` holds overrides, so its Schema refers to itself.
+  const override: Schema.Codec<Override, unknown> = Schema.Struct({
     name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
       stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: may(curve), label: part(label),
       minText: may(floor), maxWidth: may(maxWidth), readingWidth: may(room)
     })),
     light: part(palette), dark: part(palette), shapes: may(shapes), markers: may(markers),
-    motion: part(motion), rules: may(rules), defs: may(Defs.Defs)
+    motion: part(motion), rules: may(rules),
+    types: may(Schema.Record(str, Schema.suspend((): Schema.Codec<Override, unknown> => override))), defs: may(Defs.Defs)
   }).annotate({ identifier: "LookOverride" })
   const look = Schema.Struct({
     [TypeId]: Schema.tagDefaultOmit(TypeId), name: str, metrics: Schema.Struct({

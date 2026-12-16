@@ -46,6 +46,7 @@ import type {
   Contour,
   Deform,
   Defs as SceneDefs,
+  EffectDef,
   Group,
   Image,
   Mark,
@@ -228,7 +229,7 @@ export const modify: {
   (f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): (self: Scene) => Scene
   (self: Scene, f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): Scene
 } = /*#__PURE__*/ dual(
-  (args) => isScene(args[0]),
+  2,
   (self: Scene, f: (scene: Scene) => Partial<Omit<Scene, TypeId>>): Scene => ({ ...self, ...f(self), [TypeId]: TypeId })
 )
 
@@ -271,7 +272,7 @@ export const hit: {
 export const near: {
   (at: Point, radius: number): (scene: Scene) => ReadonlyArray<{ readonly mark: Mark; readonly distance: number }>
   (scene: Scene, at: Point, radius: number): ReadonlyArray<{ readonly mark: Mark; readonly distance: number }>
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Hits.near)
+} = /*#__PURE__*/ dual(3, Hits.near)
 
 const idAt = (scene: Scene, i: number): Option.Option<string> =>
   Option.map(Option.fromUndefinedOr(scene.marks[i]), (m) => m.id)
@@ -312,14 +313,14 @@ export const trace: {
 export const distance: {
   (at: Point): (mark: Mark) => number
   (mark: Mark, at: Point): number
-} = /*#__PURE__*/ dual((args) => isMark(args[0]), Outlines.distance)
+} = /*#__PURE__*/ dual(2, Outlines.distance)
 
 /** The mark with an id; none when the scene has no mark of that id. */
 export const find: {
   (id: string): (scene: Scene) => Option.Option<Mark>
   (scene: Scene, id: string): Option.Option<Mark>
 } = /*#__PURE__*/ dual(
-  (args) => isScene(args[0]),
+  2,
   (scene: Scene, id: string): Option.Option<Mark> => Option.fromUndefinedOr(Plain.find(scene, id))
 )
 
@@ -327,7 +328,7 @@ export const find: {
 export const ofPart: {
   (part: string): (scene: Scene) => ReadonlyArray<Mark>
   (scene: Scene, part: string): ReadonlyArray<Mark>
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Plain.ofPart)
+} = /*#__PURE__*/ dual(2, Plain.ofPart)
 
 /**
  * Where a line attaches to a mark, on a side or toward a point: where the ray from the centre of its box toward the
@@ -336,7 +337,7 @@ export const ofPart: {
 export const anchor: {
   (toward: Point | "top" | "right" | "bottom" | "left"): (mark: Mark) => Point
   (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point
-} = /*#__PURE__*/ dual((args) => isMark(args[0]), Outlines.anchor)
+} = /*#__PURE__*/ dual(2, Outlines.anchor)
 
 /** The tags a mark may have, one per kind of mark. */
 const MARK_TAGS: ReadonlySet<string> = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Icon", "Image"])
@@ -359,9 +360,6 @@ export const outline: {
   (mark: Mark, segments?: number): Outline
 } = /*#__PURE__*/ dual((args) => isMark(args[0]), Outlines.outline)
 
-/** Whether a value is an outline: an object with a list of contours. Total: any value may be asked. */
-const isOutline = (u: unknown): u is Outline => Predicate.hasProperty(u, "contours") && Arr.isArray(u.contours)
-
 /**
  * A point along an outline by arc length (R-CHAR-08): at a distance in px or a share of the length, with the unit
  * tangent and its angle in degrees, so equal steps move at even speed. "30% along the edge from A to B" (R-CHAR-02)
@@ -376,7 +374,7 @@ export const pointAt: {
     self: Outline,
     at: { readonly distance: number } | { readonly share: number }
   ): { readonly point: Point; readonly tangent: Point; readonly angle: number }
-} = /*#__PURE__*/ dual((args) => isOutline(args[0]), Outlines.pointAt)
+} = /*#__PURE__*/ dual(2, Outlines.pointAt)
 
 /** An outline's length in px, by arc length (R-CHAR-08): its contours' lengths added. */
 export const length: (self: Outline) => number = Outlines.length
@@ -388,7 +386,7 @@ export const length: (self: Outline) => number = Outlines.length
 export const trim: {
   (from: number, to: number): (self: Outline) => Outline
   (self: Outline, from: number, to: number): Outline
-} = /*#__PURE__*/ dual((args) => isOutline(args[0]), Outlines.trim)
+} = /*#__PURE__*/ dual(3, Outlines.trim)
 
 /**
  * An outline of one contour through points, straight between each two: a path to send a mark along, open unless
@@ -442,7 +440,7 @@ export const surfaces: (
 export const deform: {
   (ids: ReadonlyArray<string>, by: Deform): (scene: Scene) => Scene
   (scene: Scene, ids: ReadonlyArray<string>, by: Deform): Scene
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Plain.deform)
+} = /*#__PURE__*/ dual(3, Plain.deform)
 
 /**
  * The same scene in a look whose change only paints (`Look.affects` is "paint": the defs). No layout or drawing runs,
@@ -456,7 +454,7 @@ export const deform: {
 export const repaint: {
   (look: Look.Look): (scene: Scene) => Scene
   (scene: Scene, look: Look.Look): Scene
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Plain.repaint)
+} = /*#__PURE__*/ dual(2, Plain.repaint)
 
 /**
  * Checks any scene, whatever drew it, as it is drawn (every group, pose and the camera applied): duplicate ids,
@@ -478,7 +476,7 @@ export const lint: {
 export const legible: {
   (look: Look.Look): (scene: Scene) => readonly [Scene, ReadonlyArray<Problem.Problem>]
   (scene: Scene, look: Look.Look): readonly [Scene, ReadonlyArray<Problem.Problem>]
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Lints.legible)
+} = /*#__PURE__*/ dual(2, Lints.legible)
 
 /** Text over text, lines or another part's shape: the one check of `lint` that every draw reports. Plain. */
 export const overlaps: (scene: Scene) => ReadonlyArray<Problem.Problem> = Lints.overlapsOf
@@ -494,12 +492,12 @@ export const empty: (width: number, height: number) => Scene = Plain.empty
 export const overlay: {
   (marks: ReadonlyArray<Mark>): (scene: Scene) => Scene
   (scene: Scene, marks: ReadonlyArray<Mark>): Scene
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Plain.overlay)
+} = /*#__PURE__*/ dual(2, Plain.overlay)
 /** The scene moved by `by`: its points, the marks in no group, and each outermost group (its marks move with it). */
 export const translate: {
   (by: Point): (scene: Scene) => Scene
   (scene: Scene, by: Point): Scene
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Plain.translate)
+} = /*#__PURE__*/ dual(2, Plain.translate)
 /**
  * A mark's whole map as drawn: its transform, then its pose, then each of its groups' from the innermost out, then
  * the camera, as much of it as the mark's root group takes. The identity for a mark nothing places.
@@ -507,10 +505,7 @@ export const translate: {
 export const worldTransform: {
   (mark: Mark): (scene: Scene) => Matrix
   (scene: Scene, mark: Mark): Matrix
-} = /*#__PURE__*/ dual(
-  (args) => isScene(args[0]),
-  (scene: Scene, mark: Mark): Matrix => Space.worldMatrix(scene, mark) ?? [1, 0, 0, 1, 0, 0]
-)
+} = /*#__PURE__*/ dual(2, (scene: Scene, mark: Mark): Matrix => Space.worldMatrix(scene, mark) ?? [1, 0, 0, 1, 0, 0])
 
 /**
  * What every frame of these scenes needs before the first is drawn (`Manifest`): the faces their text names, each
@@ -521,25 +516,40 @@ export const worldTransform: {
 export const manifestOf: (scenes: Iterable<Scene>, dynamic?: boolean) => Manifests.Manifest = Manifests.manifestOf
 
 /**
+ * The effects `names` names that `defs` defines, in order, those it does not define left out (lint reports them as
+ * `unknown-effect`): what a writer draws for a mark's or a group's `effect`.
+ */
+export const effectsOf: (
+  defs: SceneDefs | undefined,
+  names: string | ReadonlyArray<string> | undefined
+) => ReadonlyArray<EffectDef> = Manifests.effectsOf
+
+/** A face's key in a manifest's `fonts`: its family, weight and style, so one face is loaded once. */
+export const fontKey: (font: Text.Font) => string = Manifests.fontKey
+
+/** A grain tile's key in a manifest's `grains`: its size and seed, so one tile is made once. */
+export const grainKey: (size: number, seed: number) => string = Manifests.grainKey
+
+/**
  * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the
  * camera's not. None (all zero) for a group the scene lacks or one that holds nothing.
  */
 export const groupBounds: {
   (id: string): (scene: Scene) => Box
   (scene: Scene, id: string): Box
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Space.groupBounds)
+} = /*#__PURE__*/ dual(2, Space.groupBounds)
 
 /** A mark's opacity as drawn: its own times each of its groups'. */
 export const effectiveOpacity: {
   (mark: Mark): (scene: Scene) => number
   (scene: Scene, mark: Mark): number
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Space.opacityOf)
+} = /*#__PURE__*/ dual(2, Space.opacityOf)
 
 /** Where a point of the drawing (the world) shows on the screen: through the camera. */
 export const project: {
   (point: Point): (scene: Scene) => Point
   (scene: Scene, point: Point): Point
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Space.project)
+} = /*#__PURE__*/ dual(2, Space.project)
 
 /**
  * The point of the drawing (the world) that shows at a point of the screen: `project` undone. None when the camera
@@ -548,7 +558,7 @@ export const project: {
 export const unproject: {
   (point: Point): (scene: Scene) => Option.Option<Point>
   (scene: Scene, point: Point): Option.Option<Point>
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Space.unproject)
+} = /*#__PURE__*/ dual(2, Space.unproject)
 
 /**
  * Marks added as one group that moves, turns, scales and fades as one: each takes the group's id and they follow
@@ -557,7 +567,7 @@ export const unproject: {
 export const group: {
   (group: Group, marks: ReadonlyArray<Mark>): (scene: Scene) => Scene
   (scene: Scene, group: Group, marks: ReadonlyArray<Mark>): Scene
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Space.group)
+} = /*#__PURE__*/ dual(3, Space.group)
 
 /**
  * The scene as writers draw it: its marks in order, each consecutive run of a group (or a layer) in one node with
@@ -585,7 +595,7 @@ export const placeImage: (image: Image) => Images.Placed = Images.placeImage
 export const move: {
   (by: Point): (mark: Mark) => Mark
   (mark: Mark, by: Point): Mark
-} = /*#__PURE__*/ dual((args) => isMark(args[0]), (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y))
+} = /*#__PURE__*/ dual(2, (mark: Mark, by: Point): Mark => Outlines.move(mark, by.x, by.y))
 /**
  * A scene placed inside another as a group of its own: its marks and groups take the placement's id as a prefix and
  * hang from one root group with the placement's map, and its named points come along, mapped. A scene placed before
@@ -605,7 +615,7 @@ export const place: {
 export const placementOf: {
   (options: Places.PlacementOptions): (drawing: Scene) => Placement
   (drawing: Scene, options: Places.PlacementOptions): Placement
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Places.placementOf)
+} = /*#__PURE__*/ dual(2, Places.placementOf)
 
 /**
  * A placement as a map, for `place` and a group's transform: scaled, turned about the origin, then moved.
@@ -641,4 +651,4 @@ export const extent = (scene: Scene): Box => Outlines.bounds(Space.placed(scene)
 export const filter: {
   (keep: (mark: Mark) => boolean): (scene: Scene) => Scene
   (scene: Scene, keep: (mark: Mark) => boolean): Scene
-} = /*#__PURE__*/ dual((args) => isScene(args[0]), Plain.filter)
+} = /*#__PURE__*/ dual(2, Plain.filter)

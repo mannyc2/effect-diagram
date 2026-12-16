@@ -498,18 +498,25 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
       )
       return Array.map(schemes, (s) => groundOn(under, (k) => colour(k, s)))
     })
+    // The lowest contrast of `k` over the grounds in scheme `s`, and that ground. A ground that is no colour has no
+    // contrast to keep, so it scores NaN, which no floor passes; a colour that does not read is not judged (Infinity).
     const score = (k: string, s: number): readonly [number, string] => {
-      let [min, bg] = [Infinity, grounds[0]?.[s] ?? ""]
+      let min = Infinity
+      let bg = grounds[0]?.[s] ?? ""
       for (const g of grounds) {
         const on = g[s] ?? ""
-        const v = Option.getOrElse(Color.ratio(Color.over(colour(k, schemes[s]), on, mp.opacity), on), () => NaN)
-        if (globalThis.Number.isNaN(v) || v < min) [min, bg] = [v, on]
+        if (Option.isNone(Color.rgba(on))) return [NaN, on]
+        const v = Option.getOrElse(Color.ratio(Color.over(colour(k, schemes[s]), on, mp.opacity), on), () => Infinity)
+        if (v < min) {
+          min = v
+          bg = on
+        }
       }
       return [min, bg]
     }
     const pick = () => {
       const [floor, border] = [text ? 4.5 : 3, !text && !where.line && mp.fill !== undefined]
-      const short = (k: string, s: number) => score(k, s)[0] < floor && !(border && score(mp.fill ?? "", s)[0] >= 3)
+      const short = (k: string, s: number) => !(score(k, s)[0] >= floor) && !(border && score(mp.fill ?? "", s)[0] >= 3)
       if (!ink && Array.every(schemes, (_, s) => !short(c, s))) return
       const tried = isLook || ink
         ? [c, ...(text ? ["text"] : ["edge", "strong"]), "textOnAccent", "#000000", "#ffffff"]
@@ -528,7 +535,9 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
           problems,
           "low-contrast",
           m,
-          `${m.id} (${k}) on ${on} in ${schemes[s]} is ${v.toFixed(2)}:1, under ${floor}:1`
+          `${m.id} (${k}) on ${on} in ${schemes[s]} is ${
+            globalThis.Number.isNaN(v) ? "of no known contrast (the ground is no colour)" : `${v.toFixed(2)}:1`
+          }, under ${floor}:1`
         )
         said.add(`${floor}${at}`)
       }

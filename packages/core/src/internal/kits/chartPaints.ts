@@ -32,17 +32,30 @@ export const SLICES = ["categorical.4", "categorical.0", "categorical.2", "categ
 
 const DASHES: ReadonlyArray<ReadonlyArray<number> | undefined> = [undefined, [6, 3], [2, 3], [8, 3, 2, 3]]
 
-/** Contrast per look, by colour pair: a look is a value, and its colours' ratios never change. */
+/**
+ * Contrast per look, by colour pair: a look is a value, and its colours' ratios never change. Only pairs of the look's
+ * own tokens are kept, which a look has a fixed number of; a pair with an author's CSS colour is worked out each time,
+ * so a preset look, never let go, cannot gather authors' colours without bound.
+ */
 type Worst = { readonly ratio: number; readonly scheme: string }
 
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const RATIOS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Map<string, Worst>>>()
 
-/** A label's colour per look, by fill, as `onFill` gives it. */
+/** A label's colour per look, by fill, as `onFill` gives it: kept, as ratios are, for the look's own tokens only. */
 type Ink = readonly [token: string, swatch?: Scene.Swatch]
 
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
 const INKS = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Ink>>()
+
+/** A look's memo of one kind, made on its first use. */
+const memoOf = <A>(memos: WeakMap<Look.Look, A>, look: Look.Look, make: () => A): A => {
+  const known = memos.get(look)
+  if (known !== undefined) return known
+  const made = make()
+  memos.set(look, made)
+  return made
+}
 
 /** What a chart paints with in one look: contrast between colours, series colours, outlines and label colours. */
 export interface Paints {
@@ -67,23 +80,27 @@ export interface Paints {
 
 /** A look's paints. Ratios and label colours are worked out once per look, which is a value, and kept. */
 export const paints = (look: Look.Look): Paints => {
-  const cache = RATIOS.get(look) ?? new Map<string, Map<string, Worst>>()
-  RATIOS.set(look, cache)
-  const inks = INKS.get(look) ?? new Map<string, Ink>()
-  INKS.set(look, inks)
+  const cache = memoOf(RATIOS, look, () => new Map<string, Map<string, Worst>>())
+  const inks = memoOf(INKS, look, () => new Map<string, Ink>())
   const schemes = Look.schemesOf(look)
   const css = (c: string, p: Look.Palette) =>
     Option.getOrElse(Option.orElse(Look.colorOf(p, c), () => Look.colorOf(look.light, c)), () => c)
+  /** A token of the look's own: a colour it names (`accent`, `categorical.3`), not an author's CSS. */
+  const own = (c: string) => Option.isSome(Look.colorOf(look.light, c))
   const worst = (a: string, b: string) => {
-    const row = cache.get(a) ?? new Map<string, Worst>()
-    let low = row.get(b)
-    if (low !== undefined) return low
-    low = { ratio: Infinity, scheme: "light" }
+    const kept = own(a) && own(b)
+    const row = kept ? cache.get(a) : undefined
+    const known = row?.get(b)
+    if (known !== undefined) return known
+    let low: Worst = { ratio: Infinity, scheme: "light" }
     for (const [scheme, p] of schemes) {
       const r = Option.getOrUndefined(Color.ratio(css(a, p), css(b, p)))
       if (r !== undefined && r < low.ratio) low = { ratio: r, scheme }
     }
-    cache.set(a, row.set(b, low))
+    if (kept) {
+      if (row === undefined) cache.set(a, new Map([[b, low]]))
+      else row.set(b, low)
+    }
     return low
   }
   const ratio = (a: string, b: string) => worst(a, b).ratio
@@ -131,7 +148,7 @@ export const paints = (look: Look.Look): Paints => {
         onNone: (): Ink => [`ink-${String.replace(light + dark, /\W/g, "")}`, { light, dark }],
         onSome: (t): Ink => [t]
       })
-      inks.set(fill, ink)
+      if (own(fill)) inks.set(fill, ink)
       return ink
     }
   }

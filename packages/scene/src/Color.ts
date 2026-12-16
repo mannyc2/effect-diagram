@@ -24,22 +24,19 @@ const NAMES =
 const HEX =
   "f0f8fffaebd700ffff7fffd4f0fffff5f5dcffe4c4000000ffebcd0000ff8a2be2a52a2adeb8875f9ea07fff00d2691eff7f506495edfff8dcdc143c00008b008b8bb8860ba9a9a9006400bdb76b8b008b556b2fff8c009932cc8b0000e9967a8fbc8f483d8b2f4f4f00ced19400d3ff149300bfff6969691e90ffb22222fffaf0228b22ff00ffdcdcdcf8f8ffffd700daa520808080008000adff2ff0fff0ff69b4cd5c5c4b0082fffff0f0e68ce6e6fafff0f57cfc00fffacdadd8e6f08080e0fffffafad2d3d3d390ee90ffb6c1ffa07a20b2aa87cefa778899b0c4deffffe000ff0032cd32faf0e680000066cdaa0000cdba55d39370db3cb3717b68ee00fa9a48d1ccc71585191970f5fffaffe4e1ffe4b5ffdead000080fdf5e68080006b8e23ffa500ff4500da70d6eee8aa98fb98afeeeedb7093ffefd5ffdab9cd853fffc0cbdda0ddb0e0e6800080663399ff0000bc8f8f4169e18b4513fa8072f4a4602e8b57fff5eea0522dc0c0c087ceeb6a5acd708090fffafa00ff7f4682b4d2b48c008080d8bfd8ff634740e0d0ee82eef5deb3fffffff5f5f5ffff009acd32"
 
-// pattern-exception: PAT-14 — a constant built on the first colour read, the same for every caller; `rgba` reads every colour a paint makes legible, so it stays until a measurement clears a memo there
-// oxlint-disable-next-line effect-diagram/no-module-let
-let table: ReadonlyMap<string, string> | undefined
-const named = (): ReadonlyMap<string, string> => {
-  if (table === undefined) {
-    const pairs = Array.flatMap(String.split(NAMES, " "), (name, i) => {
-      const pair = [name, `#${String.slice(HEX, i * 6, i * 6 + 6)}`] as const
-      return String.includes(name, "gray") ? [pair, [String.replace(name, "gray", "grey"), pair[1]] as const] : [pair]
-    })
-    table = new Map<string, string>([...pairs, ["cyan", "#00ffff"], ["magenta", "#ff00ff"]])
-  }
-  return table
-}
+/** The 148 colour names of CSS Color 4 and their #rrggbb: built once, when the module loads. */
+const NAMED: ReadonlyMap<string, string> = /*#__PURE__*/ (() => {
+  const pairs = Array.flatMap(String.split(NAMES, " "), (name, i) => {
+    const pair = [name, `#${String.slice(HEX, i * 6, i * 6 + 6)}`] as const
+    return String.includes(name, "gray") ? [pair, [String.replace(name, "gray", "grey"), pair[1]] as const] : [pair]
+  })
+  return new Map<string, string>([...pairs, ["cyan", "#00ffff"], ["magenta", "#ff00ff"]])
+})()
+
+const NAME_LIST: ReadonlyArray<string> = /*#__PURE__*/ (() => Array.fromIterable(NAMED.keys()))()
 
 /** The 148 colour names of CSS Color 4, each of which `rgba` reads. */
-export const names = (): ReadonlyArray<string> => Array.fromIterable(named().keys())
+export const names = (): ReadonlyArray<string> => NAME_LIST
 
 /** A colour as red, green and blue (0 to 255) and alpha (0 to 1). */
 export type Rgba = readonly [r: number, g: number, b: number, a: number]
@@ -152,10 +149,7 @@ const perceptual = (name: string, body: string): Option.Option<Perceptual.Weight
 }
 
 /** An sRGB colour as OKLab and alpha. */
-const weighted = (c: Rgba): Perceptual.Weighted => ({
-  lab: Perceptual.labOfEncoded([c[0] / 255, c[1] / 255, c[2] / 255], "srgb"),
-  alpha: c[3]
-})
+const weighted = (c: Rgba): Perceptual.Weighted => ({ lab: labOfRgba(c), alpha: c[3] })
 
 /** A colour's encoded channel, 0 to 1, as 0 to 255. */
 const toByte = (v: number): number => Number.clamp(v * 255, { minimum: 0, maximum: 255 })
@@ -167,7 +161,7 @@ const toByte = (v: number): number => Number.clamp(v * 255, { minimum: 0, maximu
 export const rgba = (css: string): Option.Option<Rgba> => {
   const c = String.toLowerCase(String.trim(css))
   if (c === "transparent") return Option.some([0, 0, 0, 0])
-  const digits = HEX_COLOR.exec(named().get(c) ?? c)?.[1]
+  const digits = HEX_COLOR.exec(NAMED.get(c) ?? c)?.[1]
   if (digits !== undefined) return fromHex(digits)
   const wide = PERCEPTUAL.exec(c)
   if (wide !== null) {
@@ -200,8 +194,11 @@ export const hex = (r: number, g: number, b: number): string => `#${byte(r)}${by
 const laid = (f: Rgba, b: Rgba, a: number): string =>
   hex(f[0] * a + b[0] * (1 - a), f[1] * a + b[1] * (1 - a), f[2] * a + b[2] * (1 - a))
 
-const linear = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
-const gamma = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+/** A channel (0 to 255) in linear light. */
+const linear = (v: number): number => Perceptual.toLinear(v / 255)
+
+/** A colour (channels 0 to 255) in OKLab. */
+const labOfRgba = (c: Rgba): Perceptual.Lab => Perceptual.labOfEncoded([c[0] / 255, c[1] / 255, c[2] / 255], "srgb")
 
 /**
  * `fg` at `alpha` (clamped to 0 to 1, times its own alpha) over `bg`, as #rrggbb; `fg` as given when that is opaque or
@@ -228,56 +225,29 @@ const contrast = (x: Rgba, y: Rgba): number => {
 /** WCAG 2 contrast of two colours, each taken as opaque: 1 to 21; none when one does not read. */
 export const ratio = (a: string, b: string): Option.Option<number> => Option.zipWith(rgba(a), rgba(b), contrast)
 
-const lab3 = (c: Rgba): readonly [number, number, number] => {
-  const [r, g, b] = [linear(c[0]), linear(c[1]), linear(c[2])]
-  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
-  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
-  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
-  return [
-    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-  ]
-}
-
 /** A colour in OKLCH: lightness 0 to 1, chroma, and hue in degrees. */
-export const oklch = (c: Rgba): readonly [lightness: number, chroma: number, hue: number] => {
-  const [L, a, b] = lab3(c)
-  return [L, Math.hypot(a, b), ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360]
-}
+export const oklch = (c: Rgba): readonly [lightness: number, chroma: number, hue: number] =>
+  Perceptual.lchOfLab(labOfRgba(c))
 
-// pattern-exception: PAT-04 — three a step of the chroma search, up to 200 steps a colour (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
-// oxlint-disable-next-line effecttsgo/prefer-effect-number
-const inGamut = (v: number): boolean => v >= -0.0005 && v <= 1.0005
-
-/** An OKLCH colour as #rrggbb, its chroma reduced until it is inside sRGB; #000000 when an input is not finite. */
-export const fromOklch = (L: number, C: number, H: number): string => {
-  if (!globalThis.Number.isFinite(L) || !globalThis.Number.isFinite(C) || !globalThis.Number.isFinite(H)) {
-    return "#000000"
-  }
-  const [lc, rad] = [Number.clamp(L, { minimum: 0, maximum: 1 }), (H * Math.PI) / 180]
-  const [ch, sh] = [Math.cos(rad), Math.sin(rad)]
-  // Each step takes 5% and 0.001 off the chroma; the 200th returns what it has.
-  for (let c = Number.clamp(C, { minimum: 0, maximum: 0.5 }), step = 0;; c = c * 0.95 - 0.001, step++) {
-    const [k, a, b] = [Math.max(c, 0), Math.max(c, 0) * ch, Math.max(c, 0) * sh]
-    const l = (lc + 0.3963377774 * a + 0.2158037573 * b) ** 3
-    const m = (lc - 0.1055613458 * a - 0.0638541728 * b) ** 3
-    const s = (lc - 0.0894841775 * a - 1.291485548 * b) ** 3
-    const red = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
-    const green = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
-    const blue = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
-    if (k === 0 || step === 199 || (inGamut(red) && inGamut(green) && inGamut(blue))) {
-      return hex(gamma(red), gamma(green), gamma(blue))
-    }
-  }
-}
+/**
+ * An OKLCH colour (lightness clamped to 0 to 1, chroma to 0 to 0.5) as #rrggbb, mapped into sRGB as CSS Color 4 maps
+ * colours (as `toGamut` and `mix` map theirs); #000000 when an input is not finite.
+ */
+export const fromOklch = (L: number, C: number, H: number): string =>
+  globalThis.Number.isFinite(L) && globalThis.Number.isFinite(C) && globalThis.Number.isFinite(H)
+    ? written({
+      lab: Perceptual.labOfLch(
+        Number.clamp(L, { minimum: 0, maximum: 1 }),
+        Number.clamp(C, { minimum: 0, maximum: 0.5 }),
+        H
+      ),
+      alpha: 1
+    }, "srgb")
+    : "#000000"
 
 /** How far apart two colours look: their OKLab distance, 0 to about 0.5; none when one does not read. */
 export const distance = (a: string, b: string): Option.Option<number> =>
-  Option.zipWith(rgba(a), rgba(b), (x, y) => {
-    const [p, q] = [lab3(x), lab3(y)]
-    return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])
-  })
+  Option.zipWith(rgba(a), rgba(b), (x, y) => Perceptual.deltaE(labOfRgba(x), labOfRgba(y)))
 
 /**
  * The strongest wash of `color` over `canvas`, as #rrggbb, on which every colour of `lines` keeps 3:1 and every colour
@@ -345,7 +315,7 @@ const written = (c: Perceptual.Weighted, gamut: Perceptual.Gamut): string => {
 
 /** A colour as OKLab with its alpha (each channel read from 0 to 255, alpha from 0 to 1). */
 export const oklab = (c: Rgba): Oklab => {
-  const [L, a, b] = Perceptual.labOfEncoded([c[0] / 255, c[1] / 255, c[2] / 255], "srgb")
+  const [L, a, b] = labOfRgba(c)
   return [L, a, b, c[3]]
 }
 
@@ -402,16 +372,6 @@ export const mix: {
  */
 export const toGamut = (color: string, gamut: "srgb" | "p3" = "srgb"): Option.Option<string> =>
   Option.map(labOf(color), (c) => written(c, gamut))
-
-/**
- * How far a colour sits outside a gamut: the most any of its channels there passes 0 or 1 (0 inside, negative when
- * every channel is clear of the edges). None when it does not read. What `toGamut` gives is inside.
- */
-export const outsideOf = (color: string, gamut: "srgb" | "p3" = "srgb"): Option.Option<number> =>
-  Option.map(
-    labOf(color),
-    (c) => Array.reduce(Perceptual.encodedOfLab(c.lab, gamut), -1, (most, v) => Number.max(most, Number.max(-v, v - 1)))
-  )
 
 /** A colour this module reads as OKLab with its alpha, nothing clipped (unlike `oklab` of `rgba`); none when not. */
 export const toOklab = (color: string): Option.Option<Oklab> =>

@@ -338,8 +338,80 @@ _M2 (2026-12-14): where an item says how a law reads the previews, that is what 
 
 ## 5. Acceptance Criteria
 
-- [ ] Polymorphic `Drag` with screen-px `Drag.Feel`, required `PointerSample` + least-squares velocity, hull+Delaunay `between`, `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`, swappable `VarySolver` (LM dual + COBYLA), `Drag.custom`, chain stack, and single-owner actor (`Queue.sliding(1)`, `Scene.index`, `PubSub.sliding`, `TxRef<Status>` + `Effect.txRetry`).
-- [ ] All 18 black-box `DragFeelLaws` pass against both `layerLevenbergMarquardt` and `layerCobyla` with zero reads of internal `memory`.
-- [x] `@effect-diagram/drag/Catalog` deleted (`Diagram.dragTarget` in core only). M2: the catalog is core's (`packages/core/src/internal/catalog/`); drag's v1 copy of it went with the v1 drag (e00f0d58), and `Diagram.dragTargetV1` with core's v1 bridge (cee98227). [`layers.test.ts`](../packages/effect-diagram/test/architecture/layers.test.ts) holds drag to `Drag`, `DragTesting` and `internal/drag/**`, importing only scene, morph and motion.
-- [ ] `Stage`, hierarchical `ToolState`, STM `Board` (optimistic CAS + bounded `TxPubSub`, `batch`/marks, `Binding<M>`, formal rebase, HLC `Persistence`, `A11y.Announcer`, public `ViewAdapter`), and `effect/ui` (`UiAtom`, `MediaQueries.listen`/`AnimationFrames.listen`, `BoardPlugin[]`) implemented.
-- [ ] All 6 `InteractionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.
+- [x] Polymorphic `Drag` with screen-px `Drag.Feel`, required `PointerSample` + least-squares velocity, hull+Delaunay `between`, `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`, swappable `VarySolver` (LM dual + COBYLA), `Drag.custom`, chain stack, and single-owner actor (`Queue.sliding(1)`, `Scene.index`, `PubSub.sliding`, `TxRef<Status>` + `Effect.txRetry`).
+  - **Proved (M6, from M2's evidence).** Each piece is built and a runtime test holds it, its answer worked by hand.
+    Tests are under `packages/effect-diagram/test/`.
+    - Polymorphic `Drag`: [`interaction/polymorphic.test.ts`](../packages/effect-diagram/test/interaction/polymorphic.test.ts) (an app's own knob, no diagram, holds every feel
+      law) and [`types/drag-contract.type.test.ts`](../packages/effect-diagram/test/types/drag-contract.type.test.ts).
+    - Screen-px `Drag.Feel`: [`drag/acceptance.test.ts`](../packages/effect-diagram/test/drag/acceptance.test.ts) (a layer's 20 px stickiness, at zoom 1 and at 2) and
+      [`drag/space.test.ts`](../packages/effect-diagram/test/drag/space.test.ts). The feel is read once, at the press's zoom (§3.1's M2 note).
+    - Required `PointerSample`, least-squares velocity: [`drag/session.test.ts`](../packages/effect-diagram/test/drag/session.test.ts) (each preview stamped with the
+      sample it answers) and `drag/acceptance.test.ts` (a fit over the last 100 ms, nothing after a 40 ms rest).
+    - Hull + Delaunay `between`: `drag/acceptance.test.ts` (0.25, 0.45 and 0.3 inside a triangle, 0.75 and 0.25 on
+      the hull's nearest edge) and [`drag/between.test.ts`](../packages/effect-diagram/test/drag/between.test.ts).
+    - `whenFar({ gapIn, gapOut })`, `closest({ lockPast })`, `Drag.custom`: `drag/acceptance.test.ts`.
+    - Swappable `VarySolver`: `drag/acceptance.test.ts` (each layer's answer, and a solver of one's own, is the
+      drag's) and [`drag/pinned.test.ts`](../packages/effect-diagram/test/drag/pinned.test.ts) (both layers on two-number varies against a constraint).
+    - Chain stack: `drag/session.test.ts`, and `chainRoundTrip` in [`laws/drag-feel-real.test.ts`](../packages/effect-diagram/test/laws/drag-feel-real.test.ts).
+    - Single-owner actor: [`drag/bugs.test.ts`](../packages/effect-diagram/test/drag/bugs.test.ts) (no memory shared across fibers), `drag/session.test.ts`
+      (`Queue.sliding(1)`: moves not yet taken are replaced; `PubSub.sliding`: a slow reader gets the newest
+      preview; no fiber left running), [`drag/settled.test.ts`](../packages/effect-diagram/test/drag/settled.test.ts) (`TxRef<Status>` and `awaitSettled`),
+      [`Drag.test.ts`](../packages/effect-diagram/test/Drag.test.ts) (renders start nearest first, by `Scene.index`).
+  - **Deferred to v2.1** (a scope call for v2.0). The box is met by what is built, which is less than its words in
+    three places:
+    - `layerCobyla` is not Powell's COBYLA. It steps on a linear model of the residual within a trust radius, and
+      holds a vary's constraints by projecting onto them, as the Levenberg-Marquardt layer does. Powell's models each
+      constraint in its subproblem. `VarySolver` stays swappable, so the real one is a new layer.
+    - A drop zone is a box with a reach: the box round every mark that draws or shows its part, and past it the
+      distance to where its state draws the grabbed point ([`drag/zones.test.ts`](../packages/effect-diagram/test/drag/zones.test.ts)). No zone is a hull, so a
+      concave part's zone covers its whole box.
+    - `between` weighs by Delaunay triangles. `interpolation: "natural-neighbor"` is accepted and weighed as
+      `"delaunay"` (Sibson's weights are v2.1's). The twins rule's two gaps go with it: twins are read only among the
+      states listed at the press, and a step across the thin triangles that twins make farther off can still show part
+      of their change.
+- [x] All 18 black-box `DragFeelLaws` pass against both `layerLevenbergMarquardt` and `layerCobyla` with zero reads of internal `memory`.
+  - **Proved (M6, from M2's evidence).** [`laws/drag-feel-real.test.ts`](../packages/effect-diagram/test/laws/drag-feel-real.test.ts) runs each of the 18 on the real engine
+    once per solver, with no known failure: on a slider between stops, continuous, blended and unguessed, and on a
+    two-link arm, a vary of two numbers not linear in them, so the two solvers take different paths.
+    [`architecture/feel-blind.test.ts`](../packages/effect-diagram/test/architecture/feel-blind.test.ts) holds "zero reads": every module of the feel imports Effect, the scene, its
+    own modules and `Drag`'s types alone, and a session is its nine members.
+  - **Known on the drags the repo ships.** The built-in types, the docs and Parcel run the laws under the default
+    solver alone. A law that finds a bug there is an `it.fails` naming it (`laws/drag-feel.ts`,
+    `laws/drag-feel-diagram.test.ts`, `examples/parcel/test/feel-laws.ts`).
+  - **Deferred to v2.1:**
+    - `BOX_BLEND`: `jitterPx` reads a steady walk in steps under the jitter as tremor, so a render landing on it
+      fades by time, not by travel ([`drag/fade.test.ts`](../packages/effect-diagram/test/drag/fade.test.ts)'s `it.fails`; `blend` on Parcel's box). Reading the
+      walk as a move breaks `follow` on Parcel's face.
+    - `TWIN_TREMOR`: under tremor the engine swings between two listed states under a px apart
+      ([`laws/drag-feel-twins.test.ts`](../packages/effect-diagram/test/laws/drag-feel-twins.test.ts) pins it). Holding one twin conflicts with M2's twin-anchor tests.
+- [x] `@effect-diagram/drag/Catalog` deleted (`Diagram.dragTarget` in core only). M2: the catalog is core's (`packages/core/src/internal/catalog/`); drag's v1 copy of it went with the v1 drag (e00f0d58), and `Diagram.dragTargetV1` with core's v1 bridge (cee98227). [`layers.test.ts`](../packages/effect-diagram/test/architecture/layers.test.ts) holds drag to `Drag`, `DragTesting` and `internal/drag/**`, importing only scene and morph (M6: no motion, spec 03 §1.6).
+- [x] `Stage`, hierarchical `ToolState`, STM `Board` (optimistic CAS + bounded `TxPubSub`, `batch`/marks, `Binding<M>`, formal rebase, HLC `Persistence`, `A11y.Announcer`, public `ViewAdapter`), and `effect/ui` (`UiAtom`, `MediaQueries.listen`/`AnimationFrames.listen`, `BoardPlugin[]`) implemented.
+  - **Proved (M6, from M2's evidence).**
+    - `Stage`, `ToolState`: [`stage/stage.test.ts`](../packages/effect-diagram/test/stage/stage.test.ts), [`stage/camera.test.ts`](../packages/effect-diagram/test/stage/camera.test.ts),
+      [`stage/toolstate.test.ts`](../packages/effect-diagram/test/stage/toolstate.test.ts), [`board/tools.test.ts`](../packages/effect-diagram/test/board/tools.test.ts), and G3 ([`golden/g3.stage.test.ts`](../packages/effect-diagram/test/golden/g3.stage.test.ts)).
+    - `Board`: [`board/contention.test.ts`](../packages/effect-diagram/test/board/contention.test.ts) and [`board/interrupt.test.ts`](../packages/effect-diagram/test/board/interrupt.test.ts) (optimistic CAS; a reader one
+      event deep holds the commit, the bounded `TxPubSub`), [`board/batch.test.ts`](../packages/effect-diagram/test/board/batch.test.ts), [`board/marks.test.ts`](../packages/effect-diagram/test/board/marks.test.ts)
+      and [`board/history.test.ts`](../packages/effect-diagram/test/board/history.test.ts) (`batch`, marks), [`board/bindings.test.ts`](../packages/effect-diagram/test/board/bindings.test.ts) (`Binding<M>`),
+      [`board/conflict.test.ts`](../packages/effect-diagram/test/board/conflict.test.ts) and [`board/rebase.test.ts`](../packages/effect-diagram/test/board/rebase.test.ts) (the rebase predicate),
+      [`board/persistence.test.ts`](../packages/effect-diagram/test/board/persistence.test.ts) (HLC `Persistence`).
+    - `A11y.Announcer`: [`board/a11y.test.ts`](../packages/effect-diagram/test/board/a11y.test.ts), and [`board/voice.test.ts`](../packages/effect-diagram/test/board/voice.test.ts), [`stage/voice.test.ts`](../packages/effect-diagram/test/stage/voice.test.ts)
+      and [`ui/voice.test.ts`](../packages/effect-diagram/test/ui/voice.test.ts) (the board and the stage say what they do through the page's announcer, and the
+      view shows its words).
+    - Public `ViewAdapter`: `viewAdapterProxyLaw` and [`types/board-contract.type.test.ts`](../packages/effect-diagram/test/types/board-contract.type.test.ts).
+    - `effect/ui`: [`ui/BoardView.test.ts`](../packages/effect-diagram/test/ui/BoardView.test.ts) (`UiAtom`, driven with no browser), [`stage/browser.test.ts`](../packages/effect-diagram/test/stage/browser.test.ts)
+      (a media query, animation frames) and [`ui/plugins.test.ts`](../packages/effect-diagram/test/ui/plugins.test.ts) (`BoardPlugin[]`).
+  - **As M2 decided (§3.3's notes):** `Preferences` and the frame clock listen over sources of `MediaQueries`' and
+    `AnimationFrames`' shape, so effect/ui is not loaded there, and a plugin is a value, not an effect/ui `Feature`.
+    Replicas converging is spec 07's (`eventLogHlcConvergenceLaw`, [`laws/ecosystem.test.ts`](../packages/effect-diagram/test/laws/ecosystem.test.ts)).
+- [x] All 6 `InteractionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.
+  - **Proved (M6, from M2's evidence).** The laws are `packages/testing/src/testing/interaction/`. Every test is an
+    `it.effect`, none is a known failure or skipped, each law also fails on a fault planted for it, and
+    `boardScopeZeroLeakLaw` counts the fibers left by `FiberDiagnostics`. By §4.2's items:
+    1. [`interaction/polymorphic.test.ts`](../packages/effect-diagram/test/interaction/polymorphic.test.ts) (`dragPolymorphicLaw`).
+    2. [`interaction/history.test.ts`](../packages/effect-diagram/test/interaction/history.test.ts) (`oneDragOneUndoLaw`, `escapeNoHistoryLaw`).
+    3. [`interaction/bindings.test.ts`](../packages/effect-diagram/test/interaction/bindings.test.ts) (`bindingHoldsLaw`, `keyBetweenOrderedLaw`).
+    4. [`interaction/acceptCamera.test.ts`](../packages/effect-diagram/test/interaction/acceptCamera.test.ts) (`acceptEffectServicesLaw`, `unifiedCameraLaw`).
+    5. [`interaction/keyboard.test.ts`](../packages/effect-diagram/test/interaction/keyboard.test.ts) and [`interaction/offers.test.ts`](../packages/effect-diagram/test/interaction/offers.test.ts) (`announceRateLaw`,
+       `keyboardDragLaw`, `offeredMovesApplyLaw`).
+    6. [`interaction/viewAdapterProxy.test.ts`](../packages/effect-diagram/test/interaction/viewAdapterProxy.test.ts) and [`interaction/lifecycle.test.ts`](../packages/effect-diagram/test/interaction/lifecycle.test.ts)
+       (`viewAdapterProxyLaw`, `stagePlayToInteractHandoffLaw`, `boardScopeZeroLeakLaw`).

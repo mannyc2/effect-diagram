@@ -1032,6 +1032,62 @@ The items below are the detail.
 
 ### M6: spec sweep (goal 1)
 
+_Closed 2026-12-16, in five lanes merged into `v2/m6-lead`: m6-soak, m6-phase01, m6-phase24, m6-phase35, and m6-docs
+(M7's head start)._
+
+- [x] **Soak (goal 2).** The first run's 42 failures were four faults in the laws and the soak's options, none in a
+      type (m6-soak, 289eee87): the soak now passes the gate's unmarked parts (`test/law-options.ts`); `reducedCuts`
+      takes a pair's `~from` by the later id; `cameraText` skips text cropped whole, as the audit does; `layoutHonest`
+      sees the rest move from under a nudged part. Seeds 624923 to 624932 over 33 types: 0 failing on the merged tree.
+- [x] **Phase 0** (m6-phase01, 7b056e18): the host knobs are `ED_OTLP_URL`, `ED_WORKERS`, `ED_FFMPEG`,
+      `ED_DEVTOOLS_URL` and `ED_LOG_LEVEL`; `Units.millisUnsafe` checks a number as it checks a string; the board's two
+      disable comments are gone; `Effect.runSync` is left in two places, held there by `architecture/runs.test.ts`
+      (`Data.csv`'s sync boundary, and the deprecated `Figure` form the docs' `PlayRead` island still calls).
+- [x] **Phase 1** (m6-phase01): `Scene.CombinerDefs`, `clipAwareHitLaw` and `combinerDefsLaw` with planted mutants,
+      `trace` of a flattened mark; `Scene.unproject` (lead, 83f302f2). Specs 01 and 02 gain a proof index.
+- [x] **Phase 2** (m6-phase24, 8445ddc5): `Signal` and `Motion` take a `Curve`; a Clip is iterable, so `Motion.gen`
+      takes `yield*`; drag imports only scene and morph (`Drag.Unreachable`); a colour that changes to or from a token
+      blends in one mark; `playerLifecycleAndZeroLeak` was checked and has no gap. Spec 03's two boxes are ticked.
+- [x] **Phase 3 and 5** (m6-phase35, d0dc5f1a): `storyInheritanceLaw` rejects three planted mutants; a story films
+      through the CLI's `render` and the agent's `animate`; `EcosystemLaws` is on `effect-diagram/testing/Ecosystem`;
+      a write that fails at the journal's commit is taken out of every sync; the agent's README and the root
+      command's help. Spec 07's three boxes are ticked, and spec 05's boxes 1 and 3 and spec 06's 1 to 3.
+- [x] **Spec 04 §5's boxes** (m6-phase24): all four ticked from M2's evidence, with the deferrals named.
+- [x] **Curation** (m6-phase35, 244fe520): `bun bench/audit/curation-diff.ts` reads each entry's source with the
+      checker. On the merged tree: ok, 660 names listed in 5 sheets, 0 listed and not built, 266 differences recorded
+      in each sheet's "Recorded export differences" (134 of them named in no sheet: recorded as built, not reviewed).
+- [x] **Docs** (m6-docs, fcc82af8): two new guides and six extended, each section run by
+      `apps/docs/test/guidePrograms.test.ts`; the CLI guide; the docs preview's `--watch` on a `LayerRef`; the 2.0
+      release notes in `docs/MIGRATING.md`.
+
+**The gate.** `READY_WORKERS=4 bun run ready` at ea3ea25a (m5-mutate was still running): every stage ok but two tests
+of `soak-regressions.test.ts`, which pinned the two-copy fade that m6-phase24's colour blend replaced. They now change
+an outline (04002024), and the file passes. M7's close gate is the next full run.
+
+**Boxes left open, for the user:**
+
+- Spec 05 box 2: 3 of 33 types draw a Visual (D1), at 1.56 to 1.78× v1's allocation against the box's 1.5×. Strike
+  "across all 33 types" and the ratio, or migrate the rest.
+- Spec 05 box 4: `smallEditSmallMove` fails on `requirement` (REQUIREMENT_SHIFTS) and edits nothing on `info`.
+- Spec 06 box 4: the reel read 297.9 KB a frame on the 31-worker pool against 64 KB, and G2's three `.fails` stand.
+- G2: exempt a text from the contrast guard while it fades (recommended by both lanes) or pop it in; for the 1.65×
+  zoom, change G2's framing, not the audit.
+- Strict durations throw where morph and motion used to clamp a negative or NaN number; `copy` needs ES2024's
+  `Promise.withResolvers`; `ED_DEVTOOLS_URL` and `ED_LOG_LEVEL` are names no spec gave.
+
+**Deferred to v2.1:**
+
+- Phase 4's three (real COBYLA, hull drop zones, natural-neighbour weights with the twins gaps), `BOX_BLEND` and
+  `TWIN_TREMOR`: named in spec 04 §5.
+- One morph engine (`tween.ts`, 470 lines, onto `Morph.between`); `pose` is not blended, only `transform`;
+  `Finding.clipId`.
+- A type's own word for a part it gives no mark (today the tests tell the laws); `Story.toSpec` keeping a failed
+  patch; a test of `layerAuto`'s fall-through; the proof index's rows with no test (specs 01 §5 and 02 §6).
+- `traceAffine` fails at 2000 runs on a thin `Spur` traced along its side (it did before M6; the suite runs 200).
+- xychart: a row's value past the series count is not drawn but stretches the axis.
+
+The list below is what M6 started from.
+
 Walk every MUST, every acceptance item and all five curation sheets. Each gets a test, or a spec edit the user decides.
 Size it after M5 by counting what is still unlinked. Known items to start from:
 

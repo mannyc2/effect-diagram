@@ -556,9 +556,9 @@ describe("the layers (docs/layout.md)", () => {
     it.effect("holds every file to one lint config: no rule off but by a ruling or the cleanup, 800 code lines (LAY-07, PAT-04)", () =>
       Effect.gen(function*() {
         const { overrides, rules } = yield* lintConfig
-        // The rules the cleanup turns on once its waves clear what each finds today, each marked WAVE4-ENABLE in the
-        // config. Besides these, a rule the root turns off is off by a ruling, not until a cleanup.
-        const staged = [
+        // The rules the 2026-12-16 cleanup turned on at the root, for every file. A rule the root turns off is off by a
+        // ruling.
+        const cleanup = [
           "effect-diagram/no-throw-in-effect",
           "effect-diagram/no-tuple-pack-declaration",
           "effect-diagram/no-unbounded-module-collection",
@@ -567,7 +567,8 @@ describe("the layers (docs/layout.md)", () => {
           "one-var"
         ]
         const isOff = (setting: unknown) => setting === "off" || (Array.isArray(setting) && setting[0] === "off")
-        expect(Record.keys(Record.filter(rules, isOff)).sort()).toEqual([...RULINGS, ...staged].sort())
+        expect(Record.keys(Record.filter(rules, isOff)).sort()).toEqual([...RULINGS].sort())
+        expect(Array.filter(cleanup, (rule) => !Record.has(rules, rule) || isOff(rules[rule]))).toEqual([])
         // At most 800 code lines in every file, with no override to raise the cap for some.
         expect(rules["max-lines"]).toEqual(["error", { max: 800, skipBlankLines: true, skipComments: true }])
         expect(Array.filter(overrides, (o) => Record.has(o.rules, "max-lines"))).toEqual([])

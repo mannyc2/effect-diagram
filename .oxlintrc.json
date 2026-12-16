@@ -34,17 +34,12 @@
     // (2026-12-08 to 2026-12-09).
     "max-lines": ["error", { "max": 800, "skipBlankLines": true, "skipComments": true }],
     "complexity": ["error", { "max": 20 }],
-    // Readability across the repo: 200 code lines a function (the library and the examples hold it already, in their
-    // overrides), blocks at most 4 deep, one declaration a statement, and one name a declaration (no tuple packs). Each
-    // is off until the cleanup's waves clear what it finds today, then turns on with these options.
-    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
-    "max-lines-per-function": ["off", { "max": 200, "skipBlankLines": true, "skipComments": true }],
-    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
-    "max-depth": ["off", { "max": 4 }],
-    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
-    "one-var": ["off", "never"],
-    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
-    "effect-diagram/no-tuple-pack-declaration": "off",
+    // Readability across the repo: 200 code lines a function, blocks at most 4 deep, one declaration a statement, and
+    // one name a declaration (no tuple packs). On since the 2026-12-16 cleanup's Wave 4 cleared what each found.
+    "max-lines-per-function": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
+    "max-depth": ["error", { "max": 4 }],
+    "one-var": ["error", "never"],
+    "effect-diagram/no-tuple-pack-declaration": "error",
     "effecttsgo/async-function": "error",
     "effecttsgo/crypto-random-uuid": "error",
     "effecttsgo/crypto-random-uuid-in-effect": "error",
@@ -134,10 +129,8 @@
     "effect-diagram/no-throwing-url-globals": "error",
     "effect-diagram/scoped-innermost": "error",
     // A module-level collection a function grows (PAT-14) and a throw in a function an Effect runs (PAT-06).
-    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
-    "effect-diagram/no-unbounded-module-collection": "off",
-    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
-    "effect-diagram/no-throw-in-effect": "off",
+    "effect-diagram/no-unbounded-module-collection": "error",
+    "effect-diagram/no-throw-in-effect": "error",
     "effecttsgo/missing-concurrency-option": "error",
     // Deep imports only: the effect barrel is 88% of the root import time and hides unstable modules.
     "no-restricted-imports": [
@@ -155,11 +148,6 @@
         "packages/{doc,grammar,scale,text,scene,layout,render,motion,core,types,drag,board,agent,cli,testing,effect-diagram}/src/**"
       ],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
-        // 0 throws inside Effect callbacks and 0 unbounded module collections here (Wave 1): hold that before the
-        // root flips in Wave 4.
-        "effect-diagram/no-throw-in-effect": "error",
-        "effect-diagram/no-unbounded-module-collection": "error",
         "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
         "typescript/no-explicit-any": "error",
         "typescript/no-non-null-assertion": "error",
@@ -269,11 +257,6 @@
       // and effect/<module> only: never a group's package, the umbrella's internals or a file of packages/.
       "files": ["examples/*/src/**"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
-        // 0 throws inside Effect callbacks and 0 unbounded module collections here (Wave 1): hold that before the
-        // root flips in Wave 4.
-        "effect-diagram/no-throw-in-effect": "error",
-        "effect-diagram/no-unbounded-module-collection": "error",
         "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
         "typescript/no-explicit-any": "error",
         "typescript/no-non-null-assertion": "error",
@@ -328,6 +311,16 @@
         "effecttsgo/new-promise": "off",
         "effecttsgo/crypto-random-uuid": "off"
       }
+    },
+    {
+      // Fenced for v2.1 replacement: the drag solver/matcher internals and the Layer-0 board/stage kernel are
+      // rewritten in v2.1 (M5 scope calls 2 and 3), so their tuple packs stay until then rather than churn them now.
+      "files": [
+        "packages/drag/src/internal/drag/{solve,match,actor,view,memory}.ts",
+        "packages/board/src/internal/board/{board,conflict,input,live,move,play,words}.ts",
+        "packages/board/src/internal/stage/{camera,pointers,stage}.ts"
+      ],
+      "rules": { "effect-diagram/no-tuple-pack-declaration": "off" }
     },
     {
       // A test may throw where its Effect runs: the failure is the test's (PAT-06 holds the library, apps and bench).

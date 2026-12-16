@@ -51,6 +51,36 @@ describe("Signal carried on and looped (M5)", () => {
 })
 
 describe("Player carry at a rate (M5)", () => {
+  it.effect("carries a fade-in on in the group that holds the mark, past the mark's own 1", () =>
+    Effect.gen(function*() {
+      const scope = yield* Scope.make()
+      // A linear reveal from x −100 over 1000 ms on a 10 fps clock: at 500 ms its holder is at −50 and 0.5 seen, the
+      // mark's own opacity 1, moving 100 px and rising 1 a second as drawn (2 a second in the holder's space).
+      const enter = Motion.reveal("b", {
+        duration: 1000,
+        preset: { _tag: "Pose", from: { x: -100 }, easing: "linear" }
+      })
+      const player = yield* Motion.player(Motion.seq([Motion.show(Scene.overlay(Scene.empty(200, 40), [box])), enter]))
+        .pipe(Scope.provide(scope), Effect.provide(FrameClock.layerFixed(10)))
+      const frames: Array<Scene.Scene> = []
+      yield* Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => frames.push(s))))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(500)
+      yield* player.interrupt(Motion.hold(1000))
+      yield* TestClock.adjust(100)
+      yield* Scope.close(scope, Exit.void)
+      // 100 ms after the cut the impulse is 0.0105399 (settle 400 ms): the mark moves 100 · 0.0105399 px, and its own
+      // opacity would be 1 + 2 · 0.0105399, so its holder takes that on, 0.5 · 1.0210798 = 0.5105399, and the mark
+      // stays at 1 (it stopped at its own 1, drawn at 0.5, before).
+      const last = frames.at(-1)
+      const b = markOf(last, "b")
+      expect(last?.groups?.length).toBe(1)
+      expect(last?.groups?.[0]?.pose).toEqual({ x: -50 })
+      expect(last?.groups?.[0]?.opacity).toBeCloseTo(0.5105399, 6)
+      expect(b?._tag === "Rect" ? b.x : undefined).toBeCloseTo(1.0539922, 6)
+      expect(b?.paint?.opacity).toBe(1)
+    }))
+
   it.effect("carries an interrupted mark on as fast as the screen saw it, played at twice the speed", () =>
     Effect.gen(function*() {
       const scope = yield* Scope.make()

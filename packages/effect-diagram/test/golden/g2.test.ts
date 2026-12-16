@@ -301,9 +301,9 @@ describe("golden program 2", () => {
       )
     })))
 
-  // Blocked by motion (M5, spec 03 §5): the contrast guard skips a text whose ends are both tokens, so `cache`'s and
+  // Fault C, motion (M5, spec 03 §5): the contrast guard skips a text whose ends are both tokens, so `cache`'s and
   // `e3`'s labels fade in from 1:1 (1.005 at 1033 ms).
-  it.effect.fails("keeps the texts the morph brings in at 4.5:1 or more through it", () =>
+  it.effect.fails("[fault C: contrast guard] keeps the texts the morph brings in at 4.5:1 or more through it", () =>
     run(Effect.gen(function*() {
       expect(yield* below(entering)).toEqual([])
     })))
@@ -328,15 +328,16 @@ describe("golden program 2", () => {
       ])
     })))
 
-  // Blocked by motion (M5): `Motion.camera({ focus, zoom })` starts at its target zoom instead of flying there, and the
-  // audit takes labels the zoom leaves wholly off the frame for text running outside the safe area (9 warnings).
-  it.effect.fails("audits clean at a 14 px floor", () =>
+  // Fault A, motion: `Motion.camera({ focus, zoom })` snaps to its target zoom (2.503 → 4.130 at t = 0) instead of
+  // flying there. Fault B, motion: the audit takes labels the zoom leaves wholly off the frame for text running outside
+  // the safe area (9 `outside-safe-area` warnings at a 14 px floor).
+  it.effect.fails("[faults A and B: camera snap, off-frame audit] audits clean at a 14 px floor", () =>
     run(Effect.gen(function*() {
       expect(Motion.audit(yield* reelTimeline, { fps: 30, minText: 14 })).toEqual([])
     })))
 
-  // Blocked by the audit above: the program fails with its findings before it films a frame.
-  it.effect.fails("runs end to end: audited, filmed and encoded", () =>
+  // Faults A and B, through the program's audit gate: it fails with its findings before it films a frame.
+  it.effect.fails("[faults A and B: camera snap, off-frame audit] runs end to end: audited, filmed and encoded", () =>
     Effect.gen(function*() {
       const kept: Array<Kept> = []
       const report = yield* Effect.provide(runReel(keeping(kept, [])), platform)

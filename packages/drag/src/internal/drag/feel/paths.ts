@@ -15,7 +15,8 @@ export const line = (a: Point, b: Point, step: number): ReadonlyArray<Point> => 
 
 /** How far `p` lies from the segment from `a` to `b`, a step of a path. */
 export const toSegment = (p: Point, a: Point, b: Point): number => {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const dx = b.x - a.x
+  const dy = b.y - a.y
   const l2 = dx * dx + dy * dy
   const t = l2 === 0 ? 0 : Number.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l2, { minimum: 0, maximum: 1 })
   return hyp(p, { x: a.x + t * dx, y: a.y + t * dy })
@@ -37,8 +38,12 @@ export const shuffle = <A>(random: () => number, xs: ReadonlyArray<A>): Readonly
   const out = [...xs]
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
-    const [a, b] = [out[i], out[j]]
-    if (a !== undefined && b !== undefined) [out[i], out[j]] = [b, a]
+    const a = out[i]
+    const b = out[j]
+    if (a !== undefined && b !== undefined) {
+      out[i] = b
+      out[j] = a
+    }
   }
   return out
 }
@@ -53,9 +58,15 @@ export interface Area {
 
 /** The box around some points, `pad` px wider each way. */
 export const around = (points: ReadonlyArray<Point>, pad: number): Area => {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
   for (const p of points) {
-    ;[x0, y0, x1, y1] = [Math.min(x0, p.x), Math.min(y0, p.y), Math.max(x1, p.x), Math.max(y1, p.y)]
+    x0 = Math.min(x0, p.x)
+    y0 = Math.min(y0, p.y)
+    x1 = Math.max(x1, p.x)
+    y1 = Math.max(y1, p.y)
   }
   return { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad }
 }
@@ -70,7 +81,9 @@ const inside = (a: Area, p: Point): boolean =>
 export const flick = (random: () => number, from: Point, area: Area, frames: number): ReadonlyArray<Point> => {
   const out: Array<Point> = []
   const middle = { x: (area.x0 + area.x1) / 2, y: (area.y0 + area.y1) / 2 }
-  let [at, angle, left] = [from, random() * 2 * Math.PI, 0]
+  let at = from
+  let angle = random() * 2 * Math.PI
+  let left = 0
   while (out.length < frames) {
     if (left === 0) {
       angle += ((2 + random() * 2) * Math.PI) / 3
@@ -110,7 +123,11 @@ export const tremor = (random: () => number, c: Point, r: number, n: number): Re
 
 /** The middle of a set of points. */
 export const middleOf = (points: ReadonlyArray<Point>): Point => {
-  let [x, y] = [0, 0]
-  for (const p of points) [x, y] = [x + p.x, y + p.y]
+  let x = 0
+  let y = 0
+  for (const p of points) {
+    x = x + p.x
+    y = y + p.y
+  }
   return points.length === 0 ? { x: 0, y: 0 } : { x: x / points.length, y: y / points.length }
 }

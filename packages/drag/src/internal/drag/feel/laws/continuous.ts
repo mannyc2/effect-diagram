@@ -131,7 +131,8 @@ const drawShown = <S, A, R, E>(
     const start = starts.get(p.epoch) ?? Result.fail(`its start is not known: epoch ${p.epoch} was never seen`)
     if (Option.isNone(p.shown)) return Result.succeed(Option.none())
     if (Result.isFailure(start)) return Result.fail(start.failure)
-    const [shown, from] = [p.shown.value, start.success]
+    const shown = p.shown.value
+    const from = start.success
     if (Array.some(from.listed, (l) => sameAction(ctx, l, shown))) return Result.succeed(Option.none())
     return Result.map(yield* shownFrom(ctx, from, shown), (at) => Option.some(frameOf(at.scene)))
   })
@@ -163,7 +164,8 @@ const statesGlide = <S, A, R, E>(
         return Result.getOrElse(known, () => Option.none<Frame>())
       })
     for (const [a, b] of pairs) {
-      const [from, to] = [yield* drawingOf(a), yield* drawingOf(b)]
+      const from = yield* drawingOf(a)
+      const to = yield* drawingOf(b)
       if (Option.isNone(from) || Option.isNone(to)) continue
       const d = hyp(a.sample.at, b.sample.at)
       const most = yield* outrunNear(ctx, leeway.value, near, [a, b], [from.value, to.value], d)
@@ -198,7 +200,8 @@ const statesGlide = <S, A, R, E>(
 /** The anchors on the screen, in a seeded order, with points `reach` px past the first and the last. */
 const sweep = <S, A, R, E>(ctx: Ctx<S, A, R, E>, reach: number): ReadonlyArray<Point> => {
   const points = shuffle(ctx.random, anchorPoints(ctx))
-  const [first, last] = [points[0], points[points.length - 1]]
+  const first = points[0]
+  const last = points[points.length - 1]
   if (first === undefined || last === undefined) return []
   const out = (p: Point) => {
     const m = middleOf(points)
@@ -373,7 +376,8 @@ const mostPast = <S, A, R, E>(
     const widest = Array.reduce(twins, 0, (w, t) => Math.max(w, t.apart.get(id) ?? 0))
     let best: Past = { id, past: change, change, twin: undefined, apart: widest }
     for (const t of twins) {
-      const [apart, twin] = [t.apart.get(id) ?? 0, markChange(shown.get(id), t.render.get(id), ctx.zoom, ctx.diag)]
+      const apart = t.apart.get(id) ?? 0
+      const twin = markChange(shown.get(id), t.render.get(id), ctx.zoom, ctx.diag)
       const past = Math.max(change, twin) - apart
       if (past <= best.past) best = { id, past, change, twin, apart }
     }
@@ -416,7 +420,8 @@ const cross = (o: Point, a: Point, b: Point): number => (a.x - o.x) * (b.y - o.y
 
 /** Which way the path `o → a → p` turns at `a`: positive to the left. */
 const turn = (out: ReadonlyArray<Point>, p: Point): number => {
-  const [o, a] = [out[out.length - 2], out[out.length - 1]]
+  const o = out[out.length - 2]
+  const a = out[out.length - 1]
   return o === undefined || a === undefined ? 1 : cross(o, a, p)
 }
 
@@ -445,11 +450,17 @@ const outsideHull = (hull: ReadonlyArray<Point>, p: Point): number => {
 /** Points far outside the anchors: past each, away from their middle and across the line they make, 1.5 to 6 `farPx`. */
 const farPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>, anchors: ReadonlyArray<Point>): ReadonlyArray<Point> => {
   const m = middleOf(anchors)
-  let [ux, uy, longest] = [1, 0, 1]
+  let ux = 1
+  let uy = 0
+  let longest = 1
   for (const a of anchors) {
     for (const b of anchors) {
       const d = hyp(a, b)
-      if (d > longest) [ux, uy, longest] = [(b.x - a.x) / d, (b.y - a.y) / d, d]
+      if (d > longest) {
+        ux = (b.x - a.x) / d
+        uy = (b.y - a.y) / d
+        longest = d
+      }
     }
   }
   const out: Array<Point> = []
@@ -487,7 +498,9 @@ const mixError = <S, A, R, E>(
     const p = qa ?? qb
     const q = qb ?? qa
     if (p === undefined || q === undefined) return Infinity
-    const [pb, qb2, mb] = [p.box, q.box, mark.box]
+    const pb = p.box
+    const qb2 = q.box
+    const mb = mark.box
     const dx0 = Math.abs(mb.x - (pb.x * s + qb2.x * t)) * zoom
     const dy0 = Math.abs(mb.y - (pb.y * s + qb2.y * t)) * zoom
     const dx1 = Math.abs(mb.x + mb.width - ((pb.x + pb.width) * s + (qb2.x + qb2.width) * t)) * zoom
@@ -541,9 +554,11 @@ const nearestMix = <S, A, R, E>(
     for (let j = i + 1; j < candidates.length; j++) {
       const b = candidates[j]
       if (b === undefined) continue
-      let [lo, hi] = [0, 1]
+      let lo = 0
+      let hi = 1
       for (let k = 0; k < 32; k++) {
-        const [m1, m2] = [lo + (hi - lo) / 3, hi - (hi - lo) / 3]
+        const m1 = lo + (hi - lo) / 3
+        const m2 = hi - (hi - lo) / 3
         if (mixError(ctx, shown, a, b, m1) <= mixError(ctx, shown, a, b, m2)) hi = m2
         else lo = m1
       }

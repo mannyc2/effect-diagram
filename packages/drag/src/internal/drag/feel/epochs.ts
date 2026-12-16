@@ -192,7 +192,9 @@ export const startsOf = <S, A, R, E>(
     const ids = idsOf(seen)
     const last = Array.reduce([...ids.keys()], 0, (m, e) => Math.max(m, e))
     for (let e = 1; e <= last; e++) {
-      const [from, id, spec] = [out.get(e - 1), ids.get(e), specs.get(e)]
+      const from = out.get(e - 1)
+      const id = ids.get(e)
+      const spec = specs.get(e)
       if (from === undefined || Result.isFailure(from)) {
         out.set(e, from ?? Result.fail(`its start is not known: the drag went through epoch ${e - 1} unseen`))
       } else if (id === undefined || spec === undefined) {

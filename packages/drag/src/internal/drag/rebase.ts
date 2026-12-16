@@ -87,9 +87,13 @@ export const rebased = <M, A>(
     const leaf = next.leaves.get(old.key)
     if (leaf === undefined) return
     if (!kept.has(i)) return void (leaf.status = { _tag: "Bad" })
-    const [g, was] = [leaf.geom, old.geom]
+    const g = leaf.geom
+    const was = old.geom
     if (g._tag === "Point" && was._tag === "Point") g.eff = was.eff ?? g.eff
-    if (g._tag === "Zone" && was._tag === "Zone") [g.effBox, g.reach] = [was.effBox ?? g.effBox, was.reach ?? g.reach]
+    if (g._tag === "Zone" && was._tag === "Zone") {
+      g.effBox = was.effBox ?? g.effBox
+      g.reach = was.reach ?? g.reach
+    }
     leaf.fade = old.fade
   })
   Array.forEach(Array.fromIterable(m.varies.values()), (old, j) => {

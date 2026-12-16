@@ -53,7 +53,8 @@ export const within = (
     Array.map(a, (x, i) => x + t * ((b[i] ?? x) - x))
   const farthest = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): ReadonlyArray<number> => {
     if (feasible(p, b)) return b
-    let [lo, hi] = [0, 1]
+    let lo = 0
+    let hi = 1
     for (let it = 0; it < 52; it++) {
       const t = (lo + hi) / 2
       if (feasible(p, line(a, b, t))) lo = t
@@ -155,14 +156,18 @@ const dual = (
   mu: number
 ): ReadonlyArray<number> => {
   const basis = basisOf(held)
-  const [u, v] = [along(rows[0], basis), along(rows[1], basis)]
+  const u = along(rows[0], basis)
+  const v = along(rows[1], basis)
   // Held constraints can leave the two rows alike: damped by less than a billionth of their size, the step would be
   // rounding, the residual's part off the constraints magnified into it.
   const m = Math.max(mu, 1e-9 * (dot(u, u) + dot(v, v)))
-  const [a, b, d] = [m + dot(u, u), dot(u, v), m + dot(v, v)]
+  const a = m + dot(u, u)
+  const b = dot(u, v)
+  const d = m + dot(v, v)
   const det = a * d - b * b
   if (!globalThis.Number.isFinite(det) || Math.abs(det) < 1e-300) return Array.map(u, () => 0)
-  const [y0, y1] = [(d * r[0] - b * r[1]) / det, (a * r[1] - b * r[0]) / det]
+  const y0 = (d * r[0] - b * r[1]) / det
+  const y1 = (a * r[1] - b * r[0]) / det
   return Array.map(u, (x, i) => x * y0 + (v[i] ?? 0) * y1)
 }
 
@@ -220,7 +225,8 @@ const restore = (p: VaryProblem, q: ReadonlyArray<number>, held: ReadonlyArray<B
     const past = Array.filter(held, (b) => b.c(at) > tolerance)
     if (past.length === 0) break
     for (const b of past) {
-      const [v, g] = [b.c(at), slopeOf(p, b.c, at)]
+      const v = b.c(at)
+      const g = slopeOf(p, b.c, at)
       const n2 = dot(g, g)
       if (finite(g) && n2 > 0) at = Array.map(at, (y, i) => y - ((g[i] ?? 0) * v * unitsPerPx(p, i)) / n2)
     }
@@ -273,7 +279,9 @@ export const levenbergMarquardt: VarySolverShape = {
       const [next, rn] = landing(p, q, dq, held)
       if (finite(next) && norm2(rn) < norm2(r)) {
         const moved = Math.hypot(...Array.map(next, (x, i) => (x - (q[i] ?? 0)) * (p.scale[i] ?? 1)))
-        ;[q, r, mu] = [next, rn, Math.max(1e-9, mu / 3)]
+        q = next
+        r = rn
+        mu = Math.max(1e-9, mu / 3)
         if (moved < 1e-6) break
       } else {
         mu *= 10
@@ -307,8 +315,10 @@ export const cobyla: VarySolverShape = {
       const len = Math.hypot(...Array.map(dq, (x, i) => x * (p.scale[i] ?? 1)))
       const s = len > rho ? rho / len : 1
       const [next, rn] = landing(p, q, Array.map(dq, (x) => x * s), held)
-      if (finite(next) && norm2(rn) < norm2(r)) [q, r] = [next, rn]
-      else rho /= 2
+      if (finite(next) && norm2(rn) < norm2(r)) {
+        q = next
+        r = rn
+      } else rho /= 2
     }
     return q
   }

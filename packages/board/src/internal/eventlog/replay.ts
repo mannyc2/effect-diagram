@@ -74,7 +74,8 @@ export const replay = <M, E>(
     for (const event of Array.drop(inOrder, start.from)) {
       if (event._tag === "SnapshotCompacted") continue
       const target = event._tag === "ModelPatched" ? "model" : "look"
-      const [by, patch] = [authorOf(event.payload.by), event.payload.patch]
+      const by = authorOf(event.payload.by)
+      const patch = event.payload.patch
       const applied = apply(live.diagram, now, target, patch)
       if ("error" in applied) continue
       const change: Change<M> = target === "model"

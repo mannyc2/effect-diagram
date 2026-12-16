@@ -169,7 +169,8 @@ export const bind = (
   board: Syncer
 ): Effect.Effect<ReadonlyArray<Entry>> =>
   Effect.tx(Effect.gen(function*() {
-    const [all, starts] = [yield* TxRef.get(hub.replicas), yield* TxRef.get(hub.starts)]
+    const all = yield* TxRef.get(hub.replicas)
+    const starts = yield* TxRef.get(hub.starts)
     const replica = replicaOf(all, id)
     const wrong = misuse(replica, starts.get(document), id, board)
     if (wrong !== undefined) return yield* Effect.die(wrong)

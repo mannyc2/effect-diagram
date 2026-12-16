@@ -96,7 +96,8 @@ export const solve = <M, A>(
       const q = Solve.solve(v, at, solver)
       const m = missAt(q)
       if (m >= miss - 1e-9) break
-      ;[v.params, miss] = [q, m]
+      v.params = q
+      miss = m
     }
     if (miss <= (options?.tolerance ?? TOLERANCE)) return v.params
     return yield* unreachable(

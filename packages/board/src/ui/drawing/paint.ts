@@ -73,8 +73,11 @@ const fillPaint = (p: Paints, f: string | undefined) => {
  */
 export const paintOf = (p: Paints, m: Scene.Mark, fill: string | undefined, fade: number) => {
   const { cap, dash, dashOffset, fill: mf, opacity: mo = 1, stroke: ms, strokeWidth = 1 } = m.paint ?? {}
-  const [f, s] = [mf ?? fill, ms === "none" ? undefined : ms]
-  const [{ swatch: fs, attr: fillAttr }, ss, safeStroke] = [fillPaint(p, f), paletteOf(p, s), safePaint(s)]
+  const f = mf ?? fill
+  const s = ms === "none" ? undefined : ms
+  const { swatch: fs, attr: fillAttr } = fillPaint(p, f)
+  const ss = paletteOf(p, s)
+  const safeStroke = safePaint(s)
   const css = Array.join(
     [...(fs && f ? [`fill:${colour(p, f, fs)}`] : []), ...(ss && s ? [`stroke:${colour(p, s, ss)}`] : [])],
     ";"

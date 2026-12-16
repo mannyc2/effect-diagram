@@ -97,11 +97,13 @@ const through = (t: Scene.Matrix | undefined, x: number, y: number): readonly [n
 
 /** How far a path's points moved, each through its map: the most any did; endless where its contours differ in kind. */
 const pointsMove = (a: Scene.Path, b: Scene.Path): number => {
-  const [p, q] = [a.outline, b.outline]
+  const p = a.outline
+  const q = b.outline
   if (p.fillRule !== q.fillRule || p.contours.length !== q.contours.length) return Infinity
   let most = 0
   for (let i = 0; i < p.contours.length; i++) {
-    const [c, d] = [p.contours[i], q.contours[i]]
+    const c = p.contours[i]
+    const d = q.contours[i]
     if (c === undefined || d === undefined || c.closed !== d.closed || c.points.length !== d.points.length) {
       return Infinity
     }
@@ -139,7 +141,8 @@ const cornersOf = (mark: Mark): ReadonlyArray<readonly [number, number]> => {
  * misses, a turn or a flip about its middle (a label upside down keeps its box).
  */
 const cornersMove = (a: Mark, b: Mark): number => {
-  const [p, q] = [cornersOf(a), cornersOf(b)]
+  const p = cornersOf(a)
+  const q = cornersOf(b)
   return Array.reduce(p, 0, (most, c, i) => {
     const d = q[i] ?? c
     const [x0, y0] = through(a.transform, c[0], c[1])
@@ -178,7 +181,8 @@ const swatchOf = (scene: Scene.Scene, v: string): readonly [Color.Oklab, Color.O
 
 /** Whether a paint value draws the same in both scenes: a gradient's own, a token's swatch; a colour is itself. */
 const sameMeaning = (pair: Pair, v: string): boolean => {
-  const [fa, fb] = [pair.a.defs?.fills ?? {}, pair.b.defs?.fills ?? {}]
+  const fa = pair.a.defs?.fills ?? {}
+  const fb = pair.b.defs?.fills ?? {}
   if (Record.has(fa, v) || Record.has(fb, v)) return Equal.equals(Record.get(fa, v), Record.get(fb, v))
   return Equal.equals(Record.get(pair.a.palette, v), Record.get(pair.b.palette, v))
 }
@@ -205,9 +209,11 @@ const stepped: Apart = (t, u) =>
  * toe's slope at white, where a step reads 1.
  */
 const paced: Apart = (t, u) => {
-  const [dL, dAlpha] = [u[0] * u[3] - t[0] * t[3], u[3] - t[3]]
+  const dL = u[0] * u[3] - t[0] * t[3]
+  const dAlpha = u[3] - t[3]
   const rate = (L: number) => Math.abs(toeSlope(L) * dL + (lightness(L) - L * toeSlope(L)) * dAlpha)
-  const [from, to] = [t[3] > 0 ? t[0] : u[0], u[3] > 0 ? u[0] : t[0]]
+  const from = t[3] > 0 ? t[0] : u[0]
+  const to = u[3] > 0 ? u[0] : t[0]
   return Math.max(
     Math.hypot(Math.max(rate(from), rate(to)), u[1] * u[3] - t[1] * t[3], u[2] * u[3] - t[2] * t[3]),
     Math.abs(dAlpha)
@@ -246,7 +252,8 @@ const paintMove = (
 ): number => {
   if (drawsNone(v) && drawsNone(w)) return 0
   const most = Math.max(shows[0], shows[1])
-  const [p, q] = [drawsNone(v) ? CLEAR : swatchOf(pair.a, v), drawsNone(w) ? CLEAR : swatchOf(pair.b, w)]
+  const p = drawsNone(v) ? CLEAR : swatchOf(pair.a, v)
+  const q = drawsNone(w) ? CLEAR : swatchOf(pair.b, w)
   if (p === undefined || q === undefined) return drawsNone(v) || drawsNone(w) ? most : 0
   return most * Math.max(apart(p[0], q[0]), apart(p[1], q[1]))
 }
@@ -290,10 +297,12 @@ const fadesOut = (pair: Pair, scene: Scene.Scene, mark: Mark): boolean =>
 
 /** Whether one sees a mark change: its box, its shape, its opacity, its class or its paint. */
 const markSeen = (pair: Pair, old: Mark, mark: Mark): boolean => {
-  const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
+  const was = drawnAs(pair.a, old)
+  const now = drawnAs(pair.b, mark)
   if (Math.max(boxMove(was.box, now.box), shapeMove(was.placed, now.placed)) * pair.zoom >= UNSEEN_PX) return true
   if (Math.abs(was.opacity - now.opacity) * pair.diag >= UNSEEN_PX || old.class !== mark.class) return true
-  const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
+  const p = old.paint ?? NO_PAINT
+  const q = mark.paint ?? NO_PAINT
   const shows = [was.opacity, now.opacity] as const
   return lineSeen(pair, p, q, stretchOf(now.placed.transform)) ||
     colourSeen(pair, fillOf(pair.a, old), fillOf(pair.b, mark), shows) || colourSeen(pair, p.stroke, q.stroke, shows)
@@ -317,16 +326,21 @@ const contoursOf = (mark: Mark): ReadonlyArray<ReadonlyArray<number>> => {
  */
 const outlineMove = (a: Mark, b: Mark): number => {
   if (a === b) return 0
-  const [p, q] = [contoursOf(a), contoursOf(b)]
+  const p = contoursOf(a)
+  const q = contoursOf(b)
   if (p.length !== q.length) return 0
-  const [ta, tb] = [a.transform, b.transform]
+  const ta = a.transform
+  const tb = b.transform
   let most = 0
   for (let i = 0; i < p.length; i++) {
-    const [c, d] = [p[i] ?? [], q[i] ?? []]
+    const c = p[i] ?? []
+    const d = q[i] ?? []
     if (c.length !== d.length) return 0
     for (let k = 0; k + 1 < c.length; k += 2) {
-      const [ax, ay] = [c[k] ?? 0, c[k + 1] ?? 0]
-      const [bx, by] = [d[k] ?? 0, d[k + 1] ?? 0]
+      const ax = c[k] ?? 0
+      const ay = c[k + 1] ?? 0
+      const bx = d[k] ?? 0
+      const by = d[k + 1] ?? 0
       const x0 = ta === undefined ? ax : ta[0] * ax + ta[2] * ay + ta[4]
       const y0 = ta === undefined ? ay : ta[1] * ax + ta[3] * ay + ta[5]
       const x1 = tb === undefined ? bx : tb[0] * bx + tb[2] * by + tb[4]
@@ -345,8 +359,10 @@ const outlineMove = (a: Mark, b: Mark): number => {
  * (`outlineMove`), its opacity, and where it reads them (`apart`) its fill's and its stroke's colours.
  */
 const markMove = (pair: Pair, old: Mark, mark: Mark, apart: Apart | undefined): number => {
-  const [was, now] = [drawnAs(pair.a, old), drawnAs(pair.b, mark)]
-  const [p, q] = [old.paint ?? NO_PAINT, mark.paint ?? NO_PAINT]
+  const was = drawnAs(pair.a, old)
+  const now = drawnAs(pair.b, mark)
+  const p = old.paint ?? NO_PAINT
+  const q = mark.paint ?? NO_PAINT
   const shows = [was.opacity, now.opacity] as const
   const tint = apart === undefined ? 0 : Math.max(
     paintMove(pair, apart, fillOf(pair.a, old), fillOf(pair.b, mark), shows),

@@ -70,7 +70,8 @@ const restHolds = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A
     const first = group[0]
     if (first === undefined) return
     for (let i = 1; i < group.length; i++) {
-      const [a, b] = [group[i - 1], group[i]]
+      const a = group[i - 1]
+      const b = group[i]
       if (a === undefined || b === undefined) continue
       yield* check(b.preview.matchId === first.preview.matchId, "the match changed with the pointer at rest", () => ({
         from: summary(first.preview),
@@ -114,7 +115,8 @@ export const still = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       const area = around([press, ...anchors], 40)
       const stops: Array<Point> = []
       for (let i = 0; i < anchors.length; i++) {
-        const [a, b] = [anchors[i], anchors[i + 1]]
+        const a = anchors[i]
+        const b = anchors[i + 1]
         if (a !== undefined) stops.push(a)
         if (a !== undefined && b !== undefined) stops.push(middleOf([a, b]))
       }
@@ -134,7 +136,8 @@ const stillPoints = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => 
   const anchors = anchorPoints(ctx)
   const out: Array<Point> = [...anchors]
   for (let i = 0; i + 1 < anchors.length; i++) {
-    const [a, b] = [anchors[i], anchors[i + 1]]
+    const a = anchors[i]
+    const b = anchors[i + 1]
     if (a === undefined || b === undefined) continue
     const d = hyp(a, b)
     if (d === 0) continue
@@ -220,10 +223,8 @@ const unheldBoxes = <S, A, R, E>(ctx: Ctx<S, A, R, E>) => {
     const skip = partMarks(scene, held)
     for (const [id, d] of drawnOf(scene)) {
       if (skip.has(id)) continue
-      const [p, q] = [
-        toScreen(ctx.zoom, d.box),
-        toScreen(ctx.zoom, { x: d.box.x + d.box.width, y: d.box.y + d.box.height })
-      ]
+      const p = toScreen(ctx.zoom, d.box)
+      const q = toScreen(ctx.zoom, { x: d.box.x + d.box.width, y: d.box.y + d.box.height })
       out.push({ x0: p.x, y0: p.y, x1: q.x, y1: q.y })
     }
   }
@@ -234,9 +235,13 @@ const unheldBoxes = <S, A, R, E>(ctx: Ctx<S, A, R, E>) => {
 const noPeriodTwo = <S, A, R, E>(ctx: Ctx<S, A, R, E>, group: ReadonlyArray<Seen<A>>) =>
   Effect.gen(function*() {
     for (let i = 2; i < group.length; i++) {
-      const [a, b, c] = [group[i - 2], group[i - 1], group[i]]
+      const a = group[i - 2]
+      const b = group[i - 1]
+      const c = group[i]
       if (a === undefined || b === undefined || c === undefined) continue
-      const [pa, pb, pc] = [a.preview, b.preview, c.preview]
+      const pa = a.preview
+      const pb = b.preview
+      const pc = c.preview
       const flip = pa.matchId === pc.matchId && pa.matchId !== pb.matchId && pa.epoch === pc.epoch
       yield* check(
         !flip,
@@ -300,7 +305,8 @@ const entries = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Entry<S>> => {
       if (d >= 1 && (other === undefined || d < hyp(other.at, b.at))) other = a
     }
     if (other === undefined) continue
-    const [o, d] = [other.at, hyp(other.at, b.at)]
+    const o = other.at
+    const d = hyp(other.at, b.at)
     const s = Math.max(0, d / 2 - ctx.feel.stickinessPx) / d
     const at = { x: b.at.x + (o.x - b.at.x) * s, y: b.at.y + (o.y - b.at.y) * s }
     const off = (k: number): Point => ({ x: at.x - ((b.at.y - o.y) / d) * k, y: at.y + ((b.at.x - o.x) / d) * k })
@@ -356,9 +362,11 @@ const paysAThird = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
       if (Option.isNone(long)) return
       const short = yield* enter(ctx, e, true)
       if (Option.isNone(short) || !sameBlend(long.value.before, short.value.before)) return
-      const [a, b] = [long.value.after, short.value.after]
+      const a = long.value.after
+      const b = short.value.after
       const most = mostChanged(drawnOf(a.scene), drawnOf(b.scene), ctx.zoom, ctx.diag)
-      const [far, near] = [(1.5 * ctx.feel.admitPx).toFixed(2), (ctx.feel.admitPx / 3 + 1).toFixed(2)]
+      const far = (1.5 * ctx.feel.admitPx).toFixed(2)
+      const near = (ctx.feel.admitPx / 3 + 1).toFixed(2)
       yield* check(
         a.matchId === b.matchId && most.change <= 0.5,
         `a frame paid more than a third of admitPx: after one of ${far} px the drag ${

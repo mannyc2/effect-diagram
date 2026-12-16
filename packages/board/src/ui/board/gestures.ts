@@ -157,7 +157,8 @@ const sameSizes = (a: Readonly<Record<string, Board.Size>>, b: Readonly<Record<s
  * scale, centred. An `svg` with no box or no viewBox reads every point as its origin.
  */
 export const inViewBox = (svg: SVGSVGElement, cx: number, cy: number): Scene.Point => {
-  const [r, v] = [svg.getBoundingClientRect(), svg.viewBox.baseVal]
+  const r = svg.getBoundingClientRect()
+  const v = svg.viewBox.baseVal
   if (r.width <= 0 || r.height <= 0 || v.width <= 0 || v.height <= 0) return { x: 0, y: 0 }
   const k = Math.max(v.width / r.width, v.height / r.height)
   if (!Number.isFinite(k) || k <= 0) return { x: 0, y: 0 }
@@ -173,7 +174,8 @@ export const inViewBox = (svg: SVGSVGElement, cx: number, cy: number): Scene.Poi
  * clocks are read once, so a move's merged events keep their order.
  */
 const timesOf = (clock: Clock.Clock): (e: Event) => number => {
-  const [now, page] = [clock.currentTimeMillisUnsafe(), performance.now()]
+  const now = clock.currentTimeMillisUnsafe()
+  const page = performance.now()
   return (e) => {
     const age = page - e.timeStamp
     return Number.isFinite(age) && age > 0 ? now - age : now
@@ -263,7 +265,8 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     const ended = !active.delete(e.pointerId)
     if (ended && (owned(e) || e.type === "lostpointercapture")) return
     if (two.take(e) || spent.has(e.pointerId)) return
-    const [held, up] = [holds.get(e.pointerId), e.type === "pointerup"]
+    const held = holds.get(e.pointerId)
+    const up = e.type === "pointerup"
     holds.delete(e.pointerId)
     if (held !== undefined && !up) return void spent.add(e.pointerId)
     if (held !== undefined) send(held.down)
@@ -329,7 +332,8 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
   // has left the mouse, the scroll is its leave, but under a press, whose capture keeps it on the box.
   const scrolled = (e: Event) => {
     if (mouse === undefined || !(e.target instanceof Node && e.target.contains(node))) return
-    const [{ cx, cy, pointer }, r] = [mouse, node.getBoundingClientRect()]
+    const { cx, cy, pointer } = mouse
+    const r = node.getBoundingClientRect()
     const on = cx >= r.left && cx < r.right && cy >= r.top && cy < r.bottom
     if (on || active.has(pointer)) send(Gesture.Move({ ...at(cx, cy), pointer, t: timesOf(clock)(e) }))
     else gone(pointer, e)

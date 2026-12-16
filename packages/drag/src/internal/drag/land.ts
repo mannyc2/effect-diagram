@@ -49,7 +49,8 @@ const boxGap = (b: Box, p: Point) =>
 
 /** How far a leaf is from the grabbed point where held (`heldAt`), by what the match uses now: a keep evicts by it. */
 export const distance = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): number => {
-  const [g, at] = [leaf.geom, heldAt(m)]
+  const g = leaf.geom
+  const at = heldAt(m)
   if (g._tag === "Point") return g.eff !== undefined ? hyp(g.eff, at) : 1e9
   const box = g.effBox !== undefined ? boxGap(g.effBox, at) : 1e9
   return g.reach !== undefined ? Math.min(box, hyp(g.reach, at)) : box
@@ -156,7 +157,10 @@ export const next = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job
 /** A blend's render landed: it is shown from now on, till a newer one lands. */
 export const landBlend = <A>(b: BlendMemory<A>, choice: Choice<A>, scene: Scene.Scene | undefined): void => {
   if (b.wanted === choice) b.wanted = undefined
-  if (scene !== undefined) [b.scene, b.sceneChoice] = [scene, choice]
+  if (scene !== undefined) {
+    b.scene = scene
+    b.sceneChoice = choice
+  }
 }
 
 /** A switch, a chain and a blend by a join go on from a state's model, once it is drawn; any other lets it go. */
@@ -184,7 +188,10 @@ const refuse = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): void => {
 const landZone = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, g: ZoneTarget, scene: Scene.Scene): void => {
   if (g.zoneIn === "state") {
     g.box = zoneOf(scene, g.zone)
-    if (g.effBox === undefined && g.box !== undefined) [g.effBox, leaf.penalty] = [g.box, m.feel.admit]
+    if (g.effBox === undefined && g.box !== undefined) {
+      g.effBox = g.box
+      leaf.penalty = m.feel.admit
+    }
   }
   const reach = grabIn(scene, leaf.part, m.grab)
   if (g.reach === undefined && reach !== undefined) leaf.penalty = m.feel.admit
@@ -207,19 +214,26 @@ export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene
     landZone(m, leaf, g, scene)
   } else {
     g.target = grabIn(scene, leaf.part, m.grab)
-    if (g.eff === undefined && g.target !== undefined) [g.eff, leaf.penalty] = [g.target, m.feel.admit]
+    if (g.eff === undefined && g.target !== undefined) {
+      g.eff = g.target
+      leaf.penalty = m.feel.admit
+    }
   }
   // A render that draws no held part leaves the move nowhere to show: refused, as one that fails (PLACELESS).
   if ((g._tag === "Zone" ? g.reach : g.target) === undefined) return refuse(m, leaf)
   adopt(m, leaf)
   const shown = activeLeaf(m.shown.active)
-  let [held, farD] = [0, -1]
+  let held = 0
+  let farD = -1
   let far: Leaf<M, A> | undefined
   for (const l of m.list) {
     if (leafScene(l) === undefined || l.same) continue
     held++
     const d = l === shown ? -1 : distance(m, l)
-    if (d > farD) [farD, far] = [d, l]
+    if (d > farD) {
+      farD = d
+      far = l
+    }
   }
   if (held > m.keep && far?.status._tag === "Drawn") {
     far.status = { _tag: "Drawn", scene: undefined, next: far.status.next }
@@ -269,7 +283,8 @@ const calibrate = <M, A>(
     if (v.node.guess === undefined && Option.isSome(probe)) markProbe(v, probe.value, dq?.[probe.value] ?? 0)
     return
   }
-  ;[v.scene, v.sceneParams] = [scene, params]
+  v.scene = scene
+  v.sceneParams = params
   const g = v.grab = grabIn(scene, partAfter(m, m.part, v.node.state(params)), m.grab)
   if (g === undefined) return
   if (v.node.guess !== undefined) {
@@ -284,7 +299,8 @@ const calibrate = <M, A>(
     const d = dq[probe.value] ?? 1
     return markProbe(v, probe.value, d, { x: (g.x - a.grab.x) / d, y: (g.y - a.grab.y) / d })
   }
-  const [p, dd] = [predict(v, params), Number.sumAll(Array.map(dq, (d) => d * d))]
+  const p = predict(v, params)
+  const dd = Number.sumAll(Array.map(dq, (d) => d * d))
   if (p !== undefined && dd > 0) {
     v.slope = Array.map(v.slope, (s, i) => ({
       x: (s?.x ?? 0) + ((g.x - p.x) * (dq[i] ?? 0)) / dd,

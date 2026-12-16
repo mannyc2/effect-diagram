@@ -1,11 +1,15 @@
 /**
  * The playground's reading and drawing, which its island (Play.ts) loads with the first text it reads: reading.ts
  * with the readers of the types the text names, salvage, and the drawing as a `Figure` that re-forms with its box.
+ * The island draws the forms itself, once per text, with the bundled tables the server measures with, and hands them
+ * to the view.
  */
 import * as Diagram from "effect-diagram/Diagram"
 import type * as Problem from "effect-diagram/Problem"
+import * as Text from "effect-diagram/Text"
 import { Figure } from "effect-diagram/ui"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import type { Format } from "../Example.ts"
@@ -40,9 +44,22 @@ const namesOf = (types: Readonly<Record<Key, { readonly name: string }>>): Reado
   return names
 }
 
+/** Every form of a model between 320 and 1440 px, as the docs draw them (draw.ts), measured with the bundled tables. */
+const formsOf = (diagram: Diagram.Any, model: unknown) =>
+  Array.map(
+    Effect.runSync(
+      Effect.provideService(
+        Diagram.responsive(diagram, model, { min: 320, max: 1440 }),
+        Text.TextMetrics,
+        Text.metricsBuiltin
+      )
+    ),
+    (f) => ({ from: f.from, scene: f.drawn.scene })
+  )
+
 /**
  * The text read (in its format, or the one it looks like), salvaged and drawn, once per distinct text, format and
- * type: the view runs on every render, and the figure keeps its forms by the model it was given.
+ * type: the view runs on every render, and the figure is handed the same forms each time.
  */
 export const outcome = (
   codecs: Codecs,
@@ -61,10 +78,11 @@ export const outcome = (
     : (() => {
       const { diagram, model, problems } = read.success
       const salvaged = Diagram.salvage(diagram, model)
+      const forms = formsOf(diagram, salvaged.model)
       return {
         format: f,
         problems: Array.map([...problems, ...salvaged.problems], shown),
-        draw: (h) => Figure(h, diagram, salvaged.model, { scheme: "auto" })
+        draw: (h) => Figure(h, forms, { scheme: "auto" })
       }
     })()
   last = { key, out }

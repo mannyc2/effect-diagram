@@ -1,12 +1,12 @@
 /**
  * The library runs no Effect to its end in a plain function, but where a plain door stands over Effect's own code
  * (specs/01-effect-conventions.md §2.4, FINISH M6 Phase 0): `Effect.runSync` and `Effect.runSyncExit` are called in
- * the two modules named here and in no other under any package's `src/`.
+ * the one module named here and in no other under any package's `src/`.
  *
  * - `packages/doc/src/Data.ts`: `Data.csv` is plain and Effect's CSV reader is a channel; the run is one string
  *   through a pure channel and cannot wait.
- * - `packages/board/src/ui/figure.ts`: the deprecated form of `Figure` that takes a model and draws on the read. The
- *   form that takes the forms its host drew runs none; this entry goes with the deprecated form.
+ *
+ * `Figure` (`packages/board/src/ui/figure.ts`) left the list in M7: it takes the forms its host drew and runs none.
  *
  * A call is read off the code's own lines: a line of a comment (`//`, `/*`, ` *`) is not one.
  */
@@ -20,8 +20,8 @@ import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as String from "effect/String"
 
-/** By hand: the two modules above, by their paths from `packages/`. */
-const ALLOWED: ReadonlyArray<string> = ["board/src/ui/figure.ts", "doc/src/Data.ts"]
+/** By hand: the one module above, by its path from `packages/`. */
+const ALLOWED: ReadonlyArray<string> = ["doc/src/Data.ts"]
 
 const RUNS = /\bEffect\.runSync(Exit)?\b/
 const isComment = (line: string): boolean => /^\s*(\/\/|\/\*|\*)/.test(line)
@@ -47,7 +47,7 @@ const walk = (
 
 describe("Effect.runSync under packages/*/src", () => {
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
-    it.effect("is called in Data.ts (CSV) and figure.ts (the deprecated form), and nowhere else", () =>
+    it.effect("is called in Data.ts (CSV), and nowhere else", () =>
       Effect.gen(function*() {
         const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
         const packages = path.resolve(import.meta.dirname, "../../..")

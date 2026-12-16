@@ -2,7 +2,7 @@ import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import { Gantt, plan } from "effect-diagram/types/gantt"
+import { Gantt, plan, resolve } from "effect-diagram/types/gantt"
 import type { Model_ as Model } from "effect-diagram/types/gantt"
 import { drawable } from "effect-diagram/types/gantt/draw"
 import { mermaid } from "effect-diagram/types/gantt/mermaid"
@@ -431,4 +431,46 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
     expect(planned.tasks[0]?.start).toBe(Date.UTC(2026, 0, 2))
     expect(Array.filter(planned.problems, (p) => p.code === "lossy")).toEqual([])
   })
+
+  it.effect("reads a domain written late first low first, draws a chart with no task on its domain alone, and leaves it out of resolve", () =>
+    Effect.gen(function*() {
+      const [jan1, jan20] = [Date.UTC(2024, 0, 1), Date.UTC(2024, 0, 20)]
+      const ticks = (scene: Scene.Scene) =>
+        Array.flatMap(
+          scene.marks,
+          (k) => k._tag === "Text" && String.startsWith(k.id, "axis/top/") ? [Array.join(k.lines, " ")] : []
+        )
+      // Monday 1 January 2024 to the 20th, every second day: the year's first day by its year, then weekdays.
+      const fortnight = [
+        "2024",
+        "Wed 03",
+        "Fri 05",
+        "Jan 07",
+        "Tue 09",
+        "Thu 11",
+        "Sat 13",
+        "Mon 15",
+        "Wed 17",
+        "Fri 19"
+      ]
+      for (const domain of [[jan1, jan20], [jan20, jan1]] as const) {
+        // No task: today (the epoch here) is left out, not drawn from 1970.
+        expect(ticks((yield* draw({ tasks: [], domain }, 768)).scene)).toEqual(fortnight)
+      }
+      const filled: Model = { tasks: [{ id: "t", name: "T", start: "2024-01-05", end: "2024-01-10" }] }
+      const { scene } = yield* draw({ ...filled, domain: [jan20, jan1] }, 768)
+      expect(ticks(scene)).toEqual(fortnight)
+      // The bar from the 5th to the 10th: at the 5th's tick, five days long, a day half the ticks' step.
+      const [at3, at5, bar] = [mark(scene, "axis/top/1"), mark(scene, "axis/top/2"), mark(scene, "tasks/t/bar")]
+      const day = ((at5?._tag === "Text" ? at5.x : 0) - (at3?._tag === "Text" ? at3.x : 0)) / 2
+      expect(bar?._tag === "Rect" ? [bar.x, bar.width] : []).toEqual([
+        expect.closeTo(at5?._tag === "Text" ? at5.x : NaN, 6),
+        expect.closeTo(5 * day, 6)
+      ])
+      // An unscheduled sibling shares nothing: the other keeps its own span, 5 to 10 January.
+      expect(resolve([{ tasks: [] }, filled])).toEqual([
+        { tasks: [] },
+        { ...filled, domain: [Date.UTC(2024, 0, 5), Date.UTC(2024, 0, 10)] }
+      ])
+    }))
 })

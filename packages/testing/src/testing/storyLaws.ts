@@ -11,8 +11,8 @@
  *
  * The two changes it is given must each add a part the other does not, so the rules are told apart by what is drawn.
  * The law builds its story with `Story`'s own builders unless it is given others (`StoryParts`), which is how a
- * planted mutant (a scenario that inherits from the scenario before it, a step from the base, a layer from the base)
- * is shown to fail it.
+ * planted mutant (a scenario that inherits from the scenario before it, a step from the base, a layer that keeps the
+ * step before it) is shown to fail it.
  *
  * `storyInheritanceProperty` checks the same over generated models (`arbitrary`): a base, its two changes each adding
  * a part of its own (`DiagramLaws.addPart`), and a layer's fresh model, from `seed`, shrinking to the smallest that

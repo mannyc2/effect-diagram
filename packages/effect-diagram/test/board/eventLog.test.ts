@@ -12,10 +12,12 @@ import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as Testing from "effect-diagram/testing"
 import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventJournal from "effect/eventlog/EventJournal"
 import * as EventLog from "effect/eventlog/EventLog"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -188,4 +190,33 @@ describe("Board/EventLog", () => {
       expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
       expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(refusable, Testing.fixedText()))))
+  /**
+   * The setup's misuses on one log are defects of the sync that meets them: a board whose replica id another board's
+   * sync took (here after that sync ended, as two boards both given replica a), and a board that starts from another
+   * model than the document's first board (c, made with Ship v1 renamed). The first sync of each binds fine.
+   */
+  it.effect("a sync dies for a replica id another board took, and for a board that starts from another model", () =>
+    Effect.gen(function*() {
+      const defect = <A, E, R>(sync: Effect.Effect<A, E, R>) =>
+        Effect.map(
+          Effect.exit(Effect.scoped(sync)),
+          (exit) => (Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "ok")
+        )
+      const [first, second] = [yield* made("a"), yield* made("a")]
+      expect(yield* defect(BoardEventLog.sync(first.board, { documentId: DOCUMENT }))).toBe("ok")
+      expect(yield* defect(BoardEventLog.sync(second.board, { documentId: DOCUMENT }))).toContain(
+        "replica a is another board's: each board on one event log needs its own replica id"
+      )
+      const shipped: Kanban.Model_ = {
+        ...initial,
+        cards: Array.map(initial.cards, (c) => (c.id === "d" ? { ...c, name: "Ship v2" } : c))
+      }
+      const c = yield* Board.makeRecorded(Kanban.Kanban)(shipped, { animate: false, replica: "c" }).pipe(
+        Effect.provide(BoardEventLog.layer)
+      )
+      expect(yield* defect(BoardEventLog.sync(c.board, { documentId: DOCUMENT }))).toContain(
+        "board c starts from another model or look than the document's other boards"
+      )
+      expect(yield* defect(BoardEventLog.sync(c.board, { documentId: "another" }))).toBe("ok")
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
 })

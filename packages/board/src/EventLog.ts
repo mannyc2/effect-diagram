@@ -21,8 +21,10 @@
  * writes it.
  *
  * Boards that sync one document start from the same model and look, each with a replica id of its own (a fresh one
- * unless `Board.Options.replica` gives one). The look is the log's once one of its events says anything of it; until
- * then the host's live theme keeps it.
+ * unless `Board.Options.replica` gives one): on one log, a sync that meets a board another took the id of, or one
+ * that starts elsewhere, is a defect. The look is the log's once one of its events says anything of it; until then
+ * the host's live theme keeps it. A write the log refuses is told on the board's events (`Refused`), and the board's
+ * next pull takes the edit back.
  *
  * Never in the root barrel: `effect-diagram/Board/EventLog`.
  *

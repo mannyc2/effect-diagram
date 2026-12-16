@@ -158,7 +158,8 @@ const settle = (s: Syncing): Effect.Effect<void> =>
 /**
  * A board kept in step with its document in the event log, as long as the scope: bound, its held entries written,
  * caught up once before it returns, then stepped each time the log takes one of the document's events. A defect for
- * a board made with no store, and for a second sync of one board at once.
+ * a board made with no store, a second sync of one board at once, a replica id another board's sync took, and a board
+ * that starts from another model or look than the document's other boards (`Hubs.bind`).
  */
 export const make = (seams: Seams) =>
 <M>(
@@ -175,7 +176,7 @@ export const make = (seams: Seams) =>
     const own = live.doc.value.hlc.replicaId
     const document = options.documentId
     const heard = yield* TxPubSub.subscribe(hub.heard)
-    const held = yield* Effect.acquireRelease(Hubs.bind(hub, own, document), () => Hubs.unbind(hub, own))
+    const held = yield* Effect.acquireRelease(Hubs.bind(hub, own, document, live), () => Hubs.unbind(hub, own))
     const s: Syncing = { live, hub, log, own, document, known: new Map(), read: new Set(), refused: 0, seams }
     yield* Effect.forEach(held, (entry) => Hubs.write(hub, log, document, entry), { concurrency: 1, discard: true })
     yield* Effect.flatMap(TxQueue.clear(heard), (events) => learn(s, events))

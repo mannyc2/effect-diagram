@@ -1,6 +1,6 @@
 /**
  * Colours, looks and scenes made consistent: one gamut map for every colour made in OKLCH, a look piped into a merge,
- * a type's override kept through its Schema, an unreadable ground that fails legibility, tints and chart ratios kept
+ * an unreadable ground that fails legibility, tints and chart ratios kept
  * per look without gathering authors' colours, and the fixed-arity duals and shared keys of scenes, cameras and
  * viewports.
  */
@@ -11,19 +11,14 @@ import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
-import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Schema from "effect/Schema"
 import { paints } from "../../core/src/internal/kits/chartPaints.ts"
 import * as Palettes from "../../scene/src/internal/look/palettes.ts"
 import * as Presets from "../../scene/src/internal/look/presets.ts"
 import * as Lints from "../../scene/src/internal/scene/lint.ts"
 import * as Scenes from "../../scene/src/internal/scene/scene.ts"
-
-const decodeOverride = Schema.decodeEffect(Look.OverrideSchema)
-const encodeOverride = Schema.encodeEffect(Look.OverrideSchema)
 
 describe("Color in OKLCH (B6)", () => {
   it("maps a colour made in OKLCH into sRGB as toGamut and mix map theirs", () => {
@@ -54,21 +49,6 @@ describe("Look.merge (B4)", () => {
     expect(pipe(Look.standard, Look.merge(mine))).toStrictEqual(Look.merge(Look.standard, mine))
     expect(pipe(Look.standard, Look.merge(mine, Look.print))).toStrictEqual(Look.merge(Look.standard, mine, Look.print))
   })
-})
-
-describe("OverrideSchema (B5)", () => {
-  it.effect("keeps a type's overrides, nested ones too, through decoding and encoding", () =>
-    Effect.gen(function*() {
-      const override: Look.Override = {
-        name: "typed",
-        light: { accent: "#123456" },
-        types: { flowchart: { light: { accent: "#654321" }, types: { pie: { name: "deep" } } } }
-      }
-      const decoded = yield* decodeOverride(override)
-      expect(decoded).toEqual(override)
-      expect(yield* encodeOverride(decoded)).toEqual(override)
-      expect(Look.merge(Look.standard, decoded).types?.["flowchart"]?.light?.accent).toBe("#654321")
-    }))
 })
 
 describe("legible (B7)", () => {

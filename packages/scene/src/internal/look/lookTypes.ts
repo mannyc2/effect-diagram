@@ -413,16 +413,14 @@ const codecs = () => {
   const [shapes, markers] = [Schema.Record(str, ShapeDefSchema), Schema.Record(str, MarkerDefSchema)]
   const rules = Schema.Array(RuleSchema)
   const motion = Schema.Struct({ duration: within(0, 10_000), easing: Motions.CurveSpecSchema, reveal: may(Motions.PresetSchema) })
-  // An override's `types` holds overrides, so its Schema refers to itself.
-  const override: Schema.Codec<Override, unknown> = Schema.Struct({
+  const override = Schema.Struct({
     name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
       stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: may(curve), label: part(label),
       minText: may(floor), maxWidth: may(maxWidth), readingWidth: may(room)
     })),
     light: part(palette), dark: part(palette), shapes: may(shapes), markers: may(markers),
-    motion: part(motion), rules: may(rules),
-    types: may(Schema.Record(str, Schema.suspend((): Schema.Codec<Override, unknown> => override))), defs: may(Defs.Defs)
+    motion: part(motion), rules: may(rules), defs: may(Defs.Defs)
   }).annotate({ identifier: "LookOverride" })
   const look = Schema.Struct({
     [TypeId]: Schema.tagDefaultOmit(TypeId), name: str, metrics: Schema.Struct({

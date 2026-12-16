@@ -5,6 +5,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Look from "effect-diagram/Look"
 import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
+import { GitGraph, type Model_ as GitGraphModel } from "effect-diagram/types/gitgraph"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -249,4 +250,37 @@ describe("Look.Current", () => {
       expect(seen.rules.slice(-2)).toStrictEqual([rule("a"), rule("b")])
       expect(Look.isLook(seen)).toBe(true)
     }))
+})
+
+describe("categorical colours", () => {
+  const short = Look.merge(Look.standard, { light: { categorical: ["#cc0000", "#0000cc"] } })
+
+  it("cycle, so a look with fewer than eight names each a draw paints", () => {
+    expect(Look.colorOf(short.light, "categorical.3")).toEqual(Option.some("#0000cc"))
+    expect(Look.colorOf(short.light, "categorical.4")).toEqual(Option.some("#cc0000"))
+    expect(Look.colorOf(Look.standard.light, "categorical.9")).toEqual(
+      Look.colorOf(Look.standard.light, "categorical.1")
+    )
+    expect(Look.colorOf({ ...Look.standard.light, categorical: [] }, "categorical.0")).toEqual(Option.none())
+    expect(Look.colorOf(Look.standard.light, "sequential.99")).toEqual(Option.none())
+  })
+
+  // A GitGraph lane past the look's last colour painted a token its scene's palette lacked, drawn as nothing, so a drag
+  // over it snapped its ring away at rest (the `still` law on GitGraph).
+  it.effect("paint a GitGraph's every lane from a short override's colours", () =>
+    Effect.gen(function*() {
+      const model: GitGraphModel = {
+        look: { light: { categorical: ["red"] } },
+        branches: [{ id: "a" }, { id: "b", from: "a" }, { id: "c", from: "a" }, { id: "d", from: "a" }],
+        commits: [{ branch: "a" }, { branch: "b" }, { branch: "c" }, { branch: "d", merge: "a" }]
+      }
+      const { scene } = yield* Diagram.drawTotal(GitGraph, model)
+      const tokens = Array.flatMap(scene.marks, (m) => [m.paint?.fill, m.paint?.stroke])
+      const categorical = Array.filter(tokens, (t): t is string =>
+        t !== undefined && String.startsWith("categorical.")(t))
+      expect(new Set(categorical).size).toBeGreaterThan(1)
+      for (const t of categorical) {
+        expect(scene.palette[t]?.light, t).toBe("red")
+      }
+    }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))
 })

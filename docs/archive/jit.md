@@ -9,7 +9,7 @@ fresh process, gets slower, because the JIT writes and compiles each parser the 
 
 ## How it was measured
 
-`bun bench/jit.ts --rounds 11 --warm 5 --runs 21` (the script is `bench/jit.ts`; each arm runs in `bench/lib/jit-arm.ts`).
+Archived from `bench/jit.md`; the scripts it names (`bench/jit.ts`, `bench/lib/jit-arm.ts`) were deleted in the v2 cleanup. Ran as `bun bench/jit.ts --rounds 11 --warm 5 --runs 21`.
 
 - Effect 4.2.1 has no `SchemaJITCompiler.enable()` switch for everything. It has `SchemaJITCompiler.enable(ast)` for one
   schema, and a side-effect import, `effect/schema/SchemaJITCompiler/enable`, that turns the JIT on for every parser made

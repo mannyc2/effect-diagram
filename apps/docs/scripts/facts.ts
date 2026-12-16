@@ -28,8 +28,8 @@ import * as String from "effect/String"
 // oxlint-disable-next-line effecttsgo/node-builtin-import
 import { execFileSync } from "node:child_process"
 import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
-import * as Library from "../../../bench/lib/library.ts"
 import { entries, SOURCE } from "../../../bench/lib/workspace.ts"
+import * as Library from "./library.ts"
 import * as Repo from "./repo.ts"
 
 /** A file's lines, as `wc -l` counts them. */
@@ -98,7 +98,7 @@ const typeLines = Effect.fnUntraced(function*(source: ReadonlyArray<Library.Sour
   }
 })
 
-// Lines by folder of the library's source (bench/lib/library.ts: the packages' src/ folders as one tree), and each
+// Lines by folder of the library's source (apps/docs/scripts/library.ts: the packages' src/ folders as one tree), and each
 // type's model and drawing against its Mermaid reader.
 const srcLines = Effect.gen(function*() {
   const source = yield* Library.sourceFiles()
@@ -119,7 +119,7 @@ const srcLines = Effect.gen(function*() {
   )
   const keys = Array.sort(namesIn(source, "types"), String.Order)
   const types = yield* Effect.forEach(keys, (key) => typeLines(source, key), { concurrency: 1 })
-  return { command: "wc -l over the library's src/**/*.ts (bench/lib/library.ts)", areas, types }
+  return { command: "wc -l over the library's src/**/*.ts (apps/docs/scripts/library.ts)", areas, types }
 })
 
 // The Mermaid documentation's examples of each type, as the corpus test keeps them.
@@ -210,7 +210,7 @@ const peersOf = Effect.fnUntraced(function*(pkg: typeof Package.Type) {
     Schema.Struct({ dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)) })
   )
   return {
-    command: "the library's peerDependencies (bench/lib/library.ts), apps/cli/package.json dependencies",
+    command: "the library's peerDependencies (apps/docs/scripts/library.ts), apps/cli/package.json dependencies",
     version: pkg.version,
     dependencies: Array.flatMap(
       Record.toEntries(cli.dependencies ?? {}),
@@ -246,7 +246,7 @@ const srcTree = Effect.gen(function*() {
   const source = yield* Library.sourceFiles()
   const names = Array.sort(namesIn(source, ""), String.Order)
   return {
-    command: "ls of the library's src/ (bench/lib/library.ts)",
+    command: "ls of the library's src/ (apps/docs/scripts/library.ts)",
     tree: yield* Effect.forEach(names, (name) => treeEntry(source, name), { concurrency: 1 })
   }
 })
@@ -290,7 +290,7 @@ const chain = Effect.fnUntraced(function*(start: string, depth: number) {
 // What the board's view (`effect-diagram/BoardView`) imports from the library, two steps down.
 const boardImports = Effect.gen(function*() {
   return {
-    command: "the value imports of the library's BoardView.ts (bench/lib/library.ts), two steps down",
+    command: "the value imports of the library's BoardView.ts (apps/docs/scripts/library.ts), two steps down",
     modules: yield* chain("BoardView.ts", 1)
   }
 })

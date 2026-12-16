@@ -13,8 +13,8 @@ import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { walk } from "./files.ts"
-import { dependenciesOf, entries, type Package, packages, ROOT } from "./workspace.ts"
+import { walk } from "../../../bench/lib/files.ts"
+import { dependenciesOf, entries, type Package, packages, ROOT } from "../../../bench/lib/workspace.ts"
 
 /** The package users import, which re-exports the others. */
 export const UMBRELLA = "effect-diagram"
@@ -43,7 +43,7 @@ export class SharedPath extends Schema.TaggedError<SharedPath>()("SharedPath", {
 const isUmbrella = (pkg: Package): boolean => pkg.name === UMBRELLA
 
 /** The library's packages: the umbrella and every workspace package it depends on, near or far, in dependency order. */
-export const libraryPackages = Effect.fn("bench/library/libraryPackages")(function*(root: string = ROOT) {
+export const libraryPackages = Effect.fn("docs/scripts/library/libraryPackages")(function*(root: string = ROOT) {
   const all = yield* packages(root)
   const reach = (from: ReadonlyArray<Package>): ReadonlyArray<Package> => {
     const next = Array.dedupeWith(
@@ -57,7 +57,7 @@ export const libraryPackages = Effect.fn("bench/library/libraryPackages")(functi
 })
 
 /** Every file of the library's source, in path order; the umbrella's re-exports left out. */
-export const sourceFiles = Effect.fn("bench/library/sourceFiles")(function*(root: string = ROOT) {
+export const sourceFiles = Effect.fn("docs/scripts/library/sourceFiles")(function*(root: string = ROOT) {
   const path = yield* Path.Path
   const library = yield* libraryPackages(root)
   const listed = yield* Effect.forEach(library, (pkg) => {
@@ -87,7 +87,7 @@ export const sourceFiles = Effect.fn("bench/library/sourceFiles")(function*(root
  * A file's path from the `src/` of the library package that holds it (an umbrella's re-export too), or none for a file
  * outside them: the reader of a bundle's inputs.
  */
-export const pathOf = Effect.fn("bench/library/pathOf")(function*(root: string = ROOT) {
+export const pathOf = Effect.fn("docs/scripts/library/pathOf")(function*(root: string = ROOT) {
   const path = yield* Path.Path
   const dirs = Array.map(yield* libraryPackages(root), (pkg) => path.join(pkg.dir, "src"))
   return (file: string): Option.Option<string> =>
@@ -101,7 +101,7 @@ export const pathOf = Effect.fn("bench/library/pathOf")(function*(root: string =
  * Each entry of the library's packages by the specifier that imports it (`@effect-diagram/render/Svg`,
  * `effect-diagram/Svg`), as its file's path from its package's `src/` (`Svg.ts`).
  */
-export const specifiers = Effect.fn("bench/library/specifiers")(function*(root: string = ROOT) {
+export const specifiers = Effect.fn("docs/scripts/library/specifiers")(function*(root: string = ROOT) {
   const path = yield* Path.Path
   const library = Array.map(yield* libraryPackages(root), (pkg) => pkg.name)
   return Record.fromEntries(

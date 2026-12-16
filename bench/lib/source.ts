@@ -1,6 +1,6 @@
 /**
- * The first import of a bench script that runs the library's source (reel.ts, behind.ts, hydration.ts, press.ts,
- * fx/compare.ts; audit/audit.ts imports it before it loads a probe). The library's packages import each other by name
+ * The first import of a bench script that runs the library's source (reel.ts, behind.ts, hydration.ts;
+ * audit/audit.ts imports it before it loads a probe). The library's packages import each other by name
  * (`@effect-diagram/scene/Scene`), and a name reaches a package's source only under the source condition, so such a
  * script runs as
  *

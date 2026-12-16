@@ -11,6 +11,7 @@ import * as Signal from "effect-diagram/Signal"
 import * as Text from "effect-diagram/Text"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
+import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 
@@ -49,11 +50,14 @@ describe("Visual.repaint", () => {
   it("gives None for a change that lays out anew, or a preparation not made by prepare", () => {
     const base = prepared(card("#ffffff", "#000000", 1))
     expect(Option.isNone(Visual.repaint(base, Visual.pad(card("#ffffff", "#000000", 1), 2)))).toBe(true)
+    // A preparation no Stage 1 made: a scene standing as one, as a diagram's drawing stands.
     const plain: Visual.PreparedVisual = {
       [Visual.PreparedTypeId]: Visual.PreparedTypeId,
       scene: base.scene,
       size: base.size,
-      boxOf: base.boxOf
+      boxOf: base.boxOf,
+      toJSON: () => ({ _id: "PreparedVisual" }),
+      [Inspectable.NodeInspectSymbol]: () => ({ _id: "PreparedVisual" })
     }
     expect(Option.isNone(Visual.repaint(plain, card("#3050d0", "#000000", 1)))).toBe(true)
   })
@@ -110,7 +114,7 @@ describe("Visual.sameLayout", () => {
       width: 4,
       height: 4
     })
-    const bulk = (f: typeof encode) =>
+    const bulk = (f: (d: number, i: number) => Scene.Mark) =>
       Visual.marks({ key: "k", version: 1, size: { width: 20, height: 4 }, data: [0, 8], encode: f })
     expect(Visual.sameLayout(bulk(encode), bulk(encode))).toBe(true)
     expect(Visual.sameLayout(bulk(encode), bulk((d, i) => encode(d + i)))).toBe(false)

@@ -69,7 +69,7 @@ describe("Diagram.draw: an engine that waits", () => {
         groups: [],
         rules: []
       }
-      return Kernel.map(engine.run(graph, { node: 10, rank: 10 }), (placed) => Scene.empty(placed.width, 10))
+      return Kernel.map(engine.run(graph, { node: 10, rank: 10, edge: 10 }), (placed) => Scene.empty(placed.width, 10))
     }
   })
   const waits = Layout.engine({

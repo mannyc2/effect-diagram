@@ -6,11 +6,11 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import type * as Look from "../look/lookTypes.ts"
+import * as Ids from "../scene/ids.ts"
 import { ID, one, polyline, times } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import * as Anchors from "./anchors.ts"
 import { reach, unit } from "./arrange.ts"
-import { apart } from "./ids.ts"
 import type { Laid } from "./laid.ts"
 import { paintOf } from "./leaf.ts"
 import { marked } from "./markers.ts"
@@ -41,10 +41,10 @@ export interface Sink {
   readonly taken: ReadonlySet<string>
 }
 
-/** Marks drawn beside a node's own (its markers), each under the id `apart` gives it. */
+/** Marks drawn beside a node's own (its markers), each under the id `Ids.apart` gives it. */
 export const beside = (taken: ReadonlySet<string>, marks: ReadonlyArray<Scene.Mark>): ReadonlyArray<Scene.Mark> =>
   Array.map(marks, (m) => {
-    const id = apart(taken, m.id)
+    const id = Ids.apart(taken, m.id)
     return id === m.id ? m : { ...m, id }
   })
 
@@ -186,7 +186,7 @@ const connector = <S extends Sink>(
     const halo = { stroke: "canvas", strokeWidth: (paint.strokeWidth ?? 1) + 6 }
     out.marks.push({
       _tag: "Path",
-      id: apart(out.taken, `${l.id}.gap`),
+      id: Ids.apart(out.taken, Ids.sub(l.id, "gap")),
       role: "decoration",
       outline,
       paint: halo,
@@ -206,7 +206,7 @@ const connector = <S extends Sink>(
   if (side === "center") {
     out.marks.push({
       _tag: "Rect",
-      id: apart(out.taken, `${l.id}.label-bg`),
+      id: Ids.apart(out.taken, Ids.sub(l.id, "label-bg")),
       role: "decoration",
       x: x - 2,
       y: y - 1,

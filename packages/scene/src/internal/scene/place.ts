@@ -7,7 +7,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import * as String from "effect/String"
+import * as Ids from "./ids.ts"
 import type { Defs, Group, Matrix, Placement, Point, Scene } from "./sceneTypes.ts"
 
 /** Where a guest goes in its host: the map from its space into the host's, and how opaque it is drawn. */
@@ -40,8 +40,8 @@ const mergeDefs = (host: Defs | undefined, guest: Defs | undefined): Defs | unde
 /** The host with the guest placed in it; a guest placed before under the same id is replaced. */
 export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene => {
   const root = placement.id
-  const prefix = (id: string) => `${root}/${id}`
-  const mine = (id: string | undefined) => id !== undefined && (id === root || String.startsWith(id, `${root}/`))
+  const prefix = (id: string) => Ids.under(root, id)
+  const mine = (id: string | undefined) => id !== undefined && Ids.within(root, id)
   const rootGroup: Group = {
     id: root,
     ...(placement.transform === undefined ? {} : { transform: placement.transform }),
@@ -63,7 +63,7 @@ export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene
     )
   ]
   const points = {
-    ...Record.filter(host.points, (_, key) => !String.startsWith(key, `${root}/`)),
+    ...Record.filter(host.points, (_, key) => !Ids.isUnder(root, key)),
     ...Record.mapEntries(guest.points, (p, key) => [prefix(key), apply(placement.transform, p)])
   }
   const defs = mergeDefs(host.defs, guest.defs)

@@ -8,6 +8,7 @@ import { endTangent, shortenEnd } from "../geometry/cubic.ts"
 import { markerLength, placeMarker } from "../geometry/marker.ts"
 import { parsePath } from "../geometry/path.ts"
 import type * as Look from "../look/lookTypes.ts"
+import * as Ids from "../scene/ids.ts"
 import { one } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 
@@ -43,7 +44,7 @@ export const marked = (
       marks.push({
         ...base,
         _tag: "Path",
-        id: `${id}.${end ? "head" : "tail"}${j}`,
+        id: Ids.sub(id, `${end ? "head" : "tail"}${j}`),
         outline: one(placeMarker(sub.points, ex, ey, tx, ty, len), sub.closed),
         paint
       })

@@ -20,6 +20,7 @@
  * (`p.m`). A scene leaf keeps the ids it was given (`leaf.ts`): they are named here, once.
  */
 import * as Array from "effect/Array"
+import * as Ids from "../scene/ids.ts"
 import { type DrawnAs, type Laid, qualified, walk } from "./laid.ts"
 
 /** What draws its id as a mark: a shape, or a link's line. The rest draw it, if at all, as a group. */
@@ -33,8 +34,8 @@ const drawsMark = (l: Laid): boolean => l.link !== undefined || SHAPES.has(l.lea
  * any other keeps it.
  */
 const under = (l: Laid, stem: string, id: string): string => {
-  if (l.node._tag === "FromScene") return l.node.prefix === undefined ? id : `${stem}/${id}`
-  if (l.leaf._tag === "Marks" && l.leaf.scope === true) return `${stem}/${id}`
+  if (l.node._tag === "FromScene") return l.node.prefix === undefined ? id : Ids.under(stem, id)
+  if (l.leaf._tag === "Marks" && l.leaf.scope === true) return Ids.under(stem, id)
   return l.node._tag === "Marks" ? qualified(l.prefix, id) : id
 }
 
@@ -76,7 +77,7 @@ const broughtIn = (root: Laid): Kinds => {
 /**
  * Gives every node its key (its path from the root), its id and its parent, and every scene leaf the ids its marks
  * and groups are drawn with (`Laid.drawnAs`, where any differs from the id it was laid with). Returns every id given:
- * what a mark drawn beside a node's own steps aside from (`apart`).
+ * what a mark drawn beside a node's own steps aside from (`Ids.apart`).
  */
 export const name = (root: Laid): ReadonlySet<string> => {
   const owned = new Set<string>()
@@ -87,11 +88,7 @@ export const name = (root: Laid): ReadonlySet<string> => {
   const [held, given, claimed] = [new Set<string>(), kinds(), kinds()]
   const free = (id: string, mine: ReadonlySet<string>): boolean =>
     !held.has(id) && !owned.has(id) && !brought.marks.has(id) && !brought.groups.has(id) && !mine.has(id)
-  const again = (id: string, mine: ReadonlySet<string> = held): string => {
-    let n = 2
-    while (!free(`${id}#${n}`, mine)) n++
-    return `${id}#${n}`
-  }
+  const again = (id: string, mine: ReadonlySet<string> = held): string => Ids.again(id, (x) => !free(x, mine))
   const idOf = (l: Laid, number: string): string => {
     const spelled = drawsMark(l) ? brought.marks : brought.groups
     const own = l.ownId
@@ -105,7 +102,7 @@ export const name = (root: Laid): ReadonlySet<string> => {
     held.add(l.id)
     const kind = drawsMark(l) ? given.marks : given.groups
     kind.add(l.id)
-    Array.forEach(numbered(l), (c, i) => visit(c, `${key}.${i}`, `${l.id}.${i}`, l))
+    Array.forEach(numbered(l), (c, i) => visit(c, Ids.child(key, i), Ids.child(l.id, i), l))
   }
   visit(root, "v", "v", undefined)
   /** An id a scene brings, as it is drawn: kept unless an id of its kind is drawn already. */
@@ -140,12 +137,4 @@ const drawnAs = (l: Laid, claim: (id: string, kind: keyof Kinds) => string): Dra
     if (drawn !== m.id) marks.set(m.id, drawn)
   }
   return marks.size === 0 && groups.size === 0 ? undefined : { marks, groups }
-}
-
-/** The id a mark drawn beside a node's own is drawn with: its own, unless something holds it, then the first free `#n`. */
-export const apart = (taken: ReadonlySet<string>, id: string): string => {
-  if (!taken.has(id)) return id
-  let n = 2
-  while (taken.has(`${id}#${n}`)) n++
-  return `${id}#${n}`
 }

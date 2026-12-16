@@ -62,7 +62,8 @@ describe("hero-v3's film", () => {
         // A shake moves the view between two frames that the plan alone holds still: the frame after each forceful
         // press moves, and a frame long after it (the ride, under the whole page's shot) is still.
         const still = (f: number) => {
-          const [a, b] = [views[f], views[f + 1]]
+          const a = views[f]
+          const b = views[f + 1]
           return a !== undefined && b !== undefined && Math.hypot(a.x - b.x, a.y - b.y) < 1e-6
         }
         expect(still(300)).toBe(true)

@@ -10,7 +10,8 @@ type Segments = Shapes.Segments
 
 /** The front as the face sees it: turned on itself by the face's spin. */
 export const FACE = (model: Model, g: Geometry): Shapes.Plane => {
-  const [c, s] = [Math.cos(model.body.spin), Math.sin(model.body.spin)]
+  const c = Math.cos(model.body.spin)
+  const s = Math.sin(model.body.spin)
   return { center: FRONT(g).center, u: { x: c, y: s, z: 0 }, v: { x: -s, y: c, z: 0 } }
 }
 

@@ -338,11 +338,14 @@ export const moved = (
   saved: Saved = NONE,
   exact: (key: string) => boolean = () => false
 ): Body.Numbers => {
-  const [at, was, now] = [flatten(numbers), flatten(numbersOf(from, saved)), flatten(numbersOf(to, saved))]
+  const at = flatten(numbers)
+  const was = flatten(numbersOf(from, saved))
+  const now = flatten(numbersOf(to, saved))
   return setting(
     numbers,
     Record.map(now, (n, key) => {
-      const [a, w] = [at[key] ?? n, was[key] ?? n]
+      const a = at[key] ?? n
+      const w = was[key] ?? n
       return n === w ? a : exact(key) || a === w ? n : a - w + n
     })
   )

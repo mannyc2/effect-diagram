@@ -402,7 +402,8 @@ const CORNERS: Readonly<Record<Box.Side, ReadonlyArray<string>>> = {
  */
 export const atCorner = (model: State, face: Box.Side, at: Scene.Point): boolean => {
   const points = Drawing.points(model.build, acted(model.numbers, model.act), model.place)
-  const [left, right] = [points["corners.top.frontLeft"], points["corners.top.frontRight"]]
+  const left = points["corners.top.frontLeft"]
+  const right = points["corners.top.frontRight"]
   const near = left === undefined || right === undefined ? 0 : CORNER * Math.hypot(right.x - left.x, right.y - left.y)
   return Array.some(CORNERS[face], (name) => {
     const p = points[`corners.${name}`]

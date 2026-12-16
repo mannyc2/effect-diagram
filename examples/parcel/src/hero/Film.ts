@@ -40,7 +40,8 @@ const filming = () =>
   Effect.gen(function*() {
     const { scroll, parcel, camera } = yield* lines
     // Parcel's accents, read off its line: those drawn under it, Parcel, then those over it.
-    const [under, over] = [yield* Accents.under(parcel), yield* Accents.over(parcel)]
+    const under = yield* Accents.under(parcel)
+    const over = yield* Accents.over(parcel)
     return Film.make({
       cast: [under, Film.cast(parcel, "parcel"), over],
       width: HeroV3.frame.width,

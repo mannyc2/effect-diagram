@@ -27,7 +27,8 @@ const past = (state: State, open: number): State => ({
 export const FLAPS: Move.Focus<State> = {
   name: "flaps",
   take: (from, into) => {
-    const [by, at] = [from.numbers.flaps, into.numbers.flaps]
+    const by = from.numbers.flaps
+    const at = into.numbers.flaps
     const flaps = { left: { open: at.left.open + by.left.open }, right: { open: at.right.open + by.right.open } }
     return { ...into, numbers: { ...into.numbers, flaps } }
   }
@@ -57,7 +58,9 @@ export const trailing = (
   return Option.flatMap(Option.all([takeoff, land]), ([up, down]) => {
     const last = body.length - 1
     const name = (i: number) => Option.getOrElse(Option.flatMap(Array.get(body, i), (k) => k.name), () => "")
-    const [lifted, landed, end] = [times[up] ?? 0, times[down] ?? 0, times[last] ?? 0]
+    const lifted = times[up] ?? 0
+    const landed = times[down] ?? 0
+    const end = times[last] ?? 0
     // Its top, if it comes after the takeoff: a jump whose top is where it leaves opens its flaps from there.
     const peak = highest !== undefined && highest > lifted && highest <= landed ? Option.some(highest) : Option.none()
     const widest = Math.min(landed + PARCEL.flaps.lag, (landed + end) / 2)

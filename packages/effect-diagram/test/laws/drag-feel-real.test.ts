@@ -366,7 +366,8 @@ describe("rateInvariance on stops nearer each other than a 60 Hz frame travels",
       const slow = yield* Drag.start(target, pressAt(100))
       const at60 = [(yield* slow.latest).matchId]
       for (let i = 1; i < path.length; i += 2) {
-        const [merged = 0, x = 0] = [path[i - 1], path[i]]
+        const merged = path[i - 1] ?? 0
+        const x = path[i] ?? 0
         const seq = i + 1
         yield* slow.move({
           ...Drag.sample({ x, y: 50 }, seq, 16 * seq),

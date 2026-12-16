@@ -301,7 +301,8 @@ export const dents = (model: Model, g: Geometry, all: ReadonlyArray<Face>): read
   const front = Shapes.onPlane(g.view, FRONT(g))
   const dent = (s: number, depth: number): Shown => {
     const c = Math.min(g.hw, g.hh) * (0.2 + 0.25 * depth)
-    const [x, y] = [s * g.hw, -g.hh]
+    const x = s * g.hw
+    const y = -g.hh
     const fold = { x: x - s * c * 0.45, y: y + c * 0.42 }
     const path: Segments = [["M", x - s * c, y], ["L", fold.x, fold.y], ["L", x, y + c], ["M", fold.x, fold.y], [
       "L",

@@ -47,7 +47,8 @@ const byName = new Map(Array.map(Types.all, (codec) => [codec.diagram.name, code
 
 /** Each Mermaid text of the corpus that reads, drawn, named by its file and index. */
 const corpus = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const dir = path.join(import.meta.dirname, "..", "corpus")
   const names = Array.filter(yield* fs.readDirectory(dir), (name) => /-(docs|real)\.json$/.test(name)).sort()
   const texts = yield* Effect.forEach(

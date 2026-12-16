@@ -82,7 +82,9 @@ export const timesOf = (from: State, keys: ReadonlyArray<Move.Key<State>>): Read
   const starts = Array.scan(keys, 0, (t, k) => t + Duration.toMillis(k.length.natural))
   const befores = [from, ...Array.map(keys, (k) => k.state)]
   return new Map(Array.flatMap(keys, (k, i) => {
-    const [start, natural, before] = [starts[i] ?? 0, Duration.toMillis(k.length.natural), befores[i] ?? from]
+    const start = starts[i] ?? 0
+    const natural = Duration.toMillis(k.length.natural)
+    const before = befores[i] ?? from
     const inner = Option.match(k.join, {
       onNone: () => [],
       onSome: (join) => join.moments?.(before, k.state, k.length.natural) ?? []

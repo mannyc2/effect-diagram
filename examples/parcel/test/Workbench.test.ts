@@ -86,7 +86,9 @@ describe("the box-native Parcel", () => {
             Option.map((m) => Duration.toMillis(m.time)),
             Option.getOrElse(() => 0)
           )
-        const [up, landed, settled] = [moment(4, "takeoff"), moment(4, "land"), moment(4, "settled")]
+        const up = moment(4, "takeoff")
+        const landed = moment(4, "land")
+        const settled = moment(4, "settled")
         const flapsAt = (t: number) => Effect.map(line.at(t), (s) => s.numbers.flaps.left.open)
         const [leaving, landing, after, done] = yield* Effect.all(
           [flapsAt(up), flapsAt(landed), flapsAt(landed + 70), flapsAt(settled + 1)],

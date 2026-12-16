@@ -216,7 +216,8 @@ const lands = ({ move }: Made) => {
   return Option.match(Array.last(landings), {
     onNone: () => Effect.succeed(true),
     onSome: (last) => {
-      const [from, to] = [times[last] ?? 0, times[move.keys.length - 1] ?? 0]
+      const from = times[last] ?? 0
+      const to = times[move.keys.length - 1] ?? 0
       const samples = Array.map(Array.range(1, 48), (i) => from + ((to - from) * i) / 48)
       return Effect.map(
         Effect.forEach(samples, (t) => trackAt(move.from, move.keys, t), { concurrency: 1 }),
@@ -343,7 +344,9 @@ const trails = ({ move, to }: Made) => {
     (most, k) => Math.max(most, landing - k.state.place.y)
   )
   if (Option.isNone(keys)) return Effect.succeed(fall < 1)
-  const [lifted, landed, end] = [times[up.value] ?? 0, times[down.value] ?? 0, times[move.keys.length - 1] ?? 0]
+  const lifted = times[up.value] ?? 0
+  const landed = times[down.value] ?? 0
+  const end = times[move.keys.length - 1] ?? 0
   const ends = Option.getOrElse(Array.last(timesOf(keys.value)), () => 0)
   return Effect.map(flapsThrough(keys.value, end, [lifted]), (opens) => {
     const widest = Array.reduce(opens, { t: 0, open: -Infinity }, (best, o) => (o.open > best.open ? o : best))

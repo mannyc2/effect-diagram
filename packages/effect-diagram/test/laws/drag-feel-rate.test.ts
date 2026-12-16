@@ -470,14 +470,16 @@ const onlyFace: Diagram.Override<State> = (generated, _model, part) =>
 
 /** Where `b` lies on an axis drawn so that its ends lie three times as far from `a`'s ends as they do. */
 const thrice = (a0: number, a1: number, b0: number, b1: number) => (v: number): number => {
-  const [lo, hi] = [3 * b0 - 2 * a0, 3 * b1 - 2 * a1]
+  const lo = 3 * b0 - 2 * a0
+  const hi = 3 * b1 - 2 * a1
   return lo + (v - b0) * (b1 > b0 ? (hi - lo) / (b1 - b0) : 1)
 }
 
 /** A path drawn so that each edge of its box lies three times as far from where `from`'s does: its points stretched. */
 const tripled = (from: Scene.Mark, m: Scene.Mark): Scene.Mark => {
   if (m._tag !== "Path") return m
-  const [a, b] = [Scene.bounds([from]), Scene.bounds([m])]
+  const a = Scene.bounds([from])
+  const b = Scene.bounds([m])
   const x = thrice(a.x, a.x + a.width, b.x, b.x + b.width)
   const y = thrice(a.y, a.y + a.height, b.y, b.y + b.height)
   const contours = Array.map(m.outline.contours, (c) => ({

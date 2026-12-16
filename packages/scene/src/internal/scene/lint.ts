@@ -350,6 +350,13 @@ const holds = (outer: Box, b: Box) =>
   b.y + b.height <= outer.y + outer.height + 0.5
 
 /**
+ * A palette's own swatch for a token, never what a plain object inherits: a colour a model names `toString` or
+ * `constructor` is no token, and is read as the CSS colour it fails to be.
+ */
+const own = (palette: Scene.Scene["palette"], token: string): Scene.Swatch | undefined =>
+  Record.has(palette, token) ? palette[token] : undefined
+
+/**
  * Checks any scene as drawn: duplicate ids, groups that loop or are missing, see-through groups drawn in pieces,
  * non-finite or outside marks, overlaps, small text and targets, text outside the safe area, and text contrast.
  */
@@ -358,7 +365,7 @@ export const lint = (authored: Scene.Scene, options: LintOptions = {}): Readonly
   const out: Array<Problem.Problem> = [...groupsLint(authored)]
   const [minText, safe] = [options.minText ?? 11, options.safeArea]
   const colour = (token: string, scheme: "light" | "dark") => {
-    const swatch = scene.palette[token]
+    const swatch = own(scene.palette, token)
     return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
   }
   const [schemes, ids] = [schemesOf(scene.palette), new Set<string>()]
@@ -457,7 +464,7 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
   if (Array.every(scene.marks, (m) => named(m.paint?.fill) && named(m.paint?.stroke))) return [scene, []]
   const [marks, palette, said] = [[...scene.marks], { ...scene.palette }, new Set<string>()]
   const problems: Array<Problem.Problem> = []
-  const swatch = (c: string) => palette[c] ?? Palettes.swatchOf(look, c)
+  const swatch = (c: string) => own(palette, c) ?? Palettes.swatchOf(look, c)
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
   const schemes = schemesOf(palette)
   const pictures = scene.defs?.fills !== undefined || Array.some(scene.marks, (m) => m._tag === "Image")
@@ -533,7 +540,9 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
       const [l, d] = [Array.headNonEmpty(picks), Array.lastNonEmpty(picks)]
       const [light, dark] = [colour(l, "light"), colour(d, "dark")]
       const token = l === d ? l : `ink-${String.replace(light + dark, /\W/g, "")}`
-      if (!String.startsWith(token, "#")) palette[token] ??= swatch(token) ?? { light, dark }
+      if (!String.startsWith(token, "#") && !Record.has(palette, token)) {
+        palette[token] = swatch(token) ?? { light, dark }
+      }
       const rep = (x?: string) => (x === c ? token : x)
       const part = text ? undefined : m.part
       for (let j = i; j === i || (part !== undefined && marks[j]?.part === part); j++) {

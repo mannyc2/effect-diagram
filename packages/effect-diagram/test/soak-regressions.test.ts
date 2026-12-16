@@ -20,6 +20,7 @@ import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
+import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import { BlockDiagram } from "effect-diagram/types/block"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Pie } from "effect-diagram/types/pie"
@@ -29,6 +30,7 @@ import { Swimlane } from "effect-diagram/types/swimlane"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { lawOptions } from "./law-options.ts"
 
@@ -210,6 +212,32 @@ describe("the soak's first failures, each at its cause", () => {
         expect(bx).toBeCloseTo(0, 6)
         expect(by).toBeCloseTo(31.305, 3)
         expect(yield* Testing.layoutHonest(Pie, { models: [model] })).toEqual({ law: "layoutHonest", ok: true })
+      }).pipe(Effect.provide(Testing.fixedText())))
+  })
+
+  describe("cameraText: a colour named as a plain object's method (seed 624935)", () => {
+    it.effect("architecture: `toString` is no palette token, so the lint reads it as a colour that does not read", () =>
+      Effect.gen(function*() {
+        // A look rule gives every text the colour "toString". The palette holds the four tokens the marks use and no
+        // "toString" of its own; what a plain object inherits by that name is a function, not a swatch.
+        const model = {
+          look: { rules: [{ when: {}, set: { color: "toString" } }] },
+          services: [{ id: "a", label: "A" }],
+          edges: []
+        }
+        const { scene } = yield* Diagram.drawTotal(ArchitectureDiagram, model)
+        expect(Array.map(scene.marks, (m) => [m.id, m.paint?.fill])).toEqual([
+          ["services/a", "surface"],
+          ["services/a#label", "toString"]
+        ])
+        expect(Record.keys(scene.palette)).toEqual(["canvas", "text", "surface", "border"])
+        // The lint threw here ("undefined is not an object (evaluating 'self.trim')"). A colour that does not read
+        // has no contrast to report, and the one 14 px label is over the 11 px floor: nothing is said.
+        expect(Scene.lint(scene)).toEqual([])
+        expect(yield* Testing.cameraText(ArchitectureDiagram, { models: [model] })).toEqual({
+          law: "cameraText",
+          ok: true
+        })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 })

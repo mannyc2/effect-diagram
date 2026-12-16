@@ -1111,7 +1111,8 @@ _Closed 2026-12-16, in five lanes merged into `v2/m6-lead`: m6-soak, m6-phase01,
 
 **The gate.** `READY_WORKERS=4 bun run ready` at ea3ea25a (m5-mutate was still running): every stage ok but two tests
 of `soak-regressions.test.ts`, which pinned the two-copy fade that m6-phase24's colour blend replaced. They now change
-an outline (04002024), and the file passes. M7's close gate is the next full run.
+an outline (04002024), and the file passes. The run after it, at 9289af73 with M5's close and m7-docs merged:
+`ready: ok in 262.2 s`.
 
 **Boxes left open, for the user:**
 

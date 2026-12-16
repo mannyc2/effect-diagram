@@ -29,13 +29,13 @@ import { drawnOf, preparedOf } from "./drawn.ts"
 import * as Solving from "./solving.ts"
 
 /**
- * The visual each attempt's scene was prepared from, by the scene's marks, which fitting keeps as drawn: what
- * `finish` prepares the drawing over, for a type whose drawing gives a visual.
+ * What an attempt's scene was drawn from, for a type whose drawing gives a visual: the visual and its preparation,
+ * which fitting carries beside the scene (`Fit.Shot`) for `finish` to prepare the drawing over.
  */
-type Visuals = WeakMap<
-  ReadonlyArray<Scene.Mark>,
-  { readonly visual: Visual.Visual<"sync">; readonly prepared: Visual.PreparedVisual }
->
+export type Drew = { readonly visual: Visual.Visual<"sync">; readonly prepared: Visual.PreparedVisual } | undefined
+
+/** A fitted scene and what it was drawn from. */
+export type Fitted = Fit.Shot<Drew>
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
 type Options = Diagram.DrawOptions & {
@@ -97,7 +97,6 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const context = (settings: Layout.Settings, width?: number, previous?: Visual.PreparedVisual): Diagram.DrawEnv => (
     { look, style, measure: options.measure, engines, settings, width, previous }
   )
-  const visuals: Visuals = new WeakMap()
   const last = options.previous
   return {
     look,
@@ -111,13 +110,11 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     measure: options.measure,
     previous: last === undefined || Visual.isPreparedVisual(last) ? last : preparedOf(last),
     context,
-    visuals,
     draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) =>
-      Kernel.map(self.drawing(m, context(settings, width, previous)), (out) => {
-        if (!Visual.isVisual(out)) return out
+      Kernel.map(self.drawing(m, context(settings, width, previous)), (out): Fitted => {
+        if (!Visual.isVisual(out)) return { scene: out, from: undefined }
         const prepared = Result.getOrThrow(Visual.prepareSync(out, { look, measure: options.measure, previous }))
-        visuals.set(prepared.scene.marks, { visual: out, prepared })
-        return prepared.scene
+        return { scene: prepared.scene, from: { visual: out, prepared } }
       })
   }
 }
@@ -167,9 +164,9 @@ export const waiting = (
   }
 }
 
-/** The fitting run of a prepared draw. */
-export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Kernel.Run<Scene.Scene> =>
-  Fit.run(p.draw, self.forms, model, p.authored, p)
+/** The fitting run of a prepared draw, at the draw's room or at `width`. */
+export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, width?: number): Kernel.Run<Fitted> =>
+  Fit.runWith(p.draw, self.forms, model, p.authored, width === undefined ? p : { width, context: p.context })
 
 /**
  * SVG promises single precision only (SVG 1.1, basic data types): a number past ±3.4028235e38 draws in no viewer one
@@ -232,16 +229,17 @@ const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
 
 /**
  * The fitted scene painted in the look, its text made to read on authors' colours (`legible`), with every problem
- * found on the way. A number past SVG's range (a stroke too wide to hold, or any other) draws nowhere: a mark holding
- * one is left out, and said `omitted` at each part it drew or showed; a named point holding one is dropped; a size past
- * the range is the size of the marks kept.
+ * found on the way, and for a type whose drawing gave a visual, the visual the drawing is prepared from (what
+ * `Diagram.toVisual` gives). A number past SVG's range (a stroke too wide to hold, or any other) draws nowhere: a mark
+ * holding one is left out, and said `omitted` at each part it drew or showed; a named point holding one is dropped; a
+ * size past the range is the size of the marks kept.
  */
-export const finish = <M>(
+export const finishWith = <M>(
   self: Diagram.Drawable<M>,
   model: M,
   p: Prepared<M>,
-  fitted: Scene.Scene
-): Diagram.Drawn<M> => {
+  { from, scene: fitted }: Fitted
+): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> | undefined } => {
   const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
   // The look's rules first: a width or dash they set can be past SVG's range too.
   const styled = Look.paint(fitted, p.style, p.look, draws)
@@ -266,15 +264,14 @@ export const finish = <M>(
   // A visual whose marks the painting changed (one left out, or not painted as the draw paints) is not the drawing:
   // the scene stands as it.
   const kept = Array.every(scene.marks, (m, i) => m === fitted.marks[i]) && scene.marks.length === fitted.marks.length
-  const drew = kept ? p.visuals.get(fitted.marks) : undefined
-  return drew === undefined ? drawnOf(model, scene, all) : pictured(model, p, scene, drew, all)
+  return kept && from !== undefined
+    ? pictured(model, p, scene, from, all)
+    : { drawn: drawnOf(model, scene, all), visual: undefined }
 }
 
-/** The visual each drawing given by a visual was prepared from, by its preparation: what `Diagram.toVisual` gives. */
-const made = /*#__PURE__*/ new WeakMap<Visual.PreparedVisual, Visual.Visual<"sync">>()
-
-/** The visual a drawing given by a visual was prepared from (`Drawn.prepared`), if it was. */
-export const visualOf = (prepared: Visual.PreparedVisual): Visual.Visual<"sync"> | undefined => made.get(prepared)
+/** `finishWith`'s drawing. */
+export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Fitted): Diagram.Drawn<M> =>
+  finishWith(self, model, p, fitted).drawn
 
 /**
  * A drawing whose type drew a visual: that visual under the painted scene emptied of marks, prepared over the
@@ -285,14 +282,13 @@ const pictured = <M>(
   model: M,
   p: Prepared<M>,
   painted: Scene.Scene,
-  drew: { readonly visual: Visual.Visual<"sync">; readonly prepared: Visual.PreparedVisual },
+  drew: NonNullable<Drew>,
   problems: ReadonlyArray<Problem.Problem>
-): Diagram.Drawn<M> => {
+): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> } => {
   const visual = Visual.withBackdrop(Visual.fromScene({ ...painted, marks: [] }), drew.visual)
   const options = { look: p.look, measure: p.measure, previous: drew.prepared }
   const prepared = Result.getOrThrow(Visual.prepareSync(visual, options))
-  made.set(prepared, visual)
-  return { model, prepared, scene: prepared.scene, problems, form: prepared.scene.fit.form }
+  return { drawn: { model, prepared, scene: prepared.scene, problems, form: prepared.scene.fit.form }, visual }
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */

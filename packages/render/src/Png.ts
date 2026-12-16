@@ -60,7 +60,7 @@ import type { Thread as PoolThread } from "./internal/render/pool.ts"
 import { drawFrame, FACE, pictureAt } from "./internal/render/resvg.ts"
 import type { Tree } from "./internal/render/resvg.ts"
 import { dropUnseen } from "./internal/render/unseen.ts"
-import { safeCssValue } from "./internal/scene/svg.ts"
+import { safeCssValue } from "./internal/svg/escape.ts"
 import * as Svg from "./Svg.ts"
 
 /**

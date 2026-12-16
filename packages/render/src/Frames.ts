@@ -64,7 +64,7 @@ import * as Layers from "./internal/render/layers.ts"
 import { stored } from "./internal/render/png.ts"
 import { pictureAt } from "./internal/render/resvg.ts"
 import { dropUnseen } from "./internal/render/unseen.ts"
-import { noiseTile } from "./internal/scene/svgDefs.ts"
+import { noiseTile } from "./internal/svg/defs.ts"
 import * as Png from "./Png.ts"
 import * as Svg from "./Svg.ts"
 

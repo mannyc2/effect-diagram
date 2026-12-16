@@ -15,7 +15,8 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { fixed, num, pathData, xmlAttr } from "./svg.ts"
+import { pathData } from "./describe.ts"
+import { fixed, num, xmlAttr } from "./escape.ts"
 
 /**
  * A colour a definition paints: the property it sets, and a token or a CSS colour.

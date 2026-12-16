@@ -18,7 +18,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { drawnBy, effectsOf, reach, strokeOf } from "../scene/svgDefs.ts"
+import { drawnBy, effectsOf, reach, strokeOf } from "../svg/defs.ts"
 import { layerAt } from "./resvg.ts"
 
 type Matrix = Scene.Matrix

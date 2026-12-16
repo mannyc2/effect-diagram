@@ -20,7 +20,10 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { Cast as CastSchema } from "../src/character/Cast.ts"
 import { castKey } from "../src/character/castKey.ts"
 import { align } from "../src/character/Character.ts"
 import * as Geo from "../src/character/Geometry.ts"
@@ -188,6 +191,19 @@ it.effect("a tour file the build cannot cast fails as CastFailed, naming the fil
       /^tours\/play\.json \/tours\/0/
     )
   }))
+
+const decode = /*#__PURE__*/ Schema.decodeUnknownResult(CastSchema)
+
+it("every cast decodes as the chunk decodes it from its JSON; a payload of another shape does not", () => {
+  for (const c of Array.getSomes(found)) {
+    const json: unknown = JSON.parse(JSON.stringify(c))
+    expect(decode(json), c.path).toEqual(Result.succeed(json))
+  }
+  const [first] = Array.getSomes(found)
+  expect(Result.isFailure(decode({ ...first, tours: "none" }))).toBe(true)
+  expect(Result.isFailure(decode({ ...first, edits: { e: { words: "x", ops: [], html: { b: 1 } } } }))).toBe(true)
+  expect(Result.isFailure(decode(null))).toBe(true)
+})
 
 describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of %s", (_, p) => {
   it("decode, and name only anchors its markup has", () => {

@@ -24,6 +24,7 @@ import { tourFile, tourKeys } from "../files.ts"
 import { guidePath } from "../guidesPage.ts"
 import * as Page from "../Page.ts"
 import { BlockView } from "../views.ts"
+import type { Cast, CastEdit } from "./Cast.ts"
 import { castKey } from "./castKey.ts"
 import * as Doc from "./Document.ts"
 import * as Script from "./Script.ts"
@@ -62,27 +63,8 @@ export const TourFile = Schema.Struct({
 })
 export type TourFile = typeof TourFile.Type
 
-export interface CastEdit extends Doc.Edit {
-  /** The markup of each block the edit adds or changes, rendered by the build as the page renders it. */
-  readonly html: Readonly<Record<string, string>>
-  readonly added: ReadonlyArray<string>
-  readonly marks: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly order: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly anchors: ReadonlyArray<string>
-}
-
-/** The file the browser fetches for a page after idle. */
-export interface Cast {
-  readonly path: string
-  readonly tours: ReadonlyArray<Script.Tour>
-  readonly anchors: ReadonlyArray<string>
-  readonly marks: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly order: Readonly<Record<string, ReadonlyArray<string>>>
-  readonly offers: { readonly diagrams: ReadonlyArray<string>; readonly codes: Readonly<Record<string, string>> }
-  readonly edits: Readonly<Record<string, CastEdit>>
-  readonly doc?: Page.Page | undefined
-  readonly checked: ReadonlyArray<string>
-}
+/** The file the browser fetches for a page after idle, and each edit in it (Cast.ts). */
+export type { Cast, CastEdit } from "./Cast.ts"
 
 const drawn = (b: Block): b is Block & { readonly drawing: Drawing } => b.drawing !== undefined
 

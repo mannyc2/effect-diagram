@@ -211,10 +211,8 @@ describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of 
     it.effect("end each move in the same place, and the tour in the same page state, in full and reduced motion", () =>
       Effect.gen(function*() {
         for (const tour of castFor(p).tours) {
-          const [full, reduced] = [
-            yield* perform(p, castFor(p), tour),
-            yield* perform(p, castFor(p), tour, true)
-          ]
+          const full = yield* perform(p, castFor(p), tour)
+          const reduced = yield* perform(p, castFor(p), tour, true)
           expect(reduced.chapters.length, tour.id).toBe(full.chapters.length)
           // Each move leaves the character where its state says, the state the next move starts from in either
           // form: the reduced form's marks just before the move's end within 2 px of the full form's (the full form's
@@ -233,7 +231,8 @@ describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of 
                 .toBeLessThanOrEqual(2)
             }
           }
-          const [a, b] = [touched(full.chapters, false), touched(reduced.chapters, true)]
+          const a = touched(full.chapters, false)
+          const b = touched(reduced.chapters, true)
           expect(hidden(a), tour.id).toEqual([])
           expect(hidden(b), tour.id).toEqual([])
           expect(pressed(b), tour.id).toEqual(pressed(a))

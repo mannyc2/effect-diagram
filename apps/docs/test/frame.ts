@@ -50,7 +50,8 @@ export const performances: Effect.Effect<
 
 /** The time of each frame of a chapter, in ms: one every 1/60 s from 0 to its line's duration. */
 export const frameTimes = (played: Played): ReadonlyArray<number> => {
-  const [times, end] = [new globalThis.Array<number>(), Duration.toMillis(played.line.duration)]
+  const times = new globalThis.Array<number>()
+  const end = Duration.toMillis(played.line.duration)
   for (let t = 0; t <= end; t += 1000 / 60) times.push(t)
   return times
 }

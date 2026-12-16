@@ -66,7 +66,9 @@ export const pointer = (win: Window, island: Element, type: "pointerdown" | "poi
   Option.map(
     Array.findFirst(island.querySelectorAll("svg.ed-root"), (s) => s.clientWidth > 0),
     (svg) => {
-      const [clientX, clientY, buttons] = [at.x - win.scrollX, at.y - win.scrollY, type === "pointerup" ? 0 : 1]
+      const clientX = at.x - win.scrollX
+      const clientY = at.y - win.scrollY
+      const buttons = type === "pointerup" ? 0 : 1
       return svg.dispatchEvent(new PointerEvent(type, { ...POINTER, clientX, clientY, buttons }))
     }
   )
@@ -113,20 +115,22 @@ const outlineOf = (
 
 /** Reads every anchor at once, in document px: a layout read, so it runs on load, resize, scroll end and change. */
 export const read = (doc: Document, win: Window, anchors: ReadonlyArray<string>, marks: Marks): Reading => {
-  const [sx, sy] = [win.scrollX, win.scrollY]
+  const sx = win.scrollX
+  const sy = win.scrollY
   const parts: Record<string, Page.Shape> = {}
   for (const anchor of anchors) {
     const els = Array.filter(elementsOf(doc, anchor, marks), shown)
     if (els.length === 0) continue
-    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
     for (const el of els) {
       const r = el.getBoundingClientRect()
-      ;[x0, y0, x1, y1] = [
-        Math.min(x0, r.left + sx),
-        Math.min(y0, r.top + sy),
-        Math.max(x1, r.right + sx),
-        Math.max(y1, r.bottom + sy)
-      ]
+      x0 = Math.min(x0, r.left + sx)
+      y0 = Math.min(y0, r.top + sy)
+      x1 = Math.max(x1, r.right + sx)
+      y1 = Math.max(y1, r.bottom + sy)
     }
     const box = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
     const part = String.includes(anchor, "#") ? shapeOf(els) : undefined

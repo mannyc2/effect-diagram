@@ -94,7 +94,8 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
       : Option.match(Array.findFirst(rt.cast.tours, (t) => t.id === s), { onNone: () => [], onSome: (t) => t.steps })
   /** A step starting off screen scrolls the page to show it, from the page as read at scroll end. */
   const follow = (fact: Fact, page: Reading, reduced: boolean): void => {
-    const [view, focus] = [page.snapshot.view, Tour.focusOf(fact, page.snapshot)]
+    const view = page.snapshot.view
+    const focus = Tour.focusOf(fact, page.snapshot)
     if (focus === undefined) return
     const above = focus.y < view.y + 40
     const below = focus.y + Math.min(focus.height, view.height * 0.6) > view.y + view.height - 40
@@ -106,10 +107,13 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
   const home = (page: Reading): State => homeOf(page.snapshot.view, rt.doc)
 
   const player = Effect.fnUntraced(function*(send: Send) {
-    const [screen, scope] = [yield* Host.Screen, yield* Scope.Scope]
+    const screen = yield* Host.Screen
+    const scope = yield* Scope.Scope
     const runner = yield* FiberHandle.make<void, never>()
     const current = yield* Ref.make(Option.none<Playing>())
-    let [frame, words, step] = [0, "", -1]
+    let frame = 0
+    let words = ""
+    let step = -1
 
     /** A state drawn: on the screen, and its words, when they change, in the bubble. */
     const show = (s: State) =>
@@ -154,7 +158,8 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
           if (f !== REST && !p.facts.has(id)) p.facts.set(id, f)
           return Effect.forkChild(p.live.tell({ ...f, id }))
         }
-        let [told, i] = [chapters[0]?.facts ?? [], 0]
+        let told = chapters[0]?.facts ?? []
+        let i = 0
         for (;;) {
           const edit = chapters[i]?.edit
           yield* Site.placeDrops(rt, told)
@@ -181,10 +186,8 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     const progress = (p: Scrolled, top: number, page: Reading): number => {
       const ys = Array.map(p.line.states, (s) => s.at.y)
       const view = page.snapshot.view
-      const [lo, hi] = [
-        Number.ReducerMin.combineAll(ys) - view.height * 0.6,
-        Number.ReducerMax.combineAll(ys) - view.height * 0.4
-      ]
+      const lo = Number.ReducerMin.combineAll(ys) - view.height * 0.6
+      const hi = Number.ReducerMax.combineAll(ys) - view.height * 0.4
       const share = Number.clamp((top - lo) / Math.max(1, hi - lo), { minimum: 0, maximum: 1 })
       return share * Duration.toMillis(p.line.duration)
     }
@@ -223,7 +226,11 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
         const same = Option.filter(live, () => Option.exists(now, (c) => samePoses(c.poses, first.poses)))
         if (Option.isNone(same)) {
           yield* stop
-          ;[rt.touched, rt.applied, rt.fired, words, step] = [[], new Map(), new Set(), "", -1]
+          rt.touched = []
+          rt.applied = new Map()
+          rt.fired = new Set()
+          words = ""
+          step = -1
         }
         rt.reduced = a.reduced
         yield* SubscriptionRef.set(rt.page, page.snapshot)

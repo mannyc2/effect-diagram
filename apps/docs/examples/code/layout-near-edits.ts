@@ -38,7 +38,8 @@ export const untouched = (k: number): ReadonlyArray<string> => {
 
 /** How far a node moved on screen from one scene to the next. */
 const moved = (a: Scene.Scene | undefined, b: Scene.Scene | undefined, part: string): number => {
-  const [p, q] = [a?.points[part], b?.points[part]]
+  const p = a?.points[part]
+  const q = b?.points[part]
   if (a === undefined || b === undefined || p === undefined || q === undefined) return NaN
   return Math.hypot(q.x * b.fit.scale - p.x * a.fit.scale, q.y * b.fit.scale - p.y * a.fit.scale)
 }

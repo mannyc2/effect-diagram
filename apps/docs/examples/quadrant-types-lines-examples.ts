@@ -28,10 +28,8 @@ const rows = Array.map(lines.value.types, (t) => ({
     onSome: (c) => c.examples
   })
 }))
-const [maxLines, maxExamples] = [
-  Number.ReducerMax.combineAll(Array.map(rows, (r) => r.lines)),
-  Number.ReducerMax.combineAll(Array.map(rows, (r) => r.examples))
-]
+const maxLines = Number.ReducerMax.combineAll(Array.map(rows, (r) => r.lines))
+const maxExamples = Number.ReducerMax.combineAll(Array.map(rows, (r) => r.examples))
 const byLines = [...rows].sort((a, b) => b.lines - a.lines).slice(0, 3)
 const byExamples = Array.filter([...rows].sort((a, b) => b.examples - a.examples), (r) => !byLines.includes(r))
   .slice(0, 3)

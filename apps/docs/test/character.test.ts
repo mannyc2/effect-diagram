@@ -65,7 +65,9 @@ describe("the rig", () => {
       expect(isFace(faceOf(a))).toBe(true)
       for (const b of moods) {
         for (const w of [0, 0.3, 1]) {
-          const [x, y, mixed] = [numbers(faceOf(a)), numbers(faceOf(b)), numbers(mixer.mix(faceOf(a), faceOf(b), w))]
+          const x = numbers(faceOf(a))
+          const y = numbers(faceOf(b))
+          const mixed = numbers(mixer.mix(faceOf(a), faceOf(b), w))
           const within = (v: number, i: number) =>
             Number.between(v, { minimum: Math.min(x[i]!, y[i]!) - 1e-9, maximum: Math.max(x[i]!, y[i]!) + 1e-9 })
           expect(Array.every(mixed, within)).toBe(true)
@@ -119,7 +121,8 @@ describe("the shapes", () => {
 
   it("paints one geometry in two looks", () => {
     const ms = Shapes.marks({ x: 60, y: 60, rig: REST })
-    const [ink, pencil] = [Shapes.stillSvg(ms, "ink", 120, 120), Shapes.stillSvg(ms, "pencil", 120, 120)]
+    const ink = Shapes.stillSvg(ms, "ink", 120, 120)
+    const pencil = Shapes.stillSvg(ms, "pencil", 120, 120)
     expect(ink).not.toBe(pencil)
     const d = (svg: string) => Array.map([...String.matchAll(svg, / d="([^"]+)"/g)], (m) => m[1]).length
     expect(d(ink)).toBe(d(pencil))
@@ -324,42 +327,44 @@ describe("the line", () => {
 
     it.effect("cuts into a moving fact from the state drawn, keeping its velocity: no jump, the fact taken back never lands", () =>
       Effect.scoped(Effect.gen(function*() {
-        const [there, elsewhere]: ReadonlyArray<Fact> = [
-          { _tag: "Arrived", on: "chart#nodes/b", id: "there" },
-          { _tag: "Arrived", on: "intro", id: "elsewhere" }
-        ]
-        const film = yield* planned([there!])
+        const there: Fact = { _tag: "Arrived", on: "chart#nodes/b", id: "there" }
+        const elsewhere: Fact = { _tag: "Arrived", on: "intro", id: "elsewhere" }
+        const film = yield* planned([there])
         const live = yield* Script.live(actors.full, start(view))
-        const [drawn, seen] = [
-          yield* Ref.make<ReadonlyArray<State>>([]),
-          yield* Ref.make<ReadonlyArray<Script.Moment>>([])
-        ]
+        const drawn = yield* Ref.make<ReadonlyArray<State>>([])
+        const seen = yield* Ref.make<ReadonlyArray<Script.Moment>>([])
         yield* Effect.forkChild(Stream.runForEach(live.frames, (s) => Ref.update(drawn, Array.append(s))))
         yield* Effect.forkChild(Stream.runForEach(live.moments, (m) => Ref.update(seen, Array.append(m))))
         yield* Effect.yieldNow
-        const going = yield* Effect.forkChild(live.tell(there!))
+        const going = yield* Effect.forkChild(live.tell(there))
         const arrive = Option.getOrThrow(Array.findFirst(film.moments, (m) => m.name === "arrive"))
         const mid = 0.4 * ms(arrive.time)
         yield* TestClock.adjust(mid)
         const before = yield* Ref.get(drawn)
-        const [a, b] = [centre(before.at(-2)!), centre(before.at(-1)!)]
+        const a = centre(before.at(-2)!)
+        const b = centre(before.at(-1)!)
         expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeGreaterThan(0)
         yield* Fiber.interrupt(going)
-        const landed = yield* Effect.forkChild(live.tell(elsewhere!))
+        const landed = yield* Effect.forkChild(live.tell(elsewhere))
         yield* TestClock.adjust(4000)
         expect((yield* Fiber.join(landed)).id).toBe("elsewhere")
         // The cut is planned from the next frame: up to it, every mark is drawn within 4 px of where the line it cut
         // would draw it (no jump), and from it the body keeps the speed it had (its step changes by under 4 px).
-        const [k, all] = [before.length, yield* Ref.get(drawn)]
+        const k = before.length
+        const all = yield* Ref.get(drawn)
         for (const i of [k, k + 1]) {
-          const [cut, kept] = [Shapes.marksOf(all[i]!), Shapes.marksOf(yield* film.at((i * 1000) / 60))]
+          const cut = Shapes.marksOf(all[i]!)
+          const kept = Shapes.marksOf(yield* film.at((i * 1000) / 60))
           expect(Array.map(cut, (m) => m.id)).toEqual(Array.map(kept, (m) => m.id))
           for (const [j, m] of cut.entries()) {
-            const [p, q] = [Shapes.centreOf(m), Shapes.centreOf(kept[j]!)]
+            const p = Shapes.centreOf(m)
+            const q = Shapes.centreOf(kept[j]!)
             expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeLessThan(4)
           }
         }
-        const [p, q, r] = [centre(all[k]!), centre(all[k + 1]!), centre(all[k + 2]!)]
+        const p = centre(all[k]!)
+        const q = centre(all[k + 1]!)
+        const r = centre(all[k + 2]!)
         expect(Math.hypot(r.x - q.x - (q.x - p.x), r.y - q.y - (q.y - p.y))).toBeLessThan(4)
         const moments = yield* Ref.get(seen)
         expect(leaveOf(moments, "elsewhere").frame).toBeLessThanOrEqual(k + 1)

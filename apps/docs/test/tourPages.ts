@@ -196,10 +196,13 @@ const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
     let parts = page.snapshot.parts
     const box = (key: string) => Option.getOrThrow(HashMap.get(page.snapshot.parts, key)).box
     for (const f of Array.filter(told, (f) => f._tag === "Dropped")) {
-      const [[block, part], [, into], board] = [split(f.part), split(f.into ?? ""), p.board]
+      const [block, part] = split(f.part)
+      const [, into] = split(f.into ?? "")
+      const board = p.board
       const drawing = Array.findFirst(p.facts.blocks, (b) => b.id === block).pipe(Option.getOrThrow).drawing
       if (board === undefined || drawing === undefined) return yield* Effect.die(`${f.part}: no live board`)
-      const [origin, held] = [box(block), box(f.part)]
+      const origin = box(block)
+      const held = box(f.part)
       const at = { x: Geo.grip(held).x - origin.x, y: Geo.grip(held).y - origin.y }
       const place = yield* Carry.dropPlace(board.target, board.model, sceneIn(drawing), { part, into, at })
       const lands = { ...held, x: held.x + place.x - at.x, y: held.y + place.y - at.y }
@@ -225,7 +228,9 @@ export const perform = Effect.fnUntraced(function*(
   const chapters = Tours.chaptersOf(tour.steps, order)
   const actor = reduced ? actors.reduced : actors.full
   const out: Array<Chapter> = []
-  let [page, doc, told] = [layout(facts), facts.doc, chapters[0]?.facts ?? []]
+  let page = layout(facts)
+  let doc = facts.doc
+  let told = chapters[0]?.facts ?? []
   let first = start(page.snapshot.view)
   for (const [i, chapter] of chapters.entries()) {
     page = yield* placed(p, page, told)

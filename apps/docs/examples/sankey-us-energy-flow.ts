@@ -33,7 +33,8 @@ const colours: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
 const coloured = new Set(Array.flatMap(colours, ([, ids]) => ids))
 const missing = Array.filter(names, (n) => !coloured.has(n))
 if (missing.length > 0) throw new Error(`no colour for ${Array.join(missing, ", ")}`)
-const [rejected, services] = [value.boxes["Rejected Energy"] ?? 0, value.boxes["Energy Services"] ?? 0]
+const rejected = value.boxes["Rejected Energy"] ?? 0
+const services = value.boxes["Energy Services"] ?? 0
 
 export default Example.make({
   id: "sankey-us-energy-flow",

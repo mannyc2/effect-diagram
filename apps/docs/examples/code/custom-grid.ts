@@ -106,12 +106,15 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   const max = Math.max(0, ...Array.map(model.cells, (c) => c.value))
   const seen = new Map<number, { min: number; max: number }>()
   for (const c of model.cells) {
-    const [ri, ci] = [rowAt.get(c.row), colAt.get(c.column)]
+    const ri = rowAt.get(c.row)
+    const ci = colAt.get(c.column)
     if (ri === undefined || ci === undefined) continue
     const s = stepOf(c.value, max)
     const band = seen.get(s)
     seen.set(s, { min: Math.min(band?.min ?? c.value, c.value), max: Math.max(band?.max ?? c.value, c.value) })
-    const [x, y, part] = [left + ci * col, top + ri * row, `cells/${c.id}`]
+    const x = left + ci * col
+    const y = top + ri * row
+    const part = `cells/${c.id}`
     marks.push({
       _tag: "Rect",
       id: part,
@@ -135,9 +138,14 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
   }
 
   // Below: the legend, one swatch per step drawn, then the key when the columns are numbered. Entries flow in lines.
-  let [x, y, extent] = [margin, top + model.rows.length * row + 16, left + model.columns.length * col]
+  let x = margin
+  let y = top + model.rows.length * row + 16
+  let extent = left + model.columns.length * col
   const flow = (w: number) => {
-    if (x > margin && x + w > margin + room) [x, y] = [margin, y + type.caption.line + 6]
+    if (x > margin && x + w > margin + room) {
+      x = margin
+      y = y + type.caption.line + 6
+    }
     const at = { x, y }
     x += w + 16
     extent = Math.max(extent, x - 16)
@@ -163,7 +171,8 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     text("legend", `legend:${s}:label`, at.x + 16, at.y, m, small)
   }
   if (keyed) {
-    ;[x, y] = [margin, y + type.caption.line + 10]
+    x = margin
+    y = y + type.caption.line + 10
     for (const h of heads) {
       const m = cx.measure({ text: `${h.k + 1} ${h.label}`, font: small, maxWidth: room })
       const at = flow(m.width)

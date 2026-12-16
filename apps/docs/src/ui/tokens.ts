@@ -210,7 +210,8 @@ const luminance = (hex: string): number =>
 
 /** WCAG 2's contrast ratio of two `#rrggbb` colours, from 1 to 21. */
 export const contrast = (a: string, b: string): number => {
-  const [x, y] = [luminance(a), luminance(b)]
+  const x = luminance(a)
+  const y = luminance(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 

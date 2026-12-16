@@ -48,7 +48,9 @@ register("motion", {
     expect([kept.length, came, went]).toEqual([11, ["groups/maintainer", "groups/workflow"], []])
     const mid = toLanes.transition.at(toLanes.transition.durationMs / 2)
     for (const id of Array.filter(kept, (p) => String.startsWith(p, "nodes/"))) {
-      const [a, m, b] = [markBox(toLanes.from, id), markBox(mid, id), markBox(toLanes.to, id)]
+      const a = markBox(toLanes.from, id)
+      const m = markBox(mid, id)
+      const b = markBox(toLanes.to, id)
       if (a === undefined || m === undefined || b === undefined) throw new Error(`${id} is not drawn`)
       expectBetween(m, a, b, id)
     }
@@ -80,7 +82,8 @@ register("motion", {
     for (const size of video.sizes) {
       const frames = yield* video.frames(size)
       expect(frames.length).toBe(Math.ceil((video.score(size).durationMs * 30) / 1000) + 1)
-      const [first, last] = [frames[0], frames[frames.length - 1]]
+      const first = frames[0]
+      const last = frames[frames.length - 1]
       if (first === undefined || last === undefined) throw new Error("no frames")
       expect([first.marks.length, last.marks.length > 0]).toEqual([0, true])
       expect(video.sizeOf(yield* video.png(last))).toEqual([size.width, size.height])
@@ -100,7 +103,9 @@ register("motion", {
       if (a === undefined) continue
       const mid = timeline.at(400 * i - 200)
       for (const { part } of Scene.parts(b)) {
-        const [from, to, now] = [partBox(a, part), partBox(b, part), partBox(mid, part)]
+        const from = partBox(a, part)
+        const to = partBox(b, part)
+        const now = partBox(mid, part)
         if (from === undefined || to === undefined) continue
         if (Math.abs(from.x - to.x) <= 1 && Math.abs(from.y - to.y) <= 1) continue
         moved++
@@ -129,7 +134,8 @@ register("motion", {
     const { reduced: less, staged } = reduced
     expect(less.durationMs).toBe(staged.durationMs)
     expect(less.at(less.durationMs)).toEqual(staged.at(staged.durationMs))
-    const [from, to] = [reduced.placed(staged.from), reduced.placed(staged.to)]
+    const from = reduced.placed(staged.from)
+    const to = reduced.placed(staged.to)
     const between = (t: typeof staged) =>
       Array.filter([...reduced.placed(t.at(t.durationMs / 2))], ([id, at]) => at !== from.get(id) && at !== to.get(id))
     expect(between(staged).length).toBeGreaterThan(0)

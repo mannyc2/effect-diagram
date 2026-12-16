@@ -79,9 +79,11 @@ const shownIn = (container: Element) =>
   Option.map(
     Array.findFirst(container.querySelectorAll<SVGSVGElement>("svg.ed-root"), (s) => s.clientWidth > 0),
     (svg) => {
-      const [r, v] = [svg.getBoundingClientRect(), svg.viewBox.baseVal]
+      const r = svg.getBoundingClientRect()
+      const v = svg.viewBox.baseVal
       const k = Math.max(v.width / r.width, v.height / r.height)
-      const [dx, dy] = [r.left + (r.width - v.width / k) / 2, r.top + (r.height - v.height / k) / 2]
+      const dx = r.left + (r.width - v.width / k) / 2
+      const dy = r.top + (r.height - v.height / k) / 2
       return {
         toScene: (p: Scene.Point) => ({ x: (p.x - dx) * k, y: (p.y - dy) * k }),
         toClient: (p: Scene.Point) => ({ x: p.x / k + dx, y: p.y / k + dy })

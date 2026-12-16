@@ -118,7 +118,9 @@ layer(Text.layerBuiltin)((it) => {
       // between the faces, so each face puts the grip on one line straight down through it, and pulled down that line
       // the pointer sits between the face it had and the smile: a blend along a line weighs the two states either side
       // of the pointer (C2's `between`), so the frown weighs nothing, and the smile some but not all.
-      const [had, frown, smile] = [model.face, faceOf("unsure"), faceOf("happy")]
+      const had = model.face
+      const frown = faceOf("unsure")
+      const smile = faceOf("happy")
       const toSmile = m.face.mouth.open / smile.mouth.open
       const toFrown = m.face.brows.tilt / frown.brows.tilt
       const weights = [1 - toSmile - toFrown, toFrown, toSmile]
@@ -211,7 +213,8 @@ describe("the face's mouth, as the board draws it", () => {
    * (the line it was shut, filled `none`, turned whole at 0.4 px: MOUTH_FILLS), and its fill grows with its area.
    */
   it("is one closed shape at every openness, its fill one paint and its area all that grows (MOUTH_FILLS)", () => {
-    const [nearly, open] = [mouthAt(0.3), mouthAt(0.5)]
+    const nearly = mouthAt(0.3)
+    const open = mouthAt(0.5)
     expect([nearly.closed, nearly.fill, nearly.area]).toEqual([[true], "textOnAccent", 6.61])
     expect([open.closed, open.fill, open.area]).toEqual([[true], "textOnAccent", 10.37])
     expect(nearly.upper).toEqual(open.upper)

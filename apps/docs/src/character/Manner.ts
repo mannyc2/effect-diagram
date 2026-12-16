@@ -322,7 +322,8 @@ const build = (u: State, to: State, f: Extract<Fact, { readonly _tag: "Drew" }>)
     const first = shapes[0]
     const begin = first === undefined ? u.at : Geo.seat(first.box)
     const parts = Array.flatMap(shapes, (s, i): Keys => {
-      const [name, length] = [`shown ${f.parts[i] ?? ""}`, lengths[i] ?? 0]
+      const name = `shown ${f.parts[i] ?? ""}`
+      const length = lengths[i] ?? 0
       if (!Geo.isLine(s)) {
         const at = placed(u, Geo.seat(s.box))
         return [
@@ -332,7 +333,8 @@ const build = (u: State, to: State, f: Extract<Fact, { readonly _tag: "Drew" }>)
         ]
       }
       const o = Geo.outlineOf(s)
-      const [p0, p1] = [Scene.pointAt(o, { share: 0 }).point, Scene.pointAt(o, { share: 1 }).point]
+      const p0 = Scene.pointAt(o, { share: 0 }).point
+      const p1 = Scene.pointAt(o, { share: 1 }).point
       const on = { ...placed(u, p0), path: o.contours[0]?.points ?? [], trail: 1 }
       return [
         key(placed(u, p0), 120 * k, ease),

@@ -25,7 +25,8 @@ const column = (name: string) => {
   if (i < 0) throw new Error(`the electricity file has no column ${name}`)
   return i
 }
-const [country, generation] = [column("country"), column("electricity_generation")]
+const country = column("country")
+const generation = column("electricity_generation")
 const rows = Array.map(lines, (l) => String.split(l, ","))
   .sort((a, b) => Number(b[generation]) - Number(a[generation]))
   .slice(0, 5)

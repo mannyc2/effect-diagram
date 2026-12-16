@@ -18,7 +18,8 @@ export const drift = (was: unknown, now: unknown, at = ""): ReadonlyArray<string
   if (typeof was !== "object" || typeof now !== "object" || was === null || now === null) {
     return Object.is(was, now) ? [] : [at]
   }
-  const [before, after] = [was as Record.ReadonlyRecord<string, unknown>, now as Record.ReadonlyRecord<string, unknown>]
+  const before = was as Record.ReadonlyRecord<string, unknown>
+  const after = now as Record.ReadonlyRecord<string, unknown>
   const keys = new Set([...Record.keys(before), ...Record.keys(after)])
   return Array.flatMap([...keys], (k) => drift(before[k], after[k], `${at}/${k}`))
 }

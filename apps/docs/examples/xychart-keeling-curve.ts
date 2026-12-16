@@ -22,7 +22,9 @@ const col = (name: string) => {
   if (i < 0) throw new Error(`NOAA's file has no column ${name}`)
   return i
 }
-const [date, average, trend] = [col("decimal date"), col("average"), col("deseasonalized")]
+const date = col("decimal date")
+const average = col("average")
+const trend = col("deseasonalized")
 const read = Data.csv(XyChart, { columns: { average: "Monthly mean", deseasonalized: "Without the seasons" } })(
   Array.join(
     [
@@ -37,7 +39,8 @@ const dates = Array.map(read.success.rows, (r) => globalThis.Number(r.label))
 const ppm = Array.map(read.success.rows, (r) => r.values[0] ?? 0)
 /** A row's fields, none where there is no row. */
 const fields = (row: string | undefined) => (row === undefined ? [] : String.split(row, ","))
-const [firstRow, lastRow] = [fields(rows[0]), fields(rows.at(-1))]
+const firstRow = fields(rows[0])
+const lastRow = fields(rows.at(-1))
 const months = [
   "January",
   "February",

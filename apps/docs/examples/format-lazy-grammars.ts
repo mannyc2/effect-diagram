@@ -24,7 +24,8 @@ const kb = (bytes: number): string => `${(bytes / 1000).toFixed(1)} KB`
 const sequence = Array.findFirst(value.types, (t) => t.type === "sequence")
 if (Option.isNone(sequence)) throw new Error("playground-readers.json weighs no sequence reader")
 const bySize = [...value.types].sort((a, b) => a.gzipped - b.gzipped)
-const [least, most] = [bySize[0], bySize.at(-1)]
+const least = bySize[0]
+const most = bySize.at(-1)
 if (least === undefined || most === undefined) throw new Error("playground-readers.json weighs no reader")
 
 export default Example.make({

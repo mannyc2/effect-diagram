@@ -14,7 +14,8 @@ const { data, value } = dataJson(
   })
 )
 const weeks = weekly(value)
-const [first, last] = [weeks[0], weeks.at(-1)]
+const first = weeks[0]
+const last = weeks.at(-1)
 const millions = (n: number) => (n / 1e6).toFixed(1)
 
 export default Example.make({

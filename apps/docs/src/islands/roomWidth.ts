@@ -43,7 +43,8 @@ const start = (room: HTMLElement): void => {
   // oxlint-disable-next-line effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-array
   const edges = (room.dataset["edges"] ?? "").split(" ").filter((e) => e !== "").map(Number)
   const forms = room.dataset["forms"]
-  let [moved, playing] = [false, false]
+  let moved = false
+  let playing = false
   const say = (width: number): void => {
     said.value = `${width} px`
   }

@@ -27,7 +27,8 @@ export const asked = (keys: ReadonlyArray<string>): boolean => {
 
 export const onFirstUse = (name: string, now: boolean, load: () => Promise<Island>): void => {
   for (const place of document.querySelectorAll<HTMLElement>(`[data-island="${name}"]`)) {
-    let [started, live] = [false, false]
+    let started = false
+    let live = false
     let pressed: HTMLElement | undefined
     const start = (): void => {
       if (started) return

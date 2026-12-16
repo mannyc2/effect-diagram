@@ -38,7 +38,8 @@ const axis = (pick: (c: typeof countries[number]) => number) => {
   const half = Number.ReducerMax.combineAll(Array.map(drawn, (c) => Math.abs(pick(c) - mid)))
   return { mid, at: (c: typeof countries[number]) => (0.5 + (pick(c) - mid) / (2 * half)).toFixed(2) }
 }
-const [gdp, life] = [axis((c) => c.gdp), axis((c) => c.life)]
+const gdp = axis((c) => c.gdp)
+const life = axis((c) => c.life)
 const table = Array.join(["label,x,y", ...Array.map(drawn, (c) => `${c.name},${gdp.at(c)},${life.at(c)}`)], "\n")
 const read = Data.csv(QuadrantChart)(table)
 if (Result.isFailure(read)) throw read.failure

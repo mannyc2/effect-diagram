@@ -47,7 +47,8 @@ export const fields = (text: string): ReadonlyArray<Field> => {
 export const packetLines = (list: ReadonlyArray<Field>): ReadonlyArray<string> => {
   let bit = 0
   return Array.map(list, (f) => {
-    const [from, to] = [bit, bit + f.bits - 1]
+    const from = bit
+    const to = bit + f.bits - 1
     bit += f.bits
     return `  ${from === to ? from : `${from}-${to}`}: "${f.label}"`
   })

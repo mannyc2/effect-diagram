@@ -29,7 +29,8 @@ const decade = Array.map(
   annual,
   (_, i) => i < 9 ? null : Number.round(Number.sumAll(annual.slice(i - 9, i + 1)) / 10, 2)
 )
-const [first, last] = [globalThis.Number(rows[0].label), globalThis.Number(Array.lastNonEmpty(rows).label)]
+const first = globalThis.Number(rows[0].label)
+const last = globalThis.Number(Array.lastNonEmpty(rows).label)
 /** The first year of the largest annual mean. */
 const warmest = Array.max(rows, Order.mapInput(Number.Order, (r) => r.values[0] ?? 0))
 

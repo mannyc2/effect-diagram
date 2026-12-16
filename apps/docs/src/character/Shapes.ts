@@ -59,15 +59,18 @@ export const ids = [
 
 export const POINTS = 48
 // 9 points down each side and 15 round each cap: an odd cap puts its middle point on the arrow's tip.
-const [SIDE, CAP] = [9, 15]
+const SIDE = 9
+const CAP = 15
 
 /** A closed outline through points, each segment straight (its controls on the chord). */
 export const polygon = (pts: ReadonlyArray<number>, closed = true): Outline => {
   const out = [pts[0] ?? 0, pts[1] ?? 0]
   const n = pts.length / 2
   for (let i = 1; i <= (closed ? n : n - 1); i++) {
-    const [ax, ay] = [pts[2 * (i - 1)] ?? 0, pts[2 * (i - 1) + 1] ?? 0]
-    const [bx, by] = [pts[2 * (i % n)] ?? 0, pts[2 * (i % n) + 1] ?? 0]
+    const ax = pts[2 * (i - 1)] ?? 0
+    const ay = pts[2 * (i - 1) + 1] ?? 0
+    const bx = pts[2 * (i % n)] ?? 0
+    const by = pts[2 * (i % n) + 1] ?? 0
     out.push(ax, ay, bx, by, bx, by)
   }
   return Scene.cubicOutline([{ points: out, closed }])
@@ -100,7 +103,10 @@ const contourD = (o: Scene.Contour): string => {
   if (p.length < 2) return ""
   let d = `M${f1(p[0] ?? 0)} ${f1(p[1] ?? 0)}`
   for (let i = 2; i + 5 < p.length; i += 6) {
-    const [x0, y0, x1, y1] = [p[i - 2] ?? 0, p[i - 1] ?? 0, p[i + 4] ?? 0, p[i + 5] ?? 0]
+    const x0 = p[i - 2] ?? 0
+    const y0 = p[i - 1] ?? 0
+    const x1 = p[i + 4] ?? 0
+    const y1 = p[i + 5] ?? 0
     const straight = (p[i] === x0 && p[i + 1] === y0 && p[i + 2] === x1 && p[i + 3] === y1) ||
       (p[i] === x1 && p[i + 1] === y1 && p[i + 2] === x1 && p[i + 3] === y1)
     d += straight ? `L${f1(x1)} ${f1(y1)}` : curve(p, i)
@@ -111,19 +117,28 @@ const contourD = (o: Scene.Contour): string => {
 /** The spine sampled tail to head: points and unit tangents. */
 const spineOf = (b: Body): { readonly at: Array<number>; readonly dir: Array<number>; readonly length: number } => {
   const n = SIDE
-  const [at, dir] = [new globalThis.Array<number>(2 * n), new globalThis.Array<number>(2 * n)]
+  const at = new globalThis.Array<number>(2 * n)
+  const dir = new globalThis.Array<number>(2 * n)
   if (b.spine !== undefined && (b.spine.contours[0]?.points.length ?? 0) >= 8) {
     const length = Scene.length(b.spine)
     for (let k = 0; k < n; k++) {
       const q = Scene.pointAt(b.spine, { share: k / (n - 1) })
-      ;[at[2 * k], at[2 * k + 1], dir[2 * k], dir[2 * k + 1]] = [q.point.x, q.point.y, q.tangent.x, q.tangent.y]
+      at[2 * k] = q.point.x
+      at[2 * k + 1] = q.point.y
+      dir[2 * k] = q.tangent.x
+      dir[2 * k + 1] = q.tangent.y
     }
     return { at, dir, length }
   }
-  const [c, s, L] = [Math.cos(b.rig.axis), Math.sin(b.rig.axis), b.rig.length]
+  const c = Math.cos(b.rig.axis)
+  const s = Math.sin(b.rig.axis)
+  const L = b.rig.length
   for (let k = 0; k < n; k++) {
     const back = L * (1 - k / (n - 1))
-    ;[at[2 * k], at[2 * k + 1], dir[2 * k], dir[2 * k + 1]] = [b.x - c * back, b.y - s * back, c, s]
+    at[2 * k] = b.x - c * back
+    at[2 * k + 1] = b.y - s * back
+    dir[2 * k] = c
+    dir[2 * k + 1] = s
   }
   return { at, dir, length: L }
 }
@@ -131,16 +146,19 @@ const spineOf = (b: Body): { readonly at: Array<number>; readonly dir: Array<num
 /** The head's cap point at `u` in [0, 1] (right side, through the front, to the left), arrow-morphed. */
 const cap = (hx: number, hy: number, tx: number, ty: number, r: number, u: number, arrow: number): [number, number] => {
   const th = -Math.PI / 2 + u * Math.PI
-  const [cx, cy] = [hx + r * (Math.cos(th) * tx - Math.sin(th) * ty), hy + r * (Math.cos(th) * ty + Math.sin(th) * tx)]
+  const cx = hx + r * (Math.cos(th) * tx - Math.sin(th) * ty)
+  const cy = hy + r * (Math.cos(th) * ty + Math.sin(th) * tx)
   if (arrow <= 0) return [cx, cy]
   // The arrowhead: a base 2.5 r wide just behind the centre, its tip 1.7 r ahead, walked at the same share.
-  const [nx, ny] = [-ty, tx]
+  const nx = -ty
+  const ny = tx
   const corner = (
     side: number
   ): [number, number] => [hx - 0.15 * r * tx + side * 1.25 * r * nx, hy - 0.15 * r * ty + side * 1.25 * r * ny]
   const tip: [number, number] = [hx + 1.7 * r * tx, hy + 1.7 * r * ty]
   const [a, b, k] = u < 0.5 ? [corner(1), tip, u * 2] : [tip, corner(-1), (u - 0.5) * 2]
-  const [ax2, ay2] = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
+  const ax2 = a[0] + (b[0] - a[0]) * k
+  const ay2 = a[1] + (b[1] - a[1]) * k
   return [cx + (ax2 - cx) * arrow, cy + (ay2 - cy) * arrow]
 }
 
@@ -153,16 +171,30 @@ export const bodyOutline = (b: Body): Outline => {
   const width = (k: number) => tail + ((r - tail) * k) / (SIDE - 1)
   const pts: Array<number> = []
   for (let k = 0; k < SIDE; k++) {
-    const [x, y, tx, ty, w] = [sp.at[2 * k]!, sp.at[2 * k + 1]!, sp.dir[2 * k]!, sp.dir[2 * k + 1]!, width(k)]
+    const x = sp.at[2 * k]!
+    const y = sp.at[2 * k + 1]!
+    const tx = sp.dir[2 * k]!
+    const ty = sp.dir[2 * k + 1]!
+    const w = width(k)
     pts.push(x + ty * w, y - tx * w)
   }
-  const [hx, hy, htx, hty] = [sp.at[2 * SIDE - 2]!, sp.at[2 * SIDE - 1]!, sp.dir[2 * SIDE - 2]!, sp.dir[2 * SIDE - 1]!]
+  const hx = sp.at[2 * SIDE - 2]!
+  const hy = sp.at[2 * SIDE - 1]!
+  const htx = sp.dir[2 * SIDE - 2]!
+  const hty = sp.dir[2 * SIDE - 1]!
   for (let i = 1; i <= CAP; i++) pts.push(...cap(hx, hy, htx, hty, r, i / (CAP + 1), arrow))
   for (let k = SIDE - 1; k >= 0; k--) {
-    const [x, y, tx, ty, w] = [sp.at[2 * k]!, sp.at[2 * k + 1]!, sp.dir[2 * k]!, sp.dir[2 * k + 1]!, width(k)]
+    const x = sp.at[2 * k]!
+    const y = sp.at[2 * k + 1]!
+    const tx = sp.dir[2 * k]!
+    const ty = sp.dir[2 * k + 1]!
+    const w = width(k)
     pts.push(x - ty * w, y + tx * w)
   }
-  const [qx, qy, qtx, qty] = [sp.at[0]!, sp.at[1]!, sp.dir[0]!, sp.dir[1]!]
+  const qx = sp.at[0]!
+  const qy = sp.at[1]!
+  const qtx = sp.dir[0]!
+  const qty = sp.dir[1]!
   for (let i = 1; i <= CAP; i++) pts.push(...cap(qx, qy, -qtx, -qty, tail, i / (CAP + 1), 0))
   return polygon(pts)
 }
@@ -199,9 +231,11 @@ export const faceMarks = (b: Body): Array<Mark> => {
   if (fade === 0) return []
   const { brows, lid, look, mouth, radius: r } = b.rig
   const h = headOf(b)
-  const [c, s] = [Math.cos(b.spin ?? 0), Math.sin(b.spin ?? 0)]
+  const c = Math.cos(b.spin ?? 0)
+  const s = Math.sin(b.spin ?? 0)
   const at = (x: number, y: number): [number, number] => [h.x + x * c - y * s, h.y + x * s + y * c]
-  const [lx, ly] = [look.x * 0.16 * r, look.y * 0.12 * r]
+  const lx = look.x * 0.16 * r
+  const ly = look.y * 0.12 * r
   const eye = (id: string, side: number) => {
     const [x, y] = at(side * 0.34 * r + lx, -0.12 * r + ly)
     return ellipse(id, x, y, 0.12 * r, Math.max(0.015 * r, 0.17 * r * (1 - lid)))
@@ -261,7 +295,8 @@ export const marks = (b: Body, extra: ReadonlyArray<Mark> = []): ReadonlyArray<M
     ...pieceMarks(b),
     ...Array.filter(extra, (m) => m.id !== "ch-trail" && m.id !== "ch-ghost")
   ]
-  const [squash, lean] = [b.rig.squash, b.rig.lean]
+  const squash = b.rig.squash
+  const lean = b.rig.lean
   if (Math.abs(squash) < 1e-4 && Math.abs(lean) < 1e-4) return all
   const h = headOf(b)
   const deg = (b.rig.axis * 180) / Math.PI
@@ -294,7 +329,8 @@ export const resample = (o: Outline): Array<number> => {
   const pts = Array.makeBy(POINTS, (i) => Scene.pointAt(o, { share: i / POINTS }).point)
   let area = 0
   for (let i = 0; i < POINTS; i++) {
-    const [a, b] = [pts[i]!, pts[(i + 1) % POINTS]!]
+    const a = pts[i]!
+    const b = pts[(i + 1) % POINTS]!
     area += a.x * b.y - b.x * a.y
   }
   const turned = area < 0 ? Array.reverse(pts) : pts
@@ -398,7 +434,8 @@ export const drawnPoints = (m: Mark): Array<number> => {
   if (t === undefined) return v
   const out = new globalThis.Array<number>(v.length)
   for (let i = 0; i + 1 < v.length; i += 2) {
-    const [x, y] = [v[i] ?? 0, v[i + 1] ?? 0]
+    const x = v[i] ?? 0
+    const y = v[i + 1] ?? 0
     out[i] = t[0] * x + t[2] * y + t[4]
     out[i + 1] = t[1] * x + t[3] * y + t[5]
   }
@@ -408,7 +445,10 @@ export const drawnPoints = (m: Mark): Array<number> => {
 /** The centre of a drawn mark's points' box: where the body is, measured on what is drawn. */
 export const centreOf = (m: Mark): Scene.Point => {
   const p = drawnPoints(m)
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
   for (let i = 0; i + 1 < p.length; i += 2) {
     x0 = Math.min(x0, p[i]!)
     x1 = Math.max(x1, p[i]!)

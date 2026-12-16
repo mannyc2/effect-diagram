@@ -113,8 +113,10 @@ export const added = (before: Page.Page, after: Page.Page): ReadonlyArray<string
 const same = (a: unknown, b: unknown): boolean => {
   if (a === b) return true
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false
-  const [ra, rb] = [a as Record<string, unknown>, b as Record<string, unknown>]
-  const [ka, kb] = [Record.keys(ra), Record.keys(rb)]
+  const ra = a as Record<string, unknown>
+  const rb = b as Record<string, unknown>
+  const ka = Record.keys(ra)
+  const kb = Record.keys(rb)
   return ka.length === kb.length && Array.every(ka, (k) => same(ra[k], rb[k]))
 }
 

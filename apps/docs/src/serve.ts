@@ -48,7 +48,8 @@ class Built extends Context.Service<Built, Result.Result<string, string>>()("doc
 const layerBuilt = Layer.effect(
   Built,
   Effect.gen(function*() {
-    const [spawner, path] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* Path.Path]
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const path = yield* Path.Path
     const build = yield* spawner.spawn(
       ChildProcess.make("bun", ["--conditions=@effect-diagram/source", "src/build.ts"], {
         cwd: path.resolve(import.meta.dir, ".."),

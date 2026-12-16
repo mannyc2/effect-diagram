@@ -48,7 +48,8 @@ export const unmeasured: State = { form: -1, moving: undefined, t: 0 }
 export const resized = (s: State, forms: ReadonlyArray<Form>, width: number, reduced: boolean): State => {
   const form = formAt(forms, width)
   if (form === s.form) return s
-  const [from, to] = [s.moving?.at(s.t) ?? forms[s.form]?.scene, forms[form]?.scene]
+  const from = s.moving?.at(s.t) ?? forms[s.form]?.scene
+  const to = forms[form]?.scene
   return from === undefined || to === undefined || reduced
     ? { form, moving: undefined, t: 0 }
     : { form, moving: Transition.between(from, to, { duration }), t: 0 }
@@ -89,7 +90,8 @@ export const start = (box: HTMLElement, forms: unknown): () => void => {
   const playing = `#${globalThis.CSS?.escape?.(box.id) ?? box.id} .ed-responsive>div:not(.ed-said){display:none}` +
     ".room-morph svg{display:block;width:100%;height:auto}"
   let state = unmeasured
-  let [pending, last] = [0, 0]
+  let pending = 0
+  let last = 0
   const stop = (): void => {
     observer.disconnect()
     cancelAnimationFrame(pending)

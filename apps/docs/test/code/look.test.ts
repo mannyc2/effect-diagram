@@ -137,9 +137,11 @@ register("look", {
       Option.getOrUndefined(
         Array.findFirst(at(p, width).scene.marks, (m) => m._tag === "Rect" && m.id === `elements/${id}`)
       )
-    const [h, he] = [cell(1440, "H"), cell(1440, "He")]
+    const h = cell(1440, "H")
+    const he = cell(1440, "He")
     expect(h?._tag === "Rect" && he?._tag === "Rect" && h.y === he.y && h.x < he.x).toBe(true)
-    const [hn, hen] = [cell(390, "H"), cell(390, "He")]
+    const hn = cell(390, "H")
+    const hen = cell(390, "He")
     expect(hn?._tag === "Rect" && hen?._tag === "Rect" && hn.x === hen.x && hn.y < hen.y).toBe(true)
     for (const width of [390, 1440]) expect(at(p, width).scene.width, `${width}`).toBeLessThanOrEqual(width)
     // An element in a category that isn't there is a dangling-ref before anything draws.

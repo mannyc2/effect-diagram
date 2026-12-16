@@ -21,7 +21,9 @@ const { data, value } = dataJson(
 // areas of their counts and each pair overlaps by the names both use; each region is written with the names in it
 // and nowhere else.
 const all = Array.flatMap(value.modules, (m) => Array.map(m.names, (n) => `${String.slice(m.entry, 2)}.${n}`))
-const [docs, tests, examples] = [new Set(value.used.docs), new Set(value.used.tests), new Set(value.used.examples)]
+const docs = new Set(value.used.docs)
+const tests = new Set(value.used.tests)
+const examples = new Set(value.used.examples)
 const region = (d: boolean, t: boolean, e: boolean) =>
   Array.filter(all, (n) => docs.has(n) === d && tests.has(n) === t && examples.has(n) === e)
 const both = (a: ReadonlySet<string>, b: ReadonlySet<string>) => Array.filter(all, (n) => a.has(n) && b.has(n)).length

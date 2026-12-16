@@ -48,8 +48,10 @@ const Cards = Schema.Struct({
 })
 const decodeCards = Schema.decodeUnknownEffect(Cards)
 
-const [CARD, INTO] = ["cards/lane_14_character", "columns/merged"]
-const [held, into] = [`drawing#${CARD}`, `drawing#${INTO}`]
+const CARD = "cards/lane_14_character"
+const INTO = "columns/merged"
+const held = `drawing#${CARD}`
+const into = `drawing#${INTO}`
 const view = { x: 0, y: 0, width: 1280, height: 800 }
 
 /** A part's box in a scene: the bounds of its marks. */
@@ -106,10 +108,8 @@ const carry = (recorded: Board.Recorded<unknown>, lands: Page.Box) =>
     const board = recorded.board
     // The page: the board's drawing at the page's origin, each of its parts an anchor of the block `drawing`.
     const live = yield* Script.live(actors.full, start(view)).pipe(Effect.provide(hosted(board, lands)))
-    const [drawn, problems] = [
-      yield* Ref.make<ReadonlyArray<State>>([]),
-      yield* Ref.make<ReadonlyArray<Problem.Problem>>([])
-    ]
+    const drawn = yield* Ref.make<ReadonlyArray<State>>([])
+    const problems = yield* Ref.make<ReadonlyArray<Problem.Problem>>([])
     yield* Effect.forkChild(Stream.runForEach(live.frames, (s) => Ref.update(drawn, Array.append(s))))
     yield* Effect.forkChild(Stream.runForEach(live.problems, (p) => Ref.update(problems, Array.append(p))))
     yield* Effect.yieldNow

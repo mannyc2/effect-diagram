@@ -47,9 +47,10 @@ const kept = <A>(): Kept<A> => {
   }
 }
 
-/** Outlines parsed, flattened, and the box each holds (it does not depend on the text), by path: drawings reuse them. */
-export const PARSED: Kept<ReadonlyArray<SubPath>> = /*#__PURE__*/ kept()
-
+/**
+ * Outlines flattened, and the box each holds (it does not depend on the text), by path: drawings reuse them. The
+ * parse itself is `Geometry.parsePath`'s, which keeps its own.
+ */
 export const FLAT: Kept<ReadonlyArray<number>> = /*#__PURE__*/ kept()
 
 export const FITS: Kept<{ bx: number; by: number; cx: number; cy: number }> = /*#__PURE__*/ kept()

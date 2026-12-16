@@ -13,8 +13,8 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type { DrawEnv } from "../run/diagramTypes.ts"
-import { fontOf, marginOf } from "./draw.ts"
-import { DOTS, FITS, icon, once, own, parse, PARSED, sizeOf } from "./graphGeometry.ts"
+import { fontOf, marginOf, type SubPath } from "./draw.ts"
+import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
 import { named, targetsOf } from "./targets.ts"
 /**
  * What each node, line and group of a spec is: a part of the model, by its key (`nodes/review`), its id, and the
@@ -319,7 +319,7 @@ const sizeNode = (
  * Measures every label, sizes every shape round its label, and builds the engine's graph keyed by part keys; a form
  * that says what it needs before layout (`Fit.Form.needs`) reads its sizes from here.
  */
-export const prepare = (spec: Spec, context: DrawEnv) => {
+export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
   const { settings, width: room } = context
   const look = spec.shapes === undefined && spec.markers === undefined ? context.look : {
     ...context.look,
@@ -343,10 +343,10 @@ export const prepare = (spec: Spec, context: DrawEnv) => {
   /** The look's outline for a shape, when it draws anything: a path with no subpath is no shape, drawn as a box. */
   const ownPath = (shape: string) => {
     const d = own(look.shapes, shape)?.path
-    return d !== undefined && once(PARSED, d, parse).length > 0 ? d : undefined
+    return d !== undefined && parse(d).length > 0 ? d : undefined
   }
   const pathOf = (shape: string) => ownPath(shape) ?? "M0 0L1 0L1 1L0 1Z"
-  const unit = (shape: string) => once(PARSED, pathOf(shape), parse)
+  const unit = (shape: string) => parse(pathOf(shape))
   const problems: Array<Problem.Problem> = [...(spec.problems ?? [])]
   const say = (code: Problem.Code, at: string, message: string) => problems.push(Problem.make(code, `/${at}`, message))
 
@@ -511,17 +511,116 @@ export const prepare = (spec: Spec, context: DrawEnv) => {
   }
   const gap = (v: number | undefined, or: number) => Number.clamp(v ?? or, { minimum: 0, maximum: 1000 })
   const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
-  // dprint-ignore
-  return { spec, look, m, room, settings, rail, tb, wrap, measure, unit, problems, say, nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, engines: context.engines, spacing, margin, titleFont, title, top, pathOf, ruleAt }
+  // dprint-ignore: compact record, as `Prepared` lists it
+  return {
+    spec, look, m, room, settings, rail, tb, wrap, measure, unit, pathOf, problems, say,
+    nodes, edges, groups, numbered, edgeFont, nudges, graph, picked, engines: context.engines,
+    spacing, margin, titleFont, title, top, ruleAt
+  }
 }
 
-export type Prep = ReturnType<typeof prepare>
+/** Where a node's picture sits and its size, with the box its shape is drawn round (`content`). */
+export interface PreparedPicture {
+  readonly at: "top" | "left" | "fill" | "badge"
+  readonly width: number
+  readonly height: number
+  readonly image: ImageSpec
+  readonly content: readonly [number, number]
+}
+
+/**
+ * A node measured and sized: its style under the look's rules (`s`), its words and their box, the shape it is drawn
+ * as, its size (`w`, `h`, which a Size rule or an arrangement may change) and where its words sit in it (`cx`, `cy`);
+ * a node with compartments, its rows measured in columns, and the height of its head and of each band.
+ */
+export interface PreparedNode extends NodeSpec {
+  readonly s: Look.Style
+  readonly font: Text.Font
+  readonly text: Text.Box
+  w: number
+  h: number
+  readonly cx: number
+  readonly cy: number
+  readonly rows: ReadonlyArray<ReadonlyArray<ReadonlyArray<Text.Box>>> | undefined
+  readonly rowFont: Text.Font
+  readonly cols: ReadonlyArray<number>
+  readonly bands: ReadonlyArray<number>
+  readonly head: number
+  readonly picture: PreparedPicture | undefined
+}
+
+/** A line measured: its style, the part its marks belong to, and its label's and its ends' words. */
+export interface PreparedEdge extends EdgeSpec {
+  readonly part: string
+  readonly s: Look.Style
+  readonly font: Text.Font
+  readonly text: Text.Box | undefined
+  readonly fromText: Text.Box | undefined
+  readonly toText: Text.Box | undefined
+}
+
+/** A group measured: its style and its caption's words. */
+export interface PreparedGroup extends GroupSpec {
+  readonly s: Look.Style
+  readonly font: Text.Font
+  readonly text: Text.Box | undefined
+}
+
+/** A Nudge rule, by its index among the author's rules, in px, and the part keys it moves. */
+export interface PreparedNudge {
+  readonly i: number
+  readonly dx: number
+  readonly dy: number
+  readonly keys: ReadonlyArray<string>
+}
 
 /**
  * A spec measured and sized in a context, its graph built for the engine: what `prepare` gives and `draw` takes, and
  * what a form's `needs` and a type's arrangement read (the nodes and their sizes, the engine picked, the spacing).
  */
-export type Prepared = Prep
+export interface Prepared {
+  readonly spec: Spec
+  /** The look, with the type's own shapes and line ends under its own. */
+  readonly look: Look.Look
+  readonly m: Look.Metrics
+  /** The room in px, as the context gives it. */
+  readonly room: number | undefined
+  readonly settings: Layout.Settings
+  /** Whether it is drawn as a rail (the rail engine), and whether its direction runs top to bottom (or bottom up). */
+  readonly rail: boolean
+  readonly tb: boolean
+  /** The width a label wraps at, in px. */
+  readonly wrap: number
+  readonly measure: (text: string, font: Text.Font, maxWidth?: number) => Text.Box
+  /** A shape's outline in a unit box, as the look (or the type) draws it. */
+  readonly unit: (shape: string) => ReadonlyArray<SubPath>
+  readonly pathOf: (shape: string) => string
+  /** What preparing found, after the spec's own; `say` adds to it. */
+  readonly problems: ReadonlyArray<Problem.Problem>
+  readonly say: (code: Problem.Code, at: string, message: string) => void
+  readonly nodes: ReadonlyArray<PreparedNode>
+  readonly edges: ReadonlyArray<PreparedEdge>
+  readonly groups: ReadonlyArray<PreparedGroup>
+  /** The lines whose labels are numbered notes under the drawing, in order. */
+  readonly numbered: ReadonlyArray<EdgeSpec>
+  readonly edgeFont: (e: EdgeSpec) => Text.Font
+  readonly nudges: ReadonlyArray<PreparedNudge>
+  readonly graph: Layout.Graph
+  /** The engine picked, and what picking it found. */
+  readonly picked: { readonly engine: Layout.Engine; readonly problems: ReadonlyArray<Problem.Problem> }
+  readonly engines: ReadonlyArray<Layout.Engine>
+  readonly spacing: { readonly node: number; readonly rank: number; readonly edge: number }
+  readonly margin: number
+  readonly titleFont: Text.Font
+  readonly title: Text.Box | undefined
+  /** Where the drawing starts below the title. */
+  readonly top: number
+  /** Each layout rule expanded, by the index of the author's rule it came from (-1: the stacked form's). */
+  readonly ruleAt: ReadonlyMap<Layout.Rule, number>
+}
+
+/** `Prepared`, as the kit's stages name it. */
+export type Prep = Prepared
 
 /**
  * The stacked form's rules, known by identity: `prepare` gives the order every node and group, sources first, and

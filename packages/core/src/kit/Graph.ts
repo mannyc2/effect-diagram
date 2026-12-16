@@ -26,6 +26,11 @@ export {
   type PartSpec,
   prepare,
   type Prepared,
+  type PreparedEdge,
+  type PreparedGroup,
+  type PreparedNode,
+  type PreparedNudge,
+  type PreparedPicture,
   type Spec
 } from "../internal/kits/graphPrepare.ts"
 export { needs } from "../internal/kits/needs.ts"

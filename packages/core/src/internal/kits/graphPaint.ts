@@ -15,7 +15,7 @@ import * as String from "effect/String"
 import { type Box, meets as hits } from "./dodge.ts"
 import * as D from "./draw.ts"
 import type { Placed } from "./graphArrange.ts"
-import { along, bezier, DOTS, icon, once, own, parse, PARSED, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
+import { along, bezier, DOTS, icon, own, parse, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
 import type { GroupSpec, Prep } from "./graphPrepare.ts"
 const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number => D.strokeWidth(m, s.strokeWidth, fallback)
 
@@ -193,7 +193,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, w * 0.8)
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
-      for (const [j, sub] of once(PARSED, def.path, parse).entries()) {
+      for (const [j, sub] of parse(def.path).entries()) {
         const pts = Array.map(sub.points, (q, i) => {
           const [u, s] = i % 2 === 0 ? [q, v(sub.points, i + 1)] : [v(sub.points, i - 1), q]
           const [a, b] = [(u - 1) * len, (s - 0.5) * len]

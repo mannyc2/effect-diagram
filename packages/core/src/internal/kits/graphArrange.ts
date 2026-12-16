@@ -16,7 +16,6 @@ import {
   flatten,
   once,
   parse,
-  PARSED,
   type Pt,
   restyle,
   SQUARE,
@@ -147,7 +146,7 @@ export const place = (p: Prep, placed: Layout.Placed) => {
     let out: Array<number> | undefined
     if (n !== undefined && !SQUARE.includes(n.shape) && !DOTS.includes(n.shape) && !(n.figure && n.label !== "")) {
       const d = n.shape === "circle" || n.shape === "dbl-circ" ? CIRCLE : pathOf(n.shape)
-      const pts = once(FLAT, d, () => flatten(once(PARSED, d, parse)[0]?.points ?? []))
+      const pts = once(FLAT, d, () => flatten(parse(d)[0]?.points ?? []))
       const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
       out = Array.map(pts, (q, j) => (j % 2 === 0 ? bx + q * n.w : by + q * n.h))
     }

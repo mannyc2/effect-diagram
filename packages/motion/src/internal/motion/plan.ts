@@ -417,6 +417,22 @@ const placeLayers = /*#__PURE__*/ Effect.fnUntraced(
   }
 )
 
+/**
+ * A fact due by a deadline, and no time of its own: its moment on the last frame by then, at the latest. A deadline
+ * already gone stays where it was, so how late it lands is told from it.
+ */
+const deadlineOf = <S, R>(st: State<S, R>, deadline: number | undefined): number | undefined => {
+  if (deadline === undefined) return undefined
+  return deadline > 0 ? frameMillis(st.rate, frameAt(st.rate, deadline)) : deadline
+}
+
+/** Places a move's body: a moving body on its keys, a still one held, or nothing when it stays where it stands. */
+const placeMove = <S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, free: number) => {
+  if (!Moves.isStill(move)) return placeBody(st, move, pin, free)
+  if (st.same(Moves.bodyEnd(move), st.at)) return Effect.succeed(placeNothing(st, pin, free))
+  return placeStill(st, move, pin, free)
+}
+
 /** Plans one fact: its state, its move fitted to its pin, its layers. */
 const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   st: State<S, R>,
@@ -433,13 +449,7 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   const next = updated.value
   st.rows.states.push(next)
   const pinned = said === undefined ? undefined : snap(st.rate, said)
-  // A fact due by a deadline, and no time of its own: its moment on the last frame by then, at the latest. A deadline
-  // already gone stays where it was, so how late it lands is told from it.
-  const deadline = said !== undefined || entry.deadline === undefined
-    ? undefined
-    : entry.deadline > 0
-    ? frameMillis(st.rate, frameAt(st.rate, entry.deadline))
-    : entry.deadline
+  const deadline = said === undefined ? deadlineOf(st, entry.deadline) : undefined
   const free = Math.max(st.free, said === undefined ? st.lastEnd + st.hold : -Infinity)
   const by = pinned ?? deadline
   const room = {
@@ -459,11 +469,7 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   const target = pinned ?? (deadline === undefined ? undefined : dueBy(st, move, found.index, free, deadline))
   const due = pinned === undefined && target !== undefined
   const pin: Pin = { index: found.index, target, due, fact: i, id: stringField(entry.fact, "id") }
-  const end = !Moves.isStill(move)
-    ? yield* placeBody(st, move, pin, free)
-    : st.same(Moves.bodyEnd(move), st.at)
-    ? placeNothing(st, pin, free)
-    : yield* placeStill(st, move, pin, free)
+  const end = yield* placeMove(st, move, pin, free)
   st.lastEnd = yield* placeLayers(st, move, pin, end)
   // Where the actor stands once it is free, layers and all: the next move starts from it.
   st.at = Moves.end(move)

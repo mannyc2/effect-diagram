@@ -326,16 +326,20 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
   const mid = (n - 1) / 2
   const from = s.from ?? "first"
   const order = from === "random" ? shuffled(n, Math.floor(nonNeg(s.seed, 0))) : undefined
-  const raw = Array.makeBy(n, (i) =>
-    from === "last"
-      ? n - 1 - i
-      : from === "center"
-      ? Math.abs(i - mid)
-      : from === "edges"
-      ? mid - Math.abs(i - mid)
-      : order !== undefined
-      ? order[i] ?? i
-      : i)
+  const raw = Array.makeBy(n, (i) => {
+    switch (from) {
+      case "last":
+        return n - 1 - i
+      case "center":
+        return Math.abs(i - mid)
+      case "edges":
+        return mid - Math.abs(i - mid)
+      case "random":
+        return order?.[i] ?? i
+      default:
+        return i
+    }
+  })
   const least = Number.ReducerMin.combineAll(raw)
   const ranks = Array.map(raw, (r) => r - least)
   const most = Number.ReducerMax.combineAll(ranks)

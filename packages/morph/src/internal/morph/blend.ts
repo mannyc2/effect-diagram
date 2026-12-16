@@ -6,7 +6,7 @@
  * blend in polar form; written colours blend in premultiplied OKLab. A text whose words or face differ across the
  * states is drawn once for each, laid in the box they mix to, each at its own presence, its copies under names no
  * mark has; blended again, a copy is a text of its own, fading where it was drawn (`text.ts`). A group is drawn once,
- * its transform and opacity mixed across the states that draw it (`groups.ts`). Plain.
+ * its transform and opacity mixed across the states that draw it (`groupsOf`). Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -14,7 +14,6 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
-import { groupsOf } from "./groups.ts"
 import { floored, identity, isShape, mixMarks } from "./marks.ts"
 import { blendMatrices, ID, type TransformOptions } from "./matrix.ts"
 import { alignMany, fitsAsWritten } from "./outline.ts"
@@ -37,6 +36,63 @@ import {
 import { asCopy, asMain, crossfades, type Held, kindsOf, laidIn, mixedBox } from "./text.ts"
 
 type Mark = Scene.Mark
+
+// ── groups ───────────────────────────────────────────────────────────────────────────────────────────
+
+// Each group the states draw is drawn once, as the heaviest of them that draws it draws it, but its transform and
+// opacity mixed across the states that draw it by their weights (turns unwrapped about the anchor's, as a mark's own),
+// so a mark a group places moves through a blend as one its own transform places does, not all at once where the
+// weights cross. A group one state alone draws is that state's: its marks fade with that state's weight, so the group
+// does not fade as well.
+
+/** A group as one state draws it, that state's weight, and its index. */
+interface Drawn {
+  readonly group: Scene.Group
+  readonly weight: number
+  readonly state: number
+}
+
+/** One group across the states that draw it, heaviest first: its transform and opacity mixed by their weights. */
+const mixedGroup = (drawn: Array.NonEmptyReadonlyArray<Drawn>, options: TransformOptions): Scene.Group => {
+  const first = drawn[0].group
+  const sum = Array.reduce(drawn, 0, (s, d) => s + d.weight)
+  if (drawn.length < 2 || !(sum > 0)) return first
+  const anchor = Option.getOrElse(Array.findFirstIndex(drawn, (d) => d.state === (options.anchor ?? -1)), () => 0)
+  return {
+    ...first,
+    ...(Array.some(drawn, (d) => d.group.transform !== undefined) && {
+      transform: blendMatrices(Array.map(drawn, (d) => d.group.transform ?? ID), Array.map(drawn, (d) => d.weight), {
+        ...options,
+        anchor
+      })
+    }),
+    ...(Array.some(drawn, (d) => d.group.opacity !== undefined) && {
+      opacity: Array.reduce(drawn, 0, (s, d) => s + (d.group.opacity ?? 1) * d.weight) / sum
+    })
+  }
+}
+
+/**
+ * The groups of the states `live` names (by weight, heaviest first), each once, in the order they first come: mixed
+ * across the states that draw it by `weights`.
+ */
+const groupsOf = (
+  states: ReadonlyArray<Scene.Scene>,
+  weights: ReadonlyArray<number>,
+  live: ReadonlyArray<number>,
+  options: TransformOptions
+): ReadonlyArray<Scene.Group> => {
+  const byId = new Map<string, Array.NonEmptyArray<Drawn>>()
+  for (const state of live) {
+    for (const group of states[state]?.groups ?? []) {
+      const drawn = { group, weight: weights[state] ?? 0, state }
+      const held = byId.get(group.id)
+      if (held === undefined) byId.set(group.id, [drawn])
+      else if (Array.every(held, (d) => d.state !== state)) held.push(drawn)
+    }
+  }
+  return Array.map(Array.fromIterable(byId.values()), (held) => mixedGroup(held, options))
+}
 
 /** What a mark is matched by across states. */
 export type Match = "id" | "part" | "key" | "row" | "near"

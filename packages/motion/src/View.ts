@@ -8,7 +8,6 @@
  * @since 1.0.0
  * @stability unstable
  */
-import * as Scrolls from "./internal/motion/scroll.ts"
 import * as Views from "./internal/motion/view.ts"
 
 export type { Size } from "./internal/motion/view.ts"
@@ -64,10 +63,10 @@ export const plan = Views.plan
  * The page's scroll as an actor: a `Scrolled` fact scrolls to show its part, by a move of its own.
  * @stability unstable
  */
-export const scroller = Scrolls.scroller
+export const scroller = Views.scroller
 
 /**
  * The page at its top: a scroll's first state.
  * @stability unstable
  */
-export const top = Scrolls.top
+export const top = Views.top

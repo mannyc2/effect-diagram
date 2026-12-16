@@ -2,12 +2,11 @@
  * The programs the guides show whole, run: a graphic of cards (Graphics of your own), an answer repaired and drawn
  * (Check and fix), providers swapped (With Effect), a drag over state of one's own (Dragging), a board (Boards in
  * code) and a story filmed (Motion). Each expected value is worked by hand from what the file says, in the comment
- * beside it, and the guide's prose says the same.
+ * beside it, and the guide's prose says the same. Each guide's entry point (`examples/code/guide-<guide>.ts`),
+ * which provides the services its program leaves open, is run as it stands.
  */
-import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
-import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as DragTesting from "effect-diagram/DragTesting"
@@ -21,19 +20,21 @@ import * as Scene from "effect-diagram/Scene"
 import * as Solver from "effect-diagram/Solver"
 import * as Story from "effect-diagram/Story"
 import { Flowchart, type Model_ } from "effect-diagram/types/flowchart"
-import * as Video from "effect-diagram/Video"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as EventJournal from "effect/eventlog/EventJournal"
-import * as EventLog from "effect/eventlog/EventLog"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Redacted from "effect/Redacted"
-import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as boardMain from "../examples/code/guide-boards.ts"
+import * as repairMain from "../examples/code/guide-check-and-fix.ts"
+import * as shelvesMain from "../examples/code/guide-dragging.ts"
+import * as reelMain from "../examples/code/guide-motion.ts"
+import * as cardMain from "../examples/code/guide-visual.ts"
 import * as board from "../guides/boards/board.ts"
 import * as repair from "../guides/check-and-fix/repair.ts"
 import * as shelves from "../guides/dragging/shelves.ts"
@@ -115,6 +116,35 @@ describe("Graphics of your own: the cards", () => {
       expect(yield* headless(card.problems)).toEqual([])
     }))
 
+  it.effect("its entry point runs it whole: the first line runs from Build's right edge to Test's left", () =>
+    Effect.gen(function*() {
+      const { places, problems, svg } = yield* cardMain.main
+      const [build, test, deploy] = [
+        Option.getOrThrow(places.build),
+        Option.getOrThrow(places.test),
+        Option.getOrThrow(places.deploy)
+      ]
+      // The same places the marks have, above: the first card at (40, 64), a card about 66.6 tall.
+      const tall = 15 * 20 / 14 + 4 + 12 * 20 / 14 + 2 * 12
+      expect([build.x, build.y]).toEqual([40, 64])
+      expect(build.height).toBeCloseTo(tall, 6)
+      // The line with its arrowhead: from Build's right edge, across the row's gap of 48, to Test's left edge, at the
+      // cards' middle, 64 + tall / 2. The head is 7.2 tall, so the box round both is 3.6 either side of that.
+      expect(places.line.x).toBeCloseTo(build.x + build.width, 6)
+      expect(places.line.x + places.line.width).toBeCloseTo(test.x, 6)
+      expect(places.line.width).toBeCloseTo(48, 6)
+      expect(places.line.y + places.line.height / 2).toBeCloseTo(64 + tall / 2, 6)
+      expect(64 + tall / 2).toBeCloseTo(97.3, 1)
+      // The frame: 16 out from Build on the left and from Test on the right, its top at the outer pad, 24.
+      const frame = Option.getOrThrow(places.frame)
+      expect([frame.x, frame.y]).toEqual([build.x - 16, 24])
+      expect(frame.x + frame.width).toBeCloseTo(test.x + test.width + 16, 6)
+      expect(deploy.x).toBeGreaterThan(frame.x + frame.width)
+      expect(problems).toEqual([])
+      expect(svg).toMatch(/^<svg /)
+      expect(prose).toContain("48 px on, and runs at the cards' middle, 64 + 66.6 / 2, about 97.3 px down")
+    }))
+
   it.effect("lint reports a text set in a surface's colour: low-contrast, 1.14:1 on white", () =>
     Effect.gen(function*() {
       const pale = yield* Visual.compile(Visual.text("pale", { size: 12, fill: "muted" }).pipe(Visual.pad(8))).pipe(
@@ -158,6 +188,16 @@ describe("Check and fix: an answer repaired", () => {
       // An answer with no mistake is drawn once, as it is.
       const clean = yield* headless(repair.drawAndRepair(drawn.model, 640))
       expect(clean.model).toEqual(drawn.model)
+    }))
+
+  it.effect("its entry point draws the repaired answer, and under a text service that dies ends in that defect", () =>
+    Effect.gen(function*() {
+      const drawn = yield* repairMain.main
+      expect([drawn.problems, drawn.model.nodes.length, drawn.model.edges.length]).toEqual([[], 3, 2])
+      // A bug is not a problem: the Exit is a failure that died with the very error, and lists no problem.
+      const exit = yield* repairMain.underDown
+      expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
+      expect(Exit.isFailure(exit) ? Cause.squash(exit.cause) : undefined).toBe(repairMain.down)
     }))
 
   it("selects by a field's value", () => {
@@ -349,7 +389,7 @@ describe("Dragging: state of your own", () => {
   )
 
   it.live(
-    "on a stage: pressed, moved, the settled preview awaited, released, the state is the move",
+    "on a stage: a press on Emma holds it",
     () =>
       Effect.gen(function*() {
         // A page provides `Layers.browser`; the same stage runs here, with no window, under `Layers.test`.
@@ -357,31 +397,26 @@ describe("Dragging: state of your own", () => {
         yield* stage.input({ _tag: "Down", pointer: 1, sample: Drag.sample(from, 0, 0) })
         const held = yield* SubscriptionRef.get(stage.interaction)
         expect(held._tag === "Dragging" && held.part).toBe("book:Emma")
-        yield* stage.input({ _tag: "Move", pointer: 1, sample: Drag.sample(to, 1, 16) })
-        yield* SubscriptionRef.changes(stage.interaction).pipe(
-          Stream.filter((i) => i._tag === "Dragging" && i.preview.pointerSeq >= 1 && i.preview.settled),
-          Stream.runHead,
-          Effect.timeout("10 seconds")
-        )
-        yield* stage.input({ _tag: "Up", pointer: 1, sample: Drag.sample(to, 2, 32) })
-        expect(yield* SubscriptionRef.get(stage.state)).toEqual(landed)
       }).pipe(Effect.scoped, Effect.provide(Layers.test)),
+    30_000
+  )
+
+  it.live(
+    "its entry point: pressed, moved, the settled preview awaited and released, the state is the move, or the start",
+    () =>
+      Effect.gen(function*() {
+        expect(yield* shelvesMain.dropped(initial, from, to).pipe(Effect.timeout("10 seconds"))).toEqual(landed)
+        // (300, 200) is 118 px from Emma's nearest place, past the 56 px `gapOut`: the book goes back.
+        expect(yield* shelvesMain.dropped(initial, from, { x: 300, y: 200 }).pipe(Effect.timeout("10 seconds")))
+          .toEqual(initial)
+        expect(prose).toContain("Released at (300, 200), past `gapOut` from every place, it answers `initial`")
+      }),
     30_000
   )
 })
 
 describe("Boards in code: the board", () => {
   const prose = proseOf("boards")
-  /** The host's side: Effect's event log over a journal in memory. */
-  const log = EventLog.layerEventLog.pipe(
-    Layer.provide(EventJournal.layerMemory),
-    Layer.provide(
-      Layer.succeed(
-        EventLog.Identity,
-        EventLog.Identity.of({ publicKey: "docs", privateKey: Redacted.make(new Uint8Array(32)) })
-      )
-    )
-  )
   const stateOf = (b: Board.Board<Model_>) => Effect.map(SubscriptionRef.get(b.state), (s) => s.model)
   /** `initial` with api and queue renamed, as `rename` writes them. */
   const renamed: Model_ = {
@@ -406,6 +441,16 @@ describe("Boards in code: the board", () => {
       expect([undone.model, undone.canUndo, undone.canRedo]).toEqual([board.initial, false, true])
       expect(prose).toContain("version goes from 0 to 2, and one `undo` gives back both labels")
     }).pipe(Effect.scoped, Effect.provide(Layers.test)))
+
+  it.effect("its entry point: one board renamed and undone, the board made beside it untouched", () =>
+    Effect.gen(function*() {
+      const { renamed: after, undone, untouched } = yield* boardMain.main
+      // Two edits, version 0 to 2. An undo is a commit too, so the version goes on to 3 while the model goes back.
+      expect([after.model, after.version]).toEqual([renamed, 2])
+      expect([undone.model, undone.version, undone.canUndo]).toEqual([board.initial, 3, false])
+      expect([untouched.model, untouched.version, untouched.canUndo]).toEqual([board.initial, 0, false])
+      expect(prose).toContain("A second board made from the same model stays at version 0")
+    }))
 
   it.effect("removing queue removes the edge that named it, in one commit that one undo gives back", () =>
     Effect.gen(function*() {
@@ -444,23 +489,13 @@ describe("Boards in code: the board", () => {
     "boards that share a document: a rename on one reaches the other, as two events",
     () =>
       Effect.gen(function*() {
-        const mine = yield* board.shared(board.initial, "signup")
-        const theirs = yield* board.shared(board.initial, "signup")
-        yield* board.rename(mine)
-        const reached = yield* SubscriptionRef.changes(theirs.state).pipe(
-          Stream.filter((s) => s.model.nodes[2]?.label === "Jobs"),
-          Stream.runHead,
-          Effect.timeout("10 seconds")
-        )
-        expect(Option.map(reached, (s) => s.model)).toEqual(Option.some(renamed))
+        // The entry point's second half, under the host it builds: the boards' store over the log, beside a preset.
+        const { events, reached } = yield* boardMain.sharedMain.pipe(Effect.timeout("10 seconds"))
+        expect(reached).toEqual(Option.some(renamed))
         // Two edits, two events: a batch squashes history, not the log.
-        expect(yield* BoardEventLog.events("signup")).toHaveLength(2)
+        expect(events).toHaveLength(2)
         expect(prose).toContain("two after `rename`'s two edits")
-      }).pipe(
-        Effect.scoped,
-        // The host's side: the boards' store over the log, the log itself still in reach, beside a preset.
-        Effect.provide(Layer.merge(Layers.test, BoardEventLog.layer.pipe(Layer.provideMerge(log))))
-      ),
+      }),
     30_000
   )
 })
@@ -513,39 +548,37 @@ describe("Motion: the reel", () => {
       ])
     }).pipe(Effect.provide(Layers.headless)))
 
+  it.effect("a moment is a scene: queue is not drawn at 500 ms, and its box and label are at 2,700", () =>
+    Effect.gen(function*() {
+      // The morph starts to move at 800 ms and ends at 1,700: before it `queue` has no mark, after it its two.
+      const [early, late] = [yield* reelMain.sceneAt(500), yield* reelMain.sceneAt(2700)]
+      expect([early.width, early.height]).toEqual([1920, 1080])
+      expect(Scene.ofPart(early, "nodes/queue")).toEqual([])
+      expect(Array.map(Scene.ofPart(late, "nodes/queue"), (m) => [m.id, m._tag])).toEqual([
+        ["nodes/queue", "Rect"],
+        ["nodes/queue#label", "Text"]
+      ])
+      expect(yield* reelMain.audited(14)).toEqual([])
+      expect(yield* reelMain.audited(80)).toHaveLength(7)
+    }))
+
   it.live(
     "films 15 frames of 1,920 × 1,080 at 5 a second through the encoder the host provides",
     () =>
       Effect.gen(function*() {
-        const frames: Array<readonly [index: number, timeMs: number, width: number, height: number, bytes: number]> = []
-        const counting: Video.EncoderLayer = Layer.succeed(
-          Video.Encoder,
-          Video.Encoder.of({
-            encode: (stream, options) =>
-              Stream.runForEach(stream, (f) => {
-                frames.push([f.index, f.timeMs, f.width, f.height, f.data.length])
-                return f.release
-              }).pipe(
-                Effect.map(() => ({
-                  out: options.out,
-                  frames: frames.length,
-                  bytes: 0,
-                  durationMs: Video.durationOf(frames.length, options.fps)
-                }))
-              )
-          })
-        )
-        const report = yield* reel.film("reel.mp4", 5).pipe(
-          Effect.provide(Layer.merge(counting, Layer.provide(Layers.render, BunServices.layer)))
-        )
-        // 15 frames at 5 a second play for 3,000 ms; the last is drawn at the reel's last moment, 2,800 ms.
-        expect(report).toMatchObject({ out: "reel.mp4", frames: 15, durationMs: 3000 })
-        expect(Array.map(frames, (f) => f[0])).toEqual(Array.makeBy(15, (i) => i))
-        expect(Array.map(frames, (f) => f[1])).toEqual(Array.makeBy(15, (i) => i * 200))
+        // The entry point: the reel under `Layers.render` over Bun's files, and the encoder that tells of each frame.
+        const frames: Array<reelMain.Captured> = []
+        const report = yield* reelMain.filmed("reel.mp4", 5, (frame) => frames.push(frame))
+        // 2,800 × 5 / 1,000 = 14 steps, so 15 frames, which at 5 a second play for 3,000 ms; the last is drawn at the
+        // reel's last moment, 2,800 ms.
+        expect(report).toEqual({ out: "reel.mp4", frames: 15, bytes: 0, durationMs: 3000 })
+        expect(Array.map(frames, (f) => f.index)).toEqual(Array.makeBy(15, (i) => i))
+        expect(Array.map(frames, (f) => f.timeMs)).toEqual(Array.makeBy(15, (i) => i * 200))
         // Raw RGBA: four bytes a pixel.
-        expect(new Set(Array.map(frames, (f) => `${f[2]}x${f[3]}:${f[4]}`))).toEqual(
+        expect(new Set(Array.map(frames, (f) => `${f.width}x${f.height}:${f.bytes}`))).toEqual(
           new Set([`1920x1080:${1920 * 1080 * 4}`])
         )
+        expect(prose).toContain("2,800 × 5 / 1,000 = 14 steps, so 15 frames, each 1,920 × 1,080 × 4")
       }),
     120_000
   )

@@ -9,15 +9,81 @@ const { data, value } = dataJson(
   Schema.Struct({ at: Schema.String, exports: Schema.Array(Schema.String), typeEntries: Schema.Finite })
 )
 
-// Each entry by what the first line of its module's documentation says it does.
+// Each entry by what the first line of its module's documentation says it does. An entry the package gains is placed
+// here by hand: one this list does not name stops the example, below.
 const groups: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
-  ["The model", ["./Diagram", "./Types", "./Part", "./Problem", "./Patch", "./Kernel", "./GraphView"]],
+  ["The model", [
+    "./Diagram",
+    "./Types",
+    "./Part",
+    "./Problem",
+    "./Patch",
+    "./Story",
+    "./Kernel",
+    "./GraphView",
+    "./Digest"
+  ]],
   ["Text in and out", ["./Mermaid", "./Data", "./Grammar"]],
-  ["Layout", ["./Layout", "./Fit", "./Scale", "./Track"]],
-  ["Paint", ["./Look", "./Text", "./FontFiles", "./fonts/geist", "./Scene"]],
-  ["Files", ["./Svg", "./Png"]],
-  ["Live", ["./Board", "./Drag", "./Motion", "./ui"]],
-  ["For agents and tests", ["./Agent", "./Cli", "./testing", "./testing/agent", "./ui/testing"]]
+  ["Layout", ["./Layout", "./Solver", "./Elk", "./Fit", "./Scale", "./Time", "./Track"]],
+  ["Paint", [
+    "./Scene",
+    "./Visual",
+    "./Look",
+    "./Color",
+    "./Camera",
+    "./Viewport",
+    "./Units",
+    "./Text",
+    "./FontFiles",
+    "./fonts/geist"
+  ]],
+  ["Files", ["./Svg", "./Png", "./Frames", "./Video", "./Assets"]],
+  ["Boards and drags", [
+    "./Board",
+    "./Board/EventLog",
+    "./BoardView",
+    "./Drag",
+    "./DragTesting",
+    "./Stage",
+    "./ToolState",
+    "./A11y",
+    "./ui"
+  ]],
+  ["Motion", [
+    "./Motion",
+    "./Transition",
+    "./Morph",
+    "./Curve",
+    "./Spring",
+    "./Signal",
+    "./Player",
+    "./FrameClock",
+    "./Preferences",
+    "./Mix"
+  ]],
+  ["Actors on a page", [
+    "./Page",
+    "./Script",
+    "./ScriptTesting",
+    "./Film",
+    "./Host",
+    "./HostTesting",
+    "./Manner",
+    "./Move",
+    "./Pose",
+    "./Position",
+    "./View"
+  ]],
+  ["For programs, agents and tests", [
+    "./Layers",
+    "./Agent",
+    "./AgUi",
+    "./Cli",
+    "./testing",
+    "./testing/agent",
+    "./testing/Ecosystem",
+    "./ui/testing"
+  ]]
 ]
 const grouped = new Set(Array.flatMap(groups, ([, entries]) => entries))
 const loose = Array.filter(value.exports, (e) => e !== "." && !grouped.has(e))

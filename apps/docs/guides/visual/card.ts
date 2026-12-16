@@ -27,7 +27,7 @@ export const graphic = Visual.row([
 ], { gap: 48, align: "center" }).pipe(
   // Overlays are drawn over the row and take no room in it: a line from one ref's side to another's, and a note.
   Visual.withOverlay([
-    Visual.connect(build.right, test.left, { arrow: "end" }),
+    Visual.connect(build.right, test.left, { id: "build-test", arrow: "end" }),
     Visual.connect(test.right, deploy.left, { label: "green", arrow: "end", stroke: "accent" }),
     Visual.callout(deploy.top, Visual.text("Only from main", { size: 11 }), {
       anchor: Visual.Anchor.offset(deploy.top, 0, -28)
@@ -52,3 +52,14 @@ export const svg = Effect.map(scene, (drawn) => Svg.write(drawn, { colorMode: "v
 
 // `Scene.lint` checks any scene, whatever drew it: text too small or too pale, marks outside the room, overlaps.
 export const problems = Effect.map(scene, (drawn) => Scene.lint(drawn))
+
+// Where everything landed. `prepare` is `compile` with the layout kept: `boxOf` gives the box of a ref, or of anything
+// with an id (a frame's is `surround(<refs>)` unless its options name one). A connector given an `id` is the mark of
+// that id and its arrowhead `<id>.head0`: `Scene.boundsOf` gives the box round the marks named, the line end to end.
+export const places = Effect.map(Visual.prepare(graphic), (prepared) => ({
+  build: prepared.boxOf(build),
+  test: prepared.boxOf(test),
+  deploy: prepared.boxOf(deploy),
+  frame: prepared.boxOf("surround(build,test)"),
+  line: Scene.boundsOf(prepared.scene, ["build-test", "build-test.head0"])
+}))

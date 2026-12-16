@@ -11,6 +11,7 @@ bunx effect-diagram check flow.mmd                         # problems with their
 bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as scene, parts or words, --width, --widths
 bunx effect-diagram render flow.mmd                        # its build, part by part, as PNG frames in flow-frames/
 bunx effect-diagram render flow.mmd --to mp4               # or webm, mov through ffmpeg on PATH; rgba to a pipe
+bunx effect-diagram render story.json --to mp4             # a story's JSON (Story.toSpec), its entries in order
 bunx effect-diagram film hero.json --to mp4                # a film written as JSON: its cast acting on its page
 bunx effect-diagram mcp                                    # the verbs over MCP on stdio
 bunx effect-diagram doctor                                 # what it can do here: PNG, pictures, faces, ffmpeg
@@ -18,12 +19,13 @@ bunx effect-diagram doctor                                 # what it can do here
 
 The command is `effect-diagram/Cli`'s, run on `@effect/platform-bun` with every built-in type served, the default
 face measured and embedded, and PNGs through resvg in WASM. It writes a file, or a folder of frames, whole or not at
-all, and logs only on stderr. `render` also films a `.ts` module whose default export is a `Frames.Seekable`; ffmpeg
-is never a dependency. `film` records a film as the agent's `film_plan` tool reads it (a cast of the types served, each
+all, and logs only on stderr. `render` also films a story's JSON (`Story.SpecSchema`: a `type`, a `base` and `entries`,
+played in order) and a `.ts` module whose default export is a `Frames.Seekable`; ffmpeg is never a dependency. `film` records a film as the agent's `film_plan` tool reads it (a cast of the types served, each
 with a script, on a page), or a module's film, on a page of its own: PNG frames, SVG frames (`--to svg`, no
 rasterizer needed), raw RGBA or a video.
 
-Two flags, on any subcommand and before any `--`, send what a run did somewhere. `--devtools[=url]` sends traces to
+Two flags, on any subcommand and before any `--`, send what a run did somewhere (`effect-diagram --help` names them,
+and `--watch`). `--devtools[=url]` sends traces to
 Effect DevTools (`ws://localhost:34437` unless given a URL). `--otlp[=url]` sends traces, metrics and logs to an
 OpenTelemetry collector as OTLP JSON over HTTP (`http://localhost:4318` unless given a URL), under the service name
 `effect-diagram`, flushed when the command ends.

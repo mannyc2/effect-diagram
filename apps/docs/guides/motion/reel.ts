@@ -23,8 +23,8 @@ export const story = Story.make(Flowchart, base).pipe(
   }))
 )
 
-// `Story.drawAll` draws every entry in order. `Motion.gen` writes a timeline as a generator: each clip yielded plays
-// after the one before, unless the cursor `m` gives it a place of its own.
+// `Story.drawAll` draws every entry in order. `Motion.gen` writes a timeline as a generator: each clip yielded (with
+// `yield*`, as in `Effect.gen`) plays after the one before, unless the cursor `m` gives it a place of its own.
 export const timeline = Effect.gen(function*() {
   const [before, after] = yield* Story.drawAll(story)
   if (before === undefined || after === undefined) return yield* Effect.die("the story draws two entries")
@@ -36,12 +36,12 @@ export const timeline = Effect.gen(function*() {
   ]
 
   return Motion.gen(function*(m) {
-    yield Motion.show(before.prepared)
-    yield Motion.camera({ focus: [web, api, mail], duration: "600 millis" })
-    yield m.withPrev(Motion.circumscribe(api, { duration: "600 millis" }))
-    yield Motion.morph(before.prepared, after.prepared, { duration: "900 millis" })
-    yield Motion.camera("reset", { duration: "500 millis" })
-    yield Motion.hold("600 millis")
+    yield* Motion.show(before.prepared)
+    yield* Motion.camera({ focus: [web, api, mail], duration: "600 millis" })
+    yield* m.withPrev(Motion.circumscribe(api, { duration: "600 millis" }))
+    yield* Motion.morph(before.prepared, after.prepared, { duration: "900 millis" })
+    yield* Motion.camera("reset", { duration: "500 millis" })
+    yield* Motion.hold("600 millis")
   }).pipe(
     // Every frame takes the viewport's size, and a camera frames into its safe box.
     Motion.inViewport(Viewport.landscape())

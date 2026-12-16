@@ -44,7 +44,7 @@ const outOf = <M>(cx: Context, field: string, to: ReadonlyArray<string>, current
     const j = c?.index.get(current)
     return c === undefined || j === undefined ? [] : [{ t, c, j }]
   })[0]
-  const box = parent === undefined ? undefined : cx.boxes.get(`${parent.t}/${current}`)
+  const box = parent === undefined ? undefined : cx.boxes.get(Part.key({ collection: parent.t, id: current }))
   const label = `Move ${cx.label} out of ${parent === undefined ? current : nameOf(parent.c, parent.j)}`
   const guess = box === undefined || cx.home === undefined
     ? undefined
@@ -82,12 +82,9 @@ const intoOne = <M>(cx: Context, zone: string, choice: Choice, pressed: Scene.Po
 export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const out: Array<Spec<M>> = []
   const pressed = Drag.grabPoint(cx.scene, Part.key(cx.part), cx.grab)
-  for (const r of cx.catalog.refs) {
-    const field = r.at[0]
-    if (
-      r.from !== cx.part.collection || !r.parent || r.at.length !== 1 || field === undefined ||
-      cx.grab._tag === "End"
-    ) continue
+  if (cx.grab._tag === "End") return out
+  for (const r of Part.parentRefs(cx.catalog, cx.part.collection)) {
+    const field = r.field
     const current = cx.element[field]
     const held = heldBy(cx, field, r.to.includes(cx.part.collection))
     const runs = keepsRuns(cx, field)
@@ -98,8 +95,9 @@ export const intoSpecs = <M>(cx: Context): Array<Spec<M>> => {
         if (k === current || (t === cx.part.collection && held.has(k))) return
         const patch = putIn(cx, field, k, runs && t === cx.part.collection)
         const label = `Move ${cx.label} into ${nameOf(target, j)}`
-        const choice: Choice = { key: `into:${field}:${t}/${k}`, gesture: "into", label, patch, layout: [] }
-        out.push(intoOne<M>(cx, `${t}/${k}`, choice, pressed))
+        const into = Part.key({ collection: t, id: k })
+        const choice: Choice = { key: `into:${field}:${into}`, gesture: "into", label, patch, layout: [] }
+        out.push(intoOne<M>(cx, into, choice, pressed))
       })
     }
     if (r.optional && typeof current === "string") out.push(outOf(cx, field, r.to, current, runs))
@@ -137,14 +135,7 @@ const reorder = (cx: Context, to: number, n: number, first: (element: unknown) =
 
 /** The field of the part's parent reference within its own collection (a sequence's step's `in`), if it has one. */
 const ownParent = (cx: Context): string | undefined =>
-  Option.getOrUndefined(
-    Option.flatMap(
-      Array.findFirst(cx.catalog.refs, (r) =>
-        r.from === cx.part.collection && r.parent && r.at.length === 1 && r.to.includes(cx.part.collection)),
-      (r) =>
-        Array.head(r.at)
-    )
-  )
+  Option.getOrUndefined(Option.map(Part.parentRef(cx.catalog, cx.part.collection, cx.part.collection), (r) => r.field))
 
 /**
  * How many parts from index `j` on the part there holds as a run: itself and every part right after it that it
@@ -253,9 +244,10 @@ const putIn = (cx: Context, field: string, to: string | undefined, runs: boolean
 
 /** Whether the part is a line in the model: its element names a part by a reference its collection marks an end. */
 const isLine = (cx: Context): boolean =>
-  Array.some(cx.catalog.refs, (r) =>
-    r.from === cx.part.collection && r.end !== undefined && r.at.length === 1 &&
-    cx.element[r.at[0] ?? ""] !== undefined)
+  Array.some(
+    Part.fieldRefs(cx.catalog, cx.part.collection),
+    (r) => r.end !== undefined && cx.element[r.field] !== undefined
+  )
 
 /**
  * Order: an ordered collection puts the part before each sibling, or after the last, with the parts after it that it
@@ -317,20 +309,18 @@ const levels = (cx: Context, engine: Layout.Engine): boolean => {
 const levelled = (cx: Context, engines: ReadonlyArray<Layout.Engine>, drawnBy: ReadonlyArray<string>): boolean =>
   Array.some(engines, (e) => Array.contains(drawnBy, e.name) && levels(cx, e))
 
+/** Whether the press's model holds a part: what a reference's value is resolved against (`Part.resolveRef`). */
+const holds = (cx: Context) => (part: Part.Ref): boolean => cx.coll(part.collection)?.index.has(part.id) === true
+
 /** The part a part sits in (`collection/key`), by the first parent reference of its own that names one. */
 const parentOf = (cx: Context, part: string): Option.Option<string> =>
   Option.flatMap(Part.fromKey(part), (ref) => {
     const own = cx.coll(ref.collection)
     const j = own?.index.get(ref.id)
     const e = j === undefined ? undefined : own?.elements[j]
-    return Array.findFirst(cx.catalog.refs, (r) => {
-      const field = r.at[0]
-      const v = Predicate.isObject(e) && r.from === ref.collection && r.parent && field !== undefined
-        ? e[field]
-        : undefined
-      return typeof v === "string" && r.at.length === 1
-        ? Option.map(Array.findFirst(r.to, (t) => cx.coll(t)?.index.has(v) === true), (t) => `${t}/${v}`)
-        : Option.none()
+    return Array.findFirst(Part.parentRefs(cx.catalog, ref.collection), (r) => {
+      const v = Predicate.isObject(e) ? e[r.field] : undefined
+      return typeof v === "string" ? Option.map(Part.resolveRef(r, v, holds(cx)), Part.key) : Option.none()
     })
   })
 
@@ -358,9 +348,7 @@ const apartFrom = (cx: Context, other: Option.Option<string>) => {
 const otherEnd = (cx: Context, q: Option.Option<Part.RefSite>): Option.Option<string> =>
   Option.flatMap(q, (ref) => {
     const v = Option.getOrUndefined(Option.map(Array.head(ref.at), (field) => cx.element[field]))
-    return typeof v === "string"
-      ? Option.map(Array.findFirst(ref.to, (t) => cx.coll(t)?.index.has(v) === true), (t) => `${t}/${v}`)
-      : Option.none()
+    return typeof v === "string" ? Option.map(Part.resolveRef(ref, v, holds(cx)), Part.key) : Option.none()
   })
 
 /**
@@ -378,12 +366,12 @@ export const endSpecs = <M>(
   if (cx.grab._tag !== "End") return []
   const out: Array<Spec<M>> = []
   const [id, el, nested] = [cx.own.info.id, cx.element, levelled(cx, engines, drawnBy)]
-  for (const r of cx.catalog.refs) {
-    const field = r.at[0]
-    if (r.from !== cx.part.collection || r.end !== cx.grab.end || r.at.length !== 1 || !field) continue
+  for (const r of Part.fieldRefs(cx.catalog, cx.part.collection)) {
+    const field = r.field
+    if (r.end !== cx.grab.end) continue
     // Only an end the element has: a step among lines (a sequence's else) has none to move.
     if (el[field] === undefined) continue
-    const q = Array.findFirst(cx.catalog.refs, (q) => q.from === r.from && q.end !== undefined && q.end !== r.end)
+    const q = Array.findFirst(Part.refsFrom(cx.catalog, r.from), (q) => q.end !== undefined && q.end !== r.end)
     // The line's other end: a part is taken only by a line that shares it (decided once, not per line).
     const sharesOther = Option.match(Option.flatMap(q, (q) => Array.head(q.at)), {
       onNone: () => (_: Rec) => true,
@@ -399,10 +387,12 @@ export const endSpecs = <M>(
       const target = cx.coll(t)
       if (target === undefined) continue
       Array.forEach(target.keys, (k, j) => {
-        if (taken.has(k) || !apart(`${t}/${k}`)) return
-        const [box, label] = [cx.boxes.get(`${t}/${k}`), `Connect ${cx.label} ${r.end} ${nameOf(target, j)}`]
+        const to = Part.key({ collection: t, id: k })
+        if (taken.has(k) || !apart(to)) return
+        const box = cx.boxes.get(to)
+        const label = `Connect ${cx.label} ${r.end} ${nameOf(target, j)}`
         const patch: Patch.Patch = [{ op: "replace", path: at(cx, field), value: k }]
-        out.push(fixed({ key: `end:${field}:${t}/${k}`, gesture: "end", label, patch, layout: [] }, box && center(box)))
+        out.push(fixed({ key: `end:${field}:${to}`, gesture: "end", label, patch, layout: [] }, box && center(box)))
       })
     }
   }

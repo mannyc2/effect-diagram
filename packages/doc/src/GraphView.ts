@@ -11,6 +11,7 @@ import * as Graph from "effect/Graph"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Keys from "./internal/model/keys.ts"
+import * as PartRef from "./internal/model/ref.ts"
 import type * as Part from "./Part.ts"
 
 // Benign memo (PAT-19): a pure function of its key, so a copy or a proxy of the key only misses the cache.
@@ -27,7 +28,7 @@ export const of = <M, E>(self: Part.Cataloged<M, E>) => {
     const ends = coll.ends
     if (ends === undefined) return []
     const site = (end: "from" | "to") =>
-      Array.findFirst(self.catalog.refs, (r) => r.from === coll.key && r.end === end && r.at.length === 1)
+      Array.findFirst(PartRef.fieldRefs(self.catalog, coll.key), (r) => r.end === end)
     return Option.match(Option.all([site("from"), site("to")]), {
       onNone: () => [],
       onSome: (sites) => [{ coll, ends, sites }]
@@ -43,7 +44,7 @@ export const of = <M, E>(self: Part.Cataloged<M, E>) => {
       for (const c of colls) {
         if (!targets.has(c.key)) continue
         for (const id of Keys.keysOf(Keys.elementsOf(model, c.key), c)) {
-          const key = `${c.key}/${id}`
+          const key = PartRef.key({ collection: c.key, id })
           if (!at.has(key)) at.set(key, Graph.addNode(g, { collection: c.key, id }))
         }
       }
@@ -55,7 +56,10 @@ export const of = <M, E>(self: Part.Cataloged<M, E>) => {
             const field = ends[k]
             const end = field !== undefined ? Keys.valueAt(elements[i], [field]) : undefined
             return typeof end === "string"
-              ? Array.findFirst(sites[k].to, (key) => Option.fromUndefinedOr(at.get(`${key}/${end}`)))
+              ? Array.findFirst(
+                sites[k].to,
+                (collection) => Option.fromUndefinedOr(at.get(PartRef.key({ collection, id: end })))
+              )
               : Option.none()
           }
           const edge = Option.all([vertex(0), vertex(1)])

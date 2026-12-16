@@ -334,3 +334,24 @@ describe("Patch.rebase", () => {
     expect(Patch.rebase([label("/title")], Patch.empty)).toEqual(Option.some([label("/title")]))
   })
 })
+
+describe("Patch.rebase and Patch.resolve agree on index tokens (B16)", () => {
+  const label = (path: string): Patch.Operation => ({ op: "replace", path, value: "L" })
+  const removeAt = (path: string): Patch.Operation => ({ op: "remove", path })
+  const resolves = (path: string) => Result.isSuccess(Patch.resolve(Toy)(example, [label(path)]))
+  const paths = (patch: Option.Option<Patch.Patch>) => Option.map(patch, Array.map((op) => op.path))
+
+  it("reads `0` and `1` as indexes and `01` as none, both when resolving and when rebasing", () => {
+    expect([resolves("/nodes/0/label"), resolves("/nodes/1/label"), resolves("/nodes/01/label")]).toEqual(
+      [true, true, false]
+    )
+    expect(paths(Patch.rebase([label("/nodes/1/label")], [removeAt("/nodes/0")]))).toEqual(
+      Option.some(["/nodes/0/label"])
+    )
+    expect(Patch.rebase([label("/nodes/0/label")], [removeAt("/nodes/0")])).toEqual(Option.none())
+    // `01` names no index, so no change to the list moves it: kept as written, as `resolve` refuses it as written.
+    expect(paths(Patch.rebase([label("/nodes/01/label")], [removeAt("/nodes/0")]))).toEqual(
+      Option.some(["/nodes/01/label"])
+    )
+  })
+})

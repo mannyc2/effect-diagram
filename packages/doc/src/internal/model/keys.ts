@@ -1,23 +1,27 @@
 /**
  * The plain half of `Part`: element keys, JSON Pointer tokens, the selector test, deep equality and the nearest id,
- * with no Schema and no effects, so Schema-free drawings, drags and plain patches key parts the way the catalog does.
+ * with no Schema values and no effects, so Schema-free drawings, drags and plain patches key parts the way the catalog
+ * does.
  */
 import * as Array from "effect/Array"
 import { memoize, pipe } from "effect/Function"
-import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import type * as Schema from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
-import type * as Part from "./partTypes.ts"
+import type { Catalog, Keying, RefSite } from "./ref.ts"
+import * as Ref from "./ref.ts"
+
+export { escape, isIndex, isPointer, parsePointer, pointer } from "./ref.ts"
+export type { Catalog, Collection, Keying, RefSite, Role, ValueField } from "./ref.ts"
 
 /** Plain error text from an unknown thrown value. */
 export const errorMessage = (u: unknown): string => (u instanceof Error ? u.message : globalThis.String(u))
 
 /** A collection as plain code needs it: its key, its id field, and an edge's two end fields when it has both. */
-export interface Coll extends Part.Keying {
+export interface Coll extends Keying {
   readonly id: string
 }
 
@@ -86,7 +90,7 @@ export const eachCollection = (
 }
 
 /** A catalog's collections with their end fields: the `end: "from"` and `end: "to"` sites on an element's own fields. */
-export const collsOf: (catalog: Part.Catalog) => Colls = /*#__PURE__*/ memoize((catalog: Part.Catalog): Colls => {
+export const collsOf: (catalog: Catalog) => Colls = /*#__PURE__*/ memoize((catalog: Catalog): Colls => {
   const end = (key: string, which: "from" | "to") =>
     pipe(
       Array.findFirst(catalog.refs, (r) => r.from === key && r.end === which && r.at.length === 1),
@@ -100,7 +104,7 @@ export const collsOf: (catalog: Part.Catalog) => Colls = /*#__PURE__*/ memoize((
 })
 
 /** Each element's key: its id; else `from->to` when both ends are set (`#2` for a repeat); else `#index`. */
-export const keysOf = (elements: ReadonlyArray<unknown>, coll: Part.Keying): Array<string> => {
+export const keysOf = (elements: ReadonlyArray<unknown>, coll: Keying): Array<string> => {
   const seen = new Map<string, number>()
   const field = coll.id ?? "id"
   return Array.map(elements, (e, i) => {
@@ -121,25 +125,7 @@ export const keysOf = (elements: ReadonlyArray<unknown>, coll: Part.Keying): Arr
 export const idField = (colls: ReadonlyArray<Coll>, key: string): Option.Option<string> =>
   Option.map(Array.findFirst(colls, (c) => c.key === key), (c) => c.id)
 
-/** Strict RFC 6901 JSON Pointer syntax: `""` or leading `/`, with `~` only as `~0` or `~1`. */
-export const isPointer = (s: string): boolean => s === "" || (String.startsWith(s, "/") && !/~(?![01])/.test(s))
-/** Strict RFC 6901 array index token: `"0"` or positive digits without leading zeros. */
-export const isIndex = (t: string): boolean => /^(?:0|[1-9]\d*)$/.test(t)
-/** A token as pointer text: `~` as `~0`, `/` as `~1`. Most tokens hold neither and come back as they are. */
-export const escape = (token: string): string => /[~/]/.test(token) ? JsonPointer.escapeToken(token) : token
-const unescapeToken = (token: string): string => /~/.test(token) ? JsonPointer.unescapeToken(token) : token
-/** Unescapes a strict RFC 6901 JSON Pointer, or `undefined` when malformed. */
-export const parsePointer = (pointer: string): Array<string> | undefined =>
-  !isPointer(pointer)
-    ? undefined
-    : pointer === ""
-    ? []
-    : Array.map(String.split(String.slice(pointer, 1), "/"), unescapeToken)
-
-export const tokens = (pointer: string): Array<string> => parsePointer(pointer) ?? []
-
-export const pointer = (parts: ReadonlyArray<string | number>): string =>
-  Array.join(Array.map(parts, (p) => "/" + escape(globalThis.String(p))), "")
+export const tokens = (pointer: string): Array<string> => Ref.parsePointer(pointer) ?? []
 
 /**
  * Every element's token in a pointer: its key where that names it (the first of equal keys), else its index —
@@ -168,23 +154,23 @@ export const tokenPath = (colls: Colls, doc: unknown, path: PropPath, add = fals
   const [head, index, ...rest] = parts
   const coll = Array.findFirst(colls, (c) => c.key === head)
   const elements = isRec(doc) ? doc[globalThis.String(head)] : undefined
-  if (Option.isNone(coll) || typeof index !== "number" || !Array.isArray(elements)) return pointer(parts)
+  if (Option.isNone(coll) || typeof index !== "number" || !Array.isArray(elements)) return Ref.pointer(parts)
   if (add && rest.length === 0 && index >= elements.length) {
     const keys = keysOf(elements, coll.value)
     let t: string | number = keys.includes("-") ? elements.length : "-"
     while (t !== "-" && keys.includes(globalThis.String(t))) t = `#${t}`
-    return pointer([coll.value.key, t])
+    return Ref.pointer([coll.value.key, t])
   }
   const tokens = memo?.get(elements) ?? tokensOf(keysOf(elements, coll.value))
   memo?.set(elements, tokens)
-  return pointer([coll.value.key, tokens[index] ?? index, ...rest])
+  return Ref.pointer([coll.value.key, tokens[index] ?? index, ...rest])
 }
 
 /** The value at one key of a record or one index of an array, undefined when it holds none of its own there. */
 const child = (at: unknown, k: PropertyKey): unknown => {
   if (typeof k === "symbol") return undefined
   const key = globalThis.String(k)
-  if (Array.isArray(at)) return isIndex(key) ? at[Number(key)] : undefined
+  if (Array.isArray(at)) return Ref.isIndex(key) ? at[Number(key)] : undefined
   return isRec(at) && Record.has(at, key) ? at[key] : undefined
 }
 
@@ -192,7 +178,7 @@ const badArrayIndex = (doc: unknown, parts: ReadonlyArray<string>): boolean => {
   let at = doc
   for (const t of parts) {
     if (Array.isArray(at)) {
-      if (t !== "-" && !isIndex(t)) return true
+      if (t !== "-" && !Ref.isIndex(t)) return true
       at = t === "-" ? undefined : at[Number(t)]
     } else at = child(at, t)
   }
@@ -205,7 +191,7 @@ const badArrayIndex = (doc: unknown, parts: ReadonlyArray<string>): boolean => {
  * `undefined`.
  */
 export const resolvePath = (colls: Colls, doc: unknown, path: string): string | undefined => {
-  const parts = parsePointer(path)
+  const parts = Ref.parsePointer(path)
   if (parts === undefined) return undefined
   const [head = "", token, ...rest] = parts
   if (token === undefined || !Array.some(colls, (c) => c.key === head)) {
@@ -213,13 +199,13 @@ export const resolvePath = (colls: Colls, doc: unknown, path: string): string | 
   }
   const elements = elementsOf(doc, head)
   const i = indexOf(colls, doc, head, token)
-  if (i >= 0) return badArrayIndex(elements[i], rest) ? undefined : pointer([head, i, ...rest])
-  if (token === "-" || isIndex(token)) {
+  if (i >= 0) return badArrayIndex(elements[i], rest) ? undefined : Ref.pointer([head, i, ...rest])
+  if (token === "-" || Ref.isIndex(token)) {
     return token === "-" || !badArrayIndex(elements[Number(token)], rest) ? path : undefined
   }
   if (/^#+(?:0|[1-9]\d*)$/.test(token)) {
     const idx = Number(String.replace(token, /^#+/, ""))
-    return idx <= elements.length && !badArrayIndex(elements[idx], rest) ? pointer([head, idx, ...rest]) : undefined
+    return idx <= elements.length && !badArrayIndex(elements[idx], rest) ? Ref.pointer([head, idx, ...rest]) : undefined
   }
   return undefined
 }
@@ -244,14 +230,14 @@ export const elementsOf = (doc: unknown, key: string): ReadonlyArray<unknown> =>
   isRec(doc) && Array.isArray(doc[key]) ? doc[key] : []
 
 /** The index of part `id` in collection `key`, -1 when there is none. */
-export const indexOf = (colls: ReadonlyArray<Part.Keying>, doc: unknown, key: string, id: string): number =>
+export const indexOf = (colls: ReadonlyArray<Keying>, doc: unknown, key: string, id: string): number =>
   Option.match(Array.findFirst(colls, (c) => c.key === key), {
     onNone: () => -1,
     onSome: (coll) => keysOf(elementsOf(doc, key), coll).indexOf(id)
   })
 
 /** Every value at the catalog's reference sites: the site, the element and its index, the path in it, the value. */
-export const references = (refs: ReadonlyArray<Part.RefSite>, doc: unknown) =>
+export const references = (refs: ReadonlyArray<RefSite>, doc: unknown) =>
   Array.flatMap(refs, (site) =>
     Array.flatMap(
       elementsOf(doc, site.from),
@@ -334,7 +320,7 @@ export const picks = (selector: Selector, type: string, collection: string, key:
   if (
     (selector.type !== undefined && selector.type !== type) ||
     (selector.collection !== undefined && selector.collection !== collection) ||
-    (selector.ids && !selector.ids.includes(key) && !selector.ids.includes(`${collection}/${key}`))
+    (selector.ids && !selector.ids.includes(key) && !selector.ids.includes(Ref.key({ collection, id: key })))
   ) return false
   if (!isRec(element)) return selector.class === undefined && !selector.where
   const own = child(element, "class")

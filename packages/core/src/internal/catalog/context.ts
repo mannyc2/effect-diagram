@@ -156,15 +156,13 @@ export const contextOf = (
   const boxes = boxesOf(scene)
   const e = own.elements[i]
   const element: Rec = Predicate.isObject(e) ? e : {}
-  const parentRef = Option.flatMap(
-    Array.findFirst(catalog.refs, (r) => r.from === part.collection && r.parent && r.at.length === 1),
-    (r) => Array.head(r.at)
-  )
-  const parentOf = (x: unknown) => Option.isSome(parentRef) && Predicate.isObject(x) ? x[parentRef.value] : undefined
+  const parentField = Option.map(Part.parentRef(catalog, part.collection), (r) => r.field)
+  const parentOf = (x: unknown) =>
+    Option.isSome(parentField) && Predicate.isObject(x) ? x[parentField.value] : undefined
   const placed: Array<Placed> = []
   for (let j = 0; j < own.elements.length; j++) {
     const id = own.keys[j]
-    const box = id === undefined ? undefined : boxes.get(`${part.collection}/${id}`)
+    const box = id === undefined ? undefined : boxes.get(Part.key({ collection: part.collection, id }))
     if (id !== undefined && box !== undefined && parentOf(own.elements[j]) === parentOf(e)) placed.push({ j, id, box })
   }
   const home = boxes.get(Part.key(part))

@@ -8,6 +8,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
+import * as Ids from "../scene/ids.ts"
 import { arrange, claim, fail } from "./arrange.ts"
 import { boxIn, type Env, type Laid, laid, link, qualified, reach, sides, tight } from "./laid.ts"
 import * as Leaf from "./leaf.ts"
@@ -64,7 +65,7 @@ const labelOf = (r: Surround, id: string, scope: Laid, env: Env, relay: Relay): 
     content: label,
     options: { size: "label", fill: "text2" }
   })
-  return Leaf.text(node, LOOSE, { names: [], ownId: `${id}.label`, prefix: scope.prefix }, env)
+  return Leaf.text(node, LOOSE, { names: [], ownId: Ids.sub(id, "label"), prefix: scope.prefix }, env)
 }
 
 /** A surround's frame around its nodes, with its label in a band of its own above or below them. */
@@ -115,7 +116,7 @@ const byId: Order.Order<Frame> = /*#__PURE__*/ Order.mapInput(String.Order, (f: 
 const ownerOf = (seen: Map<string, number>, id: string): string => {
   const n = (seen.get(id) ?? 0) + 1
   seen.set(id, n)
-  return n === 1 ? id : `${id}#${n}`
+  return n === 1 ? id : Ids.nth(id, n)
 }
 
 const opsOf = (scope: Laid, relations: ReadonlyArray<Relation>, idx: Names.Index) => {

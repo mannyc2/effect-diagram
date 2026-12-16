@@ -22,12 +22,10 @@ dist/internal/model/check.d.ts
 dist/internal/model/check.js
 dist/internal/model/keys.d.ts
 dist/internal/model/keys.js
-dist/internal/model/partTypes.d.ts
-dist/internal/model/partTypes.js
 dist/internal/model/patch.d.ts
 dist/internal/model/patch.js
-dist/internal/model/problem.d.ts
-dist/internal/model/problem.js
+dist/internal/model/ref.d.ts
+dist/internal/model/ref.js
 dist/internal/run/run.d.ts
 dist/internal/run/run.js
 dist/internal/run/sliced.d.ts

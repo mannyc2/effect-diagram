@@ -17,6 +17,7 @@ import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import { reducedMotion } from "./dom.ts"
 
 /** One form of a type's one-liner: the width its range starts at, and its scene. */
 export interface Form {
@@ -110,11 +111,10 @@ export const start = (box: HTMLElement, forms: unknown): () => void => {
     draw()
     ;[pending, last] = state.moving === undefined ? [0, 0] : [requestAnimationFrame(tick), now]
   }
-  const reduced = (): boolean => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
   const observer = new ResizeObserver((entries) => {
     if (!box.isConnected) return stop()
     const width = entries[0]?.contentRect.width ?? 0
-    const next = width > 0 ? resized(state, forms, width, reduced()) : state
+    const next = width > 0 ? resized(state, forms, width, reducedMotion()) : state
     if (next === state) return
     state = next
     if (pending === 0) pending = requestAnimationFrame(tick)

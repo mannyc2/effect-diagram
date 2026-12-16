@@ -8,6 +8,8 @@
  * HtmlHydrate), so a button pressed while the island loaded is pressed again once it has adopted the page.
  */
 
+import { fetchJson } from "./dom.ts"
+
 /** What an island module gives the loader: hydrate the place from its state, calling `live` once it has adopted. */
 export interface Island {
   readonly start: (place: HTMLElement, state: unknown, live: () => void) => void
@@ -33,11 +35,7 @@ export const onFirstUse = (name: string, now: boolean, load: () => Promise<Islan
     const start = (): void => {
       if (started) return
       started = true
-      // @effect-diagnostics-next-line globalFetch:off -- the loader runs before Effect loads: a first load carries none
-      const state = fetch(place.dataset["state"] ?? "").then((r) => {
-        if (!r.ok) throw new Error(`${r.status}`)
-        return r.json()
-      })
+      const state = fetchJson(place.dataset["state"] ?? "")
       void Promise.all([load(), state]).then(([island, s]) =>
         island.start(place, s, () => {
           live = true

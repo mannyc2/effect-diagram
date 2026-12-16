@@ -16,6 +16,7 @@ import * as Schema from "effect/Schema"
 import { UiSchema } from "effect/ui"
 import type { Renderer } from "effect/ui"
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
+import { importWithJson, reducedMotion } from "./dom.ts"
 
 const RoomMessage = UiSchema.TaggedEnum({ SlidWidth: { width: Schema.Finite } })
 
@@ -61,17 +62,11 @@ export const render = (key: string, props: Props) =>
  */
 const morphOnFirstMove = (place: HTMLElement, forms: string): void => {
   const moved = (): void => {
-    if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true) return
+    if (reducedMotion()) return
     const url = Url.fromString(`/assets/${morphEntry}.js`, location.href)
     if (Result.isFailure(url)) return
     place.removeEventListener("input", moved)
-    const morph: Promise<typeof import("./RoomMorph.ts")> = import(url.success.href)
-    // @effect-diagnostics-next-line globalFetch:off -- a static file, fetched as islands/load.ts fetches a state
-    const drawn = fetch(forms).then((r): Promise<unknown> => {
-      if (!r.ok) throw new Error(`${r.status}`)
-      return r.json()
-    })
-    void Promise.all([morph, drawn]).then(([m, f]) => {
+    void importWithJson<typeof import("./RoomMorph.ts")>(url.success.href, forms).then(([m, f]) => {
       const el = document.getElementById(box)
       if (el !== null) m.start(el, f)
     }, () => place.addEventListener("input", moved))

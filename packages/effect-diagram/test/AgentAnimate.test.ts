@@ -9,14 +9,17 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as RpcTest from "effect/rpc/RpcTest"
+import * as Schema from "effect/Schema"
 import { host } from "./host.ts"
 
 const types = Diagram.register([flowchart])
 const live = Agent.handlers.pipe(Layer.provideMerge(Layer.merge(host, types)))
 const client = RpcTest.makeClient(Agent.Verbs)
 const diagram = { type: "flowchart", model: Flowchart.guide.example }
+const decode = Schema.decodeUnknownExit(Agent.AnimateParams)
 
 layer(live)("Agent's animate verb", (it) => {
   it.effect("is a verb with a description, so the CLI and MCP offer it", () =>
@@ -93,5 +96,29 @@ layer(live)("Agent's animate verb", (it) => {
       const layer = yield* verbs.animate({ diagram, story: [{ _tag: "Layer", id: "x", model: { nodes: 1 } }] })
       expect(layer.ok).toBe(false)
       expect(layer.problems[0]?.at).toBe("/story")
+    }))
+
+  it.effect("a pulse previews mid-way too: keyframes at each clip's end and the middle of each that moves", () =>
+    Effect.gen(function*() {
+      const verbs = yield* client
+      const answer = yield* verbs.animate({
+        diagram,
+        motion: { clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }] },
+        as: "frames"
+      })
+      // The diagram shown at 0 (a window of no length), then the pulse from 0 to 400: its middle, 200, and its end.
+      const frames = answer.frames ?? []
+      expect([answer.durationMs, Array.map(frames, (f) => f.atMs)]).toEqual([400, [0, 200, 400]])
+      // At 200 the pulse is on: not the diagram at rest, as it is at 0 and at 400.
+      expect(frames[1]?.svg).not.toBe(frames[2]?.svg)
+    }))
+
+  it.effect("the audit's rate is above 0 and at most 120 a second: a request past it is refused, a call capped", () =>
+    Effect.gen(function*() {
+      expect(Array.map([120, 1e9, 0], (fps) => Exit.isSuccess(decode({ diagram, fps })))).toEqual([true, false, false])
+      // Called with no request to read, a rate past the cap samples at 120: 49 looks over 400 ms, not 4 × 10⁸.
+      const motion = { clips: [{ clip: { _tag: "Emphasis", target: "nodes/check", preset: "pulse", duration: 400 } }] }
+      const capped = yield* Agent.animate({ diagram, motion, fps: 1e9 })
+      expect(capped).toEqual({ ...(yield* Agent.animate({ diagram, motion, fps: 120 })), ref: capped.ref })
     }))
 })

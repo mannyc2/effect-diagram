@@ -5,7 +5,9 @@
  *
  * Every expected value is worked out from the inputs. A story's base shows at once and rests 600 ms (`Story`'s hold);
  * each later entry moves in over 200 ms (`Motion.show`'s default transition), then rests 600 ms. The keyframes are at
- * the end of each of those clips, and no more than twelve.
+ * the end of each of those clips and the middle of each that moves (no hold), and no more than twelve. Each call is
+ * compiled once, for its answer and its animation both: one ref stored a call. A run reads its own context, never
+ * the one its handler was made in.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
@@ -18,6 +20,7 @@ import * as AgUiSchema from "effect/ai/AgUiSchema"
 import * as LanguageModel from "effect/ai/LanguageModel"
 import type * as AiResponse from "effect/ai/Response"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Schema from "effect/Schema"
@@ -35,41 +38,71 @@ const finish = (reason: "stop" | "tool-calls"): Part => ({
   usage: { inputTokens: { total: 1 }, outputTokens: { total: 1 } }
 })
 
-/** A model that answers each call with its next round of parts. */
-const scripted = (rounds: ReadonlyArray<ReadonlyArray<Part>>) =>
+/** Where something runs: the handler's making or the run, each setting it its own way. */
+class Where extends Context.Reference<string>("test/Where", { defaultValue: () => "nowhere" }) {}
+
+/** A model that answers each call with its next round of parts, saying in `heard` where each call ran. */
+const scripted = (rounds: ReadonlyArray<ReadonlyArray<Part>>, heard: Array<string>) =>
   Layer.effect(
     LanguageModel.LanguageModel,
     Effect.suspend(() => {
       let round = 0
       return LanguageModel.make({
         generateText: () => Effect.succeed([]),
-        streamText: () => Stream.suspend(() => Stream.fromIterable(rounds[round++] ?? []))
+        streamText: () =>
+          Stream.unwrap(Effect.map(Effect.service(Where), (where) => {
+            heard.push(where)
+            return Stream.fromIterable(rounds[round++] ?? [])
+          }))
       })
     })
   )
 
-/** The events of one run of `AgUi.handler()` over the scripted model. */
-const runOver = (rounds: ReadonlyArray<ReadonlyArray<Part>>) =>
+/** The refs store, counting what is put in it: one ref a compile of an `animate` call. */
+const counted = (puts: { count: number }) =>
+  Layer.effect(
+    Agent.Refs,
+    Effect.map(Effect.service(Agent.Refs), (refs) =>
+      Agent.Refs.of({
+        ...refs,
+        put: (input) => {
+          puts.count++
+          return refs.put(input)
+        }
+      }))
+  ).pipe(Layer.provide(Agent.refs()))
+
+/**
+ * The events of one run of `AgUi.handler()` over the scripted model, the handler made under `Where` "the handler" and
+ * run under "the run"; the refs put, and where each call to the model ran.
+ */
+const runWith = (rounds: ReadonlyArray<ReadonlyArray<Part>>) =>
   Effect.gen(function*() {
-    const agUi = yield* AgUi.handler()
-    return yield* Stream.runCollect(agUi.run({
+    const [puts, heard]: [{ count: number }, Array<string>] = [{ count: 0 }, []]
+    const agUi = yield* AgUi.handler().pipe(
+      Effect.provideService(Where, "the handler"),
+      Effect.provide(
+        Layer.mergeAll(
+          scripted(rounds, heard),
+          counted(puts),
+          Diagram.register([Flowchart]),
+          Testing.fixedText(),
+          Text.layerFontsBuiltin
+        )
+      )
+    )
+    const events = yield* Stream.runCollect(agUi.run({
       threadId: "thread-1",
       runId: "run-1",
       messages: [{ id: "m-1", role: "user", content: "Show the plan becoming a shipment." }],
       tools: [],
       context: []
-    }))
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        scripted(rounds),
-        Agent.refs(),
-        Diagram.register([Flowchart]),
-        Testing.fixedText(),
-        Text.layerFontsBuiltin
-      )
-    )
-  )
+    })).pipe(Effect.provideService(Where, "the run"))
+    return { events, puts: puts.count, heard }
+  })
+
+/** The events of one run of `AgUi.handler()` over the scripted model. */
+const runOver = (rounds: ReadonlyArray<ReadonlyArray<Part>>) => Effect.map(runWith(rounds), (r) => r.events)
 
 /** What a tool result carries, read from its JSON. */
 const answerOf = (event: AgUiSchema.Event | undefined) =>
@@ -92,7 +125,7 @@ describe("AgUi's animate", () => {
       ]
       // The arguments as the model writes them, in two pieces.
       const written = [`{"diagram":${yield* writeJson(diagram)},`, `"story":${yield* writeJson(story)}}`]
-      const events = yield* runOver([
+      const { events, heard, puts } = yield* runWith([
         [
           { type: "tool-params-start", id: "call-1", name: "animate" },
           ...Array.map(written, (delta): Part => ({ type: "tool-params-delta", id: "call-1", delta })),
@@ -143,16 +176,22 @@ describe("AgUi's animate", () => {
       })
       const custom = events[7]
       const animation = custom?.type === "CUSTOM" ? (custom.value as AgUi.Animation) : undefined
+      // Each clip's end, and 700, the middle of b's move in from 600 to 800; the holds have no middle.
       expect(animation).toEqual({
         toolCallId: "call-1",
         durationMs: 1400,
         labels,
-        frames: Array.map([0, 600, 800, 1400], (atMs) => ({ atMs, svg: expect.stringMatching(/^<svg/) }))
+        frames: Array.map([0, 600, 700, 800, 1400], (atMs) => ({ atMs, svg: expect.stringMatching(/^<svg/) }))
       })
       // The first keyframe is the base, which has no Ship; the last is b at rest, which draws it.
       expect(animation?.frames[0]?.svg).toContain(">Plan</tspan>")
       expect(animation?.frames[0]?.svg).not.toContain("Ship")
-      expect(animation?.frames[3]?.svg).toContain(">Ship</tspan>")
+      expect(animation?.frames[4]?.svg).toContain(">Ship</tspan>")
+      // Mid-move, b is on its way: drawn, but not yet as it rests.
+      expect(animation?.frames[2]?.svg).toContain(">Ship</tspan>")
+      expect(animation?.frames[2]?.svg).not.toBe(animation?.frames[4]?.svg)
+      // One compile for the answer and the animation; both rounds of the model ran in the run's own context.
+      expect([puts, heard]).toEqual([1, ["the run", "the run"]])
     }))
 
   it.effect("a failing animate: refused, with no animation; the model breaking next ends the run with RUN_ERROR", () =>

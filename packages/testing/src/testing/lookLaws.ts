@@ -77,11 +77,13 @@ const unpainted = (a: Scene.Scene, b: Scene.Scene): Option.Option<string> => {
   if (a.marks.length !== b.marks.length) return Option.some(`${b.marks.length} marks, not ${a.marks.length}`)
   const moved = Array.findFirst(Array.zip(a.marks, b.marks), ([m, n]) => !Patch.same(shapeOf(m), shapeOf(n)))
   if (Option.isSome(moved)) {
-    const [x, y] = [shapeOf(moved.value[0]), shapeOf(moved.value[1])]
+    const x = shapeOf(moved.value[0])
+    const y = shapeOf(moved.value[1])
     const fields = Array.filter(Array.dedupe([...Record.keys(x), ...Record.keys(y)]), (k) => !Patch.same(x[k], y[k]))
     return Option.some(`${moved.value[0].id} changes its ${Array.join(fields, ", ")}`)
   }
-  const [p, q] = [frameOf(a), frameOf(b)]
+  const p = frameOf(a)
+  const q = frameOf(b)
   const changed = Array.filter(Record.keys(p), (k) => !Patch.same(p[k], q[k]))
   if (changed.length > 0) return Option.some(`the scene changes its ${Array.join(changed, ", ")}`)
   return Patch.same(Scene.parts(a), Scene.parts(b)) ? Option.none() : Option.some("the parts change")
@@ -92,12 +94,14 @@ const unrepainted = (a: Scene.Scene, b: Scene.Scene): Option.Option<string> => {
   if (a.marks.length !== b.marks.length) return Option.some(`${a.marks.length} marks, not ${b.marks.length}`)
   const off = Array.findFirst(Array.zip(a.marks, b.marks), ([m, n]) => !Patch.same(rec(m), rec(n)))
   if (Option.isSome(off)) {
-    const [x, y] = [rec(off.value[0]), rec(off.value[1])]
+    const x = rec(off.value[0])
+    const y = rec(off.value[1])
     const fields = Array.filter(Array.dedupe([...Record.keys(x), ...Record.keys(y)]), (k) => !Patch.same(x[k], y[k]))
     return Option.some(`${off.value[0].id} keeps its ${Array.join(fields, ", ")} from before`)
   }
   if (!Patch.same(a.defs, b.defs)) return Option.some("the defs are not the draw's")
-  const [p, q] = [frameOf(a), frameOf(b)]
+  const p = frameOf(a)
+  const q = frameOf(b)
   const changed = Array.filter(Record.keys(p), (k) => !Patch.same(p[k], q[k]))
   if (changed.length > 0) return Option.some(`the scene's ${Array.join(changed, ", ")} differ`)
   // A repaint keeps every swatch it had (`Scene.repaint`), so it may hold more than a draw names, but not other ones.

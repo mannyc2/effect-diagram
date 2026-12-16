@@ -152,7 +152,8 @@ const slid = (
     Array.map(frame.marks, (m) => {
       // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
       const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
-      const [was, now] = [from.get(own) ?? [], to.get(own) ?? []]
+      const was = from.get(own) ?? []
+      const now = to.get(own) ?? []
       const box = drawnBox(frame, m)
       const at = (places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))
       if (was.length + now.length === 0) return Option.some(`${m.id} is in neither scene`)
@@ -206,9 +207,11 @@ export const reducedCuts = <M, E>(
     [...Array.map(first, (m) => [m, m] as const), ...Array.zip(first, Array.drop(first, 1))],
     ([a, b]) =>
       Effect.gen(function*() {
-        const [from, to] = [yield* draw(a), yield* draw(b)]
+        const from = yield* draw(a)
+        const to = yield* draw(b)
         const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
-        const [was, now] = [boxesOf(from), boxesOf(to)]
+        const was = boxesOf(from)
+        const now = boxesOf(to)
         for (const [i, frame] of frames.entries()) {
           // The first and the last frame are the two scenes themselves.
           if (frame === from || frame === to) continue
@@ -258,7 +261,9 @@ export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<La
     [{ a: 200, b: 100, c: 300, o: 150, p: -100 }, { a: 100, b: 50, c: 50, o: 300, p: 300 }],
     (h) =>
       Effect.gen(function*() {
-        const [a, b, c] = [Motion.hold(h.a), Motion.hold(h.b), Motion.hold(h.c)]
+        const a = Motion.hold(h.a)
+        const b = Motion.hold(h.b)
+        const c = Motion.hold(h.c)
         const left = holdsOf(Motion.gen(function*(m) {
           yield m.seq([m.seq([a, m.overlap(h.o, b)]), m.overlap(h.p, c)])
         }))
@@ -288,10 +293,12 @@ const Frames = /*#__PURE__*/ Schema.Struct({
 const filmedOff = (frame: number, fps: Units.Fps, t: number): string | undefined => {
   const [num, den] = typeof fps === "number" ? [fps, 1] : fps
   const film = (durationMs: number) => Film.times({ durationMs, sample: () => SHOWN }, fps)
-  const [onEnd, past] = [film(t), film(t + 1e-3)]
+  const onEnd = film(t)
+  const past = film(t + 1e-3)
   const mid = Math.floor(frame / 2)
   const exact = BigInt(mid) * 1000n * BigInt(den)
-  const [whole, rest] = [globalThis.Number(exact / BigInt(num)), exact % BigInt(num)]
+  const whole = globalThis.Number(exact / BigInt(num))
+  const rest = exact % BigInt(num)
   const midAt = onEnd[mid] ?? globalThis.Number.NaN
   if (onEnd.length !== frame + 1 || onEnd[frame] !== t) {
     return `a film ${t} ms long is filmed in ${onEnd.length} frames, the last at ${onEnd[onEnd.length - 1]} ms`
@@ -323,13 +330,15 @@ export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawRes
         const fps = RATES[rate] ?? 30
         const [num, den] = typeof fps === "number" ? [fps, 1] : fps
         const exact = BigInt(frame) * 1000n * BigInt(den)
-        const [whole, rest] = [exact / BigInt(num), exact % BigInt(num)]
+        const whole = exact / BigInt(num)
+        const rest = exact % BigInt(num)
         const t = Units.frameTime(frame, fps)
         const at = { fps: `${num}/${den}`, frame }
         if (rest === 0n ? t !== globalThis.Number(whole) : Math.floor(t) !== globalThis.Number(whole)) {
           return yield* broken(at, `frame ${frame} is at ${t} ms, not ${whole} and ${rest}/${num} ms`)
         }
-        const [ends, past] = [Units.frameCount(t, fps), Units.frameCount(t + 1e-3, fps)]
+        const ends = Units.frameCount(t, fps)
+        const past = Units.frameCount(t + 1e-3, fps)
         if (ends !== frame + 1 || past !== frame + 2) {
           return yield* broken(at, `a film ${t} ms long has ${ends} frames and one a thousandth of a ms longer ${past}`)
         }
@@ -426,14 +435,16 @@ export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResul
           const got = Signal.extrapolate(s, { left: mode, right: mode }).sample(t)
           if (!near(got, want)) return yield* broken({ d, from, to, t, mode }, `${mode} reads ${got}, not ${want}`)
         }
-        const [f, g] = [(x: number) => x * 3 - 1, (x: number) => x / 2 + 7]
+        const f = (x: number) => x * 3 - 1
+        const g = (x: number) => x / 2 + 7
         const once = Signal.map(s, (x) => f(g(x))).sample(t)
         const twice = Signal.map(Signal.map(s, g), f).sample(t)
         if (Signal.map(s, (x) => x).sample(t) !== s.sample(t) || !near(once, twice)) {
           return yield* broken({ d, from, to, t }, `mapping in turn reads ${twice}, not ${once}`)
         }
         const back = Number.clamp(t, { minimum: 0, maximum: d })
-        const [reversed, again] = [Signal.reverse(s).sample(back), Signal.reverse(Signal.reverse(s)).sample(back)]
+        const reversed = Signal.reverse(s).sample(back)
+        const again = Signal.reverse(Signal.reverse(s)).sample(back)
         if (!near(reversed, s.sample(d - back)) || !near(again, s.sample(back))) {
           return yield* broken({ d, from, to, t: back }, `reversed reads ${reversed}, twice ${again}`)
         }
@@ -576,12 +587,14 @@ const playerRun = (p: Plays, reducedMotion: SubscriptionRef.SubscriptionRef<bool
     yield* TestClock.adjust(p.more)
     yield* drain
     const [one, two] = seen
-    const [prev, now] = [one.at(-2), one.at(-1)]
+    const prev = one.at(-2)
+    const now = one.at(-1)
     const here = moved(SHOWN, squareX(now))
     yield* player.interrupt(Motion.show(here, { duration: 400 }))
     yield* TestClock.adjust(1)
     yield* drain
-    const [before, carried] = [speedOver(prev, now), speedOver(now, one.at(-1))]
+    const before = speedOver(prev, now)
+    const carried = speedOver(now, one.at(-1))
     if (!(Math.abs(before) > 1) || !(Math.abs(carried - before * Math.exp(-0.045)) <= 0.05 * Math.abs(before))) {
       return yield* broken(p, `the square moves ${before} px/s before the interrupt and ${carried} px/s after`)
     }

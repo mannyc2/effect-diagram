@@ -252,7 +252,8 @@ const isPoint = (u: unknown): u is Scene.Point =>
 const node = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> =>
   Result.flatMap(kind(u, registry), (visual) => {
     if (!isRecord(u)) return Result.succeed(visual)
-    const [names, at] = [u["names"], u["at"]]
+    const names = u["names"]
+    const at = u["at"]
     if (at !== undefined && !isPoint(at)) return Result.fail("a node is placed at an anchor, which does not fold")
     const bound = Array.isArray(names)
       ? Array.reduce(Array.filter(names, Predicate.isString), visual, (v, name) => Visual.bind(v, Visual.ref(name)))
@@ -268,7 +269,8 @@ const kids = (u: unknown, registry: Registry): Result.Result<ReadonlyArray<Visua
 /** A sync node as a backdrop takes it: a canvas of scene leaves, each with its names and place, or a backdrop. */
 const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
-  const [names, at] = [u["names"], u["at"]]
+  const names = u["names"]
+  const at = u["at"]
   if (at !== undefined && !isPoint(at)) return Result.fail("a node is placed at an anchor, which does not fold")
   const common = (v: Visual.Visual<"sync">): Visual.Visual<"sync"> => {
     const bound = Array.isArray(names)
@@ -301,7 +303,9 @@ const syncNode = (u: unknown): Result.Result<Visual.Visual<"sync">, string> => {
 /** A canvas read back: its children, its fixed size and the solver that filled it. */
 const canvasOf = (u: Readonly<Record<string, unknown>>, registry: Registry): Result.Result<Visual.Visual, string> => {
   const options = isRecord(u["options"]) ? u["options"] : {}
-  const [width, height, solver] = [options["width"], options["height"], options["solver"]]
+  const width = options["width"]
+  const height = options["height"]
+  const solver = options["solver"]
   return Result.map(kids(u["children"], registry), (children) =>
     Visual.canvas(children, {
       ...(typeof width === "number" ? { width } : {}),
@@ -337,7 +341,9 @@ const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, stri
     })
   }
   if (tag === "Custom") {
-    const [key, version, kids] = [u["key"], u["version"], u["children"]]
+    const key = u["key"]
+    const version = u["version"]
+    const kids = u["children"]
     if (typeof key !== "string" || typeof version !== "number") return Result.fail("a layout of one's own has no key")
     const found = registry.get(key)
     if (found === undefined) return Result.fail(`no layout is registered as ${key}`)

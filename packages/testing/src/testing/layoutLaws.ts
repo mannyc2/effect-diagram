@@ -58,7 +58,8 @@ const probes = (cat: Part.Catalog, model: unknown): Array<ReadonlyArray<Layout.R
   const j = Array.findFirstIndex(ids, (id, i) => i > 0 && withFirst(i) && named(id))
   if (Option.isNone(j) || !named(first)) return []
   // By key, as a rule names a part whose id another collection repeats.
-  const [a, b] = [`${key}/${first}`, `${key}/${ids[j.value] ?? ""}`]
+  const a = `${key}/${first}`
+  const b = `${key}/${ids[j.value] ?? ""}`
   return [
     [{ _tag: "Pin", part: a, x: 0, y: 0 }, { _tag: "Pin", part: b, x: 240, y: 200 }],
     [{ _tag: "Align", targets: [a, b], axis: "y" }],
@@ -86,7 +87,8 @@ const restMoved = (prev: Scene.Scene, scene: Scene.Scene, k: string): boolean =>
     )
   const was = new Map(Array.map(rest(prev), (m) => [m.id, Scene.bounds([m])] as const))
   const moves = Array.flatMap(rest(scene), (m) => {
-    const [a, b] = [Scene.bounds([m]), was.get(m.id)]
+    const a = Scene.bounds([m])
+    const b = was.get(m.id)
     return b === undefined ? [] : [{ dx: a.x - b.x, dy: a.y - b.y, sized: sameBox({ ...a, x: b.x, y: b.y }, b) }]
   })
   return Option.match(Array.head(moves), {
@@ -172,7 +174,8 @@ const dishonest = <M, E>(
   const checkNudge = (targets: Layout.Targets, rule: string, prev: Scene.Scene) => {
     for (const t of named(targets)) {
       const k = keyOf(t)
-      const [was, now] = [new Map(pmarks(prev, k)), pmarks(scene, k)]
+      const was = new Map(pmarks(prev, k))
+      const now = pmarks(scene, k)
       if (
         Array.some(now, ([, a]) => a.width * a.height > 0) &&
         Array.every(now, ([id, a]) => sameBox(a, was.get(id))) && !restMoved(prev, scene, k)
@@ -203,7 +206,8 @@ const dishonest = <M, E>(
       const spread = Number.ReducerMax.combineAll(at) - Number.ReducerMin.combineAll(at)
       if (at.length > 1 && spread > 1) return `${rule} on ${r.axis}, is ${spread.toFixed(1)} px out, not reported`
     } else if (r._tag === "Gap") {
-      const [a, b] = [placed(r.from), placed(r.to)]
+      const a = placed(r.from)
+      const b = placed(r.to)
       const d = a && b ? Math.max(centre(r.to, b, r.axis) - centre(r.from, a, r.axis), b[r.axis] - a[r.axis]) : Infinity
       if (d < r.min - 1) return `${rule}, is ${d.toFixed(1)} px on ${r.axis}, under ${r.min}, not reported`
     } else if (r._tag === "Nudge" && before) return checkNudge(r.targets, rule, before)

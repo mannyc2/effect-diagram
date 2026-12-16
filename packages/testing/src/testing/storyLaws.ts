@@ -195,7 +195,8 @@ export const storyInheritanceProperty = <M, E>(
     const given = options?.models === undefined
       ? [example]
       : Array.map(options.models, (m) => Diagram.salvage(diagram, m).model)
-    const [a, b] = [adding(diagram, "story-a"), adding(diagram, "story-b")]
+    const a = adding(diagram, "story-a")
+    const b = adding(diagram, "story-b")
     let toldApart = 0
     const holds = ([base, fresh]: readonly [M, M]) =>
       Effect.flatMap(inheritance(diagram, base, a, b, fresh), ([apart, ...checks]) => {

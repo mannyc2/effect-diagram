@@ -46,7 +46,8 @@ export const bindingHoldsLaw = <M, E, R>(
         const { board, events, settle } = yield* make(model, { bindings, animate: false })
         let landed = 0
         for (const [i, edit] of drawn.entries()) {
-          const [before, told] = [yield* SubscriptionRef.get(board.state), (yield* events).length]
+          const before = yield* SubscriptionRef.get(board.state)
+          const told = (yield* events).length
           yield* Effect.exit(board.update(() => edit.model))
           yield* settle
           const after = yield* SubscriptionRef.get(board.state)

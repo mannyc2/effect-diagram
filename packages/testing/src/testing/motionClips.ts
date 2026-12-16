@@ -54,7 +54,8 @@ const drawnMiddle = (scene: Scene.Scene): Scene.Point | undefined => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "a"))
   if (mark === undefined) return undefined
   const box = Scene.bounds([mark])
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
   const t = Scene.worldTransform(scene, mark)
   return { x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] }
 }
@@ -144,7 +145,8 @@ export const cameraScopeAndFollow = (options?: LawOptions): Effect.Effect<LawRes
 /** Mark `a` as it ends: how far right it moved and how opaque it is, through its own pose and every group it sits in. */
 const endOf = (scene: Scene.Scene): { readonly x: number; readonly opacity: number } => {
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "a"))
-  let [x, opacity] = [mark?.pose?.x ?? 0, 1]
+  let x = mark?.pose?.x ?? 0
+  let opacity = 1
   let id = mark?.group
   for (let hops = 0; id !== undefined && hops < 64; hops++) {
     const group = Option.getOrUndefined(Array.findFirst(scene.groups ?? [], (g) => g.id === id))
@@ -312,7 +314,8 @@ export const specSchemaRoundTrip = (options?: LawOptions): Effect.Effect<LawResu
         const back = yield* through(decodeSpec(json))
         const again = yield* through(encodeSpec(back))
         if (again !== json) return yield* broken({ clips, narrated }, `the spec came back as other JSON: ${again}`)
-        const [a, b] = [Motion.fromSpec(spec), Motion.fromSpec(back)]
+        const a = Motion.fromSpec(spec)
+        const b = Motion.fromSpec(back)
         const said = (t: Motion.Timeline) =>
           `${t.durationMs} ms; ${
             Array.join(Array.map(Motion.windows(t), (w) => `${w.id} ${w.start}–${w.end}`), ", ")

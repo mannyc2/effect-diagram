@@ -97,7 +97,8 @@ const Mapped = /*#__PURE__*/ Schema.Struct({ shape: Shape, map: Map, direction: 
 type Mapped = typeof Mapped.Type
 
 const matrixOf = (m: Map): Scene.Matrix => {
-  const [c, s] = [Math.cos(m.turn), Math.sin(m.turn)]
+  const c = Math.cos(m.turn)
+  const s = Math.sin(m.turn)
   return [m.sx * c, m.sx * s, m.shear * c - m.sy * s, m.shear * s + m.sy * c, m.tx, m.ty]
 }
 const apply = (t: Scene.Matrix, p: Scene.Point): Scene.Point => ({
@@ -151,7 +152,8 @@ const markOf = (shape: Shape): readonly [Scene.Mark, Scene.Point] => {
       ]
     }
     case "Spur": {
-      const [ex, ey] = [Math.cos(shape.angle), Math.sin(shape.angle)]
+      const ex = Math.cos(shape.angle)
+      const ey = Math.sin(shape.angle)
       const on = (t: number, side: number) => ({ x: shape.cx + t * ex - side * ey, y: shape.cy + t * ey + side * ex })
       const points = [
         on(shape.near, shape.half),
@@ -184,7 +186,10 @@ const towards = (c: Case, t: Scene.Matrix): Scene.Point =>
 const drawnCubics = (mark: Scene.Mark, t: Scene.Matrix | undefined): ReadonlyArray<ReadonlyArray<number>> =>
   Array.map(Scene.outline(mark).contours, (c) => {
     const p = [...c.points]
-    const [x0, y0, xn, yn] = [p[0] ?? 0, p[1] ?? 0, p.at(-2) ?? 0, p.at(-1) ?? 0]
+    const x0 = p[0] ?? 0
+    const y0 = p[1] ?? 0
+    const xn = p.at(-2) ?? 0
+    const yn = p.at(-1) ?? 0
     if (c.closed && p.length >= 8 && (xn !== x0 || yn !== y0)) {
       p.push(xn + (x0 - xn) / 3, yn + (y0 - yn) / 3, xn + ((x0 - xn) * 2) / 3, yn + ((y0 - yn) * 2) / 3, x0, y0)
     }
@@ -213,11 +218,19 @@ const away = (cubics: ReadonlyArray<ReadonlyArray<number>>, q: Scene.Point): num
         const b = at(p, i, s)
         return Math.hypot(b.x - q.x, b.y - q.y)
       }
-      let [s0, d0] = [0, d(0)]
-      for (let k = 1; k <= SAMPLES; k++) if (d(k / SAMPLES) < d0) [s0, d0] = [k / SAMPLES, d(k / SAMPLES)]
-      let [lo, hi] = [Math.max(0, s0 - 1 / SAMPLES), Math.min(1, s0 + 1 / SAMPLES)]
+      let s0 = 0
+      let d0 = d(0)
+      for (let k = 1; k <= SAMPLES; k++) {
+        if (d(k / SAMPLES) < d0) {
+          s0 = k / SAMPLES
+          d0 = d(k / SAMPLES)
+        }
+      }
+      let lo = Math.max(0, s0 - 1 / SAMPLES)
+      let hi = Math.min(1, s0 + 1 / SAMPLES)
       for (let k = 0; k < 80; k++) {
-        const [a, b] = [lo + (hi - lo) / 3, hi - (hi - lo) / 3]
+        const a = lo + (hi - lo) / 3
+        const b = hi - (hi - lo) / 3
         if (d(a) < d(b)) hi = b
         else lo = a
       }
@@ -237,12 +250,29 @@ const endsOn = (p: ReadonlyArray<number>, i: number, o: Scene.Point, d: Scene.Po
         : Result.failVoid
   )
 
+/** Where `side` changes sign between `lo` and `hi`, halved 60 times; undefined when it does not change there. */
+const crossing = (side: (s: number) => number, from: number, to: number): number | undefined => {
+  let lo = from
+  let hi = to
+  const f0 = side(lo)
+  const f1 = side(hi)
+  if (f0 === 0 || f0 > 0 === f1 > 0) return undefined
+  for (let j = 0; j < 60; j++) {
+    const mid = (lo + hi) / 2
+    if (side(mid) > 0 === f0 > 0) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
 /**
  * How far along the ray `o + t d` its last crossing of the cubics is: each sampled where it changes side, halved, and
  * each cubic's ends that lie on the ray's line (a side that runs along the ray is met where it ends).
  */
 const farthest = (cubics: ReadonlyArray<ReadonlyArray<number>>, o: Scene.Point, d: Scene.Point): number => {
-  const [nx, ny, dd] = [-d.y, d.x, d.x * d.x + d.y * d.y]
+  const nx = -d.y
+  const ny = d.x
+  const dd = d.x * d.x + d.y * d.y
   let best = -Infinity
   for (const p of cubics) {
     for (let i = 0; i + 7 < p.length; i += 6) {
@@ -252,15 +282,9 @@ const farthest = (cubics: ReadonlyArray<ReadonlyArray<number>>, o: Scene.Point, 
         return nx * (b.x - o.x) + ny * (b.y - o.y)
       }
       for (let k = 0; k < SAMPLES; k++) {
-        let [lo, hi] = [k / SAMPLES, (k + 1) / SAMPLES]
-        const [f0, f1] = [side(lo), side(hi)]
-        if (f0 === 0 || f0 > 0 === f1 > 0) continue
-        for (let j = 0; j < 60; j++) {
-          const mid = (lo + hi) / 2
-          if (side(mid) > 0 === f0 > 0) lo = mid
-          else hi = mid
-        }
-        const b = at(p, i, (lo + hi) / 2)
+        const s = crossing(side, k / SAMPLES, (k + 1) / SAMPLES)
+        if (s === undefined) continue
+        const b = at(p, i, s)
         best = Math.max(best, ((b.x - o.x) * d.x + (b.y - o.y) * d.y) / dd)
       }
     }
@@ -308,7 +332,8 @@ export const traceOnBoundary = (options?: LawOptions): Effect.Effect<LawResult> 
       const [local, inside] = markOf(c.shape)
       const t = matrixOf(c.map)
       const mark = { ...local, transform: t }
-      const [o, d] = [apply(t, inside), towards(c, t)]
+      const o = apply(t, inside)
+      const d = towards(c, t)
       const got = Scene.trace(mark, d, { origin: o })
       if (Option.isNone(got)) return yield* broken(c, "no point from inside the mark")
       const p = got.value
@@ -337,7 +362,8 @@ export const traceAffine = (options?: LawOptions): Effect.Effect<LawResult> =>
       const [mark] = markOf(c.shape)
       const t = matrixOf(c.map)
       const d = vectorOf(c.direction)
-      const [plain, mapped] = [Scene.trace(mark, d), Scene.trace({ ...mark, transform: t }, linear(t, d))]
+      const plain = Scene.trace(mark, d)
+      const mapped = Scene.trace({ ...mark, transform: t }, linear(t, d))
       if (Option.isNone(plain) || Option.isNone(mapped)) return yield* broken(c, "a trace gave no point")
       const want = apply(t, plain.value)
       const gap = Math.hypot(mapped.value.x - want.x, mapped.value.y - want.y)
@@ -469,7 +495,10 @@ const sceneOf = (s: Spread): Scene.Scene => {
   const next = random(s.seed)
   const span = (lo: number, hi: number) => lo + (hi - lo) * next()
   const marks = Array.makeBy(s.marks, (i): Scene.Mark => {
-    const [x, y, w, h] = [span(-1000, 1000), span(-1000, 1000), span(0, 200), span(0, 200)]
+    const x = span(-1000, 1000)
+    const y = span(-1000, 1000)
+    const w = span(0, 200)
+    const h = span(0, 200)
     const kind = next()
     return kind < 0.4
       ? { _tag: "Rect", id: `m${i}`, role: "node", x, y, width: w, height: h }

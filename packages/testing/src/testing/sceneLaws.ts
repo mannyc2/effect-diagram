@@ -59,7 +59,8 @@ const near = (a: number, b: number, slack = 0): boolean =>
  * within half a pixel as drawn): half a pixel in the group, and half a pixel out of it, through the group's scale.
  */
 const sameBox = (a: Scene.Box, b: Scene.Box, w: Wrap): boolean => {
-  const [x, y] = [0.5 * (1 + w.sx), 0.5 * (1 + w.sy)]
+  const x = 0.5 * (1 + w.sx)
+  const y = 0.5 * (1 + w.sy)
   return near(a.x, b.x, x) && near(a.y, b.y, y) && near(a.x + a.width, b.x + b.width, x) &&
     near(a.y + a.height, b.y + b.height, y)
 }
@@ -196,7 +197,8 @@ const gap = (a: Scene.Point, b: Scene.Point): number => Math.hypot(a.x - b.x, a.
  */
 export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("zoomAnchor", Arbitrary.schema(Zoom), [zoomExample], (z) => {
-    const [camera, viewport] = [cameraOf(z), { width: z.width, height: z.height }]
+    const camera = cameraOf(z)
+    const viewport = { width: z.width, height: z.height }
     const anchor = { x: z.across * z.width, y: z.down * z.height }
     const zoomed = Camera.zoomAt(camera, z.factor, anchor, viewport)
     return Option.match(Camera.unproject(camera, viewport, anchor), {
@@ -216,7 +218,9 @@ export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> 
  */
 export const projectUnprojectRoundTripLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("projectUnprojectRoundTrip", Arbitrary.schema(Zoom), [zoomExample], (z) => {
-    const [camera, viewport, world] = [cameraOf(z), { width: z.width, height: z.height }, { x: z.px, y: z.py }]
+    const camera = cameraOf(z)
+    const viewport = { width: z.width, height: z.height }
+    const world = { x: z.px, y: z.py }
     return Option.match(Camera.unproject(camera, viewport, Camera.project(camera, viewport, world)), {
       onNone: () => broken(z, "unproject gave nothing for a camera that zooms"),
       onSome: (back) =>
@@ -292,13 +296,15 @@ const RHO = 1.42
  * large; a zoom alone (its view `w0 (w1 / w0)^t` wide) when the two centres are one. None when its numbers overflow.
  */
 const closedForm = (from: Camera.Camera, to: Camera.Camera, span: number, t: number) => {
-  const [w0, w1, d] = [span / from.zoom, span / to.zoom, Math.hypot(to.x - from.x, to.y - from.y)]
-  const [rho2, rho4] = [RHO * RHO, RHO ** 4]
-  const [b0, b1] = [
-    (w1 * w1 - w0 * w0 + rho4 * d * d) / (2 * w0 * rho2 * d),
-    (w1 * w1 - w0 * w0 - rho4 * d * d) / (2 * w1 * rho2 * d)
-  ]
-  const [r0, r1] = [-Math.asinh(b0), -Math.asinh(b1)]
+  const w0 = span / from.zoom
+  const w1 = span / to.zoom
+  const d = Math.hypot(to.x - from.x, to.y - from.y)
+  const rho2 = RHO * RHO
+  const rho4 = RHO ** 4
+  const b0 = (w1 * w1 - w0 * w0 + rho4 * d * d) / (2 * w0 * rho2 * d)
+  const b1 = (w1 * w1 - w0 * w0 - rho4 * d * d) / (2 * w1 * rho2 * d)
+  const r0 = -Math.asinh(b0)
+  const r1 = -Math.asinh(b1)
   const a = t * (r1 - r0)
   const [u, w] = d === 0
     ? [t, w0 * (w1 / w0) ** t]
@@ -312,7 +318,8 @@ const closedForm = (from: Camera.Camera, to: Camera.Camera, span: number, t: num
 const offFlight = (f: Flight): string | undefined => {
   const { from, span, to } = flightEnds(f)
   const got = Camera.interpolate(from, to, f.t, { span })
-  const [dx, dy] = [to.x - from.x, to.y - from.y]
+  const dx = to.x - from.x
+  const dy = to.y - from.y
   const want = Option.getOrElse(closedForm(from, to, span, f.t), () => ({
     u: f.t,
     zoom: Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * f.t)
@@ -438,8 +445,10 @@ const oracleOf = (p: Paint) => ({ lab: Oracle.labOfSrgb([p.r / 255, p.g / 255, p
  * weight divided by the mixed alpha.
  */
 const premultiplied = (p: Pair): { readonly lab: Oracle.Lab; readonly alpha: number } => {
-  const [a, b] = [oracleOf(p.from), oracleOf(p.to)]
-  const [wa, wb] = [(1 - p.t) * a.alpha, p.t * b.alpha]
+  const a = oracleOf(p.from)
+  const b = oracleOf(p.to)
+  const wa = (1 - p.t) * a.alpha
+  const wb = p.t * b.alpha
   const alpha = wa + wb
   const at = (k: 0 | 1 | 2) => (wa * a.lab[k] + wb * b.lab[k]) / alpha
   return { lab: [at(0), at(1), at(2)], alpha }
@@ -473,7 +482,8 @@ const offOracle = (p: Pair, mixed: string): string | undefined => {
  */
 export const mixOklabAgrees = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("mixOklabAgrees", Arbitrary.schema(Pair), [pairExample], (p) => {
-    const [from, to] = [css(p.from), css(p.to)]
+    const from = css(p.from)
+    const to = css(p.to)
     const many = Color.mixMany([from, to], [1 - p.t, p.t])
     const given = Color.mix(from, to, p.t, { space: "oklab" })
     const plain = Color.mix(from, to, p.t)
@@ -619,11 +629,9 @@ const NAMES: ReadonlyArray<string> = ["a", "b", "c"]
 const miscombined = (combine: Combiner.Combiner<Scene.Defs>["combine"], a: Scene.Defs, b: Scene.Defs) => {
   const both = combine(a, b)
   for (const family of FAMILIES) {
-    const [first, second, got]: ReadonlyArray<Record.ReadonlyRecord<string, unknown> | undefined> = [
-      a[family],
-      b[family],
-      both[family]
-    ]
+    const first: Record.ReadonlyRecord<string, unknown> | undefined = a[family]
+    const second: Record.ReadonlyRecord<string, unknown> | undefined = b[family]
+    const got: Record.ReadonlyRecord<string, unknown> | undefined = both[family]
     if ((got === undefined) !== (first === undefined && second === undefined)) {
       return `${family} is ${got === undefined ? "dropped" : "added"}`
     }

@@ -192,7 +192,8 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<LawRes
     const two = Array.map(one, (w, i) => Math.max(0, w + (u.nudge[i] ?? 0)))
     if (Number.sumAll(one) <= 0.05 || Number.sumAll(two) <= 0.05) return Effect.void
     const moved = Number.sumAll(Array.map(Array.zip(shares(one), shares(two)), ([p, q]) => Math.abs(p - q)))
-    const [a, b] = [opacities(Morph.blend(states, one)), opacities(Morph.blend(states, two))]
+    const a = opacities(Morph.blend(states, one))
+    const b = opacities(Morph.blend(states, two))
     const jump = Array.findFirst(IDS, (id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > moved + 1e-9)
     if (Option.isSome(jump)) {
       const id = jump.value
@@ -284,7 +285,8 @@ const cornersOfContour = (c: Scene.Contour): ReadonlyArray<Scene.Point> => {
     Array.range(0, Math.floor((p.length - 2) / 6)),
     (k) => ({ x: p[6 * k] ?? 0, y: p[6 * k + 1] ?? 0 })
   )
-  const [first, last] = [all[0], all[all.length - 1]]
+  const first = all[0]
+  const last = all[all.length - 1]
   return all.length > 1 && first !== undefined && last !== undefined &&
       Math.hypot(first.x - last.x, first.y - last.y) < 1e-9
     ? Array.dropRight(all, 1)
@@ -297,7 +299,10 @@ const orient = (a: Scene.Point, b: Scene.Point, c: Scene.Point): number =>
 /** Whether two segments cross, each strictly through the other. */
 const cross = (a: Scene.Point, b: Scene.Point, c: Scene.Point, d: Scene.Point): boolean => {
   const eps = 1e-9 * (1 + Math.abs(a.x) + Math.abs(a.y) + Math.abs(c.x) + Math.abs(c.y)) ** 2
-  const [o1, o2, o3, o4] = [orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b)]
+  const o1 = orient(a, b, c)
+  const o2 = orient(a, b, d)
+  const o3 = orient(c, d, a)
+  const o4 = orient(c, d, b)
   return ((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) && ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))
 }
 
@@ -308,7 +313,10 @@ const selfCrossing = (ps: ReadonlyArray<Scene.Point>): Option.Option<readonly [n
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue
-      const [a, b, c, d] = [ps[i], ps[(i + 1) % n], ps[j], ps[(j + 1) % n]]
+      const a = ps[i]
+      const b = ps[(i + 1) % n]
+      const c = ps[j]
+      const d = ps[(j + 1) % n]
       if (a !== undefined && b !== undefined && c !== undefined && d !== undefined && cross(a, b, c, d)) {
         return Option.some([i, j] as const)
       }
@@ -370,7 +378,9 @@ const hex = ([r, g, b]: Rgb): string =>
 /** WCAG 2's relative luminance of an sRGB colour in bytes, worked here apart from `Color`. */
 const luminanceOf = (rgb: ReadonlyArray<number>): number => {
   const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
-  const [r, g, b] = [lin(rgb[0] ?? 0), lin(rgb[1] ?? 0), lin(rgb[2] ?? 0)]
+  const r = lin(rgb[0] ?? 0)
+  const g = lin(rgb[1] ?? 0)
+  const b = lin(rgb[2] ?? 0)
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -379,7 +389,8 @@ const contrastOf = (text: ReadonlyArray<number>, card: ReadonlyArray<number>, op
   const a = Number.clamp(opacity, { minimum: 0, maximum: 1 })
   // A browser composites into 8 bits a channel.
   const drawn = Array.map(card, (c, k) => Math.round((text[k] ?? 0) * a + c * (1 - a)))
-  const [x, y] = [luminanceOf(drawn), luminanceOf(card)]
+  const x = luminanceOf(drawn)
+  const y = luminanceOf(card)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
@@ -398,7 +409,8 @@ const legibleOn = (card: Rgb, text: Rgb): Rgb =>
     : [255, 255, 255]
 
 const cardScene = (c: typeof Card.Type, tokened: boolean): Scene.Scene => {
-  const [card, text] = [hex(c.card), hex(legibleOn(c.card, c.text))]
+  const card = hex(c.card)
+  const text = hex(legibleOn(c.card, c.text))
   const scene = sceneOf([
     {
       _tag: "Rect",
@@ -433,8 +445,10 @@ const cardScene = (c: typeof Card.Type, tokened: boolean): Scene.Scene => {
 const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, best: number]> => {
   const read = (fill: string | undefined) =>
     fill === undefined ? undefined : bytesOf(Record.has(scene.palette, fill) ? scene.palette[fill]?.light ?? "" : fill)
-  const [card, label] = [markOf(scene, "card"), markOf(scene, "label")]
-  const [back, ink] = [read(card?.paint?.fill), read(label?.paint?.fill)]
+  const card = markOf(scene, "card")
+  const label = markOf(scene, "label")
+  const back = read(card?.paint?.fill)
+  const ink = read(label?.paint?.fill)
   const op = label?.paint?.opacity ?? 1
   return back === undefined || ink === undefined
     ? Option.none()
@@ -454,7 +468,8 @@ const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, 
  */
 export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("contrastNeverBelow", Arbitrary.schema(Cards), [cardsExample], (c) => {
-    const [from, to] = [cardScene(c.from, c.tokened), cardScene(c.to, c.tokened)]
+    const from = cardScene(c.from, c.tokened)
+    const to = cardScene(c.to, c.tokened)
     const contrast = { min: MIN, policy: "hold" } as const
     const tr = Transition.between(from, to, { duration: 1000, contrast, curve: "linear" })
     const shown = (s: Scene.Scene): readonly [number, number] => Option.getOrElse(contrastIn(s), () => [0, 0] as const)
@@ -559,7 +574,8 @@ const scaleOf = (s: Sprung): number =>
 export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("stepSemigroup", Arbitrary.schema(Sprung), [sprungExample], (s) => {
     const c = channelOf(s)
-    const [twice, once] = [Spring.step(Spring.step(c, s.a), s.b), Spring.step(c, s.a + s.b)]
+    const twice = Spring.step(Spring.step(c, s.a), s.b)
+    const once = Spring.step(c, s.a + s.b)
     const off = apart(twice, once, scaleOf(s))
     return off <= 1e-9
       ? Effect.void
@@ -638,7 +654,8 @@ export const curveStartVelocityLaw = (options?: CheckOptions): Effect.Effect<Law
   check("curveStartVelocity", Arbitrary.schema(Start), [startExample], (s) => {
     const curve = Curve.spring({ frequency: s.frequency, damping: s.damping, velocity: s.velocity })
     const y = (x: number) => curve.sample(x, s.durationMs)
-    const [slope, want] = [slopeAt0(y, 2e-5), (s.durationMs / 1000) * s.velocity]
+    const slope = slopeAt0(y, 2e-5)
+    const want = (s.durationMs / 1000) * s.velocity
     if (y(1) !== 1) return broken(s, `it lands on ${y(1)}, not 1`)
     return Math.abs(slope - want) < 1e-9 ? Effect.void : broken(s, `it starts at a slope of ${slope}, not ${want}`)
   }, options)

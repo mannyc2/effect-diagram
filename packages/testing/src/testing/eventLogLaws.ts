@@ -141,7 +141,8 @@ const checked = <M, E>(diagram: Diagram.Diagram<M, E>, scenario: Convergence<M>,
             store
           )
       )
-    const [a, b] = [yield* made("a"), yield* made("b")]
+    const a = yield* made("a")
+    const b = yield* made("b")
     for (const [tested, edits] of [[a, scenario.edits[0]], [b, scenario.edits[1]]] as const) {
       for (const edit of edits) yield* tested.board.update(edit)
       yield* tested.settle

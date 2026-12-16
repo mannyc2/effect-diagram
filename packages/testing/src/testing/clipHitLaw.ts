@@ -98,8 +98,10 @@ const centre = (c: Case): Scene.Point => ({ x: c.x + c.across * c.width, y: c.y 
 
 /** How far out of the clip the point is, as a share of the clip's reach: under 1 inside it, over 1 outside. */
 const reach = (c: Case): number => {
-  const [p, o] = [pressed(c), centre(c)]
-  const [dx, dy] = [Math.abs(p.x - o.x) / c.hx, Math.abs(p.y - o.y) / c.hy]
+  const p = pressed(c)
+  const o = centre(c)
+  const dx = Math.abs(p.x - o.x) / c.hx
+  const dy = Math.abs(p.y - o.y) / c.hy
   return c.shape === "Rect" ? Math.max(dx, dy) : c.shape === "Ellipse" ? Math.hypot(dx, dy) : dx + dy
 }
 
@@ -127,13 +129,15 @@ const clipOf = (c: Case): Scene.ClipShape => {
 }
 
 const matrixOf = (c: Case): Scene.Matrix => {
-  const [cos, sin] = [Math.cos(c.turn), Math.sin(c.turn)]
+  const cos = Math.cos(c.turn)
+  const sin = Math.sin(c.turn)
   return [c.sx * cos, c.sx * sin, -c.sy * sin, c.sy * cos, c.tx, c.ty]
 }
 
 /** The scene: maybe a box with no clip under everything (`b`), and the box cut to its clip (`a`). */
 const sceneOf = (c: Case): Scene.Scene => {
-  const [clip, transform] = [clipOf(c), matrixOf(c)]
+  const clip = clipOf(c)
+  const transform = matrixOf(c)
   const a: Scene.Rect = {
     _tag: "Rect",
     id: "a",
@@ -173,7 +177,8 @@ export const clipAwareHitLaw = (
   check("clipAwareHit", Arbitrary.schema(Case), examples(), (c) => {
     const out = reach(c)
     if (!wellInBox(c) || (out > 0.9 && out < 1.1)) return Effect.void
-    const [p, t] = [pressed(c), matrixOf(c)]
+    const p = pressed(c)
+    const t = matrixOf(c)
     const at = { x: t[0] * p.x + t[2] * p.y + t[4], y: t[1] * p.x + t[3] * p.y + t[5] }
     const got = Option.match(hit(sceneOf(c), at, 0), { onNone: () => "nothing", onSome: (m) => m.id })
     const want = out <= 0.9 ? "a" : c.under ? "b" : "nothing"

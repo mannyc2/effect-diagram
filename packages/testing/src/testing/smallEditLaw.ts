@@ -147,7 +147,8 @@ const moves = <M, E>(
     const layout = options?.layout
     const before = (yield* Diagram.drawTotal(diagram, model, { layout })).scene
     const after = (yield* Diagram.drawUnknown(diagram, edit.model, { layout, previous: before })).scene
-    const [was, now] = [centres(before, edit.collection), centres(after, edit.collection)]
+    const was = centres(before, edit.collection)
+    const now = centres(after, edit.collection)
     const moved = Array.filterMap(Array.fromIterable(was), ([part, p]) => {
       const q = now.get(part)
       return part === edit.part || q === undefined ? Result.failVoid : Result.succeed(Math.hypot(q.x - p.x, q.y - p.y))

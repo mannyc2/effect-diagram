@@ -159,7 +159,8 @@ const kept = (tag: Tag, s: Shape, request: Solver.LayoutRequest, placed: Solver.
       const end = idOf(last(s))
       const same = Array.some(request.rules ?? [], (r) => r._tag === "Rank" && r.relation === "same")
       if (same) {
-        const [a, b] = [centre(placed, idOf(1), s, true), centre(placed, end, s, true)]
+        const a = centre(placed, idOf(1), s, true)
+        const b = centre(placed, end, s, true)
         return near(a, b)
           ? Option.none()
           : Option.some(`n1 and ${end} in one rank placed at ${a} and ${b} along the flow`)
@@ -300,7 +301,8 @@ export const effectEngineSinglePassLaw = (
         Effect.provide(Layout.singlePass(counting(counts))),
         Effect.catchTag("LayoutError", (e) => broken(s, `the solver failed: ${e.message}`))
       )
-      const [calls, most] = [yield* Ref.get(counts.calls), yield* Ref.get(counts.most)]
+      const calls = yield* Ref.get(counts.calls)
+      const most = yield* Ref.get(counts.most)
       if (calls !== distinct.length) {
         return yield* broken(s, `${calls} solves for ${distinct.length} distinct requests`)
       }

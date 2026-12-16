@@ -280,7 +280,8 @@ export const hotReloadServiceLaw = <M, E>(
       const kept = yield* Effect.scoped(Effect.gen(function*() {
         const ref = yield* LayerRef.make(layer, { idleTimeToLive: Duration.hours(1) })
         const use = Effect.scoped(Effect.map(ref.contextEffect, (context) => Context.get(context, Built).n))
-        const [a, b] = [yield* use, yield* use]
+        const a = yield* use
+        const b = yield* use
         yield* ref.invalidate
         const releasedOnInvalidate = counts.released
         const c = yield* use
@@ -475,7 +476,8 @@ export const encoderSwapLaw = (
           )
           return { kept, report }
         })
-      const [a, b] = [yield* under(true), yield* under(false)]
+      const a = yield* under(true)
+      const b = yield* under(false)
       const differs = Array.findFirstIndex(
         a.kept,
         (bytes, i) => {

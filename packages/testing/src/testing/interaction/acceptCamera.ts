@@ -119,7 +119,8 @@ const editRefused = <M, R>(
     yield* tested.settle
     const after = yield* state
     const since = yield* toldSince(tested, told)
-    const [n, refusals] = [editsOf(since).length, Array.filter(since, (e) => e._tag === "Refused").length]
+    const n = editsOf(since).length
+    const refusals = Array.filter(since, (e) => e._tag === "Refused").length
     if (after.version !== landed.version || !Equal.equals(after.model, landed.model)) {
       return yield* broken(
         at,
@@ -195,7 +196,8 @@ const refusedCleanly =
     Effect.gen(function*() {
       const heads = Array.getSomes([Array.head(firsts), Array.head(seconds)])
       if (!Array.isReadonlyArrayNonEmpty(heads)) return
-      const [first, second] = [Array.headNonEmpty(heads), Array.lastNonEmpty(heads)]
+      const first = Array.headNonEmpty(heads)
+      const second = Array.lastNonEmpty(heads)
       yield* editRefused(make, tally, model, [first, second])
       yield* dropRefused(make, tally, model, second)
     })
@@ -266,7 +268,9 @@ const apply = (m: Scene.Matrix, p: Scene.Point): Scene.Point => ({
 
 /** The point `m` takes to `p`. */
 const invert = (m: Scene.Matrix, p: Scene.Point): Scene.Point => {
-  const [det, x, y] = [m[0] * m[3] - m[1] * m[2], p.x - m[4], p.y - m[5]]
+  const det = m[0] * m[3] - m[1] * m[2]
+  const x = p.x - m[4]
+  const y = p.y - m[5]
   return { x: (m[3] * x - m[2] * y) / det, y: (m[0] * y - m[1] * x) / det }
 }
 
@@ -299,11 +303,9 @@ export const boardHost = <M>(tested: Tested<M>, name = "board"): CameraHost => (
   name,
   input: (input) => Effect.andThen(tested.board.input(input), tested.settle),
   shown: Effect.map(SubscriptionRef.get(tested.board.state), (s) => {
-    const [o, x, y] = [
-      Board.toScreen(s, { x: 0, y: 0 }),
-      Board.toScreen(s, { x: 1, y: 0 }),
-      Board.toScreen(s, { x: 0, y: 1 })
-    ]
+    const o = Board.toScreen(s, { x: 0, y: 0 })
+    const x = Board.toScreen(s, { x: 1, y: 0 })
+    const y = Board.toScreen(s, { x: 0, y: 1 })
     return through(s.scene, [x.x - o.x, x.y - o.y, y.x - o.x, y.y - o.y, o.x, o.y])
   })
 })
@@ -561,7 +563,8 @@ const moving = (before: Scene.Matrix, after: Scene.Matrix) => (p: Scene.Point): 
  */
 const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stage.CameraOptions) =>
   Effect.gen(function*() {
-    const [before, after] = [was.scene.camera ?? ID, now.scene.camera ?? ID]
+    const before = was.scene.camera ?? ID
+    const after = now.scene.camera ?? ID
     const zoom = zoomOf(before)
     const motion = motionOf(input, zoom, was.scene, o)
     const what = `the ${was.host.name}'s ${named(input)}`
@@ -610,7 +613,8 @@ const agreeing = (at: unknown, views: ReadonlyArray<View>, when: string) =>
     const { host: head, scene: theirs } = first.value
     for (const { host, scene } of Array.drop(views, 1)) {
       for (const p of probes(theirs)) {
-        const [mine, its] = [apply(scene.camera ?? ID, p), apply(theirs.camera ?? ID, p)]
+        const mine = apply(scene.camera ?? ID, p)
+        const its = apply(theirs.camera ?? ID, p)
         if (apart(mine, its) > HALF) {
           const said = `the ${host.name} shows the scene point ${pt(p)} at ${pt(mine)}, the ${head.name} at ${pt(its)}`
           return yield* broken(at, `${when}, ${said}`)

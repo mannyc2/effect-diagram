@@ -121,13 +121,13 @@ export const corpus = <M>(
   examples: ReadonlyArray<{ readonly name: string; readonly text: string }>
 ): Effect.Effect<LawResult & { readonly held: number; readonly total: number }> =>
   Effect.gen(function*() {
-    const [read, isModel, unlisted] = [
-      Mermaid.read([codec]),
-      Schema.is(codec.diagram.schema),
-      undeclared(codec.diagram)
-    ]
+    const read = Mermaid.read([codec])
+    const isModel = Schema.is(codec.diagram.schema)
+    const unlisted = undeclared(codec.diagram)
     const readOne = (raw: string, back: boolean): { readonly model: M } | string => {
-      const [r, tail, verb] = [read(raw), back ? `\n${raw}` : "", back ? "read back" : "read"]
+      const r = read(raw)
+      const tail = back ? `\n${raw}` : ""
+      const verb = back ? "read back" : "read"
       const bad = unlisted(raised(r))
       if (Option.isSome(bad)) return `${back ? "reads back" : "reads"} ${bad.value}${tail}`
       if (Result.isFailure(r)) return `does not ${verb}: ${explain(r.failure)}${tail}`

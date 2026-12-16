@@ -165,7 +165,8 @@ export const announceRateLaw = (make: AnnouncerMaker, options?: LawOptions): Eff
         yield* TestClock.adjust(2 * A11y.WINDOW_MS)
         const expected = throttled(t0, burst)
         for (const key of ["a", "b", "c"]) {
-          const [got, want] = [Array.filter(said, (a) => a.key === key), Array.filter(expected, (a) => a.key === key)]
+          const got = Array.filter(said, (a) => a.key === key)
+          const want = Array.filter(expected, (a) => a.key === key)
           const close = Array.findFirst(Array.drop(got, 1), (a, i) => a.at - (got[i]?.at ?? -Infinity) < A11y.WINDOW_MS)
           if (Option.isSome(close)) {
             return yield* broken({ burst, said: words(got) }, `key ${key} said two things within a window`)
@@ -458,7 +459,9 @@ const isLine = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, part: Part.Ref):
  * catalog's, `Diagram.generate`) that edit something the model takes, however the catalog reads a press there.
  */
 const byBody = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, scene: Scene.Scene, part: Part.Ref) => {
-  const [key, apply, grab] = [Part.key(part), Patch.apply(diagram), { _tag: "Body", u: 0.5, v: 0.5 } as const]
+  const key = Part.key(part)
+  const apply = Patch.apply(diagram)
+  const grab = { _tag: "Body", u: 0.5, v: 0.5 } as const
   const press: Drag.Press = { at: Drag.grabPoint(scene, key, grab) ?? { x: 0, y: 0 }, grab }
   const generated = Diagram.generate(diagram, model, scene, part, press)
   const spec = Option.match(diagram.drag, {

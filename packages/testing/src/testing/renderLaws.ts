@@ -107,7 +107,8 @@ export const pngLiteralParity = (
     "pngLiteralParity",
     Effect.gen(function*() {
       const law = "pngLiteralParity"
-      const [scale, scheme] = [options?.scale ?? 1, options?.scheme ?? "light"]
+      const scale = options?.scale ?? 1
+      const scheme = options?.scheme ?? "light"
       const literal = Png.literalSvg(scene, { scheme }, () => undefined)
       if (String.includes(literal, "var(")) return verdict(law, "the literal SVG reads a custom property", literal)
       if (backings(literal) > 1) return verdict(law, `the literal SVG lays ${backings(literal)} backings`, literal)
@@ -160,11 +161,9 @@ export const pngStrokeScalingParity = (
     Effect.gen(function*() {
       const law = "pngStrokeScalingParity"
       const draw = (scene: Scene.Scene) => pixelsOf(Png.literalSvg(scene, undefined, () => undefined), scale)
-      const [fixed, plain, scaled] = [
-        yield* draw(lineScene(true, "fixed")),
-        yield* draw(lineScene(false, "scale")),
-        yield* draw(lineScene(true, "scale"))
-      ]
+      const fixed = yield* draw(lineScene(true, "fixed"))
+      const plain = yield* draw(lineScene(false, "scale"))
+      const scaled = yield* draw(lineScene(true, "scale"))
       const diff = apart(fixed, plain)
       if (diff > 1) return verdict(law, `the fixed line differs from the plain one by ${diff}`, inkedRows(fixed))
       return verdict(
@@ -232,7 +231,8 @@ export const framesSteadyStateAlloc = (
     Effect.gen(function*() {
       const { seekable } = counting(scenes, true)
       const read = Effect.map(Metric.value(Frames.metrics.allocatedBytes), (s) => s.count)
-      let [atWarm, frames] = [0, 0]
+      let atWarm = 0
+      let frames = 0
       const start = yield* read
       yield* Frames.stream(seekable, { fps: 30, format: "rgba", reuse: "none" }).pipe(
         Stream.runForEach((f) =>
@@ -323,7 +323,8 @@ export const framesReusePixelParity = (
           // Each frame's bytes copied, so no buffer is shared between the two runs.
           Array.map((f) => ({ width: f.width, height: f.height, data: Uint8Array.from(f.data) }))
         )
-      const [exact, whole] = [yield* collect("exact"), yield* collect("none")]
+      const exact = yield* collect("exact")
+      const whole = yield* collect("none")
       if (exact.length !== whole.length) {
         return verdict("framesReusePixelParity", `${exact.length} frames pasted, ${whole.length} drawn whole`)
       }

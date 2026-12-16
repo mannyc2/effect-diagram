@@ -15,7 +15,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -108,10 +107,9 @@ const program = Effect.gen(function*() {
   const files = yield* fs.readDirectory(dir)
   // The chunk a lazy import of this module became.
   const named = (name: string): Effect.Effect<string, Repo.Unexpected> =>
-    Option.match(Array.findFirst(files, (x) => String.startsWith(x, `${name}-`) && String.endsWith(x, ".js")), {
-      onNone: () => Effect.fail(new Repo.Unexpected({ message: `no chunk for ${name}` })),
-      onSome: Effect.succeed
-    })
+    Effect.fromOption(
+      Array.findFirst(files, (x) => String.startsWith(x, `${name}-`) && String.endsWith(x, ".js"))
+    ).pipe(Effect.mapError(() => new Repo.Unexpected({ message: `no chunk for ${name}` })))
   const chunks = yield* Effect.forEach(Array.filter(files, String.endsWith(".js")), (f) => chunkOf(dir, f), {
     concurrency: 1
   })

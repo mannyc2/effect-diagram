@@ -147,7 +147,7 @@ export const layerFfmpeg: Layer.Layer<Video.Encoder, never, Platform> = /*#__PUR
 /**
  * The ffmpeg programs at `executables`, tried in turn as one `Video.Encoder` (an `ExecutionPlan` of their layers): a
  * video the first cannot write (not there, or failing) is written by the next, from the first frame again, so the
- * frames must be a stream that runs again (`Frames.stream` is). The host's `EFFECT_DIAGRAM_FFMPEG`, then PATH's.
+ * frames must be a stream that runs again (`Frames.stream` is). The host's `ED_FFMPEG`, then PATH's.
  * @stability unstable
  */
 export const layerFfmpegFirst = (

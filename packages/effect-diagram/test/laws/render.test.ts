@@ -1,8 +1,7 @@
 /**
  * The render laws (`RenderLaws`) under each rasterizer this host has: resvg in WASM drawing in place, natively, and
  * as `layerAuto` picks it (`LayerTransparencyLaws.providerSubstitutionLaw`). The session on workers
- * (`layerWasmPool`) needs Web Workers: under Node, where the tests run, its run is skipped and `bench/reel.ts` checks
- * it under Bun.
+ * (`layerWasmPool`) runs on Node's worker threads, which the tests start as a Node host would (`spawn`).
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import { describe, expect, it } from "@effect/vitest"
@@ -14,13 +13,18 @@ import * as Testing from "effect-diagram/testing"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
+import { nodeThread } from "../threads.ts"
 
 const { LayerTransparencyLaws, RenderLaws } = Testing
 
 const platform = Layer.merge(BunFileSystem.layer, Path.layer)
+
+/** `layerWasmPool` on two of Node's worker threads. */
+const pool = Png.layerWasmPool({ size: 2, spawn: nodeThread }).pipe(Layer.provide(platform))
 
 const providers = [
   { name: "wasm", layer: Png.layerWasm.pipe(Layer.provide(platform)) },
@@ -126,15 +130,31 @@ describe("RenderLaws", () => {
       holds([yield* RenderLaws.assetBatchDedup])
     }))
 
-  it.effect.skipIf(typeof Worker === "undefined")(
-    "frames drawn on workers into the buffers they gave back allocate none",
-    () =>
-      Effect.gen(function*() {
-        holds([yield* RenderLaws.framesSteadyStateAlloc(moving(100))])
-      }).pipe(
-        Effect.provide(
-          Layer.merge(Png.layerWasmPool({ size: 2 }).pipe(Layer.provide(platform)), Text.layerFontsBuiltin)
-        )
-      )
-  )
+  it.effect("frames drawn on workers into the buffers they gave back allocate none, and a cut stream ends them", () =>
+    Effect.gen(function*() {
+      holds([
+        yield* RenderLaws.framesSteadyStateAlloc(moving(100)),
+        yield* RenderLaws.framesEarlyInterruptCleanup(moving(24))
+      ])
+    }).pipe(Effect.provide(Layer.merge(pool, Text.layerFontsBuiltin))))
+
+  it.live("a frame interrupted on a worker takes the worker with it: the next frame is its own", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const open = (yield* Png.Rasterizer).session
+      if (open === undefined) return yield* Effect.die("the pool opens no sessions")
+      const session = yield* open({ scale: 1, format: "rgba" })
+      // A frame slow to draw (a wide blur over 1,600 px square), cut while the session's one worker draws it.
+      const slow = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1600"><defs><filter id="b">` +
+        `<feGaussianBlur stdDeviation="60"/></filter></defs><rect width="1600" height="1600" fill="#4a7" ` +
+        `filter="url(#b)"/></svg>`
+      // The worker set up first, by a frame drawn: the slow frame is then on it when it is cut (it takes about 1 s).
+      const tiny = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>`
+      yield* session.render(tiny)
+      const cut = yield* Effect.forkChild(session.render(slow))
+      yield* Effect.sleep("50 millis")
+      yield* Fiber.interrupt(cut)
+      // The next frame, 10 by 10, is its own: not the cut frame's answer, which was still on its way.
+      const next = yield* session.render(tiny)
+      expect([next.width, next.height, next.data.length]).toEqual([10, 10, 10 * 10 * 4])
+    })).pipe(Effect.provide(Png.layerWasmPool({ size: 1, spawn: nodeThread }).pipe(Layer.provide(platform)))))
 })

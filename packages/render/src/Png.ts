@@ -20,8 +20,8 @@
  *   and the default face as TrueType (resvg reads no WOFF2) through `FileSystem` and `Path`, which the bins' platform
  *   layer provides; a host without them fails only its PNGs. It hands resvg each picture's bytes and keeps a PNG's
  *   longer side within 8,000 px, the most a vision model takes. Its sessions draw one frame at a time.
- * - `layerWasmPool` is `layerWasm` with sessions that draw on worker threads (Web Workers: Bun, Deno and browsers),
- *   each holding resvg set up once, as many frames at once as there are workers.
+ * - `layerWasmPool` is `layerWasm` with sessions that draw on worker threads (Web Workers: Bun, Deno and browsers;
+ *   or threads the host starts, `spawn`), each holding resvg set up once, as many frames at once as there are workers.
  * - `layerNative` is resvg as a native module (`@resvg/resvg-js`, an optional peer dependency), several times faster
  *   at filters (shadows, blurs, grain) than WASM; one frame at a time.
  * - `layerAuto` is the first of those that builds: native where `@resvg/resvg-js` loads, else the pool where
@@ -57,9 +57,11 @@ import * as String from "effect/String"
 import * as Assets from "./Assets.ts"
 import { bakeFixedStrokes } from "./internal/render/bake.ts"
 import { facesOf, fontsInto } from "./internal/render/faces.ts"
-import { poolSession } from "./internal/render/pool.ts"
+import { poolSession, webThread } from "./internal/render/pool.ts"
+import type { Thread as PoolThread } from "./internal/render/pool.ts"
 import { drawFrame, FACE, pictureAt } from "./internal/render/resvg.ts"
 import type { Tree } from "./internal/render/resvg.ts"
+import { dropUnseen } from "./internal/render/unseen.ts"
 import { safeCssValue } from "./internal/scene/svg.ts"
 import * as Svg from "./Svg.ts"
 
@@ -180,7 +182,7 @@ export const literalSvg = (
   named: (href: string) => string | undefined
 ): string => {
   const scheme = options?.scheme === "dark" ? "dark" : "light"
-  return Svg.write(bakeFixedStrokes(scene), {
+  return Svg.write(bakeFixedStrokes(dropUnseen(scene)), {
     scheme,
     colorMode: "literal",
     font: "none",
@@ -376,9 +378,9 @@ const initialized = (
 
 /**
  * resvg in WASM: the module, its WASM compiled once, and the default face's weights, read through the platform.
- * With `pool`, sessions draw on that many workers.
+ * With `pool`, sessions draw on its workers.
  */
-const wasmEngine = (fs: FileSystem.FileSystem, path: Path.Path, pool: number | undefined) =>
+const wasmEngine = (fs: FileSystem.FileSystem, path: Path.Path, pool: Pooling | undefined) =>
   Effect.gen(function*() {
     const read = (url: URL) => Effect.mapError(Effect.flatMap(path.fromFileUrl(url), fs.readFile), failed)
     const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: missing(WASM) })
@@ -408,35 +410,55 @@ const wasmEngine = (fs: FileSystem.FileSystem, path: Path.Path, pool: number | u
 const defaultSize = (): number =>
   Math.max(1, (typeof navigator === "undefined" ? 2 : navigator.hardwareConcurrency) - 1)
 
-/** A session over `size` workers, each started from a one-line module that imports the worker and runs it. */
+/**
+ * A worker thread a host starts for `layerWasmPool` where there are no Web Workers (Node's `worker_threads`): messages
+ * posted to it with what they hand over rather than copy, its answers and failures, and its end.
+ */
+export type Thread = PoolThread
+
+/** A pool's workers: how many, and how a host starts one (`layerWasmPool`'s `spawn`), Web Workers unless given. */
+interface Pooling {
+  readonly size: number
+  readonly spawn: ((module: string) => Thread) | undefined
+}
+
+/** Web Workers, each started from a one-line module that imports the worker at `href` and runs it. */
+const webSpawn = (href: string): Effect.Effect<() => Thread, PngError, Scope.Scope> =>
+  Effect.gen(function*() {
+    if (typeof Worker === "undefined") {
+      return yield* new PngError({
+        reason: "layerWasmPool needs Web Workers (Bun, Deno or a browser) or a host's spawn: use layerWasm"
+      })
+    }
+    // A URL's text holds no quote: it is percent-encoded, so it is written into the module as it is.
+    const boot = yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        URL.createObjectURL(new Blob([`import { run } from "${href}"; run()`], { type: "text/javascript" }))
+      ),
+      (url) => Effect.sync(() => URL.revokeObjectURL(url))
+    )
+    return () => webThread(new Worker(boot, { type: "module" }))
+  })
+
+/** A session over the pool's workers, each running the worker module beside this one. */
 const pooled = (
   wasm: WebAssembly.Module,
   fonts: ReadonlyArray<Uint8Array>,
-  size: number,
+  pool: Pooling,
   options: SessionOptions
 ): Effect.Effect<Session, PngError, Scope.Scope> =>
   Effect.gen(function*() {
     const invalid = badScale(options.scale)
     if (invalid !== undefined) return yield* invalid
-    if (typeof Worker === "undefined") {
-      return yield* new PngError({ reason: "layerWasmPool needs Web Workers (Bun, Deno or a browser): use layerWasm" })
-    }
-    // The worker beside this module, as source (.ts) or as built (.js). A URL's text holds no quote: it is
-    // percent-encoded, so it is written into the module as it is.
+    // The worker beside this module, as source (.ts) or as built (.js).
     const ext = String.endsWith(".ts")(import.meta.url) ? "ts" : "js"
     const worker = yield* Effect.mapError(
       Effect.fromResult(Url.fromString(`./internal/render/worker.${ext}`, import.meta.url)),
       failed
     )
-    const boot = yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        URL.createObjectURL(
-          new Blob([`import { run } from "${worker.href}"; run()`], { type: "text/javascript" })
-        )
-      ),
-      (url) => Effect.sync(() => URL.revokeObjectURL(url))
-    )
-    const pool = yield* poolSession(() => new Worker(boot, { type: "module" }), size, {
+    const host = pool.spawn
+    const spawn = host === undefined ? yield* webSpawn(worker.href) : () => host(worker.href)
+    const session = yield* poolSession(spawn, pool.size, {
       wasm,
       fonts,
       images: [...(options.images ?? NO_IMAGES)],
@@ -444,16 +466,16 @@ const pooled = (
       format: options.format
     })
     return {
-      concurrency: size,
+      concurrency: pool.size,
       render: (svg, images, target) =>
-        Effect.mapError(pool.render(svg, images, target), (reason) => new PngError({ reason }))
+        Effect.mapError(session.render(svg, images, target), (reason) => new PngError({ reason }))
     }
   })
 
 /** How many workers a pool takes: as given, else one fewer than the machine's cores. */
 const sizeOf = (size: number | undefined): number => Math.max(1, Math.floor(size ?? defaultSize()))
 
-const wasmService = (pool: number | undefined) =>
+const wasmService = (pool: Pooling | undefined) =>
   Effect.gen(function*() {
     const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
     return yield* serviceOf(wasmEngine(fs, path, pool))
@@ -471,13 +493,18 @@ export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
 /**
  * `layerWasm`, with sessions that draw on `size` worker threads (one fewer than the machine's cores unless given),
  * each holding resvg in WASM set up once with the session's fonts and pictures; the workers end with the session.
- * Sessions fail where there are no Web Workers; PNGs are drawn on the calling fiber, as `layerWasm` draws them.
+ * They are Web Workers unless the host gives `spawn`, which starts a thread that imports `module` (a URL) and calls its
+ * `run` with the thread's port (Node's `worker_threads`: `parentPort`). Sessions fail where there are neither; PNGs
+ * are drawn on the calling fiber, as `layerWasm` draws them.
  * @stability unstable
  */
 export const layerWasmPool = (
-  options?: { readonly size?: number | undefined }
+  options?: {
+    readonly size?: number | undefined
+    readonly spawn?: ((module: string) => Thread) | undefined
+  }
 ): Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> =>
-  Layer.effect(Rasterizer, wasmService(sizeOf(options?.size)))
+  Layer.effect(Rasterizer, wasmService({ size: sizeOf(options?.size), spawn: options?.spawn }))
 
 /** What the native resvg module gives: its `Resvg`, read at run time (its own types would bring Node's globals). */
 interface Native {
@@ -592,7 +619,7 @@ export const layerAuto: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem 
       Effect.suspend(() =>
         typeof Worker === "undefined"
           ? Effect.fail(new PngError({ reason: "no Web Workers here" }))
-          : wasmService(sizeOf(undefined))
+          : wasmService({ size: sizeOf(undefined), spawn: undefined })
       )
     )
   ),

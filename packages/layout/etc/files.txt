@@ -12,6 +12,8 @@ dist/internal/layout/combine.d.ts
 dist/internal/layout/combine.js
 dist/internal/layout/compose.d.ts
 dist/internal/layout/compose.js
+dist/internal/layout/contract.d.ts
+dist/internal/layout/contract.js
 dist/internal/layout/detour.d.ts
 dist/internal/layout/detour.js
 dist/internal/layout/elk.d.ts

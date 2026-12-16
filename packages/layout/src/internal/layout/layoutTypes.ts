@@ -204,15 +204,17 @@ export interface EngineMeta {
   readonly flowOriented: boolean
   /** Its straight lines are routed round the parts they cross (manual). */
   readonly obstacleDetour: boolean
-  /** Its routes are its own, and its placement is kept as it comes, with no routing or rule check after it. */
-  readonly deterministic: boolean
+  /**
+   * Its routes are its own, and its placement is kept as it comes, with no routing or rule check after it. (Not
+   * `Solver.Capabilities.deterministic`, which says equal requests give equal placements.)
+   */
+  readonly ownsRoutes: boolean
 }
 
-/** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */
-export interface Engine {
+/** What every engine says of itself, whether it runs in slices (`Engine`) or waits (`EffectEngine`). */
+export interface EngineInfo {
   readonly name: string
   readonly honors: ReadonlyArray<Tag>
-  readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
   /** What the composer knows of the engine (`EngineMeta`); absent, nothing. */
   readonly meta?: EngineMeta | undefined
   /**
@@ -221,6 +223,11 @@ export interface Engine {
    * built-in and every `Layout.engine` carries one; absent, `Layout.capabilitiesOf` derives it from `honors`.
    */
   readonly capabilities?: Solver.Capabilities | undefined
+}
+
+/** A layout engine: plain resumable code over a sized graph, which `Diagram.draw` runs in slices. */
+export interface Engine extends EngineInfo {
+  readonly run: (graph: Graph, spacing: Spacing, options?: RunOptions) => Kernel.Run<Placed>
   /**
    * The engine each level of a grouped graph runs, for an engine composed for groups (every built-in, and each
    * `Layout.engine`); absent, the engine itself.
@@ -229,19 +236,10 @@ export interface Engine {
 }
 
 /**
- * An engine that waits: elkjs's `layout()` returns a Promise, so ELK is `effect: (g, s) => Effect.promise(...)`.
- * `Diagram.draw` and its streams run `effect` on the graph the drawing builds and hand the drawing the placement.
+ * An engine that waits (`Layout.isEffectEngine` tells it from an `Engine`): an engine of one's own whose placement
+ * comes from a Promise or a worker. `Diagram.draw` and its streams run `effect` on the graph the drawing builds and
+ * hand the drawing the placement.
  */
-export interface EffectEngine {
-  readonly name: string
-  readonly honors: ReadonlyArray<Tag>
+export interface EffectEngine extends EngineInfo {
   readonly effect: (graph: Graph, spacing: Spacing) => Effect.Effect<Placed>
-  /** What the composer knows of the engine (`EngineMeta`); absent, nothing. */
-  readonly meta?: EngineMeta | undefined
-  /**
-   * What the engine says it supports, in the solver contract's terms (`Solver.Capabilities`): the rule tags it meets
-   * exactly as `Solver.LayoutRule` and `Layout.Rule` define them, whether it seeds from `previous`, and so on. Every
-   * built-in and every `Layout.engine` carries one; absent, `Layout.capabilitiesOf` derives it from `honors`.
-   */
-  readonly capabilities?: Solver.Capabilities | undefined
 }

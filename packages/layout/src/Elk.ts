@@ -41,9 +41,6 @@ export class ElkWorker extends /*#__PURE__*/ Context.Service<ElkWorker, {
 /** What ELK supports in the solver contract's terms: `PortConstraint` exactly, and seeding from `previous`. */
 export const capabilities: Solver.Capabilities = Impl.capabilities
 
-/** An ELK of the caller's own: an `ELK` instance, or anything with its `layout`. */
-export const layerApi = (api: Api): Layer.Layer<Elk> => Layer.succeed(Elk, api)
-
 /** elkjs's bundled build, in process: loaded when the layer is built, its failure a `LayoutError`. */
 export const layerBundled: Layer.Layer<Elk, Solver.LayoutError> = /*#__PURE__*/ Layer.effect(
   Elk,

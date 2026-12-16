@@ -59,7 +59,7 @@ const compose = (
       const units = run.units - before
       if (placed === undefined) return { units }
       const fe = flat(level.engine)
-      level.placed = metaOf(level.engine).deterministic
+      level.placed = metaOf(level.engine).ownsRoutes
         ? placed
         : { ...P.withRoutes(level.graph, placed), unmet: [...placed.unmet, ...verify(level.graph, placed, fe.honors)] }
       measure(s.k, level)
@@ -149,7 +149,7 @@ interface Said {
  */
 const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}, said: Said = {}): Engine => ({
   ...engine,
-  meta: { wholeGraph: false, flowOriented: false, obstacleDetour: false, deterministic: true, ...meta },
+  meta: { wholeGraph: false, flowOriented: false, obstacleDetour: false, ownsRoutes: true, ...meta },
   capabilities: {
     // An engine that keeps `Port` sides keeps a port's side: the contract's `PortConstraint`.
     honours: new Set([
@@ -158,7 +158,7 @@ const builtin = (engine: Engine, meta: Partial<Layout.EngineMeta> = {}, said: Sa
     ]),
     interactive: said.interactive ?? false,
     incremental: false,
-    deterministic: meta.deterministic ?? true
+    deterministic: true
   }
 })
 

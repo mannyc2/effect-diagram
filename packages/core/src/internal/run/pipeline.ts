@@ -26,7 +26,6 @@ import * as Result from "effect/Result"
 import * as Fit from "../../Fit.ts"
 import type * as Diagram from "./diagramTypes.ts"
 import { drawnOf, preparedOf } from "./drawn.ts"
-import * as Solving from "./solving.ts"
 
 /**
  * What an attempt's scene was drawn from, for a type whose drawing gives a visual: the visual and its preparation,
@@ -88,10 +87,13 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const [style, ownRules] = stylesOf(self, model, look, mine)
   const asked = Layout.ReducerSettings.combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
-  const waits = waiting === undefined && Array.some(offered, (e) => "effect" in e && e.name === asked.engine)
+  const waits = waiting === undefined && Array.some(offered, (e) => Layout.isEffectEngine(e) && e.name === asked.engine)
   const { engine: _, ...rest } = asked
   // The type's engines come first, so a name it uses is its own engine.
-  const engines = Array.flatMap([...self.engines, ...offered], (e) => (waiting ? [waiting(e)] : "run" in e ? [e] : []))
+  const engines = Array.flatMap(
+    [...self.engines, ...offered],
+    (e) => (waiting ? [waiting(e)] : Layout.isEffectEngine(e) ? [] : [e])
+  )
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last drawing reaches only the attempt that drew it (`Fit.run`).
   const context = (settings: Layout.Settings, width?: number, previous?: Visual.PreparedVisual): Diagram.DrawEnv => (
@@ -140,7 +142,7 @@ export interface Wanted {
 /**
  * An engine that waits, met plainly: a graph it has placed gets its placement; any other is added to `known`
  * unplaced and gets a blank one, so `draw` runs the engine on it and draws again. With a `solver`, every other engine
- * is met so too, honouring what the solver does of its rules (`Solving.honoursOf`), and the solver places its graphs;
+ * is met so too, honouring what the solver does of its rules (`Layout.honoursOf`), and the solver places its graphs;
  * without one, it is itself.
  */
 export const waiting = (
@@ -148,10 +150,11 @@ export const waiting = (
   solver?: Solver.Capabilities
 ) =>
 (engine: Layout.Engine | Layout.EffectEngine): Layout.Engine => {
-  if ("run" in engine && solver === undefined) return engine
+  const waits = Layout.isEffectEngine(engine)
+  if (!waits && solver === undefined) return engine
   return {
     name: engine.name,
-    honors: "run" in engine && solver !== undefined ? Solving.honoursOf(engine, solver) : engine.honors,
+    honors: !waits && solver !== undefined ? Layout.honoursOf(engine, solver) : engine.honors,
     run: (graph, spacing) => {
       const hit = Array.findFirst(
         known,

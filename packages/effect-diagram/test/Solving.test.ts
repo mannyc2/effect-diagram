@@ -1,5 +1,5 @@
 /**
- * A drawing's graphs as the solver contract's requests (`requestOf`): what a request can carry travels (a `Port` rule
+ * A drawing's graphs as the solver contract's requests (`Layout.requestOf`): what a request can carry travels (a `Port` rule
  * as ports fixed to their sides, the nodes' previous places as a seed), and an engine a solver stands in for keeps
  * its name's meaning (the layered engine's needs before layout).
  */
@@ -13,7 +13,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
-import * as Solving from "../../core/src/internal/run/solving.ts"
 
 const graph: Layout.Graph = {
   direction: "TB",
@@ -40,7 +39,7 @@ const spying = (seen: Array<Solver.LayoutRequest>) =>
 
 describe("Solving", () => {
   it("carries a Port rule as ports fixed to their sides, and the previous places as boxes", () => {
-    const request = Solving.requestOf("layered", graph, { node: 32, rank: 48, edge: 16 })
+    const request = Layout.requestOf("layered", graph, { node: 32, rank: 48, edge: 16 })
     // TB: `after` is the bottom, `start` the left. b's port has an order, so its ports keep the order listed.
     expect(request.nodes).toEqual([
       { id: "a", width: 40, height: 20, parent: undefined, ports: [{ id: "e:from", side: "bottom" }] },
@@ -67,10 +66,10 @@ describe("Solving", () => {
 
   it("an engine honours Port under a solver that honours PortConstraint, and its unmet Port is the solver's", () => {
     const caps = { honours: new Set(["PortConstraint"]), interactive: false, incremental: false, deterministic: true }
-    expect(Solving.honoursOf(Layout.layered, caps)).toEqual(["Port"])
+    expect(Layout.honoursOf(Layout.layered, caps)).toEqual(["Port"])
     const placed: Solver.Placed = { nodes: {}, edges: {}, size: { width: 0, height: 0 }, unhonored: ["PortConstraint"] }
-    expect(Array.map(Solving.placementOf(graph, placed, ["Port"]).unmet, (r) => r._tag)).toEqual(["Port", "Port"])
-    const kept = Solving.placementOf(graph, { ...placed, unhonored: [] }, ["Port"])
+    expect(Array.map(Layout.placementOf(graph, placed, ["Port"]).unmet, (r) => r._tag)).toEqual(["Port", "Port"])
+    const kept = Layout.placementOf(graph, { ...placed, unhonored: [] }, ["Port"])
     expect(kept.unmet).toEqual([])
   })
 
@@ -87,5 +86,48 @@ describe("Solving", () => {
       )
       // The wide form (LR) needs more than the room, so the solver is never asked for it; the tall one (TB) is.
       expect(Array.dedupe(Array.map(seen, (r) => r.direction))).toEqual(["TB"])
+    }))
+
+  it.effect("a built-in solver wrapped by singlePass or route keeps the native path, not the lossy round trip", () =>
+    Effect.gen(function*() {
+      const built = (layer: Layer.Layer<Solver.Solver>) => Effect.provide(Effect.service(Solver.Solver), layer)
+      const native = (layer: Layer.Layer<Solver.Solver>) => Effect.map(built(layer), Layout.isBuiltins)
+      const never = () => false
+      expect(yield* native(Layout.layerBuiltins)).toBe(true)
+      expect(yield* native(Layout.singlePass(Layout.layerBuiltins))).toBe(true)
+      expect(
+        yield* native(
+          Layout.route([{ when: never, layer: Layout.layerBuiltins }], Layout.singlePass(Layout.layerBuiltins))
+        )
+      )
+        .toBe(true)
+      // A route that can reach another solver, and a solver over one engine, are not the built-in engines.
+      expect(
+        yield* native(Layout.route([{ when: never, layer: Layout.layerEngine(Layout.stress) }], Layout.layerBuiltins))
+      )
+        .toBe(false)
+      expect(yield* native(Layout.layerEngine(Layout.layered))).toBe(false)
+      // Drawn under a wrapped built-in solver, a flowchart is the one drawn with none: its own engines, curved routes.
+      const { example } = Flowchart.Flowchart.guide
+      const draw = (layer: Layer.Layer<Solver.Solver>) =>
+        Effect.map(
+          Diagram.draw(Flowchart.Flowchart, example).pipe(Effect.provide([Layers.headless, layer])),
+          (d) => d.scene
+        )
+      const own = yield* Effect.map(
+        Diagram.draw(Flowchart.Flowchart, example).pipe(Effect.provide(Layers.headless)),
+        (d) => d.scene
+      )
+      expect(yield* draw(Layout.singlePass(Layout.layerBuiltins))).toEqual(own)
+      expect(yield* draw(Layout.route([{ when: never, layer: Layout.layerBuiltins }], Layout.layerBuiltins))).toEqual(
+        own
+      )
+      // A solver of one's own spread from it does not inherit the mark: it takes the round trip, its routes straight.
+      const copied = Layer.effect(
+        Solver.Solver,
+        Effect.map(built(Layout.layerBuiltins), (s) => Solver.Solver.of({ ...s }))
+      )
+      expect(Layout.isBuiltins(yield* built(copied))).toBe(false)
+      expect(yield* draw(copied)).not.toEqual(own)
     }))
 })

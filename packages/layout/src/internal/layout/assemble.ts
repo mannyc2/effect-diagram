@@ -125,7 +125,7 @@ const assemble = (k: K): Out => {
       out.G.set([x, y, node.width, node.height], gi * 4)
       place(inner, x + b.padding, y + b.padding + (b.label === undefined ? 0 : b.label.height + 4))
     })
-    const own = metaOf(l.engine).deterministic
+    const own = metaOf(l.engine).ownsRoutes
     Array.forEach(l.edges, (i, j) => {
       const r = p.routes[j]
       if (r === undefined || i < 0) return

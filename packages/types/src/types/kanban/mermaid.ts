@@ -17,11 +17,11 @@ import { placesIn } from "./places.ts"
 
 const NODE = /^([^\s[\](){}@"]*)\s*(?:[[({]+\s*("[^"]*"|[^\])}]*?)\s*[\])}]+)?\s*(?:@\{([\s\S]*)\})?$/
 const META = /(\w+)\s*:\s*('(?:[^']|'')*'|"[^"]*"|[^,}]*)/g
-// pattern-exception: PAT-04 — a value's quotes taken off and a single-quoted one's doubled quotes undone, for every card's metadata read (bench: kanban parse 1.032 through effect/String, 0.963 native; String.replace takes no replacer function)
-/* oxlint-disable effecttsgo/prefer-effect-string */
-const unq = (v: string) =>
-  v.trim().replace(/^'([\s\S]*)'$/, (_, x: string) => x.replace(/''/g, "'")).replace(/^"([\s\S]*)"$/, "$1")
-/* oxlint-enable effecttsgo/prefer-effect-string */
+/** A value's quotes taken off: a single-quoted one's doubled quotes undone, then a double-quoted one's, as written. */
+const unq = (v: string) => {
+  const t = String.trim(v)
+  return R.unquote(String.startsWith(t, "'") ? R.unquote(t, { single: "''" }) : t, { escapes: false })
+}
 const fresh = (id: string, taken: (id: string) => boolean) => {
   let out = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u.test(id) ? id : R.dashSlug(id, "column")
   for (let n = 2; taken(out); n++) out = `${String.replace(out, /-\d+$/, "")}-${n}`
@@ -30,7 +30,7 @@ const fresh = (id: string, taken: (id: string) => boolean) => {
 
 const decoration: Grammar.Pattern<Kanban> = {
   pattern: "::{rest:Rest}",
-  read: (_, v, cx) => R.lossy(cx, `::${v["rest"]} is not kept`)
+  read: (_, v, cx) => R.lossy(cx, `::${Grammar.text(v, "rest")} is not kept`)
 }
 
 const node = /*#__PURE__*/ R.stmt<Kanban>((m, raw, cx) => {

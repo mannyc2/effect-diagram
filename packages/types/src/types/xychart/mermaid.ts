@@ -38,7 +38,7 @@ type State = ReturnType<typeof init>
 const titled = (rest: string): { readonly title: string | undefined; readonly rest: string } => {
   const t = String.trim(rest)
   const q = /^"((?:[^"\\]|\\.)*)"\s*([\s\S]*)$/.exec(t)
-  if (q !== null) return { title: String.replace(q[1] ?? "", /\\(.)/g, "$1"), rest: q[2] ?? "" }
+  if (q !== null) return { title: R.unescape(q[1] ?? ""), rest: q[2] ?? "" }
   const bare = /^([^["\d\s+-][^["]*?)\s*(\[[\s\S]*|[+-]?\d[\s\S]*)?$/.exec(t)
   if (bare !== null && !/^[+-]?\.?\d/.test(t)) return { title: String.trim(bare[1] ?? ""), rest: bare[2] ?? "" }
   return { title: undefined, rest: t }
@@ -53,7 +53,7 @@ const header: Grammar.Pattern<State> = {
   pattern: "xychart{rest:Rest}",
   read: (s, v, cx) => {
     const t = /^(?:-beta)?\s*(horizontal|vertical)?$/.exec(String.trim(globalThis.String(v["rest"] ?? "")))
-    if (t === null) return cx.fail(`the xychart header does not read: xychart${v["rest"]}`)
+    if (t === null) return cx.fail(`the xychart header does not read: xychart${Grammar.text(v, "rest")}`)
     if (t[1] === "horizontal" || t[1] === "vertical") s.orientation = t[1]
   }
 }
@@ -65,13 +65,20 @@ const axis = (name: "x" | "y"): Grammar.Pattern<State> => ({
     const r = String.trim(rest)
     if (name === "x") s.xTitle = t
     else s.yTitle = t
-    const [range, list] = [RANGE.exec(r), /^\[([\s\S]*)\]$/.exec(r)]
+    const range = RANGE.exec(r)
+    const list = /^\[([\s\S]*)\]$/.exec(r)
     if (range !== null) {
       const at = [globalThis.Number(range[1]), globalThis.Number(range[2])] as const
-      if (name === "x") [s.xRange, s.categories, s.xSpan] = [at, undefined, cx.span]
-      else s.yRange = at
+      if (name === "y") s.yRange = at
+      else {
+        s.xRange = at
+        s.categories = undefined
+        s.xSpan = cx.span
+      }
     } else if (list !== null && name === "x") {
-      ;[s.categories, s.xRange, s.xSpan] = [Array.map(R.splitComma(list[1] ?? ""), R.unquote), undefined, cx.span]
+      s.categories = Array.map(R.splitComma(list[1] ?? ""), (c) => R.unquote(c))
+      s.xRange = undefined
+      s.xSpan = cx.span
     } else if (r !== "") {
       cx.fail(
         `${name}-axis takes a title, then ${name === "x" ? "[categories] or " : ""}min --> max: ${

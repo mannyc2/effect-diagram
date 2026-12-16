@@ -19,7 +19,7 @@ const header: Grammar.Pattern<Pie> = {
   pattern: "pie{rest:Rest}",
   read: (m, v, cx) => {
     const t = /^(showData)?\s*(?:title\b\s*(.*))?$/.exec(globalThis.String(v["rest"] ?? ""))
-    if (t === null) return cx.fail(`the pie header does not read: pie${v["rest"]}`)
+    if (t === null) return cx.fail(`the pie header does not read: pie${Grammar.text(v, "rest")}`)
     return {
       ...m,
       ...(t[1] === undefined ? {} : { showData: true }),

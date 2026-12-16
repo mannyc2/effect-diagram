@@ -57,9 +57,7 @@ const tokens = (rest: string, cx: Cx): Array<Tok> | undefined => {
   let end = 0
   for (let t = TOKEN.exec(rest); t !== null; t = TOKEN.exec(rest)) {
     const raw = t[2] ?? ""
-    // pattern-exception: PAT-04 — a word's quotes taken off, for every word read (bench: gitgraph parse 1.026 through effect/String, 1.003 native with `take`'s plain arguments)
-    // oxlint-disable-next-line effecttsgo/prefer-effect-string
-    out.push([t[1] ?? "", raw.replace(/^"([\s\S]*)"$/, "$1"), raw.startsWith("\"")])
+    out.push([t[1] ?? "", R.unquote(raw, { escapes: false }), String.startsWith(raw, "\"")])
     end = TOKEN.lastIndex
   }
   const left = String.trim(String.slice(rest, end))

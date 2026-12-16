@@ -29,7 +29,9 @@ const init = () => ({
   links: R.arr<Rel>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+/** An open entity body's scope: the entity's id. */
+type Scope = { readonly id: string }
+type Cx = Grammar.Context<State, Scope>
 
 // dprint-ignore: a table
 const CARDS: Readonly<Record<string, Card>> = {
@@ -189,9 +191,9 @@ const write = (m: Model, w: Grammar.Writer): void =>
   })
 
 const split = (text: string) => {
-  // pattern-exception: PAT-04 — a crow's-foot mark's brace masked, so the block reader takes it for no block (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const masked = text.replace(
+  // A crow's-foot mark's brace masked, so the block reader takes it for no block.
+  const masked = R.replaceWith(
+    text,
     /o\{|\|\{|\}o|\}\|/g,
     (c) => String.replace(String.replace(c, "{", "\uE000"), "}", "\uE001")
   )
@@ -203,7 +205,7 @@ const split = (text: string) => {
 
 /** The entity-relationship grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State>({
+  Grammar.make<Model, State, Scope>({
     keyword: "erDiagram",
     init,
     header: R.header("erDiagram"),
@@ -226,14 +228,14 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
           read: (s, v, cx) => {
             const e = statement(s, globalThis.String(v["rest"]), cx)
             if (!e) return R.expected(cx, "an entity before `{`")
-            Object.assign(cx.blocks.at(-1)?.state ?? {}, { id: e.id })
+            cx.scope.id = e.id
           }
         },
         close: "}",
         body: [{
           pattern: "{a:Rest}",
           read: (s, v, cx) => {
-            const e = s.entities.get(globalThis.String(cx.blocks.at(-1)?.state["id"]))
+            const e = s.entities.get(cx.scope.id ?? "")
             if (!e) return
             const read = Array.map(
               [...String.matchAll(globalThis.String(v["a"]), ATTR)],

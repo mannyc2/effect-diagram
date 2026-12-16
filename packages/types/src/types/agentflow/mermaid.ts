@@ -29,7 +29,7 @@ const init = () => ({
   styled: R.arr<readonly [string, Look.Style]>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+type Cx = Grammar.Context<State, R.Group>
 
 const KEYWORD = "agentflow-beta"
 const NAME = `[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*(?:-[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*)*`
@@ -52,8 +52,7 @@ const declare = (
   classes?: string,
   kind?: Step["kind"]
 ): string => {
-  const seen = cx.blocks.at(-1)?.state["seen"]
-  if (seen instanceof Set) seen.add(id)
+  cx.scope.seen?.add(id)
   const f = s.flows.get(id)
   const p: Step = f ?? R.ensure(s.steps, id, () => ({ id }), s.spans, cx.span, `s:${id}`)
   if (kind !== undefined) p.kind = kind
@@ -106,22 +105,20 @@ const stmt = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
 })
 
 const openFlow = (s: State, cx: Cx, id: string, shared?: true): string => {
-  const parent = cx.blocks.at(-2)?.state["id"]
-  const f = R.ensure(
+  const f = R.openGroup(
+    cx,
     s.flows,
     id,
-    () => (typeof parent === "string" ? { id, parent } : { id }),
+    (parent) => (parent === undefined ? { id } : { id, parent }),
     s.spans,
-    cx.span,
     `f:${id}`
   )
   if (shared) f.shared = true
-  Object.assign(cx.blocks.at(-1)?.state ?? {}, { id, seen: new Set<string>() })
   return id
 }
 
-const closed = /*#__PURE__*/ R.closeOwner<State>((s) => s.owner)
-const flowBlock: Grammar.Block<State> = {
+const closed = /*#__PURE__*/ R.closeOwner<State, R.Group>((s) => s.owner)
+const flowBlock: Grammar.Block<State, R.Group> = {
   open: /*#__PURE__*/ R.rest("flow", (s, t, cx) => {
     const hit = WHOLE.exec(t)
     if (hit === null) return R.expected(cx, "flow id[\"label\"]")
@@ -131,7 +128,7 @@ const flowBlock: Grammar.Block<State> = {
   close: "end",
   closed
 }
-const globalBlock: Grammar.Block<State> = {
+const globalBlock: Grammar.Block<State, R.Group> = {
   open: {
     pattern: "global",
     read: (s, _, cx) => {
@@ -233,14 +230,14 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
 }
 
 /** The agent flow grammar. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State, R.Group>({
   keyword: KEYWORD,
   init,
   header: /*#__PURE__*/ R.directedHeader([KEYWORD], (s, d) => void (s.way = d)),
   patterns: [
     /*#__PURE__*/ R.direction((s, d, cx) => {
-      const group = cx.blocks.at(-1)?.state["id"]
-      if (typeof group === "string") s.dirs.push({ _tag: "Group", group, direction: d })
+      const group = cx.scope.id
+      if (group !== undefined) s.dirs.push({ _tag: "Group", group, direction: d })
       else s.way = d
     }),
     /*#__PURE__*/ R.rest("connector", (s, t, cx) => {

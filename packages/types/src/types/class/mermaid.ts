@@ -10,7 +10,6 @@ import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as String from "effect/String"
 import { ClassDiagram } from "./index.ts"
 import type { ClassDiagram as Model } from "./model.ts"
@@ -32,7 +31,9 @@ const init = () => ({
   rules: R.arr<Look.Rule>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+/** An open class body's or namespace's scope: its id. */
+type Scope = { readonly id: string }
+type Cx = Grammar.Context<State, Scope>
 
 // dprint-ignore: patterns & tables
 const RELATION = /^(`[^`]+`|[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)(?:~([^\s{[:"]*)~)?\s*(?:"([^"]*)"\s*)?(<\||\*|o|<|\(\))?(--|\.\.)(\|>|\*|o(?![\p{L}\p{N}_])|>|\(\))?\s*(?:"([^"]*)"\s*)?(`[^`]+`|[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*)(?:~([^\s{[:"]*)~)?\s*(?::\s*(.*))?$/u
@@ -57,7 +58,7 @@ const named = (raw: string): { readonly id: string; readonly label?: string } =>
 const spaceIn = (cx: Cx, open: number): Option.Option<string> =>
   Option.flatMap(
     Array.findLast(cx.blocks, (b, i) => b.block === spaceBlock && i < open),
-    (b) => Option.liftPredicate(b.state["id"], Predicate.isString)
+    (b) => Option.fromUndefinedOr(b.scope.id)
   )
 
 const classOf = (s: State, raw: string, cx: Cx): Cls => {
@@ -103,7 +104,7 @@ const endOf = (s: State, raw: string, lollipop: boolean, cx: Cx): string => {
   return id
 }
 
-const addRelation = (s: State, r: RegExpExecArray, cx: Grammar.Context<State>): void => {
+const addRelation = (s: State, r: RegExpExecArray, cx: Cx): void => {
   const [, from = "", fromGen, fromLabel, tail = "", line, head = "", toLabel, to = "", toGen, label] = r
   const e: Rel = { from: endOf(s, from, tail === "()", cx), to: endOf(s, to, head === "()", cx) }
   if (fromGen !== undefined) classOf(s, from, cx).generic = fromGen
@@ -152,28 +153,28 @@ const cssClass = /*#__PURE__*/ R.rest<State>("cssClass", (s, t, cx) => {
   for (const id of String.split(R.clean(ids), ",")) R.classify(classOf(s, String.trim(id), cx), name)
 })
 
-const memberLine: Grammar.Pattern<State> = {
+const memberLine: Grammar.Pattern<State, Scope> = {
   pattern: "{m:Rest}",
   read: (s, v, cx) => {
-    const id = cx.blocks.at(-1)?.state["id"]
-    const c = typeof id === "string" ? s.classes.get(id) : undefined
+    const id = cx.scope.id
+    const c = id === undefined ? undefined : s.classes.get(id)
     if (c !== undefined) member(c, globalThis.String(v["m"]))
   }
 }
 
-const bodyBlock: Grammar.Block<State> = {
+const bodyBlock: Grammar.Block<State, Scope> = {
   open: {
     pattern: "class {rest:Rest}{",
     read: (s, v, cx) => {
       const c = declare(s, globalThis.String(v["rest"]), cx)
-      if (c !== undefined) Object.assign(cx.blocks.at(-1)?.state ?? {}, { id: c.id })
+      if (c !== undefined) cx.scope.id = c.id
     }
   },
   close: "}",
   body: [memberLine]
 }
 
-const spaceBlock: Grammar.Block<State> = {
+const spaceBlock: Grammar.Block<State, Scope> = {
   open: {
     pattern: "namespace {rest:Rest}{",
     read: (s, v, cx) => {
@@ -197,7 +198,7 @@ const spaceBlock: Grammar.Block<State> = {
         const n = s.spaces.get(id)
         if (n !== undefined) n.label = R.clean(label)
       }
-      Object.assign(cx.blocks.at(-1)?.state ?? {}, { id })
+      cx.scope.id = id
     }
   },
   close: "}"
@@ -309,7 +310,7 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
   })
 
 /** The class diagram grammar. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State, Scope>({
   keyword: "classDiagram",
   aliases: ["classDiagram-v2"],
   init,

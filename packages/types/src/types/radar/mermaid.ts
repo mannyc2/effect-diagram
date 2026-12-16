@@ -44,7 +44,8 @@ const items = (rest: string, what: string, cx: Cx) => {
       cx.fail(`not ${what}: ${String.slice(s, 0, 40)}`)
       return undefined
     }
-    const [id = "", label = id] = [m[1], m[2] === undefined ? undefined : String.replace(m[2], /\\(.)/g, "$1")]
+    const id = m[1] ?? ""
+    const label = m[2] === undefined ? id : R.unescape(m[2])
     out.push({ id, ...(label === id ? {} : { label }), inside: m[3] })
     s = String.slice(s, m[0].length)
   }
@@ -63,7 +64,9 @@ const named = (item: { readonly id: string; readonly label?: string | undefined 
 const header: Grammar.Pattern<State> = {
   pattern: "radar-beta{rest:Rest}",
   read: (_, v, cx) => {
-    if (!/^:?\s*$/.test(globalThis.String(v["rest"] ?? ""))) cx.fail(`the header does not read: radar-beta${v["rest"]}`)
+    if (!/^:?\s*$/.test(globalThis.String(v["rest"] ?? ""))) {
+      cx.fail(`the header does not read: radar-beta${Grammar.text(v, "rest")}`)
+    }
   }
 }
 
@@ -104,7 +107,7 @@ const option: Grammar.Pattern<State> = {
   pattern: "{kind:Word}{rest:Rest}",
   slots: { kind: { _tag: "Word", of: OPTIONS } },
   read: (s, v, cx) => {
-    for (const o of String.split(`${v["kind"]} ${v["rest"]}`, ",")) {
+    for (const o of String.split(`${Grammar.text(v, "kind")} ${Grammar.text(v, "rest")}`, ",")) {
       const [, k = "", x = ""] = /^\s*(\w+)\s+(\S+)\s*$/.exec(o) ?? []
       if (k === "showLegend" && (x === "true" || x === "false")) s.legend = x === "true"
       else if (k === "graticule" && (x === "circle" || x === "polygon")) s.graticule = x

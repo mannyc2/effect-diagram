@@ -1,7 +1,7 @@
 /**
  * Shared order-family Mermaid helpers extracted from `kit/Order.ts` (no `Track`/`Look`/`Scene` imports).
  */
-import type * as Grammar from "@effect-diagram/grammar/Grammar"
+import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -34,7 +34,7 @@ export const orderFront = (
 export const section = <S extends { readonly sections?: ReadonlyArray<Named> | undefined }>(): Grammar.Pattern<S> => ({
   pattern: "section {name:Rest}",
   read: (s, v, cx) => {
-    const name = brs(String(v["name"] ?? ""))
+    const name = brs(Grammar.text(v, "name"))
     const base = dashSlug(name, "section")
     let id = base
     for (let n = 2; Array.some(s.sections ?? [], (x) => x.id === id); n++) id = `${base}-${n}`
@@ -44,7 +44,7 @@ export const section = <S extends { readonly sections?: ReadonlyArray<Named> | u
 })
 
 /** The section the line being read is in, as an item's `section` field; none before the first `section` line. */
-export const inSection = <S>(cx: Grammar.Context<S>): { readonly section?: string } =>
+export const inSection = <S, B>(cx: Grammar.Context<S, B>): { readonly section?: string } =>
   typeof cx.state["section"] === "string" ? { section: cx.state["section"] } : {}
 
 /**

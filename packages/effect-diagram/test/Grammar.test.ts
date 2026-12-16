@@ -22,15 +22,17 @@ interface Step {
 interface Steps {
   readonly steps: ReadonlyArray<Step>
 }
-type P = Grammar.Pattern<Steps>
+/** An open block's scope: the step it opened. */
+type Scope = { readonly id: string }
+type P = Grammar.Pattern<Steps, Scope>
 
 const word = (...of: Array<string>): Grammar.Slot => ({ _tag: "Word", of })
 const REST: Grammar.Slot = { _tag: "Rest" }
 const push = (m: Steps, step: Step): Steps => ({ steps: [...m.steps, step] })
 const label = (v: unknown) => (typeof v === "string" && v !== "" ? { label: v } : {})
-const within = (cx: Grammar.Context<Steps>, own: boolean) => {
-  const id = cx.blocks.at(own ? -2 : -1)?.state["id"]
-  return typeof id === "string" ? { in: id } : {}
+const within = (cx: Grammar.Context<Steps, Scope>, own: boolean) => {
+  const id = cx.enclosing("id", own ? 1 : 0)
+  return id === undefined ? {} : { in: id }
 }
 
 const header: P = { pattern: "{kw}", slots: { kw: word("steps") }, read: () => {} }
@@ -54,8 +56,7 @@ const blockLine: P = {
     const kind = globalThis.String(v["kind"])
     const type = kind === "par_over" ? "par" : kind
     const id = `${type}${Array.filter(m.steps, (s) => s.type === type).length + 1}`
-    const own = cx.blocks.at(-1)
-    if (own !== undefined) own.state["id"] = id
+    cx.scope.id = id
     return push(m, {
       type,
       id,
@@ -103,7 +104,7 @@ const write = (m: Steps, w: Grammar.Writer): void =>
     flush(top, w)
   })
 
-const stepsSpec: Grammar.ModelSpec<Steps> = {
+const stepsSpec: Grammar.ModelSpec<Steps, Scope> = {
   keyword: "steps",
   empty: () => ({ steps: [] }),
   header,
@@ -326,5 +327,91 @@ describe("Grammar", () => {
     const out = Grammar.print(g)({ steps: [{ type: "message", from: "a", arrow: "->>", to: "b", text: "hi" }] })
     expect(out.text).toBe("steps\na->>b: hi\nloop again\nend")
     expect(Array.map(out.problems, (p) => p.code)).toEqual(["lossy"])
+  })
+})
+
+describe("Grammar slots and scopes", () => {
+  type Row = { readonly values: Grammar.Values }
+  type Rows = { readonly rows: ReadonlyArray<Row> }
+  const rowsOf = (pattern: string, slots?: Readonly<Record<string, Grammar.Slot>>) =>
+    Grammar.make<Rows>({
+      keyword: "rows",
+      empty: () => ({ rows: [] }),
+      header: { pattern: "rows", read: () => {} },
+      patterns: [{ pattern, slots, read: (m, values) => ({ rows: [...m.rows, { values }] }) }]
+    })
+  const valuesOf = (g: Grammar.Grammar<Rows>, line: string) => {
+    const out = Grammar.read(g)(`rows\n${line}`)
+    expect(out.problems).toEqual([])
+    return out.model.rows[0]?.values ?? {}
+  }
+
+  it("Quoted: a double-quoted string, its escapes undone as the slot's table says", () => {
+    const v = valuesOf(rowsOf("say {q:Quoted} to {who:Id}"), "say \"a \\\"b\\\" c\" to bob")
+    expect(v).toEqual({ q: "a \"b\" c", who: "bob" })
+    const n = valuesOf(rowsOf("say {q}", { q: { _tag: "Quoted", escapes: { n: "\n" } } }), "say \"a\\nb\"")
+    expect(Grammar.text(n, "q")).toBe("a\nb")
+  })
+
+  it("Meta: @{ … } as its pairs, quoted values unquoted, '' a quote in single ones", () => {
+    const v = valuesOf(rowsOf("{id:Id}{m:Meta}"), "a@{ shape: rect, label: \"x, }y\", note: 'it''s' }")
+    expect(Grammar.meta(v, "m")).toEqual({ shape: "rect", label: "x, }y", note: "it's" })
+    expect(Grammar.meta(v, "id")).toEqual({})
+  })
+
+  it("Shape: the brackets as the shape they name, the longest opening first, and the text inside", () => {
+    const of = { box: ["[", "]"], sub: ["[[", "]]"], round: ["(", ")"] } as const
+    const g = rowsOf("{id:Id}{s}", { s: { _tag: "Shape", of } })
+    expect(Grammar.shaped(valuesOf(g, "a[[x]]"), "s")).toEqual({ shape: "sub", text: "x" })
+    expect(Grammar.shaped(valuesOf(g, "a(x y)"), "s")).toEqual({ shape: "round", text: "x y" })
+    expect(Grammar.shaped(valuesOf(g, "a[x]"), "id")).toBeUndefined()
+  })
+
+  it("List: cut at its separator outside quotes, each piece trimmed; Arrow: a token as what it stands for", () => {
+    expect(Grammar.list(valuesOf(rowsOf("x {l:List}"), "x a, \"b, c\" ,d"), "l")).toEqual(["a", "\"b, c\"", "d"])
+    expect(Grammar.list(valuesOf(rowsOf("x {l}", { l: { _tag: "List", sep: ";" } }), "x a;b"), "l")).toEqual(["a", "b"])
+    const arrows = rowsOf("{a:Id} {arrow} {b:Id}", {
+      arrow: { _tag: "Arrow", of: { "-->": "solid", "-.->": "dotted" } }
+    })
+    expect(Grammar.text(valuesOf(arrows, "a -.-> b"), "arrow")).toBe("dotted")
+    expect(Grammar.text(valuesOf(arrows, "a --> b"), "arrow")).toBe("solid")
+  })
+
+  it("a slot tag no inline slot has throws where the grammar is made, naming the pattern", () => {
+    expect(() => rowsOf("{n:Nmber}")).toThrow(/no inline slot is \{n:Nmber\} in "\{n:Nmber\}"/)
+    expect(() => rowsOf("{kw:Word}")).toThrow(/\{kw:Word\}/)
+    expect(Grammar.text(valuesOf(rowsOf("{kw:Word}", { kw: { _tag: "Word", of: ["go"] } }), "go"), "kw")).toBe("go")
+  })
+
+  it("each open block keeps its own scope; enclosing looks outward past the innermost blocks it skips", () => {
+    type Seen = { readonly at: ReadonlyArray<string> }
+    type Scope = { readonly name: string; readonly tag: string }
+    const seen: Array<string> = []
+    const g = Grammar.make<Seen, Seen, Scope>({
+      keyword: "nest",
+      init: () => ({ at: [] }),
+      finish: (s) => s,
+      header: { pattern: "nest", read: () => {} },
+      patterns: [{
+        pattern: "{x:Id}",
+        read: (s, v, cx) => ({
+          at: [...s.at, `${Grammar.text(v, "x")}:${cx.scope.name ?? "-"}:${cx.enclosing("tag") ?? "-"}`]
+        })
+      }],
+      blocks: [{
+        open: {
+          pattern: "open {name:Id}",
+          read: (_, v, cx) => {
+            seen.push(cx.enclosing("name", 1) ?? "-")
+            cx.scope.name = Grammar.text(v, "name")
+            if (cx.blocks.length === 1) cx.scope.tag = "top"
+          }
+        },
+        close: "end"
+      }]
+    })
+    const { model } = Grammar.read(g)("nest\na\nopen o\nb\nopen i\nc\nend\nd\nend\ne")
+    expect(model.at).toEqual(["a:-:-", "b:o:top", "c:i:top", "d:o:top", "e:-:-"])
+    expect(seen).toEqual(["-", "o"])
   })
 })

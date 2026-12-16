@@ -18,6 +18,9 @@ import type { Packet as Model } from "./model.ts"
 
 const FIELD = /^(?:(\d+)(?:\s*-\s*(\d+))?|\+(\d+))\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')$/
 
+/** A label's one escape besides `\x` for `x`: `\n`, a line break. */
+const NEWLINE: Readonly<Record<string, string>> = { n: "\n" }
+
 const line = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
   const t = String.trim(raw)
   const meta = R.readMeta(m, t)
@@ -30,9 +33,7 @@ const line = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
   const span = start === end ? `${start}` : `${start}-${end}`
   if (end < start) return cx.fail(`the field ${span} ends before it starts`)
   if (start !== next) return cx.fail(`the field ${span} does not start where the one before it ends, at bit ${next}`)
-  // pattern-exception: PAT-04 — a label's escapes decoded (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const label = String.slice(quoted, 1, -1).replace(/\\(.)/g, (_, c: string) => (c === "n" ? "\n" : c))
+  const label = R.unescape(String.slice(quoted, 1, -1), NEWLINE)
   const id = R.uniqueId(new Set(Array.map(m.fields, (f) => f.id)), label)
   return { ...m, fields: [...m.fields, { id, label, bits: end - start + 1 }] }
 })

@@ -62,13 +62,8 @@ const scan = (src: string, specs: ReadonlyArray<readonly [string, RegExp]>): Arr
   return out
 }
 
-const unescape = (q: string) =>
-  // pattern-exception: PAT-04 — a quoted terminal's escapes decoded (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  String.slice(q, 1, -1).replace(
-    /\\(.)/gs,
-    (_, c: string) => (c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "\t" : c)
-  )
+const ESCAPES: Readonly<Record<string, string>> = { n: "\n", r: "\r", t: "\t" }
+const unescape = (q: string) => R.unescape(String.slice(q, 1, -1), ESCAPES, true)
 
 const seq = (elements: ReadonlyArray<Node>): Node =>
   elements.length === 1 && elements[0] !== undefined ? elements[0] : { type: "sequence", elements }
@@ -264,9 +259,7 @@ const statement = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
 })
 
 const lines = (text: string): Array<Grammar.Line> => {
-  // pattern-exception: PAT-04 — a text's lines (bench: parse of 5e.3's types 1.027 with this and three more regex calls through effect/String, 1.013 native)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const raw = text.split(/\r?\n/)
+  const raw = String.split(text, /\r?\n/)
   const out: Array<Grammar.Line> = []
   let i = 0
   for (; i < raw.length; i++) {

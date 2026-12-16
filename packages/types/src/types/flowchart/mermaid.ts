@@ -11,6 +11,7 @@ import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { Flowchart, Shape as Shapes } from "./index.ts"
@@ -36,34 +37,74 @@ const init = () => ({
   dirs: R.arr<Layout.Rule>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+type Cx = Grammar.Context<State, R.Group>
 
-// dprint-ignore: shape alias table
-const TABLE = `box=rect proc process rectangle square squareRect;round=rounded event roundedRect;stadium=terminal pill;
-subroutine=fr-rect subproc subprocess framed-rectangle;cylinder=cyl db database;datastore=data-store;folder=directory;
-circle=circ;diamond=diam decision question;hexagon=hex prepare;parallelogram=lean-r lean-right in-out lean_right;
-lean-l=lean-left out-in lean_left;trap-b=priority trapezoid-bottom trapezoid;
-trap-t=manual trapezoid-top inv-trapezoid inv_trapezoid;dbl-circ=double-circle doublecircle;notch-rect=card notched-rectangle;
-lin-rect=lined-rectangle lined-process lin-proc shaded-process;sm-circ=start small-circle stateStart;
-fr-circ=stop framed-circle stateEnd;fork=join forkJoin;hourglass=collate;brace=comment brace-l;bolt=com-link lightning-bolt;
-doc=document;delay=half-rounded-rectangle;h-cyl=das horizontal-cylinder;lin-cyl=disk lined-cylinder;
-curv-trap=curved-trapezoid display;div-rect=div-proc divided-rectangle divided-process;tri=extract triangle;
-win-pane=internal-storage window-pane;f-circ=junction filled-circle;notch-pent=loop-limit notched-pentagon;
-flip-tri=manual-file flipped-triangle;sl-rect=manual-input sloped-rectangle;docs=documents st-doc stacked-document;
-st-rect=procs processes stacked-rectangle;bow-rect=stored-data bow-tie-rectangle;cross-circ=summary crossed-circle;
-tag-doc=tagged-document;tag-rect=tagged-rectangle tag-proc tagged-process;flag=paper-tape;odd=rect_left_inv_arrow;
-lin-doc=lined-document;text;note;bucket;console;browser;person;bang;cloud;brace-r;braces`
+/** Each shape's other names in an `@{ shape: … }`, as Mermaid spells them. */
+const ALIASES: Readonly<Record<typeof Shapes.Type, ReadonlyArray<string>>> = {
+  box: ["rect", "proc", "process", "rectangle", "square", "squareRect"],
+  round: ["rounded", "event", "roundedRect"],
+  stadium: ["terminal", "pill"],
+  subroutine: ["fr-rect", "subproc", "subprocess", "framed-rectangle"],
+  cylinder: ["cyl", "db", "database"],
+  datastore: ["data-store"],
+  folder: ["directory"],
+  circle: ["circ"],
+  diamond: ["diam", "decision", "question"],
+  hexagon: ["hex", "prepare"],
+  parallelogram: ["lean-r", "lean-right", "in-out", "lean_right"],
+  "lean-l": ["lean-left", "out-in", "lean_left"],
+  "trap-b": ["priority", "trapezoid-bottom", "trapezoid"],
+  "trap-t": ["manual", "trapezoid-top", "inv-trapezoid", "inv_trapezoid"],
+  "dbl-circ": ["double-circle", "doublecircle"],
+  "notch-rect": ["card", "notched-rectangle"],
+  "lin-rect": ["lined-rectangle", "lined-process", "lin-proc", "shaded-process"],
+  "sm-circ": ["start", "small-circle", "stateStart"],
+  "fr-circ": ["stop", "framed-circle", "stateEnd"],
+  fork: ["join", "forkJoin"],
+  hourglass: ["collate"],
+  brace: ["comment", "brace-l"],
+  bolt: ["com-link", "lightning-bolt"],
+  doc: ["document"],
+  delay: ["half-rounded-rectangle"],
+  "h-cyl": ["das", "horizontal-cylinder"],
+  "lin-cyl": ["disk", "lined-cylinder"],
+  "curv-trap": ["curved-trapezoid", "display"],
+  "div-rect": ["div-proc", "divided-rectangle", "divided-process"],
+  tri: ["extract", "triangle"],
+  "win-pane": ["internal-storage", "window-pane"],
+  "f-circ": ["junction", "filled-circle"],
+  "notch-pent": ["loop-limit", "notched-pentagon"],
+  "flip-tri": ["manual-file", "flipped-triangle"],
+  "sl-rect": ["manual-input", "sloped-rectangle"],
+  docs: ["documents", "st-doc", "stacked-document"],
+  "st-rect": ["procs", "processes", "stacked-rectangle"],
+  "bow-rect": ["stored-data", "bow-tie-rectangle"],
+  "cross-circ": ["summary", "crossed-circle"],
+  "tag-doc": ["tagged-document"],
+  "tag-rect": ["tagged-rectangle", "tag-proc", "tagged-process"],
+  flag: ["paper-tape"],
+  odd: ["rect_left_inv_arrow"],
+  "lin-doc": ["lined-document"],
+  text: [],
+  note: [],
+  bucket: [],
+  console: [],
+  browser: [],
+  person: [],
+  bang: [],
+  cloud: [],
+  "brace-r": [],
+  braces: []
+}
 
-// pattern-exception: PAT-14 — the shape aliases, built from TABLE on the first `shape:` read and the same for every caller; it is read per node on the reader's path, so it stays until a measurement clears a memo there
-// oxlint-disable-next-line effect-diagram/no-module-let
-let aliases: Map<string, string> | undefined
-const shapeOf = (name: string): string | undefined =>
-  (aliases ??= new Map(
-    Array.flatMap(String.split(TABLE, /;\s*/), (entry) => {
-      const [shape, names = ""] = String.split(entry, "=")
-      return Array.map([shape, ...Array.filter(String.split(names, " "), Boolean)], (n) => [n, shape] as const)
-    })
-  )).get(name)
+/** A shape by any of its names, its own included. */
+const SHAPES: ReadonlyMap<string, typeof Shapes.Type> = /*#__PURE__*/ new Map(
+  /*#__PURE__*/ Array.flatMap(
+    /*#__PURE__*/ Record.toEntries(ALIASES),
+    ([shape, names]) => Array.map([shape, ...names], (n) => [n, shape] as const)
+  )
+)
+const shapeOf = (name: string): string | undefined => SHAPES.get(name)
 
 const GROUPED_BRACKETS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [string, string]>]> =
   /*#__PURE__*/ (() => {
@@ -79,7 +120,6 @@ const GROUPED_BRACKETS: ReadonlyArray<readonly [string, ReadonlyArray<readonly [
 const idOf = (title: string, n: number): string =>
   String.replace(String.replace(String.replace(title, /[*_`]/g, ""), /[^\p{L}\p{N}_.-]+/gu, "-"), /^[-.]+|-+$/g, "") ||
   `group-${n}`
-const asSet = (u: unknown): Set<string> | undefined => (u instanceof Set ? u : undefined)
 
 // dprint-ignore: a table
 const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> = {
@@ -226,7 +266,7 @@ const statement = (text: string, s: State, cx: Cx): void => {
       if (Option.isSome(sh)) n.shape = sh.value
     }
     if (cls !== undefined) R.classify(n, cls)
-    asSet(cx.blocks.at(-1)?.state["seen"])?.add(id)
+    cx.scope.seen?.add(id)
     return id
   }
   const vertices = (): Array<string> | undefined => {
@@ -348,17 +388,15 @@ const subgraph = /*#__PURE__*/ R.rest<State>("subgraph", (s, rest, cx) => {
   const parts = SUBGRAPH.exec(rest)
   const title = parts === null ? rest : parts[1] ?? parts[3]
   const id = parts?.[2] ?? idOf(R.clean(title ?? ""), s.groups.size + 1)
-  const parent = cx.blocks.at(-2)?.state["id"]
-  const g = R.ensure(
+  const g = R.openGroup(
+    cx,
     s.groups,
     id,
-    () => (typeof parent === "string" ? { id, parent } : { id }),
+    (parent) => (parent === undefined ? { id } : { id, parent }),
     s.spans,
-    cx.span,
     `g:${id}`
   )
   if (title !== undefined) g.label = R.clean(title)
-  Object.assign(cx.blocks.at(-1)?.state ?? {}, { id, seen: new Set<string>() })
 })
 
 const classDef = /*#__PURE__*/ R.rest<State>("classDef", (s, rest, cx) => {
@@ -444,16 +482,16 @@ const finish = (s: State, cx: Cx): Model => {
 }
 
 /** The flowchart grammar: `A[Label] --> B`, subgraphs, classDef and style lines, direction, front matter. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State, R.Group>({
   keyword: "flowchart",
   aliases: ["graph", "flowchart-elk"],
   init,
   header,
   patterns: [
     /*#__PURE__*/ R.direction((s, to, cx) => {
-      const group = cx.blocks.at(-1)?.state["id"]
+      const group = cx.scope.id
       const layout: Layout.Settings = s.layout ?? {}
-      if (typeof group === "string") s.dirs.push({ _tag: "Group", group, direction: to })
+      if (group !== undefined) s.dirs.push({ _tag: "Group", group, direction: to })
       else s.layout = { ...layout, direction: to }
     }),
     classDef,

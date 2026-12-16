@@ -106,7 +106,7 @@ export const grammar: Grammar.Grammar<EventModeling> = /*#__PURE__*/ (() =>
         slots: { kw: { _tag: "Word", of: ["data", "note"] } },
         read: (m, v, cx) => {
           const [, id = "", type, body] = BLOCK.exec(globalThis.String(v["rest"])) ?? []
-          if (body === undefined) return cx.fail(`write ${v["kw"]} ${id || "name"} { ... }`)
+          if (body === undefined) return cx.fail(`write ${Grammar.text(v, "kw")} ${id || "name"} { ... }`)
           return v["kw"] === "data"
             ? { ...m, data: [...(m.data ?? []), { id, ...typed(type), value: inner(body) }] }
             : { ...m, notes: [...(m.notes ?? []), { frame: id, ...typed(type), text: inner(body) }] }
@@ -116,7 +116,7 @@ export const grammar: Grammar.Grammar<EventModeling> = /*#__PURE__*/ (() =>
         pattern: "gwt {frame:Id} given {rest:Rest}",
         read: (m, v, cx) => {
           const [, given = "", , when, then] =
-            /^([\s\S]*?)(\s+when\s+([\s\S]*?))?\s+then\s+([\s\S]*)$/.exec(` ${v["rest"]}`) ?? []
+            /^([\s\S]*?)(\s+when\s+([\s\S]*?))?\s+then\s+([\s\S]*)$/.exec(` ${Grammar.text(v, "rest")}`) ?? []
           if (then === undefined) return cx.fail("a specification ends with then and what follows")
           const [g, t, w] = [
             statements(given, cx),

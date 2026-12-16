@@ -234,9 +234,16 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   const core = (k: string) =>
     CORE.includes(k) &&
     (diagram.schema.ast._tag !== "Objects" || Array.some(diagram.schema.ast.propertySignatures, (p) => p.name === k))
+  /**
+   * The model with the front matter's keys the grammar reads (`readFront`, a leaf at a time) and the core keys the
+   * diagram keeps (title, description, layout, look); every other key is reported `lossy`, at the directive it came
+   * from when one did.
+   */
   const applyFront = (f: Front, d: Dirs, front: Rec, model: M, problems: Array<Prob>) => {
+    /** The directives that set a key at or under `p`. */
     const under = (p: string) =>
       Array.map(Array.filter([...d.origins], ([k]) => k === p || String.startsWith(k, `${p}.`)), ([, o]) => o)
+    /** Reports the key at `p` not kept: as the front matter's, or as the directive's that set it. */
     const lossy = (p: string) => {
       const o = d.origins.get(p) ?? (hasPath(f.front, p) ? undefined : under(p)[0])
       if (!o) return void problems.push(prob("lossy", `front matter ${p} is not kept`, f.span ?? START))
@@ -245,22 +252,36 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
         : `the ${o.type} directive's ${String.slice(p, 7)}`
       problems.push(prob("lossy", `${what} is not kept`, o.span))
     }
-    const walk = (v: unknown, path: string): boolean => {
+    /** Whether the grammar reads the leaf `v` at `path`: when it does, the model is what it read. */
+    const readLeaf = (v: unknown, path: string): boolean => {
       const at = d.origins.get(path)?.span ?? f.span ?? START
       const report: Grammar.Report = (p) => void problems.push(p.span ? p : { ...p, span: at })
-      if (!Predicate.isObject(v) || Record.isEmptyRecord(v)) {
-        const next = grammar.readFront?.(model, path, v, report)
-        return next !== undefined && ((model = next), true)
-      }
+      const next = grammar.readFront?.(model, path, v, report)
+      if (next === undefined) return false
+      model = next
+      return true
+    }
+    /**
+     * Whether the grammar keeps any of `v` at `path`. A mapping is kept apart (each of its keys reported on its own)
+     * when the grammar reads some of it, or when it mixes keys from the front matter and directives; else it is kept
+     * or lost whole, as its parent says.
+     */
+    const walk = (v: unknown, path: string): boolean => {
+      if (!Predicate.isObject(v) || Record.isEmptyRecord(v)) return readLeaf(v, path)
       const kept = Array.map(Record.toEntries(v), ([k, c]) => [`${path}.${k}`, walk(c, `${path}.${k}`)] as const)
       const sub = under(path)
       const mixed = sub.length > 0 &&
         (hasPath(f.front, path) || new Set(Array.map(sub, (o) => `${o.type}:${o.span.line}`)).size > 1)
       const split = Array.some(kept, ([, r]) => r) || mixed
-      if (split) { for (const [p, r] of kept) if (!r) lossy(p) }
-      return split
+      if (!split) return false
+      for (const [p, r] of kept) {
+        if (!r) lossy(p)
+      }
+      return true
     }
-    for (const [k, v] of Record.toEntries(front)) if (!core(k) && (CORE.includes(k) || !walk(v, k))) lossy(k)
+    for (const [k, v] of Record.toEntries(front)) {
+      if (!core(k) && (CORE.includes(k) || !walk(v, k))) lossy(k)
+    }
     const own: Rec = Predicate.isObject(model) ? model : {}
     const doc: Record<string, unknown> = { ...own }
     for (const k of ["title", "description"] as const) {

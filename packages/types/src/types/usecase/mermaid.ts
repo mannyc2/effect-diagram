@@ -32,7 +32,9 @@ const init = () => ({
   styled: R.arr<readonly [string, Look.Style]>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+/** An open boundary's scope: its id. */
+type Scope = { readonly id: string }
+type Cx = Grammar.Context<State, Scope>
 
 const NAME = `("[^"]*"|[\\w.]+)`
 const DECL =
@@ -50,11 +52,11 @@ const idOf = (raw: string) => R.idOf(String.trim(raw), "usecase")
 
 const named = (s: State, cx: Cx, raw: string): Nd => {
   const { id, label } = idOf(raw)
-  const at = cx.blocks.at(-1)?.state["id"]
+  const at = cx.scope.id
   return R.ensure(
     s.nodes,
     id,
-    () => ({ id, ...(label === undefined ? {} : { label }), ...(typeof at === "string" ? { boundary: at } : {}) }),
+    () => ({ id, ...(label === undefined ? {} : { label }), ...(at === undefined ? {} : { boundary: at }) }),
     s.spans,
     cx.span,
     `n:${id}`
@@ -82,8 +84,8 @@ const declare = (s: State, cx: Cx, text: string, actor: boolean): void => {
   const said = round ?? square
   if (said !== undefined && R.clean(said) !== n.id) n.label = R.clean(said)
   if (square !== undefined) n.shape = "rect"
-  const at = cx.blocks.at(-1)?.state["id"]
-  if (typeof at === "string") n.boundary = at
+  const at = cx.scope.id
+  if (at !== undefined) n.boundary = at
   if (actor) n.actor = true
   dress(cx, n, n.actor === true ? "actor" : "use", meta, s1 ?? s2, classes)
 }
@@ -137,8 +139,8 @@ const note = /*#__PURE__*/ R.rest<State>("note for", (s, t, cx) => {
   cx.track("notes", s.notes.push({ id: `note${s.notes.length}`, text: R.clean(text), for: idOf(target).id }) - 1)
 })
 
-const boundary: Grammar.Block<State> = {
-  open: /*#__PURE__*/ R.rest<State>("systemBoundary", (s, rest, cx) => {
+const boundary: Grammar.Block<State, Scope> = {
+  open: /*#__PURE__*/ R.rest<State, Scope>("systemBoundary", (s, rest, cx) => {
     const hit = DECL.exec(String.trim(rest))
     if (hit === null) return R.expected(cx, "a boundary's name")
     const [, raw = "", round, square, meta, s1, classes] = hit
@@ -147,7 +149,7 @@ const boundary: Grammar.Block<State> = {
     const said = round ?? square
     if (said !== undefined && R.clean(said) !== id) b.label = R.clean(said)
     dress(cx, b, "bound", meta, s1, classes)
-    Object.assign(cx.blocks.at(-1)?.state ?? {}, { id })
+    cx.scope.id = id
   }),
   close: "end"
 }
@@ -253,7 +255,7 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
   })
 
 /** The use case grammar. */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State, Scope>({
   keyword: "usecase-beta",
   init,
   header: /*#__PURE__*/ R.header("usecase-beta"),

@@ -89,7 +89,8 @@ A new example writes its two snapshots on its first run: read them as you would 
 drawings, `bun run test --project docs -u` writes them again, and the diff shows what moved.
 
 `test/guides.test.ts` checks that each guide shows its files whole, runs them and checks the prose against what they
-return (`test/guidePrograms.test.ts` runs the larger programs, each expected value worked by hand beside it), follows
+return (`test/guidePrograms.test.ts` and `test/guideGoal4.test.ts` run the larger programs, each expected value worked by
+hand beside it), follows
 every link a guide makes, and finds every example of a feature shown by one guide, but those
 `guides/index.ts` leaves on their sheets (`sheetsOnly`). `test/pages.test.ts` renders the guides, with the examples
 they show, and the type pages, decodes their documents and finds every anchor on the page.

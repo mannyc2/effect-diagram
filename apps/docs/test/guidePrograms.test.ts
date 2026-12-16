@@ -356,6 +356,9 @@ describe("Dragging: state of your own", () => {
         ])
         expect(Array.findFirst(results, (r) => r.law === "follow").pipe(Option.flatMapNullishOr((r) => r.message)))
           .toEqual(Option.some("follow checked nothing: no case reached it"))
+        // `checked` counts moves, so the laws that apply are those above 0: the four hold, though not every law is ok.
+        expect([shelves.holds(results), Array.every(results, (r) => r.ok)]).toEqual([true, false])
+        expect(prose).toContain("`results.filter((r) => r.checked > 0).every((r) => r.ok)`")
       }),
     30_000
   )
@@ -371,7 +374,7 @@ describe("Dragging: state of your own", () => {
             const book = String.slice(part, "book:".length)
             const places = Array.flatMap(state.shelves, (shelf) =>
               Array.makeBy(
-                shelf.books.length + 1,
+                Array.filter(shelf.books, (b) => b !== book).length + 1,
                 (i) => Drag.state(shelves.move(state, book, shelf.id, i), { key: `${shelf.id}:${i}` })
               ))
             return Drag.closest(places, { stickiness: 0 }).pipe(
@@ -455,7 +458,7 @@ describe("Boards in code: the board", () => {
   it.effect("removing queue removes the edge that named it, in one commit that one undo gives back", () =>
     Effect.gen(function*() {
       const made = yield* board.make(board.initial)
-      yield* made.edit([{ op: "remove", path: "/nodes/2" }])
+      yield* made.edit([{ op: "remove", path: "/nodes/queue" }])
       const after = yield* SubscriptionRef.get(made.state)
       expect([after.model, after.version]).toEqual([withoutQueue, 1])
       yield* made.undo
@@ -506,12 +509,13 @@ describe("Motion: the reel", () => {
   it.effect("is 2,800 ms long, each clip where the script puts it: 85 frames at 30 a second", () =>
     Effect.gen(function*() {
       const timeline = yield* reel.timeline
-      // The first show takes 0. The camera and the circumscribe run together to 600. The morph shows its start for
-      // 200, to 800, and moves for 900, to 1,700. The reset ends at 2,200 and the hold at 2,800.
+      // The first show takes 0. The camera runs to 600, and the circumscribe, placed with it 200 ms after its start
+      // and 400 long, from 200 to 600. The morph follows that end: it shows its start for 200, to 800, and moves for
+      // 900, to 1,700. The reset ends at 2,200 and the hold at 2,800.
       expect(Array.map(Motion.windows(timeline), (w) => [w.start, w.end])).toEqual([
         [0, 0],
         [0, 600],
-        [0, 600],
+        [200, 600],
         [600, 800],
         [800, 1700],
         [1700, 2200],

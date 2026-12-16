@@ -1,5 +1,6 @@
 // An agent's answer, drawn whatever it holds, repaired with the fixes its problems carry, and drawn again.
 import * as Diagram from "effect-diagram/Diagram"
+import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -36,3 +37,7 @@ export const repaired = drawAndRepair(answer, 640)
 
 // A selection by a field's value, typed by the Schema: `where: { shpe: "diamond" }` does not compile.
 export const decisions = Flowchart.select("nodes", { where: { shape: "diamond" } })
+
+// `Part.select(type)(model, selection)` runs a selection over a model: the parts it picks, each `{ collection, id }`,
+// in the model's order. Over the repaired answer, the one diamond: `review`.
+export const picked = Effect.map(repaired, (drawn) => Part.select(Flowchart)(drawn.model, decisions))

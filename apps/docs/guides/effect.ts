@@ -3,6 +3,7 @@
  * for one's own, drawing's spans in Effect's devtools, a repository's diagrams rendered by a program, a stream of
  * models drawn, and a board inside an Effect UI component. Every example's code runs in test/code; the providers are a
  * file under `effect/`, which test/guidePrograms.test.ts runs.
+ * test/guideGoal4.test.ts runs ELK behind a worker, under a route and a plan.
  */
 import { code, file, type Guide, page, section, shows, text } from "./guide.ts"
 
@@ -59,7 +60,7 @@ export const guide: Guide = {
         text(
           "providers-what",
           "Each capability is declared once as a service and implemented by layers, so swapping one is providing " +
-            "another layer. Four swaps, in one file:"
+            "another layer. Five swaps, in one file:"
         ),
         file("providers-code", files.providers, read),
         text(
@@ -70,12 +71,25 @@ export const guide: Guide = {
             "- **A solver.** `Solver.Solver` places a layout request (`nodes`, `edges`, a `direction`) and says " +
             "what it supports in `capabilities`. `Diagram.draw` reads it from context for every graph it lays out. " +
             "`effect-diagram/Elk` has ELK's (`Elk.layerElk`, `Elk.layerElkWorker`), with `elkjs` an optional peer.\n" +
+            "- **ELK.** `Elk.layerElk` runs ELK in process and asks for nothing. `Elk.layerElkWorker` runs it " +
+            "behind a worker and leaves `Elk.ElkWorker` in the program's requirements: the host's side, one " +
+            "field, `connect`, an Effect that gives an ELK and ends it with its scope. The file's fifth swap, " +
+            "`layerElkBehind(connect)`, provides it. The module also ships the two usual fallbacks: " +
+            "`Elk.layerElkOrBuiltin`, ELK if it loads and else the built-in engines, and " +
+            "`Elk.planElkThenBuiltin`, a plan that tries ELK in process twice and then the built-in engines " +
+            "(marked unstable, as Effect's `ExecutionPlan` is).\n" +
             "- **By the input.** `Layout.route([{ when, layer }], otherwise)` sends each request to the first route " +
             "whose `when` holds, else to `otherwise`, and builds each layer once. With the route in the file, a " +
-            "chain of 41 nodes goes to the solver given and one of 40 to the built-in engines.\n" +
+            "chain of 41 nodes goes to the solver given and one of 40 to the built-in engines. Every route's " +
+            "layer is built when the routed layer is, before any request is read: a route to a worker's ELK " +
+            "connects the worker for a draw of 3 nodes too, and a worker that cannot connect fails that draw.\n" +
             "- **By failure.** `ExecutionPlan.make({ provide, attempts }, { provide })` is Effect's own: " +
             "`Effect.withExecutionPlan` runs the draw with the first step's layer, again on failure, then with the " +
-            "next step's. Routing reads the input and a plan reads the outcome; they are different tools.\n\n" +
+            "next step's. Routing reads the input and a plan reads the outcome; they are different tools, and " +
+            "they nest: a step's `provide` takes a route, as `planOf(layerRouted(big))` does, which is " +
+            "`ExecutionPlan.make({ provide: Layout.route(...), attempts: 2 }, { provide: Layout.layerBuiltins })`. " +
+            "Then a worker that cannot connect costs the first step's two attempts, and the built-in engines " +
+            "draw.\n\n" +
             "`Effect.provide([Layers.headless, rasterizer])` provides both in one call. The plan's solver wins over " +
             "the preset's because it is provided nearer the draw."
         ),

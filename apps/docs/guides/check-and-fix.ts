@@ -4,6 +4,7 @@
  * `examples/code/guide-check-and-fix.ts`), which test/guides.test.ts and test/guidePrograms.test.ts run, and the facts in the
  * prose (a problem's path and fix, what salvage removed, what the repair leaves) are checked against what the files
  * return. Then the catalog's examples of checks, and every code.
+ * test/guideGoal4.test.ts runs the selection and a problem's fields.
  */
 import * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
@@ -45,7 +46,9 @@ export const guide: Guide = {
             "- **Is it right?** `Diagram.check` gives back the model, or every problem. Here it fails.\n" +
             "- **What is wrong?** `Diagram.problems` lists each problem with its code, where it is, and its fix. " +
             "Here there is one: `dangling-ref` at `/edges/write->chek/to`, and its fix \"retargets chek to check, " +
-            "the nearest id\".\n" +
+            "the nearest id\". A problem's fields are `code`, `severity` (`\"error\"`, `\"warning\"` or " +
+            "`\"info\"`), `at` (where it is, a JSON Pointer into the model), `message` and, where there is one, " +
+            "`fix`: a JSON Patch, an operation's `description` saying what it does.\n" +
             "- **Can I see it anyway?** `Diagram.drawUnknown` draws it anyway, and hands back the problems with the " +
             "drawing.\n" +
             "- **Can I have the repaired model, without a drawing?** `Diagram.salvage` gives back the model it would " +
@@ -116,7 +119,10 @@ export const guide: Guide = {
             "one function from the fonts asked for to a measure.\n\n" +
             "`Flowchart.select(\"nodes\", { where: { shape: \"diamond\" } })` at the end of the first file is a " +
             "selection of parts by a field's value, typed by the Schema, which a look's rule or a motion's " +
-            "target takes."
+            "target takes. It is plain data, and `Part.select(Flowchart)(model, selection)` from " +
+            "`effect-diagram/Part` runs it over a model: the parts it picks, each `{ collection, id }`, in the " +
+            "model's order. Over the repaired answer that is one part, `{ collection: \"nodes\", id: " +
+            "\"review\" }`."
         ),
         section("where", "Where in the text"),
         text(

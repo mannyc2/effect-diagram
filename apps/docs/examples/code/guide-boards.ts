@@ -1,5 +1,5 @@
-// The board's entry point: the one place that names providers. Boards made, edited and undone with no window, then
-// two that share a document.
+// The board's entry point: the one place that names providers. Boards made, edited and undone with no window, an
+// input waited for, then two boards that share a document.
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as Layers from "effect-diagram/Layers"
 import * as Effect from "effect/Effect"
@@ -8,6 +8,7 @@ import * as EventLog from "effect/eventlog/EventLog"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { initial, make, rename, shared } from "../../guides/boards/board.ts"
@@ -26,6 +27,21 @@ export const main = Effect.gen(function*() {
   return { renamed, undone, untouched }
 }).pipe(Effect.scoped, Effect.provide(Layers.test))
 
+// An edit completes once it is drawn, so `main` reads the state straight after one. An input does not: `board.input`
+// queues the event and returns, and the board handles it after those before it. So a program waits for what the
+// input does. `SubscriptionRef.changes` starts with the value now, so the wait cannot miss a change that has landed.
+// The board's zoom steps are 0.25, 0.5, 1, 2 and 4: `+` twice from 1 is 4.
+export const zoomed = Effect.gen(function*() {
+  const board = yield* make(initial)
+  yield* board.input({ _tag: "Key", key: "+" })
+  yield* board.input({ _tag: "Key", key: "+" })
+  const camera = yield* SubscriptionRef.changes(board.camera).pipe(
+    Stream.filter((camera) => camera.zoom === 4),
+    Stream.runHead
+  )
+  return Option.map(camera, (now) => now.zoom)
+}).pipe(Effect.scoped, Effect.provide(Layers.test))
+
 // The host's side of shared boards: Effect's event log over a journal (in memory here), with the writer's identity.
 export const layerLog = EventLog.layerEventLog.pipe(
   Layer.provide(EventJournal.layerMemory),
@@ -40,14 +56,29 @@ export const layerLog = EventLog.layerEventLog.pipe(
 // The boards' store over that log, with the log itself still in reach, beside a preset.
 export const layerShared = Layer.merge(Layers.test, BoardEventLog.layer.pipe(Layer.provideMerge(layerLog)))
 
+// A commit reaches the log after the edit returns: a fiber of the board's writes it. `events` read straight after an
+// edit may not hold it yet, so this asks again until the log holds `count` of the document's events. The 10 ms between
+// asks are on the Clock, so a test that keeps a `TestClock` runs it live.
+export const logged = (documentId: string, count: number) =>
+  BoardEventLog.events(documentId).pipe(
+    Effect.repeat({ until: (events) => events.length >= count, schedule: Schedule.spaced("10 millis") })
+  )
+
 // Two boards on one document: a rename on mine reaches theirs through the log, as the two events it is.
 export const sharedMain = Effect.gen(function*() {
   const mine = yield* shared(initial, "signup")
   const theirs = yield* shared(initial, "signup")
   yield* rename(mine)
+  // Theirs is moved by the log, so this wait is also a wait for the log: once it shows the rename, both events are in.
   const reached = yield* SubscriptionRef.changes(theirs.state).pipe(
     Stream.filter((state) => state.model.nodes[2]?.label === "Jobs"),
     Stream.runHead
   )
-  return { reached: Option.map(reached, (state) => state.model), events: yield* BoardEventLog.events("signup") }
+  return { reached: Option.map(reached, (state) => state.model), events: yield* logged("signup", 2) }
+}).pipe(Effect.scoped, Effect.provide(layerShared))
+
+// One board, with no other to wait on: the log is asked until it holds the rename's two events.
+export const soloMain = Effect.gen(function*() {
+  yield* rename(yield* shared(initial, "solo"))
+  return yield* logged("solo", 2)
 }).pipe(Effect.scoped, Effect.provide(layerShared))

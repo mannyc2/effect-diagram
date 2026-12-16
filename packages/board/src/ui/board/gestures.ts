@@ -191,12 +191,16 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
       },
       onSome: (svg) => inViewBox(svg, cx, cy)
     })
-  // The mouse's or the pen's last point on the screen, as the box heard it: its move's, press's or release's, or its
-  // `pointerover`'s, which Chrome fires as the page's scroll brings the box under it; none over a plugin's own part, or
-  // once it leaves the box, as Chrome tells the box before the scroll that took it from under the mouse.
+  // The mouse's or the pen's last point on the screen, as the box heard it: its move's, press's or release's, its
+  // `pointerover`'s, which Chrome fires as the page's scroll brings the box under it, or a wheel's, which is the
+  // mouse's (Chrome numbers the mouse 1); none over a plugin's own part, or once it leaves the box, as Chrome tells the
+  // box before the scroll that took it from under the mouse.
   let mouse: { readonly pointer: number; readonly cx: number; readonly cy: number } | undefined
   const track = (e: PointerEvent) => {
     if (e.pointerType !== "touch") mouse = owned(e) ? undefined : { pointer: e.pointerId, cx: e.clientX, cy: e.clientY }
+  }
+  const wheeled = (e: WheelEvent) => {
+    mouse = owned(e) ? undefined : { pointer: mouse?.pointer ?? 1, cx: e.clientX, cy: e.clientY }
   }
   // A move's merged points: the events its `getCoalescedEvents` lists before its own, which the browser lists last.
   const coalesced = (e: PointerEvent, timeOf: (e: Event) => number) => {
@@ -265,10 +269,20 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
     if (held !== undefined) send(held.down)
     point(e, up ? "Up" : "Cancel")
   }
-  const leave = (e: PointerEvent) => {
-    if (mouse?.pointer === e.pointerId) mouse = undefined
-    if (spent.delete(e.pointerId)) return
-    if (active.size === 0) send(Gesture.Cancel({ x: 0, y: 0, pointer: e.pointerId, t: timesOf(clock)(e) }))
+  // A pointer off the box: the mouse's point forgotten, and the hover let go where nothing is pressed.
+  const gone = (pointer: number, e: Event) => {
+    if (mouse?.pointer === pointer) mouse = undefined
+    if (spent.delete(pointer)) return
+    if (active.size === 0) send(Gesture.Cancel({ x: 0, y: 0, pointer, t: timesOf(clock)(e) }))
+  }
+  const leave = (e: PointerEvent) => gone(e.pointerId, e)
+  // An end the box never heard, the press's capture refused and the pointer let go off the box: the press ended as the
+  // box's end would, and the pointer neither steady nor spent, as no leave may follow.
+  const away = (e: PointerEvent) => {
+    if (e.target instanceof Node && node.contains(e.target)) return
+    if (active.has(e.pointerId)) end(e)
+    steady.delete(e.pointerId)
+    spent.delete(e.pointerId)
   }
   let width = -1
   let lastSizes: Readonly<Record<string, Board.Size>> = {}
@@ -306,14 +320,19 @@ const listen = (node: HTMLElement, behavior: () => WheelBehavior, send: (g: Gest
   // lostpointercapture at the document, which the box no longer reaches (Chrome 151, REMOVED_HELD). One that comes up
   // from the box is ended already by then.
   node.ownerDocument.addEventListener("lostpointercapture", end, { signal })
-  node.addEventListener("wheel", two.wheel, { passive: false, signal })
+  node.ownerDocument.addEventListener("pointerup", away, { signal })
+  node.ownerDocument.addEventListener("pointercancel", away, { signal })
+  node.addEventListener("wheel", (e) => (wheeled(e), two.wheel(e)), { passive: false, signal })
   // The page scrolled under a still mouse, which fires no move: the mouse's last point again, read against where the
-  // box is now. Heard as it comes down to whatever scrolled, the page or a box the board is in; Chrome fires the box's
-  // `pointerleave` or `pointerover` before it (m2's `ui-events.md`).
+  // box is now. Heard as it comes down to whatever scrolled, the page or a box the board is in, and no other. Chrome
+  // fires the box's `pointerleave` or `pointerover` before it (m2's `ui-events.md`); where no leave came and the box
+  // has left the mouse, the scroll is its leave, but under a press, whose capture keeps it on the box.
   const scrolled = (e: Event) => {
-    if (mouse !== undefined) {
-      send(Gesture.Move({ ...at(mouse.cx, mouse.cy), pointer: mouse.pointer, t: timesOf(clock)(e) }))
-    }
+    if (mouse === undefined || !(e.target instanceof Node && e.target.contains(node))) return
+    const [{ cx, cy, pointer }, r] = [mouse, node.getBoundingClientRect()]
+    const on = cx >= r.left && cx < r.right && cy >= r.top && cy < r.bottom
+    if (on || active.has(pointer)) send(Gesture.Move({ ...at(cx, cy), pointer, t: timesOf(clock)(e) }))
+    else gone(pointer, e)
   }
   node.ownerDocument.addEventListener("scroll", scrolled, { capture: true, passive: true, signal })
   return () => listening.abort()

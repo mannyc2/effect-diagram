@@ -315,12 +315,12 @@ velocity carry it names is never tested. Each gap has a milestone in [FINISH.md]
 - The contrast guard reads a palette token, and a mix of one with a written colour, at its light and dark colours
   (M2). It still skips a text whose ends are both tokens, a token background, and a `Transition` text with a token
   end; `"crossfade"` can reach zero contrast and `"hold"` jumps. (M5)
-- `Player.interrupt` carries no velocity for marks that `animate` and emphasis clips move: `carry.ts` reads each
-  mark's own pose, and those clips move holder groups. (M4)
-- `visualSignal` decides "paint only" from its first and last values, ignores a top-level opacity, numbers children
-  unlike `withBackdrop`, drops groups, palette and defs, and swallows `LayoutError`. (M4)
-- The last filmed frame is drawn past `durationMs` and drops the timeline's overlays. (M4)
-- `Player.awaitSettled` hangs if its scope closes while playing. (M4)
+- Fixed in M4 (`v2/m4-motion`): `Player.interrupt` reads each mark's velocity as drawn, through the holder groups
+  that `animate`, emphasis, reveal and hide clips move, and lays it back in the mark's own space. `visualSignal` lays
+  out any frame that changes more than paint (`auto` checks every frame at 60 a second for its manifest), repaints a
+  node's opacity (a group's when it draws one), numbers children as layout does (a backdrop before its host), draws
+  its groups, palette and defs with its marks (an `Overlay` step's `scene`), and throws a `LayoutError`. The last
+  filmed frame shows the end itself, its overlays on. `Player.awaitSettled` ends once its scope closes.
 - `extrapolate("extend")` clamps on curved signals and on combinators; `Signal` and `Motion` reject
   `Curve.Curve`. (M5, M6)
 - Drag still depends on motion, and `Finding` has no `clipId`. (M6)

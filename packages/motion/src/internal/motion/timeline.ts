@@ -81,7 +81,8 @@ export interface Meta {
   readonly labels?: ReadonlyMap<string, number> | undefined
   readonly problems?: ReadonlyArray<Problem.Problem> | undefined
   readonly clips?: ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> | undefined
-  readonly dynamic?: boolean | undefined
+  /** Whether its frames draw what its steps can't say (asked once its manifest is, when a function). */
+  readonly dynamic?: boolean | (() => boolean) | undefined
   readonly scenes?: ReadonlyArray<() => Scene.Scene> | undefined
   /** What it was compiled from, for `add` to go on from. */
   readonly spec?: Spec
@@ -237,6 +238,27 @@ const REST: State = { pose: undefined, opacity: 1, blur: 0, wipe: undefined, tri
 /** The share of a window a time has reached, 1 for a window with no length. */
 const share = (w: Window, time: number) => (w.end > w.start ? Math.min(1, (time - w.start) / (w.end - w.start)) : 1)
 
+/** What an overlay draws at a time: marks, or a scene. */
+type Drawn = Scene.Scene | ReadonlyArray<Scene.Mark>
+
+/** A scene with what an overlay draws over it: marks, or a scene's marks with its groups, palette and defs. */
+const drawnOver = (host: Scene.Scene, over: Drawn): Scene.Scene => {
+  if (!Scene.isScene(over)) return Scene.overlay(host, over)
+  const groups = over.groups === undefined || over.groups.length === 0
+    ? host.groups
+    : [...(host.groups ?? []), ...over.groups]
+  const defs = over.defs === undefined ? host.defs : {
+    fills: { ...over.defs.fills, ...host.defs?.fills },
+    effects: { ...over.defs.effects, ...host.defs?.effects }
+  }
+  return {
+    ...Scene.overlay(host, over.marks),
+    ...(groups === undefined ? {} : { groups }),
+    palette: { ...over.palette, ...host.palette },
+    ...(defs === undefined ? {} : { defs })
+  }
+}
+
 /**
  * What the reveals, hides, animations and emphasis do to a scene at a time, and the overlays: reveals and hides one
  * mark at a time, then what moves held in groups made for it (animations inside, reveals outside), then dimming.
@@ -245,7 +267,7 @@ const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
   const vis = new Map<string, Array<Vis>>()
   const anims: Array<Anim> = []
   const dims: Array<Dim> = []
-  const overlays: Array<Window & { readonly at: (t: number) => ReadonlyArray<Scene.Mark> }> = []
+  const overlays: Array<Window & { readonly at: (t: number) => Drawn }> = []
   let order = 0
   const seen = new Map<string, number>()
   // Two animations of one target from one time get ids of their own: the second `~2`, the third `~3`.
@@ -269,7 +291,10 @@ const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
   }
   for (const spot of spots) {
     const step = spot.step
-    if (step._tag === "Overlay") overlays.push({ ...spot, at: moving ? step.at : step.reduced ?? step.at })
+    if (step._tag === "Overlay") {
+      const at = step.scene ?? step.at
+      overlays.push({ ...spot, at: moving ? at : step.reduced ?? at })
+    }
     if (!acting(step)) continue
     const dur = nonNeg(step.duration, 0)
     const ds = delays(step.targets.length, step.stagger)
@@ -450,7 +475,7 @@ export const timeline = (
     const over = withOverlays
       ? Array.filter(overlays, (o) => Number.between(time, { minimum: o.start, maximum: o.end }))
       : []
-    if (over.length > 0) scene = Scene.overlay(scene, Array.flatMap(over, (o) => o.at(time - o.start)))
+    for (const o of over) scene = drawnOver(scene, o.at(time - o.start))
     for (const a of paths) if (a.start <= time) scene = along(scene, a, time)
     const view = Option.getOrUndefined(Array.findLast(views, (c) => c.start <= time))
     if (view === undefined) return scene
@@ -470,7 +495,9 @@ export const timeline = (
         ...Array.flatMap(views, (v) => [seek(v.start, false), seek(v.end, false)]),
         ...Array.map(meta.scenes ?? [], (f) => f())
       ],
-      meta.dynamic ?? Array.some(spots, (s) => s.step._tag === "Overlay")
+      typeof meta.dynamic === "function"
+        ? meta.dynamic()
+        : meta.dynamic ?? Array.some(spots, (s) => s.step._tag === "Overlay")
     )
   const fields = {
     durationMs: end,

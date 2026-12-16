@@ -2,7 +2,9 @@
  * Velocity carried through an interrupt (spec 03 §3.6): each mark's rate of change, per channel, read off the scene
  * just before and at the cut, then laid over what plays next as a critically damped impulse, `v · t · e^(−ωt)`: zero
  * at the cut (no jump) with slope `v` there (no kink), gone within the settle time. Channels: position (the mark's
- * centre), opacity, rotation and scale (its pose), and colour (its fill, in OKLab).
+ * centre), opacity, rotation and scale (its pose), and colour (its fill, in OKLab). Each is read as drawn, through
+ * the groups the mark sits in (not the camera): a mark a step animates moves in the group made to hold it, and that
+ * motion is the mark's. A velocity is laid back on a mark in its own space, taken there once at the cut.
  */
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -21,15 +23,46 @@ const scaleOf = (
 /** A fill in OKLab, when it is one. */
 const labOf = (fill: string | undefined) => (fill === undefined ? Option.none() : Color.toOklab(fill))
 
-/** A mark's channels. */
-export const channelsOf = (m: Scene.Mark): Channels => {
-  const c = centre(m)
+/** Where a mark's own space lies in the drawing: its groups' map, their opacity, and the turn and scale of the map. */
+interface Held {
+  readonly map: Scene.Matrix
+  readonly opacity: number
+  readonly turn: number
+  readonly scale: number
+}
+
+const FREE: Held = { map: [1, 0, 0, 1, 0, 0], opacity: 1, turn: 0, scale: 1 }
+
+/** The scene without its camera: a camera's motion is the view's, not any mark's. */
+const uncamera = (scene: Scene.Scene): Scene.Scene => {
+  if (scene.camera === undefined) return scene
+  const { camera: _camera, ...rest } = scene
+  return rest
+}
+
+/** How the groups a mark sits in place it (`scene` without its camera). */
+const heldIn = (scene: Scene.Scene, m: Scene.Mark): Held => {
+  if (m.group === undefined) return FREE
+  const map = Scene.worldTransform(scene, { ...m, transform: undefined, pose: undefined })
+  const det = map[0] * map[3] - map[1] * map[2]
+  return {
+    map,
+    opacity: Scene.effectiveOpacity(scene, { ...m, paint: { ...m.paint, opacity: 1 } }),
+    turn: (Math.atan2(map[1], map[0]) * 180) / Math.PI,
+    scale: Math.sqrt(Math.abs(det))
+  }
+}
+
+/** A mark's channels as drawn (`scene` without its camera). */
+const channelsIn = (scene: Scene.Scene, m: Scene.Mark): Channels => {
+  const [c, h] = [centre(m), heldIn(scene, m)]
+  const [a, b, cc, d, e, f] = h.map
   return [
-    c.x,
-    c.y,
-    m.paint?.opacity ?? 1,
-    m.pose?.rotate ?? 0,
-    scaleOf(m.pose?.scale),
+    a * c.x + cc * c.y + e,
+    b * c.x + d * c.y + f,
+    (m.paint?.opacity ?? 1) * h.opacity,
+    (m.pose?.rotate ?? 0) + h.turn,
+    scaleOf(m.pose?.scale) * h.scale,
     ...Option.match(labOf(m.paint?.fill), { onNone: () => [], onSome: (lab) => [lab[0], lab[1], lab[2]] })
   ]
 }
@@ -38,9 +71,10 @@ export const channelsOf = (m: Scene.Mark): Channels => {
 export const velocities = (a: Scene.Scene, b: Scene.Scene, h: number): ReadonlyMap<string, Channels> => {
   const out = new Map<string, Channels>()
   if (!(h > 0)) return out
-  const before = new Map(Array.map(a.marks, (m) => [m.id, channelsOf(m)] as const))
-  for (const m of b.marks) {
-    const [x, y] = [before.get(m.id), channelsOf(m)]
+  const [sa, sb] = [uncamera(a), uncamera(b)]
+  const before = new Map(Array.map(sa.marks, (m) => [m.id, channelsIn(sa, m)] as const))
+  for (const m of sb.marks) {
+    const [x, y] = [before.get(m.id), channelsIn(sb, m)]
     if (x === undefined || x.length !== y.length) continue
     const v = Array.map(y, (n, k) => ((n - (x[k] ?? n)) * 1000) / h)
     if (Array.some(v, (n) => n !== 0 && globalThis.Number.isFinite(n))) out.set(m.id, v)
@@ -64,7 +98,7 @@ const carriedFill = (fill: string | undefined, v: Channels, k: number): { readon
     })
   })
 
-/** A mark carried `k` along its velocity: moved, faded, turned, scaled and recoloured. */
+/** A mark carried `k` along its velocity in its own space: moved, faded, turned, scaled and recoloured. */
 const carryMark = (m: Scene.Mark, v: Channels, k: number): Scene.Mark => {
   const [vx, vy, vo, vr, vs] = [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0]
   const moved = vx === 0 && vy === 0 ? m : Scene.move(m, { x: vx * k, y: vy * k })
@@ -74,6 +108,51 @@ const carryMark = (m: Scene.Mark, v: Channels, k: number): Scene.Mark => {
     ? moved.pose
     : { ...moved.pose, rotate: (moved.pose?.rotate ?? 0) + vr * k, scale: scaleOf(moved.pose?.scale) + vs * k }
   return { ...moved, paint, ...(pose === undefined ? {} : { pose }) }
+}
+
+const per = (n: number, by: number): number => (Math.abs(by) > 1e-9 ? n / by : 0)
+
+/** Where the `i`th mark's centre is drawn once the mark is moved `(x, y)` in its own space. */
+const centreMoved = (scene: Scene.Scene, i: number, m: Scene.Mark, x: number, y: number): Scene.Point => {
+  const moved = Scene.move(m, { x, y })
+  const c = channelsIn({ ...scene, marks: Array.map(scene.marks, (n, j) => (j === i ? moved : n)) }, moved)
+  return { x: c[0] ?? 0, y: c[1] ?? 0 }
+}
+
+/**
+ * A velocity as drawn taken into the `i`th mark's own space, where `carried` lays it: a move found by moving the mark
+ * a pixel each way (a group posed about its box moves its origin with what it holds), opacity and scale less the
+ * groups' share, colour as it is.
+ */
+const ownVelocity = (scene: Scene.Scene, i: number, m: Scene.Mark, v: Channels): Channels => {
+  const h = heldIn(scene, m)
+  const at = centreMoved(scene, i, m, 0, 0)
+  const [ex, ey] = [centreMoved(scene, i, m, 1, 0), centreMoved(scene, i, m, 0, 1)]
+  const [a, b, c, d] = [ex.x - at.x, ex.y - at.y, ey.x - at.x, ey.y - at.y]
+  const det = a * d - b * c
+  const [vx, vy] = [v[0] ?? 0, v[1] ?? 0]
+  return [
+    per(d * vx - c * vy, det),
+    per(a * vy - b * vx, det),
+    per(v[2] ?? 0, h.opacity),
+    v[3] ?? 0,
+    per(v[4] ?? 0, h.scale),
+    ...v.slice(5)
+  ]
+}
+
+/** Velocities as drawn, by mark id, each taken into its mark's own space in `scene` (a mark in no group as it is). */
+export const ownVelocities = (
+  scene: Scene.Scene,
+  velocity: ReadonlyMap<string, Channels>
+): ReadonlyMap<string, Channels> => {
+  const flat = uncamera(scene)
+  const out = new Map<string, Channels>()
+  for (const [i, m] of flat.marks.entries()) {
+    const v = velocity.get(m.id)
+    if (v !== undefined) out.set(m.id, m.group === undefined ? v : ownVelocity(flat, i, m, v))
+  }
+  return out
 }
 
 /** A scene with each mark's carried velocity laid over it at `t` ms after the cut. */

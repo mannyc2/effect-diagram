@@ -50,6 +50,8 @@ interface Ctx {
   readonly scenes: Array<() => Scene.Scene>
   override: { readonly composite?: Motion.Composite | undefined; readonly overwrite?: Motion.Overwrite | undefined }
   dynamic: boolean
+  /** Steps that say whether they are dynamic only once a manifest asks. */
+  readonly asks: Array<() => boolean>
   count: number
 }
 
@@ -132,7 +134,8 @@ const compileAt = (clip: Impl, start: number, ctx: Ctx, at: string): Placed => {
       ctx.out.push(placed)
       const w = windowOf(placed, ctx)
       ctx.clips.push({ id, ...w })
-      if (body.dynamic) ctx.dynamic = true
+      if (body.dynamic === true) ctx.dynamic = true
+      else if (body.dynamic !== false) ctx.asks.push(body.dynamic)
       if (body.scene !== undefined) ctx.scenes.push(body.scene)
       if (body.writes !== undefined) {
         const writes = {
@@ -219,6 +222,7 @@ export const compile = (spec: Spec): Motion.Timeline => {
     scenes: [],
     override: {},
     dynamic: false,
+    asks: [],
     count: 0
   }
   let prev: Placed = { start: 0, end: 0, tail: 0, label: false }
@@ -237,7 +241,7 @@ export const compile = (spec: Spec): Motion.Timeline => {
     labels: ctx.labels,
     problems: [...ctx.problems, ...overlaps(ctx.writes)],
     clips: ctx.clips,
-    dynamic: ctx.dynamic,
+    dynamic: ctx.dynamic || ctx.asks.length === 0 ? ctx.dynamic : () => Array.some(ctx.asks, (ask) => ask()),
     scenes: ctx.scenes,
     spec
   }

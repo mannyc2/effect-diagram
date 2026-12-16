@@ -451,9 +451,10 @@ export const overlay: (
 export const fromSignal: (signal: Signals.Signal<Scene.Scene>) => Clips.Clip = Clips.fromSignal
 
 /**
- * A visual drawn from a signal's value. Paint-only (`props: "paint-only"`, or `auto` finding the value changes only
- * colour and opacity) lays the visual out once per timeline and repaints it each frame, its timeline's manifest still
- * static; otherwise it is laid out each frame.
+ * A visual drawn from a signal's value, its groups, palette and defs with its marks. Paint-only (`props: "paint-only"`,
+ * or `auto` finding no frame at 60 a second changes more than colour and opacity) lays the visual out once per timeline
+ * and repaints it each frame, its timeline's manifest still static; otherwise it is laid out each frame. A frame that
+ * changes more than paint is laid out whatever the props say. A visual that does not lay out throws its `LayoutError`.
  */
 export const visualSignal: <A>(
   signal: Signals.Signal<A>,

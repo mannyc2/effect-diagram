@@ -136,7 +136,7 @@ export const pulled = (hub: Hub["Service"], id: string): Effect.Effect<void> =>
  * (`Effect.logError`): the store's append does not fail.
  */
 export const write = (log: EventLog.EventLog["Service"], document: string, entry: Entry): Effect.Effect<void> => {
-  const payload = { documentId: document, hlc: entry.hlc, patch: entry.patch }
+  const payload = { documentId: document, hlc: entry.hlc, patch: entry.patch, by: entry.by }
   const event = entry.target === "model" ? "ModelPatched" : "LookPatched"
   return Effect.catchCause(
     Effect.asVoid(log.write({ schema, event, payload })),

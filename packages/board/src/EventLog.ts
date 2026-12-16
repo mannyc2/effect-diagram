@@ -46,8 +46,9 @@ export { HlcSchema } from "./internal/eventlog/events.ts"
 
 /**
  * The board's events in an event log, each keyed by its document (its primary key) and carrying its time: a patch to
- * the model (`ModelPatched`) or the look (`LookPatched`), `{ documentId, hlc, patch }`, and a snapshot of the document
- * (`SnapshotCompacted`), `{ documentId, hlc, snapshot }`, which holds its model, encoded, and its look.
+ * the model (`ModelPatched`) or the look (`LookPatched`), `{ documentId, hlc, patch, by }` (`by`, its author, absent
+ * for the user), and a snapshot of the document (`SnapshotCompacted`), `{ documentId, hlc, snapshot }`, which holds
+ * its model, encoded, and its look.
  * @stability unstable
  */
 export const DiagramEvents = Events.DiagramEvents

@@ -112,4 +112,26 @@ describe("Board/EventLog", () => {
       yield* both(a, b, unnamed)
       expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(unnamed)
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+
+  /**
+   * An agent's edit is asked of `accept` as the agent's on replay too: the event carries its author. Board a moves a
+   * into Doing as `agent:bot`; then a syncs, and the replay asks its `accept` of that one event again. The authors a's
+   * page is asked about, in order: the edit's, then the replay's, both `agent:bot` (the replay's was "user").
+   */
+  it.effect("a replay asks accept of an edit as its author", () =>
+    Effect.gen(function*() {
+      const asked: Array<Board.Author> = []
+      const a = yield* Board.makeRecorded(Kanban.Kanban)(initial, {
+        accept: (c) => Effect.sync(() => (asked.push(c.by), accept(c))),
+        animate: false,
+        replica: "a"
+      }).pipe(Effect.provide(BoardEventLog.layer))
+      const [first] = scenario.edits[0]
+      if (first !== undefined) yield* a.board.update(first, { by: "agent:bot" })
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      yield* a.settle
+      expect(asked).toEqual(["agent:bot", "agent:bot"])
+      expect(Array.map(yield* BoardEventLog.events(DOCUMENT), (e) => "by" in e.payload ? e.payload.by : undefined))
+        .toEqual(["agent:bot"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
 })

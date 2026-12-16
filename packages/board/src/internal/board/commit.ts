@@ -395,7 +395,7 @@ export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<O
       yield* TxRef.update(live.landed, (all) => Array.takeRight([...all, landed], live.cap))
     }
     if (live.outbox !== undefined && p.pulled !== true) {
-      yield* TxQueue.offer(live.outbox, { hlc: next.hlc, patch: p.patch, target: p.target })
+      yield* TxQueue.offer(live.outbox, { hlc: next.hlc, patch: p.patch, target: p.target, by: p.by })
     }
     return { _tag: "Landed", doc: next, hoverGone: false } as const
   })

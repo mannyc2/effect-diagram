@@ -95,3 +95,53 @@ describe("Morph text of different line counts (M5)", () => {
     for (const m of mid.marks) expect(Scene.bounds([m]).height).toBeCloseTo(18.25, 9)
   })
 })
+
+describe("The contrast guard reads tokens (M5)", () => {
+  /** "label" in `fill` on a card filled `card`, both perhaps palette tokens. */
+  const carded = (card: string, fill: string, palette: Scene.Scene["palette"] = {}): Scene.Scene => ({
+    ...Scene.overlay(Scene.empty(200, 100), [
+      rect("card", { width: 200, height: 100, paint: { fill: card } }),
+      {
+        _tag: "Text",
+        id: "label",
+        role: "label",
+        x: 100,
+        y: 55,
+        lines: ["Ready"],
+        widths: [30],
+        anchor: "middle",
+        font: { family: "Geist", size: 12 },
+        paint: { fill }
+      }
+    ]),
+    palette
+  })
+  const hold = { contrast: { min: 4.5, policy: "hold" } } as const
+
+  it("holds a text whose ends are both tokens, on a token card, at the floor", () => {
+    // `ink` on `paper`: black on white, then white on black, both 21:1. Halfway each mixes in OKLab to lightness 0.5,
+    // linear 0.125, which sRGB writes #636363 (linear 0.124772): 1:1 (unguarded before: neither end was a written
+    // colour). White reads 1.05 / 0.174772 = 6.01 there and black 3.57, so the text is taken toward white till it reads
+    // 4.5, linear 4.5 × 0.174772 − 0.05 = 0.736474: #dedede (0.730518) reads 4.466; the OKLab path to white rounds its
+    // blue a step under there, #dfdfde (0.2126 × 0.737927 + 0.7152 × 0.737927 + 0.0722 × 0.730518 = 0.737392), 4.5054.
+    const [from, to] = [
+      carded("paper", "ink", { paper: { light: "#ffffff" }, ink: { light: "#000000" } }),
+      carded("paper", "ink", { paper: { light: "#000000" }, ink: { light: "#ffffff" } })
+    ]
+    const mid = Morph.between(from, to, 0.5, hold)
+    expect(markOf(mid, "label")?.paint?.fill).toBe("#dfdfde")
+  })
+
+  it("holds a transition's text on a card a token fills", () => {
+    // Black, then white, on `paper` (#777777, linear 0.184474): black reads 4.69 and white 4.48, so the floor is 4.48.
+    // Halfway the text is #636363, 1.34:1 (unguarded before: the card's fill is a token). Black reads better on the card;
+    // taken toward it, #080808 (linear 0.0024282) reads 4.47 and #070707 (0.0021247) 4.50.
+    const palette = { paper: { light: "#777777" } }
+    const tr = Transition.between(carded("paper", "#000000", palette), carded("paper", "#ffffff", palette), {
+      duration: 100,
+      curve: "linear",
+      ...hold
+    })
+    expect(markOf(tr.sample(50), "label")?.paint?.fill).toBe("#070707")
+  })
+})

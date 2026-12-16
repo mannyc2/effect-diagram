@@ -27,8 +27,9 @@ import {
   type Guarded,
   isLiteral,
   mixColors,
+  type Paints,
   paintsOf,
-  ratio,
+  seen,
   type Space
 } from "./paint.ts"
 import { type Kind, pair } from "./pair.ts"
@@ -346,24 +347,42 @@ export interface Built {
 }
 
 /**
- * The texts the contrast guard keeps legible, each with its written colours at either end and its floor: `min`, or
- * the lower end's own contrast against the fill under it there when that is under `min`.
+ * The texts the contrast guard keeps legible (each drawn as one mark: its fill kept, a token too, or written colours
+ * mixed), each with its colours at either end and its floor in each palette: `min`, or the lower end's own contrast there, at its opacity, against the fill
+ * under it when that is under `min`.
  */
 const textColours = (
   pairs: ReadonlyArray<readonly [Mark, Mark, number]>,
   from: ReadonlyArray<Mark>,
   to: ReadonlyArray<Mark>,
   min: number,
-  ctx: Ctx
+  paints: Paints
 ) =>
   Array.flatMap(pairs, ([a, b, j]) => {
     const [x, y] = [a.paint?.fill, b.paint?.fill]
-    if (a._tag !== "Text" || b._tag !== "Text" || !isLiteral(x, ctx.tokens) || !isLiteral(y, ctx.tokens)) return []
+    const read = (v: string | undefined) => v === undefined ? undefined : paints.swatchOf(v)
+    const literal = (v: string) => isLiteral(v, paints.isToken)
+    if (a._tag !== "Text" || b._tag !== "Text" || x === undefined || y === undefined) return []
+    // A text whose fill changes to or from a token is drawn as two copies fading, not one the guard can hold.
+    if (read(x) === undefined || read(y) === undefined || (x !== y && !(literal(x) && literal(y)))) return []
     const ends = Array.flatMap(
-      [[x, background(from, from.indexOf(a), ctx.tokens)], [y, background(to, j, ctx.tokens)]],
-      ([c, bg]) => c === undefined || bg === undefined ? [] : [ratio(c, bg)]
+      [[a, background(from, from.indexOf(a), paints.isToken)], [b, background(to, j, paints.isToken)]] as const,
+      ([m, under]) => {
+        const [s, bg] = [read(m.paint?.fill), read(under)]
+        const op = m.paint?.opacity ?? 1
+        return s === undefined || bg === undefined ? [] : [
+          [
+            seen(s.light, bg.light, op),
+            seen(s.dark ?? s.light, bg.dark ?? bg.light, op)
+          ] as const
+        ]
+      }
     )
-    return [[b.id, x, y, floorOf(min, ends)] as const]
+    const floor = {
+      light: floorOf(min, Array.map(ends, ([l]) => l)),
+      dark: floorOf(min, Array.map(ends, ([, d]) => d))
+    }
+    return [[b.id, x, y, floor] as const]
   })
 
 /** A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). */
@@ -388,10 +407,10 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     list.push(k === 0 ? tweenOf(a, b, ctx) : after(tweenOf(a, b, ctx), (m) => ({ ...m, id: `${m.id}~${k}` })))
     tweens.set(j, list)
   }
-  const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, ctx)
   // The guard reads paint as a blend does, and a token it writes joins the frame's palette.
   const mixes = new Map<string, Scene.Swatch>()
   const paints = paintsOf([from, to], palette, mixes)
+  const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, paints)
   const rank = new Map(Array.map(entering, (j, k) => [j, k]))
   const rawS = plan.staggerMs
   const n = entering.length
@@ -418,7 +437,7 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
       marks,
       new Map(Array.map(texts, ([id, x, y, floor]): readonly [string, Guarded] => [id, {
         colours: [[x, 1 - clamp01(p)], [y, clamp01(p)]],
-        floor: { light: floor, dark: floor }
+        floor
       }])),
       plan.contrast,
       paints

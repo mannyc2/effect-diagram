@@ -223,53 +223,64 @@ export const resolve = <S, A>(root: WrittenNode<S, A>, keys: Keys<A>): Keyed<S, 
   return go(root, "0")
 }
 
+/** The maps a drop applies to the state it lands on, outermost first (`OnDrop`'s). */
+type Drops<M, A> = ReadonlyArray<(choice: Choice<A>, model: M) => Choice<A>>
+
 /**
  * Every state a keyed spec reaches, each key once, in the keyboard's order: a vary offers its numbers nudged by a step
- * each way, within its constraints, each keyed by the target or else by its nudge (never by its numbers).
+ * each way, within its constraints, each keyed by the target or else by its nudge (never by its numbers). From a state
+ * given (`from`), each is mapped as a drop there lands it (`OnDrop`'s maps, the innermost first), as a drop reads it.
  */
-export const reach = <M, A>(root: Keyed<M, A>, keys: Keys<A>, shift = 1): ReadonlyArray<Choice<A>> => {
+export const reach = <M, A>(
+  root: Keyed<M, A>,
+  keys: Keys<A>,
+  from?: { readonly state: M },
+  shift = 1
+): ReadonlyArray<Choice<A>> => {
   const out: Array<Choice<A>> = []
   const seen = new Set<string>()
-  const add = (c: Choice<A>) => {
+  const add = (c0: Choice<A>, drops: Drops<M, A>) => {
+    const c = from === undefined ? c0 : Array.reduceRight(drops, c0, (c, f) => f(c, from.state))
     if (seen.has(c.key)) return
     seen.add(c.key)
     out.push(c)
   }
-  const nudges = (s: VaryNode<Choice<A>>) =>
+  const nudges = (s: VaryNode<Choice<A>>, drops: Drops<M, A>) =>
     Array.forEach(s.params, (_, i) => {
       for (const sign of [-1, 1]) {
         const q = nudged(s, i, sign, shift)
         if (!fitsConstraint(s, q)) continue
         const c = s.state(q)
-        add(keys.keyOf === undefined ? { ...c, key: `${s.id}/${i}${sign > 0 ? "+" : "-"}` } : c)
+        add(keys.keyOf === undefined ? { ...c, key: `${s.id}/${i}${sign > 0 ? "+" : "-"}` } : c, drops)
       }
     })
-  const walk = (s: Keyed<M, A>): void => {
+  const walk = (s: Keyed<M, A>, drops: Drops<M, A>): void => {
     switch (s._tag) {
       case "Fixed":
       case "Switch":
       case "DropTarget":
-        return add(s.state)
+        return add(s.state, drops)
       case "Vary":
-        return nudges(s)
+        return nudges(s, drops)
       case "Closest":
       case "Between":
       case "Custom":
-        return Array.forEach(s.nodes, walk)
+        return Array.forEach(s.nodes, (n) => walk(n, drops))
       case "WhenFar":
-        walk(s.node)
-        return walk(s.background)
-      case "Floating":
+        walk(s.node, drops)
+        return walk(s.background, drops)
       case "OnDrop":
+        return walk(s.node, [...drops, s.f])
+      case "Floating":
       case "During":
       case "Chaining":
       case "Transition":
-        return walk(s.node)
+        return walk(s.node, drops)
       default:
         return s satisfies never
     }
   }
-  walk(root)
+  walk(root, [])
   return out
 }
 

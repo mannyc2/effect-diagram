@@ -51,7 +51,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Fit from "./Fit.ts"
-import type { Override } from "./internal/catalog/catalogTypes.ts"
+import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
 import { counted } from "./internal/kits/describe.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
@@ -81,6 +81,7 @@ export type {
   Gesture,
   Join,
   Override,
+  Placeless,
   Played,
   ValueAxis
 } from "./internal/catalog/catalogTypes.ts"
@@ -136,6 +137,8 @@ export interface Options<M> {
   readonly table?: Data.Table | undefined
   /** The type's own drags over the generated ones (`generate`); absent, the generated `all`. */
   readonly drag?: Override<M> | undefined
+  /** The moves its drawing gives a part no place in, never generated; absent, every move has one. */
+  readonly placeless?: Placeless<M> | undefined
   /** The codes of the problems the type raises beyond the built-in ones, namespaced by its name: `sankey/cycle`. */
   readonly codes?: ReadonlyArray<Problem.TypeCodeInfo> | undefined
   /** The rule fields its drawing honours itself (`Drawable.draws`). */
@@ -181,6 +184,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
   readonly guide: Guide<M>
   readonly table: Option.Option<Data.Table>
   readonly drag: Option.Option<Override<M>>
+  readonly placeless: Placeless<M> | undefined
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
   readonly catalog: Part.Catalog
   readonly collections: ReadonlyArray<Part.Keying & { readonly id: string }>
@@ -200,6 +204,7 @@ class DiagramImpl<M, E> extends Inspectable.Class implements Diagram<M, E> {
     this.guide = members.guide
     this.table = members.table
     this.drag = members.drag
+    this.placeless = members.placeless
     this.codes = members.codes
     this.catalog = members.catalog
     this.collections = members.collections
@@ -246,6 +251,7 @@ export const make: {
     guide: options.guide,
     table: Option.fromUndefinedOr(options.table),
     drag: Option.fromUndefinedOr(options.drag),
+    placeless: options.placeless,
     codes: options.codes ?? [],
     catalog,
     collections: Part.keyings(catalog),

@@ -46,6 +46,27 @@ const planted = (mark: (m: Scene.Mark, knob: number) => Scene.Mark): Driver => (
     })
 })
 
+/**
+ * The real engine whose previews draw the knob 1.02 units left where they show it at 100.51 with the pointer 0.51
+ * units left of where it held the knob at the press: at 100's anchor, showing 100.51's render.
+ */
+const awayAtHundred: Driver = {
+  ...real,
+  start: (target, options) =>
+    Effect.map(real.start(target, options), (session) => {
+      let held: number | undefined
+      const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
+        const knob = Option.getOrUndefined(Array.findFirst(p.scene.marks, (m) => m.id === KNOB && m._tag === "Rect"))
+        const at = knob === undefined ? NaN : Scene.bounds([knob]).x + 5
+        held ??= p.pointer.x - at
+        const away = Math.abs(at - 100.51) < 0.1 && p.pointer.x - at < held - 0.255
+        const marks = Array.map(p.scene.marks, (m) => (m === knob && m._tag === "Rect" ? { ...m, x: m.x - 1.02 } : m))
+        return away ? { ...p, scene: { ...p.scene, marks } } : p
+      }
+      return { ...session, latest: Effect.map(session.latest, plant), previews: Stream.map(session.previews, plant) }
+    })
+}
+
 /** A mark drawn wholly faded out. */
 const gone = (m: Scene.Mark): Scene.Mark => ({ ...m, paint: { ...m.paint, opacity: 0 } })
 
@@ -277,8 +298,8 @@ describe("betweenExactAtVertices lets the preview at a twin's anchor be either t
 
   /**
    * The knob drawn 1 unit right while its centre lies left of 105, near the twins: at zoom 0.5, at 100.51's anchor the
-   * engine shows 100.51's render, the knob 0.500 px off it, past the 0.255 px the twins draw it apart and the 0.05 px a
-   * render is read to.
+   * engine shows 100.51's render, the knob 0.500 px off it and 0.755 px off 100's, past the 0.255 px the twins draw it
+   * apart and the 0.05 px a render is read to.
    */
   it.effect("rejects the knob drawn 1 unit off near the twins, further than they draw it apart", () =>
     Effect.map(
@@ -291,7 +312,25 @@ describe("betweenExactAtVertices lets the preview at a twin's anchor be either t
         expect(result?.ok).toBe(false)
         expect(result?.message).toBe(
           "betweenExactAtVertices fails on case 0, part knob, zoom 0.5, seed 1: at a listed state's anchor, mark " +
-            "knob is 0.500 px off its render, past the 0.255 px the twins draw it apart"
+            "knob is 0.500 px off its render and 0.755 px off its twin's, past the 0.255 px the twins draw it apart"
+        )
+      }
+    ))
+
+  /**
+   * The knob drawn 1.02 units left where the engine shows 100.51's render at 100's anchor, the pointer 0.51 units left
+   * of where it holds the knob at 100.51's: at zoom 0.5 at 99.49, 0.255 px off 100's render, as far as the twins draw
+   * it apart, but away from 100.51, 0.510 px off its render. A split between the twins draws the knob between them, so
+   * it lies past what any allows by 0.255 px. Read against the anchor's render alone, as before M5, it passed.
+   */
+  it.effect("rejects a knob off its anchor's render by the twins' split, away from the twin (M5)", () =>
+    Effect.map(
+      lawOn(awayAtHundred, "betweenExactAtVertices", winking, [0.5]),
+      (result) => {
+        expect(result?.ok).toBe(false)
+        expect(result?.message).toBe(
+          "betweenExactAtVertices fails on case 0, part knob, zoom 0.5, seed 1: at a listed state's anchor, mark " +
+            "knob is 0.255 px off its render and 0.510 px off its twin's, past the 0.255 px the twins draw it apart"
         )
       }
     ))

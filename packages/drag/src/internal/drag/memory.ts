@@ -140,6 +140,11 @@ export interface VaryMemory<A> {
    * sets out from, which paces the numbers shown. None while it is not shown; its next solve is a switch's first.
    */
   at: Point | undefined
+  /**
+   * What the pointer's rest pays at this sample toward the numbers shown, scene px, beyond what its move explains: by
+   * time under tremor, as it pays a landing's fade (glide.ts `step`); none while it moves.
+   */
+  rest: number
   wanted: Params | undefined
   /** With no `guess`: the grabbed point's slope per number (Broyden), through `anchor`, the last landed render. */
   slope: Array<Point | undefined>
@@ -301,6 +306,8 @@ export interface Memory<M, A> {
   pointer: Point
   /** Where the pointer last moved past the jitter: a sample within `jitter` of it is tremor. */
   anchor: Point
+  /** The newest three samples before this one, oldest first: whether it walks, not rests (glide.ts `walks`). */
+  trail: Array<Point>
   /** The match's last change of id (`Switched`); undefined till it changes. */
   switched: Switched | undefined
   /** The last sample's time, ms, run on by the time the pointer rests with no sample (`glide.ts`'s `restTill`). */
@@ -549,6 +556,7 @@ export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): 
   drawn: undefined,
   aim: undefined,
   at: undefined,
+  rest: 0,
   // With no guess the slope is read first: the state nudged along each number, one render each.
   wanted: node.guess === undefined ? (node.params.length > 0 ? reading(node, 0) : undefined) : node.params,
   slope: Array.map(node.params, () => undefined),

@@ -20,6 +20,7 @@ import { XyChart } from "effect-diagram/types/xychart"
 import type * as Xy from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
@@ -194,6 +195,25 @@ layer(Testing.TestTextMetrics.layer())("Diagram.valueSpec", (it) => {
         ["value:15.12", 15.12],
         ["value:25.12", 25.12]
       ])
+    }))
+
+  it.effect("a value off the grid a drop rounds to starts where it is: a press does not snap it (M5)", () =>
+    Effect.sync(() => {
+      // Docs at 0.31234 across, a drop rounding to thousandths. The vary starts at 0.31234, so the first render a
+      // press asks draws Docs where it was; its nudges, a twentieth each way, are 0.26234 and 0.36234 before a drop
+      // rounds them (to 0.262 and 0.362, as `Diagram.moves` offers them above). Started on the grid, 0.312, as before
+      // M5, the press drew Docs 0.00034 to the left, and its nudges were 0.262 and 0.362 already.
+      const spec = Diagram.valueSpec<unknown>(
+        [{ path: "/points/Docs/x", value: 0.31234, step: 0.05, min: 0, max: 1 }],
+        ([x]) => `Set Docs to ${x}`,
+        { precision: 1000, fine: 1e9 }
+      )
+      const raw = Array.flatMap(
+        Drag.reach(spec),
+        (c) =>
+          Array.map(c.patch, (op) => ("value" in op && typeof op.value === "number" ? Number.round(op.value, 6) : NaN))
+      )
+      expect(raw).toEqual([0.26234, 0.36234])
     }))
 
   it.effect("keys and words a value by the numbers shown, to the precision", () =>

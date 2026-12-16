@@ -66,21 +66,20 @@ const valueVary = <M>(
   })
 
 /**
- * An axis on the grid a drop rounds to: from its value as a drop leaves it (within its bounds), nudged by a whole
- * number of the grid's units, as near `step` as that comes and one at least.
+ * An axis nudged along the grid a drop rounds to: by a whole number of the grid's units, as near `step` as that comes
+ * and one at least. Its value stays as it is, so a press draws it where it was: a nudge's drop rounds it to the grid.
  */
 const onGrid = (a: ValueAxis, prec: number): ValueAxis => ({
   ...a,
-  value: Number.clamp(roundAt(a.value, prec), { minimum: a.min ?? -Infinity, maximum: a.max ?? Infinity }),
   step: Math.max(1, Math.round(a.step * prec)) / prec
 })
 
 /**
  * A value along scales the drag solves for, one number per axis, each at its pointer `path` from `value`, kept within
  * `min` and `max` and nudged by `step`. Its states are drawn to `fine` (a millionth of the grid a drop rounds to unless
- * given), so the slope read off them is true, and a drop rounds to `precision` (100: hundredths). The keys step along
- * that grid, from where a drop leaves each number, a whole number of its units a key (`onGrid`): a key's move is the
- * edit its drop lands, as `Diagram.moves` offers it.
+ * given), so the slope read off them is true, and a drop rounds to `precision` (100: hundredths). The keys step a
+ * whole number of that grid's units a key (`onGrid`) from the value as it is, which a press does not move: a key's
+ * move is the edit its drop lands, rounded, as `Diagram.moves` offers it (`Drag.actionsOf` applies the drop's map).
  */
 export const valueSpec = <M>(
   axes: ReadonlyArray<ValueAxis>,

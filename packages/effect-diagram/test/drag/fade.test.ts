@@ -95,6 +95,43 @@ describe("Drag session: a render landing at rest fades in", () => {
     }))
 })
 
+describe("BOX_BLEND: a render landing on a walk under the jitter fades in by the walk's travel (open, M5)", () => {
+  /**
+   * The knob's box from the landing on, the pointer walking right 1.5 px a sample, 16 ms apart, under the 2 px jitter:
+   * to 145.5, then 147, 148.5 and 150 before 150's render lands, and on 151.5 to 162 after.
+   */
+  const walked = Effect.gen(function*() {
+    const gate = yield* Deferred.make<void>()
+    const s = yield* Drag.start(heldBack(gate), pressAt(50))
+    for (const [seq, x] of [[1, 145.5], [2, 147], [3, 148.5], [4, 150]] as const) {
+      yield* s.move(sample(x, seq))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+    }
+    yield* Deferred.succeed(gate, undefined)
+    yield* s.awaitSettled
+    const slid = [knobOf(yield* s.latest)]
+    for (let seq = 5; seq <= 12; seq++) {
+      yield* s.move(sample(150 + 1.5 * (seq - 4), seq))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= seq))
+      slid.push(knobOf(yield* s.latest))
+    }
+    return slid
+  })
+
+  /**
+   * The fade pays what the pointer pays: at rest 64 px over 120 ms, 8.53 a 16 ms sample (the knob 13.33 px of its
+   * 100, `SLIDE`); on a move its travel. Each sample of the walk lies 1.5 px from the one before, 4.5 px from the one
+   * three before, past the 4 px two samples of tremor span: a walk, every sample paid its 1.5 px, 1.5 / 64 of the fade,
+   * the knob 2.34375 px a sample from 45: 47.34375, 49.6875, ... 63.75 after eight. Read against where the pointer
+   * last moved past the jitter, every other sample is tremor (3 px from it, then 1.5), paid by time: the knob 2.34 px,
+   * then 13.33, a sample. Pinned: paying a walk its travel (glide.ts `walks`) slows the fade on Parcel's face past
+   * what `follow` allows (the mouth 1.96 px from the pointer, 1.45 px from a listed state), so how a walk under the
+   * jitter pays is the user's call (M5's m5-drag-parked).
+   */
+  it.effect.fails("each sample pays its 1.5 px of travel, not the time a tremor sample pays", () =>
+    Effect.map(walked, (slid) => expect(slid).toEqual(Array.makeBy(9, (k) => Number.round(45 + 2.34375 * k, 6)))))
+})
+
 describe("Drag session: a render landing that moves a mark farther than a whole fade", () => {
   /**
    * Spec 04 law 2 bounds a mark at rest by the diagonal of the scene the drag was pressed on (316.23 px, the slider's

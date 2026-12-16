@@ -781,4 +781,29 @@ describe("FOLD_JUMPS: a vary shows its solve at once where a move ends the minim
         expect(most).toBeLessThanOrEqual(3.5)
       })
   )
+
+  /**
+   * Led as above to x = 201, the numbers shown are on their way round the corner, at 102.93, toward 170; there the
+   * pointer stops, a sample every 16 ms at (201, 120). At rest the pointer pays by time, as it pays a landing's fade:
+   * 64 px over 120 ms, 8.53 px a sample (glide.ts `step`), and law 2 lets the state shown move a mark that much. So the
+   * numbers go on along the second leg 8.53 px of the knob's way a sample: 111.46, 119.99, 128.53, 137.06, 145.59,
+   * 154.13, 162.66, and at the eighth sample 170, the knob at (200, 120), a px from the pointer. Paced by the pointer's
+   * travel alone, twice none at rest, they stay at 102.93 till the pointer moves: stopped past a fold, the vary shows
+   * numbers its solve has left, the knob 67.07 px off the pointer, and dropped there it drops them (m2-drag, M2).
+   */
+  it.effect(
+    "stopped past the corner, the numbers shown go on to 170 by time, 8.53 px of the knob's way a 16 ms sample: they do not stay where the pointer stopped them (m2-drag, M2)",
+    () =>
+      Effect.gen(function*() {
+        const s = yield* Drag.start(track, { ...pressAt(50, { at: trackAt(50) }), scene: onTrack(50) })
+        let seq = 0
+        const shownAt = (x: number, y: number) =>
+          Effect.map(moveTo(s, x, y, ++seq), (p) => Number.round(Option.getOrUndefined(p.shown)?.value ?? NaN, 2))
+        for (let y = 55; y <= 120; y += 5) yield* shownAt(150, y)
+        for (let k = 1; k < 34; k++) yield* shownAt(150 + 1.5 * k, 120)
+        const shown = [yield* shownAt(201, 120)]
+        for (let k = 1; k <= 8; k++) shown.push(yield* shownAt(201, 120))
+        expect(shown).toEqual([102.93, 111.46, 119.99, 128.53, 137.06, 145.59, 154.13, 162.66, 170])
+      })
+  )
 })

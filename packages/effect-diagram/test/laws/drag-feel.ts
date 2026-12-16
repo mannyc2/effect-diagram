@@ -213,9 +213,8 @@ const HALO = "QuadrantChart puts a label on a halo only while a dot's disc touch
 // its other end follow met the solve cycling at rest (`REST_CYCLE`, `../drag/diagnosed-varies.test.ts`): at (5.95,
 // 100.83), the pin's x stopped at 35, each solve, corrected by the last landed render, whose pin is rounded to a tenth
 // of a px, answered new numbers, the pin's y 56.3320, 56.3163 and on down by 0.0157, then round again, so a render
-// landed at every sample at rest and faded in, edges/n0->n2 drawn 4.12 px from the render of the state shown. Its
-// seventh round paces the numbers shown by the pointer's move (`FOLD_JUMPS`): at rest they keep still, and follow
-// holds.
+// landed at every sample at rest and faded in, edges/n0->n2 drawn 4.12 px from the render of the state shown. M5's
+// m5-drag-parked counts no correction within a render's rounding, a tenth of a px (land.ts `ROUNDING`): follow holds.
 
 const KNOWN: ReadonlyArray<Known> = [
   { law: "blend", on: ["a free layout"], bug: ROUTE_JUMPS },

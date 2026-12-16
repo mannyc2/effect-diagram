@@ -19,7 +19,7 @@ import type * as Optic from "effect/Optic"
 import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import type * as Schema from "effect/Schema"
-import type { Override } from "../catalog/catalogTypes.ts"
+import type { Override, Placeless } from "../catalog/catalogTypes.ts"
 
 export const TypeId = "~effect-diagram/core/Diagram" as const
 export type TypeId = typeof TypeId
@@ -131,6 +131,8 @@ export interface Members<M> extends Drawable<M> {
   readonly table: Option.Option<Data.Table>
   /** The type's own drags over the generated ones (`Diagram.generate`); none: the generated `all`. */
   readonly drag: Option.Option<Override<M>>
+  /** The moves its drawing gives a part no place in, never generated (`Options.placeless`); none: every move has one. */
+  readonly placeless: Placeless<M> | undefined
   /** The type's own problem codes, empty when none: each problem it raises has one of them or a built-in one. */
   readonly codes: ReadonlyArray<Problem.TypeCodeInfo>
 }

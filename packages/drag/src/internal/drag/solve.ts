@@ -94,7 +94,11 @@ export const solve = <A>(v: VaryMemory<A>, p: Point, solver: VarySolverShape, fr
  * drop is always one it accepts.
  */
 export const kept = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, q: Params, from: Params = v.params): Params =>
-  q === from || v.node.constraint !== undefined || m.check(m.model, v.node.state(q).action) !== undefined ? q : from
+  q === from || keeps(m, v, q) ? q : from
+
+/** Whether the check keeps some numbers of a vary with no constraint of its own; one with constraints keeps any. */
+const keeps = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, q: Params): boolean =>
+  v.node.constraint !== undefined || m.check(m.model, v.node.state(q).action) !== undefined
 
 /** How far some numbers put the grabbed point from `p`: endless where that is not known. */
 const missOf = <A>(v: VaryMemory<A>, q: Params, p: Point): number => {
@@ -107,17 +111,18 @@ const SCAN = 64
 
 /**
  * The numbers nearest `p` a step at a time from `from`: of them, and those that steps of one number (its own step, 8
- * unless given: `nudged`) put within the constraints, `SCAN` each way along each, the ones whose grabbed point lies
- * nearest. A switch's first solve starts from them too: the numbers it is handed may sit in a minimum of the miss far
- * from the pointer, which the solve, going downhill, never leaves for a nearer one.
+ * unless given: `nudged`) put within the constraints and the check keeps (`kept`), `SCAN` each way along each, the
+ * ones whose grabbed point lies nearest. A switch's first solve starts from them too: the numbers it is handed may sit
+ * in a minimum of the miss far from the pointer, which the solve, going downhill, never leaves for a nearer one; and
+ * one it started from numbers the check refuses would be refused, missing a nearer minimum the check keeps.
  */
-const nearestNumbers = <A>(v: VaryMemory<A>, p: Point, from: Params): Params => {
+const nearestNumbers = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, p: Point, from: Params): Params => {
   let [best, least] = [from, missOf(v, from, p)]
   Array.forEach(from, (_, i) => {
     for (const sign of [-1, 1]) {
       for (let k = 1; k <= SCAN; k++) {
         const q = nudged(v.node, i, sign, k, from)
-        if (!fitsConstraint(v.node, q)) break
+        if (!fitsConstraint(v.node, q) || !keeps(m, v, q)) break
         const miss = missOf(v, q, p)
         if (miss < least) [best, least] = [q, miss]
       }
@@ -149,14 +154,40 @@ const paced = <A>(v: VaryMemory<A>, shown: Params, aim: Params, allowed: number)
 }
 
 /**
+ * The numbers a vary shows on their way to `aim`, `allowed` px of the grabbed point's way on from those it shows
+ * (`paced`), kept to what the check accepts; the numbers shown where they move it less than a ten-thousandth of a px.
+ */
+export const paceTo = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, aim: Params, allowed: number): Params => {
+  const shown = kept(m, v, paced(v, v.params, aim, allowed), v.params)
+  return sameNumbers(v, shown, v.params) ? v.params : shown
+}
+
+/**
+ * Shows the numbers `q` on their way to `aim` (none where they are there), the pointer holding the grabbed point at
+ * `p`: new numbers asked of a render, the first excepted, which calibrates the guess and is not displaced by them; and
+ * how far they leave the grabbed point from `p` (`VaryMemory.miss`).
+ */
+export const showNumbers = <A>(v: VaryMemory<A>, q: Params, aim: Params | undefined, p: Point): void => {
+  v.aim = aim
+  if (q !== v.params) {
+    v.params = q
+    v.choice = v.node.state(q)
+    if (v.scene !== undefined || v.wanted === undefined) v.wanted = q
+  }
+  const solved = predict(v, q)
+  v.miss = solved === undefined ? undefined : { x: p.x - solved.x, y: p.y - solved.y }
+}
+
+/**
  * A vary's numbers solved for `p`, and those it shows. The solve goes on from the numbers it is in (`VaryMemory.aim`,
  * else those shown); at a switch's first solve, where the vary was not shown at the last sample, from the numbers
  * nearest the pointer too where it leaves the grabbed point off it, the nearer of the two shown at once. Shown before,
- * the numbers shown go toward the solve's as far as the pointer's move since explains (`paced`): twice it, as law 5
- * lets the state shown move a vary's marks, taken to move with its grabbed point (view.ts `leverageOf`), so a move
- * that ends the minimum of the miss the solve was in sends them gliding to another, and at rest they keep still. New
- * numbers, in whatever array a solver answers them (one may copy them), only where they put the grabbed point a
- * ten-thousandth of a px or more from the numbers before (`sameNumbers`).
+ * the numbers shown go toward the solve's as far as the pointer pays since (`paceTo`): twice its move, as law 5 lets
+ * the state shown move a vary's marks, taken to move with its grabbed point (view.ts `leverageOf`), and what its rest
+ * pays by time (`VaryMemory.rest`), as law 2 lets a mark move at rest; so a move that ends the minimum of the miss the
+ * solve was in sends them gliding to another, and a pointer stopped on the way lets them go on there. New numbers, in
+ * whatever array a solver answers them (one may copy them), only where they put the grabbed point a ten-thousandth of
+ * a px or more from the numbers before (`sameNumbers`).
  */
 export const solveShown = <M, A>(
   m: Memory<M, A>,
@@ -167,11 +198,12 @@ export const solveShown = <M, A>(
   const solved = (start: Params) => kept(m, v, solve(v, p, m.solver, start), from)
   let aim = solved(from)
   if (v.at === undefined && missOf(v, aim, p) > m.feel.scale / 2) {
-    const other = solved(nearestNumbers(v, p, from))
+    const other = solved(nearestNumbers(m, v, p, from))
     if (missOf(v, other, p) < missOf(v, aim, p)) aim = other
   }
   if (sameNumbers(v, aim, from)) aim = from
-  const shown = v.at === undefined ? aim : kept(m, v, paced(v, v.params, aim, 2 * hyp(p, v.at)), v.params)
-  const q = sameNumbers(v, shown, v.params) ? v.params : shown
+  const q = v.at === undefined
+    ? (sameNumbers(v, aim, v.params) ? v.params : aim)
+    : paceTo(m, v, aim, 2 * hyp(p, v.at) + v.rest)
   return { q, aim: sameNumbers(v, q, aim) ? undefined : aim }
 }

@@ -45,6 +45,7 @@ const fresh = <M, A>(m: Memory<M, A>, state: M, scene: Scene.Scene, root: Keyed<
     decide: false
   })
   next.anchor = m.anchor
+  next.trail = m.trail
   return next
 }
 
@@ -88,7 +89,7 @@ export const rebased = <M, A>(
     if (!kept.has(i)) return void (leaf.status = { _tag: "Bad" })
     const [g, was] = [leaf.geom, old.geom]
     if (g._tag === "Point" && was._tag === "Point") g.eff = was.eff ?? g.eff
-    if (g._tag === "Zone" && was._tag === "Zone") g.effBox = was.effBox ?? g.effBox
+    if (g._tag === "Zone" && was._tag === "Zone") [g.effBox, g.reach] = [was.effBox ?? g.effBox, was.reach ?? g.reach]
     leaf.fade = old.fade
   })
   Array.forEach(Array.fromIterable(m.varies.values()), (old, j) => {

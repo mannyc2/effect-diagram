@@ -8,15 +8,15 @@
  *   held part, as a Wardley link's end moved onto its own other end (the map draws no loop), a treemap's node moved out
  *   of its section with under a pixel of room, or a swimlane's line moved onto an empty lane (no route reaches it). A
  *   state keeps its guess as its target, and a zone holds the pointer over its box with no reach, so a pointer shows
- *   the move and a drop lands it, the part then drawn nowhere. m2-drag's. Suggested, in `land.ts`'s `land`: such a
- *   state refused as it lands, as one whose render fails, and as one the drag would go on from is (`./refuse.test.ts`):
- *   a state's `if (g.target === undefined) return refuse(m, leaf)`, a zone's `if (g.reach === undefined) return
- *   refuse(m, leaf)` after `landZone`. The keys skip a refused state: neither the pointer nor the keys make the move.
+ *   the move and a drop lands it, the part then drawn nowhere. Fixed in M5 (m5-drag-parked), in `land.ts`'s `land`:
+ *   such a state refused as it lands, as one whose render fails, and as one the drag would go on from is
+ *   (`./refuse.test.ts`), a state with no target, a zone with no reach. The keys skip a refused state: neither the
+ *   pointer nor the keys make the move.
  * - REBASED_REACH (no law sees it): a zone shown by its reach, as the catalog's `into` is past its container's box,
  *   under an edit from elsewhere. A rebase keeps each state it keeps where the drag last saw it: a state's target, a
  *   zone's box (`rebase.ts:91`), but not a zone's reach. Off its box, the zone is nowhere till its render lands, and
- *   then owes the admission, as a state first drawn does. m2-drag's. Suggested, in the zone's branch at
- *   `rebase.ts:91`, beside `g.effBox = was.effBox ?? g.effBox`: `g.reach = was.reach ?? g.reach`.
+ *   then owes the admission, as a state first drawn does. Fixed in M5 (m5-drag-parked): the rebase keeps a zone's
+ *   reach beside its box (`rebase.ts`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -50,10 +50,10 @@ describe("PLACELESS: a state whose render draws no held part is refused, as one 
   /**
    * Between the stops 50, 150 and 250, 150 drawn with no knob, pressed at 50 and moved to 155. Refused as its render
    * lands, 150 gives way to the next nearest: 250, 95 px off (the start, 50, is 105, 10 more, past the 8 px
-   * stickiness), and a drop lands 250, as `./refuse.test.ts` has it for a render that fails. Today 150 keeps its guess,
-   * (150, 50), as its target, 5 px off: it shows, and a drop lands 150.
+   * stickiness), and a drop lands 250, as `./refuse.test.ts` has it for a render that fails. Before M5 150 kept its
+   * guess, (150, 50), as its target, 5 px off: it showed, and a drop landed 150.
    */
-  it.effect.fails(
+  it.effect(
     "a state whose render draws no knob gives way to the next nearest, and a drop never lands on it (PLACELESS: m2-drag, M2)",
     () =>
       Effect.gen(function*() {
@@ -73,10 +73,10 @@ describe("PLACELESS: a state whose render draws no held part is refused, as one 
   /**
    * The knob's move to 150 is a zone over the tag at 160 (its box 155 to 165 by 15 to 25), drawn with no knob; the
    * other move, a state at 250. Pressed at 50 and moved to (160, 20), over the tag: the zone's gap is 0 there, 250's
-   * 94.87 (√(90² + 30²)). Refused as its render lands, the zone gives way to 250, and a drop lands 250. Today its
-   * reach is none, and over its box it holds the pointer: it shows, and a drop lands 150.
+   * 94.87 (√(90² + 30²)). Refused as its render lands, the zone gives way to 250, and a drop lands 250. Before M5 its
+   * reach was none, and over its box it held the pointer: it showed, and a drop landed 150.
    */
-  it.effect.fails(
+  it.effect(
     "a zone whose state draws no knob gives way over its box too, and a drop never lands on it (PLACELESS: m2-drag, M2)",
     () =>
       Effect.gen(function*() {
@@ -109,11 +109,10 @@ describe("REBASED_REACH: a rebase keeps a zone's reach, as it keeps a state's ta
    * the pointer travels pays. At 160 the zone shows by its reach, 10 px off; 200 is 40 px off. An edit moves the tag to
    * 120, and the rebase keeps both moves, their renders held back. Kept as the drag last saw it, the zone is 10 px off
    * still and keeps the pointer. Its render lands owing nothing, as a kept state's does (its target kept), so it still
-   * shows, and a drop lands it. Today the rebase keeps a zone's box, not its reach: off its box the zone is nowhere at
-   * once, so 200 shows; and its render lands owing the admission, 74 px against 200's 40. Suggested, in the zone's
-   * branch at `rebase.ts:91`, beside `g.effBox = was.effBox ?? g.effBox`: `g.reach = was.reach ?? g.reach`.
+   * shows, and a drop lands it. Before M5 the rebase kept a zone's box, not its reach: off its box the zone was
+   * nowhere at once, so 200 showed; and its render landed owing the admission, 74 px against 200's 40.
    */
-  it.effect.fails(
+  it.effect(
     "a zone shown by its reach keeps the pointer across an edit, and owes no new admission (REBASED_REACH: m2-drag, M2)",
     () =>
       Effect.gen(function*() {

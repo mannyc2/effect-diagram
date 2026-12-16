@@ -14,9 +14,9 @@
  * - REST_CYCLE (law 4, `follow`, at rest past the anchors; the free layout's): a vary whose render rounds its numbers,
  *   as the free layout's router pins a node to a tenth of a px. A landed render corrects the guess by where it draws
  *   the grabbed point, and each sample at rest solves again under it: numbers a rounding off, a render asked for them,
- *   whose landing corrects the guess again, at every sample, where drag-semantics §7 asks for none. Held at rest by
- *   m2-drag's seventh round: the numbers shown move no farther than twice the pointer's travel since the sample
- *   before, none at rest (solve.ts `solveShown`, FOLD_JUMPS' pacing).
+ *   whose landing corrects the guess again, at every sample, where drag-semantics §7 asks for none. Fixed in M5
+ *   (m5-drag-parked): a landing that moves the guess's offset less than a render's rounding, a tenth of a px, corrects
+ *   nothing (land.ts `ROUNDING`).
  * - FOLD_JUMPS at a switch (law 3, `small`; Parcel's LID_SHUTS): a vary a switch shows, solved from its start's
  *   numbers, keeps a minimum of its miss far from the pointer where another lies near, and shows it, till a move ends
  *   it and the solve shows the other (`./diagnosed-rigs.test.ts` FOLD_JUMPS). Fixed by m2-drag: a switch's first
@@ -105,12 +105,40 @@ describe("REST_CYCLE: a vary at rest asks for no render, however its render roun
    * again, each 0.02 px or more from the numbers the vary has, past `sameNumbers`' ten-thousandth: a render asked at
    * each of the ten samples at rest, 55.08, 55.02, 55.06, 55, 55.04 twice over, where drag-semantics §7 asks for none.
    * The free layout's pin cycled so at rest past its reach (`../laws/drag-feel.ts`), each landing fading in, so
-   * `follow` found its preview off the render of the state shown. Since m2-drag's seventh round the numbers shown move
-   * no farther than twice the pointer's travel since the sample before: at rest, not at all, whatever the landings
-   * correct, so nothing new is asked (REST_CYCLE: m2-drag, M2).
+   * `follow` found its preview off the render of the state shown. A correction under a tenth of a px is within the
+   * render's rounding, and corrects nothing (land.ts `ROUNDING`): 55.04's landing leaves the guess as 55's left it, so
+   * the samples at rest solve 55.04 again, and nothing new is asked (REST_CYCLE: m2-drag, M2; M5).
    */
   it.effect("ten samples at rest ask for no render, the knob drawn to tenths (REST_CYCLE: m2-drag, M2)", () =>
     Effect.map(askedAtRest, (asked) => expect(asked).toEqual([])))
+
+  /** The values the slider's continuous drag asks renders of, the pointer moving a px a sample from 55.04 to 60.04. */
+  const askedMoving = Effect.gen(function*() {
+    const asked: Array<number> = []
+    const target = slider({
+      spec: (state) => continuous(state),
+      render: (state) =>
+        Effect.sync(() => {
+          asked.push(state.value)
+          return sceneAt(tenths(state.value))
+        })
+    })
+    const s = yield* Drag.start(target, pressAt(50))
+    for (let k = 0; k <= 5; k++) yield* moveTo(s, 55.04 + k, 50, k + 1)
+    return Array.map(asked, (value) => Number.round(value, 2))
+  })
+
+  /**
+   * Pressed on the knob at 50 and moved to 55.04, then a px a sample to 60.04, each landing before the next. The start's
+   * numbers, 50, are asked first, to calibrate the guess (drawn at 50.0: no correction). Drawn to tenths, each landing
+   * corrects the guess by its rounding (land.ts `calibrate`), and the next solve answers it: 55.04 drawn at 55.0
+   * (-0.04), so 56.04 solves 56.08, drawn at 56.1 (+0.02); 57.04 solves 57.02 (-0.02), 58.04 solves 58.06 (+0.04),
+   * 59.04 solves 59 (0), 60.04 solves 60.04: asked 50, 55.04, 56.08, 57.02, 58.06, 59, 60.04, the knob drawn against
+   * the pointer by the rounding of the render before. A landing's correction smaller than its render's rounding is
+   * none: each solve answers the pointer, 55.04, 56.04, 57.04, 58.04, 59.04, 60.04 (REST_CYCLE in motion: m2-drag, M2).
+   */
+  it.effect("moving a px a sample, the values asked are the pointer's, the knob drawn to tenths (REST_CYCLE: m2-drag)", () =>
+    Effect.map(askedMoving, (asked) => expect(asked).toEqual([50, 55.04, 56.04, 57.04, 58.04, 59.04, 60.04])))
 })
 
 describe("FOLD_JUMPS at a switch: a vary a switch shows starts from the numbers nearest the pointer", () => {
@@ -159,4 +187,47 @@ describe("FOLD_JUMPS at a switch: a vary a switch shows starts from the numbers 
         expect(Option.map(p.shown, (v) => Number.round(v.value, 2))).toEqual(Option.some(133))
       })
   )
+
+  /**
+   * The L, with no constraints of its own, its values below 0 refused by the check (`apply`), as a slice's below
+   * its Schema's floor are, and drawn on a third leg, from (150, 50) straight down: value -t at (150, 50 + t). Pressed
+   * on the knob at 50, (150, 50), and moved at once to (150, 120): the solve from 50 stays in its minimum, 70 px off, so
+   * the switch's first solve scans for the numbers nearest the pointer, 8 at a step each way (solve.ts
+   * `nearestNumbers`). Down, 50 less 15 steps is -70, drawn on the pointer, but the check refuses it; up, 50 and 15
+   * steps is 170, (200, 120), 50 px off. Scanning only what the check keeps, the solve goes on from 170, stays there,
+   * and shows it at once, 20 px nearer than 50. Scanning the refused -70 too, its solve was refused as it is kept to
+   * the check (`kept`), and the vary showed 50 still, 70 px off, missing the nearer minimum that the check keeps.
+   */
+  it.effect("a switch's first solve scans only numbers the check keeps: it shows 170, not 50 where -70 is refused (M5)", () =>
+    Effect.gen(function*() {
+      const legAt = (t: number): Scene.Point => (t < 0 ? { x: 150, y: 50 - t } : trackAt(t))
+      const legs = slider({
+        spec: (state) =>
+          Drag.vary<Slider>({
+            params: [state.value],
+            action: ([value = 0]) => ({ value }),
+            guess: ([value = 0]) => legAt(value)
+          }),
+        render: (state) => {
+          const at = legAt(state.value)
+          return Effect.succeed({
+            ...Scene.empty(300, 200),
+            marks: [{
+              _tag: "Rect",
+              id: KNOB,
+              role: "node",
+              part: KNOB,
+              x: at.x - 5,
+              y: at.y - 5,
+              width: 10,
+              height: 10
+            }]
+          })
+        },
+        apply: (_, action) => (action.value < 0 ? Option.none() : Option.some(action))
+      })
+      const s = yield* Drag.start(legs, { ...pressAt(50, { at: trackAt(50) }), scene: onTrack(50) })
+      const p = yield* moveTo(s, 150, 120, 1)
+      expect(Option.map(p.shown, (v) => Number.round(v.value, 2))).toEqual(Option.some(170))
+    }))
 })

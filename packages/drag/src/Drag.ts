@@ -381,7 +381,8 @@ export const grabPoint = (scene: Scene.Scene, part: string, grab: Grab): Scene.P
 
 /**
  * Every action a part's drags reach wherever a board grabs it: a line at each end, any other part at its centre; each
- * key once, in the keyboard's order. What an agent and the keyboard are offered. Plain.
+ * key once, in the keyboard's order, as a drop there lands it (`onDrop`'s maps applied). What an agent and the
+ * keyboard are offered. Plain.
  *
  * @stability unstable
  */

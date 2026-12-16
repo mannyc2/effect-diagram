@@ -919,6 +919,55 @@ The items below are the detail.
 
 ### M5: the rest of the audited bugs and the weak laws
 
+_Closed 2026-12-16, in six lanes merged into `v2/phases`: m5-board-ui-sync (400a2d2f), m5-core-cli (f454f094),
+m5-layout-laws (09caac79), m5-morph-motion (0f63ddcf), m5-drag-parked (c5a5a762) and m5-mutate (29bb2903). One solo
+gate after the five bug lanes (136 s); its one failure, `Diagram.moves` offering `stay` once an `onDrop` adds to its
+patch, was fixed in 5f0bcc0f; one more after m5-mutate (`READY_WORKERS=4`, 257 s). What a lane left goes to M6 ("From M5's lanes") or to the user (scope calls, below)._
+
+- [x] Board and sync (m5-board-ui-sync): the camera's double re-hover and framing race, m2-ui's item 3, the gesture
+      catches, a refused write no longer stalls pulls, the replay's author, the setup's misuses, G4's
+      `keepEdgesAttached` on a delete; 9 of 13 items.
+- [x] Core and CLI (m5-core-cli): `Stream.peel`, `Effect.context` in AgUi and video, `Kanban.move`, AgUi's `fps` bound
+      and second compile, the preview's keyframes, the CLI's address fallback and retry, `--watch`, `Cli.Config`'s
+      `HttpClient` slot; all 9 items.
+- [x] Layout and laws (m5-layout-laws): chart scales, ELK orphans and parent cycles, `FIXED_*` (unhonored ones now
+      reported), the M5 laws list; the Solver's part and the D1 allocation cut stay open.
+- [x] Morph and motion (m5-morph-motion): the token contrast gaps, `tween.ts`'s keys, the line-count dip, `extend` and
+      `loop(loop(s))`, `FontSet` equality, the opacity carry, `strokeWidth`, overlay ids, a Player double-rate bug, 7
+      laws strengthened; one morph engine, crossfade/hold and G2's entering text stay open.
+- [x] The parked drag work (m5-drag-parked): the rest freeze, `nearestNumbers`, REST_CYCLE, REBASED_REACH, PLACELESS
+      (engine, Wardley and Swimlane; new `Diagram.Options.placeless`), the catalog's reach through `onDrop`,
+      `betweenExactAtVertices`; BOX_BLEND and TWIN_TREMOR stay `it.fails`.
+- [x] Soak run on gpu (`bun run soak`, seeds 624923..624932, 50 runs over 33 types, 9m51s): 42 failing, every one
+      already failing at M4's close (1d008edf). Filed under M6 with replay tokens.
+- [x] T6 (m5-mutate, 6927a6f1): `bun run mutate <pkg...> | --all [--sample N] [--seed S]`. It generates mutants from
+      the TypeScript AST, picks the tests that ran each mutant's statement in one instrumented clean run, and serves
+      the mutant through Vite's `load` hook, never into the workspace. The first baseline is below.
+
+**T6 baseline** (`--all --sample 12 --seed 1`, 68.8 min on a loaded box). Score is (killed + timeout) over all but
+errors; a mutant no test runs counts against it. With 12 a package the 95% interval is about ±25 points, so goal 2's
+bar can only be coarse until a larger sample runs. `effect-diagram`'s src only re-exports.
+
+| Package | Mutants | Score | Package | Mutants | Score | Package | Mutants | Score |
+| ------- | ------: | ----: | ------- | ------: | ----: | ------- | ------: | ----: |
+| agent   |   1,208 |   58% | grammar |     398 |   92% | scene   |  11,431 |   42% |
+| board   |   4,891 |   83% | layout  |  10,338 |   67% | testing |  10,823 |   42% |
+| cli     |     790 |   58% | morph   |   3,730 |   67% | text    |   1,786 |   58% |
+| core    |   8,814 |   83% | motion  |   6,936 |   67% | types   |  26,649 |   75% |
+| doc     |   2,319 |   67% | render  |   4,578 |   58% |         |         |       |
+| drag    |   8,315 |   50% | scale   |   1,195 |   75% |         |         |       |
+
+Overall 127 of 180 sampled mutants killed (about 71%). The three weakest:
+
+- scene (42%): geometry constants and comparisons in `visual/route.ts`, `outline.ts`, `space.ts` and `anchors.ts`,
+  each run by 1–5 test files; `Camera.ts:119` runs in no test.
+- testing (42%): the laws' own tolerances and guards (`visualLaws`, `morphLaws`, `motionLaws`' window check,
+  `sceneLaws`, `attached.ts`), thresholds no planted mutant tests.
+- drag (50%): feel boundaries (`rate.ts`, `view.ts`, the invariance law) and equality flips in `Drag.ts:269` and
+  `glide.ts:162`, run by up to 95 files and pinned by none.
+
+The items below are the detail.
+
 - **Bugs:**
   - morph:
     - one morph engine, `Transition.between` built on `Morph.between`;
@@ -1127,6 +1176,42 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
   `PreparedVisual | undefined`, not `Option`); the `playerLifecycleAndZeroLeak` law turns reduced motion on before it
   interrupts, so it never tests carry (it should assert velocities).
 
+- **From M5's soak (goal 2: a long random-seed run finds nothing).** Each failure's shrunk model becomes a named
+  regression test (T1). All were failing before M5.
+  - `fitSound`: block (`blocks/#0`), flowchart and swimlane (`edges/.->.`) draw a part neither drawn nor reported
+    omitted, at nearly every seed. Replays: flowchart `[0,"624932",33,5,[0,2,4,4,4,2,2,2,2],"PropertyError"]`, block
+    `[0,"624932",15,2,[1,2],"PropertyError"]`.
+  - `reducedCuts`: xychart (seeds 624927–29), quadrantChart (624930) and eventmodeling (624929): under reduced motion a
+    part's start is in neither scene, or is drawn at neither its start nor its end.
+- **From M5's T6:** raise the three weakest packages (scene, testing, drag) by pinning the survivors named under M5;
+  set goal 2's bar with the user from a larger sample. The tool: results are written only at the end (append each as
+  it lands), numeric ±1 in data tables such as `text/geist.ts` makes near-equivalent mutants (skip them?), and tests
+  that spawn a subprocess or read source from disk never see a mutant.
+- **From M5's lanes:**
+  - Morph and motion: one morph engine (`Transition.between` on `Morph.between`; a token fill change is drawn as two
+    fading copies until then); `visualSignal` under `Look.Current` (an effectful constructor or a `look` option);
+    `"crossfade"` at zero contrast and the `"hold"` jump (dark to light text: no continuous colour keeps 4.5); trace
+    returns None for a singular transform, which spec 03 says never happens for finite bounds.
+  - Drag: BOX_BLEND (reading the jitter walk as a move clears case 0 but moves Parcel's face `follow` by 0.01 px and
+    shows case 2, 27.57 px / 1.49 px); TWIN_TREMOR breaks 7 of M2's pinned twin-anchor tests; PLACELESS for Treemap
+    out of its section and Wardley's touching dots (the engine refuses them for now); the public `Drag.reach` still
+    ignores `onDrop`; `nearestNumbers` runs `m.check` up to 64 times a number each way on the first solve; ROUNDING
+    covers only guessed varies.
+  - Layout: placing a `FIXED_POS`/`FIXED_RATIO` end at its offset in layered, grid and tree (needs a Port offset; now
+    reported unhonored); REQUIREMENT_SHIFTS `it.fails` (an unrelated requirement ranked first); XyChart's high-first x
+    axis draws rows reversed, and a min-or-max-only axis; ELK's INTERACTIVE layering with a previous seed can reverse
+    ranks; the D1 pilot's allocation (still 3.40/2.29/1.16 MB: needs the scene cache to keep leaves, or C1 to let a
+    drawing hand over its painted scene).
+  - Board: EventLog snapshots, with an older event arriving late; an undo after pulls applies the recorded inverse
+    (needs versioned history); the hub's entries for boards that never sync and its re-reads of `log.entries` (no
+    Persistence close hook); EventLog runs a handler before its journal commits, so a failed commit leaves a sync that
+    heard an event the log lacks; `Entry.by` is a plain string on the wire; Cynefin's "+N more" (recommended: a press
+    selects the domain or opens the list, never grabs the last item).
+  - Core and CLI: AgUi reaches host engines only through the run's own context; the animate audit still samples
+    `duration × fps / 1000` (a huge story hold); `--watch` misses a flag-named JSON (`--story s.json`), config imports
+    from other folders, and in monorepo dev drops the library's own modules from Bun's cache; `toVideo` draws its
+    first frame twice; a config slot on a host without `HttpClient` builds but refuses every fetch.
+
 ### M7: ship (goals 3 and 4)
 
 - Merge `v2/phases` into main.
@@ -1189,6 +1274,21 @@ Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
   - The alternative: ends only, and a message moves only by editing its source.
   - Held, like D6. 2026-12-15: still unanswered, so the recommendation goes ahead as part of m2-interaction's round 5,
     which owns `grabOf` for it. The user may still overrule it.
+
+- **M5's scope calls** (raised 2026-12-15; the defaults hold until the user answers):
+  1. D1's other 30 types keep the shims.
+  2. The heavy drag math (real COBYLA, hull zones, natural-neighbour weights) moves to v2.1, and spec 04 says so.
+  3. The Layer-0 kernel moves to v2.1.
+  4. M5's visual and device edge cases (ROUTE_JUMPS, HALO, SIDE_FLIPS, Safari's pinch, a real phone, the
+     re-recordings) move to v2.1.
+  5. G2's audit of labels the camera's zoom cuts at the frame's edge: stays `.fails`, decided in M6 (exempt
+     camera-cropped text, or change the program).
+  6. Look events replace the host's live theme rather than layering over it.
+  7. The Solver contract gains no padding, labels, `minlen` or edge spacing in v2.0.
+  8. G2's entering text, which fades in by opacity: stays `.fails`, decided in M6 (pop in at about 0.6, or exempt
+     fading text from the contrast law).
+  9. BOX_BLEND stays `.fails`, deferred.
+  10. TWIN_TREMOR keeps M2's behaviour, deferred.
 
 D1 to D5 are settled:
 

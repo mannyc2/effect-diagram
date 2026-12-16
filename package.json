@@ -18,6 +18,7 @@
     "test": "vitest run",
     "laws": "vitest run --project laws",
     "soak": "bun bench/soak.ts",
+    "mutate": "bun bench/mutate.ts",
     "pure": "bun bench/gates/pure.ts",
     "build": "bun bench/build.ts",
     "api": "bun bench/api.ts",

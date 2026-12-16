@@ -22,7 +22,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import type { Renderer } from "effect/ui"
 import { Html, HtmlHydrate, HtmlServer } from "effect/ui/html"
 import * as Carry from "./Carry.ts"
-import { DROP, type DropAsk, LANDED, type LandedAsk, MODEL, type ModelAsk } from "./dropAsk.ts"
+import { askOf, DROP, isDropAsk, isLandedAsk, isModelAsk, LANDED, MODEL } from "./dropAsk.ts"
 import { each } from "./each.ts"
 
 /** What the server and the browser both build the board from: it rides in `<script id="<place>-props">`. */
@@ -95,9 +95,8 @@ const shownIn = (container: Element) =>
 const answer =
   (diagram: Diagram.Any, board: Board.Board<unknown>, container: Element, drag?: Diagram.Override<any>) =>
   (e: Event): void => {
-    if (!(e instanceof CustomEvent)) return
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
-    const ask = e.detail as DropAsk
+    const ask = askOf(e, isDropAsk)
+    if (ask === undefined) return
     const shown = Option.getOrUndefined(shownIn(container))
     if (shown === undefined) return ask.reply(undefined)
     Effect.gen(function*() {
@@ -116,18 +115,16 @@ const answer =
  * the board's version as the ask comes, which is before the release it waits on.
  */
 const where = (board: Board.Board<unknown>) => (e: Event): void => {
-  if (!(e instanceof CustomEvent)) return
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
-  const ask = e.detail as LandedAsk
+  const ask = askOf(e, isLandedAsk)
+  if (ask === undefined) return
   const since = SubscriptionRef.getUnsafe(board.state).version
   Effect.runFork(Effect.map(Carry.landed(board, ask, since), (l) => ask.reply(Option.getOrUndefined(l))))
 }
 
 /** The board's model as it is, for the poses a drop on the character's own board saves. */
 const modelOf = (board: Board.Board<unknown>) => (e: Event): void => {
-  if (!(e instanceof CustomEvent)) return
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- the character's ask, between two bundles
-  const ask = e.detail as ModelAsk
+  const ask = askOf(e, isModelAsk)
+  if (ask === undefined) return
   ask.reply(SubscriptionRef.getUnsafe(board.state).model)
 }
 

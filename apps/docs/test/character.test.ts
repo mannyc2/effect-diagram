@@ -37,6 +37,7 @@ import * as Shapes from "../src/character/Shapes.ts"
 import { BODY } from "../src/character/State.ts"
 import * as Tour from "../src/character/Tour.ts"
 import { exampleFiles, read } from "../src/files.ts"
+import { askOf, DROP, isDropAsk, isLandedAsk, isModelAsk } from "../src/islands/dropAsk.ts"
 
 const isFace = Schema.is(Face)
 const view = { x: 0, y: 0, width: 1280, height: 800 }
@@ -472,5 +473,21 @@ describe("the catalog rows", () => {
           "character-tour.ts"
         ])
       }))
+  })
+})
+
+describe("the character's asks of a board, between two bundles", () => {
+  const reply = () => undefined
+  const event = (detail: unknown) => new CustomEvent(DROP, { detail })
+  it("a board answers an ask of the shape it expects, and nothing else", () => {
+    const drop = { part: "cards/docs", into: "columns/done", at: { x: 1, y: 2 }, reply }
+    expect(askOf(event(drop), isDropAsk)).toBe(drop)
+    expect(askOf(event({ part: "cards/docs", into: "columns/done", reply }), isLandedAsk)).toBeDefined()
+    expect(askOf(event({ reply }), isModelAsk)).toBeDefined()
+    // A point missing, a reply that is no function, no detail, or a plain event: the board leaves it unanswered.
+    expect(askOf(event({ ...drop, at: { x: 1 } }), isDropAsk)).toBeUndefined()
+    expect(askOf(event({ ...drop, reply: "later" }), isDropAsk)).toBeUndefined()
+    expect(askOf(event(null), isModelAsk)).toBeUndefined()
+    expect(askOf(new Event(DROP), isModelAsk)).toBeUndefined()
   })
 })

@@ -43,3 +43,30 @@ export interface ModelAsk {
   /** Called once, with the model. */
   readonly reply: (model: unknown) => void
 }
+
+// Each ask crosses between two bundles as an event's `detail`: checked here, by shape, before the board answers it.
+
+const isObject = (u: unknown): u is { readonly [k: string]: unknown } => typeof u === "object" && u !== null
+
+const isPoint = (u: unknown): u is { readonly x: number; readonly y: number } =>
+  isObject(u) && typeof u["x"] === "number" && typeof u["y"] === "number"
+
+const isParts = (u: unknown): u is { readonly [k: string]: unknown; readonly part: string; readonly into: string } =>
+  isObject(u) && typeof u["part"] === "string" && typeof u["into"] === "string"
+
+/** A drop's ask: the parts by key, the point held, and a reply. */
+export const isDropAsk = (u: unknown): u is DropAsk =>
+  isParts(u) && isPoint(u["at"]) && typeof u["reply"] === "function"
+
+/** A landed ask: the parts by key, and a reply. */
+export const isLandedAsk = (u: unknown): u is LandedAsk => isParts(u) && typeof u["reply"] === "function"
+
+/** A model ask: a reply. */
+export const isModelAsk = (u: unknown): u is ModelAsk => isObject(u) && typeof u["reply"] === "function"
+
+/** The ask an event carries, when it carries one of this shape: a `CustomEvent`'s detail that `is` accepts. */
+export const askOf = <A>(e: Event, is: (u: unknown) => u is A): A | undefined => {
+  if (!(e instanceof CustomEvent)) return undefined
+  const detail: unknown = e.detail
+  return is(detail) ? detail : undefined
+}

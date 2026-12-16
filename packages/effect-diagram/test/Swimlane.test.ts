@@ -13,6 +13,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import docs from "./corpus/swimlane-docs.json" with { type: "json" }
+import { lawOptions } from "./law-options.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Swimlane, mermaid)
@@ -24,17 +25,8 @@ const laws = td.laws()
 const decodeSwimlane = Schema.decodeEffect(Swimlane.schema)
 
 layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
-  it.effect("passes every law", () => {
-    // An invisible line (`~~~`) only spaces its ends, as flowchart's does: fitSound expects no mark for it.
-    const invisible = (id: string, model: Model) =>
-      Array.some(
-        model.edges,
-        (e) => e.line === "invisible" && [e.id, `${e.from}->${e.to}`].includes(String.replace(id, /#\d+$/, ""))
-      )
-    return laws.verifyEffect({
-      drawn: (part, model) => !(part.collection === "edges" && td.isModel(model) && invisible(part.id, model))
-    })
-  })
+  // An invisible line (`~~~`) only spaces its ends, as flowchart's does: `lawOptions` has fitSound expect no mark.
+  it.effect("passes every law", () => laws.verifyEffect(lawOptions(Swimlane)))
 
   it.effect("the corpus law holds on Mermaid's 13 examples", () => laws.verifyCorpusEffect(docs, "swimlane", 13))
 

@@ -10,6 +10,7 @@ import * as Formatter from "effect/Formatter"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/block-docs.json" with { type: "json" }
+import { lawOptions } from "./law-options.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(BlockDiagram, mermaid)
@@ -38,14 +39,8 @@ const SAMPLE = `block
   style b fill:#9f6`
 
 layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
-  it.effect("passes every law", () => {
-    // A space is empty cells: nothing to draw.
-    const space = (id: string, model: unknown) =>
-      td.isModel(model) && Array.some(model.blocks, (b, i) => b.kind === "space" && (b.id ?? `#${i}`) === id)
-    return laws.verifyEffect({
-      drawn: (part, model) => !(part.collection === "blocks" && space(part.id, model))
-    })
-  })
+  // A space is empty cells, nothing to draw: `lawOptions` tells fitSound so, here and in the soak.
+  it.effect("passes every law", () => laws.verifyEffect(lawOptions(BlockDiagram)))
 
   it.effect("the corpus law holds on Mermaid's 30 examples", () => laws.verifyCorpusEffect(docs, "block", 30))
 

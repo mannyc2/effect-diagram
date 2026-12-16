@@ -72,9 +72,35 @@ const sameBox = (a: Scene.Box, b: Scene.Box | undefined) =>
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) < 1
 
 /**
+ * Whether every other part's marks moved alike between two drawings, by a px or more, each keeping its size: a part
+ * that stands where it was has then moved against all the rest. A type that makes room for a move in its frame shows
+ * it so: a pie pulls a thin first slice straight up as its centre goes as far down.
+ */
+const restMoved = (prev: Scene.Scene, scene: Scene.Scene, k: string): boolean => {
+  const rest = (s: Scene.Scene) =>
+    Array.filter(
+      s.marks,
+      (m) =>
+        m.role !== "legend" && m.part !== undefined && m.part !== k &&
+        !(m.parts !== undefined && Array.contains(m.parts, k))
+    )
+  const was = new Map(Array.map(rest(prev), (m) => [m.id, Scene.bounds([m])] as const))
+  const moves = Array.flatMap(rest(scene), (m) => {
+    const [a, b] = [Scene.bounds([m]), was.get(m.id)]
+    return b === undefined ? [] : [{ dx: a.x - b.x, dy: a.y - b.y, sized: sameBox({ ...a, x: b.x, y: b.y }, b) }]
+  })
+  return Option.match(Array.head(moves), {
+    onNone: () => false,
+    onSome: (first) =>
+      Math.hypot(first.dx, first.dy) >= 1 &&
+      Array.every(moves, (m) => m.sized && Math.max(Math.abs(m.dx - first.dx), Math.abs(m.dy - first.dy)) < 1)
+  })
+}
+
+/**
  * Why a drawing neither honours nor reports one of its rules, measured on the parts' boxes: pins in one frame keep the
  * distances they ask for, aligned parts share their centre, start or end, a gap holds between centres, and a nudge
- * moves its parts from where `before` drew them.
+ * moves its parts from where `before` drew them, or every other part from them (`restMoved`).
  */
 const dishonest = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -148,7 +174,8 @@ const dishonest = <M, E>(
       const k = keyOf(t)
       const [was, now] = [new Map(pmarks(prev, k)), pmarks(scene, k)]
       if (
-        Array.some(now, ([, a]) => a.width * a.height > 0) && Array.every(now, ([id, a]) => sameBox(a, was.get(id)))
+        Array.some(now, ([, a]) => a.width * a.height > 0) &&
+        Array.every(now, ([id, a]) => sameBox(a, was.get(id))) && !restMoved(prev, scene, k)
       ) {
         return `${rule}, leaves ${t} where it was, not reported`
       }

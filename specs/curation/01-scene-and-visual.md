@@ -652,7 +652,7 @@ export interface Palette {
 export interface Metrics {
   readonly arrowhead: { readonly lengthPerStroke: number; readonly halfWidthPerStroke: number }
   readonly curve: "curved" | "orthogonal" | "straight"
-  readonly density: "compact" | "regular" | "airy"
+  readonly density: "compact" | "regular" | "airy" // 2.0 keeps and merges it; nothing reads it yet (M7)
   readonly font: Text.Font
   readonly mono: Text.Font
   readonly label: { readonly wrap: number; readonly maxLines: number }
@@ -714,7 +714,7 @@ export interface Override {
   readonly light?: Partial<Palette> | undefined
   readonly dark?: Partial<Palette> | undefined
   readonly palette?: Partial<Palette> | undefined // sugar applied to active scheme(s)
-  readonly density?: Metrics["density"] | undefined // sugar for `metrics.density`
+  readonly density?: Metrics["density"] | undefined // sugar for `metrics.density`; not built in 2.0
   readonly defs?: Scene.Defs | undefined
   readonly markers?: Readonly<Record<string, MarkerDef>> | undefined
   readonly shapes?: Readonly<Record<string, ShapeDef>> | undefined
@@ -1422,7 +1422,7 @@ export interface PreparedVisual extends Inspectable.Inspectable {
   readonly scene: Scene.Scene
   /** Overall laid-out size in world px. */
   readonly size: Scene.Size
-  /** Lookup resolved world bounding box for any bound `Ref` or id. */
+  /** Lookup resolved world bounding box for any bound `Ref` or id; none for a link (a connector or a callout) or what is inside one, whose box is `Scene.boundsOf`'s (M7). */
   readonly boxOf: (ref: Ref | string) => Option.Option<Scene.Box>
 }
 
@@ -1885,3 +1885,25 @@ const scatter = Visual.marks({
 - [x] **AI Agent / LLM Author:** Compact orthogonal vocabulary (`row`/`column`/`grid`/`withBackdrop`/`withOverlay`/`withRelations`);
       `LayoutError` names exact `reason`, `node`, `dimensions`, and conflicting `owners`; `Scene.lint` and `Look.audit`
       return structured `Problem`s; `Look.Schema` and `Scene.Schema` are self-describing Effect Schemas.
+
+## 6. Recorded export differences (M6)
+
+Names the packages export that §3's blocks do not list, found by `bench/audit/curation-diff.ts` (FINISH.md goal 1) and
+recorded here as built, so that the script fails only on a difference nobody has written down. A row "named in the
+sheets" holds names a sheet already names outside the blocks (as `Module.name`, or in §2's audit of v1's exports); a
+row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is documented in its module's source, and
+none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
+stays a failure until it is built or the user strikes it.
+
+| Module         | Names                                                                                                                  | Why                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `scene/Camera` | `Placement`, `fromSpace`, `toSpace`                                                                                    | Named in the sheets outside the blocks      |
+| `scene/Color`  | `outsideOf`, `toOklab`                                                                                                 | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Look`   | `ThemeService`, `layer`, `withOverride`                                                                                | Named in the sheets outside the blocks      |
+| `scene/Look`   | `layerTheme`                                                                                                           | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Scene`  | `Manifest`, `manifestOf`                                                                                               | Named in the sheets outside the blocks      |
+| `scene/Scene`  | `PlaceOptions`, `PlacementOptions`, `Spanning`, `extent`, `isMark`, `matrixOf`, `place`, `placementOf`, `surfaceUnder` | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Solver` | `Size`                                                                                                                 | Named in the sheets outside the blocks      |
+| `scene/Solver` | `isLayoutError`                                                                                                        | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Visual` | `audit`                                                                                                                | Named in the sheets outside the blocks      |
+| `scene/Visual` | `Audit`, `BesideOptions`, `CompileSyncOptions`, `prepareSync`                                                          | In no sheet: as built (M0–M5), not reviewed |

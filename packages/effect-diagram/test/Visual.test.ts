@@ -449,3 +449,38 @@ describe("Visual: a backdrop's own size (curation/01's RectOptions: a width insi
     expect([bare.width, bare.height, rects(bare)]).toEqual([30, 20, [[0, 0, 30, 20], [0, 0, 30, 20]]])
   })
 })
+
+describe("Visual: boxOf and a link (the layout gives a connector, a callout and what they hold no box)", () => {
+  it.effect("answers none for a link's id and for a ref inside one; Scene.boundsOf says where each is drawn", () =>
+    Effect.gen(function*() {
+      const [a, b, tag] = [Visual.ref("a"), Visual.ref("b"), Visual.ref("tag")]
+      // Two 40 × 20 boxes 60 apart, padded 40: a at (40, 40), b at (140, 40), 220 × 100 in all.
+      const v = Visual.row([
+        Visual.rect({ width: 40, height: 20 }).pipe(Visual.bind(a)),
+        Visual.rect({ width: 40, height: 20 }).pipe(Visual.bind(b))
+      ], { gap: 60 }).pipe(
+        Visual.withOverlay([
+          Visual.connect(a.right, b.left, { id: "line", arrow: "none" }),
+          Visual.callout(b.top, Visual.rect({ width: 30, height: 10 }).pipe(Visual.bind(tag)), {
+            id: "note",
+            anchor: Visual.Anchor.offset(b.top, 0, -25)
+          })
+        ]),
+        Visual.pad(40)
+      )
+      const prepared = yield* Visual.prepare(v)
+      expect(prepared.size).toEqual({ width: 220, height: 100 })
+      expect(prepared.boxOf(a)).toEqual(Option.some({ x: 40, y: 40, width: 40, height: 20 }))
+      expect(prepared.boxOf(b)).toEqual(Option.some({ x: 140, y: 40, width: 40, height: 20 }))
+      // Each was a box at the overlay's corner, (40, 40): the links' empty, the content's 30 × 10. None is where it is.
+      expect(Array.map(["line", "note", "tag"], (id) => prepared.boxOf(id))).toEqual(
+        [Option.none(), Option.none(), Option.none()]
+      )
+      expect(prepared.boxOf(tag)).toEqual(Option.none())
+      // The line runs from a's right edge (80, 50) to b's left (140, 50). The content is centred 25 above b's top
+      // (160, 40), so its 30 × 10 is at (145, 10), and the leader drops from under it (y 20) to b's top (y 40).
+      expect(Scene.boundsOf(prepared.scene, ["line"])).toEqual({ x: 80, y: 50, width: 60, height: 0 })
+      expect(Scene.boundsOf(prepared.scene, ["tag"])).toEqual({ x: 145, y: 10, width: 30, height: 10 })
+      expect(Scene.boundsOf(prepared.scene, ["note"])).toEqual({ x: 160, y: 20, width: 0, height: 20 })
+    }).pipe(Effect.provide(Testing.fixedText())))
+})

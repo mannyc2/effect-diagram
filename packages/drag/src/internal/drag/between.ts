@@ -4,7 +4,7 @@
  * hull's nearest edge, so at most two states weigh. Two targets, or targets on a line: the nearest segment. Plain.
  *
  * `outside: "project"` and `"nearest-edge"` read the same here: the hull is convex, so the nearest point on it lies on
- * its nearest edge. `interpolation: "natural-neighbor"` is weighed as `"delaunay"` until M6 (Sibson's weights).
+ * its nearest edge. `interpolation: "natural-neighbor"` is weighed as `"delaunay"` until v2.1 (Sibson's weights).
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"

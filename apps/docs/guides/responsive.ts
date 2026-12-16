@@ -49,8 +49,9 @@ export const guide: Guide = {
           "On a board, a large graph can zoom instead. Control or Command with the wheel zooms about the pointer, " +
             "a pinch zooms, `+` zooms about the middle and `0` resets. With `pin` on, the arrow keys walk the parts " +
             "and pin the one they reach. Neither lays the graph out again: a zoom moves the view, and a pin marks a " +
-            "part. The `zoom` feature is a value from `effect-diagram/ui`, so a board without it loads none of its " +
-            "code. [Dragging](/guides/dragging) has more on boards."
+            "part. The zoom is the board's camera, bounded by `Board.Options.camera`; buttons for it are a plugin, " +
+            "`BoardView.plugins.zoomHud()`, so a view without them loads none of their code. " +
+            "[Dragging](/guides/dragging) and [Boards in code](/guides/boards) have more on boards."
         ),
         shows("zoom-graph", "layout-zoom-large"),
         section("cards", "Your own components inside a drawing"),

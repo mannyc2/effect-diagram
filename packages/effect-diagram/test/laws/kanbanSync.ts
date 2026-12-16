@@ -11,7 +11,7 @@
  */
 import * as Ordered from "@effect-diagram/doc/Order"
 import * as Board from "effect-diagram/Board"
-import type * as Testing from "effect-diagram/testing"
+import type * as EcosystemLaws from "effect-diagram/testing/Ecosystem"
 import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -61,7 +61,7 @@ export const accept = (change: Board.Change<Kanban.Model_>): Board.AcceptResult 
     )
     : Board.accepted
 
-export const scenario: Testing.EcosystemLaws.Convergence<Kanban.Model_> = {
+export const scenario: EcosystemLaws.Convergence<Kanban.Model_> = {
   model: initial,
   edits: [
     [moved("a", { column: "doing", index: 1 }), moved("e", { column: "todo", index: 0 })],

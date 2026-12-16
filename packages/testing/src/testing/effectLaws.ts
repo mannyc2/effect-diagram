@@ -129,11 +129,14 @@ export const pipeableAndDualParityLaw = <M, E>(
 /**
  * A time is parsed once, and checked for what it is for: `480`, `"480 millis"`, `"0.48 seconds"` and
  * `Duration.millis(480)` are the same 480 ms; a negative clip length, `NaN` and a string that is no time fail; an
- * offset may be negative; only a loop may last `Infinity`.
+ * offset may be negative; only a loop may last `Infinity`. `Units.millisUnsafe`, the door a plain function parses
+ * through, checks the same and throws where `Units.millis` fails, a number as a string.
  */
 export const durationValidationLaw = (): LawResult => {
   const ms = (input: Duration.Input, kind?: Units.DurationKind) => Result.getOrUndefined(Units.millis(input, kind))
   const fails = (input: Duration.Input, kind?: Units.DurationKind) => Result.isFailure(Units.millis(input, kind))
+  const throws = (input: Duration.Input, kind?: Units.DurationKind) =>
+    Result.isFailure(Result.try(() => Units.millisUnsafe(input, kind)))
   return first("durationValidation", [
     ["480 is 480 ms", ms(480) === 480],
     ["\"480 millis\" is 480 ms", ms("480 millis") === 480],
@@ -143,6 +146,14 @@ export const durationValidationLaw = (): LawResult => {
     ["NaN fails", fails(Number.NaN) && fails(Number.NaN, "offset") && fails(Number.NaN, "loop")],
     ["an offset may be negative", ms(-150, "offset") === -150 && ms("-150 millis", "offset") === -150],
     ["only a loop lasts Infinity", fails(Infinity) && fails(Infinity, "offset") && ms(Infinity, "loop") === Infinity],
-    ["a number goes through the boundary as it did", Units.millisUnsafe(-1) === -1]
+    [
+      "the door that throws checks a number as it checks a string",
+      throws(-1) && throws("-1 millis") && throws(Number.NaN, "offset") && throws(Infinity)
+    ],
+    [
+      "the door that throws gives what the checked one gives",
+      Units.millisUnsafe("0.48 seconds") === 480 && Units.millisUnsafe(-150, "offset") === -150 &&
+      Units.millisUnsafe(Infinity, "loop") === Infinity
+    ]
   ])
 }

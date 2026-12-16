@@ -90,7 +90,7 @@ export const entrance = (
   p: Look.PosePreset,
   duration: number,
   index: number,
-  easing: Look.CurveSpec | undefined
+  easing: Motion.Curve | undefined
 ): Entrance => {
   const from = p.from !== undefined && p.alternate === true && index % 2 === 1 ? mirrored(p.from) : p.from
   const blur = nonNeg(p.blur, 0)
@@ -219,7 +219,7 @@ const momentOf = (k: Motion.Keyframe, before: Numbers, at: number, ease: (x: num
 export const keyframes = (
   frames: ReadonlyArray<Motion.Keyframe>,
   duration: number,
-  easing: Look.CurveSpec | undefined
+  easing: Motion.Curve | undefined
 ): (x: number) => State => {
   const n = frames.length
   const first = frames[0]?.at === 0

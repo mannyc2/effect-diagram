@@ -4,9 +4,11 @@
  *
  *   bun bench/soak.ts [--seeds 10] [--from <seed>] [--runs 50] [--types flowchart,sequence]
  *
- * Seeds run from `--from` (a random start unless given) upwards. A failure prints the type, the law, the seed, the
- * message and the replay token that checks only the failing model; its shrunk model then becomes a regression case in
- * the gate's tests. Laws that take no options yet (morph, motion, render) join as their suites are repaired.
+ * Seeds run from `--from` (a random start unless given) upwards. Each type is checked with what the gate's tests tell
+ * the laws about its drawing (test/law-options.ts: the parts it gives no mark by design). A failure prints the type,
+ * the law, the seed, the message and the replay token that checks only the failing model; its shrunk model then
+ * becomes a regression case in the gate's tests. Laws that take no options yet (morph, motion, render) join as their
+ * suites are repaired.
  */
 import * as Testing from "effect-diagram/testing"
 import * as Types from "effect-diagram/Types"
@@ -15,6 +17,7 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Random from "effect/Random"
 import * as String from "effect/String"
+import { lawOptions } from "../packages/effect-diagram/test/law-options.ts"
 import { flag } from "./lib/cli.ts"
 import * as Host from "./lib/host.ts"
 import { finish } from "./lib/workspace.ts"
@@ -38,7 +41,7 @@ Host.main(Effect.gen(function*() {
     Array.range(from, from + seeds - 1),
     (seed) =>
       Effect.forEach(types, (d) =>
-        Effect.map(Testing.laws(d, { seed, runs }), (results) =>
+        Effect.map(Testing.laws(d, { ...lawOptions(d), seed, runs }), (results) =>
           Array.map(
             Array.filter(results, (r) => !r.ok),
             (r) =>

@@ -27,12 +27,13 @@ const markOf = (scene: Scene.Scene, id: string) =>
 
 describe("Transition (M5)", () => {
   it("writes no key undefined: a renamed token's paint keeps only what it gives, a copy cut by none has no clip", () => {
-    // `accent` differs between the scenes, so `a`'s leaving copy strokes `accent~from`; it gives no fill and no effect.
+    // `a` loses its dashes, a change no blend makes, so it fades as two copies; `accent` differs between the scenes,
+    // so its leaving copy strokes `accent~from`; it gives no fill and no effect.
     // `b` is cut at its end and not at its start: its leaving copy is cut by nothing, so it has no clip at all.
     const cut: Scene.ClipShape = { _tag: "Rect", x: 0, y: 0, width: 5, height: 5 }
     const from: Scene.Scene = {
       ...Scene.overlay(Scene.empty(100, 100), [
-        rect("a", { paint: { stroke: "accent", strokeWidth: 2 } }),
+        rect("a", { paint: { stroke: "accent", strokeWidth: 2, dash: [2, 2] } }),
         rect("b", { paint: { opacity: 0.5 } })
       ]),
       palette: { accent: { light: "#111111" } }
@@ -50,6 +51,7 @@ describe("Transition (M5)", () => {
     expect(markOf(mid, "a~from")?.paint).toStrictEqual({
       stroke: "accent~from",
       strokeWidth: 2,
+      dash: [2, 2],
       opacity: expect.closeTo(0.5, 6)
     })
     expect("clip" in (markOf(mid, "b~from") ?? {})).toBe(false)

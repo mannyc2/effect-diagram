@@ -268,6 +268,23 @@ describe("Data", () => {
     )
   })
 
+  // FINISH M6, Phase 0: `csv` is plain and Effect's CSV reader is a channel, so `csv` runs it to its end itself
+  // (`Effect.runSync`, the one such run in the library's own code). The run never waits: one string through a pure
+  // channel, so a long table reads within the call. By hand: row i is { id: r<i>, value: i }; 2,000 rows are the
+  // default budget's `maxParts`, and 20,000 are all read and then refused as 20,000 parts past 2,000.
+  it("reads a long CSV within the one plain call: 2,000 rows, and 20,000 counted before they are refused", () => {
+    const table = (n: number) => `id,value\n${Array.join(Array.makeBy(n, (i) => `r${i},${i}`), "\n")}`
+    const read = Data.csv(Rows)(table(2_000))
+    const rows = Result.isSuccess(read) ? read.success.rows : []
+    expect([rows.length, rows[0], rows[1_999]]).toEqual([2_000, { id: "r0", value: 0 }, { id: "r1999", value: 1_999 }])
+    const over = Data.csv(Rows)(table(20_000))
+    expect(Result.isFailure(over) && over.failure.reason).toMatchObject({
+      _tag: "TooLarge",
+      actual: 20_000,
+      max: 2_000
+    })
+  })
+
   it("hardens line form: S3 __proto__, DEL/surrogates in quote, empty/comment input, nested JSON, edge targets, maxSource", () => {
     // S3: __proto__ creates an own data property without mutating prototype.
     const proto = Lines.read(Toy.catalog, Toy.name)("toy __proto__={\"polluted\":true}\na\n")

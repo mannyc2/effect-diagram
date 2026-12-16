@@ -142,14 +142,4 @@ export * as DiagramLaws from "./diagramLaws.ts"
  */
 export * as StoryLaws from "./storyLaws.ts"
 
-/**
- * `EcosystemLaws`: what the opt-in integrations promise, with no network, model provider or platform: `Assets.layerHttp`
- * refusing what it must (`assetsHttpSecurityLaw`), an AG-UI run's events in order (`agUiStreamProtocolLaw`), a live
- * theme reaching a running board (`hotReloadServiceLaw`), a video's frames the same whichever encoder takes them
- * (`encoderSwapLaw`), and two boards that edit one document at once over an event log converging, a drag in hand kept
- * (`eventLogHlcConvergenceLaw`). The event log law exposes `effect/eventlog`, which Effect 4 marks unstable, so the
- * group is tagged unstable with it.
- * @stability unstable
- */
-export * as EcosystemLaws from "./ecosystemLaws.ts"
 export * as InteractionLaws from "./interactionLaws.ts"

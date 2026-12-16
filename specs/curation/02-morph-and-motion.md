@@ -48,7 +48,7 @@ Every single symbol in [packages/motion/etc/motion.api.md](../../packages/motion
 | `Transition`, `TransitionOptions`, `reducedTransition`                                                                                                                         | `board`, `drag`, `testing`, `docs`                   | **Move & Upgrade → `@effect-diagram/morph/Transition`**           | Shared cleanly by `Motion`, `Drag`, and `Board`; uses `Duration.Input`, `Curve.SpringConfig`, and `Morph.MorphOptions`.                                                                                                                                                        |
 | `Step`, `Start`, `Stagger`, `Keyframe`, `parallel`, `sequence`, `timeline`, `Timeline`, `TimelineOptions`                                                                      | `board`, `render`, `scene`, `testing`, `reel.ts`     | **Upgrade → `Clip` + `Position` + `Timeline` + `Motion.gen`**     | Composable `Pipeable` `Clip` & `Timeline` (`TypeId`), readable `Position.*` builders, `Motion.stagger` (`each` or `lagRatio`), `Motion.all`/`seq`, `Motion.SpecSchema`, `ResourceManifest`.                                                                                    |
 | `live`, `LiveTimeline`, `LiveEvent`                                                                                                                                            | `apps/docs`, `effect-diagram`                        | **Replace → Scoped `Player` (`Player.make`)**                     | Scoped lifecycle (no manual `.close`), `SubscriptionRef<PlaybackState>`, multi-subscriber `frames`, `PubSub` `events`, `play`/`pause`/`seek`/`setRate`/`append`/`interrupt` (per-channel velocity), `awaitSettled`.                                                            |
-| `EmphasisName`, `build`, `BuildOptions`, `audit`, `AuditOptions`, `Finding`, `play`, `frames`, `FramesOptions`, `reduced`, `builtinPresets`, `Presets`, `Registry`, `register` | `board`, `cli`, `render`, `scene`, `testing`, `docs` | **Keep & Upgrade (in `@effect-diagram/motion`)**                  | Upgrade raw ms numbers to `Duration.Input`, `fps` to rational `Signal.Fps`, `Frame` to `Viewport`, and wire `Preferences` (`SubscriptionRef<boolean>`) + `FrameClock`.                                                                                                         |
+| `EmphasisName`, `build`, `BuildOptions`, `audit`, `AuditOptions`, `Finding`, `play`, `frames`, `FramesOptions`, `reduced`, `builtinPresets`, `Presets`, `Registry`, `register` | `board`, `cli`, `render`, `scene`, `testing`, `docs` | **Keep & Upgrade (in `@effect-diagram/motion`)**                  | Upgrade raw ms numbers to `Duration.Input`, `fps` to rational `Units.Fps`, `Frame` to `Viewport`, and wire `Preferences` (`SubscriptionRef<boolean>`) + `FrameClock`.                                                                                                          |
 | `Preset`, `PresetName`, `PosePreset`                                                                                                                                           | `effect-diagram`                                     | **Keep as Type Re-Exports of `Look`**                             | Canonical source remains `@effect-diagram/scene/Look`; no duplicate definitions.                                                                                                                                                                                               |
 | _(new)_                                                                                                                                                                        | —                                                    | **Add**                                                           | `@effect-diagram/morph` (`Curve`, `Spring`, `Morph`, `Transition`); `@effect-diagram/motion/Signal`, `FrameClock`, `Preferences`, `Player`, `Position`, `Motion.gen`, `Motion.SpecSchema`, `passingFlash`, `circumscribe`, `spotlight`, `visualSignal`, `onCue`, `inViewport`. |
 
@@ -334,8 +334,11 @@ import type * as Schema from "effect/Schema"
 export const TypeId = "~effect-diagram/motion/Signal" as const
 export type TypeId = typeof TypeId
 
-/** Integer or exact rational frame rate (e.g., `30`, `60`, or `[30000, 1001]` for exact 29.97 fps). */
-export type Fps = number | readonly [num: number, den: number]
+/**
+ * The frame rate is Layer 0's (as built): `Units.Fps` (`@effect-diagram/scene/Units`), an integer or an exact ratio
+ * (`30`, `60`, or `[30000, 1001]` for exact 29.97 fps), beside `Units.frameCount` and `Units.frameTime`, so
+ * `Frames` and `Video` take a rate without depending on motion. `Signal` exports no `Fps` of its own.
+ */
 
 /** Typed error for cyclic `Signal.computed` dependency graphs or invalid durations. */
 export class SignalError extends /*#__PURE__*/ Schema.TaggedError<SignalError>()("SignalError", {
@@ -456,11 +459,9 @@ export const extrapolate: {
 
 /** Integer frame sampling (`PAT-04` kernel, `dual`): zero float drift, exact half-open quantised boundaries. */
 export const atFrame: {
-  (frame: number, fps: Fps): <A>(self: Signal<A>) => A
-  <A>(self: Signal<A>, frame: number, fps: Fps): A
+  (frame: number, fps: Units.Fps): <A>(self: Signal<A>) => A
+  <A>(self: Signal<A>, frame: number, fps: Units.Fps): A
 }
-/** Compute exact integer frame count for `durationMs` at rational `fps`. */
-export const frameCount: (durationMs: number, fps: Fps) => number
 ```
 
 ### 4.2 `@effect-diagram/motion/Motion`, `FrameClock`, `Preferences` & `Player`
@@ -508,22 +509,26 @@ export type EmphasisName = "pulse" | "shake" | "float" | "tilt" | "highlight"
 export type Composite = "replace" | "add" | "accumulate"
 export type Overwrite = "none" | "auto" | "all"
 
-export type Position =
-  | { readonly _tag: "AfterPrevious"; readonly offsetMs: number }
-  | { readonly _tag: "WithPrevious"; readonly offsetMs: number }
-  | { readonly _tag: "AtEnd"; readonly offsetMs: number }
-  | { readonly _tag: "AtLabel"; readonly label: string; readonly offsetMs: number }
-  | { readonly _tag: "Absolute"; readonly atMs: number }
-  | { readonly _tag: "Percent"; readonly of: "previous" | "self"; readonly percent: number }
-
-/** Readable GSAP-style `Position` constructors (`S3` / `API-04`). */
-export namespace Position {
+/**
+ * A clip's place and its readable GSAP-style constructors (`S3` / `API-04`) are a module of their own, as built:
+ * `Position` (`import * as Position from "effect-diagram/Position"`), so `Position.after()` reads as it did.
+ */
+export declare namespace Position {
+  export type Position =
+    | { readonly _tag: "AfterPrevious"; readonly offsetMs: number }
+    | { readonly _tag: "WithPrevious"; readonly offsetMs: number }
+    | { readonly _tag: "AtEnd"; readonly offsetMs: number }
+    | { readonly _tag: "AtLabel"; readonly label: string; readonly offsetMs: number }
+    | { readonly _tag: "Absolute"; readonly atMs: number }
+    | { readonly _tag: "Percent"; readonly of: "previous" | "self"; readonly percent: number }
   export const after: (offset?: Duration.Input) => Position
   export const withPrev: (offset?: Duration.Input) => Position
   export const atEnd: (offset?: Duration.Input) => Position
   export const atLabel: (label: string, offset?: Duration.Input) => Position
   export const at: (time: Duration.Input) => Position
   export const percent: (of: "previous" | "self", percent: number) => Position
+  export const isPosition: (u: unknown) => u is Position
+  export const PositionSchema: Schema.Codec<Position>
 }
 
 export interface Keyframe {
@@ -540,19 +545,17 @@ export interface NarrationCue {
   readonly at: Duration.Input
 }
 
-/** Static pre-render resource manifest allowing single-pass `Frames.stream` and sharp max-zoom image decoding (`Spec 06`). */
-export interface ResourceManifest {
-  /** False when every frame's fonts and image hrefs are statically known (including paint-only `visualSignal`). */
-  readonly dynamic: boolean
-  readonly fonts: ReadonlyArray<string>
-  readonly images: ReadonlyArray<
-    { readonly href: string; readonly maxDecodeWidth: number; readonly maxDecodeHeight: number }
-  >
-  readonly grainSeeds: ReadonlyArray<number>
-}
+/**
+ * Static pre-render resource manifest allowing single-pass `Frames.stream` and sharp max-zoom image decoding
+ * (`Spec 06`). As built it is Layer 0's `Scene.Manifest` (`@effect-diagram/scene/Scene`, with `Scene.manifestOf`),
+ * which `Frames` reads without depending on motion; motion exports no `ResourceManifest` of its own. Its shape:
+ * `{ fonts: ReadonlyArray<Text.Font>; images: ReadonlyMap<href, { width; height }> (each picture's largest decode size);
+ * grains: ReadonlyArray<readonly [size, seed]>; dynamic: boolean }`, `dynamic` false when every frame's fonts and
+ * pictures are known without drawing it.
+ */
 
 export interface AuditOptions {
-  readonly fps?: Signal.Fps | undefined
+  readonly fps?: Units.Fps | undefined
   readonly minText?: number | undefined
   readonly safeArea?: Scene.Box | undefined
 }
@@ -571,7 +574,7 @@ export interface BuildOptions {
 }
 
 export interface FramesOptions {
-  readonly fps?: Signal.Fps | undefined
+  readonly fps?: Units.Fps | undefined
   readonly paced?: boolean | undefined
 }
 
@@ -591,10 +594,10 @@ export interface Timeline extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly labels: ReadonlyMap<string, number>
   /** Overlap / channel-conflict diagnostics emitted during compilation (`noSilentOverlap`). */
   readonly problems: ReadonlyArray<Problem.Problem>
-  readonly manifest: () => ResourceManifest
+  readonly manifest: () => Scene.Manifest
   readonly at: (time: Duration.Input) => Scene.Scene
   readonly sample: (ms: number) => Scene.Scene
-  readonly atFrame: (frame: number, fps: Signal.Fps) => Scene.Scene
+  readonly atFrame: (frame: number, fps: Units.Fps) => Scene.Scene
 }
 
 export const isClip: (u: unknown) => u is Clip
@@ -812,14 +815,18 @@ export class FrameClock extends /*#__PURE__*/ Context.Reference<FrameClockServic
   "~effect-diagram/motion/FrameClock",
   { defaultValue: () => ({ ticks: Stream.empty }) } // clock-paced 60 fps in runtime implementation
 ) {}
-export const layerFixedClock: (fps: Signal.Fps) => Layer.Layer<never>
-export const layerRafClock: Layer.Layer<never>
+/** `FrameClock.layerFixed` and `FrameClock.paced` as built: the module's name says "clock". */
+export const layerFixed: (fps: Units.Fps) => Layer.Layer<never>
+export const paced: (fps: Units.Fps) => FrameClockService
+// No `layerRafClock`: a clock on `requestAnimationFrame` is platform code, which motion holds none of; the page's
+// host provides one (`Layers.browser`).
 
 /** Reactive motion preferences (fed by `HtmlSubscription.MediaQueries.listen` in `effect/ui`; static in headless/tests). */
 export class Preferences extends /*#__PURE__*/ Context.Service<Preferences, {
   readonly reducedMotion: SubscriptionRef.SubscriptionRef<boolean>
 }>()("~effect-diagram/motion/Preferences") {}
-export const layerPreferencesStatic: (reducedMotion: boolean) => Layer.Layer<Preferences>
+/** `Preferences.layerStatic` as built. */
+export const layerStatic: (reducedMotion: boolean) => Layer.Layer<Preferences>
 
 export interface PlaybackState {
   readonly status: "idle" | "playing" | "paused" | "settled"
@@ -922,3 +929,24 @@ const frameScene = Signal.atFrame(sceneSignal, 42, [30000, 1001])
 - [x] **AI Agent / LLM Author:** `Motion.SpecSchema` is self-describing JSON; `Timeline.problems` surfaces silent channel
       overlaps deterministically (`noSilentOverlap`); `Motion.audit` returns timed `Finding`s (`startMs`, `endMs`, `clipId`,
       `Problem`) ready for automated repair.
+
+## 7. Recorded export differences (M6)
+
+Names the packages export that §3's and §4's blocks do not list, found by `bench/audit/curation-diff.ts` (FINISH.md goal 1) and
+recorded here as built, so that the script fails only on a difference nobody has written down. A row "named in the
+sheets" holds names a sheet already names outside the blocks (as `Module.name`, or in §2's audit of v1's exports); a
+row "in no sheet" holds names built in M0–M5 that no sheet mentions: each is documented in its module's source, and
+none has been reviewed against this sheet's design. A name a block lists and nothing exports is not recorded here: it
+stays a failure until it is built or the user strikes it.
+
+| Module          | Names                                                                                                                            | Why                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `morph/Curve`   | `ExtrapolateOptions`                                                                                                             | In no sheet: as built (M0–M5), not reviewed |
+| `morph/Morph`   | `Match`                                                                                                                          | Named in the sheets outside the blocks      |
+| `morph/Morph`   | `BlendOptions`, `State`, `blendTransforms`                                                                                       | In no sheet: as built (M0–M5), not reviewed |
+| `motion/Motion` | `Curve`, `PosePreset`, `Preset`, `PresetName`, `Stagger`, `Start`, `Step`, `TimelineOptions`, `parallel`, `sequence`, `timeline` | Named in the sheets outside the blocks      |
+| `motion/Motion` | `Anchor`, `ClipSpec`, `KeyframeSpec`, `Spec`, `StaggerOptions`, `TargetSpec`, `fromSpec`, `windows`                              | In no sheet: as built (M0–M5), not reviewed |
+| `motion/Player` | `TypeId`, `make`                                                                                                                 | Named in the sheets outside the blocks      |
+| `motion/Player` | `isPlayer`                                                                                                                       | In no sheet: as built (M0–M5), not reviewed |
+| `motion/Signal` | `Extrapolate`                                                                                                                    | Named in the sheets outside the blocks      |
+| `motion/Signal` | `CurveInput`                                                                                                                     | In no sheet: as built (M0–M5), not reviewed |

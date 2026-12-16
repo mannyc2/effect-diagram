@@ -47,7 +47,6 @@
   },
   "dependencies": {
     "@effect-diagram/morph": "workspace:*",
-    "@effect-diagram/motion": "workspace:*",
     "@effect-diagram/scene": "workspace:*"
   },
   "peerDependencies": {

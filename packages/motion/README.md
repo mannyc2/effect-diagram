@@ -23,7 +23,7 @@ Every module is free of side effects (`sideEffects: false`); `internal/` is not 
 
 ## Depends on
 
-`@effect-diagram/doc`, `@effect-diagram/scene`, and `effect`.
+`@effect-diagram/doc`, `@effect-diagram/text`, `@effect-diagram/scene`, `@effect-diagram/morph`, and `effect`.
 
 ## License
 

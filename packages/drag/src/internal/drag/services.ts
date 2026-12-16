@@ -287,7 +287,7 @@ export const levenbergMarquardt: VarySolverShape = {
 /**
  * Constrained optimisation by linear approximations, derivative-free: a linear model of the residual read off a
  * simplex of `n + 1` points, a step on it within a trust radius `ρ` (in px), and `ρ` halved where the step fails.
- * Constraints are held as the default solve holds them. Not Powell's COBYLA yet (M6): the constraints are
+ * Constraints are held as the default solve holds them. Not Powell's COBYLA yet (v2.1): the constraints are
  * projected onto, not modelled.
  */
 export const cobyla: VarySolverShape = {
@@ -328,5 +328,5 @@ export const layerLevenbergMarquardt: Layer.Layer<VarySolver> = /*#__PURE__*/ La
   levenbergMarquardt
 )
 
-/** The derivative-free solve by linear approximations: p4's constrained solver, the real COBYLA being M6's. */
+/** The derivative-free solve by linear approximations: p4's constrained solver, the real COBYLA being v2.1's. */
 export const layerCobyla: Layer.Layer<VarySolver> = /*#__PURE__*/ Layer.succeed(VarySolver, cobyla)

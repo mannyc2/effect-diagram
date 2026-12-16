@@ -2651,7 +2651,7 @@
   },
   "story": "The same parts, matched by id, change type.",
   "group": "Motion and morphs",
-  "needs": "cross-type morph: Motion.between pairs marks by id, part, key or row, and a flowchart's nodes/<id> and a state diagram's states/<id> share none (the marks carry no key)"
+  "needs": "cross-type morph: Transition.between pairs marks by id, part, key or row, and a flowchart's nodes/<id> and a state diagram's states/<id> share none (the marks carry no key)"
  },
  {
   "id": "format-mermaid-roundtrip",

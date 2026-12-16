@@ -176,15 +176,19 @@ const Package = Schema.Struct({
   )
 })
 
-// The package's entry points other than the 33 types, and its peers.
-const exportsOf = (pkg: typeof Package.Type) => {
+// The package's entry points other than the 33 types, and its peers. The types' entries are four patterns
+// (`./types/*` and its `/model`, `/draw` and `/mermaid`), each an entry for every type's folder; a pattern is not
+// listed among the entries, nor is a subpath the package closes (`./internal/*: null`).
+const exportsOf = Effect.fnUntraced(function*(pkg: typeof Package.Type) {
   const subpaths = Record.keys(pkg.exports)
+  const source = yield* Library.sourceFiles()
+  const types = Array.filter(namesIn(source, "types"), (name) => isFolder(source, `types/${name}`))
   return {
     command: "packages/effect-diagram/package.json exports",
     exports: Array.filter(subpaths, (k) => !String.startsWith(k, "./types/") && !String.includes(k, "*")),
-    typeEntries: Array.filter(subpaths, String.startsWith("./types/")).length
+    typeEntries: Array.filter(subpaths, String.startsWith("./types/")).length * types.length
   }
-}
+})
 
 /** What the peers read of each of the library's package.json files. */
 const Peers = Schema.Struct({
@@ -427,7 +431,7 @@ const program = Effect.gen(function*() {
   if (wanted("corpus.json")) yield* Repo.write(at, "corpus.json", yield* corpus)
   if (wanted("bytes.json")) yield* Repo.write(at, "bytes.json", yield* bytes)
   const pkg = yield* Repo.readJson("packages/effect-diagram/package.json", Package)
-  if (wanted("exports.json")) yield* Repo.write(at, "exports.json", exportsOf(pkg))
+  if (wanted("exports.json")) yield* Repo.write(at, "exports.json", yield* exportsOf(pkg))
   if (wanted("peers.json")) yield* Repo.write(at, "peers.json", yield* peersOf(pkg))
   if (wanted("ready.json")) yield* Repo.write(at, "ready.json", yield* ready)
   if (wanted("src-tree.json")) yield* Repo.write(at, "src-tree.json", yield* srcTree)

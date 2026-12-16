@@ -1,7 +1,8 @@
 /**
  * Where a ray from inside a mark leaves its outline: each cubic met exactly (its crossings of the ray found on the
  * stretches where it runs one way, and halved down to the last bit), in the mark's own space, so a mark moved, turned
- * or scaled traces the same point moved, turned or scaled. No Schema and no Effect.
+ * or scaled traces the same point moved, turned or scaled; a mark its map flattens (a scale of 0) is traced where it
+ * is drawn, as a line or a point. No Schema and no Effect.
  */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -230,9 +231,9 @@ const chosen = (all: ReadonlyArray<Crossing>, first: boolean): Crossing | undefi
 /**
  * How far past the outline to stop, in px where the mark is drawn: past the stroke's outer edge when asked (half its
  * width over the cosine of the angle the ray meets the outline at, no more than a mitre's reach), then the setback.
+ * `edge` is the outline's direction where it is drawn.
  */
-const pastBy = (self: Mark, map: Matrix | undefined, unit: Point, tangent: Point, options?: TraceOptions): number => {
-  const edge = linear(map, tangent)
+const pastBy = (self: Mark, map: Matrix | undefined, unit: Point, edge: Point, options?: TraceOptions): number => {
   const cos = Option.getOrElse(
     Number.divide(Math.abs(unit.x * -edge.y + unit.y * edge.x), Math.hypot(edge.x, edge.y)),
     () => 1
@@ -241,28 +242,109 @@ const pastBy = (self: Mark, map: Matrix | undefined, unit: Point, tangent: Point
   return (width / 2) / Math.max(cos, 1 / MITER) + Math.max(0, options?.setback ?? 0)
 }
 
+/** Under this length a direction is too near the least a number holds for its length to be measured well. */
+const TINY = 1e-290
+
+/** `direction` as a unit: one too short to measure well is scaled to about 1 and measured again. */
+const unitOf = (direction: Point): Point => {
+  const length = Math.hypot(direction.x, direction.y)
+  const unit = { x: direction.x / length, y: direction.y / length }
+  return length < TINY ? unitOf(unit) : unit
+}
+
+/** The point `past` px farther along `direction` than `at`; none if it is not a number. */
+const stoppedAt = (at: Point, direction: Point, past: number): Option.Option<Point> => {
+  const unit = unitOf(direction)
+  const out = past > 0 ? { x: at.x + unit.x * past, y: at.y + unit.y * past } : at
+  return isPoint(out) ? Option.some(out) : Option.none()
+}
+
+const dot = (a: Point, b: Point): number => a.x * b.x + a.y * b.y
+
+/** The least and the most of `g · p` over an outline's points: each cubic's ends, and where it turns along `g`. */
+const spanAlong = (own: Scene.Outline, g: Point): readonly [number, number] => {
+  let [lo, hi] = [Infinity, -Infinity]
+  for (const c of own.contours) {
+    const p = closedPoints(c)
+    const f = (k: number) => g.x * (p[k] ?? 0) + g.y * (p[k + 1] ?? 0)
+    for (let i = 0; i + 7 < p.length; i += 6) {
+      const [b0, b1, b2, b3] = [f(i), f(i + 2), f(i + 4), f(i + 6)]
+      for (const s of [0, ...turns(b0, b1, b2, b3), 1]) {
+        const v = bern(b0, b1, b2, b3, s)
+        ;[lo, hi] = [Math.min(lo, v), Math.max(hi, v)]
+      }
+    }
+  }
+  return [lo, hi]
+}
+
 /**
- * The mark's map, its inverse and the direction in its own space, as a unit (a direction too short to square still has
- * a way); none when either cannot be had.
+ * A mark whose map cannot be undone (a scale of 0 on one axis, or on both) is drawn with no area, as a line or a
+ * point, and traced there as a mark with no area is: a ray along the line leaves it at its end, any other ray from
+ * a point of it where it starts, and a ray from elsewhere where it meets the line (none when it does not).
+ *
+ * The map draws every point `p` at `T + along (g · p)`: `along` is the line's way (the longer column's), and `g`
+ * says how far along it a point of the mark's own space lands. The ray is cast in the line's frame, at a box of no
+ * height from the least to the most the outline reaches.
  */
-const localOf = (self: Mark, direction: Point) => {
-  const map = markMatrix(self)
-  const back = map === undefined ? undefined : invert(map)
+const flattened = (self: Mark, map: Matrix, direction: Point, options?: TraceOptions): Option.Option<Point> => {
+  const own = self._tag === "Path" ? self.outline : outline(self)
+  const box = flatOf(own, undefined).box
+  if (!Array.every(map, globalThis.Number.isFinite) || !finite(box)) return Option.none()
+  const [a, b] = [Math.hypot(map[0], map[1]), Math.hypot(map[2], map[3])]
+  const along = a === 0 && b === 0
+    ? { x: 1, y: 0 }
+    : a >= b
+    ? { x: map[0] / a, y: map[1] / a }
+    : { x: map[2] / b, y: map[3] / b }
+  const g = { x: along.x * map[0] + along.y * map[1], y: along.x * map[2] + along.y * map[3] }
+  const frame = (p: Point): Point => ({ x: p.x * along.x + p.y * along.y, y: p.y * along.x - p.x * along.y })
+  const [lo, hi] = spanAlong(own, g)
+  const from = options?.origin ?? "anchor"
+  // The centre of the mark's box is drawn within the line; it is kept there against rounding.
+  const o = from === "anchor" || from === "polylabel"
+    ? { x: Number.clamp(dot(g, originOf(from, own, box, undefined)), { minimum: lo, maximum: hi }), y: 0 }
+    : frame({ x: from.x - map[4], y: from.y - map[5] })
+  const d = frame(direction)
+  const line = { x: lo, y: 0, width: hi - lo, height: 0 }
+  // A ray within a billionth of the line's way runs along it.
+  const ray = { x: d.x, y: Math.abs(d.y) <= ALONG * Math.hypot(d.x, d.y) ? 0 : d.y }
+  const found = isPoint(o) && finite(line) ? boxExit(line, o, ray, options?.hit === "first") : undefined
+  if (found === undefined) return Option.none()
+  const world = (p: Point): Point => ({ x: p.x * along.x - p.y * along.y, y: p.x * along.y + p.y * along.x })
+  const at = world(found.point)
+  return stoppedAt(
+    { x: map[4] + at.x, y: map[5] + at.y },
+    direction,
+    pastBy(self, map, unitOf(direction), world(found.tangent), options)
+  )
+}
+
+/**
+ * The direction in the mark's own space, as a unit (a direction too short to square still has a way); none when it
+ * has none there.
+ */
+const localOf = (back: Matrix | undefined, direction: Point): Option.Option<Point> => {
   const own = linear(back, direction)
   const length = Math.hypot(own.x, own.y)
   const d = { x: own.x / length, y: own.y / length }
-  const ok = (map === undefined || back !== undefined) && isPoint(direction) && length > 0 && isPoint(d)
-  return ok ? Option.some({ map, back, d }) : Option.none()
+  return length > 0 && isPoint(d) ? Option.some(d) : Option.none()
 }
 
 /**
  * Where a ray from inside a mark, along `direction`, meets its outline where it is drawn (its transform and pose
  * applied); the outermost crossing unless `options.hit` asks for the first. With no crossing, where the ray leaves
- * the outline's box. None when the direction is 0 or not a number, the mark's map cannot be undone, its outline has no
- * box, or the ray misses even that.
+ * the outline's box. A mark its map flattens to a line or a point is traced there (`flattened`). None when the
+ * direction is 0 or not a number, the mark's map is not a number, its outline has no box, or the ray misses even that.
  */
-export const trace = (self: Mark, direction: Point, options?: TraceOptions): Option.Option<Point> =>
-  Option.flatMap(localOf(self, direction), ({ back, d, map }) => {
+export const trace = (self: Mark, direction: Point, options?: TraceOptions): Option.Option<Point> => {
+  if (!isPoint(direction) || !(Math.hypot(direction.x, direction.y) > 0)) return Option.none()
+  const map = markMatrix(self)
+  const back = map === undefined ? undefined : invert(map)
+  if (map !== undefined && back === undefined) {
+    return map[0] * map[3] - map[1] * map[2] === 0 ? flattened(self, map, direction, options) : Option.none()
+  }
+  return Option.flatMap(localOf(back, direction), (d) => {
     const own = self._tag === "Path" ? self.outline : outline(self)
     const box = flatOf(own, undefined).box
     const o = originOf(options?.origin ?? "anchor", own, box, back)
@@ -271,9 +353,6 @@ export const trace = (self: Mark, direction: Point, options?: TraceOptions): Opt
     const found = chosen(crossings(own, o, d), first) ?? boxExit(box, o, d, first)
     if (found === undefined) return Option.none()
     const at = apply(map, found.point.x, found.point.y)
-    const length = Math.hypot(direction.x, direction.y)
-    const unit = { x: direction.x / length, y: direction.y / length }
-    const past = pastBy(self, map, unit, found.tangent, options)
-    const out = past > 0 ? { x: at.x + unit.x * past, y: at.y + unit.y * past } : at
-    return isPoint(out) ? Option.some(out) : Option.none()
+    return stoppedAt(at, direction, pastBy(self, map, unitOf(direction), linear(map, found.tangent), options))
   })
+}

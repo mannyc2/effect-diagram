@@ -135,6 +135,32 @@ describe("Diagram.check and Diagram.problems", () => {
       ])
     }))
 
+  it("offers a one-letter name no retarget: one edit is the whole of it, so its fix removes the edge (G6's input)", () => {
+    // c is one edit from a and from b alike, and that edit is all of c: a misspelling of neither. Its fix was
+    // "retargets c to a, the nearest id", and every fix applied left an edge b → a that nobody wrote.
+    const input = { nodes: [{ id: "a" }, { id: "b" }], edges: [{ from: "a", to: "b" }, { from: "b", to: "c" }] }
+    const problems = Diagram.problems(Flowchart, input)
+    expect(Array.map(problems, (p) => [p.code, p.at, p.fix])).toEqual([
+      ["dangling-ref", "/edges/b->c/to", [{
+        op: "remove",
+        path: "/edges/b->c",
+        description: "removes what must name c"
+      }]]
+    ])
+    const fixed = Result.getOrThrow(Patch.applyUnknown(Flowchart)(input, Problem.fixes(problems)))
+    expect(fixed.edges).toEqual([{ from: "a", to: "b" }])
+    // The default reach by letters: none for one (or for none), then one edit up to five (a third, at least one).
+    const near = (name: string, ids: ReadonlyArray<string>) => Option.getOrUndefined(Problem.suggest(name, ids))
+    expect(near("c", ["a", "b"])).toBeUndefined()
+    expect(near("c", ["ca"])).toBeUndefined()
+    expect(near("", ["a"])).toBeUndefined()
+    // bc loses its c to make b (one edit of two letters; a is two away), and chek gains one to make check.
+    expect(near("bc", ["a", "b"])).toBe("b")
+    expect(near("chek", ["check"])).toBe("check")
+    // A caller's own `most` stands: within one edit c's nearest is a, the first of the tie.
+    expect(Option.getOrUndefined(Problem.suggest("c", ["a", "b"], { most: 1 }))).toBe("a")
+  })
+
   it.effect("names the choices of a misspelt literal and the nearest", () =>
     Effect.gen(function*() {
       const input = yield* encoded

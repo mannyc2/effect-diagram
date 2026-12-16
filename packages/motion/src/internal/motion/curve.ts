@@ -23,11 +23,11 @@ export const isSpring = (curve: Curve.Curve | Look.CurveSpec | undefined): boole
 }
 
 /**
- * The function a curve names (`ease-in-out` unless given), held to its ends outside 0 to 1; a spring given in Hz or as
- * physics runs over `duration` ms.
+ * The function a curve is, or names as data (`ease-in-out` unless given), held to its ends outside 0 to 1; a spring
+ * given in Hz or as physics runs over `duration` ms.
  */
-export const curveOf = (c: Look.CurveSpec | undefined, duration: number): (x: number) => number => {
-  const curve = c === undefined ? Curve.easeInOut : Curve.fromSpec(c)
+export const curveOf = (c: Curve.Curve | Look.CurveSpec | undefined, duration: number): (x: number) => number => {
+  const curve = c === undefined ? Curve.easeInOut : Curve.isCurve(c) ? c : Curve.fromSpec(c)
   const ms = nonNeg(duration, 0)
   return (x) => curve.sample(x, ms)
 }

@@ -47,6 +47,12 @@ const server = (view: (h: Html.H<never>) => View.Content<never>) =>
 const parse = (html: string) => new DOMParser().parseFromString(`<body>${html}</body>`, "text/html")
 const drawn = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, width?: number) =>
   Effect.map(Diagram.draw(diagram, model, { width }), (d) => d.scene)
+/** A flowchart's forms from 320 to 1440 px, drawn by the host under its own measure: what a `Figure` is handed. */
+const formsOf = (model: FlowModel) =>
+  Effect.map(
+    Diagram.responsive(Flowchart, model, { min: 320, max: 1440 }),
+    Array.map((f) => ({ from: f.from, scene: f.drawn.scene }))
+  )
 
 describe("BoardView on the server and in hydration", () => {
   // Feature 64 (today's Presenters:257, s1 board-ssr.test.ts:34).
@@ -263,7 +269,8 @@ describe("DiagramView, Responsive and Figure", () => {
   it.effect("re-forms a figure when its box resizes, moving between the forms", () =>
     run(Effect.gen(function*() {
       const host = yield* TestHost.TestHost
-      const root = yield* TestHost.mount(page((h) => Figure(h, Flowchart, branching(12))), {})
+      const forms = yield* formsOf(branching(12))
+      const root = yield* TestHost.mount(page((h) => Figure(h, forms)), {})
       yield* TestHost.settle
       expect(root.all(Locator.tag("svg")).length).toBeGreaterThan(1)
       const measure = (width: number) => {
@@ -291,6 +298,24 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(narrow).toMatch(/^0 0 157 /)
       expect(wide).toMatch(/^0 0 395 /)
       expect(between).not.toBe(narrow)
+    })))
+
+  // FINISH M6, Phase 0: `Figure` drew on the read with `Effect.runSync`; it takes the forms its host drew.
+  it.effect("shows the forms its host drew, a measure that waits too, and draws none itself", () =>
+    run(Effect.gen(function*() {
+      // By hand: one form from 0, a scene 120 by 60 that draws nothing, is one svg whose viewBox is the scene's size.
+      const one = parse(yield* server((h) => Figure(h, [{ from: 0, scene: Scene.empty(120, 60) }])))
+      expect(one.querySelectorAll(".ed-figure svg").length).toBe(1)
+      expect(one.querySelector(".ed-figure svg")?.getAttribute("viewBox")).toBe("0 0 120 60")
+      // The host's measure waits (a face to load), so its draw suspends: the view is handed the forms, and waits on none.
+      const waiting = Text.TextMetrics.of({
+        prepare: (fonts) => Effect.andThen(Effect.promise(() => Promise.resolve()), Text.metricsBuiltin.prepare(fonts))
+      })
+      const forms = yield* formsOf(branching(12)).pipe(Effect.provideService(Text.TextMetrics, waiting))
+      // The rail from 320 px and the wide form from 343 px, as the test above measures them.
+      expect(Array.map(forms, (f) => [f.from, f.scene.width])).toEqual([[320, 157], [343, 395]])
+      const html = yield* server((h) => Figure(h, forms))
+      expect(parse(html).querySelectorAll(".ed-figure svg").length).toBe(2)
     })))
 
   it.effect("aligns DiagramView and BoardView with Svg on font quoting, monospace stack, layers, and safeCssValue (#17)", () =>

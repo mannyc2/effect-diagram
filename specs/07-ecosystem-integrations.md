@@ -19,17 +19,28 @@ Each capability in this spec leverages a first-class Effect 4.2.1 subsystem pure
 Streams agent-authored diagram generation, live edits, validation problems, and animation previews over the AG-UI protocol directly into `effect/ui` or any AG-UI frontend — completely LLM-provider-agnostic via `effect/ai/LanguageModel`:
 
 ```ts
-export interface AgUiOptions {
+export interface Options {
   /** Which verbs to expose (default: guide, check, draw, edit, animate). */
   readonly verbs?: ReadonlyArray<Agent.Verb> | undefined
   /** Emit incremental `Diagram.prefixes` provisional scenes while the LLM streams model JSON. */
   readonly streamProvisional?: boolean | undefined
+  /** Instructions after the verbs' own. */
+  readonly system?: string | undefined
+  /** The most rounds a run takes (8). */
+  readonly maxSteps?: number | undefined
+}
+
+/** A run as AG-UI's own events (`effect/ai/AgUiSchema`), what `AgUiServer.handler` serves. */
+export interface Handler {
+  readonly run: (input: AgUiSchema.RunAgentInput) => Stream.Stream<AgUiSchema.Event>
 }
 
 export const handler: (
-  options?: AgUiOptions
-) => Effect.Effect<AgUiHandler, never, Agent.Requirements | LanguageModel.LanguageModel>
+  options?: Options
+) => Effect.Effect<Handler, never, Agent.Requirements | LanguageModel.LanguageModel>
 ```
+
+The provisional scenes: while the model writes a `draw`, `check` or `edit` call, the diagram so far is sent as a `CUSTOM` event named `effect-diagram/provisional` (`AgUi.PROVISIONAL`), whose value (`AgUi.Provisional`) is the call's id, its verb and type, the drawing as SVG and its problems.
 
 The animation preview: an `animate` call's `TOOL_CALL_RESULT` is followed by a `CUSTOM` event named `effect-diagram/animation` (`AgUi.ANIMATION`), whose value (`AgUi.Animation`) is the call's id, the animation's length and labels, and its keyframes as SVG (at most twelve), whether or not the call asked for frames. A refused call has none.
 
@@ -98,8 +109,18 @@ export const layer: Layer.Layer<Board.Persistence, never, EventLog.EventLog>
 export const sync: <M>(
   board: Board.Board<M>,
   options: { readonly documentId: string }
-) => Effect.Effect<void, never, Scope.Scope | EventLog.EventLog>
+) => Effect.Effect<void, never, Scope.Scope | EventLog.EventLog> // dual: `board.pipe(sync(options))` too
+
+/** A document's events compacted (the newest snapshot and every event after it, in HLC order): the log's compaction. */
+export const compact: (events: ReadonlyArray<DiagramEvent>) => ReadonlyArray<DiagramEvent>
+
+/** A document's events as the log holds them, in the log's order. */
+export const events: (
+  documentId: string
+) => Effect.Effect<ReadonlyArray<DiagramEvent>, EventJournal.EventJournalError, EventLog.EventLog>
 ```
+
+A write the log refuses is told on the board's events (`Refused`) and taken back by the board's next pull, as no replica has it; so is one that fails at the journal's commit after the log's handler ran (the sync forgets the event it heard).
 
 ### 2.4 Live Hot-Swappable Configuration & Reactive Themes (`LayerRef`, `LayerMap` & `SubscriptionRef`, P1-10)
 
@@ -115,7 +136,7 @@ Cleanly separate **rebuilding host layers** from **live state inside long-lived 
 
 ### 2.6 OpenTelemetry Export & `effect/Config` Host Knobs in `apps/cli` (`effect/observability/Otlp`)
 
-- Wire `effect/Config` + `ConfigProvider` in `apps/cli` for host runtime knobs (`ED_OTLP_URL`, `ED_WORKERS`, `ED_FFMPEG`) cleanly separated from `effect-diagram.config.ts` Layer slots (`PAT-02`).
+- Wire `effect/Config` + `ConfigProvider` in `apps/cli` for host runtime knobs (`ED_OTLP_URL`, `ED_WORKERS`, `ED_FFMPEG`, `ED_DEVTOOLS_URL`, `ED_LOG_LEVEL`) cleanly separated from `effect-diagram.config.ts` Layer slots (`PAT-02`).
 - Add `--otlp[=url]` flag in `apps/cli/src/host.ts` attaching `Otlp.layerJson` (`OtlpTracer` + `OtlpMetrics`). Library packages under `packages/*` MUST NEVER import `effect/observability/*` or read ambient env vars via `effect/Config`.
 
 ## 3. Executable Laws (`EcosystemLaws`)
@@ -127,6 +148,16 @@ Cleanly separate **rebuilding host layers** from **live state inside long-lived 
 
 ## 4. Acceptance Criteria
 
-- [ ] `@effect-diagram/agent/AgUi`, hardened 6-part `Assets.layerHttp`, HLC `@effect-diagram/board/EventLog` (`Board.Persistence`), reactive hot-reload services / `LayerRef`, and `apps/cli --otlp` + `Config` implemented.
-- [ ] `SchemaJITCompiler` A/B benchmark recorded in `bench/` with clear adopt-or-keep decision.
-- [ ] All 4 `EcosystemLaws` pass under `@effect/vitest` + `FiberDiagnostics`; zero platform or observability imports leak into `packages/*`.
+Ticked at M6 (2026-12-16), each clause linked to what proves it.
+
+- [x] `@effect-diagram/agent/AgUi`, hardened 6-part `Assets.layerHttp`, HLC `@effect-diagram/board/EventLog` (`Board.Persistence`), reactive hot-reload services / `LayerRef`, and `apps/cli --otlp` + `Config` implemented.
+  - AG-UI: `agUiStreamProtocolLaw` ([`laws/ecosystem.test.ts`](../packages/effect-diagram/test/laws/ecosystem.test.ts)); a story animated, its preview, and a run that ends in `RUN_ERROR`: [`AgUiAnimate.test.ts`](../packages/effect-diagram/test/AgUiAnimate.test.ts).
+  - `Assets.layerHttp`: `assetsHttpSecurityLaw` (same file); the addresses checked and handed over, every private form refused, `data:` URLs held to the caps: [`AssetsHttp.test.ts`](../packages/effect-diagram/test/AssetsHttp.test.ts); the headers read before decoding: [`AssetsSniff.test.ts`](../packages/effect-diagram/test/AssetsSniff.test.ts).
+  - The event log: `eventLogHlcConvergenceLaw` (same file), which fails on replicas that replay by integer version, on a replay that does not ask `accept`, and on a compaction that keeps the log's order ([`laws/mutants.test.ts`](../packages/effect-diagram/test/laws/mutants.test.ts)); two boards, undo, a refused write, and a write that fails at the journal's commit: [`board/eventLog.test.ts`](../packages/effect-diagram/test/board/eventLog.test.ts).
+  - Live services and `LayerRef`: `hotReloadServiceLaw` (same file: a theme set while a board runs is the board's look with no restart; an invalidated `LayerRef` releases its build, builds afresh and leaves no fiber). The law sets no `Motion.Preferences`: that they follow the page's reduced-motion query as it flips is [`stage/browser.test.ts`](../packages/effect-diagram/test/stage/browser.test.ts)'s; `--watch` on a `LayerRef`: [`apps/cli/test/Watch.test.ts`](../apps/cli/test/Watch.test.ts). §2.4's `apps/docs` reload: the preview's `--watch` keeps its build in a `LayerRef` ([`apps/docs/test/watch.test.ts`](../apps/docs/test/watch.test.ts), M6).
+  - `--otlp` and the knobs read through `Config`: [`apps/cli/test/Bin.test.ts`](../apps/cli/test/Bin.test.ts). The knobs carry §2.6's names, `ED_OTLP_URL`, `ED_WORKERS` and `ED_FFMPEG`, and two more in the same form, `ED_DEVTOOLS_URL` and `ED_LOG_LEVEL` (M6); the old `EFFECT_DIAGRAM_*` names set nothing.
+- [x] `SchemaJITCompiler` A/B benchmark recorded in `bench/` with clear adopt-or-keep decision.
+  - [`bench/jit.md`](../bench/jit.md): keep the interpreter. The warm gain is about 13%, under the 15% bar, and one document read in a fresh process gets slower. Nothing imports the JIT; `bench/jit.ts` runs it again.
+- [x] All 4 `EcosystemLaws` pass under `@effect/vitest` + `FiberDiagnostics`; zero platform or observability imports leak into `packages/*`.
+  - The four laws, and `encoderSwapLaw` under every rasterizer: [`laws/ecosystem.test.ts`](../packages/effect-diagram/test/laws/ecosystem.test.ts). They are on a path of their own, `effect-diagram/testing/Ecosystem`, as they expose `effect/eventlog` (M6). The sheet's bad-usage matrix: [`types/ecosystem.type.test.ts`](../packages/effect-diagram/test/types/ecosystem.type.test.ts).
+  - No platform import, global or dependency under `packages/`: [`architecture/boundary.test.ts`](../packages/effect-diagram/test/architecture/boundary.test.ts). No `effect/observability/*`, `effect/Config` or `effect/ConfigProvider` import under `packages/*/src`: [`architecture/observability.test.ts`](../packages/effect-diagram/test/architecture/observability.test.ts).

@@ -230,17 +230,17 @@ describe("host", () => {
         ffmpeg: Option.none()
       }
       expect(yield* read({})).toEqual(unset)
-      const set = yield* read({ EFFECT_DIAGRAM_DEVTOOLS: "ws://box:2", EFFECT_DIAGRAM_LOG_LEVEL: "Debug" })
+      const set = yield* read({ ED_DEVTOOLS_URL: "ws://box:2", ED_LOG_LEVEL: "Debug" })
       expect(set).toEqual({ ...unset, devtools: Option.some("ws://box:2"), logLevel: Option.some("Debug") })
       // The flag wins over the environment; the environment stands in when there is no flag.
       expect(Host.devtoolsUrl(Option.some("ws://flag:1"), set)).toEqual(Option.some("ws://flag:1"))
       expect(Host.devtoolsUrl(Option.some(undefined), set)).toEqual(Option.some(undefined))
       expect(Host.devtoolsUrl(Option.none(), set)).toEqual(Option.some("ws://box:2"))
       expect(Host.devtoolsUrl(Option.none(), yield* read({}))).toEqual(Option.none())
-      expect(Exit.isFailure(yield* Effect.exit(read({ EFFECT_DIAGRAM_LOG_LEVEL: "Loud" })))).toBe(true)
+      expect(Exit.isFailure(yield* Effect.exit(read({ ED_LOG_LEVEL: "Loud" })))).toBe(true)
     }))
 
-  it("takes --otlp[=url] out of the arguments, and the flag wins over EFFECT_DIAGRAM_OTLP", () => {
+  it("takes --otlp[=url] out of the arguments, and the flag wins over ED_OTLP_URL", () => {
     expect(Host.otlp(["--otlp", "draw", "a.mmd"])).toEqual({ args: ["draw", "a.mmd"], otlp: Option.some(undefined) })
     expect(Host.otlp(["types", "--otlp=http://collector:4318"])).toEqual({
       args: ["types"],
@@ -263,34 +263,53 @@ describe("host", () => {
     expect(Host.otlpUrl(Option.none(), knobs(Option.none()))).toEqual(Option.none())
   })
 
-  it.effect("reads EFFECT_DIAGRAM_OTLP, EFFECT_DIAGRAM_WORKERS and EFFECT_DIAGRAM_FFMPEG", () =>
+  it.effect("reads ED_OTLP_URL, ED_WORKERS and ED_FFMPEG", () =>
     Effect.gen(function*() {
       const read = (env: Record<string, string>) => Host.knobs.parse(ConfigProvider.fromEnv({ env }))
       const set = yield* read({
-        EFFECT_DIAGRAM_OTLP: "http://collector:4318",
-        EFFECT_DIAGRAM_WORKERS: "3",
-        EFFECT_DIAGRAM_FFMPEG: "/opt/ffmpeg/bin/ffmpeg"
+        ED_OTLP_URL: "http://collector:4318",
+        ED_WORKERS: "3",
+        ED_FFMPEG: "/opt/ffmpeg/bin/ffmpeg"
       })
       expect([set.otlp, set.workers, set.ffmpeg]).toEqual([
         Option.some("http://collector:4318"),
         Option.some(3),
         Option.some("/opt/ffmpeg/bin/ffmpeg")
       ])
-      expect(Exit.isFailure(yield* Effect.exit(read({ EFFECT_DIAGRAM_WORKERS: "many" })))).toBe(true)
+      expect(Exit.isFailure(yield* Effect.exit(read({ ED_WORKERS: "many" })))).toBe(true)
     }))
 
-  it.effect("logs from the level EFFECT_DIAGRAM_LOG_LEVEL sets, and says a malformed knob on stderr", () =>
+  it.effect("reads spec 07 §2.6's names only: the longer names the host read before M6 set no knob", () =>
+    Effect.gen(function*() {
+      const read = (env: Record<string, string>) => Host.knobs.parse(ConfigProvider.fromEnv({ env }))
+      const old = yield* read({
+        EFFECT_DIAGRAM_DEVTOOLS: "ws://box:2",
+        EFFECT_DIAGRAM_LOG_LEVEL: "Debug",
+        EFFECT_DIAGRAM_OTLP: "http://collector:4318",
+        EFFECT_DIAGRAM_WORKERS: "3",
+        EFFECT_DIAGRAM_FFMPEG: "/opt/ffmpeg/bin/ffmpeg"
+      })
+      expect(old).toEqual({
+        devtools: Option.none(),
+        logLevel: Option.none(),
+        otlp: Option.none(),
+        workers: Option.none(),
+        ffmpeg: Option.none()
+      })
+    }))
+
+  it.effect("logs from the level ED_LOG_LEVEL sets, and says a malformed knob on stderr", () =>
     Effect.gen(function*() {
       const under = (env: Record<string, string>) =>
         Layer.provide(Host.layerWith(Option.none()), ConfigProvider.layer(ConfigProvider.fromEnv({ env })))
       const [, warned] = yield* lines(Effect.logWarning("a warning")).pipe(Effect.provide(under({})))
       expect(Array.join(warned, " ")).toContain("a warning")
       const [, quiet] = yield* lines(Effect.logWarning("a warning")).pipe(
-        Effect.provide(under({ EFFECT_DIAGRAM_LOG_LEVEL: "Error" }))
+        Effect.provide(under({ ED_LOG_LEVEL: "Error" }))
       )
       expect(quiet).toEqual([])
-      const [, said] = yield* lines(Effect.provide(Effect.void, under({ EFFECT_DIAGRAM_LOG_LEVEL: "Loud" })))
+      const [, said] = yield* lines(Effect.provide(Effect.void, under({ ED_LOG_LEVEL: "Loud" })))
       expect(said.length).toBe(1)
-      expect(said[0]).toMatch(/^effect-diagram: .*EFFECT_DIAGRAM_LOG_LEVEL/)
+      expect(said[0]).toMatch(/^effect-diagram: .*ED_LOG_LEVEL/)
     }))
 })

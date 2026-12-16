@@ -9,6 +9,7 @@ import * as Look from "effect-diagram/Look"
 import * as Png from "effect-diagram/Png"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
+import * as EcosystemLaws from "effect-diagram/testing/Ecosystem"
 import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
@@ -19,7 +20,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import { scenario } from "./kanbanSync.ts"
 
-const { EcosystemLaws, LayerTransparencyLaws } = Testing
+const { LayerTransparencyLaws } = Testing
 
 const platform = Layer.merge(BunFileSystem.layer, Path.layer)
 

@@ -44,58 +44,102 @@ export const pets = Diagram.draw(Pie, {
 
 `bench/test/readme.test.ts` runs this file in the repository's tests.
 
+A drawing is an Effect, and what it needs is in its type. `Text.layerBuiltin` above is the one service a draw asks
+for. `effect-diagram/Layers` provides the usual sets in one line: `Effect.provide(Layers.headless)` for the measure,
+the fonts and the layout engines anywhere, `Layers.render` with a PNG rasterizer on a host, `Layers.browser` on a
+page and `Layers.test` in a test.
+
+## What is in 2.0
+
+Beyond the 33 types, the same pieces build things that are no diagram:
+
+- **Graphics**: `effect-diagram/Visual` lays out rows, columns, text and boxes, with lines that find their own ends.
+- **Motion and video**: `effect-diagram/Story` holds a diagram at several moments, `Motion.gen` scripts a timeline
+  over them (each clip yielded with `yield*`), `Motion.audit` reads it for text too small or outside the safe box, and `Frames.stream` with `Video.encode` films it
+  through an encoder the host provides.
+- **Drags**: `Drag.target` is a drag over any state, `effect-diagram/Stage` runs it on a page, and
+  `DragTesting.feel` holds it to 18 laws of feel with no browser.
+- **Boards**: `Board.make` is a live session with typed edits, undo, bindings and a camera; `BoardView.make` shows
+  it with plugins; `effect-diagram/Board/EventLog` shares it between machines.
+- **Providers**: the rasterizer, the layout solver (`effect-diagram/Solver`), the video encoder and the fonts are
+  services, each swapped by providing another layer.
+
+Each has a guide with code the tests run, under `apps/docs/guides` (the docs site's Guides); a guide's program
+leaves its services open, and its entry point, which provides them, is `apps/docs/examples/code/guide-<guide>.ts`.
+The release notes, with every breaking change in one place, open [docs/MIGRATING.md](docs/MIGRATING.md);
+[CHANGELOG.md](CHANGELOG.md) is their short form.
+
 ## Entries
 
 Import each module by its path; the root `effect-diagram` re-exports the core modules as namespaces.
 
-| Entry                          | What it holds                                                                                                                                   |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `effect-diagram/Diagram`       | a type as its model Schema with members: `make`, `check`, `problems`, `salvage`, `draw`, `responsive`, `atWidths`, `toJsonSchema`               |
-| `effect-diagram/Scene`         | what every type draws to: a flat list of marks with ids, roles and part keys, groups that move as one, a camera                                 |
-| `effect-diagram/Viewport`      | the page a scene is shown on: vertical, landscape, square, slide and og sizes, how it fits, its backdrop and the safe box text stays in         |
-| `effect-diagram/Camera`        | how one space shows in another: a view's centre, zoom and turn, zoom about the pointer, fit a box, fly between views; where a drawing is placed |
-| `effect-diagram/Svg`           | SVG from a scene, the look's palette as CSS custom properties                                                                                   |
-| `effect-diagram/Png`           | PNG from a scene through a `Rasterizer`: `layerWasm`, `layerWasmPool` (on workers), `layerNative`; sessions for video                           |
-| `effect-diagram/Frames`        | a timeline's frames as raw RGBA or PNG: pictures, faces and grain set up once, layers drawn once and pasted                                     |
-| `effect-diagram/Assets`        | pictures for the writers that carry them: an `Assets` service from files (`layerFiles`) or memory (`layerMemory`)                               |
-| `effect-diagram/Text`          | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                                     |
-| `effect-diagram/FontFiles`     | a host's font files read with `FileSystem`, for measuring and for embedding                                                                     |
-| `effect-diagram/Look`          | palette, metrics and rules: `standard`, `print`, `contrast`, `mermaid`, `merge`, `audit`                                                        |
-| `effect-diagram/Color`         | colours as CSS writes them: read, compared by WCAG contrast, made in OKLCH, washed onto a canvas                                                |
-| `effect-diagram/Fit`           | each type's forms by width, widest first, ending in a rail                                                                                      |
-| `effect-diagram/Layout`        | layout as data beside the model: the engines and the rules (`Pin`, `Align`, `Size`, ...)                                                        |
-| `effect-diagram/Track`         | named lines on each axis, the one local layout relation                                                                                         |
-| `effect-diagram/Scale`         | scales and ticks for charts, gantt and timelines                                                                                                |
-| `effect-diagram/Time`          | calendar arithmetic on epoch milliseconds in UTC: floors, steps, ticks and d3's time formats                                                    |
-| `effect-diagram/Kernel`        | layout run in time slices, under a `Kernel.Budget`                                                                                              |
-| `effect-diagram/Part`          | a model's parts, the references between them, and their keys and pointers                                                                       |
-| `effect-diagram/Patch`         | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                                           |
-| `effect-diagram/Problem`       | a problem (code, severity, JSON Pointer, message, fix) and the 36 built-in codes                                                                |
-| `effect-diagram/Mermaid`       | Mermaid text in and out: `read`, `write`, `make`                                                                                                |
-| `effect-diagram/Grammar`       | line grammars that read and write, as Mermaid's readers and the line form use                                                                   |
-| `effect-diagram/Types`         | every built-in type by its folder, its Mermaid codec and grammar; `all` to read them all, `layer` to serve them all                             |
-| `effect-diagram/kit/Model`     | what a type's model is written with: field shorthands, sections, groups, notes, a line's ends, `model`                                          |
-| `effect-diagram/kit/Mermaid`   | what a type's Mermaid grammar is written with: patterns, front matter, styles and classes, sections, trees                                      |
-| `effect-diagram/kit/Draw`      | what a drawing is made of: marks, fonts, outlines, framing, tints, placing by hand, the author's rules, `describe`'s words                      |
-| `effect-diagram/kit/Graph`     | what a node-and-edge drawing is written with: nodes, lines and groups drawn through a layout engine, and cards                                  |
-| `effect-diagram/kit/Order`     | what a drawing on tracks is written with: measured labels, the author's rules through `Track.solve`, arrows, sections, the scene                |
-| `effect-diagram/kit/Chart`     | what a chart is written with: room and numbers, colours by contrast job, marks that carry their row, legends, a chart's rules                   |
-| `effect-diagram/kit/Tree`      | items that name their parent, as a tree's children by parent (`kidsOf`)                                                                         |
-| `effect-diagram/kit/Grid`      | parts in rows and columns for the manual engine, as block and C4 place them                                                                     |
-| `effect-diagram/Data`          | JSON, JSON5, JSONC, YAML and TOML models, CSV rows, the line form, and checks of any model                                                      |
-| `effect-diagram/GraphView`     | any model as an `effect/Graph`, for graph algorithms over its parts                                                                             |
-| `effect-diagram/Digest`        | short stable names for strings: an SVG's class names and id prefix, an agent's references                                                       |
-| `effect-diagram/Drag`          | one drag algebra: the states a drag reaches and how the pointer is matched to them                                                              |
-| `effect-diagram/Board`         | a live diagram session, headless: inputs, edits, events and frames                                                                              |
-| `effect-diagram/BoardView`     | a live board's Effect UI view, `make`, with open `plugins`: a zoom HUD, a minimap, snap guides, a build, cards, copy                            |
-| `effect-diagram/Motion`        | transitions between scenes, and seekable timelines: presets, staggers, cameras, fixed frames and their audit                                    |
-| `effect-diagram/Agent`         | the verbs (guide, check, draw, edit, diff, moves) as Schemas, and the MCP server (`mcpStdio`, `mcpHttp`)                                        |
-| `effect-diagram/Cli`           | the `effect-diagram` command, derived from the verbs                                                                                            |
-| `effect-diagram/ui`            | Effect UI scene views: `DiagramView`, `Responsive`, `Figure`                                                                                    |
-| `effect-diagram/testing`       | the laws every type passes, `fixedText`, `arbitrary`, `geometry`, `TestSession`                                                                 |
-| `effect-diagram/testing/agent` | `TestAgent`: the verbs in memory, on a test board                                                                                               |
-| `effect-diagram/ui/testing`    | `TestBoard`: a board's view (`BoardView.make`) on Effect UI's test host, with no browser                                                        |
-| `effect-diagram/fonts/geist`   | the built-in face                                                                                                                               |
+| Entry                              | What it holds                                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effect-diagram/Diagram`           | a type as its model Schema with members: `make`, `check`, `problems`, `salvage`, `draw`, `responsive`, `atWidths`, `toJsonSchema`                                               |
+| `effect-diagram/Layers`            | the usual services in one layer: `headless`, `render`, `browser`, `test`                                                                                                        |
+| `effect-diagram/Visual`            | graphics with no model: rows, columns, grids, text and boxes, refs and anchors, lines and callouts between them, `compile` and `prepare`                                        |
+| `effect-diagram/Scene`             | what every type draws to: a flat list of marks with ids, roles and part keys, groups that move as one, a camera                                                                 |
+| `effect-diagram/Units`             | units told apart when compiling: screen and world px, milliseconds, frames; `millis` reads a duration, and `millisUnsafe` throws `InvalidDuration`                              |
+| `effect-diagram/Viewport`          | the page a scene is shown on: vertical, landscape, square, slide and og sizes, how it fits, its backdrop and the safe box text stays in                                         |
+| `effect-diagram/Camera`            | how one space shows in another: a view's centre, zoom and turn, zoom about the pointer, fit a box, fly between views; where a drawing is placed                                 |
+| `effect-diagram/Svg`               | SVG from a scene, the look's palette as CSS custom properties                                                                                                                   |
+| `effect-diagram/Png`               | PNG from a scene through a `Rasterizer`: `layerAuto` (the fastest the host has), `layerWasm`, `layerWasmPool` (on workers), `layerNative`                                       |
+| `effect-diagram/Frames`            | a timeline's frames as raw RGBA or PNG: pictures, faces and grain set up once, layers drawn once and pasted                                                                     |
+| `effect-diagram/Video`             | `Video.encode`: a stream of frames handed to the `Video.Encoder` service a host provides                                                                                        |
+| `effect-diagram/Assets`            | pictures for the writers that carry them: an `Assets` service from files (`layerFiles`), memory (`layerMemory`) or the web (`layerHttp`)                                        |
+| `effect-diagram/Text`              | fonts, measuring and wrapping: `layerBuiltin`, `layerTables`, `layerCanvas`                                                                                                     |
+| `effect-diagram/FontFiles`         | a host's font files read with `FileSystem`, for measuring and for embedding                                                                                                     |
+| `effect-diagram/Look`              | palette, metrics and rules: `standard`, `print`, `contrast`, `mermaid`, `merge`, `audit`                                                                                        |
+| `effect-diagram/Color`             | colours as CSS writes them: read, compared by WCAG contrast, made in OKLCH, washed onto a canvas                                                                                |
+| `effect-diagram/Fit`               | each type's forms by width, widest first, ending in a rail                                                                                                                      |
+| `effect-diagram/Layout`            | layout as data beside the model: the engines and the rules (`Pin`, `Align`, `Size`, ...); `layerBuiltins` and `route` for the solver                                            |
+| `effect-diagram/Solver`            | the contract a layout solver keeps, a service: its capabilities and `solve`                                                                                                     |
+| `effect-diagram/Elk`               | ELK as a solver (`layerElk`, `layerElkWorker`); `elkjs` is an optional peer                                                                                                     |
+| `effect-diagram/Track`             | named lines on each axis, the one local layout relation                                                                                                                         |
+| `effect-diagram/Scale`             | scales and ticks for charts, gantt and timelines                                                                                                                                |
+| `effect-diagram/Time`              | calendar arithmetic on epoch milliseconds in UTC: floors, steps, ticks and d3's time formats                                                                                    |
+| `effect-diagram/Kernel`            | layout run in time slices, under a `Kernel.Budget`                                                                                                                              |
+| `effect-diagram/Part`              | a model's parts, the references between them, and their keys and pointers                                                                                                       |
+| `effect-diagram/Patch`             | RFC 6902 JSON Patches: every fix, edit, drop and undo                                                                                                                           |
+| `effect-diagram/Problem`           | a problem (`code`, `severity`, `at`: a JSON Pointer, `message`, `fix`) and the 36 built-in codes                                                                                |
+| `effect-diagram/Mermaid`           | Mermaid text in and out: `read`, `write`, `make`                                                                                                                                |
+| `effect-diagram/Grammar`           | line grammars that read and write, as Mermaid's readers and the line form use                                                                                                   |
+| `effect-diagram/Types`             | every built-in type by its folder, its Mermaid codec and grammar; `all` to read them all, `layer` to serve them all                                                             |
+| `effect-diagram/kit/Model`         | what a type's model is written with: field shorthands, sections, groups, notes, a line's ends, `model`                                                                          |
+| `effect-diagram/kit/Mermaid`       | what a type's Mermaid grammar is written with: patterns, front matter, styles and classes, sections, trees                                                                      |
+| `effect-diagram/kit/Draw`          | what a drawing is made of: marks, fonts, outlines, framing, tints, placing by hand, the author's rules, `describe`'s words                                                      |
+| `effect-diagram/kit/Graph`         | what a node-and-edge drawing is written with: nodes, lines and groups drawn through a layout engine, and cards                                                                  |
+| `effect-diagram/kit/Order`         | what a drawing on tracks is written with: measured labels, the author's rules through `Track.solve`, arrows, sections, the scene                                                |
+| `effect-diagram/kit/Chart`         | what a chart is written with: room and numbers, colours by contrast job, marks that carry their row, legends, a chart's rules                                                   |
+| `effect-diagram/kit/Tree`          | items that name their parent, as a tree's children by parent (`kidsOf`)                                                                                                         |
+| `effect-diagram/kit/Grid`          | parts in rows and columns for the manual engine, as block and C4 place them                                                                                                     |
+| `effect-diagram/Data`              | JSON, JSON5, JSONC, YAML and TOML models, CSV rows, the line form, and checks of any model                                                                                      |
+| `effect-diagram/GraphView`         | any model as an `effect/Graph`, for graph algorithms over its parts                                                                                                             |
+| `effect-diagram/Digest`            | short stable names for strings: an SVG's class names and id prefix, an agent's references                                                                                       |
+| `effect-diagram/Drag`              | one drag algebra over any state: `target`, the states a drag reaches and how the pointer is matched to them                                                                     |
+| `effect-diagram/Stage`             | the runtime of a drag target on a page: its state, scene, camera and inputs                                                                                                     |
+| `effect-diagram/ToolState`         | a tool as a statechart, run beside a stage's or a board's own input (`tools`)                                                                                                   |
+| `effect-diagram/DragTesting`       | the feel laws over any drag target, with no browser: `feel`                                                                                                                     |
+| `effect-diagram/Board`             | a live diagram session, headless: inputs, edits, undo, batches, bindings, events and frames                                                                                     |
+| `effect-diagram/Board/EventLog`    | boards on several machines kept in step over Effect's event log: `layer`, `sync`, `events`, `compact`                                                                           |
+| `effect-diagram/BoardView`         | a live board's Effect UI view, `make`, with open `plugins`: a zoom HUD, a minimap, snap guides, a build, cards, copy                                                            |
+| `effect-diagram/A11y`              | what a board or a stage says aloud: an `Announcer` a host provides, a page's live regions or a test's recorder                                                                  |
+| `effect-diagram/Motion`            | seekable timelines, as steps or a generator (`gen`): presets, staggers, cameras, fixed frames and their audit                                                                   |
+| `effect-diagram/Signal`            | values over time, pure and seekable: numbers, points, colours, keyframes and paths, each taking a curve by name, as data or as a `Curve`                                        |
+| `effect-diagram/Player`            | a timeline playing live in a scope, on `effect-diagram/FrameClock`, reading `effect-diagram/Preferences` (reduced motion) on every frame                                        |
+| `effect-diagram/Story`             | one diagram at several moments: steps, scenarios and layers, drawn in order or played on one timeline                                                                           |
+| `effect-diagram/Transition`        | a transition between two scenes; with `effect-diagram/Morph`, `/Curve` and `/Spring`, the blending under motion                                                                 |
+| `effect-diagram/Page`              | what an actor knows of where it acts: a page's parts and the surfaces to stand on                                                                                               |
+| `effect-diagram/Script`            | an actor on a page, as facts on times; with `/Film`, `/Host`, `/Manner`, `/Move`, `/Pose`, `/Mix`, `/Position` and `/View`, and the laws in `/ScriptTesting` and `/HostTesting` |
+| `effect-diagram/Agent`             | the verbs (guide, check, draw, edit, diff, moves, animate and the film verbs) as Schemas, and the MCP server (`mcpStdio`, `mcpHttp`)                                            |
+| `effect-diagram/AgUi`              | the verbs as an AG-UI handler, for a chat page                                                                                                                                  |
+| `effect-diagram/Cli`               | the `effect-diagram` command, derived from the verbs, and `Cli.Config`, a config file's slots                                                                                   |
+| `effect-diagram/ui`                | Effect UI scene views: `DiagramView`, `Responsive`, `Figure`                                                                                                                    |
+| `effect-diagram/testing`           | the laws every type passes, `fixedText`, `arbitrary`, `geometry`, `TestSession`                                                                                                 |
+| `effect-diagram/testing/agent`     | `TestAgent`: the verbs in memory, on a test board                                                                                                                               |
+| `effect-diagram/testing/Ecosystem` | `EcosystemLaws`: the laws of the opt-in integrations (the event log, AG-UI), on a path of their own as they expose Effect modules marked unstable                               |
+| `effect-diagram/ui/testing`        | `TestBoard`: a board's view (`BoardView.make`) on Effect UI's test host, with no browser                                                                                        |
+| `effect-diagram/fonts/geist`       | the built-in face                                                                                                                                                               |
 
 Each type is an entry, `effect-diagram/types/<type>`, with its parts as `/model` (the Schema), `/draw` (the drawing,
 with no Schema) and `/mermaid` (the codec): agentflow, architecture, block, c4, class, cynefin, er, eventmodeling,
@@ -118,10 +162,14 @@ bunx effect-diagram diff before.mmd after.mmd
 bunx effect-diagram moves board.mmd --part t1              # a kanban card: into each other column
 bunx effect-diagram types --skill .claude/skills/diagrams  # the Agent Skill for the types served
 bunx effect-diagram mcp                                    # the verbs over MCP on stdio
+bunx effect-diagram draw flow.mmd --png flow.png --watch   # drawn again on every save
+bunx effect-diagram render story.json --to mp4             # a story's JSON, a diagram's build or a module, filmed
 ```
 
-`mcp` serves guide, check, draw and edit (`--verbs` adds diff and moves). `--devtools[=url]` sends traces to Effect
-DevTools.
+`mcp` serves guide, check, draw and edit (`--verbs` adds diff and moves). `--watch` runs a command again whenever
+its diagram or its config file changes. `--devtools[=url]` sends traces to Effect DevTools, and `--otlp[=url]` sends
+traces, metrics and logs to an OpenTelemetry collector. [apps/cli/README.md](apps/cli/README.md) has the config
+file, pictures by address and the command's environment variables.
 
 ## TypeScript and Effect
 
@@ -131,7 +179,16 @@ without DOM); earlier TypeScript versions are not supported. It is built for Eff
 `effect` 4.2 (`effect/ui`, tagged experimental since 4.2.1, so `effect-diagram/ui` is too), and some of the
 other Effect modules it uses are marked unstable, so a minor release of Effect is checked before the range widens.
 
-Moving from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md). Releasing: [RELEASING.md](RELEASING.md).
+A consumer's tsconfig needs nothing special: `moduleResolution` `bundler` or `NodeNext`, with no custom condition,
+path mapping or language-service plugin. (Inside this repository, `tsconfig.base.json` adds the
+`@effect-diagram/source` condition and the Effect language service with the repository's rules; a project there that
+checks against the built package drops both.) Most option and model types (`Scene`, `ConnectOptions`, `Timeline`,
+`Board`) are declared under `dist/internal/` of the `@effect-diagram/*` package that owns them and re-exported by
+name; those files ship, so an editor's go-to-definition lands on their fields there (`Scene`'s:
+`node_modules/@effect-diagram/scene/dist/internal/scene/sceneTypes.d.ts`).
+
+The 2.0 release notes, and moving from the betas or from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md), in
+short in [CHANGELOG.md](CHANGELOG.md). Releasing: [RELEASING.md](RELEASING.md).
 
 ## Developing
 
@@ -144,7 +201,7 @@ Moving from 0.1.0-beta.0: [docs/MIGRATING.md](docs/MIGRATING.md). Releasing: [RE
 
 ```sh
 bun install --frozen-lockfile
-bun run ready            # types, lint, tests and laws, gone, pure, api, packed
+bun run ready            # types, lint, tests and laws, gone, pure, pinned, build, packed
 bun bench/release.ts     # every gate in one run, with the yardstick, A/B and the render audit
 ```
 

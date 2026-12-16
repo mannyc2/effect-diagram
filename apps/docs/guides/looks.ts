@@ -5,7 +5,7 @@
  */
 import criticalPath from "../examples/look-critical-path-rule.ts"
 import { json } from "../src/Example.ts"
-import { code, type Guide, page, section, shows, text } from "./guide.ts"
+import { code, type Guide, note, page, section, shows, text } from "./guide.ts"
 
 export const guide: Guide = {
   group: "Drawing",
@@ -39,6 +39,12 @@ export const guide: Guide = {
             "red. GOV.UK has no dark scheme, so its look themes light alone and keeps the standard dark palette."
         ),
         shows("govuk", "look-govuk-colours"),
+        note(
+          "density",
+          "A look's `metrics.density` (`compact`, `regular` or `airy`; `density` in `Look.derive`) is accepted and " +
+            "kept in 2.0 but not yet read: no drawing spaces by it, so every value draws the same. What sets the " +
+            "room today is the look's `metrics.space`, and a layout's own settings."
+        ),
         section("every-type", "One look over every type"),
         text(
           "every-type-what",

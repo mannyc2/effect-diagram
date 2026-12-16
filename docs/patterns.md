@@ -313,7 +313,8 @@ export const write = /*#__PURE__*/ Effect.fn("effect-diagram/Png/write")(functio
 - A time is parsed once where it comes in (`Units.millis`, which gives `InvalidDuration` as a value), and carried as
   a number of milliseconds inside. A plain function that used to take only a number takes a `Duration.Input` too and
   parses it with `Units.millisUnsafe`, which throws `InvalidDuration` as `Duration.fromInputUnsafe` throws on what
-  does not parse, and lets a number through as the kernels always took it.
+  does not parse, and checks a number for its kind as it checks a string (a clip is finite and at least 0, an offset
+  finite, only a loop lasts `Infinity`).
 - Errors cross a group boundary as that group's own error type, mapped at the boundary (`Effect.mapError`), not as
   `unknown` or a string.
 - Text that may not parse is read through Effect's forms, which return the failure as a value, never through

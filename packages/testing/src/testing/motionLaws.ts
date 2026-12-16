@@ -69,7 +69,8 @@ const Zoom = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ 
 /**
  * A camera's small text is reported: the type's guide example and the models `arbitrary` draws, each drawn and
  * framed whole by a camera held at one zoom from 0.1 to 4 (drawn from a Schema), end at that zoom; and every text the
- * camera leaves under the look's floor (`minText`) there is one `Motion.audit` reports as `small-text` at the end.
+ * camera leaves under the look's floor (`minText`) in the frame there is one `Motion.audit` reports as `small-text` at
+ * the end. Text the camera crops away whole leaves nothing to read, and the audit does not check it.
  */
 export const cameraText = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -93,7 +94,9 @@ export const cameraText = <M, E>(
       const said = (m: Scene.Mark) =>
         ids.has(m.id)
       const small = Array.findFirst(end.marks, (m) => {
-        if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty)) return false
+        if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty) || !inFrame(end, drawnBox(end, m))) {
+          return false
+        }
         const size = drawnSize(end, m)
         return globalThis.Number.isFinite(size) && size < minText && !said(m)
       })
@@ -114,6 +117,10 @@ const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Scene.Box => {
   return Scene.bounds([{ ...own, transform: Scene.worldTransform(scene, m) }])
 }
 
+/** Whether any of a box is inside its scene's frame: what a camera, or the scene's edge, does not crop away whole. */
+const inFrame = (scene: Scene.Scene, b: Scene.Box): boolean =>
+  b.x < scene.width && b.y < scene.height && b.x + b.width > 0 && b.y + b.height > 0
+
 const sameBox = (a: Scene.Box, b: Scene.Box): boolean =>
   near(a.x, b.x) && near(a.y, b.y) && near(a.width, b.width) && near(a.height, b.height)
 
@@ -131,29 +138,34 @@ const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, ReadonlyArray<Scene.Bo
 /**
  * The first mark of a frame between two scenes drawn neither where it starts nor where it ends. One that leaves is
  * `from`'s, renamed `id~from` when `to` has that id too; any other is `to`'s, or `from`'s that `to` lacks (`id~n`
- * is a mark's n-th copy).
+ * is a mark's n-th copy). A pair's earlier look is `id~from` too, by the later mark's id whatever the earlier mark's
+ * own was (the reduced form pairs two marks that stand in one place and draw alike, by part, key or row when their
+ * ids differ): it is drawn where the later mark is, and a mark of `from` stands there.
  */
 const slid = (
   from: ReadonlyMap<string, ReadonlyArray<Scene.Box>>,
   to: ReadonlyMap<string, ReadonlyArray<Scene.Box>>,
   frame: Scene.Scene
-): Option.Option<string> =>
-  Array.findFirst(
+): Option.Option<string> => {
+  const stood = Array.flatten(Array.fromIterable(from.values()))
+  return Array.findFirst(
     Array.map(frame.marks, (m) => {
-      const own = String.replace(m.id, /~(from|\d+)$/, "")
-      const was = from.get(own) ?? []
-      const places = String.endsWith(m.id, "~from") ? was : [...(to.get(own) ?? []), ...was]
+      // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
+      const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
+      const [was, now] = [from.get(own) ?? [], to.get(own) ?? []]
       const box = drawnBox(frame, m)
-      if (places.length === 0) return Option.some(`${m.id} is in neither scene`)
-      if (Array.some(places, (p) => sameBox(box, p))) return Option.none()
-      const at = Array.join(
+      const at = (places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))
+      if (was.length + now.length === 0) return Option.some(`${m.id} is in neither scene`)
+      if (at(was) || (at(now) && (!String.endsWith(m.id, "~from") || at(stood)))) return Option.none()
+      const where = Array.join(
         Array.map([box.x, box.y, box.width, box.height], (n) => `${Number.round(n, 2)}`),
         ", "
       )
-      return Option.some(`${m.id} is drawn at ${at}, neither where it starts nor where it ends`)
+      return Option.some(`${m.id} is drawn at ${where}, neither where it starts nor where it ends`)
     }),
     Option.isSome
   ).pipe(Option.flatten)
+}
 
 /**
  * Every frame a motion shows at 30 fps (five in a 150 ms fade) on a TestClock of its own, played to its end: the law runs under any runner,
@@ -173,7 +185,9 @@ const played = (motion: Transition.Transition): Effect.Effect<ReadonlyArray<Scen
  * Reduced motion cuts: a model and the model some random valid edits leave (`edits`), each drawn, joined by
  * `Motion.reduced(Transition.between(...))` and played by `TestMotion` on a TestClock, show in every frame each mark where
  * it is drawn in the one scene or the other (a mark that stays, one that fades out, one that fades in), never
- * between: every move is a cut or a cross-fade. The guide example is checked against itself first.
+ * between: every move is a cut or a cross-fade. The guide example is checked against itself first; models given
+ * (`LawOptions.models`) are each checked against itself, then each against the one after it, as an edit from the one
+ * to the other.
  */
 export const reducedCuts = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -185,10 +199,11 @@ export const reducedCuts = <M, E>(
       edits(diagram, a, { count: 3 }),
       (list) => [a, Option.match(Array.last(list), { onNone: () => a, onSome: (e) => e.model })] as const
     ))
+  const first = given(diagram, options)
   return check(
     "reducedCuts",
     options?.models === undefined ? pairs : undefined,
-    Array.map(given(diagram, options), (m) => [m, m] as const),
+    [...Array.map(first, (m) => [m, m] as const), ...Array.zip(first, Array.drop(first, 1))],
     ([a, b]) =>
       Effect.gen(function*() {
         const [from, to] = [yield* draw(a), yield* draw(b)]

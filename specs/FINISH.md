@@ -1081,6 +1081,63 @@ The items below are the detail.
 
 ### M6: spec sweep (goal 1)
 
+_Closed 2026-12-16, in five lanes merged into `v2/m6-lead`: m6-soak, m6-phase01, m6-phase24, m6-phase35, and m6-docs
+(M7's head start)._
+
+- [x] **Soak (goal 2).** The first run's 42 failures were four faults in the laws and the soak's options, none in a
+      type (m6-soak, 289eee87): the soak now passes the gate's unmarked parts (`test/law-options.ts`); `reducedCuts`
+      takes a pair's `~from` by the later id; `cameraText` skips text cropped whole, as the audit does; `layoutHonest`
+      sees the rest move from under a nudged part. Seeds 624923 to 624932 over 33 types: 0 failing on the merged tree.
+- [x] **Phase 0** (m6-phase01, 7b056e18): the host knobs are `ED_OTLP_URL`, `ED_WORKERS`, `ED_FFMPEG`,
+      `ED_DEVTOOLS_URL` and `ED_LOG_LEVEL`; `Units.millisUnsafe` checks a number as it checks a string; the board's two
+      disable comments are gone; `Effect.runSync` is left in two places, held there by `architecture/runs.test.ts`
+      (`Data.csv`'s sync boundary, and the deprecated `Figure` form the docs' `PlayRead` island still calls).
+- [x] **Phase 1** (m6-phase01): `Scene.CombinerDefs`, `clipAwareHitLaw` and `combinerDefsLaw` with planted mutants,
+      `trace` of a flattened mark; `Scene.unproject` (lead, 83f302f2). Specs 01 and 02 gain a proof index.
+- [x] **Phase 2** (m6-phase24, 8445ddc5): `Signal` and `Motion` take a `Curve`; a Clip is iterable, so `Motion.gen`
+      takes `yield*`; drag imports only scene and morph (`Drag.Unreachable`); a colour that changes to or from a token
+      blends in one mark; `playerLifecycleAndZeroLeak` was checked and has no gap. Spec 03's two boxes are ticked.
+- [x] **Phase 3 and 5** (m6-phase35, d0dc5f1a): `storyInheritanceLaw` rejects three planted mutants; a story films
+      through the CLI's `render` and the agent's `animate`; `EcosystemLaws` is on `effect-diagram/testing/Ecosystem`;
+      a write that fails at the journal's commit is taken out of every sync; the agent's README and the root
+      command's help. Spec 07's three boxes are ticked, and spec 05's boxes 1 and 3 and spec 06's 1 to 3.
+- [x] **Spec 04 §5's boxes** (m6-phase24): all four ticked from M2's evidence, with the deferrals named.
+- [x] **Curation** (m6-phase35, 244fe520): `bun bench/audit/curation-diff.ts` reads each entry's source with the
+      checker. On the merged tree: ok, 660 names listed in 5 sheets, 0 listed and not built, 266 differences recorded
+      in each sheet's "Recorded export differences" (134 of them named in no sheet: recorded as built, not reviewed).
+- [x] **Docs** (m6-docs, fcc82af8): two new guides and six extended, each section run by
+      `apps/docs/test/guidePrograms.test.ts`; the CLI guide; the docs preview's `--watch` on a `LayerRef`; the 2.0
+      release notes in `docs/MIGRATING.md`.
+
+**The gate.** `READY_WORKERS=4 bun run ready` at ea3ea25a (m5-mutate was still running): every stage ok but two tests
+of `soak-regressions.test.ts`, which pinned the two-copy fade that m6-phase24's colour blend replaced. They now change
+an outline (04002024), and the file passes. The run after it, at 9289af73 with M5's close and m7-docs merged:
+`ready: ok in 262.2 s`.
+
+**Boxes left open, for the user:**
+
+- Spec 05 box 2: 3 of 33 types draw a Visual (D1), at 1.56 to 1.78× v1's allocation against the box's 1.5×. Strike
+  "across all 33 types" and the ratio, or migrate the rest.
+- Spec 05 box 4: `smallEditSmallMove` fails on `requirement` (REQUIREMENT_SHIFTS) and edits nothing on `info`.
+- Spec 06 box 4: the reel read 297.9 KB a frame on the 31-worker pool against 64 KB, and G2's three `.fails` stand.
+- G2: exempt a text from the contrast guard while it fades (recommended by both lanes) or pop it in; for the 1.65×
+  zoom, change G2's framing, not the audit.
+- Strict durations throw where morph and motion used to clamp a negative or NaN number; `copy` needs ES2024's
+  `Promise.withResolvers`; `ED_DEVTOOLS_URL` and `ED_LOG_LEVEL` are names no spec gave.
+
+**Deferred to v2.1:**
+
+- Phase 4's three (real COBYLA, hull drop zones, natural-neighbour weights with the twins gaps), `BOX_BLEND` and
+  `TWIN_TREMOR`: named in spec 04 §5.
+- One morph engine (`tween.ts`, 470 lines, onto `Morph.between`); `pose` is not blended, only `transform`;
+  `Finding.clipId`.
+- A type's own word for a part it gives no mark (today the tests tell the laws); `Story.toSpec` keeping a failed
+  patch; a test of `layerAuto`'s fall-through; the proof index's rows with no test (specs 01 §5 and 02 §6).
+- `traceAffine` fails at 2000 runs on a thin `Spur` traced along its side (it did before M6; the suite runs 200).
+- xychart: a row's value past the series count is not drawn but stretches the axis.
+
+The list below is what M6 started from.
+
 Walk every MUST, every acceptance item and all five curation sheets. Each gets a test, or a spec edit the user decides.
 Size it after M5 by counting what is still unlinked. Known items to start from:
 
@@ -1157,6 +1214,63 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
     first frame twice; a config slot on a host without `HttpClient` builds but refuses every fetch.
 
 ### M7: ship (goals 3 and 4)
+
+_Closed 2026-12-16 but for the two steps that are the user's: merging `v2/phases` into main, and publishing to npm._
+
+- [x] **Docs on the final API** (m7-docs, 02355903; m7-docs2, bb8cbb98): `yield*` in `Motion.gen`; the docs' playground
+      draws its own forms, so `Figure`'s model form and its `Effect.runSync` are gone; the 2.0 release notes with the
+      breaking changes in one place (`docs/MIGRATING.md`), and a root `CHANGELOG.md`; each guide's entry point is run
+      (`apps/docs/test/guidePrograms.test.ts`, `guideGoal4.test.ts`).
+- [x] **The explainer** (m7-explainer, on `v2/explainer`): rebuilt from the library at 9289af73 and republished in
+      place; 92 scripts run, 83 cards, one for every export.
+- [x] **Goal 4** (m7-goal4, 2d59f1f5 on `v2/m7-goal4`: the programs, their checks and the log, under `goal4/`). An
+      agent given the docs and the built declarations alone wrote G1 to G6: all six compile, four on the first type
+      check. G1, G3, G5 and G6 pass every check. G2 misses the two open design calls and the run they gate. G4
+      passes every check the task names; its own extra check found that a look's density does nothing.
+  - What caught it: the type checker, for every slip that had an error. What cost time gave no error: `boxOf` of a
+    link answering an empty box, a board's input read before it was handled, the event log read before its write.
+  - Thirteen gaps in the guides are closed (m7-docs2), most as run code. Three of the log's own readings were wrong,
+    and the guides now say what is so: a plain `yield*` follows the clip before it; a safe area the size of the
+    frame silences nothing; the board writes ids only in patches the library builds.
+- [x] **Found by the explainer and by Goal 4, and mended** (m7-fix, m7-fix2, m7-fix3):
+  - `render story.json --to mp4` failed on entries of different sizes: one frame for the film now (5cafb266);
+  - `rateInvariance` asked a 60 Hz page for a match no frame could show: it compares at frame ends (0b9872c7). The
+    "float matchIds" mutant is no longer this law's; `still` and `jitter` reject it;
+  - a generated value drag had no ceiling (a pie's slice reached 19 thousand million): refused over 100 times the
+    collection's total at the press (ebae6ff5);
+  - `boxOf` of a link gave an empty box: none now (2e3da7b7);
+  - an edge to a missing one-letter id was retargeted to another: a one-letter name has no reach (02790537);
+  - a board's last edits never reached the event log when its scope closed at once: the sync's close writes what is
+    left (ba9f2337).
+- [x] **Main, dry run:** `origin/main` is 364b1a43 (0.1.0-beta.2), an ancestor of `v2/phases`: a fast-forward, no
+      conflicts (`git merge-tree` exits 0).
+- [x] **Found by the soak on seeds the gate never drew, and mended** (the lead, after M7's gate). Seeds 624933 to
+      624942 gave five failures at four causes, each now a case in `test/soak-regressions.test.ts`:
+  - `Scene.lint` threw on a colour named `toString`: a palette is read by its own swatches only (c8639eb9);
+  - an `Align` along a layered layout's flow lined up its parts' middles whatever its `at` said, and said nothing: it
+    lines up the side asked for, and says `unmet` when it cannot (bce8a04f);
+  - two were the laws' own: `reducedCuts` read a part named `~0` as a transition's copy (0574e371), and a law that
+    draws a model with its edits' donors ran out of the checker's redraws, 40 for each run now (af8b219b).
+- [x] **The last gate and soak**, on bce8a04f: `ready: ok in 223.0 s` (`READY_WORKERS=6`, another project's tests
+      running beside it); `soak: ok` on seeds 624923 to 624942, 20 seeds over 33 types, 50 runs each.
+
+**For the user, beside M6's list:**
+
+- A look's `metrics.density` is kept, merged and read by nothing (G4 writes `compact`). Kept and documented as so;
+  build it in 2.1, or take the field out before the release.
+- A retarget's tie still goes to the first id (`n4` beside `n1` to `n3` becomes `n1`), as `Problem.suggest`
+  documents; a tie could mean no retarget.
+- A story filmed by the command line is centred in its frame; top-left would keep a still node still.
+- The value drag's ceiling is a guard: past a pie's edge the slice holds what the solve last reached. A pie drag
+  solved from the pointer's angle is the real mend.
+- A sync's close waits for the log's write with no time limit, as the board's own close already did.
+
+**Left for 2.1:** a part whose id ends `~from` or `~1` can share a name with a transition's copy of another part
+(`a` beside `a~0`); a drop is announced with the label from the press, so a pie's new value is not in it; a board that
+had a write refused pulls nothing under a later sync; a board's and a sync's scopes closed at one moment on two
+fibers may still hold entries; the AG-UI guide section has no run program; the visual guide shows no picture.
+
+The list below is what M7 started from.
 
 - Merge `v2/phases` into main.
 - Move the docs app and the examples onto v2, and write the release notes.

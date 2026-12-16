@@ -1,11 +1,14 @@
 /**
  * Cli's render: an animation's frames as PNG files in a folder, raw RGBA on stdout, or a video through ffmpeg. ffmpeg
  * is a fake spawner here: what it is asked to run, and the bytes piped into it, a W × H × 4 block a frame. Without a
- * rasterizer, which is optional, render fails before it reads anything.
+ * rasterizer, which is optional, render fails before it reads anything. A story's JSON (`Story.SpecSchema`) is filmed
+ * entry by entry (spec 05 §2.4: a film verb takes a story).
  */
 import { expect, layer } from "@effect/vitest"
 import * as Agent from "effect-diagram/Agent"
 import type * as Frames from "effect-diagram/Frames"
+import * as Story from "effect-diagram/Story"
+import * as Flowchart from "effect-diagram/types/flowchart"
 import * as Video from "effect-diagram/Video"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -19,7 +22,7 @@ import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { answer, environment, folder, modules, run, type Spawned, withFfmpeg } from "./cliHost.ts"
+import { answer, environment, folder, helpOf, modules, run, type Spawned, toJson, withFfmpeg } from "./cliHost.ts"
 import { host, isPng, noPng, sizeOf } from "./host.ts"
 
 /** Modules for the command to import: on disk, and served by their URL. */
@@ -253,6 +256,100 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       expect((yield* run("render", throws, ...SMALL)).said).toEqual([
         `effect-diagram: ${throws}: cannot import it: Cannot find module 'x'`
       ])
+    }))
+
+  it.effect("a story's JSON is filmed entry by entry: 1000 ms at 5 fps is 6 frames, the step's node in the last", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at, put, staged } = yield* folder("cli-render-story-")
+      const base: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+        edges: [{ id: "e1", from: "a", to: "b" }]
+      }
+      // The base is shown at 0 ms and rests 400; "more" moves in by the default 200 ms and rests 400: 1000 ms in all.
+      const story = Story.make(Flowchart.Flowchart, base, { hold: 400 }).pipe(
+        Story.step("more", (m: Flowchart.Model_): Flowchart.Model_ => ({
+          ...m,
+          nodes: [...m.nodes, { id: "c", label: "C" }],
+          edges: [...m.edges, { id: "e2", from: "b", to: "c" }]
+        }), { hold: 400 })
+      )
+      const file = yield* put("story.json", yield* toJson(Story.toSpec(story)))
+      const { exit, printed } = yield* run("render", file, ...SMALL)
+      expect(exit._tag).toBe("Success")
+      const answered = yield* answer(printed)
+      // Frames at 0, 200, … 1000 ms: six, the end itself the last.
+      expect(answered).toMatchObject({ to: "png", frames: 6, fps: 5, wrote: at("story-frames") })
+      const frames = yield* Effect.forEach(
+        yield* fs.readDirectory(at("story-frames")),
+        (name) => fs.readFile(at("story-frames", name)),
+        { concurrency: 1 }
+      )
+      expect(Array.map(frames, isPng)).toEqual([true, true, true, true, true, true])
+      // The base rests through 400 ms, so frames 1 to 3 are one picture; the last holds the step's node, so it differs.
+      const same = (a: Uint8Array | undefined, b: Uint8Array | undefined) =>
+        a !== undefined && b !== undefined && a.length === b.length && a.every((x, i) => x === b[i])
+      expect([same(frames[0], frames[1]), same(frames[1], frames[2]), same(frames[0], frames[5])]).toEqual([
+        true,
+        true,
+        false
+      ])
+      // A story of a type that is not served is refused at /type, and nothing is written.
+      const other = yield* put("other.json", yield* toJson({ ...Story.toSpec(story), type: "nope" }))
+      const refused = yield* run("render", other, ...SMALL)
+      expect([refused.exit._tag, refused.said]).toEqual(["Failure", [
+        `effect-diagram: ${other}: 1 error, the first wrong-value at /type: the story is of type "nope", which is not served`
+      ]])
+      expect(yield* fs.exists(at("other-frames"))).toBe(false)
+      expect(yield* staged).toEqual([])
+    }))
+
+  it.effect("a story whose entries differ in size is filmed in one frame, the widest's width by the tallest's height", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at, put, staged } = yield* folder("cli-render-story-sizes-")
+      // A one-letter node is drawn 38 by 40, 16 px in from the edges, 48 px from the next. Left to right (the
+      // default), A → B is 16 + 38 + 48 + 38 + 16 = 156 wide and 16 + 40 + 16 = 72 tall, and A → B → C is 48 + 38
+      // wider: 242 by 72. Top to bottom, A → B is 16 + 38 + 16 = 70 wide and 16 + 40 + 48 + 40 + 16 = 160 tall.
+      const base: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+        edges: [{ id: "e1", from: "a", to: "b" }]
+      }
+      const tall: Flowchart.Model_ = { ...base, layout: { direction: "TB" } }
+      const story = Story.make(Flowchart.Flowchart, base, { hold: 400 }).pipe(
+        Story.step("more", (m: Flowchart.Model_): Flowchart.Model_ => ({
+          ...m,
+          nodes: [...m.nodes, { id: "c", label: "C" }],
+          edges: [...m.edges, { id: "e2", from: "b", to: "c" }]
+        }), { hold: 400 }),
+        Story.layer("tall", tall, { hold: 400 })
+      )
+      const file = yield* put("story.json", yield* toJson(Story.toSpec(story)))
+      // So the one frame is 242 by 160, the size of no entry. The base rests 400 ms, and "more" and "tall" each move
+      // in by the default 200 ms and rest 400: 1600 ms, at 5 fps the nine frames at 0, 200, … 1600 ms.
+      const spawned: Array<Spawned> = []
+      const video = yield* run("render", file, "--to", "mp4", "--fps", "5").pipe(withFfmpeg(spawned))
+      expect([video.exit._tag, video.said]).toEqual(["Success", []])
+      expect(yield* answer(video.printed)).toMatchObject({ to: "mp4", frames: 9, width: 242, height: 160 })
+      expect(spawned[0]?.args).toEqual(expect.arrayContaining(["-s", "242x160", "-r", "5"]))
+      // Raw RGBA is 4 bytes a pixel: 242 × 160 × 4 × 9 frames.
+      expect(spawned[0]?.bytes).toBe(1_393_920)
+      // The PNG frames are that one size too, the 156 by 72 base's among them.
+      const pictures = yield* run("render", file, "--fps", "5")
+      expect(pictures.exit._tag).toBe("Success")
+      const names = Array.sort(yield* fs.readDirectory(at("story-frames")), String.Order)
+      const sizes = yield* Effect.forEach(names, (name) => Effect.map(fs.readFile(at("story-frames", name)), sizeOf), {
+        concurrency: 1
+      })
+      expect(sizes).toEqual(Array.makeBy(9, () => [242, 160]))
+      expect(yield* staged).toEqual([])
+    }))
+
+  it.effect("the root command's help names the bin's own flags: --watch, --devtools and --otlp", () =>
+    Effect.gen(function*() {
+      const description = (yield* helpOf())?.description ?? ""
+      expect(Array.map(["--watch", "--devtools[=url]", "--otlp[=url]"], (flag) => String.includes(flag)(description)))
+        .toEqual([true, true, true])
     }))
 
   it.effect("--fps and --scale must be positive", () =>

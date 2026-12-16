@@ -21,10 +21,12 @@ import * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import type * as Combiner from "effect/Combiner"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -33,6 +35,7 @@ import { broken, check, overModelsWith } from "../internal/testing/run.ts"
 import type { LawResult } from "./law.ts"
 import type { LawOptions } from "./models.ts"
 
+export { clipAwareHitLaw, type HitTest } from "./clipHitLaw.ts"
 export { indexAgrees, traceAffine, traceOnBoundary, traceTotal } from "./traceLaws.ts"
 
 const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
@@ -590,3 +593,64 @@ export const viewportSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<L
 /** A viewport as its JSON, for a law's message. */
 const shownViewport = (v: Viewport.Viewport): string =>
   Result.match(encodeViewport(v), { onFailure: () => "a viewport JSON cannot write", onSuccess: (s) => s })
+
+/** Up to three names a family of defs gives, each to a def or to none. */
+const named = <S extends Schema.Top>(def: S) =>
+  Schema.Struct({ a: Schema.optionalKey(def), b: Schema.optionalKey(def), c: Schema.optionalKey(def) })
+
+/** Defs with either family or neither, a few names and a few defs, so two of them often give one name two defs. */
+const SomeDefs = /*#__PURE__*/ Schema.Struct({
+  fills: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ named(/*#__PURE__*/ Schema.Struct({
+    _tag: /*#__PURE__*/ Schema.tag("LinearGradient"),
+    angle: /*#__PURE__*/ Schema.Literals([0, 45, 90]),
+    stops: /*#__PURE__*/ Schema.Tuple([])
+  }))),
+  effects: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ named(/*#__PURE__*/ Schema.Struct({
+    _tag: /*#__PURE__*/ Schema.tag("Blur"),
+    radius: /*#__PURE__*/ Schema.Literals([1, 2, 3])
+  })))
+})
+const ThreeDefs = /*#__PURE__*/ Schema.Tuple([SomeDefs, SomeDefs, SomeDefs])
+
+const FAMILIES: ReadonlyArray<"fills" | "effects"> = ["fills", "effects"]
+const NAMES: ReadonlyArray<string> = ["a", "b", "c"]
+
+/** What `combine` gets wrong of `a` and `b`: a family or a name it adds or drops, or a name the second does not win. */
+const miscombined = (combine: Combiner.Combiner<Scene.Defs>["combine"], a: Scene.Defs, b: Scene.Defs) => {
+  const both = combine(a, b)
+  for (const family of FAMILIES) {
+    const [first, second, got]: ReadonlyArray<Record.ReadonlyRecord<string, unknown> | undefined> = [
+      a[family],
+      b[family],
+      both[family]
+    ]
+    if ((got === undefined) !== (first === undefined && second === undefined)) {
+      return `${family} is ${got === undefined ? "dropped" : "added"}`
+    }
+    if (!Array.every(Record.keys(got ?? {}), (name) => NAMES.includes(name))) return `${family} has a name neither gave`
+    const off = Array.findFirst(NAMES, (name) => !Equal.equals(got?.[name], second?.[name] ?? first?.[name]))
+    if (Option.isSome(off)) {
+      return `${family}.${off.value} is not the second's def, or the first's where the second has none`
+    }
+  }
+  return undefined
+}
+
+/**
+ * `Scene.CombinerDefs` merges defs by name (spec 02 §3.5 item 6): of three defs drawn with a few names each, combining
+ * is associative, `{}` changes nothing on either side, and of two each family is absent only when both leave it out
+ * and holds exactly the names either gives, a name both give with the second's def.
+ *
+ * `combiner` is the combiner checked, `Scene.CombinerDefs` unless given.
+ */
+export const combinerDefsLaw = (
+  options?: CheckOptions,
+  combiner: Combiner.Combiner<Scene.Defs> = Scene.CombinerDefs
+): Effect.Effect<LawResult> =>
+  check("combinerDefs", Arbitrary.schema(ThreeDefs), [[{}, {}, {}]], ([a, b, c]) => {
+    const { combine } = combiner
+    if (!Equal.equals(combine(combine(a, b), c), combine(a, combine(b, c)))) return broken([a, b, c], "not associative")
+    if (!Equal.equals(combine({}, a), a) || !Equal.equals(combine(a, {}), a)) return broken(a, "{} changes it")
+    const wrong = miscombined(combine, a, b) ?? miscombined(combine, b, c)
+    return wrong === undefined ? Effect.void : broken([a, b, c], wrong)
+  }, options)

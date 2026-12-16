@@ -4,7 +4,6 @@
  * `clip.ts` compiles them.
  */
 import type * as Part from "@effect-diagram/doc/Part"
-import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Visual from "@effect-diagram/scene/Visual"
@@ -32,13 +31,18 @@ export type Target =
   | string
   | ReadonlyArray<Visual.Ref | Part.Ref | string>
 
-/** A piece of motion with no place yet (`Pipeable`, `Inspectable`). */
+/**
+ * A piece of motion with no place yet (`Pipeable`, `Inspectable`). Iterable, as an Effect is: `yield* clip` in a
+ * `Motion.gen` body places it (it yields itself, once, and gives nothing back).
+ */
 export interface Clip extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [ClipTypeId]: ClipTypeId
   /** Its name: what it is (`reveal`, `all`...); placed, its id is `<n>:<name>`. */
   readonly id: string
   /** Its length in ms, alone (a `show` that is a timeline's first lasts no time there). */
   readonly durationMs: number
+  /** The clip itself, once: what `yield*` hands a `Motion.gen` body's timeline. */
+  readonly [Symbol.iterator]: () => Generator<Clip, void, unknown>
 }
 
 /** Where a clip with a place of its own goes: a position, or a word of the narration. */
@@ -98,6 +102,9 @@ const ClipProto = {
   },
   [Inspectable.NodeInspectSymbol](this: Impl) {
     return json(this)
+  },
+  *[Symbol.iterator](this: Impl): Generator<Clip, void, unknown> {
+    yield this
   }
 }
 
@@ -177,7 +184,7 @@ export type StaggerOptions =
   )
   & {
     readonly from?: "first" | "last" | "center" | "edges" | "random" | undefined
-    readonly curve?: Look.CurveSpec | undefined
+    readonly curve?: Motion.Curve | undefined
     readonly seed?: number | undefined
   }
 

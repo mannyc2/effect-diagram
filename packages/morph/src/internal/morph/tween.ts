@@ -3,10 +3,13 @@
  * leaving ones fade out, and the scene's size moves with them. A transition is a pure function of time.
  *
  * Values move as `a·(1 − t) + b·t`, which lands on `b` exactly; numeric paint changes (`opacity`, `strokeWidth`)
- * lerp directly, and so do colours written out, in premultiplied OKLab (OKLCH when asked); a palette token or a dash
- * change cross-fades two copies (`~from` at `1 − p`, target at `p`) with conflicting palette tokens namespaced
- * (`~from`); from `duration` on, the scene is `to` itself (s4). Transforms move in polar form; outlines morph with
- * every corner kept and their windings matched; a text's colour can be held legible against what it stands on.
+ * lerp directly, and so do colours written out, in premultiplied OKLab (OKLCH when asked); a colour that changes to,
+ * from or between palette tokens blends as each palette reads it, light and dark apart, under a token of the mix the
+ * frame's palette holds (`mix-…`), a token the two scenes define apart read as the earlier's (`~from`) at its start;
+ * a change no blend makes (a dash, a head, an effect, a gradient, a clip) cross-fades two copies (`~from` at
+ * `1 − p`, target at `p`); from `duration` on, the scene is `to` itself (s4). Transforms move in polar form;
+ * outlines morph with every corner kept and their windings matched; a text's colour can be held legible against what
+ * it stands on.
  */
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -56,9 +59,13 @@ export interface Plan extends TransformOptions {
   readonly contrast?: Contrast | undefined
 }
 
-/** What every tween of one transition shares: the palettes' tokens, and how colours, transforms and outlines move. */
+/**
+ * What every tween of one transition shares: the palettes' tokens, how the transition's one palette reads a paint
+ * (and names a mix), and how colours, transforms and outlines move.
+ */
 interface Ctx {
   readonly tokens: (k: string) => boolean
+  readonly paints: Paints
   readonly plan: Plan
 }
 
@@ -67,14 +74,34 @@ const sameList = <A>(a: ReadonlyArray<A> | undefined, b: ReadonlyArray<A> | unde
 /** Whether two marks name the same effects, in order. */
 const sameEffect = (a: Scene.Paint["effect"], b: Scene.Paint["effect"]) =>
   a === b || (a !== undefined && b !== undefined && sameList(Array.ensure(a), Array.ensure(b)))
-/** A colour change two written colours make, as a function of the share; none when it is no change or a token's. */
-const colourMix = (x: string | undefined, y: string | undefined, ctx: Ctx): ((p: number) => string) | undefined =>
-  x === y || !isLiteral(x, ctx.tokens) || !isLiteral(y, ctx.tokens)
-    ? undefined
-    : (p) => {
+/**
+ * A colour change as a function of the share: two written colours blended; or, where either names a palette token,
+ * their swatches in the transition's palette (the earlier scene's own under `~from` where the two define it apart)
+ * blended light and dark apart, under a token of the mix. None when it is no change, or an end reads as no colour (a
+ * gradient, `none`): that change cross-fades two copies.
+ */
+const colourMix = (x: string | undefined, y: string | undefined, ctx: Ctx): ((p: number) => string) | undefined => {
+  if (x === undefined || y === undefined || x === y) return undefined
+  if (isLiteral(x, ctx.tokens) && isLiteral(y, ctx.tokens)) {
+    return (p) => {
       const t = clamp01(p)
       return Option.getOrElse(mixColors([x, y], [1 - t, t], ctx.plan.space), () => (t < 0.5 ? x : y))
     }
+  }
+  const [a, b] = [ctx.paints.swatchOf(x), ctx.paints.swatchOf(y)]
+  if (a === undefined || b === undefined) return undefined
+  return (p) => {
+    const t = clamp01(p)
+    const ws = [1 - t, t]
+    const light = mixColors([a.light, b.light], ws, ctx.plan.space)
+    const dark = mixColors([a.dark ?? a.light, b.dark ?? b.light], ws, ctx.plan.space)
+    return Option.isSome(light) && Option.isSome(dark)
+      ? ctx.paints.tokenOf({ light: light.value, dark: dark.value })
+      : t < 0.5
+      ? x
+      : y
+  }
+}
 const sameDiscrete = (a: Scene.Paint, b: Scene.Paint, fill: boolean, stroke: boolean) =>
   Array.every(PAINT_DISCRETE, (k) => a[k] === b[k]) && (fill || a.fill === b.fill) &&
   (stroke || a.stroke === b.stroke) && sameList(a.dash, b.dash) && sameEffect(a.effect, b.effect)
@@ -347,9 +374,9 @@ export interface Built {
 }
 
 /**
- * The texts the contrast guard keeps legible (each drawn as one mark: its fill kept, a token too, or written colours
- * mixed), each with its colours at either end and its floor in each palette: `min`, or the lower end's own contrast there, at its opacity, against the fill
- * under it when that is under `min`.
+ * The texts the contrast guard keeps legible (each drawn as one mark: its fill kept, or its colours mixed, written
+ * or a token's), each with its colours at either end and its floor in each palette: `min`, or the lower end's own
+ * contrast there, at its opacity, against the fill under it when that is under `min`.
  */
 const textColours = (
   pairs: ReadonlyArray<readonly [Mark, Mark, number]>,
@@ -361,10 +388,9 @@ const textColours = (
   Array.flatMap(pairs, ([a, b, j]) => {
     const [x, y] = [a.paint?.fill, b.paint?.fill]
     const read = (v: string | undefined) => v === undefined ? undefined : paints.swatchOf(v)
-    const literal = (v: string) => isLiteral(v, paints.isToken)
     if (a._tag !== "Text" || b._tag !== "Text" || x === undefined || y === undefined) return []
-    // A text whose fill changes to or from a token is drawn as two copies fading, not one the guard can hold.
-    if (read(x) === undefined || read(y) === undefined || (x !== y && !(literal(x) && literal(y)))) return []
+    // A fill that reads as no colour (a gradient) is drawn as two copies fading, not one the guard can hold.
+    if (read(x) === undefined || read(y) === undefined) return []
     const ends = Array.flatMap(
       [[a, background(from, from.indexOf(a), paints.isToken)], [b, background(to, j, paints.isToken)]] as const,
       ([m, under]) => {
@@ -390,7 +416,11 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
   const duration = plan.durationMs
   const ease = plan.ease
   const { defs, fromMarks, palette } = mergePalettes(from, to)
-  const ctx: Ctx = { tokens: (k) => Record.has(from.palette, k) || Record.has(to.palette, k), plan }
+  // Paint is read as a blend reads it, through the one palette; a token a frame writes (a mix's, the guard's) joins
+  // that frame's palette alone.
+  const mixes = new Map<string, Scene.Swatch>()
+  const paints = paintsOf([from, to], palette, mixes)
+  const ctx: Ctx = { tokens: (k) => Record.has(from.palette, k) || Record.has(to.palette, k), paints, plan }
   const { entering, leaving, pairs } = pair(fromMarks, to.marks, plan, kind)
   const ids = new Set(Array.map(to.marks, (m) => m.id))
   // A leaving mark is drawn through the earlier scene's groups, never the later's of the same name.
@@ -407,9 +437,6 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     list.push(k === 0 ? tweenOf(a, b, ctx) : after(tweenOf(a, b, ctx), (m) => ({ ...m, id: `${m.id}~${k}` })))
     tweens.set(j, list)
   }
-  // The guard reads paint as a blend does, and a token it writes joins the frame's palette.
-  const mixes = new Map<string, Scene.Swatch>()
-  const paints = paintsOf([from, to], palette, mixes)
   const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, paints)
   const rank = new Map(Array.map(entering, (j, k) => [j, k]))
   const rawS = plan.staggerMs
@@ -427,6 +454,8 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     if (!(t < duration)) return to
     if (t <= 0) return from
     const p = ease(t / duration)
+    // A frame's tokens are its own: a frame is the same whichever frames were asked before it.
+    mixes.clear()
     const marks = Array.map(left, (m) => faded(m, 1 - p))
     Array.forEach(to.marks, (m, j) => {
       const list = tweens.get(j)

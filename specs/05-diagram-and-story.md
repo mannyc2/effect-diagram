@@ -63,7 +63,8 @@ export interface DrawEnv {
   readonly width: number
   readonly measure: Text.Measure
   readonly engines: ReadonlyArray<Layout.Engine>
-  readonly previous: Option.Option<Visual.PreparedVisual>
+  /** The last drawing of this diagram, given to the attempt that drew it; `undefined` on a first draw (contract C1). */
+  readonly previous: Visual.PreparedVisual | undefined
 }
 
 export interface Diagram<M, E = M> extends Drawable<M>, Pipeable.Pipeable, Inspectable.Inspectable {
@@ -131,6 +132,7 @@ Cleanly separate D2's three inheritance rules instead of conflating them:
 - **`Story.scenario(name, override, options?)`:** Named variant inheriting strictly from the **base** model (applying `Patch | (base: M) => M` + optional `Look.Override`, auto-diffed via `Patch.differ`).
 - **`Story.step(change, options?)` / `Story.stepAt(optic, fn, options?)`:** Progressive animation beat inheriting strictly from the **previous step's** model and `PreparedVisual` (Stage-1 memoization + interactive seeding for mental-map continuity!).
 - Compiles strictly via public `Diagram` + `Visual` + `Motion` into `CompiledStory { timeline, prepared, scenes, problems, audit }` (`R = Text.TextMetrics`), with JSON-serializable `Story.SpecSchema` for Agents, MCP, AG-UI, and CLI (`animate`, `film` verbs).
+- **How a story films (restated at M6 to what is built):** `Story.compile(story).timeline` is a `Motion.Timeline`, so it films as any timeline does (`Frames.stream` into `Video.encode`, as G2 does). The agent's `animate` verb takes a story's entries (`AnimateParams.story`) and answers with its labels, length, audit and keyframes, over RPC, the toolkit, MCP and AG-UI. The CLI's `render` takes a story's JSON (`Story.SpecSchema`: an object with `base` and `entries`) wherever it takes a diagram, and writes its frames or its video, all in one frame: the widest entry's width by the tallest's height, each entry at its own scale in the middle (`Motion.inViewport` with `fit: "none"`), since each entry is drawn at its own size and a film's frames share one ([`CliRender.test.ts`](../packages/effect-diagram/test/CliRender.test.ts) "a story whose entries differ in size"). The verbs named `film` (`film`, `film_plan`, `film_sheet`) take a film script (`@effect-diagram/motion/Film`), which is not a story.
 
 ## 3. Executable Laws (`StoryLaws`)
 
@@ -143,23 +145,20 @@ Cleanly separate D2's three inheritance rules instead of conflating them:
 
 ## 4. Acceptance Criteria
 
-- [ ] `Layout.route`, `Layout.layerBuiltins`, `Layout.layerElkWorker` (subpath), `Layout.layerElkOrBuiltin` (`Layer.catchCause`), `Layout.planElkThenBuiltin`, and concurrent/`batchN` async solver execution implemented.
+Ticked at M6 (2026-12-16) where every clause links to what proves it. A box left open says what is met and what is not.
+
+- [x] `Layout.route`, `Layout.layerBuiltins`, `Layout.layerElkWorker` (subpath), `Layout.layerElkOrBuiltin` (`Layer.catchCause`), `Layout.planElkThenBuiltin`, and concurrent/`batchN` async solver execution implemented.
+  - `Diagram.draw` reads `Solver.Solver` from the context and solves every waiting graph at once (`solveAll`), in place of the 32-round loop (M4, 6fd4a72e): [G5](../packages/effect-diagram/test/golden/g5.test.ts) "a spy solver sees the 41-node model".
+  - `effectEngineSinglePassLaw`, `capabilitiesHonestLaw` and `routeTotalLaw` hold under every solver provider, and the honesty law catches a planted solver: [`laws/solver.test.ts`](../packages/effect-diagram/test/laws/solver.test.ts).
+  - The ELK layers (`@effect-diagram/layout/Elk`), the fallback when ELK does not load, the plan, seeding from a previous placement and the port constraints: [`Elk.test.ts`](../packages/effect-diagram/test/Elk.test.ts), [`SolverPorts.test.ts`](../packages/effect-diagram/test/SolverPorts.test.ts) (an unkept rule is reported `unhonored`), [`Solving.test.ts`](../packages/effect-diagram/test/Solving.test.ts).
 - [ ] `Diagram` refactored to immutable `Pipeable` struct with `.schema`, `DrawEnv`, `Diagram.dragTarget`, `.select`, `.differ`, public `Visual` compilation, and `Mermaid.ts` `WeakMap` removed across all 33 types (meeting `allocBytesPerDraw <= 1.5x` and `customLayout` share metrics).
-- [ ] `@effect-diagram/core/Story` implemented with distinct `layer`/`scenario`/`step`/`stepAt` + `Story.SpecSchema` + `Agent` `animate`/`film` verbs.
+  - Met: the struct never changes its Schema (`diagramBuilderImmutableLaw`, all 33 types); `Visual.compile(Diagram.toVisual(d, m))` is `Diagram.draw(d, m).scene` and a visual read back from JSON compiles to an equal scene (`diagramUsesPublicVisualLaw`, `visualFoldRoundTripLaw`, all 33 types, each failing on a planted mutant): [`laws/diagram.test.ts`](../packages/effect-diagram/test/laws/diagram.test.ts). `dragTarget` is contract C2 ([`contracts/diagram.ts`](../packages/effect-diagram/test/contracts/diagram.ts)). Every type's share of marks placed by relations or a solver is held to its floor (`bench/budgets.json` `kits.share`): [`laws/kitShare.test.ts`](../packages/effect-diagram/test/laws/kitShare.test.ts). `packages/core/src/Mermaid.ts` holds no `WeakMap`.
+  - Not met, **the user's decision (D1)**: three types draw a `Visual` (flowchart, sequence, pie: the D1 pilot, M4, 05a8cec1); the other 30 draw a `Scene`, which `Diagram.toVisual` cuts into leaves. On the pilot a draw allocates 1.56× to 1.78× what it did before (FINISH.md, "D1 pilot, measured"), past this box's 1.5×, and the order and chart kits were past 1.5× of v1 before it. Either the other 30 types move and the ratio is met, or "across all 33 types" and the ratio are struck.
+- [x] `@effect-diagram/core/Story` implemented with distinct `layer`/`scenario`/`step`/`stepAt` + `Story.SpecSchema` + `Agent` `animate`/`film` verbs.
+  - The three rules and the spec's round trip: `storyInheritanceLaw` on the toy, flowchart, and over generated models (toy, flowchart, pie, gantt), failing on three planted mutants, one for each rule (a scenario chained to the scenario before it, a step taken from the base, a layer that keeps the step before it): [`laws/story.test.ts`](../packages/effect-diagram/test/laws/story.test.ts).
+  - A step's drawing starts from the step before's `PreparedVisual`, a scenario's from the base's, a layer's from none; the timeline, its labels and `stepAt`: [`Story.test.ts`](../packages/effect-diagram/test/Story.test.ts).
+  - `animate` takes a story: [`AgentAnimate.test.ts`](../packages/effect-diagram/test/AgentAnimate.test.ts), [`AgUiAnimate.test.ts`](../packages/effect-diagram/test/AgUiAnimate.test.ts). `render` films a story's JSON: [`CliRender.test.ts`](../packages/effect-diagram/test/CliRender.test.ts) "a story's JSON is filmed entry by entry". "`film` verbs" is read as §2.4 restates it: a story films through `render` and `animate`; the `film` verbs take a film script.
+  - Deferred to v2.1: `Story.toSpec` writes an entry whose patch did not apply with an empty patch ([`Story.test.ts`](../packages/effect-diagram/test/Story.test.ts) pins it); keeping the patch as given needs a field on `Story.Entry`.
 - [ ] All 6 `StoryLaws` suites pass; `bun run ready` passes green.
-
-### Open (found 2026-12-14)
-
-None of the four items is met yet. Each gap has a milestone in [FINISH.md](FINISH.md).
-
-- Item 1: the solver layers exist, but nothing reads `Solver.Solver` from the context. `Diagram.draw` still runs the
-  32-round serial loop (`draw.ts`), so providing ELK changes nothing. (M4)
-- Item 2: the struct, `.schema`, `.select`, `.differ` and `dragTarget` exist, and the `Mermaid` WeakMap is gone.
-  But no type draws a `Visual`: `Diagram.draw` wraps the drawn `Scene` in a stand-in prepared visual (`drawn.ts`),
-  and `Diagram.toVisual` cuts the drawn marks into `fromScene` leaves (`parts.ts`). (M4, scoped by decision D1)
-- Item 3: Story (`layer`, `scenario`, `step`, `stepAt`, `SpecSchema`) and the `animate` verb landed on 2026-12-14.
-  No `film` verb takes a story yet. A step is seeded from the previous `Scene`, not its `PreparedVisual`, and the
-  spec round trip saves a failed patch as an empty one. (M6)
-- Item 4: `storyInheritanceProperty` runs the story law over generated models; `diagramUsesPublicVisual`,
-  `visualFoldRoundTrip` and `drawSeparatesDefect` each fail on a planted mutant (`diagram.test.ts`); and
-  `smallEditSmallMove` edits every type but info, where it fails on requirement (REQUIREMENT_SHIFTS, `it.fails`). (M5)
+  - Met: laws 1, 2 and 4 on all 33 types ([`laws/diagram.test.ts`](../packages/effect-diagram/test/laws/diagram.test.ts)); law 3 under every solver provider ([`laws/solver.test.ts`](../packages/effect-diagram/test/laws/solver.test.ts)); law 5 ([`laws/story.test.ts`](../packages/effect-diagram/test/laws/story.test.ts)); law 6 on 31 types against its kit's `k` in `bench/budgets.json` ([`laws/smallEdit.test.ts`](../packages/effect-diagram/test/laws/smallEdit.test.ts)). The laws are spread over `DiagramLaws`, `SolverLaws` and `StoryLaws` in `effect-diagram/testing`.
+  - Not met: law 6 fails on `requirement`, pinned as `it.effect.fails` (REQUIREMENT_SHIFTS: one node added moves two others 0.495 of the diagonal against the graph kit's 0.4), and has nothing to edit on `info` (one title). `bun run ready` is the lead's gate.

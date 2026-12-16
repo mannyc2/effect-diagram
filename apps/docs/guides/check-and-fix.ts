@@ -1,7 +1,10 @@
 /**
- * Check and fix: what happens to a text with a mistake in it. The four calls on one mistake are a file under
- * `check-and-fix/`, which test/guides.test.ts runs, and the facts in the prose (a problem's path and fix, what salvage
- * removed) are checked against what the file returns. Then the catalog's examples of checks, and every code.
+ * Check and fix: what happens to a text with a mistake in it. The four calls on one mistake, and the loop that repairs
+ * an answer and draws it again, are files under `check-and-fix/` (the loop's entry point is
+ * `examples/code/guide-check-and-fix.ts`), which test/guides.test.ts and test/guidePrograms.test.ts run, and the facts in the
+ * prose (a problem's path and fix, what salvage removed, what the repair leaves) are checked against what the files
+ * return. Then the catalog's examples of checks, and every code.
+ * test/guideGoal4.test.ts runs the selection and a problem's fields.
  */
 import * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
@@ -9,7 +12,11 @@ import { json } from "../src/Example.ts"
 import { input } from "./check-and-fix/mistakes.ts"
 import { drawing, file, type Guide, note, page, section, shows, sub, text } from "./guide.ts"
 
-export const files = { mistakes: "guides/check-and-fix/mistakes.ts" } as const
+export const files = {
+  mistakes: "guides/check-and-fix/mistakes.ts",
+  repair: "guides/check-and-fix/repair.ts",
+  main: "examples/code/guide-check-and-fix.ts"
+} as const
 
 const codeLines = (severity: Problem.Severity) =>
   Array.join(
@@ -39,7 +46,9 @@ export const guide: Guide = {
             "- **Is it right?** `Diagram.check` gives back the model, or every problem. Here it fails.\n" +
             "- **What is wrong?** `Diagram.problems` lists each problem with its code, where it is, and its fix. " +
             "Here there is one: `dangling-ref` at `/edges/write->chek/to`, and its fix \"retargets chek to check, " +
-            "the nearest id\".\n" +
+            "the nearest id\". A problem's fields are `code`, `severity` (`\"error\"`, `\"warning\"` or " +
+            "`\"info\"`), `at` (where it is, a JSON Pointer into the model), `message` and, where there is one, " +
+            "`fix`: a JSON Patch, an operation's `description` saying what it does.\n" +
             "- **Can I see it anyway?** `Diagram.drawUnknown` draws it anyway, and hands back the problems with the " +
             "drawing.\n" +
             "- **Can I have the repaired model, without a drawing?** `Diagram.salvage` gives back the model it would " +
@@ -77,12 +86,54 @@ export const guide: Guide = {
             "`/edges/tests->lasw/to`, and its fix points the edge at the nearest id. Drawn anyway, the edge is left out."
         ),
         shows("misspelt", "check-misspelt-node", { text: true }),
+        section("repair", "Repair an answer, then draw it"),
+        text(
+          "repair-what",
+          "Put together, that is the loop for input a program did not write, such as a model's answer: draw it " +
+            "whatever it holds, apply every fix its problems carry, and draw the result."
+        ),
+        file("repair-code", files.repair, read),
+        text(
+          "repair-how",
+          "The answer has two mistakes, and `drawUnknown` reports both: `wrong-value` at `/nodes/review/shape` " +
+            "(`diamnd` is no shape; its fix replaces it with `diamond`, the nearest) and `dangling-ref` at " +
+            "`/edges/review->merg/to` (its fix retargets the edge to `merge`). The drawing it hands back is of what " +
+            "salvage kept: two nodes and no edge.\n\n" +
+            "`Problem.fixes(problems)` adds every fix up into one JSON Patch, and " +
+            "`Patch.applyUnknown(Flowchart)(input, patch)` applies it and checks what it leaves, answering a " +
+            "`Result`: the checked model, or the problems still there. The patch goes onto the input as it was " +
+            "given. Applied to `first.model` it would fail, since salvage has already dropped the node and the " +
+            "edge the fixes point at.\n\n" +
+            "The second drawing has no problems: three nodes, `review` a diamond, and both edges between nodes " +
+            "that exist. A problem with no fix, or a patch that does not apply, leaves the first drawing and its " +
+            "problems, which go back to whoever wrote the answer.\n\n" +
+            "The file names no provider. A draw asks for `Text.TextMetrics`, and the program's entry point provides " +
+            "it with everything else a draw needs, `Layers.headless` from `effect-diagram/Layers`:"
+        ),
+        file("repair-run", files.main, read),
+        text(
+          "repair-defect",
+          "`drawUnknown` turns bad input into problems. It does not swallow a bug: a service that fails, such as " +
+            "the text measure that dies in the entry point's second half, still surfaces as a defect of the " +
+            "Effect and never as a problem in the list. `Text.TextMetrics.of({ prepare })` is the whole service: " +
+            "one function from the fonts asked for to a measure.\n\n" +
+            "`Flowchart.select(\"nodes\", { where: { shape: \"diamond\" } })` at the end of the first file is a " +
+            "selection of parts by a field's value, typed by the Schema, which a look's rule or a motion's " +
+            "target takes. It is plain data, and `Part.select(Flowchart)(model, selection)` from " +
+            "`effect-diagram/Part` runs it over a model: the parts it picks, each `{ collection, id }`, in the " +
+            "model's order. Over the repaired answer that is one part, `{ collection: \"nodes\", id: " +
+            "\"review\" }`."
+        ),
         section("where", "Where in the text"),
         text(
           "where-what",
           "Reading Mermaid keeps where each part came from, so a problem names the model's path and the span of " +
             "text it was read from, for an editor to underline. A retarget is offered only when an id is near: " +
-            "within a third of the name's length in edits. `v24curent` is five edits from `v24c`, so this problem " +
+            "within a third of the name's length in edits, which is one edit for a name of two to five letters. A " +
+            "one-letter name is offered none, since one edit is the whole of it: an edge to `c` beside nodes `a` " +
+            "and `b` is removed, not sent to `a`. Of ids equally near, the first is offered: an edge to `n4` " +
+            "beside `n1`, `n2` and `n3` is a tie, and the fix picks one, so read a retarget before applying it. " +
+            "`v24curent` is five edits from `v24c`, so this problem " +
             "offers none rather than guess; the read drops that `after`, as salvage would, and the rest draws."
         ),
         shows("gantt", "check-gantt-missing-dependency"),

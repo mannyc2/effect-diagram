@@ -1,0 +1,88 @@
+# Changelog
+
+Every package under `packages/` and the command under `apps/cli` is released together, at one version
+([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
+is in [docs/MIGRATING.md](docs/MIGRATING.md).
+
+## 2.0.0 (not yet released)
+
+The rewrite's first release. The packages still say `0.1.0-beta.2` until the release is cut (RELEASING.md, "Cut a
+release", step 1). Full notes: [docs/MIGRATING.md, "2.0 release notes"](docs/MIGRATING.md#20-release-notes). Moving
+from 0.1.0-beta.0, the release before the rewrite, is the rest of that file.
+
+### Breaking, since 0.1.0-beta.2
+
+Each with its replacement in [the first table of "Breaking changes"](docs/MIGRATING.md#since-010-beta2).
+
+- `Board.make(type)(model, options)` is `Board.make(type, model, options)`, and a board's `drag` option is `target`
+  (`Diagram.dragTarget(type, { drag })`).
+- `Drag.generate` is `Diagram.generate`, and `Drag.Spec<M>` is `Drag.Spec<S, A>`, over any state.
+- `BoardView(h, board, features)` from `effect-diagram/ui` is `BoardView.make(board, { plugins })(h)` from
+  `effect-diagram/BoardView`, and the features are plugin values (`BoardView.plugins.zoomHud()`, ...).
+- `effect-diagram/Stage` (what an actor reads of a page) is `effect-diagram/Page`; `effect-diagram/Stage` is now the
+  drag runtime. `effect-diagram/Frame` is `effect-diagram/Viewport`.
+- `Motion.between`, `Motion.curve`, `Motion.spring`, `Motion.lerp` and `Motion.mixMarks` moved to
+  `effect-diagram/Transition`, `/Curve`, `/Spring` and `/Morph`, with no aliases left.
+- `Figure(h, diagram, model, options)` is gone: `Figure(h, forms, options?)` takes the forms the host drew
+  (`Diagram.responsive`), and runs no Effect.
+- A negative or `NaN` duration given as a number throws `InvalidDuration`, where morph and motion clamped it.
+- `Drag.solve` and `Drag.targetOf` fail with `Drag.Unreachable`, not motion's `Script.Unreachable`;
+  `@effect-diagram/drag` no longer depends on `@effect-diagram/motion`.
+- `BoardView.plugins.copy` needs ES2024's `Promise.withResolvers` (Chrome 119, Firefox 121, Safari 17.4).
+
+### Breaking, since earlier builds of 2.0
+
+Never in a beta, but changed after the first copies of the 2.0 docs
+([the second table](docs/MIGRATING.md#since-earlier-builds-of-20)).
+
+- `EcosystemLaws` is on `effect-diagram/testing/Ecosystem`, and `effect-diagram/testing` no longer exports it.
+- The command's environment variables are `ED_OTLP_URL`, `ED_DEVTOOLS_URL`, `ED_WORKERS`, `ED_FFMPEG` and
+  `ED_LOG_LEVEL` (they were `EFFECT_DIAGRAM_*`).
+- `Units.millisUnsafe` checks a number as it checks a string, and throws `InvalidDuration` on a bad one.
+- `PreparedVisual.boxOf` answers none for a connector, a callout and what is inside one (it gave an empty box at the
+  wrong place); `Scene.boundsOf` gives what they draw.
+- A one-letter name has no near name: an edge to a missing `c` beside `a` and `b` is removed by its fix, not
+  retargeted to `a`. Among longer names a tie still goes to the first, so read a retarget before applying it.
+- A generated value drag (a pie's slice, a sankey's link) refuses a value over 100 times what its collection came
+  to at the press.
+- `effect-diagram render story.json` films every entry in one frame, the widest entry's width by the tallest's
+  height, each centred; its `png` and `rgba` frames are that size too.
+- `DragTesting.feel`'s `rateInvariance` compares 60 Hz with 120 Hz where a 60 Hz frame ends.
+
+### Fixed, late in 2.0
+
+- A board's edits made just before its scope closed never reached `Board/EventLog`. Closing the sync's scope now
+  writes what is left first; it waits as long as the log's write does.
+- `effect-diagram render story.json --to mp4` failed when the story's entries differed in size.
+- An `Align` rule along a layered layout's flow (`x` in a left-to-right drawing) lined up its parts' middles whatever
+  its `at` said, and reported nothing. `start` and `end` line up those sides now, and a rule that cannot be met is
+  reported as `unmet`.
+- `Scene.lint` threw on a colour named as a plain object's method (`toString`, `constructor`): a palette is read by
+  its own swatches only.
+
+### Known in 2.0
+
+- A look's `metrics.density` is kept and merged, and nothing reads it yet: every value draws the same.
+- A drop is announced with the label the part had at the press, so a pie slice's new value is not in it.
+- A board that had a write refused by the log does not pull other boards' edits under a later sync.
+
+### Added
+
+In full under ["New in 2.0"](docs/MIGRATING.md#new-in-20).
+
+- `effect-diagram/Layers`: the usual services in one `Effect.provide` (`headless`, `render`, `browser`, `test`).
+- `effect-diagram/Visual`: graphics that are no diagram, from rows, columns, text and boxes, with refs, connectors
+  and frames.
+- `effect-diagram/Story`, `Motion.gen` (each clip yielded with `yield*`, as in `Effect.gen`), `Motion.audit`,
+  `Frames.stream` and `effect-diagram/Video`: a diagram at several moments, scripted, audited and filmed through an
+  encoder the host provides. A story's JSON films through `effect-diagram render story.json`, and through the
+  agent's `animate` verb.
+- `Drag.target`, `effect-diagram/Stage` and `DragTesting.feel`: a drag over any state, its runtime on a page, and 18
+  laws of feel with no browser.
+- Boards: `Board.batch`, `bindings`, a camera, `BoardView.make` with plugins, and `effect-diagram/Board/EventLog`.
+- `effect-diagram/Solver` (with `Layout.layerBuiltins`, `Layout.route` and `effect-diagram/Elk`) and
+  `Png.layerAuto`: the layout solver and the rasterizer as services a program swaps.
+- `effect-diagram/AgUi`: the agent's verbs as an AG-UI handler.
+- `effect-diagram/Units`, `Scene.unproject`, `Scene.CombinerDefs`, and a `Curve` itself wherever a clip or a signal
+  takes a curve.
+- The command line: `--watch`, `--otlp[=url]`, and pictures by address through a config's `assets` slot.

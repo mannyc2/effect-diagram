@@ -23,12 +23,19 @@ export interface PlaceOptions {
 const apply = (m: Matrix | undefined, p: Point): Point =>
   m === undefined ? p : { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] }
 
+/**
+ * Two sets of defs as one: each family (`fills`, `effects`) merged by name, the second's def of a name replacing
+ * the first's, and a family neither has left out. Associative, and `{}` changes nothing on either side.
+ */
+export const combineDefs = (first: Defs, second: Defs): Defs => ({
+  ...((first.fills !== undefined || second.fills !== undefined) && { fills: { ...first.fills, ...second.fills } }),
+  ...((first.effects !== undefined || second.effects !== undefined) &&
+    { effects: { ...first.effects, ...second.effects } })
+})
+
+/** A host's defs over its guest's. */
 const mergeDefs = (host: Defs | undefined, guest: Defs | undefined): Defs | undefined =>
-  host === undefined
-    ? guest
-    : guest === undefined
-    ? host
-    : { fills: { ...guest.fills, ...host.fills }, effects: { ...guest.effects, ...host.effects } }
+  host === undefined ? guest : guest === undefined ? host : combineDefs(guest, host)
 
 /** The host with the guest placed in it; a guest placed before under the same id is replaced. */
 export const place = (host: Scene, guest: Scene, placement: PlaceOptions): Scene => {

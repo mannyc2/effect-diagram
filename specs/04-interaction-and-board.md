@@ -65,7 +65,7 @@ export interface FeelConfig {
   readonly admitPx: Units.ScreenPx      // 64 screen px (displacement-based, capped <= 1/3 fade per frame)
   readonly stickinessPx: Units.ScreenPx // 8 screen px
   readonly farPx: Units.ScreenPx        // 48 screen px
-  readonly jitterPx: Units.ScreenPx     // 2 screen px (below jitter radius, admit by time with admitMs, but on a walk of short steps, M5)
+  readonly jitterPx: Units.ScreenPx     // 2 screen px (below jitter radius, admit by time with admitMs)
   readonly admitMs: Units.Ms            // 120 ms
 }
 export class Feel extends /*#__PURE__*/ Context.Reference<FeelConfig>(

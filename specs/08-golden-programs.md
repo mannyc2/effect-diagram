@@ -42,9 +42,10 @@ _Built 2026-12-15 as a golden test (`g4.test.ts`, M3), over the real `Board/Even
 
 - _G4: `BoardView` is its own module, `effect-diagram/BoardView`; the model type is `Flowchart.Model_` here too;
   `react`'s unused `changed` is `_changed`, and it maps and filters with `effect/Array` (the lint's
-  `prefer-effect-array`). The delete it leaves to its reader can't be a plain remove: `Patch.apply` refuses a model
-  whose edge names a node that is gone (`dangling-ref`), so `keepEdgesAttached` never sees a dangling edge, and the
-  test deletes with `Patch.remove`, which takes the node's edges in the same patch._
+  `prefer-effect-array`). The delete it leaves to its reader may be a plain remove: `Patch.apply` alone refuses a
+  model whose edge names a node that is gone (`dangling-ref`), and the board mends such a refusal with its bindings
+  (M5): `keepEdgesAttached` reacts to the model the remove leaves, and the two land as one commit and one undo step.
+  `Patch.remove`, which takes the node's edges in the same patch, needs no binding._
 
 _Still open, each settled when its program is built ([FINISH.md](FINISH.md)):_
 

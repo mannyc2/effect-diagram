@@ -5,8 +5,10 @@
  * writing an event no handler takes), where every later store and sync on the log finds it. The handlers hear a
  * local write and a remote's alike, so a sync wakes for both.
  */
+import type * as Look from "@effect-diagram/scene/Look"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as EventLog from "effect/eventlog/EventLog"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -26,16 +28,31 @@ export interface Replica {
   readonly held: ReadonlyArray<Entry>
   /** The pulls the replica's board landed (`sync`): its commits that offered the store no entry. */
   readonly pulls: number
+  /** The board a sync first bound the replica for: no other board's sync may take its id. */
+  readonly board?: Syncer | undefined
 }
 
 const UNBOUND: Replica = { document: undefined, held: [], pulls: 0 }
 
+/** A board as a sync binds it: what it was made with, where its replay starts. */
+export interface Syncer {
+  readonly made: { readonly model: unknown; readonly look: Look.Look }
+}
+
+/**
+ * What the log's syncs hear: an event of the board's the log took, a local write's or a remote's; or an entry of a
+ * replica's the log refused to write (`write`), so its sync stops waiting for it.
+ */
+export type Heard = DiagramEvent | { readonly _tag: "WriteRefused"; readonly entry: Entry }
+
 /** The log's hub. */
 export class Hub extends /*#__PURE__*/ Context.Service<Hub, {
-  /** Every event of the board's the log took, a local write's or a remote's, as its handler heard it. */
-  readonly heard: TxPubSub.TxPubSub<DiagramEvent>
+  /** Every event of the board's the log took, as its handler heard it, and every entry it refused to write. */
+  readonly heard: TxPubSub.TxPubSub<Heard>
   /** Each replica, by its id. */
   readonly replicas: TxRef.TxRef<ReadonlyMap<string, Replica>>
+  /** Each document's start, by its id: the model and look the first board a sync bound to it was made with. */
+  readonly starts: TxRef.TxRef<ReadonlyMap<string, Syncer["made"]>>
 }>()("~effect-diagram/board/EventLog/Hub") {}
 
 type Registry = EventLog.Registry["Service"]
@@ -80,8 +97,9 @@ export const hubOf: Effect.Effect<Hub["Service"], never, Scope.Scope> = /*#__PUR
     return yield* Effect.die("BoardEventLog reads the event log's Registry, which EventLog.layerEventLog provides")
   }
   const fresh = Hub.of({
-    heard: yield* TxPubSub.unbounded<DiagramEvent>(),
-    replicas: yield* TxRef.make<ReadonlyMap<string, Replica>>(new Map())
+    heard: yield* TxPubSub.unbounded<Heard>(),
+    replicas: yield* TxRef.make<ReadonlyMap<string, Replica>>(new Map()),
+    starts: yield* TxRef.make<ReadonlyMap<string, Syncer["made"]>>(new Map())
   })
   const found = yield* Effect.sync(() => {
     const handler = registry.value.handlers.get("ModelPatched")
@@ -113,14 +131,41 @@ export const route = (hub: Hub["Service"], entry: Entry): Effect.Effect<string |
     return [undefined, withReplica(all, id, (r) => ({ ...r, held: [...r.held, entry] }))]
   }))
 
-/** A replica bound to `document` for a sync: the entries held for it, taken. A defect where a sync already runs. */
-export const bind = (hub: Hub["Service"], id: string, document: string): Effect.Effect<ReadonlyArray<Entry>> =>
-  Effect.tx(Effect.flatMap(TxRef.get(hub.replicas), (all) => {
+/**
+ * What is wrong with binding a board's replica to `document`, if anything: another board took its id (each board on a
+ * log needs its own, `Board.Options.replica`), a sync of it already runs, or the document's boards started from
+ * another model or look than this one's.
+ */
+const misuse = (replica: Replica, start: Syncer["made"] | undefined, id: string, board: Syncer) => {
+  if (replica.board !== undefined && replica.board !== board) {
+    return `replica ${id} is another board's: each board on one event log needs its own replica id`
+  }
+  if (replica.document !== undefined) {
+    return `board ${id} already syncs document ${replica.document}: one sync at a time`
+  }
+  const same = start === undefined ||
+    (Equal.equals(start.model, board.made.model) && Equal.equals(start.look, board.made.look))
+  return same ? undefined : `board ${id} starts from another model or look than the document's other boards`
+}
+
+/**
+ * A replica bound to `document` for a sync of `board`: the entries held for it, taken. A defect where another board
+ * took the replica's id, a sync of it already runs, or the document's boards started from another model or look.
+ */
+export const bind = (
+  hub: Hub["Service"],
+  id: string,
+  document: string,
+  board: Syncer
+): Effect.Effect<ReadonlyArray<Entry>> =>
+  Effect.tx(Effect.gen(function*() {
+    const [all, starts] = [yield* TxRef.get(hub.replicas), yield* TxRef.get(hub.starts)]
     const replica = replicaOf(all, id)
-    if (replica.document !== undefined) {
-      return Effect.die(`board ${id} already syncs document ${replica.document}: one sync at a time`)
-    }
-    return Effect.as(TxRef.set(hub.replicas, withReplica(all, id, (r) => ({ ...r, document, held: [] }))), replica.held)
+    const wrong = misuse(replica, starts.get(document), id, board)
+    if (wrong !== undefined) return yield* Effect.die(wrong)
+    yield* TxRef.set(hub.replicas, withReplica(all, id, (r) => ({ ...r, document, held: [], board })))
+    if (!starts.has(document)) yield* TxRef.set(hub.starts, new Map(starts).set(document, board.made))
+    return replica.held
   }))
 
 /** A replica let go by its sync: its board's entries held for the next. */
@@ -133,13 +178,23 @@ export const pulled = (hub: Hub["Service"], id: string): Effect.Effect<void> =>
 
 /**
  * An entry written to the log as its document's event, at its time. A log that fails to take it says so in the log
- * (`Effect.logError`): the store's append does not fail.
+ * (`Effect.logError`) and to the syncs (`WriteRefused`), whose board then takes the edit back: the store's append does
+ * not fail.
  */
-export const write = (log: EventLog.EventLog["Service"], document: string, entry: Entry): Effect.Effect<void> => {
-  const payload = { documentId: document, hlc: entry.hlc, patch: entry.patch }
+export const write = (
+  hub: Hub["Service"],
+  log: EventLog.EventLog["Service"],
+  document: string,
+  entry: Entry
+): Effect.Effect<void> => {
+  const payload = { documentId: document, hlc: entry.hlc, patch: entry.patch, by: entry.by }
   const event = entry.target === "model" ? "ModelPatched" : "LookPatched"
   return Effect.catchCause(
     Effect.asVoid(log.write({ schema, event, payload })),
-    (cause) => Effect.logError("BoardEventLog: an entry not written", cause)
+    (cause) =>
+      Effect.andThen(
+        Effect.logError("BoardEventLog: an entry not written", cause),
+        Effect.tx(TxPubSub.publish(hub.heard, { _tag: "WriteRefused", entry }))
+      )
   )
 }

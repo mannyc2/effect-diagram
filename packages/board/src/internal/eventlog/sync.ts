@@ -10,7 +10,8 @@
  * pull that leaves its part alone leaves the drag in hand.
  *
  * Every pull waits till the sync has heard every commit of the board's own (its version less its pulls), so a pull
- * never takes back an edit whose entry is still on its way to the log.
+ * never takes back an edit whose entry is still on its way to the log. An entry the log refused to write counts as
+ * heard: the board is told (`Refused`), and the next pull takes the edit back, as no replica has it.
  */
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Look from "@effect-diagram/scene/Look"
@@ -26,7 +27,7 @@ import * as TxQueue from "effect/TxQueue"
 import type { Board } from "../board/boardTypes.ts"
 import * as Commits from "../board/commit.ts"
 import * as Hlc from "../board/hlc.ts"
-import { type Live, liveOf } from "../board/live.ts"
+import { issue, type Live, liveOf, tell } from "../board/live.ts"
 import { lookBack } from "../board/rebase.ts"
 import { byTime, type DiagramEvent, eventsIn } from "./events.ts"
 import * as Hubs from "./hub.ts"
@@ -55,6 +56,8 @@ interface Syncing {
   readonly known: Map<string, DiagramEvent>
   /** The log's entries the sync has read, by id. */
   readonly read: Set<string>
+  /** How many of the board's own entries the log refused to write (`WriteRefused`). */
+  refused: number
   readonly seams: Seams
 }
 
@@ -63,15 +66,30 @@ const keyOf = (event: DiagramEvent): string => {
   return `${event._tag}@${wallMs}:${logical}:${replicaId}`
 }
 
-/** The document's events taken in, and the board's clock moved past the latest another replica made (`Hlc.receive`). */
-const learn = (s: Syncing, events: ReadonlyArray<DiagramEvent>): Effect.Effect<void> => {
+/** An entry of the board's own the log refused to write: counted as heard, and told on the board's bus. */
+const refusedOf = (s: Syncing, entry: Hubs.Heard): Effect.Effect<void> => {
+  if (entry._tag !== "WriteRefused" || entry.entry.hlc.replicaId !== s.own) return Effect.void
+  s.refused += 1
+  const { by = "user", patch } = entry.entry
+  return tell(s.live, { _tag: "Refused", patch, problems: [issue("the event log refused the edit")], by })
+}
+
+/**
+ * The document's events taken in, and the board's clock moved past the latest another replica made (`Hlc.receive`);
+ * the board's own entries the log refused, told.
+ */
+const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<void> => {
   const theirs: Array<Hlc.Hlc> = []
+  const refused = Array.filter(events, (event) => event._tag === "WriteRefused")
   for (const event of events) {
-    if (event.payload.documentId !== s.document) continue
+    if (event._tag === "WriteRefused" || event.payload.documentId !== s.document) continue
     s.known.set(keyOf(event), event)
     if (event.payload.hlc.replicaId !== s.own) theirs.push(event.payload.hlc)
   }
-  return Array.isArrayNonEmpty(theirs) ? Commits.hear(s.live, Array.max(theirs, Hlc.Order)) : Effect.void
+  return Effect.andThen(
+    Array.isArrayNonEmpty(theirs) ? Commits.hear(s.live, Array.max(theirs, Hlc.Order)) : Effect.void,
+    Effect.forEach(refused, (event) => refusedOf(s, event), { concurrency: 1, discard: true })
+  )
 }
 
 /**
@@ -115,7 +133,7 @@ type Stepped = "Done" | "Wait" | "Again"
 const step = (s: Syncing): Effect.Effect<Stepped> =>
   Effect.gen(function*() {
     const doc = s.live.doc.value
-    if (mine(s) < doc.version - Hubs.replicaOf(s.hub.replicas.value, s.own).pulls) return "Wait"
+    if (mine(s) + s.refused < doc.version - Hubs.replicaOf(s.hub.replicas.value, s.own).pulls) return "Wait"
     const to = yield* replay(s.live, [...s.known.values()], s.seams.order(s.own), s.seams.accepts)
     const patches = [
       ["model", s.live.diagram.differ.diff(doc.model, to.model)],
@@ -140,7 +158,8 @@ const settle = (s: Syncing): Effect.Effect<void> =>
 /**
  * A board kept in step with its document in the event log, as long as the scope: bound, its held entries written,
  * caught up once before it returns, then stepped each time the log takes one of the document's events. A defect for
- * a board made with no store, and for a second sync of one board at once.
+ * a board made with no store, a second sync of one board at once, a replica id another board's sync took, and a board
+ * that starts from another model or look than the document's other boards (`Hubs.bind`).
  */
 export const make = (seams: Seams) =>
 <M>(
@@ -157,9 +176,9 @@ export const make = (seams: Seams) =>
     const own = live.doc.value.hlc.replicaId
     const document = options.documentId
     const heard = yield* TxPubSub.subscribe(hub.heard)
-    const held = yield* Effect.acquireRelease(Hubs.bind(hub, own, document), () => Hubs.unbind(hub, own))
-    yield* Effect.forEach(held, (entry) => Hubs.write(log, document, entry), { concurrency: 1, discard: true })
-    const s: Syncing = { live, hub, log, own, document, known: new Map(), read: new Set(), seams }
+    const held = yield* Effect.acquireRelease(Hubs.bind(hub, own, document, live), () => Hubs.unbind(hub, own))
+    const s: Syncing = { live, hub, log, own, document, known: new Map(), read: new Set(), refused: 0, seams }
+    yield* Effect.forEach(held, (entry) => Hubs.write(hub, log, document, entry), { concurrency: 1, discard: true })
     yield* Effect.flatMap(TxQueue.clear(heard), (events) => learn(s, events))
     yield* settle(s)
     yield* Effect.forkScoped(

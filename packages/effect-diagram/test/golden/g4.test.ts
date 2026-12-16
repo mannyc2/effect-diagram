@@ -14,9 +14,10 @@
  *
  * Read against the real API, as M1 read G1 and G6, and listed in spec 08 §2: the program runs as written once its
  * `react` maps and filters with `effect/Array`, as the lint asks (spec 08's text now does). Its delete is the one thing
- * it leaves to the reader, and a plain `remove /nodes/db` is refused (`Patch.apply` checks the model, and e2 would name
- * a node that is gone, `dangling-ref`), so the binding `keepEdgesAttached` never sees a dangling edge: the test deletes
- * db with `Patch.remove`, which removes the edges that must name it in the same patch.
+ * it leaves to the reader: a plain remove of db (`/nodes/2`), which the check alone refuses (e2 would name a node that
+ * is gone, `dangling-ref`). The board mends such a refusal with its bindings (M5): `keepEdgesAttached` reacts to the
+ * model the remove leaves, removing e2, and the two land as one patch, one undo step. `Patch.remove`, which removes the
+ * edges that must name db in the same patch, lands the same model with no binding's help.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
@@ -159,14 +160,21 @@ describe("Golden program 4", () => {
   it.effect("deleting db removes e2, and one undo gives back both", () =>
     Effect.gen(function*() {
       const { board } = yield* makeInteractiveBoard(input)
+      // A plain remove of db: the binding removes e2, which would name a node that is gone, in the same commit.
+      yield* board.edit([{ op: "remove", path: "/nodes/2" }])
+      expect(yield* modelOf(board)).toEqual(withoutDb)
+      expect((yield* SubscriptionRef.get(board.state)).version).toBe(2)
+      yield* board.undo
+      expect(yield* modelOf(board)).toEqual(batched)
       yield* board.edit(Patch.remove(Flowchart.Flowchart)(yield* modelOf(board), { collection: "nodes", id: "db" }))
       expect(yield* modelOf(board)).toEqual(withoutDb)
       yield* board.undo
       expect(yield* modelOf(board)).toEqual(batched)
-      // A plain remove of db is refused: e2 would name a node that is gone.
-      const refused = yield* Effect.exit(board.edit([{ op: "remove", path: "/nodes/2" }]))
+      // With no binding, the plain remove is refused: e2 would name a node that is gone.
+      const bare = yield* Board.make(Flowchart.Flowchart, batched)
+      const refused = yield* Effect.exit(bare.edit([{ op: "remove", path: "/nodes/2" }]))
       expect(Exit.isFailure(refused)).toBe(true)
-      expect(yield* modelOf(board)).toEqual(batched)
+      expect(yield* modelOf(bare)).toEqual(batched)
       // Planted: db's delete as two steps (e2, then db), which one undo gives back only half of.
       yield* board.edit([{ op: "remove", path: "/edges/1" }])
       yield* board.edit([{ op: "remove", path: "/nodes/2" }])

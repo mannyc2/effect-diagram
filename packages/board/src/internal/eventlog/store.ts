@@ -22,7 +22,7 @@ export const layer: Layer.Layer<Persistence, never, EventLog.EventLog> = /*#__PU
           memory.append(entry),
           Effect.flatMap(
             route(hub, entry),
-            (document) => (document === undefined ? Effect.void : write(log, document, entry))
+            (document) => (document === undefined ? Effect.void : write(hub, log, document, entry))
           )
         ),
       entries: memory.entries

@@ -18,13 +18,16 @@ import * as Stream from "effect/Stream"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import type { Author } from "./boardTypes.ts"
 import * as Hlc from "./hlc.ts"
 
-/** One kept edit: its clock time, its patch, and whether it changed the model or the look. */
+/** One kept edit: its clock time, its patch, whether it changed the model or the look, and who made it. */
 export interface Entry {
   readonly hlc: Hlc.Hlc
   readonly patch: Patch.Patch
   readonly target: "model" | "look"
+  /** Who made the edit (`Change.by`); absent, the user. */
+  readonly by?: Author | undefined
 }
 
 /** Where a board keeps its commits, when the host provides one (read optionally, PAT-03). */

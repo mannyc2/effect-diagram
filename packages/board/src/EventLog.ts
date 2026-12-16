@@ -21,8 +21,10 @@
  * writes it.
  *
  * Boards that sync one document start from the same model and look, each with a replica id of its own (a fresh one
- * unless `Board.Options.replica` gives one). The look is the log's once one of its events says anything of it; until
- * then the host's live theme keeps it.
+ * unless `Board.Options.replica` gives one): on one log, a sync that meets a board another took the id of, or one
+ * that starts elsewhere, is a defect. The look is the log's once one of its events says anything of it; until then
+ * the host's live theme keeps it. A write the log refuses is told on the board's events (`Refused`), and the board's
+ * next pull takes the edit back.
  *
  * Never in the root barrel: `effect-diagram/Board/EventLog`.
  *
@@ -46,8 +48,9 @@ export { HlcSchema } from "./internal/eventlog/events.ts"
 
 /**
  * The board's events in an event log, each keyed by its document (its primary key) and carrying its time: a patch to
- * the model (`ModelPatched`) or the look (`LookPatched`), `{ documentId, hlc, patch }`, and a snapshot of the document
- * (`SnapshotCompacted`), `{ documentId, hlc, snapshot }`, which holds its model, encoded, and its look.
+ * the model (`ModelPatched`) or the look (`LookPatched`), `{ documentId, hlc, patch, by }` (`by`, its author, absent
+ * for the user), and a snapshot of the document (`SnapshotCompacted`), `{ documentId, hlc, snapshot }`, which holds
+ * its model, encoded, and its look.
  * @stability unstable
  */
 export const DiagramEvents = Events.DiagramEvents

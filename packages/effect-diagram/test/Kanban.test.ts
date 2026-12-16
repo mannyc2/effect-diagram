@@ -1,3 +1,4 @@
+import { OrderKey } from "@effect-diagram/doc/Order"
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
@@ -213,4 +214,26 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
         Array.map(["a", "b", "c"], (id) => keyOf(again, id))
       )
     }))
+
+  it("a move between two cards keyed alike keys their column again first (two moves at once to one place)", () => {
+    // a and b both at V, as two boards that each moved a card to Todo's top left them: no key lies between V and V, so
+    // the move used to throw. Todo shows a, b (equal keys, the list's order) and is keyed again in that order: a at
+    // the middle of no bounds, V (digit 31 of 62), b between V and the end, l (31 + 62 over 2, 46.5, taken up to 47).
+    // Then c between a and b: 31 + 47 over 2, 39, d.
+    const V = OrderKey.make("V")
+    const model: Model = {
+      columns: [{ id: "todo", name: "Todo" }, { id: "done", name: "Done" }],
+      cards: [
+        { id: "a", name: "Alpha", column: "todo", order: V },
+        { id: "b", name: "Bravo", column: "todo", order: V },
+        { id: "c", name: "Charlie", column: "done" }
+      ]
+    }
+    const moved = move(model, 2, { column: "todo", index: 1 })
+    expect(Array.map(moved.cards, (c) => [c.id, c.column, c.order])).toEqual([
+      ["a", "todo", "V"],
+      ["b", "todo", "l"],
+      ["c", "todo", "d"]
+    ])
+  })
 })

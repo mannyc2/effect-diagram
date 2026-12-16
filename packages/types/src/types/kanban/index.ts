@@ -49,9 +49,11 @@ export interface MoveTo {
 
 const moveWith = (model: Board, card: number, to: MoveTo): Board => {
   const others = Array.filter(placesIn(model.cards, to.column), (i) => i !== card)
-  // A column with an unkeyed card is keyed first, in the order it shows, so the keys say what it shows.
+  // A column whose keys do not say what it shows, a card unkeyed or two keyed alike (two moves at once to one place),
+  // is keyed first, in the order it shows, so there is a key between any two neighbours.
   const keyed = new Map<number, Ordered.OrderKey>()
-  if (Array.some(others, (i) => model.cards[i]?.order === undefined)) {
+  const keys = Array.map(others, (i) => model.cards[i]?.order)
+  if (Array.some(keys, (k, n) => k === undefined || (n > 0 && (keys[n - 1] ?? "") >= k))) {
     Array.reduce(others, Option.none<Ordered.OrderKey>(), (before, i) => {
       const key = Ordered.keyBetween(before, Option.none())
       keyed.set(i, key)
@@ -75,8 +77,9 @@ const moveWith = (model: Board, card: number, to: MoveTo): Board => {
 /**
  * Moves the card at `card` (its index in `cards`) to `to.column` at `to.index` among that column's other cards as it
  * shows them, by giving it an `order` key between its new neighbours': the list keeps its order, so a move is one
- * field and two moves at once never move each other's card. A column with an unkeyed card is keyed first, in the order
- * it shows. A card outside the list changes nothing.
+ * field and two moves at once never move each other's card. A column with an unkeyed card, or two cards keyed alike (as
+ * two moves at once to one place leave them), is keyed first, in the order it shows. A card outside the list changes
+ * nothing.
  */
 export const move: {
   (card: number, to: MoveTo): (model: Board) => Board

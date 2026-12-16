@@ -10,7 +10,7 @@
  * Why no lock: `v2/p4-board` ran every commit under a `Semaphore(1)` with `accept` inside it, so its compare-and-set
  * could never contend, and a commit interrupted between its `TxRef` and its state left every later edit refused.
  */
-import type * as Patch from "@effect-diagram/doc/Patch"
+import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Look from "@effect-diagram/scene/Look"
@@ -22,6 +22,8 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
@@ -45,7 +47,7 @@ import {
   tell
 } from "./live.ts"
 import { play } from "./play.ts"
-import { positions } from "./positions.ts"
+import { encoded, type On, positions } from "./positions.ts"
 import { type Applied, apply, type Refusal, since } from "./rebase.ts"
 
 /**
@@ -149,12 +151,38 @@ const reactions = <M>(bindings: ReadonlyArray<Binding<M>>, model: M): Option.Opt
 type Reacted<M> = Applied<M> & { readonly patch: Patch.Patch }
 
 /**
+ * A model patch the check refuses only for references it leaves naming nothing (`dangling-ref`), which a binding may
+ * mend (a node's delete, its edges kept attached): the patch applied unchecked and read loosely, the bindings'
+ * reactions to what it leaves, and the two applied, checked, as one patch. The refusal stands where no binding reacts,
+ * or the two together are refused too.
+ */
+const mended = <M, E>(live: Live<M, E>, s: On<M>, patch: Patch.Patch, refused: Refusal): Reacted<M> | Refusal => {
+  const dangling = refused.problems.length > 0 && Array.every(refused.problems, (p) => p.code === "dangling-ref")
+  if (!dangling || live.bindings.length === 0) return refused
+  const raw = Patch.applyUnchecked(live.diagram)(encoded(live.diagram, s.model), patch)
+  const loose = Result.isSuccess(raw) ? Schema.decodeUnknownResult(live.diagram.schema)(raw.success) : undefined
+  if (loose === undefined || Result.isFailure(loose)) return refused
+  const fix = reactions(live.bindings, loose.success)
+  if (Option.isNone(fix)) return refused
+  const whole = [...patch, ...fix.value]
+  const next = apply(live.diagram, s, "model", whole)
+  return "error" in next ? refused : { ...next, patch: whole }
+}
+
+/**
  * An edit with the bindings' reactions landed in it, round by round up to `ROUNDS`: one patch and one inverse, so the
  * edit and what it made the bindings do land in one commit and one undo step. (`v2/p4-board` landed each round as a
  * commit of its own and merged it into the edit's step only while the history was below its cap.)
  */
-const reacted = <M, E>(live: Live<M, E>, patch: Patch.Patch, first: Applied<M>): Reacted<M> | Refusal => {
-  let now: Reacted<M> = { ...first, patch }
+const reacted = <M, E>(
+  live: Live<M, E>,
+  s: On<M>,
+  patch: Patch.Patch,
+  first: Applied<M> | Refusal
+): Reacted<M> | Refusal => {
+  const start = "error" in first ? mended(live, s, patch, first) : { ...first, patch }
+  if ("error" in start) return start
+  let now: Reacted<M> = start
   for (let round = 0; round < live.rounds; round++) {
     const fix = reactions(live.bindings, now.model)
     if (Option.isNone(fix)) return now
@@ -263,11 +291,11 @@ const doing = <M, E>(
     const patch = since(live.diagram, base.doc, base.landed, target, made.value, request.base)
     if ("message" in patch) return yield* refuseFor(live, made.value, patch.message, patch.at, by)
     const first = apply(live.diagram, base.doc, target, patch)
-    const next: Reacted<M> | Refusal = "error" in first
+    const next: Reacted<M> | Refusal = target === "model"
+      ? reacted(live, base.doc, patch, first)
+      : "error" in first
       ? first
-      : target === "look"
-      ? { ...first, patch }
-      : reacted(live, patch, first)
+      : { ...first, patch }
     const all = "error" in next ? patch : next.patch
     const landed = yield* landing(live, base, target, by, [all, next])
     const step: Histories.Step = { target, patch: all, inverse: landed.undo, by }
@@ -367,7 +395,7 @@ export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<O
       yield* TxRef.update(live.landed, (all) => Array.takeRight([...all, landed], live.cap))
     }
     if (live.outbox !== undefined && p.pulled !== true) {
-      yield* TxQueue.offer(live.outbox, { hlc: next.hlc, patch: p.patch, target: p.target })
+      yield* TxQueue.offer(live.outbox, { hlc: next.hlc, patch: p.patch, target: p.target, by: p.by })
     }
     return { _tag: "Landed", doc: next, hoverGone: false } as const
   })

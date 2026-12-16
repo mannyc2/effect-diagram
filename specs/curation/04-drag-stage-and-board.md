@@ -612,6 +612,8 @@ export interface Entry {
   readonly hlc: Hlc
   readonly patch: Patch.Patch
   readonly target: "model" | "look"
+  /** Who made the edit (`Change.by`); absent, the user. A replay asks `accept` as this author. */
+  readonly by?: Author | undefined
 }
 /** Read optionally (PAT-03). `entries`: every kept entry in clock order, then each one appended later, none lost. */
 export class Persistence extends /*#__PURE__*/ Context.Service<Persistence, {

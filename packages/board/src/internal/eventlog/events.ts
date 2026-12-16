@@ -15,6 +15,8 @@ import * as EventLog from "effect/eventlog/EventLog"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import type { Author } from "../board/boardTypes.ts"
 import * as Hlc from "../board/hlc.ts"
 
 /** A time on a replica's hybrid logical clock (`Board.Hlc`), as an event carries it. */
@@ -24,8 +26,23 @@ export const HlcSchema: Schema.Codec<Hlc.Hlc> = /*#__PURE__*/ Schema.Struct({
   replicaId: Schema.String
 })
 
-/** A patch to a document's model (`ModelPatched`) or look (`LookPatched`), at its time. */
-const Patched = /*#__PURE__*/ Schema.Struct({ documentId: Schema.String, hlc: HlcSchema, patch: Patch.Patch })
+/**
+ * A patch to a document's model (`ModelPatched`) or look (`LookPatched`), at its time, and who made it (`by`, a
+ * `Board.Author`; absent, the user), which a replay asks the page's `accept` as. A plain string, as the log's binary
+ * layout tells no union of strings apart (`authorOf` reads it).
+ */
+const Patched = /*#__PURE__*/ Schema.Struct({
+  documentId: Schema.String,
+  hlc: HlcSchema,
+  patch: Patch.Patch,
+  by: /*#__PURE__*/ Schema.optional(Schema.String)
+})
+
+const isAuthor = (by: string): by is Author =>
+  by === "user" || by === "fix" || by === "undo" || String.startsWith("agent:")(by)
+
+/** An event's author (`by`) as the board's: the user where it names none the board knows. */
+export const authorOf = (by: string | undefined): Author => (by !== undefined && isAuthor(by) ? by : "user")
 
 /** A document as it stood at a time (`SnapshotCompacted`): what a replay starts from in place of the entries before. */
 const Snapshot = /*#__PURE__*/ Schema.Struct({ documentId: Schema.String, hlc: HlcSchema, snapshot: Schema.Unknown })

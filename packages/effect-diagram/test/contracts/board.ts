@@ -285,6 +285,8 @@ export interface Entry {
   readonly hlc: Hlc
   readonly patch: Patch.Patch
   readonly target: "model" | "look"
+  /** Who made the edit (`Change.by`); absent, the user. A replay asks `accept` as this author. */
+  readonly by?: Author | undefined
 }
 
 declare const PersistenceKey: Context.ServiceClass<Persistence, "~effect-diagram/board/Persistence", {

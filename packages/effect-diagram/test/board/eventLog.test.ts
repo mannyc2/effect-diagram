@@ -12,10 +12,12 @@ import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as Testing from "effect-diagram/testing"
 import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventJournal from "effect/eventlog/EventJournal"
 import * as EventLog from "effect/eventlog/EventLog"
+import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -27,6 +29,30 @@ const DOCUMENT = "kanban"
 
 const inMemory = EventLog.layerEventLog.pipe(
   Layer.provide(EventJournal.layerMemory),
+  Layer.provide(
+    Layer.succeed(
+      EventLog.Identity,
+      EventLog.Identity.of({ publicKey: "test", privateKey: Redacted.make(new Uint8Array(32)) })
+    )
+  )
+)
+
+/** Whether the journal below refuses every write, as a full disk or a closed database would. */
+const disk = { refusing: false }
+
+/** `inMemory` over a journal that refuses every write while `refusing`, before any handler runs. */
+const refusable = EventLog.layerEventLog.pipe(
+  Layer.provide(Layer.effect(
+    EventJournal.EventJournal,
+    Effect.map(EventJournal.makeMemory, (journal) =>
+      EventJournal.EventJournal.of({
+        ...journal,
+        writeMany: (options) =>
+          disk.refusing
+            ? Effect.fail(new EventJournal.EventJournalError({ method: "writeMany", cause: "refused" }))
+            : journal.writeMany(options)
+      }))
+  )),
   Layer.provide(
     Layer.succeed(
       EventLog.Identity,
@@ -111,5 +137,86 @@ describe("Board/EventLog", () => {
       }
       yield* both(a, b, unnamed)
       expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(unnamed)
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+
+  /**
+   * An agent's edit is asked of `accept` as the agent's on replay too: the event carries its author. Board a moves a
+   * into Doing as `agent:bot`; then a syncs, and the replay asks its `accept` of that one event again. The authors a's
+   * page is asked about, in order: the edit's, then the replay's, both `agent:bot` (the replay's was "user").
+   */
+  it.effect("a replay asks accept of an edit as its author", () =>
+    Effect.gen(function*() {
+      const asked: Array<Board.Author> = []
+      const a = yield* Board.makeRecorded(Kanban.Kanban)(initial, {
+        accept: (c) => Effect.sync(() => (asked.push(c.by), accept(c))),
+        animate: false,
+        replica: "a"
+      }).pipe(Effect.provide(BoardEventLog.layer))
+      const [first] = scenario.edits[0]
+      if (first !== undefined) yield* a.board.update(first, { by: "agent:bot" })
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      yield* a.settle
+      expect(asked).toEqual(["agent:bot", "agent:bot"])
+      expect(Array.map(yield* BoardEventLog.events(DOCUMENT), (e) => "by" in e.payload ? e.payload.by : undefined))
+        .toEqual(["agent:bot"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+
+  /**
+   * A write the log refuses reaches the board's sync: the board is told (`Refused`), and the edit is taken back, as
+   * no replica has it; its pulls go on. a and b sync; the log refuses a's move of a into Doing, which a showed: a is
+   * told it refused, and its pull takes the move back to `initial`. Then the log takes b's rename of c, which reaches
+   * a: `initial` with c renamed. (Before, a's sync waited for the refused move's event forever: a kept the move and
+   * never heard the rename.)
+   */
+  it.effect("a write the log refuses is told, taken back, and the pulls go on", () =>
+    Effect.gen(function*() {
+      const [a, b] = [yield* made("a"), yield* made("b")]
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+      const [move, rename] = [scenario.edits[0][0], scenario.edits[1][1]]
+      if (move === undefined || rename === undefined) return
+      disk.refusing = true
+      yield* a.board.update(move)
+      yield* both(a, b, initial)
+      disk.refusing = false
+      yield* b.board.update(rename)
+      const renamed: Kanban.Model_ = {
+        ...initial,
+        cards: Array.map(initial.cards, (c) => (c.id === "c" ? { ...c, name: "Write the code, again" } : c))
+      }
+      yield* both(a, b, renamed)
+      expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(renamed)
+      const told = Array.filter(yield* a.events, (e) => e._tag === "Refused")
+      expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
+      expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(refusable, Testing.fixedText()))))
+  /**
+   * The setup's misuses on one log are defects of the sync that meets them: a board whose replica id another board's
+   * sync took (here after that sync ended, as two boards both given replica a), and a board that starts from another
+   * model than the document's first board (c, made with Ship v1 renamed). The first sync of each binds fine.
+   */
+  it.effect("a sync dies for a replica id another board took, and for a board that starts from another model", () =>
+    Effect.gen(function*() {
+      const defect = <A, E, R>(sync: Effect.Effect<A, E, R>) =>
+        Effect.map(
+          Effect.exit(Effect.scoped(sync)),
+          (exit) => (Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "ok")
+        )
+      const [first, second] = [yield* made("a"), yield* made("a")]
+      expect(yield* defect(BoardEventLog.sync(first.board, { documentId: DOCUMENT }))).toBe("ok")
+      expect(yield* defect(BoardEventLog.sync(second.board, { documentId: DOCUMENT }))).toContain(
+        "replica a is another board's: each board on one event log needs its own replica id"
+      )
+      const shipped: Kanban.Model_ = {
+        ...initial,
+        cards: Array.map(initial.cards, (c) => (c.id === "d" ? { ...c, name: "Ship v2" } : c))
+      }
+      const c = yield* Board.makeRecorded(Kanban.Kanban)(shipped, { animate: false, replica: "c" }).pipe(
+        Effect.provide(BoardEventLog.layer)
+      )
+      expect(yield* defect(BoardEventLog.sync(c.board, { documentId: DOCUMENT }))).toContain(
+        "board c starts from another model or look than the document's other boards"
+      )
+      expect(yield* defect(BoardEventLog.sync(c.board, { documentId: "another" }))).toBe("ok")
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
 })

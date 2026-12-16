@@ -61,12 +61,12 @@ const ZoomHud = /*#__PURE__*/ Component.provide(
   AtomRegistry.layer
 )
 
+// One for every call, so `zoomHud()` again is the same plugin to `BoardView.make`'s memo.
+const toolbar = <Msg>(h: Html.H<Msg>, adapter: Viewed) => ZoomHud(h, { props: { adapter } })
+
 /**
  * The board's zoom in its toolbar, in percent, with buttons that zoom out, in and back to 1 as the keys `-`, `+` and
  * `0` do on the board.
  * @stability experimental
  */
-export const zoomHud = <M>(): BoardPlugin<M> => ({
-  id: "zoomHud",
-  toolbar: (h, adapter) => ZoomHud(h, { props: { adapter } })
-})
+export const zoomHud = <M>(): BoardPlugin<M> => ({ id: "zoomHud", toolbar })

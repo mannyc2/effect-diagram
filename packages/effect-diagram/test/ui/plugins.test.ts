@@ -31,7 +31,9 @@ import type { View } from "effect/ui"
 import { Html, HtmlServer } from "effect/ui/html"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
+import { placedAll } from "../../../board/src/ui/board/definition.ts"
 import { guidesOf } from "../../../board/src/ui/board/plugins/snapGuides.ts"
+import { chordOf } from "../../../board/src/ui/board/update.ts"
 import { logged, mark } from "./log.ts"
 
 const kanban = Kanban.guide.example as KanbanModel
@@ -287,5 +289,30 @@ describe("BoardView.make", () => {
       // Another board's adapter draws otherwise: the comparison can fail.
       const narrow = yield* Board.make(Kanban, kanban, { width: 400 })
       expect(yield* html(BoardView.make(narrow.viewAdapter, { plugins }))).not.toBe(over)
+    })))
+
+  /**
+   * L6: a view that calls `make` on every render, its plugins made again each time, places them once: the same placed
+   * array for the same adapter and plugins (each by its id and members), so the chord Command memo (`chordOf`) hits.
+   * Another adapter, or another plugin made with its own arguments, is placed anew.
+   */
+  it.effect("places the same plugins over the same adapter once, made again or not", () =>
+    play(Effect.gen(function*() {
+      const board = yield* Board.make(Kanban, kanban, { width: 640 })
+      const fresh = (): ReadonlyArray<Plugin> => [
+        BoardView.plugins.zoomHud(),
+        BoardView.plugins.minimap(),
+        BoardView.plugins.snapGuides()
+      ]
+      const placed = placedAll(board.viewAdapter, fresh())
+      expect(placedAll(board.viewAdapter, fresh())).toBe(placed)
+      expect(chordOf(placedAll(board.viewAdapter, fresh()))).toBe(chordOf(placed))
+      expect(placedAll(board.viewAdapter, [])).not.toBe(placed)
+      const narrow = yield* Board.make(Kanban, kanban, { width: 400 })
+      expect(placedAll(narrow.viewAdapter, fresh())).not.toBe(placed)
+      const built = (): ReadonlyArray<Plugin> => [BoardView.plugins.build({ step: 100 })]
+      expect(placedAll(board.viewAdapter, built())).not.toBe(placedAll(board.viewAdapter, built()))
+      const kept = built()
+      expect(placedAll(board.viewAdapter, kept)).toBe(placedAll(board.viewAdapter, kept))
     })))
 })

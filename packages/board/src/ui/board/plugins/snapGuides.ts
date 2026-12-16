@@ -13,7 +13,7 @@ import { Component } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { boxesOf } from "../../drawing/parts.ts"
 import type { BoardPlugin } from "../definition.ts"
-import { Seen, ViewedSchema } from "../seen.ts"
+import { Seen, type Viewed, ViewedSchema } from "../seen.ts"
 import { isBoxed, overScene } from "./layer.ts"
 
 /**
@@ -106,11 +106,11 @@ const SnapGuides = /*#__PURE__*/ Component.provide(
   AtomRegistry.layer
 )
 
+// One for every call, so `snapGuides()` again is the same plugin to `BoardView.make`'s memo.
+const overlay = <Msg>(h: Html.H<Msg>, adapter: Viewed) => SnapGuides(h, { props: { adapter } })
+
 /**
  * Guide lines over the board while a drag's preview lines the held part up with another part.
  * @stability experimental
  */
-export const snapGuides = <M>(): BoardPlugin<M> => ({
-  id: "snapGuides",
-  overlay: (h, adapter) => SnapGuides(h, { props: { adapter } })
-})
+export const snapGuides = <M>(): BoardPlugin<M> => ({ id: "snapGuides", overlay })

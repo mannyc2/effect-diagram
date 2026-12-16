@@ -10,6 +10,7 @@ import * as Schema from "effect/Schema"
 import type { View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import type * as Board from "../../Board.ts"
+import { keyed, memoAll } from "../memo.ts"
 import { Heard } from "./heard.ts"
 import { BoardViewMessage, Scheme } from "./messages.ts"
 import { Seen, ViewedSchema } from "./seen.ts"
@@ -59,6 +60,23 @@ export const placedOf = <M>(plugin: BoardPlugin<M>, adapter: Board.ViewAdapter<M
     chord: chord && ((key, scheme) => chord(key, adapter, scheme))
   }
 }
+
+// Benign memo (PAT-19): a pure function of its keys, the adapter and each plugin's id and members, objects held weakly.
+const placings = /*#__PURE__*/ keyed<ReadonlyArray<Placed>>()
+
+/**
+ * The page's plugins placed over `adapter` (`placedOf`), the same array for the same adapter and plugins, each told by
+ * its id and members (L6): so `plugins.zoomHud()` made again is the same, and a view that calls `BoardView.make` on
+ * every render keeps its chord Command (`update.ts`'s `chordOf`). A plugin made with arguments (`build`, `cards`,
+ * `copy`) is the same only when the page keeps it.
+ * @stability experimental
+ */
+export const placedAll = <M>(adapter: Board.ViewAdapter<M>, plugins: ReadonlyArray<BoardPlugin<M>>) =>
+  memoAll(
+    placings,
+    [adapter, ...Array.flatMap(plugins, (p) => [p.id, p.overlay, p.toolbar, p.chord])],
+    () => Array.map(plugins, (plugin) => placedOf(plugin, adapter))
+  )
 
 const isPlaced = (u: unknown): u is ReadonlyArray<Placed> => Array.isArray(u)
 

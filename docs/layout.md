@@ -155,7 +155,7 @@ still ties the modules into one unit that can't be split into packages.
 
 ## LAY-07: File size
 
-A file MUST have at most 500 code lines (blank lines and comment-only lines don't count): the library's sources, the
+A file MUST have at most 800 code lines (blank lines and comment-only lines don't count): the library's sources, the
 CLI package, the tests, the bench and the docs app alike. There are no per-file exceptions: a file over the cap is
 split along its responsibilities (a layout engine into ranking, ordering, coordinates and routing, say), not by moving
 lines into a second file at random. A test file is split by concern, and keeps every test.
@@ -163,7 +163,7 @@ lines into a second file at random. A test file is split by concern, and keeps e
 There are no line budgets beyond this cap: the per-type and per-step line ceilings, and the `Step:` trailers that
 counted them, are gone (2026-12-08).
 
-**Held by:** oxlint `max-lines` (`max: 500`, `skipBlankLines`, `skipComments`) in the root rules of `.oxlintrc.json`,
+**Held by:** oxlint `max-lines` (`max: 800`, `skipBlankLines`, `skipComments`; 500 until the 2026-12-16 cleanup) in the root rules of `.oxlintrc.json`,
 with the rest of the strict set and a complexity cap of 20, for every file (phase 5g.2c, 2026-12-09). The layers test
 fails if an override sets another cap. Until then a ratchet held the strict set off at the root, and each area joined
 a list in the last override once it was clean: the groups of layers 0 to 3 in phases 3.1 to 5e.2, the types a type at

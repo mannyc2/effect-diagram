@@ -40,7 +40,7 @@ const decodeEdit = Schema.decodeUnknownResult(Edit)
 /** An edit under the policy, patched onto a page: the patch applies and the page decodes. The page, or why not. */
 export const patch = (doc: Page.Page, edit: Edit): Result.Result<Page.Page, string> => {
   const patched = Result.try({
-    try: () => JsonPatch.apply(edit.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json),
+    try: () => JsonPatch.apply(edit.ops, doc),
     catch: (e) => `the patch does not apply: ${e instanceof Error ? e.message : globalThis.String(e)}`
   })
   if (Result.isFailure(patched)) return Result.fail(patched.failure)
@@ -101,7 +101,7 @@ const valueAt = (doc: unknown, path: string): unknown =>
  * op ran, in reverse order. So undo is as small as the edit, and passes the same policy.
  */
 export const inverse = (before: Page.Page, edit: Edit): Edit => {
-  let doc = before as unknown as Schema.Json
+  let doc: Schema.Json = before
   const back: Array<typeof Op.Type> = []
   for (const op of edit.ops) {
     const parent = parentOf(op.path)
@@ -114,7 +114,7 @@ export const inverse = (before: Page.Page, edit: Edit): Edit => {
       )
     } else if (op.op === "remove") back.unshift({ op: "add", path, value: was ?? null })
     else back.unshift({ op: "replace", path, value: was ?? null })
-    doc = JsonPatch.apply([op] as JsonPatch.JsonPatch, doc)
+    doc = JsonPatch.apply([op], doc)
   }
   return { words: "Undone.", ops: back }
 }

@@ -23,6 +23,7 @@ import { drawBlocks, type Drawing, marksOf, prepare, scenesOf } from "../draw.ts
 import { tourFile, tourKeys } from "../files.ts"
 import { guidePath } from "../guidesPage.ts"
 import * as Page from "../Page.ts"
+import { isKey } from "../types.ts"
 import { BlockView } from "../views.ts"
 import type { Cast, CastEdit } from "./Cast.ts"
 import { castKey } from "./castKey.ts"
@@ -199,7 +200,9 @@ const checkSource = (b: Page.Block, own: Readonly<Record<string, Diagram.Any>>):
   if (b._tag !== "diagram" && b._tag !== "example") return undefined
   if (b.diagram.type !== undefined && own[b.diagram.type] !== undefined) return undefined
   try {
-    const p = prepare(b.diagram.format, b.diagram.text, b.diagram.type as never)
+    const type = b.diagram.type
+    // As the page draws the block (draw.ts): a type that is not one of the 33 reads as the text says.
+    const p = prepare(b.diagram.format, b.diagram.text, type !== undefined && isKey(type) ? type : undefined)
     const errors = Array.filter(p.found, (x) => x.severity === "error")
     return errors.length === 0 ? undefined : `block ${b.id}: ${Array.join(Array.map(errors, (e) => e.code), ", ")}`
   } catch (e) {

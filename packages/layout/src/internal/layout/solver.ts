@@ -108,7 +108,7 @@ const portsOf = (request: Solver.LayoutRequest) => {
   )
   const fixed = (node: string, port: string | undefined): Option.Option<PortSide> =>
     port === undefined || (modes.get(node) ?? "FREE") === "FREE" ? Option.none() : sideOf(specs.get(node)?.get(port))
-  return { specs, fixed }
+  return { specs, fixed, modes }
 }
 
 /**
@@ -175,7 +175,7 @@ const placePorts = (
   nodes: Record<string, Solver.PlacedNode>,
   edges: Readonly<Record<string, Solver.PlacedEdge>>
 ): boolean => {
-  const { fixed, specs } = portsOf(request)
+  const { fixed, modes, specs } = portsOf(request)
   const ends = new Map<string, Point>()
   let kept = true
   const take = (node: string, port: string | undefined, p: Point | undefined) => {
@@ -184,6 +184,15 @@ const placePorts = (
     const box = nodes[node]?.box
     const side = fixed(node, port)
     if (box !== undefined && Option.isSome(side) && !onSide(box, side.value, p)) kept = false
+    // The engines keep a port's side, not its offset: a fixed place it misses is a constraint unmet.
+    const [offset, mode] = [specs.get(node)?.get(port)?.offset, modes.get(node)]
+    if (
+      box !== undefined && Option.isSome(side) && offset !== undefined &&
+      (mode === "FIXED_POS" || mode === "FIXED_RATIO")
+    ) {
+      const want = sidePoint(box, side.value, offset)
+      if (Math.hypot(want.x - p.x, want.y - p.y) > 1e-6) kept = false
+    }
     ends.set(key, p)
   }
   for (const e of request.edges) {

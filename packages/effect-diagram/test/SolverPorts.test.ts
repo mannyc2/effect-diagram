@@ -3,7 +3,7 @@ import * as Layout from "effect-diagram/Layout"
 import * as Solver from "effect-diagram/Solver"
 import * as Effect from "effect/Effect"
 
-const request = (mode: "FREE" | "FIXED_SIDE"): Solver.LayoutRequest => ({
+const request = (mode: "FREE" | "FIXED_SIDE" | "FIXED_POS"): Solver.LayoutRequest => ({
   kind: "layered",
   direction: "TB",
   nodes: [
@@ -50,4 +50,17 @@ describe("ports as anchors in a solver's placement", () => {
       const placed = yield* Solver.solve({ ...request("FIXED_SIDE"), kind: "stress" })
       expect(placed.unhonored).toContain("PortConstraint")
     }).pipe(Effect.provide(Layout.layerEngine(Layout.stress))))
+
+  it.effect("the engines keep a port's side, not its offset: a FIXED_POS end off its offset is PortConstraint unhonored", () =>
+    Effect.gen(function*() {
+      // Without offsets FIXED_POS asks only for sides, which the engine keeps.
+      expect((yield* Solver.solve(request("FIXED_POS"))).unhonored).toEqual([])
+      // `out` at 10 px down a's right side: the engine brings the line in where it routes it, not there.
+      const base = request("FIXED_POS")
+      const nodes = [{ ...base.nodes[0]!, ports: [{ id: "out", side: "right" as const, offset: 10 }] }, base.nodes[1]!]
+      const placed = yield* Solver.solve({ ...base, nodes })
+      const [a, out] = [placed.nodes["a"]?.box, placed.nodes["a"]?.ports?.["out"]]
+      expect(out?.y).not.toBeCloseTo((a?.y ?? 0) + 10, 6)
+      expect(placed.unhonored).toEqual(["PortConstraint"])
+    }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
 })

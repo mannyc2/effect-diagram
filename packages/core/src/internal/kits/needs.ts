@@ -15,7 +15,7 @@ import type { Prepared } from "./graphPrepare.ts"
  */
 export const needs = (p: Prepared): Fit.Need => {
   const { graph: g, margin, title } = p
-  if (p.picked.engine !== Layout.layered || Array.some(g.rules, (r) => r._tag !== "Group")) {
+  if (p.picked.engine.name !== Layout.layered.name || Array.some(g.rules, (r) => r._tag !== "Group")) {
     return { width: 0, smallestText: 0 }
   }
   let smallest = Infinity

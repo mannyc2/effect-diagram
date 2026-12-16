@@ -123,7 +123,11 @@ export const guide: Guide = {
           "where-what",
           "Reading Mermaid keeps where each part came from, so a problem names the model's path and the span of " +
             "text it was read from, for an editor to underline. A retarget is offered only when an id is near: " +
-            "within a third of the name's length in edits. `v24curent` is five edits from `v24c`, so this problem " +
+            "within a third of the name's length in edits, which is one edit for a name of two to five letters. A " +
+            "one-letter name is offered none, since one edit is the whole of it: an edge to `c` beside nodes `a` " +
+            "and `b` is removed, not sent to `a`. Of ids equally near, the first is offered: an edge to `n4` " +
+            "beside `n1`, `n2` and `n3` is a tie, and the fix picks one, so read a retarget before applying it. " +
+            "`v24curent` is five edits from `v24c`, so this problem " +
             "offers none rather than guess; the read drops that `after`, as salvage would, and the rest draws."
         ),
         shows("gantt", "check-gantt-missing-dependency"),

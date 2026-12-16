@@ -38,7 +38,7 @@ export interface TypeCodeInfo extends Omit<CodeInfo, "code"> {
 type SameLen<T extends ReadonlyArray<unknown>, V> = { readonly [K in keyof T]: V }
 // dprint-ignore: parallel to `CODES`; exact length enforced by homomorphic tuple type, referenced only by `codes`
 const DOCS: SameLen<typeof CODES, readonly [summary: string, fix?: string]> = [
-  ["Two parts of one collection share an id.", "renames the later one"], ["A reference names no part.", "retargets it to the nearest id within a third of its length in edits (at least one), else unsets it or removes the part that must name it"],
+  ["Two parts of one collection share an id.", "renames the later one"], ["A reference names no part.", "retargets it to the nearest id within a third of its length in edits (at least one, and fewer than its letters), else unsets it or removes the part that must name it"],
   ["A field holds a value its Schema refuses.", "replaces a misspelt choice with the nearest one"], ["A required field is absent."],
   ["A field the Schema does not know.", "moves it to the field it was likely meant for"], ["Following a containment field loops.", "clears the field that closes the loop"],
   ["Input past the budget: parts, source text or layout effort."], ["Text that does not read."], ["Text that reads but asks for something this library does not do."], ["Something the target format or the model cannot hold, kept out."],
@@ -81,8 +81,9 @@ export const make: (
 export const removable: (code: Problem["code"], at: string, message: string) => Problem = Plain.removable
 
 /**
- * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one), for a
- * fix that names what was meant: a far name is a guess, not a fix. Ties go to the first candidate; `avoid` loses them.
+ * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one, and
+ * fewer than its letters, so none for a one-letter name), for a fix that names what was meant: a far name is a guess,
+ * not a fix. Ties go to the first candidate; `avoid` loses them.
  */
 export const suggest: (
   name: string,

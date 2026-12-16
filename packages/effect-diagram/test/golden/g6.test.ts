@@ -65,7 +65,8 @@ describe("golden program 6: the agent's draw, repair and redraw", () => {
         Result.succeed({ id: "b", label: "Valid?", shape: "diamond" })
       )
       const ids = Array.map(out.model.nodes, (n) => n.id)
-      expect(out.model.edges).toHaveLength(2)
+      // The edge to c is removed, not retargeted: c is no misspelling of a or of b, and a → b is all the agent drew.
+      expect(out.model.edges).toEqual([{ from: "a", to: "b" }])
       for (const edge of out.model.edges) {
         expect(ids).toContain(edge.from)
         expect(ids).toContain(edge.to)

@@ -11,7 +11,7 @@ columns/error Text 44 55 start "Errors" widths=42 font=14/600 "Geist ED" fill=te
 cards/duplicate-id/box Rect 32 76 192 76 r3 fill=surface stroke=border strokeWidth=1
 cards/duplicate-id Text 44 99 start "duplicate-id: two nodes\nnamed a. Fix: renames\nthe later a to a-2" widths=153.9 145.8 109 font=14/400 leading=20 "Geist ED" fill=text
 cards/dangling-ref/box Rect 32 160 192 76 r3 fill=surface stroke=border strokeWidth=1
-cards/dangling-ref Text 44 183 start "dangling-ref: a line to b,\nand no b. Fix: retargets\nb to a, the nearest id" widths=154.3 150.1 132.7 font=14/400 leading=20 "Geist ED" fill=text
+cards/dangling-ref Text 44 183 start "dangling-ref: a line to b,\nand no b. Fix: removes\nwhat must name b" widths=154.3 145.6 120.7 font=14/400 leading=20 "Geist ED" fill=text
 cards/wrong-value/box Rect 32 244 192 76 r3 fill=surface stroke=border strokeWidth=1
 cards/wrong-value Text 44 267 start "wrong-value: a layout\nrule tagged Pinn. Fix:\nreplaces it with Pin" widths=141.4 137.1 124.3 font=14/400 leading=20 "Geist ED" fill=text
 cards/missing-field/box Rect 32 328 192 56 r3 fill=surface stroke=border strokeWidth=1

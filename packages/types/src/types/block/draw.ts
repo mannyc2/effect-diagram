@@ -31,7 +31,6 @@ import type { BlockDiagram } from "./model.ts"
 
 type Block = BlockDiagram["blocks"][number]
 const BLOCKS = { key: "blocks", id: "id" }
-const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 /** Shapes that keep their own size in the middle of their cells. */
 const KEEP: ReadonlyArray<string | undefined> = ["circle", "dbl-circ", "diamond"]
 
@@ -108,7 +107,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     }
     nodes.push({ ...part, label: b.label ?? b.id, shape, group })
   })
-  const edgeKeys = Part.keysOf(model.edges, EDGES)
+  const edgeKeys = Part.keysOf(model.edges, Kit.EDGES)
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${edgeKeys[i] ?? ""}`
     const [from, to] = [keyOf.get(e.from), keyOf.get(e.to)]

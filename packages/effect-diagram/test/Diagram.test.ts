@@ -76,18 +76,34 @@ describe("Diagram.register", () => {
     }).pipe(Effect.provide(Diagram.register([mermaid, Pie]))))
 
   it("defines a type from its Schema-free drawable and what only the type knows: make with both spread", () => {
-    const { lint: _, guide, codes, ...drawable } = options
-    const Defined = Diagram.define(Model, { ...drawable, describe: (m) => `${m.nodes.length} nodes` }, {
-      guide,
-      codes
-    })
-    expect([Defined.name, Defined.drawing, Defined.guide, Defined.codes]).toEqual([
+    const { guide, codes } = options
+    const drawable: Diagram.Drawable<Model> = {
+      name: "toy",
+      describe: (m) => `${m.nodes.length} nodes`,
+      drawing: options.drawing,
+      forms: [],
+      engines: []
+    }
+    const Defined = Diagram.define(Model, drawable, { guide, codes })
+    expect([Defined.name, Defined.drawing, Defined.guide, Defined.codes, Defined.lint]).toEqual([
       "toy",
       options.drawing,
       guide,
-      codes
+      codes,
+      []
     ])
-    expect([Defined.lint, Diagram.describe(Defined, example)]).toEqual([[], "3 nodes"])
+    expect(Diagram.describe(Defined, example)).toBe("3 nodes")
+  })
+
+  it("reads the end a choice moves, for a type's placeless: which end of which part lands on which", () => {
+    const choice = (key: string) => ({ key, gesture: "end" as const, label: "", patch: [], layout: [] })
+    const edge = { collection: "edges", id: "a->b" }
+    expect([
+      Diagram.endMoved(edge, choice("end:to:groups/g1"), "edges", "groups"),
+      Diagram.endMoved(edge, choice("end:from:nodes/c"), "edges", "groups"),
+      Diagram.endMoved(edge, choice("move:0:0"), "edges", "groups"),
+      Diagram.endMoved({ collection: "nodes", id: "a" }, choice("end:to:groups/g1"), "edges", "groups")
+    ]).toEqual([Option.some({ end: "to", id: "g1" }), Option.none(), Option.none(), Option.none()])
   })
 })
 

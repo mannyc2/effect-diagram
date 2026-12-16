@@ -39,7 +39,8 @@ type Spot = { readonly x: number; readonly top: number; readonly anchor: Scene.T
 const BY_EVOLUTION: Order.Order<Node> = /*#__PURE__*/ Order.mapInput(Order.Number, (n) => n.evolution)
 const BY_NUMBER: Order.Order<{ readonly number: number }> = /*#__PURE__*/ Order.mapInput(Order.Number, (a) => a.number)
 
-const LINKS: Part.Keying = { key: "links", ends: ["from", "to"] }
+/** How links are keyed, as the catalog keys them: an id, else `from->to`. */
+export const LINKS: Part.Keying = { key: "links", ends: ["from", "to"] }
 const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
 const STAGES = ["Genesis", "Custom Built", "Product", "Commodity"]
 const RING = { build: "subtle", buy: "accentTint", outsource: "muted", market: "canvas" } as const

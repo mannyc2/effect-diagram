@@ -50,7 +50,8 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import type * as Fit from "./Fit.ts"
-import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
+import type { Choice, Override, Placeless } from "./internal/catalog/catalogTypes.ts"
+import { valueSpec } from "./internal/catalog/values.ts"
 import { says } from "./internal/kits/describe.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
@@ -271,6 +272,37 @@ export const define = <M, E>(
   drawable: Drawable<NoInfer<M>>,
   options: Omit<Options<NoInfer<M>>, keyof Drawable<M>> & Partial<Options<NoInfer<M>>>
 ): Diagram<M, E> => make(schema, { ...drawable, ...options })
+
+/**
+ * A type's drag that varies a part's numbers where `valuesOf` gives them, as `valueSpec`'s arguments, and the generated
+ * drags for any other part: a quadrant chart's points, a single-series chart's rows.
+ */
+export const valueDrag = <M>(
+  valuesOf: (model: M, part: Part.Ref) => Option.Option<Readonly<Parameters<typeof valueSpec>>>
+): Override<M> =>
+(generated, model, part) =>
+  Option.match(valuesOf(model, part), {
+    onNone: () => generated.all,
+    onSome: (args) => valueSpec<M>(...args)
+  })
+
+/**
+ * The end a choice moves, as a type's `Placeless` reads it: which end (`from`, `to`) of a part in `collection` lands on
+ * which part of `onto`, by id; none for any other choice (a move, a value, an end onto another collection).
+ */
+export const endMoved = (
+  part: Part.Ref,
+  choice: Choice,
+  collection: string,
+  onto: string
+): Option.Option<{ readonly end: string; readonly id: string }> => {
+  const [gesture, end, to] = String.split(choice.key, ":")
+  const prefix = `${onto}/`
+  return part.collection !== collection || gesture !== "end" || end === undefined || to === undefined ||
+      !String.startsWith(prefix)(to)
+    ? Option.none()
+    : Option.some({ end, id: String.slice(prefix.length)(to) })
+}
 
 /** Whether a value is a diagram type: it carries the type brand (`TypeId`). Total: any value may be asked. */
 export const isDiagram = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId

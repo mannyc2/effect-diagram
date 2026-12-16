@@ -14,12 +14,9 @@ import * as Array from "effect/Array"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
+import { BLOCKS, STEPS } from "./kinds.ts"
 
-/** The steps as plain code keys them: an id, else `from->to`, else the index. */
-const STEPS: Part.Keying = { key: "steps", ends: ["from", "to"] }
-
-/** The kinds of block, and the branch each block that has parts takes. */
-export const BLOCKS = /*#__PURE__*/ new Set<unknown>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
+/** The branch each block that has parts takes. */
 export const BRANCH: Readonly<Record<string, string>> = { alt: "else", par: "and", critical: "option" }
 const BRANCHES: ReadonlySet<unknown> = /*#__PURE__*/ new Set(["else", "and", "option"])
 

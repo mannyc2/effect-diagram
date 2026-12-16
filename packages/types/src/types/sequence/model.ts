@@ -17,6 +17,7 @@ import * as M from "@effect-diagram/core/kit/Model"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Schema from "effect/Schema"
 import { steps as stepChecks } from "./check.ts"
+import { blockKinds } from "./kinds.ts"
 
 export const kinds = [
   "participant",
@@ -28,7 +29,7 @@ export const kinds = [
   "collections",
   "queue"
 ] as const
-export const blockKinds = ["loop", "alt", "opt", "par", "critical", "break", "rect"] as const
+export { blockKinds }
 
 const In = /*#__PURE__*/ (() => M.optRef("steps", true))()
 const Party = /*#__PURE__*/ Schema.Literals(["sender", "receiver", "both"])

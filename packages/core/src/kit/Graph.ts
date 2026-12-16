@@ -8,14 +8,14 @@
  *   its label, before it, filling the node or as a badge, makes the node one scene group.
  * - Drawing: `draw`; `prepare` measures a spec ahead (`Prepared`) for a form that says what it needs before layout
  *   (`needs`), and an arrangement settles sizes and rules once the parts are measured (`Arranged`; kit/Grid's cells).
- * - What a graph type offers: its forms (`forms`), its engines (`engines`), and the fields of a look rule it draws
- *   (`DRAWS`).
+ * - What a graph type offers: its forms (`forms`), its engines (`engines`), the fields of a look rule it draws
+ *   (`DRAWS`), and how its edges are keyed (`EDGES`).
  * - Cards: notes linked to what they are for (`addNotes`), warnings for parts left out (`omit`, `missingEnd`), and the
  *   hollow triangle of a generalisation (`TRIANGLE`).
  *
  * @since 1.0.0
  */
-export { draw, DRAWS, engines, forms } from "../internal/kits/graph.ts"
+export { draw, DRAWS, EDGES, engines, forms } from "../internal/kits/graph.ts"
 export type { Arranged } from "../internal/kits/graphArrange.ts"
 export { addNotes, missingEnd, omit, TRIANGLE } from "../internal/kits/graphCards.ts"
 export {

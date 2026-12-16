@@ -35,7 +35,6 @@ import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type { ArchitectureDiagram } from "./model.ts"
 
-const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 const ICON = 48
 // dprint-ignore: a table, the glyphs on a 24 px grid; `shapes` sets each in a square, inset by a seventh
 const GLYPHS: Readonly<Record<string, string>> = {
@@ -105,7 +104,7 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): K
     parts.set(j.id, part)
     nodes.push({ ...part, label: "", shape: "icon-dot", figure: [ICON, ICON] })
   }
-  const keys = Part.keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, Kit.EDGES)
   const ports: Array<Layout.Rule> = []
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${keys[i] ?? ""}`
@@ -210,7 +209,7 @@ const corners = (q: ReadonlyArray<number>) => {
  * dense diagram's cells can cross a part in their way, and the reader would take the part for a stop on the line.
  */
 const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene => {
-  const keys = Part.keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, Kit.EDGES)
   const ends = new Map<string, readonly [string, string]>(
     Array.map(model.edges, (e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
   )

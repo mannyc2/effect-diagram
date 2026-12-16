@@ -208,6 +208,8 @@ dist/types/sequence/draw.d.ts
 dist/types/sequence/draw.js
 dist/types/sequence/index.d.ts
 dist/types/sequence/index.js
+dist/types/sequence/kinds.d.ts
+dist/types/sequence/kinds.js
 dist/types/sequence/layout.d.ts
 dist/types/sequence/layout.js
 dist/types/sequence/list.d.ts

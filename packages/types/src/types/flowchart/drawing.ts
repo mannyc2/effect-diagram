@@ -18,8 +18,6 @@ import type { Flowchart } from "./model.ts"
 
 export { DRAWS } from "@effect-diagram/core/kit/Graph"
 
-const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
-
 /** Alt text: the title, the counts, and the first steps. */
 export const describe = (model: Flowchart): string => {
   const groups = model.groups?.length ?? 0
@@ -101,7 +99,7 @@ const specOf = (type: string, model: Flowchart): Made => {
   const groupIds = new Set(Array.map(model.groups ?? [], (g) => g.id))
   const nodeIds = new Set(Array.map(model.nodes, (n) => n.id))
   const end = (id: string) => (nodeIds.has(id) ? `nodes/${id}` : groupIds.has(id) ? `groups/${id}` : undefined)
-  const keys = Part.keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, Kit.EDGES)
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const [from, to] = [end(e.from), end(e.to)]
     if (from !== undefined && to !== undefined) {

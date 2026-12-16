@@ -32,6 +32,11 @@
       "types": "./dist/testing/agent.d.ts",
       "default": "./dist/testing/agent.js"
     },
+    "./Ecosystem": {
+      "@effect-diagram/source": "./src/Ecosystem.ts",
+      "types": "./dist/Ecosystem.d.ts",
+      "default": "./dist/Ecosystem.js"
+    },
     "./internal/*": null
   },
   "files": [

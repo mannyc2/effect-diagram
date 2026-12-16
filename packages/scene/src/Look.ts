@@ -199,7 +199,10 @@ export const forType: {
   (look: Look, type: string): Look
 } = /*#__PURE__*/ dual(2, Plain.forType)
 
-/** A token's colour in a palette (`accent`, `categorical.3`); none when the palette names none. Plain. */
+/**
+ * A token's colour in a palette (`accent`, `categorical.3`); none when the palette names none. The categorical colours
+ * cycle: `categorical.9` of eight is `categorical.1`. Plain.
+ */
 export const colorOf: {
   (token: string): (palette: Palette | undefined) => Option.Option<string>
   (palette: Palette | undefined, token: string): Option.Option<string>

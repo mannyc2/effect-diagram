@@ -24,7 +24,10 @@ const owns = (palette: Palette, name: string | undefined): name is keyof Palette
   // oxlint-disable-next-line effecttsgo/prefer-effect-record
   name !== undefined && Object.hasOwn(palette, name)
 
-/** A token's colour in a palette: `accent`, `categorical.3`; undefined when the palette names none. */
+/**
+ * A token's colour in a palette: `accent`, `categorical.3`; undefined when the palette names none. The categorical
+ * colours cycle, as a draw names up to eight (`categorical.7`) and an override may give fewer.
+ */
 export const colorOf = (palette: Palette | undefined, token: string): string | undefined => {
   const parts = String.split(token, ".")
   const name = parts[0]
@@ -33,7 +36,8 @@ export const colorOf = (palette: Palette | undefined, token: string): string | u
   const value: unknown = palette[name]
   if (Predicate.isString(value)) return index === undefined ? value : undefined
   if (!Array.isArray(value) || index === undefined || !INDEX.test(index)) return undefined
-  const item: unknown = value[Number(index)]
+  const at = Number(index)
+  const item: unknown = value[name === "categorical" && value.length > 0 ? at % value.length : at]
   return Predicate.isString(item) ? item : undefined
 }
 

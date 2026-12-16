@@ -5,6 +5,8 @@
  */
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
+import * as Hash from "effect/Hash"
 import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -52,6 +54,13 @@ const Proto = {
   },
   [Inspectable.NodeInspectSymbol](this: Prepared) {
     return this.toJSON()
+  },
+  // Two preparations are equal when they draw the same at rest, as two scenes standing as preparations are.
+  [Equal.symbol](this: Prepared, that: unknown): boolean {
+    return isPrepared(that) && Equal.equals(this.size, that.size) && Equal.equals(this.scene, that.scene)
+  },
+  [Hash.symbol](this: Prepared): number {
+    return Hash.hash(this.scene)
   }
 }
 

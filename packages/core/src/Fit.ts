@@ -14,6 +14,7 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -34,10 +35,10 @@ export interface Options {
   readonly minText?: number | undefined
   /** The drawing's context for an attempt's settings, room and last scene, which a form's `needs` is given. */
   readonly context?:
-    | ((settings: Layout.Settings, width: number | undefined, previous?: Scene.Scene) => DrawEnv)
+    | ((settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) => DrawEnv)
     | undefined
-  /** The last scene of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
-  readonly previous?: Scene.Scene | undefined
+  /** The last drawing of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
+  readonly previous?: Visual.PreparedVisual | undefined
 }
 
 /** The smallest text drawn, before scaling; 0 when there is none. */
@@ -100,7 +101,7 @@ export const run = <M>(
     model: M,
     settings: Layout.Settings,
     width: number | undefined,
-    previous?: Scene.Scene
+    previous?: Visual.PreparedVisual
   ) => Kernel.Run<Scene.Scene>,
   forms: ReadonlyArray<Form<M>>,
   model: M,
@@ -196,11 +197,12 @@ export const run = <M>(
     const a = attempts[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
     const name = a.form.name + (a.tight ? " (tight)" : "") + (a.turn ? " (turned)" : "")
     const [settings, changes, remap] = buildSettings(wants(a.form), a.form.name, a.tight, a.turn)
-    const was = options.previous
+    const prev = options.previous
+    const was = prev?.scene
     const samePrev = () =>
       was?.fit.form === a.form.name && Patch.same(changes, was.fit.changes.slice(0, changes.length)) &&
       !Option.exists(Array.get(was.fit.changes, changes.length), (c) => String.startsWith(c.path, "/layout/"))
-    const previous = samePrev() ? was : undefined
+    const previous = samePrev() ? prev : undefined
     const patch = width === undefined ? undefined : a.form.restate?.(model, width)
     if (patch) changes.push(...patch)
     const [drawn, next] = [patch?.length ? restated(model, patch) : model, attempts[k + 1]]

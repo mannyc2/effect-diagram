@@ -78,7 +78,7 @@ export const describe = (model: ArchitectureDiagram): string => {
   return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
 }
 
-export const drawing: Diagram.Drawing<ArchitectureDiagram> = (model, context) => {
+export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
   const problems: Array<Problem.Problem> = []
   const own = shapes(GLYPHS)
   const spaces = new Set(Array.map(model.groups ?? [], (g) => g.id))

@@ -65,7 +65,8 @@ const middle = (r: Float64Array): readonly [number, number] => {
   return [at(0), at(1)]
 }
 
-export const drawing: Diagram.Drawing<Model> = (model, context) => {
+/** The toy's drawing: its scene (the toy gives no visual), so a test can change it. */
+export const drawing = (model: Model, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
   const font = context.look.metrics.font
   const small = { ...font, size: 12 }
   const wrap = context.width === undefined ? undefined : Math.max(96, context.width / 4)

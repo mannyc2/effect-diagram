@@ -536,7 +536,8 @@ export const prepare: {
 
 /**
  * Stage 2 (pure): the scene with live poses, opacities and paints by id and the camera; connectors rubber-band. A
- * prepared visual not made by `prepare` has nothing to draw live, so it gives its scene at rest.
+ * prepared visual not made by `prepare` has nothing to draw live, so it gives its scene at rest; so does one given no
+ * options, its scene at rest being the one Stage 1 evaluated.
  */
 export const evaluate: {
   (options?: EvaluateOptions): (self: PreparedVisual) => Scene.Scene
@@ -544,7 +545,7 @@ export const evaluate: {
 } = /*#__PURE__*/ dual(
   (args) => isPreparedVisual(args[0]),
   (self: PreparedVisual, options?: EvaluateOptions): Scene.Scene =>
-    Prep.isPrepared(self) ? Emit.evaluate(self, options ?? {}) : self.scene
+    Prep.isPrepared(self) && options !== undefined ? Emit.evaluate(self, options) : self.scene
 )
 
 const compileWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile")(
@@ -572,6 +573,24 @@ export const compileSync: {
   const out = Prep.prepareSync(N.nodeOf(self), options, { measure: options.measure, look }, options.measure)
   return Result.map(out, (p) => p.scene)
 })
+
+/**
+ * Stage 1 of a sync visual with a measure and no Effect, as `compileSync`, keeping the preparation: what a diagram's
+ * drawing, a plain run, is prepared with. `previous` reuses its unchanged subtrees.
+ */
+export const prepareSync: {
+  (options: CompileSyncOptions): (self: Visual<"sync">) => Result.Result<PreparedVisual, LayoutError>
+  (self: Visual<"sync">, options: CompileSyncOptions): Result.Result<PreparedVisual, LayoutError>
+} = /*#__PURE__*/ dual(
+  2,
+  (self: Visual<"sync">, options: CompileSyncOptions): Result.Result<PreparedVisual, LayoutError> =>
+    Prep.prepareSync(
+      N.nodeOf(self),
+      options,
+      { measure: options.measure, look: options.look ?? Look.standard },
+      options.measure
+    )
+)
 
 /** How far a prepared visual reaches from its centre along a direction (`diagrams`' envelope), by its marks' boxes. */
 export const envelope: {

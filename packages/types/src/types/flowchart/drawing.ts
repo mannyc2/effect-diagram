@@ -10,6 +10,7 @@ import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
+import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
@@ -31,15 +32,16 @@ export const describe = (model: Flowchart): string => {
 }
 
 /**
- * The drawing under a type's name. `measured`: what the attempt's `needs` measured, when it did (flowchart's);
- * `adjust`: the type's change to the spec for the attempt (swimlane's narrow lanes).
+ * The drawing's scene under a type's name: flowchart gives it as a visual (`./visual.ts`), swimlane as it is.
+ * `measured`: what the attempt's `needs` measured, when it did (flowchart's); `adjust`: the type's change to the spec
+ * for the attempt (swimlane's narrow lanes).
  */
 export const drawingOf = (
   type: string,
   measured?: typeof known,
   adjust?: (spec: Kit.Spec, context: Diagram.DrawEnv) => Kit.Spec
-): Diagram.Drawing<Flowchart> =>
-(model, context) => {
+) =>
+(model: Flowchart, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
   const made = specAt(type, model, context)
   const [spec, problems] = [adjust?.(made.spec, context) ?? made.spec, made.problems]
   return Kernel.map(

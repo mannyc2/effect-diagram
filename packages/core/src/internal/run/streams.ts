@@ -7,6 +7,7 @@ import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
@@ -14,7 +15,7 @@ import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
+import type { Diagram, Drawable, Drawn, DrawOptions, Picture } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
 import { drawnOf } from "./drawn.ts"
 import * as Json from "./prefix.ts"
@@ -33,14 +34,15 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
       const theirs = Predicate.isObject(model) && Record.has(model, "look") ? model["look"] : undefined
       const look = Look.merge(options?.look ?? current, isOverride(theirs) ? theirs : undefined)
       let last: Scene.Scene | undefined
-      const watch = (run: Kernel.Run<Scene.Scene>): Kernel.Run<Scene.Scene> => ({
+      const watch = (run: Kernel.Run<Picture>): Kernel.Run<Picture> => ({
         get units() {
           return run.units
         },
         step: (budget) => {
           const out = run.step(budget)
+          // A run that ends in a visual peeks scenes; a visual peeked is not yet the drawing.
           const seen = out === undefined ? run.peek?.() : undefined
-          if (seen !== undefined && seen !== last) {
+          if (seen !== undefined && !Visual.isVisual(seen) && seen !== last) {
             const scene = { ...Scene.repaint(last = seen, look), provisional: true }
             Queue.offerUnsafe(queue, drawnOf(model, scene, found))
           }

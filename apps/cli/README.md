@@ -53,8 +53,9 @@ bunx effect-diagram draw flow.mmd --png flow.png --watch   # flow.png drawn agai
 
 A config's `assets` slot that leaves its `HttpClient` to the command fetches pictures by address over the command's
 own client, which pins each request: it resolves the name itself, refuses it when any address it resolves to is
-loopback, link-local or private, and connects to the first address it checked, the name kept for `Host` and TLS, so a
-name that answers otherwise when asked again (DNS rebinding) is never reached. `Cli.Config` does not type a slot that
+loopback, link-local or private (a refusal no retry asks again), and connects to the addresses it checked, the next
+while one cannot be reached, the name kept for `Host` and TLS, so a name that answers otherwise when asked again (DNS
+rebinding) is never reached. `Cli.Config` does not type a slot that
 needs a client, so such a config goes without `satisfies`:
 
 ```ts

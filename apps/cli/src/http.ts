@@ -4,9 +4,10 @@
  * and those its `resolveHost` gives, and hands the addresses it checked to the client (`Assets.PinnedHost`). This
  * client finishes the defence against DNS rebinding, by default: where the library handed none over, it resolves the
  * host's name itself (`Resolver`: the system's, through Bun); it checks every address with the library's own check
- * (`Assets.isPublicAddress`), so a name that resolves to a loopback, link-local or private address is refused, unsent;
- * and it connects to the first address checked, the name kept for the `Host` header and for TLS (SNI, and the name the
- * certificate is checked against), so a name that answers otherwise when it is looked up again is never reached.
+ * (`Assets.isPublicAddress`), so a name that resolves to a loopback, link-local or private address is refused, unsent,
+ * with an `InvalidUrlError` that no retry asks again; and it connects to the addresses checked, in turn while one
+ * cannot be reached, the name kept for the `Host` header and for TLS (SNI, and the name the certificate is checked
+ * against), so a name that answers otherwise when it is looked up again is never reached.
  */
 import * as Assets from "@effect-diagram/render/Assets"
 import * as Array from "effect/Array"
@@ -50,9 +51,16 @@ const isIp = (host: string): boolean => Option.isSome(Assets.isPublicAddress(hos
 const hostOf = (address: string): string =>
   String.includes(":")(address) && !String.startsWith("[")(address) ? `[${address}]` : address
 
-/** A request refused before it is sent, and why. */
+/** A request refused before it is sent, and why: an `InvalidUrlError`, which `retryTransient` never asks again. */
 const refused = (request: HttpClientRequest.HttpClientRequest, description: string) =>
+  new HttpClientError.HttpClientError({ reason: new HttpClientError.InvalidUrlError({ request, description }) })
+
+/** A name that did not resolve: a `TransportError`, which may pass, so `retryTransient` asks again. */
+const unresolved = (request: HttpClientRequest.HttpClientRequest, description: string) =>
   new HttpClientError.HttpClientError({ reason: new HttpClientError.TransportError({ request, description }) })
+
+/** Whether a request failed short of an answer: the address could not be reached, and the next may be. */
+const unreached = (e: HttpClientError.HttpClientError): boolean => e.reason._tag === "TransportError"
 
 /** Why `hostname` is refused, where `address`, the first of its addresses that is not public, is reached. */
 const notPublic = (hostname: string, address: string): string =>
@@ -86,7 +94,10 @@ const serverNamed = (given: Option.Option<globalThis.RequestInit>, serverName: s
   return { ...init, tls: { ...init.tls, serverName } }
 }
 
-/** `request` to `url`'s host, pinned: sent to the first address checked for it, the host's name kept. */
+/**
+ * `request` to `url`'s host, pinned: sent to the addresses checked for it, the host's name kept, each in turn while
+ * one cannot be reached; the last one's error when none can.
+ */
 const sendPinned = /*#__PURE__*/ Effect.fnUntraced(function*(
   transport: HttpClient.HttpClient,
   resolve: Resolver["Service"],
@@ -95,30 +106,39 @@ const sendPinned = /*#__PURE__*/ Effect.fnUntraced(function*(
 ) {
   const addresses = yield* Effect.mapError(
     addressesOf(url, resolve),
-    (e) => refused(request, `${url.hostname} does not resolve: ${e.message}`)
+    (e) => unresolved(request, `${url.hostname} does not resolve: ${e.message}`)
   )
   const outside = Array.findFirst(
     addresses,
     (address) => !Option.getOrElse(Assets.isPublicAddress(address), () => false)
   )
   if (Option.isSome(outside)) return yield* refused(request, notPublic(url.hostname, outside.value))
-  const first = Array.head(addresses)
-  if (Option.isNone(first)) return yield* refused(request, `${url.hostname} resolves to no address`)
-  const sent = transport.execute(
-    HttpClientRequest.setHeader(
-      HttpClientRequest.setUrl(request, Url.setHostname(url, hostOf(first.value)).href),
-      "host",
-      url.host
-    )
-  )
-  if (url.protocol !== "https:" || isIp(url.hostname)) return yield* sent
+  if (!Array.isReadonlyArrayNonEmpty(addresses)) {
+    return yield* refused(request, `${url.hostname} resolves to no address`)
+  }
+  const named = url.protocol === "https:" && !isIp(url.hostname)
   const given = yield* Effect.serviceOption(FetchHttpClient.RequestInit)
-  return yield* Effect.provideService(sent, FetchHttpClient.RequestInit, serverNamed(given, url.hostname))
+  const sendTo = (address: string) => {
+    const sent = transport.execute(
+      HttpClientRequest.setHeader(
+        HttpClientRequest.setUrl(request, Url.setHostname(url, hostOf(address)).href),
+        "host",
+        url.host
+      )
+    )
+    return named ? Effect.provideService(sent, FetchHttpClient.RequestInit, serverNamed(given, url.hostname)) : sent
+  }
+  const [first, ...rest] = addresses
+  return yield* Array.reduce(
+    rest,
+    sendTo(first),
+    (tried, address) => Effect.catchIf(tried, unreached, () => sendTo(address))
+  )
 })
 
 /**
  * `transport`, each request pinned (`sendPinned`): a host with an address that is not public, or with none, is
- * refused unsent, with a `TransportError` that says why. A request whose address does not read is the transport's to
+ * refused unsent, with an `InvalidUrlError` that says why. A request whose address does not read is the transport's to
  * refuse.
  */
 export const pinned = (transport: HttpClient.HttpClient, resolve: Resolver["Service"]): HttpClient.HttpClient =>

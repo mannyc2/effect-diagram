@@ -198,6 +198,15 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       }
     }))
 
+  it.effect("keeps what resvg threw as the PngError's cause, its message as the reason (B9)", () =>
+    Effect.gen(function*() {
+      const r = yield* Png.Rasterizer
+      const err = yield* Effect.flip(r.rasterize("<svg", { scale: 1 }))
+      expect(err._tag).toBe("PngError")
+      expect(err.cause).toBeInstanceOf(Error)
+      expect(err.reason).toBe((err.cause as Error).message)
+    }))
+
   it.effect("keeps a line that keeps its width, scaled to nothing, as it is: no line of infinite width", () =>
     Effect.gen(function*() {
       const seen: Array<string> = []

@@ -15,7 +15,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { num, pathData, xmlAttr } from "./svg.ts"
+import { fixed, num, pathData, xmlAttr } from "./svg.ts"
 
 /**
  * A colour a definition paints: the property it sets, and a token or a CSS colour.
@@ -57,8 +57,8 @@ const unless = (
   def: number
 ): string | undefined => (v === undefined || v === def ? undefined : num(v))
 
-/** A number to four places: a frequency or a share too small for `num`'s two. */
-const fine = (v: number): string => `${Number.round(v, 4) || 0}`
+/** A number to four places: a frequency or a share too small for `num`'s two (a grain of no size, `0`). */
+const fine = /*#__PURE__*/ fixed(4)
 
 /** The effects `names` names that `defs` defines, in order; lint reports the rest (`unknown-effect`). */
 export const effectsOf = (

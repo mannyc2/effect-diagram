@@ -63,6 +63,7 @@ import {
   containerRules,
   cssVariable,
   describeMark as describeWith,
+  fixed,
   fontStack,
   ident,
   idOf,
@@ -383,10 +384,7 @@ const attrs = (w: Writer, m: Scene.Mark, def: string, fam: string): string => {
 }
 
 /** A map's turn and scale to a millionth: at a hundredth, a zoom of 0.8439 drew at 0.84, 4 px off at 1000 px. */
-const part = (v: number): string => {
-  const r = Number.round(v, 6)
-  return globalThis.Number.isFinite(r) ? `${r || 0}` : "0"
-}
+const part = /*#__PURE__*/ fixed(6)
 
 /** A map: its turn and scale to a millionth, its move to a hundredth of a px. */
 const matrix = (t: Scene.Matrix): string =>

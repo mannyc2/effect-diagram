@@ -149,6 +149,14 @@ describe("the SVG writer's pieces", () => {
     ])
   })
 
+  it("writes no number that is not finite: grain of no size computes its noise at frequency 0 (B8)", () => {
+    const dusty: Scene.Defs = { ...defs, effects: { dust: { _tag: "Grain", amount: 0.3, size: 0 } } }
+    const dusted = rect("g", { fill: "#eee", effect: "dust" })
+    const filter = Option.getOrUndefined(Svg.markFilter(dusted, dusty))
+    expect(Svg.writeNode(filter!, literal)).toContain(`baseFrequency="0"`)
+    expect(Svg.write({ ...sceneOf([dusted]), defs: dusty })).not.toMatch(/Infinity|NaN/)
+  })
+
   it("writes container rules as responsive does", () => {
     const { css, entries } = Svg.containerRules([{ from: 390 }, { from: 0 }, { from: 390 }], (_q, i) => `r${i}`)
     expect(Array.map(entries, (e) => [e.item.from, e.name])).toStrictEqual([[0, "r0"], [390, "r1"]])

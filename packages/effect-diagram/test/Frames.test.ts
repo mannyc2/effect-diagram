@@ -110,6 +110,26 @@ describe("Frames' layers", () => {
     expect(Array.map(p.read({ ...pictured, marks }), (l) => l.id)).toEqual(["card"])
   })
 
+  it("forgets a layer no frame has read for a while, so a stream whose group ids come and go keeps none (L5)", () => {
+    let measured = 0
+    // A layer's key is its content written at 1 by 1: one such write is one measure.
+    const counting = (s: Scene.Scene) => {
+      if (s.width === 1 && s.height === 1) measured++
+      return write(s)
+    }
+    const p = Layers.planner({ scale: 1, reuse: "moving", write: counting })
+    /** One frame, as `Frames` takes it: read, then planned. */
+    const frame = (s: Scene.Scene) => p.plan(s, p.read(s), undefined, undefined)
+    const shown = card()
+    frame(shown)
+    frame(shown)
+    expect(measured).toBe(1)
+    for (let i = 0; i < 8; i++) frame({ ...shown, groups: [] })
+    frame(shown)
+    // Gone for longer than a sprite is kept: its measure went with it, so it is measured afresh.
+    expect(measured).toBe(2)
+  })
+
   it("leaves out a group drawn in two runs, and one whose blends fall outside its effects", () => {
     const p = Layers.planner({ scale: 1, reuse: "moving", write })
     expect(p.read(card({ split: true }))).toEqual([])

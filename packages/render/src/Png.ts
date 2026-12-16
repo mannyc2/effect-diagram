@@ -258,15 +258,17 @@ const embedded = (svg: string): Array<Uint8Array> => {
   return out
 }
 
+/** What was thrown or failed beneath, kept as the error's `cause`, its message as the reason. */
 const failed = (cause: unknown) =>
-  new PngError({ reason: cause instanceof Error ? cause.message : globalThis.String(cause) })
+  new PngError({ reason: cause instanceof Error ? cause.message : globalThis.String(cause), cause })
 
 /** resvg is an optional peer dependency: a host without it is told which package to install. */
 const missing = (pkg: string) => (cause: unknown) =>
   new PngError({
     reason: `PNGs need ${pkg}, an optional peer dependency that did not load (${
       failed(cause).reason
-    }): install it beside effect-diagram, as \`bun add ${pkg}\``
+    }): install it beside effect-diagram, as \`bun add ${pkg}\``,
+    cause
   })
 
 /** A reader of SVG: at a scale, with the faces it was made with beside the default face. */

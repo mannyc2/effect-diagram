@@ -301,12 +301,17 @@ const groupsIn = (nodes: ReadonlyArray<Node>, byId: ReadonlyMap<string, Group>, 
   return out
 }
 
-/** What a frame's layers are made of, kept by root id from one reading to the next. */
+/**
+ * What a frame's layers are made of, kept by root id from one reading to the next, and dropped with the sprites once
+ * no frame has read it in the last `KEEP` planned (a stream whose group ids come and go keeps none of the gone).
+ */
 interface Known {
   readonly parts: ReadonlyArray<unknown>
   /** Its key; none when it is not worth a sprite (what costs to draw covers too little of it). */
   readonly key: string | undefined
   readonly box: Box
+  /** The clock when a frame last read it. */
+  last: number
 }
 
 const sameParts = (a: ReadonlyArray<unknown>, b: ReadonlyArray<unknown>): boolean =>
@@ -410,7 +415,7 @@ export const planner = (options: {
     extentOf(content.defs, Scene.nested(content), ID, extent)
     const box = union(extent.boxes)
     const key = extent.costly >= DENSE * area(box) ? options.write({ ...content, width: 1, height: 1 }) : undefined
-    const out = { parts, key, box }
+    const out: Known = { parts, key, box, last: clock }
     known.set(id, out)
     return out
   }
@@ -427,7 +432,9 @@ export const planner = (options: {
     const top: Group = own ? { ...root, parent: undefined, space: undefined, parallax: undefined } : { id: root.id }
     const content: Scene.Scene = { ...scene, marks, groups: [top, ...below], camera: undefined }
     const seen = known.get(root.id)
-    const { box, key } = seen !== undefined && sameParts(seen.parts, parts) ? seen : measured(root.id, content, parts)
+    const kept = seen !== undefined && sameParts(seen.parts, parts) ? seen : measured(root.id, content, parts)
+    kept.last = clock
+    const { box, key } = kept
     if (key === undefined) return []
     const k = options.scale * scene.fit.scale
     const m = own ? run.outer : times(run.outer, node.transform ?? ID)
@@ -535,8 +542,9 @@ export const planner = (options: {
     return sprite === undefined ? undefined : paste(frame, l, sprite, [0, 0])
   }
 
-  /** Drops the sprites no frame has pasted in the last `KEEP` planned: their addresses. */
+  /** Drops the sprites no frame has pasted, and the layers no frame has read, in the last `KEEP` planned. */
   const evict = (): ReadonlyArray<string> => {
+    for (const [id, k] of known) if (k.last < clock - KEEP) known.delete(id)
     const dropped: Array<string> = []
     for (const [key, list] of sprites) {
       const kept = Array.filter(list, (s) => s.last >= clock - KEEP)

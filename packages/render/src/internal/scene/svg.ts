@@ -352,14 +352,20 @@ export const describeMark = (
 }
 
 /**
+ * The writer's one number format, to `places` decimals: no negative zero, and `0` for what is not finite, so no
+ * attribute ever reads `Infinity` or `NaN`.
+ */
+export const fixed = (places: number) => (v: number): string => {
+  const r = Number.round(v, places)
+  return globalThis.Number.isFinite(r) ? `${r || 0}` : "0"
+}
+
+/**
  * A number as the writer writes it, in every attribute and style: to a hundredth, no negative zero, `0` for what is
  * not finite. Plain.
  * @stability unstable
  */
-export const num = (v: number): string => {
-  const r = Number.round(v, 2)
-  return globalThis.Number.isFinite(r) ? `${r || 0}` : "0"
-}
+export const num: (v: number) => string = /*#__PURE__*/ fixed(2)
 
 /**
  * A link's address as the writer writes it, if it is http, https, mailto, tel or relative; none otherwise, and the

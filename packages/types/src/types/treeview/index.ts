@@ -11,27 +11,24 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { TreeView as Model_ } from "./model.ts"
 
-export const TreeView = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use:
-        "Files and folders, or anything nested as an explorer shows it: a project's layout, a menu, a table of contents.",
-      avoid: "Ideas around a topic (use mindmap); sizes of the parts (use treemap); steps (use flowchart).",
-      example: {
-        entries: [
-          { id: "src", kind: "directory" },
-          { id: "App.tsx", parent: "src", class: "highlight", note: "main component" },
-          { id: "index.ts", parent: "src" },
-          { id: "package.json" }
-        ]
-      }
+export const TreeView = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use:
+      "Files and folders, or anything nested as an explorer shows it: a project's layout, a menu, a table of contents.",
+    avoid: "Ideas around a topic (use mindmap); sizes of the parts (use treemap); steps (use flowchart).",
+    example: {
+      entries: [
+        { id: "src", kind: "directory" },
+        { id: "App.tsx", parent: "src", class: "highlight", note: "main component" },
+        { id: "index.ts", parent: "src" },
+        { id: "package.json" }
+      ]
     }
-  }))()
+  }
+})

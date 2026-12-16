@@ -28,8 +28,4 @@ const valueOf = (model: QuadrantChart, part: { readonly collection: string; read
   )
 
 /** The point's own drag (`Diagram.Options.drag`); any other part's, the generated ones. */
-export const drag: Diagram.Override<QuadrantChart> = (generated, model, part) =>
-  Option.match(valueOf(model, part), {
-    onNone: () => generated.all,
-    onSome: (args) => Diagram.valueSpec(...args)
-  })
+export const drag: Diagram.Override<QuadrantChart> = /*#__PURE__*/ Diagram.valueDrag(valueOf)

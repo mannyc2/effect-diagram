@@ -39,7 +39,8 @@ type Spot = { readonly x: number; readonly top: number; readonly anchor: Scene.T
 const BY_EVOLUTION: Order.Order<Node> = /*#__PURE__*/ Order.mapInput(Order.Number, (n) => n.evolution)
 const BY_NUMBER: Order.Order<{ readonly number: number }> = /*#__PURE__*/ Order.mapInput(Order.Number, (a) => a.number)
 
-const LINKS: Part.Keying = { key: "links", ends: ["from", "to"] }
+/** How links are keyed, as the catalog keys them: an id, else `from->to`. */
+export const LINKS: Part.Keying = { key: "links", ends: ["from", "to"] }
 const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
 const STAGES = ["Genesis", "Custom Built", "Product", "Commodity"]
 const RING = { build: "subtle", buy: "accentTint", outsource: "muted", market: "canvas" } as const
@@ -55,14 +56,13 @@ export const describe = (model: Wardley): string => {
   const to = (n: Node) => (n.evolve === undefined ? "" : `, heading to ${Math.round(n.evolve)}`)
   const at = (n: Node) =>
     `${nameOf(n)} (visibility ${Math.round(n.visibility)}, evolution ${Math.round(n.evolution)}${to(n)})`
-  const counts = `${D.counted(rest.length, "component", "components")} and ${
-    D.counted(model.links.length, "link", "links")
-  }`
-  return Array.join([
-    `${model.title ?? "A Wardley map"}: ${counts}.`,
-    ...(anchors.length === 0 ? [] : [`Anchors: ${Array.join(anchors, ", ")}.`]),
-    ...Array.map(rest, (n) => `- ${at(n)}`)
-  ], "\n")
+  return D.says({
+    title: model.title,
+    kind: "Wardley map",
+    counts: [[rest.length, "component", "components"], [model.links.length, "link", "links"]],
+    detail: anchors.length === 0 ? "" : `, anchored by ${D.listed(anchors)}`,
+    lines: Array.map(rest, (n) => `- ${at(n)}`)
+  })
 }
 
 /** What one plot draws with: its marks so far, measuring, its fonts and its scale. */
@@ -547,6 +547,7 @@ export const forms: ReadonlyArray<Fit.Form<Wardley>> = [{ name: "map", settings:
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Wardley> = {
   name: "wardley",
+  describe,
   drawing,
   forms,
   engines: [],

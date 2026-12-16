@@ -55,18 +55,19 @@ const closed = (xy: ReadonlyArray<readonly [number, number]>, curved: boolean): 
 /** Alt text: the title, the kind, the scale and each curve's values by axis. */
 export const describe = (model: Radar): string => {
   const { min, max } = scaleOf(model)
-  const [n, k] = [model.curves.length, model.axes.length]
-  const head = `${model.title === undefined ? "" : `${model.title}: `}a radar chart of ${n} curve${
-    n === 1 ? "" : "s"
-  } on ${k} ax${k === 1 ? "is" : "es"}, from ${Chart.formatNumber(min)} at the middle to ${
-    Chart.formatNumber(max)
-  } at the rim`
   const values = (c: Radar["curves"][number]) =>
     Array.join(
       Array.map(model.axes, (a, i) => `${name(a)} ${Chart.formatNumber(c.values[i] ?? globalThis.Number.NaN)}`),
       ", "
     )
-  return `${head}${n === 0 ? "" : `: ${Array.join(Array.map(model.curves, (c) => `${name(c)}, ${values(c)}`), "; ")}`}.`
+  return D.says({
+    title: model.title,
+    kind: "radar chart",
+    counts: [[model.curves.length, "curve", "curves"], [model.axes.length, "axis", "axes"]],
+    detail: `, from ${Chart.formatNumber(min)} at the middle to ${Chart.formatNumber(max)} at the rim`,
+    items: Array.map(model.curves, (c) => `${name(c)}, ${values(c)}`),
+    most: Infinity
+  })
 }
 
 export const lint: ReadonlyArray<Diagram.Lint<Radar>> = [
@@ -328,6 +329,7 @@ export const forms: ReadonlyArray<Fit.Form<Radar>> = [
 /** The Schema-free members: `Diagram.draw(drawable)` draws a radar; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Radar> = {
   name: "radar",
+  describe,
   drawing,
   forms,
   engines: [],

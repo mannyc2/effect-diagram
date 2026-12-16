@@ -15,28 +15,25 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import { placeless } from "./drag.ts"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { Swimlane as Model_ } from "./model.ts"
 
-export const Swimlane = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    placeless,
-    guide: {
-      use: "Steps in lanes, a lane for each actor or stage: who does what in a process, and the hand-offs.",
-      avoid: "Steps no one owns (use flowchart); messages over time between actors (use sequence).",
-      example: {
-        nodes: [
-          { id: "order", label: "Place order", group: "buyer" },
-          { id: "pack", label: "Pack", group: "store" },
-          { id: "ship", label: "Ship", group: "store" }
-        ],
-        edges: [{ from: "order", to: "pack" }, { from: "pack", to: "ship" }],
-        groups: [{ id: "buyer", label: "Buyer" }, { id: "store", label: "Store" }]
-      }
+export const Swimlane = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  placeless,
+  guide: {
+    use: "Steps in lanes, a lane for each actor or stage: who does what in a process, and the hand-offs.",
+    avoid: "Steps no one owns (use flowchart); messages over time between actors (use sequence).",
+    example: {
+      nodes: [
+        { id: "order", label: "Place order", group: "buyer" },
+        { id: "pack", label: "Pack", group: "store" },
+        { id: "ship", label: "Ship", group: "store" }
+      ],
+      edges: [{ from: "order", to: "pack" }, { from: "pack", to: "ship" }],
+      groups: [{ id: "buyer", label: "Buyer" }, { id: "store", label: "Store" }]
     }
-  }))()
+  }
+})

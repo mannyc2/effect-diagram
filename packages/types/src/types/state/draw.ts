@@ -15,7 +15,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, describeList } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -30,14 +30,12 @@ const SHAPES: Readonly<Record<string, string>> = { start: "sm-circ", end: "fr-ci
 
 /** Alt text: the title, the counts, and the first states. */
 export const describe = (model: StateDiagram): string =>
-  describeList(
-    model.title,
-    "state diagram",
-    `${counted(model.states.length, "state", "states")} and ${
-      counted(model.transitions.length, "transition", "transitions")
-    }`,
-    Array.filter(model.states, (s) => s.kind === undefined)
-  )
+  says({
+    title: model.title,
+    kind: "state diagram",
+    counts: [[model.states.length, "state", "states"], [model.transitions.length, "transition", "transitions"]],
+    items: namesOf(Array.filter(model.states, (s) => s.kind === undefined))
+  })
 
 const heldOf = (model: StateDiagram, ids = new Set(Array.map(model.states, (s) => s.id))) =>
   new Set(Array.flatMap(model.states, (s) => (s.parent !== undefined && ids.has(s.parent) ? [s.parent] : [])))
@@ -109,6 +107,7 @@ const BAR: Look.Style = { fill: "strong", stroke: "strong" }
 
 export const drawable: Diagram.Drawable<StateDiagram> = {
   name: "state",
+  describe,
   drawing,
   forms,
   engines,

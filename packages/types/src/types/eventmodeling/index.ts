@@ -11,32 +11,29 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { EventModeling as Model_ } from "./model.ts"
 
-export const EventModeling = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    // dprint-ignore: a table, one row per code
-    codes: [
-      { code: "eventmodeling/dropped-ref", severity: "warning", summary: "A source, data block, note or specification that names no part, dropped on read." }
-    ],
-    guide: {
-      use:
-        "A system over time: screens and automations, the commands they send, the events those record and the read models built from them, in lanes.",
-      avoid: "Messages between actors (sequence), work over dates (gantt), steps that branch (flowchart).",
-      example: {
-        frames: [
-          { id: "01", kind: "ui", entity: "CartUI" },
-          { id: "02", kind: "command", entity: "AddItem", ref: "AddItem01" },
-          { id: "03", kind: "event", entity: "Cart.ItemAdded" },
-          { id: "04", kind: "readmodel", entity: "CartItems", sources: ["03"] }
-        ],
-        data: [{ id: "AddItem01", value: "description: 'john'\nprice: 20.4" }]
-      }
+export const EventModeling = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  // dprint-ignore: a table, one row per code
+  codes: [
+    { code: "eventmodeling/dropped-ref", severity: "warning", summary: "A source, data block, note or specification that names no part, dropped on read." }
+  ],
+  guide: {
+    use:
+      "A system over time: screens and automations, the commands they send, the events those record and the read models built from them, in lanes.",
+    avoid: "Messages between actors (sequence), work over dates (gantt), steps that branch (flowchart).",
+    example: {
+      frames: [
+        { id: "01", kind: "ui", entity: "CartUI" },
+        { id: "02", kind: "command", entity: "AddItem", ref: "AddItem01" },
+        { id: "03", kind: "event", entity: "Cart.ItemAdded" },
+        { id: "04", kind: "readmodel", entity: "CartItems", sources: ["03"] }
+      ],
+      data: [{ id: "AddItem01", value: "description: 'john'\nprice: 20.4" }]
     }
-  }))()
+  }
+})

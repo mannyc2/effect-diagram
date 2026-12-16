@@ -64,14 +64,17 @@ const span = (p: { start: number; end: number }) => (p.start === p.end ? `${p.st
 export const describe = (model: Packet): string => {
   let at = 0
   const fields = Array.map(model.fields, (f) => {
-    const [start, end] = [at, at + f.bits - 1]
-    at = end + 1
-    return `- ${f.label}: bits ${span({ start, end })}`
+    const start = at
+    at = start + f.bits
+    return `- ${f.label}: bits ${span({ start, end: at - 1 })}`
   })
-  const head = `${model.title ?? "A packet"}: ${D.counted(model.fields.length, "field", "fields")} over ${
-    D.counted(at, "bit", "bits")
-  }`
-  return Array.join([`${head}, in rows of ${model.bitsPerRow ?? 32}.`, ...fields], "\n")
+  return D.says({
+    title: model.title,
+    kind: "packet",
+    counts: [[model.fields.length, "field", "fields"], [at, "bit", "bits"]],
+    detail: `, in rows of ${model.bitsPerRow ?? 32}`,
+    lines: fields
+  })
 }
 
 /** What both forms draw with: fonts, the margin, marks and their words. */
@@ -220,4 +223,4 @@ export const forms: ReadonlyArray<Fit.Form<Packet>> = [
 ]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Packet> = { name: "packet", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Packet> = { name: "packet", describe, drawing, forms, engines: [] }

@@ -89,13 +89,14 @@ const loopOf = (model: Sankey): string | undefined => {
 const valueOf = (model: Sankey, v: number) => `${model.prefix ?? ""}${Chart.formatNumber(v)}${model.suffix ?? ""}`
 
 /** Alt text: the title, the kind, and each flow. */
-export const describe = (model: Sankey): string => {
-  const [n, k] = [model.nodes.length, model.links.length]
-  const flows = Array.map(model.links, (l) => `${l.source} to ${l.target} ${valueOf(model, l.value)}`)
-  return `${model.title === undefined ? "" : `${model.title}: `}a Sankey diagram of ${n} node${
-    n === 1 ? "" : "s"
-  } and ${k} flow${k === 1 ? "" : "s"}${k === 0 ? "" : `: ${Array.join(flows, "; ")}`}.`
-}
+export const describe = (model: Sankey): string =>
+  D.says({
+    title: model.title,
+    kind: "Sankey diagram",
+    counts: [[model.nodes.length, "node", "nodes"], [model.links.length, "flow", "flows"]],
+    items: Array.map(model.links, (l) => `${l.source} to ${l.target} ${valueOf(model, l.value)}`),
+    most: Infinity
+  })
 
 export const lint: ReadonlyArray<Diagram.Lint<Sankey>> = [
   (model) =>
@@ -242,11 +243,8 @@ const paintSankey = (
     (n, i) => Chart.colourOf("bar", style(`nodes/${n.name}`, "node"), n.color, series[i]?.colour)
   )
   const fixed = model.linkColor && !LINKS.includes(model.linkColor) ? Chart.cssColor(model.linkColor) : undefined
-  const [marks, words, problems]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<Problem.Problem>] = [
-    titleMark ? [titleMark] : [],
-    [],
-    []
-  ]
+  const board = D.board()
+  if (titleMark) board.marks.push(titleMark)
   Array.forEach(placed.links, (p, k) => {
     const [l, f] = [model.links[k], flows[k]]
     if (l === undefined || f === undefined) return
@@ -274,7 +272,7 @@ const paintSankey = (
         row: k
       }
     )
-    marks.push({ ...mk, label: `${l.source} to ${l.target}: ${valueOf(model, l.value)}` })
+    board.marks.push({ ...mk, label: `${l.source} to ${l.target}: ${valueOf(model, l.value)}` })
   })
   Array.forEach(placed.nodes, (p, i) => {
     const [n, label] = [model.nodes[i], labels[i]]
@@ -282,16 +280,16 @@ const paintSankey = (
     const tags = { part: `nodes/${n.name}`, key: n.name, row: i }
     const bar = { x: ox + p.x, y: oy + p.y, width: nodeWidth, height: Math.max(p.height, 1) }
     const mk = Chart.rect(tags.part, "node", bar, { fill: colours[i] ?? "accent" }, tags, Math.min(2, bar.height / 2))
-    marks.push({ ...mk, label: `${n.name}: ${valueOf(model, p.value)}` })
+    board.marks.push({ ...mk, label: `${n.name}: ${valueOf(model, p.value)}` })
     const at = { x: ox + label.spot.x, y: oy + label.spot.y, width: label.box.width, height: label.box.height }
     if (label.covered) {
       const msg = `${n.name}'s label has no spot clear of the bands and bars`
-      problems.push(Problem.make("overlap", `/nodes/${JsonPointer.escapeToken(n.name)}`, msg))
+      board.problems.push(Problem.make("overlap", `/nodes/${JsonPointer.escapeToken(n.name)}`, msg))
     }
-    if (model.outlined === true) words.push(Chart.halo(`${tags.part}.halo`, at, g / 2, tags))
-    words.push(Chart.text(`${tags.part}.label`, label.box, font, { x: at.x, top: at.y }, tags))
+    if (model.outlined === true) board.over.push(Chart.halo(`${tags.part}.halo`, at, g / 2, tags))
+    board.over.push(Chart.text(`${tags.part}.label`, label.box, font, { x: at.x, top: at.y }, tags))
   })
-  return { marks: [...marks, ...words], problems }
+  return { marks: D.layered(board), problems: board.problems }
 }
 
 export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
@@ -359,4 +357,12 @@ export const forms: ReadonlyArray<Fit.Form<Sankey>> = [{ name: "flow", settings:
 const collections = [{ key: "nodes", id: "name" }, { key: "links", ends: ["source", "target"] }] as const
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws a Sankey diagram; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Sankey> = { name: "sankey", drawing, forms, engines: [], lint, collections }
+export const drawable: Diagram.Drawable<Sankey> = {
+  name: "sankey",
+  describe,
+  drawing,
+  forms,
+  engines: [],
+  lint,
+  collections
+}

@@ -13,7 +13,8 @@ import type { Info } from "./model.ts"
 /** The version of this library, written here so a drawing reads no file; a test holds it to package.json. */
 export const VERSION = "0.1.0-beta.2"
 
-export const describe = (_: Info): string => `An info diagram, drawn by effect-diagram ${VERSION}.`
+export const describe = (model: Info): string =>
+  D.says({ title: model.title, kind: "info diagram", detail: `, drawn by effect-diagram ${VERSION}` })
 
 export const drawing: Diagram.Drawing<Info> = (model, context) => {
   const [m, room] = [context.look.metrics, context.width]
@@ -38,4 +39,4 @@ export const drawing: Diagram.Drawing<Info> = (model, context) => {
 export const forms: ReadonlyArray<Fit.Form<Info>> = [{ name: "card", settings: () => ({}), tight: false }]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Info> = { name: "info", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Info> = { name: "info", describe, drawing, forms, engines: [] }

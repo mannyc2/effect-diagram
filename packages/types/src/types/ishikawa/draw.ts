@@ -61,10 +61,14 @@ const derive = (model: Ishikawa): Ishikawa => ({ ...model, causes: withCategory(
 /** Alt text: the effect, the counts, and the categories. */
 export const describe = (model: Ishikawa): string => {
   const cats = kidsOf(model.causes).get(undefined) ?? []
-  const head = `${model.title ?? "An Ishikawa diagram"}: ${model.effect ?? "an effect"}`
-  const list = Array.join(Array.map(cats.slice(0, 6), (c) => c.label ?? c.id), "; ")
-  const causes = D.counted(model.causes.length - cats.length, "cause", "causes")
-  return `${head}, from ${causes} in ${D.counted(cats.length, "category", "categories")}${list ? `: ${list}` : ""}.`
+  return D.says({
+    title: model.title,
+    kind: "Ishikawa diagram",
+    counts: [[model.causes.length - cats.length, "cause", "causes"]],
+    within: [cats.length, "category", "categories"],
+    detail: model.effect === undefined ? "" : `, for the effect ${model.effect}`,
+    items: D.namesOf(cats)
+  })
 }
 
 type Measure = (text: string, f: Text.Font, maxWidth: number) => Text.Box
@@ -255,6 +259,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layere
 
 export const drawable: Diagram.Drawable<Ishikawa> = {
   name: "ishikawa",
+  describe,
   drawing,
   forms,
   engines,

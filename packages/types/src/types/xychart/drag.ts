@@ -10,8 +10,8 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { Row, XyChart } from "./model.ts"
+import { LARGEST } from "./prep.ts"
 
-const LARGEST = 1e300
 /** `v` rounded to `1 / prec`, where that is exact enough to matter. */
 const roundAt = (v: number, prec: number): number => Math.abs(v) < 1e15 / prec ? Math.round(v * prec) / prec : v
 
@@ -69,8 +69,4 @@ const valueOf = (model: XyChart, part: { readonly collection: string; readonly i
     })
 
 /** A single-series row's own drag (`Diagram.Options.drag`); any other part's, the generated ones. */
-export const drag: Diagram.Override<XyChart> = (generated, model, part) =>
-  Option.match(valueOf(model, part), {
-    onNone: () => generated.all,
-    onSome: (args) => Diagram.valueSpec(...args)
-  })
+export const drag: Diagram.Override<XyChart> = /*#__PURE__*/ Diagram.valueDrag(valueOf)

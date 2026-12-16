@@ -13,7 +13,7 @@
  * @since 1.0.0
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
-import { counted } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -30,12 +30,14 @@ const LINES = { sequence: ["solid", "arrow"], reference: ["dotted", "none"], fai
 
 /** Alt text: the title, the counts, and the flows. */
 export const describe = (model: AgentFlow): string => {
-  const flows = Array.map(model.flows ?? [], (f) => f.label ?? f.id)
-  const head = model.title === undefined ? "An agent flow" : `${model.title}: an agent flow`
-  const counts = `${counted(model.steps.length, "step", "steps")} and ${counted(model.lines.length, "line", "lines")}`
-  return `${head} of ${counts}${
-    flows.length === 0 ? "" : ` in ${counted(flows.length, "flow", "flows")}: ${Array.join(flows, ", ")}`
-  }.`
+  const flows = namesOf(model.flows ?? [])
+  return says({
+    title: model.title,
+    kind: "agent flow",
+    counts: [[model.steps.length, "step", "steps"], [model.lines.length, "line", "lines"]],
+    within: flows.length === 0 ? undefined : [flows.length, "flow", "flows"],
+    items: flows.length === 0 ? namesOf(model.steps) : flows
+  })
 }
 
 export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
@@ -97,4 +99,11 @@ export const forms = Kit.forms
 export const engines = Kit.engines
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<AgentFlow> = { name: "agentflow", drawing, forms, engines, draws: Kit.DRAWS }
+export const drawable: Diagram.Drawable<AgentFlow> = {
+  name: "agentflow",
+  describe,
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS
+}

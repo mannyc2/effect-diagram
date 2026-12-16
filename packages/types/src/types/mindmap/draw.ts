@@ -17,7 +17,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import { kidsOf } from "@effect-diagram/core/kit/Tree"
 import * as Kernel from "@effect-diagram/doc/Kernel"
@@ -65,15 +65,18 @@ const derive = (model: Mindmap): Mindmap => {
 export const describe = (model: Mindmap): string => {
   const ids = new Set(Array.map(model.nodes, (n) => n.id))
   const root = Array.findFirst(model.nodes, (n) => n.parent === n.id || !ids.has(n.parent ?? ""))
-  const head = model.title === undefined ? "A mind map" : `${model.title}: a mind map`
-  const [around, first] = Option.match(root, {
-    onNone: () => ["", ""],
-    onSome: (r) => {
-      const branches = Array.filter(model.nodes, (n) => n !== r && n.parent === r.id)
-      return [` around ${r.label ?? r.id}`, Array.join(Array.map(branches.slice(0, 4), (n) => n.label ?? n.id), "; ")]
-    }
+  return says({
+    title: model.title,
+    kind: "mind map",
+    counts: [[model.nodes.length, "idea", "ideas"]],
+    ...Option.match(root, {
+      onNone: () => ({}),
+      onSome: (r) => ({
+        detail: `, around ${r.label ?? r.id}`,
+        items: namesOf(Array.filter(model.nodes, (n) => n !== r && n.parent === r.id))
+      })
+    })
   })
-  return `${head} of ${counted(model.nodes.length, "idea", "ideas")}${around}${first && `, branching into ${first}`}.`
 }
 
 const NONE: Fit.Need = { width: 0, smallestText: 0 }
@@ -198,6 +201,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.tree, Layout.layere
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Mindmap> = {
   name: "mindmap",
+  describe,
   drawing,
   forms,
   engines,

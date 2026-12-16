@@ -71,7 +71,9 @@ describe("a gallery card's alt text", () => {
           "Who uses GTFS Realtime: a use case diagram of 2 actors, 4 use cases and 7 relationships: Trip updates; " +
             "Service alerts."
         )
-        expect(altOf(prepareExample(packet!))).toBe("The IPv4 header, RFC 791: 14 fields over 192 bits, in rows of 32.")
+        expect(altOf(prepareExample(packet!))).toBe(
+          "The IPv4 header, RFC 791: a packet of 14 fields and 192 bits, in rows of 32."
+        )
       }))
 
     it.effect("holds at most 125 characters on every card, and a cut one closes", () =>

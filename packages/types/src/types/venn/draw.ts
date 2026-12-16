@@ -54,19 +54,25 @@ const textKeys = (model: Venn) => {
 
 /** Alt text: the title, the kind, each set and overlap with its size, and where each text is written. */
 export const describe = (model: Venn): string => {
-  const [n, k] = [model.sets.length, model.overlaps?.length ?? 0]
-  const parts = [
-    ...Array.map(model.sets, (s) => `${named(s)} ${Chart.formatNumber(size(s))}`),
-    ...Array.map(
-      model.overlaps ?? [],
-      (o) =>
-        `${Array.join(o.sets, " and ")}${o.label === undefined ? "" : `: ${o.label}`} ${Chart.formatNumber(area(o))}`
-    ),
-    ...Array.map(model.texts ?? [], (t) => `${t.label ?? t.id} in ${Array.join(t.in, " and ")}`)
-  ]
-  return `${model.title === undefined ? "" : `${model.title}: `}a Venn diagram of ${n} set${n === 1 ? "" : "s"}${
-    k === 0 ? "" : ` and ${k} overlap${k === 1 ? "" : "s"}`
-  }${parts.length === 0 ? "" : `: ${Array.join(parts, "; ")}`}.`
+  const overlaps = model.overlaps ?? []
+  return D.says({
+    title: model.title,
+    kind: "Venn diagram",
+    counts: [
+      [model.sets.length, "set", "sets"],
+      ...(overlaps.length === 0 ? [] : [[overlaps.length, "overlap", "overlaps"] as const])
+    ],
+    items: [
+      ...Array.map(model.sets, (s) => `${named(s)} ${Chart.formatNumber(size(s))}`),
+      ...Array.map(
+        overlaps,
+        (o) =>
+          `${Array.join(o.sets, " and ")}${o.label === undefined ? "" : `: ${o.label}`} ${Chart.formatNumber(area(o))}`
+      ),
+      ...Array.map(model.texts ?? [], (t) => `${t.label ?? t.id} in ${Array.join(t.in, " and ")}`)
+    ],
+    most: Infinity
+  })
 }
 
 export const lint: ReadonlyArray<Diagram.Lint<Venn>> = [
@@ -466,6 +472,7 @@ export const forms: ReadonlyArray<Fit.Form<Venn>> = [{ name: "circles", settings
 /** The Schema-free members: `Diagram.draw(drawable)` draws a Venn diagram; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<Venn> = {
   name: "venn",
+  describe,
   drawing,
   forms,
   engines: [],

@@ -12,26 +12,22 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import { drawable } from "./draw.ts"
-import { describe } from "./drawing.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { Flowchart as Model_ } from "./model.ts"
 
-export const Flowchart = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "Steps and decisions joined by arrows: a process, a pipeline, a decision tree.",
-      avoid: "Messages over time between a few actors (use sequence); dates (use gantt or timeline).",
-      example: {
-        nodes: [
-          { id: "write", label: "Write the model" },
-          { id: "check", label: "Check", shape: "diamond" },
-          { id: "draw", label: "Draw" }
-        ],
-        edges: [{ from: "write", to: "check" }, { from: "check", to: "draw", label: "ok" }]
-      }
+export const Flowchart = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "Steps and decisions joined by arrows: a process, a pipeline, a decision tree.",
+    avoid: "Messages over time between a few actors (use sequence); dates (use gantt or timeline).",
+    example: {
+      nodes: [
+        { id: "write", label: "Write the model" },
+        { id: "check", label: "Check", shape: "diamond" },
+        { id: "draw", label: "Draw" }
+      ],
+      edges: [{ from: "write", to: "check" }, { from: "check", to: "draw", label: "ok" }]
     }
-  }))()
+  }
+})

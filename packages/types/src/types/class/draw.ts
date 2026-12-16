@@ -16,7 +16,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, describeList } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -38,14 +38,12 @@ const generic = (s: string): string => String.replace(String.replace(s, /~(?=[\p
 
 /** Alt text: the title, the counts, and the first classes. */
 export const describe = (model: ClassDiagram): string =>
-  describeList(
-    model.title,
-    "class diagram",
-    `${counted(model.classes.length, "class", "classes")} and ${
-      counted(model.relations.length, "relation", "relations")
-    }`,
-    model.classes
-  )
+  says({
+    title: model.title,
+    kind: "class diagram",
+    counts: [[model.classes.length, "class", "classes"], [model.relations.length, "relation", "relations"]],
+    items: namesOf(model.classes)
+  })
 
 export const drawing: Diagram.Drawing<ClassDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
@@ -126,6 +124,7 @@ const styles = (model: ClassDiagram) =>
 
 export const drawable: Diagram.Drawable<ClassDiagram> = {
   name: "class",
+  describe,
   drawing,
   forms,
   engines,

@@ -24,7 +24,7 @@ import type * as Fit from "@effect-diagram/core/Fit"
 import { pictured } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Layout from "@effect-diagram/layout/Layout"
-import { drawingOf, DRAWS, known, needsOf } from "./drawing.ts"
+import { describe, drawingOf, DRAWS, known, needsOf } from "./drawing.ts"
 import type { Flowchart } from "./model.ts"
 
 const scene = /*#__PURE__*/ drawingOf("flowchart", known)
@@ -53,4 +53,11 @@ export const engines: ReadonlyArray<Layout.Engine> = [
 ]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Flowchart> = { name: "flowchart", drawing, forms, engines, draws: DRAWS }
+export const drawable: Diagram.Drawable<Flowchart> = {
+  name: "flowchart",
+  describe,
+  drawing,
+  forms,
+  engines,
+  draws: DRAWS
+}

@@ -16,7 +16,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, describeList } from "@effect-diagram/core/kit/Draw"
+import { says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Cells from "@effect-diagram/core/kit/Grid"
 import * as Part from "@effect-diagram/doc/Part"
@@ -31,7 +31,6 @@ import type { BlockDiagram } from "./model.ts"
 
 type Block = BlockDiagram["blocks"][number]
 const BLOCKS = { key: "blocks", id: "id" }
-const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 /** Shapes that keep their own size in the middle of their cells. */
 const KEEP: ReadonlyArray<string | undefined> = ["circle", "dbl-circ", "diamond"]
 
@@ -59,12 +58,15 @@ const arrow = (points: ReadonlyArray<string>): string => {
 /** Alt text: the title, the counts, and the first blocks. */
 export const describe = (model: BlockDiagram): string => {
   const shown = Array.filter(model.blocks, (b) => b.kind !== "space")
-  return describeList(
-    model.title,
-    "block diagram",
-    `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`,
-    Array.map(shown, (b) => ({ id: b.id ?? "", label: b.label }))
-  )
+  return says({
+    title: model.title,
+    kind: "block diagram",
+    counts: [[shown.length, "block", "blocks"], [model.edges.length, "edge", "edges"]],
+    items: Array.flatMap(shown, (b) => {
+      const name = b.label ?? b.id
+      return name === undefined || name === "" ? [] : [name]
+    })
+  })
 }
 
 export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
@@ -105,7 +107,7 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
     }
     nodes.push({ ...part, label: b.label ?? b.id, shape, group })
   })
-  const edgeKeys = Part.keysOf(model.edges, EDGES)
+  const edgeKeys = Part.keysOf(model.edges, Kit.EDGES)
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${edgeKeys[i] ?? ""}`
     const [from, to] = [keyOf.get(e.from), keyOf.get(e.to)]
@@ -168,4 +170,11 @@ export const forms: ReadonlyArray<Fit.Form<BlockDiagram>> = [
 export const engines: ReadonlyArray<Layout.Engine> = [Layout.manual, Layout.layered, Layout.grid]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<BlockDiagram> = { name: "block", drawing, forms, engines, draws: Kit.DRAWS }
+export const drawable: Diagram.Drawable<BlockDiagram> = {
+  name: "block",
+  describe,
+  drawing,
+  forms,
+  engines,
+  draws: Kit.DRAWS
+}

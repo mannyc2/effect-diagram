@@ -15,7 +15,7 @@ import * as Diagram from "@effect-diagram/core/Diagram"
 import { csvNumber } from "@effect-diagram/core/kit/Model"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
@@ -32,31 +32,28 @@ const table = (_: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<strin
   return { nodes: Array.map([...names], (name) => ({ name })), links }
 }
 
-export const Sankey = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    table,
-    // dprint-ignore: a table, one row per code
-    codes: [
-      { code: "sankey/empty", severity: "warning", summary: "The diagram has no links." },
-      { code: "sankey/zero", severity: "warning", summary: "Every flow is 0, so no band has a thickness." },
-      { code: "sankey/self", severity: "warning", summary: "A node that flows into itself: it has no column." },
-      { code: "sankey/cycle", severity: "warning", summary: "Flows that loop: the bands into the loop are drawn thin." },
-      { code: "sankey/color", severity: "warning", summary: "A node colour that is not a CSS colour (the look's is drawn), or a link colour that is neither source, target, gradient nor a colour (bands take their source's)." }
-    ],
-    guide: {
-      use: "Where a quantity goes: energy from sources to uses, money from budgets to spending, users through steps.",
-      avoid: "Flows that loop back (a flowchart), or many small flows from few nodes (a table or an xychart).",
-      example: {
-        title: "Energy",
-        nodes: [{ name: "Coal" }, { name: "Gas" }, { name: "Power" }, { name: "Homes" }, { name: "Losses" }],
-        links: [
-          { source: "Coal", target: "Power", value: 40 },
-          { source: "Gas", target: "Power", value: 25 },
-          { source: "Power", target: "Homes", value: 45 },
-          { source: "Power", target: "Losses", value: 20 }
-        ]
-      }
+export const Sankey = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  table,
+  // dprint-ignore: a table, one row per code
+  codes: [
+    { code: "sankey/empty", severity: "warning", summary: "The diagram has no links." },
+    { code: "sankey/zero", severity: "warning", summary: "Every flow is 0, so no band has a thickness." },
+    { code: "sankey/self", severity: "warning", summary: "A node that flows into itself: it has no column." },
+    { code: "sankey/cycle", severity: "warning", summary: "Flows that loop: the bands into the loop are drawn thin." },
+    { code: "sankey/color", severity: "warning", summary: "A node colour that is not a CSS colour (the look's is drawn), or a link colour that is neither source, target, gradient nor a colour (bands take their source's)." }
+  ],
+  guide: {
+    use: "Where a quantity goes: energy from sources to uses, money from budgets to spending, users through steps.",
+    avoid: "Flows that loop back (a flowchart), or many small flows from few nodes (a table or an xychart).",
+    example: {
+      title: "Energy",
+      nodes: [{ name: "Coal" }, { name: "Gas" }, { name: "Power" }, { name: "Homes" }, { name: "Losses" }],
+      links: [
+        { source: "Coal", target: "Power", value: 40 },
+        { source: "Gas", target: "Power", value: 25 },
+        { source: "Power", target: "Homes", value: 45 },
+        { source: "Power", target: "Losses", value: 20 }
+      ]
     }
-  }))()
+  }
+})

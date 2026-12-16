@@ -54,12 +54,19 @@ const [MOST, PADX, PADY, GAP, MARGIN, CLEAR, ARROW, AMP] = [3, 10, 4, 6, 20, 10,
 export const describe = (model: Cynefin): string => {
   const said = (id: string) => META[nameOf(model, id)][0]
   const items = (id: string) => Array.join(Array.flatMap(model.items, (i) => (i.domain === id ? [i.text] : [])), "; ")
-  return Array.join(
-    ["A Cynefin framework: five domains, each with its own way of deciding."]
-      .concat(Array.map(model.domains, (d) => `${META[d.name][0]}: ${items(d.id) || "nothing listed"}.`))
-      .concat(Array.map(model.moves, (v) => `${said(v.from)} moves to ${said(v.to)}${v.label ? `: ${v.label}` : ""}.`)),
-    " "
-  )
+  return D.says({
+    title: model.title,
+    kind: "Cynefin framework",
+    counts: [
+      [model.domains.length, "domain", "domains"],
+      [model.items.length, "item", "items"],
+      [model.moves.length, "move", "moves"]
+    ],
+    lines: [
+      ...Array.map(model.domains, (d) => `- ${META[d.name][0]}: ${items(d.id) || "nothing listed"}`),
+      ...Array.map(model.moves, (v) => `- ${said(v.from)} moves to ${said(v.to)}${v.label ? `: ${v.label}` : ""}`)
+    ]
+  })
 }
 
 const rnd = (seed: number): number => {
@@ -360,4 +367,4 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
 export const forms: ReadonlyArray<Fit.Form<Cynefin>> = [{ name: "quarters", settings: () => ({}), tight: false }]
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Cynefin> = { name: "cynefin", drawing, forms, engines: [] }
+export const drawable: Diagram.Drawable<Cynefin> = { name: "cynefin", describe, drawing, forms, engines: [] }

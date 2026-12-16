@@ -19,7 +19,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, targetsOf } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says, targetsOf } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
@@ -35,7 +35,6 @@ import * as Record from "effect/Record"
 import * as String from "effect/String"
 import type { ArchitectureDiagram } from "./model.ts"
 
-const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 const ICON = 48
 // dprint-ignore: a table, the glyphs on a 24 px grid; `shapes` sets each in a square, inset by a seventh
 const GLYPHS: Readonly<Record<string, string>> = {
@@ -69,14 +68,13 @@ const shapes = /*#__PURE__*/ memoize((glyphs: Readonly<Record<string, string>>):
 )
 
 /** Alt text: the title, the counts, and the first services. */
-export const describe = (model: ArchitectureDiagram): string => {
-  const head = model.title === undefined ? "An architecture diagram" : `${model.title}: an architecture diagram`
-  const first = Array.join(Array.map(model.services.slice(0, 4), (s) => s.label ?? s.id), "; ")
-  const counts = `${counted(model.services.length, "service", "services")} and ${
-    counted(model.edges.length, "edge", "edges")
-  }`
-  return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
-}
+export const describe = (model: ArchitectureDiagram): string =>
+  says({
+    title: model.title,
+    kind: "architecture diagram",
+    counts: [[model.services.length, "service", "services"], [model.edges.length, "edge", "edges"]],
+    items: namesOf(model.services)
+  })
 
 export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
   const problems: Array<Problem.Problem> = []
@@ -106,7 +104,7 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): K
     parts.set(j.id, part)
     nodes.push({ ...part, label: "", shape: "icon-dot", figure: [ICON, ICON] })
   }
-  const keys = Part.keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, Kit.EDGES)
   const ports: Array<Layout.Rule> = []
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${keys[i] ?? ""}`
@@ -211,7 +209,7 @@ const corners = (q: ReadonlyArray<number>) => {
  * dense diagram's cells can cross a part in their way, and the reader would take the part for a stop on the line.
  */
 const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene => {
-  const keys = Part.keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, Kit.EDGES)
   const ends = new Map<string, readonly [string, string]>(
     Array.map(model.edges, (e, i) => [`edges/${keys[i] ?? ""}`, [e.from, e.to]])
   )
@@ -258,6 +256,7 @@ const v = (q: ReadonlyArray<number>, i: number): number => q[i] ?? 0
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<ArchitectureDiagram> = {
   name: "architecture",
+  describe,
   drawing: (model, context) => Kernel.map(drawing(model, context), (scene) => through(model, scene)),
   forms,
   engines,

@@ -15,7 +15,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -268,12 +268,14 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
 
 /** Alt text: the title, the counts, and the lanes. */
 export const describe = (model: Swimlane): string => {
-  const lanes = Array.map(Array.filter(model.groups ?? [], (g) => g.parent === undefined), (g) => g.label ?? g.id)
-  const head = model.title === undefined ? "A swimlane diagram" : `${model.title}: a swimlane diagram`
-  const counts = `${counted(model.nodes.length, "step", "steps")} and ${counted(model.edges.length, "line", "lines")}`
-  return `${head} of ${counts} in ${counted(lanes.length, "lane", "lanes")}${
-    lanes.length > 0 ? `: ${Array.join(lanes, ", ")}` : ""
-  }.`
+  const lanes = namesOf(Array.filter(model.groups ?? [], (g) => g.parent === undefined))
+  return says({
+    title: model.title,
+    kind: "swimlane diagram",
+    counts: [[model.nodes.length, "step", "steps"], [model.edges.length, "line", "lines"]],
+    within: [lanes.length, "lane", "lanes"],
+    items: lanes
+  })
 }
 
 // The narrow form (top to bottom, notes): each lane's words wrap at its share of the room (16 px margins, lanes 4 px
@@ -300,4 +302,11 @@ const ALL = [Layout.layered, Layout.grid, Layout.manual]
 export const engines: ReadonlyArray<Layout.Engine> = /*#__PURE__*/ Array.map(ALL, laned)
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Swimlane> = { name: "swimlane", drawing, forms, engines, draws: DRAWS }
+export const drawable: Diagram.Drawable<Swimlane> = {
+  name: "swimlane",
+  describe,
+  drawing,
+  forms,
+  engines,
+  draws: DRAWS
+}

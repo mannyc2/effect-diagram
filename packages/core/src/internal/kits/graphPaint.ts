@@ -15,7 +15,7 @@ import * as String from "effect/String"
 import { type Box, meets as hits } from "./dodge.ts"
 import * as D from "./draw.ts"
 import type { Placed } from "./graphArrange.ts"
-import { along, bezier, DOTS, icon, once, own, parse, PARSED, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
+import { along, bezier, DOTS, icon, own, parse, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
 import type { GroupSpec, Prep } from "./graphPrepare.ts"
 const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number => D.strokeWidth(m, s.strokeWidth, fallback)
 
@@ -29,28 +29,17 @@ const path = (id: string, part: string, role: Scene.Role, outline: D.SubPath, pa
   D.path(id, role, part, outline.points, paint, outline.closed)
 
 /**
- * Marks painted under the labels (`marks`), labels and their backings (`late`), boxes labels keep clear of, and the
- * groups of nodes drawn as one (a node with a picture).
+ * A graph's board (kit/Draw's `Board`): lines and boxes in `marks`, labels and their backings `over` them, the boxes
+ * labels keep clear of, the groups of a node drawn as one (a node with a picture), and what painting this draw found
+ * (a group holding nothing, a line with no route, an end the look lacks): its own, never the preparation's, which a
+ * form's `needs` and its draw share and a draw may be run on again.
  */
-export interface Canvas {
-  readonly marks: Array<Scene.Mark>
-  readonly late: Array<Scene.Mark>
-  readonly blocked: Array<Box>
-  readonly groups: Array<Scene.Group>
-  /**
-   * What painting this draw found (a group holding nothing, a line with no route, an end the look lacks): its own,
-   * never the preparation's, which a form's `needs` and its draw share and a draw may be run on again.
-   */
-  readonly said: Array<Problem.Problem>
-}
+export type Canvas = D.Board
 
 /** An empty canvas, for one draw. */
-export const canvas = (): Canvas => ({ marks: [], late: [], blocked: [], groups: [], said: [] })
+export const canvas: () => Canvas = D.board
 
-/** Says a problem painting found, at a part's key, as the preparation's `say` does. */
-const say = (c: Canvas, code: Problem.Code, at: string, message: string): void => {
-  c.said.push(Problem.make(code, `/${at}`, message))
-}
+const say = D.sayOn
 
 /** Two problems that say the same thing at the same place. */
 const sameProblem = (q: Problem.Problem, o: Problem.Problem): boolean =>
@@ -162,13 +151,13 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     c.blocked.push([start, cap[1], wide, h])
     for (const [j, sub] of (g.icon === undefined ? [] : p.unit(g.icon)).entries()) {
       const points = Array.map(sub.points, (q, k) => (k % 2 === 0 ? start + q * h : cap[1] + q * h))
-      c.late.push(
+      c.over.push(
         path(`${g.key}#icon${j}`, g.key, "decoration", { points, closed: false }, { stroke: ink, fill: "none" })
       )
     }
     const caption = textAt(`${g.key}#label`, g.key, g.text, g.font, cap[0], cap[1], ink)
-    c.late.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }))
-    c.late.push({ ...caption, anchor: "start" })
+    c.over.push(rect(`${g.key}#back`, g.key, "label", [cap[0] - 2, cap[1], cap[2] + 4, cap[3]], { fill: tint }))
+    c.over.push({ ...caption, anchor: "start" })
   }
   Array.forEach(edges, (e, k) => {
     const r = at.routes[k] ?? []
@@ -193,7 +182,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       const len = Math.min(24, Math.max(0, def.size ?? 6)) * Math.max(1, w * 0.8)
       const [tx, ty] = tangent(r, end)
       const [ex, ey] = end ? [v(r, r.length - 2), v(r, r.length - 1)] : [v(r, 0), v(r, 1)]
-      for (const [j, sub] of once(PARSED, def.path, parse).entries()) {
+      for (const [j, sub] of parse(def.path).entries()) {
         const pts = Array.map(sub.points, (q, i) => {
           const [u, s] = i % 2 === 0 ? [q, v(sub.points, i + 1)] : [v(sub.points, i - 1), q]
           const [a, b] = [(u - 1) * len, (s - 0.5) * len]
@@ -269,10 +258,10 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     const [bx, by] = [v(x, i) - n.w / 2, v(y, i) - n.h / 2]
     c.blocked.push([bx, by, n.w, n.h])
     if (n.s.hidden === true) return
-    // A node with a picture is one group: its marks in one run, its labels among them rather than in `late`.
+    // A node with a picture is one group: its marks in one run, its labels among them rather than `over` them.
     const card: Array<Scene.Mark> | undefined = n.picture === undefined ? undefined : []
     const marks = card ?? c.marks
-    const late = card ?? c.late
+    const over = card ?? c.over
     const paint = paintOf(n, m)
     const detail = { fill: "none", stroke: paint.stroke, strokeWidth: paint.strokeWidth }
     const link = n.link === undefined ? {} : { link: n.link }
@@ -339,11 +328,11 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
     if (n.label !== "") {
       if (pic?.backed === true) {
         const [w, h] = [n.text.width + 8, n.text.height + 4]
-        late.push(
+        over.push(
           rect(`${n.key}#back`, n.key, "label", [cx - w / 2, top - 2, w, h], { fill: paint.fill ?? "surface" }, 3)
         )
       }
-      late.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
+      over.push(textAt(`${n.key}#label`, n.key, n.text, n.font, cx, top, ink))
     }
     // Compartments: a rule above each, its rows' cells in columns from the left padding.
     let y0 = by + n.head
@@ -355,7 +344,7 @@ export const paintNodes = (p: Prep, at: Placed, c: Canvas) => {
       Array.forEach(sec, (row, j) => {
         let rx = bx + m.space.nodePadding[1]
         Array.forEach(row, (t, q) => {
-          late.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
+          over.push({ ...textAt(`${n.key}#${k}.${j}.${q}`, n.key, t, n.rowFont, rx, ry, ink), anchor: "start" })
           rx += (n.cols[q] ?? 0) + m.font.size
         })
         ry += Math.max(0, Number.ReducerMax.combineAll(Array.map(row, (t) => t.height)))
@@ -392,7 +381,7 @@ export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
       placedLabels.push(box)
       const id = `${e.key}#${end ? "to" : "from"}`
       const label = textAt(id, e.part, t, e.font, box[0] + w / 2, box[1] + 1)
-      c.late.push(rect(`${id}-back`, e.part, "label", box, { fill: "canvas" }, 3), label)
+      c.over.push(rect(`${id}-back`, e.part, "label", box, { fill: "canvas" }, 3), label)
     }
   })
   Array.forEach(p.edges, (e, k) => {
@@ -420,7 +409,7 @@ export const placeLabels = (p: Prep, at: Placed, c: Canvas) => {
     const box = boxAt(q)
     placedLabels.push(box)
     const label = textAt(`${e.key}#label`, e.part, e.text, e.font, q[0], box[1] + 2)
-    c.late.push(rect(`${e.key}#back`, e.part, "label", box, { fill: "canvas" }, 3), label)
+    c.over.push(rect(`${e.key}#back`, e.part, "label", box, { fill: "canvas" }, 3), label)
   })
 }
 
@@ -431,7 +420,7 @@ const ROUNDING = 2
 export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
   const { room, spec, wrap, measure, margin, titleFont, title, top } = p
   const placed = at.placed
-  const all = [...c.marks, ...c.late]
+  const all = D.layered(c)
   // Painted from the margin: only a mark the engine's box does not hold (a loop, a head, a label) moves the rest.
   const bounds = all.length === 0 ? { x: margin, y: top, width: 0, height: 0 } : Scene.bounds(all)
   const [dx, dy] = [Math.max(0, margin - bounds.x), Math.max(0, top - bounds.y)]
@@ -532,6 +521,6 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     layout,
     points,
     // The preparation's problems, then this draw's own, each said once: a draw run again says no more.
-    fit: { ...base.fit, problems: Array.dedupeWith([...p.problems, ...c.said], sameProblem) }
+    fit: { ...base.fit, problems: Array.dedupeWith([...p.problems, ...c.problems], sameProblem) }
   }
 }

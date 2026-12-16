@@ -11,22 +11,19 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { StateDiagram as Model_ } from "./model.ts"
 
-export const StateDiagram = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "The states a thing can be in and the events that move it between them; nested and concurrent states.",
-      avoid: "Steps of a process that runs once (use flowchart); messages between actors (use sequence).",
-      example: {
-        states: [{ id: "start", kind: "start" }, { id: "Idle" }, { id: "Busy", label: "Working" }],
-        transitions: [{ from: "start", to: "Idle" }, { from: "Idle", to: "Busy", label: "job" }]
-      }
+export const StateDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "The states a thing can be in and the events that move it between them; nested and concurrent states.",
+    avoid: "Steps of a process that runs once (use flowchart); messages between actors (use sequence).",
+    example: {
+      states: [{ id: "start", kind: "start" }, { id: "Idle" }, { id: "Busy", label: "Working" }],
+      transitions: [{ from: "start", to: "Idle" }, { from: "Idle", to: "Busy", label: "job" }]
     }
-  }))()
+  }
+})

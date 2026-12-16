@@ -2,7 +2,7 @@
  * Shared plain scene-building, typography, path/marker, tinting, and framing primitives across all family kits
  * (`graph`, `order`, `chart`) and standalone diagram types. Schema-free, Track-free, and side-effect-free.
  */
-import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Problem from "@effect-diagram/doc/Problem"
 import * as Color from "@effect-diagram/scene/Color"
 import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Look from "@effect-diagram/scene/Look"
@@ -310,3 +310,29 @@ export const tinter = (look: Look.Look) => {
  * leading `!` strokes only. Read once and kept, a bounded number of paths (`Geometry.parsePath`).
  */
 export const unitPath: (d: string) => ReadonlyArray<SubPath> = Geometry.parsePath
+
+/**
+ * One draw's marks as it paints them, in three layers drawn in order (`under`, `marks`, then `over`: lines under the
+ * boxes, a label and its backing over every line), with the boxes labels keep clear of (`blocked`), the groups of
+ * marks that move as one, and what painting found (`problems`). Made for one draw (`board`), never shared, so a draw
+ * run again starts empty.
+ */
+export interface Board {
+  readonly under: Array<Scene.Mark>
+  readonly marks: Array<Scene.Mark>
+  readonly over: Array<Scene.Mark>
+  readonly blocked: Array<Box>
+  readonly groups: Array<Scene.Group>
+  readonly problems: Array<Problem.Problem>
+}
+
+/** An empty board, for one draw. */
+export const board = (): Board => ({ under: [], marks: [], over: [], blocked: [], groups: [], problems: [] })
+
+/** A board's marks in the order they are drawn: `under`, `marks`, then `over`. */
+export const layered = (b: Board): Array<Scene.Mark> => [...b.under, ...b.marks, ...b.over]
+
+/** Says a problem painting found at a part, by its key (`/<key>`), on the board. */
+export const sayOn = (b: Board, code: Problem.Code, at: string, message: string): void => {
+  b.problems.push(Problem.make(code, `/${at}`, message))
+}

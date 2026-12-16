@@ -12,6 +12,7 @@
  * (painting and the frame), on graphGeometry.ts.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Part from "@effect-diagram/doc/Part"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -19,6 +20,9 @@ import type { DrawEnv, Form } from "../run/diagramTypes.ts"
 import { type Arranged, arranged, place } from "./graphArrange.ts"
 import { canvas, frame, paintGroupsAndLines, paintNodes, placeLabels } from "./graphPaint.ts"
 import { prepare, type Prepared, type Spec, STACKED } from "./graphPrepare.ts"
+/** How a graph type's `edges` are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
+export const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
+
 /** What the kit draws of a look rule's shaping fields: words' size, weight and face, node shapes, and line ends. */
 export const DRAWS: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape", "head", "tail"]
 

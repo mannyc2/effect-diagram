@@ -17,7 +17,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, describeList } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -48,14 +48,16 @@ const markers = { triangle: Kit.TRIANGLE }
 
 /** Alt text: the title, the counts, and the first use cases. */
 export const describe = (model: UseCaseDiagram): string =>
-  describeList(
-    model.title,
-    "use case diagram",
-    `${counted(model.actors?.length ?? 0, "actor", "actors")}, ${
-      counted(model.useCases.length, "use case", "use cases")
-    } and ${counted(model.relationships.length, "relationship", "relationships")}`,
-    model.useCases
-  )
+  says({
+    title: model.title,
+    kind: "use case diagram",
+    counts: [
+      [model.actors?.length ?? 0, "actor", "actors"],
+      [model.useCases.length, "use case", "use cases"],
+      [model.relationships.length, "relationship", "relationships"]
+    ],
+    items: namesOf(model.useCases)
+  })
 /** A JSON value as text: a string as it is at the top, quoted inside. */
 const show = (v: unknown, top = false): string =>
   Array.isArray(v)
@@ -146,6 +148,7 @@ export const engines: ReadonlyArray<Layout.Engine> = Kit.engines
 
 export const drawable: Diagram.Drawable<UseCaseDiagram> = {
   name: "usecase",
+  describe,
   drawing,
   forms,
   engines,

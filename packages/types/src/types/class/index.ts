@@ -11,29 +11,26 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { ClassDiagram as Model_ } from "./model.ts"
 
-export const ClassDiagram = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "Classes with their attributes and methods, and how they relate: inheritance, composition, use.",
-      avoid: "Records and their keys (use er); steps of a process (use flowchart).",
-      example: {
-        classes: [
-          { id: "Animal", members: ["+int age", "+mate()"] },
-          { id: "Duck", members: ["+swim()"] },
-          { id: "Pond" }
-        ],
-        relations: [
-          { from: "Animal", to: "Duck", tail: "triangle" },
-          { from: "Pond", to: "Duck", tail: "diamond", toLabel: "*", label: "holds" }
-        ]
-      }
+export const ClassDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "Classes with their attributes and methods, and how they relate: inheritance, composition, use.",
+    avoid: "Records and their keys (use er); steps of a process (use flowchart).",
+    example: {
+      classes: [
+        { id: "Animal", members: ["+int age", "+mate()"] },
+        { id: "Duck", members: ["+swim()"] },
+        { id: "Pond" }
+      ],
+      relations: [
+        { from: "Animal", to: "Duck", tail: "triangle" },
+        { from: "Pond", to: "Duck", tail: "diamond", toLabel: "*", label: "holds" }
+      ]
     }
-  }))()
+  }
+})

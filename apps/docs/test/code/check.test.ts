@@ -108,12 +108,12 @@ register("check", {
     const e = yield* exampleOf("check-every-problem-code")
     const p = prepareExample(e)
     expect(at(p, 390).scene.description).toBe(
-      "A kanban board of 36 cards in 3 columns (Errors 7, Warnings 22, Notes 7)."
+      "A kanban board of 36 cards in 3 columns: Errors 7; Warnings 22; Notes 7."
     )
     const typesBoard = alsoOf(e, p, e.also![0]!)
     expect(Array.filter(typesBoard.found, (q) => q.severity !== "info")).toEqual([])
     expect(at(typesBoard, 390).scene.description).toBe(
-      "A kanban board of 50 cards in 3 columns (Errors 7, Warnings 42, Notes 1)."
+      "A kanban board of 50 cards in 3 columns: Errors 7; Warnings 42; Notes 1."
     )
   }),
   "testing-picture-bounds": Effect.sync(() => {

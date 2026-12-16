@@ -30,7 +30,6 @@ import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Track from "@effect-diagram/layout/Track"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -143,11 +142,12 @@ const texts = (
 export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
   const margin = D.marginOf(m, room, true)
-  const [grid, marks, behind] = [m.space.grid, new globalThis.Array<Scene.Mark>(), new globalThis.Array<Scene.Mark>()]
+  const grid = m.space.grid
+  const board = D.board()
   const [px, py, gap] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }]
   const fonts = fontsOf(m)
   const [em, frames, data, measure] = [fonts.name.size, model.frames, model.data ?? [], K.measurer(context.measure)]
-  const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
+  const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const { lanes, laneOf, arrows, later } = resolve(model)
   const [keys, lineOf] = [Part.keysOf(frames, { key: "frames", id: "id" }), (i: number) => `frames/${keys[i]}`]
   const far = Array.filter(arrows, ([a, b]) => b - a > 1)
@@ -227,7 +227,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   // Each lane's name: narrow, over the cards, stepped in as they are; wide, at its left, on the lane's band.
   Array.forEach(labels, (l, k) => {
     if (stacked) {
-      marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [margin + left + k * step + px, ly], "text2"))
+      board.marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [margin + left + k * step + px, ly], "text2"))
       ly += l.box.height
       return
     }
@@ -237,28 +237,32 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       Number.ReducerMax.combineAll(Array.map(shown, (s, i) => (laneOf[i] === k ? s.height : 0)))
     )
     const lane: D.Box = [x - grid, y - grid, width + 2 * grid, h + 2 * grid]
-    behind.push(D.rect(`lanes/${k}`, "lane", undefined, lane, { fill: "subtle" }, m.radius.group))
-    marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [x + px, y + py], "text2"))
+    board.under.push(D.rect(`lanes/${k}`, "lane", undefined, lane, { fill: "subtle" }, m.radius.group))
+    board.marks.push(K.text(`lanes/${k}/name`, undefined, "label", l, [x + px, y + py], "text2"))
   })
   const paint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
   // Each card: its box and its kind's stripe, its caption, name and data, then its notes under it.
   Array.forEach(frames, (f, i) => {
     const [s, part, [x, y, w, h]] = [shown[i], lineOf(i), card(i)]
     if (s === undefined) return
-    marks.push(D.rect(`${part}/box`, "node", part, [x, y, w, h], paint, m.radius.bar))
-    marks.push(D.rect(`${part}/kind`, "decoration", part, [x, y, grid, h], { fill: `categorical.${TINT[f.kind]}` }))
-    marks.push(K.text(`${part}/caption`, part, "label", s.cap, [x + px, y + py], "text2"))
+    board.marks.push(D.rect(`${part}/box`, "node", part, [x, y, w, h], paint, m.radius.bar))
+    board.marks.push(
+      D.rect(`${part}/kind`, "decoration", part, [x, y, grid, h], { fill: `categorical.${TINT[f.kind]}` })
+    )
+    board.marks.push(K.text(`${part}/caption`, part, "label", s.cap, [x + px, y + py], "text2"))
     const ny = y + py + s.cap.box.height + grid
-    marks.push(K.text(part, part, "label", s.words, [x + px, ny]))
+    board.marks.push(K.text(part, part, "label", s.words, [x + px, ny]))
     if (s.more !== undefined) {
       const of = s.block >= 0 ? `data/${data[s.block]?.id}` : part
-      marks.push(K.text(`${part}/data`, of, "label", s.more, [x + px, ny + s.words.box.height + grid], "text2"))
+      board.marks.push(K.text(`${part}/data`, of, "label", s.more, [x + px, ny + s.words.box.height + grid], "text2"))
     }
     let cy = stacked ? y + h + grid : at(`${part}/notes`)[1]
     for (const n of Array.filter(notes, (n) => n.at === i)) {
       const nh = n.words.box.height + 2 * py
-      marks.push(D.rect(`${n.part}/box`, "note", n.part, [x, cy, w, nh], { ...paint, fill: n.fill }, m.radius.bar))
-      marks.push(K.text(n.part, n.part, "label", n.words, [x + px, cy + py]))
+      board.marks.push(
+        D.rect(`${n.part}/box`, "note", n.part, [x, cy, w, nh], { ...paint, fill: n.fill }, m.radius.bar)
+      )
+      board.marks.push(K.text(n.part, n.part, "label", n.words, [x + px, cy + py]))
       cy += nh + grid
     }
   })
@@ -292,8 +296,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       : [ax, cy(A), cx(B), cy(A), cx(B), by]
     const [run, head] = K.arrow(m, pts, 2 * grid)
     const id = `${part}/from/${keys[a]}`
-    behind.push(D.path(id, "edge", part, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
-    behind.push(D.path(`${id}/head`, "edge", part, D.poly(head), { fill: "edge" }, true))
+    board.under.push(D.path(id, "edge", part, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
+    board.under.push(D.path(`${id}/head`, "edge", part, D.poly(head), { fill: "edge" }, true))
   }
   for (const [a, b] of arrows) arrow(a, b)
   const size = [
@@ -309,7 +313,7 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
       "eventmodeling",
       context,
       size,
-      [...behind, ...marks],
+      D.layered(board),
       model,
       desc,
       all,
@@ -320,11 +324,14 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
 
 /** Alt text: the title, the counts, the lanes. */
 export const describe = (model: EventModeling): string => {
-  const head = model.title === undefined ? "An event model" : `${model.title}: an event model`
   const lanes = Array.map(resolve(model).lanes, (l) => l.name)
-  return `${head} of ${D.counted(model.frames.length, "frame", "frames")} in ${
-    D.counted(lanes.length, "lane", "lanes")
-  }${lanes.length > 0 ? ` (${Array.join(lanes.slice(0, 8), ", ")})` : ""}.`
+  return D.says({
+    title: model.title,
+    kind: "event model",
+    counts: [[model.frames.length, "frame", "frames"]],
+    within: [lanes.length, "lane", "lanes"],
+    items: lanes
+  })
 }
 
 /**
@@ -381,4 +388,4 @@ export const forms: ReadonlyArray<Fit.Form<EventModeling>> = /*#__PURE__*/ K.wid
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<EventModeling> = { name: "eventmodeling", drawing, forms, engines }
+export const drawable: Diagram.Drawable<EventModeling> = { name: "eventmodeling", describe, drawing, forms, engines }

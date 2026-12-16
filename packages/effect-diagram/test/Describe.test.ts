@@ -6,6 +6,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
+import * as D from "effect-diagram/kit/Draw"
 import * as Testing from "effect-diagram/testing"
 import { AgentFlow } from "effect-diagram/types/agentflow"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
@@ -95,6 +96,22 @@ const Mute = Diagram.make(Model, {
 const decodeSequence = Schema.decodeEffect(Sequence.schema)
 
 describe("Diagram.describe", () => {
+  it("says every built-in type's words one way: the head, the counts, what they sit in, the names, the lines", () => {
+    const counts = [[3, "step", "steps"], [1, "line", "lines"]] as const
+    expect(D.says({ kind: "flowchart", counts })).toBe("A flowchart of 3 steps and 1 line.")
+    expect(D.says({ title: "Plan", kind: "event model", counts: [[0, "frame", "frames"]] }))
+      .toBe("Plan: an event model of 0 frames.")
+    expect(D.says({ title: "", kind: "Ishikawa diagram", within: [2, "category", "categories"], detail: ", for X" }))
+      .toBe("An Ishikawa diagram in 2 categories, for X.")
+    const items = ["a", "b", "c", "d", "e", "f"]
+    expect(D.says({ kind: "mind map", items })).toBe("A mind map: a; b; c; d and 2 more.")
+    expect(D.says({ kind: "pie chart", items, most: Infinity })).toBe("A pie chart: a; b; c; d; e; f.")
+    expect(D.says({ kind: "packet", counts: [[1, "field", "fields"]], lines: ["- a: bits 0-7", "- b"] }))
+      .toBe("A packet of 1 field.\n- a: bits 0-7\n- b")
+    expect([D.listed([]), D.listed(["a"]), D.listed(["a", "b", "c"])]).toEqual(["", "a", "a, b and c"])
+    expect(D.namesOf([{ id: "a", label: "A" }, { id: "b" }])).toEqual(["A", "b"])
+  })
+
   it("says a type with no hook from its catalog: the title, each collection's count, the first labels", () => {
     expect(Toy.describe).toBeUndefined()
     expect(Diagram.describe(Toy, example)).toBe(
@@ -128,7 +145,7 @@ describe("Diagram.describe", () => {
         ]
       }
       expect(Diagram.describe(Sequence, yield* decodeSequence(model))).toBe(
-        "A sequence of 2 messages between 3 participants (User, Client app, S), starting: User to Client app: Sign in; Client app to S: Authorize."
+        "A sequence of 3 participants and 2 messages, between User, Client app and S: User to Client app: Sign in; Client app to S: Authorize."
       )
     }))
 
@@ -171,21 +188,21 @@ describe("Diagram.describe", () => {
       ["actor", "actors"], ["axis", "axes"], ["bar series", "bar series"], ["bit", "bits"], ["block", "blocks"],
       ["boundary", "boundaries"], ["branch", "branches"], ["card", "cards"], ["category", "categories"],
       ["cause", "causes"], ["class", "classes"], ["column", "columns"], ["commit", "commits"],
-      ["component", "components"], ["curve", "curves"], ["directory", "directories"], ["edge", "edges"],
+      ["component", "components"], ["curve", "curves"], ["directory", "directories"], ["domain", "domains"], ["edge", "edges"],
       ["element", "elements"], ["entity", "entities"], ["field", "fields"], ["file", "files"], ["flow", "flows"],
-      ["frame", "frames"], ["group", "groups"], ["idea", "ideas"], ["lane", "lanes"], ["leaf", "leaves"],
-      ["line", "lines"], ["line series", "line series"], ["link", "links"], ["message", "messages"],
+      ["frame", "frames"], ["group", "groups"], ["idea", "ideas"], ["item", "items"], ["lane", "lanes"], ["leaf", "leaves"],
+      ["line", "lines"], ["line series", "line series"], ["link", "links"], ["merge", "merges"], ["message", "messages"], ["move", "moves"],
       ["node", "nodes"], ["overlap", "overlaps"], ["participant", "participants"], ["period", "periods"],
       ["point", "points"], ["relation", "relations"], ["relationship", "relationships"],
       ["requirement", "requirements"], ["rule", "rules"], ["section", "sections"], ["service", "services"],
       ["set", "sets"], ["slice", "slices"], ["state", "states"], ["step", "steps"], ["task", "tasks"],
       ["transition", "transitions"], ["use case", "use cases"]
     ]
-    // A count and the word it counts ("2 use cases", "1 bar series"); "scored 1 to 5", "0 at the middle" count nothing.
+    // A count and the word it counts ("2 use cases", "1 bar series"); "scored 1 to 5", "0 at the middle", "2 more" count nothing.
     const counts = (text: string) => [
       ...String.matchAll(
         text,
-        /(?<![\w.,:-])(\d+) (?!(?:to|of|in|on|and|or|at)\b)((?:bar|line) series|use cases?|[a-z]+)/g
+        /(?<![\w.,:-])(\d+) (?!(?:to|of|in|on|and|or|at|more)\b)((?:bar|line) series|use cases?|[a-z]+)/g
       )
     ]
     const [wrong, unknown] = [new globalThis.Array<string>(), new globalThis.Array<string>()]

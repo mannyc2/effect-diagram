@@ -11,27 +11,24 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { Mindmap as Model_ } from "./model.ts"
 
-export const Mindmap = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "Ideas branching from one topic: a brainstorm, an outline, the parts of a subject.",
-      avoid: "Steps in order or decisions (use flowchart); files and folders (use treeView); sizes (use treemap).",
-      example: {
-        nodes: [
-          { id: "launch", label: "Launch plan" },
-          { id: "people", label: "People", parent: "launch" },
-          { id: "hire", label: "Hire two engineers", parent: "people" },
-          { id: "budget", label: "Budget", parent: "launch" },
-          { id: "dates", label: "Dates", parent: "launch", shape: "rounded" }
-        ]
-      }
+export const Mindmap = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "Ideas branching from one topic: a brainstorm, an outline, the parts of a subject.",
+    avoid: "Steps in order or decisions (use flowchart); files and folders (use treeView); sizes (use treemap).",
+    example: {
+      nodes: [
+        { id: "launch", label: "Launch plan" },
+        { id: "people", label: "People", parent: "launch" },
+        { id: "hire", label: "Hire two engineers", parent: "people" },
+        { id: "budget", label: "Budget", parent: "launch" },
+        { id: "dates", label: "Dates", parent: "launch", shape: "rounded" }
+      ]
     }
-  }))()
+  }
+})

@@ -27,7 +27,6 @@ import * as K from "@effect-diagram/core/kit/Order"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Track from "@effect-diagram/layout/Track"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -79,10 +78,12 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const [m, room, dir, p] = [context.look.metrics, context.width, context.settings.direction, plan(model)]
   const margin = D.marginOf(m, room, true)
   const [stacked, grid, n] = [dir === "TB" || dir === "BT", m.space.grid, model.commits.length]
-  const [R, pad, marks, behind]: [number, number, Array<Scene.Mark>, Array<Scene.Mark>] = [2 * grid, grid, [], []]
+  const R = 2 * grid
+  const pad = grid
+  const board = D.board()
   const fonts = { name: D.fontOf(m, "body", { weight: 600 }), label: D.fontOf(m, "caption") }
   const measure = K.measurer(context.measure)
-  const [title, top] = K.heading(measure, m, model.title, [margin, room], marks)
+  const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const show = { names: model.showBranches !== false, labels: model.showCommitLabel !== false }
   const nameOf = (id: string) =>
     Option.match(Array.findFirst(model.branches, (b) => b.id === id), { onNone: () => id, onSome: (b) => b.name ?? id })
@@ -176,17 +177,17 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
     const [x0, y0] = stacked ? [X(lane(id)), Y(first)] : [X(first), Y(lane(id))]
     const [x1, y1] = stacked ? [x0, Y(last) + 2 * R] : [X(last) + 2 * R, y0]
     const paint = { stroke: "border", strokeWidth: m.stroke.grid, dash: [2, 4] }
-    behind.push(D.path(`${lane(id)}/lane`, "lane", lane(id), D.poly([x0, y0, x1, y1]), paint))
+    board.under.push(D.path(`${lane(id)}/lane`, "lane", lane(id), D.poly([x0, y0, x1, y1]), paint))
     if (stacked || !show.names) return
     const [bx, by] = box(`${lane(id)}/name`)
-    marks.push(K.text(`${lane(id)}/name`, lane(id), "label", nm, [bx, by]))
+    board.marks.push(K.text(`${lane(id)}/name`, lane(id), "label", nm, [bx, by]))
   }
   for (const [id, nm] of named) laneMarks(id, nm)
   const chip = (k: Chip, id: string, [x, y]: readonly [number, number]) => {
     const [w, h] = [k.m.box.width + 2 * pad, k.m.box.height + pad]
     const paint = k.name ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
-    marks.push(D.rect(`${id}/chip`, "label", k.part, [x, y, w, h], { ...paint, strokeWidth: m.stroke.border }, 2))
-    marks.push(K.text(id, k.part, "label", k.m, [x + pad, y + pad / 2], k.name ? "accentText" : "text"))
+    board.marks.push(D.rect(`${id}/chip`, "label", k.part, [x, y, w, h], { ...paint, strokeWidth: m.stroke.border }, 2))
+    board.marks.push(K.text(id, k.part, "label", k.m, [x + pad, y + pad / 2], k.name ? "accentText" : "text"))
     return w
   }
   const crossed = new Set<number>()
@@ -199,29 +200,31 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       }]
       // A line down a column passes the label under the dot it leaves (a branch) or enters (a merge).
       if (!stacked && (along ? qy > y : y > qy)) crossed.add(along ? i : q)
-      behind.push(D.path(`${part}/from/${k}`, "edge", part, link(at(q), [x, y], along !== stacked, R), paint))
+      board.under.push(D.path(`${part}/from/${k}`, "edge", part, link(at(q), [x, y], along !== stacked, R), paint))
     }
     const ring = c.kind !== "highlight" && (c.kind !== undefined || c.merge !== undefined)
     const [r, paint] = [ring ? R - pad / 2 : R, ring ? { fill: "canvas", stroke: fill, strokeWidth: pad } : { fill }]
-    marks.push(D.rect(`${part}/dot`, "node", part, [x - r, y - r, 2 * r, 2 * r], paint, c.kind === "highlight" ? 2 : r))
+    board.marks.push(
+      D.rect(`${part}/dot`, "node", part, [x - r, y - r, 2 * r, 2 * r], paint, c.kind === "highlight" ? 2 : r)
+    )
     if (c.kind !== "reverse") return
     for (const s of [1, -1]) {
       const pts = D.poly([x - R / 2, y - (s * R) / 2, x + R / 2, y + (s * R) / 2])
-      marks.push(D.path(`${part}/cross/${s}`, "node", part, pts, { stroke: "text", strokeWidth: m.stroke.edge }))
+      board.marks.push(D.path(`${part}/cross/${s}`, "node", part, pts, { stroke: "text", strokeWidth: m.stroke.edge }))
     }
   })
   Array.forEach(rows, ({ key, lab, chips }, i) => {
     if (stacked) {
       let [x, y] = box(`text/${i}`)
       for (const [j, k] of chips.entries()) x += chip(k, `${key}/chip/${j}`, [x, y]) + grid
-      if (lab !== undefined) marks.push(K.text(`${key}/label`, key, "label", lab, [x, y + pad / 2], "text2"))
+      if (lab !== undefined) board.marks.push(K.text(`${key}/label`, key, "label", lab, [x, y + pad / 2], "text2"))
       return
     }
     const [lx, ly] = box(`${key}/label`)
     if (lab !== undefined && (parallel || crossed.has(i))) {
       const opt = { fill: "text2", px: 2, py: 0, radius: 2, backId: `${key}/label/halo` }
-      marks.push(...D.halo(`${key}/label`, key, lab.box, lab.font, [lx, ly], opt))
-    } else if (lab !== undefined) marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], "text2"))
+      board.marks.push(...D.halo(`${key}/label`, key, lab.box, lab.font, [lx, ly], opt))
+    } else if (lab !== undefined) board.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], "text2"))
     const [tx, ty, tw] = box(`${key}/tags`)
     let y = ty
     for (const [j, k] of chips.entries()) {
@@ -232,20 +235,21 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
   return Kernel.done(
-    K.finish("gitGraph", context, size, [...behind, ...marks], model, desc, problems, K.boxesOf(solved, margin, top))
+    K.finish("gitGraph", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
   )
 }
 
 /** Alt text: the title, the counts, the branches, the merges. */
 export const describe = (model: GitGraph): string => {
-  const head = model.title === undefined ? "A git graph" : `${model.title}: a git graph`
   const merges = Array.countBy(model.commits, (c) => c.merge !== undefined)
-  const names = Array.join(Array.map(model.branches.slice(0, 6), (b) => b.name ?? b.id), ", ")
-  const of = `${D.counted(model.commits.length, "commit", "commits")} on ${
-    D.counted(model.branches.length, "branch", "branches")
-  }`
-  const merged = merges === 0 ? "" : `, ${merges} of them ${merges === 1 ? "a merge" : "merges"}`
-  return `${head} of ${of}${names === "" ? "" : ` (${names})`}${merged}.`
+  return D.says({
+    title: model.title,
+    kind: "git graph",
+    counts: [[model.commits.length, "commit", "commits"]],
+    within: [model.branches.length, "branch", "branches"],
+    detail: merges === 0 ? "" : `, ${D.counted(merges, "merge", "merges")} among them`,
+    items: Array.map(model.branches, (b) => b.name ?? b.id)
+  })
 }
 
 /** Wide, then the rail; neither has anything to tighten. */
@@ -264,4 +268,12 @@ const derive = (model: GitGraph): GitGraph => {
 }
 
 /** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<GitGraph> = { name: "gitGraph", drawing, forms, engines, lint: [lint], derive }
+export const drawable: Diagram.Drawable<GitGraph> = {
+  name: "gitGraph",
+  describe,
+  drawing,
+  forms,
+  engines,
+  lint: [lint],
+  derive
+}

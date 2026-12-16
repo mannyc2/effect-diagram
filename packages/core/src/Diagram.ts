@@ -50,8 +50,9 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import type * as Fit from "./Fit.ts"
-import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
-import { counted } from "./internal/kits/describe.ts"
+import type { Choice, Override, Placeless } from "./internal/catalog/catalogTypes.ts"
+import { valueSpec } from "./internal/catalog/values.ts"
+import { says } from "./internal/kits/describe.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
@@ -72,6 +73,7 @@ import { measureFor, totalWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Parts from "./internal/run/parts.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
+import { type Served, typeOf } from "./internal/run/served.ts"
 
 export type {
   Choice,
@@ -260,10 +262,62 @@ export const make: {
   })
 })
 
+/**
+ * A built-in type as `make` builds it from its parts: the model Schema, its Schema-free `drawable` (`draw.ts`: the
+ * drawing, forms, engines and `describe`) and what only the type knows (its guide, and any codes, table or drags).
+ * `Diagram.define(Model, drawable, { guide })` is `Diagram.make(Model, { ...drawable, guide })`.
+ */
+export const define = <M, E>(
+  schema: Schema.Codec<M, E>,
+  drawable: Drawable<NoInfer<M>>,
+  options: Omit<Options<NoInfer<M>>, keyof Drawable<M>> & Partial<Options<NoInfer<M>>>
+): Diagram<M, E> => make(schema, { ...drawable, ...options })
+
+/**
+ * A type's drag that varies a part's numbers where `valuesOf` gives them, as `valueSpec`'s arguments, and the generated
+ * drags for any other part: a quadrant chart's points, a single-series chart's rows.
+ */
+export const valueDrag = <M>(
+  valuesOf: (model: M, part: Part.Ref) => Option.Option<Readonly<Parameters<typeof valueSpec>>>
+): Override<M> =>
+(generated, model, part) =>
+  Option.match(valuesOf(model, part), {
+    onNone: () => generated.all,
+    onSome: (args) => valueSpec<M>(...args)
+  })
+
+/**
+ * The end a choice moves, as a type's `Placeless` reads it: which end (`from`, `to`) of a part in `collection` lands on
+ * which part of `onto`, by id; none for any other choice (a move, a value, an end onto another collection).
+ */
+export const endMoved = (
+  part: Part.Ref,
+  choice: Choice,
+  collection: string,
+  onto: string
+): Option.Option<{ readonly end: string; readonly id: string }> => {
+  const [gesture, end, to] = String.split(choice.key, ":")
+  const prefix = `${onto}/`
+  return part.collection !== collection || gesture !== "end" || end === undefined || to === undefined ||
+      !String.startsWith(prefix)(to)
+    ? Option.none()
+    : Option.some({ end, id: String.slice(prefix.length)(to) })
+}
+
 /** Whether a value is a diagram type: it carries the type brand (`TypeId`). Total: any value may be asked. */
 export const isDiagram = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
 const first = (args: IArguments | ReadonlyArray<unknown>) => isDiagram(args[0])
+
+/** The type of this name among those served (`Types`), each a type or its Mermaid codec: none when no type has it. */
+export const byName: {
+  (name: string): (served: ReadonlyArray<Served>) => Option.Option<Any>
+  (served: ReadonlyArray<Served>, name: string): Option.Option<Any>
+} = /*#__PURE__*/ dual(
+  2,
+  (served: ReadonlyArray<Served>, name: string): Option.Option<Any> =>
+    Array.findFirst(Array.map(served, typeOf), (d) => d.name === name)
+)
 
 /**
  * The type moving on a clock by `motion`, as its `drag` says how it moves under a pointer: a new diagram with the
@@ -366,13 +420,13 @@ const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: st
   const counts = Array.flatMap(colls, ({ key }) => {
     const n = Part.elementsOf(doc, key).length
     const one = String.replace(String.replace(String.replace(key, /ies$/, "y"), /(ss|sh|ch|x)es$/, "$1"), /s$/, "")
-    return n === 0 ? [] : [counted(n, spoken(one), spoken(key))]
+    return n === 0 ? [] : [[n, spoken(one), spoken(key)] as const]
   })
   const lead = Option.orElse(
     Array.findFirst(catalog.collections, (c) => c.role === "node"),
     () => Array.head(catalog.collections)
   )
-  const labels = Option.match(lead, {
+  const items = Option.match(lead, {
     onNone: (): ReadonlyArray<string> => [],
     onSome: (c) => {
       const elements = Part.elementsOf(doc, c.key)
@@ -383,16 +437,14 @@ const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: st
       })
     }
   })
-  const words = spoken(name)
-  const a = `${/^[aeio]/.test(words) ? "an" : "a"} ${words} diagram`
   const title = doc["title"]
-  const head = typeof title === "string" && title !== "" ? `${title}: ${a}` : `A${String.slice(a, 1)}`
-  const all = counts.length < 2
-    ? Array.join(counts, "")
-    : `${Array.join(counts.slice(0, -1), ", ")} and ${counts.at(-1)}`
-  const more = labels.length > 4 ? ` and ${labels.length - 4} more` : ""
-  const named = labels.length === 0 ? "" : `: ${Array.join(labels.slice(0, 4), "; ")}${more}`
-  return `${head}${counts.length === 0 ? " with no parts" : ` of ${all}`}${named}.`
+  return says({
+    title: typeof title === "string" ? title : undefined,
+    kind: `${spoken(name)} diagram`,
+    counts,
+    detail: counts.length === 0 ? " with no parts" : "",
+    items
+  })
 }
 
 const describeWith = <M, E>(self: Diagram<M, E>, model: M): string =>

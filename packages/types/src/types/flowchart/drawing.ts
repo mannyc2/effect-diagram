@@ -5,7 +5,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
@@ -18,17 +18,16 @@ import type { Flowchart } from "./model.ts"
 
 export { DRAWS } from "@effect-diagram/core/kit/Graph"
 
-const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
-
 /** Alt text: the title, the counts, and the first steps. */
 export const describe = (model: Flowchart): string => {
-  const head = model.title === undefined ? "A flowchart" : `${model.title}: a flowchart`
   const groups = model.groups?.length ?? 0
-  const first = Array.join(Array.map(model.nodes.slice(0, 4), (n) => n.label ?? n.id), "; ")
-  const counts = `${counted(model.nodes.length, "step", "steps")} and ${counted(model.edges.length, "line", "lines")}${
-    groups > 0 ? ` in ${counted(groups, "group", "groups")}` : ""
-  }`
-  return `${head} of ${counts}${first === "" ? "" : `, starting: ${first}`}.`
+  return says({
+    title: model.title,
+    kind: "flowchart",
+    counts: [[model.nodes.length, "step", "steps"], [model.edges.length, "line", "lines"]],
+    within: groups > 0 ? [groups, "group", "groups"] : undefined,
+    items: namesOf(model.nodes)
+  })
 }
 
 /**
@@ -100,7 +99,7 @@ const specOf = (type: string, model: Flowchart): Made => {
   const groupIds = new Set(Array.map(model.groups ?? [], (g) => g.id))
   const nodeIds = new Set(Array.map(model.nodes, (n) => n.id))
   const end = (id: string) => (nodeIds.has(id) ? `nodes/${id}` : groupIds.has(id) ? `groups/${id}` : undefined)
-  const keys = Part.keysOf(model.edges, EDGES)
+  const keys = Part.keysOf(model.edges, Kit.EDGES)
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const [from, to] = [end(e.from), end(e.to)]
     if (from !== undefined && to !== undefined) {

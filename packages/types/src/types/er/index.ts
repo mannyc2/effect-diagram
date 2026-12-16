@@ -11,22 +11,19 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { ErDiagram as Model_ } from "./model.ts"
 
-export const ErDiagram = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "Records and their keys, and how many of one relate to how many of another: a database's tables.",
-      avoid: "Classes with methods and inheritance (use class); steps of a process (use flowchart).",
-      example: {
-        entities: [{ id: "Customer", attributes: [{ type: "int", name: "id", keys: ["PK"] }] }, { id: "Order" }],
-        relationships: [{ from: "Customer", to: "Order", fromCardinality: "only-one", toCardinality: "zero-or-more" }]
-      }
+export const ErDiagram = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "Records and their keys, and how many of one relate to how many of another: a database's tables.",
+    avoid: "Classes with methods and inheritance (use class); steps of a process (use flowchart).",
+    example: {
+      entities: [{ id: "Customer", attributes: [{ type: "int", name: "id", keys: ["PK"] }] }, { id: "Order" }],
+      relationships: [{ from: "Customer", to: "Order", fromCardinality: "only-one", toCardinality: "zero-or-more" }]
     }
-  }))()
+  }
+})

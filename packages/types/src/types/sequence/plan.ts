@@ -13,6 +13,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
+import { BLOCKS } from "./kinds.ts"
 import type { Sequence, Step } from "./model.ts"
 
 export type Kinded<T extends string> = Extract<Step, { readonly type: T }>
@@ -27,9 +28,7 @@ export type Ref = { readonly item: string; readonly dy: number }
 export type At = { x: number; y: number; w: number; h: number }
 export type BoxAt = (id: string) => Track.Solved["boxes"] extends ReadonlyMap<string, infer B> ? B | undefined : never
 
-/** How steps are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
-export const STEPS: Part.Keying = { key: "steps", ends: ["from", "to"] }
-export const BLOCKS = /*#__PURE__*/ new Set<string>(["loop", "alt", "opt", "par", "critical", "break", "rect"])
+export { BLOCKS, STEPS } from "./kinds.ts"
 /** Whether a step is a block: narrowing on `type` cannot tell, as a branch's and an activation's are unions too. */
 export const isBlock = (s: Step): s is Block => BLOCKS.has(s.type)
 

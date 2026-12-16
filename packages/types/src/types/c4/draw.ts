@@ -16,7 +16,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, describeList } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Cells from "@effect-diagram/core/kit/Grid"
 import * as Part from "@effect-diagram/doc/Part"
@@ -48,14 +48,16 @@ const said = (e: Element): string => {
 
 /** Alt text: the level, the counts, and the first elements. */
 export const describe = (model: C4Diagram): string =>
-  describeList(
-    model.title,
-    `C4 ${model.level ?? "context"} diagram`,
-    `${counted(model.elements.length, "element", "elements")}, ${
-      counted(model.boundaries?.length ?? 0, "boundary", "boundaries")
-    } and ${counted(model.relations.length, "relation", "relations")}`,
-    model.elements
-  )
+  says({
+    title: model.title,
+    kind: `C4 ${model.level ?? "context"} diagram`,
+    counts: [
+      [model.elements.length, "element", "elements"],
+      [model.boundaries?.length ?? 0, "boundary", "boundaries"],
+      [model.relations.length, "relation", "relations"]
+    ],
+    items: namesOf(model.elements)
+  })
 
 export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []
@@ -134,6 +136,7 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.manual, Layout.laye
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<C4Diagram> = {
   name: "c4",
+  describe,
   drawing,
   forms,
   engines,

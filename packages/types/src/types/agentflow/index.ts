@@ -14,27 +14,24 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import { describe, drawable } from "./draw.ts"
+import { drawable } from "./draw.ts"
 import { Model } from "./model.ts"
 
 export * from "./model.ts"
 export type { AgentFlow as Model_ } from "./model.ts"
 
-export const AgentFlow = /*#__PURE__*/ (() =>
-  Diagram.make(Model, {
-    ...drawable,
-    describe,
-    guide: {
-      use: "The work of agents: their tasks and tool calls, what they read, decide and do, and the hand-offs.",
-      avoid: "Steps no agent or tool takes (use flowchart); messages over time between actors (use sequence).",
-      example: {
-        steps: [
-          { id: "brief", label: "Release brief", kind: "input" },
-          { id: "draft", label: "Draft the notes", flow: "writer" },
-          { id: "search", label: "changelog_search", kind: "tool", flow: "writer" }
-        ],
-        flows: [{ id: "writer", label: "Drafting agent" }],
-        lines: [{ from: "brief", to: "draft" }, { from: "draft", to: "search" }]
-      }
+export const AgentFlow = /*#__PURE__*/ Diagram.define(Model, drawable, {
+  guide: {
+    use: "The work of agents: their tasks and tool calls, what they read, decide and do, and the hand-offs.",
+    avoid: "Steps no agent or tool takes (use flowchart); messages over time between actors (use sequence).",
+    example: {
+      steps: [
+        { id: "brief", label: "Release brief", kind: "input" },
+        { id: "draft", label: "Draft the notes", flow: "writer" },
+        { id: "search", label: "changelog_search", kind: "tool", flow: "writer" }
+      ],
+      flows: [{ id: "writer", label: "Drafting agent" }],
+      lines: [{ from: "brief", to: "draft" }, { from: "draft", to: "search" }]
     }
-  }))()
+  }
+})

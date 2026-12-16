@@ -64,15 +64,14 @@ const inside = (x: number, y: number, w: number, h: number, hole: number, r: num
 export const describe: (model: Pie) => string = /*#__PURE__*/ memoize((model: Pie): string => {
   const total = Number.sumAll(Array.map(model.slices, (x) => x.value))
   const share = (v: number) => (total > 0 ? ` (${Chart.percent(v / total)})` : "")
-  const each = Array.join(
-    Array.map(model.slices, (s) => `${s.label} ${Chart.formatNumber(s.value)}${share(s.value)}`),
-    ", "
-  )
-  const [n, kind] = [model.slices.length, (model.ring ?? 0) > 0 ? "ring" : "pie"]
-  const head = `${model.title === undefined ? "" : `${model.title}: `}a ${kind} chart of ${n} slice${
-    n === 1 ? "" : "s"
-  }`
-  return `${head}, ${Chart.formatNumber(total)} in all${n > 0 ? `: ${each}` : ""}.`
+  return D.says({
+    title: model.title,
+    kind: (model.ring ?? 0) > 0 ? "ring chart" : "pie chart",
+    counts: [[model.slices.length, "slice", "slices"]],
+    detail: `, ${Chart.formatNumber(total)} in all`,
+    items: Array.map(model.slices, (s) => `${s.label} ${Chart.formatNumber(s.value)}${share(s.value)}`),
+    most: Infinity
+  })
 })
 
 export const lint: ReadonlyArray<Diagram.Lint<Pie>> = [
@@ -419,4 +418,4 @@ export const forms: ReadonlyArray<Fit.Form<Pie>> = [
 const collections = [{ key: "slices", id: "label" }] as const
 
 /** The Schema-free members: `Diagram.draw(drawable)` draws a pie; `index.ts` builds the type from them. */
-export const drawable: Diagram.Drawable<Pie> = { name: "pie", drawing, forms, engines: [], lint, collections }
+export const drawable: Diagram.Drawable<Pie> = { name: "pie", describe, drawing, forms, engines: [], lint, collections }

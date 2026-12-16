@@ -53,11 +53,8 @@ type G = { readonly model: Gantt; readonly context: Diagram.DrawEnv; readonly p:
   readonly W: number
   readonly inner: number
   readonly grid: number
-  readonly marks: Array<Scene.Mark>
-  readonly behind: Array<Scene.Mark>
-  readonly problems: Array<Problem.Problem>
   needed: number
-}
+} & D.Board
 type Axis = { readonly x: (t: number) => number; readonly px0: number; readonly px1: number } & {
   readonly d0: number
   readonly d1: number
@@ -382,7 +379,7 @@ const bars = (G: G, A: Axis, R: Rows) => {
         Math.max(y + h, ly + lab.box.height)
       ]
       const [tw, th] = [Math.max(24, tx1 - tx0), Math.max(24, ty1 - ty0)]
-      G.behind.push({ ...D.rect(key, "node", key, [(tx0 + tx1 - tw) / 2, (ty0 + ty1 - th) / 2, tw, th]), ...link })
+      G.under.push({ ...D.rect(key, "node", key, [(tx0 + tx1 - tw) / 2, (ty0 + ty1 - th) / 2, tw, th]), ...link })
     }
   }
 }
@@ -408,9 +405,9 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
     const lx = Number.clamp(vx - lab.box.width / 2, { minimum: margin, maximum: W - margin - lab.box.width })
     const n = D.placeLane(ends, lx, lx + lab.box.width, 2 * grid)
     const paint = { stroke: "edge", strokeWidth: G.m.stroke.emphasis, dash: [4, 3] }
-    G.behind.push(D.path(`${key}/bar`, "series", key, D.poly([vx, y0, vx, R.bottom]), paint))
+    G.under.push(D.path(`${key}/bar`, "series", key, D.poly([vx, y0, vx, R.bottom]), paint))
     G.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, R.bottom + grid + n * lineH]))
-    G.behind.push(D.rect(key, "node", key, [vx - 12, y0, 24, R.bottom - y0]))
+    G.under.push(D.rect(key, "node", key, [vx - 12, y0, 24, R.bottom - y0]))
   })
   return ends.length > 0 ? R.bottom + grid + ends.length * lineH : R.bottom
 }
@@ -430,7 +427,7 @@ const axis = (G: G, A: Axis, R: Rows, [top, y0, bottom]: readonly [number, numbe
     })
   Array.forEach(A.ticks, (tk, n) => {
     const gx = Math.round(A.x(globalThis.Number(tk.value))) + 0.5
-    G.behind.push(
+    G.under.push(
       D.path(`grid/${n}`, "grid", undefined, D.poly([gx, y0, gx, R.bottom]), {
         stroke: "grid",
         strokeWidth: G.m.stroke.grid
@@ -459,7 +456,7 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
       if (off || run === undefined) continue
       const [a, b] = [Math.max(A.px0, A.x(run)), Math.min(A.px1, A.x(day))]
       if (b > a) {
-        G.behind.unshift(
+        G.under.unshift(
           D.rect(`excluded/${run}`, "grid", undefined, [a, y0, b - a, R.bottom - y0], { fill: "subtle" })
         )
       }
@@ -495,7 +492,7 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   }
   const stacked = context.settings.direction === "TB" || context.settings.direction === "BT"
   const base = { model, context, p: plan(model), m, fonts, stacked, margin, W, inner: Math.max(1, W - 2 * margin) }
-  const G: G = { ...base, grid: m.space.grid, marks: [], behind: [], problems: [], needed: W }
+  const G: G = { ...base, ...D.board(), grid: m.space.grid, needed: W }
   const [title, top] = K.heading(K.measurer(context.measure), m, model.title, [margin, W], G.marks)
   G.needed = Math.max(W, title === undefined ? 0 : title.box.width + 2 * margin)
   const A = axisOf(G)
@@ -509,32 +506,30 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
     model.description ?? describe(model)
   ]
   return Kernel.done(
-    K.finish("gantt", context, size, [...G.behind, ...G.marks], model, desc, G.problems)
+    K.finish("gantt", context, size, D.layered(G), model, desc, G.problems)
   )
 }
 
 /** Alt text: the title, the counts, the span, and the first tasks. */
 export const describe = (model: Gantt): string => {
   const p = plan(model)
-  const head = model.title === undefined ? "A Gantt chart" : `${model.title}: a Gantt chart`
   const day = Time.format("%Y-%m-%d")
   const starts = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.start]))
   const ends = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.end]))
-  const span = starts.length === 0
-    ? ""
-    : ` from ${day(Number.ReducerMin.combineAll(starts))} to ${day(Number.ReducerMax.combineAll(ends))}`
   const sections = model.sections?.length ?? 0
-  const first = Array.join(
-    Array.map(model.tasks.slice(0, 4), (t, i) => {
+  return D.says({
+    title: model.title,
+    kind: "Gantt chart",
+    counts: [[model.tasks.length, "task", "tasks"]],
+    within: sections > 0 ? [sections, "section", "sections"] : undefined,
+    detail: starts.length === 0
+      ? ""
+      : `, from ${day(Number.ReducerMin.combineAll(starts))} to ${day(Number.ReducerMax.combineAll(ends))}`,
+    items: Array.map(model.tasks, (t, i) => {
       const s = p.tasks[i]?.start
       return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
-    }),
-    "; "
-  )
-  const within = sections > 0 ? ` in ${D.counted(sections, "section", "sections")}` : ""
-  return `${head} of ${D.counted(model.tasks.length, "task", "tasks")}${within}${span}${
-    first === "" ? "" : `: ${first}`
-  }.`
+    })
+  })
 }
 
 /** Wide, then narrow; neither has anything to tighten. */
@@ -544,4 +539,4 @@ export const forms: ReadonlyArray<Fit.Form<Gantt>> = /*#__PURE__*/ K.wideNarrow(
 export const engines: ReadonlyArray<Layout.Engine> = []
 
 /** The Schema-free members, the lint with them: `Diagram.draw(drawable)` draws with them. */
-export const drawable: Diagram.Drawable<Gantt> = { name: "gantt", drawing, forms, engines, lint: [lint] }
+export const drawable: Diagram.Drawable<Gantt> = { name: "gantt", describe, drawing, forms, engines, lint: [lint] }

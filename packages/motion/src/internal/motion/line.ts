@@ -1,7 +1,6 @@
 /**
- * A planned line: the state at any time by replay of the plan (the body's track, each layer's over it, then idle and
- * the ride on a hold), and its moments and contacts, each on the first frame at or after it, with the point the key names and how
- * fast that point arrived.
+ * A planned track: holds and joins on their times, found by a binary search and evaluated under a seed made from the
+ * line's and the segment's start, so any time gives the same state however it is reached. Nothing steps.
  */
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -9,29 +8,188 @@ import * as Array from "effect/Array"
 import * as Cache from "effect/Cache"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Hash from "effect/Hash"
 import * as HashMap from "effect/HashMap"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as Random from "effect/Random"
 import type * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
 import { frameAtOrAfter } from "./frames.ts"
-import type { Point, Snapshot } from "./pageTypes.ts"
-import type { Raw, State } from "./planTypes.ts"
+import type { Join, Mixer } from "./mix.ts"
+import type { Page, Point, Snapshot } from "./pageTypes.ts"
 import {
   type Actor,
   type Contact,
   ContactFact,
   type Drawn,
   type Entry,
+  type Focus,
   Frame,
   type Line,
   type Moment,
   type Placed,
   type Span
 } from "./scriptTypes.ts"
-import * as Tracks from "./track.ts"
 
+/** A state held from `start` to `end`; `rest` is when the hold began, for idle, and none in a hit-stop. */
+export interface Hold<S> {
+  readonly _tag: "Hold"
+  readonly start: number
+  readonly end: number
+  readonly state: S
+  readonly rest: number | undefined
+}
+
+/** A join from one key to the next, with the velocity carried into it. */
+export interface Joined<S, R> {
+  readonly _tag: "Join"
+  readonly start: number
+  readonly end: number
+  readonly from: S
+  readonly to: S
+  readonly join: Join<S, R>
+  readonly velocity: S
+}
+
+export type Segment<S, R> = Hold<S> | Joined<S, R>
+
+/** The index of the segment `t` falls in: the last that starts at or before it (the first before any); -1 if none. */
+export const findIndex = <S, R>(segments: ReadonlyArray<Segment<S, R>>, t: number): number => {
+  let [lo, hi] = [0, segments.length - 1]
+  if (hi < 0) return -1
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1
+    if ((segments[mid]?.start ?? Infinity) <= t) lo = mid
+    else hi = mid - 1
+  }
+  return lo
+}
+
+/** The segment `t` falls in: the last that starts at or before it (the first before any). */
+export const find = <S, R>(segments: ReadonlyArray<Segment<S, R>>, t: number): Segment<S, R> | undefined =>
+  segments[findIndex(segments, t)]
+
+/** The seed a segment draws its randomness from: the line's, with the segment's start. */
+export const seedOf = (line: number, start: number): number => Hash.combine(line, Hash.number(Math.round(start * 1000)))
+
+/** What moves while a state holds, as an actor gives it. */
+export type Idle<S, R> = ((state: S, time: Duration.Duration) => Effect.Effect<S, never, R>) | undefined
+
+/** A segment's state at `t`. */
+export const evaluate = <S, R>(
+  segment: Segment<S, R>,
+  t: number,
+  idle: Idle<S, R>,
+  line: number
+): Effect.Effect<S, never, R> => {
+  if (segment._tag === "Join") {
+    const length = segment.end - segment.start
+    const share = length <= 0 ? 1 : Number.clamp((t - segment.start) / length, { minimum: 0, maximum: 1 })
+    return segment.join.at(segment.from, segment.to, {
+      share,
+      length: Duration.millis(Math.max(0, length)),
+      velocity: segment.velocity
+    }).pipe(Random.withSeed(seedOf(line, segment.start)))
+  }
+  if (idle === undefined || segment.rest === undefined) return Effect.succeed(segment.state)
+  return idle(segment.state, Duration.millis(Math.max(0, t - segment.rest))).pipe(
+    Random.withSeed(seedOf(line, segment.rest))
+  )
+}
+
+/** A track's state at `t`, or `fallback` on a track with nothing on it. */
+export const at = <S, R>(
+  segments: ReadonlyArray<Segment<S, R>>,
+  t: number,
+  idle: Idle<S, R>,
+  line: number,
+  fallback: S
+): Effect.Effect<S, never, R> => {
+  const segment = find(segments, t)
+  return segment === undefined ? Effect.succeed(fallback) : evaluate(segment, t, idle, line)
+}
+
+// ── The rows a plan fills ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * What the planner keeps while it folds a script: the body's track, each layer's, the moments as they are placed, and
+ * the Problems. One working record per plan, filled in order and handed to the line when the fold is done.
+ */
+
+/** A named moment as placed, before its point and speed are read. */
+export interface Raw {
+  readonly name: string
+  readonly fact: number
+  readonly id: string | undefined
+  readonly time: number
+  /** Whether it is the moment its fact's time names (or would name, with no time). */
+  readonly own: boolean
+  /** Whether a time pinned it. */
+  readonly pinned: boolean
+  readonly point: string | undefined
+}
+
+/** The rows a plan fills. */
+export interface Rows<S, R> {
+  readonly body: Array<Segment<S, R>>
+  readonly layers: Map<Focus<S>, Array<Segment<S, R>>>
+  readonly raws: Array<Raw>
+  /** Each body move as placed: its fact, when it leaves and when it lands. */
+  readonly spans: Array<
+    { readonly fact: number; readonly id: string | undefined; readonly start: number; readonly end: number }
+  >
+  readonly keys: Array<Placed<S>>
+  readonly problems: Array<Problem.Problem>
+  readonly states: Array<S>
+}
+
+/** The planner's working record. */
+export interface State<S, R> {
+  /** The actor's name, for Problems. */
+  readonly name: string
+  /** What moves while a state holds. */
+  readonly idle: Idle<S, R>
+  /** How the actor rides its ground while a state holds, at a time of the line in ms; none when nothing moves it. */
+  readonly ride: ((state: S, time: number) => Effect.Effect<S, never, R>) | undefined
+  readonly rows: Rows<S, R>
+  readonly mixer: Mixer<S>
+  /** Whether two states are the same, by the actor's Schema. */
+  readonly same: (a: S, b: S) => boolean
+  /** The actor's own blend: the Schema's mix. */
+  readonly join: Join<S, R>
+  readonly rate: Rational.Rational
+  /** One frame's length, in ms. */
+  readonly frame: number
+  /** The line's seed. */
+  readonly line: number
+  /** The least hold before a fact with no time, in ms. */
+  readonly hold: number
+  /** Gives a seam the one reading of the page the plan took. */
+  readonly seam: <A, E, R2>(self: Effect.Effect<A, E, R2>) => Effect.Effect<A, E, Exclude<R2, Page>>
+  readonly snapshot: Snapshot
+  /** The state after the facts so far. */
+  state: S
+  /** The body's state where it stands free. */
+  at: S
+  /** The body's velocity there, a second. */
+  velocity: S
+  /** When the body stands free. */
+  free: number
+  /** When the last fact's change ended, layers included. */
+  lastEnd: number
+  /** The last time a fact pinned. */
+  lastPin: number
+}
+
+// ── line ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A planned line: the state at any time by replay of the plan (the body's track, each layer's over it, then idle and
+ * the ride on a hold), and its moments and contacts, each on the first frame at or after it, with the point the key names and how
+ * fast that point arrived.
+ */
 class LineImpl<S, R> extends Pipeable.Class implements Line<S, R> {
   readonly name: string
   readonly rate: Rational.Rational
@@ -73,15 +231,15 @@ const isContact = /*#__PURE__*/ Schema.is(ContactFact)
 export const seek = <S, R>(st: State<S, R>, first: S) => {
   const layers = Array.fromIterable(st.rows.layers)
   return Effect.fnUntraced(function*(t: number) {
-    const segment = Tracks.find(st.rows.body, t)
-    let state = segment === undefined ? first : yield* Tracks.evaluate(segment, t, undefined, st.line)
+    const segment = find(st.rows.body, t)
+    let state = segment === undefined ? first : yield* evaluate(segment, t, undefined, st.line)
     for (const [focus, track] of layers) {
-      state = focus.take(yield* Tracks.at(track, t, undefined, st.line, state), state)
+      state = focus.take(yield* at(track, t, undefined, st.line, state), state)
     }
     if (segment?._tag === "Hold" && segment.rest !== undefined) {
       const rest = segment.rest
       if (st.idle !== undefined) {
-        state = yield* st.idle(state, Duration.millis(t - rest)).pipe(Random.withSeed(Tracks.seedOf(st.line, rest)))
+        state = yield* st.idle(state, Duration.millis(t - rest)).pipe(Random.withSeed(seedOf(st.line, rest)))
       }
       if (st.ride !== undefined) state = yield* st.ride(state, t)
     }
@@ -96,7 +254,7 @@ const layered = <S, R>(st: State<S, R>) => {
     Effect.reduce(
       layers,
       () => state,
-      (s, [focus, track]) => Effect.map(Tracks.at(track, t, undefined, st.line, s), (part) => focus.take(part, s))
+      (s, [focus, track]) => Effect.map(at(track, t, undefined, st.line, s), (part) => focus.take(part, s))
     )
 }
 
@@ -108,7 +266,7 @@ const layered = <S, R>(st: State<S, R>) => {
 const drawnScene = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, R>, drawn: Drawn<S, R>) {
   const body = st.rows.body
   const capacity = Math.max(16, body.length)
-  const endOf = (segment: Tracks.Segment<S, R>): S => (segment._tag === "Join" ? segment.to : segment.state)
+  const endOf = (segment: Segment<S, R>): S => (segment._tag === "Join" ? segment.to : segment.state)
   const keys: Cache.Cache<number, Scene.Scene, never, R> = yield* Cache.make({
     capacity,
     requireServicesAt: "lookup",
@@ -133,7 +291,7 @@ const drawnScene = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, 
     }
   })
   return (t: number): Effect.Effect<Scene.Scene, never, R> => {
-    const i = Math.max(0, Tracks.findIndex(body, t))
+    const i = Math.max(0, findIndex(body, t))
     const segment = body[i]
     return segment?._tag === "Join" && i > 0
       ? Effect.map(Cache.get(blends, i), (at) => at(Duration.millis(Math.max(0, t - segment.start))))
@@ -229,8 +387,8 @@ export const make = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   const sceneAt = drawn === undefined
     ? (t: number) => Effect.flatMap(at(t), actor.draw)
     : yield* drawnScene(st, drawn)
-  const finite = (track: ReadonlyArray<Tracks.Segment<S, R>>) =>
-    Array.filter(Array.map(track, (s) => s.end), (end) => Number.isFinite(end))
+  const finite = (track: ReadonlyArray<Segment<S, R>>) =>
+    Array.filter(Array.map(track, (s) => s.end), (end) => globalThis.Number.isFinite(end))
   const ends = [...finite(rows.body), ...Array.flatMap(Array.fromIterable(rows.layers.values()), finite)]
   return new LineImpl<S, R>({
     name: actor.name,

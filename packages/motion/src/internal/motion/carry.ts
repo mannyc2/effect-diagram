@@ -7,13 +7,19 @@
  * motion is the mark's. A velocity is laid back on a mark in its own space, taken there once at the cut.
  */
 import * as Color from "@effect-diagram/scene/Color"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import { centre } from "./pair.ts"
 
 /** A mark's channels as numbers: x, y, opacity, rotation, scale, and its fill's L, a and b (when it has a colour). */
 export type Channels = ReadonlyArray<number>
+
+/** Where each channel sits in `Channels`. */
+const AT = { x: 0, y: 1, opacity: 2, rotate: 3, scale: 4, l: 5, a: 6, b: 7 } as const
+
+/** A channel of a velocity, 0 when it has none. */
+const read = (v: Channels, channel: keyof typeof AT): number => v[AT[channel]] ?? 0
 
 const scaleOf = (
   s: Scene.Pose["scale"]
@@ -54,7 +60,8 @@ const heldIn = (scene: Scene.Scene, m: Scene.Mark): Held => {
 
 /** A mark's channels as drawn (`scene` without its camera). */
 const channelsIn = (scene: Scene.Scene, m: Scene.Mark): Channels => {
-  const [c, h] = [centre(m), heldIn(scene, m)]
+  const c = Geometry.center(Scene.bounds([m]))
+  const h = heldIn(scene, m)
   const [a, b, cc, d, e, f] = h.map
   return [
     a * c.x + cc * c.y + e,
@@ -93,7 +100,7 @@ const carriedFill = (fill: string | undefined, v: Channels, k: number): { readon
   Option.match(v.length < 8 ? Option.none() : labOf(fill), {
     onNone: () => ({}),
     onSome: (lab) => ({
-      fill: Color.fromOklab(lab[0] + (v[5] ?? 0) * k, lab[1] + (v[6] ?? 0) * k, lab[2] + (v[7] ?? 0) * k, lab[3])
+      fill: Color.fromOklab(lab[0] + read(v, "l") * k, lab[1] + read(v, "a") * k, lab[2] + read(v, "b") * k, lab[3])
     })
   })
 
@@ -102,7 +109,11 @@ const carriedFill = (fill: string | undefined, v: Channels, k: number): { readon
  * held at 0 below only: past 1 it is what its group is to take on (`lifted`).
  */
 const carryMark = (m: Scene.Mark, v: Channels, k: number): Scene.Mark => {
-  const [vx, vy, vo, vr, vs] = [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0]
+  const vx = read(v, "x")
+  const vy = read(v, "y")
+  const vo = read(v, "opacity")
+  const vr = read(v, "rotate")
+  const vs = read(v, "scale")
   const moved = vx === 0 && vy === 0 ? m : Scene.move(m, { x: vx * k, y: vy * k })
   const opacity = Math.max(0, (m.paint?.opacity ?? 1) + vo * k)
   const paint = { ...moved.paint, ...(vo === 0 ? {} : { opacity }), ...carriedFill(m.paint?.fill, v, k) }
@@ -132,14 +143,15 @@ const ownVelocity = (scene: Scene.Scene, i: number, m: Scene.Mark, v: Channels):
   const [ex, ey] = [centreMoved(scene, i, m, 1, 0), centreMoved(scene, i, m, 0, 1)]
   const [a, b, c, d] = [ex.x - at.x, ex.y - at.y, ey.x - at.x, ey.y - at.y]
   const det = a * d - b * c
-  const [vx, vy] = [v[0] ?? 0, v[1] ?? 0]
+  const vx = read(v, "x")
+  const vy = read(v, "y")
   return [
     per(d * vx - c * vy, det),
     per(a * vy - b * vx, det),
-    per(v[2] ?? 0, h.opacity),
-    v[3] ?? 0,
-    per(v[4] ?? 0, h.scale),
-    ...v.slice(5)
+    per(read(v, "opacity"), h.opacity),
+    read(v, "rotate"),
+    per(read(v, "scale"), h.scale),
+    ...v.slice(AT.l)
   ]
 }
 

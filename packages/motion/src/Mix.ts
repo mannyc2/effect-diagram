@@ -12,7 +12,7 @@
 import * as Mixes from "./internal/motion/mix.ts"
 
 export type { ArcOptions, PaceOptions, Point, SpringOptions } from "./internal/motion/mix.ts"
-export type { Blend, Inner, Join, Length, Mixer, Progress, Timed } from "./internal/motion/mixTypes.ts"
+export type { Blend, Inner, Join, Length, Mixer, Progress, Timed } from "./internal/motion/mix.ts"
 
 /**
  * The annotation for a number that turns: `Schema.Finite.annotate(Mix.angle)` blends the short way round, in degrees.

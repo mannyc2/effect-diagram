@@ -6,6 +6,7 @@
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -341,3 +342,16 @@ export const delays = (n: number, stagger: Motion.Stagger | undefined): Readonly
   const spread = s.easing === undefined || most === 0 ? undefined : curveOf(s.easing, most * each)
   return Array.map(ranks, (r) => (spread === undefined ? r : most * spread(r / most)) * each)
 }
+
+// ── registry ─────────────────────────────────────────────────────────────────────────────────────────
+
+/** The presets a host offers by name (`Motion.Presets`): read by a player and by timelines built with them. */
+/** Presets a host offers by name: what `Motion.register` adds, for players and the timelines built with them. */
+export interface Registry {
+  readonly presets: Readonly<Record<string, Look.PosePreset>>
+}
+
+/** Empty by default: the built-in presets need no registry. */
+export class Presets extends /*#__PURE__*/ Context.Reference<Registry>("effect-diagram/Motion/Presets", {
+  defaultValue: () => ({ presets: {} })
+}) {}

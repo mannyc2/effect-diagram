@@ -32,11 +32,11 @@ import * as SynchronizedRef from "effect/SynchronizedRef"
 import { frameAtOrAfter, frameLength, frameMillis } from "./frames.ts"
 import { Input } from "./hostTypes.ts"
 import * as Lines from "./line.ts"
+import type { State as Plan } from "./line.ts"
 import * as Mixes from "./mix.ts"
-import type { Mixer } from "./mixTypes.ts"
+import type { Mixer } from "./mix.ts"
 import { Page, Snapshot } from "./pageTypes.ts"
 import { appended, begin, foldEntries, type Planned } from "./plan.ts"
-import type { State as Plan } from "./planTypes.ts"
 import { type Actor, type Contact, FrameRate, type Line, type Moment } from "./scriptTypes.ts"
 
 /** A told fact that won't be drawn: the line closed, its page failed, or the fact can't happen. */

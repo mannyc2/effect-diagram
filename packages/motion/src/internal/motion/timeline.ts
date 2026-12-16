@@ -5,6 +5,7 @@
  * as a transition is.
  */
 import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
@@ -17,7 +18,6 @@ import * as Record from "effect/Record"
 import { framed, intoOf, mapped, shoot, type View, whole } from "./camera.ts"
 
 import { curveOf, nonNeg } from "./curve.ts"
-import { centre, middle } from "./pair.ts"
 import { BUILTIN, delays, emphasis, entrance, keyframes, presetOf, type State } from "./presets.ts"
 import { frameTime } from "./signal.ts"
 import type * as Motion from "./step.ts"
@@ -131,7 +131,7 @@ const pathOf = (scene: Scene.Scene, step: Along) => {
   } else {
     const stops = Array.flatMap(step.through, (name) => {
       const marks = Array.filter(scene.marks, (m) => answers(m, name))
-      const p = scene.points[name] ?? (marks.length === 0 ? undefined : middle(Scene.bounds(marks)))
+      const p = scene.points[name] ?? (marks.length === 0 ? undefined : Geometry.center(Scene.bounds(marks)))
       return p === undefined ? [] : [p]
     })
     if (stops.length === 0) return undefined
@@ -492,7 +492,7 @@ export const timeline = (
       ...scene,
       marks: Array.map(scene.marks, (m) => {
         if (m.id !== a.step.mark) return m
-        const c = centre(m)
+        const c = Geometry.center(Scene.bounds([m]))
         return Scene.move(m, { x: point.x - c.x, y: point.y - c.y })
       })
     }

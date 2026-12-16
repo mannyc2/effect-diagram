@@ -95,8 +95,9 @@ describe("the soak's first failures, each at its cause", () => {
   })
 
   describe("reducedCuts: a pair's earlier look goes by the later mark's id", () => {
-    const draw = (points: ReadonlyArray<{ label: string; x: number; y: number; color?: string }>) =>
-      Effect.map(Diagram.drawTotal(QuadrantChart, { points }), (d) => d.scene)
+    const draw = (
+      points: ReadonlyArray<{ label: string; x: number; y: number; strokeColor?: string; strokeWidth?: number }>
+    ) => Effect.map(Diagram.drawTotal(QuadrantChart, { points }), (d) => d.scene)
     /** Half way through the reduced form's fade (150 ms), as the law plays it. */
     const midFade = (from: Scene.Scene, to: Scene.Scene) =>
       Motion.reduced(Transition.between(from, to, { duration: 400 })).at(75)
@@ -107,10 +108,17 @@ describe("the soak's first failures, each at its cause", () => {
 
     it.effect("a renamed dot that stands where the old one did: the earlier scene has no mark of its id", () =>
       Effect.gen(function*() {
-        const [a, b] = [[{ label: "a", x: 0.5, y: 0.5 }], [{ label: "b", x: 0.5, y: 0.5, color: "#ff0000" }]]
+        const [a, b] = [[{ label: "a", x: 0.5, y: 0.5 }], [{
+          label: "b",
+          x: 0.5,
+          y: 0.5,
+          strokeColor: "#ff0000",
+          strokeWidth: 2
+        }]]
         const [from, to] = [yield* draw(a), yield* draw(b)]
-        // The two dots are one row of the data in one place, so they pair, and the look's fill fades to the written
-        // red through two copies: b's earlier look is a's dot under b's id.
+        // The two dots are one row of the data in one place, so they pair. An outline where there was none is a
+        // change no blend makes (a colour alone blends in one mark since M6), so it fades through two copies: b's
+        // earlier look is a's dot under b's id. A dot's box is its circle's, whatever its outline's width.
         const frame = midFade(from, to)
         expect(drawnAt(frame, "points/b~from")).toEqual([MIDDLE])
         expect(drawnAt(frame, "points/b")).toEqual([MIDDLE])
@@ -125,7 +133,7 @@ describe("the soak's first failures, each at its cause", () => {
     it.effect("a dot that takes another's place: its earlier look is not where its own id stood", () =>
       Effect.gen(function*() {
         const a = [{ label: "a", x: 0.25, y: 0.25 }, { label: "b", x: 0.75, y: 0.75 }]
-        const b = [{ label: "b", x: 0.25, y: 0.25, color: "#ff0000" }]
+        const b = [{ label: "b", x: 0.25, y: 0.25, strokeColor: "#ff0000", strokeWidth: 2 }]
         const [from, to] = [yield* draw(a), yield* draw(b)]
         // A quarter of the plot is 109 px: 0.25 is centred on 32 + 109 = 141 across and 468 - 109 = 359 down, and
         // 0.75 on 359 across and 141 down.

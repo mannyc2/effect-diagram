@@ -652,7 +652,7 @@ export interface Palette {
 export interface Metrics {
   readonly arrowhead: { readonly lengthPerStroke: number; readonly halfWidthPerStroke: number }
   readonly curve: "curved" | "orthogonal" | "straight"
-  readonly density: "compact" | "regular" | "airy"
+  readonly density: "compact" | "regular" | "airy" // 2.0 keeps and merges it; nothing reads it yet (M7)
   readonly font: Text.Font
   readonly mono: Text.Font
   readonly label: { readonly wrap: number; readonly maxLines: number }
@@ -714,7 +714,7 @@ export interface Override {
   readonly light?: Partial<Palette> | undefined
   readonly dark?: Partial<Palette> | undefined
   readonly palette?: Partial<Palette> | undefined // sugar applied to active scheme(s)
-  readonly density?: Metrics["density"] | undefined // sugar for `metrics.density`
+  readonly density?: Metrics["density"] | undefined // sugar for `metrics.density`; not built in 2.0
   readonly defs?: Scene.Defs | undefined
   readonly markers?: Readonly<Record<string, MarkerDef>> | undefined
   readonly shapes?: Readonly<Record<string, ShapeDef>> | undefined
@@ -1422,7 +1422,7 @@ export interface PreparedVisual extends Inspectable.Inspectable {
   readonly scene: Scene.Scene
   /** Overall laid-out size in world px. */
   readonly size: Scene.Size
-  /** Lookup resolved world bounding box for any bound `Ref` or id. */
+  /** Lookup resolved world bounding box for any bound `Ref` or id; none for a link (a connector or a callout) or what is inside one, whose box is `Scene.boundsOf`'s (M7). */
   readonly boxOf: (ref: Ref | string) => Option.Option<Scene.Box>
 }
 

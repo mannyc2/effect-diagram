@@ -24,7 +24,8 @@ _Text corrected 2026-12-14, against the code. The first text didn't compile even
 
 - _`Flowchart.diagram` is `Flowchart.Flowchart`, and the model type is `Flowchart.Model_`._
 - _A flowchart's direction is `layout.direction`._
-- _A look override changes `light` colours, not `palette`, and density under `metrics`._
+- _A look override changes `light` colours, not `palette`, and density under `metrics`. In 2.0 a density is kept and
+  merged but nothing reads it, so G4's `compact` draws as `regular` does (M7)._
 - _G6 repairs through `Problem.fixes` and `Patch.applyUnknown`._
 
 _Built 2026-12-14 as golden tests (`packages/effect-diagram/test/golden/`: G1, G5, G6), and corrected again:_

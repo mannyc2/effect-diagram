@@ -146,10 +146,14 @@ export interface Setup {
 }
 
 /** --only named a measure there is not. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class UnknownMeasure extends Schema.TaggedError<UnknownMeasure>()("UnknownMeasure", {
-  measure: Schema.String
-}) {
+export class UnknownMeasure
+  extends Schema.TaggedError<UnknownMeasure, { readonly "~effect-diagram/bench/UnknownMeasure": unique symbol }>()(
+    "UnknownMeasure",
+    {
+      measure: Schema.String
+    }
+  )
+{
   override get message(): string {
     return `unknown measure ${this.measure}: one of ${Array.join(ALL, ", ")}, generic, probe`
   }

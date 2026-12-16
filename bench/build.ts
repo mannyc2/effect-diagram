@@ -24,8 +24,12 @@ import { codeOf } from "./lib/proc.ts"
 import { dependenciesOf, type Package, packages, ROOT } from "./lib/workspace.ts"
 
 /** Packages named on the command line that have no build config. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class NoBuildConfig extends Schema.TaggedError<NoBuildConfig>()("NoBuildConfig", { names: Schema.String }) {
+class NoBuildConfig
+  extends Schema.TaggedError<NoBuildConfig, { readonly "~effect-diagram/bench/NoBuildConfig": unique symbol }>()(
+    "NoBuildConfig",
+    { names: Schema.String }
+  )
+{
   override get message(): string {
     return `no build config for: ${this.names}`
   }

@@ -121,37 +121,52 @@ export const oneLine = (text: string): string => String.replace(String.trim(text
 const SlotName = /*#__PURE__*/ Schema.Literals(slots)
 
 /** The module did not import: it is missing, or it threw. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class NotLoaded extends /*#__PURE__*/ Schema.TaggedClass<NotLoaded>()("NotLoaded", {
-  cause: /*#__PURE__*/ Schema.Defect()
-}) {}
+export class NotLoaded
+  extends /*#__PURE__*/ Schema.TaggedClass<NotLoaded, { readonly "~effect-diagram/cli/NotLoaded": unique symbol }>()(
+    "NotLoaded",
+    {
+      cause: /*#__PURE__*/ Schema.Defect()
+    }
+  )
+{}
 
 /** The module's default export is not a record of slots. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class NotAConfig extends /*#__PURE__*/ Schema.TaggedClass<NotAConfig>()("NotAConfig", {
-  message: Schema.String
-}) {}
+export class NotAConfig
+  extends /*#__PURE__*/ Schema.TaggedClass<NotAConfig, { readonly "~effect-diagram/cli/NotAConfig": unique symbol }>()(
+    "NotAConfig",
+    {
+      message: Schema.String
+    }
+  )
+{}
 
 /** A slot's layer failed as it was built. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class BuildFailed extends /*#__PURE__*/ Schema.TaggedClass<BuildFailed>()("BuildFailed", {
+export class BuildFailed extends /*#__PURE__*/ Schema.TaggedClass<
+  BuildFailed,
+  { readonly "~effect-diagram/cli/BuildFailed": unique symbol }
+>()("BuildFailed", {
   slot: SlotName,
   cause: /*#__PURE__*/ Schema.Defect()
 }) {}
 
 /** A slot's layer built, but holds no `service`, what the slot promises. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class Missing extends /*#__PURE__*/ Schema.TaggedClass<Missing>()("Missing", {
-  slot: SlotName,
-  service: Schema.String
-}) {}
+export class Missing
+  extends /*#__PURE__*/ Schema.TaggedClass<Missing, { readonly "~effect-diagram/cli/Missing": unique symbol }>()(
+    "Missing",
+    {
+      slot: SlotName,
+      service: Schema.String
+    }
+  )
+{}
 
 /** A registry slot registers names the host already serves, which the config's `override` does not name. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class Clash extends /*#__PURE__*/ Schema.TaggedClass<Clash>()("Clash", {
-  slot: /*#__PURE__*/ Schema.Literals(["types", "engines"]),
-  names: /*#__PURE__*/ Schema.Array(Schema.String)
-}) {}
+export class Clash
+  extends /*#__PURE__*/ Schema.TaggedClass<Clash, { readonly "~effect-diagram/cli/Clash": unique symbol }>()("Clash", {
+    slot: /*#__PURE__*/ Schema.Literals(["types", "engines"]),
+    names: /*#__PURE__*/ Schema.Array(Schema.String)
+  })
+{}
 
 const quoted = (names: ReadonlyArray<string>): string => Array.join(Array.map(names, (n) => `"${n}"`), ", ")
 
@@ -175,8 +190,10 @@ const configSaid = (file: string, r: NotLoaded | NotAConfig | BuildFailed | Miss
  * The config file failed: it did not import, is not a record of slots, or a slot failed to build, broke its promise
  * or took a name the host serves. Its message names the file and the slot, and is the one line the command says.
  */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class ConfigFileError extends /*#__PURE__*/ Schema.TaggedError<ConfigFileError>()("ConfigFileError", {
+export class ConfigFileError extends /*#__PURE__*/ Schema.TaggedError<
+  ConfigFileError,
+  { readonly "~effect-diagram/cli/ConfigFileError": unique symbol }
+>()("ConfigFileError", {
   file: Schema.String,
   reason: /*#__PURE__*/ Schema.Union([NotLoaded, NotAConfig, BuildFailed, Missing, Clash])
 }) {
@@ -189,53 +206,77 @@ export class ConfigFileError extends /*#__PURE__*/ Schema.TaggedError<ConfigFile
 }
 
 /** The encoder is not on PATH. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class NoEncoder extends /*#__PURE__*/ Schema.TaggedClass<NoEncoder>()("NoEncoder", {
-  program: Schema.String
-}) {}
+export class NoEncoder
+  extends /*#__PURE__*/ Schema.TaggedClass<NoEncoder, { readonly "~effect-diagram/cli/NoEncoder": unique symbol }>()(
+    "NoEncoder",
+    {
+      program: Schema.String
+    }
+  )
+{}
 
 /** The encoder exited with a code other than 0, and said why on its stderr. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class EncoderFailed extends /*#__PURE__*/ Schema.TaggedClass<EncoderFailed>()("EncoderFailed", {
+export class EncoderFailed extends /*#__PURE__*/ Schema.TaggedClass<
+  EncoderFailed,
+  { readonly "~effect-diagram/cli/EncoderFailed": unique symbol }
+>()("EncoderFailed", {
   program: Schema.String,
   code: Schema.Int,
   stderr: Schema.String
 }) {}
 
 /** The host's `Video.Encoder` could not write the video, and said why. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class VideoFailed extends /*#__PURE__*/ Schema.TaggedClass<VideoFailed>()("VideoFailed", {
+export class VideoFailed extends /*#__PURE__*/ Schema.TaggedClass<
+  VideoFailed,
+  { readonly "~effect-diagram/cli/VideoFailed": unique symbol }
+>()("VideoFailed", {
   reason: Schema.String
 }) {}
 
 /** The animation gave no frame. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class NoFrames extends /*#__PURE__*/ Schema.TaggedClass<NoFrames>()("NoFrames", {}) {}
+export class NoFrames
+  extends /*#__PURE__*/ Schema.TaggedClass<NoFrames, { readonly "~effect-diagram/cli/NoFrames": unique symbol }>()(
+    "NoFrames",
+    {}
+  )
+{}
 
 /**
  * A module's default export is not what the command films (render's `Frames.Seekable`, film's film), or the module did
  * not import.
  */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class NotAnimation extends /*#__PURE__*/ Schema.TaggedClass<NotAnimation>()("NotAnimation", {
+export class NotAnimation extends /*#__PURE__*/ Schema.TaggedClass<
+  NotAnimation,
+  { readonly "~effect-diagram/cli/NotAnimation": unique symbol }
+>()("NotAnimation", {
   file: Schema.String,
   why: Schema.String
 }) {}
 
 /** Raw frames asked for on a stdout that is a terminal. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class ToTerminal extends /*#__PURE__*/ Schema.TaggedClass<ToTerminal>()("ToTerminal", {}) {}
+export class ToTerminal
+  extends /*#__PURE__*/ Schema.TaggedClass<ToTerminal, { readonly "~effect-diagram/cli/ToTerminal": unique symbol }>()(
+    "ToTerminal",
+    {}
+  )
+{}
 
 /** Where frames were to go is a file, or a folder holding more than the command's frames: it replaces neither. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class OutTaken extends /*#__PURE__*/ Schema.TaggedClass<OutTaken>()("OutTaken", {
-  path: Schema.String,
-  why: Schema.String
-}) {}
+export class OutTaken
+  extends /*#__PURE__*/ Schema.TaggedClass<OutTaken, { readonly "~effect-diagram/cli/OutTaken": unique symbol }>()(
+    "OutTaken",
+    {
+      path: Schema.String,
+      why: Schema.String
+    }
+  )
+{}
 
 /** No rasterizer is provided, and the frames asked for need one: the message names the layers that provide one. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<NoRasterizer>()("NoRasterizer", {}) {}
+export class NoRasterizer extends /*#__PURE__*/ Schema.TaggedClass<
+  NoRasterizer,
+  { readonly "~effect-diagram/cli/NoRasterizer": unique symbol }
+>()("NoRasterizer", {}) {}
 
 const renderSaid = (
   r: NoEncoder | EncoderFailed | VideoFailed | NoFrames | NotAnimation | ToTerminal | OutTaken | NoRasterizer
@@ -267,8 +308,10 @@ const renderSaid = (
  * Rendering or filming failed: no rasterizer, no encoder, the encoder failed, no frames, nothing to film in a module,
  * or nowhere to write.
  */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class RenderError extends /*#__PURE__*/ Schema.TaggedError<RenderError>()("RenderError", {
+export class RenderError extends /*#__PURE__*/ Schema.TaggedError<
+  RenderError,
+  { readonly "~effect-diagram/cli/RenderError": unique symbol }
+>()("RenderError", {
   reason: /*#__PURE__*/ Schema.Union([
     NoEncoder,
     EncoderFailed,

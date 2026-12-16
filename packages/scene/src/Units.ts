@@ -159,8 +159,10 @@ export const frameCount = (durationMs: number, fps: Fps): number => {
 }
 
 /** A time that is not a duration (`NaN`, a string that does not parse) or not one of its kind. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class InvalidDuration extends /*#__PURE__*/ Schema.TaggedError<InvalidDuration>()("InvalidDuration", {
+export class InvalidDuration extends /*#__PURE__*/ Schema.TaggedError<
+  InvalidDuration,
+  { readonly "~effect-diagram/scene/InvalidDuration": unique symbol }
+>()("InvalidDuration", {
   kind: /*#__PURE__*/ Schema.Literals(["clip", "offset", "loop"]),
   input: Schema.Unknown
 }) {

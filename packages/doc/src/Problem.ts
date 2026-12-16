@@ -99,31 +99,45 @@ export const fixes = (problems: Iterable<Problem>): PatchSchema.Patch =>
 
 // Unbranded `TaggedClass`/`TaggedError` keeps direct `new Invalid(...)` construction and public `.d.ts` shapes clean.
 /** The model failed its checks. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class Invalid extends /*#__PURE__*/ Schema.TaggedClass<Invalid>()("Invalid", {
-  problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
-}) {}
+export class Invalid
+  extends /*#__PURE__*/ Schema.TaggedClass<Invalid, { readonly "~effect-diagram/doc/Invalid": unique symbol }>()(
+    "Invalid",
+    {
+      problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
+    }
+  )
+{}
 
 /** Text could not be read (syntax, an unknown keyword). */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class Unreadable extends /*#__PURE__*/ Schema.TaggedClass<Unreadable>()("Unreadable", {
-  problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
-}) {}
+export class Unreadable
+  extends /*#__PURE__*/ Schema.TaggedClass<Unreadable, { readonly "~effect-diagram/doc/Unreadable": unique symbol }>()(
+    "Unreadable",
+    {
+      problems: /*#__PURE__*/ Schema.NonEmptyArray(Problem)
+    }
+  )
+{}
 
 /** Input past `Kernel.Budget`: too many parts, too much text, a layout over its effort cap. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class TooLarge extends /*#__PURE__*/ Schema.TaggedClass<TooLarge>()("TooLarge", {
-  limit: /*#__PURE__*/ Schema.Literals(["parts", "source", "units"]),
-  max: Schema.Int,
-  actual: Schema.Int
-}) {}
+export class TooLarge
+  extends /*#__PURE__*/ Schema.TaggedClass<TooLarge, { readonly "~effect-diagram/doc/TooLarge": unique symbol }>()(
+    "TooLarge",
+    {
+      limit: /*#__PURE__*/ Schema.Literals(["parts", "source", "units"]),
+      max: Schema.Int,
+      actual: Schema.Int
+    }
+  )
+{}
 
 /**
  * A failure, with a tagged `reason` so `Effect.catchReason("DiagramError", "Invalid", ...)` works and no problem
  * is hidden behind another. Input mistakes are expected, so the error reporter ignores it. Nothing throws.
  */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class DiagramError extends /*#__PURE__*/ Schema.TaggedError<DiagramError>()("DiagramError", {
+export class DiagramError extends /*#__PURE__*/ Schema.TaggedError<
+  DiagramError,
+  { readonly "~effect-diagram/doc/DiagramError": unique symbol }
+>()("DiagramError", {
   reason: /*#__PURE__*/ Schema.Union([Invalid, Unreadable, TooLarge])
 }) {
   override readonly [ErrorReporter.ignore] = true

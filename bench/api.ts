@@ -24,11 +24,15 @@ import * as Proc from "./lib/proc.ts"
 import { dependenciesOf, entries, type Entry, finish, type Package, packages, ROOT, unscoped } from "./lib/workspace.ts"
 
 /** API Extractor threw before it could report. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class ExtractorThrew extends Schema.TaggedError<ExtractorThrew>()("ExtractorThrew", {
-  pkg: Schema.String,
-  error: Schema.String
-}) {
+class ExtractorThrew
+  extends Schema.TaggedError<ExtractorThrew, { readonly "~effect-diagram/bench/ExtractorThrew": unique symbol }>()(
+    "ExtractorThrew",
+    {
+      pkg: Schema.String,
+      error: Schema.String
+    }
+  )
+{
   override get message(): string {
     return `${this.pkg}: API Extractor threw: ${this.error}`
   }

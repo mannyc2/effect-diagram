@@ -46,11 +46,15 @@ export const Font = /*#__PURE__*/ Schema.Struct({
  */
 export interface Font extends T.Font {}
 
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class FontError extends /*#__PURE__*/ Schema.TaggedError<FontError>()("FontError", {
-  family: Schema.String,
-  reason: Schema.String
-}) {}
+export class FontError
+  extends /*#__PURE__*/ Schema.TaggedError<FontError, { readonly "~effect-diagram/text/FontError": unique symbol }>()(
+    "FontError",
+    {
+      family: Schema.String,
+      reason: Schema.String
+    }
+  )
+{}
 
 /** Font files and their tables. */
 export class Fonts extends /*#__PURE__*/ Context.Service<Fonts, {

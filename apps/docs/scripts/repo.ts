@@ -18,11 +18,15 @@ import { ROOT } from "../../../bench/lib/workspace.ts"
 export const root: string = ROOT
 
 /** A command that exited with a code other than 0. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class CommandFailed extends Schema.TaggedError<CommandFailed>()("CommandFailed", {
-  command: Schema.String,
-  code: Schema.Finite
-}) {}
+export class CommandFailed
+  extends Schema.TaggedError<CommandFailed, { readonly "~effect-diagram/docs/CommandFailed": unique symbol }>()(
+    "CommandFailed",
+    {
+      command: Schema.String,
+      code: Schema.Finite
+    }
+  )
+{}
 
 /**
  * What a command prints, trimmed. It runs in the repository with no input, its stderr on the script's, and the

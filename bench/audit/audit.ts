@@ -39,20 +39,31 @@ import { oneSpace } from "./json.ts"
 const VARIANTS = [["default", undefined], ["room390", 390], ["room768", 768], ["room1440", 1440]] as const
 
 /** The corpus has no texts of the type asked for. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class NoTexts extends Schema.TaggedError<NoTexts>()("NoTexts", { type: Schema.String }) {
+class NoTexts
+  extends Schema.TaggedError<NoTexts, { readonly "~effect-diagram/bench/NoTexts": unique symbol }>()("NoTexts", {
+    type: Schema.String
+  })
+{
   override get message(): string {
     return `no ${this.type}-docs.json in the corpus`
   }
 }
 
 /** The probe cannot draw yet: its drawAt failed with an error named Unsupported. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class Unsupported extends Schema.TaggedError<Unsupported>()("Unsupported", { reason: Schema.String }) {}
+class Unsupported
+  extends Schema.TaggedError<Unsupported, { readonly "~effect-diagram/bench/Unsupported": unique symbol }>()(
+    "Unsupported",
+    { reason: Schema.String }
+  )
+{}
 
 /** The probe would not load, or has no drawAt, or its drawAt failed to be made. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class ProbeFailed extends Schema.TaggedError<ProbeFailed>()("ProbeFailed", { reason: Schema.String }) {
+class ProbeFailed
+  extends Schema.TaggedError<ProbeFailed, { readonly "~effect-diagram/bench/ProbeFailed": unique symbol }>()(
+    "ProbeFailed",
+    { reason: Schema.String }
+  )
+{
   override get message(): string {
     return this.reason
   }

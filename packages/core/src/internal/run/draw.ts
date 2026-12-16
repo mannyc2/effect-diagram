@@ -28,14 +28,18 @@ const SPAN = { captureStackTrace: false } as const
  * the units it was allowed), an engine could not place it (`LayoutFailed`), or the model was not one the type draws
  * (`InvalidModel`). A drawing that throws is no `DrawError`: it is a defect, and `drawTotal` turns it into a scene.
  */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class DrawError extends /*#__PURE__*/ Schema.TaggedError<DrawError>()("DrawError", {
-  reason: /*#__PURE__*/ Schema.Literals(["LayoutFailed", "BudgetExceeded", "InvalidModel"]),
-  /** The type's name. */
-  diagram: Schema.String,
-  detail: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
-}) {}
+export class DrawError
+  extends /*#__PURE__*/ Schema.TaggedError<DrawError, { readonly "~effect-diagram/core/DrawError": unique symbol }>()(
+    "DrawError",
+    {
+      reason: /*#__PURE__*/ Schema.Literals(["LayoutFailed", "BudgetExceeded", "InvalidModel"]),
+      /** The type's name. */
+      diagram: Schema.String,
+      detail: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+      cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
+    }
+  )
+{}
 
 /** The text measure for a look: the host's `TextMetrics` prepared for its font, else the built-in widths. */
 export const measureFor = (look: Look.Look): Effect.Effect<Text.Measure, never, Text.TextMetrics> =>

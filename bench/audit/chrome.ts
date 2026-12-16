@@ -21,8 +21,12 @@ import type { Browser } from "puppeteer-core"
 import { oneSpace } from "./json.ts"
 
 /** Chrome failed: to load, to launch, or on a page. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class ChromeFailed extends Schema.TaggedError<ChromeFailed>()("ChromeFailed", { error: Schema.String }) {
+export class ChromeFailed
+  extends Schema.TaggedError<ChromeFailed, { readonly "~effect-diagram/bench/ChromeFailed": unique symbol }>()(
+    "ChromeFailed",
+    { error: Schema.String }
+  )
+{
   override get message(): string {
     return this.error
   }

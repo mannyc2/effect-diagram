@@ -197,11 +197,12 @@ export const typeFamilies = (): Record<string, string> =>
   )
 
 /** git failed: the command and what it said on stderr. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class GitFailed extends Schema.TaggedError<GitFailed>()("GitFailed", {
-  args: Schema.String,
-  stderr: Schema.String
-}) {
+export class GitFailed
+  extends Schema.TaggedError<GitFailed, { readonly "~effect-diagram/bench/GitFailed": unique symbol }>()("GitFailed", {
+    args: Schema.String,
+    stderr: Schema.String
+  })
+{
   override get message(): string {
     return `git ${this.args}: ${this.stderr}`
   }

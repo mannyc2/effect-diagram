@@ -21,10 +21,14 @@ import { names } from "../types.ts"
 import type { Site } from "../views.ts"
 
 /** The site would be wrong (an example shown twice, a page that failed to render, ...): the build stops. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class BuildError extends /*#__PURE__*/ Schema.TaggedError<BuildError>()("BuildError", {
-  message: Schema.String
-}) {}
+export class BuildError
+  extends /*#__PURE__*/ Schema.TaggedError<BuildError, { readonly "~effect-diagram/docs/BuildError": unique symbol }>()(
+    "BuildError",
+    {
+      message: Schema.String
+    }
+  )
+{}
 
 /** The build's folders. */
 export class Folders extends /*#__PURE__*/ Context.Service<Folders, {

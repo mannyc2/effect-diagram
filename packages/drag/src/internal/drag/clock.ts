@@ -51,8 +51,10 @@ const varyIn = <M, A, L>(node: Nodes.Node<M, A, L>): Option.Option<Nodes.VaryNod
  *
  * @stability unstable
  */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<Unreachable>()("Unreachable", {
+export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<
+  Unreachable,
+  { readonly "~effect-diagram/drag/Unreachable": unique symbol }
+>()("Unreachable", {
   /** Why, in words: how near the solve came, or what the target refused. */
   reason: Schema.String
 }) {}

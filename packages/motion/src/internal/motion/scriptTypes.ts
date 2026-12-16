@@ -195,38 +195,48 @@ export const Span = /*#__PURE__*/ Schema.Struct({
 export type Span = typeof Span.Type
 
 /** A part the page doesn't have. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class UnknownPart extends /*#__PURE__*/ Schema.TaggedError<UnknownPart>()("UnknownPart", {
+export class UnknownPart extends /*#__PURE__*/ Schema.TaggedError<
+  UnknownPart,
+  { readonly "~effect-diagram/motion/UnknownPart": unique symbol }
+>()("UnknownPart", {
   part: Schema.String
 }) {}
 
 /** A pose the actor doesn't have. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class UnknownPose extends /*#__PURE__*/ Schema.TaggedError<UnknownPose>()("UnknownPose", {
+export class UnknownPose extends /*#__PURE__*/ Schema.TaggedError<
+  UnknownPose,
+  { readonly "~effect-diagram/motion/UnknownPose": unique symbol }
+>()("UnknownPose", {
   pose: Schema.String
 }) {}
 
 /** A way of moving (`by`) the actor's manner doesn't offer. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class UnknownWay extends /*#__PURE__*/ Schema.TaggedError<UnknownWay>()("UnknownWay", {
+export class UnknownWay extends /*#__PURE__*/ Schema.TaggedError<
+  UnknownWay,
+  { readonly "~effect-diagram/motion/UnknownWay": unique symbol }
+>()("UnknownWay", {
   way: Schema.String
 }) {}
 
 /** A fact the actor doesn't understand. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class UnknownFact extends /*#__PURE__*/ Schema.TaggedError<UnknownFact>()("UnknownFact", {
+export class UnknownFact extends /*#__PURE__*/ Schema.TaggedError<
+  UnknownFact,
+  { readonly "~effect-diagram/motion/UnknownFact": unique symbol }
+>()("UnknownFact", {
   fact: Schema.String
 }) {}
 
 /** A state the actor can't reach: a key fails its check, or a reach can't be solved. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
+// @effect-diagnostics-next-line schemaClassMissingBrand:off -- drag's own `Unreachable` (`Drag.solve`, `Drag.targetOf`) must stay assignable to this one, so a script's seam that solves a drag fails as it did
 export class Unreachable extends /*#__PURE__*/ Schema.TaggedError<Unreachable>()("Unreachable", {
   reason: Schema.String
 }) {}
 
 /** A state the fact would make that the actor's Schema rejects: a patch that doesn't hold. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class InvalidState extends /*#__PURE__*/ Schema.TaggedError<InvalidState>()("InvalidState", {
+export class InvalidState extends /*#__PURE__*/ Schema.TaggedError<
+  InvalidState,
+  { readonly "~effect-diagram/motion/InvalidState": unique symbol }
+>()("InvalidState", {
   reason: Schema.String
 }) {}
 

@@ -42,8 +42,12 @@ const names = (printed: string) =>
   Array.map(String.split(printed, "\n"), (line) => Array.headNonEmpty(String.split(line, ":")))
 
 /** What a slot that fails to build fails with. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-class Offline extends Schema.TaggedError<Offline>()("Offline", { message: Schema.String }) {}
+class Offline
+  extends Schema.TaggedError<Offline, { readonly "~effect-diagram/effect-diagram/Offline": unique symbol }>()(
+    "Offline",
+    { message: Schema.String }
+  )
+{}
 
 /** An engine never run: only its name matters here. */
 const engine = (name: string): Layout.EffectEngine => ({ name, honors: [], effect: () => Effect.die("never run") })

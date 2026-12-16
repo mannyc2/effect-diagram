@@ -22,8 +22,10 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class AssetError extends /*#__PURE__*/ Schema.TaggedError<AssetError>()("AssetError", {
+export class AssetError extends /*#__PURE__*/ Schema.TaggedError<
+  AssetError,
+  { readonly "~effect-diagram/render/AssetError": unique symbol }
+>()("AssetError", {
   href: Schema.String,
   reason: Schema.String
 }) {}

@@ -26,8 +26,10 @@ import * as Stream from "effect/Stream"
 import type * as Frames from "./Frames.ts"
 
 /** Why a video was not written: the encoder's reason, and what it failed on. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class VideoError extends /*#__PURE__*/ Schema.TaggedError<VideoError>()("VideoError", {
+export class VideoError extends /*#__PURE__*/ Schema.TaggedError<
+  VideoError,
+  { readonly "~effect-diagram/render/VideoError": unique symbol }
+>()("VideoError", {
   reason: Schema.String,
   cause: /*#__PURE__*/ Schema.optional(/*#__PURE__*/ Schema.Defect())
 }) {}

@@ -184,6 +184,11 @@ const csvProblem = (error: Csv.CsvError): Problem.Problem => {
 /**
  * RFC 4180 rows, read by Effect's CSV reader: commas, quotes with `""` inside, CRLF, LF or CR; UTF-8 BOM stripped;
  * rows whose cells are all blank skipped (s4).
+ *
+ * The reader is a `Channel` and `csv` is plain (a type's own `csv`, a page and a test call it for a `Result`), so the
+ * rows are collected here by `Effect.runSync`: the one Effect the library's own code runs to its end. It cannot wait:
+ * one string in memory through a pure channel, with no service, no clock and no promise in it, and a failure comes
+ * back as a value (`Effect.result`), so the run neither suspends nor throws.
  */
 const rowsOf = (raw: string): Result.Result<Array<Csv.Row>, Problem.Problem> =>
   pipe(

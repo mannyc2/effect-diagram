@@ -1,19 +1,84 @@
 /**
- * With Effect: measurement as a service each runner provides, drawing's spans in Effect's devtools, a repository's
- * diagrams rendered by a program, a stream of models drawn, and a board inside an Effect UI component. Every
- * example's code runs in test/code.
+ * With Effect: the one-line presets, measurement as a service each runner provides, a rasterizer and a solver swapped
+ * for one's own, drawing's spans in Effect's devtools, a repository's diagrams rendered by a program, a stream of
+ * models drawn, and a board inside an Effect UI component. Every example's code runs in test/code; the providers are a
+ * file under `effect/`, which test/guidePrograms.test.ts runs.
  */
-import { type Guide, page, section, shows, text } from "./guide.ts"
+import { code, file, type Guide, page, section, shows, text } from "./guide.ts"
+
+export const files = { providers: "guides/effect/providers.ts" } as const
 
 export const guide: Guide = {
   group: "Going further",
-  page: () =>
+  files,
+  page: (read) =>
     page({
       id: "effect",
       title: "With Effect",
       lede: "The library is Effect code: measurement is a service you provide, drawing runs as spans, a stream of " +
         "models draws, and a board lives inside an Effect UI component.",
       blocks: [
+        section("presets", "One line of services"),
+        text(
+          "presets-what",
+          "A drawing is an Effect, and what it needs is in its type: `Diagram.draw` and `Visual.compile` ask for " +
+            "`Text.TextMetrics`, a PNG for `Png.Rasterizer` and `Text.Fonts`, a video for `Video.Encoder`. A " +
+            "program that leaves one out does not compile. `effect-diagram/Layers` provides the usual sets in one " +
+            "`Effect.provide`:\n\n" +
+            "- `Layers.headless`: the measure and the fonts of the face the package ships, the built-in layout " +
+            "engines as the `Solver`, the drag's solver, and motion at full strength. No platform, no files, no " +
+            "network: it runs anywhere.\n" +
+            "- `Layers.render`: `headless` and the fastest rasterizer the host has (`Png.layerAuto`: the native " +
+            "resvg where it is installed, else the WASM one). It asks the host for `FileSystem` and `Path`, " +
+            "which `@effect/platform-bun`'s `BunServices.layer` or Node's provides.\n" +
+            "- `Layers.browser`: a page's. `headless`'s measure and solvers, so server and browser draw alike, with " +
+            "the window's animation frames, the reader's `prefers-reduced-motion`, and an `A11y.Announcer` that " +
+            "speaks through live regions.\n" +
+            "- `Layers.test`: `headless`, whose measure is the same on every machine and whose clock a `TestClock` " +
+            "steps."
+        ),
+        code(
+          "presets-code",
+          "ts",
+          "import * as BunServices from \"@effect/platform-bun/BunServices\"\n" +
+            "import * as Layers from \"effect-diagram/Layers\"\n\n" +
+            "const svg = Diagram.draw(Flowchart, model).pipe(\n" +
+            "  Effect.map((drawn) => Svg.write(drawn.scene)),\n" +
+            "  Effect.provide(Layers.headless)\n)\n\n" +
+            "const png = Diagram.draw(Flowchart, model).pipe(\n" +
+            "  Effect.flatMap((drawn) => Png.write(drawn.scene, { scale: 2 })),\n" +
+            "  Effect.provide(Layer.provide(Layers.render, BunServices.layer))\n)"
+        ),
+        text(
+          "presets-draw",
+          "`Diagram.draw(type, model, { width })` answers `{ model, scene, prepared, problems, form }`: the scene " +
+            "to write, the prepared visual to animate, and what drawing found. `Diagram.drawUnknown` takes input " +
+            "nobody has checked ([Check and fix](/guides/check-and-fix#repair))."
+        ),
+        section("providers", "Swap a provider"),
+        text(
+          "providers-what",
+          "Each capability is declared once as a service and implemented by layers, so swapping one is providing " +
+            "another layer. Four swaps, in one file:"
+        ),
+        file("providers-code", files.providers, read),
+        text(
+          "providers-how",
+          "- **A rasterizer.** `Png.Rasterizer` is one function, `rasterize(svg, { scale })`, to PNG bytes. " +
+            "`Png.write` calls whichever is in context, here at `scale: 2`, and hands back exactly the bytes it " +
+            "returned. A failure is a `PngError` with a `reason` and the `cause`.\n" +
+            "- **A solver.** `Solver.Solver` places a layout request (`nodes`, `edges`, a `direction`) and says " +
+            "what it supports in `capabilities`. `Diagram.draw` reads it from context for every graph it lays out. " +
+            "`effect-diagram/Elk` has ELK's (`Elk.layerElk`, `Elk.layerElkWorker`), with `elkjs` an optional peer.\n" +
+            "- **By the input.** `Layout.route([{ when, layer }], otherwise)` sends each request to the first route " +
+            "whose `when` holds, else to `otherwise`, and builds each layer once. With the route in the file, a " +
+            "chain of 41 nodes goes to the solver given and one of 40 to the built-in engines.\n" +
+            "- **By failure.** `ExecutionPlan.make({ provide, attempts }, { provide })` is Effect's own: " +
+            "`Effect.withExecutionPlan` runs the draw with the first step's layer, again on failure, then with the " +
+            "next step's. Routing reads the input and a plan reads the outcome; they are different tools.\n\n" +
+            "`Effect.provide([Layers.headless, rasterizer])` provides both in one call. The plan's solver wins over " +
+            "the preset's because it is provided nearer the draw."
+        ),
         section("layers", "Fonts and measurement are Layers"),
         text(
           "layers-what",

@@ -49,7 +49,9 @@ export const guide: Guide = {
           "first-what",
           "A diagram is a model: plain data that a type's Schema describes. Draw the model, then write the scene it " +
             "gives as SVG. `Text.layerBuiltin` measures the words with the tables the library ships, so the code " +
-            "runs the same on a server and in a browser."
+            "runs the same on a server and in a browser. `Layers.headless` from `effect-diagram/Layers` provides " +
+            "that measure with everything else a program that draws, lays out or animates asks for, in one line, " +
+            "and `Layers.render` adds a PNG rasterizer: [With Effect](/guides/effect#presets) lists the presets."
         ),
         file("first-code", files.first, read),
         drawing("first-drawn", { format: "json", type: "pie", text: json(pets) }, "The pie that code draws."),
@@ -111,7 +113,11 @@ export const guide: Guide = {
             "- Drawings for phones and wide screens: [Drawings that fit](/guides/responsive).\n" +
             "- Your own colours, light and dark: [Looks and themes](/guides/looks).\n" +
             "- Diagrams in CI, or for an agent: [The command line](/guides/cli) and " +
-            "[Agents and MCP](/guides/agents)."
+            "[Agents and MCP](/guides/agents).\n" +
+            "- A picture that is no diagram: [Graphics of your own](/guides/visual).\n" +
+            "- A diagram that moves, or that a reader drags: [Motion](/guides/motion), " +
+            "[Dragging](/guides/dragging) and [Boards in code](/guides/boards).\n" +
+            "- Your own rasterizer, layout engine or encoder: [With Effect](/guides/effect#providers)."
         )
       ]
     })

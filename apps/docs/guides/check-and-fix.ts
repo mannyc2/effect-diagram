@@ -1,7 +1,8 @@
 /**
- * Check and fix: what happens to a text with a mistake in it. The four calls on one mistake are a file under
- * `check-and-fix/`, which test/guides.test.ts runs, and the facts in the prose (a problem's path and fix, what salvage
- * removed) are checked against what the file returns. Then the catalog's examples of checks, and every code.
+ * Check and fix: what happens to a text with a mistake in it. The four calls on one mistake, and the loop that repairs
+ * an answer and draws it again, are files under `check-and-fix/`, which test/guides.test.ts and test/guidePrograms.test.ts run, and the facts in the
+ * prose (a problem's path and fix, what salvage removed, what the repair leaves) are checked against what the files
+ * return. Then the catalog's examples of checks, and every code.
  */
 import * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
@@ -9,7 +10,10 @@ import { json } from "../src/Example.ts"
 import { input } from "./check-and-fix/mistakes.ts"
 import { drawing, file, type Guide, note, page, section, shows, sub, text } from "./guide.ts"
 
-export const files = { mistakes: "guides/check-and-fix/mistakes.ts" } as const
+export const files = {
+  mistakes: "guides/check-and-fix/mistakes.ts",
+  repair: "guides/check-and-fix/repair.ts"
+} as const
 
 const codeLines = (severity: Problem.Severity) =>
   Array.join(
@@ -77,6 +81,38 @@ export const guide: Guide = {
             "`/edges/tests->lasw/to`, and its fix points the edge at the nearest id. Drawn anyway, the edge is left out."
         ),
         shows("misspelt", "check-misspelt-node", { text: true }),
+        section("repair", "Repair an answer, then draw it"),
+        text(
+          "repair-what",
+          "Put together, that is the loop for input a program did not write, such as a model's answer: draw it " +
+            "whatever it holds, apply every fix its problems carry, and draw the result."
+        ),
+        file("repair-code", files.repair, read),
+        text(
+          "repair-how",
+          "The answer has two mistakes, and `drawUnknown` reports both: `wrong-value` at `/nodes/review/shape` " +
+            "(`diamnd` is no shape; its fix replaces it with `diamond`, the nearest) and `dangling-ref` at " +
+            "`/edges/review->merg/to` (its fix retargets the edge to `merge`). The drawing it hands back is of what " +
+            "salvage kept: two nodes and no edge.\n\n" +
+            "`Problem.fixes(problems)` adds every fix up into one JSON Patch, and " +
+            "`Patch.applyUnknown(Flowchart)(input, patch)` applies it and checks what it leaves, answering a " +
+            "`Result`: the checked model, or the problems still there. The patch goes onto the input as it was " +
+            "given. Applied to `first.model` it would fail, since salvage has already dropped the node and the " +
+            "edge the fixes point at.\n\n" +
+            "The second drawing has no problems: three nodes, `review` a diamond, and both edges between nodes " +
+            "that exist. A problem with no fix, or a patch that does not apply, leaves the first drawing and its " +
+            "problems, which go back to whoever wrote the answer.\n\n" +
+            "The file names no provider. A draw asks for `Text.TextMetrics`, and the program's entry point provides " +
+            "it with everything else a draw needs: `Effect.runPromise(repaired.pipe(Effect.provide(Layers.headless)))`, " +
+            "with `Layers` from `effect-diagram/Layers`."
+        ),
+        text(
+          "repair-defect",
+          "`drawUnknown` turns bad input into problems. It does not swallow a bug: a service that fails, such as " +
+            "a text measure that throws, still surfaces as a defect of the Effect and never as a problem in the " +
+            "list. `Flowchart.select(\"nodes\", { where: { shape: \"diamond\" } })` at the end is a selection " +
+            "of parts by a field's value, typed by the Schema, which a look's rule or a motion's target takes."
+        ),
         section("where", "Where in the text"),
         text(
           "where-what",

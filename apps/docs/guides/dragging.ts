@@ -1,13 +1,17 @@
 /**
  * Dragging: boards whose parts move where the type's Schema allows, the page's say over each drop, every state a
- * drag can reach as data, the keyboard, the page's own drags, and how fast a drag answers. Every example's code runs
- * in test/code.
+ * drag can reach as data, the keyboard, the page's own drags, a drag over state that is no diagram, and how fast a
+ * drag answers. Every example's code runs in test/code; the drag over one's own state is a file under `dragging/`,
+ * which test/guidePrograms.test.ts runs, its drops worked by hand there.
  */
-import { type Guide, page, section, shows, text } from "./guide.ts"
+import { code, file, type Guide, note, page, section, shows, text } from "./guide.ts"
+
+export const files = { shelves: "guides/dragging/shelves.ts" } as const
 
 export const guide: Guide = {
   group: "Drawing",
-  page: () =>
+  files,
+  page: (read) =>
     page({
       id: "dragging",
       title: "Dragging",
@@ -53,8 +57,8 @@ export const guide: Guide = {
         text(
           "keyboard-pin",
           "With `pin` on, the arrow keys walk every part in reading order, Home and End go to the ends, and the part " +
-            "they reach is pinned. Given the `zoom` feature, `+` zooms in about the middle and `0` resets. The live " +
-            "region says each of those too."
+            "they reach is pinned. The board's camera zooms: `+` steps in about the middle, `-` out, and `0` resets. " +
+            "The live region says each of those too."
         ),
         shows("keyboard-board", "a11y-keyboard-board"),
         section("own-drags", "The page's own drags"),
@@ -73,6 +77,87 @@ export const guide: Guide = {
             "\"Your guess\" and brings in NOAA's measured one beside it."
         ),
         shows("curve-guess", "drag-xychart-draw-guess"),
+        section("own-state", "Drag state of your own"),
+        text(
+          "own-state-what",
+          "A drag needs no diagram. `Drag` works over any state: a `Drag.Target` says how a state is drawn and what " +
+            "a press on one of its parts may do, and a `Stage` runs it on a page. Here the state is two shelves " +
+            "of books, drawn with [Visual](/guides/visual), and a book goes to any slot of either shelf."
+        ),
+        file("own-state-code", files.shelves, read),
+        text(
+          "own-state-spec",
+          "`specAt(state, scene, part)` answers a spec: the states the drag of that part can reach, and how the " +
+            "pointer picks among them. The pieces:\n\n" +
+            "- `Drag.state(next, { key })`: one state the drag can land on. Drawn, it shows where the part would " +
+            "be, and the pointer is matched against that place.\n" +
+            "- `Drag.closest(specs, { stickiness })`: the nearest of several. The one showing keeps winning until " +
+            "another is `stickiness` px nearer, so a hand that trembles between two does not flicker.\n" +
+            "- `Drag.whenFar(background, { gapIn, gapOut })`: past `gapOut` px from every state the drag falls to " +
+            "the background, here the state as it was, and it comes back once within `gapIn`.\n" +
+            "- `Drag.withFloating`: the held part is drawn under the pointer, over the state behind it.\n" +
+            "- `Drag.withBranchTransition` and `Drag.withDropTransition`: how a change of state and a drop play, " +
+            "as a spring (`frequency`, `damping`) or a curve with a duration.\n" +
+            "- `Drag.vary` and `Drag.between` are the continuous ones: a number that follows the pointer, and a " +
+            "blend of several states.\n\n" +
+            "`Drag.target({ render, specAt })` is for state edited directly: a drop's state becomes the state. " +
+            "Give it `apply` when a drop is an action to check first. Every distance is in screen px, whatever the " +
+            "zoom."
+        ),
+        text(
+          "own-state-places",
+          "Where a drop lands is arithmetic. A shelf is 184 px wide and the shelves are 20 apart; a book is 160 by " +
+            "40 (14 px text on a 20 px line, 10 above and below), inset 12, with 10 between books. So Emma, second " +
+            "on the first shelf, has its middle at (12 + 80, 12 + 40 + 10 + 20) = (92, 82), and as the second book " +
+            "of the other shelf at (204 + 12 + 80, 82) = (296, 82). Dragged from the one to the other, the last " +
+            "preview's `choice` is `move(initial, \"Emma\", \"done\", 1)`. Dragged to (300, 200), 118 px from " +
+            "the nearest slot and past the 56 px `gapOut`, the `choice` is none: a release there puts the book " +
+            "back."
+        ),
+        text(
+          "own-state-feel",
+          "**The feel, checked.** `DragTesting.feel(target, cases)` drives the real drag with no browser, from " +
+            "every part that drags in each case, at three zooms, and holds what it sees to 18 laws. A drop lands " +
+            "on a state the spec lists (`reach`). A still pointer changes nothing (`still`). The match changes " +
+            "only where the pointer crosses a boundary by the stickiness (`small`). A cancel gives back the exact " +
+            "start (`escape`). A tremor of 2 px never changes the match (`jitter`), nor does a fast flick make it " +
+            "flip back and forth (`flick`). Each answers `{ law, ok, checked, message }`. A law that found nothing " +
+            "to check is not ok and says so: `follow`, `blend` and the two " +
+            "`between` laws read a continuous state, which this drag has none of. Set `stickiness` to 0 and " +
+            "`small` fails, naming the part, the zoom and the seed."
+        ),
+        text(
+          "own-state-stage",
+          "**On a page.** `Stage.make({ state, target })` is the runtime: it holds the state " +
+            "(`stage.state`, a `SubscriptionRef`), the scene on screen (`stage.scene`), what the pointer is doing " +
+            "(`stage.interaction`: `Idle`, `Hover` or `Dragging` with its preview) and a camera. A host sends it " +
+            "events with `stage.input`, each a plain value:"
+        ),
+        code(
+          "own-state-input",
+          "ts",
+          "// A pointer event carries a sample: where (view px), its place in the sequence, and when (ms).\n" +
+            "yield* stage.input({ _tag: \"Down\", pointer: 1, sample: Drag.sample({ x: 92, y: 82 }, 0, 0) })\n" +
+            "yield* stage.input({ _tag: \"Move\", pointer: 1, sample: Drag.sample({ x: 296, y: 82 }, 1, 16) })\n" +
+            "yield* stage.input({ _tag: \"Up\", pointer: 1, sample: Drag.sample({ x: 296, y: 82 }, 2, 32) })\n" +
+            "yield* stage.input({ _tag: \"Key\", key: \"Escape\" })\n\n" +
+            "const now = yield* SubscriptionRef.get(stage.state)"
+        ),
+        note(
+          "own-state-note",
+          "A move is answered by a preview once its render lands, so a program that drives a stage waits for the " +
+            "preview before it releases: the first `Dragging` interaction whose `preview.pointerSeq` is the " +
+            "move's and whose `preview.settled` is true. A hand is never that fast."
+        ),
+        text(
+          "own-state-layers",
+          "The file names no provider: whoever runs `stage`, `feel` or `dragged` provides one preset of " +
+            "`effect-diagram/Layers`, as `stage(initial).pipe(Effect.provide(Layers.browser))` in a page's scope. " +
+            "The stage lives as long as its scope. `Layers.browser` gives it a page's services (the measure, the " +
+            "drag's solver, the window's frames, the reader's motion preference, live regions to speak through), " +
+            "and `Layers.test` gives a test the same without a window, so the same `Stage.make` runs under both. " +
+            "For a diagram, a [board](/guides/boards) is this stage with a model, its checks and undo."
+        ),
         section("speed", "How fast a drag answers"),
         text(
           "speed-what",

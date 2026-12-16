@@ -8,8 +8,8 @@
  * 4. Ports: where a line leaves and enters, by flow-relative side (`before`, `after`, `start`, `end`, which turn
  *    when a form turns the drawing) or fixed side, and its order among the lines on that side.
  * 5. Per group: a group laid out on its own, in its own direction, by its own engine, so layouts mix.
- * 6. A custom engine: any `Engine` value; it lists the rules it honours. An engine that waits (ELK: elkjs's
- *    `layout()` returns a Promise) is an `EffectEngine`, which `Diagram.draw` awaits.
+ * 6. A custom engine: any `Engine` value; it lists the rules it honours. An engine that waits (its placement from a
+ *    Promise or a worker) is an `EffectEngine`, which `Diagram.draw` awaits. ELK is a solver (`Elk.layerElk`).
  * 7. Manual: pins on every part, or `Nudge` offsets after placement, which every type honours but those whose
  *    places are their meaning (packet's bit grid, railroad's track, treemap's tiling), which say it is unhonored.
  *
@@ -31,22 +31,24 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as Reducer from "effect/Reducer"
-import { combine as combineSettings } from "./internal/layout/combine.ts"
+import * as Struct from "effect/Struct"
 import * as Compose from "./internal/layout/compose.ts"
+import * as Contract from "./internal/layout/contract.ts"
 import * as GraphOps from "./internal/layout/graphOps.ts"
 import type {
   EffectEngine,
   Engine,
+  EngineInfo,
   Graph,
   Placed,
   RunOptions,
   Settings,
   Spacing,
+  Tag,
   Targets
 } from "./internal/layout/layoutTypes.ts"
 import * as Pick from "./internal/layout/pick.ts"
 import * as Place from "./internal/layout/place.ts"
-import * as Quality from "./internal/layout/quality.ts"
 import * as SolverImpl from "./internal/layout/solver.ts"
 import * as Visuals from "./internal/layout/visual.ts"
 
@@ -54,6 +56,7 @@ export { Axis, Direction, Rule, Settings, Side, Targets } from "./internal/layou
 export type {
   EffectEngine,
   Engine,
+  EngineInfo,
   EngineMeta,
   Graph,
   Placed,
@@ -64,6 +67,23 @@ export type {
 
 /** Where the layout rule at `index` sits in a model, for a problem about it or a fix that removes it. */
 export const ruleAt = (index: number): string => `/layout/rules/${index}`
+
+/** `base` with each field `patch` sets, to anything but `undefined`, put over it. */
+const defined = <T extends object>(base: T, patch: T): T => {
+  const out = { ...base }
+  for (const k of Struct.keys(patch)) {
+    const v = patch[k]
+    if (v !== undefined) out[k] = v
+  }
+  return out
+}
+
+/** Later settings win per key (skipping explicit `undefined`); spacing merges, rules concatenate. */
+const combineSettings = (a: Settings, b: Settings): Settings => {
+  const spacing = a.spacing && b.spacing ? defined(a.spacing, b.spacing) : b.spacing ?? a.spacing
+  const rules = a.rules && b.rules ? [...a.rules, ...b.rules] : b.rules ?? a.rules
+  return defined(defined(a, b), { spacing, rules })
+}
 
 /** Later settings win per key; rules concatenate, and a later rule wins for the dimensions it places. */
 export const ReducerSettings: Reducer.Reducer<Settings> = /*#__PURE__*/ Reducer.make<Settings>(combineSettings, {})
@@ -96,7 +116,7 @@ export const builtins: ReadonlyArray<Engine> = Compose.builtins
 function custom(options: Engine): Engine
 function custom(options: EffectEngine): EffectEngine
 function custom(options: Engine | EffectEngine): Engine | EffectEngine {
-  if ("run" in options) {
+  if (!SolverImpl.isEffectEngine(options)) {
     return Compose.withGroups({ ...options, capabilities: options.capabilities ?? SolverImpl.capabilitiesOf(options) })
   }
   const { capabilities, effect, honors, meta, name } = options
@@ -198,13 +218,33 @@ export const quality: (graph: Graph, placed: Placed) => {
   readonly bends: number
   readonly area: number
   readonly aspect: number
-} = Quality.quality
+} = Pick.quality
+
+/** Whether an engine waits (`EffectEngine`, placed by `effect`) rather than runs in slices (`Engine`). Plain. */
+export const isEffectEngine: (engine: Engine | EffectEngine) => engine is EffectEngine = SolverImpl.isEffectEngine
 
 /**
  * What an engine supports in the solver contract's terms (`Solver.Capabilities`): its own `capabilities`, else its
- * `honors` as the tags it meets, neither interactive nor incremental, and deterministic as its `meta` says. Plain.
+ * `honors` as the tags it meets, claiming neither seeding, reuse nor determinism. Plain.
  */
-export const capabilitiesOf: (engine: Engine | EffectEngine) => Solver.Capabilities = SolverImpl.capabilitiesOf
+export const capabilitiesOf: (engine: EngineInfo) => Solver.Capabilities = SolverImpl.capabilitiesOf
+
+/**
+ * A graph as the solver contract's request, of the `kind` its engine is named: what a request can carry travels (a
+ * pin on both axes, an order across the flow, a rank, a `Port` rule as ports fixed to their sides, where the nodes
+ * were before); a group's padding and label, `minlen` and any other rule do not. Plain.
+ */
+export const requestOf: (kind: string, graph: Graph, spacing: Spacing) => Solver.LayoutRequest = Contract.requestOf
+
+/**
+ * A solver's answer as the placement a drawing paints, routes straight: a rule among `honours` is unmet when the
+ * solver left its tag unhonoured, or a request could not carry it. Plain.
+ */
+export const placementOf: (graph: Graph, placed: Solver.Placed, honours: ReadonlyArray<string>) => Placed =
+  Contract.placementOf
+
+/** The tags of an engine's rules a solver honours too, and a request can carry: what the engine keeps under it. Plain. */
+export const honoursOf: (engine: Engine, solver: Solver.Capabilities) => ReadonlyArray<Tag> = Contract.honoursOf
 
 /**
  * The solver contract kept by one engine: a request read as a graph (a node another names as its `parent` is a
@@ -215,28 +255,22 @@ export const layerEngine = (engine: Engine | EffectEngine): Layer.Layer<Solver.S
   Layer.succeed(Solver.Solver, Solver.Solver.of(SolverImpl.solverOf([engine])))
 
 /**
- * The solver contract kept by several engines: a request goes to the engine its `kind` names, else to the first.
- * It supports what all of them do together.
- */
-export const layerEngines = (engines: ReadonlyArray<Engine | EffectEngine>): Layer.Layer<Solver.Solver> =>
-  Layer.succeed(Solver.Solver, Solver.Solver.of(SolverImpl.solverOf(engines)))
-
-/**
  * The built-in engines as a solver, with any engine offered by name (`register`) in place of a built-in of its name
  * or after them: a request's `kind` names its engine, else it is laid out by `layered`. Pure: no host, no worker.
  */
 export const layerBuiltins: Layer.Layer<Solver.Solver> = /*#__PURE__*/ Layer.effect(
   Solver.Solver,
   /*#__PURE__*/ Effect.map(Engines, (registry) =>
-    SolverImpl.markBuiltins(Solver.Solver.of(SolverImpl.solverOf([
+    Solver.Solver.of(SolverImpl.markBuiltins(SolverImpl.solverOf([
       ...Array.map(Compose.builtins, (e) => registry.engines[e.name] ?? e),
       ...Array.filter(Record.values(registry.engines), (e) => !Array.some(Compose.builtins, (b) => b.name === e.name))
     ]))))
 )
 
 /**
- * Whether a solver is one `layerBuiltins` built: the engines `Diagram.draw` runs in process, in slices, itself. A draw
- * with such a solver (or none) in context places its graphs with its own engines; any other solver places them.
+ * Whether a solver places as the built-in engines in process do: one `layerBuiltins` built, or a `singlePass` of one,
+ * or a `route` whose every solver is one (a mark carried as data on the solver). A draw with such a solver (or none)
+ * in context places its graphs with its own engines, in slices; any other solver places them, through requests.
  */
 export const isBuiltins: (solver: Context.Service.Shape<typeof Solver.Solver>) => boolean = SolverImpl.isBuiltins
 

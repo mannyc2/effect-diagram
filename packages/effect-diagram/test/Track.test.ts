@@ -1,6 +1,6 @@
 /** Track: lines as far apart as their items need, and the rules a track type honours (Order, Size, Gap, Nudge). */
 import { describe, expect, it } from "@effect/vitest"
-import type * as Layout from "effect-diagram/Layout"
+import * as Layout from "effect-diagram/Layout"
 import * as Track from "effect-diagram/Track"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
@@ -120,5 +120,56 @@ describe("Track.solve", () => {
     )
     expect(Array.map(unplaced.unmet, (u) => u.index)).toEqual([0, 1, 2])
     expect(Number.isFinite(unplaced.width)).toBe(true)
+  })
+})
+
+describe("Size: one precedence for the engines and Track.solve", () => {
+  // Each case: rules on one part 100 x 30, and the size both paths give it.
+  const cases: ReadonlyArray<readonly [string, ReadonlyArray<Layout.Rule>, { width: number; height: number }]> = [
+    // Within a rule an explicit height wins over an aspect (the engines once took the aspect: 120 / 2 = 60).
+    ["height over aspect", [{ _tag: "Size", targets: ["bob"], width: 120, height: 40, aspect: 2 }], {
+      width: 120,
+      height: 40
+    }],
+    // Without a height the aspect makes it from the rule's width: 120 / 4.
+    ["aspect from width", [{ _tag: "Size", targets: ["bob"], width: 120, aspect: 4 }], { width: 120, height: 30 }],
+    // Rules apply in turn, a later one winning: a height after an aspect, and an aspect (100 / 5) after a height.
+    ["later height", [{ _tag: "Size", targets: ["bob"], aspect: 2 }, { _tag: "Size", targets: ["bob"], height: 50 }], {
+      width: 100,
+      height: 50
+    }],
+    ["later aspect", [{ _tag: "Size", targets: ["bob"], height: 50 }, { _tag: "Size", targets: ["bob"], aspect: 5 }], {
+      width: 100,
+      height: 20
+    }],
+    // minWidth raises the rule's width; a later smaller width wins over an earlier minWidth (Track once kept the floor).
+    ["minWidth then width", [{ _tag: "Size", targets: ["bob"], minWidth: 150 }, {
+      _tag: "Size",
+      targets: ["bob"],
+      width: 80
+    }], { width: 80, height: 30 }]
+  ]
+
+  it("gives the same size on both paths, case by case", () => {
+    const graph: Layout.Graph = {
+      direction: "TB",
+      nodes: [{ id: "bob", width: 100, height: 30 }],
+      edges: [],
+      groups: [],
+      rules: []
+    }
+    const tracked: ReadonlyArray<Track.Item> = [{
+      id: "bob",
+      x: { on: "bob" },
+      y: { on: "head" },
+      width: 100,
+      height: 30
+    }]
+    for (const [name, rules, want] of cases) {
+      const engines = Layout.sizes({ ...graph, rules }, Layout.nodeIndex(graph))
+      expect([name, engines.w[0], engines.h[0]]).toEqual([name, want.width, want.height])
+      const box = Track.solve(tracks, tracked, rules).boxes.get("bob")
+      expect([name, box?.width, box?.height]).toEqual([name, want.width, want.height])
+    }
   })
 })

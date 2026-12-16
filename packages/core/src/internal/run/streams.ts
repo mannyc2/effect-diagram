@@ -38,21 +38,11 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
         self.name
       )
       let last: Scene.Scene | undefined
-      const watch = (run: Kernel.Run<Picture>): Kernel.Run<Picture> => ({
-        get units() {
-          return run.units
-        },
-        step: (budget) => {
-          const out = run.step(budget)
-          // A run that ends in a visual peeks scenes; a visual peeked is not yet the drawing.
-          const seen = out === undefined ? run.peek?.() : undefined
-          if (seen !== undefined && !Visual.isVisual(seen) && seen !== last) {
-            const scene = { ...Scene.repaint(last = seen, look), provisional: true }
-            Queue.offerUnsafe(queue, drawnOf(model, scene, found))
-          }
-          return out
-        },
-        peek: () => run.peek?.()
+      const watch = Kernel.tap((seen: Picture) => {
+        // A run that ends in a visual peeks scenes; a visual peeked is not yet the drawing.
+        if (Visual.isVisual(seen) || seen === last) return
+        last = seen
+        Queue.offerUnsafe(queue, drawnOf(model, { ...Scene.repaint(seen, look), provisional: true }, found))
       })
       const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
       return Effect.map(totalWith(watched, model, options), (drawn) => {

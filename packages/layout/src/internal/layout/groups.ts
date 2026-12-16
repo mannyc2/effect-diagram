@@ -39,7 +39,7 @@ const NO_META: Layout.EngineMeta = {
   wholeGraph: false,
   flowOriented: false,
   obstacleDetour: false,
-  deterministic: false
+  ownsRoutes: false
 }
 
 /** What the composer knows of an engine: its own `meta`, else its level's, else nothing. */

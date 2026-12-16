@@ -28,6 +28,4 @@ dist/internal/model/ref.d.ts
 dist/internal/model/ref.js
 dist/internal/run/run.d.ts
 dist/internal/run/run.js
-dist/internal/run/sliced.d.ts
-dist/internal/run/sliced.js
 package.json

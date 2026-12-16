@@ -4,6 +4,7 @@ import * as Kernel from "effect-diagram/Kernel"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 import { hand, spend } from "./hand.ts"
@@ -28,6 +29,47 @@ describe("Kernel's combinators", () => {
       expect(yield* Kernel.run(Kernel.flatMap(count(10), (n) => count(n + 5)), "flatMap")).toBe(15)
       expect(yield* Kernel.run(Kernel.best([count(3), count(1), count(2)], (n) => n), "best")).toBe(1)
     }))
+})
+
+describe("Kernel.drain and Kernel.tap", () => {
+  it("drain runs a run to its end within maxUnits, or gives none when they run out first", () => {
+    expect(Kernel.drain(count(10), 10)).toEqual(Option.some(10))
+    expect(Kernel.drain(Kernel.done("now"), 1)).toEqual(Option.some("now"))
+    // 10 counts in 9 units do not finish: none, not a half-done count.
+    expect(Kernel.drain(count(10), 9)).toEqual(Option.none())
+    expect(Kernel.drain(0)(count(10))).toEqual(Option.none())
+    // A run that reports no units is charged one a step, so it stops at the cap rather than spinning.
+    let steps = 0
+    const idle: Kernel.Run<never> = {
+      units: 0,
+      step: () => {
+        steps++
+        return undefined
+      }
+    }
+    expect(Kernel.drain(idle, 5)).toEqual(Option.none())
+    expect(steps).toBe(5)
+  })
+
+  it("tap sees each best-so-far a step leaves unfinished, and passes the run through unchanged", () => {
+    const seen: Array<number> = []
+    const tapped = Kernel.tap(count(10), (n: number) => seen.push(n))
+    expect(tapped.step(3)).toBeUndefined()
+    expect(tapped.step(4)).toBeUndefined()
+    expect(tapped.units).toBe(7)
+    expect(tapped.peek?.()).toBe(7)
+    // The step that finishes gives the output, not a peek.
+    expect(tapped.step(10)).toBe(10)
+    expect(seen).toEqual([3, 7])
+    // A run with nothing to peek calls nothing.
+    const quiet: Array<string> = []
+    const blind = Kernel.make({
+      init: () => ({ i: 0 }),
+      step: (s) => (s.i++, { units: 1, done: s.i > 2 ? "x" : undefined })
+    })
+    expect(Kernel.drain(Kernel.tap(blind, (x: string) => quiet.push(x)), 10)).toEqual(Option.some("x"))
+    expect(quiet).toEqual([])
+  })
 })
 
 describe("Kernel.run and Kernel.progress", () => {

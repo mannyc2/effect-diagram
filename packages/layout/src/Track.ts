@@ -8,7 +8,7 @@
  */
 import * as Array from "effect/Array"
 import type * as Layout from "./internal/layout/layoutTypes.ts"
-import { clampSize } from "./internal/layout/place.ts"
+import { clampSize, resize, type SizeRule } from "./internal/layout/place.ts"
 
 /** Where an item sits on one axis: on a line (centred, or beside it) or between two lines. */
 export type Span =
@@ -57,12 +57,6 @@ export interface Solved {
 }
 
 type Axis = "x" | "y"
-interface SizeSpec {
-  width?: number | undefined
-  height?: number | undefined
-  minWidth?: number | undefined
-  aspect?: number | undefined
-}
 interface Need {
   readonly a: number
   readonly b: number
@@ -139,18 +133,6 @@ const extent = (
 const finiteOr = (v: number | undefined, scale = 1, fallback = 0): number =>
   v !== undefined && Number.isFinite(v) ? v * scale : fallback
 
-const mergeSize = (cur: SizeSpec, rule: Extract<Layout.Rule, { readonly _tag: "Size" }>): SizeSpec => {
-  if (rule.width !== undefined && Number.isFinite(rule.width)) cur.width = rule.width
-  if (rule.minWidth !== undefined && Number.isFinite(rule.minWidth)) {
-    cur.minWidth = Math.max(cur.minWidth ?? -Infinity, rule.minWidth)
-  }
-  if (rule.height !== undefined && Number.isFinite(rule.height)) cur.height = rule.height
-  else if (rule.aspect !== undefined && Number.isFinite(rule.aspect)) {
-    ;[cur.aspect, cur.height] = [rule.aspect, undefined]
-  }
-  return cur
-}
-
 /** Solves tracks with 2-pass `Order` before `Gap`. Plain; linear in items and lines plus crossed spans. */
 export const solve = (
   tracks: Tracks,
@@ -167,7 +149,7 @@ export const solve = (
   const placedIds = new Set(
     Array.map(Array.filter(items, (it) => hasSpan(it.x, lineSet.x) && hasSpan(it.y, lineSet.y)), (it) => it.id)
   )
-  const sized = new Map<string, SizeSpec>()
+  const sized = new Map<string, Array<SizeRule>>()
   const needs: Record<Axis, Array<Need>> = { x: [], y: [] }
   const nudges: Array<{ readonly names: ReadonlyArray<string>; readonly dx: number; readonly dy: number }> = []
   // Pass 1: resolve all `Order` rules before `Gap` reads numeric line indices.
@@ -196,7 +178,7 @@ export const solve = (
     if (rule._tag === "Size") {
       const hit = [...new Set(Array.filter(named, (n) => placedIds.has(n)))]
       if (hit.length === 0) unmet.push(entry)
-      for (const n of hit) sized.set(n, mergeSize(sized.get(n) ?? {}, rule))
+      for (const n of hit) sized.set(n, [...(sized.get(n) ?? []), rule])
     } else if (rule._tag === "Gap") {
       const list = axes[rule.axis]
       const at = (id: string) => list.indexOf(names([id])[0] ?? id)
@@ -210,13 +192,11 @@ export const solve = (
     } else unhonored.push(entry)
   })
   unmet.sort((p, q) => p.index - q.index)
+  // Each item's `Size` rules in turn, as the engines apply them (`resize`: a later rule wins, a height over an aspect).
   const dims = Array.map(items, (item): readonly [number, number] => {
-    const s = sized.get(item.id)
-    if (s === undefined) return [clampSize(item.width), clampSize(item.height)]
-    const w = clampSize(Math.max(s.width ?? item.width, s.minWidth ?? 0))
-    const aspect = s.aspect ?? 0
-    const h = clampSize(s.height ?? (aspect > 0 && Number.isFinite(aspect) ? w / aspect : item.height))
-    return [w, h]
+    const natural = { width: clampSize(item.width), height: clampSize(item.height) }
+    const size = Array.reduce(sized.get(item.id) ?? [], natural, (at, rule) => resize(rule, at))
+    return [size.width, size.height]
   })
   const X = place(
     axes.x,

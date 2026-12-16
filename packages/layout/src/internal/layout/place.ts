@@ -174,17 +174,40 @@ const MOST = 2 ** 16
 // oxlint-disable-next-line effecttsgo/prefer-effect-number
 export const clampSize = (n: number): number => (globalThis.Number.isFinite(n) ? Math.min(MOST, Math.max(0, n)) : 0)
 
-/** Each node's size with `Size` rules applied, each kept within 0..65,536 px. */
+/** A `Size` rule. */
+export type SizeRule = Extract<Rule, { readonly _tag: "Size" }>
+
+/** A part's width and height. */
+export interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+const finite = (n: number | undefined): n is number => n !== undefined && globalThis.Number.isFinite(n)
+
+/**
+ * A part's size after one `Size` rule: the one precedence the engines and `Track.solve` share. `width` sets the width,
+ * then `minWidth` raises it to at least that; `height` sets the height, and only a rule without one makes it from the
+ * width by `aspect` (width over height, above 0): an explicit height wins over an aspect. Rules apply in turn, so a
+ * later rule wins over an earlier one; a value that is not finite is as absent; each size is kept within 0..65,536 px.
+ */
+export const resize = (rule: SizeRule, size: Size): Size => {
+  const set = finite(rule.width) ? clampSize(rule.width) : size.width
+  const width = finite(rule.minWidth) ? clampSize(Math.max(set, rule.minWidth)) : set
+  const byAspect = finite(rule.aspect) && rule.aspect > 0 ? clampSize(width / rule.aspect) : size.height
+  return { width, height: finite(rule.height) ? clampSize(rule.height) : byAspect }
+}
+
+/** Each node's size with `Size` rules applied in turn (`resize`), each kept within 0..65,536 px. */
 export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Float64Array; h: Float64Array } => {
   const w = Float64Array.from(graph.nodes, (node) => node.width)
   const h = Float64Array.from(graph.nodes, (node) => node.height)
   for (const r of graph.rules) {
     if (r._tag !== "Size") continue
     for (const i of members(r.targets, index)) {
-      if (r.width !== undefined) w[i] = clampSize(r.width)
-      if (r.minWidth !== undefined) w[i] = clampSize(Math.max(v(w, i), r.minWidth))
-      if (r.height !== undefined) h[i] = clampSize(r.height)
-      if (r.aspect !== undefined && r.aspect > 0) h[i] = clampSize(v(w, i) / r.aspect)
+      const size = resize(r, { width: v(w, i), height: v(h, i) })
+      w[i] = size.width
+      h[i] = size.height
     }
   }
   return { w, h }

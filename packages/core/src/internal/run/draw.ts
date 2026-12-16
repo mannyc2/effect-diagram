@@ -18,7 +18,6 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import type { Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Pipeline from "./pipeline.ts"
-import * as Solving from "./solving.ts"
 
 /** Spans without a captured stack: each would cost an Error a draw, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
@@ -81,16 +80,16 @@ const AT_ONCE = 8
 type Waited = Pipeline.Wanted & { readonly engine: Layout.EffectEngine }
 /** A graph the solver in context is to place, in place of a plain engine. */
 type Solved = Pipeline.Wanted & { readonly engine: Layout.Engine }
-const isWaited = (w: Pipeline.Wanted): w is Waited => "effect" in w.engine
-const isSolved = (w: Pipeline.Wanted): w is Solved => "run" in w.engine
+const isWaited = (w: Pipeline.Wanted): w is Waited => Layout.isEffectEngine(w.engine)
+const isSolved = (w: Pipeline.Wanted): w is Solved => !Layout.isEffectEngine(w.engine)
 
 /** The solver's placements of graphs, together (`Layout.solveAll`): each distinct graph once, all concurrently. */
 const solveAll = (solved: ReadonlyArray<Solved>, solver: Context.Service.Shape<typeof Solver.Solver>) =>
-  Layout.solveAll(Array.map(solved, (w) => Solving.requestOf(w.engine.name, w.graph, w.spacing))).pipe(
+  Layout.solveAll(Array.map(solved, (w) => Layout.requestOf(w.engine.name, w.graph, w.spacing))).pipe(
     Effect.map(Array.forEach((placed, i) => {
       const w = solved[i]
       if (w !== undefined) {
-        w.placed = Solving.placementOf(w.graph, placed, Solving.honoursOf(w.engine, solver.capabilities))
+        w.placed = Layout.placementOf(w.graph, placed, Layout.honoursOf(w.engine, solver.capabilities))
       }
     })),
     Effect.provideService(Solver.Solver, solver)

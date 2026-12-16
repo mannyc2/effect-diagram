@@ -320,17 +320,11 @@ export const boundaries = <M>(
   range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
 ): ReadonlyArray<{ readonly from: number; readonly form: string }> => {
   const max = Kernel.limits().maxUnits
-  const formAt = (w: number): string => {
-    const r = run(draw, forms, model, authored, { width: w })
-    let left = max
-    while (left > 0) {
-      const before = r.units
-      const out = r.step(left)
-      if (out !== undefined) return out.fit.form
-      left -= Math.max(1, r.units - before)
-    }
-    return ""
-  }
+  const formAt = (w: number): string =>
+    Option.match(Kernel.drain(run(draw, forms, model, authored, { width: w }), max), {
+      onNone: () => "",
+      onSome: (scene) => scene.fit.form
+    })
   const out: Array<{ readonly from: number; readonly form: string }> = []
   for (const c of cuts(formAt, range)) {
     if (c.form !== "" && out.at(-1)?.form !== c.form) out.push(c)

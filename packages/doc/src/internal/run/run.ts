@@ -1,6 +1,6 @@
 /**
  * The plain half of `Kernel`: resumable runs, their combinators, the limits and the slicer, with no Effect and no
- * Schema (`sliced.ts` drives the slicer in Effect).
+ * Schema (`Kernel.sliced` drives the slicer in Effect).
  */
 import * as Array from "effect/Array"
 import { dual } from "effect/Function"

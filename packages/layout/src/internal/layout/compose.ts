@@ -4,7 +4,9 @@
  * least width a composed placement spans. Plain.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
+import * as Option from "effect/Option"
 import { finish, verify } from "./assemble.ts"
 import { grid as gridFlat } from "./engines/grid.ts"
 import { layered as layeredFlat, leastExtent } from "./engines/layered.ts"
@@ -193,7 +195,9 @@ const SETTLE: Layout.Spacing = { node: 24, rank: 48, edge: 12 }
 
 /**
  * A placement made elsewhere (an engine that waits) finished as a composed one: groups boxed, lines routed, rules
- * checked; within `maxUnits`, or the placement as it came.
+ * checked; within `maxUnits` (one level, so it finishes in one step). Past them, the placement as it came, its labels
+ * the engine's or none (`NaN`, as a composed placement leaves a label no one placed), and a `too-large` problem that
+ * says the finishing ran out of units.
  */
 export const settle = (
   graph: Graph,
@@ -203,13 +207,23 @@ export const settle = (
   maxUnits: number = Kernel.limits().maxUnits
 ): Placed & { readonly labels: Float64Array } => {
   const stub: Engine = { name: engine.name, honors: engine.honors, run: () => Kernel.done(placed) }
-  const run = compose(stub, graph, spacing, at(graph), true)
-  let left = Number.isFinite(maxUnits) && maxUnits > 0 ? Math.round(maxUnits) : Kernel.limits().maxUnits
-  while (left > 0) {
-    const before = run.units
-    const composed = run.step(left)
-    if (composed !== undefined) return said(composed)
-    left -= Math.max(1, run.units - before)
-  }
-  return { ...placed, labels: new Float64Array(graph.edges.length * 2).fill(NaN) }
+  const max = Number.isFinite(maxUnits) && maxUnits > 0 ? Math.round(maxUnits) : Kernel.limits().maxUnits
+  return Option.match(Kernel.drain(compose(stub, graph, spacing, at(graph), true), max), {
+    onSome: said,
+    onNone: () => ({
+      ...placed,
+      labels: placed.labels?.length === graph.edges.length * 2
+        ? placed.labels
+        : new Float64Array(graph.edges.length * 2).fill(NaN),
+      problems: [
+        ...(placed.problems ?? []),
+        Problem.make(
+          "too-large",
+          "",
+          `finishing ${engine.name}'s placement ran past the budget's ${max} units: drawn as the engine placed it`,
+          { expected: max }
+        )
+      ]
+    })
+  })
 }

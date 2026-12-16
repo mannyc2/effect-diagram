@@ -284,6 +284,29 @@ describe("layout freedom: a custom engine", () => {
       expect(Array.every(placed.routes, (r) => r.length >= 8)).toBe(true)
     }))
 
+  it.effect("finishes a waiting engine's placement in one composer step, at the least budget too, and says nothing", () =>
+    Effect.gen(function*() {
+      // Five nodes on a diagonal, a group round three, no routes and no labels: the composer has the group's box, the
+      // routing to do. It does them as one level, so even a budget of 1 unit finishes them.
+      const raw: Layout.Placed = {
+        width: 430,
+        height: 215,
+        x: Float64Array.of(0, 100, 200, 300, 400),
+        y: Float64Array.of(0, 50, 100, 150, 200),
+        routes: Array.map(grouped.edges, () => new Float64Array(0)),
+        groups: new Float64Array(4),
+        unmet: []
+      }
+      const waiting = Layout.engine({ name: "raw", honors: [], effect: () => Effect.succeed(raw) })
+      const least = yield* waiting.effect(grouped, SPACING).pipe(
+        Effect.provideService(Kernel.Budget, { ...Kernel.limits(), maxUnits: 1 })
+      )
+      const whole = yield* waiting.effect(grouped, SPACING)
+      expect(least).toEqual(whole)
+      expect(Array.every(least.routes, (r) => r.length >= 8)).toBe(true)
+      expect(least.problems ?? []).toEqual([])
+    }))
+
   it("is picked by name from the settings", () => {
     const { engine, problems } = Layout.pick([Layout.layered, diagonal], { engine: "diagonal" }, Layout.layered)
     expect(engine).toBe(diagonal)

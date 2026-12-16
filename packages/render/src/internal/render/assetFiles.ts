@@ -21,9 +21,11 @@ export const layerFiles = (root: string): Layer.Layer<Assets, never, FileSystem.
     Effect.gen(function*() {
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
       const home = path.resolve(root)
+      /** Whether `file` is `base` or inside it: a parent step (`..` alone, or `../`) leaves it; `..x.png` does not. */
       const under = (file: string, base: string) => {
         const rel = path.relative(base, file)
-        return rel === "" || !(String.startsWith(rel, "..") || path.isAbsolute(rel))
+        const up = rel === ".." || String.startsWith(rel, "../") || String.startsWith(rel, "..\\")
+        return !(up || path.isAbsolute(rel))
       }
       return yield* make((href) =>
         Effect.gen(function*() {

@@ -125,6 +125,14 @@ describe("Text layers", () => {
       expect((yield* fonts.inline({ family: "Inter", size: 12, src: "javascript:alert(1)" })).src).toBeUndefined()
       const valid = "data:font/ttf;base64,AAEAAA=="
       expect((yield* fonts.inline({ family: "Inter", size: 12, src: valid })).src).toBe(valid)
+      expect(Array.every([valid, Geist.geist.src, "DATA:FONT/OTF;BASE64,AAAA"], Text.isFontDataUrl)).toBe(true)
+      const others = [
+        "data:image/png;base64,AAAA",
+        "data:font/ttf,AAAA",
+        "data:font/ttf;base64,AA AA",
+        "https://x.test/a.ttf"
+      ]
+      expect(Array.some(others, Text.isFontDataUrl)).toBe(false)
     }).pipe(Effect.provide(Text.layerFontsBuiltin)))
 
   it.effect("layerTables preserves src on duplicate family entries", () =>

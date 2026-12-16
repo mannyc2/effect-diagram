@@ -16,6 +16,68 @@ export const pictureAt = (n: number): string => `https://effect-diagram.invalid/
 /** The reserved address of the `n`th sprite `Frames` draws, pastes and hands back to the session beside a frame. */
 export const layerAt = (n: number): string => `https://effect-diagram.invalid/layer-${n}`
 
+/** A reader of SVG: at a scale, with the faces it was made with beside the default face. */
+export type Parse = (svg: string, scale: number) => Tree
+
+/** The longest side a PNG takes, in pixels: the most a vision model takes. */
+const LONGEST = 8000
+
+/** Each picture the tree names that `images` holds (then `extra`, a frame's own), handed to it. */
+export const resolved = (
+  tree: Tree,
+  images: ReadonlyMap<string, Uint8Array>,
+  extra?: ReadonlyMap<string, Uint8Array>
+): Tree => {
+  if (images.size === 0 && (extra === undefined || extra.size === 0)) return tree
+  for (const href of tree.imagesToResolve()) {
+    if (typeof href !== "string") continue
+    const bytes = images.get(href) ?? extra?.get(href)
+    if (bytes !== undefined) tree.resolveImage(href, bytes)
+  }
+  return tree
+}
+
+/** SVG text to PNG, fitted so its longer side stays within `LONGEST`: one parse, or two when it must shrink. */
+export const pngOf = (
+  parse: Parse,
+  svg: string,
+  scale: number,
+  images: ReadonlyMap<string, Uint8Array>
+): Uint8Array => {
+  const first = resolved(parse(svg, scale), images)
+  let fitted: Tree | undefined
+  try {
+    const longest = Math.max(first.width, first.height) * scale
+    fitted = longest <= LONGEST ? first : resolved(parse(svg, (scale * LONGEST) / longest), images)
+    const image = fitted.render()
+    try {
+      return image.asPng()
+    } finally {
+      image.free?.()
+    }
+  } finally {
+    if (fitted !== undefined && fitted !== first) fitted.free?.()
+    first.free?.()
+  }
+}
+
+/**
+ * Pictures under their reserved addresses (`pictureAt`, in order), for a rasterizer handed them beside the SVG: each
+ * address the scene names them by (`named`), and the bytes by reserved address (`images`).
+ */
+export const reserved = (pictures: Iterable<readonly [string, Uint8Array]>): {
+  readonly named: ReadonlyMap<string, string>
+  readonly images: ReadonlyMap<string, Uint8Array>
+} => {
+  const [named, images] = [new Map<string, string>(), new Map<string, Uint8Array>()]
+  for (const [href, bytes] of pictures) {
+    const at = pictureAt(images.size)
+    named.set(href, at)
+    images.set(at, bytes)
+  }
+  return { named, images }
+}
+
 /** A parsed SVG as both resvgs give it: WASM's is freed by hand, the native one by the garbage collector. */
 export interface Tree {
   readonly width: number
@@ -27,7 +89,7 @@ export interface Tree {
 }
 
 /** What resvg drew: premultiplied RGBA pixels, or PNG bytes. */
-export interface Drawn {
+interface Drawn {
   readonly width: number
   readonly height: number
   readonly pixels: Uint8Array
@@ -54,7 +116,7 @@ export interface Frame {
  * resvg's premultiplied pixels made straight, in place: each colour divided by its pixel's alpha, as `rgba` means for
  * PNG, a canvas's `ImageData` and ffmpeg. Opaque and empty pixels are left as they are.
  */
-export const straight = (px: Uint8Array): Uint8Array => {
+const straight = (px: Uint8Array): Uint8Array => {
   // pattern-exception: PAT-04 — a per-pixel loop over millions of bytes a frame (no Effect form: typed-array math)
   for (let i = 3; i < px.length; i += 4) {
     const a = px[i] ?? 255
@@ -81,13 +143,7 @@ export const drawFrame = (
 ): Frame => {
   const tree = parse(svg)
   try {
-    if (setup.images.size > 0 || (extra !== undefined && extra.size > 0)) {
-      for (const href of tree.imagesToResolve()) {
-        if (typeof href !== "string") continue
-        const bytes = setup.images.get(href) ?? extra?.get(href)
-        if (bytes !== undefined) tree.resolveImage(href, bytes)
-      }
-    }
+    resolved(tree, setup.images, extra)
     const drawn = tree.render()
     try {
       if (setup.format === "png") return { data: drawn.asPng(), width: drawn.width, height: drawn.height }

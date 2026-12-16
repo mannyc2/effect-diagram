@@ -302,6 +302,8 @@ describe("Assets", () => {
       const dir = path.join(yield* fs.makeTempDirectoryScoped({ prefix: "ed-assets-" }), "assets")
       yield* fs.makeDirectory(path.join(dir, "art"), { recursive: true })
       yield* fs.writeFile(path.join(dir, "art", "a cat.png"), header("png", 30, 20))
+      // A name that only starts with `..` stays in the folder (B10).
+      yield* fs.writeFile(path.join(dir, "..x.png"), header("png", 4, 3))
       yield* fs.writeFile(path.join(dir, "..", path.basename(dir) + "-secret.png"), header("png", 1, 1))
       yield* fs.symlink(path.join(dir, "..", path.basename(dir) + "-secret.png"), path.join(dir, "out.png"))
       const reads: Array<string> = []
@@ -316,6 +318,10 @@ describe("Assets", () => {
         expect(yield* size("asset:art/a%20cat.png")).toEqual({ width: 30, height: 20 })
         expect(yield* size("art/a%20cat.png?v=2")).toEqual({ width: 30, height: 20 })
         expect(yield* size(`../${path.basename(dir)}-secret.png`)).toContain("it leaves the assets folder")
+        expect(yield* size("..x.png")).toEqual({ width: 4, height: 3 })
+        expect(yield* size("asset:..x.png")).toEqual({ width: 4, height: 3 })
+        expect(yield* size("../escape.png")).toContain("it leaves the assets folder")
+        expect(yield* size("..")).toContain("it leaves the assets folder")
         expect(yield* size("out.png")).toContain("it links outside the assets folder")
         expect(yield* size("https://example.test/a.png")).toContain("reads files, not web addresses")
         yield* size("asset:art/a%20cat.png")

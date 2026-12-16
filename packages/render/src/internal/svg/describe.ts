@@ -1,164 +1,12 @@
 /**
- * The SVG writer's pieces: hardened CSS/font-src/XML escaping, injective identifier escaping, container-query rules,
- * and a sink-agnostic mark descriptor. `Svg.ts` writes text with them, and makes them public for a renderer of one's
- * own (the live board's views among them).
+ * A mark as the element the writer draws it with, before its paint is written (`describeMark`), and an outline as path
+ * data: sink-agnostic, so the SVG writer and a renderer of one's own (the live board's views) draw the same geometry.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Order from "effect/Order"
-import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import * as String from "effect/String"
-
-const SANS = "system-ui, sans-serif"
-const MONO = "ui-monospace, monospace"
-
-const SAFE_CHARS = /^[\w#%(),./ +-]+$/
-const URL_CALL = /(?:url|expression)\s*\(/i
-// oxlint-disable-next-line no-control-regex
-const BAD_SRC_WS = /[\s\\\u007f-\u009f]/
-const FONT_URL = /^(?:https?:\/\/.+|data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+={0,2})$/i
-const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*:/
-// oxlint-disable-next-line no-control-regex
-const BAD_XML = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uD800-\uDFFF\uFFFE\uFFFF]/
-/** What XML 1.0 forbids: C0 controls but tab, line feed and return, U+FFFE, U+FFFF and lone UTF-16 surrogates. */
-const BAD_XMLS =
-  // oxlint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
-/** What text escapes or drops: what XML forbids, `&<>"`, and a return (which XML reads back as a line feed). */
-// oxlint-disable-next-line no-control-regex
-const MARKUP = /[\u0000-\u0008\u000b-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/
-/** What an attribute escapes or drops: as text, and tab and line feed too, which XML reads back as spaces there. */
-// oxlint-disable-next-line no-control-regex
-const ATTR_MARKUP = /[\u0000-\u001f\uD800-\uDFFF\uFFFE\uFFFF&<>"]/
-// oxlint-disable-next-line no-control-regex
-const BAD_QUOTE = /&#\d+;|['\\;{}\r\n\f\u007f]/g
-const ESCAPES = /*#__PURE__*/ Array.makeBy(128, (c) => `_${c.toString(16)}_`)
-/** Each of `&<>"` and a return, and the character reference it is written as, `&` first. */
-const ENTITIES: ReadonlyArray<readonly [string, string]> = [
-  ["&", "&#38;"],
-  ["<", "&#60;"],
-  [">", "&#62;"],
-  ["\"", "&#34;"],
-  ["\r", "&#13;"]
-]
-/** In an attribute, tab and line feed as well. */
-const ATTR_ENTITIES: ReadonlyArray<readonly [string, string]> = [
-  ["&", "&#38;"],
-  ["<", "&#60;"],
-  [">", "&#62;"],
-  ["\"", "&#34;"],
-  ["\r", "&#13;"],
-  ["\t", "&#9;"],
-  ["\n", "&#10;"]
-]
-
-/**
- * Text as a DOM takes it from the writer: what XML 1.0 forbids dropped (C0 controls but tab, line feed and return,
- * U+FFFE, U+FFFF and lone UTF-16 surrogates), `&<>"` kept, which the DOM escapes itself. Plain.
- * @stability unstable
- */
-export const safeText = (s: string): string => (BAD_XML.test(s) ? String.replace(s, BAD_XMLS, "") : s)
-
-/**
- * Text for XML 1.0 that reads back as it was: escapes `&<>"` and a return, and drops forbidden C0 controls,
- * U+FFFE/U+FFFF, and lone UTF-16 surrogates.
- */
-export const xml = (s: string): string => {
-  if (!MARKUP.test(s)) return s
-  let out = safeText(s)
-  for (const [c, ref] of ENTITIES) out = String.replaceAll(out, c, ref)
-  return out
-}
-
-/** An attribute's value, as `xml` writes text, with tab and line feed escaped too: XML reads them back as spaces. */
-export const xmlAttr = (s: string): string => {
-  if (!ATTR_MARKUP.test(s)) return s
-  let out = safeText(s)
-  for (const [c, ref] of ATTR_ENTITIES) out = String.replaceAll(out, c, ref)
-  return out
-}
-
-/**
- * Whether a CSS value cannot leave its declaration: non-empty, no `url(`, balanced `()`, `/` allowed. The writer
- * writes a colour only when it passes. Plain.
- * @stability unstable
- */
-export const safeCssValue = (value: string): boolean => {
-  if (String.trim(value) === "" || !SAFE_CHARS.test(value) || URL_CALL.test(value)) return false
-  let depth = 0
-  for (let i = 0; i < value.length; i++) {
-    const c = value[i]
-    if (c === "(") depth++
-    else if (c === ")" && --depth < 0) return false
-  }
-  return depth === 0
-}
-
-/**
- * A font source URL safe inside `@font-face { src: url("...") }`: http(s), relative path, or base64 font data; never a
- * bare fragment (`#…`), which names no font file.
- */
-export const safeFontSrc = (src: string): boolean =>
-  src !== "" && !String.startsWith(src, "#") && !BAD_SRC_WS.test(src) && xml(src) === src &&
-  (FONT_URL.test(src) || (!String.startsWith(src, "//") && !SCHEME.test(src)))
-
-// pattern-exception: PAT-04 — a loop per UTF-16 unit of every id and class name (bench: 2,000 ids, 38 ns an id native, 211 ns with String.charCodeAt's Option)
-/* oxlint-disable effecttsgo/prefer-effect-string */
-const escapeOutside = (dot: boolean) => (s: string): string => {
-  let [out, from] = ["", 0]
-  for (let i = 0, c = 0; i < s.length; i++) {
-    if ((((c = s.charCodeAt(i)) | 32) - 97) >>> 0 < 26 || (c - 48) >>> 0 < 10 || c === 45 || (dot && c === 46)) continue
-    out += s.slice(from, i) + (ESCAPES[c] ?? `_${c.toString(16)}_`)
-    from = i + 1
-  }
-  return from === 0 ? s : out + s.slice(from)
-}
-/* oxlint-enable effecttsgo/prefer-effect-string */
-
-export const ident: (s: string) => string = /*#__PURE__*/ escapeOutside(false)
-export const idOf: (s: string) => string = /*#__PURE__*/ escapeOutside(true)
-export const quoted = (name: string): string => `"${String.replace(xml(name), BAD_QUOTE, "")}"`
-/**
- * The `font-family` the writer gives a face: the family quoted, then the system's monospace stack for a family named
- * mono, code or courier and its sans stack for the rest; the sans stack alone for `""`. Plain.
- * @stability unstable
- */
-export const fontStack = (name: string): string =>
-  name === "" ? SANS : `${quoted(name)}, ${/mono|code|courier/i.test(name) ? MONO : SANS}`
-/**
- * The CSS custom property a palette token is written as: `--ed-` and the token, escaped as an identifier
- * (`cssVariable("accent")` is `--ed-accent`), which a page sets to rebrand a drawing. Plain.
- * @stability unstable
- */
-export const cssVariable = (token: string): string => `--ed-${ident(token)}`
-
-/** Drawings by the width each starts at. */
-const BY_FROM: Order.Order<{ readonly from: number }> = /*#__PURE__*/ Order.mapInput(Order.Number, (d) => d.from)
-
-/**
- * Container-query rules for drawings by the width each starts at (`from`), as `responsive` writes them: each
- * drawing once (the last of a width), sorted, with its class from `nameOf` and the rule that shows it alone in its
- * range, in CSS ranges (`width < Xpx`) so no subpixel width falls between two; `css` holds every rule. Plain.
- * @stability unstable
- */
-export const containerRules = <T extends { readonly from: number }>(
-  drawings: ReadonlyArray<T>,
-  nameOf: (query: string, index: number, sorted: ReadonlyArray<T>) => string
-) => {
-  const byFrom = Array.sort(drawings, BY_FROM)
-  const sorted = Array.filter(byFrom, (d, i) => byFrom[i + 1]?.from !== d.from)
-  const entries = Array.map(sorted, (item, i) => {
-    const next = sorted[i + 1]
-    const bounds = [i > 0 && `(min-width:${num(item.from)}px)`, next && `(width < ${num(next.from)}px)`]
-    const q = Array.join(Array.filter(bounds, Predicate.isString), " and ") || "(min-width:0px)"
-    const name = nameOf(q, i, sorted)
-    return { item, name, rule: `.${name}{display:none}@container ${q}{.${name}{display:block}}` }
-  })
-  return { entries, css: Array.join(Array.map(entries, (e) => e.rule), "") }
-}
+import { num } from "./escape.ts"
 
 /**
  * A mark as the element the writer draws it with, before its paint is written: the element's `tag`, its geometry and
@@ -349,28 +197,6 @@ export const describeMark = (
     default:
       return m satisfies never
   }
-}
-
-/**
- * A number as the writer writes it, in every attribute and style: to a hundredth, no negative zero, `0` for what is
- * not finite. Plain.
- * @stability unstable
- */
-export const num = (v: number): string => {
-  const r = Number.round(v, 2)
-  return globalThis.Number.isFinite(r) ? `${r || 0}` : "0"
-}
-
-/**
- * A link's address as the writer writes it, if it is http, https, mailto, tel or relative; none otherwise, and the
- * mark is drawn unlinked. Controls are stripped, spaces kept. Plain.
- * @stability unstable
- */
-export const safeHref = (href: string): string | undefined => {
-  // oxlint-disable-next-line no-control-regex
-  const h = String.trim(String.replace(href, /[\u0000-\u001f\u007f]/g, ""))
-  if (h === "" || /^(\/\/|\/\\|\\)/.test(h)) return undefined
-  return /^(https?:|mailto:|tel:|(?![a-z][a-z0-9+.-]*:))/i.test(h) ? h : undefined
 }
 
 /** Path data for one contour; a cubic whose handles lie on its chord is written as a line. */

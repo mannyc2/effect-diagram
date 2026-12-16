@@ -8,7 +8,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-import { num, safeHref } from "../../render/src/internal/scene/svg.ts"
+import { num, safeHref } from "../../render/src/internal/svg/escape.ts"
 
 const rect = (id: string, x: number, y: number, more: Partial<Scene.Rect> = {}): Scene.Rect => ({
   _tag: "Rect",

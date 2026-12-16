@@ -8,6 +8,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Path from "effect/Path"
+import * as String from "effect/String"
 import { files } from "./host.ts"
 
 /** The default face's regular weight, which the package ships beside its source. */
@@ -25,9 +26,10 @@ const makeSfnt = (opts: {
   readonly numHMetrics?: number
   readonly hmtxBytes?: Uint8Array
   readonly cmapBytes?: Uint8Array
+  readonly headBytes?: Uint8Array
 }): Uint8Array => {
-  const head = new Uint8Array(20)
-  new DataView(head.buffer).setUint16(18, opts.unitsPerEm ?? 1000)
+  const head = opts.headBytes ?? new Uint8Array(20)
+  if (opts.headBytes === undefined) new DataView(head.buffer).setUint16(18, opts.unitsPerEm ?? 1000)
   const hhea = new Uint8Array(36)
   const hv = new DataView(hhea.buffer)
   hv.setInt16(4, 800)
@@ -174,4 +176,70 @@ it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without 
       Dual: yield* write("dual.ttf", makeSfnt({ numHMetrics: 3, hmtxBytes: hmtx3, cmapBytes: dual }))
     })
     expect((yield* dualFonts.table(font("Dual"))).advance(0x41)).toBe(777)
+  }).pipe(Effect.provide(local)))
+
+it.effect("bounds every read by its own table: a short or lying file is a FontError naming what does not read", () =>
+  Effect.gen(function*() {
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fontfiles-bounds-" })
+    /** Why the file `data` does not read as a face. */
+    const reason = (name: string, data: Uint8Array) =>
+      Effect.gen(function*() {
+        const file = path.join(dir, name)
+        yield* fs.writeFile(file, data)
+        const e = yield* Effect.flip(fonts({ F: file }))
+        expect(e).toMatchObject({ _tag: "FontError", family: "F" })
+        expect(String.startsWith(e.reason, `${file}: `)).toBe(true)
+        return e.reason
+      })
+    const good = makeSfnt({})
+    const view = (b: Uint8Array) => new DataView(b.buffer)
+    /** `good` with one table's directory record changed: its offset or its length. */
+    const lying = (table: number, field: "offset" | "length", value: number) => {
+      const b = good.slice()
+      view(b).setUint32(12 + table * 16 + (field === "offset" ? 8 : 12), value)
+      return b
+    }
+    expect(yield* reason("short.ttf", good.subarray(0, 11))).toContain("too short")
+    expect(yield* reason("dir.ttf", good.subarray(0, 12 + 3 * 16))).toContain("truncated table directory")
+    expect(yield* reason("offset.ttf", lying(0, "offset", good.length - 2))).toContain("truncated font table")
+    expect(yield* reason("length.ttf", lying(3, "length", 1 << 30))).toContain("truncated font table")
+    // A head table whose own length stops short of unitsPerEm, though the file goes on past it.
+    expect(yield* reason("head.ttf", makeSfnt({ headBytes: new Uint8Array(18) }))).toContain("truncated head table")
+    // A cmap directory that names more subtables than the table holds.
+    const cmapDir = new Uint8Array(4)
+    view(cmapDir).setUint16(2, 5)
+    expect(yield* reason("cmap-dir.ttf", makeSfnt({ cmapBytes: cmapDir }))).toContain("truncated cmap directory")
+    /** A cmap of one Unicode subtable of `format` at offset 12, `body` long. */
+    const cmapOf = (format: number, body: number, fill: (v: DataView) => void = () => {}) => {
+      const b = new Uint8Array(12 + body)
+      const v = view(b)
+      v.setUint16(2, 1)
+      v.setUint16(4, 3)
+      v.setUint16(6, 10)
+      v.setUint32(8, 12)
+      v.setUint16(12, format)
+      fill(v)
+      return b
+    }
+    // Format 12: a header cut by the table's end, then more groups than the table holds.
+    expect(yield* reason("c12-head.ttf", makeSfnt({ cmapBytes: cmapOf(12, 8) }))).toContain(
+      "truncated cmap format 12 header"
+    )
+    expect(
+      yield* reason("c12-groups.ttf", makeSfnt({ cmapBytes: cmapOf(12, 16, (v) => v.setUint32(12 + 12, 0xffffff)) }))
+    ).toContain("truncated cmap format 12 table")
+    // Format 4: more segments than the table holds, and an idRangeOffset that points past the table.
+    expect(
+      yield* reason("c4-segs.ttf", makeSfnt({ cmapBytes: cmapOf(4, 16, (v) => v.setUint16(12 + 6, 40)) }))
+    ).toContain("truncated cmap format 4 table")
+    const pastEnd = cmapOf(4, 24, (v) => {
+      v.setUint16(12 + 6, 2) // one segment
+      v.setUint16(12 + 14, 0x41) // endCode
+      v.setUint16(12 + 18, 0x41) // startCode
+      v.setUint16(12 + 22, 200) // idRangeOffset, far past the table
+    })
+    expect(yield* reason("c4-range.ttf", makeSfnt({ cmapBytes: pastEnd }))).toContain(
+      "truncated cmap format 4 glyphIdArray"
+    )
   }).pipe(Effect.provide(local)))

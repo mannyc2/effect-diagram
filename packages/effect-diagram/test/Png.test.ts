@@ -13,7 +13,7 @@ import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as String from "effect/String"
 import { FontSet } from "../../render/src/internal/render/faces.ts"
-import { stored } from "../../render/src/internal/render/png.ts"
+import { stored } from "../../render/src/internal/render/storedPng.ts"
 import { files, isPng, rasterizer, sizeOf } from "./host.ts"
 
 const label: Scene.Mark = {
@@ -196,6 +196,15 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
         expect(err._tag).toBe("PngError")
         expect(err.reason).toContain("scale")
       }
+    }))
+
+  it.effect("keeps what resvg threw as the PngError's cause, its message as the reason (B9)", () =>
+    Effect.gen(function*() {
+      const r = yield* Png.Rasterizer
+      const err = yield* Effect.flip(r.rasterize("<svg", { scale: 1 }))
+      expect(err._tag).toBe("PngError")
+      expect(err.cause).toBeInstanceOf(Error)
+      expect(err.reason).toBe((err.cause as Error).message)
     }))
 
   it.effect("keeps a line that keeps its width, scaled to nothing, as it is: no line of infinite width", () =>

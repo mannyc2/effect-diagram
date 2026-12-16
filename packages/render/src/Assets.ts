@@ -19,8 +19,8 @@
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Option from "effect/Option"
-import { mimeOf as mimeOfBytes, sizeOf as sizeOfBytes } from "./internal/render/assets.ts"
-import type { Mime } from "./internal/render/assets.ts"
+import { mimeOf as mimeOfBytes, sizeOf as sizeOfBytes } from "./internal/render/imageHeader.ts"
+import type { Mime } from "./internal/render/imageHeader.ts"
 
 export { isPublicAddress } from "./internal/render/assetAddress.ts"
 export { layerFiles } from "./internal/render/assetFiles.ts"
@@ -35,7 +35,8 @@ export {
   resolveAll,
   ResolveImage
 } from "./internal/render/assets.ts"
-export type { Found, Mime, Resolved } from "./internal/render/assets.ts"
+export type { Found, Resolved } from "./internal/render/assets.ts"
+export type { Mime } from "./internal/render/imageHeader.ts"
 
 /**
  * A picture's kind from its signature (PNG, JPEG, WebP, GIF, AVIF); none for anything else, SVG included.

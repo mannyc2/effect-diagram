@@ -15,7 +15,8 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { num, pathData, xmlAttr } from "./svg.ts"
+import { pathData } from "./describe.ts"
+import { fixed, num, xmlAttr } from "./escape.ts"
 
 /**
  * A colour a definition paints: the property it sets, and a token or a CSS colour.
@@ -57,8 +58,8 @@ const unless = (
   def: number
 ): string | undefined => (v === undefined || v === def ? undefined : num(v))
 
-/** A number to four places: a frequency or a share too small for `num`'s two. */
-const fine = (v: number): string => `${Number.round(v, 4) || 0}`
+/** A number to four places: a frequency or a share too small for `num`'s two (a grain of no size, `0`). */
+const fine = /*#__PURE__*/ fixed(4)
 
 /** The effects `names` names that `defs` defines, in order; lint reports the rest (`unknown-effect`). */
 export const effectsOf = (
@@ -376,7 +377,7 @@ const up = (v: number): number => Math.ceil(v * 100) / 100
  * The filter for effects on what an element draws in `box` (in the element's space), its lines `stroke` wide; none
  * when the effects draw nothing. Grain repeats `noise`'s tile when it gives one.
  */
-export const filterNode = (
+const filterNode = (
   effects: ReadonlyArray<Scene.EffectDef>,
   box: Scene.Box,
   stroke: number,
@@ -507,7 +508,7 @@ export const drawnBy = (
 }
 
 /** A run of a group as writers draw it (`Scene.nested`): its map, opacity, clip, effects and blend, and what it holds. */
-export type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
+type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
 
 /**
  * The filter for a group's effects (those `defs` defines), on all it draws at once, in the space that holds it; none

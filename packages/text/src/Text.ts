@@ -88,6 +88,13 @@ export const wrap: {
 
 const DATA_FONT = /^data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+={0,2}$/i
 
+/**
+ * Whether an address is a whole font file inlined as base64 data (`data:font/woff2;base64,…`; WOFF2, WOFF, TrueType,
+ * OpenType or SFNT): what `fontsBuiltin.inline` keeps as it is, and what an SVG may embed in its `@font-face`. Plain.
+ * @stability unstable
+ */
+export const isFontDataUrl = (src: string): boolean => DATA_FONT.test(src)
+
 /** Measures with tables: plain loops, identical everywhere. */
 export const layerTables: Layer.Layer<TextMetrics, never, Fonts> = /*#__PURE__*/ Layer.effect(
   TextMetrics,
@@ -128,7 +135,7 @@ export const fontsBuiltin: typeof Fonts.Service = /*#__PURE__*/ Fonts.of({
   table: () => Effect.succeed(Plain.builtin),
   inline: (font) =>
     Effect.succeed(
-      font.src !== undefined && DATA_FONT.test(font.src)
+      font.src !== undefined && isFontDataUrl(font.src)
         ? font
         : font.family === geist.family
         ? { ...font, src: geist.src }

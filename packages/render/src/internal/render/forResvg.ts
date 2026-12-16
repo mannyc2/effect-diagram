@@ -1,0 +1,194 @@
+/**
+ * A scene made ready for resvg before it is written for a rasterizer (`forResvg`): the marks no frame shows taken out,
+ * then the lines that keep their width drawn so that resvg keeps them. `Png` and `Frames` write each scene through it.
+ *
+ * Marks no frame shows: resvg 2.6 (WASM and native alike) panics on a layer that lies wholly off its canvas above or
+ * to the left (a mark or group drawn at an opacity under 1: its box cut to the canvas is none, and it unwraps that):
+ * WASM throws `unreachable`, and the native module aborts the process. A camera that zooms in leaves fading marks
+ * there (a morph's entering marks, beside the one it frames), so:
+ *
+ * - a mark drawn at no opacity is dropped wherever it is;
+ * - a mark at an opacity under 1, with no effect of its own, is dropped when its box, as drawn, misses the canvas;
+ * - a group at an opacity under 1, with no effect, loses its marks when every one of them misses the canvas.
+ *
+ * Each such mark draws nothing, so the frame is the same without it.
+ *
+ * Strokes that keep their width (`Paint.strokeScaling: "fixed"`), which resvg would draw through every map they sit
+ * in (it reads no `vector-effect`; the SVG writer marks them `non-scaling-stroke` for browsers), are drawn so that
+ * the line is `strokeWidth` px of the drawing however it is mapped:
+ * - under a map that only moves, turns and scales evenly, its width (and dashes) divided by that scale, its shape kept;
+ * - under one that stretches or skews it, its shape baked: the outline mapped into the drawing's space and drawn as a
+ *   path whose own transform undoes its groups' and the camera's maps, so nothing maps its line at all.
+ *
+ * Text, icons and pictures are left as they are, and so is a mark cut by a clip, under a map that cannot be undone, or
+ * shrunk to nothing (drawn as nothing, its line has no width to divide). Plain.
+ */
+import * as Scene from "@effect-diagram/scene/Scene"
+import * as Array from "effect/Array"
+
+// Marks no frame shows -----------------------------------------------------------------------------------------------
+
+type Corners = { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number }
+
+/** The box of a mark as drawn (its outline through its whole map), grown by its line and a pixel. */
+const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Corners => {
+  const w = Scene.worldTransform(scene, m)
+  const xs: Array<number> = []
+  const ys: Array<number> = []
+  for (const c of Scene.outline(m).contours) {
+    for (let i = 0; i + 1 < c.points.length; i += 2) {
+      const [x, y] = [c.points[i] ?? 0, c.points[i + 1] ?? 0]
+      xs.push(w[0] * x + w[2] * y + w[4])
+      ys.push(w[1] * x + w[3] * y + w[5])
+    }
+  }
+  const grow = ((m.paint?.strokeWidth ?? 0) / 2) * Math.max(Math.hypot(w[0], w[1]), Math.hypot(w[2], w[3])) + 1
+  const [lo, hi] = [
+    (v: Array<number>) => Array.reduce(v, Infinity, (a, b) => Math.min(a, b)),
+    (v: Array<number>) => Array.reduce(v, -Infinity, (a, b) => Math.max(a, b))
+  ]
+  return { x0: lo(xs) - grow, y0: lo(ys) - grow, x1: hi(xs) + grow, y1: hi(ys) + grow }
+}
+
+/** Whether a mark, as drawn, misses the scene's canvas; a mark with no outline points, or none finite, does not. */
+const misses = (scene: Scene.Scene, m: Scene.Mark): boolean => {
+  const b = drawnBox(scene, m)
+  if (!Array.every([b.x0, b.y0, b.x1, b.y1], Number.isFinite)) return false
+  return b.x1 < 0 || b.y1 < 0 || b.x0 > scene.width || b.y0 > scene.height
+}
+
+const faded = (opacity: number | undefined): boolean => opacity !== undefined && opacity < 1
+
+/** The groups a mark sits in, from its own out. */
+const groupsOf = (byId: ReadonlyMap<string, Scene.Group>, m: Scene.Mark): ReadonlyArray<Scene.Group> => {
+  const out: Array<Scene.Group> = []
+  for (let g = m.group === undefined ? undefined : byId.get(m.group); g !== undefined && !out.includes(g);) {
+    out.push(g)
+    g = g.parent === undefined ? undefined : byId.get(g.parent)
+  }
+  return out
+}
+
+/** The scene without the marks no frame shows; the same scene when every mark shows. */
+const dropUnseen = (scene: Scene.Scene): Scene.Scene => {
+  const byId = new Map(Array.map(scene.groups ?? [], (g) => [g.id, g] as const))
+  const fadedGroups = Array.filter(scene.groups ?? [], (g) => faded(g.opacity))
+  if (!Array.some(scene.marks, (m) => faded(m.paint?.opacity)) && fadedGroups.length === 0) return scene
+  const inFaded = (m: Scene.Mark): boolean => Array.some(groupsOf(byId, m), (g) => faded(g.opacity))
+  const missing = new Set(
+    Array.filter(scene.marks, (m) => (faded(m.paint?.opacity) || inFaded(m)) && misses(scene, m))
+  )
+  // A faded group with no effect of its own (a shadow may reach in) none of whose marks shows on the canvas.
+  const gone = new Set(Array.filter(fadedGroups, (g) =>
+    g.effect === undefined &&
+    Array.every(Array.filter(scene.marks, (m) => groupsOf(byId, m).includes(g)), (m) => missing.has(m))))
+  const unseen = (m: Scene.Mark): boolean =>
+    m.paint?.opacity === 0 ||
+    (faded(m.paint?.opacity) && m.paint?.effect === undefined && missing.has(m)) ||
+    Array.some(groupsOf(byId, m), (g) => gone.has(g))
+  const marks = Array.filter(scene.marks, (m) => !unseen(m))
+  return marks.length === scene.marks.length ? scene : { ...scene, marks }
+}
+
+// Lines that keep their width -----------------------------------------------------------------------------------------
+
+type Matrix = Scene.Matrix
+
+/** `a` after `b`: the map that applies `b`, then `a`. */
+const compose = (a: Matrix, b: Matrix): Matrix => [
+  a[0] * b[0] + a[2] * b[1],
+  a[1] * b[0] + a[3] * b[1],
+  a[0] * b[2] + a[2] * b[3],
+  a[1] * b[2] + a[3] * b[3],
+  a[0] * b[4] + a[2] * b[5] + a[4],
+  a[1] * b[4] + a[3] * b[5] + a[5]
+]
+
+/** The map that undoes `m`, none when it flattens the plane. */
+const invert = (m: Matrix): Matrix | undefined => {
+  const d = m[0] * m[3] - m[1] * m[2]
+  if (!(Math.abs(d) > 1e-12)) return undefined
+  return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]
+}
+
+const EPS = 1e-9
+
+/** How much `m` scales, when it scales evenly (turned or flipped, but not stretched or skewed). */
+const evenScale = (m: Matrix): number | undefined => {
+  const [sx, sy] = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])]
+  const dot = m[0] * m[2] + m[1] * m[3]
+  return Math.abs(sx - sy) <= EPS * Math.max(1, sx) && Math.abs(dot) <= EPS * Math.max(1, sx * sy) ? sx : undefined
+}
+
+/** A paint's line `k` times thinner: its width, its dashes and where its dashes start. */
+const thinner = (paint: Scene.Paint, k: number): Scene.Paint => ({
+  ...paint,
+  strokeWidth: (paint.strokeWidth ?? 1) / k,
+  ...(paint.dash !== undefined && { dash: Array.map(paint.dash, (d) => d / k) }),
+  ...(paint.dashOffset !== undefined && { dashOffset: paint.dashOffset / k })
+})
+
+/** An outline through a map: every point of every contour, the cubics' handles too (affine maps keep cubics). */
+const mapped = (outline: Scene.Outline, m: Matrix): Scene.Outline => ({
+  ...outline,
+  contours: Array.map(outline.contours, (c) => {
+    const points: Array<number> = []
+    for (let i = 0; i + 1 < c.points.length; i += 2) {
+      const [x, y] = [c.points[i] ?? 0, c.points[i + 1] ?? 0]
+      points.push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
+    }
+    return { points, closed: c.closed }
+  })
+})
+
+/** What every mark carries but the pose, the transform and the clip: what a baked path keeps. */
+const baseOf = (m: Scene.Rect | Scene.Ellipse | Scene.Path) => ({
+  id: m.id,
+  role: m.role,
+  part: m.part,
+  parts: m.parts,
+  row: m.row,
+  key: m.key,
+  class: m.class,
+  layer: m.layer,
+  group: m.group,
+  label: m.label,
+  link: m.link
+})
+
+/** A mark whose line keeps its width drawn so that resvg draws it so, in a scene drawn `fit` times its size. */
+const bakeMark = (scene: Scene.Scene, alone: Scene.Scene, m: Scene.Mark): Scene.Mark => {
+  const paint = m.paint
+  if (paint?.strokeScaling !== "fixed" || paint.stroke === undefined) return m
+  if (m._tag !== "Rect" && m._tag !== "Ellipse" && m._tag !== "Path") return m
+  if (m.clip !== undefined) return m
+  const fit = scene.fit.scale
+  const world = Scene.worldTransform(scene, m)
+  const even = evenScale(world)
+  if (even !== undefined) {
+    const k = even * fit
+    // A map that shrinks it to nothing (a pop-in's scale 0) draws no line, so its width is left as given.
+    return Math.abs(k - 1) <= EPS || !(k > EPS) ? m : { ...m, paint: thinner(paint, k) }
+  }
+  const undo = invert(world)
+  if (undo === undefined) return m
+  // The mark's own map (its transform and pose): its world map in a scene of no groups and no camera.
+  const own = Scene.worldTransform(alone, { ...m, group: undefined })
+  return {
+    ...baseOf(m),
+    _tag: "Path",
+    outline: mapped(Scene.outline(m), world),
+    paint: thinner(paint, fit),
+    transform: compose(own, undo)
+  }
+}
+
+/** The scene with every line that keeps its width drawn so that resvg keeps it; the same scene when it has none. */
+const bakeFixedStrokes = (scene: Scene.Scene): Scene.Scene => {
+  if (!Array.some(scene.marks, (m) => m.paint?.strokeScaling === "fixed")) return scene
+  const alone: Scene.Scene = { ...scene, groups: [], camera: undefined }
+  return { ...scene, marks: Array.map(scene.marks, (m) => bakeMark(scene, alone, m)) }
+}
+
+/** The scene as a rasterizer is handed it: what no frame shows dropped, then its fixed lines drawn for resvg. */
+export const forResvg = (scene: Scene.Scene): Scene.Scene => bakeFixedStrokes(dropUnseen(scene))

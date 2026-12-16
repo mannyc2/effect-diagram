@@ -148,7 +148,8 @@ describe("edits", () => {
             expect(Result.isSuccess(applied) && applied.success).toEqual(edit.model)
             expect(edit.patch.length).toBeGreaterThan(0)
             for (const op of edit.patch) ops.add(op.op)
-            ;[at, count] = [edit.model, count + 1]
+            at = edit.model
+            count = count + 1
           }
         }
         expect(count).toBeGreaterThan(60)
@@ -162,12 +163,14 @@ describe("edits", () => {
     Effect.gen(function*() {
       // A toy app that keeps a model and an undo stack of inverse patches.
       const app = (start: FlowchartModel) => {
-        let [model, undo] = [start, [] as Array<Patch.Patch>]
+        let model = start
+        let undo = [] as Array<Patch.Patch>
         return {
           apply: (patch: Patch.Patch) => {
             const next = Patch.apply(Flowchart)(model, patch)
             if (Result.isSuccess(next)) {
-              ;[undo, model] = [[...undo, Result.getOrThrow(Patch.invert(Flowchart)(model, patch))], next.success]
+              undo = [...undo, Result.getOrThrow(Patch.invert(Flowchart)(model, patch))]
+              model = next.success
             }
           },
           undo: () => {

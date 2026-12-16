@@ -85,7 +85,9 @@ export const name = (root: Laid): ReadonlySet<string> => {
     if (l.ownId !== undefined) owned.add(l.ownId)
   })
   const brought = broughtIn(root)
-  const [held, given, claimed] = [new Set<string>(), kinds(), kinds()]
+  const held = new Set<string>()
+  const given = kinds()
+  const claimed = kinds()
   const free = (id: string, mine: ReadonlySet<string>): boolean =>
     !held.has(id) && !owned.has(id) && !brought.marks.has(id) && !brought.groups.has(id) && !mine.has(id)
   const again = (id: string, mine: ReadonlySet<string> = held): string => Ids.again(id, (x) => !free(x, mine))
@@ -121,7 +123,8 @@ export const name = (root: Laid): ReadonlySet<string> => {
 /** The ids a scene leaf's marks and groups are drawn with, by those it laid them with; none where all are the same. */
 const drawnAs = (l: Laid, claim: (id: string, kind: keyof Kinds) => string): DrawnAs | undefined => {
   if (l.leaf._tag !== "Marks") return undefined
-  const [marks, groups] = [new Map<string, string>(), new Map<string, string>()]
+  const marks = new Map<string, string>()
+  const groups = new Map<string, string>()
   // A scene that names two of its own marks alike keeps that: each id it holds is claimed once.
   const seen = kinds()
   for (const g of l.leaf.groups) {

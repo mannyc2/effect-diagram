@@ -327,12 +327,14 @@ describe("effects drawn by resvg", () => {
         "light",
         { defs: { fills: { sky, stripes }, effects: { blurry: { _tag: "Blur", radius: 3 } } } }
       )
-      const [r0, , b0] = at(2, 10), [r1, , b1] = at(47, 10)
+      const [r0, , b0] = at(2, 10)
+      const [r1, , b1] = at(47, 10)
       expect((r0 ?? 0) > (b0 ?? 0) && (b1 ?? 0) > (r1 ?? 0)).toBe(true)
       expect([at(55, 2), at(55, 7)]).toEqual([[255, 0, 0, 255], [255, 255, 255, 255]])
       expect([at(20, 50), at(1, 31)]).toEqual([[0, 255, 0, 255], [255, 255, 255, 255]])
       // A blur spreads blue past the box (less red there) and the white canvas into it (some red).
-      const [[inside], [outside]] = [at(61, 50), at(58, 50)]
+      const [inside] = at(61, 50)
+      const [outside] = at(58, 50)
       expect(inside).toBeGreaterThan(0)
       expect(outside).toBeLessThan(255)
       const row = globalThis.Array.from({ length: 90 }, (_, x) => at(x + 5, 87)[0] ?? 0)

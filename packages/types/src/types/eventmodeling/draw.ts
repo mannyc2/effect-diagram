@@ -65,8 +65,10 @@ const resolve = (model: EventModeling) => {
   const lanes: Array<{ readonly key: string; readonly group: number; readonly name: string; readonly own: boolean }> =
     []
   const keyOf = Array.map(model.frames, (f) => {
-    const [{ ns }, group] = [split(f.entity), GROUP[f.kind]]
-    const [key, [own = "", prefix = ""] = []] = [`${group}:${ns ?? ""}`, LANES[group]]
+    const { ns } = split(f.entity)
+    const group = GROUP[f.kind]
+    const key = `${group}:${ns ?? ""}`
+    const [own = "", prefix = ""] = LANES[group] ?? []
     if (!Array.some(lanes, (l) => l.key === key)) {
       lanes.push({ key, group, name: ns === undefined ? own : prefix + ns, own: ns === undefined })
     }
@@ -74,7 +76,8 @@ const resolve = (model: EventModeling) => {
   })
   lanes.sort((a, b) => a.group - b.group || globalThis.Number(b.own) - globalThis.Number(a.own))
   const laneOf = Array.map(keyOf, (k) => Option.getOrElse(Array.findFirstIndex(lanes, (l) => l.key === k), () => -1))
-  const [arrows, later]: [Array<readonly [number, number]>, Array<readonly [number, number]>] = [[], []]
+  const arrows: Array<readonly [number, number]> = []
+  const later: Array<readonly [number, number]> = []
   const join = (j: number, i: number) => Array.some(arrows, ([a, b]) => a === j && b === i) || arrows.push([j, i])
   for (const [i, f] of model.frames.entries()) {
     for (const [k, s] of (f.sources ?? []).entries()) {
@@ -130,26 +133,38 @@ const texts = (
   measure: ReturnType<typeof K.measurer>,
   fonts: ReturnType<typeof fontsOf>
 ) => {
-  const [{ ns, name }, data, em] = [split(f.entity), model.data ?? [], fonts.name.size]
+  const { ns, name } = split(f.entity)
+  const data = model.data ?? []
+  const em = fonts.name.size
   const block = Option.getOrElse(Array.findFirstIndex(data, (d) => d.id === f.ref), () => -1)
   const said = data[block]?.value ?? f.data
   const caption = `${f.id} · ${NAMES[f.kind]}${ns === undefined ? "" : ` · ${ns}`}`
-  const [c, n, d] = [measure(caption, fonts.small), measure(name, fonts.name), measure(said ?? "", fonts.small)]
+  const c = measure(caption, fonts.small)
+  const n = measure(name, fonts.name)
+  const d = measure(said ?? "", fonts.small)
   const across = Math.min(12 * em, Math.max(6 * em, c.box.width, n.box.width, d.box.width))
   return { name, block, said, caption, c, n, d, across }
 }
 
 export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
-  const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
+  const m = context.look.metrics
+  const room = context.width
+  const stacked = context.settings.direction === "TB"
   const margin = D.marginOf(m, room, true)
   const grid = m.space.grid
   const board = D.board()
-  const [px, py, gap] = [3 * grid, 2 * grid, { x: 4 * grid, y: 6 * grid }]
+  const px = 3 * grid
+  const py = 2 * grid
+  const gap = { x: 4 * grid, y: 6 * grid }
   const fonts = fontsOf(m)
-  const [em, frames, data, measure] = [fonts.name.size, model.frames, model.data ?? [], K.measurer(context.measure)]
+  const em = fonts.name.size
+  const frames = model.frames
+  const data = model.data ?? []
+  const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const { lanes, laneOf, arrows, later } = resolve(model)
-  const [keys, lineOf] = [Part.keysOf(frames, { key: "frames", id: "id" }), (i: number) => `frames/${keys[i]}`]
+  const keys = Part.keysOf(frames, { key: "frames", id: "id" })
+  const lineOf = (i: number) => `frames/${keys[i]}`
   const far = Array.filter(arrows, ([a, b]) => b - a > 1)
   const rail = D.packLanes1D(far, 1)
   const left = stacked && rail.count > 0 ? (rail.count + 1) * 2 * grid : 0
@@ -164,7 +179,9 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     const { name, block, said, caption, c, n, d, across } = texts(model, f, measure, fonts)
     const w = stacked ? W : across
     const again = (t: K.Measured, text: string) => (t.box.width <= w ? t : measure(text, t.font, w))
-    const [cap, words, more] = [again(c, caption), again(n, name), said === undefined ? undefined : again(d, said)]
+    const cap = again(c, caption)
+    const words = again(n, name)
+    const more = said === undefined ? undefined : again(d, said)
     const height = 2 * py + cap.box.height + grid + words.box.height + (more === undefined ? 0 : grid + more.box.height)
     return { cap, words, more, block, w: w + 2 * px, height }
   })
@@ -184,10 +201,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     Array.reduce(notes, 0, (a, n) => (n.at === i ? a + n.words.box.height + 2 * py + grid : a))
   const items: Array<Track.Item> = []
   const labels = Array.map(lanes, (l) => measure(l.name, fonts.lane, stacked ? W : undefined))
-  const [lw, heads] = [
-    Math.max(0, Number.ReducerMax.combineAll(Array.map(labels, (l) => l.box.width))) + 2 * px,
-    Number.sumAll(Array.map(labels, (l) => l.box.height))
-  ]
+  const lw = Math.max(0, Number.ReducerMax.combineAll(Array.map(labels, (l) => l.box.width))) + 2 * px
+  const heads = Number.sumAll(Array.map(labels, (l) => l.box.height))
   const after = (on: string) => ({ on, side: "after" as const })
   // Wide: each lane named at its left; narrow: the names over the cards, as wide, stepped in as the cards are.
   if (stacked && heads > 0) items.push({ id: "lanes", x: after("list"), y: after("lanes"), width: lw, height: heads })
@@ -222,7 +237,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     const [x, y, w] = at(lineOf(i))
     return [x + (stacked ? left + (laneOf[i] ?? 0) * step : 0), y, w, shown[i]?.height ?? 0]
   }
-  const [width, height] = [solve.solved.width + (stacked ? left + (lanes.length - 1) * step : 0), solve.solved.height]
+  const width = solve.solved.width + (stacked ? left + (lanes.length - 1) * step : 0)
+  const height = solve.solved.height
   let ly = at("lanes")[1]
   // Each lane's name: narrow, over the cards, stepped in as they are; wide, at its left, on the lane's band.
   Array.forEach(labels, (l, k) => {
@@ -243,7 +259,9 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const paint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
   // Each card: its box and its kind's stripe, its caption, name and data, then its notes under it.
   Array.forEach(frames, (f, i) => {
-    const [s, part, [x, y, w, h]] = [shown[i], lineOf(i), card(i)]
+    const s = shown[i]
+    const part = lineOf(i)
+    const [x, y, w, h] = card(i)
     if (s === undefined) return
     board.marks.push(D.rect(`${part}/box`, "node", part, [x, y, w, h], paint, m.radius.bar))
     board.marks.push(
@@ -270,8 +288,12 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
   const cx = (b: D.Box) => b[0] + b[2] / 2
   const cy = (b: D.Box) => b[1] + b[3] / 2
   const arrow = (a: number, b: number) => {
-    const [A, B, part, edge] = [card(a), card(b), lineOf(b), (u: number, v: number) => (u < v ? 1 : -1)]
-    const [dx, dy] = [edge(cx(A), cx(B)), edge(cy(A), cy(B))]
+    const A = card(a)
+    const B = card(b)
+    const part = lineOf(b)
+    const edge = (u: number, v: number) => (u < v ? 1 : -1)
+    const dx = edge(cx(A), cx(B))
+    const dy = edge(cy(A), cy(B))
     const inLane = (lane: number | undefined) =>
       Array.some(frames, (_, k) => laneOf[k] === lane && (cx(card(k)) - cx(A)) * (cx(card(k)) - cx(B)) < 0)
     const k = Option.match(Array.findFirstIndex(far, ([p, q]) => p === a && q === b), {
@@ -280,13 +302,12 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     })
     const rx = margin + left - (k + 1) * 2 * grid
     // Each card's side and edge toward the other; a straight run between neighbours down, or in one lane across.
-    const [ax, bx, ay, by] = [
-      dx > 0 ? A[0] + A[2] : A[0],
-      dx > 0 ? B[0] : B[0] + B[2],
-      dy > 0 ? A[1] + A[3] : A[1],
-      dy > 0 ? B[1] : B[1] + B[3]
-    ]
-    const [sx, sy] = [Math.max(A[0], B[0]) + px, A[1] + Math.min(A[3], B[3]) / 2]
+    const ax = dx > 0 ? A[0] + A[2] : A[0]
+    const bx = dx > 0 ? B[0] : B[0] + B[2]
+    const ay = dy > 0 ? A[1] + A[3] : A[1]
+    const by = dy > 0 ? B[1] : B[1] + B[3]
+    const sx = Math.max(A[0], B[0]) + px
+    const sy = A[1] + Math.min(A[3], B[3]) / 2
     const pts = stacked
       ? (k < 0 ? [sx, ay, sx, by] : [A[0], cy(A), rx, cy(A), rx, cy(B), B[0], cy(B)])
       : laneOf[a] === laneOf[b]
@@ -304,10 +325,8 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
     Math.max(width + 2 * grid, title?.box.width ?? 0) + 2 * margin,
     top + height + 2 * grid + margin
   ] as const
-  const [all, desc] = [
-    [...solve.problems, ...omitted(model, keys, later, [shown, notes])],
-    model.description ?? describe(model)
-  ]
+  const all = [...solve.problems, ...omitted(model, keys, later, [shown, notes])]
+  const desc = model.description ?? describe(model)
   return Kernel.done(
     K.finish(
       "eventmodeling",
@@ -340,16 +359,17 @@ export const describe = (model: EventModeling): string => {
  * the page.
  */
 const wide = (model: EventModeling, context: Diagram.DrawEnv): Fit.Need => {
-  const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
+  const m = context.look.metrics
+  const room = context.width
+  const { rules = [], direction } = context.settings
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
-  const [margin, grid, measure, fonts] = [
-    D.marginOf(m, room, true),
-    m.space.grid,
-    K.measurer(context.measure),
-    fontsOf(m)
-  ]
+  const margin = D.marginOf(m, room, true)
+  const grid = m.space.grid
+  const measure = K.measurer(context.measure)
+  const fonts = fontsOf(m)
   const [title] = K.heading(measure, m, model.title, [margin, room], [])
-  const [{ lanes, laneOf }, keys] = [resolve(model), Part.keysOf(model.frames, { key: "frames", id: "id" })]
+  const { lanes, laneOf } = resolve(model)
+  const keys = Part.keysOf(model.frames, { key: "frames", id: "id" })
   const lw = Math.max(0, Number.ReducerMax.combineAll(Array.map(lanes, (l) => measure(l.name, fonts.lane).box.width))) +
     6 * grid
   const items = [

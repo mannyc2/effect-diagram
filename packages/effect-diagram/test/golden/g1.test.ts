@@ -74,7 +74,9 @@ export const renderArchitectureCard = program.pipe(Effect.provide(Layers.headles
 
 const OUTER = 24
 const GAP = 56
-const [PAD_X, PAD_Y, LINES_GAP] = [18, 12, 4]
+const PAD_X = 18
+const PAD_Y = 12
+const LINES_GAP = 4
 const VPC_PADDING = 16
 const LABEL_BAND = 20 + 4
 

@@ -134,7 +134,8 @@ const finish = (s: State, cx: Grammar.Context<State>): XyChart => {
     t === undefined && range === undefined
       ? undefined
       : { ...(t === undefined ? {} : { title: t }), ...(range === undefined ? {} : { min: range[0], max: range[1] }) }
-  const [x, y] = [axisOf(s.xTitle, s.xRange), axisOf(s.yTitle, s.yRange)]
+  const x = axisOf(s.xTitle, s.xRange)
+  const y = axisOf(s.yTitle, s.yRange)
   const outSeries = Array.map(
     s.plots,
     (p) => p.title === undefined || p.title === "" ? { kind: p.kind } : { kind: p.kind, title: p.title }
@@ -205,7 +206,8 @@ export const grammar: Grammar.Grammar<XyChart> = /*#__PURE__*/ Grammar.make<XyCh
     writeAxis(m, "x", w)
     writeAxis(m, "y", w)
     Array.forEach(m.series, (s, i) => {
-      const [key, head] = [s.id ?? `#${i}`, s.title === undefined ? "" : ` ${R.chartQuote(s.title)}`]
+      const key = s.id ?? `#${i}`
+      const head = s.title === undefined ? "" : ` ${R.chartQuote(s.title)}`
       const name = `the ${s.kind} series ${s.title ?? key}`
       // Mermaid writes a series up to its first gap; the values after that are lost.
       const gap = Array.findFirstIndex(m.rows, (r) => (r.values[i] ?? null) === null)

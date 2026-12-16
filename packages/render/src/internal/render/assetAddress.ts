@@ -84,13 +84,17 @@ const readV6 = (text: string): ReadonlyArray<number> | undefined => {
   if (tail !== undefined) {
     const q = dotted(tail)
     if (q === undefined) return undefined
-    const [a, b, c, d] = [q[0] ?? 0, q[1] ?? 0, q[2] ?? 0, q[3] ?? 0]
+    const a = q[0] ?? 0
+    const b = q[1] ?? 0
+    const c = q[2] ?? 0
+    const d = q[3] ?? 0
     h = `${String.slice(h, 0, h.length - tail.length)}${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`
   }
   const halves = String.split(h, "::")
   if (halves.length > 2) return undefined
   const read = (s: string | undefined) => (s === undefined || s === "" ? [] : String.split(s, ":"))
-  const [left, right] = [read(halves[0]), read(halves[1])]
+  const left = read(halves[0])
+  const right = read(halves[1])
   const fill = halves.length === 2 ? 8 - left.length - right.length : 0
   if (fill < 0 || (halves.length === 2 && fill === 0)) return undefined
   const all = [...left, ...Array.take(ZEROS, fill), ...right]

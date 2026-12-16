@@ -67,7 +67,8 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
   })
   const groups: Array<Kit.GroupSpec> = []
   for (const f of flows.values()) {
-    const [box, n] = [hidden(f.parent), held.get(f.id) ?? 0]
+    const box = hidden(f.parent)
+    const n = held.get(f.id) ?? 0
     const part = { key: `flows/${f.id}`, id: f.id, element: f, label: f.label ?? f.id }
     if (box !== undefined) omit(`/flows/${f.id}`, `${f.id} is inside the collapsed flow ${box}; it is not drawn`)
     else if (f.collapsed !== true) groups.push({ ...part, parent: key(f.parent) })
@@ -80,7 +81,9 @@ export const drawing: Diagram.Drawing<AgentFlow> = (model, context) => {
   }
   const keys = Part.keysOf(model.lines, { key: "lines", ends: ["from", "to"] })
   const edges = Array.flatMap(model.lines, (l, i): Array<Kit.EdgeSpec> => {
-    const [from, to, k = ""] = [end(l.from), end(l.to), keys[i]]
+    const from = end(l.from)
+    const to = end(l.to)
+    const k = keys[i] ?? ""
     if (from === undefined || to === undefined) omit(`/lines/${k}`, `the line ${k} names no part; it is not drawn`)
     else if (from === to && String.startsWith(from, "flows/")) {
       omit(`/lines/${k}`, `the line ${k} is inside ${String.slice(from, 6)}`)

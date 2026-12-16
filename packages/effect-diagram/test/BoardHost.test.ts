@@ -51,7 +51,9 @@ const kanban = Kanban.guide.example as KanbanModel
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 
-const [CARD, DONE, TODO] = ["cards/docs", "columns/done", "columns/todo"]
+const CARD = "cards/docs"
+const DONE = "columns/done"
+const TODO = "columns/todo"
 const SIXTY = Rational.makeUnsafe(60n, 1n)
 /** The board's own frames, one every 16 ms. */
 const BOARDS = Rational.makeUnsafe(125n, 2n)
@@ -155,7 +157,8 @@ describe("Board.page", () => {
       yield* s.settle
       expect(yield* Ref.get(read)).toEqual([now])
       // A drag draws frames of its own: the board's parts are where they were until the drop lands.
-      const [from, to] = [yield* s.at(CARD), yield* laneAt(s, DONE)]
+      const from = yield* s.at(CARD)
+      const to = yield* laneAt(s, DONE)
       yield* s.drag(from, to, { release: false })
       expect((yield* s.state).interaction._tag).toBe("Dragging")
       expect((yield* Ref.get(read)).length).toBe(1)
@@ -183,7 +186,8 @@ describe("Board.host", () => {
       yield* s.settle
       expect((yield* s.state).selection).toEqual([CARD])
       // A grip presses the card, the held point carries it, and the drop lets it go in Done, as the model says.
-      const [from, to] = [yield* s.at(CARD), yield* laneAt(s, DONE)]
+      const from = yield* s.at(CARD)
+      const to = yield* laneAt(s, DONE)
       yield* input.perform(yield* contact({ _tag: "Held", part: CARD }, 2, 2, from))
       for (let i = 1; i <= 8; i++) {
         yield* input.move(along(from, to, i / 8))
@@ -333,7 +337,8 @@ describe("Board.cast", () => {
   /** The kanban guide's board, and a hand that grips its card on frame 6 and lets it go in Done on frame 36. */
   const carry = Effect.gen(function*() {
     const s = yield* TestSession.make(Kanban)(kanban)
-    const [from, to] = [yield* s.at(CARD), yield* laneAt(s, DONE)]
+    const from = yield* s.at(CARD)
+    const to = yield* laneAt(s, DONE)
     return { s, acting: yield* hand(from, to, DONE, [6, 36, 60]) }
   })
   /** A film of the hand over a board cast of `board`. */
@@ -412,7 +417,8 @@ describe("Board.cast", () => {
   it.effect("draws the board's own frames at 16 ms a frame: what recording the film on the board captures", () =>
     scoped(Effect.gen(function*() {
       const s = yield* TestSession.make(Kanban)(kanban)
-      const [from, to] = [yield* s.at(CARD), yield* laneAt(s, DONE)]
+      const from = yield* s.at(CARD)
+      const to = yield* laneAt(s, DONE)
       const acting = yield* hand(from, to, DONE, [6, 36, 60], { rate: BOARDS })
       const { drawn, board } = yield* bothWays(s, acting)
       sameFrames(drawn, board)

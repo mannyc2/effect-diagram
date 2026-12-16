@@ -51,7 +51,8 @@ const statements = (t: string, cx: Cx): Array<{ readonly kind: Kind; readonly na
 }
 
 const finish = (m: EventModeling, cx: Cx): EventModeling => {
-  const [ids, blocks] = [new Set(Array.map(m.frames, (f) => f.id)), new Set(Array.map(m.data ?? [], (d) => d.id))]
+  const ids = new Set(Array.map(m.frames, (f) => f.id))
+  const blocks = new Set(Array.map(m.data ?? [], (d) => d.id))
   const kept = (ok: boolean, what: string) =>
     ok || (cx.report(Problem.make("eventmodeling/dropped-ref", "", `${what}, so it is dropped`)), false)
   const frames = Array.map(m.frames, ({ sources = [], ref, ...f }) => {
@@ -63,7 +64,8 @@ const finish = (m: EventModeling, cx: Cx): EventModeling => {
     l === undefined
       ? undefined
       : Array.filter(l, (n) => kept(ids.has(n.frame), `${n.frame} is no frame for a note on it`))
-  const [notes, specifications] = [on(m.notes), on(m.specifications)]
+  const notes = on(m.notes)
+  const specifications = on(m.specifications)
   return { ...m, frames, ...(notes ? { notes } : {}), ...(specifications ? { specifications } : {}) }
 }
 
@@ -118,11 +120,9 @@ export const grammar: Grammar.Grammar<EventModeling> = /*#__PURE__*/ (() =>
           const [, given = "", , when, then] =
             /^([\s\S]*?)(\s+when\s+([\s\S]*?))?\s+then\s+([\s\S]*)$/.exec(` ${Grammar.text(v, "rest")}`) ?? []
           if (then === undefined) return cx.fail("a specification ends with then and what follows")
-          const [g, t, w] = [
-            statements(given, cx),
-            statements(then, cx),
-            when === undefined ? undefined : statements(when, cx)
-          ]
+          const g = statements(given, cx)
+          const t = statements(then, cx)
+          const w = when === undefined ? undefined : statements(when, cx)
           if (!g || !t || (when !== undefined && !w)) return
           return {
             ...m,

@@ -14,7 +14,8 @@ const layerCrossings = (st: State, layer: ReadonlyArray<number>, size: number): 
   const { ends, tree } = st.scratch
   const { down, downStart, pos } = st
   tree.fill(0, 0, size + 2)
-  let total = 0, seen = 0
+  let total = 0
+  let seen = 0
   for (let j = 0; j < layer.length; j++) {
     const u = layer[j] ?? 0
     let c = 0
@@ -64,7 +65,9 @@ const sortLayer = (layer: Array<number>, bary: Float64Array): void => {
 export const sweep = (st: State, downward: boolean): number => {
   const { bary } = st.scratch
   const { pos } = st
-  const L = st.layers.length, start = downward ? st.upStart : st.downStart, list = downward ? st.up : st.down
+  const L = st.layers.length
+  const start = downward ? st.upStart : st.downStart
+  const list = downward ? st.up : st.down
   let work = 0
   for (let step = 1; step < L; step++) {
     const layer = st.layers[downward ? step : L - 1 - step] ?? []
@@ -72,7 +75,8 @@ export const sweep = (st: State, downward: boolean): number => {
     for (let j = 0; j < k; j++) {
       const u = layer[j] ?? 0
       let sum = 0
-      const a = start[u] ?? 0, b = start[u + 1] ?? 0
+      const a = start[u] ?? 0
+      const b = start[u + 1] ?? 0
       for (let i = a; i < b; i++) sum += pos[list[i] ?? 0] ?? 0
       bary[u] = b === a ? pos[u] ?? 0 : sum / (b - a)
       work += b - a + 1
@@ -112,15 +116,20 @@ export const restart = (st: State): void => {
   c.set(st.prevU)
   const pairs: Array<readonly [number, number]> = []
   for (let k = 0; k < m; k++) {
-    const [s, e] = [v(cs, k), v(cs, k + 1) - 1]
+    const s = v(cs, k)
+    const e = v(cs, k + 1) - 1
     if (e > s) pairs.push([v(chain, s), v(chain, e)])
   }
   P.recallAxes(n, pairs, (u) => !Number.isNaN(st.prevU[u] ?? NaN), [c])
   for (let k = 0; k < m; k++) {
-    const [s, e] = [v(cs, k), v(cs, k + 1) - 1]
+    const s = v(cs, k)
+    const e = v(cs, k + 1) - 1
     if (e <= s + 1) continue
-    const [a, b] = [v(chain, s), v(chain, e)]
-    const [ca, cb, ra] = [c[a] ?? NaN, c[b] ?? NaN, v(rank, a)]
+    const a = v(chain, s)
+    const b = v(chain, e)
+    const ca = c[a] ?? NaN
+    const cb = c[b] ?? NaN
+    const ra = v(rank, a)
     const span = v(rank, b) - ra
     for (let i = s + 1; i < e; i++) {
       const d = v(chain, i)
@@ -138,11 +147,9 @@ export const restart = (st: State): void => {
     for (const { t } of st.orderAcross) P.reorder(layer, t)
     for (let i = 0; i < layer.length; i++) st.pos[v(layer, i)] = i
   }
-  ;[st.best, st.bestCross, st.sweep, st.stale, st.recall] = [
-    Array.map(st.layers, (l) => [...l]),
-    crossings(st),
-    0,
-    0,
-    2
-  ]
+  st.best = Array.map(st.layers, (l) => [...l])
+  st.bestCross = crossings(st)
+  st.sweep = 0
+  st.stale = 0
+  st.recall = 2
 }

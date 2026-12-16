@@ -70,7 +70,8 @@ const walk = (
   dir: string
 ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const found = yield* Effect.forEach(
       yield* fs.readDirectoryEntries(dir),
       (e) =>
@@ -86,7 +87,9 @@ describe("the feel laws read no engine's memory (spec 04 §5, box 2)", () => {
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
     it.effect("every module of the feel imports Effect, the scene, the feel's own modules and Drag's types alone", () =>
       Effect.gen(function*() {
-        const [fs, path, at] = [yield* FileSystem.FileSystem, yield* Path.Path, yield* places]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
+        const at = yield* places
         const files = yield* walk(at.feel)
         const reads = yield* Effect.forEach(files, (file) =>
           Effect.map(fs.readFileString(file), (text) =>
@@ -100,7 +103,8 @@ describe("the feel laws read no engine's memory (spec 04 §5, box 2)", () => {
 
     it.effect("tells a law that reads the engine's memory, or starts the real engine, from one that does neither", () =>
       Effect.gen(function*() {
-        const [path, at] = [yield* Path.Path, yield* places]
+        const path = yield* Path.Path
+        const at = yield* places
         const space = path.join(at.feel, "space.ts")
         const rests = path.join(at.feel, "laws", "rests.ts")
         const planted = (file: string, text: string) => Array.map(importsOf(text), (i) => allowed(path, at, file, i))

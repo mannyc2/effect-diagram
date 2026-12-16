@@ -53,7 +53,7 @@ const HEAVIEST_FIRST: Order.Order<readonly [unknown, number]> = /*#__PURE__*/ Or
  * them, keyed and worded by the weights. A type with no manner has none: its drags mix marks, as its moves on a clock
  * blend drawings.
  */
-export const joinOf = <M, E>(self: Diagram<M, E>): Join<M> | undefined => {
+const joinOf = <M, E>(self: Diagram<M, E>): Join<M> | undefined => {
   if (mannerOf<M>(self) === undefined) return undefined
   const mixer = Mix.fromSchema(self.schema)
   const diff = Patch.diff(self)
@@ -80,7 +80,7 @@ export const joinOf = <M, E>(self: Diagram<M, E>): Join<M> | undefined => {
  * Two choices in turn as one, from the start: both patches, the later applied where the earlier left the model; keyed
  * as the drag keys a chain (`a>b`), in the later's words, with the rules it writes.
  */
-export const chain = (before: Choice, after: Choice): Choice => ({
+const chain = (before: Choice, after: Choice): Choice => ({
   ...after,
   key: `${before.key}>${after.key}`,
   patch: [...before.patch, ...after.patch]

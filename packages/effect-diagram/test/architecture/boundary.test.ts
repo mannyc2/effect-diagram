@@ -46,7 +46,8 @@ const foldersIn = (
   dir: string
 ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     if (!(yield* fs.exists(dir))) return Array.empty<string>()
     const names = Array.map(
       Array.filter(yield* fs.readDirectoryEntries(dir), (e) => e.type === "Directory"),
@@ -60,7 +61,8 @@ const walk = (
   dir: string
 ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     if (!(yield* fs.exists(dir))) return Array.empty<string>()
     const found = yield* Effect.forEach(
       yield* fs.readDirectoryEntries(dir),
@@ -196,7 +198,8 @@ interface Member {
 
 /** Every folder with a package.json under `packages/` and `apps/`, each module of its `src/` and `bin/` read. */
 const members = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const { apps, packages } = yield* places
   const ts = yield* parser
   const dirs = [...(yield* foldersIn(packages)), ...(yield* foldersIn(apps))]
@@ -324,7 +327,8 @@ describe("appsCliBoundaryLaw (specs/01 §3.8)", () => {
 
     it.effect("keeps the command in apps/cli, published as effect-diagram-cli, with its bin there", () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const { apps, packages } = yield* places
         expect(yield* fs.exists(path.join(packages, "effect-diagram-cli"))).toBe(false)
         const cli = Array.filter(yield* members, (m) => m.dir === path.join(apps, "cli"))

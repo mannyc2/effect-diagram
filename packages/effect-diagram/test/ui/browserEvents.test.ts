@@ -89,7 +89,8 @@ describe("the board under the events Chrome fires", () => {
     "a press whose box the page takes out of the document is cancelled, its capture lost at the document (REMOVED_HELD)",
     () =>
       run(Effect.gen(function*() {
-        const [page, node] = [document.createElement("div"), document.createElement("div")]
+        const page = document.createElement("div")
+        const node = document.createElement("div")
         page.append(node)
         document.body.append(page)
         const got: Array<string> = []

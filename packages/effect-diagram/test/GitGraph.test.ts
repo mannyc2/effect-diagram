@@ -28,6 +28,8 @@ const { box, codes, lines } = TestDiagram.Asserts
 const corpus: ReadonlyArray<string> = docs
 const served = Layer.merge(Agent.refs(), Diagram.register([mermaid]))
 
+const inputs = Array.map(corpus, read)
+
 layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it.effect("passes every law", () => laws.verifyEffect())
 
@@ -198,8 +200,6 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
     })
   })
 
-  const inputs = Array.map(corpus, read)
-
   it.effect("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>
     Effect.gen(function*() {
       for (const m of inputs) {
@@ -214,7 +214,9 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         }
       }
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
   it.effect(
     "re-forms at 390 px as a rail: a row per commit, words at the right, branch names at their tips, and says so",
     () =>
@@ -235,7 +237,8 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
 
   it.effect("wraps a label on the rail to the room its lanes and chips leave: git-gitflow with the post's messages fits", () =>
     Effect.gen(function*() {
-      const [release, hotfix] = ["release-1.2", "hotfix-1.2.1"]
+      const release = "release-1.2"
+      const hotfix = "hotfix-1.2.1"
       const flow: Model = {
         branches: [
           { id: "master", order: 0 },

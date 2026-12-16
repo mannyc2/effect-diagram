@@ -34,6 +34,24 @@ const decodeErMermaid = Schema.decodeEffect(erMermaid.codec)
 const decodeErDiagramYaml = Schema.decodeResult(Data.codec(ErDiagram, "yaml"))
 const parseJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))
 
+const Rows = Diagram.make(
+  Schema.Struct({
+    rows: Part.collection(
+      Schema.Struct({
+        id: Part.Id,
+        label: Schema.optionalKey(Schema.String),
+        value: Schema.optionalKey(Schema.Finite)
+      }),
+      { role: "node", label: "label" }
+    )
+  }),
+  {
+    name: "rows",
+    drawing: () => Kernel.done({ ...Scene.empty(0, 0), type: "rows" }),
+    guide: { use: "Rows.", avoid: "Anything else.", example: { rows: [] } }
+  }
+)
+
 describe("Data", () => {
   it.effect("the line form round-trips every law model, exactly", () =>
     Effect.gen(function*() {
@@ -196,7 +214,9 @@ describe("Data", () => {
     const refused = Schema.encodeUnknownResult(codec)({ ...base, weight: null })
     expect(Result.isFailure(refused) && refused.failure.message).toContain("TOML has no null (at /weight)")
   })
+})
 
+describe("Data", () => {
   it("detects a format from a file name, else from the text's first characters", () => {
     const cases: ReadonlyArray<readonly [string | undefined, string, Data.Format]> = [
       ["a.JSON", "", "json"],
@@ -217,24 +237,6 @@ describe("Data", () => {
     ]
     for (const [name, text, format] of cases) expect(Data.detect(name, text), `${name} ${text}`).toBe(format)
   })
-
-  const Rows = Diagram.make(
-    Schema.Struct({
-      rows: Part.collection(
-        Schema.Struct({
-          id: Part.Id,
-          label: Schema.optionalKey(Schema.String),
-          value: Schema.optionalKey(Schema.Finite)
-        }),
-        { role: "node", label: "label" }
-      )
-    }),
-    {
-      name: "rows",
-      drawing: () => Kernel.done({ ...Scene.empty(0, 0), type: "rows" }),
-      guide: { use: "Rows.", avoid: "Anything else.", example: { rows: [] } }
-    }
-  )
 
   it("reads CSV rows into the first collection: by header or by columns, numbers except in id and label", () => {
     expect(Data.csv(Rows)("id,label,value\r\na,\"Alpha, \"\"A\"\"\",1\n\nb,7,\"2,500\"\nc,,\n")).toEqual(

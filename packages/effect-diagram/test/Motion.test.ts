@@ -100,7 +100,9 @@ describe("Motion", () => {
       )
       expect(moved.length).toBeGreaterThan(0)
       for (const p of moved) {
-        const [from, to, now] = [box(wide, p), box(edited, p), box(mid, p)]
+        const from = box(wide, p)
+        const to = box(edited, p)
+        const now = box(mid, p)
         expect([now.x, now.y]).toEqual(
           Array.map([(from.x + to.x) / 2, (from.y + to.y) / 2], (v) => expect.closeTo(v, 6))
         )
@@ -228,7 +230,9 @@ describe("Motion", () => {
       )
         .toBe(true)
     }).pipe(Effect.provide(Testing.fixedText())))
+})
 
+describe("Motion", () => {
   it.effect("a camera frames parts, keeps its frame, and returns the scene itself on frame []", () =>
     Effect.gen(function*() {
       const { wide } = yield* charts
@@ -269,7 +273,9 @@ describe("Motion", () => {
         yield Motion.camera({ focus: "b", duration: 1000, curve: "linear", ...(mode === undefined ? {} : { mode }) })
       })
     const zoom = (t: Motion.Timeline, ms: number) => t.sample(ms).camera?.[0] ?? 1
-    const [mixedT, flownT, logT] = [flight(), flight("van-wijk-nuij"), flight("log-zoom")]
+    const mixedT = flight()
+    const flownT = flight("van-wijk-nuij")
+    const logT = flight("log-zoom")
     // The ends are the same views; a flight between two equal zooms zooms out midway, a mix and a log-zoom do not.
     expect(zoom(flownT, 100)).toBeCloseTo(zoom(mixedT, 100), 9)
     expect(flownT.sample(1100).camera).toEqual(mixedT.sample(1100).camera)
@@ -296,7 +302,8 @@ describe("Motion", () => {
         { _tag: "Hold", duration: 500 }
       ])
       const dotAt = (time: number) => centre(Scene.bounds(Array.filter(tl.at(time).marks, (m) => m.id === "dot")))
-      const [a, e] = [centre(box(scene, "nodes/a")), centre(box(scene, "nodes/e"))]
+      const a = centre(box(scene, "nodes/a"))
+      const e = centre(box(scene, "nodes/e"))
       expect(dotAt(0)).toEqual({ x: a.x, y: a.y })
       expect(dotAt(500).x).toBeCloseTo((a.x + e.x) / 2, 6)
       expect(dotAt(1500).x).toBeCloseTo(e.x, 6)
@@ -360,7 +367,8 @@ describe("Motion", () => {
     Effect.gen(function*() {
       const { rail, wide } = yield* charts
       const full = Transition.between(wide, rail)
-      const [reduced, transition] = [Motion.reduced(full), Transition.reduced(full)]
+      const reduced = Motion.reduced(full)
+      const transition = Transition.reduced(full)
       expect(transition.durationMs).toBe(reduced.durationMs)
       for (const t of [0, 40, 75, 120, 150, 200]) expect(transition.at(t)).toStrictEqual(reduced.at(t))
       const quick = Transition.reduced(full, { fade: 50 })
@@ -393,7 +401,9 @@ describe("Motion", () => {
       expect(paced[2]).toBe(rail)
       expect(yield* Stream.runCollect(Motion.frames(tl, { fps: 10, paced: false }))).toEqual(paced)
     }))
+})
 
+describe("Motion", () => {
   it.effect("a player appends, interrupts from the scene on screen, reports, and ends with its scope", () =>
     Effect.gen(function*() {
       const { edited, rail, wide } = yield* charts

@@ -49,8 +49,10 @@ const third = (t: number) => (t < 1 / 3 ? "Min" : t > 2 / 3 ? "Max" : "Mid")
 export const placeImage = (m: Image): Placed => {
   const box = { x: m.x, y: m.y, width: Math.max(0, m.width), height: Math.max(0, m.height) }
   const radius = Math.max(0, Math.min(m.radius ?? 0, box.width / 2, box.height / 2))
-  const [fit, n] = [m.fit ?? "cover", m.natural]
-  const [u, v] = [share(m.focus?.[0]), share(m.focus?.[1])]
+  const fit = m.fit ?? "cover"
+  const n = m.natural
+  const u = share(m.focus?.[0])
+  const v = share(m.focus?.[1])
   if (
     fit === "fill" || n === undefined || !(n.width > 0 && n.height > 0 && n.width < Infinity && n.height < Infinity)
   ) {
@@ -58,7 +60,8 @@ export const placeImage = (m: Image): Placed => {
     return { rect: box, aspect, clip: radius > 0 ? { box, radius } : undefined }
   }
   const s = (fit === "cover" ? Math.max : Math.min)(box.width / n.width, box.height / n.height)
-  const [width, height] = [n.width * s, n.height * s]
+  const width = n.width * s
+  const height = n.height * s
   const rect = { x: box.x + (box.width - width) * u, y: box.y + (box.height - height) * v, width, height }
   const spills = width > box.width + 0.005 || height > box.height + 0.005
   return { rect, aspect: "none", clip: radius > 0 || spills ? { box, radius } : undefined }

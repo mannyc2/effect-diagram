@@ -59,7 +59,8 @@ const tracksOf = (
   [ts, runs]: readonly [ReadonlyArray<Task>, ReadonlyArray<Run>],
   [colW, ch, sh, band]: readonly [number, number, number, number]
 ): readonly [Track.Tracks, Array<Track.Item>] => {
-  const [items, major]: [Array<Track.Item>, Array<string>] = [[], []]
+  const items: Array<Track.Item> = []
+  const major: Array<string> = []
   for (const i of ts.keys()) {
     const run = Array.findFirst(runs, (r) => r.at[0] === i)
     if (Option.isSome(run)) {
@@ -80,21 +81,27 @@ const tracksOf = (
 }
 
 export const drawing: Diagram.Drawing<Journey> = (model, context) => {
-  const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
+  const m = context.look.metrics
+  const room = context.width
+  const stacked = context.settings.direction === "TB"
   const margin = D.marginOf(m, room, true)
   const grid = m.space.grid
   const board = D.board()
-  const [px, py, step, gap] = [3 * grid, 2 * grid, 5 * grid, { x: (stacked ? 6 : 3) * grid, y: 4 * grid }]
+  const px = 3 * grid
+  const py = 2 * grid
+  const step = 5 * grid
+  const gap = { x: (stacked ? 6 : 3) * grid, y: 4 * grid }
   const fonts = { name: D.fontOf(m, "body", { weight: 600 }), small: D.fontOf(m, "caption") }
-  const [em, ts, sections, measure] = [fonts.name.size, model.tasks, model.sections ?? [], K.measurer(context.measure)]
+  const em = fonts.name.size
+  const ts = model.tasks
+  const sections = model.sections ?? []
+  const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const keys = Part.keysOf(ts, { key: "tasks", id: "id" })
   const lineOf = (i: number) => `tasks/${keys[i]}`
   const chips = Array.map(ts, (t) => measure(String(t.score), fonts.small))
-  const [cw, chh] = [
-    Math.max(em, Number.ReducerMax.combineAll(Array.map(chips, (c) => c.box.width))) + 2 * grid,
-    K.lineHeight(fonts.small) + grid
-  ]
+  const cw = Math.max(em, Number.ReducerMax.combineAll(Array.map(chips, (c) => c.box.width))) + 2 * grid
+  const chh = K.lineHeight(fonts.small) + grid
   const band = 4 * step + (stacked ? cw : chh)
   // Names and actors at their own width first; every card takes the widest, from 8 em to the look's wrap.
   const texts = Array.map(ts, (t) => [t.name, Array.join(t.actors ?? [], ", ")])
@@ -108,7 +115,8 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   )
   const tall = (i: number, [n, a] = words[i] ?? []) =>
     (n?.box.height ?? 0) + (texts[i]?.[1] ? grid + (a?.box.height ?? 0) : 0)
-  const [colW, ch] = [W + 2 * px, Math.max(0, Number.ReducerMax.combineAll(Array.map(ts, (_, i) => tall(i)))) + 2 * py]
+  const colW = W + 2 * px
+  const ch = Math.max(0, Number.ReducerMax.combineAll(Array.map(ts, (_, i) => tall(i)))) + 2 * py
   const runs = Array.map(K.runs(Array.map(ts, (t) => t.section)), (r) => {
     const span = stacked ? colW + gap.x + band : r.at.length * (colW + gap.x) - gap.x
     const own = Array.findFirst(sections, (s) => s.id === r.section)
@@ -146,7 +154,10 @@ export const drawing: Diagram.Drawing<Journey> = (model, context) => {
   const path: Array<number> = []
   // Each task's card, its name and actors, and its score's chip, high for a good score (stacked: right).
   Array.forEach(words, ([name, who], i) => {
-    const [part, [x, y], [bx, by], c = chips[0]] = [lineOf(i), at(lineOf(i)), at(`${lineOf(i)}/score`), chips[i]]
+    const part = lineOf(i)
+    const [x, y] = at(part)
+    const [bx, by] = at(`${part}/score`)
+    const c = chips[i] ?? chips[0]
     const paint = { fill: "surface", stroke: ink(i), strokeWidth: m.stroke.emphasis }
     board.marks.push(D.rect(`${part}/box`, "node", part, [x, y, colW, ch], paint, m.radius.node))
     if (name !== undefined) {

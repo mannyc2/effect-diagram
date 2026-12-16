@@ -34,7 +34,10 @@ const pair = (q: Point): Array<number> => [q.x, q.y]
 
 /** The box around a flat list of points; NaN when there are none or one is not a number. */
 export const boxOf = (p: ReadonlyArray<number>): Box => {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
   for (let i = 0; i + 1 < p.length; i += 2) {
     x0 = Math.min(x0, p[i] ?? 0)
     x1 = Math.max(x1, p[i] ?? 0)
@@ -51,7 +54,8 @@ export const cornersOf = (boxes: ReadonlyArray<Box>): Array<number> =>
 
 /** Appends a straight segment as a cubic, its handles at the thirds. */
 export const line = (out: Array<number>, x: number, y: number): void => {
-  const [px, py] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
+  const px = out[out.length - 2] ?? x
+  const py = out[out.length - 1] ?? y
   out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
 }
 
@@ -137,10 +141,18 @@ const textBox = (m: Scene.Text): Box => {
 const split = (c: ReadonlyArray<number>, t: number): readonly [Array<number>, Array<number>] => {
   const v = (i: number) => c[i] ?? 0
   const mix = (a: number, b: number) => a + (b - a) * t
-  const [ax, ay, bx, by] = [mix(v(0), v(2)), mix(v(1), v(3)), mix(v(2), v(4)), mix(v(3), v(5))]
-  const [cx, cy] = [mix(v(4), v(6)), mix(v(5), v(7))]
-  const [dx, dy, ex, ey] = [mix(ax, bx), mix(ay, by), mix(bx, cx), mix(by, cy)]
-  const [mx, my] = [mix(dx, ex), mix(dy, ey)]
+  const ax = mix(v(0), v(2))
+  const ay = mix(v(1), v(3))
+  const bx = mix(v(2), v(4))
+  const by = mix(v(3), v(5))
+  const cx = mix(v(4), v(6))
+  const cy = mix(v(5), v(7))
+  const dx = mix(ax, bx)
+  const dy = mix(ay, by)
+  const ex = mix(bx, cx)
+  const ey = mix(by, cy)
+  const mx = mix(dx, ex)
+  const my = mix(dy, ey)
   return [[v(0), v(1), ax, ay, dx, dy, mx, my], [mx, my, ex, ey, cx, cy, v(6), v(7)]]
 }
 
@@ -162,7 +174,8 @@ const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
 
 /** An ellipse's outline, clockwise from its right, a cubic per quarter. */
 const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<number> => {
-  const [kx, ky] = [rx * K, ry * K]
+  const kx = rx * K
+  const ky = ry * K
   // dprint-ignore: one quarter per line
   return [cx + rx, cy,
     cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry,
@@ -186,10 +199,14 @@ const finer = (source: ReadonlyArray<number>, segments: number | undefined): Arr
     segments !== undefined && globalThis.Number.isFinite(segments) && points.length >= 8 &&
     (points.length - 2) / 6 < segments
   ) {
-    let [longest, at] = [-1, 0]
+    let longest = -1
+    let at = 0
     for (let i = 0; i + 7 < points.length; i += 6) {
       const d = Math.hypot((points[i + 6] ?? 0) - (points[i] ?? 0), (points[i + 7] ?? 0) - (points[i + 1] ?? 0))
-      if (d > longest) [longest, at] = [d, i]
+      if (d > longest) {
+        longest = d
+        at = i
+      }
     }
     const [left, right] = split(points.slice(at, at + 8), 0.5)
     points.splice(at, 8, ...left, ...right.slice(2))
@@ -306,7 +323,8 @@ export const clipFlat = (m: Mark): Flat | undefined => {
 
 /** Where two boxes meet: a box with no width or no height where they do not. */
 export const meet = (a: Box, b: Box): Box => {
-  const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)]
+  const x = Math.max(a.x, b.x)
+  const y = Math.max(a.y, b.y)
   return {
     x,
     y,
@@ -328,7 +346,8 @@ export const bounds = (marks: ReadonlyArray<Mark>): Box => {
 }
 
 const segment = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
-  const [dx, dy] = [bx - ax, by - ay]
+  const dx = bx - ax
+  const dy = by - ay
   const t = dx === 0 && dy === 0 ? 0 : clamp01(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 }
@@ -343,11 +362,15 @@ export const inside = (
   x: number,
   y: number
 ): boolean => {
-  let [odd, wind] = [false, 0]
+  let odd = false
+  let wind = 0
   for (const { closed, points: p } of rings) {
     if (!closed) continue
     for (let i = 0, j = p.length - 2; i + 1 < p.length; j = i, i += 2) {
-      const [xi, yi, xj, yj] = [p[i] ?? 0, p[i + 1] ?? 0, p[j] ?? 0, p[j + 1] ?? 0]
+      const xi = p[i] ?? 0
+      const yi = p[i + 1] ?? 0
+      const xj = p[j] ?? 0
+      const yj = p[j + 1] ?? 0
       if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
         odd = !odd
         wind += yi > yj ? 1 : -1
@@ -386,7 +409,8 @@ export const flatDistance = (f: Flat, at: Point, edge: boolean): number => {
 /** Where a line attaches to a mark, on a side or toward a point: the outline's nearest crossing of the ray. */
 export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | "left"): Point => {
   const { box: b, rings } = flat(mark)
-  const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2]
+  const cx = b.x + b.width / 2
+  const cy = b.y + b.height / 2
   const sides = {
     top: { x: cx, y: b.y },
     bottom: { x: cx, y: b.y + b.height },
@@ -394,12 +418,17 @@ export const anchor = (mark: Mark, toward: Point | "top" | "right" | "bottom" | 
     right: { x: b.x + b.width, y: cy }
   }
   if (typeof toward === "string") return sides[toward]
-  const [dx, dy] = [toward.x - cx, toward.y - cy]
+  const dx = toward.x - cx
+  const dy = toward.y - cy
   let best = Infinity
   const ray = (x0: number, y0: number, x1: number, y1: number) => {
-    const [ax, ay, ex, ey] = [x0 - cx, y0 - cy, x1 - x0, y1 - y0]
+    const ax = x0 - cx
+    const ay = y0 - cy
+    const ex = x1 - x0
+    const ey = y1 - y0
     const den = dx * ey - dy * ex
-    const [t, s] = [(ax * ey - ay * ex) / den, (ax * dy - ay * dx) / den]
+    const t = (ax * ey - ay * ex) / den
+    const s = (ax * dy - ay * dx) / den
     if (den !== 0 && t > 0 && s >= 0 && s <= 1) best = Math.min(best, t)
   }
   for (const { closed, points: own } of rings) {
@@ -433,7 +462,8 @@ const table = (c: Scene.Contour): Table => {
   const pts = closedPoints(c)
   const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
   const out = { pts, at: [0], len: [0] }
-  let [total, prev] = [0, cubic(pts, 0, 0)]
+  let total = 0
+  let prev = cubic(pts, 0, 0)
   for (let seg = 0; seg < segs; seg++) {
     for (let k = 1; k <= SAMPLES; k++) {
       const q = cubic(pts, seg, k / SAMPLES)
@@ -454,12 +484,16 @@ export const length = (o: Outline): number => Number.sumAll(Array.map(o.contours
 
 const locate = (c: Scene.Contour, d: number): number => {
   const { at, len } = table(c)
-  let [lo, hi] = [0, len.length - 1]
+  let lo = 0
+  let hi = len.length - 1
   while (hi - lo > 1) {
     const mid = (lo + hi) >> 1
     ;[lo, hi] = (len[mid] ?? 0) < d ? [mid, hi] : [lo, mid]
   }
-  const [l0, l1, a0, a1] = [len[lo] ?? 0, len[hi] ?? 0, at[lo] ?? 0, at[hi] ?? 0]
+  const l0 = len[lo] ?? 0
+  const l1 = len[hi] ?? 0
+  const a0 = at[lo] ?? 0
+  const a1 = at[hi] ?? 0
   return a0 + (a1 - a0) * (l1 > l0 ? clamp01((d - l0) / (l1 - l0)) : 0)
 }
 
@@ -511,11 +545,13 @@ export const pointAt = (o: Outline, where: { readonly distance: number } | { rea
 /** The stretch of one contour between two arc lengths along it. */
 const trimContour = (c: Scene.Contour, d0: number, d1: number): Array<number> => {
   const { pts } = table(c)
-  const [a, b] = [locate(c, d0), locate(c, d1)]
+  const a = locate(c, d0)
+  const b = locate(c, d1)
   const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
   const out: Array<number> = []
   for (let seg = Math.floor(a); seg < Math.min(Math.ceil(b), segs); seg++) {
-    const [t0, t1] = [seg === Math.floor(a) ? a - seg : 0, seg === Math.floor(b) ? b - seg : 1]
+    const t0 = seg === Math.floor(a) ? a - seg : 0
+    const t1 = seg === Math.floor(b) ? b - seg : 1
     const [head] = split(pts.slice(seg * 6, seg * 6 + 8), t1)
     const [, part] = split(head, Option.getOrElse(Number.divide(t0, t1), () => 0))
     out.push(...(out.length === 0 ? part : part.slice(2)))
@@ -530,8 +566,11 @@ const trimContour = (c: Scene.Contour, d0: number, d1: number): Array<number> =>
 export const trim = (o: Outline, from: number, to: number): Outline => {
   const cs = drawn(o)
   if (cs.length === 0) return { contours: [{ points: [], closed: false }], fillRule: o.fillRule }
-  const [lo, hi, total] = [Math.min(from, to), Math.max(from, to), length(o)]
-  const [d0, d1] = [clamp01(lo) * total, clamp01(hi) * total]
+  const lo = Math.min(from, to)
+  const hi = Math.max(from, to)
+  const total = length(o)
+  const d0 = clamp01(lo) * total
+  const d1 = clamp01(hi) * total
   const out: Array<Scene.Contour> = []
   let start = 0
   for (const c of cs) {
@@ -550,7 +589,8 @@ export const trim = (o: Outline, from: number, to: number): Outline => {
 }
 
 const placed = (p: Scene.Placement): Matrix => {
-  const [c, s] = [Math.cos(rad(p.rotate)) * p.scale, Math.sin(rad(p.rotate)) * p.scale]
+  const c = Math.cos(rad(p.rotate)) * p.scale
+  const s = Math.sin(rad(p.rotate)) * p.scale
   return [c, s, -s, c, p.x, p.y]
 }
 
@@ -570,8 +610,10 @@ export function toSpace(placement: Scene.Placement, value: Point | Outline): Poi
 
 export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
   if (placement.scale === 0 || !globalThis.Number.isFinite(placement.scale)) return { x: 0, y: 0 }
-  const [c, s] = [Math.cos(rad(placement.rotate)), Math.sin(rad(placement.rotate))]
-  const [dx, dy] = [(point.x - placement.x) / placement.scale, (point.y - placement.y) / placement.scale]
+  const c = Math.cos(rad(placement.rotate))
+  const s = Math.sin(rad(placement.rotate))
+  const dx = (point.x - placement.x) / placement.scale
+  const dy = (point.y - placement.y) / placement.scale
   return { x: c * dx + s * dy, y: -s * dx + c * dy }
 }
 

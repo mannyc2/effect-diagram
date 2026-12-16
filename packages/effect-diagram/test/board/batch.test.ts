@@ -33,7 +33,8 @@ const p4: Batching = (board, effect) =>
 const meanwhile = (batch: Batching) =>
   Effect.gen(function*() {
     const { board, live } = yield* made()
-    const [half, rest] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+    const half = yield* Deferred.make<void>()
+    const rest = yield* Deferred.make<void>()
     const batched = yield* Effect.forkChild(batch(
       board,
       Effect.gen(function*() {

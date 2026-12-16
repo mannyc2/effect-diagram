@@ -94,7 +94,8 @@ cynefin-beta
         moves: []
       }
       const moved: Model = { ...full, items: [...full.items.slice(0, 3), item("Test", "x")] }
-      const [{ scene }, after] = [yield* Diagram.drawTotal(Cynefin, full), yield* Diagram.drawTotal(Cynefin, moved)]
+      const { scene } = yield* Diagram.drawTotal(Cynefin, full)
+      const after = yield* Diagram.drawTotal(Cynefin, moved)
       const more = Array.findFirst(after.scene.marks, (k) => k.id === "more.confusion")
       const middle = Option.map(more, (k) => {
         const b = Scene.bounds([k])
@@ -131,7 +132,8 @@ cynefin-beta
     Effect.gen(function*() {
       // Cynefin reported every layout rule unhonored and ignored the look's rules silently.
       const base = model(docs[1] ?? "")
-      const [item, move] = [base.items[0]?.id ?? "", base.moves[0]?.id ?? ""]
+      const item = base.items[0]?.id ?? ""
+      const move = base.moves[0]?.id ?? ""
       const rules = [
         { _tag: "Nudge" as const, targets: [item], dx: 1, dy: 1 },
         { _tag: "Nudge" as const, targets: ["complex"], dx: -1 },
@@ -152,7 +154,8 @@ cynefin-beta
           ]
       }
       const shift = (id: string) => {
-        const [a, b] = [box(plain, id) ?? [0, 0], box(scene, id) ?? [0, 0]]
+        const a = box(plain, id) ?? [0, 0]
+        const b = box(scene, id) ?? [0, 0]
         return [(b[0] ?? 0) - (a[0] ?? 0), (b[1] ?? 0) - (a[1] ?? 0)]
       }
       expect(shift(`items/${item}`)).toEqual([14, 14])

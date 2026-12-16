@@ -92,14 +92,16 @@ export const placementOf = (drawing: Scene, options: PlacementOptions): Placemen
   const p = options.by === undefined ? undefined : drawing.points[options.by]
   const [px, py] = p === undefined ? [0, 0] : [p.x, p.y]
   const r = (at.rotate * Math.PI) / 180
-  const [c, s] = [Math.cos(r) * at.scale, Math.sin(r) * at.scale]
+  const c = Math.cos(r) * at.scale
+  const s = Math.sin(r) * at.scale
   return { x: at.x - (c * px - s * py), y: at.y - (s * px + c * py), scale: at.scale, rotate: at.rotate }
 }
 
 /** A placement as a map: scaled, then turned about the origin, then moved to its `x`, `y`. */
 export const matrixOf = (placement: Placement): Matrix => {
   const r = (placement.rotate * Math.PI) / 180
-  const [c, s] = [Math.cos(r) * placement.scale, Math.sin(r) * placement.scale]
+  const c = Math.cos(r) * placement.scale
+  const s = Math.sin(r) * placement.scale
   return [c, s, -s, c, placement.x, placement.y]
 }
 

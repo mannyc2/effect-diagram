@@ -25,9 +25,9 @@ import { name } from "./ids.ts"
 import { boxIn, type Env, type Laid, link, reach, walk } from "./laid.ts"
 import { lay, type Solve, type Solves } from "./layout.ts"
 import { fontOf } from "./leaf.ts"
-import * as Names from "./names.ts"
 import { isNode, layoutChildren } from "./node.ts"
 import type * as N from "./node.ts"
+import * as Names from "./refs.ts"
 import { route } from "./route.ts"
 import { settle } from "./settle.ts"
 import { type CompileOptions, PreparedTypeId, type PreparedVisual, type Ref } from "./visualTypes.ts"
@@ -129,7 +129,7 @@ const links = (root: Laid): void => {
 }
 
 /** The previous preparation's cache, when there is one. */
-export const previousOf = (options: CompileOptions | undefined): Cache.Store | undefined => {
+const previousOf = (options: CompileOptions | undefined): Cache.Store | undefined => {
   const p = options?.previous
   const prepared = p === undefined ? undefined : Option.isOption(p) ? Option.getOrUndefined(p) : p
   return isPrepared(prepared) ? prepared.cache : undefined
@@ -137,7 +137,8 @@ export const previousOf = (options: CompileOptions | undefined): Cache.Store | u
 
 /** A prepared visual from a settled, named and linked tree. */
 const make = (root: Laid, look: Look.Look, cache: Cache.Store, taken: ReadonlySet<string>): Prepared => {
-  const [width, height] = [root.width, root.height]
+  const width = root.width
+  const height = root.height
   const out: Prepared = Object.assign(Object.create(Proto), {
     [PreparedTypeId]: PreparedTypeId,
     root,
@@ -196,7 +197,8 @@ export const envelopeOf = (
   ux: number,
   uy: number
 ): number => {
-  const [cx, cy] = [size.width / 2, size.height / 2]
+  const cx = size.width / 2
+  const cy = size.height / 2
   const corners = Array.flatMap(scene.marks, (m) => {
     const b = boxed(m)
     return finite(b)

@@ -74,7 +74,8 @@ const arrowOf = (e: Model["edges"][number]): string => {
     x: End | undefined,
     arrow: string
   ) => (x === "circle" ? "o" : x === "cross" ? "x" : x === "none" ? "" : arrow)
-  const [t, h] = [end(e.tail ?? "none", "<"), end(e.head ?? "arrow", ">")]
+  const t = end(e.tail ?? "none", "<")
+  const h = end(e.head ?? "arrow", ">")
   if (e.line === "invisible") return String.repeat("~", n + 2)
   if (e.line === "dotted") return `${t}-${String.repeat(".", n)}-${h}`
   const c = e.line === "thick" ? "=" : "-"

@@ -52,7 +52,7 @@ import * as String from "effect/String"
 import type * as Fit from "./Fit.ts"
 import type { Choice, Override, Placeless } from "./internal/catalog/catalogTypes.ts"
 import { valueSpec } from "./internal/catalog/values.ts"
-import { says } from "./internal/kits/describe.ts"
+import { says } from "./internal/kits/draw.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
@@ -536,7 +536,8 @@ const responsiveWith = <M, E>(
     const measure = yield* measureFor(look)
     const engines = Record.values((yield* Layout.Engines).engines)
     const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines })
-    const [units, fitted] = [Kernel.limits().maxUnits, new Map<number, Pipeline.Fitted | undefined>()]
+    const units = Kernel.limits().maxUnits
+    const fitted = new Map<number, Pipeline.Fitted | undefined>()
     const same = p.previous === undefined && !Array.some(engines, Layout.isEffectEngine) &&
       Math.max(11, p.minText) === 12 &&
       Kernel.limits(yield* Kernel.Budget).maxUnits >= units

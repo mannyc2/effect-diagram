@@ -33,7 +33,8 @@ const hasRefs = (refs: ReadonlyArray<string> | undefined): refs is ReadonlyArray
   refs !== undefined && refs.length > 0
 
 const compute = (model: Gantt): Plan => {
-  const [tasks, template] = [model.tasks, String.trim(model.dateFormat ?? "YYYY-MM-DD")]
+  const tasks = model.tasks
+  const template = String.trim(model.dateFormat ?? "YYYY-MM-DD")
   const keys = Part.keysOf(tasks, { key: "tasks", id: "id" })
   const at = (i: number, ...rest: ReadonlyArray<string>) =>
     Part.pointer(["tasks", keys[i] ?? globalThis.String(i), ...rest])
@@ -59,9 +60,9 @@ const compute = (model: Gantt): Plan => {
     problems.push(bad("/today", `today "${model.today}"`, "; the earliest start is used"))
   }
   const byKey = new Map(Array.map(keys, (k, i) => [k, i]))
-  const start: Array<number | undefined> = [],
-    end: Array<number | undefined> = [],
-    shown: Array<number | undefined> = []
+  const start: Array<number | undefined> = []
+  const end: Array<number | undefined> = []
+  const shown: Array<number | undefined> = []
   const excluded = Dates.excluder(model, template)
   const report = new Map<string, Problem.Problem>()
   const note = (p: Problem.Problem) => report.set(`${p.at} ${p.code}`, p)
@@ -108,7 +109,10 @@ const compute = (model: Gantt): Plan => {
   // Mermaid's fixTaskDates: each excluded day after the start, up to the end, pushes the end a day.
   const push = (t: Task, i: number) => {
     const s = start[i]
-    let e = end[i], last: number | undefined, invalid = false, pushed = 0
+    let e = end[i]
+    let last: number | undefined
+    let invalid = false
+    let pushed = 0
     const dateEnd = t.end !== undefined && Dates.parse(String.trim(t.end), template, today) !== undefined
     if (excluded === undefined || s === undefined || e === undefined || dateEnd) return
     for (let day = s + DAY; day <= e; day += DAY) {
@@ -128,7 +132,8 @@ const compute = (model: Gantt): Plan => {
         )
       }
     }
-    ;[end[i], shown[i]] = [e, last]
+    end[i] = e
+    shown[i] = last
   }
   let resolved = false
   for (let round = 0; round < 11 && !resolved && work <= WORK_LIMIT; round++) {
@@ -174,7 +179,8 @@ export const lint = (model: Gantt): ReadonlyArray<Problem.Problem> => {
     out.push(Problem.removable(code, at, message))
   if (model.tasks.length === 0) out.push(Problem.make("gantt/no-tasks", "/tasks", "the chart has no tasks"))
   Array.forEach(model.tasks, (t, i) => {
-    const [at, q] = [Part.pointer(["tasks", p.keys[i] ?? globalThis.String(i)]), p.tasks[i]]
+    const at = Part.pointer(["tasks", p.keys[i] ?? globalThis.String(i)])
+    const q = p.tasks[i]
     const task = `task ${p.keys[i]}`
     if (!String.hasNonWhitespace(t.name)) out.push(Problem.make("gantt/no-name", `${at}/name`, `${task} has no name`))
     if (q?.start !== undefined && q.end !== undefined && q.end < q.start) {

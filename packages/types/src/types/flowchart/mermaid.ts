@@ -351,7 +351,9 @@ const statement = (text: string, s: State, cx: Cx): void => {
 
 const statements = (t: string): Array<string> => {
   const out: Array<string> = []
-  let [depth, quoted, start] = [0, false, 0]
+  let depth = 0
+  let quoted = false
+  let start = 0
   for (let i = 0; i < t.length; i++) {
     const c = t[i] ?? ""
     if (quoted && c === "\\") {

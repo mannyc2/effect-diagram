@@ -18,7 +18,8 @@ class WasmStart extends Schema.TaggedError<WasmStart, { readonly brand: unique s
 /** resvg's WASM build, its WASM read from the platform's files; a second start is no failure. */
 export const resvg = Effect.gen(function*() {
   const wasm = yield* Effect.promise(() => import("@resvg/resvg-wasm"))
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const wasmFile = yield* Effect.fromResult(Url.fromString(import.meta.resolve("@resvg/resvg-wasm/index_bg.wasm")))
   const file = yield* fs.readFile(yield* path.fromFileUrl(wasmFile))
   yield* Effect.tryPromise({

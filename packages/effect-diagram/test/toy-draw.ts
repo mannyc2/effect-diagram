@@ -160,7 +160,8 @@ export const drawing = (model: Model, context: Diagram.DrawEnv): Kernel.Run<Scen
       const [mx, my] = middle(route)
       const cx = (Number.isFinite(placed.labels?.[2 * i]) ? placed.labels?.[2 * i] ?? mx : mx) + o
       const cy = (Number.isFinite(placed.labels?.[2 * i + 1]) ? placed.labels?.[2 * i + 1] ?? my : my) + o
-      const [w, h] = [box.width + 8, box.height + 4]
+      const w = box.width + 8
+      const h = box.height + 4
       const back = {
         _tag: "Rect",
         id: `${id}#back`,
@@ -176,10 +177,12 @@ export const drawing = (model: Model, context: Diagram.DrawEnv): Kernel.Run<Scen
       texts.push(back, label(`${id}#label`, "label", box, small, { x: cx, top: cy - box.height / 2, anchor: "middle" }))
     })
     Array.forEach(nodes, ({ box, n }, i) => {
-      const [x, y] = [(placed.x[i] ?? NaN) + o, (placed.y[i] ?? NaN) + o]
+      const x = (placed.x[i] ?? NaN) + o
+      const y = (placed.y[i] ?? NaN) + o
       const id = `nodes/${n.id}`
       if (!Number.isFinite(x) || !Number.isFinite(y)) return lost.push(omitted(id, `node ${n.id} has no place`))
-      const [w, h] = [box.width + 24, box.height + 16]
+      const w = box.width + 24
+      const h = box.height + 16
       const paint = { fill: "surface", stroke: "border", strokeWidth: stroke.border }
       marks.push({
         _tag: "Rect",

@@ -34,7 +34,8 @@ export const verify = (graph: Graph, placed: Placed, honors: ReadonlyArray<Tag>)
     } else if (r._tag === "Align") {
       if ((off ??= P.misaligned(graph, index, placed.x, placed.y, P.sizes(graph, index))).includes(r)) out.push(r)
     } else if (r._tag === "Gap") {
-      const [a, b] = [index.get(r.from), index.get(r.to)]
+      const a = index.get(r.from)
+      const b = index.get(r.to)
       if (a === undefined || b === undefined) continue
       const p = r.axis === "x" ? placed.x : placed.y
       if (P.v(p, b) - P.v(p, a) < r.min - 0.5) out.push(r)
@@ -112,16 +113,20 @@ const assemble = (k: K): Out => {
       }
     }
     Array.forEach(l.graph.nodes, (node, i) => {
-      const [cx, cy, ni] = [P.v(p.x, i) + dx, P.v(p.y, i) + dy, k.nodeIx.get(node.id)]
+      const cx = P.v(p.x, i) + dx
+      const cy = P.v(p.y, i) + dy
+      const ni = k.nodeIx.get(node.id)
       if (ni !== undefined && (!k.recursive || k.containerOf(node.id) === l.id)) {
         out.X[ni] = cx
         out.Y[ni] = cy
         return
       }
       const gi = k.groupIx.get(node.id)
-      const [b, inner] = [graph.groups[gi ?? -1], k.levels.get(node.id)]
+      const b = graph.groups[gi ?? -1]
+      const inner = k.levels.get(node.id)
       if (gi === undefined || b === undefined || inner === undefined) return
-      const [x, y] = [cx - node.width / 2, cy - node.height / 2]
+      const x = cx - node.width / 2
+      const y = cy - node.height / 2
       out.G.set([x, y, node.width, node.height], gi * 4)
       place(inner, x + b.padding, y + b.padding + (b.label === undefined ? 0 : b.label.height + 4))
     })
@@ -170,13 +175,20 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
   const past = ext[0] < 0 || ext[1] < 0
   const kept = k.engine.capabilities?.honours.has("Pin") === true
   if (past && !kept) {
-    const [sx, sy] = [-ext[0], -ext[1]]
+    const sx = -ext[0]
+    const sy = -ext[1]
     P.moveFlat(X, sx, 0, 1)
     P.moveFlat(Y, sy, 0, 1)
-    for (let i = 0; i < G.length; i += 4) if (P.v(G, i + 2) > 0) [G[i], G[i + 1]] = [P.v(G, i) + sx, P.v(G, i + 1) + sy]
+    for (let i = 0; i < G.length; i += 4) {
+      if (P.v(G, i + 2) > 0) {
+        G[i] = P.v(G, i) + sx
+        G[i + 1] = P.v(G, i + 1) + sy
+      }
+    }
     for (const r of routes) P.moveFlat(r, sx, sy)
     P.moveFlat(labels, sx, sy)
-    ;[ext[2], ext[3]] = [ext[2] + sx, ext[3] + sy]
+    ext[2] = ext[2] + sx
+    ext[3] = ext[3] + sy
   }
   const origin = past && kept ? { origin: { x: ext[0], y: ext[1] } } : {}
   return { width: ext[2], height: ext[3], x: X, y: Y, routes, groups: G, unmet: out.unmet, labels, ...origin }

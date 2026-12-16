@@ -76,9 +76,14 @@ export const start = <R, E>(
         if (st.askedIn === m.epoch) return Effect.void
         const state = Option.getOrUndefined(target.apply(m.base, st.act))
         if (state === undefined) return Effect.void
-        ;[st.askedIn, st.asked, st.order] = [m.epoch, m.seq, m.asks++]
+        st.askedIn = m.epoch
+        st.asked = m.seq
+        st.order = m.asks++
         box.pending++
-        const [epoch, key, order, asked] = [m.epoch, st.key, st.order, st.asked]
+        const epoch = m.epoch
+        const key = st.key
+        const order = st.order
+        const asked = st.asked
         const from = kernel.rebaseFromOld && m.oldScene !== undefined ? m.oldScene : m.baseScene
         const job = Effect.exit(target.render(state, from)).pipe(
           Effect.flatMap((exit) =>

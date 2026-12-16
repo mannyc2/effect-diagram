@@ -30,7 +30,8 @@ const held = (started: Deferred.Deferred<void>, gate: Deferred.Deferred<void>) =
 describe("Drag session: awaitSettled", () => {
   it.effect("waits while a render runs, and returns once every render has landed", () =>
     Effect.gen(function*() {
-      const [started, gate] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+      const started = yield* Deferred.make<void>()
+      const gate = yield* Deferred.make<void>()
       const options = pressAt(50)
       const s = yield* Drag.start(held(started, gate), options)
       yield* s.move(sample(150, 1))
@@ -72,7 +73,8 @@ describe("Drag session: awaitSettled", () => {
     "returns, rather than hang, when the session's scope closes under a render that never lands",
     () =>
       Effect.gen(function*() {
-        const [started, never] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+        const started = yield* Deferred.make<void>()
+        const never = yield* Deferred.make<void>()
         const scope = yield* Scope.make()
         const s = yield* Drag.start(held(started, never), pressAt(50)).pipe(Scope.provide(scope))
         yield* Deferred.await(started)

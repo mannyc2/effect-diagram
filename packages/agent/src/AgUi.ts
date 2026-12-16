@@ -99,7 +99,9 @@ const DRAWING: ReadonlySet<string> = /*#__PURE__*/ new Set(["draw", "check", "ed
 
 /** The model's text from its opening `{` to the brace that closes it, or to the end while it is still open. */
 const objectFrom = (text: string, from: number): string => {
-  let [depth, quoted, escaped] = [0, false, false]
+  let depth = 0
+  let quoted = false
+  let escaped = false
   for (let i = from; i < text.length; i++) {
     const c = text[i]
     if (quoted) {

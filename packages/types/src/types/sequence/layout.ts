@@ -61,7 +61,8 @@ const rules = (L: Lay) => {
     ...Array.map(L.messages, (p) => p.key),
     ...Array.map(L.notes, (p) => p.key)
   ])
-  const [kept, index]: [Array<Layout.Rule>, Array<number>] = [[], []]
+  const kept: Array<Layout.Rule> = []
+  const index: Array<number> = []
   for (const [i, r] of (L.context.settings.rules ?? []).entries()) {
     if (r._tag !== "Nudge") {
       kept.push(
@@ -210,7 +211,8 @@ const placeWords = (L: Lay, W: number, boxAt: BoxAt, nudges: ReadonlyMap<string,
     Array.some(L.bars, (b) => b.x < lx + w + 1 && b.x + BAR > lx - 1 && b.y0 < y1 && b.y1 > y0)
   for (const p of L.messages) {
     p.y = margin + (boxAt(p.key)?.y ?? 0) + p.lineDy
-    const [xa, xb] = [p.a.x, p.b.x]
+    const xa = p.a.x
+    const xb = p.b.x
     const self = p.a === p.b
     const lw = p.label?.box.width ?? 0
     const [lo, hi] = self ? [xa, xa + SELF_W + 2 * L.start + lw] : [Math.min(xa, xb), Math.max(xa, xb)]
@@ -228,7 +230,8 @@ const placeNotes = (L: Lay, W: number, boxAt: BoxAt, nudges: ReadonlyMap<string,
   const { margin, narrow } = L
   for (const p of L.notes) {
     p.y = margin + (boxAt(p.key)?.y ?? 0) + 4
-    const [l, r] = [p.at.x - NOTE_OVER, (p.and ?? p.at).x + NOTE_OVER]
+    const l = p.at.x - NOTE_OVER
+    const r = (p.and ?? p.at).x + NOTE_OVER
     p.width = p.and === undefined ? p.w : Math.max(p.w, r - l)
     const beside = { left: p.at.x - NOTE_GAP - p.w, right: p.at.x + NOTE_GAP, over: p.at.x - p.w / 2 }[p.step.side]
     p.x = p.and === undefined ? beside : (l + r - p.width) / 2
@@ -244,7 +247,8 @@ const placeFrames = (L: Lay, W: number, lineY: (name: string) => number, shiftOf
   const { margin, narrow } = L
   for (const f of L.frames) {
     const box = boxAt(f.key)
-    const [lo, hi] = [f.min, f.max]
+    const lo = f.min
+    const hi = f.max
     if (box === undefined || lo === undefined || hi === undefined) continue
     // The frame item spans its outer lifelines (centred on one when it holds one); pads reach past them.
     const x0 = Math.min(lo.x, margin + box.x + shiftOf(lo)) - f.pad
@@ -261,13 +265,15 @@ const placeFrames = (L: Lay, W: number, lineY: (name: string) => number, shiftOf
   for (const f of [...L.frames].sort((a, b) => b.depth - a.depth)) {
     for (const g of f.inner) {
       if (g.w <= 0 || f.w <= 0) continue
-      const [x0, x1] = [Math.min(f.x, g.x - FRAME_NEST), Math.max(f.x + f.w, g.x + g.w + FRAME_NEST)]
+      const x0 = Math.min(f.x, g.x - FRAME_NEST)
+      const x1 = Math.max(f.x + f.w, g.x + g.w + FRAME_NEST)
       f.x = x0
       f.w = x1 - x0
     }
   }
   for (const f of narrow ? L.frames : []) {
-    const [x0, x1] = [Math.max(margin / 2 + 4 * f.depth, f.x), Math.min(W - margin / 2 - 4 * f.depth, f.x + f.w)]
+    const x0 = Math.max(margin / 2 + 4 * f.depth, f.x)
+    const x1 = Math.min(W - margin / 2 - 4 * f.depth, f.x + f.w)
     f.x = x0
     f.w = x1 - x0
   }

@@ -106,7 +106,8 @@ const rad = (deg: number): number => (deg * Math.PI) / 180
 
 /** `v` turned by `deg` degrees clockwise (on a screen whose y points down). */
 const turn = (v: Point, deg: number): Point => {
-  const [c, s] = [Math.cos(rad(deg)), Math.sin(rad(deg))]
+  const c = Math.cos(rad(deg))
+  const s = Math.sin(rad(deg))
   return { x: c * v.x - s * v.y, y: s * v.x + c * v.y }
 }
 
@@ -117,12 +118,14 @@ const finite = (v: number | undefined, fallback: number): number =>
 /** The camera that frames a world box in a viewport of the given size, centred, unturned. */
 export const fitBox = (box: Box, viewport: Size, options?: FitCameraOptions): Camera => {
   const padding = finite(options?.padding, 24)
-  const [least, most] = [finite(options?.minZoom, 0.1), finite(options?.maxZoom, 8)]
+  const least = finite(options?.minZoom, 0.1)
+  const most = finite(options?.maxZoom, 8)
   const room = {
     width: Number.max(1, viewport.width - 2 * padding),
     height: Number.max(1, viewport.height - 2 * padding)
   }
-  const [across, down] = [room.width / box.width, room.height / box.height]
+  const across = room.width / box.width
+  const down = room.height / box.height
   const wanted = options?.fit === "cover" ? Number.max(across, down) : Number.min(across, down)
   const zoom = Number.clamp(globalThis.Number.isNaN(wanted) ? most : wanted, { minimum: least, maximum: most })
   return make({ x: box.x + box.width / 2, y: box.y + box.height / 2, zoom })
@@ -217,7 +220,8 @@ export const fromSpace: {
 
 /** The SVG map (`x' = a x + c y + e`, `y' = b x + d y + f`) a camera makes in a viewport of the given size. */
 export const toMatrix = (camera: Camera, viewport: Size): Matrix => {
-  const [c, s] = [Math.cos(rad(camera.rotate)) * camera.zoom, Math.sin(rad(camera.rotate)) * camera.zoom]
+  const c = Math.cos(rad(camera.rotate)) * camera.zoom
+  const s = Math.sin(rad(camera.rotate)) * camera.zoom
   return [
     c,
     s,
@@ -243,9 +247,11 @@ const flight = (
 ): readonly [number, number, number] => {
   const [ux0, uy0, w0] = from
   const [ux1, uy1, w1] = to
-  const [dx, dy] = [ux1 - ux0, uy1 - uy0]
+  const dx = ux1 - ux0
+  const dy = uy1 - uy0
   const d2 = dx * dx + dy * dy
-  const [rho2, rho4] = [rho * rho, rho ** 4]
+  const rho2 = rho * rho
+  const rho4 = rho ** 4
   if (d2 < SMALL) {
     const S = Math.log(w1 / w0) / rho
     return [ux0 + t * dx, uy0 + t * dy, w0 * Math.exp(rho * t * S)]
@@ -253,7 +259,8 @@ const flight = (
   const d1 = Math.sqrt(d2)
   const b0 = (w1 * w1 - w0 * w0 + rho4 * d2) / (2 * w0 * rho2 * d1)
   const b1 = (w1 * w1 - w0 * w0 - rho4 * d2) / (2 * w1 * rho2 * d1)
-  const [r0, r1] = [-Math.asinh(b0), -Math.asinh(b1)]
+  const r0 = -Math.asinh(b0)
+  const r1 = -Math.asinh(b1)
   const s = (t * (r1 - r0)) / rho
   const u = (w0 / (rho2 * d1)) * (Math.sinh(rho * s) / Math.cosh(rho * s + r0))
   return [ux0 + u * dx, uy0 + u * dy, (w0 * Math.cosh(r0)) / Math.cosh(rho * s + r0)]

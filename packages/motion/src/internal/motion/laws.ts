@@ -62,11 +62,9 @@ const outcome = <A, E>(law: string, runs: number, result: Arbitrary.CheckResult<
 
 const lengthsSane = <S, R>(move: Move<S, R>): boolean =>
   Array.every(move.keys, (k) => {
-    const [min, natural, max] = [
-      Duration.toMillis(k.length.min),
-      Duration.toMillis(k.length.natural),
-      Duration.toMillis(k.length.max)
-    ]
+    const min = Duration.toMillis(k.length.min)
+    const natural = Duration.toMillis(k.length.natural)
+    const max = Duration.toMillis(k.length.max)
     return Number.isFinite(natural) && 0 <= min && min <= natural && natural <= max && k.freeze >= 0
   })
 

@@ -37,16 +37,15 @@ const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Corners => {
   const ys: Array<number> = []
   for (const c of Scene.outline(m).contours) {
     for (let i = 0; i + 1 < c.points.length; i += 2) {
-      const [x, y] = [c.points[i] ?? 0, c.points[i + 1] ?? 0]
+      const x = c.points[i] ?? 0
+      const y = c.points[i + 1] ?? 0
       xs.push(w[0] * x + w[2] * y + w[4])
       ys.push(w[1] * x + w[3] * y + w[5])
     }
   }
   const grow = ((m.paint?.strokeWidth ?? 0) / 2) * Math.max(Math.hypot(w[0], w[1]), Math.hypot(w[2], w[3])) + 1
-  const [lo, hi] = [
-    (v: Array<number>) => Array.reduce(v, Infinity, (a, b) => Math.min(a, b)),
-    (v: Array<number>) => Array.reduce(v, -Infinity, (a, b) => Math.max(a, b))
-  ]
+  const lo = (v: Array<number>) => Array.reduce(v, Infinity, (a, b) => Math.min(a, b))
+  const hi = (v: Array<number>) => Array.reduce(v, -Infinity, (a, b) => Math.max(a, b))
   return { x0: lo(xs) - grow, y0: lo(ys) - grow, x1: hi(xs) + grow, y1: hi(ys) + grow }
 }
 
@@ -115,7 +114,8 @@ const EPS = 1e-9
 
 /** How much `m` scales, when it scales evenly (turned or flipped, but not stretched or skewed). */
 const evenScale = (m: Matrix): number | undefined => {
-  const [sx, sy] = [Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3])]
+  const sx = Math.hypot(m[0], m[1])
+  const sy = Math.hypot(m[2], m[3])
   const dot = m[0] * m[2] + m[1] * m[3]
   return Math.abs(sx - sy) <= EPS * Math.max(1, sx) && Math.abs(dot) <= EPS * Math.max(1, sx * sy) ? sx : undefined
 }
@@ -134,7 +134,8 @@ const mapped = (outline: Scene.Outline, m: Matrix): Scene.Outline => ({
   contours: Array.map(outline.contours, (c) => {
     const points: Array<number> = []
     for (let i = 0; i + 1 < c.points.length; i += 2) {
-      const [x, y] = [c.points[i] ?? 0, c.points[i + 1] ?? 0]
+      const x = c.points[i] ?? 0
+      const y = c.points[i + 1] ?? 0
       points.push(m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5])
     }
     return { points, closed: c.closed }

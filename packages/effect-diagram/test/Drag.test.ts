@@ -80,6 +80,36 @@ const moveTo = <A>(session: Drag.Session<KanbanModel, A>, at: Scene.Point, seq: 
     return yield* session.latest
   })
 
+/**
+ * The docs card dragged toward Done by `spec`, every render of it failing (a defect, not an interrupt) once `gate`
+ * opens: the target, and how many renders ran.
+ */
+const failing = (spec: Drag.Spec<KanbanModel, Diagram.Choice>, gate: Effect.Effect<void>) => {
+  const ran = { calls: 0 }
+  const target: Diagram.DragTarget<KanbanModel> = {
+    ...Diagram.dragTarget(Kanban, { drag: () => spec }),
+    render: () =>
+      Effect.andThen(
+        gate,
+        Effect.sync(() => {
+          ran.calls++
+          throw new Error("boom")
+        })
+      )
+  }
+  return { target, ran }
+}
+
+/** What the drag shows once settled, and what a drop lands on. */
+const outcome = (s: Drag.Session<KanbanModel, Diagram.Choice>) =>
+  Effect.gen(function*() {
+    yield* s.awaitSettled
+    return { shown: (yield* s.latest).matchId, drop: yield* s.drop }
+  })
+
+/** A refused state: nothing shown, nothing to drop on. */
+const REFUSED = { shown: "", drop: Option.none() }
+
 layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
   it.effect("renders the states behind the pointer nearest first", () =>
     Effect.gen(function*() {
@@ -258,7 +288,9 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       )
       expect(Drag.transitions(branched).branch).toEqual({ duration: 120, curve: "linear" })
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
   it.effect("during and onDrop compose inner-before-outer (bug #13)", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Kanban, KB)
@@ -362,38 +394,11 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
       expect(pointer).toEqual({ x: 50, y: 25 })
     }))
 
-  /**
-   * The docs card dragged toward Done by `spec`, every render of it failing (a defect, not an interrupt) once `gate`
-   * opens: the target, and how many renders ran.
-   */
-  const failing = (spec: Drag.Spec<KanbanModel, Diagram.Choice>, gate: Effect.Effect<void>) => {
-    const ran = { calls: 0 }
-    const target: Diagram.DragTarget<KanbanModel> = {
-      ...Diagram.dragTarget(Kanban, { drag: () => spec }),
-      render: () =>
-        Effect.andThen(
-          gate,
-          Effect.sync(() => {
-            ran.calls++
-            throw new Error("boom")
-          })
-        )
-    }
-    return { target, ran }
-  }
-  /** What the drag shows once settled, and what a drop lands on. */
-  const outcome = (s: Drag.Session<KanbanModel, Diagram.Choice>) =>
-    Effect.gen(function*() {
-      yield* s.awaitSettled
-      return { shown: (yield* s.latest).matchId, drop: yield* s.drop }
-    })
-  /** A refused state: nothing shown, nothing to drop on. */
-  const REFUSED = { shown: "", drop: Option.none() }
-
   it.effect("a render that fails runs once, not again for ever, and the drag settles", () =>
     Effect.gen(function*() {
       const { scene } = yield* Diagram.draw(Kanban, KB)
-      const [cardAt, doneAt] = [centre(scene, DOCS), centre(scene, "columns/done")]
+      const cardAt = centre(scene, DOCS)
+      const doneAt = centre(scene, "columns/done")
       const { ran, target } = failing(Drag.closest([Drag.fixed(moveDone, { guess: doneAt })]), Effect.void)
       const settled = yield* Effect.scoped(Effect.gen(function*() {
         const s = yield* Drag.start(target, { state: KB, scene, part: DOCS, pointer: Drag.sample(cardAt, 0, 0) })
@@ -410,7 +415,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
     () =>
       Effect.gen(function*() {
         const { scene } = yield* Diagram.draw(Kanban, KB)
-        const [cardAt, doneAt] = [centre(scene, DOCS), centre(scene, "columns/done")]
+        const cardAt = centre(scene, DOCS)
+        const doneAt = centre(scene, "columns/done")
         const open = yield* Deferred.make<void>()
         const spec = Drag.closest([Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: doneAt })])
         const { target } = failing(spec, Deferred.await(open))
@@ -431,7 +437,8 @@ layer(Testing.TestTextMetrics.layer())("Drag.start on diagrams", (it) => {
     () =>
       Effect.gen(function*() {
         const { scene } = yield* Diagram.draw(Kanban, KB)
-        const [cardAt, doneAt] = [centre(scene, DOCS), centre(scene, "columns/done")]
+        const cardAt = centre(scene, DOCS)
+        const doneAt = centre(scene, "columns/done")
         const { target } = failing(Drag.fixed<KanbanModel, Diagram.Choice>(moveDone, { guess: doneAt }), Effect.void)
         const after = yield* Effect.scoped(Effect.gen(function*() {
           const s = yield* Drag.start(target, { state: KB, scene, part: DOCS, pointer: Drag.sample(cardAt, 0, 0) })

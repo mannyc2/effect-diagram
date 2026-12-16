@@ -39,7 +39,8 @@ const text = (bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>) =>
 /** The bin on Bun, run to its end (in `cwd`, when given): its exit code, and what it printed on stdout and stderr. */
 const binIn = (cwd: string | undefined, ...argv: ReadonlyArray<string>) =>
   Effect.gen(function*() {
-    const [spawner, path] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* Path.Path]
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const path = yield* Path.Path
     const bin = path.join(import.meta.dirname, "../bin/effect-diagram.ts")
     const child = yield* spawner.spawn(
       ChildProcess.make("bun", ["--conditions=@effect-diagram/source", bin, ...argv], { cwd, stdin: "ignore" })
@@ -53,7 +54,8 @@ const bin = (...argv: ReadonlyArray<string>) => binIn(undefined, ...argv)
 
 /** A folder of the test's own, removed as its scope closes: `at` names a file in it, `put` writes one and names it. */
 const folder = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: "bin-" })
   const at = (name: string) => path.join(dir, name)
   return { dir, at, put: (name: string, content: string) => Effect.as(fs.writeFileString(at(name), content), at(name)) }

@@ -53,7 +53,8 @@ layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
           }
           const edge = mark(scene, m.part)
           const pts = edge?._tag === "Path" ? edge.outline.contours[0]?.points ?? [] : []
-          const [a, b] = [nearest(pts[0] ?? 0), nearest(pts.at(-2) ?? 0)]
+          const a = nearest(pts[0] ?? 0)
+          const b = nearest(pts.at(-2) ?? 0)
           if (a === b) continue
           const words = Number.ReducerMax.combineAll(m.widths ?? [0])
           expect(Math.abs(b - a) + 0.5, `#${i} ${m.id}`).toBeGreaterThanOrEqual(words)
@@ -181,7 +182,9 @@ sequenceDiagram
       ])
     expect(read(write(model).text)).toEqual(model)
   })
+})
 
+layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
   it("reports lines it cannot read with their span, and what Mermaid cannot hold as lossy", () => {
     const at = (text: string) => Array.map(readAll(text).problems, (p) => [p.message, p.span])
     expect(at("sequenceDiagram\n  A->>B: ok\n  A=>B: no")[0]).toEqual([
@@ -277,7 +280,8 @@ sequenceDiagram
       const bars = (yield* draw(
         read("sequenceDiagram\n  A->>+B: one\n  A->>+B: two\n  B-->>-A: back\n  B-->>-A: done")
       )).scene
-      const [one, two] = [box(bars, "participants/B.bar"), box(bars, "participants/B.bar2")]
+      const one = box(bars, "participants/B.bar")
+      const two = box(bars, "participants/B.bar2")
       expect(two.x).toBeGreaterThan(one.x)
       expect(one.y + one.height).toBeGreaterThan(two.y + two.height)
       const numbered = yield* draw(
@@ -343,7 +347,9 @@ sequenceDiagram
       const tight = (yield* draw(model, undefined, { spacing: { node: 16, rank: 24 } })).scene
       expect(tight.width).toBeLessThan(plain.width)
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Sequence", (it) => {
   it.effect(
     "narrow: words cut a bar as they cut a lifeline (#32 at 260), and start at the sender where they fit (#16 at 390)",
     () =>
@@ -355,7 +361,8 @@ sequenceDiagram
           m._tag === "Rect" && /\.bar\d*(\.\d+)?$/.test(m.id))
         for (const w of words) {
           for (const b of bars) {
-            const [p, q] = [Scene.bounds([w]), Scene.bounds([b])]
+            const p = Scene.bounds([w])
+            const q = Scene.bounds([b])
             // Bounds take in the bar's border: a hit is more than its width deep.
             const hits = p.x < q.x + q.width - 1 && q.x + 1 < p.x + p.width && p.y < q.y + q.height - 1 &&
               q.y + 1 < p.y + p.height
@@ -389,7 +396,8 @@ sequenceDiagram
       const { scene } = yield* draw(model, 390)
       expect([scene.fit.form, scene.fit.scale]).toEqual(["narrow", 1])
       expect(scene.width).toBeLessThanOrEqual(390)
-      const [head, around] = [box(scene, "participants/token"), box(scene, "boxes/box1")]
+      const head = box(scene, "participants/token")
+      const around = box(scene, "boxes/box1")
       expect(around.x + around.width - (head.x + head.width)).toBeCloseTo(12, 0)
     }).pipe(Effect.provideService(Text.TextMetrics, Text.metricsBuiltin)))
 

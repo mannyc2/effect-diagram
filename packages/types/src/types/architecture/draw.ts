@@ -108,7 +108,8 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): K
   const ports: Array<Layout.Rule> = []
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${keys[i] ?? ""}`
-    const [a, b] = [parts.get(e.from), parts.get(e.to)]
+    const a = parts.get(e.from)
+    const b = parts.get(e.to)
     if (a === undefined || b === undefined) {
       problems.push(
         Problem.make("omitted", `/${key}`, `the edge's end ${a === undefined ? e.from : e.to} is no service`)
@@ -117,7 +118,8 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): K
     }
     ports.push({ _tag: "Port", lines: [key], end: "from", side: e.fromSide })
     ports.push({ _tag: "Port", lines: [key], end: "to", side: e.toSide })
-    const [head, tail] = [e.arrow === "to" || e.arrow === "both", e.arrow === "from" || e.arrow === "both"]
+    const head = e.arrow === "to" || e.arrow === "both"
+    const tail = e.arrow === "from" || e.arrow === "both"
     return [{
       key,
       id: keys[i] ?? "",
@@ -195,7 +197,8 @@ export const engines: ReadonlyArray<Layout.Engine> = [Layout.grid, Layout.layere
 
 /** A box's corners, x0 y0 x1 y1, round a run of x y numbers. */
 const corners = (q: ReadonlyArray<number>) => {
-  const [xs, ys] = [Array.filter(q, (_, i) => i % 2 === 0), Array.filter(q, (_, i) => i % 2 === 1)]
+  const xs = Array.filter(q, (_, i) => i % 2 === 0)
+  const ys = Array.filter(q, (_, i) => i % 2 === 1)
   return [
     Number.ReducerMin.combineAll(xs),
     Number.ReducerMin.combineAll(ys),

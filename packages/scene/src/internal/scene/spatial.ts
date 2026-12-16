@@ -35,7 +35,10 @@ interface Tree {
 const trees = /*#__PURE__*/ new WeakMap<Scene.Scene, Tree>()
 
 const around = (nodes: ReadonlyArray<Node>, children: ReadonlyArray<Node>, marks: ReadonlyArray<number>): Node => {
-  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
   for (const n of nodes) {
     x0 = Math.min(x0, n.x0)
     y0 = Math.min(y0, n.y0)
@@ -84,7 +87,10 @@ const meets = (n: Node, x0: number, y0: number, x1: number, y1: number): boolean
 /** The indices of the marks whose boxes meet a box (edges touching count), in the scene's order. */
 export const searchIndices = (scene: Scene.Scene, box: Box): Array<number> => {
   const { root } = build(scene)
-  const [x0, y0, x1, y1] = [box.x, box.y, box.x + box.width, box.y + box.height]
+  const x0 = box.x
+  const y0 = box.y
+  const x1 = box.x + box.width
+  const y1 = box.y + box.height
   const out: Array<number> = []
   const walk = (n: Node): void => {
     if (!meets(n, x0, y0, x1, y1)) return

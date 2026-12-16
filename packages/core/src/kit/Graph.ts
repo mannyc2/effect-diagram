@@ -15,13 +15,13 @@
  *
  * @since 1.0.0
  */
-export { draw, DRAWS, EDGES, engines, forms } from "../internal/kits/graph.ts"
+export { addNotes, draw, DRAWS, EDGES, engines, forms, missingEnd, omit, TRIANGLE } from "../internal/kits/graph.ts"
 export type { Arranged } from "../internal/kits/graphArrange.ts"
-export { addNotes, missingEnd, omit, TRIANGLE } from "../internal/kits/graphCards.ts"
 export {
   type EdgeSpec,
   type GroupSpec,
   type ImageSpec,
+  needs,
   type NodeSpec,
   type PartSpec,
   prepare,
@@ -33,4 +33,3 @@ export {
   type PreparedPicture,
   type Spec
 } from "../internal/kits/graphPrepare.ts"
-export { needs } from "../internal/kits/needs.ts"

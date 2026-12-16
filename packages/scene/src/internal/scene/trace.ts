@@ -58,14 +58,18 @@ const bern = (b0: number, b1: number, b2: number, b3: number, s: number): number
  */
 const casteljau = (b0: number, b1: number, b2: number, b3: number, s: number): number => {
   const lerp = (a: number, b: number) => a + (b - a) * s
-  const [c0, c1, c2] = [lerp(b0, b1), lerp(b1, b2), lerp(b2, b3)]
+  const c0 = lerp(b0, b1)
+  const c1 = lerp(b1, b2)
+  const c2 = lerp(b2, b3)
   return lerp(lerp(c0, c1), lerp(c1, c2))
 }
 
 /** Where a cubic's derivative is 0 inside (0, 1), in order: the ends of the stretches where it runs one way. */
 const turns = (b0: number, b1: number, b2: number, b3: number): Array<number> => {
   // f'(s) / 3 = a s² + b s + c
-  const [a, b, c] = [b3 - 3 * b2 + 3 * b1 - b0, 2 * (b2 - 2 * b1 + b0), b1 - b0]
+  const a = b3 - 3 * b2 + 3 * b1 - b0
+  const b = 2 * (b2 - 2 * b1 + b0)
+  const c = b1 - b0
   const roots: Array<number> = []
   if (Math.abs(a) <= 1e-12 * (Math.abs(b) + Math.abs(c))) {
     if (b !== 0) roots.push(-c / b)
@@ -86,8 +90,10 @@ const roots = (b0: number, b1: number, b2: number, b3: number): Array<number> =>
   const cuts = [0, ...turns(b0, b1, b2, b3), 1]
   const out: Array<number> = []
   for (let i = 0; i + 1 < cuts.length; i++) {
-    let [lo, hi] = [cuts[i] ?? 0, cuts[i + 1] ?? 1]
-    let [flo, fhi] = [bern(b0, b1, b2, b3, lo), bern(b0, b1, b2, b3, hi)]
+    let lo = cuts[i] ?? 0
+    let hi = cuts[i + 1] ?? 1
+    let flo = bern(b0, b1, b2, b3, lo)
+    let fhi = bern(b0, b1, b2, b3, hi)
     // A root at a cut is the next stretch's start, so taken there; the last stretch's end has no next stretch.
     if (flo === 0 || fhi === 0) {
       if (flo === 0) out.push(lo)
@@ -99,9 +105,16 @@ const roots = (b0: number, b1: number, b2: number, b3: number): Array<number> =>
       const mid = (lo + hi) / 2
       if (mid === lo || mid === hi) break
       const fm = bern(b0, b1, b2, b3, mid)
-      if (fm === 0) [lo, hi] = [mid, mid]
-      else if (fm > 0 === flo > 0) [lo, flo] = [mid, fm]
-      else [hi, fhi] = [mid, fm]
+      if (fm === 0) {
+        lo = mid
+        hi = mid
+      } else if (fm > 0 === flo > 0) {
+        lo = mid
+        flo = fm
+      } else {
+        hi = mid
+        fhi = fm
+      }
     }
     out.push(Math.abs(flo) <= Math.abs(fhi) ? lo : hi)
   }
@@ -136,7 +149,9 @@ const ALONG = 1e-9
  * and both ends of one that lies along the line (each control point on it, to a billionth of its distance from `o`).
  */
 const crossings = (outline: Scene.Outline, o: Point, d: Point): Array<Crossing> => {
-  const [nx, ny, unit] = [-d.y, d.x, Math.hypot(d.x, d.y)]
+  const nx = -d.y
+  const ny = d.x
+  const unit = Math.hypot(d.x, d.y)
   const out: Array<Crossing> = []
   for (const c of outline.contours) {
     const p = closedPoints(c)
@@ -157,8 +172,11 @@ const crossings = (outline: Scene.Outline, o: Point, d: Point): Array<Crossing> 
 /** The point inside rings farthest from their edges, found on a grid that closes in on the best cell 6 times. */
 const polylabel = (outline: Scene.Outline, box: Scene.Box): Point => {
   const f = flatOf(outline, undefined)
-  let [cx, cy, half] = [box.x + box.width / 2, box.y + box.height / 2, Math.max(box.width, box.height) / 2]
-  let [best, score] = [{ x: cx, y: cy }, -1]
+  let cx = box.x + box.width / 2
+  let cy = box.y + box.height / 2
+  let half = Math.max(box.width, box.height) / 2
+  let best = { x: cx, y: cy }
+  let score = -1
   for (let level = 0; level < 6 && half > 0; level++) {
     const step = half / 4
     for (let i = -4; i <= 4; i++) {
@@ -166,18 +184,25 @@ const polylabel = (outline: Scene.Outline, box: Scene.Box): Point => {
         const at = { x: cx + i * step, y: cy + j * step }
         if (!inside(f.rings, f.fillRule, at.x, at.y)) continue
         const d = flatDistance(f, at, true)
-        if (d > score) [best, score] = [at, d]
+        if (d > score) {
+          best = at
+          score = d
+        }
       }
     }
-    ;[cx, cy, half] = [best.x, best.y, step]
+    cx = best.x
+    cy = best.y
+    half = step
   }
   return best
 }
 
 /** Where a ray leaves (or, for `"first"`, enters) a box, where it starts if the box has no area; none when it misses. */
 const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | undefined => {
-  let [enter, exit] = [-Infinity, Infinity]
-  let [inTangent, outTangent] = [{ x: 0, y: 1 }, { x: 0, y: 1 }]
+  let enter = -Infinity
+  let exit = Infinity
+  let inTangent = { x: 0, y: 1 }
+  let outTangent = { x: 0, y: 1 }
   for (
     const [p, dp, lo, hi, side] of [[o.x, d.x, b.x, b.x + b.width, { x: 0, y: 1 }], [o.y, d.y, b.y, b.y + b.height, {
       x: 1,
@@ -188,9 +213,16 @@ const boxExit = (b: Scene.Box, o: Point, d: Point, first: boolean): Crossing | u
       if (!Number.between(p, { minimum: lo, maximum: hi })) return undefined
       continue
     }
-    const [t0, t1] = [Math.min((lo - p) / dp, (hi - p) / dp), Math.max((lo - p) / dp, (hi - p) / dp)]
-    if (t0 > enter) [enter, inTangent] = [t0, side]
-    if (t1 < exit) [exit, outTangent] = [t1, side]
+    const t0 = Math.min((lo - p) / dp, (hi - p) / dp)
+    const t1 = Math.max((lo - p) / dp, (hi - p) / dp)
+    if (t0 > enter) {
+      enter = t0
+      inTangent = side
+    }
+    if (t1 < exit) {
+      exit = t1
+      outTangent = side
+    }
   }
   if (exit < 0 || enter > exit) return undefined
   const t = first && enter > 0 ? enter : exit
@@ -263,15 +295,20 @@ const dot = (a: Point, b: Point): number => a.x * b.x + a.y * b.y
 
 /** The least and the most of `g · p` over an outline's points: each cubic's ends, and where it turns along `g`. */
 const spanAlong = (own: Scene.Outline, g: Point): readonly [number, number] => {
-  let [lo, hi] = [Infinity, -Infinity]
+  let lo = Infinity
+  let hi = -Infinity
   for (const c of own.contours) {
     const p = closedPoints(c)
     const f = (k: number) => g.x * (p[k] ?? 0) + g.y * (p[k + 1] ?? 0)
     for (let i = 0; i + 7 < p.length; i += 6) {
-      const [b0, b1, b2, b3] = [f(i), f(i + 2), f(i + 4), f(i + 6)]
+      const b0 = f(i)
+      const b1 = f(i + 2)
+      const b2 = f(i + 4)
+      const b3 = f(i + 6)
       for (const s of [0, ...turns(b0, b1, b2, b3), 1]) {
         const v = bern(b0, b1, b2, b3, s)
-        ;[lo, hi] = [Math.min(lo, v), Math.max(hi, v)]
+        lo = Math.min(lo, v)
+        hi = Math.max(hi, v)
       }
     }
   }
@@ -291,7 +328,8 @@ const flattened = (self: Mark, map: Matrix, direction: Point, options?: TraceOpt
   const own = self._tag === "Path" ? self.outline : outline(self)
   const box = flatOf(own, undefined).box
   if (!Array.every(map, globalThis.Number.isFinite) || !finite(box)) return Option.none()
-  const [a, b] = [Math.hypot(map[0], map[1]), Math.hypot(map[2], map[3])]
+  const a = Math.hypot(map[0], map[1])
+  const b = Math.hypot(map[2], map[3])
   const along = a === 0 && b === 0
     ? { x: 1, y: 0 }
     : a >= b

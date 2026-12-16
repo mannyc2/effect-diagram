@@ -98,7 +98,8 @@ export interface Quoting {
  */
 export const unquote = (s: string, o?: Quoting): string => {
   if (s.length < 2) return s
-  const [first, last] = [s[0], s[s.length - 1]]
+  const first = s[0]
+  const last = s[s.length - 1]
   const inside = String.slice(s, 1, -1)
   if (first === "'" && last === "'" && o?.single !== undefined) {
     return o.single === "''" ? String.replace(inside, /''/g, "'") : escaped(inside, o)

@@ -46,7 +46,8 @@ describe("Watch.loop", () => {
           (n) => say(`released ${n}`)
         )
       )
-      const [changes, ran] = [yield* Queue.unbounded<void>(), yield* Queue.unbounded<void>()]
+      const changes = yield* Queue.unbounded<void>()
+      const ran = yield* Queue.unbounded<void>()
       const run = Effect.gen(function*() {
         yield* say(`ran on ${yield* Build}`)
         yield* Queue.offer(ran, undefined)
@@ -86,12 +87,14 @@ const reading = (bytes: Stream.Stream<Uint8Array, PlatformError.PlatformError>) 
 /** The bin on Bun, in `cwd`, killed as the scope closes: what it says on stdout and stderr, and how to stop it. */
 const binIn = (cwd: string, ...argv: ReadonlyArray<string>) =>
   Effect.gen(function*() {
-    const [spawner, path] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* Path.Path]
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const path = yield* Path.Path
     const bin = path.join(import.meta.dirname, "../bin/effect-diagram.ts")
     const child = yield* spawner.spawn(
       ChildProcess.make("bun", ["--conditions=@effect-diagram/source", bin, ...argv], { cwd, stdin: "ignore" })
     )
-    const [stdout, stderr] = [yield* reading(child.stdout), yield* reading(child.stderr)]
+    const stdout = yield* reading(child.stdout)
+    const stderr = yield* reading(child.stderr)
     return { stdout, stderr, stop: child.kill({ forceKillAfter: Duration.seconds(5) }) }
   })
 
@@ -128,7 +131,8 @@ describe("--watch", () => {
     "draws again when a module the config imports changes, then the diagram, each build released before the next",
     () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const dir = yield* fs.makeTempDirectoryScoped({ prefix: "watch-" })
         const at = (name: string) => path.join(dir, name)
         // The config imports effect and effect-diagram as a project's own would: from its folder's node_modules.

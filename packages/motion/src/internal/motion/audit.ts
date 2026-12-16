@@ -105,7 +105,8 @@ const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Scene.Box =>
  * nothing to read, so nothing to check. Text partly in the frame stays, and is checked.
  */
 const onFrame = (scene: Scene.Scene): Scene.Scene => {
-  const [w, h] = [scene.width, scene.height]
+  const w = scene.width
+  const h = scene.height
   const seen = (b: Scene.Box) => b.x < w && b.y < h && b.x + b.width > 0 && b.y + b.height > 0
   const marks = Array.filter(scene.marks, (m) => m._tag !== "Text" || seen(drawnBox(scene, m)))
   return marks.length === scene.marks.length ? scene : { ...scene, marks }

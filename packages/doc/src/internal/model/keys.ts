@@ -350,7 +350,8 @@ export const selectIn = (model: unknown, colls: ReadonlyArray<Coll>, selector: S
 export const distance = (a: string, b: string, cap = Infinity): number => {
   if (a === b) return 0
   if (Math.abs(a.length - b.length) > cap) return cap + 1
-  let [last, row]: [Array<number>, Array<number>] = [[], Array.makeBy(b.length + 1, (i) => i)]
+  let last: Array<number> = []
+  let row: Array<number> = Array.makeBy(b.length + 1, (i) => i)
   for (let i = 1; i <= a.length; i++) {
     const next = [i]
     let low = i
@@ -362,7 +363,8 @@ export const distance = (a: string, b: string, cap = Infinity): number => {
       if (v < low) low = v
     }
     if (low > cap) return cap + 1
-    ;[last, row] = [row, next]
+    last = row
+    row = next
   }
   return row[b.length] ?? 0
 }
@@ -388,7 +390,10 @@ export const nearest = (
     const limit = Math.min(cap, Number.isFinite(score) ? Math.ceil(score - bias) - 1 : cap)
     if (limit < 0) continue
     const d = distance(to, c, limit)
-    if (d <= limit && d + bias < score) [best, score] = [c, d + bias]
+    if (d <= limit && d + bias < score) {
+      best = c
+      score = d + bias
+    }
   }
   return best
 }

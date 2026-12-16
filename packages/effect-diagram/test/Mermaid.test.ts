@@ -188,7 +188,9 @@ describe("Mermaid", () => {
     const text = "---\ntitle: \"Say \\\"hi\\\"\\\\n\\u0041\nnext line\"\n---\ntoy\n  node a"
     expect(ok(text).model).toMatchObject({ title: "Say \"hi\"\\nA next line" })
   })
+})
 
+describe("Mermaid", () => {
   it("fixes state multi-line note indentation (#2) and gitGraph front matter round-trip (#3)", () => {
     const s = ok("stateDiagram-v2\n  s1\n  note right of s1\n    line one\n    line two\n  end note", [state])
     const writtenState = Mermaid.write(state)(s.model as Parameters<ReturnType<typeof Mermaid.write<any>>>[0])

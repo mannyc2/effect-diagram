@@ -39,7 +39,8 @@ const terminal = Terminal.make({
  */
 export const folder = (prefix: string) =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const dir = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix }))
     const at = (...names: ReadonlyArray<string>) => path.join(dir, ...names)
     return {
@@ -58,7 +59,8 @@ export const modules = () => {
       served.get(url)?.() ?? Promise.reject(new Error(`no module at ${url}`)),
     add: (file: string, mod: () => Promise<unknown>) =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         yield* fs.writeFileString(file, "export default {}\n")
         served.set((yield* path.toFileUrl(path.resolve(file))).href, mod)
         return file

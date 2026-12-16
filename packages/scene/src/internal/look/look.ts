@@ -54,7 +54,8 @@ export const combine = (a: Look.Override, b: Look.Override): Look.Override => {
     ? mergeFields(mergeFields({}, a.metrics ?? {}, METRIC_GROUPS), b.metrics ?? {}, METRIC_GROUPS)
     : undefined
   const rules = a.rules && b.rules ? [...a.rules, ...b.rules] : b.rules ?? a.rules
-  const [types, defs] = [mergeTypes(a.types, b.types), mergeDefs(a.defs, b.defs)]
+  const types = mergeTypes(a.types, b.types)
+  const defs = mergeDefs(a.defs, b.defs)
   return {
     ...out,
     ...(metrics && { metrics }),
@@ -69,7 +70,8 @@ export const merge = (look: Look.Look, ...overrides: ReadonlyArray<Look.Override
   Array.reduce(overrides, look, (out, o) => {
     if (o === undefined) return out
     const light = mergeDefined(out.light, o.light)
-    const [types, defs] = [mergeTypes(out.types, o.types), mergeDefs(out.defs, o.defs)]
+    const types = mergeTypes(out.types, o.types)
+    const defs = mergeDefs(out.defs, o.defs)
     return {
       ...out,
       name: o.name ?? out.name,
@@ -99,7 +101,7 @@ export const forType = (look: Look.Look, type: string): Look.Look => {
  * The rules one type sees, as `forType(look, type).rules` holds them, with nothing else of the look merged: a drawing
  * that paints by rules needs no more, so its entry carries no `merge`.
  */
-export const rulesOf = (look: Look.Look, type: string): ReadonlyArray<Look.Rule> => [
+const rulesOf = (look: Look.Look, type: string): ReadonlyArray<Look.Rule> => [
   ...look.rules,
   ...(look.types?.[type]?.rules ?? [])
 ]

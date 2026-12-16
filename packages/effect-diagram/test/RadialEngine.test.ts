@@ -43,7 +43,8 @@ const apart = (a: number, b: number) => Math.min(turn(a, b), turn(b, a))
 const overlaps = (graph: Layout.Graph, placed: Layout.Placed) =>
   Array.flatMap(graph.nodes, (a, i) =>
     Array.flatMap(graph.nodes.slice(i + 1), (b) => {
-      const [p, q] = [at(graph, placed, a.id), at(graph, placed, b.id)]
+      const p = at(graph, placed, a.id)
+      const q = at(graph, placed, b.id)
       return Math.abs(p.x - q.x) < (p.w + q.w) / 2 && Math.abs(p.y - q.y) < 20 ? [`${a.id}/${b.id}`] : []
     }))
 

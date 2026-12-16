@@ -91,7 +91,8 @@ const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
       const near = Option.match(String.indexOf(v, "/"), {
         onNone: () => Problem.suggest(v, Array.map(avail, ([, id]) => id)),
         onSome: (slash) => {
-          const [col, bare] = [String.slice(v, 0, slash), String.slice(v, slash + 1)]
+          const col = String.slice(v, 0, slash)
+          const bare = String.slice(v, slash + 1)
           return PLACED.includes(col)
             ? Option.map(
               Problem.suggest(bare, Array.map(Array.filter(avail, ([c]) => c === col), ([, id]) => id)),

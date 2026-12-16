@@ -213,7 +213,9 @@ const KEPT_SCENES = 1024
  * once and pasted (`reuse`).
  */
 const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(timeline: Seekable, options?: Options) {
-  const [r, scale, format] = [yield* Png.Rasterizer, options?.scale ?? 1, options?.format ?? "rgba"]
+  const r = yield* Png.Rasterizer
+  const scale = options?.scale ?? 1
+  const format = options?.format ?? "rgba"
   const invalid = badScale(scale)
   if (invalid !== undefined) return yield* invalid
   if (r.session === undefined && format === "rgba") {
@@ -240,7 +242,8 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
   )
   const needed = new Map<string, Text.Font>()
   for (const f of manifest.fonts) needed.set(fontKey(f), f)
-  const [fonts, tiles] = [yield* facesOf(needed.values()), yield* tilesFor(r, manifest.grains, scale)]
+  const fonts = yield* facesOf(needed.values())
+  const tiles = yield* tilesFor(r, manifest.grains, scale)
   const session = r.session === undefined ? oneByOne(r, scale) : yield* r.session({ scale, format, fonts })
   const picture = drawIn(session, format)
   // The pictures are scaled down through the session, several at once; each drawing is handed those it names.
@@ -277,7 +280,8 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
     reads.delete(i - 3)
     return out
   }
-  let [shown, svg]: [Scene.Scene | undefined, string | undefined] = [undefined, undefined]
+  let shown: Scene.Scene | undefined = undefined
+  let svg: string | undefined = undefined
   const due = (index: number): Effect.Effect<Due> =>
     Effect.gen(function*() {
       const time = at[index] ?? 0

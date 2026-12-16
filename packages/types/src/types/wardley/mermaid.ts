@@ -136,8 +136,10 @@ const clamp = (v: number) => Number.clamp(v, { minimum: 200, maximum: 10000 })
 const size = /*#__PURE__*/ R.rest<State>("size", (s, rest, cx) => {
   const p = PAIR.exec(rest)
   if (p === null) return cx.fail("size needs [width, height]")
-  const [w, h] = [globalThis.Number(p[1]), globalThis.Number(p[2])]
-  const [width, height] = [clamp(w), clamp(h)]
+  const w = globalThis.Number(p[1])
+  const h = globalThis.Number(p[2])
+  const width = clamp(w)
+  const height = clamp(h)
   if (width !== w || height !== h) R.lossy(cx, `size [${w}, ${h}] is kept within 200 to 10000`, "/size")
   s.size = { width, height }
 })
@@ -223,7 +225,8 @@ const finish = (s: State, cx: Cx): Model => {
   const links: Array<Link> = []
   const spans: Array<Problem.Span | undefined> = []
   Array.forEach(s.links, (l, i) => {
-    const [from, to] = [find(l.from), find(l.to)]
+    const from = find(l.from)
+    const to = find(l.to)
     if (from !== undefined && to !== undefined) {
       links.push({ ...l, from, to })
       spans.push(s.linkSpans[i])
@@ -334,7 +337,8 @@ const writeNodes = (m: Model, byId: ById, w: Grammar.Writer, report: Grammar.Rep
 /** The links, each between its ends' names, with its flow, its dashes and its label. */
 const writeLinks = (m: Model, byId: ById, w: Grammar.Writer): void => {
   for (const l of m.links) {
-    const [a, b] = [byId.get(l.from), byId.get(l.to)]
+    const a = byId.get(l.from)
+    const b = byId.get(l.to)
     const flow = l.flow === undefined ? "" : ` ${PORT[l.flow]}`
     const arrow = l.dashed === true ? " -.->" : flow === "" ? " ->" : ""
     w.line(

@@ -237,7 +237,9 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
       else w.line(`note for ${nameOf(n.for)} ${R.quote(n.text)}`)
     }
     const emitRel = (r: Model["relationships"][number]) => {
-      const [from, to, at] = [nameOf(r.from), nameOf(r.to), r.id ? `${r.id}@` : ""]
+      const from = nameOf(r.from)
+      const to = nameOf(r.to)
+      const at = r.id ? `${r.id}@` : ""
       if (r.type === "include" || r.type === "extend") {
         if (r.label !== undefined || (r.head ?? "arrow") !== "arrow" || r.tail !== undefined) {
           R.lossy({ report }, `the ${r.type} ${r.from}->${r.to} is written with its arrow alone`)

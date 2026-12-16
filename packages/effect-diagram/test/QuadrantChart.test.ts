@@ -164,7 +164,9 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
         }
       }
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
   it.effect("moves a name down its tile where points crowd its top, so no label or dot covers a name at 390 or 1440", () =>
     Effect.gen(function*() {
       // The docs' types by lines and documented examples: at 390 px the names wrap to two lines, and with every name at
@@ -220,7 +222,8 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
         a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
       // Where each name sits in its tile: at its top, its bottom or its middle.
       const where = (scene: Scene.Scene, q: string) => {
-        const [tile, name] = [box(scene, `quadrant.${q}`), box(scene, `quadrant.${q}.name`)]
+        const tile = box(scene, `quadrant.${q}`)
+        const name = box(scene, `quadrant.${q}.name`)
         const mid = name.y + name.height / 2 - (tile.y + tile.height / 2)
         return Math.abs(mid) < 2 ? "middle" : mid < 0 ? "top" : "bottom"
       }
@@ -254,12 +257,14 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
 
   it.effect("puts the x axis's ends above and the names in the middle when there are no points", () =>
     Effect.gen(function*() {
-      const [first, empty] = [models[0], models[1]]
+      const first = models[0]
+      const empty = models[1]
       assertDefined(first)
       assertDefined(empty)
       const { scene } = yield* draw(empty)
       expect(box(scene, "xAxis.low").y).toBeLessThan(box(scene, "quadrant.topLeft").y)
-      const [tile, name] = [box(scene, "quadrant.topLeft"), box(scene, "quadrant.topLeft.name")]
+      const tile = box(scene, "quadrant.topLeft")
+      const name = box(scene, "quadrant.topLeft.name")
       expect(Math.abs(name.y + name.height / 2 - (tile.y + tile.height / 2))).toBeLessThan(4)
       const full = (yield* draw(first)).scene
       expect(box(full, "xAxis.low").y).toBeGreaterThan(box(full, "quadrant.bottomLeft").y)
@@ -338,9 +343,11 @@ layer(Testing.TestTextMetrics.layer())("QuadrantChart", (it) => {
       // A point at the corner reads its slopes nudged back into the chart, not past its edge where nothing moves.
       const edged: Model = { points: [{ label: "a", x: 1, y: 1 }, { label: "b", x: 0.5, y: 0.5 }] }
       const edgedScene = (yield* draw(edged, 768)).scene
-      const [ea, eb] = [box(edgedScene, "points/a"), box(edgedScene, "points/b")]
+      const ea = box(edgedScene, "points/a")
+      const eb = box(edgedScene, "points/b")
       const from = { x: ea.x + ea.width / 2, y: ea.y + ea.height / 2 }
-      const [w, h] = [(ea.x - eb.x) / 0.5, (eb.y - ea.y) / 0.5]
+      const w = (ea.x - eb.x) / 0.5
+      const h = (eb.y - ea.y) / 0.5
       const back = yield* dragged(edged, edgedScene, from, { x: -w / 40, y: h / 40 }, 10)
       const inside = [back.x, back.y]
       expect(Array.map(inside, (v) => Math.abs(v - 0.75) < 0.01), Formatter.format(inside)).toEqual([true, true])

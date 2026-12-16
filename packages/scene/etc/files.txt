@@ -50,8 +50,6 @@ dist/internal/look/style.d.ts
 dist/internal/look/style.js
 dist/internal/scene/color.d.ts
 dist/internal/scene/color.js
-dist/internal/scene/defs.d.ts
-dist/internal/scene/defs.js
 dist/internal/scene/hit.d.ts
 dist/internal/scene/hit.js
 dist/internal/scene/ids.d.ts
@@ -70,6 +68,8 @@ dist/internal/scene/scene.d.ts
 dist/internal/scene/scene.js
 dist/internal/scene/sceneTypes.d.ts
 dist/internal/scene/sceneTypes.js
+dist/internal/scene/schema.d.ts
+dist/internal/scene/schema.js
 dist/internal/scene/space.d.ts
 dist/internal/scene/space.js
 dist/internal/scene/spatial.d.ts
@@ -84,8 +84,6 @@ dist/internal/visual/cache.d.ts
 dist/internal/visual/cache.js
 dist/internal/visual/emit.d.ts
 dist/internal/visual/emit.js
-dist/internal/visual/equal.d.ts
-dist/internal/visual/equal.js
 dist/internal/visual/ids.d.ts
 dist/internal/visual/ids.js
 dist/internal/visual/laid.d.ts
@@ -98,12 +96,8 @@ dist/internal/visual/links.d.ts
 dist/internal/visual/links.js
 dist/internal/visual/markers.d.ts
 dist/internal/visual/markers.js
-dist/internal/visual/names.d.ts
-dist/internal/visual/names.js
 dist/internal/visual/node.d.ts
 dist/internal/visual/node.js
-dist/internal/visual/order.d.ts
-dist/internal/visual/order.js
 dist/internal/visual/prepare.d.ts
 dist/internal/visual/prepare.js
 dist/internal/visual/refs.d.ts

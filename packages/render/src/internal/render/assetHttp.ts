@@ -274,16 +274,15 @@ export const layerHttp = (options: HttpAssetsOptions): Layer.Layer<Assets, never
 
       const load = (href: string): Effect.Effect<Uint8Array, AssetError> =>
         Effect.gen(function*() {
-          let [url, hops] = [
-            yield* Effect.fromResult(
-              Result.mapError(Url.fromString(href), () => refuse(href, "it is not a web address"))
-            ),
-            0
-          ]
+          let url = yield* Effect.fromResult(
+            Result.mapError(Url.fromString(href), () => refuse(href, "it is not a web address"))
+          )
+          let hops = 0
           while (true) {
             const next = yield* hop(href, url, hops)
             if (next._tag === "Bytes") return next.bytes
-            ;[url, hops] = [next.url, hops + 1]
+            url = next.url
+            hops = hops + 1
           }
         }).pipe(
           Effect.timeoutOrElse({

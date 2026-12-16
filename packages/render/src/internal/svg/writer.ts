@@ -121,7 +121,9 @@ const picture = (w: Writer, m: Scene.Mark, d: Pictured, fam: string): string => 
     attr("transform", m.transform && matrix(m.transform))
   }`
   if (d.clip === undefined) return `<image${attrMap(d.attrs)}${common}/>`
-  const [id, b, r] = [`${PREFIX}${idOf(m.id)}:clip`, d.clip.box, d.clip.radius]
+  const id = `${PREFIX}${idOf(m.id)}:clip`
+  const b = d.clip.box
+  const r = d.clip.radius
   const box = {
     x: num(b.x),
     y: num(b.y),
@@ -160,7 +162,8 @@ const element = (w: Writer, m: Scene.Mark, fam: string): string => {
  * effects and the blend outside it (`<g filter style>`), so a shadow falls the same way however the mark turns.
  */
 const styledElement = (w: Writer, m: Scene.Mark, fam: string): string => {
-  const [p, clip] = [m.paint, m.clip]
+  const p = m.paint
+  const clip = m.clip
   const inner = clip === undefined ?
     element(w, m, fam) :
     `<g${attr("transform", m.transform && matrix(m.transform))}${` clip-path="${url(define(w, clipNode(clip)))}"`}>${
@@ -269,7 +272,8 @@ export const writeSvg = (scene: Scene.Scene, options: Options, suffix: string): 
     fx: undefined
   }
   defineFills(w)
-  const fonts = fontsOf(scene), faceOf = fonts[0]?.family ?? ""
+  const fonts = fontsOf(scene)
+  const faceOf = fonts[0]?.family ?? ""
   const body = nodes(w, Scene.nested(scene), faceOf)
   const backing = backingOf(w, options.background)
   const { palette, style } = styleOf(w, options, fonts, faceOf)

@@ -86,7 +86,8 @@ const picturePaint = (p: Scene.Paint | undefined): Scene.Paint | undefined =>
 
 /** An image as `describeMark` gives it: placed by `Scene.placeImage`, or, with no address to load, a placeholder. */
 const describeImage = (m: Scene.Image, href: string | undefined, palette: Scene.Scene["palette"]): DescribedMark => {
-  const [w, h] = [Math.max(0, m.width), Math.max(0, m.height)]
+  const w = Math.max(0, m.width)
+  const h = Math.max(0, m.height)
   if (href === undefined) {
     const rx = m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
     return {
@@ -127,7 +128,8 @@ export const describeMark = (
 ): DescribedMark => {
   switch (m._tag) {
     case "Rect": {
-      const [w, h] = [Math.max(0, m.width), Math.max(0, m.height)]
+      const w = Math.max(0, m.width)
+      const h = Math.max(0, m.height)
       return {
         tag: "rect",
         fill: "none",
@@ -166,7 +168,9 @@ export const describeMark = (
       }
     }
     case "Text": {
-      const f = m.font, size = Math.max(0, f.size), lh = (f.lineHeight ?? 1.25) * size
+      const f = m.font
+      const size = Math.max(0, f.size)
+      const lh = (f.lineHeight ?? 1.25) * size
       return {
         tag: "text",
         fill: "text",
@@ -204,7 +208,10 @@ const contourData = ({ closed, points: p }: Scene.Contour): string => {
   const v = (i: number) => p[i] ?? 0
   let d = p.length < 2 ? "" : `M${num(v(0))} ${num(v(1))}`
   for (let i = 2; i + 5 < p.length; i += 6) {
-    const [x0, y0, x1, y1] = [v(i - 2), v(i - 1), v(i + 4), v(i + 5)]
+    const x0 = v(i - 2)
+    const y0 = v(i - 1)
+    const x1 = v(i + 4)
+    const y1 = v(i + 5)
     const off = (j: number) =>
       Math.abs((x1 - x0) * (v(j + 1) - y0) - (y1 - y0) * (v(j) - x0)) > 0.01 * Math.max(1, Math.hypot(x1 - x0, y1 - y0))
     // Written out, not mapped: through Effect's Array.map and join per segment, a morph's frames wrote a tenth slower.

@@ -35,7 +35,8 @@ export const span = (lo: number, hi: number): readonly [number, number] => {
   const big = Math.max(Math.abs(a), Math.abs(b), 1)
   if (b - a >= big * 1e-9) return [a, b]
   // One value: the axis runs from 0 to it, as a bar does; at 0, from 0 to 1, as an empty chart's does.
-  const [c, d] = [Math.min(a, 0), Math.max(b, 0)]
+  const c = Math.min(a, 0)
+  const d = Math.max(b, 0)
   return d - c >= big * 1e-9 ? [c, d] : [c, c + 1]
 }
 
@@ -62,10 +63,8 @@ const chartWidth = (
 ): readonly [W: number, margin: number] => {
   const m = context.look.metrics
   const room = Chart.room(context, "xychart", model.width ?? m.readingWidth)
-  const [W, margin] = [
-    Number.clamp(model.width ?? Infinity, { minimum: 80 * m.space.grid, maximum: room.width }),
-    room.margin
-  ]
+  const W = Number.clamp(model.width ?? Infinity, { minimum: 80 * m.space.grid, maximum: room.width })
+  const margin = room.margin
   if (model.width !== undefined && Math.abs(model.width - W) > 0.5) {
     const why = model.width > W ? "to fit its room" : "the narrowest an XY chart is drawn"
     const message = `the chart asks for ${model.width} px; drawn ${Math.round(W)} px wide, ${why}`
@@ -185,7 +184,8 @@ const rangeOf = (model: XyChart, bars: boolean, problems: Array<Problem.Problem>
   if (outside.length > 0) {
     const message = `the value axis (${lo} to ${hi}) is widened to hold ${Array.join(outside, ", ")}`
     problems.push(Problem.make("xychart/range", "/y", message, { related: outside }))
-    ;[lo, hi] = [Math.min(lo, Number.ReducerMin.combineAll(all)), Math.max(hi, Number.ReducerMax.combineAll(all))]
+    lo = Math.min(lo, Number.ReducerMin.combineAll(all))
+    hi = Math.max(hi, Number.ReducerMax.combineAll(all))
   }
   ;[lo, hi] = span(lo, hi)
   return { lo, hi, outside }
@@ -216,7 +216,9 @@ export type Prep = ReturnType<typeof prepare>
 
 /** Rules, order, the value range, fonts, the title and the legend: what every layout shares. */
 export const prepare = (model: XyChart, context: Diagram.DrawEnv) => {
-  const [{ settings, measure }, m, widest] = [context, context.look.metrics, new Map<string, number>()]
+  const { settings, measure } = context
+  const m = context.look.metrics
+  const widest = new Map<string, number>()
   const g = m.space.grid
   const parts: Array<Chart.Named> = [
     ...Array.map(model.rows, (row) => ({ collection: "rows", key: row.label, element: row })),

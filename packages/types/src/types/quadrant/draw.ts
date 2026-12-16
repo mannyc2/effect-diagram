@@ -107,7 +107,9 @@ const labelsAgainst = (
   const texts = [...names]
   let covered = 0
   const spots = Array.map(dots, (d) => {
-    const [w, h, a] = [d.b.width, d.b.height, d.r + g]
+    const w = d.b.width
+    const h = d.b.height
+    const a = d.r + g
     const score = (s: D.Rect) =>
       Array.reduce(texts, 0, (n, t) => n + (D.hits(s, t) ? 100 : 0)) +
       Array.reduce(discs, 0, (n, t) => n + (D.hits(s, t) ? 1 : 0))
@@ -221,7 +223,8 @@ const tileMarks = (
     ...Option.match(Array.findFirstIndex(named, (n) => n.q === q), {
       onNone: () => [],
       onSome: (i) => {
-        const [n, at] = [named[i], names[i]]
+        const n = named[i]
+        const at = names[i]
         const pos = (y: number) => ({ x: box.x + box.width / 2, top: y, anchor: "middle" as const, fill: "text2" })
         return n && at ? [Chart.text(`quadrant.${q}.name`, n.b, font, pos(at.y))] : []
       }
@@ -230,7 +233,8 @@ const tileMarks = (
 
 export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const { look, measure, settings } = context
-  const [m, ink] = [look.metrics, Chart.paints(look)]
+  const m = look.metrics
+  const ink = Chart.paints(look)
   const g = m.space.grid
   const parts = Array.map(model.points, (p) => ({ collection: "points", key: p.label, element: p }))
   const rules = Chart.rules(settings, parts, "quadrantChart", ["Size", "Nudge"])
@@ -251,16 +255,15 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const aside = col > 0 ? col + 2 * g : 0
   const width = Math.min(natW + aside, room)
   const title = D.heading(measure, m, model.title, margin, width - 2 * margin, 0)
-  const [head, left] = [margin + (title === undefined ? 0 : title.box.height + 3 * g), margin + aside]
+  const head = margin + (title === undefined ? 0 : title.box.height + 3 * g)
+  const left = margin + aside
   const plotW = Math.max(8 * g, width - margin - left)
   const xs = [words(model.xAxis?.low, plotW / 2 - 2 * g), words(model.xAxis?.high, plotW / 2 - 2 * g)]
   const row = Math.max(0, Number.ReducerMax.combineAll(Array.map(xs, (b) => b?.height ?? 0)))
   const across = row > 0 ? row + 2 * g : 0
   const plotH = (plotW * Math.max(8 * g, natH - 2 * margin - (head - margin) - across)) / Math.max(1, natW - 2 * margin)
-  const [shrink, base] = [
-    Math.min(1, plotW / Math.max(1, natW - 2 * margin)),
-    ink.series(["bar"])[0]?.colour ?? "accent"
-  ]
+  const shrink = Math.min(1, plotW / Math.max(1, natW - 2 * margin))
+  const base = ink.series(["bar"])[0]?.colour ?? "accent"
   const dots = Array.flatMap(model.points, (p, row) => {
     const st = context.style(`points/${p.label}`, "series")
     if (st.hidden === true) return []
@@ -278,7 +281,9 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
       paint
     }]
   })
-  const [top, tw, th] = [head + (dots.length === 0 ? across : 0), (plotW - g) / 2, (plotH - g) / 2]
+  const top = head + (dots.length === 0 ? across : 0)
+  const tw = (plotW - g) / 2
+  const th = (plotH - g) / 2
   const marks: Array<Scene.Mark> = title === undefined ? [] : [title.mark]
   const tiles = Array.map(QUADRANTS, (q, k) => ({
     q,
@@ -338,7 +343,8 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const baseBox = Scene.bounds(baseMarks)
   const nudged = Chart.applyNudges(baseMarks, moved)
   const box = Scene.bounds(nudged)
-  const [dx, dy] = [Math.max(0, -baseBox.x, -box.x), Math.max(0, -baseBox.y, -box.y)]
+  const dx = Math.max(0, -baseBox.x, -box.x)
+  const dy = Math.max(0, -baseBox.y, -box.y)
   const all = dx === 0 && dy === 0 ? nudged : Array.map(nudged, (k) => Scene.move(k, { x: dx, y: dy }))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin
   return Kernel.done(Chart.finish({

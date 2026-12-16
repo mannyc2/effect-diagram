@@ -44,9 +44,11 @@ const decodeManifest = Schema.decodeEffect(Manifest)
 
 it.effect("the face has every character the guide examples and the corpus draw, but the ones Geist has no glyph for", () =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const corpus = path.join(import.meta.dirname, "corpus")
-    const [have, lacking] = [new Set(chars), new Map<string, string>()]
+    const have = new Set(chars)
+    const lacking = new Map<string, string>()
     const look = (where: string, drawn: Scene.Scene) => {
       for (const mark of drawn.marks) {
         if (mark._tag !== "Text") continue
@@ -114,7 +116,8 @@ it.effect("the face has every character a type writes of its own: its catalog wo
     // says may lie outside the face, each named here with the modules that hold it.
     // The library's code: this package's src/, and the src/ of each package of the workspace it depends on (a group of
     // docs/layout.md each, once the library is split into them), a file by its path under its src/.
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const here = path.join(import.meta.dirname, "..")
     const { dependencies = {} } = yield* decodeManifest(yield* fs.readFileString(path.join(here, "package.json")))
     const roots = Array.prepend(
@@ -137,7 +140,8 @@ it.effect("the face has every character a type writes of its own: its catalog wo
       Array.flatten(listed),
       Order.mapInput(Order.String, ([, f]: readonly [string, string]) => f)
     )
-    const [have, outside] = [new Set(chars), new Map<string, Set<string>>()]
+    const have = new Set(chars)
+    const outside = new Map<string, Set<string>>()
     for (const [root, file] of files) {
       for (const c of yield* literals(path.join(root, file))) {
         if (code(c) > 0x7e && !have.has(c) && !ignored(c)) {

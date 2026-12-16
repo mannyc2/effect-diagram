@@ -126,11 +126,9 @@ const entryJson = (entry: FilmEntry) => ({
  */
 const readScript = <F>(facts: Schema.Codec<F, unknown>, script: FilmScript | undefined, at: string) => {
   const decode = Script.decode(facts)
-  const [kept, entries, problems] = [
-    Array.empty<number>(),
-    Array.empty<Script.Entry<F>>(),
-    Array.empty<Problem.Problem>()
-  ]
+  const kept = Array.empty<number>()
+  const entries = Array.empty<Script.Entry<F>>()
+  const problems = Array.empty<Problem.Problem>()
   Array.forEach(script?.entries ?? [], (entry, i) => {
     const one = decode({ entries: [entryJson(entry)] })
     if (Result.isSuccess(one)) {

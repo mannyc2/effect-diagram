@@ -134,7 +134,8 @@ const unpinned: Hosts = (camera) =>
  */
 const disagreeing: Hosts = (camera) =>
   Effect.gen(function*() {
-    const [one, two] = [yield* showing(sceneAt(50), camera), yield* showing(sceneAt(50), camera)]
+    const one = yield* showing(sceneAt(50), camera)
+    const two = yield* showing(sceneAt(50), camera)
     yield* two.input({ _tag: "Pinch", at: { x: 0, y: 0 }, scale: 2 })
     return [InteractionLaws.stageHost(one), InteractionLaws.stageHost(two, "second stage")] as const
   })

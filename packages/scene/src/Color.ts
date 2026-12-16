@@ -63,7 +63,8 @@ const fraction = (s: string | undefined): number =>
 const hue = (s: string | undefined): number => {
   const m = s === undefined ? null : ANGLE.exec(s)
   if (m === null) return NaN
-  const [v, unit] = [globalThis.Number(m[1]), m[2]]
+  const v = globalThis.Number(m[1])
+  const unit = m[2]
   const deg = unit === "turn" ? v * 360 : unit === "rad" ? (v * 180) / Math.PI : unit === "grad" ? v * 0.9 : v
   return ((deg % 360) + 360) % 360
 }
@@ -73,7 +74,8 @@ const fromHsl = (h: number, s: number, l: number): readonly [number, number, num
   if (!globalThis.Number.isFinite(h) || !globalThis.Number.isFinite(s) || !globalThis.Number.isFinite(l)) {
     return [NaN, NaN, NaN]
   }
-  const [sat, light] = [Number.clamp(s, { minimum: 0, maximum: 1 }), Number.clamp(l, { minimum: 0, maximum: 1 })]
+  const sat = Number.clamp(s, { minimum: 0, maximum: 1 })
+  const light = Number.clamp(l, { minimum: 0, maximum: 1 })
   const f = (n: number) => {
     const k = (n + h / 30) % 12
     return 255 * (light - sat * Math.min(light, 1 - light) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))
@@ -218,7 +220,8 @@ export const over = (fg: string, bg: string, alpha = 1): string => {
 const luminance = (c: Rgba): number => 0.2126 * linear(c[0]) + 0.7152 * linear(c[1]) + 0.0722 * linear(c[2])
 
 const contrast = (x: Rgba, y: Rgba): number => {
-  const [l1, l2] = [luminance(x), luminance(y)]
+  const l1 = luminance(x)
+  const l2 = luminance(y)
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)
 }
 

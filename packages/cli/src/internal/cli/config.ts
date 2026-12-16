@@ -197,7 +197,8 @@ const buildSlot = /*#__PURE__*/ Effect.fnUntraced(
 
 /** A config file's slots as one layer, built in order and checked, with `Loaded` saying which it fills. */
 const load = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
-  const [path, importer] = [yield* Path.Path, yield* ConfigImport]
+  const path = yield* Path.Path
+  const importer = yield* ConfigImport
   const notLoaded = (cause: unknown) => new ConfigFileError({ file, reason: new NotLoaded({ cause }) })
   const url = yield* Effect.mapError(path.toFileUrl(path.resolve(file)), notLoaded)
   const mod = yield* Effect.tryPromise({ try: () => importer(url.href), catch: notLoaded })

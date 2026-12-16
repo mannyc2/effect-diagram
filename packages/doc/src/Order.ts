@@ -46,7 +46,8 @@ const between = (a: string, b: string | undefined): string => {
     while ((a[n] ?? DIGITS[0]) === b[n]) n++
     if (n > 0) return String.slice(b, 0, n) + between(String.slice(a, n), String.slice(b, n))
   }
-  const [low, high] = [placeOf(a[0]), b === undefined ? DIGITS.length : placeOf(b[0])]
+  const low = placeOf(a[0])
+  const high = b === undefined ? DIGITS.length : placeOf(b[0])
   if (high - low > 1) return DIGITS[Math.round((low + high) / 2)] ?? ""
   if (b !== undefined && b.length > 1) return String.slice(b, 0, 1)
   return (DIGITS[low] ?? "") + between(String.slice(a, 1), undefined)
@@ -57,7 +58,8 @@ const between = (a: string, b: string | undefined): string => {
  * order (`before` not below `after`) are a defect: the caller holds the list in order.
  */
 export const keyBetween = (before: Option.Option<OrderKey>, after: Option.Option<OrderKey>): OrderKey => {
-  const [a, b] = [Option.getOrElse(before, () => ""), Option.getOrUndefined(after)]
+  const a = Option.getOrElse(before, () => "")
+  const b = Option.getOrUndefined(after)
   if (b !== undefined && a >= b) throw new Error(`order keys out of order: ${a} is not below ${b}`)
   return OrderKey.make(between(a, b))
 }

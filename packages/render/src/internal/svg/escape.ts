@@ -115,7 +115,8 @@ export const safeFontSrc = (src: string): boolean =>
 // pattern-exception: PAT-04 — a loop per UTF-16 unit of every id and class name (bench: 2,000 ids, 38 ns an id native, 211 ns with String.charCodeAt's Option)
 /* oxlint-disable effecttsgo/prefer-effect-string */
 const escapeOutside = (dot: boolean) => (s: string): string => {
-  let [out, from] = ["", 0]
+  let out = ""
+  let from = 0
   for (let i = 0, c = 0; i < s.length; i++) {
     if ((((c = s.charCodeAt(i)) | 32) - 97) >>> 0 < 26 || (c - 48) >>> 0 < 10 || c === 45 || (dot && c === 46)) continue
     out += s.slice(from, i) + (ESCAPES[c] ?? `_${c.toString(16)}_`)

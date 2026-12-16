@@ -275,7 +275,8 @@ describe("COALESCED: a 60 Hz move matches at each point coalesced into it, then 
             const slow = yield* start(target, pressAt(100))
             const at60 = [(yield* slow.latest).matchId]
             for (let i = 1; i < path.length; i += 2) {
-              const [merged = 0, x = 0] = [path[i - 1], path[i]]
+              const merged = path[i - 1] ?? 0
+              const x = path[i] ?? 0
               const seq = i + 1
               const coalesced = [{ at: { x: merged, y: 50 }, t: 16 * i }]
               yield* slow.move({ ...Drag.sample({ x, y: 50 }, seq, 16 * seq), coalesced })
@@ -422,7 +423,8 @@ describe("OPEN_INTO_CLOSED: an open line blended into a closed outline is retrac
   const outline = (pts: ReadonlyArray<readonly [number, number]>, closed: boolean): Scene.Outline => {
     const out: Array<number> = [pts[0]?.[0] ?? 0, pts[0]?.[1] ?? 0]
     for (let i = 1; i <= (closed ? pts.length : pts.length - 1); i++) {
-      const [a = [0, 0], b = [0, 0]] = [pts[i - 1], pts[i % pts.length]]
+      const a = pts[i - 1] ?? [0, 0]
+      const b = pts[i % pts.length] ?? [0, 0]
       out.push(a[0], a[1], b[0], b[1], b[0], b[1])
     }
     return Scene.cubicOutline([{ points: out, closed }])

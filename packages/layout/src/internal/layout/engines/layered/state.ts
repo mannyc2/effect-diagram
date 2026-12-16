@@ -21,7 +21,9 @@ const initialOrder = (n: number, c: ReturnType<typeof chains>): Array<Array<numb
   let layerCount = 0
   for (let u = 0; u < N; u++) layerCount = Math.max(layerCount, v(rank, u) + 1)
   const layers = P.lists<number>(layerCount)
-  const [seen, { to: roots }, dfs] = [new Uint8Array(N), G.csr(layerCount, rank, undefined, n), Array.empty<number>()]
+  const seen = new Uint8Array(N)
+  const { to: roots } = G.csr(layerCount, rank, undefined, n)
+  const dfs = Array.empty<number>()
   for (let ri = 0; ri < n; ri++) {
     const root = v(roots, ri)
     if (seen[root]) continue
@@ -40,7 +42,8 @@ const initialOrder = (n: number, c: ReturnType<typeof chains>): Array<Array<numb
 }
 
 const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: number, tb: boolean, sign: 1 | -1) => {
-  const [pinU, pinV] = [new Float64Array(N).fill(NaN), new Float64Array(N).fill(NaN)]
+  const pinU = new Float64Array(N).fill(NaN)
+  const pinV = new Float64Array(N).fill(NaN)
   const orderAcross: Array<Targeted> = []
   for (const r of g.rules) {
     if (r._tag === "Pin") {
@@ -55,13 +58,17 @@ const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: 
   let old = 0
   g.previous?.forEach((q, id) => {
     const u = index.get(id)
-    if (u !== undefined) [prevU[u], old] = [tb ? q.x : q.y, old + 1]
+    if (u !== undefined) {
+      prevU[u] = tb ? q.x : q.y
+      old = old + 1
+    }
   })
   return { pinU, pinV, orderAcross, prevU, recall: old > 1 ? 1 : 0 }
 }
 
 export const setup = (g: Layout.Graph, s: Layout.Spacing) => {
-  const [n, dir] = [g.nodes.length, g.direction]
+  const n = g.nodes.length
+  const dir = g.direction
   const { sign, tb } = P.dirTransform(dir)
   const index = P.indexOf(g)
   const dag = G.acyclic(n, g.edges, index)

@@ -60,7 +60,8 @@ const SAID = /^(\[\*\]|[^:\s{-]+)(?::::([\w-]+))?\s*(?::(.*))?$/
 const DECLARED = /^(?:"([^"]*)"\s+as\s+)?([^:\s{"]+)(?::::([\w-]+))?\s*(?:<<(\w+)>>|\[\[(\w+)\]\])?$/
 
 const named = (s: State, cx: Cx, id: string, cls?: string, last = false, kind?: St["kind"]): D => {
-  const [at, k] = [scopeOf(s, cx), last ? "end" as const : "start" as const]
+  const at = scopeOf(s, cx)
+  const k = last ? "end" as const : "start" as const
   const st = id === "[*]"
     ? (at[k] ??= { id: "", kind: k, span: cx.span })
     : s.states.get(id) ?? { id, ...(kind && { kind }), span: cx.span }
@@ -146,7 +147,8 @@ const finish = (s: State, cx: Cx): Model => {
     Array.map([...list, ...regions, ...ends], ({ at, ...st }) => (at ? { ...st, parent: at.id } : st))
   )
   const states: Array<St> = Array.map(ordered, ({ span: _, ...st }) => st)
-  const [where, rank] = [scopeIds(states), new Map(Array.map(states, (st, i) => [st.id, i]))]
+  const where = scopeIds(states)
+  const rank = new Map(Array.map(states, (st, i) => [st.id, i]))
   const sorted = Array.map(s.moves, (t, i) => ({ t, i, at: rank.get(where(t.from.id, t.to.id)) ?? -1 })).sort((a, b) =>
     a.at - b.at || a.i - b.i
   )
@@ -202,7 +204,8 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
       for (const d of st.details ?? []) w.line(`${st.id} : ${inline(d)}`)
       return
     }
-    const [own, regions] = [dirs.get(st.id) ?? way, Array.filter(held, (x) => x.kind === "region")]
+    const own = dirs.get(st.id) ?? way
+    const regions = Array.filter(held, (x) => x.kind === "region")
     if (st.details !== undefined) said(`the composite ${st.id}'s details are not kept`)
     const head = st.label === undefined ? st.id : `${R.quote(st.label)} as ${st.id}`
     w.block(`state ${head} {`, () => {
@@ -313,7 +316,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
       R.stmt((s, text, cx) => {
         const t = MOVE.exec(text)
         if (t) {
-          const [from, to] = [named(s, cx, t[1] ?? "", t[2]), named(s, cx, t[3] ?? "", t[4], true)]
+          const from = named(s, cx, t[1] ?? "", t[2])
+          const to = named(s, cx, t[3] ?? "", t[4], true)
           const label = t[5] === undefined ? undefined : String.trim(t[5])
           return void s.moves.push(
             label ? { from, to, label: R.clean(label), span: cx.span } : { from, to, span: cx.span }

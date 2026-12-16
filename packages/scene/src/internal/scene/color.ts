@@ -124,7 +124,9 @@ export const mapToGamut = (lab: Lab, gamut: Gamut): Rgb => {
   const at = (chroma: number): Lab => labOfLch(L, chroma, H)
   let clipped = clip(origin)
   if (deltaE(labOfEncoded(clipped, gamut), lab) < JND) return clipped
-  let [low, high, lowInside] = [0, C, true]
+  let low = 0
+  let high = C
+  let lowInside = true
   while (high - low > EPSILON) {
     const chroma = (low + high) / 2
     const current = at(chroma)
@@ -168,7 +170,10 @@ export const blend = (
     total += w
   }
   if (!(total > 0)) return undefined
-  let [L, a, b, alpha] = [0, 0, 0, 0]
+  let L = 0
+  let a = 0
+  let b = 0
+  let alpha = 0
   for (let i = 0; i < colours.length; i++) {
     const c = colours[i]
     const w = (weights[i] ?? 0) / total
@@ -194,7 +199,8 @@ export const blendLch = (
   t: number,
   arc: "shorter" | "longer"
 ): Weighted => {
-  const [p, q] = [lchOfLab(from.lab), lchOfLab(to.lab)]
+  const p = lchOfLab(from.lab)
+  const q = lchOfLab(to.lab)
   const grey = 1e-4
   const [h0, h1] = p[1] < grey ? [q[2], q[2]] : q[1] < grey ? [p[2], p[2]] : [p[2], q[2]]
   let d = h1 - h0

@@ -207,7 +207,9 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
           [true, true]
         ])
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
   it.effect("routes a line the square way would run through a part round it by the gaps, at 390 and 1440", () =>
     Effect.gen(function*() {
       // Each import enters its right side, and the grid puts one import right of another: Motion in Diagram's way.

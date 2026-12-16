@@ -31,7 +31,9 @@ import * as String from "effect/String"
 import * as Layout from "./layout.ts"
 import type { Overlap, Venn, VennSet } from "./model.ts"
 
-const [RADIUS, GROWTH, LEAST] = [100, 1.6, 220]
+const RADIUS = 100
+const GROWTH = 1.6
+const LEAST = 220
 const COLOURS = ["fill", "stroke", "color"]
 const size = (s: VennSet) => s.size ?? 10
 const area = (o: Overlap) => o.size ?? 10 / new Set(o.sets).size ** 2
@@ -303,13 +305,17 @@ const boundsOf = (
 ): readonly [number, number, number, number] => {
   let [minX, minY, maxX, maxY] = circles.length === 0 ? [0, 0, 0, 0] : [Infinity, Infinity, -Infinity, -Infinity]
   for (const c of circles) {
-    ;[minX, minY] = [Math.min(minX, (c.x - c.r) * scale), Math.min(minY, (c.y - c.r) * scale)]
-    ;[maxX, maxY] = [Math.max(maxX, (c.x + c.r) * scale), Math.max(maxY, (c.y + c.r) * scale)]
+    minX = Math.min(minX, (c.x - c.r) * scale)
+    minY = Math.min(minY, (c.y - c.r) * scale)
+    maxX = Math.max(maxX, (c.x + c.r) * scale)
+    maxY = Math.max(maxY, (c.y + c.r) * scale)
   }
   for (const r of regions.values()) {
     const b = block(r)
-    ;[minX, maxX] = [Math.min(minX, r.spot.x * scale - b.width / 2), Math.max(maxX, r.spot.x * scale + b.width / 2)]
-    ;[minY, maxY] = [Math.min(minY, r.spot.y * scale - b.height / 2), Math.max(maxY, r.spot.y * scale + b.height / 2)]
+    minX = Math.min(minX, r.spot.x * scale - b.width / 2)
+    maxX = Math.max(maxX, r.spot.x * scale + b.width / 2)
+    minY = Math.min(minY, r.spot.y * scale - b.height / 2)
+    maxY = Math.max(maxY, r.spot.y * scale + b.height / 2)
   }
   return [minX, minY, maxX, maxY]
 }
@@ -330,9 +336,13 @@ const circleMarks = ({ placed: { unique, circles, regions }, to: [scale, ox, oy]
     const r = regions.get(Layout.keyOf([c.id]))
     const set = unique.get(c.id)
     if (r === undefined || set === undefined) return
-    const [tone, st, s] = [tones[i]?.colour ?? "accent", r.style, context.style(r.part, "node")]
+    const tone = tones[i]?.colour ?? "accent"
+    const st = r.style
+    const s = context.style(r.part, "node")
     const tags = { part: r.part, key: c.id, row: set.i }
-    const [cx, cy, cr] = [c.x * scale + ox, c.y * scale + oy, c.r * scale]
+    const cx = c.x * scale + ox
+    const cy = c.y * scale + oy
+    const cr = c.r * scale
     const label = `${named(set.s)}: ${Chart.formatNumber(size(set.s))}`
     const fill = { fill: css(st["fill"]) ?? tone, opacity: s.opacity ?? num(st["fill-opacity"], 1) ?? 0.2 }
     marks.push(Chart.circle(r.part, "node", [cx, cy, cr], fill, tags, label))
@@ -363,8 +373,10 @@ const overlapMarks = (
       continue
     }
     // An overlap no style or rule fills or outlines is not drawn: the circles show it.
-    const [st, s] = [r.style, context.style(r.part, "group")]
-    const [line, opacity] = [css(st["stroke"]) ?? s.stroke, s.opacity ?? num(st["fill-opacity"], 1)]
+    const st = r.style
+    const s = context.style(r.part, "group")
+    const line = css(st["stroke"]) ?? s.stroke
+    const opacity = s.opacity ?? num(st["fill-opacity"], 1)
     const paint = {
       fill: css(st["fill"]) ?? s.fill ?? "none",
       ...(line === undefined ? {} : { stroke: line, strokeWidth: num(st["stroke-width"], 20) ?? 1 }),
@@ -410,8 +422,10 @@ const textMarks = (
 
 export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   const { look, measure, settings } = context
-  const [m, ink] = [look.metrics, Chart.paints(look)]
-  const [g, em] = [m.space.grid, m.type.body.size]
+  const m = look.metrics
+  const ink = Chart.paints(look)
+  const g = m.space.grid
+  const em = m.type.body.size
   const keys = textKeys(model)
   const parts = [
     ...Array.map(model.sets, (s) => ({ collection: "sets", key: s.id, element: s })),
@@ -438,7 +452,8 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
   )
   const head = title === undefined ? 0 : title.box.height + 3 * g
   const inner = Math.max(maxX - minX, title?.box.width ?? 0)
-  const [ox, oy] = [margin + (inner - (maxX - minX)) / 2 - minX, margin + head - minY]
+  const ox = margin + (inner - (maxX - minX)) / 2 - minX
+  const oy = margin + head - minY
   const frame: Frame = { placed, to: [scale, ox, oy], context, ink }
   const titleOp = title === undefined ? undefined : context.style(undefined, "title").opacity
   const marks: Array<Scene.Mark> = [

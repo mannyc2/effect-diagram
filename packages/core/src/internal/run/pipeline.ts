@@ -4,7 +4,9 @@
  * fitted by `Fit.run`, the scene painted in the look, and every problem gathered: the type's lint, the layout's,
  * fitting's, each mark left out for a number past SVG's range (`omitted`), and each label overlap the drawing
  * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, slices and the engines that wait; nothing here
- * loads Schema.
+ * loads Schema. A drawing comes out as `Diagram.Drawn` (`drawnOf`): the model, the scene, its problems and its form,
+ * and the scene as a prepared visual made with no second layout, so every draw hands one on at the cost of one small
+ * record.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Part from "@effect-diagram/doc/Part"
@@ -17,6 +19,7 @@ import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Inspectable from "effect/Inspectable"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -25,7 +28,6 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Fit from "../../Fit.ts"
 import type * as Diagram from "./diagramTypes.ts"
-import { drawnOf, preparedOf } from "./drawn.ts"
 
 /**
  * What an attempt's scene was drawn from, for a type whose drawing gives a visual: the visual and its preparation,
@@ -123,7 +125,8 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
 
 /** A placement of nothing: what an engine that waits gives a graph it has not placed yet, in a pass thrown away. */
 const blank = (graph: Layout.Graph): Layout.Placed => {
-  const [n, zeros] = [graph.nodes.length, (k: number) => new Float64Array(k)]
+  const n = graph.nodes.length
+  const zeros = (k: number) => new Float64Array(k)
   const routes = Array.map(graph.edges, () => zeros(0))
   return { width: 0, height: 0, x: zeros(n), y: zeros(n), routes, groups: zeros(4 * graph.groups.length), unmet: [] }
 }
@@ -307,3 +310,43 @@ export const failed = <M>(
   const scene = { ...Scene.empty(width ?? 0, 0), type: name }
   return drawnOf(model, scene, [Problem.make(code, "", message, { severity: "error" })])
 }
+
+/**
+ * A drawn scene as a prepared visual: its scene at rest, its size, and the box of a mark, part or group by id. It was
+ * not made by `Visual.prepare`, so `Visual.evaluate` gives its scene at rest and a next preparation starts afresh.
+ */
+class PreparedScene extends Inspectable.Class implements Visual.PreparedVisual {
+  readonly [Visual.PreparedTypeId] = Visual.PreparedTypeId
+  readonly scene: Scene.Scene
+  readonly size: { readonly width: number; readonly height: number }
+  constructor(scene: Scene.Scene) {
+    super()
+    this.scene = scene
+    this.size = { width: scene.width, height: scene.height }
+  }
+  boxOf(ref: Visual.Ref | string): Option.Option<Scene.Box> {
+    const id = typeof ref === "string" ? ref : ref.id
+    const named = Array.some(this.scene.marks, (m) => m.id === id || m.part === id || m.group === id) ||
+      Array.some(this.scene.groups ?? [], (g) => g.id === id)
+    return named ? Option.some(Scene.boundsOf(this.scene, [id], 0)) : Option.none()
+  }
+  toJSON(): unknown {
+    return { _id: "PreparedVisual", type: this.scene.type, size: this.size }
+  }
+}
+
+/** The scene as a prepared visual, with no second layout. */
+export const preparedOf = (scene: Scene.Scene): Visual.PreparedVisual => new PreparedScene(scene)
+
+/** A drawing of `model`: its scene, as a prepared visual too, its problems and its form. */
+export const drawnOf = <M>(
+  model: M,
+  scene: Scene.Scene,
+  problems: ReadonlyArray<Problem.Problem>
+): Diagram.Drawn<M> => ({
+  model,
+  prepared: preparedOf(scene),
+  scene,
+  problems,
+  form: scene.fit.form
+})

@@ -81,12 +81,23 @@ const polarMean = (
   const anchor = parts[options?.anchor ?? 0] ?? parts[0]
   const base = anchor?.r ?? 0
   const literal = options?.rotation === "literal"
-  let [r, sx, sy, sh, tx, ty] = [0, 0, 0, 0, 0, 0]
+  let r = 0
+  let sx = 0
+  let sy = 0
+  let sh = 0
+  let tx = 0
+  let ty = 0
   for (let i = 0; i < parts.length; i++) {
-    const [p, m, w] = [parts[i], ms[i], (ws[i] ?? 0) / sum]
+    const p = parts[i]
+    const m = ms[i]
+    const w = (ws[i] ?? 0) / sum
     if (p === undefined || m === undefined) continue
     r += (literal ? p.r - base : Geometry.shortestTurn(p.r - base)) * w
-    ;[sx, sy, sh, tx, ty] = [sx + p.sx * w, sy + p.sy * w, sh + p.sh * w, tx + m[4] * w, ty + m[5] * w]
+    sx = sx + p.sx * w
+    sy = sy + p.sy * w
+    sh = sh + p.sh * w
+    tx = tx + m[4] * w
+    ty = ty + m[5] * w
   }
   return Geometry.fromPolar({ r: base + r, sx, sy, sh }, tx, ty)
 }

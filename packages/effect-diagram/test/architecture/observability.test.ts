@@ -48,7 +48,8 @@ describe("the library reads no environment and exports no telemetry (specs/07 §
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
     it.effect("no module under packages/*/src imports one", () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const packages = path.resolve(import.meta.dirname, "../../..")
         // Each package's src alone: a package's node_modules is not the library, and is long to walk.
         const sources = Array.flatten(

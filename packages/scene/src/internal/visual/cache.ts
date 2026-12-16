@@ -27,8 +27,6 @@ export interface Store {
   readonly env: readonly [look: unknown, metrics: unknown]
   readonly previous: ReadonlyMap<number, ReadonlyArray<Entry>> | undefined
   readonly next: Map<number, Array<Entry>>
-  /** Hits, for tests of the cache. */
-  hits: number
 }
 
 /** A cache for one preparation, reusing a previous one's entries when they were made under the same look and metrics. */
@@ -37,8 +35,7 @@ export const make = (env: readonly [unknown, unknown], previous: Store | undefin
   previous: previous !== undefined && previous.env[0] === env[0] && previous.env[1] === env[1]
     ? previous.next
     : undefined,
-  next: new Map(),
-  hits: 0
+  next: new Map()
 })
 
 const fixed = (node: Node): boolean => {
@@ -56,7 +53,7 @@ const fixed = (node: Node): boolean => {
 const KEPT = /*#__PURE__*/ new Set(["Text", "Marks", "Custom", "Qualify", "Local", "Relations"])
 
 /** Whether a node's layout may be kept. */
-export const keeps = (node: Node): boolean => KEPT.has(node._tag) || fixed(node)
+const keeps = (node: Node): boolean => KEPT.has(node._tag) || fixed(node)
 
 const keyOf = (node: Node, c: BoxConstraints, prefix: string): number =>
   Hash.combine(
@@ -77,7 +74,6 @@ export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string)
   const own = hit(store.next.get(key))
   const found = own ?? hit(store.previous?.get(key))
   if (found === undefined) return undefined
-  store.hits++
   if (own === undefined) put(store, node, c, prefix, found.laid)
   return clone(found.laid)
 }

@@ -8,15 +8,16 @@ import type * as Layout from "../layoutTypes.ts"
 import * as P from "../place.ts"
 
 const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
-  const [n, index] = [graph.nodes.length, P.indexOf(graph)]
+  const n = graph.nodes.length
+  const index = P.indexOf(graph)
   const size = P.sizes(graph, index)
-  const [x, y, pins] = [new Float64Array(n), new Float64Array(n), P.pinsOf(graph)]
+  const x = new Float64Array(n)
+  const y = new Float64Array(n)
+  const pins = P.pinsOf(graph)
   const cols = Math.max(1, Math.ceil(Math.sqrt(n)))
   // Each cell holds the largest node, pinned or not, so a pin changes no cell.
-  const [cw, ch] = [
-    Array.reduce(size.w, 0, (m, w) => Math.max(m, w)) + spacing.node,
-    Array.reduce(size.h, 0, (m, h) => Math.max(m, h)) + spacing.rank
-  ]
+  const cw = Array.reduce(size.w, 0, (m, w) => Math.max(m, w)) + spacing.node
+  const ch = Array.reduce(size.h, 0, (m, h) => Math.max(m, h)) + spacing.rank
   Array.forEach(graph.nodes, (node, i) => {
     const pin = pins.get(node.id)
     x[i] = pin?.x ?? (i % cols) * cw + P.v(size.w, i) / 2

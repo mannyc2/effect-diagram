@@ -140,7 +140,8 @@ export const between = (
   options?: TransitionOptions
 ): Transition => {
   const o = options ?? {}
-  const [a, b] = [sceneOf(from), sceneOf(to)]
+  const a = sceneOf(from)
+  const b = sceneOf(to)
   const built = betweenScenes(a, b, planOf(o))
   return make(a, b, built.durationMs, built.sample, o)
 }

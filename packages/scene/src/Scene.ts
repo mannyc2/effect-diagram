@@ -21,19 +21,15 @@
  *
  * @since 1.0.0
  */
-import * as Part from "@effect-diagram/doc/Part"
-import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Text from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
 import * as Combiner from "effect/Combiner"
-import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import type * as Look from "./internal/look/lookTypes.ts"
-import * as Defs from "./internal/scene/defs.ts"
 import * as Hits from "./internal/scene/hit.ts"
 import * as Images from "./internal/scene/image.ts"
 import * as Lints from "./internal/scene/lint.ts"
@@ -59,6 +55,7 @@ import type {
   Scene
 } from "./internal/scene/sceneTypes.ts"
 import { TypeId } from "./internal/scene/sceneTypes.ts"
+import { codec } from "./internal/scene/schema.ts"
 import * as Space from "./internal/scene/space.ts"
 import * as Spatial from "./internal/scene/spatial.ts"
 import * as Traces from "./internal/scene/trace.ts"
@@ -117,75 +114,6 @@ export interface SpatialIndex {
    * nearest first and, at the same distance, in the scene's order.
    */
   readonly kNearest: (point: Point, k: number, keep?: (id: string) => boolean) => ReadonlyArray<string>
-}
-
-/** The scene Schema, built on first use. Numbers may be non-finite (`lint` reports them); `given` may be absent. */
-// dprint-ignore: the fields of each mark, a few per line
-const codec = () => {
-  // A scene keeps what it was drawn with, non-finite numbers too, for `lint` to report.
-  // oxlint-disable-next-line effecttsgo/schema-number
-  const [num, str, opt, list] = [Schema.Number, Schema.String, Schema.optionalKey, Schema.Array]
-  const matrix = Schema.Tuple([num, num, num, num, num, num])
-  const origin = Schema.Union([
-    Schema.Literals(["center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]),
-    Schema.Tuple([num, num]), Schema.Struct({ x: num, y: num })
-  ])
-  const pose = Schema.Struct({
-    x: opt(num), y: opt(num), scale: opt(Schema.Union([num, Schema.Tuple([num, num])])), rotate: opt(num),
-    skew: opt(Schema.Tuple([num, num])), origin: opt(origin)
-  })
-  const outline = Schema.Struct({
-    contours: list(Schema.Struct({ points: list(num), closed: Schema.Boolean })), fillRule: Schema.Literals(["nonzero", "evenodd"])
-  })
-  const clip = Schema.Union([
-    Schema.TaggedStruct("Rect", { x: num, y: num, width: num, height: num, radius: opt(num) }),
-    Schema.TaggedStruct("Ellipse", { cx: num, cy: num, rx: num, ry: num }),
-    Schema.TaggedStruct("Outline", { outline })
-  ])
-  const group = Schema.Struct({
-    id: str, parent: opt(str), space: opt(Schema.Literals(["world", "viewport"])), parallax: opt(num), pose: opt(pose),
-    transform: opt(matrix), opacity: opt(num), clip: opt(clip), effect: opt(Defs.EffectNames), blend: opt(Defs.BlendMode)
-  })
-  const base = {
-    id: str,
-    role: Schema.Literals(Part.MARK_ROLES),
-    part: opt(str), parts: opt(list(str)), row: opt(num), key: opt(str), class: opt(str),
-    paint: opt(Schema.Struct({
-      fill: opt(str), stroke: opt(str), strokeWidth: opt(num), strokeScaling: opt(Schema.Literals(["scale", "fixed"])),
-      dash: opt(list(num)), dashOffset: opt(num),
-      cap: opt(Schema.Literals(["butt", "round", "square"])), opacity: opt(num), head: opt(str), tail: opt(str),
-      effect: opt(Defs.EffectNames), blend: opt(Defs.BlendMode)
-    })),
-    layer: opt(str), group: opt(str), pose: opt(pose), label: opt(str), link: opt(str), transform: opt(matrix),
-    clip: opt(clip)
-  }
-  const mark = Schema.Union([
-    Schema.TaggedStruct("Rect", { ...base, x: num, y: num, width: num, height: num, radius: opt(num) }),
-    Schema.TaggedStruct("Ellipse", { ...base, cx: num, cy: num, rx: num, ry: num }),
-    Schema.TaggedStruct("Path", { ...base, outline }),
-    Schema.TaggedStruct("Text", {
-      ...base, x: num, y: num, lines: list(str), widths: list(num), font: Text.Font,
-      anchor: Schema.Literals(["start", "middle", "end"])
-    }).check(Schema.makeFilter((t) => (t.lines.length === t.widths.length ? undefined : "lines and widths must match"))),
-    Schema.TaggedStruct("Icon", { ...base, x: num, y: num, size: num, name: str }),
-    Schema.TaggedStruct("Image", {
-      ...base, x: num, y: num, width: num, height: num, href: str, fit: opt(Schema.Literals(["cover", "contain", "fill"])),
-      focus: opt(Schema.Tuple([num, num])), radius: opt(num), alt: opt(str),
-      natural: opt(Schema.Struct({ width: num, height: num }))
-    })
-  ])
-  const fit = Schema.Struct({
-    form: str, tried: list(Schema.Struct({ form: str, needed: num, smallestText: num })),
-    given: Schema.UndefinedOr(num).pipe(Schema.withDecodingDefaultKey(Effect.undefined)),
-    needed: num, scale: num, smallestText: num,
-    changes: Patch.Patch, problems: list(Problem.Problem)
-  })
-  return Schema.Struct({
-    [TypeId]: Schema.tagDefaultOmit(TypeId), type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
-    look: str, palette: Schema.Record(str, Schema.Struct({ light: str, dark: opt(str) })), engine: str,
-    layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num })),
-    groups: opt(list(group)), camera: opt(matrix), defs: opt(Defs.Defs)
-  }).annotate({ identifier: "Scene" })
 }
 
 /**

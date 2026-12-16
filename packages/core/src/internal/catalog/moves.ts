@@ -126,7 +126,8 @@ interface Band {
 const bandsOf = (placed: ReadonlyArray<Placed>, flow: "x" | "y"): ReadonlyArray<Band> => {
   const bands: Array<Band> = []
   for (const s of [...placed].sort((a, b) => boxMid(a.box, flow) - boxMid(b.box, flow))) {
-    const [pos, last] = [boxMid(s.box, flow), bands[bands.length - 1]]
+    const pos = boxMid(s.box, flow)
+    const last = bands[bands.length - 1]
     if (last !== undefined && Math.abs(pos - last.at) <= 2) last.members.push(s)
     else bands.push({ at: pos, members: [s] })
   }
@@ -161,7 +162,8 @@ const layeredSpecs = <M>(cx: Context, home: Box): Array<Spec<M>> => {
     for (let s = 0; s <= members.length; s++) {
       const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
       if (mine && Array.join(ord, "\u0000") === current) continue
-      const [prev, nxt] = [members[s - 1], members[s]]
+      const prev = members[s - 1]
+      const nxt = members[s]
       const pos = slotPos(prev, nxt, across, 12 + boxSize(home, across) / 2, boxMid(home, across))
       const rules: Array<Layout.Rule> = []
       if (!mine && first !== undefined) rules.push({ _tag: "Rank", targets: [cx.part.id, first.id], rank: "same" })
@@ -193,7 +195,9 @@ const sequenceSpecs = <M>(cx: Context, home: Box, cells: boolean): Array<Spec<M>
   const holds = Array.findFirstIndex(seq, (s) => s.j === cx.i)
   const out: Array<Spec<M>> = []
   for (let s = 0; s <= others.length && others.length > 0; s++) {
-    const [prev, nxt, cell] = [others[s - 1], others[s], seq[s]]
+    const prev = others[s - 1]
+    const nxt = others[s]
+    const cell = seq[s]
     const ref = nxt ?? prev
     if (Option.contains(holds, s) || ref === undefined) continue
     const ord = [...ids.slice(0, s), cx.part.id, ...ids.slice(s)]
@@ -212,7 +216,8 @@ const sequenceSpecs = <M>(cx: Context, home: Box, cells: boolean): Array<Spec<M>
  * guess is exact while a candidate's drawing keeps the scene's frame (no mark of it past the margin shifts it).
  */
 const pinSpec = <M>(cx: Context, home: Box): Spec<M> => {
-  const [c0, o] = [center(home), cx.scene.points["origin"] ?? { x: 0, y: 0 }]
+  const c0 = center(home)
+  const o = cx.scene.points["origin"] ?? { x: 0, y: 0 }
   return Drag.vary<M, Choice>({
     params: [c0.x - o.x, c0.y - o.y],
     action: ([x = 0, y = 0]) => {
@@ -225,7 +230,7 @@ const pinSpec = <M>(cx: Context, home: Box): Spec<M> => {
 }
 
 /** A part's moves: a free engine's pin, or the places the engine that drew the scene keeps; none for a line's end. */
-export interface Moves<M> {
+interface Moves<M> {
   readonly free: Spec<M> | undefined
   readonly places: ReadonlyArray<Spec<M>>
 }

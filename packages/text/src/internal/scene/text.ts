@@ -100,8 +100,10 @@ const lastFit = (lo: number, hi: number, ok: (n: number) => boolean): Option.Opt
   let best: number | undefined
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1
-    if (ok(mid)) [best, lo] = [mid, mid + 1]
-    else hi = mid - 1
+    if (ok(mid)) {
+      best = mid
+      lo = mid + 1
+    } else hi = mid - 1
   }
   return Option.fromUndefinedOr(best)
 }
@@ -117,7 +119,9 @@ const cut = (s: string, max: number, width: (s: string) => number): Array.NonEmp
   const head = (n: number, end = "") => cps.slice(0, n).join("") + end
   const fits = (n: number, end = "") => n >= 3 && cps.length - n >= 3 && width(head(n, end)) <= max + SLACK
   // The last natural break that fits, walking code points along the matches' UTF-16 offsets.
-  let natural: number | undefined, k = 0, u = 0
+  let natural: number | undefined
+  let k = 0
+  let u = 0
   for (const m of s.matchAll(INSIDE)) {
     while (k < cps.length && u < m.index) u += (cps[k++] ?? "").length
     if (u === m.index && fits(k)) natural = k
@@ -129,7 +133,8 @@ const cut = (s: string, max: number, width: (s: string) => number): Array.NonEmp
 /** Lines filled in turn at `max`; a segment wider than `max` is cut where `cut` says, else keeps a line to itself. */
 const greedy = (segs: ReadonlyArray<Seg>, max: number, spaceW: number, width: (s: string) => number): Array<string> => {
   const lines: Array<string> = []
-  let line = "", lw = 0
+  let line = ""
+  let lw = 0
   for (const seg of segs) {
     const gap = line === "" || !seg.space ? 0 : spaceW
     if (lw + gap + seg.w <= max + SLACK) {
@@ -155,12 +160,15 @@ const balanced = (
   width: (s: string) => number
 ): Array<string> => {
   let best = greedy(segs, max, spaceW, width)
-  let lo = Math.min(max, Number.ReducerMax.combineAll(segs.map((s) => s.w))), hi = max
+  let lo = Math.min(max, Number.ReducerMax.combineAll(segs.map((s) => s.w)))
+  let hi = max
   for (let i = 0; i < 8 && best.length > 1 && hi - lo > 1; i++) {
     const mid = (lo + hi) / 2
     const lines = greedy(segs, mid, spaceW, width)
-    if (lines.length <= best.length) [hi, best] = [mid, lines]
-    else lo = mid
+    if (lines.length <= best.length) {
+      hi = mid
+      best = lines
+    } else lo = mid
   }
   return best
 }

@@ -150,6 +150,7 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
         expect((yield* pixels(png)).data).toEqual(rgba)
       }
     }))
+
   it.effect("draws at twice the scene's size by default, at `scale` otherwise", () =>
     Effect.gen(function*() {
       const two = yield* Png.write(scene(200, 100))
@@ -165,7 +166,8 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
 
   it.effect("draws text, in the default face resvg is handed as TrueType", () =>
     Effect.gen(function*() {
-      const [blank, worded] = [yield* Png.write(scene(200, 100)), yield* Png.write(scene(200, 100, [label]))]
+      const blank = yield* Png.write(scene(200, 100))
+      const worded = yield* Png.write(scene(200, 100, [label]))
       expect(worded.length - blank.length).toBeGreaterThan(400)
     }))
 
@@ -206,7 +208,9 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       expect(err.cause).toBeInstanceOf(Error)
       expect(err.reason).toBe((err.cause as Error).message)
     }))
+})
 
+layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
   it.effect("keeps a line that keeps its width, scaled to nothing, as it is: no line of infinite width", () =>
     Effect.gen(function*() {
       const seen: Array<string> = []
@@ -271,11 +275,9 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       const wrongRed = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><title>clean</title>` +
         `<style>.a{fill:#ff0000}</style>` +
         `<rect class="a" width="40" height="40"/><text x="50" y="25" font-size="12"><tspan>#0000ff</tspan></text></svg>`
-      const [actual, expected, bad] = [
-        yield* r.rasterize(withPoisonTitle, { scale: 1 }),
-        yield* r.rasterize(expectedBlue, { scale: 1 }),
-        yield* r.rasterize(wrongRed, { scale: 1 })
-      ]
+      const actual = yield* r.rasterize(withPoisonTitle, { scale: 1 })
+      const expected = yield* r.rasterize(expectedBlue, { scale: 1 })
+      const bad = yield* r.rasterize(wrongRed, { scale: 1 })
       expect(actual).toEqual(expected)
       expect(actual).not.toEqual(bad)
     }))
@@ -335,7 +337,8 @@ describe("Png sessions on other engines", () => {
           expect(err.reason).toContain("layerWasmPool needs Web Workers")
           return
         }
-        const [pool, wasm] = [yield* drawn(pooled, 6), yield* drawn(rasterizer, 6)]
+        const pool = yield* drawn(pooled, 6)
+        const wasm = yield* drawn(rasterizer, 6)
         expect(Array.map(pool, (f) => [f.width, f.height])).toEqual(
           globalThis.Array.from({ length: 6 }, () => [240, 160])
         )
@@ -346,7 +349,8 @@ describe("Png sessions on other engines", () => {
 
   it.effect("draws natively (layerNative) what WASM draws, within a level", () =>
     Effect.gen(function*() {
-      const [native, wasm] = [yield* drawn(Png.layerNative.pipe(Layer.provide(local)), 2), yield* drawn(rasterizer, 2)]
+      const native = yield* drawn(Png.layerNative.pipe(Layer.provide(local)), 2)
+      const wasm = yield* drawn(rasterizer, 2)
       for (const [i, frame] of native.entries()) {
         expect([frame.width, frame.height]).toEqual([240, 160])
         expect(apart(frame.data, wasm[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
@@ -358,10 +362,8 @@ describe("FontSet", () => {
   it("tells apart faces whose digests collide, by their bytes", () => {
     // Two 8-byte faces whose 32-bit FNV-1a digests collide (1780423345, found by a birthday search): the digest alone
     // would keep the second set's faces under the first's files.
-    const [a, b] = [
-      new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])]),
-      new FontSet([new Uint8Array([203, 211, 129, 127, 87, 196, 65, 250])])
-    ]
+    const a = new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])])
+    const b = new FontSet([new Uint8Array([203, 211, 129, 127, 87, 196, 65, 250])])
     expect(a.digest).toBe(b.digest)
     expect(Equal.equals(a, b)).toBe(false)
     expect(Equal.equals(a, new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])]))).toBe(true)

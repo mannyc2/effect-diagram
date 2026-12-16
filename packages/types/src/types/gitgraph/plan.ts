@@ -43,7 +43,8 @@ export const plan: (m: GitGraph) => Plan = /*#__PURE__*/ memoize((m: GitGraph): 
   const at = new Map<string, number>()
   for (const b of m.branches) {
     if (b.from === undefined) continue
-    const [own, from] = [history.get(b.id)?.[0] ?? Infinity, history.get(b.from) ?? []]
+    const own = history.get(b.id)?.[0] ?? Infinity
+    const from = history.get(b.from) ?? []
     const n = b.at ?? Array.countBy(from, Number.isLessThan(own))
     at.set(b.id, n)
     if (n !== 0 && !((from[n - 1] ?? Infinity) < own)) {
@@ -54,7 +55,8 @@ export const plan: (m: GitGraph) => Plan = /*#__PURE__*/ memoize((m: GitGraph): 
     }
   }
   const startOf = (id: string, seen: Set<string>): number => {
-    const [b, n] = [byId.get(id), at.get(id)]
+    const b = byId.get(id)
+    const n = at.get(id)
     if (b?.from === undefined || n === undefined || seen.has(id)) return -1
     seen.add(id)
     return n === 0 ? startOf(b.from, seen) : history.get(b.from)?.[n - 1] ?? -1
@@ -101,7 +103,8 @@ export const plan: (m: GitGraph) => Plan = /*#__PURE__*/ memoize((m: GitGraph): 
     problems.push(Problem.make("gitGraph/same-id", path, message, fix))
   }
   Array.forEach(m.commits, (c, i) => {
-    const [own, path] = [head(c.branch), Part.pointer(["commits", keys[i] ?? String(i)])]
+    const own = head(c.branch)
+    const path = Part.pointer(["commits", keys[i] ?? String(i)])
     const ps = own >= 0 ? [own] : []
     const other = mergeOf(c, i, own, path)
     if (other >= 0) ps.push(other)

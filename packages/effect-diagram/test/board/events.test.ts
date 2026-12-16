@@ -45,7 +45,9 @@ const which = (path: string | undefined) => (path === RENAME ? "A" : path === MO
  */
 const contended = (seams: (bTold: Deferred.Deferred<void>) => Boards.Seams) =>
   Effect.gen(function*() {
-    const [a, b, bTold] = [yield* gate, yield* gate, yield* Deferred.make<void>()]
+    const a = yield* gate
+    const b = yield* gate
+    const bTold = yield* Deferred.make<void>()
     const { board, told } = yield* made({ accept: holding({ [RENAME]: a, [MOVE]: b }) }, seams(bTold))
     const heard = yield* Effect.forkChild(
       board.events.pipe(

@@ -112,7 +112,8 @@ export const steps = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   }
   // A message creates only who has not taken part, ends only a begun activation, and begins its receiver's.
   const message = (s: Rec, i: number) => {
-    const [from, to] = [str(s["from"]), str(s["to"])]
+    const from = str(s["from"])
+    const to = str(s["to"])
     if (s["create"] === true && (seen.has(to) || from === to)) {
       const msg = from === to ? `${to} cannot create itself` : `${to} took part before the message that creates it`
       fail(i, "create", "sequence/created-twice", msg, remove(i, "create", "no longer creates"))
@@ -144,7 +145,8 @@ export const steps = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   }
   Array.forEach(list, (s, i) => {
     if (!Predicate.isObject(s)) return
-    const [type, id] = [s["type"], s["id"]]
+    const type = s["type"]
+    const id = s["id"]
     const isBranch = BRANCHES.has(type)
     const within = typeof s["in"] === "string" ? s["in"] : undefined
     const outOfBlock = enter(i, [type, isBranch], within)

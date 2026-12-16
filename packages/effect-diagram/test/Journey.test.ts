@@ -90,11 +90,13 @@ layer(Testing.TestTextMetrics.layer())("Journey", (it) => {
   it.effect("puts a better score higher across, further right down, and re-forms at 390 px, saying so", () =>
     Effect.gen(function*() {
       const wide = (yield* draw(day, 1440)).scene
-      const [tea, work] = [box(wide, "tasks/#0/score/box"), box(wide, "tasks/#2/score/box")]
+      const tea = box(wide, "tasks/#0/score/box")
+      const work = box(wide, "tasks/#2/score/box")
       expect([tea.y < work.y, box(wide, "tasks/#1/box").x > box(wide, "tasks/#0/box").x]).toEqual([true, true])
       const { scene, problems } = yield* draw(many, 390)
       expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-      const [a, b] = [box(scene, "tasks/#0/score/box"), box(scene, "tasks/#4/score/box")]
+      const a = box(scene, "tasks/#0/score/box")
+      const b = box(scene, "tasks/#4/score/box")
       expect([b.x > a.x, box(scene, "tasks/#1/box").y > box(scene, "tasks/#0/box").y]).toEqual([true, true])
     }))
 

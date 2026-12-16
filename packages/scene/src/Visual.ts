@@ -31,7 +31,6 @@ import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Arrange from "./internal/visual/arrange.ts"
 import * as Emit from "./internal/visual/emit.ts"
-import * as Alike from "./internal/visual/equal.ts"
 import * as Layout from "./internal/visual/layout.ts"
 import * as N from "./internal/visual/node.ts"
 import * as Prep from "./internal/visual/prepare.ts"
@@ -448,7 +447,8 @@ export const withOverlay: {
     overlays: ReadonlyArray<Visual<Ms>>
   ): Visual<CombineMode<M | Ms>>
 } = /*#__PURE__*/ dual(2, (self: Visual, overlays: ReadonlyArray<Visual>): Visual => {
-  const [child, tops] = [N.nodeOf(self), nodesOf(overlays)]
+  const child = N.nodeOf(self)
+  const tops = nodesOf(overlays)
   return N.make<N.OverlayNode>({ _tag: "Overlay", _mode: N.modeOf([child, ...tops]), child, overlays: tops })
 })
 
@@ -481,7 +481,8 @@ export const beside: {
     options: BesideOptions
   ): Visual<CombineMode<M1 | M2>>
 } = /*#__PURE__*/ dual(3, (self: Visual, that: Visual, options: BesideOptions): Visual => {
-  const [a, b] = [N.nodeOf(self), N.nodeOf(that)]
+  const a = N.nodeOf(self)
+  const b = N.nodeOf(that)
   return N.make<N.BesideNode>({
     _tag: "Beside",
     _mode: N.modeOf([a, b]),
@@ -560,7 +561,7 @@ export const evaluate: {
 export const sameLayout: {
   (that: Visual): (self: Visual) => boolean
   (self: Visual, that: Visual): boolean
-} = /*#__PURE__*/ dual(2, (self: Visual, that: Visual): boolean => Alike.sameLayout(N.nodeOf(self), N.nodeOf(that)))
+} = /*#__PURE__*/ dual(2, (self: Visual, that: Visual): boolean => N.sameLayout(N.nodeOf(self), N.nodeOf(that)))
 
 /**
  * Stage 2 for a visual that lays out as the one prepared (`sameLayout`): `next` drawn at the preparation's layout,

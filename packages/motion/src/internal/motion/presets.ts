@@ -235,7 +235,8 @@ export const keyframes = (
   return (x) => {
     let i = 1
     while (i < moments.length && (moments[i]?.at ?? 1) < x) i++
-    const [a, b] = [moments[Math.max(0, i - 1)], moments[Math.min(i, moments.length - 1)]]
+    const a = moments[Math.max(0, i - 1)]
+    const b = moments[Math.min(i, moments.length - 1)]
     if (a === undefined || b === undefined) return entering(STILL, 1)
     const span = b.at - a.at
     const p = span > 0 ? b.ease(clamp01((x - a.at) / span)) : 1
@@ -311,7 +312,9 @@ const shuffled = (n: number, seed: number): ReadonlyArray<number> => {
   const out = Array.makeBy(n, (i) => i)
   for (let i = n - 1; i > 0; i--) {
     const j = Math.floor(next() * (i + 1))
-    ;[out[i], out[j]] = [out[j] ?? j, out[i] ?? i]
+    const atJ = out[j] ?? j
+    out[j] = out[i] ?? i
+    out[i] = atJ
   }
   return out
 }

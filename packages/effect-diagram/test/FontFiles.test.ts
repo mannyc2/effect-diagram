@@ -87,7 +87,8 @@ it.effect("measures unknown families as builtin and attaches Geist data only for
 
 it.effect("refuses a WOFF file and a file that is no font", () =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fontfiles-" })
     yield* fs.writeFile(
       path.join(dir, "a.woff2"),
@@ -102,7 +103,8 @@ it.effect("refuses a WOFF file and a file that is no font", () =>
 
 it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without OOM, prefers Unicode cmap, derives MIME from magic bytes", () =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fontfiles-sec-" })
     /** `data` written to the file `name` in the folder: the file's path. */
     const write = (name: string, data: Uint8Array) =>
@@ -180,7 +182,8 @@ it.effect("S6/S4: validates unitsPerEm/hmtx, caps cmap format-12 ranges without 
 
 it.effect("bounds every read by its own table: a short or lying file is a FontError naming what does not read", () =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "fontfiles-bounds-" })
     /** Why the file `data` does not read as a face. */
     const reason = (name: string, data: Uint8Array) =>

@@ -248,11 +248,13 @@ describe("DiagramView, Responsive and Figure", () => {
   it.effect("scopes a drawing's form classes to it, so two responsive drawings on a page keep their own forms", () =>
     run(Effect.gen(function*() {
       // The classes were `ed-r<i>-<from>` on every drawing, so one drawing's container rules showed another's forms.
-      const [a, b] = [yield* drawn(Flowchart, branching(4), 320), yield* drawn(Flowchart, branching(4), 640)]
-      const [one, two] = [[{ from: 0, scene: a }, { from: 480, scene: b }], [{ from: 0, scene: a }, {
+      const a = yield* drawn(Flowchart, branching(4), 320)
+      const b = yield* drawn(Flowchart, branching(4), 640)
+      const one = [{ from: 0, scene: a }, { from: 480, scene: b }]
+      const two = [{ from: 0, scene: a }, {
         from: 600,
         scene: b
-      }]]
+      }]
       const doc = parse(yield* server((h) => h.div.children(Responsive(h, one), Responsive(h, two))))
       const drawings = [...doc.querySelectorAll(".ed-responsive")]
       expect(drawings).toHaveLength(2)
@@ -317,7 +319,9 @@ describe("DiagramView, Responsive and Figure", () => {
       const html = yield* server((h) => Figure(h, forms))
       expect(parse(html).querySelectorAll(".ed-figure svg").length).toBe(2)
     })))
+})
 
+describe("DiagramView, Responsive and Figure", () => {
   it.effect("aligns DiagramView and BoardView with Svg on font quoting, monospace stack, layers, and safeCssValue (#17)", () =>
     run(Effect.gen(function*() {
       const scene: Scene.Scene = {
@@ -459,7 +463,8 @@ describe("DiagramView, Responsive and Figure", () => {
         ]
       }, Look.standard)
       const view = (scheme: Look.Scheme) => Effect.map(server((h) => DiagramView(h, scene, { scheme })), parse)
-      const [light, dark] = [yield* view("light"), yield* view("dark")]
+      const light = yield* view("light")
+      const dark = yield* view("dark")
       const defined = [...light.querySelectorAll("defs > [id]")]
       expect(Array.map(defined, (e) => [String.toLowerCase(e.tagName), String.slice(e.id, 0, 6)])).toEqual([
         ["lineargradient", "ed-fx-"],

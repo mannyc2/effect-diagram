@@ -17,7 +17,8 @@ export const describe = (model: Info): string =>
   D.says({ title: model.title, kind: "info diagram", detail: `, drawn by effect-diagram ${VERSION}` })
 
 export const drawing: Diagram.Drawing<Info> = (model, context) => {
-  const [m, room] = [context.look.metrics, context.width]
+  const m = context.look.metrics
+  const room = context.width
   const margin = D.marginOf(m, room)
   const font = D.fontOf(m, "body")
   const b = context.measure({

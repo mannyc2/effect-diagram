@@ -107,7 +107,8 @@ describe("Board: its own camera", () => {
   /** A pinch of 3 at a = (60, 40): (x, y) = a - (a - m) / 3. A pinch that is no zoom (0, or not a number) leaves it. */
   const pinches = (hand: Hand) =>
     Effect.gen(function*() {
-      const [x, y] = [60 - (60 - hand.w / 2) / 3, 40 - (40 - hand.h / 2) / 3]
+      const x = 60 - (60 - hand.w / 2) / 3
+      const y = 40 - (40 - hand.h / 2) / 3
       yield* hand.send(pinch({ x: 60, y: 40 }, 3))
       yield* expectCamera(hand, x, y, 3)
       yield* hand.send(pinch({ x: 60, y: 40 }, 0))
@@ -155,7 +156,8 @@ describe("Board: its own camera", () => {
    */
   const steps = (hand: Hand) =>
     Effect.gen(function*() {
-      const [mx, my] = [hand.w / 2, hand.h / 2]
+      const mx = hand.w / 2
+      const my = hand.h / 2
       yield* hand.send(key("+"))
       yield* expectCamera(hand, mx, my, 2)
       yield* hand.send(key("="))
@@ -193,7 +195,8 @@ describe("Board: its own camera", () => {
    */
   const clamps = (hand: Hand) =>
     Effect.gen(function*() {
-      const [w, h] = [hand.w, hand.h]
+      const w = hand.w
+      const h = hand.h
       yield* hand.send(wheel({ x: 0, y: 0 }, -1500))
       yield* expectCamera(hand, w / 6, h / 6, 3)
       yield* hand.send(key("+"))

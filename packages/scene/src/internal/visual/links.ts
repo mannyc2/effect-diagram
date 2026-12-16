@@ -21,7 +21,7 @@ import type { EvaluateOptions, Ref } from "./visualTypes.ts"
 type Point = Scene.Point
 
 /** Where every node is at rest, and the maps of those posed. */
-export interface Live {
+interface Live {
   readonly boxes: Map<Laid, Scene.Box>
   readonly matrices: Map<Laid, Scene.Matrix>
 }
@@ -64,7 +64,7 @@ export type VisitAt<S extends Sink> = (
  * through the frame's inverse, so a link drawn in a posed group finds its ends in the group's own coordinates and the
  * group's pose, applied when the scene is drawn, puts them on the nodes once.
  */
-export const targetOf = (live: Live, l: Laid, back?: Scene.Matrix): Anchors.Target => {
+const targetOf = (live: Live, l: Laid, back?: Scene.Matrix): Anchors.Target => {
   const own = live.matrices.get(l)
   return {
     box: live.boxes.get(l) ?? { x: 0, y: 0, width: 0, height: 0 },
@@ -84,7 +84,10 @@ const lookupIn = (live: Live, d: Drawn) => {
 }
 
 const cubicAt = (p: ReadonlyArray<Point>, t: number): Point => {
-  const [a, b, c, d] = [p[0], p[1], p[2], p[3]]
+  const a = p[0]
+  const b = p[1]
+  const c = p[2]
+  const d = p[3]
   if (a === undefined || b === undefined || c === undefined || d === undefined) return a ?? { x: 0, y: 0 }
   const u = 1 - t
   return {
@@ -98,15 +101,18 @@ const samples = (pts: ReadonlyArray<Point>, curved: boolean): ReadonlyArray<Poin
   curved ? Array.makeBy(25, (i) => cubicAt(pts, i / 24)) : pts
 
 /** The point at a share of a polyline's length, and the direction there. */
-export const along = (pts: ReadonlyArray<Point>, share: number): { readonly at: Point; readonly dir: Point } => {
+const along = (pts: ReadonlyArray<Point>, share: number): { readonly at: Point; readonly dir: Point } => {
   const lengths = Array.makeBy(Number.max(0, pts.length - 1), (i) => {
-    const [a, b] = [pts[i], pts[i + 1]]
+    const a = pts[i]
+    const b = pts[i + 1]
     return a === undefined || b === undefined ? 0 : Math.hypot(b.x - a.x, b.y - a.y)
   })
   const total = Number.sumAll(lengths)
   let left = Number.clamp(share, { minimum: 0, maximum: 1 }) * total
   for (let i = 0; i < lengths.length; i++) {
-    const [a, b, len] = [pts[i], pts[i + 1], lengths[i] ?? 0]
+    const a = pts[i]
+    const b = pts[i + 1]
+    const len = lengths[i] ?? 0
     if (a === undefined || b === undefined) continue
     if (left <= len || i === lengths.length - 1) {
       const t = len === 0 ? 0 : Number.min(1, left / len)
@@ -173,7 +179,8 @@ const connector = <S extends Sink>(
   if (r === undefined) return
   const lookup = lookupIn(out.live, d)
   const snap = node.options.snapTo ?? "outline"
-  const [b0, b1] = [Anchors.point(node.from, lookup, snap), Anchors.point(node.to, lookup, snap)]
+  const b0 = Anchors.point(node.from, lookup, snap)
+  const b1 = Anchors.point(node.to, lookup, snap)
   const pts = cutEnds(band(r, b0, b1), node.from, node.to, node.options, lookup)
   const curved = r.kind === "curved"
   const outline = outlineOf(pts, curved)
@@ -202,7 +209,8 @@ const connector = <S extends Sink>(
   const { at, dir } = along(samples(pts, curved), node.options.labelPos ?? 0.5)
   const side = node.options.labelSide ?? "auto"
   const c = labelCentre(at, dir, side, node.options.labelSep ?? 6, label.width, label.height)
-  const [x, y] = [c.x - label.width / 2, c.y - label.height / 2]
+  const x = c.x - label.width / 2
+  const y = c.y - label.height / 2
   if (side === "center") {
     out.marks.push({
       _tag: "Rect",
@@ -251,7 +259,8 @@ const callout = <S extends Sink>(
     : "_tag" in a
     ? Anchors.point(a, lookup)
     : a
-  const [x, y] = [centre.x - content.width / 2, centre.y - content.height / 2]
+  const x = centre.x - content.width / 2
+  const y = centre.y - content.height / 2
   const kind = node.options.leader ?? "straight"
   if (kind !== "none") {
     const s = Anchors.trace(

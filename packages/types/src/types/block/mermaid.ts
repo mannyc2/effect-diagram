@@ -142,10 +142,13 @@ const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
       s.spans.set(sp, cx.span)
       return true
     }
-    if (e !== null) [edge, at] = [e, EDGE.lastIndex]
-    else if (gap !== null) {
+    if (e !== null) {
+      edge = e
+      at = EDGE.lastIndex
+    } else if (gap !== null) {
       if (!addSpace(gap[1])) return
-      ;[at, last] = [SPACE.lastIndex, undefined]
+      at = SPACE.lastIndex
+      last = undefined
     } else {
       const n = NODE.exec(text)
       if (n === null) return R.expected(cx, `a block, found "${String.slice(text, at, at + 24)}"`)
@@ -155,7 +158,8 @@ const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
       if (edge !== undefined && last?.id !== undefined && b.id !== undefined) {
         cx.track("edges", s.edges.push(edgeOf(edge, last.id, b.id)) - 1)
       }
-      ;[last, edge] = [b, undefined]
+      last = b
+      edge = undefined
     }
   }
   if (edge !== undefined) R.expected(cx, "a block after the edge")
@@ -242,7 +246,8 @@ const write = (m: Model, w: Grammar.Writer): void =>
     inside(undefined)
     for (const e of m.edges) {
       const [l, r] = e.line === "dotted" ? ["-.", ".-"] : e.line === "thick" ? ["==", "=="] : ["--", "--"]
-      const [tail, head] = [e.tail === "arrow" ? "<" : "", e.head === "none" ? "" : ">"]
+      const tail = e.tail === "arrow" ? "<" : ""
+      const head = e.head === "none" ? "" : ">"
       const plain = e.line === "dotted" ? `-.-${head}` : `${(e.line === "thick" ? "==" : "--") + (head || l[0])}`
       const op = e.label === undefined ? plain : `${l} ${String.replace(R.quote(e.label), /&/g, "&amp;")} ${r}${head}`
       w.line(`${e.from} ${tail}${op} ${e.to}`)

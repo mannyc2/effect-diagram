@@ -67,7 +67,8 @@ export const MODULE = /\.[cm]?[jt]s$/i
 
 /** A module's default export, imported through the host's `ConfigImport`: `NotAnimation` when it does not import. */
 export const defaultExport = /*#__PURE__*/ Effect.fnUntraced(function*(file: string) {
-  const [path, importer] = [yield* Path.Path, yield* ConfigImport]
+  const path = yield* Path.Path
+  const importer = yield* ConfigImport
   const url = yield* Effect.mapError(path.toFileUrl(path.resolve(file)), (e) => notAnimation(file, e.message))
   const mod = yield* Effect.tryPromise({
     try: () => importer(url.href),
@@ -105,7 +106,8 @@ const toFolder = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   ext: "png" | "svg",
   command: string
 ) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   yield* vacant(target, ext, command)
   const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
   const write = (folder: string) =>

@@ -13,10 +13,14 @@ type Mark = Scene.Mark
 
 /** A weighted mean of what `get` reads off each peer, `fb` when none has it. */
 export const avg = <A>(list: ReadonlyArray<readonly [A, number]>, get: (x: A) => number | undefined, fb: number) => {
-  let [sum, ws] = [0, 0]
+  let sum = 0
+  let ws = 0
   for (const [o, w] of list) {
     const v = get(o)
-    if (v !== undefined) [sum, ws] = [sum + v * w, ws + w]
+    if (v !== undefined) {
+      sum = sum + v * w
+      ws = ws + w
+    }
   }
   return Option.getOrElse(Number.divide(sum, ws), () => fb)
 }

@@ -20,12 +20,10 @@ export type { Offers } from "./internal/motion/hostTypes.ts"
  * @stability unstable
  */
 export const offers: Effect.Effect<Offers> = /*#__PURE__*/ Effect.gen(function*() {
-  const [input, pageClock, capture, changes] = [
-    yield* Effect.serviceOption(Input),
-    yield* Effect.serviceOption(PageClock),
-    yield* Effect.serviceOption(Capture),
-    yield* Effect.serviceOption(Changes)
-  ]
+  const input = yield* Effect.serviceOption(Input)
+  const pageClock = yield* Effect.serviceOption(PageClock)
+  const capture = yield* Effect.serviceOption(Capture)
+  const changes = yield* Effect.serviceOption(Changes)
   return {
     input: Option.isSome(input),
     pageClock: Option.isSome(pageClock),

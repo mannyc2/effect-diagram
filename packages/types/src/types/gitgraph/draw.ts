@@ -46,7 +46,8 @@ const link = ([px, py]: readonly [number, number], [cx, cy]: readonly [number, n
   const out = [px, py]
   const r = Math.min(R, Math.abs(cx - px), Math.abs(cy - py))
   if (r <= 0) return D.lines(out, cx, cy)
-  const [sx, sy] = [Number.sign(cx - px), Number.sign(cy - py)]
+  const sx = Number.sign(cx - px)
+  const sy = Number.sign(cy - py)
   if (alongX) D.quarter(D.lines(out, cx - sx * r, py), cx, py + sy * r, true)
   else D.quarter(D.lines(out, px, cy - sy * r), px + sx * r, cy, false)
   return D.lines(out, cx, cy)
@@ -75,9 +76,14 @@ const timesOf = (
 }
 
 export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
-  const [m, room, dir, p] = [context.look.metrics, context.width, context.settings.direction, plan(model)]
+  const m = context.look.metrics
+  const room = context.width
+  const dir = context.settings.direction
+  const p = plan(model)
   const margin = D.marginOf(m, room, true)
-  const [stacked, grid, n] = [dir === "TB" || dir === "BT", m.space.grid, model.commits.length]
+  const stacked = dir === "TB" || dir === "BT"
+  const grid = m.space.grid
+  const n = model.commits.length
   const R = 2 * grid
   const pad = grid
   const board = D.board()
@@ -97,17 +103,17 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const rows: Array<{ readonly key: string; readonly lab?: K.Measured; readonly chips: ReadonlyArray<Chip> }> = []
   // A commit's row: the names of the lanes it heads (stacked) and its tags, as chips, then its label, wrapped.
   const rowOf = (i: number) => {
-    const [c, key] = [model.commits[i], `commits/${p.keys[i]}`]
+    const c = model.commits[i]
+    const key = `commits/${p.keys[i]}`
     const heads = !stacked || !show.names ? [] : Array.filter(p.lanes, (id) => Math.max(0, p.tips.get(id) ?? 0) === i)
     const chips: Array<Chip> = [
       ...Array.map(heads, (id) => ({ m: measure(nameOf(id), fonts.label), part: lane(id), name: true })),
       ...Array.map(c === undefined ? [] : tagsOf(c), (s) => ({ m: measure(s, fonts.label), part: key, name: false }))
     ]
-    const [cw, ch] = [Array.map(chips, (k) => k.m.box.width + 2 * pad), Array.map(chips, (k) => k.m.box.height + pad)]
-    const [text, before] = [
-      c === undefined || !show.labels ? "" : textOf(c),
-      Array.reduce(cw, 0, (a, w) => a + w + grid)
-    ]
+    const cw = Array.map(chips, (k) => k.m.box.width + 2 * pad)
+    const ch = Array.map(chips, (k) => k.m.box.height + pad)
+    const text = c === undefined || !show.labels ? "" : textOf(c)
+    const before = Array.reduce(cw, 0, (a, w) => a + w + grid)
     const wrap = left === undefined ? undefined : Math.max(6 * fonts.label.size, left - before)
     const lab = text === "" ? undefined : measure(text, fonts.label, wrap)
     rows.push(lab === undefined ? { key, chips } : { key, lab, chips })
@@ -124,7 +130,8 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
       items.push({ id: `text/${i}`, x: { on: "text", side: "after", gap: 0 }, y: { on: t }, width, height })
     }
     if (stacked || c === undefined) return
-    const [y, gap] = [{ on: lane(c.branch), side: "after" as const, gap: R / 2 + grid }, R / 2 + grid]
+    const y = { on: lane(c.branch), side: "after" as const, gap: R / 2 + grid }
+    const gap = R / 2 + grid
     if (lab !== undefined) {
       items.push({ id: `${key}/label`, x: { on: t }, y, width: lab.box.width, height: lab.box.height })
     }
@@ -168,10 +175,12 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   const Y = (l: string) => top + (solved.lines.y.get(l) ?? 0)
   const box = K.boxOf(solved, margin, top)
   const at = (i: number): readonly [number, number] => {
-    const [l, t] = [lane(model.commits[i]?.branch ?? ""), `t${time[i] ?? 0}`]
+    const l = lane(model.commits[i]?.branch ?? "")
+    const t = `t${time[i] ?? 0}`
     return stacked ? [X(l), Y(t)] : [X(t), Y(l)]
   }
-  const [first, last] = [times[0] ?? "t0", times[times.length - 1] ?? "t0"]
+  const first = times[0] ?? "t0"
+  const last = times[times.length - 1] ?? "t0"
   // Each lane's dashed line, from the first time to past the last, and across, its name before it.
   const laneMarks = (id: string, nm: K.Measured) => {
     const [x0, y0] = stacked ? [X(lane(id)), Y(first)] : [X(first), Y(lane(id))]
@@ -184,7 +193,8 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   }
   for (const [id, nm] of named) laneMarks(id, nm)
   const chip = (k: Chip, id: string, [x, y]: readonly [number, number]) => {
-    const [w, h] = [k.m.box.width + 2 * pad, k.m.box.height + pad]
+    const w = k.m.box.width + 2 * pad
+    const h = k.m.box.height + pad
     const paint = k.name ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
     board.marks.push(D.rect(`${id}/chip`, "label", k.part, [x, y, w, h], { ...paint, strokeWidth: m.stroke.border }, 2))
     board.marks.push(K.text(id, k.part, "label", k.m, [x + pad, y + pad / 2], k.name ? "accentText" : "text"))
@@ -192,18 +202,23 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   }
   const crossed = new Set<number>()
   Array.forEach(model.commits, (c, i) => {
-    const [[x, y], part, fill] = [at(i), `commits/${p.keys[i]}`, `categorical.${p.lanes.indexOf(c.branch) % 8}`]
+    const [x, y] = at(i)
+    const part = `commits/${p.keys[i]}`
+    const fill = `categorical.${p.lanes.indexOf(c.branch) % 8}`
     for (const [k, q] of (p.parents[i] ?? []).entries()) {
-      const [along, qy, paint] = [k === 1 && c.merge !== undefined, at(q)[1], {
+      const along = k === 1 && c.merge !== undefined
+      const qy = at(q)[1]
+      const paint = {
         stroke: "edge",
         strokeWidth: m.stroke.edge
-      }]
+      }
       // A line down a column passes the label under the dot it leaves (a branch) or enters (a merge).
       if (!stacked && (along ? qy > y : y > qy)) crossed.add(along ? i : q)
       board.under.push(D.path(`${part}/from/${k}`, "edge", part, link(at(q), [x, y], along !== stacked, R), paint))
     }
     const ring = c.kind !== "highlight" && (c.kind !== undefined || c.merge !== undefined)
-    const [r, paint] = [ring ? R - pad / 2 : R, ring ? { fill: "canvas", stroke: fill, strokeWidth: pad } : { fill }]
+    const r = ring ? R - pad / 2 : R
+    const paint = ring ? { fill: "canvas", stroke: fill, strokeWidth: pad } : { fill }
     board.marks.push(
       D.rect(`${part}/dot`, "node", part, [x - r, y - r, 2 * r, 2 * r], paint, c.kind === "highlight" ? 2 : r)
     )

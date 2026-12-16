@@ -235,11 +235,12 @@ describe("Look.Current", () => {
   it.effect("withOverride merges over the look around it, the inner over the outer, and drops none", () =>
     Effect.gen(function*() {
       const rule = (fill: string): Look.Rule => ({ when: { role: "node" }, set: { fill } })
-      const [inner, outer] = [{ name: "inner", rules: [rule("b")] }, {
+      const inner = { name: "inner", rules: [rule("b")] }
+      const outer = {
         name: "outer",
         light: { accent: "#ff0000" },
         rules: [rule("a")]
-      }]
+      }
       const seen = yield* current.pipe(
         Look.withOverride(inner),
         Look.withOverride(outer),

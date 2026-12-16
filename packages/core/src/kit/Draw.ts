@@ -24,9 +24,7 @@
  *
  * @since 1.0.0
  */
-export * from "../internal/kits/describe.ts"
 export * from "../internal/kits/dodge.ts"
 export * from "../internal/kits/draw.ts"
-export * from "../internal/kits/targets.ts"
-export * from "../internal/kits/unhonored.ts"
+export * from "../internal/kits/rules.ts"
 export { partsOf, pictured, type Sizing } from "../internal/run/parts.ts"

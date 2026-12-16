@@ -30,7 +30,8 @@ const imports = modules()
  */
 const config = (dir: string, name: string, mod: () => Promise<unknown>) =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const file = path.join(dir, name)
     yield* fs.makeDirectory(path.dirname(file), { recursive: true })
     return yield* imports.add(file, mod)

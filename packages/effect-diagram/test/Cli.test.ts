@@ -171,7 +171,9 @@ layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
       ])
       expect(keptAnswer.wrote).toBeUndefined()
     }))
+})
 
+layer(Layer.merge(host, environment(modules().importer)))("Cli", (it) => {
   it.effect("edit --write keeps a Mermaid file Mermaid; a refused edit, or one Mermaid can't hold, writes nothing", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem

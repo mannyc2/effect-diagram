@@ -138,7 +138,9 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       sets: [{ id: "A", label: "Alpha", size: 20 }, { id: "B", label: "Beta", size: 12 }]
     })
   })
+})
 
+layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
   it.effect("draws every input at 390, 768 and 1440 inside the room, every set, overlap and text, nothing overlapping", () =>
     Effect.gen(function*() {
       for (const model of models) {

@@ -79,7 +79,8 @@ describe("SEEN_BY_BOX: a landing that a blend's members explain by their outline
         const s = yield* Drag.start(wave, { ...pressAt(100), scene: waveAt(100) })
         for (let seq = 1; seq <= 8; seq++) yield* moveTo(s, seq % 2 === 1 ? 110 : 100, 50, seq)
         const p = yield* moveTo(s, 105, 50, 9)
-        const [knob, drawn] = [boxOf(p, KNOB), boxOf(p, "wave")]
+        const knob = boxOf(p, KNOB)
+        const drawn = boxOf(p, "wave")
         expect([Number.round((knob?.x ?? NaN) + 5, 3), Number.round(drawn?.height ?? NaN, 3)]).toEqual([105, 0])
       })
   )

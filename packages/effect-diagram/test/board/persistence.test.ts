@@ -105,7 +105,8 @@ const toldAcrossTheRead = (store: Layer.Layer<Board.Persistence>) =>
     const persistence = yield* Board.Persistence
     yield* persistence.append(entry("a", at(1, 0, "r")))
     yield* persistence.append(entry("b", at(2, 0, "r")))
-    const [onLast, goOn] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+    const onLast = yield* Deferred.make<void>()
+    const goOn = yield* Deferred.make<void>()
     const told: Array<string> = []
     const reader = yield* Effect.forkChild(Stream.runForEach(persistence.entries, (e) =>
       Effect.gen(function*() {
@@ -132,7 +133,8 @@ describe("layerPersistenceMemory", () => {
       yield* persistence.append(entry("c", at(5, 0, "b")))
       yield* persistence.append(entry("a", at(3, 0, "a")))
       yield* persistence.append(entry("b", at(5, 0, "a")))
-      const [head, later] = [yield* Deferred.make<void>(), yield* Deferred.make<ReadonlyArray<string>>()]
+      const head = yield* Deferred.make<void>()
+      const later = yield* Deferred.make<ReadonlyArray<string>>()
       yield* Effect.forkChild(
         persistence.entries.pipe(
           Stream.take(5),

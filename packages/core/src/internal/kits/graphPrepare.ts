@@ -1,7 +1,8 @@
 /**
  * What a graph type describes, and its measuring: the spec (`Spec` and its parts), and `prepare`, which measures every
  * label once, sizes each shape round its label from the look's outline, expands the author's rules to part keys, and
- * builds the engine's graph.
+ * builds the engine's graph; and `needs`, what the measured graph needs before layout, for a form's `needs`
+ * (`Fit.Form.needs`), against the layered engine's least width (`Layout.leastWidth`).
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
@@ -12,10 +13,12 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+import type * as Fit from "../../Fit.ts"
 import type { DrawEnv } from "../run/diagramTypes.ts"
 import { fontOf, marginOf, type SubPath } from "./draw.ts"
 import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
-import { named, targetsOf } from "./targets.ts"
+import { named, targetsOf } from "./rules.ts"
+
 /**
  * What each node, line and group of a spec is: a part of the model, by its key (`nodes/review`), its id, and the
  * element itself, for selectors and look rules.
@@ -193,7 +196,8 @@ const stackOrder = (spec: Spec): Array<string> => {
   const along = (at: string | undefined): Array<string> => {
     const members = Array.filter([...parentOf.keys()], (k) => parentOf.get(k) === at)
     const edges = Array.flatMap(spec.edges, (e) => {
-      const [from, to] = [memberOf(e.from, at), memberOf(e.to, at)]
+      const from = memberOf(e.from, at)
+      const to = memberOf(e.to, at)
       return from === undefined || to === undefined || from === to ? [] : [{ id: e.key, from, to }]
     })
     return Array.flatMap(
@@ -396,7 +400,8 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
     text: Text.Box,
     picture: ReturnType<typeof pictureOf>
   ): readonly [number, number] => {
-    const [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
+    const tw = text.width + 2 * pi
+    const th = text.height + 2 * pb
     if (picture.at === "badge") return [tw, th]
     if (picture.at === "fill") return [Math.max(tw, picture.width), Math.max(th, picture.height)]
     const [lw, lh] = n.label === "" ? [0, 0] : [text.width, text.height]
@@ -407,7 +412,8 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
   }
   const nodes = Array.map(spec.nodes, (n) => {
     const s = style(n.key, "node")
-    const [font, rowFont] = [fontOf(m, n.sections === undefined ? "body" : "label", s), fontOf(m, "body", s)]
+    const font = fontOf(m, n.sections === undefined ? "body" : "label", s)
+    const rowFont = fontOf(m, "body", s)
     const shape = shapeOf(n, s)
     const rows = n.sections === undefined ? undefined : Array.map(
       n.sections,
@@ -424,7 +430,8 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
     )
     const sized = s.shape === undefined || s.shape === n.shape ? n : { ...n, figure: undefined }
     const pic = sized.image === undefined ? undefined : pictureOf(sized, sized.image, shape)
-    let [tw, th] = [text.width + 2 * pi, text.height + 2 * pb]
+    let tw = text.width + 2 * pi
+    let th = text.height + 2 * pb
     if (pic !== undefined) [tw, th] = around(sized, text, pic)
     const [sw, sh, cx, cy] = sizeNode(sized, shape, text, tw, th, pi, inner, bands, fitOf)
     // The picture keeps the box the shape is drawn round (`content`), which a picture that fills it covers.
@@ -468,11 +475,9 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
   const labelRoom = (e: (typeof edges)[number]) => {
     const ends = Array.flatMap([e.fromText, e.toText], (t) => (t === undefined ? [] : [(tb ? t.height : t.width) + 12]))
     if (e.text === undefined && ends.length === 0) return {}
-    const [w, h, more] = [
-      (e.text?.width ?? 0) + 8,
-      (e.text?.height ?? 0) + 4,
-      2 * Math.max(0, Number.ReducerMax.combineAll(ends))
-    ]
+    const w = (e.text?.width ?? 0) + 8
+    const h = (e.text?.height ?? 0) + 4
+    const more = 2 * Math.max(0, Number.ReducerMax.combineAll(ends))
     return { label: tb ? { width: Math.max(1, w), height: h + more } : { width: w + more, height: Math.max(1, h) } }
   }
   const width = room ?? 800
@@ -632,3 +637,24 @@ export const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: []
   targets: [],
   axis: "x"
 }]
+
+/**
+ * What a graph needs (`Fit.Form.needs`), from its measured parts before layout: laid out by the layered engine with no
+ * rules but its groups' (a group's direction, engine or gap), at least its least width (each group's own inside its
+ * parent's, as the composer lays them out) or its title, and the margins (the frame never draws narrower); its
+ * smallest text at most its nodes' labels' and its groups' captions'. Otherwise nothing.
+ */
+export const needs = (p: Prepared): Fit.Need => {
+  const { graph: g, margin, title } = p
+  if (p.picked.engine.name !== Layout.layered.name || Array.some(g.rules, (r) => r._tag !== "Group")) {
+    return { width: 0, smallestText: 0 }
+  }
+  let smallest = Infinity
+  for (const t of [...p.nodes, ...p.groups]) {
+    if (t.s.hidden !== true && t.text !== undefined && Array.some(t.text.lines, (l) => l !== "")) {
+      smallest = Math.min(smallest, t.font.size)
+    }
+  }
+  const width = Layout.leastWidth(Layout.layered, g, p.spacing, { engines: p.engines })
+  return { width: Math.max(width, title?.width ?? 0) + 2 * margin, smallestText: smallest === Infinity ? 0 : smallest }
+}

@@ -43,7 +43,8 @@ layer(Layer.provideMerge(Video.layerFfmpeg, platform))("Video.layerFfmpeg", (it)
   it.effect("writes the frames as a video and gives every frame back", () =>
     Effect.gen(function*() {
       if (!(yield* hasFfmpeg)) return
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
       for (const format of ["mp4", "webm", "mov"] as const) {
         const released = { count: 0 }
@@ -60,7 +61,8 @@ layer(Layer.provideMerge(Video.layerFfmpeg, platform))("Video.layerFfmpeg", (it)
   it.effect("refuses frames of another size, naming the frame", () =>
     Effect.gen(function*() {
       if (!(yield* hasFfmpeg)) return
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
       const err = yield* Effect.flip(
         frames(3, 64, 48, { count: 0 }).pipe(
@@ -73,7 +75,8 @@ layer(Layer.provideMerge(Video.layerFfmpeg, platform))("Video.layerFfmpeg", (it)
 
   it.effect("a missing ffmpeg says so; ffmpeg tried in turn falls back to the next (an ExecutionPlan)", () =>
     Effect.gen(function*() {
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
       const options = { format: "mp4", fps: 30, width: 64, height: 48 } as const
       const missing = yield* Effect.flip(
@@ -95,7 +98,8 @@ layer(Layer.provideMerge(Video.layerFfmpeg, platform))("Video.layerFfmpeg", (it)
   it.effect("ffmpeg tried in turn takes only the platform from its build: the caller's own context stands", () =>
     Effect.gen(function*() {
       if (!(yield* hasFfmpeg)) return
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
       const seen: Array<string> = []
       const encoder = Video.layerFfmpegFirst(["ffmpeg"]).pipe(Layer.provide(Layer.succeed(Where, "the build")))

@@ -24,7 +24,8 @@ export interface Scale {
   readonly bandwidth: number
 }
 
-const [LABEL_GAP, TICKS] = [8, 10]
+const LABEL_GAP = 8
+const TICKS = 10
 
 const toNum = (
   v: number | string
@@ -38,7 +39,8 @@ const upTo = (a: number, b: number): ReadonlyArray<number> => (b < a ? [] : Arra
 const numbers = (domain: ReadonlyArray<number | string>): readonly [number, number] => {
   const finite = Array.filter(Array.map(domain, toNum), globalThis.Number.isFinite)
   if (!Array.isReadonlyArrayNonEmpty(finite)) return [0, 1]
-  const [lo, hi] = [Array.min(finite, Order.Number), Array.max(finite, Order.Number)]
+  const lo = Array.min(finite, Order.Number)
+  const hi = Array.max(finite, Order.Number)
   return Array.headNonEmpty(finite) > Array.lastNonEmpty(finite) ? [hi, lo] : [lo, hi]
 }
 
@@ -97,7 +99,9 @@ export const make = (options: {
   const xform = kind === "log"
     ? (x: number) => (globalThis.Number.isNaN(x) ? NaN : Math.log10(minD <= 0 ? Math.max(x, lmin) : x > 0 ? x : lmin))
     : (x: number) => x
-  const [a, b, mid] = [xform(d0), xform(d1), (r0 + r1) / 2]
+  const a = xform(d0)
+  const b = xform(d1)
+  const mid = (r0 + r1) / 2
   return {
     kind,
     domain: [d0, d1],
@@ -189,7 +193,8 @@ const linearValues = (lo: number, hi: number, count: number): ReadonlyArray<numb
   const step = Time.niceStep(hi - lo, count)
   if (!(step > 0) || !globalThis.Number.isFinite(step)) return [lo]
   const eps = step * 1e-9
-  const [i0, i1] = [Math.ceil(lo / step), Math.floor((hi + eps) / step)]
+  const i0 = Math.ceil(lo / step)
+  const i1 = Math.floor((hi + eps) / step)
   const all = Array.map(upTo(0, Math.min(i1 - i0, 1000)), (i) => (i0 + i) * step)
   const kept = Array.filter(
     all,

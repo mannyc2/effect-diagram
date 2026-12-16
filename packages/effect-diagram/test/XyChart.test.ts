@@ -29,6 +29,17 @@ const months = (n: number, long = false) =>
     (_, i) => ({ label: long ? `the month called number ${i + 1}` : `m${i + 1}`, values: [i + 1] })
   )
 
+const words = (scene: Scene.Scene, prefix: string) =>
+  Array.flatMap(
+    scene.marks,
+    (k) => (k._tag === "Text" && String.startsWith(k.id, prefix) ? [Array.join(k.lines, " ")] : [])
+  )
+
+const years = globalThis.Array.from(
+  { length: 68 },
+  (_, i) => ({ label: globalThis.String(1958 + i), values: [20_000 + 100 * i] })
+)
+
 layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   it.effect("passes every law, on its own models and the corpus's", () =>
     Effect.gen(function*() {
@@ -191,16 +202,6 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       ])
     }))
 
-  const words = (scene: Scene.Scene, prefix: string) =>
-    Array.flatMap(
-      scene.marks,
-      (k) => (k._tag === "Text" && String.startsWith(k.id, prefix) ? [Array.join(k.lines, " ")] : [])
-    )
-  const years = globalThis.Array.from(
-    { length: 68 },
-    (_, i) => ({ label: globalThis.String(1958 + i), values: [20_000 + 100 * i] })
-  )
-
   it.effect("writes integer ticks under 10,000 without a separator, years among them", () =>
     Effect.gen(function*() {
       const { scene } = yield* draw({ x: { min: 1958, max: 2025 }, series: [{ kind: "line" }], rows: years })
@@ -231,7 +232,9 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       expect(words(bars.scene, "axis.")).toContain("0")
       expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
   it.effect("reads an axis written high first low first, draws a one-value range from 0, and resolves no data to nothing", () =>
     Effect.gen(function*() {
       const rows = [{ label: "a", values: [10] }, { label: "b", values: [50] }, { label: "c", values: [90] }]

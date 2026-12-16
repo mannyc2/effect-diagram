@@ -111,9 +111,12 @@ export const deform = (scene: Scene.Scene, ids: ReadonlyArray<string>, by: Scene
   if (!(by.scale > 0) || !Number.isFinite(by.scale) || !Number.isFinite(skew) || Math.abs(skew % 180) === 90) {
     return scene
   }
-  const [tan, sy] = [Math.tan(rad(skew)), by.scale ** -by.keep]
+  const tan = Math.tan(rad(skew))
+  const sy = by.scale ** -by.keep
   if (!Number.isFinite(tan) || !Number.isFinite(sy)) return scene
-  const [c, s, o] = [Math.cos(rad(by.angle)), Math.sin(rad(by.angle)), by.origin]
+  const c = Math.cos(rad(by.angle))
+  const s = Math.sin(rad(by.angle))
+  const o = by.origin
   const steps: ReadonlyArray<Matrix> = [
     [1, 0, 0, 1, o.x, o.y],
     [c, s, -s, c, 0, 0],
@@ -170,7 +173,8 @@ const defsFor = (
   fills: Iterable<string>,
   effects: ReadonlyArray<string>
 ): Scene.Defs | undefined => {
-  const [own, theirs] = [scene.defs, look.defs]
+  const own = scene.defs
+  const theirs = look.defs
   if (own === undefined && theirs === undefined) return undefined
   // Every built-in look defines effects, and most scenes name none: those look up nothing.
   const f = own?.fills === undefined && theirs?.fills === undefined

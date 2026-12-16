@@ -71,7 +71,9 @@ export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
   }))
   const keys = Part.keysOf(model.relationships, { key: "relationships", ends: ["from", "to"] })
   const edges = Array.flatMap(model.relationships, (r, i): Array<Kit.EdgeSpec> => {
-    const [id, from, to] = [keys[i] ?? "", end(r.from), end(r.to)]
+    const id = keys[i] ?? ""
+    const from = end(r.from)
+    const to = end(r.to)
     if (from === undefined || to === undefined) {
       return Kit.missingEnd(problems, "relationships", id, from === undefined, "relationship", "entity")
     }

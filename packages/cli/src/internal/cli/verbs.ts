@@ -102,7 +102,8 @@ const fixed = /*#__PURE__*/ Effect.fnUntraced(function*(input: unknown) {
           ? []
           : [p.fix]
     )
-  let [model, changed] = [kept.model, false]
+  let model = kept.model
+  let changed = false
   for (let step = 0; step < ROUNDS; step++) {
     let next: unknown
     for (const fix of fixes(model)) {

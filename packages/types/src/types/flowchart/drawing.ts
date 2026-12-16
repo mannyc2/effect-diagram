@@ -42,7 +42,8 @@ export const drawingOf = (
 ) =>
 (model: Flowchart, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
   const made = specAt(type, model, context)
-  const [spec, problems] = [adjust?.(made.spec, context) ?? made.spec, made.problems]
+  const spec = adjust?.(made.spec, context) ?? made.spec
+  const problems = made.problems
   return Kernel.map(
     Kit.draw(spec, context, undefined, measured?.(spec, context)),
     (scene) =>
@@ -101,7 +102,8 @@ const specOf = (type: string, model: Flowchart): Made => {
   const end = (id: string) => (nodeIds.has(id) ? `nodes/${id}` : groupIds.has(id) ? `groups/${id}` : undefined)
   const keys = Part.keysOf(model.edges, Kit.EDGES)
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
-    const [from, to] = [end(e.from), end(e.to)]
+    const from = end(e.from)
+    const to = end(e.to)
     if (from !== undefined && to !== undefined) {
       const { head = "arrow", line = "solid", tail = "none" } = e
       // A line spans 1 to 16 ranks; more (or fewer) is drawn at the nearest and reported.

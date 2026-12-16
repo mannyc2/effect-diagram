@@ -33,10 +33,12 @@ export const mixColors = (
   weights: ReadonlyArray<number>,
   space: Space = "oklab"
 ): Option.Option<string> => {
-  const [a, b] = [colors[0], colors[1]]
+  const a = colors[0]
+  const b = colors[1]
   if (a === undefined) return Option.none()
   if (colors.length === 2 && b !== undefined && space !== "oklab") {
-    const [wa, wb] = [weights[0] ?? 0, weights[1] ?? 0]
+    const wa = weights[0] ?? 0
+    const wb = weights[1] ?? 0
     const sum = wa + wb
     return sum > 0
       ? Color.mix(a, b, wb / sum, { space: "oklch", hue: space === "oklch-longer" ? "longer" : "shorter" })
@@ -139,7 +141,8 @@ export const background = (
   const t = marks[i]
   if (t === undefined) return undefined
   const b = Scene.bounds([t])
-  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+  const x = b.x + b.width / 2
+  const y = b.y + b.height / 2
   // The nearest shape below is the first found walking back from the text.
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
@@ -201,13 +204,17 @@ const legible = (colour: string, bg: string, floor: number, opacity: number): st
   if (seen(colour, bg, opacity) >= floor) return colour
   const extreme = seen(BLACK, bg, opacity) >= seen(WHITE, bg, opacity) ? BLACK : WHITE
   if (seen(extreme, bg, opacity) < floor) return extreme
-  let [lo, hi, best] = [0, 1, extreme]
+  let lo = 0
+  let hi = 1
+  let best = extreme
   // A bisection: each step halves the share toward the extreme that still reads.
   for (let k = 0; k < 24; k++) {
     const mid = (lo + hi) / 2
     const c = Option.getOrUndefined(Color.mix(colour, extreme, mid))
-    if (c !== undefined && seen(c, bg, opacity) >= floor) [hi, best] = [mid, c]
-    else lo = mid
+    if (c !== undefined && seen(c, bg, opacity) >= floor) {
+      hi = mid
+      best = c
+    } else lo = mid
   }
   return best
 }
@@ -243,14 +250,17 @@ export const guard = (
     const under = background(marks, i, (k) => paints.isToken(k) || paints.swatchOf(k) !== undefined)
     const bg = under === undefined ? undefined : paints.swatchOf(under)
     const swatch = paints.swatchOf(fill) ?? { light: fill }
-    const [light, dark] = [swatch.light, swatch.dark ?? swatch.light]
+    const light = swatch.light
+    const dark = swatch.dark ?? swatch.light
     const op = m.paint?.opacity ?? 1
     if (bg === undefined) return [m]
-    const [bl, bd] = [bg.light, bg.dark ?? bg.light]
+    const bl = bg.light
+    const bd = bg.dark ?? bg.light
     if (seen(light, bl, op) >= g.floor.light && seen(dark, bd, op) >= g.floor.dark) return [m]
     const distinct = new Set(Array.map(g.colours, ([c]) => c)).size > 1
     if (contrast.policy === "hold" || !distinct) {
-      const [l, d] = [legible(light, bl, g.floor.light, op), legible(dark, bd, g.floor.dark, op)]
+      const l = legible(light, bl, g.floor.light, op)
+      const d = legible(dark, bd, g.floor.dark, op)
       return [{ ...m, paint: { ...m.paint, fill: l === d ? l : paints.tokenOf({ light: l, dark: d }) } }]
     }
     const sum = Array.reduce(g.colours, 0, (s, c) => s + c[1])

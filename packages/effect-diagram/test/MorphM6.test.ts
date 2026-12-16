@@ -171,7 +171,8 @@ describe("Curve outside 0 to 1, and a spring as physics (spec 03 §3.1)", () => 
     expect(Curve.normalizeSpring(physics).damping).toBeCloseTo(0.25, 12)
     // Mass is 1 unless given: k = 100 alone is 10 rad/s again, and c = 5 is ζ = 5 / (2 × 10) = 0.25.
     expect(Curve.normalizeSpring({ stiffness: 100, damping: 5 })).toEqual(Curve.normalizeSpring(physics))
-    const [asPhysics, asHz] = [Curve.spring(physics), Curve.spring({ frequency: 10 / (2 * Math.PI), damping: 0.25 })]
+    const asPhysics = Curve.spring(physics)
+    const asHz = Curve.spring({ frequency: 10 / (2 * Math.PI), damping: 0.25 })
     Array.forEach(
       Array.makeBy(11, (i) => i / 10),
       (x) => expect(asPhysics.sample(x, 800)).toBeCloseTo(asHz.sample(x, 800), 12)
@@ -238,7 +239,8 @@ describe("Morph's options (spec 03 §3.3)", () => {
   })
 
   it("writes a blend into the caller's buffer, emptied first", () => {
-    const [from, to] = [one(box(0)), one(box(100))]
+    const from = one(box(0))
+    const to = one(box(100))
     const buffer: Array<Scene.Mark> = [box(999), box(998)]
     const out = Morph.blendInto({ ...Scene.empty(400, 400), marks: buffer }, [from, to], [0.5, 0.5])
     // The marks are the buffer itself, holding the blend alone: the box halfway, at 50.
@@ -254,7 +256,8 @@ describe("Morph's options (spec 03 §3.3)", () => {
   })
 
   it("is `blend` of the two, by `1 − progress` and `progress`", () => {
-    const [from, to] = [one(box(0)), one(box(100, { width: 200 }))]
+    const from = one(box(0))
+    const to = one(box(100, { width: 200 }))
     expect(Morph.between(from, to, 0.3)).toEqual(Morph.blend([from, to], [0.7, 0.3]))
     const mid = Morph.between(from, to, 0.3).marks[0]
     // 30 and 130 px: the geometry itself, never a scale laid over it.
@@ -263,7 +266,8 @@ describe("Morph's options (spec 03 §3.3)", () => {
   })
 
   it("holds a pinned pose through the blend, by mark id or part", () => {
-    const [from, to] = [one(box(0, { pose: { x: 10 } })), one(box(100, { pose: { x: 30 } }))]
+    const from = one(box(0, { pose: { x: 10 } }))
+    const to = one(box(100, { pose: { x: 30 } }))
     // The pin replaces the mark's pose; it is not blended toward (spec 03 "Landed").
     const held = Morph.between(from, to, 0.5, { pinnedPoses: new Map([["a", { x: 7, y: 3 }]]) })
     expect(held.marks[0]?.pose).toEqual({ x: 7, y: 3 })
@@ -296,7 +300,8 @@ describe("Morph's options (spec 03 §3.3)", () => {
   it("blends paint round the hue wheel only two-way, the shorter way or the longer", () => {
     // Red sits near 29° of OKLCH's hue and blue near 264°: the shorter way between them passes magenta (red and blue
     // over green), the longer way green. OKLab goes straight through, as `Color.mix` does.
-    const [from, to] = [one(box(0, { paint: { fill: "#ff0000" } })), one(box(0, { paint: { fill: "#0000ff" } }))]
+    const from = one(box(0, { paint: { fill: "#ff0000" } }))
+    const to = one(box(0, { paint: { fill: "#0000ff" } }))
     const fill = (space?: "oklab" | "oklch-shorter" | "oklch-longer") =>
       Morph.between(from, to, 0.5, space === undefined ? {} : { space }).marks[0]?.paint?.fill ?? ""
     const mixed = (hue?: "shorter" | "longer") =>

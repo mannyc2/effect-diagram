@@ -122,7 +122,8 @@ describe("p4's session bugs, held off by the actor", () => {
       // A render of 150 held back keeps the drag busy through five moves near the start; then it lands.
       const runs = (start: Starter) =>
         Effect.scoped(Effect.gen(function*() {
-          const [started, gate] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+          const started = yield* Deferred.make<void>()
+          const gate = yield* Deferred.make<void>()
           const target = slider({
             spec: () => stops([50, 150]),
             render: (state) =>

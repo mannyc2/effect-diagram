@@ -98,7 +98,8 @@ describe("poses and groups", () => {
       groups: [{ id: "g", pose: { rotate: 90 } }]
     })
     const moved = Scene.translate(scene, { x: 10, y: 5 })
-    const [before, after] = [Scene.boundsOf(scene, ["a"]), Scene.boundsOf(moved, ["a"])]
+    const before = Scene.boundsOf(scene, ["a"])
+    const after = Scene.boundsOf(moved, ["a"])
     nearBox(after, { ...before, x: before.x + 10, y: before.y + 5 })
     expect(moved.marks[0]).toBe(scene.marks[0])
     nearBox(Scene.boundsOf(moved, ["loose"]), { x: 10, y: 105, width: 100, height: 50 })

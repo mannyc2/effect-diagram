@@ -116,7 +116,8 @@ const frontOf = (text: string): Front => {
     return { front: {}, body: text, span: undefined, problems: [] }
   }
   const start = top.value
-  let [block, end]: [number | undefined, number] = [undefined, -1]
+  let block: number | undefined = undefined
+  let end: number = -1
   for (let i = start + 1; i < raw.length && end < 0; i++) {
     const l = raw[i] ?? ""
     const indent = l.length - String.trimStart(l).length
@@ -125,11 +126,9 @@ const frontOf = (text: string): Front => {
     if (FENCE.test(l)) end = i
   }
   if (end < 0) return { front: {}, body: text, span: undefined, problems: [] }
-  const [span, inner, body] = [
-    spanOf(start + 1, end + 1, 4),
-    Array.join(raw.slice(start + 1, end), "\n"),
-    String.repeat("\n", end + 1) + Array.join(raw.slice(end + 1), "\n")
-  ]
+  const span = spanOf(start + 1, end + 1, 4)
+  const inner = Array.join(raw.slice(start + 1, end), "\n")
+  const body = String.repeat("\n", end + 1) + Array.join(raw.slice(end + 1), "\n")
   if (!String.hasNonWhitespace(inner)) return { front: {}, body, span, problems: [] }
   const first = Yaml.parse(inner)
   const parsed = Result.isSuccess(first) ? first : Yaml.parse(foldQuoted(inner))
@@ -382,7 +381,8 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
 // oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
 const readerFor = (codecs: ReadonlyArray<Codec<any>>): (word: string) => Option.Option<Codec<unknown>> => {
   // Each keyword's first codec: as written, and lowercased for the grammars that ignore case.
-  const [exact, folded] = [new Map<string, number>(), new Map<string, number>()]
+  const exact = new Map<string, number>()
+  const folded = new Map<string, number>()
   Array.forEach(codecs, (x, i) => {
     for (const k of x.keywords) {
       if (!exact.has(k)) exact.set(k, i)

@@ -42,10 +42,14 @@ interface Memory {
 
 /** The stop nearest the pointer; none where that is the start's own value. */
 const matchAt = (stops: ReadonlyArray<number>, base: Slider, at: Scene.Point): number | undefined => {
-  let [best, gap] = [base.value, Infinity]
+  let best = base.value
+  let gap = Infinity
   for (const value of stops) {
     const d = Math.abs(value - at.x)
-    if (d < gap) [best, gap] = [value, d]
+    if (d < gap) {
+      best = value
+      gap = d
+    }
   }
   return best === base.value ? undefined : best
 }
@@ -80,7 +84,8 @@ const unasked = (target: Drag.Target<Slider>, options: Drag.StartOptions<Slider>
 export const shared = (stopsOf: (state: Slider) => ReadonlyArray<number>): Starter => (target, options) =>
   Effect.gen(function*() {
     let memory: Memory = { base: options.state, scene: options.scene, pointer: options.pointer.at, shown: undefined }
-    let [seq, epoch] = [options.pointer.seq, 0]
+    let seq = options.pointer.seq
+    let epoch = 0
     const latest = yield* Ref.make(previewOf(memory, seq, epoch, memory.scene))
     const show = Effect.suspend(() => Ref.set(latest, previewOf(memory, seq, epoch, memory.scene)))
     const session: Drag.Session<Slider> = {

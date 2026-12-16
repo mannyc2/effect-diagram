@@ -52,7 +52,9 @@ export const tokenize = (s: string): Array<string> => {
     while (i < s.length && /\s/.test(s[i] ?? "")) i++
     if (i >= s.length) break
     const start = i
-    let quoted = false, escaped = false, depth = 0
+    let quoted = false
+    let escaped = false
+    let depth = 0
     while (i < s.length) {
       const c = s[i] ?? ""
       if (quoted) {
@@ -121,7 +123,8 @@ const shape = (catalog: Part.Catalog) => {
 /** One part's line: its ends or its id, its label quoted, its other fields as `key=value`. */
 const partLine = (s: ReturnType<typeof shape>, c: Keys.Coll, e: Keys.Rec): string => {
   const [from, to] = c.ends ?? ["", ""]
-  const [a, b] = [own(e, from), own(e, to)]
+  const a = own(e, from)
+  const b = own(e, to)
   const ends = Boolean(c.ends && bare(a) && bare(b))
   const id = own(e, c.id)
   const named = !c.ends && bare(id) && !Array.some(s.colls, (k) => k.key === id)

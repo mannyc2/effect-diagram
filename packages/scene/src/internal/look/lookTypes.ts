@@ -8,8 +8,8 @@ import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
-import * as Defs from "../scene/defs.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import * as Defs from "../scene/schema.ts"
 import * as Motions from "./motion.ts"
 
 /** One step of the type scale: size and line height in px, and weight. */
@@ -386,12 +386,17 @@ export type Scheme = "light" | "dark" | "attribute" | "auto"
 /** The look and override Schemas, built on first use of either. */
 // dprint-ignore: the fields of `Metrics` and `Palette`, a few per line
 const codecs = () => {
-  const [str, may] = [Schema.String, opt]
+  const str = Schema.String
+  const may = opt
   const part = <F extends Schema.Struct.Fields>(s: Schema.Struct<F>) => may(s.mapFields(Struct.map(opt)))
   // Generated looks keep the floor at or under 12 px and steps from 12, every built-in look's floor and least step,
   // so a merged look's text stays over its floor as `audit` asks; decoding keeps the wider ranges.
-  const [px, floor] = [within(11, 48, 12), within(11, 32, 11, 12)]
-  const [pad, weight, room, line] = [within(0, 64), within(100, 900), within(320, 4096), within(0.5, 8)]
+  const px = within(11, 48, 12)
+  const floor = within(11, 32, 11, 12)
+  const pad = within(0, 64)
+  const weight = within(100, 900)
+  const room = within(320, 4096)
+  const line = within(0.5, 8)
   const step = Schema.Struct({ size: px, line: within(11, 96), weight })
   const type = Schema.Struct({ caption: step, body: step, label: step, heading: step, title: step })
   const margin = Schema.Struct({ wide: pad, narrow: pad })
@@ -403,14 +408,16 @@ const codecs = () => {
   const curve = Schema.Literals(["curved", "orthogonal", "straight"])
   const label = Schema.Struct({ wrap: within(4, 80), maxLines: within(1, 20).check(Schema.isInt()) })
   const font = Text.Font.mapFields((f) => ({ ...f, size: px, weight: opt(weight), lineHeight: opt(within(1, 2.5)) }))
-  const [maxWidth, list] = [Schema.Record(str, room), Schema.Array(str)]
+  const maxWidth = Schema.Record(str, room)
+  const list = Schema.Array(str)
   const palette = Schema.Struct({
     canvas: str, surface: str, subtle: str, muted: str, grid: str, border: str, edge: str, strong: str, text: str,
     text2: str, textOnAccent: str, accent: str, accentTint: str, accentLine: str, accentText: str, danger: str,
     dangerTint: str, warning: str, success: str, categorical: list, sequential: list, diverging: list,
     dash: Schema.Struct({ reply: str, deadEnd: str })
   })
-  const [shapes, markers] = [Schema.Record(str, ShapeDefSchema), Schema.Record(str, MarkerDefSchema)]
+  const shapes = Schema.Record(str, ShapeDefSchema)
+  const markers = Schema.Record(str, MarkerDefSchema)
   const rules = Schema.Array(RuleSchema)
   const motion = Schema.Struct({ duration: within(0, 10_000), easing: Motions.CurveSpecSchema, reveal: may(Motions.PresetSchema) })
   const override = Schema.Struct({

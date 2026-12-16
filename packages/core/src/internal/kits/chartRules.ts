@@ -3,13 +3,14 @@
  * part keys; numbers held to a sane range. Then the last `Size` on a target, a `Gap`'s length, and `Nudge` offsets
  * applied to the marks they name.
  */
+import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Targets from "./targets.ts"
+import * as Targets from "./rules.ts"
 
 /** A part a rule may name: its collection, its key and its element (for selectors). */
 export interface Named {
@@ -35,7 +36,10 @@ export const rules = (
 ) => {
   const problems: Array<Problem.Problem> = []
   const all = settings.rules ?? []
-  const named = Array.map(parts, (p) => [p.collection, p.key, p.element, `${p.collection}/${p.key}`] as const)
+  const named = Array.map(
+    parts,
+    (p) => [p.collection, p.key, p.element, Part.key({ collection: p.collection, id: p.key })] as const
+  )
   const targets = (t: Layout.Targets) => Targets.targetsOf(t, named, type)
   if (settings.engine !== undefined && !layouts.includes(settings.engine)) {
     problems.push(

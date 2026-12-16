@@ -77,10 +77,12 @@ const channelsIn = (scene: Scene.Scene, m: Scene.Mark): Channels => {
 export const velocities = (a: Scene.Scene, b: Scene.Scene, h: number): ReadonlyMap<string, Channels> => {
   const out = new Map<string, Channels>()
   if (!(h > 0)) return out
-  const [sa, sb] = [uncamera(a), uncamera(b)]
+  const sa = uncamera(a)
+  const sb = uncamera(b)
   const before = new Map(Array.map(sa.marks, (m) => [m.id, channelsIn(sa, m)] as const))
   for (const m of sb.marks) {
-    const [x, y] = [before.get(m.id), channelsIn(sb, m)]
+    const x = before.get(m.id)
+    const y = channelsIn(sb, m)
     if (x === undefined || x.length !== y.length) continue
     const v = Array.map(y, (n, k) => ((n - (x[k] ?? n)) * 1000) / h)
     if (Array.some(v, (n) => n !== 0 && globalThis.Number.isFinite(n))) out.set(m.id, v)
@@ -140,8 +142,12 @@ const centreMoved = (scene: Scene.Scene, i: number, m: Scene.Mark, x: number, y:
 const ownVelocity = (scene: Scene.Scene, i: number, m: Scene.Mark, v: Channels): Channels => {
   const h = heldIn(scene, m)
   const at = centreMoved(scene, i, m, 0, 0)
-  const [ex, ey] = [centreMoved(scene, i, m, 1, 0), centreMoved(scene, i, m, 0, 1)]
-  const [a, b, c, d] = [ex.x - at.x, ex.y - at.y, ey.x - at.x, ey.y - at.y]
+  const ex = centreMoved(scene, i, m, 1, 0)
+  const ey = centreMoved(scene, i, m, 0, 1)
+  const a = ex.x - at.x
+  const b = ex.y - at.y
+  const c = ey.x - at.x
+  const d = ey.y - at.y
   const det = a * d - b * c
   const vx = read(v, "x")
   const vy = read(v, "y")

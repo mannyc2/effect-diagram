@@ -47,7 +47,8 @@ const findRange = <T extends readonly [number, number, ...ReadonlyArray<number>]
   rows: ReadonlyArray<T>,
   cp: number
 ): T | undefined => {
-  let [lo, hi] = [0, rows.length - 1]
+  let lo = 0
+  let hi = rows.length - 1
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1
     const r = rows[mid]
@@ -68,7 +69,9 @@ const cmap12 = (v: DataView, at: number, end: number): Parse<Lookup> =>
     const ranges: Array<readonly [number, number, number]> = []
     for (let g = 0; g < n; g++) {
       const base = at + 16 + g * 12
-      const [start, last, first] = [v.getUint32(base), Math.min(v.getUint32(base + 4), MAX_CP), v.getUint32(base + 8)]
+      const start = v.getUint32(base)
+      const last = Math.min(v.getUint32(base + 4), MAX_CP)
+      const first = v.getUint32(base + 8)
       if (start <= MAX_CP && start <= last) ranges.push([start, last, first])
     }
     ranges.sort((a, b) => a[0] - b[0])
@@ -82,7 +85,8 @@ const cmap12 = (v: DataView, at: number, end: number): Parse<Lookup> =>
 const cmap4 = (v: DataView, at: number, end: number): Parse<Lookup> =>
   Result.gen(function*() {
     yield* need(at + 8 <= end, "truncated cmap format 4 header")
-    const [segCountX2, subLen] = [v.getUint16(at + 6), v.getUint16(at + 2)]
+    const segCountX2 = v.getUint16(at + 6)
+    const subLen = v.getUint16(at + 2)
     yield* need(
       segCountX2 % 2 === 0 && at + 16 + segCountX2 * 4 <= end && at + subLen <= end,
       "truncated cmap format 4 table"
@@ -95,10 +99,12 @@ const cmap4 = (v: DataView, at: number, end: number): Parse<Lookup> =>
     for (let i = 0; i < glyphIds.length; i++) glyphIds[i] = v.getUint16(glyphBase + i * 2)
     const f4: Array<readonly [number, number, number, number]> = []
     for (let s = 0; s < segs; s++) {
-      const [last, start] = [v.getUint16(at + 14 + s * 2), v.getUint16(at + 16 + segs * 2 + s * 2)]
+      const last = v.getUint16(at + 14 + s * 2)
+      const start = v.getUint16(at + 16 + segs * 2 + s * 2)
       if (start === 0xffff || start > last) continue
       const clampedEnd = last === 0xffff ? 0xfffe : last
-      const [delta, rangeAt] = [v.getInt16(at + 16 + segs * 4 + s * 2), idRangeBase + s * 2]
+      const delta = v.getInt16(at + 16 + segs * 4 + s * 2)
+      const rangeAt = idRangeBase + s * 2
       const range = v.getUint16(rangeAt)
       let glyphOff = -1
       if (range !== 0) {
@@ -133,7 +139,10 @@ const glyphs = (v: DataView, cmap: Span): Parse<Lookup> =>
       const at = cmap.at + v.getUint32(rec + 4)
       if (at + 2 > cmap.end) continue
       const r = subtableRank(v.getUint16(rec), v.getUint16(rec + 2), v.getUint16(at))
-      if (r < bestRank) [bestAt, bestRank] = [at, r]
+      if (r < bestRank) {
+        bestAt = at
+        bestRank = r
+      }
     }
     if (bestAt === undefined) return () => undefined
     return yield* v.getUint16(bestAt) === 12 ? cmap12(v, bestAt, cmap.end) : cmap4(v, bestAt, cmap.end)
@@ -150,7 +159,8 @@ const directory = (v: DataView): Parse<ReadonlyMap<string, Span>> =>
     const dir = new Map<string, Span>()
     for (let i = 0; i < numTables; i++) {
       const rec = 12 + i * 16
-      const [at, length] = [v.getUint32(rec + 8), v.getUint32(rec + 12)]
+      const at = v.getUint32(rec + 8)
+      const length = v.getUint32(rec + 12)
       yield* need(at + length <= v.byteLength, "truncated font table")
       const name = String.fromCharCode(v.getUint8(rec), v.getUint8(rec + 1), v.getUint8(rec + 2), v.getUint8(rec + 3))
       dir.set(name, { at, end: at + length })
@@ -166,7 +176,10 @@ const parse = (bytes: Uint8Array): Parse<Text.Table> =>
   Result.gen(function*() {
     const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     const dir = yield* directory(v)
-    const [head, hhea, hmtx, cmap] = [dir.get("head"), dir.get("hhea"), dir.get("hmtx"), dir.get("cmap")]
+    const head = dir.get("head")
+    const hhea = dir.get("hhea")
+    const hmtx = dir.get("hmtx")
+    const cmap = dir.get("cmap")
     if (head === undefined || hhea === undefined || hmtx === undefined || cmap === undefined) {
       return yield* Result.fail("not a TrueType or OpenType font: no head, hhea, hmtx or cmap table")
     }

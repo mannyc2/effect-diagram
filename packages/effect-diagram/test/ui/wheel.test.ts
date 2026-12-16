@@ -260,7 +260,8 @@ describe("BoardView: the board's wheel", () => {
    */
   const zooms = (v: Viewing) =>
     Effect.gen(function*() {
-      const [a, z] = [{ x: 100, y: 50 }, 2 ** 0.4]
+      const a = { x: 100, y: 50 }
+      const z = 2 ** 0.4
       const wheel: Wheel = { at: a, deltaX: 0, deltaY: -200 }
       expect(yield* v.wheel(wheel)).toEqual(
         taken(wheel, [a.x - (a.x - v.w / 2) / z, a.y - (a.y - v.h / 2) / z, z])
@@ -318,7 +319,8 @@ describe("BoardView: the board's wheel", () => {
    */
   const follows = (over: (adapter: Adapter) => Adapter) =>
     Effect.gen(function*() {
-      const [embedded, panned] = [yield* recording("absent"), yield* recording("pan")]
+      const embedded = yield* recording("absent")
+      const panned = yield* recording("pan")
       const { container, root } = yield* ssr(switching(over(embedded.adapter), over(panned.adapter)), {
         board: "embedded"
       })

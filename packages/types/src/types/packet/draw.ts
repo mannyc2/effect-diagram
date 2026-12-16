@@ -37,7 +37,10 @@ interface Piece {
   readonly part: number
 }
 
-const [GAP, ROW, LEAST, BAR] = [4, 36, 14, 12]
+const GAP = 4
+const ROW = 36
+const LEAST = 14
+const BAR = 12
 
 /** The fields cut at the ends of rows: each row's pieces in bit order. */
 export const rows = (model: Packet): ReadonlyArray<ReadonlyArray<Piece>> => {
@@ -45,7 +48,8 @@ export const rows = (model: Packet): ReadonlyArray<ReadonlyArray<Piece>> => {
   const out: Array<Array<Piece>> = []
   let next = 0
   Array.forEach(model.fields, (f, field) => {
-    const [start, end] = [next, next + f.bits - 1]
+    const start = next
+    const end = next + f.bits - 1
     next = end + 1
     for (let at = start, part = 0; at <= end; part++) {
       const row = Math.floor(at / wide)
@@ -79,7 +83,9 @@ export const describe = (model: Packet): string => {
 
 /** What both forms draw with: fonts, the margin, marks and their words. */
 const canvas = (context: Diagram.DrawEnv) => {
-  const [m, room, measure] = [context.look.metrics, context.width, context.measure]
+  const m = context.look.metrics
+  const room = context.width
+  const measure = context.measure
   const margin = D.marginOf(m, room)
   const marks: Array<Scene.Mark> = []
   const problems: Array<Problem.Problem> = D.honorsNone(
@@ -128,7 +134,9 @@ const finish = (model: Packet, c: Canvas) => {
 
 const grid = (model: Packet, c: Canvas) => {
   const { fonts, fit, measure, rect, text } = c
-  const [wide, most, shows] = [model.bitsPerRow ?? 32, model.bitWidth ?? 32, model.showBits !== false]
+  const wide = model.bitsPerRow ?? 32
+  const most = model.bitWidth ?? 32
+  const shows = model.showBits !== false
   const room = c.room === undefined ? most : (c.room - 2 * c.margin + GAP) / wide
   const bit = Math.max(Math.min(LEAST, most), Math.min(most, room))
   const down = model.bitOrder === "descending"
@@ -140,10 +148,8 @@ const grid = (model: Packet, c: Canvas) => {
       const w = (p.end - p.start + 1) * bit - GAP
       return { p, x: xOf(p), w, inside: fit(label(model, p), w - 8) }
     })
-    const [rights, bits] = [
-      new globalThis.Array<number>(),
-      new globalThis.Array<readonly [string, Text.Box, number, Anchor, number]>()
-    ]
+    const rights = new globalThis.Array<number>()
+    const bits = new globalThis.Array<readonly [string, Text.Box, number, Anchor, number]>()
     for (const { p, w, x } of shows ? Array.sort(cells, BY_X) : []) {
       const [lo, hi] = down ? [p.end, p.start] : [p.start, p.end]
       const one: Array<[number, number, Anchor]> = [[lo, x + w / 2, "middle"]]
@@ -160,7 +166,8 @@ const grid = (model: Packet, c: Canvas) => {
     const h = Math.max(ROW, ...Array.map(cells, (k) => (k.inside?.b.height ?? 0) + 12))
     const under: Array<number> = []
     for (const { p, x, w, inside } of cells) {
-      const [part, id] = [`fields/${p.id}`, p.part === 0 ? `fields/${p.id}` : `fields/${p.id}#${p.part + 1}`]
+      const part = `fields/${p.id}`
+      const id = p.part === 0 ? `fields/${p.id}` : `fields/${p.id}#${p.part + 1}`
       rect(id, "node", x, y, w, h, { fill: "surface", stroke: "border", strokeWidth: c.m.stroke.border })
       if (p.part === 0) c.points[part] = { x: x + w / 2, y: y + h / 2 }
       if (inside !== undefined) {
@@ -185,11 +192,14 @@ const list = (model: Packet, c: Canvas) => {
   const { fonts, measure, rect, text } = c
   const wide = model.bitsPerRow ?? 32
   const inner = Math.max(160, (c.room ?? 360) - 2 * c.margin)
-  const [unit, all] = [inner / wide, rows(model).flat()]
+  const unit = inner / wide
+  const all = rows(model).flat()
   const tint = { fill: "accentTint", stroke: "accentLine", strokeWidth: c.m.stroke.border }
   let y = 0
   Array.forEach(model.fields, (f, i) => {
-    const [mine, part, start] = [Array.filter(all, (p) => p.field === i), `fields/${f.id}`, y]
+    const mine = Array.filter(all, (p) => p.field === i)
+    const part = `fields/${f.id}`
+    const start = y
     const words = measure({ text: f.label, font: fonts.body, maxWidth: inner })
     const bits = measure({ text: span({ start: mine[0]?.start ?? 0, end: mine.at(-1)?.end ?? 0 }), font: fonts.cap })
     const together = words.width + 8 + bits.width <= inner

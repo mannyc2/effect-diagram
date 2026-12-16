@@ -13,8 +13,7 @@ import * as Option from "effect/Option"
 import * as Anchors from "./anchors.ts"
 import { fail, slotOf } from "./arrange.ts"
 import { boxIn, holds, type Laid } from "./laid.ts"
-import * as Names from "./names.ts"
-import * as Order from "./order.ts"
+import * as Names from "./refs.ts"
 import type { Align, Distribute } from "./refs.ts"
 import type { AnchorExpr } from "./visualTypes.ts"
 
@@ -175,7 +174,8 @@ export const placeOp = (scope: Laid, l: Laid, at: AnchorExpr, idx: Names.Index, 
     const t = byName.get(ref.id) ?? l
     return { box: boxIn(t, scope), shape: Anchors.shapeOf(t) }
   }
-  const [across, down] = [stepper(), stepper()]
+  const across = stepper()
+  const down = stepper()
   return {
     id,
     order,
@@ -209,7 +209,7 @@ const opAt = (ops: ReadonlyArray<Op>, v: number): ReadonlyArray<Op> => {
 /** The ops in dependency order; a cycle fails with `Cycle`, naming its relations. */
 export const ordered = (ops: ReadonlyArray<Op>): ReadonlyArray<Op> => {
   const edges = Array.map(ops, (a) => Array.flatMap(ops, (b, j) => (dependsOn(a, b) ? [j] : [])))
-  const cycle = Order.cycles(edges)[0]
+  const cycle = cycles(edges)[0]
   if (cycle !== undefined) {
     const members = Array.flatMap(cycle, (v) => opAt(ops, v))
     const first = members[0]
@@ -221,5 +221,65 @@ export const ordered = (ops: ReadonlyArray<Op>): ReadonlyArray<Op> => {
       Array.map(members, (op) => op.id)
     )
   }
-  return Array.flatMap(Order.topological(edges), (v) => opAt(ops, v))
+  return Array.flatMap(topological(edges), (v) => opAt(ops, v))
+}
+
+/** Tarjan's strongly connected components of a graph given as each vertex's successors. */
+const components = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<ReadonlyArray<number>> => {
+  const out: Array<Array<number>> = []
+  const index = new Map<number, number>()
+  const low = new Map<number, number>()
+  const stack: Array<number> = []
+  const on = new Set<number>()
+  const counter = { next: 0 }
+  const connect = (v: number): void => {
+    index.set(v, counter.next)
+    low.set(v, counter.next)
+    counter.next++
+    stack.push(v)
+    on.add(v)
+    for (const w of edges[v] ?? []) {
+      if (!index.has(w)) {
+        connect(w)
+        low.set(v, Number.min(low.get(v) ?? 0, low.get(w) ?? 0))
+      } else if (on.has(w)) low.set(v, Number.min(low.get(v) ?? 0, index.get(w) ?? 0))
+    }
+    if (low.get(v) !== index.get(v)) return
+    const scc: Array<number> = []
+    for (let w = stack.pop(); w !== undefined; w = stack.pop()) {
+      on.delete(w)
+      scc.push(w)
+      if (w === v) break
+    }
+    out.push(Array.sort(scc, Number.Order))
+  }
+  Array.forEach(edges, (_, v) => {
+    if (!index.has(v)) connect(v)
+  })
+  return out
+}
+
+/** The cycles of a graph: components of more than one vertex, or of one with an edge to itself. */
+const cycles = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<ReadonlyArray<number>> =>
+  Array.filter(components(edges), (scc) => scc.length > 1 || Array.some(scc, (v) => (edges[v] ?? []).includes(v)))
+
+/** The vertices of an acyclic graph in topological order, the lowest ready vertex first. */
+const topological = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<number> => {
+  const indegree = Array.map(edges, () => 0)
+  Array.forEach(edges, (out, v) => {
+    for (const w of out) if (w !== v) indegree[w] = (indegree[w] ?? 0) + 1
+  })
+  const ready = new Set(Array.filter(Array.range(0, edges.length - 1), (v) => edges.length > 0 && indegree[v] === 0))
+  const done: Array<number> = []
+  while (ready.size > 0) {
+    const v = Array.reduce(Array.fromIterable(ready), Infinity, Number.min)
+    ready.delete(v)
+    done.push(v)
+    for (const w of edges[v] ?? []) {
+      if (w === v) continue
+      indegree[w] = (indegree[w] ?? 0) - 1
+      if (indegree[w] === 0) ready.add(w)
+    }
+  }
+  return done
 }

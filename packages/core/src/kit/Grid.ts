@@ -133,15 +133,22 @@ export const arrange = (
       if (it.grid && !seen.has(it.key)) {
         const inner = natural(it.key, new Set(seen).add(it.key))
         const [pad, cap, wide] = room(it.key)
-        ;[it.w, it.h] = [Math.max(inner.w, wide) + 2 * pad, inner.h + 2 * pad + cap]
+        it.w = Math.max(inner.w, wide) + 2 * pad
+        it.h = inner.h + 2 * pad + cap
       } else [it.w, it.h] = size.get(it.key) ?? [0, 0]
     }
     const C = Math.max(1, columns.get(c) ?? Number.sumAll(Array.map(items, (it) => it.span)))
-    let [col, row] = [0, 0]
+    let col = 0
+    let row = 0
     for (const it of items) {
       it.span = Math.min(it.span, C)
-      if (col + it.span > C) [col, row] = [0, row + 1]
-      ;[it.col, it.row, col] = [col, row, col + it.span]
+      if (col + it.span > C) {
+        col = 0
+        row = row + 1
+      }
+      it.col = col
+      it.row = row
+      col = col + it.span
     }
     const share = Math.max(
       0,
@@ -178,8 +185,10 @@ export const arrange = (
     // Each row's top, from the running sum of the rows above it (one more, the foot, is never read).
     const tops = Array.map(Array.scan(g.rowH, 0, (a, b) => a + b + extra + down), (t) => y0 + t)
     for (const it of kids.get(c) ?? []) {
-      const [x, y] = [xOf(it.col), tops[it.row] ?? y0]
-      const [w, h] = [wOf(it.col, it.span), (g.rowH[it.row] ?? 0) + extra]
+      const x = xOf(it.col)
+      const y = tops[it.row] ?? y0
+      const w = wOf(it.col, it.span)
+      const h = (g.rowH[it.row] ?? 0) + extra
       if (it.grid) {
         const [pad, cap] = room(it.key)
         if (grids.has(it.key)) place(it.key, x + pad, y + pad + cap, w - 2 * pad, h - 2 * pad - cap)

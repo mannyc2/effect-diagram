@@ -59,12 +59,15 @@ type Read =
   & { isoWeek?: number; isoYear?: number }
 const join = (list: ReadonlyArray<string>, cut?: number) =>
   Array.join(Array.map(list, (s) => (cut === undefined ? s : String.slice(s, 0, cut))), "|")
-const [N, N2, ZONE] = ["\\d\\d?", "\\d{2}", "[+-]\\d\\d:?(?:\\d\\d)?|Z"]
+const N = "\\d\\d?"
+const N2 = "\\d{2}"
+const ZONE = "[+-]\\d\\d:?(?:\\d\\d)?|Z"
 const zone = (v: string): number | undefined => {
   if (v === "" || v === "Z") return 0
   const z = /^([+-])(\d\d):?(\d\d)?$/.exec(v)
   if (z === null) return undefined
-  const [zh, zm] = [globalThis.Number(z[2]), globalThis.Number(z[3] ?? 0)]
+  const zh = globalThis.Number(z[2])
+  const zm = globalThis.Number(z[3] ?? 0)
   return zh <= 23 && zm <= 59 ? (z[1] === "-" ? -1 : 1) * (zh * 60 + zm) : undefined
 }
 /** Which of `names` the text `v` abbreviates to its first `cut` letters, -1 for none. */
@@ -76,7 +79,14 @@ const kHour = (
   v: string,
   h = globalThis.Number(v)
 ) => (!Number.between(h, { minimum: 1, maximum: 24 }) ? (r.bad = true) : (r.h = h === 24 ? 0 : h))
-const zoned = (r: Read, v: string, z = zone(v)) => (z === undefined ? (r.bad = true) : ([r.zoned, r.zone] = [true, z]))
+const zoned = (r: Read, v: string, z = zone(v)) => {
+  if (z === undefined) {
+    r.bad = true
+  } else {
+    r.zoned = true
+    r.zone = z
+  }
+}
 const VAR: ReadonlySet<string> = /*#__PURE__*/ new Set(["M", "D", "H", "h", "k", "m", "s", "W", "X", "x", "Z", "ZZ"])
 // dprint-ignore: each token's text, and what it sets (exact prefix-free alternations avoid backtracking ReDoS)
 const READ: Readonly<Record<string, readonly [string, (r: Read, v: string) => unknown]>> = {
@@ -114,7 +124,9 @@ const isoDate = (year: number, week: number, wd?: number) => {
  */
 const compile = (tpl: string): readonly [string, ReadonlyArray<(r: Read, v: string) => unknown>] | undefined => {
   const sets: Array<(r: Read, v: string) => unknown> = []
-  let [source, last, varRun] = ["", 0, 0]
+  let source = ""
+  let last = 0
+  let varRun = 0
   for (const m of String.matchAll(tpl, TOKENS)) {
     const read = READ[m[0]]
     if (m[1] === undefined && read === undefined) return undefined
@@ -192,15 +204,13 @@ export const loose = (text: string): number | undefined => {
   const z = zone(m[9] ?? "")
   if (z === undefined) return undefined
   const n = (i: number) => globalThis.Number(m[i] ?? 0)
-  const [y, mo, d, h, mi, s, ms] = [
-    n(1),
-    n(3),
-    n(4),
-    n(5),
-    n(6),
-    n(7),
-    globalThis.Number(String.padEnd(m[8] ?? "0", 3, "0"))
-  ]
+  const y = n(1)
+  const mo = n(3)
+  const d = n(4)
+  const h = n(5)
+  const mi = n(6)
+  const s = n(7)
+  const ms = globalThis.Number(String.padEnd(m[8] ?? "0", 3, "0"))
   const badH = h > 24 || (h === 24 && (mi !== 0 || s !== 0 || ms !== 0))
   if (
     !Number.between(mo, { minimum: 1, maximum: 12 }) || d < 1 || d > fields(utc(y, mo, 0)).d || badH || mi > 59 ||
@@ -234,13 +244,13 @@ export const excluder = (model: Gantt, template: string): ((t: number) => boolea
   if ((model.excludes ?? []).length === 0) return undefined
   const lower = (list: ReadonlyArray<string> | undefined): ReadonlySet<string> =>
     new Set(Array.map(list ?? [], (e) => String.toLowerCase(String.trim(e))))
-  const [excludes, includes, weekend] = [
-    lower(model.excludes),
-    lower(model.includes),
-    model.weekend === "friday" ? 5 : 6
-  ]
+  const excludes = lower(model.excludes)
+  const includes = lower(model.includes)
+  const weekend = model.weekend === "friday" ? 5 : 6
   return (t) => {
-    const [own, iso, wd] = [String.toLowerCase(format(t, template)), format(t, "YYYY-MM-DD"), fields(t).wd]
+    const own = String.toLowerCase(format(t, template))
+    const iso = format(t, "YYYY-MM-DD")
+    const wd = fields(t).wd
     const day = String.toLowerCase(WEEKDAYS[wd] ?? "")
     if (includes.has(own) || includes.has(iso) || includes.has(day)) return false
     const off = excludes.has("weekends") && ((wd || 7) === weekend || (wd || 7) === weekend + 1)

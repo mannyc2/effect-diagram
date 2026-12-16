@@ -91,7 +91,8 @@ layer(env)("A character's changes on a board", (it) => {
     Effect.gen(function*() {
       expect(Draw.dragTarget(PlainHand).move).toBeUndefined()
       const move = Option.getOrThrow(Option.fromUndefinedOr(Draw.dragTarget(SpringHand).move))
-      const [played, line] = [yield* move({ turn: 0 }, { turn: 90 }), yield* planned(0, 90)]
+      const played = yield* move({ turn: 0 }, { turn: 90 })
+      const line = yield* planned(0, 90)
       expect(Duration.equals(played.duration, line.duration)).toBe(true)
       expect(Duration.toMillis(played.duration)).toBe(400)
       for (const t of [0, 16, 100, 250, 399]) expect(yield* played.at(t)).toEqual(yield* line.at(t))

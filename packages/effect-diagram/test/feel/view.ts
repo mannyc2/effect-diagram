@@ -15,9 +15,11 @@ const lerpN = (a: number, b: number, t: number): number => a + (b - a) * t
 /** Two fills a share `t` of the way apart in OKLab (the slider's are opaque), as `oklab()`; `b`'s at once if `now`. */
 const mixFill = (a: string | undefined, b: string | undefined, t: number, now: boolean): string | undefined => {
   if (a === b || a === undefined || b === undefined || now) return now ? b : a
-  const [p, q] = [Color.toOklab(a), Color.toOklab(b)]
+  const p = Color.toOklab(a)
+  const q = Color.toOklab(b)
   if (Option.isNone(p) || Option.isNone(q)) return t < 0.5 ? a : b
-  const [x, y] = [p.value, q.value]
+  const x = p.value
+  const y = q.value
   return `oklab(${lerpN(x[0], y[0], t)} ${lerpN(x[1], y[1], t)} ${lerpN(x[2], y[2], t)})`
 }
 
@@ -114,7 +116,10 @@ const slope = (ts: ReadonlyArray<number>, vs: ReadonlyArray<number>, degree: 1 |
   const m = Array.makeBy(n, (i) => Array.makeBy(n, (j) => Array.reduce(ts, 0, (s, t) => s + t ** (i + j))))
   const r = Array.makeBy(n, (i) => Array.reduce(ts, 0, (s, t, k) => s + (vs[k] ?? 0) * t ** i))
   if (degree === 2) return solve3(m, r)?.[1]
-  const [[a, b], [c, d]] = [[m[0]?.[0] ?? 0, m[0]?.[1] ?? 0], [m[1]?.[0] ?? 0, m[1]?.[1] ?? 0]]
+  const a = m[0]?.[0] ?? 0
+  const b = m[0]?.[1] ?? 0
+  const c = m[1]?.[0] ?? 0
+  const d = m[1]?.[1] ?? 0
   const det = a * d - b * c
   return Math.abs(det) < 1e-12 ? undefined : (a * (r[1] ?? 0) - c * (r[0] ?? 0)) / det
 }
@@ -126,7 +131,8 @@ export const window = (passed: ReadonlyArray<Passed>, now: number): ReadonlyArra
 /** When the pointer last moved: the newest point not where the one before it was. */
 export const movedAt = (passed: ReadonlyArray<Passed>): number => {
   for (let i = passed.length - 1; i > 0; i--) {
-    const [a, b] = [passed[i], passed[i - 1]]
+    const a = passed[i]
+    const b = passed[i - 1]
     if (a !== undefined && b !== undefined && (a.at.x !== b.at.x || a.at.y !== b.at.y)) return a.t
   }
   return -Infinity
@@ -145,7 +151,8 @@ export const fitted = (degree: 1 | 2) => (passed: ReadonlyArray<Passed>, now: nu
 /** Screen px per ms from the last two samples alone, coalesced points left out: a rate that depends on the host's. */
 export const lastTwo = (passed: ReadonlyArray<Passed>, now: number): Point => {
   const own = Array.filter(passed, (p) => p.coalesced !== true)
-  const [a, b] = [own[own.length - 2], own[own.length - 1]]
+  const a = own[own.length - 2]
+  const b = own[own.length - 1]
   if (a === undefined || b === undefined || b.t === a.t || now - movedAt(own) >= 40) return { x: 0, y: 0 }
   return { x: (b.at.x - a.at.x) / (b.t - a.t), y: (b.at.y - a.at.y) / (b.t - a.t) }
 }

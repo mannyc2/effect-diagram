@@ -73,7 +73,8 @@ import {
 
 /** A head's size for its kind: a box, a figure over its label, a drum, a stack of boxes. */
 const headSize = (kind: Kind, label: Text.Box, pad: number): readonly [number, number] => {
-  const [w, h] = [Math.max(48, label.width + 2 * pad), label.height + 2 * HEAD_BLOCK]
+  const w = Math.max(48, label.width + 2 * pad)
+  const h = label.height + 2 * HEAD_BLOCK
   if (kind === "database") return [w, h + 2 * CAP]
   if (kind === "collections") return [w + STACK, h + STACK]
   if (kind === "queue") return [w + 2 * CAP, h]
@@ -140,7 +141,9 @@ export const begin = (
   // The tight rung: 12 px secondary text leaves no scale rung, so the lifelines close up to the words' need.
   const tight = !narrow && context.settings.spacing !== undefined
   const margin = marginOf(m, room, true)
-  const [em, keys, node] = [fonts.request.size, Part.keysOf(model.steps, STEPS), context.settings.spacing?.node]
+  const em = fonts.request.size
+  const keys = Part.keysOf(model.steps, STEPS)
+  const node = context.settings.spacing?.node
   const raw = measurer(context.measure)
   const measure = (text: string, font: Text.Font, maxWidth = Infinity) =>
     raw(text, font, globalThis.Number.isFinite(maxWidth) ? maxWidth : undefined)
@@ -232,8 +235,10 @@ export const boxes = (L: Lay) => {
     const label = b.label === undefined || b.label === "" ? undefined : L.measure(b.label, L.fonts.head, wrap)
     const key = `boxes/${b.id}${run === 0 ? "" : `#${run + 1}`}`
     L.boxes.push({ key, id: b.id, label, color: b.color, first: c, last, x: 0, y: 0, w: 0, h: 0 })
-    const [l, r] = [reach(c, "before"), reach(last, "after")]
-    const [width, h] = [Math.max(0, (label?.box.width ?? 0) + 2 * BOX_PAD - l - r), label?.box.height]
+    const l = reach(c, "before")
+    const r = reach(last, "after")
+    const width = Math.max(0, (label?.box.width ?? 0) + 2 * BOX_PAD - l - r)
+    const h = label?.box.height
     L.items.push(
       item(`${key}.l`, { on: c.key, side: "before" }, { on: "boxes" }, l + BOX_PAD, 0),
       item(`${key}.r`, { on: last.key, side: "after" }, { on: "boxes" }, r + BOX_PAD, 0),
@@ -274,12 +279,14 @@ const bar = (L: Lay, col: Col, by: string, start: Ref) => {
 
 export const close = (L: Lay, f: FramePlan) => {
   L.open.at(-1)?.inner.push(f)
-  const [lo, hi] = [f.min ?? L.cols[0], f.max ?? L.cols.at(-1)]
+  const lo = f.min ?? L.cols[0]
+  const hi = f.max ?? L.cols.at(-1)
   f.min = lo
   f.max = hi
   if (lo !== undefined && hi !== undefined) {
     const width = L.narrow ? 0 : Math.max(0, f.need - 2 * f.pad)
-    const [x, y]: [Track.Span, Track.Span] = [{ from: lo.key, to: hi.key, align: "stretch" }, { on: f.key }]
+    const x: Track.Span = { from: lo.key, to: hi.key, align: "stretch" }
+    const y: Track.Span = { on: f.key }
     L.items.push(
       item(f.key, x, { from: f.key, to: `${f.key}.end`, align: "stretch" }, width, 0),
       item(`${f.key}.l`, { on: lo.key, side: "before" }, y, f.pad, 0),
@@ -347,7 +354,8 @@ const destroys = (L: Lay, s: Message, [a, b]: readonly [Col, Col], key: string, 
 }
 
 export const message = (L: Lay, s: Message, i: number, key: string) => {
-  const [a, b] = [L.colOf.get(s.from), L.colOf.get(s.to)]
+  const a = L.colOf.get(s.from)
+  const b = L.colOf.get(s.to)
   if (a === undefined || b === undefined) return dangling(L, i, a ? "to" : "from", "message", a ? s.to : s.from)
   involve(L, a, b)
   const self = a === b
@@ -372,13 +380,15 @@ export const message = (L: Lay, s: Message, i: number, key: string) => {
 }
 
 export const note = (L: Lay, s: Note, i: number, key: string) => {
-  const [at, and] = [L.colOf.get(s.at), s.and === undefined ? undefined : L.colOf.get(s.and)]
+  const at = L.colOf.get(s.at)
+  const and = s.and === undefined ? undefined : L.colOf.get(s.and)
   if (at === undefined || (s.and !== undefined && and === undefined)) {
     return dangling(L, i, at ? "and" : "at", "note", at ? s.and ?? "" : s.at)
   }
   involve(L, at, and)
   const label = L.measure(s.text, L.fonts.note, Math.min(s.wrap ? L.wrapEm : Infinity, L.narrow ? L.full : Infinity))
-  const [w, h] = [label.box.width + 2 * NOTE_INLINE, label.box.height + 2 * NOTE_PAD]
+  const w = label.box.width + 2 * NOTE_INLINE
+  const h = label.box.height + 2 * NOTE_PAD
   const width = L.narrow ? 0 : w
   const two = and !== undefined && and !== at
   const [lo, hi] = two && L.cols.indexOf(and) < L.cols.indexOf(at) ? [and, at] : [at, and ?? at]
@@ -433,7 +443,10 @@ export const branch = (L: Lay, s: Branch, i: number, key: string) => {
 
 export const block = (L: Lay, b: Block, key: string) => {
   const o = b.type === "rect" ? undefined : opening(L, b.type, b.label)
-  const [tag, label, need, depth] = [o?.tag, o?.label, o?.need ?? 0, L.open.length]
+  const tag = o?.tag
+  const label = o?.label
+  const need = o?.need ?? 0
+  const depth = L.open.length
   const empty = { dividers: [], within: [], inner: [], min: undefined, max: undefined, x: 0, y: 0, w: 0, h: 0 }
   const f: FramePlan = { key, step: b, depth, tag, label, pad: FRAME_PAD, need, ...empty }
   Array.forEach(L.open, (g, k) => {

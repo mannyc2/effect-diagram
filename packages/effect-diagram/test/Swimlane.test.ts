@@ -65,16 +65,14 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
           Array.forEach(lanes, (b, i) =>
             expect(b[at]).toBeGreaterThan((lanes[i - 1]?.[at] ?? -1) + (lanes[i - 1]?.[size] ?? 0)))
           for (const n of m.nodes) {
-            const [b, lane] = [
-              box(`nodes/${n.id}`),
-              Option.getOrUndefined(
-                Option.flatMap(
-                  Array.findFirstIndex(m.groups ?? [], (g) =>
-                    g.id === n.group),
-                  (i) => Array.get(lanes, i)
-                )
+            const b = box(`nodes/${n.id}`)
+            const lane = Option.getOrUndefined(
+              Option.flatMap(
+                Array.findFirstIndex(m.groups ?? [], (g) =>
+                  g.id === n.group),
+                (i) => Array.get(lanes, i)
               )
-            ]
+            )
             expect(b[at] >= (lane?.[at] ?? 0) && b[at] + b[size] <= (lane?.[at] ?? 0) + (lane?.[size] ?? 0)).toBe(true)
           }
           return lanes
@@ -171,7 +169,9 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
         ]
       )
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
   it.effect(
     "keeps every line inside the lanes' box, a line the engine ran past the outer lane in a lane widened for it",
     () =>
@@ -306,7 +306,8 @@ layer(Testing.TestTextMetrics.layer())("Swimlane", (it) => {
           nodes: [...nestBefore.nodes, { id: "y", label: "Step y", group: "sub" }],
           edges: [...nestBefore.edges, { from: "a", to: "y" }]
         }
-        const [n1, nFresh] = [(yield* drawNear(nestBefore, 1440)).scene, (yield* drawNear(nestAfter, 1440)).scene]
+        const n1 = (yield* drawNear(nestBefore, 1440)).scene
+        const nFresh = (yield* drawNear(nestAfter, 1440)).scene
         const nNear = (yield* drawNear(nestAfter, 1440, n1)).scene
         const drift = (s: Scene.Scene) =>
           Number.ReducerMax.combineAll(Array.map(ids, (id) =>

@@ -223,7 +223,9 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       }
       expect(yield* staged).toEqual([])
     }))
+})
 
+layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
   it.effect("no ffmpeg, or a failing one, is one line, and nothing is written", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem

@@ -95,7 +95,8 @@ const APPROX: Readonly<Record<Unit, number>> = {
 /** A UTC time's calendar fields, by Howard Hinnant's civil-from-days (plain arithmetic, no `Date`). */
 export const fields = (t: number): Fields => {
   const days = Math.floor(t / DAY)
-  const [ms, z] = [t - days * DAY, days + 719_468]
+  const ms = t - days * DAY
+  const z = days + 719_468
   const era = Math.floor(z / 146_097)
   const doe = z - era * 146_097
   const yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36_524) - Math.floor(doe / 146_096)) / 365)
@@ -222,7 +223,8 @@ export const autoStep = (from: number, to: number, count: number): Step => {
   return Option.match(Array.findFirstIndex(LADDER, (r) => size(r) > target), {
     onNone: (): Step => ({ unit: "year", step: Math.max(1, niceStep(span / (365 * DAY), count)) }),
     onSome: (i): Step => {
-      const [lo, hi] = [LADDER[i - 1], LADDER[i]]
+      const lo = LADDER[i - 1]
+      const hi = LADDER[i]
       if (lo === undefined || hi === undefined) return { unit: "millisecond", step: Math.max(1, niceStep(span, count)) }
       const [unit, step] = target / size(lo) < size(hi) / target ? lo : hi
       return { unit, step }

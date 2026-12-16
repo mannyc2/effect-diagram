@@ -138,7 +138,8 @@ layer(Testing.TestTextMetrics.layer())("Radar", (it) => {
     Effect.gen(function*() {
       const first = models[0]
       assertDefined(first)
-      const [wide, narrow] = [yield* draw(first, 768), yield* draw(first, 390)]
+      const wide = yield* draw(first, 768)
+      const narrow = yield* draw(first, 390)
       expect([wide.scene.fit.form, narrow.scene.fit.form]).toEqual(["beside", "below"])
       expect(codes(narrow.problems)).toContain("form-changed")
       expect(box(narrow.scene, "curves/a.swatch").y).toBeGreaterThan(box(narrow.scene, "axes/h.name").y)

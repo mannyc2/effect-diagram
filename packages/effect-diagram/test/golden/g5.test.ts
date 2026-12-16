@@ -100,14 +100,15 @@ const model41: Flowchart.Model_ = {
 describe("golden program 5: a provider swapped in ten lines", () => {
   it.effect("the PNG is exactly the bytes the custom rasterizer returned, asked for at scale 2", () =>
     Effect.gen(function*() {
-      const [calls, connects] = [engineCalls.length, connected.length]
+      engineCalls.splice(0)
+      connected.splice(0)
       const png = yield* drawAndExport(model41).pipe(Effect.provide(spyWorker))
       expect(png).toBe(ENGINE_BYTES)
-      expect(engineCalls.length - calls).toBe(1)
+      expect(engineCalls.length).toBe(1)
       expect(engineCalls.at(-1)?.scale).toBe(2)
       expect(engineCalls.at(-1)?.svg).toMatch(/^<svg /)
       // The plan's first step built: ELK was connected through the host's worker, so the spy below is in place.
-      expect(connected.length - connects).toBe(1)
+      expect(connected.length).toBe(1)
     }))
 
   it.effect("an engine that rejects fails the program with a PngError that keeps the rejection as its cause", () =>
@@ -122,8 +123,8 @@ describe("golden program 5: a provider swapped in ten lines", () => {
   // `Diagram.draw` reads `Solver.Solver` from context: the plan's ELK solver places the flowchart's graph.
   it.effect("a spy solver sees the 41-node model", () =>
     Effect.gen(function*() {
-      const asked = elkGraphs.length
+      elkGraphs.splice(0)
       yield* drawAndExport(model41).pipe(Effect.provide(spyWorker))
-      expect(Array.drop(elkGraphs, asked)).toContain(41)
+      expect(elkGraphs).toContain(41)
     }))
 })

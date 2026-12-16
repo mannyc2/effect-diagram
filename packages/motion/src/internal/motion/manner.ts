@@ -107,7 +107,8 @@ export const alongside: {
     const focus = Moves.track(lens, options?.name ?? "layer")
     return Effect.fnUntraced(function*(from: S, to: S, room: Room) {
       const body = yield* self(from, focus.take(from, to), room)
-      const [a, b] = [lens.get(from), lens.get(to)]
+      const a = lens.get(from)
+      const b = lens.get(to)
       if (Equal.equals(a, b)) return body
       const key = Moves.key<S, R | R2>(to, { length: lengthOr(options, LAYER_LENGTH), join: options?.join })
       return Moves.alongside(body, Moves.layer(focus, [key]))
@@ -139,13 +140,15 @@ export const route = <S, R>(options: {
   const graph = Graph.directed<string, number>((g) => {
     const index = new Map(Array.map(options.stops, (s) => [s.name, Graph.addNode(g, s.name)] as const))
     for (const e of options.edges) {
-      const [a, b] = [index.get(e.from), index.get(e.to)]
+      const a = index.get(e.from)
+      const b = index.get(e.to)
       if (a !== undefined && b !== undefined) Graph.addEdge(g, a, b, e.cost)
     }
   })
   const nodes = new Map(Array.map(options.stops, (s, i) => [s.name, i] as const))
   return Effect.fnUntraced(function*(from: S, to: S, room: Room) {
-    const [a, b] = [nodes.get(options.nearest(from)), nodes.get(options.nearest(to))]
+    const a = nodes.get(options.nearest(from))
+    const b = nodes.get(options.nearest(to))
     if (a === undefined || b === undefined) return yield* new Unreachable({ reason: "a state off the route" })
     const found = Graph.dijkstra(graph, { source: a, target: b, cost: (w) => w })
     if (Option.isNone(found)) {
@@ -155,7 +158,8 @@ export const route = <S, R>(options: {
     let at = from
     const path = found.value.path
     for (let i = 1; i < path.length; i++) {
-      const [x, y] = [path[i - 1], path[i]]
+      const x = path[i - 1]
+      const y = path[i]
       const edge = Array.findFirst(
         options.edges,
         (e) => e.from === options.stops[x ?? 0]?.name && e.to === options.stops[y ?? 0]?.name

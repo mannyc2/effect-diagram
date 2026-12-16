@@ -365,7 +365,8 @@ const crossfaded = (
 ): ReadonlyArray<readonly [Mark, ReadonlyArray<Held>]> => {
   const main = heaviestOf(present)?.[0]
   if (main === undefined) return []
-  const [box, transform] = [mixedBox(present), transformOf(present, options)]
+  const box = mixedBox(present)
+  const transform = transformOf(present, options)
   const states = Array.map(present, ([, , i]) => i)
   const paint = paintOf(Array.map(present, ([m, w]) => [m, w] as const), states, main, paints, options.space)
   const drawn = Array.flatMap(kindsOf(present), (kind) => {

@@ -27,7 +27,8 @@ const valued = (model: XyChart, id: string): Option.Option<readonly [Row, number
  * value, rounded to hundredths when that is coarse enough; no more than `room` when the axis is fixed.
  */
 const stepOf = (model: XyChart, v0: number, room: number | undefined): number => {
-  const [yMin, yMax] = [model.y?.min, model.y?.max]
+  const yMin = model.y?.min
+  const yMax = model.y?.max
   const vals = Array.flatMap(model.rows, (r) => {
     const v = r.values[0]
     return typeof v === "number" && globalThis.Number.isFinite(v)
@@ -57,7 +58,8 @@ const valueOf = (model: XyChart, part: { readonly collection: string; readonly i
     ? Option.none()
     : Option.map(valued(model, part.id), ([row, v0]) => {
       const bound = Math.max(LARGEST, Math.abs(v0))
-      const [yMin, yMax] = [model.y?.min, model.y?.max]
+      const yMin = model.y?.min
+      const yMax = model.y?.max
       const fixed = yMin !== undefined && yMax !== undefined && yMin < yMax
       const [min, max] = fixed ? [Math.min(yMin, v0), Math.max(yMax, v0)] : [-bound, bound]
       const step = stepOf(model, v0, fixed ? (max - min) / 2 : undefined)

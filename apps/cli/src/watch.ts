@@ -31,7 +31,8 @@ export const runs = (
   files: ReadonlyArray<string>
 ): Stream.Stream<void, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Stream.unwrap(Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const named = new Set(Array.map(files, (file) => path.resolve(file)))
     const folders = Array.dedupe(Array.map([...named], (file) => path.dirname(file)))
     const watched = yield* Effect.forEach(folders, (folder) =>

@@ -269,13 +269,15 @@ export const orderSpecs = <M>(cx: Context): Array<Spec<M>> => {
   const across = cx.home !== undefined && isLine(cx) ? center(cx.home) : undefined
   const out: Array<Spec<M>> = []
   for (let s = 0; s <= others.length; s++) {
-    const [after, before] = [others[s - 1], others[s]]
+    const after = others[s - 1]
+    const before = others[s]
     const ref = before ?? after
     if (ref === undefined) continue
     const at = before !== undefined ? before.j : ref.j + runAt(cx, field, ref.j)
     const to = at > cx.i ? at - n : at
     if (to === cx.i) continue
-    const [pos, c] = [slotPos(after, before, along, 8, 0), across ?? center(ref.box)]
+    const pos = slotPos(after, before, along, 8, 0)
+    const c = across ?? center(ref.box)
     const label = `Put ${cx.label} ${slotWhere(cx, after, before)}`
     out.push(
       fixed(
@@ -365,7 +367,9 @@ export const endSpecs = <M>(
 ): Array<Spec<M>> => {
   if (cx.grab._tag !== "End") return []
   const out: Array<Spec<M>> = []
-  const [id, el, nested] = [cx.own.info.id, cx.element, levelled(cx, engines, drawnBy)]
+  const id = cx.own.info.id
+  const el = cx.element
+  const nested = levelled(cx, engines, drawnBy)
   for (const r of Part.fieldRefs(cx.catalog, cx.part.collection)) {
     const field = r.field
     if (r.end !== cx.grab.end) continue
@@ -378,7 +382,8 @@ export const endSpecs = <M>(
       onSome: (o) => (x: Rec) => x[o] === el[o]
     })
     const strip = (x: Rec) => ({ ...x, [id]: undefined, [field]: undefined })
-    const [base, taken] = [strip(el), new Set<unknown>([el[field]])]
+    const base = strip(el)
+    const taken = new Set<unknown>([el[field]])
     Array.forEach(cx.own.elements, (x, j) => {
       if (j !== cx.i && Predicate.isObject(x) && sharesOther(x) && Patch.same(strip(x), base)) taken.add(x[field])
     })

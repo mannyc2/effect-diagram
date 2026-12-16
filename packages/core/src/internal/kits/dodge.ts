@@ -26,8 +26,10 @@ export const overlapArea = (a: Box, b: Box): number =>
 
 /** Segment-box intersection test (Liang-Barsky). */
 export const crosses = ([x0, y0, x1, y1]: Seg, [l, t, w, h]: Box): boolean => {
-  const [dx, dy] = [x1 - x0, y1 - y0]
-  let [lo, hi] = [0, 1]
+  const dx = x1 - x0
+  const dy = y1 - y0
+  let lo = 0
+  let hi = 1
   for (const [d, q] of [[-dx, x0 - l], [dx, l + w - x0], [-dy, y0 - t], [dy, t + h - y0]] as const) {
     if (d === 0) {
       if (q < 0) return false
@@ -40,10 +42,14 @@ export const crosses = ([x0, y0, x1, y1]: Seg, [l, t, w, h]: Box): boolean => {
 
 /** Picks the first candidate with score 0, else the candidate with minimum score. */
 export const cheapest = <T>(spots: ReadonlyArray<T>, score: (s: T) => number, fallback: T): readonly [T, number] => {
-  let [best, least] = [spots[0] ?? fallback, Infinity]
+  let best = spots[0] ?? fallback
+  let least = Infinity
   for (const s of spots) {
     const c = score(s)
-    if (c < least) [best, least] = [s, c]
+    if (c < least) {
+      best = s
+      least = c
+    }
     if (c === 0) break
   }
   return [best, least]
@@ -62,7 +68,8 @@ export const packLanes1D = (
   runs: ReadonlyArray<readonly [number, number]>,
   gap = 0
 ): { readonly of: Array<number>; readonly count: number } => {
-  const [ends, of] = [Array.empty<number>(), Array.map(runs, () => 0)]
+  const ends = Array.empty<number>()
+  const of = Array.map(runs, () => 0)
   for (const i of Array.map(runs, (_, k) => k).sort((p, q) => (runs[p]?.[0] ?? 0) - (runs[q]?.[0] ?? 0))) {
     const [a = 0, b = 0] = runs[i] ?? []
     of[i] = placeLane(ends, a, b, gap)
@@ -72,10 +79,16 @@ export const packLanes1D = (
 
 /** Left-to-right wrapping cursor starting at `(x0, y0)` inside `maxWidth` with `gapX`/`gapY`. */
 export const flowWrap = (x0: number, y0: number, maxWidth: number, gapX: number, gapY: number) => {
-  let [x, y, rowH] = [x0, y0, 0]
+  let x = x0
+  let y = y0
+  let rowH = 0
   return {
     place: (w: number, h: number): readonly [number, number] => {
-      if (x > x0 && x + w > x0 + maxWidth) [x, y, rowH] = [x0, y + rowH + gapY, 0]
+      if (x > x0 && x + w > x0 + maxWidth) {
+        x = x0
+        y = y + rowH + gapY
+        rowH = 0
+      }
       const at: readonly [number, number] = [x, y]
       x += w + gapX
       rowH = Math.max(rowH, h)

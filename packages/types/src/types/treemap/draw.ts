@@ -49,7 +49,8 @@ interface Box {
 }
 
 // A section's header, tall and short.
-const [HEADER, SHORT] = [28, 18]
+const HEADER = 28
+const SHORT = 18
 const SPEC = /^(?:.?[<>=^])?([-+( ])?(\$)?0?\d*(,)?(?:\.(\d+))?(~)?([a-zA-Z%])?$/
 
 /** Numbers as d3's format writes them, the parts Mermaid's treemap takes: `$`, `,`, a precision, `f % d e`. */
@@ -90,11 +91,15 @@ const squarify = (
   h: number,
   gap: number
 ) => {
-  let [rest, from] = [total, 0]
+  let rest = total
+  let from = 0
   while (from < boxes.length) {
-    const [scale, side] = [(w * h) / rest, Math.min(w, h)]
+    const scale = (w * h) / rest
+    const side = Math.min(w, h)
     const big = (boxes[from]?.value ?? 0) * scale
-    let [sum, to, worst] = [big, from + 1, Math.max((side * side) / big, big / (side * side))]
+    let sum = big
+    let to = from + 1
+    let worst = Math.max((side * side) / big, big / (side * side))
     for (; to < boxes.length; to++) {
       const small = (boxes[to]?.value ?? 0) * scale
       const ratio = Math.max((side * side * big) / (sum + small) ** 2, (sum + small) ** 2 / (side * side * small))
@@ -111,7 +116,8 @@ const squarify = (
       const [bx, by, bw, bh] = w >= h ? [x, y + offset, thick, length] : [x + offset, y, length, thick]
       const gx = Math.round(bx + bw - gap / 2) > Math.round(bx + gap / 2) ? gap / 2 : 0
       const gy = Math.round(by + bh - gap / 2) > Math.round(by + gap / 2) ? gap / 2 : 0
-      const [x0, y0] = [Math.round(bx + gx), Math.round(by + gy)]
+      const x0 = Math.round(bx + gx)
+      const y0 = Math.round(by + gy)
       Object.assign(b, { x: x0, y: y0, w: Math.round(bx + bw - gx) - x0, h: Math.round(by + bh - gy) - y0 })
       offset += length
       rest -= b.value
@@ -142,7 +148,8 @@ const slice = (
     const [bx, by, bw, bh] = across ? [x + offset, y, length, h] : [x, y + offset, w, length]
     const gx = Math.round(bx + bw - gap / 2) > Math.round(bx + gap / 2) ? gap / 2 : 0
     const gy = Math.round(by + bh - gap / 2) > Math.round(by + gap / 2) ? gap / 2 : 0
-    const [x0, y0] = [Math.round(bx + gx), Math.round(by + gy)]
+    const x0 = Math.round(bx + gx)
+    const y0 = Math.round(by + gy)
     Object.assign(b, { x: x0, y: y0, w: Math.round(bx + bw - gx) - x0, h: Math.round(by + bh - gy) - y0 })
     offset += length
   })
@@ -211,7 +218,8 @@ const placeAll = (
       ;(mode === "ordered" ? slice : squarify)(shown, total, x - gap / 2, y - gap / 2, w + gap, h + gap, gap)
     }
     for (const b of shown) {
-      const [x0, y0] = [D.clamp(b.x, x, x + w), D.clamp(b.y, y, y + h)]
+      const x0 = D.clamp(b.x, x, x + w)
+      const y0 = D.clamp(b.y, y, y + h)
       Object.assign(b, { x: x0, y: y0, w: D.clamp(b.x + b.w, x0, x + w) - x0, h: D.clamp(b.y + b.h, y0, y + h) - y0 })
       placed.push(b)
     }
@@ -298,7 +306,8 @@ const unvalued = (out: Out, c: Cell): void => {
 
 /** A section's name at the start of its header, in bold; its value at the end, where the name keeps three captions. */
 const sectionLabel = (out: Out, c: Cell): void => {
-  const [{ b, key, name, value, weight, across }, { small, bold }] = [c, out.fonts]
+  const { b, key, name, value, weight, across } = c
+  const { small, bold } = out.fonts
   const v = value !== "" && b.head === HEADER ? out.measure({ text: value, font: small }) : undefined
   const room = v !== undefined && across - v.width - 12 >= 3 * small.size ? across - v.width - 12 : across
   const label = short(
@@ -323,7 +332,8 @@ const sectionLabel = (out: Out, c: Cell): void => {
  * failing that, broken by characters the same way; failing that, cut at the caption size.
  */
 const leafLabel = (out: Out, c: Cell): void => {
-  const [{ b, key, name, value, weight, across }, { body, small }] = [c, out.fonts]
+  const { b, key, name, value, weight, across } = c
+  const { body, small } = out.fonts
   const { x, y, w, h } = b
   const v = value === "" ? undefined : out.measure({ text: value, font: small })
   const fit = (g: Text.Font, room: number, rows = Math.floor((h - 4 - room) / (g.size * (g.lineHeight ?? 1.25)))) =>
@@ -347,7 +357,9 @@ const leafLabel = (out: Out, c: Cell): void => {
     Array.findFirst(tries, ([g, r, k]) => fits(fit(g, r), k)),
     () => [small, 0] as const
   )
-  const [f, label, both] = [weight(g), short(out, c, fit(g, room), weight(g), across), room > 0]
+  const f = weight(g)
+  const label = short(out, c, fit(g, room), weight(g), across)
+  const both = room > 0
   if (label === undefined) return
   const y0 = y + (h - label.height - (both && v !== undefined ? v.height : 0)) / 2
   text(out, `${key}#label`, label, f, x + w / 2, y0, "middle", c.ink)
@@ -363,23 +375,31 @@ const unplaced = (out: Out, nodes: ReadonlyArray<Node>, placed: ReadonlyArray<Bo
 }
 
 export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
-  const [{ look, measure, width: room }, m] = [context, context.look.metrics]
-  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "caption"), D.fontOf(m, "caption", { weight: 600 })]
+  const { look, measure, width: room } = context
+  const m = context.look.metrics
+  const body = D.fontOf(m, "body")
+  const small = D.fontOf(m, "caption")
+  const bold = D.fontOf(m, "caption", { weight: 600 })
   const { roots, leaves } = grow(model)
   const margin = D.marginOf(m, room)
   const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
   const H = model.height ?? 400
   const crowd = Number.clamp(Math.log10((W * H) / Math.max(1, leaves) / 800), { minimum: 0, maximum: 1 })
-  const [gap, side] = [Math.round(2 + 2 * crowd), Math.round(3 + 3 * crowd)]
+  const gap = Math.round(2 + 2 * crowd)
+  const side = Math.round(3 + 3 * crowd)
   const placed = placeAll(roots, W, H, gap, side, context.settings.engine === "ordered" ? "ordered" : "squarified")
-  const [fmt, shows, tints] = [formatter(model.valueFormat ?? ","), model.showValues !== false, D.tinter(look)]
+  const fmt = formatter(model.valueFormat ?? ",")
+  const shows = model.showValues !== false
+  const tints = D.tinter(look)
   const out: Out = { marks: [], problems: [], said: new Set(), measure, fonts: { body, small, bold }, side }
   const points: Record<string, Scene.Point> = {}
   const wash = (k: number) =>
     tints.of(look.light.categorical[k % look.light.categorical.length] ?? look.light.accent, "subtle", "")
   for (const b of placed) {
     const { n, x, y, w, h } = b
-    const [key, section, name] = [`nodes/${n.id}`, b.kids.length > 0, n.name ?? n.id]
+    const key = `nodes/${n.id}`
+    const section = b.kids.length > 0
+    const name = n.name ?? n.id
     if (w < 1 || h < 1) {
       say(out, "omitted", n, " has no room to be drawn")
       continue

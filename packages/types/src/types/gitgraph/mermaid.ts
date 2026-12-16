@@ -159,7 +159,8 @@ const write = (m: GitGraph, w: Grammar.Writer, report: Grammar.Report): void => 
   const textOf = (id: string) =>
     q(Option.match(Array.findFirst(m.commits, (c) => c.id === id), { onNone: () => id, onSome: (c) => c.label ?? id }))
   const main = m.branches[0]?.id ?? "main"
-  const [made, count] = [new Set([main]), new Map<string, number>()]
+  const made = new Set([main])
+  const count = new Map<string, number>()
   let current = main
   const go = (id: string) => {
     if (id !== current) w.line(`checkout ${nameOf(id)}`)
@@ -183,11 +184,10 @@ const write = (m: GitGraph, w: Grammar.Writer, report: Grammar.Report): void => 
     if (c.label !== undefined && slug(c.label) !== c.id) {
       lossy(`commit ${c.id ?? c.label} reads back as ${slug(c.label)}`)
     }
-    const [id, tags] = [c.label ?? c.id, Array.join(Array.map(c.tags ?? [], (t) => ` tag: ${q(t)}`), "")]
-    const [own, kind] = [
-      id === undefined ? "" : ` id: ${q(id)}`,
-      c.kind === undefined ? "" : ` type: ${String.toUpperCase(c.kind)}`
-    ]
+    const id = c.label ?? c.id
+    const tags = Array.join(Array.map(c.tags ?? [], (t) => ` tag: ${q(t)}`), "")
+    const own = id === undefined ? "" : ` id: ${q(id)}`
+    const kind = c.kind === undefined ? "" : ` type: ${String.toUpperCase(c.kind)}`
     if (c.merge !== undefined) w.line(`merge ${nameOf(c.merge)}${own}${tags}${kind}`)
     else if (c.pick !== undefined) {
       w.line(
@@ -225,7 +225,8 @@ const write = (m: GitGraph, w: Grammar.Writer, report: Grammar.Report): void => 
 }
 
 const rename = (m: GitGraph, name: string): GitGraph => {
-  const [old, id] = [m.branches[0]?.id, slug(name)]
+  const old = m.branches[0]?.id
+  const id = slug(name)
   const to = (x: string) => (x === old ? id : x)
   return {
     ...m,
@@ -261,12 +262,14 @@ export const grammar: Grammar.Grammar<GitGraph> = /*#__PURE__*/ (() =>
         pattern: "{kw}{rest:Rest}",
         slots: { kw: { _tag: "Word", of: ["commit", "branch", "checkout", "switch", "merge", "cherry-pick"] } },
         read: (s, v, cx) => {
-          const [kw, words] = [globalThis.String(v["kw"]), tokens(globalThis.String(v["rest"] ?? ""), cx)]
+          const kw = globalThis.String(v["kw"])
+          const words = tokens(globalThis.String(v["rest"] ?? ""), cx)
           if (!words) return
           if (kw === "branch") return branchLine(s, words, cx)
           if (kw !== "checkout" && kw !== "switch") return commitLine(s, kw, words, cx)
           const [first, ...more] = words
-          const [k, name] = [first?.[0] ?? "", first?.[1] ?? ""]
+          const k = first?.[0] ?? ""
+          const name = first?.[1] ?? ""
           if (k !== "" || more.length > 0 || name === "") return cx.fail(`${kw} takes one branch name`)
           s.current = s.branches.get(name) ?? fresh(name, s.branchesList)
           if (!s.branches.has(name)) {

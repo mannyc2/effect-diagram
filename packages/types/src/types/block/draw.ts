@@ -50,7 +50,10 @@ const arrow = (points: ReadonlyArray<string>): string => {
     const at = (k: number) => `${pts[k + (flip ? 1 : 0)] ?? 0} ${pts[k + (flip ? 0 : 1)] ?? 0}`
     return `M${Array.join(globalThis.Array.from({ length: pts.length / 2 }, (_, k) => at(k * 2)), "L")}Z`
   }
-  const [left, right, up, down] = [has("left", "x"), has("right", "x"), has("up", "y"), has("down", "y")]
+  const left = has("left", "x")
+  const right = has("right", "x")
+  const up = has("up", "y")
+  const down = has("down", "y")
   const across = left || right || !(up || down)
   return `${across ? bar(left, right || !left, false) : ""}${up || down ? bar(up, down, true) : ""}`
 }
@@ -110,7 +113,8 @@ export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {
   const edgeKeys = Part.keysOf(model.edges, Kit.EDGES)
   const edges = Array.flatMap(model.edges, (e, i): Array<Kit.EdgeSpec> => {
     const key = `edges/${edgeKeys[i] ?? ""}`
-    const [from, to] = [keyOf.get(e.from), keyOf.get(e.to)]
+    const from = keyOf.get(e.from)
+    const to = keyOf.get(e.to)
     if (from === undefined || to === undefined) {
       return (Kit.omit(problems, `/${key}`, `the edge's end ${from === undefined ? e.from : e.to} is no block`), [])
     }
@@ -138,7 +142,8 @@ const fewer = (to: (columns: number) => number) => (model: BlockDiagram): Patch.
   const spans = new Map<string, number>()
   for (const b of model.blocks) spans.set(b.parent ?? "", (spans.get(b.parent ?? "") ?? 0) + (b.span ?? 1))
   const cut = (path: string, set: number | undefined, grid: string): Patch.Patch => {
-    const [was, now] = [set ?? spans.get(grid) ?? 1, to(set ?? spans.get(grid) ?? 1)]
+    const was = set ?? spans.get(grid) ?? 1
+    const now = to(set ?? spans.get(grid) ?? 1)
     return now < was ? [{ op: set === undefined ? "add" : "replace", path, value: now }] : []
   }
   return [

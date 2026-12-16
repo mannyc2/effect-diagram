@@ -147,7 +147,8 @@ export const ellipse = (node: N.CircleNode | N.EllipseNode, c: BoxConstraints, w
 const normalized = (outline: Scene.Outline): { readonly outline: Scene.Outline; readonly box: Scene.Box } => {
   const rings = flatten(outline)
   const box = boxOf(ringPoints(rings))
-  const [dx, dy] = [globalThis.Number.isFinite(box.x) ? -box.x : 0, globalThis.Number.isFinite(box.y) ? -box.y : 0]
+  const dx = globalThis.Number.isFinite(box.x) ? -box.x : 0
+  const dy = globalThis.Number.isFinite(box.y) ? -box.y : 0
   const shift = (v: number, i: number) => v + (i % 2 === 0 ? dx : dy)
   return {
     outline: {

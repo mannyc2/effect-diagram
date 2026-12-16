@@ -48,7 +48,8 @@ export const poseMatrix = (pose: Scene.Pose, box: Box): Matrix => {
   const [sx, sy] = typeof pose.scale === "number" ? [pose.scale, pose.scale] : pose.scale ?? [1, 1]
   const [kx, ky] = pose.skew ?? [0, 0]
   const r = rad(pose.rotate ?? 0)
-  const [c, s] = [Math.cos(r), Math.sin(r)]
+  const c = Math.cos(r)
+  const s = Math.sin(r)
   const turned = times(times([c, s, -s, c, 0, 0], [1, Math.tan(rad(ky)), Math.tan(rad(kx)), 1, 0, 0]), [
     sx,
     0,
@@ -227,7 +228,8 @@ export const placed = (scene: Scene.Scene): Scene.Scene => {
       marks: Array.map(scene.marks, (m): Mark => {
         const map = worldMatrix(scene, m)
         if (map === m.transform && m.pose === undefined && m.group === undefined) return m
-        const [{ group: _group, pose: _pose, ...own }, opacity] = [m, opacityOf(scene, m)]
+        const { group: _group, pose: _pose, ...own } = m
+        const opacity = opacityOf(scene, m)
         const painted = opacity === (m.paint?.opacity ?? 1) ? own : { ...own, paint: { ...m.paint, opacity } }
         return map === undefined ? painted : { ...painted, transform: map }
       })
@@ -256,7 +258,8 @@ export const unproject = (scene: Scene.Scene, point: Point): Option.Option<Point
   if (c === undefined) return Option.some(point)
   const det = c[0] * c[3] - c[1] * c[2]
   if (det === 0 || !globalThis.Number.isFinite(det)) return Option.none()
-  const [x, y] = [point.x - c[4], point.y - c[5]]
+  const x = point.x - c[4]
+  const y = point.y - c[5]
   return Option.some({ x: (c[3] * x - c[2] * y) / det, y: (c[0] * y - c[1] * x) / det })
 }
 

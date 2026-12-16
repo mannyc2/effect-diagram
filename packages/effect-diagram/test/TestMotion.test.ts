@@ -43,7 +43,8 @@ const box = (scene: Scene.Scene, id: string): Scene.Box => {
 }
 /** The box spanning two boxes, and the box halfway between them. */
 const hull = (a: Scene.Box, b: Scene.Box): Scene.Box => {
-  const [x, y] = [Math.min(a.x, b.x), Math.min(a.y, b.y)]
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
   return {
     x,
     y,
@@ -82,7 +83,8 @@ describe("TestMotion", () => {
       const mid = yield* motion.advance(300)
       expect(mid).toEqual(timeline.at(300))
       for (const row of ["a", "b", "c"]) {
-        const [from, to] = [box(bars, `rows/${row}.#0`), box(pie, `slices/${row}`)]
+        const from = box(bars, `rows/${row}.#0`)
+        const to = box(pie, `slices/${row}`)
         expect(Testing.geometry(mid, `slices/${row}`, { inside: hull(from, to) }).ok).toBe(true)
         expect(Testing.geometry(mid, `slices/${row}`, { inside: halfway(from, to) }, 1).ok).toBe(true)
         expect(Testing.geometry(mid, `slices/${row}`, { inside: from }).message).toMatch(/px outside/)
@@ -114,7 +116,8 @@ describe("TestMotion", () => {
         edges: [{ from: "z", to: "a" }, ...flow.edges]
       })
       const motion = yield* TestMotion.make(Transition.between(before, after, { duration: 200, curve: "linear" }))
-      const [from, to] = [box(before, "nodes/c"), box(after, "nodes/c")]
+      const from = box(before, "nodes/c")
+      const to = box(after, "nodes/c")
       expect(from.y).toBeLessThan(to.y)
       const mid = yield* motion.advance(100)
       expect(Testing.geometry(mid, "nodes/c", { inside: halfway(from, to) }).ok).toBe(true)
@@ -139,7 +142,8 @@ describe("TestMotion", () => {
       const motion = yield* TestMotion.make(player.frames)
       expect(yield* motion.scene).toBe(before)
       yield* player.append(Motion.show(after, { transition: { duration: 200 } }))
-      const [from, to] = [box(before, "steps/Bob->Alice"), box(after, "steps/Bob->Alice")]
+      const from = box(before, "steps/Bob->Alice")
+      const to = box(after, "steps/Bob->Alice")
       const mid = yield* motion.advance(100)
       expect(Testing.geometry(mid, "steps/Bob->Alice", { inside: hull(from, to) }).ok).toBe(true)
       expect(Testing.geometry(mid, "steps/Bob->Alice", { inside: from }).ok).toBe(false)

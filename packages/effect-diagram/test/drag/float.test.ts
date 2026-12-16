@@ -87,7 +87,8 @@ describe("Drag session: a floating part", () => {
             Drag.state<Line>({ ...state, x }, x === state.x ? undefined : { guess: { x, y: 50 } })))
         )
       )
-      const [AT, MOVED] = [{ x: 103, y: 54 }, { ...START, x: 140 }]
+      const AT = { x: 103, y: 54 }
+      const MOVED = { ...START, x: 140 }
       // The press lands (3, 4) from the from-end in every state: where it was pressed where the line stays, and at
       // (143, 54) where the line is at 140.
       const [stays, moves] = yield* Effect.all([
@@ -172,7 +173,8 @@ describe("Drag session: a floating part", () => {
         yield* s.move(sample(133, seq, 54))
         frames.push(yield* next((p) => p.pointerSeq >= seq))
       }
-      const [AT, NONE] = [{ x: 130, y: 50 }, undefined]
+      const AT = { x: 130, y: 50 }
+      const NONE = undefined
       expect([...frames.slice(0, 3), frames[frames.length - 1]]).toEqual([
         Option.some([AT, NONE]),
         Option.some([AT, NONE]),

@@ -61,7 +61,8 @@ const spansOf = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
   const out: Array<number> = []
   for (let i = 0; i < p.length; i += SPAN) {
     const q = p.slice(i, i + SPAN + 2)
-    const [x, y] = [Array.filter(q, (_, j) => j % 2 === 0), Array.filter(q, (_, j) => j % 2 === 1)]
+    const x = Array.filter(q, (_, j) => j % 2 === 0)
+    const y = Array.filter(q, (_, j) => j % 2 === 1)
     out.push(
       Number.ReducerMin.combineAll(x),
       Number.ReducerMin.combineAll(y),
@@ -74,7 +75,9 @@ const spansOf = (p: ReadonlyArray<number>): ReadonlyArray<number> => {
 }
 
 const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
-  const [x1, y1, s] = [b.x + b.width, b.y + b.height, spansOf(p)]
+  const x1 = b.x + b.width
+  const y1 = b.y + b.height
+  const s = spansOf(p)
   const miss = (ax: number, ay: number, bx: number, by: number) => bx < b.x || ax > x1 || by < b.y || ay > y1
   for (let i = 0; i + 1 < p.length; i += 2) {
     const k = (4 * i) / SPAN
@@ -82,8 +85,10 @@ const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
       i += SPAN - 2
       continue
     }
-    const [ax, ay] = [p[i] ?? 0, p[i + 1] ?? 0]
-    const [bx, by] = [p[i + 2] ?? ax, p[i + 3] ?? ay]
+    const ax = p[i] ?? 0
+    const ay = p[i + 1] ?? 0
+    const bx = p[i + 2] ?? ax
+    const by = p[i + 3] ?? ay
     if (miss(Math.min(ax, bx), Math.min(ay, by), Math.max(ax, bx), Math.max(ay, by))) continue
     if (
       !miss(ax, ay, ax, ay) ||
@@ -107,7 +112,8 @@ const within = (m: Mark, at: Point): boolean | undefined => {
   if (m._tag === "Ellipse") {
     return m.rx > 0 && m.ry > 0 && ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
   }
-  const [dx, dy] = [Math.min(at.x - m.x, m.x + m.width - at.x), Math.min(at.y - m.y, m.y + m.height - at.y)]
+  const dx = Math.min(at.x - m.x, m.x + m.width - at.x)
+  const dy = Math.min(at.y - m.y, m.y + m.height - at.y)
   return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
 }
 
@@ -197,15 +203,15 @@ const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
     let found: Mark | undefined
     for (let t = 0; t < pool.length && (pool[t] ?? i) < i; t++) {
       const j = pool[t] ?? i
-      const [o, c] = [marks[j], boxAt[j]]
+      const o = marks[j]
+      const c = boxAt[j]
       if (o === undefined || c === undefined || o.part === m.part || !overlaps(ink, c, 0)) continue
       const own = (m.part === undefined ? undefined : middle(m.part)) ?? center(b)
       if (m.parts?.includes(o.part ?? "") === true || covers(o, own)) continue
-      const [rx, ry] = [Math.max(ink.x, c.x), Math.max(ink.y, c.y)]
-      const [rw, rh] = [
-        Math.min(ink.x + ink.width, c.x + c.width) - rx,
-        Math.min(ink.y + ink.height, c.y + c.height) - ry
-      ]
+      const rx = Math.max(ink.x, c.x)
+      const ry = Math.max(ink.y, c.y)
+      const rw = Math.min(ink.x + ink.width, c.x + c.width) - rx
+      const rh = Math.min(ink.y + ink.height, c.y + c.height) - ry
       const hit = Array.some(PROBES, ([u, v]) => {
         const q = { x: rx + (u / 4) * rw, y: ry + (v / 4) * rh }
         return covers(o, q) &&
@@ -320,7 +326,10 @@ const groupsLint = (scene: Scene.Scene): ReadonlyArray<Problem.Problem> => {
     for (const g of groupsOf(scene, m)) {
       const run = runs.get(g.id)
       if (run === undefined) runs.set(g.id, { first: i, last: i, count: 1 })
-      else [run.last, run.count] = [i, run.count + 1]
+      else {
+        run.last = i
+        run.count = run.count + 1
+      }
     }
   }
   for (const g of byId.values()) {
@@ -363,12 +372,14 @@ const own = (palette: Scene.Scene["palette"], token: string): Scene.Swatch | und
 export const lint = (authored: Scene.Scene, options: LintOptions = {}): ReadonlyArray<Problem.Problem> => {
   const scene = placed(authored)
   const out: Array<Problem.Problem> = [...groupsLint(authored)]
-  const [minText, safe] = [options.minText ?? 11, options.safeArea]
+  const minText = options.minText ?? 11
+  const safe = options.safeArea
   const colour = (token: string, scheme: "light" | "dark") => {
     const swatch = own(scene.palette, token)
     return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
   }
-  const [schemes, ids] = [schemesOf(scene.palette), new Set<string>()]
+  const schemes = schemesOf(scene.palette)
+  const ids = new Set<string>()
   const pictures = scene.defs?.fills !== undefined || Array.some(scene.marks, (m) => m._tag === "Image")
   // A mark the camera moves may leave the frame on purpose: a pan or a zoom takes it out.
   const framed = (m: Mark) =>
@@ -439,7 +450,8 @@ const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Po
   if (!text && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
   if (text || filled(fill)) return { line: false, at: [center(loose(m))] }
   const o = (m._tag === "Path" ? m.outline : outline(m)).contours[0] ?? { points: [], closed: false }
-  const [n, v] = [segmentsOf(o), (k: number, j: number) => o.points[6 * k + j] ?? 0]
+  const n = segmentsOf(o)
+  const v = (k: number, j: number) => o.points[6 * k + j] ?? 0
   const mid = (k: number, d: number) => (v(k, d) + 3 * v(k, d + 2) + 3 * v(k, d + 4) + v(k, d + 6)) / 8
   const ks = Array.dedupe(Array.map([1, 3, 5], (t) => Math.floor((t * n) / 6)))
   return n < 1 ? undefined : { line: true, at: Array.map(ks, (k) => apply(m.transform, mid(k, 0), mid(k, 1))) }
@@ -455,14 +467,17 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     const [out, problems] = legible(drawn, look)
     if (out === drawn) return [scene, problems]
     const marks = Array.map(scene.marks, (m, i) => {
-      const [was, now] = [drawn.marks[i]?.paint, out.marks[i]?.paint]
+      const was = drawn.marks[i]?.paint
+      const now = out.marks[i]?.paint
       return now === was || now === undefined ? m : { ...m, paint: { ...m.paint, fill: now.fill, stroke: now.stroke } }
     })
     return [{ ...scene, marks, palette: out.palette }, problems]
   }
   const named = (c: string | undefined, by = scene.palette) => c === undefined || c === "none" || Record.has(by, c)
   if (Array.every(scene.marks, (m) => named(m.paint?.fill) && named(m.paint?.stroke))) return [scene, []]
-  const [marks, palette, said] = [[...scene.marks], { ...scene.palette }, new Set<string>()]
+  const marks = [...scene.marks]
+  const palette = { ...scene.palette }
+  const said = new Set<string>()
   const problems: Array<Problem.Problem> = []
   const swatch = (c: string) => own(palette, c) ?? Palettes.swatchOf(look, c)
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
@@ -515,7 +530,8 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
       return [min, bg]
     }
     const pick = () => {
-      const [floor, border] = [text ? 4.5 : 3, !text && !where.line && mp.fill !== undefined]
+      const floor = text ? 4.5 : 3
+      const border = !text && !where.line && mp.fill !== undefined
       const short = (k: string, s: number) => !(score(k, s)[0] >= floor) && !(border && score(mp.fill ?? "", s)[0] >= 3)
       if (!ink && Array.every(schemes, (_, s) => !short(c, s))) return
       const tried = isLook || ink
@@ -528,7 +544,8 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
         (_, s) => Option.getOrElse(Array.findFirst(tried, (t) => !short(t, s)), () => best(s))
       )
       const s = Option.getOrElse(Array.findFirstIndex(picks, (t, idx) => short(t, idx)), () => -1)
-      const [k = c, at] = [picks[s], m.part ? `/${m.part}` : ""]
+      const k = picks[s] ?? c
+      const at = m.part ? `/${m.part}` : ""
       if (s >= 0 && !said.has(`${floor}${at}`)) {
         const [v, on] = score(k, s)
         report(
@@ -546,8 +563,10 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     const picks = pick()
     if (picks === undefined) return
     const paint = () => {
-      const [l, d] = [Array.headNonEmpty(picks), Array.lastNonEmpty(picks)]
-      const [light, dark] = [colour(l, "light"), colour(d, "dark")]
+      const l = Array.headNonEmpty(picks)
+      const d = Array.lastNonEmpty(picks)
+      const light = colour(l, "light")
+      const dark = colour(d, "dark")
       const token = l === d ? l : `ink-${String.replace(light + dark, /\W/g, "")}`
       if (!String.startsWith(token, "#") && !Record.has(palette, token)) {
         palette[token] = swatch(token) ?? { light, dark }

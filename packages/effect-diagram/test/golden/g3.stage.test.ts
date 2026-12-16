@@ -62,7 +62,8 @@ const dragged = (stage: Stage.Stage<KanbanState>, from: Scene.Point, to: Scene.P
 const landsTheSlot = (target?: typeof kanbanTarget) =>
   Effect.gen(function*() {
     const expected = moveCard(initial, "b", "col2", 1)
-    const [from, to] = [yield* middleOf(initial, "b"), yield* middleOf(expected, "b")]
+    const from = yield* middleOf(initial, "b")
+    const to = yield* middleOf(expected, "b")
     expect([from, to]).toEqual([{ x: 92, y: 82 }, { x: 296, y: 82 }])
     expect(yield* dragged(yield* stageOf(target), from, to)).toEqual(expected)
   })

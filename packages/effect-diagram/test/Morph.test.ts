@@ -74,7 +74,8 @@ const most = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): n
 const boxMoved = (a: Scene.Scene, b: Scene.Scene): number => {
   const boxes = new Map(Array.map(b.marks, (m) => [m.id, Scene.bounds([m])] as const))
   return largest(Array.flatMap(a.marks, (m) => {
-    const [p, q] = [Scene.bounds([m]), boxes.get(m.id)]
+    const p = Scene.bounds([m])
+    const q = boxes.get(m.id)
     return q === undefined ? [] : [
       Math.abs(p.x - q.x),
       Math.abs(p.y - q.y),
@@ -84,11 +85,12 @@ const boxMoved = (a: Scene.Scene, b: Scene.Scene): number => {
   }))
 }
 
-describe("Morph.between, a text", () => {
-  // "Draft", 30 wide, into "Final review", 70: both at x 10, from 20 − 9.5 = 10.5, 12 tall (one line at 10).
-  const draft = text("title", { lines: ["Draft"], widths: [30] })
-  const review = text("title", { lines: ["Final review"], widths: [70] })
+// "Draft", 30 wide, into "Final review", 70: both at x 10, from 20 − 9.5 = 10.5, 12 tall (one line at 10).
+const draft = text("title", { lines: ["Draft"], widths: [30] })
 
+const review = text("title", { lines: ["Final review"], widths: [70] })
+
+describe("Morph.between, a text", () => {
   it("whose words change: both drawn in the box the two mix to, their opacities crossing at the middle", () => {
     // Width 30 + 40t; the heavier keeps the id ("Draft" at 0.5, the earlier of two alike), drawn first throughout.
     expect(drawn(Morph.between(scene(draft), scene(review), 0.25))).toEqual([
@@ -119,7 +121,8 @@ describe("Morph.between, a text", () => {
     // Two lines, 50 and 25 wide, about x 100: from 75, 24.5 tall (12.5 + 12). One line of 80: from 60, 12 tall.
     const two = text("card", { lines: ["Write the", "docs"], widths: [50, 25], anchor: "middle", x: 100, y: 40 })
     const one = text("card", { lines: ["Write the docs"], widths: [80], anchor: "middle", x: 100, y: 40 })
-    const [a, b] = [scene(two), scene(one)]
+    const a = scene(two)
+    const b = scene(one)
     expect(drawn(Morph.between(a, b, 0.25))).toEqual([
       ["card", ["Write the", "docs"], 0.75, [71.25, 30.5, 57.5, 21.375]],
       ["card~1", ["Write the docs"], 0.25, [71.25, 30.5, 57.5, 21.375]]
@@ -157,7 +160,8 @@ describe("Morph.between, a text", () => {
       font: { family: "sans-serif", size: 12 }
     })
     const right = { ...left, widths: [60], anchor: "end" as const, x: 130, font: { family: "sans-serif", size: 18 } }
-    const [a, b] = [scene(left), scene(right)]
+    const a = scene(left)
+    const b = scene(right)
     expect(drawn(Morph.between(a, b, 0.25))).toEqual([["total", ["Total"], 1, [25, 37.175, 45, 16.2]]])
     expect(drawn(Morph.between(a, b, 0.5))).toEqual([["total", ["Total"], 1, [40, 35.75, 50, 18]]])
     expect(drawn(Morph.between(a, b, 0.75))).toEqual([["total", ["Total"], 1, [55, 34.325, 55, 19.8]]])
@@ -184,7 +188,8 @@ describe("Morph.between, a text", () => {
     // Moved by its anchor, a short second line would jump across the box at the middle; two copies slide instead.
     const start = text("note", { lines: ["Write the", "docs"], widths: [50, 25], x: 20, y: 40 })
     const end = { ...start, anchor: "end" as const, x: 180 }
-    const [a, b] = [scene(start), scene(end)]
+    const a = scene(start)
+    const b = scene(end)
     expect(drawn(Morph.between(a, b, 0.25))).toEqual([
       ["note", ["Write the", "docs"], 0.75, [47.5, 30.5, 50, 24.5]],
       ["note~1", ["Write the", "docs"], 0.25, [47.5, 30.5, 50, 24.5]]
@@ -212,7 +217,9 @@ describe("Morph.between, a text", () => {
       )
     expect([at(-2), at(3)]).toEqual([[[[0], 40]], [[[80], 0]]])
   })
+})
 
+describe("Morph.between, a text", () => {
   it("beside a text an author named as a copy is named, each its own: the copy takes a name no mark has", () => {
     // "foo~1" is a note of its own that draws no part, 20 wide, from y 60 to 80: at 0.25 at 65, its box from 55.5.
     // "foo" says "Draft", then "Final review": its box 30 × 0.75 + 70 × 0.25 = 40 wide, and its copy "foo~2".
@@ -267,7 +274,9 @@ describe("Morph.between, a text", () => {
       // Toward "Gamma" (50) at 0.001: "Hello" 0.5 × 0.999 = 0.4995 in a box 35 × 0.999 + 50 × 0.001 = 35.015 wide,
       // "Gamma" 0.001 in it under a name no mark has, and "World" 0.4995 where it was: neither pops.
       const say = (words: string, width: number) => scene(text("lbl", { lines: [words], widths: [width] }))
-      const [hello, world, gamma] = [say("Hello", 30), say("World", 40), say("Gamma", 50)]
+      const hello = say("Hello", 30)
+      const world = say("World", 40)
+      const gamma = say("Gamma", 50)
       const half = Morph.between(hello, world, 0.5)
       expect(drawn(half)).toEqual([
         ["lbl", ["Hello"], 0.5, [10, 10.5, 35, 12]],
@@ -355,7 +364,8 @@ describe("Morph.between, a group", () => {
 
   it("moved 100 px: the tag it places goes 40 and 60 px of the way at 0.4 and 0.6, as a mark's own move does", () => {
     // The group at (50, 20), then at (150, 20): at 0.4 it is at 90, the tag from (85, 15); at 0.6 at 110, from 105.
-    const [a, b] = [grouped({ transform: [1, 0, 0, 1, 50, 20] }), grouped({ transform: [1, 0, 0, 1, 150, 20] })]
+    const a = grouped({ transform: [1, 0, 0, 1, 50, 20] })
+    const b = grouped({ transform: [1, 0, 0, 1, 150, 20] })
     expect([tag(Morph.between(a, b, 0.4)), tag(Morph.between(a, b, 0.6))]).toEqual([[85, 15, 10, 10], [
       105,
       15,
@@ -366,7 +376,8 @@ describe("Morph.between, a group", () => {
 
   it("scaled 1 and 3: a quarter of the way it scales 1.5, the tag 15 px square about the group's origin", () => {
     // Scale and shift each averaged (polar): 1.5 at (75, 20), so the tag's box is from (75 − 7.5, 20 − 7.5), 15 square.
-    const [a, b] = [grouped({ transform: [1, 0, 0, 1, 50, 20] }), grouped({ transform: [3, 0, 0, 3, 150, 20] })]
+    const a = grouped({ transform: [1, 0, 0, 1, 50, 20] })
+    const b = grouped({ transform: [3, 0, 0, 3, 150, 20] })
     expect(tag(Morph.between(a, b, 0.25))).toEqual([67.5, 12.5, 15, 15])
   })
 
@@ -421,7 +432,8 @@ describe("Morph.between, its ids", () => {
     const title = (fill: string) => ({ ...text("title", { lines: ["Draft"], widths: [30] }), paint: { fill } })
     const sub = text("title~1", { lines: ["v2"], widths: [12], y: 40 })
     const drawing = (fill: string) => Scene.overlay(Scene.empty(200, 100), [card, title(fill), sub])
-    const [a, b] = [drawing("#000000"), drawing("#ffffff")]
+    const a = drawing("#000000")
+    const b = drawing("#ffffff")
     const mid = Morph.between(a, b, 0.5, { contrast: { min: 4.5, policy: "crossfade" } })
     expect(Array.map(mid.marks, (m) => [m.id, m.paint?.fill, r(m.paint?.opacity ?? 1)])).toEqual([
       ["card", "#777777", 1],

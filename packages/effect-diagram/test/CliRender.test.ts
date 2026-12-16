@@ -304,6 +304,47 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       expect(yield* staged).toEqual([])
     }))
 
+  it.effect("a story whose entries differ in size is filmed in one frame, the widest's width by the tallest's height", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at, put, staged } = yield* folder("cli-render-story-sizes-")
+      // A one-letter node is drawn 38 by 40, 16 px in from the edges, 48 px from the next. Left to right (the
+      // default), A → B is 16 + 38 + 48 + 38 + 16 = 156 wide and 16 + 40 + 16 = 72 tall, and A → B → C is 48 + 38
+      // wider: 242 by 72. Top to bottom, A → B is 16 + 38 + 16 = 70 wide and 16 + 40 + 48 + 40 + 16 = 160 tall.
+      const base: Flowchart.Model_ = {
+        nodes: [{ id: "a", label: "A" }, { id: "b", label: "B" }],
+        edges: [{ id: "e1", from: "a", to: "b" }]
+      }
+      const tall: Flowchart.Model_ = { ...base, layout: { direction: "TB" } }
+      const story = Story.make(Flowchart.Flowchart, base, { hold: 400 }).pipe(
+        Story.step("more", (m: Flowchart.Model_): Flowchart.Model_ => ({
+          ...m,
+          nodes: [...m.nodes, { id: "c", label: "C" }],
+          edges: [...m.edges, { id: "e2", from: "b", to: "c" }]
+        }), { hold: 400 }),
+        Story.layer("tall", tall, { hold: 400 })
+      )
+      const file = yield* put("story.json", yield* toJson(Story.toSpec(story)))
+      // So the one frame is 242 by 160, the size of no entry. The base rests 400 ms, and "more" and "tall" each move
+      // in by the default 200 ms and rest 400: 1600 ms, at 5 fps the nine frames at 0, 200, … 1600 ms.
+      const spawned: Array<Spawned> = []
+      const video = yield* run("render", file, "--to", "mp4", "--fps", "5").pipe(withFfmpeg(spawned))
+      expect([video.exit._tag, video.said]).toEqual(["Success", []])
+      expect(yield* answer(video.printed)).toMatchObject({ to: "mp4", frames: 9, width: 242, height: 160 })
+      expect(spawned[0]?.args).toEqual(expect.arrayContaining(["-s", "242x160", "-r", "5"]))
+      // Raw RGBA is 4 bytes a pixel: 242 × 160 × 4 × 9 frames.
+      expect(spawned[0]?.bytes).toBe(1_393_920)
+      // The PNG frames are that one size too, the 156 by 72 base's among them.
+      const pictures = yield* run("render", file, "--fps", "5")
+      expect(pictures.exit._tag).toBe("Success")
+      const names = Array.sort(yield* fs.readDirectory(at("story-frames")), String.Order)
+      const sizes = yield* Effect.forEach(names, (name) => Effect.map(fs.readFile(at("story-frames", name)), sizeOf), {
+        concurrency: 1
+      })
+      expect(sizes).toEqual(Array.makeBy(9, () => [242, 160]))
+      expect(yield* staged).toEqual([])
+    }))
+
   it.effect("the root command's help names the bin's own flags: --watch, --devtools and --otlp", () =>
     Effect.gen(function*() {
       const description = (yield* helpOf())?.description ?? ""

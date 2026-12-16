@@ -8,10 +8,12 @@ import * as FrameClock from "effect-diagram/FrameClock"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Signal from "effect-diagram/Signal"
+import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
@@ -108,4 +110,51 @@ describe("Player carry at a rate (M5)", () => {
       expect(b?._tag === "Rect" ? b.x : undefined).toBeCloseTo(-1.0539922, 6)
       expect(b?.paint?.opacity).toBeCloseTo(0.9736502, 6)
     }))
+})
+
+describe("visualSignal (M5)", () => {
+  it("lays out a frame whose stroke width changes: an arrowhead's length follows it", () => {
+    // Two boxes in a row, centred, 50 apart: `a` 40 × 20 at 0, `b` 10 × 10 at 90. The line from `a`'s centre to `b`'s
+    // ends at `b`'s left side, x 90, its head reaching back 6 × max(1, 0.8 × width): 6 px at width 1, 48 at 10.
+    const width = Signal.number(1, 10, { duration: 1000 })
+    const clip = Motion.visualSignal(width, (w) => {
+      const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+      return Visual.row([
+        Visual.rect({ width: 40, height: 20 }).pipe(Visual.bind(a)),
+        Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))
+      ], { gap: 50, align: "center" }).pipe(
+        Visual.withOverlay([Visual.connect(a.center, b.center, { id: "e", arrow: "end", strokeWidth: w })])
+      )
+    })
+    const timeline = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(Scene.empty(200, 100)), clip])))
+    const back = (t: number) => {
+      const head = markOf(timeline.sample(t), "e.head0")
+      const xs = head?._tag === "Path"
+        ? Array.filter(head.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
+        : []
+      return Array.isReadonlyArrayNonEmpty(xs) ? Array.min(xs, Order.Number) : undefined
+    }
+    expect([back(0), back(1000)]).toEqual([84, 42])
+    expect(timeline.manifest().dynamic).toBe(true)
+  })
+
+  it("draws a visual's group apart from a host's group of the same name", () => {
+    // The host draws `h` in its group `v` at 0.5; the visual's row at 0.75 draws as its own group `v`, renamed
+    // `v~o1` so its rects `v.0` and `v.1` are not drawn in the host's.
+    const host = {
+      ...Scene.overlay(Scene.empty(200, 100), [{ ...box, id: "h", group: "v" }]),
+      groups: [{ id: "v", opacity: 0.5 }]
+    }
+    const row = Motion.visualSignal(
+      Signal.constant(0, 1000),
+      () =>
+        Visual.withOpacity(
+          Visual.row([Visual.rect({ width: 10, height: 10 }), Visual.rect({ width: 10, height: 10 })]),
+          0.75
+        )
+    )
+    const scene = Motion.empty.pipe(Motion.add(Motion.all([Motion.show(host), row]))).sample(500)
+    expect(scene.groups).toEqual([{ id: "v", opacity: 0.5 }, { id: "v~o1", opacity: 0.75 }])
+    expect(Array.map(scene.marks, (m) => [m.id, m.group])).toEqual([["h", "v"], ["v.0", "v~o1"], ["v.1", "v~o1"]])
+  })
 })

@@ -241,9 +241,35 @@ const share = (w: Window, time: number) => (w.end > w.start ? Math.min(1, (time 
 /** What an overlay draws at a time: marks, or a scene. */
 type Drawn = Scene.Scene | ReadonlyArray<Scene.Mark>
 
+/**
+ * An overlay's scene with each group the host has a group of the same name renamed `id~o1` (`~o2` and on where that
+ * is taken), its marks and its groups' parents following: a host's group is never one an overlay draws into.
+ */
+const apart = (host: Scene.Scene, over: Scene.Scene): Scene.Scene => {
+  const hosts = new Set(Array.map(host.groups ?? [], (g) => g.id))
+  const own = over.groups ?? []
+  if (!Array.some(own, (g) => hosts.has(g.id))) return over
+  const taken = new Set([...hosts, ...Array.map(own, (g) => g.id)])
+  const names = new Map<string, string>()
+  for (const g of own) {
+    if (!hosts.has(g.id)) continue
+    let n = 1
+    while (taken.has(`${g.id}~o${n}`)) n++
+    taken.add(`${g.id}~o${n}`)
+    names.set(g.id, `${g.id}~o${n}`)
+  }
+  const to = (id: string): string => names.get(id) ?? id
+  return {
+    ...over,
+    groups: Array.map(own, (g) => ({ ...g, id: to(g.id), ...(g.parent !== undefined && { parent: to(g.parent) }) })),
+    marks: Array.map(over.marks, (m) => (m.group === undefined ? m : { ...m, group: to(m.group) }))
+  }
+}
+
 /** A scene with what an overlay draws over it: marks, or a scene's marks with its groups, palette and defs. */
-const drawnOver = (host: Scene.Scene, over: Drawn): Scene.Scene => {
-  if (!Scene.isScene(over)) return Scene.overlay(host, over)
+const drawnOver = (host: Scene.Scene, drawn: Drawn): Scene.Scene => {
+  if (!Scene.isScene(drawn)) return Scene.overlay(host, drawn)
+  const over = apart(host, drawn)
   const groups = over.groups === undefined || over.groups.length === 0
     ? host.groups
     : [...(host.groups ?? []), ...over.groups]

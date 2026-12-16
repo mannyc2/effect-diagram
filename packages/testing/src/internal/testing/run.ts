@@ -85,7 +85,9 @@ const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResul
 /**
  * A law as a property: `first` checked in order, then `runs` models from `models` (50 unless given, from `seed`, 1
  * unless given, growing to size 8) through `Arbitrary.checkEffect`. A `replay` token checks only the model it names. A
- * law with no model to check, none given and none drawn, fails: it would prove nothing.
+ * law with no model to check, none given and none drawn, fails: it would prove nothing. A draw that does not check is
+ * drawn again, up to 40 for each run (the checker's own 10 runs out on a law that draws a model and its edits'
+ * donors together), and a law that cannot draw its `runs` models in those fails.
  */
 export const check = <A, R>(
   law: string,
@@ -115,6 +117,7 @@ export const check = <A, R>(
         runs,
         seed: options?.seed ?? 1,
         size: 8,
+        maxDiscards: runs * 40,
         replay: options?.replay
       })
     )

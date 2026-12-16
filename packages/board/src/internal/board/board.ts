@@ -229,7 +229,7 @@ const liveFor = <M, E, R>(
       onScreen: first.scene,
       ending: false,
       pointers: Pointers.make(),
-      framed: undefined,
+      own: new WeakSet(),
       sizes: {},
       moves: undefined,
       pending: 0,
@@ -317,16 +317,17 @@ const adapterOf = <M, E>(
 }
 
 /**
- * The camera followed: each change publishes the state, the hover read again under the mouse's last point (`rehover`:
- * the page's camera, a minimap's, an input's) but where the board moved it to frame the drawing it follows
- * (`Live.framed`), and a zoom not yet said is said in whole percent, as the board's view said it till M2.
+ * The camera followed: each change the page or a minimap makes publishes the state, the hover read again under the
+ * mouse's last point (`rehover`); one the board made itself (`Live.own`: framing the drawing, an input's move), its
+ * state published already, is passed over once. A zoom not yet said is said in whole percent, as the board's view
+ * said it till M2.
  */
 const followed = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.suspend(() => {
     let said = percentOf(SubscriptionRef.getUnsafe(live.camera).zoom)
     return Stream.runForEach(SubscriptionRef.changes(live.camera), (camera) =>
       Effect.andThen(
-        camera === live.framed ? publish(live) : rehover(live),
+        live.own.delete(camera) ? Effect.void : rehover(live),
         Effect.suspend(() => {
           const zoom = percentOf(camera.zoom)
           if (zoom === said) return Effect.void

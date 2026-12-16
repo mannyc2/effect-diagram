@@ -323,10 +323,12 @@ export interface Live<M, E> {
    */
   readonly pointers: Pointers
   /**
-   * The camera the board moved itself to, to frame the drawing it follows (`framing`): a change of the drawing, which
-   * re-hovers nothing, unlike the page's or an input's move of the camera.
+   * The cameras the board moved itself to in a write that publishes them (`write`): to frame the drawing it follows
+   * (`framing`), which re-hovers nothing, or an input's move, re-hovered in the same step (`rehover`). The camera's
+   * follower (`board.ts`) passes over each once, taking it out, as the state shows it already, however many come
+   * before it wakes; the page's or a minimap's move re-hovers there, though it sets a camera the board made before.
    */
-  framed: Camera.Camera | undefined
+  readonly own: WeakSet<Camera.Camera>
   sizes: Readonly<Record<string, Size>>
   /**
    * Which parts move in the scene last asked about, as far as the keys have walked: a pure memo (a part moves or not
@@ -555,7 +557,7 @@ export const due = <M, E>(live: Live<M, E>): void => {
 
 /**
  * A camera that frames the scene on screen as drawn follows the drawing to the scene it is published with, the camera
- * it moves to kept as the board's own (`Live.framed`); any other camera is left as it is, unpublished.
+ * it moves to kept as the board's own (`Live.own`); any other camera is left as it is, unpublished.
  */
 const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
   Effect.suspend(() => {
@@ -563,8 +565,9 @@ const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
     if (shown === next) return Effect.void
     return SubscriptionRef.updateSome(live.camera, (c) => {
       if (!atHome(c, shown)) return Option.none()
-      live.framed = home(next)
-      return Option.some(live.framed)
+      const framed = home(next)
+      live.own.add(framed)
+      return Option.some(framed)
     })
   })
 
@@ -606,7 +609,7 @@ const write = <M, E>(live: Live<M, E>, ask: Ask<M>) =>
     if (next?.selection !== undefined && !quiet) live.press = undefined
     due(live)
     yield* framing(live)
-    const moved = camera === undefined ? Effect.void : SubscriptionRef.set(live.camera, camera)
+    const moved = camera === undefined ? Effect.void : (live.own.add(camera), SubscriptionRef.set(live.camera, camera))
     const [before, asked, now] = yield* SubscriptionRef.modifyEffect(live.ref, (s) =>
       Effect.map(moved, () => {
         const asked = next === undefined ? s : { ...s, ...next }
@@ -642,8 +645,8 @@ export const set = <M, E>(live: Live<M, E>, next: Partial<Viewing<M>>, quiet = f
 /**
  * The camera moved, and the hover read again under the mouse's last point (`Pointers.mouse`) through it: the part there,
  * or none, published with the camera moved to `camera` where given, in the same step, under the state's lock, so no
- * state shows the camera moved and the hover left behind (the camera's follower, `board.ts`, woken by the move, reads
- * the hover again only after). The page is told (`Hovered`) where the part changed. With no mouse, or a part in hand,
+ * state shows the camera moved and the hover left behind (the camera's follower, `board.ts`, woken by the move, passes
+ * over it: `Live.own`). The page is told (`Hovered`) where the part changed. With no mouse, or a part in hand,
  * the hover is left as it is: a touch never hovers.
  */
 export const rehover = <M, E>(live: Live<M, E>, camera?: Camera.Camera): Effect.Effect<void> =>

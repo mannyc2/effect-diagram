@@ -316,8 +316,6 @@ describe("DiagramView, Responsive and Figure", () => {
       expect(Array.map(forms, (f) => [f.from, f.scene.width])).toEqual([[320, 157], [343, 395]])
       const html = yield* server((h) => Figure(h, forms))
       expect(parse(html).querySelectorAll(".ed-figure svg").length).toBe(2)
-      // The form that takes a model draws the same forms on the read, with the same tables.
-      expect(yield* server((h) => Figure(h, Flowchart, branching(12)))).toBe(html)
     })))
 
   it.effect("aligns DiagramView and BoardView with Svg on font quoting, monospace stack, layers, and safeCssValue (#17)", () =>

@@ -25,9 +25,7 @@ Every module is free of side effects (`sideEffects: false`); `internal/` is not 
 
 ## Depends on
 
-`@effect-diagram/doc`, `@effect-diagram/text`, `@effect-diagram/scene`, `@effect-diagram/layout`,
-`@effect-diagram/motion`, `@effect-diagram/drag`, `@effect-diagram/core`, `@effect-diagram/board`,
-`@effect-diagram/agent`, and `effect`.
+`@effect-diagram/doc`, `@effect-diagram/text`, `@effect-diagram/scene`, `@effect-diagram/layout`, `@effect-diagram/render`, `@effect-diagram/morph`, `@effect-diagram/motion`, `@effect-diagram/drag`, `@effect-diagram/core`, `@effect-diagram/board`, `@effect-diagram/agent`, and `effect`.
 
 ## License
 

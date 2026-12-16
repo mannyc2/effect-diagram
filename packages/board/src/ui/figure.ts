@@ -4,12 +4,10 @@
  * less motion). It takes the forms already drawn, as `Responsive` does: the host draws them in its own Effect
  * (`Diagram.responsive`), under its own measure, and the view runs none.
  */
-import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Motion from "@effect-diagram/motion/Motion"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -155,62 +153,17 @@ export interface FigureOptions {
   readonly key?: string | undefined
 }
 
-// Benign memos (PAT-19): each a pure function of its keys, so a copy or a proxy of a key only misses the cache.
+// Benign memo (PAT-19): a pure function of its keys, so a copy or a proxy of a key only misses the cache.
 /** A figure's props, made once for its forms and how it is shown. */
 const shownAs = /*#__PURE__*/ keyed<Drawing>()
-/** The forms drawn on the read, made once for a model and what it is drawn with. */
-const drawnFor = /*#__PURE__*/ keyed<Forms>()
-
-type Drawn = readonly [forms: Forms, options?: FigureOptions | undefined]
-type OnRead = readonly [
-  diagram: Diagram.Any,
-  model: unknown,
-  options?: (Diagram.DrawOptions & FigureOptions) | undefined
-]
-const isOnRead = (given: Drawn | OnRead): given is OnRead => Diagram.isDiagram(given[0])
-
-/** The forms of a model, drawn on the read with the bundled tables, as the server measures. */
-const drawnOnRead = (diagram: Diagram.Any, model: unknown, options: Diagram.DrawOptions): Forms => {
-  const all = options.width === undefined
-    ? Diagram.responsive(diagram, model, { ...options, min: 320, max: 1440 })
-    : Effect.map(Diagram.drawTotal(diagram, model, options), (d) => [{ from: 0, drawn: d }])
-  return Array.map(
-    Effect.runSync(Effect.provideService(all, Text.TextMetrics, Text.metricsBuiltin)),
-    (d) => ({ from: d.from, scene: d.drawn.scene })
-  )
-}
-
-const formsOf = ([diagram, model, options]: OnRead): Forms => {
-  const { key: _key, reduced: _reduced, scheme: _scheme, ...draw } = options ?? {}
-  return Predicate.isObjectOrArray(model)
-    ? memoAll(
-      drawnFor,
-      [model, diagram, draw.look, draw.width, draw.layout, draw.previous],
-      () => drawnOnRead(diagram, model, draw)
-    )
-    : drawnOnRead(diagram, model, draw)
-}
 
 /**
  * A static diagram that re-forms (and animates) when its box resizes, from the forms the host drew
  * (`Diagram.responsive`'s, each as `{ from, scene }`; one drawing from 0 for a figure of one form): the view draws
  * none and runs no Effect, so a draw that waits (a face to load, a solver elsewhere) stays in the host's own Effect.
- *
- * The form that takes a diagram and a model draws on the read, with the bundled tables, by `Effect.runSync`, and so
- * dies under a draw that waits.
  * @stability experimental
  */
-export const Figure: {
-  <Msg>(h: Html.H<Msg>, forms: Forms, options?: FigureOptions): View.Content<Msg>
-  /** @deprecated Draw the forms in the host (`Diagram.responsive`) and pass them: this form draws on the read. */
-  <M, E, Msg>(
-    h: Html.H<Msg>,
-    diagram: Diagram.Diagram<M, E>,
-    model: M,
-    options?: Diagram.DrawOptions & FigureOptions
-  ): View.Content<Msg>
-} = <Msg>(h: Html.H<Msg>, ...given: Drawn | OnRead): View.Content<Msg> => {
-  const [forms, options]: Drawn = isOnRead(given) ? [formsOf(given), given[2]] : given
+export const Figure = <Msg>(h: Html.H<Msg>, forms: Forms, options?: FigureOptions): View.Content<Msg> => {
   const drawing = memoAll(shownAs, [forms, options?.scheme, options?.reduced], () => ({
     drawings: forms,
     scheme: options?.scheme,

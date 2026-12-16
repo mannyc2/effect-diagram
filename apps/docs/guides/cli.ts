@@ -91,12 +91,15 @@ export const guide: Guide = {
           "render-commands",
           "sh",
           "effect-diagram render tcp.mmd\neffect-diagram render tcp.mmd --to mp4 --fps 60 --scale 2\n" +
-            "effect-diagram render reel.ts --to webm --out reel.webm"
+            "effect-diagram render reel.ts --to webm --out reel.webm\neffect-diagram render story.json --to mp4"
         ),
         text(
           "render-module",
           "A `.ts` or `.js` file is a module whose default export is a `Frames.Seekable`, an animation of your own " +
-            "such as a `Motion` timeline, filmed the same way. A folder of frames or a video is written whole or not at all."
+            "such as a `Motion` timeline, filmed the same way. A JSON file with a `base` and `entries` is a " +
+            "story, as `Story.toSpec` writes one (`Story.SpecSchema`): its entries are drawn and played in " +
+            "order, as `Story.compile` plays them ([Motion](/guides/motion#reel)). A folder of frames or a video " +
+            "is written whole or not at all."
         ),
         section("film", "Film a scene"),
         text(
@@ -208,7 +211,7 @@ export const guide: Guide = {
         text(
           "telemetry-what",
           "Every draw runs as spans ([With Effect](/guides/effect#spans)), and two flags, on any subcommand, send " +
-            "them somewhere. Both come before any `--`.\n\n" +
+            "them somewhere. Both come before any `--`, and `effect-diagram --help` names them with `--watch`.\n\n" +
             "- `--devtools[=url]` sends traces to Effect's DevTools, at `ws://localhost:34437` unless given a URL.\n" +
             "- `--otlp[=url]` sends traces, metrics and logs to an OpenTelemetry collector as OTLP JSON over HTTP, " +
             "at `http://localhost:4318` unless given a URL, under the service name `effect-diagram`. They are " +

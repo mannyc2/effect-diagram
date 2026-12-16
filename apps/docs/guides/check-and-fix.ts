@@ -1,6 +1,7 @@
 /**
  * Check and fix: what happens to a text with a mistake in it. The four calls on one mistake, and the loop that repairs
- * an answer and draws it again, are files under `check-and-fix/`, which test/guides.test.ts and test/guidePrograms.test.ts run, and the facts in the
+ * an answer and draws it again, are files under `check-and-fix/` (the loop's entry point is
+ * `examples/code/guide-check-and-fix.ts`), which test/guides.test.ts and test/guidePrograms.test.ts run, and the facts in the
  * prose (a problem's path and fix, what salvage removed, what the repair leaves) are checked against what the files
  * return. Then the catalog's examples of checks, and every code.
  */
@@ -12,7 +13,8 @@ import { drawing, file, type Guide, note, page, section, shows, sub, text } from
 
 export const files = {
   mistakes: "guides/check-and-fix/mistakes.ts",
-  repair: "guides/check-and-fix/repair.ts"
+  repair: "guides/check-and-fix/repair.ts",
+  main: "examples/code/guide-check-and-fix.ts"
 } as const
 
 const codeLines = (severity: Problem.Severity) =>
@@ -103,15 +105,18 @@ export const guide: Guide = {
             "that exist. A problem with no fix, or a patch that does not apply, leaves the first drawing and its " +
             "problems, which go back to whoever wrote the answer.\n\n" +
             "The file names no provider. A draw asks for `Text.TextMetrics`, and the program's entry point provides " +
-            "it with everything else a draw needs: `Effect.runPromise(repaired.pipe(Effect.provide(Layers.headless)))`, " +
-            "with `Layers` from `effect-diagram/Layers`."
+            "it with everything else a draw needs, `Layers.headless` from `effect-diagram/Layers`:"
         ),
+        file("repair-run", files.main, read),
         text(
           "repair-defect",
           "`drawUnknown` turns bad input into problems. It does not swallow a bug: a service that fails, such as " +
-            "a text measure that throws, still surfaces as a defect of the Effect and never as a problem in the " +
-            "list. `Flowchart.select(\"nodes\", { where: { shape: \"diamond\" } })` at the end is a selection " +
-            "of parts by a field's value, typed by the Schema, which a look's rule or a motion's target takes."
+            "the text measure that dies in the entry point's second half, still surfaces as a defect of the " +
+            "Effect and never as a problem in the list. `Text.TextMetrics.of({ prepare })` is the whole service: " +
+            "one function from the fonts asked for to a measure.\n\n" +
+            "`Flowchart.select(\"nodes\", { where: { shape: \"diamond\" } })` at the end of the first file is a " +
+            "selection of parts by a field's value, typed by the Schema, which a look's rule or a motion's " +
+            "target takes."
         ),
         section("where", "Where in the text"),
         text(

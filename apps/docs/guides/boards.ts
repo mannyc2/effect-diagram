@@ -1,13 +1,14 @@
 /**
  * Boards in code: a live diagram session made, edited, undone and viewed by a program, and shared over an event log.
- * The board is a file under `boards/`, which test/guidePrograms.test.ts runs: what a batch, a binding and an undo leave is
- * worked by hand there, and the prose says the same.
+ * The board is a file under `boards/` and its entry point is `examples/code/guide-boards.ts` (where entry points may
+ * provide layers); test/guidePrograms.test.ts runs both: what a batch, a binding and an undo leave is worked by hand
+ * there, and the prose says the same.
  */
 import { json } from "../src/Example.ts"
 import { initial } from "./boards/board.ts"
 import { code, drawing, file, type Guide, note, page, section, text } from "./guide.ts"
 
-export const files = { board: "guides/boards/board.ts" } as const
+export const files = { board: "guides/boards/board.ts", main: "examples/code/guide-boards.ts" } as const
 
 export const guide: Guide = {
   group: "Drawing",
@@ -38,7 +39,8 @@ export const guide: Guide = {
           "make-what",
           "`Board.make(type, model, options)` gives a board that lives as long as the scope it is made in, so make " +
             "it in `Effect.scoped`, or in a page's own scope. It asks for `Text.TextMetrics`, which every preset of " +
-            "`effect-diagram/Layers` provides: `Layers.browser` on a page, `Layers.test` in a test. Its options, " +
+            "`effect-diagram/Layers` provides: `Layers.browser` on a page, `Layers.test` in a test, as " +
+            "[the entry point](/guides/boards#shared) at the end of this page does. Its options, " +
             "all optional:\n\n" +
             "- `target`: the drags. `Diagram.dragTarget(type)` is the type's own, read from its Schema, and " +
             "`Diagram.dragTarget(type, { drag })` adds a page's.\n" +
@@ -75,7 +77,8 @@ export const guide: Guide = {
             "they are one undo step, with `\"record\"` each stays its own, and with `\"ignore\"` none is kept. The " +
             "board is the first argument, or the batch is piped onto it as in the file, so a page with two boards " +
             "batches on each with no service to provide. In the file, `rename` makes two edits: the board's " +
-            "version goes from 0 to 2, and one `undo` gives back both labels."
+            "version goes from 0 to 2, and one `undo` gives back both labels. A second board made from the same " +
+            "model stays at version 0 with its labels as they were."
         ),
         section("bindings", "Keep parts in step"),
         text(
@@ -139,24 +142,12 @@ export const guide: Guide = {
             "model, an edit the page's `accept` refuses is a no-op on every replica, and a drag in hand survives " +
             "a pull that leaves its part alone."
         ),
-        code(
-          "shared-host",
-          "ts",
-          "import * as EventJournal from \"effect/eventlog/EventJournal\"\n" +
-            "import * as EventLog from \"effect/eventlog/EventLog\"\n\n" +
-            "// The host's side: Effect's event log over a journal (in memory here), with the writer's identity.\n" +
-            "const log = EventLog.layerEventLog.pipe(\n" +
-            "  Layer.provide(EventJournal.layerMemory),\n" +
-            "  Layer.provide(Layer.succeed(EventLog.Identity, EventLog.Identity.of({ publicKey, privateKey })))\n" +
-            ")\n\n" +
-            "// The board's store over that log, with the log itself still in reach, beside a preset.\n" +
-            "const host = Layer.merge(Layers.browser, BoardEventLog.layer.pipe(Layer.provideMerge(log)))\n\n" +
-            "const program = Effect.gen(function*() {\n" +
-            "  const mine = yield* shared(initial, \"signup\")\n" +
-            "  const theirs = yield* shared(initial, \"signup\")\n" +
-            "  yield* rename(mine) // reaches `theirs` through the log\n" +
-            "}).pipe(Effect.scoped, Effect.provide(host))"
+        text(
+          "shared-entry",
+          "The entry point of this page's board, whole: first one board renamed and undone beside another, then " +
+            "the host's side of two that share a document, the event log and the boards' store over it."
         ),
+        file("shared-host", files.main, read),
         text(
           "shared-more",
           "Boards that share a document start from the same model. `BoardEventLog.events(documentId)` lists the " +

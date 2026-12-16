@@ -1,11 +1,12 @@
 /**
  * Graphics of your own: `Visual`, the layer under every diagram type, used alone. One graphic, written as a file under
  * `visual/` which test/guidePrograms.test.ts runs: its cards' places, its frame and its accent are worked by hand there from
- * the numbers the code gives, and the prose says the same numbers.
+ * the numbers the code gives, and the prose says the same numbers. Its entry point, which provides the services, is
+ * `examples/code/guide-visual.ts` (where entry points may provide layers), which the same test runs.
  */
 import { code, file, type Guide, note, page, section, text } from "./guide.ts"
 
-export const files = { card: "guides/visual/card.ts" } as const
+export const files = { card: "guides/visual/card.ts", main: "examples/code/guide-visual.ts" } as const
 
 export const guide: Guide = {
   group: "Drawing",
@@ -59,13 +60,26 @@ export const guide: Guide = {
             "`Visual.prepare` is the same first stage, kept: a `PreparedVisual` holds the layout, so `Motion.show` " +
             "and `Motion.morph` can move its parts and its lines follow. `prepared.scene` is the scene at rest."
         ),
-        code(
-          "compile-run",
-          "ts",
-          "import * as Layers from \"effect-diagram/Layers\"\nimport * as Effect from \"effect/Effect\"\n" +
-            "import { svg } from \"./card.ts\"\n\n" +
-            "// The file names no provider. Its entry point provides the services, once, for the whole program.\n" +
-            "const text = await Effect.runPromise(svg.pipe(Effect.provide(Layers.headless)))"
+        text(
+          "compile-entry",
+          "The file above names no provider. Its entry point does, once, for the whole program:"
+        ),
+        file("compile-run", files.main, read),
+        section("places", "Where everything landed"),
+        text(
+          "places-what",
+          "A graphic is checked by its numbers. `Visual.prepare(visual)` gives a `PreparedVisual`, and " +
+            "`prepared.boxOf(ref)` answers an `Option` of the box (`{ x, y, width, height }`) where that ref's " +
+            "visual landed; it takes an id too. What has an id:\n\n" +
+            "- a visual wrapped in `Visual.withId(id)`, and a ref's visual under the ref's name;\n" +
+            "- a frame: `surround(build,test)` for `surround([build, test])`, or the `id` its options give;\n" +
+            "- a connector or a callout given an `id` in its options. A connector's line is the mark of that id " +
+            "and its arrowhead the mark `<id>.head0`.\n\n" +
+            "`Scene.boundsOf(scene, ids)` is the box round the marks, parts or groups named, and " +
+            "`Scene.find(scene, id)` one mark. In the file, `places.line` is the first connector with its " +
+            "arrowhead: it starts on Build's right edge, at 40 + Build's width, ends on Test's left edge, " +
+            "48 px on, and runs at the cards' middle, 64 + 66.6 / 2, about 97.3 px down. A line's end follows the " +
+            "outline of what it points at. An arrowhead is 7.2 px long with its tip on that outline, and the line itself stops inside it."
         ),
         text(
           "compile-numbers",

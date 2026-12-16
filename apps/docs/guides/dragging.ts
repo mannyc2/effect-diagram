@@ -2,11 +2,12 @@
  * Dragging: boards whose parts move where the type's Schema allows, the page's say over each drop, every state a
  * drag can reach as data, the keyboard, the page's own drags, a drag over state that is no diagram, and how fast a
  * drag answers. Every example's code runs in test/code; the drag over one's own state is a file under `dragging/`,
- * which test/guidePrograms.test.ts runs, its drops worked by hand there.
+ * and its entry point, a stage driven with no window, is `examples/code/guide-dragging.ts` (where entry points may
+ * provide layers); test/guidePrograms.test.ts runs both, the drops worked by hand there.
  */
-import { code, file, type Guide, note, page, section, shows, text } from "./guide.ts"
+import { file, type Guide, note, page, section, shows, text } from "./guide.ts"
 
-export const files = { shelves: "guides/dragging/shelves.ts" } as const
+export const files = { shelves: "guides/dragging/shelves.ts", main: "examples/code/guide-dragging.ts" } as const
 
 export const guide: Guide = {
   group: "Drawing",
@@ -131,17 +132,16 @@ export const guide: Guide = {
           "**On a page.** `Stage.make({ state, target })` is the runtime: it holds the state " +
             "(`stage.state`, a `SubscriptionRef`), the scene on screen (`stage.scene`), what the pointer is doing " +
             "(`stage.interaction`: `Idle`, `Hover` or `Dragging` with its preview) and a camera. A host sends it " +
-            "events with `stage.input`, each a plain value:"
+            "events with `stage.input`, each a plain value: `Down`, `Move`, `Up` and `Cancel` with a pointer " +
+            "and its sample, `Key` (`{ _tag: \"Key\", key: \"Escape\" }` puts a held part back), `Wheel` and " +
+            "`Pinch`. The entry point below is a whole drag, sent that way:"
         ),
-        code(
-          "own-state-input",
-          "ts",
-          "// A pointer event carries a sample: where (view px), its place in the sequence, and when (ms).\n" +
-            "yield* stage.input({ _tag: \"Down\", pointer: 1, sample: Drag.sample({ x: 92, y: 82 }, 0, 0) })\n" +
-            "yield* stage.input({ _tag: \"Move\", pointer: 1, sample: Drag.sample({ x: 296, y: 82 }, 1, 16) })\n" +
-            "yield* stage.input({ _tag: \"Up\", pointer: 1, sample: Drag.sample({ x: 296, y: 82 }, 2, 32) })\n" +
-            "yield* stage.input({ _tag: \"Key\", key: \"Escape\" })\n\n" +
-            "const now = yield* SubscriptionRef.get(stage.state)"
+        file("own-state-input", files.main, read),
+        text(
+          "own-state-drops",
+          "Called with Emma's middle and its place on the other shelf, `dropped(initial, { x: 92, y: 82 }, { x: " +
+            "296, y: 82 })` answers `move(initial, \"Emma\", \"done\", 1)`. Released at (300, 200), past " +
+            "`gapOut` from every place, it answers `initial`: the book is back where it was."
         ),
         note(
           "own-state-note",
@@ -151,8 +151,9 @@ export const guide: Guide = {
         ),
         text(
           "own-state-layers",
-          "The file names no provider: whoever runs `stage`, `feel` or `dragged` provides one preset of " +
-            "`effect-diagram/Layers`, as `stage(initial).pipe(Effect.provide(Layers.browser))` in a page's scope. " +
+          "The first file names no provider: whoever runs `stage`, `feel` or `dragged` provides one preset of " +
+            "`effect-diagram/Layers`, as the entry point does, or as " +
+            "`stage(initial).pipe(Effect.provide(Layers.browser))` in a page's scope. " +
             "The stage lives as long as its scope. `Layers.browser` gives it a page's services (the measure, the " +
             "drag's solver, the window's frames, the reader's motion preference, live regions to speak through), " +
             "and `Layers.test` gives a test the same without a window, so the same `Stage.make` runs under both. " +

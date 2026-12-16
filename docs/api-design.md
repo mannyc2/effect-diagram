@@ -307,16 +307,24 @@ namespaces, zero internal plumbing):
 
 _(Library code and production apps continue importing by deep subpath, e.g. `import * as Visual from "effect-diagram/Visual"`, per `PAT-07` and `LAY-03`.)_
 
+**As built in 2.0.** The table above is the target. The root barrel today re-exports 31 namespaces: `Board`, `Camera`,
+`Color`, `Curve`, `Data`, `Diagram`, `Digest`, `Drag`, `Fit`, `Grammar`, `Kernel`, `Layout`, `Look`, `Mermaid`, `Morph`,
+`Motion`, `Part`, `Patch`, `Problem`, `Scale`, `Scene`, `Solver`, `Spring`, `Story`, `Svg`, `Text`, `Time`, `Track`,
+`Transition`, `Viewport` and `Visual`. `Signal`, `Stage`, `Png`, `Frames`, `Video` and `Layers` are not in it, and there
+is no `Order` module (a type's ordering kit is `effect-diagram/kit/Order`): import each by its path
+(`effect-diagram/Stage`), as the guides and the README's table of entries do for every module.
+
 ### Tier B: Deep-Subpath-Only Modules (NOT Re-Exported from Root `index.ts`)
 
 Power tools, heavy optional peers, domain kits, host adapters, and testing utilities live strictly at explicit subpaths
 so they never clutter root autocomplete or casual docs:
 
-- **Optional Providers & Integrations:** `effect-diagram/Layout/Elk`, `effect-diagram/Assets`, `effect-diagram/Board/EventLog`,
-  `effect-diagram/Agent`, `effect-diagram/Agent/AgUi`, `effect-diagram/FontFiles`, `effect-diagram/fonts/geist`, `effect-diagram/Cli`
+- **Optional Providers & Integrations:** `effect-diagram/Elk`, `effect-diagram/Assets`, `effect-diagram/Board/EventLog`,
+  `effect-diagram/Agent`, `effect-diagram/AgUi`, `effect-diagram/FontFiles`, `effect-diagram/fonts/geist`, `effect-diagram/Cli`
 - **Built-in Types & Authoring Kits:** `effect-diagram/Types`, `effect-diagram/types/*`, `effect-diagram/kit/*`
 - **UI & Testing:** `effect-diagram/ui`, `effect-diagram/ui/testing`, `effect-diagram/testing`, `effect-diagram/testing/agent`,
-  `effect-diagram/DragTesting`
+  `effect-diagram/testing/Ecosystem` (`EcosystemLaws`: kept off `effect-diagram/testing`, as its laws expose `effect/eventlog`
+  and `effect/ai`), `effect-diagram/DragTesting`
 - **Low-Level Plumbing (migrated out of root barrel):** `effect-diagram/Kernel`, `effect-diagram/Digest`, `effect-diagram/Fit`,
   `effect-diagram/Grammar`, `effect-diagram/Track`, `effect-diagram/Time`, `effect-diagram/GraphView`
 

@@ -1,12 +1,13 @@
 /**
  * Motion: an edit played, the same change with less motion, one diagram becoming another, a model drawn as it
  * streams in, a score played by a scroll or written as a video's frames, and a story scripted, audited and filmed.
- * Every example's code runs in test/code; the reel is a file under `motion/`, which test/guidePrograms.test.ts runs, its
- * length, frames and audit worked by hand there.
+ * Every example's code runs in test/code; the reel is a file under `motion/` and its entry point is
+ * `examples/code/guide-motion.ts` (where entry points may provide layers); test/guidePrograms.test.ts runs both, the
+ * reel's length, frames and audit worked by hand there.
  */
-import { code, file, type Guide, note, page, section, shows, text } from "./guide.ts"
+import { file, type Guide, note, page, section, shows, text } from "./guide.ts"
 
-export const files = { reel: "guides/motion/reel.ts" } as const
+export const files = { reel: "guides/motion/reel.ts", main: "examples/code/guide-motion.ts" } as const
 
 export const guide: Guide = {
   group: "Drawing",
@@ -102,7 +103,8 @@ export const guide: Guide = {
         ),
         text(
           "reel-script",
-          "**The script.** Inside `Motion.gen`, each `yield` places a clip after the one before:\n\n" +
+          "**The script.** Inside `Motion.gen`, each `yield*` places a clip after the one before, as it runs an " +
+            "Effect inside `Effect.gen` (a clip is iterable; a plain `yield` places it the same):\n\n" +
             "- `Motion.show(drawing)` shows a scene or a prepared visual. The first `show` has nothing to leave, so " +
             "it takes no time.\n" +
             "- `Motion.morph(from, to, { duration })` shows `from` for 200 ms, then moves to `to`.\n" +
@@ -154,16 +156,29 @@ export const guide: Guide = {
             "`film` names neither the encoder nor the rasterizer; its entry point provides both. `Layers.render` " +
             "is the measure, the fonts, the solver and the fastest rasterizer the host has. It asks the host for " +
             "`FileSystem` and `Path` (`BunServices.layer` from `@effect/platform-bun`, or Node's), through which " +
-            "the rasterizer reads its files."
+            "the rasterizer reads its files. The entry point, with an encoder that keeps what it is handed, as " +
+            "a test's does:"
         ),
-        code(
-          "reel-run",
-          "ts",
-          "import * as BunServices from \"@effect/platform-bun/BunServices\"\n" +
-            "import * as Layers from \"effect-diagram/Layers\"\n\n" +
-            "// The entry point: `Layers.render` over the host's files, and an encoder of the host's choosing.\n" +
-            "const host = Layer.merge(Layer.provide(Layers.render, BunServices.layer), encoder)\n" +
-            "const report = await Effect.runPromise(film(\"reel.mp4\").pipe(Effect.provide(host)))"
+        file("reel-run", files.main, read),
+        text(
+          "reel-moment",
+          "**A moment.** `timeline.at(time)` is the scene at any time, and it is plain, so a test looks at a " +
+            "moment without filming it. `Scene.ofPart(scene, \"nodes/queue\")` is the marks that draw a part: " +
+            "none at 500 ms here, the box and its label at 2,700. `Scene.find(scene, id)` is one mark. A mark's " +
+            "`fill` is a token of `scene.palette`, which holds its `light` and `dark` colours; " +
+            "`Color.ratio(a, b)` from `effect-diagram/Color` is the WCAG contrast of two colours, an `Option`, " +
+            "and `Color.over(fg, bg, alpha)` is a colour at an opacity over another, for a mark that is fading. " +
+            "At 5 frames a second the film is 2,800 × 5 / 1,000 = 14 steps, so 15 frames, each 1,920 × 1,080 × 4 " +
+            "bytes of RGBA."
+        ),
+        text(
+          "reel-story-file",
+          "**With no script.** A story is data too. `Story.toSpec(story)` gives it as JSON (`Story.SpecSchema`: " +
+            "its `type`, its `base` and its `entries`, each a `Step`, a `Scenario` or a `Layer`), and the " +
+            "command line films that file as `Story.compile` plays it, every entry in order with a label at " +
+            "each: `effect-diagram render story.json --to mp4` ([The command line](/guides/cli#render)). An " +
+            "agent does the same with its `animate` verb, which takes the entries after a diagram and answers " +
+            "with the timeline's length, its labels and the audit's findings."
         )
       ]
     })

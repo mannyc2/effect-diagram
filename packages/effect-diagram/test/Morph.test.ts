@@ -115,7 +115,7 @@ describe("Morph.between, a text", () => {
     expect(Morph.between(scene(draft), scene(review), 1).marks).toEqual([{ ...review, paint: { opacity: 1 } }])
   })
 
-  it("rewrapped: each copy laid in the mixed box, its lines stretched across it and its size filling it", () => {
+  it("rewrapped: each copy laid in the mixed box, its lines stretched across it, one line sized to fill it", () => {
     // Two lines, 50 and 25 wide, about x 100: from 75, 24.5 tall (12.5 + 12). One line of 80: from 60, 12 tall.
     const two = text("card", { lines: ["Write the", "docs"], widths: [50, 25], anchor: "middle", x: 100, y: 40 })
     const one = text("card", { lines: ["Write the docs"], widths: [80], anchor: "middle", x: 100, y: 40 })
@@ -132,11 +132,16 @@ describe("Morph.between, a text", () => {
       ["card~1", ["Write the", "docs"], 0.25, [63.75, 30.5, 72.5, 15.125]],
       ["card", ["Write the docs"], 0.75, [63.75, 30.5, 72.5, 15.125]]
     ])
-    // At the middle the box is 65 by 18.25: two lines of 65 and 32.5 at 18.25 / 2.45, one of 65 at 18.25 / 1.2.
+    // At the middle the box is 65 by 18.25: two lines of 65 and 32.5 at their own size, 10 (not 18.25 / 2.45, a dip
+    // to 7.45), closed up to 18.25 / 10 − 1.2 = 0.625 of it apart; one of 65 at 18.25 / 1.2.
     const half = Morph.between(a, b, 0.5).marks
-    expect(Array.map(half, (m) => (m._tag === "Text" ? [m.widths, r(m.font.size)] : []))).toEqual([
-      [[65, 32.5], r(18.25 / 2.45)],
-      [[65], r(18.25 / 1.2)]
+    expect(
+      Array.map(half, (m) => (m._tag === "Text"
+        ? [m.widths, r(m.font.size), m.font.lineHeight === undefined ? undefined : r(m.font.lineHeight)]
+        : []))
+    ).toEqual([
+      [[65, 32.5], 10, 0.625],
+      [[65], r(18.25 / 1.2), undefined]
     ])
     expect(Morph.between(a, b, 0).marks).toEqual([{ ...two, paint: { opacity: 1 } }])
     expect(Morph.between(a, b, 1).marks).toEqual([{ ...one, paint: { opacity: 1 } }])

@@ -30,6 +30,8 @@ dist/internal/render/pool.d.ts
 dist/internal/render/pool.js
 dist/internal/render/resvg.d.ts
 dist/internal/render/resvg.js
+dist/internal/render/unseen.d.ts
+dist/internal/render/unseen.js
 dist/internal/render/worker.d.ts
 dist/internal/render/worker.js
 dist/internal/scene/svg.d.ts

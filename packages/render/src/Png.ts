@@ -414,7 +414,12 @@ const defaultSize = (): number =>
  * A worker thread a host starts for `layerWasmPool` where there are no Web Workers (Node's `worker_threads`): messages
  * posted to it with what they hand over rather than copy, its answers and failures, and its end.
  */
-export type Thread = PoolThread
+export interface Thread {
+  readonly post: (message: unknown, transfer: ReadonlyArray<unknown>) => void
+  /** Where the thread's answers go from now on, replacing where they went before. */
+  readonly listen: (onMessage: (data: unknown) => void, onError: (reason: string) => void) => void
+  readonly terminate: () => void
+}
 
 /** A pool's workers: how many, and how a host starts one (`layerWasmPool`'s `spawn`), Web Workers unless given. */
 interface Pooling {
@@ -423,7 +428,7 @@ interface Pooling {
 }
 
 /** Web Workers, each started from a one-line module that imports the worker at `href` and runs it. */
-const webSpawn = (href: string): Effect.Effect<() => Thread, PngError, Scope.Scope> =>
+const webSpawn = (href: string): Effect.Effect<() => PoolThread, PngError, Scope.Scope> =>
   Effect.gen(function*() {
     if (typeof Worker === "undefined") {
       return yield* new PngError({

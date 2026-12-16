@@ -86,6 +86,8 @@ dist/internal/run/prefix.d.ts
 dist/internal/run/prefix.js
 dist/internal/run/served.d.ts
 dist/internal/run/served.js
+dist/internal/run/solving.d.ts
+dist/internal/run/solving.js
 dist/internal/run/story.d.ts
 dist/internal/run/story.js
 dist/internal/run/storySpec.d.ts

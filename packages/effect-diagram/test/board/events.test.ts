@@ -110,7 +110,9 @@ const stored = (plant: (wait: Effect.Effect<void>) => Commit) =>
 const entry = (logical: number, patch: Patch.Patch): Board.Entry => ({
   hlc: { wallMs: 0, logical, replicaId: "r1" },
   patch,
-  target: "model"
+  target: "model",
+  // `board.edit`'s author where none is given (2b9cc53d: an entry carries it).
+  by: "user"
 })
 
 describe("a board's store", () => {

@@ -328,8 +328,8 @@ describe("golden program 2", () => {
       ])
     })))
 
-  // Blocked by motion (M5): `Motion.camera({ focus, zoom })` starts at its target zoom instead of flying there, and the
-  // audit takes labels the zoom leaves wholly off the frame for text running outside the safe area (9 warnings).
+  // Blocked (M5): the 1.65× zoom on `api` in a portrait frame cuts the neighbours' labels at the frame's edge, and the
+  // audit flags text partly in the frame as running outside the safe area (7 warnings, 233–1767 ms).
   it.effect.fails("audits clean at a 14 px floor", () =>
     run(Effect.gen(function*() {
       expect(Motion.audit(yield* reelTimeline, { fps: 30, minText: 14 })).toEqual([])

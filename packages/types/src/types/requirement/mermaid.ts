@@ -33,7 +33,8 @@ const KINDS: Readonly<Record<string, Kind>> = {
   requirement: "requirement", functionalRequirement: "functional", interfaceRequirement: "interface",
   performanceRequirement: "performance", physicalRequirement: "physical", designConstraint: "design-constraint"
 }
-const [RISKS, WAYS] = [["low", "medium", "high"], ["analysis", "demonstration", "inspection", "test"]] as const
+const RISKS = ["low", "medium", "high"] as const
+const WAYS = ["analysis", "demonstration", "inspection", "test"] as const
 const TYPES = ["contains", "copies", "derives", "satisfies", "verifies", "refines", "traces"] as const
 const REL = /^("[^"]*"|\w[^:,{<>=\-"]*?)\s*(?:-\s*(\w+)\s*->|<-\s*(\w+)\s*-)\s*("[^"]*"|\w[^:,{<>=\-"]*?)\s*$/
 const CLASSED = /^("[^"]*"|\w[^:,{<>=\-"]*?)\s*:::\s*(.+)$/
@@ -64,7 +65,8 @@ const lineOf = (m: Model) => (r: Look.Rule) =>
   )
 
 const finish = (s: State, cx: Cx): Model => {
-  const [requirements, elements] = [[...s.reqs.values()], [...s.els.values()]]
+  const requirements = [...s.reqs.values()]
+  const elements = [...s.els.values()]
   R.flushSpans(cx, "requirements", requirements, (r) => s.spans.get(`r:${r.id}`))
   R.flushSpans(cx, "elements", elements, (e) => s.spans.get(`e:${e.id}`))
   return {
@@ -112,7 +114,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
         const [, a = "", ahead, back, b = ""] = r
         const type = oneOf(TYPES, ahead ?? back ?? "", "a relation", cx)
         if (!type) return
-        const [x, y] = [idOf(a).id, idOf(b).id]
+        const x = idOf(a).id
+        const y = idOf(b).id
         cx.track(
           "relations",
           s.links.push(ahead === undefined ? { from: y, to: x, type } : { from: x, to: y, type }) - 1
@@ -127,7 +130,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
           const hit = /^("[^"]*"|[^:]+?)\s*(?::::\s*(.+))?$/.exec(String.trim(globalThis.String(v["rest"])))
           if (!hit) return R.expected(cx, "a name before `{`")
           const { id, label } = idOf(hit[1] ?? "")
-          const [kind, at] = [KINDS[globalThis.String(v["kind"])], label === undefined ? { id } : { id, label }]
+          const kind = KINDS[globalThis.String(v["kind"])]
+          const at = label === undefined ? { id } : { id, label }
           if (kind === undefined) R.ensure(s.els, id, () => at, s.spans, cx.span, `e:${id}`)
           else {R.ensure(
               s.reqs,

@@ -88,7 +88,8 @@ const stmt = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   if (meta !== undefined && !s.flows.has(id) && !s.steps.has(id) && Array.some(s.lines, (l) => l.id === id)) {
     return R.lossy(cx, `${Array.join([...R.metaOf(meta).keys()], ", ")} on the line ${id} is not kept`)
   }
-  let [cur, at]: [Line | undefined, number] = [undefined, 0]
+  let cur: Line | undefined = undefined
+  let at: number = 0
   do {
     LINK.lastIndex = at
     const hit = LINK.exec(text)
@@ -170,7 +171,8 @@ const lineOf = (m: Model) => (r: Look.Rule) => R.multiRuleLine(r, "steps", (id) 
 const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
   const dir = m.layout?.direction
   w.block(`${KEYWORD}${dir === undefined ? "" : ` ${dir}`}`, () => {
-    const [flows, dirs] = [m.flows ?? [], R.groupDirs(m.layout?.rules, m.flows)]
+    const flows = m.flows ?? []
+    const dirs = R.groupDirs(m.layout?.rules, m.flows)
     const label = (
       p: { readonly label?: string | undefined }
     ) => (p.label === undefined ? "" : `[${R.quote(p.label)}]`)

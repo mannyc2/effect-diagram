@@ -41,7 +41,13 @@ const BY_NUMBER: Order.Order<{ readonly number: number }> = /*#__PURE__*/ Order.
 
 /** How links are keyed, as the catalog keys them: an id, else `from->to`. */
 export const LINKS: Part.Keying = { key: "links", ends: ["from", "to"] }
-const [R, SQUARE, PRESS, PAD, FORCE, HEAD, ARROW] = [6, 10, 24, 15, 60, 20, 7]
+const R = 6
+const SQUARE = 10
+const PRESS = 24
+const PAD = 15
+const FORCE = 60
+const HEAD = 20
+const ARROW = 7
 const STAGES = ["Genesis", "Custom Built", "Product", "Commodity"]
 const RING = { build: "subtle", buy: "accentTint", outsource: "muted", market: "canvas" } as const
 const DASH = [5, 4]
@@ -70,12 +76,12 @@ const canvas = (model: Wardley, context: Diagram.DrawEnv, plotW: number, natural
   const m = context.look.metrics
   const wrap = plotW < naturalW ? Number.clamp(plotW / 2, { minimum: 64, maximum: 120 }) : undefined
   const plotH = ((model.size?.height ?? 600) - 96) * Math.max(0.75, plotW / naturalW)
-  const [marks, late, problems]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<Problem.Problem>] = [[], [], []]
-  const [blocked, lines, solid]: [
-    Array<D.Box>,
-    Array<D.Seg>,
-    Array<{ readonly owner?: string; readonly box: D.Box }>
-  ] = [[], [], []]
+  const marks: Array<Scene.Mark> = []
+  const late: Array<Scene.Mark> = []
+  const problems: Array<Problem.Problem> = []
+  const blocked: Array<D.Box> = []
+  const lines: Array<D.Seg> = []
+  const solid: Array<{ readonly owner?: string; readonly box: D.Box }> = []
   const points: Record<string, Scene.Point> = {}
   const add = (mark: Scene.Mark) => void marks.push(mark)
   const box = (text: string, f: Text.Font, maxWidth = wrap) => D.wrapWhole(context.measure, text, f, maxWidth)
@@ -149,7 +155,8 @@ const frame = (c: Canvas): number => {
   const named = model.stages !== undefined && model.stages.length > 0
   const stages: NonNullable<Wardley["stages"]> = named ? model.stages ?? [] : Array.map(STAGES, (name) => ({ name }))
   const custom = Array.every(stages, (s) => s.boundary !== undefined)
-  let [from, bottom] = [0, plotH]
+  let from = 0
+  let bottom = plotH
   Array.forEach(stages, (s, i) => {
     const to = custom ? Number.clamp(s.boundary ?? 0, { minimum: from, maximum: 1 }) : (i + 1) / stages.length
     const start = custom ? from : i / stages.length
@@ -162,12 +169,14 @@ const frame = (c: Canvas): number => {
     bottom = Math.max(bottom, plotH + 8 + b.height)
   })
   for (let i = 1; i < 4 && model.showGrid === true; i++) {
-    const [gx, gy] = [(plotW * i) / 4, (plotH * i) / 4]
+    const gx = (plotW * i) / 4
+    const gy = (plotH * i) / 4
     path(`grid-x${i}`, undefined, "grid", [gx, 0, gx, plotH], { stroke: "grid", dash: [1, 3] })
     path(`grid-y${i}`, undefined, "grid", [0, gy, plotW, gy], { stroke: "grid", dash: [1, 3] })
   }
   path("axis", undefined, "axis", [0, 0, 0, plotH, plotW, plotH], { ...c.edge, strokeWidth: 1.5 })
-  const [xt, yt] = [box("Evolution", fonts.bold, undefined), box("Visibility", fonts.bold, undefined)]
+  const xt = box("Evolution", fonts.bold, undefined)
+  const yt = box("Visibility", fonts.bold, undefined)
   put("axis#evolution", undefined, "axis", xt, fonts.bold, plotW / 2, bottom + 6, "middle")
   put("axis#visibility", undefined, "axis", yt, fonts.bold, 0, -yt.height - 6, "start")
   c.blocked.push(c.back(yt, 0, -yt.height - 6, "start"))
@@ -188,11 +197,14 @@ const places = (c: Canvas) => {
   }
   for (const [id, list] of parts) {
     const xs = Array.map(list, (n) => X(n.evolution)).sort(Number.Order)
-    const [left, right] = [xs[0] ?? 0, xs.at(-1) ?? 0]
+    const left = xs[0] ?? 0
+    const right = xs.at(-1) ?? 0
     const y = Y(Array.sort(list, BY_EVOLUTION)[0]?.visibility ?? 0)
-    const [top, part] = [y - 2 * R, `nodes/${id}`]
+    const top = y - 2 * R
+    const part = `nodes/${id}`
     pos.set(id, { x: (left + right) / 2, y: top - SQUARE / 6 })
-    const [bx, bw] = [left - PAD, right - left + 2 * PAD]
+    const bx = left - PAD
+    const bw = right - left + 2 * PAD
     c.rect(`${part}#pipeline`, part, "group", [bx, top, bw, 4 * R], { fill: "subtle", stroke: "border" }, 6)
     c.lines.push(
       [bx, top, bx + bw, top],
@@ -249,20 +261,26 @@ const links = (c: Canvas, p: Places): Array<() => void> => {
   const named: Array<() => void> = []
   const omitted = (part: string, message: string) => c.problems.push(Problem.make("omitted", `/${part}`, message))
   Array.forEach(model.links, (l, k) => {
-    const [a, b, part] = [p.pos.get(l.from), p.pos.get(l.to), `links/${keys[k]}`]
+    const a = p.pos.get(l.from)
+    const b = p.pos.get(l.to)
+    const part = `links/${keys[k]}`
     if (a === undefined || b === undefined) return
     // A part's link to its own pipeline is the box.
     if (p.byId.get(l.from)?.pipeline === l.to) return omitted(part, `${keys[k]} is drawn as its pipeline's box`)
     const d = Math.hypot(b.x - a.x, b.y - a.y)
     const [ux, uy] = d > 0 ? [(b.x - a.x) / d, (b.y - a.y) / d] : [0, 0]
-    const [s, e] = [p.reach(l.from, ux, uy), p.reach(l.to, -ux, -uy)]
+    const s = p.reach(l.from, ux, uy)
+    const e = p.reach(l.to, -ux, -uy)
     if (l.from === l.to || s + e >= d) return omitted(part, `${keys[k]} is not drawn: its ends touch`)
-    const [fw, bw] = [
-      l.flow === "forward" || l.flow === "bidirectional",
-      l.flow === "backward" || l.flow === "bidirectional"
-    ]
-    const [x0, y0, x1, y1, cut] = [a.x + ux * s, a.y + uy * s, b.x - ux * e, b.y - uy * e, ARROW * 0.8]
-    const [h, t0] = [fw ? cut : 0, bw ? cut : 0]
+    const fw = l.flow === "forward" || l.flow === "bidirectional"
+    const bw = l.flow === "backward" || l.flow === "bidirectional"
+    const x0 = a.x + ux * s
+    const y0 = a.y + uy * s
+    const x1 = b.x - ux * e
+    const y1 = b.y - uy * e
+    const cut = ARROW * 0.8
+    const h = fw ? cut : 0
+    const t0 = bw ? cut : 0
     c.path(part, part, "edge", [x0 + ux * t0, y0 + uy * t0, x1 - ux * h, y1 - uy * h], {
       ...c.edge,
       ...(l.dashed === true ? { dash: DASH } : {})
@@ -277,9 +295,11 @@ const links = (c: Canvas, p: Places): Array<() => void> => {
       const side = ux >= 0 ? 1 : -1
       const along = [[0.5, 1], [0.5, -1], [1 / 3, 1], [2 / 3, 1], [1 / 3, -1], [2 / 3, -1]] as const
       const spots = Array.map(along, ([f, o]): Spot => {
-        const [px, py] = [uy * side * o, -ux * side * o]
+        const px = uy * side * o
+        const py = -ux * side * o
         const away = 5 + (Math.abs(px) * t.width) / 2 + (Math.abs(py) * t.height) / 2
-        const [cx, cy] = [a.x + (b.x - a.x) * f + px * away, a.y + (b.y - a.y) * f + py * away]
+        const cx = a.x + (b.x - a.x) * f + px * away
+        const cy = a.y + (b.y - a.y) * f + py * away
         return { x: cx, top: cy - t.height / 2, anchor: "middle" }
       })
       const [at, covered] = settle(c, t, spots)
@@ -305,12 +325,15 @@ const arrow = (
 
 /** Where it is heading: a dashed arrow in the accent to a ring there. */
 const heading = (c: Canvas, p: Places, n: Node, x: number, y: number, part: string, evolve: number) => {
-  const [tx, ty] = [c.X(evolve), c.Y(n.visibility)]
+  const tx = c.X(evolve)
+  const ty = c.Y(n.visibility)
   const d = Math.hypot(tx - x, ty - y)
   const [ux, uy] = d > 0 ? [(tx - x) / d, (ty - y) / d] : [0, 0]
   const s = p.reach(n.id, ux, uy)
   const accent = { stroke: "accent", strokeWidth: c.edge.strokeWidth }
-  const [ex, ey, cut] = [tx - ux * (R + 2), ty - uy * (R + 2), ARROW * 0.8]
+  const ex = tx - ux * (R + 2)
+  const ey = ty - uy * (R + 2)
+  const cut = ARROW * 0.8
   if (d > s + R + 4 + ARROW) {
     c.path(`${part}#evolve`, part, "decoration", [x + ux * s, y + uy * s, ex - ux * cut, ey - uy * cut], {
       ...accent,
@@ -330,7 +353,8 @@ const dot = (c: Canvas, p: Places, n: Node, x: number, y: number, part: string) 
     c.ring(`${part}#sourcing`, part, "decoration", x, y, 2 * R, { fill: RING[n.sourcing], ...edge })
   }
   if (n.sourcing === "market") {
-    const [t, bx] = [1.2 * R, 1.2 * R * Math.cos(Math.PI / 6)]
+    const t = 1.2 * R
+    const bx = 1.2 * R * Math.cos(Math.PI / 6)
     const tri = [x, y - t, x - bx, y + t / 2, x + bx, y + t / 2]
     c.add({ _tag: "Path", id: `${part}#market`, role: "decoration", part, outline: D.outline(tri, true), paint: edge })
     for (let i = 0; i < 3; i++) {
@@ -366,12 +390,15 @@ const nodes = (c: Canvas, p: Places): Array<() => void> => {
     const part = `nodes/${n.id}`
     c.points[part] = { x, y }
     if (n.evolve !== undefined) heading(c, p, n, x, y, part, n.evolve)
-    const [ox, oy] = [n.labelOffset?.x, n.labelOffset?.y]
+    const ox = n.labelOffset?.x
+    const oy = n.labelOffset?.y
     if (n.kind === "anchor") {
       // The words are the anchor, padded to the least size one can press.
       const b = p.anchors.get(n.id) ?? box(nameOf(n), fonts.strong)
-      const [cx, cy] = [x + (ox ?? 0), y + (oy ?? -3)]
-      const [w, h] = [Math.max(PRESS, b.width + 10), Math.max(PRESS, b.height)]
+      const cx = x + (ox ?? 0)
+      const cy = y + (oy ?? -3)
+      const w = Math.max(PRESS, b.width + 10)
+      const h = Math.max(PRESS, b.height)
       c.rect(part, part, "node", [cx - w / 2, cy - h / 2, w, h], { fill: "none" })
       // Its words stand where it is: blocked now, so that no other words are put on them.
       c.blocked.push(c.back(b, cx, cy - b.height / 2, "middle"))
@@ -381,13 +408,13 @@ const nodes = (c: Canvas, p: Places): Array<() => void> => {
     dot(c, p, n, x, y, part)
     const b = box(nameOf(n), fonts.body)
     const lift = 8 + (n.sourcing === undefined ? 0 : 10)
-    const [above, below, beside] = [y - lift - b.height, y + lift, y - b.height / 2]
+    const above = y - lift - b.height
+    const below = y + lift
+    const beside = y - b.height / 2
     // Where its author puts it, or under its pipeline's box; else up and right, then the other corners, the sides,
     // above and below.
-    const [authored, inside] = [
-      ox !== undefined || oy !== undefined,
-      n.pipeline !== undefined && p.parts.has(n.pipeline)
-    ]
+    const authored = ox !== undefined || oy !== undefined
+    const inside = n.pipeline !== undefined && p.parts.has(n.pipeline)
     const where = authored ? "where its author put it" : inside ? "under its pipeline's box" : undefined
     const spots: ReadonlyArray<Spot> = authored
       ? [{ x: x + (ox ?? lift), top: y + (oy ?? -lift) - b.ascent, anchor: "start" }]
@@ -421,7 +448,8 @@ const notes = (c: Canvas, p: Places) => {
     if (n === undefined) return
     const part = `notes/${key}`
     const t = box(n.text, fonts.bold, Math.min(360, plotW * 0.6))
-    const [x, top] = [X(n.evolution), Y(n.visibility) - t.ascent]
+    const x = X(n.evolution)
+    const top = Y(n.visibility) - t.ascent
     c.halo(part, part, "note", t, fonts.bold, x, top, "start")
     c.points[part] = { x, y: Y(n.visibility) }
     // Its halo hides what it is put over; a component there is said, not lost in silence.
@@ -443,7 +471,9 @@ const extras = (c: Canvas, legend: number) => {
     if (a === undefined) return
     const part = `annotations/${key}`
     const t = box(globalThis.String(a.number), fonts.bold, undefined)
-    const [x, y, r] = [X(a.evolution), Y(a.visibility), Math.max(PRESS / 2, t.width / 2 + 4)]
+    const x = X(a.evolution)
+    const y = Y(a.visibility)
+    const r = Math.max(PRESS / 2, t.width / 2 + 4)
     c.ring(part, part, "note", x, y, r, { fill: "canvas", ...edge })
     c.put(`${part}#number`, part, "label", t, fonts.bold, x, y - t.height / 2, "middle")
     c.points[part] = { x, y }
@@ -452,10 +482,8 @@ const extras = (c: Canvas, legend: number) => {
   if (listed.length > 0) {
     const most = c.wrap === undefined ? 320 : Math.max(80, plotW - 20)
     const lines = Array.map(listed, (a) => box(`${a.number}. ${a.text}`, fonts.cap, most))
-    const [w, h] = [
-      Number.ReducerMax.combineAll(Array.map(lines, (l) => l.width)) + 20,
-      Number.sumAll(Array.map(lines, (l) => l.height)) + 14
-    ]
+    const w = Number.ReducerMax.combineAll(Array.map(lines, (l) => l.width)) + 20
+    const h = Number.sumAll(Array.map(lines, (l) => l.height)) + 14
     const at = model.annotationsAt
     const bx = at === undefined ? 0 : Math.min(Math.max(0, X(at.evolution)), Math.max(0, plotW - w))
     const by = at === undefined ? legend : Math.min(Math.max(0, Y(at.visibility)), Math.max(0, plotH - h))
@@ -471,9 +499,13 @@ const extras = (c: Canvas, legend: number) => {
     const f = forces[i]
     if (f === undefined) return
     const part = `forces/${key}`
-    const [x, y, half, on] = [X(f.evolution), Y(f.visibility), 15, f.slows !== true]
+    const x = X(f.evolution)
+    const y = Y(f.visibility)
+    const half = 15
+    const on = f.slows !== true
     const [tip, tail, neck] = on ? [x + FORCE, x, x + FORCE - HEAD] : [x, x + FORCE, x + HEAD]
-    const [a, b] = [half / 2, half]
+    const a = half / 2
+    const b = half
     const shape = [tail, y - a, neck, y - a, neck, y - b, tip, y, neck, y + b, neck, y + a, tail, y + a]
     const paint = on ? { fill: "accentTint", stroke: "accentLine" } : { fill: "subtle", stroke: "border" }
     c.add({ _tag: "Path", id: part, role: "node", part, outline: D.outline(shape, true), paint })
@@ -488,7 +520,8 @@ const plot = (model: Wardley, context: Diagram.DrawEnv, plotW: number, naturalW:
   const legend = frame(c)
   const p = places(c)
   notes(c, p)
-  const [named, words] = [links(c, p), nodes(c, p)]
+  const named = links(c, p)
+  const words = nodes(c, p)
   for (const place of [...named, ...words]) place()
   extras(c, legend)
   c.marks.push(...c.late)
@@ -518,19 +551,24 @@ const plot = (model: Wardley, context: Diagram.DrawEnv, plotW: number, naturalW:
 }
 
 export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
-  const [m, room] = [context.look.metrics, context.width]
+  const m = context.look.metrics
+  const room = context.width
   const margin = D.marginOf(m, room)
   const natural = (model.size?.width ?? 900) - 96
-  let [plotW, c, slope] = [natural, plot(model, context, natural, natural), 1]
+  let plotW = natural
+  let c = plot(model, context, natural, natural)
+  let slope = 1
   let b = Scene.bounds(c.marks)
   for (let pass = 0; pass < 5 && room !== undefined; pass++) {
     const over = b.width + 2 * margin - room
     if (over <= 0 || plotW <= 160) break
     const next = Math.max(160, Math.floor(plotW - over / slope))
-    const [nc, nb] = [plot(model, context, next, natural), b]
+    const nc = plot(model, context, next, natural)
+    const nb = b
     b = Scene.bounds(nc.marks)
     slope = Number.clamp((nb.width - b.width) / (plotW - next), { minimum: 0.25, maximum: 1 })
-    ;[plotW, c] = [next, nc]
+    plotW = next
+    c = nc
   }
   return Kernel.done(D.frameScene("wardley", m, context.measure, room, margin, b, c.marks, {
     title: model.title,

@@ -39,14 +39,22 @@ interface Bone {
   end: number
 }
 
-const [SLANT, FIRST, GAP, END, STEP, STUB, TEXT, PAIR, HEAD, TAIL, ARROW] = [0.5, 14, 6, 8, 22, 18, 5, 26, 34, 28, 8]
+const SLANT = 0.5
+const FIRST = 14
+const GAP = 6
+const END = 8
+const STEP = 22
+const STUB = 18
+const TEXT = 5
+const PAIR = 26
+const HEAD = 34
+const TAIL = 28
+const ARROW = 8
 const LEN = 1.118033988749895
 
 /** The effect stressed in the list, and each category bold, under the author's rules. */
-const [EFFECT, CATEGORY]: readonly [Look.Style, Look.Style] = [
-  { fill: "accentTint", stroke: "accentLine", weight: 600 },
-  { weight: 600 }
-]
+const EFFECT: Look.Style = { fill: "accentTint", stroke: "accentLine", weight: 600 }
+const CATEGORY: Look.Style = { weight: 600 }
 // pattern-exception: PAT-04 — the categories' ids (bench: ishikawa draw 1.020 with Effect's map here and in withCategory, 0.991 native)
 // oxlint-disable-next-line effecttsgo/prefer-effect-array
 const rootIds = (kids: Kids) => new Set((kids.get(undefined) ?? []).map((c) => c.id))
@@ -74,7 +82,8 @@ export const describe = (model: Ishikawa): string => {
 type Measure = (text: string, f: Text.Font, maxWidth: number) => Text.Box
 const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Text.Font, small: Text.Font) => {
   const label = measure(cat.label ?? cat.id, body, 180)
-  const [bones, rows]: [Array<Bone>, Array<number>] = [[], []]
+  const bones: Array<Bone> = []
+  const rows: Array<number> = []
   const stack: Array<{ c: Cause; depth: number; parent: number; slot: number; bone: number }> = []
   const seen = new Set<string>([cat.id])
   const push = (list: ReadonlyArray<Cause>, depth: number, parent: number) => {
@@ -91,7 +100,8 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
       rows.push(f.bone)
       continue
     }
-    const [index, list] = [bones.length, kids.get(f.c.id) ?? []]
+    const index = bones.length
+    const list = kids.get(f.c.id) ?? []
     const box = measure(f.c.label ?? f.c.id, small, 200)
     const { c, depth, parent, slot } = f
     bones.push({ c, depth, parent, slot, kids: list.length, box, rise: 0, at: 0, end: 0 })
@@ -120,7 +130,9 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
 
 const fish = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids): Scene.Scene => {
   const m = context.look.metrics
-  const [body, small, bold] = [D.fontOf(m, "body"), D.fontOf(m, "label"), D.fontOf(m, "body", { weight: 600 })]
+  const body = D.fontOf(m, "body")
+  const small = D.fontOf(m, "label")
+  const bold = D.fontOf(m, "body", { weight: 600 })
   const measure = (text: string, f: Text.Font, maxWidth: number) => context.measure({ text, font: f, maxWidth })
   const marks: Array<Scene.Mark> = []
   const ink = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge }
@@ -149,13 +161,19 @@ const fish = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids): Scene.Scen
   const boxPaint = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
   const headPaint = { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
   Array.forEach(cats, (cat, i) => {
-    const [sign, ax, key] = [i % 2 === 0 ? -1 : 1, xs[i] ?? 0, `causes/${cat.cat.id}`]
+    const sign = i % 2 === 0 ? -1 : 1
+    const ax = xs[i] ?? 0
+    const key = `causes/${cat.cat.id}`
     const px = (at: number, rise: number) => ax + at - rise * SLANT
-    const [endX, endY, trim] = [px(0, cat.rise), sign * cat.rise, ARROW - 1]
+    const endX = px(0, cat.rise)
+    const endY = sign * cat.rise
+    const trim = ARROW - 1
     stroke(key, key, ax - (SLANT / LEN) * trim, (sign * trim) / LEN, endX, endY)
     arrow(`${key}#head`, key, ax, 0, SLANT / LEN, -sign / LEN)
     for (const b of cat.bones) {
-      const [y, part, from] = [sign * b.rise, `causes/${b.c.id}`, cat.bones[b.parent]?.rise ?? 0]
+      const y = sign * b.rise
+      const part = `causes/${b.c.id}`
+      const from = cat.bones[b.parent]?.rise ?? 0
       if (b.depth % 2 === 0) stroke(part, part, px(b.at, b.rise), y, px(b.end + TEXT, b.rise), y)
       else stroke(part, part, px(b.at, from), sign * from, px(b.at, b.rise), y)
       text(`${part}#label`, b.box, small, px(b.end, b.rise), y, "end", b.depth > 2 ? "text2" : "text")

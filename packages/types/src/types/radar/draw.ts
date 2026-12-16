@@ -25,17 +25,18 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import type { Radar } from "./model.ts"
 
-const [TAU, TENSION, REACH] = [Math.PI * 2, 0.17, 1.05]
+const TAU = Math.PI * 2
+const TENSION = 0.17
+const REACH = 1.05
 
 const name = (item: { readonly id: string; readonly label?: string | undefined }) => item.label ?? item.id
 const side = (u: number) => (u > 0.01 ? 1 : u < -0.01 ? -1 : 0)
 
 /** The scale: `min` at the middle and `max` at the rim, the largest value when left out, kept above `min`. */
 const scaleOf = (model: Radar) => {
-  const [min, top] = [
-    model.min ?? 0,
-    model.max ?? Math.max(-Infinity, Number.ReducerMax.combineAll(Array.flatMap(model.curves, (c) => c.values)))
-  ]
+  const min = model.min ?? 0
+  const top = model.max ??
+    Math.max(-Infinity, Number.ReducerMax.combineAll(Array.flatMap(model.curves, (c) => c.values)))
   return { min, top, max: globalThis.Number.isFinite(top) && top > min ? top : min + 1 }
 }
 
@@ -44,7 +45,10 @@ const closed = (xy: ReadonlyArray<readonly [number, number]>, curved: boolean): 
   const p = (i: number) => xy[(i + xy.length) % xy.length] ?? [0, 0]
   const points = [...p(0)]
   Array.forEach(xy, (_, i) => {
-    const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = [p(i - 1), p(i), p(i + 1), p(i + 2)]
+    const [x0, y0] = p(i - 1)
+    const [x1, y1] = p(i)
+    const [x2, y2] = p(i + 1)
+    const [x3, y3] = p(i + 2)
     if (!curved) return void D.lines(points, x2, y2)
     points.push(x1 + (x2 - x0) * TENSION, y1 + (y2 - y0) * TENSION, x2 - (x3 - x1) * TENSION, y2 - (y3 - y1) * TENSION)
     points.push(x2, y2)
@@ -157,7 +161,8 @@ const curveMarks = (
 ): Array<Scene.Mark> => {
   const n = model.axes.length
   const { min, max } = o.scale
-  const [marks, past]: [Array<Scene.Mark>, Array<string>] = [[], []]
+  const marks: Array<Scene.Mark> = []
+  const past: Array<string> = []
   for (const k of shown) {
     const at = `/curves/${JsonPointer.escapeToken(k.c.id)}`
     if (k.c.values.length !== n || n === 0) {
@@ -193,8 +198,11 @@ const curveMarks = (
 
 export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const { look, measure, settings } = context
-  const [m, ink] = [look.metrics, Chart.paints(look)]
-  const [g, em, n] = [m.space.grid, m.type.body.size, model.axes.length]
+  const m = look.metrics
+  const ink = Chart.paints(look)
+  const g = m.space.grid
+  const em = m.type.body.size
+  const n = model.axes.length
   const parts = [
     ...Array.map(model.axes, (a) => ({ collection: "axes", key: a.id, element: a })),
     ...Array.map(model.curves, (c) => ({ collection: "curves", key: c.id, element: c }))
@@ -218,7 +226,9 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
     0,
     Number.ReducerMax.combineAll(Array.map(items, (it) => measure({ text: it.text, font: nameFont }).width))
   ) + 5 * g
-  const [lift, pad, legendGap] = [2 * g, 4 * g, gap("legend", 6 * g)]
+  const lift = 2 * g
+  const pad = 4 * g
+  const legendGap = gap("legend", 6 * g)
   const wide = Math.max(
     0,
     Number.ReducerMax.combineAll(Array.map(model.axes, (a) => measure({ text: name(a), font: nameFont }).width))
@@ -231,7 +241,9 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const legendCol = beside ? Math.min(legendW, inner / 3) : 0
   const avail = inner - (beside ? legendCol + legendGap : 0)
   const names = Array.map(model.axes, (a, i) => {
-    const [turn, text, part] = [(TAU * i) / n, name(a), `axes/${a.id}`]
+    const turn = (TAU * i) / n
+    const text = name(a)
+    const part = `axes/${a.id}`
     const box = measure({
       text,
       font: nameFont,
@@ -266,7 +278,8 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   const x1 = Math.max(r + pad, Number.ReducerMax.combineAll(Array.map(placed, (k) => k.x + k.box.width / 2)))
   const y0 = Math.min(-r - pad, Number.ReducerMin.combineAll(Array.map(placed, (k) => k.y - k.box.height / 2)))
   const y1 = Math.max(r + pad, Number.ReducerMax.combineAll(Array.map(placed, (k) => k.y + k.box.height / 2)))
-  const [cx, cy] = [margin - x0, top - y0]
+  const cx = margin - x0
+  const cy = top - y0
   const corner = (
     i: number,
     d: number
@@ -278,7 +291,8 @@ export const drawing: Diagram.Drawing<Radar> = (model, context) => {
   // Each axis: its spoke to the rim, and its name past it, anchored away from the middle.
   marks.push(...Array.flatMap(placed, (k) => {
     const spoke = { stroke: "border", strokeWidth: m.stroke.border }
-    const [s, top] = [side(k.ux), cy + k.y - k.box.height / 2]
+    const s = side(k.ux)
+    const top = cy + k.y - k.box.height / 2
     const [x, anchor] = s === 0
       ? [cx + k.x, "middle" as const]
       : [cx + k.ux * at, s > 0 ? "start" as const : "end" as const]

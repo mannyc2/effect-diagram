@@ -36,7 +36,8 @@ export const end = (P: Pen, id: string, part: string, h: Head, [tx, ty]: Xy, ux:
   Array.forEach(D.unitPath(h.d), (sub, j) => {
     const pts: Array<number> = []
     for (let i = 0; i + 1 < sub.points.length; i += 2) {
-      const [a, c] = [sub.points[i] ?? 0, sub.points[i + 1] ?? 0]
+      const a = sub.points[i] ?? 0
+      const c = sub.points[i + 1] ?? 0
       pts.push(tx - ux * h.size * (1 - a), ty + ux * h.size * (c - 0.5))
     }
     const paint = h.filled ? { fill: "edge" } : { fill: "none", stroke: "edge", strokeWidth: P.m.stroke.edge }
@@ -45,8 +46,10 @@ export const end = (P: Pen, id: string, part: string, h: Head, [tx, ty]: Xy, ux:
 
 /** A message's head: its path data, whether it is filled, and its length along the line. */
 export const headOf = (look: Look.Look, step: L.Message): Head | undefined => {
-  const [side, sw] = [step.side ?? "top", look.metrics.stroke.edge]
-  const [arrow, cross] = [look.markers["arrow"], look.markers["cross"]]
+  const side = step.side ?? "top"
+  const sw = look.metrics.stroke.edge
+  const arrow = look.markers["arrow"]
+  const cross = look.markers["cross"]
   switch (step.head ?? "arrow") {
     case "none":
       return undefined
@@ -89,7 +92,10 @@ export const drum = (x: number, y: number, w: number, h: number, c: number, side
 export const head = (P: Pen, c: L.Col, top: number, suffix: string) => {
   const { marks, m } = P
   const id = `${c.key}${suffix}`
-  const [x, w, h, cx] = [c.left, c.w, c.h, c.left + c.w / 2]
+  const x = c.left
+  const w = c.w
+  const h = c.h
+  const cx = c.left + c.w / 2
   const card = { fill: "surface", stroke: "border", strokeWidth: m.stroke.border }
   const line = { fill: "none", stroke: "edge", strokeWidth: m.stroke.edge }
   const label = (at: Xy) => marks.push(K.text(`${id}.label`, c.key, "label", c.label, at, "text", "middle"))
@@ -122,7 +128,8 @@ export const head = (P: Pen, c: L.Col, top: number, suffix: string) => {
     if (c.kind === "queue") middle(cx - L.CAP / 2)
     else middle(cx, L.CAP)
   } else if (c.kind === "collections") {
-    const [s, r] = [L.STACK, m.radius.node]
+    const s = L.STACK
+    const r = m.radius.node
     marks.push(D.rect(`${id}.back`, "node", c.key, [x + s, top, w - s, h - s], card, r))
     marks.push(D.rect(id, "node", c.key, [x, top + s, w - s, h - s], card, r))
     label([x + (w - s) / 2, top + s + (h - s - c.label.box.height) / 2])

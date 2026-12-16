@@ -81,7 +81,8 @@ export const collect = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/collect")(fun
   fields: ReadonlyArray<FieldEntry>,
   given: Given
 ) {
-  const [raw, reads]: [Record<string, unknown>, Array<Read>] = [{}, []]
+  const raw: Record<string, unknown> = {}
+  const reads: Array<Read> = []
   for (const [key, field] of fields) {
     const value = given[key]
     if (field === Agent.Input) {
@@ -93,7 +94,9 @@ export const collect = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/collect")(fun
     }
     if (!Option.isOption(value) || Option.isNone(value)) continue
     const ast = own(field.ast)
-    const [text, json, numArray] = [globalThis.String(value.value), isJson(ast), isNumberArray(ast)]
+    const text = globalThis.String(value.value)
+    const json = isJson(ast)
+    const numArray = isNumberArray(ast)
     const at = json && !isInline(text, numArray) ? text : `--${key}`
     raw[key] = json ? yield* jsonOf(text, numArray).pipe(sayAt(at)) : value.value
     // A look is read as a diagram is: one that doesn't decode, a field it doesn't know included, fails.

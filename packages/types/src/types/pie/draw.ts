@@ -54,7 +54,8 @@ export const wedge = (cx: number, cy: number, r: number, hole: number, from: num
 /** Whether a box `w` by `h` centred at (x, y) from the centre lies inside the ring's wedge from `from` to `to`. */
 const inside = (x: number, y: number, w: number, h: number, hole: number, r: number, from: number, to: number) =>
   Array.every([[-1, -1], [1, -1], [-1, 1], [1, 1]], ([sx = 0, sy = 0]) => {
-    const [px, py] = [x + (sx * w) / 2, y + (sy * h) / 2]
+    const px = x + (sx * w) / 2
+    const py = y + (sy * h) / 2
     const turn = (Math.atan2(px, -py) - from + 2 * TAU) % TAU
     return Number.between(Math.hypot(px, py), { minimum: hole, maximum: r }) &&
       (to - from >= TAU - 1e-9 || turn <= to - from)
@@ -116,7 +117,8 @@ interface Placed {
 const prepare = (model: Pie, context: Diagram.DrawEnv) => {
   const { look, settings, measure } = context
   const m = look.metrics
-  const [g, em] = [m.space.grid, m.type.body.size]
+  const g = m.space.grid
+  const em = m.type.body.size
   const parts = Array.map(model.slices, (s) => ({ collection: "slices", key: s.label, element: s }))
   const rules = Chart.rules(settings, parts, "pie", ["Order", "Size", "Gap", "Nudge"])
   const pie = Chart.sizeRule(
@@ -127,9 +129,11 @@ const prepare = (model: Pie, context: Diagram.DrawEnv) => {
   )
   const natural = pie === undefined ? 60 * g : rules.hold(pie, pie.width ?? pie.height ?? 60 * g, [4 * g, 500 * g])
   const gap = (to: string, d: number) => Chart.gapOf(rules, "pie", to, d, 100 * g)
-  const [moved, pulls] = [new Map<string, [number, number]>(), new Map<string, number>()]
+  const moved = new Map<string, [number, number]>()
+  const pulls = new Map<string, number>()
   for (const r of rules.of("Nudge")) {
-    const [dx, dy] = [rules.hold(r, r.dx ?? 0, [-50, 50]) * em, rules.hold(r, r.dy ?? 0, [-50, 50]) * em]
+    const dx = rules.hold(r, r.dx ?? 0, [-50, 50]) * em
+    const dy = rules.hold(r, r.dy ?? 0, [-50, 50]) * em
     for (const k of rules.targets(r.targets)) {
       if (String.startsWith(k, "slices/")) pulls.set(k, Math.min(10 * em, (pulls.get(k) ?? 0) + Math.hypot(dx, dy)))
       else moved.set(k, [dx, dy])
@@ -155,25 +159,23 @@ const prepare = (model: Pie, context: Diagram.DrawEnv) => {
   const total = Number.sumAll(Array.map(shown, (s) => Math.max(0, s.slice.value)))
   let angle = 0
   const slots = Array.map(shown, ({ index, slice, st }): Slot => {
-    const [part, share, from] = [`slices/${slice.label}`, total > 0 ? Math.max(0, slice.value) / total : 0, angle]
+    const part = `slices/${slice.label}`
+    const share = total > 0 ? Math.max(0, slice.value) / total : 0
+    const from = angle
     const scale = Option.match(Array.findLast(rules.of("Size"), (r) => rules.targets(r.targets).includes(part)), {
       onNone: () => 1,
       onSome: (size) => rules.hold(size, (size.width ?? size.height ?? natural) / natural, [0, 4])
     })
     angle += share * TAU
     const fill = Chart.colourOf("bar", st, undefined, Chart.SLICES[index % Chart.SLICES.length])
-    const [tags, value, percent] = [
-      { part, key: slice.label, row: index },
-      Chart.formatNumber(slice.value),
-      Chart.percent(share)
-    ]
+    const tags = { part, key: slice.label, row: index }
+    const value = Chart.formatNumber(slice.value)
+    const percent = Chart.percent(share)
     // dprint-ignore
     return { slice, index, part, tags, share, from, to: angle, fill, style: st, value, percent, scale, pull: pulls.get(part) ?? 0 }
   })
-  const [kMax, pMax] = [
-    Math.max(1, Number.ReducerMax.combineAll(Array.map(slots, (s) => s.scale))),
-    Math.max(0, Number.ReducerMax.combineAll(Array.map(slots, (s) => s.pull)))
-  ]
+  const kMax = Math.max(1, Number.ReducerMax.combineAll(Array.map(slots, (s) => s.scale)))
+  const pMax = Math.max(0, Number.ReducerMax.combineAll(Array.map(slots, (s) => s.pull)))
   const { width: room, margin } = Chart.room(context, "pie", Infinity)
   const fonts = { name: D.fontOf(m, "body"), figure: D.fontOf(m, "caption") }
   const head = D.heading(measure, m, model.title, margin, room - 2 * margin, 0)
@@ -192,7 +194,8 @@ const prepare = (model: Pie, context: Diagram.DrawEnv) => {
 const direct = (p: Prep): Placed => {
   const { m, g, slots, margin, inner, fonts, top } = p
   const measure = p.context.measure
-  const [space, elbow] = [6 * g, 3 * g]
+  const space = 6 * g
+  const elbow = 3 * g
   const figure = (s: Slot) => `${p.model.showData === true ? `${s.value}  ` : ""}${s.percent}`
   const figures = Array.map(slots, (s) => measure({ text: figure(s), font: fonts.figure }))
   const need = (w: (s: Slot) => number) =>
@@ -204,9 +207,11 @@ const direct = (p: Prep): Placed => {
     maximum: colMax
   })
   const { d, frame } = p.fit(inner - 2 * (col + space))
-  const [cx, cy0] = [margin + col + space + frame / 2, top + frame / 2]
+  const cx = margin + col + space + frame / 2
+  const cy0 = top + frame / 2
   const labels = Array.map(slots, (s, i) => {
-    const [mid, name] = [(s.from + s.to) / 2, measure({ text: s.slice.label, font: fonts.name, maxWidth: col })]
+    const mid = (s.from + s.to) / 2
+    const name = measure({ text: s.slice.label, font: fonts.name, maxWidth: col })
     const fig = figures[i] ?? name
     const y = cy0 - Math.cos(mid) * (frame / 2 + elbow) - m.type.body.line / 2
     return { s, mid, name, fig, right: mid < Math.PI, top: y, h: name.height + fig.height }
@@ -219,13 +224,13 @@ const direct = (p: Prep): Placed => {
   const shift = Math.max(0, top - Math.min(top, Number.ReducerMin.combineAll(Array.map(labels, (l) => l.top))))
   const cy = cy0 + shift
   const marks = Array.flatMap(labels, (l) => {
-    const [t, sign] = [l.top + shift, l.right ? 1 : -1]
-    const [x, y, anchor] = [
-      cx + sign * (frame / 2 + space),
-      t + m.type.body.line / 2,
-      l.right ? "start" : "end"
-    ] as const
-    const [rim, knee] = [at(cx, cy, (d / 2) * l.s.scale + l.s.pull, l.mid), at(cx, cy, frame / 2 + elbow, l.mid)]
+    const t = l.top + shift
+    const sign = l.right ? 1 : -1
+    const x = cx + sign * (frame / 2 + space)
+    const y = t + m.type.body.line / 2
+    const anchor = l.right ? "start" : "end"
+    const rim = at(cx, cy, (d / 2) * l.s.scale + l.s.pull, l.mid)
+    const knee = at(cx, cy, frame / 2 + elbow, l.mid)
     const leader = { stroke: "edge", strokeWidth: m.stroke.border }
     return [
       Chart.line(`${l.s.part}.leader`, "decoration", [...rim, ...knee, x - sign * g, y], leader, l.s.tags),
@@ -257,19 +262,32 @@ const tableAt = (
   const { margin, top } = p
   const block = Math.max(frame, legendH)
   const mid = margin + Math.max(frame, legendW) / 2
-  let [cx, cy, lx, ly] = [mid, top + frame / 2, margin, top + frame + pieGap]
-  if (side === "top") [cy, ly] = [top + legendH + pieGap + frame / 2, top]
+  let cx = mid
+  let cy = top + frame / 2
+  let lx = margin
+  let ly = top + frame + pieGap
+  if (side === "top") {
+    cy = top + legendH + pieGap + frame / 2
+    ly = top
+  }
   if (side === "left") {
-    ;[cx, cy, ly] = [margin + legendW + pieGap + frame / 2, top + block / 2, top + (block - legendH) / 2]
+    cx = margin + legendW + pieGap + frame / 2
+    cy = top + block / 2
+    ly = top + (block - legendH) / 2
   }
   if (side === "right") {
-    ;[cx, cy, lx, ly] = [margin + frame / 2, top + block / 2, margin + frame + pieGap, top + (block - legendH) / 2]
+    cx = margin + frame / 2
+    cy = top + block / 2
+    lx = margin + frame + pieGap
+    ly = top + (block - legendH) / 2
   }
   if (side === "center") {
     const hole = (p.model.ring ?? 0) * d * Math.SQRT1_2
     const below = Problem.make("moved-label", "/legend", "the legend does not fit in the ring's hole; it is below")
-    if (legendW <= hole && legendH <= hole) [lx, ly] = [cx - legendW / 2, cy - legendH / 2]
-    else problems.push(below)
+    if (legendW <= hole && legendH <= hole) {
+      lx = cx - legendW / 2
+      ly = cy - legendH / 2
+    } else problems.push(below)
   }
   return [cx, cy, lx, ly]
 }
@@ -301,7 +319,8 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   const { d, frame } = p.fit(beside ? inner - pieGap - legendW : inner)
   const width = 2 * margin + (beside ? frame + pieGap + legendW : Math.max(frame, legendW))
   if (width > p.room + 0.5 && model.legend !== undefined && beside) {
-    const [fix, why] = [[{ op: "remove" as const, path: "/legend" }], `keeps the pie from fitting ${p.room} px`]
+    const fix = [{ op: "remove" as const, path: "/legend" }]
+    const why = `keeps the pie from fitting ${p.room} px`
     problems.push(Problem.make("too-narrow", "/legend", `the legend at the ${side} ${why}`, { fix }))
   }
   const rowH = (i: number) => Math.max(names[i]?.height ?? 0, m.type.body.line) + 2 * g
@@ -309,7 +328,8 @@ const table = (p: Prep, problems: Array<Problem.Problem>): Placed => {
   const [cx, cy, lx, ly] = tableAt(p, side, [frame, d, pieGap], [legendW, legendH], problems)
   let y = ly
   const marks = Array.flatMap(slots, (s, i) => {
-    const [top, right] = [y, lx + legendW]
+    const top = y
+    const right = lx + legendW
     y += rowH(i)
     const sw = { x: lx, y: top + (m.type.body.line - 3 * g) / 2, width: 3 * g, height: 3 * g }
     const cell = (id: string, box: Text.Box | undefined, x: number, anchor?: "end", fill?: string) =>
@@ -338,17 +358,22 @@ const sceneOf = (model: Pie, context: Diagram.DrawEnv): Scene.Scene => {
   const placed = isDirect ? direct(p) : table(p, problems)
   const { cx, cy } = placed
   // The wedges, a rim outline on light ones, and each share on its slice where it fits (with a legend).
-  const [r, ring] = [placed.d / 2, model.ring ?? 0]
+  const r = placed.d / 2
+  const ring = model.ring ?? 0
   const labelAt = model.labelAt ?? (ring > 0 ? (1 + ring) / 2 : 0.7)
   const font = D.fontOf(m, "caption", { weight: 600 })
-  const [marks, shares, off]: [Array<Scene.Mark>, Array<Scene.Mark>, Array<string>] = [[], [], []]
+  const marks: Array<Scene.Mark> = []
+  const shares: Array<Scene.Mark> = []
+  const off: Array<string> = []
   const palette: Record<string, Scene.Swatch> = {}
   if (p.total <= 0) {
     const paint = { fill: "none", stroke: "border", strokeWidth: m.stroke.border, dash: [4, 3] }
     marks.push(Chart.circle("empty", "decoration", [cx, cy, r], paint))
   }
   for (const s of Array.filter(slots, (s) => s.share > 0)) {
-    const [mid, rs, to] = [(s.from + s.to) / 2, r * s.scale, Math.min(s.to, s.from + TAU - 1e-6)]
+    const mid = (s.from + s.to) / 2
+    const rs = r * s.scale
+    const to = Math.min(s.to, s.from + TAU - 1e-6)
     const [sx, sy] = at(cx, cy, s.pull, mid)
     const paint = { fill: s.fill, stroke: "canvas", strokeWidth: m.stroke.edge }
     const label = `${s.slice.label}: ${s.value} (${s.percent})`
@@ -367,7 +392,8 @@ const sceneOf = (model: Pie, context: Diagram.DrawEnv): Scene.Scene => {
     marks.push(Chart.path(`${s.part}.rim`, "decoration", rim, edge, s.tags))
     if (isDirect) continue
     const box = context.measure({ text: s.percent, font })
-    const [lx, ly] = [Math.sin(mid) * rs * labelAt, -Math.cos(mid) * rs * labelAt]
+    const lx = Math.sin(mid) * rs * labelAt
+    const ly = -Math.cos(mid) * rs * labelAt
     const [token, swatch] = ink.onFill(s.fill)
     const fill = s.style.color ?? token
     if (swatch !== undefined && s.style.color === undefined) palette[token] = swatch

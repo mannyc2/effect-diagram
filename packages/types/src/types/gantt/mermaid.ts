@@ -36,7 +36,9 @@ const LISTS = ["includes", "excludes"] as const
 const SETTINGS_AND_LISTS = /*#__PURE__*/ (() => [...SETTINGS, ...LISTS])()
 const FLAGS = ["inclusiveEndDates", "topAxis"] as const
 const TAGS = ["active", "done", "crit", "milestone", "vert"] as const
-const AFTER = /^after\s+([\d\w\- ]+)$/, UNTIL = /^until\s+([\d\w\- ]+)$/, SCRIPT = /^\s*(javascript|vbscript|data):/i
+const AFTER = /^after\s+([\d\w\- ]+)$/
+const UNTIL = /^until\s+([\d\w\- ]+)$/
+const SCRIPT = /^\s*(javascript|vbscript|data):/i
 const idsIn = (t: string) => Array.filter(String.split(t, " "), (s) => s !== "")
 const tagOf = (f: string | undefined) => {
   if (f === undefined) return undefined
@@ -48,7 +50,8 @@ const setting: Grammar.Pattern<State> = {
   pattern: "{kw}{text:Rest}",
   slots: { kw: { _tag: "Word", of: SETTINGS_AND_LISTS } },
   read: (s, v, cx) => {
-    const [kw, t] = [globalThis.String(v["kw"]), text(v)]
+    const kw = globalThis.String(v["kw"])
+    const t = text(v)
     const own = Array.findFirst(LISTS, (k) => k === kw)
     if (Option.isSome(own)) {
       const list = own.value
@@ -98,7 +101,8 @@ const section = /*#__PURE__*/ R.rest<State>("section", (s, raw, cx) => {
 
 const click = /*#__PURE__*/ R.rest<State>("click", (s, raw, cx) => {
   const [, ids = "", how = ""] = /^(\S+)\s*(.*)$/.exec(String.trim(raw)) ?? []
-  const [href, call] = [/^href\s+"([^"]*)"/.exec(how)?.[1], /^call\s+(.+)$/.exec(how)?.[1]]
+  const href = /^href\s+"([^"]*)"/.exec(how)?.[1]
+  const call = /^call\s+(.+)$/.exec(how)?.[1]
   for (const id of Array.map(String.split(ids, ","), (i) => String.trim(i))) {
     const t = s.tasks[s.ids.indexOf(id)]
     if (t === undefined) R.warn(cx, `click names no task ${id}`)
@@ -112,7 +116,8 @@ const click = /*#__PURE__*/ R.rest<State>("click", (s, raw, cx) => {
 /** A task's start (a date, or after other tasks) and its end (a date, a duration, or until other tasks). */
 const datesOf = (t: R.Mut<Task>, data: ReadonlyArray<string>) => {
   const start = data.length >= 2 ? data[data.length - 2] ?? "" : undefined
-  const [after, end] = [start === undefined ? undefined : AFTER.exec(start)?.[1], data[data.length - 1] ?? ""]
+  const after = start === undefined ? undefined : AFTER.exec(start)?.[1]
+  const end = data[data.length - 1] ?? ""
   const until = UNTIL.exec(end)?.[1]
   if (after !== undefined) t.after = idsIn(after)
   else if (start !== undefined) t.start = start
@@ -127,10 +132,8 @@ const taskLine = /*#__PURE__*/ R.stmt<State>((s, raw, cx) => {
     return cx.fail(`"${String.slice(line, 0, 60)}" is no setting and no task: a task is a name, a colon and its dates`)
   }
   const colon = at.value
-  const [name, fields] = [
-    String.trim(String.slice(line, 0, colon)),
-    String.split(String.split(String.slice(line, colon + 1), /[#;]/)[0], ",")
-  ]
+  const name = String.trim(String.slice(line, 0, colon))
+  const fields = String.split(String.split(String.slice(line, colon + 1), /[#;]/)[0], ",")
   const t: R.Mut<Task> = { name }
   let n = 0
   for (let k = tagOf(fields[0]); k !== undefined; k = tagOf(fields[++n])) t[k] = true
@@ -161,7 +164,9 @@ const known = (
   ) => (ids.has(id) ? id : Option.getOrUndefined(Problem.suggest(id, Array.filter([...ids], (o) => o !== t.id))))
   let out = t
   for (const f of ["after", "until"] as const) {
-    const [list = [], path, { [f]: _, ...rest }] = [t[f], `${at}/${f}`, out]
+    const list = t[f] ?? []
+    const path = `${at}/${f}`
+    const { [f]: _, ...rest } = out
     const value = Array.dedupe(Array.filter(Array.map(list, (id) => near(id)), Predicate.isNotUndefined))
     for (const [k, id] of list.entries()) {
       const fix = [{ op: "add" as const, path, value, description: `retargets ${id} to ${near(id)}, the nearest task` }]
@@ -186,10 +191,8 @@ const finish = (s: State, cx: Grammar.Context<State>): Gantt => {
     const { end: _, ...rest } = t
     return { ...numbered, ...rest, duration: t.end }
   })
-  const [ids, keys] = [
-    new Set(Array.filter(Array.map(raw, (t) => t.id), Predicate.isNotUndefined)),
-    Part.keysOf(raw, { key: "tasks", id: "id" })
-  ]
+  const ids = new Set(Array.filter(Array.map(raw, (t) => t.id), Predicate.isNotUndefined))
+  const keys = Part.keysOf(raw, { key: "tasks", id: "id" })
   const tasks = Array.map(
     raw,
     (t, i) => known(t, [Part.pointer(["tasks", keys[i] ?? ""]), s.spans[i] ?? cx.span], ids, cx.report)

@@ -61,7 +61,8 @@ const tracksOf = (
   [colW, ph, sh, grid]: readonly [number, number, number, number],
   boxH: (t: K.Measured) => number
 ): readonly [Track.Tracks, Array<Track.Item>] => {
-  const [items, major]: [Array<Track.Item>, Array<string>] = [[], []]
+  const items: Array<Track.Item> = []
+  const major: Array<string> = []
   for (const [i, [, ...evs]] of words.entries()) {
     const run = Array.findFirst(runs, (r) => r.at[0] === i)
     if (Option.isSome(run)) {
@@ -84,13 +85,19 @@ const tracksOf = (
 }
 
 export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
-  const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
+  const m = context.look.metrics
+  const room = context.width
+  const stacked = context.settings.direction === "TB"
   const margin = D.marginOf(m, room, true)
   const grid = m.space.grid
   const board = D.board()
-  const [px, py, gap] = [3 * grid, 2 * grid, { x: (stacked ? 8 : 3) * grid, y: (stacked ? 3 : 8) * grid }]
+  const px = 3 * grid
+  const py = 2 * grid
+  const gap = { x: (stacked ? 8 : 3) * grid, y: (stacked ? 3 : 8) * grid }
   const fonts = { period: D.fontOf(m, "body", { weight: 600 }), event: D.fontOf(m, "caption") }
-  const [em, ps, sections] = [fonts.period.size, model.periods, model.sections ?? []]
+  const em = fonts.period.size
+  const ps = model.periods
+  const sections = model.sections ?? []
   const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const keys = Part.keysOf(ps, { key: "periods", id: "id" })
@@ -103,7 +110,8 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const W = Math.max(6 * em, Math.min(m.label.wrap * em, half, widest))
   const fit = (t: K.Measured, text = "") => (t.box.width <= W ? t : measure(text, t.font, W))
   const words = Array.map(natural, (row, i) => Array.map(row, (t, j) => fit(t, texts[i]?.[j])))
-  const [colW, boxH] = [W + 2 * px, (t: K.Measured) => t.box.height + 2 * py]
+  const colW = W + 2 * px
+  const boxH = (t: K.Measured) => t.box.height + 2 * py
   const runs = Array.map(K.runs(Array.map(ps, (p) => p.section)), (r) => {
     const span = stacked ? 2 * colW + gap.x : r.at.length * (colW + gap.x) - gap.x
     const own = Array.findFirst(sections, (s) => s.id === r.section)
@@ -140,8 +148,10 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   }
   // The arrow of time: under the periods, or between them and their events.
   const tail = 4 * grid
-  const [ax, ay] = [X("periods") + (colW + gap.x) / 2, top + (solved.lines.y.get("events") ?? 0) - gap.y / 2]
-  const [w, h] = [solved.width + tail, solved.height + tail]
+  const ax = X("periods") + (colW + gap.x) / 2
+  const ay = top + (solved.lines.y.get("events") ?? 0) - gap.y / 2
+  const w = solved.width + tail
+  const h = solved.height + tail
   const [run, head] = K.arrow(m, stacked ? [ax, top, ax, top + h] : [margin, ay, margin + w, ay], 0)
   if (ps.length > 0) {
     board.under.push(D.path("axis", "edge", undefined, run, { stroke: "edge", strokeWidth: m.stroke.edge }))
@@ -159,7 +169,9 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
   const event = { fill: "canvas", stroke: "border", strokeWidth: m.stroke.border }
   // Each period's box, and its events on a spine under it (stacked: beside it).
   Array.forEach(words, ([own, ...evs], i) => {
-    const [part, [x, y], [ex, ey, , eh]] = [lineOf(i), at(lineOf(i)), at(`${lineOf(i)}/events`)]
+    const part = lineOf(i)
+    const [x, y] = at(lineOf(i))
+    const [ex, ey, , eh] = at(`${lineOf(i)}/events`)
     chip(part, part, [x, y, colW, ph], { fill: "surface", stroke: ink(i), strokeWidth: m.stroke.emphasis }, own)
     const cy = y + Math.min(ph, evs[0] === undefined ? 0 : boxH(evs[0])) / 2
     const pts = stacked ? [x + colW, cy, ex, cy] : [x + colW / 2, y + ph, x + colW / 2, ey + eh]

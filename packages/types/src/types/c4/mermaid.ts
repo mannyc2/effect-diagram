@@ -127,7 +127,9 @@ const element = (s: State, cx: Cx, kw: string, raw: string): void => {
 const relation = (s: State, cx: Cx, kw: string, raw: string): void => {
   const f = fields(cx, kw, raw, kw === "RelIndex" ? ["index", ...REL] : REL, REL_KEPT)
   if (!f) return
-  const [from, to, label] = [f["from"], f["to"], f["label"]]
+  const from = f["from"]
+  const to = f["to"]
+  const label = f["label"]
   if (!from || !to || label === undefined) return R.lossy(cx, `a ${kw} without its two ends and words is not kept`)
   const key = `${from}->${to}`
   const r = R.ensure(s.rels, key, () => ({ from, to }), s.spans, cx.span, `r:${key}`)
@@ -144,14 +146,17 @@ const style = (s: State, cx: Cx, kw: string, raw: string): void => {
   const f = fields(cx, kw, raw, STYLE, ["id", "bgColor", "fontColor", "borderColor", "techn"])
   if (!f) return
   const id = f["id"] ?? ""
-  const [e, b] = [s.elements.get(id), s.bounds.get(id)]
+  const e = s.elements.get(id)
+  const b = s.bounds.get(id)
   put(e ?? b ?? {}, "technology", f["techn"])
   const paint = { fill: f["bgColor"], color: f["fontColor"], stroke: f["borderColor"] }
   rule(s, cx, `${e ? "elements" : "boundaries"}/${id}`, (e ?? b) !== undefined, paint)
 }
 
 const finish = (s: State, cx: Cx): Model => {
-  const [elements, boundaries, relations] = [[...s.elements.values()], [...s.bounds.values()], [...s.rels.values()]]
+  const elements = [...s.elements.values()]
+  const boundaries = [...s.bounds.values()]
+  const relations = [...s.rels.values()]
   R.flushSpans(cx, "elements", elements, (e) => s.spans.get(`e:${e.id}`))
   R.flushSpans(cx, "boundaries", boundaries, (b) => s.spans.get(`b:${b.id}`))
   R.flushSpans(cx, "relations", relations, (r) => s.spans.get(`r:${r.from}->${r.to}`))
@@ -229,7 +234,8 @@ const flushItems = (items: ReadonlyArray<Item>, w: Grammar.Writer): void => {
 const writeHead = (m: Model, w: Grammar.Writer): void => {
   if (m.title !== undefined && plain(m.title)) w.line(`title ${m.title}`)
   R.writeDescr(m, w)
-  const [a, b] = [m.elementsInRow, m.boundariesInRow]
+  const a = m.elementsInRow
+  const b = m.boundariesInRow
   if (a !== undefined || b !== undefined) {
     w.line(
       `UpdateLayoutConfig(${a === undefined ? "\"\"" : `$c4ShapeInRow="${a}"`}${
@@ -267,11 +273,9 @@ const itemsOf = (m: Model): Array<Item> => {
     }
     return out
   }
-  const [root, open, declared]: [Array<Item>, Array<readonly [string, Array<Item>]>, Set<string>] = [
-    [],
-    [],
-    new Set()
-  ]
+  const root: Array<Item> = []
+  const open: Array<readonly [string, Array<Item>]> = []
+  const declared: Set<string> = new Set()
   const shared = (c: ReadonlyArray<string>) => {
     let k = 0
     while (k < open.length && k < c.length && open[k]?.[0] === c[k]) k++
@@ -299,9 +303,11 @@ const itemsOf = (m: Model): Array<Item> => {
     return open.at(-1)?.[1] ?? root
   }
   const dist = (c: ReadonlyArray<string>) => open.length + c.length - 2 * shared(c)
-  for (let [i, j] = [0, 0]; i < m.elements.length || j < bounds.length;) {
-    const [e, bd] = [m.elements[i], bounds[j]]
-    const [ce, cb] = [chain(e?.boundary), bd ? [...chain(bd.boundary), bd.id] : []]
+  for (let i = 0, j = 0; i < m.elements.length || j < bounds.length;) {
+    const e = m.elements[i]
+    const bd = bounds[j]
+    const ce = chain(e?.boundary)
+    const cb = bd ? [...chain(bd.boundary), bd.id] : []
     if (e && (!bd || (Array.every(ce, (id) => declared.has(id)) && dist(ce) <= dist(cb)))) {
       go(ce).push(elementLine(e))
       i++
@@ -387,7 +393,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
           kw: { _tag: "Word", of: [...ELEMENTS, ...Record.keys(WAYS), "UpdateElementStyle", "UpdateRelStyle"] }
         },
         read: (s, v, cx) => {
-          const [kw, raw] = [globalThis.String(v["kw"]), globalThis.String(v["args"])]
+          const kw = globalThis.String(v["kw"])
+          const raw = globalThis.String(v["args"])
           if (WAYS[kw] !== undefined) relation(s, cx, kw, raw)
           else if (String.startsWith(kw, "Update")) style(s, cx, kw, raw)
           else element(s, cx, kw, raw)

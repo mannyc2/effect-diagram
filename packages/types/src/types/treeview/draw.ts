@@ -28,10 +28,11 @@ type Entry = TreeView["entries"][number]
  * Directories bold; a highlighted entry on the accent's tint, its outline and its guide in `accentLine`, the accent's
  * colour for lines (3:1 on the tint and the canvas, light and dark). Under the author's rules.
  */
-const [DIRECTORY, HIGHLIGHT]: readonly [Look.Style, Look.Style] = [{ weight: 600 }, {
+const DIRECTORY: Look.Style = { weight: 600 }
+const HIGHLIGHT: Look.Style = {
   fill: "accentTint",
   stroke: "accentLine"
-}]
+}
 const lit = (e: Entry) => String.split(e.class ?? "", /\s+/).includes("highlight")
 
 /** Alt text: the counts, then the tree as an indented list. */
@@ -61,7 +62,8 @@ const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.DrawEnv, w
   const rows = new Map<string | undefined, Scene.Rect>()
   for (const m of scene.marks) if (m._tag === "Rect" && m.role === "node") rows.set(m.part, m)
   const right = Math.max(0, ...globalThis.Array.from(rows.values(), (r) => r.x + r.width))
-  const [x, font] = [right + 16, { ...context.look.metrics.font, style: "italic" as const }]
+  const x = right + 16
+  const font = { ...context.look.metrics.font, style: "italic" as const }
   let width = scene.width
   const notes: Array<Scene.Mark> = []
   for (const e of model.entries) {
@@ -121,10 +123,12 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
   const spec = { type: "treeView", title: model.title, description, nodes, edges, groups: [] }
   // Notes wrap in the room after the widest name, no narrower than 8 em, each row as tall as its note; every row is at
   // least 24 px across, to press (WCAG 2.5.8).
-  let [wide, margin] = [Infinity, 0]
+  let wide = Infinity
+  let margin = 0
   const arrange = (p: Kit.Prepared): Kit.Arranged => {
     // The widest name's right edge, as the outline indents each entry a rank further than its directory.
-    const [w, rank] = [new Map(Array.map(p.nodes, (n) => [n.id, n.w])), p.spacing.rank]
+    const w = new Map(Array.map(p.nodes, (n) => [n.id, n.w]))
+    const rank = p.spacing.rank
     const font = { ...m.font, style: "italic" as const }
     const reach = (list: ReadonlyArray<Entry>, at: number): number =>
       Math.max(0, ...Array.map(list, (e) => Math.max(at + (w.get(e.id) ?? 0), reach(kids.get(e.id) ?? [], at + rank))))

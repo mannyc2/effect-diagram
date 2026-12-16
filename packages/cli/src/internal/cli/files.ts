@@ -94,7 +94,8 @@ const about = (target: string) => (e: PlatformError.PlatformError): PlatformErro
  */
 export const writeAtomic = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeAtomic")(
   function*<E, R>(target: string, write: (staged: string) => Effect.Effect<void, E, R>, folder = false) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const staging = yield* fs.makeTempDirectoryScoped({ directory: path.dirname(target), prefix: ".effect-diagram-" })
     const staged = path.join(staging, path.basename(target))
     yield* write(staged)
@@ -225,7 +226,8 @@ export const writeSkill = /*#__PURE__*/ Effect.fn("effect-diagram/Cli/writeSkill
     (d) => d.name === "" || d.name === "." || d.name === ".." || UNSAFE_NAME.test(d.name)
   )
   if (Option.isSome(bad)) return yield* invalid([wrongValue(`unsafe diagram name for skill file: ${bad.value.name}`)])
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const root = path.resolve(dir)
   for (const [name, content] of Record.toEntries(Skill.toFiles(skillOf(served)))) {
     const target = path.resolveWithin(root, name)

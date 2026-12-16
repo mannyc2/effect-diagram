@@ -55,7 +55,8 @@ export const grammar: Grammar.Grammar<Timeline> = /*#__PURE__*/ (() =>
       write: (m) => R.orderFront(m, ["LR", "TB"])
     },
     write: (m, w, report) => {
-      const [clean, d] = [R.cleaner(report), m.layout?.direction]
+      const clean = R.cleaner(report)
+      const d = m.layout?.direction
       const head = `timeline${d === "TB" ? " TD" : d === "LR" ? " LR" : ""}`
       w.block(head, () =>
         R.writeSectioned(

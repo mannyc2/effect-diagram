@@ -303,7 +303,8 @@ export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs
 export const diff: (params: DiffParams) => Effect.Effect<DiffResult, never, Requirements> = /*#__PURE__*/ Effect.fn(
   "effect-diagram/Agent/diff"
 )(function*(params) {
-  const [a, b] = [yield* read(params.before), yield* read(params.after)]
+  const a = yield* read(params.before)
+  const b = yield* read(params.after)
   if (!isRead(a) || !isRead(b)) {
     const problems = [...(isRead(a) ? [] : a), ...(isRead(b) ? [] : b)]
     return { problems, words: Problem.summary(problems), patch: [] }

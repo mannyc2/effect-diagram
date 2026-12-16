@@ -30,10 +30,10 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
   (model) => (model.rows.length === 0 ? Chart.warn("xychart/no-rows", "/rows", "the chart has no rows to draw") : []),
   (model) =>
     Array.flatMap(model.rows, (row) => {
-      const [n, at, [v, notes]] = [model.series.length, `/rows/${JsonPointer.escapeToken(row.label)}`, [
-        row.values,
-        row.notes
-      ]]
+      const n = model.series.length
+      const at = `/rows/${JsonPointer.escapeToken(row.label)}`
+      const v = row.values
+      const notes = row.notes
       const past = v.length > n
         ? `${Array.join(Array.map(v.slice(n), (x) => (x === null ? "" : String(x))), ", ")} are not drawn`
         : "the rest are drawn as gaps"
@@ -147,8 +147,10 @@ const paintSeries = (
     )
   }
   for (const ln of placed.lines) {
-    const [key, c] = [keyOf(ln.series), colours[ln.series]]
-    const [tags, runs]: [Chart.Tags, Array<Array<number>>] = [{ part: `series/${key}`, key }, [[]]]
+    const key = keyOf(ln.series)
+    const c = colours[ln.series]
+    const tags: Chart.Tags = { part: `series/${key}`, key }
+    const runs: Array<Array<number>> = [[]]
     for (const pt of ln.points) {
       if (pt === null) runs.push([])
       else runs.at(-1)?.push(pt[0], pt[1])
@@ -183,7 +185,8 @@ const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
   const g = m.space.grid
   Array.forEach(placed.categories, (c, i) => {
     if (c.row < 0) return void marks.push(labelMark(c, `axis.category.${i}`, "axis", "text2"))
-    const [id, tags] = [`${idOf(c.row)}.label`, rowOf(c.row)]
+    const id = `${idOf(c.row)}.label`
+    const tags = rowOf(c.row)
     const left = c.anchor === "start" ? c.x : c.anchor === "end" ? c.x - c.box.width : c.x - c.box.width / 2
     if (c.halo === true) marks.push(Chart.halo(`${id}.halo`, { ...c.box, x: left, y: c.top }, g / 2, tags))
     marks.push(labelMark(c, id, "label", placed.vertical ? "text2" : "text", tags))
@@ -191,7 +194,8 @@ const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
   for (const v of placed.values) {
     const first = v.pieces[0]
     if (first === undefined) continue
-    const [id, tags] = [`${idOf(v.row)}.${keyOf(first.series)}.value`, rowOf(v.row)]
+    const id = `${idOf(v.row)}.${keyOf(first.series)}.value`
+    const tags = rowOf(v.row)
     const total = Array.reduce(v.pieces, 0, (w, q, k) => w + q.box.width + (k === 0 ? 0 : g))
     const h = Number.ReducerMax.combineAll(Array.map(v.pieces, (q) => q.box.height))
     let x = v.anchor === "start" ? v.x : v.anchor === "end" ? v.x - total : v.x - total / 2
@@ -203,7 +207,8 @@ const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
     })
   }
   for (const n of placed.notes) {
-    const [id, tags] = [`${idOf(n.row)}.${keyOf(n.series)}.note`, rowOf(n.row)]
+    const id = `${idOf(n.row)}.${keyOf(n.series)}.note`
+    const tags = rowOf(n.row)
     const box = { x: n.x - n.box.width / 2, y: n.top, width: n.box.width, height: n.box.height }
     marks.push(Chart.halo(`${id}.halo`, box, g / 2, tags), labelMark(n, id, "label", "text2", tags))
   }
@@ -214,15 +219,15 @@ const paintLabels = ({ placed, m, keyOf, idOf, rowOf, marks }: Ctx) => {
 
 export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   const { look, measure } = context
-  const [m, ink, style, placed] = [
-    look.metrics,
-    Chart.paints(look),
-    context.style,
-    layout(model, context)
-  ]
-  const [problems, marks]: [Array<Problem.Problem>, Array<Scene.Mark>] = [[...placed.problems], []]
+  const m = look.metrics
+  const ink = Chart.paints(look)
+  const style = context.style
+  const placed = layout(model, context)
+  const problems: Array<Problem.Problem> = [...placed.problems]
+  const marks: Array<Scene.Mark> = []
   const keys = Array.map(model.series, (s, i) => s.id ?? `#${i}`)
-  const [keyOf, idOf] = [(i: number) => keys[i] ?? `#${i}`, (r: number) => `rows/${model.rows[r]?.label ?? ""}`]
+  const keyOf = (i: number) => keys[i] ?? `#${i}`
+  const idOf = (r: number) => `rows/${model.rows[r]?.label ?? ""}`
   const rowOf = (r: number, s?: number): Chart.Tags => {
     const key = model.rows[r]?.label ?? ""
     return { part: `rows/${key}`, key, row: r, ...(s === undefined ? {} : { parts: [`series/${keyOf(s)}`] }) }
@@ -232,7 +237,8 @@ export const drawing: Diagram.Drawing<XyChart> = (model, context) => {
   if (placed.title !== undefined) marks.push(labelMark(placed.title, "title", "title", "text"))
   if (placed.legend !== undefined) {
     const items = Array.flatMap(model.series, (s, i): Array<Chart.LegendItem> => {
-      const [c, key] = [colours[i], keyOf(i)]
+      const c = colours[i]
+      const key = keyOf(i)
       if (!s.title || c === undefined) return []
       const paint = s.kind === "bar" ? ink.outline(c.colour) : { stroke: c.colour, ...(c.dash ? { dash: c.dash } : {}) }
       return [{

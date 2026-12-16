@@ -60,7 +60,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
       const given = new Set<string>()
       let at = 0
       for (const f of m.fields) {
-        const [start, end] = [at, at + f.bits - 1]
+        const start = at
+        const end = at + f.bits - 1
         at = end + 1
         R.checkId(R.uniqueId(given, f.label), f.id, "fields", report)
         w.line(`${start === end ? start : `${start}-${end}`}: ${R.escapeQuote(f.label)}`)

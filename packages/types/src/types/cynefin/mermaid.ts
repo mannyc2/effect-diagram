@@ -97,7 +97,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   },
   write: (m, w, report) =>
     w.block("cynefin-beta", () => {
-      const [given, names] = [new Set<string>(), new Set<string>()]
+      const given = new Set<string>()
+      const names = new Set<string>()
       for (const d of m.domains) {
         R.checkId(d.name, d.id, "domains", report)
         if (names.has(d.name)) {
@@ -118,7 +119,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
         Option.match(Array.findFirst(m.domains, (d) => d.id === id), { onNone: () => id, onSome: (d) => d.name })
       given.clear()
       for (const v of m.moves) {
-        const [from, to] = [nameOf(v.from), nameOf(v.to)]
+        const from = nameOf(v.from)
+        const to = nameOf(v.to)
         R.checkId(R.uniqueId(given, `${from}-${to}`), v.id, "moves", report)
         w.line(`${from} --> ${to}${v.label !== undefined ? ` : ${R.escapeQuote(v.label)}` : ""}`)
       }

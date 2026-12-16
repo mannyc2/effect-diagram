@@ -110,7 +110,8 @@ const lanes = (P: Pen, plan: L.Plan) => {
   const cross = { fill: "none", stroke: "strong", strokeWidth: m.stroke.emphasis }
   for (const c of plan.cols) {
     if (c.destroyed === undefined) continue
-    const [x, y] = [c.x, c.lifeEnd]
+    const x = c.x
+    const y = c.lifeEnd
     marks.push(D.path(`${c.key}.end`, "lane", c.key, D.poly([x - 6, y - 6, x + 6, y + 6]), cross))
     marks.push(D.path(`${c.key}.end2`, "lane", c.key, D.poly([x + 6, y - 6, x - 6, y + 6]), cross))
   }
@@ -128,7 +129,8 @@ const endsAt = (msg: L.MessagePlan, [ringFrom, ringTo]: readonly [boolean, boole
   const { key, a, b } = msg
   const self = a === b
   const dir = self || b.x >= a.x ? 1 : -1
-  const [y0, y1] = [msg.y, self ? msg.y + L.SELF_H : msg.y]
+  const y0 = msg.y
+  const y1 = self ? msg.y + L.SELF_H : msg.y
   const x0 = ringFrom ? a.x + dir * L.CENTRAL_R : edgeAt(a, msg.fromDepth, dir)
   const created = !self && b.created === key ? b.x - dir * (b.w / 2 + 1) : edgeAt(b, msg.toDepth, self ? 1 : -dir)
   const x1 = ringTo ? b.x + (self ? 1 : -dir) * L.CENTRAL_R : created
@@ -158,12 +160,11 @@ const messages = (P: Pen, plan: L.Plan) => {
     const { step: s, key, a, b } = msg
     const h = headOf(look, s)
     const ends = s.ends ?? "receiver"
-    const [atTo, atFrom] = [ends !== "sender", ends !== "receiver"]
+    const atTo = ends !== "sender"
+    const atFrom = ends !== "receiver"
     const cut = (on: boolean) => (on && h !== undefined && h.filled ? h.size * 0.9 : 0)
-    const [ringFrom, ringTo] = [
-      s.connect === "sender" || s.connect === "both",
-      s.connect === "receiver" || s.connect === "both"
-    ]
+    const ringFrom = s.connect === "sender" || s.connect === "both"
+    const ringTo = s.connect === "receiver" || s.connect === "both"
     const ring = (cx: number, cy: number, k: string) => {
       const paint = { fill: "canvas", stroke: "edge", strokeWidth: P.m.stroke.edge }
       P.marks.push(D.circle(`${key}.${k}`, "edge", key, cx, cy, L.CENTRAL_R, paint))

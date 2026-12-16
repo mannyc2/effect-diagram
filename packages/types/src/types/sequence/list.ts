@@ -80,7 +80,8 @@ const chips = (R: Rail, model: Sequence, people: ReadonlyArray<L.Participant>) =
     }
     inBox = q.box
     const t = measure(R, q.label ?? q.id, R.fonts.head, R.room - 2 * R.margin - 20)
-    const [w, h] = [t.box.width + 20, t.box.height + 8]
+    const w = t.box.width + 20
+    const h = t.box.height + 8
     const [cx, cy] = flow.place(w, h)
     const key = `participants/${q.id}`
     const card = { fill: "surface", stroke: "border", strokeWidth: R.m.stroke.border }
@@ -124,7 +125,8 @@ const railMessage = (
   R.marks.push(K.text(`${key}.sender`, key, "label", from, [cx, y + 2], "text2"))
   cx += from.box.width + 6
   const self = s.from === s.to
-  const [aw, ay] = [self ? 20 : 28, y + 10]
+  const aw = self ? 20 : 28
+  const ay = y + 10
   const h = headOf(R.context.look, s)
   const ends = s.ends ?? "receiver"
   const o = self ? D.lines([cx, ay - 4], cx + aw - 4, ay - 4) : D.lines([cx, ay], cx + aw, ay)
@@ -169,7 +171,8 @@ const railTag = (R: Rail, key: string, kind: string, text: string | undefined, d
   const tag = measure(R, kind, R.fonts.tag, 200)
   const wrap = w - tag.box.width - 2 * L.TAG_PAD - 40
   const label = text === undefined || text === "" ? undefined : measure(R, text, R.fonts.frame, wrap)
-  const [left, filled] = [R.margin + depth * 12, L.BLOCKS.has(kind)]
+  const left = R.margin + depth * 12
+  const filled = L.BLOCKS.has(kind)
   R.over.push(() => {
     const line = { fill: "none", stroke: "accentLine", strokeWidth: R.m.stroke.border, dash: [4, 3] }
     if (!filled) R.marks.push(D.path(key, "group", key, D.poly([left, top, left + w, top]), line))
@@ -184,7 +187,8 @@ const railStep = (R: Rail, s: Exclude<Sequence["steps"][number], L.Message>, key
     const t = measure(R, `${s.type} ${R.name(s.participant)}`, R.fonts.caption, inner(R))
     R.marks.push(K.text(`${key}.label`, key, "label", t, [indent(R), R.v.put(t.box.height, 10)], "text2"))
   } else if (L.isBlock(s)) {
-    const [depth, top] = [R.open.length, R.v.at()]
+    const depth = R.open.length
+    const top = R.v.at()
     R.open.push({ key, step: s, top, depth })
     if (s.type === "rect") R.v.gap(12)
     else railTag(R, key, s.type, s.label, depth, top)

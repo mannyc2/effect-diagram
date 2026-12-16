@@ -35,7 +35,8 @@ type Spot = readonly [id: string, x: number, y: number]
 const orderRow = (row: ReadonlyArray<Unit>, prev: Prev | undefined, tb: boolean) => {
   const fresh = [...row].sort((p, q) => p[2] + p[3] - q[2] - q[3])
   if (prev === undefined || fresh.length < 2) return fresh
-  let [last, flipped] = [-Infinity, false]
+  let last = -Infinity
+  let flipped = false
   const keys = Array.map(fresh, ([k]) => {
     const q = prev.get(k)
     const p = q === undefined ? undefined : tb ? q.x : q.y
@@ -122,11 +123,10 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           onSome: (n) => n.id
         })
         : id
-    const [nested, lanes] = [
-      Array.filter(graph.groups, (g) => !isLane(g.id)),
-      Array.filter(graph.groups, (g) => isLane(g.id))
-    ]
-    const [tb, pad] = [graph.direction === "TB" || graph.direction === "BT", lanes[0]?.padding ?? 14]
+    const nested = Array.filter(graph.groups, (g) => !isLane(g.id))
+    const lanes = Array.filter(graph.groups, (g) => isLane(g.id))
+    const tb = graph.direction === "TB" || graph.direction === "BT"
+    const pad = lanes[0]?.padding ?? 14
     const apart = Math.min(8, pad)
     const head =
       Math.max(0, Number.ReducerMax.combineAll(Array.map(lanes, (g) => (tb ? g.label?.height : g.label?.width) ?? 0))) +
@@ -175,11 +175,9 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       Array.forEach(nested, (g) => keep(g.id, g.parent))
       const flat = nestedPrev.size > 0 ? { ...baseFlat, previous: nestedPrev } : baseFlat
       return Kernel.flatMap(inner.run(flat, spacing, options), (placed) => {
-        const [{ h, w }, G, units] = [
-          Layout.sizes(flat, Layout.nodeIndex(flat)),
-          placed.groups,
-          new globalThis.Array<Unit>()
-        ]
+        const { h, w } = Layout.sizes(flat, Layout.nodeIndex(flat))
+        const G = placed.groups
+        const units = new globalThis.Array<Unit>()
         Array.forEach(graph.nodes, (n, i) => {
           if (unitOf(n.group, n.id) !== n.id) return
           const [c, s, a, l] = tb
@@ -202,7 +200,9 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           return tb ? [s, head] : [head, s]
         }
         const groups = Float64Array.from(Array.flatMap(graph.groups, (g) => {
-          const [band, j, [dx, dy]] = [bands.get(g.id), nested.indexOf(g) * 4, move(up.get(g.id), g.id)]
+          const band = bands.get(g.id)
+          const j = nested.indexOf(g) * 4
+          const [dx, dy] = move(up.get(g.id), g.id)
           return band !== undefined
             ? (tb ? [band[0], 0, band[1], length] : [0, band[0], length, band[1]])
             : [at(G, j) + dx, at(G, j + 1) + dy, at(G, j + 2), at(G, j + 3)]
@@ -223,27 +223,32 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
           rules: [...graph.rules, ...ours]
         }
         return Kernel.map(inner.run(pinned, spacing, options), (routed): Layout.Placed => {
-          let [lo, hi] = [Infinity, -Infinity]
+          let lo = Infinity
+          let hi = -Infinity
           for (const r of routed.routes) {
-            for (let i = tb ? 0 : 1; i < r.length; i += 2) [lo, hi] = [Math.min(lo, at(r, i)), Math.max(hi, at(r, i))]
+            for (let i = tb ? 0 : 1; i < r.length; i += 2) {
+              lo = Math.min(lo, at(r, i))
+              hi = Math.max(hi, at(r, i))
+            }
           }
-          const [box, ends, last] = [
-            Math.max(0, end - apart),
-            [lanes[0]?.id, lanes.at(-1)?.id],
-            bands.size > 0 && !loose
-          ]
-          const [before, after] = [Math.max(0, pad - lo), Math.max(0, hi + pad - box)]
+          const box = Math.max(0, end - apart)
+          const ends = [lanes[0]?.id, lanes.at(-1)?.id]
+          const last = bands.size > 0 && !loose
+          const before = Math.max(0, pad - lo)
+          const after = Math.max(0, hi + pad - box)
           const across = (q: ArrayLike<number>) =>
             Float64Array.from(q, (c, i) => (i % 2 === (tb ? 0 : 1) ? c + before : c))
           const grown = Float64Array.from(groups)
           Array.forEach(graph.groups, (g, j) => {
-            const [o, band] = [j * 4 + (tb ? 0 : 1), bands.get(g.id)]
+            const o = j * 4 + (tb ? 0 : 1)
+            const band = bands.get(g.id)
             const isFirst = band !== undefined && g.id === ends[0]
             grown[o] = at(grown, o) + (isFirst ? 0 : before)
             grown[o + 2] = at(grown, o + 2) + (isFirst ? before : 0) +
               (band !== undefined && last && g.id === ends[1] ? after : 0)
           })
-          const [deep, shift1] = [box + before + after, (a: Float64Array) => Float64Array.from(a, (c) => c + before)]
+          const deep = box + before + after
+          const shift1 = (a: Float64Array) => Float64Array.from(a, (c) => c + before)
           return {
             ...routed,
             width: tb ? deep : length,

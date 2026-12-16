@@ -140,7 +140,9 @@ const labelOf = (s: string | undefined, report: Grammar.Report) => {
 const set = /*#__PURE__*/ R.rest<Venn>("set", (m, raw, cx) => {
   const r = reader(raw, cx)
   if (r === undefined) return
-  const [one, said, size] = [r.id(), r.label(), r.size()]
+  const one = r.id()
+  const said = r.label()
+  const size = r.size()
   if (!r.end() || one === undefined) return
   cx.state["region"] = [one]
   const made = { id: one, ...(said === undefined ? {} : { label: said }), ...(size === undefined ? {} : { size }) }
@@ -150,7 +152,9 @@ const set = /*#__PURE__*/ R.rest<Venn>("set", (m, raw, cx) => {
 const union = /*#__PURE__*/ R.rest<Venn>("union", (m, raw, cx) => {
   const r = reader(raw, cx)
   if (r === undefined) return
-  const [sets, said, size] = [r.ids(), r.label(), r.size()]
+  const sets = r.ids()
+  const said = r.label()
+  const size = r.size()
   if (!r.end() || sets === undefined) return
   if (sets.length < 2) return cx.fail("a union names two or more sets")
   const lost = Array.filter(sets, (s) => !Array.some(m.sets, (k) => k.id === s))

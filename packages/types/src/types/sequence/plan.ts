@@ -53,24 +53,39 @@ export const walkSteps = <F extends { readonly step: Block }>(
 
 // Sizes in px, on the look's 4 px grid where they can be (r11's sequence mock). A block's or branch's first row
 // (`OPEN`) runs past its tag and label: the frame starts 6 px up, the tag 10 px into it.
-export const HEAD_PAD = 16,
-  HEAD_BLOCK = 10,
-  AFTER_HEADS = 22,
-  LABEL_GAP = 7,
-  ROW_GAP = 20,
-  NO_LABEL = 8,
-  START = 16,
-  END = 28
-export const BAR_STEP = 4,
-  BAR_MIN = 14,
-  NOTE_INLINE = 12,
-  NOTE_GAP = 12,
-  NOTE_OVER = 16,
-  FRAME_PAD = 24,
-  FRAME_NEST = 10
-export const FRAME_TOP = 6, CLOSE_H = 14, OPEN = 18, BOX_PAD = 12, INSET = 22, CROSS_DROP = 12
-export const GLYPH = 34, GLYPH_GAP = 4, STACK = 5, CAP = 7, SELF_W = 32, SELF_H = 20, BAR = 10, NOTE_PAD = 8
-export const TAG_H = 20, TAG_PAD = 7, BADGE_H = 20, CENTRAL_R = 4
+export const HEAD_PAD = 16
+export const HEAD_BLOCK = 10
+export const AFTER_HEADS = 22
+export const LABEL_GAP = 7
+export const ROW_GAP = 20
+export const NO_LABEL = 8
+export const START = 16
+export const END = 28
+export const BAR_STEP = 4
+export const BAR_MIN = 14
+export const NOTE_INLINE = 12
+export const NOTE_GAP = 12
+export const NOTE_OVER = 16
+export const FRAME_PAD = 24
+export const FRAME_NEST = 10
+export const FRAME_TOP = 6
+export const CLOSE_H = 14
+export const OPEN = 18
+export const BOX_PAD = 12
+export const INSET = 22
+export const CROSS_DROP = 12
+export const GLYPH = 34
+export const GLYPH_GAP = 4
+export const STACK = 5
+export const CAP = 7
+export const SELF_W = 32
+export const SELF_H = 20
+export const BAR = 10
+export const NOTE_PAD = 8
+export const TAG_H = 20
+export const TAG_PAD = 7
+export const BADGE_H = 20
+export const CENTRAL_R = 4
 
 /** The type scale as sequence uses it (r11): heads 600, requests 500, replies 400, tags and numbers 12 px. */
 export const fontsOf = (m: Look.Metrics) => ({

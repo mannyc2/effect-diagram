@@ -236,7 +236,8 @@ const connectOf = (central: boolean, mark: unknown) =>
 
 /** Which of a message's ends the destroy steps before it name: the sender, the receiver, or both. */
 const destroyOf = (s: State, from: string, to: string) => {
-  const [ds, dr] = [s.destroy.includes(from), s.destroy.includes(to)]
+  const ds = s.destroy.includes(from)
+  const dr = s.destroy.includes(to)
   return ds && dr ? "both" : ds ? "sender" : dr ? "receiver" : undefined
 }
 
@@ -254,9 +255,11 @@ const message: P = {
     const a = participant(s, globalThis.String(v["from"]), cx)
     const b = a === undefined ? undefined : participant(s, globalThis.String(v["to"]), cx)
     if (a === undefined || b === undefined) return
-    const [from, to] = [a.id, b.id]
+    const from = a.id
+    const to = b.id
     const { text, wrap } = words(globalThis.String(v["text"]))
-    const [mark, created] = [v["mark"], s.create]
+    const mark = v["mark"]
+    const created = s.create
     const connect = connectOf(v["central"] === "()", mark)
     if (created !== undefined && created !== to) return cx.fail(`${created} is created, so a message must go to it`)
     if (Array.some(s.destroy, (x) => x !== from && x !== to)) {

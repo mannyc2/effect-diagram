@@ -72,13 +72,20 @@ const cardMarks = (
 }
 
 export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
-  const [m, room, stacked] = [context.look.metrics, context.width, context.settings.direction === "TB"]
+  const m = context.look.metrics
+  const room = context.width
+  const stacked = context.settings.direction === "TB"
   const margin = D.marginOf(m, room, true)
   const grid = m.space.grid
   const board = D.board()
-  const [px, py, gap] = [3 * grid, 2 * grid, { x: 3 * grid, y: 3 * grid }]
+  const px = 3 * grid
+  const py = 2 * grid
+  const gap = { x: 3 * grid, y: 3 * grid }
   const fonts = { head: D.fontOf(m, "body", { weight: 600 }), card: D.fontOf(m, "body"), meta: D.fontOf(m, "caption") }
-  const [em, cols, cards, measure] = [fonts.head.size, model.columns, model.cards, K.measurer(context.measure)]
+  const em = fonts.head.size
+  const cols = model.columns
+  const cards = model.cards
+  const measure = K.measurer(context.measure)
   const [title, top] = K.heading(measure, m, model.title, [margin, room], board.marks)
   const keys = Part.keysOf(cards, { key: "cards", id: "id" })
   const W = stacked && room !== undefined
@@ -87,15 +94,14 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
       maximum: Math.max(6 * em, 2 * m.label.wrap * em)
     })
     : 12 * em
-  const [colW, lineOf, problems] = [
-    W + 2 * px,
-    (id: string) => `columns/${id}`,
-    new globalThis.Array<ReturnType<typeof Problem.make>>()
-  ]
+  const colW = W + 2 * px
+  const lineOf = (id: string) => `columns/${id}`
+  const problems = new globalThis.Array<ReturnType<typeof Problem.make>>()
   const heads = Array.map(cols, (c) => measure(c.name, fonts.head, W))
   const hh = Math.max(0, Number.ReducerMax.combineAll(Array.map(heads, (h) => h.box.height))) + 2 * py
   const shown = Array.map(cards, (c, i): Shown => {
-    const [words, parts] = [measure(c.name, fonts.card, W), metaOf(c)]
+    const words = measure(c.name, fonts.card, W)
+    const parts = metaOf(c)
     // The ticket, the assignee and the priority on one line, or each on its own: a name is not broken at a dot.
     const one = parts.length === 0 ? undefined : measure(Array.join(parts, " · "), fonts.meta)
     const meta = one === undefined || one.box.width <= W ? one : measure(Array.join(parts, " ·\n"), fonts.meta, W)
@@ -131,14 +137,16 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
     if (head !== undefined) board.marks.push(K.text(lineOf(c.id), lineOf(c.id), "label", head, [x + px, y + py]))
     let cy = stacked ? y + hh : at(`${lineOf(c.id)}/cards`)[1] + 2 * grid
     for (const i of placesIn(cards, c.id)) {
-      const [d, s] = [cards[i], shown[i]]
+      const d = cards[i]
+      const s = shown[i]
       if (d === undefined || s === undefined) continue
       board.marks.push(...cardMarks(m, [`cards/${keys[i]}`, d, s], [x, cy, colW], [grid, px, py]))
       cy += s.height + 2 * grid
     }
   }
   const width = Math.max(solve.solved.width + 2 * grid, title?.box.width ?? 0) + 2 * margin
-  const [desc, all] = [model.description ?? describe(model), [...solve.problems, ...problems]]
+  const desc = model.description ?? describe(model)
+  const all = [...solve.problems, ...problems]
   const size = [width, bottom + 2 * grid + margin] as const
   return Kernel.done(
     K.finish("kanban", context, size, D.layered(board), model, desc, all, K.boxesOf(solve.solved, margin, top))
@@ -160,11 +168,16 @@ export const describe = (model: Kanban): string =>
  * width), the title, and the smallest text it draws. Unknown (0) under layout rules or a direction down the page.
  */
 const wide = (model: Kanban, context: Diagram.DrawEnv): Fit.Need => {
-  const [m, room, { rules = [], direction }] = [context.look.metrics, context.width, context.settings]
+  const m = context.look.metrics
+  const room = context.width
+  const { rules = [], direction } = context.settings
   if (rules.length > 0 || direction === "TB") return { width: 0, smallestText: 0 }
-  const [margin, grid, cols] = [D.marginOf(m, room, true), m.space.grid, model.columns]
+  const margin = D.marginOf(m, room, true)
+  const grid = m.space.grid
+  const cols = model.columns
   const [title] = K.heading(K.measurer(context.measure), m, model.title, [margin, room], [])
-  const [lineOf, colW] = [(id: string) => `columns/${id}`, 12 * D.fontOf(m, "body", { weight: 600 }).size + 6 * grid]
+  const lineOf = (id: string) => `columns/${id}`
+  const colW = 12 * D.fontOf(m, "body", { weight: 600 }).size + 6 * grid
   const items = Array.flatMap(
     cols,
     (c): Array<Track.Item> =>
@@ -179,10 +192,8 @@ const wide = (model: Kanban, context: Diagram.DrawEnv): Fit.Need => {
   const tracks = { x: Array.map(cols, (c) => lineOf(c.id)), y: ["heads", "cards"], gap: { x: 3 * grid, y: 0 } }
   const { solved } = K.solve(tracks, items, [], { type: "kanban" })
   // The sizes of the texts it draws with a character on a line: the title, the names, and the cards' details.
-  const [has, drawn] = [
-    (t: string) => /[^\n]/.test(t),
-    Array.filter(model.cards, (d) => Array.some(cols, (c) => c.id === d.column))
-  ]
+  const has = (t: string) => /[^\n]/.test(t)
+  const drawn = Array.filter(model.cards, (d) => Array.some(cols, (c) => c.id === d.column))
   const sizes = [
     ...(title !== undefined && Array.some(title.box.lines, (l) => l !== "") ? [title.font.size] : []),
     ...(Array.some(cols, (c) => has(c.name)) || Array.some(drawn, (d) => has(d.name))

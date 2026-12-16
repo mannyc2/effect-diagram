@@ -52,9 +52,11 @@ const middle = (b: Band, x: number) => {
 }
 /** Whether a band covers any of a box: its middle is monotonic, so its ends over the box's span bound it. */
 const covers = (b: Band, r: D.Rect) => {
-  const [a, c] = [Math.max(r.x, b.x0), Math.min(r.x + r.width, b.x1)]
+  const a = Math.max(r.x, b.x0)
+  const c = Math.min(r.x + r.width, b.x1)
   if (a >= c || Math.max(b.sy, b.ty) + b.half <= r.y || Math.min(b.sy, b.ty) - b.half >= r.y + r.height) return false
-  const [ya, yc] = [middle(b, a), middle(b, c)]
+  const ya = middle(b, a)
+  const yc = middle(b, c)
   return Math.min(ya, yc) - b.half < r.y + r.height && Math.max(ya, yc) + b.half > r.y
 }
 const keysOf = (links: ReadonlyArray<Link>) => Part.keysOf(links, LINK_COLL)
@@ -154,7 +156,8 @@ const buildPlot = (
   { model, flows, measure, font, line, g }: Ctx,
   [chartW, chartH, lo, hi]: readonly [number, number, number, number]
 ) => {
-  const [gap, nodeWidth] = [1.5 * g, Math.min(model.nodeWidth ?? 10, 200, chartW)]
+  const gap = 1.5 * g
+  const nodeWidth = Math.min(model.nodeWidth ?? 10, 200, chartW)
   const placed = layout(model.nodes.length, flows, {
     width: chartW,
     height: chartH,
@@ -165,14 +168,14 @@ const buildPlot = (
   })
   const bars = Array.map(placed.nodes, (p) => ({ x: p.x, y: p.y, width: nodeWidth, height: Math.max(p.height, 1) }))
   const bands = Array.flatMap(placed.links, (l, k): Array<Band> => {
-    const [s, t] = [placed.nodes[flows[k]?.source ?? 0], placed.nodes[flows[k]?.target ?? 0]]
-    const [x0, x1] = [(s?.x ?? 0) + nodeWidth, t?.x ?? 0]
+    const s = placed.nodes[flows[k]?.source ?? 0]
+    const t = placed.nodes[flows[k]?.target ?? 0]
+    const x0 = (s?.x ?? 0) + nodeWidth
+    const x1 = t?.x ?? 0
     return x1 > x0 ? [{ x0, x1, sy: l.sourceY, ty: l.targetY, half: Math.max(l.thickness, 1) / 2 }] : []
   })
-  const [left, right] = [
-    Number.ReducerMin.combineAll(Array.map(placed.nodes, (p) => p.x)),
-    Number.ReducerMax.combineAll(Array.map(placed.nodes, (p) => p.x))
-  ]
+  const left = Number.ReducerMin.combineAll(Array.map(placed.nodes, (p) => p.x))
+  const right = Number.ReducerMax.combineAll(Array.map(placed.nodes, (p) => p.x))
   const taken: Array<D.Rect> = []
   const labels = Array.map(placed.nodes, (p, i) => {
     const name = model.nodes[i]?.name ?? ""
@@ -196,7 +199,8 @@ const buildPlot = (
       [0, ...globalThis.Array.from({ length: reach }, (_, k) => [-(k + 1), k + 1]).flat()],
       (k) => (k * line) / 2
     )
-    const [top, foot] = [p.y - g - box.height, p.y + Math.max(p.height, 1) + g]
+    const top = p.y - g - box.height
+    const foot = p.y + Math.max(p.height, 1) + g
     const xs = [p.x + nodeWidth / 2 - box.width / 2, p.x, p.x + nodeWidth - box.width]
     const spots = [
       ...Array.map(dys, (dy) => beside(out, dy, outer)),
@@ -246,18 +250,20 @@ const paintSankey = (
   const board = D.board()
   if (titleMark) board.marks.push(titleMark)
   Array.forEach(placed.links, (p, k) => {
-    const [l, f] = [model.links[k], flows[k]]
+    const l = model.links[k]
+    const f = flows[k]
     if (l === undefined || f === undefined) return
-    const [key, part] = [keys[k] ?? "", `links/${keys[k] ?? ""}`]
+    const key = keys[k] ?? ""
+    const part = `links/${keys[k] ?? ""}`
     const st = style(part, "edge")
     if (st.hidden === true) return
     const colour = Chart.colourOf("bar", st, fixed, colours[model.linkColor === "target" ? f.target : f.source])
-    const [half, x0, x1] = [
-      Math.max(p.thickness, 1) / 2,
-      ox + (placed.nodes[f.source]?.x ?? 0) + nodeWidth,
-      ox + (placed.nodes[f.target]?.x ?? 0)
-    ]
-    const [sy, ty, mid] = [oy + p.sourceY, oy + p.targetY, (x0 + x1) / 2]
+    const half = Math.max(p.thickness, 1) / 2
+    const x0 = ox + (placed.nodes[f.source]?.x ?? 0) + nodeWidth
+    const x1 = ox + (placed.nodes[f.target]?.x ?? 0)
+    const sy = oy + p.sourceY
+    const ty = oy + p.targetY
+    const mid = (x0 + x1) / 2
     const points = [x0, sy - half, mid, sy - half, mid, ty - half, x1, ty - half]
     D.lines(points, x1, ty + half)
     points.push(mid, ty + half, mid, sy + half, x0, sy + half)
@@ -275,7 +281,8 @@ const paintSankey = (
     board.marks.push({ ...mk, label: `${l.source} to ${l.target}: ${valueOf(model, l.value)}` })
   })
   Array.forEach(placed.nodes, (p, i) => {
-    const [n, label] = [model.nodes[i], labels[i]]
+    const n = model.nodes[i]
+    const label = labels[i]
     if (n === undefined || label === undefined || style(`nodes/${n.name}`, "node").hidden === true) return
     const tags = { part: `nodes/${n.name}`, key: n.name, row: i }
     const bar = { x: ox + p.x, y: oy + p.y, width: nodeWidth, height: Math.max(p.height, 1) }
@@ -294,7 +301,10 @@ const paintSankey = (
 
 export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   const { look, measure, settings } = context
-  const [m, style, ink, keys] = [look.metrics, context.style, Chart.paints(look), keysOf(model.links)]
+  const m = look.metrics
+  const style = context.style
+  const ink = Chart.paints(look)
+  const keys = keysOf(model.links)
   const g = m.space.grid
   const parts = [
     ...Array.map(model.nodes, (n) => ({ collection: "nodes", key: n.name, element: n })),
@@ -316,7 +326,8 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
     target: index.get(l.target) ?? 0,
     value: l.value
   }))
-  const [line, avail] = [measure({ text: "Ag", font }).height, room - 2 * margin]
+  const line = measure({ text: "Ag", font }).height
+  const avail = room - 2 * margin
   const ctx: Ctx = { model, flows, keys, measure, font, line, g, style, ink }
   const first = buildPlot(ctx, [
     Number.clamp(avail, { minimum: 16 * g, maximum: Math.max(16 * g, natW) }),
@@ -324,9 +335,11 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
     -Infinity,
     Infinity
   ])
-  const [left, right] = [-first.minX, first.maxX - first.chartW]
+  const left = -first.minX
+  const right = first.maxX - first.chartW
   const w = Math.max(avail / 2, avail - left - right)
-  const [spare, span] = [Math.max(0, avail - w), Math.max(1, left + right)]
+  const spare = Math.max(0, avail - w)
+  const span = Math.max(1, left + right)
   const built = first.maxX - first.minX <= avail
     ? first
     : buildPlot(ctx, [

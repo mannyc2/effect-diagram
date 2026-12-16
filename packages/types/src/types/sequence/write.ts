@@ -56,7 +56,9 @@ export const ARROWS: ReadonlyArray<readonly [string, Arrow]> = [
 ]
 
 const arrowOf = (s: Message, say: Say): string => {
-  const [line, head, ends] = [s.line === "solid" ? undefined : s.line, s.head === "arrow" ? undefined : s.head, s.ends]
+  const line = s.line === "solid" ? undefined : s.line
+  const head = s.head === "arrow" ? undefined : s.head
+  const ends = s.ends
   const side = (head === "half" || head === "stick") && s.side !== "top" ? s.side : undefined
   const fits = (a: Arrow, at: string | undefined) =>
     a.line === line && a.head === head && a.side === side && a.ends === at
@@ -181,7 +183,8 @@ const opener = (s: Block, n: number, say: Say): string => {
 
 const writeBody = (m: Model, created: Set<string>, w: Grammar.Writer, say: Say): void => {
   const top: Array<Node> = []
-  const [blocks, count] = [new Map<string, Array<Node>>(), new Map<string, number>()]
+  const blocks = new Map<string, Array<Node>>()
+  const count = new Map<string, number>()
   const byId = new Map(Array.map(m.participants, (p) => [p.id, p]))
   const add = (at: Array<Node>, text: string) => at.push({ k: "line", text })
   for (const s of m.steps) {

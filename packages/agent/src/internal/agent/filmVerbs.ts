@@ -167,7 +167,8 @@ export const filmPlan: (params: FilmPlanParams) => Effect.Effect<FilmPlanResult,
 /** The most stills a sheet shows. */
 const MOST = 32
 /** Room round what the stills show, and between two stills, in px. */
-const [MARGIN, GAP] = [16, 24]
+const MARGIN = 16
+const GAP = 24
 
 /** The frame that first shows a time: the first at or after it. */
 const frameOf = (rate: Rational.Rational, ms: number): Script.Frame =>
@@ -182,10 +183,8 @@ const frameOf = (rate: Rational.Rational, ms: number): Script.Frame =>
 const union = (boxes: ReadonlyArray<Page.Box>): Page.Box => {
   const drawn = Array.filter(boxes, (b) => b.width > 0 || b.height > 0)
   if (!Array.isReadonlyArrayNonEmpty(drawn)) return { x: 0, y: 0, width: 0, height: 0 }
-  const [x, y] = [
-    Array.min(Array.map(drawn, (b) => b.x), Number.Order),
-    Array.min(Array.map(drawn, (b) => b.y), Number.Order)
-  ]
+  const x = Array.min(Array.map(drawn, (b) => b.x), Number.Order)
+  const y = Array.min(Array.map(drawn, (b) => b.y), Number.Order)
   const right = Array.max(Array.map(drawn, (b) => b.x + b.width), Number.Order)
   const bottom = Array.max(Array.map(drawn, (b) => b.y + b.height), Number.Order)
   return { x, y, width: right - x, height: bottom - y }
@@ -234,7 +233,8 @@ const sheetOf = (
     description: first.description
   }
   return Array.reduce(scenes, sheet, (host, scene, i) => {
-    const [x, y] = [(i % columns) * (crop.width + GAP), Math.floor(i / columns) * (crop.height + GAP)]
+    const x = (i % columns) * (crop.width + GAP)
+    const y = Math.floor(i / columns) * (crop.height + GAP)
     const still = { ...scene, marks: [...under, ...scene.marks] }
     return Scene.place(host, still, { id: `still-${i}`, transform: [1, 0, 0, 1, x - crop.x, y - crop.y] })
   })

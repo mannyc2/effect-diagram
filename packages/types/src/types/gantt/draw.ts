@@ -101,13 +101,16 @@ const meets = (taken: ReadonlyArray<Span>, [a, b]: Span, pad: number) =>
 const spanOf = (G: G, A: Axis, i: number, h: number, dx = 0): Span | undefined => {
   const q = G.p.tasks[i]
   if (q?.start === undefined || q.end === undefined) return undefined
-  const [s, e, mid] = [A.x(q.start) + dx, A.x(q.shownEnd ?? q.end) + dx, (A.x(q.start) + A.x(q.end)) / 2 + dx]
+  const s = A.x(q.start) + dx
+  const e = A.x(q.shownEnd ?? q.end) + dx
+  const mid = (A.x(q.start) + A.x(q.end)) / 2 + dx
   return G.model.tasks[i]?.milestone === true ? [mid - h / 2, mid + h / 2] : [s, Math.max(e, s + 2)]
 }
 
 /** Where a label `w` wide goes, wide: right of its bar, else left, meeting nothing taken; else inside; else none. */
 const beside = (G: G, taken: ReadonlyArray<Span>, [x0, x1]: Span, w: number, t: Task | undefined) => {
-  const [pad, free] = [G.m.space.nodePadding[0], (a: number) => !meets(taken, [a, a + w], G.grid)]
+  const pad = G.m.space.nodePadding[0]
+  const free = (a: number) => !meets(taken, [a, a + w], G.grid)
   if (x1 + pad + w <= G.W - G.margin && free(x1 + pad)) return x1 + pad
   if (x0 - pad - w >= G.margin && free(x0 - pad - w)) return x0 - pad - w
   return t?.milestone !== true && t?.done !== true && x1 - x0 >= w + 2 * pad ? x0 + pad : undefined
@@ -124,7 +127,8 @@ const rowsOf = (G: G, A: Axis, labels: ReadonlyMap<number, K.Measured>, h: numbe
   const fits = (spans: ReadonlyArray<Span>, tasks: ReadonlyArray<number>) => {
     const taken = [...spans]
     return Array.every(tasks, (i, k) => {
-      const [span, w] = [spans[k] ?? ([0, 0] as const), labels.get(i)?.box.width ?? 0]
+      const span = spans[k] ?? ([0, 0] as const)
+      const w = labels.get(i)?.box.width ?? 0
       const lx = beside(G, taken, span, w, model.tasks[i])
       if (lx !== undefined && lx !== span[0] + G.m.space.nodePadding[0]) taken.push([lx, lx + w])
       return lx !== undefined
@@ -216,7 +220,8 @@ const axisOf = (G: G): Axis => {
   const fmt = String.hasNonWhitespace(model.axisFormat ?? "") ? Time.format(model.axisFormat ?? "") : Time.multiFormat
   const wide = (text: string) => G.context.measure({ text, font: G.fonts.axis }).width
   const inset = Math.ceil(Math.max(wide(fmt(d0)), wide(fmt(end))) / 2)
-  const [px0, px1] = [margin + inset, Math.max(margin + inset + 1, W - margin - inset)]
+  const px0 = margin + inset
+  const px1 = Math.max(margin + inset + 1, W - margin - inset)
   const scale = Scale.make({ kind: "time", domain: [d0, end], range: [px0, px1] })
   const every = intervalOf(G, d0, end)
   const given = every === undefined
@@ -233,7 +238,8 @@ const axisOf = (G: G): Axis => {
 /** The rows as tracks: one line per row, the bars and (narrow) the labels above them as items, the rules solved. */
 const tracksOf = (G: G, A: Axis, top: number): Rows => {
   const { model, p, fonts, grid, stacked } = G
-  const [barH, headH] = [stacked ? 3 * grid : K.lineHeight(fonts.label), K.lineHeight(fonts.section)]
+  const barH = stacked ? 3 * grid : K.lineHeight(fonts.label)
+  const headH = K.lineHeight(fonts.section)
   const labels = new Map(
     Array.map(model.tasks, (t, i) => [i, label(G, t.name, fonts.label, stacked ? G.inner : undefined)])
   )
@@ -243,7 +249,8 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
       return [{ id: row.line, x: { on: "plot" }, y: { on: row.line }, width: 0, height: headH + 2 * grid }]
     }
     return Array.flatMap(row.tasks, (i): Array<Track.Item> => {
-      const [lab = label(G, "", fonts.label), id] = [labels.get(i), `tasks/${p.keys[i]}`]
+      const lab = labels.get(i) ?? label(G, "", fonts.label)
+      const id = `tasks/${p.keys[i]}`
       const bar: Track.Item = { id, x: { on: "plot" }, y: { on: row.line }, width: 0, height: barH }
       if (!stacked) return [bar]
       const y = { on: row.line, side: "before" as const, gap: barH / 2 + grid }
@@ -302,7 +309,9 @@ const barMarks = (
   if (span === undefined) return []
   const [x0, x1] = span
   if (t.milestone === true) {
-    const [c, r, cy] = [(x0 + x1) / 2, h / 2, y + h / 2]
+    const c = (x0 + x1) / 2
+    const r = h / 2
+    const cy = y + h / 2
     const diamond = D.poly([c, cy - r, x1, cy, c, cy + r, x0, cy, c, cy - r])
     return [{ ...D.path(`${key}/bar`, "series", key, diamond, { fill: "strong" }, true), ...link }]
   }
@@ -356,14 +365,21 @@ const bars = (G: G, A: Axis, R: Rows) => {
       haloed(G, row.line, label(G, row.head, fonts.section, G.inner), [margin, y + h - R.headH], "text2")
     }
     for (const i of row.tasks) {
-      const [t, lab, span] = [model.tasks[i], R.labels.get(i), spans.get(i)]
+      const t = model.tasks[i]
+      const lab = R.labels.get(i)
+      const span = spans.get(i)
       const key = `tasks/${p.keys[i]}`
       const [, y, , h] = R.box(key)
       if (t === undefined || lab === undefined) continue
       const [x0, x1] = span ?? [A.px0, A.px0]
-      const [cy, link, w] = [y + h / 2, t.link === undefined ? {} : { key: t.link }, lab.box.width]
+      const cy = y + h / 2
+      const link = t.link === undefined ? {} : { key: t.link }
+      const w = lab.box.width
       G.marks.push(...barMarks(G, [key, t, span], [y, h], link))
-      let [lx, ly, ink, halo] = [margin, y - grid - lab.box.height, span === undefined ? "text2" : "text", true]
+      let lx = margin
+      let ly = y - grid - lab.box.height
+      let ink = span === undefined ? "text2" : "text"
+      let halo = true
       if (!stacked) {
         ly = cy - lab.box.height / 2
         ;[lx, ink, halo] = besideBar(G, A, [key, t, span], taken.get(row.line) ?? [], w)
@@ -372,13 +388,12 @@ const bars = (G: G, A: Axis, R: Rows) => {
       G.needed = Math.max(G.needed, Math.ceil(lx + w + margin))
       if (halo) haloed(G, key, lab, [lx, ly], ink)
       else G.marks.push(K.text(`${key}/label`, key, "label", lab, [lx, ly], ink))
-      const [tx0, tx1, ty0, ty1] = [
-        Math.min(x0, lx),
-        Math.max(x1, lx + w),
-        Math.min(y, ly),
-        Math.max(y + h, ly + lab.box.height)
-      ]
-      const [tw, th] = [Math.max(24, tx1 - tx0), Math.max(24, ty1 - ty0)]
+      const tx0 = Math.min(x0, lx)
+      const tx1 = Math.max(x1, lx + w)
+      const ty0 = Math.min(y, ly)
+      const ty1 = Math.max(y + h, ly + lab.box.height)
+      const tw = Math.max(24, tx1 - tx0)
+      const th = Math.max(24, ty1 - ty0)
       G.under.push({ ...D.rect(key, "node", key, [(tx0 + tx1 - tw) / 2, (ty0 + ty1 - th) / 2, tw, th]), ...link })
     }
   }
@@ -401,7 +416,9 @@ const verts = (G: G, A: Axis, R: Rows, y0: number): number => {
       )
     }
     if (t.vert !== true || s === undefined) return
-    const [key, vx, lab] = [`tasks/${p.keys[i]}`, A.x(s), label(G, t.name, fonts.axis)]
+    const key = `tasks/${p.keys[i]}`
+    const vx = A.x(s)
+    const lab = label(G, t.name, fonts.axis)
     const lx = Number.clamp(vx - lab.box.width / 2, { minimum: margin, maximum: W - margin - lab.box.width })
     const n = D.placeLane(ends, lx, lx + lab.box.width, 2 * grid)
     const paint = { stroke: "edge", strokeWidth: G.m.stroke.emphasis, dash: [4, 3] }
@@ -454,7 +471,8 @@ const shade = (G: G, A: Axis, R: Rows, y0: number) => {
       const off = day <= A.d1 && excluded(day)
       if (off && run === undefined) run = day
       if (off || run === undefined) continue
-      const [a, b] = [Math.max(A.px0, A.x(run)), Math.min(A.px1, A.x(day))]
+      const a = Math.max(A.px0, A.x(run))
+      const b = Math.min(A.px1, A.x(day))
       if (b > a) {
         G.under.unshift(
           D.rect(`excluded/${run}`, "grid", undefined, [a, y0, b - a, R.bottom - y0], { fill: "subtle" })
@@ -501,10 +519,8 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
   bars(G, A, R)
   const bottom = axis(G, A, R, [top, y0, verts(G, A, R, y0)])
   shade(G, A, R, y0)
-  const [size, desc] = [
-    [stacked ? Math.max(W, G.needed) : G.needed, bottom + margin] as const,
-    model.description ?? describe(model)
-  ]
+  const size = [stacked ? Math.max(W, G.needed) : G.needed, bottom + margin] as const
+  const desc = model.description ?? describe(model)
   return Kernel.done(
     K.finish("gantt", context, size, D.layered(G), model, desc, G.problems)
   )

@@ -82,7 +82,8 @@ export type Classified = { readonly form: "lines"; readonly type: string } | { r
  */
 export const classify: (text: string) => Effect.Effect<Classified> = /*#__PURE__*/ Effect.fnUntraced(
   function*(text: string) {
-    const [served, budget] = [yield* Diagram.Types, yield* Kernel.Budget]
+    const served = yield* Diagram.Types
+    const budget = yield* Kernel.Budget
     return Option.match(linesRead(served, text, Kernel.limits(budget).maxSource), {
       onNone: (): Classified => ({ form: "mermaid" }),
       onSome: ({ diagram, read }): Classified =>
@@ -94,7 +95,8 @@ export const classify: (text: string) => Effect.Effect<Classified> = /*#__PURE__
 /** A request's diagram (its JSON form, as every reader gives it), or the problems that kept it from being read. */
 export const read: (input: Input) => Effect.Effect<Read | ReadonlyArray<Problem.Problem>, never, Refs> =
   /*#__PURE__*/ Effect.fnUntraced(function*(input: Input) {
-    const [served, budget] = [yield* Diagram.Types, yield* Kernel.Budget]
+    const served = yield* Diagram.Types
+    const budget = yield* Kernel.Budget
     const named = (name: string) => Diagram.byName(served, name)
     const unknown = (name: string) =>
       said(

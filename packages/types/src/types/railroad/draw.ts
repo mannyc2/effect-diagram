@@ -33,7 +33,12 @@ interface Box {
 }
 type Rule = Railroad["rules"][number]
 
-const [H, PAD, GAP, R, SEP, LEAD] = [28, 10, 12, 8, 8, 24]
+const H = 28
+const PAD = 10
+const GAP = 12
+const R = 8
+const SEP = 8
+const LEAD = 24
 
 /** A rule as text, for the alt text: EBNF's operators. */
 const said = (n: Node): string => {
@@ -88,7 +93,8 @@ const tracker = (marks: Array<Scene.Mark>, mark: (points: Array<number>) => Scen
     if (open === undefined) marks.push(mark(out))
     else for (let i = 2; i < out.length; i++) open.push(out[i] ?? 0)
     const points = open ?? out
-    const [x1, y1] = [points[points.length - 2] ?? 0, points[points.length - 1] ?? 0]
+    const x1 = points[points.length - 2] ?? 0
+    const y1 = points[points.length - 1] ?? 0
     ;(ends.get(x1) ?? ends.set(x1, new Map()).get(x1))?.set(y1, points)
   }
 }
@@ -132,7 +138,8 @@ const choiceOf = (alts: ReadonlyArray<Box>, line: Line, track: Track): Box => {
   const W = Math.max(0, Number.ReducerMax.combineAll(Array.map(alts, (a) => a.w)))
   const at = [0]
   for (let i = 1; i < alts.length; i++) {
-    const [a, b] = [alts[i - 1], alts[i]]
+    const a = alts[i - 1]
+    const b = alts[i]
     at.push((at[i - 1] ?? 0) + Math.max(2 * R, (a?.down ?? 0) + SEP + (b?.up ?? 0)))
   }
   return {
@@ -163,9 +170,11 @@ const choiceOf = (alts: ReadonlyArray<Box>, line: Line, track: Track): Box => {
 
 /** Two or more rows of a sequence stacked into one box, joined by return tracks from each row to the next. */
 const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
-  const [ys, mids] = [[0], new globalThis.Array<number>()]
+  const ys = [0]
+  const mids = new globalThis.Array<number>()
   for (let i = 0; i < boxes.length - 1; i++) {
-    const [b, next] = [boxes[i], boxes[i + 1]]
+    const b = boxes[i]
+    const next = boxes[i + 1]
     const mid = (ys[i] ?? 0) + Math.max(2 * R, (b?.down ?? 0) + SEP)
     mids.push(mid)
     ys.push(mid + Math.max(2 * R, (next?.up ?? 0) + SEP))
@@ -188,7 +197,8 @@ const stacked = (boxes: ReadonlyArray<Box>, line: Line, track: Track): Box => {
           line(end, ry, x + w, ry)
           return
         }
-        const [mid, ny] = [y + (mids[i] ?? 0), y + (ys[i + 1] ?? 0)]
+        const mid = y + (mids[i] ?? 0)
+        const ny = y + (ys[i + 1] ?? 0)
         track(
           pen(end, ry).turn(end + R, ry + R, true).to(end + R, mid - R).turn(end, mid, false).to(rx, mid)
             .turn(x, mid + R, true).to(x, ny - R).turn(rx, ny, false)
@@ -219,7 +229,8 @@ const leafOf = (e: Emit, s: string, kind: "terminal" | "nonterminal" | "special"
   const m = e.context.look.metrics
   const f = kind === "terminal" ? e.fonts.mono : kind === "special" ? e.fonts.special : e.fonts.body
   const b = D.wrapWhole(e.context.measure, s, f, e.stack && /\s/.test(s) ? avail - 2 * PAD : undefined)
-  const [w, h] = [Math.max(H, b.width + 2 * PAD), Math.max(H, b.height + 8)]
+  const w = Math.max(H, b.width + 2 * PAD)
+  const h = Math.max(H, b.height + 8)
   const paint: Scene.Paint = kind === "terminal"
     ? { fill: "accentTint", stroke: "accentLine", strokeWidth: m.stroke.border }
     : {
@@ -244,7 +255,8 @@ const leafOf = (e: Emit, s: string, kind: "terminal" | "nonterminal" | "special"
 /** Around a box: a line in and out, a bypass over it (`over`), a loop back under it (`under`, with a count). */
 const aroundOf = (e: Emit, el: Box, over: boolean, under: boolean, count = ""): Box => {
   const out = el.out ?? 0
-  const [top, deep] = [Math.max(el.up + SEP, 2 * R), Math.max(el.down + SEP, out + 2 * R)]
+  const top = Math.max(el.up + SEP, 2 * R)
+  const deep = Math.max(el.down + SEP, out + 2 * R)
   const t = count === "" ? undefined : e.context.measure({ text: count, font: e.fonts.cap })
   const w = el.w + 4 * R
   return {
@@ -265,14 +277,18 @@ const aroundOf = (e: Emit, el: Box, over: boolean, under: boolean, count = ""): 
         )
       } else e.line(x + 2 * R + el.w, y, x + w, y)
       if (over) {
-        const [l, r, ty] = [x + R, x + w - R, y - top]
+        const l = x + R
+        const r = x + w - R
+        const ty = y - top
         e.track(
           pen(x, y).turn(l, y - R, true).to(l, ty + R).turn(l + R, ty, false).to(r - R, ty).turn(r, ty + R, true)
             .to(r, y - R).turn(x + w, y, false)
         )
       }
       if (under) {
-        const [l, r, by] = [x + R, x + 3 * R + el.w, y + deep]
+        const l = x + R
+        const r = x + 3 * R + el.w
+        const by = y + deep
         e.track(
           pen(r - R, ey).turn(r, ey + R, true).to(r, by - R).turn(r - R, by, false).to(l + R, by)
             .turn(l, by - R, true).to(l, y + R).turn(l + R, y, false)
@@ -287,7 +303,8 @@ const aroundOf = (e: Emit, el: Box, over: boolean, under: boolean, count = ""): 
 
 /** One rule's drawing: its marks, numbered within the rule, and the boxes of its pieces. */
 const ruleOf = (rule: Rule, context: Diagram.DrawEnv, marks: Array<Scene.Mark>, stack: boolean) => {
-  const [m, part] = [context.look.metrics, `rules/${rule.id}`]
+  const m = context.look.metrics
+  const part = `rules/${rule.id}`
   let n = 0
   const id = () => `${part}#${++n}`
   const track = tracker(
@@ -340,7 +357,8 @@ const ruleOf = (rule: Rule, context: Diagram.DrawEnv, marks: Array<Scene.Mark>, 
       case "optional":
         return aroundOf(e, layout(node.element, avail - 4 * R), true, false)
       case "repetition": {
-        const [min, max] = [node.min, node.max]
+        const min = node.min
+        const max = node.max
         if (min === 1 && max === 1) return layout(node.element, avail)
         const count = max === undefined
           ? min <= 1 ? "" : `${min} or more`
@@ -366,21 +384,24 @@ const drawRule = (rule: Rule, context: Diagram.DrawEnv, top: number, stack: bool
   const avail = room - LEAD - 3 * R - 8
   const kids = d.type === "sequence" ? Array.map(flat(d.elements), (e) => r.layout(e, avail)) : [r.layout(d, avail)]
   const boxes = Array.map(pack(kids, avail, stack), r.row)
-  let [y, right] = [top + name.height + 6 + (boxes[0]?.up ?? 0), 0]
+  let y = top + name.height + 6 + (boxes[0]?.up ?? 0)
+  let right = 0
   const dot = (x: number, at: number) => marks.push(D.circle(r.id(), "edge", r.part, x, at, 4, { fill: "edge" }))
   dot(4, y)
   r.line(4, y, LEAD, y)
   Array.forEach(boxes, (b, i) => {
     const x = LEAD
     b.draw(x, y)
-    const [end, next] = [x + b.w, boxes[i + 1]]
+    const end = x + b.w
+    const next = boxes[i + 1]
     if (next === undefined) {
       r.line(end, y, end + 12, y)
       dot(end + 12, y)
       right = Math.max(right, end + 16)
       return
     }
-    const [mid, s] = [y + Math.max(2 * R, b.down + SEP), LEAD - 2 * R]
+    const mid = y + Math.max(2 * R, b.down + SEP)
+    const s = LEAD - 2 * R
     const ny = mid + Math.max(2 * R, next.up + SEP)
     r.track(
       pen(end, y).turn(end + R, y + R, true).to(end + R, mid - R).turn(end, mid, false).to(s + R, mid)
@@ -395,18 +416,19 @@ const drawRule = (rule: Rule, context: Diagram.DrawEnv, top: number, stack: bool
 }
 
 export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
-  const [m, room] = [context.look.metrics, context.width]
+  const m = context.look.metrics
+  const room = context.width
   const margin = D.marginOf(m, room)
-  const [stack, inner, marks] = [
-    room !== undefined,
-    room === undefined ? Infinity : room - 2 * margin,
-    new globalThis.Array<Scene.Mark>()
-  ]
-  let [y, width] = [0, 0]
+  const stack = room !== undefined
+  const inner = room === undefined ? Infinity : room - 2 * margin
+  const marks = new globalThis.Array<Scene.Mark>()
+  let y = 0
+  let width = 0
   for (const rule of model.rules) {
     const r = drawRule(rule, context, y, stack, inner)
     marks.push(...r.marks)
-    ;[y, width] = [r.bottom + 20, Math.max(width, r.right)]
+    y = r.bottom + 20
+    width = Math.max(width, r.right)
   }
   const box = { x: 0, y: 0, width, height: Math.max(0, y - 20) }
   return Kernel.done(D.frameScene("railroad", m, context.measure, room, margin, box, marks, {

@@ -74,7 +74,8 @@ const depthsOf = (
   out: ReadonlyArray<ReadonlyArray<number>>,
   into: ReadonlyArray<ReadonlyArray<number>>
 ): readonly [depth: Array<number>, order: Array<number>] => {
-  const [depth, pending] = [new globalThis.Array<number>(n).fill(0), Array.map(into, (l) => l.length)]
+  const depth = new globalThis.Array<number>(n).fill(0)
+  const pending = Array.map(into, (l) => l.length)
   const order = Array.flatMap(pending, (d, i) => (d === 0 ? [i] : []))
   for (let q = 0; q < order.length; q++) {
     const i = order[q] ?? 0
@@ -223,17 +224,17 @@ const stackAll = (net: Net) => {
 /** Where a node's bands would have it: their other ends' levels weighted by thickness, else its neighbours' middles. */
 const aim = (net: Net, node: Node, list: ReadonlyArray<number>, forward: boolean): number => {
   const { nodes, links, from, to } = net
-  let [weighted, weight, plain] = [0, 0, 0]
+  let weighted = 0
+  let weight = 0
+  let plain = 0
   for (const k of list) {
     const l = links[k]
     if (l === undefined) continue
     const end = forward ? l.source : l.target
     const level = (nodes[end]?.y ?? 0) + (forward ? (from[k] ?? 0) - (to[k] ?? 0) : (to[k] ?? 0) - (from[k] ?? 0))
-    ;[weighted, weight, plain] = [
-      weighted + level * l.thickness,
-      weight + l.thickness,
-      plain + mid(net, end) - node.height / 2
-    ]
+    weighted = weighted + level * l.thickness
+    weight = weight + l.thickness
+    plain = plain + mid(net, end) - node.height / 2
   }
   return weight > 0 ? weighted / weight : plain / list.length
 }
@@ -289,7 +290,8 @@ export const layout = (
   const step = layers > 1 ? (o.width - o.nodeWidth) / (layers - 1) : 0
   const flow: Array<number> = []
   const nodes = Array.map(depth, (d, i): Node => {
-    const [ins, outs] = [into[i] ?? [], out[i] ?? []]
+    const ins = into[i] ?? []
+    const outs = out[i] ?? []
     const sources = Array.map(outs, (k) => (depth[links[k]?.target ?? 0] ?? 0) - 1)
     const layer = layerOf(o, layers, [d, reach[i] ?? 0], [ins, outs], sources)
     // In units of the largest flow, so neither a sum near the largest double nor one near the least runs to Infinity.

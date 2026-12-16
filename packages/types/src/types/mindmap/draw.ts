@@ -97,15 +97,21 @@ const kit = (model: Mindmap, context: Diagram.DrawEnv) => {
     return k
   }
   const { settings } = context
-  const [rules, before] = [new globalThis.Array<Layout.Rule>(), new Set<string>()]
+  const rules = new globalThis.Array<Layout.Rule>()
+  const before = new Set<string>()
   if (settings.direction === "LR" || settings.direction === "RL") {
     for (const root of roots) {
       const list = kids.get(root.id) ?? []
       const total = Number.sumAll(Array.map(list, (c) => leaves(c)))
-      let [best, cut, sum] = [Infinity, list.length, 0]
+      let best = Infinity
+      let cut = list.length
+      let sum = 0
       Array.forEach(list, (c, k) => {
         sum += leaves(c)
-        if (Math.abs(2 * sum - total) <= best) [best, cut] = [Math.abs(2 * sum - total), k + 1]
+        if (Math.abs(2 * sum - total) <= best) {
+          best = Math.abs(2 * sum - total)
+          cut = k + 1
+        }
       })
       for (const c of list.slice(cut)) before.add(c.id)
       const back = Array.map(list.slice(cut), (c) => `lines/${c.id}`)
@@ -128,7 +134,10 @@ const kit = (model: Mindmap, context: Diagram.DrawEnv) => {
     })),
     edges: Array.flatMap(model.nodes, (n): Array<Kit.EdgeSpec> => {
       if (isRoot.has(n) || n.parent === undefined) return []
-      const [from, to, id, element] = [`nodes/${n.parent}`, `nodes/${n.id}`, n.id, n]
+      const from = `nodes/${n.parent}`
+      const to = `nodes/${n.id}`
+      const id = n.id
+      const element = n
       return [{ key: `lines/${id}`, part: to, id, element, from, to, line: "solid", head: "none", tail: "none" }]
     }),
     groups: []

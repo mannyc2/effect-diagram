@@ -55,7 +55,8 @@ const ATTR = /(`[^`]*`|[^\s"`]+)\s+(`[^`]*`|[^\s"`]+)((?:\s*,?\s*\b(?:PK|FK|UK)\
 const idOf = (raw: string) => R.idOf(raw, "entity")
 
 const mention = (s: State, id: string): void => {
-  const [f, was] = [s.open.at(-1), s.parents.get(id)]
+  const f = s.open.at(-1)
+  const was = s.parents.get(id)
   if (f && f.id !== id && (was === undefined || Array.some(s.open, (o) => o.id === was))) s.parents.set(id, f.id)
 }
 
@@ -78,7 +79,8 @@ const statement = (s: State, text: string, cx: Cx): En | undefined => {
   const r = REL.exec(text)
   if (r) {
     const [, from = "", fc, c1 = "", line = "", c2 = "", to = "", tc, label = ""] = r
-    const [card, said] = [(c: string) => CARDS[String.toLowerCase(c)] ?? "only-one", R.clean(label)]
+    const card = (c: string) => CARDS[String.toLowerCase(c)] ?? "only-one"
+    const said = R.clean(label)
     const link: Rel = {
       from: named(s, cx, from, fc).id,
       to: named(s, cx, to, tc).id,
@@ -98,10 +100,8 @@ const statement = (s: State, text: string, cx: Cx): En | undefined => {
 }
 
 const finish = (s: State, cx: Cx): Model => {
-  const [frames, rawEntities] = [
-    [...s.frames.values()],
-    Array.filter([...s.entities.values()], (e) => !s.frames.has(e.id))
-  ]
+  const frames = [...s.frames.values()]
+  const rawEntities = Array.filter([...s.entities.values()], (e) => !s.frames.has(e.id))
   for (const f of frames) {
     const p = s.parents.get(f.id)
     if (p !== undefined) f.parent = p
@@ -147,7 +147,8 @@ const attrText = (a: Attr) =>
 const write = (m: Model, w: Grammar.Writer): void =>
   w.block("erDiagram", () => {
     const frames = m.frames ?? []
-    const [known, ids] = [new Set(Array.map(frames, (f) => f.id)), new Set(Array.map(m.entities, (e) => e.id))]
+    const known = new Set(Array.map(frames, (f) => f.id))
+    const ids = new Set(Array.map(m.entities, (e) => e.id))
     const dirs = new Map(
       Array.flatMap(m.layout?.rules ?? [], (r) => (r._tag === "Group" ? [[r.group, r.direction]] : []))
     )

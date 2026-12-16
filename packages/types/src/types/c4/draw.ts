@@ -68,7 +68,8 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   const add = (grid: string, it: Cells.Item) => void (kids.get(grid) ?? kids.set(grid, []).get(grid))?.push(it)
   const at = new Map<string, string>()
   const groups = Array.map(bounds, (b): Kit.GroupSpec => {
-    const [key, parent] = [`boundaries/${b.id}`, frame(b.boundary)]
+    const key = `boundaries/${b.id}`
+    const parent = frame(b.boundary)
     add(`${parent}#b`, Cells.item(key, true, false))
     at.set(b.id, key)
     const label = `${b.label ?? b.id}${b.technology ? `\n[${b.technology}]` : ""}`
@@ -76,7 +77,8 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   })
   const keys = Part.keysOf(model.elements, { key: "elements", id: "id" })
   const nodes = Array.map(model.elements, (e, i): Kit.NodeSpec => {
-    const [key, group] = [`elements/${keys[i] ?? ""}`, frame(e.boundary)]
+    const key = `elements/${keys[i] ?? ""}`
+    const group = frame(e.boundary)
     add(`${group}#e`, Cells.item(key, false, true))
     at.set(e.id, key)
     const shape = e.variant === "database" ? "cylinder" : e.variant === "queue" ? "h-cyl" : "round"
@@ -94,7 +96,8 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   const edges = Array.flatMap(model.relations, (r, i): Array<Kit.EdgeSpec> => {
     const key = `relations/${relKeys[i] ?? ""}`
     const [a, b] = r.way === "back" ? [r.to, r.from] : [r.from, r.to]
-    const [from, to] = [at.get(a), at.get(b)]
+    const from = at.get(a)
+    const to = at.get(b)
     if (from === undefined || to === undefined) {
       return (Kit.omit(
         problems,

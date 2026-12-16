@@ -48,7 +48,14 @@ const NAMES: ReadonlyArray<Name> = ["complex", "complicated", "chaotic", "clear"
 const QUARTERS = [["complex", 0, 0], ["complicated", 1, 0], ["chaotic", 0, 1], ["clear", 1, 1]] as const
 const TONE: Readonly<Record<Name, number>> = { complex: 0, complicated: 1, clear: 2, chaotic: 3, confusion: 4 }
 const CLIFF = [[0, 0], [1, 0.2], [-1.5, 0.55], [0.5, 0.75], [-1, 0.85], [0.3, 0.95], [0, 1]] as const
-const [MOST, PADX, PADY, GAP, MARGIN, CLEAR, ARROW, AMP] = [3, 10, 4, 6, 20, 10, 8, 8]
+const MOST = 3
+const PADX = 10
+const PADY = 4
+const GAP = 6
+const MARGIN = 20
+const CLEAR = 10
+const ARROW = 8
+const AMP = 8
 
 /** Alt text: each domain named with its items, then the moves. */
 export const describe = (model: Cynefin): string => {
@@ -83,7 +90,9 @@ const wave = (seed: number, [a, b, c, pin]: D.Box, vertical: boolean, [ps, cs, s
   const at = (u: number, v: number) => (vertical ? [v, u] : [u, v])
   const out = at(a, across[0] ?? c)
   for (let i = 0; i < 4; i++) {
-    const [u, v0, v1] = [a + (i + 1) * step, across[i] ?? c, across[i + 1] ?? c]
+    const u = a + (i + 1) * step
+    const v0 = across[i] ?? c
+    const v1 = across[i + 1] ?? c
     const off = AMP * 1.5 * (i % 2 === 0 ? 1 : -1) * rnd(seed + i * cs + sh)
     out.push(...at(u - step / 2, v0 + off), ...at(u - step / 2, v1 - off), ...at(u, v1))
   }
@@ -160,14 +169,20 @@ const layout = (model: Cynefin, context: Diagram.DrawEnv, most: number) => {
   const blocks = new Map(Array.map(NAMES, (n) => [n, k.block(n)] as const))
   const at = (n: Name): Block => blocks.get(n) ?? k.block(n)
   const conf = at("confusion")
-  const [rx, ry] = [Math.max(88, conf.w * 0.71 + 8), Math.max(64, conf.h * 0.71 + 6)]
-  let [qw, qh] = [Math.min(320, most), 220]
-  for (const [n] of QUARTERS) [qw, qh] = [Math.max(qw, at(n).w + 2 * MARGIN), Math.max(qh, at(n).h + 2 * MARGIN)]
+  const rx = Math.max(88, conf.w * 0.71 + 8)
+  const ry = Math.max(64, conf.h * 0.71 + 6)
+  let qw = Math.min(320, most)
+  let qh = 220
+  for (const [n] of QUARTERS) {
+    qw = Math.max(qw, at(n).w + 2 * MARGIN)
+    qh = Math.max(qh, at(n).h + 2 * MARGIN)
+  }
   // A block sits in the middle of its quarter, so its inner corner has to stay clear of the oval.
   for (const [n] of QUARTERS) {
     const b = at(n)
     if (((qw - b.w) / 2 / (rx + CLEAR)) ** 2 + ((qh - b.h) / 2 / (ry + CLEAR)) ** 2 >= 1) continue
-    const [wider, taller] = [b.w + 2 * (rx + CLEAR), b.h + 2 * (ry + CLEAR)]
+    const wider = b.w + 2 * (rx + CLEAR)
+    const taller = b.h + 2 * (ry + CLEAR)
     if (wider <= most && wider * qh <= qw * taller) qw = Math.max(qw, wider)
     else qh = Math.max(qh, taller)
   }
@@ -236,7 +251,9 @@ const place = (k: Kit, b: Block): Array<Scene.Mark> => {
   Array.forEach(b.notes, (n, i) => put(`note.${b.name}.${i}`, n, k.f.note, "text2"))
   y += 10 - GAP
   for (const it of b.items) {
-    const [x, role, dash] = [b.cx - it.w / 2, it.more ? "note" : "node", it.more ? [4, 3] : undefined] as const
+    const x = b.cx - it.w / 2
+    const role = it.more ? "note" : "node"
+    const dash = it.more ? [4, 3] : undefined
     const paint = { fill: "canvas", stroke: "edge", strokeWidth: k.m.stroke.border, ...(dash ? { dash } : {}) }
     out.push(D.rect(it.id, role, it.part, [x, y + GAP, it.w, it.h], paint, 6))
     k.taken.push([x, y + GAP, it.w, it.h])
@@ -251,32 +268,42 @@ const place = (k: Kit, b: Block): Array<Scene.Mark> => {
 /** Moves: curves bowing away from the middle, cut where they leave and reach their domains; words late, on pills. */
 const moves = (g: Layout): Array<Scene.Mark> => {
   const { k, model, conf, cx, cy, rx, ry, w, h } = g
-  const [marks, late, seen]: [Array<Scene.Mark>, Array<Scene.Mark>, Map<string, number>] = [[], [], new Map()]
+  const marks: Array<Scene.Mark> = []
+  const late: Array<Scene.Mark> = []
+  const seen: Map<string, number> = new Map()
   const inside = (b: Block, [x, y]: Pt) =>
     b === conf
       ? ((x - cx) / (rx + 4)) ** 2 + ((y - cy) / (ry + 4)) ** 2 <= 1
       : Math.abs(x - b.cx) <= b.w / 2 + 8 && Math.abs(y - b.cy) <= b.h / 2 + 8
   const of = (id: string) => g.at(nameOf(model, id))
   for (const v of model.moves) {
-    const [from, to, part] = [of(v.from), of(v.to), `moves/${v.id}`]
+    const from = of(v.from)
+    const to = of(v.to)
+    const part = `moves/${v.id}`
     const key = Array.join([from.name, to.name].sort(), " ")
     const repeat = seen.get(key) ?? 0
     seen.set(key, repeat + 1)
-    const [dx, dy, mx, my] = [to.cx - from.cx, to.cy - from.cy, (from.cx + to.cx) / 2, (from.cy + to.cy) / 2]
+    const dx = to.cx - from.cx
+    const dy = to.cy - from.cy
+    const mx = (from.cx + to.cx) / 2
+    const my = (from.cy + to.cy) / 2
     const len = Math.hypot(dx, dy) || 1
     // Curves bow away from the middle; a diagonal, through the middle, bows far enough to pass the oval.
     const away = -dy * (mx - cx) + dx * (my - cy) >= 0 ? 1 : -1
-    const [nx, ny] = [(-dy / len) * away, (dx / len) * away]
+    const nx = (-dy / len) * away
+    const ny = (dx / len) * away
     const diagonal = from !== conf && to !== conf && Math.abs(dx) > 1 && Math.abs(dy) > 1
     const bow = (diagonal ? 2 * (Math.hypot(rx * nx, ry * ny) + 16) : len * 0.15) + repeat * 56
-    const [px, py] = [mx + nx * bow, my + ny * bow]
+    const px = mx + nx * bow
+    const py = my + ny * bow
     const point = (t: number): Pt => {
       const u = 1 - t
       return [u * u * from.cx + 2 * u * t * px + t * t * to.cx, u * u * from.cy + 2 * u * t * py + t * t * to.cy]
     }
     // Where the curve leaves `from` and reaches `to`: the first of 48 steps past it, then halving that step.
     const cross = (b: Block, i: number, leaving: boolean): number => {
-      let [lo, hi] = [(i - 1) / 48, i / 48]
+      let lo = (i - 1) / 48
+      let hi = i / 48
       for (let n = 0; n < 16; n++) {
         ;[lo, hi] = inside(b, point((lo + hi) / 2)) === leaving
           ? [(lo + hi) / 2, hi]
@@ -294,13 +321,17 @@ const moves = (g: Layout): Array<Scene.Mark> => {
     const t0 = cross(from, i, true)
     while (i <= 48 && !inside(to, point(i / 48))) i++
     const t1 = i > 48 ? 1 : cross(to, i, false)
-    const [[sx, sy], [tx, ty]] = [point(t0), point(t1)]
+    const [sx, sy] = point(t0)
+    const [tx, ty] = point(t1)
     const mix = (a: number, b: number, c: number) =>
       (1 - t0) * (1 - t1) * a + ((1 - t0) * t1 + t0 * (1 - t1)) * b + t0 * t1 * c
-    const [qx, qy] = [mix(from.cx, px, to.cx), mix(from.cy, py, to.cy)]
+    const qx = mix(from.cx, px, to.cx)
+    const qy = mix(from.cy, py, to.cy)
     const el = Math.hypot(tx - qx, ty - qy) || 1
-    const [ux, uy] = [(tx - qx) / el, (ty - qy) / el]
-    const [ex, ey] = [tx - ux * (ARROW - 1), ty - uy * (ARROW - 1)]
+    const ux = (tx - qx) / el
+    const uy = (ty - qy) / el
+    const ex = tx - ux * (ARROW - 1)
+    const ey = ty - uy * (ARROW - 1)
     const c = [sx + (2 / 3) * (qx - sx), sy + (2 / 3) * (qy - sy), ex + (2 / 3) * (qx - ex), ey + (2 / 3) * (qy - ey)]
     const paint = { fill: "none", stroke: "text2", strokeWidth: k.m.stroke.edge }
     marks.push(
@@ -309,7 +340,8 @@ const moves = (g: Layout): Array<Scene.Mark> => {
     )
     if (!v.label) continue
     const b = k.box(v.label, k.f.cap, 200)
-    const [bw, bh] = [b.width + 16, b.height + 8]
+    const bw = b.width + 16
+    const bh = b.height + 8
     const spots = Array.flatMap([0, 16, 32, 48, 64], (push) =>
       Array.map([0.5, 0.4, 0.6, 0.3, 0.7], (t): Pt => {
         const [lx, ly] = point(t0 + (t1 - t0) * t)
@@ -335,7 +367,8 @@ const moves = (g: Layout): Array<Scene.Mark> => {
 }
 
 export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
-  const [m, room] = [context.look.metrics, context.width]
+  const m = context.look.metrics
+  const room = context.width
   const margin = D.marginOf(m, room)
   const g = layout(model, context, room === undefined ? Infinity : Math.max(100, room - 2 * margin) / 2)
   const marks = [
@@ -352,7 +385,8 @@ export const drawing: Diagram.Drawing<Cynefin> = (model, context) => {
     fixed: (k) => k.role === "group" || k.role === "edge"
   })
   const b = moved.marks === marks ? { x: 0, y: 0, width: g.w, height: g.h } : Scene.bounds(moved.marks)
-  const [x0, y0] = [Math.min(0, b.x), Math.min(0, b.y)]
+  const x0 = Math.min(0, b.x)
+  const y0 = Math.min(0, b.y)
   const box = { x: x0, y: y0, width: Math.max(g.w, b.x + b.width) - x0, height: Math.max(g.h, b.y + b.height) - y0 }
   return Kernel.done(D.frameScene("cynefin", m, context.measure, room, margin, box, moved.marks, {
     title: model.title,

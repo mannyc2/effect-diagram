@@ -28,7 +28,10 @@ const KEYWORDS: Record<Notation, string> = {
   railroad: "railroad-beta", ebnf: "railroad-ebnf-beta", abnf: "railroad-abnf-beta", peg: "railroad-peg-beta"
 }
 const META = /^(?:title(?:\s+(.*))?|accTitle\s*:\s*(.*)|accDescr\s*(?::\s*(.*)|\{([^}]*)\}))$/s
-const [WS, PCT, STR, ID] = [/\s+/y, /%%[^\n]*/y, /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y, /[A-Za-z_][\w-]*/y]
+const WS = /\s+/y
+const PCT = /%%[^\n]*/y
+const STR = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y
+const ID = /[A-Za-z_][\w-]*/y
 const BLOCK = /\/\*[\s\S]*?\*\//y
 // dprint-ignore: each notation's tokens, in order; "" is skipped, "=" names the token by its text
 const SPECS: Record<Notation, ReadonlyArray<readonly [string, RegExp]>> = {
@@ -263,7 +266,8 @@ const lines = (text: string): Array<Grammar.Line> => {
   const out: Array<Grammar.Line> = []
   let i = 0
   for (; i < raw.length; i++) {
-    const [start, t] = [i, String.trim(raw[i] ?? "")]
+    const start = i
+    const t = String.trim(raw[i] ?? "")
     if (t === "" || String.startsWith(t, "%%")) continue
     if (out.length > 0 && !/^(?:title(?:\s|$)|accTitle\s*:|accDescr\s*[:{])/.test(t)) break
     let s = raw[i] ?? ""

@@ -116,7 +116,8 @@ const labelColumn = (p: Prep, label: (r: number) => string, piecesW: number) => 
       Array.map(order, (r) => columnOf(r, measure({ text: label(r), font: fonts.label }).width))
     )
   )
-  const [x0, x1] = [margin + labelW + 3 * g, margin + inner - (piecesW > 0 ? piecesW + 2 * g : 0)]
+  const x0 = margin + labelW + 3 * g
+  const x1 = margin + inner - (piecesW > 0 ? piecesW + 2 * g : 0)
   const least = Math.max(plotSize?.minWidth ?? 0, name === "compact" ? 30 * g : Math.max(40 * g, labelW))
   return { labelW, x0, x1, width: x1 - x0 < least ? p.W + least - (x1 - x0) : p.W }
 }
@@ -126,7 +127,8 @@ const listNotes = (p: Prep, out: Lists, label: (r: number) => string) => {
   const { model, measure, fonts, margin, inner } = p
   for (const s of p.lineSeries) {
     for (const r of p.order) {
-      const [note, v] = [model.rows[r]?.notes?.[s] ?? "", p.valueOf(r, s)]
+      const note = model.rows[r]?.notes?.[s] ?? ""
+      const v = p.valueOf(r, s)
       if (note === "" || v === null) continue
       const box = measure({ text: `${note}: ${p.fmt(v)} (${label(r)})`, font: fonts.tick, maxWidth: inner })
       out.footnotes.push({ ...lab(box, margin, 0, "start", fonts.tick), row: r, series: s })
@@ -261,7 +263,8 @@ const startsOf = (extra: ReadonlyArray<number>, n: number, first: number, step: 
 const labelsNeed = (p: Prep, rows: ReadonlyArray<number>, label: (r: number) => string, room: number): number => {
   let need = 0
   for (const r of rows) {
-    const [l, box] = [label(r), p.lines(label(r), room)]
+    const l = label(r)
+    const box = p.lines(label(r), room)
     if (box.width > room || box.lines.length > 2) {
       need = Math.max(need, columnFor(p.measure, p.fonts.label, l, 2) + p.g)
     }
@@ -318,7 +321,8 @@ const categoryLabels = (
 /** Vertical columns: categories across under the plot, the value axis up the left. */
 const upright = (p: Prep, out: Lists): Frame => {
   const { model, m, g, measure, fonts, margin, inner, order, n, barSeries, valueOf, fmt } = p
-  let [top, width] = [p.top, p.W]
+  let top = p.top
+  let width = p.W
   if (p.legendH > 0) top += p.legendH + 2 * g
   const valueTitle = p.valueTitle && lab(p.valueTitle, margin, top, "start", fonts.axis)
   top += p.valueTitle?.height ?? 0
@@ -376,10 +380,8 @@ const upright = (p: Prep, out: Lists): Frame => {
       if (box.width > (nb > 1 ? sub : sub + step * padding) - g) {
         need = Math.max(need, (box.width + g) / (nb > 1 ? (1 - padding) / nb : 1))
       }
-      const [pieces, top] = [
-        [{ text, box, font: fonts.value, series: s }],
-        v >= base ? y(v) - g - box.height : y(v) + g
-      ]
+      const pieces = [{ text, box, font: fonts.value, series: s }]
+      const top = v >= base ? y(v) - g - box.height : y(v) + g
       out.values.push({ row: r, pieces, x: bx + w / 2, top, anchor: "middle", halo: true })
     }))
   if (need > step + 0.01) width = p.W + (need - step) * Math.max(1, n + padding)
@@ -424,7 +426,8 @@ const points = (
   for (const s of p.lineSeries) {
     Array.forEach(p.order, (r, k) => {
       const row = p.model.rows[r]
-      const [note, v] = [row?.notes?.[s] ?? "", p.valueOf(r, s)]
+      const note = row?.notes?.[s] ?? ""
+      const v = p.valueOf(r, s)
       if (row === undefined || note === "" || v === null) return
       const box = measure({ text: note, font: fonts.tick })
       const px = Number.clamp(o.at(k), {
@@ -445,7 +448,8 @@ const points = (
 }
 
 export const layout = (model: XyChart, context: Diagram.DrawEnv) => {
-  const [p, out] = [prepare(model, context), emptyLists()]
+  const p = prepare(model, context)
+  const out = emptyLists()
   const frame = p.vertical ? upright(p, out) : across(p, out)
   let height = frame.height
   if (out.footnotes.length > 0) {

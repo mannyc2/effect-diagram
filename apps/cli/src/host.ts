@@ -378,7 +378,9 @@ export const watching = <E, R>(
   files: ReadonlyArray<string>
 ) =>
   Effect.gen(function*() {
-    const [read, fs, path] = [yield* knobs, yield* FileSystem.FileSystem, yield* Path.Path]
+    const read = yield* knobs
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const watched = [Option.getOrElse(given, () => "effect-diagram.config.ts"), ...files]
     // As Bun keeps its modules: by their real paths.
     const folders = yield* Effect.forEach(

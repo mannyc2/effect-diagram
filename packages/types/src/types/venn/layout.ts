@@ -52,7 +52,8 @@ const pairwise = (subsets: ReadonlyArray<Subset>): Array<Subset> => {
       Array.forEach(members.slice(i + 1), (b) => {
         if (present.has(keyOf([a, b]))) return
         present.add(keyOf([a, b]))
-        const [x, y] = [sizes.get(a), sizes.get(b)]
+        const x = sizes.get(a)
+        const y = sizes.get(b)
         added.push({ sets: [a, b], size: x !== undefined && y !== undefined ? Math.min(x, y) / 4 : 2.5 })
       }))
   }
@@ -70,7 +71,8 @@ const lens = (r1: number, r2: number, d: number): number => {
 
 /** How far apart two circles sit for their overlap to have the given area. */
 const apart = (r1: number, r2: number, area: number): number => {
-  let [low, high] = [Math.abs(r1 - r2), r1 + r2]
+  let low = Math.abs(r1 - r2)
+  let high = r1 + r2
   if (!(area > 0)) return high
   if (area >= Math.PI * Math.min(r1, r2) ** 2) return low
   for (let i = 0; i < 48; i++) {
@@ -95,7 +97,8 @@ const margin = (
     const within = k < inside.length
     const c = circles[(within ? inside[k] : outside[k - inside.length]) ?? -1]
     if (c === undefined) continue
-    const [dx, dy] = [x - c.x, y - c.y]
+    const dx = x - c.x
+    const dy = y - c.y
     const room = (within ? 1 : -1) * (c.r - Math.sqrt(dx * dx + dy * dy))
     if (room < best) {
       if (room < floor) return room
@@ -122,12 +125,13 @@ export const spot = (circles: ReadonlyArray<Circle>, inside: ReadonlyArray<numbe
     (s, c) => (s === undefined || c.r < s.r ? c : s)
   )
   if (smallest === undefined) return { x: 0, y: 0, margin: -Infinity }
-  const [cx, cy, r] = [
-    Number.sumAll(Array.map(own, (c) => c.x)) / own.length,
-    Number.sumAll(Array.map(own, (c) => c.y)) / own.length,
-    smallest.r
-  ]
-  let [x, y, best, off] = [cx, cy, margin(circles, inside, outside, cx, cy, -Infinity), 0]
+  const cx = Number.sumAll(Array.map(own, (c) => c.x)) / own.length
+  const cy = Number.sumAll(Array.map(own, (c) => c.y)) / own.length
+  const r = smallest.r
+  let x = cx
+  let y = cy
+  let best = margin(circles, inside, outside, cx, cy, -Infinity)
+  let off = 0
   const consider = (px: number, py: number): boolean => {
     const m = margin(circles, inside, outside, px, py, best - r * 1e-9)
     if (!(m > best - r * 1e-9)) return false
@@ -184,7 +188,8 @@ const wantedOf = (subsets: ReadonlyArray<Subset>, out: ReadonlyArray<Circle>): M
   const index = new Map(Array.map(out, (c, i) => [c.id, i]))
   const wanted = new Map<number, number>()
   for (const s of pairwise(subsets)) {
-    const [a, b] = [index.get(s.sets[0] ?? ""), index.get(s.sets[1] ?? "")]
+    const a = index.get(s.sets[0] ?? "")
+    const b = index.get(s.sets[1] ?? "")
     if (s.sets.length !== 2 || a === undefined || b === undefined || a === b) continue
     wanted.set(Math.min(a, b) * n + Math.max(a, b), apart(nth(out, a).r, nth(out, b).r, s.size))
   }
@@ -209,7 +214,9 @@ const triangle = (
     nth(out, 2).x = Number.clamp(x, { minimum: -ac, maximum: ac })
     nth(out, 2).y = Math.sqrt(Math.max(ac * ac - x * x, 0))
     if (!triple || spot(out, [0, 1, 2], []).margin > widest * 0.12) break
-    ;[ab, ac, bc] = [ab * 0.94, ac * 0.94, bc * 0.94]
+    ab = ab * 0.94
+    ac = ac * 0.94
+    bc = bc * 0.94
   }
 }
 
@@ -231,19 +238,28 @@ const relax = (
       ? [Math.cos(angle) * ring, Math.sin(angle) * ring]
       : [(i % columns) * (2 * widest + gap), Math.floor(i / columns) * (2 * widest + gap)]
   })
-  const [dx, dy, pulls] = [new Float64Array(n), new Float64Array(n), new Int32Array(n)]
+  const dx = new Float64Array(n)
+  const dy = new Float64Array(n)
+  const pulls = new Int32Array(n)
   for (let round = 0, rounds = Math.min(300, Math.floor(3e6 / (n * n))); round < rounds; round++) {
     dx.fill(0)
     dy.fill(0)
     pulls.fill(0)
     for (let a = 0; a < n; a++) {
       for (let b = a + 1; b < n; b++) {
-        const [overlap, ca, cb] = [wanted.get(a * n + b), nth(out, a), nth(out, b)]
+        const overlap = wanted.get(a * n + b)
+        const ca = nth(out, a)
+        const cb = nth(out, b)
         const away = ca.r + cb.r + gap
-        let [ux, uy] = [cb.x - ca.x, cb.y - ca.y]
+        let ux = cb.x - ca.x
+        let uy = cb.y - ca.y
         let length = Math.hypot(ux, uy)
         if (overlap === undefined && length >= away) continue
-        if (length < 1e-9) [ux, uy, length] = [Math.cos(a + b), Math.sin(a + b), 1]
+        if (length < 1e-9) {
+          ux = Math.cos(a + b)
+          uy = Math.sin(a + b)
+          length = 1
+        }
         const move = (length - (overlap ?? away)) / 2 / length
         dx[a] = (dx[a] ?? 0) + ux * move
         dy[a] = (dy[a] ?? 0) + uy * move
@@ -255,7 +271,10 @@ const relax = (
     }
     Array.forEach(out, (c, i) => {
       const pull = pulls[i] ?? 0
-      if (pull > 0) [c.x, c.y] = [c.x + (dx[i] ?? 0) / pull, c.y + (dy[i] ?? 0) / pull]
+      if (pull > 0) {
+        c.x = c.x + (dx[i] ?? 0) / pull
+        c.y = c.y + (dy[i] ?? 0) / pull
+      }
     })
   }
 }
@@ -298,9 +317,11 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
       if (d >= a.r + b.r || d <= Math.abs(a.r - b.r) || d === 0) return
       const along = (a.r * a.r - b.r * b.r + d * d) / (2 * d)
       const up = Math.sqrt(Math.max(a.r * a.r - along * along, 0))
-      const [mx, my] = [a.x + ((b.x - a.x) * along) / d, a.y + ((b.y - a.y) * along) / d]
+      const mx = a.x + ((b.x - a.x) * along) / d
+      const my = a.y + ((b.y - a.y) * along) / d
       for (const sign of [1, -1]) {
-        const [x, y] = [mx + (sign * up * (b.y - a.y)) / d, my - (sign * up * (b.x - a.x)) / d]
+        const x = mx + (sign * up * (b.y - a.y)) / d
+        const y = my - (sign * up * (b.x - a.x)) / d
         if (within(x, y, a, b)) corners.push({ x, y, a, b })
       }
     }))
@@ -313,10 +334,8 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
     )
     return inside ? whole(small) : undefined
   }
-  const [cx, cy] = [
-    Number.sumAll(Array.map(corners, (p) => p.x)) / corners.length,
-    Number.sumAll(Array.map(corners, (p) => p.y)) / corners.length
-  ]
+  const cx = Number.sumAll(Array.map(corners, (p) => p.x)) / corners.length
+  const cy = Number.sumAll(Array.map(corners, (p) => p.y)) / corners.length
   const ring = Array.sortWith(corners, (p) => Math.atan2(p.y - cy, p.x - cx), Number.Order)
   const points = [ring[0]?.x ?? 0, ring[0]?.y ?? 0]
   Array.forEach(ring, (from, i) => {
@@ -333,7 +352,10 @@ export const region = (list: ReadonlyArray<Circle>): Scene.Outline | undefined =
         c.x + c.r * Math.cos(start + sweep / 2) - (from.x + to.x) / 2,
         c.y + c.r * Math.sin(start + sweep / 2) - (from.y + to.y) / 2
       )
-      if (width < narrowest) [narrowest, best] = [width, { c, start, sweep }]
+      if (width < narrowest) {
+        narrowest = width
+        best = { c, start, sweep }
+      }
     }
     if (best === undefined) D.lines(points, to.x, to.y)
     else arc(points, best.c.x, best.c.y, best.c.r, best.start + Math.PI / 2, best.start + best.sweep + Math.PI / 2)

@@ -284,7 +284,8 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void =>
     emitSpaces(undefined)
     let n = 0
     const emitRel = (r: Model["relations"][number]) => {
-      const [a, b] = [lollipops.get(r.from), lollipops.get(r.to)]
+      const a = lollipops.get(r.from)
+      const b = lollipops.get(r.to)
       if (a !== undefined || b !== undefined) {
         const l = a ?? b
         if (l?.id !== `interface${n++}` || (a && b)) said(`the lollipop ${l?.id} is renumbered`)

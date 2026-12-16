@@ -8,18 +8,24 @@
  * tinted boxes with captions. Edge labels go inline, or as numbered notes under the drawing. Layout problems are
  * deduplicated by code and `at`. Schema-free.
  *
+ * With it, the helpers of the types that draw cards and compartments (class, ER, state, use case, requirement, agent
+ * flow, C4, block): warnings for parts left out, notes linked to what they are for, and the hollow triangle of a
+ * generalisation.
+ *
  * Its stages: graphPrepare.ts (the spec, measured), graphArrange.ts (before and after layout) and graphPaint.ts
  * (painting and the frame), on graphGeometry.ts.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Part from "@effect-diagram/doc/Part"
+import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type { DrawEnv, Form } from "../run/diagramTypes.ts"
 import { type Arranged, arranged, place } from "./graphArrange.ts"
 import { canvas, frame, paintGroupsAndLines, paintNodes, placeLabels } from "./graphPaint.ts"
-import { prepare, type Prepared, type Spec, STACKED } from "./graphPrepare.ts"
+import { type EdgeSpec, type NodeSpec, prepare, type Prepared, type Spec, STACKED } from "./graphPrepare.ts"
+
 /** How a graph type's `edges` are keyed, as the catalog keys them: an id, else `from->to`, else `#index`. */
 export const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 
@@ -67,3 +73,57 @@ export const forms: ReadonlyArray<Form<unknown>> = [
  * it (architecture, block, c4, swimlane, flowchart) list it themselves.
  */
 export const engines: ReadonlyArray<Layout.Engine> = [Layout.layered, Layout.manual]
+
+/** A hollow triangle marker shared by class inheritance and use-case generalization. */
+export const TRIANGLE = { path: "M0 0L1 0.5L0 1Z", size: 10, filled: false } as const
+
+/** Pushes an `omitted` warning onto `problems`. */
+export const omit = (problems: Array<Problem.Problem>, at: string, message: string): [] => (
+  problems.push(Problem.make("omitted", at, message)), []
+)
+
+/** Pushes an `omitted` warning for an edge whose `from` or `to` names no part. */
+export const missingEnd = (
+  problems: Array<Problem.Problem>,
+  coll: string,
+  key: string,
+  fromMissing: boolean,
+  singular: string,
+  target: string
+): [] => (
+  problems.push(
+    Problem.make(
+      "omitted",
+      `/${coll}/${key}/${fromMissing ? "from" : "to"}`,
+      `the ${singular} ${key} names no ${target}`
+    )
+  ), []
+)
+
+/** Appends note nodes and dotted `#for` edges onto `nodes` and `edges`. */
+export const addNotes = <N extends { readonly id: string; readonly text: string; readonly for?: string | undefined }>(
+  list: ReadonlyArray<N> | undefined,
+  nodes: Array<NodeSpec>,
+  edges: Array<EdgeSpec>,
+  target: (id: string) => string | undefined,
+  group?: (id: string | undefined) => string | undefined
+): void => {
+  for (const n of list ?? []) {
+    const key = `notes/${n.id}`
+    const to = n.for === undefined ? undefined : target(n.for)
+    nodes.push({ key, id: n.id, element: n, label: n.text, shape: "note", group: group?.(n.for) })
+    if (to !== undefined) {
+      edges.push({
+        key: `${key}#for`,
+        part: key,
+        id: n.id,
+        element: n,
+        from: key,
+        to,
+        line: "dotted",
+        head: "none",
+        tail: "none"
+      })
+    }
+  }
+}

@@ -52,7 +52,7 @@ import * as String from "effect/String"
 import type * as Fit from "./Fit.ts"
 import type { Choice, Override, Placeless } from "./internal/catalog/catalogTypes.ts"
 import { valueSpec } from "./internal/catalog/values.ts"
-import { says } from "./internal/kits/describe.ts"
+import { says } from "./internal/kits/draw.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {

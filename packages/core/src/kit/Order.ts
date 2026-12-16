@@ -26,7 +26,7 @@ import type * as Fit from "../Fit.ts"
 import * as Compose from "../internal/kits/compose.ts"
 import type { Box } from "../internal/kits/dodge.ts"
 import { fontOf, lines, quarter, text as markText } from "../internal/kits/draw.ts"
-import { type Named, targetsOf } from "../internal/kits/targets.ts"
+import { type Named, targetsOf } from "../internal/kits/rules.ts"
 
 /** Standard LR/TB responsive pair (`wide` then `narrow`, neither tightening). */
 export const wideNarrow = <M>(needs?: Fit.Form<M>["needs"]): ReadonlyArray<Fit.Form<M>> => [

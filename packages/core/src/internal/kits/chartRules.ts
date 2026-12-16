@@ -9,7 +9,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Targets from "./targets.ts"
+import * as Targets from "./rules.ts"
 
 /** A part a rule may name: its collection, its key and its element (for selectors). */
 export interface Named {

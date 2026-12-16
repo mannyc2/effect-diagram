@@ -1,7 +1,8 @@
 /**
  * What a graph type describes, and its measuring: the spec (`Spec` and its parts), and `prepare`, which measures every
  * label once, sizes each shape round its label from the look's outline, expands the author's rules to part keys, and
- * builds the engine's graph.
+ * builds the engine's graph; and `needs`, what the measured graph needs before layout, for a form's `needs`
+ * (`Fit.Form.needs`), against the layered engine's least width (`Layout.leastWidth`).
  */
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
@@ -12,10 +13,12 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+import type * as Fit from "../../Fit.ts"
 import type { DrawEnv } from "../run/diagramTypes.ts"
 import { fontOf, marginOf, type SubPath } from "./draw.ts"
 import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
-import { named, targetsOf } from "./targets.ts"
+import { named, targetsOf } from "./rules.ts"
+
 /**
  * What each node, line and group of a spec is: a part of the model, by its key (`nodes/review`), its id, and the
  * element itself, for selectors and look rules.
@@ -634,3 +637,24 @@ export const STACKED: ReadonlyArray<Layout.Rule> = [{ _tag: "Order", targets: []
   targets: [],
   axis: "x"
 }]
+
+/**
+ * What a graph needs (`Fit.Form.needs`), from its measured parts before layout: laid out by the layered engine with no
+ * rules but its groups' (a group's direction, engine or gap), at least its least width (each group's own inside its
+ * parent's, as the composer lays them out) or its title, and the margins (the frame never draws narrower); its
+ * smallest text at most its nodes' labels' and its groups' captions'. Otherwise nothing.
+ */
+export const needs = (p: Prepared): Fit.Need => {
+  const { graph: g, margin, title } = p
+  if (p.picked.engine.name !== Layout.layered.name || Array.some(g.rules, (r) => r._tag !== "Group")) {
+    return { width: 0, smallestText: 0 }
+  }
+  let smallest = Infinity
+  for (const t of [...p.nodes, ...p.groups]) {
+    if (t.s.hidden !== true && t.text !== undefined && Array.some(t.text.lines, (l) => l !== "")) {
+      smallest = Math.min(smallest, t.font.size)
+    }
+  }
+  const width = Layout.leastWidth(Layout.layered, g, p.spacing, { engines: p.engines })
+  return { width: Math.max(width, title?.width ?? 0) + 2 * margin, smallestText: smallest === Infinity ? 0 : smallest }
+}

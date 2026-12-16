@@ -14,7 +14,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import * as Unhonored from "../../core/src/internal/kits/unhonored.ts"
+import * as Rules from "../../core/src/internal/kits/rules.ts"
 import * as Place from "../../layout/src/internal/layout/place.ts"
 import { at, edge, end, fan, grouped, place, SPACING, W } from "./layout-graphs.ts"
 import { Toy } from "./toy.ts"
@@ -257,7 +257,7 @@ describe("Layout helpers", () => {
           ]
         }
       } as unknown as Diagram.DrawEnv
-      const nudged = Unhonored.nudge(
+      const nudged = Rules.nudge(
         "test",
         ctx,
         { marks: [rect, edgeMark], points: { "nodes/a": { x: 10, y: 10 } } },
@@ -276,7 +276,7 @@ describe("Layout helpers", () => {
         op: "remove",
         path: "/layout/rules/1"
       }])
-      expect(Unhonored.honorsNone("test", [{ _tag: "Pin", part: "a", x: 0 }])[0]?.fix).toEqual([
+      expect(Rules.honorsNone("test", [{ _tag: "Pin", part: "a", x: 0 }])[0]?.fix).toEqual([
         { op: "remove", path: "/layout/rules/0" }
       ])
     }))

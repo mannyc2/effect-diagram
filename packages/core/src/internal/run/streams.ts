@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import type { Diagram, Drawable, Drawn, DrawOptions, Picture } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
-import { drawnOf } from "./drawn.ts"
+import { drawnOf } from "./pipeline.ts"
 import * as Json from "./prefix.ts"
 
 const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))

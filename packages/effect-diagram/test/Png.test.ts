@@ -196,6 +196,57 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png", (it) => {
       }
     }))
 
+  it.effect("keeps a line that keeps its width, scaled to nothing, as it is: no line of infinite width", () =>
+    Effect.gen(function*() {
+      const seen: Array<string> = []
+      const fake = Layer.succeed(
+        Png.Rasterizer,
+        Png.Rasterizer.of({ rasterize: (svg) => Effect.sync(() => (seen.push(svg), new Uint8Array())) })
+      )
+      // A box shrunk to nothing as a pop-in starts (its pose's scale 0): its world map flattens the plane, so there is
+      // no width to divide its line by. It is written as given, 2 px wide under a map that draws nothing.
+      const box: Scene.Mark = {
+        _tag: "Rect",
+        id: "box",
+        role: "node",
+        x: 10,
+        y: 10,
+        width: 40,
+        height: 20,
+        pose: { scale: 0 },
+        paint: { fill: "none", stroke: "#000", strokeWidth: 2, strokeScaling: "fixed", dash: [4, 2] }
+      }
+      yield* Png.write(scene(100, 50, [box]), { scale: 1 }).pipe(Effect.provide(fake))
+      const svg = seen[0] ?? ""
+      expect(svg).not.toMatch(/Infinity|NaN/)
+      expect(svg).toContain(`stroke-width="2"`)
+      expect(svg).toContain(`stroke-dasharray="4 2"`)
+    }))
+
+  it.effect("draws a fading mark wholly off the canvas above or to the left, which resvg cannot, as nothing", () =>
+    Effect.gen(function*() {
+      // resvg 2.6 panics on a layer (an opacity under 1) whose box misses its canvas above or to the left: WASM throws
+      // `unreachable` and the native module aborts. A zoomed camera leaves a morph's entering marks there.
+      const fading = (id: string, x: number, y: number, opacity: number): Scene.Mark => ({
+        _tag: "Rect",
+        id,
+        role: "node",
+        x,
+        y,
+        width: 20,
+        height: 20,
+        paint: { fill: "#000", opacity }
+      })
+      const png = yield* Png.write(
+        scene(100, 50, [fading("left", -500, 10, 0.5), fading("above", 10, -500, 0.25), fading("gone", 10, 10, 0)]),
+        { scale: 1, background: "#fff" }
+      )
+      // Nothing of the three is drawn: every pixel is the white it is laid on.
+      const rgba = yield* pixels(png)
+      expect([rgba.width, rgba.height]).toEqual([100, 50])
+      expect(Array.every(Array.fromIterable(rgba.data), (b) => b === 255)).toBe(true)
+    }))
+
   it.effect("S5: scopes CSS variable resolution strictly to <style> blocks (never mutates <title> or <tspan>)", () =>
     Effect.gen(function*() {
       const r = yield* Png.Rasterizer

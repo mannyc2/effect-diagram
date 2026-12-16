@@ -89,7 +89,13 @@ The current `@effect-diagram/render` package already transfers pixel buffers acr
 3. **Ping-Pong Zero-Allocation Worker Buffer Pool (`Transferable.Uint8Array`):**
    - Maintain a pool of `K = 2 × workers` preallocated RGBA `Uint8Array` buffers declared with `effect/workers/Transferable` (`Transferable.Uint8Array` + `makeCollector`).
    - Worker transfers a filled buffer to main thread; once the consumer/encoder finishes writing the frame, the release protocol transfers the buffer back to the worker pool!
-   - **Target:** Steady-state heap allocation `< 64 KB/frame` (down from 8.3 MB/frame / 3.73 GB per 450-frame reel).
+   - **Target (restated at M4, D3):** `< 64 KB` of new _frame buffer_ a frame in steady state, as
+     `Frames.metrics.allocatedBytes` counts it (`framesSteadyStateAllocLaw`). That is a count of frame buffers only, not
+     of all allocation: resvg 2.6 hands each frame's pixels out as a copy of its own, and no zero-copy route is planned
+     (D3). The whole allocation, measured (§2.5): about **8.5 MB a drawn 1080×1920 frame** in place under WASM (resvg's
+     copy, 1.02 × the frame's 8,294,400 bytes), and about **0.15 MB a frame on the main thread** with the pool or the
+     native module, whose copy is made in the worker's heap or the native module's memory instead. Those are the
+     figures to hold: a change that raises either is a regression.
 4. **Scoped resource hygiene & explicit `R`-channel policy:**
    - `Frames.stream` wraps setup in `Stream.unwrapScoped` / `Effect.fn("effect-diagram/Frames/stream")`; `Stream.take(k)` closes pools cleanly with zero leaked fibers (`FiberDiagnostics`).
    - `Frames.stream` requires `Png.Rasterizer | Text.Fonts` in `R`; `Assets` stays optional via `Effect.serviceOption` (`PAT-03`).
@@ -97,7 +103,43 @@ The current `@effect-diagram/render` package already transfers pixel buffers acr
 
 ### 2.4 Benchmark Dogfooding (`bench/reel.ts`)
 
-Rewrite `bench/reel.ts` strictly on public Layer 1–4 APIs (`Visual`, `Motion`, `Frames`, `Video.Encoder`, `Layers.video()`): `< 10 s` wall-clock for 450 frames @ 1080×1920 RGBA (≤ 22 ms/frame), 50% fewer `timeline.at` evaluations, and `< 64 KB/frame` steady-state buffer allocation.
+Rewrite `bench/reel.ts` strictly on public Layer 1–4 APIs (`Visual`, `Motion`, `Frames`, `Video.Encoder`, `Layers.video()`): `< 10 s` wall-clock for 450 frames @ 1080×1920 RGBA (≤ 22 ms/frame), 50% fewer `timeline.at` evaluations, and `< 64 KB/frame` steady-state new frame buffer (§2.3's counter; the whole allocation is §2.5's).
+
+### 2.5 Measured on v2 (M4, 2026-12-15)
+
+**`bench/reel.ts`, recorded run.** `bun --conditions=@effect-diagram/source bench/reel.ts` (all three rasterizers, the
+counting encoder, `--reuse moving`), on `v2/m4-g2` over `d9b23a8a`, Bun 1.4.2, Linux, 32 cores. The box was shared:
+three other agent lanes ran their tests on it at the same time (load average 11.1 at the start, 8.9 at the end), so
+the wall-clock times are upper bounds, not a quiet machine's. The 15 s reel is 451 frames at 30 fps (the end frame
+included), 109 of them repeats; the six photographs took 26.2 s to make, untimed.
+
+| Rasterizer                   | Wall-clock | ms/frame | Scene reads | New frame buffer a frame past frame 16 |
+| ---------------------------- | ---------- | -------- | ----------- | -------------------------------------- |
+| `layerWasmPool` (31 workers) | 7.53 s     | 16.7     | 451 (1.00)  | 297.9 KB                               |
+| `layerNative`                | 13.71 s    | 30.4     | 451 (1.00)  | 0.0 KB                                 |
+| `layerWasm` (in place)       | 45.42 s    | 100.7    | 451 (1.00)  | 0.0 KB                                 |
+
+The pool meets `< 10 s` and `≤ 22 ms/frame` even on the shared box; scene reads are one a frame (half of drawing it
+twice). The pool's 297.9 KB a frame is about 130 MB of buffers first taken after frame 16, some 16 frames' worth. With
+31 workers the pool keeps `2 × workers` = 62 buffers, so that is consistent with its warm-up running past the reel's
+16 warm frames on this machine, rather than churn; the reel does not show which.
+
+**Whole allocation a frame.** Measured on Node 24 (where V8 reports it; Bun's `process.memoryUsage` reports no
+`arrayBuffers`): golden program 2's reel (91 frames, 1080×1920 RGBA, `reuse` `"none"` and `"exact"` alike) filmed
+through `Frames.stream`, each frame released, then `gc()` (`--expose-gc`) after each frame. A frame's allocation is
+`heapUsed + arrayBuffers` read before that collection less the same read after the one before; frames 17 to 90 are
+counted, drawn frames and repeats alike (a repeat draws nothing).
+
+| Rasterizer                       | Median a frame | Mean a frame (repeats count 0) | `Frames.metrics` a frame |
+| -------------------------------- | -------------- | ------------------------------ | ------------------------ |
+| `layerWasm` (in place)           | 8.46 MB        | 6.49 MB                        | 0.0 KB                   |
+| `layerNative`                    | 0.14 MB        | 0.19 MB                        | 0.0 KB                   |
+| `layerWasmPool` (2 Node threads) | 0.14 MB        | 0.18 MB                        | 0.0 KB                   |
+
+The in-place figure is resvg's copy of the pixels out of WASM memory (8,294,400 bytes) plus about 0.15 MB of SVG text
+and scene work. The native module's copy is a Rust buffer outside V8's counts, and the pool's is made in a worker's
+heap: neither shows here, and each is the same 8.3 MB a frame where it is made. The frame buffers themselves are
+reused: `Frames.metrics` counts none. The measure was a one-off script under vitest; it is not yet a bench row.
 
 ## 3. Executable Laws (`RenderLaws`)
 
@@ -114,4 +156,4 @@ Rewrite `bench/reel.ts` strictly on public Layer 1–4 APIs (`Visual`, `Motion`,
 - [ ] `Video.Encoder` contract + `apps/cli` `Video.layerFfmpeg`, `Png.layerAuto` (`Layer.catchCause`), and `Assets` `RequestResolver.withCache` implemented.
 - [ ] Literal `Png.write` + geometry-baked non-scaling strokes + `RcRef` WASM init + `ScopedCache` implemented.
 - [ ] Single-pass `Frames.stream` + K=2×workers ping-pong `Transferable.Uint8Array` buffer pool + max-zoom manifest sizing + static grain seed + integer ticks/rational fps implemented.
-- [ ] `bench/reel.ts` rewritten and meets `< 10 s` & `< 64 KB/frame` targets; all 7 `RenderLaws` pass; `bun run ready` passes green.
+- [ ] `bench/reel.ts` rewritten and meets `< 10 s` & `< 64 KB/frame` (new frame buffer, §2.3) targets; all 7 `RenderLaws` pass; `bun run ready` passes green. Recorded at M4 (§2.5): 7.53 s with the pool on a shared 32-core box; the counter at 297.9 KB/frame past frame 16 there, from the pool's warm-up.

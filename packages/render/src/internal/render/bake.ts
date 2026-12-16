@@ -7,7 +7,8 @@
  * - under one that stretches or skews it, its shape baked: the outline mapped into the drawing's space and drawn as a
  *   path whose own transform undoes its groups' and the camera's maps, so nothing maps its line at all.
  *
- * Text, icons and pictures are left as they are, and so is a mark cut by a clip or under a map that cannot be undone.
+ * Text, icons and pictures are left as they are, and so is a mark cut by a clip, under a map that cannot be undone, or
+ * shrunk to nothing (drawn as nothing, its line has no width to divide).
  * Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -88,7 +89,8 @@ const bakeMark = (scene: Scene.Scene, alone: Scene.Scene, m: Scene.Mark): Scene.
   const even = evenScale(world)
   if (even !== undefined) {
     const k = even * fit
-    return Math.abs(k - 1) <= EPS ? m : { ...m, paint: thinner(paint, k) }
+    // A map that shrinks it to nothing (a pop-in's scale 0) draws no line, so its width is left as given.
+    return Math.abs(k - 1) <= EPS || !(k > EPS) ? m : { ...m, paint: thinner(paint, k) }
   }
   const undo = invert(world)
   if (undo === undefined) return m

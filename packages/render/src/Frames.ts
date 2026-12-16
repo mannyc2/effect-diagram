@@ -63,6 +63,7 @@ import { facesOf, fontKey } from "./internal/render/faces.ts"
 import * as Layers from "./internal/render/layers.ts"
 import { stored } from "./internal/render/png.ts"
 import { pictureAt } from "./internal/render/resvg.ts"
+import { dropUnseen } from "./internal/render/unseen.ts"
 import { noiseTile } from "./internal/scene/svgDefs.ts"
 import * as Png from "./Png.ts"
 import * as Svg from "./Svg.ts"
@@ -406,7 +407,7 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
     if (known !== undefined) return known
     const given = kept.get(i) ?? evaluate(i)
     kept.delete(i)
-    const baked = bakeFixedStrokes(given)
+    const baked = bakeFixedStrokes(dropUnseen(given))
     const scene = planner === undefined ? baked : Layers.snapped(baked, scale)
     const out = { given, scene, layers: planner === undefined ? [] : planner.read(scene) }
     reads.set(i, out)

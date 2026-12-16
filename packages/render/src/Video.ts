@@ -19,6 +19,7 @@ import * as Units from "@effect-diagram/scene/Units"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import type * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -67,6 +68,13 @@ export class Encoder extends /*#__PURE__*/ Context.Service<Encoder, {
     options: EncodeOptions
   ) => Effect.Effect<EncodeReport, VideoError | E, R>
 }>()("effect-diagram/Video/Encoder") {}
+
+/**
+ * A layer that provides the `Encoder`, failing with `E` and needing `R` as it builds: a host's (`layerFfmpeg`, a page's
+ * WebCodecs) or a program's own, swapped in where the program is run (`Effect.provide(videoLayer)`).
+ * @stability unstable
+ */
+export type EncoderLayer<E = never, R = never> = Layer.Layer<Encoder, E, R>
 
 /** The length of `frames` frames at a rate, in ms. */
 export const durationOf = (frames: number, fps: Units.Fps): number =>

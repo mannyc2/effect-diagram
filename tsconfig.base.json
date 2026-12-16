@@ -97,7 +97,8 @@
           },
           {
             // The core: effect/TextDiff behind Patch.diff matches list elements by id (14.4 operations against 92.0
-            // by position on 60-node lists, measured in research). The unstable modules the declared API imports.
+            // by position on 60-node lists, measured in research). Unstable modules need no list: unstableApiUsage is
+            // off (above).
             "include": [
               "**/packages/doc/src/**/*.ts",
               "**/packages/grammar/src/**/*.ts",
@@ -117,29 +118,17 @@
               "**/packages/testing/src/**/*.ts",
               "**/packages/effect-diagram/src/**/*.ts"
             ],
-            "options": {
-              "allowedExperimentalApis": ["effect/TextDiff"],
-              "allowedUnstableApis": [
-                "effect/Graph",
-                "effect/Arbitrary",
-                "effect/FileSystem",
-                "effect/Path",
-                "effect/Terminal",
-                "effect/encoding",
-                "effect/cli",
-                "effect/rpc",
-                "effect/ai"
-              ]
-            }
+            "options": { "allowedExperimentalApis": ["effect/TextDiff"] }
           },
           {
             // The views (step 12): Effect ships Effect UI inside effect, and only src/ui may import it (oxlint). Effect
             // 4.2.1 retagged all of effect/ui from unstable to experimental, so the views are the one place besides
             // effect/TextDiff where an experimental module is allowed, the views themselves too (they use each other).
-            // These lists replace the core's, so they repeat them and add effect/ui. They do not quiet apiStabilityLeak
-            // (tsgo 0.76.0): an export here that exposes an effect/ui type, in a parameter too, is tagged
-            // `@stability experimental` itself, as the declared ui/BoardView.ts and ui/testing.ts are. The board's view
-            // (BoardView.ts, `effect-diagram/BoardView`) is one of them: it writes its plugins on effect/ui.
+            // This list replaces the core's, so it repeats effect/TextDiff and adds effect/ui. It does not quiet
+            // apiStabilityLeak (tsgo 0.76.0): an export here that exposes an effect/ui type, in a parameter too, is
+            // tagged `@stability experimental` itself, as the declared ui/BoardView.ts and ui/testing.ts are. The
+            // board's view (BoardView.ts, `effect-diagram/BoardView`) is one of them: it writes its plugins on
+            // effect/ui.
             "include": [
               "**/packages/board/src/ui/**/*.ts",
               "**/packages/effect-diagram/src/ui/**/*.ts",
@@ -154,26 +143,14 @@
                 "@effect-diagram/board/ui",
                 "effect-diagram/BoardView",
                 "@effect-diagram/board/BoardView"
-              ],
-              "allowedUnstableApis": [
-                "effect/Graph",
-                "effect/Arbitrary",
-                "effect/FileSystem",
-                "effect/Path",
-                "effect/Terminal",
-                "effect/encoding",
-                "effect/cli",
-                "effect/rpc",
-                "effect/ai",
-                "effect/ui"
               ]
             }
           },
           {
             // AG-UI (spec 07 §2.1): Effect 4.2.1 tags effect/ai's AgUi, AgUiSchema and AgUiServer experimental, and the
             // agent's AgUi subpath is built on them, as is its law (the tests' block below allows them for the tests).
-            // These lists replace the core's, so they repeat them and add the three. AgUi's exports that expose them are
-            // tagged `@stability experimental`.
+            // This list replaces the core's, so it repeats effect/TextDiff and adds the three. AgUi's exports that
+            // expose them are tagged `@stability experimental`.
             "include": [
               "**/packages/agent/src/AgUi.ts",
               "**/packages/effect-diagram/src/AgUi.ts",
@@ -187,25 +164,13 @@
                 "effect/ai/AgUiServer",
                 "@effect-diagram/agent/AgUi",
                 "effect-diagram/AgUi"
-              ],
-              "allowedUnstableApis": [
-                "effect/Graph",
-                "effect/Arbitrary",
-                "effect/FileSystem",
-                "effect/Path",
-                "effect/Terminal",
-                "effect/encoding",
-                "effect/cli",
-                "effect/rpc",
-                "effect/ai"
               ]
             }
           },
           {
             // The bins are the only platform code: they provide layers and read the process.
-            "include": ["**/effect-diagram/bin/**/*.ts"],
+            "include": ["**/apps/cli/bin/**/*.ts"],
             "options": {
-              "allowedUnstableApis": ["effect", "@effect/platform-bun"],
               "diagnosticSeverity": {
                 "strictEffectProvide": "off",
                 "nodeBuiltinImport": "off",

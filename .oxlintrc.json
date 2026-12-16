@@ -29,10 +29,22 @@
     // The user's ruling, which the type check keeps too (tsconfig.base.json): unstable modules may be used.
     "effecttsgo/unstable-api-usage": "off",
     // The strict set, for the whole repo (PAT-04, LAY-07): Effect's effect-native rules, the type-aware checks, at most
-    // 500 code lines a file and a complexity of 20. Until phase 5g.2c a ratchet held these off at the root, and each
-    // area joined a list in the last override once it was clean (2026-12-08 to 2026-12-09).
-    "max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }],
+    // 800 code lines a file (a readable file, not one golfed under a cap) and a complexity of 20. Until phase 5g.2c a
+    // ratchet held these off at the root, and each area joined a list in the last override once it was clean
+    // (2026-12-08 to 2026-12-09).
+    "max-lines": ["error", { "max": 800, "skipBlankLines": true, "skipComments": true }],
     "complexity": ["error", { "max": 20 }],
+    // Readability across the repo: 200 code lines a function (the library and the examples hold it already, in their
+    // overrides), blocks at most 4 deep, one declaration a statement, and one name a declaration (no tuple packs). Each
+    // is off until the cleanup's waves clear what it finds today, then turns on with these options.
+    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
+    "max-lines-per-function": ["off", { "max": 200, "skipBlankLines": true, "skipComments": true }],
+    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
+    "max-depth": ["off", { "max": 4 }],
+    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
+    "one-var": ["off", "never"],
+    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
+    "effect-diagram/no-tuple-pack-declaration": "off",
     "effecttsgo/async-function": "error",
     "effecttsgo/crypto-random-uuid": "error",
     "effecttsgo/crypto-random-uuid-in-effect": "error",
@@ -121,6 +133,11 @@
     "effect-diagram/no-raw-context-provide": "error",
     "effect-diagram/no-throwing-url-globals": "error",
     "effect-diagram/scoped-innermost": "error",
+    // A module-level collection a function grows (PAT-14) and a throw in a function an Effect runs (PAT-06).
+    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
+    "effect-diagram/no-unbounded-module-collection": "off",
+    // WAVE4-ENABLE: flip to "error" once Waves 1-4 clear existing violations
+    "effect-diagram/no-throw-in-effect": "off",
     "effecttsgo/missing-concurrency-option": "error",
     // Deep imports only: the effect barrel is 88% of the root import time and hides unstable modules.
     "no-restricted-imports": [
@@ -138,8 +155,7 @@
         "packages/{doc,grammar,scale,text,scene,layout,render,motion,core,types,drag,board,agent,cli,testing,effect-diagram}/src/**"
       ],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 200 }],
-        "complexity": ["error", { "max": 20 }],
+        "max-lines-per-function": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
         "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
         "typescript/no-explicit-any": "error",
         "typescript/no-non-null-assertion": "error",
@@ -249,8 +265,7 @@
       // and effect/<module> only: never a group's package, the umbrella's internals or a file of packages/.
       "files": ["examples/*/src/**"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 200 }],
-        "complexity": ["error", { "max": 20 }],
+        "max-lines-per-function": ["error", { "max": 200, "skipBlankLines": true, "skipComments": true }],
         "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
         "typescript/no-explicit-any": "error",
         "typescript/no-non-null-assertion": "error",
@@ -287,6 +302,29 @@
           }
         ]
       }
+    },
+    {
+      // Tests, the gates and the yardstick are not the library: they read files, time things and print. The type
+      // check relaxes the same Effect rules for the same files (tsconfig.base.json, its last override).
+      "files": ["**/test/**/*.ts", "bench/**/*.ts", "**/vitest.config.ts"],
+      "rules": {
+        "effecttsgo/node-builtin-import": "off",
+        "effecttsgo/process-env": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-date": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/global-random": "off",
+        "effecttsgo/global-fetch": "off",
+        "effecttsgo/global-json": "off",
+        "effecttsgo/async-function": "off",
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/crypto-random-uuid": "off"
+      }
+    },
+    {
+      // A test may throw where its Effect runs: the failure is the test's (PAT-06 holds the library, apps and bench).
+      "files": ["**/test/**/*.ts", "**/*.test.ts"],
+      "rules": { "effect-diagram/no-throw-in-effect": "off" }
     },
     {
       // Tests run Effects through @effect/vitest (`it.effect`, `layer`), and the testing helpers (the library's testing

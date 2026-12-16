@@ -4,7 +4,7 @@
  * measures time and weigh.
  */
 // pattern-exception: PAT-04 — the runner's spec, readers and timing loops, inside the process it measures (bench: measure.ts layout, drag, typeDraw, elements, heap, hot and motion; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-json, effecttsgo/async-function, effecttsgo/new-promise, effecttsgo/global-timers, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-number, effecttsgo/prefer-effect-string */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-number, effecttsgo/prefer-effect-string */
 import * as fs from "node:fs"
 import * as path from "node:path"
 import type { Context, Corpus, Graph, HotOp } from "../../probe.ts"

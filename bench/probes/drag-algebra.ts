@@ -26,7 +26,7 @@
  * probe nothing else.
  */
 // pattern-exception: PAT-04 — the probe runs inside the timed processes (bench: measure.ts's probe rows, behind.ts and press.ts; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array, effecttsgo/process-env */
+/* oxlint-disable effecttsgo/prefer-effect-array */
 import type { Context, DragSubject, Graph, HeapFixture, HeapWork, Part, Probe } from "../probe.ts"
 
 // oxlint-disable-next-line typescript/no-explicit-any -- an adapter over computed module paths

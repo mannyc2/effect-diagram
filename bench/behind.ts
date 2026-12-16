@@ -99,7 +99,6 @@ const ticker = () => {
     gaps.push(now - last)
     last = now
     // The ticker is the stretch's instrument: a bare timer, so that only the engine runs between two ticks.
-    // oxlint-disable-next-line effecttsgo/global-timers
     if (ticking) setTimeout(tick, 0)
   }
   const stop = () => {
@@ -116,7 +115,6 @@ const engine = Effect.scoped(Effect.gen(function*() {
   return performance.now() - began
 }))
 Bun.gc(true)
-// oxlint-disable-next-line effecttsgo/global-timers
 setTimeout(ticks.tick, 0)
 const wall = await Effect.runPromise(provide(engine))
 ticks.stop()

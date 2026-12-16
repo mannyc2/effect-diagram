@@ -8,7 +8,7 @@
  * the process it measures in.
  */
 // pattern-exception: PAT-04 — the probe's Context, built inside the timed processes (bench: measure.ts's probe rows, layout to motion; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-json, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string */
 import * as fs from "node:fs"
 import * as path from "node:path"
 import type { Context, Probe } from "../probe.ts"

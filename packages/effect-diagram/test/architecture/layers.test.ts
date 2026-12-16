@@ -463,14 +463,27 @@ describe("the layers (docs/layout.md)", () => {
         expect(bad).toEqual([])
       }))
 
-    it.effect("holds every file to one lint config: no rule off but by a ruling, 500 code lines (LAY-07, PAT-04)", () =>
+    it.effect("holds every file to one lint config: no rule off but by a ruling or the cleanup, 800 code lines (LAY-07, PAT-04)", () =>
       Effect.gen(function*() {
         const { overrides, rules } = yield* lintConfig
-        // No ratchet: a rule the root turns off is off by a ruling, not until a cleanup.
-        expect(Record.keys(Record.filter(rules, (setting) => setting === "off")).sort()).toEqual(RULINGS)
-        // At most 500 code lines in every file, with no override to raise the cap for some.
-        expect(rules["max-lines"]).toEqual(["error", { max: 500, skipBlankLines: true, skipComments: true }])
+        // The rules the cleanup turns on once its waves clear what each finds today, each marked WAVE4-ENABLE in the
+        // config. Besides these, a rule the root turns off is off by a ruling, not until a cleanup.
+        const staged = [
+          "effect-diagram/no-throw-in-effect",
+          "effect-diagram/no-tuple-pack-declaration",
+          "effect-diagram/no-unbounded-module-collection",
+          "max-depth",
+          "max-lines-per-function",
+          "one-var"
+        ]
+        const isOff = (setting: unknown) => setting === "off" || (Array.isArray(setting) && setting[0] === "off")
+        expect(Record.keys(Record.filter(rules, isOff)).sort()).toEqual([...RULINGS, ...staged].sort())
+        // At most 800 code lines in every file, with no override to raise the cap for some.
+        expect(rules["max-lines"]).toEqual(["error", { max: 800, skipBlankLines: true, skipComments: true }])
         expect(Array.filter(overrides, (o) => Record.has(o.rules, "max-lines"))).toEqual([])
+        // A complexity of 20, set once at the root.
+        expect(rules["complexity"]).toEqual(["error", { max: 20 }])
+        expect(Array.filter(overrides, (o) => Record.has(o.rules, "complexity"))).toEqual([])
       }))
   })
 })

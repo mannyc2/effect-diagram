@@ -44,6 +44,8 @@ dist/internal/motion/clip.d.ts
 dist/internal/motion/clip.js
 dist/internal/motion/clipSignal.d.ts
 dist/internal/motion/clipSignal.js
+dist/internal/motion/compile.d.ts
+dist/internal/motion/compile.js
 dist/internal/motion/curve.d.ts
 dist/internal/motion/curve.js
 dist/internal/motion/fakes.d.ts
@@ -82,6 +84,8 @@ dist/internal/motion/scriptTypes.d.ts
 dist/internal/motion/scriptTypes.js
 dist/internal/motion/signal.d.ts
 dist/internal/motion/signal.js
+dist/internal/motion/step.d.ts
+dist/internal/motion/step.js
 dist/internal/motion/targets.d.ts
 dist/internal/motion/targets.js
 dist/internal/motion/timeline.d.ts

@@ -1244,6 +1244,15 @@ _Closed 2026-12-16 but for the two steps that are the user's: merging `v2/phases
     left (ba9f2337).
 - [x] **Main, dry run:** `origin/main` is 364b1a43 (0.1.0-beta.2), an ancestor of `v2/phases`: a fast-forward, no
       conflicts (`git merge-tree` exits 0).
+- [x] **Found by the soak on seeds the gate never drew, and mended** (the lead, after M7's gate). Seeds 624933 to
+      624942 gave five failures at four causes, each now a case in `test/soak-regressions.test.ts`:
+  - `Scene.lint` threw on a colour named `toString`: a palette is read by its own swatches only (c8639eb9);
+  - an `Align` along a layered layout's flow lined up its parts' middles whatever its `at` said, and said nothing: it
+    lines up the side asked for, and says `unmet` when it cannot (bce8a04f);
+  - two were the laws' own: `reducedCuts` read a part named `~0` as a transition's copy (0574e371), and a law that
+    draws a model with its edits' donors ran out of the checker's redraws, 40 for each run now (af8b219b).
+- [x] **The last gate and soak**, on bce8a04f: `ready: ok in 223.0 s` (`READY_WORKERS=6`, another project's tests
+      running beside it); `soak: ok` on seeds 624923 to 624942, 20 seeds over 33 types, 50 runs each.
 
 **For the user, beside M6's list:**
 
@@ -1256,7 +1265,8 @@ _Closed 2026-12-16 but for the two steps that are the user's: merging `v2/phases
   solved from the pointer's angle is the real mend.
 - A sync's close waits for the log's write with no time limit, as the board's own close already did.
 
-**Left for 2.1:** a drop is announced with the label from the press, so a pie's new value is not in it; a board that
+**Left for 2.1:** a part whose id ends `~from` or `~1` can share a name with a transition's copy of another part
+(`a` beside `a~0`); a drop is announced with the label from the press, so a pie's new value is not in it; a board that
 had a write refused pulls nothing under a later sync; a board's and a sync's scopes closed at one moment on two
 fibers may still hold entries; the AG-UI guide section has no run program; the visual guide shows no picture.
 

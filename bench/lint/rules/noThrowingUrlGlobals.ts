@@ -11,7 +11,7 @@ import * as Diagnostic from "../oxlint/diagnostic.ts"
 import * as Rule from "../oxlint/rule.ts"
 import { RuleContext } from "../oxlint/ruleContext.ts"
 import * as Visitor from "../oxlint/visitor.ts"
-import { isModuleBound } from "./moduleBindings.ts"
+import { moduleBindings } from "./moduleBindings.ts"
 
 const DECODERS: ReadonlyArray<string> = ["decodeURIComponent", "decodeURI"]
 const CONSTRUCTORS: Record.ReadonlyRecord<string, string> = {
@@ -19,15 +19,14 @@ const CONSTRUCTORS: Record.ReadonlyRecord<string, string> = {
   URLSearchParams: "searchParams"
 }
 
-// `URL` (unless the file binds its own) or `globalThis.URL`: the global, however it is reached.
-const globalName = (program: ESTree.Program, callee: ESTree.Node): Option.Option<string> => {
-  if (callee.type === "Identifier") {
-    return isModuleBound(program, callee.name)
-      ? Option.none()
-      : Option.some(callee.name)
-  }
+const NAMES: ReadonlyArray<string> = [...DECODERS, ...Record.keys(CONSTRUCTORS)]
+
+// The name a callee reaches, `URL` or `globalThis.URL`, where it is one of the globals the rule bans: a plain test,
+// before the file's own bindings are read.
+const calleeName = (callee: ESTree.Node): Option.Option<string> => {
+  if (callee.type === "Identifier") return Array.contains(NAMES, callee.name) ? Option.some(callee.name) : Option.none()
   return callee.type === "MemberExpression" && !callee.computed && callee.object.type === "Identifier" &&
-      callee.object.name === "globalThis"
+      callee.object.name === "globalThis" && Array.contains(NAMES, callee.property.name)
     ? Option.some(callee.property.name)
     : Option.none()
 }
@@ -50,7 +49,12 @@ export const noThrowingUrlGlobals = Rule.define({
   }),
   create: function*() {
     const ctx = yield* RuleContext
-    const global = (callee: ESTree.Node) => globalName(ctx.sourceCode.ast, callee)
+    // The file's top-level bindings, read once a file and only once a banned name turns up.
+    let bound: ReadonlySet<string> | undefined
+    const bindings = () => (bound ??= moduleBindings(ctx.sourceCode.ast))
+    // `URL` (unless the file binds its own) or `globalThis.URL`: the global, however it is reached.
+    const global = (callee: ESTree.Node) =>
+      Option.filter(calleeName(callee), (name) => callee.type !== "Identifier" || !bindings().has(name))
     const report = (node: ESTree.Node, messageId: string, name: string) =>
       ctx.report(Diagnostic.fromId({ node, messageId, data: { name } }))
     return Visitor.merge(
@@ -60,7 +64,8 @@ export const noThrowingUrlGlobals = Rule.define({
           Option.match(Option.filter(global(node.callee), (name) => Array.contains(DECODERS, name)), {
             onNone: () => Effect.void,
             onSome: (name) => report(node, "decode", name)
-          })
+          }),
+        (node) => Option.isSome(calleeName(node.callee))
       ),
       Visitor.on(
         "NewExpression",
@@ -68,7 +73,8 @@ export const noThrowingUrlGlobals = Rule.define({
           Option.match(Option.flatMap(global(node.callee), (name) => Record.get(CONSTRUCTORS, name)), {
             onNone: () => Effect.void,
             onSome: (messageId) => report(node, messageId, "")
-          })
+          }),
+        (node) => Option.isSome(calleeName(node.callee))
       )
     )
   }

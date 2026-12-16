@@ -2,7 +2,7 @@
  * `hoist-schema-codecs` (PAT-04): a Schema codec or guard built from module-level schemas is built once, at module
  * level. Ported from shopify-dvr's `@dvr/lint`.
  */
-import type { Reference, Scope } from "@oxlint/plugins"
+import type { ESTree, Reference, Scope } from "@oxlint/plugins"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -75,6 +75,11 @@ const readsLocal = (span: Span) => (reference: Reference): boolean =>
   reference.resolved.scope.type !== "global" &&
   !within(reference.resolved.scope.block, span)
 
+// The plain pre-check: `X.<builder>(…)` with at least one argument.
+const isCodecCall = (node: ESTree.CallExpression): boolean =>
+  node.arguments.length > 0 &&
+  Option.exists(staticCallee(node), (callee) => Array.contains(CODEC_BUILDERS, callee.member))
+
 /** PAT-04: a codec or guard built inside a function from module-level schemas is rebuilt on every call. */
 export const hoistSchemaCodecs = Rule.define({
   name: "hoist-schema-codecs",
@@ -92,13 +97,7 @@ export const hoistSchemaCodecs = Rule.define({
     return Visitor.on("CallExpression", (node) =>
       Effect.gen(function*() {
         const callee = staticCallee(node)
-        if (
-          Option.isNone(callee) ||
-          !Array.contains(CODEC_BUILDERS, callee.value.member) ||
-          !Array.isReadonlyArrayNonEmpty(node.arguments)
-        ) {
-          return
-        }
+        if (Option.isNone(callee) || !Array.isReadonlyArrayNonEmpty(node.arguments)) return
         const scope = yield* SourceCode.getScope(node)
         if (!insideFunction(scope) || !isEffectModule(scope, callee.value.object, "Schema")) return
         const span = { start: Array.headNonEmpty(node.arguments).start, end: node.end }
@@ -109,6 +108,6 @@ export const hoistSchemaCodecs = Rule.define({
         )
         if (readsThis || Array.some(referencesWithin(scope, span), readsLocal(span))) return
         yield* ctx.report(Diagnostic.fromId({ node, messageId: "hoist", data: { name: callee.value.member } }))
-      }))
+      }), isCodecCall)
   }
 })

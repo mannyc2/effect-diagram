@@ -3,7 +3,6 @@
  * before and after the fixture's works. Plain: it runs inside the runner's measured process.
  */
 // pattern-exception: PAT-04 — the heap measure's works and readings, inside the runner's measured process (bench: measure.ts heap; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/new-promise, effecttsgo/global-timers */
 import { probeOf } from "../context.ts"
 import { type Run, timedLoad } from "./run.ts"
 

@@ -3,7 +3,7 @@
  * every other corpus file as figures. Plain: it runs inside the runner's measured process.
  */
 // pattern-exception: PAT-04 — the elements measure's drawing and counting, inside the runner's measured process (bench: measure.ts elements; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-record */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-record */
 import type { Shown } from "../../probe.ts"
 import { probeOf } from "../context.ts"
 import { loadCorpus, type Run, timedLoad } from "./run.ts"

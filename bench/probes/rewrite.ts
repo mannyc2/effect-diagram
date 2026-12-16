@@ -25,7 +25,7 @@
  * lib/runner.ts), and its loaders are async functions there, as the contract (bench/probe.ts) asks.
  */
 // pattern-exception: PAT-04 — the probe runs inside the timed processes (bench: measure.ts's probe rows, layout to motion; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/global-json, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-record, effecttsgo/prefer-effect-string */
 import { typeFolder as folder, typeNames } from "../lib/families.ts"
 import type { Context, Corpus, Elements, First, Graph, Hot, HotOp, Motion, Probe, Wraps } from "../probe.ts"
 

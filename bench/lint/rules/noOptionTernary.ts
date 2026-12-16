@@ -75,6 +75,6 @@ export const noOptionTernary = Rule.define({
         if (!readsValue(Array.map(branchTokens, Token.value), Array.map(subjectTokens, Token.value))) return
         const text = yield* SourceCode.getNodeText(subject)
         yield* ctx.report(Diagnostic.fromId({ node, messageId: "optionTernary", data: { guard, subject: text } }))
-      }))
+      }), (node) => Option.isSome(optionTest(node.test)))
   }
 })

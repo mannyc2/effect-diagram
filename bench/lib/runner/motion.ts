@@ -7,7 +7,7 @@
  * as SVG (BUDGETS `motion`). Plain: it runs inside the runner's measured process.
  */
 // pattern-exception: PAT-04 — the motion measure's setups and frame passes, inside the runner's measured process (bench: measure.ts motion; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string */
 import type { Graph } from "../../probe.ts"
 import { probeOf } from "../context.ts"
 import { median, spread } from "../stats.ts"

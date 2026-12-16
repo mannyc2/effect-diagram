@@ -4,7 +4,7 @@
  * runs inside the runner's measured process.
  */
 // pattern-exception: PAT-04 — the layout measure's timing loops, inside the runner's measured process (bench: measure.ts layout; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array */
+/* oxlint-disable effecttsgo/prefer-effect-array */
 import type { Graph, HotOp } from "../../probe.ts"
 import { probeOf } from "../context.ts"
 import { median, spread } from "../stats.ts"

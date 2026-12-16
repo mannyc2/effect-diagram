@@ -5,7 +5,6 @@
  * script, each ready stage, the dist build).
  */
 // pattern-exception: PAT-04 — firstDraw's and firstBoard's spawn loop with its empty-spawn baseline, and the test script, each ready stage and the dist build timed from spawn to exit (bench: measure.ts firstDraw, firstBoard, tests and ready; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/node-builtin-import, effecttsgo/async-function, effecttsgo/global-json */
 import * as fs from "node:fs"
 import type { Loose } from "./common.ts"
 

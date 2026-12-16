@@ -16,7 +16,7 @@
  * measurement.
  */
 // pattern-exception: PAT-04 — the whole process is the measurement: heapUsed windows see everything it runs, so its readers, writers and windows stay plain, as bench/lib/runner/run.ts's do (bench: kits.ts allocation windows; no Effect runtime inside a window but the draws themselves)
-/* oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-json, effecttsgo/prefer-effect-string */
+/* oxlint-disable effecttsgo/prefer-effect-string */
 import * as Diagram from "effect-diagram/Diagram"
 import * as Layout from "effect-diagram/Layout"
 import * as Look from "effect-diagram/Look"

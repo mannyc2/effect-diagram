@@ -3,7 +3,7 @@
  * says so), and with `alloc` (node) the bytes one op allocates. Plain: it runs inside the runner's measured process.
  */
 // pattern-exception: PAT-04 — the hot measure's warm and timed ops, inside the runner's measured process (bench: measure.ts hot; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array */
+/* oxlint-disable effecttsgo/prefer-effect-array */
 import type { Graph, HotOp, Wraps } from "../../probe.ts"
 import { probeOf } from "../context.ts"
 import { spread, upperMedian } from "../stats.ts"

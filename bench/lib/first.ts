@@ -11,7 +11,7 @@
  * Plain, end to end: the whole process is the measurement, timed by its parent from the spawn to the exit.
  */
 // pattern-exception: PAT-04 — the whole process is firstDraw's and firstBoard's timed region (bench: measure.ts firstDraw and firstBoard; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-json, effecttsgo/prefer-effect-string */
+/* oxlint-disable effecttsgo/prefer-effect-string */
 import * as fs from "node:fs"
 import { makeContext, probeOf } from "./context.ts"
 

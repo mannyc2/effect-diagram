@@ -37,6 +37,10 @@ const boundToRawContext = (node: ESTree.Node, name: string) =>
         ))
   )
 
+/** `Effect.provideContext(context)` (data-last) or `Effect.provideContext(effect, context)` (data-first). */
+const isProvideContext = (node: ESTree.CallExpression): boolean =>
+  AST.isCallOf(node, "Effect", "provideContext") && (node.arguments.length === 1 || node.arguments.length === 2)
+
 /** PAT-01: a captured context is pinned to the services an Effect needs before it is provided again. */
 export const noRawContextProvide = Rule.define({
   name: "no-raw-context-provide",
@@ -51,12 +55,8 @@ export const noRawContextProvide = Rule.define({
   }),
   create: function*() {
     const ctx = yield* RuleContext
-    return Visitor.on("CallExpression", (node) => {
-      const argument = Array.head(node.arguments)
-      if (!AST.isCallOf(node, "Effect", "provideContext") || Option.isNone(argument)) {
-        return Effect.void
-      }
-      const context = unparenthesized(argument.value)
+    const check = (node: ESTree.CallExpression, argument: ESTree.Node) => {
+      const context = unparenthesized(argument)
       const isRaw = context.type === "Identifier"
         ? boundToRawContext(context, context.name)
         : Effect.succeed(isRawContext(context))
@@ -64,6 +64,12 @@ export const noRawContextProvide = Rule.define({
         isRaw,
         (raw) => raw ? ctx.report(Diagnostic.fromId({ node, messageId: "rawContext" })) : Effect.void
       )
-    })
+    }
+    // The context is the call's last argument: the first of one (data-last), the second of two (data-first).
+    return Visitor.on("CallExpression", (node) =>
+      Option.match(Array.last(node.arguments), {
+        onNone: () => Effect.void,
+        onSome: (argument) => check(node, argument)
+      }), isProvideContext)
   }
 })

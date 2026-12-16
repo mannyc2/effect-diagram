@@ -2,7 +2,6 @@
  * `no-module-let` (PAT-14): a module keeps no mutable state. Ported from shopify-dvr's `@dvr/lint`.
  */
 import type { ESTree } from "@oxlint/plugins"
-import * as Effect from "effect/Effect"
 import * as Diagnostic from "../oxlint/diagnostic.ts"
 import * as Rule from "../oxlint/rule.ts"
 import { RuleContext } from "../oxlint/ruleContext.ts"
@@ -27,10 +26,8 @@ export const noModuleLet = Rule.define({
     const ctx = yield* RuleContext
     return Visitor.on(
       "VariableDeclaration",
-      (node) =>
-        node.kind === "let" && isModuleLevel(node)
-          ? ctx.report(Diagnostic.fromId({ node, messageId: "moduleLet" }))
-          : Effect.void
+      (node) => ctx.report(Diagnostic.fromId({ node, messageId: "moduleLet" })),
+      (node) => node.kind === "let" && isModuleLevel(node)
     )
   }
 })

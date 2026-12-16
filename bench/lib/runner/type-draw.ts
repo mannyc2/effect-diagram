@@ -3,7 +3,7 @@
  * warm, and the warm rule (2,000 after 200). Plain: the first call is fresh only in a process that ran nothing else.
  */
 // pattern-exception: PAT-04 — the typeDraw measure's first and timed calls, inside the runner's measured process (bench: measure.ts typeDraw; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-string */
 import { probeOf } from "../context.ts"
 import { median, spread } from "../stats.ts"
 import { isUnsupported, type Run, timedLoad, why } from "./run.ts"

@@ -3,7 +3,7 @@
  * p95.ts percentiles. Plain: it runs inside the runner's measured process.
  */
 // pattern-exception: PAT-04 — the drag measure's press and move loops, inside the runner's measured process (bench: measure.ts drag; no harness code inside a measurement)
-/* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-number */
+/* oxlint-disable effecttsgo/prefer-effect-array, effecttsgo/prefer-effect-number */
 import type { Graph } from "../../probe.ts"
 import { probeOf } from "../context.ts"
 import { percentiles as pct, spread, upperMedian } from "../stats.ts"

@@ -1,6 +1,8 @@
 /**
  * M6's Phase 2 sweep of motion (spec 03): `Signal` and `Motion` take a `Curve` itself wherever they take one as data,
- * and a clip is yielded with `yield*` in `Motion.gen`, as an Effect is in `Effect.gen`.
+ * a clip is yielded with `yield*` in `Motion.gen`, as an Effect is in `Effect.gen`, and an interrupt carries a mark's
+ * turn, scale and colour as it carries where it is and how much it shows (§3.6). Then spec 03's musts for signals,
+ * positions and clips that no test read (§3.4, §3.5).
  *
  * Every expected number is worked by hand. The curve the tests read by is the square, `x²`, written as a function: no
  * data names it, at half its time it is a quarter of its way (0.25), where `linear` and `ease-in-out` (the two
@@ -8,6 +10,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Curve from "effect-diagram/Curve"
+import * as FrameClock from "effect-diagram/FrameClock"
 import * as Mix from "effect-diagram/Mix"
 import * as Motion from "effect-diagram/Motion"
 import * as Position from "effect-diagram/Position"
@@ -16,9 +19,13 @@ import * as Signal from "effect-diagram/Signal"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
+import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 const square = Curve.custom((x) => x * x)
 const cube = Curve.custom((x) => x * x * x)
@@ -252,5 +259,247 @@ describe("Motion.gen takes yield* (spec 03 §3.5, spec 08 G2, M6)", () => {
     expect(got).toEqual([undefined, undefined, undefined])
     // Together 100 ms, then one after the other 50 ms more.
     expect(tl.durationMs).toBe(150)
+  })
+})
+
+describe("Player.interrupt carries every channel (spec 03 §3.6, M6)", () => {
+  // An interrupt's velocity is laid over what plays next as `v · t · e^(−9t / settle)`, t in seconds: 100 ms after the
+  // cut, with a hold's 1000 ms settle held to 400, that is 0.1 · e^(−2.25) = 0.0105399 seconds of it.
+  const K = 0.1 * Math.exp(-2.25)
+  /** The frames a player draws on a 10 fps clock, cut at `cutMs` by a hold and read 100 ms on. */
+  const cut = (clip: Motion.Clip, cutMs: number, velocity?: ReadonlyMap<string, ReadonlyArray<number>>) =>
+    Effect.gen(function*() {
+      const scope = yield* Scope.make()
+      const player = yield* Motion.player(clip).pipe(Scope.provide(scope), Effect.provide(FrameClock.layerFixed(10)))
+      const frames: Array<Scene.Scene> = []
+      yield* Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => frames.push(s))))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(cutMs)
+      yield* player.interrupt(Motion.hold(1000), velocity === undefined ? undefined : { initialVelocity: velocity })
+      yield* TestClock.adjust(100)
+      yield* Scope.close(scope, Exit.void)
+      return frames.at(-1) ?? Scene.empty(0, 0)
+    })
+
+  it.effect("a mark turning and growing in its holder goes on turning and growing as fast as it was seen to", () =>
+    Effect.gen(function*() {
+      // `b` turned to 90° and grown to twice its size over 1000 ms, evenly: cut at 500 ms its holder stands at 45° and
+      // 1.5, turning 90° and growing 1 a second as drawn.
+      const spin = Motion.animate("b", [{ pose: { rotate: 90, scale: 2 } }], { duration: 1000, curve: "linear" })
+      const last = yield* cut(Motion.seq([Motion.show(base), spin]), 500)
+      expect(holderOf(last, "b")?.pose).toMatchObject({ rotate: 45, scale: [1.5, 1.5] })
+      // The holder stays where the cut found it and the mark takes the carry on: 90 K degrees more, and, inside a
+      // holder at 1.5, (1 / 1.5) K of its own size more, so it is drawn 1 · K larger.
+      const pose = markOf(last, "b")?.pose
+      expect(pose?.rotate).toBeCloseTo(90 * K, 6)
+      expect(pose?.scale).toBeCloseTo(1 + K / 1.5, 6)
+      // It turns about its own middle, so it goes nowhere.
+      expect(Scene.bounds([{ ...rect("b", 180), ...markOf(last, "b"), pose: undefined }])).toMatchObject({
+        x: 180,
+        y: 80
+      })
+    }))
+
+  it.effect("a colour's velocity is carried in OKLab", () =>
+    Effect.gen(function*() {
+      // Black lightening at 0.5 / K a second of OKLab's L: 100 ms after the cut it stands at L 0.5, linear 0.125, which
+      // sRGB writes #636363. Its channels are x, y, opacity, turn, scale, then L, a and b.
+      const black = Scene.overlay(Scene.empty(400, 200), [{ ...rect("b", 180), paint: { fill: "#000000" } }])
+      const last = yield* cut(Motion.show(black), 100, new Map([["b", [0, 0, 0, 0, 0, 0.5 / K, 0, 0]]]))
+      expect(markOf(last, "b")?.paint?.fill).toBe("#636363")
+    }))
+})
+
+describe("Signal's constructors and combinators (spec 03 §3.4)", () => {
+  const line = Signal.number(0, 100, { duration: 100 })
+
+  it("reads a time as a Duration, as ms, and as a whole frame at an exact rate", () => {
+    expect(line.durationMs).toBe(100)
+    expect(Duration.toMillis(line.duration)).toBe(100)
+    expect(line.at("50 millis")).toBe(50)
+    expect(line.sample(50)).toBe(50)
+    // Frame 3 at 60 a second is 50 ms. At 29.97 (30000 / 1001), frame 2 is 2 × 1001 / 30 = 66.7333 ms.
+    expect(Signal.atFrame(line, 3, 60)).toBe(50)
+    expect(Signal.atFrame(line, 2, [30000, 1001])).toBeCloseTo(66.7333, 4)
+  })
+
+  it("holds a constant, ramps colours, and waves", () => {
+    expect([Signal.constant(7, 100).sample(50), Signal.constant(7, 100).durationMs]).toEqual([7, 100])
+    expect(Signal.constant(7).durationMs).toBe(0)
+    // Black to white: #636363 halfway (OKLab), each end held outside.
+    const ramp = Signal.colorRamp([{ at: 0, color: "#000000" }, { at: 1, color: "#ffffff" }], 1000)
+    expect([ramp.sample(-10), ramp.sample(500), ramp.sample(2000)]).toEqual(["#000000", "#636363", "#ffffff"])
+    // A sine of 2 every 1000 ms: its top a quarter in, its bottom three quarters in; a quarter's phase starts on top.
+    const wave = Signal.wave({ period: 1000, amplitude: 2 })
+    expect([wave.durationMs, wave.sample(250), wave.sample(750)]).toEqual([1000, 2, -2])
+    expect(wave.sample(500)).toBeCloseTo(0, 12)
+    expect(Signal.wave({ period: 1000, amplitude: 2, phase: 0.25 }).sample(0)).toBe(2)
+  })
+
+  it("zips two signals for as long as the longer, the shorter held at its end", () => {
+    const slow = Signal.number(0, 100, { duration: 200 })
+    const both = Signal.zip(line, slow)
+    expect(both.durationMs).toBe(200)
+    expect(both.sample(50)).toEqual([50, 25])
+    expect(both.sample(150)).toEqual([100, 75])
+    expect(Signal.zipWith(line, slow, (a, b) => a + b).sample(50)).toBe(75)
+  })
+
+  it("delays, stretches and slices", () => {
+    const [late, long, part] = [Signal.delay(line, 30), Signal.stretch(line, 2), Signal.slice(line, 20, 60)]
+    expect([late.durationMs, late.sample(80)]).toEqual([130, 50])
+    expect([long.durationMs, long.sample(100)]).toEqual([200, 50])
+    // From 20 to 60 ms of the line, starting at 0: 30 at 10 ms, and its ends held outside.
+    expect([part.durationMs, part.sample(10), part.sample(-5), part.sample(100)]).toEqual([40, 30, 20, 60])
+  })
+
+  it("computes a signal from others lazily; a read of itself at the time it is read at is a cycle", () => {
+    // A recurrence reads itself at another time: 1 at 0, one more every 50 ms.
+    const steps: Signal.Signal<number> = Signal.computed(100, (ms) => (ms <= 0 ? 1 : steps.sample(ms - 50) + 1))
+    expect(steps.sample(100)).toBe(3)
+    const self: Signal.Signal<number> = Signal.computed(100, (ms) => self.sample(ms))
+    expect(() => self.sample(10)).toThrow(Signal.SignalError)
+    expect(() => self.sample(10)).toThrow(expect.objectContaining({ reason: "Cycle" }))
+  })
+})
+
+describe("Positions and clips (spec 03 §3.5)", () => {
+  const windows = (tl: Motion.Timeline) => Array.map(Motion.windows(tl), (w) => [w.start, w.end])
+
+  it("places a clip by each position of GSAP's grammar", () => {
+    const tl = Motion.empty.pipe(
+      // [0, 100], the first.
+      Motion.add(Motion.hold(100)),
+      // 30 ms after the one before starts: [30, 70].
+      Motion.add(Motion.hold(40), Position.withPrev(30)),
+      // Half way through the one before, [30, 70]: 50.
+      Motion.add(Motion.hold(20), Position.percent("previous", 50)),
+      // 25 ms after everything so far ends (100): 125.
+      Motion.add(Motion.hold(60), Position.atEnd(25)),
+      // At 5 ms.
+      Motion.add(Motion.hold(10), Position.at(5)),
+      // A quarter of its own 40 ms before the one before ends (15): 5.
+      Motion.add(Motion.hold(40), Position.percent("self", -25)),
+      // 5 ms before the one before ends (45): 40.
+      Motion.add(Motion.hold(30), Position.after(-5)),
+      // A label where everything ends (185), and a clip 15 ms after it.
+      Motion.label("x"),
+      Motion.add(Motion.hold(10), Position.atLabel("x", 15))
+    )
+    expect(windows(tl)).toEqual([[0, 100], [30, 70], [50, 70], [125, 185], [5, 15], [5, 45], [40, 70], [200, 210]])
+    expect(tl.labels.get("x")).toBe(185)
+    expect(tl.durationMs).toBe(210)
+    expect(tl.problems).toEqual([])
+    // A label nothing has is a problem, and its clip goes at the end.
+    const lost = Motion.add(tl, Motion.hold(10), Position.atLabel("y"))
+    expect(Array.map(lost.problems, (p) => p.code)).toEqual(["motion/unknown-label"])
+    expect(windows(lost).at(-1)).toEqual([210, 220])
+  })
+
+  it("places a clip on a narrated word, and says when the narration never says it", () => {
+    const body = Motion.gen(function*(m) {
+      yield* Motion.show(base)
+      yield* m.onCue("now", Motion.hold(50), 20)
+    })
+    // "now" is said at 300 ms: the hold starts 20 ms after.
+    const said = Motion.withNarration(body, [{ word: "now", at: 300 }])
+    expect(windows(said)).toEqual([[0, 0], [320, 370]])
+    expect(said.problems).toEqual([])
+    expect(Array.map(body.problems, (p) => p.code)).toEqual(["motion/unknown-cue"])
+  })
+
+  const played = (clip: Motion.Clip) =>
+    Motion.gen(function*() {
+      yield* Motion.show(base)
+      yield* clip
+    })
+  const drawn = (s: Scene.Scene, suffix: string) =>
+    Option.getOrUndefined(Array.findFirst(s.marks, (m) => String.endsWith(m.id, suffix)))
+
+  it("spotlights its targets: the rest dimmed to `dimOpacity` halfway, and back", () => {
+    const lit = played(Motion.spotlight("b", { duration: 1000, dimOpacity: 0.5 }))
+    expect(opacityOf(lit.sample(500), "a")).toBeCloseTo(0.5, 9)
+    expect(opacityOf(lit.sample(500), "b")).toBe(1)
+    expect(opacityOf(lit.sample(1000), "a")).toBe(1)
+    // To 0.3 unless given.
+    expect(opacityOf(played(Motion.spotlight("b", { duration: 1000 })).sample(500), "a")).toBeCloseTo(0.3, 9)
+  })
+
+  it("sends a flash a share of the outline long along it (Manim's ShowPassingFlash)", () => {
+    // `b` is 40 px square at (180, 80), 160 px round. A flash 0.2 of it long runs 1.2 of it in the clip: halfway its
+    // head is at 0.6 and its tail at 0.4, 16 px either side of the corner across from where the outline starts
+    // (220, 120): a 16 px square's worth of two sides.
+    const flash = played(Motion.passingFlash("b", { duration: 100, width: 0.2 }))
+    const mid = drawn(flash.sample(50), "~flash0")
+    expect(mid?.paint).toEqual({ fill: "none", stroke: "accent", strokeWidth: 3 })
+    expect(mid === undefined ? undefined : Scene.bounds([mid])).toMatchObject({ x: 204, y: 104, width: 16, height: 16 })
+    // Nothing before it starts along the outline, and nothing left once it has gone.
+    expect(drawn(flash.sample(0), "~flash0")).toBeUndefined()
+    expect(Array.map(flash.sample(100).marks, (m) => m.id)).toEqual(["a", "b", "c"])
+  })
+
+  it("draws a frame round its targets and takes it away again (Manim's Circumscribe)", () => {
+    // 10 px round `b`: a 60 px square at (170, 70), drawn from its top left the way the clock goes. An eighth in, a
+    // quarter of it is drawn: its top side. Seven eighths in, the last quarter is left: its left side.
+    const frame = played(Motion.circumscribe("b", { duration: 100, padding: 10 }))
+    const box = (ms: number) => {
+      const m = drawn(frame.sample(ms), "~circle")
+      return m === undefined ? undefined : Scene.bounds([m])
+    }
+    expect(box(12.5)).toMatchObject({ x: 170, y: 70, width: 60, height: 0 })
+    expect(box(50)).toMatchObject({ x: 170, y: 70, width: 60, height: 60 })
+    expect(box(87.5)).toMatchObject({ x: 170, y: 70, width: 0, height: 60 })
+    expect(drawn(frame.sample(50), "~circle")?.paint).toEqual({ fill: "none", stroke: "accent", strokeWidth: 2 })
+    expect(box(100)).toBeUndefined()
+  })
+
+  it("stresses with an emphasis clip, moves a mark along an outline, and draws a signal's scenes", () => {
+    // A pulse is a beat of scale, 1.1 at its middle.
+    const pulse = holderOf(played(Motion.emphasis("b", "pulse", { duration: 600 })).sample(300), "b")
+    expect(pulse?.pose?.scale).toBeCloseTo(1.1, 9)
+    // `a` along a 100 px line at even speed: its middle halfway along at half time, and at the end after.
+    const path = Scene.polyline([{ x: 0, y: 0 }, { x: 100, y: 0 }])
+    const moving = played(Motion.along("a", path, { duration: 1000 }))
+    const middle = (ms: number) => {
+      const b = Scene.bounds(Array.filter(moving.sample(ms).marks, (m) => m.id === "a"))
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    }
+    expect(middle(500).x).toBeCloseTo(50, 9)
+    expect(middle(500).y).toBeCloseTo(0, 9)
+    expect(middle(1000).x).toBeCloseTo(100, 9)
+    // A signal of scenes is drawn over what shows: its dot at 50 halfway, beside the scene's own marks.
+    const dots = Signal.map(
+      Signal.number(0, 100, { duration: 1000 }),
+      (x) => Scene.overlay(Scene.empty(400, 200), [rect("dot", x)])
+    )
+    const over = played(Motion.fromSignal(dots)).sample(500)
+    expect(drawn(over, "dot")).toMatchObject({ x: 50 })
+    expect(markOf(over, "b")).toBeDefined()
+  })
+
+  it("keeps a picture in its manifest at the most px a camera shows it", () => {
+    // A 40 by 20 picture: shown as drawn it needs 40 by 20 px; under a camera at twice the size, 80 by 40.
+    const pic: Scene.Mark = {
+      _tag: "Image",
+      id: "pic",
+      role: "node",
+      x: 100,
+      y: 100,
+      width: 40,
+      height: 20,
+      href: "a.png"
+    }
+    const scene = Scene.overlay(Scene.empty(400, 200), [pic])
+    const shown = Motion.add(Motion.empty, Motion.show(scene))
+    expect(shown.manifest().images.get("a.png")).toEqual({ width: 40, height: 20 })
+    const zoomed = Motion.gen(function*() {
+      yield* Motion.show(scene)
+      yield* Motion.camera({ focus: "pic", zoom: 2, duration: 100 })
+    })
+    expect(zoomed.sample(100).camera?.[0]).toBeCloseTo(2, 9)
+    const needs = zoomed.manifest().images.get("a.png")
+    expect(needs?.width).toBeCloseTo(80, 9)
+    expect(needs?.height).toBeCloseTo(40, 9)
+    expect(zoomed.manifest().dynamic).toBe(false)
   })
 })

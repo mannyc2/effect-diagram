@@ -446,7 +446,9 @@ describe("Motion", () => {
           6
         )
 
-      // Conflicting palette tokens are namespaced as `~from` so cross-look transitions fade instead of snapping.
+      // A token the two looks define apart is kept as the earlier's under `~from`, and the mark blends from the one
+      // to the other in one piece (M6; two copies faded before). #111111 and #eeeeee have OKLab lightness 0.1776 and
+      // 0.9491; halfway is 0.5634, linear 0.1788, which sRGB writes 0.4599 × 255 = 117.3: #757575.
       const s1: Scene.Scene = {
         ...Scene.empty(20, 20),
         palette: { accent: { light: "#111111" } },
@@ -456,9 +458,8 @@ describe("Motion", () => {
       const cross = Transition.between(s1, s2, { curve: "linear" }).at(100)
       expect(cross.palette["accent~from"]).toEqual({ light: "#111111" })
       expect(cross.palette["accent"]).toEqual({ light: "#eeeeee" })
-      expect(Option.getOrUndefined(Array.findFirst(cross.marks, (m) => m.id === "r~from"))?.paint?.fill).toBe(
-        "accent~from"
-      )
+      expect(Array.map(cross.marks, (m) => m.id)).toEqual(["r"])
+      expect(cross.palette[cross.marks[0]?.paint?.fill ?? ""]).toEqual({ light: "#757575", dark: "#757575" })
 
       // Out-of-order Show steps sort chronologically before building transitions; at() before first Show is empty.
       const ooo = Motion.timeline([

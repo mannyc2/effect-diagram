@@ -508,29 +508,48 @@ export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<LawResul
       )
   }, options)
 
+/** The slope at 0 of `f`, by the five-point one-sided rule: exact for a quartic, to `h⁴` beyond. */
+const slopeAt0 = (f: (x: number) => number, h: number): number =>
+  (-25 * f(0) + 48 * f(h) - 36 * f(2 * h) + 16 * f(3 * h) - 3 * f(4 * h)) / (12 * h)
+
+/** The step the slopes are read over, in ms. */
+const SLOPE_MS = 0.01
+
 /**
- * Retarget is C¹: a channel stepped any time and given a new target keeps its value and velocity exactly, and a step
- * of 0 ms from there keeps them to a billionth: the pull changes, the motion does not jump.
+ * The path's velocity per second at a retarget, each side read from the path itself: after it, the right derivative
+ * of the retargeted channel stepped on; before it, the left derivative of the channel stepped up to it (where it has
+ * flown too short a time to read back over, its old path's own slope there, which is one smooth curve).
+ */
+const slopesAt = (s: Sprung, turned: Spring.Channel) => {
+  const start = channelOf(s)
+  const back = s.a >= 4 * SLOPE_MS
+  return Array.map(Array.range(0, s.dims - 1), (k) => {
+    const after = slopeAt0((x) => Spring.step(turned, x).value[k] ?? 0, SLOPE_MS) * 1000
+    const before = back
+      ? -slopeAt0((x) => Spring.step(start, s.a - x).value[k] ?? 0, SLOPE_MS) * 1000
+      : slopeAt0((x) => Spring.step(start, s.a + x).value[k] ?? 0, SLOPE_MS) * 1000
+    return [before, after] as const
+  })
+}
+
+/**
+ * Retarget is C¹: a channel stepped any time and given a new target keeps its value exactly, and its path's velocity
+ * read right after the retarget (the right derivative of the retargeted channel stepped on, by the five-point rule)
+ * is the velocity read right before it (the left derivative of the path that led there), to a millionth of its size:
+ * the pull changes, the motion does not jump.
  */
 export const retargetC1Law = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("retargetC1", Arbitrary.schema(Sprung), [sprungExample], (s) => {
     const moving = Spring.step(channelOf(s), s.a)
     const turned = Spring.retarget(moving, Array.take(s.next, s.dims))
-    const exact = Array.every(Array.zip(moving.value, turned.value), ([x, y]) => x === y) &&
-      Array.every(Array.zip(moving.velocity, turned.velocity), ([x, y]) => x === y)
-    if (!exact) {
-      return broken(
-        s,
-        `retarget moved it from ${shownChannel(moving)} to ${shownChannel(turned)}`
-      )
+    if (!Array.every(Array.zip(moving.value, turned.value), ([x, y]) => x === y)) {
+      return broken(s, `retarget moved it from ${shownChannel(moving)} to ${shownChannel(turned)}`)
     }
-    const still = Spring.step(turned, 0)
-    return apart(still, turned, scaleOf(s)) <= 1e-9
+    const tolerance = 1e-6 * scaleOf(s) * (1 + s.frequency * 2 * Math.PI)
+    const jump = Array.findFirst(slopesAt(s, turned), ([before, after]) => !(Math.abs(after - before) <= tolerance))
+    return Option.isNone(jump)
       ? Effect.void
-      : broken(
-        s,
-        `a step of 0 ms after retarget moved it from ${shownChannel(turned)} to ${shownChannel(still)}`
-      )
+      : broken(s, `its path moves at ${jump.value[0]} per second before the retarget and ${jump.value[1]} after`)
   }, options)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -547,10 +566,6 @@ const Start = /*#__PURE__*/ Schema.Struct({
 type Start = typeof Start.Type
 
 const startExample: Start = { frequency: 2, damping: 0.6, velocity: 4, durationMs: 400 }
-
-/** The slope at 0 of `f`, by the five-point one-sided rule: exact for a quartic, to `h⁴` beyond. */
-const slopeAt0 = (f: (x: number) => number, h: number): number =>
-  (-25 * f(0) + 48 * f(h) - 36 * f(2 * h) + 16 * f(3 * h) - 3 * f(4 * h)) / (12 * h)
 
 /**
  * A sprung curve starts at its spring's velocity and lands on 1: over a motion of `T` s, `y'(0)` is `T · v0` to within

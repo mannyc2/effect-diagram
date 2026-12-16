@@ -13,6 +13,7 @@ import * as Testing from "effect-diagram/testing"
 import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventJournal from "effect/eventlog/EventJournal"
@@ -21,6 +22,8 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import { accept, expected, initial, scenario } from "../laws/kanbanSync.ts"
@@ -94,6 +97,14 @@ const both = (a: Board.Recorded<Kanban.Model_>, b: Board.Recorded<Kanban.Model_>
       if (Equal.equals(sa.model, model) && Equal.equals(sb.model, model)) return
       yield* Effect.yieldNow
     }
+  })
+
+const isHlc = Schema.is(BoardEventLog.HlcSchema)
+
+/** Waits, at most 200 turns, till `done`. */
+const until = <E, R>(done: Effect.Effect<boolean, E, R>) =>
+  Effect.gen(function*() {
+    for (let turn = 0; turn < 200 && !(yield* Effect.orDie(done)); turn++) yield* Effect.yieldNow
   })
 
 /** The two boards of the scenario, each with its edits made, neither synced. */
@@ -204,11 +215,11 @@ describe("Board/EventLog", () => {
       expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(refusable, Testing.fixedText()))))
   /**
-   * The log runs an event's handler before its journal commits (m5-deferred): a write that fails at the commit was
-   * heard by every sync on the log first. As above, but the journal fails once the handlers ran: a's move is in no
-   * log, so a is told once, both boards are back at `initial` (b never keeps a move the log lacks), and b's rename
-   * then reaches both; the log holds b's event alone, at the time b's clock reached hearing a's. (Before, both syncs kept the event they heard: a kept its move
-   * and b pulled it in, with nothing in the log.)
+   * The log runs an event's handler before its journal commits (B18a): a local write is told to the syncs only once
+   * it commits. As above, but the journal fails once the handlers ran: a's move is in no log, so a is told once, both
+   * boards stay at `initial` (b never hears a move the log lacks), and b's rename then reaches both; the log holds b's
+   * event alone, at b's first time, as b's clock never heard a's lost move. (Before, the handler told every sync of
+   * the move before the commit failed: b's clock moved past it, and the rename was b3.)
    */
   it.effect("a write that fails at the journal's commit, after its handler ran, is taken back on every board", () =>
     Effect.gen(function*() {
@@ -233,14 +244,85 @@ describe("Board/EventLog", () => {
       expect(Array.map(after, (s) => s.model)).toEqual([renamed, renamed])
       const told = Array.filter(yield* a.events, (e) => e._tag === "Refused")
       expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
-      // b's clock heard a's move (a1) before the write was lost: it stands at 2 (receive: max(0, 1) + 1), so the
-      // rename is b3. A clock only moves forward; the lost event itself is in no log.
-      expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b3"])
+      // b's clock never heard a's lost move (a1): the rename is b's first time.
+      expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
     }).pipe(
       Effect.ensuring(Effect.sync(() => void (disk.losing = false))),
       Effect.scoped,
       Effect.provide(Layer.merge(refusable, Testing.fixedText()))
     ))
+
+  /**
+   * The store keeps an entry once the log took it (B18a): a's move, lost at the journal's commit, is kept nowhere, so
+   * the first entry a's store reads back is the move made again once the journal commits: a3, after the lost a1 and
+   * the pull at a2 that took it back.
+   */
+  it.effect("a store keeps no entry the log lost at its commit", () =>
+    Effect.gen(function*() {
+      const context = yield* Layer.build(BoardEventLog.layer)
+      const a = yield* Board.makeRecorded(Kanban.Kanban)(initial, {
+        accept: (c) => Effect.succeed(accept(c)),
+        animate: false,
+        replica: "a"
+      }).pipe(Effect.provide(context))
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      const [move] = scenario.edits[0]
+      if (move === undefined) return expect.fail("the scenario has no move")
+      disk.losing = true
+      yield* a.board.update(move)
+      yield* both(a, a, initial)
+      disk.losing = false
+      yield* a.board.update(move)
+      yield* until(Effect.map(BoardEventLog.events(DOCUMENT), (events) => events.length === 1))
+      const kept = yield* Stream.runCollect(Stream.take(Context.get(context, Board.Persistence).entries, 1))
+      expect(Array.map(kept, (entry) => `${entry.hlc.replicaId}${entry.hlc.logical}`)).toEqual(["a3"])
+      expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["a3"])
+    }).pipe(
+      Effect.ensuring(Effect.sync(() => void (disk.losing = false))),
+      Effect.scoped,
+      Effect.provide(Layer.merge(refusable, Testing.fixedText()))
+    ))
+
+  /**
+   * Another replica's time moves the board's clock only within bounds: one a minute or more ahead of the wall clock,
+   * or with a counter at 2^53 less one, is replayed but leaves the clock alone, so a's next edit is at 0 ms, count 1;
+   * one 30 s ahead moves it, so a's next edit is at 30 s. Under the TestClock the wall clock is 0.
+   */
+  it.effect("another replica's time moves the clock only within the skew and counter bounds", () =>
+    Effect.gen(function*() {
+      const a = yield* made("a")
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      const log = yield* EventLog.EventLog
+      const remote = (wallMs: number, logical: number) =>
+        log.write({
+          schema: EventLog.schema(BoardEventLog.DiagramEvents),
+          event: "ModelPatched",
+          payload: { documentId: DOCUMENT, hlc: { wallMs, logical, replicaId: "z" }, patch: [] }
+        })
+      const ownTimes = Effect.map(
+        BoardEventLog.events(DOCUMENT),
+        Array.flatMap((e) => (e.payload.hlc.replicaId === "a" ? [[e.payload.hlc.wallMs, e.payload.hlc.logical]] : []))
+      )
+      const [first, second] = scenario.edits[0]
+      if (first === undefined || second === undefined) return expect.fail("the scenario has no two edits of a's")
+      yield* remote(1e300, 0)
+      yield* remote(0, Number.MAX_SAFE_INTEGER)
+      yield* a.settle
+      yield* a.board.update(first)
+      yield* until(Effect.map(ownTimes, (own) => own.length === 1))
+      expect(yield* ownTimes).toEqual([[0, 1]])
+      yield* remote(30_000, 4)
+      yield* a.settle
+      yield* a.board.update(second)
+      yield* until(Effect.map(ownTimes, (own) => own.length === 2))
+      expect(Array.map(yield* ownTimes, ([wallMs]) => wallMs)).toEqual([0, 30_000])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+
+  it("a time's wall clock is no earlier than the epoch, its counter a safe integer", () => {
+    expect(isHlc({ wallMs: 0, logical: Number.MAX_SAFE_INTEGER, replicaId: "a" })).toBe(true)
+    expect(isHlc({ wallMs: -1, logical: 0, replicaId: "a" })).toBe(false)
+    expect(isHlc({ wallMs: 0, logical: 2 ** 53, replicaId: "a" })).toBe(false)
+  })
 
   /**
    * The setup's misuses on one log are defects of the sync that meets them: a board whose replica id another board's

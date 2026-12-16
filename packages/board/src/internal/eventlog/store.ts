@@ -1,7 +1,8 @@
 /**
- * An event log as a board's store (`Board.Persistence`, `EventLog.layer`): each entry kept in memory as
- * `Board.layerPersistenceMemory` keeps it, and written to the log as its document's event, the document its board's
- * sync binds it to (`hub.ts`); an entry made while no sync runs is held, and the next sync writes it.
+ * An event log as a board's store (`Board.Persistence`, `EventLog.layer`): each entry written to the log as its
+ * document's event, the document its board's sync binds it to (`hub.ts`), and kept in memory as
+ * `Board.layerPersistenceMemory` keeps it once the log took it (B18a: an entry the log refused is kept nowhere); an
+ * entry made while no sync runs is kept and held, and the next sync writes it.
  */
 import * as Effect from "effect/Effect"
 import * as EventLog from "effect/eventlog/EventLog"
@@ -18,13 +19,10 @@ export const layer: Layer.Layer<Persistence, never, EventLog.EventLog> = /*#__PU
     const memory = yield* makeMemory
     return Persistence.of({
       append: (entry) =>
-        Effect.andThen(
-          memory.append(entry),
-          Effect.flatMap(
-            route(hub, entry),
-            (document) => (document === undefined ? Effect.void : write(hub, log, document, entry))
-          )
-        ),
+        Effect.flatMap(route(hub, entry), (document) =>
+          document === undefined
+            ? memory.append(entry)
+            : Effect.flatMap(write(hub, log, document, entry), (took) => (took ? memory.append(entry) : Effect.void))),
       entries: memory.entries
     })
   })

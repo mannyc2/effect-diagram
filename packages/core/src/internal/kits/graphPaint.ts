@@ -37,7 +37,24 @@ export interface Canvas {
   readonly late: Array<Scene.Mark>
   readonly blocked: Array<Box>
   readonly groups: Array<Scene.Group>
+  /**
+   * What painting this draw found (a group holding nothing, a line with no route, an end the look lacks): its own,
+   * never the preparation's, which a form's `needs` and its draw share and a draw may be run on again.
+   */
+  readonly said: Array<Problem.Problem>
 }
+
+/** An empty canvas, for one draw. */
+export const canvas = (): Canvas => ({ marks: [], late: [], blocked: [], groups: [], said: [] })
+
+/** Says a problem painting found, at a part's key, as the preparation's `say` does. */
+const say = (c: Canvas, code: Problem.Code, at: string, message: string): void => {
+  c.said.push(Problem.make(code, `/${at}`, message))
+}
+
+/** Two problems that say the same thing at the same place. */
+const sameProblem = (q: Problem.Problem, o: Problem.Problem): boolean =>
+  q.code === o.code && q.at === o.at && q.message === o.message
 
 type Node = Prep["nodes"][number]
 
@@ -116,7 +133,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const b = at.boxOf(g.key)
     if (g.s.hidden === true) continue
     if (b === undefined || !(b[2] > 0)) {
-      p.say("omitted", g.key, `the group ${g.id} holds nothing; it is not drawn`)
+      say(c, "omitted", g.key, `the group ${g.id} holds nothing; it is not drawn`)
       continue
     }
     const tint = g.s.fill ?? (depth(g) % 2 === 0 ? "subtle" : "muted")
@@ -157,7 +174,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const r = at.routes[k] ?? []
     if (e.line === "invisible" || e.s.hidden === true) return
     if (r.length < 4) {
-      p.say("omitted", e.key, `the engine gave the line ${e.id} no route; it is not drawn`)
+      say(c, "omitted", e.key, `the engine gave the line ${e.id} no route; it is not drawn`)
       return
     }
     at.clip(r, true, e.to)
@@ -169,7 +186,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
       const def = name === "none" ? undefined : own(look.markers, name) ?? look.markers["arrow"]
       if (def === undefined) return
       if (own(look.markers, name) === undefined) {
-        p.say("unknown-marker", e.key, `the line end ${name} is not in the look; drawn as an arrow`)
+        say(c, "unknown-marker", e.key, `the line end ${name} is not in the look; drawn as an arrow`)
       }
       // pattern-exception: PAT-04 — for every line end drawn (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
       // oxlint-disable-next-line effecttsgo/prefer-effect-number
@@ -514,6 +531,7 @@ export const frame = (p: Prep, at: Placed, c: Canvas): Scene.Scene => {
     engine: p.picked.engine.name,
     layout,
     points,
-    fit: { ...base.fit, problems: p.problems }
+    // The preparation's problems, then this draw's own, each said once: a draw run again says no more.
+    fit: { ...base.fit, problems: Array.dedupeWith([...p.problems, ...c.said], sameProblem) }
   }
 }

@@ -17,7 +17,7 @@ import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type { DrawEnv, Form } from "../run/diagramTypes.ts"
 import { type Arranged, arranged, place } from "./graphArrange.ts"
-import { type Canvas, frame, paintGroupsAndLines, paintNodes, placeLabels } from "./graphPaint.ts"
+import { canvas, frame, paintGroupsAndLines, paintNodes, placeLabels } from "./graphPaint.ts"
 import { prepare, type Prepared, type Spec, STACKED } from "./graphPrepare.ts"
 /** What the kit draws of a look rule's shaping fields: words' size, weight and face, node shapes, and line ends. */
 export const DRAWS: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape", "head", "tail"]
@@ -37,7 +37,7 @@ export const draw = (
   const p = arrange === undefined ? first : arranged(first, arrange(first))
   return Kernel.map(p.picked.engine.run(p.graph, p.spacing, { engines: p.engines }), (placed) => {
     const at = place(p, placed)
-    const c: Canvas = { marks: [], late: [], blocked: [], groups: [] }
+    const c = canvas()
     paintGroupsAndLines(p, at, c)
     paintNodes(p, at, c)
     placeLabels(p, at, c)

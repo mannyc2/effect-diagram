@@ -38,13 +38,23 @@ export interface Prepared extends PreparedVisual, Emit.Prepared {
   readonly index: Names.Index
 }
 
+/**
+ * Whether a node is a link (a connector, a callout) or inside one (its label, its content). The layout gives a link no
+ * room and what it holds no place: each is put where its ends are as the scene is drawn, so the tree has no box for it.
+ */
+const inLink = (l: Laid): boolean => {
+  for (let at: Laid | undefined = l; at !== undefined; at = at.parent) if (at.link !== undefined) return true
+  return false
+}
+
 const Proto = {
   boxOf(this: Prepared, ref: Ref | string): Option.Option<Scene.Box> {
     if (typeof ref !== "string" && ref.select !== undefined) return Option.some(ref.select(this))
     const key = typeof ref === "string" ? ref : ref.id
     const named = Names.find(this.index, "", key)
     const l = named === undefined ? Names.find(this.index, "", `#${key}`) : named
-    return l === undefined || l === "ambiguous" ? Option.none() : Option.some(boxIn(l, undefined))
+    // No box for a link's name rather than an empty one at its overlay's corner: the scene has where it is drawn.
+    return l === undefined || l === "ambiguous" || inLink(l) ? Option.none() : Option.some(boxIn(l, undefined))
   },
   toJSON(this: Prepared) {
     return { _id: "PreparedVisual", size: this.size, marks: this.scene.marks.length }

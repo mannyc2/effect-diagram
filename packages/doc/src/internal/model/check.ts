@@ -347,7 +347,8 @@ interface Dangling {
 
 /**
  * References that name no part, on raw or decoded input. A dangling name retargets to its nearest id only within
- * `reach` edits (by default a third of its length); past it, its fix is salvage's removal.
+ * `reach` edits (by default `Keys.suggest`'s: a third of its length, none for one letter); past it, its fix is
+ * salvage's removal.
  */
 const dangling = (
   refs: Part.Catalog["refs"],

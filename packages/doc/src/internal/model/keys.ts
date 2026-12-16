@@ -381,8 +381,12 @@ export const distance = (a: string, b: string, cap = Infinity): number => {
   return row[b.length] ?? 0
 }
 
-/** How far a suggestion for `name` may be: a third of its length, at least one edit (the reach of rustc's). */
-const reachOf = (name: string): number => Math.max(1, Math.floor(name.length / 3))
+/**
+ * How far a suggestion for `name` may be: a third of its length, at least one edit (the reach of rustc's), and fewer
+ * edits than it has letters. One edit rewrites a one-letter name whole, so every other short id is as near as the
+ * next and none is a misspelling: such a name has no reach.
+ */
+const reachOf = (name: string): number => (name.length < 2 ? 0 : Math.max(1, Math.floor(name.length / 3)))
 
 /** The nearest candidate by edit distance, ties to the first; `avoid` loses ties; undefined when none within `cap`. */
 export const nearest = (
@@ -404,8 +408,9 @@ export const nearest = (
 }
 
 /**
- * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one): a far
- * name is a guess, not a fix. Ties go to the first candidate, and `avoid` loses them.
+ * The candidate nearest `name` within `most` edits, by default its reach (a third of its length, at least one, and
+ * fewer than its letters, so none for a one-letter name): a far name is a guess, not a fix. Ties go to the first
+ * candidate, and `avoid` loses them.
  */
 export const suggest = (
   name: string,

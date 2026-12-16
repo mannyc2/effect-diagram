@@ -149,7 +149,13 @@ tester.run("no-raw-context-provide", plugin.rules["no-raw-context-provide"], {
       const services = Context.pick(Text.TextMetrics)(yield* Effect.context<Text.TextMetrics>());
       return handler.pipe(Effect.provideContext(services));
     }`,
-    "const run = (context) => handler.pipe(Effect.provideContext(context));"
+    "const run = (context) => handler.pipe(Effect.provideContext(context));",
+    // Data-first: the context is the second argument, pinned here.
+    `function* f() {
+      const services = Context.pick(Db)(yield* Effect.context<Db>());
+      return Effect.provideContext(handler, services);
+    }`,
+    "const run = (effect, context) => Effect.provideContext(effect, context);"
   ],
   invalid: [
     {
@@ -161,6 +167,18 @@ tester.run("no-raw-context-provide", plugin.rules["no-raw-context-provide"], {
     },
     {
       code: "function* f() { return handler.pipe(Effect.provideContext(yield* Effect.context())); }",
+      errors: [{ messageId: "rawContext" }]
+    },
+    // Data-first, `Effect.provideContext(effect, context)`: the context is the second argument.
+    {
+      code: `function* f() {
+        const ctx = yield* Effect.context<Db>();
+        return Effect.provideContext(handler, ctx);
+      }`,
+      errors: [{ messageId: "rawContext" }]
+    },
+    {
+      code: "function* f() { return Effect.provideContext(handler, yield* Effect.context()); }",
       errors: [{ messageId: "rawContext" }]
     }
   ]
@@ -241,5 +259,122 @@ tester.run("no-throwing-url-globals", plugin.rules["no-throwing-url-globals"], {
     },
     { code: "const p = new URLSearchParams();", errors: [{ messageId: "searchParams" }] },
     { code: "const p = new URLSearchParams(q);", errors: [{ messageId: "searchParams" }] }
+  ]
+})
+
+tester.run("no-tuple-pack-declaration", plugin.rules["no-tuple-pack-declaration"], {
+  valid: [
+    "const a = x;\nconst b = y;",
+    // A tuple a function returns, and destructuring a value that is not an array literal.
+    "const [a, b] = f();",
+    "const [head, ...rest] = xs;",
+    "function* g() { const [a, b] = yield* Effect.all([x, y]); }",
+    // A swap: every value is a name the pattern assigns.
+    "let a = 1, b = 2;\n[a, b] = [b, a];",
+    "let a = 1, b = 2, c = 3;\n[a, b, c] = [c, a, b];",
+    // A spread or a hole is not one value per name.
+    "const [a, b] = [...xs];",
+    "const [a, b] = [x, , y];",
+    "const { a, b } = { a: x, b: y };",
+    "a += [x, y];"
+  ],
+  invalid: [
+    { code: "const [a, b] = [x, y];", errors: [{ messageId: "pack" }] },
+    { code: "let [w, h] = [box.width, box.height];", errors: [{ messageId: "pack" }] },
+    {
+      code: "function* g() { const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]; }",
+      errors: [{ messageId: "pack" }]
+    },
+    { code: "const [a, b] = [x, y] as const;", errors: [{ messageId: "pack" }] },
+    { code: "let a, b;\n[a, b] = [x, y];", errors: [{ messageId: "pack" }] },
+    // Not a swap: one value is not a name the pattern assigns.
+    { code: "let a, b;\n[a, b] = [b, c];", errors: [{ messageId: "pack" }] }
+  ]
+})
+
+tester.run("no-unbounded-module-collection", plugin.rules["no-unbounded-module-collection"], {
+  valid: [
+    // Weakly keyed, so it lets its keys go.
+    "const seen = new WeakMap();\nexport const f = (k, v) => seen.set(k, v);",
+    "const seen = new WeakSet();\nexport const f = (k) => seen.add(k);",
+    // Filled once at load, not from a function.
+    "const table = new Map();\ntable.set('a', 1);\nfor (const x of xs) table.set(x, 1);",
+    "const names = ['a', 'b'];\nexport const has = (n) => names.includes(n);",
+    // Bounded: the file reads its size or evicts.
+    "const cache = new Map();\nexport const put = (k, v) => { if (cache.size > 64) cache.clear(); cache.set(k, v); };",
+    "const log = [];\nexport const note = (x) => { log.push(x); if (log.length > 9) log.shift(); };",
+    // A local collection, or one that shadows the module's.
+    "export const f = () => { const out = new Map(); out.set(1, 2); return out; };",
+    "const out = new Map();\nexport const f = () => { const out = []; out.push(1); return out; };",
+    // A module-level value that is not a collection.
+    "const builder = makeBuilder();\nexport const f = (x) => builder.add(x);"
+  ],
+  invalid: [
+    {
+      code: "const parsed = new Map<string, number>();\nexport const parse = (s) => { parsed.set(s, 1); };",
+      errors: [{ messageId: "unbounded", data: { name: "parsed", member: "set" } }]
+    },
+    {
+      code: "const ids = new Set();\nexport function mark(id) { ids.add(id); }",
+      errors: [{ messageId: "unbounded", data: { name: "ids", member: "add" } }]
+    },
+    {
+      code: "export const queue: Array<number> = [];\nclass A { m(x) { queue.push(x); queue.unshift(x); } }",
+      errors: [
+        { messageId: "unbounded", data: { name: "queue", member: "push" } },
+        { messageId: "unbounded", data: { name: "queue", member: "unshift" } }
+      ]
+    },
+    {
+      code: "const all = new Array();\nexport const f = (x) => () => all.push(x);",
+      errors: [{ messageId: "unbounded", data: { name: "all", member: "push" } }]
+    }
+  ]
+})
+
+tester.run("no-throw-in-effect", plugin.rules["no-throw-in-effect"], {
+  valid: [
+    "const f = () => { throw new Error('plain'); };",
+    "Effect.gen(function*() { return yield* Effect.fail(new Boom()); });",
+    // Effect.try and Effect.tryPromise catch what their body throws.
+    "Effect.try(() => { throw new Error('caught'); });",
+    "Effect.try({ try: () => { throw new Error('caught'); }, catch: (e) => new Boom({ cause: e }) });",
+    "Effect.tryPromise({ try: async () => { throw new Error('caught'); }, catch: (e) => new Boom({ cause: e }) });",
+    // A plain closure inside an Effect stops the search: what runs it is not the Effect.
+    "Effect.gen(function*() { const check = (x) => { if (!x) throw new Error('no'); }; yield* Effect.sync(() => 1); });",
+    "Effect.sync(() => xs.map((x) => { throw x; }));",
+    // Not Effect's module.
+    "Stream.map(s, () => { throw new Error('other'); });"
+  ],
+  invalid: [
+    {
+      code: "Effect.gen(function*() { throw new Error('boom'); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "const f = Effect.fn('f')(function*(x) { if (x) throw new Error('boom'); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "const f = Effect.fnUntraced(function*() { throw new Error('boom'); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "e.pipe(Effect.map((x) => { throw new Error(x); }));",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "Effect.sync(function() { throw new Error('boom'); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "Effect.match(e, { onFailure: () => { throw new Error('boom'); }, onSuccess: (a) => a });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    // Effect.try's catch is not caught: it throws a defect.
+    {
+      code: "Effect.try({ try: () => 1, catch: () => { throw new Error('boom'); } });",
+      errors: [{ messageId: "throwInEffect" }]
+    }
   ]
 })

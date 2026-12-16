@@ -105,6 +105,6 @@ export const layerServiceOf = Rule.define({
         if (!isEffectModule(scope, call.value.layer, "Layer")) return
         const tag = yield* SourceCode.getNodeText(call.value.tag)
         yield* ctx.report(Diagnostic.fromId({ node: call.value.service, messageId: "serviceOf", data: { tag } }))
-      }))
+      }), (node) => Option.exists(layerCall(node), (call) => call.isBare(call.service)))
   }
 })

@@ -17,8 +17,9 @@ export interface Config {
 }
 
 /**
- * oxlint's rule for `config`. The create generator runs once a file and each handler once a node, through
- * `Effect.runSync`: the boundary between oxlint's synchronous plugin API and the rule's Effects.
+ * oxlint's rule for `config`. The create generator runs once a file and each handler once a node its guard keeps
+ * (`Visitor.on`), through `Effect.runSync`: the boundary between oxlint's synchronous plugin API and the rule's
+ * Effects. A node the guard drops never starts a fiber.
  */
 export const define = (config: Config): CreateRule => ({
   meta: config.meta,

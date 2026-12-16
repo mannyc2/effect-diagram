@@ -38,7 +38,6 @@ export const scopedInnermost = Rule.define({
   create: function*() {
     const ctx = yield* RuleContext
     return Visitor.on("CallExpression", (node) => {
-      if (!isPipeline(node)) return Effect.void
       const steps: ReadonlyArray<ESTree.Node> = node.arguments
       return Option.match(Array.findFirstIndex(steps, isProvideContext), {
         onNone: () => Effect.void,
@@ -49,6 +48,6 @@ export const scopedInnermost = Rule.define({
             { concurrency: 1, discard: true }
           )
       })
-    })
+    }, (node) => isPipeline(node) && Array.some(node.arguments, isProvideContext))
   }
 })

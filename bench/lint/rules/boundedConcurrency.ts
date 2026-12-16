@@ -41,11 +41,16 @@ export const boundedConcurrency = Rule.define({
           Diagnostic.fromId({ node: property.value, messageId: "unbounded", data: { value: property.value.value } })
         )
         : Effect.void
-    return Visitor.on("ObjectExpression", (node) =>
-      Effect.forEach(
-        node.properties,
-        (property) => (property.type === "Property" ? check(property) : Effect.void),
-        { concurrency: 1, discard: true }
-      ))
+    return Visitor.on(
+      "ObjectExpression",
+      (node) =>
+        Effect.forEach(
+          node.properties,
+          (property) => (property.type === "Property" ? check(property) : Effect.void),
+          { concurrency: 1, discard: true }
+        ),
+      (node) =>
+        Array.some(node.properties, (property) => property.type === "Property" && keyName(property) === "concurrency")
+    )
   }
 })

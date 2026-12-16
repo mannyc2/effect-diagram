@@ -44,6 +44,6 @@ const declaredNames = (node: ESTree.Node | null): ReadonlyArray<string> => {
   return []
 }
 
-/** Whether the file's top level imports or declares `name` (values and types alike). */
-export const isModuleBound = (program: ESTree.Program, name: string): boolean =>
-  Array.contains(Array.flatMap(program.body, declaredNames), name)
+/** The names the file's top level imports or declares (values and types alike), read once a file. */
+export const moduleBindings = (program: ESTree.Program): ReadonlySet<string> =>
+  new Set(Array.flatMap(program.body, declaredNames))

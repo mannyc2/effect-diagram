@@ -27,7 +27,6 @@ import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import { pictured } from "../flowchart/visual.ts"
 import type { Pie } from "./model.ts"
 
 const TAU = Math.PI * 2
@@ -406,8 +405,9 @@ const sceneOf = (model: Pie, context: Diagram.DrawEnv): Scene.Scene => {
   })
 }
 
-/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`../flowchart/visual.ts`). */
-export const drawing: Diagram.Drawing<Pie> = (model, context) => pictured(Kernel.done(sceneOf(model, context)), context)
+/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`D.pictured`). */
+export const drawing: Diagram.Drawing<Pie> = (model, context) =>
+  D.pictured(Kernel.done(sceneOf(model, context)), context)
 
 /** Widest first: the legend beside the pie, then below it (the pie's rail). */
 export const forms: ReadonlyArray<Fit.Form<Pie>> = [

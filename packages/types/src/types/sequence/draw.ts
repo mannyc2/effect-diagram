@@ -35,7 +35,6 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import { pictured } from "../flowchart/visual.ts"
 import { layout } from "./layout.ts"
 import { list } from "./list.ts"
 import type { Sequence } from "./model.ts"
@@ -306,9 +305,9 @@ const sceneOf = (model: Sequence, context: Diagram.DrawEnv): Scene.Scene => {
   return paint(model, context, plan, problems)
 }
 
-/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`../flowchart/visual.ts`). */
+/** The drawing, given as a visual (contract C1, D1's pilot): its parts bound to their keys (`D.pictured`). */
 export const drawing: Diagram.Drawing<Sequence> = (model, context) =>
-  pictured(Kernel.done(sceneOf(model, context)), context)
+  D.pictured(Kernel.done(sceneOf(model, context)), context)
 
 /** Wide, then narrow, then the list; the narrow form and the list have nothing to tighten. */
 export const forms: ReadonlyArray<Fit.Form<Sequence>> = [

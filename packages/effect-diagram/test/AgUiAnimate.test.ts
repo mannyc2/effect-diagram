@@ -23,6 +23,7 @@ import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 
@@ -107,6 +108,9 @@ const runOver = (rounds: ReadonlyArray<ReadonlyArray<Part>>) => Effect.map(runWi
 /** What a tool result carries, read from its JSON. */
 const answerOf = (event: AgUiSchema.Event | undefined) =>
   readJson(event?.type === "TOOL_CALL_RESULT" && typeof event.content === "string" ? event.content : "")
+
+/** A `PROVISIONAL` event's drawing, as the test reads it. */
+const readDrawings = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ svg: Schema.String })))
 
 const diagram = { type: "flowchart", model: { nodes: [{ id: "a", label: "Plan" }], edges: [] } }
 
@@ -219,7 +223,40 @@ describe("AgUi's animate", () => {
         labels: [],
         findings: [],
         problems: [{ code: "wrong-value", severity: "error", at: "", message: why }],
-        summary: `nothing animated: 1 errors, 0 warnings (first: wrong-value at /: ${why})`
+        summary: `nothing animated: 1 error, 0 warnings (first: wrong-value at /: ${why})`
       })
+    }))
+})
+
+describe("AgUi's provisional drawing", () => {
+  it.effect("a diagram written in the line form is drawn as each of its lines ends, as a { type, model } is", () =>
+    Effect.gen(function*() {
+      const lines = "flowchart\na \"Plan\"\nb \"Ship\"\na -> b\n"
+      const params = { diagram: lines, as: "svg" }
+      // The arguments as the model writes them, a few characters at a time.
+      const args = globalThis.Array.from(yield* writeJson(params))
+      const deltas = Array.map(Array.chunksOf(args, 7), (cs) => Array.join(cs, ""))
+      const events = yield* runOver([
+        [
+          { type: "tool-params-start", id: "call-1", name: "draw" },
+          ...Array.map(deltas, (delta): Part => ({ type: "tool-params-delta", id: "call-1", delta })),
+          { type: "tool-params-end", id: "call-1" },
+          { type: "tool-call", id: "call-1", name: "draw", params },
+          finish("tool-calls")
+        ],
+        [finish("stop")]
+      ])
+      const drawn = Array.filterMap(
+        events,
+        (e) => e.type === "CUSTOM" && e.name === AgUi.PROVISIONAL ? Result.succeed(e.value) : Result.failVoid
+      )
+      // The header alone, then each part as its line ends: one drawing a state, none repeated.
+      expect(drawn.length).toBeGreaterThanOrEqual(3)
+      expect(drawn[0]).toMatchObject({ toolCallId: "call-1", verb: "draw", type: "flowchart" })
+      const svgs = Array.map(yield* readDrawings(drawn), (d) => d.svg)
+      expect(svgs).toEqual(Array.map(svgs, () => expect.stringMatching(/^<svg/)))
+      expect(svgs.at(-1)).toContain("Ship")
+      expect(svgs[0]).not.toContain("Plan")
+      expect(Array.dedupe(svgs).length).toBe(svgs.length)
     }))
 })

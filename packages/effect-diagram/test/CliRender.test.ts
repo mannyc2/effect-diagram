@@ -131,6 +131,38 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       expect(yield* staged).toEqual([])
     }))
 
+  it.effect("a video draws each frame once: the first, which gives the video its size, is not drawn again", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const { at } = yield* folder("cli-render-once-")
+      const drawn = yield* Agent.draw({ diagram: FLOW, as: "scene" })
+      if (drawn._tag !== "Scene") return expect.fail("no scene")
+      const sampled: Array<number> = []
+      const seekable: Frames.Seekable = {
+        durationMs: 400,
+        sample: (time) => {
+          sampled.push(time)
+          return drawn.scene
+        }
+      }
+      const anim = yield* imports.add(at("once.ts"), () => Promise.resolve({ default: seekable }))
+      const collecting = Video.Encoder.of({
+        encode: (frames, options) =>
+          Effect.gen(function*() {
+            const n = yield* Stream.runCount(frames)
+            yield* fs.writeFileString(options.out, "a video")
+            return { out: options.out, frames: n, bytes: 7, durationMs: 0 }
+          }).pipe(Effect.orDie)
+      })
+      const { exit, printed } = yield* run("render", anim, "--to", "webm", ...SMALL).pipe(
+        Effect.provideService(Video.Encoder, collecting)
+      )
+      expect(exit._tag).toBe("Success")
+      const answered = yield* answer(printed)
+      expect(answered.frames).toBeGreaterThan(1)
+      expect(sampled).toEqual(Array.makeBy(answered.frames, (i) => (i * 1000) / 5))
+    }))
+
   it.effect("an encoder that falls back runs the frames again from the first, all of them, counted once", () =>
     Effect.gen(function*() {
       const fs = yield* FileSystem.FileSystem
@@ -206,7 +238,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       const failing = withFfmpeg([], 1, "Unknown encoder 'libx264'\nConversion failed!\n")
       const failed = yield* run("render", flow, "--to", "mp4", ...SMALL).pipe(failing)
       expect(failed.said).toEqual([
-        "effect-diagram: ffmpeg exited with code 1: Unknown encoder 'libx264'; Conversion failed!"
+        "effect-diagram: the video was not written: ffmpeg exited with 1: Unknown encoder 'libx264'; Conversion failed!"
       ])
       expect([yield* fs.exists(at("broken.mp4")), yield* fs.exists(at("broken.webm")), yield* staged]).toEqual([
         false,

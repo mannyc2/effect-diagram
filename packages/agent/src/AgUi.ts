@@ -5,8 +5,9 @@
  *
  * Each run is `AgUiServer.agent`'s: the run's conversation as a prompt (the client's own instructions dropped), the
  * verbs as server tools and the run's own tools as the page's, rounds until one needs no tool. On top of it, while the
- * model writes a `draw`, `check` or `edit` call's diagram, each time a part of it closes the diagram so far is drawn
- * (`Diagram.prefixes`) and sent as a `CUSTOM` event named `PROVISIONAL`: the picture builds as the model types. And
+ * model writes a `draw`, `check` or `edit` call's diagram, each time a part of it closes (a `{ type, model }`'s, read
+ * by `Diagram.prefixes`) or a line of it ends (the line form's, read by `Data.parse`), the diagram so far is drawn and
+ * sent as a `CUSTOM` event named `PROVISIONAL`: the picture builds as the model types. And
  * after an `animate` call's result, the animation it set in motion is sent as a `CUSTOM` event named `ANIMATION`,
  * its keyframes drawn by the call itself, compiled once: the page previews it whether or not the call asked for
  * frames, and a refused call sends none.
@@ -24,6 +25,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Data from "@effect-diagram/doc/Data"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Assets from "@effect-diagram/render/Assets"
 import * as Png from "@effect-diagram/render/Png"
@@ -38,12 +40,14 @@ import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { Refs, type Requirements, type Verb } from "./internal/agent/agentTypes.ts"
+import { readJson, Refs, type Requirements } from "./internal/agent/agentTypes.ts"
 import type { Preview } from "./internal/agent/animate.ts"
 import { toolkit, toolkitLayerPreviewing } from "./internal/agent/toolkit.ts"
+import type { Verb } from "./internal/agent/toolkit.ts"
 import { instructions } from "./internal/agent/verbs.ts"
 
 /** What a run serves, and how. */
@@ -112,12 +116,54 @@ const objectFrom = (text: string, from: number): string => {
   return String.slice(text, from)
 }
 
-/** A call's arguments so far, read for a diagram's type and the model text written: none before both show. */
-const written = (args: string): Option.Option<{ readonly type: string; readonly model: string }> => {
+/** A diagram being written: its type, and its text so far, a model in JSON or the line form's complete lines. */
+interface Written {
+  readonly form: "json" | "lines"
+  readonly type: string
+  readonly model: string
+}
+
+/** A JSON string's text from its opening quote, to its closing quote or the end, and whether it has closed. */
+const stringFrom = (text: string, from: number): { readonly raw: string; readonly closed: boolean } => {
+  let escaped = false
+  for (let i = from + 1; i < text.length; i++) {
+    const c = text[i]
+    if (escaped) escaped = false
+    else if (c === "\\") escaped = true
+    else if (c === "\"") return { raw: String.slice(text, from, i + 1), closed: true }
+  }
+  return { raw: String.slice(text, from), closed: false }
+}
+
+/** The text of a JSON string still being written, a half-written escape at its end left for a later chunk. */
+const unquoted = (raw: string, closed: boolean): Option.Option<string> =>
+  Array.findFirst(
+    closed ? [raw] : Array.map(Array.range(0, 5), (cut) => `${String.slice(raw, 0, raw.length - cut)}"`),
+    (json) => Option.filter(Result.getSuccess(readJson(json)), Predicate.isString)
+  )
+
+/**
+ * A call's arguments so far, read for the diagram written: a `{ type, model }` once both show, or line-form text
+ * (`"diagram": "flowchart\n…"`) once a line naming its type is complete, as far as its complete lines go.
+ */
+const written = (args: string): Option.Option<Written> => {
   const type = /"type"\s*:\s*"([^"\\]+)"/.exec(args)
   const model = /"model"\s*:\s*\{/.exec(args)
-  if (type === null || model === null) return Option.none()
-  return Option.some({ type: type[1] ?? "", model: objectFrom(args, model.index + model[0].length - 1) })
+  if (type !== null && model !== null) {
+    return Option.some({
+      form: "json",
+      type: type[1] ?? "",
+      model: objectFrom(args, model.index + model[0].length - 1)
+    })
+  }
+  const lines = /"diagram"\s*:\s*"/.exec(args)
+  if (lines === null) return Option.none()
+  const { closed, raw } = stringFrom(args, lines.index + lines[0].length - 1)
+  return Option.flatMap(unquoted(raw, closed), (text) => {
+    const ended = Option.match(String.lastIndexOf("\n")(text), { onNone: () => 0, onSome: (at) => at + 1 })
+    const complete = closed ? text : String.slice(text, 0, ended)
+    return Option.map(Data.linesType(complete), (name): Written => ({ form: "lines", type: name, model: complete }))
+  })
 }
 
 /** A call being written: its verb, its arguments so far, and the model text last drawn. */
@@ -128,10 +174,7 @@ interface Call {
 }
 
 /** What a run's events carry on to drawing: the event, and a call's model text to draw after it. */
-type Step = readonly [
-  AgUiSchema.Event,
-  Option.Option<{ readonly id: string; readonly verb: Verb; readonly type: string; readonly model: string }>
-]
+type Step = readonly [AgUiSchema.Event, Option.Option<Written & { readonly id: string; readonly verb: Verb }>]
 
 const isVerb = (name: string): name is Verb => DRAWING.has(name)
 
@@ -149,7 +192,7 @@ const provisional = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
           const call = calls.get(event.toolCallId)
           if (call !== undefined) {
             call.args += event.delta
-            const seen = /[}\],]/.test(event.delta) ? written(call.args) : Option.none()
+            const seen = /[}\],]|\\n/.test(event.delta) ? written(call.args) : Option.none()
             if (Option.isSome(seen) && seen.value.model !== call.drawn) {
               call.drawn = seen.value.model
               return [calls, [[event, Option.some({ id: event.toolCallId, verb: call.verb, ...seen.value })]]]
@@ -162,14 +205,18 @@ const provisional = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
     Stream.flatMap(([event, draw]) =>
       Option.match(draw, {
         onNone: () => Stream.succeed(event),
-        onSome: ({ id, model, type, verb }) =>
+        onSome: ({ form, id, model, type, verb }) =>
           Stream.concat(
             Stream.succeed(event),
             Stream.unwrap(Effect.gen(function*() {
-              const served = Array.map(yield* Diagram.Types, Diagram.typeOf)
-              const diagram = Array.findFirst(served, (d) => d.name === type)
+              const diagram = Diagram.byName(yield* Diagram.Types, type)
               if (Option.isNone(diagram)) return Stream.empty
-              const last = yield* Stream.runLast(Diagram.prefixes(diagram.value)(Stream.succeed(model)))
+              const last = form === "json"
+                ? yield* Stream.runLast(Diagram.prefixes(diagram.value)(Stream.succeed(model)))
+                : yield* Option.match(Result.getSuccess(Data.parse(diagram.value, "lines")(model)), {
+                  onNone: () => Effect.succeedNone,
+                  onSome: (read) => Effect.asSome(Diagram.drawUnknown(diagram.value, read))
+                })
               return Option.match(last, {
                 onNone: () => Stream.empty,
                 onSome: (drawn): Stream.Stream<AgUiSchema.Event> => {

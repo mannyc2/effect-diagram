@@ -81,7 +81,7 @@ export const sync: {
     self: Board<M>,
     options: { readonly documentId: string }
   ): Effect.Effect<void, never, Scope.Scope | EventLog.EventLog>
-} = /*#__PURE__*/ dual(2, /*#__PURE__*/ Sync.make(Sync.SEAMS))
+} = /*#__PURE__*/ dual(2, Sync.sync)
 
 /**
  * A document's events compacted: the newest snapshot and every event after it, in time order (`Board.Hlc`).

@@ -58,9 +58,7 @@ export const said = (e: unknown, at: string | undefined): string => {
     const r = e.reason
     if (r._tag === "TooLarge") return `${where}${r.actual} ${r.limit}, past the budget of ${r.max}`
     const [first, n] = [r.problems[0], r.problems.length]
-    return `${where}${n} ${n === 1 ? "error" : "errors"}, the first ${first.code} at ${
-      first.at || "/"
-    }: ${first.message}`
+    return `${where}${n} ${n === 1 ? "error" : "errors"}, the first ${Problem.oneLine(first)}`
   }
   return where + oneLine(messageOf(e))
 }

@@ -184,6 +184,16 @@ describe("host", () => {
     ])
     expect(Host.inputs(["--config", "brand.ts", "render", "film.ts", "--to", "mp4"])).toEqual(["film.ts"])
     expect(Host.inputs(["check", "-"])).toEqual([])
+    // A boolean flag takes no value, so the file after it is still read, and watched.
+    expect(Host.inputs(["check", "--fix", "a.mmd"])).toEqual(["a.mmd"])
+    expect(Host.inputs(["edit", "--write", "a.mmd", "--ops", "ops.json", "b.mmd"])).toEqual(["a.mmd", "b.mmd"])
+    expect(Host.watch(["check", "--fix", "a.mmd", "--watch"])).toEqual({
+      args: ["check", "--fix", "a.mmd"],
+      watch: true
+    })
+    expect(Host.inputs(Host.watch(["check", "--fix", "a.mmd", "--watch"]).args)).toEqual(["a.mmd"])
+    // The root's flags, before the subcommand, are its own: --config takes a file, --help none.
+    expect(Host.inputs(["--help", "check", "a.mmd"])).toEqual(["a.mmd"])
     expect(Host.configFile(["draw", "a.mmd", "--config", "brand.ts"])).toEqual(Option.some("brand.ts"))
     expect(Host.configFile(["--config=brand.ts", "draw", "a.mmd"])).toEqual(Option.some("brand.ts"))
     expect(Host.configFile(["draw", "a.mmd"])).toEqual(Option.none())

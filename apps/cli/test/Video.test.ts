@@ -13,7 +13,6 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Stream from "effect/Stream"
-import { layerFfmpeg, layerFfmpegAt, layerFfmpegFirst } from "../src/video.ts"
 
 const platform = BunChildProcessSpawner.layer.pipe(Layer.provideMerge(Layer.merge(BunFileSystem.layer, BunPath.layer)))
 /** Whether ffmpeg runs here: the tests that need it pass without a word where it does not. */
@@ -40,7 +39,7 @@ const frames = (n: number, w: number, h: number, released: { count: number }) =>
     })
   })))
 
-layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
+layer(Layer.provideMerge(Video.layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
   it.effect("writes the frames as a video and gives every frame back", () =>
     Effect.gen(function*() {
       if (!(yield* hasFfmpeg)) return
@@ -80,7 +79,7 @@ layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
       const missing = yield* Effect.flip(
         frames(3, 64, 48, { count: 0 }).pipe(
           Video.encode({ ...options, out: path.join(dir, "c.mp4") }),
-          Effect.provide(layerFfmpegAt("/no/such/ffmpeg"))
+          Effect.provide(Video.layerFfmpegAt("/no/such/ffmpeg"))
         )
       )
       expect(missing._tag === "VideoError" ? missing.reason : "").toContain("/no/such/ffmpeg is not there")
@@ -88,7 +87,7 @@ layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
       const released = { count: 0 }
       const report = yield* frames(6, 64, 48, released).pipe(
         Video.encode({ ...options, out: path.join(dir, "d.mp4") }),
-        Effect.provide(layerFfmpegFirst(["/no/such/ffmpeg", "ffmpeg"]))
+        Effect.provide(Video.layerFfmpegFirst(["/no/such/ffmpeg", "ffmpeg"]))
       )
       expect([report.frames, released.count]).toEqual([6, 6])
     }).pipe(Effect.scoped))
@@ -99,7 +98,7 @@ layer(Layer.provideMerge(layerFfmpeg, platform))("Video.layerFfmpeg", (it) => {
       const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-video-" })
       const seen: Array<string> = []
-      const encoder = layerFfmpegFirst(["ffmpeg"]).pipe(Layer.provide(Layer.succeed(Where, "the build")))
+      const encoder = Video.layerFfmpegFirst(["ffmpeg"]).pipe(Layer.provide(Layer.succeed(Where, "the build")))
       const report = yield* frames(2, 16, 16, { count: 0 }).pipe(
         Stream.tap(() => Effect.map(Effect.service(Where), (where) => void seen.push(where))),
         Video.encode({ format: "mp4", fps: 30, width: 16, height: 16, out: path.join(dir, "e.mp4") }),

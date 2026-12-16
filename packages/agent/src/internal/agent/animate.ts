@@ -17,7 +17,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { Input, RefId, type Requirements } from "./agentTypes.ts"
-import { dedupeProblems, encoded, errors, isRead, putRef, read, said } from "./read.ts"
+import { dedupeProblems, encoded, isRead, putRef, read, said } from "./read.ts"
 import { write } from "./verbs.ts"
 
 const opt = Schema.optional
@@ -36,7 +36,7 @@ export const AnimateParams = /*#__PURE__*/ Schema.Struct({
       "from the base) or a Step (a JSON Patch from the step before), with an optional transition and hold in ms"
   ),
   motion: /*#__PURE__*/ field(
-    Schema.Unknown,
+    Motion.SpecSchema,
     "A motion spec (Motion.SpecSchema): clips that reveal, hide, emphasize, move and frame the diagram's parts by id; " +
       "the diagram is drawn and shown first"
   ),
@@ -79,10 +79,8 @@ export const refusedAnimate = (problems: ReadonlyArray<Problem.Problem>): Animat
   labels: [],
   findings: [],
   problems,
-  summary: `nothing animated: ${errors(problems)}`
+  summary: `nothing animated: ${Problem.summary(problems)}`
 })
-
-const readMotion = /*#__PURE__*/ Schema.decodeUnknownResult(Motion.SpecSchema)
 
 interface Compiled {
   readonly timeline: Motion.Timeline
@@ -116,19 +114,12 @@ const fromStory = (d: Diagram.Any, model: unknown, entries: ReadonlyArray<Story.
  * A motion spec's clips over the diagram drawn and shown first, compiled; no spec, the diagram's build (its parts
  * revealed in reading order).
  */
-const fromMotion = (d: Diagram.Any, model: unknown, motion: unknown) =>
+const fromMotion = (d: Diagram.Any, model: unknown, spec: typeof Motion.SpecSchema.Type | undefined) =>
   Effect.gen(function*() {
-    const spec = motion === undefined ? undefined : readMotion(motion)
-    if (spec !== undefined && Result.isFailure(spec)) {
-      return Problem.make("wrong-value", "/motion", spec.failure.message)
-    }
     const drawn = yield* Diagram.drawUnknown(d, model)
     const timeline = spec === undefined
       ? Motion.build(drawn.scene)
-      : Motion.fromSpec({
-        ...spec.success,
-        clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.success.clips]
-      })
+      : Motion.fromSpec({ ...spec, clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.clips] })
     return { timeline, problems: [...drawn.problems, ...timeline.problems], keys: keysOf(timeline) } satisfies Compiled
   })
 
@@ -211,7 +202,7 @@ const animated = /*#__PURE__*/ Effect.fn("effect-diagram/Agent/animate")(functio
     ...(frames === undefined ? {} : { frames: svgs }),
     summary: `${Math.round(durationMs)} ms, ${labels.length} labels, ${findings.length} finding` +
       `${findings.length === 1 ? "" : "s"}${
-        ok ? "" : `: ${errors([...problems, ...Array.map(audit, (f) => f.problem)])}`
+        ok ? "" : `: ${Problem.summary([...problems, ...Array.map(audit, (f) => f.problem)])}`
       }`,
     ref
   }

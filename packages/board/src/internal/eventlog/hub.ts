@@ -2,8 +2,9 @@
  * What an event log's boards share (`EventLog.layer`'s stores and `sync`): every event of the board's the log heard,
  * and each replica's document, the entries its board made while no sync ran, and the pulls it landed. One for each
  * log: it rides in the context of the handlers it registers for `DiagramEvents` with the log's `Registry` (a log dies
- * writing an event no handler takes), where every later store and sync on the log finds it. The handlers hear a
- * local write and a remote's alike, so a sync wakes for both.
+ * writing an event no handler takes), where every later store and sync on the log finds it. A sync wakes for a local
+ * write and a remote's alike: a remote's is told by its handler, a local write's once the journal commits it (`write`),
+ * never before, as the log runs a handler before its journal commits and a write that fails there is in no log.
  */
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Context from "effect/Context"
@@ -17,7 +18,7 @@ import type * as Scope from "effect/Scope"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxRef from "effect/TxRef"
 import type { Entry } from "../board/persistence.ts"
-import { type DiagramEvent, DiagramEvents, eventOf, schema } from "./events.ts"
+import { type DiagramEvent, DiagramEvents, eventOf, keyAt, keyOf, schema } from "./events.ts"
 import { compact } from "./replay.ts"
 
 /** A board's replica, as the log's stores and syncs know it. */
@@ -53,11 +54,13 @@ export class Hub extends /*#__PURE__*/ Context.Service<Hub, {
   readonly replicas: TxRef.TxRef<ReadonlyMap<string, Replica>>
   /** Each document's start, by its id: the model and look the first board a sync bound to it was made with. */
   readonly starts: TxRef.TxRef<ReadonlyMap<string, Syncer["made"]>>
+  /** The events of local writes on their way to the journal, by key (`keyOf`): their handlers tell no sync of them. */
+  readonly writing: TxRef.TxRef<ReadonlySet<string>>
 }>()("~effect-diagram/board/EventLog/Hub") {}
 
 type Registry = EventLog.Registry["Service"]
 
-/** The handlers of the board's events, each telling the hub what it heard. */
+/** The handlers of the board's events, each telling the hub what it heard: a local write's, not yet (`write`). */
 const register = (registry: Registry, hub: Hub["Service"]): void => {
   const context = Context.make(Hub, hub)
   for (const event of Record.values(DiagramEvents.events)) {
@@ -69,7 +72,13 @@ const register = (registry: Registry, hub: Hub["Service"]): void => {
         handler: ({ payload }) =>
           Option.match(eventOf(event.tag, payload), {
             onNone: () => Effect.void,
-            onSome: (heard) => Effect.tx(TxPubSub.publish(hub.heard, heard))
+            onSome: (heard) =>
+              Effect.tx(Effect.flatMap(
+                TxRef.get(hub.writing),
+                (
+                  writing
+                ) => (writing.has(keyOf(heard)) ? Effect.void : Effect.asVoid(TxPubSub.publish(hub.heard, heard)))
+              ))
           })
       }
     })
@@ -99,7 +108,8 @@ export const hubOf: Effect.Effect<Hub["Service"], never, Scope.Scope> = /*#__PUR
   const fresh = Hub.of({
     heard: yield* TxPubSub.unbounded<Heard>(),
     replicas: yield* TxRef.make<ReadonlyMap<string, Replica>>(new Map()),
-    starts: yield* TxRef.make<ReadonlyMap<string, Syncer["made"]>>(new Map())
+    starts: yield* TxRef.make<ReadonlyMap<string, Syncer["made"]>>(new Map()),
+    writing: yield* TxRef.make<ReadonlySet<string>>(new Set())
   })
   const found = yield* Effect.sync(() => {
     const handler = registry.value.handlers.get("ModelPatched")
@@ -176,25 +186,45 @@ export const unbind = (hub: Hub["Service"], id: string): Effect.Effect<void> =>
 export const pulled = (hub: Hub["Service"], id: string): Effect.Effect<void> =>
   Effect.tx(TxRef.update(hub.replicas, (all) => withReplica(all, id, (r) => ({ ...r, pulls: r.pulls + 1 }))))
 
+const toggled = (all: ReadonlySet<string>, key: string, on: boolean): ReadonlySet<string> => {
+  const next = new Set(all)
+  if (on) next.add(key)
+  else next.delete(key)
+  return next
+}
+
 /**
- * An entry written to the log as its document's event, at its time. A log that fails to take it says so in the log
- * (`Effect.logError`) and to the syncs (`WriteRefused`), whose board then takes the edit back: the store's append does
- * not fail.
+ * An entry written to the log as its document's event, at its time; whether the log took it. The syncs hear of it
+ * once the journal commits it (B18a: its handler, which runs before the commit, tells them nothing). A log that fails
+ * to take it says so in the log (`Effect.logError`) and to the syncs (`WriteRefused`), whose board then takes the
+ * edit back: the store's append does not fail.
  */
 export const write = (
   hub: Hub["Service"],
   log: EventLog.EventLog["Service"],
   document: string,
   entry: Entry
-): Effect.Effect<void> => {
+): Effect.Effect<boolean> => {
   const payload = { documentId: document, hlc: entry.hlc, patch: entry.patch, by: entry.by }
-  const event = entry.target === "model" ? "ModelPatched" : "LookPatched"
-  return Effect.catchCause(
-    Effect.asVoid(log.write({ schema, event, payload })),
-    (cause) =>
-      Effect.andThen(
-        Effect.logError("BoardEventLog: an entry not written", cause),
-        Effect.tx(TxPubSub.publish(hub.heard, { _tag: "WriteRefused", entry }))
-      )
+  const heard: DiagramEvent = entry.target === "model"
+    ? { _tag: "ModelPatched", payload }
+    : { _tag: "LookPatched", payload }
+  const key = keyAt(heard._tag, entry.hlc)
+  const mark = (on: boolean) => Effect.tx(TxRef.update(hub.writing, (all) => toggled(all, key, on)))
+  return Effect.acquireUseRelease(
+    mark(true),
+    () =>
+      Effect.matchCauseEffect(log.write({ schema, event: heard._tag, payload }), {
+        onFailure: (cause) =>
+          Effect.as(
+            Effect.andThen(
+              Effect.logError("BoardEventLog: an entry not written", cause),
+              Effect.tx(TxPubSub.publish(hub.heard, { _tag: "WriteRefused", entry }))
+            ),
+            false
+          ),
+        onSuccess: () => Effect.as(Effect.tx(TxPubSub.publish(hub.heard, heard)), true)
+      }),
+    () => mark(false)
   )
 }

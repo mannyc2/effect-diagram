@@ -11,6 +11,10 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Context from "effect/Context"
 import * as Schema from "effect/Schema"
 
+/** JSON text to a value, and a value to JSON text, as every verb and the MCP server read and write it. */
+export const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+export const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+
 const opt = Schema.optional
 const about = <S extends Schema.Top>(schema: S, description: string): S["Rebuild"] => schema.annotate({ description })
 const field = <S extends Schema.Top>(schema: S, description: string) => about(opt(schema), description)
@@ -194,18 +198,6 @@ export const MovesResult = /*#__PURE__*/ Schema.Struct({
   )
 })
 export type MovesResult = typeof MovesResult.Type
-
-export type Verb =
-  | "guide"
-  | "check"
-  | "draw"
-  | "edit"
-  | "diff"
-  | "moves"
-  | "cast"
-  | "film_plan"
-  | "film_sheet"
-  | "animate"
 
 /** Recent diagrams by salted content digest (a bounded LRU with optional TTL), so a call can send `{ ref }`. */
 export class Refs extends /*#__PURE__*/ Context.Service<Refs, {

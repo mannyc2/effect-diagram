@@ -19,9 +19,13 @@ import * as String from "effect/String"
 import type { Author } from "../board/boardTypes.ts"
 import * as Hlc from "../board/hlc.ts"
 
-/** A time on a replica's hybrid logical clock (`Board.Hlc`), as an event carries it. */
+/**
+ * A time on a replica's hybrid logical clock (`Board.Hlc`), as an event carries it: a wall time no earlier than the
+ * epoch, and a counter that is a safe integer (`Schema.Int`, below 2^53). How far ahead of a replica's own wall clock
+ * a time may be and still move its clock is the sync's bound (`sync.ts`'s `MAX_SKEW_MS`).
+ */
 export const HlcSchema: Schema.Codec<Hlc.Hlc> = /*#__PURE__*/ Schema.Struct({
-  wallMs: Schema.Finite,
+  wallMs: /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0)),
   logical: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0)),
   replicaId: Schema.String
 })
@@ -66,6 +70,13 @@ export const byTime: Order.Order<DiagramEvent> = /*#__PURE__*/ Order.mapInput(
   Hlc.Order,
   (event: DiagramEvent) => event.payload.hlc
 )
+
+/** An event's key by its kind and time: one event of a kind at a time, as replica ids are unique on a log. */
+export const keyAt = (tag: DiagramEvent["_tag"], { logical, replicaId, wallMs }: Hlc.Hlc): string =>
+  `${tag}@${wallMs}:${logical}:${replicaId}`
+
+/** An event's key (`keyAt`). */
+export const keyOf = (event: DiagramEvent): string => keyAt(event._tag, event.payload.hlc)
 
 const isPatched = /*#__PURE__*/ Schema.is(Patched)
 const isSnapshot = /*#__PURE__*/ Schema.is(Snapshot)

@@ -172,7 +172,7 @@ const readMember = (served: ReadonlyArray<Diagram.Any>, taken: Set<string>) =>
   k: number
 ): { readonly member: Option.Option<Member>; readonly problems: ReadonlyArray<Problem.Problem> } => {
   const at = `/cast/${k}`
-  const found = Array.findFirst(served, (d) => d.name === member.type)
+  const found = Diagram.byName(served, member.type)
   if (Option.isNone(found)) {
     const names = Array.join(Array.map(served, (d) => d.name), ", ")
     const message = `no type here is named ${member.type}; served: ${names}`

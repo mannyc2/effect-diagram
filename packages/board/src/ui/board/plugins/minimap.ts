@@ -22,7 +22,7 @@ import type { BoardPlugin } from "../definition.ts"
 import { inViewBox } from "../gestures.ts"
 import { shownBox } from "../plane.ts"
 import { Seen, type Viewed, ViewedSchema } from "../seen.ts"
-import { isBoxed } from "./layer.ts"
+import { isBoxed, sceneViewBox } from "./layer.ts"
 
 const AT = { x: Schema.Finite, y: Schema.Finite }
 
@@ -128,7 +128,7 @@ const Minimap = /*#__PURE__*/ Component.provide(
       return h.svg.attrs({
         xmlns: "http://www.w3.org/2000/svg",
         class: "ed-minimap",
-        viewBox: `0 0 ${Svg.num(onScreen.width)} ${Svg.num(onScreen.height)}`,
+        viewBox: sceneViewBox(h.reads.board),
         style: STYLE,
         "data-ed-own": "",
         "aria-hidden": "true"
@@ -141,12 +141,12 @@ const Minimap = /*#__PURE__*/ Component.provide(
   AtomRegistry.layer
 )
 
+// One for every call, so `minimap()` again is the same plugin to `BoardView.make`'s memo.
+const overlay = <Msg>(h: Html.H<Msg>, adapter: Viewed) => Minimap(h, { props: { adapter } })
+
 /**
  * The whole scene small in the board's corner, each part a box, with the rectangle the board's camera shows; a press
  * on it centres the camera there.
  * @stability experimental
  */
-export const minimap = <M>(): BoardPlugin<M> => ({
-  id: "minimap",
-  overlay: (h, adapter) => Minimap(h, { props: { adapter } })
-})
+export const minimap = <M>(): BoardPlugin<M> => ({ id: "minimap", overlay })

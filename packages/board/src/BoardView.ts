@@ -26,12 +26,11 @@
  * @since 1.0.0
  */
 import type * as Look from "@effect-diagram/scene/Look"
-import * as Array from "effect/Array"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type * as Board from "./Board.ts"
 import { BoardView } from "./ui/board/component.ts"
-import { type BoardPlugin, placedOf } from "./ui/board/definition.ts"
+import { type BoardPlugin, placedAll } from "./ui/board/definition.ts"
 
 export type { BoardPlugin } from "./ui/board/definition.ts"
 
@@ -52,7 +51,9 @@ export interface Options<M> {
 
 /**
  * A board's view, to place in a parent's view with the parent's `h`, read through the board's view adapter alone: a
- * `Board` given is read as its `viewAdapter`. Each plugin is placed over that adapter once, here.
+ * `Board` given is read as its `viewAdapter`. Each plugin is placed over that adapter once, here, and the same plugins
+ * over the same adapter again (each by its id and members: `plugins.zoomHud()` called again is the same) are the same
+ * placed array, so a view that calls `make` on every render keeps its chord Command (`update.ts`'s `chordOf`).
  * @stability experimental
  */
 export const make = <M>(
@@ -60,7 +61,7 @@ export const make = <M>(
   options?: Options<M>
 ): <Msg>(h: Html.H<Msg>) => View.Content<Msg> => {
   const adapter = "viewAdapter" in board ? board.viewAdapter : board
-  const plugins = Array.map(options?.plugins ?? [], (plugin) => placedOf(plugin, adapter))
+  const plugins = placedAll(adapter, options?.plugins ?? [])
   const { key, scheme, label } = options ?? {}
   return (h) => BoardView(h, { key, props: { adapter, scheme, label, plugins } })
 }

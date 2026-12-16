@@ -20,13 +20,14 @@
 import * as Agent from "@effect-diagram/agent/Agent"
 import * as Cli from "@effect-diagram/cli/Cli"
 import * as Png from "@effect-diagram/render/Png"
-import type * as Video from "@effect-diagram/render/Video"
+import * as Video from "@effect-diagram/render/Video"
 import * as Text from "@effect-diagram/text/Text"
 import * as Types from "@effect-diagram/types/Types"
 import * as BunServices from "@effect/platform-bun/BunServices"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as CliError from "effect/cli/CliError"
+import * as CommandSpec from "effect/cli/CommandSpec"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as DevTools from "effect/devtools/DevTools"
@@ -46,7 +47,6 @@ import * as References from "effect/References"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
 import * as Http from "./http.ts"
-import { layerFfmpeg, layerFfmpegFirst } from "./video.ts"
 import * as Watch from "./watch.ts"
 
 /** What the command runs on, given by the host: the verbs' services, a rasterizer, a video encoder, a web client. */
@@ -113,12 +113,12 @@ const layerOf = (
   Layer.provideMerge(servicesOf(rasterizer, encoder, layerImport), platform)
 
 /**
- * What the command runs on: the verbs' services, a rasterizer, a video encoder (ffmpeg on PATH, `layerFfmpeg`), a web
- * client that pins each request (`Http.layer`), the platform's, the import, the output, and logs on stderr.
+ * What the command runs on: the verbs' services, a rasterizer, a video encoder (ffmpeg on PATH,
+ * `Video.layerFfmpeg`), a web client that pins each request (`Http.layer`), the platform's, the import, the output, and logs on stderr.
  */
 export const layer: Layer.Layer<Services | BunServices.BunServices, Png.PngError> = /*#__PURE__*/ layerOf(
   Png.layerWasm,
-  layerFfmpeg
+  Video.layerFfmpeg
 )
 
 /**
@@ -135,22 +135,36 @@ export const logUnreported = (cause: Cause.Cause<unknown>): Effect.Effect<void> 
   return said === undefined ? Effect.logError(cause) : Console.error(`effect-diagram: ${said}`)
 }
 
-/** `--<name>[=value]` taken out of the arguments, when it comes before any `--`: the arguments left, and its value. */
-const takeFlag = (name: string) =>
-(argv: ReadonlyArray<string>): {
-  readonly args: ReadonlyArray<string>
-  readonly value: Option.Option<string | undefined>
-} => {
-  const head = Option.getOrElse(Array.findFirstIndex(argv, (arg) => arg === "--"), () => argv.length)
-  const at = Array.findFirstIndex(
-    argv,
-    (arg, i) => i < head && (arg === `--${name}` || String.startsWith(`--${name}=`)(arg))
-  )
-  if (Option.isNone(at)) return { args: argv, value: Option.none() }
-  const flag = argv[at.value] ?? ""
-  const value = Option.map(String.indexOf(flag, "="), (eq) => String.slice(flag, eq + 1))
-  return { args: Array.remove(argv, at.value), value: Option.some(Option.getOrUndefined(value)) }
-}
+/** Where the command's own arguments end: at the first `--`, else at the last. */
+const headOf = (argv: ReadonlyArray<string>): number =>
+  Option.getOrElse(Array.findFirstIndex(argv, (arg) => arg === "--"), () => argv.length)
+
+/**
+ * `--<name>[=value]` taken out of the arguments, when it comes before any `--`: the arguments left, and its value. A
+ * flag that `takesValue` takes the word after it too, as `--config <file>`, unless it is written `--config=<file>`.
+ */
+const takeFlag =
+  (name: string, options?: { readonly takesValue?: boolean | undefined }) =>
+  (argv: ReadonlyArray<string>): {
+    readonly args: ReadonlyArray<string>
+    readonly value: Option.Option<string | undefined>
+  } => {
+    const head = headOf(argv)
+    const at = Array.findFirstIndex(
+      argv,
+      (arg, i) => i < head && (arg === `--${name}` || String.startsWith(`--${name}=`)(arg))
+    )
+    if (Option.isNone(at)) return { args: argv, value: Option.none() }
+    const flag = argv[at.value] ?? ""
+    const inline = Option.map(String.indexOf(flag, "="), (eq) => String.slice(flag, eq + 1))
+    const next = options?.takesValue === true && Option.isNone(inline) && at.value + 1 < head
+      ? argv[at.value + 1]
+      : undefined
+    return {
+      args: [...Array.take(argv, at.value), ...Array.drop(argv, at.value + (next === undefined ? 1 : 2))],
+      value: Option.some(next ?? Option.getOrUndefined(inline))
+    }
+  }
 
 /**
  * `--devtools[=url]` taken out of the arguments, when it comes before any `--`: the arguments left, and the DevTools
@@ -177,17 +191,44 @@ export const otlp = (argv: ReadonlyArray<string>): {
 }
 
 /**
- * The words of the arguments before any `--`, the subcommand first: each that is no flag nor the value after one (every
- * flag of the command takes a value, as `--png out.png`, unless it is written `--png=out.png`). `-` is a word.
+ * The names of the flags of `Cli.command` (its root's, or a subcommand's with those it inherits) that take the word
+ * after them as their value: every flag but a boolean (`--fix`, `--write`) and one whose value is optional.
  */
-const words = (argv: ReadonlyArray<string>): ReadonlyArray<string> => {
-  const head = Option.getOrElse(Array.findFirstIndex(argv, (arg) => arg === "--"), () => argv.length)
-  const isFlag = (arg: string) => arg !== "-" && String.startsWith("-")(arg)
-  return Array.filter(Array.take(argv, head), (arg, i) => {
-    const before = i === 0 ? undefined : argv[i - 1]
-    return !isFlag(arg) && !(before !== undefined && isFlag(before) && !String.includes("=")(before))
+const valuedFlags = (path: ReadonlyArray<string>): ReadonlySet<string> => {
+  const flags = Option.match(CommandSpec.resolve(Cli.command, [Cli.command.name, ...path]), {
+    onNone: (): ReadonlyArray<CommandSpec.Flag> => [],
+    onSome: (spec) => spec.flags
   })
+  return new Set(Array.flatMap(
+    Array.filter(flags, (f) => f.type._tag !== "Boolean" && f.optionalValue === undefined),
+    (f: CommandSpec.Flag) => [`--${f.name}`, ...Array.map(f.aliases, (a) => (a.length === 1 ? `-${a}` : `--${a}`))]
+  ))
 }
+
+/** Where `words` is: the words so far, the flags that take a value, and whether the next argument is one's value. */
+interface Scan {
+  readonly words: ReadonlyArray<string>
+  readonly valued: ReadonlySet<string>
+  readonly taken: boolean
+}
+
+/**
+ * The words of the arguments before any `--`, the subcommand first: each that is no flag nor the value after one. A
+ * flag takes the word after it as its value only when `Cli.command` says it takes one (`--png out.png`) and it is not
+ * written `--png=out.png`, so a boolean flag never takes a file (`check --fix a.mmd`). `-` is a word.
+ */
+const words = (argv: ReadonlyArray<string>): ReadonlyArray<string> =>
+  Array.reduce(
+    Array.take(argv, headOf(argv)),
+    { words: [], valued: valuedFlags([]), taken: false } satisfies Scan,
+    (s: Scan, arg): Scan => {
+      if (s.taken) return { ...s, taken: false }
+      if (arg !== "-" && String.startsWith("-")(arg)) {
+        return { ...s, taken: !String.includes("=")(arg) && s.valued.has(arg) }
+      }
+      return { words: [...s.words, arg], valued: s.words.length === 0 ? valuedFlags([arg]) : s.valued, taken: false }
+    }
+  ).words
 
 /** The files a command reads, as its arguments name them: the words after the subcommand, but `-` (stdin). */
 export const inputs = (argv: ReadonlyArray<string>): ReadonlyArray<string> =>
@@ -206,17 +247,8 @@ export const watch = (argv: ReadonlyArray<string>): {
 }
 
 /** The file `--config` names, as `--config <file>` or `--config=<file>` before any `--`; none when it names none. */
-export const configFile = (argv: ReadonlyArray<string>): Option.Option<string> => {
-  const head = Option.getOrElse(Array.findFirstIndex(argv, (arg) => arg === "--"), () => argv.length)
-  const at = Array.findFirstIndex(
-    argv,
-    (arg, i) => i < head && (arg === "--config" || String.startsWith("--config=")(arg))
-  )
-  return Option.flatMap(at, (i) =>
-    argv[i] === "--config"
-      ? Option.filter(Option.fromUndefinedOr(argv[i + 1]), () => i + 1 < head)
-      : Option.some(String.slice(argv[i] ?? "", "--config=".length)))
-}
+export const configFile = (argv: ReadonlyArray<string>): Option.Option<string> =>
+  Option.flatMap(takeFlag("config", { takesValue: true })(argv).value, Option.fromUndefinedOr)
 
 /** Where an OpenTelemetry collector listens for OTLP over HTTP by default. */
 export const OTLP_URL = "http://localhost:4318"
@@ -286,7 +318,10 @@ const rasterizerOf = (read: Knobs) =>
 
 /** The encoder the knobs ask for: the ffmpeg `ED_FFMPEG` names tried before PATH's. */
 const encoderOf = (read: Knobs) =>
-  Option.match(read.ffmpeg, { onNone: () => layerFfmpeg, onSome: (path) => layerFfmpegFirst([path, "ffmpeg"]) })
+  Option.match(read.ffmpeg, {
+    onNone: () => Video.layerFfmpeg,
+    onSome: (path) => Video.layerFfmpegFirst([path, "ffmpeg"])
+  })
 
 /** `base`, with DevTools, OTLP and the least level logged, where the flags or the knobs ask for them. */
 const withExtras = <A, E>(

@@ -3,8 +3,7 @@
  * the frames go once filmed:
  * - numbered files in a folder (PNG, or `film`'s SVG), written whole or not at all;
  * - raw RGBA on stdout for the user's own pipe, never to a terminal, the answer then on stderr;
- * - a video through ffmpeg, found on PATH and never a dependency, with the codec arguments probing chose, spawned
- *   through `process/ChildProcess`.
+ * - a video through the host's `Video.Encoder`, else ffmpeg on PATH (`Video.makeFfmpeg`).
  */
 import type * as Frames from "@effect-diagram/render/Frames"
 import * as VideoModule from "@effect-diagram/render/Video"
@@ -12,22 +11,18 @@ import type * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as Predicate from "effect/Predicate"
-import * as ChildProcess from "effect/process/ChildProcess"
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Ref from "effect/Ref"
-import * as Result from "effect/Result"
+import * as Sink from "effect/Sink"
 import * as Stdio from "effect/Stdio"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import {
   ConfigImport,
-  EncoderFailed,
   messageOf,
   NoEncoder,
   NoFrames,
@@ -39,32 +34,11 @@ import {
 } from "./cliTypes.ts"
 import { beside, writeAtomic } from "./files.ts"
 
-/** The videos ffmpeg writes. */
+/** The videos the command writes. */
 export type Video = "mp4" | "webm" | "mov"
 
 /** Where frames go: files in a folder (`png`, `svg`), raw RGBA on stdout (`rgba`), or a video. */
 export type To = "png" | "svg" | "rgba" | Video
-
-/** Each container's muxer and codec, as probing found them. */
-const CODECS: Readonly<Record<Video, ReadonlyArray<string>>> = {
-  // x264 at 4:2:0 refuses odd sizes ("width not divisible by 2", exit 187): padded to even.
-  mp4: [
-    "-f",
-    "mp4",
-    "-vf",
-    "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-    "-c:v",
-    "libx264",
-    "-pix_fmt",
-    "yuv420p",
-    "-movflags",
-    "+faststart"
-  ],
-  // VP9 keeps the alpha channel (alpha_mode=1).
-  webm: ["-f", "webm", "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p"],
-  // ProRes 4444 keeps it too.
-  mov: ["-f", "mov", "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le"]
-}
 
 /** A frame as it goes out: its place, its size in device pixels, and its bytes. */
 export interface Picture {
@@ -156,41 +130,6 @@ const toStdout = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(frames: Stream.
   return yield* Ref.get(shape)
 })
 
-/**
- * ffmpeg reads the raw frames on stdin and writes `staged`. Its stderr is drained as it runs. When our write fails
- * because ffmpeg stopped reading, its exit code and stderr say why, so they are read before the write's failure; a
- * frame that failed is the failure, and ffmpeg ends with the scope.
- */
-const encode = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
-  bytes: Stream.Stream<Uint8Array, E, R>,
-  staged: string,
-  o: { readonly width: number; readonly height: number; readonly rate: string; readonly to: Video }
-) {
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-  const args = [
-    ...["-hide_banner", "-loglevel", "error", "-nostdin", "-f", "rawvideo", "-pix_fmt", "rgba"],
-    ...["-s", `${o.width}x${o.height}`, "-r", o.rate, "-i", "pipe:0", ...CODECS[o.to], "-y", staged]
-  ]
-  const ffmpeg = yield* spawner.spawn(
-    ChildProcess.make("ffmpeg", args, { stdin: "pipe", stdout: "ignore", stderr: "pipe" })
-  ).pipe(
-    Effect.catchReason(
-      "PlatformError",
-      "NotFound",
-      () => Effect.fail(new RenderError({ reason: new NoEncoder({ program: "ffmpeg" }) }))
-    )
-  )
-  const said = yield* Effect.forkScoped(Stream.mkString(Stream.decodeText(ffmpeg.stderr)))
-  const wrote = yield* Effect.result(Stream.run(bytes, ffmpeg.stdin))
-  if (Result.isFailure(wrote) && !PlatformError.isPlatformError(wrote.failure)) return yield* Effect.fail(wrote.failure)
-  const code = yield* ffmpeg.exitCode
-  if (code !== 0) {
-    const stderr = yield* Fiber.join(said)
-    return yield* new RenderError({ reason: new EncoderFailed({ program: "ffmpeg", code, stderr }) })
-  }
-  if (Result.isFailure(wrote)) return yield* Effect.fail(wrote.failure)
-}, Effect.scoped)
-
 /** A rate as ffmpeg reads it (`30`, `30000/1001`) as `Units.Fps`. */
 const fpsOf = (rate: string): Units.Fps => {
   const [num, den] = Array.map(String.split(rate, "/"), (n) => globalThis.Number(n))
@@ -234,10 +173,10 @@ const throughEncoder = <E, R>(
 }
 
 /**
- * A video: the first frame gives its size, then every frame goes to the host's `Video.Encoder` when it has one (the
- * bin's is ffmpeg), else to ffmpeg on PATH run here, at `rate` (`30000/1001`). The frames are never peeled: an encoder
- * may run them again from the first (an `ExecutionPlan` falling back), so the first is drawn once more for its size,
- * and each run of them counts afresh.
+ * A video: the first frame gives its size, then every frame goes to the host's `Video.Encoder` (the bin's is ffmpeg),
+ * else to ffmpeg on PATH (`Video.makeFfmpeg`), at `rate` (`30000/1001`). The first frame is drawn once: the
+ * encoder's first run of the frames goes on from it. An encoder may run them again from the first (an
+ * `ExecutionPlan` falling back), which draws them all again, and each run of them counts afresh.
  */
 const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   frames: Stream.Stream<Picture, E, R>,
@@ -245,22 +184,24 @@ const toVideo = /*#__PURE__*/ Effect.fnUntraced(function*<E, R>(
   to: Video,
   rate: string
 ) {
-  const first = yield* Stream.runHead(frames)
+  const [first, rest] = yield* Stream.peel(frames, Sink.head())
   if (Option.isNone(first)) return yield* new RenderError({ reason: new NoFrames() })
+  const fresh = yield* Ref.make(true)
+  const again = Stream.unwrap(
+    Effect.map(Ref.getAndSet(fresh, false), (isFirst) => (isFirst ? Stream.prepend(rest, [first.value]) : frames))
+  )
   const shape = yield* Ref.make<Shape>({ frames: 0, width: 0, height: 0 })
-  const all = frames.pipe(
+  const all = again.pipe(
     Stream.onStart(Ref.set(shape, { frames: 0, width: 0, height: 0 })),
     Stream.tap(counted(shape))
   )
   const size = { width: first.value.width, height: first.value.height, rate, to }
-  const encoder = yield* Effect.serviceOption(VideoModule.Encoder)
-  const write = (
-    staged: string
-  ): Effect.Effect<void, E | RenderError | PlatformError.PlatformError, R | ChildProcessSpawner.ChildProcessSpawner> =>
-    Option.match(encoder, {
-      onNone: () => encode(Stream.map(all, (s) => s.data), staged, size),
-      onSome: (given) => Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, given)
-    })
+  const encoder = yield* Option.match(yield* Effect.serviceOption(VideoModule.Encoder), {
+    onNone: () => VideoModule.makeFfmpeg(),
+    onSome: Effect.succeed
+  })
+  const write = (staged: string) =>
+    Effect.provideService(throughEncoder(all, staged, size), VideoModule.Encoder, encoder)
   yield* writeAtomic(target, write)
   return yield* Ref.get(shape)
 }, Effect.scoped)

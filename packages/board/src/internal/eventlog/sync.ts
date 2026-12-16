@@ -12,8 +12,13 @@
  * Every pull waits till the sync has heard every commit of the board's own (its version less its pulls), so a pull
  * never takes back an edit whose entry is still on its way to the log. An entry the log refused to write counts as
  * heard: the board is told (`Refused`), and the next pull takes the edit back, as no replica has it. The log runs an
- * event's handler before its journal commits, so a write that fails at the commit was heard first: the refusal takes
- * the event out of what the sync knows, on every board of the log, as the log does not hold it.
+ * event's handler before its journal commits, so a local write is heard only once it commits (`Hubs.write`): a write
+ * that fails at the commit is in no sync's knowledge, on any board of the log, as it is in no log.
+ *
+ * Another replica's time moves the board's clock (`Commits.hear`) only within bounds: at most `MAX_SKEW_MS` ahead of
+ * the board's wall clock, and with a counter below `MAX_LOGICAL`, so one replica's broken clock cannot drag every
+ * other forward for good, nor push a counter past 2^53. An event out of bounds is still replayed at its time, as on
+ * every replica; it just does not move the clock.
  *
  * A sync that ends lets its replica go only once the board's store has every commit the board made (`written`): an
  * edit made just before the scope closes is in the log, not held for a sync that may never come.
@@ -21,6 +26,7 @@
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as EventLog from "effect/eventlog/EventLog"
 import * as Exit from "effect/Exit"
@@ -29,13 +35,14 @@ import * as Predicate from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
+import * as TxRef from "effect/TxRef"
 import type { Board } from "../board/boardTypes.ts"
 import * as Commits from "../board/commit.ts"
 import * as Hlc from "../board/hlc.ts"
 import { issue, type Live, liveOf, tell } from "../board/live.ts"
 import type { Entry } from "../board/persistence.ts"
 import { lookBack } from "../board/rebase.ts"
-import { byTime, type DiagramEvent, eventsIn } from "./events.ts"
+import { byTime, type DiagramEvent, eventsIn, keyOf } from "./events.ts"
 import * as Hubs from "./hub.ts"
 import { replay } from "./replay.ts"
 
@@ -50,6 +57,16 @@ export interface Seams {
 
 /** The library's sync: time order, `accept` asked. */
 export const SEAMS: Seams = { order: () => byTime, accepts: true }
+
+/** How far ahead of the board's wall clock another replica's time may be and still move its clock: one minute. */
+export const MAX_SKEW_MS = 60_000
+
+/** The highest counter another replica's time may carry and still move the board's clock (`receive` adds one). */
+export const MAX_LOGICAL = Number.MAX_SAFE_INTEGER - 1
+
+/** Whether another replica's time may move the board's clock at wall time `now` (`MAX_SKEW_MS`, `MAX_LOGICAL`). */
+export const trusted = (hlc: Hlc.Hlc, now: number): boolean =>
+  hlc.wallMs <= now + MAX_SKEW_MS && hlc.logical < MAX_LOGICAL
 
 /** A sync's own: its board and log, the board's replica, its document, and the document's events it knows. */
 interface Syncing {
@@ -67,14 +84,6 @@ interface Syncing {
   readonly seams: Seams
 }
 
-const keyAt = (tag: DiagramEvent["_tag"], { logical, replicaId, wallMs }: Hlc.Hlc): string =>
-  `${tag}@${wallMs}:${logical}:${replicaId}`
-
-const keyOf = (event: DiagramEvent): string => keyAt(event._tag, event.payload.hlc)
-
-/** The key of the event an entry is written as (`Hubs.write`). */
-const keyOfEntry = (entry: Entry): string => keyAt(entry.target === "model" ? "ModelPatched" : "LookPatched", entry.hlc)
-
 /** An entry of the board's own the log refused to write: counted as heard, and told on the board's bus. */
 const refusedOf = (s: Syncing, entry: Hubs.Heard): Effect.Effect<void> => {
   if (entry._tag !== "WriteRefused" || entry.entry.hlc.replicaId !== s.own) return Effect.void
@@ -83,26 +92,32 @@ const refusedOf = (s: Syncing, entry: Hubs.Heard): Effect.Effect<void> => {
   return tell(s.live, { _tag: "Refused", patch, problems: [issue("the event log refused the edit")], by })
 }
 
+/** The board's clock moved past the latest of `theirs` it trusts (`trusted`, `Hlc.receive`); the rest said in the log. */
+const hearAll = (s: Syncing, theirs: ReadonlyArray<Hlc.Hlc>): Effect.Effect<void> =>
+  Effect.flatMap(Clock.currentTimeMillis, (now) => {
+    const kept = Array.filter(theirs, (hlc) => trusted(hlc, now))
+    const untrusted = Array.filter(theirs, (hlc) => !trusted(hlc, now))
+    const warned = Array.isArrayNonEmpty(untrusted)
+      ? Effect.logWarning("BoardEventLog: times out of the clock's bounds left the clock alone", untrusted)
+      : Effect.void
+    const heard = Array.isArrayNonEmpty(kept) ? Commits.hear(s.live, Array.max(kept, Hlc.Order)) : Effect.void
+    return Effect.andThen(warned, heard)
+  })
+
 /**
- * The document's events taken in, and the board's clock moved past the latest another replica made (`Hlc.receive`);
- * an entry the log refused taken out again (its handler may have told of it before its commit failed), and the
- * board's own entries the log refused, told.
+ * The document's events taken in, and the board's clock moved past the latest another replica made (`hearAll`); the
+ * board's own entries the log refused, told (none of them was heard: `Hubs.write` tells only a commit).
  */
 const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<void> => {
   const theirs: Array<Hlc.Hlc> = []
-  const refused = Array.filter(events, (event) => event._tag === "WriteRefused")
   for (const event of events) {
-    if (event._tag === "WriteRefused") {
-      s.known.delete(keyOfEntry(event.entry))
-      continue
-    }
-    if (event.payload.documentId !== s.document) continue
+    if (event._tag === "WriteRefused" || event.payload.documentId !== s.document) continue
     s.known.set(keyOf(event), event)
     if (event.payload.hlc.replicaId !== s.own) theirs.push(event.payload.hlc)
   }
   return Effect.andThen(
-    Array.isArrayNonEmpty(theirs) ? Commits.hear(s.live, Array.max(theirs, Hlc.Order)) : Effect.void,
-    Effect.forEach(refused, (event) => refusedOf(s, event), { concurrency: 1, discard: true })
+    hearAll(s, theirs),
+    Effect.forEach(events, (event) => refusedOf(s, event), { concurrency: 1, discard: true })
   )
 }
 
@@ -146,8 +161,10 @@ type Stepped = "Done" | "Wait" | "Again"
  */
 const step = (s: Syncing): Effect.Effect<Stepped> =>
   Effect.gen(function*() {
-    const doc = s.live.doc.value
-    if (mine(s) + s.refused < doc.version - Hubs.replicaOf(s.hub.replicas.value, s.own).pulls) return "Wait"
+    const [doc, replicas] = yield* Effect.tx(
+      Effect.all([TxRef.get(s.live.doc), TxRef.get(s.hub.replicas)], { concurrency: 1 })
+    )
+    if (mine(s) + s.refused < doc.version - Hubs.replicaOf(replicas, s.own).pulls) return "Wait"
     const to = yield* replay(s.live, [...s.known.values()], s.seams.order(s.own), s.seams.accepts)
     const patches = [
       ["model", s.live.diagram.differ.diff(doc.model, to.model)],
@@ -155,10 +172,10 @@ const step = (s: Syncing): Effect.Effect<Stepped> =>
     ] as const
     for (const [target, patch] of patches) {
       if (patch.length === 0) continue
-      const base = s.live.doc.value.version
+      const base = (yield* TxRef.get(s.live.doc)).version
       const landed = yield* Effect.exit(pull(s, { _tag: "Pull", target, patch, base, by: "agent:sync" }))
       if (Exit.isSuccess(landed)) continue
-      if (s.live.doc.value.version !== base) return "Again"
+      if ((yield* TxRef.get(s.live.doc)).version !== base) return "Again"
       yield* Effect.logWarning("BoardEventLog: a pull did not land", landed.cause)
       return "Done"
     }
@@ -212,3 +229,6 @@ export const make = (seams: Seams) =>
       Effect.forever(Effect.andThen(Effect.flatMap(TxQueue.takeAll(heard), (events) => learn(s, events)), settle(s)))
     )
   })
+
+/** The library's sync (`EventLog.sync`): `make` at the library's seams; only the law's mutants plant others. */
+export const sync = /*#__PURE__*/ make(SEAMS)

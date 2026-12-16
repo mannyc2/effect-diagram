@@ -6,7 +6,7 @@
       "agent": "check the board's diagram",
       "answer": {
         "ok": false,
-        "summary": "flowchart, 11 nodes, 9 edges, 0 groups: 1 errors, 0 warnings (first: dangling-ref at /edges/tests->lasw/to: to names lasw, which is no part of nodes or groups)",
+        "summary": "flowchart, 11 nodes, 9 edges, 0 groups: 1 error, 0 warnings (first: dangling-ref at /edges/tests->lasw/to: to names lasw, which is no part of nodes or groups)",
         "problems": [
           {
             "code": "dangling-ref",

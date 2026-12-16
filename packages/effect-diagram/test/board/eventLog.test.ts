@@ -38,7 +38,7 @@ const inMemory = EventLog.layerEventLog.pipe(
 )
 
 /** Whether the journal below refuses every write, as a full disk or a closed database would. */
-let refusing = false
+const disk = { refusing: false }
 
 /** `inMemory` over a journal that refuses every write while `refusing`, before any handler runs. */
 const refusable = EventLog.layerEventLog.pipe(
@@ -48,7 +48,7 @@ const refusable = EventLog.layerEventLog.pipe(
       EventJournal.EventJournal.of({
         ...journal,
         writeMany: (options) =>
-          refusing
+          disk.refusing
             ? Effect.fail(new EventJournal.EventJournalError({ method: "writeMany", cause: "refused" }))
             : journal.writeMany(options)
       }))
@@ -175,10 +175,10 @@ describe("Board/EventLog", () => {
       yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
       const [move, rename] = [scenario.edits[0][0], scenario.edits[1][1]]
       if (move === undefined || rename === undefined) return
-      refusing = true
+      disk.refusing = true
       yield* a.board.update(move)
       yield* both(a, b, initial)
-      refusing = false
+      disk.refusing = false
       yield* b.board.update(rename)
       const renamed: Kanban.Model_ = {
         ...initial,

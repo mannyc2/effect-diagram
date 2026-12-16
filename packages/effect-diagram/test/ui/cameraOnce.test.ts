@@ -24,6 +24,7 @@ import * as Text from "effect-diagram/Text"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import type * as Scope from "effect/Scope"
@@ -59,7 +60,10 @@ const resting = Effect.gen(function*() {
 })
 
 const shown = (seen: ReadonlyArray<State>) =>
-  seen.map((s) => `${Math.round(s.camera.zoom * 100)}% ${s.interaction._tag === "Hover" ? s.interaction.part : "-"}`)
+  Array.map(
+    seen,
+    (s) => `${Math.round(s.camera.zoom * 100)}% ${s.interaction._tag === "Hover" ? s.interaction.part : "-"}`
+  )
 
 const card = (id: string) => [{ op: "add" as const, path: "/cards/-", value: { id, name: id, column: "todo" } }]
 
@@ -87,9 +91,9 @@ describe("a camera change publishes one state, the hover read once", () => {
   it.effect("two framings back to back: one state each, the hover kept", () =>
     run(Effect.gen(function*() {
       const { t, seen } = yield* resting
-      yield* Effect.all([t.board.edit(card("x")), t.board.edit(card("y"))], { concurrency: "unbounded" })
+      yield* Effect.all([t.board.edit(card("x")), t.board.edit(card("y"))], { concurrency: 2 })
       yield* TestHost.settle
       expect(shown(seen)).toEqual(["100% cards/docs", "100% cards/docs"])
-      expect(seen.map((s) => [s.camera.x, s.camera.y])).toEqual([[234, 108], [234, 130]])
+      expect(Array.map(seen, (s) => [s.camera.x, s.camera.y])).toEqual([[234, 108], [234, 130]])
     })))
 })

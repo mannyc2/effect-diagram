@@ -88,7 +88,7 @@ const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<voi
   }
   return Effect.andThen(
     Array.isArrayNonEmpty(theirs) ? Commits.hear(s.live, Array.max(theirs, Hlc.Order)) : Effect.void,
-    Effect.forEach(refused, (event) => refusedOf(s, event), { discard: true })
+    Effect.forEach(refused, (event) => refusedOf(s, event), { concurrency: 1, discard: true })
   )
 }
 

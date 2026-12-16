@@ -68,7 +68,6 @@ import {
   type Log,
   type Message,
   movable,
-  publish,
   rehover,
   say,
   set,

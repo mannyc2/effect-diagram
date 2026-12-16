@@ -15,6 +15,7 @@ import * as EventLog from "effect/eventlog/EventLog"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { Author } from "../board/boardTypes.ts"
 import * as Hlc from "../board/hlc.ts"
 
@@ -37,7 +38,8 @@ const Patched = /*#__PURE__*/ Schema.Struct({
   by: /*#__PURE__*/ Schema.optional(Schema.String)
 })
 
-const isAuthor = (by: string): by is Author => by === "user" || by === "fix" || by === "undo" || by.startsWith("agent:")
+const isAuthor = (by: string): by is Author =>
+  by === "user" || by === "fix" || by === "undo" || String.startsWith("agent:")(by)
 
 /** An event's author (`by`) as the board's: the user where it names none the board knows. */
 export const authorOf = (by: string | undefined): Author => (by !== undefined && isAuthor(by) ? by : "user")

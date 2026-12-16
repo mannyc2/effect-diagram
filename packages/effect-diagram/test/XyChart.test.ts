@@ -4,7 +4,7 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
-import { XyChart } from "effect-diagram/types/xychart"
+import { resolve, XyChart } from "effect-diagram/types/xychart"
 import type { Model_ as Model } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
@@ -230,6 +230,46 @@ layer(Testing.TestTextMetrics.layer())("XyChart", (it) => {
       })
       expect(words(bars.scene, "axis.")).toContain("0")
       expect(baseY(bars.scene)).toBeCloseTo(lowest(bars.scene), 6)
+    }))
+
+  it.effect("reads an axis written high first low first, draws a one-value range from 0, and resolves no data to nothing", () =>
+    Effect.gen(function*() {
+      const rows = [{ label: "a", values: [10] }, { label: "b", values: [50] }, { label: "c", values: [90] }]
+      const turned = yield* draw({ y: { min: 100, max: 0 }, series: [{ kind: "bar" }], rows })
+      // 0 to 100, as xychart/axis's fix writes it, so no value is past it (it was 10 to 90, each value "outside").
+      expect(codes(turned.problems)).toEqual(["xychart/axis"])
+      const ends = (ticks: ReadonlyArray<string>) => [ticks[0], ticks[ticks.length - 1], new Set(ticks).size]
+      expect(ends(words(turned.scene, "axis."))).toEqual(["0", "100", words(turned.scene, "axis.").length])
+      // Bars from 0 to 10, 50 and 90: b's five times a's, c's nine times.
+      const h = (r: string) => box(turned.scene, `rows/${r}.#0`).height
+      expect([h("b") / h("a"), h("c") / h("a")]).toEqual([expect.closeTo(5, 6), expect.closeTo(9, 6)])
+      // A range of one value runs from 0 to it, at 0 from 0 to 1 as with no values: no label written twice.
+      const one = [
+        [{ series: [{ kind: "line" }], rows: [{ label: "p", values: [3] }] }, undefined],
+        [{ series: [{ kind: "bar" }], rows: [{ label: "p", values: [0] }, { label: "q", values: [0] }] }, "1"],
+        [{ y: { min: 5, max: 5 }, series: [{ kind: "bar" }], rows: [{ label: "p", values: [5] }] }, "5"]
+      ] as const
+      for (const [model, last] of one) {
+        const ticks = words((yield* draw(model)).scene, "axis.")
+        expect(ends(ticks)).toEqual(["0", last ?? ticks[ticks.length - 1], ticks.length])
+      }
+      // A numeric axis across written 10 to 0 runs 0 to 10 (it was six ticks all "10").
+      const across = yield* draw({ x: { min: 10, max: 0 }, series: [{ kind: "line" }], rows: months(3) })
+      expect(ends(words(across.scene, "axis.category."))).toEqual([
+        "0",
+        "10",
+        words(across.scene, "axis.category.").length
+      ])
+      // Siblings: one with no values and no range shares nothing; a numeric axis across written 10 to 0 shares 0 to 10.
+      const line = (values: ReadonlyArray<number>, x?: Model["x"]): Model => ({
+        ...(x === undefined ? {} : { x }),
+        series: [{ kind: "line" }],
+        rows: Array.map(values, (v, i) => ({ label: `r${i}`, values: [v] }))
+      })
+      const filled = line([40, 170])
+      expect(resolve([line([]), filled])).toEqual([line([]), ...resolve([filled])])
+      const xs = Array.map(resolve([line([1, 2], { min: 10, max: 0 }), line([1, 2], { min: 5, max: 20 })]), (c) => c.x)
+      expect(xs).toEqual([{ min: 0, max: 20 }, { min: 0, max: 20 }])
     }))
 
   it.effect("draws a line's dots only where its points sit a press target apart; closer, each is a bare part and target", () =>

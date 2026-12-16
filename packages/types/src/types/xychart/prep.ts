@@ -25,12 +25,18 @@ export const LARGEST = 1e300
 
 /**
  * A range Scale can step through: wider than the numbers' precision (ticks step from one end to the other, and
- * 10¹⁷ + 1 is 10¹⁷), low below high.
+ * 10¹⁷ + 1 is 10¹⁷), low below high. Ends given high first are turned round; a range of one value is widened to 0.
  */
 export const span = (lo: number, hi: number): readonly [number, number] => {
-  const big = Math.max(Math.abs(lo), Math.abs(hi), 1)
-  const [a, b] = [Math.max(-LARGEST, lo), Math.min(LARGEST, hi)]
-  return b - a >= big * 1e-9 ? [a, b] : [a, a + big * 1e-9]
+  const bound = { minimum: -LARGEST, maximum: LARGEST }
+  const [a, b] = lo <= hi
+    ? [Number.clamp(lo, bound), Number.clamp(hi, bound)]
+    : [Number.clamp(hi, bound), Number.clamp(lo, bound)]
+  const big = Math.max(Math.abs(a), Math.abs(b), 1)
+  if (b - a >= big * 1e-9) return [a, b]
+  // One value: the axis runs from 0 to it, as a bar does; at 0, from 0 to 1, as an empty chart's does.
+  const [c, d] = [Math.min(a, 0), Math.max(b, 0)]
+  return d - c >= big * 1e-9 ? [c, d] : [c, c + 1]
 }
 
 type Metrics = Diagram.DrawEnv["look"]["metrics"]
@@ -146,6 +152,12 @@ export const valueRange = (model: XyChart): readonly [number, number] => {
   return [lo, hi]
 }
 
+/** An axis's `min` and `max`, low first. */
+const turned = (axis: XyChart["y"]): readonly [number | undefined, number | undefined] =>
+  axis?.min !== undefined && axis.max !== undefined && axis.min > axis.max
+    ? [axis.max, axis.min]
+    : [axis?.min, axis?.max]
+
 /**
  * The value axis's range: it holds every value, an author's range that does not is widened, and values past
  * ±10³⁰⁰ are drawn at ±10³⁰⁰ so every scale stays finite; each said. With the values it was widened for.
@@ -156,10 +168,12 @@ const rangeOf = (model: XyChart, bars: boolean, problems: Array<Problem.Problem>
     problems.push(Problem.make("xychart/range", "/rows", "values past ±10³⁰⁰ are drawn at ±10³⁰⁰"))
     for (const [i, v] of all.entries()) all[i] = Number.clamp(v, { minimum: -LARGEST, maximum: LARGEST })
   }
-  let lo = model.y?.min ?? (all.length === 0 ? 0 : Number.ReducerMin.combineAll(all))
-  let hi = model.y?.max ?? (all.length === 0 ? 1 : Number.ReducerMax.combineAll(all))
-  if (bars && model.y?.min === undefined) lo = Math.min(lo, 0)
-  if (bars && model.y?.max === undefined) hi = Math.max(hi, 0)
+  // An author's range written high first is read turned round, as `xychart/axis`'s fix writes it.
+  const [min, max] = turned(model.y)
+  let lo = min ?? (all.length === 0 ? 0 : Number.ReducerMin.combineAll(all))
+  let hi = max ?? (all.length === 0 ? 1 : Number.ReducerMax.combineAll(all))
+  if (bars && min === undefined) lo = Math.min(lo, 0)
+  if (bars && max === undefined) hi = Math.max(hi, 0)
   const outside = Array.flatMap(
     model.rows,
     (row) =>

@@ -102,3 +102,113 @@ describe("Elk", () => {
       expect((yield* Solver.Solver).capabilities.interactive).toBe(true)
     }).pipe(Effect.provide(Elk.layerElkOrBuiltin)))
 })
+
+/** A port's place from its node's top-left corner. */
+const local = (placed: Solver.Placed, node: string, port: string) => {
+  const n = placed.nodes[node]
+  const p = n?.ports?.[port]
+  return [(p?.x ?? NaN) - (n?.box.x ?? NaN), (p?.y ?? NaN) - (n?.box.y ?? NaN)]
+}
+
+const box = (id: string, extra: Partial<Solver.LayoutNode> = {}): Solver.LayoutNode => ({
+  id,
+  width: 80,
+  height: 80,
+  ...extra
+})
+
+describe("Elk's ports and parents", () => {
+  it.effect("FIXED_ORDER keeps a side's ports in the order listed, left to right and top to bottom", () =>
+    Effect.gen(function*() {
+      for (const direction of ["TB", "LR"] as const) {
+        const placed = yield* Solver.solve({
+          kind: "layered",
+          direction,
+          nodes: [
+            box("a", {
+              ports: [{ id: "p1", side: "bottom" }, { id: "p2", side: "bottom" }, { id: "p3", side: "right" }, {
+                id: "p4",
+                side: "right"
+              }]
+            }),
+            box("b", {
+              ports: [{ id: "q1", side: "top" }, { id: "q2", side: "top" }, { id: "q3", side: "left" }, {
+                id: "q4",
+                side: "left"
+              }]
+            })
+          ],
+          edges: Array.map(["1", "2", "3", "4"], (k) => ({
+            id: `e${k}`,
+            from: "a",
+            to: "b",
+            fromPort: `p${k}`,
+            toPort: `q${k}`
+          })),
+          rules: [{ _tag: "PortConstraint", node: "a", mode: "FIXED_ORDER" }, {
+            _tag: "PortConstraint",
+            node: "b",
+            mode: "FIXED_ORDER"
+          }]
+        })
+        // Two ports split an 80 px side in thirds: 80 / 3 and 160 / 3 along it, the first listed first.
+        const [third, twoThirds] = [80 / 3, 160 / 3]
+        const near = (got: ReadonlyArray<number>, want: ReadonlyArray<number>) => {
+          expect(got[0]).toBeCloseTo(want[0] ?? NaN, 6)
+          expect(got[1]).toBeCloseTo(want[1] ?? NaN, 6)
+        }
+        near(local(placed, "a", "p1"), [third, 80])
+        near(local(placed, "a", "p2"), [twoThirds, 80])
+        near(local(placed, "a", "p3"), [80, third])
+        near(local(placed, "a", "p4"), [80, twoThirds])
+        near(local(placed, "b", "q1"), [third, 0])
+        near(local(placed, "b", "q2"), [twoThirds, 0])
+        near(local(placed, "b", "q3"), [0, third])
+        near(local(placed, "b", "q4"), [0, twoThirds])
+      }
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("FIXED_POS puts a port at its offset, and one without an offset at its side's middle", () =>
+    Effect.gen(function*() {
+      for (const mode of ["FIXED_POS", "FIXED_RATIO"] as const) {
+        const placed = yield* Solver.solve({
+          kind: "layered",
+          nodes: [
+            box("a", { height: 40, ports: [{ id: "s", side: "bottom", offset: 10 }, { id: "m", side: "left" }] }),
+            box("b", { ports: [{ id: "t", side: "top" }, { id: "free" }] })
+          ],
+          edges: [{ id: "ab", from: "a", to: "b", fromPort: "s", toPort: "t" }],
+          rules: [{ _tag: "PortConstraint", node: "a", mode }, { _tag: "PortConstraint", node: "b", mode }]
+        })
+        // a is 80 × 40: 10 along the bottom; the left side's middle at 40 / 2. b is 80 × 80: the top's middle at 40,
+        // and a port with no side at the right side's middle, as the built-in solver places one.
+        expect(local(placed, "a", "s")).toEqual([10, 40])
+        expect(local(placed, "a", "m")).toEqual([0, 20])
+        expect(local(placed, "b", "t")).toEqual([40, 0])
+        expect(local(placed, "b", "free")).toEqual([80, 40])
+      }
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("a node whose parent is absent is laid out at the root", () =>
+    Effect.gen(function*() {
+      const placed = yield* Solver.solve({
+        kind: "layered",
+        nodes: [box("a"), box("b", { parent: "gone" }), box("c", { parent: "gone" })],
+        edges: [{ id: "ab", from: "a", to: "b" }]
+      })
+      expect(ids(placed)).toEqual(["a", "b", "c"])
+      expect(placed.edges["ab"]?.points.length ?? 0).toBeGreaterThanOrEqual(2)
+    }).pipe(Effect.provide(Elk.layerElk)))
+
+  it.effect("a parent cycle fails as a Cycle naming its nodes, a node inside it or not", () =>
+    Effect.gen(function*() {
+      const cycle = yield* Effect.flip(Solver.solve({
+        kind: "layered",
+        nodes: [box("a"), box("b", { parent: "c" }), box("c", { parent: "b" }), box("d", { parent: "b" })],
+        edges: []
+      }))
+      expect([cycle.reason, cycle.node, cycle.owners]).toEqual(["Cycle", "b", ["b", "c"]])
+      const own = yield* Effect.flip(Solver.solve({ kind: "layered", nodes: [box("a", { parent: "a" })], edges: [] }))
+      expect([own.reason, own.node, own.owners]).toEqual(["Cycle", "a", ["a"]])
+    }).pipe(Effect.provide(Elk.layerElk)))
+})

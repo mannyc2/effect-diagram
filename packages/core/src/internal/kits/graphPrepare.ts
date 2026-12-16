@@ -248,7 +248,7 @@ const expandRules = (
   const ruleAt = new Map<Layout.Rule, number>()
   const rules = Array.flatMap(settings.rules ?? [], (r, i): Array<Layout.Rule> => {
     if (STACKED.includes(r)) {
-      if (picked.engine !== Layout.layered) return []
+      if (picked.engine.name !== Layout.layered.name) return []
       const free = Array.filter(Array.map([...spec.nodes, ...spec.groups], (p) => p.key), (k) => !pinned.has(k))
       const out = r._tag === "Align"
         ? { ...r, targets: free }

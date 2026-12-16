@@ -4,14 +4,20 @@
  * - `diagramBuilderImmutableLaw`: a diagram is a frozen struct beside its Schema; building from it (`make` on its
  *   Schema, `moving`) gives a new diagram and changes neither it nor the Schema, which stays a plain Schema.
  * - `diagramUsesPublicVisualLaw`: a model drawn as a public `Visual` (`Diagram.toVisual`) compiles with
- *   `Visual.compile` to the scene `Diagram.draw` draws, and the drawing holds its model, prepared visual and form.
+ *   `Visual.compile` to the scene `Diagram.draw` draws, reaches every part it draws by its key, and the drawing holds
+ *   its model, prepared visual and form.
  * - `visualFoldRoundTripLaw`: that visual written as JSON (its own `toJSON`) and read back compiles to an equal
- *   scene; a layout of one's own comes back only by its registered `(key, version)`, never as code in the JSON.
- * - `drawSeparatesDefectLaw`: a drawing that throws makes `Diagram.draw` die, a draw past its units fails with a
- *   typed `DrawError`, and `drawTotal` turns either into a scene that says so.
- * - `smallEditSmallMoveLaw`: adding or removing one node moves the others by a normalized mean displacement of at
- *   most the kit's `k` (bench/budgets.json `kits.k`), drawn from the last drawing; and a model drawn again from its
- *   own drawing doesn't move.
+ *   scene, reaches the same parts at the same boxes, audits the same and writes the same JSON; a layout of one's own
+ *   comes back only by its registered `(key, version)`, never as code in the JSON.
+ * - `drawSeparatesDefectLaw`: a drawing that throws, as it starts or in a step of its run, makes `Diagram.draw` die,
+ *   a draw past its units fails with a typed `DrawError` (the model must need more than one), and `drawTotal` turns
+ *   either into a scene that says so.
+ * - `smallEditSmallMoveLaw`: adding or removing one part (a node, else a chart's or a plan's item, else a group)
+ *   moves the others by a normalized mean displacement of at most the kit's `k` (bench/budgets.json `kits.k`), drawn
+ *   from the last drawing; a model drawn again from its own drawing doesn't move; and a model with no part to edit
+ *   fails.
+ *
+ * Each law takes the thing it checks as an option (`toVisual`, `write`, `draw`), so a planted mutant shows it failing.
  *
  * The fold reads the node kinds a diagram's visual holds today: scene leaves (`Visual.fromScene`, each run of a
  * drawing's marks for one part), the canvas they sit on, the backdrop under it (the drawing emptied of marks), nothing
@@ -23,7 +29,6 @@
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Kernel from "@effect-diagram/doc/Kernel"
-import * as Patch from "@effect-diagram/doc/Patch"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
@@ -36,7 +41,6 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -60,6 +64,13 @@ const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(Json)
 /** A value as its JSON says it, so a field left undefined and one left out compare the same. */
 const canonical = (u: unknown): Option.Option<unknown> =>
   Result.getSuccess(Result.flatMap(writeJson(u), (text) => readJson(text)))
+
+/** Two JSON texts that say the same, whatever the order of their keys. */
+const sameJson = (a: string, b: string): boolean =>
+  Option.match(Option.all([Result.getSuccess(readJson(a)), Result.getSuccess(readJson(b))]), {
+    onNone: () => false,
+    onSome: ([x, y]) => Equal.equals(x, y)
+  })
 
 /** Two scenes equal, or equal as their JSON says them. */
 const sameScene = (a: Scene.Scene, b: Scene.Scene): boolean =>
@@ -127,27 +138,80 @@ export const diagramBuilderImmutableLaw = <M, E>(diagram: Diagram.Diagram<M, E>)
 
 // ── 2. Public Visual ────────────────────────────────────────────────────────
 
+/** What turns a model into its visual: `Diagram.toVisual`, unless a law is given another to show it failing. */
+export type ToVisual = <M>(
+  diagram: Diagram.Drawable<M>,
+  model: M,
+  env: Parameters<typeof Diagram.toVisual<M>>[2]
+) => Visual.Visual<"sync">
+
+const byDiagram: ToVisual = (diagram, model, env) => Diagram.toVisual(diagram, model, env)
+
+/** Each part's first run of marks in drawing order (a later run of the same part is bound as `key#2`). */
+const firstRuns = (scene: Scene.Scene): ReadonlyMap<string, ReadonlyArray<Scene.Mark>> => {
+  const runs = new Map<string, Array<Scene.Mark>>()
+  let open = ""
+  let previous: string | undefined
+  for (const m of scene.marks) {
+    if (m.part !== undefined && m.part !== previous && !runs.has(m.part)) {
+      runs.set(m.part, [])
+      open = m.part
+    }
+    if (m.part !== undefined && m.part === open) runs.get(open)?.push(m)
+    if (m.part !== open) open = ""
+    previous = m.part
+  }
+  return runs
+}
+
+/** Whether two boxes share some area, edges within half a pixel counted. */
+const meets = (a: Scene.Box, b: Scene.Box): boolean =>
+  a.x <= b.x + b.width + 0.5 && b.x <= a.x + a.width + 0.5 && a.y <= b.y + b.height + 0.5 &&
+  b.y <= a.y + a.height + 0.5
+
+/**
+ * The parts a drawing draws that its visual does not reach by key: each part's key, bound in the visual, has a box
+ * in its preparation (`boxOf`) that meets its first run of marks. A visual that is one opaque leaf reaches none.
+ */
+const unreached = (scene: Scene.Scene, prepared: Visual.PreparedVisual): ReadonlyArray<string> =>
+  Array.filterMap(Array.fromIterable(firstRuns(scene)), ([part, marks]) =>
+    Option.match(prepared.boxOf(part), {
+      onNone: () => Result.succeed(part),
+      onSome: (box) => (meets(Scene.bounds(marks), box) ? Result.failVoid : Result.succeed(part))
+    }))
+
 /**
  * A model drawn as a public `Visual` compiles with `Visual.compile` to the scene `Diagram.draw` draws of it, in the
- * look, measure and engines around both; and the drawing holds the model, the scene as a prepared visual, and the
- * form it fitted.
+ * look, measure and engines around both; every part the drawing draws is reached in the visual by its key, at a box
+ * meeting its marks (so a visual that only repeats the scene as one leaf fails); and the drawing holds the model, the scene as
+ * a prepared visual, and the form it fitted. `toVisual` is the one checked, `Diagram.toVisual` unless given.
  */
 export const diagramUsesPublicVisualLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  model: M
+  model: M,
+  options?: { readonly toVisual?: ToVisual | undefined }
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "diagramUsesPublicVisual"
     const drawn = yield* Effect.exit(Diagram.draw(diagram, model))
     if (Exit.isFailure(drawn)) return { law, ok: false, message: `the draw failed: ${Cause.pretty(drawn.cause)}` }
     const { form, prepared, scene } = drawn.value
-    const visual = Diagram.toVisual(diagram, model, yield* envOf)
-    const compiled = yield* Effect.exit(Visual.compile(visual))
+    const env = yield* envOf
+    const visual = (options?.toVisual ?? byDiagram)(diagram, model, env)
+    const compiled = yield* Effect.exit(Visual.prepare(visual))
     if (Exit.isFailure(compiled)) {
       return { law, ok: false, message: `the visual did not compile: ${Cause.pretty(compiled.cause)}` }
     }
+    const missed = unreached(scene, compiled.value)
     return first(law, [
-      ["Visual.compile(Diagram.toVisual(d, m)) equals Diagram.draw(d, m).scene", Equal.equals(compiled.value, scene)],
+      [
+        "Visual.compile(Diagram.toVisual(d, m)) equals Diagram.draw(d, m).scene",
+        Equal.equals(Visual.evaluate(compiled.value), scene)
+      ],
+      [
+        `the visual reaches every part by its key, at its marks; not ${Array.join(missed, ", ")}`,
+        missed.length === 0
+      ],
       ["the drawing holds its model", drawn.value.model === model],
       [
         "the prepared visual is the scene",
@@ -305,17 +369,35 @@ const frame: Registered = {
   })
 }
 
+/** The keys a visual's preparation reaches, each with its box, in the order the drawing draws its parts. */
+const reached = (scene: Scene.Scene, prepared: Visual.PreparedVisual): string =>
+  Array.join(
+    Array.map(
+      Array.fromIterable(firstRuns(scene).keys()),
+      (part) =>
+        Option.match(prepared.boxOf(part), {
+          onNone: () => `${part}:none`,
+          onSome: (b) => `${part}:${b.x},${b.y},${b.width},${b.height}`
+        })
+    ),
+    ";"
+  )
+
 /**
- * A model drawn as a visual (`Diagram.toVisual`), written as JSON (`fold`) and read back (`unfold`), compiles to an
- * equal scene; inside a layout of one's own it does so only with that layout registered at its version, and the
- * fold of a visual with an unregistered or other version of it is refused.
+ * A model drawn as a visual (`Diagram.toVisual`), written as JSON (`write`, `fold` unless given) and read back
+ * (`unfold`), compiles to an equal scene, reaches every part by the same key at the same box (names and places are
+ * read back, not only marks), keeps its audit (the solver a canvas names), and writes the same JSON again; inside a
+ * layout of one's own it does so only with that layout registered at its version, and the fold of a visual with an
+ * unregistered or other version of it is refused.
  */
 export const visualFoldRoundTripLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  model: M
+  model: M,
+  options?: { readonly write?: ((visual: Visual.Visual) => string) | undefined }
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "visualFoldRoundTrip"
+    const write = options?.write ?? fold
     const visual = Diagram.toVisual(diagram, model, yield* envOf)
     const framed = Visual.customLayout({
       key: FRAME,
@@ -328,28 +410,38 @@ export const visualFoldRoundTripLaw = <M, E>(
       })
     })
     const registry: Registry = new Map([[FRAME, frame]])
-    const back = unfold(fold(visual), registry)
-    const backFramed = unfold(fold(framed), registry)
+    const back = unfold(write(visual), registry)
+    const backFramed = unfold(write(framed), registry)
     if (Result.isFailure(back)) return { law, ok: false, message: `the visual did not read back: ${back.failure}` }
     if (Result.isFailure(backFramed)) {
       return { law, ok: false, message: `the framed visual did not read back: ${backFramed.failure}` }
     }
-    const compiled = yield* Effect.exit(
+    const prepared = yield* Effect.exit(
       Effect.all([
-        Visual.compile(visual),
-        Visual.compile(back.success),
+        Visual.prepare(visual),
+        Visual.prepare(back.success),
         Visual.compile(framed),
         Visual.compile(backFramed.success)
       ], { concurrency: 1 })
     )
-    if (Exit.isFailure(compiled)) {
-      return { law, ok: false, message: `a visual did not compile: ${Cause.pretty(compiled.cause)}` }
+    if (Exit.isFailure(prepared)) {
+      return { law, ok: false, message: `a visual did not compile: ${Cause.pretty(prepared.cause)}` }
     }
-    const [direct, read, framedScene, readFramed] = compiled.value
-    const unregistered = unfold(fold(framed), new Map())
-    const otherVersion = unfold(fold(framed), new Map([[FRAME, { ...frame, version: 2 }]]))
+    const [direct, read, framedScene, readFramed] = prepared.value
+    const scene = Visual.evaluate(direct)
+    const unregistered = unfold(write(framed), new Map())
+    const otherVersion = unfold(write(framed), new Map([[FRAME, { ...frame, version: 2 }]]))
     return first(law, [
-      ["a visual read back compiles to the same scene", sameScene(direct, read)],
+      ["a visual read back compiles to the same scene", sameScene(scene, Visual.evaluate(read))],
+      [
+        "a visual read back reaches every part by its key at the same box",
+        reached(scene, direct) === reached(scene, read)
+      ],
+      [
+        "a visual read back audits the same (a canvas keeps its solver)",
+        Equal.equals(Visual.audit(visual), Visual.audit(back.success))
+      ],
+      ["a visual read back writes the same JSON", sameJson(fold(back.success), fold(visual))],
       ["a framed visual read back compiles to the same scene", sameScene(framedScene, readFramed)],
       ["the JSON holds no code", !String.includes("=>")(fold(framed))],
       ["a layout of one's own does not read back unregistered", Result.isFailure(unregistered)],
@@ -368,152 +460,69 @@ const overBudget = (exit: Exit.Exit<unknown, unknown>): boolean =>
     onSome: (e) => isDrawError(e) && e.reason === "BudgetExceeded"
   })
 
+/** What draws a model: `Diagram.draw`, unless a law is given another to show it failing. */
+export type Draw = <M>(
+  diagram: Diagram.Drawable<M>,
+  model: M
+) => Effect.Effect<Diagram.Drawn<M>, Diagram.DrawError | Solver.LayoutError, Text.TextMetrics>
+
+const drawByDiagram: Draw = (diagram, model) => Diagram.draw(diagram, model)
+
+/** Whether a draw's exit died, with no typed failure beside the defect. */
+const diedOnly = (exit: Exit.Exit<unknown, unknown>): boolean =>
+  Exit.isFailure(exit) && Cause.hasDies(exit.cause) && !Cause.hasFails(exit.cause)
+
 /**
- * A drawing that throws makes `Diagram.draw` die, never fail, and `drawTotal` draws an empty scene that says
- * `omitted`; the type's own drawing succeeds; and a draw past `Kernel.Budget`'s units, where the model needs more than
- * one, fails with a typed `DrawError` (`BudgetExceeded`), never a defect, where `drawTotal` says `too-large`.
+ * A drawing that throws makes the draw die, never fail, whether it throws as it starts or in a step of the run it
+ * gives (as a layout would, past its first slice), and `drawTotal` draws an empty scene that says `omitted`; the type's
+ * own drawing succeeds; and a draw past `Kernel.Budget`'s units fails with a typed `DrawError` (`BudgetExceeded`),
+ * never a defect, where `drawTotal` says `too-large`. The model must need more than one unit, so the budget is shown:
+ * one drawn within it fails the law. `draw` is the one checked, `Diagram.draw` unless given.
  */
 export const drawSeparatesDefectLaw = <M, E>(
   diagram: Diagram.Diagram<M, E>,
-  model: M
+  model: M,
+  options?: { readonly draw?: Draw | undefined }
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const law = "drawSeparatesDefect"
-    const throwing: Diagram.Drawable<M> = {
+    const draw = options?.draw ?? drawByDiagram
+    const throwing = (when: "start" | "step"): Diagram.Drawable<M> => ({
       name: diagram.name,
       forms: diagram.forms,
       engines: diagram.engines,
       drawing: () => {
-        throw new Error("a drawing that throws")
+        if (when === "start") throw new Error("a drawing that throws")
+        return Kernel.make<number, Scene.Scene>({
+          init: () => 0,
+          step: () => {
+            throw new Error("a drawing whose run throws")
+          }
+        })
       }
-    }
-    const died = yield* Effect.exit(Diagram.draw(throwing, model))
-    const total = yield* Diagram.drawTotal(throwing, model)
-    const own = yield* Effect.exit(Diagram.draw(diagram, model))
+    })
+    const died = yield* Effect.exit(draw(throwing("start"), model))
+    const diedLater = yield* Effect.exit(draw(throwing("step"), model))
+    const total = yield* Diagram.drawTotal(throwing("start"), model)
+    const totalLater = yield* Diagram.drawTotal(throwing("step"), model)
+    const own = yield* Effect.exit(draw(diagram, model))
     const tight = Kernel.limits({ maxUnits: 1 })
-    const over = yield* Effect.exit(Effect.provideService(Diagram.draw(diagram, model), Kernel.Budget, tight))
+    const over = yield* Effect.exit(Effect.provideService(draw(diagram, model), Kernel.Budget, tight))
     const overTotal = yield* Effect.provideService(Diagram.drawTotal(diagram, model), Kernel.Budget, tight)
     return first(law, [
-      ["a drawing that throws dies", Exit.isFailure(died) && Cause.hasDies(died.cause) && !Cause.hasFails(died.cause)],
-      ["drawTotal says a throw is omitted", Array.some(total.problems, (p) => p.code === "omitted")],
-      ["the type's own drawing draws", Exit.isSuccess(own)],
-      ["past the budget a draw fails with a typed DrawError, or draws", Exit.isSuccess(over) || overBudget(over)],
+      ["a drawing that throws dies", diedOnly(died)],
+      ["a drawing whose run throws in a step dies", diedOnly(diedLater)],
       [
-        "past the budget drawTotal says too-large",
-        Exit.isSuccess(over) || Array.some(overTotal.problems, (p) => p.code === "too-large")
-      ]
+        "drawTotal says a throw is omitted",
+        Array.every([total, totalLater], (t) => Array.some(t.problems, (p) => p.code === "omitted"))
+      ],
+      ["the type's own drawing draws", Exit.isSuccess(own)],
+      ["the model needs more than one unit, so the budget is shown", Exit.isFailure(over)],
+      ["past the budget a draw fails with a typed DrawError (BudgetExceeded), not a defect", overBudget(over)],
+      ["past the budget drawTotal says too-large", Array.some(overTotal.problems, (p) => p.code === "too-large")]
     ])
   })
 
 // ── 5. Small edits ──────────────────────────────────────────────────────────
 
-/**
- * A model with one node part added or removed, the part's key named: input to draw as an author's edit is, salvaged
- * (`Diagram.drawUnknown`).
- */
-export interface Edit {
-  readonly name: "added" | "removed"
-  readonly part: string
-  readonly model: unknown
-}
-
-/**
- * The one-node edits of a model, by its diagram's catalog: the last element of the first top-level node collection
- * with two or more removed (with every edge whose ends name it), and a copy of it added under a fresh id. None when
- * the model has no such collection (a tree written nested).
- */
-export const nodeEdits = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): ReadonlyArray<Edit> => {
-  if (!isRecord(model)) return []
-  const nodes = Array.findFirst(diagram.catalog.collections, (c) => {
-    const list = model[c.key]
-    return c.role === "node" && Array.isArray(list) && list.length >= 2 && Predicate.isString(c.id) && c.id !== ""
-  })
-  if (Option.isNone(nodes)) return []
-  const { id, key } = nodes.value
-  const list: ReadonlyArray<unknown> = Array.isArray(model[key]) ? model[key] : []
-  const last = list[list.length - 1]
-  if (!isRecord(last) || !Predicate.isString(last[id])) return []
-  const gone = last[id]
-  const fresh = `${gone}-added`
-  const ends = Array.filter(diagram.collections, (k) => k.ends !== undefined && k.key !== key)
-  const without: Record<string, unknown> = { ...model, [key]: Array.dropRight(list, 1) }
-  for (const k of ends) {
-    const edges = model[k.key]
-    const [from, to] = k.ends ?? ["", ""]
-    if (Array.isArray(edges)) {
-      without[k.key] = Array.filter(edges, (e) => !isRecord(e) || (e[from] !== gone && e[to] !== gone))
-    }
-  }
-  const copy = { ...last, [id]: fresh, ...(Predicate.isString(last["label"]) ? { label: `${last["label"]}+` } : {}) }
-  return [
-    { name: "removed", part: `${key}/${gone}`, model: without },
-    { name: "added", part: `${key}/${fresh}`, model: { ...model, [key]: [...list, copy] } }
-  ]
-}
-
-/** Each node part's centre in a scene, by key: the middle of the box round its node marks. */
-const centres = (scene: Scene.Scene): ReadonlyMap<string, Scene.Point> => {
-  const byPart = new Map<string, Array<Scene.Mark>>()
-  for (const m of scene.marks) {
-    if (m.role !== "node" || m.part === undefined) continue
-    const marks = byPart.get(m.part) ?? []
-    marks.push(m)
-    byPart.set(m.part, marks)
-  }
-  const out = new Map<string, Scene.Point>()
-  for (const [part, marks] of byPart) {
-    const b = Scene.bounds(marks)
-    out.set(part, { x: b.x + b.width / 2, y: b.y + b.height / 2 })
-  }
-  return out
-}
-
-/**
- * How far one edit moves the node parts it leaves alone: the mean distance their centres move, over the first
- * drawing's diagonal. The edited model is drawn from the first drawing (`previous`), as a story step is.
- */
-export const displacement = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
-  model: M,
-  edit: Edit,
-  options?: { readonly layout?: Layout.Settings | undefined }
-): Effect.Effect<number, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const layout = options?.layout
-    const before = (yield* Diagram.drawTotal(diagram, model, { layout })).scene
-    const after = (yield* Diagram.drawUnknown(diagram, edit.model, { layout, previous: before })).scene
-    const [was, now] = [centres(before), centres(after)]
-    const moved = Array.filterMap(Array.fromIterable(was), ([part, p]) => {
-      const q = now.get(part)
-      return part === edit.part || q === undefined ? Result.failVoid : Result.succeed(Math.hypot(q.x - p.x, q.y - p.y))
-    })
-    const diagonal = Math.hypot(before.width, before.height)
-    return moved.length === 0 || diagonal === 0 ? 0 : Number.sumAll(moved) / moved.length / diagonal
-  })
-
-/**
- * Adding or removing one node moves the nodes left alone by a normalized mean displacement (`displacement`) of at
- * most `k`, the kit's bound; and the model drawn again from its own drawing doesn't move at all (`nearStill`'s
- * fixpoint). A model with no one-node edit (`nodeEdits` finds none) holds it trivially. `layout` draws every
- * drawing under a layout layer (a treemap's `engine: "ordered"`).
- */
-export const smallEditSmallMoveLaw = <M, E>(
-  diagram: Diagram.Diagram<M, E>,
-  model: M,
-  k: number,
-  options?: { readonly layout?: Layout.Settings | undefined }
-): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.gen(function*() {
-    const law = "smallEditSmallMove"
-    const layout = options?.layout
-    const { scene } = yield* Diagram.drawTotal(diagram, model, { layout })
-    const again = (yield* Diagram.drawTotal(diagram, model, { layout, previous: scene })).scene
-    const checks: Array<readonly [string, boolean]> = [
-      ["the model drawn again from its own drawing is the same drawing", Patch.same(again, scene)]
-    ]
-    for (const edit of nodeEdits(diagram, model)) {
-      const d = yield* displacement(diagram, model, edit, options)
-      checks.push([`with ${edit.part} ${edit.name}, the other nodes moved ${d.toFixed(3)} > k = ${k}`, d <= k])
-    }
-    return first(law, checks)
-  })
+export { addPart, displacement, type Edit, nodeEdits, smallEditSmallMoveLaw } from "./smallEditLaw.ts"

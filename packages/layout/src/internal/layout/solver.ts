@@ -32,6 +32,47 @@ const PADDING = 16
 const failure = (node: string, detail: string, reason: Solver.LayoutError["reason"] = "SolverFailed") =>
   new Solver.LayoutError({ reason, node, dimensions: [], owners: [], detail })
 
+/** A parent cycle as the contract's `Cycle`: a group nests its members, so a cycle has no place to start. */
+export const cycleError = (cycle: ReadonlyArray<string>) =>
+  new Solver.LayoutError({
+    reason: "Cycle",
+    node: cycle[0] ?? "",
+    dimensions: [],
+    owners: cycle,
+    detail: cycle.length === 1
+      ? `"${cycle[0]}" is its own parent`
+      : `each of ${Array.join(Array.map(cycle, (id) => `"${id}"`), ", ")} is inside the next, and the last in the first`
+  })
+
+/** Each node's parent, where the request has a node of that id: a node whose parent is absent goes to the root. */
+export const parentsOf = (request: Solver.LayoutRequest): ReadonlyMap<string, string> => {
+  const ids = new Set(Array.map(request.nodes, (n) => n.id))
+  return new Map(
+    Array.flatMap(request.nodes, (n) => n.parent !== undefined && ids.has(n.parent) ? [[n.id, n.parent] as const] : [])
+  )
+}
+
+/** `id` and its ancestors, nearest first, up to the first that repeats or has no parent. */
+const lineage = (
+  parents: ReadonlyMap<string, string>,
+  id: string,
+  seen: ReadonlyArray<string> = []
+): ReadonlyArray<string> => {
+  const up = parents.get(id)
+  const at: ReadonlyArray<string> = [...seen, id]
+  return up === undefined || Array.contains(at, up) ? at : lineage(parents, up, at)
+}
+
+/** The first node in request order that is its own ancestor, with the nodes of its cycle in parent order. */
+export const parentCycle = (request: Solver.LayoutRequest): Option.Option<ReadonlyArray<string>> => {
+  const parents = parentsOf(request)
+  return Array.findFirst(request.nodes, (n) => {
+    const line = lineage(parents, n.id)
+    const last = line[line.length - 1]
+    return last !== undefined && parents.get(last) === n.id ? Option.some(line) : Option.none()
+  })
+}
+
 /** Whether an engine waits (`EffectEngine`) rather than runs in slices (`Engine`). */
 export const waits = (engine: Engine | EffectEngine): engine is EffectEngine => "effect" in engine
 
@@ -108,7 +149,7 @@ const portsOf = (request: Solver.LayoutRequest) => {
   )
   const fixed = (node: string, port: string | undefined): Option.Option<PortSide> =>
     port === undefined || (modes.get(node) ?? "FREE") === "FREE" ? Option.none() : sideOf(specs.get(node)?.get(port))
-  return { specs, fixed }
+  return { specs, fixed, modes }
 }
 
 /**
@@ -175,7 +216,7 @@ const placePorts = (
   nodes: Record<string, Solver.PlacedNode>,
   edges: Readonly<Record<string, Solver.PlacedEdge>>
 ): boolean => {
-  const { fixed, specs } = portsOf(request)
+  const { fixed, modes, specs } = portsOf(request)
   const ends = new Map<string, Point>()
   let kept = true
   const take = (node: string, port: string | undefined, p: Point | undefined) => {
@@ -184,6 +225,15 @@ const placePorts = (
     const box = nodes[node]?.box
     const side = fixed(node, port)
     if (box !== undefined && Option.isSome(side) && !onSide(box, side.value, p)) kept = false
+    // The engines keep a port's side, not its offset: a fixed place it misses is a constraint unmet.
+    const [offset, mode] = [specs.get(node)?.get(port)?.offset, modes.get(node)]
+    if (
+      box !== undefined && Option.isSome(side) && offset !== undefined &&
+      (mode === "FIXED_POS" || mode === "FIXED_RATIO")
+    ) {
+      const want = sidePoint(box, side.value, offset)
+      if (Math.hypot(want.x - p.x, want.y - p.y) > 1e-6) kept = false
+    }
     ends.set(key, p)
   }
   for (const e of request.edges) {
@@ -350,6 +400,8 @@ export const solverOf = (
         Option.orElse(Array.findFirst(engines, (e) => e.name === request.kind), () => Array.head(engines))
       )
       if (engine === undefined) return Effect.fail(failure(request.kind, "no engine to solve with", "Unresolved"))
+      const cycle = parentCycle(request)
+      if (Option.isSome(cycle)) return Effect.fail(cycleError(cycle.value))
       const r = read(request)
       const honours = capabilitiesOf(engine).honours
       return Effect.map(place(engine, r, pool), (placed) => placedOf(request, r.graph, placed, honours))

@@ -63,7 +63,7 @@ describe("kit/Chart", () => {
       const [a, b] = [chart("2024-01-01", 10), chart("2024-01-20", 5)]
       const [ra, rb] = resolveGantt([a, b])
       expect(ra?.domain).toEqual(rb?.domain)
-      expect(ra?.domain).toEqual([timeSpan(a)[0], timeSpan(b)[1]])
+      expect(ra?.domain).toEqual([timeSpan(a)?.[0], timeSpan(b)?.[1]])
       expect(resolveGantt([a, b], { scale: { x: "independent" } })).toEqual([a, b])
       // A task's bar starts where the shared axis puts its date: b's bar is right of a's start by the days between.
       const left = (m: GanttModel) =>

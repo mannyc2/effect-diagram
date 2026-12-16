@@ -113,7 +113,10 @@ export type LayoutRule =
     readonly _tag: "PortConstraint"
     /** The node whose ports are constrained. */
     readonly node: string
-    /** How freely the solver may move the node's ports. */
+    /**
+     * How freely the solver may move the node's ports: `"FIXED_ORDER"` keeps a side's ports in the order listed, left
+     * to right or top to bottom; `"FIXED_POS"` and `"FIXED_RATIO"` put each at its `offset`, else its side's middle.
+     */
     readonly mode: "FREE" | "FIXED_SIDE" | "FIXED_ORDER" | "FIXED_RATIO" | "FIXED_POS"
   }
 

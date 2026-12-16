@@ -75,9 +75,18 @@ export const XyChart = /*#__PURE__*/ (() =>
 /** An axis's range as the model writes it. */
 const rangeOf = ([min, max]: Chart.Domain) => ({ min, max })
 
-/** A numeric category axis's domain: its `min` and `max`, both written; none for categories by name. */
+/** A numeric category axis's domain: its `min` and `max`, both written, low first; none for categories by name. */
 const numericX = (model: Chart_): Chart.Domain | undefined =>
-  model.x?.min !== undefined && model.x.max !== undefined ? [model.x.min, model.x.max] : undefined
+  model.x?.min !== undefined && model.x.max !== undefined
+    ? [Math.min(model.x.min, model.x.max), Math.max(model.x.min, model.x.max)]
+    : undefined
+
+/** The value axis's domain; none for a chart with no value and no range written, whose 0 to 1 is no data's. */
+const valueY = (model: Chart_): Chart.Domain | undefined =>
+  model.y?.min === undefined && model.y?.max === undefined &&
+    Array.every(model.rows, (r) => Array.every(r.values, (v) => v === null))
+    ? undefined
+    : valueRange(model)
 
 /**
  * Sibling charts on shared scales, as Vega-Lite's `resolve` puts charts side by side: every chart's value axis set to
@@ -92,7 +101,7 @@ export const resolve = (
     const [lo, hi] = Scale.make({ kind: "linear", domain: d, range: [0, 1], nice: true }).domain
     return [globalThis.Number(lo), globalThis.Number(hi)]
   }
-  const resolved = Chart.resolveDomains(Array.map(charts, (c) => ({ x: numericX(c), y: valueRange(c) })), options)
+  const resolved = Chart.resolveDomains(Array.map(charts, (c) => ({ x: numericX(c), y: valueY(c) })), options)
   return Array.map(charts, (c, i) => {
     const d = resolved[i]
     const shared = (axis: "x" | "y") => (options?.scale?.[axis] ?? "shared") === "shared"

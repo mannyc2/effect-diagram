@@ -171,16 +171,24 @@ const tasksSpan = (p: Plan): readonly [number, number, boolean] => {
   return [d0, hi <= d0 ? d0 + Time.DAY : hi, dated]
 }
 
-/** The time axis's ends: the tasks' span, widened to the model's `domain` where it has one (a shared scale's). */
+/**
+ * The time axis's ends: the tasks' span, widened to the model's `domain` where it has one (a shared scale's), whose
+ * ends are read low first. With no task scheduled the domain alone, a day at least: not today's day.
+ */
 const domainOf = (p: Plan, domain: Gantt["domain"]): readonly [number, number, boolean] => {
   const [d0, d1, dated] = tasksSpan(p)
-  return domain === undefined ? [d0, d1, dated] : [Math.min(d0, domain[0]), Math.max(d1, domain[1]), true]
+  if (domain === undefined) return [d0, d1, dated]
+  const [lo, hi] = domain[0] <= domain[1] ? domain : [domain[1], domain[0]]
+  return dated ? [Math.min(d0, lo), Math.max(d1, hi), true] : [lo, hi <= lo ? lo + Time.DAY : hi, true]
 }
 
-/** The times a gantt's tasks span, as its time axis shows them before any shared scale: what siblings share. */
-export const timeSpan = (model: Gantt): readonly [number, number] => {
-  const [d0, d1] = tasksSpan(plan(model))
-  return [d0, d1]
+/**
+ * The times a gantt's tasks span, as its time axis shows them before any shared scale: what siblings share. None
+ * when no task is scheduled, as its axis would be its today's day, which no sibling shares.
+ */
+export const timeSpan = (model: Gantt): readonly [number, number] | undefined => {
+  const [d0, d1, dated] = tasksSpan(plan(model))
+  return dated ? [d0, d1] : undefined
 }
 
 /** `tickInterval`'s ticks over the times, weeks starting on `weekday`; undefined for none, or too many (reported). */

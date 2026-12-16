@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import { cycleError, parentCycle, parentsOf } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
 export interface Api {
@@ -92,6 +93,31 @@ const decode = /*#__PURE__*/ Schema.decodeUnknownEffect(OutSchema)
 const failure = (detail: string) =>
   new Solver.LayoutError({ reason: "SolverFailed", node: "elk", dimensions: [], owners: [], detail })
 
+type Mode = Extract<Solver.LayoutRule, { readonly _tag: "PortConstraint" }>["mode"]
+type Side = keyof typeof SIDES
+
+/** Each sided port's place in ELK's clockwise order (top left to right, right down, bottom and left back): a side's ports in the order listed, read left to right or top to bottom. */
+const clockwise = (ports: ReadonlyArray<Solver.PortSpec>): ReadonlyMap<string, number> => {
+  const sides: ReadonlyArray<Side> = ["top", "right", "bottom", "left"]
+  const order = Array.flatMap(sides, (side) => {
+    const on = Array.filter(ports, (p) => p.side === side)
+    return side === "bottom" || side === "left" ? Array.reverse(on) : on
+  })
+  return new Map(Array.map(order, (p, i) => [p.id, i] as const))
+}
+
+/** A port's place on its node, relative to the node: at its offset on its side, its middle without one (the right side's for no side); none unless its place is fixed or it has a side and an offset. */
+const placeOf = (n: Solver.LayoutNode, p: Solver.PortSpec, mode: Mode | undefined) => {
+  const named = p.side === undefined || p.side === "auto" ? undefined : p.side
+  const fixed = mode === "FIXED_POS" || mode === "FIXED_RATIO"
+  if (!fixed && (named === undefined || p.offset === undefined || mode === "FIXED_ORDER")) return {}
+  const side = named ?? "right"
+  const along = (length: number) => p.offset ?? length / 2
+  return side === "top" || side === "bottom"
+    ? { x: along(n.width), y: side === "top" ? 0 : n.height }
+    : { x: side === "left" ? 0 : n.width, y: along(n.height) }
+}
+
 /** A request as ELK's JSON graph: nodes nested under their parents, every edge at the root, coordinates absolute. */
 export const graphOf = (request: Solver.LayoutRequest): unknown => {
   const algorithm = ALGORITHMS[request.kind] ?? "layered"
@@ -99,11 +125,13 @@ export const graphOf = (request: Solver.LayoutRequest): unknown => {
   const modes = new Map(
     Array.flatMap(request.rules ?? [], (r) => r._tag === "PortConstraint" ? [[r.node, r.mode] as const] : [])
   )
-  const parents = new Set(Array.flatMap(request.nodes, (n) => n.parent === undefined ? [] : [n.parent]))
+  const parentOf = parentsOf(request)
+  const parents = new Set(parentOf.values())
   const nodeOf = (n: Solver.LayoutNode): unknown => {
     const ports = n.ports ?? []
     const sided = Array.some(ports, (p) => p.side !== undefined && p.side !== "auto")
     const mode = modes.get(n.id) ?? (sided ? "FIXED_SIDE" : undefined)
+    const index = mode === "FIXED_ORDER" ? clockwise(ports) : new Map<string, number>()
     const seed = previous?.nodes[n.id]?.box
     return {
       id: n.id,
@@ -111,21 +139,22 @@ export const graphOf = (request: Solver.LayoutRequest): unknown => {
       height: n.height,
       ...(seed === undefined ? {} : { x: seed.x, y: seed.y }),
       ...(parents.has(n.id)
-        ? { children: Array.map(Array.filter(request.nodes, (m) => m.parent === n.id), nodeOf) }
+        ? { children: Array.map(Array.filter(request.nodes, (m) => parentOf.get(m.id) === n.id), nodeOf) }
         : {}),
       ports: Array.map(ports, (p) => {
         const side = p.side === undefined || p.side === "auto" ? undefined : p.side
-        const at = p.offset === undefined || side === undefined
-          ? {}
-          : side === "top" || side === "bottom"
-          ? { x: p.offset, y: side === "top" ? 0 : n.height }
-          : { x: side === "left" ? 0 : n.width, y: p.offset }
+        const at = index.get(p.id)
         return {
           id: portId(n.id, p.id),
           width: 0,
           height: 0,
-          ...at,
-          ...(side === undefined ? {} : { layoutOptions: { "elk.port.side": SIDES[side] } })
+          ...placeOf(n, p, mode),
+          ...(side === undefined ? {} : {
+            layoutOptions: {
+              "elk.port.side": SIDES[side],
+              ...(at === undefined ? {} : { "elk.port.index": String(at) })
+            }
+          })
         }
       }),
       layoutOptions: {
@@ -159,7 +188,7 @@ export const graphOf = (request: Solver.LayoutRequest): unknown => {
           : {})
       })
     },
-    children: Array.map(Array.filter(request.nodes, (n) => n.parent === undefined), nodeOf),
+    children: Array.map(Array.filter(request.nodes, (n) => !parentOf.has(n.id)), nodeOf),
     edges: Array.map(request.edges, (e) => ({
       id: e.id,
       sources: [endpoint(e.from, e.fromPort)],
@@ -214,8 +243,12 @@ export const placedOf = (request: Solver.LayoutRequest, out: Out): Solver.Placed
 export const solverOf = (api: Api): Context.Service.Shape<typeof Solver.Solver> => ({
   capabilities,
   solve: (request) =>
-    Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure(String(e)) }).pipe(
-      Effect.flatMap((out) => Effect.mapError(decode(out), (e) => failure(e.message))),
-      Effect.map((out) => placedOf(request, out))
-    )
+    Option.match(parentCycle(request), {
+      onSome: (cycle) => Effect.fail(cycleError(cycle)),
+      onNone: () =>
+        Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure(String(e)) }).pipe(
+          Effect.flatMap((out) => Effect.mapError(decode(out), (e) => failure(e.message))),
+          Effect.map((out) => placedOf(request, out))
+        )
+    })
 })

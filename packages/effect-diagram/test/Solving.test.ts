@@ -1,0 +1,91 @@
+/**
+ * A drawing's graphs as the solver contract's requests (`requestOf`): what a request can carry travels (a `Port` rule
+ * as ports fixed to their sides, the nodes' previous places as a seed), and an engine a solver stands in for keeps
+ * its name's meaning (the layered engine's needs before layout).
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
+import * as Layers from "effect-diagram/Layers"
+import * as Layout from "effect-diagram/Layout"
+import * as Solver from "effect-diagram/Solver"
+import * as Flowchart from "effect-diagram/types/flowchart"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Option from "effect/Option"
+import * as Solving from "../../core/src/internal/run/solving.ts"
+
+const graph: Layout.Graph = {
+  direction: "TB",
+  nodes: [{ id: "a", width: 40, height: 20 }, { id: "b", width: 60, height: 30 }],
+  edges: [{ id: "e", from: "a", to: "b" }],
+  groups: [],
+  rules: [
+    { _tag: "Port", lines: ["e"], end: "from", side: "after" },
+    { _tag: "Port", lines: ["e"], end: "to", side: "start", order: 0 }
+  ],
+  previous: new Map([["a", { x: 20, y: 10 }], ["b", { x: 100, y: 50 }]])
+}
+
+/** A solver that answers as the built-in engines do, and keeps each request it is asked. */
+const spying = (seen: Array<Solver.LayoutRequest>) =>
+  Layer.effect(
+    Solver.Solver,
+    Effect.map(Effect.service(Solver.Solver), (inner) =>
+      Solver.Solver.of({
+        capabilities: inner.capabilities,
+        solve: (request) => Effect.andThen(Effect.sync(() => seen.push(request)), inner.solve(request))
+      }))
+  ).pipe(Layer.provide(Layout.layerBuiltins))
+
+describe("Solving", () => {
+  it("carries a Port rule as ports fixed to their sides, and the previous places as boxes", () => {
+    const request = Solving.requestOf("layered", graph, { node: 32, rank: 48, edge: 16 })
+    // TB: `after` is the bottom, `start` the left. b's port has an order, so its ports keep the order listed.
+    expect(request.nodes).toEqual([
+      { id: "a", width: 40, height: 20, parent: undefined, ports: [{ id: "e:from", side: "bottom" }] },
+      { id: "b", width: 60, height: 30, parent: undefined, ports: [{ id: "e:to", side: "left" }] }
+    ])
+    expect(request.edges).toEqual([
+      { id: "e", from: "a", to: "b", labelSize: undefined, fromPort: "e:from", toPort: "e:to" }
+    ])
+    expect(request.rules).toEqual([
+      { _tag: "PortConstraint", node: "a", mode: "FIXED_SIDE" },
+      { _tag: "PortConstraint", node: "b", mode: "FIXED_ORDER" }
+    ])
+    // a's centre (20, 10) less half of 40 × 20; b's (100, 50) less half of 60 × 30; the far edges 130 and 65.
+    expect(request.previous).toEqual(Option.some({
+      nodes: {
+        a: { id: "a", box: { x: 0, y: 0, width: 40, height: 20 } },
+        b: { id: "b", box: { x: 70, y: 35, width: 60, height: 30 } }
+      },
+      edges: {},
+      size: { width: 130, height: 65 },
+      unhonored: []
+    }))
+  })
+
+  it("an engine honours Port under a solver that honours PortConstraint, and its unmet Port is the solver's", () => {
+    const caps = { honours: new Set(["PortConstraint"]), interactive: false, incremental: false, deterministic: true }
+    expect(Solving.honoursOf(Layout.layered, caps)).toEqual(["Port"])
+    const placed: Solver.Placed = { nodes: {}, edges: {}, size: { width: 0, height: 0 }, unhonored: ["PortConstraint"] }
+    expect(Array.map(Solving.placementOf(graph, placed, ["Port"]).unmet, (r) => r._tag)).toEqual(["Port", "Port"])
+    const kept = Solving.placementOf(graph, { ...placed, unhonored: [] }, ["Port"])
+    expect(kept.unmet).toEqual([])
+  })
+
+  it.effect("under a solver, a form that cannot fit is still left out before layout, as the layered engine's", () =>
+    Effect.gen(function*() {
+      // Eight boxes in a row, side by side, are wider than 320 px: at least 8 × 40 + 7 × 32 = 544 px of boxes and gaps.
+      const model: Flowchart.Model_ = {
+        nodes: Array.makeBy(8, (i) => ({ id: `n${i}`, label: `n${i}` })),
+        edges: Array.makeBy(7, (i) => ({ from: `n${i}`, to: `n${i + 1}` }))
+      }
+      const seen: Array<Solver.LayoutRequest> = []
+      yield* Diagram.draw(Flowchart.Flowchart, model, { width: 320 }).pipe(
+        Effect.provide([Layers.headless, spying(seen)])
+      )
+      // The wide form (LR) needs more than the room, so the solver is never asked for it; the tall one (TB) is.
+      expect(Array.dedupe(Array.map(seen, (r) => r.direction))).toEqual(["TB"])
+    }))
+})

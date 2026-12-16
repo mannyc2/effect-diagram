@@ -806,4 +806,47 @@ describe("FOLD_JUMPS: a vary shows its solve at once where a move ends the minim
         expect(shown).toEqual([102.93, 111.46, 119.99, 128.53, 137.06, 145.59, 154.13, 162.66, 170])
       })
   )
+
+  /**
+   * The same L, with no constraints of its own, its values below 0 refused by the check (`apply`), as a slice's below
+   * its Schema's floor are, and drawn on a third leg, from (150, 50) straight down: value -t at (150, 50 + t). Pressed
+   * on the knob at 50, (150, 50), and moved at once to (150, 120): the solve from 50 stays in its minimum, 70 px off, so
+   * the switch's first solve scans for the numbers nearest the pointer, 8 at a step each way (solve.ts
+   * `nearestNumbers`). Down, 50 less 15 steps is -70, drawn on the pointer, but the check refuses it; up, 50 and 15
+   * steps is 170, (200, 120), 50 px off. Scanning only what the check keeps, the solve goes on from 170, stays there,
+   * and shows it at once, 20 px nearer than 50. Scanning the refused -70 too, its solve was refused as it is kept to
+   * the check (`kept`), and the vary showed 50 still, 70 px off, missing the nearer minimum that the check keeps.
+   */
+  it.effect("a switch's first solve scans only numbers the check keeps: it shows 170, not 50 where -70 is refused (M5)", () =>
+    Effect.gen(function*() {
+      const legAt = (t: number): Scene.Point => (t < 0 ? { x: 150, y: 50 - t } : trackAt(t))
+      const legs = slider({
+        spec: (state) =>
+          Drag.vary<Slider>({
+            params: [state.value],
+            action: ([value = 0]) => ({ value }),
+            guess: ([value = 0]) => legAt(value)
+          }),
+        render: (state) => {
+          const at = legAt(state.value)
+          return Effect.succeed({
+            ...Scene.empty(300, 200),
+            marks: [{
+              _tag: "Rect",
+              id: KNOB,
+              role: "node",
+              part: KNOB,
+              x: at.x - 5,
+              y: at.y - 5,
+              width: 10,
+              height: 10
+            }]
+          })
+        },
+        apply: (_, action) => (action.value < 0 ? Option.none() : Option.some(action))
+      })
+      const s = yield* Drag.start(legs, { ...pressAt(50, { at: trackAt(50) }), scene: onTrack(50) })
+      const p = yield* moveTo(s, 150, 120, 1)
+      expect(Number.round(Option.getOrUndefined(p.shown)?.value ?? NaN, 2)).toBe(170)
+    }))
 })

@@ -94,7 +94,11 @@ export const solve = <A>(v: VaryMemory<A>, p: Point, solver: VarySolverShape, fr
  * drop is always one it accepts.
  */
 export const kept = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, q: Params, from: Params = v.params): Params =>
-  q === from || v.node.constraint !== undefined || m.check(m.model, v.node.state(q).action) !== undefined ? q : from
+  q === from || keeps(m, v, q) ? q : from
+
+/** Whether the check keeps some numbers of a vary with no constraint of its own; one with constraints keeps any. */
+const keeps = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, q: Params): boolean =>
+  v.node.constraint !== undefined || m.check(m.model, v.node.state(q).action) !== undefined
 
 /** How far some numbers put the grabbed point from `p`: endless where that is not known. */
 const missOf = <A>(v: VaryMemory<A>, q: Params, p: Point): number => {
@@ -107,17 +111,18 @@ const SCAN = 64
 
 /**
  * The numbers nearest `p` a step at a time from `from`: of them, and those that steps of one number (its own step, 8
- * unless given: `nudged`) put within the constraints, `SCAN` each way along each, the ones whose grabbed point lies
- * nearest. A switch's first solve starts from them too: the numbers it is handed may sit in a minimum of the miss far
- * from the pointer, which the solve, going downhill, never leaves for a nearer one.
+ * unless given: `nudged`) put within the constraints and the check keeps (`kept`), `SCAN` each way along each, the
+ * ones whose grabbed point lies nearest. A switch's first solve starts from them too: the numbers it is handed may sit
+ * in a minimum of the miss far from the pointer, which the solve, going downhill, never leaves for a nearer one; and
+ * one it started from numbers the check refuses would be refused, missing a nearer minimum the check keeps.
  */
-const nearestNumbers = <A>(v: VaryMemory<A>, p: Point, from: Params): Params => {
+const nearestNumbers = <M, A>(m: Memory<M, A>, v: VaryMemory<A>, p: Point, from: Params): Params => {
   let [best, least] = [from, missOf(v, from, p)]
   Array.forEach(from, (_, i) => {
     for (const sign of [-1, 1]) {
       for (let k = 1; k <= SCAN; k++) {
         const q = nudged(v.node, i, sign, k, from)
-        if (!fitsConstraint(v.node, q)) break
+        if (!fitsConstraint(v.node, q) || !keeps(m, v, q)) break
         const miss = missOf(v, q, p)
         if (miss < least) [best, least] = [q, miss]
       }
@@ -193,7 +198,7 @@ export const solveShown = <M, A>(
   const solved = (start: Params) => kept(m, v, solve(v, p, m.solver, start), from)
   let aim = solved(from)
   if (v.at === undefined && missOf(v, aim, p) > m.feel.scale / 2) {
-    const other = solved(nearestNumbers(v, p, from))
+    const other = solved(nearestNumbers(m, v, p, from))
     if (missOf(v, other, p) < missOf(v, aim, p)) aim = other
   }
   if (sameNumbers(v, aim, from)) aim = from

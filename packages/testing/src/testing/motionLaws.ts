@@ -15,6 +15,7 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Curve from "@effect-diagram/morph/Curve"
 import * as Transition from "@effect-diagram/morph/Transition"
+import * as FrameClock from "@effect-diagram/motion/FrameClock"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Signal from "@effect-diagram/motion/Signal"
@@ -479,79 +480,132 @@ export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect
 const Plays = /*#__PURE__*/ Schema.Struct({
   first: /*#__PURE__*/ int(1, 400),
   paused: /*#__PURE__*/ int(1, 200),
-  seek: /*#__PURE__*/ int(0, 600),
+  seek: /*#__PURE__*/ int(100, 500),
   rate: /*#__PURE__*/ int(1, 4),
-  more: /*#__PURE__*/ int(1, 400)
+  reduced: /*#__PURE__*/ int(2, 50),
+  more: /*#__PURE__*/ int(2, 150)
 })
+type Plays = typeof Plays.Type
 
 const moved = (scene: Scene.Scene, x: number): Scene.Scene => ({
   ...scene,
   marks: Array.map(scene.marks, (m) => (m._tag === "Rect" ? { ...m, x } : m))
 })
 
+/** Where the square of a frame is: its `x`. */
+const squareX = (scene: Scene.Scene | undefined): number => {
+  const a = Array.findFirst(scene?.marks ?? [], (m) => m._tag === "Rect")
+  return Option.isSome(a) && a.value._tag === "Rect" ? a.value.x : globalThis.Number.NaN
+}
+
+/** How fast the square moves a second on the clock between two frames 1 ms apart. */
+const speedOver = (from: Scene.Scene | undefined, to: Scene.Scene | undefined): number =>
+  (squareX(to) - squareX(from)) * 1000
+
+/** Lets the subscribers take what was published. */
+const drain = Effect.forEach(Array.range(1, 4), () => Effect.yieldNow, { concurrency: 1, discard: true })
+
+/**
+ * A player whose scope closes before it settles ends `awaitSettled` (it will never settle): why, if it does not.
+ */
+const awaitsClose = Effect.gen(function*() {
+  const scope = yield* Scope.make()
+  const player = yield* Motion.player(Motion.hold(1000)).pipe(Scope.provide(scope))
+  const waiting = yield* Effect.forkChild(player.awaitSettled)
+  yield* TestClock.adjust(10)
+  yield* Scope.close(scope, Exit.void)
+  yield* drain
+  return waiting.pollUnsafe() === undefined ? "awaitSettled still waits once its scope closed" : undefined
+})
+
+/**
+ * The player's run: appended to, played, paused, sought, sped up or slowed, reduced motion turned on and off while
+ * it plays, and interrupted mid-move by a scene that keeps the square where it is, with no reduced motion, so the
+ * interrupt carries the square's velocity: on a 1000 fps clock, the square moves as fast in the millisecond after the
+ * cut as in the one before (within the impulse's decay, `e^(−22.5 · 0.002)`, and 5%); then it settles there.
+ */
+const playerRun = (p: Plays, reducedMotion: SubscriptionRef.SubscriptionRef<boolean>) =>
+  Effect.gen(function*() {
+    const scope = yield* Scope.make()
+    const player = yield* Motion.player(Motion.show(SHOWN), { autoplay: false }).pipe(Scope.provide(scope))
+    const seen: [Array<Scene.Scene>, Array<Scene.Scene>] = [[], []]
+    const listeners = yield* Effect.forEach(
+      seen,
+      (into) => Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => into.push(s)))),
+      { concurrency: 1 }
+    )
+    yield* Effect.yieldNow
+    yield* player.append(Motion.show(moved(SHOWN, 120), { duration: 1000 }))
+    yield* player.play
+    yield* TestClock.adjust(p.first)
+    yield* player.pause
+    const held = (yield* SubscriptionRef.get(player.state)).timeMs
+    yield* TestClock.adjust(p.paused)
+    const after = yield* SubscriptionRef.get(player.state)
+    if (after.timeMs !== held || after.status !== "paused") {
+      return yield* broken(p, `paused at ${held} ms, ${after.status} at ${after.timeMs} ms`)
+    }
+    yield* player.seek(p.seek)
+    const sought = yield* SubscriptionRef.get(player.state)
+    if (sought.timeMs !== Math.min(p.seek, sought.durationMs)) {
+      return yield* broken(p, `sought ${p.seek} ms, at ${sought.timeMs} ms`)
+    }
+    yield* player.setRate(p.rate / 2)
+    yield* player.play
+    yield* SubscriptionRef.set(reducedMotion, true)
+    yield* TestClock.adjust(p.reduced)
+    yield* SubscriptionRef.set(reducedMotion, false)
+    yield* TestClock.adjust(p.more)
+    yield* drain
+    const [one, two] = seen
+    const [prev, now] = [one.at(-2), one.at(-1)]
+    const here = moved(SHOWN, squareX(now))
+    yield* player.interrupt(Motion.show(here, { duration: 400 }))
+    yield* TestClock.adjust(1)
+    yield* drain
+    const [before, carried] = [speedOver(prev, now), speedOver(now, one.at(-1))]
+    if (!(Math.abs(before) > 1) || !(Math.abs(carried - before * Math.exp(-0.045)) <= 0.05 * Math.abs(before))) {
+      return yield* broken(p, `the square moves ${before} px/s before the interrupt and ${carried} px/s after`)
+    }
+    yield* TestClock.adjust(2000)
+    yield* player.awaitSettled
+    yield* drain
+    yield* Scope.close(scope, Exit.void)
+    yield* Effect.forEach(listeners, (f) => Fiber.join(f), { concurrency: 1 })
+    if (one.length < 2 || one.length !== two.length || !Array.every(one, (s, i) => s === two[i])) {
+      return yield* broken(p, `the subscribers saw ${one.length} and ${two.length} frames, not the same ones`)
+    }
+    if (squareX(Option.getOrUndefined(Array.last(one))) !== squareX(here)) {
+      return yield* broken(p, "the last frame is not the interrupting scene")
+    }
+    const unclosed = yield* awaitsClose
+    if (unclosed !== undefined) return yield* broken(p, unclosed)
+  }).pipe(
+    Effect.provideService(Preferences.Preferences, Preferences.Preferences.of({ reducedMotion })),
+    // A clock of 1000 frames a second: a frame each ms, so a velocity reads over 1 ms.
+    Effect.provideService(FrameClock.FrameClock, FrameClock.paced(1000))
+  )
+
 /**
  * A player lives and ends with its scope: on its own TestClock, with two subscribers to its frames, a player of a
  * scene is appended to, played, paused (its time held while the clock runs), sought, sped up or slowed, has reduced
- * motion turned on while it plays and is interrupted, and settles; both subscribers see the same frames, ending on
- * the interrupting scene; and once its scope closes, `FiberDiagnostics` finds no fiber it started left.
+ * motion turned on and off while it plays, is interrupted mid-move with its velocity carried (asserted, not only
+ * drawn), and settles; both subscribers see the same frames, ending on the interrupting scene; a player whose scope
+ * closes before it settles ends `awaitSettled`; and once the scopes close, `FiberDiagnostics` finds no fiber they
+ * started left.
  */
 export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
     "playerLifecycleAndZeroLeak",
     Arbitrary.schema(Plays),
-    [{ first: 120, paused: 80, seek: 50, rate: 2, more: 100 }],
-    (p) => {
-      const region = (reducedMotion: SubscriptionRef.SubscriptionRef<boolean>) =>
-        Effect.gen(function*() {
-          const scope = yield* Scope.make()
-          const player = yield* Motion.player(Motion.show(SHOWN), { autoplay: false }).pipe(Scope.provide(scope))
-          const seen: [Array<Scene.Scene>, Array<Scene.Scene>] = [[], []]
-          const listeners = yield* Effect.forEach(
-            seen,
-            (into) => Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => into.push(s)))),
-            { concurrency: 1 }
-          )
-          yield* Effect.yieldNow
-          yield* player.append(Motion.show(moved(SHOWN, 120), { duration: 1000 }))
-          yield* player.play
-          yield* TestClock.adjust(p.first)
-          yield* player.pause
-          const held = (yield* SubscriptionRef.get(player.state)).timeMs
-          yield* TestClock.adjust(p.paused)
-          const after = yield* SubscriptionRef.get(player.state)
-          if (after.timeMs !== held || after.status !== "paused") {
-            return yield* broken(p, `paused at ${held} ms, ${after.status} at ${after.timeMs} ms`)
-          }
-          yield* player.seek(p.seek)
-          const sought = yield* SubscriptionRef.get(player.state)
-          if (sought.timeMs !== Math.min(p.seek, sought.durationMs)) {
-            return yield* broken(p, `sought ${p.seek} ms, at ${sought.timeMs} ms`)
-          }
-          yield* player.setRate(p.rate / 2)
-          yield* player.play
-          yield* TestClock.adjust(p.more)
-          yield* SubscriptionRef.set(reducedMotion, true)
-          const last = moved(SHOWN, 60)
-          yield* player.interrupt(Motion.show(last))
-          yield* TestClock.adjust(2000)
-          yield* player.awaitSettled
-          for (let i = 0; i < 4; i++) yield* Effect.yieldNow
-          yield* Scope.close(scope, Exit.void)
-          yield* Effect.forEach(listeners, (f) => Fiber.join(f), { concurrency: 1 })
-          const [one, two] = seen
-          if (one.length < 2 || one.length !== two.length || !Array.every(one, (s, i) => s === two[i])) {
-            return yield* broken(p, `the subscribers saw ${one.length} and ${two.length} frames, not the same ones`)
-          }
-          const end = Array.last(one)
-          const ended = Option.isSome(end) && Array.every(end.value.marks, (m) => m._tag !== "Rect" || m.x === 60)
-          if (!ended) return yield* broken(p, "the last frame is not the interrupting scene")
-        }).pipe(Effect.provideService(Preferences.Preferences, Preferences.Preferences.of({ reducedMotion })))
-      return Effect.gen(function*() {
+    [{ first: 120, paused: 80, seek: 300, rate: 2, reduced: 20, more: 100 }],
+    (p) =>
+      Effect.gen(function*() {
         // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
         const diagnostics = yield* FiberDiagnostics.make()
         const reducedMotion = yield* SubscriptionRef.make(false)
         // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        yield* Effect.withSupervisor(region(reducedMotion), diagnostics)
+        yield* Effect.withSupervisor(playerRun(p, reducedMotion), diagnostics)
         // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
         yield* FiberDiagnostics.settle(diagnostics)
         // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
@@ -565,7 +619,6 @@ export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<
       }).pipe(
         // @effect-diagnostics-next-line strictEffectProvide:off -- the player's own clock: each play is an entry point
         Effect.provide(TestClock.layer())
-      )
-    },
+      ),
     options
   )

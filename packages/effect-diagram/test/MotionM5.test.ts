@@ -1,9 +1,24 @@
 /**
- * M5's motion and morph faults: a signal carried on past its end (a curved one, a combinator) and a loop of a loop.
+ * M5's motion and morph faults: a signal carried on past its end (a curved one, a combinator), a loop of a loop, and
+ * an interrupt's carry at a rate other than 1.
  * Every expected number is worked by hand.
  */
 import { describe, expect, it } from "@effect/vitest"
+import * as FrameClock from "effect-diagram/FrameClock"
+import * as Motion from "effect-diagram/Motion"
+import * as Scene from "effect-diagram/Scene"
 import * as Signal from "effect-diagram/Signal"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
+import * as Scope from "effect/Scope"
+import * as Stream from "effect/Stream"
+import * as TestClock from "effect/testing/TestClock"
+
+const box: Scene.Mark = { _tag: "Rect", id: "b", role: "node", x: 0, y: 0, width: 10, height: 10 }
+const markOf = (scene: Scene.Scene | undefined, id: string) =>
+  Option.getOrUndefined(Array.findFirst(scene?.marks ?? [], (m) => m.id === id))
 
 describe("Signal carried on and looped (M5)", () => {
   const line = Signal.number(0, 100, { duration: 100 })
@@ -33,4 +48,34 @@ describe("Signal carried on and looped (M5)", () => {
     const six = Signal.loop(Signal.loop(line, 2), 3)
     expect([six.durationMs, six.sample(450), six.sample(700)]).toEqual([600, 50, 100])
   })
+})
+
+describe("Player carry at a rate (M5)", () => {
+  it.effect("carries an interrupted mark on as fast as the screen saw it, played at twice the speed", () =>
+    Effect.gen(function*() {
+      const scope = yield* Scope.make()
+      // A linear hide from x 0 to −100 and opacity 1 to 0 over 1000 ms, played at rate 2 on a 20 fps clock: at 300 ms
+      // the timeline is at 600 ms, its holder at −60 and 0.4 seen, moving −100 px and fading 1 a timeline second
+      // (−200 px and 2 a second on the screen).
+      const hide = Motion.hide("b", { duration: 1000, preset: { _tag: "Pose", from: { x: -100 }, easing: "linear" } })
+      const player = yield* Motion.player(Motion.seq([Motion.show(Scene.overlay(Scene.empty(200, 40), [box])), hide]))
+        .pipe(Scope.provide(scope), Effect.provide(FrameClock.layerFixed(20)))
+      yield* player.setRate(2)
+      const frames: Array<Scene.Scene> = []
+      yield* Effect.forkChild(Stream.runForEach(player.frames, (s) => Effect.sync(() => frames.push(s))))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(300)
+      yield* player.interrupt(Motion.hold(1000))
+      yield* TestClock.adjust(50)
+      yield* Scope.close(scope, Exit.void)
+      // The hold plays on at rate 2: the next tick, 50 ms on, is 100 ms into it. Settle 400 ms (the hold's 1000
+      // clamped): the impulse is 0.1 · e^(−22.5 · 0.1) = 0.0105399 timeline seconds, so the mark moves
+      // −100 · 0.0105399 px in its holder (−200 px/s on the screen, as before the cut; carried at −200 a timeline
+      // second it read −2.108) and its own opacity falls 1 / 0.4 = 2.5 a second, to 1 − 2.5 · 0.0105399.
+      const last = frames.at(-1)
+      const b = markOf(last, "b")
+      expect(last?.groups).toEqual([{ id: "b~0", pose: { x: -60 }, opacity: 0.4 }])
+      expect(b?._tag === "Rect" ? b.x : undefined).toBeCloseTo(-1.0539922, 6)
+      expect(b?.paint?.opacity).toBeCloseTo(0.9736502, 6)
+    }))
 })

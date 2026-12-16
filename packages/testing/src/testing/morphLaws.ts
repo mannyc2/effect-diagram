@@ -547,9 +547,11 @@ export const retargetC1Law = (options?: CheckOptions): Effect.Effect<LawResult> 
     }
     const tolerance = 1e-6 * scaleOf(s) * (1 + s.frequency * 2 * Math.PI)
     const jump = Array.findFirst(slopesAt(s, turned), ([before, after]) => !(Math.abs(after - before) <= tolerance))
-    return Option.isNone(jump)
-      ? Effect.void
-      : broken(s, `its path moves at ${jump.value[0]} per second before the retarget and ${jump.value[1]} after`)
+    return Option.match(jump, {
+      onNone: () => Effect.void,
+      onSome: ([before, after]) =>
+        broken(s, `its path moves at ${before} per second before the retarget and ${after} after`)
+    })
   }, options)
 
 // ---------------------------------------------------------------------------------------------------------------

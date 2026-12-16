@@ -134,7 +134,7 @@ const ENDS: ReadonlyArray<Grab> = [{ _tag: "End", end: "from" }, { _tag: "End", 
 
 /**
  * `Drag.actionsOf`: every action a part's drags reach, wherever a board grabs it: a line pressed at each end, any
- * other part at its centre; each key once, in the keyboard's order.
+ * other part at its centre; each key once, in the keyboard's order, each as a drop there lands it (`onDrop`'s maps).
  */
 export const actionsOf = <S, A, R, E>(
   target: Target<S, A, R, E>,
@@ -146,7 +146,7 @@ export const actionsOf = <S, A, R, E>(
   for (const press of (target.hasEnds?.(part, state) ?? false) ? ENDS : [CENTER_GRAB]) {
     const at = grabIn(scene, part, press) ?? { x: 0, y: 0 }
     const root = Nodes.resolve(Nodes.nodeOf(target.specAt(state, scene, part, at)), target)
-    for (const c of Nodes.reach(root, target)) if (!out.has(c.key)) out.set(c.key, c.action)
+    for (const c of Nodes.reach(root, target, { state })) if (!out.has(c.key)) out.set(c.key, c.action)
   }
   return Array.fromIterable(out.values())
 }

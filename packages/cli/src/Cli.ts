@@ -7,6 +7,7 @@
  *   effect-diagram check flow.json --fix
  *   effect-diagram edit flow.mmd --ops ops.json
  *   effect-diagram render flow.mmd --to mp4
+ *   effect-diagram render story.json --to mp4
  *   effect-diagram film hero.json --to mp4
  *   effect-diagram mcp
  *   effect-diagram doctor
@@ -21,8 +22,9 @@
  * a file into another form: where its own can't hold the diagram, nothing is written. Every file is written whole or
  * not at all: staged beside its place, then renamed over it.
  *
- * `render` films a diagram's build, or a module's `Frames.Seekable`: PNG frames into a folder (the default), raw RGBA
- * on stdout (`--to rgba`), or a video through ffmpeg on PATH (`--to mp4|webm|mov`), which is never a dependency.
+ * `render` films a diagram's build, a story's entries played in order (a JSON file as `Story.SpecSchema` writes a
+ * story), or a module's `Frames.Seekable`: PNG frames into a folder (the default), raw RGBA on stdout (`--to rgba`), or
+ * a video through ffmpeg on PATH (`--to mp4|webm|mov`), which is never a dependency.
  * `film` records a film on a page of its own (DESIGN-3 §15's recorded page): a film written as JSON, the film the
  * agent's `film_plan` tool plans (a cast of the types served, each with a script, on a page), or a module's film. Its
  * frames go where render's go, or as SVG into a folder (`--to svg`), which takes no rasterizer.
@@ -231,9 +233,11 @@ export const command: Command.Command<
 > = /*#__PURE__*/ (() =>
   Command.make("effect-diagram").pipe(
     Command.withDescription(
-      "Diagrams as data: guide, check, draw, edit and diff them, list a part's moves, film their builds or a film " +
-        "they act in, or serve the verbs over MCP; doctor says what this host can do. --config loads a file of " +
-        "layers; the bin also takes --devtools[=url] to send traces to Effect DevTools."
+      "Diagrams as data: guide, check, draw, edit and diff them, list a part's moves, film their builds, their " +
+        "stories or a film they act in, or serve the verbs over MCP; doctor says what this host can do. --config " +
+        "loads a file of layers; the bin also takes --watch to run the command again when a file it read changes, " +
+        "--devtools[=url] to send traces to Effect DevTools, and --otlp[=url] to send traces, metrics and logs to " +
+        "an OpenTelemetry collector."
     ),
     Command.withSharedFlags({
       config: Flag.optional(

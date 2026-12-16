@@ -10,59 +10,110 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 
+/** Where a reader's scan of the text has got to. */
+interface Scan {
+  /** The text fed so far. */
+  text: string
+  /** Where the value starts: the text's first `{`, or -1 before it. */
+  from: number
+  /** The next character to scan. */
+  at: number
+  /** The end of the longest prefix that closes into a value (-1 before one), and the brackets that close it. */
+  to: number
+  shut: string
+  /** Inside a string; just past its backslash; and whether the string is a key. */
+  quoted: boolean
+  escaped: boolean
+  isKey: boolean
+  /** Whether the next string is a key. */
+  key: boolean
+  /** Whether the value has closed, or a bracket did not match: nothing past it is scanned. */
+  whole: boolean
+  /** How many objects in lists are open: a part half written, so no prefix ends inside one. */
+  parts: number
+  /** The brackets still open, innermost last. */
+  readonly open: Array<"}" | "]">
+}
+
+/** The prefix up to `i` closes into a value (unless a part is half written): the brackets open close it. */
+const mark = (scan: Scan, i: number): void => {
+  if (scan.parts > 0) return
+  scan.to = i
+  scan.shut = Array.join(Array.reverse(scan.open), "")
+}
+
+/** Scans one character `c`, at `scan.at`. */
+const scanChar = (scan: Scan, c: string | undefined): void => {
+  const { at, open } = scan
+  if (scan.quoted) {
+    if (scan.escaped) scan.escaped = false
+    else if (c === "\\") scan.escaped = true
+    else if (c === "\"") {
+      scan.quoted = false
+      if (!scan.isKey) mark(scan, at + 1)
+    }
+  } else if (c === "\"") {
+    scan.quoted = true
+    scan.isKey = scan.key
+  } else if (c === "{" || c === "[") {
+    // An object in a list is a part: nothing inside it counts until it closes.
+    if (c === "{" && open.at(-1) === "]") scan.parts++
+    open.push(c === "{" ? "}" : "]")
+    scan.key = c === "{"
+    mark(scan, at + 1)
+  } else if (c === "}" || c === "]") {
+    if (open.pop() !== c) {
+      scan.parts = 0
+      open.length = 0
+      scan.to = at + 1
+      scan.shut = ""
+      scan.whole = true
+      return
+    }
+    if (c === "}" && open.at(-1) === "]") scan.parts--
+    scan.key = false
+    mark(scan, at + 1)
+    scan.whole = open.length === 0
+  } else if (c === ",") {
+    mark(scan, at)
+    scan.key = open.at(-1) === "}"
+  } else if (c === ":") scan.key = false
+}
+
 /**
  * A reader: fed each chunk, it answers the value the text so far reads as when that changed (nothing before the first
  * `{`), with an `omitted` warning while any of the text lies outside it, and once the text does not read, a `syntax`
  * error with the last value that did, after which it answers nothing.
  */
 export const reader = (parse: (json: string) => Result.Result<unknown, unknown>) => {
-  let [text, from, at, to, shut] = ["", -1, 0, -1, ""]
-  let [quoted, escaped, key, isKey, whole, parts] = [false, false, false, false, false, 0]
+  const scan: Scan = {
+    text: "",
+    from: -1,
+    at: 0,
+    to: -1,
+    shut: "",
+    quoted: false,
+    escaped: false,
+    isKey: false,
+    key: false,
+    whole: false,
+    parts: 0,
+    open: []
+  }
   let last: { readonly said: string; readonly value: unknown; readonly to: number } | undefined
-  const open: Array<"}" | "]"> = []
-  const mark = (i: number) => {
-    if (parts === 0) [to, shut] = [i, Array.join(Array.reverse(open), "")]
-  }
-  const step = (c: string | undefined): void => {
-    if (quoted) {
-      if (escaped) escaped = false
-      else if (c === "\\") escaped = true
-      else if (c === "\"") {
-        quoted = false
-        if (!isKey) mark(at + 1)
-      }
-    } else if (c === "\"") [quoted, isKey] = [true, key]
-    else if (c === "{" || c === "[") {
-      // An object in a list is a part: nothing inside it counts until it closes.
-      if (c === "{" && open.at(-1) === "]") parts++
-      open.push(c === "{" ? "}" : "]")
-      key = c === "{"
-      mark(at + 1)
-    } else if (c === "}" || c === "]") {
-      if (open.pop() !== c) {
-        parts = 0
-        open.length = 0
-        to = at + 1
-        shut = ""
-        whole = true
-        return
-      }
-      if (c === "}" && open.at(-1) === "]") parts--
-      key = false
-      mark(at + 1)
-      whole = open.length === 0
-    } else if (c === ",") {
-      mark(at)
-      key = open.at(-1) === "}"
-    } else if (c === ":") key = false
-  }
   return (chunk: string) => {
-    text += chunk
-    if (from < 0) from = at = Option.getOrElse(String.indexOf(text, "{"), () => -1)
+    scan.text += chunk
+    const { text } = scan
+    if (scan.from < 0) {
+      scan.from = Option.getOrElse(String.indexOf(text, "{"), () => -1)
+      scan.at = scan.from
+    }
+    const { from } = scan
     if (from < 0 || last?.said === "") return []
-    for (; at < text.length && !whole; at++) step(text[at])
-    const json = String.slice(text, from, to) + shut
-    const outside = !whole || String.isNonEmpty(String.trim(String.slice(text, 0, from))) ||
+    for (; scan.at < text.length && !scan.whole; scan.at++) scanChar(scan, text[scan.at])
+    const { to } = scan
+    const json = String.slice(text, from, to) + scan.shut
+    const outside = !scan.whole || String.isNonEmpty(String.trim(String.slice(text, 0, from))) ||
       String.isNonEmpty(String.trim(String.slice(text, to)))
     const said = `${json}${outside}`
     if (said === last?.said) return []

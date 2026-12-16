@@ -129,25 +129,288 @@ export const run = <M>(
     (shot) => shot.scene
   )
 
+/** How a drawing is drawn for one attempt: the model, the merged settings, the room, and the last scene it reaches. */
+type Draw<M, P> = (
+  model: M,
+  settings: Layout.Settings,
+  width: number | undefined,
+  previous?: Visual.PreparedVisual
+) => Kernel.Run<Shot<P>>
+
+/** The room fitting fits to: none when absent, NaN or infinite, else at least 0. */
+const roomOf = (width: number | undefined): number | undefined =>
+  width === undefined || Number.isNaN(width) || width === Infinity ? undefined : Math.max(0, width)
+
+/** The text floor: `minText` when finite, else 12, and never below 11. */
+const floorOf = (minText: number | undefined): number =>
+  Math.max(11, minText !== undefined && Number.isFinite(minText) ? minText : 12)
+
+/** One rung of the ladder: a form, its place in the order, and whether it is drawn tighter and turned. */
+interface Rung<M> {
+  readonly form: Form<M>
+  readonly index: number
+  readonly tight: boolean
+  readonly turn: boolean
+}
+
+/** A rung's name in `Scene.Fit.tried`: the form's, with ` (tight)` and ` (turned)` as it is. */
+const rungName = <M>(rung: Rung<M>): string =>
+  rung.form.name + (rung.tight ? " (tight)" : "") + (rung.turn ? " (turned)" : "")
+
+/**
+ * The rungs in the order tried: each form as it is, then tighter (unless it is loose already), in the form order; then
+ * the same again turned, for the forms whose direction differs from the author's.
+ */
+const rungsOf = <M>(
+  order: ReadonlyArray<Form<M>>,
+  turns: (form: Form<M>) => boolean,
+  loose: (form: Form<M>) => boolean
+): ReadonlyArray<Rung<M>> =>
+  Array.flatMap(
+    [false, true],
+    (turn) =>
+      Array.flatMap(order, (form, index) =>
+        turn && !turns(form)
+          ? []
+          : Array.map([false, ...(loose(form) ? [] : [true])], (tight) => ({ form, index, tight, turn })))
+  )
+
+/** A problem's paths with each rule index moved back to the rule's place before some were left out. */
+type Remap = (problems: ReadonlyArray<Problem.Problem>) => ReadonlyArray<Problem.Problem>
+
+/**
+ * The rules a form draws with (a `Pin` for another form left out), and the remap that moves each kept rule's index
+ * in a problem's path back to its place among all the rules.
+ */
+const formRules = (rules: ReadonlyArray<Layout.Rule>, formName: string) => {
+  const kept: Array<Layout.Rule> = []
+  const origIndex: Array<number> = []
+  Array.forEach(rules, (r, i) => {
+    if (r._tag !== "Pin" || !r.form || r.form === formName) {
+      kept.push(r)
+      origIndex.push(i)
+    }
+  })
+  const shifted = Array.some(origIndex, (orig, j) => orig !== j)
+  const remapPath = (p: string): string =>
+    // pattern-exception: PAT-04 — a moved rule's index in a problem's path (no Effect form: String.replace takes no replacer function)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-string
+    p.replace(/^\/layout\/rules\/(\d+)(?=\/|$)/, (m, i) => {
+      const orig = origIndex[Number(i)]
+      return orig === undefined ? m : `/layout/rules/${orig}`
+    })
+  const remap: Remap = (ps) =>
+    shifted
+      ? Array.map(ps, (p) => ({
+        ...p,
+        at: remapPath(p.at),
+        ...(p.related && { related: Array.map(p.related, remapPath) }),
+        ...(p.fix && { fix: Array.map(p.fix, (op) => ({ ...op, path: remapPath(op.path) })) })
+      }))
+      : ps
+  return { kept, remap }
+}
+
+/**
+ * The settings an attempt draws with: the author's, with each key the form wants and the author left out (or, turned,
+ * the direction) added, each a change; the rules for the form; and tighter spacing on a tight rung. Says the keys the
+ * form wanted otherwise than the author set them (`blocked`): an authored key that keeps the drawing from fitting.
+ */
+const settingsFor = (
+  authored: Layout.Settings,
+  wanted: Layout.Settings,
+  formName: string,
+  tight: boolean,
+  turn: boolean
+) => {
+  const settings: Record<string, unknown> = { ...authored }
+  const changes: Array<Patch.Operation> = []
+  const blocked: Array<string> = []
+  for (const key of Struct.keys(wanted)) {
+    const value: unknown = wanted[key]
+    const mine: unknown = authored[key]
+    if (key === "rules" || value === undefined) continue
+    if (mine === undefined || (turn && key === "direction")) {
+      settings[key] = value
+      changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value: Patch.toJson(value) })
+    } else if (!Patch.same(mine, value)) blocked.push(key)
+  }
+  const { kept, remap } = formRules([...(authored.rules ?? []), ...(wanted.rules ?? [])], formName)
+  settings["rules"] = kept
+  if (tight) {
+    const spacing = tighterOf(wanted.spacing)
+    settings["spacing"] = spacing
+    const i = Option.getOrElse(
+      Array.findFirstIndex(changes, (c) => c.path === "/layout/spacing"),
+      () => changes.length
+    )
+    changes[i] = { op: "add", path: "/layout/spacing", value: spacing }
+  }
+  return { settings, changes, remap, blocked }
+}
+
+/** A fitting's ladder and what its attempts have found so far. */
+interface Ladder<M, P> {
+  readonly draw: Draw<M, P>
+  readonly model: M
+  readonly options: Options
+  readonly authored: Layout.Settings
+  readonly width: number | undefined
+  readonly minText: number
+  readonly asWritten: boolean
+  readonly rungs: ReadonlyArray<Rung<M>>
+  /** The settings each form wants, made once a form. */
+  readonly wants: (form: Form<M>) => Layout.Settings
+  /** Each attempt tried, drawn or passed by. */
+  readonly tried: Array<Scene.Fit["tried"][number]>
+  /** The authored keys a form wanted otherwise. */
+  readonly blocked: Set<string>
+  /** Each attempt drawn, by what it was drawn from, so an attempt drawn alike reuses its shot. */
+  readonly drawnAs: Array<{ readonly as: unknown; readonly shot: Shot<P> }>
+  /** The last unturned attempt's scrolling ending, which a turned ladder that runs out falls back to. */
+  last: (() => Kernel.Run<Shot<P>>) | undefined
+}
+
+/** What one attempt draws: its rung, the settings and changes it draws with, and the model it draws. */
+interface Attempt<M> {
+  readonly rung: Rung<M>
+  readonly name: string
+  readonly settings: Record<string, unknown>
+  readonly changes: Array<Patch.Operation>
+  readonly remap: Remap
+  readonly patch: Patch.Patch | undefined
+  readonly drawn: M
+  readonly previous: Visual.PreparedVisual | undefined
+}
+
+/**
+ * The last drawing, when the attempt drew it: its form, and the changes it made up to the attempt's own (and no
+ * further layout change after them).
+ */
+const previousFor = <M>(options: Options, rung: Rung<M>, changes: ReadonlyArray<Patch.Operation>) => {
+  const prev = options.previous
+  const was = prev?.scene
+  const same = was?.fit.form === rung.form.name && Patch.same(changes, was.fit.changes.slice(0, changes.length)) &&
+    !Option.exists(Array.get(was.fit.changes, changes.length), (c) => String.startsWith(c.path, "/layout/"))
+  return same ? prev : undefined
+}
+
+/**
+ * The need an attempt is passed by for, before it is laid out: on an unturned rung before the turned ones, a form
+ * whose `needs` is wider than the room, and that is not the form's last rung or could not scale to the room above the
+ * text floor.
+ */
+const skipped = <M, P>(ladder: Ladder<M, P>, at: Attempt<M>, next: Rung<M> | undefined, lastRung: boolean) => {
+  const { minText, options, width } = ladder
+  if (width === undefined || at.rung.turn || next?.turn !== false || !options.context) return undefined
+  const need = at.rung.form.needs?.(at.drawn, options.context(at.settings, width, at.previous))
+  const least = need && need.smallestText > 0 ? minText / need.smallestText : 0
+  return need && need.width > width + 0.5 && (!lastRung || width === 0 || width / need.width < least)
+    ? need
+    : undefined
+}
+
+/** The fitted shot: the attempt's scene at `scale`, its fit recorded, and the problems of its form change and `lost`. */
+const fitted = <M, P>(
+  ladder: Ladder<M, P>,
+  at: Attempt<M>,
+  { from, scene }: Shot<P>,
+  scale: number,
+  lost: ReadonlyArray<Problem.Problem>
+): Kernel.Run<Shot<P>> => {
+  const { rung } = at
+  const message = `drawn in the ${at.name} form to fit ${ladder.width} px`
+  const changed = [...(rung.index > 0 || rung.turn ? [{ op: "form", path: "/layout" }] : []), ...(at.patch ?? [])]
+  const moved = Array.map(changed, (op): Problem.Problem => {
+    const code = op.op === "remove" ? "omitted" : "form-changed"
+    return Problem.make(code, op.path, message, { expected: rung.form.name })
+  })
+  const record = { form: rung.form.name, tried: ladder.tried, given: ladder.width, needed: scene.width, scale }
+  const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...at.changes, ...scene.fit.changes] }
+  return Kernel.done({
+    scene: {
+      ...scene,
+      layout: at.remap(scene.layout),
+      fit: { ...fit, problems: [...moved, ...lost, ...at.remap(scene.fit.problems)] }
+    },
+    from
+  })
+}
+
+/**
+ * Attempt `k` of the ladder: passed by when its need cannot fit, else drawn (or its shot reused) and kept when it fits
+ * or, on its form's last rung, scales to the room above the text floor; else the next attempt, and past the last, the
+ * last unturned attempt scrolled at the floor.
+ */
+const attempt = <M, P>(ladder: Ladder<M, P>, k: number): Kernel.Run<Shot<P>> => {
+  const { asWritten, blocked, draw, minText, model, tried, width } = ladder
+  const rung = ladder.rungs[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
+  const wanted = settingsFor(ladder.authored, ladder.wants(rung.form), rung.form.name, rung.tight, rung.turn)
+  for (const key of wanted.blocked) blocked.add(key)
+  const { changes, settings } = wanted
+  const previous = previousFor(ladder.options, rung, changes)
+  const patch = width === undefined ? undefined : rung.form.restate?.(model, width)
+  if (patch) changes.push(...patch)
+  const at: Attempt<M> = {
+    rung,
+    name: rungName(rung),
+    settings,
+    changes,
+    remap: wanted.remap,
+    patch,
+    drawn: patch?.length ? restated(model, patch) : model,
+    previous
+  }
+  const next = ladder.rungs[k + 1]
+  const lastRung = next?.index !== rung.index || next.turn !== rung.turn
+  const need = skipped(ladder, at, next, lastRung)
+  if (need) {
+    tried.push({ form: at.name, needed: need.width, smallestText: need.smallestText })
+    return attempt(ladder, k + 1)
+  }
+  const as = [settings, patch, previous]
+  return Kernel.flatMap(
+    Option.match(Array.findFirst(ladder.drawnAs, (d) => Patch.same(d.as, as)), {
+      onNone: () => draw(at.drawn, settings, width, previous),
+      onSome: (d) => Kernel.done(d.shot)
+    }),
+    (shot) => {
+      const { scene } = shot
+      ladder.drawnAs.push({ as, shot })
+      const small = smallest(scene)
+      tried.push({ form: at.name, needed: scene.width, smallestText: small })
+      const floor = small > 0 ? minText / small : 0
+      const fits = width === undefined || (width > 0 ? scene.width <= width + 0.5 : scene.width <= 0)
+      const scale = fits ? 1 : scene.width > 0 ? width / scene.width : 1
+      if (fits || (lastRung && scale > 0 && scale >= floor)) return fitted(ladder, at, shot, scale, [])
+      const least = small > 0 ? Math.min(1, floor) : 1
+      const needs = Math.ceil(scene.width * least)
+      const expected = { room: width, needs, overflow: needs - width }
+      const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
+      const scrolls = () =>
+        fitted(ladder, at, shot, least, [
+          Problem.make("scrolls", "", message, { expected }),
+          ...(small > 0 ? [Problem.make("text-floor", "", `text at the ${minText} px floor`)] : []),
+          ...Array.map(asWritten ? ["forms"] : Array.filter([...blocked], (b) => b !== "direction"), tooNarrow)
+        ])
+      if (!rung.turn) ladder.last = scrolls
+      return next === undefined ? (ladder.last ?? scrolls)() : attempt(ladder, k + 1)
+    }
+  )
+}
+
 /**
  * `run` for a drawing that draws its scene from something it keeps (`Shot`): the fitted scene with what its attempt
  * drew it from, so a pipeline finishing a visual type's drawing has the visual's preparation in hand.
  */
 export const runWith = <M, P>(
-  draw: (
-    model: M,
-    settings: Layout.Settings,
-    width: number | undefined,
-    previous?: Visual.PreparedVisual
-  ) => Kernel.Run<Shot<P>>,
+  draw: Draw<M, P>,
   forms: ReadonlyArray<Form<M>>,
   model: M,
   authored: Layout.Settings,
   options: Options
 ): Kernel.Run<Shot<P>> => {
-  const rawW = options.width
-  const width = rawW === undefined || Number.isNaN(rawW) || rawW === Infinity ? undefined : Math.max(0, rawW)
-  const minText = Math.max(11, options.minText !== undefined && Number.isFinite(options.minText) ? options.minText : 12)
+  const width = roomOf(options.width)
   const named = authored.forms ?? []
   const asWritten = named.includes("as-written")
   const listed: ReadonlyArray<Form<M>> = forms.length > 0 ? forms : [{ name: "as-is" }]
@@ -158,9 +421,11 @@ export const runWith = <M, P>(
     : Array.sortWith(listed, rank, Order.Number)
   const cache = new Map<Form<M>, Layout.Settings>()
   const wants = (f: Form<M>): Layout.Settings => {
-    let w = cache.get(f)
-    if (!w) cache.set(f, w = f.settings?.(model, width ?? 0) ?? {})
-    return w
+    const cached = cache.get(f)
+    if (cached) return cached
+    const made = f.settings?.(model, width ?? 0) ?? {}
+    cache.set(f, made)
+    return made
   }
   const turns = (f: Form<M>) =>
     !asWritten && authored.direction !== undefined && (wants(f).direction ?? authored.direction) !== authored.direction
@@ -169,143 +434,21 @@ export const runWith = <M, P>(
     const ws = wants(f).spacing
     return ws !== undefined && Patch.same(ws, tighterOf(ws))
   }
-  const attempts = Array.flatMap(
-    [false, true],
-    (turn) =>
-      Array.flatMap(order, (form, index) =>
-        turn && !turns(form)
-          ? []
-          : Array.map([false, ...(loose(form) ? [] : [true])], (tight) => ({ form, index, tight, turn })))
-  )
-  const [tried, blocked] = [new globalThis.Array<Scene.Fit["tried"][number]>(), new Set<string>()]
-  const drawnAs: Array<{ readonly as: unknown; readonly shot: Shot<P> }> = []
-  let last: (() => Kernel.Run<Shot<P>>) | undefined
-  const filterRules = (rules: ReadonlyArray<Layout.Rule>, formName: string) => {
-    const [kept, origIndex]: [Array<Layout.Rule>, Array<number>] = [[], []]
-    Array.forEach(rules, (r, i) => {
-      if (r._tag !== "Pin" || !r.form || r.form === formName) {
-        kept.push(r)
-        origIndex.push(i)
-      }
-    })
-    const shifted = Array.some(origIndex, (orig, j) => orig !== j)
-    const remapPath = (p: string): string =>
-      // pattern-exception: PAT-04 — a moved rule's index in a problem's path (no Effect form: String.replace takes no replacer function)
-      // oxlint-disable-next-line effecttsgo/prefer-effect-string
-      p.replace(/^\/layout\/rules\/(\d+)(?=\/|$)/, (m, i) => {
-        const orig = origIndex[Number(i)]
-        return orig === undefined ? m : `/layout/rules/${orig}`
-      })
-    const remap = (ps: ReadonlyArray<Problem.Problem>) =>
-      shifted
-        ? Array.map(ps, (p) => ({
-          ...p,
-          at: remapPath(p.at),
-          ...(p.related && { related: Array.map(p.related, remapPath) }),
-          ...(p.fix && { fix: Array.map(p.fix, (op) => ({ ...op, path: remapPath(op.path) })) })
-        }))
-        : ps
-    return [kept, remap] as const
-  }
-  const buildSettings = (wanted: Layout.Settings, formName: string, tight: boolean, turn: boolean) => {
-    const settings: Record<string, unknown> = { ...authored }
-    const changes: Array<Patch.Operation> = []
-    for (const key of Struct.keys(wanted)) {
-      const [value, mine]: [unknown, unknown] = [wanted[key], authored[key]]
-      if (key === "rules" || value === undefined) continue
-      if (mine === undefined || (turn && key === "direction")) {
-        settings[key] = value
-        changes.push({ op: mine === undefined ? "add" : "replace", path: `/layout/${key}`, value: Patch.toJson(value) })
-      } else if (!Patch.same(mine, value)) blocked.add(key)
-    }
-    const [kept, remap] = filterRules([...(authored.rules ?? []), ...(wanted.rules ?? [])], formName)
-    settings["rules"] = kept
-    if (tight) {
-      const spacing = settings["spacing"] = tighterOf(wanted.spacing)
-      const i = Option.getOrElse(
-        Array.findFirstIndex(changes, (c) => c.path === "/layout/spacing"),
-        () => changes.length
-      )
-      changes[i] = { op: "add", path: "/layout/spacing", value: spacing }
-    }
-    return [settings, changes, remap] as const
-  }
-  const attempt = (k: number): Kernel.Run<Shot<P>> => {
-    const a = attempts[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
-    const name = a.form.name + (a.tight ? " (tight)" : "") + (a.turn ? " (turned)" : "")
-    const [settings, changes, remap] = buildSettings(wants(a.form), a.form.name, a.tight, a.turn)
-    const prev = options.previous
-    const was = prev?.scene
-    const samePrev = () =>
-      was?.fit.form === a.form.name && Patch.same(changes, was.fit.changes.slice(0, changes.length)) &&
-      !Option.exists(Array.get(was.fit.changes, changes.length), (c) => String.startsWith(c.path, "/layout/"))
-    const previous = samePrev() ? prev : undefined
-    const patch = width === undefined ? undefined : a.form.restate?.(model, width)
-    if (patch) changes.push(...patch)
-    const [drawn, next] = [patch?.length ? restated(model, patch) : model, attempts[k + 1]]
-    const lastRung = next?.index !== a.index || next.turn !== a.turn
-    const skipNeed = () => {
-      if (width === undefined || a.turn || next?.turn !== false || !options.context) return undefined
-      const need = a.form.needs?.(drawn, options.context(settings, width, previous))
-      const least = need && need.smallestText > 0 ? minText / need.smallestText : 0
-      return need && need.width > width + 0.5 && (!lastRung || width === 0 || width / need.width < least)
-        ? need
-        : undefined
-    }
-    const skipped = skipNeed()
-    if (skipped) {
-      tried.push({ form: name, needed: skipped.width, smallestText: skipped.smallestText })
-      return attempt(k + 1)
-    }
-    const done = ({ from, scene }: Shot<P>, scale: number, lost: ReadonlyArray<Problem.Problem>) => {
-      const message = `drawn in the ${name} form to fit ${width} px`
-      const changed = [...(a.index > 0 || a.turn ? [{ op: "form", path: "/layout" }] : []), ...(patch ?? [])]
-      const moved = Array.map(changed, (op): Problem.Problem => {
-        const code = op.op === "remove" ? "omitted" : "form-changed"
-        return Problem.make(code, op.path, message, { expected: a.form.name })
-      })
-      const record = { form: a.form.name, tried, given: width, needed: scene.width, scale }
-      const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...changes, ...scene.fit.changes] }
-      return Kernel.done({
-        scene: {
-          ...scene,
-          layout: remap(scene.layout),
-          fit: { ...fit, problems: [...moved, ...lost, ...remap(scene.fit.problems)] }
-        },
-        from
-      })
-    }
-    const as = [settings, patch, previous]
-    return Kernel.flatMap(
-      Option.match(Array.findFirst(drawnAs, (d) => Patch.same(d.as, as)), {
-        onNone: () => draw(drawn, settings, width, previous),
-        onSome: (d) => Kernel.done(d.shot)
-      }),
-      (shot) => {
-        const { scene } = shot
-        drawnAs.push({ as, shot })
-        const small = smallest(scene)
-        tried.push({ form: name, needed: scene.width, smallestText: small })
-        const floor = small > 0 ? minText / small : 0
-        const fits = width === undefined || (width > 0 ? scene.width <= width + 0.5 : scene.width <= 0)
-        const scale = fits ? 1 : scene.width > 0 ? width / scene.width : 1
-        if (fits || (lastRung && scale > 0 && scale >= floor)) return done(shot, scale, [])
-        const least = small > 0 ? Math.min(1, floor) : 1
-        const needs = Math.ceil(scene.width * least)
-        const expected = { room: width, needs, overflow: needs - width }
-        const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
-        const scrolls = () =>
-          done(shot, least, [
-            Problem.make("scrolls", "", message, { expected }),
-            ...(small > 0 ? [Problem.make("text-floor", "", `text at the ${minText} px floor`)] : []),
-            ...Array.map(asWritten ? ["forms"] : Array.filter([...blocked], (b) => b !== "direction"), tooNarrow)
-          ])
-        if (!a.turn) last = scrolls
-        return next === undefined ? (last ?? scrolls)() : attempt(k + 1)
-      }
-    )
-  }
-  return attempt(0)
+  return attempt({
+    draw,
+    model,
+    options,
+    authored,
+    width,
+    minText: floorOf(options.minText),
+    asWritten,
+    rungs: rungsOf(order, turns, loose),
+    wants,
+    tried: [],
+    blocked: new Set(),
+    drawnAs: [],
+    last: undefined
+  }, 0)
 }
 
 /**

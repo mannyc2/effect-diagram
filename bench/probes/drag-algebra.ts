@@ -21,11 +21,11 @@
  * DRAG_NODES (default the fixture's 100) draws a chain of that many nodes, as the fixture is; DRAG_MODEL=nested
  * spreads them over groups in groups (3 outer groups of 2 inner ones per 100 nodes).
  *
- * Plain, as every probe is: it runs inside the processes the yardstick times (lib/runner.ts), and bench/behind.ts and
- * bench/press.ts build their models with it. Its settings are environment variables because the yardstick hands the
- * probe nothing else.
+ * Plain, as every probe is: it runs inside the processes the yardstick times (lib/runner.ts), and bench/behind.ts
+ * builds its models with it. Its settings are environment variables because the yardstick hands the probe nothing
+ * else.
  */
-// pattern-exception: PAT-04 — the probe runs inside the timed processes (bench: measure.ts's probe rows, behind.ts and press.ts; no harness code inside a measurement)
+// pattern-exception: PAT-04 — the probe runs inside the timed processes (bench: measure.ts's probe rows and behind.ts; no harness code inside a measurement)
 /* oxlint-disable effecttsgo/async-function, effecttsgo/prefer-effect-array, effecttsgo/process-env */
 import type { Context, DragSubject, Graph, HeapFixture, HeapWork, Part, Probe } from "../probe.ts"
 

@@ -17,7 +17,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-// The subset's character map, as bench/fonts.py writes it from fonts/geist-sub.woff2: the face every PNG draws in.
+// The subset's character map, as packages/text/scripts/fonts.py writes it from fonts/geist-sub.woff2: the face every PNG draws in.
 import { chars } from "../../text/src/internal/scene/geist.ts"
 import { files as platformFiles } from "./host.ts"
 

@@ -1,4 +1,4 @@
-/** The headline numbers of a measure.ts run, by key: what report.ts tabulates and measure.ts prints at the end. */
+/** The headline numbers of a measure.ts run, by key: what measure.ts prints at the end. */
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"

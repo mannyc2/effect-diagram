@@ -1,6 +1,6 @@
 {
   "at": "5315fc4c",
-  "command": "the value imports of the library's BoardView.ts (bench/lib/library.ts), two steps down",
+  "command": "the value imports of the library's BoardView.ts (apps/docs/scripts/library.ts), two steps down",
   "modules": [
     {
       "module": "BoardView.ts",

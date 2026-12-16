@@ -17,14 +17,14 @@ import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
-import * as Library from "../../../bench/lib/library.ts"
 import { SOURCE } from "../../../bench/lib/workspace.ts"
+import * as Library from "./library.ts"
 import * as Repo from "./repo.ts"
 
 const program = Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
-  // Each module by its path from its package's src/ (bench/lib/library.ts): the library's source as one tree.
+  // Each module by its path from its package's src/ (apps/docs/scripts/library.ts): the library's source as one tree.
   const pathOf = yield* Library.pathOf()
   const entry = path.join(Repo.root, "packages/effect-diagram/src/index.ts")
   const at = yield* Repo.commit

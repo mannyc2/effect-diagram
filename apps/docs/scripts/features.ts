@@ -16,8 +16,8 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { build, OUTSIDE } from "../../../bench/lib/bytes.ts"
-import * as Library from "../../../bench/lib/library.ts"
 import { entries, SOURCE } from "../../../bench/lib/workspace.ts"
+import * as Library from "./library.ts"
 import * as Repo from "./repo.ts"
 
 // The rewrite's lanes: each lane branch, its head, and whether rewrite has merged it.

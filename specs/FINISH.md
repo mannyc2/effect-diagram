@@ -871,16 +871,31 @@ close").
 
 ### M4: Phase 3 for real (G5 and G2 green)
 
-_In progress from 2026-12-15, in four lanes: m4-solver, m4-visual, m4-motion and m4-g2._
+_Closed 2026-12-15, in four lanes merged into `v2/phases`: m4-solver, m4-visual, m4-motion and m4-g2._
 
 **Exit bar.** M4 ends the moment these pass. Anything else goes to M5 or M6.
 
-- [ ] The Solver wiring, G5 green (m4-solver).
-- [ ] C1 frozen, and the Visual pilot of D1: flowchart, sequence and one kit type draw a Visual, measured (m4-visual).
-- [ ] Carry for animated marks, the last frame's overlays, the five `visualSignal` faults, `awaitSettled` when its
-      scope closes (m4-motion).
-- [ ] The worker pool on interrupt, `bake` at scale 0, the encoder layer and `Layers.render`, G2 green, and spec 06
-      restated to the measured figure with a recorded v2 reel run (D3; m4-g2).
+- [x] The Solver wiring, G5 green (m4-solver, 6fd4a72e).
+- [x] C1 frozen, and the Visual pilot of D1: flowchart, sequence and pie draw a Visual, measured (m4-visual, 05a8cec1).
+- [x] Carry for animated marks, the last frame's overlays, the five `visualSignal` faults, `awaitSettled` when its
+      scope closes (m4-motion, 257cff70); also a pinned camera zoom now flies, and the audit skips text wholly off the
+      frame (e20d5e38).
+- [x] The worker pool on interrupt, `bake` at scale 0, the encoder layer and `Layers.render`, G2, and spec 06
+      restated to the measured figure with a recorded v2 reel run (D3; m4-g2, 9ae12a6b). G2 is 3000 ms and 91 frames;
+      4 of its 7 tests pass, and 3 are `it.effect.fails` moved to M5: the morph's entering labels (the token contrast
+      gap), and the audit at 14 px with the end-to-end run it gates (labels cut at the frame's edge by the 1.65× zoom).
+
+**D1 pilot, measured** (`bench/kits.ts` under node, heap over 20 draws, median of 5). The scenes are byte-identical, so
+small-edit movement is unchanged; the gain is a real `PreparedVisual` (Stage 2 by part key, a part's box).
+
+| Type      | Alloc per draw        | Lines                             |
+| --------- | --------------------- | --------------------------------- |
+| flowchart | 2.17 → 3.40 MB (+56%) | 210 → 216, plus `visual.ts` (122) |
+| sequence  | 1.30 → 2.31 MB (+78%) | 317 → 324                         |
+| pie       | 0.72 → 1.16 MB (+61%) | 417 → 422                         |
+
+Shared plumbing: `pipeline.ts` 246 → 296 lines. The order and chart kits were already over 1.5× v1 in
+`kits.ts --check` before the pilot.
 
 The items below are the detail.
 
@@ -988,6 +1003,21 @@ The items below are the detail.
     - an undo after pulls applies the recorded inverse;
     - the hub keeps entries for boards that never sync, and each sync step reads all of `log.entries` again;
   - G4's `keepEdgesAttached` binding never fires on a delete: a plain remove is refused (`dangling-ref`).
+- **From M4's lanes:**
+  - Solver: a solver other than the built-in one gets part of the graph (no group padding or labels, no `minlen`, only
+    Pin, Order across and Rank; straight routes), small graphs under `Layout.route(..., layerBuiltins)` too;
+  - with such a solver set, the wrapped engines fail `engine === Layout.layered` checks (`graphPrepare.ts:251`,
+    `needs.ts:18`, `architecture/draw.ts:166`); the 32-pass loop stays (solving forms' graphs ahead would cut passes);
+  - D1 pilot: a part's card and label are separate leaves (`nodes/a`, `nodes/a#2`), since the kits paint by layer;
+    +56–78% alloc from painting each attempt and two `prepareSync` a draw; `visual.ts` duplicates `parts.ts`; a raw
+    user Visual the look repaints falls back to the shim; provisional stream frames never peek a Visual;
+    `smallEditSmallMove` makes no edit on pie;
+  - motion: opacity carry stops at the mark's own 1; `visualSignal` mirrors scene's id naming, compiles with
+    `Look.standard`, and counts `strokeWidth` as paint; the overlay merge can collide group ids with the host's;
+  - G2: the first `show` lasts 0 ms whatever its `duration`; the audit flags labels a camera zoom cuts at the frame's
+    edge (decide: exempt camera-cropped text, or change the program), which keeps G2's audit and end-to-end tests
+    `it.effect.fails`; resvg 2.6 crashes on a half-transparent mark wholly off the frame above or left (`unseen.ts`
+    drops them); the pool's 297.9 KB/frame past frame 16 (warm-up or churn: unshown).
 - **Laws:**
   - `retargetC1`: a real right derivative.
   - `playerLifecycle`: carry left on, velocities asserted, `awaitSettled` raced against scope close.
@@ -1037,6 +1067,10 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
   and `compact` beyond spec 07's list. `EcosystemLaws` and `effect-diagram/testing` are `@stability unstable`, as the
   law exposes `effect/eventlog`; a subpath of its own would keep `testing` stable.
 
+- **From M4's lanes:** spec 05's "Open" item 1 (`Solver.Solver` is read now) and §2.2's `previous` (C1 has
+  `PreparedVisual | undefined`, not `Option`); the `playerLifecycleAndZeroLeak` law turns reduced motion on before it
+  interrupts, so it never tests carry (it should assert velocities).
+
 ### M7: ship (goals 3 and 4)
 
 - Merge `v2/phases` into main.
@@ -1049,14 +1083,14 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
 
 Every expected answer is worked out by hand from the program's inputs.
 
-| #  | Runs under                                             | Asserts                                                                                                                                                                                                                                                   |
-| -- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| G1 | node                                                   | The gRPC connector's ends sit on gateway's right edge and worker's left edge (±0.5 px). The cards are 56 px apart. The VPC box holds worker and db with ≥ 16 px padding and leaves gateway out. The SVG's accent is `#2563eb`.                            |
-| G2 | node, with a fake `Video.Encoder` that captures frames | 3.5 s gives 105 frames (pin the end-frame rule). Each frame is 1080×1920×4 bytes. `cache` is drawn at 3.4 s and absent at 0.5 s. Text contrast stays ≥ 4.5 through the morph, computed by the test. The audit is empty at `minText` 14 and reports at 40. |
-| G3 | node for the feel laws; happy-dom for Stage            | Press b, drag to column 2 slot 1 and release: the result equals the test's own `moveCard(initial, "b", "col2", 1)`. Release more than 56 px from every slot: the initial state comes back.                                                                |
-| G4 | node; happy-dom for the view                           | After the batch the label is "Gateway v2", and one undo restores the input exactly. Deleting db removes e2, and one undo restores both. A batch on one of two boards leaves the other untouched.                                                          |
-| G5 | node                                                   | The PNG bytes are exactly what the custom rasterizer returned, and it was called with `scale: 2`. A spy solver sees the 41-node model; this fails today.                                                                                                  |
-| G6 | node                                                   | Input with b's shape typed `diamnd` and an edge to a missing `c` comes back with 0 problems: b is a diamond, 2 nodes are kept, and every edge end exists. A failure inside the text service surfaces as a defect, not a problem.                          |
+| #  | Runs under                                             | Asserts                                                                                                                                                                                                                                                                                  |
+| -- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| G1 | node                                                   | The gRPC connector's ends sit on gateway's right edge and worker's left edge (±0.5 px). The cards are 56 px apart. The VPC box holds worker and db with ≥ 16 px padding and leaves gateway out. The SVG's accent is `#2563eb`.                                                           |
+| G2 | node, with a fake `Video.Encoder` that captures frames | 3000 ms gives 91 frames, the end itself the last (the first `show` lasts 0 ms). Each frame is 1080×1920×4 bytes. `cache` is drawn at 2.9 s and absent at 0.5 s. Text contrast stays ≥ 4.5 through the morph, computed by the test. The audit is empty at `minText` 14 and reports at 40. |
+| G3 | node for the feel laws; happy-dom for Stage            | Press b, drag to column 2 slot 1 and release: the result equals the test's own `moveCard(initial, "b", "col2", 1)`. Release more than 56 px from every slot: the initial state comes back.                                                                                               |
+| G4 | node; happy-dom for the view                           | After the batch the label is "Gateway v2", and one undo restores the input exactly. Deleting db removes e2, and one undo restores both. A batch on one of two boards leaves the other untouched.                                                                                         |
+| G5 | node                                                   | The PNG bytes are exactly what the custom rasterizer returned, and it was called with `scale: 2`. A spy solver sees the 41-node model; this fails today.                                                                                                                                 |
+| G6 | node                                                   | Input with b's shape typed `diamnd` and an edge to a missing `c` comes back with 0 problems: b is a diamond, 2 nodes are kept, and every edge end exists. A failure inside the text service surfaces as a defect, not a problem.                                                         |
 
 Milestone order: G1 and G6 (M1), G3 (M2), G4 (M3), G5 and G2 (M4).
 

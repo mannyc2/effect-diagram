@@ -8,8 +8,6 @@ dist/Track.d.ts
 dist/Track.js
 dist/internal/layout/assemble.d.ts
 dist/internal/layout/assemble.js
-dist/internal/layout/combine.d.ts
-dist/internal/layout/combine.js
 dist/internal/layout/compose.d.ts
 dist/internal/layout/compose.js
 dist/internal/layout/contract.d.ts
@@ -22,8 +20,6 @@ dist/internal/layout/engines/grid.d.ts
 dist/internal/layout/engines/grid.js
 dist/internal/layout/engines/grid/cells.d.ts
 dist/internal/layout/engines/grid/cells.js
-dist/internal/layout/engines/grid/wires.d.ts
-dist/internal/layout/engines/grid/wires.js
 dist/internal/layout/engines/layered.d.ts
 dist/internal/layout/engines/layered.js
 dist/internal/layout/engines/layered/coords.d.ts
@@ -58,8 +54,6 @@ dist/internal/layout/pick.d.ts
 dist/internal/layout/pick.js
 dist/internal/layout/place.d.ts
 dist/internal/layout/place.js
-dist/internal/layout/quality.d.ts
-dist/internal/layout/quality.js
 dist/internal/layout/solver.d.ts
 dist/internal/layout/solver.js
 dist/internal/layout/visual.d.ts

@@ -31,7 +31,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as Reducer from "effect/Reducer"
-import { combine as combineSettings } from "./internal/layout/combine.ts"
+import * as Struct from "effect/Struct"
 import * as Compose from "./internal/layout/compose.ts"
 import * as Contract from "./internal/layout/contract.ts"
 import * as GraphOps from "./internal/layout/graphOps.ts"
@@ -49,7 +49,6 @@ import type {
 } from "./internal/layout/layoutTypes.ts"
 import * as Pick from "./internal/layout/pick.ts"
 import * as Place from "./internal/layout/place.ts"
-import * as Quality from "./internal/layout/quality.ts"
 import * as SolverImpl from "./internal/layout/solver.ts"
 import * as Visuals from "./internal/layout/visual.ts"
 
@@ -68,6 +67,23 @@ export type {
 
 /** Where the layout rule at `index` sits in a model, for a problem about it or a fix that removes it. */
 export const ruleAt = (index: number): string => `/layout/rules/${index}`
+
+/** `base` with each field `patch` sets, to anything but `undefined`, put over it. */
+const defined = <T extends object>(base: T, patch: T): T => {
+  const out = { ...base }
+  for (const k of Struct.keys(patch)) {
+    const v = patch[k]
+    if (v !== undefined) out[k] = v
+  }
+  return out
+}
+
+/** Later settings win per key (skipping explicit `undefined`); spacing merges, rules concatenate. */
+const combineSettings = (a: Settings, b: Settings): Settings => {
+  const spacing = a.spacing && b.spacing ? defined(a.spacing, b.spacing) : b.spacing ?? a.spacing
+  const rules = a.rules && b.rules ? [...a.rules, ...b.rules] : b.rules ?? a.rules
+  return defined(defined(a, b), { spacing, rules })
+}
 
 /** Later settings win per key; rules concatenate, and a later rule wins for the dimensions it places. */
 export const ReducerSettings: Reducer.Reducer<Settings> = /*#__PURE__*/ Reducer.make<Settings>(combineSettings, {})
@@ -202,7 +218,7 @@ export const quality: (graph: Graph, placed: Placed) => {
   readonly bends: number
   readonly area: number
   readonly aspect: number
-} = Quality.quality
+} = Pick.quality
 
 /** Whether an engine waits (`EffectEngine`, placed by `effect`) rather than runs in slices (`Engine`). Plain. */
 export const isEffectEngine: (engine: Engine | EffectEngine) => engine is EffectEngine = SolverImpl.isEffectEngine

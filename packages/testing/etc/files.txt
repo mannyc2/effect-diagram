@@ -12,8 +12,12 @@ dist/internal/testing/oklab.d.ts
 dist/internal/testing/oklab.js
 dist/internal/testing/run.d.ts
 dist/internal/testing/run.js
+dist/testing/Ecosystem.d.ts
+dist/testing/Ecosystem.js
 dist/testing/agent.d.ts
 dist/testing/agent.js
+dist/testing/clipHitLaw.d.ts
+dist/testing/clipHitLaw.js
 dist/testing/contextLaws.d.ts
 dist/testing/contextLaws.js
 dist/testing/diagramLaws.d.ts

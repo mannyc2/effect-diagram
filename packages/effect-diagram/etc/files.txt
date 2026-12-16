@@ -152,6 +152,8 @@ dist/kit/Order.d.ts
 dist/kit/Order.js
 dist/kit/Tree.d.ts
 dist/kit/Tree.js
+dist/testing/Ecosystem.d.ts
+dist/testing/Ecosystem.js
 dist/testing/agent.d.ts
 dist/testing/agent.js
 dist/testing/index.d.ts

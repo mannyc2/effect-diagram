@@ -50,21 +50,18 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
-import * as Base64 from "effect/encoding/Base64"
 import { dual } from "effect/Function"
 import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
-import * as Assets from "./Assets.ts"
-import { sizeOf } from "./internal/render/assets.ts"
-import { bakeFixedStrokes } from "./internal/render/bake.ts"
 import { facesOf, fontKey } from "./internal/render/faces.ts"
+import { forResvg } from "./internal/render/forResvg.ts"
+import { drawIn, oneByOne, picturesFor, picturesNamed, tilesFor } from "./internal/render/frameSetup.ts"
 import * as Layers from "./internal/render/layers.ts"
-import { stored } from "./internal/render/png.ts"
-import { pictureAt } from "./internal/render/resvg.ts"
-import { dropUnseen } from "./internal/render/unseen.ts"
-import { noiseTile } from "./internal/svg/defs.ts"
+import { leases } from "./internal/render/lease.ts"
+import type { Lease } from "./internal/render/lease.ts"
+import { badScale } from "./internal/render/rasterizer.ts"
 import * as Png from "./Png.ts"
 import * as Svg from "./Svg.ts"
 
@@ -169,9 +166,6 @@ export const times: {
   }
 )
 
-/** How far past its own size a picture is kept: a quarter, so a frame that draws it a little larger stays sharp. */
-const SPARE = 1.25
-
 /** How each frame is written: literal colours, no faces (the session holds them), pictures and grain by address. */
 const svgOptionsFor = (
   timeline: Seekable,
@@ -188,102 +182,6 @@ const svgOptionsFor = (
   idPrefix: "f-"
 })
 
-type Rasterizer = typeof Png.Rasterizer.Service
-
-/** SVG drawn at the frames' scale into bytes a later drawing reads as a picture, with the pictures it names. */
-type Draw = (svg: string, images: ReadonlyMap<string, Uint8Array>) => Effect.Effect<Uint8Array, Png.PngError>
-
-/** Through a session: PNG, stored as it is when the session gives raw pixels (the fastest PNG to read back). */
-const drawIn = (session: Png.Session, format: Png.Format): Draw => (svg, images) =>
-  Effect.map(session.render(svg, images), (s) => (format === "rgba" ? stored(s.width, s.height, s.data) : s.data))
-
-/**
- * A picture scaled to `width` by `height` px, in halves first so that each step reads every pixel it drops (a
- * photograph keeps its detail).
- */
-const shrink = (
-  draw: Draw,
-  scale: number,
-  bytes: Uint8Array,
-  from: Scene.Size,
-  to: Scene.Size
-): Effect.Effect<Uint8Array, Png.PngError> =>
-  Effect.gen(function*() {
-    let [now, size] = [bytes, from]
-    while (size.width > 2 * to.width && size.height > 2 * to.height) {
-      const half = { width: Math.ceil(size.width / 2), height: Math.ceil(size.height / 2) }
-      now = yield* drawn(draw, scale, now, half)
-      size = half
-    }
-    return yield* drawn(draw, scale, now, to)
-  })
-
-/** A picture drawn to fill `size` px exactly, at the frames' scale. */
-const drawn = (
-  draw: Draw,
-  scale: number,
-  bytes: Uint8Array,
-  size: Scene.Size
-): Effect.Effect<Uint8Array, Png.PngError> => {
-  const [w, h] = [size.width / scale, size.height / scale]
-  return draw(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><image href="${
-      pictureAt(0)
-    }" width="${w}" height="${h}" preserveAspectRatio="none"/></svg>`,
-    new Map([[pictureAt(0), bytes]])
-  )
-}
-
-const entry = (href: string, bytes: Uint8Array): readonly [string, Uint8Array] => [href, bytes]
-
-/**
- * Each picture's bytes under its reserved address: read once, and scaled down once where every frame draws it smaller
- * than it is, `concurrency` at a time. Pictures nothing resolves are left out (they draw as placeholders).
- */
-const picturesFor = (draw: Draw, scale: number, wanted: Scene.Manifest["images"], concurrency: number) =>
-  Effect.gen(function*() {
-    const found = yield* Assets.resolveAll([...wanted.keys()])
-    const kept = yield* Effect.forEach(found, ([href, picture]) => {
-      const [own, css] = [sizeOf(picture.bytes), wanted.get(href)]
-      if (own === undefined || css === undefined || !(own.width > 0 && own.height > 0)) {
-        return Effect.succeed(entry(href, picture.bytes))
-      }
-      const k = Math.min(1, Math.max((css.width * scale) / own.width, (css.height * scale) / own.height) * SPARE)
-      const to = { width: Math.max(1, Math.ceil(own.width * k)), height: Math.max(1, Math.ceil(own.height * k)) }
-      return to.width < own.width && to.height < own.height
-        ? Effect.map(shrink(draw, scale, picture.bytes, own, to), (bytes) => entry(href, bytes))
-        : Effect.succeed(entry(href, picture.bytes))
-    }, { concurrency })
-    const [named, images] = [new Map<string, string>(), new Map<string, Uint8Array>()]
-    for (const [href, bytes] of kept) {
-      const at = pictureAt(images.size)
-      named.set(href, at)
-      images.set(at, bytes)
-    }
-    return { named, images }
-  })
-
-/** Each grain's tile, drawn once at the frames' scale, as a data URL. */
-const tilesFor = (r: Rasterizer, grains: Scene.Manifest["grains"], scale: number) =>
-  Effect.gen(function*() {
-    const tiles = new Map<string, string>()
-    for (const [size, seed] of grains) {
-      const png = yield* r.rasterize(noiseTile(size, seed), { scale })
-      tiles.set(`${size} ${seed}`, `data:image/png;base64,${Base64.encode(png)}`)
-    }
-    return tiles
-  })
-
-/** A session over a rasterizer without one: each frame a PNG, one at a time. */
-const oneByOne = (r: Rasterizer, scale: number): Png.Session => ({
-  concurrency: 1,
-  render: (svg, images) =>
-    Effect.map(r.rasterize(svg, { scale, ...(images !== undefined && { images }) }), (data) => {
-      const size = sizeOf(data)
-      return { data, width: size?.width ?? 0, height: size?.height ?? 0 }
-    })
-})
-
 /** A frame to draw (its SVG, the pictures it names and the sprites it pastes), or one that repeats the frame before. */
 interface Due {
   readonly index: number
@@ -294,7 +192,7 @@ interface Due {
 }
 
 /** A frame as drawn, or as due again (a repeat). */
-interface Drawn {
+interface Rendered {
   readonly due: Due
   readonly raster: Png.Raster | undefined
 }
@@ -307,32 +205,7 @@ interface Read {
 }
 
 /** How many scenes a seekable with no manifest keeps from its read-through for the drawing. */
-const KEEP = 1024
-
-/**
- * A drawn frame's buffer while frames still show it: each emitted frame holds it once, and so does the stream while
- * it is the last drawn (a repeat to come shows it again); the last to let go gives it back.
- */
-interface Lease {
-  readonly data: Uint8Array
-  holds: number
-}
-
-/**
- * Buffers given back by released frames, for the frames still to draw: at most `most`. A buffer a session did not
- * fill is kept for the next frame; one it took over and filled comes back with the frame.
- */
-const buffersOf = (most: number) => {
-  const free: Array<Uint8Array> = []
-  const give = (data: Uint8Array) => {
-    if (data.byteLength > 0 && free.length < most) free.push(data)
-  }
-  const letGo = (lease: Lease) => {
-    lease.holds--
-    if (lease.holds === 0) give(lease.data)
-  }
-  return { take: (): Uint8Array | undefined => free.pop(), give, letGo }
-}
+const KEPT_SCENES = 1024
 
 /**
  * The frames of `timeline`, in order, each drawn by the program's rasterizer through one session (several at once
@@ -341,9 +214,8 @@ const buffersOf = (most: number) => {
  */
 const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(timeline: Seekable, options?: Options) {
   const [r, scale, format] = [yield* Png.Rasterizer, options?.scale ?? 1, options?.format ?? "rgba"]
-  if (!(Number.isFinite(scale) && scale > 0)) {
-    return yield* new Png.PngError({ reason: `scale must be a positive finite number, got ${scale}` })
-  }
+  const invalid = badScale(scale)
+  if (invalid !== undefined) return yield* invalid
   if (r.session === undefined && format === "rgba") {
     return yield* new Png.PngError({ reason: "this rasterizer opens no sessions, so it draws PNG frames only" })
   }
@@ -354,14 +226,14 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
     timeline.atFrame === undefined || (at[i] ?? 0) < Units.frameTime(i, rate)
       ? timeline.sample(at[i] ?? 0)
       : timeline.atFrame(i, rate)
-  // The scenes a seekable with no manifest was read through for, kept for the drawing (up to KEEP of them).
+  // The scenes a seekable with no manifest was read through for, kept for the drawing (up to KEPT_SCENES of them).
   const kept = new Map<number, Scene.Scene>()
   const given = timeline.manifest?.()
   const manifest = given !== undefined && !given.dynamic ? given : Scene.manifestOf(
     (function*() {
       for (let i = 0; i < at.length; i++) {
         const scene = evaluate(i)
-        if (kept.size < KEEP) kept.set(i, scene)
+        if (kept.size < KEPT_SCENES) kept.set(i, scene)
         yield scene
       }
     })()
@@ -373,19 +245,7 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
   const picture = drawIn(session, format)
   // The pictures are scaled down through the session, several at once; each drawing is handed those it names.
   const { images, named } = yield* picturesFor(picture, scale, manifest.images, session.concurrency)
-  /** The pictures a scene's marks name, by their reserved addresses: read off the marks, not the SVG. */
-  const picturesOf = (hrefs: Iterable<string>): Array<readonly [string, Uint8Array]> => {
-    const out: Array<readonly [string, Uint8Array]> = []
-    const seen = new Set<string>()
-    for (const href of hrefs) {
-      const address = named.get(href)
-      const bytes = address === undefined ? undefined : images.get(address)
-      if (address === undefined || bytes === undefined || seen.has(address)) continue
-      seen.add(address)
-      out.push([address, bytes])
-    }
-    return out
-  }
+  const picturesOf = picturesNamed(named, images)
   // Sprites by address while a frame may still paste them: each drawn once, by the first frame that needs it.
   const sprites = new Map<string, Effect.Effect<Uint8Array, Png.PngError>>()
   const svgOptions = svgOptionsFor(
@@ -410,7 +270,7 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
     if (known !== undefined) return known
     const given = kept.get(i) ?? evaluate(i)
     kept.delete(i)
-    const baked = bakeFixedStrokes(dropUnseen(given))
+    const baked = forResvg(given)
     const scene = planner === undefined ? baked : Layers.snapped(baked, scale)
     const out = { given, scene, layers: planner === undefined ? [] : planner.read(scene) }
     reads.set(i, out)
@@ -440,8 +300,8 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
       return { index, time, svg: text, pictures: picturesOf(Layers.hrefsOf(drawnScene)), sprites: pasted }
     })
   // Raw frames are drawn into buffers released frames gave back: two for each frame the session draws at once.
-  const buffers = buffersOf(format === "rgba" ? 2 * Math.max(1, session.concurrency) : 0)
-  const draw = (d: Due): Effect.Effect<Drawn, Png.PngError> => {
+  const buffers = leases(format === "rgba" ? 2 * Math.max(1, session.concurrency) : 0)
+  const draw = (d: Due): Effect.Effect<Rendered, Png.PngError> => {
     if (d.svg === undefined) return Effect.succeed({ due: d, raster: undefined })
     const text = d.svg
     // The sprites it pastes, drawn through the session as many at once as it draws frames.
@@ -465,40 +325,16 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
       )
     )
   }
-  const none: Lease = { data: new Uint8Array(0), holds: 1 }
-  const sizes = new Map<Lease, Png.Raster>()
   // A repeat carries the bytes of the frame before it, which the ordered stream has just passed.
-  const still = (before: Lease, { due: d, raster }: Drawn): readonly [Lease, ReadonlyArray<Frame>] => {
-    const lease = raster === undefined ? before : { data: raster.data, holds: 1 }
-    if (raster !== undefined) {
-      sizes.set(lease, raster)
-      sizes.delete(before)
-      buffers.letGo(before)
-    }
-    const size = sizes.get(lease) ?? { width: 0, height: 0 }
-    lease.holds++
-    let held = true
-    const release = Effect.sync(() => {
-      if (!held) return
-      held = false
-      buffers.letGo(lease)
-    })
-    const frame: Frame = {
-      index: d.index,
-      timeMs: d.time,
-      width: size.width,
-      height: size.height,
-      data: lease.data,
-      repeat: raster === undefined,
-      release
-    }
-    return [lease, [frame]]
+  const still = (before: Lease, { due: d, raster }: Rendered): readonly [Lease, ReadonlyArray<Frame>] => {
+    const [lease, shown] = buffers.show(before, raster)
+    return [lease, [{ index: d.index, timeMs: d.time, ...shown, repeat: raster === undefined }]]
   }
   return Stream.range(0, at.length - 1).pipe(
     Stream.mapEffect(due),
     Stream.mapEffect(draw, { concurrency: session.concurrency }),
     Stream.tap((d) => (d.raster === undefined ? Metric.update(metrics.repeats, 1) : Effect.void)),
-    Stream.mapAccum(() => none, still)
+    Stream.mapAccum(() => buffers.none, still)
   )
 })
 

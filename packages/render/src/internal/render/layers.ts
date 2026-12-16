@@ -71,7 +71,7 @@ export const hrefsOf = (scene: Scene.Scene): ReadonlyArray<string> => {
 }
 
 /** A frame as planned: its scene with each layer pasted, the sprites it pastes, those first drawn for it, and those no frame pastes again. */
-export interface Plan {
+interface Plan {
   readonly scene: Scene.Scene
   readonly pastes: ReadonlyArray<string>
   readonly fresh: ReadonlyArray<Fresh>

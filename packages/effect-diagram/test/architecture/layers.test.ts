@@ -93,7 +93,7 @@ const PLACES: ReadonlyArray<readonly [Group, RegExp]> = [
   ["layout", /^(Layout\.ts|Track\.ts|Elk\.ts|internal\/layout\/.+)$/],
   [
     "render",
-    /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|Video\.ts|internal\/scene\/(svg|svgDefs)\.ts|internal\/render\/[^/]+)$/
+    /^(Svg\.ts|Png\.ts|Frames\.ts|Assets\.ts|Video\.ts|internal\/(svg|render)\/[^/]+)$/
   ],
   ["morph", /^((Curve|Spring|Morph|Transition)\.ts|internal\/morph\/[^/]+)$/],
   [

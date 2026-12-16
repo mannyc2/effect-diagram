@@ -51,10 +51,10 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Base64 from "effect/encoding/Base64"
 import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Assets from "./internal/render/assets.ts"
+import { toDataUrl } from "./internal/render/dataUrl.ts"
 import { fontKey } from "./internal/render/faces.ts"
 import {
   groupFilter as groupFilterWith,
@@ -130,7 +130,7 @@ export const writeSelfContained: {
       if (known !== undefined) return known
       const r = pictures.get(href)
       if (r === undefined) return undefined
-      const data = `data:${r.mime};base64,${Base64.encode(r.bytes)}`
+      const data = toDataUrl(r.mime, r.bytes)
       inlined.set(href, data)
       return data
     }

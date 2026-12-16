@@ -377,7 +377,7 @@ const up = (v: number): number => Math.ceil(v * 100) / 100
  * The filter for effects on what an element draws in `box` (in the element's space), its lines `stroke` wide; none
  * when the effects draw nothing. Grain repeats `noise`'s tile when it gives one.
  */
-export const filterNode = (
+const filterNode = (
   effects: ReadonlyArray<Scene.EffectDef>,
   box: Scene.Box,
   stroke: number,
@@ -508,7 +508,7 @@ export const drawnBy = (
 }
 
 /** A run of a group as writers draw it (`Scene.nested`): its map, opacity, clip, effects and blend, and what it holds. */
-export type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
+type GroupNode = Extract<Scene.Nested, { readonly _tag: "Group" }>
 
 /**
  * The filter for a group's effects (those `defs` defines), on all it draws at once, in the space that holds it; none

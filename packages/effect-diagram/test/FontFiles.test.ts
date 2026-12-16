@@ -8,6 +8,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Path from "effect/Path"
+import * as String from "effect/String"
 import { files } from "./host.ts"
 
 /** The default face's regular weight, which the package ships beside its source. */
@@ -188,7 +189,7 @@ it.effect("bounds every read by its own table: a short or lying file is a FontEr
         yield* fs.writeFile(file, data)
         const e = yield* Effect.flip(fonts({ F: file }))
         expect(e).toMatchObject({ _tag: "FontError", family: "F" })
-        expect(e.reason.startsWith(`${file}: `)).toBe(true)
+        expect(String.startsWith(e.reason, `${file}: `)).toBe(true)
         return e.reason
       })
     const good = makeSfnt({})

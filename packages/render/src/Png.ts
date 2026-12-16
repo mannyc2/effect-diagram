@@ -36,117 +36,23 @@
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
-import * as Context from "effect/Context"
-import * as Duration from "effect/Duration"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Base64 from "effect/encoding/Base64"
-import * as FileSystem from "effect/FileSystem"
+import type * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
-import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
-import * as Path from "effect/Path"
-import * as Predicate from "effect/Predicate"
-import * as RcRef from "effect/RcRef"
-import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
-import type * as Scope from "effect/Scope"
-import * as ScopedCache from "effect/ScopedCache"
-import * as String from "effect/String"
+import type * as Path from "effect/Path"
 import * as Assets from "./Assets.ts"
-import { bakeFixedStrokes } from "./internal/render/bake.ts"
-import { facesOf, FontSet, fontsInto } from "./internal/render/faces.ts"
-import { poolSession, webThread } from "./internal/render/pool.ts"
-import type { Thread as PoolThread } from "./internal/render/pool.ts"
-import { drawFrame, FACE, pictureAt } from "./internal/render/resvg.ts"
-import type { Tree } from "./internal/render/resvg.ts"
-import { dropUnseen } from "./internal/render/unseen.ts"
+import { facesOf, fontsInto } from "./internal/render/faces.ts"
+import { forResvg } from "./internal/render/forResvg.ts"
+import { NATIVE, nativeService, sizeOf, WASM, wasmService, where } from "./internal/render/pngEngine.ts"
+import { badScale, PngError, Rasterizer } from "./internal/render/rasterizer.ts"
+import { reserved } from "./internal/render/resvg.ts"
 import { safeCssValue } from "./internal/svg/escape.ts"
 import * as Svg from "./Svg.ts"
 
-/**
- * Why a PNG or a rasterizer failed: `reason` says it in words, and `cause` keeps what was thrown or failed beneath,
- * when there was something (a custom rasterizer's engine rejecting, say).
- */
-export class PngError
-  extends /*#__PURE__*/ Schema.TaggedError<PngError, { readonly "~effect-diagram/render/PngError": unique symbol }>()(
-    "PngError",
-    {
-      reason: Schema.String,
-      cause: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Defect())
-    }
-  )
-{}
-
-/** How a session returns each frame: raw pixels (4 bytes a pixel, row by row, straight alpha) or PNG. */
-export type Format = "rgba" | "png"
-
-/** A session's setup: its scale and format, and what every frame may need. */
-export interface SessionOptions {
-  /** Device pixels per CSS pixel. */
-  readonly scale: number
-  readonly format: Format
-  /** TrueType or OpenType files the frames' text names, beside the default face. */
-  readonly fonts?: ReadonlyArray<Uint8Array> | undefined
-  /**
-   * The bytes of each picture the frames name by an http(s) address they cannot load themselves (one on a domain that
-   * never resolves, such as `.invalid`), keyed by that address.
-   */
-  readonly images?: ReadonlyMap<string, Uint8Array> | undefined
-}
-
-/** A frame as a session drew it: its bytes in the session's format and its size in device pixels. */
-export interface Raster {
-  readonly data: Uint8Array
-  readonly width: number
-  readonly height: number
-  /** Whether `data` is the `target` handed to `Session.render`, refilled, rather than a new buffer. */
-  readonly filled?: boolean | undefined
-}
-
-/**
- * Many frames with one setup. Each frame is SVG whose colours are written as they are (`colorMode: "literal"`) and
- * whose faces are the session's (`font: "none"`); `images` hands over pictures that frame alone draws, beside the
- * session's. `target` is a buffer the frame's raw pixels may be drawn into when it is exactly their size: the caller
- * gives it up, and the frame's `data` is that buffer refilled or, where the session draws into none, a new one.
- * `concurrency` is how many frames it draws at once.
- */
-export interface Session {
-  readonly render: (
-    svg: string,
-    images?: ReadonlyMap<string, Uint8Array>,
-    target?: Uint8Array
-  ) => Effect.Effect<Raster, PngError>
-  readonly concurrency: number
-}
-
-/** How `rasterize` draws: device pixels per CSS pixel, the pictures the SVG names, and the faces it reads. */
-export interface RasterizeOptions {
-  readonly scale: number
-  readonly images?: ReadonlyMap<string, Uint8Array> | undefined
-  /**
-   * TrueType or OpenType files beside the default face. Without them, the faces the SVG embeds as TrueType or
-   * OpenType data URLs inside its `<style>` are read.
-   */
-  readonly fonts?: ReadonlyArray<Uint8Array> | undefined
-}
-
-/**
- * SVG text to PNG bytes, `scale` device pixels per CSS pixel. The SVG is drawn as it is written: an SVG that reads
- * custom properties (`Svg.write`'s `"variables"`) is drawn without them, so a caller writes it with
- * `colorMode: "literal"`. `images` holds the bytes of each picture the SVG names by an http(s) address it cannot load
- * itself, keyed by that address: resvg asks for those alone, so a picture named by a relative path or a bare name is
- * not drawn. An address on a domain that never resolves (`.invalid`, RFC 2606) is one nothing fetches. `session`,
- * where a rasterizer has one, opens a session for many frames; without it, `Frames` rasterizes each frame as a PNG.
- */
-export class Rasterizer extends /*#__PURE__*/ Context.Service<Rasterizer, {
-  readonly rasterize: (svg: string, options: RasterizeOptions) => Effect.Effect<Uint8Array, PngError>
-  readonly session?: ((options: SessionOptions) => Effect.Effect<Session, PngError, Scope.Scope>) | undefined
-}>()("effect-diagram/Png/Rasterizer") {}
-
-const badScale = (scale: number): PngError | undefined =>
-  Number.isFinite(scale) && scale > 0
-    ? undefined
-    : new PngError({ reason: `scale must be a positive finite number, got ${scale}` })
+export { PngError, Rasterizer } from "./internal/render/rasterizer.ts"
+export type { Format, Raster, RasterizeOptions, Session, SessionOptions } from "./internal/render/rasterizer.ts"
 
 /** How `write` draws a scene. */
 export interface WriteOptions {
@@ -184,7 +90,7 @@ export const literalSvg = (
   named: (href: string) => string | undefined
 ): string => {
   const scheme = options?.scheme === "dark" ? "dark" : "light"
-  return Svg.write(bakeFixedStrokes(dropUnseen(scene)), {
+  return Svg.write(forResvg(scene), {
     scheme,
     colorMode: "literal",
     font: "none",
@@ -228,191 +134,12 @@ export const write: {
       )
     )
     const pictures = yield* Assets.pictures(scene)
-    const [named, images] = [new Map<string, string>(), new Map<string, Uint8Array>()]
-    for (const [href, r] of pictures) {
-      const at = pictureAt(images.size)
-      named.set(href, at)
-      images.set(at, r.bytes)
-    }
+    const { images, named } = reserved(Array.map([...pictures], ([href, r]) => [href, r.bytes] as const))
     const fonts = yield* faces(scene)
     const svg = literalSvg(scene, options, (href) => named.get(href))
     return yield* rasterizer.rasterize(svg, { scale, fonts, ...(images.size > 0 && { images }) })
   })
 )
-
-const LONGEST = 8000
-const NO_IMAGES: ReadonlyMap<string, Uint8Array> = /*#__PURE__*/ new Map()
-const STYLE = /(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi
-
-/** The faces embedded inside `<style>` that resvg reads: TrueType and OpenType data URLs. */
-const embedded = (svg: string): Array<Uint8Array> => {
-  const out: Array<Uint8Array> = []
-  for (const [, , css = ""] of String.matchAll(svg, STYLE)) {
-    for (
-      const [, data = ""] of String.matchAll(css, /url\("data:font\/(?:ttf|otf|sfnt);base64,([A-Za-z0-9+/=]+)"\)/g)
-    ) {
-      const r = Base64.decode(data)
-      if (Result.isSuccess(r)) out.push(r.success)
-    }
-  }
-  return out
-}
-
-/** What was thrown or failed beneath, kept as the error's `cause`, its message as the reason. */
-const failed = (cause: unknown) =>
-  new PngError({ reason: cause instanceof Error ? cause.message : globalThis.String(cause), cause })
-
-/** resvg is an optional peer dependency: a host without it is told which package to install. */
-const missing = (pkg: string) => (cause: unknown) =>
-  new PngError({
-    reason: `PNGs need ${pkg}, an optional peer dependency that did not load (${
-      failed(cause).reason
-    }): install it beside effect-diagram, as \`bun add ${pkg}\``,
-    cause
-  })
-
-/** A reader of SVG: at a scale, with the faces it was made with beside the default face. */
-type Parse = (svg: string, scale: number) => Tree
-
-/**
- * A resvg: a reader with some faces beside the default face, ready while the scope is open (the native one reads
- * faces from files only), and a session.
- */
-interface Engine {
-  readonly reader: (fonts: ReadonlyArray<Uint8Array>) => Effect.Effect<Parse, PngError, Scope.Scope>
-  readonly session: (options: SessionOptions) => Effect.Effect<Session, PngError, Scope.Scope>
-}
-
-/** Each picture `images` holds, handed to the tree that names it. */
-const resolved = (tree: Tree, images: ReadonlyMap<string, Uint8Array>): Tree => {
-  if (images.size === 0) return tree
-  for (const href of tree.imagesToResolve()) {
-    if (typeof href !== "string") continue
-    const bytes = images.get(href)
-    if (bytes !== undefined) tree.resolveImage(href, bytes)
-  }
-  return tree
-}
-
-/** SVG text to PNG, fitted so its longer side stays within `LONGEST`: one parse, or two when it must shrink. */
-const pngOf = (parse: Parse, svg: string, scale: number, images: ReadonlyMap<string, Uint8Array>): Uint8Array => {
-  const first = resolved(parse(svg, scale), images)
-  let fitted: Tree | undefined
-  try {
-    const longest = Math.max(first.width, first.height) * scale
-    fitted = longest <= LONGEST ? first : resolved(parse(svg, (scale * LONGEST) / longest), images)
-    const image = fitted.render()
-    try {
-      return image.asPng()
-    } finally {
-      image.free?.()
-    }
-  } finally {
-    if (fitted !== undefined && fitted !== first) fitted.free?.()
-    first.free?.()
-  }
-}
-
-/**
- * A session that draws each frame on the calling fiber, one at a time, into the buffer handed over when it is the
- * frame's size (resvg's own copy of the pixels is dropped as soon as they are copied in), else into a new one.
- */
-const inPlace = (engine: Engine, options: SessionOptions): Effect.Effect<Session, PngError, Scope.Scope> => {
-  const invalid = badScale(options.scale)
-  if (invalid !== undefined) return Effect.fail(invalid)
-  const setup = { format: options.format, images: options.images ?? NO_IMAGES }
-  return Effect.map(engine.reader(options.fonts ?? []), (parse) => ({
-    concurrency: 1,
-    render: (svg, images, target) =>
-      Effect.try({
-        try: () => drawFrame((text) => parse(text, options.scale), setup, svg, images, target),
-        catch: failed
-      })
-  }))
-}
-
-/**
- * A rasterizer over an engine loaded on its first use and kept while the layer is open (`RcRef`); a load that fails
- * leaves nothing kept, so the next use tries again.
- */
-const serviceOf = (load: Effect.Effect<Engine, PngError, Scope.Scope>) =>
-  Effect.map(RcRef.make({ acquire: load, idleTimeToLive: Duration.infinity }), (ref) =>
-    Rasterizer.of({
-      rasterize: (text, { fonts, images = NO_IMAGES, scale }) => {
-        const invalid = badScale(scale)
-        if (invalid !== undefined) return Effect.fail(invalid)
-        return Effect.scoped(
-          Effect.flatMap(RcRef.get(ref), (engine) =>
-            Effect.flatMap(engine.reader(fonts ?? embedded(text)), (parse) =>
-              Effect.try({
-                try: () =>
-                  pngOf(parse, text, scale, images),
-                catch: failed
-              })))
-        )
-      },
-      session: (options) =>
-        Effect.flatMap(RcRef.get(ref), (engine) => engine.session(options))
-    }))
-
-/** The default face's weights, as files beside the module. */
-const faceFile = (weight: number): Effect.Effect<URL, PngError> =>
-  Effect.mapError(Effect.fromResult(Url.fromString(`../fonts/geist-${weight}.ttf`, import.meta.url)), failed)
-
-const WEIGHTS: ReadonlyArray<number> = [400, 500, 600]
-
-/** resvg's font setup: the faces given, then the default face, which every generic family is. */
-const fontOptions = <A>(given: ReadonlyArray<A>, faces: ReadonlyArray<A>) => ({
-  defaultFontFamily: FACE,
-  sansSerifFamily: FACE,
-  monospaceFamily: FACE,
-  fonts: [...given, ...faces]
-})
-
-const WASM = "@resvg/resvg-wasm"
-
-/** resvg's WASM set up in this process: its module keeps that it was, so a second layer's setup is already done. */
-const initialized = (
-  resvg: { readonly initWasm: (wasm: WebAssembly.Module) => Promise<void> },
-  wasm: WebAssembly.Module
-) =>
-  Effect.tryPromise({ try: () => resvg.initWasm(wasm), catch: failed }).pipe(
-    Effect.catchIf((e) => String.includes(e.reason, "Already initialized"), () => Effect.void)
-  )
-
-/**
- * resvg in WASM: the module, its WASM compiled once, and the default face's weights, read through the platform.
- * With `pool`, sessions draw on its workers.
- */
-const wasmEngine = (fs: FileSystem.FileSystem, path: Path.Path, pool: Pooling | undefined) =>
-  Effect.gen(function*() {
-    const read = (url: URL) => Effect.mapError(Effect.flatMap(path.fromFileUrl(url), fs.readFile), failed)
-    const resvg = yield* Effect.tryPromise({ try: () => import("@resvg/resvg-wasm"), catch: missing(WASM) })
-    const where = Effect.flatMap(
-      Effect.try({ try: () => import.meta.resolve(`${WASM}/index_bg.wasm`), catch: missing(WASM) }),
-      (href) => Effect.mapError(Effect.fromResult(Url.fromString(href)), missing(WASM))
-    )
-    const bytes = yield* Effect.flatMap(where, read)
-    const module = yield* Effect.tryPromise({ try: () => WebAssembly.compile(new Uint8Array(bytes)), catch: failed })
-    yield* initialized(resvg, module)
-    const faces = yield* Effect.forEach(WEIGHTS, (w) => Effect.flatMap(faceFile(w), read), { concurrency: 1 })
-    const engine: Engine = {
-      reader: (given) => {
-        const { fonts, ...names } = fontOptions(given, faces)
-        const font = { fontBuffers: fonts, ...names }
-        return Effect.succeed((svg, value) => new resvg.Resvg(svg, { fitTo: { mode: "zoom", value }, font }))
-      },
-      session: (options) =>
-        pool === undefined
-          ? inPlace(engine, options)
-          : pooled(module, fontOptions(options.fonts ?? [], faces).fonts, pool, options)
-    }
-    return engine
-  })
-
-/** The worker threads a pool takes unless told: one fewer than the machine's cores, so the main thread keeps one. */
-const defaultSize = (): number =>
-  Math.max(1, (typeof navigator === "undefined" ? 2 : navigator.hardwareConcurrency) - 1)
 
 /**
  * A worker thread a host starts for `layerWasmPool` where there are no Web Workers (Node's `worker_threads`): messages
@@ -424,71 +151,6 @@ export interface Thread {
   readonly listen: (onMessage: (data: unknown) => void, onError: (reason: string) => void) => void
   readonly terminate: () => void
 }
-
-/** A pool's workers: how many, and how a host starts one (`layerWasmPool`'s `spawn`), Web Workers unless given. */
-interface Pooling {
-  readonly size: number
-  readonly spawn: ((module: string) => Thread) | undefined
-}
-
-/** Web Workers, each started from a one-line module that imports the worker at `href` and runs it. */
-const webSpawn = (href: string): Effect.Effect<() => PoolThread, PngError, Scope.Scope> =>
-  Effect.gen(function*() {
-    if (typeof Worker === "undefined") {
-      return yield* new PngError({
-        reason: "layerWasmPool needs Web Workers (Bun, Deno or a browser) or a host's spawn: use layerWasm"
-      })
-    }
-    // A URL's text holds no quote: it is percent-encoded, so it is written into the module as it is.
-    const boot = yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        URL.createObjectURL(new Blob([`import { run } from "${href}"; run()`], { type: "text/javascript" }))
-      ),
-      (url) => Effect.sync(() => URL.revokeObjectURL(url))
-    )
-    return () => webThread(new Worker(boot, { type: "module" }))
-  })
-
-/** A session over the pool's workers, each running the worker module beside this one. */
-const pooled = (
-  wasm: WebAssembly.Module,
-  fonts: ReadonlyArray<Uint8Array>,
-  pool: Pooling,
-  options: SessionOptions
-): Effect.Effect<Session, PngError, Scope.Scope> =>
-  Effect.gen(function*() {
-    const invalid = badScale(options.scale)
-    if (invalid !== undefined) return yield* invalid
-    // The worker beside this module, as source (.ts) or as built (.js).
-    const ext = String.endsWith(".ts")(import.meta.url) ? "ts" : "js"
-    const worker = yield* Effect.mapError(
-      Effect.fromResult(Url.fromString(`./internal/render/worker.${ext}`, import.meta.url)),
-      failed
-    )
-    const host = pool.spawn
-    const spawn = host === undefined ? yield* webSpawn(worker.href) : () => host(worker.href)
-    const session = yield* poolSession(spawn, pool.size, {
-      wasm,
-      fonts,
-      images: [...(options.images ?? NO_IMAGES)],
-      scale: options.scale,
-      format: options.format
-    })
-    return {
-      concurrency: pool.size,
-      render: (svg, images, target) =>
-        Effect.mapError(session.render(svg, images, target), (reason) => new PngError({ reason }))
-    }
-  })
-
-/** How many workers a pool takes: as given, else one fewer than the machine's cores. */
-const sizeOf = (size: number | undefined): number => Math.max(1, Math.floor(size ?? defaultSize()))
-
-const wasmService = (pool: Pooling | undefined) =>
-  Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-    return yield* serviceOf(wasmEngine(fs, path, pool))
-  })
 
 /**
  * resvg in WASM, with the default face: the module, its WASM and the face's three weights are read on the first PNG,
@@ -515,59 +177,6 @@ export const layerWasmPool = (
 ): Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> =>
   Layer.effect(Rasterizer, wasmService({ size: sizeOf(options?.size), spawn: options?.spawn }))
 
-/** What the native resvg module gives: its `Resvg`, read at run time (its own types would bring Node's globals). */
-interface Native {
-  readonly Resvg: new(svg: string, options: object) => Tree
-}
-
-const isNative = (m: unknown): m is Native => Predicate.hasProperty(m, "Resvg") && Predicate.isFunction(m.Resvg)
-
-/** Imported by a name the type checker does not follow. */
-const NATIVE = "@resvg/resvg-js"
-
-/** How many sets of faces `layerNative` keeps as files at once. */
-const KEPT_FACES = 16
-
-const nativeService = /*#__PURE__*/ Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
-  /** Faces as files, in a folder kept while the set is (`ScopedCache`): removed when it is dropped or the layer ends. */
-  const filesOf = (set: FontSet) =>
-    Effect.gen(function*() {
-      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "effect-diagram-fonts-" })
-      return yield* Effect.forEach(set.fonts, (bytes, i) => {
-        const file = path.join(dir, `face-${i}.ttf`)
-        return Effect.as(fs.writeFile(file, bytes), file)
-      }, { concurrency: 1 })
-    }).pipe(Effect.mapError(failed))
-  const load = Effect.gen(function*() {
-    const resvg: unknown = yield* Effect.tryPromise({ try: () => import(NATIVE), catch: missing(NATIVE) })
-    if (!isNative(resvg)) return yield* missing(NATIVE)("it has no Resvg")
-    const faces = yield* Effect.mapError(
-      Effect.forEach(WEIGHTS, (w) => Effect.flatMap(faceFile(w), (url) => path.fromFileUrl(url)), {
-        concurrency: 1
-      }),
-      failed
-    )
-    const files = yield* ScopedCache.make({ lookup: filesOf, capacity: KEPT_FACES })
-    const engine: Engine = {
-      reader: (given) =>
-        Effect.map(
-          given.length === 0
-            ? Effect.succeed<ReadonlyArray<string>>([])
-            : ScopedCache.get(files, new FontSet(given)),
-          (paths) => {
-            const { fonts, ...names } = fontOptions(paths, faces)
-            const font = { loadSystemFonts: false, fontFiles: fonts, ...names }
-            return (svg, value) => new resvg.Resvg(svg, { fitTo: { mode: "zoom", value }, font })
-          }
-        ),
-      session: (options) => inPlace(engine, options)
-    }
-    return engine
-  })
-  return yield* serviceOf(load)
-})
-
 /**
  * resvg as a native module (`@resvg/resvg-js`), with the default face and no system fonts (so a PNG is the same on
  * every machine). It reads faces from files only: faces given as bytes are written to a temporary folder, kept for
@@ -577,13 +186,6 @@ const nativeService = /*#__PURE__*/ Effect.gen(function*() {
  */
 export const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path> = /*#__PURE__*/ Layer
   .effect(Rasterizer, nativeService)
-
-/** A layer that builds only where `pkg` loads, so `layerAuto` falls through to the next. */
-const where = <E, R>(pkg: string, service: Effect.Effect<Rasterizer["Service"], E, R>) =>
-  Layer.effect(
-    Rasterizer,
-    Effect.andThen(Effect.tryPromise({ try: () => import(pkg), catch: missing(pkg) }), service)
-  )
 
 /**
  * The fastest rasterizer this host has, chosen as the layer builds: `layerNative` where `@resvg/resvg-js` loads,

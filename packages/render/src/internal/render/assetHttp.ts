@@ -44,7 +44,8 @@ import * as Schedule from "effect/Schedule"
 import * as Stream from "effect/Stream"
 import { canonicalIp, isLocalName, isPublicIp, readIp } from "./assetAddress.ts"
 import type { AssetError } from "./assets.ts"
-import { Assets, make, mimeOf, refuse, sizeOf } from "./assets.ts"
+import { Assets, make, refuse } from "./assets.ts"
+import { mimeOf, sizeOf } from "./imageHeader.ts"
 
 /**
  * A parsed web address as `allow` reads it: the parts of a `URL` it may decide on, written out so a program without

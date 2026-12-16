@@ -9,12 +9,17 @@
  * terminates it and starts another rather than lend it on with a stale answer on its way.
  */
 import * as Effect from "effect/Effect"
+import * as Url from "effect/http/Url"
 import * as Pool from "effect/Pool"
-import * as Predicate from "effect/Predicate"
+import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as String from "effect/String"
 import * as Transferable from "effect/workers/Transferable"
+import { badScale, failed, PngError } from "./rasterizer.ts"
+import type { Session, SessionOptions } from "./rasterizer.ts"
 import type { Frame } from "./resvg.ts"
-import type { Reply, Request } from "./worker.ts"
+import { Reply } from "./worker.ts"
+import type { Request } from "./worker.ts"
 
 type Setup = Omit<Extract<Request, { readonly _tag: "Setup" }>, "_tag">
 
@@ -39,7 +44,8 @@ export const webThread = (worker: Worker): Thread => ({
   terminate: () => worker.terminate()
 })
 
-const isReply = (u: unknown): u is Reply => Predicate.hasProperty(u, "_tag") && Predicate.isString(u._tag)
+/** Whether a message is an answer a worker gives, checked before the pool reads it. */
+const isReply = /*#__PURE__*/ Schema.is(Reply)
 
 /** One request to a worker and its reply; a worker answers one at a time, as the pool lends it to one fiber. */
 const ask = (
@@ -114,3 +120,59 @@ export const poolSession = (
         )
       )
   }))
+
+/** A pool's workers: how many, and how a host starts one (`layerWasmPool`'s `spawn`), Web Workers unless given. */
+export interface Pooling {
+  readonly size: number
+  readonly spawn: ((module: string) => Thread) | undefined
+}
+
+/** Web Workers, each started from a one-line module that imports the worker at `href` and runs it. */
+const webSpawn = (href: string): Effect.Effect<() => Thread, PngError, Scope.Scope> =>
+  Effect.gen(function*() {
+    if (typeof Worker === "undefined") {
+      return yield* new PngError({
+        reason: "layerWasmPool needs Web Workers (Bun, Deno or a browser) or a host's spawn: use layerWasm"
+      })
+    }
+    // A URL's text holds no quote: it is percent-encoded, so it is written into the module as it is.
+    const boot = yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        URL.createObjectURL(new Blob([`import { run } from "${href}"; run()`], { type: "text/javascript" }))
+      ),
+      (url) => Effect.sync(() => URL.revokeObjectURL(url))
+    )
+    return () => webThread(new Worker(boot, { type: "module" }))
+  })
+
+/** A session over the pool's workers, each running the worker module beside this one. */
+export const pooled = (
+  wasm: WebAssembly.Module,
+  fonts: ReadonlyArray<Uint8Array>,
+  pool: Pooling,
+  options: SessionOptions
+): Effect.Effect<Session, PngError, Scope.Scope> =>
+  Effect.gen(function*() {
+    const invalid = badScale(options.scale)
+    if (invalid !== undefined) return yield* invalid
+    // The worker beside this module, as source (.ts) or as built (.js).
+    const ext = String.endsWith(".ts")(import.meta.url) ? "ts" : "js"
+    const worker = yield* Effect.mapError(
+      Effect.fromResult(Url.fromString(`./worker.${ext}`, import.meta.url)),
+      failed
+    )
+    const host = pool.spawn
+    const spawn = host === undefined ? yield* webSpawn(worker.href) : () => host(worker.href)
+    const session = yield* poolSession(spawn, pool.size, {
+      wasm,
+      fonts,
+      images: [...(options.images ?? [])],
+      scale: options.scale,
+      format: options.format
+    })
+    return {
+      concurrency: pool.size,
+      render: (svg, images, target) =>
+        Effect.mapError(session.render(svg, images, target), (reason) => new PngError({ reason }))
+    }
+  })

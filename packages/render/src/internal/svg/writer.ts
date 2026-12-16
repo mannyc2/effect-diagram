@@ -239,7 +239,7 @@ const styleOf = (
   faceOf: string
 ): { readonly style: string; readonly palette: string } => {
   const font = options.font ??
-    (Array.some(fonts, (f) => f.src !== undefined && safeFontSrc(f.src) && !String.startsWith(f.src, "data:"))
+    (Array.some(fonts, (f) => f.src !== undefined && safeFontSrc(f.src) && !Text.isFontDataUrl(f.src))
       ? "link"
       : "none")
   const faces = font === "none" ? [] : font === "link" ? facesOf(fonts) : "src" in font ? [font] : font

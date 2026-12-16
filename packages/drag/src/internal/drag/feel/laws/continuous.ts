@@ -316,38 +316,68 @@ export const blend = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
 /** How near a preview must come to a render to be it: a twentieth of a screen px. */
 const EXACT = 0.05
 
+/** A twin of a listed state: its render, and how far apart the two draw each mark, by id. */
+interface Twin {
+  readonly render: ReadonlyMap<string, Drawn>
+  readonly apart: ReadonlyMap<string, number>
+}
+
 /**
- * How far apart the listed state at `a` and its twins draw each mark, by id, the most of them: its twins the listed
- * states whose anchors lie under a screen px from its, which the pointer cannot tell from it (feel/rate.ts `Twins`).
- * Empty without twins.
+ * The listed state at `a`'s twins: the listed states whose anchors lie under a screen px from its, which the pointer
+ * cannot tell from it (feel/rate.ts `Twins`), each with how far apart the two draw each mark. Empty without twins.
  */
-const twinsApart = <S, A, R, E>(
+const twinsOf = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
   anchors: ReadonlyArray<Anchor<S, A>>,
   a: Anchor<S, A>
-): ReadonlyMap<string, number> => {
-  const [apart, own] = [new Map<string, number>(), drawnOf(a.listed.scene)]
-  for (const b of anchors) {
-    if (b === a || hyp(a.at, b.at) >= 1) continue
-    const twin = drawnOf(b.listed.scene)
-    for (const id of new Set([...own.keys(), ...twin.keys()])) {
-      apart.set(id, Math.max(apart.get(id) ?? 0, markChange(own.get(id), twin.get(id), ctx.zoom, ctx.diag)))
+): ReadonlyArray<Twin> => {
+  const own = drawnOf(a.listed.scene)
+  return Array.flatMap(anchors, (b) => {
+    if (b === a || hyp(a.at, b.at) >= 1) return []
+    const render = drawnOf(b.listed.scene)
+    const apart = new Map<string, number>()
+    for (const id of new Set([...own.keys(), ...render.keys()])) {
+      apart.set(id, markChange(own.get(id), render.get(id), ctx.zoom, ctx.diag))
     }
-  }
-  return apart
+    return [{ render, apart }]
+  })
 }
 
-/** The mark that lies furthest off a render past what `apart` allows it: its id, how far off, and how far allowed. */
+/** How far a mark lies past what a render, or a split between it and a twin, allows it. */
+interface Past {
+  readonly id: string
+  /** Past what is allowed, px: the least over the render alone and each split with a twin. */
+  readonly past: number
+  /** How far off the render it lies, and off the twin of the split it lies nearest. */
+  readonly change: number
+  readonly twin: number | undefined
+  /** How far the two draw it apart; with the render alone, the most any twin does; 0 with no twin. */
+  readonly apart: number
+}
+
+/**
+ * The mark that lies furthest past what `a`'s render and its twins allow: within `EXACT` of the render alone, or of a
+ * split between it and a twin, as far off each of the two as they draw it apart. A mark off the render by the twins'
+ * split, away from the twin, lies past the twin's render by twice it.
+ */
 const mostPast = <S, A, R, E>(
   ctx: Ctx<S, A, R, E>,
   shown: ReadonlyMap<string, Drawn>,
   render: ReadonlyMap<string, Drawn>,
-  apart: ReadonlyMap<string, number>
-): { readonly id: string; readonly change: number; readonly apart: number } => {
-  let most = { id: "", change: 0, apart: 0 }
-  for (const id of new Set([...shown.keys(), ...render.keys()])) {
-    const [change, allowed] = [markChange(shown.get(id), render.get(id), ctx.zoom, ctx.diag), apart.get(id) ?? 0]
-    if (change - allowed > most.change - most.apart) most = { id, change, apart: allowed }
+  twins: ReadonlyArray<Twin>
+): Past => {
+  let most: Past = { id: "", past: 0, change: 0, twin: undefined, apart: 0 }
+  const ids = new Set([...shown.keys(), ...render.keys(), ...Array.flatMap(twins, (t) => [...t.render.keys()])])
+  for (const id of ids) {
+    const change = markChange(shown.get(id), render.get(id), ctx.zoom, ctx.diag)
+    const widest = Array.reduce(twins, 0, (w, t) => Math.max(w, t.apart.get(id) ?? 0))
+    let best: Past = { id, past: change, change, twin: undefined, apart: widest }
+    for (const t of twins) {
+      const [apart, twin] = [t.apart.get(id) ?? 0, markChange(shown.get(id), t.render.get(id), ctx.zoom, ctx.diag)]
+      const past = Math.max(change, twin) - apart
+      if (past <= best.past) best = { id, past, change, twin, apart }
+    }
+    if (best.past > most.past) most = best
   }
   return most
 }
@@ -355,7 +385,8 @@ const mostPast = <S, A, R, E>(
 /**
  * `betweenExactAtVertices`: settled at a listed state's anchor, a continuous preview is that state's render, every mark
  * within `EXACT` px. At an anchor with twins, which the pointer cannot tell apart, it may show either twin's render or
- * any split between them: each mark as far off as the twins draw it apart (`twinsApart`), and `EXACT` px.
+ * any split between them: each mark as far off the render and off a twin's as the two draw it apart (`twinsOf`), and
+ * `EXACT` px.
  */
 export const betweenExactAtVertices = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   session(ctx, { opened: true }, (run) =>
@@ -367,11 +398,12 @@ export const betweenExactAtVertices = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
         yield* rest(run, settleFrames(ctx), HZ120)
         const p = yield* settledPreview(run)
         if (!p.continuous) continue
-        const most = mostPast(ctx, drawnOf(p.scene), drawnOf(a.listed.scene), twinsApart(ctx, anchors, a))
+        const most = mostPast(ctx, drawnOf(p.scene), drawnOf(a.listed.scene), twinsOf(ctx, anchors, a))
+        const twin = most.twin === undefined ? "" : ` and ${most.twin.toFixed(3)} px off its twin's`
         const twins = most.apart > 0 ? `, past the ${most.apart.toFixed(3)} px the twins draw it apart` : ""
         yield* check(
-          most.change <= most.apart + EXACT,
-          `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render${twins}`,
+          most.past <= EXACT,
+          `at a listed state's anchor, mark ${most.id} is ${most.change.toFixed(3)} px off its render${twin}${twins}`,
           () => ({ anchor: a.at, matchId: p.matchId })
         )
         ctx.tally.checked += 1

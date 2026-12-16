@@ -74,6 +74,8 @@ dist/testing/sceneLaws.d.ts
 dist/testing/sceneLaws.js
 dist/testing/session.d.ts
 dist/testing/session.js
+dist/testing/smallEditLaw.d.ts
+dist/testing/smallEditLaw.js
 dist/testing/snapshot.d.ts
 dist/testing/snapshot.js
 dist/testing/solverLaws.d.ts

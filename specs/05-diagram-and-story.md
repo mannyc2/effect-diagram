@@ -160,5 +160,6 @@ None of the four items is met yet. Each gap has a milestone in [FINISH.md](FINIS
 - Item 3: Story (`layer`, `scenario`, `step`, `stepAt`, `SpecSchema`) and the `animate` verb landed on 2026-12-14.
   No `film` verb takes a story yet. A step is seeded from the previous `Scene`, not its `PreparedVisual`, and the
   spec round trip saves a failed patch as an empty one. (M6)
-- Item 4: StoryLaws run one fixed case each, with no generator, and `diagramUsesPublicVisual` and
-  `visualFoldRoundTrip` can't fail. (M5)
+- Item 4: `storyInheritanceProperty` runs the story law over generated models; `diagramUsesPublicVisual`,
+  `visualFoldRoundTrip` and `drawSeparatesDefect` each fail on a planted mutant (`diagram.test.ts`); and
+  `smallEditSmallMove` edits every type but info, where it fails on requirement (REQUIREMENT_SHIFTS, `it.fails`). (M5)

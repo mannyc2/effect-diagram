@@ -138,7 +138,7 @@ export * as DiagramLaws from "./diagramLaws.ts"
 /**
  * `StoryLaws`: a story keeps D2's three inheritance rules apart, held by what it draws (`storyInheritanceLaw`): a
  * layer inherits nothing, a scenario the base only, a step the step before it; and a story goes through
- * `Story.SpecSchema`'s JSON and back to the same entries.
+ * `Story.SpecSchema`'s JSON and back to the same entries; `storyInheritanceProperty` checks it over generated models.
  */
 export * as StoryLaws from "./storyLaws.ts"
 

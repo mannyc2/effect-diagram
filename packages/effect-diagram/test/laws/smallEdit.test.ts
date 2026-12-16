@@ -1,6 +1,6 @@
 /**
  * `smallEditSmallMoveLaw` on every built-in type, over its guide example, against its kit's bound `k` in
- * bench/budgets.json `kits.k`.
+ * bench/budgets.json `kits.k`. A type the law finds a bug in is `it.fails` on it, naming the bug and its milestone.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
@@ -14,6 +14,14 @@ import * as Record from "effect/Record"
 import budgets from "../../../../bench/budgets.json" with { type: "json" }
 
 const { DiagramLaws } = Testing
+
+/**
+ * The types the law fails on, with the bug it finds. REQUIREMENT_SHIFTS: a requirement added to the two-part example
+ * (pay, shop) with no relation is ranked first, and the drawn-from-previous layout is the fresh one, so pay and shop
+ * each move about 224 px, 0.495 of the first drawing's diagonal against the graph kit's 0.4 (M5 leftover).
+ */
+const KNOWN: Readonly<Record<string, string>> = { requirement: "REQUIREMENT_SHIFTS" }
+
 const types = Array.map(Types.all, (codec) => codec.diagram)
 
 const bounds: Readonly<Record<string, number>> = budgets.kits.k
@@ -31,12 +39,51 @@ describe("smallEditSmallMoveLaw", () => {
     for (const d of types) expect(bounds[kitOf(d.name)], d.name).toBeTypeOf("number")
   })
 
-  it.effect("one node added or removed moves the others by at most the kit's k; drawn again, nothing moves", () =>
+  it.effect("one part added or removed moves the others by at most the kit's k; drawn again, nothing moves", () =>
     Effect.gen(function*() {
+      const failed: Array<string> = []
       for (const d of types) {
+        if (d.name === "info" || d.name in KNOWN) continue
         const r = yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0)
-        expect(r, `${d.name}: ${r.message}`).toMatchObject({ ok: true })
+        if (!r.ok) failed.push(`${d.name}: ${r.message}`)
       }
+      expect(failed).toEqual([])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  for (const [name, bug] of Record.toEntries(KNOWN)) {
+    it.effect.fails(`${name} moves its other parts past its kit's k: ${bug}`, () =>
+      Effect.gen(function*() {
+        const d = Option.getOrThrow(Array.findFirst(types, (t) => t.name === name))
+        const r = yield* DiagramLaws.smallEditSmallMoveLaw(d, d.guide.example, bounds[kitOf(d.name)] ?? 0)
+        expect(r, r.message).toMatchObject({ ok: true })
+      }).pipe(Effect.provide(Testing.fixedText())))
+  }
+
+  it("edits every type but info in the collection its drawing keys, pie's slices and the charts' rows among them", () => {
+    const edited = Array.map(
+      types,
+      (d) => [d.name, Array.map(DiagramLaws.nodeEdits(d, d.guide.example), (e) => e.part)] as const
+    )
+    expect(Array.filter(edited, ([, parts]) => parts.length === 0)).toEqual([["info", []]])
+    expect(
+      Record.fromEntries(
+        Array.filter(edited, ([n]) => ["pie", "xychart", "journey", "requirement"].includes(n))
+      )
+    )
+      .toEqual({
+        journey: ["tasks/#1", "tasks/n1-added"],
+        pie: ["slices/Rats", "slices/Rats-added"],
+        requirement: ["requirements/pay-added"],
+        xychart: ["rows/Q3", "rows/Q3-added"]
+      })
+  })
+
+  it.effect("a model with no part to edit fails, as a law that checks nothing does (info is one title)", () =>
+    Effect.gen(function*() {
+      const info = Option.getOrThrow(Array.findFirst(types, (d) => d.name === "info"))
+      const r = yield* DiagramLaws.smallEditSmallMoveLaw(info, info.guide.example, 1)
+      expect(r.ok).toBe(false)
+      expect(r.message).toContain("checks nothing")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("a treemap drawn ordered (slice and dice) keeps the model's order and holds the tree kit's k", () =>

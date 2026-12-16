@@ -816,30 +816,46 @@
       "draw": 0.05
     },
     "kMeasured": {
-      "note": "Each type's guide example, one node removed and one added (DiagramLaws.nodeEdits), drawn from the first drawing; the largest per kit, before the headroom k adds (2026-12-13, b268621a + kits-a). Types with no top-level node list in their example (cynefin, gantt, gitGraph, info, journey, kanban, pie, quadrantChart, radar, railroad, requirement, timeline, xychart) have no edit yet.",
+      "note": "Each type's guide example, one part removed and one added (DiagramLaws.nodeEdits: a node collection, else the last item collection, else a group collection), drawn from the first drawing, measured over node parts and the edited collection's parts; the worst per type, before the headroom k adds (bench/probes/small-edit.ts, 2026-12-15, M5). info has no part to edit; requirement's 0.4951 is past the graph kit's k (REQUIREMENT_SHIFTS, it.fails in smallEdit.test.ts).",
       "graph": {
+        "requirement": 0.4951,
         "architecture": 0.3558,
         "usecase": 0.1984,
-        "mindmap": 0.1378,
+        "mindmap": 0.1191,
         "class": 0.1121,
-        "ishikawa": 0.1039,
+        "ishikawa": 0.1047,
         "agentflow": 0.0808,
+        "block": 0.0377,
         "state": 0.0354,
-        "c4": 0.0073
+        "treeView": 0.0186,
+        "c4": 0.0073,
+        "er": 0,
+        "flowchart": 0
       },
       "order": {
-        "eventmodeling": 0.2846,
-        "sequence": 0.0216
+        "eventmodeling": 0.2687,
+        "sequence": 0.0583,
+        "gantt": 0,
+        "gitGraph": 0,
+        "journey": 0,
+        "kanban": 0,
+        "timeline": 0
       },
       "chart": {
-        "venn": 0.3204,
-        "sankey": 0.0152
+        "venn": 0.3286,
+        "xychart": 0.1325,
+        "pie": 0.0254,
+        "sankey": 0.0186,
+        "quadrantChart": 0,
+        "radar": 0
       },
       "tree": {
-        "treemap": 0.1702
+        "treemap": 0.1436
       },
       "draw": {
+        "cynefin": 0.036,
         "packet": 0,
+        "railroad": 0,
         "swimlane": 0,
         "wardley": 0
       }

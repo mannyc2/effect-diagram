@@ -34,7 +34,9 @@ const init = () => ({
   classes: R.arr<readonly [string, string]>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+/** An open block's scope: the group it opened. */
+type Scope = { readonly id: string }
+type Cx = Grammar.Context<State, Scope>
 
 // dprint-ignore: table
 const SHAPES: ReadonlyArray<Shape> = [
@@ -67,12 +69,7 @@ const count = (raw: string | undefined, cx: Cx): number | null | undefined => {
 }
 
 /** The id of the innermost open block that has one. */
-const parentOf = (cx: Cx): string | undefined => {
-  // pattern-exception: PAT-04 — the innermost open block's id, for every block, space and group read (bench: block parse 1.021 with Effect's findLast and an Option per open block, 1.006 native)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-array
-  const id = cx.blocks.findLast((b) => typeof b.state["id"] === "string")?.state["id"]
-  return typeof id === "string" ? id : undefined
-}
+const parentOf = (cx: Cx): string | undefined => cx.enclosing("id")
 
 const named = (s: State, cx: Cx, m: RegExpExecArray, placed: boolean): B | undefined => {
   const id = m[1] ?? ""
@@ -164,7 +161,7 @@ const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   if (edge !== undefined) R.expected(cx, "a block after the edge")
 })
 
-const opened = (anonymous: boolean): Grammar.Block<State> => ({
+const opened = (anonymous: boolean): Grammar.Block<State, Scope> => ({
   open: {
     pattern: anonymous ? "block" : "block:{rest:Rest}",
     read: (s, v, cx) => {
@@ -180,7 +177,7 @@ const opened = (anonymous: boolean): Grammar.Block<State> => ({
       s.byId.set(id, g)
       s.spans.set(g, cx.span)
       if (n !== undefined && named(s, cx, n, true) === undefined) return
-      Object.assign(cx.blocks.at(-1)?.state ?? {}, { id })
+      cx.scope.id = id
     }
   },
   close: "end"
@@ -256,7 +253,7 @@ const write = (m: Model, w: Grammar.Writer): void =>
   })
 
 /** The block grammar (`header` precedence over `blocks` handles `block` on line 1 cleanly). */
-export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State>({
+export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model, State, Scope>({
   keyword: "block",
   aliases: ["block-beta"],
   init,

@@ -24,7 +24,9 @@ const init = () => ({
   links: R.arr<Model["relations"][number]>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+/** An open requirement's or element's scope: its id, and whether it is an element. */
+type Scope = { readonly id: string; readonly el: boolean }
+type Cx = Grammar.Context<State, Scope>
 
 // dprint-ignore: a table
 const KINDS: Readonly<Record<string, Kind>> = {
@@ -77,7 +79,7 @@ const finish = (s: State, cx: Cx): Model => {
 
 /** The requirement diagram grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State>({
+  Grammar.make<Model, State, Scope>({
     keyword: "requirementDiagram",
     init,
     header: R.header("requirementDiagram"),
@@ -135,7 +137,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
               cx.span,
               `r:${id}`
             )}
-          Object.assign(cx.blocks.at(-1)?.state ?? {}, { id, el: kind === undefined })
+          cx.scope.id = id
+          cx.scope.el = kind === undefined
           if (hit[2] !== undefined) classify(s, id, hit[2])
         }
       },
@@ -144,14 +147,11 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
         pattern: "{k:Word}: {v:Rest}",
         slots: { k: { _tag: "Word", of: ["id", "text", "risk", "verifymethod", "type", "docref"] } },
         read: (s, v, cx) => {
-          const at = cx.blocks.at(-1)?.state ?? {}
-          const [k, said, id] = [
-            globalThis.String(v["k"]),
-            R.clean(globalThis.String(v["v"])),
-            globalThis.String(at["id"])
-          ]
+          const k = globalThis.String(v["k"])
+          const said = R.clean(globalThis.String(v["v"]))
+          const id = cx.scope.id ?? ""
           const bad = (what: string) => R.expected(cx, `a field of ${what}, found "${k}"`)
-          if (at["el"] === true) {
+          if (cx.scope.el === true) {
             const e = s.els.get(id)
             if (e && k === "type") return void (e.type ??= said)
             if (e && k === "docref") return void (e.reference ??= said)

@@ -136,8 +136,10 @@ export const carry = (look: Look.Override | undefined, line: (r: Look.Rule) => s
 }
 
 /** A `class a,b name1,name2` line: `apply` gets each id with each class name. */
-export const classLine = <S>(apply: (s: S, id: string, name: string, cx: Grammar.Context<S>) => void) =>
-  rest<S>("class", (s, t, cx) => {
+export const classLine = <S, B = Grammar.NoScope>(
+  apply: (s: S, id: string, name: string, cx: Grammar.Context<S, B>) => void
+) =>
+  rest<S, B>("class", (s, t, cx) => {
     const [ids, names = ""] = String.split(String.trim(t), /\s+/)
     for (const id of String.split(ids, ",")) {
       for (const name of String.split(names, ",")) apply(s, String.trim(id), name, cx)
@@ -189,17 +191,40 @@ export const applyStyles = (
   }
 }
 
+/** The scope of a group block (a subgraph, a flow): its id, and the ids first named inside it. */
+export type Group = { readonly id: string; readonly seen: Set<string> }
+
+/**
+ * A group block's open line: the group `id` in `groups` (made by `make` with its parent, the enclosing group's id,
+ * when it is new; its span kept under `spanKey`), and the block's scope set to it with nothing seen yet.
+ */
+export const openGroup = <S, B extends Group, V>(
+  cx: Grammar.Context<S, B>,
+  groups: Map<string, V>,
+  id: string,
+  make: (parent: string | undefined) => NoInfer<V>,
+  spans: Map<string, Problem.Span>,
+  spanKey: string
+): V => {
+  const parent = cx.enclosing("id", 1)
+  const group = ensure(groups, id, () => make(parent), spans, cx.span, spanKey)
+  cx.scope.id = id
+  cx.scope.seen = new Set<string>()
+  return group
+}
+
 /**
  * A block's close, for grammars whose blocks own the parts first named inside them: each id the block saw (its `seen`)
  * without an owner gets the block's id.
  */
-export const closeOwner = <S>(ownerOf: (s: S) => Map<string, string>) => (s: S, cx: Grammar.Context<S>): void => {
-  const { id, seen } = cx.blocks.at(-1)?.state ?? {}
-  const owner = ownerOf(s)
-  if (typeof id === "string" && seen instanceof Set) {
-    for (const n of seen) if (typeof n === "string" && !owner.has(n)) owner.set(n, id)
+export const closeOwner =
+  <S, B extends Group>(ownerOf: (s: S) => Map<string, string>) => (s: S, cx: Grammar.Context<S, B>): void => {
+    const { id, seen } = cx.scope
+    const owner = ownerOf(s)
+    if (id !== undefined && seen !== undefined) {
+      for (const n of seen) if (!owner.has(n)) owner.set(n, id)
+    }
   }
-}
 
 /**
  * The trailing layout rules that only set a group's direction (a `Group` rule with `direction` for one of `groups`):

@@ -9,7 +9,6 @@ import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
@@ -32,7 +31,9 @@ const init = () => ({
   rules: R.arr<Look.Rule>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+/** An open boundary's scope: its id. */
+type Scope = { readonly id: string }
+type Cx = Grammar.Context<State, Scope>
 
 const HEADERS = ["C4Context", "C4Container", "C4Component", "C4Dynamic", "C4Deployment"]
 const LEVELS = ["context", "container", "component", "dynamic", "deployment"] as const
@@ -69,8 +70,7 @@ const BOUNDS: Readonly<Record<string, readonly [Bd["kind"], ReadonlyArray<string
 }
 
 /** The id of the innermost open block that has one, or "". */
-const parentOf = (cx: Cx): string =>
-  Option.getOrElse(Array.findLast(cx.blocks, (b) => Option.liftPredicate(b.state["id"], Predicate.isString)), () => "")
+const parentOf = (cx: Cx): string => cx.enclosing("id") ?? ""
 const put = (o: object, key: string, v: string | undefined): void => {
   if (v === "") Reflect.deleteProperty(o, key)
   else if (v !== undefined) Reflect.set(o, key, v)
@@ -352,7 +352,7 @@ const lines = (text: string): Array<Grammar.Line> => {
 
 /** The C4 grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State>({
+  Grammar.make<Model, State, Scope>({
     keyword: "C4Context",
     aliases: HEADERS.slice(1),
     init,
@@ -423,7 +423,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
             ["link", f["link"]],
             ["boundary", parentOf(cx)]
           ])
-          Object.assign(cx.blocks.at(-1)?.state ?? {}, { id })
+          cx.scope.id = id
         }
       },
       close: "}"

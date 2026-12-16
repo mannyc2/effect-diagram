@@ -33,8 +33,10 @@ const init = () => ({
   destroy: R.arr<string>()
 })
 type State = ReturnType<typeof init>
-type P = Grammar.Pattern<State>
-type Cx = Grammar.Context<State>
+/** An open block's scope: the box it draws, or the step (a loop, an alt…) it is. */
+type Scope = { readonly box: string; readonly step: string }
+type P = Grammar.Pattern<State, Scope>
+type Cx = Grammar.Context<State, Scope>
 
 // dprint-ignore: a table
 const NAMED: Readonly<Record<string, string>> = {
@@ -123,9 +125,8 @@ const participant = (s: State, name: string, cx: Cx): R.Mut<Participant> | undef
 
 /** A participant declared in a box stands in it; one in a box already is refused another. */
 const intoBox = (p: R.Mut<Participant>, cx: Cx) => {
-  // pattern-exception: PAT-04 — the box a participant is declared in, for every participant read (bench: sequence parse 1.049 with this lookup, the step's and the arrow's through Effect with the label reader and line splitter, 1.006 native)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-array
-  const box = cx.blocks.map((b) => b.state["box"]).find(Predicate.isString)
+  // The outermost box open: a box inside a box is in it.
+  const box = Option.getOrUndefined(Array.findFirst(cx.blocks, (b) => Option.fromUndefinedOr(b.scope.box)))
   if (box === undefined) return
   if (p.box !== undefined && p.box !== box) {
     const message = `${p.id} is in a box already and can't be in another; declare each participant inside one box only`
@@ -188,8 +189,7 @@ const boxLine: P = {
       ...(label.wrap === undefined ? {} : { wrap: label.wrap })
     }) - 1
     cx.track("boxes", idx)
-    const own = cx.blocks.at(-1)
-    if (own !== undefined) own.state["box"] = id
+    cx.scope.box = id
   }
 }
 
@@ -225,11 +225,8 @@ const menuLine: P = {
   }
 }
 
-// pattern-exception: PAT-04 — the innermost block a step is in, for every step read (bench: sequence parse 1.049 with this lookup, the box's and the arrow's through Effect with the label reader and line splitter, 1.006 native)
-/* oxlint-disable effecttsgo/prefer-effect-array */
-const within = (cx: Cx, own = false): string | undefined =>
-  (own ? cx.blocks.slice(0, -1) : cx.blocks).map((b) => b.state["step"]).findLast(Predicate.isString)
-/* oxlint-enable effecttsgo/prefer-effect-array */
+/** The innermost step a line is in, past its own block when it opens one (`own`). */
+const within = (cx: Cx, own = false): string | undefined => cx.enclosing("step", own ? 1 : 0)
 const push = (s: State, cx: Cx, step: Exclude<Step, { readonly type: "else" | "and" | "option" }>, own = false) => {
   const parent = within(cx, own)
   cx.track("steps", s.steps.push(parent === undefined ? step : { ...step, in: parent }) - 1)
@@ -346,8 +343,7 @@ const blockLine: P = {
     const n = (s.count.get(type) ?? 0) + 1
     const id = `${type}${n}`
     s.count.set(type, n)
-    const own = cx.blocks.at(-1)
-    if (own !== undefined) own.state["step"] = id
+    cx.scope.step = id
     const label = String.trim(globalThis.String(v["label"] ?? ""))
     const text = label === "" ? {} : type === "rect" ? { color: label } : { label: words(label).text }
     push(s, cx, { type, id, ...text, ...(v["kind"] === "par_over" ? { over: true } : {}) }, true)
@@ -411,7 +407,7 @@ const readFront = (m: Model, path: string, value: unknown): Model | undefined =>
 
 /** The sequence grammar. Writing reports what Mermaid cannot hold (`lossy`). */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State>({
+  Grammar.make<Model, State, Scope>({
     keyword: "sequenceDiagram",
     init,
     ignoreCase: true,

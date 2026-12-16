@@ -27,27 +27,34 @@ export const safeCodePoint = (cp: number, fallback: string): string =>
     ? globalThis.String.fromCodePoint(cp)
     : fallback
 
+/**
+ * `s` with each match of `re` replaced by what `by` makes of it and its groups: `String.prototype.replace` with a
+ * replacer, which effect/String's `replace` does not take. The kit's and the types' one place to call it.
+ */
+export const replaceWith = (s: string, re: RegExp, by: (match: string, ...groups: Array<string>) => string): string =>
+  // pattern-exception: PAT-04 — a replacer function (no Effect form: String.replace takes no replacer function)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  s.replace(re, by)
+
 /** Strips outer quotes and markdown backticks, turns `<br>` into `\n`, and decodes `#entity;` safely (S4). */
 export const clean = (raw: string): string => {
   let t = String.trim(raw)
   // The outer quotes and backticks by index: this runs on every label read.
   if (t.length > 1 && t[0] === "\"" && t[t.length - 1] === "\"") t = String.slice(t, 1, -1)
   if (t.length > 1 && t[0] === "`" && t[t.length - 1] === "`") t = String.slice(t, 1, -1)
-  // pattern-exception: PAT-04 — an entity decoded by its name or number (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  return String.replace(t, /<br\s*\/?>/gi, "\n").replace(
+  return replaceWith(
+    String.replace(t, /<br\s*\/?>/gi, "\n"),
     /#(\w+);/g,
-    (all, e: string) => /^\d+$/.test(e) ? safeCodePoint(globalThis.Number(e), all) : entity(all, e)
+    (all, e = "") => /^\d+$/.test(e) ? safeCodePoint(globalThis.Number(e), all) : entity(all, e)
   )
 }
 
 /** `clean` plus HTML/XML `&nbsp;` / `&#123;` entities (used by `block`). */
 export const cleanXml = (raw: string): string =>
-  // pattern-exception: PAT-04 — an entity decoded by its name or number (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  clean(raw).replace(
+  replaceWith(
+    clean(raw),
     /&(#\d+|nbsp|amp|lt|gt|quot|apos);/g,
-    (all, e: string) =>
+    (all, e = "") =>
       String.startsWith(e, "#") ? safeCodePoint(globalThis.Number(String.slice(e, 1)), all) : entity(all, e)
   )
 
@@ -62,11 +69,44 @@ export const chartQuote = (s: string): string => `"${String.replace(String.repla
 /** `chartQuote` with line breaks written as `\n`. */
 export const escapeQuote = (s: string): string =>
   `"${String.replace(String.replace(String.replace(s, /\\/g, "\\\\"), /"/g, "\\\""), /\n/g, "\\n")}"`
-/** The text inside double quotes, its `\` escapes undone; text without quotes as it is. */
-export const unquote = (s: string): string =>
-  s.length >= 2 && String.startsWith(s, "\"") && String.endsWith(s, "\"")
-    ? String.replace(String.slice(s, 1, -1), /\\(.)/g, "$1")
-    : s
+/** No escape but `\x` for `x`. */
+const PLAIN_ESCAPES: Readonly<Record<string, string>> = {}
+
+/**
+ * `s` with each `\x` escape undone: `x` as `escapes` maps it (`{ n: "\n" }`), else `x` itself. A `\` before a
+ * line break stays as it is unless `breaks`.
+ */
+export const unescape = (s: string, escapes = PLAIN_ESCAPES, breaks = false): string =>
+  String.includes(s, "\\") ? replaceWith(s, breaks ? /\\(.)/gs : /\\(.)/g, (_, c = "") => escapes[c] ?? c) : s
+
+/** How `unquote` reads a quoted string. */
+export interface Quoting {
+  /**
+   * Single quotes too, besides double ones: `"''"` reads a doubled quote inside them as one (`'it''s'`); `"\\"` undoes
+   * their escapes as in double quotes. None: single quotes stay.
+   */
+  readonly single?: "''" | "\\" | undefined
+  /** What a `\x` escape stands for besides `x` (`{ n: "\n" }`); `false`: a `\` is text, no escape. */
+  readonly escapes?: Readonly<Record<string, string>> | false | undefined
+  /** Whether a `\` before a line break escapes it (`unescape`'s `breaks`). */
+  readonly breaks?: boolean | undefined
+}
+
+/**
+ * The text inside quotes, its `\` escapes undone (`unescape`); text without quotes as it is. Double quotes by default,
+ * single ones too as `o.single` says.
+ */
+export const unquote = (s: string, o?: Quoting): string => {
+  if (s.length < 2) return s
+  const [first, last] = [s[0], s[s.length - 1]]
+  const inside = String.slice(s, 1, -1)
+  if (first === "'" && last === "'" && o?.single !== undefined) {
+    return o.single === "''" ? String.replace(inside, /''/g, "'") : escaped(inside, o)
+  }
+  return first === "\"" && last === "\"" ? escaped(inside, o) : s
+}
+const escaped = (inside: string, o: Quoting | undefined): string =>
+  o?.escapes === false ? inside : unescape(inside, o?.escapes ?? PLAIN_ESCAPES, o?.breaks === true)
 
 /** A number written without scientific notation. */
 export const written = (v: number): string => {

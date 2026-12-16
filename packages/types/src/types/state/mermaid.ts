@@ -10,7 +10,6 @@ import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
-import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { StateDiagram } from "./index.ts"
@@ -44,16 +43,15 @@ const init = () => ({
   later: R.arr<readonly [string, (st: D | undefined) => unknown]>()
 })
 type State = ReturnType<typeof init>
-type Cx = Grammar.Context<State>
+/** An open block's scope: the composite state (or region) it opens, or the note it writes. */
+type Opened = { readonly scope: Scope; readonly note: Note }
+type Cx = Grammar.Context<State, Opened>
 
-const isScope = (u: unknown): u is Scope => typeof u === "object" && u !== null && "seq" in u
-const isNote = (u: unknown): u is Note => typeof u === "object" && u !== null && "text" in u
 /** The innermost open scope, else the top. */
-const scopeOf = (s: State, cx: Cx): Scope =>
-  Option.getOrElse(Array.findLast(cx.blocks, (b) => Option.liftPredicate(b.state["scope"], isScope)), () => s.root)
+const scopeOf = (s: State, cx: Cx): Scope => cx.enclosing("scope") ?? s.root
 const enter = (s: State, cx: Cx, scope: Scope): void => {
   s.scopes.push(scope)
-  Object.assign(cx.blocks.at(-1)?.state ?? {}, { scope })
+  cx.scope.scope = scope
 }
 
 const KINDS: Readonly<Record<string, St["kind"]>> = { fork: "fork", join: "join", choice: "choice" }
@@ -241,7 +239,7 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
   })
 }
 
-const structBlock: Grammar.Block<State> = {
+const structBlock: Grammar.Block<State, Opened> = {
   open: {
     pattern: "state {rest:Rest}{",
     read: (s, v, cx) => {
@@ -258,26 +256,27 @@ const structBlock: Grammar.Block<State> = {
     }
   }]
 }
-const noteBlock: Grammar.Block<State> = {
+const noteBlock: Grammar.Block<State, Opened> = {
   open: {
     pattern: "note {side:Word} of {id:Id}",
     slots: { side: { _tag: "Word", of: ["left", "right"] } },
-    read: (s, v, cx) =>
-      void Object.assign(cx.blocks.at(-1)?.state ?? {}, { note: noteOf(s, cx, v["side"], v["id"], "") })
+    read: (s, v, cx) => void (cx.scope.note = noteOf(s, cx, v["side"], v["id"], ""))
   },
   close: "end note",
   body: [{
     pattern: "{t:Rest}",
     read: (_, v, cx) => {
-      const n = cx.blocks.at(-1)?.state["note"]
-      if (isNote(n)) n.text = Array.join(Array.filter([n.text, String.trim(globalThis.String(v["t"]))], Boolean), "\n")
+      const n = cx.scope.note
+      if (n !== undefined) {
+        n.text = Array.join(Array.filter([n.text, String.trim(globalThis.String(v["t"]))], Boolean), "\n")
+      }
     }
   }]
 }
 
 /** The state diagram grammar. */
 export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
-  Grammar.make<Model, State>({
+  Grammar.make<Model, State, Opened>({
     keyword: "stateDiagram",
     aliases: ["stateDiagram-v2"],
     init,

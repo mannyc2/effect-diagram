@@ -43,16 +43,18 @@ export const readMeta = <S extends Titled>(s: S, t: string): S | undefined => {
 }
 
 /** A line that starts with `word`: `read` gets the rest of it. */
-export const rest = <S>(
+export const rest = <S, B = Grammar.NoScope>(
   word: string,
-  read: (s: S, rest: string, cx: Grammar.Context<S>) => S | void
-): Grammar.Pattern<S> => ({
+  read: (s: S, rest: string, cx: Grammar.Context<S, B>) => S | void
+): Grammar.Pattern<S, B> => ({
   pattern: `${word} {rest:Rest}`,
   read: (s, v, cx) => read(s, globalThis.String(v["rest"] ?? ""), cx)
 })
 
 /** Any line: `read` gets all of it, as a grammar's catch-all. */
-export const stmt = <S>(read: (s: S, text: string, cx: Grammar.Context<S>) => S | void): Grammar.Pattern<S> => ({
+export const stmt = <S, B = Grammar.NoScope>(
+  read: (s: S, text: string, cx: Grammar.Context<S, B>) => S | void
+): Grammar.Pattern<S, B> => ({
   pattern: "{s:Rest}",
   read: (s, v, cx) => read(s, globalThis.String(v["s"] ?? ""), cx)
 })
@@ -68,11 +70,11 @@ export const header = <S>(...words: ReadonlyArray<string>): Grammar.Pattern<S> =
  * A header that may carry a direction (`flowchart LR`): `set` gets it, and a word that is no direction fails the line.
  * `onWord` sees which of `words` it was.
  */
-export const directedHeader = <S>(
+export const directedHeader = <S, B = Grammar.NoScope>(
   words: ReadonlyArray<string>,
-  set: (s: S, d: Layout.Direction, kw: string, cx: Grammar.Context<S>) => void,
-  onWord?: (s: S, kw: string, cx: Grammar.Context<S>) => void
-): Grammar.Pattern<S> => ({
+  set: (s: S, d: Layout.Direction, kw: string, cx: Grammar.Context<S, B>) => void,
+  onWord?: (s: S, kw: string, cx: Grammar.Context<S, B>) => void
+): Grammar.Pattern<S, B> => ({
   pattern: "{kw}{rest:Rest}",
   slots: { kw: { _tag: "Word", of: words } },
   read: (s, v, cx) => {
@@ -86,7 +88,9 @@ export const directedHeader = <S>(
 })
 
 /** A `direction TB` line (or TD, BT, LR, RL): `set` gets the layout direction. */
-export const direction = <S>(set: (s: S, d: Layout.Direction, cx: Grammar.Context<S>) => void): Grammar.Pattern<S> => ({
+export const direction = <S, B = Grammar.NoScope>(
+  set: (s: S, d: Layout.Direction, cx: Grammar.Context<S, B>) => void
+): Grammar.Pattern<S, B> => ({
   pattern: "direction {d:Word}",
   slots: { d: { _tag: "Word", of: ["TB", "TD", "BT", "LR", "RL"] } },
   read: (s, v, cx) => set(s, DIRECTIONS[globalThis.String(v["d"])] ?? "TB", cx)

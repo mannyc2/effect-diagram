@@ -6,7 +6,7 @@ import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import { clean, quote } from "./text.ts"
+import { clean, quote, unquote } from "./text.ts"
 
 /** Joins logical lines while `more(current)` holds. */
 export const joinLines = (text: string, more: (line: string) => boolean): Array<Grammar.Line> => {
@@ -71,28 +71,43 @@ export const braced = (text: string, stripComments = false): Array<Grammar.Line>
 /** Single-row RFC 4180 CSV splitter returning `Result.fail` on an unclosed quote. */
 export const csvRow = (row: string): Result.Result<Array<string>, string> => {
   const out: Array<string> = []
-  let [cell, quoted, was] = ["", false, false]
+  let cell = ""
+  let quoted = false
+  // Whether the cell was quoted: a quoted cell keeps its spaces, a bare one is trimmed.
+  let was = false
+  const endCell = () => {
+    out.push(was ? cell : String.trim(cell))
+    cell = ""
+    was = false
+  }
   for (let i = 0; i < row.length; i++) {
     const c = row[i] ?? ""
-    if (quoted && c === "\"" && row[i + 1] === "\"") [cell, i] = [cell + "\"", i + 1]
-    else if (c === "\"") [quoted, was] = [!quoted, true]
-    else if (c === "," && !quoted) [out[out.length], cell, was] = [was ? cell : String.trim(cell), "", false]
+    if (quoted && c === "\"" && row[i + 1] === "\"") {
+      cell += "\""
+      i++
+    } else if (c === "\"") {
+      quoted = !quoted
+      was = true
+    } else if (c === "," && !quoted) endCell()
     else cell += c
   }
   if (quoted) return Result.fail(`a quote is not closed: ${String.slice(row, 0, 60)}`)
-  out.push(was ? cell : String.trim(cell))
+  endCell()
   return Result.succeed(out)
 }
 
 /** Splits `a, "b, c", d` at commas outside double quotes (respecting `\"` escapes). */
 export const splitComma = (inside: string): Array<string> => {
   const out: Array<string> = []
-  let [cur, quoted] = ["", false]
+  let cur = ""
+  let quoted = false
   for (let i = 0; i < inside.length; i++) {
     const c = inside[i] ?? ""
     if (quoted && c === "\\" && i + 1 < inside.length) cur += c + (inside[++i] ?? "")
-    else if (c === "," && !quoted) [out[out.length], cur] = [String.trim(cur), ""]
-    else {
+    else if (c === "," && !quoted) {
+      out.push(String.trim(cur))
+      cur = ""
+    } else {
       if (c === "\"") quoted = !quoted
       cur += c
     }
@@ -101,11 +116,23 @@ export const splitComma = (inside: string): Array<string> => {
   return out
 }
 
-/** The `key: value` pairs inside `@{ … }` (a value quoted, or up to the next comma), each value cleaned (`clean`). */
-export const metaOf = (t: string): Map<string, string> =>
-  new Map(
-    Array.map([...String.matchAll(t, /(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g)], ([, k = "", v = ""]) => [k, clean(v)])
+const PAIRS = /(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g
+const SINGLE_PAIRS = /(\w+)\s*:\s*("[^"]*"|'(?:[^']|'')*'|[^,]*?)\s*(?:,|$)/g
+
+/**
+ * The `key: value` pairs inside `@{ … }` (a value quoted, or up to the next comma), each value cleaned (`clean`). With
+ * `single`, a value may be single-quoted too, `''` in it standing for a quote (`label: 'it''s'`): taken as it is
+ * written, not cleaned.
+ */
+export const metaOf = (t: string, o?: { readonly single?: boolean | undefined }): Map<string, string> => {
+  const single = o?.single === true
+  return new Map(
+    Array.map([...String.matchAll(t, single ? SINGLE_PAIRS : PAIRS)], ([, k = "", v = ""]) => [
+      k,
+      single && String.startsWith(v, "'") ? unquote(v, { single: "''" }) : clean(v)
+    ])
   )
+}
 
 /**
  * `@{ … }` metadata to write: `first` as given, then each pair as `key: "value"` (`quote`); empty when there is

@@ -53,7 +53,7 @@ const header: Grammar.Pattern<State> = {
   pattern: "xychart{rest:Rest}",
   read: (s, v, cx) => {
     const t = /^(?:-beta)?\s*(horizontal|vertical)?$/.exec(String.trim(globalThis.String(v["rest"] ?? "")))
-    if (t === null) return cx.fail(`the xychart header does not read: xychart${v["rest"]}`)
+    if (t === null) return cx.fail(`the xychart header does not read: xychart${Grammar.text(v, "rest")}`)
     if (t[1] === "horizontal" || t[1] === "vertical") s.orientation = t[1]
   }
 }
@@ -71,7 +71,11 @@ const axis = (name: "x" | "y"): Grammar.Pattern<State> => ({
       if (name === "x") [s.xRange, s.categories, s.xSpan] = [at, undefined, cx.span]
       else s.yRange = at
     } else if (list !== null && name === "x") {
-      ;[s.categories, s.xRange, s.xSpan] = [Array.map(R.splitComma(list[1] ?? ""), R.unquote), undefined, cx.span]
+      ;[s.categories, s.xRange, s.xSpan] = [
+        Array.map(R.splitComma(list[1] ?? ""), (c) => R.unquote(c)),
+        undefined,
+        cx.span
+      ]
     } else if (r !== "") {
       cx.fail(
         `${name}-axis takes a title, then ${name === "x" ? "[categories] or " : ""}min --> max: ${

@@ -118,10 +118,14 @@ const placeAll = (
   )
 }
 
+/** The most passes a draw runs: past them, graphs still unplaced fail it (`LayoutFailed`). */
+const PASSES = 32
+
 /**
  * The drawing's part of a draw, once measured: layout in slices within the budget, then painting. The graphs a pass
  * asks an engine that waits, or the solver in context, to place are placed together, and the drawing drawn again with
- * them, until it asks for none it lacks (at most 32 passes).
+ * them, until it asks for none it lacks; a drawing still asking after `PASSES` fails with `LayoutFailed`, rather than
+ * painting what it asked for placed at nothing.
  */
 const drawMeasured = <M>(
   self: Drawable<M>,
@@ -136,9 +140,10 @@ const drawMeasured = <M>(
     const solver = yield* solverIn
     const known: Array<Pipeline.Wanted> = []
     const meet = Pipeline.waiting(known, Option.getOrUndefined(Option.map(solver, (s) => s.capabilities)))
-    for (let round = 0;; round++) {
+    // The look, styles and settings are each pass's alike: only what the engines placed between passes changes.
+    const p = Pipeline.prepare(self, model, { ...options, look, engines, measure }, meet)
+    for (let round = 1;; round++) {
       const began = clock.monotonicTimeNanosUnsafe()
-      const p = Pipeline.prepare(self, model, { ...options, look, engines, measure }, meet)
       const fitted = yield* Effect.withSpan(
         Kernel.sliced(Pipeline.fit(self, model, p), budget),
         "effect-diagram/layout",
@@ -147,7 +152,11 @@ const drawMeasured = <M>(
         Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: String(e.max) }))
       )
       const unplaced = Array.filter(known, (w) => w.placed === undefined)
-      if (unplaced.length === 0 || round === 31) {
+      if (unplaced.length > 0 && round === PASSES) {
+        const detail = `${unplaced.length} graphs still unplaced after ${PASSES} passes`
+        return yield* new DrawError({ reason: "LayoutFailed", diagram: self.name, detail })
+      }
+      if (unplaced.length === 0) {
         // Painting is a slice of its own after a layout that ran past half a slice, by the fiber's `Clock` (as the
         // slices are timed): its monotonic time, as fine as `performance.now`.
         const finish = Effect.sync(() => Pipeline.finish(self, model, p, fitted))

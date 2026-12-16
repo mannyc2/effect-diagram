@@ -32,7 +32,7 @@ export const describe = (model: Flowchart): string => {
 }
 
 /**
- * The drawing's scene under a type's name: flowchart gives it as a visual (`./visual.ts`), swimlane as it is.
+ * The drawing's scene under a type's name: flowchart gives it as a visual (kit/Draw's `pictured`), swimlane as it is.
  * `measured`: what the attempt's `needs` measured, when it did (flowchart's); `adjust`: the type's change to the spec
  * for the attempt (swimlane's narrow lanes).
  */

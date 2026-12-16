@@ -4,6 +4,9 @@
  * way down, so connectors and callouts find their ends where their nodes are drawn and rubber-band their routes. A
  * mark draws the part of the nearest id given (`withId`: its own leaf's, else the container's it sits in), which is
  * what a press finds and a drag holds; a scene brought in (`fromScene`) keeps its marks' parts as they are.
+ *
+ * A visual that lays out as the prepared one (`sameLayout`) is drawn at its layout, repainted (`repaint`): no id is
+ * named anew, so each mark keeps the id Stage 1 gave it.
  */
 import * as Array from "effect/Array"
 import type * as Look from "../look/lookTypes.ts"
@@ -11,9 +14,12 @@ import { ID, move, times } from "../scene/outline.ts"
 import * as Plain from "../scene/scene.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
 import { originIn, poseMatrix } from "../scene/space.ts"
-import type { DrawnAs, Laid, Leaf } from "./laid.ts"
+import { sameLayout } from "./equal.ts"
+import { type DrawnAs, type Laid, type Leaf, walk } from "./laid.ts"
+import { repaintLeaf } from "./leaf.ts"
 import { beside, drawLink, type Drawn, type Sink } from "./links.ts"
 import { marked } from "./markers.ts"
+import { layoutChildren, type Node } from "./node.ts"
 import type { EvaluateOptions } from "./visualTypes.ts"
 
 /** What Stage 2 needs of a preparation. */
@@ -320,4 +326,58 @@ export const evaluate = (p: Prepared, o: EvaluateOptions): Scene.Scene => {
     ...(o.camera === undefined ? {} : { camera: o.camera })
   }
   return Plain.repaint(scene, p.look)
+}
+
+/**
+ * The laid nodes a node's own children were laid as, in `layoutChildren`'s order: not the frames a scope's surrounds
+ * add, nor what a custom layout lays under its children (its routes and extra marks).
+ */
+const ownChildren = (l: Laid): ReadonlyArray<Laid> => {
+  const own = Array.filter(l.children, (c) => c.role !== "extra")
+  return l.node._tag === "Custom" ? Array.drop(own, 1) : own
+}
+
+/**
+ * A laid tree as `next` paints it: each laid node takes its node in `next` (the two zipped by `layoutChildren`), a
+ * leaf the paint its node gives; what layout added of its own stays. Each link's nodes are the copies'. Undefined
+ * where the trees part, which `sameLayout` rules out.
+ */
+const repainted = (root: Laid, next: Node, look: Look.Look): Laid | undefined => {
+  const copies = new Map<Laid, Laid>()
+  let torn = false
+  const copy = (l: Laid, node: Node, parent: Laid | undefined): Laid => {
+    const [own, nodes] = [ownChildren(l), layoutChildren(node)]
+    torn ||= own.length !== nodes.length
+    const kids = new Map(Array.zip(own, nodes))
+    const out: Laid = {
+      ...l,
+      node,
+      leaf: l.node === node ? l.leaf : repaintLeaf(l.leaf, node, look),
+      link: l.link === undefined || (node._tag !== "Connect" && node._tag !== "Callout") ? l.link : node,
+      owner: { ...l.owner },
+      parent
+    }
+    copies.set(l, out)
+    out.children = Array.map(l.children, (c) => {
+      const n = kids.get(c)
+      return n === undefined ? c : copy(c, n, out)
+    })
+    return out
+  }
+  const out = copy(root, next, undefined)
+  walk(out, (l) => {
+    const targets = l.targets
+    if (targets !== undefined) l.targets = new Map(Array.map([...targets], ([k, t]) => [k, copies.get(t) ?? t]))
+  })
+  return torn ? undefined : out
+}
+
+/**
+ * `next` drawn at a preparation's layout, when it lays out as the visual prepared (`sameLayout`): each node painted
+ * as `next` paints it, under the id Stage 1 gave it. Undefined when `next` lays out otherwise.
+ */
+export const repaint = (p: Prepared, next: Node): Scene.Scene | undefined => {
+  if (!sameLayout(p.root.node, next)) return undefined
+  const root = repainted(p.root, next, p.look)
+  return root === undefined ? undefined : evaluate({ ...p, root }, {})
 }

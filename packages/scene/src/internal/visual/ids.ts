@@ -5,7 +5,9 @@
  *
  * A node's id is its own (`withId`, else its first name, qualified) the first time the tree gives it, else its number
  * under its parent's id (`v.0` under the root, `card:a.1` under `card:a`): so the marks inside a node with an id keep
- * their ids wherever it moves among the others. The root's number is `v` whatever the tree gives, so no id given moves
+ * their ids wherever it moves among the others. A node's children are numbered in the order layout lays them (a
+ * backdrop before what it is behind), the frames its surrounds draw behind them last: a surround added renumbers
+ * nothing it frames. The root's number is `v` whatever the tree gives, so no id given moves
  * the numbers under it. An own id given again, and a number some node's own id spells, take the first of `#2`, `#3`,
  * ... that nothing holds (`card:a#2`).
  *
@@ -14,11 +16,11 @@
  * its groups, is drawn apart. A scene brought in again, or another that spells the same ids, is drawn apart from the
  * first: each of its ids drawn already takes the first `#n` nothing holds, its marks' groups and its groups' parents
  * following them. With an id, its marks and groups take the id the node is drawn with as their prefix (`x/m`, and
- * `x#2/m` brought in again as `x`), as a custom layout's routes do (`v.0/e1`).
+ * `x#2/m` brought in again as `x`), as a custom layout's routes do (`v.0/e1`); a bulk leaf's take its qualify prefix
+ * (`p.m`). A scene leaf keeps the ids it was given (`leaf.ts`): they are named here, once.
  */
 import * as Array from "effect/Array"
-import * as String from "effect/String"
-import { type DrawnAs, type Laid, walk } from "./laid.ts"
+import { type DrawnAs, type Laid, qualified, walk } from "./laid.ts"
 
 /** What draws its id as a mark: a shape, or a link's line. The rest draw it, if at all, as a group. */
 const SHAPES = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Image", "Icon"])
@@ -27,13 +29,24 @@ const drawsMark = (l: Laid): boolean => l.link !== undefined || SHAPES.has(l.lea
 
 /**
  * An id a scene leaf brings, under the stem it is drawn with: a scene given an id prefixes its ids with the node's,
- * and a custom layout's routes are named under the node they sit in; any other keeps it.
+ * a custom layout's routes are named under the node they sit in, and a bulk leaf's marks under its qualify prefix;
+ * any other keeps it.
  */
 const under = (l: Laid, stem: string, id: string): string => {
-  if (l.node._tag === "FromScene" && l.node.prefix !== undefined) {
-    return `${stem}/${String.slice(id, l.node.prefix.length + 1)}`
-  }
-  return l.leaf._tag === "Marks" && l.leaf.scope === true ? `${stem}/${id}` : id
+  if (l.node._tag === "FromScene") return l.node.prefix === undefined ? id : `${stem}/${id}`
+  if (l.leaf._tag === "Marks" && l.leaf.scope === true) return `${stem}/${id}`
+  return l.node._tag === "Marks" ? qualified(l.prefix, id) : id
+}
+
+/**
+ * A node's children as they are numbered: its own, in the order layout lays them, then the frames its surrounds draw
+ * behind them (`settle.ts` lays those first, to draw them first).
+ */
+const numbered = (l: Laid): ReadonlyArray<Laid> => {
+  const own = Array.filter(l.children, (c) => c.role !== "extra")
+  return own.length === l.children.length
+    ? l.children
+    : [...own, ...Array.filter(l.children, (c) => c.role === "extra")]
 }
 
 /** The ids each kind of thing is drawn with. */
@@ -92,7 +105,7 @@ export const name = (root: Laid): ReadonlySet<string> => {
     held.add(l.id)
     const kind = drawsMark(l) ? given.marks : given.groups
     kind.add(l.id)
-    Array.forEach(l.children, (c, i) => visit(c, `${key}.${i}`, `${l.id}.${i}`, l))
+    Array.forEach(numbered(l), (c, i) => visit(c, `${key}.${i}`, `${l.id}.${i}`, l))
   }
   visit(root, "v", "v", undefined)
   /** An id a scene brings, as it is drawn: kept unless an id of its kind is drawn already. */

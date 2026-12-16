@@ -33,7 +33,6 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -50,7 +49,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import * as Fit from "./Fit.ts"
+import type * as Fit from "./Fit.ts"
 import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
 import { counted } from "./internal/kits/describe.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
@@ -485,17 +484,16 @@ const responsiveWith = <M, E>(
     const measure = yield* measureFor(look)
     const engines = Record.values((yield* Layout.Engines).engines)
     const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines })
-    const [units, fitted] = [Kernel.limits().maxUnits, new Map<number, Scene.Scene | undefined>()]
+    const [units, fitted] = [Kernel.limits().maxUnits, new Map<number, Pipeline.Fitted | undefined>()]
     const same = p.previous === undefined && Array.every(engines, (e) => "run" in e) &&
       Math.max(11, p.minText) === 12 &&
       Kernel.limits(yield* Kernel.Budget).maxUnits >= units
     const formAt = (w: number) =>
-      fitted.set(w, Fit.run(p.draw, self.forms, model, p.authored, { width: w, context: p.context }).step(units))
-        .get(w)?.fit.form ?? ""
+      fitted.set(w, Pipeline.fit(self, model, p, w).step(units)).get(w)?.scene.fit.form ?? ""
     return yield* Effect.forEach(cuts(formAt, { min, max }), ({ from }) => {
-      const scene = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
-      const drawn = scene === undefined ? totalWith(self, model, { ...rest, width: from }) : Effect.catchDefect(
-        Effect.sync(() => Pipeline.finish(self, model, p, scene)),
+      const shot = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
+      const drawn = shot === undefined ? totalWith(self, model, { ...rest, width: from }) : Effect.catchDefect(
+        Effect.sync(() => Pipeline.finish(self, model, p, shot)),
         (e) => Effect.succeed(Pipeline.failed(self.name, model, from, "omitted", e))
       )
       return Effect.map(drawn, (drawn) => ({ from, drawn }))
@@ -549,12 +547,12 @@ const toVisualWith = <M>(
   const p = Pipeline.prepare(self, model, { look, measure, engines, width, previous })
   const units = Kernel.limits().maxUnits
   const fitted = Pipeline.fit(self, model, p).step(units)
-  const drawn = fitted === undefined
-    ? Pipeline.failed(self.name, model, width, "too-large", units)
-    : Pipeline.finish(self, model, p, fitted)
-  const { prepared, scene } = drawn
+  const { drawn, visual } = fitted === undefined
+    ? { drawn: Pipeline.failed(self.name, model, width, "too-large", units), visual: undefined }
+    : Pipeline.finishWith(self, model, p, fitted)
+  const { scene } = drawn
   const solved = Array.some([...self.engines, ...engines], (e) => e.name === scene.engine)
-  return Pipeline.visualOf(prepared) ?? Parts.partsOf(scene, solved ? scene.engine : undefined)
+  return visual ?? Parts.partsOf(scene, solved ? scene.engine : undefined)
 }
 
 /**

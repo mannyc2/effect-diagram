@@ -32,7 +32,11 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
   Stream.callback<Drawn<M>, never, Text.TextMetrics>((queue) =>
     Effect.flatMap(Look.Current, (current) => {
       const theirs = Predicate.isObject(model) && Record.has(model, "look") ? model["look"] : undefined
-      const look = Look.merge(options?.look ?? current, isOverride(theirs) ? theirs : undefined)
+      // The look the drawing is painted in (`Pipeline.prepare`'s): the model's merged over the draw's, for its type.
+      const look = Look.forType(
+        Look.merge(options?.look ?? current, isOverride(theirs) ? theirs : undefined),
+        self.name
+      )
       let last: Scene.Scene | undefined
       const watch = (run: Kernel.Run<Picture>): Kernel.Run<Picture> => ({
         get units() {

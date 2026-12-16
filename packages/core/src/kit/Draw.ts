@@ -14,6 +14,8 @@
  * - The author's layout rules, for a type that places its parts itself: what a rule's targets name (`targetsOf`,
  *   `named`), `Nudge` after placement (`nudge`), or every rule reported unhonoured (`honorsNone`).
  * - The words a `describe` says: `counted` and `describeList`.
+ * - A drawing as a visual of its parts (`partsOf`, each leaf sized as a `Sizing` says), and a drawing given as one
+ *   (`pictured`: flowchart, sequence and pie draw theirs so).
  *
  * The family kits build on it: node-and-edge drawings through a layout engine, drawings on tracks, and charts.
  *
@@ -24,3 +26,4 @@ export * from "../internal/kits/dodge.ts"
 export * from "../internal/kits/draw.ts"
 export * from "../internal/kits/targets.ts"
 export * from "../internal/kits/unhonored.ts"
+export { partsOf, pictured, type Sizing } from "../internal/run/parts.ts"

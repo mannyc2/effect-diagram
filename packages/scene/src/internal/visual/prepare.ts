@@ -26,7 +26,7 @@ import { boxIn, type Env, type Laid, link, reach, walk } from "./laid.ts"
 import { lay, type Solve, type Solves } from "./layout.ts"
 import { fontOf } from "./leaf.ts"
 import * as Names from "./names.ts"
-import { childrenOf, isNode } from "./node.ts"
+import { isNode, layoutChildren } from "./node.ts"
 import type * as N from "./node.ts"
 import { route } from "./route.ts"
 import { settle } from "./settle.ts"
@@ -254,7 +254,7 @@ const fontsIn = (node: N.Node, look: Look.Look, out: Array<Text.Font>): void => 
       if (isNode(label)) fontsIn(label, look, out)
     }
   }
-  for (const c of childrenOf(node)) fontsIn(c, look, out)
+  for (const c of layoutChildren(node)) fontsIn(c, look, out)
 }
 
 /** The fonts a visual measures with: its texts', and the label step frames are labelled in. */

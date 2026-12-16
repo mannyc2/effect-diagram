@@ -11,9 +11,11 @@ import * as AgUi from "effect-diagram/AgUi"
 import * as Assets from "effect-diagram/Assets"
 import type * as Board from "effect-diagram/Board"
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
+import type * as Cli from "effect-diagram/Cli"
 import * as Look from "effect-diagram/Look"
 import type * as Flowchart from "effect-diagram/types/flowchart"
 import type * as LanguageModel from "effect/ai/LanguageModel"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import type * as EventLog from "effect/eventlog/EventLog"
 import * as Layer from "effect/Layer"
@@ -69,5 +71,16 @@ describe("the ecosystem integrations, used wrongly", () => {
     // @ts-expect-error TS2345 `layerTheme` takes a `Look`, not the name of one
     Look.layerTheme("dark")
     expect(Layer.isLayer(Look.layerTheme(Look.contrast))).toBe(true)
+  })
+
+  it("a config's slot may fetch over the host's HttpClient, and needs nothing else the host does not serve", () => {
+    const config = { assets: Assets.layerHttp({ allow: () => true }) } satisfies Cli.Config
+    expect(Layer.isLayer(config.assets)).toBe(true)
+    class Elsewhere extends Context.Service<Elsewhere, number>()("test/Elsewhere") {}
+    const needy = Layer.effectDiscard(Effect.service(Elsewhere))
+    // @ts-expect-error TS2375 the host serves no `Elsewhere`
+    // @effect-diagnostics-next-line missingLayerContext:off -- the error this line is here to show
+    const wrong = { assets: needy } satisfies Cli.Config
+    expect(Layer.isLayer(wrong.assets)).toBe(true)
   })
 })

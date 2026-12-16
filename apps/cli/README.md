@@ -55,14 +55,16 @@ A config's `assets` slot that leaves its `HttpClient` to the command fetches pic
 own client, which pins each request: it resolves the name itself, refuses it when any address it resolves to is
 loopback, link-local or private (a refusal no retry asks again), and connects to the addresses it checked, the next
 while one cannot be reached, the name kept for `Host` and TLS, so a name that answers otherwise when asked again (DNS
-rebinding) is never reached. `Cli.Config` does not type a slot that
-needs a client, so such a config goes without `satisfies`:
+rebinding) is never reached. `Cli.Config` types a slot that takes the command's client:
 
 ```ts
 // effect-diagram.config.ts
 import * as Assets from "effect-diagram/Assets"
+import type * as Cli from "effect-diagram/Cli"
 
-export default { assets: Assets.layerHttp({ allow: (url) => url.hostname === "img.example.com" }) }
+export default {
+  assets: Assets.layerHttp({ allow: (url) => url.hostname === "img.example.com" })
+} satisfies Cli.Config
 ```
 
 MIT licensed.

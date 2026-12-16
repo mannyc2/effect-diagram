@@ -5,6 +5,7 @@
  * module by its URL, as Bun would import it.
  */
 import { expect, layer } from "@effect/vitest"
+import * as Assets from "effect-diagram/Assets"
 import type * as Cli from "effect-diagram/Cli"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Layout from "effect-diagram/Layout"
@@ -75,6 +76,19 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli config", (it) => {
       } finally {
         process.chdir(cwd)
       }
+    }))
+
+  it.effect("a slot may take the host's HttpClient: under a host that serves none, it builds all the same", () =>
+    Effect.gen(function*() {
+      const { dir } = yield* folder("cli-config-http-")
+      const file = yield* config(
+        dir,
+        "http.ts",
+        exporting({ assets: Assets.layerHttp({ allow: () => true }) } satisfies Cli.Config)
+      )
+      // This host serves no client: the slot gets one that refuses every request, and the command runs.
+      const served = yield* run("--config", file, "types")
+      expect([served.exit._tag, names(served.printed)]).toEqual(["Success", ["flowchart", "pie"]])
     }))
 
   it.effect("each slot is built with the slots before it, and what it builds shadows the host's", () =>

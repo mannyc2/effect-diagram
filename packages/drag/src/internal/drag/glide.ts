@@ -200,7 +200,9 @@ export const adoptPending = <M, A>(m: Memory<M, A>): void => {
 /**
  * Whether the pointer walks to `p`: three samples before it (`trail`) and it each under the jitter from the last, the
  * first farther from it than the tremor's span. Tremor stays within the jitter of a still point, so two of its samples
- * lie within twice that; a pointer that comes to rest from steps past the jitter does not walk.
+ * lie within twice that; a pointer that comes to rest from steps past the jitter does not walk. A walk is no rest
+ * (`step`); read as a move too, it would clear BOX_BLEND, but slows a fade on a walk past what `follow` allows on
+ * Parcel's face (M5's m5-drag-parked).
  */
 const walks = (trail: ReadonlyArray<Point>, p: Point, jitter: number): boolean => {
   const [a, b, c] = trail
@@ -210,27 +212,28 @@ const walks = (trail: ReadonlyArray<Point>, p: Point, jitter: number): boolean =
 
 /**
  * A pointer sample at `p` (the scene's space) at `t` ms: tremor within the jitter of where the pointer last moved,
- * unless it walks (`Memory.trail`), else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
+ * else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
  * first, so a press held still matches nothing (drag-semantics 1). Under tremor nothing shown gives way, nor does it
  * give way back to what it changed from within the stickiness of where it changed, whichever combinator changed it
  * (law 3: a trial match finds the way back first). A vary's held part then goes as far as the sample pays toward
- * where the numbers it matched put it (`glideHeld`). Plain, O(states).
+ * where the numbers it matched put it (`glideHeld`), and the numbers it shows as far as the rest pays
+ * (`VaryMemory.rest`: tremor's time, but on a walk). Plain, O(states).
  */
 export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   if (!isFinitePoint(p)) return
   const { admit, admitMs, jitter } = m.feel
   // Where the frame before drew a held part on the pointer.
   const from = heldAt(m)
-  // Within the jitter of where the pointer last moved, and not on a walk (BOX_BLEND: a walk of steps under the jitter
-  // was read as tremor every other sample, paid by time).
+  const tremor = hyp(p, m.anchor) <= jitter
   m.trail = [...m.trail.slice(-2), m.pointer]
-  const tremor = hyp(p, m.anchor) <= jitter && !walks(m.trail, p, jitter)
   const elapsed = globalThis.Number.isFinite(t) ? Math.max(0, t - m.t) : 0
   const paid = tremor
     ? m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)
     : m.kernel.admission(hyp(p, m.pointer), admit)
-  // What the rest pays the numbers a vary shows, beyond what the move explains: its time, under tremor.
-  for (const v of m.varies.values()) v.rest = tremor ? paid : 0
+  // What the rest pays the numbers a vary shows, beyond what the move explains: its time, under tremor, but on a walk
+  // of steps under the jitter, read as tremor every other sample (BOX_BLEND, open), which no rest pays.
+  const rests = tremor && !walks(m.trail, p, jitter)
+  for (const v of m.varies.values()) v.rest = rests ? paid : 0
   if (!tremor) {
     m.anchor = p
     if (m.hold !== undefined) m.hold.free = true

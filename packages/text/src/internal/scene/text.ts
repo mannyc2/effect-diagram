@@ -74,7 +74,7 @@ const widthOf = (table: Text.Table, text: string, size: number, weight: number):
   return (units * size) / table.unitsPerEm
 }
 
-/* oxlint-enable effecttsgo/prefer-effect-string */
+/* oxlint-enable effecttsgo/prefer-effect-string, effecttsgo/prefer-effect-number */
 
 interface Seg {
   readonly text: string

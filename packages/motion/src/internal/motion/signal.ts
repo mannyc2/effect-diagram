@@ -23,6 +23,9 @@ export type TypeId = typeof TypeId
  */
 export type Extrapolate = "extend" | "clamp" | "identity" | "wrap"
 
+/** How a signal reads outside its range as it keeps it: a mode, or (a combinator's own) through what it is built over. */
+export type Mode = Extrapolate | "through"
+
 /** A signal that can't be read: a `computed` read again at a time it is being read at, or a time or rate that isn't. */
 // @effect-diagnostics-next-line schemaClassMissingBrand:off
 export class SignalError extends /*#__PURE__*/ Schema.TaggedError<SignalError>()("SignalError", {
@@ -46,8 +49,10 @@ export interface Signal<out A> extends Pipeable.Pipeable, Inspectable.Inspectabl
 /** A signal with what it reads inside its range and how it reads outside. */
 export interface Impl<A> extends Signal<A> {
   readonly raw: (ms: number) => A
-  readonly left: Extrapolate
-  readonly right: Extrapolate
+  /** Its formula carried on past its range (`extend`): a combinator's reads what it is built over carried on too. */
+  readonly extended: (ms: number) => A
+  readonly left: Mode
+  readonly right: Mode
 }
 
 /** A time in ms from a `Duration.Input`, checked for its kind, or a `SignalError("InvalidDuration")` thrown. */
@@ -72,12 +77,14 @@ export const frameCount = (durationMs: number, fps: Units.Fps): number => Units.
 
 const wrapped = (ms: number, d: number): number => (d > 0 ? ms - Math.floor(ms / d) * d : 0)
 
-const outside = <A>(self: Impl<A>, mode: Extrapolate, ms: number, edge: number): A => {
+const outside = <A>(self: Impl<A>, mode: Mode, ms: number, edge: number): A => {
   switch (mode) {
+    case "through":
+      return self.raw(ms)
     case "clamp":
       return self.raw(edge)
     case "extend":
-      return self.raw(ms)
+      return self.extended(ms)
     case "wrap":
       return self.raw(wrapped(ms, self.durationMs))
     case "identity": {
@@ -112,18 +119,23 @@ const Proto = {
   }
 }
 
-/** A signal of `durationMs` reading `raw` inside its range, `left` before it and `right` after it. */
+/**
+ * A signal of `durationMs` reading `raw` inside its range, `left` before it and `right` after it; `extended` past it
+ * when carried on (`raw` itself unless given).
+ */
 export const make = <A>(
   durationMs: number,
   raw: (ms: number) => A,
-  left: Extrapolate = "clamp",
-  right: Extrapolate = "clamp"
+  left: Mode = "clamp",
+  right: Mode = "clamp",
+  extended: (ms: number) => A = raw
 ): Impl<A> => {
   const d = Number.isNaN(durationMs) ? 0 : Math.max(0, durationMs)
   const self: Impl<A> = Object.assign(Object.create(Proto), {
     durationMs: d,
     duration: Number.isFinite(d) ? Duration.millis(d) : Duration.infinity,
     raw,
+    extended,
     left,
     right,
     sample: (ms: number): A =>
@@ -141,4 +153,7 @@ const isImpl = <A>(self: Signal<A>): self is Impl<A> =>
 
 /** A signal's own reading and extrapolation: a signal not made here reads through its `sample`. */
 export const implOf = <A>(self: Signal<A>): Impl<A> =>
-  isImpl(self) ? self : make(self.durationMs, self.sample, "extend", "extend")
+  isImpl(self) ? self : make(self.durationMs, self.sample, "through", "through")
+
+/** A signal read past its range as carried on (`extend`): its formula, a combinator's through its sources'. */
+export const extendedOf = <A>(self: Signal<A>): (ms: number) => A => implOf(self).extended

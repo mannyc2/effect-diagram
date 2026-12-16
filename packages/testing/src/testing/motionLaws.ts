@@ -13,6 +13,7 @@
  * @since 1.0.0
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Curve from "@effect-diagram/morph/Curve"
 import * as Transition from "@effect-diagram/morph/Transition"
 import * as Motion from "@effect-diagram/motion/Motion"
 import * as Preferences from "@effect-diagram/motion/Preferences"
@@ -306,11 +307,62 @@ const Reads = /*#__PURE__*/ Schema.Struct({
   t: /*#__PURE__*/ int(-3000, 3000)
 })
 
+/** `ease-in` carried past its ends (`Curve.Extrapolate` `extend`): its end's slope on, `x` share of the time. */
+const EASE_IN = /*#__PURE__*/ Curve.fromSpec("ease-in")
+const CARRIED = { left: "extend", right: "extend" } as const
+
+/** Why a signal carried on (`extend`) does not go on as its curve, or as what a combinator is built over, does. */
+const carriedOn = (r: typeof Reads.Type, line: (ms: number) => number): string | undefined => {
+  const { d, from, t, to } = r
+  const extend = <A>(s: Signal.Signal<A>) => Signal.extrapolate(s, { left: "extend", right: "extend" })
+  const curved = extend(Signal.number(from, to, { duration: d, curve: "ease-in" })).sample(t)
+  const want = from + (to - from) * EASE_IN.sample(t / d, d, CARRIED)
+  if (!near(curved, want)) return `an ease-in carried on reads ${curved}, not ${want}`
+  const s = Signal.number(from, to, { duration: d })
+  const reads: ReadonlyArray<readonly [string, number, number]> = [
+    ["a map", extend(Signal.map(s, (x) => x * 2)).sample(t), line(t) * 2],
+    // Inside its own range a delay reads its source as that reads: held before the source's start.
+    [
+      "a delay",
+      extend(Signal.delay(s, 10)).sample(t),
+      Number.between(t, { minimum: 0, maximum: d + 10 }) ? s.sample(t - 10) : line(t - 10)
+    ],
+    ["a stretch", extend(Signal.stretch(s, 2)).sample(t), line(t / 2)],
+    ["a reverse", extend(Signal.reverse(s)).sample(t), line(d - t)]
+  ]
+  for (const [what, got, wanted] of reads) {
+    if (!near(got, wanted)) return `${what} carried on reads ${got}, not ${wanted}`
+  }
+  return undefined
+}
+
+/** Why a loop, or a loop of a loop, does not read the line again every `d` ms, if it does not. */
+const loopsRead = (
+  r: typeof Reads.Type,
+  s: Signal.Signal<number>,
+  line: (ms: number) => number
+): string | undefined => {
+  const { d, from, t } = r
+  const inLoop = (n: number) => (t < 0 ? from : t >= n * d ? line(d) : line(t - Math.floor(t / d) * d))
+  const reads: ReadonlyArray<readonly [string, number, number]> = [
+    ["a loop of 3", Signal.loop(s, 3).sample(t), inLoop(3)],
+    ["a loop of 2 looped 3 times", Signal.loop(Signal.loop(s, 2), 3).sample(t), inLoop(6)],
+    ["an endless loop looped", Signal.loop(Signal.loop(s)).sample(t), inLoop(Infinity)]
+  ]
+  for (const [what, got, wanted] of reads) {
+    if (!near(got, wanted)) return `${what} reads ${got}, not ${wanted}`
+  }
+  return undefined
+}
+
 /**
  * A signal is a functor that reads outside its length as its mode says (Remotion's four): a line from `from` to `to`
  * over `d` ms, read at `t`, holds its ends (`clamp`), goes on (`extend`), reads again from the other end (`wrap`) or
  * gives the time (`identity`) past them; mapping by the identity or by two functions in turn changes nothing a
- * composite would not; and a signal reversed reads from its end, twice reversed as itself.
+ * composite would not; and a signal reversed reads from its end, twice reversed as itself. Carried on (`extend`), a
+ * curved signal (`ease-in`, whose end is steep) goes on along its curve carried on, and a map, a delay, a stretch and
+ * a reverse go on as what they are built over carried on does. A loop reads the line again every `d` ms, `n` times
+ * then its end; a loop of a loop of `m` and `n` reads as one of `m·n`, and a loop of an endless loop as that loop.
  */
 export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
@@ -343,6 +395,10 @@ export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResul
         if (!near(reversed, s.sample(d - back)) || !near(again, s.sample(back))) {
           return yield* broken({ d, from, to, t: back }, `reversed reads ${reversed}, twice ${again}`)
         }
+        const carried = carriedOn({ d, from, t, to }, line)
+        if (carried !== undefined) return yield* broken({ d, from, to, t }, carried)
+        const looped = loopsRead({ d, from, t, to }, s, line)
+        if (looped !== undefined) return yield* broken({ d, from, to, t }, looped)
       }),
     options
   )

@@ -50,7 +50,8 @@ const outside = (scene: Scene.Scene, part: string): ReadonlyMap<string, Scene.Ma
 
 /** Whether two scenes differ outside the held part: an edit moved, added or took away a mark the drag does not hold. */
 export const movesOutside = (from: Scene.Scene, to: Scene.Scene, part: string): boolean => {
-  const [was, now] = [outside(from, part), outside(to, part)]
+  const was = outside(from, part)
+  const now = outside(to, part)
   return was.size !== now.size || Array.some(Array.fromIterable(now), ([id, mark]) => !Equal.equals(was.get(id), mark))
 }
 

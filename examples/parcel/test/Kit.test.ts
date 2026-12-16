@@ -83,7 +83,8 @@ describe("Parcel against the kit", () => {
       }
       if (frame.hands === undefined) return
       for (const side of ["left", "right"] as const) {
-        const [point, film] = [scene.points[`hands.${side}`], frame.hands[side]]
+        const point = scene.points[`hands.${side}`]
+        const film = frame.hands[side]
         expect(Math.hypot((point?.x ?? NaN) - film.x, (point?.y ?? NaN) - film.y), side).toBeLessThanOrEqual(
           HANDS_WITHIN
         )

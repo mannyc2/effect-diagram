@@ -45,14 +45,13 @@ import {
   GUIDE_ATTACH,
   GUIDE_POSED,
   GUIDE_SHAPED,
-  int,
   type Move,
   placedOf
 } from "../internal/testing/attached.ts"
 import { CardSchema, GUIDE_NAMED, LayoutSchema, namedVisual, twice } from "../internal/testing/named.ts"
-import { broken, check } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import { broken, brokenIf, check } from "../internal/testing/run.ts"
+import { int } from "../internal/testing/schemas.ts"
+import type { LawOptions, LawResult } from "./models.ts"
 
 /** How a Visual law runs: how many visuals it draws, from which seed, a replay token, and the look. */
 export type VisualLawOptions = Pick<LawOptions, "runs" | "seed" | "replay" | "look">
@@ -127,7 +126,8 @@ export const ownership = (options?: VisualLawOptions): Effect.Effect<LawResult, 
       for (const [kind, r, s] of unnamed) {
         const clash = Visual.canvas(nodes(bs, refs)).pipe(Visual.withRelations([r, s]))
         const g = yield* failure(clash, { boxes: bs, relations: `two ${kind}s, no ids` }, options)
-        const [o0, o1] = [g.owners[0] ?? "", g.owners[1] ?? ""]
+        const o0 = g.owners[0] ?? ""
+        const o1 = g.owners[1] ?? ""
         const named = String.startsWith(r.id)(o0) && String.startsWith(s.id)(o1)
         if (g.reason !== "Overconstrained" || g.owners.length !== 2 || o0 === o1 || !named) {
           return yield* broken(
@@ -148,7 +148,8 @@ export const cycle = (options?: VisualLawOptions): Effect.Effect<LawResult, neve
   check("cycle", boxes(2), [GUIDE], (bs) =>
     Effect.gen(function*() {
       const refs = refsOf(bs)
-      const [a, b] = [refs[0] ?? Visual.ref("n0"), refs[1] ?? Visual.ref("n1")]
+      const a = refs[0] ?? Visual.ref("n0")
+      const b = refs[1] ?? Visual.ref("n1")
       const v = Visual.canvas(nodes(bs, refs)).pipe(Visual.withRelations([
         Visual.align("top", refs, { id: "tops" }),
         Visual.align("left", [a, b], { id: "ab" }),
@@ -207,7 +208,10 @@ const ordered = (c: OrderCase, refs: ReadonlyArray<Visual.Ref>): Visual.Visual<"
 /** Why the relations do not hold where they were drawn, if they do not: each by its own definition, to 1e-4 px. */
 const unheld = (p: Visual.PreparedVisual, c: OrderCase): Option.Option<string> => {
   const box = (i: number) => Option.getOrElse(p.boxOf(`n${i}`), () => ({ x: NaN, y: NaN, width: NaN, height: NaN }))
-  const [b0, b1, b2, b3] = [box(0), box(1), box(2), box(3)]
+  const b0 = box(0)
+  const b1 = box(1)
+  const b2 = box(2)
+  const b3 = box(3)
   const held: ReadonlyArray<readonly [string, number, number]> = [
     ["r0: n1's top at n0's", b1.y, b0.y],
     ["r1: n1's left the spacing after n0's right", b1.x, b0.x + b0.width + c.spacing],
@@ -238,7 +242,10 @@ export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<La
     (c) =>
       Effect.gen(function*() {
         const refs = refsOf(c.boxes)
-        const [n0, n1, n2, n3] = [refs[0], refs[1], refs[2], refs[3]]
+        const n0 = refs[0]
+        const n1 = refs[1]
+        const n2 = refs[2]
+        const n3 = refs[3]
         if (n0 === undefined || n1 === undefined || n2 === undefined || n3 === undefined) return
         const relations = [
           Visual.align("top", [n0, n1], { id: "r0" }),
@@ -250,7 +257,8 @@ export const prepareDeterminism = (options?: VisualLawOptions): Effect.Effect<La
         const shuffled = Array.flatMap(order, ([, i]) => Option.toArray(Array.get(relations, i)))
         const draw = (rs: ReadonlyArray<Visual.Relation>) =>
           prepared(ordered(c, refs).pipe(Visual.withRelations(rs)), c, options)
-        const [a, b] = [yield* draw(relations), yield* draw(shuffled)]
+        const a = yield* draw(relations)
+        const b = yield* draw(shuffled)
         if (!Equal.equals(a.scene, b.scene)) {
           return yield* broken(c, "the relations in another order drew another scene")
         }
@@ -333,7 +341,8 @@ export const cacheSound = (options?: VisualLawOptions): Effect.Effect<LawResult,
     ([start, steps]) =>
       Effect.gen(function*() {
         let bs: ReadonlyArray<Box> = start
-        const [one, other] = [cards(bs), cards(bs, true)]
+        const one = cards(bs)
+        const other = cards(bs, true)
         if (!Equal.equals(one, other) || Hash.hash(one) !== Hash.hash(other)) {
           return yield* broken(
             { start },
@@ -380,10 +389,10 @@ export const connectAttached = (options?: VisualLawOptions): Effect.Effect<LawRe
         const { boxAt, maps } = placedOf(c)
         for (const i of Array.makeBy(refs.length - 1, (i) => i)) {
           const why = detached(scene, `e${i}`, [boxAt(i), boxAt(i + 1)], c.route === "orthogonal", maps)
-          if (Option.isSome(why)) return yield* broken(c, why.value)
+          yield* brokenIf(c, why)
         }
         const leader = detached(scene, "note", [undefined, boxAt(0)], false, maps)
-        if (Option.isSome(leader)) return yield* broken(c, leader.value)
+        yield* brokenIf(c, leader)
       }),
     options
   )
@@ -510,7 +519,8 @@ const apart = (scene: Scene.Scene): Option.Option<string> => {
   if (Option.isSome(twice)) return Option.some(`group ${twice.value} is listed twice`)
   return Array.findFirst(ids, (id) => {
     const at = Array.flatMap(within, (gs, i) => (Array.contains(gs, id) ? [i] : []))
-    const [lo, hi] = [at[0] ?? 0, at[at.length - 1] ?? 0]
+    const lo = at[0] ?? 0
+    const hi = at[at.length - 1] ?? 0
     return at.length > 0 && hi - lo + 1 !== at.length
       ? Option.some(`group ${id}'s marks are split (${Array.join(Array.map(at, (i) => `${i}`), ", ")})`)
       : Option.none()
@@ -578,8 +588,7 @@ export interface IdsOptions extends VisualLawOptions {
  * those drawings instead.
  */
 export const idsOnce = (options?: IdsOptions): Effect.Effect<LawResult, never, Text.TextMetrics> => {
-  const onceIn = (scene: Scene.Scene, at: unknown) =>
-    Option.match(twice(scene), { onNone: () => Effect.void, onSome: (why) => broken(at, why) })
+  const onceIn = (scene: Scene.Scene, at: unknown) => brokenIf(at, twice(scene))
   if (options?.scenes !== undefined) {
     return check("idsOnce", undefined, options.scenes, ([name, scene]) => onceIn(scene, name), options)
   }

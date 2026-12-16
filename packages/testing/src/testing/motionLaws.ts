@@ -30,7 +30,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
-import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -39,12 +38,13 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
-import { broken, check, given, overModelsWith } from "../internal/testing/run.ts"
+import { leakFree } from "../internal/testing/leakFree.ts"
+import { broken, brokenIf, check, given, overModelsWith } from "../internal/testing/run.ts"
+import { finite, int } from "../internal/testing/schemas.ts"
 import { edits } from "./edits.ts"
-import type { LawResult } from "./law.ts"
-import { arbitrary, type LawOptions } from "./models.ts"
+import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import * as TestMotion from "./motion.ts"
-import { int, near, SHOWN } from "./motionClips.ts"
+import { near, SHOWN } from "./motionClips.ts"
 
 export { cameraScopeAndFollow, concurrentTargetClip, noSilentOverlap, specSchemaRoundTrip } from "./motionClips.ts"
 
@@ -64,7 +64,7 @@ const idsSaid = (message: string): ReadonlyArray<string> =>
     (at) => String.startsWith(" is ", at)(message) ? [String.slice(message, 0, at)] : []
   )
 
-const Zoom = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0.1, maximum: 4 }))
+const Zoom = /*#__PURE__*/ finite(0.1, 4)
 
 /**
  * A camera's small text is reported: the type's guide example and the models `arbitrary` draws, each drawn and
@@ -152,7 +152,8 @@ const slid = (
     Array.map(frame.marks, (m) => {
       // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
       const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
-      const [was, now] = [from.get(own) ?? [], to.get(own) ?? []]
+      const was = from.get(own) ?? []
+      const now = to.get(own) ?? []
       const box = drawnBox(frame, m)
       const at = (places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))
       if (was.length + now.length === 0) return Option.some(`${m.id} is in neither scene`)
@@ -206,14 +207,16 @@ export const reducedCuts = <M, E>(
     [...Array.map(first, (m) => [m, m] as const), ...Array.zip(first, Array.drop(first, 1))],
     ([a, b]) =>
       Effect.gen(function*() {
-        const [from, to] = [yield* draw(a), yield* draw(b)]
+        const from = yield* draw(a)
+        const to = yield* draw(b)
         const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
-        const [was, now] = [boxesOf(from), boxesOf(to)]
+        const was = boxesOf(from)
+        const now = boxesOf(to)
         for (const [i, frame] of frames.entries()) {
           // The first and the last frame are the two scenes themselves.
           if (frame === from || frame === to) continue
           const why = slid(was, now, frame)
-          if (Option.isSome(why)) return yield* broken({ from: a, to: b, frame: i }, why.value)
+          yield* brokenIf({ from: a, to: b, frame: i }, why)
         }
       }),
     options
@@ -258,7 +261,9 @@ export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<La
     [{ a: 200, b: 100, c: 300, o: 150, p: -100 }, { a: 100, b: 50, c: 50, o: 300, p: 300 }],
     (h) =>
       Effect.gen(function*() {
-        const [a, b, c] = [Motion.hold(h.a), Motion.hold(h.b), Motion.hold(h.c)]
+        const a = Motion.hold(h.a)
+        const b = Motion.hold(h.b)
+        const c = Motion.hold(h.c)
         const left = holdsOf(Motion.gen(function*(m) {
           yield m.seq([m.seq([a, m.overlap(h.o, b)]), m.overlap(h.p, c)])
         }))
@@ -288,10 +293,12 @@ const Frames = /*#__PURE__*/ Schema.Struct({
 const filmedOff = (frame: number, fps: Units.Fps, t: number): string | undefined => {
   const [num, den] = typeof fps === "number" ? [fps, 1] : fps
   const film = (durationMs: number) => Film.times({ durationMs, sample: () => SHOWN }, fps)
-  const [onEnd, past] = [film(t), film(t + 1e-3)]
+  const onEnd = film(t)
+  const past = film(t + 1e-3)
   const mid = Math.floor(frame / 2)
   const exact = BigInt(mid) * 1000n * BigInt(den)
-  const [whole, rest] = [globalThis.Number(exact / BigInt(num)), exact % BigInt(num)]
+  const whole = globalThis.Number(exact / BigInt(num))
+  const rest = exact % BigInt(num)
   const midAt = onEnd[mid] ?? globalThis.Number.NaN
   if (onEnd.length !== frame + 1 || onEnd[frame] !== t) {
     return `a film ${t} ms long is filmed in ${onEnd.length} frames, the last at ${onEnd[onEnd.length - 1]} ms`
@@ -323,13 +330,15 @@ export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawRes
         const fps = RATES[rate] ?? 30
         const [num, den] = typeof fps === "number" ? [fps, 1] : fps
         const exact = BigInt(frame) * 1000n * BigInt(den)
-        const [whole, rest] = [exact / BigInt(num), exact % BigInt(num)]
+        const whole = exact / BigInt(num)
+        const rest = exact % BigInt(num)
         const t = Units.frameTime(frame, fps)
         const at = { fps: `${num}/${den}`, frame }
         if (rest === 0n ? t !== globalThis.Number(whole) : Math.floor(t) !== globalThis.Number(whole)) {
           return yield* broken(at, `frame ${frame} is at ${t} ms, not ${whole} and ${rest}/${num} ms`)
         }
-        const [ends, past] = [Units.frameCount(t, fps), Units.frameCount(t + 1e-3, fps)]
+        const ends = Units.frameCount(t, fps)
+        const past = Units.frameCount(t + 1e-3, fps)
         if (ends !== frame + 1 || past !== frame + 2) {
           return yield* broken(at, `a film ${t} ms long has ${ends} frames and one a thousandth of a ms longer ${past}`)
         }
@@ -426,14 +435,16 @@ export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResul
           const got = Signal.extrapolate(s, { left: mode, right: mode }).sample(t)
           if (!near(got, want)) return yield* broken({ d, from, to, t, mode }, `${mode} reads ${got}, not ${want}`)
         }
-        const [f, g] = [(x: number) => x * 3 - 1, (x: number) => x / 2 + 7]
+        const f = (x: number) => x * 3 - 1
+        const g = (x: number) => x / 2 + 7
         const once = Signal.map(s, (x) => f(g(x))).sample(t)
         const twice = Signal.map(Signal.map(s, g), f).sample(t)
         if (Signal.map(s, (x) => x).sample(t) !== s.sample(t) || !near(once, twice)) {
           return yield* broken({ d, from, to, t }, `mapping in turn reads ${twice}, not ${once}`)
         }
         const back = Number.clamp(t, { minimum: 0, maximum: d })
-        const [reversed, again] = [Signal.reverse(s).sample(back), Signal.reverse(Signal.reverse(s)).sample(back)]
+        const reversed = Signal.reverse(s).sample(back)
+        const again = Signal.reverse(Signal.reverse(s)).sample(back)
         if (!near(reversed, s.sample(d - back)) || !near(again, s.sample(back))) {
           return yield* broken({ d, from, to, t: back }, `reversed reads ${reversed}, twice ${again}`)
         }
@@ -576,12 +587,14 @@ const playerRun = (p: Plays, reducedMotion: SubscriptionRef.SubscriptionRef<bool
     yield* TestClock.adjust(p.more)
     yield* drain
     const [one, two] = seen
-    const [prev, now] = [one.at(-2), one.at(-1)]
+    const prev = one.at(-2)
+    const now = one.at(-1)
     const here = moved(SHOWN, squareX(now))
     yield* player.interrupt(Motion.show(here, { duration: 400 }))
     yield* TestClock.adjust(1)
     yield* drain
-    const [before, carried] = [speedOver(prev, now), speedOver(now, one.at(-1))]
+    const before = speedOver(prev, now)
+    const carried = speedOver(now, one.at(-1))
     if (!(Math.abs(before) > 1) || !(Math.abs(carried - before * Math.exp(-0.045)) <= 0.05 * Math.abs(before))) {
       return yield* broken(p, `the square moves ${before} px/s before the interrupt and ${carried} px/s after`)
     }
@@ -619,21 +632,10 @@ export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<
     [{ first: 120, paused: 80, seek: 300, rate: 2, reduced: 20, more: 100 }],
     (p) =>
       Effect.gen(function*() {
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        const diagnostics = yield* FiberDiagnostics.make()
         const reducedMotion = yield* SubscriptionRef.make(false)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        yield* Effect.withSupervisor(playerRun(p, reducedMotion), diagnostics)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        yield* FiberDiagnostics.settle(diagnostics)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        const left = yield* FiberDiagnostics.snapshot(diagnostics)
-        // @effect-diagnostics-next-line experimentalApiUsage:off -- spec 03 §4 counts leaked fibers with FiberDiagnostics
-        const { started } = yield* FiberDiagnostics.stats(diagnostics)
+        const { left, started } = yield* leakFree(playerRun(p, reducedMotion))
         if (started === 0) return yield* broken(p, "no fiber was seen: the diagnostics watched nothing")
-        if (left.length > 0) {
-          return yield* broken(p, `${left.length} of ${started} fibers left running once the scope closed`)
-        }
+        if (left > 0) return yield* broken(p, `${left} of ${started} fibers left running once the scope closed`)
       }).pipe(
         // @effect-diagnostics-next-line strictEffectProvide:off -- the player's own clock: each play is an entry point
         Effect.provide(TestClock.layer())

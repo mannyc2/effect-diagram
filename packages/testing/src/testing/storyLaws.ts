@@ -33,19 +33,11 @@ import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { broken, check } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import { arbitrary, type LawOptions } from "./models.ts"
+import { brokenIf, check, checklist, counted, type Tally } from "../internal/testing/run.ts"
+import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import { addPart } from "./smallEditLaw.ts"
 
 const LAW = "storyInheritance"
-
-/** The first of `checks` that does not hold, as a failed law, else the law holding. */
-const first = (checks: ReadonlyArray<readonly [string, boolean]>): LawResult =>
-  Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
-    onNone: () => ({ law: LAW, ok: true }),
-    onSome: ([message]) => ({ law: LAW, ok: false, message })
-  })
 
 /** The parts a scene draws, sorted: what is compared. */
 const partsOf = (scene: Scene.Scene): ReadonlyArray<string> =>
@@ -167,7 +159,7 @@ export const storyInheritanceLaw = <M, E>(
   fresh: M,
   parts?: StoryParts
 ): Effect.Effect<LawResult, never, Text.TextMetrics> =>
-  Effect.map(inheritance(diagram, base, a, b, fresh, parts), first)
+  Effect.map(inheritance(diagram, base, a, b, fresh, parts), (checks) => checklist(LAW, checks))
 
 /** A change adding a part keyed `key` (`addPart`), the model as the type checks it; the model as it was if none. */
 const adding = <M, E>(diagram: Diagram.Diagram<M, E>, key: string) => (model: M): M =>
@@ -195,28 +187,23 @@ export const storyInheritanceProperty = <M, E>(
     const given = options?.models === undefined
       ? [example]
       : Array.map(options.models, (m) => Diagram.salvage(diagram, m).model)
-    const [a, b] = [adding(diagram, "story-a"), adding(diagram, "story-b")]
-    let toldApart = 0
-    const holds = ([base, fresh]: readonly [M, M]) =>
+    const a = adding(diagram, "story-a")
+    const b = adding(diagram, "story-b")
+    const holds = (tally: Tally) => ([base, fresh]: readonly [M, M]) =>
       Effect.flatMap(inheritance(diagram, base, a, b, fresh), ([apart, ...checks]) => {
         if (apart === undefined || !apart[1]) return Effect.void
-        toldApart++
-        return Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
-          onNone: () => Effect.void,
-          onSome: ([message]) => broken({ base, fresh }, message)
-        })
+        tally.checked++
+        return brokenIf(
+          { base, fresh },
+          Option.map(Array.findFirst(checks, ([, ok]) => !ok), ([message]) => message)
+        )
       })
-    return Effect.map(
+    return counted("no model's two changes were drawn apart", (tally) =>
       check<readonly [M, M], Text.TextMetrics>(
         LAW,
         options?.models === undefined ? Arbitrary.all([bases, arbitrary(diagram)]) : undefined,
         Array.map(Array.filter(given, editable), (m) => [m, example] as const),
-        holds,
+        holds(tally),
         options
-      ),
-      (r): LawResult =>
-        r.ok && toldApart === 0
-          ? { law: LAW, ok: false, message: "checked nothing: no model's two changes were drawn apart" }
-          : r
-    )
+      ))
   })

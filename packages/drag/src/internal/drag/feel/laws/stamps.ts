@@ -166,7 +166,8 @@ const reachable = <S, A, R, E>(
   now: Drag.Spec<S, A>,
   seen: ReadonlyArray<A>
 ): ReadonlyArray<A> => {
-  const [before, after] = [ctx.driver.reach(ctx.spec, ctx.target), ctx.driver.reach(now, ctx.target)]
+  const before = ctx.driver.reach(ctx.spec, ctx.target)
+  const after = ctx.driver.reach(now, ctx.target)
   const chain = ctx.target.chain
   if (chain === undefined) return [...before, ...after]
   return [...before, ...after, ...Array.flatMap([...before, ...seen], (b) => Array.map(after, (x) => chain(b, x)))]

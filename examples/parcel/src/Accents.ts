@@ -361,7 +361,8 @@ const halos = <R>(line: Line<R>, snapshot: Page.Snapshot): ReadonlyArray<Draft<R
       Array.findFirst(line.contacts, (d) => ms(d.time) > ms(c.time) && partOf(d.fact) === part),
       { onNone: () => ms(c.time), onSome: (d) => ms(d.time) }
     )
-    const [start, end] = [begun + LOOKS.halo.lead, touched + LOOKS.halo.after]
+    const start = begun + LOOKS.halo.lead
+    const end = touched + LOOKS.halo.after
     return Option.toArray(Option.map(HashMap.get(snapshot.parts, part), (shape): Draft<R> => ({
       kind: "halo",
       on: { name: "start", fact: c.index, time: begun, frame: frameOf(line.rate, begun), pinned: false },

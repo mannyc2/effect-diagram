@@ -13,14 +13,13 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
-import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import { type BoardMaker, counted, overModelsDrawn } from "../../internal/testing/interaction.ts"
-import { broken, check } from "../../internal/testing/run.ts"
+import { type BoardMaker, overModelsDrawn } from "../../internal/testing/interaction.ts"
+import { broken, check, counted } from "../../internal/testing/run.ts"
+import { int } from "../../internal/testing/schemas.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
+import type { LawOptions, LawResult } from "../models.ts"
 
 /** The first binding whose `react` on `model`, at either of its ends, still asks for a change: none when all hold. */
 const unheld = <M>(bindings: ReadonlyArray<Board.Binding<M>>, model: M) =>
@@ -46,7 +45,8 @@ export const bindingHoldsLaw = <M, E, R>(
         const { board, events, settle } = yield* make(model, { bindings, animate: false })
         let landed = 0
         for (const [i, edit] of drawn.entries()) {
-          const [before, told] = [yield* SubscriptionRef.get(board.state), (yield* events).length]
+          const before = yield* SubscriptionRef.get(board.state)
+          const told = (yield* events).length
           yield* Effect.exit(board.update(() => edit.model))
           yield* settle
           const after = yield* SubscriptionRef.get(board.state)
@@ -164,7 +164,7 @@ const shaped = ([a, b, shape]: readonly [Order.OrderKey, Order.OrderKey, number]
   }
 }
 
-const Shape = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 6 }))
+const Shape = /*#__PURE__*/ int(0, 6)
 
 /**
  * A key made between two others sorts between them: over the ends and neighbours worked by hand, then bounds drawn from

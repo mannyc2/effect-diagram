@@ -65,7 +65,8 @@ const pointsOf = (scene: Scene.Scene, mark: Scene.Mark): Points => {
   return Array.map(Scene.outline(mark).contours, (contour) => {
     const out: Array<number> = []
     for (let i = 0; i + 1 < contour.points.length; i += 2) {
-      const [x, y] = [contour.points[i] ?? 0, contour.points[i + 1] ?? 0]
+      const x = contour.points[i] ?? 0
+      const y = contour.points[i + 1] ?? 0
       out.push(a * x + c * y + e, b * x + d * y + f)
     }
     return out
@@ -80,7 +81,8 @@ const pointsMove = (p: Points, q: Points): Option.Option<number> => {
   if (p.length !== q.length) return Option.none()
   let most = 0
   for (let k = 0; k < p.length; k++) {
-    const [a, b] = [p[k] ?? [], q[k] ?? []]
+    const a = p[k] ?? []
+    const b = q[k] ?? []
     if (a.length !== b.length) return Option.none()
     for (let i = 0; i < a.length; i++) most = Math.max(most, Math.abs((a[i] ?? 0) - (b[i] ?? 0)))
   }
@@ -114,7 +116,8 @@ const listingOf = (at: Point, scene: Scene.Scene): Listing => ({
 
 /** The most any point of mark `id` moves from one listing to the other, in screen px at `zoom` (`pointsMove`). */
 const pointsMoved = (a: Listing, b: Listing, id: string, zoom: number): number => {
-  const [p, q] = [a.points.get(id), b.points.get(id)]
+  const p = a.points.get(id)
+  const q = b.points.get(id)
   return p === undefined || q === undefined ? 0 : Option.getOrElse(pointsMove(p, q), () => 0) * zoom
 }
 
@@ -133,7 +136,8 @@ const sameWords = (a: Scene.Text, b: Scene.Text): boolean =>
  * counted as `fade`: none where they draw it alike, or one does not draw it as a text.
  */
 const wordsShown = (a: Frame, b: Frame, id: string, fade: number): number => {
-  const [p, q] = [a.texts.get(id), b.texts.get(id)]
+  const p = a.texts.get(id)
+  const q = b.texts.get(id)
   if (p === undefined || q === undefined || sameWords(p, q)) return 0
   return Math.max(a.drawn.get(id)?.opacity ?? 0, b.drawn.get(id)?.opacity ?? 0) * fade
 }
@@ -295,7 +299,8 @@ export const outrun = <S, A, R, E>(
   passed: ReadonlyMap<string, Change> = NO_TWINS
 ): Outrun => {
   const bound = (r: number) => 2 * r * d + 0.5 + extra
-  const [moved, faded] = [bound(rate.moves), bound(Math.max(rate.moves, rate.fades))]
+  const moved = bound(rate.moves)
+  const faded = bound(Math.max(rate.moves, rate.fades))
   if (a === b) return { id: "", change: 0, allowed: moved }
   const worded = bound(Math.max(rate.moves, rate.fades, rate.words))
   let worst: Outrun = { id: "", change: 0, allowed: moved }

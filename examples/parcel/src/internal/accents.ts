@@ -172,10 +172,12 @@ export const dust = (at: Point, k: number): Painter<never> => (scene, id, age) =
 /** Rays flung out from the point of contact, thinning, and a white ring opening round it. */
 export const burst = (at: Point, k: number): Painter<never> => (scene, id, age) => {
   const e = easeOutCubic(age / LOOKS.burst.life)
-  const [near, far] = [(14 + 34 * e) * k, (30 + 58 * e) * k]
+  const near = (14 + 34 * e) * k
+  const far = (30 + 58 * e) * k
   const ray = (i: number): Scene.Mark => {
     const a = (i / LOOKS.burst.rays) * 2 * Math.PI + 0.3
-    const [cos, sin] = [Math.cos(a), Math.sin(a)]
+    const cos = Math.cos(a)
+    const sin = Math.sin(a)
     return {
       _tag: "Path",
       id: `${id}/${i}`,
@@ -214,7 +216,8 @@ export const speedLines = <R>(line: Line<R>, life: number): Painter<R> => (scene
       const went = Math.hypot(now.x - then.x, now.y - then.y)
       const speed = (went * sample) / since
       if (speed < slow) return scene
-      const [ux, uy] = [(now.x - then.x) / went, (now.y - then.y) / went]
+      const ux = (now.x - then.x) / went
+      const uy = (now.y - then.y) / went
       const length = Math.min(most, speed * per) * s
       const fade = Math.min(1, age / LOOKS.speed.in, (life - age) / LOOKS.speed.out)
       return Scene.overlay(

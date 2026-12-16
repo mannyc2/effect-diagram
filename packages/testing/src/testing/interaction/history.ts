@@ -23,7 +23,6 @@ import * as TestClock from "effect/testing/TestClock"
 import {
   Arrow,
   type BoardMaker,
-  counted,
   editsOf,
   hands,
   overModelsDrawn,
@@ -32,10 +31,10 @@ import {
   type Tested,
   toldSince
 } from "../../internal/testing/interaction.ts"
-import { broken } from "../../internal/testing/run.ts"
+import { broken, counted } from "../../internal/testing/run.ts"
+import { int, Pick255 } from "../../internal/testing/schemas.ts"
 import { type Edit, edits } from "../edits.ts"
-import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
+import type { LawOptions, LawResult } from "../models.ts"
 
 /** The laws' options: the chart a pointer's drag is checked against, `ToolState.pointer` unless given. */
 export interface ChartOptions extends LawOptions {
@@ -45,12 +44,12 @@ export interface ChartOptions extends LawOptions {
 /** How a pointer's drag ends: its release or cancel, or a key. */
 type End = "Up" | "Enter" | "Cancel" | "Escape"
 
-const Part = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 }))
+const Part = Pick255
 
 /** A pointer's step, in the view's px: often within the board's 3 px slop, else up to 80. */
 const Offset = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.Literals([0, 1, 2, 3, -1, -3]),
-  /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: -80, maximum: 80 }))
+  /*#__PURE__*/ int(-80, 80)
 ])
 
 /** One step of a pointer's drag: the pointer pressed moved by `dx`, `dy`, and what a second pointer does first. */

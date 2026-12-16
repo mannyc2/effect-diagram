@@ -60,7 +60,8 @@ export const guidesOf = (scene: Scene.Scene, held: string, zoom: number): Readon
         if (!Array.some(linesOf(mine, axis), (line) => Math.abs(line - at) <= near)) continue
         const key = `${axis}:${at}`
         const was = found.get(key)
-        const [a, b] = [spanOf(mine, axis), spanOf(box, axis)]
+        const a = spanOf(mine, axis)
+        const b = spanOf(box, axis)
         found.set(key, {
           axis,
           at,
@@ -96,7 +97,9 @@ const SnapGuides = /*#__PURE__*/ Component.provide(
         seen,
         "ed-guides",
         Array.map(guides, (g) => {
-          const [at, from, to] = [Svg.num(g.at), Svg.num(g.from), Svg.num(g.to)]
+          const at = Svg.num(g.at)
+          const from = Svg.num(g.from)
+          const to = Svg.num(g.to)
           const ends = g.axis === "x" ? { x1: at, y1: from, x2: at, y2: to } : { x1: from, y1: at, x2: to, y2: at }
           return h.line.key(`${g.axis}:${at}`).attrs({ ...ends, "data-ed-guide": g.axis, style: GUIDE })
         })

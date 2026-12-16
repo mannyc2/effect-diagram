@@ -58,7 +58,8 @@ const extract = Effect.fnUntraced(function*(
   out: string,
   bundled: ReadonlyArray<string>
 ) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const temp = yield* fs.makeTempDirectoryScoped({ prefix: "ed-api-" })
   const said: Array<string> = []
   const result = yield* Effect.try({
@@ -121,7 +122,8 @@ const report = Effect.fnUntraced(function*(
   bundled: ReadonlyArray<string>,
   out: string
 ) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const dist = path.join(pkg.dir, "dist")
   if (!(yield* fs.exists(dist))) {
     return { failures: [`${pkg.name}: no dist/ to check (run \`bun run build\` first)`], done: [] } satisfies Checked
@@ -143,7 +145,8 @@ const report = Effect.fnUntraced(function*(
 })
 
 Host.main(Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const out = path.resolve(flag("--out") ?? path.join(ROOT, "bench/runs/api"))
   yield* fs.makeDirectory(out, { recursive: true })
   const all = yield* entries()

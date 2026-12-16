@@ -18,9 +18,19 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { encode } from "../internal/testing/doc.ts"
-import { type Broken, broken, check, explain, failed, given, threw, undeclared } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import { arbitrary, type LawOptions } from "./models.ts"
+import {
+  type Broken,
+  broken,
+  check,
+  explain,
+  failed,
+  given,
+  passed,
+  threw,
+  undeclared
+} from "../internal/testing/run.ts"
+import { Pick255 } from "../internal/testing/schemas.ts"
+import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 import { TestTextMetrics } from "./text.ts"
 
 /**
@@ -47,7 +57,7 @@ export const roundTrip = <M>(
 }
 
 /** Which part an edit takes: counted round the model's parts. */
-const Pick = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 }))
+const Pick = Pick255
 
 /**
  * Applying a diff then its inverse gives back the model: for a pair of models, and for a part of the first removed
@@ -121,13 +131,13 @@ export const corpus = <M>(
   examples: ReadonlyArray<{ readonly name: string; readonly text: string }>
 ): Effect.Effect<LawResult & { readonly held: number; readonly total: number }> =>
   Effect.gen(function*() {
-    const [read, isModel, unlisted] = [
-      Mermaid.read([codec]),
-      Schema.is(codec.diagram.schema),
-      undeclared(codec.diagram)
-    ]
+    const read = Mermaid.read([codec])
+    const isModel = Schema.is(codec.diagram.schema)
+    const unlisted = undeclared(codec.diagram)
     const readOne = (raw: string, back: boolean): { readonly model: M } | string => {
-      const [r, tail, verb] = [read(raw), back ? `\n${raw}` : "", back ? "read back" : "read"]
+      const r = read(raw)
+      const tail = back ? `\n${raw}` : ""
+      const verb = back ? "read back" : "read"
       const bad = unlisted(raised(r))
       if (Option.isSome(bad)) return `${back ? "reads back" : "reads"} ${bad.value}${tail}`
       if (Result.isFailure(r)) return `does not ${verb}: ${explain(r.failure)}${tail}`
@@ -165,5 +175,5 @@ export const corpus = <M>(
       if (Option.isSome(why)) failure ??= failed("corpus", example, why.value)
       else held++
     }
-    return { ...(failure ?? { law: "corpus", ok: true }), held, total: examples.length }
+    return { ...(failure ?? passed("corpus")), held, total: examples.length }
   }).pipe(Effect.provideService(Text.TextMetrics, TestTextMetrics.make()))

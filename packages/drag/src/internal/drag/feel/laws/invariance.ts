@@ -32,7 +32,8 @@ interface Switch {
 const switchesOf = <A>(seen: ReadonlyArray<Seen<A>>): ReadonlyArray<Switch> => {
   const out: Array<Switch> = []
   for (let i = 1; i < seen.length; i++) {
-    const [a, b] = [seen[i - 1], seen[i]]
+    const a = seen[i - 1]
+    const b = seen[i]
     if (a === undefined || b === undefined || a.preview.matchId === b.preview.matchId) continue
     out.push({ at: b.sample.at, from: a.preview.matchId, to: b.preview.matchId })
   }
@@ -44,7 +45,8 @@ const noChatter = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
   Effect.gen(function*() {
     const switches = switchesOf(run.seen)
     for (let k = 1; k < switches.length; k++) {
-      const [a, b] = [switches[k - 1], switches[k]]
+      const a = switches[k - 1]
+      const b = switches[k]
       if (a === undefined || b === undefined || b.to !== a.from) continue
       const d = hyp(a.at, b.at)
       yield* check(
@@ -62,10 +64,8 @@ const noChatter = <S, A, R, E>(ctx: Ctx<S, A, R, E>, run: Run<S, A, R, E>) =>
 /** Back and forth along `dir` across `at`, by a quarter of `sticky` up to two and a half times it, twice each. */
 const sway = (at: Point, dir: Point, sticky: number): ReadonlyArray<Point> =>
   Array.flatMap([0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5], (k) => {
-    const [back, on] = [
-      toward(at, Math.atan2(-dir.y, -dir.x), k * sticky),
-      toward(at, Math.atan2(dir.y, dir.x), k * sticky)
-    ]
+    const back = toward(at, Math.atan2(-dir.y, -dir.x), k * sticky)
+    const on = toward(at, Math.atan2(dir.y, dir.x), k * sticky)
     return [back, on, back, on]
   })
 
@@ -79,7 +79,8 @@ export const small = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     session(ctx, { opened: true }, (run) =>
       Effect.gen(function*() {
         yield* ready(ctx, run)
-        const [from, to] = [toScreen(ctx.zoom, a), toScreen(ctx.zoom, b)]
+        const from = toScreen(ctx.zoom, a)
+        const to = toScreen(ctx.zoom, b)
         const step = ctx.feel.jitterPx + 0.5
         yield* walk(run, line(run.sample.at, from, 6), HZ120)
         const start = run.seen.length - 1
@@ -167,7 +168,9 @@ const namesOne = <S, A, R, E>(ctx: Ctx<S, A, R, E>, id: string): boolean =>
  */
 const band = <S, A, R, E>(ctx: Ctx<S, A, R, E>, a: Point, b: Point) =>
   Effect.gen(function*() {
-    const [press, from, to] = [pressAt(ctx), toScreen(ctx.zoom, a), toScreen(ctx.zoom, b)]
+    const press = pressAt(ctx)
+    const from = toScreen(ctx.zoom, a)
+    const to = toScreen(ctx.zoom, b)
     const there = yield* firstChange(ctx, line(press, from, 6), from, to)
     if (Option.isNone(there) || !namesOne(ctx, there.value.from) || !namesOne(ctx, there.value.to)) {
       return Option.none<number>()
@@ -194,7 +197,8 @@ export const zoomInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     if (ctx.zoom === 1) return
     const one = atZoom(ctx, 1)
     for (const [a, b] of pairsOf(ctx)) {
-      const [wide, wide1] = [yield* band(ctx, a, b), yield* band(one, a, b)]
+      const wide = yield* band(ctx, a, b)
+      const wide1 = yield* band(one, a, b)
       if (Option.isNone(wide) || Option.isNone(wide1)) continue
       yield* check(
         Math.abs(wide.value - wide1.value) <= 3 * FINE,
@@ -223,7 +227,8 @@ const ratePath = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<Point> => {
     from = stop
   }
   const before = out.length > 2 ? out[out.length - 3] ?? press : press
-  let [at, step] = [from, 1.5]
+  let at = from
+  let step = 1.5
   const angle = hyp(before, from) < 1e-6 ? ctx.random() * 2 * Math.PI : Math.atan2(from.y - before.y, from.x - before.x)
   for (let i = 0; i < 9; i++) {
     at = toward(at, angle, step)
@@ -244,7 +249,8 @@ const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, si
       const from = run.seen.length - 1
       if (!sixty) yield* walk(run, path, HZ120)
       for (let i = 1; sixty && i < path.length; i += 2) {
-        const [merged, p] = [path[i - 1], path[i]]
+        const merged = path[i - 1]
+        const p = path[i]
         if (merged === undefined || p === undefined) continue
         // The times the 120 Hz run sends, to the bit: a fit's window edge falls on a sample's time.
         const t = run.sample.t + HZ120
@@ -264,7 +270,9 @@ const atRate = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, si
 const backOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>, path: ReadonlyArray<Point>, matches: ReadonlyArray<string>) => {
   const points = [pressAt(ctx), ...path]
   for (let k = 0; k < path.length; k++) {
-    const [back, at, to] = [points[k], points[k + 1], matches[k + 1]]
+    const back = points[k]
+    const at = points[k + 1]
+    const to = matches[k + 1]
     if (back === undefined || at === undefined || to === undefined || to === matches[k]) continue
     if (hyp(back, at) >= ctx.feel.stickinessPx) continue
     return Option.some({ to, path: [...path.slice(0, k), ...(k % 2 === 0 ? [] : [back]), at, back] })
@@ -292,7 +300,8 @@ const atFrameEnds = (matches: ReadonlyArray<string>): ReadonlyArray<string> =>
 export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
   Effect.gen(function*() {
     const path = ratePath(ctx)
-    const [fast, slow] = [yield* atRate(ctx, path, false), yield* atRate(ctx, path, true)]
+    const fast = yield* atRate(ctx, path, false)
+    const slow = yield* atRate(ctx, path, true)
     const ends = atFrameEnds(fast.matches)
     yield* check(sameIds(ends, slow.ids), "one path matches differently at 120 Hz and at 60 Hz", () => ({
       at120: ends,
@@ -311,7 +320,8 @@ export const rateInvariance = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
     ctx.tally.checked += 1
     const back = backOf(ctx, path, fast.matches)
     if (Option.isNone(back)) return
-    const [there, coalesced] = [yield* atRate(ctx, back.value.path, false), yield* atRate(ctx, back.value.path, true)]
+    const there = yield* atRate(ctx, back.value.path, false)
+    const coalesced = yield* atRate(ctx, back.value.path, true)
     const to = back.value.to === "" ? "the start" : back.value.to
     const held = atFrameEnds(there.matches)
     yield* check(
@@ -349,7 +359,8 @@ const landAtStop = <S, A, R, E>(
   pick: (waiting: number) => number
 ) =>
   Effect.gen(function*() {
-    let [asked, inRow] = [run.gate.jobs.length, 0]
+    let asked = run.gate.jobs.length
+    let inRow = 0
     while (yield* land(run, pick)) {
       yield* move(run, at, HZ120)
       inRow = run.gate.jobs.length > asked ? inRow + 1 : 0

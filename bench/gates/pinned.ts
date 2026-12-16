@@ -108,7 +108,8 @@ const same = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
     Array.join(Array.sort(Array.dedupe(b), String.Order), " ")
 
 Host.main(Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const roots = [path.join(ROOT, "packages"), path.join(ROOT, "apps"), path.join(ROOT, "examples")]
   const found = yield* Effect.forEach(roots, (dir) => walk(dir, isTypeTest), { concurrency: 1 })
   const files = Array.sort(

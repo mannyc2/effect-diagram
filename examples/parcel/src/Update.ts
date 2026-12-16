@@ -100,7 +100,8 @@ const arrived = (state: State, fact: typeof Script.Arrived.Type) =>
       const near = middle((yield* shapeOf(snapshot, fact.near)).box).x
       const reach = Constants.PARCEL.reach * state.place.scale
       const margin = Constants.PARCEL.halfWidth * state.place.scale
-      const [from, to] = [Math.min(shape.box.x, shape.box.x + shape.box.width), shape.box.x + shape.box.width]
+      const from = Math.min(shape.box.x, shape.box.x + shape.box.width)
+      const to = shape.box.x + shape.box.width
       const fits = (side: number) => near + side * reach - margin >= from && near + side * reach + margin <= to
       const first = state.on === "" ? -1 : Math.sign(state.place.x - near) || -1
       x = near + (fits(first) ? first : fits(-first) ? -first : first) * reach

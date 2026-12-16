@@ -186,7 +186,8 @@ const failedRuns = (runs: Record<string, Loose>): ReadonlyArray<string> =>
 
 /** metrics-raw.json and the drawings in `out` judged: audit.json written, the summary printed. */
 export const analyze = Effect.fn("bench/audit/analyze")(function*(out: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const raw: Loose = yield* Json.read(path.join(out, "metrics-raw.json"))
   const entries = Record.toEntries(raw.diagrams as Record<string, Record<string, Loose>>)
   const errors = Array.flatMap(entries, ([name, runs]) => {

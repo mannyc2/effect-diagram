@@ -101,11 +101,15 @@ export const pairsOf = <S, A, R, E>(ctx: Ctx<S, A, R, E>): ReadonlyArray<readonl
   for (let i = 0; i < points.length; i++) {
     const p = points[i]
     if (p === undefined) continue
-    let [best, gap] = [-1, Infinity]
+    let best = -1
+    let gap = Infinity
     for (let j = 0; j < points.length; j++) {
       const q = points[j]
       const d = q === undefined ? Infinity : hyp(p, q)
-      if (j !== i && d > 1e-6 && d < gap) [best, gap] = [j, d]
+      if (j !== i && d > 1e-6 && d < gap) {
+        best = j
+        gap = d
+      }
     }
     const q = points[best]
     const key = i < best ? `${i}:${best}` : `${best}:${i}`

@@ -42,8 +42,10 @@ export const UNMARKED: Marking = { fade: () => 1, grab: () => false, held: undef
  */
 const insetOf = (rect: Scene.Box, clip: NonNullable<Scene.Placed["clip"]>) => {
   const b = clip.box
-  const [top, left] = [b.y - rect.y, b.x - rect.x]
-  const [bottom, right] = [rect.y + rect.height - b.y - b.height, rect.x + rect.width - b.x - b.width]
+  const top = b.y - rect.y
+  const left = b.x - rect.x
+  const bottom = rect.y + rect.height - b.y - b.height
+  const right = rect.x + rect.width - b.x - b.width
   const round = clip.radius > 0 ? ` round ${Svg.num(clip.radius)}px` : ""
   return `;clip-path:inset(${Svg.num(top)}px ${Svg.num(right)}px ${Svg.num(bottom)}px ${Svg.num(left)}px${round})`
 }
@@ -213,7 +215,8 @@ export const svgOf = <Msg>(h: Html.H<Msg>, scene: Scene.Scene, o: Options) => {
   })
   const live = o.live
   const marks = nodesOf(h, p, Scene.nested(scene), face, o, new Map())
-  const [width, height] = [scene.width * scene.fit.scale, scene.height * scene.fit.scale]
+  const width = scene.width * scene.fit.scale
+  const height = scene.height * scene.fit.scale
   const scrolls = scene.fit.given !== undefined && width > scene.fit.given + 0.5
   const fill = o.fill === true
   const title = titleOf(scene, o.label)

@@ -78,7 +78,8 @@ export const measureMotion = async ({ ctx, fixture, spec }: Run) => {
       for (let i = 0; i < plan.warm; i++) pass(write)
       return Array.from({ length: plan.passes }, () => pass(write))
     }
-    const [alone, written] = [passes(false), passes(true)]
+    const alone = passes(false)
+    const written = passes(true)
     const mid = at(plan.duration / 2)
     return {
       case: c.name,

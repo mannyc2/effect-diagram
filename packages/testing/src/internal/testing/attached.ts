@@ -9,9 +9,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
-
-/** A whole number in a range. */
-export const int = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
+import { finite, int } from "./schemas.ts"
 
 /** A node's size. */
 export const BoxSchema = /*#__PURE__*/ Schema.Struct({ w: /*#__PURE__*/ int(4, 80), h: /*#__PURE__*/ int(4, 80) })
@@ -32,7 +30,7 @@ const GroupPoseSchema = /*#__PURE__*/ Schema.Struct({
   x: /*#__PURE__*/ int(-200, 200),
   y: /*#__PURE__*/ int(-200, 200),
   rotate: /*#__PURE__*/ int(-180, 180),
-  scale: /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0.5, maximum: 2 }))
+  scale: /*#__PURE__*/ finite(0.5, 2)
 })
 type GroupPose = typeof GroupPoseSchema.Type
 
@@ -79,7 +77,8 @@ export const GUIDE_SHAPED: AttachCase = {
 
 /** A node of a kind in a w × h box, bound to its ref, its mark's id the ref's name. */
 const shapeOf = (kind: Kind, b: Box, r: Visual.Ref): Visual.Visual<"sync"> => {
-  const [w, h] = [b.w, b.h]
+  const w = b.w
+  const h = b.h
   const square = (x0: number, y0: number, x1: number, y1: number) =>
     Scene.polyline([{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], { closed: true }).contours
   const drawn = kind === "slot"
@@ -119,17 +118,21 @@ const rowBoxes = (bs: ReadonlyArray<Box>): ReadonlyArray<Scene.Box> => {
  * centre of the group's box (the row's), then moved. Its inverse is the same steps undone in reverse.
  */
 const groupMaps = (g: GroupPose, row: Scene.Box) => {
-  const [ox, oy] = [row.x + row.width / 2, row.y + row.height / 2]
+  const ox = row.x + row.width / 2
+  const oy = row.y + row.height / 2
   const r = (g.rotate * Math.PI) / 180
-  const [c, s] = [Math.cos(r), Math.sin(r)]
+  const c = Math.cos(r)
+  const s = Math.sin(r)
   const k = g.posed ? g.scale : 1
   const [tx, ty, cc, ss] = g.posed ? [g.x, g.y, c, s] : [0, 0, 1, 0]
   const there = (p: Scene.Point): Scene.Point => {
-    const [x, y] = [(p.x - ox) * k, (p.y - oy) * k]
+    const x = (p.x - ox) * k
+    const y = (p.y - oy) * k
     return { x: ox + tx + cc * x - ss * y, y: oy + ty + ss * x + cc * y }
   }
   const back = (p: Scene.Point): Scene.Point => {
-    const [x, y] = [p.x - ox - tx, p.y - oy - ty]
+    const x = p.x - ox - tx
+    const y = p.y - oy - ty
     return { x: ox + (cc * x + ss * y) / k, y: oy + (-ss * x + cc * y) / k }
   }
   return { there, back, scale: k }
@@ -151,7 +154,8 @@ const pointsOf = (scene: Scene.Scene) => (m: Scene.Mark): ReadonlyArray<Scene.Po
   const t = Scene.worldTransform(scene, m)
   return Array.flatMap(m.outline.contours, (c) =>
     Array.makeBy(Math.floor(c.points.length / 2), (i) => {
-      const [x, y] = [c.points[2 * i] ?? 0, c.points[2 * i + 1] ?? 0]
+      const x = c.points[2 * i] ?? 0
+      const y = c.points[2 * i + 1] ?? 0
       return { x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] }
     }))
 }
@@ -172,7 +176,8 @@ export const detached = (
 ): Option.Option<string> => {
   const drawn = Option.match(markOf(scene, id), { onNone: () => [], onSome: pointsOf(scene) })
   const points = Array.map(drawn, maps.back)
-  const [first, last] = [points[0], points[points.length - 1]]
+  const first = points[0]
+  const last = points[points.length - 1]
   if (first === undefined || last === undefined) return Option.some(`${id} is not drawn as a path`)
   const off = maps.scale * Number.max(ends[0] === undefined ? 0 : offOutline(first, ends[0]), offOutline(last, ends[1]))
   if (off > 0.5) return Option.some(`${id} ends ${Number.round(off, 2)} px off its node`)
@@ -212,7 +217,8 @@ export const placedOf = (c: AttachCase) => {
     height: Number.max(u.height, b.y + b.height)
   }))
   const boxAt = (i: number): Scene.Box => {
-    const [b, m] = [rest[i] ?? { x: 0, y: 0, width: 0, height: 0 }, c.moves[i]]
+    const b = rest[i] ?? { x: 0, y: 0, width: 0, height: 0 }
+    const m = c.moves[i]
     return { ...b, x: b.x + (m?.dx ?? 0), y: b.y + (m?.dy ?? 0) }
   }
   return { boxAt, maps: groupMaps(c.group, whole) }

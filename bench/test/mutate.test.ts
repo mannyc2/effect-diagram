@@ -120,7 +120,8 @@ layer(Services)("bun run mutate", (it) => {
 
   it.effect("removes a run's folder, and the mutant in it, when the run fails or is interrupted", () =>
     Effect.gen(function*() {
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "ed-mutate-test-" })
       const target = path.join(ROOT, "packages/scale/src/Scale.ts")
       const before = yield* fs.readFileString(target)

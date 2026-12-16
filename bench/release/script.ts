@@ -62,11 +62,9 @@ export const spawn = Effect.fn("bench/release/spawn")(function*(
   cmd: Array.NonEmptyReadonlyArray<string>,
   env: Readonly<Record<string, string>> = {}
 ) {
-  const [fs, path, spawner] = [
-    yield* FileSystem.FileSystem,
-    yield* Path.Path,
-    yield* ChildProcessSpawner.ChildProcessSpawner
-  ]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const cmdShown = shown(options, cmd, env)
   const file = path.join(options.dir, `${log}.log`)
   const keep = (text: string) => fs.writeFileString(file, text, { flag: "a" })

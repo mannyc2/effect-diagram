@@ -67,7 +67,8 @@ const summaryCounts = (stdout: string) => {
 
 /** The test script run in the scripts folder (vitest with its JSON reporter too), timed from spawn to exit. */
 const runTests = Effect.fn("bench/measure/tests/run")(function*(s: Setup, scriptName: string, script: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const isVitest = /\bvitest\b/.test(script)
   const jsonOut = path.join(s.tmp, "vitest.json")
   const cmd = [

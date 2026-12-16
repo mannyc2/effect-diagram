@@ -69,7 +69,8 @@ const configText = Effect.fn("bench/mutate-run/configText")(function*(setup: Set
  */
 export const staged = Effect.fn("bench/mutate-run/staged")(
   function*(scratch: string, name: string, setup: (dir: string) => Setup) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const dir = path.join(scratch, name)
     return yield* Effect.acquireRelease(
       Effect.gen(function*() {
@@ -92,11 +93,9 @@ interface Vitest {
 /** Vitest run on `files` (every test file when none) with the config in `dir`, on at most `threads` workers. */
 const vitest = Effect.fn("bench/mutate-run/vitest")(
   function*(dir: string, files: ReadonlyArray<string>, threads: number) {
-    const [fs, path, spawner] = [
-      yield* FileSystem.FileSystem,
-      yield* Path.Path,
-      yield* ChildProcessSpawner.ChildProcessSpawner
-    ]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
     const report = path.join(dir, "report.json")
     const [took, code] = yield* Effect.timed(Effect.scoped(Effect.gen(function*() {
       const child = yield* spawner.spawn(ChildProcess.make(path.join(ROOT, "node_modules/.bin/vitest"), [
@@ -149,7 +148,8 @@ const covered = (all: ReadonlyArray<Schema.Schema.Type<typeof Hits>>): Clean["co
 
 /** Runs every test file once with each statement's hits counted, on at most `threads` workers. */
 export const cleanRun = Effect.fn("bench/mutate-run/cleanRun")(function*(scratch: string, threads: number) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const hits = path.join(scratch, "hits")
   yield* fs.makeDirectory(hits, { recursive: true })
   const ran = yield* Effect.scoped(Effect.flatMap(

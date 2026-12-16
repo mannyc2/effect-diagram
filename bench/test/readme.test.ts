@@ -13,7 +13,8 @@ import { ROOT } from "../lib/workspace.ts"
 /** A file of the workspace, as text. */
 const read = (file: string) =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     return yield* fs.readFileString(path.join(ROOT, file))
   })
 

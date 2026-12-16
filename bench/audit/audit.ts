@@ -85,7 +85,8 @@ const stems = Effect.fn("bench/audit/stems")(function*(dir: string, ext: string)
 
 /** The Mermaid texts as <out>/inputs/<name>.mmd: the corpus's of a type, or a folder's; their names in order. */
 const inputs = Effect.fn("bench/audit/inputs")(function*(out: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const dir = path.join(out, "inputs")
   yield* fs.makeDirectory(dir, { recursive: true })
   const limit = Number(flag("--limit") || Infinity)
@@ -136,7 +137,8 @@ const drawer = Effect.fn("bench/audit/drawer")(function*(probeFile: string, ctx:
 
 /** Each input drawn four ways, the plain one in the dark and auto schemes too, with draw/log.json; false if none. */
 const draw = Effect.fn("bench/audit/draw")(function*(out: string, names: ReadonlyArray<string>) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const worktree = yield* home(flag("--worktree") || ROOT)
   const probeFile = yield* home(flag("--probe") || path.join(ROOT, "bench/probes/rewrite.ts"))
   const config = yield* decodeConfig(
@@ -187,7 +189,8 @@ const draw = Effect.fn("bench/audit/draw")(function*(out: string, names: Readonl
 })
 
 Host.main(Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const local = yield* localConfig()
   const out = yield* home(flag("--out") ?? path.join(ROOT, "bench/runs/audit"))
   const chrome = flag("--chrome") || local.chrome || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

@@ -97,7 +97,8 @@ const scratch = (prefix: string, keep: boolean) =>
 
 /** 1. The tarball's file list, against the package folder's etc/files.txt (rewritten with --local). */
 const fileList = Effect.fnUntraced(function*(pkg: Package, tgz: string, work: string, local: boolean, found: Found) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const listed = Array.sort(
     Array.filter(
       Array.map(
@@ -133,7 +134,8 @@ const fileList = Effect.fnUntraced(function*(pkg: Package, tgz: string, work: st
  * it runs and serves every type, and a PNG, whose rasterizer is the optional peer this consumer lacks, fails naming it.
  */
 const bins = Effect.fnUntraced(function*(pkg: Package, consumer: string, found: Found) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   for (const name of Record.keys((pkg.json.bin ?? {}) as Record<string, string>)) {
     const bin = path.join(consumer, "node_modules/.bin", name)
     const served = yield* run([bin, "types"], consumer)
@@ -158,7 +160,8 @@ const bins = Effect.fnUntraced(function*(pkg: Package, consumer: string, found: 
 
 /** 4b. The bin once the optional peers are installed: a PNG is drawn, with the faces its package ships. */
 const binsWithPeers = Effect.fnUntraced(function*(pkg: Package, consumer: string, found: Found) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   for (const name of Record.keys((pkg.json.bin ?? {}) as Record<string, string>)) {
     const bin = path.join(consumer, "node_modules/.bin", name)
     const out = path.join(consumer, "b.png")
@@ -183,7 +186,8 @@ const typeChecks = Effect.fnUntraced(
     quoted: ReadonlyArray<string>,
     found: Found
   ) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const tsc7 = path.join(ROOT, "node_modules/.bin/tsc")
     const use = (file: string, from: ReadonlyArray<string>) =>
       fs.writeFileString(
@@ -259,7 +263,8 @@ const typeChecks = Effect.fnUntraced(
 /** 2a. bun imports every entry of the installed package, and says how many names each has. */
 const imports = Effect.fnUntraced(
   function*(pkg: Package, consumer: string, quoted: ReadonlyArray<string>, found: Found, how: string) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     yield* fs.writeFileString(
       path.join(consumer, "imports.ts"),
       `const names: Record<string, number> = {}\n${
@@ -286,7 +291,8 @@ const consume = Effect.fnUntraced(function*(
   versions: Readonly<Record<string, string>>,
   found: Found
 ) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const consumer = path.join(work, "consumer")
   yield* fs.makeDirectory(consumer)
   const siblings = Array.flatMap(closure, (dep) => {
@@ -342,7 +348,8 @@ const tarballsOf = Effect.fnUntraced(function*(
   found: Found,
   built: boolean
 ) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const tarballs = new Map<string, string>()
   if (given.length > 0) {
     for (const file of given) {
@@ -389,7 +396,8 @@ const tarballsOf = Effect.fnUntraced(function*(
 })
 
 Host.main(Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const local = hasFlag("--local")
   const keep = hasFlag("--keep")
   const built = hasFlag("--built")

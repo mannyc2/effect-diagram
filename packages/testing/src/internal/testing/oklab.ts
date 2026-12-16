@@ -12,7 +12,8 @@ export type Lab = readonly [number, number, number]
 /** Encoded channels, each 0 to 1 inside the gamut. */
 export type Rgb = readonly [number, number, number]
 
-const linearOf = (v: number): number => {
+/** An encoded sRGB channel (0 to 1) made linear: the sRGB transfer undone, its sign kept. */
+export const linearOf = (v: number): number => {
   const a = Math.abs(v)
   return Math.sign(v) * (a <= 0.04045 ? a / 12.92 : ((a + 0.055) / 1.055) ** 2.4)
 }
@@ -39,7 +40,9 @@ export const labOfSrgb = ([r, g, b]: Rgb): Lab => labOfLinear(linearOf(r), linea
 
 /** OKLab of encoded Display P3 channels: linear P3 taken to linear sRGB by CSS Color 4's matrix. */
 export const labOfP3 = ([r, g, b]: Rgb): Lab => {
-  const [lr, lg, lb] = [linearOf(r), linearOf(g), linearOf(b)]
+  const lr = linearOf(r)
+  const lg = linearOf(g)
+  const lb = linearOf(b)
   return labOfLinear(
     1.2249401 * lr - 0.2249404 * lg,
     -0.0420569 * lr + 1.0420571 * lg,

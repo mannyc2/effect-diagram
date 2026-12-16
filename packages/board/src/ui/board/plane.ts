@@ -51,6 +51,7 @@ export const shownBox = (s: Placing): Scene.Box => {
   if (!Array.isReadonlyArrayNonEmpty(corners)) return { x: 0, y: 0, width: v.width, height: v.height }
   const xs = Array.map(corners, (p) => p.x)
   const ys = Array.map(corners, (p) => p.y)
-  const [x, y] = [Array.min(xs, Number.Order), Array.min(ys, Number.Order)]
+  const x = Array.min(xs, Number.Order)
+  const y = Array.min(ys, Number.Order)
   return { x, y, width: Array.max(xs, Number.Order) - x, height: Array.max(ys, Number.Order) - y }
 }

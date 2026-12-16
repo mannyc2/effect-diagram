@@ -1,233 +1,31 @@
 /**
- * Suite 4 of spec 04 §4.2: what a page's `accept` may do, and what the camera does under a hand. An `accept` that needs
- * a service of the page's and waits refuses a change cleanly, and holds no lock while it waits; a hand's drop it holds
- * shows in hand till it answers, whatever lands meanwhile (`acceptEffectServicesLaw`). Every zoom keeps the scene point
- * under its anchor, moves as its input says within the steps and bounds of the `CameraOptions`, and leaves the marks
- * pinned to the viewport where they show, on a stage and a board alike, whose cameras agree (`unifiedCameraLaw`).
+ * Suite 4 of spec 04 §4.2, the camera under a hand: every zoom keeps the scene point under its anchor, moves as its
+ * input says within the steps and bounds of the `CameraOptions`, and leaves the marks pinned to the viewport where they
+ * show, on a stage and a board alike, whose cameras agree (`unifiedCameraLaw`). The `accept` half of the suite is
+ * `./accept.ts`.
  *
  * @stability unstable
  * @since 1.0.0
  */
 import * as Board from "@effect-diagram/board/Board"
 import type * as Stage from "@effect-diagram/board/Stage"
-import type * as Diagram from "@effect-diagram/core/Diagram"
 import * as Camera from "@effect-diagram/scene/Camera"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
-import * as Cause from "effect/Cause"
-import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
-import * as Exit from "effect/Exit"
-import * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as SubscriptionRef from "effect/SubscriptionRef"
-import {
-  answered,
-  type BoardMaker,
-  counted,
-  editsOf,
-  gated,
-  hands,
-  overModelsDrawn,
-  type Tally,
-  type Tested,
-  toldSince,
-  Veto,
-  vetoed
-} from "../../internal/testing/interaction.ts"
-import { broken, check, failed } from "../../internal/testing/run.ts"
-import { type Edit, edits } from "../edits.ts"
-import type { LawResult } from "../law.ts"
-import type { LawOptions } from "../models.ts"
-
-/** How a change ended, as a law says it. */
-const ending = (exit: Exit.Exit<unknown, unknown>): string =>
-  Exit.isSuccess(exit)
-    ? "landed"
-    : Cause.hasFails(exit.cause)
-    ? "was refused"
-    : Cause.hasDies(exit.cause)
-    ? "died"
-    : "was interrupted"
-
-/**
- * The edit's case: on a board made for `model`, the first change waits in the page's `accept`, which reads a service; a
- * reader of the board ends meanwhile and finds nothing landed, and a second change commits; then the page refuses the
- * first, which ends refused (no defect), landing nothing: the version, the model and the events as the second left
- * them, but for the refusal told.
- */
-const editRefused = <M, R>(
-  make: BoardMaker<M, R>,
-  tally: Tally,
-  model: M,
-  [first, second]: readonly [Edit<M>, Edit<M>]
-) =>
-  Effect.scoped(Effect.gen(function*() {
-    const at = { model, first: first.patch, second: second.patch }
-    const { gate, veto } = yield* gated
-    const tested = yield* Effect.provideService(make(model, { accept: vetoed, animate: false }), Veto, veto)
-    const state = SubscriptionRef.get(tested.board.state)
-    const before = yield* state
-    const told = (yield* tested.events).length
-    const held = yield* Effect.forkScoped(tested.board.edit(first.patch))
-    const reached = yield* answered(Effect.raceFirst(Deferred.await(gate.entered), Fiber.await(held)))
-    if (Option.isNone(reached)) return yield* broken(at, "a change neither reached the page's accept nor ended")
-    if (!(yield* Deferred.isDone(gate.entered))) {
-      const exit = yield* Fiber.await(held)
-      // A change the board refuses before it asks the page is not this law's case.
-      if (Exit.isFailure(exit)) return
-      return yield* broken(at, `a change landed at version ${exit.value} without asking the page's accept`)
-    }
-    tally.checked += 1
-    const read = yield* answered(tested.board.snapshot)
-    if (Option.isNone(read) || Exit.isFailure(read.value)) {
-      return yield* broken(at, "while a change waited in the page's accept, a reader of the board did not end")
-    }
-    if (read.value.value.version !== before.version) {
-      const now = read.value.value.version
-      return yield* broken(at, `while a change waited in the page's accept, the board moved to version ${now}`)
-    }
-    const other = yield* answered(tested.board.edit(second.patch))
-    const why = Option.match(other, {
-      onNone: () => "did not commit: a lock is held across accept",
-      onSome: (exit) => (Exit.isFailure(exit) ? ending(exit) : undefined)
-    })
-    if (why !== undefined) {
-      return yield* broken(at, `while a change waited in the page's accept, a second change ${why}`)
-    }
-    yield* tested.settle
-    const landed = yield* state
-    if (landed.version !== before.version + 1) {
-      const moved = `from ${before.version} to ${landed.version}`
-      return yield* broken(
-        at,
-        `while a change waited in the page's accept, a second change moved the version ${moved}`
-      )
-    }
-    yield* Deferred.succeed(gate.release, Board.rejected("the law's veto"))
-    const ended = yield* answered(Fiber.join(held))
-    if (Option.isNone(ended)) return yield* broken(at, "a change the page refused did not end")
-    if (Exit.isSuccess(ended.value) || !Cause.hasFails(ended.value.cause)) {
-      return yield* broken(at, `a change the page refused ${ending(ended.value)}`)
-    }
-    yield* tested.settle
-    const after = yield* state
-    const since = yield* toldSince(tested, told)
-    const [n, refusals] = [editsOf(since).length, Array.filter(since, (e) => e._tag === "Refused").length]
-    if (after.version !== landed.version || !Equal.equals(after.model, landed.model)) {
-      return yield* broken(
-        at,
-        `a change the page refused moved the board from version ${landed.version} to ${after.version}`
-      )
-    }
-    if (n !== 1 || refusals !== 1) {
-      return yield* broken(
-        at,
-        `the two changes told ${n} edits and ${refusals} refusals: the second's edit, the first's refusal`
-      )
-    }
-  }))
-
-/** The arrows the keys try in turn, a part in hand, for a place where its drop lands something. */
-const ARROWS = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"] as const
-
-/** Whether the board shows a part in hand whose drop there lands something: a choice whose patch changes the model. */
-const landsSomething = <M>(s: Board.State<M>): boolean =>
-  s.interaction._tag === "Dragging" && Option.exists(s.interaction.preview.choice, (c) => c.patch.length > 0)
-
-/**
- * The drop's case: on a board made for `model`, the keys walk to the first part that moves, pick it up, and carry it
- * to the first place an arrow shows where its drop lands something; Enter drops it there, and the drop waits in the
- * page's `accept`. A second change commits meanwhile, and the board still shows the part in hand: the drop's end is
- * not known till the page answers. Then the page refuses the drop, and the board shows it let go, landing nothing: the
- * version and the model as the second change left them.
- */
-const dropRefused = <M, R>(make: BoardMaker<M, R>, tally: Tally, model: M, second: Edit<M>) =>
-  Effect.scoped(Effect.gen(function*() {
-    const at = { model, second: second.patch }
-    const { gate, veto } = yield* gated
-    const tested = yield* Effect.provideService(make(model, { accept: vetoed, animate: false }), Veto, veto)
-    const hand = hands(tested)
-    yield* hand.key("ArrowDown")
-    yield* hand.key("Space")
-    for (const arrow of ARROWS) {
-      if (landsSomething(yield* hand.state) || (yield* hand.state).interaction._tag !== "Dragging") break
-      yield* hand.key(arrow)
-    }
-    if (!landsSomething(yield* hand.state)) return
-    yield* tested.board.input({ _tag: "Key", key: "Enter" })
-    yield* answered(Effect.raceFirst(Deferred.await(gate.entered), tested.settle))
-    // A drop the board refuses before it asks the page is not this case.
-    if (!(yield* Deferred.isDone(gate.entered))) return
-    tally.checked += 1
-    const why = Option.match(yield* answered(tested.board.edit(second.patch)), {
-      onNone: () => "did not commit",
-      onSome: (exit) => (Exit.isFailure(exit) ? ending(exit) : undefined)
-    })
-    if (why !== undefined) return yield* broken(at, `while a drop waited in the page's accept, a second change ${why}`)
-    const meanwhile = yield* hand.state
-    if (meanwhile.interaction._tag !== "Dragging") {
-      return yield* broken(
-        at,
-        "while a drop waited in the page's accept, a second change landed and the board showed the part let go"
-      )
-    }
-    yield* Deferred.succeed(gate.release, Board.rejected("the law's veto"))
-    yield* tested.settle
-    const after = yield* hand.state
-    if (after.interaction._tag === "Dragging") return yield* broken(at, "a drop the page refused still showed in hand")
-    if (after.version !== meanwhile.version || !Equal.equals(after.model, meanwhile.model)) {
-      const moved = `from version ${meanwhile.version} to ${after.version}`
-      return yield* broken(at, `a drop the page refused moved the board ${moved}`)
-    }
-  }))
-
-/** One case: the edit's, then the drop's, the second change the same in both. */
-const refusedCleanly =
-  <M, R>(make: BoardMaker<M, R>, tally: Tally) =>
-  ([model, [firsts, seconds]]: readonly [M, readonly [ReadonlyArray<Edit<M>>, ReadonlyArray<Edit<M>>]]) =>
-    Effect.gen(function*() {
-      const heads = Array.getSomes([Array.head(firsts), Array.head(seconds)])
-      if (!Array.isReadonlyArrayNonEmpty(heads)) return
-      const [first, second] = [Array.headNonEmpty(heads), Array.lastNonEmpty(heads)]
-      yield* editRefused(make, tally, model, [first, second])
-      yield* dropRefused(make, tally, model, second)
-    })
-
-/**
- * An `accept` that needs a service and waits refuses cleanly, holding no lock: on a board made for a model with an
- * `accept` that reads a service of the page's (provided where the board is made) and waits on the first change it is
- * asked, while that change waits a reader of the board ends and finds nothing landed, and a second change commits (one
- * version, one edit); then the page refuses the first, which fails with its refusal (no defect, no interrupt) and lands
- * nothing: the version and the model stay as the second left them, and the board tells its refusal and no edit of it.
- * The first change is a hand's drop too, on a board made afresh: the keys walk to the first part that moves, pick it
- * up and carry it where its drop lands something, and drop it; while the drop waits, the second change commits and the
- * board still shows the part in hand, its end not known till the page answers (M2: the board showed the drag ended at
- * the first change that landed, and its view said a drop refused there dropped); once refused, the part is let go and
- * nothing lands. The guide example and the models `arbitrary` draws (those given in their place), each with two edits
- * drawn for it (the first of each of two runs of `edits`; where one run drew none, the second change makes the first's
- * again).
- */
-export const acceptEffectServicesLaw = <M, E, R>(
-  diagram: Diagram.Diagram<M, E>,
-  make: BoardMaker<M, R>,
-  options?: LawOptions
-): Effect.Effect<LawResult, never, R> =>
-  counted("no change reached the page's accept", (tally) =>
-    overModelsDrawn(
-      "acceptEffectServicesLaw",
-      diagram,
-      (model) => Arbitrary.all([edits(diagram, model), edits(diagram, model)]),
-      refusedCleanly(make, tally),
-      { ...options, runs: options?.runs ?? 40 }
-    ))
-
+import type { Tested } from "../../internal/testing/interaction.ts"
+import { dist } from "../../internal/testing/measure.ts"
+import { broken, check, countedBy, type Tally } from "../../internal/testing/run.ts"
+import { int } from "../../internal/testing/schemas.ts"
+import type { LawOptions, LawResult } from "../models.ts"
 /** A host whose camera a law moves: what it is called, its input, and the scene it shows as its view draws it. */
 export interface CameraHost {
   /** What the law calls the host in what it says: `stage`, `board`. */
@@ -247,37 +45,20 @@ export type CameraHosts<R> = (
   camera: Stage.CameraOptions
 ) => Effect.Effect<Array.NonEmptyReadonlyArray<CameraHost>, never, Scope.Scope | R>
 
-const ID: Scene.Matrix = [1, 0, 0, 1, 0, 0]
-
-/** `m` after `n`. */
-const times = (m: Scene.Matrix, n: Scene.Matrix): Scene.Matrix => [
-  m[0] * n[0] + m[2] * n[1],
-  m[1] * n[0] + m[3] * n[1],
-  m[0] * n[2] + m[2] * n[3],
-  m[1] * n[2] + m[3] * n[3],
-  m[0] * n[4] + m[2] * n[5] + m[4],
-  m[1] * n[4] + m[3] * n[5] + m[5]
-]
-
-const apply = (m: Scene.Matrix, p: Scene.Point): Scene.Point => ({
-  x: m[0] * p.x + m[2] * p.y + m[4],
-  y: m[1] * p.x + m[3] * p.y + m[5]
-})
-
 /** The point `m` takes to `p`. */
 const invert = (m: Scene.Matrix, p: Scene.Point): Scene.Point => {
-  const [det, x, y] = [m[0] * m[3] - m[1] * m[2], p.x - m[4], p.y - m[5]]
+  const det = m[0] * m[3] - m[1] * m[2]
+  const x = p.x - m[4]
+  const y = p.y - m[5]
   return { x: (m[3] * x - m[2] * y) / det, y: (m[0] * y - m[1] * x) / det }
 }
 
 const zoomOf = (m: Scene.Matrix): number => Math.hypot(m[0], m[1])
 
-const apart = (p: Scene.Point, q: Scene.Point): number => Math.hypot(p.x - q.x, p.y - q.y)
-
 /** The scene through a view's map of it (after its own camera). */
 const through = (scene: Scene.Scene, view: Scene.Matrix): Scene.Scene => ({
   ...scene,
-  camera: times(view, scene.camera ?? ID)
+  camera: Geometry.times(view, scene.camera ?? Geometry.ID)
 })
 
 /**
@@ -299,11 +80,9 @@ export const boardHost = <M>(tested: Tested<M>, name = "board"): CameraHost => (
   name,
   input: (input) => Effect.andThen(tested.board.input(input), tested.settle),
   shown: Effect.map(SubscriptionRef.get(tested.board.state), (s) => {
-    const [o, x, y] = [
-      Board.toScreen(s, { x: 0, y: 0 }),
-      Board.toScreen(s, { x: 1, y: 0 }),
-      Board.toScreen(s, { x: 0, y: 1 })
-    ]
+    const o = Board.toScreen(s, { x: 0, y: 0 })
+    const x = Board.toScreen(s, { x: 1, y: 0 })
+    const y = Board.toScreen(s, { x: 0, y: 1 })
     return through(s.scene, [x.x - o.x, x.y - o.y, y.x - o.x, y.y - o.y, o.x, o.y])
   })
 })
@@ -312,10 +91,8 @@ export const boardHost = <M>(tested: Tested<M>, name = "board"): CameraHost => (
 const Zoom = /*#__PURE__*/ Schema.Literals([0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 8])
 
 /** A share of the room, in hundredths: where a wheel or a pinch is. */
-const Share = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 100 }))
+const Share = /*#__PURE__*/ int(0, 100)
 const Spot = /*#__PURE__*/ Schema.Struct({ x: Share, y: Share })
-
-const between = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 
 /**
  * A camera input: a wheel, a pinch, or a zoom key. A wheel comes with Control (`ctrl`), Command (`meta`), both or
@@ -327,11 +104,11 @@ const between = (minimum: number, maximum: number) => Schema.Int.check(Schema.is
 const Turn = /*#__PURE__*/ Schema.Union([
   /*#__PURE__*/ Schema.TaggedStruct("Wheel", {
     at: Spot,
-    deltaX: /*#__PURE__*/ between(-300, 300),
+    deltaX: /*#__PURE__*/ int(-300, 300),
     deltaY: /*#__PURE__*/ Schema.Union([
       /*#__PURE__*/ Schema.Literals([-1000, -500, 500, 1000]),
       /*#__PURE__*/ Schema.Literals([-4.78, -1.15, 1.15, 4.78, -14, -13, 13, 14, -101, -100, -99, 99, 100, 101]),
-      /*#__PURE__*/ between(-800, 800)
+      /*#__PURE__*/ int(-800, 800)
     ]),
     ctrl: Schema.Boolean,
     meta: Schema.Boolean
@@ -536,10 +313,7 @@ const worst = <A>(items: ReadonlyArray<A>, far: (a: A) => number): number => Mat
 const HALF = 0.5
 
 /** What a law met: inputs that moved a camera, and the pinned marks it followed across them. */
-interface Seen {
-  moved: number
-  pinned: number
-}
+type Seen = Tally<"moved" | "pinned">
 
 /** A host and the scene it shows. */
 interface View {
@@ -552,7 +326,7 @@ const viewsOf = (hosts: ReadonlyArray<CameraHost>): Effect.Effect<ReadonlyArray<
 
 /** Where a view's map takes the view point `p` showed before, given the map before. */
 const moving = (before: Scene.Matrix, after: Scene.Matrix) => (p: Scene.Point): Scene.Point =>
-  apply(after, invert(before, p))
+  Geometry.apply(after, invert(before, p))
 
 /**
  * One host's input, from the view it showed before to the one after: the scene point under the input's anchor still
@@ -561,13 +335,14 @@ const moving = (before: Scene.Matrix, after: Scene.Matrix) => (p: Scene.Point): 
  */
 const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stage.CameraOptions) =>
   Effect.gen(function*() {
-    const [before, after] = [was.scene.camera ?? ID, now.scene.camera ?? ID]
+    const before = was.scene.camera ?? Geometry.ID
+    const after = now.scene.camera ?? Geometry.ID
     const zoom = zoomOf(before)
     const motion = motionOf(input, zoom, was.scene, o)
     const what = `the ${was.host.name}'s ${named(input)}`
     const to = moving(before, after)
     if (motion._tag === "Zoom") {
-      const off = apart(to(motion.about), motion.about)
+      const off = dist(to(motion.about), motion.about)
       if (off > HALF) return yield* broken(at, `${what} moved the scene point under it ${r(off)} px`)
     }
     const expected = (p: Scene.Point): Scene.Point =>
@@ -579,7 +354,7 @@ const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stag
         : motion._tag === "Pan"
         ? { x: p.x + motion.by.x, y: p.y + motion.by.y }
         : p
-    if (worst(probes(was.scene), (p) => apart(to(p), expected(p))) > HALF) {
+    if (worst(probes(was.scene), (p) => dist(to(p), expected(p))) > HALF) {
       const corner = to({ x: 0, y: 0 })
       return yield* broken(
         at,
@@ -593,7 +368,7 @@ const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stag
     const pinned = pinnedIn(was.scene)
     for (const id of pinned) {
       const pairs = Array.zip(corners(Scene.boundsOf(was.scene, [id])), corners(Scene.boundsOf(now.scene, [id])))
-      const off = worst(pairs, ([p, q]) => apart(p, q))
+      const off = worst(pairs, ([p, q]) => dist(p, q))
       if (off > HALF) return yield* broken(at, `${what} moved ${id}, pinned to the viewport, ${r(off)} px on screen`)
     }
     const moved = motion._tag === "Zoom"
@@ -610,8 +385,9 @@ const agreeing = (at: unknown, views: ReadonlyArray<View>, when: string) =>
     const { host: head, scene: theirs } = first.value
     for (const { host, scene } of Array.drop(views, 1)) {
       for (const p of probes(theirs)) {
-        const [mine, its] = [apply(scene.camera ?? ID, p), apply(theirs.camera ?? ID, p)]
-        if (apart(mine, its) > HALF) {
+        const mine = Geometry.apply(scene.camera ?? Geometry.ID, p)
+        const its = Geometry.apply(theirs.camera ?? Geometry.ID, p)
+        if (dist(mine, its) > HALF) {
           const said = `the ${host.name} shows the scene point ${pt(p)} at ${pt(mine)}, the ${head.name} at ${pt(its)}`
           return yield* broken(at, `${when}, ${said}`)
         }
@@ -654,21 +430,11 @@ const camerasAgree = <R>(make: CameraHosts<R>, seen: Seen) => (c: Case) =>
  * that did, checked nothing.
  */
 export const unifiedCameraLaw = <R>(hosts: CameraHosts<R>, options?: LawOptions): Effect.Effect<LawResult, never, R> =>
-  Effect.suspend(() => {
-    const seen: Seen = { moved: 0, pinned: 0 }
-    const law = "unifiedCameraLaw"
-    return Effect.map(
-      check(law, Arbitrary.schema(Case), [FIRST, CONTROL, COMMAND], camerasAgree(hosts, seen), {
+  countedBy(
+    { moved: "no input moved a camera", pinned: "no host showed a mark pinned to the viewport" },
+    (seen) =>
+      check("unifiedCameraLaw", Arbitrary.schema(Case), [FIRST, CONTROL, COMMAND], camerasAgree(hosts, seen), {
         ...options,
         runs: options?.runs ?? 50
-      }),
-      (result) =>
-        !result.ok
-          ? result
-          : seen.moved === 0
-          ? failed(law, undefined, "checked nothing: no input moved a camera")
-          : seen.pinned === 0
-          ? failed(law, undefined, "checked nothing: no host showed a mark pinned to the viewport")
-          : result
-    )
-  })
+      })
+  )

@@ -5,11 +5,10 @@
 import * as Diagram from "@effect-diagram/core/Diagram"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Text from "@effect-diagram/text/Text"
-import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
-import * as Option from "effect/Option"
-import type { LawResult } from "./law.ts"
+import { checklist } from "../internal/testing/run.ts"
+import type { LawResult } from "./models.ts"
 
 /** Two overrides that touch the same fields and some of their own. */
 const inner: Look.Override = {
@@ -60,8 +59,5 @@ export const lookOverrideCompositionLaw = <M, E>(
       ["a draw given no look takes the one around it", around === "outer"],
       ["options.look wins over the look around the draw", given === Look.contrast.name]
     ]
-    return Option.match(Array.findFirst(checks, ([, ok]) => !ok), {
-      onNone: (): LawResult => ({ law: "lookOverrideComposition", ok: true }),
-      onSome: ([message]): LawResult => ({ law: "lookOverrideComposition", ok: false, message })
-    })
+    return checklist("lookOverrideComposition", checks)
   })

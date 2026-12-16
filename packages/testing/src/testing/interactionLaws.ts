@@ -29,8 +29,9 @@
  * @since 1.0.0
  */
 export type { BoardMaker, Tested } from "../internal/testing/interaction.ts"
-export * from "./interaction/acceptCamera.ts"
+export * from "./interaction/accept.ts"
 export * from "./interaction/bindings.ts"
+export * from "./interaction/camera.ts"
 export * from "./interaction/history.ts"
 export * from "./interaction/keyboard.ts"
 export * from "./interaction/lifecycle.ts"

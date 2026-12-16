@@ -147,7 +147,8 @@ export type WheelKey = "Control" | "Command"
  * where the point or a key is missing it is set on it.
  */
 const wheelEvent = (at: Scene.Point, by: Scene.Point, key: WheelKey | undefined): Event => {
-  const [ctrlKey, metaKey] = [key === "Control", key === "Command"]
+  const ctrlKey = key === "Control"
+  const metaKey = key === "Command"
   const init = { clientX: at.x, clientY: at.y, deltaX: by.x, deltaY: by.y, deltaMode: 0, ctrlKey, metaKey }
   const e = new WheelEvent("wheel", { ...init, bubbles: true, cancelable: true, composed: true })
   const kept = e.ctrlKey === ctrlKey && e.metaKey === metaKey && e.clientX === at.x && e.clientY === at.y

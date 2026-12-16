@@ -138,7 +138,8 @@ const isLiteral = (ts: TypeScript, node: Node): boolean =>
 /** A condition forced each way, unless it is a literal already (the boolean operator has that one). */
 const condition = (s: Scan, node: Node): void => {
   if (node === undefined || isLiteral(s.ts, node)) return
-  const [start, end] = [node.getStart(s.sf), node.end]
+  const start = node.getStart(s.sf)
+  const end = node.end
   add(s, start, end, "conditional", "true")
   add(s, start, end, "conditional", "false")
 }
@@ -150,7 +151,8 @@ const numeric = (s: Scan, node: Node): void => {
   if (s.ts.isPropertyName(node) && node.parent?.name === node) return
   const value = Option.filter(Number.parse(String.replaceAll(node.text, "_", "")), globalThis.Number.isFinite)
   if (Option.isNone(value)) return
-  const [start, end] = [node.getStart(s.sf), node.end]
+  const start = node.getStart(s.sf)
+  const end = node.end
   add(s, start, end, "numeric", shifted(value.value + 1))
   add(s, start, end, "numeric", shifted(value.value - 1))
 }
@@ -163,7 +165,8 @@ const lastOfBody = (s: Scan, node: Node): boolean => {
 }
 
 const returned = (s: Scan, node: Node): void => {
-  const [start, end] = [node.getStart(s.sf), node.end]
+  const start = node.getStart(s.sf)
+  const end = node.end
   if (node.expression === undefined) {
     if (!lastOfBody(s, node)) add(s, start, end, "return", ";")
     return
@@ -230,7 +233,8 @@ export const sample = <A>(all: ReadonlyArray<A>, size: number, seed: number): Re
   const order = Array.range(0, all.length - 1)
   for (let i = 0; i < size; i++) {
     const j = i + Math.floor(next() * (all.length - i))
-    const [a, b] = [order[i]!, order[j]!]
+    const a = order[i]!
+    const b = order[j]!
     order[i] = b
     order[j] = a
   }

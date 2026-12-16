@@ -30,23 +30,22 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { dist } from "../internal/testing/measure.ts"
 import * as Oracle from "../internal/testing/oklab.ts"
-import { broken, check, overModelsWith } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import { broken, brokenIf, check, overModelsWith } from "../internal/testing/run.ts"
+import { finite, int } from "../internal/testing/schemas.ts"
+import type { CheckOptions, LawOptions, LawResult } from "./models.ts"
 
 export { clipAwareHitLaw, type HitTest } from "./clipHitLaw.ts"
 export { indexAgrees, traceAffine, traceOnBoundary, traceTotal } from "./traceLaws.ts"
 
-const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
-
 /** The group a drawing is put in: a scale on each axis and a move (a box stays a box), and an opacity. */
 const Wrap = /*#__PURE__*/ Schema.Struct({
-  sx: /*#__PURE__*/ within(0.25, 4),
-  sy: /*#__PURE__*/ within(0.25, 4),
-  tx: /*#__PURE__*/ within(-1000, 1000),
-  ty: /*#__PURE__*/ within(-1000, 1000),
-  opacity: /*#__PURE__*/ within(0, 1)
+  sx: /*#__PURE__*/ finite(0.25, 4),
+  sy: /*#__PURE__*/ finite(0.25, 4),
+  tx: /*#__PURE__*/ finite(-1000, 1000),
+  ty: /*#__PURE__*/ finite(-1000, 1000),
+  opacity: /*#__PURE__*/ finite(0, 1)
 })
 type Wrap = typeof Wrap.Type
 
@@ -59,7 +58,8 @@ const near = (a: number, b: number, slack = 0): boolean =>
  * within half a pixel as drawn): half a pixel in the group, and half a pixel out of it, through the group's scale.
  */
 const sameBox = (a: Scene.Box, b: Scene.Box, w: Wrap): boolean => {
-  const [x, y] = [0.5 * (1 + w.sx), 0.5 * (1 + w.sy)]
+  const x = 0.5 * (1 + w.sx)
+  const y = 0.5 * (1 + w.sy)
   return near(a.x, b.x, x) && near(a.y, b.y, y) && near(a.x + a.width, b.x + b.width, x) &&
     near(a.y + a.height, b.y + b.height, y)
 }
@@ -148,27 +148,27 @@ export const groupsCompose = <M, E>(
           return yield* broken({ model }, `${off.value.id} is drawn at opacity ${o}, outside [0, 1]`)
         }
         const why = uncomposed(scene, w)
-        if (Option.isSome(why)) return yield* broken({ model, group: w }, why.value)
+        yield* brokenIf({ model, group: w }, why)
       }),
     options
   )
 
-/** How a plain law is checked: how many draws (50), from which seed (1), or the one draw a replay token names. */
-export type CheckOptions = Pick<LawOptions, "runs" | "seed" | "replay">
+/** How a plain law is checked (`CheckOptions` of `./models.ts`). */
+export type { CheckOptions }
 
 /** A camera a host might hold, a viewport it might show in, a point of that viewport, and a zoom factor. */
 const Zoom = /*#__PURE__*/ Schema.Struct({
-  x: /*#__PURE__*/ within(-10_000, 10_000),
-  y: /*#__PURE__*/ within(-10_000, 10_000),
-  zoom: /*#__PURE__*/ within(0.1, 8),
-  rotate: /*#__PURE__*/ within(-360, 360),
-  width: /*#__PURE__*/ within(100, 4000),
-  height: /*#__PURE__*/ within(100, 4000),
-  across: /*#__PURE__*/ within(0, 1),
-  down: /*#__PURE__*/ within(0, 1),
-  factor: /*#__PURE__*/ within(0.1, 10),
-  px: /*#__PURE__*/ within(-10_000, 10_000),
-  py: /*#__PURE__*/ within(-10_000, 10_000)
+  x: /*#__PURE__*/ finite(-10_000, 10_000),
+  y: /*#__PURE__*/ finite(-10_000, 10_000),
+  zoom: /*#__PURE__*/ finite(0.1, 8),
+  rotate: /*#__PURE__*/ finite(-360, 360),
+  width: /*#__PURE__*/ finite(100, 4000),
+  height: /*#__PURE__*/ finite(100, 4000),
+  across: /*#__PURE__*/ finite(0, 1),
+  down: /*#__PURE__*/ finite(0, 1),
+  factor: /*#__PURE__*/ finite(0.1, 10),
+  px: /*#__PURE__*/ finite(-10_000, 10_000),
+  py: /*#__PURE__*/ finite(-10_000, 10_000)
 })
 type Zoom = typeof Zoom.Type
 
@@ -188,24 +188,23 @@ const zoomExample: Zoom = {
 
 const cameraOf = (z: Zoom): Camera.Camera => Camera.make({ x: z.x, y: z.y, zoom: z.zoom, rotate: z.rotate })
 
-const gap = (a: Scene.Point, b: Scene.Point): number => Math.hypot(a.x - b.x, a.y - b.y)
-
 /**
  * Zoom keeps the point under the pointer: after `Camera.zoomAt` by any factor about any point of the viewport, the
  * world point that showed there shows there still, to within half a pixel.
  */
 export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("zoomAnchor", Arbitrary.schema(Zoom), [zoomExample], (z) => {
-    const [camera, viewport] = [cameraOf(z), { width: z.width, height: z.height }]
+    const camera = cameraOf(z)
+    const viewport = { width: z.width, height: z.height }
     const anchor = { x: z.across * z.width, y: z.down * z.height }
     const zoomed = Camera.zoomAt(camera, z.factor, anchor, viewport)
     return Option.match(Camera.unproject(camera, viewport, anchor), {
       onNone: () => broken(z, "no world point under the anchor"),
       onSome: (world) => {
         const after = Camera.project(zoomed, viewport, world)
-        return gap(after, anchor) < 0.5
+        return dist(after, anchor) < 0.5
           ? Effect.void
-          : broken(z, `the anchor moved ${gap(after, anchor)} px, from ${shownPoint(anchor)} to ${shownPoint(after)}`)
+          : broken(z, `the anchor moved ${dist(after, anchor)} px, from ${shownPoint(anchor)} to ${shownPoint(after)}`)
       }
     })
   }, options)
@@ -216,11 +215,13 @@ export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> 
  */
 export const projectUnprojectRoundTripLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("projectUnprojectRoundTrip", Arbitrary.schema(Zoom), [zoomExample], (z) => {
-    const [camera, viewport, world] = [cameraOf(z), { width: z.width, height: z.height }, { x: z.px, y: z.py }]
+    const camera = cameraOf(z)
+    const viewport = { width: z.width, height: z.height }
+    const world = { x: z.px, y: z.py }
     return Option.match(Camera.unproject(camera, viewport, Camera.project(camera, viewport, world)), {
       onNone: () => broken(z, "unproject gave nothing for a camera that zooms"),
       onSome: (back) =>
-        gap(back, world) <= 1e-6 * (1 + Math.abs(world.x) + Math.abs(world.y))
+        dist(back, world) <= 1e-6 * (1 + Math.abs(world.x) + Math.abs(world.y))
           ? Effect.void
           : broken(z, `${shownPoint(world)} came back as ${shownPoint(back)}`)
     })
@@ -234,16 +235,16 @@ const shownPoint = (p: Scene.Point): string => `(${p.x}, ${p.y})`
  * overflow); and the share of the way flown.
  */
 const Flight = /*#__PURE__*/ Schema.Struct({
-  x: /*#__PURE__*/ within(-10_000, 10_000),
-  y: /*#__PURE__*/ within(-10_000, 10_000),
-  from: /*#__PURE__*/ within(-4, 4),
-  to: /*#__PURE__*/ within(-4, 4),
-  pan: /*#__PURE__*/ within(-3, 6),
-  angle: /*#__PURE__*/ within(0, 6.28),
+  x: /*#__PURE__*/ finite(-10_000, 10_000),
+  y: /*#__PURE__*/ finite(-10_000, 10_000),
+  from: /*#__PURE__*/ finite(-4, 4),
+  to: /*#__PURE__*/ finite(-4, 4),
+  pan: /*#__PURE__*/ finite(-3, 6),
+  angle: /*#__PURE__*/ finite(0, 6.28),
   still: Schema.Boolean,
-  span: /*#__PURE__*/ within(1, 4),
+  span: /*#__PURE__*/ finite(1, 4),
   vast: Schema.Boolean,
-  t: /*#__PURE__*/ within(0, 1)
+  t: /*#__PURE__*/ finite(0, 1)
 })
 type Flight = typeof Flight.Type
 
@@ -292,13 +293,15 @@ const RHO = 1.42
  * large; a zoom alone (its view `w0 (w1 / w0)^t` wide) when the two centres are one. None when its numbers overflow.
  */
 const closedForm = (from: Camera.Camera, to: Camera.Camera, span: number, t: number) => {
-  const [w0, w1, d] = [span / from.zoom, span / to.zoom, Math.hypot(to.x - from.x, to.y - from.y)]
-  const [rho2, rho4] = [RHO * RHO, RHO ** 4]
-  const [b0, b1] = [
-    (w1 * w1 - w0 * w0 + rho4 * d * d) / (2 * w0 * rho2 * d),
-    (w1 * w1 - w0 * w0 - rho4 * d * d) / (2 * w1 * rho2 * d)
-  ]
-  const [r0, r1] = [-Math.asinh(b0), -Math.asinh(b1)]
+  const w0 = span / from.zoom
+  const w1 = span / to.zoom
+  const d = dist(to, from)
+  const rho2 = RHO * RHO
+  const rho4 = RHO ** 4
+  const b0 = (w1 * w1 - w0 * w0 + rho4 * d * d) / (2 * w0 * rho2 * d)
+  const b1 = (w1 * w1 - w0 * w0 - rho4 * d * d) / (2 * w1 * rho2 * d)
+  const r0 = -Math.asinh(b0)
+  const r1 = -Math.asinh(b1)
   const a = t * (r1 - r0)
   const [u, w] = d === 0
     ? [t, w0 * (w1 / w0) ** t]
@@ -312,7 +315,8 @@ const closedForm = (from: Camera.Camera, to: Camera.Camera, span: number, t: num
 const offFlight = (f: Flight): string | undefined => {
   const { from, span, to } = flightEnds(f)
   const got = Camera.interpolate(from, to, f.t, { span })
-  const [dx, dy] = [to.x - from.x, to.y - from.y]
+  const dx = to.x - from.x
+  const dy = to.y - from.y
   const want = Option.getOrElse(closedForm(from, to, span, f.t), () => ({
     u: f.t,
     zoom: Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * f.t)
@@ -340,25 +344,25 @@ export const flightLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   }, options)
 
 /** One channel of a colour away from black (where one 8-bit step stays under 0.005 in OKLab). */
-const channel = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 32, maximum: 255 }))
+const channel = /*#__PURE__*/ int(32, 255)
 
 /** A colour with alpha from 0.5 to 1, as `rgba()`. */
 const Paint = /*#__PURE__*/ Schema.Struct({
   r: channel,
   g: channel,
   b: channel,
-  alpha: /*#__PURE__*/ within(0.5, 1)
+  alpha: /*#__PURE__*/ finite(0.5, 1)
 })
 type Paint = typeof Paint.Type
 
 const css = (p: Paint): string => `rgba(${p.r}, ${p.g}, ${p.b}, ${p.alpha})`
 
-const share = /*#__PURE__*/ within(0.01, 1)
+const share = /*#__PURE__*/ finite(0.01, 1)
 
 /** Two to four colours, and two sets of weights for them. */
 const Blend = /*#__PURE__*/ Schema.Struct({
   colors: /*#__PURE__*/ Schema.Tuple([Paint, Paint, Paint, Paint]),
-  count: /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 2, maximum: 4 })),
+  count: /*#__PURE__*/ int(2, 4),
   weights: /*#__PURE__*/ Schema.Tuple([share, share, share, share]),
   others: /*#__PURE__*/ Schema.Tuple([share, share, share, share]),
   nudge: /*#__PURE__*/ Schema.Boolean
@@ -421,7 +425,7 @@ export const mixContinuous = (options?: CheckOptions): Effect.Effect<LawResult> 
   }, options)
 
 /** Two colours and a share of the way between them. */
-const Pair = /*#__PURE__*/ Schema.Struct({ from: Paint, to: Paint, t: /*#__PURE__*/ within(0, 1) })
+const Pair = /*#__PURE__*/ Schema.Struct({ from: Paint, to: Paint, t: /*#__PURE__*/ finite(0, 1) })
 type Pair = typeof Pair.Type
 
 const pairExample: Pair = {
@@ -438,8 +442,10 @@ const oracleOf = (p: Paint) => ({ lab: Oracle.labOfSrgb([p.r / 255, p.g / 255, p
  * weight divided by the mixed alpha.
  */
 const premultiplied = (p: Pair): { readonly lab: Oracle.Lab; readonly alpha: number } => {
-  const [a, b] = [oracleOf(p.from), oracleOf(p.to)]
-  const [wa, wb] = [(1 - p.t) * a.alpha, p.t * b.alpha]
+  const a = oracleOf(p.from)
+  const b = oracleOf(p.to)
+  const wa = (1 - p.t) * a.alpha
+  const wb = p.t * b.alpha
   const alpha = wa + wb
   const at = (k: 0 | 1 | 2) => (wa * a.lab[k] + wb * b.lab[k]) / alpha
   return { lab: [at(0), at(1), at(2)], alpha }
@@ -473,7 +479,8 @@ const offOracle = (p: Pair, mixed: string): string | undefined => {
  */
 export const mixOklabAgrees = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("mixOklabAgrees", Arbitrary.schema(Pair), [pairExample], (p) => {
-    const [from, to] = [css(p.from), css(p.to)]
+    const from = css(p.from)
+    const to = css(p.to)
     const many = Color.mixMany([from, to], [1 - p.t, p.t])
     const given = Color.mix(from, to, p.t, { space: "oklab" })
     const plain = Color.mix(from, to, p.t)
@@ -489,11 +496,11 @@ const shownOption = (o: Option.Option<string>): string => Option.getOrElse(o, ()
 
 /** A colour anywhere in OKLCH, most of them outside sRGB, and a gamut. */
 const Wide = /*#__PURE__*/ Schema.Struct({
-  lightness: /*#__PURE__*/ within(0, 1),
-  chroma: /*#__PURE__*/ within(0, 0.5),
-  hue: /*#__PURE__*/ within(0, 360),
+  lightness: /*#__PURE__*/ finite(0, 1),
+  chroma: /*#__PURE__*/ finite(0, 0.5),
+  hue: /*#__PURE__*/ finite(0, 360),
   other: Paint,
-  t: /*#__PURE__*/ within(0, 1),
+  t: /*#__PURE__*/ finite(0, 1),
   gamut: /*#__PURE__*/ Schema.Literals(["srgb", "p3"])
 })
 type Wide = typeof Wide.Type
@@ -619,11 +626,9 @@ const NAMES: ReadonlyArray<string> = ["a", "b", "c"]
 const miscombined = (combine: Combiner.Combiner<Scene.Defs>["combine"], a: Scene.Defs, b: Scene.Defs) => {
   const both = combine(a, b)
   for (const family of FAMILIES) {
-    const [first, second, got]: ReadonlyArray<Record.ReadonlyRecord<string, unknown> | undefined> = [
-      a[family],
-      b[family],
-      both[family]
-    ]
+    const first: Record.ReadonlyRecord<string, unknown> | undefined = a[family]
+    const second: Record.ReadonlyRecord<string, unknown> | undefined = b[family]
+    const got: Record.ReadonlyRecord<string, unknown> | undefined = both[family]
     if ((got === undefined) !== (first === undefined && second === undefined)) {
       return `${family} is ${got === undefined ? "dropped" : "added"}`
     }

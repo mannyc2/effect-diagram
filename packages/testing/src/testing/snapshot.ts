@@ -62,8 +62,10 @@ export const snapshot = (scene: Scene.Scene): string => {
     return [at([m.x, m.y]), m.anchor, quote(Array.join(m.lines, "\n")), widths, font, leading, quote(f.family)]
   }
   // The gradients, patterns and effects the marks and groups name, each written once as a `def` line.
-  const [fillDefs, effectDefs] = [scene.defs?.fills ?? {}, scene.defs?.effects ?? {}]
-  const [fills, effects] = [new Set<string>(), new Set<string>()]
+  const fillDefs = scene.defs?.fills ?? {}
+  const effectDefs = scene.defs?.effects ?? {}
+  const fills = new Set<string>()
+  const effects = new Set<string>()
   const clipOf = (c: Scene.ClipShape): string =>
     c._tag === "Rect"
       ? `clip=rect ${at([c.x, c.y, c.width, c.height])}${(c.radius ?? 0) > 0 ? ` r${at([c.radius ?? 0])}` : ""}`

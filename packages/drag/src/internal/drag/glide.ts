@@ -243,7 +243,9 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   glide(m, paid)
   if (tremor && !m.matched) return
   m.matched = true
-  const [held, was, last] = [heldAt(m, p), matchIdOf(m), m.switched]
+  const held = heldAt(m, p)
+  const was = matchIdOf(m)
+  const last = m.switched
   const back = !tremor && m.kernel.hysteresis && last !== undefined && hyp(held, last.at) < last.within &&
     matchIdOf(m, decide(m, p, { commit: false, hold: false }).active) === last.from
   m.shown = decide(m, p, { commit: true, hold: tremor || back })
@@ -261,6 +263,9 @@ const heldWhere = <M, A>(m: Memory<M, A>): void => {
   const a = m.shown.active
   for (const v of m.varies.values()) {
     if (a._tag === "Vary" && a.vary === v) v.at = heldAt(m)
-    else [v.at, v.aim] = [undefined, undefined]
+    else {
+      v.at = undefined
+      v.aim = undefined
+    }
   }
 }

@@ -16,6 +16,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { connect, encode, type Rec, rec } from "../internal/testing/doc.ts"
+import { Pick255 } from "../internal/testing/schemas.ts"
 import { arbitrary } from "./models.ts"
 
 /** A random edit: a patch, and the model it leaves. */
@@ -24,7 +25,7 @@ export interface Edit<M> {
   readonly model: M
 }
 
-const Choice = /*#__PURE__*/ Schema.Int.check(/*#__PURE__*/ Schema.isBetween({ minimum: 0, maximum: 255 }))
+const Choice = Pick255
 /** One edit's choices, each counted round the places there are (today's TestStates). */
 const Choices = /*#__PURE__*/ Schema.Struct({ kind: Choice, part: Choice, given: Choice, to: Choice })
 

@@ -91,7 +91,8 @@ const times = (a: V3, k: number): V3 => ({ x: a.x * k, y: a.y * k, z: a.z * k })
 /** A direction tipped as the body is, in its own plane, the way `lean` turns it. */
 const tipDirection = (tip: number, d: V3): V3 => {
   if (tip === 0) return d
-  const [ct, st] = [Math.cos(tip), Math.sin(tip)]
+  const ct = Math.cos(tip)
+  const st = Math.sin(tip)
   return { x: d.x * ct - d.y * st, y: d.x * st + d.y * ct, z: d.z }
 }
 
@@ -104,13 +105,16 @@ const tipPoint = (view: View, p: V3): V3 => {
 
 /** A direction leaning, then turned, then seen from above. */
 const spin = (view: View, p: V3): V3 => {
-  const [cl, sl] = [Math.cos(view.lean), Math.sin(view.lean)]
+  const cl = Math.cos(view.lean)
+  const sl = Math.sin(view.lean)
   const x1 = p.x * cl - p.y * sl
   const y1 = p.x * sl + p.y * cl
-  const [cy, sy] = [Math.cos(view.yaw), Math.sin(view.yaw)]
+  const cy = Math.cos(view.yaw)
+  const sy = Math.sin(view.yaw)
   const x2 = x1 * cy - p.z * sy
   const z2 = x1 * sy + p.z * cy
-  const [cp, sp] = [Math.cos(view.pitch), Math.sin(view.pitch)]
+  const cp = Math.cos(view.pitch)
+  const sp = Math.sin(view.pitch)
   return { x: x2, y: y1 * cp - z2 * sp, z: y1 * sp + z2 * cp }
 }
 
@@ -178,11 +182,9 @@ export const mapped = (segments: Segments, f: (point: Point) => Point): Segments
         return [segment[0], p.x, p.y]
       }
       case "C": {
-        const [a, b, c] = [
-          f({ x: segment[1], y: segment[2] }),
-          f({ x: segment[3], y: segment[4] }),
-          f({ x: segment[5], y: segment[6] })
-        ]
+        const a = f({ x: segment[1], y: segment[2] })
+        const b = f({ x: segment[3], y: segment[4] })
+        const c = f({ x: segment[5], y: segment[6] })
         return ["C", a.x, a.y, b.x, b.y, c.x, c.y]
       }
       case "Z":
@@ -225,7 +227,10 @@ export const roundedRect = (
 ): Segments => {
   const limit = Math.min(a, b)
   const held = (radius: number): number => Number.clamp(radius, { minimum: 0, maximum: limit })
-  const [tl, tr, br, bl] = [held(radii[0]), held(radii[1]), held(radii[2]), held(radii[3])]
+  const tl = held(radii[0])
+  const tr = held(radii[1])
+  const br = held(radii[2])
+  const bl = held(radii[3])
   // A cubic's middle sits three quarters of the way to its handles, so a bow of h needs handles h / 0.75 out.
   const out = bow / 0.75
   const p = {
@@ -255,7 +260,8 @@ export const roundedRect = (
 /** An ellipse about a point as six segments: a move, four quarters and a close. */
 export const ellipse = (center: Point, rx: number, ry: number): Segments => {
   const { x, y } = center
-  const [kx, ky] = [rx * KAPPA, ry * KAPPA]
+  const kx = rx * KAPPA
+  const ky = ry * KAPPA
   return [
     ["M", x + rx, y],
     ["C", x + rx, y + ky, x + kx, y + ry, x, y + ry],

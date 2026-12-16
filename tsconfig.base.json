@@ -154,7 +154,7 @@
             "include": [
               "**/packages/agent/src/AgUi.ts",
               "**/packages/effect-diagram/src/AgUi.ts",
-              "**/packages/testing/src/testing/ecosystemLaws.ts"
+              "**/packages/testing/src/testing/agUiLaws.ts"
             ],
             "options": {
               "allowedExperimentalApis": [

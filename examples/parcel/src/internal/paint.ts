@@ -51,7 +51,8 @@ export const LOOKS: { readonly house: Tones } = {
 
 /** Appends a straight segment to flat cubic points, as the cubic it is: its handles at the thirds. */
 const lineTo = (out: Array<number>, x: number, y: number): void => {
-  const [px, py] = [out[out.length - 2] ?? x, out[out.length - 1] ?? y]
+  const px = out[out.length - 2] ?? x
+  const py = out[out.length - 1] ?? y
   out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
 }
 

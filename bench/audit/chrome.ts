@@ -179,7 +179,8 @@ const one = Effect.fn("bench/audit/one")(function*(browser: Browser, url: string
 /** Every drawing named measured in every run by the Chrome at `executablePath`, into metrics-raw.json. */
 export const measure = Effect.fn("bench/audit/measure")(
   function*(out: string, executablePath: string, fonts: string, names: ReadonlyArray<string>) {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const puppeteer = (yield* chrome(() => import("puppeteer-core"))).default
     const runs = runsOf(yield* fs.exists(path.join(out, "draw/dark")))
     const queue = Array.flatMap(names, (name) => Array.map(runs, (spec) => [name, spec] as const))

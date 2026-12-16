@@ -88,7 +88,9 @@ export const drag = Effect.fn("bench/release/drag")(function*(options: Options) 
 
 /** The 100-node chain's rows behind the pointer: the longest wait, render work until drawn, and what a drag holds. */
 const behind100 = (B: any, r: any): Array<Row> => {
-  const [k, b, at] = [B.drag.kinds, B.drag.behind, "a line's end, 100 nodes"]
+  const k = B.drag.kinds
+  const b = B.drag.behind
+  const at = "a line's end, 100 nodes"
   return [
     judge(`behind ${at}: the longest wait between frames`, r?.stretchMs?.max, "ms", b.stretchMs, {
       kind: kindOf(k["behind.stretchMs"]),

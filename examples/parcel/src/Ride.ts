@@ -52,7 +52,9 @@ export const ride = <R2>(
     // The acceleration felt now: each sample's, weighed by how long ago it was. Down the page is positive.
     let accel = 0
     for (let k = 1; k <= n; k++) {
-      const [before, at, after] = [ys[k - 1] ?? first, ys[k] ?? first, ys[k + 1] ?? first]
+      const before = ys[k - 1] ?? first
+      const at = ys[k] ?? first
+      const after = ys[k + 1] ?? first
       accel += felt(k * h) * ((before - 2 * at + after) / (h * h)) * h
     }
     // The floor's speed now; it sways the more the faster the floor goes, at its own pace.

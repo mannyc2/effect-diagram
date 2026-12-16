@@ -37,11 +37,9 @@ class NoBuildConfig
 
 /** One package's dist/, built by tsc (its output shown as it runs), and its declarations' imports rewritten. */
 const buildOne = Effect.fnUntraced(function*(pkg: Package) {
-  const [fs, path, spawner] = [
-    yield* FileSystem.FileSystem,
-    yield* Path.Path,
-    yield* ChildProcessSpawner.ChildProcessSpawner
-  ]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
   const dist = path.join(pkg.dir, "dist")
   yield* fs.remove(dist, { recursive: true, force: true })
   const tsc = path.join(ROOT, "node_modules/.bin/tsc")
@@ -100,7 +98,8 @@ const isNamed = (pkg: Package, name: string): boolean =>
   pkg.name === name || String.endsWith(pkg.dir, `/packages/${name}`)
 
 Host.main(Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const asked = Array.drop(process.argv, 2)
   // In dependency order: a package compiles against the declarations of the packages it imports.
   const all = yield* packages()

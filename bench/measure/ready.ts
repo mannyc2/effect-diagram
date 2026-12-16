@@ -54,7 +54,8 @@ export const splitAnd = (script: string): { stages: Array<string>; splittable: b
 
 /** One stage run by `sh -c` in the scripts folder, timed from spawn to exit, its log kept as ready-<n>.log. */
 const runStage = Effect.fn("bench/measure/ready/stage")(function*(s: Setup, stage: string, at: number) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const ran = yield* Effect.promise(() => runTimed(["sh", "-c", stage], { cwd: s.scriptsDir, env: COLORLESS }))
   const seconds = ran.ms / 1000
   yield* fs.writeFileString(path.join(s.tmp, `ready-${at + 1}.log`), ran.stdout + ran.stderr)

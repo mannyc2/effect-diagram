@@ -17,7 +17,8 @@ import { finish, folders, packages, ROOT } from "../lib/workspace.ts"
 const isModule = (name: string): boolean => /\.(ts|tsx|mts)$/.test(name) && !String.endsWith(name, ".d.ts")
 
 Host.main(Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   // The examples are not published, but a page bundles them as it bundles the library (examples/parcel).
   const examples = path.join(ROOT, "examples")
   const shown = yield* folders(examples)

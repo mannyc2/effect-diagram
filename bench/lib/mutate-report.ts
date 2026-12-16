@@ -44,7 +44,8 @@ const count = (results: ReadonlyArray<Result>, status: Status): number =>
 /** The 95% Wilson interval of `hits` out of `n`. */
 export const wilson = (hits: number, n: number): readonly [number, number] | null => {
   if (n === 0) return null
-  const [z, p] = [1.96, hits / n]
+  const z = 1.96
+  const p = hits / n
   const centre = (p + z * z / (2 * n)) / (1 + z * z / n)
   const half = (z / (1 + z * z / n)) * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
   return [Math.max(0, centre - half), Math.min(1, centre + half)]

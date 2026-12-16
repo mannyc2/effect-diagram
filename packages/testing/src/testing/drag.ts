@@ -8,8 +8,7 @@ import * as DragTesting from "@effect-diagram/drag/DragTesting"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import { failed, samples } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { LawOptions } from "./models.ts"
+import type { LawOptions, LawResult } from "./models.ts"
 
 /** What `dragFeel` checks: which models (`LawOptions`), whose drags, and which laws at which zooms. */
 export interface DragFeelOptions<M> extends LawOptions {

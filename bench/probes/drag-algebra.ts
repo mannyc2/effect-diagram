@@ -195,7 +195,8 @@ export const probe: Probe = {
         const ids: ReadonlyArray<string> = model.nodes.map((n: Any) => n.id)
         return async (index) => {
           const scene = L.draw(model)
-          const [part, onto] = [ids[index % ids.length]!, ids[(index + 2) % ids.length]!]
+          const part = ids[index % ids.length]!
+          const onto = ids[(index + 2) % ids.length]!
           const from = L.Memory.grabIn(scene, `nodes/${part}`, L.Memory.CENTER_GRAB)
           const to = L.Memory.grabIn(scene, `nodes/${onto}`, L.Memory.CENTER_GRAB)
           const dropped = await L.runLoop<Any>(Effect.scoped(Effect.gen(function*() {

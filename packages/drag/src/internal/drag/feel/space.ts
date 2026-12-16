@@ -145,7 +145,8 @@ export type Tint = undefined | "unread" | ReadonlyArray<readonly [L: number, a: 
  * reads it as 0.02, and about 1.15 times L's steps in the middle.
  */
 const lightness = (L: number): number => {
-  const [k1, k2] = [0.206, 0.03]
+  const k1 = 0.206
+  const k2 = 0.03
   const k3 = (1 + k1) / (1 + k2)
   const x = k3 * L - k1
   return (x + Math.sqrt(x * x + 4 * k2 * k3 * L)) / 2
@@ -259,7 +260,8 @@ const CLEAR: Exclude<Tint, undefined | "unread"> = [[0, 0, 0, 0], [0, 0, 0, 0]]
 const tintMove = (p: Tint, q: Tint): number => {
   if (p === undefined && q === undefined) return 0
   if (p === "unread" || q === "unread") return p === undefined || q === undefined ? 1 : 0
-  const [a, b] = [p ?? CLEAR, q ?? CLEAR]
+  const a = p ?? CLEAR
+  const b = q ?? CLEAR
   return Array.reduce(a, 0, (most, t, i) => {
     const u = b[i] ?? t
     return Math.max(most, Math.hypot(t[0] - u[0], t[1] - u[1], t[2] - u[2]), Math.abs(t[3] - u[3]))
@@ -297,7 +299,8 @@ export const mostRepainted = (
  * half a byte in each channel of each drawing, the more of the two paints', by as much of the mark as shows.
  */
 const roundings = (a: Scene.Scene, b: Scene.Scene, id: string, shows: number): number => {
-  const [p, q] = [Array.findFirst(a.marks, (m) => m.id === id), Array.findFirst(b.marks, (m) => m.id === id)]
+  const p = Array.findFirst(a.marks, (m) => m.id === id)
+  const q = Array.findFirst(b.marks, (m) => m.id === id)
   if (Option.isNone(p) || Option.isNone(q)) return 0
   const fill = paintRounding(a, fillOf(a, p.value)) + paintRounding(b, fillOf(b, q.value))
   const stroke = paintRounding(a, p.value.paint?.stroke) + paintRounding(b, q.value.paint?.stroke)
@@ -316,7 +319,8 @@ export const repaintedPast = (
   paced: number
 ): { readonly id: string; readonly change: number; readonly allowed: number } => {
   if (a === b) return { id: "", change: 0, allowed: paced + 0.5 }
-  const [before, after] = [coloursOf(a), coloursOf(b)]
+  const before = coloursOf(a)
+  const after = coloursOf(b)
   let worst = { id: "", change: 0, allowed: paced + 0.5 }
   for (const [id, p] of before) {
     const q = after.get(id)

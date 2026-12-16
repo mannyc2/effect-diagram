@@ -62,7 +62,9 @@ const aloft = (
   // Its keys at a fitted length: each where it falls, the state there, and the curve into it.
   const keyed = (from: State, to: State, length: Duration.Duration) =>
     Effect.gen(function*() {
-      const [a, b, seconds] = [from.place, to.place, Duration.toSeconds(length)]
+      const a = from.place
+      const b = to.place
+      const seconds = Duration.toSeconds(length)
       const on = (share: number) => feet.at(a, b, { share, length, velocity: { x: 0, y: 0 } })
       if (options.flip) {
         const spin = Math.sign(b.x - a.x) === 0 ? 1 : Math.sign(b.x - a.x)
@@ -74,7 +76,8 @@ const aloft = (
           const rotate = spin * 360 * (3 * p * p - 2 * p * p * p)
           return { share: p, state: at(to, { ...(yield* on(p)), rotate }, { squash }) }
         })
-        const [one, two] = [yield* third(1), yield* third(2)]
+        const one = yield* third(1)
+        const two = yield* third(2)
         return [
           { share: 0, state: from, curve: IN },
           { ...one, curve: IN },
@@ -104,7 +107,8 @@ const aloft = (
         const keys: ReadonlyArray<{ readonly share: number; readonly state: State; readonly curve: Curve }> =
           yield* keyed(from, to, p.length)
         const i = Math.max(1, Array.findFirstIndex(keys, (k) => k.share >= p.share).pipe(Option.getOrElse(() => 1)))
-        const [before, key] = [keys[i - 1] ?? keys[0], keys[i] ?? keys[1]]
+        const before = keys[i - 1] ?? keys[0]
+        const key = keys[i] ?? keys[1]
         if (before === undefined || key === undefined) return to
         const piece = Duration.toMillis(p.length) * (key.share - before.share)
         return yield* flight(Mix.arc(gravity), key.curve).at(before.state, key.state, {
@@ -172,7 +176,9 @@ export const hop = /*#__PURE__*/ Effect.fnUntraced(function*(
   to: State,
   options: { readonly flip: boolean; readonly contact: boolean }
 ) {
-  const [a, b, s] = [from.place, to.place, from.place.scale]
+  const a = from.place
+  const b = to.place
+  const s = from.place.scale
   const gravity = PARCEL.gravity * s
   const clear = PARCEL.clear.base * a.scale + PARCEL.clear.perPx * Math.hypot(b.x - a.x, b.y - a.y)
   // The flight as it would fly with all the room it likes: what the arms, the hit-stop and the flaps go by.

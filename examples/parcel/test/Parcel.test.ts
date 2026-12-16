@@ -69,7 +69,8 @@ describe("Parcel", () => {
     const body = (squash: number) => posed({ ...rest.numbers, body: { ...rest.numbers.body, squash } })
     const boxed = (scene: Scene.Scene) => boxOf(scene, (mark) => mark.part === "body" || /^box\//.test(mark.part ?? ""))
     // A pound's squash of 0.62 draws the box lower and wider than the kit's least, 0.7.
-    const [kit, pound] = [boxed(body(0.7)), boxed(body(0.62))]
+    const kit = boxed(body(0.7))
+    const pound = boxed(body(0.62))
     expect(pound.height).toBeLessThan(kit.height)
     expect(pound.width).toBeGreaterThan(kit.width)
     // An eye, the mouth or a flap rung past shut is drawn shut.

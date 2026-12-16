@@ -19,6 +19,7 @@ import * as Curve from "@effect-diagram/morph/Curve"
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Spring from "@effect-diagram/morph/Spring"
 import * as Transition from "@effect-diagram/morph/Transition"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
@@ -28,18 +29,18 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { approx, dist } from "../internal/testing/measure.ts"
+import { linearOf } from "../internal/testing/oklab.ts"
 import { broken, check } from "../internal/testing/run.ts"
-import type { LawResult } from "./law.ts"
-import type { CheckOptions } from "./sceneLaws.ts"
+import { finite, int } from "../internal/testing/schemas.ts"
+import type { CheckOptions, LawResult } from "./models.ts"
 
-const within = (minimum: number, maximum: number) => Schema.Finite.check(Schema.isBetween({ minimum, maximum }))
-const count = (minimum: number, maximum: number) => Schema.Int.check(Schema.isBetween({ minimum, maximum }))
 const four = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s])
 const six = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s, s, s])
 const twelve = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s, s, s, s, s, s, s, s, s])
 
 /** Equal to a billionth of their size. */
-const close = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * (1 + Math.abs(a) + Math.abs(b))
+const close = (a: number, b: number): boolean => approx(a, b, 1e-9)
 
 /** One scene of `marks`, 400 by 300. */
 const sceneOf = (marks: ReadonlyArray<Scene.Mark>): Scene.Scene => ({ ...Scene.empty(400, 300), marks })
@@ -53,16 +54,16 @@ const markOf = (scene: Scene.Scene, id: string): Scene.Mark | undefined =>
 
 /** A map that keeps its handedness (a turn, a scale on each axis and a shear), and up to two more turns of it. */
 const Turned = /*#__PURE__*/ Schema.Struct({
-  phi: /*#__PURE__*/ within(-Math.PI, Math.PI),
-  sx: /*#__PURE__*/ within(0.25, 4),
-  sy: /*#__PURE__*/ within(0.25, 4),
-  shear: /*#__PURE__*/ within(-1, 1),
-  turns: /*#__PURE__*/ Schema.Tuple([/*#__PURE__*/ within(-Math.PI, Math.PI), /*#__PURE__*/ within(-Math.PI, Math.PI)]),
-  count: /*#__PURE__*/ count(1, 2),
+  phi: /*#__PURE__*/ finite(-Math.PI, Math.PI),
+  sx: /*#__PURE__*/ finite(0.25, 4),
+  sy: /*#__PURE__*/ finite(0.25, 4),
+  shear: /*#__PURE__*/ finite(-1, 1),
+  turns: /*#__PURE__*/ Schema.Tuple([/*#__PURE__*/ finite(-Math.PI, Math.PI), /*#__PURE__*/ finite(-Math.PI, Math.PI)]),
+  count: /*#__PURE__*/ int(1, 2),
   weights: /*#__PURE__*/ Schema.Tuple([
-    /*#__PURE__*/ within(0.01, 1),
-    /*#__PURE__*/ within(0.01, 1),
-    /*#__PURE__*/ within(0.01, 1)
+    /*#__PURE__*/ finite(0.01, 1),
+    /*#__PURE__*/ finite(0.01, 1),
+    /*#__PURE__*/ finite(0.01, 1)
   ])
 })
 type Turned = typeof Turned.Type
@@ -74,36 +75,24 @@ const turn = (
   theta: number
 ): Scene.Matrix => [Math.cos(theta), Math.sin(theta), -Math.sin(theta), Math.cos(theta), 0, 0]
 
-/** `a` after `b`: `a · b`. */
-const times = (a: Scene.Matrix, b: Scene.Matrix): Scene.Matrix => [
-  a[0] * b[0] + a[2] * b[1],
-  a[1] * b[0] + a[3] * b[1],
-  a[0] * b[2] + a[2] * b[3],
-  a[1] * b[2] + a[3] * b[3],
-  a[0] * b[4] + a[2] * b[5] + a[4],
-  a[1] * b[4] + a[3] * b[5] + a[5]
-]
-
-const det = (m: Scene.Matrix): number => m[0] * m[3] - m[1] * m[2]
-
 /**
  * No collapse: a mark drawn through a map, blended with itself drawn through that map turned by any angles (a half
  * turn too) at any weights, has the map's area: the blended map's determinant is the map's, to a billionth.
  */
 export const noCollapseLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("noCollapse", Arbitrary.schema(Turned), [halfTurn], (c) => {
-    const base = times(turn(c.phi), [c.sx, 0, c.shear * c.sx, c.sy, 30, -20])
-    const maps = [base, ...Array.map(Array.take(c.turns, c.count), (t) => times(turn(t), base))]
+    const base = Geometry.times(turn(c.phi), [c.sx, 0, c.shear * c.sx, c.sy, 30, -20])
+    const maps = [base, ...Array.map(Array.take(c.turns, c.count), (t) => Geometry.times(turn(t), base))]
     const weights = Array.take(c.weights, maps.length)
     const box: Scene.Mark = { _tag: "Rect", id: "box", role: "node", x: -20, y: -10, width: 40, height: 20 }
     const states = Array.map(maps, (transform) => sceneOf([{ ...box, transform }]))
     const blended = markOf(Morph.blend(states, weights), "box")?.transform
     const direct = Morph.blendTransforms(maps, weights)
-    const want = det(base)
+    const want = Geometry.det(base)
     if (blended === undefined) return broken(c, "the blended box has no map")
-    return close(det(blended), want) && close(det(direct), want)
+    return close(Geometry.det(blended), want) && close(Geometry.det(direct), want)
       ? Effect.void
-      : broken(c, `the area went from ${want} to ${det(blended)} (blendTransforms: ${det(direct)})`)
+      : broken(c, `the area went from ${want} to ${Geometry.det(blended)} (blendTransforms: ${Geometry.det(direct)})`)
   }, options)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -115,17 +104,17 @@ const IDS = ["a", "b", "c", "d", "e", "f"] as const
 /** One state's marks: which of six ids it holds, where, and how opaque each is. */
 const Held = /*#__PURE__*/ Schema.Struct({
   holds: /*#__PURE__*/ six(Schema.Boolean),
-  x: /*#__PURE__*/ six(/*#__PURE__*/ within(0, 300)),
-  opacity: /*#__PURE__*/ six(/*#__PURE__*/ within(0, 1))
+  x: /*#__PURE__*/ six(/*#__PURE__*/ finite(0, 300)),
+  opacity: /*#__PURE__*/ six(/*#__PURE__*/ finite(0, 1))
 })
 type Held = typeof Held.Type
 
 /** Two to four states, weights for them, and a nudge of each weight. */
 const Union = /*#__PURE__*/ Schema.Struct({
   states: /*#__PURE__*/ Schema.Tuple([Held, Held, Held, Held]),
-  count: /*#__PURE__*/ count(2, 4),
-  weights: /*#__PURE__*/ four(/*#__PURE__*/ within(0, 1)),
-  nudge: /*#__PURE__*/ four(/*#__PURE__*/ within(-0.01, 0.01))
+  count: /*#__PURE__*/ int(2, 4),
+  weights: /*#__PURE__*/ four(/*#__PURE__*/ finite(0, 1)),
+  nudge: /*#__PURE__*/ four(/*#__PURE__*/ finite(-0.01, 0.01))
 })
 type Union = typeof Union.Type
 
@@ -192,7 +181,8 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<LawRes
     const two = Array.map(one, (w, i) => Math.max(0, w + (u.nudge[i] ?? 0)))
     if (Number.sumAll(one) <= 0.05 || Number.sumAll(two) <= 0.05) return Effect.void
     const moved = Number.sumAll(Array.map(Array.zip(shares(one), shares(two)), ([p, q]) => Math.abs(p - q)))
-    const [a, b] = [opacities(Morph.blend(states, one)), opacities(Morph.blend(states, two))]
+    const a = opacities(Morph.blend(states, one))
+    const b = opacities(Morph.blend(states, two))
     const jump = Array.findFirst(IDS, (id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > moved + 1e-9)
     if (Option.isSome(jump)) {
       const id = jump.value
@@ -214,16 +204,16 @@ export const unionContinuityLaw = (options?: CheckOptions): Effect.Effect<LawRes
 // noBowTie
 // ---------------------------------------------------------------------------------------------------------------
 
-const radii = /*#__PURE__*/ twelve(/*#__PURE__*/ within(0.8, 1))
-const jitter = /*#__PURE__*/ twelve(/*#__PURE__*/ within(-0.3, 0.3))
+const radii = /*#__PURE__*/ twelve(/*#__PURE__*/ finite(0.8, 1))
+const jitter = /*#__PURE__*/ twelve(/*#__PURE__*/ finite(-0.3, 0.3))
 
 /** A star-shaped polygon about its centre: 3 to 12 corners, each at 0.8 to 1 of the radius, in order round it. */
 const Star = /*#__PURE__*/ Schema.Struct({
-  corners: /*#__PURE__*/ count(3, 12),
+  corners: /*#__PURE__*/ int(3, 12),
   radii,
   jitter,
-  start: /*#__PURE__*/ within(0, 2 * Math.PI),
-  shift: /*#__PURE__*/ count(0, 11),
+  start: /*#__PURE__*/ finite(0, 2 * Math.PI),
+  shift: /*#__PURE__*/ int(0, 11),
   reversed: Schema.Boolean
 })
 type Star = typeof Star.Type
@@ -232,9 +222,9 @@ type Star = typeof Star.Type
 const Stars = /*#__PURE__*/ Schema.Struct({
   a: Star,
   b: Star,
-  radius: /*#__PURE__*/ within(40, 120),
-  dx: /*#__PURE__*/ within(-40, 40),
-  dy: /*#__PURE__*/ within(-40, 40)
+  radius: /*#__PURE__*/ finite(40, 120),
+  dx: /*#__PURE__*/ finite(-40, 40),
+  dy: /*#__PURE__*/ finite(-40, 40)
 })
 type Stars = typeof Stars.Type
 
@@ -284,9 +274,10 @@ const cornersOfContour = (c: Scene.Contour): ReadonlyArray<Scene.Point> => {
     Array.range(0, Math.floor((p.length - 2) / 6)),
     (k) => ({ x: p[6 * k] ?? 0, y: p[6 * k + 1] ?? 0 })
   )
-  const [first, last] = [all[0], all[all.length - 1]]
+  const first = all[0]
+  const last = all[all.length - 1]
   return all.length > 1 && first !== undefined && last !== undefined &&
-      Math.hypot(first.x - last.x, first.y - last.y) < 1e-9
+      dist(first, last) < 1e-9
     ? Array.dropRight(all, 1)
     : all
 }
@@ -297,7 +288,10 @@ const orient = (a: Scene.Point, b: Scene.Point, c: Scene.Point): number =>
 /** Whether two segments cross, each strictly through the other. */
 const cross = (a: Scene.Point, b: Scene.Point, c: Scene.Point, d: Scene.Point): boolean => {
   const eps = 1e-9 * (1 + Math.abs(a.x) + Math.abs(a.y) + Math.abs(c.x) + Math.abs(c.y)) ** 2
-  const [o1, o2, o3, o4] = [orient(a, b, c), orient(a, b, d), orient(c, d, a), orient(c, d, b)]
+  const o1 = orient(a, b, c)
+  const o2 = orient(a, b, d)
+  const o3 = orient(c, d, a)
+  const o4 = orient(c, d, b)
   return ((o1 > eps && o2 < -eps) || (o1 < -eps && o2 > eps)) && ((o3 > eps && o4 < -eps) || (o3 < -eps && o4 > eps))
 }
 
@@ -308,7 +302,10 @@ const selfCrossing = (ps: ReadonlyArray<Scene.Point>): Option.Option<readonly [n
   for (let i = 0; i < n; i++) {
     for (let j = i + 2; j < n; j++) {
       if (i === 0 && j === n - 1) continue
-      const [a, b, c, d] = [ps[i], ps[(i + 1) % n], ps[j], ps[(j + 1) % n]]
+      const a = ps[i]
+      const b = ps[(i + 1) % n]
+      const c = ps[j]
+      const d = ps[(j + 1) % n]
       if (a !== undefined && b !== undefined && c !== undefined && d !== undefined && cross(a, b, c, d)) {
         return Option.some([i, j] as const)
       }
@@ -343,12 +340,12 @@ export const noBowTieLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
 // contrastNeverBelow
 // ---------------------------------------------------------------------------------------------------------------
 
-const byte = /*#__PURE__*/ count(0, 255)
+const byte = /*#__PURE__*/ int(0, 255)
 const Rgb = /*#__PURE__*/ Schema.Tuple([byte, byte, byte])
 type Rgb = typeof Rgb.Type
 
 /** Two states of a text on a card, each its own colours and the text's opacity (in hundredths, 50 to 100). */
-const Card = /*#__PURE__*/ Schema.Struct({ card: Rgb, text: Rgb, opacity: /*#__PURE__*/ count(50, 100) })
+const Card = /*#__PURE__*/ Schema.Struct({ card: Rgb, text: Rgb, opacity: /*#__PURE__*/ int(50, 100) })
 /** The two states, their colours written out or each named by a palette token of the state's own (`tokened`). */
 const Cards = /*#__PURE__*/ Schema.Struct({ from: Card, to: Card, tokened: Schema.Boolean })
 type Cards = typeof Cards.Type
@@ -367,10 +364,12 @@ const SLACK = 0.01
 const hex = ([r, g, b]: Rgb): string =>
   `#${Array.join(Array.map([r, g, b], (n) => String.padStart(n.toString(16), 2, "0")), "")}`
 
-/** WCAG 2's relative luminance of an sRGB colour in bytes, worked here apart from `Color`. */
+/** WCAG 2's relative luminance of an sRGB colour in bytes, worked here apart from `Color` (by the oracle's transfer). */
 const luminanceOf = (rgb: ReadonlyArray<number>): number => {
-  const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
-  const [r, g, b] = [lin(rgb[0] ?? 0), lin(rgb[1] ?? 0), lin(rgb[2] ?? 0)]
+  const lin = (v: number) => linearOf(v / 255)
+  const r = lin(rgb[0] ?? 0)
+  const g = lin(rgb[1] ?? 0)
+  const b = lin(rgb[2] ?? 0)
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -379,7 +378,8 @@ const contrastOf = (text: ReadonlyArray<number>, card: ReadonlyArray<number>, op
   const a = Number.clamp(opacity, { minimum: 0, maximum: 1 })
   // A browser composites into 8 bits a channel.
   const drawn = Array.map(card, (c, k) => Math.round((text[k] ?? 0) * a + c * (1 - a)))
-  const [x, y] = [luminanceOf(drawn), luminanceOf(card)]
+  const x = luminanceOf(drawn)
+  const y = luminanceOf(card)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
@@ -398,7 +398,8 @@ const legibleOn = (card: Rgb, text: Rgb): Rgb =>
     : [255, 255, 255]
 
 const cardScene = (c: typeof Card.Type, tokened: boolean): Scene.Scene => {
-  const [card, text] = [hex(c.card), hex(legibleOn(c.card, c.text))]
+  const card = hex(c.card)
+  const text = hex(legibleOn(c.card, c.text))
   const scene = sceneOf([
     {
       _tag: "Rect",
@@ -433,8 +434,10 @@ const cardScene = (c: typeof Card.Type, tokened: boolean): Scene.Scene => {
 const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, best: number]> => {
   const read = (fill: string | undefined) =>
     fill === undefined ? undefined : bytesOf(Record.has(scene.palette, fill) ? scene.palette[fill]?.light ?? "" : fill)
-  const [card, label] = [markOf(scene, "card"), markOf(scene, "label")]
-  const [back, ink] = [read(card?.paint?.fill), read(label?.paint?.fill)]
+  const card = markOf(scene, "card")
+  const label = markOf(scene, "label")
+  const back = read(card?.paint?.fill)
+  const ink = read(label?.paint?.fill)
   const op = label?.paint?.opacity ?? 1
   return back === undefined || ink === undefined
     ? Option.none()
@@ -454,7 +457,8 @@ const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, 
  */
 export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("contrastNeverBelow", Arbitrary.schema(Cards), [cardsExample], (c) => {
-    const [from, to] = [cardScene(c.from, c.tokened), cardScene(c.to, c.tokened)]
+    const from = cardScene(c.from, c.tokened)
+    const to = cardScene(c.to, c.tokened)
     const contrast = { min: MIN, policy: "hold" } as const
     const tr = Transition.between(from, to, { duration: 1000, contrast, curve: "linear" })
     const shown = (s: Scene.Scene): readonly [number, number] => Option.getOrElse(contrastIn(s), () => [0, 0] as const)
@@ -489,27 +493,27 @@ export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<Law
 // ---------------------------------------------------------------------------------------------------------------
 
 const coords = /*#__PURE__*/ Schema.Tuple([
-  /*#__PURE__*/ within(-1000, 1000),
-  /*#__PURE__*/ within(-1000, 1000),
-  /*#__PURE__*/ within(-1000, 1000)
+  /*#__PURE__*/ finite(-1000, 1000),
+  /*#__PURE__*/ finite(-1000, 1000),
+  /*#__PURE__*/ finite(-1000, 1000)
 ])
 const speeds = /*#__PURE__*/ Schema.Tuple([
-  /*#__PURE__*/ within(-5000, 5000),
-  /*#__PURE__*/ within(-5000, 5000),
-  /*#__PURE__*/ within(-5000, 5000)
+  /*#__PURE__*/ finite(-5000, 5000),
+  /*#__PURE__*/ finite(-5000, 5000),
+  /*#__PURE__*/ finite(-5000, 5000)
 ])
 
 /** A channel of one to three dimensions, a spring, two steps and a new target. */
 const Sprung = /*#__PURE__*/ Schema.Struct({
-  dims: /*#__PURE__*/ count(1, 3),
+  dims: /*#__PURE__*/ int(1, 3),
   value: coords,
   velocity: speeds,
   target: coords,
   next: coords,
-  frequency: /*#__PURE__*/ within(0.2, 10),
-  damping: /*#__PURE__*/ within(0.05, 3),
-  a: /*#__PURE__*/ within(0, 2000),
-  b: /*#__PURE__*/ within(0, 2000)
+  frequency: /*#__PURE__*/ finite(0.2, 10),
+  damping: /*#__PURE__*/ finite(0.05, 3),
+  a: /*#__PURE__*/ finite(0, 2000),
+  b: /*#__PURE__*/ finite(0, 2000)
 })
 type Sprung = typeof Sprung.Type
 
@@ -559,7 +563,8 @@ const scaleOf = (s: Sprung): number =>
 export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("stepSemigroup", Arbitrary.schema(Sprung), [sprungExample], (s) => {
     const c = channelOf(s)
-    const [twice, once] = [Spring.step(Spring.step(c, s.a), s.b), Spring.step(c, s.a + s.b)]
+    const twice = Spring.step(Spring.step(c, s.a), s.b)
+    const once = Spring.step(c, s.a + s.b)
     const off = apart(twice, once, scaleOf(s))
     return off <= 1e-9
       ? Effect.void
@@ -621,10 +626,10 @@ export const retargetC1Law = (options?: CheckOptions): Effect.Effect<LawResult> 
 
 /** A spring curve over a motion of 200 to 800 ms. */
 const Start = /*#__PURE__*/ Schema.Struct({
-  frequency: /*#__PURE__*/ within(0.5, 4),
-  damping: /*#__PURE__*/ within(0.2, 1.2),
-  velocity: /*#__PURE__*/ within(-10, 10),
-  durationMs: /*#__PURE__*/ within(200, 800)
+  frequency: /*#__PURE__*/ finite(0.5, 4),
+  damping: /*#__PURE__*/ finite(0.2, 1.2),
+  velocity: /*#__PURE__*/ finite(-10, 10),
+  durationMs: /*#__PURE__*/ finite(200, 800)
 })
 type Start = typeof Start.Type
 
@@ -638,7 +643,8 @@ export const curveStartVelocityLaw = (options?: CheckOptions): Effect.Effect<Law
   check("curveStartVelocity", Arbitrary.schema(Start), [startExample], (s) => {
     const curve = Curve.spring({ frequency: s.frequency, damping: s.damping, velocity: s.velocity })
     const y = (x: number) => curve.sample(x, s.durationMs)
-    const [slope, want] = [slopeAt0(y, 2e-5), (s.durationMs / 1000) * s.velocity]
+    const slope = slopeAt0(y, 2e-5)
+    const want = (s.durationMs / 1000) * s.velocity
     if (y(1) !== 1) return broken(s, `it lands on ${y(1)}, not 1`)
     return Math.abs(slope - want) < 1e-9 ? Effect.void : broken(s, `it starts at a slope of ${slope}, not ${want}`)
   }, options)

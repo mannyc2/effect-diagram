@@ -142,7 +142,8 @@ const placer = (mitten: State) => {
   const r = mitten.size * mitten.scale
   const c = reachOf(mitten)
   const turn = turnOf(mitten.turn)
-  const [ct, st] = [Math.cos(turn), Math.sin(turn)]
+  const ct = Math.cos(turn)
+  const st = Math.sin(turn)
   return (p: Shapes.Point): Shapes.Point => {
     const x = (p.x * ct - p.y * st) * side
     const y = p.x * st + p.y * ct

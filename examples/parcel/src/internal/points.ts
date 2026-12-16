@@ -29,7 +29,8 @@ export const handMiddle = (model: Model, g: Geometry, side: number, h: Hand): Po
   const { hd, size, view } = g
   const { middle, reach } = besideOf(model, g)
   const out = { x: side * (reach + h.x * size), y: h.y * size }
-  const [cl, sl] = [Math.cos(view.lean + view.tip), Math.sin(view.lean + view.tip)]
+  const cl = Math.cos(view.lean + view.tip)
+  const sl = Math.sin(view.lean + view.tip)
   const beside = { x: middle.x + out.x * cl - out.y * sl, y: middle.y - (out.x * sl + out.y * cl) }
   const onFace = Shapes.project(view, { x: side * h.x * size, y: h.y * size, z: hd + 4 })
   return { x: beside.x + (onFace.x - beside.x) * h.front, y: beside.y + (onFace.y - beside.y) * h.front }
@@ -48,14 +49,19 @@ const rootsIn = (a: number, b: number, c: number): ReadonlyArray<number> => {
 /** A cubic's point at `t`. */
 const onCubic = (p0: Point, p1: Point, p2: Point, p3: Point, t: number): Point => {
   const s = 1 - t
-  const [k0, k1, k2, k3] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t]
+  const k0 = s * s * s
+  const k1 = 3 * s * s * t
+  const k2 = 3 * s * t * t
+  const k3 = t * t * t
   return { x: k0 * p0.x + k1 * p1.x + k2 * p2.x + k3 * p3.x, y: k0 * p0.y + k1 * p1.y + k2 * p2.y + k3 * p3.y }
 }
 
 /** The points a cubic turns back at across or down: where its slope, a quadratic in t for each axis, is 0. */
 const turns = (p0: Point, p1: Point, p2: Point, p3: Point): ReadonlyArray<Point> =>
   Array.flatMap(["x", "y"] as const, (axis) => {
-    const [a, b, c] = [p1[axis] - p0[axis], p2[axis] - p1[axis], p3[axis] - p2[axis]]
+    const a = p1[axis] - p0[axis]
+    const b = p2[axis] - p1[axis]
+    const c = p3[axis] - p2[axis]
     return Array.map(rootsIn(a - 2 * b + c, 2 * (b - a), a), (t) => onCubic(p0, p1, p2, p3, t))
   })
 

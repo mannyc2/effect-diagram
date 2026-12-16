@@ -22,7 +22,12 @@ const orient = (a: Point, b: Point, c: Point): number => (b.x - a.x) * (c.y - a.
 
 /** Whether `p` lies inside the circle through the triangle's corners, whichever way round they go. */
 const inCircle = (a: Point, b: Point, c: Point, p: Point): boolean => {
-  const [ax, ay, bx, by, cx, cy] = [a.x - p.x, a.y - p.y, b.x - p.x, b.y - p.y, c.x - p.x, c.y - p.y]
+  const ax = a.x - p.x
+  const ay = a.y - p.y
+  const bx = b.x - p.x
+  const by = b.y - p.y
+  const cx = c.x - p.x
+  const cy = c.y - p.y
   const det = (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) +
     (cx * cx + cy * cy) * (ax * by - bx * ay)
   return orient(a, b, c) > 0 ? det > EPS : det < -EPS
@@ -32,12 +37,19 @@ const inCircle = (a: Point, b: Point, c: Point, p: Point): boolean => {
 export const delaunay = (pts: ReadonlyArray<Point>): ReadonlyArray<Tri> => {
   const n = pts.length
   if (n < 3) return []
-  let [minX, minY, maxX, maxY] = [Infinity, Infinity, -Infinity, -Infinity]
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
   for (const p of pts) {
-    ;[minX, minY, maxX, maxY] = [Math.min(minX, p.x), Math.min(minY, p.y), Math.max(maxX, p.x), Math.max(maxY, p.y)]
+    minX = Math.min(minX, p.x)
+    minY = Math.min(minY, p.y)
+    maxX = Math.max(maxX, p.x)
+    maxY = Math.max(maxY, p.y)
   }
   const d = Math.max(maxX - minX, maxY - minY, 1) * 20
-  const [mx, my] = [(minX + maxX) / 2, (minY + maxY) / 2]
+  const mx = (minX + maxX) / 2
+  const my = (minY + maxY) / 2
   const all: Array<Point> = [...pts, { x: mx - d, y: my - d }, { x: mx + d, y: my - d }, { x: mx, y: my + d }]
   let tris: Array<Tri> = [[n, n + 1, n + 2]]
   for (let i = 0; i < n; i++) {
@@ -67,7 +79,8 @@ export const delaunay = (pts: ReadonlyArray<Point>): ReadonlyArray<Tri> => {
  * blend's member puts the grabbed point (view.ts `twinsPassed`).
  */
 export const onSegment = (a: Point, b: Point, p: Point): { readonly t: number; readonly d: number } => {
-  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const dx = b.x - a.x
+  const dy = b.y - a.y
   const len2 = dx * dx + dy * dy
   const t = len2 < EPS ? 0 : Number.clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, { minimum: 0, maximum: 1 })
   return { t, d: Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) }
@@ -99,14 +112,18 @@ export const weightsAt = (pts: ReadonlyArray<Point>, p: Point): ReadonlyArray<nu
   if (pts.length === 1) return [1]
   const tris = delaunay(pts)
   for (const [a, b, c] of tris) {
-    const [A, B, C] = [nth(pts, a), nth(pts, b), nth(pts, c)]
+    const A = nth(pts, a)
+    const B = nth(pts, b)
+    const C = nth(pts, c)
     const det = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y)
     const l1 = ((B.y - C.y) * (p.x - C.x) + (C.x - B.x) * (p.y - C.y)) / det
     const l2 = ((C.y - A.y) * (p.x - C.x) + (A.x - C.x) * (p.y - C.y)) / det
     const l3 = 1 - l1 - l2
     if (l1 >= -EPS && l2 >= -EPS && l3 >= -EPS) {
       const w = Array.map(pts, () => 0)
-      ;[w[a], w[b], w[c]] = [Math.max(0, l1), Math.max(0, l2), Math.max(0, l3)]
+      w[a] = Math.max(0, l1)
+      w[b] = Math.max(0, l2)
+      w[c] = Math.max(0, l3)
       return w
     }
   }

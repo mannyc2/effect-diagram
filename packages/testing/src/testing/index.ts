@@ -45,20 +45,20 @@
  * @stability unstable
  * @since 1.0.0
  */
-export type { LawResult } from "./law.ts"
-
 /** The headless `Board` driven with no Effect UI, on the TestClock: presses, drags, keys, resizes and frames. */
 export * as TestSession from "./session.ts"
 
 export { fixedText, TestTextMetrics } from "./text.ts"
 
-export { arbitrary, type LawOptions } from "./models.ts"
+export { arbitrary, type LawOptions, type LawResult } from "./models.ts"
 
 export { drawTotal, fitSound, nearStill } from "./drawLaws.ts"
 
 export { corpus, patchInverse, roundTrip } from "./formLaws.ts"
 
-export { geometry, layoutHonest } from "./layoutLaws.ts"
+export { geometry } from "./geometry.ts"
+
+export { layoutHonest } from "./layoutLaws.ts"
 
 export { contrast, paintOnly } from "./lookLaws.ts"
 
@@ -104,14 +104,22 @@ export { snapshot } from "./snapshot.ts"
 
 export { laws } from "./laws.ts"
 
+/** `ContextLaws`: what a draw takes from around it (spec 01 §3): nested look overrides compose (`lookOverrideCompositionLaw`). */
 export * as ContextLaws from "./contextLaws.ts"
+
 export { dragFeel, type DragFeelOptions } from "./drag.ts"
+
+/**
+ * `EffectLaws`: the library keeps Effect's conventions (spec 01 §3): a value is told by its brand, never a stray key
+ * (`typeIdGuardLaw`), subject-first and piped calls agree (`pipeableAndDualParityLaw`), and a time is parsed once
+ * (`durationValidationLaw`).
+ */
+export * as EffectLaws from "./effectLaws.ts"
 
 /**
  * `LayerTransparencyLaws`: a public value behaves as itself however it is held (`wrappingLaw`, PAT-19), Layout keeps
  * no global state (`layoutZeroGlobalStateLaw`), and a suite holds under each provider (`providerSubstitutionLaw`).
  */
-export * as EffectLaws from "./effectLaws.ts"
 export * as LayerTransparencyLaws from "./layerTransparency.ts"
 
 /**

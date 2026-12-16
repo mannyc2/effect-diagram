@@ -369,8 +369,10 @@ const schemeRows = (B: any, audited: Audited, scheme: string, run: string): Arra
   const grid = Array.filter(lines, (l) => /grid/.test(l.cls)).length
   const casings = Array.filter(lines, (l) => !/grid/.test(l.cls) && l.cls === "ed-s-canvas").length
   const held = Array.filter(lines, (l) => !/grid/.test(l.cls) && l.cls !== "ed-s-canvas")
-  const [textsSaid, textsSilent] = [itemsOf(texts, true), itemsOf(texts, false)]
-  const [linesSaid, linesSilent] = [itemsOf(held, true), itemsOf(held, false)]
+  const textsSaid = itemsOf(texts, true)
+  const textsSilent = itemsOf(texts, false)
+  const linesSaid = itemsOf(held, true)
+  const linesSilent = itemsOf(held, false)
   return [
     judge(
       `looks ${scheme}: texts under 4.5:1 the drawing does not report`,
@@ -421,7 +423,8 @@ export const auditRows = Effect.fn("bench/release/auditRows")(function*(B: any, 
 
 /** Every type's corpus as the audit's inputs, <type>-<index>.mmd; five a type with --quick. */
 const writeInputs = Effect.fn("bench/release/audit/writeInputs")(function*(quick: boolean, inputs: string) {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   yield* fs.makeDirectory(inputs, { recursive: true })
   const corpus = yield* loadCorpus()
   const files = Array.flatMap(Record.toEntries(corpus.files), ([file, texts]) => {

@@ -252,7 +252,8 @@ const pairsByPart = <S, A, R, E>(
   Effect.gen(function*() {
     const last = seen[seen.length - 1]
     if (last === undefined) return
-    const [was, now] = [perPart(drawnOf(before.scene)), perPart(drawnOf(last.preview.scene))]
+    const was = perPart(drawnOf(before.scene))
+    const now = perPart(drawnOf(last.preview.scene))
     for (const s of seen) {
       for (const [part, n] of perPart(drawnOf(s.preview.scene))) {
         const most = Math.max(was.get(part) ?? 0, now.get(part) ?? 0)
@@ -288,7 +289,8 @@ const reflows = <S, A, R, E>(ctx: Ctx<S, A, R, E>, seen: ReadonlyArray<Seen<A>>,
       if (total < 2) continue
       const span = Array.reduce(frames, total, (most, f) => Math.max(most, way(f.marks)))
       for (let k = 1; k < frames.length; k++) {
-        const [a, b] = [frames[k - 1], frames[k]]
+        const a = frames[k - 1]
+        const b = frames[k]
         if (a === undefined || b === undefined) continue
         const step = markChange(a.marks.get(id), b.marks.get(id), ctx.zoom, ctx.diag)
         yield* check(
@@ -316,7 +318,9 @@ const rebaseOnce = <S, A, R, E>(ctx: Ctx<S, A, R, E>, edit: Edit<S>, keepAll: bo
       const path = line(pressAt(ctx), target, 6)
       yield* walkLanding(ctx, run, path.slice(0, Math.max(1, Math.ceil(path.length * 0.6))), 3)
       const before = run.last
-      const [asked, t0, at] = [run.gate.jobs.length, run.sample.t, run.sample.at]
+      const asked = run.gate.jobs.length
+      const t0 = run.sample.t
+      const at = run.sample.at
       const under = offsetOf(ctx, before, at)
       const decide = keepAll
         ? (held: Drag.Held<A>): Drag.RebaseDecision => ({ _tag: "Rebase", keep: Array.map(held.choices, (_, i) => i) })

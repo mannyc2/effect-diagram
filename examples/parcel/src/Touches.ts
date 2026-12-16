@@ -85,10 +85,8 @@ export const poke = (from: State, to: State) =>
       }
     })
     const struck = wearing(hit, Poses.wearing(hit.numbers, { eyes: "eyes-shut", mouth: "grin" }))
-    const [back, jab] = [
-      at(pulled, { rotate: way * PARCEL.poke.pull.tip }),
-      at(hit, { rotate: way * PARCEL.poke.jab.tip })
-    ]
+    const back = at(pulled, { rotate: way * PARCEL.poke.pull.tip })
+    const jab = at(hit, { rotate: way * PARCEL.poke.jab.tip })
     const tip = `hands.${side}/tip`
     return through(from, [
       { name: "pull", state: back, length: give(PARCEL.poke.pull.natural, PARCEL.poke.pull.min) },
@@ -126,7 +124,8 @@ export const nudge = (from: State, to: State) =>
     const aimed = Reach.intent(to)
     const struck = wearing(to, Poses.wearing(to.numbers, { eyes: "eyes-shut", mouth: "grin" }))
     const short = Math.max(0, on.tip - over.short)
-    const [above, onIt] = [Reach.tipped(aimed, on.side, short), Reach.tipped(aimed, on.side, on.tip)]
+    const above = Reach.tipped(aimed, on.side, short)
+    const onIt = Reach.tipped(aimed, on.side, on.tip)
     const lift = Math.min(Reach.tippedToward(from, on.side), short) - back.tip
     const righting = settle(upright.frequency, upright.damping)
     return through(from, [

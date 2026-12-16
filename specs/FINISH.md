@@ -1215,6 +1215,53 @@ Size it after M5 by counting what is still unlinked. Known items to start from:
 
 ### M7: ship (goals 3 and 4)
 
+_Closed 2026-12-16 but for the two steps that are the user's: merging `v2/phases` into main, and publishing to npm._
+
+- [x] **Docs on the final API** (m7-docs, 02355903; m7-docs2, bb8cbb98): `yield*` in `Motion.gen`; the docs' playground
+      draws its own forms, so `Figure`'s model form and its `Effect.runSync` are gone; the 2.0 release notes with the
+      breaking changes in one place (`docs/MIGRATING.md`), and a root `CHANGELOG.md`; each guide's entry point is run
+      (`apps/docs/test/guidePrograms.test.ts`, `guideGoal4.test.ts`).
+- [x] **The explainer** (m7-explainer, on `v2/explainer`): rebuilt from the library at 9289af73 and republished in
+      place; 92 scripts run, 83 cards, one for every export.
+- [x] **Goal 4** (m7-goal4, 2d59f1f5 on `v2/m7-goal4`: the programs, their checks and the log, under `goal4/`). An
+      agent given the docs and the built declarations alone wrote G1 to G6: all six compile, four on the first type
+      check. G1, G3, G5 and G6 pass every check. G2 misses the two open design calls and the run they gate. G4
+      passes every check the task names; its own extra check found that a look's density does nothing.
+  - What caught it: the type checker, for every slip that had an error. What cost time gave no error: `boxOf` of a
+    link answering an empty box, a board's input read before it was handled, the event log read before its write.
+  - Thirteen gaps in the guides are closed (m7-docs2), most as run code. Three of the log's own readings were wrong,
+    and the guides now say what is so: a plain `yield*` follows the clip before it; a safe area the size of the
+    frame silences nothing; the board writes ids only in patches the library builds.
+- [x] **Found by the explainer and by Goal 4, and mended** (m7-fix, m7-fix2, m7-fix3):
+  - `render story.json --to mp4` failed on entries of different sizes: one frame for the film now (5cafb266);
+  - `rateInvariance` asked a 60 Hz page for a match no frame could show: it compares at frame ends (0b9872c7). The
+    "float matchIds" mutant is no longer this law's; `still` and `jitter` reject it;
+  - a generated value drag had no ceiling (a pie's slice reached 19 thousand million): refused over 100 times the
+    collection's total at the press (ebae6ff5);
+  - `boxOf` of a link gave an empty box: none now (2e3da7b7);
+  - an edge to a missing one-letter id was retargeted to another: a one-letter name has no reach (02790537);
+  - a board's last edits never reached the event log when its scope closed at once: the sync's close writes what is
+    left (ba9f2337).
+- [x] **Main, dry run:** `origin/main` is 364b1a43 (0.1.0-beta.2), an ancestor of `v2/phases`: a fast-forward, no
+      conflicts (`git merge-tree` exits 0).
+
+**For the user, beside M6's list:**
+
+- A look's `metrics.density` is kept, merged and read by nothing (G4 writes `compact`). Kept and documented as so;
+  build it in 2.1, or take the field out before the release.
+- A retarget's tie still goes to the first id (`n4` beside `n1` to `n3` becomes `n1`), as `Problem.suggest`
+  documents; a tie could mean no retarget.
+- A story filmed by the command line is centred in its frame; top-left would keep a still node still.
+- The value drag's ceiling is a guard: past a pie's edge the slice holds what the solve last reached. A pie drag
+  solved from the pointer's angle is the real mend.
+- A sync's close waits for the log's write with no time limit, as the board's own close already did.
+
+**Left for 2.1:** a drop is announced with the label from the press, so a pie's new value is not in it; a board that
+had a write refused pulls nothing under a later sync; a board's and a sync's scopes closed at one moment on two
+fibers may still hold entries; the AG-UI guide section has no run program; the visual guide shows no picture.
+
+The list below is what M7 started from.
+
 - Merge `v2/phases` into main.
 - Move the docs app and the examples onto v2, and write the release notes.
 - Goal 4's check: a fresh agent given only the docs writes each golden program; record where it went wrong and what

@@ -33,7 +33,7 @@ export interface Played {
 /** Every chapter of every tour of every page that has a tour file, played on its page's test layout. */
 export const performances: Effect.Effect<
   ReadonlyArray<Played>,
-  PlatformError | Schema.SchemaError | ExampleMisnamed,
+  PlatformError | Schema.SchemaError | ExampleMisnamed | Character.CastFailed,
   FileSystem.FileSystem | Path.Path
 > = Effect.gen(function*() {
   const out: Array<Played> = []

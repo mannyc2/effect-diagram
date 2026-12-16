@@ -37,6 +37,41 @@ export const sourceKey = (s: Page.Page["blocks"][number]): string | undefined =>
 const decodePage = Schema.decodeUnknownResult(Page.Page)
 const decodeEdit = Schema.decodeUnknownResult(Edit)
 
+/** An edit under the policy, patched onto a page: the patch applies and the page decodes. The page, or why not. */
+export const patch = (doc: Page.Page, edit: Edit): Result.Result<Page.Page, string> => {
+  const patched = Result.try({
+    try: () => JsonPatch.apply(edit.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json),
+    catch: (e) => `the patch does not apply: ${e instanceof Error ? e.message : globalThis.String(e)}`
+  })
+  if (Result.isFailure(patched)) return Result.fail(patched.failure)
+  const page = decodePage(patched.success)
+  return Result.isFailure(page)
+    ? Result.fail(`the page no longer decodes: ${globalThis.String(page.failure)}`)
+    : Result.succeed(page.success)
+}
+
+/**
+ * A patched page accepted, or why not: it shows no example `doc` did not show, and every diagram on it is one
+ * `checked` holds.
+ */
+export const accept = (
+  doc: Page.Page,
+  page: Page.Page,
+  checked: ReadonlySet<string>
+): Result.Result<Page.Page, string> => {
+  const shown = new Map(Array.flatMap(doc.blocks, (b) => (b._tag === "shows" ? [[b.id, b.example] as const] : [])))
+  for (const b of page.blocks) {
+    if (b._tag === "shows" && shown.get(b.id) !== b.example) {
+      return Result.fail(`block ${b.id}: an example the page did not show, which only the build draws`)
+    }
+  }
+  for (const b of page.blocks) {
+    const key = sourceKey(b)
+    if (key !== undefined && !checked.has(key)) return Result.fail(`block ${b.id}: a diagram the library did not check`)
+  }
+  return Result.succeed(page)
+}
+
 /**
  * Applies an edit to a page, all or nothing: the edit decodes under the policy, the patch applies, the page
  * decodes, and every diagram on it is one `checked` holds. The page, or why not.
@@ -48,24 +83,7 @@ export const apply = (
 ): Result.Result<Page.Page, string> => {
   const edit = decodeEdit(input)
   if (Result.isFailure(edit)) return Result.fail(`the edit breaks the policy: ${globalThis.String(edit.failure)}`)
-  const patched = Result.try({
-    try: () => JsonPatch.apply(edit.success.ops as JsonPatch.JsonPatch, doc as unknown as Schema.Json),
-    catch: (e) => `the patch does not apply: ${e instanceof Error ? e.message : globalThis.String(e)}`
-  })
-  if (Result.isFailure(patched)) return Result.fail(patched.failure)
-  const page = decodePage(patched.success)
-  if (Result.isFailure(page)) return Result.fail(`the page no longer decodes: ${globalThis.String(page.failure)}`)
-  const shown = new Map(Array.flatMap(doc.blocks, (b) => (b._tag === "shows" ? [[b.id, b.example] as const] : [])))
-  for (const b of page.success.blocks) {
-    if (b._tag === "shows" && shown.get(b.id) !== b.example) {
-      return Result.fail(`block ${b.id}: an example the page did not show, which only the build draws`)
-    }
-  }
-  for (const b of page.success.blocks) {
-    const key = sourceKey(b)
-    if (key !== undefined && !checked.has(key)) return Result.fail(`block ${b.id}: a diagram the library did not check`)
-  }
-  return Result.succeed(page.success)
+  return Result.flatMap(patch(doc, edit.success), (page) => accept(doc, page, checked))
 }
 
 /** The path of what an op's path is in: up to its last `/`, the policy's paths all having one (none: the root). */

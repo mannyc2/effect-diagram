@@ -169,6 +169,26 @@ it("each tour file is named for its page's path, the name the character's chunk 
   expect(Array.map(pages, (p) => castKey(p.facts.path))).toEqual(keys)
 })
 
+it.effect("a tour file the build cannot cast fails as CastFailed, naming the file and why", () =>
+  Effect.gen(function*() {
+    const render = Character.renderBlocks({})
+    const why = (facts: Character.Facts, file: unknown) =>
+      Effect.map(Effect.flip(Character.cast(facts, file, render)), (e) => [e._tag, e.message] as const)
+    const [tag, undecoded] = yield* why(Character.playFacts, { tours: [] })
+    expect(tag).toBe("CastFailed")
+    expect(undecoded).toMatch(/^tours\/play\.json: /)
+    expect((yield* why(Character.playFacts, { tours: [{}], edits: { e: {} } }))[1]).toBe(
+      "tours/play.json: edit e on a page with no document"
+    )
+    const documented = Option.getOrThrow(Array.findFirst(pages, (p) => p.facts.doc !== undefined)).facts
+    expect((yield* why(documented, { tours: [{}], edits: { e: { words: "", ops: [] } } }))[1]).toMatch(
+      /: edit e breaks the policy: /
+    )
+    expect((yield* why(Character.playFacts, { tours: [{ nonsense: true }] }))[1]).toMatch(
+      /^tours\/play\.json \/tours\/0/
+    )
+  }))
+
 describe.each(Array.map(pages, (p) => [p.facts.key, p] as const))("the tours of %s", (_, p) => {
   it("decode, and name only anchors its markup has", () => {
     const cast = castFor(p)

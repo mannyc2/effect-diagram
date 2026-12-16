@@ -63,4 +63,18 @@ describe("ports as anchors in a solver's placement", () => {
       expect(out?.y).not.toBeCloseTo((a?.y ?? 0) + 10, 6)
       expect(placed.unhonored).toEqual(["PortConstraint"])
     }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
+
+  it.effect("a parent cycle fails as a Cycle naming its nodes, where it was drawn as nested groups", () =>
+    Effect.gen(function*() {
+      const box = (id: string, parent?: string) => ({ id, width: 80, height: 40, parent })
+      const cycle = yield* Effect.flip(Solver.solve({
+        kind: "layered",
+        nodes: [box("a"), box("b", "c"), box("c", "b"), box("d", "b")],
+        edges: []
+      }))
+      // b's parent is c and c's is b: b is the first node in request order inside its own lineage.
+      expect([cycle.reason, cycle.node, cycle.owners]).toEqual(["Cycle", "b", ["b", "c"]])
+      const own = yield* Effect.flip(Solver.solve({ kind: "layered", nodes: [box("a", "a")], edges: [] }))
+      expect([own.reason, own.node, own.owners]).toEqual(["Cycle", "a", ["a"]])
+    }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))
 })

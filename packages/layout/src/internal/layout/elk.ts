@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import { cycleError, parentCycle, parentsOf } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
 export interface Api {
@@ -92,49 +93,8 @@ const decode = /*#__PURE__*/ Schema.decodeUnknownEffect(OutSchema)
 const failure = (detail: string) =>
   new Solver.LayoutError({ reason: "SolverFailed", node: "elk", dimensions: [], owners: [], detail })
 
-/** A parent cycle as the contract's `Cycle`: ELK nests children under parents, so a cycle has no place to start. */
-const cycleError = (cycle: ReadonlyArray<string>) =>
-  new Solver.LayoutError({
-    reason: "Cycle",
-    node: cycle[0] ?? "",
-    dimensions: [],
-    owners: cycle,
-    detail: cycle.length === 1
-      ? `"${cycle[0]}" is its own parent`
-      : `each of ${Array.join(Array.map(cycle, (id) => `"${id}"`), ", ")} is inside the next, and the last in the first`
-  })
-
 type Mode = Extract<Solver.LayoutRule, { readonly _tag: "PortConstraint" }>["mode"]
 type Side = keyof typeof SIDES
-
-/** Each node's parent, where the request has a node of that id: a node whose parent is absent goes to the root. */
-const parentsOf = (request: Solver.LayoutRequest): ReadonlyMap<string, string> => {
-  const ids = new Set(Array.map(request.nodes, (n) => n.id))
-  return new Map(
-    Array.flatMap(request.nodes, (n) => n.parent !== undefined && ids.has(n.parent) ? [[n.id, n.parent] as const] : [])
-  )
-}
-
-/** `id` and its ancestors, nearest first, up to the first that repeats or has no parent. */
-const lineage = (
-  parents: ReadonlyMap<string, string>,
-  id: string,
-  seen: ReadonlyArray<string> = []
-): ReadonlyArray<string> => {
-  const up = parents.get(id)
-  const at: ReadonlyArray<string> = [...seen, id]
-  return up === undefined || Array.contains(at, up) ? at : lineage(parents, up, at)
-}
-
-/** The first node in request order that is its own ancestor, with the nodes of its cycle in parent order. */
-export const parentCycle = (request: Solver.LayoutRequest): Option.Option<ReadonlyArray<string>> => {
-  const parents = parentsOf(request)
-  return Array.findFirst(request.nodes, (n) => {
-    const line = lineage(parents, n.id)
-    const last = line[line.length - 1]
-    return last !== undefined && parents.get(last) === n.id ? Option.some(line) : Option.none()
-  })
-}
 
 /** Each sided port's place in ELK's clockwise order (top left to right, right down, bottom and left back): a side's ports in the order listed, read left to right or top to bottom. */
 const clockwise = (ports: ReadonlyArray<Solver.PortSpec>): ReadonlyMap<string, number> => {

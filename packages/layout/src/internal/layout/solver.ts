@@ -32,6 +32,47 @@ const PADDING = 16
 const failure = (node: string, detail: string, reason: Solver.LayoutError["reason"] = "SolverFailed") =>
   new Solver.LayoutError({ reason, node, dimensions: [], owners: [], detail })
 
+/** A parent cycle as the contract's `Cycle`: a group nests its members, so a cycle has no place to start. */
+export const cycleError = (cycle: ReadonlyArray<string>) =>
+  new Solver.LayoutError({
+    reason: "Cycle",
+    node: cycle[0] ?? "",
+    dimensions: [],
+    owners: cycle,
+    detail: cycle.length === 1
+      ? `"${cycle[0]}" is its own parent`
+      : `each of ${Array.join(Array.map(cycle, (id) => `"${id}"`), ", ")} is inside the next, and the last in the first`
+  })
+
+/** Each node's parent, where the request has a node of that id: a node whose parent is absent goes to the root. */
+export const parentsOf = (request: Solver.LayoutRequest): ReadonlyMap<string, string> => {
+  const ids = new Set(Array.map(request.nodes, (n) => n.id))
+  return new Map(
+    Array.flatMap(request.nodes, (n) => n.parent !== undefined && ids.has(n.parent) ? [[n.id, n.parent] as const] : [])
+  )
+}
+
+/** `id` and its ancestors, nearest first, up to the first that repeats or has no parent. */
+const lineage = (
+  parents: ReadonlyMap<string, string>,
+  id: string,
+  seen: ReadonlyArray<string> = []
+): ReadonlyArray<string> => {
+  const up = parents.get(id)
+  const at: ReadonlyArray<string> = [...seen, id]
+  return up === undefined || Array.contains(at, up) ? at : lineage(parents, up, at)
+}
+
+/** The first node in request order that is its own ancestor, with the nodes of its cycle in parent order. */
+export const parentCycle = (request: Solver.LayoutRequest): Option.Option<ReadonlyArray<string>> => {
+  const parents = parentsOf(request)
+  return Array.findFirst(request.nodes, (n) => {
+    const line = lineage(parents, n.id)
+    const last = line[line.length - 1]
+    return last !== undefined && parents.get(last) === n.id ? Option.some(line) : Option.none()
+  })
+}
+
 /** Whether an engine waits (`EffectEngine`) rather than runs in slices (`Engine`). */
 export const waits = (engine: Engine | EffectEngine): engine is EffectEngine => "effect" in engine
 
@@ -359,6 +400,8 @@ export const solverOf = (
         Option.orElse(Array.findFirst(engines, (e) => e.name === request.kind), () => Array.head(engines))
       )
       if (engine === undefined) return Effect.fail(failure(request.kind, "no engine to solve with", "Unresolved"))
+      const cycle = parentCycle(request)
+      if (Option.isSome(cycle)) return Effect.fail(cycleError(cycle.value))
       const r = read(request)
       const honours = capabilitiesOf(engine).honours
       return Effect.map(place(engine, r, pool), (placed) => placedOf(request, r.graph, placed, honours))

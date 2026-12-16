@@ -228,11 +228,17 @@ export const layerEngines = (engines: ReadonlyArray<Engine | EffectEngine>): Lay
 export const layerBuiltins: Layer.Layer<Solver.Solver> = /*#__PURE__*/ Layer.effect(
   Solver.Solver,
   /*#__PURE__*/ Effect.map(Engines, (registry) =>
-    Solver.Solver.of(SolverImpl.solverOf([
+    SolverImpl.markBuiltins(Solver.Solver.of(SolverImpl.solverOf([
       ...Array.map(Compose.builtins, (e) => registry.engines[e.name] ?? e),
       ...Array.filter(Record.values(registry.engines), (e) => !Array.some(Compose.builtins, (b) => b.name === e.name))
-    ])))
+    ]))))
 )
+
+/**
+ * Whether a solver is one `layerBuiltins` built: the engines `Diagram.draw` runs in process, in slices, itself. A draw
+ * with such a solver (or none) in context places its graphs with its own engines; any other solver places them.
+ */
+export const isBuiltins: (solver: Context.Service.Shape<typeof Solver.Solver>) => boolean = SolverImpl.isBuiltins
 
 /** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
 export type Route<E = never, R = never> = SolverImpl.Route<E, R>

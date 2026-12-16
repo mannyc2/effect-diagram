@@ -357,6 +357,18 @@ export const solverOf = (
   }
 }
 
+/** The solvers `Layout.layerBuiltins` built: the built-in engines in process. */
+const builtinSolvers: WeakSet<object> = /*#__PURE__*/ new WeakSet()
+
+/** Marks a solver as one `Layout.layerBuiltins` built, and gives it back. */
+export const markBuiltins = <S extends Context.Service.Shape<typeof Solver.Solver>>(solver: S): S => {
+  builtinSolvers.add(solver)
+  return solver
+}
+
+/** Whether a solver is one `Layout.layerBuiltins` built. */
+export const isBuiltins = (solver: Context.Service.Shape<typeof Solver.Solver>): boolean => builtinSolvers.has(solver)
+
 /** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
 export interface Route<E, R> {
   readonly when: (request: Solver.LayoutRequest) => boolean

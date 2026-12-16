@@ -1,10 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Layout from "effect-diagram/Layout"
 import * as Scene from "effect-diagram/Scene"
+import * as Solver from "effect-diagram/Solver"
 import * as Testing from "effect-diagram/testing"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 
 const box = (id: string, width: number, height: number) => Visual.rect({ width, height }).pipe(Visual.withId(id))
@@ -24,6 +26,40 @@ describe("Layout's visual bridges", () => {
       expect(at("a")._tag).toBe("Some")
       expect(at("b")._tag).toBe("Some")
       expect(Array.some(scene.marks, (m) => m._tag === "Text" && Array.join(m.lines, " ") === "next")).toBe(true)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("visualGraph with no engine named is placed by the Solver in context", () =>
+    Effect.gen(function*() {
+      const asked: Array<Solver.LayoutRequest> = []
+      const spy = Layer.succeed(
+        Solver.Solver,
+        Solver.Solver.of({
+          capabilities: { honours: new Set(), interactive: false, incremental: false, deterministic: true },
+          solve: (request) => {
+            asked.push(request)
+            return Effect.succeed({
+              nodes: {
+                a: { id: "a", box: { x: 10, y: 20, width: 100, height: 50 } },
+                b: { id: "b", box: { x: 200, y: 90, width: 60, height: 30 } }
+              },
+              edges: {},
+              size: { width: 300, height: 150 },
+              unhonored: []
+            })
+          }
+        })
+      )
+      const graph = Layout.visualGraph({
+        key: "spied",
+        version: 1,
+        nodes: [{ id: "a", visual: box("a", 100, 50) }, { id: "b", visual: box("b", 60, 30) }],
+        edges: [{ id: "ab", from: "a", to: "b" }]
+      })
+      const scene = yield* Visual.compile(graph).pipe(Effect.provide(spy))
+      expect(Array.map(asked, (r) => Array.map(r.nodes, (n) => n.id))).toEqual([["a", "b"]])
+      const rect = (id: string) => Array.findFirst(scene.marks, (m) => m.id === id && m._tag === "Rect")
+      expect(Option.map(rect("a"), (m) => (m._tag === "Rect" ? [m.x, m.y] : []))).toEqual(Option.some([10, 20]))
+      expect(Option.map(rect("b"), (m) => (m._tag === "Rect" ? [m.x, m.y] : []))).toEqual(Option.some([200, 90]))
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("visualGraph's ports are anchors of their own, on the sides a PortConstraint fixes", () =>

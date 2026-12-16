@@ -13,6 +13,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
@@ -23,13 +24,14 @@ import * as Record from "effect/Record"
 import * as Fit from "../../Fit.ts"
 import type * as Diagram from "./diagramTypes.ts"
 import { drawnOf } from "./drawn.ts"
+import * as Solving from "./solving.ts"
 
 /** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
 type Options = Diagram.DrawOptions & {
   readonly measure: Text.Measure
   readonly engines?: ReadonlyArray<Layout.Engine | Layout.EffectEngine> | undefined
 }
-type Waiting = (engine: Layout.EffectEngine) => Layout.Engine
+type Waiting = (engine: Layout.Engine | Layout.EffectEngine) => Layout.Engine
 type Prepared<M> = ReturnType<typeof prepare<M>>
 
 /** A model's `layout` field: its type's Schema has checked it, so an object there is settings. */
@@ -63,9 +65,9 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
 
 /**
  * What fitting needs: the drawing as one attempt per settings, the author's settings, the room and the floor. Each
- * engine that waits reaches the drawing as the plain engine `waiting` makes of it. With no `waiting` (widths bisected
- * plainly, `Diagram.responsive`), an engine that waits named by the settings is left out and the type's default
- * places.
+ * engine reaches the drawing as the plain engine `waiting` makes of it (an engine that waits, or any engine when a
+ * solver places). With no `waiting` (widths bisected plainly, `Diagram.responsive`), an engine that waits named by
+ * the settings is left out and the type's default places.
  */
 export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
   const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
@@ -78,7 +80,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const waits = waiting === undefined && Array.some(offered, (e) => "effect" in e && e.name === asked.engine)
   const { engine: _, ...rest } = asked
   // The type's engines come first, so a name it uses is its own engine.
-  const engines = [...self.engines, ...Array.flatMap(offered, (e) => ("run" in e ? [e] : waiting ? [waiting(e)] : []))]
+  const engines = Array.flatMap([...self.engines, ...offered], (e) => (waiting ? [waiting(e)] : "run" in e ? [e] : []))
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last scene reaches only the attempt that drew it (`Fit.run`).
   const context = (settings: Layout.Settings, width?: number, previous?: Scene.Scene): Diagram.DrawEnv => (
@@ -107,9 +109,12 @@ const blank = (graph: Layout.Graph): Layout.Placed => {
   return { width: 0, height: 0, x: zeros(n), y: zeros(n), routes, groups: zeros(4 * graph.groups.length), unmet: [] }
 }
 
-/** A graph a drawing asked an engine that waits to place, and the placement once the engine has run. */
+/**
+ * A graph a drawing asked an engine that waits (or, when a solver places, any engine) to place, and the placement
+ * once the engine or the solver has run.
+ */
 export interface Wanted {
-  readonly engine: Layout.EffectEngine
+  readonly engine: Layout.Engine | Layout.EffectEngine
   readonly graph: Layout.Graph
   readonly spacing: Layout.Spacing
   placed?: Layout.Placed | undefined
@@ -117,21 +122,30 @@ export interface Wanted {
 
 /**
  * An engine that waits, met plainly: a graph it has placed gets its placement; any other is added to `known`
- * unplaced and gets a blank one, so `draw` runs the engine on it and draws again.
+ * unplaced and gets a blank one, so `draw` runs the engine on it and draws again. With a `solver`, every other engine
+ * is met so too, honouring what the solver does of its rules (`Solving.honoursOf`), and the solver places its graphs;
+ * without one, it is itself.
  */
-export const waiting = (known: Array<Wanted>) => (engine: Layout.EffectEngine): Layout.Engine => ({
-  name: engine.name,
-  honors: engine.honors,
-  run: (graph, spacing) => {
-    const hit = Array.findFirst(
-      known,
-      (w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing)
-    )
-    if (Option.isSome(hit)) return Kernel.done(hit.value.placed ?? blank(graph))
-    known.push({ engine, graph, spacing })
-    return Kernel.done(blank(graph))
+export const waiting = (
+  known: Array<Wanted>,
+  solver?: Solver.Capabilities
+) =>
+(engine: Layout.Engine | Layout.EffectEngine): Layout.Engine => {
+  if ("run" in engine && solver === undefined) return engine
+  return {
+    name: engine.name,
+    honors: "run" in engine && solver !== undefined ? Solving.honoursOf(engine, solver) : engine.honors,
+    run: (graph, spacing) => {
+      const hit = Array.findFirst(
+        known,
+        (w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing)
+      )
+      if (Option.isSome(hit)) return Kernel.done(hit.value.placed ?? blank(graph))
+      known.push({ engine, graph, spacing })
+      return Kernel.done(blank(graph))
+    }
   }
-})
+}
 
 /** The fitting run of a prepared draw. */
 export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>): Kernel.Run<Scene.Scene> =>

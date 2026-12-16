@@ -30,9 +30,22 @@ export const shown = (p: Problem.Problem): Shown => ({
     : { fix: Array.join(Array.map(p.fix, (op) => op.description ?? `${op.op} ${op.path}`), "; ") })
 })
 
-// pattern-exception: PAT-14 — a one-entry memo of the outcome by text, format and type, which the view reads on every render: the same text gives the same outcome, whose figure keeps its forms by its model, and a Map would keep every text typed; it stays until a measurement clears one
-// oxlint-disable-next-line effect-diagram/no-module-let
-let last: { readonly key: string; readonly out: Out } | undefined
+/**
+ * A one-entry memo: what was made for the last key asked, made again only for another key. The view reads the
+ * outcome on every render, so the same text gives the same outcome, whose figure keeps its forms by its model; a Map
+ * would keep every text typed.
+ */
+const lastOne = <A>() => {
+  let last: { readonly key: string; readonly value: A } | undefined
+  return (key: string, make: () => A): A => {
+    if (last?.key === key) return last.value
+    const value = make()
+    last = { key, value }
+    return value
+  }
+}
+
+const memo = lastOne<Out>()
 const named = new WeakMap<object, Readonly<Record<Key, string>>>()
 
 /** Each type's diagram name, from the table the playground's props carry. */
@@ -57,19 +70,14 @@ const formsOf = (diagram: Diagram.Any, model: unknown) =>
     (f) => ({ from: f.from, scene: f.drawn.scene })
   )
 
-/**
- * The text read (in its format, or the one it looks like), salvaged and drawn, once per distinct text, format and
- * type: the view runs on every render, and the figure is handed the same forms each time.
- */
-export const outcome = (
+/** The text read and drawn: its problems, and its forms when it reads. */
+const readAndDraw = (
   codecs: Codecs,
   types: Readonly<Record<Key, { readonly name: string }>>,
   text: string,
   format: Format | undefined,
   type: Key | undefined
 ): Out => {
-  const key = `${format ?? ""}\u0000${type ?? ""}\u0000${text}`
-  if (last?.key === key) return last.out
   const r = reading(codecs, namesOf(types))
   const f = format ?? r.detect(text)
   const read = r.read(f, text, type)
@@ -85,6 +93,20 @@ export const outcome = (
         draw: (h) => Figure(h, forms, { scheme: "auto" })
       }
     })()
-  last = { key, out }
   return out
+}
+
+/**
+ * The text read (in its format, or the one it looks like), salvaged and drawn, once per distinct text, format and
+ * type: the view runs on every render, and the figure is handed the same forms each time.
+ */
+export const outcome = (
+  codecs: Codecs,
+  types: Readonly<Record<Key, { readonly name: string }>>,
+  text: string,
+  format: Format | undefined,
+  type: Key | undefined
+): Out => {
+  const key = `${format ?? ""}\u0000${type ?? ""}\u0000${text}`
+  return memo(key, () => readAndDraw(codecs, types, text, format, type))
 }

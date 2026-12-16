@@ -8,8 +8,8 @@ import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
-import * as Defs from "../scene/defs.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import * as Defs from "../scene/schema.ts"
 import * as Motions from "./motion.ts"
 
 /** One step of the type scale: size and line height in px, and weight. */

@@ -1,12 +1,19 @@
 /**
- * The Schemas of named paints and effects (`Defs`): one reading for a look's and a scene's, so what a look defines a
- * scene keeps as it is. Numbers keep the ranges a real look keeps: shares 0 to 1, offsets to 256 px, blurs to 128 px.
- * Each Schema is one marked call, so a page that reads only some of them ships only those.
+ * The scene's Schemas. The named paints and effects (`Defs`): one reading for a look's and a scene's, so what a look
+ * defines a scene keeps as it is. Numbers keep the ranges a real look keeps: shares 0 to 1, offsets to 256 px, blurs to
+ * 128 px. Each Schema is one marked call, so a page that reads only some of them ships only those. Then the scene's
+ * own (`codec`, which `Scene.Schema` is), built on first use.
  */
+import * as Part from "@effect-diagram/doc/Part"
+import * as Patch from "@effect-diagram/doc/Patch"
+import * as Problem from "@effect-diagram/doc/Problem"
+import * as Text from "@effect-diagram/text/Text"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type * as Scene from "./sceneTypes.ts"
+import { TypeId } from "./sceneTypes.ts"
 
 /** SVG path data: commands and numbers only, so a tile's path is written into an attribute as it is. */
 const PATH = /^[MmLlHhVvCcSsQqTtAaZz\d\s,.eE+-]*$/
@@ -82,3 +89,76 @@ export const Defs: Schema.Codec<Scene.Defs> = /*#__PURE__*/ (() =>
 /** The effects a mark, a group or a look's rule names: one, or several in order. */
 export const EffectNames: Schema.Codec<string | ReadonlyArray<string>> =
   /*#__PURE__*/ (() => Schema.Union([Schema.String, Schema.Array(Schema.String)]))()
+
+/** The scene Schema, built on first use. Numbers may be non-finite (`lint` reports them); `given` may be absent. */
+// dprint-ignore: the fields of each mark, a few per line
+export const codec = (): Schema.Codec<Scene.Scene, unknown> => {
+  // A scene keeps what it was drawn with, non-finite numbers too, for `lint` to report.
+  /* oxlint-disable effecttsgo/schema-number */
+  const num = Schema.Number
+  const str = Schema.String
+  const opt = Schema.optionalKey
+  const list = Schema.Array
+  const matrix = Schema.Tuple([num, num, num, num, num, num])
+  const origin = Schema.Union([
+    Schema.Literals(["center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right"]),
+    Schema.Tuple([num, num]), Schema.Struct({ x: num, y: num })
+  ])
+  const pose = Schema.Struct({
+    x: opt(num), y: opt(num), scale: opt(Schema.Union([num, Schema.Tuple([num, num])])), rotate: opt(num),
+    skew: opt(Schema.Tuple([num, num])), origin: opt(origin)
+  })
+  const outline = Schema.Struct({
+    contours: list(Schema.Struct({ points: list(num), closed: Schema.Boolean })), fillRule: Schema.Literals(["nonzero", "evenodd"])
+  })
+  const clip = Schema.Union([
+    Schema.TaggedStruct("Rect", { x: num, y: num, width: num, height: num, radius: opt(num) }),
+    Schema.TaggedStruct("Ellipse", { cx: num, cy: num, rx: num, ry: num }),
+    Schema.TaggedStruct("Outline", { outline })
+  ])
+  const group = Schema.Struct({
+    id: str, parent: opt(str), space: opt(Schema.Literals(["world", "viewport"])), parallax: opt(num), pose: opt(pose),
+    transform: opt(matrix), opacity: opt(num), clip: opt(clip), effect: opt(EffectNames), blend: opt(BlendMode)
+  })
+  const base = {
+    id: str,
+    role: Schema.Literals(Part.MARK_ROLES),
+    part: opt(str), parts: opt(list(str)), row: opt(num), key: opt(str), class: opt(str),
+    paint: opt(Schema.Struct({
+      fill: opt(str), stroke: opt(str), strokeWidth: opt(num), strokeScaling: opt(Schema.Literals(["scale", "fixed"])),
+      dash: opt(list(num)), dashOffset: opt(num),
+      cap: opt(Schema.Literals(["butt", "round", "square"])), opacity: opt(num), head: opt(str), tail: opt(str),
+      effect: opt(EffectNames), blend: opt(BlendMode)
+    })),
+    layer: opt(str), group: opt(str), pose: opt(pose), label: opt(str), link: opt(str), transform: opt(matrix),
+    clip: opt(clip)
+  }
+  const mark = Schema.Union([
+    Schema.TaggedStruct("Rect", { ...base, x: num, y: num, width: num, height: num, radius: opt(num) }),
+    Schema.TaggedStruct("Ellipse", { ...base, cx: num, cy: num, rx: num, ry: num }),
+    Schema.TaggedStruct("Path", { ...base, outline }),
+    Schema.TaggedStruct("Text", {
+      ...base, x: num, y: num, lines: list(str), widths: list(num), font: Text.Font,
+      anchor: Schema.Literals(["start", "middle", "end"])
+    }).check(Schema.makeFilter((t) => (t.lines.length === t.widths.length ? undefined : "lines and widths must match"))),
+    Schema.TaggedStruct("Icon", { ...base, x: num, y: num, size: num, name: str }),
+    Schema.TaggedStruct("Image", {
+      ...base, x: num, y: num, width: num, height: num, href: str, fit: opt(Schema.Literals(["cover", "contain", "fill"])),
+      focus: opt(Schema.Tuple([num, num])), radius: opt(num), alt: opt(str),
+      natural: opt(Schema.Struct({ width: num, height: num }))
+    })
+  ])
+  const fit = Schema.Struct({
+    form: str, tried: list(Schema.Struct({ form: str, needed: num, smallestText: num })),
+    given: Schema.UndefinedOr(num).pipe(Schema.withDecodingDefaultKey(Effect.undefined)),
+    needed: num, scale: num, smallestText: num,
+    changes: Patch.Patch, problems: list(Problem.Problem)
+  })
+  return Schema.Struct({
+    [TypeId]: Schema.tagDefaultOmit(TypeId), type: str, width: num, height: num, marks: list(mark), title: str, description: str, provisional: Schema.Boolean, fit,
+    look: str, palette: Schema.Record(str, Schema.Struct({ light: str, dark: opt(str) })), engine: str,
+    layout: list(Problem.Problem), points: Schema.Record(str, Schema.Struct({ x: num, y: num })),
+    groups: opt(list(group)), camera: opt(matrix), defs: opt(Defs)
+  }).annotate({ identifier: "Scene" })
+  /* oxlint-enable effecttsgo/schema-number */
+}

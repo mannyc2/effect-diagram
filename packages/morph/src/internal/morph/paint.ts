@@ -121,7 +121,10 @@ export const tokenMix = (
     : undefined
 }
 
-/** The fill of the shape a text stands on: the nearest earlier shape with a written colour whose box holds its middle. */
+/**
+ * The fill of the shape a text stands on: the nearest earlier shape whose fill is a written colour or a palette token
+ * and whose box holds the text's middle.
+ */
 export const background = (
   marks: ReadonlyArray<Mark>,
   i: number,
@@ -135,7 +138,9 @@ export const background = (
   for (let j = i - 1; j >= 0; j--) {
     const m = marks[j]
     const fill = m?.paint?.fill
-    if (m === undefined || m._tag === "Text" || !isLiteral(fill, tokens)) continue
+    if (m === undefined || m._tag === "Text" || fill === undefined || !(tokens(fill) || isLiteral(fill, tokens))) {
+      continue
+    }
     const c = Scene.bounds([m])
     const inside = Number.between(x, { minimum: c.x, maximum: c.x + c.width }) &&
       Number.between(y, { minimum: c.y, maximum: c.y + c.height })
@@ -146,6 +151,17 @@ export const background = (
 
 /** The contrast of two colours, 1 when either does not read. */
 export const ratio = (a: string, b: string): number => Option.getOrElse(Color.ratio(a, b), () => 1)
+
+/** The contrast of a text in `colour` at `opacity` on `bg`: its colour as drawn over the fill, against the fill. */
+export const seen = (colour: string, bg: string, opacity: number): number =>
+  ratio(opacity < 1 ? Color.over(colour, bg, Math.max(0, opacity)) : colour, bg)
+
+/** A value as the blend draws state `state`'s: itself, or a token of its swatch where the blend's palette reads it apart. */
+export const drawnAs = (paints: Paints, state: number, value: string): string => {
+  const own = paints.swatchIn(state, value)
+  const read = paints.swatchOf(value)
+  return own === undefined || (read !== undefined && sameSwatch(own, read)) ? value : paints.tokenOf(own)
+}
 
 /**
  * A text the guard keeps legible: the colours it blends from, by weight, and the least contrast it may fall to in the
@@ -171,20 +187,20 @@ const BLACK = "#000000"
 const WHITE = "#ffffff"
 
 /**
- * `colour` taken toward black or white (whichever reads better on `bg`) just far enough to stand at `floor` on it:
- * itself when it does, and the extreme when even that falls short. Continuous in `colour` and `bg`, so a held text
- * darkens or lightens as the fill under it changes, and never jumps.
+ * `colour` taken toward black or white (whichever reads better on `bg` at `opacity`) just far enough to stand at `floor` on it,
+ * drawn at `opacity`: itself when it does, and the extreme when even that falls short. Continuous in `colour` and `bg`
+ * while the same extreme reads better, so a held text darkens or lightens as the fill under it changes.
  */
-const legible = (colour: string, bg: string, floor: number): string => {
-  if (ratio(colour, bg) >= floor) return colour
-  const extreme = ratio(BLACK, bg) >= ratio(WHITE, bg) ? BLACK : WHITE
-  if (ratio(extreme, bg) < floor) return extreme
+const legible = (colour: string, bg: string, floor: number, opacity: number): string => {
+  if (seen(colour, bg, opacity) >= floor) return colour
+  const extreme = seen(BLACK, bg, opacity) >= seen(WHITE, bg, opacity) ? BLACK : WHITE
+  if (seen(extreme, bg, opacity) < floor) return extreme
   let [lo, hi, best] = [0, 1, extreme]
   // A bisection: each step halves the share toward the extreme that still reads.
   for (let k = 0; k < 24; k++) {
     const mid = (lo + hi) / 2
     const c = Option.getOrUndefined(Color.mix(colour, extreme, mid))
-    if (c !== undefined && ratio(c, bg) >= floor) [hi, best] = [mid, c]
+    if (c !== undefined && seen(c, bg, opacity) >= floor) [hi, best] = [mid, c]
     else lo = mid
   }
   return best
@@ -200,9 +216,9 @@ export const namer = (taken: Set<string>) => (id: string): string => {
 }
 
 /**
- * Texts kept legible: each guarded text whose blended colour falls under its floor against the fill under it, in
- * the light palette or the dark (a palette token, a mix's too, read as each palette reads it; a value that reads as no
- * colour stands at 1), is taken toward black or white just far enough to stand at the floor, in each palette apart,
+ * Texts kept legible: each guarded text whose blended colour, drawn at its opacity, falls under its floor against the
+ * fill under it, in the light palette or the dark (a palette token, a mix's too, the fill's as the text's, read as each
+ * palette reads it; a value that reads as no colour stands at 1), is taken toward black or white just far enough to stand at the floor, in each palette apart,
  * under a token of the two where they differ (`hold`); or, when it blends between colours that differ, is drawn once
  * in each of them, faded by its weight, each after the first under a name no mark has, `id~1` and on (`crossfade`).
  */
@@ -218,16 +234,19 @@ export const guard = (
     const g = m._tag === "Text" ? texts.get(m.id) : undefined
     const fill = m.paint?.fill
     if (g === undefined || fill === undefined) return [m]
-    const bg = background(marks, i, paints.isToken)
+    const under = background(marks, i, (k) => paints.isToken(k) || paints.swatchOf(k) !== undefined)
+    const bg = under === undefined ? undefined : paints.swatchOf(under)
     const swatch = paints.swatchOf(fill) ?? { light: fill }
     const [light, dark] = [swatch.light, swatch.dark ?? swatch.light]
-    if (bg === undefined || (ratio(light, bg) >= g.floor.light && ratio(dark, bg) >= g.floor.dark)) return [m]
+    const op = m.paint?.opacity ?? 1
+    if (bg === undefined) return [m]
+    const [bl, bd] = [bg.light, bg.dark ?? bg.light]
+    if (seen(light, bl, op) >= g.floor.light && seen(dark, bd, op) >= g.floor.dark) return [m]
     const distinct = new Set(Array.map(g.colours, ([c]) => c)).size > 1
     if (contrast.policy === "hold" || !distinct) {
-      const [l, d] = [legible(light, bg, g.floor.light), legible(dark, bg, g.floor.dark)]
+      const [l, d] = [legible(light, bl, g.floor.light, op), legible(dark, bd, g.floor.dark, op)]
       return [{ ...m, paint: { ...m.paint, fill: l === d ? l : paints.tokenOf({ light: l, dark: d }) } }]
     }
-    const op = m.paint?.opacity ?? 1
     const sum = Array.reduce(g.colours, 0, (s, c) => s + c[1])
     const named = (fresh ??= namer(new Set(Array.map(marks, (n) => n.id))))
     return Array.map(g.colours, ([c, w], k) => ({

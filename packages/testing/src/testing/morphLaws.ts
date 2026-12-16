@@ -19,13 +19,13 @@ import * as Curve from "@effect-diagram/morph/Curve"
 import * as Morph from "@effect-diagram/morph/Morph"
 import * as Spring from "@effect-diagram/morph/Spring"
 import * as Transition from "@effect-diagram/morph/Transition"
-import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { broken, check } from "../internal/testing/run.ts"
@@ -345,33 +345,71 @@ export const noBowTieLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
 
 const byte = /*#__PURE__*/ count(0, 255)
 const Rgb = /*#__PURE__*/ Schema.Tuple([byte, byte, byte])
+type Rgb = typeof Rgb.Type
 
-/** Two states of a text on a card, each its own colours. */
-const Card = /*#__PURE__*/ Schema.Struct({ card: Rgb, text: Rgb })
-const Cards = /*#__PURE__*/ Schema.Struct({ from: Card, to: Card })
+/** Two states of a text on a card, each its own colours and the text's opacity (in hundredths, 50 to 100). */
+const Card = /*#__PURE__*/ Schema.Struct({ card: Rgb, text: Rgb, opacity: /*#__PURE__*/ count(50, 100) })
+/** The two states, their colours written out or each named by a palette token of the state's own (`tokened`). */
+const Cards = /*#__PURE__*/ Schema.Struct({ from: Card, to: Card, tokened: Schema.Boolean })
 type Cards = typeof Cards.Type
 
-/** Black text on white into white text on black: the grey between is where a plain blend reads worst. */
+/** Black text on white into white text on black, as tokens: the grey between is where a plain blend reads worst. */
 const cardsExample: Cards = {
-  from: { card: [255, 255, 255], text: [0, 0, 0] },
-  to: { card: [0, 0, 0], text: [255, 255, 255] }
+  from: { card: [255, 255, 255], text: [0, 0, 0], opacity: 100 },
+  to: { card: [0, 0, 0], text: [255, 255, 255], opacity: 100 },
+  tokened: true
 }
 
 const MIN = 4.5
+/** How far under its floor a text may read: a colour's step of a byte, where the guard's search stops. */
+const SLACK = 0.01
 
-const hex = ([r, g, b]: readonly [number, number, number]): string =>
+const hex = ([r, g, b]: Rgb): string =>
   `#${Array.join(Array.map([r, g, b], (n) => String.padStart(n.toString(16), 2, "0")), "")}`
 
-const ratioOf = (a: string, b: string): number => Option.getOrElse(Color.ratio(a, b), () => 1)
+/** WCAG 2's relative luminance of an sRGB colour in bytes, worked here apart from `Color`. */
+const luminanceOf = (rgb: ReadonlyArray<number>): number => {
+  const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+  const [r, g, b] = [lin(rgb[0] ?? 0), lin(rgb[1] ?? 0), lin(rgb[2] ?? 0)]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/** The WCAG 2 contrast of `text` at `opacity` laid over `card` (in sRGB bytes, as a browser composites) against it. */
+const contrastOf = (text: ReadonlyArray<number>, card: ReadonlyArray<number>, opacity: number): number => {
+  const a = Number.clamp(opacity, { minimum: 0, maximum: 1 })
+  // A browser composites into 8 bits a channel.
+  const drawn = Array.map(card, (c, k) => Math.round((text[k] ?? 0) * a + c * (1 - a)))
+  const [x, y] = [luminanceOf(drawn), luminanceOf(card)]
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
+}
+
+/** A `#rrggbb` colour's bytes. */
+const bytesOf = (c: string): ReadonlyArray<number> | undefined => {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c)
+  return m === null ? undefined : Array.map([m[1], m[2], m[3]], (h) => globalThis.Number.parseInt(h ?? "", 16))
+}
 
 /** The text's colour, or black or white (whichever reads better) when it stands under `MIN` on its card. */
-const legibleOn = (card: string, text: string): string =>
-  ratioOf(text, card) >= MIN ? text : ratioOf("#000000", card) >= ratioOf("#ffffff", card) ? "#000000" : "#ffffff"
+const legibleOn = (card: Rgb, text: Rgb): Rgb =>
+  contrastOf(text, card, 1) >= MIN
+    ? text
+    : contrastOf([0, 0, 0], card, 1) >= contrastOf([255, 255, 255], card, 1)
+    ? [0, 0, 0]
+    : [255, 255, 255]
 
-const cardScene = (c: typeof Card.Type): Scene.Scene => {
-  const card = hex(c.card)
-  return sceneOf([
-    { _tag: "Rect", id: "card", role: "node", x: 100, y: 100, width: 200, height: 80, paint: { fill: card } },
+const cardScene = (c: typeof Card.Type, tokened: boolean): Scene.Scene => {
+  const [card, text] = [hex(c.card), hex(legibleOn(c.card, c.text))]
+  const scene = sceneOf([
+    {
+      _tag: "Rect",
+      id: "card",
+      role: "node",
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 80,
+      paint: { fill: tokened ? "paper" : card }
+    },
     {
       _tag: "Text",
       id: "label",
@@ -382,42 +420,65 @@ const cardScene = (c: typeof Card.Type): Scene.Scene => {
       widths: [40],
       font: { family: "sans-serif", size: 14 },
       anchor: "middle",
-      paint: { fill: legibleOn(card, hex(c.text)) }
+      paint: { fill: tokened ? "ink" : text, opacity: c.opacity / 100 }
     }
   ])
+  return tokened ? { ...scene, palette: { paper: { light: card }, ink: { light: text } } } : scene
 }
 
-/** The text's contrast on its card in a scene: none when either is missing or has no colour. */
-const contrastIn = (scene: Scene.Scene): Option.Option<number> => {
-  const [card, label] = [markOf(scene, "card")?.paint?.fill, markOf(scene, "label")?.paint?.fill]
-  return card === undefined || label === undefined ? Option.none() : Color.ratio(label, card)
+/**
+ * The text's contrast on its card in a scene, at its opacity, read through the scene's palette, and the most black or
+ * white text at that opacity would read there: none when either is unread.
+ */
+const contrastIn = (scene: Scene.Scene): Option.Option<readonly [shown: number, best: number]> => {
+  const read = (fill: string | undefined) =>
+    fill === undefined ? undefined : bytesOf(Record.has(scene.palette, fill) ? scene.palette[fill]?.light ?? "" : fill)
+  const [card, label] = [markOf(scene, "card"), markOf(scene, "label")]
+  const [back, ink] = [read(card?.paint?.fill), read(label?.paint?.fill)]
+  const op = label?.paint?.opacity ?? 1
+  return back === undefined || ink === undefined
+    ? Option.none()
+    : Option.some([
+      contrastOf(ink, back, op),
+      Math.max(contrastOf([0, 0, 0], back, op), contrastOf([255, 255, 255], back, op))
+    ])
 }
 
 /**
  * Contrast never below: a text on a card, each state's colours its own (the text at a WCAG contrast of at least 4.5
- * on its card in both), blended with `contrast: { min: 4.5, policy: "hold" }` by `Morph.between` and by a
- * `Transition`, stands at a contrast of at least 4.5 on the card at 64 shares of the way from 0 to 1.
+ * on its card in both, before its opacity), written out or as palette tokens and drawn at an opacity of 0.5 to 1,
+ * blended with `contrast: { min: 4.5, policy: "hold" }` by `Morph.between` and (written out) by a `Transition`, stands
+ * on the card, composited at its opacity and read by WCAG 2's maths worked here, at the floor or over it at 64 shares
+ * of the way from 0 to 1: 4.5, or the lower end's own contrast when that is under it; or, where a text that faint can
+ * reach no floor so high on the card under it, at the most black or white would read there.
  */
 export const contrastNeverBelowLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("contrastNeverBelow", Arbitrary.schema(Cards), [cardsExample], (c) => {
-    const [from, to] = [cardScene(c.from), cardScene(c.to)]
+    const [from, to] = [cardScene(c.from, c.tokened), cardScene(c.to, c.tokened)]
     const contrast = { min: MIN, policy: "hold" } as const
     const tr = Transition.between(from, to, { duration: 1000, contrast, curve: "linear" })
-    const low = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => {
+    const shown = (s: Scene.Scene): readonly [number, number] => Option.getOrElse(contrastIn(s), () => [0, 0] as const)
+    const told = (s: Scene.Scene) => Array.join(Array.map(shown(s), (r) => r.toFixed(4)), " of at most ")
+    const floor = Math.min(MIN, shown(from)[0], shown(to)[0])
+    const scenesAt = (k: number) => {
       const t = k / (SAMPLES - 1)
-      const scenes = [Morph.between(from, to, t, { contrast }), tr.sample(t * 1000)]
-      return Array.some(scenes, (s) => Option.getOrElse(contrastIn(s), () => 0) < MIN - 1e-9)
-    })
+      // A transition draws a token changed as two copies fading, card and text (spec 03, open): only written colours.
+      return [Morph.between(from, to, t, { contrast }), c.tokened ? to : tr.sample(t * 1000)] as const
+    }
+    const under = (s: Scene.Scene) => {
+      const [now, best] = shown(s)
+      return now < Math.min(floor, best) - SLACK
+    }
+    const low = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => Array.some(scenesAt(k), under))
     return Option.match(low, {
       onNone: () => Effect.void,
       onSome: (k) => {
-        const t = k / (SAMPLES - 1)
-        const shown = (s: Scene.Scene) => Option.getOrElse(contrastIn(s), () => 0)
+        const [blend, transition] = scenesAt(k)
         return broken(
           c,
-          `${k} of ${SAMPLES - 1} of the way the text stands at ${
-            shown(Morph.between(from, to, t, { contrast }))
-          } (blend), ${shown(tr.sample(t * 1000))} (transition)`
+          `${k} of ${SAMPLES - 1} of the way the text stands at ${told(blend)} (blend), ${
+            told(transition)
+          } (transition), under ${floor}`
         )
       }
     })
@@ -508,29 +569,50 @@ export const stepSemigroupLaw = (options?: CheckOptions): Effect.Effect<LawResul
       )
   }, options)
 
+/** The slope at 0 of `f`, by the five-point one-sided rule: exact for a quartic, to `h⁴` beyond. */
+const slopeAt0 = (f: (x: number) => number, h: number): number =>
+  (-25 * f(0) + 48 * f(h) - 36 * f(2 * h) + 16 * f(3 * h) - 3 * f(4 * h)) / (12 * h)
+
+/** The step the slopes are read over, in ms. */
+const SLOPE_MS = 0.01
+
 /**
- * Retarget is C¹: a channel stepped any time and given a new target keeps its value and velocity exactly, and a step
- * of 0 ms from there keeps them to a billionth: the pull changes, the motion does not jump.
+ * The path's velocity per second at a retarget, each side read from the path itself: after it, the right derivative
+ * of the retargeted channel stepped on; before it, the left derivative of the channel stepped up to it (where it has
+ * flown too short a time to read back over, its old path's own slope there, which is one smooth curve).
+ */
+const slopesAt = (s: Sprung, turned: Spring.Channel) => {
+  const start = channelOf(s)
+  const back = s.a >= 4 * SLOPE_MS
+  return Array.map(Array.range(0, s.dims - 1), (k) => {
+    const after = slopeAt0((x) => Spring.step(turned, x).value[k] ?? 0, SLOPE_MS) * 1000
+    const before = back
+      ? -slopeAt0((x) => Spring.step(start, s.a - x).value[k] ?? 0, SLOPE_MS) * 1000
+      : slopeAt0((x) => Spring.step(start, s.a + x).value[k] ?? 0, SLOPE_MS) * 1000
+    return [before, after] as const
+  })
+}
+
+/**
+ * Retarget is C¹: a channel stepped any time and given a new target keeps its value exactly, and its path's velocity
+ * read right after the retarget (the right derivative of the retargeted channel stepped on, by the five-point rule)
+ * is the velocity read right before it (the left derivative of the path that led there), to a millionth of its size:
+ * the pull changes, the motion does not jump.
  */
 export const retargetC1Law = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("retargetC1", Arbitrary.schema(Sprung), [sprungExample], (s) => {
     const moving = Spring.step(channelOf(s), s.a)
     const turned = Spring.retarget(moving, Array.take(s.next, s.dims))
-    const exact = Array.every(Array.zip(moving.value, turned.value), ([x, y]) => x === y) &&
-      Array.every(Array.zip(moving.velocity, turned.velocity), ([x, y]) => x === y)
-    if (!exact) {
-      return broken(
-        s,
-        `retarget moved it from ${shownChannel(moving)} to ${shownChannel(turned)}`
-      )
+    if (!Array.every(Array.zip(moving.value, turned.value), ([x, y]) => x === y)) {
+      return broken(s, `retarget moved it from ${shownChannel(moving)} to ${shownChannel(turned)}`)
     }
-    const still = Spring.step(turned, 0)
-    return apart(still, turned, scaleOf(s)) <= 1e-9
-      ? Effect.void
-      : broken(
-        s,
-        `a step of 0 ms after retarget moved it from ${shownChannel(turned)} to ${shownChannel(still)}`
-      )
+    const tolerance = 1e-6 * scaleOf(s) * (1 + s.frequency * 2 * Math.PI)
+    const jump = Array.findFirst(slopesAt(s, turned), ([before, after]) => !(Math.abs(after - before) <= tolerance))
+    return Option.match(jump, {
+      onNone: () => Effect.void,
+      onSome: ([before, after]) =>
+        broken(s, `its path moves at ${before} per second before the retarget and ${after} after`)
+    })
   }, options)
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -547,10 +629,6 @@ const Start = /*#__PURE__*/ Schema.Struct({
 type Start = typeof Start.Type
 
 const startExample: Start = { frequency: 2, damping: 0.6, velocity: 4, durationMs: 400 }
-
-/** The slope at 0 of `f`, by the five-point one-sided rule: exact for a quartic, to `h⁴` beyond. */
-const slopeAt0 = (f: (x: number) => number, h: number): number =>
-  (-25 * f(0) + 48 * f(h) - 36 * f(2 * h) + 16 * f(3 * h) - 3 * f(4 * h)) / (12 * h)
 
 /**
  * A sprung curve starts at its spring's velocity and lands on 1: over a motion of `T` s, `y'(0)` is `T · v0` to within

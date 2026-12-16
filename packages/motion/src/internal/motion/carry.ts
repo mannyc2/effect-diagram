@@ -9,7 +9,6 @@
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
-import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { centre } from "./pair.ts"
 
@@ -98,11 +97,14 @@ const carriedFill = (fill: string | undefined, v: Channels, k: number): { readon
     })
   })
 
-/** A mark carried `k` along its velocity in its own space: moved, faded, turned, scaled and recoloured. */
+/**
+ * A mark carried `k` along its velocity in its own space: moved, faded, turned, scaled and recoloured. Its opacity is
+ * held at 0 below only: past 1 it is what its group is to take on (`lifted`).
+ */
 const carryMark = (m: Scene.Mark, v: Channels, k: number): Scene.Mark => {
   const [vx, vy, vo, vr, vs] = [v[0] ?? 0, v[1] ?? 0, v[2] ?? 0, v[3] ?? 0, v[4] ?? 0]
   const moved = vx === 0 && vy === 0 ? m : Scene.move(m, { x: vx * k, y: vy * k })
-  const opacity = Number.clamp((m.paint?.opacity ?? 1) + vo * k, { minimum: 0, maximum: 1 })
+  const opacity = Math.max(0, (m.paint?.opacity ?? 1) + vo * k)
   const paint = { ...moved.paint, ...(vo === 0 ? {} : { opacity }), ...carriedFill(m.paint?.fill, v, k) }
   const pose = vr === 0 && vs === 0
     ? moved.pose
@@ -155,6 +157,40 @@ export const ownVelocities = (
   return out
 }
 
+/** A mark's own opacity. */
+const ownOpacity = (m: Scene.Mark): number => m.paint?.opacity ?? 1
+
+/**
+ * Marks whose carried opacity runs past 1, the rest laid on the group that holds them: a mark a step fades in sits in
+ * a group made for it, its own opacity 1 already, so its fade goes on in that group. Each such group takes on the most
+ * its marks ran past (up to 1 itself), and every mark in it is taken back by as much, none past 1; a mark in no group
+ * stops at 1.
+ */
+const lifted = (scene: Scene.Scene): Scene.Scene => {
+  const by = new Map<string, number>()
+  let over = false
+  for (const m of scene.marks) {
+    if (!(ownOpacity(m) > 1)) continue
+    over = true
+    if (m.group !== undefined) by.set(m.group, Math.max(by.get(m.group) ?? 1, ownOpacity(m)))
+  }
+  if (!over) return scene
+  const share = new Map<string, number>()
+  const groups = Array.map(scene.groups ?? [], (g) => {
+    const f = by.get(g.id)
+    if (f === undefined) return g
+    const opacity = Math.min(1, (g.opacity ?? 1) * f)
+    share.set(g.id, opacity / (g.opacity ?? 1))
+    return { ...g, opacity }
+  })
+  const marks = Array.map(scene.marks, (m) => {
+    const f = m.group === undefined ? undefined : share.get(m.group)
+    const own = f === undefined ? ownOpacity(m) : ownOpacity(m) / f
+    return own > 1 || f !== undefined ? { ...m, paint: { ...m.paint, opacity: Math.min(1, own) } } : m
+  })
+  return { ...scene, groups, marks }
+}
+
 /** A scene with each mark's carried velocity laid over it at `t` ms after the cut. */
 export const carried = (
   scene: Scene.Scene,
@@ -164,11 +200,11 @@ export const carried = (
 ): Scene.Scene => {
   const k = t >= settleMs ? 0 : impulse(t, settleMs)
   if (k === 0 || velocity.size === 0) return scene
-  return {
+  return lifted({
     ...scene,
     marks: Array.map(scene.marks, (m) => {
       const v = velocity.get(m.id)
       return v === undefined ? m : carryMark(m, v, k)
     })
-  }
+  })
 }

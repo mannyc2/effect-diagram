@@ -68,8 +68,28 @@ export const laidIn = (t: Scene.Text, box: Scene.Box): Scene.Text => {
   const wide = widest(t)
   const widths = wide > 0 ? Array.map(t.widths, (w) => (w / wide) * box.width) : Array.map(lines, () => box.width)
   const unit = boxOf({ ...t, lines, widths, font: { ...t.font, size: 1 } })
-  const font = unit.height > 0 ? { ...t.font, size: box.height / unit.height } : t.font
+  const font = closedUp(t, lines, box.height, unit.height) ??
+    (unit.height > 0 ? { ...t.font, size: box.height / unit.height } : t.font)
   return { ...t, lines, widths, font, x: t.x + box.x - unit.x, y: box.y - (unit.y - t.y) * font.size }
+}
+
+/**
+ * The font of a text of more than one line laid in a box shorter than it is at its size: its size kept and its lines
+ * closed up to the box's height (its line height that share of its size), so a text mixed with one of fewer lines
+ * never dips in size; none when the box is no shorter, or shorter than one line at that size (then it shrinks).
+ * `tall` is the text's height at size 1, as Scene measures it, from one line's height and a line height a line.
+ */
+const closedUp = (
+  t: Scene.Text,
+  lines: ReadonlyArray<string>,
+  height: number,
+  tall: number
+): Scene.Text["font"] | undefined => {
+  const [size, n] = [t.font.size, lines.length]
+  if (n < 2 || !(size > 0) || !(height < tall * size)) return undefined
+  const one = boxOf({ ...t, lines: [""], widths: [0], font: { ...t.font, size: 1 } }).height
+  const lineHeight = (height / size - one) / (n - 1)
+  return lineHeight >= 0 ? { ...t.font, lineHeight } : undefined
 }
 
 /** A copy of a text drawn under another name: drawn, but not pressed, matched, read or followed as what it draws. */

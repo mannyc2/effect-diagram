@@ -21,6 +21,7 @@ import { alignMany, fitsAsWritten } from "./outline.ts"
 import {
   background,
   type Contrast,
+  drawnAs,
   floorOf,
   guard,
   type Guarded,
@@ -29,7 +30,7 @@ import {
   namer,
   type Paints,
   paintsOf,
-  ratio,
+  seen,
   type Space,
   tokenMix
 } from "./paint.ts"
@@ -353,9 +354,10 @@ const normalized = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<nu
 }
 
 /**
- * A text's guard: the written colours it blends from, by weight, and its floor in each palette, from each state's own
- * contrast against the fill under it there: its colour as that state's palette reads it, a token's light and dark,
- * and where it names no fill the ink it is drawn in. None when none of its colours is written.
+ * A text's guard: the colours it blends from (a token as its state's palette reads it), by weight, and its floor in each
+ * palette, from each state's own contrast, at its opacity, against the fill under it there: its colour as that
+ * state's palette reads it, a token's light and dark, and where it names no fill the ink it is drawn in. None when none
+ * of its fills reads as a colour.
  */
 const guardedOf = (
   present: ReadonlyArray<Held>,
@@ -363,18 +365,28 @@ const guardedOf = (
   min: number,
   paints: Paints
 ): Guarded | undefined => {
-  const written = Array.filter(present, ([p]) => isLiteral(p.paint?.fill, paints.isToken))
-  if (written.length === 0) return undefined
+  const read = Array.flatMap(present, ([p, w, i]) => {
+    const fill = p.paint?.fill
+    return fill === undefined || paints.swatchIn(i, fill) === undefined ? [] : [[drawnAs(paints, i, fill), w] as const]
+  })
+  if (read.length === 0) return undefined
   const ends = Array.flatMap(present, ([p, , i]) => {
     const marks = states[i]?.marks ?? []
-    const bg = background(marks, marks.indexOf(p), paints.isToken)
+    const under = background(marks, marks.indexOf(p), paints.isToken)
+    const bg = under === undefined ? undefined : paints.swatchIn(i, under)
     const ink = inkOf(p)
     const fill = p.paint?.fill ?? (ink === undefined ? undefined : inkIn(ink, i, paints))
     const s = fill === undefined ? undefined : paints.swatchIn(i, fill)
-    return bg === undefined || s === undefined ? [] : [[ratio(s.light, bg), ratio(s.dark ?? s.light, bg)] as const]
+    const op = p.paint?.opacity ?? 1
+    return bg === undefined || s === undefined ? [] : [
+      [
+        seen(s.light, bg.light, op),
+        seen(s.dark ?? s.light, bg.dark ?? bg.light, op)
+      ] as const
+    ]
   })
   return {
-    colours: Array.map(written, ([p, w]) => [p.paint?.fill ?? "", w] as const),
+    colours: read,
     floor: { light: floorOf(min, Array.map(ends, ([l]) => l)), dark: floorOf(min, Array.map(ends, ([, d]) => d)) }
   }
 }

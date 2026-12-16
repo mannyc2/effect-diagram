@@ -40,10 +40,8 @@ import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
-import * as Equal from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import { dual } from "effect/Function"
-import * as Hash from "effect/Hash"
 import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
@@ -56,7 +54,7 @@ import * as ScopedCache from "effect/ScopedCache"
 import * as String from "effect/String"
 import * as Assets from "./Assets.ts"
 import { bakeFixedStrokes } from "./internal/render/bake.ts"
-import { facesOf, fontsInto } from "./internal/render/faces.ts"
+import { facesOf, FontSet, fontsInto } from "./internal/render/faces.ts"
 import { poolSession, webThread } from "./internal/render/pool.ts"
 import type { Thread as PoolThread } from "./internal/render/pool.ts"
 import { drawFrame, FACE, pictureAt } from "./internal/render/resvg.ts"
@@ -520,33 +518,6 @@ const isNative = (m: unknown): m is Native => Predicate.hasProperty(m, "Resvg") 
 
 /** Imported by a name the type checker does not follow. */
 const NATIVE = "@resvg/resvg-js"
-
-/** FNV-1a over every byte of some faces: the key their files are kept under. */
-const digestOf = (fonts: ReadonlyArray<Uint8Array>): string => {
-  let h = 0x811c9dc5
-  // pattern-exception: PAT-04 — a hash over a face's every byte (no Effect form: typed-array math)
-  for (const bytes of fonts) {
-    for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ (bytes[i] ?? 0), 0x01000193)
-    h = Math.imul(h ^ bytes.length, 0x01000193)
-  }
-  return `${fonts.length}:${(h >>> 0).toString(36)}`
-}
-
-/** Some faces, equal to others by their bytes: the key `layerNative` keeps their files under. */
-class FontSet implements Equal.Equal {
-  readonly fonts: ReadonlyArray<Uint8Array>
-  readonly digest: string
-  constructor(fonts: ReadonlyArray<Uint8Array>) {
-    this.fonts = fonts
-    this.digest = digestOf(fonts)
-  }
-  [Equal.symbol](that: Equal.Equal): boolean {
-    return that instanceof FontSet && that.digest === this.digest
-  }
-  [Hash.symbol](): number {
-    return Hash.string(this.digest)
-  }
-}
 
 /** How many sets of faces `layerNative` keeps as files at once. */
 const KEPT_FACES = 16

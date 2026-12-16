@@ -29,8 +29,11 @@ export const fromSignal = (signal: Signals.Signal<Scene.Scene>): Clip =>
     { dynamic: true }
   )
 
-/** Keys of a node, or of its options, that only paint: a change to them moves nothing. */
-const PAINT = /*#__PURE__*/ new Set(["fill", "stroke", "strokeWidth", "dash", "dashOffset", "opacity", "color"])
+/**
+ * Keys of a node, or of its options, that only paint: a change to them moves nothing. A stroke's width is not one: a
+ * line's arrowheads are sized by it, and its outline cut back to them.
+ */
+const PAINT = /*#__PURE__*/ new Set(["fill", "stroke", "dash", "dashOffset", "opacity", "color"])
 
 /** A visual's tree as data: each node's own fields, its children's, through `toJSON`. */
 const treeOf = (u: unknown): unknown => {

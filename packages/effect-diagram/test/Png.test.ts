@@ -6,11 +6,13 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as String from "effect/String"
+import { FontSet } from "../../render/src/internal/render/faces.ts"
 import { stored } from "../../render/src/internal/render/png.ts"
 import { files, isPng, rasterizer, sizeOf } from "./host.ts"
 
@@ -341,4 +343,18 @@ describe("Png sessions on other engines", () => {
         expect(apart(frame.data, wasm[i]?.data ?? new Uint8Array())).toBeLessThanOrEqual(1)
       }
     }), 30_000)
+})
+
+describe("FontSet", () => {
+  it("tells apart faces whose digests collide, by their bytes", () => {
+    // Two 8-byte faces whose 32-bit FNV-1a digests collide (1780423345, found by a birthday search): the digest alone
+    // would keep the second set's faces under the first's files.
+    const [a, b] = [
+      new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])]),
+      new FontSet([new Uint8Array([203, 211, 129, 127, 87, 196, 65, 250])])
+    ]
+    expect(a.digest).toBe(b.digest)
+    expect(Equal.equals(a, b)).toBe(false)
+    expect(Equal.equals(a, new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])]))).toBe(true)
+  })
 })

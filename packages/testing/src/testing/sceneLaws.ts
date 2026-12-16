@@ -28,6 +28,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as Oracle from "../internal/testing/oklab.ts"
 import { broken, check, overModelsWith } from "../internal/testing/run.ts"
 import type { LawResult } from "./law.ts"
 import type { LawOptions } from "./models.ts"
@@ -426,9 +427,46 @@ const pairExample: Pair = {
   t: 0.5
 }
 
+/** A paint's OKLab and alpha, by the oracle. */
+const oracleOf = (p: Paint) => ({ lab: Oracle.labOfSrgb([p.r / 255, p.g / 255, p.b / 255]), alpha: p.alpha })
+
 /**
- * Two colours blend one way: `Color.mixMany` of two colours at `1 - t` and `t` is, to the character, `Color.mix` of
- * them at `t` in OKLab, given or by default.
+ * Two colours mixed at `t` in premultiplied OKLab, by the oracle: each colour's OKLab taken at its alpha, the sums by
+ * weight divided by the mixed alpha.
+ */
+const premultiplied = (p: Pair): { readonly lab: Oracle.Lab; readonly alpha: number } => {
+  const [a, b] = [oracleOf(p.from), oracleOf(p.to)]
+  const [wa, wb] = [(1 - p.t) * a.alpha, p.t * b.alpha]
+  const alpha = wa + wb
+  const at = (k: 0 | 1 | 2) => (wa * a.lab[k] + wb * b.lab[k]) / alpha
+  return { lab: [at(0), at(1), at(2)], alpha }
+}
+
+/** Whether encoded channels lie in the gamut, to a millionth. */
+const inside = (rgb: Oracle.Rgb): boolean =>
+  Array.every(rgb, (v) => Number.between(v, { minimum: -1e-6, maximum: 1 + 1e-6 }))
+
+/** Why a mix is not what the oracle's premultiplied OKLab mix writes, if it is not. */
+const offOracle = (p: Pair, mixed: string): string | undefined => {
+  const want = premultiplied(p)
+  return Option.match(Oracle.readWritten(mixed), {
+    onNone: () => `it wrote ${mixed}, which is no colour it writes`,
+    onSome: (w) => {
+      const d = Oracle.deltaE(Oracle.labOfWritten(w), want.lab)
+      // Written to the byte, a colour in sRGB is within 0.006 of its OKLab; one the mix takes outside sRGB is mapped
+      // back within a just-noticeable difference (0.02), as CSS Color 4 maps it.
+      const bound = inside(Oracle.srgbOfLab(want.lab)) ? 0.006 : 0.026
+      if (!(d <= bound)) return `it wrote ${mixed}, ${d} from the oracle's premultiplied OKLab mix`
+      return Math.abs(w.alpha - want.alpha) <= 1e-4 ? undefined : `it wrote alpha ${w.alpha}, not ${want.alpha}`
+    }
+  })
+}
+
+/**
+ * Two colours blend one way, premultiplied OKLab: `Color.mixMany` of two colours at `1 - t` and `t` is, to the
+ * character, `Color.mix` of them at `t` in OKLab, given or by default; and what it writes is, to its byte, the mix an
+ * oracle works apart from the library (Ottosson's matrices, each colour's OKLab taken at its alpha), its alpha to the
+ * fourth place.
  */
 export const mixOklabAgrees = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("mixOklabAgrees", Arbitrary.schema(Pair), [pairExample], (p) => {
@@ -437,9 +475,11 @@ export const mixOklabAgrees = (options?: CheckOptions): Effect.Effect<LawResult>
     const given = Color.mix(from, to, p.t, { space: "oklab" })
     const plain = Color.mix(from, to, p.t)
     const same = (o: Option.Option<string>) => Option.getOrUndefined(o) === Option.getOrUndefined(many)
-    return Option.isSome(many) && same(given) && same(plain)
-      ? Effect.void
-      : broken({ from, to, t: p.t }, `mixMany gave ${shownOption(many)}, mix ${shownOption(given)}`)
+    if (!(Option.isSome(many) && same(given) && same(plain))) {
+      return broken({ from, to, t: p.t }, `mixMany gave ${shownOption(many)}, mix ${shownOption(given)}`)
+    }
+    const off = offOracle(p, many.value)
+    return off === undefined ? Effect.void : broken({ from, to, t: p.t }, off)
   }, options)
 
 const shownOption = (o: Option.Option<string>): string => Option.getOrElse(o, () => "nothing")
@@ -474,28 +514,49 @@ const wideP3: Wide = {
 }
 
 /**
+ * Why a colour written for a gamut does not show there, read by the oracle, if it does not: it is not written for that
+ * gamut, a channel lies past 0 or 1, or (where `lightness` is the lightness asked) it is not as light as asked to
+ * within the just-noticeable difference CSS Color 4 maps by (0.02) and a byte: a gamut map keeps lightness and gives
+ * up chroma, where clipping each channel would not.
+ */
+const notShown = (c: string, gamut: "srgb" | "p3", lightness: number | undefined): string | undefined =>
+  Option.match(Oracle.readWritten(c), {
+    onNone: () => `${c} is no colour it writes`,
+    onSome: (w) => {
+      if (w.gamut !== gamut || !inside(w.rgb)) return `${c} is not inside ${gamut}`
+      if (lightness === undefined) return undefined
+      const [L] = Oracle.labOfWritten(w)
+      const want = Number.clamp(lightness, { minimum: 0, maximum: 1 })
+      return Math.abs(L - want) <= 0.025 ? undefined : `${c} has lightness ${L}, not ${want}`
+    }
+  })
+
+/**
  * Every colour the library writes shows: `Color.toGamut` of any OKLCH colour, and `Color.mix` and `Color.mixMany` of
- * it with another, written for sRGB or Display P3, lie inside that gamut (no channel past 0 or 1 by more than a
- * millionth).
+ * it with another, written for sRGB or Display P3, read back by an oracle apart from the library, lie inside that
+ * gamut (no channel past 0 or 1 by more than a millionth); and the gamut map keeps lightness: `toGamut` as light as
+ * the colour, and the mixes in OKLab as light as the oracle's premultiplied mix.
  */
 export const inGamut = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check("inGamut", Arbitrary.schema(Wide), [wideExample, wideP3], (w) => {
     const wide = `oklch(${w.lightness} ${w.chroma} ${w.hue})`
-    const written: ReadonlyArray<readonly [string, Option.Option<string>]> = [
-      ["toGamut", Color.toGamut(wide, w.gamut)],
-      ["mix", Color.mix(wide, css(w.other), w.t, { gamut: w.gamut })],
-      ["mix in OKLCH", Color.mix(wide, css(w.other), w.t, { space: "oklch", gamut: w.gamut })],
-      ["mixMany", Color.mixMany([wide, css(w.other)], [1 - w.t, w.t], { gamut: w.gamut })]
+    const lab = Oracle.labOfLch(w.lightness, w.chroma, w.hue)
+    const other = oracleOf(w.other)
+    const mixedL = ((1 - w.t) * lab[0] + w.t * other.alpha * other.lab[0]) / ((1 - w.t) + w.t * other.alpha)
+    const written: ReadonlyArray<readonly [string, Option.Option<string>, number | undefined]> = [
+      ["toGamut", Color.toGamut(wide, w.gamut), w.lightness],
+      ["mix", Color.mix(wide, css(w.other), w.t, { gamut: w.gamut }), mixedL],
+      ["mix in OKLCH", Color.mix(wide, css(w.other), w.t, { space: "oklch", gamut: w.gamut }), undefined],
+      ["mixMany", Color.mixMany([wide, css(w.other)], [1 - w.t, w.t], { gamut: w.gamut }), mixedL]
     ]
-    const outside = Array.findFirst(written, ([, c]) =>
+    const outside = Array.findFirst(written, ([how, c, L]) =>
       Option.match(c, {
-        onNone: () => true,
-        onSome: (s) => Option.match(Color.outsideOf(s, w.gamut), { onNone: () => true, onSome: (o) => o > 1e-6 })
+        onNone: () => Option.some(`${how} wrote nothing`),
+        onSome: (s) => Option.map(Option.fromNullishOr(notShown(s, w.gamut, L)), (why) => `${how}: ${why}`)
       }))
     return Option.match(outside, {
       onNone: () => Effect.void,
-      onSome: ([how, c]) =>
-        broken({ color: wide, ...w }, `${how} wrote ${shownOption(c)}, which is not inside ${w.gamut}`)
+      onSome: (why) => broken({ color: wide, ...w }, why)
     })
   }, options)
 

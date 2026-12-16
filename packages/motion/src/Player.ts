@@ -289,6 +289,10 @@ export const make: (
           updateNow((m, at) => {
             const now = draw(m, reduced)
             const h = 4
+            // What plays next runs at `rate` and is carried over its own time: a velocity per second of the timeline
+            // that played at `m.rate` is taken per second of the next one, so the screen sees it go on as fast.
+            const rate = m.rate < 0 ? 1 : m.rate
+            const per = Option.getOrElse(Number.divide(m.rate, rate), () => 0)
             // Measured as drawn (through the groups a step made), laid back on each mark in its own space.
             const velocity = Carry.ownVelocities(
               now,
@@ -297,7 +301,7 @@ export const make: (
                   ? Array.reduce(
                     [...Carry.velocities(draw({ ...m, timeMs: m.timeMs - h }, false), now, h)],
                     new Map<string, Carry.Channels>(),
-                    (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * m.rate))
+                    (acc, [id, v]) => acc.set(id, Array.map(v, (x) => x * per))
                   )
                   : new Map<string, Carry.Channels>())
             )
@@ -311,7 +315,7 @@ export const make: (
             }
             const next = modelOf(spec, {
               timeMs: 0,
-              rate: m.rate < 0 ? 1 : m.rate,
+              rate,
               status: "playing",
               last: at,
               told: new Set(),

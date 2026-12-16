@@ -8,11 +8,13 @@
  * Numbers, points, colours (in OKLab), poses, keyframes, waves and a point along an outline; `computed` for one read
  * from others, lazily, a read of itself at a time it is being read at failing with `SignalError("Cycle")`. Signals
  * map, zip, delay, stretch, reverse, loop and slice; a combinator reads what it is built over, so its value outside
- * its range is that signal's.
+ * its range is that signal's, and carried on (`extend`) it reads that signal carried on. A curved signal carried on
+ * goes on along its curve's end slope.
  *
  * @since 1.0.0
  * @stability unstable
  */
+import * as Curve from "@effect-diagram/morph/Curve"
 import * as Color from "@effect-diagram/scene/Color"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -23,7 +25,6 @@ import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import { curveOf } from "./internal/motion/curve.ts"
 import * as S from "./internal/motion/signal.ts"
 
 export { SignalError, TypeId } from "./internal/motion/signal.ts"
@@ -34,8 +35,14 @@ type Signal<A> = S.Signal<A>
 /** A curve by name or as data (`Look.CurveSpec`); `linear` unless given, so a signal carried on (`extend`) is a line. */
 export type CurveInput = Look.CurveSpec
 
-const ease = (curve: CurveInput | undefined, d: number): (x: number) => number =>
-  curve === undefined || curve === "linear" ? (x) => x : curveOf(curve, d)
+/** Past either end a curve is carried on along its end's slope, so a signal extended (`extend`) goes on as it went. */
+const CARRIED = { left: "extend", right: "extend" } as const
+
+const ease = (curve: CurveInput | undefined, d: number): (x: number) => number => {
+  if (curve === undefined || curve === "linear") return (x) => x
+  const c = Curve.fromSpec(curve)
+  return (x) => c.sample(x, d, CARRIED)
+}
 
 /** The share of `d` that `ms` has reached; 1 for a signal with no length (0 before it). */
 const shareOf = (ms: number, d: number): number => (d > 0 ? ms / d : ms < 0 ? 0 : 1)
@@ -222,23 +229,10 @@ export const map: {
   <A, B>(self: Signal<A>, f: (a: A) => B): Signal<B>
 } = /*#__PURE__*/ dual(
   2,
-  <A, B>(self: Signal<A>, f: (a: A) => B): Signal<B> =>
-    S.make(self.durationMs, (ms) => f(self.sample(ms)), "extend", "extend")
-)
-
-/** Both values at each time, as a pair; as long as the longer. */
-export const zip: {
-  <B>(that: Signal<B>): <A>(self: Signal<A>) => Signal<readonly [A, B]>
-  <A, B>(self: Signal<A>, that: Signal<B>): Signal<readonly [A, B]>
-} = /*#__PURE__*/ dual(
-  2,
-  <A, B>(self: Signal<A>, that: Signal<B>): Signal<readonly [A, B]> =>
-    S.make(
-      Math.max(self.durationMs, that.durationMs),
-      (ms) => [self.sample(ms), that.sample(ms)] as const,
-      "extend",
-      "extend"
-    )
+  <A, B>(self: Signal<A>, f: (a: A) => B): Signal<B> => {
+    const ext = S.extendedOf(self)
+    return S.make(self.durationMs, (ms) => f(self.sample(ms)), "through", "through", (ms) => f(ext(ms)))
+  }
 )
 
 /** Both values at each time, combined by `f`; as long as the longer. */
@@ -247,8 +241,25 @@ export const zipWith: {
   <A, B, C>(self: Signal<A>, that: Signal<B>, f: (a: A, b: B) => C): Signal<C>
 } = /*#__PURE__*/ dual(
   3,
-  <A, B, C>(self: Signal<A>, that: Signal<B>, f: (a: A, b: B) => C): Signal<C> =>
-    S.make(Math.max(self.durationMs, that.durationMs), (ms) => f(self.sample(ms), that.sample(ms)), "extend", "extend")
+  <A, B, C>(self: Signal<A>, that: Signal<B>, f: (a: A, b: B) => C): Signal<C> => {
+    const [x, y] = [S.extendedOf(self), S.extendedOf(that)]
+    return S.make(
+      Math.max(self.durationMs, that.durationMs),
+      (ms) => f(self.sample(ms), that.sample(ms)),
+      "through",
+      "through",
+      (ms) => f(x(ms), y(ms))
+    )
+  }
+)
+
+/** Both values at each time, as a pair; as long as the longer. */
+export const zip: {
+  <B>(that: Signal<B>): <A>(self: Signal<A>) => Signal<readonly [A, B]>
+  <A, B>(self: Signal<A>, that: Signal<B>): Signal<readonly [A, B]>
+} = /*#__PURE__*/ dual(
+  2,
+  <A, B>(self: Signal<A>, that: Signal<B>): Signal<readonly [A, B]> => zipWith(self, that, (a, b) => [a, b] as const)
 )
 
 /** The same signal starting `by` later (earlier, when negative); longer (shorter) by as much. */
@@ -257,7 +268,14 @@ export const delay: {
   <A>(self: Signal<A>, by: Duration.Input): Signal<A>
 } = /*#__PURE__*/ dual(2, <A>(self: Signal<A>, by: Duration.Input): Signal<A> => {
   const ms0 = S.msOf(by, "offset")
-  return S.make(Math.max(0, self.durationMs + ms0), (ms) => self.sample(ms - ms0), "extend", "extend")
+  const ext = S.extendedOf(self)
+  return S.make(
+    Math.max(0, self.durationMs + ms0),
+    (ms) => self.sample(ms - ms0),
+    "through",
+    "through",
+    (ms) => ext(ms - ms0)
+  )
 })
 
 /** The same signal played `factor` times as long (a factor that isn't a positive number keeps it as it is). */
@@ -266,12 +284,15 @@ export const stretch: {
   <A>(self: Signal<A>, factor: number): Signal<A>
 } = /*#__PURE__*/ dual(2, <A>(self: Signal<A>, factor: number): Signal<A> => {
   const k = globalThis.Number.isFinite(factor) && factor > 0 ? factor : 1
-  return S.make(self.durationMs * k, (ms) => self.sample(ms / k), "extend", "extend")
+  const ext = S.extendedOf(self)
+  return S.make(self.durationMs * k, (ms) => self.sample(ms / k), "through", "through", (ms) => ext(ms / k))
 })
 
 /** The same signal backward: its value at `t` is the original's at `durationMs − t`. */
-export const reverse = <A>(self: Signal<A>): Signal<A> =>
-  S.make(self.durationMs, (ms) => self.sample(self.durationMs - ms), "extend", "extend")
+export const reverse = <A>(self: Signal<A>): Signal<A> => {
+  const [d, ext] = [self.durationMs, S.extendedOf(self)]
+  return S.make(d, (ms) => self.sample(d - ms), "through", "through", (ms) => ext(d - ms))
+}
 
 /**
  * The signal played `count` times (forever unless given), each time from its start; after the last, its end held.
@@ -284,6 +305,8 @@ export const loop: {
   (args) => S.isSignal(args[0]),
   <A>(self: Signal<A>, count?: number | "infinite"): Signal<A> => {
     const d = self.durationMs
+    // A signal with no end plays once forever already: looped, it is itself (`ms mod ∞` is NaN, read as 0).
+    if (!globalThis.Number.isFinite(d)) return self
     const n = count === undefined || count === "infinite" ? Infinity : Math.max(0, Math.floor(count))
     const total = d * n
     return S.make(
@@ -298,8 +321,8 @@ export const slice: {
   (from: Duration.Input, to: Duration.Input): <A>(self: Signal<A>) => Signal<A>
   <A>(self: Signal<A>, from: Duration.Input, to: Duration.Input): Signal<A>
 } = /*#__PURE__*/ dual(3, <A>(self: Signal<A>, from: Duration.Input, to: Duration.Input): Signal<A> => {
-  const [f, t] = [S.msOf(from, "offset"), S.msOf(to, "offset")]
-  return S.make(Math.max(0, t - f), (ms) => self.sample(f + ms))
+  const [f, t, ext] = [S.msOf(from, "offset"), S.msOf(to, "offset"), S.extendedOf(self)]
+  return S.make(Math.max(0, t - f), (ms) => self.sample(f + ms), "clamp", "clamp", (ms) => ext(f + ms))
 })
 
 /**
@@ -321,7 +344,7 @@ export const extrapolate: {
     options: { readonly left?: S.Extrapolate | undefined; readonly right?: S.Extrapolate | undefined }
   ): Signal<A> => {
     const impl = S.implOf(self)
-    return S.make(impl.durationMs, impl.raw, options.left ?? impl.left, options.right ?? impl.right)
+    return S.make(impl.durationMs, impl.raw, options.left ?? impl.left, options.right ?? impl.right, impl.extended)
   }
 )
 

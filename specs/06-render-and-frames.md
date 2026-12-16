@@ -39,7 +39,7 @@ The current `@effect-diagram/render` package already transfers pixel buffers acr
 
    export interface EncodeOptions {
      readonly format: "mp4" | "webm" | "mov" | "gif"
-     readonly fps: Signal.Fps // integer or rational e.g. [30000, 1001]
+     readonly fps: Units.Fps // integer or rational e.g. [30000, 1001] (`@effect-diagram/scene/Units`)
      readonly width: number
      readonly height: number
      readonly out: string
@@ -153,7 +153,25 @@ reused: `Frames.metrics` counts none. The measure was a one-off script under vit
 
 ## 4. Acceptance Criteria
 
-- [ ] `Video.Encoder` contract + `apps/cli` `Video.layerFfmpeg`, `Png.layerAuto` (`Layer.catchCause`), and `Assets` `RequestResolver.withCache` implemented.
-- [ ] Literal `Png.write` + geometry-baked non-scaling strokes + `RcRef` WASM init + `ScopedCache` implemented.
-- [ ] Single-pass `Frames.stream` + K=2×workers ping-pong `Transferable.Uint8Array` buffer pool + max-zoom manifest sizing + static grain seed + integer ticks/rational fps implemented.
+Ticked at M6 (2026-12-16) where every clause links to what proves it. A box left open says what is met and what is not.
+The laws are in `RenderLaws` under shorter names than §3's: `framesSinglePass` (law 1), `framesSteadyStateAlloc`
+(2), `pngLiteralParity` (3, both halves), `pngStrokeScalingParity` (4), `assetBatchDedup` (6),
+`framesEarlyInterruptCleanup` and `framesReusePixelParity` (7). [`laws/render.test.ts`](../packages/effect-diagram/test/laws/render.test.ts)
+runs them under `layerWasm`, `layerNative` and `layerAuto`, and `framesSteadyStateAlloc` and `framesEarlyInterruptCleanup` on the worker pool too.
+
+- [x] `Video.Encoder` contract + `apps/cli` `Video.layerFfmpeg`, `Png.layerAuto` (`Layer.catchCause`), and `Assets` `RequestResolver.withCache` implemented.
+  - The encoder: [G2](../packages/effect-diagram/test/golden/g2.test.ts) "films each frame through the encoder at 1080 × 1920 RGBA" (a ten-line encoder swapped in); ffmpeg, a frame of another size refused, a missing ffmpeg and the plan that tries the next: [`apps/cli/test/Video.test.ts`](../apps/cli/test/Video.test.ts).
+  - A rasterizer swapped in: [G5](../packages/effect-diagram/test/golden/g5.test.ts) "the PNG is exactly the bytes the custom rasterizer returned". `layerAuto`: the render laws hold under the one it picks. Its falling through when a module does not load has no test of its own (v2.1: it needs a host without `@resvg/resvg-js`).
+  - One read for twenty lookups at once and more after (`assetBatchDedup`): [`laws/render.test.ts`](../packages/effect-diagram/test/laws/render.test.ts); a picture drawn once across frames: [`Frames.test.ts`](../packages/effect-diagram/test/Frames.test.ts) "draws each picture once".
+  - §3's law 5 (`rasterizerAndEncoderSwapLaw`) is not a law of that name: the tests above hold it. The encoder's plan is `Effect.withExecutionPlan` over one whole encode, so no frame already written is written again.
+- [x] Literal `Png.write` + geometry-baked non-scaling strokes + `RcRef` WASM init + `ScopedCache` implemented.
+  - `pngLiteralParity` (the rasterizer is handed the SVG `Png.write` wrote and nothing else, one backing at most, no custom property) and `pngStrokeScalingParity` (at scale 1 and 2), under every rasterizer: [`laws/render.test.ts`](../packages/effect-diagram/test/laws/render.test.ts).
+  - `Png.write` is `dual` under `Effect.fn("effect-diagram/Png/write")` (`packages/render/src/Png.ts`). A load that failed is tried again (`RcRef`), and the native module draws what WASM draws: [`Png.test.ts`](../packages/effect-diagram/test/Png.test.ts) "does not cache transient load failures forever in layerWasm", "draws natively (layerNative) what WASM draws".
+- [x] Single-pass `Frames.stream` + K=2×workers ping-pong `Transferable.Uint8Array` buffer pool + max-zoom manifest sizing + static grain seed + integer ticks/rational fps implemented.
+  - `framesSinglePass` (a scene read once a frame at most, with a manifest and without) and `framesReusePixelParity`: [`laws/render.test.ts`](../packages/effect-diagram/test/laws/render.test.ts).
+  - The pool: "frames drawn on workers into the buffers they gave back allocate none, and a cut stream ends them" (100 frames) and "a frame interrupted on a worker takes the worker with it", same file. The reel run counts one scene read a frame (§2.5).
+  - Pictures sized to the most a frame draws them at, a grain's tile drawn once, frame times: [`Frames.test.ts`](../packages/effect-diagram/test/Frames.test.ts) "draws each picture once, scaled to the most a frame draws it at", "draws each grain's tile once", "times each frame at i / fps, and the end last". A rate of 30000/1001: [`Script.test.ts`](../packages/effect-diagram/test/Script.test.ts), [`CliFilm.test.ts`](../packages/effect-diagram/test/CliFilm.test.ts).
 - [ ] `bench/reel.ts` rewritten and meets `< 10 s` & `< 64 KB/frame` (new frame buffer, §2.3) targets; all 7 `RenderLaws` pass; `bun run ready` passes green. Recorded at M4 (§2.5): 7.53 s with the pool on a shared 32-core box; the counter at 297.9 KB/frame past frame 16 there, from the pool's warm-up.
+  - Met: the reel is on public APIs and runs in 7.53 s with the pool (§2.5); the frame-buffer counter is 0.0 KB a frame in place and natively, and under 64 KB on the pool in `framesSteadyStateAlloc` over 100 frames. Six of §3's seven laws are laws that pass; law 5 is held by tests (first box).
+  - Not met: on the 31-worker pool the reel's counter read 297.9 KB a frame past frame 16. §2.5 puts that down to the pool still taking its 62 buffers after the 16 warm frames, and says the reel does not show whether it is that or churn. Until a run counts from a later frame, the 64 KB target is unproven on the reel.
+  - Open design calls (the user's): three of golden program 2's seven tests are `it.effect.fails`. The labels the morph brings in (`cache`, `e3`) fade in from 1:1 contrast, as the contrast guard skips a text whose two ends are both tokens. The 1.65× zoom on `api` in a portrait frame cuts its neighbours' labels at the frame's edge, which the audit flags (7 warnings at a 14 px floor). The end-to-end run fails on that audit before it films. Neither is a fault of §2's services: the reel films (91 frames through the encoder) once the audit is not asked first. `bun run ready` is the lead's gate.

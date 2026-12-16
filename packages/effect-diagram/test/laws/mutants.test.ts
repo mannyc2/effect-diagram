@@ -10,6 +10,7 @@ import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
+import * as EcosystemLaws from "effect-diagram/testing/Ecosystem"
 import { Kanban } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -165,7 +166,7 @@ const DropsLastEdge = Schema.fromJsonString(
  * version (the clock's count alone, each its own edits first on a tie), replicas that replay without asking `accept`,
  * and a compaction that keeps the log's order.
  */
-const BoardsOwn: Testing.EcosystemLaws.EventLogParts = {
+const BoardsOwn: EcosystemLaws.EventLogParts = {
   layer: BoardEventLog.layer,
   sync: BoardEventLog.sync,
   compact: BoardEventLog.compact
@@ -227,21 +228,21 @@ describe("each law fails on a planted mutation", () => {
 
   it.effect("eventLogHlcConvergenceLaw: replicas that replay by integer version, each its own edits first", () =>
     Effect.gen(function*() {
-      const result = yield* Testing.EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, ByVersion)
+      const result = yield* EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, ByVersion)
       yield* fails(result)
       expect(result.message).toContain("do not agree")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("eventLogHlcConvergenceLaw: replicas that replay without asking accept", () =>
     Effect.gen(function*() {
-      const result = yield* Testing.EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, NoAccept)
+      const result = yield* EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, NoAccept)
       yield* fails(result)
       expect(result.message).toContain("not with the log replayed in time order")
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("eventLogHlcConvergenceLaw: a compaction that keeps the log's order", () =>
     Effect.gen(function*() {
-      const result = yield* Testing.EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, LogOrder)
+      const result = yield* EcosystemLaws.eventLogHlcConvergenceLaw(Kanban, scenario, LogOrder)
       yield* fails(result)
       expect(result.message).toContain("does not keep the events in time order")
     }).pipe(Effect.provide(Testing.fixedText())))

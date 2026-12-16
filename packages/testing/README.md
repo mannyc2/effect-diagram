@@ -18,6 +18,8 @@ bun add @effect-diagram/testing@beta effect
 
 - `@effect-diagram/testing/testing`
 - `@effect-diagram/testing/testing/agent`
+- `@effect-diagram/testing/testing/Ecosystem` (`effect-diagram/testing/Ecosystem`): `EcosystemLaws`, the laws of the
+  opt-in integrations, on a path of their own as they expose `effect/eventlog` and `effect/ai`
 
 Every module is free of side effects (`sideEffects: false`); `internal/` is not exported.
 

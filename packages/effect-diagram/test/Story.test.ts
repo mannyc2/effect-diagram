@@ -1,13 +1,15 @@
 import { describe, expect, it } from "@effect/vitest"
+import * as Diagram from "effect-diagram/Diagram"
 import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Story from "effect-diagram/Story"
 import * as Testing from "effect-diagram/testing"
+import type * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import { example, type Model, Toy } from "./toy.ts"
+import { drawing, example, Model, options, Toy } from "./toy.ts"
 
 const withNode = (id: string) => (m: Model): Model => ({ ...m, nodes: [...m.nodes, { id, label: id }] })
 const parts = (s: Scene.Scene) => Array.map(Scene.parts(s), (p) => p.part)
@@ -113,6 +115,40 @@ describe("Story", () => {
       expect(compiled.audit).toEqual(Motion.audit(compiled.timeline))
       const piped = yield* story.pipe(Story.compile({ hold: 100 }))
       expect(piped.timeline.labels.get("one")).toBe(100)
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("a step's drawing starts from the step before's, a scenario's from the base's, a layer's from none", () =>
+    Effect.gen(function*() {
+      // A toy whose drawing notes the prepared visual each model was drawn over (`DrawEnv.previous`).
+      const over: Array<readonly [Model, Visual.PreparedVisual]> = []
+      const Spy = Diagram.make(Model, {
+        ...options,
+        drawing: (model, env) => {
+          if (env.previous !== undefined) over.push([model, env.previous])
+          return drawing(model, env)
+        }
+      })
+      const spied = Story.make(Spy, example).pipe(
+        Story.step("one", withNode("one")),
+        Story.scenario("other", withNode("other")),
+        Story.step("two", withNode("two")),
+        Story.layer("legend", legend)
+      )
+      const compiled = yield* Story.compile(spied)
+      const startedFrom = (id: string): ReadonlyArray<string> => {
+        const model = Option.getOrThrow(Story.entry(spied, id)).model
+        const seen = Array.filter(over, ([m]) => m === model)
+        return Array.dedupe(Array.map(seen, ([, p]) => compiled.ids[compiled.prepared.indexOf(p)] ?? "another"))
+      }
+      // D2's rules, by hand: the base and a layer inherit nothing; "one" steps from the base, "other" is a scenario
+      // of the base, and "two" steps from "one", the step before it, not from the scenario between them.
+      expect(Array.map(compiled.ids, (id) => [id, startedFrom(id)])).toEqual([
+        ["base", []],
+        ["one", ["base"]],
+        ["other", ["base"]],
+        ["two", ["one"]],
+        ["legend", []]
+      ])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("drawAll draws each entry once, in order", () =>

@@ -37,10 +37,18 @@ const inMemory = EventLog.layerEventLog.pipe(
   )
 )
 
-/** Whether the journal below refuses every write, as a full disk or a closed database would. */
-const disk = { refusing: false }
+/**
+ * Whether the journal below refuses every write, as a full disk or a closed database would (`refusing`), or fails
+ * each at its commit, once the log's handlers have run (`losing`), as a transaction that does not commit would.
+ */
+const disk = { refusing: false, losing: false }
 
-/** `inMemory` over a journal that refuses every write while `refusing`, before any handler runs. */
+const refusal = (cause: string) => new EventJournal.EventJournalError({ method: "writeMany", cause })
+
+/**
+ * `inMemory` over a journal that refuses every write while `refusing`, before any handler runs, and while `losing`
+ * runs the handlers and then fails, keeping nothing (the memory journal keeps a write only when its effect succeeds).
+ */
 const refusable = EventLog.layerEventLog.pipe(
   Layer.provide(Layer.effect(
     EventJournal.EventJournal,
@@ -49,7 +57,12 @@ const refusable = EventLog.layerEventLog.pipe(
         ...journal,
         writeMany: (options) =>
           disk.refusing
-            ? Effect.fail(new EventJournal.EventJournalError({ method: "writeMany", cause: "refused" }))
+            ? Effect.fail(refusal("refused"))
+            : disk.losing
+            ? journal.writeMany({
+              entries: options.entries,
+              effect: (written) => Effect.andThen(options.effect(written), Effect.fail(refusal("not committed")))
+            })
             : journal.writeMany(options)
       }))
   )),
@@ -190,6 +203,45 @@ describe("Board/EventLog", () => {
       expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
       expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b1"])
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(refusable, Testing.fixedText()))))
+  /**
+   * The log runs an event's handler before its journal commits (m5-deferred): a write that fails at the commit was
+   * heard by every sync on the log first. As above, but the journal fails once the handlers ran: a's move is in no
+   * log, so a is told once, both boards are back at `initial` (b never keeps a move the log lacks), and b's rename
+   * then reaches both; the log holds b's event alone, at the time b's clock reached hearing a's. (Before, both syncs kept the event they heard: a kept its move
+   * and b pulled it in, with nothing in the log.)
+   */
+  it.effect("a write that fails at the journal's commit, after its handler ran, is taken back on every board", () =>
+    Effect.gen(function*() {
+      const [a, b] = [yield* made("a"), yield* made("b")]
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+      const [move, rename] = [scenario.edits[0][0], scenario.edits[1][1]]
+      if (move === undefined || rename === undefined) return expect.fail("the scenario has no move or rename")
+      disk.losing = true
+      yield* a.board.update(move)
+      yield* both(a, b, initial)
+      disk.losing = false
+      const before = [yield* SubscriptionRef.get(a.board.state), yield* SubscriptionRef.get(b.board.state)]
+      expect(Array.map(before, (s) => s.model)).toEqual([initial, initial])
+      yield* b.board.update(rename)
+      const renamed: Kanban.Model_ = {
+        ...initial,
+        cards: Array.map(initial.cards, (c) => (c.id === "c" ? { ...c, name: "Write the code, again" } : c))
+      }
+      yield* both(a, b, renamed)
+      const after = [yield* SubscriptionRef.get(a.board.state), yield* SubscriptionRef.get(b.board.state)]
+      expect(Array.map(after, (s) => s.model)).toEqual([renamed, renamed])
+      const told = Array.filter(yield* a.events, (e) => e._tag === "Refused")
+      expect(Array.map(told, (e) => e._tag === "Refused" ? e.by : undefined)).toEqual(["user"])
+      // b's clock heard a's move (a1) before the write was lost: it stands at 2 (receive: max(0, 1) + 1), so the
+      // rename is b3. A clock only moves forward; the lost event itself is in no log.
+      expect(times(yield* BoardEventLog.events(DOCUMENT))).toEqual(["b3"])
+    }).pipe(
+      Effect.ensuring(Effect.sync(() => void (disk.losing = false))),
+      Effect.scoped,
+      Effect.provide(Layer.merge(refusable, Testing.fixedText()))
+    ))
+
   /**
    * The setup's misuses on one log are defects of the sync that meets them: a board whose replica id another board's
    * sync took (here after that sync ended, as two boards both given replica a), and a board that starts from another

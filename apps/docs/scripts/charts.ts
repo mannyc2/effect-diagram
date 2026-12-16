@@ -36,7 +36,7 @@ type Package = typeof Package.Type
 const source = Effect.fnUntraced(function*(pkg: Package, entry: string) {
   const path = yield* Path.Path
   const file = pkg.exports[entry]?.["@effect-diagram/source"]
-  if (file === undefined) throw new Error(`package.json has no source for ${entry}`)
+  if (file === undefined) return yield* new Repo.Unexpected({ message: `package.json has no source for ${entry}` })
   return path.join(Repo.root, "packages/effect-diagram", file)
 })
 
@@ -135,7 +135,7 @@ const weigh = Effect.fnUntraced(function*(pkg: Package, entry: string) {
     })
   )
   if (!built.success || built.metafile === undefined) {
-    throw new Error(Array.join(Array.map(built.logs, globalThis.String), "\n"))
+    return yield* new Repo.Unexpected({ message: Array.join(Array.map(built.logs, globalThis.String), "\n") })
   }
   // Each module by its path from its package's src/ (apps/docs/scripts/library.ts): the library's source as one tree.
   const pathOf = yield* Library.pathOf()

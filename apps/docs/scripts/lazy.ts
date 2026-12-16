@@ -84,7 +84,9 @@ const program = Effect.gen(function*() {
   const at = yield* Repo.commit
   const pages = yield* Repo.readJson(path.join(app, "dist/pages.json"), Pages)
   const first = pages.pages["/play"]?.bytes
-  if (first === undefined) throw new Error("dist/pages.json has no /play: run bun run docs:build first")
+  if (first === undefined) {
+    return yield* new Repo.Unexpected({ message: "dist/pages.json has no /play: run bun run docs:build first" })
+  }
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: "docs-lazy-" })
   const built = yield* Effect.promise(() =>
     Bun.build({
@@ -98,23 +100,32 @@ const program = Effect.gen(function*() {
       naming: { entry: "[name].js", chunk: "[name]-[hash].js" }
     })
   )
-  if (!built.success) throw new AggregateError(built.logs, "the playground's bundle failed")
-  const files = yield* fs.readDirectory(dir)
-  const named = (name: string): string => {
-    const f = Array.findFirst(files, (x) => String.startsWith(x, `${name}-`) && String.endsWith(x, ".js"))
-    if (Option.isNone(f)) throw new Error(`no chunk for ${name}`)
-    return f.value
+  if (!built.success) {
+    return yield* new Repo.Unexpected({
+      message: Array.join(["the playground's bundle failed", ...Array.map(built.logs, globalThis.String)], "\n")
+    })
   }
+  const files = yield* fs.readDirectory(dir)
+  // The chunk a lazy import of this module became.
+  const named = (name: string): Effect.Effect<string, Repo.Unexpected> =>
+    Option.match(Array.findFirst(files, (x) => String.startsWith(x, `${name}-`) && String.endsWith(x, ".js")), {
+      onNone: () => Effect.fail(new Repo.Unexpected({ message: `no chunk for ${name}` })),
+      onSome: Effect.succeed
+    })
   const chunks = yield* Effect.forEach(Array.filter(files, String.endsWith(".js")), (f) => chunkOf(dir, f), {
     concurrency: 1
   })
   const load = loads(new Map(chunks))
   const shell = load(new Set(), ["play.js"])
-  const playground = load(shell.loaded, [named("Play")])
-  const reading = load(playground.loaded, [named("PlayRead")])
+  const playground = load(shell.loaded, [yield* named("Play")])
+  const reading = load(playground.loaded, [yield* named("PlayRead")])
+  const readers = yield* Effect.forEach(keys, (type) => named(`play-${type}`), { concurrency: 1 })
   // Each type's reader alone, after the reading: what a text of that type loads first.
-  const types = Array.map(keys, (type) => ({ type, gzipped: load(reading.loaded, [named(`play-${type}`)]).gzipped }))
-  const all = load(reading.loaded, Array.map(keys, (k) => named(`play-${k}`))).gzipped
+  const types = Array.map(Array.zip(keys, readers), ([type, reader]) => ({
+    type,
+    gzipped: load(reading.loaded, [reader]).gzipped
+  }))
+  const all = load(reading.loaded, readers).gzipped
   yield* Repo.write(at, "playground-readers.json", {
     site: pages.commit,
     command: "bun run docs:build && bun --conditions=@effect-diagram/source apps/docs/scripts/lazy.ts (gzip level 6)",

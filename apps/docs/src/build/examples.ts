@@ -14,7 +14,7 @@ import type { PlatformError } from "effect/PlatformError"
 import * as String from "effect/String"
 import { at, type Drawing, forms, type Prepared, prepareExample, widths } from "../draw.ts"
 import { custom, type Example, ownTypeName } from "../Example.ts"
-import { examples } from "../files.ts"
+import { type ExampleMisnamed, examples } from "../files.ts"
 import { isKey, type Key, keys, names } from "../types.ts"
 import { BuildError } from "./site.ts"
 
@@ -67,7 +67,7 @@ const drawOne = Effect.fnUntraced(function*(example: Example) {
 /** Every example drawn, in order. One that is not of a type, or custom with its diagram, stops the build. */
 export const draw: Effect.Effect<
   ReadonlyArray<Built>,
-  BuildError | PlatformError,
+  BuildError | ExampleMisnamed | PlatformError,
   FileSystem.FileSystem | Path.Path
 > = /*#__PURE__*/ Effect.flatMap(
   examples,

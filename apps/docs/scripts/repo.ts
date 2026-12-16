@@ -28,6 +28,16 @@ export class CommandFailed
   )
 {}
 
+/** What a script reads is not what it expects (a file without the line it looks for, a failed bundle): it stops. */
+export class Unexpected
+  extends Schema.TaggedError<Unexpected, { readonly "~effect-diagram/docs/Unexpected": unique symbol }>()(
+    "Unexpected",
+    {
+      message: Schema.String
+    }
+  )
+{}
+
 /**
  * What a command prints, trimmed. It runs in the repository with no input, its stderr on the script's, and the
  * script's environment with `env` over it; any exit code but 0 is a failure.

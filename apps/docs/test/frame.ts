@@ -20,6 +20,7 @@ import * as Character from "../src/character/pages.ts"
 import * as Shapes from "../src/character/Shapes.ts"
 import type { State } from "../src/character/State.ts"
 import * as Tour from "../src/character/Tour.ts"
+import type { ExampleMisnamed } from "../src/files.ts"
 import { perform, tourPages } from "./tourPages.ts"
 
 /** A chapter of a tour as it plays: the tour it is of, its line, and its touches on the page in order of time. */
@@ -32,7 +33,7 @@ export interface Played {
 /** Every chapter of every tour of every page that has a tour file, played on its page's test layout. */
 export const performances: Effect.Effect<
   ReadonlyArray<Played>,
-  PlatformError | Schema.SchemaError,
+  PlatformError | Schema.SchemaError | ExampleMisnamed,
   FileSystem.FileSystem | Path.Path
 > = Effect.gen(function*() {
   const out: Array<Played> = []

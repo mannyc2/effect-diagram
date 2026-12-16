@@ -40,7 +40,7 @@ const program = Effect.gen(function*() {
     })
   )
   if (!out.success || out.metafile === undefined) {
-    throw new Error(Array.join(Array.map(out.logs, globalThis.String), "\n"))
+    return yield* new Repo.Unexpected({ message: Array.join(Array.map(out.logs, globalThis.String), "\n") })
   }
   const inputs = Array.flatMap(
     Record.values(out.metafile.outputs),

@@ -31,7 +31,7 @@ import type { Fact, State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
 import { at, drawBlocks, forms, prepareExample, widths } from "../src/draw.ts"
 import { custom, type Example } from "../src/Example.ts"
-import { exampleFiles, examplesOf, read } from "../src/files.ts"
+import { exampleFiles, type ExampleMisnamed, examplesOf, read } from "../src/files.ts"
 import { GuideBlockView, GuidePage, type Listed } from "../src/guidesPage.ts"
 import * as Carry from "../src/islands/Carry.ts"
 import * as Gallery from "../src/islands/Gallery.ts"
@@ -155,23 +155,26 @@ const page = Effect.fnUntraced(function*(
 })
 
 /** Every page with a tour file, in the order of their cast keys. */
-export const tourPages: Effect.Effect<ReadonlyArray<TourPage>, PlatformError, FileSystem.FileSystem | Path.Path> =
-  Effect
-    .gen(function*() {
-      const keys = yield* Character.tourKeys
-      const files = yield* exampleFiles
-      const drawn = yield* examplesOf(
-        Array.flatMap(keys, (key) =>
-          String.startsWith(key, "e-")
-            ? [String.slice(key, 2)]
-            : String.startsWith(key, "t-")
-            ? [oneLinerOf(String.slice(key, 2), files)]
-            : String.startsWith(key, "guides-")
-            ? shownIds(guideOf(key).doc)
-            : [])
-      )
-      return yield* Effect.forEach(keys, (key) => page(key, drawn, files), { concurrency: 1 })
-    })
+export const tourPages: Effect.Effect<
+  ReadonlyArray<TourPage>,
+  PlatformError | ExampleMisnamed,
+  FileSystem.FileSystem | Path.Path
+> = Effect
+  .gen(function*() {
+    const keys = yield* Character.tourKeys
+    const files = yield* exampleFiles
+    const drawn = yield* examplesOf(
+      Array.flatMap(keys, (key) =>
+        String.startsWith(key, "e-")
+          ? [String.slice(key, 2)]
+          : String.startsWith(key, "t-")
+          ? [oneLinerOf(String.slice(key, 2), files)]
+          : String.startsWith(key, "guides-")
+          ? shownIds(guideOf(key).doc)
+          : [])
+    )
+    return yield* Effect.forEach(keys, (key) => page(key, drawn, files), { concurrency: 1 })
+  })
 
 /** A chapter of a tour as planned: its facts, its line, and the page it plays on. */
 export interface Chapter {

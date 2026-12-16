@@ -378,6 +378,7 @@ export const switched = <M, A>(
     decide: true
   })
   memory.anchor = m.anchor
+  memory.trail = m.trail
   memory.switched = m.switched
   return { memory, stack: frame.stack, spec }
 }

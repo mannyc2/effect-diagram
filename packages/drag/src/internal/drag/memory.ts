@@ -304,8 +304,10 @@ export interface Memory<M, A> {
   readonly targets: Scene.Scene
   /** The pointer the match last ran at, in the scene's space. */
   pointer: Point
-  /** Where the pointer last moved past the jitter: a sample within `jitter` of it is tremor. */
+  /** Where the pointer last moved past the jitter: a sample within `jitter` of it is tremor, but on a walk (`trail`). */
   anchor: Point
+  /** The newest three samples before this one, oldest first: whether the pointer walks (glide.ts `walks`). */
+  trail: Array<Point>
   /** The match's last change of id (`Switched`); undefined till it changes. */
   switched: Switched | undefined
   /** The last sample's time, ms, run on by the time the pointer rests with no sample (`glide.ts`'s `restTill`). */

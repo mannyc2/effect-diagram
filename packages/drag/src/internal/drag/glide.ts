@@ -198,8 +198,19 @@ export const adoptPending = <M, A>(m: Memory<M, A>): void => {
 }
 
 /**
+ * Whether the pointer walks to `p`: three samples before it (`trail`) and it each under the jitter from the last, the
+ * first farther from it than the tremor's span. Tremor stays within the jitter of a still point, so two of its samples
+ * lie within twice that; a pointer that comes to rest from steps past the jitter does not walk.
+ */
+const walks = (trail: ReadonlyArray<Point>, p: Point, jitter: number): boolean => {
+  const [a, b, c] = trail
+  if (a === undefined || b === undefined || c === undefined) return false
+  return hyp(a, b) <= jitter && hyp(b, c) <= jitter && hyp(c, p) <= jitter && hyp(a, p) > 2 * jitter
+}
+
+/**
  * A pointer sample at `p` (the scene's space) at `t` ms: tremor within the jitter of where the pointer last moved,
- * else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
+ * unless it walks (`Memory.trail`), else a move. Either way the match runs at `p`, once, but for tremor before any match: no tremor sample makes the
  * first, so a press held still matches nothing (drag-semantics 1). Under tremor nothing shown gives way, nor does it
  * give way back to what it changed from within the stickiness of where it changed, whichever combinator changed it
  * (law 3: a trial match finds the way back first). A vary's held part then goes as far as the sample pays toward
@@ -210,7 +221,10 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
   const { admit, admitMs, jitter } = m.feel
   // Where the frame before drew a held part on the pointer.
   const from = heldAt(m)
-  const tremor = hyp(p, m.anchor) <= jitter
+  // Within the jitter of where the pointer last moved, and not on a walk (BOX_BLEND: a walk of steps under the jitter
+  // was read as tremor every other sample, paid by time).
+  m.trail = [...m.trail.slice(-2), m.pointer]
+  const tremor = hyp(p, m.anchor) <= jitter && !walks(m.trail, p, jitter)
   const elapsed = globalThis.Number.isFinite(t) ? Math.max(0, t - m.t) : 0
   const paid = tremor
     ? m.kernel.admission(admit * Math.min(1, elapsed / admitMs), admit)

@@ -45,6 +45,7 @@ const fresh = <M, A>(m: Memory<M, A>, state: M, scene: Scene.Scene, root: Keyed<
     decide: false
   })
   next.anchor = m.anchor
+  next.trail = m.trail
   return next
 }
 

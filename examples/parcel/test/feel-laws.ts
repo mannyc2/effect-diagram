@@ -139,7 +139,10 @@ const BOX_FOLLOW = "pressed by the top's corner from standing (case 0, box/top),
   "range's end and under 0.01 px at -2°, the listed state 2° back from the start, with 11.92 px at -30° between " +
   "them, and the solve keeps the one its way there left it in, the grabbed point 2.46 px from the pointer, where the " +
   "listed states 2° either side lie 0.46 px apart (FOLD_JUMPS' fold, as LID_FOLLOW: m2-drag's, M2)"
-const BOX_BLEND = "pressed by the right side's corner from standing (case 0, box/right), the spin comes back off the " +
+const BOX_BLEND = "on case 2 (box/top) the state shown jumps: body.right moves 27.57 px as the pointer moves 1.49 px " +
+  "(not yet read: M5's m5-drag-parked). Case 0 is cleared, a walk under the jitter read as a walk " +
+  "(glide.ts `walks`). " +
+  "Before, pressed by the right side's corner from standing (case 0, box/right), the spin came back off the " +
   "end of its range (-16.40°, as far as the side shows), the label on the side showing more as it turns than the " +
   "pointer explains, so the landing fades in as the pointer pays. Blend's walk goes 1.48 px a sample, under the 2 px " +
   "jitter, so every other sample is tremor (glide.ts step), paid by time: 4.44 px (64 px over 120 ms, a 120 Hz " +

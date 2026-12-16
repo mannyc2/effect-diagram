@@ -3,25 +3,58 @@
  * shape holds round a text (`sizeOf`), and lines as flat chains of cubics: points along them, their tangents and
  * crossings, routes restyled, and ends drawn back.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
-import { lines, type SubPath, unitPath } from "./draw.ts"
+import { lines, type SubPath } from "./draw.ts"
 
 export type Pt = readonly [x: number, y: number]
 
 /** Small round marks with their label underneath. */
 export const DOTS: ReadonlyArray<string> = ["sm-circ", "f-circ", "fr-circ", "cross-circ", "hourglass", "bolt"]
 
+/** What a path's work is kept in: a value by path. */
+export interface Kept<A> {
+  readonly get: (key: string) => A | undefined
+  readonly set: (key: string, value: A) => void
+}
+
+/** How many paths each cache keeps: every look's shapes, with room for an author's own. */
+const KEPT = 256
+
+/** A cache of the `KEPT` paths most recently used, the least recently used going first, so authors' paths cannot pile up. */
+const kept = <A>(): Kept<A> => {
+  const byKey = new Map<string, A>()
+  return {
+    get: (key) => {
+      const hit = byKey.get(key)
+      if (hit !== undefined) {
+        byKey.delete(key)
+        byKey.set(key, hit)
+      }
+      return hit
+    },
+    set: (key, value) => {
+      byKey.set(key, value)
+      if (byKey.size <= KEPT) return
+      for (const oldest of byKey.keys()) {
+        byKey.delete(oldest)
+        break
+      }
+    }
+  }
+}
+
 /** Outlines parsed, flattened, and the box each holds (it does not depend on the text), by path: drawings reuse them. */
-export const PARSED = /*#__PURE__*/ new Map<string, ReadonlyArray<SubPath>>()
+export const PARSED: Kept<ReadonlyArray<SubPath>> = /*#__PURE__*/ kept()
 
-export const FLAT = /*#__PURE__*/ new Map<string, ReadonlyArray<number>>()
+export const FLAT: Kept<ReadonlyArray<number>> = /*#__PURE__*/ kept()
 
-export const FITS = /*#__PURE__*/ new Map<string, { bx: number; by: number; cx: number; cy: number }>()
+export const FITS: Kept<{ bx: number; by: number; cx: number; cy: number }> = /*#__PURE__*/ kept()
 
-export const once = <A>(cache: Map<string, A>, key: string, make: (key: string) => A): A => {
+export const once = <A>(cache: Kept<A>, key: string, make: (key: string) => A): A => {
   let hit = cache.get(key)
   if (hit === undefined) cache.set(key, hit = make(key))
   return hit
@@ -41,7 +74,7 @@ export const v = (a: ArrayLike<number> | undefined, i: number): number => a?.[i]
 /** A look's own marker or shape: `toString` names none. */
 export const own = <T>(r: Readonly<Record<string, T>>, k: string) => (Record.has(r, k) ? r[k] : undefined)
 
-export const parse = unitPath
+export const parse = Geometry.parsePath
 
 /** The point at `u` on the cubic whose four points start at index `i` of a flat chain. */
 export const bezier = (p: ReadonlyArray<number>, i: number, u: number): Pt => {
@@ -136,17 +169,7 @@ const centroid = (p: ReadonlyArray<number>): Pt => {
 }
 
 /** A path's tangent at its end (`end`) or start, as a unit vector pointing out of the line. */
-export const tangent = (p: ReadonlyArray<number>, end: boolean): Pt => {
-  const n = p.length
-  for (let k = 2; k < n; k += 2) {
-    const [ax, ay, bx, by] = end
-      ? [v(p, n - 2), v(p, n - 1), v(p, n - 2 - k), v(p, n - 1 - k)]
-      : [v(p, 0), v(p, 1), v(p, k), v(p, k + 1)]
-    const len = Math.hypot(ax - bx, ay - by)
-    if (len > 0.5) return [(ax - bx) / len, (ay - by) / len]
-  }
-  return [1, 0]
-}
+export const tangent = (p: ReadonlyArray<number>, end: boolean): Pt => Geometry.endTangent(p, end)
 
 /** A point at fraction `t` along a cubic chain, by segment. */
 export const along = (p: ReadonlyArray<number>, t: number): Pt => {
@@ -185,11 +208,4 @@ export const restyle = (p: ArrayLike<number>, routes: string, tb: boolean): Arra
 }
 
 /** Moves a route's end (`end`) or start by `d` back along its tangent, its handle with it. */
-export const shorten = (p: Array<number>, end: boolean, d: number) => {
-  const [tx, ty] = tangent(p, end)
-  const [i, j] = end ? [p.length - 2, p.length - 4] : [0, 2]
-  for (const k of [i, j]) {
-    p[k] = v(p, k) - tx * d
-    p[k + 1] = v(p, k + 1) - ty * d
-  }
-}
+export const shorten: (p: Array<number>, end: boolean, d: number) => void = Geometry.shortenEnd

@@ -1,0 +1,144 @@
+/**
+ * Geometry: the plain primitives every package that draws shares. Maps undone only when they can be (a NaN map is not),
+ * path data read with relative commands, its reads kept but bounded, ends' tangents that walk back past a handle on
+ * the endpoint, ends drawn back with their handles, and the scene's line ends drawn on them.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as Geometry from "effect-diagram/Geometry"
+import * as Look from "effect-diagram/Look"
+import type * as Scene from "effect-diagram/Scene"
+import * as Anchors from "../../scene/src/internal/visual/anchors.ts"
+import { marked } from "../../scene/src/internal/visual/markers.ts"
+
+const close = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
+  expect(a.length).toBe(b.length)
+  for (let i = 0; i < a.length; i++) expect(a[i]).toBeCloseTo(b[i] ?? NaN, 9)
+}
+
+describe("Geometry affine", () => {
+  it("undoes a map, and refuses one that flattens the plane or is not a number (B2)", () => {
+    const m: Scene.Matrix = [2, 0, 0, 4, 10, 20]
+    const back = Geometry.invert(m)
+    expect(back).toBeDefined()
+    close(Geometry.times(m, back ?? Geometry.ID), Geometry.ID)
+    expect(Geometry.invert([1, 2, 2, 4, 0, 0])).toBeUndefined()
+    expect(Geometry.invert([NaN, 0, 0, 1, 0, 0])).toBeUndefined()
+    expect(Anchors.invert([NaN, 0, 0, 1, 0, 0])).toBeUndefined()
+    expect(Geometry.applyXY(m, 1, 1)).toEqual({ x: 12, y: 24 })
+    expect(Geometry.apply(undefined, { x: 3, y: 4 })).toEqual({ x: 3, y: 4 })
+    expect(Geometry.mapFlat(m, [0, 0, 1, 1])).toEqual([10, 20, 12, 24])
+  })
+
+  it("mixes maps exactly at the ends, a half turn through a quarter turn of the same area", () => {
+    const half: Scene.Matrix = [-1, 0, 0, -1, 0, 0]
+    expect(Geometry.mix(Geometry.ID, half, 0)).toBe(Geometry.ID)
+    expect(Geometry.mix(Geometry.ID, half, 1)).toBe(half)
+    const mid = Geometry.mix(Geometry.ID, Geometry.similarity(90, 2, 4, 6), 0.5)
+    expect(Geometry.det(mid)).toBeCloseTo(1.5 * 1.5, 9)
+    close(mid.slice(4), [2, 3])
+    expect(Geometry.det(Geometry.mix(Geometry.ID, half, 0.5))).toBeCloseTo(1, 9)
+    close(Geometry.mix(Geometry.ID, half, 0.5, { transform: "matrix" }), [0, 0, 0, 0, 0, 0])
+  })
+})
+
+describe("Geometry paths", () => {
+  it("reads relative commands from the current point, and H, V and repeated pairs (B3)", () => {
+    const abs = Geometry.parsePath("M1 1L3 1L3 3Z")
+    const rel = Geometry.parsePath("m1 1 l2 0 l0 2 z")
+    expect(rel).toEqual(abs)
+    expect(abs[0]?.closed).toBe(true)
+    expect(Geometry.parsePath("M1 1H3V3Z")).toEqual(abs)
+    expect(Geometry.parsePath("M1 1 3 1 3 3Z")).toEqual(abs)
+    expect(Geometry.parsePath("m0 0 c1 0 1 1 0 1")).toEqual([{ points: [0, 0, 1, 0, 1, 1, 0, 1], closed: false }])
+    // A second subpath moves from where the first closed: its start.
+    expect(Geometry.parsePath("M1 1L3 1Z m1 0 l1 0")[1]?.points.slice(0, 2)).toEqual([2, 1])
+  })
+
+  it("reads a leading ! as stroked only: its closed subpaths come back open", () => {
+    expect(Geometry.parsePath("!M0 0L1 0L1 1Z")[0]?.closed).toBe(false)
+  })
+
+  it("keeps what it read, but only the most recently used paths, so authors' paths cannot pile up (L1, L2)", () => {
+    const d = "M0 0L0.25 0.75"
+    const first = Geometry.parsePath(d)
+    expect(Geometry.parsePath(d)).toBe(first)
+    for (let i = 0; i < 1000; i++) Geometry.parsePath(`M0 0L${i} 1`)
+    const again = Geometry.parsePath(d)
+    expect(again).not.toBe(first)
+    expect(again).toEqual(first)
+  })
+
+  it("takes an end's tangent from the first point away from it, past a handle on the endpoint (B3)", () => {
+    expect(Geometry.endTangent([0, 0, 0, 1, 0, 2, 0, 2], true)).toEqual([0, 1])
+    expect(Geometry.endTangent([5, 5, 5, 5, 5, 7, 5, 9], false)).toEqual([0, -1])
+    expect(Geometry.endTangent([1, 1, 1, 1], true)).toEqual([1, 0])
+  })
+
+  it("draws an end back with its handle, so a short curve keeps its shape (B3)", () => {
+    const p = [0, 0, 0, 1, 0, 2, 0, 3]
+    Geometry.shortenEnd(p, true, 1)
+    expect(p).toEqual([0, 0, 0, 1, 0, 1, 0, 2])
+    const q = [0, 0, 1, 0, 2, 0, 3, 0]
+    Geometry.shortenEnd(q, false, 1)
+    expect(q).toEqual([1, 0, 2, 0, 2, 0, 3, 0])
+  })
+
+  it("splits, closes, reverses, measures and samples a chain", () => {
+    const c = [0, 0, 0, 1, 1, 1, 1, 0]
+    const [a, b] = Geometry.split(c, 0.5)
+    const at = Geometry.evalAt(c, 0, 0.5)
+    close([a[6] ?? NaN, a[7] ?? NaN, b[0] ?? NaN, b[1] ?? NaN], [at.x, at.y, at.x, at.y])
+    expect(Geometry.bernstein(0, 0, 1, 1, 0.5)).toBe(0.5)
+    expect(Geometry.segmentsOf(c)).toBe(1)
+    const square = Geometry.closeExplicitly([0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0, 1, 0, 1])
+    expect(square.slice(-2)).toEqual([0, 0])
+    expect(Geometry.closeExplicitly(square)).toBe(square)
+    expect(Math.sign(Geometry.signedArea(square))).toBe(-Math.sign(Geometry.signedArea(Geometry.reversed(square))))
+    const line: Array<number> = [0, 0]
+    Geometry.lineTo(line, 3, 0)
+    expect(line).toEqual([0, 0, 1, 0, 2, 0, 3, 0])
+    close(Geometry.flatten(line, 3), [0, 0, 1, 0, 2, 0, 3, 0])
+  })
+})
+
+describe("Geometry boxes, rays and markers", () => {
+  it("unions finite boxes, grows them and tests overlap", () => {
+    const a = { x: 0, y: 0, width: 2, height: 2 }
+    const b = { x: 1, y: 1, width: 2, height: 2 }
+    expect(Geometry.union([a, b, { x: NaN, y: 0, width: 1, height: 1 }])).toEqual({ x: 0, y: 0, width: 3, height: 3 })
+    expect(Geometry.union([])).toBeUndefined()
+    expect(Geometry.inflate(a, 1)).toEqual({ x: -1, y: -1, width: 4, height: 4 })
+    expect(Geometry.overlaps(a, b)).toBe(true)
+    expect(Geometry.overlaps(a, { x: 2, y: 0, width: 1, height: 1 })).toBe(false)
+    expect(Geometry.center(a)).toEqual({ x: 1, y: 1 })
+    expect(Geometry.spot(a, 1, 0.5)).toEqual({ x: 2, y: 1 })
+    expect(Geometry.boxOfFlat([3, 1, 0, 2])).toEqual({ x: 0, y: 1, width: 3, height: 1 })
+    expect(Geometry.boxOfFlat([])).toBeUndefined()
+  })
+
+  it("casts a ray at rings: the nearest crossing ahead, Infinity for none", () => {
+    const ring = [-1, -1, 1, -1, 1, 1, -1, 1, -1, -1]
+    expect(Geometry.rayRings(0, 0, 2, 0, [ring])).toBe(0.5)
+    expect(Geometry.rayRings(5, 5, 1, 0, [ring])).toBe(Infinity)
+  })
+
+  it("sizes a marker on its stroke and sets its tip at a line's end", () => {
+    expect(Geometry.markerLength(undefined, 1)).toBe(6)
+    expect(Geometry.markerLength(100, 1)).toBe(24)
+    expect(Geometry.markerLength(NaN, 1)).toBe(0)
+    expect(Geometry.markerLength(6, 5)).toBe(24)
+    expect(Geometry.placeMarker([1, 0.5, 0, 0], 10, 20, 0, 1, 4)).toEqual([10, 20, 12, 16])
+  })
+
+  it("draws a scene line's filled end back with its last handle", () => {
+    const outline: Scene.Outline = {
+      contours: [{ points: [0, 0, 0, 10, 0, 20, 0, 30], closed: false }],
+      fillRule: "nonzero"
+    }
+    const drawn = marked("l", outline, { head: "arrow" }, Look.standard, { color: "edge", width: 1 }, { role: "edge" })
+    const points = drawn.outline.contours[0]?.points ?? []
+    const cut = Geometry.markerLength(Look.standard.markers["arrow"]?.size, 1) * 0.8
+    close(points, [0, 0, 0, 10, 0, 20 - cut, 0, 30 - cut])
+    expect(drawn.marks.length).toBe(1)
+  })
+})

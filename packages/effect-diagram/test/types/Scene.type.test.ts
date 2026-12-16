@@ -25,7 +25,7 @@ describe("Scene", () => {
   })
 
   it("has no v1 names left (V10)", () => {
-    // @ts-expect-error TS2339 mixMatrix is motion's, not the scene's
+    // @ts-expect-error TS2339 mixMatrix is gone: Geometry.mix blends two maps
     expect(Scene.mixMatrix).toBeUndefined()
     // @ts-expect-error TS2551 lineTo is deleted: outlines are built with `polyline` or `cubicOutline`
     expect(Scene.lineTo).toBeUndefined()

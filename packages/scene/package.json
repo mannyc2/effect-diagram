@@ -34,6 +34,11 @@
       "types": "./dist/Color.d.ts",
       "default": "./dist/Color.js"
     },
+    "./Geometry": {
+      "@effect-diagram/source": "./src/Geometry.ts",
+      "types": "./dist/Geometry.d.ts",
+      "default": "./dist/Geometry.js"
+    },
     "./Look": {
       "@effect-diagram/source": "./src/Look.ts",
       "types": "./dist/Look.d.ts",

@@ -19,6 +19,7 @@ bun add @effect-diagram/scene@beta effect
 
 - `@effect-diagram/scene/Camera`
 - `@effect-diagram/scene/Color`
+- `@effect-diagram/scene/Geometry`
 - `@effect-diagram/scene/Look`
 - `@effect-diagram/scene/Scene`
 - `@effect-diagram/scene/Viewport`

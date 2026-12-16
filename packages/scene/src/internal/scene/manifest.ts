@@ -7,7 +7,7 @@
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
-import type { EffectDef, Matrix, Scene } from "./sceneTypes.ts"
+import type { Defs, EffectDef, Matrix, Scene } from "./sceneTypes.ts"
 import { worldMatrix } from "./space.ts"
 
 /**
@@ -37,14 +37,20 @@ interface Size {
 }
 
 /** A face's key: its family, weight and style. */
-const fontKey = (font: Text.Font): string => `${font.family}\n${font.weight ?? 400}\n${font.style ?? "normal"}`
+export const fontKey = (font: Text.Font): string => `${font.family}\n${font.weight ?? 400}\n${font.style ?? "normal"}`
+
+/** A grain tile's key: its size and seed. */
+export const grainKey = (size: number, seed: number): string => `${size} ${seed}`
 
 /** How much a matrix scales at most: its longer column. */
 const stretch = (m: Matrix): number => Math.max(Math.hypot(m[0], m[1]), Math.hypot(m[2], m[3]))
 
-/** The effects `names` names in a scene's `defs`. */
-const effectsOf = (scene: Scene, names: string | ReadonlyArray<string> | undefined): ReadonlyArray<EffectDef> => {
-  const own = scene.defs?.effects
+/** The effects `names` names that `defs` defines, in order; lint reports the rest (`unknown-effect`). */
+export const effectsOf = (
+  defs: Defs | undefined,
+  names: string | ReadonlyArray<string> | undefined
+): ReadonlyArray<EffectDef> => {
+  const own = defs?.effects
   if (names === undefined || own === undefined) return NONE
   return Array.flatMap(Array.ensure(names), (n) => {
     const d = Record.has(own, n) ? own[n] : undefined
@@ -54,10 +60,10 @@ const effectsOf = (scene: Scene, names: string | ReadonlyArray<string> | undefin
 
 /** The grain an effect list names, by size and seed. */
 const grainsOf = (needs: Needs, scene: Scene, names: string | ReadonlyArray<string> | undefined): void => {
-  for (const e of effectsOf(scene, names)) {
+  for (const e of effectsOf(scene.defs, names)) {
     if (e._tag !== "Grain" || e.amount <= 0) continue
     const [size, seed] = [e.size ?? 1, e.seed ?? 0]
-    needs.grains.set(`${size} ${seed}`, [size, seed])
+    needs.grains.set(grainKey(size, seed), [size, seed])
   }
 }
 

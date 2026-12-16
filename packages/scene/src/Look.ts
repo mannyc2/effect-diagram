@@ -102,11 +102,14 @@ export const mermaid: Look = Presets.mermaid
 /**
  * Overrides merged over a look left to right: objects one level deep, rules concatenated, types merged per type.
  * Subject first, or piped. Plain.
+ *
+ * A whole look is an override too, so the subject is told by its place: a call with a look and at least one more
+ * argument is subject first; a call with one argument (`pipe(a, Look.merge(b))`, `b` a look or not) is piped.
  */
 export const merge: {
+  (self: Look, override: Override | undefined, ...overrides: ReadonlyArray<Override | undefined>): Look
   (...overrides: ReadonlyArray<Override | undefined>): (self: Look) => Look
-  (self: Look, ...overrides: ReadonlyArray<Override | undefined>): Look
-} = /*#__PURE__*/ dual((args) => isLook(args[0]), Plain.merge)
+} = /*#__PURE__*/ dual((args) => args.length > 1 && isLook(args[0]), Plain.merge)
 
 /**
  * The look a draw takes when it is given none (`options.look` wins over it): `standard` unless provided. A pure default,

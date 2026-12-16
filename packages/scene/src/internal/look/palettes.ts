@@ -50,25 +50,43 @@ interface Tinted {
   readonly swatch: Scene.Swatch
   readonly problems: ReadonlyArray<Problem.Problem>
 }
+
+/** How many colours each look keeps tinted: an author's colours are many, and a preset look is never let go. */
+const TINTS = 256
+
+/** Each look's tints by the colour's channels, the least recently used going first past `TINTS`. */
 const tints = /*#__PURE__*/ new WeakMap<Look.Look, Map<string, Tinted>>()
 
 /** An author's colour as the strongest wash, per scheme, that keeps the look's lines at 3:1 and words at 4.5:1. */
 export const tint = (look: Look.Look, css: string): Tinted => {
+  const c = Option.getOrUndefined(Color.rgba(css))
+  if (c === undefined) {
+    const expected = "a CSS colour: a name, transparent, #hex, rgb[a]() or hsl[a]()"
+    const msg = `${css} is not a CSS colour; drawn in the look's subtle`
+    return {
+      swatch: { light: look.light.subtle, dark: look.dark?.subtle },
+      problems: [Problem.make("wrong-value", "", msg, { expected })]
+    }
+  }
   let cache = tints.get(look)
   if (cache === undefined) tints.set(look, cache = new Map())
-  const known = cache.get(css)
-  if (known !== undefined) return known
-  const c = Option.getOrUndefined(Color.rgba(css))
-  const wash = (p: Palette | undefined) =>
-    p === undefined || c === undefined
-      ? p?.subtle
-      : Color.wash(c, p.canvas, [p.border, p.edge], [p.text, p.text2], c[3] < 1 ? c[3] : 0.3)
-  const expected = "a CSS colour: a name, transparent, #hex, rgb[a]() or hsl[a]()"
-  const msg = `${css} is not a CSS colour; drawn in the look's subtle`
-  const out = {
-    swatch: { light: wash(look.light) ?? look.light.subtle, dark: wash(look.dark) },
-    problems: c !== undefined ? [] : [Problem.make("wrong-value", "", msg, { expected })]
+  // Spellings of one colour (`red`, `#f00`, `rgb(255 0 0)`) share a tint.
+  const key = `${c[0]} ${c[1]} ${c[2]} ${c[3]}`
+  const known = cache.get(key)
+  if (known !== undefined) {
+    cache.delete(key)
+    cache.set(key, known)
+    return known
   }
-  cache.set(css, out)
+  const wash = (p: Palette | undefined) =>
+    p === undefined ? undefined : Color.wash(c, p.canvas, [p.border, p.edge], [p.text, p.text2], c[3] < 1 ? c[3] : 0.3)
+  const out = { swatch: { light: wash(look.light) ?? look.light.subtle, dark: wash(look.dark) }, problems: [] }
+  cache.set(key, out)
+  if (cache.size > TINTS) {
+    for (const oldest of cache.keys()) {
+      cache.delete(oldest)
+      break
+    }
+  }
   return out
 }

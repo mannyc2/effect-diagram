@@ -1,27 +1,27 @@
-sequence 390x323
+sequence 390x343
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
 surface #ffffff #191d23
 text #1a2028 #eceff2
-participants/client.line Path 38 56 38 139.7 38 223.3 38 307 fill=none stroke=border strokeWidth=1.5
-participants/server.line Path 352 56 352 139.7 352 223.3 352 307 fill=none stroke=border strokeWidth=1.5
+participants/client.line Path 38 56 38 146.3 38 236.7 38 327 fill=none stroke=border strokeWidth=1.5
+participants/server.line Path 352 56 352 146.3 352 236.7 352 327 fill=none stroke=border strokeWidth=1.5
 steps/client->server Path 38 105 140 105 241.9 105 343.9 105 fill=none stroke=edge strokeWidth=1.5
 steps/client->server.head Path 343 100.5 346 102 349 103.5 352 105 349 106.5 346 108 343 109.5 343 106.5 343 103.5 343 100.5 z fill=edge
-steps/server->client Path 352 152 250 152 148.1 152 46.1 152 fill=none stroke=edge strokeWidth=1.5 dash=5 4
-steps/server->client.head Path 47 156.5 44 155 41 153.5 38 152 41 150.5 44 149 47 147.5 47 150.5 47 153.5 47 156.5 z fill=edge
-steps/client->server#2 Path 38 199 140 199 241.9 199 343.9 199 fill=none stroke=edge strokeWidth=1.5
-steps/client->server#2.head Path 343 194.5 346 196 349 197.5 352 199 349 200.5 346 202 343 203.5 343 200.5 343 197.5 343 194.5 z fill=edge
-steps/client->server#3 Path 38 246 140 246 241.9 246 343.9 246 fill=none stroke=edge strokeWidth=1.5
-steps/client->server#3.head Path 343 241.5 346 243 349 244.5 352 246 349 247.5 346 249 343 250.5 343 247.5 343 244.5 343 241.5 z fill=edge
-steps/server->client#2 Path 352 293 250 293 148.1 293 46.1 293 fill=none stroke=edge strokeWidth=1.5 dash=5 4
-steps/server->client#2.head Path 47 297.5 44 296 41 294.5 38 293 41 291.5 44 290 47 288.5 47 291.5 47 294.5 47 297.5 z fill=edge
+steps/server->client Path 352 172 250 172 148.1 172 46.1 172 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/server->client.head Path 47 176.5 44 175 41 173.5 38 172 41 170.5 44 169 47 167.5 47 170.5 47 173.5 47 176.5 z fill=edge
+steps/client->server#2 Path 38 219 140 219 241.9 219 343.9 219 fill=none stroke=edge strokeWidth=1.5
+steps/client->server#2.head Path 343 214.5 346 216 349 217.5 352 219 349 220.5 346 222 343 223.5 343 220.5 343 217.5 343 214.5 z fill=edge
+steps/client->server#3 Path 38 266 140 266 241.9 266 343.9 266 fill=none stroke=edge strokeWidth=1.5
+steps/client->server#3.head Path 343 261.5 346 263 349 264.5 352 266 349 267.5 346 269 343 270.5 343 267.5 343 264.5 343 261.5 z fill=edge
+steps/server->client#2 Path 352 313 250 313 148.1 313 46.1 313 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/server->client#2.head Path 47 317.5 44 316 41 314.5 38 313 41 311.5 44 310 47 308.5 47 311.5 47 314.5 47 317.5 z fill=edge
 participants/client Rect 16 16 94.1 40 r8 fill=surface stroke=border strokeWidth=1
 participants/client.label Text 63 41 middle "MCP client" widths=74.1 font=14/600 "Geist ED" fill=text
 participants/server Rect 217.3 16 156.7 40 r8 fill=surface stroke=border strokeWidth=1
 participants/server.label Text 295.6 41 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
 steps/client->server.label Text 54 93 start "start effect-diagram mcp, then initialize" widths=265.7 font=14/500 "Geist ED" fill=text
-steps/server->client.label Text 54 140 start "serverInfo effect-diagram 1.0.0, tools, logging" widths=295.4 font=14/400 "Geist ED" fill=text
-steps/client->server#2.label Text 54 187 start "notifications/initialized" widths=155.9 font=14/500 "Geist ED" fill=text
-steps/client->server#3.label Text 54 234 start "tools/list" widths=61.4 font=14/500 "Geist ED" fill=text
-steps/server->client#2.label Text 54 281 start "guide, check, draw, edit" widths=152.3 font=14/400 "Geist ED" fill=text
+steps/server->client.label Text 54 140 start "serverInfo effect-diagram\n0.1.0-beta.2, tools, logging" widths=168.9 169.7 font=14/400 leading=20 "Geist ED" fill=text
+steps/client->server#2.label Text 54 207 start "notifications/initialized" widths=155.9 font=14/500 "Geist ED" fill=text
+steps/client->server#3.label Text 54 254 start "tools/list" widths=61.4 font=14/500 "Geist ED" fill=text
+steps/server->client#2.label Text 54 301 start "guide, check, draw, edit" widths=152.3 font=14/400 "Geist ED" fill=text

@@ -12,20 +12,24 @@ import type { Part, Point } from "./pageTypes.ts"
 import type { Contact } from "./scriptTypes.ts"
 
 /** A host could not show, perform or capture: which, and why. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class HostError extends /*#__PURE__*/ Schema.TaggedError<HostError>()("HostError", {
-  operation: /*#__PURE__*/ Schema.Literals([
-    "show",
-    "perform",
-    "move",
-    "hold",
-    "step",
-    "release",
-    "capture",
-    "changes"
-  ]),
-  reason: Schema.String
-}) {}
+export class HostError
+  extends /*#__PURE__*/ Schema.TaggedError<HostError, { readonly "~effect-diagram/motion/HostError": unique symbol }>()(
+    "HostError",
+    {
+      operation: /*#__PURE__*/ Schema.Literals([
+        "show",
+        "perform",
+        "move",
+        "hold",
+        "step",
+        "release",
+        "capture",
+        "changes"
+      ]),
+      reason: Schema.String
+    }
+  )
+{}
 
 /** Shows a frame: the picture over the page, the page's scroll, and the poses of its elements. */
 export class Screen extends /*#__PURE__*/ Context.Service<Screen, {

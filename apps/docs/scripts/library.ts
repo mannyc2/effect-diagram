@@ -30,11 +30,15 @@ export interface SourceFile {
 }
 
 /** Two packages hold a file at one path, neither of them the umbrella: the tree would hide one of the two. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class SharedPath extends Schema.TaggedError<SharedPath>()("SharedPath", {
-  path: Schema.String,
-  packages: Schema.String
-}) {
+export class SharedPath
+  extends Schema.TaggedError<SharedPath, { readonly "~effect-diagram/docs/SharedPath": unique symbol }>()(
+    "SharedPath",
+    {
+      path: Schema.String,
+      packages: Schema.String
+    }
+  )
+{
   override get message(): string {
     return `${this.packages} both hold src/${this.path}`
   }

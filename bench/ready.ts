@@ -67,18 +67,25 @@ const SHIPPING: ReadonlyArray<Stage> = ["build", "packed"]
 const TYPES_AT_ONCE = 4
 
 /** --only named a stage that is not one of STAGES. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class UnknownStage extends Schema.TaggedError<UnknownStage>()("UnknownStage", {
-  stage: Schema.String
-}) {
+class UnknownStage
+  extends Schema.TaggedError<UnknownStage, { readonly "~effect-diagram/bench/UnknownStage": unique symbol }>()(
+    "UnknownStage",
+    {
+      stage: Schema.String
+    }
+  )
+{
   override get message(): string {
     return `unknown stage ${this.stage}: one of ${Array.join(STAGES, ", ")}`
   }
 }
 
 /** A stage failed under --bail: the others stop. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class Bailed extends Schema.TaggedError<Bailed>()("Bailed", { stage: Schema.String }) {}
+class Bailed
+  extends Schema.TaggedError<Bailed, { readonly "~effect-diagram/bench/Bailed": unique symbol }>()("Bailed", {
+    stage: Schema.String
+  })
+{}
 
 /** One command of a stage, run to its end: whether it passed, its seconds, and its output, plain and trimmed. */
 interface Ran {

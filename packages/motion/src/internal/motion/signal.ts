@@ -27,8 +27,10 @@ export type Extrapolate = "extend" | "clamp" | "identity" | "wrap"
 export type Mode = Extrapolate | "through"
 
 /** A signal that can't be read: a `computed` read again at a time it is being read at, or a time or rate that isn't. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class SignalError extends /*#__PURE__*/ Schema.TaggedError<SignalError>()("SignalError", {
+export class SignalError extends /*#__PURE__*/ Schema.TaggedError<
+  SignalError,
+  { readonly "~effect-diagram/motion/SignalError": unique symbol }
+>()("SignalError", {
   reason: /*#__PURE__*/ Schema.Literals(["Cycle", "InvalidDuration", "InvalidFps"]),
   detail: /*#__PURE__*/ Schema.optionalKey(Schema.String)
 }) {}

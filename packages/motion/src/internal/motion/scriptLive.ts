@@ -40,10 +40,14 @@ import type { State as Plan } from "./planTypes.ts"
 import { type Actor, type Contact, FrameRate, type Line, type Moment } from "./scriptTypes.ts"
 
 /** A told fact that won't be drawn: the line closed, its page failed, or the fact can't happen. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class LiveError extends /*#__PURE__*/ Schema.TaggedError<LiveError>()("LiveError", {
-  reason: Schema.String
-}) {}
+export class LiveError
+  extends /*#__PURE__*/ Schema.TaggedError<LiveError, { readonly "~effect-diagram/motion/LiveError": unique symbol }>()(
+    "LiveError",
+    {
+      reason: Schema.String
+    }
+  )
+{}
 
 /**
  * A line that grows while it plays: `Script.live` makes one.

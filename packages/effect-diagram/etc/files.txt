@@ -72,6 +72,8 @@ dist/Motion.d.ts
 dist/Motion.js
 dist/Move.d.ts
 dist/Move.js
+dist/Order.d.ts
+dist/Order.js
 dist/Page.d.ts
 dist/Page.js
 dist/Part.d.ts

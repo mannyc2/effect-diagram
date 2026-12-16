@@ -179,8 +179,10 @@ export interface Placed {
 }
 
 /** Typed failure emitted by `Visual.prepare` or any `Solver` implementation. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off -- tagged error class discriminated by _tag
-export class LayoutError extends /*#__PURE__*/ Schema.TaggedError<LayoutError>()("LayoutError", {
+export class LayoutError extends /*#__PURE__*/ Schema.TaggedError<
+  LayoutError,
+  { readonly "~effect-diagram/scene/LayoutError": unique symbol }
+>()("LayoutError", {
   /** Machine-readable failure reason. */
   reason: /*#__PURE__*/ Schema.Literals(["Overconstrained", "Cycle", "Unresolved", "NotConverged", "SolverFailed"]),
   /** Primary node or ref id where the failure was detected. */

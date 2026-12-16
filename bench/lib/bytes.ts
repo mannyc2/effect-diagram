@@ -39,11 +39,15 @@ export interface BuildOptions {
 export const OUTSIDE: ReadonlyArray<string> = ["effect", "effect/*"]
 
 /** Bun.build failed on a file: what its log said. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class BuildFailed extends Schema.TaggedError<BuildFailed>()("BuildFailed", {
-  file: Schema.String,
-  log: Schema.String
-}) {
+export class BuildFailed
+  extends Schema.TaggedError<BuildFailed, { readonly "~effect-diagram/bench/BuildFailed": unique symbol }>()(
+    "BuildFailed",
+    {
+      file: Schema.String,
+      log: Schema.String
+    }
+  )
+{
   override get message(): string {
     return `${this.file}: ${this.log}`
   }

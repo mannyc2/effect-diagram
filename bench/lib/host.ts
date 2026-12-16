@@ -25,8 +25,9 @@ export const layer: Layer.Layer<Services> = Layer.mergeAll(
 )
 
 /** The script stops with `code`, having said why itself. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class Stop extends Schema.TaggedError<Stop>()("Stop", { code: Schema.Int }) {
+export class Stop extends Schema.TaggedError<Stop, { readonly "~effect-diagram/bench/Stop": unique symbol }>()("Stop", {
+  code: Schema.Int
+}) {
   override readonly [Runtime.errorReported] = false
   override get [Runtime.errorExitCode](): number {
     return this.code

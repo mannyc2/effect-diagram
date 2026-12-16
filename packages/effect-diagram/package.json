@@ -230,6 +230,11 @@
       "types": "./dist/Move.d.ts",
       "default": "./dist/Move.js"
     },
+    "./Order": {
+      "@effect-diagram/source": "./src/Order.ts",
+      "types": "./dist/Order.d.ts",
+      "default": "./dist/Order.js"
+    },
     "./Page": {
       "@effect-diagram/source": "./src/Page.ts",
       "types": "./dist/Page.d.ts",

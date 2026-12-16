@@ -30,11 +30,15 @@ const inPlace = hasFlag("--in-place")
 const keep = hasFlag("--keep")
 
 /** A step that had to pass and did not: what it was, and its output. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-class StepFailed extends Schema.TaggedError<StepFailed>()("StepFailed", {
-  what: Schema.String,
-  output: Schema.String
-}) {
+class StepFailed
+  extends Schema.TaggedError<StepFailed, { readonly "~effect-diagram/bench/StepFailed": unique symbol }>()(
+    "StepFailed",
+    {
+      what: Schema.String,
+      output: Schema.String
+    }
+  )
+{
   override get message(): string {
     return `${this.what} failed:\n${this.output}`
   }

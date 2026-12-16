@@ -18,11 +18,12 @@ import { entriesOf, type Loose, pickCounts } from "./common.ts"
 import type { Generated, Setup } from "./setup.ts"
 
 /** A generated file the config marks with a line it does not hold. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class NoMarker extends Schema.TaggedError<NoMarker>()("NoMarker", {
-  file: Schema.String,
-  marker: Schema.String
-}) {
+export class NoMarker
+  extends Schema.TaggedError<NoMarker, { readonly "~effect-diagram/bench/NoMarker": unique symbol }>()("NoMarker", {
+    file: Schema.String,
+    marker: Schema.String
+  })
+{
   override get message(): string {
     return `${this.file} has no marker ${this.marker}`
   }

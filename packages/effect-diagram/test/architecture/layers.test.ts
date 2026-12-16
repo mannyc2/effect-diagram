@@ -262,6 +262,47 @@ const Manifest = Schema.fromJsonString(
 
 const decodeManifest = Schema.decodeEffect(Manifest)
 
+/** What LAY-03 reads of a package.json: its exports map, each entry's source file or `null` for a blocked path. */
+const Exports = Schema.fromJsonString(
+  Schema.Struct({
+    exports: Schema.Record(Schema.String, Schema.NullOr(Schema.Struct({ "@effect-diagram/source": Schema.String })))
+  })
+)
+
+const decodeExports = Schema.decodeEffect(Exports)
+
+/**
+ * A package's entries: each subpath its exports map opens (`Diagram`, `types/pie`, `.` for the root), with the source
+ * file it resolves to, from the package's folder. A `*` entry opens one subpath per file under src/ its source pattern
+ * matches; a blocked (`null`) one opens none.
+ */
+const entriesOf = (dir: string) =>
+  Effect.gen(function*() {
+    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const { exports } = yield* decodeExports(yield* fs.readFileString(path.join(dir, "package.json")))
+    const files = Array.map(yield* walk(path.join(dir, "src")), (f) => under(path, dir, f))
+    return Array.flatMap(Record.toEntries(exports), ([key, target]): ReadonlyArray<readonly [string, string]> => {
+      if (target === null) return []
+      const subpath = key === "." ? key : String.replace(key, "./", "")
+      const source = String.replace(target["@effect-diagram/source"], "./", "")
+      const [before, after] = String.split(source, "*")
+      if (after === undefined) return [[subpath, source]]
+      return Array.flatMap(files, (f) =>
+        String.startsWith(f, before) && String.endsWith(f, after) && f.length > before.length + after.length
+          ? [[String.replace(subpath, "*", String.slice(f, before.length, f.length - after.length)), f] as const]
+          : [])
+    })
+  })
+
+/**
+ * The umbrella's entries that mirror a group's entry at another path than the group's own, each with the entry it
+ * mirrors: kept tiny, each a path a spec names.
+ */
+const MOVED: Readonly<Record<string, string>> = {
+  // Spec 07 §2.3: the board's event log sits under `Board/`, never in the root barrel.
+  "Board/EventLog": `${SCOPE}board/EventLog`
+}
+
 /** The rules of .oxlintrc.json, the root's and each override's, read once its comment lines and trailing commas go. */
 const Config = Schema.fromJsonString(
   Schema.Struct({
@@ -362,7 +403,7 @@ describe("the layers (docs/layout.md)", () => {
         const index = yield* lines(path.join(src, "index.ts"))
         expect(Array.filter(index, (l) => !/^export \* as \w+ from "\.\/\w+\.ts"$/.test(l))).toEqual([])
         // Every other module re-exports one group's entry, at the path that entry had in the one package.
-        const entry = new RegExp(`^export \\* from "${SCOPE}(${Array.join(GROUPS, "|")})/[\\w./-]+"$`)
+        const entry = new RegExp(`^export \\* from "(${SCOPE}(?:${Array.join(GROUPS, "|")})/[\\w./-]+)"$`)
         const others = Array.filter(yield* walk(src), (f) => under(path, src, f) !== "index.ts")
         const bad = yield* Effect.forEach(
           others,
@@ -374,6 +415,47 @@ describe("the layers (docs/layout.md)", () => {
           { concurrency: 16 }
         )
         expect(Array.flatten(bad)).toEqual([])
+        // Each umbrella entry but the barrel mirrors one group entry at that entry's own path (but MOVED's), and every
+        // group entry is mirrored exactly once: one map, path for path.
+        const umbrella = yield* entriesOf(path.join(packages, UMBRELLA))
+        const mirrored = yield* Effect.forEach(
+          Array.filter(umbrella, ([subpath]) => subpath !== "."),
+          ([subpath, file]) =>
+            Effect.map(lines(path.join(packages, UMBRELLA, file)), (ls) => {
+              const target = Option.getOrElse(
+                Option.flatMapNullishOr(Array.head(ls), (l) => entry.exec(l)?.[1]),
+                () => `none (${file})`
+              )
+              return [subpath, target] as const
+            }),
+          { concurrency: 16 }
+        )
+        const groups = yield* Effect.forEach(GROUPS, (group) =>
+          Effect.map(
+            entriesOf(path.join(packages, group)),
+            Array.map(([subpath]) => subpath === "." ? `${SCOPE}${group}` : `${SCOPE}${group}/${subpath}`)
+          ), { concurrency: 4 })
+        expect(Array.map(mirrored, ([, target]) => target).sort()).toEqual(Array.flatten(groups).sort())
+        const moved = Array.filter(mirrored, ([subpath, target]) => !String.endsWith(target, `/${subpath}`))
+        expect(Record.fromEntries(moved)).toEqual(MOVED)
+        // Every other module is one of the umbrella's entries.
+        const files = new Set(Array.map(umbrella, ([, file]) => file))
+        expect(Array.filter(others, (f) => !files.has(under(path, path.join(packages, UMBRELLA), f)))).toEqual([])
+      }))
+
+    it.effect("names in src/index.ts's comment every top-level module its barrel leaves out (LAY-03)", () =>
+      Effect.gen(function*() {
+        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const { packages } = yield* places
+        const src = path.join(packages, UMBRELLA, "src")
+        const text = yield* fs.readFileString(path.join(src, "index.ts"))
+        const barrel = new Set(Array.map([...String.matchAll(code(text), /from "\.\/(\w+)\.ts"/g)], (m) => m[1]!))
+        const top = Array.flatMap(
+          yield* fs.readDirectory(src),
+          (name) => Array.fromNullishOr(/^(\w+)\.ts$/.exec(name)?.[1])
+        )
+        const left = Array.filter(top, (name) => name !== "index" && !barrel.has(name))
+        expect(Array.filter(left, (name) => !String.includes(text, `\`${name}\``)).sort()).toEqual([])
       }))
 
     it.effect("declares in each package.json the packages its code imports, and depends on none it doesn't", () =>

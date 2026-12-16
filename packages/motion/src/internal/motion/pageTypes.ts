@@ -62,10 +62,14 @@ export const Snapshot = /*#__PURE__*/ Schema.Struct({
 export type Snapshot = typeof Snapshot.Type
 
 /** A host could not read its page. */
-// @effect-diagnostics-next-line schemaClassMissingBrand:off
-export class PageError extends /*#__PURE__*/ Schema.TaggedError<PageError>()("PageError", {
-  reason: Schema.String
-}) {}
+export class PageError
+  extends /*#__PURE__*/ Schema.TaggedError<PageError, { readonly "~effect-diagram/motion/PageError": unique symbol }>()(
+    "PageError",
+    {
+      reason: Schema.String
+    }
+  )
+{}
 
 /**
  * What an actor knows of where it acts: the latest reading of the page, and a new one on each load, resize, end of a

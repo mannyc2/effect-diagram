@@ -21,7 +21,29 @@ face measured and embedded, and PNGs through resvg in WASM. It writes a file, or
 all, and logs only on stderr. `render` also films a `.ts` module whose default export is a `Frames.Seekable`; ffmpeg
 is never a dependency. `film` records a film as the agent's `film_plan` tool reads it (a cast of the types served, each
 with a script, on a page), or a module's film, on a page of its own: PNG frames, SVG frames (`--to svg`, no
-rasterizer needed), raw RGBA or a video. `--devtools[=url]` sends traces to Effect DevTools.
+rasterizer needed), raw RGBA or a video.
+
+Two flags, on any subcommand and before any `--`, send what a run did somewhere. `--devtools[=url]` sends traces to
+Effect DevTools (`ws://localhost:34437` unless given a URL). `--otlp[=url]` sends traces, metrics and logs to an
+OpenTelemetry collector as OTLP JSON over HTTP (`http://localhost:4318` unless given a URL), under the service name
+`effect-diagram`, flushed when the command ends.
+
+```sh
+bunx effect-diagram draw flow.mmd --devtools
+bunx effect-diagram render reel.ts --to mp4 --otlp=http://collector.internal:4318
+```
+
+The command's own knobs are environment variables, read once as it starts through `effect/Config`. A flag wins over
+its variable, and a malformed value stops the command with one line on stderr. The library reads no environment: a
+config file's slots are set in the file.
+
+| Variable       | What it sets                                                      |
+| -------------- | ----------------------------------------------------------------- |
+| `ED_OTLP_URL`  | The collector `--otlp` would name.                                |
+| `ED_DEVTOOLS`  | The DevTools URL `--devtools` would name.                         |
+| `ED_WORKERS`   | Draw PNG frames on this many worker threads; 0 or less, in place. |
+| `ED_FFMPEG`    | The ffmpeg to run, tried before the one on PATH.                  |
+| `ED_LOG_LEVEL` | The least level logged on stderr (`Info` unless set).             |
 
 `doctor` says what the command can do where it runs, and exits 0: the types it serves, the config file it read, and
 each optional capability, found or not: PNGs (it draws one, so a missing `@resvg/resvg-wasm` shows), pictures by
@@ -57,7 +79,10 @@ A config's `assets` slot that leaves its `HttpClient` to the command fetches pic
 own client, which pins each request: it resolves the name itself, refuses it when any address it resolves to is
 loopback, link-local or private (a refusal no retry asks again), and connects to the addresses it checked, the next
 while one cannot be reached, the name kept for `Host` and TLS, so a name that answers otherwise when asked again (DNS
-rebinding) is never reached. `Cli.Config` types a slot that takes the command's client:
+rebinding) is never reached. `Assets.layerHttp` asks `allow` of the first address and of every redirect, and holds
+each picture to `maxBytes` (20 MiB), `maxPixels` (64 million), `maxRedirects` (5) and `timeout` (10 seconds). Under a
+host that serves no `HttpClient` (a program of your own running `effect-diagram/Cli` without one), the slot gets a
+client that refuses every request, unsent. `Cli.Config` types a slot that takes the command's client:
 
 ```ts
 // effect-diagram.config.ts

@@ -1,9 +1,9 @@
 /**
  * Agents and MCP: the server and its tools, a type's Schema for a prompt, the check, fix and look loop, a model's
- * answers checked, a drag's state picked by number, and a type chosen as a question is typed. No model is called
- * anywhere: every session is recorded, and test/code replays each.
+ * answers checked, a drag's state picked by number, a type chosen as a question is typed, and the verbs over AG-UI.
+ * No model is called anywhere: every session is recorded, and test/code replays each.
  */
-import { type Guide, page, section, shows, text } from "./guide.ts"
+import { code, type Guide, page, section, shows, text } from "./guide.ts"
 
 export const guide: Guide = {
   group: "Going further",
@@ -82,7 +82,34 @@ export const guide: Guide = {
             "Asked after each word of a question, it gives a type whose own example is drawn as a ghost of the " +
             "picture to come, and changes only when the ranking does. The ghost is the type's example, not an answer."
         ),
-        shows("ghost-diagram", "genui-ghost-diagram")
+        shows("ghost-diagram", "genui-ghost-diagram"),
+        section("ag-ui", "A chat page, over AG-UI"),
+        text(
+          "ag-ui-what",
+          "`effect-diagram/AgUi` serves the same verbs to a page that speaks AG-UI, such as a chat built on " +
+            "`effect/ui`. A run is the conversation handed to the `LanguageModel` in context, with `guide`, " +
+            "`check`, `draw`, `edit` and `animate` as its tools, answered as AG-UI events from `RUN_STARTED` to " +
+            "`RUN_FINISHED`, or `RUN_ERROR`. The module names no provider: the program provides the model.\n\n" +
+            "Two `CUSTOM` events are the library's own. While the model is still writing a diagram, each part it " +
+            "completes is drawn and sent as `AgUi.PROVISIONAL` (`{ toolCallId, verb, type, svg, problems }`), so " +
+            "the picture builds as the model types. After an `animate` call, `AgUi.ANIMATION` carries its " +
+            "keyframes (`{ toolCallId, durationMs, labels, frames }`) for the page to play."
+        ),
+        code(
+          "ag-ui-code",
+          "ts",
+          "import * as AgUi from \"effect-diagram/AgUi\"\n" +
+            "import * as AgUiServer from \"effect/ai/AgUiServer\"\n\n" +
+            "// In an Effect that has the verbs' services (as `Agent`'s server has) and a `LanguageModel`:\n" +
+            "const agUi = yield* AgUi.handler({ verbs: [\"guide\", \"check\", \"draw\", \"edit\"], maxSteps: 8 })\n" +
+            "const serve = AgUiServer.handler((input) => agUi.run(input))"
+        ),
+        text(
+          "ag-ui-more",
+          "`AgUi.handler` takes `verbs`, `streamProvisional` (on unless `false`), `system` (instructions after the " +
+            "verbs' own) and `maxSteps` (8). It is experimental, as Effect's AG-UI modules are, and it is a subpath " +
+            "of its own: a program that serves no AG-UI loads none of it."
+        )
       ]
     })
 }

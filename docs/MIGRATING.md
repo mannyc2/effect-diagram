@@ -6,6 +6,75 @@ and their Mermaid, and changes nearly everything around them: one package with a
 command line whose verbs are the MCP server's. Each section below says what you wrote against 0.1.0-beta.0 and what you
 write now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this branch); the commands were run.
 
+## 2.0 release notes
+
+2.0 is the rewrite's first release. The rest of this file maps 0.1.0-beta.0 onto it; this section is what the betas of
+the rewrite (0.1.0-beta.1 and 0.1.0-beta.2) did not have, and what changed since them. The guides show each piece
+whole, in code that the repository's tests run (`apps/docs/guides`, built into the docs site).
+
+### New in 2.0
+
+- **`effect-diagram/Layers`**: the usual services in one `Effect.provide`. `Layers.headless` is the measure, the fonts,
+  the built-in layout engines as the `Solver`, the drag's solver and motion at full strength, with no platform;
+  `Layers.render` adds the fastest rasterizer the host has, over the host's `FileSystem` and `Path`; `Layers.browser`
+  is a page's (animation frames, the reader's motion preference, live regions); `Layers.test` is `headless` for a
+  test. The single-service layers (`Text.layerBuiltin`, `Png.layerWasm`) still work.
+- **`effect-diagram/Visual`**: the layer every type draws with, for graphics that are no diagram. Rows, columns,
+  grids, text and boxes; `Visual.ref` and `Visual.bind` name a visual, `connect` and `callout` draw between anchors,
+  `surround`, `align` and `distribute` settle over refs; `Visual.compile` gives a scene and `Visual.prepare` a
+  visual that `Motion` can move.
+- **`effect-diagram/Story`**: one diagram at several moments (`Story.make`, `step`, `scenario`, `layer`), drawn in
+  order (`Story.drawAll`) or played on one timeline (`Story.compile`).
+- **`Motion.gen`**: a timeline written as a generator, each clip yielded after the one before, with a cursor that
+  places a clip beside another (`withPrev`, `overlap`, `label`, `at`). `Motion.timeline([...])` still works.
+- **`effect-diagram/Video`**: `Video.encode(options)` hands a stream of frames (`Frames.stream`) to the
+  `Video.Encoder` service in context. The library ships no encoder; the command line provides ffmpeg's.
+- **`Drag.target`** and **`effect-diagram/Stage`**: a drag over any state, with no diagram. A target says how a state
+  is drawn and what a press on a part may do; `Stage.make({ state, target })` runs it on a page and takes pointer,
+  key, wheel and pinch events as plain values. `DragTesting.feel(target, cases)` holds any target to the 18 feel
+  laws with no browser.
+- **Boards**: `Board.batch(board, effect, { history })` makes several edits one undo step; `bindings` keep two kinds
+  of part in step inside one commit; `camera` sets the zoom's steps and what a wheel does;
+  `effect-diagram/Board/EventLog` (`layer`, `sync`, `events`, `compact`) keeps boards on several machines in step
+  over Effect's event log (experimental, as that is).
+- **`effect-diagram/Solver`**: the contract a layout solver keeps, a service. `Layout.layerBuiltins` is the built-in
+  engines', `effect-diagram/Elk` has ELK's (`elkjs`, an optional peer), and `Layout.route([{ when, layer }],
+  otherwise)` picks one by the request.
+- **`Png.layerAuto`**: the native resvg where it is installed, else the WASM pool on workers, else WASM in place.
+- **`effect-diagram/AgUi`**: the agent's verbs as an AG-UI handler (`AgUi.handler(options).run`), for a chat page.
+- **The command line**: `--watch` runs a command again on every save, with its services built afresh;
+  `--otlp[=url]` sends traces, metrics and logs to an OpenTelemetry collector; a config's `assets` slot fetches
+  pictures by address over a client that resolves each name once and pins the connection to the addresses it
+  checked.
+
+### Changed since 0.1.0-beta.2
+
+| 0.1.0-beta.2                                                                  | 2.0                                                                                                                                              |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Board.make(type)(model, options)`                                            | `Board.make(type, model, options)`; `Board.make(model, options)` is the piped form                                                               |
+| a board's `options.drag` (a page's drags over the type's)                     | `options.target`: `Diagram.dragTarget(type)` is the type's own drags, `Diagram.dragTarget(type, { drag })` adds a page's                         |
+| `Drag.generate(type)(model, scene, part)`                                     | `Diagram.generate(type, model, scene, part)`                                                                                                     |
+| `Drag.Spec<M>`, a spec over a model whose states are choices                  | `Drag.Spec<S, A>`, over any state `S` and action `A`; `Drag.state(next)` is a state reached directly, `Drag.fixed(action)` one reached by action |
+| `BoardView(h, board, { zoom, build, cards, copy })` from `effect-diagram/ui`  | `BoardView.make(board, { plugins })(h)` from `effect-diagram/BoardView`                                                                          |
+| the features `zoom`, `build(...)`, `cards(...)`, `copy(...)` (`BoardFeature`) | plugin values: `BoardView.plugins.zoomHud()`, `build(options)`, `cards(card)`, `copy(png)`, and the new `minimap()` and `snapGuides()`           |
+| zoom, on only where the view was given `zoom`                                 | the board's own camera (`Board.make`'s `camera` option); `zoomHud()` only adds its buttons                                                       |
+| `effect-diagram/Stage`: what an actor reads of where it acts                  | `effect-diagram/Page` (`Page.Page`, `PageError`, `Board.page`); `effect-diagram/Stage` is now the drag runtime, `Stage.make`                     |
+| `effect-diagram/Frame`: fixed sizes for video (`Frame.reel`)                  | `effect-diagram/Viewport`: `Viewport.vertical()`, `landscape()`, `square()`, `slide()` and `og()`, each taking options                           |
+| `PngError` with a `reason`                                                    | `PngError` with a `reason` and the `cause`, which a rasterizer of one's own passes on                                                            |
+| a program provides `Text.layerBuiltin`, a rasterizer and a solver apiece      | `Layers.headless` or `Layers.render` provides the set; each service is still its own layer to swap                                               |
+
+A board view written for the beta:
+
+```ts
+// 0.1.0-beta.2
+import { BoardView, zoom } from "effect-diagram/ui"
+const view = BoardView(h, board, { label: "Signup flow", zoom })
+
+// 2.0
+import * as BoardView from "effect-diagram/BoardView"
+const view = BoardView.make(board, { label: "Signup flow", plugins: [BoardView.plugins.zoomHud()] })(h)
+```
+
 ## Install and support
 
 ```sh
@@ -211,7 +280,7 @@ verbs, so the command line and the MCP server answer the same questions with the
 | `schema <type>`                          | `guide --type <type>`: the JSON Schema, an example and the codes                                                                                                    |
 | `--font role=path[@weight]`              | none: the bin draws in Geist; `effect-diagram/FontFiles` reads other faces in code                                                                                  |
 | `--type`                                 | `--type`, for a JSON model that names none                                                                                                                          |
-| (new)                                    | `guide --need <words>`, `edit` (JSON Patch or line-form lines), `mcp`, `--devtools[=url]`                                                                           |
+| (new)                                    | `guide --need <words>`, `edit` (JSON Patch or line-form lines), `mcp`, `render`, `film`, `doctor`, `--config`, `--watch`, `--devtools[=url]`, `--otlp[=url]`        |
 | `effect-diagram-mcp`                     | `effect-diagram mcp`: guide, check, draw and edit, and `--verbs` for diff and moves                                                                                 |
 
 ## Problem codes
@@ -615,7 +684,7 @@ features (s1 RESULTS section 6).
 
 Today's page-written drag specs come back as one drag algebra (`effect-diagram/Drag`): `fixed`, `vary`,
 `dropTarget`, `closest`, `between`, `whenFar`, `switchToStateAndFollow`, `withFloating`, `withSnapRadius`,
-`withChaining`, `onDrop` and `during`, over the specs each type generates from its catalog (`Drag.generate`). A
+`withChaining`, `onDrop` and `during`, over the specs each type generates from its catalog (`Diagram.generate`). A
 state is a JSON Patch on the model with the layout rules that place it, so a drop lands as a checked edit that undo
 reverses. Four of today's specs have no counterpart.
 
@@ -646,8 +715,8 @@ JSON pointers, constraints as terms), and `fromData` made the spec from it.
 
 Instead, the states are data already: each `Drag.Choice` is `{ key, label, gesture, patch, layout }`, plain JSON
 that an agent writes and reads. The spec over them holds functions (a `vary`'s state, its constraint) and is not
-written down: a type's generated specs are rebuilt from its catalog for each drag (`Drag.generate`), and a page's
-own are code (`Board.Options.drag`, `Diagram.Options.drag`). An agent that wants a move applies the choice's
+written down: a type's generated specs are rebuilt from its catalog for each drag (`Diagram.generate`), and a page's
+own are code (`Diagram.dragTarget(type, { drag })`, given to a board as its `target`). An agent that wants a move applies the choice's
 patch (`Board.edit`), which the page's `accept` vetoes like any change; a drag in progress is plain data in
 `Board.State.drag` (the part, the state a drop lands on, its scene).
 
@@ -693,7 +762,7 @@ Instead, the board is a headless session the page drives (`effect-diagram/Board`
 `Board.input`, edits with `Board.edit` and `Board.restyle`, and reads `Board.state` and the `Board.events` stream
 (`Edited`, `Restyled`, `Refused`, `Drawn`, `Hovered`). A page that answers some presses itself does so in its own
 handler before or instead of `Board.input`, and its veto of any change is `Board.Options.accept`. The type's drags,
-and the page's over them (`Board.Options.drag`), are the only drags a board runs.
+and the page's over them (`Diagram.dragTarget(type, { drag })`, the board's `target`), are the only drags a board runs.
 
 ### 71. Ways at forks on the rail (`PickedWay`, the board's `ways`)
 

@@ -1,13 +1,17 @@
 /**
  * Motion: an edit played, the same change with less motion, one diagram becoming another, a model drawn as it
- * streams in, and a score played by a scroll or written as a video's frames. Every example's code runs in
- * test/code.
+ * streams in, a score played by a scroll or written as a video's frames, and a story scripted, audited and filmed.
+ * Every example's code runs in test/code; the reel is a file under `motion/`, which test/guidePrograms.test.ts runs, its
+ * length, frames and audit worked by hand there.
  */
-import { type Guide, page, section, shows, text } from "./guide.ts"
+import { code, file, type Guide, note, page, section, shows, text } from "./guide.ts"
+
+export const files = { reel: "guides/motion/reel.ts" } as const
 
 export const guide: Guide = {
   group: "Drawing",
-  page: () =>
+  files,
+  page: (read) =>
     page({
       id: "motion",
       title: "Motion",
@@ -77,7 +81,90 @@ export const guide: Guide = {
             "is a scene that a PNG writer or a video's encoder takes. Here a git graph's commits and branches come " +
             "in turn on a 1920×1080 canvas and a 1080×1920 one, at 30 frames a second."
         ),
-        shows("video", "motion-video-frames")
+        shows("video", "motion-video-frames"),
+        section("reel", "A story, scripted and filmed"),
+        text(
+          "reel-what",
+          "Three modules make a video from a diagram that changes. `Story` holds one diagram at several moments. " +
+            "`Motion.gen` scripts a timeline over their drawings. `Frames.stream` draws the timeline's frames, and " +
+            "`Video.encode` hands them to an encoder."
+        ),
+        file("reel-code", files.reel, read),
+        text(
+          "reel-story",
+          "**The story.** `Story.make(type, base)` starts one, and each `Story.step(id, change)` is a change to the " +
+            "step before it: a function of that step's model, or a JSON Patch. `Story.scenario(id, change)` is a " +
+            "variant of the base instead, and `Story.layer(id, model)` a fresh model that inherits nothing. " +
+            "`Story.drawAll(story)` draws every entry in order and gives an array of drawings, each with its " +
+            "`model`, its `scene` and its `prepared` visual; `Story.compile(story)` plays them all on one timeline " +
+            "with no script at all. A function given to `step` says the model type it returns " +
+            "(`(m: Model_): Model_ =>`), so the object it builds is checked as a model."
+        ),
+        text(
+          "reel-script",
+          "**The script.** Inside `Motion.gen`, each `yield` places a clip after the one before:\n\n" +
+            "- `Motion.show(drawing)` shows a scene or a prepared visual. The first `show` has nothing to leave, so " +
+            "it takes no time.\n" +
+            "- `Motion.morph(from, to, { duration })` shows `from` for 200 ms, then moves to `to`.\n" +
+            "- `Motion.camera({ focus, zoom, duration })` frames a part, several, or a box; " +
+            "`Motion.camera(\"reset\", { duration })` frames the whole scene again.\n" +
+            "- `Motion.circumscribe`, `passingFlash`, `spotlight` and `emphasis` mark a part; `reveal` and `hide` " +
+            "bring parts in and out; `Motion.hold(duration)` waits.\n" +
+            "- The cursor `m` gives a clip a place of its own: `m.withPrev(clip)` starts it with the clip before, " +
+            "`m.overlap(offset, clip)` before that one ends, `m.label(name)` names a time and " +
+            "`m.at(name, offset, clip)` starts a clip from it.\n\n" +
+            "A duration is Effect's: `\"600 millis\"`, `\"2 seconds\"`, or a number of milliseconds. A part is " +
+            "named as the type names it, `Flowchart.part(\"nodes\", \"api\")`, and a target may be one part, an " +
+            "array of them, a `Visual.ref`, or a mark's id."
+        ),
+        text(
+          "reel-length",
+          "So this reel's length is arithmetic. The first show takes 0 ms. The camera and the circumscribe run " +
+            "together, to 600. The morph shows its start for 200 and moves for 900, to 1,700. The camera's reset " +
+            "ends at 2,200 and the hold at 2,800 ms. At 30 frames a second that is 2,800 × 30 / 1,000 = 84 frame " +
+            "steps, so 85 frames: a film ends on its last moment. `timeline.durationMs` and " +
+            "`Frames.times(timeline, 30)` say the same, and `Motion.windows(timeline)` lists where each clip was " +
+            "placed."
+        ),
+        text(
+          "reel-audit",
+          "**The audit.** `Motion.audit(timeline, { fps, minText })` reads the timeline as it will be filmed and " +
+            "lists findings, each a problem with the times it shows between: `small-text` where the camera draws " +
+            "a label under `minText` px, and `outside-safe-area` where it pushes one out of the frame's safe box. " +
+            "Here the closing camera fits a drawing 394.6 px wide across 1,920 px, 4.87 times, so a 14 px label " +
+            "shows at 68 px: the audit is empty with `minText` 14, and with 80 it reports all seven labels, the five " +
+            "of the first step for the whole film and `queue` and its edge from the frame the morph brings them " +
+            "in. `film` fails with the findings before it draws a frame."
+        ),
+        note(
+          "reel-note",
+          "Move the camera until a label is too small or leaves the safe box, and the audit names the label and " +
+            "the milliseconds it shows between. No one needs to watch the video to find it."
+        ),
+        text(
+          "reel-film",
+          "**The film.** `Frames.stream(timeline, { fps })` is a stream of frames, each `{ index, timeMs, width, " +
+            "height, data }` in raw RGBA, four bytes a pixel, drawn by the `Png.Rasterizer` in context. " +
+            "`Video.encode(options)` hands the stream to the `Video.Encoder` in context and answers with a report " +
+            "(`out`, `frames`, `bytes`, `durationMs`). The library ships no encoder. The command line provides " +
+            "ffmpeg's (`effect-diagram render reel.ts --to mp4`, see [The command line](/guides/cli#render)), and " +
+            "a program provides its own as a layer:\n\n" +
+            "`Layer.succeed(Video.Encoder, Video.Encoder.of({ encode: (frames, options) => ... }))`\n\n" +
+            "An encoder runs the stream once, in order, and runs each frame's `release` once it has written it. " +
+            "`film` names neither the encoder nor the rasterizer; its entry point provides both. `Layers.render` " +
+            "is the measure, the fonts, the solver and the fastest rasterizer the host has. It asks the host for " +
+            "`FileSystem` and `Path` (`BunServices.layer` from `@effect/platform-bun`, or Node's), through which " +
+            "the rasterizer reads its files."
+        ),
+        code(
+          "reel-run",
+          "ts",
+          "import * as BunServices from \"@effect/platform-bun/BunServices\"\n" +
+            "import * as Layers from \"effect-diagram/Layers\"\n\n" +
+            "// The entry point: `Layers.render` over the host's files, and an encoder of the host's choosing.\n" +
+            "const host = Layer.merge(Layer.provide(Layers.render, BunServices.layer), encoder)\n" +
+            "const report = await Effect.runPromise(film(\"reel.mp4\").pipe(Effect.provide(host)))"
+        )
       ]
     })
 }

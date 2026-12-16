@@ -7,6 +7,7 @@
  * the live timing on their sheets, and stay there.
  */
 import { guide as agents } from "./agents.ts"
+import { guide as boards } from "./boards.ts"
 import { guide as checkAndFix } from "./check-and-fix.ts"
 import { guide as cli } from "./cli.ts"
 import { guide as dragging } from "./dragging.ts"
@@ -19,6 +20,7 @@ import { guide as motion } from "./motion.ts"
 import { guide as ownType } from "./own-type.ts"
 import { guide as responsive } from "./responsive.ts"
 import { guide as testing } from "./testing.ts"
+import { guide as visual } from "./visual.ts"
 
 export type { Guide } from "./guide.ts"
 
@@ -27,8 +29,10 @@ export const guides: ReadonlyArray<Guide> = [
   mermaid,
   responsive,
   looks,
+  visual,
   motion,
   dragging,
+  boards,
   checkAndFix,
   testing,
   cli,

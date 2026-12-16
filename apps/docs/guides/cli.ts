@@ -1,9 +1,10 @@
 /**
  * The command line: the bin `effect-diagram-cli` installs, checking in CI, fixing a file in place, a diff for review, the
- * types, parts and words of a drawing, a PNG, a film of a build or of a scene, and a config file of your own layers.
- * Every example's code runs the bin in test/code/bin.test.ts.
+ * types, parts and words of a drawing, a PNG, a film of a build or of a scene, a config file of your own layers,
+ * pictures by address, `--watch`, and traces to Effect's DevTools or an OpenTelemetry collector. Every example's code
+ * runs the bin in test/code/bin.test.ts.
  */
-import { code, type Guide, page, section, shows, text } from "./guide.ts"
+import { code, type Guide, note, page, section, shows, text } from "./guide.ts"
 
 export const guide: Guide = {
   group: "Going further",
@@ -144,6 +145,93 @@ export const guide: Guide = {
           "A `types` or `engines` slot may not take a name the command already serves, so a config never replaces " +
             "a built-in type by accident; `override: { types: [\"flowchart\"] }` says it means to. To write the " +
             "type itself, see [A type of your own](/guides/own-type)."
+        ),
+        section("assets", "Pictures by address"),
+        text(
+          "assets-what",
+          "A diagram may name a picture by its web address. The command fetches none unless the config's `assets` " +
+            "slot says which: `Assets.layerHttp({ allow })`, where `allow` is asked of the first address and of " +
+            "every redirect. The slot leaves its `HttpClient` to the command, which `Cli.Config` types."
+        ),
+        code(
+          "assets-config",
+          "ts",
+          "// effect-diagram.config.ts\n" +
+            "import * as Assets from \"effect-diagram/Assets\"\n" +
+            "import type * as Cli from \"effect-diagram/Cli\"\n\n" +
+            "export default {\n" +
+            "  assets: Assets.layerHttp({ allow: (url) => url.hostname === \"img.example.com\" })\n" +
+            "} satisfies Cli.Config"
+        ),
+        text(
+          "assets-pinned",
+          "The command's own client resolves and pins each request. It looks the name up itself and refuses it, " +
+            "unsent, when any address it resolves to is loopback, link-local or private. Then it connects to the " +
+            "addresses it checked, the next while one cannot be reached, with the name kept for the `Host` header " +
+            "and for TLS. A name that answers otherwise when it is looked up a second time (DNS rebinding) is " +
+            "never reached. `layerHttp` checks the rest: the bytes' own signature (an SVG labelled as a PNG is " +
+            "refused), `maxBytes` as the body streams (20 MiB), `maxPixels` read from the header (64 million), " +
+            "`maxRedirects` (5) and `timeout` (10 seconds). A picture that is refused draws as a dashed " +
+            "placeholder, with a warning that says which and why."
+        ),
+        note(
+          "assets-fallback",
+          "A slot that takes an `HttpClient` gets the command's. Under a host that serves none (a program of " +
+            "your own running `effect-diagram/Cli` without one), it gets a client that refuses every request, " +
+            "unsent, so a config never reaches the network through a client nobody chose."
+        ),
+        section("watch", "Run again on every save"),
+        text(
+          "watch-what",
+          "`--watch`, on any subcommand but `mcp`, keeps the command running: it runs once, then again whenever " +
+            "the config file changes (`--config`'s, else `./effect-diagram.config.ts`, even one written after it " +
+            "starts), or a diagram file it reads, or a module beside either, which is what a config imports from " +
+            "its folder."
+        ),
+        code(
+          "watch-commands",
+          "sh",
+          "effect-diagram draw flow.mmd --png flow.png --watch\neffect-diagram check flow.mmd --watch"
+        ),
+        text(
+          "watch-how",
+          "Each run after a change imports the config and those modules anew and builds the command's services " +
+            "and the config's layers afresh, the rasterizer among them. The build before it is released first: " +
+            "its finalizers run, so what a slot held open, a worker pool or a browser, is closed and not left " +
+            "behind. The layers are kept in Effect's `LayerRef`, so the runs between two changes share one build. " +
+            "A change stops a run still going. A run or a config that fails says why on stderr, and the next " +
+            "change runs it again. Ctrl-C stops the watch. `mcp` is never run again mid-session, since that would " +
+            "end the session its client holds: under `--watch` it runs once. A JSON file a flag names is not " +
+            "watched, and a module the config imports from another folder is read again only with the config."
+        ),
+        section("telemetry", "Traces, metrics and logs"),
+        text(
+          "telemetry-what",
+          "Every draw runs as spans ([With Effect](/guides/effect#spans)), and two flags, on any subcommand, send " +
+            "them somewhere. Both come before any `--`.\n\n" +
+            "- `--devtools[=url]` sends traces to Effect's DevTools, at `ws://localhost:34437` unless given a URL.\n" +
+            "- `--otlp[=url]` sends traces, metrics and logs to an OpenTelemetry collector as OTLP JSON over HTTP, " +
+            "at `http://localhost:4318` unless given a URL, under the service name `effect-diagram`. They are " +
+            "flushed when the command ends."
+        ),
+        code(
+          "telemetry-commands",
+          "sh",
+          "effect-diagram draw flow.mmd --devtools\n" +
+            "effect-diagram render reel.ts --to mp4 --otlp=http://collector.internal:4318"
+        ),
+        text(
+          "telemetry-env",
+          "The command's own knobs are environment variables, read once as it starts. A flag wins over its " +
+            "variable, and a malformed value (workers that are not a whole number) stops the command with one line " +
+            "on stderr.\n\n" +
+            "- `ED_OTLP_URL`: the collector `--otlp` would name.\n" +
+            "- `ED_DEVTOOLS`: the DevTools URL `--devtools` would name.\n" +
+            "- `ED_WORKERS`: draw PNG frames on this many worker threads; 0 or less, in place.\n" +
+            "- `ED_FFMPEG`: the ffmpeg to run, tried before the one on PATH.\n" +
+            "- `ED_LOG_LEVEL`: the least level logged on stderr (`Info` unless set).\n\n" +
+            "The library reads no environment at all: these belong to the command, and a config file's slots are " +
+            "set in the file."
         )
       ]
     })

@@ -86,6 +86,60 @@ export const homeOf = (view: Reading["snapshot"]["view"], doc: Document): State 
   return { ...s, poses: { ...s.poses, ...Site.posesOn(doc) } }
 }
 
+/**
+ * The page watched for what the character offers on: a drawing it offers coming into view (and a tick once it has
+ * stayed), a selection in a code block it offers, a search that finds nothing, and any change to the page. Each sent
+ * as a message; what it returns stops the watching.
+ */
+const watchPage = (rt: Runtime, send: (m: Msg) => void): () => void => {
+  const now = () => rt.win.performance.now()
+  const io = typeof IntersectionObserver !== "function" ? undefined : new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const block = e.target.id
+      send(Msg.Signalled({ signal: { _tag: e.isIntersecting ? "InView" : "OutOfView", block, at: now() } }))
+      if (e.isIntersecting) {
+        rt.win.setTimeout(() => send(Msg.Signalled({ signal: { _tag: "Tick", at: now() } })), 3050)
+      }
+    }
+  }, { threshold: 0.6 })
+  for (const id of rt.cast.offers.diagrams) {
+    const el = rt.doc.getElementById(id)
+    if (el !== null) io?.observe(el)
+  }
+  const onSelect = () => {
+    const sel = rt.doc.getSelection()
+    const node = sel?.anchorNode ?? null
+    const host = node === null
+      ? null
+      : (node instanceof Element ? node : node.parentElement)?.closest("pre[id]")
+    if (sel !== null && !sel.isCollapsed && host != null && rt.cast.offers.codes[host.id] !== undefined) {
+      send(Msg.Signalled({ signal: { _tag: "Selected", block: host.id, at: now() } }))
+    }
+  }
+  rt.doc.addEventListener("selectionchange", onSelect)
+  const mo = new MutationObserver((records) => {
+    if (
+      Array.some(records, (r) =>
+        r.type === "childList" &&
+        Array.some([...r.addedNodes], (n) => n instanceof Element && n.matches(".empty")))
+    ) {
+      send(Msg.Signalled({ signal: { _tag: "EmptySearch", at: now() } }))
+    }
+    send(Msg.Changed())
+  })
+  const watched = rt.doc.querySelector("main") ?? rt.doc.querySelector("#gallery")
+  if (watched !== null) mo.observe(watched, { childList: true, subtree: true })
+  const ro = typeof ResizeObserver !== "function" ? undefined : new ResizeObserver(() => send(Msg.Changed()))
+  ro?.observe(rt.doc.body)
+  send(Msg.Changed())
+  return () => {
+    io?.disconnect()
+    mo.disconnect()
+    ro?.disconnect()
+    rt.doc.removeEventListener("selectionchange", onSelect)
+  }
+}
+
 /** The mounts of one character, over its runtime, what its page names, and how its edits land. */
 export const mounts = (rt: Runtime, names: Names, land: Lands) => {
   const stepsOf = (s: string) =>
@@ -281,55 +335,7 @@ export const mounts = (rt: Runtime, names: Names, land: Lands) => {
     (_node: Element) =>
       Stream.callback<Msg>((queue) =>
         Effect.acquireRelease(
-          Effect.sync(() => {
-            const send = (m: Msg) => Queue.offerUnsafe(queue, m)
-            const now = () => rt.win.performance.now()
-            const io = typeof IntersectionObserver !== "function" ? undefined : new IntersectionObserver((entries) => {
-              for (const e of entries) {
-                const block = e.target.id
-                send(Msg.Signalled({ signal: { _tag: e.isIntersecting ? "InView" : "OutOfView", block, at: now() } }))
-                if (e.isIntersecting) {
-                  rt.win.setTimeout(() => send(Msg.Signalled({ signal: { _tag: "Tick", at: now() } })), 3050)
-                }
-              }
-            }, { threshold: 0.6 })
-            for (const id of rt.cast.offers.diagrams) {
-              const el = rt.doc.getElementById(id)
-              if (el !== null) io?.observe(el)
-            }
-            const onSelect = () => {
-              const sel = rt.doc.getSelection()
-              const node = sel?.anchorNode ?? null
-              const host = node === null
-                ? null
-                : (node instanceof Element ? node : node.parentElement)?.closest("pre[id]")
-              if (sel !== null && !sel.isCollapsed && host != null && rt.cast.offers.codes[host.id] !== undefined) {
-                send(Msg.Signalled({ signal: { _tag: "Selected", block: host.id, at: now() } }))
-              }
-            }
-            rt.doc.addEventListener("selectionchange", onSelect)
-            const mo = new MutationObserver((records) => {
-              if (
-                Array.some(records, (r) =>
-                  r.type === "childList" &&
-                  Array.some([...r.addedNodes], (n) => n instanceof Element && n.matches(".empty")))
-              ) {
-                send(Msg.Signalled({ signal: { _tag: "EmptySearch", at: now() } }))
-              }
-              send(Msg.Changed())
-            })
-            const watched = rt.doc.querySelector("main") ?? rt.doc.querySelector("#gallery")
-            if (watched !== null) mo.observe(watched, { childList: true, subtree: true })
-            const ro = typeof ResizeObserver !== "function" ? undefined : new ResizeObserver(() => send(Msg.Changed()))
-            ro?.observe(rt.doc.body)
-            send(Msg.Changed())
-            return () => {
-              io?.disconnect()
-              mo.disconnect()
-              ro?.disconnect()
-              rt.doc.removeEventListener("selectionchange", onSelect)
-            }
-          }),
+          Effect.sync(() => watchPage(rt, (m) => Queue.offerUnsafe(queue, m))),
           (stop) => Effect.sync(stop)
         )
       )

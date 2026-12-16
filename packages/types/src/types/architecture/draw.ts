@@ -19,7 +19,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, targetsOf } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says, targetsOf } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
@@ -69,14 +69,13 @@ const shapes = /*#__PURE__*/ memoize((glyphs: Readonly<Record<string, string>>):
 )
 
 /** Alt text: the title, the counts, and the first services. */
-export const describe = (model: ArchitectureDiagram): string => {
-  const head = model.title === undefined ? "An architecture diagram" : `${model.title}: an architecture diagram`
-  const first = Array.join(Array.map(model.services.slice(0, 4), (s) => s.label ?? s.id), "; ")
-  const counts = `${counted(model.services.length, "service", "services")} and ${
-    counted(model.edges.length, "edge", "edges")
-  }`
-  return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
-}
+export const describe = (model: ArchitectureDiagram): string =>
+  says({
+    title: model.title,
+    kind: "architecture diagram",
+    counts: [[model.services.length, "service", "services"], [model.edges.length, "edge", "edges"]],
+    items: namesOf(model.services)
+  })
 
 export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
   const problems: Array<Problem.Problem> = []

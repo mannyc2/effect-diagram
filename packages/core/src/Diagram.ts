@@ -51,7 +51,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import type * as Fit from "./Fit.ts"
 import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
-import { counted } from "./internal/kits/describe.ts"
+import { says } from "./internal/kits/describe.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import {
@@ -366,13 +366,13 @@ const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: st
   const counts = Array.flatMap(colls, ({ key }) => {
     const n = Part.elementsOf(doc, key).length
     const one = String.replace(String.replace(String.replace(key, /ies$/, "y"), /(ss|sh|ch|x)es$/, "$1"), /s$/, "")
-    return n === 0 ? [] : [counted(n, spoken(one), spoken(key))]
+    return n === 0 ? [] : [[n, spoken(one), spoken(key)] as const]
   })
   const lead = Option.orElse(
     Array.findFirst(catalog.collections, (c) => c.role === "node"),
     () => Array.head(catalog.collections)
   )
-  const labels = Option.match(lead, {
+  const items = Option.match(lead, {
     onNone: (): ReadonlyArray<string> => [],
     onSome: (c) => {
       const elements = Part.elementsOf(doc, c.key)
@@ -383,16 +383,14 @@ const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: st
       })
     }
   })
-  const words = spoken(name)
-  const a = `${/^[aeio]/.test(words) ? "an" : "a"} ${words} diagram`
   const title = doc["title"]
-  const head = typeof title === "string" && title !== "" ? `${title}: ${a}` : `A${String.slice(a, 1)}`
-  const all = counts.length < 2
-    ? Array.join(counts, "")
-    : `${Array.join(counts.slice(0, -1), ", ")} and ${counts.at(-1)}`
-  const more = labels.length > 4 ? ` and ${labels.length - 4} more` : ""
-  const named = labels.length === 0 ? "" : `: ${Array.join(labels.slice(0, 4), "; ")}${more}`
-  return `${head}${counts.length === 0 ? " with no parts" : ` of ${all}`}${named}.`
+  return says({
+    title: typeof title === "string" ? title : undefined,
+    kind: `${spoken(name)} diagram`,
+    counts,
+    detail: counts.length === 0 ? " with no parts" : "",
+    items
+  })
 }
 
 const describeWith = <M, E>(self: Diagram<M, E>, model: M): string =>

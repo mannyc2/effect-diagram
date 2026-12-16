@@ -516,25 +516,23 @@ export const drawing: Diagram.Drawing<Gantt> = (model, context) => {
 /** Alt text: the title, the counts, the span, and the first tasks. */
 export const describe = (model: Gantt): string => {
   const p = plan(model)
-  const head = model.title === undefined ? "A Gantt chart" : `${model.title}: a Gantt chart`
   const day = Time.format("%Y-%m-%d")
   const starts = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.start]))
   const ends = Array.flatMap(p.tasks, (t) => (t.start === undefined || t.end === undefined ? [] : [t.end]))
-  const span = starts.length === 0
-    ? ""
-    : ` from ${day(Number.ReducerMin.combineAll(starts))} to ${day(Number.ReducerMax.combineAll(ends))}`
   const sections = model.sections?.length ?? 0
-  const first = Array.join(
-    Array.map(model.tasks.slice(0, 4), (t, i) => {
+  return D.says({
+    title: model.title,
+    kind: "Gantt chart",
+    counts: [[model.tasks.length, "task", "tasks"]],
+    within: sections > 0 ? [sections, "section", "sections"] : undefined,
+    detail: starts.length === 0
+      ? ""
+      : `, from ${day(Number.ReducerMin.combineAll(starts))} to ${day(Number.ReducerMax.combineAll(ends))}`,
+    items: Array.map(model.tasks, (t, i) => {
       const s = p.tasks[i]?.start
       return s === undefined ? `${t.name} (no date)` : `${t.name} ${day(s)}`
-    }),
-    "; "
-  )
-  const within = sections > 0 ? ` in ${D.counted(sections, "section", "sections")}` : ""
-  return `${head} of ${D.counted(model.tasks.length, "task", "tasks")}${within}${span}${
-    first === "" ? "" : `: ${first}`
-  }.`
+    })
+  })
 }
 
 /** Wide, then narrow; neither has anything to tighten. */

@@ -13,7 +13,8 @@
  *   label (`cheapest`), lanes (`placeLane`, `packLanes1D`) and wrapping rows (`flowWrap`).
  * - The author's layout rules, for a type that places its parts itself: what a rule's targets name (`targetsOf`,
  *   `named`), `Nudge` after placement (`nudge`), or every rule reported unhonoured (`honorsNone`).
- * - The words a `describe` says: `counted` and `describeList`.
+ * - The words a `describe` says, one way for every type: `says` (the head, counts, names and lines), with `counted`,
+ *   `listed` and `namesOf`.
  * - A drawing as a visual of its parts (`partsOf`, each leaf sized as a `Sizing` says), and a drawing given as one
  *   (`pictured`: flowchart, sequence and pie draw theirs so).
  *

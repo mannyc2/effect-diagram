@@ -15,7 +15,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -40,15 +40,16 @@ const markers = {
 }
 
 /** Alt text: the title, the counts, and the first entities. */
-export const describe = (model: ErDiagram): string => {
-  const head = model.title === undefined ? "An entity-relationship diagram" : `${model.title}: an ER diagram`
-  const first = Array.join(Array.map(model.entities.slice(0, 4), (e) => e.label ?? e.id), "; ")
-  const [entities, relationships] = [model.entities.length, model.relationships.length]
-  const counts = `${counted(entities, "entity", "entities")} and ${
-    counted(relationships, "relationship", "relationships")
-  }`
-  return `${head} of ${counts}${first === "" ? "" : `: ${first}`}.`
-}
+export const describe = (model: ErDiagram): string =>
+  says({
+    title: model.title,
+    kind: "entity-relationship diagram",
+    counts: [
+      [model.entities.length, "entity", "entities"],
+      [model.relationships.length, "relationship", "relationships"]
+    ],
+    items: namesOf(model.entities)
+  })
 
 export const drawing: Diagram.Drawing<ErDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []

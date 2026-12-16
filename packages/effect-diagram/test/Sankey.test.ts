@@ -248,7 +248,7 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       expect(Array.some((yield* draw({ ...flow, outlined: true })).scene.marks, (k) => k.id === "nodes/b.halo")).toBe(
         true
       )
-      expect((yield* draw(flow)).scene.description).toBe("a Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
+      expect((yield* draw(flow)).scene.description).toBe("A Sankey diagram of 3 nodes and 2 flows: a to b 3; b to c 2.")
     }))
 
   it.effect("colours a band by its source, its target or one colour, and a bar by its node's colour", () =>

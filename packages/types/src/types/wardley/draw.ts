@@ -55,14 +55,13 @@ export const describe = (model: Wardley): string => {
   const to = (n: Node) => (n.evolve === undefined ? "" : `, heading to ${Math.round(n.evolve)}`)
   const at = (n: Node) =>
     `${nameOf(n)} (visibility ${Math.round(n.visibility)}, evolution ${Math.round(n.evolution)}${to(n)})`
-  const counts = `${D.counted(rest.length, "component", "components")} and ${
-    D.counted(model.links.length, "link", "links")
-  }`
-  return Array.join([
-    `${model.title ?? "A Wardley map"}: ${counts}.`,
-    ...(anchors.length === 0 ? [] : [`Anchors: ${Array.join(anchors, ", ")}.`]),
-    ...Array.map(rest, (n) => `- ${at(n)}`)
-  ], "\n")
+  return D.says({
+    title: model.title,
+    kind: "Wardley map",
+    counts: [[rest.length, "component", "components"], [model.links.length, "link", "links"]],
+    detail: anchors.length === 0 ? "" : `, anchored by ${D.listed(anchors)}`,
+    lines: Array.map(rest, (n) => `- ${at(n)}`)
+  })
 }
 
 /** What one plot draws with: its marks so far, measuring, its fonts and its scale. */

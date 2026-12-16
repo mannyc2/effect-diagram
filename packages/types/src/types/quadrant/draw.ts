@@ -42,16 +42,22 @@ const css = Chart.cssColor
 /** Alt text: the title, the kind, the axes, the quadrants' names and each point with where it is. */
 export const describe = (model: QuadrantChart): string => {
   const ends = (way: string, a: QuadrantChart["xAxis"]) =>
-    a === undefined ? "" : `; ${way} from ${a.low ?? "low"} to ${a.high ?? "high"}`
+    a === undefined ? [] : [`${way} from ${a.low ?? "low"} to ${a.high ?? "high"}`]
   const named = Array.flatMap(QUADRANTS, (q, i) => (model.quadrants?.[q] ? [`${PLACES[i]} ${model.quadrants[q]}`] : []))
-  const n = model.points.length
   const at = (p: Point) =>
     `${p.label} at ${Chart.formatNumber(p.x)}, ${Chart.formatNumber(p.y)} (${PLACES[quarter(p)]})`
-  return `${model.title === undefined ? "" : `${model.title}: `}a quadrant chart of ${n} point${n === 1 ? "" : "s"}${
-    ends("across", model.xAxis)
-  }${ends("up", model.yAxis)}${named.length === 0 ? "" : `; quadrants ${Array.join(named, ", ")}`}${
-    n === 0 ? "" : `: ${Array.join(Array.map(model.points, at), "; ")}`
-  }.`
+  const said = [...ends("across", model.xAxis), ...ends("up", model.yAxis)]
+  return D.says({
+    title: model.title,
+    kind: "quadrant chart",
+    counts: [[model.points.length, "point", "points"]],
+    detail: Array.join(
+      Array.map([...said, ...(named.length === 0 ? [] : [`quadrants ${D.listed(named)}`])], (s) => `, ${s}`),
+      ""
+    ),
+    items: Array.map(model.points, at),
+    most: Infinity
+  })
 }
 
 export const lint: ReadonlyArray<Diagram.Lint<QuadrantChart>> = [

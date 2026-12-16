@@ -14,7 +14,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, describeList } from "@effect-diagram/core/kit/Draw"
+import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -44,14 +44,16 @@ const row = (name: string, value: string | undefined, cap = false): Array<Array<
 
 /** Alt text: the title, the counts, and the first requirements. */
 export const describe = (model: RequirementDiagram): string =>
-  describeList(
-    model.title,
-    "requirement diagram",
-    `${counted(model.requirements.length, "requirement", "requirements")}, ${
-      counted(model.elements?.length ?? 0, "element", "elements")
-    } and ${counted(model.relations.length, "relation", "relations")}`,
-    model.requirements
-  )
+  says({
+    title: model.title,
+    kind: "requirement diagram",
+    counts: [
+      [model.requirements.length, "requirement", "requirements"],
+      [model.elements?.length ?? 0, "element", "elements"],
+      [model.relations.length, "relation", "relations"]
+    ],
+    items: namesOf(model.requirements)
+  })
 
 export const drawing: Diagram.Drawing<RequirementDiagram> = (model, context) => {
   const problems: Array<Problem.Problem> = []

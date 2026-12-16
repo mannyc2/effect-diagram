@@ -172,15 +172,22 @@ const grow = (model: Treemap) => {
 /** Alt text: the leaves and the total, then the tree as an indented list, each node with its value and share. */
 export const describe = (model: Treemap): string => {
   const { roots, leaves } = grow(model)
-  const [total, fmt] = [Number.sumAll(Array.map(roots, (b) => b.value)), formatter(model.valueFormat ?? ",")]
-  const out = [`${model.title ?? "A treemap"}: ${D.counted(leaves, "leaf", "leaves")}, ${fmt(total)} in all.`]
+  const total = Number.sumAll(Array.map(roots, (b) => b.value))
+  const fmt = formatter(model.valueFormat ?? ",")
+  const lines: Array<string> = []
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
-    out.push(`${String.repeat("  ", depth)}- ${b.n.name ?? b.n.id}: ${fmt(b.value)} (${share}%)`)
+    lines.push(`${String.repeat("  ", depth)}- ${b.n.name ?? b.n.id}: ${fmt(b.value)} (${share}%)`)
     for (const k of b.kids) visit(k, depth + 1)
   }
   for (const b of roots) visit(b, 0)
-  return Array.join(out, "\n")
+  return D.says({
+    title: model.title,
+    kind: "treemap",
+    counts: [[leaves, "leaf", "leaves"]],
+    detail: `, ${fmt(total)} in all`,
+    lines
+  })
 }
 
 /**

@@ -5,7 +5,7 @@
     {
       "agent": "draw it at 390 px",
       "answer": {
-        "words": "A sequence of 13 messages between 2 participants (Client, Server), starting: Client to Server: ClientHello + key_share + signature_algorithms + psk_key_exchange_modes + pre_shared_key; Server to Client: ServerHello + key_share + pre_shared_key; Server to Client: {EncryptedExtensions}.",
+        "words": "A sequence of 2 participants and 13 messages, between Client and Server: Client to Server: ClientHello + key_share + signature_algorithms + psk_key_exchange_modes + pre_shared_key; Server to Client: ServerHello + key_share + pre_shared_key; Server to Client: {EncryptedExtensions} and 10 more.",
         "png": [
           780,
           1438
@@ -15,7 +15,7 @@
     {
       "agent": "draw it at 1440 px",
       "answer": {
-        "words": "A sequence of 13 messages between 2 participants (Client, Server), starting: Client to Server: ClientHello + key_share + signature_algorithms + psk_key_exchange_modes + pre_shared_key; Server to Client: ServerHello + key_share + pre_shared_key; Server to Client: {EncryptedExtensions}.",
+        "words": "A sequence of 2 participants and 13 messages, between Client and Server: Client to Server: ClientHello + key_share + signature_algorithms + psk_key_exchange_modes + pre_shared_key; Server to Client: ServerHello + key_share + pre_shared_key; Server to Client: {EncryptedExtensions} and 10 more.",
         "png": [
           1638,
           1462

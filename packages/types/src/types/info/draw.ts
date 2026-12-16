@@ -13,7 +13,8 @@ import type { Info } from "./model.ts"
 /** The version of this library, written here so a drawing reads no file; a test holds it to package.json. */
 export const VERSION = "0.1.0-beta.2"
 
-export const describe = (_: Info): string => `An info diagram, drawn by effect-diagram ${VERSION}.`
+export const describe = (model: Info): string =>
+  D.says({ title: model.title, kind: "info diagram", detail: `, drawn by effect-diagram ${VERSION}` })
 
 export const drawing: Diagram.Drawing<Info> = (model, context) => {
   const [m, room] = [context.look.metrics, context.width]

@@ -16,7 +16,7 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { counted, describeList } from "@effect-diagram/core/kit/Draw"
+import { says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Cells from "@effect-diagram/core/kit/Grid"
 import * as Part from "@effect-diagram/doc/Part"
@@ -59,12 +59,15 @@ const arrow = (points: ReadonlyArray<string>): string => {
 /** Alt text: the title, the counts, and the first blocks. */
 export const describe = (model: BlockDiagram): string => {
   const shown = Array.filter(model.blocks, (b) => b.kind !== "space")
-  return describeList(
-    model.title,
-    "block diagram",
-    `${counted(shown.length, "block", "blocks")} and ${counted(model.edges.length, "edge", "edges")}`,
-    Array.map(shown, (b) => ({ id: b.id ?? "", label: b.label }))
-  )
+  return says({
+    title: model.title,
+    kind: "block diagram",
+    counts: [[shown.length, "block", "blocks"], [model.edges.length, "edge", "edges"]],
+    items: Array.flatMap(shown, (b) => {
+      const name = b.label ?? b.id
+      return name === undefined || name === "" ? [] : [name]
+    })
+  })
 }
 
 export const drawing: Diagram.Drawing<BlockDiagram> = (model, context) => {

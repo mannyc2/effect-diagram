@@ -59,10 +59,12 @@ const said = (n: Node): string => {
 
 /** Alt text: the title, the count, then each rule as text. */
 export const describe = (model: Railroad): string =>
-  Array.join([
-    `${model.title ?? "A railroad diagram"}: ${D.counted(model.rules.length, "rule", "rules")}.`,
-    ...Array.map(model.rules, (r) => `- ${r.name} = ${said(r.definition)}`)
-  ], "\n")
+  D.says({
+    title: model.title,
+    kind: "railroad diagram",
+    counts: [[model.rules.length, "rule", "rules"]],
+    lines: Array.map(model.rules, (r) => `- ${r.name} = ${said(r.definition)}`)
+  })
 
 /** A path's points: a start, straight lines and quarter turns (horizontal first, or vertical first). */
 const pen = (x: number, y: number) => {

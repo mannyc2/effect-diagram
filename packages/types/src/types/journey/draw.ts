@@ -196,14 +196,20 @@ const lint = (model: Journey): ReadonlyArray<Problem.Problem> => {
 
 /** Alt text: the title, the counts, the scores and the actors. */
 export const describe = (model: Journey): string => {
-  const head = model.title === undefined ? "A user journey" : `${model.title}: a user journey`
-  const [n, k, scores] = [model.tasks.length, model.sections?.length ?? 0, Array.map(model.tasks, (t) => t.score)]
-  const actors = Array.join(Array.dedupe(Array.flatMap(model.tasks, (t) => t.actors ?? [])).slice(0, 6), ", ")
-  const range = n === 0
+  const scores = Array.map(model.tasks, (t) => t.score)
+  const actors = Array.dedupe(Array.flatMap(model.tasks, (t) => t.actors ?? []))
+  const sections = model.sections?.length ?? 0
+  const range = scores.length === 0
     ? ""
     : `, scored ${Number.ReducerMin.combineAll(scores)} to ${Number.ReducerMax.combineAll(scores)} of 5`
-  const within = k > 0 ? ` in ${D.counted(k, "section", "sections")}` : ""
-  return `${head} of ${D.counted(n, "task", "tasks")}${within}${range}${actors === "" ? "" : ` (${actors})`}.`
+  return D.says({
+    title: model.title,
+    kind: "user journey",
+    counts: [[model.tasks.length, "task", "tasks"]],
+    within: sections > 0 ? [sections, "section", "sections"] : undefined,
+    detail: `${range}${actors.length === 0 ? "" : `, with ${D.listed(actors)}`}`,
+    items: Array.map(model.tasks, (t) => t.name)
+  })
 }
 
 /** Across, then down; neither has anything to tighten. */

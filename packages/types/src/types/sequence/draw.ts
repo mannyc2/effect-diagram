@@ -264,7 +264,6 @@ const paint = (model: Sequence, context: Diagram.DrawEnv, plan: L.Plan, extra: R
 
 /** Alt text: the title, who takes part, how many messages and blocks, and the first messages, by name. */
 export const describe = (model: Sequence): string => {
-  const names = Array.map(model.participants, (q) => q.label ?? q.id)
   // A reader hears the participants' names, as the drawing shows them, not their ids.
   const name = (id: string) =>
     Option.match(Array.findFirst(model.participants, (q) => q.id === id), {
@@ -273,18 +272,15 @@ export const describe = (model: Sequence): string => {
     })
   const messages = Array.filter(model.steps, (s): s is L.Message => s.type === "message")
   const blocks = Array.countBy(model.steps, (s) => L.BLOCKS.has(s.type))
-  const first = Array.join(
-    Array.map(
-      messages.slice(0, 3),
-      (s) => `${name(s.from)} to ${name(s.to)}${s.text === undefined ? "" : `: ${s.text}`}`
-    ),
-    "; "
-  )
-  const head = model.title === undefined ? "A sequence" : `${model.title}: a sequence`
-  const between = `${D.counted(names.length, "participant", "participants")} (${Array.join(names, ", ")})`
-  const among = `${D.counted(messages.length, "message", "messages")} between ${between}`
-  const within = blocks > 0 ? ` in ${D.counted(blocks, "block", "blocks")}` : ""
-  return `${head} of ${among}${within}${first === "" ? "" : `, starting: ${first}`}.`
+  return D.says({
+    title: model.title,
+    kind: "sequence",
+    counts: [[model.participants.length, "participant", "participants"], [messages.length, "message", "messages"]],
+    within: blocks > 0 ? [blocks, "block", "blocks"] : undefined,
+    detail: model.participants.length === 0 ? "" : `, between ${D.listed(D.namesOf(model.participants))}`,
+    items: Array.map(messages, (s) => `${name(s.from)} to ${name(s.to)}${s.text === undefined ? "" : `: ${s.text}`}`),
+    most: 3
+  })
 }
 
 /** The drawing's scene: lanes, else the list. */

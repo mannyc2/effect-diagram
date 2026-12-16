@@ -184,21 +184,20 @@ const lint = (model: Timeline): ReadonlyArray<Problem.Problem> => K.unused(model
 
 /** Alt text: the title, the counts, the first and last periods. */
 export const describe = (model: Timeline): string => {
-  const head = model.title === undefined ? "A timeline" : `${model.title}: a timeline`
-  const [n, k, first, last] = [
-    model.periods.length,
-    model.sections?.length ?? 0,
-    model.periods[0],
-    model.periods.at(-1)
-  ]
-  const span = first === undefined || last === undefined
-    ? ""
-    : first === last
-    ? `, ${first.name}`
-    : ` from ${first.name} to ${last.name}`
-  return `${head} of ${D.counted(n, "period", "periods")}${
-    k > 0 ? ` in ${D.counted(k, "section", "sections")}` : ""
-  }${span}.`
+  const first = model.periods[0]
+  const last = model.periods.at(-1)
+  const sections = model.sections?.length ?? 0
+  return D.says({
+    title: model.title,
+    kind: "timeline",
+    counts: [[model.periods.length, "period", "periods"]],
+    within: sections > 0 ? [sections, "section", "sections"] : undefined,
+    detail: first === undefined || last === undefined
+      ? ""
+      : first === last
+      ? `, ${first.name}`
+      : `, from ${first.name} to ${last.name}`
+  })
 }
 
 /** Across, then down; neither has anything to tighten. */

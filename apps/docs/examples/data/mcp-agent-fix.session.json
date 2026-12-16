@@ -57,7 +57,7 @@
     {
       "agent": "look at it at 390 px",
       "answer": {
-        "words": "bun run ready: a flowchart of 11 steps and 10 lines, starting: types: tsc, then effect-tsgo --strict, on every project; lint: oxlint and dprint check; tests: vitest: the package's tests and the bench's; laws: vitest: the laws every type passes.",
+        "words": "bun run ready: a flowchart of 11 steps and 10 lines: types: tsc, then effect-tsgo --strict, on every project; lint: oxlint and dprint check; tests: vitest: the package's tests and the bench's; laws: vitest: the laws every type passes and 7 more.",
         "problems": [],
         "png": true
       }

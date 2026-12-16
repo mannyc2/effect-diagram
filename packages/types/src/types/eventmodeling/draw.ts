@@ -320,11 +320,14 @@ export const drawing: Diagram.Drawing<EventModeling> = (model, context) => {
 
 /** Alt text: the title, the counts, the lanes. */
 export const describe = (model: EventModeling): string => {
-  const head = model.title === undefined ? "An event model" : `${model.title}: an event model`
   const lanes = Array.map(resolve(model).lanes, (l) => l.name)
-  return `${head} of ${D.counted(model.frames.length, "frame", "frames")} in ${
-    D.counted(lanes.length, "lane", "lanes")
-  }${lanes.length > 0 ? ` (${Array.join(lanes.slice(0, 8), ", ")})` : ""}.`
+  return D.says({
+    title: model.title,
+    kind: "event model",
+    counts: [[model.frames.length, "frame", "frames"]],
+    within: [lanes.length, "lane", "lanes"],
+    items: lanes
+  })
 }
 
 /**

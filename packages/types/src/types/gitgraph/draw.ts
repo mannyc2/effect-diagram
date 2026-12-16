@@ -238,14 +238,15 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
 
 /** Alt text: the title, the counts, the branches, the merges. */
 export const describe = (model: GitGraph): string => {
-  const head = model.title === undefined ? "A git graph" : `${model.title}: a git graph`
   const merges = Array.countBy(model.commits, (c) => c.merge !== undefined)
-  const names = Array.join(Array.map(model.branches.slice(0, 6), (b) => b.name ?? b.id), ", ")
-  const of = `${D.counted(model.commits.length, "commit", "commits")} on ${
-    D.counted(model.branches.length, "branch", "branches")
-  }`
-  const merged = merges === 0 ? "" : `, ${merges} of them ${merges === 1 ? "a merge" : "merges"}`
-  return `${head} of ${of}${names === "" ? "" : ` (${names})`}${merged}.`
+  return D.says({
+    title: model.title,
+    kind: "git graph",
+    counts: [[model.commits.length, "commit", "commits"]],
+    within: [model.branches.length, "branch", "branches"],
+    detail: merges === 0 ? "" : `, ${D.counted(merges, "merge", "merges")} among them`,
+    items: Array.map(model.branches, (b) => b.name ?? b.id)
+  })
 }
 
 /** Wide, then the rail; neither has anything to tighten. */

@@ -145,16 +145,14 @@ export const drawing: Diagram.Drawing<Kanban> = (model, context) => {
 }
 
 /** Alt text: the title, the counts, the columns with how many cards each. */
-export const describe = (model: Kanban): string => {
-  const head = model.title === undefined ? "A kanban board" : `${model.title}: a kanban board`
-  const each = Array.map(
-    model.columns.slice(0, 8),
-    (c) => `${c.name} ${Array.countBy(model.cards, (d) => d.column === c.id)}`
-  )
-  return `${head} of ${D.counted(model.cards.length, "card", "cards")} in ${
-    D.counted(model.columns.length, "column", "columns")
-  }${each.length > 0 ? ` (${Array.join(each, ", ")})` : ""}.`
-}
+export const describe = (model: Kanban): string =>
+  D.says({
+    title: model.title,
+    kind: "kanban board",
+    counts: [[model.cards.length, "card", "cards"]],
+    within: [model.columns.length, "column", "columns"],
+    items: Array.map(model.columns, (c) => `${c.name} ${Array.countBy(model.cards, (d) => d.column === c.id)}`)
+  })
 
 /**
  * What the wide form needs, before a card is measured: the columns across as the drawing solves them (their one

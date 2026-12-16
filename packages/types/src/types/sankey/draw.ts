@@ -89,13 +89,14 @@ const loopOf = (model: Sankey): string | undefined => {
 const valueOf = (model: Sankey, v: number) => `${model.prefix ?? ""}${Chart.formatNumber(v)}${model.suffix ?? ""}`
 
 /** Alt text: the title, the kind, and each flow. */
-export const describe = (model: Sankey): string => {
-  const [n, k] = [model.nodes.length, model.links.length]
-  const flows = Array.map(model.links, (l) => `${l.source} to ${l.target} ${valueOf(model, l.value)}`)
-  return `${model.title === undefined ? "" : `${model.title}: `}a Sankey diagram of ${n} node${
-    n === 1 ? "" : "s"
-  } and ${k} flow${k === 1 ? "" : "s"}${k === 0 ? "" : `: ${Array.join(flows, "; ")}`}.`
-}
+export const describe = (model: Sankey): string =>
+  D.says({
+    title: model.title,
+    kind: "Sankey diagram",
+    counts: [[model.nodes.length, "node", "nodes"], [model.links.length, "flow", "flows"]],
+    items: Array.map(model.links, (l) => `${l.source} to ${l.target} ${valueOf(model, l.value)}`),
+    most: Infinity
+  })
 
 export const lint: ReadonlyArray<Diagram.Lint<Sankey>> = [
   (model) =>

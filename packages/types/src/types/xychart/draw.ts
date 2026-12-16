@@ -12,7 +12,7 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
-import { counted } from "@effect-diagram/core/kit/Draw"
+import { says } from "@effect-diagram/core/kit/Draw"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
@@ -75,16 +75,19 @@ export const lint: ReadonlyArray<Diagram.Lint<XyChart>> = [
 export const describe = (model: XyChart): string => {
   const bars = Array.countBy(model.series, (s) => s.kind === "bar")
   const lines = model.series.length - bars
-  const kinds = Array.join(
-    Array.filter([bars > 0 ? `${bars} bar series` : "", lines > 0 ? `${lines} line series` : ""], (s) => s !== ""),
-    " and "
-  ) || "no series"
-  const first = Array.join(Array.map(model.rows.slice(0, 5), (r) => r.label), ", ")
-  const over = model.rows.length === 0
-    ? ""
-    : ` over ${counted(model.rows.length, "category", "categories")} (${first}${model.rows.length > 5 ? ", ..." : ""})`
+  const counts = [
+    ...(bars > 0 ? [[bars, "bar series", "bar series"] as const] : []),
+    ...(lines > 0 ? [[lines, "line series", "line series"] as const] : [])
+  ]
   const up = model.y?.title === undefined ? "" : `, ${model.y.title} up`
-  return `${model.title === undefined ? "" : `${model.title}: `}a chart of ${kinds}${over}${up}.`
+  return says({
+    title: model.title,
+    kind: "chart",
+    counts,
+    within: model.rows.length === 0 ? undefined : [model.rows.length, "category", "categories"],
+    detail: `${counts.length === 0 ? " of no series" : ""}${up}`,
+    items: Array.map(model.rows, (r) => r.label)
+  })
 }
 
 type SeriesColour = { colour: string; dash?: ReadonlyArray<number> | undefined; opacity?: number | undefined }

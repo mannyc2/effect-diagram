@@ -1,7 +1,7 @@
 /**
  * The library's source as one tree, as it read before the package was split: the `src/` folders of `effect-diagram`
  * and of every workspace package it depends on (the groups of docs/layout.md), each file by its path from its `src/`
- * (`internal/scene/svg.ts`). The umbrella re-exports each group's entry at the entry's own path (its `src/Svg.ts` is
+ * (`internal/svg/writer.ts`). The umbrella re-exports each group's entry at the entry's own path (its `src/Svg.ts` is
  * `export * from "@effect-diagram/render/Svg"`), so a path it shares with a group is the group's file, and the
  * re-export is left out. Before the split the tree is packages/effect-diagram/src alone.
  */
@@ -21,7 +21,7 @@ export const UMBRELLA = "effect-diagram"
 
 /** A file of the library's source. */
 export interface SourceFile {
-  /** Its path from its package's `src/`: `internal/scene/svg.ts`. */
+  /** Its path from its package's `src/`: `internal/svg/writer.ts`. */
   readonly path: string
   /** The file, absolute. */
   readonly file: string

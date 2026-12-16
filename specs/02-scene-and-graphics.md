@@ -449,7 +449,7 @@ merged tree and diagram output unchanged. Laws: 8 `VisualLaws` (`ownership`, `cy
   check that a `customLayout` `(key, version)` always names one closure; async custom layouts re-run Stage 1 (at most
   64 times).
 - `Viewport.vertical` has default safe margins (top 220, bottom 420); `Camera.InterpolateOptions` gains `span` (the
-  screen width a flight is planned for); Color exports `outsideOf` and `toOklab` for the laws.
+  screen width a flight is planned for); Color exports `toOklab` for the laws (`outsideOf` went in the 2026-12-16 cleanup: one gamut map).
 
 ### M6 (2026-12-16, branch `v2/m6-phase01`)
 

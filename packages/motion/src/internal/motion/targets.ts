@@ -8,6 +8,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import { clamp01 } from "./curve.ts"
 import { alphaOf, entering, type Entrance, type State } from "./presets.ts"
+import { answers, copyId } from "./step.ts"
 import { faded } from "./tween.ts"
 
 type Mark = Scene.Mark
@@ -136,7 +137,7 @@ export const visible = (
     const held = v.entrance.kinetic || named.groups.has(v.name)
     if (held && wraps?.has(v) !== true) {
       wraps ??= new Map()
-      wraps.set(v, { name: v.name, id: `${v.name}~${v.order}`, state: entering(v.entrance, x) })
+      wraps.set(v, { name: v.name, id: copyId(v.name, v.order), state: entering(v.entrance, x) })
     }
     if (v.entrance.draw && isOpen(m)) {
       marks.push({ ...m, outline: Scene.trim(m.outline, 0, clamp01(v.entrance.ease(x))) })
@@ -149,7 +150,7 @@ export const visible = (
 const plain = (s: State): boolean =>
   s.pose === undefined && s.opacity >= 1 && s.blur <= 0 && (s.wipe === undefined || s.wipe.share >= 1)
 
-const blurName = (radius: number) => `~blur-${radius}`
+const blurName = (radius: number) => copyId("", `blur-${radius}`)
 
 /** The cut a wipe makes of `b` (a few px wider, so strokes on its edge show), `share` of it shown. */
 const wiped = (b: Scene.Box, wipe: NonNullable<State["wipe"]>): Scene.ClipShape => {
@@ -213,10 +214,7 @@ const wrapGroups = (at: Wrapping, w: Wrap, holders: ReadonlyArray<string>): Read
 
 /** Marks by id or part held in a group made for them, one per group they sit in; none when the name picks none. */
 const wrapMarks = (at: Wrapping, w: Wrap): ReadonlyArray<string> | undefined => {
-  const picked = Array.filter(
-    at.current.marks,
-    (m) => m.id === w.name || m.part === w.name || m.parts?.includes(w.name) === true
-  )
+  const picked = Array.filter(at.current.marks, (m) => answers(m, w.name))
   if (picked.length === 0) return undefined
   const parents = Array.dedupe(Array.map(picked, (m) => m.group))
   const into = new Map(Array.map(parents, (p, k) => [p, idOf(w, k)] as const))
@@ -281,7 +279,5 @@ export const touched = (
 export const picker = (scene: Scene.Scene, name: string): (m: Mark) => boolean => {
   const isGroup = scene.groups !== undefined && Array.some(scene.groups, (g) => g.id === name)
   const byId = isGroup ? new Map(Array.map(scene.groups ?? [], (g) => [g.id, g] as const)) : undefined
-  return (m) =>
-    m.id === name || m.part === name || m.parts?.includes(name) === true ||
-    (byId !== undefined && chainOf(byId, m).includes(name))
+  return (m) => answers(m, name) || (byId !== undefined && chainOf(byId, m).includes(name))
 }

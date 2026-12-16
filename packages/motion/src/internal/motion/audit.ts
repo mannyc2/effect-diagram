@@ -10,9 +10,9 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import type * as Motion from "./motionTypes.ts"
-import type { Spot } from "./place.ts"
 import { presetOf } from "./presets.ts"
+import type * as Motion from "./step.ts"
+import { picksIn, type Spot } from "./step.ts"
 import { insideOf } from "./timeline.ts"
 
 /** What `audit` checks against: how often it looks, the least text size, and the box text keeps to. */
@@ -121,11 +121,6 @@ const sampled = (
     (run): Motion.Finding => ({ start: run.first, end: run.last, problem: run.problem })
   )
 
-/** Whether a name picks something in a scene: a mark by id, a part by key, or a group by id. */
-const picks = (scene: Scene.Scene, name: string) =>
-  Array.some(scene.marks, (m) => m.id === name || m.part === name || m.parts?.includes(name) === true) ||
-  (scene.groups !== undefined && Array.some(scene.groups, (g) => g.id === name))
-
 /** The names a step gives, each with where it is in the step. */
 const namesOf = (step: Spot["step"]): ReadonlyArray<readonly [string, string]> => {
   switch (step._tag) {
@@ -160,7 +155,7 @@ const named = (
     }
   }
   for (const [name, at] of namesOf(step)) {
-    if (!picks(scene, name)) out.push(found(Problem.make("dangling-ref", `${path}${at}`, `nothing is named ${name}`)))
+    if (!picksIn(scene, name)) out.push(found(Problem.make("dangling-ref", `${path}${at}`, `nothing is named ${name}`)))
   }
   const cue = step.start
   if (cue?._tag === "Cue" && !Array.some(options.narration ?? [], (w) => w.word === cue.word)) {

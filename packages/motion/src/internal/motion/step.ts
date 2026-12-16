@@ -1,14 +1,23 @@
-/** The motion types `Motion` shares with its implementation (`./*.ts` here); `Motion` re-exports them. */
+/**
+ * The step AST every timeline plays, and what motion's modules share: the types `Motion` re-exports, where each step
+ * sits on the time line (`place`), the channels a clip writes, the ids copies of a mark take (`copyId`), a time
+ * parsed once (`ms`), and the prototype each of motion's values is made on (`protoOf`).
+ */
+import type * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Curves from "@effect-diagram/morph/Curve"
 import type * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type * as Units from "@effect-diagram/scene/Units"
+import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
+import type * as Visual from "@effect-diagram/scene/Visual"
+import * as Array from "effect/Array"
 import type * as Duration from "effect/Duration"
-import type * as Inspectable from "effect/Inspectable"
-import type * as Pipeable from "effect/Pipeable"
+import * as Inspectable from "effect/Inspectable"
+import * as Option from "effect/Option"
+import * as Pipeable from "effect/Pipeable"
+import type { Position } from "../../Position.ts"
 
 /** The brand every timeline carries. */
 export const TimelineTypeId = "~effect-diagram/motion/Timeline" as const
@@ -30,7 +39,7 @@ export type Overwrite = "none" | "auto" | "all"
 /**
  * How a value moves from where it was to where it goes: a curve as data (`Look.CurveSpec`: a name, a Bezier, a spring
  * or steps), or a curve itself (`@effect-diagram/morph/Curve`: `Curve.spring`, `Curve.custom`...), as a transition
- * takes either. A timeline's spec (`Motion.SpecSchema`) keeps data alone.
+ * takes either. A timeline's spec (`SpecSchema`) keeps data alone.
  */
 export type Curve = Look.CurveSpec | Curves.Curve
 
@@ -244,9 +253,212 @@ export interface TimelineOptions {
   readonly reveal?: Preset | undefined
 }
 
+// ── Clips ───────────────────────────────────────────────────────────────────────────────────────────
+
+export const ClipTypeId = "~effect-diagram/motion/Clip" as const
+export type ClipTypeId = typeof ClipTypeId
+
+/** What a clip acts on: a visual's ref, a part, a selection of parts, a mark, part or group id, or several. */
+export type Target =
+  | Visual.Ref
+  | Part.Ref
+  | Part.Select
+  | string
+  | ReadonlyArray<Visual.Ref | Part.Ref | string>
+
+/**
+ * A piece of motion with no place yet (`Pipeable`, `Inspectable`). Iterable, as an Effect is: `yield* clip` in a
+ * `Motion.gen` body places it (it yields itself, once, and gives nothing back).
+ */
+export interface Clip extends Pipeable.Pipeable, Inspectable.Inspectable {
+  readonly [ClipTypeId]: ClipTypeId
+  /** Its name: what it is (`reveal`, `all`...); placed, its id is `<n>:<name>`. */
+  readonly id: string
+  /** Its length in ms, alone (a `show` that is a timeline's first lasts no time there). */
+  readonly durationMs: number
+  /** The clip itself, once: what `yield*` hands a `Motion.gen` body's timeline. */
+  readonly [Symbol.iterator]: () => Generator<Clip, void, unknown>
+}
+
+/** Where a clip with a place of its own goes: a position, or a word of the narration. */
+export type Anchor = Position | { readonly _tag: "Cue"; readonly word: string; readonly offsetMs: number }
+
+/** A timeline's clips, each with its place and how it writes over earlier ones, and what the timeline is built with. */
+export interface Source {
+  readonly entries: ReadonlyArray<Entry>
+  readonly options: TimelineOptions
+  readonly fade?: number | undefined
+}
+
+/** A clip as added to a timeline: its place, and how its animations meet earlier ones. */
+export interface Entry {
+  readonly clip: Clip
+  readonly position: Anchor | undefined
+  readonly composite?: Composite | undefined
+  readonly overwrite?: Overwrite | undefined
+}
+
 /** A problem a timeline shows, and from when to when (ms). */
 export interface Finding {
   readonly start: number
   readonly end: number
   readonly problem: Problem.Problem
+}
+
+// ── Shared kit ──────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What a clip writes of a target, for the timeline to find two clips replacing the same: when it shows
+ * (`visibility`), where it is (`position`), and what keyframes animate (`pose`, `opacity`, `blur`, `trim`).
+ */
+export type Channel = "visibility" | "position" | KeyframeChannel
+
+/** The channels a keyframe animates. */
+export type KeyframeChannel = "pose" | "opacity" | "blur" | "trim"
+
+/** Every keyframe channel, in the order a clip names them. */
+export const KEYFRAME_CHANNELS: ReadonlyArray<KeyframeChannel> = ["pose", "opacity", "blur", "trim"]
+
+/** The keyframe channels some keyframes write. */
+export const channelsOf = (keyframes: ReadonlyArray<Keyframe>): ReadonlyArray<KeyframeChannel> =>
+  Array.filter(KEYFRAME_CHANNELS, (c) => Array.some(keyframes, (k) => k[c] !== undefined))
+
+/**
+ * The id of a copy of `base` motion draws (`<base>~<tag>`): a flash's `id~flash0`, a camera's `~camera`, a host
+ * group's `id~o1`. One form, so a copy never takes a mark's own id.
+ */
+export const copyId = (base: string, tag: string | number): string => `${base}~${tag}`
+
+/** The first copy id of `base` (`~<prefix>1`, `~<prefix>2`...) that `taken` doesn't hold. */
+export const freshCopyId = (base: string, prefix: string, taken: ReadonlySet<string>): string => {
+  let n = 1
+  while (taken.has(copyId(base, `${prefix}${n}`))) n++
+  return copyId(base, `${prefix}${n}`)
+}
+
+/** Whether a mark answers to a name: its id, its part's key, or a part it shows. */
+export const answers = (m: Scene.Mark, name: string): boolean =>
+  m.id === name || m.part === name || m.parts?.includes(name) === true
+
+/** Whether a name picks something in a scene: a mark that answers to it, or a group by id. */
+export const picksIn = (scene: Scene.Scene, name: string): boolean =>
+  Array.some(scene.marks, (m) => answers(m, name)) ||
+  (scene.groups !== undefined && Array.some(scene.groups, (g) => g.id === name))
+
+/** A time as given (`Duration.Input`, a number is ms), parsed once into ms and checked for its kind. */
+export const ms = (input: Duration.Input, kind: Units.DurationKind = "clip"): number => Units.millisUnsafe(input, kind)
+
+/**
+ * The prototype one of motion's values is made on: Effect's `pipe`, and `toJSON`, `toString` and `inspect` as `json`
+ * gives it, with `own` (its brand, its methods) over them.
+ */
+export const protoOf = <A>(json: (self: A) => unknown, own: object): object =>
+  Object.assign(
+    Object.create(Pipeable.Prototype),
+    {
+      toJSON(this: A) {
+        return json(this)
+      },
+      toString(this: A) {
+        return Inspectable.toStringUnknown(json(this))
+      },
+      [Inspectable.NodeInspectSymbol](this: A) {
+        return json(this)
+      }
+    },
+    own
+  )
+
+// ── Placing steps ───────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Where each step sits on the time line: after the step before it (or with it, at a time, on a narrated word, an
+ * offset from there); a parallel's steps together, a sequence's one after another, each ending with its last. Pure.
+ */
+export type Window = { readonly start: number; readonly end: number }
+export type Narration = ReadonlyArray<{ readonly word: string; readonly time: number }>
+/** A step that is not a parallel or a sequence. */
+export type Leaf = Exclude<Step, { readonly _tag: "Parallel" | "Sequence" }>
+
+/** A leaf where it sits, the top-level step it belongs to, and where it is in the steps (`/steps/2/steps/0`). */
+export interface Spot extends Window {
+  readonly step: Leaf
+  readonly top: number
+  readonly path: string
+}
+
+/** Where the steps before one put it: the end of the one before, its start, and the start of the group they are in. */
+interface Cursor {
+  readonly cursor: number
+  readonly previous: number
+  readonly origin: number
+  readonly parallel: boolean
+}
+
+/** When the narration says `word` first, if it does: where a step's `Cue` start and a clip's `Cue` anchor both go. */
+export const cueAt = (narration: Narration, word: string): Option.Option<number> =>
+  Option.map(Array.findFirst(narration, (w) => w.word === word), (w) => w.time)
+
+const offsetOf = (s: { readonly offset?: number | undefined }) =>
+  s.offset !== undefined && Number.isFinite(s.offset) ? s.offset : 0
+
+/** When a step starts: a time that is not finite, or a word nobody says, leaves it where it would have started. */
+export const startOf = (s: Start | undefined, narration: Narration, at: Cursor): number => {
+  if (s === undefined) return at.parallel ? at.origin : at.cursor
+  switch (s._tag) {
+    case "After":
+      return at.cursor + offsetOf(s)
+    case "With":
+      return at.previous + offsetOf(s)
+    case "At":
+      return Number.isFinite(s.time) ? s.time : at.cursor
+    case "Cue":
+      return Option.match(cueAt(narration, s.word), {
+        onNone: () => at.cursor,
+        onSome: (time) => time + offsetOf(s)
+      })
+  }
+}
+
+/**
+ * Every leaf where it starts and ends, in the order the steps give them, and each top-level step's window. `length`
+ * says how long a leaf placed at `start` lasts (a show's depends on the shows before it).
+ */
+export const place = (
+  steps: ReadonlyArray<Step>,
+  narration: Narration,
+  length: (step: Leaf, start: number) => number
+): { readonly spots: ReadonlyArray<Spot>; readonly windows: Array<Window> } => {
+  const [spots, windows]: [Array<Spot>, Array<Window>] = [[], []]
+  // A group's window, and where what follows it starts: a parallel's end, a sequence's last step's end (so
+  // `after` sequencing is associative, negative offsets included).
+  const walk = (
+    list: ReadonlyArray<Step>,
+    at: Cursor,
+    top: number | undefined,
+    path: string
+  ): Window & { readonly tail: number } => {
+    let [cursor, previous, end] = [at.cursor, at.previous, at.origin]
+    Array.forEach(list, (step, i) => {
+      const start = startOf(step.start, narration, { ...at, cursor, previous })
+      const [here, t] = [`${path}/${i}`, top ?? i]
+      let w: Window
+      let tail: number
+      if (step._tag === "Parallel" || step._tag === "Sequence") {
+        const inner = { cursor: start, previous: start, origin: start, parallel: step._tag === "Parallel" }
+        const g = walk(step.steps, inner, t, `${here}/steps`)
+        w = { start: g.start, end: g.end }
+        tail = step._tag === "Sequence" ? g.tail : g.end
+      } else {
+        w = { start, end: start + length(step, start) }
+        tail = w.end
+        spots.push({ ...w, step, top: t, path: here })
+      }
+      if (top === undefined) windows.push(w)
+      ;[previous, cursor, end] = [w.start, tail, Math.max(end, w.end)]
+    })
+    return { start: at.origin, end, tail: list.length === 0 ? at.origin : cursor }
+  }
+  walk(steps, { cursor: 0, previous: 0, origin: 0, parallel: false }, undefined, "/steps")
+  return { spots, windows }
 }

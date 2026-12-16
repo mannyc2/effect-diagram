@@ -4,9 +4,8 @@
  */
 import * as Transitions from "@effect-diagram/morph/Transition"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import * as Units from "@effect-diagram/scene/Units"
-import type * as Duration from "effect/Duration"
 import { clamp01, nonNeg } from "./curve.ts"
+import { ms } from "./step.ts"
 
 /** A transition's length (ms) when its options give none. */
 export const DURATION = 200
@@ -15,7 +14,7 @@ export const FADE = 150
 
 /** A transition's length in ms, as its options give it (`DURATION` unless they do). */
 export const durationOf = (options: Transitions.TransitionOptions | undefined): number =>
-  options?.duration === undefined ? DURATION : nonNeg(Units.millisUnsafe(options.duration), DURATION)
+  options?.duration === undefined ? DURATION : nonNeg(ms(options.duration), DURATION)
 
 /** A transition between two scenes. */
 export const between = (
@@ -37,16 +36,6 @@ export const reducedTransition = (
   m: Transitions.Transition,
   o?: { readonly fade?: number | undefined }
 ): Transitions.Transition => Transitions.reduced(m, o)
-
-/** A transition drawn another way at each ms: its ends and length kept, `sample` (and `at`) replaced. */
-export const retimed = (
-  tr: Transitions.Transition,
-  sample: (ms: number) => Scene.Scene
-): Transitions.Transition =>
-  Object.assign(Object.create(Object.getPrototypeOf(tr)), tr, {
-    sample,
-    at: (time: Duration.Input) => sample(Units.millisUnsafe(time, "offset"))
-  })
 
 /** A mark at `f` of its opacity; `f` is held to 0 to 1, so a curve past its end never shows a mark more than drawn. */
 export const faded = (m: Scene.Mark, f: number): Scene.Mark => ({

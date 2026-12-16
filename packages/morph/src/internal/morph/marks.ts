@@ -200,9 +200,19 @@ export type Shape = Scene.Rect | Scene.Ellipse | Scene.Path
 export const isShape = (m: Mark): m is Shape => m._tag === "Rect" || m._tag === "Ellipse" || m._tag === "Path"
 
 /** A shape's fields but its kind and geometry: what a path it morphs into keeps. */
-export const identity = (m: Shape) =>
-  m._tag === "Rect"
-    ? (({ _tag: _t, height: _h, radius: _r, width: _w, x: _x, y: _y, ...rest }) => rest)(m)
-    : m._tag === "Ellipse"
-    ? (({ _tag: _t, cx: _x, cy: _y, rx: _w, ry: _h, ...rest }) => rest)(m)
-    : (({ _tag: _t, outline: _o, ...rest }) => rest)(m)
+export const identity = (m: Shape) => {
+  switch (m._tag) {
+    case "Rect": {
+      const { _tag: _t, height: _h, radius: _r, width: _w, x: _x, y: _y, ...rest } = m
+      return rest
+    }
+    case "Ellipse": {
+      const { _tag: _t, cx: _x, cy: _y, rx: _w, ry: _h, ...rest } = m
+      return rest
+    }
+    case "Path": {
+      const { _tag: _t, outline: _o, ...rest } = m
+      return rest
+    }
+  }
+}

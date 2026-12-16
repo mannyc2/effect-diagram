@@ -15,16 +15,15 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
-import { fit, leadIn, type Span } from "./fit.ts"
 import { frameAt, frameLength, frameMillis, onNanos, snap } from "./frames.ts"
+import type { Rows, State } from "./line.ts"
+import * as Tracks from "./line.ts"
 import * as Manners from "./manner.ts"
+import type { Inner, Mixer } from "./mix.ts"
 import * as Mixes from "./mix.ts"
-import type { Inner, Mixer } from "./mixTypes.ts"
 import * as Moves from "./move.ts"
 import { Page } from "./pageTypes.ts"
-import type { Rows, State } from "./planTypes.ts"
 import { type Actor, type Entry, type Focus, FrameRate, type Key, type Move, type ScriptError } from "./scriptTypes.ts"
-import * as Tracks from "./track.ts"
 
 /** What the plan may be told besides the script: the narration's words on their times, and a seed. */
 export interface PlanOptions {
@@ -87,8 +86,7 @@ const endVelocity = <S, R>(
       Tracks.evaluate(segment, segment.end - dt, undefined, line),
       Tracks.evaluate(segment, segment.end, undefined, line)
     ], { concurrency: 1 })
-    const [x, y] = [mixer.read(a), mixer.read(b)]
-    return mixer.write(b, Array.map(y, (v, i) => ((v - (x[i] ?? v)) / dt) * 1000))
+    return Mixes.velocity(mixer, a, b, dt)
   })
 
 /** Places a move's keys from `start`, each joined from the one before, hit-stops held; returns where it ends. */
@@ -419,6 +417,22 @@ const placeLayers = /*#__PURE__*/ Effect.fnUntraced(
   }
 )
 
+/**
+ * A fact due by a deadline, and no time of its own: its moment on the last frame by then, at the latest. A deadline
+ * already gone stays where it was, so how late it lands is told from it.
+ */
+const deadlineOf = <S, R>(st: State<S, R>, deadline: number | undefined): number | undefined => {
+  if (deadline === undefined) return undefined
+  return deadline > 0 ? frameMillis(st.rate, frameAt(st.rate, deadline)) : deadline
+}
+
+/** Places a move's body: a moving body on its keys, a still one held, or nothing when it stays where it stands. */
+const placeMove = <S, R>(st: State<S, R>, move: Move<S, R>, pin: Pin, free: number) => {
+  if (!Moves.isStill(move)) return placeBody(st, move, pin, free)
+  if (st.same(Moves.bodyEnd(move), st.at)) return Effect.succeed(placeNothing(st, pin, free))
+  return placeStill(st, move, pin, free)
+}
+
 /** Plans one fact: its state, its move fitted to its pin, its layers. */
 const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   st: State<S, R>,
@@ -435,13 +449,7 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   const next = updated.value
   st.rows.states.push(next)
   const pinned = said === undefined ? undefined : snap(st.rate, said)
-  // A fact due by a deadline, and no time of its own: its moment on the last frame by then, at the latest. A deadline
-  // already gone stays where it was, so how late it lands is told from it.
-  const deadline = said !== undefined || entry.deadline === undefined
-    ? undefined
-    : entry.deadline > 0
-    ? frameMillis(st.rate, frameAt(st.rate, entry.deadline))
-    : entry.deadline
+  const deadline = said === undefined ? deadlineOf(st, entry.deadline) : undefined
   const free = Math.max(st.free, said === undefined ? st.lastEnd + st.hold : -Infinity)
   const by = pinned ?? deadline
   const room = {
@@ -461,11 +469,7 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   const target = pinned ?? (deadline === undefined ? undefined : dueBy(st, move, found.index, free, deadline))
   const due = pinned === undefined && target !== undefined
   const pin: Pin = { index: found.index, target, due, fact: i, id: stringField(entry.fact, "id") }
-  const end = !Moves.isStill(move)
-    ? yield* placeBody(st, move, pin, free)
-    : st.same(Moves.bodyEnd(move), st.at)
-    ? placeNothing(st, pin, free)
-    : yield* placeStill(st, move, pin, free)
+  const end = yield* placeMove(st, move, pin, free)
   st.lastEnd = yield* placeLayers(st, move, pin, end)
   // Where the actor stands once it is free, layers and all: the next move starts from it.
   st.at = Moves.end(move)
@@ -573,6 +577,31 @@ export const foldEntries = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
   return st
 })
 
+/** A plan's copy, its rows copied: what folding more onto it changes, the plan copied stays as it was. */
+export const copyOf = <S, R>(st: State<S, R>): State<S, R> => ({
+  ...st,
+  rows: {
+    body: [...st.rows.body],
+    layers: new Map(Array.map([...st.rows.layers], ([focus, segments]) => [focus, [...segments]] as const)),
+    raws: [...st.rows.raws],
+    spans: [...st.rows.spans],
+    keys: [...st.rows.keys],
+    problems: [...st.rows.problems],
+    states: [...st.rows.states]
+  }
+})
+
+/**
+ * Entries planned onto a copy of a plan, numbered `offset` on: a live line appends told facts so, and the plan its
+ * playing line was made from (held in a `Ref`) is never written.
+ */
+export const appended = <S, F, R>(
+  st: State<S, R>,
+  actor: Actor<S, F, R>,
+  entries: ReadonlyArray<Planned<F>>,
+  offset: number
+) => foldEntries(copyOf(st), actor, entries, offset, undefined)
+
 /** Folds the script into rows: every fact planned in order against one reading of the page. */
 export const fold = <S, F, R>(
   actor: Actor<S, F, R>,
@@ -581,3 +610,78 @@ export const fold = <S, F, R>(
   line: number,
   options: PlanOptions | undefined
 ) => Effect.flatMap(begin(actor, first, line), (st) => foldEntries(st, actor, entries, 0, options))
+
+// ── fit ──────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Fitting a move to its pin, as DESIGN.md §2.6's planner does: slack goes to a hold before the move, a shortfall
+ * comes out of the keys up to the pinned one that may shrink, shared as CSS flexbox shares it (by each key's natural
+ * length, none below its `min`), and what still can't fit is how late the moment lands.
+ */
+/** One key's join: its natural and least lengths and the hit-stop after it, in ms. */
+export interface Span {
+  readonly natural: number
+  readonly min: number
+  readonly freeze: number
+}
+
+/** Where a move starts, each key's fitted length, and how late its pinned moment lands (0 on time). */
+export interface Fitted {
+  readonly start: number
+  readonly lengths: ReadonlyArray<number>
+  readonly late: number
+}
+
+/** The keys' lengths with `need` ms taken out of those up to `upTo`, shared by natural length; what is left over. */
+const shrink = (spans: ReadonlyArray<Span>, upTo: number, need: number): { lengths: Array<number>; left: number } => {
+  const lengths = Array.map(spans, (s) => s.natural)
+  const open = new Set<number>()
+  for (let j = 0; j <= upTo && j < spans.length; j++) {
+    const s = spans[j]
+    if (s !== undefined && s.natural > s.min) open.add(j)
+  }
+  let left = need
+  while (left > 1e-9 && open.size > 0) {
+    let weight = 0
+    for (const j of open) weight += spans[j]?.natural ?? 0
+    let clamped = false
+    for (const j of open) {
+      const s = spans[j]
+      if (s === undefined) continue
+      if (left * (s.natural / weight) >= (lengths[j] ?? 0) - s.min) {
+        left -= (lengths[j] ?? 0) - s.min
+        lengths[j] = s.min
+        open.delete(j)
+        clamped = true
+        break
+      }
+    }
+    if (clamped) continue
+    for (const j of open) lengths[j] = (lengths[j] ?? 0) - left * ((spans[j]?.natural ?? 0) / weight)
+    left = 0
+  }
+  return { lengths, left: Math.max(0, left) }
+}
+
+/** How long a move takes, at its natural lengths, from its start to the moment at key `upTo` (0 for its start). */
+export const leadIn = (spans: ReadonlyArray<Span>, upTo: number): number => {
+  let before = 0
+  for (let j = 0; j <= upTo && j < spans.length; j++) {
+    before += (spans[j]?.natural ?? 0) + (j < upTo ? (spans[j]?.freeze ?? 0) : 0)
+  }
+  return before
+}
+
+/**
+ * Fits a move whose free time is `free` so the moment at key `upTo` (−1 for its start) lands on `target`; with no
+ * target it starts at `free`.
+ */
+export const fit = (spans: ReadonlyArray<Span>, upTo: number, free: number, target: number | undefined): Fitted => {
+  const naturals = Array.map(spans, (s) => s.natural)
+  if (target === undefined) return { start: free, lengths: naturals, late: 0 }
+  if (upTo < 0) return { start: Math.max(free, target), lengths: naturals, late: Math.max(0, free - target) }
+  const before = leadIn(spans, upTo)
+  if (free + before <= target) return { start: target - before, lengths: naturals, late: 0 }
+  const { lengths, left } = shrink(spans, upTo, free + before - target)
+  return { start: free, lengths, late: left }
+}

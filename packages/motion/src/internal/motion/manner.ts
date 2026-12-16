@@ -13,7 +13,7 @@ import type * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import type { Join } from "./mixTypes.ts"
+import type { Join } from "./mix.ts"
 import * as Moves from "./move.ts"
 import { type Manner, type Move, type Room, UnknownWay, Unreachable } from "./scriptTypes.ts"
 

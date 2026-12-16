@@ -14,18 +14,16 @@
  * @stability unstable
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
-import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Inspectable from "effect/Inspectable"
+import type * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
-import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as Record from "effect/Record"
@@ -36,8 +34,10 @@ import * as SynchronizedRef from "effect/SynchronizedRef"
 import { FrameClock } from "./FrameClock.ts"
 import * as Carry from "./internal/motion/carry.ts"
 import * as Clips from "./internal/motion/clip.ts"
-import type * as Motion from "./internal/motion/motionTypes.ts"
-import { Presets } from "./internal/motion/registry.ts"
+import * as Compiled from "./internal/motion/compile.ts"
+import { Presets } from "./internal/motion/presets.ts"
+import type * as Motion from "./internal/motion/step.ts"
+import { type Anchor, type Clip, ms, protoOf, type Source } from "./internal/motion/step.ts"
 import * as Timelines from "./internal/motion/timeline.ts"
 import { Preferences } from "./Preferences.ts"
 
@@ -73,13 +73,13 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   /** Plays `rate` times as fast (negative plays backward); a rate that isn't a number is ignored. */
   readonly setRate: (rate: number) => Effect.Effect<void>
   /** Adds a clip or a timeline after what is queued; a settled player plays on into it. */
-  readonly append: (clip: Clips.Clip | Motion.Timeline) => Effect.Effect<void>
+  readonly append: (clip: Clip | Motion.Timeline) => Effect.Effect<void>
   /**
    * Cuts in: what plays next starts from the scene on screen, each mark's velocity carried. `initialVelocity`, by mark
    * id, sets it instead, per second: `[x, y, opacity, rotation, scale]`, then `[L, a, b]` of its fill.
    */
   readonly interrupt: (
-    clip: Clips.Clip | Motion.Timeline,
+    clip: Clip | Motion.Timeline,
     options?: { readonly initialVelocity?: ReadonlyMap<string, ReadonlyArray<number>> | undefined }
   ) => Effect.Effect<void>
   /** Completes once the player is at its end, or once its scope closes (it will never get there then). */
@@ -89,7 +89,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
 type Status = PlaybackState["status"]
 
 interface Model {
-  readonly spec: Clips.Spec
+  readonly spec: Source
   readonly timeline: Motion.Timeline
   readonly clips: ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }>
   readonly timeMs: number
@@ -102,9 +102,9 @@ interface Model {
   readonly carry: { readonly velocity: ReadonlyMap<string, Carry.Channels>; readonly settleMs: number } | undefined
 }
 
-const modelOf = (spec: Clips.Spec, m: Omit<Model, "spec" | "timeline" | "clips">): Model => {
-  const timeline = Clips.compile(spec)
-  return { ...m, spec, timeline, clips: Clips.clipsOf(timeline) }
+const modelOf = (spec: Source, m: Omit<Model, "spec" | "timeline" | "clips">): Model => {
+  const timeline = Compiled.compile(spec)
+  return { ...m, spec, timeline, clips: Compiled.clipsOf(timeline) }
 }
 
 const stateOf = (m: Model): PlaybackState => ({
@@ -150,39 +150,24 @@ const json = (p: { readonly state: SubscriptionRef.SubscriptionRef<PlaybackState
   state: p.state.value
 })
 
-const PlayerProto = {
-  [TypeId]: TypeId,
-  pipe() {
-    // oxlint-disable-next-line prefer-rest-params -- Effect's pipeArguments reads the arguments object
-    return pipeArguments(this, arguments)
-  },
-  toJSON(this: Player) {
-    return json(this)
-  },
-  toString(this: Player) {
-    return Inspectable.toStringUnknown(json(this))
-  },
-  [Inspectable.NodeInspectSymbol](this: Player) {
-    return json(this)
-  }
-}
+const PlayerProto = /*#__PURE__*/ protoOf(json, { [TypeId]: TypeId })
 
 /** Whether a value is a player. */
 export const isPlayer = (u: unknown): u is Player => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
-const specFor = (u: Clips.Clip | Motion.Timeline | undefined, options: Motion.TimelineOptions): Clips.Spec =>
+const specFor = (u: Clip | Motion.Timeline | undefined, options: Motion.TimelineOptions): Source =>
   u === undefined
     ? { entries: [], options }
     : Clips.isClip(u)
     ? { entries: [{ clip: u, position: undefined }], options }
-    : Clips.withOptions(Clips.specOf(u), options)
+    : Compiled.sourceWith(Compiled.sourceOf(u), options)
 
 /**
  * A player for `initial` (nothing unless given), in the scope: playing from its start unless `autoplay` is false,
  * every scene in `viewport` when given, with the presets `Motion.register` offers.
  */
 export const make: (
-  initial?: Clips.Clip | Motion.Timeline,
+  initial?: Clip | Motion.Timeline,
   options?: { readonly viewport?: Viewport.Viewport | undefined; readonly autoplay?: boolean | undefined }
 ) => Effect.Effect<Player, never, Scope.Scope> = /*#__PURE__*/ Effect.fn("effect-diagram/Player/make")(
   function*(initial, options) {
@@ -260,20 +245,20 @@ export const make: (
       ),
       seek: (time: Duration.Input) =>
         updateNow((m, now) => {
-          const t = Number.clamp(Units.millisUnsafe(time, "offset"), { minimum: 0, maximum: m.timeline.durationMs })
+          const t = Number.clamp(ms(time, "offset"), { minimum: 0, maximum: m.timeline.durationMs })
           const [told] = reached({ ...m, told: new Set() }, t, true)
           const status: Status = m.status === "settled" && !atEnd(m, t) ? "paused" : m.status
           return [{ ...m, timeMs: t, told, status, last: now }, [], true]
         }),
       setRate: (rate: number) =>
         update((m) => (globalThis.Number.isFinite(rate) ? [{ ...m, rate }, [], false] : [m, [], false])),
-      append: (more: Clips.Clip | Motion.Timeline) =>
+      append: (more: Clip | Motion.Timeline) =>
         updateNow((m, now) => {
           // Once settled, what follows starts where the player stands, not back at the last group's tail.
-          const position: Clips.Anchor | undefined = m.status === "settled"
+          const position: Anchor | undefined = m.status === "settled"
             ? { _tag: "Absolute", atMs: m.timeMs }
             : undefined
-          const spec: Clips.Spec = {
+          const spec: Source = {
             ...m.spec,
             entries: [...m.spec.entries, { clip: Clips.clipOf(more), position }]
           }
@@ -282,7 +267,7 @@ export const make: (
           return [{ ...next, status, last: status === "playing" && m.status !== "playing" ? now : m.last }, [], false]
         }),
       interrupt: (
-        more: Clips.Clip | Motion.Timeline,
+        more: Clip | Motion.Timeline,
         o?: { readonly initialVelocity?: ReadonlyMap<string, ReadonlyArray<number>> | undefined }
       ) =>
         Effect.flatMap(reducedNow, (reduced) =>
@@ -306,7 +291,7 @@ export const make: (
                   : new Map<string, Carry.Channels>())
             )
             const clip = Clips.clipOf(more)
-            const spec: Clips.Spec = {
+            const spec: Source = {
               entries: [
                 { clip: Clips.show(now), position: { _tag: "Absolute", atMs: 0 } },
                 { clip, position: undefined }

@@ -12,8 +12,6 @@ dist/internal/morph/blend.d.ts
 dist/internal/morph/blend.js
 dist/internal/morph/curve.d.ts
 dist/internal/morph/curve.js
-dist/internal/morph/groups.d.ts
-dist/internal/morph/groups.js
 dist/internal/morph/marks.d.ts
 dist/internal/morph/marks.js
 dist/internal/morph/matrix.d.ts

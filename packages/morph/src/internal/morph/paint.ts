@@ -56,6 +56,13 @@ export interface Paints {
   readonly tokenOf: (swatch: Scene.Swatch) => string
 }
 
+/** A text's 32-bit unsigned hash (`h * 31 + code point`, per code point): what a mix's token is named by. */
+const hashOf = (text: string): number => {
+  let h = 0
+  for (const c of text) h = (h * 31 + Option.getOrElse(String.codePointAt(c, 0), () => 0)) >>> 0
+  return h
+}
+
 /** Whether two swatches read alike in the light palette and the dark. */
 const sameSwatch = (a: Scene.Swatch, b: Scene.Swatch): boolean =>
   a.light === b.light && (a.dark ?? a.light) === (b.dark ?? b.light)
@@ -80,12 +87,11 @@ export const paintsOf = (
     },
     swatchOf: (value) => held(value) ?? (Option.isSome(Color.toOklab(value)) ? { light: value } : undefined),
     tokenOf: (swatch) => {
-      let h = 0
-      for (const c of `${swatch.light} ${swatch.dark ?? swatch.light}`) {
-        h = (h * 31 + Option.getOrElse(String.codePointAt(c, 0), () => 0)) >>> 0
-      }
-      let name = `mix-${h.toString(36)}`
-      for (let other = held(name); other !== undefined && !sameSwatch(other, swatch); other = held(name)) {
+      let name = `mix-${hashOf(`${swatch.light} ${swatch.dark ?? swatch.light}`).toString(36)}`
+      // A name another swatch already holds takes an `x` until it is free or holds this one.
+      while (true) {
+        const other = held(name)
+        if (other === undefined || sameSwatch(other, swatch)) break
         name = `${name}x`
       }
       mixes.set(name, swatch)

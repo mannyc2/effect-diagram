@@ -5,26 +5,39 @@
  * as a transition is.
  */
 import type * as Problem from "@effect-diagram/doc/Problem"
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
-import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import { framed, intoOf, mapped, shoot, type View, whole } from "./camera.ts"
-import type { Spec } from "./clipCore.ts"
+
 import { curveOf, nonNeg } from "./curve.ts"
-import type * as Motion from "./motionTypes.ts"
-import { TimelineTypeId } from "./motionTypes.ts"
-import { centre, middle } from "./pair.ts"
-import { type Leaf, place, type Spot, type Window } from "./place.ts"
 import { BUILTIN, delays, emphasis, entrance, keyframes, presetOf, type State } from "./presets.ts"
 import { frameTime } from "./signal.ts"
+import type * as Motion from "./step.ts"
+import {
+  answers,
+  channelsOf,
+  copyId,
+  freshCopyId,
+  KEYFRAME_CHANNELS,
+  type KeyframeChannel,
+  type Leaf,
+  ms,
+  picksIn,
+  place,
+  protoOf,
+  type Source,
+  type Spot,
+  TimelineTypeId,
+  type Window
+} from "./step.ts"
 import { type Named, namedIn, picker, touched, type Vis, visible, type Wrap, wrapAll } from "./targets.ts"
 import { between, durationOf, FADE, reducedTransition, softly } from "./tween.ts"
 
@@ -38,10 +51,6 @@ export type WrapFirst = (tr: Motion.Transition) => Motion.Transition
 const PADDING = 24
 const INSIDE: unique symbol = /*#__PURE__*/ Symbol.for("effect-diagram/Motion/inside")
 
-/** What an animation writes of a target: its pose, its opacity, its blur, how much of its lines is drawn. */
-type Channel = "pose" | "opacity" | "blur" | "trim"
-const CHANNELS: ReadonlyArray<Channel> = ["pose", "opacity", "blur", "trim"]
-
 /**
  * A step acting on targets after the reveals: its window, how its targets look over it, whether that holds, the
  * channels it writes, and those it cuts of earlier animations of its target from its start (`replace`, `overwrite`).
@@ -51,15 +60,11 @@ interface Anim extends Window {
   readonly id: string
   readonly at: (x: number) => State
   readonly hold: boolean
-  readonly cuts: ReadonlyArray<Channel>
+  readonly cuts: ReadonlyArray<KeyframeChannel>
 }
 
-/** The channels an animation's keyframes write. */
-const channelsOf = (keyframes: ReadonlyArray<Motion.Keyframe>): ReadonlyArray<Channel> =>
-  Array.filter(CHANNELS, (c) => Array.some(keyframes, (k) => k[c] !== undefined))
-
 /** A state with `cuts` left as drawn: what a later animation that replaces those channels leaves of this one. */
-const cut = (state: State, cuts: ReadonlyArray<Channel>): State => ({
+const cut = (state: State, cuts: ReadonlyArray<KeyframeChannel>): State => ({
   ...state,
   pose: cuts.includes("pose") ? undefined : state.pose,
   opacity: cuts.includes("opacity") ? 1 : state.opacity,
@@ -85,7 +90,7 @@ export interface Meta {
   readonly dynamic?: boolean | (() => boolean) | undefined
   readonly scenes?: ReadonlyArray<() => Scene.Scene> | undefined
   /** What it was compiled from, for `add` to go on from. */
-  readonly spec?: Spec
+  readonly source?: Source
 }
 
 /** What a timeline keeps for its reduced form and `Motion.audit`: what it was built with and where each step sits. */
@@ -112,22 +117,7 @@ const json = (t: Placed) => ({
   problems: t.problems.length
 })
 
-const TimelineProto = {
-  [TimelineTypeId]: TimelineTypeId,
-  pipe() {
-    // oxlint-disable-next-line prefer-rest-params -- Effect's pipeArguments reads the arguments object
-    return pipeArguments(this, arguments)
-  },
-  toJSON(this: Placed) {
-    return json(this)
-  },
-  toString(this: Placed) {
-    return Inspectable.toStringUnknown(json(this))
-  },
-  [Inspectable.NodeInspectSymbol](this: Placed) {
-    return json(this)
-  }
-}
+const TimelineProto = /*#__PURE__*/ protoOf(json, { [TimelineTypeId]: TimelineTypeId })
 
 /** Whether a value is a timeline: it carries the brand. Total: any value may be asked. */
 export const isTimeline = (u: unknown): u is Motion.Timeline =>
@@ -140,11 +130,8 @@ const pathOf = (scene: Scene.Scene, step: Along) => {
     o = step.through
   } else {
     const stops = Array.flatMap(step.through, (name) => {
-      const marks = Array.filter(
-        scene.marks,
-        (m) => m.id === name || m.part === name || m.parts?.includes(name) === true
-      )
-      const p = scene.points[name] ?? (marks.length === 0 ? undefined : middle(Scene.bounds(marks)))
+      const marks = Array.filter(scene.marks, (m) => answers(m, name))
+      const p = scene.points[name] ?? (marks.length === 0 ? undefined : Geometry.center(Scene.bounds(marks)))
       return p === undefined ? [] : [p]
     })
     if (stops.length === 0) return undefined
@@ -175,12 +162,7 @@ const isCamera = (s: Spot): s is Spot & { readonly step: CameraStep } => s.step.
 const isAlong = (s: Spot): s is Spot & { readonly step: Along } => s.step._tag === "Along"
 
 /** Whether some ids name a mark, a part or a group of the scene. */
-const names = (scene: Scene.Scene, ids: ReadonlyArray<string>): boolean =>
-  ids.length > 0 &&
-  (Array.some(scene.marks, (m) =>
-    ids.includes(m.id) || (m.part !== undefined && ids.includes(m.part)) ||
-    (m.parts !== undefined && Array.some(m.parts, (p) => ids.includes(p)))) ||
-    (scene.groups !== undefined && Array.some(scene.groups, (g) => ids.includes(g.id))))
+const names = (scene: Scene.Scene, ids: ReadonlyArray<string>): boolean => Array.some(ids, (id) => picksIn(scene, id))
 
 /** What a camera frames in the scene showing as it starts: `home` when it names nothing there. */
 const viewOf = (step: CameraStep, scene: Scene.Scene, home: Box): View => {
@@ -253,10 +235,9 @@ const apart = (host: Scene.Scene, over: Scene.Scene): Scene.Scene => {
   const names = new Map<string, string>()
   for (const g of own) {
     if (!hosts.has(g.id)) continue
-    let n = 1
-    while (taken.has(`${g.id}~o${n}`)) n++
-    taken.add(`${g.id}~o${n}`)
-    names.set(g.id, `${g.id}~o${n}`)
+    const fresh = freshCopyId(g.id, "o", taken)
+    taken.add(fresh)
+    names.set(g.id, fresh)
   }
   const to = (id: string): string => names.get(id) ?? id
   return {
@@ -285,23 +266,39 @@ const drawnOver = (host: Scene.Scene, drawn: Drawn): Scene.Scene => {
   }
 }
 
+/** An overlay where it plays: what it draws at a time into it. */
+type Overlaid = Window & { readonly at: (t: number) => Drawn }
+
+/** What acts on a timeline's scenes, gathered from its steps: reveals and hides by target, animations, dimming. */
+interface Acts {
+  readonly vis: ReadonlyMap<string, ReadonlyArray<Vis>>
+  readonly anims: ReadonlyArray<Anim>
+  readonly dims: ReadonlyArray<Dim>
+  readonly overlays: ReadonlyArray<Overlaid>
+}
+
 /**
- * What the reveals, hides, animations and emphasis do to a scene at a time, and the overlays: reveals and hides one
- * mark at a time, then what moves held in groups made for it (animations inside, reveals outside), then dimming.
+ * Ids for a timeline's animations, from `<target>~a<start>`: two of one target from one time get ids of their own,
+ * the second `~2`, the third `~3`.
  */
-const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, moving: boolean, fade: number) => {
+const animIds = () => {
+  const seen = new Map<string, number>()
+  return (name: string, start: number): string => {
+    const base = copyId(name, `a${start}`)
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    return n === 1 ? base : copyId(base, n)
+  }
+}
+
+/** The acts a timeline's placed steps make: each target's reveals and hides, its animations, dimming and overlays. */
+const gather = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, moving: boolean, fade: number): Acts => {
   const vis = new Map<string, Array<Vis>>()
   const anims: Array<Anim> = []
   const dims: Array<Dim> = []
-  const overlays: Array<Window & { readonly at: (t: number) => Drawn }> = []
+  const overlays: Array<Overlaid> = []
+  const idOf = animIds()
   let order = 0
-  const seen = new Map<string, number>()
-  // Two animations of one target from one time get ids of their own: the second `~2`, the third `~3`.
-  const idOf = (base: string): string => {
-    const n = (seen.get(base) ?? 0) + 1
-    seen.set(base, n)
-    return n === 1 ? base : `${base}~${n}`
-  }
   const visOf = (step: Extract<Acting, { readonly _tag: "Reveal" | "Hide" }>, name: string, i: number, w: Window) => {
     const dur = w.end - w.start
     const e = entrance(ready(step.preset, options), dur, i, step.easing)
@@ -333,17 +330,17 @@ const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
         // Less motion keeps the fades and cuts to the end of the rest.
         const at = moving ? frames : (x: number) => ({ ...frames(1), opacity: frames(x).opacity })
         const cuts = step.overwrite === "all"
-          ? CHANNELS
+          ? KEYFRAME_CHANNELS
           : step.composite === "replace" || step.overwrite === "auto"
           ? channelsOf(step.keyframes)
           : []
-        anims.push({ ...w, name, id: idOf(`${name}~a${w.start}`), at, hold: true, cuts })
+        anims.push({ ...w, name, id: idOf(name, w.start), at, hold: true, cuts })
       } else if (moving) {
         const f = emphasis(step.preset, dur, nonNeg(step.amount, 1))
         anims.push({
           ...w,
           name,
-          id: idOf(`${name}~a${w.start}`),
+          id: idOf(name, w.start),
           hold: false,
           at: (x) => ({ ...REST, pose: f(x).pose }),
           cuts: []
@@ -355,12 +352,21 @@ const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
       dims.push({ start: spot.start, end: spot.end, names: step.targets, at: (x) => f(x).dim })
     }
   }
+  for (const list of vis.values()) list.sort((a, b) => a.start - b.start || a.order - b.order)
+  return { vis, anims, dims, overlays }
+}
+
+/** When reveals and hides are done: after the last reveal, unless something hides (what is hidden stays hidden). */
+const settledAfter = (vis: Acts["vis"]): number => {
   const lists = [...vis.values()]
-  for (const list of lists) list.sort((a, b) => a.start - b.start || a.order - b.order)
-  // After the last reveal nothing is left to do, unless something hides: what is hidden stays hidden.
-  const until = Array.some(lists, (l) => Array.some(l, (v) => v.kind === "hide"))
+  return Array.some(lists, (l) => Array.some(l, (v) => v.kind === "hide"))
     ? Infinity
     : Math.max(-Infinity, Number.ReducerMax.combineAll(Array.flatMap(lists, (l) => Array.map(l, (v) => v.end))))
+}
+
+/** What the acts do to a scene at a time: reveals and hides, then what moves held in groups made for it, then dimming. */
+const actOn = ({ anims, dims, vis }: Acts) => {
+  const until = settledAfter(vis)
   // A scene is named once while it shows: its marks' events and the groups they name stay what they are.
   const kept = new WeakMap<Scene.Scene, Named>()
   const namedOf = (scene: Scene.Scene): Named => {
@@ -370,7 +376,7 @@ const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
     kept.set(scene, made)
     return made
   }
-  const act = (scene: Scene.Scene, time: number): Scene.Scene => {
+  return (scene: Scene.Scene, time: number): Scene.Scene => {
     if (time >= until && anims.length === 0 && dims.length === 0) return scene
     const shown = time < until ? visible(scene, namedOf(scene), time) : { scene, wraps: [] }
     if (anims.length === 0 && dims.length === 0) return wrapAll(shown.scene, shown.wraps)
@@ -390,8 +396,16 @@ const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
     }
     return wrapAll(out, [...moved, ...shown.wraps])
   }
-  // A timeline nothing acts in leaves every frame as it is.
-  return { act: vis.size === 0 && anims.length === 0 && dims.length === 0 ? undefined : act, overlays }
+}
+
+/**
+ * What the reveals, hides, animations and emphasis do to a scene at a time (none, when nothing acts: every frame is
+ * left as it is), and the overlays.
+ */
+const actsOf = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, moving: boolean, fade: number) => {
+  const acts = gather(spots, options, moving, fade)
+  const idle = acts.vis.size === 0 && acts.anims.length === 0 && acts.dims.length === 0
+  return { act: idle ? undefined : actOn(acts), overlays: acts.overlays }
 }
 
 export const timeline = (
@@ -478,7 +492,7 @@ export const timeline = (
       ...scene,
       marks: Array.map(scene.marks, (m) => {
         if (m.id !== a.step.mark) return m
-        const c = centre(m)
+        const c = Geometry.center(Scene.bounds([m]))
         return Scene.move(m, { x: point.x - c.x, y: point.y - c.y })
       })
     }
@@ -535,12 +549,41 @@ export const timeline = (
     manifest,
     seek,
     sample: (ms: number) => seek(ms),
-    at: (time: Duration.Input) => seek(Units.millisUnsafe(time, "offset")),
+    at: (time: Duration.Input) => seek(ms(time, "offset")),
     atFrame: (i: number, fps: Units.Fps) => seek(frameTime(i, fps)),
     windows,
     [INSIDE]: { options, meta, spots, settled }
   }
   return Object.assign(Object.create(TimelineProto), fields)
+}
+
+/** Every field a placed timeline has: what a timeline compiled when first read reads through. */
+const FIELDS = [
+  "durationMs",
+  "duration",
+  "steps",
+  "viewport",
+  "labels",
+  "problems",
+  "manifest",
+  "seek",
+  "sample",
+  "at",
+  "atFrame",
+  "windows",
+  INSIDE
+] as const
+
+/**
+ * A timeline placed when one of its fields is first read (`build`, once), with `own` fields of its own from the start:
+ * what building on a timeline makes, so a chain of changes is compiled once, at its end.
+ */
+export const lazily = (build: () => Placed, own: object): Placed => {
+  let built: Placed | undefined
+  const force = (): Placed => (built ??= build())
+  const self = Object.create(TimelineProto)
+  for (const key of FIELDS) Object.defineProperty(self, key, { enumerable: true, get: () => force()[key] })
+  return Object.assign(self, own)
 }
 
 export function reduced(motion: Motion.Transition, options?: Fade): Motion.Transition

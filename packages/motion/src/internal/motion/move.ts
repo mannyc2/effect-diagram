@@ -10,8 +10,7 @@ import { dual } from "effect/Function"
 import type * as Optic from "effect/Optic"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
-import { timingOf } from "./mix.ts"
-import type { Join } from "./mixTypes.ts"
+import { type Join, timingOf } from "./mix.ts"
 import type { Focus, Key, Layer, Length, Move } from "./scriptTypes.ts"
 
 class MoveImpl<S, R> extends Pipeable.Class implements Move<S, R> {

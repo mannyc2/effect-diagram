@@ -15,9 +15,9 @@ import type * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
 import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
-import type { Join, Length } from "./mixTypes.ts"
+import type { Join, Length } from "./mix.ts"
 
-export type { Length } from "./mixTypes.ts"
+export type { Length } from "./mix.ts"
 import { type Page, Part, Point } from "./pageTypes.ts"
 
 const id = /*#__PURE__*/ Schema.optionalKey(

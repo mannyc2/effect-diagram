@@ -53,6 +53,12 @@ const splitBracedLine = (t: string, line: number, stripComments: boolean, out: A
   push(t.length)
 }
 
+/** Whether a line opens an `accDescr { … }` block it does not close: `joinLines` runs it on to its `}`. */
+export const opensDescr = (t: string): boolean => /^\s*accDescr\s*\{/.test(t) && !String.includes(t, "}")
+
+/** Logical lines that run an `accDescr { … }` block on to its `}`, every other line as it is. */
+export const descrLines = (text: string): Array<Grammar.Line> => joinLines(text, opensDescr)
+
 /** Splits `{` and `}` outside double quotes (`\"`/`\\`-aware, ignoring `%%` outside quotes); optional `%%` strip. */
 export const braced = (text: string, stripComments = false): Array<Grammar.Line> => {
   const raw = String.split(text, /\r?\n/)

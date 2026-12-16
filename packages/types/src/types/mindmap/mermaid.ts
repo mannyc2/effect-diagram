@@ -44,9 +44,7 @@ const decoration = (field: "icon" | "class"): Grammar.Pattern<State> => ({
  */
 const partsOf = (t: string, b: RegExpExecArray | null) => {
   const [, raw = t, start = "", md, quoted, plain, end = ""] = b ?? []
-  // pattern-exception: PAT-04 — a node's quotes decoded, for every node read (bench: mindmap parse 1.016 with this regex replace through effect/String, 0.991 native)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const words = (md ?? quoted ?? plain ?? String.trim(raw)).replace(/#quot;/g, "\"")
+  const words = String.replace(md ?? quoted ?? plain ?? String.trim(raw), /#quot;/g, "\"")
   const shape = start === "(" ? (end === ")" ? "rounded" : "cloud") : OPENS[start]
   return { key: b && String.trim(raw) ? raw : words, words, shape }
 }

@@ -12,6 +12,7 @@ import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Look from "@effect-diagram/scene/Look"
+import * as Array from "effect/Array"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { Treemap } from "./index.ts"
@@ -23,19 +24,24 @@ type State = R.TreeState<Node> & { readonly rules: Array<Look.Rule> }
 const ROW = /^("[^"]*"|'[^']*')\s*(?:[:,]\s*([\d_.,]+))?\s*(?::::([A-Za-z_]\w*))?\s*(?:%%.*)?$/s
 const DEF = /^classDef\s+([A-Za-z_]\w+)(?:\s+([^;\n]*))?;?\s*$/
 
+/** Each comma inside parentheses escaped (`\,`), so a `classDef` reads it as part of its value, not between two. */
+const commasEscaped = (css: string): string => {
+  let depth = 0
+  return Array.join(
+    Array.map(String.split(css, ","), (piece, i) => {
+      const comma = i === 0 ? "" : depth > 0 ? "\\," : ","
+      depth += String.split(piece, "(").length - String.split(piece, ")").length
+      return comma + piece
+    }),
+    ""
+  )
+}
+
 /** A look rule as a `classDef` line, when it is one: on one class only, and its CSS reads back as the same style. */
 const lineOf = (r: Look.Rule): string | undefined => {
   const c = r.when.class ?? ""
-  // pattern-exception: PAT-04 — the commas outside parentheses escaped (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const css = R.cssOf(r.set)?.replace(
-    /,/g,
-    (
-      m,
-      i: number,
-      s: string
-    ) => (String.split(String.slice(s, 0, i), "(").length > String.split(String.slice(s, 0, i), ")").length ? "\\," : m)
-  )
+  const set = R.cssOf(r.set)
+  const css = set === undefined ? undefined : commasEscaped(set)
   const ok = Struct.keys(r.when).length === 1 && /^[A-Za-z_]\w+$/.test(c) && css !== undefined
   return ok && Patch.same(R.styleOf(css), r.set) ? `classDef ${c} ${css};` : undefined
 }
@@ -73,7 +79,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   init: () => ({ ...R.initTree<Node>(), rules: [] }),
   header: /*#__PURE__*/ R.header("treemap-beta", "treemap"),
   patterns: [line],
-  lines: (text) => R.joinLines(text, (t) => /^\s*accDescr\s*\{/.test(t) && !String.includes(t, "}")),
+  lines: R.descrLines,
   finish: (s) => ({
     ...R.plainFront(s),
     ...(s.rules.length > 0 ? { look: { rules: s.rules } } : {}),

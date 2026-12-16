@@ -2,7 +2,7 @@
  * What a type's Mermaid grammar is written with, as the built-in types write theirs (`Grammar.make` reads and writes
  * the lines; `Mermaid.make` pairs the grammar with a diagram):
  *
- * - Lines: `joinLines` and `braced` cut a text into the lines a grammar reads; `csvRow` and `splitComma` cut one line;
+ * - Lines: `joinLines`, `descrLines` (`opensDescr`) and `braced` cut a text into the lines a grammar reads; `csvRow` and `splitComma` cut one line;
  *   `metaOf` and `formatMeta` read and write `@{ ... }` metadata.
  * - Patterns: `header`, `directedHeader`, `stmt`, `rest`, `skipLine`, `direction`, `title`, `accTitle`, `accDescr`,
  *   `titles` and `readMeta`.

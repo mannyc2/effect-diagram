@@ -47,9 +47,7 @@ const NAMED: Readonly<Record<string, string>> = {
 }
 
 const entities = (s: string): string =>
-  // pattern-exception: PAT-04 — each entity in a text decoded (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  s.replace(/#(x[0-9a-f]+|\d+|[a-z]+);/gi, (all, code: string) =>
+  R.replaceWith(s, /#(x[0-9a-f]+|\d+|[a-z]+);/gi, (all, code = "") =>
     /^\d+$/.test(code)
       ? R.safeCodePoint(Number(code), all)
       : /^x/i.test(code)
@@ -242,6 +240,9 @@ const destroyOf = (s: State, from: string, to: string) => {
   return ds && dr ? "both" : ds ? "sender" : dr ? "receiver" : undefined
 }
 
+/** Each arrow by its token, as the message pattern's `arrow` slot reads it. */
+const ARROW_OF = /*#__PURE__*/ new Map(ARROWS)
+
 const message: P = {
   pattern: "{from:Rest}{central}{arrow}{mark}{to:Rest}: {text:Rest}",
   slots: {
@@ -262,9 +263,7 @@ const message: P = {
       return cx.fail(`${Array.join(s.destroy, ", ")} is destroyed, so a message must come from or go to it`)
     }
     const destroy = destroyOf(s, from, to)
-    // pattern-exception: PAT-04 — a message's arrow, for every message read (bench: sequence parse 1.049 with this lookup, the box's and the step's through Effect with the label reader and line splitter, 1.006 native)
-    // oxlint-disable-next-line effecttsgo/prefer-effect-array
-    const arrow = ARROWS.find(([t]) => t === v["arrow"])?.[1]
+    const arrow = ARROW_OF.get(Grammar.text(v, "arrow"))
     s.create = undefined
     s.destroy.length = 0
     push(s, cx, {

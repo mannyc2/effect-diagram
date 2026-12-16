@@ -191,9 +191,9 @@ const write = (m: Model, w: Grammar.Writer): void =>
   })
 
 const split = (text: string) => {
-  // pattern-exception: PAT-04 — a crow's-foot mark's brace masked, so the block reader takes it for no block (no Effect form: String.replace takes no replacer function)
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const masked = text.replace(
+  // A crow's-foot mark's brace masked, so the block reader takes it for no block.
+  const masked = R.replaceWith(
+    text,
     /o\{|\|\{|\}o|\}\|/g,
     (c) => String.replace(String.replace(c, "{", "\uE000"), "}", "\uE001")
   )

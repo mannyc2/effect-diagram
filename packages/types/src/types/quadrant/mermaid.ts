@@ -76,7 +76,7 @@ const axis: P = {
       String.split(globalThis.String(v["rest"]), /\s*--+>\s*/),
       (s) => strip(String.trim(s))
     )
-    if (more !== undefined) return cx.fail(`an axis has two ends: ${v["rest"]}`)
+    if (more !== undefined) return cx.fail(`an axis has two ends: ${Grammar.text(v, "rest")}`)
     const ends: Ends = {
       ...(low === "" ? {} : { low: high === "" ? `${low} →` : low }),
       ...(high === undefined || high === "" ? {} : { high })

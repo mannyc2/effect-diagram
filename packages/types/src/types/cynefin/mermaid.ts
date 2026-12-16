@@ -32,9 +32,7 @@ const isName = (s: string | undefined): s is Name => NAMES.includes(s ?? "")
 const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g
 const MOVE = /^(\w+)\s*-->\s*(\w+)\s*(?::\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))?$/
 const ESCAPES: Readonly<Record<string, string>> = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "0": "\0" }
-// pattern-exception: PAT-04 — a quoted item's escapes decoded (no Effect form: String.replace takes no replacer function)
-// oxlint-disable-next-line effecttsgo/prefer-effect-string
-const unq = (q: string) => String.slice(q, 1, -1).replace(/\\(.)/g, (_, c: string) => ESCAPES[c] ?? c)
+const unq = (q: string) => R.unquote(q, { single: "\\", escapes: ESCAPES })
 const ensureDomain = (s: State, name: Name, cx: Grammar.Context<State>): void => {
   if (!Array.some(s.domains, (d) => d.id === name)) cx.track("domains", s.domains.push({ id: name, name }) - 1)
 }

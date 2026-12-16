@@ -38,7 +38,7 @@ type State = ReturnType<typeof init>
 const titled = (rest: string): { readonly title: string | undefined; readonly rest: string } => {
   const t = String.trim(rest)
   const q = /^"((?:[^"\\]|\\.)*)"\s*([\s\S]*)$/.exec(t)
-  if (q !== null) return { title: String.replace(q[1] ?? "", /\\(.)/g, "$1"), rest: q[2] ?? "" }
+  if (q !== null) return { title: R.unescape(q[1] ?? ""), rest: q[2] ?? "" }
   const bare = /^([^["\d\s+-][^["]*?)\s*(\[[\s\S]*|[+-]?\d[\s\S]*)?$/.exec(t)
   if (bare !== null && !/^[+-]?\.?\d/.test(t)) return { title: String.trim(bare[1] ?? ""), rest: bare[2] ?? "" }
   return { title: undefined, rest: t }

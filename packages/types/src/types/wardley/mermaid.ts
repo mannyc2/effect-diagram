@@ -45,9 +45,7 @@ const LINK =
 const FLOWS: Record<string, Link["flow"]> = { "+>": "forward", "+<": "backward", "+<>": "bidirectional" }
 const PORT = { forward: "+>", backward: "+<", bidirectional: "+<>" } as const
 
-// pattern-exception: PAT-04 — a name's quotes taken off, for every name read (bench: wardley parse 1.036 with this regex replace through effect/String, 1.003 native)
-// oxlint-disable-next-line effecttsgo/prefer-effect-string
-const strip = (s: string): string => String.trim(s).replace(/^"([\s\S]*)"$/, "$1")
+const strip = (s: string): string => R.unquote(String.trim(s), { escapes: false })
 const percent = (raw: string | undefined, what: string, cx: Cx): number | undefined => {
   const v = globalThis.Number(raw)
   const p = Number.round(v <= 1 ? v * 100 : v, 4)
@@ -256,7 +254,7 @@ const finish = (s: State, cx: Cx): Model => {
 
 const lines = (text: string): Array<Grammar.Line> =>
   Array.map(
-    R.joinLines(text, (t) => /^\s*accDescr\s*\{/.test(t) && !String.includes(t, "}")),
+    R.descrLines(text),
     (l) => /^\s*(?:accDescr\s*\{|%%)/.test(l.text) ? l : { ...l, text: String.replace(l.text, /\s+%%.*$/, "") }
   )
 

@@ -99,7 +99,10 @@ const ALIASES: Readonly<Record<typeof Shapes.Type, ReadonlyArray<string>>> = {
 
 /** A shape by any of its names, its own included. */
 const SHAPES: ReadonlyMap<string, typeof Shapes.Type> = /*#__PURE__*/ new Map(
-  Array.flatMap(Record.toEntries(ALIASES), ([shape, names]) => Array.map([shape, ...names], (n) => [n, shape] as const))
+  /*#__PURE__*/ Array.flatMap(
+    /*#__PURE__*/ Record.toEntries(ALIASES),
+    ([shape, names]) => Array.map([shape, ...names], (n) => [n, shape] as const)
+  )
 )
 const shapeOf = (name: string): string | undefined => SHAPES.get(name)
 

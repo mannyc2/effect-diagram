@@ -186,7 +186,8 @@ export const variants: ReadonlyArray<Variant> = [
     admit: (travel) => travel
   }),
   variant("chatter at a boundary: no hysteresis", ["small"], { stickiness: () => 0 }),
-  variant("float matchIds: a continuous state keyed by its numbers", ["rateInvariance", "still", "jitter"], {
+  // Not rateInvariance: at the points both rates sample, the 60 Hz run shows the ids the 120 Hz run shows there.
+  variant("float matchIds: a continuous state keyed by its numbers", ["still", "jitter"], {
     continuousId: (id, value) => `${id}:${value}`
   }),
   variant("a cancel that does not restore", ["escape"], { cancelRestores: false }),

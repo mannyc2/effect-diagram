@@ -22,13 +22,14 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Stream from "effect/Stream"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { laws } from "../../../drag/src/internal/drag/feel/types.ts"
 import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { levenbergMarquardt } from "../../../drag/src/internal/drag/services.ts"
-import { continuous, sceneAt, slider, stops } from "../drag/slider.ts"
+import { continuous, moveTo, pressAt, sceneAt, slider, stops } from "../drag/slider.ts"
 import { arm, armCases } from "../feel/arm.ts"
 import { blended, cases, swingCases, swinging, unguessed } from "../feel/stops.ts"
 
@@ -161,11 +162,14 @@ const MUTANTS: ReadonlyArray<Mutant> = [
     change: { pointerSeq: (_, before) => before },
     rejects: [["fresh", "stops", "no preview answered sample "], ["flick", "stops", "no preview answered sample "]]
   },
+  /**
+   * Not `rateInvariance`: where a 60 Hz frame ends, the 120 Hz run shows the same numbers, so the same id. It took
+   * this mutant only for the ids the 120 Hz run shows at the points a frame coalesces, which no 60 Hz run shows.
+   */
   {
     name: "float matchIds",
     change: { varyId: (id, params) => `${id}:${Array.join(Array.map(params, (n) => `${n}`), ",")}` },
     rejects: [
-      ["rateInvariance", "continuous", "one path matches differently at 120 Hz and at 60 Hz"],
       ["still", "continuous", "the match changed with the pointer at rest"],
       ["jitter", "continuous", "tremor changed the match"]
     ]
@@ -337,6 +341,64 @@ describe("follow on m2-diagnose's PAST_REACH slider", () => {
         expect(result?.message).toBeUndefined()
         expect(result?.ok).toBe(true)
         expect(result?.checked).toBeGreaterThan(0)
+      }
+    ))
+})
+
+describe("rateInvariance on stops nearer each other than a 60 Hz frame travels", () => {
+  /**
+   * The slider between stops at 100, 115 and 130, each guessed where its knob is drawn, pressed on the knob at 100,
+   * and the pointer out at 120 Hz: 104, 108, 114, 128. A stop takes the match once it is 8 px (the stickiness) nearer
+   * than the one that holds it: 115 from 100 at 111.5 on ((x - 100) - (115 - x) = 8), and 130 from 115 at 126.5 on.
+   * So the start holds at 104 and 108, 115 takes it at 114 (13 px nearer) and 130 at 128 (11 px nearer): "",
+   * value=115, value=130. At 60 Hz, 104 is coalesced into 108 and 114 into 128. Each coalesced point is matched in
+   * turn (drag-semantics §8), so 115 takes the match at 114 and 130 takes it from 115 at 128, and the frame shows what
+   * its end shows: "", value=130, the 120 Hz matches at 108 and 128. No engine shows value=115 at 60 Hz: two frames
+   * show two matches. Matched at its own point alone the frame ends the same here: 130 is 26 px nearer than the start.
+   */
+  it.effect("a stop entered at a coalesced point and left by the frame's end is not shown at 60 Hz", () =>
+    Effect.gen(function*() {
+      const path = [104, 108, 114, 128]
+      const target = slider({ spec: () => stops([100, 115, 130]) })
+      const fast = yield* Drag.start(target, pressAt(100))
+      const at120 = [(yield* fast.latest).matchId]
+      for (const [i, x] of path.entries()) at120.push((yield* moveTo(fast, x, 50, i + 1)).matchId)
+      const slow = yield* Drag.start(target, pressAt(100))
+      const at60 = [(yield* slow.latest).matchId]
+      for (let i = 1; i < path.length; i += 2) {
+        const [merged = 0, x = 0] = [path[i - 1], path[i]]
+        const seq = i + 1
+        yield* slow.move({
+          ...Drag.sample({ x, y: 50 }, seq, 16 * seq),
+          coalesced: [{ at: { x: merged, y: 50 }, t: 16 * i }]
+        })
+        yield* Stream.runHead(Stream.filter(slow.previews, (p) => p.pointerSeq >= seq))
+        yield* slow.awaitSettled
+        at60.push((yield* slow.latest).matchId)
+      }
+      expect(at120).toEqual(["", "", "", "value=115", "value=130"])
+      expect(at60).toEqual(["", "", "value=130"])
+      expect(Array.filter(at120, (_, i) => i % 2 === 0)).toEqual(at60)
+    }).pipe(Effect.scoped))
+
+  /**
+   * Eleven stops 30 px apart, 0 to 300, pressed at 30: at zoom 0.5 they lie 15 px apart on the screen, and the law's
+   * path ends in a run that speeds up to 38.44 px a 120 Hz point, so one of its last 60 Hz frames enters a stop at
+   * the point it coalesces and leaves it by its end. The law held the 60 Hz run to every match the 120 Hz run showed,
+   * that stop's too, which no engine can show; it holds it to the matches the 120 Hz run shows where a frame ends.
+   * Three zooms, the path and the path back a step at each: 6 checks.
+   */
+  it.effect("holds on a slider of eleven stops 30 px apart, as on stops far apart", () =>
+    Effect.map(
+      DragTesting.feel(
+        slider({ spec: () => stops(Array.makeBy(11, (i) => 30 * i)) }),
+        [{ state: { value: 30 }, scene: sceneAt(30) }],
+        { laws: ["rateInvariance"] }
+      ),
+      ([result]) => {
+        expect(result?.message).toBeUndefined()
+        expect(result?.ok).toBe(true)
+        expect(result?.checked).toBe(6)
       }
     ))
 })

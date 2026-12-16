@@ -71,10 +71,8 @@ describe("Style", () => {
         const free = drawable.collections ?? listsOf(model)
         const keys = new Set<string>()
         for (const c of type.collections) {
-          const [mine, elements] = [
-            Option.getOrUndefined(Array.findFirst(free, (k) => k.key === c.key)),
-            Part.elementsOf(model, c.key)
-          ]
+          const mine = Option.getOrUndefined(Array.findFirst(free, (k) => k.key === c.key))
+          const elements = Part.elementsOf(model, c.key)
           if (elements.length === 0) continue
           expect(mine, `${type.name} keys ${c.key}`).toBeDefined()
           expect(Part.keysOf(elements, { ...c, ...mine, id: mine?.id ?? "id" }), `${type.name} ${c.key}`).toEqual(
@@ -172,7 +170,9 @@ describe("Style", () => {
         "surface"
       ])
     }).pipe(Effect.provide(Text.layerBuiltin)))
+})
 
+describe("Style", () => {
   it.effect("draws rule shape and icon, clears actor figure on shape override, and guards prototype keys", () =>
     Effect.gen(function*() {
       const noneLook = Look.merge(Look.standard, { rules: [{ when: { ids: ["a"] }, set: { shape: "none" } }] })
@@ -328,7 +328,9 @@ describe("Style", () => {
         expect(Array.filter(Scene.lint(scene), (p) => p.code === "small-target"), name).toEqual([])
       }
     }).pipe(Effect.provide(Text.layerBuiltin)))
+})
 
+describe("Style", () => {
   it.effect("attributes unhonored rules accurately across shared looks, external per-type looks, and chrome", () =>
     Effect.gen(function*() {
       const shared: Look.Rule = { when: { ids: ["A"] }, set: { weight: 700 } }

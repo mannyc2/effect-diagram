@@ -21,7 +21,8 @@ describe("ports as anchors in a solver's placement", () => {
       expect(honours.has("PortConstraint")).toBe(true)
       const placed = yield* Solver.solve(request("FIXED_SIDE"))
       expect(placed.unhonored).toEqual([])
-      const [a, b] = [placed.nodes["a"], placed.nodes["b"]]
+      const a = placed.nodes["a"]
+      const b = placed.nodes["b"]
       expect(a?.ports?.["out"]?.x).toBeCloseTo((a?.box.x ?? 0) + (a?.box.width ?? 0), 6)
       expect(b?.ports?.["in"]?.x).toBeCloseTo(b?.box.x ?? 0, 6)
       // A port no line uses sits on its side at its offset.
@@ -59,7 +60,8 @@ describe("ports as anchors in a solver's placement", () => {
       const base = request("FIXED_POS")
       const nodes = [{ ...base.nodes[0]!, ports: [{ id: "out", side: "right" as const, offset: 10 }] }, base.nodes[1]!]
       const placed = yield* Solver.solve({ ...base, nodes })
-      const [a, out] = [placed.nodes["a"]?.box, placed.nodes["a"]?.ports?.["out"]]
+      const a = placed.nodes["a"]?.box
+      const out = placed.nodes["a"]?.ports?.["out"]
       expect(out?.y).not.toBeCloseTo((a?.y ?? 0) + 10, 6)
       expect(placed.unhonored).toEqual(["PortConstraint"])
     }).pipe(Effect.provide(Layout.layerEngine(Layout.layered))))

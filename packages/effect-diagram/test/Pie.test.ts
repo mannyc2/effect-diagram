@@ -196,7 +196,9 @@ layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
       const gapped = (yield* rules({ _tag: "Gap", from: "pie", to: "legend", axis: "x", min: 80 })).scene
       expect(box(gapped, "slices/a.swatch").x - box(plain, "slices/a.swatch").x).toBeCloseTo(80 - 32, 0)
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Pie", (it) => {
   it.effect("reports a rule it does not honour, and an engine it does not have", () =>
     Effect.gen(function*() {
       const { problems } = yield* draw({

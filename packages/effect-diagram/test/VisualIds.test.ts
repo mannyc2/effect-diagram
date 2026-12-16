@@ -55,7 +55,8 @@ describe("Visual: ids (a mark numbered under the id above it, no id drawn twice)
     // Boxes p and q joined by the connector c, its label on the line and a gap under it, across three boxes given the
     // ids of the gap, the head and the label's backing it draws: those keep them, the connector's take #2. In
     // drawing order: the boxes, then the gap, the line, its head, the label's backing and the label.
-    const [p, q] = [Visual.ref("p"), Visual.ref("q")]
+    const p = Visual.ref("p")
+    const q = Visual.ref("q")
     const joined = Visual.row([
       box().pipe(Visual.bind(p)),
       named("c.gap"),
@@ -162,7 +163,9 @@ describe("Visual: ids (a mark numbered under the id above it, no id drawn twice)
         [["a", "surface"], ["a#2", "accent"]]
       ])
       // Two connectors given one id, between three boxes in a row.
-      const [p, q, r] = [Visual.ref("p"), Visual.ref("q"), Visual.ref("r")]
+      const p = Visual.ref("p")
+      const q = Visual.ref("q")
+      const r = Visual.ref("r")
       const lines = yield* Visual.prepare(
         Visual.row([box().pipe(Visual.bind(p)), box().pipe(Visual.bind(q)), box().pipe(Visual.bind(r))], { gap: 30 })
           .pipe(Visual.withOverlay([

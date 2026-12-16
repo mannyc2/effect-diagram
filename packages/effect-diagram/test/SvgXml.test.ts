@@ -37,7 +37,8 @@ const decodeCorpusFile = Schema.decodeEffect(CorpusFile)
 
 /** Each Mermaid text of the corpus, named by its file and index. */
 const corpus: Effect.Effect<ReadonlyArray<readonly [string, string]>> = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const dir = path.join(import.meta.dirname, "corpus")
   const names = Array.filter(yield* fs.readDirectory(dir), (name) => /-(docs|real)\.json$/.test(name)).sort()
   const each = yield* Effect.forEach(
@@ -79,20 +80,21 @@ const dangling = (events: Events): ReadonlyArray<string> => {
   const urls = (where: string, value: string) => {
     for (const m of String.matchAll(value, URL_REF)) if (m[1] === undefined) refs.push([where, m[2] ?? ""])
   }
+  const attribute = (name: string, k: string, v: string) => {
+    const where = `<${name} ${k}>`
+    if (k === "id") ids.set(v, (ids.get(v) ?? 0) + 1)
+    if ((k === "href" || k === "xlink:href") && name !== "a" && name !== "image" && String.startsWith(v, "#")) {
+      refs.push([where, String.slice(v, 1)])
+    }
+    if (k === "aria-labelledby" || k === "aria-describedby") {
+      for (const id of Array.filter(String.split(v, /\s+/), (t) => t !== "")) refs.push([where, id])
+    }
+    urls(where, v)
+  }
   for (const e of events) {
     if (e._tag === "StartElement") {
       open.push(e.name)
-      for (const [k, v] of Record.toEntries(e.attributes)) {
-        const where = `<${e.name} ${k}>`
-        if (k === "id") ids.set(v, (ids.get(v) ?? 0) + 1)
-        if ((k === "href" || k === "xlink:href") && e.name !== "a" && e.name !== "image" && String.startsWith(v, "#")) {
-          refs.push([where, String.slice(v, 1)])
-        }
-        if (k === "aria-labelledby" || k === "aria-describedby") {
-          for (const id of Array.filter(String.split(v, /\s+/), (t) => t !== "")) refs.push([where, id])
-        }
-        urls(where, v)
-      }
+      for (const [k, v] of Record.toEntries(e.attributes)) attribute(e.name, k, v)
     } else if (e._tag === "EndElement") open.pop()
     else if (e._tag === "Text" && open.at(-1) === "style") urls("<style>", e.text)
   }
@@ -339,7 +341,8 @@ const misread = (w: Words) =>
     }
     const got = said(events.success)
     return Array.flatMap(["title", "description", "lines", "marks"] as const, (k) => {
-      const [a, b] = [Formatter.format(k === "marks" ? [...got.marks].sort() : got[k]), Formatter.format(want[k])]
+      const a = Formatter.format(k === "marks" ? [...got.marks].sort() : got[k])
+      const b = Formatter.format(want[k])
       return a === b ? [] : [`${k} reads ${a}, not ${b}`]
     })
   })

@@ -192,7 +192,8 @@ describe("visualSignal", () => {
   })
 
   it("throws a visual's LayoutError instead of drawing nothing", () => {
-    const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
     const torn = Visual.canvas([
       Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(a)),
       Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))

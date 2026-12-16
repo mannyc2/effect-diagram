@@ -236,7 +236,9 @@ describe("Grammar", () => {
       6
     ]])
   })
+})
 
+describe("Grammar", () => {
   it("handles escaped quotes and %% inside quoted strings without merging lines (#4)", () => {
     interface Items {
       readonly items: ReadonlyArray<string>

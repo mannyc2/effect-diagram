@@ -125,7 +125,8 @@ describe("A join that says how long it takes", () => {
     const a = { ...from, squash: 0 }
     const b = { ...to, squash: 1 }
     const said = both.length?.(a, b)
-    const [arc, spring] = [flight(60).length?.(a, b), slow.length(0, 1)]
+    const arc = flight(60).length?.(a, b)
+    const spring = slow.length(0, 1)
     expect(ms(said?.natural ?? Duration.zero)).toBe(Math.max(ms(arc?.natural ?? Duration.zero), ms(spring.natural)))
     expect(Array.map(both.moments?.(a, b, Duration.seconds(1)) ?? [], (m) => m.name)).toEqual(["apex"])
   })
@@ -185,7 +186,8 @@ layer(Page.layerOf(page))("A flight on a line", (it) => {
     Effect.gen(function*() {
       const to = { ...placed, x: 650, y: 440 }
       const length = flight(80).length?.(placed, to)
-      const [natural, least] = [ms(length?.natural ?? Duration.zero), ms(length?.min ?? Duration.zero)]
+      const natural = ms(length?.natural ?? Duration.zero)
+      const least = ms(length?.min ?? Duration.zero)
       // Pinned so the crouch and the flight together have a little under their natural lengths.
       const tight = yield* Script.plan(hopTo(120 + (natural + least) / 2), hopper, placed)
       expect(tight.problems).toEqual([])

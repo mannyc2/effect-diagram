@@ -205,7 +205,8 @@ describe("Diagram.describe", () => {
         /(?<![\w.,:-])(\d+) (?!(?:to|of|in|on|and|or|at|more)\b)((?:bar|line) series|use cases?|[a-z]+)/g
       )
     ]
-    const [wrong, unknown] = [new globalThis.Array<string>(), new globalThis.Array<string>()]
+    const wrong = new globalThis.Array<string>()
+    const unknown = new globalThis.Array<string>()
     for (const type of TYPES) {
       const example = type.guide.example
       for (const model of [example, cut(example, (v) => v.slice(0, 1)), cut(example, (v) => v.slice(-1))]) {

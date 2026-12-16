@@ -47,7 +47,8 @@ const foldersIn = (
   dir: string
 ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     if (!(yield* fs.exists(dir))) return Array.empty<string>()
     const names = Array.map(
       Array.filter(yield* fs.readDirectoryEntries(dir), (e) => e.type === "Directory"),
@@ -165,7 +166,8 @@ const walk = (
   dir: string
 ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     if (!(yield* fs.exists(dir))) return Array.empty<string>()
     const found = yield* Effect.forEach(
       yield* fs.readDirectoryEntries(dir),
@@ -278,7 +280,8 @@ const decodeExports = Schema.decodeEffect(Exports)
  */
 const entriesOf = (dir: string) =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const { exports } = yield* decodeExports(yield* fs.readFileString(path.join(dir, "package.json")))
     const files = Array.map(yield* walk(path.join(dir, "src")), (f) => under(path, dir, f))
     return Array.flatMap(Record.toEntries(exports), ([key, target]): ReadonlyArray<readonly [string, string]> => {
@@ -317,7 +320,8 @@ const decodeConfig = Schema.decodeEffect(Config)
 
 /** The lint config, .oxlintrc.json. */
 const lintConfig = Effect.gen(function*() {
-  const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
   const { root } = yield* places
   const text = yield* fs.readFileString(path.join(root, ".oxlintrc.json"))
   const json = String.replace(
@@ -392,7 +396,8 @@ describe("the layers (docs/layout.md)", () => {
 
     it.effect("keeps the umbrella to re-exports: src/index.ts by namespace, every other module an entry (LAY-03)", () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const { packages } = yield* places
         const src = path.join(packages, UMBRELLA, "src")
         const lines = (file: string) =>
@@ -445,7 +450,8 @@ describe("the layers (docs/layout.md)", () => {
 
     it.effect("names in src/index.ts's comment every top-level module its barrel leaves out (LAY-03)", () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const { packages } = yield* places
         const src = path.join(packages, UMBRELLA, "src")
         const text = yield* fs.readFileString(path.join(src, "index.ts"))
@@ -460,7 +466,8 @@ describe("the layers (docs/layout.md)", () => {
 
     it.effect("declares in each package.json the packages its code imports, and depends on none it doesn't", () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const { apps, examples, packages } = yield* places
         // Each package, then each published app (apps/cli, the command's host; the docs app ships nothing), then each
         // example: a private package, held to the same manifest.
@@ -518,7 +525,8 @@ describe("the layers (docs/layout.md)", () => {
 
     it.effect("gives every pattern-exception comment a rule and a reason (docs/layout.md, docs/patterns.md)", () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const { root } = yield* places
         // A rule and a reason; never LAY-06 or LAY-08, which take no exceptions; PAT-04 names its measurement, or the
         // operation Effect has no form of.

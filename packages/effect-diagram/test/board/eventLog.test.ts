@@ -109,7 +109,8 @@ const until = <E, R>(done: Effect.Effect<boolean, E, R>) =>
 
 /** The two boards of the scenario, each with its edits made, neither synced. */
 const edited = Effect.gen(function*() {
-  const [a, b] = [yield* made("a"), yield* made("b")]
+  const a = yield* made("a")
+  const b = yield* made("b")
   for (const edit of scenario.edits[0]) yield* a.board.update(edit)
   for (const edit of scenario.edits[1]) yield* b.board.update(edit)
   return { a, b }
@@ -126,7 +127,8 @@ describe("Board/EventLog", () => {
       yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
       yield* a.board.pipe(BoardEventLog.sync({ documentId: DOCUMENT }))
       yield* both(a, b, expected)
-      const [sa, sb] = [yield* SubscriptionRef.get(a.board.state), yield* SubscriptionRef.get(b.board.state)]
+      const sa = yield* SubscriptionRef.get(a.board.state)
+      const sb = yield* SubscriptionRef.get(b.board.state)
       expect(sa.model).toEqual(expected)
       expect(sb.model).toEqual(expected)
       const events = yield* BoardEventLog.events(DOCUMENT)
@@ -194,10 +196,12 @@ describe("Board/EventLog", () => {
    */
   it.effect("a write the log refuses is told, taken back, and the pulls go on", () =>
     Effect.gen(function*() {
-      const [a, b] = [yield* made("a"), yield* made("b")]
+      const a = yield* made("a")
+      const b = yield* made("b")
       yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
       yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
-      const [move, rename] = [scenario.edits[0][0], scenario.edits[1][1]]
+      const move = scenario.edits[0][0]
+      const rename = scenario.edits[1][1]
       if (move === undefined || rename === undefined) return
       disk.refusing = true
       yield* a.board.update(move)
@@ -223,10 +227,12 @@ describe("Board/EventLog", () => {
    */
   it.effect("a write that fails at the journal's commit, after its handler ran, is taken back on every board", () =>
     Effect.gen(function*() {
-      const [a, b] = [yield* made("a"), yield* made("b")]
+      const a = yield* made("a")
+      const b = yield* made("b")
       yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
       yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
-      const [move, rename] = [scenario.edits[0][0], scenario.edits[1][1]]
+      const move = scenario.edits[0][0]
+      const rename = scenario.edits[1][1]
       if (move === undefined || rename === undefined) return expect.fail("the scenario has no move or rename")
       disk.losing = true
       yield* a.board.update(move)
@@ -336,7 +342,8 @@ describe("Board/EventLog", () => {
           Effect.exit(Effect.scoped(sync)),
           (exit) => (Exit.isFailure(exit) ? Cause.pretty(exit.cause) : "ok")
         )
-      const [first, second] = [yield* made("a"), yield* made("a")]
+      const first = yield* made("a")
+      const second = yield* made("a")
       expect(yield* defect(BoardEventLog.sync(first.board, { documentId: DOCUMENT }))).toBe("ok")
       expect(yield* defect(BoardEventLog.sync(second.board, { documentId: DOCUMENT }))).toContain(
         "replica a is another board's: each board on one event log needs its own replica id"

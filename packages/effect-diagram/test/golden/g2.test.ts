@@ -147,11 +147,13 @@ const keeping = (kept: Array<Kept>, look: ReadonlyArray<number>): Video.EncoderL
 
 const DURATION_MS = 3000
 const FRAMES = 91
-const [WIDTH, HEIGHT] = [1080, 1920]
+const WIDTH = 1080
+const HEIGHT = 1920
 /** Straight-alpha RGBA, four bytes a pixel. */
 const FRAME_BYTES = WIDTH * HEIGHT * 4
 /** `cache` is added by the morph's `to`, shown from 1000 ms: absent at 500 ms, drawn in the closing hold. */
-const [ABSENT_AT, DRAWN_AT] = [500, 2900]
+const ABSENT_AT = 500
+const DRAWN_AT = 2900
 const frameAt = (ms: number): number => Math.round((ms * 30) / 1000)
 
 // ── Contrast, worked out by the test (WCAG 2.x) ───────────────────────────────
@@ -168,7 +170,8 @@ const channel = (c: number): number => {
 }
 const luminance = ([r, g, b]: Rgb): number => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
 const contrastOf = (a: Rgb, b: Rgb): number => {
-  const [la, lb] = [luminance(a), luminance(b)]
+  const la = luminance(a)
+  const lb = luminance(b)
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 /** `top` at `alpha` over `under`, as a rasterizer composites in sRGB. */

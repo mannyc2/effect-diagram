@@ -118,7 +118,8 @@ describe("visualSignal (M5)", () => {
     // ends at `b`'s left side, x 90, its head reaching back 6 × max(1, 0.8 × width): 6 px at width 1, 48 at 10.
     const width = Signal.number(1, 10, { duration: 1000 })
     const clip = Motion.visualSignal(width, (w) => {
-      const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+      const a = Visual.ref("a")
+      const b = Visual.ref("b")
       return Visual.row([
         Visual.rect({ width: 40, height: 20 }).pipe(Visual.bind(a)),
         Visual.rect({ width: 10, height: 10 }).pipe(Visual.bind(b))

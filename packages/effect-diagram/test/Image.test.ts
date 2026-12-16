@@ -298,7 +298,8 @@ describe("Assets", () => {
   it.effect("reads files under its folder once each, never outside it or from the web", () =>
     Effect.gen(function*() {
       // The assets folder in a temporary one the test's scope removes, a picture beside it and a link out to that.
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const dir = path.join(yield* fs.makeTempDirectoryScoped({ prefix: "ed-assets-" }), "assets")
       yield* fs.makeDirectory(path.join(dir, "art"), { recursive: true })
       yield* fs.writeFile(path.join(dir, "art", "a cat.png"), header("png", 30, 20))

@@ -145,7 +145,9 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
       const narrow = (yield* draw(m, 390)).scene
       expect(narrow.width).toBeLessThanOrEqual(390)
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Treemap", (it) => {
   it.effect(
     "keeps a small leaf's name whole at the caption size, its value where it fits, and says each value it leaves out",
     () =>
@@ -226,7 +228,8 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
           const caption = Array.min(fonts, Order.Struct({ size: Number.Order }))
           const measure = yield* Text.metricsBuiltin.prepare([caption])
           for (const k of labels) {
-            const [id, cell] = [String.slice(k.id, 6, -6), rect(scene, String.slice(k.id, 6, -6))]
+            const id = String.slice(k.id, 6, -6)
+            const cell = rect(scene, String.slice(k.id, 6, -6))
             if (String.startsWith(id, "s") || cell === undefined) continue
             expect(Number.ReducerMax.combineAll(k.widths), `${id}'s label at ${width}`).toBeLessThanOrEqual(
               cell.width - 8 + 0.01
@@ -242,7 +245,8 @@ classDef hot fill:#f96,stroke-width:2px,font-size:20px;`)
               (p) => p.code === "omitted" && String.includes(p.message, "name is not drawn")
             )
           ) {
-            const [id, cell] = [String.slice(p.at, 7), rect(scene, String.slice(p.at, 7))]
+            const id = String.slice(p.at, 7)
+            const cell = rect(scene, String.slice(p.at, 7))
             const box = measure({ text: named.get(id) ?? id, font: caption })
             const holds = cell !== undefined && box.width <= cell.width - 8 && cell.height - 4 >= box.height
             expect(holds, `${named.get(id)} dropped at ${width} from ${cell?.width}x${cell?.height}`).toBe(false)

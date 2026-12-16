@@ -150,7 +150,8 @@ describe("Visual", () => {
     expect(scene.width).toBeCloseTo(40, 6)
     expect(mark(scene, "c")).toMatchObject({ y: 0, width: 30, height: 10 })
     expect(mark(scene, "d")).toMatchObject({ y: 10, width: 10, height: 10 })
-    const [mc, md] = [mark(scene, "c"), mark(scene, "d")]
+    const mc = mark(scene, "c")
+    const md = mark(scene, "d")
     expect(mc._tag === "Rect" ? mc.x : NaN).toBeCloseTo(10, 6)
     expect(md._tag === "Rect" ? md.x : NaN).toBeCloseTo(10, 6)
   })
@@ -225,7 +226,9 @@ describe("Visual", () => {
     expect(e.reason).toBe("Cycle")
     expect(e.owners).toEqual(["ab", "ba"])
   })
+})
 
+describe("Visual", () => {
   it("seals localized names from outside relations", () => {
     const inner = Visual.ref("p.a")
     const v = Visual.canvas([
@@ -453,7 +456,9 @@ describe("Visual: a backdrop's own size (curation/01's RectOptions: a width insi
 describe("Visual: boxOf and a link (the layout gives a connector, a callout and what they hold no box)", () => {
   it.effect("answers none for a link's id and for a ref inside one; Scene.boundsOf says where each is drawn", () =>
     Effect.gen(function*() {
-      const [a, b, tag] = [Visual.ref("a"), Visual.ref("b"), Visual.ref("tag")]
+      const a = Visual.ref("a")
+      const b = Visual.ref("b")
+      const tag = Visual.ref("tag")
       // Two 40 × 20 boxes 60 apart, padded 40: a at (40, 40), b at (140, 40), 220 × 100 in all.
       const v = Visual.row([
         Visual.rect({ width: 40, height: 20 }).pipe(Visual.bind(a)),

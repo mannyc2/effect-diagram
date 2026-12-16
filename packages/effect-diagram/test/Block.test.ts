@@ -85,16 +85,14 @@ layer(Testing.TestTextMetrics.layer())("BlockDiagram", (it) => {
       const { scene } = yield* draw(read(docs[5] ?? ""))
       // A tuple of the eight boxes, so each is there by its type and the checks need no fallback.
       const of = (id: string) => boxOf(scene, `blocks/${id}`)
-      const [a, g1, h, i, j, g, g2, l] = [
-        of("a"),
-        of("group1"),
-        of("h"),
-        of("i"),
-        of("j"),
-        of("g"),
-        of("group2"),
-        of("l")
-      ] as const
+      const a = of("a")
+      const g1 = of("group1")
+      const h = of("h")
+      const i = of("i")
+      const j = of("j")
+      const g = of("g")
+      const g2 = of("group2")
+      const l = of("l")
       // `a:3` spans the three columns; group1 two of them with g beside it, as tall as it; group2 under both.
       expect(a.width).toBeCloseTo(g1.width + g.width + 24, 0)
       expect(g.height).toBeCloseTo(g1.height, 0)

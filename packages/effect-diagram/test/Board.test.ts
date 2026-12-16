@@ -214,7 +214,9 @@ describe("a board, driven by TestSession", () => {
       }
       expect(fresh.get("1400 true")).not.toEqual(fresh.get("1400 false"))
     })))
+})
 
+describe("a board, driven by TestSession", () => {
   // Feature 11 (today's DragMemory:34): what a drag reached and the board moved on from is let go.
   it.effect("lets go of each model a drop moved on from", () =>
     scoped(Effect.gen(function*() {
@@ -346,7 +348,9 @@ describe("a board, driven by TestSession", () => {
         { _tag: "Hovered", part: Option.none() }
       ])
     })))
+})
 
+describe("a board, driven by TestSession", () => {
   // The declaration's `base` (Board.ts `edit`): a patch made against an older version lands past the edits since.
   it.effect("lands an edit made against an older version past the edits since, and refuses one they removed", () =>
     scoped(Effect.gen(function*() {
@@ -484,7 +488,8 @@ describe("a board, driven by TestSession", () => {
       })
       const s = yield* TestSession.make(tracked)(branching(12) as FlowModel, { animate: false })
         .pipe(Scope.provide(childScope))
-      const [st, at] = [yield* s.state, yield* s.at("nodes/n2")]
+      const st = yield* s.state
+      const at = yield* s.at("nodes/n2")
       yield* s.board.input(sampled(st, "Down", at, 1))
       yield* s.board.input(sampled(st, "Move", { x: at.x + 20, y: at.y }, 2))
       yield* Effect.yieldNow

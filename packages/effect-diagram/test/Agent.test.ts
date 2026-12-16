@@ -153,10 +153,8 @@ layer(live)("Agent", (it) => {
         expect(parts.parts).toContainEqual(expect.objectContaining({ at: "/nodes/write", label: "Write the model" }))
         expect(Array.every(parts.parts, (p) => p.box.length === 4 && p.box[2] > 0)).toBe(true)
       }
-      const [wide, narrow] = [
-        yield* verbs.draw({ diagram: { ref }, as: "scene", width: 900 }),
-        yield* verbs.draw({ diagram: { ref }, as: "scene", width: 200 })
-      ]
+      const wide = yield* verbs.draw({ diagram: { ref }, as: "scene", width: 900 })
+      const narrow = yield* verbs.draw({ diagram: { ref }, as: "scene", width: 200 })
       expect(narrow._tag === "Scene" && wide._tag === "Scene" && narrow.scene.height > wide.scene.height).toBe(true)
       const words = yield* verbs.draw({ diagram: { ref }, as: "words" })
       expect(words._tag).toBe("Words")

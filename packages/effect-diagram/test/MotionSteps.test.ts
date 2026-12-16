@@ -237,7 +237,9 @@ describe("Motion with character", () => {
     expect(markOf(mid, "a")?.paint).toBeUndefined()
     expect([opacityOf(mid, "a"), opacityOf(mid, "b"), opacityOf(mid, "c")]).toEqual([0.5, 0.5, 1])
   })
+})
 
+describe("Motion with character", () => {
   it("a stagger takes turns from the first, the last, the centre, the edges, or shuffled by its seed", () => {
     const targets = ["a", "b", "c", "line"]
     // Each target's delay, read at 125 ms off its fade (each lasts 100 ms; turns are 50 ms apart).
@@ -404,7 +406,9 @@ describe("Motion with character", () => {
     expect(Scene.boundsOf(end, ["score"], 0)).toEqual(Scene.boundsOf(still, ["score"], 0))
     expect(Scene.boundsOf(end, ["c"], 0)).not.toEqual(Scene.boundsOf(still, ["c"], 0))
   })
+})
 
+describe("Motion with character", () => {
   it("an audit plays the timeline and says when: text the camera shrinks, and names nothing has", () => {
     const titled = Scene.overlay(base, [label("title", 20, 40)])
     const tl = Motion.timeline([
@@ -486,7 +490,8 @@ describe("Motion with character", () => {
     expect(markOf(mid, "b0")?.paint?.opacity).toBeUndefined()
     expect(markOf(mid, "b1")?.paint?.opacity).toBeCloseTo(0.5)
     const n = 6000
-    const [from, to] = [row("a", n), row("b", n)]
+    const from = row("a", n)
+    const to = row("b", n)
     const start = performance.now()
     const many = Motion.reduced(Transition.between(from, to, { duration: 400 })).at(75)
     expect(performance.now() - start).toBeLessThan(1500)

@@ -104,8 +104,10 @@ const rulesOf = (page: string): Array<readonly [string, string]> => {
     const stack: Array<string> = []
     let buffer = ""
     for (const ch of css) {
-      if (ch === "{") [stack[stack.length], buffer] = [String.trim(buffer), ""]
-      else if (ch === "}") {
+      if (ch === "{") {
+        stack[stack.length] = String.trim(buffer)
+        buffer = ""
+      } else if (ch === "}") {
         const selector = stack.pop() ?? ""
         if (!String.startsWith(selector, "@") || String.trim(buffer) !== "") {
           out.push([Array.join([...stack, selector], " | "), String.trim(buffer)])

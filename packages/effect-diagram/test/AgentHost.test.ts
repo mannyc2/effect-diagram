@@ -171,7 +171,7 @@ layer(Agent.handlers.pipe(Layer.provideMerge(Layer.merge(noPng, fakeRasterizer))
   it.effect("a PNG hands the rasterizer the picture that resolves and names the one that does not", () =>
     Effect.gen(function*() {
       const verbs = yield* client
-      handed.length = 0
+      handed.splice(0)
       const drawn = yield* verbs.draw({ diagram: pictured })
       expect(drawn._tag).toBe("Png")
       expect(missing(drawn.problems)).toEqual([expect.objectContaining({ at: "/nodes/review" })])
@@ -261,7 +261,8 @@ describe("Agent.mcpHttp", () => {
           post(session, "tools/call", { name: "check", arguments: { diagram } }),
           (reply) => reply.body?.result?.structuredContent
         )
-      const [a, b] = [yield* open, yield* open]
+      const a = yield* open
+      const b = yield* open
       expect(a.session).not.toBe(b.session)
       expect(a.instructions).toMatch(/^Draw diagrams with effect-diagram/)
       expect(a.instructions).toContain("PNG drawing unavailable: no rasterizer provided")

@@ -35,7 +35,8 @@ import { boxOf, handPath, type Made, made, middleOf } from "./flow.ts"
 const RENAMED: Patch.Patch = [{ op: "replace", path: "/nodes/c/label", value: "A much longer name" }]
 
 /** c's width before the change and after it, by hand. */
-const [FROM, TO] = [35, 154]
+const FROM = 35
+const TO = 154
 /** The most c's box may grow in a frame: a quarter of its change and half a px. */
 const STEP = (TO - FROM) / 4 + 0.5
 
@@ -58,7 +59,8 @@ const reading = (starting: (m: Made) => Effect.Effect<void>) =>
   Effect.gen(function*() {
     const m = yield* made({ animate: true })
     const frames = m.live.log?.frames ?? []
-    const [seen, before] = [frames.length, boxOf(m.live.onScreen, "nodes/c").width]
+    const seen = frames.length
+    const before = boxOf(m.live.onScreen, "nodes/c").width
     yield* Effect.forkChild(m.board.edit(RENAMED), { startImmediately: true })
     yield* m.settle
     const [press, ...path] = Array.take(handPath((yield* m.state).scene), 13)

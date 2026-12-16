@@ -13,7 +13,9 @@ import * as Spring from "effect-diagram/Spring"
 import * as Transition from "effect-diagram/Transition"
 import { pipe } from "effect/Function"
 
-const [a, b, c] = [Scene.empty(100, 100), Scene.empty(200, 100), Scene.empty(100, 200)]
+const a = Scene.empty(100, 100)
+const b = Scene.empty(200, 100)
+const c = Scene.empty(100, 200)
 
 describe("morph used wrongly", () => {
   it("M1: an OKLCH blend is two-way only", () => {

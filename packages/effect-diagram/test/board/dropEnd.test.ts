@@ -70,7 +70,8 @@ const shown = (m: Model) => ({
 describe("a drop's end is settled as landed or not", () => {
   it.effect("a drop the page refuses after another change landed under it shows in hand till then, and is put back", () =>
     Effect.gen(function*() {
-      const [entered, release] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+      const entered = yield* Deferred.make<void>()
+      const release = yield* Deferred.make<void>()
       const accept = (change: Board.Change<Model>) =>
         change.by === "user"
           ? Effect.andThen(

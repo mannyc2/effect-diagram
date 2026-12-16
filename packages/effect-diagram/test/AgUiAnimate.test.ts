@@ -79,7 +79,8 @@ const counted = (puts: { count: number }) =>
  */
 const runWith = (rounds: ReadonlyArray<ReadonlyArray<Part>>) =>
   Effect.gen(function*() {
-    const [puts, heard]: [{ count: number }, Array<string>] = [{ count: 0 }, []]
+    const puts: { count: number } = { count: 0 }
+    const heard: Array<string> = []
     const agUi = yield* AgUi.handler().pipe(
       Effect.provideService(Where, "the handler"),
       Effect.provide(

@@ -79,7 +79,11 @@ describe("Layout's visual bridges", () => {
       })
       const prepared = yield* Visual.prepare(graph)
       const box_ = (name: string) => prepared.boxOf(name)
-      const [a, b, out, into, spare] = [box_("a"), box_("b"), box_("a.out"), box_("b.in"), box_("b.spare")]
+      const a = box_("a")
+      const b = box_("b")
+      const out = box_("a.out")
+      const into = box_("b.in")
+      const spare = box_("b.spare")
       expect(out._tag === "Some" && a._tag === "Some" && out.value.x).toBeCloseTo(
         a._tag === "Some" ? a.value.x + a.value.width : NaN,
         6

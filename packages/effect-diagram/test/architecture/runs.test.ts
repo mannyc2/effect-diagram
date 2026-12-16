@@ -31,7 +31,8 @@ const walk = (
   dir: string
 ): Effect.Effect<ReadonlyArray<string>, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> =>
   Effect.gen(function*() {
-    const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
     const found = yield* Effect.forEach(
       yield* fs.readDirectoryEntries(dir),
       (e) =>
@@ -49,7 +50,8 @@ describe("Effect.runSync under packages/*/src", () => {
   layer(Layer.merge(BunFileSystem.layer, Path.layer))((it) => {
     it.effect("is called in Data.ts (CSV), and nowhere else", () =>
       Effect.gen(function*() {
-        const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+        const fs = yield* FileSystem.FileSystem
+        const path = yield* Path.Path
         const packages = path.resolve(import.meta.dirname, "../../..")
         const sources = Array.map(
           Array.filter(yield* fs.readDirectoryEntries(packages), (e) => e.type === "Directory"),

@@ -73,7 +73,8 @@ const closesAfterSaying: Make = (say) =>
 const afterAnInterruptedSay = (make: Make) =>
   Effect.gen(function*() {
     const log = yield* Ref.make<ReadonlyArray<A11y.Announcement>>([])
-    const [saying, calls] = [yield* Deferred.make<void>(), yield* Ref.make(0)]
+    const saying = yield* Deferred.make<void>()
+    const calls = yield* Ref.make(0)
     const announcer = yield* make((a) =>
       Effect.gen(function*() {
         if ((yield* Ref.getAndUpdate(calls, Number.increment)) > 0) return yield* Ref.update(log, (all) => [...all, a])

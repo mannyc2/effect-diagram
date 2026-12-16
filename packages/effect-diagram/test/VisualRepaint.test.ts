@@ -28,7 +28,8 @@ const last = (clip: Motion.Clip) => {
 const ms = Signal.computed(1000, (t) => t)
 
 describe("Visual.repaint", () => {
-  const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+  const a = Visual.ref("a")
+  const b = Visual.ref("b")
   /** Backdrops, text, an opacity, a connector with a head and a surround: one each of what a repaint redraws. */
   const card = (fill: string, ink: string, opacity: number) =>
     Visual.row([
@@ -79,7 +80,8 @@ describe("Visual.sameLayout", () => {
   })
 
   it("compares a relation by every field: a distribute's spacing, an align's guide, a surround's options", () => {
-    const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
     const pair = (relation: Visual.Relation) =>
       Visual.canvas([box("#ff0000").pipe(Visual.bind(a)), box("#ff0000").pipe(Visual.bind(b))]).pipe(
         Visual.withRelations([relation])
@@ -123,7 +125,8 @@ describe("Visual.sameLayout", () => {
 
 describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", () => {
   it("repaints an unnamed node by the id Visual gives it under a surround, which renumbers nothing it frames", () => {
-    const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
     const scoped = (fill: string, relations: ReadonlyArray<Visual.Relation>) =>
       Visual.row([box(fill).pipe(Visual.bind(a)), box(fill).pipe(Visual.bind(b)), box(fill)], { gap: 8 }).pipe(
         Visual.withRelations(relations)
@@ -174,7 +177,8 @@ describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", (
   })
 
   it("lays out a frame whose relation's options change: a distribute's spacing", () => {
-    const [a, b] = [Visual.ref("a"), Visual.ref("b")]
+    const a = Visual.ref("a")
+    const b = Visual.ref("b")
     const clip = Motion.visualSignal(
       ms,
       (t) =>
@@ -187,7 +191,8 @@ describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", (
 
   it("lays out a frame whose custom layout's solve is swapped under the same key and version", () => {
     const at = (x: number) => () => ({ size: { width: 80, height: 10 }, positions: new Map([["x", { x, y: 0 }]]) })
-    const [left, right] = [at(0), at(60)]
+    const left = at(0)
+    const right = at(60)
     const clip = Motion.visualSignal(ms, (t) =>
       Visual.customLayout({
         key: "k",

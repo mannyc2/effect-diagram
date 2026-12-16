@@ -159,7 +159,9 @@ layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
         "#20 states/Crash#label (white) on #f00 in light is 4.00:1, under 4.5:1"
       ])
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("StateDiagram", (it) => {
   it("writes what it reads", () => {
     const text = `stateDiagram-v2
   direction LR

@@ -156,7 +156,8 @@ a second line\`"]`)
       })
       const along = (p: ReadonlyArray<number>) =>
         globalThis.Array.from({ length: Math.floor((p.length - 2) / 6) * 17 }, (_, j) => {
-          const [i, t] = [6 * Math.floor(j / 17), (j % 17) / 16]
+          const i = 6 * Math.floor(j / 17)
+          const t = (j % 17) / 16
           const at = (k: number) => p[i + k] ?? 0
           const b = (k: number) =>
             (1 - t) ** 3 * at(k) + 3 * (1 - t) ** 2 * t * at(k + 2) + 3 * (1 - t) * t ** 2 * at(k + 4) +
@@ -168,7 +169,9 @@ a second line\`"]`)
           Array.findFirst(scene.marks, (k) => k.part === `nodes/${n.id}` && k.role === "edge")
         )
         const p = line?._tag === "Path" ? globalThis.Array.from(line.outline.contours[0]?.points ?? []) : []
-        const [ex, ey, b] = [p[p.length - 2] ?? NaN, p[p.length - 1] ?? NaN, box(scene, `nodes/${n.id}`)]
+        const ex = p[p.length - 2] ?? NaN
+        const ey = p[p.length - 1] ?? NaN
+        const b = box(scene, `nodes/${n.id}`)
         if (b !== undefined && before.includes(n.id)) {
           expect([Math.round(ex), Number.between(ey, { minimum: b.y, maximum: b.y + b.height })], n.id).toEqual([
             Math.round(b.x + b.width),

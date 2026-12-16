@@ -123,9 +123,11 @@ layer(Testing.TestTextMetrics.layer())("Drag session: the grabbed point, where i
       const part = "edges/a->b"
       // The line runs straight across, a's side to b's: pressed at its middle, the nearer end is its from-end (a tie
       // goes to the from-end), held N px off, N half the line's length.
-      const [from, to] = [grabbedIn(scene, part, FROM), grabbedIn(scene, part, { _tag: "End", end: "to" })]
+      const from = grabbedIn(scene, part, FROM)
+      const to = grabbedIn(scene, part, { _tag: "End", end: "to" })
       expect(from.y).toBe(to.y)
-      const [press, n] = [{ x: (from.x + to.x) / 2, y: from.y }, (to.x - from.x) / 2]
+      const press = { x: (from.x + to.x) / 2, y: from.y }
+      const n = (to.x - from.x) / 2
       expect(Drag.grabOf(scene, part, press, true)).toEqual(FROM)
       // N is 69.12 px: past the catalog's `whenFar` (48 px), so a pointer read as the end itself finds no state near.
       expect(n).toBeGreaterThan(48)

@@ -92,10 +92,12 @@ export interface Kernel {
 /** Linear weights between the two anchors either side of `q`, the end anchor alone past either end. */
 export const linear = (q: number, anchors: ReadonlyArray<number>): ReadonlyArray<number> => {
   const last = anchors.length - 1
-  const [first, end] = [anchors[0] ?? 0, anchors[last] ?? 0]
+  const first = anchors[0] ?? 0
+  const end = anchors[last] ?? 0
   return Array.map(anchors, (a, i) => {
     if (q <= first || q >= end) return (q <= first ? i === 0 : i === last) ? 1 : 0
-    const [lo, hi] = [anchors[i - 1], anchors[i + 1]]
+    const lo = anchors[i - 1]
+    const hi = anchors[i + 1]
     if (lo !== undefined && Number.between(q, { minimum: lo, maximum: a })) return (q - lo) / (a - lo)
     if (hi !== undefined && Number.between(q, { minimum: a, maximum: hi })) return (hi - q) / (hi - a)
     return 0

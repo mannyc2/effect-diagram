@@ -161,7 +161,8 @@ const NESTED: Model = {
     { type: "message", from: "api", to: "web", text: "Done", in: "outer" }
   ]
 }
-const [INTO_OUTER, INTO_INNER] = ["into:in:steps/outer", "into:in:steps/inner"]
+const INTO_OUTER = "into:in:steps/outer"
+const INTO_INNER = "into:in:steps/inner"
 
 describe("nested blocks: of two frames that hold the pointer, the smaller takes the step", () => {
   it.effect("Hello carried through outer into inner lands in inner; kept in outer's frame, in outer", () =>
@@ -238,7 +239,8 @@ const letGo = (to: Scene.Point) =>
     return [choices, column] as const
   }))
 
-const [DOING, DONE] = ["into:column:columns/doing", "into:column:columns/done"]
+const DOING = "into:column:columns/doing"
+const DONE = "into:column:columns/done"
 
 describe("a Kanban card let go anywhere over a lane lands in it (TestBoard, width 640)", () => {
   it.effect("let go over Done's lane at its own height, or 20 px above In progress's foot, it lands there", () =>

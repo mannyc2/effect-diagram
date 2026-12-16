@@ -194,7 +194,9 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
         }
       }
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
   it.effect("sets a label clear of every band and every other bar, or says it could not; the outer columns' outside", () =>
     Effect.gen(function*() {
       // A label covers a shape where one of the points 2 px apart inside it lies inside the shape.

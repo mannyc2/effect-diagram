@@ -194,7 +194,8 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("draws each responsive range from the last scene given, as draw does at its width", () =>
     Effect.gen(function*() {
       // Fresh, a's lines reach b, c and d in that order; the last scene, of the lines written the other way, has d first.
-      const [model, other] = [read(`flowchart LR\n  a --> b & c & d`), read(`flowchart LR\n  a --> d & c & b`)]
+      const model = read(`flowchart LR\n  a --> b & c & d`)
+      const other = read(`flowchart LR\n  a --> d & c & b`)
       const previous = (yield* draw(other)).scene
       const ranges = yield* Diagram.responsive(Flowchart, model, { min: 320, max: 1440, previous })
       for (const { from, drawn } of ranges) {
@@ -203,7 +204,9 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
         expect(drawn.scene, `${from}`).not.toEqual((yield* draw(model, from)).scene)
       }
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect(
     "never passes its room by rounding: format-markdown-readme's flowchart is drawn 390 wide at 390, at full size",
     () =>

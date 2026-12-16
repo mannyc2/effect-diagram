@@ -36,6 +36,7 @@ import type * as Problem from "effect-diagram/Problem"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import { at, fan, node, place } from "./layout-graphs.ts"
 
 type Middle = readonly [number, number]
@@ -134,6 +135,22 @@ const pinsFor = (grid: ById): ReadonlyArray<{ readonly x?: number; readonly y?: 
   return [{ x: -70 }, { y: 999 }, { x: 640, y: -15 }, { x, y }]
 }
 
+/** The nodes `got` places off where `grid` did, but for the axes `pin` holds `target` to. */
+const movedFrom = (
+  graph: Layout.Graph,
+  grid: ById,
+  got: ById,
+  target: string,
+  pin: { readonly x?: number; readonly y?: number }
+): ReadonlyArray<string> =>
+  Array.filterMap(graph.nodes, (other) => {
+    const was = grid[other.id] ?? [NaN, NaN]
+    const now = got[other.id] ?? [NaN, NaN]
+    const mine = other.id === target
+    const kept = [mine ? pin.x ?? was[0] : was[0], mine ? pin.y ?? was[1] : was[1]]
+    return now[0] !== kept[0] || now[1] !== kept[1] ? Result.succeed(other.id) : Result.failVoid
+  })
+
 /**
  * Over one to nine nodes, each node pinned each way: the moves of other nodes, and of the pinned node's free axis,
  * from the grid's places, and how many pins were tried.
@@ -149,11 +166,8 @@ const pinsMoveNothing = (middles: Middles) =>
         for (const pin of pinsFor(grid)) {
           const got = yield* middles({ ...graph, rules: [{ _tag: "Pin", part: target.id, ...pin }] })
           tried += 1
-          for (const other of graph.nodes) {
-            const [was, now] = [grid[other.id] ?? [NaN, NaN], got[other.id] ?? [NaN, NaN]]
-            const mine = other.id === target.id
-            const kept = [mine ? pin.x ?? was[0] : was[0], mine ? pin.y ?? was[1] : was[1]]
-            if (now[0] !== kept[0] || now[1] !== kept[1]) moved.push(`${n} nodes, ${target.id} pinned: ${other.id}`)
+          for (const id of movedFrom(graph, grid, got, target.id, pin)) {
+            moved.push(`${n} nodes, ${target.id} pinned: ${id}`)
           }
         }
       }

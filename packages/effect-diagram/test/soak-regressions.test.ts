@@ -113,14 +113,16 @@ describe("the soak's first failures, each at its cause", () => {
 
     it.effect("a renamed dot that stands where the old one did: the earlier scene has no mark of its id", () =>
       Effect.gen(function*() {
-        const [a, b] = [[{ label: "a", x: 0.5, y: 0.5 }], [{
+        const a = [{ label: "a", x: 0.5, y: 0.5 }]
+        const b = [{
           label: "b",
           x: 0.5,
           y: 0.5,
           strokeColor: "#ff0000",
           strokeWidth: 2
-        }]]
-        const [from, to] = [yield* draw(a), yield* draw(b)]
+        }]
+        const from = yield* draw(a)
+        const to = yield* draw(b)
         // The two dots are one row of the data in one place, so they pair. An outline where there was none is a
         // change no blend makes (a colour alone blends in one mark since M6), so it fades through two copies: b's
         // earlier look is a's dot under b's id. A dot's box is its circle's, whatever its outline's width.
@@ -139,10 +141,12 @@ describe("the soak's first failures, each at its cause", () => {
       Effect.gen(function*() {
         const a = [{ label: "a", x: 0.25, y: 0.25 }, { label: "b", x: 0.75, y: 0.75 }]
         const b = [{ label: "b", x: 0.25, y: 0.25, strokeColor: "#ff0000", strokeWidth: 2 }]
-        const [from, to] = [yield* draw(a), yield* draw(b)]
+        const from = yield* draw(a)
+        const to = yield* draw(b)
         // A quarter of the plot is 109 px: 0.25 is centred on 32 + 109 = 141 across and 468 - 109 = 359 down, and
         // 0.75 on 359 across and 141 down.
-        const [low, high] = [{ x: 136, y: 354, width: 10, height: 10 }, { x: 354, y: 136, width: 10, height: 10 }]
+        const low = { x: 136, y: 354, width: 10, height: 10 }
+        const high = { x: 354, y: 136, width: 10, height: 10 }
         expect(drawnAt(from, "points/a")).toEqual([low])
         expect(drawnAt(from, "points/b")).toEqual([high])
         // Two marks go by b~from: the old b leaving from the top right, and the new b's earlier look, which is a's
@@ -154,7 +158,9 @@ describe("the soak's first failures, each at its cause", () => {
         })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
+})
 
+describe("the soak's first failures, each at its cause", () => {
   describe("cameraText: text the camera crops away whole", () => {
     it.effect("xychart: a value's text past the frame's right edge is not read, by the audit or the law", () =>
       Effect.gen(function*() {

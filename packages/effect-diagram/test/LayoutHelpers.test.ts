@@ -108,12 +108,10 @@ describe("Layout helpers", () => {
 
   it.effect("registers as PAT-14 asks: empty by default, merged over the outer offer, the inner name winning", () =>
     Effect.gen(function*() {
-      const [outer, inner]: ReadonlyArray<Layout.Engine> = [{ ...Layout.grid, name: "mine" }, {
-        ...Layout.rail,
-        name: "mine"
-      }]
-      const nested = Layout.register([inner ?? Layout.rail]).pipe(
-        Layer.provide(Layout.register([outer ?? Layout.grid, Layout.grid]))
+      const outer: Layout.Engine = { ...Layout.grid, name: "mine" }
+      const inner: Layout.Engine = { ...Layout.rail, name: "mine" }
+      const nested = Layout.register([inner]).pipe(
+        Layer.provide(Layout.register([outer, Layout.grid]))
       )
       const { engines } = yield* Effect.provide(Layout.Engines, nested)
       expect(Record.keys(engines).sort()).toEqual(["grid", "mine"])

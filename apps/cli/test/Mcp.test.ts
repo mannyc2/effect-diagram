@@ -29,7 +29,8 @@ const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 /** A newline-delimited JSON-RPC session with the server, which the scope ends. */
 const session = (...args: ReadonlyArray<string>) =>
   Effect.gen(function*() {
-    const [spawner, path] = [yield* ChildProcessSpawner.ChildProcessSpawner, yield* Path.Path]
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+    const path = yield* Path.Path
     const input = yield* Queue.unbounded<string>()
     const child = yield* spawner.spawn(
       ChildProcess.make("bun", [

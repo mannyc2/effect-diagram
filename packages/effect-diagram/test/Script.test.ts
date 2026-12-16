@@ -137,13 +137,16 @@ layer(Page.layerOf(page))("Script.plan", (it) => {
     Effect.gen(function*() {
       const script = Script.make([Script.at(2000, Script.Arrived.make({ on: "copy" }))])
       const line = yield* Script.plan(script, blinking, rest)
-      const [a, b] = [yield* line.at(500), yield* line.at(500)]
+      const a = yield* line.at(500)
+      const b = yield* line.at(500)
       expect(a.blink).toBe(b.blink)
       const later = yield* line.at(5000)
       // After the hop, a new hold: its draws are its own.
       expect(Math.trunc(later.blink * 1e3)).not.toBe(Math.trunc(a.blink * 1e3))
     }))
+})
 
+layer(Page.layerOf(page))("Script.plan", (it) => {
   it.effect("a rider is given its ground while it holds, at the line's time, and not in its own moves", () =>
     Effect.gen(function*() {
       const scrolls = Script.make([Script.at(1500, Script.Scrolled.make({ to: "deep" }))])
@@ -224,7 +227,8 @@ layer(Page.layerOf(page))("Script.plan", (it) => {
       expect(codes(line)).toEqual([])
       const moment = (name: string) =>
         Duration.toMillis(Option.getOrThrow(Array.findFirst(line.moments, (m) => m.name === name)).time)
-      const [takeoff, touchdown] = [moment("takeoff"), moment("touchdown")]
+      const takeoff = moment("takeoff")
+      const touchdown = moment("touchdown")
       expect(touchdown).toBe(300)
       expect((yield* line.at(takeoff)).blink).toBeCloseTo(1, 9)
       expect((yield* line.at(touchdown)).blink).toBeCloseTo(0.2, 9)
@@ -314,8 +318,10 @@ describe("Mix", () => {
       const cuts = [0, 0.2, 0.45, 0.6]
       const points = yield* Effect.forEach(cuts, whole, { concurrency: 1 })
       for (let i = 0; i < cuts.length - 1; i++) {
-        const [t0, t1] = [cuts[i]!, cuts[i + 1]!]
-        const [a, b] = [points[i]!, points[i + 1]!]
+        const t0 = cuts[i]!
+        const t1 = cuts[i + 1]!
+        const a = points[i]!
+        const b = points[i + 1]!
         for (const share of [0.25, 0.5, 0.75]) {
           const part = yield* arc.at(a, b, { share, length: Duration.millis((t1 - t0) * 1000), velocity: a })
           const once = yield* whole(t0 + share * (t1 - t0))

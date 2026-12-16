@@ -49,10 +49,8 @@ const ownTime = (line: Script.Line<State>, k: number, fact: Script.Fact): number
 layer(Page.layerOf(page))("Script.live", (it) => {
   it.effect("a tell completes on its contact's frame, with the film's moment", () =>
     Effect.scoped(Effect.gen(function*() {
-      const [arrive, press] = [
-        Script.Arrived.make({ on: "headline" }),
-        Script.Pressed.make({ part: "copy", id: "call-1" })
-      ]
+      const arrive = Script.Arrived.make({ on: "headline" })
+      const press = Script.Pressed.make({ part: "copy", id: "call-1" })
       const film = yield* Script.plan(Script.make([Script.after(arrive), Script.after(press)]), dot, rest)
       const contact = Option.getOrThrow(Array.head(film.contacts))
       const live = yield* Script.live(dot, rest)
@@ -110,7 +108,8 @@ layer(Page.layerOf(page))("Script.live", (it) => {
 
   it.effect("a fact taken back mid-move is planned again from the next frame, the film's own", () =>
     Effect.scoped(Effect.gen(function*() {
-      const [there, elsewhere] = [Script.Arrived.make({ on: "play" }), Script.Arrived.make({ on: "headline" })]
+      const there = Script.Arrived.make({ on: "play" })
+      const elsewhere = Script.Arrived.make({ on: "headline" })
       const film = yield* Script.plan(Script.make([Script.after(there)]), dot, rest)
       const live = yield* Script.live(dot, rest)
       const drawn = yield* Ref.make<ReadonlyArray<State>>([])
@@ -148,13 +147,13 @@ layer(Page.layerOf(page))("Script.live", (it) => {
 
   it.effect("a fact told within more than its move takes lands as soon as it can, as one told without", () =>
     Effect.scoped(Effect.gen(function*() {
-      const [free, due] = [yield* Script.live(dot, rest), yield* Script.live(dot, rest)]
-      const [a, b] = [
-        yield* Effect.forkChild(free.tell(press)),
-        yield* Effect.forkChild(due.tell(press, { within: 1000 }))
-      ]
+      const free = yield* Script.live(dot, rest)
+      const due = yield* Script.live(dot, rest)
+      const a = yield* Effect.forkChild(free.tell(press))
+      const b = yield* Effect.forkChild(due.tell(press, { within: 1000 }))
       yield* TestClock.adjust(2000)
-      const [x, y] = [yield* Fiber.join(a), yield* Fiber.join(b)]
+      const x = yield* Fiber.join(a)
+      const y = yield* Fiber.join(b)
       expect(y.frame).toBe(x.frame)
       expect(Duration.toMillis(y.time)).toBeCloseTo(250, 6)
     })))

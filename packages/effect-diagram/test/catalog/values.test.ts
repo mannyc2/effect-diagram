@@ -72,8 +72,10 @@ layer(Testing.TestTextMetrics.layer())("Diagram.valueSpec", (it) => {
       // 20 units up. Pressed at Q1's top, the pointer 33.333 units up from the base asks for 33.333, which the chart
       // drops to its hundredths: 33.33.
       const { scene } = yield* Diagram.draw(XyChart, chart, { width: 480 })
-      const [bar, tall] = [boxOf(scene, "rows/Q1"), boxOf(scene, "rows/Q2")]
-      const [base, unit] = [tall.y + tall.height, tall.height / 50]
+      const bar = boxOf(scene, "rows/Q1")
+      const tall = boxOf(scene, "rows/Q2")
+      const base = tall.y + tall.height
+      const unit = tall.height / 50
       expect(bar.y).toBeCloseTo(base - 20 * unit, 9)
       const top = { x: bar.x + bar.width / 2, y: bar.y }
       const path = walk(top, { x: top.x, y: base - 33.333 * unit })
@@ -93,8 +95,10 @@ layer(Testing.TestTextMetrics.layer())("Diagram.valueSpec", (it) => {
       // The chart's step is a twentieth of its axis, 5: the keyboard offers 15 and 25. Past either end of the axis a
       // drag stops at it: 100 above, 0 below.
       const { scene } = yield* Diagram.draw(XyChart, chart, { width: 480 })
-      const [bar, tall] = [boxOf(scene, "rows/Q1"), boxOf(scene, "rows/Q2")]
-      const [base, unit] = [tall.y + tall.height, tall.height / 50]
+      const bar = boxOf(scene, "rows/Q1")
+      const tall = boxOf(scene, "rows/Q2")
+      const base = tall.y + tall.height
+      const unit = tall.height / 50
       const top = { x: bar.x + bar.width / 2, y: bar.y }
       const held = (drag?: Diagram.Override<Xy.Model_>) =>
         Effect.gen(function*() {

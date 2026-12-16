@@ -236,9 +236,9 @@ describe("Gantt checks", () => {
   })
 })
 
-layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
-  const inputs = Array.map(docs, read)
+const inputs = Array.map(docs, read)
 
+layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
   it.effect("draws every docs example inside 390, 768 and 1440 px with no text under 12 px and no overlap", () =>
     Effect.gen(function*() {
       for (const m of inputs) {
@@ -269,7 +269,8 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
     Effect.gen(function*() {
       const m = inputs[7] ?? { tasks: [] }
       const wide = (yield* draw(m, 1440)).scene
-      const [a1, a3] = [box(wide, "tasks/a1/bar"), box(wide, "tasks/a3/bar")]
+      const a1 = box(wide, "tasks/a1/bar")
+      const a3 = box(wide, "tasks/a3/bar")
       expect(a1.y).toBe(a3.y)
       const narrow = (yield* draw(m, 320)).scene
       expect(box(narrow, "tasks/a3/bar").y).toBeGreaterThan(box(narrow, "tasks/a1/bar").y)
@@ -359,7 +360,9 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
           "warning"
         ])
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
   it.effect(
     "paints by the look's rules: a bar's fill, its words' colour, a task hidden; a shape it cannot draw is unhonored",
     () =>
@@ -434,7 +437,8 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
 
   it.effect("reads a domain written late first low first, draws a chart with no task on its domain alone, and leaves it out of resolve", () =>
     Effect.gen(function*() {
-      const [jan1, jan20] = [Date.UTC(2024, 0, 1), Date.UTC(2024, 0, 20)]
+      const jan1 = Date.UTC(2024, 0, 1)
+      const jan20 = Date.UTC(2024, 0, 20)
       const ticks = (scene: Scene.Scene) =>
         Array.flatMap(
           scene.marks,
@@ -461,7 +465,9 @@ layer(Testing.TestTextMetrics.layer())("Gantt drawing", (it) => {
       const { scene } = yield* draw({ ...filled, domain: [jan20, jan1] }, 768)
       expect(ticks(scene)).toEqual(fortnight)
       // The bar from the 5th to the 10th: at the 5th's tick, five days long, a day half the ticks' step.
-      const [at3, at5, bar] = [mark(scene, "axis/top/1"), mark(scene, "axis/top/2"), mark(scene, "tasks/t/bar")]
+      const at3 = mark(scene, "axis/top/1")
+      const at5 = mark(scene, "axis/top/2")
+      const bar = mark(scene, "tasks/t/bar")
       const day = ((at5?._tag === "Text" ? at5.x : 0) - (at3?._tag === "Text" ? at3.x : 0)) / 2
       expect(bar?._tag === "Rect" ? [bar.x, bar.width] : []).toEqual([
         expect.closeTo(at5?._tag === "Text" ? at5.x : NaN, 6),

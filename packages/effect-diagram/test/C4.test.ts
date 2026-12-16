@@ -96,14 +96,12 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
       const { scene } = yield* draw(read(docs[2] ?? ""))
       // A tuple of the six centres, so each is there by its type and the checks need no fallback.
       const of = (id: string) => centre(scene, `elements/${id}`)
-      const [email, customer, spa, web, db, api] = [
-        of("email_system"),
-        of("customer"),
-        of("spa"),
-        of("web_app"),
-        of("database"),
-        of("backend_api")
-      ] as const
+      const email = of("email_system")
+      const customer = of("customer")
+      const spa = of("spa")
+      const web = of("web_app")
+      const db = of("database")
+      const api = of("backend_api")
       expect(customer[1]).toBeCloseTo(email[1])
       expect(spa[1]).toBeGreaterThan(customer[1])
       expect(web[1]).toBeCloseTo(spa[1])
@@ -215,11 +213,13 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
             }
             for (let i = 0; i + 7 < q.length; i += 6) {
               for (let k = 1; k < 20; k++) {
-                const [t, u] = [k / 20, 1 - k / 20]
+                const t = k / 20
+                const u = 1 - k / 20
                 const at = (j: number) =>
                   u ** 3 * (q[i + j] ?? 0) + 3 * u * u * t * (q[i + j + 2] ?? 0) + 3 * u * t * t * (q[i + j + 4] ?? 0) +
                   t ** 3 * (q[i + j + 6] ?? 0)
-                const [x, y] = [at(0), at(1)]
+                const x = at(0)
+                const y = at(1)
                 if (x > b.x + 3 && x < b.x + b.width - 3 && y > b.y + 3 && y < b.y + b.height - 3) {
                   return [`${line.id} through ${card.part}`]
                 }
@@ -239,7 +239,8 @@ layer(Testing.TestTextMetrics.layer())("C4Diagram", (it) => {
       // Each label (a note's number at 390) sits on its own line, beside the column.
       for (const { scene } of [wide, narrow]) {
         for (const rel of ["author->lib", "agent->lib"]) {
-          const [lb, pb] = [box(scene, `relations/${rel}#label`), box(scene, `relations/${rel}`)]
+          const lb = box(scene, `relations/${rel}#label`)
+          const pb = box(scene, `relations/${rel}`)
           expect(lb.x < pb.x + pb.width + 2 && lb.x + lb.width > pb.x - 2).toBe(true)
           expect(lb.y < pb.y + pb.height + 2 && lb.y + lb.height > pb.y - 2).toBe(true)
         }

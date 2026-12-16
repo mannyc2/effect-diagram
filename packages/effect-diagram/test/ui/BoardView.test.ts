@@ -283,7 +283,8 @@ describe("the board's camera through the view (features 21 and 59, today's Brows
     run(Effect.gen(function*() {
       const t = yield* TestBoard.make(Flowchart)(flow, { width: 640 })
       const s = yield* state(t)
-      const [w, h] = [s.scene.width, s.scene.height]
+      const w = s.scene.width
+      const h = s.scene.height
       expect([yield* cameraOf(t), planeOf(t)]).toEqual([[w / 2, h / 2, 1], undefined])
       yield* t.zoomKey("+")
       // About the middle: the middle stays where it was, and a scene point p shows at (p - middle) * 1.5 + middle.
@@ -399,7 +400,8 @@ describe("draggable markup (feature 62, today's BoardElements:361)", () => {
       expect(card?.["data-drag"]).toBe("")
       expect(t.svg()["style"]).not.toContain("touch-action")
       // Pressed and carried 40 px, not let go: the view's pointer events, sampled where its box shows the points.
-      const [s, at] = [yield* state(t), yield* middleOf(t, "cards/docs")]
+      const s = yield* state(t)
+      const at = yield* middleOf(t, "cards/docs")
       const sample = (p: Scene.Point, seq: number) => Drag.sample(Board.toScreen(s, p), seq, 0)
       yield* t.board.input({ _tag: "Down", sample: sample(at, 1), pointer: 1 })
       yield* t.board.input({ _tag: "Move", sample: sample({ x: at.x + 40, y: at.y }, 2), pointer: 1 })

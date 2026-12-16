@@ -142,7 +142,8 @@ describe("Board/EventLog, a scope closed straight after an edit", () => {
    */
   it.effect("an interrupt during a long write ends when the write does, both edits in the log", () =>
     Effect.gen(function*() {
-      const [gate, edited] = [yield* Deferred.make<void>(), yield* Deferred.make<void>()]
+      const gate = yield* Deferred.make<void>()
+      const edited = yield* Deferred.make<void>()
       let writes = 0
       const memory = yield* EventJournal.makeMemory
       const slow = EventJournal.EventJournal.of({

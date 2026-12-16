@@ -180,7 +180,8 @@ effect-diagram -> Browser`)
         { _tag: "Align" as const, targets: ["A"], axis: "x" as const },
         { _tag: "Nudge" as const, targets: ["links/A->B"], dx: 1 }
       ]
-      const [plain, { problems, scene }] = [(yield* draw(base)).scene, yield* draw({ ...base, layout: { rules } })]
+      const plain = (yield* draw(base)).scene
+      const { problems, scene } = yield* draw({ ...base, layout: { rules } })
       const at = (s: typeof scene, id: string): ReadonlyArray<number> => {
         const k = Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === id))
         return k?._tag === "Path" ? (k.outline.contours[0]?.points ?? []) : k?._tag === "Text" ? [k.x, k.y] : []

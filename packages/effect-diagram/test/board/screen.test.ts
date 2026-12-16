@@ -47,9 +47,11 @@ const RENAMED: Patch.Patch = [{ op: "replace", path: "/nodes/a/label", value: "A
 const POINTER = { x: 33.5 + (83 * 14) / 29, y: 100 - (80 * 14) / 29 }
 
 /** c's left edge before the edit and after it, by hand. */
-const [FROM, TO] = [99, 218]
+const FROM = 99
+const TO = 218
 /** Law 14's bounds on c's move: a frame's step at most a quarter of it and half a px; arrived within 1% of it. */
-const [STEP, NEAR] = [(TO - FROM) / 4 + 0.5, (TO - FROM) / 100]
+const STEP = (TO - FROM) / 4 + 0.5
+const NEAR = (TO - FROM) / 100
 
 /** A frame shown from the edit on: when (the clock's ms since the edit, a frame's 16 ms at a time), b's middle, c's x. */
 interface Frame {
@@ -76,7 +78,8 @@ const screen = (wait: number, seams: Boards.Seams) =>
     const m = yield* made({ animate: true }, undefined, seams)
     yield* carry(m, Array.take(handPath((yield* m.state).scene), 15))
     yield* run(m, wait)
-    const [frames, playing] = [m.live.log?.frames ?? [], m.live.play !== undefined]
+    const frames = m.live.log?.frames ?? []
+    const playing = m.live.play !== undefined
     const before = boxOf(m.live.onScreen, "nodes/c").x
     const out: Array<Frame> = []
     let seen = frames.length

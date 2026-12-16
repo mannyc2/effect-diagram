@@ -310,7 +310,8 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
     Effect.gen(function*() {
       // The camera moves by fractions of a px; `"none"` is handed the camera `Frames` moves to whole ones.
       const pan = (t: number) => card({ pan: t * 0.037 })
-      const [seen, rasterized]: [Array<string>, Array<string>] = [[], []]
+      const seen: Array<string> = []
+      const rasterized: Array<string> = []
       const exact = yield* collect(over(400, pan), { reuse: "exact" }).pipe(Effect.provide(noted(seen, rasterized)))
       const whole = yield* collect(over(400, (t) => Layers.snapped(pan(t), 1)), { reuse: "none" })
       expect(exact).toHaveLength(13)
@@ -347,7 +348,8 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
       )
       const href = `data:image/png;base64,${Base64.encode(big)}`
       const photo: Scene.Mark = { _tag: "Image", id: "p", role: "node", x: 60, y: 30, width: 80, height: 60, href }
-      const [seen, rasterized]: [Array<string>, Array<string>] = [[], []]
+      const seen: Array<string> = []
+      const rasterized: Array<string> = []
       const timeline = over(100, (t) => Scene.overlay(card({ pan: Math.round(t / 50) }), [photo]))
       const frames = yield* collect(timeline).pipe(Effect.provide(noted(seen, rasterized)))
       // Halved twice (to 400 by 300, then 200 by 150), then drawn at 100 by 75: 80 by 60 with a quarter to spare.
@@ -376,7 +378,8 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
         },
         groups: [{ id: "card", effect: ["shadow", "grain"] }]
       })
-      const [seen, rasterized]: [Array<string>, Array<string>] = [[], []]
+      const seen: Array<string> = []
+      const rasterized: Array<string> = []
       const frames = yield* collect(over(100, grainy), { reuse: "none" }).pipe(Effect.provide(noted(seen, rasterized)))
       expect(frames).toHaveLength(4)
       expect(rasterized).toHaveLength(1)

@@ -114,7 +114,8 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
         expect(scene.fit.form).toBe("fish")
         const find = (s: typeof scene, id: string) =>
           Option.getOrUndefined(Array.findFirst(s.marks, (k) => k.id === id))
-        const [was, now] = [find(plain, "causes/Out_of_focus#label"), find(scene, "causes/Out_of_focus#label")]
+        const was = find(plain, "causes/Out_of_focus#label")
+        const now = find(scene, "causes/Out_of_focus#label")
         const em = 14
         // Both scenes are framed round their marks, so compare against a mark that does not move: the spine's head.
         const base = (s: typeof scene): readonly [number, number] => {
@@ -123,14 +124,16 @@ layer(Testing.TestTextMetrics.layer())("Ishikawa", (it) => {
             ? [h.outline.contours[0]?.points[0] ?? 0, h.outline.contours[0]?.points[1] ?? 0]
             : [0, 0]
         }
-        const [b0, b1] = [base(plain), base(scene)]
+        const b0 = base(plain)
+        const b1 = base(scene)
         if (was?._tag !== "Text" || now?._tag !== "Text") throw new Error("no label")
         expect([now.x - b1[0] - (was.x - b0[0]), now.y - b1[1] - (was.y - b0[1])]).toEqual([2 * em, -em])
         const bone = (s: typeof scene) => {
           const k = find(s, "causes/Out_of_focus")
           return k?._tag === "Path" ? globalThis.Array.from(k.outline.contours[0]?.points ?? []) : []
         }
-        const [p0, p1] = [bone(plain), bone(scene)]
+        const p0 = bone(plain)
+        const p1 = bone(scene)
         // Its start stays where it leaves its parent's bone; its end moves with its words.
         expect([(p1[0] ?? 0) - b1[0], (p1[1] ?? 0) - b1[1]]).toEqual([(p0[0] ?? 0) - b0[0], (p0[1] ?? 0) - b0[1]])
         expect([

@@ -57,7 +57,8 @@ describe("Elk", () => {
   it.effect("lays a compound graph out in the root's frame, ports on their sides", () =>
     Effect.gen(function*() {
       const placed = yield* Solver.solve(request)
-      const [a, g] = [placed.nodes["a"], placed.nodes["g"]]
+      const a = placed.nodes["a"]
+      const g = placed.nodes["g"]
       expect(inside(placed.nodes["b"], g)).toBe(true)
       expect(inside(placed.nodes["c"], g)).toBe(true)
       const out = a?.ports?.["out"]
@@ -152,7 +153,8 @@ describe("Elk's ports and parents", () => {
           }]
         })
         // Two ports split an 80 px side in thirds: 80 / 3 and 160 / 3 along it, the first listed first.
-        const [third, twoThirds] = [80 / 3, 160 / 3]
+        const third = 80 / 3
+        const twoThirds = 160 / 3
         const near = (got: ReadonlyArray<number>, want: ReadonlyArray<number>) => {
           expect(got[0]).toBeCloseTo(want[0] ?? NaN, 6)
           expect(got[1]).toBeCloseTo(want[1] ?? NaN, 6)

@@ -41,7 +41,8 @@ const outcome = (exit: Exit.Exit<number, Problem.DiagramError>) => (Exit.isSucce
  */
 const contend = (editor: Editor, base: number | undefined) =>
   Effect.gen(function*() {
-    const [a, b] = [yield* gate, yield* gate]
+    const a = yield* gate
+    const b = yield* gate
     const { board, live, told } = yield* made({ accept: holding({ [RENAME]: a, [MOVE]: b }) })
     const edit = editor(board)
     const fa = yield* Effect.forkChild(Effect.exit(edit(rename("Doing"), base)), { startImmediately: true })
@@ -51,7 +52,8 @@ const contend = (editor: Editor, base: number | undefined) =>
     yield* Deferred.succeed(b.release, undefined)
     const bFirst = yield* within(Fiber.join(fb))
     yield* Deferred.succeed(a.release, undefined)
-    const [ea, eb] = [yield* Fiber.join(fa), yield* Fiber.join(fb)]
+    const ea = yield* Fiber.join(fa)
+    const eb = yield* Fiber.join(fb)
     const { column, todo } = named(live.doc.value.model)
     return {
       together,

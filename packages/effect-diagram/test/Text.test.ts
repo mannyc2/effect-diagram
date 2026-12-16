@@ -159,7 +159,8 @@ describe("Text layers", () => {
       /** Whether a UTF-16 code unit, if there is one, lies in a range. */
       const within = (minimum: number, maximum: number) => (unit: Option.Option<number>) =>
         Option.exists(unit, Number.between({ minimum, maximum }))
-      const [high, low] = [within(0xd800, 0xdbff), within(0xdc00, 0xdfff)]
+      const high = within(0xd800, 0xdbff)
+      const low = within(0xdc00, 0xdfff)
       const hasLoneSurrogate = (s: string): boolean => {
         for (let i = 0; i < s.length; i++) {
           const c = String.charCodeAt(s, i)

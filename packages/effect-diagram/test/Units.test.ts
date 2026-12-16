@@ -45,7 +45,8 @@ describe("Units.millisUnsafe", () => {
   })
 
   it("so a transition asked to last -1 ms or NaN ms throws, where it took its default length", () => {
-    const [from, to] = [Scene.empty(10, 10), Scene.empty(20, 10)]
+    const from = Scene.empty(10, 10)
+    const to = Scene.empty(20, 10)
     expect(() => Transition.between(from, to, { duration: -1 })).toThrow("not a clip duration: -1")
     expect(() => Transition.between(from, to, { duration: Number.NaN })).toThrow("not a clip duration: NaN")
     // A length of 0 is a clip: the transition is at its end from the start.

@@ -165,7 +165,9 @@ layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
         }
       }
     }))
+})
 
+layer(Testing.TestTextMetrics.layer())("EventModeling", (it) => {
   it.effect("runs time across with lanes down, and down at 390 px, saying so; and reports what it leaves out", () =>
     Effect.gen(function*() {
       const m = read(FULL)

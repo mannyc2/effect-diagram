@@ -234,7 +234,11 @@ const chainTo = (m: Mem, st: St): void => {
     const box = Scene.box(xOf(next[m.knob]) - SIDE / 2, ROW[m.knob] - SIDE / 2, SIDE, SIDE)
     m.grip = { u: (m.pointer.x - box.x) / SIDE, v: (m.pointer.y - box.y) / SIDE }
   }
-  for (const s of m.states) [s.scene, s.penalty, s.fade] = [undefined, 0, 0]
+  for (const s of m.states) {
+    s.scene = undefined
+    s.penalty = 0
+    s.fade = 0
+  }
 }
 
 /** Whether a far vary has the match: the knob following the pointer along the rail. */
@@ -266,7 +270,8 @@ const decideFar = (m: Mem, gapOf: (value: number) => number): boolean => {
 
 /** The closest state, once it is `stickiness` nearer than the shown one (under a far home, once that lets go). */
 const decideStops = (m: Mem): void => {
-  const [scale, sticky] = [scaleOf(m), m.kernel.stickiness(m.feel)]
+  const scale = scaleOf(m)
+  const sticky = m.kernel.stickiness(m.feel)
   const gapOf = (value: number) => hyp(m.pointer, anchorOf(m, value)) * scale
   if (decideFar(m, gapOf)) return
   const shown = byKey(m, m.shown)
@@ -282,7 +287,8 @@ const decideStops = (m: Mem): void => {
 
 /** The zone the pointer is in, kept while it is within `stickiness` of the shown one. */
 const decideZones = (m: Mem): void => {
-  const [scale, sticky] = [scaleOf(m), m.kernel.stickiness(m.feel)]
+  const scale = scaleOf(m)
+  const sticky = m.kernel.stickiness(m.feel)
   const boxOf = (s: St): Scene.Box | undefined =>
     m.kernel.zonesOnScreen ? zoneIn(m.drawn, s.act.value) : s.scene && zoneIn(s.scene, s.act.value)
   const shown = byKey(m, m.shown)
@@ -334,7 +340,8 @@ export const decide = (m: Mem, tremor: boolean): void => {
 const pass = (m: Mem, at: Point, t: number): void => {
   const p = toScene(m.zoom, at)
   const dt = Math.max(0, t - m.t)
-  ;[m.pointer, m.t] = [p, t]
+  m.pointer = p
+  m.t = t
   const travel = hyp(p, m.anchor) * scaleOf(m)
   const tremor = travel < m.kernel.jitter(m.feel)
   if (!tremor) m.anchor = p
@@ -453,10 +460,13 @@ const shownOf = (m: Mem): Option.Option<Act> => {
 const within = (m: Mem, a: Scene.Scene, b: Scene.Scene): boolean => {
   const was = new Map(Array.map(a.marks, (mk) => [mk.id, Scene.bounds([mk])] as const))
   return a.marks.length === b.marks.length && Array.every(b.marks, (mk) => {
-    const [old, now] = [was.get(mk.id), Scene.bounds([mk])]
+    const old = was.get(mk.id)
+    const now = Scene.bounds([mk])
     if (old === undefined) return false
-    const [x, y] = [Math.abs(old.x - now.x), Math.abs(old.y - now.y)]
-    const [w, h] = [Math.abs(old.x + old.width - now.x - now.width), Math.abs(old.y + old.height - now.y - now.height)]
+    const x = Math.abs(old.x - now.x)
+    const y = Math.abs(old.y - now.y)
+    const w = Math.abs(old.x + old.width - now.x - now.width)
+    const h = Math.abs(old.y + old.height - now.y - now.height)
     return Math.max(x, y, w, h) * scaleOf(m) < 0.5
   })
 }
@@ -534,7 +544,11 @@ export const rebase = (
   const kept = Array.filterMap(keep, (i) => Result.fromNullishOr(m.states[i], () => undefined))
   m.reflowFrom = { from: m.composed, t0: m.t }
   m.oldScene = m.baseScene
-  ;[m.start, m.startScene, m.base, m.baseScene, m.frames] = [nextState, nextScene, nextState, nextScene, []]
+  m.start = nextState
+  m.startScene = nextScene
+  m.base = nextState
+  m.baseScene = nextScene
+  m.frames = []
   m.epoch++
   m.states = Array.map(kept, (s) => ({
     ...s,

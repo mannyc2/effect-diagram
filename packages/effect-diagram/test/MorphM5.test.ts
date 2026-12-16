@@ -78,10 +78,8 @@ describe("Morph text of different line counts (M5)", () => {
     // Scene measures a text 1.2 × size for its first line and 1.25 × size a line more: one line at 10 is 12 tall, two
     // 24.5. Half way the box is 18.25 tall. The one-line text fills it by size, 18.25 / 1.2 = 15.2083; the two-line one
     // keeps 10 (it read 10 × 18.25 / 24.5 = 7.449 before) with lines (18.25 / 10 − 1.2) / 1 = 0.625 of its size apart.
-    const [one, two] = [
-      Scene.overlay(Scene.empty(100, 100), [text(["One"])]),
-      Scene.overlay(Scene.empty(100, 100), [text(["Two", "lines"])])
-    ]
+    const one = Scene.overlay(Scene.empty(100, 100), [text(["One"])])
+    const two = Scene.overlay(Scene.empty(100, 100), [text(["Two", "lines"])])
     const mid = Morph.between(one, two, 0.5)
     const fonts = Array.flatMap(
       mid.marks,
@@ -89,7 +87,8 @@ describe("Morph text of different line counts (M5)", () => {
     )
     expect(fonts).toHaveLength(2)
     const withLines = (n: number) => Option.getOrUndefined(Array.findFirst(fonts, (f) => f[0] === n))
-    const [single, double] = [withLines(1), withLines(2)]
+    const single = withLines(1)
+    const double = withLines(2)
     expect(single?.[1]).toBeCloseTo(15.2083, 4)
     expect(double?.[1]).toBe(10)
     expect(double?.[2]).toBeCloseTo(0.625, 9)
@@ -126,10 +125,8 @@ describe("The contrast guard reads tokens (M5)", () => {
     // colour). White reads 1.05 / 0.174772 = 6.01 there and black 3.57, so the text is taken toward white till it reads
     // 4.5, linear 4.5 × 0.174772 − 0.05 = 0.736474: #dedede (0.730518) reads 4.466; the OKLab path to white rounds its
     // blue a step under there, #dfdfde (0.2126 × 0.737927 + 0.7152 × 0.737927 + 0.0722 × 0.730518 = 0.737392), 4.5054.
-    const [from, to] = [
-      carded("paper", "ink", { paper: { light: "#ffffff" }, ink: { light: "#000000" } }),
-      carded("paper", "ink", { paper: { light: "#000000" }, ink: { light: "#ffffff" } })
-    ]
+    const from = carded("paper", "ink", { paper: { light: "#ffffff" }, ink: { light: "#000000" } })
+    const to = carded("paper", "ink", { paper: { light: "#000000" }, ink: { light: "#ffffff" } })
     const mid = Morph.between(from, to, 0.5, hold)
     expect(markOf(mid, "label")?.paint?.fill).toBe("#dfdfde")
   })

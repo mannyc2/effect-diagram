@@ -233,7 +233,8 @@ describe("Drag session: stamps", () => {
         })
       // The knob is guessed where it is drawn and pressed on its centre, so the value follows the pointer's x: 100,
       // then 120. The key is the vary's own both times, never its numbers.
-      const [first, second] = [yield* at(100, 1), yield* at(120, 2)]
+      const first = yield* at(100, 1)
+      const second = yield* at(120, 2)
       expect([first.continuous, first.shown, second.continuous, second.shown]).toEqual([true, 100, true, 120])
       expect(first.matchId).not.toBe("")
       expect(second.matchId).toBe(first.matchId)

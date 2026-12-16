@@ -29,11 +29,9 @@ import { TrackGestures } from "../../../board/src/ui/board/gestures.ts"
 
 /** A box in a page, beside a sidebar, the gesture mount on it: what it sends, and where the page has scrolled it. */
 const mounted = Effect.gen(function*() {
-  const [page, node, side] = [
-    document.createElement("div"),
-    document.createElement("div"),
-    document.createElement("div")
-  ]
+  const page = document.createElement("div")
+  const node = document.createElement("div")
+  const side = document.createElement("div")
   page.append(node)
   document.body.replaceChildren(page, side)
   const box = { top: 0 }

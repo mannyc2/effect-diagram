@@ -47,7 +47,8 @@ describe("kit/Chart", () => {
       series: [{ kind: "bar", title: "s" }],
       rows: Array.map(values, (v, i) => ({ label: `r${i}`, values: [v] }))
     })
-    const [a, b] = [chart([1, 4, 9]), chart([40, 130, 170])]
+    const a = chart([1, 4, 9])
+    const b = chart([40, 130, 170])
     const [ra, rb] = resolve([a, b])
     expect(ra?.y).toEqual(rb?.y)
     expect([ra?.y?.min, ra?.y?.max]).toEqual([0, 180])
@@ -60,7 +61,8 @@ describe("kit/Chart", () => {
       const chart = (start: string, days: number): GanttModel => ({
         tasks: [{ id: "t", name: "Task", start, duration: `${days}d` }]
       })
-      const [a, b] = [chart("2024-01-01", 10), chart("2024-01-20", 5)]
+      const a = chart("2024-01-01", 10)
+      const b = chart("2024-01-20", 5)
       const [ra, rb] = resolveGantt([a, b])
       expect(ra?.domain).toEqual(rb?.domain)
       expect(ra?.domain).toEqual([timeSpan(a)?.[0], timeSpan(b)?.[1]])
@@ -70,7 +72,8 @@ describe("kit/Chart", () => {
         Diagram.draw(Gantt, m, { width: 800 }).pipe(
           Effect.map(({ scene }) => Array.findFirst(scene.marks, (k) => k.id === "tasks/t" && k._tag === "Rect"))
         )
-      const [ba, bb] = [yield* left(ra ?? a), yield* left(rb ?? b)]
+      const ba = yield* left(ra ?? a)
+      const bb = yield* left(rb ?? b)
       const x = (o: typeof ba) => (o._tag === "Some" && o.value._tag === "Rect" ? o.value.x : Number.NaN)
       expect(x(bb)).toBeGreaterThan(x(ba))
     }).pipe(Effect.provide(Testing.TestTextMetrics.layer())))

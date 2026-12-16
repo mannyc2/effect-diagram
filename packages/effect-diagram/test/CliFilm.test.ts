@@ -136,10 +136,8 @@ layer(Layer.mergeAll(host, served, environment(imports.importer)))("Cli film", (
       expect(fromFilm.exit._tag).toBe("Success")
       expect(yield* answer(fromFilm.printed)).toMatchObject({ problems: [], frames: Film.length(planned.film) })
       // The frames are the same film's, whichever way it came.
-      const [a, b] = [
-        yield* fs.readFileString(at("data-frames", frame(49, "svg"))),
-        yield* fs.readFileString(at("made-frames", frame(49, "svg")))
-      ]
+      const a = yield* fs.readFileString(at("data-frames", frame(49, "svg")))
+      const b = yield* fs.readFileString(at("made-frames", frame(49, "svg")))
       expect(a).toBe(b)
       const plain = yield* imports.add(at("plain.ts"), () => Promise.resolve({ default: { duration: 400 } }))
       expect((yield* run("film", plain, "--to", "svg")).said).toEqual([
@@ -211,10 +209,8 @@ layer(Layer.mergeAll(noPng, served, environment(imports.importer)))("Cli film wi
         duration: 1600,
         wrote: at("hop-frames")
       })
-      const [first, last] = [
-        yield* fs.readFileString(at("hop-frames", frame(1, "svg"))),
-        yield* fs.readFileString(at("hop-frames", frame(49, "svg")))
-      ]
+      const first = yield* fs.readFileString(at("hop-frames", frame(1, "svg")))
+      const last = yield* fs.readFileString(at("hop-frames", frame(49, "svg")))
       expect([String.startsWith(first, "<svg"), String.startsWith(last, "<svg")]).toEqual([true, true])
       // The flowchart grows its node at 1 s, and the dot ends on the button.
       expect([String.includes("Ship")(first), String.includes("Ship")(last)]).toEqual([false, true])

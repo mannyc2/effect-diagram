@@ -167,10 +167,8 @@ layer(Testing.TestTextMetrics.layer())("Phase 5 pinned regressions", (it) => {
         nodes: [{ id: "n1", label: "One" }, { id: "n2", label: "Two" }, { id: "n3", label: "Three" }],
         edges: [{ from: "n1", to: "n2" }, { from: "n2", to: "n3" }]
       }
-      const [s1, s2] = [
-        (yield* Diagram.draw(Flowchart, m1, { width: 800 })).scene,
-        (yield* Diagram.draw(Flowchart, m2, { width: 800 })).scene
-      ]
+      const s1 = (yield* Diagram.draw(Flowchart, m1, { width: 800 })).scene
+      const s2 = (yield* Diagram.draw(Flowchart, m2, { width: 800 })).scene
       expect(s2.width).toBeCloseTo(s1.width, 2)
       expect(s2.height).toBeCloseTo(s1.height, 2)
       expect(s2.points["nodes/n2"]?.x).toBeCloseTo(s1.points["nodes/mid"]?.x ?? -1, 2)
@@ -244,7 +242,8 @@ describe("Phase 5 FontFiles, bounds, writer & static types", () => {
   it.effect("FontFiles parses overlapping cmap format-4 segments in O(segs log segs) and rejects truncated TTFs", () =>
     Effect.gen(function*() {
       const evil = makeFormat4OverlapTtf(64)
-      const [fs, path] = [yield* FileSystem.FileSystem, yield* Path.Path]
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
       const real = new Uint8Array(
         yield* fs.readFile(path.join(import.meta.dirname, "../../render/fonts/geist-400.ttf"))
       )

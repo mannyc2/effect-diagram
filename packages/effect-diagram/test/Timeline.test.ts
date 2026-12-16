@@ -97,14 +97,16 @@ layer(Testing.TestTextMetrics.layer())("Timeline", (it) => {
     Effect.gen(function*() {
       const m = Option.getOrUndefined(Array.findFirst(inputs, (x) => (x.sections?.length ?? 0) > 1)) ?? { periods: [] }
       const wide = (yield* draw(m, 1440)).scene
-      const [p0, p1] = [box(wide, `periods/#0/box`), box(wide, `periods/#1/box`)]
+      const p0 = box(wide, `periods/#0/box`)
+      const p1 = box(wide, `periods/#1/box`)
       expect([p1.x > p0.x, p1.y]).toEqual([true, p0.y])
       expect(box(wide, `periods/#0/events/0/box`).y).toBeGreaterThan(p0.y + p0.height)
       const s = box(wide, `sections/${m.sections?.[0]?.id}/box`)
       expect(s.y + s.height).toBeLessThanOrEqual(p0.y)
       const { scene, problems } = yield* draw(m, 390)
       expect([scene.fit.form, codes(problems)]).toEqual(["narrow", ["form-changed"]])
-      const [n0, n1] = [box(scene, `periods/#0/box`), box(scene, `periods/#1/box`)]
+      const n0 = box(scene, `periods/#0/box`)
+      const n1 = box(scene, `periods/#1/box`)
       expect(n1.y).toBeGreaterThan(n0.y)
       expect(box(scene, `periods/#0/events/0/box`).x).toBeGreaterThan(n0.x + n0.width)
     }))

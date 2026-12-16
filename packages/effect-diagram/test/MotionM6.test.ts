@@ -72,10 +72,8 @@ describe("Signal takes a Curve (spec 03 §3.4, M6)", () => {
     expect(Signal.number(0, 100, { duration: 1000, curve: { _tag: "Steps", count: 4 } }).sample(600)).toBe(50)
     // A spring runs over the signal's own length either way: the same number at every tenth of it.
     const spring = { frequency: 2, damping: 0.5 }
-    const [made, data] = [
-      Signal.number(0, 100, { duration: 800, curve: Curve.spring(spring) }),
-      Signal.number(0, 100, { duration: 800, curve: { _tag: "Spring", ...spring } })
-    ]
+    const made = Signal.number(0, 100, { duration: 800, curve: Curve.spring(spring) })
+    const data = Signal.number(0, 100, { duration: 800, curve: { _tag: "Spring", ...spring } })
     const tenths = Array.makeBy(11, (i) => i * 80)
     expect(Array.map(tenths, made.sample)).toEqual(Array.map(tenths, data.sample))
     expect(made.sample(800)).toBe(100)
@@ -155,7 +153,8 @@ describe("Motion takes a Curve (spec 03 §3.5, M6)", () => {
     // `Curve.linear` is the line `"linear"` names.
     expect(flight(Curve.linear).sample(350).camera).toEqual(flight("linear").sample(350).camera)
     // Half the square's time is a quarter of its way: where the line is at a quarter of its time.
-    const [squared, lined] = [flight(square).sample(600).camera, flight("linear").sample(350).camera]
+    const squared = flight(square).sample(600).camera
+    const lined = flight("linear").sample(350).camera
     expect(squared).toBeDefined()
     Array.forEach(squared ?? [], (n, i) => expect(n).toBeCloseTo(lined?.[i] ?? NaN, 9))
     // And not where the line is at half of it.
@@ -346,7 +345,9 @@ describe("Signal's constructors and combinators (spec 03 §3.4)", () => {
   })
 
   it("delays, stretches and slices", () => {
-    const [late, long, part] = [Signal.delay(line, 30), Signal.stretch(line, 2), Signal.slice(line, 20, 60)]
+    const late = Signal.delay(line, 30)
+    const long = Signal.stretch(line, 2)
+    const part = Signal.slice(line, 20, 60)
     expect([late.durationMs, late.sample(80)]).toEqual([130, 50])
     expect([long.durationMs, long.sample(100)]).toEqual([200, 50])
     // From 20 to 60 ms of the line, starting at 0: 30 at 10 ms, and its ends held outside.

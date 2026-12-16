@@ -162,7 +162,8 @@ const offered = (moves: Moves, drawings: ReadonlyArray<Drawing> = DRAWINGS, laye
       const { scene } = yield* Diagram.drawTotal(Flowchart, model, { width, layout: layer })
       const lines = yield* Effect.forEach(LINES, (line) =>
         Effect.gen(function*() {
-          const [choices, key] = [moves(model, scene, line), Part.key({ collection: "edges", id: line })]
+          const choices = moves(model, scene, line)
+          const key = Part.key({ collection: "edges", id: line })
           const drawn = yield* Effect.forEach(choices, (choice) =>
             Effect.gen(function*() {
               const shown = yield* target.render(Option.getOrThrow(target.apply(model, choice)), scene)
@@ -209,7 +210,8 @@ const underLayer = (layer: Layout.Settings | undefined): Moves => (model, scene,
 }
 /** Broken: the host's layer drawn but not read, as the target judged a move by the model's settings alone. */
 const layerUnread: Moves = (model, scene, line) => {
-  const [drawn, judged] = [Diagram.dragTarget(Flowchart, { layout: RAIL_LAYER }), Diagram.dragTarget(Flowchart)]
+  const drawn = Diagram.dragTarget(Flowchart, { layout: RAIL_LAYER })
+  const judged = Diagram.dragTarget(Flowchart)
   return Array.filter(
     Drag.actionsOf({ ...drawn, specAt: judged.specAt }, model, scene, Part.key({ collection: "edges", id: line })),
     (c) => c.patch.length > 0 && Option.isSome(drawn.apply(model, c))

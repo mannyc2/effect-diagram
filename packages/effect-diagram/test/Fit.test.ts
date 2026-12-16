@@ -176,7 +176,9 @@ describe("Fit.run: the ladder", () => {
       yield* Kernel.run(Fit.run(from, forms.slice(0, 2), {}, { direction: "LR" }, options), "fit")
       expect(given).toEqual([undefined, undefined, last, undefined])
     }))
+})
 
+describe("Fit.run: the ladder", () => {
   it.effect("scrolls in the last form with the author's direction held, after trying it turned", () =>
     Effect.gen(function*() {
       const s = yield* fit(200, 12, { direction: "LR" })

@@ -89,7 +89,8 @@ const specAt = (type: string, model: Flowchart, context: Diagram.DrawEnv): Made 
 /** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
 export const known = (spec: Kit.Spec, context: Diagram.DrawEnv): Kit.Prepared | undefined => {
   const m = measures.get(context.settings)
-  const same = m?.spec === spec && Array.every(Reflect.ownKeys(context), (k) => Reflect.get(m.context, k) === Reflect.get(context, k))
+  const same = m?.spec === spec &&
+    Array.every(Reflect.ownKeys(context), (k) => Reflect.get(m.context, k) === Reflect.get(context, k))
   return same ? m.p : undefined
 }
 

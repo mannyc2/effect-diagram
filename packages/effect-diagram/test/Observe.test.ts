@@ -568,3 +568,47 @@ describe("logs, failures and scopes", () => {
       expect(Observe.openScopes(r.snapshot())).toEqual([])
     }))
 })
+
+const decodeLine = Schema.decodeUnknownEffect(Observe.BundleLineJson)
+const encodeLine = Schema.encodeEffect(Observe.BundleLineJson)
+
+describe("capture", () => {
+  it.effect("keeps the spans that end, their events and links, and decodes `ed.obs.*` events into entries", () =>
+    Effect.gen(function*() {
+      const capture = yield* Observe.Captures
+      const drag = Observe.toSpanEvent(examples[8] ?? pass0)
+      const first = yield* Effect.currentSpan.pipe(
+        Effect.tap(() => TestClock.adjust(2)),
+        Effect.withSpan("pointer")
+      )
+      yield* Effect.gen(function*() {
+        const span = yield* Effect.currentSpan
+        span.event(drag.name, 0n, { ...drag.attributes })
+        span.event("note", 0n, { a: 1 })
+        yield* Observe.emit(cacheHit)
+        yield* TestClock.adjust(3)
+      }).pipe(Effect.withSpan("render", { links: [{ span: first, attributes: {} }] }))
+      const bundle = capture.bundle({ cmd: "test" })
+      expect(Array.map(bundle.spans, (s) => [s.name, s.start, s.ms])).toEqual([["pointer", 0, 2], ["render", 2, 3]])
+      expect(bundle.spans[1]?.links).toEqual([{ trace: first.traceId, span: first.spanId }])
+      expect(bundle.spans[1]?.events).toEqual([{ name: "note", ms: 0 - 2, attrs: { a: 1 } }])
+      expect(Array.map(bundle.entries, (e) => e.event._tag)).toEqual(["DragFrame", "CacheOp"])
+      expect(bundle.entries[0]?.span).toBe(bundle.spans[1]?.id)
+      expect(bundle).toMatchObject({ service: "test", run: "r", started: 0, dropped: 0, meta: { cmd: "test" } })
+      const lines = Observe.linesOf(bundle)
+      const read = yield* Effect.forEach(lines, (line) => Effect.flatMap(encodeLine(line), decodeLine), {
+        concurrency: 1
+      })
+      expect(Observe.bundleOfLines(read)).toEqual(bundle)
+    }).pipe(Effect.provide(Observe.layerCapture({ service: "test", run: "r", spans: 8 }))))
+
+  it.effect("keeps the last spans it can hold, and counts the rest as dropped", () =>
+    Effect.gen(function*() {
+      const capture = yield* Observe.Captures
+      for (const name of ["a", "b", "c"]) yield* Effect.void.pipe(Effect.withSpan(name))
+      expect(Array.map(capture.spans(), (s) => s.name)).toEqual(["b", "c"])
+      expect(capture.bundle().dropped).toBe(1)
+      capture.clear()
+      expect(capture.spans()).toEqual([])
+    }).pipe(Effect.provide(Observe.layerCapture({ service: "test", spans: 2 }))))
+})

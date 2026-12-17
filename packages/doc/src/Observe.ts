@@ -33,6 +33,9 @@ export {
   ALL,
   Attrs,
   Box,
+  BundleLine,
+  BundleLineJson,
+  bundleOfLines,
   CACHE,
   CATEGORIES,
   CATEGORY_OF,
@@ -45,6 +48,7 @@ export {
   fromSpanEvent,
   INTERACTIVE,
   KERNEL,
+  linesOf,
   type Link,
   LOG,
   MATCH,
@@ -64,6 +68,18 @@ export {
   TraceBundleJson,
   WIDE
 } from "./internal/observe/types.ts"
+
+export {
+  Capture,
+  captureClock,
+  type CaptureOptions,
+  Captures,
+  ENTRIES,
+  layerCapture,
+  makeCapture,
+  spanDataOf,
+  SPANS
+} from "./internal/observe/capture.ts"
 
 export { Current } from "./internal/observe/current.ts"
 

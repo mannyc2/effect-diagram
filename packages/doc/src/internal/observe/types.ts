@@ -414,3 +414,75 @@ export const fromSpanEvent = (name: string, attributes: Readonly<Record<string, 
   fields["_tag"] = String.slice(name, SPAN_EVENT_PREFIX.length)
   return Option.getOrUndefined(decodeEventOption(fields))
 }
+
+// ── A bundle as lines ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * One line of a bundle written as it happens (NDJSON): a header saying what the run is, each span and each entry as it
+ * comes, and a footer counting what was lost. A reader takes them in any order, the header's fields defaulting.
+ */
+export const BundleLine = /*#__PURE__*/ Schema.Union([
+  /*#__PURE__*/ Schema.TaggedStruct("Header", {
+    version: /*#__PURE__*/ Schema.Literal(1),
+    service: Schema.String,
+    run: Schema.String,
+    started: Schema.Finite,
+    meta: /*#__PURE__*/ Schema.optionalKey(Attrs)
+  }),
+  /*#__PURE__*/ Schema.TaggedStruct("Span", { span: SpanData }),
+  /*#__PURE__*/ Schema.TaggedStruct("Entry", { entry: Entry }),
+  /*#__PURE__*/ Schema.TaggedStruct("Footer", { dropped: Schema.Int })
+])
+export type BundleLine = typeof BundleLine.Type
+
+export const BundleLineJson = /*#__PURE__*/ Schema.fromJsonString(BundleLine)
+
+/** A bundle as its lines: the header, the spans, the entries, the footer. */
+export const linesOf = (bundle: TraceBundle): ReadonlyArray<BundleLine> => [
+  {
+    _tag: "Header",
+    version: 1,
+    service: bundle.service,
+    run: bundle.run,
+    started: bundle.started,
+    ...(bundle.meta === undefined ? {} : { meta: bundle.meta })
+  },
+  ...Array.map(bundle.spans, (span): BundleLine => ({ _tag: "Span", span })),
+  ...Array.map(bundle.entries, (entry): BundleLine => ({ _tag: "Entry", entry })),
+  { _tag: "Footer", dropped: bundle.dropped }
+]
+
+/** The bundle its lines say: the last header's run (an unnamed one without), every span and entry, the drops summed. */
+export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
+  let header: Extract<BundleLine, { readonly _tag: "Header" }> | undefined
+  const spans: Array<SpanData> = []
+  const entries: Array<Entry> = []
+  let dropped = 0
+  for (const line of lines) {
+    switch (line._tag) {
+      case "Header":
+        header = line
+        break
+      case "Span":
+        spans.push(line.span)
+        break
+      case "Entry":
+        entries.push(line.entry)
+        break
+      case "Footer":
+        dropped += line.dropped
+        break
+    }
+  }
+  const started = header?.started ?? Array.reduce(Array.map(spans, (s) => s.start), Infinity, (a, b) => Math.min(a, b))
+  return {
+    version: 1,
+    service: header?.service ?? "unknown",
+    run: header?.run ?? "unknown",
+    started: Number.isFinite(started) ? started : 0,
+    spans,
+    entries,
+    dropped,
+    ...(header?.meta === undefined ? {} : { meta: header.meta })
+  }
+}

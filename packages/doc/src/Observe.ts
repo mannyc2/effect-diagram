@@ -53,6 +53,7 @@ export {
   Route,
   type Sink,
   SOLVER,
+  SPAN_EVENT_PREFIX,
   SpanData,
   SpanEvent,
   type Tag,
@@ -64,6 +65,7 @@ export {
 export {
   bind,
   CAPACITY,
+  clockOf,
   enabled,
   FlightRecorder,
   narrow,

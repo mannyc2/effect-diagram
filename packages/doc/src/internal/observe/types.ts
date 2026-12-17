@@ -63,12 +63,21 @@ export interface Link {
 /**
  * Where events go: the categories it takes (`mask`) and the function that takes each. `emit` is called only for an
  * event of a category the mask holds, and never throws back into the work that made the event. A sink bound to a span
- * passes it as `link`.
+ * passes it as `link`. `now` is the sink's clock (ms since the epoch), for plain code that times its own work by the
+ * time the sink keeps (a `TestClock`'s in tests): absent, such code reads the live clock (`clockOf`).
  */
 export interface Sink {
   readonly mask: number
   readonly emit: (event: Event, link?: Link) => void
+  readonly now?: (() => number) | undefined
 }
+
+/**
+ * The name of a span event that carries an `Event` (`ed.obs.DragFrame`): its attributes are the event's fields. A
+ * package that may not import this one (the drag, LAY-02) says what it does so, on the span it runs in, and a host's
+ * tracer tap turns each back into the event (`fromSpanEvent`).
+ */
+export const SPAN_EVENT_PREFIX = "ed.obs."
 
 /** Attributes as a log line, a wide event or a span holds them: each a string, a finite number or a boolean. */
 export const Attrs = /*#__PURE__*/ Schema.Record(

@@ -8,6 +8,7 @@
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Inspectable from "effect/Inspectable"
+import * as Option from "effect/Option"
 import { CATEGORY_OF, type Entry, type Event, FLIGHT, type Link, type Sink, type Tag } from "./types.ts"
 
 /** How a flight recorder is made. */
@@ -204,11 +205,15 @@ export const enabled = (sink: Sink | undefined, category: number): sink is Sink 
  */
 export const bind = (sink: Sink, link: Link): Sink => ({
   mask: sink.mask,
-  emit: (event, own) => sink.emit(event, own ?? link)
+  emit: (event, own) => sink.emit(event, own ?? link),
+  now: sink.now
 })
 
 /** `sink` taking only the categories both it and `mask` take. */
-export const narrow = (sink: Sink, mask: number): Sink => ({ mask: sink.mask & mask, emit: sink.emit })
+export const narrow = (sink: Sink, mask: number): Sink => ({ mask: sink.mask & mask, emit: sink.emit, now: sink.now })
+
+/** The clock plain code times its work by under `sink`: the sink's own (`Sink.now`), else the live clock. */
+export const clockOf = (sink: Sink): () => number => sink.now ?? liveNow
 
 /**
  * Several sinks as one: it takes every category one of them takes, and hands each event only to the sinks that take
@@ -219,6 +224,7 @@ export const tee = (sinks: ReadonlyArray<Sink>): Sink | undefined => {
   const mask = Array.reduce(sinks, 0, (m, s) => m | s.mask)
   return {
     mask,
+    now: Array.findFirst(sinks, (s) => s.now !== undefined).pipe(Option.map((s) => s.now), Option.getOrUndefined),
     emit: (event, link) => {
       const category = CATEGORY_OF[event._tag]
       for (const sink of sinks) if ((sink.mask & category) !== 0) sink.emit(event, link)

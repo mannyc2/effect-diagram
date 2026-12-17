@@ -16,7 +16,8 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 600_000,
     reporters: ["verbose"],
-    execArgv: ["--conditions=@effect-diagram/source"],
+    // The collector callable (`globalThis.gc`), so a benchmark can start each batch on a collected heap.
+    execArgv: ["--conditions=@effect-diagram/source", "--expose-gc"],
     experimental: { viteModuleRunner: false },
     benchmark: { include: ["bench/micro/**/*.bench.ts"] }
   }

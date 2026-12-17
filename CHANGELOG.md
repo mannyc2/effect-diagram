@@ -56,6 +56,10 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 - A board's edits made just before its scope closed never reached `Board/EventLog`. Closing the sync's scope now
   writes what is left first; it waits as long as the log's write does.
 - `effect-diagram render story.json --to mp4` failed when the story's entries differed in size.
+- A look's `metrics.density` was kept and never read. `compact` now draws the look's space (grid, paddings, margins)
+  and a graph's default spacing at 0.75×, `airy` at 1.3×; `regular` draws as before, and a layout's own spacing as set.
+- `Look.OverrideSchema` dropped an override's `types` on decode, and `--look` refused them: it keeps them now, one
+  level deep, as a look's own are.
 - An `Align` rule along a layered layout's flow (`x` in a left-to-right drawing) lined up its parts' middles whatever
   its `at` said, and reported nothing. `start` and `end` line up those sides now, and a rule that cannot be met is
   reported as `unmet`.
@@ -69,7 +73,6 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 
 ### Known in 2.0
 
-- A look's `metrics.density` is kept and merged, and nothing reads it yet: every value draws the same.
 - A drop is announced with the label the part had at the press, so a pie slice's new value is not in it.
 - A board that had a write refused by the log does not pull other boards' edits under a later sync.
 

@@ -9,7 +9,8 @@
  * The input, worked by hand: web, api ("API") and db ("Postgres"), with e1 from web to api and e2 from api to db.
  * After the program's batch, api reads "Gateway v2" and nothing else moved; one undo gives back the input exactly.
  * Deleting db removes e2 with it, and one undo gives back both. With two boards made by the program, a batch on the
- * first leaves the second's model, version and history as they were. Each assertion is also shown failing on a planted
+ * first leaves the second's model, version and history as they were. Its compact density draws the board tighter, in
+ * area and in each side, than the same board in regular. Each assertion is also shown failing on a planted
  * variant of the program.
  *
  * Read against the real API, as M1 read G1 and G6, and listed in spec 08 §2: the program runs as written once its
@@ -180,6 +181,24 @@ describe("Golden program 4", () => {
       yield* board.edit([{ op: "remove", path: "/nodes/2" }])
       yield* board.undo
       yield* rejects(Effect.map(modelOf(board), (model) => expect(model).toEqual(batched)))
+    }).pipe(Effect.scoped, Effect.provide(host)))
+
+  it.effect("draws in the compact density it asks for, tighter than the same board in regular", () =>
+    Effect.gen(function*() {
+      const { board } = yield* makeInteractiveBoard(input)
+      const compact = (yield* SubscriptionRef.get(board.state)).scene
+      const regular = yield* Board.make(Flowchart.Flowchart, batched).pipe(
+        Look.withOverride({ metrics: { density: "regular" } })
+      )
+      const loose = (yield* SubscriptionRef.get(regular.state)).scene
+      const tighter = (a: typeof compact, b: typeof compact) =>
+        Effect.sync(() => {
+          expect(a.width * a.height).toBeLessThan(b.width * b.height)
+          expect([a.width <= b.width, a.height <= b.height]).toEqual([true, true])
+        })
+      yield* tighter(compact, loose)
+      // Planted: the program's board against itself, which is no tighter.
+      yield* rejects(tighter(compact, compact))
     }).pipe(Effect.scoped, Effect.provide(host)))
 
   it.effect("a batch on one of two boards leaves the other's model, version and history as they were", () =>

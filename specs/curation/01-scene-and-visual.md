@@ -652,7 +652,7 @@ export interface Palette {
 export interface Metrics {
   readonly arrowhead: { readonly lengthPerStroke: number; readonly halfWidthPerStroke: number }
   readonly curve: "curved" | "orthogonal" | "straight"
-  readonly density: "compact" | "regular" | "airy" // 2.0 keeps and merges it; nothing reads it yet (M7)
+  readonly density: "compact" | "regular" | "airy" // scales `space` and a graph's default spacing: 0.75×, 1×, 1.3×
   readonly font: Text.Font
   readonly mono: Text.Font
   readonly label: { readonly wrap: number; readonly maxLines: number }

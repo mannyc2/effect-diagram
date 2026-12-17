@@ -58,9 +58,8 @@ export interface Metrics {
     }
   }
   /**
-   * How close things sit: `compact`, `regular` or `airy`. Accepted, kept and merged, and not yet read in 2.0: no
-   * drawing spaces by it, so every value draws the same. What sets the room today is `space`, and a layout's own
-   * settings.
+   * How close things sit: `compact` draws `space` and a graph's default node and rank spacing at 0.75×, `regular` as
+   * given, `airy` at 1.3× (rounded to whole px). A layout's own spacing is drawn as given.
    */
   readonly density: "compact" | "regular" | "airy"
   /** Four weights: grid 1, border 1, edge 1.5, emphasis 2 (px). */
@@ -374,7 +373,7 @@ export interface Brand {
   readonly background?: string | undefined
   /** The face, when not the default's. */
   readonly font?: Text.Font | undefined
-  /** How close things sit: the look's `metrics.density`, kept and not yet read in 2.0 (every value draws the same). */
+  /** How close things sit: the look's `metrics.density` (`compact` tighter, `airy` roomier than `regular`). */
   readonly density?: Metrics["density"] | undefined
   /** Rules the look starts with. */
   readonly rules?: ReadonlyArray<Rule> | undefined
@@ -420,15 +419,18 @@ const codecs = () => {
   const markers = Schema.Record(str, MarkerDefSchema)
   const rules = Schema.Array(RuleSchema)
   const motion = Schema.Struct({ duration: within(0, 10_000), easing: Motions.CurveSpecSchema, reveal: may(Motions.PresetSchema) })
+  // Named, so an override and its `types` share them in a JSON Schema rather than each spelling them out.
+  const tints = palette.mapFields(Struct.map(opt)).annotate({ identifier: "LookPaletteOverride" })
+  const defs = Defs.Defs.annotate({ identifier: "LookDefs" })
   const override = Schema.Struct({
     name: may(str), metrics: may(Schema.Struct({
       font: part(font), mono: part(font), type: part(type), space: part(space), density: may(density),
       stroke: part(stroke), radius: part(radius), arrowhead: part(arrowhead), curve: may(curve), label: part(label),
       minText: may(floor), maxWidth: may(maxWidth), readingWidth: may(room)
-    })),
-    light: part(palette), dark: part(palette), shapes: may(shapes), markers: may(markers),
-    motion: part(motion), rules: may(rules), defs: may(Defs.Defs)
-  }).annotate({ identifier: "LookOverride" })
+    }).annotate({ identifier: "LookMetricsOverride" })),
+    light: may(tints), dark: may(tints), shapes: may(shapes), markers: may(markers),
+    motion: part(motion), rules: may(rules), defs: may(defs)
+  }).annotate({ identifier: "LookTypeOverride" })
   const look = Schema.Struct({
     [TypeId]: Schema.tagDefaultOmit(TypeId), name: str, metrics: Schema.Struct({
       font, mono: font, type, space, density, stroke, radius, arrowhead, curve, label, minText: floor, maxWidth,
@@ -437,7 +439,10 @@ const codecs = () => {
     light: palette, dark: Schema.optional(palette), shapes, markers, motion, rules,
     types: Schema.optional(Schema.Record(str, override)), defs: Schema.optional(Defs.Defs)
   }).annotate({ identifier: "Look" })
-  return { look: () => look, override: () => override }
+  // An override's `types` hold overrides one level deep, as a look's do: `forType` reads no deeper.
+  const overrides = Schema.Struct({ ...override.fields, types: may(Schema.Record(str, override)) })
+    .annotate({ identifier: "LookOverride" })
+  return { look: () => look, override: () => overrides }
 }
 const built = /*#__PURE__*/ codecs()
 

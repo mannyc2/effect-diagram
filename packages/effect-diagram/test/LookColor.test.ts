@@ -1,8 +1,8 @@
 /**
  * Colours, looks and scenes made consistent: one gamut map for every colour made in OKLCH, a look piped into a merge,
  * an unreadable ground that fails legibility, tints and chart ratios kept
- * per look without gathering authors' colours, and the fixed-arity duals and shared keys of scenes, cameras and
- * viewports.
+ * per look without gathering authors' colours, the fixed-arity duals and shared keys of scenes, cameras and
+ * viewports, and an override's per-type refinements kept through its Schema.
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Camera from "effect-diagram/Camera"
@@ -11,9 +11,12 @@ import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { pipe } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 import { paints } from "../../core/src/internal/kits/chartPaints.ts"
 import * as Palettes from "../../scene/src/internal/look/palettes.ts"
 import * as Presets from "../../scene/src/internal/look/presets.ts"
@@ -153,5 +156,52 @@ describe("scene, camera and viewport helpers", () => {
     }])
     expect(manifest.grains).toEqual([[2, 3]])
     expect(Manifests.fontKey({ family: "Inter", size: 12 })).toBe("Inter\n400\nnormal")
+  })
+})
+
+/** An override decoded as `--look` decodes one: a field it does not know refused. */
+const strict = /*#__PURE__*/ Schema.decodeUnknownEffect(Look.OverrideSchema, { onExcessProperty: "error" })
+const encodeOverride = /*#__PURE__*/ Schema.encodeEffect(Look.OverrideSchema)
+
+describe("Look.OverrideSchema keeps types (B5)", () => {
+  /** A refinement for flowcharts alone: a red accent and airy spacing. */
+  const perType: Look.Override = {
+    name: "mine",
+    types: { flowchart: { light: { accent: "#b4232c" }, metrics: { density: "airy" } } }
+  }
+
+  it.effect("decodes and encodes an override's per-type refinements, as `--look` and agents read them", () =>
+    Effect.gen(function*() {
+      const decoded = yield* strict(perType)
+      expect(decoded).toStrictEqual(perType)
+      expect(yield* encodeOverride(decoded)).toStrictEqual(perType)
+      // One level deep, as a look's own `types` are: a refinement holds no refinements of its own.
+      const nested = yield* Effect.exit(strict({ types: { flowchart: { types: { sequence: {} } } } }))
+      expect(Exit.isFailure(nested)).toBe(true)
+    }))
+
+  it.effect("merges a decoded override's refinements into the look its type alone draws in", () =>
+    Effect.gen(function*() {
+      const look = Look.merge(Look.standard, yield* strict(perType))
+      const flowchart = Look.forType(look, "flowchart")
+      expect([flowchart.light.accent, flowchart.metrics.density]).toEqual(["#b4232c", "airy"])
+      const sequence = Look.forType(look, "sequence")
+      expect([sequence.light.accent, sequence.metrics.density]).toEqual([Look.standard.light.accent, "regular"])
+    }))
+
+  it("names its refinements' Schema and the parts both share in its JSON Schema, one level deep", () => {
+    const defs = Schema.toJsonSchemaDocument(Look.OverrideSchema).definitions
+    expect(defs).toMatchObject({
+      LookOverride: {
+        properties: {
+          types: { type: "object", additionalProperties: { $ref: "#/$defs/LookTypeOverride" } },
+          light: { $ref: "#/$defs/LookPaletteOverride" },
+          metrics: { $ref: "#/$defs/LookMetricsOverride" },
+          defs: { $ref: "#/$defs/LookDefs" }
+        }
+      },
+      LookTypeOverride: { properties: { light: { $ref: "#/$defs/LookPaletteOverride" } } }
+    })
+    expect(defs["LookTypeOverride"]).not.toHaveProperty("properties.types")
   })
 })

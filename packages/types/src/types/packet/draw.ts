@@ -145,11 +145,27 @@ const grid = (model: Packet, c: Canvas) => {
   const down = model.bitOrder === "descending"
   const xOf = (p: Piece) => (down ? wide - (p.start % wide) - (p.end - p.start + 1) : p.start % wide) * bit
   const moved: Array<string> = []
+  const fitCache = new Map<string, ReturnType<typeof fit>>()
+  const capCache = new Map<number, Text.Box>()
+  const fitCached = (p: Piece, w: number) => {
+    const key = `${p.field}\u0000${w}`
+    if (fitCache.has(key)) return fitCache.get(key)
+    const out = fit(label(model, p), w - 8)
+    fitCache.set(key, out)
+    return out
+  }
+  const capCached = (p: Piece) => {
+    const hit = capCache.get(p.field)
+    if (hit !== undefined) return hit
+    const out = measure({ text: label(model, p), font: fonts.cap })
+    capCache.set(p.field, out)
+    return out
+  }
   let y = 0
   for (const row of rows(model)) {
     const cells = Array.map(row, (p) => {
       const w = (p.end - p.start + 1) * bit - GAP
-      return { p, x: xOf(p), w, inside: fit(label(model, p), w - 8) }
+      return { p, x: xOf(p), w, inside: fitCached(p, w) }
     })
     const rights = new globalThis.Array<number>()
     const bits = new globalThis.Array<readonly [string, Text.Box, number, Anchor, number]>()
@@ -176,7 +192,7 @@ const grid = (model: Packet, c: Canvas) => {
       if (inside !== undefined) {
         text(`${id}#label`, "label", inside.b, inside.f, x + w / 2, y + (h - inside.b.height) / 2, "middle")
       } else if (label(model, p) !== "") {
-        const b = measure({ text: label(model, p), font: fonts.cap })
+        const b = capCached(p)
         const left = Math.max(0, x + w / 2 - b.width / 2)
         const line = D.placeLane(under, left, left + b.width, 8)
         text(`${id}#label`, "label", b, fonts.cap, left, y + h + 4 + line * (b.height + 2), "start")
@@ -196,11 +212,16 @@ const list = (model: Packet, c: Canvas) => {
   const wide = perRow(model)
   const inner = Math.max(160, (c.room ?? 360) - 2 * c.margin)
   const unit = inner / wide
-  const all = rows(model).flat()
+  const byField: Array<Array<Piece>> = model.fields.length > 0
+    ? Array.makeBy(model.fields.length, (): Array<Piece> => [])
+    : []
+  for (const row of rows(model)) {
+    for (const p of row) byField[p.field]?.push(p)
+  }
   const tint = { fill: "accentTint", stroke: "accentLine", strokeWidth: c.m.stroke.border }
   let y = 0
   Array.forEach(model.fields, (f, i) => {
-    const mine = Array.filter(all, (p) => p.field === i)
+    const mine = byField[i] ?? []
     const part = `fields/${f.id}`
     const start = y
     const words = measure({ text: f.label, font: fonts.body, maxWidth: inner })

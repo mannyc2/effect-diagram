@@ -16,6 +16,7 @@ import type * as Look from "../look/lookTypes.ts"
 import * as Palettes from "../look/palettes.ts"
 import { around, candidates } from "./hit.ts"
 import { safeImageHref } from "./image.ts"
+import { boxesOf, inFrame, sweepBehind } from "./index.ts"
 import {
   allPoints,
   apply,
@@ -29,10 +30,13 @@ import {
   inside,
   isOpen,
   outline,
-  segmentsOf
+  segmentsOf,
+  textBox,
+  times,
+  transformBox
 } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { cameraFor, groupsOf, placed } from "./space.ts"
+import { cameraFor, groupsOf, placed, worldMatrix } from "./space.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
@@ -239,37 +243,68 @@ type Code = Problem.Problem["code"]
 const report = (out: Array<Problem.Problem>, code: Code, m: Mark, message: string, more?: Partial<Problem.Problem>) =>
   out.push(Problem.make(code, m.part ? `/${m.part}` : "", message, more))
 
+const NO_BEHIND: ReadonlyArray<number> = []
+
+const classifyMarks = (marks: ReadonlyArray<Mark>, large: boolean) => {
+  const n = marks.length
+  const can = new globalThis.Array<number>(n)
+  const targets = large ? new Uint8Array(n) : new Uint8Array(0)
+  const relevant = large ? new Uint8Array(n) : new Uint8Array(0)
+  let hasText = false
+  for (let i = 0; i < n; i++) {
+    const o = marks[i]
+    if (o === undefined) {
+      can[i] = 0
+    } else if (o._tag === "Text") {
+      can[i] = 1
+      hasText = true
+      if (large) {
+        targets[i] = 1
+        relevant[i] = 1
+      }
+    } else if (o._tag === "Path" && isOpen(o.outline)) {
+      can[i] = 2
+      if (large) relevant[i] = 1
+    } else {
+      const isBody = body(o)
+      can[i] = isBody ? 3 : 0
+      if (large && (isBody || (o._tag !== "Image" && filled(o.paint?.fill)))) relevant[i] = 1
+    }
+  }
+  return { can, targets, relevant, hasText }
+}
+
 /** Text over text, lines or another part's shape, the one check a draw reports (the pipeline's finish). */
 export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem> => {
-  const scene = placed(authored)
+  const sceneBoxes = boxesOf(authored)
+  const { boxes, drawn: scene } = sceneBoxes
+  const marks = scene.marks
+  const n = marks.length
   const out: Array<Problem.Problem> = []
-  const boxes: Array<Box> = []
-  const box = (j: number, mark: Mark) => (boxes[j] ??= boxed(mark))
+  const large = n > 128
+  const { can, hasText, relevant, targets } = classifyMarks(marks, large)
+  if (!hasText) return out
   const hulls: Array<Box> = []
-  // Each mark's index: from the keys' iterator, these cost `overlapsOf` a tenth more time.
-  const order = Array.map(scene.marks, (_, i) => i)
-  const can = Array.map(
-    scene.marks,
-    (o) => o._tag === "Text" ? 1 : o._tag === "Path" && isOpen(o.outline) ? 2 : body(o) ? 3 : 0
-  )
+  const order = large ? NO_BEHIND : Array.map(marks, (_, i) => i)
+  const swept = large ? sweepBehind(sceneBoxes, targets, relevant) : undefined
   const under = shapesUnder(scene, can)
+  const box = (j: number, mark: Mark) => boxes[j] ?? boxed(mark)
   const rough = (j: number, o: Mark, b: Box) =>
     o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(allPoints(o.outline)), -1)
-  for (const [i, m] of scene.marks.entries()) {
-    if (m._tag !== "Text") continue
+  for (let i = 0; i < n; i++) {
+    const m = marks[i]
+    if (m === undefined || m._tag !== "Text") continue
     const b = box(i, m)
     if (!finite(b)) continue
     const centre = center(b)
-    const behind = scene.marks.length > 128
-      ? Array.filter(candidates(scene, b, 0), (j) => j < i)
-      : order.slice(0, i)
+    const behind = swept === undefined ? order.slice(0, i) : (swept.get(i) ?? NO_BEHIND)
     let top: number | undefined
     const over = () => (top ??= Option.getOrElse(
-      Array.findLast(behind, (k) => covers(scene.marks[k], centre)),
+      Array.findLast(behind, (k) => covers(marks[k], centre)),
       () => -1
     ))
     for (const j of behind) {
-      const o = scene.marks[j]
+      const o = marks[j]
       if (o === undefined || !(can[j] === 1 || can[j] === 2) || !rough(j, o, b) || !overlaps(b, box(j, o))) continue
       if (o._tag === "Text") report(out, "overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
       else if (Array.some(flat(o).rings, (r) => crosses(r.points, b)) && over() <= j) {
@@ -284,15 +319,31 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
   return out
 }
 
-/** The groups from `g` up through its parents, when they come back to `g`: a loop, each in it its own ancestor. */
-const loopFrom = (g: Group, parentOf: (g: Group) => Group | undefined): ReadonlyArray<string> | undefined => {
-  const path = [g.id]
-  for (let p = parentOf(g); p !== undefined; p = parentOf(p)) {
-    if (p.id === g.id) return path
-    if (Array.contains(path, p.id)) return undefined
-    path.push(p.id)
+/**
+ * The groups' parent loops, each once, keyed by its least id and walked up from it: one walk up from each group not yet
+ * seen, stopping at the first seen, so every group is visited once (O(G)). A walk that stops on its own group closes a
+ * loop; the groups on the way into it are not in it.
+ */
+const loopsOf = (byId: ReadonlyMap<string, Group>): ReadonlyMap<string, ReadonlyArray<string>> => {
+  const parentOf = (g: Group) => (g.parent === undefined ? undefined : byId.get(g.parent))
+  const walkOf = new Map<string, number>()
+  const loops = new Map<string, ReadonlyArray<string>>()
+  let walk = 0
+  for (const start of byId.values()) {
+    walk++
+    let g: Group | undefined = start
+    while (g !== undefined && !walkOf.has(g.id)) {
+      walkOf.set(g.id, walk)
+      g = parentOf(g)
+    }
+    if (g === undefined || walkOf.get(g.id) !== walk) continue
+    let least: Group = g
+    for (let p = parentOf(g); p !== undefined && p !== g; p = parentOf(p)) if (p.id < least.id) least = p
+    const loop = [least.id]
+    for (let p = parentOf(least); p !== undefined && p !== least; p = parentOf(p)) loop.push(p.id)
+    loops.set(least.id, loop)
   }
-  return undefined
+  return loops
 }
 
 /** Groups by id, each id's first; with the ids used twice, the parents missing and the loops (once each) reported. */
@@ -302,13 +353,13 @@ const groupsById = (groups: ReadonlyArray<Group>, out: Array<Problem.Problem>): 
     if (byId.has(g.id)) out.push(Problem.make("duplicate-id", "", `group id ${g.id} is used twice`))
     else byId.set(g.id, g)
   }
-  const parentOf = (g: Group) => (g.parent === undefined ? undefined : byId.get(g.parent))
+  const loops = loopsOf(byId)
   for (const g of byId.values()) {
     if (g.parent !== undefined && !byId.has(g.parent)) {
       out.push(Problem.make("dangling-ref", "", `group ${g.id} names the parent ${g.parent}, which the scene lacks`))
     }
-    const loop = loopFrom(g, parentOf)
-    if (loop !== undefined && Array.every(loop, (id) => id >= g.id)) {
+    const loop = loops.get(g.id)
+    if (loop !== undefined) {
       const path = Array.join([...loop, g.id], " → ")
       out.push(Problem.make("cycle", "", `the groups ${path} loop: each is its own ancestor`, { related: loop }))
     }
@@ -361,6 +412,25 @@ export interface LintOptions {
   readonly minText?: number | undefined
   /** Where text must stay, in the scene's pixels: a frame's safe box, clear of a player's controls. */
   readonly safeArea?: Box | undefined
+  /**
+   * Subset of checks to run; omitted runs every check. Lets callers such as `Motion.audit` check only `small-text` and
+   * `outside-safe-area` without running overlaps, contrast, or group validation.
+   */
+  readonly checks?:
+    | ReadonlyArray<
+      | "groups"
+      | "ids"
+      | "names"
+      | "bounds"
+      | "small-text"
+      | "outside-safe-area"
+      | "contrast"
+      | "small-target"
+      | "overlaps"
+    >
+    | undefined
+  /** When true, text marks wholly outside the scene's frame `(0, 0, width, height)` are skipped. */
+  readonly inFrame?: boolean | undefined
 }
 
 const holds = (outer: Box, b: Box) =>
@@ -374,78 +444,215 @@ const holds = (outer: Box, b: Box) =>
 const own = (palette: Scene.Scene["palette"], token: string): Scene.Swatch | undefined =>
   Record.has(palette, token) ? palette[token] : undefined
 
+const textWorldBox = (m: Scene.Text, t: Scene.Matrix | undefined): Box => {
+  if (m.clip !== undefined) {
+    const clean = t === m.transform && m.pose === undefined && m.group === undefined
+      ? m
+      : { ...m, transform: t, pose: undefined, group: undefined }
+    return boxed(clean)
+  }
+  const raw = textBox(m)
+  return t === undefined ? raw : transformBox(raw, t)
+}
+
+/** Fast path for `lint` when only `small-text` / `outside-safe-area` are requested: skips non-text marks and scene cloning. */
+const textOnlyLint = (
+  authored: Scene.Scene,
+  minText: number,
+  safe: Box | undefined,
+  wantSmall: boolean,
+  wantSafe: boolean,
+  crop: boolean
+): ReadonlyArray<Problem.Problem> => {
+  const out: Array<Problem.Problem> = []
+  const scale = authored.fit.scale
+  const hasGroups = (authored.groups?.length ?? 0) > 0
+  const cam = authored.camera
+  for (const m of authored.marks) {
+    if (m._tag !== "Text") continue
+    const t = !hasGroups && m.pose === undefined
+      ? cam === undefined ? m.transform : m.transform === undefined ? cam : times(cam, m.transform)
+      : worldMatrix(authored, m)
+    const b = textWorldBox(m, t)
+    if (!finite(b) || (crop && !inFrame(authored, b))) continue
+    if (wantSmall) {
+      const mat = t ?? ID
+      const size = m.font.size * scale * Math.min(Math.hypot(mat[0], mat[1]), Math.hypot(mat[2], mat[3]))
+      if (size < minText) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under ${minText}`)
+    }
+    if (wantSafe && safe !== undefined && !holds(safe, b)) {
+      report(out, "outside-safe-area", m, `${m.id} runs outside the safe area`)
+    }
+  }
+  return out
+}
+
+interface LintFlags {
+  readonly groups: boolean
+  readonly ids: boolean
+  readonly names: boolean
+  readonly bounds: boolean
+  readonly smallText: boolean
+  readonly safeArea: boolean
+  readonly contrast: boolean
+  readonly smallTarget: boolean
+  readonly overlaps: boolean
+}
+
+const lintFlags = (options: LintOptions): LintFlags => {
+  const checks = options.checks === undefined ? undefined : new Set(options.checks)
+  const has = (name: NonNullable<LintOptions["checks"]>[number]) => checks === undefined || checks.has(name)
+  return {
+    groups: has("groups"),
+    ids: has("ids"),
+    names: has("names"),
+    bounds: has("bounds"),
+    smallText: has("small-text"),
+    safeArea: has("outside-safe-area") && options.safeArea !== undefined,
+    contrast: has("contrast"),
+    smallTarget: has("small-target"),
+    overlaps: has("overlaps")
+  }
+}
+
+const checkTextContrast = (
+  out: Array<Problem.Problem>,
+  scene: Scene.Scene,
+  i: number,
+  m: Scene.Text,
+  b: Box,
+  pictures: boolean,
+  schemes: ReadonlyArray<"light" | "dark">
+): void => {
+  const colour = (token: string, scheme: "light" | "dark") => {
+    const swatch = own(scene.palette, token)
+    return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
+  }
+  const centre = center(b)
+  const below = Array.flatMap(candidates(scene, b, 0), (k) => {
+    const o = k < i ? scene.marks[k] : undefined
+    return o === undefined ? [] : [o]
+  })
+  if (pictures && pictured(below, centre, scene.defs?.fills)) return
+  const unders = Array.filter(below, (o) => covers(o, centre))
+  for (const scheme of schemes) {
+    const bg = groundOn(unders, (c) => colour(c, scheme))
+    const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
+    const r = Option.getOrUndefined(Color.ratio(fg, bg))
+    if (r !== undefined && r < 4.5) {
+      report(out, "low-contrast", m, `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`, {
+        expected: 4.5
+      })
+    }
+  }
+}
+
+const roomyParts = (scene: Scene.Scene, boxes: ReadonlyArray<Box>): ReadonlySet<string> => {
+  const roomy = new Set<string>()
+  const scale = scene.fit.scale
+  for (let i = 0; i < scene.marks.length; i++) {
+    const m = scene.marks[i]
+    if (m === undefined || m.role !== "node" || m.part === undefined || m._tag === "Text") continue
+    const b = boxes[i] ?? boxed(m)
+    if (Math.min(b.width, b.height) * scale >= 24) roomy.add(m.part)
+  }
+  return roomy
+}
+
+const isTextOnly = (want: LintFlags): boolean =>
+  !want.groups && !want.ids && !want.names && !want.bounds && !want.contrast && !want.smallTarget && !want.overlaps
+
+interface LintCtx {
+  readonly authored: Scene.Scene
+  readonly scene: Scene.Scene
+  readonly want: LintFlags
+  readonly minText: number
+  readonly safe: Box | undefined
+  readonly crop: boolean
+  readonly schemes: ReadonlyArray<"light" | "dark">
+  readonly pictures: boolean
+  readonly ids: Set<string>
+  readonly roomy: ReadonlySet<string>
+  readonly out: Array<Problem.Problem>
+}
+
+const checkLintText = (ctx: LintCtx, i: number, m: Scene.Text, b: Box): void => {
+  if (ctx.crop && !inFrame(ctx.authored, b)) return
+  if (ctx.want.smallText) {
+    const t = m.transform ?? ID
+    const size = m.font.size * ctx.scene.fit.scale * Math.min(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
+    if (size < ctx.minText) report(ctx.out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under ${ctx.minText}`)
+  }
+  if (ctx.want.safeArea && ctx.safe !== undefined && !holds(ctx.safe, b)) {
+    report(ctx.out, "outside-safe-area", m, `${m.id} runs outside the safe area`)
+  }
+  if (ctx.want.contrast) checkTextContrast(ctx.out, ctx.scene, i, m, b, ctx.pictures, ctx.schemes)
+}
+
+const isOutside = (scene: Scene.Scene, b: Box): boolean =>
+  b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1
+
+const isSmallTarget = (ctx: LintCtx, m: Mark, b: Box): boolean =>
+  m.part !== undefined && (m.role === "handle" || (m.role === "node" && !ctx.roomy.has(m.part))) &&
+  Math.min(b.width, b.height) * ctx.scene.fit.scale < 24
+
+const checkLintMark = (ctx: LintCtx, i: number, m: Mark, b: Box): void => {
+  const { authored, out, scene, want } = ctx
+  if (want.ids) {
+    if (ctx.ids.has(m.id)) report(out, "duplicate-id", m, `mark id ${m.id} is used twice`)
+    ctx.ids.add(m.id)
+  }
+  if (want.names) checkNames(out, scene, m)
+  if (!finite(b)) {
+    if (want.bounds) report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`)
+    return
+  }
+  if (want.bounds && isOutside(scene, b)) {
+    const framed = authored.camera === undefined ||
+      cameraFor(authored, groupsOf(authored, authored.marks[i] ?? m)[0]) === undefined
+    if (framed) report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`)
+  }
+  if (m._tag === "Text") checkLintText(ctx, i, m, b)
+  else if (want.smallTarget && isSmallTarget(ctx, m, b)) {
+    report(out, "small-target", m, `${m.id} is under 24 px to press`)
+  }
+}
+
 /**
  * Checks any scene as drawn: duplicate ids, groups that loop or are missing, see-through groups drawn in pieces,
  * non-finite or outside marks, overlaps, small text and targets, text outside the safe area, and text contrast.
  */
 export const lint = (authored: Scene.Scene, options: LintOptions = {}): ReadonlyArray<Problem.Problem> => {
-  const scene = placed(authored)
-  const out: Array<Problem.Problem> = [...groupsLint(authored)]
   const minText = options.minText ?? 11
   const safe = options.safeArea
-  const colour = (token: string, scheme: "light" | "dark") => {
-    const swatch = own(scene.palette, token)
-    return swatch === undefined ? token : scheme === "dark" ? swatch.dark ?? swatch.light : swatch.light
+  const crop = options.inFrame === true
+  const want = lintFlags(options)
+  if (isTextOnly(want)) {
+    return want.smallText || want.safeArea
+      ? textOnlyLint(authored, minText, safe, want.smallText, want.safeArea, crop)
+      : []
   }
-  const schemes = schemesOf(scene.palette)
-  const ids = new Set<string>()
-  const pictures = scene.defs?.fills !== undefined || Array.some(scene.marks, (m) => m._tag === "Image")
-  // A mark the camera moves may leave the frame on purpose: a pan or a zoom takes it out.
-  const framed = (m: Mark) =>
-    authored.camera === undefined || cameraFor(authored, groupsOf(authored, m)[0]) === undefined
-  const checkText = (i: number, m: Scene.Text, b: Box) => {
-    const t = m.transform ?? ID
-    const size = m.font.size * scene.fit.scale * Math.min(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
-    if (size < minText) report(out, "small-text", m, `${m.id} is ${size.toFixed(1)} px, under ${minText}`)
-    if (safe !== undefined && !holds(safe, b)) report(out, "outside-safe-area", m, `${m.id} runs outside the safe area`)
-    const centre = center(b)
-    const below = Array.flatMap(candidates(scene, b, 0), (k) => {
-      const o = k < i ? scene.marks[k] : undefined
-      return o === undefined ? [] : [o]
-    })
-    if (pictures && pictured(below, centre, scene.defs?.fills)) return
-    const unders = Array.filter(below, (o) => covers(o, centre))
-    for (const scheme of schemes) {
-      const bg = groundOn(unders, (c) => colour(c, scheme))
-      const fg = Color.over(colour(m.paint?.fill ?? "text", scheme), bg, m.paint?.opacity)
-      const r = Option.getOrUndefined(Color.ratio(fg, bg))
-      if (r !== undefined && r < 4.5) {
-        report(out, "low-contrast", m, `${m.id} (${fg}) on ${bg} in ${scheme} is ${r.toFixed(2)}:1, under 4.5:1`, {
-          expected: 4.5
-        })
-      }
-    }
+  const { boxes, drawn: scene } = boxesOf(authored)
+  const out: Array<Problem.Problem> = want.groups ? [...groupsLint(authored)] : []
+  const ctx: LintCtx = {
+    authored,
+    scene,
+    want,
+    minText,
+    safe,
+    crop,
+    schemes: want.contrast ? schemesOf(scene.palette) : [],
+    pictures: want.contrast &&
+      (scene.defs?.fills !== undefined || Array.some(scene.marks, (m) => m._tag === "Image")),
+    ids: new Set<string>(),
+    roomy: want.smallTarget ? roomyParts(scene, boxes) : new Set<string>(),
+    out
   }
-  const press = (b: Box) => Math.min(b.width, b.height) * scene.fit.scale >= 24
-  const roomy = new Set(
-    Array.map(
-      Array.filter(
-        scene.marks,
-        (m): m is Mark & { readonly part: string } =>
-          m.role === "node" && m.part !== undefined && m._tag !== "Text" && press(boxed(m))
-      ),
-      (m) => m.part
-    )
-  )
-  for (const [i, m] of scene.marks.entries()) {
-    if (ids.has(m.id)) report(out, "duplicate-id", m, `mark id ${m.id} is used twice`)
-    ids.add(m.id)
-    checkNames(out, scene, m)
-    const b = boxed(m)
-    if (!finite(b)) {
-      report(out, "wrong-value", m, `mark ${m.id} has a number that is not finite`)
-      continue
-    }
-    const outside = b.x < -1 || b.y < -1 || b.x + b.width > scene.width + 1 || b.y + b.height > scene.height + 1
-    if (outside && framed(authored.marks[i] ?? m)) {
-      report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`)
-    }
-    if (m._tag === "Text") checkText(i, m, b)
-    else if (m.part !== undefined && (m.role === "handle" || (m.role === "node" && !roomy.has(m.part))) && !press(b)) {
-      report(out, "small-target", m, `${m.id} is under 24 px to press`)
-    }
+  for (let i = 0; i < scene.marks.length; i++) {
+    const m = scene.marks[i]
+    if (m !== undefined) checkLintMark(ctx, i, m, boxes[i] ?? boxed(m))
   }
-  return [...out, ...overlapsOf(scene)]
+  return want.overlaps ? [...out, ...overlapsOf(scene)] : out
 }
 
 const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {

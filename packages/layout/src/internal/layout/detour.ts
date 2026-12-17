@@ -51,24 +51,6 @@ interface Detour {
 /** One end of a detour at a box's side, and how long that side is. */
 type Leg = { readonly detour: Detour; readonly atStart: boolean; readonly length: number }
 
-/** The most places `scanOut` tries each way: past 4,096 px its 4 px step widens, so a side of any size scans in bounds. */
-const SCAN_PROBES = 1024
-
-/**
- * The nearest place to `center`, within `maxDist` either way, that is `ok`: `center`, then out by 4 px a step, the
- * step widened to keep to `SCAN_PROBES` each way; none when every one fails.
- */
-const scanOut = (center: number, maxDist: number, ok: (at: number) => boolean): number | undefined => {
-  if (ok(center)) return center
-  const step = Math.max(4, maxDist / SCAN_PROBES)
-  for (let k = 1; k <= SCAN_PROBES && k * step <= maxDist; k++) {
-    const d = k * step
-    if (ok(center + d)) return center + d
-    if (ok(center - d)) return center - d
-  }
-  return undefined
-}
-
 export const growGraph = (
   b: G.Extent,
   nodes: Layout.Graph["nodes"],
@@ -86,7 +68,9 @@ export const growGraph = (
 export const boxOf = (k: DetourCtx, out: DetourOut, id: string): P.Box | undefined => {
   const ni = k.nodeIx.get(id)
   const node = k.graph.nodes[ni ?? -1]
-  if (ni !== undefined && node !== undefined) return [P.v(out.X, ni), P.v(out.Y, ni), node.width, node.height]
+  if (ni !== undefined && node !== undefined) {
+    return [P.v(out.X, ni), P.v(out.Y, ni), P.clampSize(node.width), P.clampSize(node.height)]
+  }
   const gi = k.groupIx.get(id) ?? -1
   const w = P.v(out.G, gi * 4 + 2)
   const h = P.v(out.G, gi * 4 + 3)
@@ -99,7 +83,10 @@ const indexBoxes = (k: DetourCtx, out: DetourOut) => {
   const boxes: Array<G.Box4> = []
   const meta: Array<readonly [id: string, kind: number]> = []
   const add = (b: G.Box4, id: string, kind: number) => (boxes.push(b), meta.push([id, kind]))
-  Array.forEach(k.graph.nodes, (nd, i) => add(boxAt(nd.width, nd.height, P.v(out.X, i), P.v(out.Y, i)), nd.id, 0))
+  Array.forEach(
+    k.graph.nodes,
+    (nd, i) => add(boxAt(P.clampSize(nd.width), P.clampSize(nd.height), P.v(out.X, i), P.v(out.Y, i)), nd.id, 0)
+  )
   Array.forEach(k.graph.groups, (g, i) => {
     const w = P.v(out.G, i * 4 + 2)
     if (w <= 0) return
@@ -181,14 +168,17 @@ const uvRect = (
 const clearLeg = (box: P.Box, tb: boolean, query: Obstacles, from: number, lane: number): number | undefined => {
   const length = tb ? box[3] : box[2]
   const middle = tb ? box[1] : box[0]
+  const maxDist = length * 0.35
   const lo = Math.min(from, lane)
   const hi = Math.max(from, lane)
-  const near = uvRect(query, tb, lo, hi, middle - length * 0.35 - 1, middle + length * 0.35 + 1)
-  return scanOut(
-    middle,
-    length * 0.35,
-    (at) => !Array.some(near, (o) => (tb ? G.overlaps(o, lo, at, hi, at) : G.overlaps(o, at, lo, at, hi)))
-  )
+  const near = uvRect(query, tb, lo, hi, middle - maxDist - 1, middle + maxDist + 1)
+  const forbidden: Array<G.Span> = []
+  for (const o of near) {
+    const oLo = (tb ? o[1] : o[0]) + 2
+    const oHi = (tb ? o[3] : o[2]) - 2
+    if (oLo < oHi) forbidden.push([oLo, oHi])
+  }
+  return G.nearestClear(middle, maxDist, forbidden, 4)
 }
 
 /** A detour round one side of two boxes, and its length across the flow, to choose the cheaper side by. */
@@ -273,6 +263,78 @@ const clearDetour = (d: Detour): boolean =>
   uvRect(d.blocks, d.tb, d.lane, d.lane, d.leaveAt, d.enterAt).length === 0 &&
   uvRect(d.blocks, d.tb, d.lane, d.end, d.enterAt, d.enterAt).length === 0
 
+const alongSpan = (tb: boolean, o: G.Box4): G.Span => [(tb ? o[1] : o[0]) + 2, (tb ? o[3] : o[2]) - 2]
+
+/** Forbidden shift intervals from a detour's lane when one end moves (`b + shift`) and `otherAt` stays fixed. */
+const fixedEndLaneSpans = (
+  d: Detour,
+  otherEnd: number,
+  otherAt: number,
+  b: number,
+  maxShift: number,
+  out: Array<G.Span>
+): boolean => {
+  if (uvRect(d.blocks, d.tb, d.lane, otherEnd, otherAt, otherAt).length > 0) return false
+  const spanLo = Math.min(otherAt, b - maxShift) - 1
+  const spanHi = Math.max(otherAt, b + maxShift) + 1
+  for (const o of uvRect(d.blocks, d.tb, d.lane, d.lane, spanLo, spanHi)) {
+    const [oLo, oHi] = alongSpan(d.tb, o)
+    if (!(oLo < oHi)) continue
+    if (otherAt > oLo && otherAt < oHi) return false
+    out.push(otherAt <= oLo ? [oLo - b, Infinity] : [-Infinity, oHi - b])
+  }
+  return true
+}
+
+/** Forbidden shift intervals from a detour's lane when both ends move together by `shift`. */
+const bothEndsLaneSpans = (
+  d: Detour,
+  b0: number,
+  b1: number,
+  maxShift: number,
+  out: Array<G.Span>
+): void => {
+  const loB = Math.min(b0, b1)
+  const hiB = Math.max(b0, b1)
+  for (const o of uvRect(d.blocks, d.tb, d.lane, d.lane, loB - maxShift - 1, hiB + maxShift + 1)) {
+    const [oLo, oHi] = alongSpan(d.tb, o)
+    if (oLo < oHi) out.push([oLo - hiB, oHi - loB])
+  }
+}
+
+/** Forbidden shift intervals for spreading `order` around `bases` within `[-maxShift, maxShift]`. */
+const shiftSpans = (
+  order: ReadonlyArray<Leg>,
+  bases: ReadonlyArray<number>,
+  maxShift: number
+): Array<G.Span> | undefined => {
+  const forbidden: Array<G.Span> = []
+  const byDetour = new Map<Detour, Array<number>>()
+  Array.forEach(order, (l, i) => P.pushMap(byDetour, l.detour, i))
+  const handledLane = new Set<Detour>()
+  for (let i = 0; i < order.length; i++) {
+    const l = order[i]
+    const b = bases[i]
+    if (l === undefined || b === undefined) continue
+    const d = l.detour
+    const from = l.atStart ? d.start : d.end
+    for (const o of uvRect(d.blocks, d.tb, from, d.lane, b - maxShift - 1, b + maxShift + 1)) {
+      const [oLo, oHi] = alongSpan(d.tb, o)
+      if (oLo < oHi) forbidden.push([oLo - b, oHi - b])
+    }
+    const ends = byDetour.get(d) ?? []
+    if (ends.length === 1) {
+      const otherEnd = l.atStart ? d.end : d.start
+      const otherAt = l.atStart ? d.enterAt : d.leaveAt
+      if (!fixedEndLaneSpans(d, otherEnd, otherAt, b, maxShift, forbidden)) return undefined
+    } else if (!handledLane.has(d)) {
+      handledLane.add(d)
+      bothEndsLaneSpans(d, bases[ends[0] ?? 0] ?? b, bases[ends[1] ?? 0] ?? b, maxShift, forbidden)
+    }
+  }
+  return forbidden
+}
+
 /**
  * Spreads the legs that share a box's side apart, up to 16 px each, in the order their lanes nest (outer lanes
  * outward): shifted together to the nearest place where every detour stays clear, or left as they were.
@@ -291,11 +353,23 @@ const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
     else l.detour.enterAt = value
   }
   const before = Array.map(order, at)
-  const found = scanOut(0, Math.max(0, length * 0.35 - ((n - 1) / 2) * step), (shift) => {
-    Array.forEach(order, (l, i) => set(l, centre + shift + (i - (n - 1) / 2) * step))
+  const bases = Array.map(order, (_, i) => centre + (i - (n - 1) / 2) * step)
+  const apply = (shift: number): boolean => {
+    Array.forEach(order, (l, i) => set(l, (bases[i] ?? 0) + shift))
     return Array.every(order, (l) => clearDetour(l.detour))
-  })
-  if (found === undefined) Array.forEach(order, (l, i) => set(l, before[i] ?? 0))
+  }
+  if (apply(0)) return
+  Array.forEach(order, (l, i) => set(l, before[i] ?? 0))
+  const maxShift = Math.max(0, length * 0.35 - ((n - 1) / 2) * step)
+  const forbidden = shiftSpans(order, bases, maxShift)
+  const found = forbidden === undefined ? undefined : G.nearestClear(0, maxShift, forbidden, 4)
+  if (found !== undefined && apply(found)) return
+  if (found !== undefined) {
+    const eps = Math.max(1e-9, Math.abs(found) * 1e-12)
+    const nudged = found >= 0 ? found + eps : found - eps
+    if (Math.abs(nudged) <= maxShift && apply(nudged)) return
+  }
+  Array.forEach(order, (l, i) => set(l, before[i] ?? 0))
 }
 
 /** A line's label centre, written into the labels. */
@@ -386,6 +460,26 @@ export const reroute = (k: DetourCtx, out: DetourOut): void => {
   lay(out, detours, legsAt)
 }
 
+const labelSpans = (
+  list: ReadonlyArray<G.Box4>,
+  tb: boolean,
+  lane: number,
+  halfAcross: number,
+  halfAlong: number
+): Array<G.Span> => {
+  const out: Array<G.Span> = []
+  for (const o of list) {
+    const acrossHit = tb
+      ? lane - halfAcross < o[2] && lane + halfAcross > o[0]
+      : lane - halfAcross < o[3] && lane + halfAcross > o[1]
+    if (!acrossHit) continue
+    const a = (tb ? o[1] : o[0]) - halfAlong
+    const b = (tb ? o[3] : o[2]) + halfAlong
+    if (a < b) out.push([a, b])
+  }
+  return out
+}
+
 const placeDetourLabels = (
   k: DetourCtx,
   out: DetourOut,
@@ -402,8 +496,6 @@ const placeDetourLabels = (
       blocked.push(boxAt(e.label.width, e.label.height, P.v(out.labels, i * 2), P.v(out.labels, i * 2 + 1)))
     } else if (r.length === 8) blocked.push(boxAt(e.label.width, e.label.height, G.cubicMid(r, 0), G.cubicMid(r, 1)))
   })
-  const hit = (list: ReadonlyArray<G.Box4>, b: G.Box4) =>
-    Array.some(list, (o) => G.overlaps(o, b[0], b[1], b[2], b[3], 0))
   for (const { d, i } of detours) {
     const lb = k.graph.edges[i]?.label
     if (lb === undefined) continue
@@ -415,15 +507,18 @@ const placeDetourLabels = (
       const q = Math.max(o.leaveAt, o.enterAt)
       return [o.tb ? [o.lane - 1, p, o.lane + 1, q] : [p, o.lane - 1, q, o.lane + 1]]
     })
-    const at = (pos: number) => d.tb ? boxAt(lb.width, lb.height, d.lane, pos) : boxAt(lb.width, lb.height, pos, d.lane)
-    const free = (pos: number, apart: boolean) => !hit(blocked, at(pos)) && !(apart && hit(lines, at(pos)))
+    const halfAcross = (d.tb ? lb.width : lb.height) / 2
+    const halfAlong = (d.tb ? lb.height : lb.width) / 2
     const mid = (lo + hi) / 2
-    const pos = scanOut(mid, (hi - lo) / 2, (s) => free(s, true)) ?? scanOut(mid, (hi - lo) / 2, (s) =>
-      free(s, false)) ??
+    const maxDist = (hi - lo) / 2
+    const blockedSpans = labelSpans(blocked, d.tb, d.lane, halfAcross, halfAlong)
+    const lineSpans = labelSpans(lines, d.tb, d.lane, halfAcross, halfAlong)
+    const pos = G.nearestClear(mid, maxDist, [...blockedSpans, ...lineSpans], 4) ??
+      G.nearestClear(mid, maxDist, blockedSpans, 4) ??
       mid
     if (d.tb) setLabel(out, i, d.lane, pos)
     else setLabel(out, i, pos, d.lane)
-    blocked.push(at(pos))
+    blocked.push(d.tb ? boxAt(lb.width, lb.height, d.lane, pos) : boxAt(lb.width, lb.height, pos, d.lane))
   }
 }
 
@@ -446,20 +541,23 @@ export const around = (k: DetourCtx, out: DetourOut): void => {
   // rounds back to it (past 2^53 times the step), it stays.
   const past = (h: number) => (tb: boolean, side: number, lane: number, lo: number, hi: number): number => {
     let at = lane
-    for (let moved = true; moved;) {
-      moved = false
+    const limit = lanes.length * 2 + 4
+    for (let step = 0; step < limit; step++) {
+      let moved = false
       for (const l of lanes) {
         const sep = Math.max(gap, Math.max(l.half, tb ? 0 : h) + 4)
         const p = Math.min(l.d.leaveAt, l.d.enterAt)
         const q = Math.max(l.d.leaveAt, l.d.enterAt)
-        const out = l.d.lane + side * sep
+        const next = l.d.lane + side * sep
         if (
-          l.d.tb === tb && Math.abs(at - l.d.lane) < sep - 0.5 && lo < q + gap && hi > p - gap && side * (out - at) > 0
+          l.d.tb === tb && Math.abs(at - l.d.lane) < sep - 0.5 && lo < q + gap && hi > p - gap && side * (next - at) > 0
         ) {
-          at = out
+          if (!globalThis.Number.isFinite(next)) return at
+          at = next
           moved = true
         }
       }
+      if (!moved) break
     }
     return at
   }

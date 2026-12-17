@@ -32,7 +32,7 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { dist } from "../internal/testing/measure.ts"
 import * as Oracle from "../internal/testing/oklab.ts"
-import { broken, brokenIf, check, overModelsWith } from "../internal/testing/run.ts"
+import { broken, brokenIf, check, overModelsWith, sharedDraw } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
 import type { CheckOptions, LawOptions, LawResult } from "./models.ts"
 
@@ -120,6 +120,8 @@ const uncomposed = (scene: Scene.Scene, w: Wrap): Option.Option<string> => {
   )
 }
 
+const WrapArbitrary = /*#__PURE__*/ Arbitrary.schema(Wrap)
+
 /**
  * Groups compose: every mark of a drawing is drawn at an opacity within [0, 1], its own times its groups', and the
  * drawing put in one more group (a scale on each axis, a move and an opacity, drawn from a Schema) has each part's
@@ -134,11 +136,11 @@ export const groupsCompose = <M, E>(
   overModelsWith(
     "groupsCompose",
     diagram,
-    Arbitrary.schema(Wrap),
+    WrapArbitrary,
     { sx: 2, sy: 0.5, tx: 40, ty: -30, opacity: 0.5 },
     ([model, w]) =>
       Effect.gen(function*() {
-        const { camera: _camera, ...scene } = (yield* Diagram.drawTotal(diagram, model, { look: options?.look })).scene
+        const { camera: _camera, ...scene } = (yield* sharedDraw(diagram, model, { look: options?.look })).scene
         const off = Array.findFirst(scene.marks, (m) => {
           const o = Scene.effectiveOpacity(scene, m)
           return !Number.between(o, { minimum: 0, maximum: 1 })
@@ -188,12 +190,14 @@ const zoomExample: Zoom = {
 
 const cameraOf = (z: Zoom): Camera.Camera => Camera.make({ x: z.x, y: z.y, zoom: z.zoom, rotate: z.rotate })
 
+const ZoomArbitrary = /*#__PURE__*/ Arbitrary.schema(Zoom)
+
 /**
  * Zoom keeps the point under the pointer: after `Camera.zoomAt` by any factor about any point of the viewport, the
  * world point that showed there shows there still, to within half a pixel.
  */
 export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
-  check("zoomAnchor", Arbitrary.schema(Zoom), [zoomExample], (z) => {
+  check("zoomAnchor", ZoomArbitrary, [zoomExample], (z) => {
     const camera = cameraOf(z)
     const viewport = { width: z.width, height: z.height }
     const anchor = { x: z.across * z.width, y: z.down * z.height }
@@ -214,7 +218,7 @@ export const zoomAnchorLaw = (options?: CheckOptions): Effect.Effect<LawResult> 
  * millionth of a pixel (and of its size).
  */
 export const projectUnprojectRoundTripLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
-  check("projectUnprojectRoundTrip", Arbitrary.schema(Zoom), [zoomExample], (z) => {
+  check("projectUnprojectRoundTrip", ZoomArbitrary, [zoomExample], (z) => {
     const camera = cameraOf(z)
     const viewport = { width: z.width, height: z.height }
     const world = { x: z.px, y: z.py }
@@ -330,6 +334,8 @@ const offFlight = (f: Flight): string | undefined => {
   return Math.abs(got.zoom / want.zoom - 1) <= 1e-6 ? undefined : `zoom ${got.zoom}, not ${want.zoom}`
 }
 
+const FlightArbitrary = /*#__PURE__*/ Arbitrary.schema(Flight)
+
 /**
  * A camera flies van Wijk and Nuij's path (`Camera.interpolate`'s default): at any share of the way, between zooms
  * from 1e-4 to 1e4 with pans up to 1e6 px (a deep zoom too), its camera is finite, its zoom above 0 and no more than
@@ -338,7 +344,7 @@ const offFlight = (f: Flight): string | undefined => {
  * evenly and the zoom's logarithm too.
  */
 export const flightLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
-  check("flight", Arbitrary.schema(Flight), [deepFlight, vastFlight], (f) => {
+  check("flight", FlightArbitrary, [deepFlight, vastFlight], (f) => {
     const why = offFlight(f)
     return why === undefined ? Effect.void : broken(f, why)
   }, options)
@@ -396,6 +402,8 @@ const apart = (a: string, b: string): Option.Option<number> =>
     (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) + Math.abs(p[3] - q[3])
   )
 
+const BlendArbitrary = /*#__PURE__*/ Arbitrary.schema(Blend)
+
 /**
  * Blends move as little as their weights: for two to four colours with alpha from 0.5 to 1 (away from black),
  * `Color.mixMany` at two sets of weights lands no further apart in OKLab (alpha added) than 2 times how far the
@@ -404,7 +412,7 @@ const apart = (a: string, b: string): Option.Option<number> =>
  * sRGB's colours lie within 1 of each other in OKLab.
  */
 export const mixContinuous = (options?: CheckOptions): Effect.Effect<LawResult> =>
-  check("mixContinuous", Arbitrary.schema(Blend), [blendExample], (b) => {
+  check("mixContinuous", BlendArbitrary, [blendExample], (b) => {
     const colors = Array.map(Array.take(b.colors, b.count), css)
     const one = shares(Array.take(b.weights, b.count))
     const nudged = b.nudge ? Array.map(one, (w, i) => w + ((b.others[i] ?? 0.5) - 0.5) * 0.02) : b.others
@@ -471,6 +479,8 @@ const offOracle = (p: Pair, mixed: string): string | undefined => {
   })
 }
 
+const PairArbitrary = /*#__PURE__*/ Arbitrary.schema(Pair)
+
 /**
  * Two colours blend one way, premultiplied OKLab: `Color.mixMany` of two colours at `1 - t` and `t` is, to the
  * character, `Color.mix` of them at `t` in OKLab, given or by default; and what it writes is, to its byte, the mix an
@@ -478,7 +488,7 @@ const offOracle = (p: Pair, mixed: string): string | undefined => {
  * fourth place.
  */
 export const mixOklabAgrees = (options?: CheckOptions): Effect.Effect<LawResult> =>
-  check("mixOklabAgrees", Arbitrary.schema(Pair), [pairExample], (p) => {
+  check("mixOklabAgrees", PairArbitrary, [pairExample], (p) => {
     const from = css(p.from)
     const to = css(p.to)
     const many = Color.mixMany([from, to], [1 - p.t, p.t])
@@ -541,6 +551,8 @@ const notShown = (c: string, gamut: "srgb" | "p3", lightness: number | undefined
     }
   })
 
+const WideArbitrary = /*#__PURE__*/ Arbitrary.schema(Wide)
+
 /**
  * Every colour the library writes shows: `Color.toGamut` of any OKLCH colour, and `Color.mix` and `Color.mixMany` of
  * it with another, written for sRGB or Display P3, read back by an oracle apart from the library, lie inside that
@@ -548,7 +560,7 @@ const notShown = (c: string, gamut: "srgb" | "p3", lightness: number | undefined
  * the colour, and the mixes in OKLab as light as the oracle's premultiplied mix.
  */
 export const inGamut = (options?: CheckOptions): Effect.Effect<LawResult> =>
-  check("inGamut", Arbitrary.schema(Wide), [wideExample, wideP3], (w) => {
+  check("inGamut", WideArbitrary, [wideExample, wideP3], (w) => {
     const wide = `oklch(${w.lightness} ${w.chroma} ${w.hue})`
     const lab = Oracle.labOfLch(w.lightness, w.chroma, w.hue)
     const other = oracleOf(w.other)
@@ -574,6 +586,8 @@ const ViewportJson = /*#__PURE__*/ Schema.fromJsonString(Viewport.Schema)
 const encodeViewport = /*#__PURE__*/ Schema.encodeUnknownResult(ViewportJson)
 const decodeViewport = /*#__PURE__*/ Schema.decodeUnknownResult(ViewportJson)
 
+const ViewportArbitrary = /*#__PURE__*/ Arbitrary.schema(Viewport.Schema)
+
 /**
  * A viewport survives JSON: any viewport its Schema draws, written as JSON (without its brand) and read back, is a
  * viewport again, equal to the one written, and a preset is too.
@@ -581,7 +595,7 @@ const decodeViewport = /*#__PURE__*/ Schema.decodeUnknownResult(ViewportJson)
 export const viewportSchemaRoundTrip = (options?: CheckOptions): Effect.Effect<LawResult> =>
   check(
     "viewportSchemaRoundTrip",
-    Arbitrary.schema(Viewport.Schema),
+    ViewportArbitrary,
     [Viewport.vertical(), Viewport.slide({ fit: "cover", backdrop: "#101010" })],
     (v) => {
       const json = encodeViewport(v)
@@ -641,6 +655,8 @@ const miscombined = (combine: Combiner.Combiner<Scene.Defs>["combine"], a: Scene
   return undefined
 }
 
+const ThreeDefsArbitrary = /*#__PURE__*/ Arbitrary.schema(ThreeDefs)
+
 /**
  * `Scene.CombinerDefs` merges defs by name (spec 02 §3.5 item 6): of three defs drawn with a few names each, combining
  * is associative, `{}` changes nothing on either side, and of two each family is absent only when both leave it out
@@ -652,7 +668,7 @@ export const combinerDefsLaw = (
   options?: CheckOptions,
   combiner: Combiner.Combiner<Scene.Defs> = Scene.CombinerDefs
 ): Effect.Effect<LawResult> =>
-  check("combinerDefs", Arbitrary.schema(ThreeDefs), [[{}, {}, {}]], ([a, b, c]) => {
+  check("combinerDefs", ThreeDefsArbitrary, [[{}, {}, {}]], ([a, b, c]) => {
     const { combine } = combiner
     if (!Equal.equals(combine(combine(a, b), c), combine(a, combine(b, c)))) return broken([a, b, c], "not associative")
     if (!Equal.equals(combine({}, a), a) || !Equal.equals(combine(a, {}), a)) return broken(a, "{} changes it")

@@ -320,4 +320,23 @@ describe("extreme looks", () => {
         }
       }
     }))
+
+  it.effect("clamps extreme Size rules and terminates detours on huge Pin coordinates without hanging", () =>
+    Effect.gen(function*() {
+      const t0 = performance.now()
+      const model = {
+        ...(AgentFlow.guide.example as object),
+        layout: {
+          engine: "manual" as const,
+          rules: [
+            { _tag: "Size" as const, targets: { collection: "steps" }, height: M, width: M },
+            { _tag: "Pin" as const, part: "plan", x: 1e12, y: 1e12 }
+          ]
+        }
+      }
+      const { scene } = yield* draw(AgentFlow, model, 768)
+      expect(performance.now() - t0).toBeLessThan(1000)
+      expect(holds([scene.width, scene.height, scene.points])).toBe(true)
+      expect(Array.every(scene.marks, holds)).toBe(true)
+    }))
 })

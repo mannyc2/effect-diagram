@@ -117,7 +117,12 @@ export const name = (root: Laid): ReadonlySet<string> => {
   walk(root, (l) => {
     l.drawnAs = drawnAs(l, claim)
   })
-  return new Set([...held, ...owned, ...brought.marks, ...brought.groups, ...claimed.marks, ...claimed.groups])
+  // Every id given, in one set: added a set at a time, with no list of them all made on the way.
+  const taken = new Set(held)
+  for (const ids of [owned, brought.marks, brought.groups, claimed.marks, claimed.groups]) {
+    for (const id of ids) taken.add(id)
+  }
+  return taken
 }
 
 /** The ids a scene leaf's marks and groups are drawn with, by those it laid them with; none where all are the same. */

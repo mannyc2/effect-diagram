@@ -263,22 +263,58 @@ const components = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<
 const cycles = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<ReadonlyArray<number>> =>
   Array.filter(components(edges), (scc) => scc.length > 1 || Array.some(scc, (v) => (edges[v] ?? []).includes(v)))
 
-/** The vertices of an acyclic graph in topological order, the lowest ready vertex first. */
+/** Adds `v` to a binary min-heap. */
+const heapPush = (heap: Array<number>, v: number): void => {
+  let i = heap.length
+  heap.push(v)
+  while (i > 0) {
+    const p = (i - 1) >> 1
+    const up = heap[p] ?? v
+    if (up <= v) break
+    heap[i] = up
+    i = p
+  }
+  heap[i] = v
+}
+
+/** Takes the least vertex off a non-empty binary min-heap. */
+const heapPop = (heap: Array<number>): number => {
+  const top = heap[0] ?? 0
+  const last = heap.pop() ?? top
+  const n = heap.length
+  if (n === 0) return top
+  let i = 0
+  while (2 * i + 1 < n) {
+    const l = 2 * i + 1
+    const c = l + 1 < n && (heap[l + 1] ?? last) < (heap[l] ?? last) ? l + 1 : l
+    const child = heap[c] ?? last
+    if (child >= last) break
+    heap[i] = child
+    i = c
+  }
+  heap[i] = last
+  return top
+}
+
+/**
+ * The vertices of an acyclic graph in topological order, the lowest ready vertex first: Kahn's algorithm with the
+ * ready vertices in a min-heap, O((V + E) log V). (`effect/Graph`'s `topo` takes them first in, first out.)
+ */
 const topological = (edges: ReadonlyArray<ReadonlyArray<number>>): ReadonlyArray<number> => {
   const indegree = Array.map(edges, () => 0)
   Array.forEach(edges, (out, v) => {
     for (const w of out) if (w !== v) indegree[w] = (indegree[w] ?? 0) + 1
   })
-  const ready = new Set(Array.filter(Array.range(0, edges.length - 1), (v) => edges.length > 0 && indegree[v] === 0))
+  // Ascending, so already a heap.
+  const ready = Array.filter(Array.range(0, edges.length - 1), (v) => edges.length > 0 && indegree[v] === 0)
   const done: Array<number> = []
-  while (ready.size > 0) {
-    const v = Array.reduce(Array.fromIterable(ready), Infinity, Number.min)
-    ready.delete(v)
+  while (ready.length > 0) {
+    const v = heapPop(ready)
     done.push(v)
     for (const w of edges[v] ?? []) {
       if (w === v) continue
       indegree[w] = (indegree[w] ?? 0) - 1
-      if (indegree[w] === 0) ready.add(w)
+      if (indegree[w] === 0) heapPush(ready, w)
     }
   }
   return done

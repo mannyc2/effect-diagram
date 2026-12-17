@@ -127,10 +127,10 @@ const rectOutline = (x: number, y: number, w: number, h: number, radius: number)
 }
 
 /** A text mark's box: from above the first baseline to below the last. */
-const textBox = (m: Scene.Text): Box => {
+export const textBox = (m: Scene.Text): Box => {
   // pattern-exception: PAT-04 — every text mark's box, in every bounds and lint (bench: widest line of 200k marks, 1.4 ms native reduce, 2.9 ms Array.reduce)
   // oxlint-disable-next-line effecttsgo/prefer-effect-array
-  const w = Math.max(0, Number.ReducerMax.combineAll(m.widths))
+  const w = m.widths.length === 1 ? Math.max(0, m.widths[0] ?? 0) : Math.max(0, Number.ReducerMax.combineAll(m.widths))
   const x = m.anchor === "start" ? m.x : m.anchor === "middle" ? m.x - w / 2 : m.x - w
   const lh = (m.font.lineHeight ?? 1.25) * m.font.size
   const h = m.lines.length === 0 ? 0 : lh * (m.lines.length - 1) + m.font.size * 1.2
@@ -333,9 +333,44 @@ export const meet = (a: Box, b: Box): Box => {
   }
 }
 
+/** Exact axis-aligned bounding box of a rectangle transformed by affine matrix `t`. */
+export const transformBox = (b: Box, t: Matrix): Box => {
+  const x0 = b.x
+  const y0 = b.y
+  const x1 = b.x + b.width
+  const y1 = b.y + b.height
+  const ax = t[0] * x0 + t[2] * y0 + t[4]
+  const ay = t[1] * x0 + t[3] * y0 + t[5]
+  const bx = t[0] * x1 + t[2] * y0 + t[4]
+  const by = t[1] * x1 + t[3] * y0 + t[5]
+  const cx = t[0] * x1 + t[2] * y1 + t[4]
+  const cy = t[1] * x1 + t[3] * y1 + t[5]
+  const dx = t[0] * x0 + t[2] * y1 + t[4]
+  const dy = t[1] * x0 + t[3] * y1 + t[5]
+  const minX = Math.min(ax, bx, cx, dx)
+  const minY = Math.min(ay, by, cy, dy)
+  return { x: minX, y: minY, width: Math.max(ax, bx, cx, dx) - minX, height: Math.max(ay, by, cy, dy) - minY }
+}
+
+/** Whether a mark's transformed bounding box equals the exact bounding box of its 4 transformed box corners. */
+const exactAffineBox = (m: Mark): m is Scene.Rect | Scene.Image | Scene.Text | Scene.Icon => {
+  if (m._tag === "Text" || m._tag === "Icon") return true
+  if (m._tag !== "Rect" && m._tag !== "Image") return false
+  if (m.radius === undefined || m.radius <= 0) return true
+  const t = m.transform
+  return t === undefined || (t[1] === 0 && t[2] === 0)
+}
+
 /** The box of what a mark draws: its shape's, where its clip cuts it. */
 export const boxed = (m: Mark): Box => {
-  const own = m.transform !== undefined || m._tag === "Path" || m._tag === "Ellipse" ? flat(m).box : square(m)
+  let own: Box
+  if (m._tag === "Path" || m._tag === "Ellipse") {
+    own = flat(m).box
+  } else if (m.transform === undefined) {
+    own = square(m)
+  } else {
+    own = exactAffineBox(m) ? transformBox(square(m), m.transform) : flat(m).box
+  }
   const clip = m.clip === undefined ? undefined : clipFlat(m)
   return clip === undefined ? own : meet(own, clip.box)
 }

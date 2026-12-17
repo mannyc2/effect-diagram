@@ -39,6 +39,7 @@ import { Wardley } from "effect-diagram/types/wardley"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { lawOptions } from "./law-options.ts"
@@ -405,13 +406,14 @@ describe("the soak's first failures, each at its cause", () => {
  * `drawTotal`, c4 at seed 710017 in `paintOnly`. Each model holds a `Size` rule of a width near float64's top (7.8e185,
  * `Number.MAX_VALUE`), which the graph kit keeps, and two of the detour loops then never ended: `scanOut` stepping 4 px
  * along a side 0.35 of 7.8e185 px long, and a lane moved out past the lanes beside it by a step that rounds away at
- * that size. Shrunk on the loops as they were, each model below hung; now each draws in milliseconds, its parts
- * reported out of SVG's range.
+ * that size. Shrunk on the loops as they were, each model below hung; now each draws in milliseconds. Since the
+ * graph kit sizes its nodes as every layout does (`Layout.sizes`), a `Size` past 65,536 px is kept to 65,536, so the
+ * parts are drawn that wide; the detour loops stay bounded at any size besides.
  */
 describe("the audit soak's hangs: a size near float64's top ends every detour loop", () => {
   const huge = (width: number) => ({ rules: [{ _tag: "Size" as const, targets: {}, width }] })
 
-  it.effect("agentflow 710020: a side 7.8e185 px long scans for a clear leg in at most 1,024 places each way", () =>
+  it.effect("agentflow 710020: a Size 7.8e185 px wide is kept to 65,536 px, and the drawing ends", () =>
     Effect.gen(function*() {
       const model = {
         layout: huge(7.781751070555807e185),
@@ -419,8 +421,12 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
         flows: [{ id: "D" }, { id: "MVFWh", parent: "D", collapsed: true }, { parent: "D" }],
         lines: [{ from: "A", to: "." }]
       }
-      const { problems } = yield* Diagram.drawUnknown(AgentFlow, model)
-      expect(Array.some(problems, (p) => p.code === "omitted")).toBe(true)
+      const { problems, scene } = yield* Diagram.drawUnknown(AgentFlow, model)
+      expect(Array.some(problems, (p) => p.code === "omitted")).toBe(false)
+      const width = (id: string) => Option.map(Scene.find(scene, id), (m) => (m._tag === "Rect" ? m.width : -1))
+      expect([width("steps/A"), width("steps/."), width("flows/MVFWh")]).toEqual(
+        Array.replicate(Option.some(65_536), 3)
+      )
       expect(yield* Testing.drawTotal(AgentFlow, { ...lawOptions(AgentFlow), models: [model] })).toEqual({
         law: "drawTotal",
         ok: true

@@ -25,8 +25,10 @@ import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Graph from "effect/Graph"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import { layout } from "./layout.ts"
 import { ALIGNMENT, HEIGHT, type Link, NODE_PADDING, NODE_WIDTH, type Sankey, SHOW_VALUES, WIDTH } from "./model.ts"
 
@@ -61,31 +63,29 @@ const covers = (b: Band, r: D.Rect) => {
 }
 const keysOf = (links: ReadonlyArray<Link>) => Part.keysOf(links, LINK_COLL)
 
-/** A node on a loop of flows (a node into itself is said apart), or undefined. */
+/**
+ * A node on a loop of flows (a node into itself is said apart), or undefined: `effect/Graph`'s depth-first
+ * `findCycle`, from the nodes in their order and along each one's flows in theirs, names the node the loop closes on.
+ */
 const loopOf = (model: Sankey): string | undefined => {
-  const next = new Map<string, Array<string>>()
-  for (const l of model.links) {
-    if (l.source === l.target) continue
-    const targets = next.get(l.source)
-    if (targets === undefined) next.set(l.source, [l.target])
-    else targets.push(l.target)
-  }
-  const state = new Map<string, number>()
-  const visit = (v: string): string | undefined => {
-    if (state.get(v) !== undefined) return state.get(v) === 1 ? v : undefined
-    state.set(v, 1)
-    for (const w of next.get(v) ?? []) {
-      const hit = visit(w)
-      if (hit !== undefined) return hit
+  const graph = Graph.directed<string, undefined>((g) => {
+    const at = new Map<string, Graph.NodeIndex>()
+    const node = (name: string) => {
+      const known = at.get(name)
+      if (known !== undefined) return known
+      const made = Graph.addNode(g, name)
+      at.set(name, made)
+      return made
     }
-    state.set(v, 2)
-    return undefined
-  }
-  for (const n of model.nodes) {
-    const hit = visit(n.name)
-    if (hit !== undefined) return hit
-  }
-  return undefined
+    for (const n of model.nodes) node(n.name)
+    for (const l of model.links) if (l.source !== l.target) Graph.addEdge(g, node(l.source), node(l.target), undefined)
+  })
+  return Option.getOrUndefined(
+    Option.flatMap(
+      Graph.findCycle(graph),
+      (cycle) => Option.flatMap(Array.head(cycle.path), (i) => Graph.getNode(graph, i))
+    )
+  )
 }
 
 const valueOf = (model: Sankey, v: number) => `${model.prefix ?? ""}${Chart.formatNumber(v)}${model.suffix ?? ""}`

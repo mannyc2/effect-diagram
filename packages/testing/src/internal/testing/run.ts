@@ -4,17 +4,28 @@
  * every drawing law makes (a drawing that threw, a problem whose code its type does not list).
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
+import * as Layout from "@effect-diagram/layout/Layout"
+import * as Look from "@effect-diagram/scene/Look"
+import * as Solver from "@effect-diagram/scene/Solver"
+import * as Text from "@effect-diagram/text/Text"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Cache from "effect/Cache"
 import * as Cause from "effect/Cause"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
+import * as Hash from "effect/Hash"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { arbitrary, type LawOptions, type LawResult } from "../../testing/models.ts"
+import { encodeResult } from "./doc.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
 export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
@@ -272,3 +283,102 @@ export const verdict = ({ problems, scene }: Diagram.Drawn): Option.Option<strin
         ? Option.none()
         : Option.some("no scene with a finite size")
   )
+
+/** A default draw as a cache key (`sharedDraw`): equal by what it draws, carrying the draw that makes it. */
+class DrawKey implements Equal.Equal {
+  readonly id: string
+  readonly draw: Effect.Effect<Diagram.Drawn, never, Text.TextMetrics>
+  constructor(id: string, draw: Effect.Effect<Diagram.Drawn, never, Text.TextMetrics>) {
+    this.id = id
+    this.draw = draw
+  }
+  [Equal.symbol](that: Equal.Equal): boolean {
+    return that instanceof DrawKey && that.id === this.id
+  }
+  [Hash.symbol](): number {
+    return Hash.string(this.id)
+  }
+}
+
+type DrawCache = Cache.Cache<DrawKey, Diagram.Drawn, never, Text.TextMetrics>
+
+/**
+ * The default draws the laws of one `Testing.laws` run share (`sharingDraws`): several laws draw the guide example
+ * and the models a seed draws in the same look at the same widths. None around a law run alone, which draws afresh.
+ */
+export class SharedDraws extends /*#__PURE__*/ Context.Reference<DrawCache | undefined>(
+  "~effect-diagram/testing/SharedDraws",
+  { defaultValue: () => undefined }
+) {}
+
+/** How many drawings a laws run keeps: a type's guide example and runs of models, at the widths the laws share. */
+const DRAWS_KEPT = 1024
+
+/** `effect` with its default draws shared (`sharedDraw`), for as long as it runs: the cache goes with it. */
+export const sharingDraws = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  Effect.provideServiceEffect(
+    effect,
+    SharedDraws,
+    Cache.make({ capacity: DRAWS_KEPT, lookup: (key: DrawKey) => key.draw, requireServicesAt: "lookup" })
+  )
+
+/** A number for each object, by identity: what a draw is keyed by where its value is a service or a look. */
+const ids = /*#__PURE__*/ new WeakMap<object, number>()
+const counter = { next: 0 }
+const idOf = (o: object): number => {
+  const known = ids.get(o)
+  if (known !== undefined) return known
+  const id = counter.next++
+  ids.set(o, id)
+  return id
+}
+
+/** Each diagram's models, by identity, as their encoded JSON: equal models draw the same, wherever drawn from. */
+const modelKeys = /*#__PURE__*/ new WeakMap<object, WeakMap<object, string>>()
+
+const writeJson = /*#__PURE__*/ Schema.encodeUnknownResult(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
+
+/** A model's key: its encoded JSON text, none when it does not encode as JSON. */
+const modelKey = <M, E>(diagram: Diagram.Diagram<M, E>, model: M): string | undefined => {
+  const memo = Predicate.isObject(model) ? modelKeys.get(diagram)?.get(model) : undefined
+  if (memo !== undefined) return memo
+  const encoded = encodeResult(diagram, model)
+  if (Result.isFailure(encoded)) return undefined
+  const text = Result.getOrUndefined(writeJson(encoded.success))
+  if (text === undefined || !Predicate.isObject(model)) return text
+  const known = modelKeys.get(diagram) ?? new WeakMap<object, string>()
+  modelKeys.set(diagram, known)
+  known.set(model, text)
+  return text
+}
+
+/**
+ * A default draw (`Diagram.drawTotal` with a look and a width, and no `previous` or layout): shared within a
+ * `sharingDraws` run, so a law that draws what another drew takes its drawing. A drawing is keyed by the diagram, the
+ * model's encoded JSON, the width, and the look and services it is drawn with (the look around it, the budget, the
+ * engines, the text metrics, a solver), so only a draw that would be the same is shared. The drawing is the caller's
+ * model's own; the laws read drawings and never change them. Outside `sharingDraws`, a draw as `Diagram.drawTotal`.
+ */
+export const sharedDraw = <M, E>(
+  diagram: Diagram.Diagram<M, E>,
+  model: M,
+  options?: { readonly look?: Look.Look | undefined; readonly width?: number | undefined }
+): Effect.Effect<Diagram.Drawn<M>, never, Text.TextMetrics> =>
+  Effect.gen(function*() {
+    const draw = Diagram.drawTotal(diagram, model, { look: options?.look, width: options?.width })
+    const cache = yield* SharedDraws
+    const key = cache === undefined ? undefined : modelKey(diagram, model)
+    if (cache === undefined || key === undefined) return yield* draw
+    const look = options?.look ?? (yield* Look.Current)
+    const solver = yield* Effect.serviceOption(Solver.Solver)
+    const services = Array.map([
+      idOf(diagram),
+      idOf(look),
+      idOf(yield* Kernel.Budget),
+      idOf(yield* Layout.Engines),
+      idOf(yield* Text.TextMetrics),
+      Option.match(solver, { onNone: () => -1, onSome: idOf })
+    ], globalThis.String)
+    const shared = yield* Cache.get(cache, new DrawKey(`${Array.join(services, ",")}|${options?.width}|${key}`, draw))
+    return { ...shared, model }
+  })

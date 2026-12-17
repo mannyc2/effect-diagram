@@ -156,8 +156,6 @@ const words = (s: string) =>
       "$1$2"
     )
 
-const isList = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
-
 /** A part key's collection: `nodes` in `nodes/review`. */
 const coll = (key: string): string =>
   Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (at) => String.slice(key, 0, at) })
@@ -275,13 +273,19 @@ const expandRules = (
     ruleAt.set(out, i)
     return [out]
   })
-  for (const r of rules) {
-    if (r._tag !== "Size" || !isList(r.targets)) continue
-    for (const n of nodes) {
-      if (!r.targets.includes(n.key)) continue
-      n.w = Math.max(r.width ?? n.w, r.minWidth ?? 0)
-      n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
+  if (Array.some(rules, (r) => r._tag === "Size")) {
+    const raw: Layout.Graph = {
+      direction: settings.direction ?? "TB",
+      nodes: Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h })),
+      edges: [],
+      groups: [],
+      rules
     }
+    const sized = Layout.sizes(raw, Layout.nodeIndex(raw))
+    Array.forEach(nodes, (n, i) => {
+      n.w = sized.w[i] ?? n.w
+      n.h = sized.h[i] ?? n.h
+    })
   }
   const nudges = Array.flatMap(
     settings.rules ?? [],

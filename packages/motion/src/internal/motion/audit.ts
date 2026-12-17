@@ -96,21 +96,8 @@ export const runsOf = <A>(samples: ReadonlyArray<Sample<A>>): ReadonlyArray<Run<
   return [...out, ...open.values()]
 }
 
-/** Where a mark is drawn in its scene's frame: its box through every map (its own, its groups', the camera's). */
-const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Scene.Box =>
-  Scene.bounds([{ ...m, transform: Scene.worldTransform(scene, m), pose: undefined }])
-
-/**
- * The scene without its text that lies wholly outside its frame: what a camera crops away (or a scene's edge) leaves
- * nothing to read, so nothing to check. Text partly in the frame stays, and is checked.
- */
-const onFrame = (scene: Scene.Scene): Scene.Scene => {
-  const w = scene.width
-  const h = scene.height
-  const seen = (b: Scene.Box) => b.x < w && b.y < h && b.x + b.width > 0 && b.y + b.height > 0
-  const marks = Array.filter(scene.marks, (m) => m._tag !== "Text" || seen(drawnBox(scene, m)))
-  return marks.length === scene.marks.length ? scene : { ...scene, marks }
-}
+/** What a frame is checked for: text too small to read, and text outside the safe area; text off the frame is skipped. */
+const AUDIT_CHECKS = ["small-text", "outside-safe-area"] as const
 
 /** Whether a mark is the subject's: it answers to one of the names, or sits in a group of one, at any depth. */
 const ofSubject = (scene: Scene.Scene, m: Scene.Mark, names: ReadonlyArray<string>): boolean => {
@@ -136,12 +123,12 @@ const lintAt = (
   lint: Scene.LintOptions,
   subject: ReadonlyArray<string> | undefined
 ): ReadonlyArray<Problem.Problem> => {
-  const shown = onFrame(scene)
-  if (subject === undefined || lint.safeArea === undefined) return Scene.lint(shown, lint)
-  const own = Array.filter(shown.marks, (m) => m._tag !== "Text" || ofSubject(shown, m, subject))
+  const opts: Scene.LintOptions = { ...lint, checks: AUDIT_CHECKS, inFrame: true }
+  if (subject === undefined || lint.safeArea === undefined) return Scene.lint(scene, opts)
+  const own = Array.filter(scene.marks, (m) => m._tag !== "Text" || ofSubject(scene, m, subject))
   return [
-    ...Scene.lint(shown, { ...lint, safeArea: undefined }),
-    ...Array.filter(Scene.lint({ ...shown, marks: own }, lint), (p) => p.code === "outside-safe-area")
+    ...Scene.lint(scene, { ...opts, safeArea: undefined }),
+    ...Scene.lint({ ...scene, marks: own }, { ...opts, checks: ["outside-safe-area"] })
   ]
 }
 

@@ -201,8 +201,8 @@ export const resize = (rule: SizeRule, size: Size): Size => {
 
 /** Each node's size with `Size` rules applied in turn (`resize`), each kept within 0..65,536 px. */
 export const sizes = (graph: Graph, index: ReadonlyMap<string, number>): { w: Float64Array; h: Float64Array } => {
-  const w = Float64Array.from(graph.nodes, (node) => node.width)
-  const h = Float64Array.from(graph.nodes, (node) => node.height)
+  const w = Float64Array.from(graph.nodes, (node) => clampSize(node.width))
+  const h = Float64Array.from(graph.nodes, (node) => clampSize(node.height))
   for (const r of graph.rules) {
     if (r._tag !== "Size") continue
     for (const i of members(r.targets, index)) {

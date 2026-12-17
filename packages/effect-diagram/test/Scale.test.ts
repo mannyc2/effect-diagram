@@ -121,4 +121,41 @@ describe("Scale.thin", () => {
     expect(Time.multiFormat(1000.5)).toBe(".000")
     expect(Time.multiFormat(Time.utc(-5, 0, 1))).toBe("-0005")
   })
+
+  it("Time.calendar pushEnd matches brute-force stepping across weekday masks, overrides, and trailing streaks", () => {
+    const oracle = (cal: Time.Calendar, s: number, e0: number, limit: number) => {
+      let e = e0
+      let last: number | undefined
+      let invalid = false
+      let pushed = 0
+      for (let day = s + Time.DAY; day <= e; day += Time.DAY) {
+        if (!invalid) last = e
+        invalid = cal.isExcluded(day)
+        if (invalid) e += Time.DAY
+        if (invalid && ++pushed > limit) return undefined
+      }
+      return { end: e, shownEnd: last, pushed }
+    }
+    const base = Time.utc(2024, 0, 1)
+    const d0 = Time.dayIndex(base)
+    const masks = [0, 0b1000001, 0b0110000, 0b1111111, 0b1010101, 0b0111110]
+    for (const weekdays of masks) {
+      const cal = Time.calendar({
+        weekdays,
+        excluded: [d0 + 2, d0 + 3, d0 + 9, d0 + 10, d0 + 11],
+        included: [d0 + 6, d0 + 14, d0 + 20]
+      })
+      for (const offsetMs of [0, 6 * Time.HOUR]) {
+        for (const durDays of [0, 1, 2, 3, 5, 7, 14, 25]) {
+          const s = base + offsetMs
+          const e0 = s + durDays * Time.DAY + (offsetMs > 0 ? 3 * Time.HOUR : 0)
+          for (const limit of [0, 3, 10, 50]) {
+            expect(cal.pushEnd(s, e0, limit), `m=${weekdays} d=${durDays} l=${limit}`).toEqual(
+              oracle(cal, s, e0, limit)
+            )
+          }
+        }
+      }
+    }
+  })
 })

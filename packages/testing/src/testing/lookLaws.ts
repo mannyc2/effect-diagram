@@ -18,7 +18,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { isRec, rec } from "../internal/testing/doc.ts"
-import { broken, brokenIf, failed, overModelsWith, passed } from "../internal/testing/run.ts"
+import { broken, brokenIf, failed, overModelsWith, passed, sharedDraw } from "../internal/testing/run.ts"
 import type { LawOptions, LawResult } from "./models.ts"
 
 /**
@@ -108,6 +108,8 @@ const unrepainted = (a: Scene.Scene, b: Scene.Scene): Option.Option<string> => {
   return Option.map(stale, ([k]) => `the swatch ${k} is not the draw's`)
 }
 
+const OverrideArbitrary = /*#__PURE__*/ Arbitrary.schema(Look.OverrideSchema)
+
 /**
  * Colours move nothing, and defs only paint. The type's guide example and the models `arbitrary` draws are each drawn
  * in the look (`LawOptions.look`, else `standard`), and in it with an override `Look.OverrideSchema`'s Schema draws:
@@ -125,10 +127,12 @@ export const paintOnly = <M, E>(
 ): Effect.Effect<LawResult, never, Text.TextMetrics> => {
   const base = options?.look ?? Look.standard
   const draw = (model: M, look: Look.Look) => Effect.map(Diagram.drawTotal(diagram, model, { look }), (d) => d.scene)
+  // The base look's drawing is the other laws' too; a recoloured or restyled look is this law's alone.
+  const drawBase = (model: M) => Effect.map(sharedDraw(diagram, model, { look: base }), (d) => d.scene)
   return overModelsWith(
     "paintOnly",
     diagram,
-    Arbitrary.map(Arbitrary.schema(Look.OverrideSchema), (o) => ({ colours: coloursOf(o), defs: o.defs })),
+    Arbitrary.map(OverrideArbitrary, (o) => ({ colours: coloursOf(o), defs: o.defs })),
     {
       colours: { light: { accent: "#b4232c", text: "#141414" }, dark: { accent: "#ff8a5b", canvas: "#0b0b0b" } },
       defs: {
@@ -137,11 +141,11 @@ export const paintOnly = <M, E>(
     },
     ([model, { colours, defs }]) =>
       Effect.gen(function*() {
-        const drawn = yield* draw(model, base)
+        const before = yield* drawBase(model)
         const recoloured = Look.merge(base, colours)
         const work = Look.affects(base, recoloured)
         if (work === "layout") return yield* broken({ colours }, "a change of palettes takes layout")
-        const moved = unpainted(drawn, yield* draw(model, recoloured))
+        const moved = unpainted(before, yield* draw(model, recoloured))
         yield* brokenIf({ model, colours }, moved)
         if (defs === undefined) return
         const restyled = Look.merge(base, { defs })
@@ -151,7 +155,7 @@ export const paintOnly = <M, E>(
         }
         // Repainted in the look the model is drawn in: its own `look` field over the new look, and its type's.
         const own = isRec(model) && isRec(model["look"]) ? model["look"] : undefined
-        const painted = Scene.repaint(drawn, Look.forType(Look.merge(restyled, own), diagram.name))
+        const painted = Scene.repaint(before, Look.forType(Look.merge(restyled, own), diagram.name))
         const stale = unrepainted(painted, yield* draw(model, restyled))
         yield* brokenIf({ model, defs }, stale)
       }),

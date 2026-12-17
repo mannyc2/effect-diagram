@@ -207,9 +207,13 @@ const isBoxUnder = (m: Scene.Mark, x: number, y: number): m is Scene.Rect =>
 
 /**
  * Each text's contrast against what is drawn under its anchor: the canvas, then every filled box under it before it
- * in drawing order at that box's opacity, then the text at its own.
+ * in drawing order at that box's opacity, then the text at its own; or, for a text `steady` names (one that fades in
+ * or out), whole, at its steady state (spec 03 §5).
  */
-const contrasts = (scene: Scene.Scene): ReadonlyArray<{ readonly id: string; readonly ratio: number }> =>
+const contrasts = (
+  scene: Scene.Scene,
+  steady: (id: string) => boolean = () => false
+): ReadonlyArray<{ readonly id: string; readonly ratio: number }> =>
   Array.flatMap(scene.marks, (m, i) => {
     if (m._tag !== "Text" || m.paint?.fill === undefined) return []
     const under = Array.reduce(
@@ -217,7 +221,7 @@ const contrasts = (scene: Scene.Scene): ReadonlyArray<{ readonly id: string; rea
       colorOf("canvas"),
       (acc, b) => over(colorOf(b.paint?.fill ?? "canvas"), alphaOf(scene, b), acc)
     )
-    const ink = over(colorOf(m.paint.fill), alphaOf(scene, m), under)
+    const ink = over(colorOf(m.paint.fill), steady(m.id) ? 1 : alphaOf(scene, m), under)
     return [{ id: m.id, ratio: contrastOf(ink, under) }]
   })
 
@@ -282,33 +286,70 @@ describe("golden program 2", () => {
   // The morph's transition runs [1000, 1900]: every frame in it. The texts on both its ends keep their ink and their
   // backdrop: #1a2028 on #ffffff, 16.4:1. #1a2028 is (26, 32, 40): linear 0.01033, 0.01444, 0.02122, so
   // L = 0.2126 × 0.01033 + 0.7152 × 0.01444 + 0.0722 × 0.02122 = 0.01406, and white is 1: 1.05 / 0.06406.
-  const below = (keep: (id: string) => boolean) =>
-    Effect.map(reelTimeline, (timeline) => {
-      const out: Array<{ readonly at: number; readonly id: string; readonly ratio: number }> = []
-      for (let i = frameAt(1000); i <= frameAt(1900); i++) {
-        const at = (i * 1000) / 30
-        for (const c of contrasts(timeline.sample(at))) if (keep(c.id) && c.ratio < 4.5) out.push({ at, ...c })
-      }
-      return out
-    })
+  // A text the morph brings in fades in (spec 03 §5): it is read whole, at its steady state (`steady`).
+  const below = (timeline: Motion.Timeline, keep: (id: string) => boolean, steady: (id: string) => boolean) => {
+    const out: Array<{ readonly at: number; readonly id: string; readonly ratio: number }> = []
+    for (let i = frameAt(1000); i <= frameAt(1900); i++) {
+      const at = (i * 1000) / 30
+      for (const c of contrasts(timeline.sample(at), steady)) if (keep(c.id) && c.ratio < 4.5) out.push({ at, ...c })
+    }
+    return out
+  }
   /** The texts only the morph's `to` draws: they enter by it. */
   const entering = (id: string): boolean => id === "nodes/cache#label" || id === "edges/e3#label"
+  const none = () => false
 
   it.effect("keeps the texts on both ends of the morph at 4.5:1 or more through it", () =>
     run(Effect.gen(function*() {
-      expect(yield* below((id) => !entering(id))).toEqual([])
-      const ends = contrasts((yield* reelTimeline).sample(1000))
+      const timeline = yield* reelTimeline
+      // Read as drawn, at their opacity: no text on both ends is read at its steady state.
+      expect(below(timeline, (id) => !entering(id), none)).toEqual([])
+      const ends = contrasts(timeline.sample(1000))
       expect(Option.getOrUndefined(Array.findFirst(ends, (c) => c.id === "nodes/api#label"))?.ratio).toBeCloseTo(
         1.05 / 0.06406,
         1
       )
     })))
 
-  // Held for the user's call (spec 03 §5, M6): a text that fades in is under 4.5:1 until it is nearly opaque, so
-  // `cache`'s and `e3`'s labels start from 1:1 (1.005 at 1033 ms). The guard either exempts a fading text or pops it in.
-  it.effect.fails("keeps the texts the morph brings in at 4.5:1 or more through it", () =>
+  it.effect("keeps the texts the morph brings in at 4.5:1 or more whole as they fade in, and as drawn once in", () =>
     run(Effect.gen(function*() {
-      expect(yield* below(entering)).toEqual([])
+      const timeline = yield* reelTimeline
+      expect(below(timeline, entering, entering)).toEqual([])
+      // Landed, at the morph's end (1900 ms), both are drawn whole: #1a2028 on white, 16.4:1, as drawn.
+      const landed = Array.filter(contrasts(timeline.sample(1900)), (c) => entering(c.id))
+      expect(Array.map(landed, (c) => c.id)).toEqual(["nodes/cache#label", "edges/e3#label"])
+      for (const c of landed) expect(c.ratio).toBeCloseTo(1.05 / 0.06406, 1)
+    })))
+
+  // Its check is not off for a fading text: `cache`'s label in light grey, #c8c8c8 (200, linear 0.5776), reads
+  // 1.05 / 0.6276 = 1.67:1 whole on white, in every frame it fades in through, and once landed as drawn.
+  it.effect("still finds a text the morph brings in that is under 4.5:1 whole: light grey on white", () =>
+    run(Effect.gen(function*() {
+      const [before, after] = yield* Story.drawAll(scalingStory)
+      if (before === undefined || after === undefined) return yield* Effect.die("the story drew fewer than two steps")
+      const grey: Scene.Scene = {
+        ...after.prepared.scene,
+        marks: Array.map(
+          after.prepared.scene.marks,
+          (m) => m.id === "nodes/cache#label" ? { ...m, paint: { ...m.paint, fill: "#c8c8c8" } } : m
+        )
+      }
+      // `before` shown from 0 to 1000 ms, then `grey` by the 900 ms morph: the same window as the reel's.
+      const timeline = Motion.gen(function*() {
+        yield Motion.show(before.prepared, { duration: "700 millis" })
+        yield Motion.hold("1000 millis")
+        yield Motion.show(grey, {
+          transition: { duration: "900 millis", space: "oklab", contrast: { min: 4.5, policy: "hold" } }
+        })
+      }).pipe(Motion.inViewport(Viewport.vertical({ width: 1080, height: 1920 })))
+      expect(timeline.durationMs).toBe(1900)
+      const found = below(timeline, entering, entering)
+      // Every frame after the first (which is `before` itself, the label not yet in): 1033 to 1900 ms, 27 frames.
+      expect(Array.dedupe(Array.map(found, (f) => f.id))).toEqual(["nodes/cache#label"])
+      expect(found).toHaveLength(27)
+      for (const f of found) expect(f.ratio).toBeCloseTo(1.05 / 0.6276, 2)
+      const landed = Array.filter(contrasts(timeline.sample(1900)), (c) => c.id === "nodes/cache#label")
+      expect(Array.map(landed, (c) => c.ratio.toFixed(2))).toEqual(["1.67"])
     })))
 
   it.effect("reports no text under 14 px, and every label under 40 px in the closing hold", () =>
@@ -331,15 +372,14 @@ describe("golden program 2", () => {
       ])
     })))
 
-  // Blocked (M5): the 1.65× zoom on `api` in a portrait frame cuts the neighbours' labels at the frame's edge, and the
-  // audit flags text partly in the frame as running outside the safe area (7 warnings, 233–1767 ms).
-  it.effect.fails("audits clean at a 14 px floor", () =>
+  // The 1.65× zoom on `api` in a portrait frame crops the neighbours' labels at the frame's edge on purpose: while the
+  // camera zooms in on a subject, the audit leaves text off it out of the safe-area check (spec 03 §5).
+  it.effect("audits clean at a 14 px floor", () =>
     run(Effect.gen(function*() {
       expect(Motion.audit(yield* reelTimeline, { fps: 30, minText: 14 })).toEqual([])
     })))
 
-  // Blocked by the audit above: the program fails with its findings before it films a frame.
-  it.effect.fails("runs end to end: audited, filmed and encoded", () =>
+  it.effect("runs end to end: audited, filmed and encoded", () =>
     Effect.gen(function*() {
       const kept: Array<Kept> = []
       const report = yield* Effect.provide(runReel(keeping(kept, [])), platform)

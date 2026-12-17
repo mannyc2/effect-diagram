@@ -90,6 +90,19 @@ const aimOf = (box: Box, rotate: number, iw: number, ih: number, b: View) => {
 }
 
 /**
+ * How far a camera resting on `view` zooms, framing into `into` (the whole scene when none): 1 frames the scene as
+ * the frame holds it (home), more zooms in.
+ */
+export const zoomOf = (view: View, into: Box | undefined, scene: Scene.Scene): number =>
+  aimOf(
+    view.box,
+    view.rotate,
+    into === undefined ? scene.width : into.width,
+    into === undefined ? scene.height : into.height,
+    view
+  ).zoom
+
+/**
  * The scene through a camera `p` of the way from view `a` to view `b` that frames into `into` (the whole scene when
  * none): as big as fits, held to `a`'s zoom limits where it starts and `b`'s where it ends, centred and turned about its middle; the scene itself
  * when that moves nothing. The box and the turn are lerped unless a `flight` is given: then the camera flies from one

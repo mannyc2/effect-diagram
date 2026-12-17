@@ -380,7 +380,7 @@ describe("Motion: where a clip goes, what an audit lists and what the guard hold
       expect(prose).toContain("after a 600 ms camera and `m.withPrev` of a 300 ms clip, the next clip starts at 300")
     }).pipe(Effect.provide(Layers.headless)))
 
-  it.effect("in a vertical frame, a camera zooming on api cuts the labels either side of it, and only then", () =>
+  it.effect("in a vertical frame, a camera zooming on api cuts the labels either side of it, and the audit leaves them out", () =>
     Effect.gen(function*() {
       const base = yield* first
       const zoomed = Motion.gen(function*() {
@@ -391,23 +391,25 @@ describe("Motion: where a clip goes, what an audit lists and what the guard hold
       // 1,080 × 1,920 less the top 220 and the bottom 420.
       expect(Viewport.safeBox(Viewport.vertical())).toEqual({ x: 0, y: 220, width: 1080, height: 1920 - 220 - 420 })
       expect(Viewport.safeBox(Viewport.landscape())).toEqual({ x: 0, y: 0, width: 1920, height: 1080 })
-      // The drawing is web, api, mail in a row: zooming on the middle one pushes the outer two out by the sides.
-      const found = Motion.audit(zoomed, { fps: 30, minText: 14 })
-      expect(Array.map(found, (f) => [f.problem.code, f.problem.at])).toEqual([
-        ["outside-safe-area", "/nodes/web"],
-        ["outside-safe-area", "/nodes/mail"]
+      // The drawing is web, api, mail in a row: zooming on the middle one pushes the outer two out by the sides. They
+      // are off the subject the camera zooms in on, so the audit leaves them out of the safe-area check.
+      expect(Motion.audit(zoomed, { fps: 30, minText: 14 })).toEqual([])
+      // Each label is still checked for its size, off the subject too: at 400 px all five are under it, the three
+      // nodes' and the two lines'.
+      const small = Array.filter(
+        Motion.audit(zoomed, { fps: 30, minText: 400 }),
+        (f) => f.problem.code === "small-text"
+      )
+      expect(Array.sort(Array.map(small, (f) => f.problem.at ?? ""), String.Order)).toEqual([
+        "/edges/call",
+        "/edges/send",
+        "/nodes/api",
+        "/nodes/mail",
+        "/nodes/web"
       ])
-      // Whole in the frame at the start and wholly out of it by the camera's end: each is cut only inside the move.
-      for (const f of found) {
-        expect(f.start).toBeGreaterThan(0)
-        expect(f.end).toBeLessThan(600)
-      }
-      // No option asks for one kind: a filter keeps one, and no label is under 14 px here.
-      expect(Array.filter(found, (f) => f.problem.code === "small-text")).toEqual([])
-      // A safe area a frame's width wider on each side lets a label leave by the sides.
-      const wide = { x: -1080, y: 220, width: 3 * 1080, height: 1280 }
-      expect(Motion.audit(zoomed, { fps: 30, minText: 14, safeArea: wide })).toEqual([])
-      expect(prose).toContain("reports `outside-safe-area` for the labels of `web` and `mail`")
+      expect(prose).toContain(
+        "pushes the labels of `web` and `mail`, the nodes either side of `api`, out by the frame's sides"
+      )
     }).pipe(Effect.provide(Layers.headless)))
 
   it.effect("the guard does not hold a text that comes in: at 1,250 ms queue's label is at half opacity, 3.2:1", () =>

@@ -16,7 +16,11 @@
  * with it, ffmpeg (`Video.layerFfmpeg`) writes a ProRes 4444 `.mov` (alpha kept) to look at.
  *
  * It says, for each rasterizer: frames and repeats, seconds and ms a frame, how many scenes it read for how many
- * frames, and the bytes of new frame buffer a frame took once past the first 16 frames (`Frames.metrics`).
+ * frames, and the new frame buffers it took (`Frames.metrics`) against the most the stream keeps: two for each frame
+ * the rasterizer draws at once (2 in place and native, `2 × workers` on the pool). A buffer taken past those is
+ * churn, so the bytes of them a frame are the steady state's: 0 when the buffers are reused. The pool takes its
+ * buffers as late as its workers first all draw at once, which depends on the reel, so no count of warm frames bounds
+ * its warm-up; the stream's own bound does.
  */
 // First: it stops the script, before any module of the library runs, without the source condition.
 import "./lib/source.ts"
@@ -52,8 +56,12 @@ const REUSE = flag("--reuse") ?? "moving"
 const W = 1080
 const H = 1920
 const FPS = 30
-/** The frames before the steady state: the buffers fill as the first frames are written and given back. */
-const WARM = 16
+/** The pool's workers: as `Png.layerWasmPool` takes unless told (one fewer than the cores), given so the bench knows. */
+const WORKERS = Math.max(1, (typeof navigator === "undefined" ? 2 : navigator.hardwareConcurrency) - 1)
+/** A raw frame's bytes. */
+const FRAME = W * H * 4
+/** The most frame buffers `Frames.stream` keeps: two for each frame the rasterizer draws at once. */
+const keptBy = (name: string): number => 2 * (name === "pool" ? WORKERS : 1)
 
 // --- Six photographs, 2400 by 1800: light, a few soft shapes and fine noise, as a camera's file would hold -------------
 const photoSvg = (i: number): string => {
@@ -244,7 +252,8 @@ const run = (
     const out = OUT === undefined ? "reel (counted)" : yield* home(OUT)
     let count = 0
     let repeats = 0
-    let atWarm = 0
+    // The counter is the process's: this run's buffers are what it adds.
+    const before = yield* allocated
     const encoder = OUT === undefined
       ? counting(seen)
       : Video.layerFfmpeg.pipe(Layer.provide(BunServices.layer))
@@ -257,17 +266,18 @@ const run = (
     }).pipe(
       Stream.take(LIMIT),
       Stream.tap((f) =>
-        Effect.gen(function*() {
+        Effect.sync(() => {
           count++
           if (f.repeat) repeats++
-          if (count === WARM) atWarm = yield* allocated
         })
       ),
       Video.encode({ format: "mov", fps: FPS, width: W, height: H, out }),
       Effect.provide(encoder)
     )
     const seconds = (performance.now() - t0) / 1000
-    const steady = ((yield* allocated) - atWarm) / Math.max(1, count - WARM)
+    const taken = (yield* allocated) - before
+    const kept = keptBy(name)
+    const steady = Math.max(0, taken - kept * FRAME) / Math.max(1, count)
     const n = Frames.times(timeline, FPS).length
     yield* Console.log(
       `${String.padEnd(name, 7)} ${String.padStart(`${report.frames}`, 4)} frames (${repeats} repeats)  ${
@@ -278,7 +288,7 @@ const run = (
         (reads.count / Number.clamp(count, { minimum: 1, maximum: Math.max(1, n) })).toFixed(2)
       } a frame; drawing it twice read 2.00)  ${
         (steady / 1024).toFixed(1)
-      } KB new frame buffer a frame past frame ${WARM}`
+      } KB new frame buffer a frame past the ${kept} the stream keeps (${(taken / FRAME).toFixed(2)} buffers taken)`
     )
   }).pipe(Effect.scoped, Effect.provide(host(rasterizer, pictures)))
 
@@ -293,7 +303,11 @@ const program = Effect.gen(function*() {
   const chosen = Option.getOrElse(which, () => "all")
   const backends = chosen === "all" ? ["pool", "native", "wasm"] : [chosen]
   for (const name of backends) {
-    const layer = name === "wasm" ? Png.layerWasm : name === "native" ? Png.layerNative : Png.layerWasmPool()
+    const layer = name === "wasm"
+      ? Png.layerWasm
+      : name === "native"
+      ? Png.layerNative
+      : Png.layerWasmPool({ size: WORKERS })
     yield* run(name, layer, pictures)
   }
 })

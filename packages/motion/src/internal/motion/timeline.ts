@@ -15,7 +15,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import { framed, intoOf, mapped, shoot, type View, whole } from "./camera.ts"
+import { framed, intoOf, mapped, shoot, type View, whole, zoomOf } from "./camera.ts"
 
 import { curveOf, nonNeg } from "./curve.ts"
 import { BUILTIN, delays, emphasis, entrance, keyframes, presetOf, type State } from "./presets.ts"
@@ -101,6 +101,12 @@ export interface Inside {
   readonly spots: ReadonlyArray<Spot>
   /** The scene showing when a time comes, settled, and where its own box lands in the frame. */
   readonly settled: (time: number) => { readonly scene: Scene.Scene; readonly home: Box }
+  /**
+   * The names the camera at a time focuses on, zoomed in past home (spec 03 §5), from its start till the next camera,
+   * or till a show that starts a fresh camera has eased it home: none for a camera that frames a box (a reset's), all,
+   * or names at a zoom of 1 or less.
+   */
+  readonly focus: (time: number) => ReadonlyArray<string> | undefined
 }
 
 /** A timeline with each step's window, a seek that can leave the overlays out, and what it was built from. */
@@ -484,6 +490,16 @@ export const timeline = (
       from: before !== undefined && resetIn(before.start, c.start) === undefined ? before.to : still(c.scene)
     }
   })
+  const focus = (time: number): ReadonlyArray<string> | undefined => {
+    const view = Option.getOrUndefined(Array.findLast(views, (c) => c.start <= time))
+    if (view === undefined) return undefined
+    // A show since the camera started eases it back home over its transition: on the subject till it is home.
+    const reset = resetIn(view.start, time)
+    if (reset !== undefined && (!moving || time >= reset.end || reset.end <= reset.start)) return undefined
+    const f = view.step.frame
+    if (typeof f === "string" || isBox(f) || !names(view.scene, f)) return undefined
+    return zoomOf(view.to, into, view.scene) > 1 ? f : undefined
+  }
   const alongs = Array.map(Array.filter(spots, isAlong), (s) => ({ start: s.start, end: s.end, step: s.step }))
   const paths = Array.map(alongs.sort(byStart), (a) => ({ ...a, path: pathOf(settled(a.start).scene, a.step) }))
   const along = (scene: Scene.Scene, a: (typeof paths)[number], time: number): Scene.Scene => {
@@ -554,7 +570,7 @@ export const timeline = (
     at: (time: Duration.Input) => seek(ms(time, "offset")),
     atFrame: (i: number, fps: Units.Fps) => seek(frameTime(i, fps)),
     windows,
-    [INSIDE]: { options, meta, ...(fade === undefined ? {} : { fade }), spots, settled }
+    [INSIDE]: { options, meta, ...(fade === undefined ? {} : { fade }), spots, settled, focus }
   }
   return Object.assign(Object.create(TimelineProto), fields)
 }

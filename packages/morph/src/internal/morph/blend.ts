@@ -350,29 +350,39 @@ const blendKey = (
 }
 
 /**
+ * How much of a key the blend draws: the weights of the states that hold it (all weights sum to one). Under 1, the key
+ * fades in or out, and the guard reads its text at its steady state.
+ */
+const presenceOf = (held: ReadonlyArray<Held>): number => Array.reduce(held, 0, (s, [, w]) => s + w)
+
+/**
  * A key's texts that cross-fade (`crossfades`): each kind of text (`kindsOf`) blended on its own, laid in the box the
  * key's texts mix to (`laidIn`) under the transform and in the paint they blend to, and drawn at its own presence, so
  * the box and its colour move through the mix as any mark's do while the words cross-fade in it, and either end is
  * that end's text alone. The one drawn most (the earlier of two alike) takes the key's id and what its heaviest text
  * draws (`asMain`); each other is a copy under a name no mark has (`next`), the more drawn named first, so two kinds
- * trade names only where they are drawn alike, in one box and one colour. Each is guarded as the key's texts are.
+ * trade names only where they are drawn alike, in one box and one colour. Each is guarded as the key's texts are,
+ * read at its steady state while its kind fades (the kind's presence, given with it).
  */
 const crossfaded = (
   present: ReadonlyArray<Held>,
   options: BlendOptions,
   paints: Paints,
   next: (id: string) => string
-): ReadonlyArray<readonly [Mark, ReadonlyArray<Held>]> => {
+): ReadonlyArray<readonly [Mark, ReadonlyArray<Held>, number]> => {
   const main = heaviestOf(present)?.[0]
   if (main === undefined) return []
   const box = mixedBox(present)
   const transform = transformOf(present, options)
   const states = Array.map(present, ([, , i]) => i)
   const paint = paintOf(Array.map(present, ([m, w]) => [m, w] as const), states, main, paints, options.space)
-  const drawn = Array.flatMap(kindsOf(present), (kind) => {
+  const kinds = Array.flatMap(kindsOf(present), (kind) => {
     const m = blendKey(kind, options, paints, transform)
-    return m?._tag === "Text" ? [{ ...laidIn(m, box), paint: { ...paint, opacity: m.paint?.opacity ?? 1 } }] : []
+    return m?._tag === "Text"
+      ? [[{ ...laidIn(m, box), paint: { ...paint, opacity: m.paint?.opacity ?? 1 } }, presenceOf(kind)] as const]
+      : []
   })
+  const drawn = Array.map(kinds, ([m]) => m)
   const most = Order.combine(
     Order.flip(Order.mapInput(Order.Number, (j: number) => drawn[j]?.paint?.opacity ?? 1)),
     Order.Number
@@ -383,7 +393,7 @@ const crossfaded = (
   }
   return Array.map(drawn, (t, j) => {
     const name = names.get(j) ?? main.id
-    return [name === main.id ? asMain(t, name, main) : asCopy(t, name), present] as const
+    return [name === main.id ? asMain(t, name, main) : asCopy(t, name), present, kinds[j]?.[1] ?? 1] as const
   })
 }
 
@@ -466,13 +476,13 @@ export const blendMarks = (
   const next = namesFor(states)
   const drawn = new Set<string>()
   // A mark whose id one drawn before it has (two parts whose heavier marks share one) takes a name no mark has.
-  const draw = (mark: Mark, held: ReadonlyArray<Held>) => {
+  const draw = (mark: Mark, held: ReadonlyArray<Held>, presence: number) => {
     const m = drawn.has(mark.id) ? { ...mark, id: next(mark.id) } : mark
     drawn.add(m.id)
     out.push(m)
     if (options.contrast !== undefined && m._tag === "Text") {
       const guarded = guardedOf(held, states, options.contrast.min, paints)
-      if (guarded !== undefined) texts.set(m.id, guarded)
+      if (guarded !== undefined) texts.set(m.id, { ...guarded, presence })
     }
   }
   const presentAt = (k: string): Array<Held> => {
@@ -486,11 +496,11 @@ export const blendMarks = (
   for (const k of unionOrder(lists, ranked)) {
     const present = presentAt(k)
     if (crossfades(present)) {
-      for (const [m, held] of crossfaded(present, options, paints, next)) draw(m, held)
+      for (const [m, held, presence] of crossfaded(present, options, paints, next)) draw(m, held, presence)
       continue
     }
     const m = blendKey(present, options, paints)
-    if (m !== undefined) draw(m, present)
+    if (m !== undefined) draw(m, present, presenceOf(present))
   }
   if (options.contrast !== undefined && texts.size > 0) {
     const kept = guard(out, texts, options.contrast, paints)

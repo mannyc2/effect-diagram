@@ -25,7 +25,7 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
-import * as Tracer from "effect/Tracer"
+import { Current, linkIn } from "./internal/observe/current.ts"
 import * as Ring from "./internal/observe/ring.ts"
 import * as Types from "./internal/observe/types.ts"
 
@@ -42,6 +42,7 @@ export {
   Event,
   FIBER,
   FLIGHT,
+  fromSpanEvent,
   INTERACTIVE,
   KERNEL,
   type Link,
@@ -56,11 +57,79 @@ export {
   SPAN_EVENT_PREFIX,
   SpanData,
   SpanEvent,
+  type SpanEventForm,
   type Tag,
+  toSpanEvent,
   TraceBundle,
   TraceBundleJson,
   WIDE
 } from "./internal/observe/types.ts"
+
+export { Current } from "./internal/observe/current.ts"
+
+export {
+  correlatedJson,
+  type CorrelatedLine,
+  correlatedLogFmt,
+  correlatedLogger,
+  correlatedPretty,
+  flightRecorderErrorReporter,
+  recordLogs,
+  trackScope
+} from "./internal/observe/logger.ts"
+
+export {
+  bucketOf,
+  CARDINALITY,
+  type CardinalityGuard,
+  cardinalityGuard,
+  type Exemplar,
+  type ExemplarHistogram,
+  exemplarHistogram,
+  type ExemplarRow,
+  labelKey,
+  type Labels,
+  metricName,
+  openMetrics,
+  OTHER,
+  type OtlpAttribute,
+  otlpJson,
+  type RecordOptions
+} from "./internal/observe/metrics.ts"
+
+export {
+  type ExportOptions,
+  lanesOf,
+  PerfettoEvent,
+  PerfettoTrace,
+  SpeedscopeFile,
+  toPerfetto,
+  toSpeedscope
+} from "./internal/observe/perfetto.ts"
+
+export {
+  assertTrace,
+  CacheRow,
+  CausalSlice,
+  count,
+  GeometryDiff,
+  geometryDiff,
+  MatchStats,
+  matchStats,
+  Moved,
+  OpenScope,
+  openScopes,
+  PassFrame,
+  passFrames,
+  RuleRow,
+  select,
+  slice,
+  SLICE_STEPS,
+  SliceEdge,
+  Step,
+  StepKind,
+  type TraceRule
+} from "./internal/observe/provenance.ts"
 
 export {
   bind,
@@ -74,15 +143,6 @@ export {
   type RingOptions,
   tee
 } from "./internal/observe/ring.ts"
-
-/**
- * The sink in effect: `undefined` (nothing observed) unless a host provides one. Read once where work starts; a value
- * of the fiber's, so concurrent draws and tests each see their own.
- */
-export class Current extends /*#__PURE__*/ Context.Reference<Types.Sink | undefined>(
-  "effect-diagram/Observe/Current",
-  { defaultValue: () => undefined }
-) {}
 
 /** The flight recorder a host made (`layerRecorder`), for reading what it kept. */
 export class Recorder extends /*#__PURE__*/ Context.Service<Recorder, Ring.FlightRecorder>()(
@@ -148,12 +208,6 @@ export const without = <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A,
 
 /** `sink` in effect for everything the layer is provided to. */
 export const layer = (sink: Types.Sink): Layer.Layer<never> => Layer.succeed(Current, sink)
-
-/** The span a fiber is in, as a link: none outside one. */
-const linkIn = (context: Context.Context<never>): Types.Link | undefined => {
-  const span = Context.getOrUndefined(context, Tracer.ParentSpan)
-  return span === undefined ? undefined : { trace: span.traceId, span: span.spanId }
-}
 
 /**
  * The sink in effect, bound to the span the fiber is in (`bind`): what a boundary hands its plain code, so each event

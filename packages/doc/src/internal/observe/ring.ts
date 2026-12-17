@@ -167,6 +167,8 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
   /** What it holds, the oldest first: copies, which later events do not change. */
   snapshot(): ReadonlyArray<Entry> {
     const size = this.size
+    // `Array.makeBy` makes at least one.
+    if (size === 0) return []
     const first = this.taken > this.capacity ? this.head : 0
     return Array.makeBy(size, (k) => this.entryAt((first + k) % this.capacity))
   }

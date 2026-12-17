@@ -8,7 +8,12 @@
  * An event carries no time and no trace of its own: the sink stamps each as it takes it (`FlightRecorder`, by its
  * clock), and a sink bound to a span (`bind`) adds the span's trace and id, so plain code never reads a clock or a span.
  */
+import * as Array from "effect/Array"
+import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 
 /** Pass by pass geometry: each layout pass's and each fitting rung's boxes, for the scrubber and the slicer. */
 export const PASS = 1
@@ -360,3 +365,52 @@ export type TraceBundle = typeof TraceBundle.Type
 export const EntryJson = /*#__PURE__*/ Schema.fromJsonString(Entry)
 /** A trace bundle as JSON text, and back. */
 export const TraceBundleJson = /*#__PURE__*/ Schema.fromJsonString(TraceBundle)
+
+// ── Span events ───────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** An event as a span event: `ed.obs.<Tag>`, its fields the attributes, a record field's entries as `<field>.<key>`. */
+export interface SpanEventForm {
+  readonly name: string
+  readonly attributes: Readonly<Record<string, unknown>>
+}
+
+/** Whether a value is a plain record (not a list): a field `toSpanEvent` flattens. */
+const isRecordField = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
+
+/** An event as the span event a package that may not import this one records instead (`SPAN_EVENT_PREFIX`). */
+export const toSpanEvent = (event: Event): SpanEventForm => {
+  const fields: { readonly [key: string]: unknown } = event
+  const attributes: Record<string, unknown> = {}
+  for (const [key, value] of Record.toEntries(fields)) {
+    if (key === "_tag") continue
+    if (isRecordField(value)) {
+      for (const [inner, v] of Record.toEntries(value)) attributes[`${key}.${inner}`] = v
+    } else attributes[key] = value
+  }
+  return { name: SPAN_EVENT_PREFIX + event._tag, attributes }
+}
+
+const decodeEventOption = /*#__PURE__*/ Schema.decodeUnknownOption(Event)
+
+/**
+ * The event a span event records (`toSpanEvent`), or `undefined` when it records none: a name without the prefix, or
+ * attributes that are not the case's fields.
+ */
+export const fromSpanEvent = (name: string, attributes: Readonly<Record<string, unknown>>): Event | undefined => {
+  if (!String.startsWith(name, SPAN_EVENT_PREFIX)) return undefined
+  const fields: Record<string, unknown> = {}
+  for (const [key, value] of Record.toEntries(attributes)) {
+    const dot = Option.getOrUndefined(String.indexOf(key, "."))
+    if (dot === undefined) {
+      fields[key] = value
+      continue
+    }
+    const outer = String.slice(key, 0, dot)
+    const known = fields[outer]
+    const nested: Record<string, unknown> = isRecordField(known) ? { ...known } : {}
+    nested[String.slice(key, dot + 1)] = value
+    fields[outer] = nested
+  }
+  fields["_tag"] = String.slice(name, SPAN_EVENT_PREFIX.length)
+  return Option.getOrUndefined(decodeEventOption(fields))
+}

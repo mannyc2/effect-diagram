@@ -192,13 +192,17 @@ export const clipOutline = (c: Scene.ClipShape): Outline =>
     ? one(rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true)
     : one(ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), true)
 
-/** Flat cubic points cut at their longest segments' middles until there are `segments` segments. */
+/**
+ * The most segments `finer` cuts a contour to: each cut scans every segment, so a count costs its square, and a
+ * caller's huge finite count (1e9) would never finish. Past a few thousand no eye sees a finer curve.
+ */
+const MAX_SEGMENTS = 4096
+
+/** Flat cubic points cut at their longest segments' middles until there are `segments` (at most `MAX_SEGMENTS`). */
 const finer = (source: ReadonlyArray<number>, segments: number | undefined): Array<number> => {
   const points = [...source]
-  while (
-    segments !== undefined && globalThis.Number.isFinite(segments) && points.length >= 8 &&
-    (points.length - 2) / 6 < segments
-  ) {
+  const want = segments !== undefined && globalThis.Number.isFinite(segments) ? Math.min(segments, MAX_SEGMENTS) : 0
+  while (points.length >= 8 && (points.length - 2) / 6 < want) {
     let longest = -1
     let at = 0
     for (let i = 0; i + 7 < points.length; i += 6) {

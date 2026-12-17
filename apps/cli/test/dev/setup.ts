@@ -1,7 +1,9 @@
 /**
  * The tests' telemetry: a vitest setup file, listed in `vitest.config.ts` only when a dev knob is set
- * (`../../src/dev/telemetry.ts`: `ED_OTLP_URL`, `ED_DEVTOOLS_URL`, `ED_SPAN_LOG`, `ED_METRICS`), so a run without one loads none
- * of this. It runs once for each test file, in the file's worker, as the service `effect-diagram-vitest`.
+ * (`../../src/dev/telemetry.ts`: `ED_OTLP_URL`, `ED_DEVTOOLS_URL`, `ED_SPAN_LOG`, `ED_METRICS`, `ED_OBSERVE`, `ED_BUNDLE`,
+ * `ED_FIBERS`, `ED_WATCHDOG_MS`, `ED_SCHEMA_JIT`), so a run without one loads none of this. It runs once for each test
+ * file, in the file's worker, as the service `effect-diagram-vitest`; what the knobs ask to be written (the span log, the
+ * metrics, the bundle) is written when the file's runtime is disposed, after its last test.
  *
  * A test has no place to provide a tracer from outside: `it.effect` runs each effect on a runtime of its own, and so
  * does a test that calls `Effect.runPromise`. Every such run, though, makes its spans with Effect's native tracer
@@ -10,6 +12,11 @@
  * name) with the test's file, and every span the test makes with no parent of its own under it. Tests that run at
  * once (`it.concurrent`) share the span of whichever began last. Spans are timed by the wall's clock, since
  * `it.effect` runs on a test clock that stands still.
+ *
+ * Only the tracer reaches a test's own runtime this way. The capture (`ED_OBSERVE`, `ED_BUNDLE`) still keeps every span
+ * that ends and each library event said on one as an `ed.obs.<Tag>` span event, but not the events a test's code emits
+ * to the sink in effect (`Observe.Current`), its log lines or its failures, and the fibers' supervisor and watchdog
+ * (`ED_FIBERS`, `ED_WATCHDOG_MS`) see only this file's own runtime: a test that wants those provides them itself.
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as Context from "effect/Context"

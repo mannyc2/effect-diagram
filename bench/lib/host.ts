@@ -16,6 +16,7 @@ import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import type * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Runtime from "effect/Runtime"
@@ -84,9 +85,18 @@ const layerTold: Layer.Layer<Services> = asked()
   )
   : layer
 
+/**
+ * The program as telemetry sees it, when a knob asks for any: its failures handed to the error reporters the telemetry
+ * installs (the flight recorder's tail and the reproducer: `runMain` reports to none), and run in a fiber of its own,
+ * forked under the supervisor the telemetry installs (`ED_FIBERS`, `ED_WATCHDOG_MS`), which sees only fibers forked
+ * after it. With none asked, the program as it is.
+ */
+const watched = <A, E, R>(program: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  asked() ? Effect.withErrorReporting(Effect.flatMap(Effect.forkChild(program), Fiber.join)) : program
+
 /** Runs a script's program as the process's main. */
 export const main = <A, E>(program: Effect.Effect<A, E, Services>): void =>
-  program.pipe(
+  watched(program).pipe(
     Effect.tapCause(logUnreported),
     Effect.provide(layerTold),
     BunRuntime.runMain({ disableErrorReporting: true })

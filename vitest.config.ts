@@ -27,7 +27,18 @@ class SlowestFirst extends BaseSequencer {
 }
 
 // A dev knob that is set turns the tests' telemetry on (apps/cli/test/dev/setup.ts); with none set, nothing loads.
-const told = Array.some(["ED_OTLP_URL", "ED_DEVTOOLS_URL", "ED_SPAN_LOG", "ED_METRICS"], (knob) => !!process.env[knob])
+const KNOBS = [
+  "ED_OTLP_URL",
+  "ED_DEVTOOLS_URL",
+  "ED_SPAN_LOG",
+  "ED_METRICS",
+  "ED_OBSERVE",
+  "ED_BUNDLE",
+  "ED_FIBERS",
+  "ED_WATCHDOG_MS",
+  "ED_SCHEMA_JIT"
+]
+const told = Array.some(KNOBS, (knob) => !!process.env[knob])
 
 export default defineConfig({
   resolve: source,

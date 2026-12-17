@@ -1,7 +1,8 @@
 /**
  * The span log's records and the questions asked of them. A record is one span that ended (`./telemetry.ts` writes
  * them, one JSON line each, under `ED_SPAN_LOG`), with the events it was given: a log line made inside a span is one.
- * A log is the records of one run, or of several files read together, or the traces a Jaeger holds for a service
+ * A log is the records of one run, or of several files read together, or a run's trace bundle (`./bundle.ts`: what
+ * `ED_BUNDLE` and `effect-diagram --flight-recorder` write, its spans), or the traces a Jaeger holds for a service
  * (`jaeger:<service>`) or one of them (`trace:<id>`), which is how the bin's own traces (`effect-diagram --otlp`) are
  * asked about. The questions are plain functions over a log, so the command and its MCP server (`./questions.ts`)
  * answer with the same ones: `list` and `get` to read spans, `count` to total them by any attributes, `laws` for what
@@ -10,71 +11,37 @@
  * Each answer is bounded: a list by its `limit`, a total by its `limit` rows, a tree by its `depth` and by `WIDE`
  * children a span, so an agent can ask of a log of a million spans and read the answer.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as FileSystem from "effect/FileSystem"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 import * as UrlParams from "effect/http/UrlParams"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
-import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as Bundle from "./bundle.ts"
 
-const Attrs = Schema.Record(Schema.String, Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]))
-
-/** A span that ended. */
-export const SpanRecord = Schema.Struct({
-  /** The span's name: `effect-diagram/draw`. */
-  name: Schema.String,
-  /** The trace it is part of. */
-  trace: Schema.String,
-  /** Its own id, and its parent's when it has one. */
-  id: Schema.String,
-  parent: Schema.optionalKey(Schema.String),
-  /** When it began, in milliseconds since the epoch, and how many it took. */
-  start: Schema.Finite,
-  ms: Schema.Finite,
-  /** Whether it ended without a failure. */
-  ok: Schema.Boolean,
-  /** Its attributes: a draw's `type`, `width` and `marks`; under a law, the `law`, its `seed` and the `run`. */
-  attrs: Attrs,
-  /** The events it was given, each so many milliseconds in: a log line made inside it, with its level. */
-  events: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, ms: Schema.Finite, attrs: Attrs })))
-})
+/**
+ * A span that ended, as a trace bundle holds it (`Observe.SpanData`): its name (`effect-diagram/draw`), its trace, its
+ * id and its parent's; when it began (ms since the epoch) and how many ms it took; whether it ended without a
+ * failure; its attributes (a draw's `type`, `width` and `marks`; under a law, the `law`, its `seed` and the `run`);
+ * the events it was given, each so many ms in (a log line made inside it, with its level); the spans it links to; and
+ * the fiber it ran on.
+ */
+export const SpanRecord = Observe.SpanData
 export type SpanRecord = typeof SpanRecord.Type
 
 /** A log: its spans in the order they ended, each one's place in it its index. */
 export type Log = ReadonlyArray<SpanRecord>
 
-const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(SpanRecord))
-
-/** The `.jsonl` files `source` names: itself, or every one under it when it is a folder, by name. */
-const filesOf = Effect.fn("effect-diagram/dev/spans/filesOf")(function*(source: string) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  const info = yield* fs.stat(source)
-  if (info.type !== "Directory") return [source]
-  const names = Array.filter(yield* fs.readDirectory(source, { recursive: true }), String.endsWith(".jsonl"))
-  return Array.map(Array.sort(names, Order.String), (name) => path.join(source, name))
-})
-
 const byEnd = Order.mapInput(Order.Number, (s: SpanRecord) => s.start + s.ms)
 
-/** The log in `source`, a span log or a folder of them: each line that reads as a span, by when it ended. */
-const readFiles = Effect.fn("effect-diagram/dev/spans/readFiles")(function*(source: string) {
-  const fs = yield* FileSystem.FileSystem
-  const files = yield* filesOf(source)
-  const texts = yield* Effect.forEach(files, (file) => fs.readFileString(file), { concurrency: 4 })
-  const spans = Array.flatMap(
-    texts,
-    (text) => Array.flatMap(String.split(text, "\n"), (line) => Option.toArray(decodeLine(line)))
-  )
-  return files.length === 1 ? spans : Array.sort(spans, byEnd)
-})
+/** A bundle's spans as a log. */
+export const logOf = (bundle: Observe.TraceBundle): Log => bundle.spans
 
 /** Where gpu's Jaeger answers queries, unless `ED_JAEGER_URL` says elsewhere. */
 export const JAEGER_URL = "http://127.0.0.1:16686"
@@ -82,7 +49,7 @@ export const JAEGER_URL = "http://127.0.0.1:16686"
 const JaegerTag = Schema.Struct({ key: Schema.String, value: Schema.Unknown })
 
 /** Jaeger's tags as a record's attributes: each a string, a number or a boolean. */
-const attrsOf = (tags: ReadonlyArray<typeof JaegerTag.Type>): typeof Attrs.Type =>
+const attrsOf = (tags: ReadonlyArray<typeof JaegerTag.Type>): Observe.Attrs =>
   Record.fromEntries(Array.map(tags, (t) =>
     [
       t.key,
@@ -161,9 +128,9 @@ const readJaeger = Effect.fn("effect-diagram/dev/spans/readJaeger")(function*(ba
 const TRACES = 20
 
 /**
- * The log `source` names: a span log's file or a folder of them, `jaeger:<service>[?limit=<n>&lookback=<1h>]` for a
- * service's latest traces in Jaeger, or `trace:<id>` for one of its traces. Jaeger is asked at `jaeger`
- * (`JAEGER_URL` unless given).
+ * The log `source` names: a span log's file or a folder of them, a trace bundle (`.json`, `.ndjson`, `.bin`, or a
+ * folder of NDJSON bundles: `Bundle.readBundle`), `jaeger:<service>[?limit=<n>&lookback=<1h>]` for a service's latest
+ * traces in Jaeger, or `trace:<id>` for one of its traces. Jaeger is asked at `jaeger` (`JAEGER_URL` unless given).
  */
 export const read = Effect.fn("effect-diagram/dev/spans/read")(function*(source: string, jaeger: string = JAEGER_URL) {
   if (String.startsWith("trace:")(source)) return yield* readJaeger(jaeger, `/api/traces/${String.slice(6)(source)}`)
@@ -180,7 +147,7 @@ export const read = Effect.fn("effect-diagram/dev/spans/read")(function*(source:
     })
     return yield* readJaeger(jaeger, `/api/traces?${params}`)
   }
-  return yield* readFiles(source)
+  return logOf(yield* Bundle.readBundle(source))
 })
 
 /** Which spans a question is about: each field given must hold. */

@@ -1409,6 +1409,12 @@ each reviewed against its diff. Nothing on main or `v2/phases`, no tag, no publi
       old excluder). `agentflow 710020` now expects its `Size` kept to 65,536 px, as `Layout.sizes` keeps every size,
       where it expected `omitted`. The pure gate passes over `apps/cli/src/dev` alone, not every package's `src/dev`.
 
+**The gate** at `5ff29427` (gpu, Node `v24.14.1`, Bun `1.4.2`): `READY_WORKERS=4 bun run ready` **ok in 319.5 s** (all
+10 stages: `pure` 840 modules, `pinned` 96 directives, `curation` 672 listed / 267 recorded, `types`, `lint`, `build`,
+`packed` 97 checks, `tests` 353 files, `laws` 34 files, `gone` 1 file); `bun run docs:build` **287 pages ok**; `--project docs` 1,710
+tests (596 example snapshots) ok; `soak --seeds 20 --from 710001` **132/132 checks ok, 0 hangs, 186.8 s**; `soak --seeds
+1 --from 910003 --types c4` ok in 3.9 s. Bare `vitest list --filesOnly`: 388 files, 0 soak.
+
 ## Golden program assertions
 
 Every expected answer is worked out by hand from the program's inputs.

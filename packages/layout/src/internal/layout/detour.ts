@@ -178,7 +178,7 @@ const clearLeg = (box: P.Box, tb: boolean, query: Obstacles, from: number, lane:
     const oHi = (tb ? o[3] : o[2]) - 2
     if (oLo < oHi) forbidden.push([oLo, oHi])
   }
-  return G.nearestClear(middle, maxDist, forbidden)
+  return G.nearestClear(middle, maxDist, forbidden, 4)
 }
 
 /** A detour round one side of two boxes, and its length across the flow, to choose the cheaper side by. */
@@ -362,7 +362,7 @@ const spreadLegs = (legs: ReadonlyArray<Leg>): void => {
   Array.forEach(order, (l, i) => set(l, before[i] ?? 0))
   const maxShift = Math.max(0, length * 0.35 - ((n - 1) / 2) * step)
   const forbidden = shiftSpans(order, bases, maxShift)
-  const found = forbidden === undefined ? undefined : G.nearestClear(0, maxShift, forbidden)
+  const found = forbidden === undefined ? undefined : G.nearestClear(0, maxShift, forbidden, 4)
   if (found !== undefined && apply(found)) return
   if (found !== undefined) {
     const eps = Math.max(1e-9, Math.abs(found) * 1e-12)
@@ -513,8 +513,8 @@ const placeDetourLabels = (
     const maxDist = (hi - lo) / 2
     const blockedSpans = labelSpans(blocked, d.tb, d.lane, halfAcross, halfAlong)
     const lineSpans = labelSpans(lines, d.tb, d.lane, halfAcross, halfAlong)
-    const pos = G.nearestClear(mid, maxDist, [...blockedSpans, ...lineSpans]) ??
-      G.nearestClear(mid, maxDist, blockedSpans) ??
+    const pos = G.nearestClear(mid, maxDist, [...blockedSpans, ...lineSpans], 4) ??
+      G.nearestClear(mid, maxDist, blockedSpans, 4) ??
       mid
     if (d.tb) setLabel(out, i, d.lane, pos)
     else setLabel(out, i, pos, d.lane)

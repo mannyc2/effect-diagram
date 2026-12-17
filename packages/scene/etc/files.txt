@@ -56,6 +56,8 @@ dist/internal/scene/ids.d.ts
 dist/internal/scene/ids.js
 dist/internal/scene/image.d.ts
 dist/internal/scene/image.js
+dist/internal/scene/index.d.ts
+dist/internal/scene/index.js
 dist/internal/scene/lint.d.ts
 dist/internal/scene/lint.js
 dist/internal/scene/manifest.d.ts

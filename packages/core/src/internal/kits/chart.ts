@@ -73,16 +73,12 @@ export const formatNumber = (v: number, digits = 2): string => {
   if (!globalThis.Number.isFinite(v)) return globalThis.String(v)
   const sign = v < 0 || Object.is(v, -0) ? "-" : ""
   const shortest = globalThis.String(Math.abs(v))
-  // pattern-exception: PAT-04 — number formatting runs per tick/slice/bar across all charts
-  // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const ePos = shortest.indexOf("e")
-  if (ePos >= 0) {
-    const mant = String.slice(shortest, 0, ePos)
-    const exp = globalThis.Number(String.slice(shortest, ePos + 1))
-    // oxlint-disable-next-line effecttsgo/prefer-effect-string
-    const dot = mant.indexOf(".")
-    const sig = dot < 0 ? mant : String.slice(mant, 0, dot) + String.slice(mant, dot + 1)
-    const intPos = (dot < 0 ? mant.length : dot) + exp
+  if (String.includes(shortest, "e")) {
+    const [mant, expStr = "0"] = String.split(shortest, "e")
+    const exp = globalThis.Number(expStr)
+    const [whole, frac = ""] = String.split(mant, ".")
+    const sig = whole + frac
+    const intPos = whole.length + exp
     if (intPos >= sig.length) {
       const zeros = intPos - sig.length
       const tailGroups = Math.floor(zeros / 3)

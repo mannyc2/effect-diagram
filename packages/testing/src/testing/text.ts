@@ -19,7 +19,7 @@ const isLow = (unit: number): boolean => (unit & 0xfc00) === 0xdc00
 const countCodePoints = (s: string): number => {
   let n = s.length
   for (let i = 0; i < s.length - 1; i++) {
-    // pattern-exception: PAT-04 — the measure's innermost loop, for every word of every label a test draws (`String.charCodeAt` gives an Option per unit)
+    // pattern-exception: PAT-04 — UTF-16 surrogate pair scan in TestTextMetrics innermost loop (bench: runs per label across soak; String.charCodeAt allocates an Option per code unit)
     // oxlint-disable-next-line effecttsgo/prefer-effect-string
     if (isHigh(s.charCodeAt(i)) && isLow(s.charCodeAt(i + 1))) {
       n--

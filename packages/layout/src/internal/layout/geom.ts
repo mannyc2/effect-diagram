@@ -30,35 +30,105 @@ export const sample = (r: ArrayLike<number>, per = 6): Array<number> => (r.lengt
 export const overlaps = (b: Box4, x0: number, y0: number, x1: number, y1: number, pad = 2): boolean =>
   x0 < b[2] - pad && x1 > b[0] + pad && y0 < b[3] - pad && y1 > b[1] + pad
 
-const coveringSpan = (center: number, spans: ReadonlyArray<Span>): Span | undefined => {
-  const first = spans[0]
-  if (first === undefined) return undefined
-  let [lo, hi] = first
-  for (let i = 1; i < spans.length; i++) {
-    const s = spans[i]
-    if (s === undefined) continue
-    if (s[0] < hi) {
-      if (s[1] > hi) hi = s[1]
+const mergeSpans = (spans: ReadonlyArray<Span>): Array<Span> => {
+  const out: Array<Span> = []
+  for (const s of spans) {
+    const prev = out[out.length - 1]
+    if (prev !== undefined && s[0] < prev[1]) {
+      if (s[1] > prev[1]) out[out.length - 1] = [prev[0], s[1]]
     } else {
-      if (lo < center && center < hi) return [lo, hi]
-      lo = s[0]
-      hi = s[1]
+      out.push(s)
     }
   }
-  return lo < center && center < hi ? [lo, hi] : undefined
+  return out
+}
+
+const searchStepped = (
+  center: number,
+  maxDist: number,
+  merged: ReadonlyArray<Span>,
+  start: number,
+  step: number,
+  dir: 1 | -1
+): number | undefined => {
+  let j = start
+  let k = 0
+  let p = center
+  while (j >= 0 && j < merged.length) {
+    const span = merged[j]
+    if (span === undefined) break
+    const near = dir > 0 ? span[0] : span[1]
+    const far = dir > 0 ? span[1] : span[0]
+    if (dir > 0 ? far <= p : far >= p) {
+      j += dir
+      continue
+    }
+    if (dir > 0 ? near >= p : near <= p) return k
+    if (!Number.isFinite(far)) return undefined
+    let nextK = Math.max(k + 1, Math.ceil((dir * (far - center)) / step))
+    if (!Number.isFinite(nextK)) return undefined
+    while (nextK > k + 1 && (dir > 0 ? center + (nextK - 1) * step >= far : center - (nextK - 1) * step <= far)) {
+      nextK--
+    }
+    const d = nextK * step
+    const nextP = center + dir * d
+    if (!(d <= maxDist) || (dir > 0 ? nextP <= p : nextP >= p)) return undefined
+    k = nextK
+    p = nextP
+  }
+  return k
+}
+
+const steppedClear = (
+  center: number,
+  maxDist: number,
+  merged: ReadonlyArray<Span>,
+  coverIdx: number,
+  step: number
+): number | undefined => {
+  const rk = searchStepped(center, maxDist, merged, coverIdx, step, 1)
+  const lk = searchStepped(center, maxDist, merged, coverIdx, step, -1)
+  if (rk !== undefined && lk !== undefined) return rk <= lk ? center + rk * step : center - lk * step
+  if (rk !== undefined) return center + rk * step
+  if (lk !== undefined) return center - lk * step
+  return undefined
+}
+
+const coveringIndex = (merged: ReadonlyArray<Span>, center: number): number => {
+  for (let i = 0; i < merged.length; i++) {
+    const s = merged[i]
+    if (s !== undefined && s[0] < center && center < s[1]) return i
+  }
+  return -1
+}
+
+const continuousClear = (
+  center: number,
+  min: number,
+  max: number,
+  cover: Span
+): number | undefined => {
+  const [lo, hi] = cover
+  const rightOk = hi <= max && Number.isFinite(hi)
+  const leftOk = lo >= min && Number.isFinite(lo)
+  if (rightOk && leftOk) return hi - center <= center - lo ? hi : lo
+  return rightOk ? hi : leftOk ? lo : undefined
 }
 
 /**
  * Nearest value to `center` within `maxDist` outside every open forbidden interval `(lo, hi)`, preferring `>= center`
- * on a tie; `undefined` when `[center - maxDist, center + maxDist]` is completely covered. `O(k log k)` in the number
+ * on a tie; `undefined` when `[center - maxDist, center + maxDist]` is completely covered. When `step` is given, only
+ * grid points `center ± k * step` are considered (matching stepped `scanOut` analytically). `O(k log k)` in the number
  * of intervals, independent of coordinate magnitude.
  */
 export const nearestClear = (
   center: number,
   maxDist: number,
-  forbidden: ReadonlyArray<Span>
+  forbidden: ReadonlyArray<Span>,
+  step?: number
 ): number | undefined => {
   if (!Number.isFinite(center) || !Number.isFinite(maxDist) || maxDist < 0) return undefined
+  if (step !== undefined && !(step > 0 && Number.isFinite(step))) return undefined
   const min = center - maxDist
   const max = center + maxDist
   const spans: Array<Span> = []
@@ -66,16 +136,15 @@ export const nearestClear = (
     if (s[0] < s[1] && s[1] > min && s[0] < max) spans.push(s)
   }
   if (spans.length === 0) return center
-  // pattern-exception: PAT-04 — small 1D interval sweep inside layout detour routing
+  // pattern-exception: PAT-04 — in-place 1D interval sort inside detour routing (bench: avoids Array.sort copy on every detour leg/label)
   // oxlint-disable-next-line effecttsgo/prefer-effect-array
   spans.sort((a, b) => a[0] - b[0] || a[1] - b[1])
-  const cover = coveringSpan(center, spans)
-  if (cover === undefined) return center
-  const [lo, hi] = cover
-  const rightOk = hi <= max && Number.isFinite(hi)
-  const leftOk = lo >= min && Number.isFinite(lo)
-  if (rightOk && leftOk) return hi - center <= center - lo ? hi : lo
-  return rightOk ? hi : leftOk ? lo : undefined
+  const merged = mergeSpans(spans)
+  const coverIdx = coveringIndex(merged, center)
+  if (coverIdx < 0) return center
+  if (step !== undefined) return steppedClear(center, maxDist, merged, coverIdx, step)
+  const cover = merged[coverIdx]
+  return cover === undefined ? center : continuousClear(center, min, max, cover)
 }
 
 export const grow = (b: Extent, x0: number, y0: number, x1: number, y1: number): void => {

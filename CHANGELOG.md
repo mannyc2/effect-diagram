@@ -48,6 +48,8 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 - `effect-diagram render story.json` films every entry in one frame, the widest entry's width by the tallest's
   height, each centred; its `png` and `rgba` frames are that size too.
 - `DragTesting.feel`'s `rateInvariance` compares 60 Hz with 120 Hz where a 60 Hz frame ends.
+- All 33 diagram types share one `describe()` builder (`kit/Draw`), normalizing diagram alt-text wording (drawn scenes
+  are unchanged).
 
 ### Fixed, late in 2.0
 
@@ -71,12 +73,15 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 In full under ["New in 2.0"](docs/MIGRATING.md#new-in-20).
 
 - `effect-diagram/Layers`: the usual services in one `Effect.provide` (`headless`, `render`, `browser`, `test`).
-- `effect-diagram/Visual`: graphics that are no diagram, from rows, columns, text and boxes, with refs, connectors
-  and frames.
+- `effect-diagram/Visual`: graphics that are no diagram, from rows, columns, text and boxes, with refs, connectors,
+  frames, and paint-only repaints (`Visual.sameLayout`, `Visual.repaint`).
 - `effect-diagram/Story`, `Motion.gen` (each clip yielded with `yield*`, as in `Effect.gen`), `Motion.audit`,
-  `Frames.stream` and `effect-diagram/Video`: a diagram at several moments, scripted, audited and filmed through an
-  encoder the host provides. A story's JSON films through `effect-diagram render story.json`, and through the
-  agent's `animate` verb.
+  `Frames.stream` and `effect-diagram/Video`: a diagram at several moments, scripted, audited and filmed through a
+  swappable `Video.Encoder` service (with optional `Video.layerFfmpeg`, `Video.layerFfmpegAt`, and
+  `Video.layerFfmpegFirst` spawning `ffmpeg` via Effect's `ChildProcessSpawner`, no platform code in the library). A
+  story's JSON films through `effect-diagram render story.json`, and through the agent's `animate` verb.
+- `effect-diagram/Geometry` (plain 2D geometry primitives: vectors, affine maps, cubic Béziers, paths, boxes, rays, and
+  markers), `effect-diagram/Order` (base-62 fractional order keys), and `Diagram.define` / `Diagram.byName`.
 - `Drag.target`, `effect-diagram/Stage` and `DragTesting.feel`: a drag over any state, its runtime on a page, and 18
   laws of feel with no browser.
 - Boards: `Board.batch`, `bindings`, a camera, `BoardView.make` with plugins, and `effect-diagram/Board/EventLog`.

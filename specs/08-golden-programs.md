@@ -194,7 +194,7 @@ const renderReel = Effect.gen(function*() {
   )
 })
 
-// Swap Video.layerFfmpeg (apps/cli) or Video.layerWebCodecs (browser) cleanly via PAT-20
+// Swap Video.layerFfmpeg (@effect-diagram/render/Video) or Video.layerWebCodecs (browser) cleanly via PAT-20
 export const runReel = (videoLayer: Video.EncoderLayer) =>
   renderReel.pipe(Effect.provide(Layers.render), Effect.provide(videoLayer))
 ```

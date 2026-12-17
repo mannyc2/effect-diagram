@@ -1,6 +1,6 @@
 # @effect-diagram/core
 
-The diagram kit: Diagram, Fit, Mermaid and the type kit (kit/*) a diagram type of your own is written with.
+The diagram kit: Diagram, Fit, Mermaid, Story and the type kit (kit/*) a diagram type of your own is written with.
 
 It is the `core` group of [effect-diagram](https://github.com/mannyc2/effect-diagram) (docs/layout.md, LAY-02),
 published on its own. `effect-diagram` re-exports it at the paths it always had, so `effect-diagram/Diagram` and
@@ -19,6 +19,7 @@ bun add @effect-diagram/core@beta effect
 - `@effect-diagram/core/Diagram`
 - `@effect-diagram/core/Fit`
 - `@effect-diagram/core/Mermaid`
+- `@effect-diagram/core/Story`
 - `@effect-diagram/core/kit/*` (8: `kit/Chart`, `kit/Draw`, `kit/Graph`, `kit/Grid`, `kit/Mermaid`, `kit/Model`, `kit/Order`, `kit/Tree`)
 
 Every module is free of side effects (`sideEffects: false`); `internal/` is not exported.

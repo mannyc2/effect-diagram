@@ -17,7 +17,23 @@ bun add @effect-diagram/motion@beta effect
 
 ## Entries
 
+- `@effect-diagram/motion/Film`
+- `@effect-diagram/motion/FrameClock`
+- `@effect-diagram/motion/Host`
+- `@effect-diagram/motion/HostTesting`
+- `@effect-diagram/motion/Manner`
+- `@effect-diagram/motion/Mix`
 - `@effect-diagram/motion/Motion`
+- `@effect-diagram/motion/Move`
+- `@effect-diagram/motion/Page`
+- `@effect-diagram/motion/Player`
+- `@effect-diagram/motion/Pose`
+- `@effect-diagram/motion/Position`
+- `@effect-diagram/motion/Preferences`
+- `@effect-diagram/motion/Script`
+- `@effect-diagram/motion/ScriptTesting`
+- `@effect-diagram/motion/Signal`
+- `@effect-diagram/motion/View`
 
 Every module is free of side effects (`sideEffects: false`); `internal/` is not exported.
 

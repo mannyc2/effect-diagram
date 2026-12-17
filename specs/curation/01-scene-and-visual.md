@@ -1789,6 +1789,18 @@ export const evaluate: {
   (self: PreparedVisual, options?: EvaluateOptions): Scene.Scene
 }
 
+/** Whether two visuals lay out alike (equal up to paint values), so one can `repaint` from the other's preparation. */
+export const sameLayout: {
+  (that: Visual): (self: Visual) => boolean
+  (self: Visual, that: Visual): boolean
+}
+
+/** Stage 2 repaint for a visual with the same layout (`sameLayout`) as the prepared visual (`None` if layout differs). */
+export const repaint: {
+  (next: Visual): (self: PreparedVisual) => Option.Option<Scene.Scene>
+  (self: PreparedVisual, next: Visual): Option.Option<Scene.Scene>
+}
+
 /** One-shot Stage 1 + Stage 2 convenience (`R = Text.TextMetrics`). */
 export const compile: {
   (options?: CompileOptions): (self: Visual) => Effect.Effect<Scene.Scene, Solver.LayoutError, Text.TextMetrics>
@@ -1898,7 +1910,7 @@ stays a failure until it is built or the user strikes it.
 | Module         | Names                                                                                                                  | Why                                         |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `scene/Camera` | `Placement`, `fromSpace`, `toSpace`                                                                                    | Named in the sheets outside the blocks      |
-| `scene/Color`  | `outsideOf`, `toOklab`                                                                                                 | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Color`  | `toOklab`                                                                                                              | In no sheet: as built (M0–M5), not reviewed |
 | `scene/Look`   | `ThemeService`, `layer`, `withOverride`                                                                                | Named in the sheets outside the blocks      |
 | `scene/Look`   | `layerTheme`                                                                                                           | In no sheet: as built (M0–M5), not reviewed |
 | `scene/Scene`  | `Manifest`, `manifestOf`                                                                                               | Named in the sheets outside the blocks      |

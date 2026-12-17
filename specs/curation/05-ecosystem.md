@@ -30,8 +30,9 @@ exports and swappable `Layer`s** (`PAT-20`, `API-09`):
     Hybrid Logical Clock `(hlc, replicaId)` rather than integer versions, replaying pure `accept` deterministically and
     rebasing active local drags without aborting non-conflicting gestures.
 - **Host-Only Platform Adapters (`apps/cli` & `apps/docs`):**
-  - Owns `Video.layerFfmpeg` (`effect/process/ChildProcess`), `effect/Config` (`ED_OTLP_URL`, `ED_WORKERS`, `ED_FFMPEG`),
-    `Otlp.layerJson` (`--otlp`), and `LayerRef`/`LayerMap` config hot-reload.
+  - Owns host platform layers (providing `ChildProcessSpawner` + `ED_FFMPEG` to `@effect-diagram/render/Video`'s
+    `Video.layerFfmpeg*`), `effect/Config` (`ED_OTLP_URL`, `ED_WORKERS`, `ED_FFMPEG`), `Otlp.layerJson` (`--otlp`), and
+    `LayerRef`/`LayerMap` config hot-reload.
 - **Explicit Non-Goals:**
   - Zero `effect/observability/*`, `effect/Config` ambient env reads, `node:*`, `bun:*`, or `@effect/platform-*` imports
     anywhere inside `packages/*` (`LAY-08`).
@@ -41,11 +42,11 @@ exports and swappable `Layer`s** (`PAT-20`, `API-09`):
 
 ## 2. Complete Diff Audit Against `packages/agent/etc/agent.api.md` (43 v1 Exports)
 
-| v1 Export (`Agent.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Cross-Repo Usage                               | Disposition            | v2 Contract / Rationale                                                                                                                                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `guide`, `check`, `draw`, `edit`, `diff`, `moves`, `GuideParams`/`Result`, `CheckParams`/`Result`, `DrawParams`/`Result`, `EditParams`/`Result`, `DiffParams`/`Result`, `MovesParams`/`Result`, `Input`, `Reply`, `Verb`, `Verbs`, `Tools`, `VerbTool`, `descriptions`, `handlers`, `toolkit`, `toolkitLayer`, `instructions`, `skill`, `mcp`, `mcpHttp`, `mcpStdio`, `McpOptions`, `Requirements`, `capabilities`, `describeCapabilities`, `Capabilities`, `Capability` | `cli`, `docs`, `testing`, `effect-diagram`     | **Keep & Upgrade**     | Add `"animate"` to `Verb` & `Verbs` (`AnimateParams`, `AnimateResult`, `animate`); add `"video"` to `Capability["id"]`; add complete TSDoc to all verb Schemas & functions (zero `// (undocumented)`).                                                      |
-| `Refs`, `RefId`, `RefsOptions`, `refs`                                                                                                                                                                                                                                                                                                                                                                                                                                   | `cli`, `testing`, `docs`, `effect-diagram-cli` | **Upgrade (`PAT-19`)** | Replace process-global `storeSeq` counter (`agent/refs.ts:20`) with a deterministic per-store counter so independent `Refs` layers produce identical deterministic `RefId`s in tests and concurrent HTTP sessions.                                          |
-| _(new)_                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | —                                              | **Add**                | `AnimateParams`, `AnimateResult`, `animate`; subpath **`@effect-diagram/agent/AgUi`**; **`Assets.layerHttp`** (in `@effect-diagram/render/Assets`); subpath **`@effect-diagram/board/EventLog`**; `apps/cli` **`Video.layerFfmpeg`** + `--otlp` + `Config`. |
+| v1 Export (`Agent.*`)                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Cross-Repo Usage                               | Disposition            | v2 Contract / Rationale                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `guide`, `check`, `draw`, `edit`, `diff`, `moves`, `GuideParams`/`Result`, `CheckParams`/`Result`, `DrawParams`/`Result`, `EditParams`/`Result`, `DiffParams`/`Result`, `MovesParams`/`Result`, `Input`, `Reply`, `Verb`, `Verbs`, `Tools`, `VerbTool`, `descriptions`, `handlers`, `toolkit`, `toolkitLayer`, `instructions`, `skill`, `mcp`, `mcpHttp`, `mcpStdio`, `McpOptions`, `Requirements`, `capabilities`, `describeCapabilities`, `Capabilities`, `Capability` | `cli`, `docs`, `testing`, `effect-diagram`     | **Keep & Upgrade**     | Add `"animate"` to `Verb` & `Verbs` (`AnimateParams`, `AnimateResult`, `animate`); add `"video"` to `Capability["id"]`; add complete TSDoc to all verb Schemas & functions (zero `// (undocumented)`).                                                                                                                                                           |
+| `Refs`, `RefId`, `RefsOptions`, `refs`                                                                                                                                                                                                                                                                                                                                                                                                                                   | `cli`, `testing`, `docs`, `effect-diagram-cli` | **Upgrade (`PAT-19`)** | Replace process-global `storeSeq` counter (`agent/refs.ts:20`) with a deterministic per-store counter so independent `Refs` layers produce identical deterministic `RefId`s in tests and concurrent HTTP sessions.                                                                                                                                               |
+| _(new)_                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | —                                              | **Add**                | `AnimateParams`, `AnimateResult`, `animate`, `VERSION`, `Classified`, `classify`; subpath **`@effect-diagram/agent/AgUi`**; **`Assets.layerHttp`** (in `@effect-diagram/render/Assets`); **`Video.layerFfmpeg*`** (in `@effect-diagram/render/Video`, pure `ChildProcessSpawner`); subpath **`@effect-diagram/board/EventLog`**; `apps/cli` `--otlp` + `Config`. |
 
 ---
 
@@ -104,6 +105,15 @@ export const AnimateParams: Schema.Codec<AnimateParams, unknown>
 export const AnimateResult: Schema.Codec<AnimateResult, unknown>
 /** Compile, audit, and optionally draw an agent-authored story or motion spec (`Effect.fn("effect-diagram/Agent/animate")`). */
 export const animate: (params: AnimateParams) => Effect.Effect<AnimateResult, never, Agent.Requirements>
+
+/** The package's version reported in MCP `serverInfo` (held to `package.json` by `Agent.test.ts`). */
+export const VERSION: string
+
+/** A diagram text's detected input form: the line form (with type name) or Mermaid. */
+export type Classified = { readonly form: "lines"; readonly type: string } | { readonly form: "mermaid" }
+
+/** Classify diagram text as line-form (when a served type reads it) or Mermaid (`@stability unstable`). */
+export const classify: (text: string) => Effect.Effect<Classified>
 
 // ── Subpath `@effect-diagram/agent/AgUi` (`effect/ai/AgUi`, Tier B) ──────────
 
@@ -257,8 +267,11 @@ export const events: (
 
 ### 3.4 Host-Only Adapters (`apps/cli` — Never Under `packages/*`)
 
+`Video.layerFfmpeg`, `Video.layerFfmpegAt`, and `Video.layerFfmpegFirst` live in `@effect-diagram/render/Video` (pure
+Effect `ChildProcessSpawner`, zero platform imports in library packages); `apps/cli` provides the host
+`ChildProcessSpawner` and `ED_FFMPEG` executable preference via `hostEnvConfig`.
+
 ```ts
-import type * as Video from "@effect-diagram/render/Video"
 import type * as Config from "effect/Config"
 import type * as Layer from "effect/Layer"
 
@@ -269,9 +282,6 @@ export interface HostEnvConfig {
   readonly ffmpegPath: string
 }
 export const hostEnvConfig: Config.Config<HostEnvConfig>
-
-/** FFmpeg `Video.Encoder` Layer (in render since the 2026-12-16 cleanup; spawns `ffmpeg` via `effect/process/ChildProcess`, the host providing the spawner). */
-export const layerFfmpeg: (options?: { readonly executable?: string | undefined }) => Video.EncoderLayer
 
 /** OpenTelemetry JSON tracer + metrics exporter enabled strictly by `apps/cli --otlp[=url]`. */
 export const layerOtlp: (url: string) => Layer.Layer<never>

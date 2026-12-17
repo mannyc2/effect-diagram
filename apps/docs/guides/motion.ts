@@ -105,9 +105,11 @@ const reelSections = (read: (file: string) => string): ReadonlyArray<Page.Block>
     "**The film.** `Frames.stream(timeline, { fps })` is a stream of frames, each `{ index, timeMs, width, " +
       "height, data }` in raw RGBA, four bytes a pixel, drawn by the `Png.Rasterizer` in context. " +
       "`Video.encode(options)` hands the stream to the `Video.Encoder` in context and answers with a report " +
-      "(`out`, `frames`, `bytes`, `durationMs`). The library ships no encoder. The command line provides " +
-      "ffmpeg's (`effect-diagram render reel.ts --to mp4`, see [The command line](/guides/cli#render)), and " +
-      "a program provides its own as a layer:\n\n" +
+      "(`out`, `frames`, `bytes`, `durationMs`). The library bundles no encoder binary, and ships " +
+      "`Video.layerFfmpeg`, `Video.layerFfmpegAt`, and `Video.layerFfmpegFirst` to spawn `ffmpeg` through Effect's " +
+      "`ChildProcessSpawner` with no platform imports in the library (the command line provides the spawner and " +
+      "`ffmpeg` path for `effect-diagram render reel.ts --to mp4`, see [The command line](/guides/cli#render)). A " +
+      "program can also swap in its own `Video.Encoder` layer:\n\n" +
       "`Layer.succeed(Video.Encoder, Video.Encoder.of({ encode: (frames, options) => ... }))`\n\n" +
       "An encoder runs the stream once, in order, and runs each frame's `release` once it has written it. " +
       "`film` names neither the encoder nor the rasterizer; its entry point provides both. `Layers.render` " +

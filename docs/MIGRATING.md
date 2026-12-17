@@ -25,8 +25,9 @@ entry point, which provides its services, is `apps/docs/examples/code/guide-<gui
   test. The single-service layers (`Text.layerBuiltin`, `Png.layerWasm`) still work.
 - **`effect-diagram/Visual`**: the layer every type draws with, for graphics that are no diagram. Rows, columns,
   grids, text and boxes; `Visual.ref` and `Visual.bind` name a visual, `connect` and `callout` draw between anchors,
-  `surround`, `align` and `distribute` settle over refs; `Visual.compile` gives a scene and `Visual.prepare` a
-  visual that `Motion` can move.
+  `surround`, `align` and `distribute` settle over refs; `Visual.compile` gives a scene, `Visual.prepare` a visual
+  that `Motion` can move, and `Visual.sameLayout` / `Visual.repaint` repaint a prepared visual without re-running
+  layout.
 - **`effect-diagram/Story`**: one diagram at several moments (`Story.make`, `step`, `scenario`, `layer`), drawn in
   order (`Story.drawAll`) or played on one timeline (`Story.compile`). A story is data too (`Story.toSpec`,
   `Story.fromSpec`, `Story.SpecSchema`): the command line films that JSON (`effect-diagram render story.json --to
@@ -42,7 +43,16 @@ entry point, which provides its services, is `apps/docs/examples/code/guide-<gui
   undone (an `Option`: none where the camera flattens the drawing). **`Scene.CombinerDefs`** merges two sets of
   defs by name, the second's over the first's, as `effect/Combiner` folds.
 - **`effect-diagram/Video`**: `Video.encode(options)` hands a stream of frames (`Frames.stream`) to the
-  `Video.Encoder` service in context. The library ships no encoder; the command line provides ffmpeg's.
+  `Video.Encoder` service in context. `@effect-diagram/render/Video` ships optional ffmpeg layers
+  (`Video.layerFfmpeg`, `Video.layerFfmpegAt`, and `Video.layerFfmpegFirst`) that spawn `ffmpeg` through Effect's
+  `ChildProcessSpawner` with no platform-specific imports in the library (the host supplies the spawner and any
+  `ffmpeg` binary), while `Video.Encoder` remains swappable for browser WebCodecs or custom encoders.
+- **`effect-diagram/Geometry`**: plain 2D geometry primitives (vectors, affine maps, cubic Bézier chains, SVG path
+  data, boxes, rays, and line-end markers) shared across scene, layout, morph, and core kits.
+- **`effect-diagram/Order`**: base-62 fractional order keys (`OrderKey`, `keyBetween`) for conflict-free single-field
+  list reordering.
+- **`Diagram.define` and `Diagram.byName`**: compose a built-in diagram type from a model Schema and its Schema-free
+  `Drawable`, and look up a diagram type by name among served entries (`Diagram.Types`).
 - **`Drag.target`** and **`effect-diagram/Stage`**: a drag over any state, with no diagram. A target says how a state
   is drawn and what a press on a part may do; `Stage.make({ state, target })` runs it on a page and takes pointer,
   key, wheel and pinch events as plain values. `DragTesting.feel(target, cases)` holds any target to the 18 feel
@@ -107,6 +117,7 @@ earlier build of 2.0, or an earlier copy of these docs, has to change.
 | `effect-diagram render story.json` drawing each entry at its own size                                                                            | one frame for the whole film, the widest entry's width by the tallest's height, each entry centred                                                               |
 | `DragTesting.feel`'s `rateInvariance` comparing every match of the 120 Hz run                                                                    | it compares the two rates where a 60 Hz frame ends, which is all a 60 Hz page can show                                                                           |
 | a board's last edits lost from `Board/EventLog` when its scope closed at once                                                                    | closing the sync's scope writes what is left first                                                                                                               |
+| per-type `describe()` alt-text phrasing differing across the 33 diagram types                                                                    | all 33 types share one `describe()` builder in `kit/Draw`, normalizing diagram alt-text wording while drawn scenes stay identical                                |
 
 A board view written for the beta:
 
@@ -733,34 +744,29 @@ Today's page-written drag specs come back as one drag algebra (`effect-diagram/D
 `dropTarget`, `closest`, `between`, `whenFar`, `switchToStateAndFollow`, `withFloating`, `withSnapRadius`,
 `withChaining`, `onDrop` and `during`, over the specs each type generates from its catalog (`Diagram.generate`). A
 state is a JSON Patch on the model with the layout rules that place it, so a drop lands as a checked edit that undo
-reverses. Four of today's specs have no counterpart.
+reverses. Three of today's specs have no counterpart (items 38, 39, and 80 below); `lockPast` (item 29) stays on
+`Drag.closest`.
 
-### 29. `lockPast`: a winner held once it has carried the grab far enough
+### 29. `lockPast`: holding the shown winner near the pointer
 
-Today, `Drag.closest(specs, { lockPast })` held the state the pointer had carried that many pixels from where it
-started, whatever else came nearer.
-
-Instead, nest the choice: `Drag.whenFar` switches to its background once the pointer is past its gap, and
-`Drag.switchToStateAndFollow` commits to a state and follows the pointer with its own spec from there. A choice
-that must not change once made is a state the drag switches to:
+`Drag.closest(specs, { stickiness, lockPast })` keeps `lockPast` in v2: the shown state keeps winning until another is
+`stickiness` screen px nearer (`Feel.stickinessPx` by default), and wins outright while it is within `lockPast` screen
+px of the pointer (`0` disables locking):
 
 ```ts
-// Once the pointer reaches a move, the drag commits to it and goes on with the spec drawn from there.
-const spec = Drag.closest([
-  g.stay,
-  ...moves.map((choice) => Drag.switchToStateAndFollow(choice, (next) => specFrom(next)))
-])
+const spec = Drag.closest([g.stay, ...moves], { stickiness: 8, lockPast: 16 })
 ```
 
-`stickiness` (the shown state keeps winning until another is that many pixels nearer, 8 by default) covers the
-common case of a pointer near two states.
+For a one-way transition that commits to a state and continues with a new spec from there, use
+`Drag.switchToStateAndFollow(action, (next) => specFrom(next))` (and `Drag.whenFar` to switch to a background spec
+once the pointer moves past a gap).
 
 ### 38. A spec as JSON (`Drag.fromData`, `Drag.toData`)
 
 Today a spec could be written as data with no function in it (states as JSON Patches, numbers to search for as
 JSON pointers, constraints as terms), and `fromData` made the spec from it.
 
-Instead, the states are data already: each `Drag.Choice` is `{ key, label, gesture, patch, layout }`, plain JSON
+Instead, the states are data already: each `Diagram.Choice` is `{ key, label, gesture, patch, layout }`, plain JSON
 that an agent writes and reads. The spec over them holds functions (a `vary`'s state, its constraint) and is not
 written down: a type's generated specs are rebuilt from its catalog for each drag (`Diagram.generate`), and a page's
 own are code (`Diagram.dragTarget(type, { drag })`, given to a board as its `target`). An agent that wants a move applies the choice's
@@ -793,8 +799,9 @@ motion is `Morph.between`, and a moment that holds a pose is a step of `Motion.b
 Today `trace` gave a step with what each part of the spec found (the gaps a `closest` weighed, a `between`'s
 weights, a `whenFar`'s side), and `tree` the spec as a tree of nodes, for the views of a running drag.
 
-Instead, a running drag is read from its frames: `Drag.Session.frames` streams each `Drag.Frame` (the state a drop
-lands on, its scene, the pointer, how many states are drawn of all the spec reaches, whether the drag has settled),
+Instead, a running drag is read from its previews: `Drag.Session.previews` streams each `Drag.Preview` (the state a
+drop lands on as `choice`, its scene, the pointer, how many states are drawn of all the spec reaches, whether the drag
+has settled),
 and `Drag.reach(spec)` lists every state a spec reaches, in order. `Testing.dragFeel` checks the feel laws over a
 type's drags with no browser, and `Testing.TestSession` drives a board's drags frame by frame for a test.
 

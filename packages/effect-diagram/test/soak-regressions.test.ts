@@ -33,6 +33,7 @@ import { RequirementDiagram } from "effect-diagram/types/requirement"
 import type { Model_ as RequirementModel } from "effect-diagram/types/requirement"
 import { Swimlane } from "effect-diagram/types/swimlane"
 import { Venn } from "effect-diagram/types/venn"
+import { Wardley } from "effect-diagram/types/wardley"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -332,6 +333,40 @@ describe("the soak's first failures, each at its cause", () => {
           forms: ClassDiagram.forms,
           engines: ClassDiagram.engines,
           guide: ClassDiagram.guide
+        })
+        const mutant = yield* Testing.layoutHonest(IgnoresNudge, { models: [model] })
+        expect(mutant.ok).toBe(false)
+      }).pipe(Effect.provide(Testing.fixedText())))
+  })
+
+  describe("layoutHonest: nudging a Wardley edge node refits the plot so every other node moves away (seed 440253)", () => {
+    it.effect("wardley: plot refit on Nudge passes layoutHonest while an ignored nudge still fails", () =>
+      Effect.gen(function*() {
+        const model = {
+          nodes: [
+            { id: ".--", visibility: 0, evolution: 96.57, labelOffset: { x: -0.2, y: -2000 } },
+            { id: "6Cm", kind: "component" as const, visibility: 100, evolution: 0, sourcing: "build" as const },
+            { id: "AFG", visibility: 0, evolution: 0 },
+            { id: "uC1--5", visibility: 0, evolution: 0, pipeline: "7", evolve: 0 },
+            { id: "7", visibility: 0, evolution: 0, pipeline: "ww" },
+            { id: "ww", visibility: 0, evolution: 0, inertia: true }
+          ],
+          links: []
+        }
+        expect(yield* Testing.layoutHonest(Wardley, { models: [model] })).toEqual({
+          law: "layoutHonest",
+          ok: true
+        })
+        const IgnoresNudge = Diagram.make(Wardley.schema, {
+          name: "wardley-ignores-nudge",
+          drawing: (m, ctx) =>
+            Wardley.drawing(m, {
+              ...ctx,
+              settings: { ...ctx.settings, rules: Array.filter(ctx.settings.rules ?? [], (r) => r._tag !== "Nudge") }
+            }),
+          forms: Wardley.forms,
+          engines: Wardley.engines,
+          guide: Wardley.guide
         })
         const mutant = yield* Testing.layoutHonest(IgnoresNudge, { models: [model] })
         expect(mutant.ok).toBe(false)

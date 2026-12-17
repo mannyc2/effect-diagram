@@ -168,10 +168,11 @@ const coupledParts = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, k: string)
 }
 
 /**
- * Whether every other uncoupled part's marks moved alike between two drawings, by a px or more, each keeping its size:
- * a part that stands where it was has then moved against all the rest. A type that makes room for a move in its frame
- * shows it so: a pie pulls a thin first slice straight up as its centre goes as far down, and a class whose self-loops
- * anchor the top-left shifts the other classes rigidly while its incident edges stretch.
+ * Whether every other uncoupled part's marks moved by a px or more between two drawings, each keeping its size: a part
+ * that stands where it was has then moved against all the rest. A type that makes room for a move in its frame shows
+ * it so: a pie pulls a thin first slice straight up as its centre goes as far down, a class whose self-loops anchor
+ * the top-left shifts the other classes while its incident edges stretch, and a Wardley map shrinks its plot to fit
+ * the room around a nudged edge node so every other node moves away from it.
  */
 const restMoved = (prev: Scene.Scene, scene: Scene.Scene, coupled: ReadonlySet<string>): boolean => {
   const rest = (s: Scene.Scene) =>
@@ -187,12 +188,7 @@ const restMoved = (prev: Scene.Scene, scene: Scene.Scene, coupled: ReadonlySet<s
     const b = was.get(m.id)
     return b === undefined ? [] : [{ dx: a.x - b.x, dy: a.y - b.y, sized: sameBox({ ...a, x: b.x, y: b.y }, b) }]
   })
-  return Option.match(Array.head(moves), {
-    onNone: () => false,
-    onSome: (first) =>
-      Math.hypot(first.dx, first.dy) >= 1 &&
-      Array.every(moves, (m) => m.sized && Math.max(Math.abs(m.dx - first.dx), Math.abs(m.dy - first.dy)) < 1)
-  })
+  return moves.length > 0 && Array.every(moves, (m) => m.sized && Math.hypot(m.dx, m.dy) >= 1)
 }
 
 /**

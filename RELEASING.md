@@ -111,11 +111,16 @@ Steps 1 and 2 prepare a release and publish nothing. Steps 3 and 4 tag and publi
 them, when they decide to.
 
 1. Set the new version in every `packages/*/package.json`, in `apps/cli/package.json` (the bin's `--version` reads
-   it) and in `VERSION` in `packages/types/src/types/info/draw.ts`: the info diagram draws it under its title, as
-   `effect-diagram v<version>`, and says it in words
-   (`An info diagram, drawn by effect-diagram <version>.`).
-   `packages/effect-diagram/test/Info.test.ts` holds the two the same. To review the public surface the release
-   ships, write the API reports (nothing commits them; diff them against a run on the last release's tag):
+   it), in `VERSION` in `packages/types/src/types/info/draw.ts` (the info diagram draws it under its title as
+   `effect-diagram v<version>` and says it in words; `packages/effect-diagram/test/Info.test.ts` holds the two the
+   same), and in `VERSION` in `packages/agent/src/internal/agent/mcp.ts` (re-exported as `Agent.VERSION`, what the MCP
+   server reports in `serverInfo`; `packages/effect-diagram/test/Agent.test.ts` holds `Agent.VERSION` and
+   `Agent.mcp().version` to `packages/agent/package.json`). Then refresh the version-bearing docs data and snapshots:
+   regenerate `apps/docs/examples/data/mcp-client-config.session.json` with
+   `bun --conditions=@effect-diagram/source apps/docs/scripts/features.ts` (checked by
+   `apps/docs/test/code/bin.test.ts`) and update the docs snapshots (`apps/docs/test/snapshots/info-version.*.txt` and
+   `mcp-client-config.*.txt`) with `bun run test --project docs -u`. To review the public surface the release ships,
+   write the API reports (nothing commits them; diff them against a run on the last release's tag):
 
    ```sh
    bun run api            # bench/runs/api/<name>.api.md, the umbrella's and each group's

@@ -4,18 +4,19 @@
  *   bun bench/ready.ts [--only types,lint,...] [--fast] [--since <ref>] [--bail] [--workers <n>]
  *
  * Stages:
- *   types   the Effect-patched tsc on every project, a few at a time. The patch puts Effect's diagnostics in tsc's exit
- *           code (tsconfig.base.json: an Effect warning or error fails it), so the stage first checks that tsc is the
- *           patched one (`bun install` patches it: the root's prepare runs `effect-tsgo patch`)
- *   lint    oxlint, Effect-patched and type-aware (`effect-tsgo oxlint`; warnings fail), and `dprint check`
- *   tests   vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's, the docs'
- *           and the examples'
- *   laws    vitest: the laws every type passes
- *   gone    vitest: today's removed paths stay removed
- *   pure    bench/gates/pure.ts
- *   pinned  bench/gates/pinned.ts: each type test's @ts-expect-error names its codes, and the line fails with them
- *   build   bench/build.ts: every package's dist/, once, for packed
- *   packed  bench/gates/packed.ts (check-packed) on that build
+ *   types     the Effect-patched tsc on every project, a few at a time. The patch puts Effect's diagnostics in tsc's exit
+ *             code (tsconfig.base.json: an Effect warning or error fails it), so the stage first checks that tsc is the
+ *             patched one (`bun install` patches it: the root's prepare runs `effect-tsgo patch`)
+ *   lint      oxlint, Effect-patched and type-aware (`effect-tsgo oxlint`; warnings fail), and `dprint check`
+ *   tests     vitest (under Node, DECISIONS 10's lead default): the package's tests, the bench's, the docs'
+ *             and the examples'
+ *   laws      vitest: the laws every type passes
+ *   gone      vitest: today's removed paths stay removed
+ *   pure      bench/gates/pure.ts
+ *   pinned    bench/gates/pinned.ts: each type test's @ts-expect-error names its codes, and the line fails with them
+ *   curation  bench/audit/curation-diff.ts: every package's exports match specs/curation/01..05.md
+ *   build     bench/build.ts: every package's dist/, once, for packed
+ *   packed    bench/gates/packed.ts (check-packed) on that build
  *
  * The stages run side by side, each reported as it ends. tests, laws and gone are one vitest run, so their files share
  * one pool of workers; each stage is the files of its projects. build waits for lint (lint's import rules read a
@@ -43,7 +44,7 @@ import * as Host from "./lib/host.ts"
 import * as Proc from "./lib/proc.ts"
 import { folders, plain, ROOT } from "./lib/workspace.ts"
 
-const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "pinned", "build", "packed"] as const
+const STAGES = ["types", "lint", "tests", "laws", "gone", "pure", "pinned", "curation", "build", "packed"] as const
 type Stage = (typeof STAGES)[number]
 const isStage = (name: string): name is Stage => Array.some(STAGES, (stage) => stage === name)
 const listed = flag("--only")
@@ -269,6 +270,7 @@ const steps = (path: Path.Path) => {
     ], { concurrency: 2 }),
     pure: Effect.map(part("bench/gates/pure.ts", [bun, "bench/gates/pure.ts"]), Array.of),
     pinned: Effect.map(part("bench/gates/pinned.ts", [bun, "bench/gates/pinned.ts"]), Array.of),
+    curation: Effect.map(part("bench/audit/curation-diff.ts", [bun, "bench/audit/curation-diff.ts"]), Array.of),
     build: Effect.map(part("bench/build.ts", [bun, "bench/build.ts"]), Array.of),
     packed: Effect.map(part("bench/gates/packed.ts --built", [bun, "bench/gates/packed.ts", "--built"]), Array.of)
   } satisfies Record<Exclude<Stage, VitestStage>, Effect.Effect<ReadonlyArray<Part>, unknown, unknown>>
@@ -278,7 +280,7 @@ const steps = (path: Path.Path) => {
 const report = (stage: Stage, ok: boolean, seconds: number, parts: ReadonlyArray<Part>): string =>
   Array.join(
     [
-      `${ok ? "ok  " : "FAIL"} ${String.padEnd(stage, 7)} ${String.padStart(seconds.toFixed(2), 6)} s`,
+      `${ok ? "ok  " : "FAIL"} ${String.padEnd(stage, 8)} ${String.padStart(seconds.toFixed(2), 6)} s`,
       ...Array.flatMap(parts, ({ name, ran }) => {
         const last = Option.getOrElse(
           Array.last(Array.filter(String.split(ran.text, "\n"), (line) => String.trim(line) !== "")),
@@ -304,8 +306,8 @@ const chosen = (stage: Stage): boolean => {
 }
 
 /**
- * Every stage chosen, side by side: the vitest run, types, pure then pinned, and lint then build and packed, each stage reported
- * as it ends and kept in `done`. packed does not run on a failed build.
+ * Every stage chosen, side by side: the vitest run, types, pure then pinned then curation, and lint then build and packed,
+ * each stage reported as it ends and kept in `done`. packed does not run on a failed build.
  */
 const stages = (done: Ref.Ref<ReadonlyArray<Done>>) =>
   Effect.gen(function*() {
@@ -342,6 +344,7 @@ const stages = (done: Ref.Ref<ReadonlyArray<Done>>) =>
       Effect.gen(function*() {
         if (chosen("pure")) yield* timed("pure")
         if (chosen("pinned")) yield* timed("pinned")
+        if (chosen("curation")) yield* timed("curation")
       }),
       shipped
     ], { concurrency: 4, discard: true })

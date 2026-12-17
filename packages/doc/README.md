@@ -1,7 +1,7 @@
 # @effect-diagram/doc
 
-Agent-editable Effect Schema documents: parts found by id and pointer, problems that carry their fixes, JSON Patches,
-the line format, and time-sliced runs.
+Agent-editable Effect Schema documents: parts found by id and pointer, fractional order keys, problems that carry
+their fixes, JSON Patches, the line format, and time-sliced runs.
 
 It is the `doc` group of [effect-diagram](https://github.com/mannyc2/effect-diagram) (docs/layout.md, LAY-02), published
 on its own. `effect-diagram` re-exports it at the paths it always had, so `effect-diagram/Data` and
@@ -21,6 +21,7 @@ bun add @effect-diagram/doc@beta effect
 - `@effect-diagram/doc/Digest`
 - `@effect-diagram/doc/GraphView`
 - `@effect-diagram/doc/Kernel`
+- `@effect-diagram/doc/Order`
 - `@effect-diagram/doc/Part`
 - `@effect-diagram/doc/Patch`
 - `@effect-diagram/doc/Problem`

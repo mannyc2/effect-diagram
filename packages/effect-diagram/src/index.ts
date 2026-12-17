@@ -10,7 +10,7 @@
  * `Layers`, `Manner`, `Mix`, `Move`, `Order`, `Page`, `Player`, `Png`, `Pose`, `Position`, `Preferences`, `Script`,
  * `ScriptTesting`, `Signal`, `Stage`, `ToolState`, `Types`, `Units`, `Video` and `View` (layers.test.ts holds this list
  * to the folder). Of those, modules whose types expose a module Effect 4 marks unstable are tagged unstable: `Agent`,
- * `Assets`, `Cli`, `FontFiles`, `GraphView`, `Layers`, `Png` and `testing`; so is `AgUi`, built on Effect's
+ * `Assets`, `Cli`, `FontFiles`, `GraphView`, `Layers`, `Png`, `Video` and `testing`; so is `AgUi`, built on Effect's
  * experimental AG-UI modules. Each step of the rewrite adds its modules here.
  *
  * @since 1.0.0

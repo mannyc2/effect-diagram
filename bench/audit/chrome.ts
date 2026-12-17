@@ -32,6 +32,18 @@ export class ChromeFailed
   }
 }
 
+/** Where Chrome usually is on this platform, in the order they are tried: macOS's app, else Linux's binaries. */
+const CHROMES: ReadonlyArray<string> = os.platform() === "darwin"
+  ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+  : ["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"]
+
+/** Chrome when neither --chrome nor bench/local.json says: the first of this platform's usual places that exists. */
+export const defaultChrome = Effect.fn("bench/audit/defaultChrome")(function*() {
+  const fs = yield* FileSystem.FileSystem
+  const found = yield* Effect.findFirst(CHROMES, (p) => Effect.orElseSucceed(fs.exists(p), () => false))
+  return Option.getOrElse(found, () => CHROMES[0]!)
+})
+
 /** A call into puppeteer, its rejection as `ChromeFailed` with what it said. */
 const chrome = <A>(call: () => Promise<A>) =>
   Effect.tryPromise({ try: call, catch: (error) => new ChromeFailed({ error: globalThis.String(error) }) })

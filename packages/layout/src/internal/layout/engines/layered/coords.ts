@@ -1,14 +1,17 @@
 /**
  * The layered engine's positions: across the flow by weighted isotonic regression (pool adjacent violators), each
  * node pulled toward its neighbours and the last scene's place, pins and `Align` across honoured and checked; then
- * along the flow, rank by rank, a pinned node where its pin asks when the rank before allows.
+ * along the flow, rank by rank, a pinned node where its pin asks when the rank before allows. Under a sink that takes
+ * `SOLVER`, each positioning pass says how far it moved the nodes in all and how many (`position`), and the check
+ * against the last scene how far the placement strays from it beyond one shift (`still`).
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Layout from "../../layoutTypes.ts"
 import * as P from "../../place.ts"
-import { type State, vf, vi } from "./state.ts"
+import { ENGINE, movedSince, type State, vf, vi } from "./state.ts"
 
 const { v } = P
 
@@ -57,7 +60,7 @@ const place = (st: State, layer: ReadonlyArray<number>, want: Float64Array, weig
 const pull = (n: number, u: number, o: number): number => (u >= n && o >= n ? 8 : u >= n || o >= n ? 2 : 1)
 
 /** One positioning pass over every layer, pulling each node toward its neighbours (mode 0 up, 1 down, 2 both). */
-export const position = (st: State, mode: number): number => {
+const pass = (st: State, mode: number): number => {
   const { want, weight } = st.scratch
   const { anchor, down, downStart, n, pinU, up, upStart, x } = st
   const L = st.layers.length
@@ -100,6 +103,21 @@ export const position = (st: State, mode: number): number => {
   return work
 }
 
+/**
+ * One positioning pass (`pass`); said to a sink that takes `SOLVER` as the `position` round: how far it moved the
+ * nodes in all, and how many moved more than half a pixel.
+ */
+export const position = (st: State, mode: number): number => {
+  const { seen, sink, x } = st
+  if (seen !== undefined) seen.set(x)
+  const work = pass(st, mode)
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 && seen !== undefined) {
+    const { moved, total } = movedSince(seen, x, st.n)
+    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "position", round: st.pass, value: total, moved })
+  }
+  return work
+}
+
 /** Each rank packed from zero, its nodes a gap apart: where positioning starts. */
 export const pack = (st: State): void => {
   for (const layer of st.layers) {
@@ -131,6 +149,10 @@ export const still = (st: State): boolean => {
       sum = sum + d
       count = count + 1
     }
+  }
+  const { sink } = st
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
+    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "still", round: 0, value: Math.max(0, hi - lo) })
   }
   if (hi - lo <= 1e-6) return true
   st.pinU.set(pins)

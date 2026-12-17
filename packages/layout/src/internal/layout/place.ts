@@ -3,6 +3,7 @@
  * slots, cycle-free `groupTree`, `dirTransform`, `recallAxes`, and plain routes that honour `Port` sides.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import { rounded, straight } from "./geom.ts"
@@ -379,12 +380,64 @@ export const finishPlaced = (
   return { width, height, x, y, routes: routeAll(graph, index, x, y, size.w, size.h), groups: NONE, unmet }
 }
 
-/** An engine that places in one step. */
-export const once = (graph: Graph, place: () => Placed): Kernel.Run<Placed> =>
+/**
+ * An engine that places in one step. Under a sink that takes `SOLVER`, read where the run starts, the step says so as
+ * the engine's one round (`done`, the nodes it placed): `engine` names it (`layout/<engine>`).
+ */
+export const once = (graph: Graph, place: () => Placed, engine: string, sink?: Observe.Sink): Kernel.Run<Placed> =>
   Kernel.make({
-    init: () => undefined,
-    step: () => ({ units: graph.nodes.length + graph.edges.length + 1, done: place() })
+    init: () => sink,
+    step: (said) => {
+      const done = place()
+      if (said !== undefined && (said.mask & Observe.SOLVER) !== 0) {
+        said.emit({
+          _tag: "EngineRound",
+          engine: `layout/${engine}`,
+          phase: "done",
+          round: 1,
+          value: graph.nodes.length
+        })
+      }
+      return { units: graph.nodes.length + graph.edges.length + 1, done }
+    }
   })
+
+/**
+ * A placement as a pass snapshot holds it (`Observe.PassSnapshot`, for `PASS`): each placed node's box by its left and
+ * top edges and its size (`Size` rules applied, as the engines place them), each group's box it has, and each line's
+ * route as its points; anything not finite is left out. Made only behind a sink that takes `PASS`.
+ */
+export const snapshot = (stage: string, pass: number, graph: Graph, placed: Placed): Observe.Event => {
+  const { h, w } = sizes(graph, indexOf(graph))
+  const boxes: Array<Observe.Box> = []
+  Array.forEach(graph.nodes, (node, i) => {
+    const box = {
+      id: node.id,
+      x: v(placed.x, i) - v(w, i) / 2,
+      y: v(placed.y, i) - v(h, i) / 2,
+      w: v(w, i),
+      h: v(h, i)
+    }
+    if (i < placed.x.length && allFinite([box.x, box.y, box.w, box.h])) boxes.push(box)
+  })
+  Array.forEach(graph.groups, (group, i) => {
+    const box = { id: group.id, x: v(placed.groups, i * 4), y: v(placed.groups, i * 4 + 1) }
+    const size = { w: v(placed.groups, i * 4 + 2), h: v(placed.groups, i * 4 + 3) }
+    if (size.w > 0 && allFinite([box.x, box.y, size.w, size.h])) boxes.push({ ...box, ...size })
+  })
+  const routes: Array<Observe.Route> = []
+  Array.forEach(graph.edges, (edge, k) => {
+    const points = placed.routes[k] ?? NONE
+    if (points.length > 0 && allFinite(points)) routes.push({ id: edge.id, points: Array.fromIterable(points) })
+  })
+  return { _tag: "PassSnapshot", stage, pass, boxes, routes }
+}
+
+/** Whether every number is finite. */
+const allFinite = (values: ArrayLike<number>): boolean => {
+  for (let i = 0; i < values.length; i++) if (!finite(values[i])) return false
+  return true
+}
 
 /** Adjacency lists by node index, skipping self loops; undirected by default. */
 export const adjOf = (

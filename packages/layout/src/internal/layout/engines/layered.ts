@@ -3,9 +3,12 @@
  * toward their edges, long edges split into dummies (a label rides a dummy on a half rank), barycentre sweeps scored
  * by crossings, and positions across the flow by weighted isotonic regression (pool adjacent violators). Plain
  * typed-array code in resumable phases, laid out top to bottom and turned for the direction at the end: the state in
- * `layered/state.ts`, the phases in `rank.ts`, `order.ts`, `coords.ts` and `route.ts` beside it.
+ * `layered/state.ts`, the phases in `rank.ts`, `order.ts`, `coords.ts` and `route.ts` beside it. Under a sink that
+ * takes `SOLVER` (`RunOptions.sink`), the run says its rounds: its ranks, each sweep's crossings, the order it kept,
+ * each positioning pass's moves, and its restarts and checks against the last scene.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as G from "../graphOps.ts"
 import type * as Layout from "../layoutTypes.ts"
@@ -14,27 +17,46 @@ import { pack, position, still } from "./layered/coords.ts"
 import { kept, restart, sweep } from "./layered/order.ts"
 import { ranks } from "./layered/rank.ts"
 import { finish } from "./layered/route.ts"
-import { setup, type State } from "./layered/state.ts"
+import { ENGINE, setup, type State } from "./layered/state.ts"
 
 const { v } = P
 
-/** One step: order sweeps, then positioning passes (and a check against the last scene), then the lines. */
-const advance = (st: State): { readonly units: number; readonly done?: Layout.Placed | undefined } => {
-  if (st.phase < 0) {
-    st.phase = 0
-    const units = st.n + st.g.edges.length + st.N
-    return st.n === 0 ? { units, done: { ...P.empty(st.g), labels: P.NONE } } : { units }
+type Stepped = { readonly units: number; readonly done?: Layout.Placed | undefined }
+
+/** The first step: the ranks made (said as the `rank` round, their count), and nothing more to do with no nodes. */
+const begin = (st: State): Stepped => {
+  st.phase = 0
+  const { sink } = st
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
+    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "rank", round: 0, value: st.layers.length })
   }
+  const units = st.n + st.g.edges.length + st.N
+  return st.n === 0 ? { units, done: { ...P.empty(st.g), labels: P.NONE } } : { units }
+}
+
+/**
+ * The sweeps' end: the best order kept (said as the `kept` round, after the sweeps it took, with its crossings), then
+ * a restart from the last scene's order when the best drops it, else positioning.
+ */
+const endOrder = (st: State): void => {
+  st.layers = st.best
+  const { sink } = st
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
+    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "kept", round: st.sweep, value: st.bestCross })
+  }
+  if (st.recall === 1 && !kept(st)) restart(st)
+  else {
+    pack(st)
+    st.phase = 1
+  }
+}
+
+/** One step: order sweeps, then positioning passes (and a check against the last scene), then the lines. */
+const advance = (st: State): Stepped => {
+  if (st.phase < 0) return begin(st)
   if (st.phase === 0) {
     const units = sweep(st, st.sweep % 2 === 0)
-    if (++st.sweep >= 12 || st.stale >= 4 || st.bestCross === 0) {
-      st.layers = st.best
-      if (st.recall === 1 && !kept(st)) restart(st)
-      else {
-        pack(st)
-        st.phase = 1
-      }
-    }
+    if (++st.sweep >= 12 || st.stale >= 4 || st.bestCross === 0) endOrder(st)
     return { units }
   }
   if (st.phase === 1) {
@@ -77,5 +99,5 @@ export const leastExtent = (g: Layout.Graph, s: Layout.Spacing): number => {
 export const layered: Layout.Engine = {
   name: "layered",
   honors: ["Pin", "Order", "Rank", "Align", "Port", "Group", "Size", "Nudge"],
-  run: (graph, spacing) => Kernel.make({ init: () => setup(graph, spacing), step: advance })
+  run: (graph, spacing, options) => Kernel.make({ init: () => setup(graph, spacing, options?.sink), step: advance })
 }

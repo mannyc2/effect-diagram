@@ -5,14 +5,20 @@
  *
  * A request's node whose id another node names as its `parent` is a group, laid out round its members as the
  * composer lays groups out; an edge to or from a group has no route here (the built-in engines route node to node).
+ *
+ * Under the sink in effect (`Observe.Current`, read once a solve): an engine run in slices is handed it, bound to the
+ * solve's span, for its rounds and passes; `singlePass` says each lookup's hit or miss (`CacheOp`, cache
+ * `layout/solver`); and `solveAll` says each batch it gathers (`WideEvent`, unit `layout/solver/batch`).
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
 import * as Cache from "effect/Cache"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
+import * as Hash from "effect/Hash"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -102,14 +108,19 @@ export const meet = (all: ReadonlyArray<Solver.Capabilities>): Solver.Capabiliti
   }
 }
 
-/** Runs an engine on a graph: in slices within the fiber's budget, or by waiting for it. */
+/** The categories an engine run says anything in: its passes and its rounds. */
+const RUN = Observe.PASS | Observe.SOLVER
+
+/**
+ * Runs an engine on a graph: in slices within the fiber's budget, handed the sink in effect (bound to the solve's
+ * span) when it takes the engine's passes or rounds; or by waiting for it.
+ */
 const place = (engine: Engine | EffectEngine, request: Read, pool: ReadonlyArray<Engine>) =>
   isEffectEngine(engine)
     ? engine.effect(request.graph, request.spacing)
-    : Effect.flatMap(
-      Kernel.Budget,
-      (budget) =>
-        Kernel.sliced(engine.run(request.graph, request.spacing, { engines: pool }), Kernel.limits(budget)).pipe(
+    : Effect.flatMap(Kernel.Budget, (budget) =>
+      Effect.flatMap(Observe.bound(RUN), (sink) =>
+        Kernel.sliced(engine.run(request.graph, request.spacing, { engines: pool, sink }), Kernel.limits(budget)).pipe(
           Effect.mapError((over) =>
             failure(
               engine.name,
@@ -117,8 +128,7 @@ const place = (engine: Engine | EffectEngine, request: Read, pool: ReadonlyArray
               "NotConverged"
             )
           )
-        )
-    )
+        )))
 
 /**
  * A solver over engines: a request goes to the engine its `kind` names, else to the first. It says what all of them
@@ -230,8 +240,26 @@ export const route = <E1, R1, E2, R2>(
   )
 
 /**
+ * A lookup in a solver's cache, said to the sink in effect when it takes `CACHE`: a hit when the cache holds the
+ * request already (solved, or being solved), else a miss, keyed by the request's hash.
+ */
+const lookup = (
+  cache: Cache.Cache<Solver.LayoutRequest, Solver.Placed, Solver.LayoutError>,
+  request: Solver.LayoutRequest
+) =>
+  Effect.flatMap(
+    Observe.bound(Observe.CACHE),
+    (sink) =>
+      sink === undefined ? Cache.get(cache, request) : Effect.flatMap(Cache.has(cache, request), (hit) => {
+        sink.emit({ _tag: "CacheOp", cache: "layout/solver", op: hit ? "hit" : "miss", key: `${Hash.hash(request)}` })
+        return Cache.get(cache, request)
+      })
+  )
+
+/**
  * The solver a layer builds, run at most once per distinct request: equal requests (`Equal.equals`, structural on
- * plain data), concurrent or later, share one solve (an `effect/Cache` of up to `capacity` placements).
+ * plain data), concurrent or later, share one solve (an `effect/Cache` of up to `capacity` placements). Each lookup
+ * says its hit or miss to a sink that takes `CACHE`.
  */
 export const singlePass = <E, R>(
   layer: Layer.Layer<Solver.Solver, E, R>,
@@ -242,7 +270,7 @@ export const singlePass = <E, R>(
     Effect.gen(function*() {
       const inner = yield* built(layer)
       const cache = yield* Cache.make({ capacity, lookup: (request: Solver.LayoutRequest) => inner.solve(request) })
-      const cached: Shape = { capabilities: inner.capabilities, solve: (request) => Cache.get(cache, request) }
+      const cached: Shape = { capabilities: inner.capabilities, solve: (request) => lookup(cache, request) }
       return Solver.Solver.of(marked(cached, builtinsMark(inner)))
     })
   )
@@ -262,9 +290,49 @@ export interface SolveAllOptions {
   readonly batch?: number | undefined
 }
 
+/** The fiber's clock's time, in ms by its monotonic reading (a `TestClock` sets it). */
+export const millis = /*#__PURE__*/ Effect.clockWith((clock) =>
+  Effect.sync(() => Number(clock.monotonicTimeNanosUnsafe()) / 1_000_000)
+)
+
+/** The resolver `solveAll` gathers solves by, each solve by `solve`: in batches of at most `batch`, else one batch. */
+const resolverOf = (
+  solve: (entry: Request.Entry<Solve>) => Effect.Effect<Solver.Placed, Solver.LayoutError>,
+  batch: number | undefined
+): RequestResolver.RequestResolver<Solve> => {
+  const each = RequestResolver.fromEffect(solve)
+  return batch === undefined ? each : RequestResolver.batchN(each, batch)
+}
+
+/**
+ * `resolverOf` telling `sink` of each batch it runs (`WideEvent`, unit `layout/solver/batch`): its number, its size
+ * and the solves in it that failed, among `of` distinct requests at most `max` to a batch; ok when none failed, in ms
+ * by the fiber's clock.
+ */
+const toldResolver = (
+  solver: Shape,
+  sink: Observe.Sink,
+  batch: number | undefined,
+  of: number
+): RequestResolver.RequestResolver<Solve> => {
+  const failed = new Set<Solve>()
+  const count = { batches: 0 }
+  const inner = resolverOf(
+    (entry) => Effect.onError(solver.solve(entry.request.request), () => Effect.sync(() => failed.add(entry.request))),
+    batch
+  )
+  return RequestResolver.around(inner, () => millis, (entries, start) =>
+    Effect.map(millis, (end) => {
+      const lost = Array.filter(entries, (entry) => failed.has(entry.request)).length
+      const fields = { batch: count.batches++, size: entries.length, failed: lost, requests: of, max: batch ?? of }
+      sink.emit({ _tag: "WideEvent", unit: "layout/solver/batch", ms: end - start, ok: lost === 0, fields })
+    }))
+}
+
 /**
  * Solves many requests with the solver in context: the distinct ones (`Equal.equals`) concurrently, each once, gathered by a request
- * resolver into batches of at most `batch` whose solves run side by side, every request answered in order.
+ * resolver into batches of at most `batch` whose solves run side by side, every request answered in order. Each batch
+ * is said to a sink that takes `WIDE`, read once where the solves start.
  */
 export const solveAll: (
   requests: ReadonlyArray<Solver.LayoutRequest>,
@@ -273,9 +341,11 @@ export const solveAll: (
   "effect-diagram/Layout/solveAll"
 )(function*(requests: ReadonlyArray<Solver.LayoutRequest>, options?: SolveAllOptions) {
   const solver = yield* Solver.Solver
-  const each = RequestResolver.fromEffect((entry: Request.Entry<Solve>) => solver.solve(entry.request.request))
-  const resolver = options?.batch === undefined ? each : RequestResolver.batchN(each, options.batch)
+  const sink = yield* Observe.bound(Observe.WIDE)
   const distinct = Array.dedupeWith(requests, Equal.equals)
+  const resolver = sink === undefined
+    ? resolverOf((entry) => solver.solve(entry.request.request), options?.batch)
+    : toldResolver(solver, sink, options?.batch, distinct.length)
   const solved = yield* Effect.forEach(distinct, (request) => Effect.request(new Solve({ request }), resolver), {
     concurrency: options?.concurrency ?? "unbounded"
   })

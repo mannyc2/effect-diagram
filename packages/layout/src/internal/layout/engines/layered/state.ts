@@ -1,8 +1,9 @@
 /**
  * The state a layered run starts from and works in: ranks and chains, a first order (depth first from the nodes in
  * rank, each rank in the rules' orders across), the rules' pins and orders across, the last scene's positions to keep
- * to, and scratch arrays.
+ * to, scratch arrays, and the sink the run says its rounds to (`RunOptions.sink`, read where it starts).
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as G from "../../graphOps.ts"
 import type * as Layout from "../../layoutTypes.ts"
@@ -14,6 +15,32 @@ const { v } = P
 export const vi = (a: Int32Array, i: number): number => a[i] ?? 0
 /** An entry of a coordinate array, 0 past its end. */
 export const vf = (a: Float64Array, i: number): number => a[i] ?? 0
+
+/** The engine's name in what it says of its rounds (`EngineRound.engine`). */
+export const ENGINE = "layout/layered"
+
+/** How far a node moves, in px, before a positioning pass counts it as moved: the composer's tolerance. */
+const MOVED = 0.5
+
+/**
+ * How the first `n` nodes moved from `seen` to `now`: in all (the sum of each one's distance), and how many moved
+ * past `least`.
+ */
+export const movedSince = (
+  seen: Float64Array,
+  now: ArrayLike<number>,
+  n: number,
+  least = MOVED
+): { readonly total: number; readonly moved: number } => {
+  let total = 0
+  let moved = 0
+  for (let u = 0; u < n; u++) {
+    const d = Math.abs(v(now, u) - v(seen, u))
+    total += d
+    if (d > least) moved++
+  }
+  return { total, moved }
+}
 
 /** The first order: depth first from the nodes in rank, then input, order. */
 const initialOrder = (n: number, c: ReturnType<typeof chains>): Array<Array<number>> => {
@@ -66,7 +93,7 @@ const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: 
   return { pinU, pinV, orderAcross, prevU, recall: old > 1 ? 1 : 0 }
 }
 
-export const setup = (g: Layout.Graph, s: Layout.Spacing) => {
+export const setup = (g: Layout.Graph, s: Layout.Spacing, sink?: Observe.Sink) => {
   const n = g.nodes.length
   const dir = g.direction
   const { sign, tb } = P.dirTransform(dir)
@@ -118,7 +145,10 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing) => {
     unmet,
     index,
     anchor: f64().fill(NaN),
-    scratch
+    scratch,
+    sink,
+    /** Each node's place before a round, to measure the round by: made only when the sink takes `SOLVER`. */
+    seen: sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 ? f64() : undefined
   }
 }
 /** A layered run's state. */

@@ -1,16 +1,19 @@
 /**
  * The solver contract kept by ELK (the Eclipse Layout Kernel, as elkjs): a request written as ELK's JSON graph, with
  * every coordinate in the root's frame, and its answer decoded back (`effect/Schema`, no casts) as boxes, polylines,
- * label centres and port places.
+ * label centres and port places. Under a sink that takes `WIDE` (`Observe.Current`), each ELK layout and each decode
+ * of its answer is a wide event (`layout/elk/layout`, `layout/elk/decode`), timed by the fiber's clock.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import { cycleError, parentCycle, parentsOf } from "./solver.ts"
+import { cycleError, millis, parentCycle, parentsOf } from "./solver.ts"
 
 /** What a solve needs of ELK: elkjs's `layout`, in process or behind a worker. */
 export interface Api {
@@ -239,16 +242,47 @@ export const placedOf = (request: Solver.LayoutRequest, out: Out): Solver.Placed
   }
 }
 
-/** The solver contract over an ELK: each request laid out once by `layout`, its failure a `LayoutError`. */
+/** `self` as a wide event `unit` to `sink`: its ms by the fiber's clock, whether it succeeded, and `fields`. */
+const timed = <A, E>(self: Effect.Effect<A, E>, sink: Observe.Sink, unit: string, fields: Observe.Attrs) =>
+  Effect.flatMap(millis, (start) =>
+    Effect.onExit(self, (exit) =>
+      Effect.map(millis, (end) => {
+        sink.emit({ _tag: "WideEvent", unit, ms: end - start, ok: Exit.isSuccess(exit), fields })
+      })))
+
+/**
+ * One request laid out by ELK and its answer decoded; each step a wide event to `sink` when given (one that takes
+ * `WIDE`), with the request's kind, ELK's algorithm and the request's nodes and edges.
+ */
+const layout = (api: Api, request: Solver.LayoutRequest, sink: Observe.Sink | undefined) => {
+  const asked = Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure(String(e)) })
+  const decoded = (out: unknown) => Effect.mapError(decode(out), (e) => failure(e.message))
+  if (sink === undefined) return Effect.flatMap(asked, decoded)
+  const fields = {
+    kind: request.kind,
+    algorithm: ALGORITHMS[request.kind] ?? "layered",
+    nodes: request.nodes.length,
+    edges: request.edges.length
+  }
+  return Effect.flatMap(
+    timed(asked, sink, "layout/elk/layout", fields),
+    (out) => timed(decoded(out), sink, "layout/elk/decode", fields)
+  )
+}
+
+/**
+ * The solver contract over an ELK: each request laid out once by `layout`, its failure a `LayoutError`; told to the
+ * sink in effect, read once a solve, when it takes `WIDE`.
+ */
 export const solverOf = (api: Api): Context.Service.Shape<typeof Solver.Solver> => ({
   capabilities,
   solve: (request) =>
     Option.match(parentCycle(request), {
       onSome: (cycle) => Effect.fail(cycleError(cycle)),
       onNone: () =>
-        Effect.tryPromise({ try: () => api.layout(graphOf(request)), catch: (e) => failure(String(e)) }).pipe(
-          Effect.flatMap((out) => Effect.mapError(decode(out), (e) => failure(e.message))),
-          Effect.map((out) => placedOf(request, out))
+        Effect.flatMap(
+          Observe.bound(Observe.WIDE),
+          (sink) => Effect.map(layout(api, request, sink), (out) => placedOf(request, out))
         )
     })
 })

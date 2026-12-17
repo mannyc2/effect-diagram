@@ -5,6 +5,7 @@
  * enters the other box from the same side: three straight legs, corners rounded. `tb` (from `P.dirTransform`) says
  * the lane is vertical: its place is an x, and the legs leave and enter at a y.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as G from "./geom.ts"
@@ -50,6 +51,60 @@ interface Detour {
 }
 /** One end of a detour at a box's side, and how long that side is. */
 type Leg = { readonly detour: Detour; readonly atStart: boolean; readonly length: number }
+
+/**
+ * What one line's detour search did, kept only while a sink takes `SOLVER`: its tries over every side it tried, the
+ * parts it weighed (in its legs' reach or on its lanes), and while the sink takes `PASS` too, each lane it cast as a
+ * ray (`x1, y1, x2, y2`).
+ */
+interface Tally {
+  tries: number
+  readonly weighed: Set<G.Box4>
+  readonly rays: Array<number> | undefined
+}
+
+/** A line's detour search to count under `sink`, which takes `SOLVER`: its rays kept when it takes `PASS` too. */
+const tallyOf = (sink: Observe.Sink): Tally => ({
+  tries: 0,
+  weighed: new Set(),
+  rays: (sink.mask & Observe.PASS) !== 0 ? [] : undefined
+})
+
+/** Parts a search weighed, counted once each. */
+const weigh = (tally: Tally, boxes: ReadonlyArray<G.Box4>): void => {
+  for (const box of boxes) tally.weighed.add(box)
+}
+
+/** A lane cast from `lo` to `hi` along the flow, and the parts on it: weighed, and kept as a ray when rays are. */
+const cast = (tally: Tally, tb: boolean, lane: number, lo: number, hi: number, hit: ReadonlyArray<G.Box4>): void => {
+  weigh(tally, hit)
+  if (tally.rays === undefined) return
+  if (tb) tally.rays.push(lane, lo, lane, hi)
+  else tally.rays.push(lo, lane, hi, lane)
+}
+
+/**
+ * A line's detour search said to the sink (`DetourStep`): its tries, whether they ran out with no clear detour (the
+ * line then keeps its route through the parts), the parts it weighed, and its rays when it kept them.
+ */
+const tell = (sink: Observe.Sink, edge: string, tally: Tally, found: boolean): void => {
+  const { rays, tries } = tally
+  const obstacles = tally.weighed.size
+  sink.emit(
+    rays === undefined
+      ? { _tag: "DetourStep", edge, tries, exhausted: !found, obstacles }
+      : { _tag: "DetourStep", edge, tries, exhausted: !found, obstacles, rays }
+  )
+}
+
+/** The lane moved out past each part it ran into, `gap` beyond it on the detour's side. */
+const pastHits = (hit: ReadonlyArray<G.Box4>, lane: number, tb: boolean, side: number, gap: number): number => {
+  let at = lane
+  for (const box of hit) {
+    at = side < 0 ? Math.min(at, (tb ? box[0] : box[1]) - gap) : Math.max(at, (tb ? box[2] : box[3]) + gap)
+  }
+  return at
+}
 
 const scanOut = (center: number, maxDist: number, ok: (at: number) => boolean): number | undefined => {
   if (ok(center)) return center
@@ -167,14 +222,23 @@ const uvRect = (
 
 /**
  * Where along a box's side a leg from it (at `from` across the flow) to the lane at `lane` runs clear: its middle, or
- * the nearest place within 35% of the side's length either way; none when every one is blocked.
+ * the nearest place within 35% of the side's length either way; none when every one is blocked. A search being counted
+ * (`tally`) weighs the parts in the leg's reach.
  */
-const clearLeg = (box: P.Box, tb: boolean, query: Obstacles, from: number, lane: number): number | undefined => {
+const clearLeg = (
+  box: P.Box,
+  tb: boolean,
+  query: Obstacles,
+  from: number,
+  lane: number,
+  tally: Tally | undefined
+): number | undefined => {
   const length = tb ? box[3] : box[2]
   const middle = tb ? box[1] : box[0]
   const lo = Math.min(from, lane)
   const hi = Math.max(from, lane)
   const near = uvRect(query, tb, lo, hi, middle - length * 0.35 - 1, middle + length * 0.35 + 1)
+  if (tally !== undefined) weigh(tally, near)
   return scanOut(
     middle,
     length * 0.35,
@@ -188,7 +252,8 @@ type Sided = Detour & { readonly cost: number }
 /**
  * The bracket detour round `side` (-1 or 1) of boxes `a` and `b`: its lane starts a `gap` past the outer of their
  * sides and moves out past each obstacle on it, until both legs and the lane run clear (and `past`, when given, keeps
- * it where it is), at most 24 tries; none when a leg finds no clear place, or the lane ends below `min`.
+ * it where it is), at most 24 tries; none when a leg finds no clear place, or the lane ends below `min`. A search
+ * being counted (`tally`) is told its tries, the parts it weighs and the lanes it casts.
  */
 const bracketSide = (
   a: P.Box,
@@ -198,7 +263,8 @@ const bracketSide = (
   query: Obstacles,
   gap: number,
   min: number,
-  past: ((tb: boolean, side: number, lane: number, lo: number, hi: number) => number) | undefined
+  past: ((tb: boolean, side: number, lane: number, lo: number, hi: number) => number) | undefined,
+  tally: Tally | undefined
 ): Sided | undefined => {
   const start = tb ? a[0] + (side * a[2]) / 2 : a[1] + (side * a[3]) / 2
   const end = tb ? b[0] + (side * b[2]) / 2 : b[1] + (side * b[3]) / 2
@@ -206,27 +272,29 @@ const bracketSide = (
   let leaveAt = tb ? a[1] : a[0]
   let enterAt = tb ? b[1] : b[0]
   let clear = false
-  for (let tries = 0; tries < 24 && !clear; tries++) {
-    const leave = clearLeg(a, tb, query, start, lane)
-    const enter = clearLeg(b, tb, query, end, lane)
-    if (leave === undefined || enter === undefined) return undefined
+  let tries = 0
+  for (; tries < 24 && !clear; tries++) {
+    const leave = clearLeg(a, tb, query, start, lane, tally)
+    const enter = clearLeg(b, tb, query, end, lane, tally)
+    if (leave === undefined || enter === undefined) {
+      if (tally !== undefined) tally.tries += tries + 1
+      return undefined
+    }
     leaveAt = leave
     enterAt = enter
     const lo = Math.min(leaveAt, enterAt)
     const hi = Math.max(leaveAt, enterAt)
     const hit = uvRect(query, tb, lane, lane, lo, hi)
+    if (tally !== undefined) cast(tally, tb, lane, lo, hi, hit)
     clear = hit.length === 0
-    for (const box of hit) {
-      lane = side < 0
-        ? Math.min(lane, (tb ? box[0] : box[1]) - gap)
-        : Math.max(lane, (tb ? box[2] : box[3]) + gap)
-    }
+    lane = pastHits(hit, lane, tb, side, gap)
     const free = clear && past !== undefined ? past(tb, side, lane, lo, hi) : lane
     if (free !== lane) {
       lane = free
       clear = false
     }
   }
+  if (tally !== undefined) tally.tries += tries
   return clear && lane >= min
     ? {
       blocks: query,
@@ -242,7 +310,10 @@ const bracketSide = (
     : undefined
 }
 
-/** The cheaper of the bracket detours round either side of two boxes (the near side on a tie), or none. */
+/**
+ * The cheaper of the bracket detours round either side of two boxes (the near side on a tie), or none; both sides'
+ * searches counted in `tally` when it is given.
+ */
 const bracket = (
   a: P.Box,
   b: P.Box,
@@ -250,11 +321,12 @@ const bracket = (
   query: Obstacles,
   gap: number,
   min = -Infinity,
-  past?: (tb: boolean, side: number, lane: number, lo: number, hi: number) => number
+  past?: (tb: boolean, side: number, lane: number, lo: number, hi: number) => number,
+  tally?: Tally
 ): Detour | undefined => {
   const { tb } = P.dirTransform(dir)
-  const near = bracketSide(a, b, tb, -1, query, gap, min, past)
-  const far = bracketSide(a, b, tb, 1, query, gap, min, past)
+  const near = bracketSide(a, b, tb, -1, query, gap, min, past, tally)
+  const far = bracketSide(a, b, tb, 1, query, gap, min, past, tally)
   return near === undefined || (far !== undefined && far.cost < near.cost) ? far : near
 }
 
@@ -339,7 +411,30 @@ export const boxesAround = (k: DetourCtx, out: DetourOut): void => {
   }
 }
 
-export const reroute = (k: DetourCtx, out: DetourOut): void => {
+/**
+ * The bracket detour round boxes `a` and `b` of a line between groups that runs through a part in its way, its groups
+ * among the obstacles; its search said to a sink that takes `SOLVER` (`DetourStep`).
+ */
+const crossing = (
+  k: DetourCtx,
+  ix: Boxes,
+  e: Layout.Graph["edges"][number],
+  a: P.Box,
+  b: P.Box,
+  dir: Layout.Direction,
+  sink: Observe.Sink | undefined
+): Detour | undefined => {
+  const tally = sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 ? tallyOf(sink) : undefined
+  const d = bracket(a, b, dir, obstaclesFor(k, ix, e.from, e.to, true), k.edgeGap, undefined, undefined, tally)
+  if (sink !== undefined && tally !== undefined) tell(sink, e.id, tally, d !== undefined)
+  return d
+}
+
+/**
+ * Each line between groups that runs through a part in its way laid round it as a bracket detour, else drawn
+ * straight between its ends; each search said to `sink` (`DetourStep`, `SOLVER`).
+ */
+export const reroute = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void => {
   let ix: Boxes | undefined
   const detours: Array<{ readonly i: number; readonly d: Detour }> = []
   const legsAt = new Map<string, Array<Leg>>()
@@ -360,7 +455,7 @@ export const reroute = (k: DetourCtx, out: DetourOut): void => {
     )
     ix ??= indexBoxes(k, out)
     const d = throughBoxes(r, obstaclesFor(k, ix, e.from, e.to, false))
-      ? bracket(a, b, dir, obstaclesFor(k, ix, e.from, e.to, true), k.edgeGap)
+      ? crossing(k, ix, e, a, b, dir, sink)
       : undefined
     if (d === undefined) {
       out.routes[i] = r
@@ -418,7 +513,11 @@ const placeDetourLabels = (
   }
 }
 
-export const around = (k: DetourCtx, out: DetourOut): void => {
+/**
+ * Each line whose route runs through a part laid round the parts in its way as a bracket detour, across or along
+ * the flow, whichever costs less, clear of the lanes laid before it; each search said to `sink` (`DetourStep`).
+ */
+export const around = (k: DetourCtx, out: DetourOut, sink?: Observe.Sink): void => {
   let ix: Boxes | undefined
   const gap = k.edgeGap
   const wanted = Array.flatMap(k.graph.edges, (e, i) => {
@@ -455,9 +554,11 @@ export const around = (k: DetourCtx, out: DetourOut): void => {
   for (const { a, b, blocks, e, i } of wanted) {
     const sz = e.label ?? { width: 0, height: 0 }
     const h = sz.height / 2
-    const tb = bracket(a, b, "TB", blocks, gap, sz.width / 2, past(h))
-    const lr = bracket(a, b, "LR", blocks, Math.max(gap, h + 4), h, past(h))
+    const tally = sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 ? tallyOf(sink) : undefined
+    const tb = bracket(a, b, "TB", blocks, gap, sz.width / 2, past(h), tally)
+    const lr = bracket(a, b, "LR", blocks, Math.max(gap, h + 4), h, past(h), tally)
     const d = tb === undefined || (lr !== undefined && cost(lr) < cost(tb)) ? lr : tb
+    if (sink !== undefined && tally !== undefined) tell(sink, e.id, tally, d !== undefined)
     if (d === undefined) continue
     lanes.push({ d, half: d.tb ? 0 : h })
     detours.push({ i, d })

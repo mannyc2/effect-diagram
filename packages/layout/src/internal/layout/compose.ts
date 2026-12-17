@@ -4,6 +4,7 @@
  * least width a composed placement spans. Plain.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -28,8 +29,38 @@ type Tag = Layout.Tag
 type Composed = ReturnType<typeof finish>
 type RunState = {
   readonly k: K
+  /** Where the run says what it does (`RunOptions.sink`), read where it starts. */
+  readonly sink: Observe.Sink | undefined
   li: number
   cur?: { readonly level: Level; readonly run: Kernel.Run<Placed> } | undefined
+}
+
+/**
+ * A level laid out, said to the sink: as the composer's round (`EngineRound`, `SOLVER`: the level's engine, its index
+ * in the order the levels are laid out, the parts it placed) and as a pass (`PassSnapshot`, `PASS`: its placement, in
+ * its own frame, staged by its engine).
+ */
+const saidLevel = (sink: Observe.Sink | undefined, level: Level, index: number): void => {
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
+    const value = level.graph.nodes.length
+    sink.emit({ _tag: "EngineRound", engine: "layout/compose", phase: level.engine.name, round: index, value })
+  }
+  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+    sink.emit(P.snapshot(`layout/${level.engine.name}`, index, level.graph, level.placed))
+  }
+}
+
+/**
+ * The levels put together (`finish`), its detours said to the sink; and under `PASS`, the whole placement as the
+ * composer's pass (`layout/compose`), numbered after the levels': groups boxed, lines routed, moved to start at zero.
+ */
+const finished = (s: RunState): Composed => {
+  const composed = finish(s.k, s.sink)
+  const sink = s.sink
+  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+    sink.emit(P.snapshot("layout/compose", s.k.order.length, s.k.graph, composed.placed))
+  }
+  return composed
 }
 
 const compose = (
@@ -43,11 +74,12 @@ const compose = (
   Kernel.make({
     init: (): RunState => ({
       k: structure(engine, graph, spacing, pointer, flatOnly, poolOf(options?.engines)),
+      sink: options?.sink,
       li: 0
     }),
     step: (s, budget) => {
       const id = s.k.order[s.li]
-      if (id === undefined) return { units: 0, done: finish(s.k) }
+      if (id === undefined) return { units: 0, done: finished(s) }
       if (s.cur === undefined) {
         const level = build(s.k, id)
         const sp = level.gap === undefined ? spacing : { ...spacing, node: level.gap }
@@ -64,8 +96,9 @@ const compose = (
         : { ...P.withRoutes(level.graph, placed), unmet: [...placed.unmet, ...verify(level.graph, placed, fe.honors)] }
       measure(s.k, level)
       s.k.levels.set(level.id, level)
+      saidLevel(s.sink, level, s.li)
       s.cur = undefined
-      return ++s.li >= s.k.order.length ? { units, done: finish(s.k) } : { units }
+      return ++s.li >= s.k.order.length ? { units, done: finished(s) } : { units }
     }
   })
 

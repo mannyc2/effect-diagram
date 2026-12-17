@@ -1,8 +1,11 @@
 /**
  * The stress engine for one flat level: stress majorization (Gansner, Koren and North, 2004) with overlap removal and
  * recall from `Graph.previous`. Honours Pin, Align, Distribute, Gap, Near and Size; the composer adds groups/nudges.
+ * Under a sink that takes `SOLVER` (`RunOptions.sink`), each round says its stress and the parts it moved (`stress`),
+ * and each pass of overlap removal the pairs it pushed apart (`separate`).
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import type * as Layout from "../layoutTypes.ts"
@@ -13,9 +16,19 @@ const STILL = 0.1
 const SETTLED = 1e-4
 const PASSES = 400
 const GOLDEN = 2.399963229728653
+const ENGINE = "layout/stress"
 
-/** Each pair's wanted distance and weight, the start, and the axes pins hold. */
-const setup = (graph: Layout.Graph, spacing: Layout.Spacing) => {
+/**
+ * What a run measures its rounds by, made only when its sink takes `SOLVER`: each part's place before the round (x
+ * then y), and the rounds so far.
+ */
+interface Watch {
+  readonly seen: Float64Array
+  round: number
+}
+
+/** Each pair's wanted distance and weight, the start, and the axes pins hold; and the sink the run says its rounds to. */
+const setup = (graph: Layout.Graph, spacing: Layout.Spacing, sink: Observe.Sink | undefined) => {
   const n = graph.nodes.length
   const index = P.indexOf(graph)
   const size = P.sizes(graph, index)
@@ -77,7 +90,10 @@ const setup = (graph: Layout.Graph, spacing: Layout.Spacing) => {
       fy[i] = 1
     }
   })
-  return { n, index, size, D, W, x, y, fx, fy, rounds: 0, last: Infinity, unit }
+  const watch: Watch | undefined = sink !== undefined && (sink.mask & Observe.SOLVER) !== 0
+    ? { seen: new Float64Array(n * 2), round: 0 }
+    : undefined
+  return { n, index, size, D, W, x, y, fx, fy, rounds: 0, last: Infinity, unit, sink, watch }
 }
 type State = ReturnType<typeof setup>
 type Seeds = { readonly x: Float64Array; readonly y: Float64Array; readonly all: boolean }
@@ -229,13 +245,29 @@ const round = (s: State, rules: ReadonlyArray<Layout.Rule>): readonly [number, n
   return [moved, stress]
 }
 
-/** Parts that overlap pushed apart along the axis of least overlap left free by pins, a pixel past touching. */
+/**
+ * A round said to the sink: its stress, and the parts that moved more than `STILL` on either axis since `watch.seen`
+ * was taken.
+ */
+const tellRound = (sink: Observe.Sink, s: State, watch: Watch, value: number): void => {
+  let moved = 0
+  for (let i = 0; i < s.n; i++) {
+    const far = Math.max(Math.abs(P.v(s.x, i) - P.v(watch.seen, i)), Math.abs(P.v(s.y, i) - P.v(watch.seen, s.n + i)))
+    if (far > STILL) moved++
+  }
+  sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "stress", round: watch.round++, value, moved })
+}
+
+/**
+ * Parts that overlap pushed apart along the axis of least overlap left free by pins, a pixel past touching, pass by
+ * pass until none do; each pass said to a sink that takes `SOLVER` with the pairs it pushed apart.
+ */
 const separate = (s: State, gap: number): void => {
-  const { fx, fy, n, size, x, y } = s
+  const { fx, fy, n, sink, size, x, y } = s
   const order = P.indices(n)
   const left = (i: number) => P.v(x, i) - P.v(size.w, i) / 2
-  for (let pass = 0, again = true; pass < PASSES && again; pass++) {
-    again = false
+  for (let pass = 0, pushed = 1; pass < PASSES && pushed > 0; pass++) {
+    pushed = 0
     order.sort((a, b) => left(a) - left(b))
     for (let a = 0; a < n; a++) {
       const i = P.v(order, a)
@@ -249,7 +281,7 @@ const separate = (s: State, gap: number): void => {
         const freeX = fx[i] === 0 || fx[j] === 0
         const freeY = fy[i] === 0 || fy[j] === 0
         if (ox <= 0.5 || oy <= 0.5 || (!freeX && !freeY)) continue
-        again = true
+        pushed++
         const [p, fixed, o, d] = (ox < oy && freeX) || !freeY ? [x, fx, ox + 1, dx] : [y, fy, oy + 1, dy]
         const mi = 1 - P.v(fixed, i)
         const mj = 1 - P.v(fixed, j)
@@ -259,6 +291,9 @@ const separate = (s: State, gap: number): void => {
         p[i] = pi
         p[j] = pj
       }
+    }
+    if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
+      sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "separate", round: pass, value: pushed })
     }
   }
 }
@@ -275,17 +310,25 @@ const finish = (graph: Layout.Graph, s: State, spacing: Layout.Spacing): Layout.
 export const stress: Layout.Engine = {
   name: "stress",
   honors: ["Pin", "Align", "Distribute", "Gap", "Near", "Group", "Size", "Nudge"],
-  run: (graph, spacing) =>
+  run: (graph, spacing, options) =>
     graph.nodes.length === 0 ? Kernel.done(P.empty(graph)) : Kernel.make({
       init: () => {
-        const s = setup(graph, spacing)
+        const s = setup(graph, spacing, options?.sink)
         const seeds = recall(graph, s)
         if (seeds !== undefined && !seeds.all) seed(s, seeds)
         return { s, again: seeds?.all === true ? seeds : undefined }
       },
       step: (at) => {
         const { s } = at
+        const { sink, watch } = s
+        if (watch !== undefined) {
+          watch.seen.set(s.x)
+          watch.seen.set(s.y, s.n)
+        }
         const [moved, st] = round(s, graph.rules)
+        if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 && watch !== undefined) {
+          tellRound(sink, s, watch, st)
+        }
         const settled = moved < STILL || Math.abs(s.last - st) < SETTLED * s.last || ++s.rounds >= ROUNDS
         s.last = st
         const done = settled ? finish(graph, s, spacing) : undefined

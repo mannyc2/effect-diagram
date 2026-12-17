@@ -124,5 +124,5 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
 export const radial: Layout.Engine = {
   name: "radial",
   honors: ["Order", "Rank", "Group", "Size", "Nudge"],
-  run: (graph, spacing) => P.once(graph, () => place(graph, spacing))
+  run: (graph, spacing, options) => P.once(graph, () => place(graph, spacing), "radial", options?.sink)
 }

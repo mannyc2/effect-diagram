@@ -1,10 +1,13 @@
 /**
  * The layered engine's order within ranks: barycentre sweeps, down then up, each scored by its crossings (inversions
  * counted on a Fenwick tree), the best order kept; and a restart from the last scene's order when the best drops it.
+ * Under a sink that takes `SOLVER`, each sweep says its crossings and the nodes it moved (`order`), and a restart the
+ * crossings it starts from (`restart`).
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as P from "../../place.ts"
-import type { State } from "./state.ts"
+import { ENGINE, movedSince, type State } from "./state.ts"
 
 const { v } = P
 const SORT_INSERTION = 256
@@ -61,8 +64,8 @@ const sortLayer = (layer: Array<number>, bary: Float64Array): void => {
   }
 }
 
-/** One barycentre sweep, down or up, then crossings; the best order so far is kept. */
-export const sweep = (st: State, downward: boolean): number => {
+/** Each rank after the first in the sweep's direction sorted by its nodes' barycentres; the work it took. */
+const barycentre = (st: State, downward: boolean): number => {
   const { bary } = st.scratch
   const { pos } = st
   const L = st.layers.length
@@ -85,7 +88,22 @@ export const sweep = (st: State, downward: boolean): number => {
     for (const { t } of st.orderAcross) P.reorder(layer, t)
     for (let i = 0; i < k; i++) pos[layer[i] ?? 0] = i
   }
+  return work
+}
+
+/**
+ * One barycentre sweep, down or up, then crossings; the best order so far is kept. Said to a sink that takes
+ * `SOLVER` as the `order` round: its crossings, and the nodes it moved within their ranks.
+ */
+export const sweep = (st: State, downward: boolean): number => {
+  const { pos, seen, sink } = st
+  if (seen !== undefined) seen.set(pos)
+  const work = barycentre(st, downward)
   const cross = crossings(st)
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 && seen !== undefined) {
+    const { moved } = movedSince(seen, pos, st.n)
+    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "order", round: st.sweep, value: cross, moved })
+  }
   if (cross < st.bestCross) {
     st.bestCross = cross
     // pattern-exception: PAT-04 — the best order copied through effect/Array.map made the layered engine a tenth slower (bench: layered loop, 200-node random graph, 1.93 ms against 1.78 ms native)
@@ -152,4 +170,8 @@ export const restart = (st: State): void => {
   st.sweep = 0
   st.stale = 0
   st.recall = 2
+  const { sink } = st
+  if (sink !== undefined && (sink.mask & Observe.SOLVER) !== 0) {
+    sink.emit({ _tag: "EngineRound", engine: ENGINE, phase: "restart", round: 0, value: st.bestCross })
+  }
 }

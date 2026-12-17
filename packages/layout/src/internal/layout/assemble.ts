@@ -3,6 +3,7 @@
  * it did not meet said (or explained, when a later rule overrode them), lines routed round groups and their ends
  * fixed, and the whole moved to start at zero, but where its engine honours `Pin`. Plain.
  */
+import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
@@ -194,8 +195,11 @@ const normalise = (k: K, out: Out): Placed & { readonly labels: Float64Array } =
   return { width: ext[2], height: ext[3], x: X, y: Y, routes, groups: G, unmet: out.unmet, labels, ...origin }
 }
 
-/** The levels put together, lines routed round groups, and the whole moved to start at zero; with the problems. */
-export const finish = (k: K) => {
+/**
+ * The levels put together, lines routed round groups, and the whole moved to start at zero; with the problems. Each
+ * line routed round the parts in its way says so to `sink` (`DetourStep`).
+ */
+export const finish = (k: K, sink?: Observe.Sink) => {
   const out = assemble(k)
   for (const r of k.recursive ? k.graph.rules : []) {
     const ids = r._tag === "Gap"
@@ -207,7 +211,7 @@ export const finish = (k: K) => {
     if (cross && flat(k.engine).honors.includes(r._tag) && !out.unmet.includes(r)) out.unmet.push(r)
   }
   if (k.graph.groups.length > 0) {
-    if (k.recursive) reroute(k, out)
+    if (k.recursive) reroute(k, out, sink)
     else boxesAround(k, out)
     Array.forEach(k.graph.edges, (e, i) => {
       if ((out.routes[i]?.length ?? 0) < 8) return
@@ -217,6 +221,6 @@ export const finish = (k: K) => {
       if (stoodIn(e.to)) fixEnd(k, out, i, e.to, true)
     })
   }
-  if (!k.recursive && metaOf(k.engine).obstacleDetour) around(k, out)
+  if (!k.recursive && metaOf(k.engine).obstacleDetour) around(k, out, sink)
   return { placed: normalise(k, out), problems: k.problems }
 }

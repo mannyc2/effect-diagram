@@ -43,7 +43,16 @@ A version published by hand carries no provenance (npm signs it only from a CI r
 `bun publish`, which asks for none; the workflow's publishes after it are signed.
 
 `@effect-diagram/morph` is new after 0.1.0-beta.2 (curves, springs, blends and transitions were motion's until then), so it
-is the 18th name and the one a release must publish by hand first, as above, and then trust (step 1 below).
+is the 18th name, and on 2026-12-17 the registry did not have it (the other 17 were at 0.1.0-beta.2). It is the one a
+release must publish by hand first, and then trust (item 1 below). Publish only its archive: the loop above over
+every name would put the other 17 up by hand too, with no provenance. After packing as above:
+
+```sh
+cd packs && grep ' @effect-diagram/morph ' order.txt > first.txt
+while read -r dir name version <&3; do
+  bun publish --access public --tag beta --tolerate-republish "$dir"/*.tgz
+done 3< first.txt
+```
 
 npm points `latest` at a name's first version, so `latest` stays on `0.1.0-beta.1` until a plain `x.y.z` release, and
 `beta` moves with each prerelease.
@@ -119,12 +128,19 @@ them, when they decide to.
    regenerate `apps/docs/examples/data/mcp-client-config.session.json` with
    `bun --conditions=@effect-diagram/source apps/docs/scripts/features.ts` (checked by
    `apps/docs/test/code/bin.test.ts`) and update the docs snapshots (`apps/docs/test/snapshots/info-version.*.txt` and
-   `mcp-client-config.*.txt`) with `bun run test --project docs -u`. To review the public surface the release ships,
-   write the API reports (nothing commits them; diff them against a run on the last release's tag):
+   `mcp-client-config.*.txt`) with `bun run test --project docs -u`. Run `bun install` so `bun.lock`'s workspace
+   entries carry the new version (`--frozen-lockfile` does not catch a stale one), and give `CHANGELOG.md`'s heading
+   the version and date. Nothing else in the repository holds the version: `docs/MIGRATING.md` and `CHANGELOG.md`
+   name 0.1.0-beta.2 as the release they move from, and stay. Each manifest's `publishConfig.tag` (`beta`) can stay:
+   the workflow passes `--tag` from the tag's name, and npm does not read `publishConfig.tag` from an archive. To
+   review the public surface the release ships, write the API reports (nothing commits them; diff them against a run
+   on the last release's tag):
 
    ```sh
-   bun run api            # bench/runs/api/<name>.api.md, the umbrella's and each group's
+   bun run api            # bench/runs/api/<name>.api.md: the umbrella's and each group's, 17 reports
    ```
+
+   `effect-diagram-cli` is a bin with no `exports`, so it has no report.
 
 2. Run every gate in one run, on the commit you mean to tag:
 
@@ -132,28 +148,34 @@ them, when they decide to.
    bun bench/release.ts
    ```
 
-   It runs `bun run ready`, the yardstick rows `ready` does not hold (layout, each type's draw,
-   the first draw and board, the hot paths, motion, dragging and what renders behind the pointer), the A/B ratios
-   against 0.1.0-beta.0 (a worktree of it at `~/Documents/effect-diagram-pinned-main`, or `--pinned <path>`), the
-   render audit in Chrome, and the hydration state, and writes `bench/runs/release-<time>.json` and `.md`. A full run
-   took 35.2 minutes on the shared Mac (docs/archive/NOTES.md, "Release preparation"); its time rows are judged at their row's
-   ratio of a quiet figure, so run it when the machine is quiet. A failed gate stops the release. An open target (a
-   `target` row missed) and an unheld row (one no script measures) are listed for the owner to decide; neither fails
-   the run. `--dry-run` lists what it would run.
+   It runs seven stages: `ready` (`bun run ready`; `READY_WORKERS=<n>` caps vitest's workers on a shared machine),
+   `yardstick` (the rows `ready` does not hold: layout, each type's draw, the first draw and board, the hot paths and
+   motion), `drag` and `behind` (dragging, and what renders behind the pointer, on chains of 100 and 500 nodes),
+   `character` (a frame of the docs character), `audit` (the render audit in Chrome) and `hydration` (the board's
+   hydration state). It writes `bench/runs/release-<time>.json` and `.md`. `--only` and `--skip` take stage names,
+   `--quick` makes a smoke run, and `--dry-run` lists what it would run. Chrome is found at macOS's app or at
+   `/usr/bin/google-chrome` (or `chromium`) on Linux, unless `--chrome` or `bench/local.json` names it. Without it the
+   audit is skipped.
+
+   Its time rows are judged at their row's ratio of a quiet figure, and those figures were measured on the owner's
+   Mac. Run it when the machine is quiet. On another machine, run the same stages on the last release's tag, in a
+   worktree, back to back with this one, to tell a slower machine from a slower library. A failed gate stops the
+   release. An open target (a `target` row missed) and an unheld row (one no script measures) are listed for the owner
+   to decide, and neither fails the run.
 
 3. Once that's on `main`, tag it and push the tag:
 
    ```sh
    git fetch origin
-   git tag v0.1.0-beta.1 origin/main
-   git push origin v0.1.0-beta.1
+   git tag v2.0.0 origin/main
+   git push origin v2.0.0
    ```
 
 4. Dry run, then publish:
 
    ```sh
-   gh workflow run publish.yml --ref v0.1.0-beta.1
-   gh workflow run publish.yml --ref v0.1.0-beta.1 -f dry-run=false
+   gh workflow run publish.yml --ref v2.0.0
+   gh workflow run publish.yml --ref v2.0.0 -f dry-run=false
    ```
 
    The dry run checks the tag against every manifest, runs `bun run ready`, packs every package, checks the archives

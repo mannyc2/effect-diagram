@@ -11,7 +11,7 @@
  *   bun --conditions=@effect-diagram/source bench/audit/audit.ts --out <dir>
  *       (--corpus <type> | --inputs <dir of .mmd>) [--limit N]
  *       [--worktree <path>] [--probe <probe.ts>]     draw with a probe's drawAt (default: this worktree, rewrite.ts)
- *       [--chrome <path>]                              Chrome (default: bench/local.json `chrome`, else macOS's)
+ *       [--chrome <path>]                              Chrome (default: bench/local.json `chrome`, else the platform's)
  *       [--skip-draw] [--skip-measure]
  *
  * The inputs and the drawing are here, the measuring in chrome.ts, the verdicts in analyze.ts. The drawing runs the

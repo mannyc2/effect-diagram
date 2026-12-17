@@ -1,10 +1,12 @@
 /**
  * The plain half of `Kernel`: resumable runs, their combinators, the limits and the slicer, with no Effect and no
- * Schema (`Kernel.sliced` drives the slicer in Effect).
+ * Schema (`Kernel.sliced` drives the slicer in Effect). Given a sink (`Observe.Sink`), the slicer tells each slice
+ * (`KernelSlice`) and `best` each candidate it finished (`EngineRound`); with none, they make nothing more.
  */
 import * as Array from "effect/Array"
 import { dual } from "effect/Function"
 import * as Number from "effect/Number"
+import { KERNEL, type Sink, SOLVER } from "../observe/types.ts"
 
 /** A resumable computation: does at most `budget` units of plain work; returns its output when finished. */
 export interface Run<Out> {
@@ -129,8 +131,19 @@ export const map: {
   }
 })
 
-/** Steps several runs in turn and keeps the finished output with the lowest score (`NaN` normalized to `Infinity`). */
-export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => number): Run<Out> => {
+/**
+ * A score as a finite number for an event: itself, or for `Infinity` (a `NaN` score's too) the largest finite number,
+ * signed. A candidate that scored no number is still told, as the worst there is.
+ */
+const finiteScore = (s: number): number =>
+  globalThis.Number.isFinite(s) ? s : s < 0 ? -globalThis.Number.MAX_VALUE : globalThis.Number.MAX_VALUE
+
+/**
+ * Steps several runs in turn and keeps the finished output with the lowest score (`NaN` normalized to `Infinity`).
+ * Given a sink that takes `SOLVER`, each candidate it finishes is an `EngineRound` of `kernel/best`: its place in
+ * `runs` and its score (`finiteScore`: `Infinity` as `Number.MAX_VALUE`).
+ */
+export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => number, sink?: Sink): Run<Out> => {
   if (runs.length === 0) {
     let spent = 0
     return {
@@ -161,6 +174,9 @@ export const best = <Out>(runs: ReadonlyArray<Run<Out>>, score: (out: Out) => nu
         if (out === undefined) return undefined
         const raw = score(out)
         const s = globalThis.Number.isNaN(raw) ? Infinity : raw
+        if (sink !== undefined && (sink.mask & SOLVER) !== 0) {
+          sink.emit({ _tag: "EngineRound", engine: "kernel/best", phase: "candidate", round: i, value: finiteScore(s) })
+        }
         if (!has || s < low) {
           winner = out
           low = s
@@ -185,14 +201,49 @@ export interface Over {
 }
 
 /**
+ * One slice told as a `KernelSlice`: the units it did, its time by the slicer's clock against `sliceMs`, the units the
+ * next slice is given (`per`), and whether the run finished with it.
+ */
+const tell = (
+  sink: Sink,
+  run: string,
+  slice: number,
+  units: number,
+  ms: number,
+  sliceMs: number,
+  per: number,
+  done: boolean
+): void =>
+  sink.emit({
+    _tag: "KernelSlice",
+    run,
+    slice,
+    units: Math.round(units),
+    ms,
+    budgetMs: sliceMs,
+    per,
+    overrun: ms > sliceMs,
+    done
+  })
+
+/**
  * Slices of about `sliceMs`: the units per slice adapt to how long the last slice took by `now`, the time in
  * milliseconds from any origin, finer than a millisecond (a slice's time is floored at 0.05 ms). Each call steps once
- * and returns the output, `Over` once the work passes `maxUnits`, or undefined to go on.
+ * and returns the output, `Over` once the work passes `maxUnits`, or undefined to go on. Given a sink that takes
+ * `KERNEL`, each slice is a `KernelSlice` of the run `name`, numbered from 0; the last is `done` when the run finished
+ * within `maxUnits`, not when it went over.
  */
-export const slices = <Out>(run: Run<Out>, budget: Limits, now: () => number) => {
+export const slices = <Out>(
+  run: Run<Out>,
+  budget: Limits,
+  now: () => number,
+  sink?: Sink,
+  name = "kernel/sliced"
+) => {
   const { maxUnits, sliceMs } = limits(budget)
   let per = 2_000
   let spent = 0
+  let slice = 0
   return (): { readonly value: Out } | Over | undefined => {
     const t0 = now()
     const before = run.units
@@ -202,15 +253,25 @@ export const slices = <Out>(run: Run<Out>, budget: Limits, now: () => number) =>
     const delta = safeUnits(run.units - before)
     if (out !== undefined) {
       const total = spent + delta
+      if (sink !== undefined && (sink.mask & KERNEL) !== 0) {
+        tell(sink, name, slice++, delta, now() - t0, sliceMs, per, total <= maxUnits)
+      }
       return total > maxUnits ? { over: Math.round(total), max: maxUnits } : { value: out }
     }
     // At least 1 a step, so a run that reports no units still reaches the cap.
     spent += Math.max(1, delta)
-    if (spent >= maxUnits) return { over: Math.round(spent), max: maxUnits }
-    per = Number.clamp(Math.round(per * Math.min(4, sliceMs / Math.max(now() - t0, 0.05))), {
+    if (spent >= maxUnits) {
+      if (sink !== undefined && (sink.mask & KERNEL) !== 0) {
+        tell(sink, name, slice++, delta, now() - t0, sliceMs, per, false)
+      }
+      return { over: Math.round(spent), max: maxUnits }
+    }
+    const ms = now() - t0
+    per = Number.clamp(Math.round(per * Math.min(4, sliceMs / Math.max(ms, 0.05))), {
       minimum: 100,
       maximum: 1000000
     })
+    if (sink !== undefined && (sink.mask & KERNEL) !== 0) tell(sink, name, slice++, delta, ms, sliceMs, per, false)
     return undefined
   }
 }

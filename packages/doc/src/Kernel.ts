@@ -6,13 +6,16 @@
  *
  * @since 1.0.0
  */
-import type * as Clock from "effect/Clock"
+import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import type * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
+import * as Tracer from "effect/Tracer"
 import * as Plain from "./internal/run/run.ts"
+import * as Observe from "./Observe.ts"
 import * as Problem from "./Problem.ts"
 
 export type { Limits, Over, Run } from "./internal/run/run.ts"
@@ -52,9 +55,16 @@ export const map: {
   <A, B>(self: Plain.Run<A>, f: (a: A) => B): Plain.Run<B>
 } = Plain.map
 
-/** Steps several runs in turn and keeps the finished output with the lowest score. */
-export const best: <Out>(runs: ReadonlyArray<Plain.Run<Out>>, score: (out: Out) => number) => Plain.Run<Out> =
-  Plain.best
+/**
+ * Steps several runs in turn and keeps the finished output with the lowest score. Given a sink that takes
+ * `Observe.SOLVER`, each candidate it finishes is an `EngineRound` of `kernel/best` (phase `candidate`): its place in
+ * `runs` and its score, an infinite one (or `NaN`) told as `Number.MAX_VALUE`.
+ */
+export const best: <Out>(
+  runs: ReadonlyArray<Plain.Run<Out>>,
+  score: (out: Out) => number,
+  sink?: Observe.Sink
+) => Plain.Run<Out> = Plain.best
 
 /**
  * Runs a run to its end synchronously, within `maxUnits` units: its output, or none when the units run out first. Each
@@ -102,10 +112,30 @@ export const tap: {
  */
 const millis = (clock: Clock.Clock) => (): number => Number(clock.monotonicTimeNanosUnsafe()) / 1_000_000
 
+/**
+ * The slicer of a loop, read once where it starts: timed by the fiber's `Clock`, and when the sink in effect
+ * (`Observe.Current`) takes `Observe.KERNEL`, telling each slice to it, bound to the span the fiber is in, as the run
+ * `name` (absent, the span's name, else `kernel/sliced`).
+ */
+const slicesIn = <Out>(
+  fiber: Fiber.Fiber<unknown, unknown>,
+  run: Plain.Run<Out>,
+  budget: Plain.Limits,
+  name: string | undefined
+) => {
+  const now = millis(fiber.getRef(Clock.Clock))
+  const sink = fiber.getRef(Observe.Current)
+  if (sink === undefined || (sink.mask & Observe.KERNEL) === 0) return Plain.slices(run, budget, now)
+  const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
+  if (span === undefined) return Plain.slices(run, budget, now, sink, name)
+  const bound = Observe.bind(sink, { trace: span.traceId, span: span.spanId })
+  return Plain.slices(run, budget, now, bound, name ?? (span._tag === "Span" ? span.name : undefined))
+}
+
 /** The slice loop `sliced`, `run` and `Diagram.draw` share. */
-const slicedLoop = <Out>(run: Plain.Run<Out>, budget: Plain.Limits): Effect.Effect<Out, Plain.Over> =>
-  Effect.clockWith((clock) => {
-    const next = Plain.slices(run, budget, millis(clock))
+const slicedLoop = <Out>(run: Plain.Run<Out>, budget: Plain.Limits, name?: string): Effect.Effect<Out, Plain.Over> =>
+  Effect.withFiber((fiber) => {
+    const next = slicesIn(fiber, run, budget, name)
     const loop: Effect.Effect<Out, Plain.Over> = Effect.suspend(() => {
       const r = next()
       if (r === undefined) return Effect.andThen(Effect.yieldNow, loop)
@@ -117,7 +147,8 @@ const slicedLoop = <Out>(run: Plain.Run<Out>, budget: Plain.Limits): Effect.Effe
 /**
  * Runs in slices of about `sliceMs`, yielding between them, and fails with the units it went over as plain data:
  * `run` is this with a `TooLarge` error and a span. A slice is timed by the fiber's `Clock`: under a `TestClock`
- * that no one moves, each slice takes no time, and the units per slice grow to their cap.
+ * that no one moves, each slice takes no time, and the units per slice grow to their cap. A sink in effect that takes
+ * `Observe.KERNEL` is told each slice (`KernelSlice`), as a run named for the span it runs in.
  */
 export const sliced: {
   (limits: Plain.Limits): <Out>(run: Plain.Run<Out>) => Effect.Effect<Out, Plain.Over>
@@ -130,7 +161,7 @@ const tooLarge = (o: Plain.Over): Problem.DiagramError =>
 
 /**
  * Runs in slices of about `sliceMs` by the fiber's `Clock`, yielding between them: an interrupt lands within one
- * slice.
+ * slice. A sink in effect that takes `Observe.KERNEL` is told each slice (`KernelSlice`) of the run `name`.
  */
 export const run: {
   (name: string): <Out>(run: Plain.Run<Out>) => Effect.Effect<Out, Problem.DiagramError>
@@ -138,22 +169,25 @@ export const run: {
 } = /*#__PURE__*/ dual(
   2,
   <Out>(run: Plain.Run<Out>, name: string): Effect.Effect<Out, Problem.DiagramError> =>
-    Effect.flatMap(Budget, (budget) => slicedLoop(run, budget)).pipe(
+    Effect.flatMap(Budget, (budget) => slicedLoop(run, budget, name)).pipe(
       Effect.mapError(tooLarge),
       Effect.withSpan(name)
     )
 )
 
-/** Like `run`, and emits the best output after each slice that changed it, then the final one. */
+/**
+ * Like `run`, and emits the best output after each slice that changed it, then the final one; a sink in effect that
+ * takes `Observe.KERNEL` is told each slice as `run` tells it.
+ */
 export const progress: {
   (name: string): <Out>(run: Plain.Run<Out>) => Stream.Stream<Progress<Out>, Problem.DiagramError>
   <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError>
 } = /*#__PURE__*/ dual(
   2,
   <Out>(run: Plain.Run<Out>, name: string): Stream.Stream<Progress<Out>, Problem.DiagramError> =>
-    Stream.unwrap(Effect.clockWith((clock) =>
+    Stream.unwrap(Effect.withFiber((fiber) =>
       Effect.map(Budget, (budget) => {
-        const next = Plain.slices(run, budget, millis(clock))
+        const next = slicesIn(fiber, run, budget, name)
         let last: Out | undefined
         let finished = false
         const pull: Effect.Effect<readonly [Progress<Out>, void] | undefined, Problem.DiagramError> = Effect.suspend(

@@ -1,8 +1,11 @@
 /**
  * Stage 1 run whole: a layout pass over the visual, the root scope settled, ids given, links resolved and routed at
  * rest; the prepared visual made from it, with its scene at rest. A pass is pure and synchronous; an async custom
- * layout's solve makes it ask (`Solves.pending`), and the Effect driver answers and runs the pass again.
+ * layout's solve makes it ask (`Solves.pending`), and the Effect driver answers and runs the pass again. Given a sink
+ * (`CompileOptions.sink`), a pass tells its cache's answers, its relations' rounds and, once it gives a preparation, the
+ * boxes it placed (`PassSnapshot`, stage `visual/prepare`).
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
@@ -17,6 +20,7 @@ import type { LayoutError } from "../../Solver.ts"
 import type * as Look from "../look/lookTypes.ts"
 import { boxed, finite } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import { placed } from "../scene/space.ts"
 import * as Anchors from "./anchors.ts"
 import { fail } from "./arrange.ts"
 import * as Cache from "./cache.ts"
@@ -154,28 +158,45 @@ const make = (root: Laid, look: Look.Look, cache: Cache.Store, taken: ReadonlySe
   return out
 }
 
-/** One Stage-1 pass: the prepared visual, or `undefined` when an async solve it needs has no answer yet. */
+/** The boxes of a scene's marks as drawn, each with its id and the part it draws; one with no finite box is left out. */
+const boxesOf = (scene: Scene.Scene): Array<Observe.Box> =>
+  Array.flatMap(placed(scene).marks, (m) => {
+    const b = boxed(m)
+    if (!finite(b)) return []
+    const box = { id: m.id, x: b.x, y: b.y, w: b.width, h: b.height }
+    return [m.part === undefined ? box : { ...box, part: m.part }]
+  })
+
+/**
+ * One Stage-1 pass: the prepared visual, or `undefined` when an async solve it needs has no answer yet. `sink` (the
+ * options' unless given) is told the cache's answers and the relations' rounds, and the marks' boxes when it gives one.
+ */
 export const pass = (
   node: N.Node,
   options: CompileOptions | undefined,
   env: Env,
   metrics: unknown,
-  solves: Solves
+  solves: Solves,
+  sink: Observe.Sink | undefined = options?.sink
 ): Prepared | undefined => {
-  const cache = Cache.make([env.look, metrics], previousOf(options))
+  const cache = Cache.make([env.look, metrics], previousOf(options), sink)
   const ctx = { env, prefix: "", cache, solves }
   const c = { minW: 0, maxW: options?.width ?? Infinity, minH: 0, maxH: options?.height ?? Infinity }
   const root = lay(node, c, ctx)
   if (solves.pending.length > 0) return undefined
   link(root)
-  if (node._tag !== "Relations") settle(root, [], env, (n, k) => lay(n, k, ctx))
+  if (node._tag !== "Relations") settle(root, [], env, (n, k) => lay(n, k, ctx), sink)
   // Settling moved what the root holds right of and below its origin; the scene's size now takes in all of it.
   const { x1, y1 } = reach(root)
   root.width = Number.max(root.width, x1)
   root.height = Number.max(root.height, y1)
   const taken = name(root)
   links(root)
-  return make(root, env.look, cache, taken)
+  const out = make(root, env.look, cache, taken)
+  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+    sink.emit({ _tag: "PassSnapshot", stage: "visual/prepare", pass: 0, boxes: boxesOf(out.scene) })
+  }
+  return out
 }
 
 export type { Solve }

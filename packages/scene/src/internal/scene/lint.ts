@@ -3,8 +3,10 @@
  * part's shape (`overlapsOf`, which every draw reports); the lint (ids used twice, groups that loop or are missing,
  * see-through groups drawn in pieces, marks not finite or outside, small text and targets, text outside the safe area,
  * text contrast); and `legible`, which repaints the authored colours that words (4.5:1) or lines (3:1) cannot be read
- * on. No Schema and no Effect.
+ * on. No Schema and no Effect. Given a sink that takes `Observe.WIDE`, each tells what it checked and found in one wide
+ * event (`scene/overlaps`, `scene/lint`, `scene/legible`), timed by the sink's clock.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -239,8 +241,42 @@ type Code = Problem.Problem["code"]
 const report = (out: Array<Problem.Problem>, code: Code, m: Mark, message: string, more?: Partial<Problem.Problem>) =>
   out.push(Problem.make(code, m.part ? `/${m.part}` : "", message, more))
 
-/** Text over text, lines or another part's shape, the one check a draw reports (the pipeline's finish). */
-export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem> => {
+/** How many of `problems` have each code, as wide-event fields: `code.overlap`, `code.low-contrast`. */
+const codesOf = (problems: ReadonlyArray<Problem.Problem>): Record<string, number> => {
+  const out: Record<string, number> = {}
+  for (const p of problems) out[`code.${p.code}`] = (out[`code.${p.code}`] ?? 0) + 1
+  return out
+}
+
+/** The text marks of a scene. */
+const textsIn = (scene: Scene.Scene): number => Array.reduce(scene.marks, 0, (n, m) => (m._tag === "Text" ? n + 1 : n))
+
+/**
+ * One check told as a wide event: its unit, its time, `ok` when it found nothing, and what it checked (`fields`) with
+ * how many problems it found, in all and by code.
+ */
+const tellCheck = (
+  sink: Observe.Sink,
+  unit: string,
+  ms: number,
+  problems: ReadonlyArray<Problem.Problem>,
+  fields: Observe.Attrs
+): void =>
+  sink.emit({
+    _tag: "WideEvent",
+    unit,
+    ms,
+    ok: problems.length === 0,
+    fields: { ...fields, findings: problems.length, ...codesOf(problems) }
+  })
+
+/**
+ * Text over text, lines or another part's shape, the one check a draw reports (the pipeline's finish). Given a sink
+ * that takes `Observe.WIDE`, one `scene/overlaps` event: the marks and texts checked, the pairs of a text and a mark
+ * behind it looked at, and the overlaps found.
+ */
+export const overlapsOf = (authored: Scene.Scene, sink?: Observe.Sink): ReadonlyArray<Problem.Problem> => {
+  const t0 = sink !== undefined && (sink.mask & Observe.WIDE) !== 0 ? Observe.clockOf(sink)() : 0
   const scene = placed(authored)
   const out: Array<Problem.Problem> = []
   const boxes: Array<Box> = []
@@ -255,6 +291,7 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
   const under = shapesUnder(scene, can)
   const rough = (j: number, o: Mark, b: Box) =>
     o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(allPoints(o.outline)), -1)
+  let pairs = 0
   for (const [i, m] of scene.marks.entries()) {
     if (m._tag !== "Text") continue
     const b = box(i, m)
@@ -263,6 +300,7 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
     const behind = scene.marks.length > 128
       ? Array.filter(candidates(scene, b, 0), (j) => j < i)
       : order.slice(0, i)
+    pairs += behind.length
     let top: number | undefined
     const over = () => (top ??= Option.getOrElse(
       Array.findLast(behind, (k) => covers(scene.marks[k], centre)),
@@ -280,6 +318,10 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
     if (shape !== undefined) {
       report(out, "overlap", m, `${m.id} lies over ${shape.id}, another part's`, { related: [shape.id] })
     }
+  }
+  if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) {
+    const ms = Observe.clockOf(sink)() - t0
+    tellCheck(sink, "scene/overlaps", ms, out, { marks: scene.marks.length, texts: textsIn(scene), pairs })
   }
   return out
 }
@@ -361,6 +403,11 @@ export interface LintOptions {
   readonly minText?: number | undefined
   /** Where text must stay, in the scene's pixels: a frame's safe box, clear of a player's controls. */
   readonly safeArea?: Box | undefined
+  /**
+   * Where the lint says what it checked (`Observe.Sink`): when it takes `Observe.WIDE`, one `scene/lint` wide event
+   * with the marks, texts and groups checked and the problems found by code. Absent, it says nothing.
+   */
+  readonly sink?: Observe.Sink | undefined
 }
 
 const holds = (outer: Box, b: Box) =>
@@ -379,6 +426,20 @@ const own = (palette: Scene.Scene["palette"], token: string): Scene.Swatch | und
  * non-finite or outside marks, overlaps, small text and targets, text outside the safe area, and text contrast.
  */
 export const lint = (authored: Scene.Scene, options: LintOptions = {}): ReadonlyArray<Problem.Problem> => {
+  const sink = options.sink
+  if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return lintOf(authored, options)
+  const now = Observe.clockOf(sink)
+  const t0 = now()
+  const problems = lintOf(authored, options)
+  const ms = now() - t0
+  const scene = placed(authored)
+  const groups = authored.groups?.length ?? 0
+  tellCheck(sink, "scene/lint", ms, problems, { marks: scene.marks.length, texts: textsIn(scene), groups })
+  return problems
+}
+
+/** `lint`'s work. */
+const lintOf = (authored: Scene.Scene, options: LintOptions): ReadonlyArray<Problem.Problem> => {
   const scene = placed(authored)
   const out: Array<Problem.Problem> = [...groupsLint(authored)]
   const minText = options.minText ?? 11
@@ -468,12 +529,32 @@ const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Po
 
 /**
  * Words (4.5:1) and lines/borders (3:1) on authored colours (WCAG 1.4.3, 1.4.11), run in every draw's finish. Measured
- * where the marks are drawn; the colours chosen go back onto the marks as authored.
+ * where the marks are drawn; the colours chosen go back onto the marks as authored. Given a sink that takes
+ * `Observe.WIDE`, one `scene/legible` event: the marks checked, those repainted, the colours added to the palette, and
+ * the problems found.
  */
-export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
+export const legible = (
+  scene: Scene.Scene,
+  look: Look.Look,
+  sink?: Observe.Sink
+): [Scene.Scene, Array<Problem.Problem>] => {
+  if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return legibleOf(scene, look)
+  const now = Observe.clockOf(sink)
+  const t0 = now()
+  const done = legibleOf(scene, look)
+  const ms = now() - t0
+  const [out, problems] = done
+  const repainted = Array.reduce(out.marks, 0, (n, m, i) => (m === scene.marks[i] ? n : n + 1))
+  const swatches = Record.size(out.palette) - Record.size(scene.palette)
+  tellCheck(sink, "scene/legible", ms, problems, { marks: scene.marks.length, repainted, swatches })
+  return done
+}
+
+/** `legible`'s work, on the scene as drawn when it is not already. */
+const legibleOf = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Problem.Problem>] => {
   const drawn = placed(scene)
   if (drawn !== scene) {
-    const [out, problems] = legible(drawn, look)
+    const [out, problems] = legibleOf(drawn, look)
     if (out === drawn) return [scene, problems]
     const marks = Array.map(scene.marks, (m, i) => {
       const was = drawn.marks[i]?.paint

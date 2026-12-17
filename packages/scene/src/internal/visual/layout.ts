@@ -215,7 +215,7 @@ const custom = (node: N.CustomNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx
 
 const relations = (node: N.RelationsNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
   const out = container(node, who, [lay(node.child, c, ctx)], c)
-  settle(out, node.relations, ctx.env, (n, k) => relay(n, k, ctx))
+  settle(out, node.relations, ctx.env, (n, k) => relay(n, k, ctx), ctx.cache.sink)
   return out
 }
 

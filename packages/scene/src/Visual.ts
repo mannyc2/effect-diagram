@@ -20,6 +20,7 @@
  *
  * @since 1.0.0
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -518,9 +519,10 @@ const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
       Effect.orElseSucceed(() => Text.measureBuiltin)
     )
     const env = { measure, look }
+    const sink = options?.sink ?? (yield* Observe.bound(Observe.PASS | Observe.CACHE | Observe.SOLVER))
     const solves: { known: Array<Prep.Solve>; pending: Array<Prep.Solve> } = { known: [], pending: [] }
     for (let n = 0; n < Prep.PASSES; n++) {
-      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves))
+      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves, sink))
       if (Result.isFailure(out)) return yield* out.failure
       if (out.success !== undefined) return out.success
       for (const ask of Prep.asked(solves)) solves.known.push({ ...ask, result: yield* answer(ask) })
@@ -531,7 +533,8 @@ const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
 
 /**
  * Stage 1: measures with `Text.TextMetrics`, lays out, settles relations, resolves anchors and routes connectors at
- * rest. `previous` reuses its unchanged subtrees.
+ * rest. `previous` reuses its unchanged subtrees. The options' `sink`, else the sink in effect (`Observe.Current`), is
+ * told the stage-1 cache's answers, the relations' rounds and the boxes placed.
  */
 export const prepare: {
   (options?: CompileOptions): (self: Visual) => Effect.Effect<PreparedVisual, LayoutError, Text.TextMetrics>

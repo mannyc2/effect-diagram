@@ -5,12 +5,19 @@
  * Only nodes whose layout depends on nothing outside them are kept: leaves that measure, bulk leaves, custom layouts
  * and fixed-size containers (relayout boundaries), and sealed or qualified scopes. A scene leaf is not: its layout is
  * its own size, cheaper to read again than its marks are to hash.
+ *
+ * Given a sink that takes `Observe.CACHE`, each answer is a `CacheOp` of `visual/stage1`: a `hit` (a kept layout handed
+ * out), a `miss` (a node that may be kept but is not yet), a `store` (a layout made and kept), a `clone` (a previous
+ * preparation's entry copied into this one's), and an `invalidate` (a previous preparation's cache dropped, made under
+ * another look or metrics). Each names the node by its own id when it has one, and a hit, a store and a clone say how
+ * many nodes the subtree has.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 import * as Option from "effect/Option"
-import { clone, type Laid } from "./laid.ts"
+import { clone, type Laid, qualified } from "./laid.ts"
 import type { Node } from "./node.ts"
 import type { BoxConstraints } from "./visualTypes.ts"
 
@@ -27,16 +34,46 @@ export interface Store {
   readonly env: readonly [look: unknown, metrics: unknown]
   readonly previous: ReadonlyMap<number, ReadonlyArray<Entry>> | undefined
   readonly next: Map<number, Array<Entry>>
+  /** Where its answers are told, when the sink takes `Observe.CACHE`. */
+  readonly sink?: Observe.Sink | undefined
 }
 
-/** A cache for one preparation, reusing a previous one's entries when they were made under the same look and metrics. */
-export const make = (env: readonly [unknown, unknown], previous: Store | undefined): Store => ({
-  env,
-  previous: previous !== undefined && previous.env[0] === env[0] && previous.env[1] === env[1]
-    ? previous.next
-    : undefined,
-  next: new Map()
-})
+/** The entries a cache holds. */
+const entriesIn = (kept: ReadonlyMap<number, ReadonlyArray<Entry>>): number =>
+  Array.reduce(Array.fromIterable(kept.values()), 0, (n, list) => n + list.length)
+
+/**
+ * A cache for one preparation, reusing a previous one's entries when they were made under the same look and metrics;
+ * one made under others is dropped (`invalidate`).
+ */
+export const make = (env: readonly [unknown, unknown], previous: Store | undefined, sink?: Observe.Sink): Store => {
+  const same = previous !== undefined && previous.env[0] === env[0] && previous.env[1] === env[1]
+  if (previous !== undefined && !same && sink !== undefined && (sink.mask & Observe.CACHE) !== 0) {
+    sink.emit({ _tag: "CacheOp", cache: "visual/stage1", op: "invalidate", size: entriesIn(previous.next) })
+  }
+  return { env, previous: same ? previous.next : undefined, next: new Map(), sink }
+}
+
+/** The nodes of a laid-out subtree. */
+const sizeOf = (l: Laid): number => Array.reduce(l.children, 1, (n, c) => n + sizeOf(c))
+
+/** A cache answer told: the node named by its own id when it has one, and for a kept subtree, its size. */
+const tell = (
+  sink: Observe.Sink,
+  op: "hit" | "miss" | "store" | "clone",
+  node: Node,
+  prefix: string,
+  laid?: Laid
+): void => {
+  const id = node.id ?? node.names[0]
+  sink.emit({
+    _tag: "CacheOp",
+    cache: "visual/stage1",
+    op,
+    ...(id === undefined ? {} : { key: qualified(prefix, id) }),
+    ...(laid === undefined ? {} : { size: sizeOf(laid) })
+  })
+}
 
 const fixed = (node: Node): boolean => {
   switch (node._tag) {
@@ -65,7 +102,18 @@ const same = (e: Entry, node: Node, c: BoxConstraints, prefix: string): boolean 
   e.prefix === prefix && e.c.minW === c.minW && e.c.maxW === c.maxW && e.c.minH === c.minH && e.c.maxH === c.maxH &&
   Equal.equals(e.node, node)
 
-/** A kept layout of the node, as a fresh copy, when there is one. */
+/** Keeps a copy of a node's layout under `key`. */
+const keep = (store: Store, key: number, node: Node, c: BoxConstraints, prefix: string, laid: Laid): void => {
+  const entry = { node, c, prefix, laid: clone(laid) }
+  const list = store.next.get(key)
+  if (list === undefined) store.next.set(key, [entry])
+  else list.push(entry)
+}
+
+/**
+ * A kept layout of the node, as a fresh copy, when there is one: this preparation's, else the previous one's, copied
+ * into this one's.
+ */
 export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string): Laid | undefined => {
   if (!keeps(node)) return undefined
   const key = keyOf(node, c, prefix)
@@ -73,17 +121,23 @@ export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string)
     Option.getOrUndefined(Array.findFirst(entries ?? [], (e) => same(e, node, c, prefix)))
   const own = hit(store.next.get(key))
   const found = own ?? hit(store.previous?.get(key))
-  if (found === undefined) return undefined
-  if (own === undefined) put(store, node, c, prefix, found.laid)
+  const sink = store.sink
+  if (found === undefined) {
+    if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "miss", node, prefix)
+    return undefined
+  }
+  if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "hit", node, prefix, found.laid)
+  if (own === undefined) {
+    keep(store, key, node, c, prefix, found.laid)
+    if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "clone", node, prefix, found.laid)
+  }
   return clone(found.laid)
 }
 
 /** Keeps a copy of a node's layout. */
 export const put = (store: Store, node: Node, c: BoxConstraints, prefix: string, laid: Laid): void => {
   if (!keeps(node)) return
-  const key = keyOf(node, c, prefix)
-  const entry = { node, c, prefix, laid: clone(laid) }
-  const list = store.next.get(key)
-  if (list === undefined) store.next.set(key, [entry])
-  else list.push(entry)
+  keep(store, keyOf(node, c, prefix), node, c, prefix, laid)
+  const sink = store.sink
+  if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "store", node, prefix, laid)
 }

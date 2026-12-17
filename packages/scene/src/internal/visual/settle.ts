@@ -2,8 +2,10 @@
  * A `withRelations` scope settled: its relations' refs resolved inside it, their claims registered, the relations
  * (and the scope's anchored places) ordered and run in rounds, the scope's containers placed again after each, until
  * nothing moves; then each surround's frame drawn behind, in the order of the surrounds' ids, so that permuting
- * independent relations draws the same scene.
+ * independent relations draws the same scene. Given a sink that takes `Observe.SOLVER`, each round is an `EngineRound`
+ * of `visual/relations`: the farthest a relation moved a node (the residual), and the nodes the round moved.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
@@ -136,19 +138,66 @@ const opsOf = (scope: Laid, relations: ReadonlyArray<Relation>, idx: Names.Index
   return { ops, frames }
 }
 
+/** The nodes the ops write, each once, and where each is in the scope's frame (`at`: its x and y, two numbers a node). */
+interface Places {
+  readonly nodes: ReadonlyArray<Laid>
+  readonly at: ReadonlyArray<number>
+}
+
+/** Where the nodes the ops write are now. */
+const placesOf = (order: ReadonlyArray<Op>, scope: Laid): Places => {
+  const nodes = Array.fromIterable(new Set(Array.flatMap(order, (op) => Array.map(op.writes, (w) => w.node))))
+  return {
+    nodes,
+    at: Array.flatMap(nodes, (l) => {
+      const b = boxIn(l, scope)
+      return [b.x, b.y]
+    })
+  }
+}
+
+/**
+ * A round told as an `EngineRound`: the farthest a relation moved a node (a residual that is no number, as
+ * `Number.MAX_VALUE`), and how many of the nodes the relations write ended the round `EPS` or more from where they began
+ * it, the scope's containers having placed them again.
+ */
+const tellRound = (
+  sink: Observe.Sink,
+  scope: Laid,
+  round: number,
+  residual: number,
+  before: Places
+): void => {
+  const moved = Array.reduce(before.nodes, 0, (n, l, i) => {
+    const b = boxIn(l, scope)
+    const far = Math.abs(b.x - (before.at[2 * i] ?? b.x)) >= EPS || Math.abs(b.y - (before.at[2 * i + 1] ?? b.y)) >= EPS
+    return far ? n + 1 : n
+  })
+  const value = globalThis.Number.isFinite(residual) ? residual : globalThis.Number.MAX_VALUE
+  sink.emit({ _tag: "EngineRound", engine: "visual/relations", phase: "settle", round, value, moved })
+}
+
 /**
  * Settles a scope's relations: resolves their refs, registers their claims, orders them, and runs them in rounds,
  * the scope's containers placed again after each, until nothing moves; then draws the surrounds' frames.
  */
-export const settle = (scope: Laid, relations: ReadonlyArray<Relation>, env: Env, relay: Relay): void => {
+export const settle = (
+  scope: Laid,
+  relations: ReadonlyArray<Relation>,
+  env: Env,
+  relay: Relay,
+  sink?: Observe.Sink
+): void => {
   link(scope)
   const { frames, ops } = opsOf(scope, relations, Names.index(scope, scope, false))
   for (const op of ops) for (const w of op.writes) claim(w.node, op.id, w.dimension)
   const order = ordered(ops)
   for (let round = 1; order.length > 0; round++) {
+    const before = sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 ? placesOf(order, scope) : undefined
     const moved = Array.reduce(order, 0, (m, op) => Number.max(m, op.run()))
     replace(scope, relay)
     link(scope)
+    if (sink !== undefined && before !== undefined) tellRound(sink, scope, round, moved, before)
     if (moved < EPS) break
     if (round >= ROUNDS) {
       fail(

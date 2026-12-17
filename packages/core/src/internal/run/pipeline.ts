@@ -9,6 +9,7 @@
  * record.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Observe from "@effect-diagram/doc/Observe"
 import type * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -39,10 +40,16 @@ export type Drew = { readonly visual: Visual.Visual<"sync">; readonly prepared: 
 /** A fitted scene and what it was drawn from. */
 export type Fitted = Fit.Shot<Drew>
 
-/** What a draw takes, with its measure and the engines offered by name (`Layout.Engines`). */
+/**
+ * What a draw takes, with its measure, the engines offered by name (`Layout.Engines`), and where it says what it does:
+ * the sink read once from `Observe.Current` (absent, nothing is observed), and the names of the engines its drawing
+ * runs, kept as it runs each.
+ */
 type Options = Diagram.DrawOptions & {
   readonly measure: Text.Measure
   readonly engines?: ReadonlyArray<Layout.Engine | Layout.EffectEngine> | undefined
+  readonly sink?: Observe.Sink | undefined
+  readonly ran?: Set<string> | undefined
 }
 type Waiting = (engine: Layout.Engine | Layout.EffectEngine) => Layout.Engine
 type Prepared<M> = ReturnType<typeof prepare<M>>
@@ -77,10 +84,23 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
 }
 
 /**
+ * An engine that hands `sink` on to its run (`RunOptions.sink`) and keeps its name in `ran` as it runs: each engine a
+ * draw that is observed hands its drawing. Its name, rules, meta, capabilities and level are the engine's own.
+ */
+const observed = (engine: Layout.Engine, sink: Observe.Sink, ran: Set<string> | undefined): Layout.Engine => ({
+  ...engine,
+  run: (graph, spacing, options) => {
+    ran?.add(engine.name)
+    return engine.run(graph, spacing, { ...options, sink })
+  }
+})
+
+/**
  * What fitting needs: the drawing as one attempt per settings, the author's settings, the room and the floor. Each
  * engine reaches the drawing as the plain engine `waiting` makes of it (an engine that waits, or any engine when a
  * solver places). With no `waiting` (widths bisected plainly, `Diagram.responsive`), an engine that waits named by
- * the settings is left out and the type's default places.
+ * the settings is left out and the type's default places. With a sink, each engine hands it on to its run, and the
+ * drawing, fitting, painting and the visual's preparation are each handed it; with none, the engines are as met.
  */
 export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
   const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
@@ -93,14 +113,16 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const waits = waiting === undefined && Array.some(offered, (e) => Layout.isEffectEngine(e) && e.name === asked.engine)
   const { engine: _, ...rest } = asked
   // The type's engines come first, so a name it uses is its own engine.
-  const engines = Array.flatMap(
+  const met = Array.flatMap(
     [...self.engines, ...offered],
     (e) => (waiting ? [waiting(e)] : Layout.isEffectEngine(e) ? [] : [e])
   )
+  const { ran, sink } = options
+  const engines = sink === undefined ? met : Array.map(met, (e) => observed(e, sink, ran))
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last drawing reaches only the attempt that drew it (`Fit.run`).
   const context = (settings: Layout.Settings, width?: number, previous?: Visual.PreparedVisual): Diagram.DrawEnv => (
-    { look, style, measure: options.measure, engines, settings, width, previous }
+    { look, style, measure: options.measure, engines, settings, width, previous, sink }
   )
   const last = options.previous
   return {
@@ -114,11 +136,12 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     minText: options.minText ?? minText,
     measure: options.measure,
     previous: last === undefined || Visual.isPreparedVisual(last) ? last : preparedOf(last),
+    sink,
     context,
     draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) =>
       Kernel.map(self.drawing(m, context(settings, width, previous)), (out): Fitted => {
         if (!Visual.isVisual(out)) return { scene: out, from: undefined }
-        const prepared = Result.getOrThrow(Visual.prepareSync(out, { look, measure: options.measure, previous }))
+        const prepared = Result.getOrThrow(Visual.prepareSync(out, { look, measure: options.measure, previous, sink }))
         return { scene: prepared.scene, from: { visual: out, prepared } }
       })
   }
@@ -187,7 +210,13 @@ export const waiting = (
 
 /** The fitting run of a prepared draw, at the draw's room or at `width`. */
 export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, width?: number): Kernel.Run<Fitted> =>
-  Fit.runWith(p.draw, self.forms, model, p.authored, width === undefined ? p : { width, context: p.context })
+  Fit.runWith(
+    p.draw,
+    self.forms,
+    model,
+    p.authored,
+    width === undefined ? p : { width, context: p.context, sink: p.sink }
+  )
 
 /**
  * SVG promises single precision only (SVG 1.1, basic data types): a number past ±3.4028235e38 draws in no viewer one
@@ -263,12 +292,12 @@ export const finishWith = <M>(
 ): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> | undefined } => {
   const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
   // The look's rules first: a width or dash they set can be past SVG's range too.
-  const styled = Look.paint(fitted, p.style, p.look, draws)
+  const styled = Look.paint(fitted, p.style, p.look, draws, p.sink)
   const lost = Array.filter(styled.marks, (m) => outside(m) !== "")
   const whole = lost.length === 0 && holds(styled.width) && holds(styled.height) &&
     Array.every(Record.values(styled.points), held)
-  const [scene, legible] = Scene.legible(Scene.repaint(whole ? styled : drawable(styled), p.look), p.look)
-  const overlaps = Scene.overlaps(scene)
+  const [scene, legible] = Scene.legible(Scene.repaint(whole ? styled : drawable(styled), p.look), p.look, p.sink)
+  const overlaps = Scene.overlaps(scene, p.sink)
   const lint = Array.flatMap(self.lint ?? [], (rule) => rule(model))
   const looks = Look.unhonored(p.style, self.name, draws, p.ownRules, p.scoped, fitted.marks)
   const problems = [
@@ -307,7 +336,7 @@ const pictured = <M>(
   problems: ReadonlyArray<Problem.Problem>
 ): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> } => {
   const visual = Visual.withBackdrop(Visual.fromScene({ ...painted, marks: [] }), drew.visual)
-  const options = { look: p.look, measure: p.measure, previous: drew.prepared }
+  const options = { look: p.look, measure: p.measure, previous: drew.prepared, sink: p.sink }
   const prepared = Result.getOrThrow(Visual.prepareSync(visual, options))
   return { drawn: { model, prepared, scene: prepared.scene, problems, form: prepared.scene.fit.form }, visual }
 }
@@ -352,6 +381,23 @@ class PreparedScene extends Inspectable.Class implements Visual.PreparedVisual {
 
 /** The scene as a prepared visual, with no second layout. */
 export const preparedOf = (scene: Scene.Scene): Visual.PreparedVisual => new PreparedScene(scene)
+
+/** A number of a box as a pass snapshot holds it: one SVG cannot draw (not a number, or past the range) is 0. */
+const orZero = (n: number) => (holds(n) ? n : 0)
+
+/**
+ * Each mark's box where it is drawn, its groups, pose and the camera applied as `Scene.extent` places them, by the
+ * mark's id and the part it draws: what a pass snapshot (`Observe.PassSnapshot`) holds, in the scene's order.
+ */
+export const boxesOf = (scene: Scene.Scene): Array<Observe.Box> => {
+  const spaced = (scene.groups?.length ?? 0) > 0 || scene.camera !== undefined
+  return Array.map(scene.marks, (m): Observe.Box => {
+    const placed = spaced || m.pose !== undefined ? { ...m, transform: Scene.worldTransform(scene, m) } : m
+    const b = Scene.bounds([placed])
+    const box = { id: m.id, x: orZero(b.x), y: orZero(b.y), w: orZero(b.width), h: orZero(b.height) }
+    return m.part === undefined ? box : { ...box, part: m.part }
+  })
+}
 
 /** A drawing of `model`: its scene, as a prepared visual too, its problems and its form. */
 export const drawnOf = <M>(

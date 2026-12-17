@@ -13,7 +13,6 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Record from "effect/Record"
 import type { Flowchart } from "./model.ts"
 
 export { DRAWS } from "@effect-diagram/core/kit/Graph"
@@ -90,7 +89,7 @@ const specAt = (type: string, model: Flowchart, context: Diagram.DrawEnv): Made 
 /** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
 export const known = (spec: Kit.Spec, context: Diagram.DrawEnv): Kit.Prepared | undefined => {
   const m = measures.get(context.settings)
-  const same = m?.spec === spec && Array.every(Record.toEntries(context), ([k, v]) => Reflect.get(m.context, k) === v)
+  const same = m?.spec === spec && Array.every(Reflect.ownKeys(context), (k) => Reflect.get(m.context, k) === Reflect.get(context, k))
   return same ? m.p : undefined
 }
 

@@ -134,7 +134,8 @@ const visualOf = (
   env: DrawEnv,
   draws: ReadonlyArray<keyof Look.Style>
 ): Visual.Visual<"sync"> => {
-  const [scene] = Scene.legible(Scene.repaint(Look.paint(drawn, env.style, env.look, draws), env.look), env.look)
+  const painted = Look.paint(drawn, env.style, env.look, draws, env.sink)
+  const [scene] = Scene.legible(Scene.repaint(painted, env.look), env.look, env.sink)
   const solved = Array.some(env.engines, (e) => e.name === scene.engine)
   return partsOf(scene, solved ? scene.engine : undefined, "reach")
 }

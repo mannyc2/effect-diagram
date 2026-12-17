@@ -27,6 +27,7 @@
  */
 import * as Data from "@effect-diagram/doc/Data"
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -447,9 +448,11 @@ const drawUnknownWith = <M, E>(
 ): Effect.Effect<Drawn<M>, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const budget = yield* Kernel.Budget
+    // No stack captured: it would cost an Error a check, and point only into this library.
     const { model, problems } = yield* Effect.withSpan(
       Effect.sync(() => salvageWith(self, input, { budget })),
-      "effect-diagram/check"
+      "effect-diagram/check",
+      { captureStackTrace: false }
     )
     const drawn = yield* totalWith(self, model, options)
     return { ...drawn, problems: [...problems, ...drawn.problems] }
@@ -513,7 +516,9 @@ const responsiveWith = <M, E>(
     const look = rest.look ?? (yield* Look.Current)
     const measure = yield* measureFor(look)
     const engines = Record.values((yield* Layout.Engines).engines)
-    const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines })
+    // Read once for every width bisected: each fitting, its engines and each range's painting are told to it.
+    const sink = yield* Observe.bound()
+    const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines, sink })
     const units = Kernel.limits().maxUnits
     const fitted = new Map<number, Pipeline.Fitted | undefined>()
     const same = p.previous === undefined && !Array.some(engines, Layout.isEffectEngine) &&

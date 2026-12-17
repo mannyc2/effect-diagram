@@ -9,7 +9,7 @@
  * @since 1.0.0
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
-import type * as Observe from "@effect-diagram/doc/Observe"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -274,8 +274,9 @@ interface Ladder<M, P> {
   last: (() => Kernel.Run<Shot<P>>) | undefined
 }
 
-/** What one attempt draws: its rung, the settings and changes it draws with, and the model it draws. */
+/** What one attempt draws: its place in the ladder, its rung, the settings and changes it draws with, and the model. */
 interface Attempt<M> {
+  readonly k: number
   readonly rung: Rung<M>
   readonly name: string
   readonly settings: Record<string, unknown>
@@ -296,6 +297,105 @@ const previousFor = <M>(options: Options, rung: Rung<M>, changes: ReadonlyArray<
   const same = was?.fit.form === rung.form.name && Patch.same(changes, was.fit.changes.slice(0, changes.length)) &&
     !Option.exists(Array.get(was.fit.changes, changes.length), (c) => String.startsWith(c.path, "/layout/"))
   return same ? prev : undefined
+}
+
+/** How a rung came out, as `Observe.FitRung` says it. */
+type Outcome = "fits" | "over" | "chosen" | "reused" | "failed"
+
+/** A patch as `Observe.FitRung` holds it: each operation, its description left out. */
+const patchOf = (patch: Patch.Patch): Array<Observe.PatchOp> =>
+  Array.map(
+    patch,
+    (op): Observe.PatchOp =>
+      op.op === "remove" ? { op: op.op, path: op.path } : { op: op.op, path: op.path, value: op.value }
+  )
+
+/**
+ * A rung's event (`FitRung`): its place in the ladder, its form, the room (at natural size, the width drawn), how it
+ * came out, the scale it took or would take unless 1, and the changes it made to the author's model and settings
+ * (its form's settings and restatement, as `fit.changes` records them) unless none.
+ */
+const rungEvent = <M, P>(
+  ladder: Ladder<M, P>,
+  at: Attempt<M>,
+  outcome: Outcome,
+  drawn: number,
+  scale: number,
+  changes: Patch.Patch
+): Observe.Event => ({
+  _tag: "FitRung",
+  rung: at.k,
+  form: at.rung.form.name,
+  width: ladder.width ?? drawn,
+  outcome,
+  ...(scale === 1 ? {} : { scale }),
+  ...(changes.length === 0 ? {} : { patch: patchOf(changes) })
+})
+
+/**
+ * How a rung laid out came out: `fits` the room; else `over` it, kept scaled on its form's last rung or passed for
+ * the next; else, on its form's last rung and unable to scale above the text floor, `failed`.
+ */
+const outcomeOf = (fits: boolean, kept: boolean, lastRung: boolean): Outcome =>
+  fits ? "fits" : kept || !lastRung ? "over" : "failed"
+
+/**
+ * Says a rung laid out (`FitRung`) when the sink takes `PASS`: `reused` first when its shot was an earlier attempt's,
+ * then how it came out (`outcomeOf`) at the scale it would take.
+ */
+const sayShot = <M, P>(
+  ladder: Ladder<M, P>,
+  at: Attempt<M>,
+  reused: Option.Option<unknown>,
+  drawn: number,
+  scale: number,
+  fits: boolean,
+  kept: boolean,
+  lastRung: boolean
+): void => {
+  const sink = ladder.options.sink
+  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+    if (Option.isSome(reused)) sink.emit(rungEvent(ladder, at, "reused", drawn, 1, []))
+    sink.emit(rungEvent(ladder, at, outcomeOf(fits, kept, lastRung), drawn, scale, at.changes))
+  }
+}
+
+/**
+ * Says a rung passed by unlaid (`FitRung`) when the sink takes `PASS`: over the room it needs (`need`), or on its
+ * form's last rung, `failed`, as it could not scale above the text floor; at the scale the room would take.
+ */
+const saySkipped = <M, P>(ladder: Ladder<M, P>, at: Attempt<M>, need: number, lastRung: boolean): void => {
+  const sink = ladder.options.sink
+  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+    const scale = (ladder.width ?? need) / need
+    sink.emit(rungEvent(ladder, at, lastRung ? "failed" : "over", need, scale, at.changes))
+  }
+}
+
+/** Says a rung (`FitRung`) when the sink takes `PASS`. */
+const sayRung = <M, P>(
+  ladder: Ladder<M, P>,
+  at: Attempt<M>,
+  outcome: Outcome,
+  drawn: number,
+  scale: number,
+  changes: Patch.Patch
+): void => {
+  const sink = ladder.options.sink
+  if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+    sink.emit(rungEvent(ladder, at, outcome, drawn, scale, changes))
+  }
+}
+
+/**
+ * Says whether an attempt laid out starts from the last drawing (`CacheOp` of `fit/previous`: a hit when it drew it),
+ * when there is one and the sink takes `CACHE`.
+ */
+const sayPrevious = <M, P>(ladder: Ladder<M, P>, at: Attempt<M>): void => {
+  const sink = ladder.options.sink
+  if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0 && ladder.options.previous !== undefined) {
+    sink.emit({ _tag: "CacheOp", cache: "fit/previous", op: at.previous === undefined ? "miss" : "hit", key: at.name })
+  }
 }
 
 /**
@@ -330,6 +430,7 @@ const fitted = <M, P>(
   })
   const record = { form: rung.form.name, tried: ladder.tried, given: ladder.width, needed: scene.width, scale }
   const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...at.changes, ...scene.fit.changes] }
+  sayRung(ladder, at, "chosen", scene.width, scale, fit.changes)
   return Kernel.done({
     scene: {
       ...scene,
@@ -355,6 +456,7 @@ const attempt = <M, P>(ladder: Ladder<M, P>, k: number): Kernel.Run<Shot<P>> => 
   const patch = width === undefined ? undefined : rung.form.restate?.(model, width)
   if (patch) changes.push(...patch)
   const at: Attempt<M> = {
+    k,
     rung,
     name: rungName(rung),
     settings,
@@ -369,12 +471,17 @@ const attempt = <M, P>(ladder: Ladder<M, P>, k: number): Kernel.Run<Shot<P>> => 
   const need = skipped(ladder, at, next, lastRung)
   if (need) {
     tried.push({ form: at.name, needed: need.width, smallestText: need.smallestText })
+    saySkipped(ladder, at, need.width, lastRung)
     return attempt(ladder, k + 1)
   }
   const as = [settings, patch, previous]
+  const reused = Array.findFirst(ladder.drawnAs, (d) => Patch.same(d.as, as))
   return Kernel.flatMap(
-    Option.match(Array.findFirst(ladder.drawnAs, (d) => Patch.same(d.as, as)), {
-      onNone: () => draw(at.drawn, settings, width, previous),
+    Option.match(reused, {
+      onNone: () => {
+        sayPrevious(ladder, at)
+        return draw(at.drawn, settings, width, previous)
+      },
       onSome: (d) => Kernel.done(d.shot)
     }),
     (shot) => {
@@ -385,7 +492,9 @@ const attempt = <M, P>(ladder: Ladder<M, P>, k: number): Kernel.Run<Shot<P>> => 
       const floor = small > 0 ? minText / small : 0
       const fits = width === undefined || (width > 0 ? scene.width <= width + 0.5 : scene.width <= 0)
       const scale = fits ? 1 : scene.width > 0 ? width / scene.width : 1
-      if (fits || (lastRung && scale > 0 && scale >= floor)) return fitted(ladder, at, shot, scale, [])
+      const kept = fits || (lastRung && scale > 0 && scale >= floor)
+      sayShot(ladder, at, reused, scene.width, scale, fits, kept, lastRung)
+      if (kept) return fitted(ladder, at, shot, scale, [])
       const least = small > 0 ? Math.min(1, floor) : 1
       const needs = Math.ceil(scene.width * least)
       const expected = { room: width, needs, overflow: needs - width }

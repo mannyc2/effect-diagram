@@ -35,39 +35,73 @@ export const pieces = (text: string): Array<string> => {
 export const widest = (measure: Text.Measure, font: Text.Font, text: string): number =>
   Math.max(0, Number.ReducerMax.combineAll(Array.map(pieces(text), (p) => measure({ text: p, font }).width)))
 
+const group3 = (s: string): string => {
+  if (s.length <= 3) return s
+  const first = s.length % 3 || 3
+  let out = String.slice(s, 0, first)
+  for (let i = first; i < s.length; i += 3) out += `,${String.slice(s, i, i + 3)}`
+  return out
+}
+
+const roundDecimal = (whole: string, part: string, digits: number): readonly [string, string] => {
+  let w = whole
+  let p = part
+  if (p.length > digits) {
+    const up = (p[digits] ?? "") >= "5"
+    p = String.slice(p, 0, digits)
+    if (up) {
+      let n = w + p
+      let i = n.length - 1
+      while (i >= 0 && n[i] === "9") i--
+      n = i < 0
+        ? `1${String.repeat("0", n.length)}`
+        : `${String.slice(n, 0, i)}${globalThis.Number(n[i]) + 1}${String.repeat("0", n.length - i - 1)}`
+      w = String.slice(n, 0, n.length - digits)
+      p = String.slice(n, n.length - digits)
+    }
+  }
+  while (String.endsWith(p, "0")) p = String.slice(p, 0, -1)
+  return [w, p]
+}
+
 /**
  * Numbers as people write them: thousands grouped, at most `digits` decimals, trailing zeros dropped (what
  * `toLocaleString("en-US", { maximumFractionDigits })` writes). Plain: a formatter per call took 84% of a pie's
  * draw (s4-9e), and the first `Intl.NumberFormat` of a process costs about 0.8 ms.
  */
 export const formatNumber = (v: number, digits = 2): string => {
+  if (!globalThis.Number.isFinite(v)) return globalThis.String(v)
+  const sign = v < 0 || Object.is(v, -0) ? "-" : ""
   const shortest = globalThis.String(Math.abs(v))
-  if (!globalThis.Number.isFinite(v) || String.includes(shortest, "e")) {
-    return globalThis.Number.isFinite(v)
-      ? v.toLocaleString("en-US", { maximumFractionDigits: digits })
-      : globalThis.String(v)
+  // pattern-exception: PAT-04 — number formatting runs per tick/slice/bar across all charts
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  const ePos = shortest.indexOf("e")
+  if (ePos >= 0) {
+    const mant = String.slice(shortest, 0, ePos)
+    const exp = globalThis.Number(String.slice(shortest, ePos + 1))
+    // oxlint-disable-next-line effecttsgo/prefer-effect-string
+    const dot = mant.indexOf(".")
+    const sig = dot < 0 ? mant : String.slice(mant, 0, dot) + String.slice(mant, dot + 1)
+    const intPos = (dot < 0 ? mant.length : dot) + exp
+    if (intPos >= sig.length) {
+      const zeros = intPos - sig.length
+      const tailGroups = Math.floor(zeros / 3)
+      const head = sig + String.repeat("0", zeros - tailGroups * 3)
+      return `${sign}${group3(head)}${tailGroups > 0 ? String.repeat(",000", tailGroups) : ""}`
+    }
+    if (intPos <= 0) {
+      const leadZeros = -intPos
+      if (digits < leadZeros) return `${sign}0`
+      const [w, p] = roundDecimal("0", `${String.repeat("0", leadZeros)}${sig}`, digits)
+      return `${sign}${w}${p === "" ? "" : `.${p}`}`
+    }
+    const [w, p] = roundDecimal(String.slice(sig, 0, intPos), String.slice(sig, intPos), digits)
+    return `${sign}${group3(w)}${p === "" ? "" : `.${p}`}`
   }
   // Round the shortest decimal that reads back as `v`, half away from zero, as ICU does (1.005 is 1.01, not 1).
-  let [whole, part = ""] = String.split(shortest, ".")
-  if (part.length > digits) {
-    const up = (part[digits] ?? "") >= "5"
-    part = String.slice(part, 0, digits)
-    if (up) {
-      // Add one in the last kept place: trailing nines carry into the whole number, which may grow a digit.
-      let n = whole + part
-      let i = n.length - 1
-      while (i >= 0 && n[i] === "9") i--
-      n = i < 0
-        ? `1${String.repeat("0", n.length)}`
-        : `${String.slice(n, 0, i)}${globalThis.Number(n[i]) + 1}${String.repeat("0", n.length - i - 1)}`
-      whole = String.slice(n, 0, n.length - digits)
-      part = String.slice(n, n.length - digits)
-    }
-  }
-  while (String.endsWith(part, "0")) part = String.slice(part, 0, -1)
-  const sign = v < 0 || Object.is(v, -0) ? "-" : ""
-  const grouped = whole.length > 3 ? String.replace(whole, /\B(?=(\d{3})+(?!\d))/g, ",") : whole
-  return `${sign}${grouped}${part === "" ? "" : `.${part}`}`
+  const [rawWhole, rawPart = ""] = String.split(shortest, ".")
+  const [whole, part] = roundDecimal(rawWhole, rawPart, digits)
+  return `${sign}${group3(whole)}${part === "" ? "" : `.${part}`}`
 }
 
 /** A share as a percentage: one decimal under 10%, none above; a share that rounds to 0.0% is `<0.1%`, never 0%. */

@@ -7,6 +7,7 @@ import * as Geometry from "@effect-diagram/scene/Geometry"
 /** How far a quarter circle's cubic reaches toward its corner, as a share of the radius (`Geometry.KAPPA`). */
 export const K = Geometry.KAPPA
 export type Pt = readonly [number, number]
+export type Span = readonly [number, number]
 export type Box4 = readonly [number, number, number, number]
 export type Extent = [number, number, number, number]
 const NO_BOX: Box4 = [0, 0, 0, 0]
@@ -28,6 +29,54 @@ export const sample = (r: ArrayLike<number>, per = 6): Array<number> => (r.lengt
 
 export const overlaps = (b: Box4, x0: number, y0: number, x1: number, y1: number, pad = 2): boolean =>
   x0 < b[2] - pad && x1 > b[0] + pad && y0 < b[3] - pad && y1 > b[1] + pad
+
+const coveringSpan = (center: number, spans: ReadonlyArray<Span>): Span | undefined => {
+  const first = spans[0]
+  if (first === undefined) return undefined
+  let [lo, hi] = first
+  for (let i = 1; i < spans.length; i++) {
+    const s = spans[i]
+    if (s === undefined) continue
+    if (s[0] < hi) {
+      if (s[1] > hi) hi = s[1]
+    } else {
+      if (lo < center && center < hi) return [lo, hi]
+      lo = s[0]
+      hi = s[1]
+    }
+  }
+  return lo < center && center < hi ? [lo, hi] : undefined
+}
+
+/**
+ * Nearest value to `center` within `maxDist` outside every open forbidden interval `(lo, hi)`, preferring `>= center`
+ * on a tie; `undefined` when `[center - maxDist, center + maxDist]` is completely covered. `O(k log k)` in the number
+ * of intervals, independent of coordinate magnitude.
+ */
+export const nearestClear = (
+  center: number,
+  maxDist: number,
+  forbidden: ReadonlyArray<Span>
+): number | undefined => {
+  if (!Number.isFinite(center) || !Number.isFinite(maxDist) || maxDist < 0) return undefined
+  const min = center - maxDist
+  const max = center + maxDist
+  const spans: Array<Span> = []
+  for (const s of forbidden) {
+    if (s[0] < s[1] && s[1] > min && s[0] < max) spans.push(s)
+  }
+  if (spans.length === 0) return center
+  // pattern-exception: PAT-04 — small 1D interval sweep inside layout detour routing
+  // oxlint-disable-next-line effecttsgo/prefer-effect-array
+  spans.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const cover = coveringSpan(center, spans)
+  if (cover === undefined) return center
+  const [lo, hi] = cover
+  const rightOk = hi <= max && Number.isFinite(hi)
+  const leftOk = lo >= min && Number.isFinite(lo)
+  if (rightOk && leftOk) return hi - center <= center - lo ? hi : lo
+  return rightOk ? hi : leftOk ? lo : undefined
+}
 
 export const grow = (b: Extent, x0: number, y0: number, x1: number, y1: number): void => {
   if (x0 < b[0]) b[0] = x0

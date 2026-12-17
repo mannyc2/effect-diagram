@@ -93,4 +93,42 @@ describe("kit/Chart", () => {
     expect(Array.map(named[1]?.periods ?? [], (p) => p.name)).toEqual(["Spring", "Fall"])
     expect(resolveTimeline([a, b], { scale: { x: "independent" } })).toEqual([a, b])
   })
+
+  it("formats extreme, scientific, negative-zero, and fractional numbers identically to en-US ICU", () => {
+    const cases = [
+      0,
+      -0,
+      1,
+      -1,
+      12.345,
+      1.005,
+      -1.005,
+      999.999,
+      1_234_567.891,
+      1e-7,
+      -1e-7,
+      5e-7,
+      4.999e-7,
+      1e-20,
+      5e-324,
+      1e21,
+      1.5e21,
+      1.23e21,
+      1.234e21,
+      -1.23456789e25,
+      1e100,
+      Number.MAX_VALUE,
+      -Number.MAX_VALUE
+    ]
+    for (const digits of [0, 1, 2, 6, 8]) {
+      for (const v of cases) {
+        expect(Chart.formatNumber(v, digits), `${v} (${digits})`).toBe(
+          v.toLocaleString("en-US", { maximumFractionDigits: digits })
+        )
+      }
+    }
+    expect(Chart.formatNumber(Number.NaN)).toBe("NaN")
+    expect(Chart.formatNumber(Infinity)).toBe("Infinity")
+    expect(Chart.formatNumber(-Infinity)).toBe("-Infinity")
+  })
 })

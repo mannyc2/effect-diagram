@@ -19,6 +19,7 @@
  *
  * @since 1.0.0
  */
+import type * as Observe from "@effect-diagram/doc/Observe"
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Combiner from "effect/Combiner"
@@ -249,7 +250,8 @@ export const paint: (
   scene: Scene.Scene,
   styles: Rules.Resolved,
   look: Look,
-  draws: ReadonlyArray<keyof Style>
+  draws: ReadonlyArray<keyof Style>,
+  sink?: Observe.Sink
 ) => Scene.Scene = Rules.paint
 
 /**

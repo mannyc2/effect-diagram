@@ -21,6 +21,7 @@
  *
  * @since 1.0.0
  */
+import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Arr from "effect/Array"
 import * as Combiner from "effect/Combiner"
@@ -401,11 +402,11 @@ export const lint: {
  */
 export const legible: {
   (look: Look.Look): (scene: Scene) => readonly [Scene, ReadonlyArray<Problem.Problem>]
-  (scene: Scene, look: Look.Look): readonly [Scene, ReadonlyArray<Problem.Problem>]
-} = /*#__PURE__*/ dual(2, Lints.legible)
+  (scene: Scene, look: Look.Look, sink?: Observe.Sink): readonly [Scene, ReadonlyArray<Problem.Problem>]
+} = /*#__PURE__*/ dual((args) => isScene(args[0]), Lints.legible)
 
 /** Text over text, lines or another part's shape: the one check of `lint` that every draw reports. Plain. */
-export const overlaps: (scene: Scene) => ReadonlyArray<Problem.Problem> = Lints.overlapsOf
+export const overlaps: (scene: Scene, sink?: Observe.Sink) => ReadonlyArray<Problem.Problem> = Lints.overlapsOf
 
 /** The box of what marks draw, each mark's cut by its clip; none (all zero) for no marks. */
 export const bounds: (

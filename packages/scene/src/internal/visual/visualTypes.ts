@@ -2,6 +2,7 @@
  * The types `Visual` shares with its implementation: the public model (refs, anchors, relations, options, the prepared
  * visual) and the nodes a visual is built of, which only this package reads.
  */
+import type * as Observe from "@effect-diagram/doc/Observe"
 import type * as Text from "@effect-diagram/text/Text"
 import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
@@ -451,6 +452,11 @@ export interface CompileOptions {
   readonly look?: Look.Look | undefined
   /** A previous preparation whose unchanged subtrees are reused (Stage-1 cache). */
   readonly previous?: Option.Option<PreparedVisual> | PreparedVisual | undefined
+  /**
+   * Where the preparation says what it does (`Observe.Sink`): the stage-1 cache's hits and misses, the relations'
+   * rounds, the placed boxes. Absent, it says nothing; `Visual.prepare` reads the sink in effect itself.
+   */
+  readonly sink?: Observe.Sink | undefined
 }
 
 /** Live overrides for Stage 2. */

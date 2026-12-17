@@ -9,6 +9,7 @@
  * @since 1.0.0
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -39,6 +40,8 @@ export interface Options {
     | undefined
   /** The last drawing of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
   readonly previous?: Visual.PreparedVisual | undefined
+  /** Where fitting says what each rung did (`Observe.Sink`): its form, width, outcome and restatement. */
+  readonly sink?: Observe.Sink | undefined
 }
 
 /** The smallest text drawn, before scaling; 0 when there is none. */

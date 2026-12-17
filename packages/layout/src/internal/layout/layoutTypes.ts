@@ -4,6 +4,7 @@
  * `Layout` re-exports them. The engines import only its types, so a page that only draws loads no Schema.
  */
 import type * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Solver from "@effect-diagram/scene/Solver"
@@ -191,6 +192,12 @@ export interface RunOptions {
    * none of them has goes to the built-in engines (`Layout.builtins`). An engine that runs another hands these on.
    */
   readonly engines?: ReadonlyArray<Engine> | undefined
+  /**
+   * Where the run says what it does (`Observe.Sink`): its rounds, detours and passes, behind its mask. A draw hands on
+   * the sink in effect (`Observe.Current`); absent, the run says nothing and allocates nothing more. An engine that
+   * runs another hands it on.
+   */
+  readonly sink?: Observe.Sink | undefined
 }
 
 /**

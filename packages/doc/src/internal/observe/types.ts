@@ -1,0 +1,349 @@
+/**
+ * What the library says of its own work when asked, as data: the categories a sink takes (a bitmask, checked with one
+ * `&` where the work is done), the sink itself, and every event's Schema, one tagged union. Plain code takes an
+ * optional `sink` read once from `Observe.Current` at the Effect boundary it runs under, and makes an event only
+ * behind `sink !== undefined && (sink.mask & CATEGORY) !== 0`: with no sink, the check is one comparison and nothing
+ * is allocated.
+ *
+ * An event carries no time and no trace of its own: the sink stamps each as it takes it (`FlightRecorder`, by its
+ * clock), and a sink bound to a span (`bind`) adds the span's trace and id, so plain code never reads a clock or a span.
+ */
+import * as Schema from "effect/Schema"
+
+/** Pass by pass geometry: each layout pass's and each fitting rung's boxes, for the scrubber and the slicer. */
+export const PASS = 1
+/** A look's rules matched, missed and overridden, by rule, and which rule gave a mark each property. */
+export const MATCH = 2
+/** Cache hits, misses, stores, evictions and clones: the visual's stage-1 cache, the solver's, the assets'. */
+export const CACHE = 4
+/** The kernel's time slices: units, wall time, the adaptive quantum, overruns. */
+export const KERNEL = 8
+/** Layout engines and solvers: rounds and their measure (crossings, stress, residual), detours and their tries. */
+export const SOLVER = 16
+/** Interactive work: drag frames, motion frames, board commits, event log syncs. */
+export const INTERACTIVE = 32
+/** Concurrency: fibers, pools and their waits, scopes and their finalizers. */
+export const FIBER = 64
+/** One wide event per unit of work: a draw, a commit, a session, a sync, a law's model. */
+export const WIDE = 128
+/** Log lines, each with the trace and span it was made in. */
+export const LOG = 256
+/** Nothing. */
+export const NONE = 0
+/** The always-on black box: cheap categories only, an event a slice, a frame or a unit of work at most. */
+export const FLIGHT = KERNEL | INTERACTIVE | FIBER | WIDE | LOG
+/** Every category. */
+export const ALL = PASS | MATCH | CACHE | KERNEL | SOLVER | INTERACTIVE | FIBER | WIDE | LOG
+
+/** The categories by name, as a host's flag names them (`--observe pass,match`). */
+export const CATEGORIES = {
+  pass: PASS,
+  match: MATCH,
+  cache: CACHE,
+  kernel: KERNEL,
+  solver: SOLVER,
+  interactive: INTERACTIVE,
+  fiber: FIBER,
+  wide: WIDE,
+  log: LOG,
+  flight: FLIGHT,
+  all: ALL,
+  none: NONE
+} as const
+
+/** A category's name. */
+export type CategoryName = keyof typeof CATEGORIES
+
+/** The span an event was made in: its trace's id and its own. */
+export interface Link {
+  readonly trace: string
+  readonly span: string
+}
+
+/**
+ * Where events go: the categories it takes (`mask`) and the function that takes each. `emit` is called only for an
+ * event of a category the mask holds, and never throws back into the work that made the event. A sink bound to a span
+ * passes it as `link`.
+ */
+export interface Sink {
+  readonly mask: number
+  readonly emit: (event: Event, link?: Link) => void
+}
+
+/** Attributes as a log line, a wide event or a span holds them: each a string, a finite number or a boolean. */
+export const Attrs = /*#__PURE__*/ Schema.Record(
+  Schema.String,
+  /*#__PURE__*/ Schema.Union([Schema.String, Schema.Finite, Schema.Boolean])
+)
+export type Attrs = typeof Attrs.Type
+
+/** A box a pass placed, in the drawing's pixels: a mark's, a part's or a group's id. */
+export const Box = /*#__PURE__*/ Schema.Struct({
+  id: Schema.String,
+  x: Schema.Finite,
+  y: Schema.Finite,
+  w: Schema.Finite,
+  h: Schema.Finite
+})
+export type Box = typeof Box.Type
+
+/** A line a pass routed: its id, and its points as `x, y` pairs in one list. */
+export const Route = /*#__PURE__*/ Schema.Struct({
+  id: Schema.String,
+  points: /*#__PURE__*/ Schema.Array(Schema.Finite)
+})
+export type Route = typeof Route.Type
+
+/** One JSON Patch operation, as a fitting rung's restatement holds it (RFC 6902). */
+export const PatchOp = /*#__PURE__*/ Schema.Struct({
+  op: /*#__PURE__*/ Schema.Literals(["add", "remove", "replace", "move", "copy", "test"]),
+  path: Schema.String,
+  from: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  value: /*#__PURE__*/ Schema.optionalKey(Schema.Json)
+})
+export type PatchOp = typeof PatchOp.Type
+
+/**
+ * Everything the library says of its work, one case a kind of thing it did. Each case is a category's
+ * (`CATEGORY_OF`): a sink is handed a case only when its mask holds that category.
+ */
+export const Event = /*#__PURE__*/ Schema.TaggedUnion({
+  /** A pass's boxes (and routes): a layout pass, a fitting rung's drawing, the visual's placement. */
+  PassSnapshot: {
+    stage: Schema.String,
+    pass: Schema.Int,
+    boxes: /*#__PURE__*/ Schema.Array(Box),
+    routes: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Route))
+  },
+  /** One rule's tally over a pass: the marks it matched, missed and lost to a later rule, and its cost. */
+  MatchStat: {
+    subsystem: Schema.String,
+    rule: Schema.String,
+    matched: Schema.Int,
+    missed: Schema.Int,
+    overridden: Schema.Int,
+    ns: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+  },
+  /** A rule's say over one property of one mark or part: applied, overridden by `by`, unhonored or missed. */
+  RuleEval: {
+    rule: Schema.String,
+    target: Schema.String,
+    property: Schema.String,
+    outcome: /*#__PURE__*/ Schema.Literals(["applied", "overridden", "unhonored", "missed"]),
+    by: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  /** A cache's answer: a hit, a miss, a store, an eviction, an invalidation or a clone of what it held. */
+  CacheOp: {
+    cache: Schema.String,
+    op: /*#__PURE__*/ Schema.Literals(["hit", "miss", "store", "evict", "invalidate", "clone"]),
+    key: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+    size: /*#__PURE__*/ Schema.optionalKey(Schema.Int)
+  },
+  /** One time slice of a run: the units it did, its wall time against the budget's, the quantum after it. */
+  KernelSlice: {
+    run: Schema.String,
+    slice: Schema.Int,
+    units: Schema.Int,
+    ms: Schema.Finite,
+    budgetMs: Schema.Finite,
+    per: Schema.Int,
+    overrun: Schema.Boolean,
+    done: Schema.Boolean
+  },
+  /** A layout engine's round and its measure: crossings by sweep, stress by round, a solver's residual. */
+  EngineRound: {
+    engine: Schema.String,
+    phase: Schema.String,
+    round: Schema.Int,
+    value: Schema.Finite,
+    moved: /*#__PURE__*/ Schema.optionalKey(Schema.Int)
+  },
+  /** A line routed around obstacles: its tries, whether they ran out, and the rays it cast (`x1, y1, x2, y2` each). */
+  DetourStep: {
+    edge: Schema.String,
+    tries: Schema.Int,
+    exhausted: Schema.Boolean,
+    obstacles: Schema.Int,
+    rays: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(Schema.Finite))
+  },
+  /** A fitting rung: the form tried at a width, how it came out, its scale and the restatement it made. */
+  FitRung: {
+    rung: Schema.Int,
+    form: Schema.String,
+    width: Schema.Finite,
+    outcome: /*#__PURE__*/ Schema.Literals(["tried", "fits", "over", "chosen", "reused", "failed"]),
+    scale: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    patch: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(PatchOp))
+  },
+  /** A drag's frame: where the pointer is, the render cost's moving average against its budget, the feel's state. */
+  DragFrame: {
+    session: Schema.String,
+    phase: Schema.String,
+    x: Schema.Finite,
+    y: Schema.Finite,
+    ewmaMs: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    budgetMs: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    state: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  /** A motion frame: its time since the last against the budget, the frames dropped, the drift from the clock. */
+  MotionFrame: {
+    source: Schema.String,
+    frame: Schema.Int,
+    dtMs: Schema.Finite,
+    budgetMs: Schema.Finite,
+    dropped: Schema.Int,
+    driftMs: Schema.Finite,
+    interrupted: /*#__PURE__*/ Schema.optionalKey(Schema.Boolean)
+  },
+  /** A board's commit: its attempt and retries, how it came out, the conflicts and binding rounds it took. */
+  BoardCommit: {
+    attempt: Schema.Int,
+    retries: Schema.Int,
+    outcome: /*#__PURE__*/ Schema.Literals(["committed", "refused", "conflict", "rebased"]),
+    conflicts: Schema.Int,
+    rounds: Schema.Int,
+    ms: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    reason: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  /** An event log's write, push, pull, replay, compaction or rejection: its entries, clock skew and lag. */
+  EventLogSync: {
+    op: /*#__PURE__*/ Schema.Literals(["write", "push", "pull", "replay", "compact", "reject"]),
+    entries: Schema.Int,
+    skewMs: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    lagMs: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    conflicts: /*#__PURE__*/ Schema.optionalKey(Schema.Int),
+    ms: /*#__PURE__*/ Schema.optionalKey(Schema.Finite)
+  },
+  /** A pool's counts at a moment, and what happened then: a lease and its wait, a worker set up or let go. */
+  PoolSample: {
+    pool: Schema.String,
+    op: /*#__PURE__*/ Schema.Literals(["sample", "acquire", "release", "invalidate", "setup", "transfer", "clone"]),
+    idle: Schema.Int,
+    used: Schema.Int,
+    acquiring: Schema.Int,
+    pending: Schema.Int,
+    max: Schema.Int,
+    waitMs: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    bytes: /*#__PURE__*/ Schema.optionalKey(Schema.Int)
+  },
+  /** A fiber began, ended, waited on something (`on`), went on, died, spun or deadlocked. */
+  FiberEvent: {
+    fiber: Schema.String,
+    op: /*#__PURE__*/ Schema.Literals(["start", "end", "block", "unblock", "defect", "spin", "deadlock"]),
+    parent: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+    on: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+    exit: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  /** A scope opened or closed: how long it was open, the finalizers it ran, how it closed. */
+  ScopeEvent: {
+    scope: Schema.String,
+    op: /*#__PURE__*/ Schema.Literals(["open", "close"]),
+    ms: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    finalizers: /*#__PURE__*/ Schema.optionalKey(Schema.Int),
+    exit: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  /** A log line, at its level, with the fiber that made it and its annotations. */
+  LogLine: {
+    level: Schema.String,
+    message: Schema.String,
+    fiber: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+    annotations: /*#__PURE__*/ Schema.optionalKey(Attrs)
+  },
+  /** A failure or a defect an error reporter was told of. */
+  Failure: {
+    severity: Schema.String,
+    tag: Schema.String,
+    message: Schema.String,
+    defect: Schema.Boolean,
+    fiber: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+  },
+  /** One unit of work in one event: a draw, a commit, a drag session, a sync, a law's model, and all it knows. */
+  WideEvent: {
+    unit: Schema.String,
+    ms: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
+    ok: Schema.Boolean,
+    fields: Attrs
+  }
+})
+export type Event = typeof Event.Type
+export type Tag = Event["_tag"]
+
+/** The category each case of `Event` is in. */
+export const CATEGORY_OF: { readonly [K in Tag]: number } = {
+  PassSnapshot: PASS,
+  MatchStat: MATCH,
+  RuleEval: MATCH,
+  CacheOp: CACHE,
+  KernelSlice: KERNEL,
+  EngineRound: SOLVER,
+  DetourStep: SOLVER,
+  FitRung: PASS,
+  DragFrame: INTERACTIVE,
+  MotionFrame: INTERACTIVE,
+  BoardCommit: INTERACTIVE,
+  EventLogSync: INTERACTIVE,
+  PoolSample: FIBER,
+  FiberEvent: FIBER,
+  ScopeEvent: FIBER,
+  LogLine: LOG,
+  Failure: WIDE,
+  WideEvent: WIDE
+}
+
+/** An event as a sink kept it: its number in the order taken, when (ms since the epoch), its span, and itself. */
+export const Entry = /*#__PURE__*/ Schema.Struct({
+  seq: Schema.Int,
+  at: Schema.Finite,
+  trace: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  span: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  event: Event
+})
+export type Entry = typeof Entry.Type
+
+/** An event a span was given, so many ms in: a log line made inside it is one. */
+export const SpanEvent = /*#__PURE__*/ Schema.Struct({ name: Schema.String, ms: Schema.Finite, attrs: Attrs })
+export type SpanEvent = typeof SpanEvent.Type
+
+/**
+ * A span that ended, as a trace bundle and the dev tools' span log hold it: its name, trace, id and parent; when it
+ * began (ms since the epoch) and how many ms it took; whether it ended without a failure; its attributes and events;
+ * the spans it links to (a drag's render to the pointer batch that asked for it); and the fiber it ran on.
+ */
+export const SpanData = /*#__PURE__*/ Schema.Struct({
+  name: Schema.String,
+  trace: Schema.String,
+  id: Schema.String,
+  parent: /*#__PURE__*/ Schema.optionalKey(Schema.String),
+  start: Schema.Finite,
+  ms: Schema.Finite,
+  ok: Schema.Boolean,
+  attrs: Attrs,
+  events: /*#__PURE__*/ Schema.optionalKey(/*#__PURE__*/ Schema.Array(SpanEvent)),
+  links: /*#__PURE__*/ Schema.optionalKey(
+    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ trace: Schema.String, span: Schema.String }))
+  ),
+  fiber: /*#__PURE__*/ Schema.optionalKey(Schema.String)
+})
+export type SpanData = typeof SpanData.Type
+
+/**
+ * A run's trace in one value: the spans that ended, the events the sink kept, how many it could not keep, and what
+ * the run was (`meta`: the command, the seed, the type). What the exporters (`toPerfetto`, `toSpeedscope`), the
+ * slicer and the dev tools' workbench read.
+ */
+export const TraceBundle = /*#__PURE__*/ Schema.Struct({
+  version: /*#__PURE__*/ Schema.Literal(1),
+  service: Schema.String,
+  run: Schema.String,
+  started: Schema.Finite,
+  spans: /*#__PURE__*/ Schema.Array(SpanData),
+  entries: /*#__PURE__*/ Schema.Array(Entry),
+  dropped: Schema.Int,
+  meta: /*#__PURE__*/ Schema.optionalKey(Attrs)
+})
+export type TraceBundle = typeof TraceBundle.Type
+
+/** An entry as one line of JSON, and back. */
+export const EntryJson = /*#__PURE__*/ Schema.fromJsonString(Entry)
+/** A trace bundle as JSON text, and back. */
+export const TraceBundleJson = /*#__PURE__*/ Schema.fromJsonString(TraceBundle)

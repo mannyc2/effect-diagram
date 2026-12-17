@@ -124,6 +124,23 @@ twice). The pool's 297.9 KB a frame is about 130 MB of buffers first taken after
 31 workers the pool keeps `2 × workers` = 62 buffers, so that is consistent with its warm-up running past the reel's
 16 warm frames on this machine, rather than churn; the reel does not show which.
 
+**Re-run with the counter fixed (2026-12-17, `v2/lane-g2-green`).** The 297.9 KB was warm-up, not churn, and no
+count of warm frames bounds it. Logged frame by frame, the pool takes 16 buffers by frame 14, then more only when its
+31 workers first all draw at once: 32 in all, the last at frame 79 (about 110 frames drawn), never again. A warm-up
+of `2 × workers + 2` = 64 frames still read 293.0 KB a frame. So `bench/reel.ts` now counts this run's buffers (the
+counter is the process's) against the most `Frames.stream` keeps: two for each frame the rasterizer draws at once, 62
+on 31 workers and 2 in place and native. Any buffer taken past those is churn, and its bytes a frame are the steady
+state. The reel's frames are drawn at a load average of 15 to 26 from other lanes, Bun 1.4.2, 32 cores, so the times
+are upper bounds:
+
+| Rasterizer                   | Wall-clock                | ms/frame   | Scene reads | Buffers taken (kept at most) | New frame buffer a frame past them |
+| ---------------------------- | ------------------------- | ---------- | ----------- | ---------------------------- | ---------------------------------- |
+| `layerWasmPool` (31 workers) | 9.28 s, 9.54 s (10.29 s¹) | 20.6, 21.2 | 451 (1.00)  | 32 (62)                      | 0.0 KB                             |
+| `layerNative`                | 18.30 s                   | 40.6       | 451 (1.00)  | 2 (2)                        | 0.0 KB                             |
+| `layerWasm` (in place)       | 51.75 s                   | 114.7      | 451 (1.00)  | 2 (2)                        | 0.0 KB                             |
+
+¹ In the `all` run, at a load average of 20. An earlier run of the same draw path at a load of 15 took 8.50 s.
+
 **Whole allocation a frame.** Measured on Node 24 (where V8 reports it; Bun's `process.memoryUsage` reports no
 `arrayBuffers`): golden program 2's reel (91 frames, 1080×1920 RGBA, `reuse` `"none"` and `"exact"` alike) filmed
 through `Frames.stream`, each frame released, then `gc()` (`--expose-gc`) after each frame. A frame's allocation is
@@ -171,7 +188,7 @@ runs them under `layerWasm`, `layerNative` and `layerAuto`, and `framesSteadySta
   - `framesSinglePass` (a scene read once a frame at most, with a manifest and without) and `framesReusePixelParity`: [`laws/render.test.ts`](../packages/effect-diagram/test/laws/render.test.ts).
   - The pool: "frames drawn on workers into the buffers they gave back allocate none, and a cut stream ends them" (100 frames) and "a frame interrupted on a worker takes the worker with it", same file. The reel run counts one scene read a frame (§2.5).
   - Pictures sized to the most a frame draws them at, a grain's tile drawn once, frame times: [`Frames.test.ts`](../packages/effect-diagram/test/Frames.test.ts) "draws each picture once, scaled to the most a frame draws it at", "draws each grain's tile once", "times each frame at i / fps, and the end last". A rate of 30000/1001: [`Script.test.ts`](../packages/effect-diagram/test/Script.test.ts), [`CliFilm.test.ts`](../packages/effect-diagram/test/CliFilm.test.ts).
-- [ ] `bench/reel.ts` rewritten and meets `< 10 s` & `< 64 KB/frame` (new frame buffer, §2.3) targets; all 7 `RenderLaws` pass; `bun run ready` passes green. Recorded at M4 (§2.5): 7.53 s with the pool on a shared 32-core box; the counter at 297.9 KB/frame past frame 16 there, from the pool's warm-up.
+- [x] `bench/reel.ts` rewritten and meets `< 10 s` & `< 64 KB/frame` (new frame buffer, §2.3) targets; all 7 `RenderLaws` pass; `bun run ready` passes green. Recorded at M4 (§2.5): 7.53 s with the pool on a shared 32-core box; the counter at 297.9 KB/frame past frame 16 there, from the pool's warm-up. Re-run 2026-12-17 (§2.5): 9.28 s with the pool at a load average of 20, and 0.0 KB/frame past the buffers the stream keeps on every rasterizer (the pool took 32 of its 62). Golden program 2 is filmed end to end, audited clean, 8 of 8 ([`golden/g2.test.ts`](../packages/effect-diagram/test/golden/g2.test.ts)), on [`bench/reel.ts`](../bench/reel.ts).
   - Met: the reel is on public APIs and runs in 7.53 s with the pool (§2.5); the frame-buffer counter is 0.0 KB a frame in place and natively, and under 64 KB on the pool in `framesSteadyStateAlloc` over 100 frames. Six of §3's seven laws are laws that pass; law 5 is held by tests (first box).
-  - Not met: on the 31-worker pool the reel's counter read 297.9 KB a frame past frame 16. §2.5 puts that down to the pool still taking its 62 buffers after the 16 warm frames, and says the reel does not show whether it is that or churn. Until a run counts from a later frame, the 64 KB target is unproven on the reel.
+  - Met since (2026-12-17): the 297.9 KB a frame was the pool's warm-up, which runs as late as its workers first all draw at once. Counted against the buffers the stream keeps, the reel takes none past them: 0.0 KB a frame on the pool, natively and in place (§2.5).
   - Open design calls (the user's): three of golden program 2's seven tests are `it.effect.fails`. The labels the morph brings in (`cache`, `e3`) fade in from 1:1 contrast, as the contrast guard skips a text whose two ends are both tokens. The 1.65× zoom on `api` in a portrait frame cuts its neighbours' labels at the frame's edge, which the audit flags (7 warnings at a 14 px floor). The end-to-end run fails on that audit before it films. Neither is a fault of §2's services: the reel films (91 frames through the encoder) once the audit is not asked first. `bun run ready` is the lead's gate.

@@ -186,7 +186,9 @@ const between = (colls: ReadonlyArray<Keys.Coll>, a: unknown, b: unknown): Patch
 
 /**
  * The patch from `before` to `after`; collection elements are matched by id (`TextDiff` over their keys), so a
- * reorder is a few operations. Each path names its element by key as the document stands when it applies.
+ * reorder is a few operations. Each path names its element by key as the document stands when it applies. Not
+ * `Schema.toDifferJsonPatch` of the diagram's Schema: that matches elements by index, so removing the first node
+ * rewrites every node after it.
  */
 export const diff = <M, E>(diagram: Part.Cataloged<M, E>) => (before: M, after: M): Patch =>
   between(diagram.collections, Check.encode(diagram.schema, before), Check.encode(diagram.schema, after))

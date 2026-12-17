@@ -70,7 +70,7 @@ export const SCRIPT = String.raw`(function () {
   document.title = data.title;
   $("title").textContent = data.title;
   $("summary").textContent = data.counts.spans + " spans, " + data.counts.entries + " entries" +
-    (data.counts.dropped > 0 ? ", " + data.counts.dropped + " dropped" : "") + ". Read from " + data.source + ".";
+    (data.counts.dropped > 0 ? ", " + data.counts.dropped + " dropped" : "") + ". Source: " + data.source + ".";
 
   /* Anomalies. */
   $("anomalies-table").replaceChildren(data.anomalies.length === 0 ? muted("No anomalies.") : table(
@@ -258,7 +258,7 @@ export const SCRIPT = String.raw`(function () {
     path.steps.forEach(function (st, i) {
       var y = i * row + 4;
       fall.appendChild(s("g", null,
-        s("title", null, st.name + NL + ms(st.ms) + " ms, " + ms(st.self) + " ms its own" + NL + "from " + ms(st.start - origin) + " ms"),
+        s("title", null, st.name + NL + ms(st.ms) + " ms, " + ms(st.self) + " ms its own" + NL + "starts at " + ms(st.start - origin) + " ms"),
         s("text", { x: gutter - 6, y: y + 12, "class": "wf-label", "text-anchor": "end" }, st.name.length > 44 ? st.name.slice(0, 43) + "..." : st.name),
         s("rect", { x: x(st.start), y: y, width: Math.max(1, st.ms * scale), height: row - 6, "class": "wf-total" }),
         s("rect", { x: x(st.start), y: y, width: Math.max(1, st.self * scale), height: row - 6, "class": "wf-self" }),

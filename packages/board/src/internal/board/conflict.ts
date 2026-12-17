@@ -24,6 +24,7 @@
  * `Session.rebase` (`decider`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Drag from "@effect-diagram/drag/Drag"
@@ -212,7 +213,40 @@ export const seen = <M, E>(landing: Landing<M, E>, held: Drag.Held<Diagram.Choic
   }
 }
 
-/** The board's `decide` for `Session.rebase`: what the drag held read against the changes landed under it. */
+/**
+ * A decision as its wide event (`board/conflict`, `Observe.WIDE`) says it: the decision and why, the choices it kept,
+ * and the footprints it read (the pointers the changes wrote, the spec read, the shown choice writes and reads).
+ */
+const decided = <M, E>(landing: Landing<M, E>, s: Seen, decision: Decision): Observe.Event => ({
+  _tag: "WideEvent",
+  unit: "board/conflict",
+  ok: decision._tag !== "Abort",
+  fields: {
+    decision: decision._tag,
+    ...(decision._tag === "Abort" ? { reason: decision.reason } : {}),
+    ...(decision._tag === "Rebase" ? { kept: decision.keep.length } : {}),
+    part: landing.part,
+    edits: landing.edits.length,
+    written: s.written.length,
+    support: s.support.length,
+    choices: s.choices.length,
+    deleted: s.deleted,
+    ...Option.match(s.shown, {
+      onNone: () => ({}),
+      onSome: (shown) => ({ shownWrites: shown.writes.length, shownReads: shown.reads.length })
+    })
+  }
+})
+
+/**
+ * The board's `decide` for `Session.rebase`: what the drag held read against the changes landed under it. Each
+ * decision is said to `sink`, where it takes `Observe.WIDE` (`decided`).
+ */
 export const decider =
-  <M, E>(landing: Landing<M, E>, rule: Rule = decide) => (held: Drag.Held<Diagram.Choice>): Decision =>
-    rule(seen(landing, held))
+  <M, E>(landing: Landing<M, E>, rule: Rule = decide, sink?: Observe.Sink) =>
+  (held: Drag.Held<Diagram.Choice>): Decision => {
+    const s = seen(landing, held)
+    const decision = rule(s)
+    if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) sink.emit(decided(landing, s, decision))
+    return decision
+  }

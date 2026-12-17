@@ -2,18 +2,29 @@
  * What the laws share, and no user calls: a law run as a property (`Arbitrary.checkEffect`, so a failure shrinks to
  * the smallest model that still fails and comes with a token that replays it), a failure's result, and the checks
  * every drawing law makes (a drawing that threw, a problem whose code its type does not list).
+ *
+ * A law run reads the sink in effect once, as it starts: one that takes `Observe.WIDE` is told of every model the law
+ * checks, one wide event each (`law/model`: the law, the type, the seed, which check it was, the draws it made, and
+ * whether it held, in how long by the fiber's clock). With none, a check runs as it would.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
+import * as References from "effect/References"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 import { arbitrary, type LawOptions, type LawResult } from "../../testing/models.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
@@ -116,28 +127,118 @@ export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: 
 /** Spans without a captured stack: each would cost an Error a check, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
 
+/** A draw's span (`Diagram.draw`'s): what a law's check is said to cost in draws. */
+const DRAW = "effect-diagram/draw"
+
+/** What a law run tells of each model it checks, where the sink in effect as it starts takes `Observe.WIDE`. */
+interface Telling {
+  readonly sink: Observe.Sink
+  readonly law: string
+  readonly seed: number
+  /** The type it checks: its diagram's name, else the `type` its spans are annotated with (`laws`); none for neither. */
+  readonly type: string | undefined
+}
+
+/** A law run's `Telling`, read once as it starts: none where no sink in effect takes `Observe.WIDE`. */
+const tellingOf = (law: string, seed: number, type: string | undefined): Effect.Effect<Telling | undefined> =>
+  Effect.withFiber((fiber) => {
+    const sink = fiber.getRef(Observe.Current)
+    if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return Effect.undefined
+    const named = fiber.getRef(References.TracerSpanAnnotations)["type"]
+    return Effect.succeed({ sink, law, seed, type: type ?? (Predicate.isString(named) ? named : undefined) })
+  })
+
+/**
+ * The tracer in effect, counting the draws made under it (each span named `DRAW`) into `seen`: every span still the
+ * inner tracer's own, made as it would make it.
+ */
+const counting = (inner: Tracer.Tracer, seen: { draws: number }): Tracer.Tracer =>
+  Tracer.make({
+    span: (options) => {
+      if (options.name === DRAW) seen.draws += 1
+      return inner.span(options)
+    },
+    context: inner.context
+  })
+
+/** One check's wide event (`law/model`): which check, its draws, whether it held and why not, in how long. */
+const toldModel = (
+  telling: Telling,
+  run: number,
+  draws: number,
+  exit: Exit.Exit<boolean, Broken>,
+  ms: number
+): Observe.Event => {
+  const why = Exit.isSuccess(exit)
+    ? {}
+    : Option.match(Cause.findErrorOption(exit.cause), {
+      onNone: () => ({ message: Cause.pretty(exit.cause) }),
+      onSome: (broke) => ({ message: broke.message })
+    })
+  return {
+    _tag: "WideEvent",
+    unit: "law/model",
+    ms,
+    ok: Exit.isSuccess(exit),
+    fields: {
+      law: telling.law,
+      ...(telling.type === undefined ? {} : { type: telling.type }),
+      seed: telling.seed,
+      run,
+      draws,
+      ...why
+    }
+  }
+}
+
+/**
+ * One check told (`toldModel`), as it ends: timed by the fiber's clock, its draws counted by the tracer it runs
+ * under (`counting`), its event filed under the check's own span (`effect-diagram/law/model`).
+ */
+const told = <R>(
+  telling: Telling,
+  run: number,
+  check: Effect.Effect<boolean, Broken, R>
+): Effect.Effect<boolean, Broken, R> =>
+  Effect.withFiber((fiber) => {
+    const clock = fiber.getRef(Clock.Clock)
+    const start = clock.currentTimeNanosUnsafe()
+    const seen = { draws: 0 }
+    const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
+    const link = span === undefined ? undefined : { trace: span.traceId, span: span.spanId }
+    return Effect.onExit(
+      Effect.withTracer(check, counting(fiber.getRef(Tracer.Tracer), seen)),
+      (exit) =>
+        Effect.sync(() => {
+          const ms = Number(clock.currentTimeNanosUnsafe() - start) / 1_000_000
+          telling.sink.emit(toldModel(telling, run, seen.draws, exit, ms), link)
+        })
+    )
+  })
+
 /**
  * A law that throws on a model fails on it, so a throw shrinks as any failure does (as `@effect/vitest`'s do). Each
  * model checked is a span (`effect-diagram/law/model`), and every span under it says which check of the law it was
  * (`run`, counted from 0 over the models given, those drawn, and those a failure shrinks to), so a trace says how many
- * draws one check makes and what each cost.
+ * draws one check makes and what each cost. Where the law run tells of its checks (`telling`), each is told (`told`).
  */
-const total = <A, R>(holds: Holds<A, R>): (model: A) => Effect.Effect<boolean, Broken, R> => {
+const total = <A, R>(
+  holds: Holds<A, R>,
+  telling: Telling | undefined
+): (model: A) => Effect.Effect<boolean, Broken, R> => {
   let run = 0
   return (model) =>
-    Effect.suspend(() =>
-      Effect.annotateSpans(
-        Effect.withSpan(
-          Effect.as(
-            Effect.catchDefect(Effect.suspend(() => holds(model)), (e) => broken(model, `threw ${thrown(e)}`)),
-            true
-          ),
-          "effect-diagram/law/model",
-          SPAN
-        ),
-        { run: run++ }
+    Effect.suspend(() => {
+      const n = run++
+      const check = Effect.as(
+        Effect.catchDefect(Effect.suspend(() => holds(model)), (e) => broken(model, `threw ${thrown(e)}`)),
+        true
       )
-    )
+      return Effect.annotateSpans(
+        Effect.withSpan(telling === undefined ? check : told(telling, n, check), "effect-diagram/law/model", SPAN),
+        { run: n }
+      )
+    })
 }
 
 /** A check's outcome as a law's result: its shrunk counterexample, why, and the token that replays it. */
@@ -160,17 +261,19 @@ const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResul
  * law with no model to check, none given and none drawn, fails: it would prove nothing. A draw that does not check is
  * drawn again, up to 40 for each run (the checker's own 10 runs out on a law that draws a model and its edits'
  * donors together), and a law that cannot draw its `runs` models in those fails. The check is a span
- * (`effect-diagram/law`), and every span under it names the law and its seed.
+ * (`effect-diagram/law`), and every span under it names the law and its seed. `type`, the type it checks where it is
+ * one type's law, names it in what each check is told as (`told`).
  */
 export const check = <A, R>(
   law: string,
   models: Arbitrary.Arbitrary<A> | undefined,
   first: ReadonlyArray<A>,
   holds: Holds<A, R>,
-  options: LawOptions | undefined
+  options: LawOptions | undefined,
+  type?: string
 ): Effect.Effect<LawResult, never, R> =>
   Effect.gen(function*() {
-    const property = total(holds)
+    const property = total(holds, yield* tellingOf(law, options?.seed ?? 1, type))
     if (options?.replay === undefined) {
       for (const model of first) {
         const r = yield* Effect.result(property(model))
@@ -209,7 +312,14 @@ export const overModels = <M, E, R>(
   holds: Holds<M, R>,
   options: LawOptions | undefined
 ): Effect.Effect<LawResult, never, R> =>
-  check(law, options?.models === undefined ? arbitrary(diagram) : undefined, given(diagram, options), holds, options)
+  check(
+    law,
+    options?.models === undefined ? arbitrary(diagram) : undefined,
+    given(diagram, options),
+    holds,
+    options,
+    diagram.name
+  )
 
 /**
  * A law over a type's models, each with a value `extra` draws (a look, a zoom, a group): the models `overModels`
@@ -228,7 +338,8 @@ export const overModelsWith = <M, E, A, R>(
     options?.models === undefined ? Arbitrary.all([arbitrary(diagram), extra]) : undefined,
     Array.map(given(diagram, options), (model) => [model, first] as const),
     holds,
-    options
+    options,
+    diagram.name
   )
 
 /** A failure's problems in one line. */

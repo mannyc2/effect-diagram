@@ -75,6 +75,16 @@ export const docOf = <M, E>(diagram: Diagram.Diagram<M, E>, s: On<M>, target: "m
   target === "look" ? { colls: [], doc: s.look } : { colls: diagram.collections, doc: encoded(diagram, s.model) }
 
 /**
+ * Why a patch made against an older version cannot be moved onto the document: where, and why; `conflict` where a
+ * change since removed what it names (the two changes conflict), not where its version is out of reach.
+ */
+export interface Unmoved {
+  readonly at: string
+  readonly message: string
+  readonly conflict?: true | undefined
+}
+
+/**
  * A patch made against version `base`, moved past the changes landed since. A path naming a part by its id is kept
  * as written (an id names the part wherever it moved); a position shifts past the adds and removes before it.
  */
@@ -85,7 +95,7 @@ export const since = <M, E>(
   target: "model" | "look",
   patch: Patch.Patch,
   base = s.version
-): Patch.Patch | { readonly at: string; readonly message: string } => {
+): Patch.Patch | Unmoved => {
   if (!Number.isInteger(base) || base < 0) return { at: "", message: `invalid base version ${base}` }
   if (base === s.version) return patch
   if (base > s.version) return { at: "", message: `made against version ${base}, past the board's ${s.version}` }
@@ -106,5 +116,5 @@ export const since = <M, E>(
     (k) => Option.isNone(Patch.rebase(Array.take(patch, k), over, options))
   )
   const at = Option.getOrElse(Option.flatMap(n, (k) => Option.map(Array.get(patch, k - 1), (op) => op.path)), () => "")
-  return { at, message: "removed by a change since its version" }
+  return { at, message: "removed by a change since its version", conflict: true }
 }

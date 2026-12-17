@@ -5,6 +5,7 @@
  * document's events compacted (`compact`): the newest snapshot and every event after it, in time order, which a log
  * replays as they come (`EventLog.groupCompaction` keeps the order it is written in).
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -12,6 +13,7 @@ import type * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
 import type { Change } from "../board/boardTypes.ts"
 import type { Live } from "../board/live.ts"
+import { stopwatch } from "../board/observed.ts"
 import type { On } from "../board/positions.ts"
 import { apply } from "../board/rebase.ts"
 import { authorOf, byTime, type DiagramEvent, SnapshotBody } from "./events.ts"
@@ -57,33 +59,49 @@ export interface Replayed<M> extends On<M> {
 
 /**
  * What a document's events leave, replayed in `order`: from where they start (`startOf`), each patch applied to what
- * the ones before it left and, where `accepts`, asked of the page's `accept` as its author's (`by`; absent, the user's); one that does not apply or
- * that the page refuses is skipped. The look counts as the log's (`restyled`) once a snapshot or a look's patch says
- * anything of it; else it is the host's, whose live theme the replay leaves alone.
+ * the ones before it left and, where `accepts`, asked of the page's `accept` as its author's (`by`; absent, the
+ * user's); one that does not apply or that the page refuses is skipped. The look counts as the log's (`restyled`) once
+ * a snapshot or a look's patch says anything of it; else it is the host's, whose live theme the replay leaves alone.
+ * Said to `sink`, where it takes `Observe.INTERACTIVE`, as an `EventLogSync` (`replay`): the patches replayed, those
+ * skipped (`conflicts`), and its time.
  */
 export const replay = <M, E>(
   live: Live<M, E>,
   events: ReadonlyArray<DiagramEvent>,
   order: Order.Order<DiagramEvent>,
-  accepts: boolean
+  accepts: boolean,
+  sink?: Observe.Sink
 ): Effect.Effect<Replayed<M>> =>
   Effect.gen(function*() {
+    const lap = sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 ? yield* stopwatch : undefined
     const inOrder = Array.sort(events, order)
     const start = startOf(live, inOrder)
     let now: On<M> = start.on
+    let replayed = 0
+    let skipped = 0
     for (const event of Array.drop(inOrder, start.from)) {
       if (event._tag === "SnapshotCompacted") continue
+      replayed += 1
       const target = event._tag === "ModelPatched" ? "model" : "look"
       const by = authorOf(event.payload.by)
       const patch = event.payload.patch
       const applied = apply(live.diagram, now, target, patch)
-      if ("error" in applied) continue
+      if ("error" in applied) {
+        skipped += 1
+        continue
+      }
       const change: Change<M> = target === "model"
         ? { target, patch, by, next: applied.model }
         : { target, patch, by, next: applied.look }
       const answer = accepts && live.accept !== undefined ? yield* live.accept(change) : undefined
-      if (answer?._tag === "Reject") continue
+      if (answer?._tag === "Reject") {
+        skipped += 1
+        continue
+      }
       now = { model: applied.model, look: applied.look }
+    }
+    if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 && lap !== undefined) {
+      sink.emit({ _tag: "EventLogSync", op: "replay", entries: replayed, conflicts: skipped, ms: lap() })
     }
     const restyled = start.from > 0 || Array.some(inOrder, (event) => event._tag === "LookPatched")
     return { ...now, restyled }

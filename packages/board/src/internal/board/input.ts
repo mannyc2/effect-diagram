@@ -10,6 +10,7 @@
  * place its previews show, and how it ended (`live.ts`'s `say`, `words.ts`).
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Drag from "@effect-diagram/drag/Drag"
 import type * as Transition from "@effect-diagram/morph/Transition"
 import * as Look from "@effect-diagram/scene/Look"
@@ -447,7 +448,7 @@ const landedSince = <M, E>(live: Live<M, E>, version: number) => {
  * A rebase the mailbox reads: the drag in hand, made against an older version, goes on from the document now as
  * `Conflict.decide` says (`Session.rebase`), its actions made against the new version; an `Abort` ends it, nothing
  * landed, and says the part put back. A new look, or changes the board no longer keeps, end it too: its renders draw
- * in its press's look.
+ * in its press's look. The sink in effect, read once for the rebase, is told of the decision (`board/conflict`).
  */
 const rebase = <M, E>(live: Live<M, E>) =>
   Effect.gen(function*() {
@@ -462,7 +463,8 @@ const rebase = <M, E>(live: Live<M, E>) =>
     const kept = landed !== undefined && Array.every(landed, (l) => l.target === "model")
     const decide = Conflict.decider(
       { diagram: live.diagram, part: h.part, origin: d.origin, edits: landed ?? [], after: doc.model },
-      live.decide
+      live.decide,
+      yield* Observe.bound(Observe.WIDE)
     )
     const rebased = kept ? yield* d.session.rebase(doc.model, drawn.scene, { decide }) : undefined
     if (rebased === undefined || rebased.decision._tag === "Abort") {

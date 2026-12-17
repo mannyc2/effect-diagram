@@ -10,6 +10,7 @@
  * Why no lock: `v2/p4-board` ran every commit under a `Semaphore(1)` with `accept` inside it, so its compare-and-set
  * could never contend, and a commit interrupted between its `TxRef` and its state left every later edit refused.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Transition from "@effect-diagram/morph/Transition"
@@ -46,6 +47,7 @@ import {
   type Prepared,
   tell
 } from "./live.ts"
+import * as Observed from "./observed.ts"
 import { play } from "./play.ts"
 import { encoded, type On, positions } from "./positions.ts"
 import { type Applied, apply, type Refusal, since } from "./rebase.ts"
@@ -172,22 +174,26 @@ const mended = <M, E>(live: Live<M, E>, s: On<M>, patch: Patch.Patch, refused: R
 /**
  * An edit with the bindings' reactions landed in it, round by round up to `ROUNDS`: one patch and one inverse, so the
  * edit and what it made the bindings do land in one commit and one undo step. (`v2/p4-board` landed each round as a
- * commit of its own and merged it into the edit's step only while the history was below its cap.)
+ * commit of its own and merged it into the edit's step only while the history was below its cap.) Each round the
+ * bindings react in, a mend's too, is counted on the change's tally, where it keeps one.
  */
 const reacted = <M, E>(
   live: Live<M, E>,
   s: On<M>,
   patch: Patch.Patch,
-  first: Applied<M> | Refusal
+  first: Applied<M> | Refusal,
+  tally: Observed.Tally | undefined
 ): Reacted<M> | Refusal => {
   const start = "error" in first ? mended(live, s, patch, first) : { ...first, patch }
   if ("error" in start) return start
+  if (tally !== undefined && "error" in first) tally.rounds += 1
   let now: Reacted<M> = start
   for (let round = 0; round < live.rounds; round++) {
     const fix = reactions(live.bindings, now.model)
     if (Option.isNone(fix)) return now
     const next = apply(live.diagram, now, "model", fix.value)
     if ("error" in next) return next
+    if (tally !== undefined) tally.rounds += 1
     now = { model: next.model, look: next.look, undo: [...next.undo, ...now.undo], patch: [...now.patch, ...fix.value] }
   }
   return now
@@ -277,22 +283,30 @@ const kept = <M, E>(live: Live<M, E>, step: Histories.Step, batch: Batch | undef
       : h
   )
 
-/** A patch made ready: moved onto the document from its base, the bindings' reactions landed in it. */
+/**
+ * A patch made ready: moved onto the document from its base, the bindings' reactions landed in it. On the change's
+ * tally, where it keeps one: moved past changes since its base, or refused for one of them.
+ */
 const doing = <M, E>(
   live: Live<M, E>,
   request: Extract<Request<M>, { readonly _tag: "Do" }>,
   base: Base<M>,
-  batch: Batch | undefined
+  batch: Batch | undefined,
+  tally: Observed.Tally | undefined
 ) =>
   Effect.gen(function*() {
     const made = request.patch(base.doc)
     if (Option.isNone(made)) return nothing<M>(base.doc.version)
     const { target, by } = request
     const patch = since(live.diagram, base.doc, base.landed, target, made.value, request.base)
-    if ("message" in patch) return yield* refuseFor(live, made.value, patch.message, patch.at, by)
+    if ("message" in patch) {
+      if (tally !== undefined && patch.conflict === true) Observed.conflicted(tally)
+      return yield* refuseFor(live, made.value, patch.message, patch.at, by)
+    }
+    if (tally !== undefined && patch !== made.value) tally.rebased = true
     const first = apply(live.diagram, base.doc, target, patch)
     const next: Reacted<M> | Refusal = target === "model"
-      ? reacted(live, base.doc, patch, first)
+      ? reacted(live, base.doc, patch, first, tally)
       : "error" in first
       ? first
       : { ...first, patch }
@@ -340,9 +354,15 @@ const bailing = <M, E>(live: Live<M, E>, name: string, base: Base<M>) =>
  * of each entry it lands; no undo step, for undo takes back this replica's own edits; and no entry for the store, whose
  * event log has them all.
  */
-const pulling = <M, E>(live: Live<M, E>, request: Extract<Request<M>, { readonly _tag: "Pull" }>, base: Base<M>) =>
+const pulling = <M, E>(
+  live: Live<M, E>,
+  request: Extract<Request<M>, { readonly _tag: "Pull" }>,
+  base: Base<M>,
+  tally: Observed.Tally | undefined
+) =>
   Effect.gen(function*() {
     if (base.doc.version !== request.base) {
+      if (tally !== undefined) Observed.conflicted(tally)
       return yield* invalid(`pulled against version ${request.base}; the board is at ${base.doc.version}`)
     }
     const { target, by, patch } = request
@@ -353,17 +373,23 @@ const pulling = <M, E>(live: Live<M, E>, request: Extract<Request<M>, { readonly
     return made._tag === "Ready" ? { ...made, prepared: { ...made.prepared, pulled: true } } : made
   })
 
-const prepare = <M, E>(live: Live<M, E>, request: Request<M>, base: Base<M>, batch: Batch | undefined) => {
+const prepare = <M, E>(
+  live: Live<M, E>,
+  request: Request<M>,
+  base: Base<M>,
+  batch: Batch | undefined,
+  tally: Observed.Tally | undefined
+) => {
   switch (request._tag) {
     case "Do":
-      return doing(live, request, base, batch)
+      return doing(live, request, base, batch, tally)
     case "Undo":
     case "Redo":
       return stepping(live, request._tag, base)
     case "Bail":
       return bailing(live, request.name, base)
     case "Pull":
-      return pulling(live, request, base)
+      return pulling(live, request, base, tally)
   }
 }
 
@@ -372,10 +398,12 @@ const RETRY: Outcome<never> = { _tag: "Retry" }
 /**
  * A commit's transaction: compare and set on the version, then the document (its version and clock moved on, its
  * history as the change leaves it), its drawing and the change's positions replaced, and its entry offered to the
- * host's store. Made again when the document's look, its drawing or its history moved under the change.
+ * host's store. Made again when the document's look, its drawing or its history moved under the change. Each run of
+ * it past its transaction's first is a retry on the change's tally, where it keeps one.
  */
 export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<Outcome<M>> =>
   Effect.gen(function*() {
+    if (p.tally !== undefined) yield* Observed.ran(p.tally)
     const doc = yield* TxRef.get(live.doc)
     if (doc.version !== p.base.doc.version) return { _tag: "Moved", version: doc.version } as const
     if (doc.look !== p.base.doc.look || (yield* TxRef.get(live.drawn)) !== p.base.drawn) return RETRY
@@ -437,24 +465,34 @@ const after = <M, E>(
     return landed.doc.version
   })
 
+/**
+ * One attempt at a change: prepared, committed, and played once landed; refused where the document moved past its
+ * `base`; else made again. Its tally, where it keeps one, counts the attempt and what the commit answered.
+ */
 const attempt = <M, E>(
   live: Live<M, E>,
   request: Request<M>,
-  batch: Batch | undefined
+  batch: Batch | undefined,
+  tally: Observed.Tally | undefined
 ): Effect.Effect<number, Problem.DiagramError> =>
   Effect.gen(function*() {
-    const made = yield* prepare(live, request, baseOf(live), batch)
+    if (tally !== undefined) Observed.begun(tally)
+    const made = yield* prepare(live, request, baseOf(live), batch, tally)
     if (made._tag === "Nothing") return made.version
-    const outcome = yield* live.commit(live, made.prepared)
+    const p = made.prepared
+    if (tally !== undefined) Observed.prepared(tally, p.patch.length, p.target, p.by)
+    const outcome = yield* live.commit(live, tally === undefined ? p : { ...p, tally })
+    if (tally !== undefined) Observed.answered(tally, outcome._tag === "Landed" ? outcome.doc.version : undefined)
     if (outcome._tag === "Landed") {
       if (batch?.history === "squash") batch.into = Histories.newest(outcome.doc.history)
       return yield* after(live, made, outcome)
     }
     if (outcome._tag === "Moved" && request._tag === "Do" && request.base !== undefined) {
+      if (tally !== undefined) tally.conflicted = true
       const message = `made against version ${request.base}; version ${outcome.version} landed while it was checked`
-      return yield* refuseFor(live, made.prepared.patch, message, "", request.by)
+      return yield* refuseFor(live, p.patch, message, "", request.by)
     }
-    return yield* attempt(live, request, batch)
+    return yield* attempt(live, request, batch, tally)
   })
 
 /**
@@ -474,14 +512,22 @@ const showingCommitted = <M, E, A, Err>(live: Live<M, E>, step: Effect.Effect<A,
 /**
  * A change, made and committed: made again while the document moves under it, unless it was made against a `base`,
  * which is then refused. The version it landed at, or the one the document stands at when there is nothing to change.
+ * The sink in effect is read once, here: one that takes a change's events (`Observed.SAYS`) is told of it once it
+ * ends (a `BoardCommit` and a wide event, `observed.ts`), its tally kept as it goes; with none, nothing is kept.
  */
 export const change = <M, E>(live: Live<M, E>, request: Request<M>): Effect.Effect<number, Problem.DiagramError> =>
   Effect.gen(function*() {
     if (Array.some(yield* Accepting, (l) => l === live)) {
       return yield* invalid("cannot edit or restyle re-entrantly inside accept")
     }
-    const batch = Array.findLast(yield* Batching, (b) => b.live === live)
-    return yield* showingCommitted(live, attempt(live, request, Option.getOrUndefined(batch)))
+    const batch = Option.getOrUndefined(Array.findLast(yield* Batching, (b) => b.live === live))
+    const sink = yield* Observe.bound(Observed.SAYS)
+    if (sink === undefined) return yield* showingCommitted(live, attempt(live, request, batch, undefined))
+    return yield* Observed.observed(
+      sink,
+      request._tag,
+      (tally) => showingCommitted(live, attempt(live, request, batch, tally))
+    )
   })
 
 /**

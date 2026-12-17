@@ -49,6 +49,7 @@ import type {
 } from "./boardTypes.ts"
 import type * as Conflict from "./conflict.ts"
 import type { Marks } from "./history.ts"
+import type { Tally } from "./observed.ts"
 import type { Entry } from "./persistence.ts"
 import { atHome, home, sceneAt } from "./space.ts"
 import { labelOf, selected, unpinned } from "./words.ts"
@@ -141,6 +142,11 @@ export interface Prepared<M> {
    * so its commit offers the store no entry.
    */
   readonly pulled?: boolean | undefined
+  /**
+   * What the change went through, while a sink takes its events (`observed.ts`): its commit's transaction counts each
+   * of its runs past the first there. None with no sink.
+   */
+  readonly tally?: Tally | undefined
 }
 
 /**

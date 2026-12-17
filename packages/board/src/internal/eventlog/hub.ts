@@ -6,6 +6,7 @@
  * write and a remote's alike: a remote's is told by its handler, a local write's once the journal commits it (`write`),
  * never before, as the log runs a handler before its journal commits and a write that fails there is in no log.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -17,6 +18,7 @@ import * as Record from "effect/Record"
 import type * as Scope from "effect/Scope"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxRef from "effect/TxRef"
+import { stopwatch } from "../board/observed.ts"
 import type { Entry } from "../board/persistence.ts"
 import { type DiagramEvent, DiagramEvents, eventOf, keyAt, keyOf, schema } from "./events.ts"
 import { compact } from "./replay.ts"
@@ -85,12 +87,26 @@ const register = (registry: Registry, hub: Hub["Service"]): void => {
   }
 }
 
-/** The log's compaction of each document's events (`compact`), written in the order it keeps them. */
+/**
+ * A document's events compacted (`compact`) and written in the order kept; said, where the sink in effect (read once
+ * for the document) takes `Observe.INTERACTIVE`, as an `EventLogSync` (`compact`: the events kept, and its time).
+ */
+const compacted = (events: ReadonlyArray<DiagramEvent>, write: (event: DiagramEvent) => Effect.Effect<void>) =>
+  Effect.gen(function*() {
+    const sink = yield* Observe.bound(Observe.INTERACTIVE)
+    const lap = sink === undefined ? undefined : yield* stopwatch
+    const kept = compact(events)
+    yield* Effect.forEach(kept, write, { concurrency: 1, discard: true })
+    if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 && lap !== undefined) {
+      sink.emit({ _tag: "EventLogSync", op: "compact", entries: kept.length, ms: lap() })
+    }
+  })
+
+/** The log's compaction of each document's events (`compacted`), written in the order it keeps them. */
 const compaction = (registry: Registry): Layer.Layer<never> =>
   EventLog.groupCompaction(
     DiagramEvents,
-    ({ events, write }) =>
-      Effect.forEach(compact(events), (event) => write(event._tag, event.payload), { concurrency: 1, discard: true })
+    ({ events, write }) => compacted(events, (event) => write(event._tag, event.payload))
   ).pipe(
     Layer.provide(Layer.succeed(EventLog.Registry, registry))
   )
@@ -195,12 +211,34 @@ const toggled = (all: ReadonlySet<string>, key: string, on: boolean): ReadonlySe
 }
 
 /**
+ * An entry written to the log as its document's event, at its time; whether the log took it (`written`). The sink in
+ * effect is read once for the write: one that takes `Observe.INTERACTIVE` is told of it, an `EventLogSync` (`write`,
+ * one entry, and its time), or of the log's refusal (`reject`).
+ */
+export const write = (
+  hub: Hub["Service"],
+  log: EventLog.EventLog["Service"],
+  document: string,
+  entry: Entry
+): Effect.Effect<boolean> =>
+  Effect.flatMap(Observe.bound(Observe.INTERACTIVE), (sink) =>
+    sink === undefined
+      ? written(hub, log, document, entry)
+      : Effect.flatMap(stopwatch, (lap) =>
+        Effect.tap(written(hub, log, document, entry), (took) =>
+          Effect.sync(() => {
+            if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0) {
+              sink.emit({ _tag: "EventLogSync", op: took ? "write" : "reject", entries: 1, ms: lap() })
+            }
+          }))))
+
+/**
  * An entry written to the log as its document's event, at its time; whether the log took it. The syncs hear of it
  * once the journal commits it (B18a: its handler, which runs before the commit, tells them nothing). A log that fails
  * to take it says so in the log (`Effect.logError`) and to the syncs (`WriteRefused`), whose board then takes the
  * edit back: the store's append does not fail.
  */
-export const write = (
+const written = (
   hub: Hub["Service"],
   log: EventLog.EventLog["Service"],
   document: string,

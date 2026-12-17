@@ -104,6 +104,8 @@ const edit = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, donor: Rec, c: typ
   return undefined
 }
 
+const ChoicesArbitrary = /*#__PURE__*/ Arbitrary.schema(Choices)
+
 /**
  * Random edits of a model, for property tests of an app's own edit handling (today's TestStates): at most `count`
  * (default 8), each a patch that `Patch.apply` applies to the model the edits before it leave and that checks
@@ -117,7 +119,7 @@ export const edits = <M, E>(
   model: M,
   options?: { readonly count?: number | undefined }
 ): Arbitrary.Arbitrary<ReadonlyArray<Edit<M>>> =>
-  Arbitrary.all([arbitrary(diagram), Arbitrary.array(Arbitrary.schema(Choices), { maxLength: options?.count ?? 8 })])
+  Arbitrary.all([arbitrary(diagram), Arbitrary.array(ChoicesArbitrary, { maxLength: options?.count ?? 8 })])
     .pipe(Arbitrary.map(([donor, choices]) => {
       const out: Array<Edit<M>> = []
       for (const c of choices) {

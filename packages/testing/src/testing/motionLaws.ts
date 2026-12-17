@@ -39,7 +39,7 @@ import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { leakFree } from "../internal/testing/leakFree.ts"
-import { broken, brokenIf, check, given, overModelsWith } from "../internal/testing/run.ts"
+import { broken, brokenIf, check, given, overModelsWith, sharedDraw } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
 import { edits } from "./edits.ts"
 import { arbitrary, type LawOptions, type LawResult } from "./models.ts"
@@ -66,6 +66,8 @@ const idsSaid = (message: string): ReadonlyArray<string> =>
 
 const Zoom = /*#__PURE__*/ finite(0.1, 4)
 
+const ZoomArbitrary = /*#__PURE__*/ Arbitrary.schema(Zoom)
+
 /**
  * A camera's small text is reported: the type's guide example and the models `arbitrary` draws, each drawn and
  * framed whole by a camera held at one zoom from 0.1 to 4 (drawn from a Schema), end at that zoom; and every text the
@@ -77,9 +79,9 @@ export const cameraText = <M, E>(
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> => {
   const minText = (options?.look ?? Look.standard).metrics.minText
-  return overModelsWith("cameraText", diagram, Arbitrary.schema(Zoom), 0.5, ([model, zoom]) =>
+  return overModelsWith("cameraText", diagram, ZoomArbitrary, 0.5, ([model, zoom]) =>
     Effect.gen(function*() {
-      const { scene } = yield* Diagram.drawTotal(diagram, model, { look: options?.look })
+      const { scene } = yield* sharedDraw(diagram, model, { look: options?.look })
       const timeline = Motion.timeline([
         { _tag: "Show", scene },
         { _tag: "Camera", frame: "all", duration: 300, minZoom: zoom, maxZoom: zoom }
@@ -227,7 +229,7 @@ export const reducedCuts = <M, E>(
   diagram: Diagram.Diagram<M, E>,
   options?: LawOptions
 ): Effect.Effect<LawResult, never, Text.TextMetrics> => {
-  const draw = (model: M) => Effect.map(Diagram.drawTotal(diagram, model, { look: options?.look }), (d) => d.scene)
+  const draw = (model: M) => Effect.map(sharedDraw(diagram, model, { look: options?.look }), (d) => d.scene)
   const pairs = Arbitrary.flatMap(arbitrary(diagram), (a) =>
     Arbitrary.map(
       edits(diagram, a, { count: 3 }),
@@ -283,6 +285,8 @@ const sameWindows = (a: ReadonlyArray<Window>, b: ReadonlyArray<Window>): boolea
 
 const said = (windows: ReadonlyArray<Window>): string => Array.join(Array.map(windows, ([s, e]) => `${s}–${e}`), ", ")
 
+const HopsArbitrary = /*#__PURE__*/ Arbitrary.schema(Hops)
+
 /**
  * `AfterPrevious` is associative, negative offsets too: three holds, the second and third each `o` and `p` ms into
  * the end of the one before (`m.overlap`; a negative overlap is a gap), are placed alike grouped to the left
@@ -291,7 +295,7 @@ const said = (windows: ReadonlyArray<Window>): string => Array.join(Array.map(wi
 export const afterPreviousAssociative = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
     "afterPreviousAssociative",
-    Arbitrary.schema(Hops),
+    HopsArbitrary,
     [{ a: 200, b: 100, c: 300, o: 150, p: -100 }, { a: 100, b: 50, c: 50, o: 300, p: 300 }],
     (h) =>
       Effect.gen(function*() {
@@ -346,6 +350,8 @@ const filmedOff = (frame: number, fps: Units.Fps, t: number): string | undefined
   return undefined
 }
 
+const FramesArbitrary = /*#__PURE__*/ Arbitrary.schema(Frames)
+
 /**
  * A frame's time is exact and its frames half-open, at every rate, the NTSC ones too: frame `i` at `num/den` fps is
  * at `i·1000·den/num` ms, a whole ms exactly when that is whole and never drifting by a frame however far in; a film
@@ -357,7 +363,7 @@ const filmedOff = (frame: number, fps: Units.Fps, t: number): string | undefined
 export const frameExactBoundaries = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
     "frameExactBoundaries",
-    Arbitrary.schema(Frames),
+    FramesArbitrary,
     [{ rate: 6, frame: 1 }, { rate: 6, frame: 30 }, { rate: 6, frame: 107_892 }, { rate: 0, frame: 0 }],
     ({ frame, rate }) =>
       Effect.gen(function*() {
@@ -440,6 +446,8 @@ const loopsRead = (
   return undefined
 }
 
+const ReadsArbitrary = /*#__PURE__*/ Arbitrary.schema(Reads)
+
 /**
  * A signal is a functor that reads outside its length as its mode says (Remotion's four): a line from `from` to `to`
  * over `d` ms, read at `t`, holds its ends (`clamp`), goes on (`extend`), reads again from the other end (`wrap`) or
@@ -452,7 +460,7 @@ const loopsRead = (
 export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
     "extrapolationModes",
-    Arbitrary.schema(Reads),
+    ReadsArbitrary,
     [{ d: 100, from: 0, to: 10, t: -50 }, { d: 100, from: 0, to: 10, t: 250 }],
     ({ d, from, t, to }) =>
       Effect.gen(function*() {
@@ -492,6 +500,8 @@ export const extrapolationModes = (options?: LawOptions): Effect.Effect<LawResul
 
 const Paints = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(100, 2000), frames: /*#__PURE__*/ int(2, 40) })
 
+const PaintsArbitrary = /*#__PURE__*/ Arbitrary.schema(Paints)
+
 /**
  * A signal that only repaints is laid out once a timeline: a `visualSignal` whose colour runs from red to blue over
  * `d` ms, its props left to `auto`, measures its text for the first frame and never again however many frames are
@@ -500,7 +510,7 @@ const Paints = /*#__PURE__*/ Schema.Struct({ d: /*#__PURE__*/ int(100, 2000), fr
 export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
     "paintOnlySignalsPrepareOnce",
-    Arbitrary.schema(Paints),
+    PaintsArbitrary,
     [{ d: 600, frames: 12 }],
     ({ d, frames }) =>
       Effect.gen(function*() {
@@ -651,6 +661,8 @@ const playerRun = (p: Plays, reducedMotion: SubscriptionRef.SubscriptionRef<bool
     Effect.provideService(FrameClock.FrameClock, FrameClock.paced(1000))
   )
 
+const PlaysArbitrary = /*#__PURE__*/ Arbitrary.schema(Plays)
+
 /**
  * A player lives and ends with its scope: on its own TestClock, with two subscribers to its frames, a player of a
  * scene is appended to, played, paused (its time held while the clock runs), sought, sped up or slowed, has reduced
@@ -662,7 +674,7 @@ const playerRun = (p: Plays, reducedMotion: SubscriptionRef.SubscriptionRef<bool
 export const playerLifecycleAndZeroLeak = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
     "playerLifecycleAndZeroLeak",
-    Arbitrary.schema(Plays),
+    PlaysArbitrary,
     [{ first: 120, paused: 80, seek: 300, rate: 2, reduced: 20, more: 100 }],
     (p) =>
       Effect.gen(function*() {

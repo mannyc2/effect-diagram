@@ -34,6 +34,13 @@ const isCode = /*#__PURE__*/ Schema.is(Problem.CodeSchema)
 const isPatch = /*#__PURE__*/ Schema.is(PlainPatch.Patch)
 const decoder = (ast: SchemaAST.AST, options?: SchemaAST.ParseOptions) =>
   Schema.decodeUnknownResult(Schema.make<Schema.Codec<unknown, unknown>>(ast), options)
+const STRICT: SchemaAST.ParseOptions = { errors: "all", onExcessProperty: "error" }
+const ALL: SchemaAST.ParseOptions = { errors: "all" }
+
+/** A union member's decoders, each made once for each AST: loose, every error, and every error with no excess. */
+const looseOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST) => decoder(ast))
+const allOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST) => decoder(ast, ALL))
+const strictOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST) => decoder(ast, STRICT))
 
 const literal = (ast: SchemaAST.AST): Option.Option<unknown> =>
   ast._tag === "Literal" ? Option.some(ast.literal) : Option.none()
@@ -155,13 +162,13 @@ const fromIssue = (
 ): Problems => {
   const memo = new Map<unknown, Path>()
   const at = (path: PropPath) => Keys.tokenPath(colls, doc, path, false, memo)
-  const options: SchemaAST.ParseOptions = strict ? { errors: "all", onExcessProperty: "error" } : { errors: "all" }
+  const member = strict ? strictOf : allOf
   const anyOf = (node: SchemaIssue.AnyOf, path: PropPath): Problems => {
     const value = Keys.valueAt(doc, path)
     return Option.match(memberOf(node.ast, value), {
       onSome: (m): Problems =>
         "member" in m
-          ? Result.match(decoder(m.member, options)(value), {
+          ? Result.match(member(m.member)(value), {
             onFailure: (e) => walk(e.issue, path),
             onSuccess: (): Problems => []
           })
@@ -229,7 +236,7 @@ const testsOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST): Tests => {
   const out = new Map<string, Array<(element: unknown) => boolean>>()
   Keys.eachCollection(ast, (key, arr) => {
     const tests = Array.map(arr.rest, (item) => {
-      const run = decoder(item)
+      const run = looseOf(item)
       return (element: unknown) => Result.isSuccess(run(element))
     })
     const known = out.get(key)
@@ -240,6 +247,62 @@ const testsOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST): Tests => {
 })
 
 export const elementTests = (schema: Schema.Top): Tests => testsOf(schema.ast)
+
+type Decode<M> = (input: unknown) => Result.Result<M, Schema.SchemaError>
+
+/**
+ * A model Schema compiled once for every check of its documents (`compiled`): its catalog and collections, the
+ * element tests, its decoders (strict: every error and no excess field; every error; loose, the first), its encoder
+ * and guard. Each is what the checks made afresh on every call before; a plan is made once for each AST.
+ */
+export interface Compiled<M> {
+  readonly cat: Part.Catalog
+  readonly colls: ReadonlyArray<Keys.Coll>
+  readonly tests: Tests
+  readonly strict: Decode<M>
+  readonly allErrors: Decode<M>
+  readonly loose: Decode<M>
+  readonly encode: (value: unknown) => Result.Result<unknown, Schema.SchemaError>
+  readonly is: (u: unknown) => u is M
+  /** The guide example encoded, and the empty document salvage starts from: made once for each example object. */
+  readonly base: (example: unknown) => Base
+}
+
+/** What salvage falls back to: the example encoded, and that with every collection empty. */
+interface Base {
+  readonly fallback: unknown
+  readonly empty: Keys.Rec
+}
+
+const compiledOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST): Compiled<unknown> => {
+  const schema = Schema.make<Codec<unknown>>(ast)
+  const cat = Part.catalog(schema)
+  const encodeResult = Schema.encodeUnknownResult(schema)
+  const baseOf = (example: unknown): Base => {
+    const fallback = Result.getOrElse(encodeResult(example), () => example)
+    const empty: Keys.Rec = Keys.isRec(fallback)
+      ? { ...fallback, ...Record.fromEntries(Array.map(cat.collections, (c) => [c.key, []] as const)) }
+      : {}
+    return { fallback, empty }
+  }
+  const bases = memoize((example: object) => baseOf(example))
+  return {
+    cat,
+    colls: Keys.collsOf(cat),
+    tests: testsOf(ast),
+    strict: Schema.decodeUnknownResult(schema, STRICT),
+    allErrors: Schema.decodeUnknownResult(schema, ALL),
+    loose: Schema.decodeUnknownResult(schema),
+    encode: encodeResult,
+    is: Schema.is(schema),
+    base: (example) => (Predicate.isObject(example) ? bases(example) : baseOf(example))
+  }
+})
+
+/** A model Schema's plan (`Compiled`), made once for each AST: every check of its documents shares it. */
+export const compiled = <M>(schema: Codec<M>): Compiled<M> =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- made from the AST alone, which is all a Schema decodes, encodes and catalogs by: its models are M
+  compiledOf(schema.ast) as Compiled<M>
 
 /** Deduplicates paths and drops any path whose strict ancestor is also present, sorted descending for safe removal. */
 export const prunePaths = (paths: Iterable<Path>): Array<Path> => {
@@ -360,8 +423,11 @@ const dangling = (
   doc: unknown,
   all: ReadonlyArray<Keyed>,
   tests?: Tests,
-  reach?: number
+  reach?: number,
+  options?: { readonly suggest?: boolean | undefined }
 ): Array<Dangling> => {
+  // Salvage takes only the removals: a retarget's nearest id is a search it never reads.
+  const suggest = options?.suggest ?? true
   const byKey = new Map(Array.map(all, (k) => [k.coll.key, k] as const))
   const ids = (key: string): ReadonlySet<string> => byKey.get(key)?.ids ?? new Set()
   const isDangling = (ref: Reference): ref is Reference & { readonly v: string } => {
@@ -384,7 +450,9 @@ const dangling = (
       Option.map((end) => Keys.valueAt(e, [end])),
       Option.filter(Predicate.isString)
     )
-    const fit = Keys.suggest(v, candidates, { avoid: Option.getOrUndefined(avoid), most: reach })
+    const fit = suggest
+      ? Keys.suggest(v, candidates, { avoid: Option.getOrUndefined(avoid), most: reach })
+      : Option.none<string>()
     const tok = Option.getOrElse(Option.flatMap(from, (f) => Array.get(f.tokens, i)), () => i)
     const there = Keys.pointer([site.from, tok, ...path])
     const gone = holder(site, path, tests, e)
@@ -432,7 +500,7 @@ export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Budget): Opt
 
 /** Encodes a model through its Schema, falling back to the input if encoding fails. */
 export const encode = <M>(schema: Codec<M>, value: unknown): unknown =>
-  Result.getOrElse(Schema.encodeUnknownResult(schema)(value), () => value)
+  Result.getOrElse(compiled(schema).encode(value), () => value)
 
 const tooLargeProblem = (max: number, actual: number) =>
   error("too-large", "", `the model has ${actual} parts, past the budget's ${max}`, { expected: max })
@@ -443,23 +511,23 @@ export const problemsOf = (e: Problem.DiagramError): Problems =>
 
 /** Decodes and checks: every problem, warnings included, and the model when it has no errors. */
 export const inspect = <M>(schema: Codec<M>, doc: unknown, reach?: number) => {
-  const cat = Part.catalog(schema)
-  const strict = Schema.decodeUnknownResult(schema, { errors: "all", onExcessProperty: "error" })(doc)
+  const plan = compiled(schema)
+  const strict = plan.strict(doc)
   const problems = Array.appendAll(
     Result.match(strict, {
-      onFailure: (e) => fromIssue(e.issue, doc, Keys.collsOf(cat), true),
+      onFailure: (e) => fromIssue(e.issue, doc, plan.colls, true),
       onSuccess: (): Problems => []
     }),
-    refProblems(cat, doc, elementTests(schema), reach)
+    refProblems(plan.cat, doc, plan.tests, reach)
   )
   if (Array.some(problems, Problem.isError)) return { model: undefined, problems }
-  const loose = Result.isSuccess(strict) ? strict : Schema.decodeUnknownResult(schema)(doc)
+  const loose = Result.isSuccess(strict) ? strict : plan.loose(doc)
   return { model: Result.getOrUndefined(loose), problems }
 }
 
 /** The check: the model, or every error at once; past `maxParts`, `too-large`. */
 export const check = <M>(schema: Codec<M>, doc: unknown, budget?: Budget): Result.Result<M, Problem.DiagramError> =>
-  Option.match(overParts(Part.catalog(schema), doc, budget), {
+  Option.match(overParts(compiled(schema).cat, doc, budget), {
     onSome: (e) => Result.fail(e),
     onNone: () => {
       const { model, problems } = inspect(schema, doc)
@@ -469,7 +537,7 @@ export const check = <M>(schema: Codec<M>, doc: unknown, budget?: Budget): Resul
 
 /** Every problem; past `maxParts`, only `too-large`. */
 export const problems = <M>(schema: Codec<M>, doc: unknown, budget?: Budget, reach?: number) =>
-  Option.match(overParts(Part.catalog(schema), doc, budget), {
+  Option.match(overParts(compiled(schema).cat, doc, budget), {
     onSome: (e) => ({ model: undefined, problems: problemsOf(e) }),
     onNone: () => inspect(schema, doc, reach)
   })
@@ -507,7 +575,8 @@ const trim = (w: Writer, cat: Part.Catalog, colls: ReadonlyArray<Keys.Coll>, max
 /** Removes what each dangling reference takes, round after round (100 at most); whether the first round removed any. */
 const dropDangling = (w: Writer, cat: Part.Catalog, tests: Tests, rounds = 100): boolean => {
   const doc = w.doc()
-  const removals = Array.map(dangling(cat.refs, doc, keyed(Keys.collsOf(cat), doc), tests), (d) => d.removal)
+  const all = keyed(Keys.collsOf(cat), doc)
+  const removals = Array.map(dangling(cat.refs, doc, all, tests, undefined, { suggest: false }), (d) => d.removal)
   // Every removal is tried: `Array.some` would stop at the first that lands.
   const landed = Array.reduce(prunePaths(removals), false, (any, path) => w.push({ op: "remove", path }) || any)
   if (landed && rounds > 1) dropDangling(w, cat, tests, rounds - 1)
@@ -552,12 +621,9 @@ const dropLeaf = (w: Writer, doc: unknown, issue: SchemaIssue.Issue, empty: Keys
  * first. Every problem found in the input is kept. `example` is the type's guide example.
  */
 export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, example: unknown) => {
-  const cat = Part.catalog(schema)
-  const colls = Keys.collsOf(cat)
-  const fallback = encode(schema, example)
-  const empty: Keys.Rec = Keys.isRec(fallback)
-    ? { ...fallback, ...Record.fromEntries(Array.map(cat.collections, (c) => [c.key, []] as const)) }
-    : {}
+  const plan = compiled(schema)
+  const { cat, colls, tests } = plan
+  const { empty, fallback } = plan.base(example)
   const usable = Keys.isRec(input) && Keys.isJson(input)
   const w = PlainPatch.writer(colls, usable ? input : empty)
   if (!usable) w.out.push({ op: "replace", path: "", value: Keys.toJson(empty) })
@@ -569,9 +635,8 @@ export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, exa
   Array.forEach(renames, (op) => {
     w.push(op)
   })
-  const tests = elementTests(schema)
   dropDangling(w, cat, tests)
-  const decode = Schema.decodeUnknownResult(schema, { errors: "all" })
+  const decode = plan.allErrors
   // A loop, not recursion: as many rounds as parts, one holder each, and a budget can allow many.
   for (let round = 0; round <= maxParts + 100; round++) {
     const doc = w.doc()
@@ -586,7 +651,7 @@ export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, exa
     ...w.out,
     { op: "replace", path: "", value: Keys.toJson(value) }
   ]
-  const decodeLast = Schema.decodeUnknownResult(schema)
+  const decodeLast = plan.loose
   return pipe(
     Array.findFirst(
       [empty, fallback],
@@ -594,7 +659,7 @@ export const salvage = <M>(schema: Codec<M>, input: unknown, budget: Budget, exa
         Option.map(Result.getSuccess(decodeLast(last)), (model) => ({ model, applied: restart(last), problems: found }))
     ),
     Option.orElse(() =>
-      Schema.is(schema)(example)
+      plan.is(example)
         ? Option.some({ model: example, applied: restart(fallback), problems: found })
         : Option.none()
     ),

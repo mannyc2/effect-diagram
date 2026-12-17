@@ -71,9 +71,10 @@
     "typescript/unbound-method": "error",
     "typescript/no-base-to-string": "error",
     // Layout.Settings and Text.Font are plain interfaces; each one's schema shares its name, which this rule takes for
-    // a class. A path is from the type checker's project, the linted file's (a package, the tests, or the docs app),
-    // so a file is listed once for each project that may spread its type. A `Settings | undefined` is not allowed:
-    // spread a `Settings` (`m.layout ?? {}`).
+    // a class; a look's types and Venn are `Schema.Opaque` classes, whose values are plain objects. A path is from the
+    // type checker's project, the linted file's (a package, the tests, or the docs app), so a file is listed once for
+    // each project that may spread its type. A `Settings | undefined` is not allowed: spread a `Settings`
+    // (`m.layout ?? {}`).
     "typescript/no-misused-spread": [
       "error",
       {
@@ -89,7 +90,43 @@
           { "from": "file", "name": "Font", "path": "../packages/text/src/Text.ts" },
           { "from": "file", "name": "Font", "path": "../text/src/Text.ts" },
           { "from": "file", "name": "Font", "path": "../../text/src/Text.ts" },
-          { "from": "file", "name": "Font", "path": "src/Text.ts" }
+          { "from": "file", "name": "Font", "path": "src/Text.ts" },
+          {
+            "from": "file",
+            "name": ["Look", "Metrics", "Palette", "Style", "Rule", "Motion", "ShapeDef", "MarkerDef", "TypeStep"],
+            "path": "packages/scene/src/internal/look/lookTypes.ts"
+          },
+          {
+            "from": "file",
+            "name": ["Look", "Metrics", "Palette", "Style", "Rule", "Motion", "ShapeDef", "MarkerDef", "TypeStep"],
+            "path": "../../packages/scene/src/internal/look/lookTypes.ts"
+          },
+          {
+            "from": "file",
+            "name": ["Look", "Metrics", "Palette", "Style", "Rule", "Motion", "ShapeDef", "MarkerDef", "TypeStep"],
+            "path": "../packages/scene/src/internal/look/lookTypes.ts"
+          },
+          {
+            "from": "file",
+            "name": ["Look", "Metrics", "Palette", "Style", "Rule", "Motion", "ShapeDef", "MarkerDef", "TypeStep"],
+            "path": "../scene/src/internal/look/lookTypes.ts"
+          },
+          {
+            "from": "file",
+            "name": ["Look", "Metrics", "Palette", "Style", "Rule", "Motion", "ShapeDef", "MarkerDef", "TypeStep"],
+            "path": "../../scene/src/internal/look/lookTypes.ts"
+          },
+          {
+            "from": "file",
+            "name": ["Look", "Metrics", "Palette", "Style", "Rule", "Motion", "ShapeDef", "MarkerDef", "TypeStep"],
+            "path": "src/internal/look/lookTypes.ts"
+          },
+          { "from": "file", "name": "Venn", "path": "packages/types/src/types/venn/model.ts" },
+          { "from": "file", "name": "Venn", "path": "../../packages/types/src/types/venn/model.ts" },
+          { "from": "file", "name": "Venn", "path": "../packages/types/src/types/venn/model.ts" },
+          { "from": "file", "name": "Venn", "path": "../types/src/types/venn/model.ts" },
+          { "from": "file", "name": "Venn", "path": "../../types/src/types/venn/model.ts" },
+          { "from": "file", "name": "Venn", "path": "src/types/venn/model.ts" }
         ]
       }
     ],

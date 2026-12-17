@@ -34,6 +34,9 @@
         "includeSuggestionsInTsc": false,
         "ignoreEffectWarningsInTscExitCode": false,
         "ignoreEffectErrorsInTscExitCode": false,
+        // Every Schema class carries a brand, but a `Schema.Opaque` names a struct whose values stay plain objects
+        // (literals, decoded JSON): it stays structural, as the interface it replaces was.
+        "brandedSchemaClasses": ["Class", "TaggedClass", "Error", "TaggedError"],
         // tsgo's defaults (13 errors, 20 warnings; a warning fails the check), with 30 rules raised to error.
         "diagnosticSeverity": {
           // The user's ruling: unstable modules may be used.

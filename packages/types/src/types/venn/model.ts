@@ -45,7 +45,7 @@ export const Rule = /*#__PURE__*/ (() =>
     )
   }, "VennRule"))()
 
-const _Model = /*#__PURE__*/ (() =>
+export class Venn extends /*#__PURE__*/ Schema.Opaque<Venn>()(/*#__PURE__*/ (() =>
   M.model({
     sets: Part.collection(VennSet, { role: "node", label: "label" }),
     overlaps: M.opt(Part.collection(Overlap, { role: "item", label: "label" })),
@@ -59,11 +59,11 @@ const _Model = /*#__PURE__*/ (() =>
     identifier: "Venn",
     title: "Venn diagram",
     description: "Sets as circles with areas in proportion to their sizes, where they overlap, and texts inside"
-  }))()
+  }))())
+{}
 
-export interface Venn extends M.Of<typeof _Model> {}
 export type VennSet = typeof VennSet.Type
 export type Overlap = typeof Overlap.Type
 export type Text = typeof Text.Type
 export type Rule = typeof Rule.Type
-export const Model: Schema.Codec<Venn, unknown> = _Model
+export const Model: Schema.Codec<Venn, unknown> = Venn

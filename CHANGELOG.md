@@ -81,6 +81,11 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 - A `Size` rule near float64's top (`7.8e185`, `Number.MAX_VALUE`) hung a graph type's detours. A graph type sizes its
   nodes as every layout does (`Layout.sizes`): each `Size` applies in turn, any target, and a size is kept within
   0..65,536 px; the detour loops are bounded at any size besides.
+- In an architecture diagram, an `Align` rule on `start` or `end` mixing a service (48 px icon) and a junction (10 px
+  dot centred in a 48 px room) now reports `unmet` instead of missing by 19 px silently.
+- `Scene.outline(mark, segments)` caps `segments` at `4096` so huge finite counts cannot hang subdivision.
+- Line-end drag start (`Diagram.dragTarget` `heldAfter`) caches a per-list key index weakly and resolves single-op
+  field edits without rescanning every edge, cutting 500-node line drag start from ~49 ms to ~2.5 ms.
 
 ### Changed, late in 2.0
 

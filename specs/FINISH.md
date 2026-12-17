@@ -23,9 +23,9 @@ goals 3 and 4.
 
 ## Where it stands
 
-_Updated 2026-12-17 on `v2/rc-integrate`: the seven lanes after the audit of `150bfa57`
-([AUDIT-2026-12-17.md](AUDIT-2026-12-17.md)) merged and gated together ("RC integration" under Milestones).
-`v2/explainer` is left out, by the user's call._
+_Updated 2026-12-17 on `v2/phases`: the seven RC lanes plus `v2/lane-soak-bugs`, `v2/lane-release-gate`,
+`v2/lane-goal2-mutants`, and the `heldAfter` line-drag start fix (`3ab92b32`) merged and gated together ("RC
+integration" under Milestones). `v2/explainer` is left out, by the user's call._
 
 | Phase        | Spec    | Real state                         | Main gaps                                                                                                                                                                                 |
 | ------------ | ------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,7 +41,7 @@ _Updated 2026-12-17 on `v2/rc-integrate`: the seven lanes after the audit of `15
 
 Specs 01–07: **27/27 acceptance boxes ticked.**
 
-Landed on `v2/rc-integrate` (each lane's branch, merged with `--no-ff`):
+Landed on `v2/phases` (each lane's branch merged cleanly with `--no-ff`):
 
 - [x] `v2/lane-g2-green`: fading text's contrast guard at steady state (morph); `Motion.audit` holds only the subject's
       text to the safe area under a zoom onto it; `bench/reel.ts` counts buffers past the stream's cap (spec 06 box 4).
@@ -57,14 +57,26 @@ Landed on `v2/rc-integrate` (each lane's branch, merged with `--no-ff`):
 - [x] `v2/perf-abstractions` (P0–P4): interval `nearestClear`, `Layout.sizes` in the graph kit (sizes kept to
       0..65,536 px), `Time.calendar`, `Scene.Index` with a packed R-tree and 1D sweep, `CompiledSchema`, batched
       `connect`, `Parts.compiled`, `effect/Graph` walks. The 596 docs snapshots are unchanged.
+- [x] `v2/lane-soak-bugs`: `architecture` reports `Align` `start`/`end` `unmet` when a 10 px junction dot misses a
+      48 px service icon (`architecture layoutHonest` seed `910009` + Mermaid `align row`); `Scene.outline` `finer`
+      capped at `4096` segments; `c4` seed `910003` diagnosed as `detour.ts` `scanOut` and pinned in
+      `soak-regressions.test.ts`.
+- [x] `v2/lane-release-gate`: `bench/probes/rewrite.ts` `hot.check` updated for dual `Diagram.check`; Linux Chrome
+      auto-discovery in `bench/audit/chrome.ts`; `bench/release/report.ts` omits empty `pmset` power clause;
+      `RELEASING.md` & `.github/workflows/ci.yml` reconciled; 18-package pack, `packed.ts`, `bun run api` (17 reports),
+      and `npm publish --dry-run` (18/18) rehearsed clean.
+- [x] `v2/lane-goal2-mutants`: 52 runnable planted mutants across all 51 laws in `EffectLaws`, `ContextLaws`,
+      `SceneLaws`, `TraceLaws`, `VisualLaws`, `MorphLaws`, `MotionLaws`, and `RenderLaws` (5 new test files, 1.2 s;
+      zero toothless laws found).
+- [x] `heldAfter` optimization (`3ab92b32`): WeakMap per-list key index + O(log k) single-op replace fast path in
+      `packages/core/src/internal/catalog/generate.ts`, cutting 500-node line drag start from 48.9 ms to 2.49 ms (all
+      4 line-drag start budget rows now pass).
 
 Tests & gates: see "RC integration" under Milestones. Active `.fails`: **7**, the v2.1 drag/visual deferrals (down from
 11: G2 × 3 and `requirement` `smallEdit` closed); 0 `.skip` / `.only`.
 
-Goal 2 gaps remaining for v2.1 / user decision: runnable planted mutants do not yet cover `EffectLaws`, `ContextLaws`,
-`SceneLaws`, `TraceLaws`, `VisualLaws` (other than `idsOnce`), `MorphLaws`, `MotionLaws` (other than `reducedCuts`),
-or `RenderLaws`; T6 mutation score bar still awaits a larger sample and user sign-off. `architecture layoutHonest`
-seed 910009 is a parallel lane's (`v2-soak-bugs`).
+Goal 2 gaps remaining for v2.1 / user decision: every law suite now has runnable planted mutants; only the T6 mutation
+score bar still awaits a larger sample and user sign-off.
 
 ## The test standard
 
@@ -1409,11 +1421,26 @@ each reviewed against its diff. Nothing on main or `v2/phases`, no tag, no publi
       old excluder). `agentflow 710020` now expects its `Size` kept to 65,536 px, as `Layout.sizes` keeps every size,
       where it expected `omitted`. The pure gate passes over `apps/cli/src/dev` alone, not every package's `src/dev`.
 
-**The gate** at `5ff29427` (gpu, Node `v24.14.1`, Bun `1.4.2`): `READY_WORKERS=4 bun run ready` **ok in 319.5 s** (all
-10 stages: `pure` 840 modules, `pinned` 96 directives, `curation` 672 listed / 267 recorded, `types`, `lint`, `build`,
-`packed` 97 checks, `tests` 353 files, `laws` 34 files, `gone` 1 file); `bun run docs:build` **287 pages ok**; `--project docs` 1,710
-tests (596 example snapshots) ok; `soak --seeds 20 --from 710001` **132/132 checks ok, 0 hangs, 186.8 s**; `soak --seeds
-1 --from 910003 --types c4` ok in 3.9 s. Bare `vitest list --filesOnly`: 388 files, 0 soak.
+- [x] **Pre-release lanes merged onto `v2/phases`.** `v2/lane-soak-bugs` (`aa9421a4`), `v2/lane-release-gate`
+      (`26aaa773`), `v2/lane-goal2-mutants` (`227b1a19`), and the `heldAfter` key-index optimization (`3ab92b32`)
+      merged cleanly with zero conflicts.
+
+**The unified gate** at `3ab92b32` (gpu, Node `v24.14.1`, Bun `1.4.2`):
+
+- `READY_WORKERS=4 bun run ready`: **ok in 228.7 s** (all 10 stages: `pure` 1.7 s / 840 modules, `pinned` 2.0 s / 96
+  directives, `curation` 2.9 s / 672 listed / 267 recorded / 0 unrecorded / 0 stale, `types` 7.1 s / 26 tsconfigs,
+  `lint` 10.5 s / 1,853 files × 239 rules + `dprint`, `build` 2.2 s / 469 files, `packed` 7.8 s / 97 checks, `tests`
+  354 files, `laws` 39 files, `gone` 1 file).
+- `bun run docs:build`: **287 pages ok in 4.0 s** (79 scripts, 26,054 B gzip avg, 15 casts).
+- 40-seed parallel soak (`33 types × 50 runs/seed`): `710001..710020` **132/132 checks ok in 139.0 s** (0 hangs, 0
+  failures); `910001..910020` **132/132 checks ok in 140.4 s** (0 hangs, 0 failures — `architecture 910009` and `c4
+  910003` both green).
+- `bun bench/release.ts --skip ready --quick` (1.50 min): every stage ran cleanly with no crashes — `behind` **5/5
+  pass** (500-node longest wait 12.56 ms ≤ 16 ms, 0 fail, 0 open), `audit` **16/16 pass** (142 drawings, 1,562 Chrome
+  page runs, 0 errors), `hydration` **4/4 pass** (81 B ≤ 400 B), `drag` **19/21 pass** (all 4 line-drag start rows
+  pass at 0.67–2.73 ms; `drag node 100` worst frame 6.39 ms vs 5.0 ms and `drag heap` 3,265 vs 1,960 kB remain),
+  `yardstick` `hot check` now passes (`motion at(t)` 20-node graph 0.204 vs 0.100 ms plus Mac-measured quiet baseline
+  misses on gpu), `character` median 0.0348 vs 0.0320 ms (faster than v1 on gpu, Mac baseline).
 
 ## Golden program assertions
 

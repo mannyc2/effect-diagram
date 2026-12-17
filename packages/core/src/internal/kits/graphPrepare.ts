@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
 import type { DrawEnv } from "../run/diagramTypes.ts"
+import { dense } from "./density.ts"
 import { fontOf, marginOf, type SubPath } from "./draw.ts"
 import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
 import { named, targetsOf } from "./rules.ts"
@@ -515,7 +516,11 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
     ...(previous !== undefined && { previous })
   }
   const gap = (v: number | undefined, or: number) => Number.clamp(v ?? or, { minimum: 0, maximum: 1000 })
-  const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
+  const spacing = {
+    node: gap(settings.spacing?.node, dense(m, 24)),
+    rank: gap(settings.spacing?.rank, dense(m, 48)),
+    edge: dense(m, 12)
+  }
   // dprint-ignore: compact record, as `Prepared` lists it
   return {
     spec, look, m, room, settings, rail, tb, wrap, measure, unit, pathOf, problems, say,

@@ -41,9 +41,9 @@ export const guide: Guide = {
         shows("govuk", "look-govuk-colours"),
         note(
           "density",
-          "A look's `metrics.density` (`compact`, `regular` or `airy`; `density` in `Look.derive`) is accepted and " +
-            "kept in 2.0 but not yet read: no drawing spaces by it, so every value draws the same. What sets the " +
-            "room today is the look's `metrics.space`, and a layout's own settings."
+          "A look's `metrics.density` (`density` in `Look.derive`) sets how close things sit. `regular` draws the " +
+            "look's `metrics.space` as given; `compact` draws its grid, paddings and margins, and a graph's default " +
+            "node and rank spacing, at 0.75×, and `airy` at 1.3×. Spacing a layout sets is drawn as set."
         ),
         section("every-type", "One look over every type"),
         text(

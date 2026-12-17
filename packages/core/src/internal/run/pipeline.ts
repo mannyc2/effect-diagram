@@ -28,6 +28,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Fit from "../../Fit.ts"
+import { spaced } from "../kits/density.ts"
 import type * as Diagram from "./diagramTypes.ts"
 
 /**
@@ -86,7 +87,8 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
   const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
   const mine = isOverride(theirs) ? theirs : undefined
   const scoped = options.look?.types?.[self.name]?.rules
-  const look = Look.forType(Look.merge(options.look ?? Look.standard, mine), self.name)
+  // Drawn with its `space` at its density; painted alike, since no paint reads the space.
+  const look = spaced(Look.forType(Look.merge(options.look ?? Look.standard, mine), self.name))
   const [style, ownRules] = stylesOf(self, model, look, mine)
   const asked = Layout.ReducerSettings.combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []

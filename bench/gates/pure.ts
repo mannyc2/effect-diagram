@@ -1,6 +1,7 @@
 /**
  * The PURE-mark gate: bench/lib/pure.ts over every module of every published package's src and every example's src
- * (the bins run code by design and are not checked).
+ * (the bins run code by design and are not checked; nor is a package's `src/dev`, which it does not ship: the packed
+ * gate holds each tarball to its list of files).
  *
  *   bun bench/gates/pure.ts
  */
@@ -16,6 +17,9 @@ import { finish, folders, packages, ROOT } from "../lib/workspace.ts"
 
 const isModule = (name: string): boolean => /\.(ts|tsx|mts)$/.test(name) && !String.endsWith(name, ".d.ts")
 
+/** A package's dev-only modules (`src/dev`): in no tarball, so in no page's bundle. */
+const isDev = (file: string): boolean => String.includes("/src/dev/")(file)
+
 Host.main(Effect.gen(function*() {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
@@ -27,7 +31,7 @@ Host.main(Effect.gen(function*() {
     ...Array.map(shown, (name) => path.join(examples, name, "src"))
   ]
   const found = yield* Effect.forEach(dirs, (dir) => walk(dir, isModule), { concurrency: 1 })
-  const files = Array.sort(Array.flatten(found), String.Order)
+  const files = Array.sort(Array.filter(Array.flatten(found), (file) => !isDev(file)), String.Order)
   const failures = yield* Effect.forEach(files, (file) =>
     Effect.gen(function*() {
       const each = yield* findings(file, yield* fs.readFileString(file))

@@ -208,7 +208,8 @@ bun bench/release.ts     # every gate in one run, with the yardstick, A/B and th
 ```
 
 How the code is written: [docs/patterns.md](docs/patterns.md) (the Effect patterns) and
-[docs/layout.md](docs/layout.md) (the layers, what may import what, and file size). `bench/budgets.json` holds the
+[docs/layout.md](docs/layout.md) (the layers, what may import what, and file size). Why something is slow:
+[docs/profiling.md](docs/profiling.md) (traces, the span log, CPU profiles and microbenchmarks). `bench/budgets.json` holds the
 time figures the release run holds the yardstick to. The rewrite's logs are in `docs/archive/`: `NOTES.md`, the
 choices made along the way, and `FRICTION.md`, every change to the declared API and every budget raised.
 

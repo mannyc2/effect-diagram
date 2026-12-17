@@ -64,8 +64,16 @@ const measured = (options: DrawOptions | undefined): Effect.Effect<Measured, nev
     return { look, measure }
   })
 
-/** A draw's own span, named for its type. */
-const spanned = (name: string) => Effect.withSpan("effect-diagram/draw", { ...SPAN, attributes: { type: name } })
+/**
+ * A draw's own span: its type and the width it was asked for, and once drawn, how many marks its scene holds, so a
+ * trace says what each draw cost for how much of a drawing.
+ */
+const spanned = <M>(name: string, options: DrawOptions | undefined) => <E, R>(drawn: Effect.Effect<Drawn<M>, E, R>) =>
+  Effect.withSpan(
+    Effect.tap(drawn, (d) => Effect.annotateCurrentSpan("marks", d.scene.marks.length)),
+    "effect-diagram/draw",
+    { ...SPAN, attributes: options?.width === undefined ? { type: name } : { type: name, width: options.width } }
+  )
 
 /** The solver in context that places a draw's graphs: none when it is the built-in engines, which draw runs itself. */
 const solverIn = /*#__PURE__*/ Effect.map(
@@ -148,8 +156,9 @@ const drawMeasured = <M>(
     const p = Pipeline.prepare(self, model, { ...options, look, engines, measure }, meet)
     for (let round = 1;; round++) {
       const began = clock.monotonicTimeNanosUnsafe()
+      // Suspended, so the span holds the whole pass: a fitting run does its first work as it is made.
       const fitted = yield* Effect.withSpan(
-        Kernel.sliced(Pipeline.fit(self, model, p), budget),
+        Effect.suspend(() => Kernel.sliced(Pipeline.fit(self, model, p), budget)),
         "effect-diagram/layout",
         SPAN
       ).pipe(
@@ -188,7 +197,7 @@ export const drawWith = <M>(
   model: M,
   options?: DrawOptions
 ): Effect.Effect<Drawn<M>, DrawError | Solver.LayoutError, Text.TextMetrics> =>
-  Effect.flatMap(measured(options), (m) => drawMeasured(self, model, options, m)).pipe(spanned(self.name))
+  Effect.flatMap(measured(options), (m) => drawMeasured(self, model, options, m)).pipe(spanned(self.name, options))
 
 /**
  * `drawWith` for input one does not trust: a draw that fails gives a scene with nothing drawn that says `too-large`
@@ -211,7 +220,7 @@ export const totalWith = <M>(
         )
       ),
       Effect.catchDefect((e) => Effect.succeed(Pipeline.failed(self.name, model, options?.width, "omitted", e)))
-    )).pipe(spanned(self.name))
+    )).pipe(spanned(self.name, options))
 
 /**
  * Whether a value is something to draw: a name, a drawing and its forms. Total: any value may be asked; a model is

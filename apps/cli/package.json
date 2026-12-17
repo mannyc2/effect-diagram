@@ -27,6 +27,7 @@
     "bin/effect-diagram.ts",
     "src/host.ts",
     "src/http.ts",
+    "src/telemetry.ts",
     "src/watch.ts"
   ],
   "publishConfig": {

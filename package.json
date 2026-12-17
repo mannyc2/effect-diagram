@@ -24,6 +24,8 @@
     "api": "bun bench/api.ts",
     "check-packed": "bun bench/gates/packed.ts",
     "measure": "bun bench/measure.ts",
+    "devtools": "bun apps/cli/bin/effect-diagram.ts dev",
+    "micro": "vitest bench --config bench/micro/vitest.config.ts",
     "audit": "bun --conditions=@effect-diagram/source bench/audit/audit.ts",
     "effect-main": "bun bench/effect-main.ts",
     "docs:build": "bun run --cwd apps/docs build"

@@ -4,4 +4,5 @@ bin/effect-diagram.ts
 package.json
 src/host.ts
 src/http.ts
+src/telemetry.ts
 src/watch.ts

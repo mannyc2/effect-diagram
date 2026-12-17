@@ -40,4 +40,4 @@ export const laws = <M, E>(
     paintOnly(diagram, options),
     cameraText(diagram, options),
     reducedCuts(diagram, options)
-  ], { concurrency: 1 })
+  ], { concurrency: 1 }).pipe(Effect.annotateSpans({ type: diagram.name }))

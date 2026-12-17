@@ -1,6 +1,6 @@
 /**
  * What the laws are told about a built-in type's drawing: the parts it gives no mark by design, which `fitSound` then
- * expects none for (`LawOptions.drawn`). The gate's tests and the soak (`bench/soak.ts`) both read it here, so a model
+ * expects none for (`LawOptions.drawn`). The gate's tests and the soak (`bench/soak`) both read it here, so a model
  * the soak draws from another seed is checked as the gate checks seed 1's.
  */
 import type * as Diagram from "effect-diagram/Diagram"

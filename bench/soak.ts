@@ -1,55 +1,44 @@
 /**
- * The soak: every law over every built-in type, from seeds other than the gate's (the gate keeps seed 1, so its runs
- * repeat). Run it outside the gate, for as long as there is time, on gpu for a long one.
+ * The soak: every law over every built-in type, from seeds other than the gate's, on vitest's workers (bench/soak,
+ * its own project, which neither `vitest run` nor `bun run ready` runs). Run it outside the gate, for as long as there
+ * is time, on gpu for a long one.
  *
- *   bun bench/soak.ts [--seeds 10] [--from <seed>] [--runs 50] [--types flowchart,sequence]
+ *   bun bench/soak.ts [--seeds 10] [--from <seed>] [--runs 50] [--types flowchart,sequence] [--workers 4]
  *
- * Seeds run from `--from` (a random start unless given) upwards. Each type is checked with what the gate's tests tell
- * the laws about its drawing (test/law-options.ts: the parts it gives no mark by design). A failure prints the type,
- * the law, the seed, the message and the replay token that checks only the failing model; its shrunk model then
- * becomes a regression case in the gate's tests. Laws that take no options yet (morph, motion, render) join as their
- * suites are repaired.
+ * Seeds run from `--from` (a random start unless given) upwards. The flags are the project's SOAK_* variables
+ * (bench/soak/project.ts); `--workers` is vitest's `--maxWorkers`, READY_WORKERS (at most 6) or 4 unless given. A
+ * failure prints the type, the law, the seed, the message and the replay token that checks only the failing model.
  */
-import * as Testing from "effect-diagram/testing"
-import * as Types from "effect-diagram/Types"
 import * as Array from "effect/Array"
-import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
-import * as Random from "effect/Random"
-import * as String from "effect/String"
-import { lawOptions } from "../packages/effect-diagram/test/law-options.ts"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Record from "effect/Record"
 import { flag } from "./lib/cli.ts"
 import * as Host from "./lib/host.ts"
-import { finish } from "./lib/workspace.ts"
+import { codeOf } from "./lib/proc.ts"
+import { ROOT } from "./lib/workspace.ts"
+import * as Soak from "./soak/project.ts"
 
-const count = (name: string, fallback: number): number => {
-  const given = globalThis.Number(flag(name) ?? globalThis.Number.NaN)
-  return globalThis.Number.isInteger(given) && given > 0 ? given : fallback
-}
+/** The flags given, as the project's variables. */
+const VARIABLES = { "--seeds": "SOAK_SEEDS", "--from": "SOAK_FROM", "--runs": "SOAK_RUNS", "--types": "SOAK_TYPES" }
 
 Host.main(Effect.gen(function*() {
-  const seeds = count("--seeds", 10)
-  const runs = count("--runs", 50)
-  const from = count("--from", yield* Random.nextIntBetween(2, 1_000_000))
-  const only = Array.filter(String.split(flag("--types") ?? "", ","), String.isNonEmpty)
-  const types = Array.filter(
-    Array.map(Types.all, (codec) => codec.diagram),
-    (d) => only.length === 0 || Array.contains(only, d.name)
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const env = Record.fromEntries(
+    Array.flatMap(Record.toEntries(VARIABLES), ([name, variable]) => {
+      const given = flag(name)
+      return given === undefined ? [] : [[variable, given] as const]
+    })
   )
-  yield* Console.log(`soak: seeds ${from}..${from + seeds - 1}, ${runs} runs each, ${types.length} types`)
-  const failures = yield* Effect.forEach(
-    Array.range(from, from + seeds - 1),
-    (seed) =>
-      Effect.forEach(types, (d) =>
-        Effect.map(Testing.laws(d, { ...lawOptions(d), seed, runs }), (results) =>
-          Array.map(
-            Array.filter(results, (r) => !r.ok),
-            (r) =>
-              `${d.name} ${r.law} seed ${seed}: ${r.message ?? ""}${
-                r.replay === undefined ? "" : ` (replay ${r.replay})`
-              }`
-          )), { concurrency: 1 }),
-    { concurrency: 1 }
-  ).pipe(Effect.provide(Testing.fixedText()))
-  yield* finish("soak", Array.flatten(Array.flatten(failures)), `${seeds} seeds over ${types.length} types`)
+  // Unless given, the project's own cap (READY_WORKERS, at most 6, or 4).
+  const workers = flag("--workers")
+  const status = yield* spawner.spawn(
+    ChildProcess.make(
+      `${ROOT}/node_modules/.bin/vitest`,
+      ["run", "--project", Soak.NAME, ...(workers === undefined ? [] : [`--maxWorkers=${workers}`])],
+      { cwd: ROOT, env, extendEnv: true, stdin: "ignore", stdout: "inherit", stderr: "inherit" }
+    )
+  ).pipe(Effect.flatMap((child) => child.exitStatus), Effect.scoped)
+  if (codeOf(status) !== 0) return yield* new Host.Stop({ code: codeOf(status) })
 }))

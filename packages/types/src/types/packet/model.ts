@@ -17,11 +17,18 @@ import * as Schema from "effect/Schema"
 /** The most rows a packet takes: a drawing longer than that can't be shown. */
 export const MAX_ROWS = 10_000
 
+/**
+ * What generated models draw from, as headers are drawn: a field from 1 to 512 bits and a row from 1 to 128 bits,
+ * their ends drawn often, so a long packet comes up now and then and most are a few dozen rows. A check every value
+ * passes, so decoding still takes any width the field's range allows.
+ */
+const drawn = (maximum: number) => Schema.makeFilter((_: number) => true, { arbitraryConstraint: { maximum } })
+
 export const Field = /*#__PURE__*/ (() =>
   M.struct({
     id: Part.Id,
     label: M.text("What the field holds, such as Source Port"),
-    bits: M.intRange(1, 1_000_000, "How many bits it takes, from where the field before it ends")
+    bits: M.intRange(1, 1_000_000, "How many bits it takes, from where the field before it ends").check(drawn(512))
   }, ["PacketField", "One field of the header, in order from bit 0"]))()
 
 const rowLimit = /*#__PURE__*/ Schema.makeFilter((
@@ -34,7 +41,7 @@ const rowLimit = /*#__PURE__*/ Schema.makeFilter((
 const _Model = /*#__PURE__*/ (() =>
   M.model({
     fields: Part.collection(Field, { role: "node", label: "label", order: true }),
-    bitsPerRow: M.optInt(1, 4096, "How many bits a row holds; 32 when absent"),
+    bitsPerRow: M.opt(M.intRange(1, 4096, "How many bits a row holds; 32 when absent").check(drawn(128))),
     bitWidth: M.px(1, 1024, "The most a bit is drawn wide, in px; 32 when absent. A narrower room draws it narrower"),
     showBits: M.optBool("Whether bit numbers are written; they are when absent"),
     bitOrder: M.optLit(["ascending", "descending"], "Whether a row's first bit is at its left or right")

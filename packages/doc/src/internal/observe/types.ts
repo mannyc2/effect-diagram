@@ -86,9 +86,13 @@ export const Attrs = /*#__PURE__*/ Schema.Record(
 )
 export type Attrs = typeof Attrs.Type
 
-/** A box a pass placed, in the drawing's pixels: a mark's, a part's or a group's id. */
+/**
+ * A box a pass placed, in the drawing's pixels: a mark's, a part's or a group's id, and for a mark the part it draws
+ * (its `part`, a JSON Pointer's tokens: `nodes/api`), which ties a mark back to the model.
+ */
 export const Box = /*#__PURE__*/ Schema.Struct({
   id: Schema.String,
+  part: /*#__PURE__*/ Schema.optionalKey(Schema.String),
   x: Schema.Finite,
   y: Schema.Finite,
   w: Schema.Finite,

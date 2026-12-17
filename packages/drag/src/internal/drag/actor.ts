@@ -10,7 +10,9 @@
  * the scene on screen stays till the new epoch's own comes in, and then what the edit moved eases there (`reflow.ts`)
  * on the drag's time: the newest sample's `t`, run on by the `Clock` since it was handled, so that a reflow goes on
  * while the pointer sends nothing, and on the samples' time alone where the clock stands still (as the feel laws run
- * it). A timer posts the actor a tick a frame meanwhile; the reflow holds nothing unsettled.
+ * it). A timer posts the actor a tick a frame meanwhile; the reflow holds nothing unsettled. Where a tracer that keeps
+ * spans is in effect as the actor starts, the session, each pointer batch and each render are spans, and what each
+ * does is told on them (`trace.ts`); with none, each such site is one comparison.
  */
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -37,6 +39,7 @@ import { grabIn, huddled, hyp, mainMark, type Memory, type OnScreen } from "./me
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
 import { holdOf, keptGrabOf, movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
+import * as Trace from "./trace.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
 import {
   choiceOf,
@@ -162,6 +165,8 @@ export interface Actor<S, A, R, E> {
   /** The command being answered, if any: an ended drag answers it in its stead. */
   current: Command<S, A> | undefined
   done: boolean
+  /** The session's trace, where a tracer that keeps spans was in effect as the actor started (`trace.ts`). */
+  trace: Trace.Trace | undefined
 }
 
 /** How much a new cost moves the mean. */
@@ -265,7 +270,9 @@ const launch = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, job: J
       )
     // A render that throws when asked, before it is an effect, dies in its own fiber: refused, never the actor's end.
     const drawn = Effect.suspend(() => actor.target.render(state, from))
-    const render = Effect.asVoid(Effect.flatMap(Effect.exit(drawn), post))
+    const trace = actor.trace
+    const spanned = trace === undefined ? drawn : Trace.render(trace, drawn, id, epoch, job._tag)
+    const render = Effect.asVoid(Effect.flatMap(Effect.exit(spanned), post))
     const fiber = yield* FiberSet.run(ch.renders, render)
     actor.running = { id, job, startedAt, fiber }
   })
@@ -277,7 +284,9 @@ const schedule = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Eff
       const job = next(actor.memory, actor.running?.job)
       if (job === undefined) return
       if (actor.running !== undefined) {
-        if (!mayInterrupt(actor, job, yield* Clock.currentTimeMillis)) return
+        const now = yield* Clock.currentTimeMillis
+        if (!mayInterrupt(actor, job, now)) return
+        if (actor.trace !== undefined) Trace.preempted(actor.trace, actor.running.id, now - actor.running.startedAt)
         yield* Effect.forkIn(Fiber.interrupt(actor.running.fiber), ch.scope)
         actor.running = undefined
       }
@@ -366,6 +375,7 @@ const reflowIn = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
     actor.memory.hold = holdOf(actor.keptGrab, grabIn(framed.scene, framed.part, actor.memory.grab))
     if (!movesOutside(actor.framed, framed.scene, framed.part)) return
     actor.reflow = { from: actor.framed, startedAt: yield* dragNow(actor) }
+    if (actor.trace !== undefined) Trace.reflowed(actor.trace, "begin", actor.epoch, 0)
   })
 
 /** The defects `apply` threw since the last turn ended, each refusing its state: logged, never swallowed. */
@@ -388,7 +398,10 @@ const settle = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, publis
     yield* schedule(actor, ch)
     yield* reflowIn(actor)
     const r = actor.reflow
-    if (r !== undefined && progressOf(r, yield* dragNow(actor)) >= 1) actor.reflow = undefined
+    if (r !== undefined && progressOf(r, yield* dragNow(actor)) >= 1) {
+      actor.reflow = undefined
+      if (actor.trace !== undefined) Trace.reflowed(actor.trace, "end", actor.epoch, 1)
+    }
     yield* ticking(actor, ch)
     const status: Status = actor.running === undefined ? "settled" : "busy"
     if (publish || actor.latest.settled !== (status === "settled")) yield* show(actor, ch, status === "settled")
@@ -405,6 +418,7 @@ const abandon = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   Effect.suspend(() => {
     const running = actor.running
     actor.running = undefined
+    if (running !== undefined && actor.trace !== undefined) Trace.abandoned(actor.trace)
     return running === undefined ? Effect.void : Effect.asVoid(Effect.forkIn(Fiber.interrupt(running.fiber), ch.scope))
   })
 
@@ -420,7 +434,7 @@ const switchIfShown = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>)
     yield* abandon(actor, ch)
   })
 
-const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample: PointerSample) =>
+const take = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample: PointerSample) =>
   Effect.gen(function*() {
     // A sample older than one handled already is late: it changes nothing.
     if (!(sample.seq >= actor.lastSeq)) return
@@ -429,15 +443,27 @@ const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample:
     track(actor.ring, sample)
     actor.velocity = velocityOf(actor.ring)
     const from = actor.memory.pointer
-    for (const p of actor.kernel.matched(sample)) step(actor.memory, toScene(actor.camera, p.at), p.t)
+    const trace = actor.trace
+    if (trace !== undefined) Trace.before(trace, actor.memory)
+    const passed = actor.kernel.matched(sample)
+    for (const p of passed) step(actor.memory, toScene(actor.camera, p.at), p.t)
     actor.recent = [...actor.recent.slice(-2), actor.memory.pointer]
     actor.travel += actor.kernel.admission(hyp(actor.memory.pointer, from), actor.memory.feel.admit)
     actor.sampleT = actor.memory.t
     actor.sampleClock = yield* Clock.currentTimeMillis
     actor.pointerSeq = actor.kernel.pointerSeq(sample, actor.pointerSeq)
+    if (trace !== undefined) Trace.moved(trace, actor.memory, passed.length, actor.ewma)
     yield* switchIfShown(actor, ch)
     yield* settle(actor, ch, true)
   })
+
+/** The newest move taken: traced, a pointer batch's turn, in its span (a late sample, none). Made as it runs. */
+const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample: PointerSample) => {
+  const trace = actor.trace
+  return trace === undefined || !(sample.seq >= actor.lastSeq)
+    ? take(actor, ch, sample)
+    : Trace.pointer(trace, sample.seq, take(actor, ch, sample))
+}
 
 const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: Landed<S, A>) =>
   Effect.gen(function*() {
@@ -452,6 +478,16 @@ const landed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, msg: L
       const cost = now - msg.startedAt
       actor.ewma = actor.ewma === undefined ? cost : actor.ewma + EWMA_ALPHA * (cost - actor.ewma)
       actor.landedAt = now
+    }
+    if (actor.trace !== undefined) {
+      const how = interrupted
+        ? "interrupted"
+        : msg.epoch !== actor.epoch
+        ? "discarded"
+        : Exit.isSuccess(msg.exit)
+        ? "landed"
+        : "refused"
+      Trace.posted(actor.trace, msg.id, how, actor.ewma)
     }
     // A render of an epoch that is over is discarded; an interrupted one refuses nothing.
     if (msg.epoch !== actor.epoch || interrupted) return yield* settle(actor, ch, false)
@@ -511,10 +547,14 @@ const rebase = <S, A, R, E>(
       actor.epoch++
       // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
       if (actor.kernel.reflow) actor.kept = actor.framed
+      if (actor.trace !== undefined && actor.reflow !== undefined) {
+        Trace.reflowed(actor.trace, "cut", actor.epoch - 1, progressOf(actor.reflow, yield* dragNow(actor)))
+      }
       actor.reflow = undefined
       yield* abandon(actor, ch)
       yield* settle(actor, ch, true)
     }
+    if (actor.trace !== undefined) Trace.rebased(actor.trace, decision._tag, actor.epoch, held.choices.length)
     yield* Deferred.succeed(cmd.reply, { held, decision, epoch: actor.epoch })
   })
 
@@ -532,6 +572,10 @@ const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: 
         actor.done = true
         // An apply that throws at the drop ends the drag, the drop dying with the defect for its caller.
         const dropped = Result.try(() => drop(actor, choice))
+        if (actor.trace !== undefined) {
+          const applied = Result.isSuccess(dropped) && Option.isSome(dropped.success)
+          Trace.dropped(actor.trace, actor.memory, actor.ewma, applied)
+        }
         yield* Deferred.done(
           cmd.reply,
           Result.isSuccess(dropped) ? Exit.succeed(dropped.success) : Exit.die(dropped.failure)
@@ -539,6 +583,7 @@ const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: 
         break
       }
       case "Cancel":
+        if (actor.trace !== undefined) Trace.cancelled(actor.trace, actor.memory, actor.ewma)
         yield* emit(actor, ch, startPreview(actor, actor.origin.scene))
         actor.done = true
         yield* Deferred.succeed(cmd.reply, undefined)
@@ -606,12 +651,24 @@ const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
     yield* TxRef.set(ch.status, "ended")
     yield* Ref.set(ch.final, Option.some(actor.latest))
     yield* PubSub.end(ch.previews, actor.latest)
+    if (actor.trace !== undefined) Trace.ended(actor.trace, died === undefined, actor.epoch, actor.ewma)
   })
 
+/** The first turn, the press's: traced, a pointer batch's turn, in its span. */
+const pressed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) => {
+  const trace = actor.trace
+  if (trace === undefined) return settle(actor, ch, false)
+  return Trace.pointer(
+    trace,
+    actor.pointerSeq,
+    Effect.andThen(Effect.sync(() => Trace.pressed(trace, actor.memory)), settle(actor, ch, false))
+  )
+}
+
 /** The actor's life: its first turn, then a command, a landed render or the newest move a turn, till the drag is over. */
-export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.Effect<void, never, R> =>
+const life = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.Effect<void, never, R> =>
   Effect.gen(function*() {
-    yield* settle(actor, ch, false)
+    yield* pressed(actor, ch)
     while (!actor.done) {
       const cmd = yield* Queue.poll(ch.commands)
       if (Option.isSome(cmd)) {
@@ -641,3 +698,16 @@ export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): E
     ),
     Effect.ensuring(finish(actor, ch))
   )
+
+/**
+ * The actor's life, in a session's span where a tracer that keeps spans is in effect as it starts (read once: the
+ * actor's trace, `trace.ts`).
+ */
+export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.Effect<void, never, R> =>
+  Effect.withFiber((fiber) => {
+    if (!Trace.traced(fiber)) return life(actor, ch)
+    return Trace.session(fiber.getRef(Clock.Clock), actor.memory.part, (trace) => {
+      actor.trace = trace
+      return life(actor, ch)
+    })
+  })

@@ -8,11 +8,17 @@
  * colour), so nothing jumps or kinks. With `Preferences` asking for less motion, it draws the timeline's reduced form.
  * When its scope closes, its fiber stops and its streams end: nothing is left running.
  *
+ * Where a sink in effect as it is made takes `INTERACTIVE`, each frame a tick draws while it plays is a `MotionFrame` of
+ * `player` (its time since the last against the frame clock's frame, the frames dropped, the drift) and so is the frame
+ * an interrupt draws (`interrupted`); where it takes `WIDE`, each play (till it settles, pauses or its scope closes) is
+ * one `motion/player` wide event, with its frames, drops and interrupts.
+ *
  * It replaces `Motion.live`: a live timeline's `append` and `interrupt`, with a scope instead of `close`.
  *
  * @since 1.0.0
  * @stability unstable
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
@@ -35,6 +41,7 @@ import { FrameClock } from "./FrameClock.ts"
 import * as Carry from "./internal/motion/carry.ts"
 import * as Clips from "./internal/motion/clip.ts"
 import * as Compiled from "./internal/motion/compile.ts"
+import * as Meter from "./internal/motion/meter.ts"
 import { Presets } from "./internal/motion/presets.ts"
 import type * as Motion from "./internal/motion/step.ts"
 import { type Anchor, type Clip, ms, protoOf, type Source } from "./internal/motion/step.ts"
@@ -172,6 +179,8 @@ export const make: (
 ) => Effect.Effect<Player, never, Scope.Scope> = /*#__PURE__*/ Effect.fn("effect-diagram/Player/make")(
   function*(initial, options) {
     const clock = yield* FrameClock
+    const sink = yield* Observe.bound(Observe.INTERACTIVE | Observe.WIDE)
+    const meter = sink === undefined ? undefined : Meter.playMeter(sink, yield* Clock.Clock, clock.fps)
     const preferences = yield* Effect.serviceOption(Preferences)
     const { presets } = yield* Presets
     const extra: Motion.TimelineOptions = {
@@ -197,6 +206,10 @@ export const make: (
         Effect.andThen(PubSub.shutdown(frames), PubSub.shutdown(events))
       )
     )
+    // Run after the ticks' fiber stops (finalizers run last first): a play under way ends as the scope closes.
+    if (meter !== undefined) {
+      yield* Effect.addFinalizer(() => Effect.sync(() => Meter.end(meter, Meter.millisOf(meter.clock), "closed")))
+    }
     const reducedNow = Option.match(preferences, {
       onNone: () => Effect.succeed(false),
       onSome: (p) => SubscriptionRef.get(p.reducedMotion)
@@ -212,9 +225,15 @@ export const make: (
       const scene = m.timeline.sample(m.timeMs)
       return m.carry === undefined ? scene : Carry.carried(scene, m.carry.velocity, m.timeMs, m.carry.settleMs)
     }
-    const update = (f: (m: Model) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean]) =>
+    /** Applies `f` to the model, `at` the tick's or the command's time where known, `kind` what drew a frame. */
+    const update = (
+      f: (m: Model) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean],
+      at?: number,
+      kind?: Meter.Kind
+    ) =>
       SynchronizedRef.updateEffect(model, (m) => {
         const [next, out, drawn] = f(m)
+        if (meter !== undefined) Meter.saw(meter, m.status, next, drawn, at, kind)
         return Effect.gen(function*() {
           yield* SubscriptionRef.set(state, stateOf(next))
           if (drawn) yield* PubSub.publish(frames, draw(next, yield* reducedNow))
@@ -223,12 +242,15 @@ export const make: (
         })
       })
     /** As `update`, told the clock's time: a command that starts play counts from now, not from the next tick. */
-    const updateNow = (f: (m: Model, now: number) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean]) =>
-      Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now)))
+    const updateNow = (
+      f: (m: Model, now: number) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean],
+      kind?: Meter.Kind
+    ) => Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now), now, kind))
     const started = yield* Clock.currentTimeMillis
     if (first.status === "playing") yield* SynchronizedRef.set(model, { ...first, last: started })
+    if (meter !== undefined && first.status === "playing") Meter.begin(meter, started)
     yield* PubSub.publish(frames, draw(first, yield* reducedNow))
-    yield* clock.ticks.pipe(Stream.runForEach((now) => update((m) => advance(m, now))), Effect.forkScoped)
+    yield* clock.ticks.pipe(Stream.runForEach((now) => update((m) => advance(m, now), now, "tick")), Effect.forkScoped)
     const fields = {
       state,
       frames: Stream.fromPubSub(frames),
@@ -309,7 +331,7 @@ export const make: (
                 : { velocity, settleMs: Number.clamp(clip.durationMs, { minimum: 150, maximum: 400 }) }
             })
             return [next, [{ _tag: "Interrupted", timeMs: m.timeMs }], true]
-          })),
+          }, "cut")),
       awaitSettled: Effect.raceFirst(
         Effect.asVoid(Stream.runHead(Stream.filter(SubscriptionRef.changes(state), (s) => s.status === "settled"))),
         Deferred.await(closed)

@@ -139,7 +139,8 @@ export const makeEngine =
         reflow: undefined,
         ticker: undefined,
         current: undefined,
-        done: false
+        done: false,
+        trace: undefined
       }
       yield* PubSub.publish(ch.previews, first)
       yield* Effect.forkIn(run(actor, ch), ch.scope)

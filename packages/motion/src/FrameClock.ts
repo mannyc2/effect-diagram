@@ -10,34 +10,52 @@
  * @since 1.0.0
  * @stability unstable
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Units from "@effect-diagram/scene/Units"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Stream from "effect/Stream"
+import * as Meter from "./internal/motion/meter.ts"
 import { frameTime } from "./internal/motion/signal.ts"
 
 /** A source of frame times: each frame's time in ms on the `Clock`, as it comes due. */
 export interface FrameClockService {
   readonly ticks: Stream.Stream<number>
+  /**
+   * The rate it ticks at, where it keeps one (`paced` does): what a player measures a frame against. A clock on a
+   * display's frames leaves it out, and a frame is then taken to be a 60th of a second.
+   */
+  readonly fps?: Units.Fps | undefined
 }
 
 /**
  * Frames at `fps` from when the stream is read: frame `i` due at the start plus `frameTime(i, fps)` (to the whole ms,
- * a clock's grain), slept for on the `Clock`; a frame already past is skipped.
+ * a clock's grain), slept for on the `Clock`; a frame already past is skipped. Where a sink in effect as the stream is
+ * read takes `INTERACTIVE`, each tick is a `MotionFrame` of `frameclock`: its time since the last by the `Clock`, the
+ * frames skipped before it, and its drift from the schedule.
  */
 export const paced = (fps: Units.Fps): FrameClockService => ({
-  ticks: Stream.unwrap(Effect.map(Clock.currentTimeMillis, (start) =>
-    Stream.unfold(0, (i) =>
+  ticks: Stream.unwrap(Effect.gen(function*() {
+    const start = yield* Clock.currentTimeMillis
+    const sink = yield* Observe.bound(Observe.INTERACTIVE)
+    const clock = yield* Clock.Clock
+    let last = start
+    return Stream.unfold(0, (i) =>
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
         let k = i
         while (start + Math.round(frameTime(k, fps)) < now) k++
         const due = start + Math.round(frameTime(k, fps))
         if (due > now) yield* Effect.sleep(due - now)
+        if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0) {
+          last = Meter.ticked(sink, clock, frameTime(1, fps), k, k - i, last, start + frameTime(k, fps))
+        }
         return [due, k + 1] as const
-      }))))
+      }))
+  })),
+  fps
 })
 
 /** The frame clock everything inside draws on: 60 frames a second on the `Clock` unless a layer says otherwise. */

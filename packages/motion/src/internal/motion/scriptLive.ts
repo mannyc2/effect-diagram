@@ -7,8 +7,11 @@
  * state on the next frame, its velocity kept, as a `Motion.player`'s interrupt keeps what is on screen moving. A `tell`
  * completes when its fact's own moment is drawn. Frames are paced on the `Clock` on one grid from the start, at the
  * film's `FrameRate` (a player's `FrameClock` ticks at its own rate, so a line keeps its own grid); the contacts due on
- * a frame go to `Host.Input` after it, when the host takes input.
+ * a frame go to `Host.Input` after it, when the host takes input. Where a sink in effect as the line is made takes
+ * `WIDE`, each plan a batch of messages makes is one `motion/replan` wide event: appended or planned again, why, and
+ * how many moves it planned.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
@@ -33,6 +36,7 @@ import { frameAtOrAfter, frameLength, frameMillis } from "./frames.ts"
 import { Input } from "./hostTypes.ts"
 import * as Lines from "./line.ts"
 import type { State as Plan } from "./line.ts"
+import * as Meter from "./meter.ts"
 import * as Mixes from "./mix.ts"
 import type { Mixer } from "./mix.ts"
 import { Page, Snapshot } from "./pageTypes.ts"
@@ -166,6 +170,8 @@ interface Live0<S, F, R> {
   readonly moments: PubSub.PubSub<Moment>
   readonly problems: PubSub.PubSub<Problem.Problem>
   readonly player: FiberHandle.FiberHandle<void, never>
+  /** The sink in effect as the line was made, where it takes `WIDE`: told of each replan. */
+  readonly sink: Observe.Sink | undefined
 }
 
 const same = /*#__PURE__*/ Schema.toEquivalence(Snapshot)
@@ -329,6 +335,8 @@ const again = <S, F, R>(
 /** Plans a batch of messages: appended as a film plans it when in time, else again from the next frame. */
 const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =>
   Effect.gen(function*() {
+    const sink = lv.sink
+    const began = sink !== undefined && (sink.mask & Observe.WIDE) !== 0 ? Observe.clockOf(sink)() : 0
     const told0 = Array.flatMap(batch, (m) => (m._tag === "Tell" ? [m.at] : []))
     const now = Math.min((yield* Clock.currentTimeMillis) - lv.start, ...told0)
     const restart = yield* SynchronizedRef.modifyEffect(lv.ref, (p) =>
@@ -345,13 +353,37 @@ const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =
         const next = Math.max(p.drawn + 1, frameAtOrAfter(lv.rate, now))
         if (!reread && back.length === 0 && p.plan.lastEnd + p.plan.hold >= frameMillis(lv.rate, next - p.base)) {
           const plan = yield* appended(p.plan, lv.actor, Array.map(tells, entryOf(lv.rate, p.base)), p.told.length)
-          const told = [...p.told, ...tells]
-          const line = yield* Lines.make(plan, lv.actor, Array.map(told, entryOf(lv.rate, p.base)), p.first)
-          return [true, yield* settle(lv, { ...p, plan, line, told, owns: ownsOf(lv.actor, line, told) })] as const
+          const all = [...p.told, ...tells]
+          const line = yield* Lines.make(plan, lv.actor, Array.map(all, entryOf(lv.rate, p.base)), p.first)
+          const done = yield* settle(lv, { ...p, plan, line, told: all, owns: ownsOf(lv.actor, line, all) })
+          if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) {
+            Meter.replanned(sink, Observe.clockOf(sink)() - began, {
+              mode: "append",
+              reason: "told",
+              told: tells.length,
+              withdrawn: 0,
+              moves: tells.length,
+              frame: next,
+              problems: done.problems - p.problems
+            })
+          }
+          return [true, done] as const
         }
         const kept = [...Array.filter(pending, (k) => !taken.has(k.id)), ...tells]
         const fresh = yield* again(lv, p, next, kept, Array.map(back, (k) => k.id))
-        return [true, yield* settle(lv, fresh)] as const
+        const done = yield* settle(lv, fresh)
+        if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) {
+          Meter.replanned(sink, Observe.clockOf(sink)() - began, {
+            mode: "again",
+            reason: reread ? "reread" : back.length > 0 ? "withdrawn" : "late",
+            told: tells.length,
+            withdrawn: back.length,
+            moves: kept.length,
+            frame: next,
+            problems: done.problems
+          })
+        }
+        return [true, done] as const
       }))
     if (restart) yield* FiberHandle.run(lv.player, play(lv))
   })
@@ -391,6 +423,7 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
   const queue = yield* Queue.unbounded<Message<F>>()
   const ids = yield* Ref.make(0)
   const plan = yield* begin(actor, first, hash)
+  const sink = yield* Observe.bound(Observe.WIDE)
   const lv: Live0<S, F, R> = {
     actor,
     rate,
@@ -417,7 +450,8 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
     frames: yield* PubSub.unbounded<S>(),
     moments: yield* PubSub.unbounded<Moment>(),
     problems: yield* PubSub.unbounded<Problem.Problem>(),
-    player: yield* FiberHandle.make<void, never>()
+    player: yield* FiberHandle.make<void, never>(),
+    sink
   }
   yield* Effect.addFinalizer(() => Effect.andThen(Queue.shutdown(queue), failAll(lv, "the line closed")))
   yield* Stream.fromQueue(queue).pipe(

@@ -34,15 +34,12 @@ const kept = (description: string | undefined, minimum: number, maximum: number,
   return description === undefined ? range : `${description} ${range}`
 }
 
-/** A number of the build, held to the kit's range, with its label. */
-const measure = (minimum: number, maximum: number, title: string, description?: string) =>
-  Schema.Finite.check(Schema.isBetween({ minimum, maximum })).annotate({
-    title,
-    ...(description === undefined ? {} : { description })
-  })
+/** A number of the build: finite, held to the kit's range, with its label. */
+const measure = (minimum: number, maximum: number, title: string, description: string) =>
+  Schema.Finite.check(Schema.isBetween({ minimum, maximum })).annotate({ title, description })
 
-/** An angle of the build in degrees, held to the kit's range in radians. */
-const measureAngle = (minimum: number, maximum: number, title: string, description?: string) =>
+/** An angle of the build in degrees, held to the kit's range in radians, that blends the short way round. */
+const measureAngle = (minimum: number, maximum: number, title: string, description: string) =>
   measure(degrees(minimum), degrees(maximum), title, description).annotate(Mix.angle)
 
 /** The annotation that holds a pose number's range, the kit's, in the state's units: what a drag of it keeps within. */
@@ -73,50 +70,6 @@ const angle = (minimum: number, maximum: number, title: string, description?: st
 /** A number a pose adds to the rest's, as the kit's idle sways it. */
 const adds = <S extends Schema.Top>(schema: S) => schema.annotate(Pose.additive)
 
-const builds = () => {
-  const body = Schema.Struct({
-    w: measure(0.3, 1.3, "Width", "Half the box's width, in units of its size."),
-    h: measure(0.4, 1.3, "Height", "Half its height."),
-    d: measure(0.01, 1, "Depth", "Half its depth: a card near 0, a cube near its width."),
-    round: measure(0, 0.5, "Corners", "How round its corners are, as a share of its shorter side."),
-    puff: measure(0, 1, "Puff", "How far its sides bow out, as a padded mailer's do."),
-    size: measure(0.5, 1.3, "Size", "The whole character's scale."),
-    yaw: measureAngle(-0.9, 0.9, "Turn at rest", "How far it stands turned from square-on, in degrees."),
-    pitch: measureAngle(-0.2, 0.6, "View from above", "How far the eye looks down on it, in degrees.")
-  })
-  const eyes = Schema.Struct({
-    size: measure(0.05, 0.25, "Eye size", "Each eye's half-width."),
-    tall: measure(0.6, 1.8, "Eye shape", "An eye's height over its width: 1 is round."),
-    apart: measure(0.1, 0.6, "Apart", "How far each eye sits from the middle."),
-    height: measure(-0.3, 0.7, "Eye line", "Where the eyes sit: 0 is the middle of the face, 1 its top."),
-    pupil: measure(0.2, 0.95, "Pupil", "The pupil's size, as a share of the eye's width.")
-  })
-  const brows = Schema.Struct({
-    length: measure(0.04, 0.4, "Brow length", "Each brow's length."),
-    weight: measure(0.01, 0.09, "Brow weight", "How thick a brow is."),
-    gap: measure(0, 0.3, "Brow gap", "How high the brows float over the eyes.")
-  })
-  const mouth = Schema.Struct({
-    width: measure(0.05, 0.6, "Mouth width", "The mouth's width, shut."),
-    height: measure(-0.8, 0.2, "Mouth line", "Where the mouth sits: 0 is the middle of the face, -1 its foot.")
-  })
-  const hands = Schema.Struct({
-    size: measure(0.1, 0.35, "Hand size", "Each mitten's radius."),
-    spread: measure(0, 0.6, "Spread", "How far from its sides the hands float.")
-  })
-  const postage = Schema.Struct({
-    kind: Schema.Literals(["label", "stamp"]).annotate({
-      title: "Postage",
-      description: "A shipping label on its side, or a stamp on its front."
-    }),
-    tape: measure(0, 1, "Tape", "Packing tape across its top: 0 is none.")
-  })
-  return Schema.Struct({ body, eyes, brows, mouth, hands, postage }).annotate({
-    title: "Build",
-    description: "What Parcel is: the numbers a preset of the cast sets, in units of its size (80 px at size 1)."
-  })
-}
-
 /**
  * What Parcel is: its box's proportions, depth, corners and size, how it stands turned and is seen from above, and
  * its face's, its mittens' and its postage's design. The cast's presets set these; a pose never does.
@@ -124,7 +77,49 @@ const builds = () => {
  * @category schemas
  * @since 0.1.0
  */
-export const Build = /*#__PURE__*/ builds()
+export const Build = /*#__PURE__*/ (() =>
+  Schema.Struct({
+    body: Schema.Struct({
+      w: measure(0.3, 1.3, "Width", "Half the box's width, in units of its size."),
+      h: measure(0.4, 1.3, "Height", "Half its height."),
+      d: measure(0.01, 1, "Depth", "Half its depth: a card near 0, a cube near its width."),
+      round: measure(0, 0.5, "Corners", "How round its corners are, as a share of its shorter side."),
+      puff: measure(0, 1, "Puff", "How far its sides bow out, as a padded mailer's do."),
+      size: measure(0.5, 1.3, "Size", "The whole character's scale."),
+      yaw: measureAngle(-0.9, 0.9, "Turn at rest", "How far it stands turned from square-on, in degrees."),
+      pitch: measureAngle(-0.2, 0.6, "View from above", "How far the eye looks down on it, in degrees.")
+    }),
+    eyes: Schema.Struct({
+      size: measure(0.05, 0.25, "Eye size", "Each eye's half-width."),
+      tall: measure(0.6, 1.8, "Eye shape", "An eye's height over its width: 1 is round."),
+      apart: measure(0.1, 0.6, "Apart", "How far each eye sits from the middle."),
+      height: measure(-0.3, 0.7, "Eye line", "Where the eyes sit: 0 is the middle of the face, 1 its top."),
+      pupil: measure(0.2, 0.95, "Pupil", "The pupil's size, as a share of the eye's width.")
+    }),
+    brows: Schema.Struct({
+      length: measure(0.04, 0.4, "Brow length", "Each brow's length."),
+      weight: measure(0.01, 0.09, "Brow weight", "How thick a brow is."),
+      gap: measure(0, 0.3, "Brow gap", "How high the brows float over the eyes.")
+    }),
+    mouth: Schema.Struct({
+      width: measure(0.05, 0.6, "Mouth width", "The mouth's width, shut."),
+      height: measure(-0.8, 0.2, "Mouth line", "Where the mouth sits: 0 is the middle of the face, -1 its foot.")
+    }),
+    hands: Schema.Struct({
+      size: measure(0.1, 0.35, "Hand size", "Each mitten's radius."),
+      spread: measure(0, 0.6, "Spread", "How far from its sides the hands float.")
+    }),
+    postage: Schema.Struct({
+      kind: Schema.Literals(["label", "stamp"]).annotate({
+        title: "Postage",
+        description: "A shipping label on its side, or a stamp on its front."
+      }),
+      tape: measure(0, 1, "Tape", "Packing tape across its top: 0 is none.")
+    })
+  }).annotate({
+    title: "Build",
+    description: "What Parcel is: the numbers a preset of the cast sets, in units of its size (80 px at size 1)."
+  }))()
 
 /**
  * What Parcel is.
@@ -298,7 +293,7 @@ export type Hand = Numbers["hands"]["left"]
  * @category constants
  * @since 0.1.0
  */
-export const build: Build = {
+export const build: Build = /*#__PURE__*/ Build.make({
   body: {
     w: 0.85,
     h: 0.95,
@@ -314,7 +309,7 @@ export const build: Build = {
   mouth: { width: 0.24, height: -0.2 },
   hands: { size: 0.21, spread: 0.22 },
   postage: { kind: "label", tape: 1 }
-}
+})
 
 const restHand: Hand = {
   x: 0,

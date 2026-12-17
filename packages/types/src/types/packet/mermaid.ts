@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as M from "@effect-diagram/core/kit/Model"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
@@ -48,8 +49,8 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   front: {
     section: "packet",
     fields: {
-      bitsPerRow: /*#__PURE__*/ R.num("bitsPerRow", { min: 1, max: 4096, round: "floor" }),
-      bitWidth: /*#__PURE__*/ R.num("bitWidth", { min: 1, max: 1024 }),
+      bitsPerRow: /*#__PURE__*/ R.num("bitsPerRow", /*#__PURE__*/ M.bounds(Packet, "bitsPerRow", { round: "floor" })),
+      bitWidth: /*#__PURE__*/ R.num("bitWidth", /*#__PURE__*/ M.bounds(Packet, "bitWidth")),
       showBits: /*#__PURE__*/ R.bool("showBits"),
       bitOrder: /*#__PURE__*/ R.oneOf("bitOrder", ["ascending", "descending"] as const)
     },

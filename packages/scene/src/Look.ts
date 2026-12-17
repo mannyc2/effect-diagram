@@ -80,9 +80,8 @@ export { CurveSpecSchema, PresetSchema } from "./internal/look/motion.ts"
 export type { CurveName, CurveSpec, Direction, PosePreset, Preset, PresetName } from "./internal/look/motion.ts"
 
 /**
- * The Schema of a look, for files, tools and a board's restyle: decoding checks the ranges a real look keeps (text
- * from the 11 px floor to 48 px, strokes 0.5 to 8 px, widths 320 to 4,096 px, motion to 10 s) and brands it; encoding
- * leaves the brand out.
+ * The Schema of a look, for files, tools and a board's restyle: decoding checks the range each field of `Metrics` and
+ * `Motion` states, and brands it; encoding leaves the brand out.
  */
 export const Schema: Schema_.Codec<Look, unknown> = LookSchema
 export type { Resolved } from "./internal/look/style.ts"

@@ -16,6 +16,12 @@ import * as Schema from "effect/Schema"
 
 /** The most rows a packet takes: a drawing longer than that can't be shown. */
 export const MAX_ROWS = 10_000
+/** How many bits a row holds when `bitsPerRow` is absent. */
+export const BITS_PER_ROW = 32
+/** The most a bit is drawn wide, in px, when `bitWidth` is absent. */
+export const BIT_WIDTH = 32
+/** Whether bit numbers are written when `showBits` is absent. */
+export const SHOW_BITS = true
 
 /**
  * What generated models draw from, as headers are drawn: a field from 1 to 512 bits and a row from 1 to 128 bits,
@@ -34,16 +40,22 @@ export const Field = /*#__PURE__*/ (() =>
 const rowLimit = /*#__PURE__*/ Schema.makeFilter((
   m: { readonly fields: ReadonlyArray<{ readonly bits: number }>; readonly bitsPerRow?: number }
 ) =>
-  Number.sumAll(Array.map(m.fields, (f) => f.bits)) <= MAX_ROWS * (m.bitsPerRow ?? 32) ||
+  Number.sumAll(Array.map(m.fields, (f) => f.bits)) <= MAX_ROWS * (m.bitsPerRow ?? BITS_PER_ROW) ||
   `the packet takes more than ${MAX_ROWS} rows: make rows wider, or split it in two`
 )
 
 const _Model = /*#__PURE__*/ (() =>
   M.model({
     fields: Part.collection(Field, { role: "node", label: "label", order: true }),
-    bitsPerRow: M.opt(M.intRange(1, 4096, "How many bits a row holds; 32 when absent").check(drawn(128))),
-    bitWidth: M.px(1, 1024, "The most a bit is drawn wide, in px; 32 when absent. A narrower room draws it narrower"),
-    showBits: M.optBool("Whether bit numbers are written; they are when absent"),
+    bitsPerRow: M.opt(
+      M.intRange(1, 4096, `How many bits a row holds; ${BITS_PER_ROW} when absent`).check(drawn(128))
+    ),
+    bitWidth: M.px(
+      1,
+      1024,
+      `The most a bit is drawn wide, in px; ${BIT_WIDTH} when absent. A narrower room draws it narrower`
+    ),
+    showBits: M.optBool(`Whether bit numbers are written; they are${SHOW_BITS ? "" : " not"} when absent`),
     bitOrder: M.optLit(["ascending", "descending"], "Whether a row's first bit is at its left or right")
   }, { identifier: "Packet", title: "Packet" }).check(rowLimit))()
 

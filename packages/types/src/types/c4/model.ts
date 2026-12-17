@@ -16,6 +16,10 @@ export const Level = /*#__PURE__*/ Schema.Literals(["context", "container", "com
 export const Kind = /*#__PURE__*/ Schema.Literals(["person", "system", "container", "component"])
 const Count = /*#__PURE__*/ M.optInt(1, 1000)
 const In = /*#__PURE__*/ M.optRef("boundaries", true)
+/** The elements a row of a frame holds when `elementsInRow` is absent. */
+export const ELEMENTS_IN_ROW = 4
+/** The boundaries a row of a frame holds when `boundariesInRow` is absent. */
+export const BOUNDARIES_IN_ROW = 2
 
 export const Element = /*#__PURE__*/ (() =>
   M.struct({
@@ -63,9 +67,9 @@ const _Model = /*#__PURE__*/ (() =>
   M.model({
     /** Absent, `context`. */
     level: M.opt(Level),
-    /** The elements a row of a frame holds; absent, 4. */
+    /** The elements a row of a frame holds; absent, {@link ELEMENTS_IN_ROW}. */
     elementsInRow: Count,
-    /** The boundaries a row of a frame holds; absent, 2. */
+    /** The boundaries a row of a frame holds; absent, {@link BOUNDARIES_IN_ROW}. */
     boundariesInRow: Count,
     elements: Part.collection(Element, { role: "node", label: "label", order: true }),
     boundaries: M.opt(Part.collection(Boundary, { role: "group", label: "label", order: true })),

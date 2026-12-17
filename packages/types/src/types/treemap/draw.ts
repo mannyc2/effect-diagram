@@ -4,9 +4,9 @@
  * with its name and value centred, wrapped to its box, shrunk to the caption size and then cut. Each top-level
  * branch takes a categorical colour as a wash the look's text keeps 4.5:1 on; a class's own fill is drawn as given.
  * A node with no area (a value of 0, an empty section, a box under a pixel) and a name with no room are said
- * `omitted`, a name cut short `overflow`. The chart fills its width (the model's, 640 when absent, never wider than
- * its room) and its height (400 when absent). Its cells tile the room by value, so it honours no layout rule, `Nudge`
- * included, and says each is `unhonored`.
+ * `omitted`, a name cut short `overflow`. The chart fills its width (the model's, `WIDTH` when absent, never wider
+ * than its room) and its height (`HEIGHT` when absent). Its cells tile the room by value, so it honours no layout
+ * rule, `Nudge` included, and says each is `unhonored`.
  *
  * Two layouts, as forms: `squarified` (the default) and `ordered`, asked for by name (`engine: "ordered"`, or
  * `forms: ["ordered"]`): slice and dice in the model's order, each section one strip of its nodes along its longer
@@ -31,7 +31,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
-import type { Treemap } from "./model.ts"
+import { HEIGHT, SHOW_VALUES, type Treemap, VALUE_FORMAT, WIDTH } from "./model.ts"
 
 type Node = Treemap["nodes"][number]
 type Anchor = Scene.Text["anchor"]
@@ -56,7 +56,7 @@ const SPEC = /^(?:.?[<>=^])?([-+( ])?(\$)?0?\d*(,)?(?:\.(\d+))?(~)?([a-zA-Z%])?$
 /** Numbers as d3's format writes them, the parts Mermaid's treemap takes: `$`, `,`, a precision, `f % d e`. */
 const formatter = (spec: string) => {
   const [, sign, cur = "", comma, digits, trim, kind = ""] = SPEC.exec(spec === "$0,0" ? "$," : spec) ??
-    SPEC.exec(",") ?? []
+    SPEC.exec(VALUE_FORMAT) ?? []
   const p = digits === undefined ? undefined : Math.min(globalThis.Number(digits), 20)
   return (value: number): string => {
     const a = Math.abs(value)
@@ -180,7 +180,7 @@ const grow = (model: Treemap) => {
 export const describe = (model: Treemap): string => {
   const { roots, leaves } = grow(model)
   const total = Number.sumAll(Array.map(roots, (b) => b.value))
-  const fmt = formatter(model.valueFormat ?? ",")
+  const fmt = formatter(model.valueFormat ?? VALUE_FORMAT)
   const lines: Array<string> = []
   const visit = (b: Box, depth: number): void => {
     const share = total > 0 ? ((b.value / total) * 100).toFixed(b.value / total < 0.1 ? 1 : 0) : "0"
@@ -382,14 +382,14 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
   const bold = D.fontOf(m, "caption", { weight: 600 })
   const { roots, leaves } = grow(model)
   const margin = D.marginOf(m, room)
-  const W = Math.min(model.width ?? 640, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
-  const H = model.height ?? 400
+  const W = Math.min(model.width ?? WIDTH, room === undefined ? Infinity : Math.max(200, room - 2 * margin))
+  const H = model.height ?? HEIGHT
   const crowd = Number.clamp(Math.log10((W * H) / Math.max(1, leaves) / 800), { minimum: 0, maximum: 1 })
   const gap = Math.round(2 + 2 * crowd)
   const side = Math.round(3 + 3 * crowd)
   const placed = placeAll(roots, W, H, gap, side, context.settings.engine === "ordered" ? "ordered" : "squarified")
-  const fmt = formatter(model.valueFormat ?? ",")
-  const shows = model.showValues !== false
+  const fmt = formatter(model.valueFormat ?? VALUE_FORMAT)
+  const shows = model.showValues ?? SHOW_VALUES
   const tints = D.tinter(look)
   const out: Out = { marks: [], problems: [], said: new Set(), measure, fonts: { body, small, bold }, side }
   const points: Record<string, Scene.Point> = {}

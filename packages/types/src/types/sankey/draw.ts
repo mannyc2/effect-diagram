@@ -7,7 +7,7 @@
  * clear of every band and bar: the first and last columns' outside the chart, in a column of their own; another
  * beside its bar, anywhere along it, or above or below it, wherever none of that covers a band, a bar or a
  * label. One with no clear spot takes the one that covers least and the drawing says `overlap`. The chart is
- * `width` by `height` (600 by 400) and gives up width to its room; words keep their size and wrap between words
+ * `width` by `height` (`WIDTH` by `HEIGHT`) and gives up width to its room; words keep their size and wrap between words
  * past half the chart, and no label is dropped.
  *
  * Rules: `Size` sizes the chart (targets `sankey`); `Nudge` moves a node's bar and label, or a band. One form.
@@ -28,7 +28,7 @@ import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import { layout } from "./layout.ts"
-import type { Link, Sankey } from "./model.ts"
+import { ALIGNMENT, HEIGHT, type Link, NODE_PADDING, NODE_WIDTH, type Sankey, SHOW_VALUES, WIDTH } from "./model.ts"
 
 const LINKS = ["source", "target", "gradient"]
 const LINK_COLL = { key: "links", id: "id", ends: ["source", "target"] as const }
@@ -157,14 +157,14 @@ const buildPlot = (
   [chartW, chartH, lo, hi]: readonly [number, number, number, number]
 ) => {
   const gap = 1.5 * g
-  const nodeWidth = Math.min(model.nodeWidth ?? 10, 200, chartW)
+  const nodeWidth = Math.min(model.nodeWidth ?? NODE_WIDTH, 200, chartW)
   const placed = layout(model.nodes.length, flows, {
     width: chartW,
     height: chartH,
     nodeWidth,
-    nodePadding: Math.min(model.nodePadding ?? 12, 200),
+    nodePadding: Math.min(model.nodePadding ?? NODE_PADDING, 200),
     labelHeight: line,
-    alignment: model.alignment ?? "justify"
+    alignment: model.alignment ?? ALIGNMENT
   })
   const bars = Array.map(placed.nodes, (p) => ({ x: p.x, y: p.y, width: nodeWidth, height: Math.max(p.height, 1) }))
   const bands = Array.flatMap(placed.links, (l, k): Array<Band> => {
@@ -179,7 +179,7 @@ const buildPlot = (
   const taken: Array<D.Rect> = []
   const labels = Array.map(placed.nodes, (p, i) => {
     const name = model.nodes[i]?.name ?? ""
-    const text = model.showValues === false ? name : `${name} ${valueOf(model, p.value)}`
+    const text = (model.showValues ?? SHOW_VALUES) ? `${name} ${valueOf(model, p.value)}` : name
     const least = Chart.widest(measure, font, text)
     const boxOf = (room: number) => measure({ text, font, maxWidth: Math.max(least, room) })
     const box = boxOf(chartW / 2)
@@ -314,8 +314,8 @@ export const drawing: Diagram.Drawing<Sankey> = (model, context) => {
   const size = Chart.sizeRule(rules, "sankey", "a sankey sizes the chart (targets: [\"sankey\"])")
   const held = (v: number | undefined, d: number) => Number.clamp(v ?? d, { minimum: 1, maximum: 10000 })
   const [natW, natH] = size === undefined
-    ? [held(model.width, 600), held(model.height, 400)]
-    : [rules.hold(size, size.width ?? 600, [1, 10000]), rules.hold(size, size.height ?? 400, [1, 10000])]
+    ? [held(model.width, WIDTH), held(model.height, HEIGHT)]
+    : [rules.hold(size, size.width ?? WIDTH, [1, 10000]), rules.hold(size, size.height ?? HEIGHT, [1, 10000])]
   const moved = Chart.nudges(rules, m.type.body.size)
   const font = D.fontOf(m, "caption")
   const { width: room, margin } = Chart.room(context, "sankey", natW + 2 * m.space.margin.wide)

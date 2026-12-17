@@ -62,6 +62,8 @@ export const Node: Schema.Codec<Node> = /*#__PURE__*/ (() =>
   ]).annotate({ identifier: "RailroadNode", description: "A piece of a definition" }))()
 
 export const Notation = /*#__PURE__*/ Schema.Literals(["railroad", "ebnf", "abnf", "peg"])
+/** The notation a diagram is written back in when `notation` is absent. */
+export const NOTATION = "ebnf"
 
 export const Rule = /*#__PURE__*/ (() =>
   M.struct({
@@ -72,7 +74,7 @@ export const Rule = /*#__PURE__*/ (() =>
 
 const _Model = /*#__PURE__*/ (() =>
   M.model({
-    notation: M.opt(Notation.annotate(M.said("The notation written back: ebnf when absent"))),
+    notation: M.opt(Notation.annotate(M.said(`The notation written back: ${NOTATION} when absent`))),
     rules: Part.collection(Rule, { role: "group", label: "name", order: true })
   }, { identifier: "Railroad", title: "Railroad diagram" }))()
 

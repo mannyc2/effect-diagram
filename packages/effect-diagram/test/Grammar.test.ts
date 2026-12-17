@@ -348,37 +348,6 @@ describe("Grammar slots and scopes", () => {
     return out.model.rows[0]?.values ?? {}
   }
 
-  it("Quoted: a double-quoted string, its escapes undone as the slot's table says", () => {
-    const v = valuesOf(rowsOf("say {q:Quoted} to {who:Id}"), "say \"a \\\"b\\\" c\" to bob")
-    expect(v).toEqual({ q: "a \"b\" c", who: "bob" })
-    const n = valuesOf(rowsOf("say {q}", { q: { _tag: "Quoted", escapes: { n: "\n" } } }), "say \"a\\nb\"")
-    expect(Grammar.text(n, "q")).toBe("a\nb")
-  })
-
-  it("Meta: @{ … } as its pairs, quoted values unquoted, '' a quote in single ones", () => {
-    const v = valuesOf(rowsOf("{id:Id}{m:Meta}"), "a@{ shape: rect, label: \"x, }y\", note: 'it''s' }")
-    expect(Grammar.meta(v, "m")).toEqual({ shape: "rect", label: "x, }y", note: "it's" })
-    expect(Grammar.meta(v, "id")).toEqual({})
-  })
-
-  it("Shape: the brackets as the shape they name, the longest opening first, and the text inside", () => {
-    const of = { box: ["[", "]"], sub: ["[[", "]]"], round: ["(", ")"] } as const
-    const g = rowsOf("{id:Id}{s}", { s: { _tag: "Shape", of } })
-    expect(Grammar.shaped(valuesOf(g, "a[[x]]"), "s")).toEqual({ shape: "sub", text: "x" })
-    expect(Grammar.shaped(valuesOf(g, "a(x y)"), "s")).toEqual({ shape: "round", text: "x y" })
-    expect(Grammar.shaped(valuesOf(g, "a[x]"), "id")).toBeUndefined()
-  })
-
-  it("List: cut at its separator outside quotes, each piece trimmed; Arrow: a token as what it stands for", () => {
-    expect(Grammar.list(valuesOf(rowsOf("x {l:List}"), "x a, \"b, c\" ,d"), "l")).toEqual(["a", "\"b, c\"", "d"])
-    expect(Grammar.list(valuesOf(rowsOf("x {l}", { l: { _tag: "List", sep: ";" } }), "x a;b"), "l")).toEqual(["a", "b"])
-    const arrows = rowsOf("{a:Id} {arrow} {b:Id}", {
-      arrow: { _tag: "Arrow", of: { "-->": "solid", "-.->": "dotted" } }
-    })
-    expect(Grammar.text(valuesOf(arrows, "a -.-> b"), "arrow")).toBe("dotted")
-    expect(Grammar.text(valuesOf(arrows, "a --> b"), "arrow")).toBe("solid")
-  })
-
   it("a slot tag no inline slot has throws where the grammar is made, naming the pattern", () => {
     expect(() => rowsOf("{n:Nmber}")).toThrow(/no inline slot is \{n:Nmber\} in "\{n:Nmber\}"/)
     expect(() => rowsOf("{kw:Word}")).toThrow(/\{kw:Word\}/)

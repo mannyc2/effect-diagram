@@ -42,14 +42,20 @@ const program = Effect.gen(function*() {
   if (!out.success || out.metafile === undefined) {
     return yield* new Repo.Unexpected({ message: Array.join(Array.map(out.logs, globalThis.String), "\n") })
   }
-  const inputs = Array.flatMap(
+  const rawInputs = Array.flatMap(
     Record.values(out.metafile.outputs),
-    (output) =>
-      Array.map(Record.toEntries(output.inputs), ([input, { bytesInOutput }]) => {
-        const file = pathOf(path.resolve(Repo.root, input))
-        if (Option.isNone(file)) throw new Error(`a module outside the library's src: ${input}`)
-        return { file: file.value, bytes: bytesInOutput }
+    (output) => Record.toEntries(output.inputs)
+  )
+  const inputs = yield* Effect.forEach(
+    rawInputs,
+    ([input, { bytesInOutput }]) => {
+      const file = pathOf(path.resolve(Repo.root, input))
+      return Option.match(file, {
+        onNone: () => Effect.fail(new Repo.Unexpected({ message: `a module outside the library's src: ${input}` })),
+        onSome: (resolved) => Effect.succeed({ file: resolved, bytes: bytesInOutput })
       })
+    },
+    { concurrency: 1 }
   )
   const bytes = Record.map(
     Array.groupBy(inputs, (i) => i.file),

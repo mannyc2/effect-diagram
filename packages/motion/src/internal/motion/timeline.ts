@@ -97,6 +97,7 @@ export interface Meta {
 export interface Inside {
   readonly options: Motion.TimelineOptions
   readonly meta: Meta
+  readonly fade?: number | undefined
   readonly spots: ReadonlyArray<Spot>
   /** The scene showing when a time comes, settled, and where its own box lands in the frame. */
   readonly settled: (time: number) => { readonly scene: Scene.Scene; readonly home: Box }
@@ -553,7 +554,7 @@ export const timeline = (
     at: (time: Duration.Input) => seek(ms(time, "offset")),
     atFrame: (i: number, fps: Units.Fps) => seek(frameTime(i, fps)),
     windows,
-    [INSIDE]: { options, meta, spots, settled }
+    [INSIDE]: { options, meta, ...(fade === undefined ? {} : { fade }), spots, settled }
   }
   return Object.assign(Object.create(TimelineProto), fields)
 }
@@ -590,13 +591,14 @@ export const lazily = (build: () => Placed, own: object): Placed => {
 export function reduced(motion: Motion.Transition, options?: Fade): Motion.Transition
 export function reduced(motion: Motion.Timeline, options?: Fade): Motion.Timeline
 export function reduced(m: Motion.Transition | Motion.Timeline, o?: Fade): Motion.Transition | Motion.Timeline {
-  return isTimeline(m)
-    ? timeline(
-      m.steps,
-      isPlaced(m) ? m[INSIDE].options : {},
-      nonNeg(o?.fade, FADE),
-      undefined,
-      isPlaced(m) ? m[INSIDE].meta : {}
-    )
-    : reducedTransition(m, o)
+  if (!isTimeline(m)) return reducedTransition(m, o)
+  const fade = nonNeg(o?.fade, FADE)
+  const meta = isPlaced(m) ? m[INSIDE].meta : {}
+  return timeline(
+    m.steps,
+    isPlaced(m) ? m[INSIDE].options : {},
+    fade,
+    undefined,
+    meta.source === undefined ? meta : { ...meta, source: { ...meta.source, fade } }
+  )
 }

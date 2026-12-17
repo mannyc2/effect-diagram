@@ -535,7 +535,7 @@ const TargetSchema: Schema.Codec<TargetSpec> = /*#__PURE__*/ Schema.Union([
   Schema.String,
   /*#__PURE__*/ Schema.Array(Schema.String)
 ])
-const Ms = Schema.Finite
+const Ms = /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0))
 const optKey = <S extends Schema.Top>(s: S) => Schema.optionalKey(s)
 
 const KeyframeSchema: Schema.Codec<KeyframeSpec> = /*#__PURE__*/ Schema.Struct({
@@ -606,7 +606,7 @@ export const SpecSchema: Schema.Codec<Spec, unknown> = /*#__PURE__*/ Schema.Stru
   ),
   viewport: /*#__PURE__*/ optKey(Viewport.Schema),
   narration: /*#__PURE__*/ optKey(
-    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Schema.Finite }))
+    /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({ word: Schema.String, time: Ms }))
   )
 })
 

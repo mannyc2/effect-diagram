@@ -370,10 +370,12 @@ const shift = (s: Motion.Step, by: number): Motion.Step => {
 /** Where a placed step sits: placed as the step engine places it, a show lasting no time when it is the first. */
 const windowOf = (s: Motion.Step, ctx: Ctx): Window => {
   const starts = Array.map(ctx.shows, (x) => x.start)
-  const placed = place([s], ctx.options.narration ?? [], (leaf, start) =>
-    leaf._tag === "Show"
-      ? Array.some(starts, (t) => t <= start) ? durationOf(leaf.transition) : 0
-      : stepLength(leaf))
+  const placed = place([s], ctx.options.narration ?? [], (leaf, start) => {
+    if (leaf._tag !== "Show") return stepLength(leaf)
+    const later = Array.some(starts, (t) => t <= start)
+    starts.push(start)
+    return later ? durationOf(leaf.transition) : 0
+  })
   for (const spot of placed.spots) {
     if (spot.step._tag === "Show") ctx.shows.push({ start: spot.start, scene: spot.step.scene })
   }
@@ -575,7 +577,8 @@ const compiledSource = (tl: Motion.Timeline): Source => {
   const inside = insideOf(tl)
   return inside.meta.source ?? {
     entries: tl.steps.length === 0 ? [] : [{ clip: clipOf(tl), position: { _tag: "Absolute", atMs: 0 } }],
-    options: inside.options
+    options: inside.options,
+    ...(inside.fade === undefined ? {} : { fade: inside.fade })
   }
 }
 

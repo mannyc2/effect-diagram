@@ -20,6 +20,7 @@ import * as Option from "effect/Option"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
+import { carried } from "../../motion/src/internal/motion/carry.ts"
 import { rasterizer } from "./host.ts"
 
 const box: Scene.Mark = { _tag: "Rect", id: "b", role: "node", x: 0, y: 0, width: 10, height: 10 }
@@ -200,5 +201,25 @@ describe("visualSignal", () => {
     ]).pipe(Visual.withRelations([Visual.align("left", [a, b], { id: "one" }), Visual.align("right", [a, b])]))
     const timeline = over(Motion.visualSignal(ms, () => torn))
     expect(() => timeline.sample(0)).toThrow(Solver.LayoutError)
+  })
+
+  it("does not produce NaN opacity when carrying velocity onto a zero-opacity group", () => {
+    const scene: Scene.Scene = {
+      ...Scene.overlay(Scene.empty(40, 40), [
+        { ...box, id: "a", group: "g", paint: { opacity: 1 } },
+        { ...box, id: "b", group: "g", paint: { opacity: 0.5 } }
+      ]),
+      groups: [{ id: "g", opacity: 0 }]
+    }
+    // Positive opacity velocity pushes mark `a`'s carried opacity past 1 while its group `g` has opacity 0.
+    const velocity = new Map([["a", [0, 0, 10, 0, 0]]])
+    const out = carried(scene, velocity, 50, 400)
+    expect(out.groups?.[0]?.opacity).toBe(0)
+    for (const m of out.marks) {
+      const op = m.paint?.opacity ?? 1
+      expect(globalThis.Number.isFinite(op)).toBe(true)
+      expect(op).toBeGreaterThanOrEqual(0)
+      expect(op).toBeLessThanOrEqual(1)
+    }
   })
 })

@@ -303,6 +303,11 @@ tester.run("no-unbounded-module-collection", plugin.rules["no-unbounded-module-c
     // Bounded: the file reads its size or evicts.
     "const cache = new Map();\nexport const put = (k, v) => { if (cache.size > 64) cache.clear(); cache.set(k, v); };",
     "const log = [];\nexport const note = (x) => { log.push(x); if (log.length > 9) log.shift(); };",
+    "const buf = [];\nexport const note = (x) => { buf[buf.length] = x; if (buf.length > 9) buf.length = 0; };",
+    // Plain objects: static fields or bounded caches with delete / Object.keys.
+    "const flags = { on: false };\nexport const toggle = () => { flags.on = !flags.on; };",
+    "const lookup = {};\nexport const get = (k) => lookup[k];",
+    "const memo = {};\nexport const put = (k, v) => { if (Object.keys(memo).length > 8) delete memo[k]; memo[k] = v; };",
     // A local collection, or one that shadows the module's.
     "export const f = () => { const out = new Map(); out.set(1, 2); return out; };",
     "const out = new Map();\nexport const f = () => { const out = []; out.push(1); return out; };",
@@ -328,6 +333,26 @@ tester.run("no-unbounded-module-collection", plugin.rules["no-unbounded-module-c
     {
       code: "const all = new Array();\nexport const f = (x) => () => all.push(x);",
       errors: [{ messageId: "unbounded", data: { name: "all", member: "push" } }]
+    },
+    // Shadowing local variable calling .clear() must NOT exempt the module-level collection of the same name.
+    {
+      code:
+        "const cache = new Map();\nexport const put = (k, v) => { cache.set(k, v); };\nconst unrelated = () => { const cache = new Map(); cache.clear(); };",
+      errors: [{ messageId: "unbounded", data: { name: "cache", member: "set" } }]
+    },
+    // Array growth via `arr[arr.length] = v`.
+    {
+      code: "const items = [];\nexport const add = (v) => { items[items.length] = v; };",
+      errors: [{ messageId: "unboundedIndex", data: { name: "items", kind: "array" } }]
+    },
+    // Unbounded plain object caches (`{}` and `Object.create(null)`).
+    {
+      code: "const have: Record<string, number> = {};\nexport const put = (k: string, v: number) => { have[k] = v; };",
+      errors: [{ messageId: "unboundedIndex", data: { name: "have", kind: "object" } }]
+    },
+    {
+      code: "const have = Object.create(null);\nexport const put = (k: string, v: number) => { have[k] = v; };",
+      errors: [{ messageId: "unboundedIndex", data: { name: "have", kind: "object" } }]
     }
   ]
 })
@@ -336,15 +361,17 @@ tester.run("no-throw-in-effect", plugin.rules["no-throw-in-effect"], {
   valid: [
     "const f = () => { throw new Error('plain'); };",
     "Effect.gen(function*() { return yield* Effect.fail(new Boom()); });",
-    // Effect.try and Effect.tryPromise catch what their body throws.
+    // Effect.try and Effect.tryPromise catch what their body throws (including nested synchronous callbacks).
     "Effect.try(() => { throw new Error('caught'); });",
+    "Effect.try(() => xs.map((x) => { throw x; }));",
+    "Effect.gen(function*() { return yield* Effect.try(() => xs.map((x) => { throw x; })); });",
     "Effect.try({ try: () => { throw new Error('caught'); }, catch: (e) => new Boom({ cause: e }) });",
     "Effect.tryPromise({ try: async () => { throw new Error('caught'); }, catch: (e) => new Boom({ cause: e }) });",
-    // A plain closure inside an Effect stops the search: what runs it is not the Effect.
+    // A variable-bound closure inside an Effect stops the search: what runs it is not the Effect.
     "Effect.gen(function*() { const check = (x) => { if (!x) throw new Error('no'); }; yield* Effect.sync(() => 1); });",
-    "Effect.sync(() => xs.map((x) => { throw x; }));",
-    // Not Effect's module.
-    "Stream.map(s, () => { throw new Error('other'); });"
+    // Not Effect's module, or an unrelated binding named Effect.
+    "Stream.map(s, () => { throw new Error('other'); });",
+    "import * as Effect from './not-effect.ts';\nEffect.gen(function*() { throw new Error('ok'); });"
   ],
   invalid: [
     {
@@ -374,6 +401,42 @@ tester.run("no-throw-in-effect", plugin.rules["no-throw-in-effect"], {
     // Effect.try's catch is not caught: it throws a defect.
     {
       code: "Effect.try({ try: () => 1, catch: () => { throw new Error('boom'); } });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    // Synchronous callbacks inside an Effect run inside the Effect and turn throws into defects.
+    {
+      code: "Effect.sync(() => xs.map((x) => { throw x; }));",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code:
+        "Effect.gen(function*() { return Option.match(o, { onNone: () => { throw new Error('nope'); }, onSome: (x) => x }); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "Effect.gen(function*() { return (() => { throw new Error('iife'); })(); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    // Aliased Effect imports (`effect/Effect` and named `effect`).
+    {
+      code: "import * as E from 'effect/Effect';\nE.gen(function*() { throw new Error('boom'); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "import { Effect as Eff } from 'effect';\nEff.sync(() => { throw new Error('boom'); });",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    // Parenthesized and TypeScript type-asserted callbacks.
+    {
+      code: "Effect.sync((() => { throw new Error('paren'); }));",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "Effect.sync((() => { throw new Error('as'); }) as () => number);",
+      errors: [{ messageId: "throwInEffect" }]
+    },
+    {
+      code: "Effect.match(e, ({ onFailure: (() => { throw new Error('wrapped'); }) as () => never }));",
       errors: [{ messageId: "throwInEffect" }]
     }
   ]

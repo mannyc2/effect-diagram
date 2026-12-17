@@ -13,6 +13,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -117,9 +118,18 @@ const fromStory = (d: Diagram.Any, model: unknown, entries: ReadonlyArray<Story.
 const fromMotion = (d: Diagram.Any, model: unknown, spec: typeof Motion.SpecSchema.Type | undefined) =>
   Effect.gen(function*() {
     const drawn = yield* Diagram.drawUnknown(d, model)
-    const timeline = spec === undefined
-      ? Motion.build(drawn.scene)
-      : Motion.fromSpec({ ...spec, clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.clips] })
+    const built = yield* Effect.result(
+      Effect.try({
+        try: () =>
+          spec === undefined
+            ? Motion.build(drawn.scene)
+            : Motion.fromSpec({ ...spec, clips: [{ clip: { _tag: "Show", scene: drawn.scene } }, ...spec.clips] }),
+        catch: (cause) =>
+          Problem.make("wrong-value", "/motion", Predicate.isError(cause) ? cause.message : globalThis.String(cause))
+      })
+    )
+    if (Result.isFailure(built)) return built.failure
+    const timeline = built.success
     return { timeline, problems: [...drawn.problems, ...timeline.problems], keys: keysOf(timeline) } satisfies Compiled
   })
 

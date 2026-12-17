@@ -61,12 +61,16 @@ export const SEAMS: Seams = { order: () => byTime, accepts: true }
 /** How far ahead of the board's wall clock another replica's time may be and still move its clock: one minute. */
 export const MAX_SKEW_MS = 60_000
 
-/** The highest counter another replica's time may carry and still move the board's clock (`receive` adds one). */
-export const MAX_LOGICAL = Number.MAX_SAFE_INTEGER - 1
+/**
+ * The highest counter another replica's time may carry and still move the board's clock: a 16-bit logical counter cap
+ * well below `MAX_SAFE_INTEGER`, so subsequent local ticks within the same millisecond or skew window never approach
+ * 2^53.
+ */
+export const MAX_LOGICAL = 0xffff
 
 /** Whether another replica's time may move the board's clock at wall time `now` (`MAX_SKEW_MS`, `MAX_LOGICAL`). */
 export const trusted = (hlc: Hlc.Hlc, now: number): boolean =>
-  hlc.wallMs <= now + MAX_SKEW_MS && hlc.logical < MAX_LOGICAL
+  hlc.wallMs <= now + MAX_SKEW_MS && hlc.logical >= 0 && hlc.logical < MAX_LOGICAL
 
 /** A sync's own: its board and log, the board's replica, its document, and the document's events it knows. */
 interface Syncing {
@@ -146,7 +150,7 @@ const mine = (s: Syncing): number =>
 
 /** A pull landed and counted, at once: a pull landed and not counted would stop every later one. */
 const pull = (s: Syncing, request: Commits.Request<unknown>) =>
-  Effect.uninterruptible(Effect.andThen(Commits.change(s.live, request), Hubs.pulled(s.hub, s.own)))
+  Effect.uninterruptible(Effect.tap(Commits.change(s.live, request), () => Hubs.pulled(s.hub, s.own)))
 
 /** The patch that moves the look `from` to `to`, field by field. */
 const lookTo = (to: Look.Look, from: Look.Look): Patch.Patch =>
@@ -170,11 +174,14 @@ const step = (s: Syncing): Effect.Effect<Stepped> =>
       ["model", s.live.diagram.differ.diff(doc.model, to.model)],
       ["look", to.restyled ? lookTo(to.look, doc.look) : []]
     ] as const
+    let base = doc.version
     for (const [target, patch] of patches) {
       if (patch.length === 0) continue
-      const base = (yield* TxRef.get(s.live.doc)).version
       const landed = yield* Effect.exit(pull(s, { _tag: "Pull", target, patch, base, by: "agent:sync" }))
-      if (Exit.isSuccess(landed)) continue
+      if (Exit.isSuccess(landed)) {
+        base = landed.value
+        continue
+      }
       if ((yield* TxRef.get(s.live.doc)).version !== base) return "Again"
       yield* Effect.logWarning("BoardEventLog: a pull did not land", landed.cause)
       return "Done"

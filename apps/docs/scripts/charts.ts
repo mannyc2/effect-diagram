@@ -104,18 +104,24 @@ const layoutMs = Effect.gen(function*() {
       "bun bench/measure.ts --worktree <repo> --probe bench/probes/rewrite.ts --only layout; bench/budgets.json time",
     machine: { cpu: run.machine.cpu, os: run.machine.os, bun: run.machine.bun },
     ratio: time.ratio,
-    rows: Array.map(time.gated, (nodes) => {
-      const row = Array.findFirst(run.measures.layout.random, (r) => r.nodes === nodes)
-      const quiet = time.quiet[globalThis.String(nodes)]
-      if (Option.isNone(row) || quiet === undefined) throw new Error(`no layout figure for ${nodes} nodes`)
-      return {
-        nodes,
-        edges: row.value.edges,
-        runs: row.value.runs,
-        medianMs: Number.round(row.value.freshMedianMs, 3),
-        quietMs: quiet
-      }
-    })
+    rows: yield* Effect.forEach(
+      time.gated,
+      (nodes) => {
+        const row = Array.findFirst(run.measures.layout.random, (r) => r.nodes === nodes)
+        const quiet = time.quiet[globalThis.String(nodes)]
+        if (Option.isNone(row) || quiet === undefined) {
+          return Effect.fail(new Repo.Unexpected({ message: `no layout figure for ${nodes} nodes` }))
+        }
+        return Effect.succeed({
+          nodes,
+          edges: row.value.edges,
+          runs: row.value.runs,
+          medianMs: Number.round(row.value.freshMedianMs, 3),
+          quietMs: quiet
+        })
+      },
+      { concurrency: 1 }
+    )
   }
 }).pipe(Effect.scoped)
 

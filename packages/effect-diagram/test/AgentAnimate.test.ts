@@ -133,4 +133,40 @@ layer(live)("Agent's animate verb", (it) => {
       const capped = yield* Agent.animate({ diagram, motion, fps: 1e9 })
       expect(capped).toEqual({ ...(yield* Agent.animate({ diagram, motion, fps: 120 })), ref: capped.ref })
     }))
+
+  it.effect("refuses negative durations and delays cleanly without defecting", () =>
+    Effect.gen(function*() {
+      const badSpecs = [
+        { clips: [{ clip: { _tag: "Hold" as const, duration: -100 } }] },
+        { clips: [{ clip: { _tag: "Reveal" as const, target: "nodes/check", duration: 200, stagger: -50 } }] },
+        {
+          clips: [{
+            clip: {
+              _tag: "Stagger" as const,
+              each: -20,
+              clips: [{ _tag: "Hold" as const, duration: 100 }]
+            }
+          }]
+        },
+        { clips: [], narration: [{ word: "go", time: -10 }] }
+      ]
+      for (const motion of badSpecs) {
+        // Schema decode rejects negative durations/delays cleanly.
+        expect(Exit.isFailure(decode({ diagram, motion }))).toBe(true)
+      }
+      // Calling Agent.animate directly (bypassing schema decode) returns a refused AnimateResult, never a defect.
+      const negDuration = yield* Agent.animate({
+        diagram,
+        motion: { clips: [{ clip: { _tag: "Hold", duration: -100 } }] }
+      })
+      expect(negDuration.ok).toBe(false)
+      expect(negDuration.problems.length).toBeGreaterThan(0)
+      expect(negDuration.problems[0]?.code).toBe("wrong-value")
+      const negStagger = yield* Agent.animate({
+        diagram,
+        motion: { clips: [{ clip: { _tag: "Reveal", target: "nodes/check", duration: 200, stagger: -50 } }] }
+      })
+      expect(negStagger.ok).toBe(false)
+      expect(negStagger.problems[0]?.code).toBe("wrong-value")
+    }))
 })

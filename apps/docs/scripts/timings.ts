@@ -62,13 +62,19 @@ const layoutBudgets = Effect.fnUntraced(function*(budgets: Budgets) {
       from: `${fixture.source.file} at ${String.slice(fixture.source.sha, 0, 8)}: ${fixture.source.what}`
     },
     ratio: budgets.time.ratio,
-    rows: Array.map(budgets.time.gated, (nodes) => {
-      const graph = Array.findFirst(fixture.random, (g) => g.nodes === nodes)
-      const quietMs = budgets.time.quiet[globalThis.String(nodes)]
-      const runs = budgets.time.runs[globalThis.String(nodes)]
-      if (Option.isNone(graph) || quietMs === undefined || runs === undefined) throw new Error(`no row for ${nodes}`)
-      return { nodes, runs, quietMs, graph: graph.value.diagram }
-    })
+    rows: yield* Effect.forEach(
+      budgets.time.gated,
+      (nodes) => {
+        const graph = Array.findFirst(fixture.random, (g) => g.nodes === nodes)
+        const quietMs = budgets.time.quiet[globalThis.String(nodes)]
+        const runs = budgets.time.runs[globalThis.String(nodes)]
+        if (Option.isNone(graph) || quietMs === undefined || runs === undefined) {
+          return Effect.fail(new Repo.Unexpected({ message: `no row for ${nodes}` }))
+        }
+        return Effect.succeed({ nodes, runs, quietMs, graph: graph.value.diagram })
+      },
+      { concurrency: 1 }
+    )
   }
 })
 

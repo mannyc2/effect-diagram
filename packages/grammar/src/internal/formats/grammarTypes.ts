@@ -5,41 +5,24 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 export type Report = (problem: Problem.Problem) => void
 
 /**
- * A slot in a pattern: id, label, number, date, whole-word enum, or the rest of the line; or one of the intra-line codecs:
+ * A slot in a pattern: id, label, number, date, whole-word enum, or the rest of the line.
  *
- * - `Quoted`: a double-quoted string, its `\x` escapes undone (`x` as `escapes` maps it, else itself).
- * - `Meta`: `@{ key: value, … }` metadata, as its pairs (a value quoted `"…"` or `'…'`, or up to the next comma).
- * - `Shape`: a bracketed text, the brackets one of `of`'s pairs (`{ round: ["(", ")"] }`), as `{ shape, text }`.
- * - `List`: text cut at each `sep` (`,` unless given) outside double quotes, each piece trimmed.
- * - `Arrow`: one of `of`'s tokens (`{ "-->": "solid" }`), as what it stands for; the longest token first.
- *
- * A `{name:Tag}` in a pattern's text takes the tags that need no table: `Id`, `Label`, `Number`, `Date`, `Rest`,
- * `Quoted`, `Meta` and `List`. Any other tag there is no slot, and `Grammar.make` refuses the grammar.
+ * A `{name:Tag}` in a pattern's text takes the tags that need no table: `Id`, `Label`, `Number`, `Date` and `Rest`.
+ * Any other tag there is no slot, and `Grammar.make` refuses the grammar.
  */
 // dprint-ignore: compact union
 export type Slot =
   | { readonly _tag: "Id" } | { readonly _tag: "Label" } | { readonly _tag: "Number" }
   | { readonly _tag: "Date"; readonly format?: string | undefined }
   | { readonly _tag: "Word"; readonly of: ReadonlyArray<string> } | { readonly _tag: "Rest" }
-  | { readonly _tag: "Quoted"; readonly escapes?: Readonly<Record<string, string>> | undefined }
-  | { readonly _tag: "Meta" }
-  | { readonly _tag: "Shape"; readonly of: Readonly<Record<string, readonly [open: string, close: string]>> }
-  | { readonly _tag: "List"; readonly sep?: string | undefined }
-  | { readonly _tag: "Arrow"; readonly of: Readonly<Record<string, string>> }
 
 /** The tags a pattern's text may name inline, `{name:Tag}`: the slots that need no table. */
-export const INLINE = ["Id", "Label", "Number", "Date", "Rest", "Quoted", "Meta", "List"] as const
+export const INLINE = ["Id", "Label", "Number", "Date", "Rest"] as const
 
-/** A `Shape` slot's value: the shape its brackets name, and the text inside them. */
-export type Shaped = { readonly shape: string; readonly text: string }
+/** A slot's value: a `Number` slot's a number, every other slot's its text. */
+export type Value = string | number
 
-/**
- * A slot's value: a `Number` slot's a number, a `List`'s its pieces, a `Meta`'s its pairs, a `Shape`'s a `Shaped`, every
- * other slot's its text.
- */
-export type Value = string | number | ReadonlyArray<string> | Readonly<Record<string, string>>
-
-/** A matched line's slot values, by slot name (`Grammar.text`, `list`, `meta` and `shaped` read one typed). */
+/** A matched line's slot values, by slot name (`Grammar.text` reads one as text). */
 export type Values = Readonly<Record<string, Value>>
 
 /** Options accepted by `Context.fail`. */

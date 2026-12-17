@@ -34,9 +34,7 @@ const SOURCE = {
   Label: `(${QUOTED}|[^\\s"][^"]*?)`,
   Number: "(-?\\d+(?:\\.\\d+)?)",
   Date: "(\\d{4}-\\d{2}-\\d{2})",
-  Rest: "(.*?)",
-  Quoted: `(${QUOTED})`,
-  Meta: `(@\\{(?:${QUOTED}|'(?:[^']|'')*'|[^}"'])*\\})`
+  Rest: "(.*?)"
 }
 
 /** A word in an alternation: whole when it starts with a letter and ends in a word character (`end`, not `endless`). */
@@ -57,36 +55,14 @@ const dateSource = (format: string): string =>
     String.replace(/[MDH]/g, "\\d{1,2}")
   )
 
-/** An alternation of tokens, the longest first, each as `token` writes it. */
-const alternation = (of: ReadonlyArray<string>, token: (w: string) => string): string =>
-  `(${Array.join(Array.map(Array.sort(of, longestFirst), token), "|")})`
-
-/** Brackets by their opening, the longest first, so `[[` is tried before `[`. */
-const bracketsOf = (
-  of: Readonly<Record<string, readonly [string, string]>>
-): ReadonlyArray<readonly [string, readonly [string, string]]> =>
-  Array.sort(
-    Record.toEntries(of),
-    Order.mapInput(longestFirst, ([, [o]]: readonly [string, readonly [string, string]]) => o)
-  )
-
-/** A `Shape` slot's brackets: any of them round a text, the text as short as it can be. */
-const shapeSource = (of: Readonly<Record<string, readonly [string, string]>>): string =>
-  `(${Array.join(Array.map(bracketsOf(of), ([, [o, c]]) => `${RegExp.escape(o)}.*?${RegExp.escape(c)}`), "|")})`
-
 const source = (slot: Slot): string =>
   Match.valueTags(slot, {
-    Word: ({ of }) => alternation(of, whole),
-    Arrow: ({ of }) => alternation(Record.keys(of), RegExp.escape),
-    Shape: ({ of }) => shapeSource(of),
+    Word: ({ of }) => `(${Array.join(Array.map(Array.sort(of, longestFirst), whole), "|")})`,
     Date: ({ format }) => (format === undefined ? SOURCE.Date : `(${dateSource(format)})`),
     Id: () => SOURCE.Id,
     Label: () => SOURCE.Label,
     Number: () => SOURCE.Number,
-    Rest: () => SOURCE.Rest,
-    Quoted: () => SOURCE.Quoted,
-    Meta: () => SOURCE.Meta,
-    List: () => SOURCE.Rest
+    Rest: () => SOURCE.Rest
   })
 
 /** Each pattern's compiled forms, by case and semicolon handling: four at most, made on first use. */
@@ -135,57 +111,9 @@ const literal = (pieces: ReadonlyArray<string>, i: number): string => {
   )
 }
 
-const NO_ESCAPES: Readonly<Record<string, string>> = {}
-
-/** Each `\x` escape undone: `x` as `escapes` maps it, else `x` itself. */
-const unescape = (raw: string, escapes: Readonly<Record<string, string>>): string =>
-  escapes === NO_ESCAPES
-    ? String.replace(raw, /\\(.)/g, "$1")
-    : Array.join(
-      Array.map(String.split(raw, /\\(.)/), (piece, i) => (i % 2 === 0 ? piece : escapes[piece] ?? piece)),
-      ""
-    )
-
 /** A label's text: inside its quotes with its escapes undone when quoted, else as written. */
-const unquote = (raw: string): string => (/^".*"$/s.test(raw) ? unescape(String.slice(raw, 1, -1), NO_ESCAPES) : raw)
-
-/** A `Meta` slot's pairs: each `key: value`, the value's quotes taken off (`''` in single ones is a quote). */
-const PAIR = /(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,]*?)\s*(?:,|$)/g
-const metaOf = (raw: string): Readonly<Record<string, string>> =>
-  Record.fromEntries(
-    Array.map(Array.fromIterable(String.matchAll(String.slice(raw, 2, -1), PAIR)), ([, k = "", v = ""]) => [
-      k,
-      String.startsWith(v, "'") ? String.replace(String.slice(v, 1, -1), /''/g, "'") : unquote(v)
-    ])
-  )
-
-/** A `List` slot's pieces: cut at each `sep` outside double quotes, each trimmed; none when the text is empty. */
-const listOf = (sep: string) => (raw: string): ReadonlyArray<string> => {
-  if (raw === "") return []
-  const out: Array<string> = []
-  let quoted = false
-  let from = 0
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw[i]
-    if (quoted && c === "\\") i++
-    else if (c === "\"") quoted = !quoted
-    else if (!quoted && String.startsWith(String.slice(raw, i), sep)) {
-      out.push(String.trim(String.slice(raw, from, i)))
-      from = i + sep.length
-      i = from - 1
-    }
-  }
-  out.push(String.trim(String.slice(raw, from)))
-  return out
-}
-
-/** A `Shape` slot's value: the first of `of`'s brackets that open and close the text, and the text inside them. */
-const shapedOf = (of: Readonly<Record<string, readonly [string, string]>>) => (raw: string): Grammar.Shaped => {
-  const fits = ([, [o, c]]: readonly [string, readonly [string, string]]) =>
-    String.startsWith(raw, o) && String.endsWith(raw, c) && raw.length >= o.length + c.length
-  const [shape, [o, c]] = Option.getOrElse(Array.findFirst(bracketsOf(of), fits), () => ["", ["", ""]] as const)
-  return { shape, text: String.slice(raw, o.length, raw.length - c.length) }
-}
+const unquote = (raw: string): string =>
+  /^".*"$/s.test(raw) ? String.replace(String.slice(raw, 1, -1), /\\(.)/g, "$1") : raw
 
 /** A word as the pattern spells it, matched without case. */
 const spelled = (of: ReadonlyArray<string>, raw: string): string => {
@@ -196,20 +124,12 @@ const spelled = (of: ReadonlyArray<string>, raw: string): string => {
 /** Text as it is: a function of this module's own, not Function.identity, which every caller shares (parse 0.5%). */
 const asIs = (raw: string): string => raw
 
-/**
- * How a slot's matched text reads: a number, a label or quoted text unquoted, a word as the pattern spells it, an arrow
- * as what it stands for, metadata as its pairs, a list as its pieces, a shape as a `Shaped`; else as written.
- */
+/** How a slot's matched text reads: a number, a label unquoted, a word as the pattern spells it; else as written. */
 const reader = (slot: Slot, ic: boolean): Read =>
   Match.valueTags(slot, {
     Number: () => (raw: string) => Number(raw),
     Label: () => unquote,
-    Quoted: ({ escapes }) => (raw: string) => unescape(String.slice(raw, 1, -1), escapes ?? NO_ESCAPES),
     Word: ({ of }) => (ic ? (raw: string) => spelled(of, raw) : asIs),
-    Arrow: ({ of }) => (raw: string) => of[ic ? spelled(Record.keys(of), raw) : raw] ?? raw,
-    Meta: () => metaOf,
-    List: ({ sep }) => listOf(sep ?? ","),
-    Shape: ({ of }) => shapedOf(of),
     Id: () => asIs,
     Date: () => asIs,
     Rest: () => asIs

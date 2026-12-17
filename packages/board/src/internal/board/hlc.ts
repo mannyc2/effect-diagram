@@ -21,27 +21,31 @@ export interface Hlc {
 export const zero = (replicaId: string): Hlc => ({ wallMs: 0, logical: 0, replicaId })
 
 /** A wall time a clock can trust: a time that is no number (NaN, an infinity) counts as 0, so it never moves it. */
-const finite = (n: number): number => (Number.isFinite(n) ? n : 0)
+const finite = (n: number): number => (globalThis.Number.isFinite(n) ? n : 0)
+
+/** Advances `logical` by one without overflowing safe integers: carries into `wallMs + 1` at `MAX_SAFE_INTEGER`. */
+const bump = (wallMs: number, logical: number, replicaId: string): Hlc =>
+  logical < globalThis.Number.MAX_SAFE_INTEGER
+    ? { wallMs, logical: logical + 1, replicaId }
+    : { wallMs: wallMs + 1, logical: 0, replicaId }
 
 /** The next time on `local`'s clock at wall time `nowMs`: later than `local`, whatever the wall clock says. */
 export const tick = (local: Hlc, nowMs: number): Hlc => {
   const now = finite(nowMs)
   return now > local.wallMs
     ? { wallMs: now, logical: 0, replicaId: local.replicaId }
-    : { wallMs: local.wallMs, logical: local.logical + 1, replicaId: local.replicaId }
+    : bump(local.wallMs, local.logical, local.replicaId)
 }
 
 /** `local`'s clock once it hears of `remote` at wall time `nowMs`: later than both, on `local`'s replica. */
 export const receive = (local: Hlc, remote: Hlc, nowMs: number): Hlc => {
   const wall = Math.max(local.wallMs, remote.wallMs, finite(nowMs))
-  const logical = wall === local.wallMs && wall === remote.wallMs
-    ? Math.max(local.logical, remote.logical) + 1
-    : wall === local.wallMs
-    ? local.logical + 1
-    : wall === remote.wallMs
-    ? remote.logical + 1
-    : 0
-  return { wallMs: wall, logical, replicaId: local.replicaId }
+  if (wall === local.wallMs && wall === remote.wallMs) {
+    return bump(wall, Math.max(local.logical, remote.logical), local.replicaId)
+  }
+  if (wall === local.wallMs) return bump(wall, local.logical, local.replicaId)
+  if (wall === remote.wallMs) return bump(wall, remote.logical, local.replicaId)
+  return { wallMs: wall, logical: 0, replicaId: local.replicaId }
 }
 
 /** Times in order: by wall time, then counter, then replica id; two replicas sort the same edits the same way. */

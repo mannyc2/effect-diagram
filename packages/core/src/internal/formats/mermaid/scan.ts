@@ -123,8 +123,8 @@ export const splitComma = (inside: string): Array<string> => {
   return out
 }
 
-const PAIRS = /(\w+)\s*:\s*("[^"]*"|[^,]*?)\s*(?:,|$)/g
-const SINGLE_PAIRS = /(\w+)\s*:\s*("[^"]*"|'(?:[^']|'')*'|[^,]*?)\s*(?:,|$)/g
+const PAIRS = /(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|[^,]*?)\s*(?:,|$)/g
+const SINGLE_PAIRS = /(\w+)\s*:\s*("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,]*?)\s*(?:,|$)/g
 
 /**
  * The `key: value` pairs inside `@{ … }` (a value quoted, or up to the next comma), each value cleaned (`clean`). With

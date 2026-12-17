@@ -248,11 +248,10 @@ const probe: Probe = {
       },
       check: async (corpus): Promise<HotOp<Array<unknown>>> => {
         const { entries, p } = await (await C(corpus)).models()
-        const checks = entries.map((e) => p.Diagram.check(e.codec.diagram))
         return {
           items: entries.length,
           input: () => entries.map((e) => structuredClone(e.model)),
-          run: (models) => models.forEach((m, i) => checks[i](m))
+          run: (models) => models.forEach((m, i) => p.Diagram.check(entries[i]!.codec.diagram, m))
         }
       },
       draw: async (corpus): Promise<HotOp<Array<unknown>>> => {

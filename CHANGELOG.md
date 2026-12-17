@@ -4,10 +4,10 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
-## 2.0.0 (not yet released)
+## 2.0.0 — 2026-12-17
 
-The rewrite's first release. The packages still say `0.1.0-beta.2` until the release is cut (RELEASING.md, "Cut a
-release", step 1). Full notes: [docs/MIGRATING.md, "2.0 release notes"](docs/MIGRATING.md#20-release-notes). Moving
+The rewrite's first release. Full notes:
+[docs/MIGRATING.md, "2.0 release notes"](docs/MIGRATING.md#20-release-notes). Moving
 from 0.1.0-beta.0, the release before the rewrite, is the rest of that file.
 
 ### Breaking, since 0.1.0-beta.2

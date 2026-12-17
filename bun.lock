@@ -30,7 +30,7 @@
     },
     "apps/cli": {
       "name": "effect-diagram-cli",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "bin": {
         "effect-diagram": "./bin/effect-diagram.ts",
       },
@@ -66,7 +66,7 @@
     },
     "packages/agent": {
       "name": "@effect-diagram/agent",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/core": "workspace:*",
         "@effect-diagram/doc": "workspace:*",
@@ -81,7 +81,7 @@
     },
     "packages/board": {
       "name": "@effect-diagram/board",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/core": "workspace:*",
         "@effect-diagram/doc": "workspace:*",
@@ -99,7 +99,7 @@
     },
     "packages/cli": {
       "name": "@effect-diagram/cli",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/agent": "workspace:*",
         "@effect-diagram/core": "workspace:*",
@@ -116,7 +116,7 @@
     },
     "packages/core": {
       "name": "@effect-diagram/core",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/drag": "workspace:*",
@@ -133,14 +133,14 @@
     },
     "packages/doc": {
       "name": "@effect-diagram/doc",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "peerDependencies": {
         "effect": "~4.2.0",
       },
     },
     "packages/drag": {
       "name": "@effect-diagram/drag",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/morph": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
@@ -151,7 +151,7 @@
     },
     "packages/effect-diagram": {
       "name": "effect-diagram",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/agent": "workspace:*",
         "@effect-diagram/board": "workspace:*",
@@ -180,7 +180,7 @@
     },
     "packages/grammar": {
       "name": "@effect-diagram/grammar",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
       },
@@ -190,7 +190,7 @@
     },
     "packages/layout": {
       "name": "@effect-diagram/layout",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
@@ -205,7 +205,7 @@
     },
     "packages/morph": {
       "name": "@effect-diagram/morph",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
@@ -216,7 +216,7 @@
     },
     "packages/motion": {
       "name": "@effect-diagram/motion",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/morph": "workspace:*",
@@ -229,7 +229,7 @@
     },
     "packages/render": {
       "name": "@effect-diagram/render",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/scene": "workspace:*",
@@ -247,7 +247,7 @@
     },
     "packages/scale": {
       "name": "@effect-diagram/scale",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
       },
@@ -257,7 +257,7 @@
     },
     "packages/scene": {
       "name": "@effect-diagram/scene",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/doc": "workspace:*",
         "@effect-diagram/text": "workspace:*",
@@ -268,7 +268,7 @@
     },
     "packages/testing": {
       "name": "@effect-diagram/testing",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/agent": "workspace:*",
         "@effect-diagram/board": "workspace:*",
@@ -288,14 +288,14 @@
     },
     "packages/text": {
       "name": "@effect-diagram/text",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "peerDependencies": {
         "effect": "~4.2.0",
       },
     },
     "packages/types": {
       "name": "@effect-diagram/types",
-      "version": "0.1.0-beta.2",
+      "version": "2.0.0",
       "dependencies": {
         "@effect-diagram/core": "workspace:*",
         "@effect-diagram/doc": "workspace:*",

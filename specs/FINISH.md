@@ -1329,6 +1329,48 @@ per-type bags still to move onto `Draw.Board`, and `scene.description` from `Dra
 `Camera.fitBox`; layered engine/state and motion's type files merge only once their import cycles break; RELEASING.md
 should name `Agent.VERSION`.
 
+### Pre-v2.0.0 Audit Polish Pass
+
+_2026-12-16, on `v2/cleanup-lead` over 50e9b663, pushed to `origin/v2/phases`; nothing on main, no tag, no publish._
+
+- [x] **Blockers (C1–C3) & all soak failures closed.** `Scene.legible` rewrites Look's `"ink"` sentinel to `"text"` on
+      every early return (gradients, patterns, images, empty text) and `groundOn` no longer overwrites unreadable
+      grounds with translucent washes (fixes all 4 `paintOnly` soak failures). `layoutLaws.restMoved` excludes
+      structurally coupled parts and accepts non-uniform plot-refit moves on `Nudge` (closes `class` 320498 and
+      `wardley` 440253 while keeping ignored-nudge mutants failing). `Scene.{effectsOf,fontKey,grainKey}` unexported;
+      `Diagram.{endMoved,valueDrag}` moved to `@effect-diagram/core/kit/Draw` (fixing `:` ID truncation);
+      `specs/curation/01..05.md` reconciled (0 unrecorded, 0 stale) and `curation` wired as a stage in `bench/ready.ts`.
+      `RELEASING.md` updated for `Agent.VERSION` and version-bearing docs snapshots.
+- [x] **Runtime & lint fixes (H1–H10, M2–M4, M6–M7, M9–M13).** `chartPaints` normalizes `categorical.<N>` modulo scheme
+      LCM (closing reopened L4); `Scene.place()` walks `parent` chains from an existing `root` group so prefix
+      collisions never delete host groups/marks/points; `Layout.route` & `singlePass` evaluate `isBuiltins` per
+      request (B14 hybrid routing); `Visual.repaint` clones non-own surround frames; `resvgFace` lowercases MIME kinds;
+      `Geometry.shortenEnd` guards short paths; `Diagram.describe` singularizes `classes`/`processes` cleanly;
+      `Video.ts` clears `before` and releases mismatched pooled frames; unused Wave 2 Grammar typed slots
+      (`Quoted`/`Meta`/`Shape`/`List`/`Arrow` + `list`/`meta`/`shaped`) pruned and `R.metaOf` handles `\"`-escaped
+      commas; `Motion.SpecSchema` rejects negative durations and `Agent.animate` catches `fromSpec` errors as problems;
+      `compile`/`timeline`/`carry` motion edge cases fixed; `BoardView` evaluates `plugin.chord` once per keypress;
+      `EventLog` lowers `MAX_LOGICAL` with safe HLC carry and preserves snapshot `doc.version` across pulls; CLI
+      `--watch=false` / repeated flags / `--` positionals fixed; `AgUi` detects `\n` split across chunks;
+      `packages/morph/src/**` added to `.oxlintrc.json`; `no-unbounded-module-collection` and `no-throw-in-effect`
+      hardened (catching 3 PAT-06 throws in `apps/docs/scripts`); `apps/docs/src/islands/Play.ts` module `let`s removed;
+      `CliRender.test.ts` sorts `readDirectory` entries for Linux ext4 determinism.
+- [x] **Release docs & package READMEs (H11).** Fixed `docs/MIGRATING.md` (`Drag.closest` `lockPast`, `Diagram.Choice`,
+      `Drag.Session.previews` / `Drag.Preview`), updated stale encoder wording for `Video.layerFfmpeg*` across guides,
+      specs, README, and `CHANGELOG.md`, updated the 6 incomplete `@effect-diagram/*` package READMEs, fixed stale paths
+      in `docs/layout.md`, and listed `Video` in `effect-diagram/src/index.ts`'s `@stability unstable` note.
+
+**The gate** at the push: `ready: ok in 131.1 s` (all 10 stages: `types` 26/26, `lint` 1,809 files × 239 rules +
+dprint, `tests` 343 files, `laws` 34 files, `gone` 1 file, `pure` 837 modules, `pinned` 96 directives, `curation` 672
+listed / 267 recorded / 0 failing / 0 stale, `build` 17 packages, `packed` 97 checks); `soak --seeds 10` (`440246..440255`,
+33 types × 50 runs) **ok, 0 failing**; `docs:build` **287 pages ok in 5.2 s**; `git merge-tree --write-tree origin/main HEAD`
+exits 0 (clean fast-forward).
+
+**Intentional v2.1 deferrals left unchanged:** G2's 3 `it.effect.fails` (fading text contrast + 1.65× portrait zoom),
+the 3 open acceptance boxes in specs 05/06 (D1 3-type pilot, `REQUIREMENT_SHIFTS`, 31-worker pool warm-up),
+`metrics.density` (kept/merged in 2.0 per curation/01 & G4), B5 (`OverrideSchema` `types`), and uncommitted
+`effect-diagram-m6/examples/parcel/src/Body.ts` (verbose inline-Schema experiment left out of `v2/phases`).
+
 ## Golden program assertions
 
 Every expected answer is worked out by hand from the program's inputs.

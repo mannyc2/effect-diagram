@@ -29,12 +29,19 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Fit from "../../Fit.ts"
 import type * as Diagram from "./diagramTypes.ts"
+import * as Parts from "./parts.ts"
 
 /**
- * What an attempt's scene was drawn from, for a type whose drawing gives a visual: the visual and its preparation,
- * which fitting carries beside the scene (`Fit.Shot`) for `finish` to prepare the drawing over.
+ * What an attempt's scene was drawn from, for a type whose drawing gives a visual: the visual, its preparation and the
+ * last drawing it was prepared over, which fitting carries beside the scene (`Fit.Shot`) for `finish` to prepare the
+ * drawing over. A visual taken apart from its painted scene (`Parts.compiled`) has no preparation: its scene is known
+ * without one, so only the attempt fitting keeps is laid out, in `finish`.
  */
-export type Drew = { readonly visual: Visual.Visual<"sync">; readonly prepared: Visual.PreparedVisual } | undefined
+export type Drew = {
+  readonly visual: Visual.Visual<"sync">
+  readonly prepared: Visual.PreparedVisual | undefined
+  readonly previous: Visual.PreparedVisual | undefined
+} | undefined
 
 /** A fitted scene and what it was drawn from. */
 export type Fitted = Fit.Shot<Drew>
@@ -118,8 +125,10 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) =>
       Kernel.map(self.drawing(m, context(settings, width, previous)), (out): Fitted => {
         if (!Visual.isVisual(out)) return { scene: out, from: undefined }
+        const known = Parts.compiled(out)
+        if (known !== undefined) return { scene: known, from: { visual: out, prepared: undefined, previous } }
         const prepared = Result.getOrThrow(Visual.prepareSync(out, { look, measure: options.measure, previous }))
-        return { scene: prepared.scene, from: { visual: out, prepared } }
+        return { scene: prepared.scene, from: { visual: out, prepared, previous } }
       })
   }
 }
@@ -261,6 +270,34 @@ export const finishWith = <M>(
   p: Prepared<M>,
   { from, scene: fitted }: Fitted
 ): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> | undefined } => {
+  const { kept, problems, scene } = painted(self, model, p, fitted)
+  if (from === undefined) return { drawn: drawnOf(model, scene, problems), visual: undefined }
+  if (kept) return pictured(model, p, scene, from, problems)
+  if (from.prepared !== undefined) return { drawn: drawnOf(model, scene, problems), visual: undefined }
+  // Fitted by the scene its visual compiles to, whose marks the painting changed: the scene stands painted over the
+  // marks the visual lays out to, as the attempt's preparation would have drawn it.
+  const prepared = Result.getOrThrow(Visual.prepareSync(from.visual, { ...optionsOf(p), previous: from.previous }))
+  const laid = { ...prepared.scene, layout: fitted.layout, fit: fitted.fit }
+  return finishWith(self, model, p, { scene: laid, from: { ...from, prepared } })
+}
+
+/** `finishWith`'s drawing. */
+export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Fitted): Diagram.Drawn<M> =>
+  finishWith(self, model, p, fitted).drawn
+
+/** What a draw prepares a visual with. */
+const optionsOf = <M>(p: Prepared<M>) => ({ look: p.look, measure: p.measure })
+
+/**
+ * The fitted scene painted (see `finishWith`), every problem found on the way, and whether the painting left the
+ * drawing's marks as they were.
+ */
+const painted = <M>(
+  self: Diagram.Drawable<M>,
+  model: M,
+  p: Prepared<M>,
+  fitted: Scene.Scene
+): { readonly scene: Scene.Scene; readonly problems: ReadonlyArray<Problem.Problem>; readonly kept: boolean } => {
   const draws = typeof self.draws === "function" ? self.draws(fitted) : self.draws ?? []
   // The look's rules first: a width or dash they set can be past SVG's range too.
   const styled = Look.paint(fitted, p.style, p.look, draws)
@@ -285,19 +322,14 @@ export const finishWith = <M>(
   // A visual whose marks the painting changed (one left out, or not painted as the draw paints) is not the drawing:
   // the scene stands as it.
   const kept = Array.every(scene.marks, (m, i) => m === fitted.marks[i]) && scene.marks.length === fitted.marks.length
-  return kept && from !== undefined
-    ? pictured(model, p, scene, from, all)
-    : { drawn: drawnOf(model, scene, all), visual: undefined }
+  return { scene, problems: all, kept }
 }
-
-/** `finishWith`'s drawing. */
-export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Fitted): Diagram.Drawn<M> =>
-  finishWith(self, model, p, fitted).drawn
 
 /**
  * A drawing whose type drew a visual: that visual under the painted scene emptied of marks, prepared over the
- * attempt's preparation (whose kept subtrees it reuses; a scene leaf is never kept). The type painted its marks as
- * the draw paints them, so the draw's painting left them as they are, and the scene it prepares to is the painted one.
+ * attempt's preparation (whose kept subtrees it reuses; a scene leaf is never kept), else over the last drawing the
+ * attempt was drawn over. The type painted its marks as the draw paints them, so the draw's painting left them as
+ * they are, and the scene it prepares to is the painted one. It is the one layout of a visual whose scene was known.
  */
 const pictured = <M>(
   model: M,
@@ -307,7 +339,7 @@ const pictured = <M>(
   problems: ReadonlyArray<Problem.Problem>
 ): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> } => {
   const visual = Visual.withBackdrop(Visual.fromScene({ ...painted, marks: [] }), drew.visual)
-  const options = { look: p.look, measure: p.measure, previous: drew.prepared }
+  const options = { ...optionsOf(p), previous: drew.prepared ?? drew.previous }
   const prepared = Result.getOrThrow(Visual.prepareSync(visual, options))
   return { drawn: { model, prepared, scene: prepared.scene, problems, form: prepared.scene.fit.form }, visual }
 }

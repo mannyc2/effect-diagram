@@ -154,15 +154,19 @@ const make = (root: Laid, look: Look.Look, cache: Cache.Store, taken: ReadonlySe
   return out
 }
 
-/** One Stage-1 pass: the prepared visual, or `undefined` when an async solve it needs has no answer yet. */
+/**
+ * One Stage-1 pass: the prepared visual, or `undefined` when an async solve it needs has no answer yet. With `retain`
+ * false (a one-shot compile, whose preparation is thrown away) and no previous, it keeps no subtree for a next.
+ */
 export const pass = (
   node: N.Node,
   options: CompileOptions | undefined,
   env: Env,
   metrics: unknown,
-  solves: Solves
+  solves: Solves,
+  retain = true
 ): Prepared | undefined => {
-  const cache = Cache.make([env.look, metrics], previousOf(options))
+  const cache = Cache.make([env.look, metrics], previousOf(options), retain)
   const ctx = { env, prefix: "", cache, solves }
   const c = { minW: 0, maxW: options?.width ?? Infinity, minH: 0, maxH: options?.height ?? Infinity }
   const root = lay(node, c, ctx)
@@ -222,16 +226,17 @@ export const attempt = <A>(f: () => A): Result.Result<A, LayoutError> =>
     }
   })
 
-/** Stage 1 run with no Effect: an async custom layout fails it with `SolverFailed`. */
+/** Stage 1 run with no Effect: an async custom layout fails it with `SolverFailed`. `retain` as `pass` takes it. */
 export const prepareSync = (
   node: N.Node,
   options: CompileOptions | undefined,
   env: Env,
-  metrics: unknown
+  metrics: unknown,
+  retain = true
 ): Result.Result<Prepared, LayoutError> =>
   attempt(() => {
     const solves: Solves = { known: [], pending: [] }
-    const out = pass(node, options, env, metrics, solves)
+    const out = pass(node, options, env, metrics, solves, retain)
     const key = solves.pending[0]?.node.key ?? ""
     return out ??
       fail(

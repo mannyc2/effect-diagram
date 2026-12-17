@@ -20,8 +20,10 @@ import * as Motion from "effect-diagram/Motion"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
+import { AgentFlow } from "effect-diagram/types/agentflow"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import { BlockDiagram } from "effect-diagram/types/block"
+import { C4Diagram } from "effect-diagram/types/c4"
 import { ClassDiagram } from "effect-diagram/types/class"
 import { Cynefin } from "effect-diagram/types/cynefin"
 import { Flowchart } from "effect-diagram/types/flowchart"
@@ -396,4 +398,68 @@ describe("the soak's first failures, each at its cause", () => {
           .toEqual({ law: "paintOnly", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
+})
+
+/**
+ * The audit's soak (seeds 710001 to 710020, 2026-12-17) hung twice, past SIGTERM: agentflow at seed 710020 in
+ * `drawTotal`, c4 at seed 710017 in `paintOnly`. Each model holds a `Size` rule of a width near float64's top (7.8e185,
+ * `Number.MAX_VALUE`), which the graph kit keeps, and two of the detour loops then never ended: `scanOut` stepping 4 px
+ * along a side 0.35 of 7.8e185 px long, and a lane moved out past the lanes beside it by a step that rounds away at
+ * that size. Shrunk on the loops as they were, each model below hung; now each draws in milliseconds, its parts
+ * reported out of SVG's range.
+ */
+describe("the audit soak's hangs: a size near float64's top ends every detour loop", () => {
+  const huge = (width: number) => ({ rules: [{ _tag: "Size" as const, targets: {}, width }] })
+
+  it.effect("agentflow 710020: a side 7.8e185 px long scans for a clear leg in at most 1,024 places each way", () =>
+    Effect.gen(function*() {
+      const model = {
+        layout: huge(7.781751070555807e185),
+        steps: [{ id: "A" }, { id: ".", flow: "D" }],
+        flows: [{ id: "D" }, { id: "MVFWh", parent: "D", collapsed: true }, { parent: "D" }],
+        lines: [{ from: "A", to: "." }]
+      }
+      const { problems } = yield* Diagram.drawUnknown(AgentFlow, model)
+      expect(Array.some(problems, (p) => p.code === "omitted")).toBe(true)
+      expect(yield* Testing.drawTotal(AgentFlow, { ...lawOptions(AgentFlow), models: [model] })).toEqual({
+        law: "drawTotal",
+        ok: true
+      })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("c4 710017: one line round boxes Number.MAX_VALUE px wide, and two whose lanes would run side by side", () =>
+    Effect.gen(function*() {
+      const one = {
+        layout: huge(Number.MAX_VALUE),
+        elements: [{ id: "y_h" }, {}, { id: "IZYd" }],
+        relations: [{ from: "y_h", to: "IZYd" }]
+      }
+      // With leg scans bounded, this one still hung: its second lane, moved out past the first by a step that adds
+      // nothing to 1.8e308, stood where it was, beside it, for ever.
+      const two = {
+        layout: huge(Number.MAX_VALUE),
+        elements: [{ id: "iJ1tDw" }, { id: "y_h" }, { id: "f-CjyN" }, { id: "IZYd" }],
+        relations: [{ from: "iJ1tDw", to: "f-CjyN" }, { from: "y_h", to: "IZYd" }]
+      }
+      expect(yield* Testing.paintOnly(C4Diagram, { ...lawOptions(C4Diagram), models: [one, two] })).toEqual({
+        law: "paintOnly",
+        ok: true
+      })
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect(
+    "the seeds themselves: agentflow's drawTotal at 710020 and c4's paintOnly at 710017, 50 runs each",
+    () =>
+      Effect.gen(function*() {
+        expect(yield* Testing.drawTotal(AgentFlow, { ...lawOptions(AgentFlow), seed: 710020, runs: 50 })).toEqual({
+          law: "drawTotal",
+          ok: true
+        })
+        expect(yield* Testing.paintOnly(C4Diagram, { ...lawOptions(C4Diagram), seed: 710017, runs: 50 })).toEqual({
+          law: "paintOnly",
+          ok: true
+        })
+      }).pipe(Effect.provide(Testing.fixedText())),
+    60_000
+  )
 })

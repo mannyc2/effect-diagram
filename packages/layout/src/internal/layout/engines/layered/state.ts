@@ -41,6 +41,27 @@ const initialOrder = (n: number, c: ReturnType<typeof chains>): Array<Array<numb
   return layers
 }
 
+/**
+ * Drawn from a last scene, a node new to it with no line and no pin goes last in its rank, after the nodes it had: a
+ * part added alone takes the free end of its rank, not the place of the ones the reader knows.
+ */
+const newLast = (
+  layers: Array<Array<number>>,
+  c: ReturnType<typeof chains>,
+  prevU: Float64Array,
+  pinU: Float64Array
+) => {
+  const { downStart, upStart } = c
+  const alone = (u: number) =>
+    u < prevU.length && globalThis.Number.isNaN(v(prevU, u)) && globalThis.Number.isNaN(v(pinU, u)) &&
+    v(downStart, u + 1) === v(downStart, u) && v(upStart, u + 1) === v(upStart, u)
+  for (let l = 0; l < layers.length; l++) {
+    const layer = layers[l] ?? []
+    const added = Array.filter(layer, alone)
+    if (added.length > 0) layers[l] = [...Array.filter(layer, (u) => !alone(u)), ...added]
+  }
+}
+
 const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: number, tb: boolean, sign: 1 | -1) => {
   const pinU = new Float64Array(N).fill(NaN)
   const pinV = new Float64Array(N).fill(NaN)
@@ -80,6 +101,7 @@ export const setup = (g: Layout.Graph, s: Layout.Spacing) => {
   // The rules' orders across from the start: a downward sweep never re-sorts the first rank, and a chart of one rank
   // has no sweep, so its first order is the one drawn.
   const rules = rulesAndRecall(g, index, N, tb, sign)
+  if (rules.recall > 0) newLast(layers, c, rules.prevU, rules.pinU)
   for (const layer of layers) for (const { t } of rules.orderAcross) P.reorder(layer, t)
   const pos = new Int32Array(N)
   for (const layer of layers) for (let i = 0; i < layer.length; i++) pos[v(layer, i)] = i

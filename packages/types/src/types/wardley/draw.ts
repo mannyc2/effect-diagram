@@ -1,7 +1,7 @@
 /**
- * Wardley map, part 2 of 4: the drawing, Schema-free. The plot is the map's size less its margins (900 by 600 when
- * absent): evolution runs right across the stages (the usual four, or the model's, at its boundaries when every
- * stage has one), visibility up. A component is a dot, an anchor its words in bold, a pipeline's component a square
+ * Wardley map, part 2 of 4: the drawing, Schema-free. The plot is the map's size less its margins (`WIDTH` by
+ * `HEIGHT` when absent): evolution runs right across the stages (the usual four, or the model's, at its boundaries
+ * when every stage has one), visibility up. A component is a dot, an anchor its words in bold, a pipeline's component a square
  * on the top edge of the box round its parts; a ring says how a component is sourced (a triangle for the market), a
  * bar beside it that it resists change. Links run between their dots, with arrowheads for their flow; a component
  * heading somewhere has a dashed arrow in the accent to a ring where it goes. A label sits up and right of its dot,
@@ -31,7 +31,7 @@ import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import type { Wardley } from "./model.ts"
+import { HEIGHT, type Wardley, WIDTH } from "./model.ts"
 
 type Node = Wardley["nodes"][number]
 type Pt = { x: number; y: number }
@@ -75,7 +75,7 @@ export const describe = (model: Wardley): string => {
 const canvas = (model: Wardley, context: Diagram.DrawEnv, plotW: number, naturalW: number) => {
   const m = context.look.metrics
   const wrap = plotW < naturalW ? Number.clamp(plotW / 2, { minimum: 64, maximum: 120 }) : undefined
-  const plotH = ((model.size?.height ?? 600) - 96) * Math.max(0.75, plotW / naturalW)
+  const plotH = ((model.size?.height ?? HEIGHT) - 96) * Math.max(0.75, plotW / naturalW)
   const marks: Array<Scene.Mark> = []
   const late: Array<Scene.Mark> = []
   const problems: Array<Problem.Problem> = []
@@ -554,7 +554,7 @@ export const drawing: Diagram.Drawing<Wardley> = (model, context) => {
   const m = context.look.metrics
   const room = context.width
   const margin = D.marginOf(m, room)
-  const natural = (model.size?.width ?? 900) - 96
+  const natural = (model.size?.width ?? WIDTH) - 96
   let plotW = natural
   let c = plot(model, context, natural, natural)
   let slope = 1

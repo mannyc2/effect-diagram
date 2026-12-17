@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as M from "@effect-diagram/core/kit/Model"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import * as String from "effect/String"
@@ -103,7 +104,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
   finish: (s) => ({ nodes: s.items }),
   front: {
     section: "mindmap",
-    fields: { maxNodeWidth: /*#__PURE__*/ R.num("maxNodeWidth", { min: 1, max: 2000 }) },
+    fields: { maxNodeWidth: /*#__PURE__*/ R.num("maxNodeWidth", /*#__PURE__*/ M.bounds(Mindmap, "maxNodeWidth")) },
     write: R.plainFront
   },
   write: (m, w, report) =>

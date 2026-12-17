@@ -5,6 +5,7 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as M from "@effect-diagram/core/kit/Model"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
@@ -189,8 +190,8 @@ export const grammar: Grammar.Grammar<XyChart> = /*#__PURE__*/ Grammar.make<XyCh
   front: {
     section: "xyChart",
     fields: {
-      width: /*#__PURE__*/ R.num("width", { min: 1 }),
-      height: /*#__PURE__*/ R.num("height", { min: 1 }),
+      width: /*#__PURE__*/ R.num("width", /*#__PURE__*/ M.bounds(XyChartType, "width")),
+      height: /*#__PURE__*/ R.num("height", /*#__PURE__*/ M.bounds(XyChartType, "height")),
       showDataLabel: /*#__PURE__*/ R.bool("showValues"),
       showDataLabelOutsideBar: { read: (m, v) => (v === true ? m : undefined) },
       showLegend: /*#__PURE__*/ R.bool("legend"),

@@ -10,6 +10,13 @@ import * as M from "@effect-diagram/core/kit/Model"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Schema from "effect/Schema"
 
+/** The scale's rings when `ticks` is absent. */
+export const TICKS = 5
+/** The value at the middle when `min` is absent. */
+export const MIN = 0
+/** The circle's width and height in px when either is absent. */
+export const SIZE = 320
+
 export const Axis = /*#__PURE__*/ (() =>
   M.struct({
     id: M.id("What a curve's value for this axis is found by; no two axes share one"),
@@ -27,13 +34,13 @@ const _Model = /*#__PURE__*/ (() =>
   M.model({
     axes: Part.collection(Axis, { role: "item", label: "label" }).annotate(M.said("Clockwise from the top")),
     curves: Part.collection(Curve, { role: "item", label: "label" }),
-    ticks: M.optInt(0, 32, "The scale's rings, 0 to 32; 5 when left out"),
-    min: M.opt(Schema.Finite.annotate(M.said("The value at the middle; 0 when left out"))),
+    ticks: M.optInt(0, 32, `The scale's rings, 0 to 32; ${TICKS} when left out`),
+    min: M.opt(Schema.Finite.annotate(M.said(`The value at the middle; ${MIN} when left out`))),
     max: M.opt(Schema.Finite.annotate(M.said("The value at the rim; the largest value when left out"))),
     graticule: M.optLit(["circle", "polygon"], "Round rings, or straight-sided ones; round when left out"),
     legend: M.optBool("Whether the legend is drawn; it is when left out"),
-    width: M.px(1, undefined, "The circle's width in px; 320 when left out, never wider than its room"),
-    height: M.px(1, undefined, "The circle's height in px; 320 when left out")
+    width: M.px(1, undefined, `The circle's width in px; ${SIZE} when left out, never wider than its room`),
+    height: M.px(1, undefined, `The circle's height in px; ${SIZE} when left out`)
   }, {
     identifier: "Radar",
     title: "Radar chart",

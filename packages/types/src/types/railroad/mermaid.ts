@@ -14,7 +14,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { Railroad } from "./index.ts"
-import type { Node, Railroad as Model } from "./model.ts"
+import { type Node, NOTATION, type Railroad as Model } from "./model.ts"
 
 type Notation = NonNullable<Model["notation"]>
 interface Tok {
@@ -230,7 +230,7 @@ const PARSE: Record<Notation, (c: Cursor) => Node | undefined> = { railroad: con
 const NOTATIONS: ReadonlyArray<Notation> = ["railroad", "ebnf", "abnf", "peg"]
 const notationOf = (keyword: string): Notation => {
   const word = String.toLowerCase(keyword)
-  return Option.getOrElse(Array.findFirst(NOTATIONS, (n) => KEYWORDS[n] === word), (): Notation => "ebnf")
+  return Option.getOrElse(Array.findFirst(NOTATIONS, (n) => KEYWORDS[n] === word), (): Notation => NOTATION)
 }
 
 const header: Grammar.Pattern<Model> = {
@@ -249,7 +249,7 @@ const statement = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
     const quoted = /^(["']).*\1$/s.test(q) && q.length > 1
     return { ...m, title: quoted ? (m.notation === "abnf" ? String.slice(q, 1, -1) : unescape(q)) : q }
   }
-  const notation = m.notation ?? "ebnf"
+  const notation = m.notation ?? NOTATION
   const c = cursor(scan(t, SPECS[notation]), cx)
   const name = c.take("id")
   if (name === undefined) return
@@ -353,7 +353,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model>
   patterns: [statement],
   lines,
   write: (m, w, report) => {
-    const notation = m.notation ?? "ebnf"
+    const notation = m.notation ?? NOTATION
     const given = new Set<string>()
     const arrow = notation === "peg" ? "<-" : "="
     w.block(KEYWORDS[notation], () => {

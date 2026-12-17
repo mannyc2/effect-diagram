@@ -1,9 +1,9 @@
 /**
  * Packet, part 2 of 4: the drawing, Schema-free. Two forms:
- * - `grid`: rows of `bitsPerRow` bits, a bit `bitWidth` wide (32 when absent), narrowed to the room down to 14 px. A
- *   field is a box with its label inside, wrapped to two lines at most and never in a word; a label that does not fit
- *   is written under its row (`moved-label`). The numbers of the bits a field starts and ends at are above it; one
- *   that would touch the one before it goes up a line, so none is left out.
+ * - `grid`: rows of `bitsPerRow` bits, a bit `bitWidth` wide (`BIT_WIDTH` when absent), narrowed to the room down to
+ *   14 px. A field is a box with its label inside, wrapped to two lines at most and never in a word; a label that does
+ *   not fit is written under its row (`moved-label`). The numbers of the bits a field starts and ends at are above it;
+ *   one that would touch the one before it goes up a line, so none is left out.
  * - `list` (direction TB): a field a line, its label and its bits, over a bar of its row with its place in it.
  *
  * A field sits at its bits, so a packet honours no layout rule, `Nudge` included, and says each is `unhonored`.
@@ -23,7 +23,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import type { Packet } from "./model.ts"
+import { BIT_WIDTH, BITS_PER_ROW, type Packet, SHOW_BITS } from "./model.ts"
 
 /** A field's piece in one row: its bits there, and which of the field's pieces it is, 0 for the first. */
 type Anchor = Scene.Text["anchor"]
@@ -42,9 +42,12 @@ const ROW = 36
 const LEAST = 14
 const BAR = 12
 
+/** How many bits a row of `model` holds. */
+const perRow = (model: Packet): number => model.bitsPerRow ?? BITS_PER_ROW
+
 /** The fields cut at the ends of rows: each row's pieces in bit order. */
 export const rows = (model: Packet): ReadonlyArray<ReadonlyArray<Piece>> => {
-  const wide = model.bitsPerRow ?? 32
+  const wide = perRow(model)
   const out: Array<Array<Piece>> = []
   let next = 0
   Array.forEach(model.fields, (f, field) => {
@@ -76,7 +79,7 @@ export const describe = (model: Packet): string => {
     title: model.title,
     kind: "packet",
     counts: [[model.fields.length, "field", "fields"], [at, "bit", "bits"]],
-    detail: `, in rows of ${model.bitsPerRow ?? 32}`,
+    detail: `, in rows of ${perRow(model)}`,
     lines: fields
   })
 }
@@ -134,9 +137,9 @@ const finish = (model: Packet, c: Canvas) => {
 
 const grid = (model: Packet, c: Canvas) => {
   const { fonts, fit, measure, rect, text } = c
-  const wide = model.bitsPerRow ?? 32
-  const most = model.bitWidth ?? 32
-  const shows = model.showBits !== false
+  const wide = perRow(model)
+  const most = model.bitWidth ?? BIT_WIDTH
+  const shows = model.showBits ?? SHOW_BITS
   const room = c.room === undefined ? most : (c.room - 2 * c.margin + GAP) / wide
   const bit = Math.max(Math.min(LEAST, most), Math.min(most, room))
   const down = model.bitOrder === "descending"
@@ -190,7 +193,7 @@ const label = (model: Packet, p: Piece) => model.fields[p.field]?.label ?? ""
 
 const list = (model: Packet, c: Canvas) => {
   const { fonts, measure, rect, text } = c
-  const wide = model.bitsPerRow ?? 32
+  const wide = perRow(model)
   const inner = Math.max(160, (c.room ?? 360) - 2 * c.margin)
   const unit = inner / wide
   const all = rows(model).flat()

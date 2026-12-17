@@ -384,6 +384,25 @@ export interface Built {
 }
 
 /**
+ * A text's own contrast at one end, in the light palette and the dark: its colour at its opacity against the fill
+ * under it there. None when either reads as no colour.
+ */
+const endOf = (m: Mark, under: string | undefined, paints: Paints): ReadonlyArray<readonly [number, number]> => {
+  const s = m.paint?.fill === undefined ? undefined : paints.swatchOf(m.paint.fill)
+  const bg = under === undefined ? undefined : paints.swatchOf(under)
+  const op = m.paint?.opacity ?? 1
+  return s === undefined || bg === undefined
+    ? []
+    : [[seen(s.light, bg.light, op), seen(s.dark ?? s.light, bg.dark ?? bg.light, op)] as const]
+}
+
+/** In each palette, `min`, or the lowest of the ends' own contrasts there when one is under it. */
+const floorsOf = (min: number, ends: ReadonlyArray<readonly [number, number]>): Guarded["floor"] => ({
+  light: floorOf(min, Array.map(ends, ([l]) => l)),
+  dark: floorOf(min, Array.map(ends, ([, d]) => d))
+})
+
+/**
  * The texts the contrast guard keeps legible (each drawn as one mark: its fill kept, or its colours mixed, written
  * or a token's), each with its colours at either end and its floor in each palette: `min`, or the lower end's own
  * contrast there, at its opacity, against the fill under it when that is under `min`.
@@ -402,26 +421,57 @@ const textColours = (
     if (a._tag !== "Text" || b._tag !== "Text" || x === undefined || y === undefined) return []
     // A fill that reads as no colour (a gradient) is drawn as two copies fading, not one the guard can hold.
     if (read(x) === undefined || read(y) === undefined) return []
-    const ends = Array.flatMap(
-      [[a, background(from, from.indexOf(a), paints.isToken)], [b, background(to, j, paints.isToken)]] as const,
-      ([m, under]) => {
-        const s = read(m.paint?.fill)
-        const bg = read(under)
-        const op = m.paint?.opacity ?? 1
-        return s === undefined || bg === undefined ? [] : [
-          [
-            seen(s.light, bg.light, op),
-            seen(s.dark ?? s.light, bg.dark ?? bg.light, op)
-          ] as const
-        ]
-      }
-    )
-    const floor = {
-      light: floorOf(min, Array.map(ends, ([l]) => l)),
-      dark: floorOf(min, Array.map(ends, ([, d]) => d))
-    }
-    return [[b.id, x, y, floor] as const]
+    const ends = [
+      ...endOf(a, background(from, from.indexOf(a), paints.isToken), paints),
+      ...endOf(b, background(to, j, paints.isToken), paints)
+    ]
+    return [[b.id, x, y, floorsOf(min, ends)] as const]
   })
+
+/**
+ * The texts that fade in or out (entering `to`, or leaving `from`), each by its key (the id the frame draws it under), its colour,
+ * and its floor in each palette from its one end's own contrast. The guard reads each at its steady state, never at
+ * the opacity it ramps through: a text nearly transparent can stand at no floor (spec 03 §5).
+ */
+const fadingTexts = <K>(
+  marks: ReadonlyArray<readonly [Mark, K]>,
+  scene: ReadonlyArray<Mark>,
+  min: number,
+  paints: Paints
+): ReadonlyArray<readonly [K, string, Guarded["floor"]]> =>
+  Array.flatMap(marks, ([m, id]) => {
+    const fill = m.paint?.fill
+    if (m._tag !== "Text" || fill === undefined || paints.swatchOf(fill) === undefined) return []
+    return [[id, fill, floorsOf(min, endOf(m, background(scene, scene.indexOf(m), paints.isToken), paints))] as const]
+  })
+
+/**
+ * The guard's texts in a frame at `p`, none when no text is guarded: each text on both ends, its colours mixed by
+ * `p`; each leaving text, there `1 − p`; and each entering text, there as far as it is in (`inAt`). A text that fades
+ * is read at its steady state (`presence`), its opacity left to ramp.
+ */
+const guardsOf = (all: {
+  readonly texts: ReadonlyArray<readonly [string, string, string, Guarded["floor"]]>
+  readonly leaving: ReadonlyArray<readonly [string, string, Guarded["floor"]]>
+  readonly entering: ReadonlyArray<readonly [readonly [number, string], string, Guarded["floor"]]>
+}): ((p: number, inAt: (j: number) => number) => ReadonlyMap<string, Guarded>) | undefined =>
+  all.texts.length + all.leaving.length + all.entering.length === 0 ?
+    undefined :
+    (p, inAt) =>
+      new Map<string, Guarded>([
+        ...Array.map(
+          all.texts,
+          ([id, x, y, floor]) => [id, { colours: [[x, 1 - clamp01(p)], [y, clamp01(p)]], floor }] as const
+        ),
+        ...Array.map(
+          all.leaving,
+          ([id, c, floor]) => [id, { colours: [[c, 1]], floor, presence: clamp01(1 - p) }] as const
+        ),
+        ...Array.map(
+          all.entering,
+          ([[j, id], c, floor]) => [id, { colours: [[c, 1]], floor, presence: clamp01(inAt(j)) }] as const
+        )
+      ])
 
 /** A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). */
 export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: Kind): Built => {
@@ -449,12 +499,28 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     list.push(k === 0 ? tweenOf(a, b, ctx) : after(tweenOf(a, b, ctx), (m) => ({ ...m, id: `${m.id}~${k}` })))
     tweens.set(j, list)
   }
-  const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, paints)
   const rank = new Map(Array.map(entering, (j, k) => [j, k]))
   const rawS = plan.staggerMs
   const n = entering.length
   const stagger = n > 1 && rawS * (n - 1) >= duration ? duration / n : rawS
   const span = Math.max(1e-9, duration - stagger * Math.max(0, n - 1))
+  /** How far in an entering mark is at `t` (eased `p`): `p`, or its own share when the marks enter staggered. */
+  const inAt = (j: number, t: number, p: number) =>
+    stagger === 0 ? p : ease(clamp01((t - (rank.get(j) ?? 0) * stagger) / span))
+  const min = plan.contrast?.min
+  const guarded = min === undefined ? undefined : guardsOf({
+    texts: textColours(pairs, fromMarks, to.marks, min, paints),
+    leaving: fadingTexts(Array.zip(leaving, Array.map(left, (m) => m.id)), fromMarks, min, paints),
+    entering: fadingTexts(
+      Array.flatMap(entering, (j) => {
+        const m = to.marks[j]
+        return m === undefined ? [] : [[m, [j, m.id] as const] as const]
+      }),
+      to.marks,
+      min,
+      paints
+    )
+  })
   // The camera moves from the one scene's to the other's, as a mark's transform does.
   const camera = from.camera === undefined && to.camera === undefined
     ? undefined
@@ -472,17 +538,11 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     Array.forEach(to.marks, (m, j) => {
       const list = tweens.get(j)
       if (list !== undefined) { for (const tween of list) tween(p, marks) }
-      else marks.push(faded(m, stagger === 0 ? p : ease(clamp01((t - (rank.get(j) ?? 0) * stagger) / span))))
+      else marks.push(faded(m, inAt(j, t, p)))
     })
-    const kept = plan.contrast === undefined || texts.length === 0 ? marks : guard(
-      marks,
-      new Map(Array.map(texts, ([id, x, y, floor]): readonly [string, Guarded] => [id, {
-        colours: [[x, 1 - clamp01(p)], [y, clamp01(p)]],
-        floor
-      }])),
-      plan.contrast,
-      paints
-    )
+    const kept = plan.contrast === undefined || guarded === undefined
+      ? marks
+      : guard(marks, guarded(p, (j) => inAt(j, t, p)), plan.contrast, paints)
     const frame = {
       ...shared,
       ...(mixes.size > 0 && { palette: { ...palette, ...Record.fromEntries(mixes) } }),

@@ -183,7 +183,17 @@ export interface Guarded {
    * a text at an end.
    */
   readonly floor: { readonly light: number; readonly dark: number }
+  /**
+   * How much of the text the frame draws, when it fades in or out (under 1): its contrast is then read at its steady
+   * state, its drawn opacity over its presence, for a text nearly gone can stand at no floor; its opacity ramps as
+   * drawn. None, or 1, for a text drawn whole, read at its drawn opacity.
+   */
+  readonly presence?: number | undefined
 }
+
+/** The opacity a text's contrast is read at: as drawn, or at its steady state while it fades (`presence` under 1). */
+const steadyOf = (drawn: number, presence: number | undefined): number =>
+  presence === undefined || !(presence < 1) ? drawn : Math.min(1, drawn / presence)
 
 /**
  * The floor of a text whose ends stand at contrasts `ends` (none when an end has no written fill under it): `min`,
@@ -229,11 +239,13 @@ export const namer = (taken: Set<string>) => (id: string): string => {
 }
 
 /**
- * Texts kept legible: each guarded text whose blended colour, drawn at its opacity, falls under its floor against the
- * fill under it, in the light palette or the dark (a palette token, a mix's too, the fill's as the text's, read as each
- * palette reads it; a value that reads as no colour stands at 1), is taken toward black or white just far enough to stand at the floor, in each palette apart,
- * under a token of the two where they differ (`hold`); or, when it blends between colours that differ, is drawn once
- * in each of them, faded by its weight, each after the first under a name no mark has, `id~1` and on (`crossfade`).
+ * Texts kept legible: each guarded text whose blended colour, drawn at its opacity (at its steady state while it fades
+ * in or out: `presence`), falls under its floor against the fill under it, in the light palette or the dark (a palette
+ * token, a mix's too, the fill's as the text's, read as each palette reads it; a value that reads as no colour stands
+ * at 1), is taken toward black or white just far enough to stand at the floor, in each palette apart, under a token of
+ * the two where they differ (`hold`); or, when it blends between colours that differ, is drawn once in each of them,
+ * faded by its weight, each after the first under a name no mark has, `id~1` and on (`crossfade`). A fading text's
+ * opacity is never changed: it ramps as drawn.
  */
 export const guard = (
   marks: ReadonlyArray<Mark>,
@@ -252,8 +264,10 @@ export const guard = (
     const swatch = paints.swatchOf(fill) ?? { light: fill }
     const light = swatch.light
     const dark = swatch.dark ?? swatch.light
-    const op = m.paint?.opacity ?? 1
-    if (bg === undefined) return [m]
+    const drawn = m.paint?.opacity ?? 1
+    // A text the frame does not draw yet (or any more) reads as nothing: no colour to hold.
+    if (bg === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
+    const op = steadyOf(drawn, g.presence)
     const bl = bg.light
     const bd = bg.dark ?? bg.light
     if (seen(light, bl, op) >= g.floor.light && seen(dark, bd, op) >= g.floor.dark) return [m]
@@ -268,7 +282,7 @@ export const guard = (
     return Array.map(g.colours, ([c, w], k) => ({
       ...m,
       id: k === 0 ? m.id : named(m.id),
-      paint: { ...m.paint, fill: c, opacity: sum > 0 ? (op * w) / sum : op }
+      paint: { ...m.paint, fill: c, opacity: sum > 0 ? (drawn * w) / sum : drawn }
     }))
   })
 }

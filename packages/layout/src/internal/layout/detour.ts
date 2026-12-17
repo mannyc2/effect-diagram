@@ -51,9 +51,18 @@ interface Detour {
 /** One end of a detour at a box's side, and how long that side is. */
 type Leg = { readonly detour: Detour; readonly atStart: boolean; readonly length: number }
 
+/** The most places `scanOut` tries each way: past 4,096 px its 4 px step widens, so a side of any size scans in bounds. */
+const SCAN_PROBES = 1024
+
+/**
+ * The nearest place to `center`, within `maxDist` either way, that is `ok`: `center`, then out by 4 px a step, the
+ * step widened to keep to `SCAN_PROBES` each way; none when every one fails.
+ */
 const scanOut = (center: number, maxDist: number, ok: (at: number) => boolean): number | undefined => {
   if (ok(center)) return center
-  for (let d = 4; d <= maxDist; d += 4) {
+  const step = Math.max(4, maxDist / SCAN_PROBES)
+  for (let k = 1; k <= SCAN_PROBES && k * step <= maxDist; k++) {
+    const d = k * step
     if (ok(center + d)) return center + d
     if (ok(center - d)) return center - d
   }
@@ -432,7 +441,9 @@ export const around = (k: DetourCtx, out: DetourOut): void => {
   }).sort((p, q) => p.far - q.far)
   if (ix === undefined || wanted.length === 0) return
   const lanes: Array<{ readonly d: Detour; readonly half: number }> = []
-  // A lane moved out past each lane laid before it that it would run beside, half a label's height apart.
+  // A lane moved out past each lane laid before it that it would run beside, half a label's height apart. It only
+  // ever moves outward, to one of finitely many places, so it stops; where a lane lies so far out that a step past it
+  // rounds back to it (past 2^53 times the step), it stays.
   const past = (h: number) => (tb: boolean, side: number, lane: number, lo: number, hi: number): number => {
     let at = lane
     for (let moved = true; moved;) {
@@ -441,8 +452,11 @@ export const around = (k: DetourCtx, out: DetourOut): void => {
         const sep = Math.max(gap, Math.max(l.half, tb ? 0 : h) + 4)
         const p = Math.min(l.d.leaveAt, l.d.enterAt)
         const q = Math.max(l.d.leaveAt, l.d.enterAt)
-        if (l.d.tb === tb && Math.abs(at - l.d.lane) < sep - 0.5 && lo < q + gap && hi > p - gap) {
-          at = l.d.lane + side * sep
+        const out = l.d.lane + side * sep
+        if (
+          l.d.tb === tb && Math.abs(at - l.d.lane) < sep - 0.5 && lo < q + gap && hi > p - gap && side * (out - at) > 0
+        ) {
+          at = out
           moved = true
         }
       }

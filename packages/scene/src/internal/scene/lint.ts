@@ -173,7 +173,16 @@ export const lies = (m: Mark, shapes: ReadonlyArray<Mark>): boolean =>
 const GROUND: ReadonlySet<Scene.Role> = /*#__PURE__*/ new Set(["group", "lane", "grid", "axis", "edge"])
 const body = (o: Mark) => filled(o.paint?.fill) && !GROUND.has(o.role) && o.part !== undefined
 const groundOn = (under: ReadonlyArray<Mark>, colour: (c: string) => string) =>
-  Array.reduce(under, colour("canvas"), (on, o) => Color.over(colour(o.paint?.fill ?? "canvas"), on, o.paint?.opacity))
+  Array.reduce(under, colour("canvas"), (on, o) => {
+    const fg = colour(o.paint?.fill ?? "canvas")
+    if (Option.isNone(Color.rgba(on))) {
+      const f = Color.rgba(fg)
+      const alpha = o.paint?.opacity
+      const op = alpha !== undefined && globalThis.Number.isFinite(alpha) ? alpha : 1
+      return Option.isSome(f) && op * f.value[3] >= 1 ? fg : on
+    }
+    return Color.over(fg, on, o.paint?.opacity)
+  })
 
 /** Where words are tested for a shape under them, in quarters of the overlap: the middle, then the four corners. */
 const PROBES: ReadonlyArray<readonly [number, number]> = [[2, 2], [1, 1], [3, 1], [1, 3], [3, 3]]
@@ -492,17 +501,32 @@ export const legible = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Arra
     const mp = m.paint ?? {}
     const text = m._tag === "Text"
     const ink = text && mp.fill === "ink"
+    const clearInk = () => {
+      if (!ink) return
+      marks[i] = { ...m, paint: { ...mp, fill: "text" } }
+      if (!Record.has(palette, "text")) {
+        const sw = swatch("text")
+        if (sw !== undefined) palette["text"] = sw
+      }
+    }
     const c = text ? (ink ? "text" : mp.fill ?? "text") : mp.stroke ?? "none"
     const isLook = named(c, palette) && !ink
     const where = isLook && (authored[0]?.j ?? i) >= i ? undefined : spots(m)
-    if (where === undefined) return
+    if (where === undefined) {
+      clearInk()
+      return
+    }
     const box = loose(m)
     const behind = (q: Point) => Array.some(authored, (a) => a.j < i && overlaps(a.box, box, -1) && covers(a.m, q))
     if (isLook && !Array.some(where.at, behind)) {
+      clearInk()
       return
     }
     // On a picture the ground is not known, so neither is the contrast.
-    if (pictures && Array.some(where.at, (q) => pictured(Array.take(scene.marks, i), q, scene.defs?.fills))) return
+    if (pictures && Array.some(where.at, (q) => pictured(Array.take(scene.marks, i), q, scene.defs?.fills))) {
+      clearInk()
+      return
+    }
     const r = (mp.strokeWidth ?? 1) / 2 + 1
     const sides: ReadonlyArray<readonly [number, number]> = [[r, 0], [-r, 0], [0, r], [0, -r]]
     const onEdge = (o: Mark, q: Point) => Array.some(sides, ([dx, dy]) => !covers(o, { x: q.x + dx, y: q.y + dy }))

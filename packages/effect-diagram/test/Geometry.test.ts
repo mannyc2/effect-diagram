@@ -83,6 +83,25 @@ describe("Geometry paths", () => {
     expect(q).toEqual([1, 0, 2, 0, 2, 0, 3, 0])
   })
 
+  it("guards shortenEnd when fewer than 4 or exactly 4 coordinates are given", () => {
+    for (const short of [[], [1], [1, 2], [1, 2, 3]]) {
+      const a = [...short]
+      const b = [...short]
+      Geometry.shortenEnd(a, true, 5)
+      Geometry.shortenEnd(b, false, 5)
+      expect(a).toEqual(short)
+      expect(b).toEqual(short)
+      expect(Reflect.ownKeys(a)).toEqual(Reflect.ownKeys(short))
+      expect(Reflect.ownKeys(b)).toEqual(Reflect.ownKeys(short))
+    }
+    const segEnd = [0, 0, 10, 0]
+    Geometry.shortenEnd(segEnd, true, 2)
+    expect(segEnd).toEqual([0, 0, 8, 0])
+    const segStart = [0, 0, 10, 0]
+    Geometry.shortenEnd(segStart, false, 2)
+    expect(segStart).toEqual([2, 0, 10, 0])
+  })
+
   it("splits, closes, reverses, measures and samples a chain", () => {
     const c = [0, 0, 0, 1, 1, 1, 1, 0]
     const [a, b] = Geometry.split(c, 0.5)

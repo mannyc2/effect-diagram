@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as String from "effect/String"
+import { resvgFace } from "../../render/src/internal/render/dataUrl.ts"
 import { FontSet } from "../../render/src/internal/render/faces.ts"
 import { stored } from "../../render/src/internal/render/storedPng.ts"
 import { files, isPng, rasterizer, sizeOf } from "./host.ts"
@@ -367,5 +368,14 @@ describe("FontSet", () => {
     expect(a.digest).toBe(b.digest)
     expect(Equal.equals(a, b)).toBe(false)
     expect(Equal.equals(a, new FontSet([new Uint8Array([251, 164, 110, 147, 27, 139, 124, 180])]))).toBe(true)
+  })
+
+  it("resvgFace accepts uppercase and mixed-case font MIME types", () => {
+    const payload = "OTTO" // base64: T1RUTw==
+    const expected = new TextEncoder().encode(payload)
+    expect(resvgFace("DATA:FONT/OTF;BASE64,T1RUTw==")).toEqual(expected)
+    expect(resvgFace("data:Font/TTF;base64,T1RUTw==")).toEqual(expected)
+    expect(resvgFace("DATA:FONT/SFNT;BASE64,T1RUTw==")).toEqual(expected)
+    expect(resvgFace("DATA:FONT/WOFF2;BASE64,T1RUTw==")).toBeUndefined()
   })
 })

@@ -1,7 +1,10 @@
 /** Diagram on the toy type: a Schema with members, checked into problems with id-pointers and fixes, salvaged. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Drag from "effect-diagram/Drag"
 import * as Kernel from "effect-diagram/Kernel"
+import * as KitDraw from "effect-diagram/kit/Draw"
+import * as Part from "effect-diagram/Part"
 import * as Patch from "effect-diagram/Patch"
 import * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
@@ -95,15 +98,68 @@ describe("Diagram.register", () => {
     expect(Diagram.describe(Defined, example)).toBe("3 nodes")
   })
 
-  it("reads the end a choice moves, for a type's placeless: which end of which part lands on which", () => {
+  it("reads the end a choice moves via kit/Draw.endMoved, keeping colons in target ids intact", () => {
+    expect("endMoved" in Diagram).toBe(false)
+    expect("valueDrag" in Diagram).toBe(false)
     const choice = (key: string) => ({ key, gesture: "end" as const, label: "", patch: [], layout: [] })
     const edge = { collection: "edges", id: "a->b" }
     expect([
-      Diagram.endMoved(edge, choice("end:to:groups/g1"), "edges", "groups"),
-      Diagram.endMoved(edge, choice("end:from:nodes/c"), "edges", "groups"),
-      Diagram.endMoved(edge, choice("move:0:0"), "edges", "groups"),
-      Diagram.endMoved({ collection: "nodes", id: "a" }, choice("end:to:groups/g1"), "edges", "groups")
-    ]).toEqual([Option.some({ end: "to", id: "g1" }), Option.none(), Option.none(), Option.none()])
+      KitDraw.endMoved(edge, choice("end:to:groups/g1"), "edges", "groups"),
+      KitDraw.endMoved(edge, choice("end:to:groups/ns:g1:v2"), "edges", "groups"),
+      KitDraw.endMoved(edge, choice("end:from:nodes/c"), "edges", "groups"),
+      KitDraw.endMoved(edge, choice("end::groups/g1"), "edges", "groups"),
+      KitDraw.endMoved(edge, choice("end:to"), "edges", "groups"),
+      KitDraw.endMoved(edge, choice("move:0:0"), "edges", "groups"),
+      KitDraw.endMoved({ collection: "nodes", id: "a" }, choice("end:to:groups/g1"), "edges", "groups")
+    ]).toEqual([
+      Option.some({ end: "to", id: "g1" }),
+      Option.some({ end: "to", id: "ns:g1:v2" }),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+      Option.none(),
+      Option.none()
+    ])
+  })
+
+  it("delegates to valueSpec on Some and falls back to generated.all on None via kit/Draw.valueDrag", () => {
+    type M = { readonly n: number }
+    const override = KitDraw.valueDrag<M>((m, p) =>
+      p.collection === "items"
+        ? Option.some([[{ path: "/n", value: m.n, min: 0, max: 10, step: 1 }], ([v = m.n]) => `Set ${v}`] as const)
+        : Option.none()
+    )
+    const fallback: Drag.Spec<M, Diagram.Choice> = Drag.closest([])
+    const gen: Diagram.Generated<M> = {
+      stay: fallback,
+      into: undefined,
+      order: undefined,
+      move: undefined,
+      value: undefined,
+      end: undefined,
+      all: fallback,
+      join: undefined
+    }
+    const press: Drag.Press = { at: { x: 0, y: 0 }, grab: { _tag: "Body", u: 0.5, v: 0.5 } }
+    expect(override(gen, { n: 5 }, { collection: "other", id: "a" }, press)).toBe(fallback)
+    expect(override(gen, { n: 5 }, { collection: "items", id: "a" }, press)).not.toBe(fallback)
+  })
+
+  it("singularizes -sses collection names cleanly in Diagram.describe without stripping the second s", () => {
+    const Item = Schema.Struct({ id: Part.Id })
+    const S = Schema.Struct({
+      classes: Part.collection(Item, { role: "node" }),
+      processes: Part.collection(Item, { role: "item" })
+    })
+    const D = Diagram.make(S, {
+      name: "pluralCheck",
+      drawing: () => Kernel.done(Scene.empty(10, 10)),
+      forms: [],
+      engines: [],
+      guide: { use: "", avoid: "", example: { classes: [{ id: "Order" }], processes: [{ id: "Pay" }] } }
+    })
+    const desc = Diagram.describe(D, { classes: [{ id: "Order" }], processes: [{ id: "Pay" }] })
+    expect(desc).toBe("A plural check diagram of 1 class and 1 process: Order.")
   })
 })
 

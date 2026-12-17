@@ -344,6 +344,12 @@ const ownChildren = (l: Laid): ReadonlyArray<Laid> => {
 const repainted = (root: Laid, next: Node, look: Look.Look): Laid | undefined => {
   const copies = new Map<Laid, Laid>()
   let torn = false
+  const clone = (l: Laid, parent: Laid): Laid => {
+    const out: Laid = { ...l, owner: { ...l.owner }, parent }
+    copies.set(l, out)
+    out.children = Array.map(l.children, (c) => clone(c, out))
+    return out
+  }
   const copy = (l: Laid, node: Node, parent: Laid | undefined): Laid => {
     const own = ownChildren(l)
     const nodes = layoutChildren(node)
@@ -360,7 +366,7 @@ const repainted = (root: Laid, next: Node, look: Look.Look): Laid | undefined =>
     copies.set(l, out)
     out.children = Array.map(l.children, (c) => {
       const n = kids.get(c)
-      return n === undefined ? c : copy(c, n, out)
+      return n === undefined ? clone(c, out) : copy(c, n, out)
     })
     return out
   }

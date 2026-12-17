@@ -18,6 +18,7 @@ import { paints } from "../../core/src/internal/kits/chartPaints.ts"
 import * as Palettes from "../../scene/src/internal/look/palettes.ts"
 import * as Presets from "../../scene/src/internal/look/presets.ts"
 import * as Lints from "../../scene/src/internal/scene/lint.ts"
+import * as Manifests from "../../scene/src/internal/scene/manifest.ts"
 import * as Scenes from "../../scene/src/internal/scene/scene.ts"
 
 describe("Color in OKLCH (B6)", () => {
@@ -101,6 +102,26 @@ describe("caches kept per look (L3, L4)", () => {
     expect(p.onFill("#123456")).toStrictEqual(p.onFill("#123456"))
     expect(p.onFill("accent")).toBe(p.onFill("accent"))
   })
+
+  it("folds cyclic categorical.<N> tokens modulo scheme length so RATIOS and INKS stay bounded", () => {
+    const p = paints(Look.standard)
+    const len = Look.standard.light.categorical.length
+    const baseWorst = Array.makeBy(len, (i) => p.worst(`categorical.${i}`, "canvas"))
+    const baseInk = Array.makeBy(len, (i) => p.onFill(`categorical.${i}`))
+    for (let i = 0; i <= 5000; i++) {
+      expect(p.worst(`categorical.${i}`, "canvas")).toBe(baseWorst[i % len])
+      expect(p.onFill(`categorical.${i}`)).toBe(baseInk[i % len])
+    }
+    // Asymmetric light/dark categorical lengths fold modulo LCM (4 and 3 -> 12).
+    const asym = Look.merge(Look.standard, {
+      light: { categorical: ["#000000", "#ffffff", "#0040c1", "#b00020"] },
+      dark: { categorical: ["#ffffff", "#000000", "#8ab4ff"] }
+    })
+    const ap = paints(asym)
+    expect(ap.worst("categorical.4", "canvas")).not.toBe(ap.worst("categorical.0", "canvas"))
+    expect(ap.worst("categorical.12", "canvas")).toBe(ap.worst("categorical.0", "canvas"))
+    expect(ap.onFill("categorical.12")).toBe(ap.onFill("categorical.0"))
+  })
 })
 
 describe("scene, camera and viewport helpers", () => {
@@ -119,15 +140,18 @@ describe("scene, camera and viewport helpers", () => {
 
   it("name a scene's effects, faces and grain tiles as its manifest does", () => {
     const grain = { _tag: "Grain", amount: 0.2, size: 2, seed: 3 } as const
-    expect(Scene.effectsOf({ effects: { grain } }, ["grain", "missing"])).toEqual([grain])
-    expect(Scene.effectsOf(undefined, "grain")).toEqual([])
-    expect(Scene.grainKey(2, 3)).toBe("2 3")
+    expect("effectsOf" in Scene).toBe(false)
+    expect("fontKey" in Scene).toBe(false)
+    expect("grainKey" in Scene).toBe(false)
+    expect(Manifests.effectsOf({ effects: { grain } }, ["grain", "missing"])).toEqual([grain])
+    expect(Manifests.effectsOf(undefined, "grain")).toEqual([])
+    expect(Manifests.grainKey(2, 3)).toBe("2 3")
     const manifest = Scene.manifestOf([{
       ...Scenes.empty(10, 10),
       defs: { effects: { grain } },
       marks: [{ _tag: "Rect", id: "r", role: "node", x: 0, y: 0, width: 1, height: 1, paint: { effect: "grain" } }]
     }])
     expect(manifest.grains).toEqual([[2, 3]])
-    expect(Scene.fontKey({ family: "Inter", size: 12 })).toBe("Inter\n400\nnormal")
+    expect(Manifests.fontKey({ family: "Inter", size: 12 })).toBe("Inter\n400\nnormal")
   })
 })

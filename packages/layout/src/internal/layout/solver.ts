@@ -147,25 +147,40 @@ export const solverOf = (
 type Shape = Context.Service.Shape<typeof Solver.Solver>
 
 /**
- * The mark of a solver that places as the built-in engines in process do, as data on the solver itself: set by
- * `Layout.layerBuiltins`, and carried by a wrapper whose every solver has it (`singlePass`, `route`), so a draw with
- * any of them in context runs its own engines, in slices, rather than the lossy round trip through requests.
+ * The mark of a solver that places as the built-in engines in process do, as data on the solver itself: `true` when
+ * every request goes to built-ins (`Layout.layerBuiltins`, or `singlePass`/`route` over built-ins alone), or a
+ * per-request predicate for a hybrid `route` (or `singlePass` around one) so built-in branches keep the native path.
  */
 const BuiltinsId: unique symbol = /*#__PURE__*/ Symbol.for("~effect-diagram/layout/Builtins")
 
+type BuiltinsMark = true | ((request: Solver.LayoutRequest) => boolean)
+
+const isBuiltinsMark = (u: unknown): u is BuiltinsMark => u === true || typeof u === "function"
+
+const builtinsMark = (solver: Shape): BuiltinsMark | undefined =>
+  Predicate.hasProperty(solver, BuiltinsId) && isBuiltinsMark(solver[BuiltinsId]) ? solver[BuiltinsId] : undefined
+
 /**
- * A solver with the built-ins' mark when `builtins` holds, else as it is. The mark is not enumerable: a solver of
+ * A solver with the built-ins' mark when `builtins` is set, else as it is. The mark is not enumerable: a solver of
  * one's own spread from a marked one (`{ ...solver, solve }`) places by its own `solve`, so it does not inherit it.
  */
-const marked = (solver: Shape, builtins: boolean): Shape =>
-  builtins ? Object.defineProperty({ ...solver }, BuiltinsId, { value: true, enumerable: false }) : solver
+const marked = (solver: Shape, builtins: BuiltinsMark | undefined): Shape =>
+  builtins === undefined
+    ? solver
+    : Object.defineProperty({ ...solver }, BuiltinsId, { value: builtins, enumerable: false })
 
 /** Marks a solver as the built-in engines in process. */
 export const markBuiltins = (solver: Shape): Shape => marked(solver, true)
 
-/** Whether a solver places as the built-in engines in process do (`markBuiltins`, kept by `singlePass` and `route`). */
-export const isBuiltins = (solver: Shape): boolean =>
-  Predicate.hasProperty(solver, BuiltinsId) && solver[BuiltinsId] === true
+/**
+ * Whether a solver places as the built-in engines in process do (`markBuiltins`, kept by `singlePass` and `route`).
+ * Without `request`, true only when every request goes to built-ins; with `request`, true whenever that request does.
+ */
+export const isBuiltins = (solver: Shape, request?: Solver.LayoutRequest): boolean => {
+  const mark = builtinsMark(solver)
+  if (mark === true) return true
+  return request !== undefined && mark !== undefined && mark(request)
+}
 
 /** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
 export interface Route<E, R> {
@@ -200,8 +215,17 @@ export const route = <E1, R1, E2, R2>(
             onSome: (r) => r.s.solve(request)
           })
       }
-      // The built-in engines only when every route goes to them: a request another solver takes must reach it.
-      return Solver.Solver.of(marked(routed, Array.every([...Array.map(solvers, (r) => r.s), fallback], isBuiltins)))
+      const targets = [...Array.map(solvers, (r) => r.s), fallback]
+      const mark: BuiltinsMark | undefined = Array.every(targets, (s) => builtinsMark(s) === true)
+        ? true
+        : Array.some(targets, (s) => builtinsMark(s) !== undefined)
+        ? (request) =>
+          Option.match(Array.findFirst(solvers, (r) => r.when(request)), {
+            onNone: () => isBuiltins(fallback, request),
+            onSome: (r) => isBuiltins(r.s, request)
+          })
+        : undefined
+      return Solver.Solver.of(marked(routed, mark))
     })
   )
 
@@ -219,7 +243,7 @@ export const singlePass = <E, R>(
       const inner = yield* built(layer)
       const cache = yield* Cache.make({ capacity, lookup: (request: Solver.LayoutRequest) => inner.solve(request) })
       const cached: Shape = { capabilities: inner.capabilities, solve: (request) => Cache.get(cache, request) }
-      return Solver.Solver.of(marked(cached, isBuiltins(inner)))
+      return Solver.Solver.of(marked(cached, builtinsMark(inner)))
     })
   )
 

@@ -130,4 +130,45 @@ describe("Solving", () => {
       expect(Layout.isBuiltins(yield* built(copied))).toBe(false)
       expect(yield* draw(copied)).not.toEqual(own)
     }))
+
+  it.effect("hybrid Layout.route keeps small graphs on the native built-in path while routing large graphs to the foreign solver", () =>
+    Effect.gen(function*() {
+      const seen: Array<Solver.LayoutRequest> = []
+      const foreign = spying(seen)
+      const hybrid = Layout.route([{ when: (r) => r.nodes.length > 40, layer: foreign }], Layout.layerBuiltins)
+      const cachedHybrid = Layout.singlePass(hybrid)
+      const built = (layer: Layer.Layer<Solver.Solver>) => Effect.provide(Effect.service(Solver.Solver), layer)
+      const makeReq = (n: number): Solver.LayoutRequest => ({
+        kind: "layered",
+        direction: "TB",
+        nodes: Array.makeBy(n, (i) => ({ id: `n${i}`, width: 40, height: 20 })),
+        edges: []
+      })
+      for (const layer of [hybrid, cachedHybrid]) {
+        const s = yield* built(layer)
+        expect(Layout.isBuiltins(s)).toBe(false)
+        expect(Layout.isBuiltins(s, makeReq(5))).toBe(true)
+        expect(Layout.isBuiltins(s, makeReq(41))).toBe(false)
+      }
+      // Small flowchart (with rules foreign might drop): stays on native built-in path, never hits foreign.
+      const smallModel: Flowchart.Model_ = {
+        ...Flowchart.Flowchart.guide.example,
+        layout: { rules: [{ _tag: "Align", targets: ["nodes/start", "nodes/end"], axis: "x" }] }
+      }
+      const own = yield* Diagram.draw(Flowchart.Flowchart, smallModel).pipe(Effect.provide(Layers.headless))
+      const viaHybrid = yield* Diagram.draw(Flowchart.Flowchart, smallModel).pipe(
+        Effect.provide([Layers.headless, cachedHybrid])
+      )
+      expect(seen).toEqual([])
+      expect(viaHybrid.scene).toEqual(own.scene)
+      expect(viaHybrid.problems).toEqual(own.problems)
+      // Large flowchart (> 40 nodes): routes through the foreign solver.
+      const largeModel: Flowchart.Model_ = {
+        nodes: Array.makeBy(45, (i) => ({ id: `n${i}`, label: `N${i}` })),
+        edges: Array.makeBy(44, (i) => ({ from: `n${i}`, to: `n${i + 1}` }))
+      }
+      yield* Diagram.draw(Flowchart.Flowchart, largeModel).pipe(Effect.provide([Layers.headless, hybrid]))
+      expect(seen.length).toBeGreaterThan(0)
+      expect(Array.every(seen, (r) => r.nodes.length > 40)).toBe(true)
+    }))
 })

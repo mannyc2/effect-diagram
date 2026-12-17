@@ -132,10 +132,12 @@ export const endTangent = (p: ArrayLike<number>, end: boolean, minLength = 0.5):
  * keeps its shape instead of kinking where the end passes its handle. In place.
  */
 export const shortenEnd = (p: Array<number>, end: boolean, d: number): void => {
+  if (p.length < 4) return
   const [tx, ty] = endTangent(p, end)
   const tip = end ? p.length - 2 : 0
   const handle = end ? p.length - 4 : 2
-  for (const k of [tip, handle]) {
+  const targets = p.length >= 6 ? [tip, handle] : [tip]
+  for (const k of targets) {
     p[k] = at(p, k) - tx * d
     p[k + 1] = at(p, k + 1) - ty * d
   }

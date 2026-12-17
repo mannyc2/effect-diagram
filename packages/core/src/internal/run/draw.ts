@@ -84,16 +84,21 @@ const isWaited = (w: Pipeline.Wanted): w is Waited => Layout.isEffectEngine(w.en
 const isSolved = (w: Pipeline.Wanted): w is Solved => !Layout.isEffectEngine(w.engine)
 
 /** The solver's placements of graphs, together (`Layout.solveAll`): each distinct graph once, all concurrently. */
-const solveAll = (solved: ReadonlyArray<Solved>, solver: Context.Service.Shape<typeof Solver.Solver>) =>
-  Layout.solveAll(Array.map(solved, (w) => Layout.requestOf(w.engine.name, w.graph, w.spacing))).pipe(
+const solveAll = (solved: ReadonlyArray<Solved>, solver: Context.Service.Shape<typeof Solver.Solver>) => {
+  const hybrid = Pipeline.isHybridSolver(solver)
+  return Layout.solveAll(
+    Array.map(solved, (w) => w.request ?? Layout.requestOf(w.engine.name, w.graph, w.spacing))
+  ).pipe(
     Effect.map(Array.forEach((placed, i) => {
       const w = solved[i]
       if (w !== undefined) {
-        w.placed = Layout.placementOf(w.graph, placed, Layout.honoursOf(w.engine, solver.capabilities))
+        const honours = hybrid ? w.engine.honors : Layout.honoursOf(w.engine, solver.capabilities)
+        w.placed = Layout.placementOf(w.graph, placed, honours)
       }
     })),
     Effect.provideService(Solver.Solver, solver)
   )
+}
 
 /**
  * Places every graph the last pass asked for and lacks, all at once: each engine that waits runs on its graphs side
@@ -138,7 +143,7 @@ const drawMeasured = <M>(
     const clock = yield* Clock.Clock
     const solver = yield* solverIn
     const known: Array<Pipeline.Wanted> = []
-    const meet = Pipeline.waiting(known, Option.getOrUndefined(Option.map(solver, (s) => s.capabilities)))
+    const meet = Pipeline.waiting(known, Option.getOrUndefined(solver))
     // The look, styles and settings are each pass's alike: only what the engines placed between passes changes.
     const p = Pipeline.prepare(self, model, { ...options, look, engines, measure }, meet)
     for (let round = 1;; round++) {

@@ -78,28 +78,45 @@ export interface Paints {
   readonly onFill: (fill: string) => readonly [token: string, swatch?: Scene.Swatch]
 }
 
+const CAT_TOKEN = /^categorical\.(?:0|[1-9]\d*)$/
+const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b))
+const lcm = (a: number, b: number): number => (a === 0 || b === 0 ? 0 : (a / gcd(a, b)) * b)
+
 /** A look's paints. Ratios and label colours are worked out once per look, which is a value, and kept. */
 export const paints = (look: Look.Look): Paints => {
   const cache = memoOf(RATIOS, look, () => new Map<string, Map<string, Worst>>())
   const inks = memoOf(INKS, look, () => new Map<string, Ink>())
   const schemes = Look.schemesOf(look)
+  const catPeriod = Array.reduce(
+    Array.filter(Array.map(schemes, ([, p]) => p.categorical.length), (n) => n > 0),
+    0,
+    (acc, n) => (acc === 0 ? n : lcm(acc, n))
+  )
+  /** Fold cyclic `categorical.<N>` indices modulo the schemes' LCM so caches stay bounded on singleton looks. */
+  const canonical = (c: string): string => {
+    if (catPeriod <= 0 || !CAT_TOKEN.test(c)) return c
+    const n = globalThis.Number(String.slice(c, 12))
+    return globalThis.Number.isFinite(n) ? `categorical.${n % catPeriod}` : c
+  }
   const css = (c: string, p: Look.Palette) =>
     Option.getOrElse(Option.orElse(Look.colorOf(p, c), () => Look.colorOf(look.light, c)), () => c)
   /** A token of the look's own: a colour it names (`accent`, `categorical.3`), not an author's CSS. */
   const own = (c: string) => Option.isSome(Look.colorOf(look.light, c))
   const worst = (a: string, b: string) => {
-    const kept = own(a) && own(b)
-    const row = kept ? cache.get(a) : undefined
-    const known = row?.get(b)
+    const ka = canonical(a)
+    const kb = canonical(b)
+    const kept = own(ka) && own(kb)
+    const row = kept ? cache.get(ka) : undefined
+    const known = row?.get(kb)
     if (known !== undefined) return known
     let low: Worst = { ratio: Infinity, scheme: "light" }
     for (const [scheme, p] of schemes) {
-      const r = Option.getOrUndefined(Color.ratio(css(a, p), css(b, p)))
+      const r = Option.getOrUndefined(Color.ratio(css(ka, p), css(kb, p)))
       if (r !== undefined && r < low.ratio) low = { ratio: r, scheme }
     }
     if (kept) {
-      if (row === undefined) cache.set(a, new Map([[b, low]]))
-      else row.set(b, low)
+      if (row === undefined) cache.set(ka, new Map([[kb, low]]))
+      else row.set(kb, low)
     }
     return low
   }
@@ -128,11 +145,12 @@ export const paints = (look: Look.Look): Paints => {
     outline: (fill) =>
       ratio(fill, "canvas") < 3 ? { fill, stroke: "edge", strokeWidth: look.metrics.stroke.border } : { fill },
     onFill: (fill) => {
-      const known = inks.get(fill)
+      const kf = canonical(fill)
+      const known = inks.get(kf)
       if (known !== undefined) return known
-      const token = Array.findFirst(["textOnAccent", "text"], (c) => ratio(c, fill) >= 4.5)
+      const token = Array.findFirst(["textOnAccent", "text"], (c) => ratio(c, kf) >= 4.5)
       const reads = (p: Look.Palette) => (c: string) =>
-        Option.exists(Color.ratio(css(c, p), css(fill, p)), Number.isGreaterThanOrEqualTo(4.5))
+        Option.exists(Color.ratio(css(c, p), css(kf, p)), Number.isGreaterThanOrEqualTo(4.5))
       const [light = "#000000", dark = light] = Array.map(
         schemes,
         ([, p]) =>
@@ -148,7 +166,7 @@ export const paints = (look: Look.Look): Paints => {
         onNone: (): Ink => [`ink-${String.replace(light + dark, /\W/g, "")}`, { light, dark }],
         onSome: (t): Ink => [t]
       })
-      if (own(fill)) inks.set(fill, ink)
+      if (own(kf)) inks.set(kf, ink)
       return ink
     }
   }

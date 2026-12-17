@@ -4,7 +4,8 @@
  *
  * @since 1.0.0
  */
-import * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Diagram from "@effect-diagram/core/Diagram"
+import { valueDrag } from "@effect-diagram/core/kit/Draw"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Option from "effect/Option"
@@ -28,4 +29,4 @@ const valueOf = (model: QuadrantChart, part: { readonly collection: string; read
   )
 
 /** The point's own drag (`Diagram.Options.drag`); any other part's, the generated ones. */
-export const drag: Diagram.Override<QuadrantChart> = /*#__PURE__*/ Diagram.valueDrag(valueOf)
+export const drag: Diagram.Override<QuadrantChart> = /*#__PURE__*/ valueDrag(valueOf)

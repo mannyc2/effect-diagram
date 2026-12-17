@@ -29,5 +29,5 @@ const RESVG_FACES: ReadonlySet<string> = /*#__PURE__*/ new Set(["font/ttf", "fon
 /** A face's bytes when its address is TrueType or OpenType data, which resvg reads; none for any other. */
 export const resvgFace = (src: string): Uint8Array | undefined => {
   const d = parseDataUrl(src)
-  return d === undefined || !RESVG_FACES.has(d.kind) ? undefined : decoded(d.data)
+  return d === undefined || !RESVG_FACES.has(String.toLowerCase(d.kind)) ? undefined : decoded(d.data)
 }

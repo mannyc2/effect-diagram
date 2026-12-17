@@ -19,6 +19,7 @@ import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import type * as Context from "effect/Context"
 import * as Inspectable from "effect/Inspectable"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
@@ -139,31 +140,45 @@ export interface Wanted {
   readonly engine: Layout.Engine | Layout.EffectEngine
   readonly graph: Layout.Graph
   readonly spacing: Layout.Spacing
+  readonly request?: Solver.LayoutRequest | undefined
   placed?: Layout.Placed | undefined
 }
+
+const BuiltinsId = /*#__PURE__*/ Symbol.for("~effect-diagram/layout/Builtins")
+
+/** Whether a solver is a hybrid route that sends some requests to built-in engines and others to a foreign solver. */
+export const isHybridSolver = (solver: Context.Service.Shape<typeof Solver.Solver>): boolean =>
+  Predicate.hasProperty(solver, BuiltinsId) && typeof solver[BuiltinsId] === "function"
 
 /**
  * An engine that waits, met plainly: a graph it has placed gets its placement; any other is added to `known`
  * unplaced and gets a blank one, so `draw` runs the engine on it and draws again. With a `solver`, every other engine
- * is met so too, honouring what the solver does of its rules (`Layout.honoursOf`), and the solver places its graphs;
- * without one, it is itself.
+ * is met so too — running natively in slices whenever the solver routes that graph's request to built-ins, and
+ * otherwise handing the request to the solver.
  */
 export const waiting = (
   known: Array<Wanted>,
-  solver?: Solver.Capabilities
+  solver?: Context.Service.Shape<typeof Solver.Solver>
 ) =>
 (engine: Layout.Engine | Layout.EffectEngine): Layout.Engine => {
   const waits = Layout.isEffectEngine(engine)
   if (!waits && solver === undefined) return engine
+  const hybrid = !waits && solver !== undefined && isHybridSolver(solver)
   return {
     name: engine.name,
-    honors: !waits && solver !== undefined ? Layout.honoursOf(engine, solver) : engine.honors,
-    run: (graph, spacing) => {
+    honors: !waits && solver !== undefined && !hybrid ? Layout.honoursOf(engine, solver.capabilities) : engine.honors,
+    run: (graph, spacing, options) => {
       const hit = Array.findFirst(
         known,
         (w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing)
       )
       if (Option.isSome(hit)) return Kernel.done(hit.value.placed ?? blank(graph))
+      if (!waits && solver !== undefined) {
+        const request = Layout.requestOf(engine.name, graph, spacing)
+        if (Layout.isBuiltins(solver, request)) return engine.run(graph, spacing, options)
+        known.push({ engine, graph, spacing, request })
+        return Kernel.done(blank(graph))
+      }
       known.push({ engine, graph, spacing })
       return Kernel.done(blank(graph))
     }

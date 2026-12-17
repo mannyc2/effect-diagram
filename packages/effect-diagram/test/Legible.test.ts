@@ -4,6 +4,7 @@ import * as Color from "effect-diagram/Color"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
+import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import { all as types } from "effect-diagram/Types"
 import * as Array from "effect/Array"
@@ -222,5 +223,124 @@ describe("legible lines", () => {
     expect(paint("line#head0")?.fill).toBe("ink-565e6903060d")
     expect(out.palette["ink-565e6903060d"]).toEqual({ light: "#565e69", dark: "#03060d" })
     expect(problems).toEqual([])
+  })
+
+  it("never leaks the fill: 'ink' sentinel over gradients, patterns, images or empty text", () => {
+    const palette = Record.fromEntries(
+      Array.map(["canvas", "text", "textOnAccent", "edge"], (t) => [t, Palettes.swatchOf(Presets.standard, t)!])
+    )
+    const textMark = (id: string, lines: ReadonlyArray<string>): Scene.Text => ({
+      _tag: "Text",
+      id,
+      role: "label",
+      x: 50,
+      y: 50,
+      lines,
+      widths: Array.map(lines, (l) => l.length * 7),
+      font: { family: "sans-serif", size: 14 },
+      anchor: "middle",
+      paint: { fill: "ink" }
+    })
+    const cases: ReadonlyArray<Scene.Scene> = [
+      {
+        ...Scenes.empty(120, 100),
+        palette,
+        defs: { fills: { grad: { _tag: "LinearGradient", angle: 0, stops: [{ offset: 0, color: "#000000" }] } } },
+        marks: [
+          { _tag: "Rect", id: "bg", role: "node", x: 0, y: 0, width: 120, height: 100, paint: { fill: "grad" } },
+          textMark("t-grad", ["Hello"])
+        ]
+      },
+      {
+        ...Scenes.empty(120, 100),
+        palette,
+        defs: { fills: { pat: { _tag: "Pattern", kind: "dots", size: 8, color: "text" } } },
+        marks: [
+          { _tag: "Rect", id: "bg", role: "node", x: 0, y: 0, width: 120, height: 100, paint: { fill: "pat" } },
+          textMark("t-pat", ["Hello"])
+        ]
+      },
+      {
+        ...Scenes.empty(120, 100),
+        palette,
+        marks: [
+          {
+            _tag: "Image",
+            id: "pic",
+            role: "node",
+            x: 0,
+            y: 0,
+            width: 120,
+            height: 100,
+            href: "data:image/png;base64,AA=="
+          },
+          textMark("t-img", ["Hello"])
+        ]
+      },
+      {
+        ...Scenes.empty(120, 100),
+        palette,
+        marks: [
+          { _tag: "Rect", id: "bg", role: "node", x: 0, y: 0, width: 120, height: 100, paint: { fill: "#112233" } },
+          textMark("t-empty", [""]),
+          textMark("t-none", [])
+        ]
+      }
+    ]
+    for (const s of cases) {
+      const [out] = Lints.legible(s, Presets.standard)
+      for (const m of out.marks) {
+        if (m._tag === "Text") expect(m.paint?.fill).toBe("text")
+      }
+      const svg = Svg.write(out)
+      expect(svg).not.toContain("fill=\"ink\"")
+      expect(svg).not.toContain("fill:ink")
+      expect(svg).not.toContain("var(--ed-ink)")
+    }
+  })
+
+  it("keeps a ground unreadable when only a translucent shape lies over an invalid fill", () => {
+    const palette = Record.fromEntries(
+      Array.map(["canvas", "edge", "strong", "text", "textOnAccent", "categorical.1"], (t) => [
+        t,
+        Palettes.swatchOf(Presets.standard, t)!
+      ])
+    )
+    const scene: Scene.Scene = {
+      ...Scenes.empty(120, 100),
+      palette,
+      marks: [
+        {
+          _tag: "Rect",
+          id: "bad",
+          role: "node",
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 100,
+          paint: { fill: "", opacity: 0.14 }
+        },
+        {
+          _tag: "Rect",
+          id: "wash",
+          role: "node",
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 100,
+          paint: { fill: "categorical.1", opacity: 0.14 }
+        },
+        {
+          _tag: "Path",
+          id: "line",
+          role: "decoration",
+          paint: { fill: "none", stroke: "edge" },
+          outline: Scene.cubicOutline([{ points: [10, 50, 40, 50, 70, 50, 100, 50], closed: false }])
+        }
+      ]
+    }
+    const [out] = Lints.legible(scene, Presets.standard)
+    const line = Option.getOrUndefined(Array.findFirst(out.marks, (m) => m.id === "line"))
+    expect(line?.paint?.stroke).toBe("edge")
   })
 })

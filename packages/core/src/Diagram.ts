@@ -50,8 +50,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import type * as Fit from "./Fit.ts"
-import type { Choice, Override, Placeless } from "./internal/catalog/catalogTypes.ts"
-import { valueSpec } from "./internal/catalog/values.ts"
+import type { Override, Placeless } from "./internal/catalog/catalogTypes.ts"
 import { says } from "./internal/kits/draw.ts"
 import { fromMotion, type Motion, type Moving, thesis } from "./internal/run/actor.ts"
 import { cuts } from "./internal/run/cuts.ts"
@@ -273,37 +272,6 @@ export const define = <M, E>(
   options: Omit<Options<NoInfer<M>>, keyof Drawable<M>> & Partial<Options<NoInfer<M>>>
 ): Diagram<M, E> => make(schema, { ...drawable, ...options })
 
-/**
- * A type's drag that varies a part's numbers where `valuesOf` gives them, as `valueSpec`'s arguments, and the generated
- * drags for any other part: a quadrant chart's points, a single-series chart's rows.
- */
-export const valueDrag = <M>(
-  valuesOf: (model: M, part: Part.Ref) => Option.Option<Readonly<Parameters<typeof valueSpec>>>
-): Override<M> =>
-(generated, model, part) =>
-  Option.match(valuesOf(model, part), {
-    onNone: () => generated.all,
-    onSome: (args) => valueSpec<M>(...args)
-  })
-
-/**
- * The end a choice moves, as a type's `Placeless` reads it: which end (`from`, `to`) of a part in `collection` lands on
- * which part of `onto`, by id; none for any other choice (a move, a value, an end onto another collection).
- */
-export const endMoved = (
-  part: Part.Ref,
-  choice: Choice,
-  collection: string,
-  onto: string
-): Option.Option<{ readonly end: string; readonly id: string }> => {
-  const [gesture, end, to] = String.split(choice.key, ":")
-  const prefix = `${onto}/`
-  return part.collection !== collection || gesture !== "end" || end === undefined || to === undefined ||
-      !String.startsWith(prefix)(to)
-    ? Option.none()
-    : Option.some({ end, id: String.slice(prefix.length)(to) })
-}
-
 /** Whether a value is a diagram type: it carries the type brand (`TypeId`). Total: any value may be asked. */
 export const isDiagram = (u: unknown): u is Any => Predicate.hasProperty(u, TypeId) && u[TypeId] === TypeId
 
@@ -413,13 +381,23 @@ export const salvage: {
 /** `useCases` as `use cases`. */
 const spoken = (name: string): string => String.toLowerCase(String.replace(name, /(?<=[a-z])(?=[A-Z])/g, " "))
 
+/** Singular form of a collection key: `entities` -> `entity`, `classes` -> `class`, `nodes` -> `node`. */
+const singular = (word: string): string =>
+  /ies$/.test(word)
+    ? String.replace(word, /ies$/, "y")
+    : /(ss|sh|ch|x)es$/.test(word)
+    ? String.replace(word, /(ss|sh|ch|x)es$/, "$1")
+    : /ss$/.test(word)
+    ? word
+    : String.replace(word, /s$/, "")
+
 /** What `describe` says with no hook: the model's own `description`, else words from the catalog and the labels. */
 const said = (catalog: Part.Catalog, colls: ReadonlyArray<Part.Keying>, name: string, model: unknown): string => {
   const doc: Readonly<Record<string, unknown>> = Predicate.isObject(model) ? model : {}
   if (typeof doc["description"] === "string") return doc["description"]
   const counts = Array.flatMap(colls, ({ key }) => {
     const n = Part.elementsOf(doc, key).length
-    const one = String.replace(String.replace(String.replace(key, /ies$/, "y"), /(ss|sh|ch|x)es$/, "$1"), /s$/, "")
+    const one = singular(key)
     return n === 0 ? [] : [[n, spoken(one), spoken(key)] as const]
   })
   const lead = Option.orElse(

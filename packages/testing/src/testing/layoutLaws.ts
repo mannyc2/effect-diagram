@@ -71,18 +71,115 @@ const sameBox = (a: Scene.Box, b: Scene.Box | undefined) =>
   b !== undefined &&
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) < 1
 
+/** String reference values reached at `path` inside `value` (`*` walks array elements). */
+const refValues = (value: unknown, path: ReadonlyArray<string>): ReadonlyArray<string> => {
+  if (path.length === 0) return typeof value === "string" ? [value] : []
+  const [step, ...rest] = path
+  if (step === "*") return Array.isArray(value) ? Array.flatMap(value, (v) => refValues(v, rest)) : []
+  return isRec(value) && step !== undefined ? refValues(value[step], rest) : []
+}
+
+const splitKey = (k: string): Option.Option<Part.Ref> =>
+  Option.map(String.indexOf(k, "/"), (i) => ({ collection: String.slice(k, 0, i), id: String.slice(k, i + 1) }))
+
+type KeyedByColl = ReadonlyMap<string, ReadonlyArray<readonly [string, unknown]>>
+
+/** Child parts whose parent ref names `target`, added into `into` when not already present. */
+const directChildren = (
+  refs: ReadonlyArray<Part.RefSite>,
+  byColl: KeyedByColl,
+  target: Part.Ref,
+  into: Set<string>
+): Array<Part.Ref> =>
+  Array.flatMap(refs, (r) => {
+    if (!r.parent || !Array.contains(r.to, target.collection)) return []
+    return Array.flatMap(byColl.get(r.from) ?? [], ([id, el]) => {
+      const childKey = `${r.from}/${id}`
+      if (into.has(childKey) || !Array.contains(refValues(el, r.at), target.id)) return []
+      into.add(childKey)
+      return [{ collection: r.from, id }]
+    })
+  })
+
+/** Ancestor groups containing `start`, which resize around a moved member. */
+const ancestorGroups = (
+  refs: ReadonlyArray<Part.RefSite>,
+  roles: ReadonlyMap<string, Part.Role>,
+  byColl: KeyedByColl,
+  start: Part.Ref
+): ReadonlySet<string> => {
+  const out = new Set<string>()
+  const seen = new Set<string>([Part.key(start)])
+  const queue: Array<Part.Ref> = [start]
+  while (queue.length > 0) {
+    const cur = queue.pop()
+    if (cur === undefined) break
+    const el = Option.getOrUndefined(Array.findFirst(byColl.get(cur.collection) ?? [], ([id]) => id === cur.id))?.[1]
+    if (el === undefined) continue
+    for (const r of refs) {
+      if (!r.parent || r.from !== cur.collection) continue
+      for (const v of refValues(el, r.at)) {
+        const hit = Array.findFirst(
+          r.to,
+          (to) => roles.get(to) === "group" && Array.some(byColl.get(to) ?? [], ([id]) => id === v)
+        )
+        if (Option.isNone(hit)) continue
+        const up = `${hit.value}/${v}`
+        if (seen.has(up)) continue
+        seen.add(up)
+        out.add(up)
+        queue.push({ collection: hit.value, id: v })
+      }
+    }
+  }
+  return out
+}
+
 /**
- * Whether every other part's marks moved alike between two drawings, by a px or more, each keeping its size: a part
- * that stands where it was has then moved against all the rest. A type that makes room for a move in its frame shows
- * it so: a pie pulls a thin first slice straight up as its centre goes as far down.
+ * Parts structurally coupled to `k`: `k` itself (plus its members when `k` is a group), enclosing groups that resize
+ * around `k`, and parts with non-parent references to them (incident edges, self-loops, attached notes) that move with
+ * `k` or stretch between `k` and the rest of the diagram.
  */
-const restMoved = (prev: Scene.Scene, scene: Scene.Scene, k: string): boolean => {
+const coupledParts = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, k: string): ReadonlySet<string> => {
+  const start = splitKey(k)
+  if (Option.isNone(start)) return new Set([k])
+  const { refs } = diagram.catalog
+  const roles = new Map(Array.map(diagram.catalog.collections, (c) => [c.key, c.role] as const))
+  const byColl: KeyedByColl = new Map(Array.map(diagram.collections, (c) => [c.key, Part.keyed(model, c)] as const))
+  const moved = new Set<string>([k])
+  if (roles.get(start.value.collection) === "group") {
+    const queue: Array<Part.Ref> = [start.value]
+    while (queue.length > 0) {
+      const cur = queue.pop()
+      if (cur !== undefined) queue.push(...directChildren(refs, byColl, cur, moved))
+    }
+  }
+  const out = new Set<string>([...moved, ...ancestorGroups(refs, roles, byColl, start.value)])
+  for (const r of refs) {
+    if (r.parent) continue
+    for (const [id, el] of byColl.get(r.from) ?? []) {
+      const vals = refValues(el, r.at)
+      if (Array.some(r.to, (to) => Array.some(vals, (v) => moved.has(`${to}/${v}`)))) {
+        out.add(`${r.from}/${id}`)
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Whether every other uncoupled part's marks moved alike between two drawings, by a px or more, each keeping its size:
+ * a part that stands where it was has then moved against all the rest. A type that makes room for a move in its frame
+ * shows it so: a pie pulls a thin first slice straight up as its centre goes as far down, and a class whose self-loops
+ * anchor the top-left shifts the other classes rigidly while its incident edges stretch.
+ */
+const restMoved = (prev: Scene.Scene, scene: Scene.Scene, coupled: ReadonlySet<string>): boolean => {
   const rest = (s: Scene.Scene) =>
     Array.filter(
       s.marks,
       (m) =>
-        m.role !== "legend" && m.part !== undefined && m.part !== k &&
-        !(m.parts !== undefined && Array.contains(m.parts, k))
+        m.role !== "legend" && m.part !== undefined && !coupled.has(m.part) &&
+        !(m.parts !== undefined && Array.some(m.parts, (p) => coupled.has(p)))
     )
   const was = new Map(Array.map(rest(prev), (m) => [m.id, Scene.bounds([m])] as const))
   const moves = Array.flatMap(rest(scene), (m) => {
@@ -177,7 +274,8 @@ const dishonest = <M, E>(
       const now = pmarks(scene, k)
       if (
         Array.some(now, ([, a]) => a.width * a.height > 0) &&
-        Array.every(now, ([id, a]) => sameBox(a, was.get(id))) && !restMoved(prev, scene, k)
+        Array.every(now, ([id, a]) => sameBox(a, was.get(id))) &&
+        !restMoved(prev, scene, coupledParts(diagram, model, k))
       ) {
         return `${rule}, leaves ${t} where it was, not reported`
       }

@@ -22,7 +22,6 @@
  * @since 1.0.0
  */
 import * as Problem from "@effect-diagram/doc/Problem"
-import * as Text from "@effect-diagram/text/Text"
 import * as Arr from "effect/Array"
 import * as Combiner from "effect/Combiner"
 import { dual } from "effect/Function"
@@ -42,7 +41,6 @@ import type {
   Contour,
   Deform,
   Defs as SceneDefs,
-  EffectDef,
   Group,
   Image,
   Mark,
@@ -442,21 +440,6 @@ export const worldTransform: {
  * this as its `manifest`, so a film reads no frame twice; `dynamic` (false unless given) says frames may name more.
  */
 export const manifestOf: (scenes: Iterable<Scene>, dynamic?: boolean) => Manifests.Manifest = Manifests.manifestOf
-
-/**
- * The effects `names` names that `defs` defines, in order, those it does not define left out (lint reports them as
- * `unknown-effect`): what a writer draws for a mark's or a group's `effect`.
- */
-export const effectsOf: (
-  defs: SceneDefs | undefined,
-  names: string | ReadonlyArray<string> | undefined
-) => ReadonlyArray<EffectDef> = Manifests.effectsOf
-
-/** A face's key in a manifest's `fonts`: its family, weight and style, so one face is loaded once. */
-export const fontKey: (font: Text.Font) => string = Manifests.fontKey
-
-/** A grain tile's key in a manifest's `grains`: its size and seed, so one tile is made once. */
-export const grainKey: (size: number, seed: number) => string = Manifests.grainKey
 
 /**
  * The box of what a group holds in its parent's space: its own map applied (transform and pose), its parents' and the

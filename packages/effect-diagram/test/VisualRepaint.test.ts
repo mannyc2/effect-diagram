@@ -68,6 +68,35 @@ describe("Visual.repaint", () => {
     const out = Visual.repaint(prepared(backed("#ff0000", "#ffffff")), backed("#0000ff", "#eeeeee"))
     expect(fills(Option.getOrThrow(out))).toEqual([["v.0", "#eeeeee"], ["v.1", "#0000ff"]])
   })
+
+  it("does not mutate prepared extra surround frames or their targets across repaints", () => {
+    const x = Visual.ref("x")
+    const y = Visual.ref("y")
+    const labelVisual = Visual.withOverlay(
+      Visual.text("grp"),
+      [Visual.connect(x.right, y.left, { stroke: "edge" })]
+    )
+    const make = (fill: string) =>
+      Visual.row([box(fill).pipe(Visual.bind(x)), box(fill).pipe(Visual.bind(y))], { gap: 20 }).pipe(
+        Visual.withRelations([Visual.surround([x, y], { label: labelVisual })])
+      )
+    const base = prepared(make("#ff0000"))
+    // Deeply freeze the prepared object tree (including internal Laid nodes and their targets) to prove zero mutation.
+    const seen = new Set<unknown>()
+    const deepFreeze = (u: unknown): void => {
+      if (typeof u !== "object" || u === null || seen.has(u)) return
+      seen.add(u)
+      if (!(u instanceof Map) && !(u instanceof Set) && !ArrayBuffer.isView(u)) {
+        Object.freeze(u)
+        for (const k of Reflect.ownKeys(u)) deepFreeze(Reflect.get(u, k))
+      }
+    }
+    deepFreeze(base)
+    const r1 = Option.getOrThrow(Visual.repaint(base, make("#00ff00")))
+    const r2 = Option.getOrThrow(Visual.repaint(base, make("#0000ff")))
+    expect(r1).toEqual(prepared(make("#00ff00")).scene)
+    expect(r2).toEqual(prepared(make("#0000ff")).scene)
+  })
 })
 
 describe("Visual.sameLayout", () => {

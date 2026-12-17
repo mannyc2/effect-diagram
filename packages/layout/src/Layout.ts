@@ -269,10 +269,14 @@ export const layerBuiltins: Layer.Layer<Solver.Solver> = /*#__PURE__*/ Layer.eff
 
 /**
  * Whether a solver places as the built-in engines in process do: one `layerBuiltins` built, or a `singlePass` of one,
- * or a `route` whose every solver is one (a mark carried as data on the solver). A draw with such a solver (or none)
- * in context places its graphs with its own engines, in slices; any other solver places them, through requests.
+ * or a `route` whose every solver is one (a mark carried as data on the solver). With a `request`, also true when a
+ * hybrid `route` (or `singlePass` around it) sends that request to built-ins, so a draw keeps small graphs on its own
+ * engines while routing other requests through the solver.
  */
-export const isBuiltins: (solver: Context.Service.Shape<typeof Solver.Solver>) => boolean = SolverImpl.isBuiltins
+export const isBuiltins: (
+  solver: Context.Service.Shape<typeof Solver.Solver>,
+  request?: Solver.LayoutRequest
+) => boolean = SolverImpl.isBuiltins
 
 /** One route of `route`: requests `when` holds for go to the solver its `layer` builds. */
 export type Route<E = never, R = never> = SolverImpl.Route<E, R>

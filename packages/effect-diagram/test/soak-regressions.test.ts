@@ -22,7 +22,10 @@ import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
 import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import { BlockDiagram } from "effect-diagram/types/block"
+import { ClassDiagram } from "effect-diagram/types/class"
+import { Cynefin } from "effect-diagram/types/cynefin"
 import { Flowchart } from "effect-diagram/types/flowchart"
+import { Journey } from "effect-diagram/types/journey"
 import { Pie } from "effect-diagram/types/pie"
 import type { Model_ as PieModel } from "effect-diagram/types/pie"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
@@ -296,6 +299,66 @@ describe("the soak's first failures, each at its cause", () => {
           law: "cameraText",
           ok: true
         })
+      }).pipe(Effect.provide(Testing.fixedText())))
+  })
+
+  describe("layoutHonest: nudging a class anchored by self-loops shifts uncoupled classes rigidly (seed 320498)", () => {
+    it.effect("class: self-loops and incident edges do not fail restMoved, while an ignored nudge still fails", () =>
+      Effect.gen(function*() {
+        const model = {
+          classes: [{ id: "." }, { id: ".-2" }],
+          relations: [
+            { from: ".", to: ".", fromLabel: "\u0000", toLabel: "" },
+            { from: ".", to: ".-2", tail: "diamond" as const, label: "", fromLabel: "*CuX(F" },
+            { from: ".", to: ".", head: "diamond" as const, toLabel: "|" },
+            { from: ".", to: ".", tail: "diamond" as const, fromLabel: "", toLabel: "|Z%x" },
+            { from: ".", to: ".", tail: "diamond" as const },
+            { from: ".", to: ".", line: "dashed" as const },
+            { from: ".", to: ".-2", line: "solid" as const, label: "nPz^1", toLabel: "" }
+          ]
+        }
+        expect(yield* Testing.layoutHonest(ClassDiagram, { models: [model] })).toEqual({
+          law: "layoutHonest",
+          ok: true
+        })
+        // A mutant that silently drops Nudge rules must still fail layoutHonest on the exact same model.
+        const IgnoresNudge = Diagram.make(ClassDiagram.schema, {
+          name: "class-ignores-nudge",
+          drawing: (m, ctx) =>
+            ClassDiagram.drawing(m, {
+              ...ctx,
+              settings: { ...ctx.settings, rules: Array.filter(ctx.settings.rules ?? [], (r) => r._tag !== "Nudge") }
+            }),
+          forms: ClassDiagram.forms,
+          engines: ClassDiagram.engines,
+          guide: ClassDiagram.guide
+        })
+        const mutant = yield* Testing.layoutHonest(IgnoresNudge, { models: [model] })
+        expect(mutant.ok).toBe(false)
+      }).pipe(Effect.provide(Testing.fixedText())))
+  })
+
+  describe("paintOnly: fill defs matching authored fill never leak 'ink' or alter translucent washes (seeds 593849, 320499)", () => {
+    it.effect("journey and cynefin pass paintOnly with authored empty fill and matching defs.fills", () =>
+      Effect.gen(function*() {
+        const journeyModel = {
+          look: { rules: [{ when: {}, set: { fill: "" } }] },
+          tasks: [{ name: "\u0000", score: 0 }]
+        }
+        const cynefinModel = {
+          look: { rules: [{ when: {}, set: { fill: "" } }] },
+          domains: [{ id: ".", name: "complex" as const }],
+          items: [],
+          moves: []
+        }
+        expect(
+          yield* Testing.paintOnly(Journey, { ...lawOptions(Journey), models: [journeyModel], seed: 593849, runs: 5 })
+        )
+          .toEqual({ law: "paintOnly", ok: true })
+        expect(
+          yield* Testing.paintOnly(Cynefin, { ...lawOptions(Cynefin), models: [cynefinModel], seed: 320499, runs: 5 })
+        )
+          .toEqual({ law: "paintOnly", ok: true })
       }).pipe(Effect.provide(Testing.fixedText())))
   })
 })

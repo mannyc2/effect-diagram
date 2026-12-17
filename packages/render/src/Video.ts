@@ -198,12 +198,18 @@ export const makeFfmpeg = (executable = "ffmpeg"): Effect.Effect<Encoder["Servic
         let count: number = 0
         let before: Frames.Frame | undefined = undefined
         const size = options.width * options.height * 4
+        const releaseBefore = Effect.suspend(() => {
+          const prev = before
+          before = undefined
+          return prev === undefined ? Effect.void : prev.release
+        })
         const bytes = frames.pipe(
           Stream.rechunk(1),
           Stream.mapEffect((f) =>
             Effect.gen(function*() {
-              if (before !== undefined) yield* before.release
+              yield* releaseBefore
               if (f.data.byteLength !== size) {
+                yield* f.release
                 return yield* failed(
                   `frame ${f.index} holds ${f.data.byteLength} bytes, not ${options.width}x${options.height} RGBA`
                 )
@@ -213,7 +219,7 @@ export const makeFfmpeg = (executable = "ffmpeg"): Effect.Effect<Encoder["Servic
               return f.data
             })
           ),
-          Stream.ensuring(Effect.suspend(() => before?.release ?? Effect.void))
+          Stream.ensuring(releaseBefore)
         )
         const wrote = yield* Effect.result(Stream.run(bytes, ffmpeg.stdin))
         if (Result.isFailure(wrote) && !PlatformError.isPlatformError(wrote.failure)) {

@@ -4,7 +4,8 @@
  *
  * @since 1.0.0
  */
-import * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Diagram from "@effect-diagram/core/Diagram"
+import { endMoved } from "@effect-diagram/core/kit/Draw"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -13,7 +14,7 @@ import type { Wardley } from "./model.ts"
 
 /** A link's end moved onto its other end, or a part's onto its own pipeline: the map draws no line for either. */
 export const placeless: Diagram.Placeless<Wardley> = (model, part, choice) =>
-  Option.exists(Diagram.endMoved(part, choice, "links", "nodes"), ({ end, id }) =>
+  Option.exists(endMoved(part, choice, "links", "nodes"), ({ end, id }) =>
     Option.exists(
       Option.flatMap(
         Array.findFirstIndex(Part.keysOf(model.links, LINKS), (key) => key === part.id),

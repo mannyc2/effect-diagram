@@ -127,3 +127,90 @@ describe("Scene.trace of a mark its map flattens", () => {
     expect(traced({ ...box, transform: [0, 0, 0, 0, Infinity, 0] }, 1, 0)).toBeUndefined()
   })
 })
+
+describe("Scene.place prefix isolation (H3)", () => {
+  const rect = (id: string, group?: string): Scene.Rect => ({
+    _tag: "Rect",
+    id,
+    role: "node",
+    x: 0,
+    y: 0,
+    width: 10,
+    height: 10,
+    ...(group === undefined ? {} : { group })
+  })
+
+  it("preserves host groups/* and nodes/* groups, marks, and points when placing guests named groups or nodes", () => {
+    const host: Scene.Scene = {
+      ...Scene.empty(200, 100),
+      groups: [{ id: "groups/g1" }, { id: "nodes/n1" }],
+      marks: [rect("nodes/a", "groups/g1"), rect("nodes/b", "nodes/n1")],
+      points: { "nodes/a": { x: 10, y: 20 }, "groups/g1": { x: 30, y: 40 } }
+    }
+    const guest: Scene.Scene = {
+      ...Scene.empty(20, 20),
+      marks: [rect("badge")],
+      points: { pin: { x: 1, y: 2 } }
+    }
+    const withGroups = Scene.place(host, guest, { id: "groups" })
+    expect(Array.map(withGroups.groups ?? [], (g) => g.id)).toEqual(["groups/g1", "nodes/n1", "groups"])
+    expect(Array.map(withGroups.marks, (m) => m.id)).toEqual(["nodes/a", "nodes/b", "groups/badge"])
+    expect(withGroups.points).toEqual({
+      "nodes/a": { x: 10, y: 20 },
+      "groups/g1": { x: 30, y: 40 },
+      "groups/pin": { x: 1, y: 2 }
+    })
+    const withBoth = Scene.place(withGroups, guest, { id: "nodes" })
+    expect(Array.map(withBoth.groups ?? [], (g) => g.id)).toEqual(["groups/g1", "nodes/n1", "groups", "nodes"])
+    expect(Array.map(withBoth.marks, (m) => m.id)).toEqual(["nodes/a", "nodes/b", "groups/badge", "nodes/badge"])
+    expect(withBoth.points["nodes/a"]).toEqual({ x: 10, y: 20 })
+    expect(withBoth.points["nodes/pin"]).toEqual({ x: 1, y: 2 })
+  })
+
+  it("preserves sibling hero/hat when placing and re-placing hero, while replacing hero's own subgroups, marks and points", () => {
+    const hat: Scene.Scene = {
+      ...Scene.empty(20, 20),
+      groups: [{ id: "feather" }],
+      marks: [rect("brim"), rect("plume", "feather")],
+      points: { tip: { x: 5, y: 1 } }
+    }
+    const hero1: Scene.Scene = {
+      ...Scene.empty(40, 40),
+      groups: [{ id: "arm" }, { id: "hand", parent: "arm" }],
+      marks: [rect("body"), rect("glove", "hand")],
+      points: { foot: { x: 2, y: 38 }, old: { x: 9, y: 9 } }
+    }
+    const hero2: Scene.Scene = {
+      ...Scene.empty(40, 40),
+      marks: [rect("cape")],
+      points: { foot: { x: 4, y: 36 } }
+    }
+    const stage1 = Scene.place(Scene.empty(200, 100), hat, { id: "hero/hat" })
+    const stage2 = Scene.place(stage1, hero1, { id: "hero" })
+    expect(Array.map(stage2.groups ?? [], (g) => g.id)).toEqual([
+      "hero/hat",
+      "hero/hat/feather",
+      "hero",
+      "hero/arm",
+      "hero/hand"
+    ])
+    expect(Array.map(stage2.marks, (m) => m.id)).toEqual([
+      "hero/hat/brim",
+      "hero/hat/plume",
+      "hero/body",
+      "hero/glove"
+    ])
+    expect(stage2.points).toEqual({
+      "hero/hat/tip": { x: 5, y: 1 },
+      "hero/foot": { x: 2, y: 38 },
+      "hero/old": { x: 9, y: 9 }
+    })
+    const stage3 = Scene.place(stage2, hero2, { id: "hero" })
+    expect(Array.map(stage3.groups ?? [], (g) => g.id)).toEqual(["hero/hat", "hero/hat/feather", "hero"])
+    expect(Array.map(stage3.marks, (m) => m.id)).toEqual(["hero/hat/brim", "hero/hat/plume", "hero/cape"])
+    expect(stage3.points).toEqual({
+      "hero/hat/tip": { x: 5, y: 1 },
+      "hero/foot": { x: 4, y: 36 }
+    })
+  })
+})

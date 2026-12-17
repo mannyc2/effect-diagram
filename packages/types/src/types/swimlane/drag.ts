@@ -4,14 +4,15 @@
  *
  * @since 1.0.0
  */
-import * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Diagram from "@effect-diagram/core/Diagram"
+import { endMoved } from "@effect-diagram/core/kit/Draw"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import type { Swimlane } from "./model.ts"
 
 /** A line's end moved onto a group no node is in, at any depth: the lanes route it nowhere. */
 export const placeless: Diagram.Placeless<Swimlane> = (model, part, choice) =>
-  Option.exists(Diagram.endMoved(part, choice, "edges", "groups"), ({ id: group }) => {
+  Option.exists(endMoved(part, choice, "edges", "groups"), ({ id: group }) => {
     const up = new Map(Array.map(model.groups ?? [], (g) => [g.id, g.parent] as const))
     // The groups are acyclic (the Schema's check), so the walk up ends.
     const within = (g: string | undefined): boolean => g !== undefined && (g === group || within(up.get(g)))

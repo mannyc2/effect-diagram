@@ -4,7 +4,8 @@
  *
  * @since 1.0.0
  */
-import * as Diagram from "@effect-diagram/core/Diagram"
+import type * as Diagram from "@effect-diagram/core/Diagram"
+import { valueDrag } from "@effect-diagram/core/kit/Draw"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
@@ -71,4 +72,4 @@ const valueOf = (model: XyChart, part: { readonly collection: string; readonly i
     })
 
 /** A single-series row's own drag (`Diagram.Options.drag`); any other part's, the generated ones. */
-export const drag: Diagram.Override<XyChart> = /*#__PURE__*/ Diagram.valueDrag(valueOf)
+export const drag: Diagram.Override<XyChart> = /*#__PURE__*/ valueDrag(valueOf)

@@ -1,0 +1,309 @@
+import type * as Observe from "@effect-diagram/doc/Observe"
+import { describe, expect, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Number from "effect/Number"
+import * as Schema from "effect/Schema"
+import * as String from "effect/String"
+import * as Flame from "../../src/dev/flamegraph.ts"
+
+const span = (
+  name: string,
+  id: string,
+  start: number,
+  ms: number,
+  extra?: Partial<Observe.SpanData>
+): Observe.SpanData => ({
+  name,
+  trace: "t",
+  id,
+  start,
+  ms,
+  ok: true,
+  attrs: {},
+  ...extra
+})
+
+/** Each node as `[name, total, self, count]`, depth first. */
+const rows = (node: Flame.FlameNode): ReadonlyArray<readonly [string, number, number, number]> => [
+  [node.name, node.total, node.self, node.count],
+  ...Array.flatMap(node.children, rows)
+]
+
+/**
+ * Two runs of `A`. The first, 0..100 ms, runs B (0..40) and C (50..90), and C runs D (60..70). The second,
+ * 200..250, runs B (200..220). Merged: A totals 100 + 50 = 150 ms and its own time is (100 − 40 − 40) + (50 − 20) = 50.
+ * B totals 40 + 20 = 60, all its own. C totals 40, 30 its own. D is 10.
+ */
+const spans = [
+  span("A", "a1", 0, 100),
+  span("B", "b1", 0, 40, { parent: "a1" }),
+  span("C", "c1", 50, 40, { parent: "a1" }),
+  span("D", "d1", 60, 10, { parent: "c1" }),
+  span("A", "a2", 200, 50),
+  span("B", "b2", 200, 20, { parent: "a2" })
+]
+
+describe("flamegraph", () => {
+  it("merges same-name spans along each stack, totals summing the spans' times", () => {
+    expect(rows(Flame.flamegraph(spans))).toEqual([
+      ["all", 150, 0, 6],
+      ["A", 150, 50, 2],
+      ["B", 60, 60, 2],
+      ["C", 40, 30, 1],
+      ["D", 10, 10, 1]
+    ])
+  })
+
+  it("counts the time children ran at once once, against their parent's own", () => {
+    // X runs 10..60 and Y 40..90 inside P (0..100): together they cover 10..90, so P's own time is 20, not 100 − 100.
+    const graph = Flame.flamegraph([
+      span("P", "p", 0, 100),
+      span("X", "x", 10, 50, { parent: "p" }),
+      span("Y", "y", 40, 50, { parent: "p" })
+    ])
+    expect(rows(graph)[1]).toEqual(["P", 100, 20, 1])
+  })
+
+  it("makes a root of a span whose parent it does not hold, and survives a parent cycle", () => {
+    const graph = Flame.flamegraph([
+      span("orphan", "o", 0, 5, { parent: "elsewhere" }),
+      span("x", "x", 0, 3, { parent: "y" }),
+      span("y", "y", 0, 3, { parent: "x" })
+    ])
+    expect(graph.total).toBe(Number.sumAll(Array.map(graph.children, (c) => c.total)))
+    expect(Number.sumAll(Array.map(rows(graph), (r) => r[3])) - graph.count).toBe(3)
+    expect(Flame.flamegraph([])).toEqual({ name: "all", total: 0, self: 0, count: 0, children: [] })
+  })
+
+  const forest = Arbitrary.array(
+    Arbitrary.all([
+      Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 30 }))),
+      Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 }))),
+      Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 200 }))),
+      Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })))
+    ]),
+    { maxLength: 30 }
+  )
+
+  it.effect("sums each node's spans: the root's total is the root spans' times, every span counted once", () =>
+    Effect.gen(function*() {
+      const result = yield* Arbitrary.checkEffect(forest, (specs) => {
+        // Each span's parent is an earlier span, or none when the draw lands on itself.
+        const made = Array.map(specs, ([up, start, ms, name], i) => {
+          const parent = up % (i + 1)
+          return span(`n${name}`, `s${i}`, start, ms, parent === i ? {} : { parent: `s${parent}` })
+        })
+        const graph = Flame.flamegraph(made)
+        const roots = Array.filter(made, (s) => s.parent === undefined)
+        const nodes = Array.drop(rows(graph), 1)
+        const all = (f: (r: readonly [string, number, number, number]) => number) => Number.sumAll(Array.map(nodes, f))
+        return graph.total === Number.sumAll(Array.map(roots, (s) => s.ms)) &&
+          all((r) => r[1]) === Number.sumAll(Array.map(made, (s) => s.ms)) &&
+          all((r) => r[3]) === made.length &&
+          Array.every(nodes, (r) => Number.between(r[2], { minimum: 0, maximum: r[1] + 1e-9 }))
+      }, { seed: 17, runs: 200 })
+      expect(result._tag).toBe("Passed")
+    }))
+})
+
+describe("folded", () => {
+  it("writes one sorted line a stack in microseconds, its own time or its total", () => {
+    expect(String.split(Flame.folded(spans), "\n")).toEqual(["A 50000", "A;B 60000", "A;C 30000", "A;C;D 10000"])
+    expect(String.split(Flame.folded(spans, "inclusive"), "\n")).toEqual([
+      "A 150000",
+      "A;B 60000",
+      "A;C 40000",
+      "A;C;D 10000"
+    ])
+  })
+
+  it("keeps a frame's name from splitting the stack, and leaves out what rounds to nothing", () => {
+    const text = Flame.folded([
+      span("a;b\nc", "x", 0, 2),
+      span("tiny", "y", 0, 0.0001, { parent: "x" })
+    ])
+    expect(text).toBe("a,b c 2000")
+  })
+})
+
+describe("criticalPath", () => {
+  it("goes through a link from the span that caused another, across traces", () => {
+    // A pointer batch (trace t1, 0..30, decoding 5..25) causes a render in trace t2 (35..80, painting 40..75). Walking
+    // back from the latest end, 80: the render's own 75..80, the paint, the render's own 35..40, then the link back to
+    // the batch at its end, 30: its own 25..30, the decode, its own 0..5. The wait 30..35 belongs to no span.
+    const path = Flame.criticalPath([
+      span("idle", "u", 0, 50, { trace: "t3" }),
+      span("pointer", "p", 0, 30, { trace: "t1" }),
+      span("decode", "q", 5, 20, { trace: "t1", parent: "p" }),
+      span("render", "r", 35, 45, { trace: "t2", links: [{ trace: "t1", span: "p" }] }),
+      span("paint", "s", 40, 35, { trace: "t2", parent: "r" })
+    ])
+    expect(path).toEqual({
+      ms: 80,
+      steps: [
+        { id: "p", name: "pointer", start: 0, ms: 30, self: 10 },
+        { id: "q", name: "decode", start: 5, ms: 20, self: 20 },
+        { id: "r", name: "render", start: 35, ms: 45, self: 10 },
+        { id: "s", name: "paint", start: 40, ms: 35, self: 35 }
+      ]
+    })
+  })
+
+  it("stays in the parent when a link points at the sibling before, so the parent's time between counts", () => {
+    // R (0..70) runs T (10..45) and then L (50..60), and L links to T. The parent's timeline reaches T as well, and
+    // so R keeps 45..50, which a jump along the link would have left out: R 0..10, 45..50 and 60..70.
+    const path = Flame.criticalPath([
+      span("R", "r", 0, 70),
+      span("T", "t", 10, 35, { parent: "r" }),
+      span("L", "l", 50, 10, { parent: "r", links: [{ trace: "t", span: "t" }] })
+    ])
+    expect(path.ms).toBe(70)
+    expect(Array.map(path.steps, (s) => [s.id, s.self])).toEqual([["r", 25], ["t", 35], ["l", 10]])
+  })
+
+  it("follows the child that ends last when children run at once", () => {
+    // A (0..90) and B (10..100) run at once under P (0..100): B ends last, so the path is P's 0..10 and B.
+    const path = Flame.criticalPath([
+      span("P", "p", 0, 100),
+      span("A", "a", 0, 90, { parent: "p" }),
+      span("B", "b", 10, 90, { parent: "p" })
+    ])
+    expect(Array.map(path.steps, (s) => [s.id, s.self])).toEqual([["p", 10], ["b", 90]])
+    expect(Flame.criticalPath([])).toEqual({ ms: 0, steps: [] })
+  })
+})
+
+const frame = (functionName: string, url: string, lineNumber: number) => ({ functionName, url, lineNumber })
+
+describe("stitchCpu", () => {
+  // R runs 1000..1010 ms and S, inside it, 1002..1006.
+  const stitched = [span("R", "r", 1000, 10), span("S", "s", 1002, 4, { parent: "r" })]
+  // Samples at 0.5, 3, 4, 5 and 9 ms of the profile, each lasting until the next, the last until its end at 10 ms:
+  // 2.5, 1, 1, 4 and 1 ms.
+  const profile: Flame.CpuProfile = {
+    nodes: [
+      { id: 1, callFrame: frame("(root)", "", -1), children: [2, 3] },
+      { id: 2, callFrame: frame("work", "file:///repo/src/a.js", 4) },
+      { id: 3, callFrame: frame("helper", "file:///repo/src/b.js", 9) }
+    ],
+    startTime: 0,
+    endTime: 10_000,
+    samples: [2, 3, 3, 2, 2],
+    timeDeltas: [500, 2500, 1000, 1000, 4000]
+  }
+
+  it("gives each sample to the innermost span open when it was taken", () => {
+    // Lined up with R's start: 1000.5 is R's (S has not begun), 1003, 1004 and 1005 are S's, and 1009 is R's again.
+    expect(Flame.stitchCpu(stitched, profile)).toEqual([
+      {
+        span: "s",
+        name: "S",
+        samples: 3,
+        ms: 6,
+        top: [{ fn: "helper b.js:10", samples: 2 }, { fn: "work a.js:5", samples: 1 }]
+      },
+      { span: "r", name: "R", samples: 2, ms: 3.5, top: [{ fn: "work a.js:5", samples: 2 }] }
+    ])
+  })
+
+  it("places the profile by the offset asked, and leaves out samples outside every span", () => {
+    // 6 ms later: samples at 1006.5 (work, 2.5 ms) and 1009 (helper, 1 ms) fall in R alone, as S ended at 1006, and
+    // those at 1010, 1011 and 1015 in nothing, as R ended at 1010.
+    expect(Flame.stitchCpu(stitched, profile, { offsetMs: 1006 })).toEqual([
+      {
+        span: "r",
+        name: "R",
+        samples: 2,
+        ms: 3.5,
+        top: [{ fn: "helper b.js:10", samples: 1 }, { fn: "work a.js:5", samples: 1 }]
+      }
+    ])
+  })
+})
+
+describe("heapTop", () => {
+  it("ranks functions by their own bytes, a recursive one's subtree counted once", () => {
+    const alloc = frame("alloc", "file:///repo/x.js", 0)
+    const make = frame("make", "file:///repo/y.js", 2)
+    const profile: Flame.HeapProfile = {
+      head: {
+        callFrame: frame("(root)", "", -1),
+        selfSize: 0,
+        children: [
+          {
+            callFrame: alloc,
+            selfSize: 100,
+            children: [
+              { callFrame: alloc, selfSize: 50, children: [] },
+              { callFrame: make, selfSize: 30, children: [] }
+            ]
+          },
+          { callFrame: make, selfSize: 20, children: [] }
+        ]
+      }
+    }
+    // alloc: 100 + 50 of its own, and its outer call's subtree 180 in all. make: 30 + 20, each call outermost.
+    expect(Flame.heapTop(profile)).toEqual([
+      { fn: "alloc", url: "file:///repo/x.js", selfBytes: 150, totalBytes: 180 },
+      { fn: "make", url: "file:///repo/y.js", selfBytes: 50, totalBytes: 50 }
+    ])
+    expect(Array.map(Flame.heapTop(profile, 1), (r) => r.fn)).toEqual(["alloc"])
+  })
+})
+
+const node = (name: string, total: number, children: ReadonlyArray<Flame.FlameNode> = []): Flame.FlameNode => ({
+  name,
+  total,
+  self: total - Number.sumAll(Array.map(children, (c) => c.total)),
+  count: 1,
+  children
+})
+
+describe("differential", () => {
+  it("takes the union of stacks, with b's times and b − a as the delta", () => {
+    const a = node("all", 100, [node("X", 60, [node("Y", 20)]), node("Z", 40)])
+    const b = node("all", 130, [node("X", 90, [node("Y", 50)]), node("W", 40)])
+    const diff = Flame.differential(a, b)
+    const deltas = (n: Flame.FlameNode): ReadonlyArray<readonly [string, number, number | undefined]> => [
+      [n.name, n.total, n.delta],
+      ...Array.flatMap(n.children, deltas)
+    ]
+    expect(deltas(diff)).toEqual([
+      ["all", 130, 30],
+      ["X", 90, 30],
+      ["Y", 50, 30],
+      ["W", 40, 40],
+      ["Z", 0, -40]
+    ])
+  })
+})
+
+describe("flameSvg", () => {
+  it("draws a self-contained icicle, a tooltip on each bar, every name escaped", () => {
+    const graph = Flame.flamegraph([...spans, span("<b>&\"x'", "e", 300, 30)])
+    const svg = Flame.flameSvg(graph, { width: 600, title: "run <1>" })
+    expect(String.startsWith(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"600\"")).toBe(true)
+    expect(String.endsWith(svg, "</svg>")).toBe(true)
+    // The root, A, B, C, D and the escaped one: a bar and a tooltip each, and the background.
+    expect(String.split(svg, "<title>").length - 1).toBe(6)
+    expect(String.split(svg, "<rect").length - 1).toBe(7)
+    expect(svg).toContain("&lt;b&gt;&amp;&quot;x&#39;")
+    expect(svg).toContain("run &lt;1&gt;")
+    expect(svg).not.toContain("<b>")
+    expect(svg).not.toContain("<script")
+    expect(String.split(svg, "http").length - 1).toBe(1)
+    expect(Flame.flameSvg(graph, { width: 600, title: "run <1>" })).toBe(svg)
+  })
+
+  it("colours a differential red where b got slower and blue where it got faster", () => {
+    const a = node("all", 100, [node("X", 60), node("Z", 40)])
+    const b = node("all", 100, [node("X", 30), node("Z", 70)])
+    const svg = Flame.flameSvg(Flame.differential(a, b), { differential: true })
+    // Z grew by 30 and X shrank by 30, the greatest change either way: the deepest colours.
+    expect(svg).toContain("fill=\"rgb(255,45,45)\"")
+    expect(svg).toContain("fill=\"rgb(45,45,255)\"")
+    expect(svg).toContain("+30 ms")
+  })
+})

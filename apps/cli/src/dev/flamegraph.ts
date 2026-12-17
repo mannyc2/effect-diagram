@@ -1,0 +1,721 @@
+/**
+ * Where a run's time went, by span: a flame graph of the spans (`flamegraph`, `folded`, `flameSvg`), the difference
+ * between two (`differential`), the chain of spans that set the run's length (`criticalPath`), and V8's profiles laid
+ * over the spans: a CPU profile's samples, each to the span it was taken in (`stitchCpu`), and a sampling heap
+ * profile's allocations by function (`heapTop`).
+ *
+ * A span's place in the graph is its stack: its name under its parent's, up to a span whose parent the spans do not
+ * hold. Spans of one name under one stack merge into one node, so a node's `total` is the sum of its spans' times and
+ * its `self` the sum of their own: each span's time outside all of its children, the union of their intervals taken
+ * so that children running at once are not counted twice. Times are in milliseconds.
+ */
+import type * as Observe from "@effect-diagram/doc/Observe"
+import * as Array from "effect/Array"
+import { pipe } from "effect/Function"
+import * as Graph from "effect/Graph"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as String from "effect/String"
+
+/** A node of a flame graph (ms): its spans' time, their own, how many they are, its children, and in a differential its change. */
+export interface FlameNode {
+  readonly name: string
+  readonly total: number
+  readonly self: number
+  readonly count: number
+  readonly children: ReadonlyArray<FlameNode>
+  readonly delta?: number
+}
+
+type SpanData = Observe.SpanData
+
+const keyOf = (trace: string, id: string): string => `${trace}\u0000${id}`
+
+const endOf = (span: SpanData): number => span.start + span.ms
+
+/**
+ * The spans as a forest: each span's parent (when the spans hold it) and children, and the roots. A walk from the
+ * roots visits each span once, so parents that make a cycle are cut where the walk first meets the cycle.
+ */
+interface Forest {
+  readonly spans: ReadonlyArray<SpanData>
+  readonly parent: ReadonlyArray<number | undefined>
+  readonly children: ReadonlyArray<ReadonlyArray<number>>
+  readonly depth: ReadonlyArray<number>
+  readonly roots: ReadonlyArray<number>
+  readonly byKey: ReadonlyMap<string, number>
+}
+
+const forestOf = (spans: ReadonlyArray<SpanData>): Forest => {
+  const byKey = new Map<string, number>()
+  Array.forEach(spans, (span, i) => byKey.set(keyOf(span.trace, span.id), i))
+  const said = Array.map(spans, (span, i) => {
+    const p = span.parent === undefined ? undefined : byKey.get(keyOf(span.trace, span.parent))
+    return p === i ? undefined : p
+  })
+  const told: Array<Array<number>> = Array.map(spans, () => [])
+  Array.forEach(said, (p, i) => {
+    if (p !== undefined) told[p]?.push(i)
+  })
+  const parent: Array<number | undefined> = Array.map(spans, () => undefined)
+  const children: Array<Array<number>> = Array.map(spans, () => [])
+  const depth: Array<number> = Array.map(spans, () => 0)
+  const roots: Array<number> = []
+  const visited = new Set<number>()
+  const visit = (root: number): void => {
+    roots.push(root)
+    visited.add(root)
+    const queue = [root]
+    for (let q = 0; q < queue.length; q++) {
+      const at = queue[q] ?? root
+      for (const child of told[at] ?? []) {
+        if (visited.has(child)) continue
+        visited.add(child)
+        parent[child] = at
+        children[at]?.push(child)
+        depth[child] = (depth[at] ?? 0) + 1
+        queue.push(child)
+      }
+    }
+  }
+  Array.forEach(said, (p, i) => {
+    if (p === undefined) visit(i)
+  })
+  Array.forEach(spans, (_, i) => {
+    if (!visited.has(i)) visit(i)
+  })
+  return { spans, parent, children, depth, roots, byKey }
+}
+
+/** A span's own time: its interval less the union of its children's, each clipped to it. */
+const selfOf = (forest: Forest, i: number): number => {
+  const span = forest.spans[i]
+  if (span === undefined) return 0
+  const from = span.start
+  const to = endOf(span)
+  const parts = Array.sort(
+    Array.flatMap(forest.children[i] ?? [], (c) => {
+      const child = forest.spans[c]
+      if (child === undefined) return []
+      const lo = Math.max(from, child.start)
+      const hi = Math.min(to, endOf(child))
+      return hi > lo ? [{ lo, hi }] : []
+    }),
+    Order.mapInput(Order.Number, (p: { readonly lo: number }) => p.lo)
+  )
+  let covered = 0
+  let reach = from
+  for (const part of parts) {
+    if (part.hi <= reach) continue
+    covered += part.hi - Math.max(part.lo, reach)
+    reach = part.hi
+  }
+  return Math.max(0, span.ms - covered)
+}
+
+interface Builder {
+  readonly name: string
+  total: number
+  self: number
+  count: number
+  readonly children: Map<string, Builder>
+}
+
+const builder = (name: string): Builder => ({ name, total: 0, self: 0, count: 0, children: new Map() })
+
+const childOf = (parent: Builder, name: string): Builder => {
+  const known = parent.children.get(name)
+  if (known !== undefined) return known
+  const made = builder(name)
+  parent.children.set(name, made)
+  return made
+}
+
+/** The biggest first, then by name. */
+const byTotal = Order.combine(
+  Order.flip(Order.mapInput(Order.Number, (n: FlameNode) => n.total)),
+  Order.mapInput(Order.String, (n: FlameNode) => n.name)
+)
+
+const freeze = (b: Builder): FlameNode => ({
+  name: b.name,
+  total: b.total,
+  self: b.self,
+  count: b.count,
+  children: Array.sort(Array.map([...b.children.values()], freeze), byTotal)
+})
+
+/**
+ * The spans' flame graph, under a root named `all`. Spans of one name under one stack merge into one node, which sums
+ * their times (`total`), their own times (`self`) and their number (`count`). The root's total is the sum of the root
+ * spans' times, its count the number of spans, and its self 0. Children come the biggest first.
+ */
+export const flamegraph = (spans: ReadonlyArray<SpanData>): FlameNode => {
+  const forest = forestOf(spans)
+  const root = builder("all")
+  const stack: Array<{ readonly span: number; readonly under: Builder }> = Array.map(
+    forest.roots,
+    (span) => ({ span, under: root })
+  )
+  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+    const span = forest.spans[next.span]
+    if (span === undefined) continue
+    const node = childOf(next.under, span.name)
+    node.total += span.ms
+    node.self += selfOf(forest, next.span)
+    node.count++
+    for (const child of forest.children[next.span] ?? []) stack.push({ span: child, under: node })
+  }
+  root.total = Number.sumAll(Array.map([...root.children.values()], (c) => c.total))
+  root.count = spans.length
+  return freeze(root)
+}
+
+/** A name as one frame of a folded stack: no `;`, which separates frames, and no line breaks. */
+const frameName = (name: string): string => String.replace(String.replace(name, /;/g, ","), /[\r\n]+/g, " ")
+
+/**
+ * The spans as Brendan Gregg's folded stacks: one line a stack, `a;b;c <µs>`, sorted, for `flamegraph.pl`, speedscope
+ * and inferno. Exclusive (the default) gives each stack its own time, as those tools expect. Inclusive gives each stack
+ * its total. Times are whole microseconds; a stack that rounds to 0 is left out.
+ */
+export const folded = (spans: ReadonlyArray<SpanData>, mode: "inclusive" | "exclusive" = "exclusive"): string => {
+  const lines: Array<string> = []
+  const stack: Array<{ readonly node: FlameNode; readonly path: string }> = Array.map(
+    flamegraph(spans).children,
+    (node) => ({ node, path: frameName(node.name) })
+  )
+  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+    const { node, path } = next
+    const us = Math.round((mode === "inclusive" ? node.total : node.self) * 1000)
+    if (us > 0) lines.push(`${path} ${us}`)
+    for (const child of node.children) stack.push({ node: child, path: `${path};${frameName(child.name)}` })
+  }
+  return Array.join(Array.sort(lines, Order.String), "\n")
+}
+
+// ── The critical path ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A span on the critical path: its id, name, start (ms since the epoch) and time, and the part of it on the path. */
+export interface PathStep {
+  readonly id: string
+  readonly name: string
+  readonly start: number
+  readonly ms: number
+  readonly self: number
+}
+
+/** The critical path: its length (ms, from its earliest point to the latest end) and its spans, by start. */
+export interface CriticalPath {
+  readonly ms: number
+  readonly steps: ReadonlyArray<PathStep>
+}
+
+type Tie = "child" | "link"
+
+/** The spans as a graph: an edge from each span to each of its children, and from each span linked to, to the linker. */
+const spanGraph = (forest: Forest): Graph.DirectedGraph<number, Tie> =>
+  Graph.directed<number, Tie>((graph) => {
+    for (let i = 0; i < forest.spans.length; i++) Graph.addNode(graph, i)
+    Array.forEach(forest.parent, (p, i) => {
+      if (p !== undefined) Graph.addEdge(graph, p, i, "child")
+    })
+    Array.forEach(forest.spans, (span, i) => {
+      for (const link of span.links ?? []) {
+        const target = forest.byKey.get(keyOf(link.trace, link.span))
+        if (target !== undefined && target !== i) Graph.addEdge(graph, target, i, "link")
+      }
+    })
+    return undefined
+  })
+
+/** The spans a span's edges of one kind reach: its children (outgoing) or the spans it links to (incoming). */
+const tiedTo = (graph: Graph.DirectedGraph<number, Tie>, node: number, tie: Tie): ReadonlyArray<number> => {
+  const outgoing = tie === "child"
+  const edges = outgoing ? Graph.outgoingEdges(graph, node) : Graph.incomingEdges(graph, node)
+  return Array.flatMap(edges, (index) =>
+    Option.match(Graph.getEdge(graph, index), {
+      onNone: () => [],
+      onSome: (edge) => edge.data === tie ? [outgoing ? edge.target : edge.source] : []
+    }))
+}
+
+/** Of the candidates not yet on the path, the one whose time at or before `t` is the latest. */
+const latest = (
+  candidates: ReadonlyArray<number>,
+  entered: ReadonlySet<number>,
+  timeOf: (i: number) => number | undefined
+): { readonly node: number; readonly t: number } | undefined => {
+  let best: { readonly node: number; readonly t: number } | undefined
+  for (const node of candidates) {
+    const t = entered.has(node) ? undefined : timeOf(node)
+    if (t !== undefined && (best === undefined || t > best.t)) best = { node, t }
+  }
+  return best
+}
+
+/** Where the walk starts: the span that ends last, the outermost of those that end together. */
+const lastToEnd = (forest: Forest): number | undefined => {
+  let best: number | undefined
+  Array.forEach(forest.spans, (span, i) => {
+    const known = best === undefined ? undefined : forest.spans[best]
+    if (
+      known === undefined || endOf(span) > endOf(known) ||
+      (endOf(span) === endOf(known) && (forest.depth[i] ?? 0) < (forest.depth[best ?? i] ?? 0))
+    ) best = i
+  })
+  return best
+}
+
+/**
+ * The run's critical path. It is a walk back in time over the spans' graph (`effect/Graph`), whose edges run from a
+ * parent to each child and from a span linked to, to the span that links to it. The walk starts at the latest end and,
+ * in a span, steps into the child that ended last before the time reached. Out of children, the span's own time is on
+ * the path back to its start. From there the walk follows the link to the span that caused it, if that span was
+ * later than the parent's last child before then; otherwise it goes back up into the parent. Time spent waiting
+ * between a span linked to and its linker belongs to no step, so the steps' `self` sum to `ms` less those waits.
+ */
+export const criticalPath = (spans: ReadonlyArray<SpanData>): CriticalPath => {
+  const forest = forestOf(spans)
+  const first = lastToEnd(forest)
+  if (first === undefined) return { ms: 0, steps: [] }
+  const graph = spanGraph(forest)
+  const span = (i: number): SpanData | undefined => forest.spans[i]
+  const onPath = new Map<number, number>()
+  const credit = (i: number, ms: number) => onPath.set(i, (onPath.get(i) ?? 0) + Math.max(0, ms))
+  const entered = new Set<number>([first])
+  const finish = Option.match(Option.fromUndefinedOr(span(first)), { onNone: () => 0, onSome: endOf })
+  let node = first
+  let t = finish
+  for (;;) {
+    const here = span(node)
+    if (here === undefined) break
+    t = Math.min(t, endOf(here))
+    const before = (i: number) => {
+      const s = span(i)
+      return s !== undefined && endOf(s) <= t ? endOf(s) : undefined
+    }
+    const child = latest(tiedTo(graph, node, "child"), entered, before)
+    if (child !== undefined) {
+      credit(node, t - child.t)
+      entered.add(child.node)
+      node = child.node
+      t = child.t
+      continue
+    }
+    credit(node, t - here.start)
+    t = Math.min(t, here.start)
+    const startAt = t
+    const cause = latest(tiedTo(graph, node, "link"), entered, (i) => {
+      const s = span(i)
+      return s !== undefined && s.start < startAt ? Math.min(endOf(s), startAt) : undefined
+    })
+    const up = forest.parent[node]
+    const sibling = up === undefined ? undefined : latest(tiedTo(graph, up, "child"), entered, before)
+    if (cause !== undefined && (up === undefined || sibling === undefined || cause.t > sibling.t)) {
+      entered.add(cause.node)
+      node = cause.node
+      t = cause.t
+      continue
+    }
+    if (up === undefined) break
+    onPath.set(up, onPath.get(up) ?? 0)
+    node = up
+  }
+  const steps = Array.flatMap([...onPath], ([i, self]): ReadonlyArray<PathStep> => {
+    const s = span(i)
+    return s === undefined ? [] : [{ id: s.id, name: s.name, start: s.start, ms: s.ms, self }]
+  })
+  return {
+    ms: finish - t,
+    steps: Array.sort(
+      steps,
+      Order.combine(
+        Order.mapInput(Order.Number, (s: PathStep) => s.start),
+        Order.mapInput(Order.String, (s: PathStep) => s.id)
+      )
+    )
+  }
+}
+
+// ── V8 profiles over spans ────────────────────────────────────────────────────────────────────────────────────────────
+
+interface CallFrame {
+  readonly functionName: string
+  readonly url: string
+  readonly lineNumber: number
+}
+
+/** A V8 CPU profile (`.cpuprofile`): the call tree's nodes, the node each sample was taken in, the times between (µs). */
+export interface CpuProfile {
+  readonly nodes: ReadonlyArray<
+    { readonly id: number; readonly callFrame: CallFrame; readonly children?: ReadonlyArray<number> }
+  >
+  readonly startTime: number
+  readonly endTime: number
+  readonly samples: ReadonlyArray<number>
+  readonly timeDeltas: ReadonlyArray<number>
+}
+
+/** A span's CPU samples: how many, their time (ms), and the functions they were taken in, the most sampled first. */
+export interface SpanSamples {
+  readonly span: string
+  readonly name: string
+  readonly samples: number
+  readonly ms: number
+  readonly top: ReadonlyArray<{ readonly fn: string; readonly samples: number }>
+}
+
+/** How many functions a span's samples name. */
+const TOP_FUNCTIONS = 10
+
+/** A call frame as one name: the function (`(anonymous)` when it has none) and where, `file:line` (1-based). */
+const frameOf = (frame: CallFrame): string => {
+  const name = frame.functionName === "" ? "(anonymous)" : frame.functionName
+  if (frame.url === "") return name
+  const file = Array.last(String.split(frame.url, "/")).pipe(Option.getOrElse(() => frame.url))
+  return `${name} ${file}:${frame.lineNumber + 1}`
+}
+
+interface Sample {
+  readonly at: number
+  readonly us: number
+  readonly fn: string
+}
+
+/** The profile's samples, in time order: each at its time (ms, by `offsetMs`), lasting until the next (the last until the end). */
+const samplesOf = (profile: CpuProfile, offsetMs: number): ReadonlyArray<Sample> => {
+  const fnOf = new Map(Array.map(profile.nodes, (node) => [node.id, frameOf(node.callFrame)] as const))
+  const times: Array<number> = []
+  let at = profile.startTime
+  for (let i = 0; i < profile.samples.length; i++) {
+    at += profile.timeDeltas[i] ?? 0
+    times.push(at)
+  }
+  const samples = Array.map(profile.samples, (id, i): Sample => {
+    const time = times[i] ?? profile.startTime
+    return {
+      at: time / 1000 + offsetMs,
+      us: Math.max(0, (times[i + 1] ?? profile.endTime) - time),
+      fn: fnOf.get(id) ?? "(unknown)"
+    }
+  })
+  return Array.sort(samples, Order.mapInput(Order.Number, (s: Sample) => s.at))
+}
+
+/** Of the spans open, the innermost: the deepest, then the one begun last, then the first given. */
+const innermost = (forest: Forest, open: ReadonlyArray<number>): number | undefined =>
+  Array.reduce(open, undefined, (best: number | undefined, i) => {
+    if (best === undefined) return i
+    const d = (forest.depth[i] ?? 0) - (forest.depth[best] ?? 0)
+    const s = (forest.spans[i]?.start ?? 0) - (forest.spans[best]?.start ?? 0)
+    return d > 0 || (d === 0 && (s > 0 || (s === 0 && i < best))) ? i : best
+  })
+
+interface Tally {
+  samples: number
+  us: number
+  readonly fns: Map<string, number>
+}
+
+/**
+ * A CPU profile laid over the spans: each sample goes to the innermost span open at its time (`start ≤ t < end`), and
+ * each span that took samples gets a row, the most time first. A sample lasts until the next, as V8 takes them. The
+ * profile's clock is not the spans': `offsetMs` is added to its times (ms). By default it lines the profile's start up
+ * with the earliest span's. Samples outside every span are left out.
+ */
+export const stitchCpu = (
+  spans: ReadonlyArray<SpanData>,
+  profile: CpuProfile,
+  options?: { readonly offsetMs?: number }
+): ReadonlyArray<SpanSamples> => {
+  const forest = forestOf(spans)
+  const earliest = Array.reduce(spans, Infinity, (least, s) => Math.min(least, s.start))
+  const offsetMs = options?.offsetMs ?? (globalThis.Number.isFinite(earliest) ? earliest : 0) - profile.startTime / 1000
+  const order = Array.sort(
+    Array.map(spans, (_, i) => i),
+    Order.mapInput(Order.Number, (i: number) => spans[i]?.start ?? 0)
+  )
+  const tallies = new Map<number, Tally>()
+  let open: Array<number> = []
+  let next = 0
+  for (const sample of samplesOf(profile, offsetMs)) {
+    for (; next < order.length && (spans[order[next] ?? 0]?.start ?? Infinity) <= sample.at; next++) {
+      open.push(order[next] ?? 0)
+    }
+    open = Array.filter(open, (i) => {
+      const s = spans[i]
+      return s !== undefined && endOf(s) > sample.at
+    })
+    const at = innermost(forest, open)
+    if (at === undefined) continue
+    const tally = tallies.get(at) ?? { samples: 0, us: 0, fns: new Map() }
+    tally.samples++
+    tally.us += sample.us
+    tally.fns.set(sample.fn, (tally.fns.get(sample.fn) ?? 0) + 1)
+    tallies.set(at, tally)
+  }
+  const rows = Array.flatMap([...tallies], ([i, tally]): ReadonlyArray<SpanSamples> => {
+    const span = spans[i]
+    if (span === undefined) return []
+    const top = Array.sort(
+      Array.map([...tally.fns], ([fn, samples]) => ({ fn, samples })),
+      Order.combine(
+        Order.flip(Order.mapInput(Order.Number, (f: SpanSamples["top"][number]) => f.samples)),
+        Order.mapInput(Order.String, (f: SpanSamples["top"][number]) => f.fn)
+      )
+    )
+    return [{
+      span: span.id,
+      name: span.name,
+      samples: tally.samples,
+      ms: tally.us / 1000,
+      top: Array.take(top, TOP_FUNCTIONS)
+    }]
+  })
+  return Array.sort(
+    rows,
+    Order.combine(
+      Order.flip(Order.mapInput(Order.Number, (r: SpanSamples) => r.ms)),
+      Order.combine(
+        Order.flip(Order.mapInput(Order.Number, (r: SpanSamples) => r.samples)),
+        Order.mapInput(Order.String, (r: SpanSamples) => r.span)
+      )
+    )
+  )
+}
+
+/** A V8 sampling heap profile (`.heapprofile`): its call tree, from the root. */
+export interface HeapProfile {
+  readonly head: HeapNode
+}
+
+/** A frame of a heap profile's call tree: the bytes sampled as allocated in it, and the frames it called. */
+export interface HeapNode {
+  readonly callFrame: CallFrame
+  readonly selfSize: number
+  readonly children: ReadonlyArray<HeapNode>
+}
+
+interface HeapRow {
+  readonly fn: string
+  readonly url: string
+  selfBytes: number
+  totalBytes: number
+}
+
+/**
+ * A heap profile's top `n` (20) functions by the bytes allocated in them (`selfBytes`). `totalBytes` counts those
+ * allocated in them or below them, each byte once however many times the function recurs on its stack (its outermost
+ * call's subtree). The root frame (`(root)`) is not a function.
+ */
+export const heapTop = (
+  profile: HeapProfile,
+  n: number = 20
+): ReadonlyArray<
+  { readonly fn: string; readonly url: string; readonly selfBytes: number; readonly totalBytes: number }
+> => {
+  const rows = new Map<string, HeapRow>()
+  const onStack = new Map<string, number>()
+  interface Frame {
+    readonly node: HeapNode
+    readonly key: string
+    readonly outermost: boolean
+    next: number
+    bytes: number
+  }
+  const enter = (node: HeapNode): Frame => {
+    const frame = node.callFrame
+    const key = `${frame.functionName}\u0000${frame.url}\u0000${frame.lineNumber}`
+    const depth = onStack.get(key) ?? 0
+    onStack.set(key, depth + 1)
+    const row = rows.get(key) ??
+      {
+        fn: frame.functionName === "" ? "(anonymous)" : frame.functionName,
+        url: frame.url,
+        selfBytes: 0,
+        totalBytes: 0
+      }
+    row.selfBytes += node.selfSize
+    rows.set(key, row)
+    return { node, key, outermost: depth === 0, next: 0, bytes: node.selfSize }
+  }
+  const stack: Array<Frame> = [enter(profile.head)]
+  for (let top = stack[stack.length - 1]; top !== undefined; top = stack[stack.length - 1]) {
+    const child = top.node.children[top.next]
+    if (child !== undefined) {
+      top.next++
+      stack.push(enter(child))
+      continue
+    }
+    stack.pop()
+    onStack.set(top.key, (onStack.get(top.key) ?? 1) - 1)
+    if (top.outermost) {
+      const row = rows.get(top.key)
+      if (row !== undefined) row.totalBytes += top.bytes
+    }
+    const up = stack[stack.length - 1]
+    if (up !== undefined) up.bytes += top.bytes
+  }
+  const ranked = Array.sort(
+    Array.filter([...rows.values()], (row) => row.fn !== "(root)"),
+    Order.combine(
+      Order.flip(Order.mapInput(Order.Number, (r: HeapRow) => r.selfBytes)),
+      Order.combine(
+        Order.flip(Order.mapInput(Order.Number, (r: HeapRow) => r.totalBytes)),
+        Order.mapInput(Order.String, (r: HeapRow) => `${r.fn}\u0000${r.url}`)
+      )
+    )
+  )
+  return Array.map(Array.take(ranked, Math.max(0, n)), (r) => ({ ...r }))
+}
+
+// ── Differential flame graphs ─────────────────────────────────────────────────────────────────────────────────────────
+
+const diffNode = (name: string, a: FlameNode | undefined, b: FlameNode | undefined): FlameNode => {
+  const names: Array<string> = []
+  const seen = new Set<string>()
+  for (const child of [...(b?.children ?? []), ...(a?.children ?? [])]) {
+    if (seen.has(child.name)) continue
+    seen.add(child.name)
+    names.push(child.name)
+  }
+  const find = (node: FlameNode | undefined, child: string) =>
+    Option.getOrUndefined(Array.findFirst(node?.children ?? [], (c) => c.name === child))
+  return {
+    name,
+    total: b?.total ?? 0,
+    self: b?.self ?? 0,
+    count: b?.count ?? 0,
+    children: Array.sort(Array.map(names, (child) => diffNode(child, find(a, child), find(b, child))), byTotal),
+    delta: (b?.total ?? 0) - (a?.total ?? 0)
+  }
+}
+
+/**
+ * Two flame graphs' difference over the union of their stacks: each node's `total`, `self` and `count` are `b`'s (0
+ * where only `a` has the stack), and its `delta` is `b.total − a.total`, positive where `b` took longer.
+ */
+export const differential = (a: FlameNode, b: FlameNode): FlameNode => diffNode(b.name, a, b)
+
+// ── SVG ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const ROW = 18
+const PAD = 10
+const TITLE = 24
+const CHAR = 7
+
+/** Text as SVG holds it: `&`, `<`, `>` and both quotes escaped. */
+const escape = (text: string): string =>
+  pipe(
+    text,
+    String.replace(/&/g, "&amp;"),
+    String.replace(/</g, "&lt;"),
+    String.replace(/>/g, "&gt;"),
+    String.replace(/"/g, "&quot;"),
+    String.replace(/'/g, "&#39;")
+  )
+
+const fixed = (x: number): number => Number.round(x, 2)
+
+/** A stable hash of a name (FNV-1a), for its colour. */
+const hash = (name: string): number => {
+  let h = 0x811c9dc5
+  for (let i = 0; i < name.length; i++) {
+    h = Math.imul(h ^ Option.getOrElse(String.charCodeAt(name, i), () => 0), 0x01000193) >>> 0
+  }
+  return h
+}
+
+/** A node's colour: warm, by its name; in a differential, red as `b` got slower and blue as it got faster. */
+const colourOf = (node: FlameNode, differential: boolean, scale: number): string => {
+  if (!differential) {
+    const h = hash(node.name)
+    return `hsl(${h % 50},${70 + (h >>> 8) % 25}%,${55 + (h >>> 16) % 15}%)`
+  }
+  const r = scale > 0 ? Number.clamp((node.delta ?? 0) / scale, { minimum: -1, maximum: 1 }) : 0
+  const fade = Math.round(235 - 190 * Math.abs(r))
+  return r > 0 ? `rgb(255,${fade},${fade})` : r < 0 ? `rgb(${fade},${fade},255)` : "rgb(235,235,235)"
+}
+
+interface Placed {
+  readonly node: FlameNode
+  readonly x: number
+  readonly w: number
+  readonly depth: number
+}
+
+/** Every node wide enough to see, placed: the root across the width, each node's children side by side under it. */
+const place = (root: FlameNode, width: number): ReadonlyArray<Placed> => {
+  const placed: Array<Placed> = []
+  const stack: Array<Placed> = [{ node: root, x: PAD, w: width - 2 * PAD, depth: 0 }]
+  for (let at = stack.pop(); at !== undefined; at = stack.pop()) {
+    placed.push(at)
+    const sum = Number.sumAll(Array.map(at.node.children, (c) => c.total))
+    const span = Math.max(at.node.total, sum)
+    if (span <= 0) continue
+    let x = at.x
+    for (const child of at.node.children) {
+      const w = (at.w * child.total) / span
+      if (w >= 0.1) stack.push({ node: child, x, w, depth: at.depth + 1 })
+      x += w
+    }
+  }
+  return placed
+}
+
+/** A node's tooltip: its name, time and share of the root's, own time, spans, and in a differential its change. */
+const tooltip = (node: FlameNode, root: FlameNode, differential: boolean): string => {
+  const share = root.total > 0 ? ` (${fixed((node.total / root.total) * 100)}%)` : ""
+  const delta = node.delta ?? 0
+  const change = differential ? `, ${delta > 0 ? "+" : ""}${fixed(delta)} ms` : ""
+  return `${node.name}\n${fixed(node.total)} ms${share}, self ${fixed(node.self)} ms, ${node.count} span(s)${change}`
+}
+
+/** A node's label: its name, cut with `..` to the width it has, or none when fewer than three characters fit. */
+const labelOf = (name: string, w: number): string => {
+  const fits = Math.floor((w - 6) / CHAR)
+  if (fits < 3) return ""
+  return name.length <= fits ? name : `${String.slice(name, 0, fits - 2)}..`
+}
+
+/**
+ * A flame graph as a self-contained SVG icicle (no scripts, no external assets): the root on top, each node's children
+ * under it, widths by time, a `<title>` tooltip on each. Children that ran at once and sum past their parent share its
+ * width. A differential colours each node red as `b` got slower and blue as it got faster, deepest at the greatest
+ * change.
+ */
+export const flameSvg = (
+  node: FlameNode,
+  options?: { readonly width?: number; readonly title?: string; readonly differential?: boolean }
+): string => {
+  const width = Math.max(2 * PAD + 1, options?.width ?? 1200)
+  const differential = options?.differential ?? false
+  const placed = place(node, width)
+  const rows = Array.reduce(placed, 0, (most, p) => Math.max(most, p.depth + 1))
+  const head = options?.title === undefined ? 0 : TITLE
+  const height = head + 2 * PAD + rows * ROW
+  const scale = Array.reduce(placed, 0, (most, p) => Math.max(most, Math.abs(p.node.delta ?? 0)))
+  const bars = Array.map(placed, (p) => {
+    const y = head + PAD + p.depth * ROW
+    const label = labelOf(p.node.name, p.w)
+    return `<g><title>${escape(tooltip(p.node, node, differential))}</title><rect x="${fixed(p.x)}" y="${y}" width="${
+      fixed(p.w)
+    }" height="${ROW - 1}" rx="2" fill="${colourOf(p.node, differential, scale)}"/>${
+      label === "" ? "" : `<text x="${fixed(p.x + 3)}" y="${y + ROW - 5}">${escape(label)}</text>`
+    }</g>`
+  })
+  const title = options?.title === undefined
+    ? ""
+    : `<text class="title" x="${width / 2}" y="${PAD + 12}" text-anchor="middle">${escape(options.title)}</text>`
+  return Array.join([
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    "<style>text{font:12px ui-monospace,Menlo,Consolas,monospace;fill:#111;pointer-events:none}" +
+    ".title{font-size:15px;font-weight:600}rect{stroke:#fff;stroke-width:.5}</style>",
+    `<rect width="${width}" height="${height}" fill="#fafafa" stroke="none"/>`,
+    title,
+    ...bars,
+    "</svg>"
+  ], "\n")
+}

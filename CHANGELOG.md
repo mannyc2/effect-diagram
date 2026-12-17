@@ -87,6 +87,11 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 - Faster, same drawings: `Scene.lint`, `Scene.Index` and overlaps on one packed index and a 1D sweep; a detour's clear
   place found by intervals, not a 4 px scan; Schemas compiled once; a visual drawn once a draw where it was drawn
   twice; graph walks on `effect/Graph`. The docs' 596 example snapshots are unchanged.
+- A gantt's days off are counted by a calendar (`Time.calendar`, `Time.dayIndex`), not a day at a time, so a chart
+  that ran past the work limit (`gantt/too-much-work`) before is scheduled whole; which days are off is unchanged
+  (includes first, then excludes).
+- `PreparedVisual.boxOf` answers for an id that a mark lists among its `parts`, as `Scene.ofPart` reads them.
+- `Testing.arbitrary` connects a generated document's parts in batches, so a seed may draw other models than it did.
 - `Scene.LintOptions` takes `checks` (the checks to run, every one when absent) and `inFrame` (pass over text wholly
   outside the frame); `Motion.audit` runs `small-text` and `outside-safe-area` alone, as it says it does.
 - A type's documented defaults are constants beside their fields (`BITS_PER_ROW` from `effect-diagram/types/packet`,

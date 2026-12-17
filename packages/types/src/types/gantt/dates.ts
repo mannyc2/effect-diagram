@@ -362,7 +362,9 @@ export const exclusions = (model: Gantt, template: string): Exclusions | undefin
     }
   }
   if (tp.allExcluded) exWdMask = 0x7f
-  const cal = calendar({ weekdays: exWdMask & ~inWdMask, excluded: exDays, included: inDays })
+  // Includes first, as `legacy`: a date excluded by name on a weekday that is included stays a working day.
+  const named = Array.filter(exDays, (d) => (inWdMask & (1 << fields(d * DAY).wd)) === 0)
+  const cal = calendar({ weekdays: exWdMask & ~inWdMask, excluded: named, included: inDays })
   const hasSpecific = cal.excluded.length > 0 || cal.included.length > 0
   const legacy = (t: number): boolean => {
     const own = String.toLowerCase(format(t, template))

@@ -319,15 +319,31 @@ export const overlapsOf = (authored: Scene.Scene): ReadonlyArray<Problem.Problem
   return out
 }
 
-/** The groups from `g` up through its parents, when they come back to `g`: a loop, each in it its own ancestor. */
-const loopFrom = (g: Group, parentOf: (g: Group) => Group | undefined): ReadonlyArray<string> | undefined => {
-  const path = [g.id]
-  for (let p = parentOf(g); p !== undefined; p = parentOf(p)) {
-    if (p.id === g.id) return path
-    if (Array.contains(path, p.id)) return undefined
-    path.push(p.id)
+/**
+ * The groups' parent loops, each once, keyed by its least id and walked up from it: one walk up from each group not yet
+ * seen, stopping at the first seen, so every group is visited once (O(G)). A walk that stops on its own group closes a
+ * loop; the groups on the way into it are not in it.
+ */
+const loopsOf = (byId: ReadonlyMap<string, Group>): ReadonlyMap<string, ReadonlyArray<string>> => {
+  const parentOf = (g: Group) => (g.parent === undefined ? undefined : byId.get(g.parent))
+  const walkOf = new Map<string, number>()
+  const loops = new Map<string, ReadonlyArray<string>>()
+  let walk = 0
+  for (const start of byId.values()) {
+    walk++
+    let g: Group | undefined = start
+    while (g !== undefined && !walkOf.has(g.id)) {
+      walkOf.set(g.id, walk)
+      g = parentOf(g)
+    }
+    if (g === undefined || walkOf.get(g.id) !== walk) continue
+    let least: Group = g
+    for (let p = parentOf(g); p !== undefined && p !== g; p = parentOf(p)) if (p.id < least.id) least = p
+    const loop = [least.id]
+    for (let p = parentOf(least); p !== undefined && p !== least; p = parentOf(p)) loop.push(p.id)
+    loops.set(least.id, loop)
   }
-  return undefined
+  return loops
 }
 
 /** Groups by id, each id's first; with the ids used twice, the parents missing and the loops (once each) reported. */
@@ -337,13 +353,13 @@ const groupsById = (groups: ReadonlyArray<Group>, out: Array<Problem.Problem>): 
     if (byId.has(g.id)) out.push(Problem.make("duplicate-id", "", `group id ${g.id} is used twice`))
     else byId.set(g.id, g)
   }
-  const parentOf = (g: Group) => (g.parent === undefined ? undefined : byId.get(g.parent))
+  const loops = loopsOf(byId)
   for (const g of byId.values()) {
     if (g.parent !== undefined && !byId.has(g.parent)) {
       out.push(Problem.make("dangling-ref", "", `group ${g.id} names the parent ${g.parent}, which the scene lacks`))
     }
-    const loop = loopFrom(g, parentOf)
-    if (loop !== undefined && Array.every(loop, (id) => id >= g.id)) {
+    const loop = loops.get(g.id)
+    if (loop !== undefined) {
       const path = Array.join([...loop, g.id], " → ")
       out.push(Problem.make("cycle", "", `the groups ${path} loop: each is its own ancestor`, { related: loop }))
     }

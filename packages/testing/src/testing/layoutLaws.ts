@@ -13,6 +13,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Graph from "effect/Graph"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -84,55 +85,77 @@ const splitKey = (k: string): Option.Option<Part.Ref> =>
 
 type KeyedByColl = ReadonlyMap<string, ReadonlyArray<readonly [string, unknown]>>
 
-/** Child parts whose parent ref names `target`, added into `into` when not already present. */
-const directChildren = (
-  refs: ReadonlyArray<Part.RefSite>,
-  byColl: KeyedByColl,
-  target: Part.Ref,
-  into: Set<string>
-): Array<Part.Ref> =>
-  Array.flatMap(refs, (r) => {
-    if (!r.parent || !Array.contains(r.to, target.collection)) return []
-    return Array.flatMap(byColl.get(r.from) ?? [], ([id, el]) => {
-      const childKey = `${r.from}/${id}`
-      if (into.has(childKey) || !Array.contains(refValues(el, r.at), target.id)) return []
-      into.add(childKey)
-      return [{ collection: r.from, id }]
+/** Part keys as the vertices of an `effect/Graph`: each made the first time an edge names it. */
+interface KeyGraph {
+  readonly graph: Graph.DirectedGraph<string, undefined>
+  readonly at: ReadonlyMap<string, Graph.NodeIndex>
+}
+
+const keyGraph = (build: (edge: (from: string, to: string) => void) => void): KeyGraph => {
+  const at = new Map<string, Graph.NodeIndex>()
+  const graph = Graph.directed<string, undefined>((g) => {
+    const node = (key: string) => {
+      const known = at.get(key)
+      if (known !== undefined) return known
+      const made = Graph.addNode(g, key)
+      at.set(key, made)
+      return made
+    }
+    build((from, to) => {
+      Graph.addEdge(g, node(from), node(to), undefined)
     })
   })
+  return { graph, at }
+}
 
-/** Ancestor groups containing `start`, which resize around a moved member. */
-const ancestorGroups = (
-  refs: ReadonlyArray<Part.RefSite>,
-  roles: ReadonlyMap<string, Part.Role>,
-  byColl: KeyedByColl,
-  start: Part.Ref
-): ReadonlySet<string> => {
-  const out = new Set<string>()
-  const seen = new Set<string>([Part.key(start)])
-  const queue: Array<Part.Ref> = [start]
-  while (queue.length > 0) {
-    const cur = queue.pop()
-    if (cur === undefined) break
-    const el = Option.getOrUndefined(Array.findFirst(byColl.get(cur.collection) ?? [], ([id]) => id === cur.id))?.[1]
-    if (el === undefined) continue
+/** The parts `k` reaches along the graph's edges (`incoming`: against them), `k` among them. */
+const reached = (g: KeyGraph, k: string, direction: "outgoing" | "incoming"): ReadonlyArray<string> => {
+  const start = g.at.get(k)
+  return start === undefined ? [k] : Array.fromIterable(Graph.values(Graph.dfs(g.graph, { start: [start], direction })))
+}
+
+/** The parts with an edge into `k`. */
+const naming = (g: KeyGraph, k: string): ReadonlyArray<string> => {
+  const at = g.at.get(k)
+  return at === undefined
+    ? []
+    : Array.flatMap(Graph.neighborsDirected(g.graph, at, "incoming"), (i) => Option.toArray(Graph.getNode(g.graph, i)))
+}
+
+/**
+ * A model's part structure as three graphs over part keys: `within` (each part to every part its parent refs name),
+ * `group` (each part to the group it sits in: a parent ref's first group collection holding the id, read from the
+ * first element of the part's key) and `names` (each part to every part its other refs name).
+ */
+const structure = <M, E>(diagram: Diagram.Diagram<M, E>, model: M) => {
+  const { refs } = diagram.catalog
+  const roles = new Map(Array.map(diagram.catalog.collections, (c) => [c.key, c.role] as const))
+  const byColl: KeyedByColl = new Map(Array.map(diagram.collections, (c) => [c.key, Part.keyed(model, c)] as const))
+  const ids = new Map(Array.map(Array.fromIterable(byColl), ([c, els]) => [c, new Set(Array.map(els, ([id]) => id))]))
+  const along = (parent: boolean) =>
+    keyGraph((edge) => {
+      for (const r of refs) {
+        if (r.parent !== parent) continue
+        for (const [id, el] of byColl.get(r.from) ?? []) {
+          for (const v of refValues(el, r.at)) for (const to of r.to) edge(`${r.from}/${id}`, `${to}/${v}`)
+        }
+      }
+    })
+  const group = keyGraph((edge) => {
     for (const r of refs) {
-      if (!r.parent || r.from !== cur.collection) continue
-      for (const v of refValues(el, r.at)) {
-        const hit = Array.findFirst(
-          r.to,
-          (to) => roles.get(to) === "group" && Array.some(byColl.get(to) ?? [], ([id]) => id === v)
-        )
-        if (Option.isNone(hit)) continue
-        const up = `${hit.value}/${v}`
-        if (seen.has(up)) continue
-        seen.add(up)
-        out.add(up)
-        queue.push({ collection: hit.value, id: v })
+      if (!r.parent) continue
+      const seen = new Set<string>()
+      for (const [id, el] of byColl.get(r.from) ?? []) {
+        if (seen.has(id)) continue
+        seen.add(id)
+        for (const v of refValues(el, r.at)) {
+          const hit = Array.findFirst(r.to, (to) => roles.get(to) === "group" && ids.get(to)?.has(v) === true)
+          if (Option.isSome(hit)) edge(`${r.from}/${id}`, `${hit.value}/${v}`)
+        }
       }
     }
-  }
-  return out
+  })
+  return { roles, within: along(true), group, names: along(false) }
 }
 
 /**
@@ -143,28 +166,13 @@ const ancestorGroups = (
 const coupledParts = <M, E>(diagram: Diagram.Diagram<M, E>, model: M, k: string): ReadonlySet<string> => {
   const start = splitKey(k)
   if (Option.isNone(start)) return new Set([k])
-  const { refs } = diagram.catalog
-  const roles = new Map(Array.map(diagram.catalog.collections, (c) => [c.key, c.role] as const))
-  const byColl: KeyedByColl = new Map(Array.map(diagram.collections, (c) => [c.key, Part.keyed(model, c)] as const))
-  const moved = new Set<string>([k])
-  if (roles.get(start.value.collection) === "group") {
-    const queue: Array<Part.Ref> = [start.value]
-    while (queue.length > 0) {
-      const cur = queue.pop()
-      if (cur !== undefined) queue.push(...directChildren(refs, byColl, cur, moved))
-    }
-  }
-  const out = new Set<string>([...moved, ...ancestorGroups(refs, roles, byColl, start.value)])
-  for (const r of refs) {
-    if (r.parent) continue
-    for (const [id, el] of byColl.get(r.from) ?? []) {
-      const vals = refValues(el, r.at)
-      if (Array.some(r.to, (to) => Array.some(vals, (v) => moved.has(`${to}/${v}`)))) {
-        out.add(`${r.from}/${id}`)
-      }
-    }
-  }
-  return out
+  const { roles, within, group, names } = structure(diagram, model)
+  const moved = roles.get(start.value.collection) === "group" ? reached(within, k, "incoming") : [k]
+  return new Set([
+    ...moved,
+    ...reached(group, k, "outgoing"),
+    ...Array.flatMap(moved, (m) => naming(names, m))
+  ])
 }
 
 /**

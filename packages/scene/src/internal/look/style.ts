@@ -76,9 +76,7 @@ export const make = (
     const k = `${role}\u0000${part ?? ""}`
     let out = rules.length === 0 && mine.size === 0 ? NONE : memo.get(k)
     if (out === undefined) {
-      out = part === undefined
-        ? chrome(role)
-        : { ...(mine.get(part) ?? NONE), ...of(...split(part), parts.get(part), role) }
+      out = part === undefined ? chrome(role) : { ...mine.get(part), ...of(...split(part), parts.get(part), role) }
       memo.set(k, out = Struct.keys(out).length === 0 ? NONE : out)
     }
     return out

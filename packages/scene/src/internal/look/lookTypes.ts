@@ -14,6 +14,9 @@ import type * as Scene from "../scene/sceneTypes.ts"
 import * as Defs from "../scene/schema.ts"
 import * as Motions from "./motion.ts"
 
+/** The decoded type of a Schema, for `export interface X extends Of<typeof _X> {}`. */
+type Of<S extends Schema.Top> = S["Type"]
+
 const opt = Schema.optionalKey
 
 /** A number a real look keeps, `min` to `max`; `Testing.arbitrary` draws only from `lo` to `hi` within it. */
@@ -49,8 +52,7 @@ const room = /*#__PURE__*/ within(320, 4096)
 /** A stroke, in px: 0.5 to 8. */
 const line = /*#__PURE__*/ within(0.5, 8)
 
-/** One step of the type scale: size and line height in px, and weight. */
-export class TypeStep extends /*#__PURE__*/ Schema.Opaque<TypeStep>()(/*#__PURE__*/ (() =>
+const _TypeStep = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** The font size, in px. */
     size: px,
@@ -58,8 +60,12 @@ export class TypeStep extends /*#__PURE__*/ Schema.Opaque<TypeStep>()(/*#__PURE_
     line: within(11, 96),
     /** The CSS weight. */
     weight
-  }))())
-{}
+  }))()
+
+/** One step of the type scale: size and line height in px, and weight. */
+export interface TypeStep extends Of<typeof _TypeStep> {}
+
+const TypeStepSchema: Schema.Codec<TypeStep> = _TypeStep
 
 /** A face as a look keeps it: its size in the type scale's range, its weight a CSS one, its line height 1 to 2.5. */
 const _LookFont =
@@ -68,8 +74,7 @@ const _LookFont =
 
 const LookFont: Schema.Codec<Text.Font> = _LookFont
 
-/** The half of a look that changes layout. Names and values follow r11's `look-tokens.json`. */
-export class Metrics extends /*#__PURE__*/ Schema.Opaque<Metrics>()(/*#__PURE__*/ (() =>
+const _Metrics = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** The face, with its file: the default is a Geist subset (11.6 KB woff2) named "Geist ED". */
     font: LookFont,
@@ -78,15 +83,15 @@ export class Metrics extends /*#__PURE__*/ Schema.Opaque<Metrics>()(/*#__PURE__*
     /** Two text levels for most labels (14 px, 12 px secondary) and a 20 px title. */
     type: Schema.Struct({
       /** Captions and the smallest notes. */
-      caption: TypeStep,
+      caption: TypeStepSchema,
       /** Running text. */
-      body: TypeStep,
+      body: TypeStepSchema,
       /** Labels on shapes and lines. */
-      label: TypeStep,
+      label: TypeStepSchema,
       /** Headings of groups and sections. */
-      heading: TypeStep,
+      heading: TypeStepSchema,
       /** A drawing's title. */
-      title: TypeStep
+      title: TypeStepSchema
     }),
     /** A 4 px grid; padding and margins are multiples of it. */
     space: Schema.Struct({
@@ -152,14 +157,14 @@ export class Metrics extends /*#__PURE__*/ Schema.Opaque<Metrics>()(/*#__PURE__*
     maxWidth: Schema.Record(Schema.String, room),
     /** The width a drawing gets when a draw gives none, in CSS px (near today's 816 in `standard`); `maxWidth` caps. */
     readingWidth: room
-  }))())
-{}
+  }))()
 
-/**
- * The half of a look that only paints: colours named by the contrast job they do (r11). Every text pair passes
- * 4.5:1 and APCA |Lc| >= 60, every line that identifies something 3:1, in light and dark (0 failures, r11).
- */
-export class Palette extends /*#__PURE__*/ Schema.Opaque<Palette>()(/*#__PURE__*/ (() =>
+/** The half of a look that changes layout. Names and values follow r11's `look-tokens.json`. */
+export interface Metrics extends Of<typeof _Metrics> {}
+
+const MetricsSchema: Schema.Codec<Metrics> = _Metrics
+
+const _Palette = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** The page behind everything. */
     canvas: Schema.String,
@@ -212,24 +217,31 @@ export class Palette extends /*#__PURE__*/ Schema.Opaque<Palette>()(/*#__PURE__*
       /** A line that leads nowhere. */
       deadEnd: Schema.String
     })
-  }))())
-{}
+  }))()
 
-/** A node outline as SVG path data in a unit box, stretched to the node's box. */
-export class ShapeDef extends /*#__PURE__*/ Schema.Opaque<ShapeDef>()(/*#__PURE__*/ (() =>
+/**
+ * The half of a look that only paints: colours named by the contrast job they do (r11). Every text pair passes
+ * 4.5:1 and APCA |Lc| >= 60, every line that identifies something 3:1, in light and dark (0 failures, r11).
+ */
+export interface Palette extends Of<typeof _Palette> {}
+
+const PaletteSchema: Schema.Codec<Palette> = _Palette
+
+const _ShapeDef = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** SVG path data in a unit box (0 to 1 each way). */
     path: Schema.String,
     /** Whether it is filled; an outline that is not is only stroked. */
     filled: opt(Schema.Boolean)
-  }))())
-{}
+  }))()
+
+/** A node outline as SVG path data in a unit box, stretched to the node's box. */
+export interface ShapeDef extends Of<typeof _ShapeDef> {}
 
 /** The Schema of a shape: SVG path data, and whether it is filled. */
-export const ShapeDefSchema: Schema.Codec<ShapeDef> = ShapeDef
+export const ShapeDefSchema: Schema.Codec<ShapeDef> = _ShapeDef
 
-/** A line end as SVG path data in a unit box, tip at (1, 0.5), drawn at `size` times the line width. */
-export class MarkerDef extends /*#__PURE__*/ Schema.Opaque<MarkerDef>()(/*#__PURE__*/ (() =>
+const _MarkerDef = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** SVG path data in a unit box, its tip at (1, 0.5). */
     path: Schema.String,
@@ -237,18 +249,15 @@ export class MarkerDef extends /*#__PURE__*/ Schema.Opaque<MarkerDef>()(/*#__PUR
     size: opt(within(1, 16)),
     /** Whether it is filled; one that is not is only stroked. */
     filled: opt(Schema.Boolean)
-  }))())
-{}
+  }))()
+
+/** A line end as SVG path data in a unit box, tip at (1, 0.5), drawn at `size` times the line width. */
+export interface MarkerDef extends Of<typeof _MarkerDef> {}
 
 /** The Schema of a line end: SVG path data, its size in line widths, and whether it is filled. */
-export const MarkerDefSchema: Schema.Codec<MarkerDef> = MarkerDef
+export const MarkerDefSchema: Schema.Codec<MarkerDef> = _MarkerDef
 
-/**
- * What a rule sets. Colours are palette names (`accent`, `categorical.3`, `danger`) or CSS colours. Its numbers are
- * any finite number, as Mermaid's CSS writes them; the styles `Testing.arbitrary` draws keep strokes to 8 px, dashes
- * to 16 and opacity 0 to 1.
- */
-export class Style extends /*#__PURE__*/ Schema.Opaque<Style>()(/*#__PURE__*/ (() =>
+const _Style = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** A shape's fill: a palette name, a CSS colour, or a gradient or pattern the look's `defs` name. */
     fill: opt(Schema.String),
@@ -282,24 +291,31 @@ export class Style extends /*#__PURE__*/ Schema.Opaque<Style>()(/*#__PURE__*/ ((
     weight: opt(Schema.Literals([400, 500, 600, 700])),
     /** The text's face, the body's or the mono one; applied before measuring. */
     font: opt(Schema.Literals(["body", "mono"]))
-  }).annotate({ identifier: "Style" }))())
-{}
+  }).annotate({ identifier: "Style" }))()
+
+/**
+ * What a rule sets. Colours are palette names (`accent`, `categorical.3`, `danger`) or CSS colours. Its numbers are
+ * any finite number, as Mermaid's CSS writes them; the styles `Testing.arbitrary` draws keep strokes to 8 px, dashes
+ * to 16 and opacity 0 to 1.
+ */
+export interface Style extends Of<typeof _Style> {}
 
 /** The Schema of what a rule sets. */
-export const StyleSchema: Schema.Codec<Style> = Style
+export const StyleSchema: Schema.Codec<Style> = _Style
 
-/** A style rule: the parts and marks it picks, and what it sets. */
-export class Rule extends /*#__PURE__*/ Schema.Opaque<Rule>()(/*#__PURE__*/ (() =>
+const _Rule = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** The parts and marks it picks, in the shared `Part.Select` language. */
     when: Part.Select,
     /** What it sets on them. */
-    set: Style
-  }).annotate({ identifier: "LookRule" }))())
-{}
+    set: StyleSchema
+  }).annotate({ identifier: "LookRule" }))()
+
+/** A style rule: the parts and marks it picks, and what it sets. */
+export interface Rule extends Of<typeof _Rule> {}
 
 /** The Schema of a style rule. */
-export const RuleSchema: Schema.Codec<Rule> = Rule
+export const RuleSchema: Schema.Codec<Rule> = _Rule
 
 /** A rule from what it picks and what it sets: `rule({ role: "edge" }, { stroke: "accent" })`. */
 export const rule = (when: Part.Select, set: Style): Rule => ({ when, set })
@@ -318,11 +334,7 @@ export interface Styles {
 /** What a rule sets that only a drawing can honour, since it changes what is measured or placed. */
 export type Shaping = "size" | "weight" | "font" | "shape" | "icon" | "head" | "tail"
 
-/**
- * Motion defaults: a transition's length (ms) and curve, and the preset a timeline's reveals and hides take when they
- * name none (`Motion.timeline`'s `reveal`).
- */
-export class Motion extends /*#__PURE__*/ Schema.Opaque<Motion>()(/*#__PURE__*/ (() =>
+const _Motion = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** A transition's length, in ms: 0 to 10,000. */
     duration: within(0, 10_000),
@@ -330,8 +342,15 @@ export class Motion extends /*#__PURE__*/ Schema.Opaque<Motion>()(/*#__PURE__*/ 
     easing: Motions.CurveSpecSchema,
     /** The preset reveals and hides take when they name none. */
     reveal: opt(Motions.PresetSchema)
-  }))())
-{}
+  }))()
+
+/**
+ * Motion defaults: a transition's length (ms) and curve, and the preset a timeline's reveals and hides take when they
+ * name none (`Motion.timeline`'s `reveal`).
+ */
+export interface Motion extends Of<typeof _Motion> {}
+
+const MotionSchema: Schema.Codec<Motion> = _Motion
 
 /**
  * A look's brand: an own string key every look carries, so a spread keeps it. Its Schema fills it in when decoding and
@@ -374,7 +393,7 @@ export interface Override {
  */
 export const OverrideSchema: Schema.Codec<Override, unknown> = /*#__PURE__*/ (() => {
   const part = <F extends Schema.Struct.Fields>(s: Schema.Struct<F>) => opt(s.mapFields(Struct.map(opt)))
-  const metrics = Metrics.fields
+  const metrics = _Metrics.fields
   return Schema.Struct({
     name: opt(Schema.String),
     metrics: opt(Schema.Struct({
@@ -392,49 +411,50 @@ export const OverrideSchema: Schema.Codec<Override, unknown> = /*#__PURE__*/ (()
       maxWidth: opt(metrics.maxWidth),
       readingWidth: opt(metrics.readingWidth)
     })),
-    light: part(Palette),
-    dark: part(Palette),
-    shapes: opt(Schema.Record(Schema.String, ShapeDef)),
-    markers: opt(Schema.Record(Schema.String, MarkerDef)),
-    motion: part(Motion),
-    rules: opt(Schema.Array(Rule)),
+    light: part(_Palette),
+    dark: part(_Palette),
+    shapes: opt(Schema.Record(Schema.String, ShapeDefSchema)),
+    markers: opt(Schema.Record(Schema.String, MarkerDefSchema)),
+    motion: part(_Motion),
+    rules: opt(Schema.Array(RuleSchema)),
     defs: opt(Defs.Defs)
   }).annotate({ identifier: "LookOverride" })
 })()
 
-/**
- * A look. Its `defs` name gradients and patterns a fill may name instead of a colour, and effects a rule's `effect`
- * names; their colours are tokens or CSS colours, so the dark palette repaints them too.
- */
-export class Look extends /*#__PURE__*/ Schema.Opaque<Look>()(/*#__PURE__*/ (() =>
+const _Look = /*#__PURE__*/ (() =>
   Schema.Struct({
     /** The brand `isLook` checks: every look has it, whatever made it. */
     [TypeId]: Schema.tagDefaultOmit(TypeId),
     /** Its name, recorded on every scene drawn in it. */
     name: Schema.String,
     /** The half that changes layout: faces, type scale, spacing, strokes, corners, widths. */
-    metrics: Metrics,
+    metrics: MetricsSchema,
     /** The light palette. */
-    light: Palette,
+    light: PaletteSchema,
     /** A dark palette over the same metrics; writers switch between them without new layout. */
-    dark: Schema.optional(Palette),
+    dark: Schema.optional(PaletteSchema),
     /** Node outlines by name, besides the native ones (`NATIVE_SHAPES`). */
-    shapes: Schema.Record(Schema.String, ShapeDef),
+    shapes: Schema.Record(Schema.String, ShapeDefSchema),
     /** Line ends by name. */
-    markers: Schema.Record(Schema.String, MarkerDef),
+    markers: Schema.Record(Schema.String, MarkerDefSchema),
     /** Motion defaults: a transition's length and curve, and the reveal preset. */
-    motion: Motion,
+    motion: MotionSchema,
     /** Style rules, least specific first among equals in order. */
-    rules: Schema.Array(Rule),
+    rules: Schema.Array(RuleSchema),
     /** Per-type refinements, by type name. */
     types: Schema.optional(Schema.Record(Schema.String, OverrideSchema)),
     /** Gradients, patterns and effects by name. */
     defs: Schema.optional(Defs.Defs)
-  }).annotate({ identifier: "Look" }))())
-{}
+  }).annotate({ identifier: "Look" }))()
+
+/**
+ * A look. Its `defs` name gradients and patterns a fill may name instead of a colour, and effects a rule's `effect`
+ * names; their colours are tokens or CSS colours, so the dark palette repaints them too.
+ */
+export interface Look extends Of<typeof _Look> {}
 
 /** The Schema of a look, for files, tools and a board's restyle: its numbers keep the ranges each field states. */
-export const LookSchema: Schema.Codec<Look, unknown> = Look
+export const LookSchema: Schema.Codec<Look, unknown> = _Look
 
 /** What `derive` builds a look from: one brand colour, and optionally a name, a background, a font, a density and rules. */
 export interface Brand {

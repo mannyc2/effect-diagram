@@ -171,7 +171,7 @@ const viewOf = (step: CameraStep, scene: Scene.Scene, home: Box): View => {
   const pad = nonNeg(step.padding, PADDING)
   const f = step.frame
   const box = f === "all"
-    ? Scene.boundsOf(scene, Array.map(scene.marks, (m) => m.id), pad)
+    ? Scene.boundsOf(scene, undefined, pad)
     : isBox(f)
     ? mapped({ x: f.x - pad, y: f.y - pad, width: f.width + 2 * pad, height: f.height + 2 * pad }, scene.camera)
     : names(scene, f)

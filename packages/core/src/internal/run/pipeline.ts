@@ -341,8 +341,10 @@ class PreparedScene extends Inspectable.Class implements Visual.PreparedVisual {
   }
   boxOf(ref: Visual.Ref | string): Option.Option<Scene.Box> {
     const id = typeof ref === "string" ? ref : ref.id
-    const named = Array.some(this.scene.marks, (m) => m.id === id || m.part === id || m.group === id) ||
-      Array.some(this.scene.groups ?? [], (g) => g.id === id)
+    const named = Option.isSome(Scene.find(this.scene, id)) ||
+      Scene.ofPart(this.scene, id).length > 0 ||
+      Array.some(this.scene.groups ?? [], (g) => g.id === id) ||
+      Array.some(this.scene.marks, (m) => m.group === id)
     return named ? Option.some(Scene.boundsOf(this.scene, [id], 0)) : Option.none()
   }
   toJSON(): unknown {

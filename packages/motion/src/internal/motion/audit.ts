@@ -95,32 +95,19 @@ export const runsOf = <A>(samples: ReadonlyArray<Sample<A>>): ReadonlyArray<Run<
   return [...out, ...open.values()]
 }
 
-/** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
-/** Where a mark is drawn in its scene's frame: its box through every map (its own, its groups', the camera's). */
-const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Scene.Box =>
-  Scene.bounds([{ ...m, transform: Scene.worldTransform(scene, m), pose: undefined }])
-
-/**
- * The scene without its text that lies wholly outside its frame: what a camera crops away (or a scene's edge) leaves
- * nothing to read, so nothing to check. Text partly in the frame stays, and is checked.
- */
-const onFrame = (scene: Scene.Scene): Scene.Scene => {
-  const w = scene.width
-  const h = scene.height
-  const seen = (b: Scene.Box) => b.x < w && b.y < h && b.x + b.width > 0 && b.y + b.height > 0
-  const marks = Array.filter(scene.marks, (m) => m._tag !== "Text" || seen(drawnBox(scene, m)))
-  return marks.length === scene.marks.length ? scene : { ...scene, marks }
-}
+const AUDIT_CHECKS = ["small-text", "outside-safe-area"] as const
 
 const sampled = (
   timeline: Motion.Timeline,
   times: ReadonlyArray<number>,
   lint: Scene.LintOptions
-): ReadonlyArray<Motion.Finding> =>
-  Array.map(
-    runsOf(Array.map(times, (t) => ({ at: t, problems: Scene.lint(onFrame(timeline.at(t)), lint) }))),
+): ReadonlyArray<Motion.Finding> => {
+  const opts: Scene.LintOptions = { ...lint, checks: AUDIT_CHECKS, inFrame: true }
+  return Array.map(
+    runsOf(Array.map(times, (t) => ({ at: t, problems: Scene.lint(timeline.at(t), opts) }))),
     (run): Motion.Finding => ({ start: run.first, end: run.last, problem: run.problem })
   )
+}
 
 /** The names a step gives, each with where it is in the step. */
 const namesOf = (step: Spot["step"]): ReadonlyArray<readonly [string, string]> => {

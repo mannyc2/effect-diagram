@@ -94,11 +94,9 @@ export const cameraText = <M, E>(
       const said = (m: Scene.Mark) =>
         ids.has(m.id)
       const small = Array.findFirst(end.marks, (m) => {
-        if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty) || !inFrame(end, drawnBox(end, m))) {
-          return false
-        }
+        if (m._tag !== "Text" || !Array.some(m.lines, String.isNonEmpty) || said(m)) return false
         const size = drawnSize(end, m)
-        return globalThis.Number.isFinite(size) && size < minText && !said(m)
+        return globalThis.Number.isFinite(size) && size < minText && inFrame(end, drawnBox(end, m))
       })
       if (Option.isSome(small) && small.value._tag === "Text") {
         const size = Number.round(drawnSize(end, small.value), 1)
@@ -135,6 +133,43 @@ const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, ReadonlyArray<Scene.Bo
   return out
 }
 
+/** Spatial index over `from`'s boxes so `~from` membership checks stay O(1) on large scenes. */
+interface StoodIndex {
+  readonly all: ReadonlyArray<Scene.Box>
+  readonly has: (box: Scene.Box) => boolean
+}
+
+const stoodIndex = (from: ReadonlyMap<string, ReadonlyArray<Scene.Box>>): StoodIndex => {
+  const all: Array<Scene.Box> = []
+  const grid = new Map<string, Array<Scene.Box>>()
+  for (const boxes of from.values()) {
+    for (const b of boxes) {
+      all.push(b)
+      if (Math.abs(b.x) < 1e5 && Math.abs(b.y) < 1e5) {
+        const key = `${Math.round(b.x)},${Math.round(b.y)}`
+        const list = grid.get(key)
+        if (list === undefined) grid.set(key, [b])
+        else list.push(b)
+      }
+    }
+  }
+  const has = (box: Scene.Box): boolean => {
+    if (all.length <= 32 || Math.abs(box.x) >= 1e5 || Math.abs(box.y) >= 1e5) {
+      return Array.some(all, (p) => sameBox(box, p))
+    }
+    const rx = Math.round(box.x)
+    const ry = Math.round(box.y)
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const list = grid.get(`${rx + dx},${ry + dy}`)
+        if (list !== undefined && Array.some(list, (p) => sameBox(box, p))) return true
+      }
+    }
+    return false
+  }
+  return { all, has }
+}
+
 /**
  * The first mark of a frame between two scenes drawn neither where it starts nor where it ends. One that leaves is
  * `from`'s, renamed `id~from` when `to` has that id too; any other is `to`'s, or `from`'s that `to` lacks (`id~n`
@@ -145,27 +180,25 @@ const boxesOf = (scene: Scene.Scene): ReadonlyMap<string, ReadonlyArray<Scene.Bo
 const slid = (
   from: ReadonlyMap<string, ReadonlyArray<Scene.Box>>,
   to: ReadonlyMap<string, ReadonlyArray<Scene.Box>>,
+  stood: StoodIndex,
   frame: Scene.Scene
 ): Option.Option<string> => {
-  const stood = Array.flatten(Array.fromIterable(from.values()))
-  return Array.findFirst(
-    Array.map(frame.marks, (m) => {
-      // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
-      const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
-      const was = from.get(own) ?? []
-      const now = to.get(own) ?? []
-      const box = drawnBox(frame, m)
-      const at = (places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))
-      if (was.length + now.length === 0) return Option.some(`${m.id} is in neither scene`)
-      if (at(was) || (at(now) && (!String.endsWith(m.id, "~from") || at(stood)))) return Option.none()
-      const where = Array.join(
-        Array.map([box.x, box.y, box.width, box.height], (n) => `${Number.round(n, 2)}`),
-        ", "
-      )
-      return Option.some(`${m.id} is drawn at ${where}, neither where it starts nor where it ends`)
-    }),
-    Option.isSome
-  ).pipe(Option.flatten)
+  const at = (box: Scene.Box, places: ReadonlyArray<Scene.Box>) => Array.some(places, (p) => sameBox(box, p))
+  for (const m of frame.marks) {
+    // A mark one of the scenes draws under this very id is itself, whatever its id ends in: a part named `~0`.
+    const own = from.has(m.id) || to.has(m.id) ? m.id : String.replace(m.id, /~(from|\d+)$/, "")
+    const was = from.get(own) ?? []
+    const now = to.get(own) ?? []
+    if (was.length + now.length === 0) return Option.some(`${m.id} is in neither scene`)
+    const box = drawnBox(frame, m)
+    if (at(box, was) || (at(box, now) && (!String.endsWith(m.id, "~from") || stood.has(box)))) continue
+    const where = Array.join(
+      Array.map([box.x, box.y, box.width, box.height], (n) => `${Number.round(n, 2)}`),
+      ", "
+    )
+    return Option.some(`${m.id} is drawn at ${where}, neither where it starts nor where it ends`)
+  }
+  return Option.none()
 }
 
 /**
@@ -212,10 +245,11 @@ export const reducedCuts = <M, E>(
         const frames = yield* played(Motion.reduced(Transition.between(from, to, { duration: 400 })))
         const was = boxesOf(from)
         const now = boxesOf(to)
+        const stood = stoodIndex(was)
         for (const [i, frame] of frames.entries()) {
           // The first and the last frame are the two scenes themselves.
           if (frame === from || frame === to) continue
-          const why = slid(was, now, frame)
+          const why = slid(was, now, stood, frame)
           yield* brokenIf({ from: a, to: b, frame: i }, why)
         }
       }),

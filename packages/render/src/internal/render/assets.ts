@@ -5,6 +5,7 @@
  * file layer is `assetFiles.ts`, so a page that writes SVG (a board among them) loads no `FileSystem` or `Path`.
  * `Assets.ts` re-exports both.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Cache from "effect/Cache"
@@ -12,6 +13,7 @@ import * as Context from "effect/Context"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -93,11 +95,71 @@ export class ResolveImage extends /*#__PURE__*/ Request.TaggedClass("ResolveImag
   AssetError
 > {}
 
+/** The cache's name in what it tells a sink. */
+const CACHE = "render/assets"
+
+/** The longest key an event names an address by. */
+const KEY_LENGTH = 200
+
+/**
+ * An address as an event names it, with nothing secret in it: a data URL by its kind and length, a web address by its
+ * scheme, host and path (no credentials, query or fragment), any other without its query or fragment; at most 200
+ * characters.
+ */
+export const keyOf = (href: string): string => {
+  const data = parseDataUrl(href)
+  if (data !== undefined) return `data:${data.kind} (${href.length} characters)`
+  const web = /^https?:/i.test(href) ? Url.fromString(href) : undefined
+  const key = web !== undefined && Result.isSuccess(web)
+    ? `${web.success.protocol}//${web.success.host}${web.success.pathname}`
+    : String.replace(href, /[?#][\s\S]*$/, "")
+  return key.length > KEY_LENGTH ? `${String.slice(key, 0, KEY_LENGTH - 1)}…` : key
+}
+
+/** The requests a cache of `size` keys drops, oldest first, to take one more within `capacity`. */
+const dropped = (keys: Iterable<ResolveImage>, size: number, capacity: number): Array<ResolveImage> => {
+  const out: Array<ResolveImage> = []
+  for (const key of keys) {
+    if (out.length >= size + 1 - capacity) break
+    out.push(key)
+  }
+  return out
+}
+
+/**
+ * `Cache.get`, told to `sink` as `CacheOp`s of `render/assets`, keyed by the address (`keyOf`): a `hit` when the cache
+ * holds the address (read, or being read), else a `miss`, an `evict` for each oldest address it drops to make room
+ * (a cache past its capacity drops the oldest), and a `store` of the bytes it read and keeps (what fails is not kept).
+ */
+const observedGet = (
+  cache: Cache.Cache<ResolveImage, Resolved, AssetError>,
+  request: ResolveImage,
+  capacity: number,
+  sink: Observe.Sink
+): Effect.Effect<Resolved, AssetError> =>
+  Effect.gen(function*() {
+    const key = keyOf(request.href)
+    if (yield* Cache.has(cache, request)) {
+      sink.emit({ _tag: "CacheOp", cache: CACHE, op: "hit", key })
+      return yield* Cache.get(cache, request)
+    }
+    const size = yield* Cache.size(cache)
+    const evicted = size >= capacity ? dropped(yield* Cache.keys(cache), size, capacity) : []
+    sink.emit({ _tag: "CacheOp", cache: CACHE, op: "miss", key })
+    const exit = yield* Effect.exit(Cache.get(cache, request))
+    for (const old of evicted) sink.emit({ _tag: "CacheOp", cache: CACHE, op: "evict", key: keyOf(old.href) })
+    if (Exit.isSuccess(exit)) {
+      sink.emit({ _tag: "CacheOp", cache: CACHE, op: "store", key, size: exit.value.bytes.length })
+    }
+    return yield* exit
+  })
+
 /**
  * The service over `load`: each address read once through a `RequestResolver` whose requests are kept in a cache
  * (`RequestResolver.asCache`), so lookups asked at once are one read and a later frame's lookup is none; what reads is
  * kept, and what fails is tried again next time (a failure is kept for no time, which `withCache` cannot say). `check`
- * is asked of every picture's bytes, a raster data URL's (decoded here, never through `load`) among them.
+ * is asked of every picture's bytes, a raster data URL's (decoded here, never through `load`) among them. Each lookup
+ * reads the sink in effect once: under one that takes `CACHE`, it is told (`observedGet`).
  */
 export const make = (
   load: (href: string) => Effect.Effect<Uint8Array, AssetError>,
@@ -113,7 +175,11 @@ export const make = (
       }
     ),
     (cache) => {
-      const resolve = (href: string) => Cache.get(cache, new ResolveImage({ href }))
+      const resolve = (href: string) =>
+        Effect.flatMap(Observe.bound(Observe.CACHE), (sink) => {
+          const request = new ResolveImage({ href })
+          return sink === undefined ? Cache.get(cache, request) : observedGet(cache, request, capacity, sink)
+        })
       return Assets.of({
         resolve,
         probe: (href) =>

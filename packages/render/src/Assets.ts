@@ -8,7 +8,8 @@
  * Each layer reads an address once and keeps what it read, so the frames of a video load a picture once: a lookup is a
  * `ResolveImage` request to the layer's `RequestResolver`, kept in a cache (`RequestResolver.asCache`), so lookups
  * asked at once are one read and a later one is none; a failed read is tried again. Raster data URLs decode in place,
- * with or without a service.
+ * with or without a service. Under a sink that takes `CACHE` (`Observe.Current`), each lookup is told as cache
+ * operations of `render/assets` (hit, miss, store, evict), each keyed by its address with no query or credentials.
  *
  * Writers read the service where the program has one (`Effect.serviceOption`) and need it nowhere else:
  * `Svg.writeSelfContained` inlines pictures as data URLs, and `Png` hands the rasterizer their bytes beside the SVG,

@@ -35,7 +35,55 @@ export interface Kind {
   readonly alike: (a: Mark, b: Mark) => boolean
 }
 
-/** The pairs (with each target's index), the targets left unpaired (entering) and the sources (leaving). */
+/** One match's say in a pairing: the pairs it made, the source marks still unpaired after it, and its ms. */
+export interface RuleTally {
+  readonly rule: string
+  readonly matched: number
+  readonly missed: number
+  readonly ms: number
+}
+
+/** What a pairing tells of itself when asked: each match it ran, in order, timed by `now` (ms). */
+export interface PairTally {
+  readonly now: () => number
+  readonly rules: Array<RuleTally>
+}
+
+/** Each match's name as a tally gives it. */
+const RULE: { readonly [K in Match]: string } = {
+  id: "by-id",
+  part: "by-part",
+  key: "by-key",
+  row: "by-row",
+  near: "by-nearness"
+}
+
+/** When a match begins by the tally's clock: 0 with no tally, which reads no clock. */
+const begin = (tally: PairTally | undefined): number => (tally === undefined ? 0 : tally.now())
+
+/**
+ * A match that ran told to `tally`: the pairs it added since `paired`, and the sources still unpaired. With no tally,
+ * nothing: one comparison.
+ */
+const told = (
+  tally: PairTally | undefined,
+  rule: string,
+  start: number,
+  paired: number,
+  pairs: ReadonlyArray<unknown>,
+  usedFrom: Uint8Array
+): void => {
+  if (tally === undefined) return
+  let missed = 0
+  for (const used of usedFrom) if (used === 0) missed++
+  tally.rules.push({ rule, matched: pairs.length - paired, missed, ms: tally.now() - start })
+}
+
+/**
+ * The pairs (with each target's index), the targets left unpaired (entering) and the sources (leaving). Given a
+ * `tally`, each match that runs is told to it (`RuleTally`): the given splits (`by-split`), a key function
+ * (`by-function`), then each of `match`'s in order (`by-id`, `by-part`, `by-key`, `by-row`, `by-nearness`).
+ */
 export const pair = (
   from: ReadonlyArray<Mark>,
   to: ReadonlyArray<Mark>,
@@ -43,7 +91,8 @@ export const pair = (
     readonly match?: Match | ReadonlyArray<Match> | ((mark: Mark) => string | undefined) | undefined
     readonly splits?: ReadonlyArray<{ readonly whole: string; readonly pieces: ReadonlyArray<string> }> | undefined
   },
-  kind?: Kind
+  kind?: Kind,
+  tally?: PairTally
 ) => {
   const pairs: Array<readonly [Mark, Mark, number]> = []
   const usedFrom = new Uint8Array(from.length)
@@ -70,12 +119,15 @@ export const pair = (
       marks,
       (m, i) => (names.includes(m.id) || (m.part !== undefined && names.includes(m.part)) ? [i] : [])
     )
-  for (const { pieces, whole } of options.splits ?? []) {
+  const splits = options.splits ?? []
+  const splitAt = begin(tally)
+  for (const { pieces, whole } of splits) {
     const wf = named(from, [whole])[0]
     const wt = named(to, [whole])[0]
     if (wf !== undefined) { for (const j of named(to, pieces)) if (fits(wf, j)) link(wf, j) }
     if (wt !== undefined) { for (const i of named(from, pieces)) if (!usedFrom[i] && allows(i, wt)) link(i, wt) }
   }
+  if (splits.length > 0) told(tally, "by-split", splitAt, 0, pairs, usedFrom)
   const byKey = (key: (m: Mark) => string | undefined) => {
     // The targets waiting under each key, in order, with how many at the front are taken.
     const waiting = new Map<string, { readonly js: Array<number>; taken: number }>()
@@ -112,11 +164,19 @@ export const pair = (
       if (!usedFrom[i] && best.j >= 0) link(i, best.j)
     })
   const match = options.match
-  if (typeof match === "function") byKey(match)
+  if (typeof match === "function") {
+    const at = begin(tally)
+    const paired = pairs.length
+    byKey(match)
+    told(tally, "by-function", at, paired, pairs, usedFrom)
+  }
   for (const kind of typeof match === "function" ? [] : match === undefined ? DEFAULT : Array.ensure(match)) {
+    const at = begin(tally)
+    const paired = pairs.length
     if (kind === "key") byKey(sameWords)
     if (kind === "near") nearest()
     else byKey(keyOf(kind))
+    told(tally, RULE[kind], at, paired, pairs, usedFrom)
   }
   return {
     pairs,

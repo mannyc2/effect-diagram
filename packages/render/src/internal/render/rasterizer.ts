@@ -81,10 +81,13 @@ export interface RasterizeOptions {
  * itself, keyed by that address: resvg asks for those alone, so a picture named by a relative path or a bare name is
  * not drawn. An address on a domain that never resolves (`.invalid`, RFC 2606) is one nothing fetches. `session`,
  * where a rasterizer has one, opens a session for many frames; without it, `Frames` rasterizes each frame as a PNG.
+ * `engine` names what draws, for what `Png` and `Frames` tell a sink (`Observe`): `Png`'s layers give `resvg-wasm`,
+ * `resvg-wasm-pool` and `resvg-native`.
  */
 export class Rasterizer extends /*#__PURE__*/ Context.Service<Rasterizer, {
   readonly rasterize: (svg: string, options: RasterizeOptions) => Effect.Effect<Uint8Array, PngError>
   readonly session?: ((options: SessionOptions) => Effect.Effect<Session, PngError, Scope.Scope>) | undefined
+  readonly engine?: string | undefined
 }>()("effect-diagram/Png/Rasterizer") {}
 
 export const badScale = (scale: number): PngError | undefined =>

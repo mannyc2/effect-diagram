@@ -10,7 +10,14 @@
  * `1 − p`, target at `p`); from `duration` on, the scene is `to` itself (s4). Transforms move in polar form;
  * outlines morph with every corner kept and their windings matched; a text's colour can be held legible against what
  * it stands on.
+ *
+ * Given a sink, a transition tells how it was built, once, as it is built (never per frame): under `MATCH`, one
+ * `MatchStat` of `morph` for each match that paired marks (`by-split`, `by-function`, `by-id`, `by-part`, `by-key`,
+ * `by-row`, `by-nearness`) and for the marks left to enter and to leave (`unpaired-enter`, `unpaired-exit`); under
+ * `WIDE`, one wide event, `morph/build`, with those counts and its shapes' outlines (matched, cross-faded, their
+ * contours, those grown from a point or brought to a new count of points, and the points).
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -21,7 +28,7 @@ import type { Match } from "./blend.ts"
 import { clamp01, lerp } from "./curve.ts"
 import { floored, identity, isShape, mixMarks, sameCounts, type Shape } from "./marks.ts"
 import { ID, mix, type TransformOptions } from "./matrix.ts"
-import { pairOutlines } from "./outline.ts"
+import { type Paired, pairOutlines } from "./outline.ts"
 import {
   background,
   type Contrast,
@@ -35,7 +42,7 @@ import {
   seen,
   type Space
 } from "./paint.ts"
-import { type Kind, pair } from "./pair.ts"
+import { type Kind, pair, type PairTally } from "./pair.ts"
 
 type Mark = Scene.Mark
 type Tween = (p: number, out: Array<Mark>) => void
@@ -60,13 +67,49 @@ export interface Plan extends TransformOptions {
 }
 
 /**
+ * What a transition's shape pairs did, counted as it is built: outlines matched point by point, outlines cross-faded
+ * as no match was found, the contours matched, those one shape lacks (grown from a point), those brought to a count
+ * of points other than their own (cut, closed or retraced), and the points each matched outline moves.
+ */
+interface OutlineTally {
+  outlinesAligned: number
+  outlinesFaded: number
+  contours: number
+  contoursGrown: number
+  contoursResampled: number
+  points: number
+}
+
+/**
  * What every tween of one transition shares: the palettes' tokens, how the transition's one palette reads a paint
- * (and names a mix), and how colours, transforms and outlines move.
+ * (and names a mix), how colours, transforms and outlines move, and, when a sink asks, the outlines' tally.
  */
 interface Ctx {
   readonly tokens: (k: string) => boolean
   readonly paints: Paints
   readonly plan: Plan
+  readonly outlines: OutlineTally | undefined
+}
+
+/** A shape pair's outlines, `pairs` as they were matched (none when they could not be), counted. */
+const tallied = (
+  tally: OutlineTally,
+  oa: Scene.Outline,
+  ob: Scene.Outline,
+  pairs: ReadonlyArray<Paired> | undefined
+): void => {
+  if (pairs === undefined) {
+    tally.outlinesFaded++
+    return
+  }
+  tally.outlinesAligned++
+  tally.contours += pairs.length
+  tally.contoursGrown += Math.abs(oa.contours.length - ob.contours.length)
+  Array.forEach(pairs, (q, k) => {
+    tally.points += q.from.length / 2
+    const own = q.from.length === oa.contours[k]?.points.length && q.to.length === ob.contours[k]?.points.length
+    if (!own) tally.contoursResampled++
+  })
 }
 
 const sameList = <A>(a: ReadonlyArray<A> | undefined, b: ReadonlyArray<A> | undefined) =>
@@ -174,6 +217,7 @@ const morph = (a: Shape, b: Shape, ctx: Ctx): Tween => {
   const oa = Scene.outline(a)
   const ob = Scene.outline(b)
   const pairs = pairOutlines(oa, ob, ctx.plan.resample)
+  if (ctx.outlines !== undefined) tallied(ctx.outlines, oa, ob, pairs)
   if (pairs === undefined) return crossFade<Mark>(a, b)
   if (b._tag === "Path" && Array.every(pairs, (q) => sameList(q.from, q.to))) return painted(a, b, () => b, ctx)
   const base = identity(b)
@@ -377,6 +421,80 @@ const mergeGroups = (from: Scene.Scene, to: Scene.Scene) => {
   return { groups: extra.length === 0 ? to.groups : [...(to.groups ?? []), ...extra], rename }
 }
 
+/** A build a sink watches: the sink, when it began by the sink's clock, and the pairing's and outlines' tallies. */
+interface Watch {
+  readonly sink: Observe.Sink
+  readonly start: number
+  readonly pairs: PairTally
+  readonly outlines: OutlineTally
+}
+
+/** A watch over a build, under a sink that takes `MATCH` or `WIDE`; none under any other, which makes nothing. */
+const watching = (sink: Observe.Sink | undefined): Watch | undefined => {
+  if (sink === undefined || (sink.mask & (Observe.MATCH | Observe.WIDE)) === 0) return undefined
+  const now = Observe.clockOf(sink)
+  return {
+    sink,
+    start: now(),
+    pairs: { now, rules: [] },
+    outlines: {
+      outlinesAligned: 0,
+      outlinesFaded: 0,
+      contours: 0,
+      contoursGrown: 0,
+      contoursResampled: 0,
+      points: 0
+    }
+  }
+}
+
+/** How a build came out, as it tells it: its form, its marks and pairs, and its length. */
+interface Outcome {
+  readonly form: "full" | "reduced"
+  readonly from: number
+  readonly to: number
+  readonly paired: number
+  readonly entering: number
+  readonly leaving: number
+  readonly durationMs: number
+}
+
+/**
+ * A build told once it is done: each match's `MatchStat` and the unpaired marks' (`MATCH`; a pair an earlier match
+ * made stands, so none is overridden; `missed` is the source marks still unpaired after it), and one `morph/build`
+ * wide event (`WIDE`) with its ms by the sink's clock.
+ */
+const tell = ({ outlines, pairs, sink, start }: Watch, outcome: Outcome): void => {
+  if ((sink.mask & Observe.MATCH) !== 0) {
+    for (const r of pairs.rules) {
+      sink.emit({
+        _tag: "MatchStat",
+        subsystem: "morph",
+        rule: r.rule,
+        matched: r.matched,
+        missed: r.missed,
+        overridden: 0,
+        ns: r.ms * 1_000_000
+      })
+    }
+    const unpaired = [["unpaired-enter", outcome.entering], ["unpaired-exit", outcome.leaving]] as const
+    for (const [rule, matched] of unpaired) {
+      sink.emit({ _tag: "MatchStat", subsystem: "morph", rule, matched, missed: 0, overridden: 0 })
+    }
+  }
+  if ((sink.mask & Observe.WIDE) !== 0) {
+    const byRule: Record<string, number> = {}
+    for (const r of pairs.rules) byRule[r.rule] = (byRule[r.rule] ?? 0) + r.matched
+    sink.emit({
+      _tag: "WideEvent",
+      unit: "morph/build",
+      ms: pairs.now() - start,
+      ok: true,
+      fields: { ...outcome, ...byRule, ...outlines }
+    })
+  }
+}
+
 /** A transition as this module builds it: its length in ms and the scene at any ms. */
 export interface Built {
   readonly durationMs: number
@@ -423,8 +541,18 @@ const textColours = (
     return [[b.id, x, y, floor] as const]
   })
 
-/** A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). */
-export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: Kind): Built => {
+/**
+ * A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). Given a sink that takes `MATCH` or
+ * `WIDE`, how it was built is told once, as it is built (`tell`); the frames it samples tell nothing.
+ */
+export const between = (
+  from: Scene.Scene,
+  to: Scene.Scene,
+  plan: Plan,
+  kind?: Kind,
+  sink?: Observe.Sink
+): Built => {
+  const watch = watching(sink)
   const duration = plan.durationMs
   const ease = plan.ease
   const { defs, fromMarks, palette } = mergePalettes(from, to)
@@ -432,8 +560,13 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
   // that frame's palette alone.
   const mixes = new Map<string, Scene.Swatch>()
   const paints = paintsOf([from, to], palette, mixes)
-  const ctx: Ctx = { tokens: (k) => Record.has(from.palette, k) || Record.has(to.palette, k), paints, plan }
-  const { entering, leaving, pairs } = pair(fromMarks, to.marks, plan, kind)
+  const ctx: Ctx = {
+    tokens: (k) => Record.has(from.palette, k) || Record.has(to.palette, k),
+    paints,
+    plan,
+    outlines: watch?.outlines
+  }
+  const { entering, leaving, pairs } = pair(fromMarks, to.marks, plan, kind, watch?.pairs)
   const ids = new Set(Array.map(to.marks, (m) => m.id))
   // A leaving mark is drawn through the earlier scene's groups, never the later's of the same name.
   const merged = mergeGroups(from, to)
@@ -448,6 +581,17 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
     const k = list.length
     list.push(k === 0 ? tweenOf(a, b, ctx) : after(tweenOf(a, b, ctx), (m) => ({ ...m, id: `${m.id}~${k}` })))
     tweens.set(j, list)
+  }
+  if (watch !== undefined) {
+    tell(watch, {
+      form: kind === undefined ? "full" : "reduced",
+      from: fromMarks.length,
+      to: to.marks.length,
+      paired: pairs.length,
+      entering: entering.length,
+      leaving: leaving.length,
+      durationMs: duration
+    })
   }
   const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, paints)
   const rank = new Map(Array.map(entering, (j, k) => [j, k]))
@@ -498,14 +642,21 @@ export const between = (from: Scene.Scene, to: Scene.Scene, plan: Plan, kind?: K
 
 /**
  * A transition's reduced form: marks that stay put stay, everything else cross-fades over `fade` ms (or the whole
- * transition when it is shorter), evenly. Its length is the transition's.
+ * transition when it is shorter), evenly. Its length is the transition's. Given `sink`, its build is told as
+ * `between`'s is.
  */
-export const softly = (from: Scene.Scene, to: Scene.Scene, plan: Plan, fade: number): Built => ({
+export const softly = (from: Scene.Scene, to: Scene.Scene, plan: Plan, fade: number, sink?: Observe.Sink): Built => ({
   durationMs: plan.durationMs,
-  sample: between(from, to, {
-    ...plan,
-    durationMs: Math.min(fade, plan.durationMs),
-    ease: clamp01,
-    staggerMs: 0
-  }, standing).sample
+  sample: between(
+    from,
+    to,
+    {
+      ...plan,
+      durationMs: Math.min(fade, plan.durationMs),
+      ease: clamp01,
+      staggerMs: 0
+    },
+    standing,
+    sink
+  ).sample
 })

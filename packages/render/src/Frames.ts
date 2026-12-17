@@ -38,11 +38,14 @@
  *
  * The stream records `frames.render.duration` (ms a drawn frame took), `frames.repeat.count` (frames that repeat the
  * one before) and `frames.buffer.allocated.bytes` (bytes of frames drawn into a new buffer, not one given back) as
- * `effect/Metric`s (`metrics`).
+ * `effect/Metric`s (`metrics`). Under a sink that takes `WIDE` (`Observe.Current`, read once as the stream opens), the
+ * stream is one wide event, `frames/batch`, told once it ends: its frames drawn and repeated, its layers, sizes, bytes
+ * and what drew them.
  *
  * @stability unstable
  * @since 1.0.0
  */
+import * as Observe from "@effect-diagram/doc/Observe"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import type * as Viewport from "@effect-diagram/scene/Viewport"
@@ -50,6 +53,7 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"
@@ -208,11 +212,101 @@ interface Read {
 const KEPT_SCENES = 1024
 
 /**
+ * What a stream of frames did, counted as it goes for the one wide event it tells a sink that takes `WIDE`
+ * (`frames/batch`, once it ends): when it began by the fiber's clock, the frames drawn and repeated, the layers drawn
+ * once to paste, the last drawn frame's size in device pixels, and the bytes drawn into a buffer of their own or into
+ * one given back.
+ */
+interface Batch {
+  readonly sink: Observe.Sink
+  readonly start: number
+  drawn: number
+  repeated: number
+  layers: number
+  width: number
+  height: number
+  allocatedBytes: number
+  refilledBytes: number
+}
+
+/** A drawn frame, counted. */
+const counted = (batch: Batch, raster: Png.Raster): void => {
+  batch.drawn++
+  batch.width = raster.width
+  batch.height = raster.height
+  if (raster.filled === true) batch.refilledBytes += raster.data.byteLength
+  else batch.allocatedBytes += raster.data.byteLength
+}
+
+/** A rate in frames a second. */
+const perSecond = (rate: Units.Fps): number => (typeof rate === "number" ? rate : rate[0] / rate[1])
+
+/** A batch to count, begun now by the fiber's clock, under a sink that takes `WIDE`; none under none. */
+const batchOf = (sink: Observe.Sink | undefined): Effect.Effect<Batch | undefined> =>
+  sink === undefined ? Effect.undefined : Effect.map(Clock.currentTimeMillis, (start) => ({
+    sink,
+    start,
+    drawn: 0,
+    repeated: 0,
+    layers: 0,
+    width: 0,
+    height: 0,
+    allocatedBytes: 0,
+    refilledBytes: 0
+  }))
+
+/** What a stream was drawn with, as its wide event tells it. */
+interface Drawn {
+  readonly frames: number
+  readonly fps: number
+  readonly scale: number
+  readonly format: Png.Format
+  readonly reuse: string
+  readonly engine: Png.Rasterizer["Service"]
+  readonly concurrency: number
+  readonly pictures: number
+  readonly fonts: number
+  readonly grains: number
+}
+
+/**
+ * `frames`, told to the batch's sink as one wide event (`frames/batch`) once the stream ends, however early: its ms by
+ * the fiber's clock, whether it ended without a failure, what it was drawn with (the rasterizer's engine, `custom`
+ * for one of a program's own, and whether it opened a session) and what it drew.
+ */
+const batchTold = <E, R>(
+  frames: Stream.Stream<Frame, E, R>,
+  batch: Batch,
+  { engine: r, ...drawn }: Drawn
+): Stream.Stream<Frame, E, R> =>
+  Stream.onExit(frames, (exit) =>
+    Effect.map(Clock.currentTimeMillis, (end) =>
+      batch.sink.emit({
+        _tag: "WideEvent",
+        unit: "frames/batch",
+        ms: end - batch.start,
+        ok: Exit.isSuccess(exit),
+        fields: {
+          ...drawn,
+          engine: r.engine ?? "custom",
+          sessions: r.session !== undefined,
+          drawn: batch.drawn,
+          repeated: batch.repeated,
+          layers: batch.layers,
+          width: batch.width,
+          height: batch.height,
+          allocatedBytes: batch.allocatedBytes,
+          refilledBytes: batch.refilledBytes
+        }
+      })))
+
+/**
  * The frames of `timeline`, in order, each drawn by the program's rasterizer through one session (several at once
  * when the session draws several), its pictures, faces and grain set up once before the first, and its layers drawn
  * once and pasted (`reuse`).
  */
 const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(timeline: Seekable, options?: Options) {
+  const batch = yield* batchOf(yield* Observe.bound(Observe.WIDE))
   const r = yield* Png.Rasterizer
   const scale = options?.scale ?? 1
   const format = options?.format ?? "rgba"
@@ -263,8 +357,11 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
     reuse,
     write: (scene) => Svg.write(scene, { ...svgOptions, background: "transparent" })
   })
-  const sprite = (fresh: Layers.Fresh): Effect.Effect<Uint8Array, Png.PngError> =>
-    picture(fresh.svg, new Map(picturesOf(fresh.hrefs)))
+  // A layer drawn once, to paste: planned once each, as a frame first needs it.
+  const sprite = (fresh: Layers.Fresh): Effect.Effect<Uint8Array, Png.PngError> => {
+    if (batch !== undefined) batch.layers++
+    return picture(fresh.svg, new Map(picturesOf(fresh.hrefs)))
+  }
   // Each frame read once, in order and one ahead: a layer rests where the frame beside draws it the same.
   const reads = new Map<number, Read>()
   const readAt = (i: number): Read | undefined => {
@@ -321,6 +418,7 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
           const start = yield* Clock.currentTimeMillis
           const raster = yield* session.render(text, images.size === 0 ? undefined : images, target)
           yield* Metric.update(metrics.renderDuration, (yield* Clock.currentTimeMillis) - start)
+          if (batch !== undefined) counted(batch, raster)
           // A buffer the session did not take over stays this side, for the next frame.
           if (target !== undefined && raster.filled !== true) buffers.give(target)
           if (raster.filled !== true) yield* Metric.update(metrics.allocatedBytes, raster.data.byteLength)
@@ -334,12 +432,28 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
     const [lease, shown] = buffers.show(before, raster)
     return [lease, [{ index: d.index, timeMs: d.time, ...shown, repeat: raster === undefined }]]
   }
-  return Stream.range(0, at.length - 1).pipe(
+  const frames = Stream.range(0, at.length - 1).pipe(
     Stream.mapEffect(due),
     Stream.mapEffect(draw, { concurrency: session.concurrency }),
-    Stream.tap((d) => (d.raster === undefined ? Metric.update(metrics.repeats, 1) : Effect.void)),
+    Stream.tap((d) => {
+      if (d.raster !== undefined) return Effect.void
+      if (batch !== undefined) batch.repeated++
+      return Metric.update(metrics.repeats, 1)
+    }),
     Stream.mapAccum(() => buffers.none, still)
   )
+  return batch === undefined ? frames : batchTold(frames, batch, {
+    frames: at.length,
+    fps: perSecond(rate),
+    scale,
+    format,
+    reuse,
+    engine: r,
+    concurrency: session.concurrency,
+    pictures: images.size,
+    fonts: fonts.length,
+    grains: tiles.size
+  })
 })
 
 /**

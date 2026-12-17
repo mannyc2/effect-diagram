@@ -10,8 +10,13 @@
  * `reduced` is the form for `prefers-reduced-motion`: what stays put stays, and everything else cross-fades over a
  * short fade. Motion, drag and board all take these options.
  *
+ * Both take a sink (`Observe.Sink`) last, when asked to tell how they paired marks: under `MATCH`, a `MatchStat` of
+ * `morph` for each match that paired marks and for the marks left to enter and to leave; under `WIDE`, one wide event,
+ * `morph/build`. A transition tells it once, as it is built; its frames tell nothing.
+ *
  * @since 1.0.0
  */
+import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Units from "@effect-diagram/scene/Units"
 import * as Visual from "@effect-diagram/scene/Visual"
@@ -133,37 +138,42 @@ const planOf = (o: TransitionOptions): Plan => {
   }
 }
 
-/** A transition between two scenes or prepared visuals. */
+/**
+ * A transition between two scenes or prepared visuals. Given `sink`, how its marks paired is told as it is built
+ * (`MATCH`, `WIDE`).
+ */
 export const between = (
   from: Scene.Scene | Visual.PreparedVisual,
   to: Scene.Scene | Visual.PreparedVisual,
-  options?: TransitionOptions
+  options?: TransitionOptions,
+  sink?: Observe.Sink
 ): Transition => {
   const o = options ?? {}
   const a = sceneOf(from)
   const b = sceneOf(to)
-  const built = betweenScenes(a, b, planOf(o))
+  const built = betweenScenes(a, b, planOf(o), undefined, sink)
   return make(a, b, built.durationMs, built.sample, o)
 }
 
 /**
  * A transition's form for `prefers-reduced-motion`: marks that stay where they stood and draw alike stay, everything
  * else cross-fades evenly over `fade` (150 ms unless given, the whole transition when it is shorter), keeping how its
- * marks pair. Its length is the transition's. Subject first, or piped.
+ * marks pair. Its length is the transition's. Subject first, or piped. Given `sink`, how its marks paired is told as
+ * it is built (`MATCH`, `WIDE`).
  */
 export const reduced: {
-  (options?: { readonly fade?: Duration.Input | undefined }): (self: Transition) => Transition
-  (self: Transition, options?: { readonly fade?: Duration.Input | undefined }): Transition
+  (options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): (self: Transition) => Transition
+  (self: Transition, options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): Transition
 } = /*#__PURE__*/ dual(
   (args) => isTransition(args[0]),
-  (self: Transition, options?: { readonly fade?: Duration.Input | undefined }): Transition => {
+  (self: Transition, options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): Transition => {
     const prev: TransitionOptions = isBuilt(self) ? self.options : {}
     const kept: TransitionOptions = {
       ...(prev.match !== undefined && { match: prev.match }),
       ...(prev.splits !== undefined && { splits: prev.splits }),
       duration: self.durationMs
     }
-    const soft = softly(self.from, self.to, planOf(kept), msOf(options?.fade, FADE))
+    const soft = softly(self.from, self.to, planOf(kept), msOf(options?.fade, FADE), sink)
     return make(self.from, self.to, soft.durationMs, soft.sample, kept)
   }
 )

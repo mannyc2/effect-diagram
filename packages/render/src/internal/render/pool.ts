@@ -7,7 +7,16 @@
  * A worker is a `Thread`: a Web Worker (`webThread`), or whatever a host starts (Node's `worker_threads`) that speaks
  * as one. A frame interrupted while its worker draws takes the worker with it: the worker is invalidated, so the pool
  * terminates it and starts another rather than lend it on with a stale answer on its way.
+ *
+ * Under a sink that takes `FIBER` (`Observe.Current`, read once a frame), the pool tells what it does as
+ * `PoolSample`s of `render/workers`, each with its counts then (`Pool.stats`): a lease (`acquire`, with the ms the frame
+ * waited for a worker by the fiber's clock), the bytes a frame hands over without a copy and back (`transfer`) and those
+ * it copies (`clone`), a worker invalidated (`invalidate`), the lease given back (`release`), and each worker set up
+ * (`setup`, with its ms, under the sink in effect where the session opened). With none, a frame pays one read.
  */
+import * as Observe from "@effect-diagram/doc/Observe"
+import * as Array from "effect/Array"
+import type * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Url from "effect/http/Url"
 import * as Pool from "effect/Pool"
@@ -22,6 +31,42 @@ import { Reply } from "./worker.ts"
 import type { Request } from "./worker.ts"
 
 type Setup = Omit<Extract<Request, { readonly _tag: "Setup" }>, "_tag">
+
+/** A session's workers, lent one frame at a time. */
+type Workers = Pool.Pool<Thread, string>
+
+/** What a pool sample says happened. */
+type PoolOp = Extract<Observe.Event, { readonly _tag: "PoolSample" }>["op"]
+
+/** The pool's name in what it tells a sink. */
+const POOL = "render/workers"
+
+/** The time by `clock` in ms, finer than a millisecond. */
+const msBy = (clock: Clock.Clock): number => globalThis.Number(clock.currentTimeNanosUnsafe()) / 1_000_000
+
+/**
+ * The pool's counts now (`Pool.stats`: workers idle, lent, being set up, frames waiting for one, the most it holds)
+ * told to `sink` as `op`, with the ms it measured (`waitMs`) or the bytes it moved, when there are some.
+ */
+const sample = (
+  sink: Observe.Sink,
+  pool: Workers,
+  op: PoolOp,
+  measured?: { readonly waitMs?: number; readonly bytes?: number }
+): Effect.Effect<void> =>
+  Effect.map(Pool.stats(pool), (s) =>
+    sink.emit({
+      _tag: "PoolSample",
+      pool: POOL,
+      op,
+      idle: s.idle,
+      used: s.used,
+      acquiring: s.acquiring,
+      pending: s.pending,
+      max: s.max,
+      ...(measured?.waitMs !== undefined && { waitMs: measured.waitMs }),
+      ...(measured?.bytes !== undefined && { bytes: measured.bytes })
+    }))
 
 /**
  * A worker thread as a pool speaks to it: a message posted with what it hands over rather than copies, every message
@@ -81,13 +126,104 @@ const ready = (r: Reply): Effect.Effect<void, string> =>
 const done = (r: Reply): Effect.Effect<Frame, string> =>
   r._tag === "Done" ? Effect.succeed(r) : Effect.fail(unexpected(r, "Done"))
 
+/** The pool a worker's setup is told against, once it is made: the first workers are set up as it is made. */
+interface Made {
+  pool: Workers | undefined
+}
+
+/**
+ * A worker set up: under a sink that takes `FIBER` (the sink where the pool was made, whose context its workers are
+ * set up in), told as a `setup` sample with the ms it took by the fiber's clock.
+ */
+const setUp = (w: Thread, setup: Setup, made: Made): Effect.Effect<void, string> => {
+  const asked = Effect.flatMap(ask(w, { _tag: "Setup", ...setup }), ready)
+  return Effect.flatMap(
+    Observe.bound(Observe.FIBER),
+    (sink) =>
+      sink === undefined ? asked : Effect.clockWith((clock) => {
+        const start = msBy(clock)
+        return Effect.tap(asked, () => {
+          // A setup answers through a worker's message, so the pool is made by then; one never asked of a pool is not told.
+          const pool = made.pool
+          return pool === undefined ? Effect.void : sample(sink, pool, "setup", { waitMs: msBy(clock) - start })
+        })
+      })
+  )
+}
+
 /** A worker spawned and set up, terminated when the pool lets it go. */
-const worker = (spawn: () => Thread, setup: Setup): Effect.Effect<Thread, string, Scope.Scope> =>
+const worker = (spawn: () => Thread, setup: Setup, made: Made): Effect.Effect<Thread, string, Scope.Scope> =>
   Effect.acquireRelease(Effect.sync(spawn), (w) => Effect.sync(() => w.terminate())).pipe(
-    Effect.tap((w) => Effect.flatMap(ask(w, { _tag: "Setup", ...setup }), ready))
+    Effect.tap((w) => setUp(w, setup, made))
   )
 
-/** `size` workers, each set up once; a frame drawn by whichever is free, its worker dropped if it is interrupted. */
+/** A frame's request to a worker: its SVG, the pictures it alone draws and the buffer it hands over to be filled. */
+const renderOf = (
+  svg: string,
+  images: ReadonlyMap<string, Uint8Array> | undefined,
+  target: Uint8Array | undefined
+): Request => ({ _tag: "Render", svg, images: images === undefined ? undefined : [...images], target })
+
+/** A frame drawn by whichever worker is free, the worker dropped if the frame is interrupted while it draws. */
+const plainRender = (
+  pool: Workers,
+  svg: string,
+  images: ReadonlyMap<string, Uint8Array> | undefined,
+  target: Uint8Array | undefined
+): Effect.Effect<Frame, string> =>
+  Effect.scoped(
+    Effect.flatMap(
+      Pool.get(pool),
+      (w) =>
+        ask(w, renderOf(svg, images, target), transfersOf(target)).pipe(
+          Effect.onInterrupt(() => Pool.invalidate(pool, w)),
+          Effect.flatMap(done)
+        )
+    )
+  )
+
+/**
+ * The bytes a frame's request copies (a message is cloned, but for what it hands over): its SVG's characters, which an
+ * engine keeps a byte each, and the bytes of the pictures it alone draws.
+ */
+const clonedBytes = (svg: string, images: ReadonlyMap<string, Uint8Array> | undefined): number =>
+  images === undefined ? svg.length : Array.reduce([...images.values()], svg.length, (n, b) => n + b.byteLength)
+
+/**
+ * `plainRender`, told to `sink`: the lease and the ms it waited in `Pool.get`, the bytes copied to the worker, the bytes
+ * handed over without a copy (the buffer to fill, there, and the frame's bytes, back: a worker hands its frame's buffer
+ * over), the worker invalidated if the frame is interrupted, and the lease given back.
+ */
+const observedRender = (
+  pool: Workers,
+  sink: Observe.Sink,
+  svg: string,
+  images: ReadonlyMap<string, Uint8Array> | undefined,
+  target: Uint8Array | undefined
+): Effect.Effect<Frame, string> =>
+  Effect.clockWith((clock) => {
+    const lease = { held: false }
+    const start = msBy(clock)
+    const drawn = Effect.scoped(Effect.gen(function*() {
+      const w = yield* Pool.get(pool)
+      lease.held = true
+      yield* sample(sink, pool, "acquire", { waitMs: msBy(clock) - start })
+      const handed = target?.byteLength ?? 0
+      yield* sample(sink, pool, "clone", { bytes: clonedBytes(svg, images) })
+      const frame = yield* ask(w, renderOf(svg, images, target), transfersOf(target)).pipe(
+        Effect.onInterrupt(() => Effect.andThen(Pool.invalidate(pool, w), sample(sink, pool, "invalidate"))),
+        Effect.flatMap(done)
+      )
+      yield* sample(sink, pool, "transfer", { bytes: handed + frame.data.byteLength })
+      return frame
+    }))
+    return Effect.ensuring(drawn, Effect.suspend(() => (lease.held ? sample(sink, pool, "release") : Effect.void)))
+  })
+
+/**
+ * `size` workers, each set up once; a frame drawn by whichever is free, its worker dropped if it is interrupted. Each
+ * frame reads the sink in effect once (`Observe.bound`): under one that takes `FIBER`, its lease is told.
+ */
 export const poolSession = (
   spawn: () => Thread,
   size: number,
@@ -103,23 +239,19 @@ export const poolSession = (
   never,
   Scope.Scope
 > =>
-  Effect.map(Pool.make({ acquire: worker(spawn, setup), size }), (pool) => ({
-    render: (svg, images, target) =>
-      Effect.scoped(
-        Effect.flatMap(
-          Pool.get(pool),
-          (w) =>
-            ask(
-              w,
-              { _tag: "Render", svg, images: images === undefined ? undefined : [...images], target },
-              transfersOf(target)
-            ).pipe(
-              Effect.onInterrupt(() => Pool.invalidate(pool, w)),
-              Effect.flatMap(done)
-            )
-        )
-      )
-  }))
+  Effect.suspend(() => {
+    const made: Made = { pool: undefined }
+    return Effect.map(Pool.make({ acquire: worker(spawn, setup, made), size }), (pool) => {
+      made.pool = pool
+      return {
+        render: (svg, images, target) =>
+          Effect.flatMap(Observe.bound(Observe.FIBER), (sink) =>
+            sink === undefined
+              ? plainRender(pool, svg, images, target)
+              : observedRender(pool, sink, svg, images, target))
+      }
+    })
+  })
 
 /** A pool's workers: how many, and how a host starts one (`layerWasmPool`'s `spawn`), Web Workers unless given. */
 export interface Pooling {

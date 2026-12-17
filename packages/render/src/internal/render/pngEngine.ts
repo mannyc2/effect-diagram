@@ -70,9 +70,10 @@ const inPlace = (engine: Engine, options: SessionOptions): Effect.Effect<Session
  * A rasterizer over an engine loaded on its first use and kept while the layer is open (`RcRef`); a load that fails
  * leaves nothing kept, so the next use tries again.
  */
-const serviceOf = (load: Effect.Effect<Engine, PngError, Scope.Scope>) =>
+const serviceOf = (load: Effect.Effect<Engine, PngError, Scope.Scope>, engine: string) =>
   Effect.map(RcRef.make({ acquire: load, idleTimeToLive: Duration.infinity }), (ref) =>
     Rasterizer.of({
+      engine,
       rasterize: (text, { fonts, images = NO_IMAGES, scale }) => {
         const invalid = badScale(scale)
         if (invalid !== undefined) return Effect.fail(invalid)
@@ -156,7 +157,7 @@ export const wasmService = (pool: Pooling | undefined) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    return yield* serviceOf(wasmEngine(fs, path, pool))
+    return yield* serviceOf(wasmEngine(fs, path, pool), pool === undefined ? "resvg-wasm" : "resvg-wasm-pool")
   })
 
 /** What the native resvg module gives: its `Resvg`, read at run time (its own types would bring Node's globals). */
@@ -210,7 +211,7 @@ export const nativeService = /*#__PURE__*/ Effect.gen(function*() {
     }
     return engine
   })
-  return yield* serviceOf(load)
+  return yield* serviceOf(load, "resvg-native")
 })
 
 /** A layer that builds only where `pkg` loads, so `layerAuto` falls through to the next. */

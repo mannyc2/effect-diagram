@@ -64,7 +64,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
         fps: 5,
         wrote: target
       })
-      const files = yield* fs.readDirectory(target)
+      const files = Array.sort(yield* fs.readDirectory(target), String.Order)
       expect(files).toEqual(
         globalThis.Array.from(
           { length: answered.frames },

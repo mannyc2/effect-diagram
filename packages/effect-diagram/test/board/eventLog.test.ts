@@ -14,6 +14,7 @@ import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventJournal from "effect/eventlog/EventJournal"
@@ -26,6 +27,7 @@ import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as Hlc from "../../../board/src/internal/board/hlc.ts"
 import { accept, expected, initial, scenario } from "../laws/kanbanSync.ts"
 
 const DOCUMENT = "kanban"
@@ -359,5 +361,94 @@ describe("Board/EventLog", () => {
         "board c starts from another model or look than the document's other boards"
       )
       expect(yield* defect(BoardEventLog.sync(c.board, { documentId: "another" }))).toBe("ok")
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+})
+
+describe("Board/EventLog clock bounds and optimistic pulls", () => {
+  it.effect("rejects remote counters near MAX_SAFE_INTEGER and carries Hlc counters safely without breaking monotonicity", () =>
+    Effect.gen(function*() {
+      const a = yield* made("a")
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      const log = yield* EventLog.EventLog
+      const nearCap = globalThis.Number.MAX_SAFE_INTEGER - 2
+      yield* log.write({
+        schema: EventLog.schema(BoardEventLog.DiagramEvents),
+        event: "ModelPatched",
+        payload: { documentId: DOCUMENT, hlc: { wallMs: 0, logical: nearCap, replicaId: "z" }, patch: [] }
+      })
+      yield* a.settle
+      const [first, second] = scenario.edits[0]
+      if (first === undefined || second === undefined) return expect.fail("the scenario has no two edits")
+      yield* a.board.update(first)
+      yield* a.board.update(second)
+      const own = Effect.map(
+        BoardEventLog.events(DOCUMENT),
+        Array.filter((e) => e.payload.hlc.replicaId === "a")
+      )
+      yield* until(Effect.map(own, (es) => es.length === 2))
+      const logged = yield* own
+      // Remote near-cap logical did not pull local clock near 2^53: local ticks stay small safe integers & monotonic.
+      expect(Array.map(logged, (e) => e.payload.hlc.logical)).toEqual([1, 2])
+      expect(Array.every(logged, (e) => isHlc(e.payload.hlc))).toBe(true)
+      // Direct Hlc.tick and Hlc.receive at MAX_SAFE_INTEGER carry into wallMs + 1 without exceeding safe integers.
+      const atMax: Board.Hlc = { wallMs: 10, logical: globalThis.Number.MAX_SAFE_INTEGER, replicaId: "a" }
+      const ticked = Hlc.tick(atMax, 10)
+      expect(isHlc(ticked)).toBe(true)
+      expect(Hlc.Order(ticked, atMax)).toBe(1)
+      expect(ticked).toEqual({ wallMs: 11, logical: 0, replicaId: "a" })
+      const received = Hlc.receive(
+        atMax,
+        { wallMs: 10, logical: globalThis.Number.MAX_SAFE_INTEGER, replicaId: "b" },
+        10
+      )
+      expect(isHlc(received)).toBe(true)
+      expect(Hlc.Order(received, atMax)).toBe(1)
+      expect(received).toEqual({ wallMs: 11, logical: 0, replicaId: "a" })
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
+
+  it.effect("uses the captured snapshot version in step so a concurrent local edit during replay is never overwritten", () =>
+    Effect.gen(function*() {
+      const replayStarted = yield* Deferred.make<void>()
+      const allowReplay = yield* Deferred.make<void>()
+      let paused = false
+      const a = yield* Board.makeRecorded(Kanban.Kanban)(initial, {
+        accept: (c) =>
+          Effect.gen(function*() {
+            // Pause on the first replay of remote replica b's edit (`agent:remote`) while a concurrent local edit lands.
+            if (!paused && c.by === "agent:remote") {
+              paused = true
+              yield* Deferred.succeed(replayStarted, undefined)
+              yield* Deferred.await(allowReplay)
+            }
+            return accept(c)
+          }),
+        animate: false,
+        replica: "a"
+      }).pipe(Effect.provide(BoardEventLog.layer))
+      const b = yield* made("b")
+      yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+      yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+      const renameC = scenario.edits[1][1]
+      const moveA = scenario.edits[0][0]
+      if (renameC === undefined || moveA === undefined) return expect.fail("missing scenario edits")
+      // Replica b writes a remote edit; a's sync begins replaying it and pauses inside `accept`.
+      yield* b.board.update(renameC, { by: "agent:remote" })
+      yield* Deferred.await(replayStarted)
+      // While a's replay is paused on snapshot v0, a commits a concurrent local edit (moving card a into Doing).
+      yield* a.board.update(moveA)
+      // Resume a's replay: its stale diff against v0 must fail CAS and retry, preserving both edits!
+      yield* Deferred.succeed(allowReplay, undefined)
+      const merged: Kanban.Model_ = {
+        ...initial,
+        cards: Array.map(initial.cards, (c) =>
+          c.id === "c"
+            ? { ...c, name: "Write the code, again" }
+            : c.id === "a"
+            ? { ...c, column: "doing", order: Ordered.OrderKey.make("l") }
+            : c)
+      }
+      yield* both(a, b, merged)
+      expect((yield* SubscriptionRef.get(a.board.state)).model).toEqual(merged)
+      expect((yield* SubscriptionRef.get(b.board.state)).model).toEqual(merged)
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(inMemory, Testing.fixedText()))))
 })

@@ -35,6 +35,12 @@ describe("kit/Mermaid text", () => {
     expect([...R.metaOf(t, { single: true })]).toEqual([["shape", "rect"], ["label", "it's, here"], ["title", "a\"b"]])
     expect(R.metaOf(t).get("label")).toBe("'it''s")
   })
+
+  it("metaOf: commas inside \\\"-escaped double-quoted values do not split a pair", () => {
+    const t = "label: \"a \\\"b, c\\\" d\", shape: rect"
+    expect([...R.metaOf(t)]).toEqual([["label", "a \\\"b, c\\\" d"], ["shape", "rect"]])
+    expect([...R.metaOf(t, { single: true })]).toEqual([["label", "a \\\"b, c\\\" d"], ["shape", "rect"]])
+  })
 })
 
 type State = {

@@ -6,6 +6,7 @@
  * (`$.reads.board`): what the board says arrives as `Said`, from what the view hears (`Heard`).
  */
 import * as Drag from "@effect-diagram/drag/Drag"
+import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
@@ -77,12 +78,69 @@ const commands = /*#__PURE__*/ new WeakMap<Viewed, ReturnType<typeof commandsFor
  */
 export const commandsOf = (adapter: Viewed) => memo(commands, adapter, () => commandsFor(adapter))
 
+interface PendingChord {
+  readonly key: string
+  readonly scheme: Look.Scheme | undefined
+  readonly effect: Effect.Effect<string>
+  fromView: boolean
+}
+
+const findChord = (
+  plugins: ReadonlyArray<Placed>,
+  key: string,
+  scheme: Look.Scheme | undefined
+): Option.Option<Effect.Effect<string>> =>
+  Array.findFirst(plugins, (p) => Option.fromUndefinedOr(p.chord?.(key, scheme)))
+
+// One-slot handoff from `view.ts`'s keydown check through `update.ts` into `RunChord`, so a matched chord evaluates
+// `plugin.chord` at most once per keypress; weakly keyed by `plugins` and deleted once `RunChord` takes it.
+const pendingChords = /*#__PURE__*/ new WeakMap<ReadonlyArray<Placed>, PendingChord>()
+
+/**
+ * Whether any plugin takes `(key, scheme)`, caching the matched effect for `update.ts` and `RunChord` so `plugin.chord`
+ * is evaluated once per handled keypress.
+ * @stability experimental
+ */
+export const matchChord = (
+  plugins: ReadonlyArray<Placed>,
+  key: string,
+  scheme: Look.Scheme | undefined,
+  fromView = false
+): boolean => {
+  const found = findChord(plugins, key, scheme)
+  if (Option.isNone(found)) return false
+  pendingChords.set(plugins, { key, scheme, effect: found.value, fromView })
+  return true
+}
+
+const hasChord = (plugins: ReadonlyArray<Placed>, key: string, scheme: Look.Scheme | undefined): boolean => {
+  const held = pendingChords.get(plugins)
+  if (held !== undefined && held.fromView && held.key === key && held.scheme === scheme) {
+    held.fromView = false
+    return true
+  }
+  return matchChord(plugins, key, scheme, false)
+}
+
+const takeChord = (
+  plugins: ReadonlyArray<Placed>,
+  key: string,
+  scheme: Look.Scheme | undefined
+): Option.Option<Effect.Effect<string>> => {
+  const held = pendingChords.get(plugins)
+  if (held !== undefined && held.key === key && held.scheme === scheme) {
+    pendingChords.delete(plugins)
+    return Option.some(held.effect)
+  }
+  return findChord(plugins, key, scheme)
+}
+
 const chordFor = (plugins: ReadonlyArray<Placed>) =>
   Command.make(
     "effect-diagram/BoardView/RunChord",
     { args: CHORD_RUN, mode: "switch" },
     ({ key, scheme }): Effect.Effect<BoardViewMessage | Component.Noop> =>
-      Option.match(Array.findFirst(plugins, (p) => Option.fromUndefinedOr(p.chord?.(key, scheme))), {
+      Option.match(takeChord(plugins, key, scheme), {
         onNone: () => Effect.succeed(Component.noop),
         onSome: (saying) => Effect.map(saying, (words) => BoardViewMessage.Said({ words }))
       })
@@ -145,7 +203,7 @@ export const update: ($: Update, message: BoardViewMessage) => Next = /*#__PURE_
   PressedKey: ($, { key, shift }) => $.run(commandsOf($.props.adapter).SendKey.make({ key, shift })),
   // A chord no plugin takes is the page's: nothing runs.
   PressedChord: ($, { key }) =>
-    Array.some($.props.plugins, (p) => p.chord?.(key, $.props.scheme) !== undefined)
+    hasChord($.props.plugins, key, $.props.scheme)
       ? $.run(chordOf($.props.plugins).make({ key, scheme: $.props.scheme }))
       : $.model,
   Wheeled: ($, { x, y, deltaX, deltaY, ctrl, meta }) =>

@@ -67,7 +67,9 @@ export const PositionSchema: Schema.Codec<Position> = /*#__PURE__*/ Schema.Union
   /*#__PURE__*/ Schema.TaggedStruct("WithPrevious", { offsetMs: Schema.Finite }),
   /*#__PURE__*/ Schema.TaggedStruct("AtEnd", { offsetMs: Schema.Finite }),
   /*#__PURE__*/ Schema.TaggedStruct("AtLabel", { label: Schema.String, offsetMs: Schema.Finite }),
-  /*#__PURE__*/ Schema.TaggedStruct("Absolute", { atMs: Schema.Finite }),
+  /*#__PURE__*/ Schema.TaggedStruct("Absolute", {
+    atMs: /*#__PURE__*/ Schema.Finite.check(/*#__PURE__*/ Schema.isGreaterThanOrEqualTo(0))
+  }),
   /*#__PURE__*/ Schema.TaggedStruct("Percent", {
     of: /*#__PURE__*/ Schema.Literals(["previous", "self"]),
     percent: Schema.Finite

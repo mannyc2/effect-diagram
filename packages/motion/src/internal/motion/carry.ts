@@ -196,9 +196,12 @@ const lifted = (scene: Scene.Scene): Scene.Scene => {
   const share = new Map<string, number>()
   const groups = Array.map(scene.groups ?? [], (g) => {
     const f = by.get(g.id)
-    if (f === undefined) return g
-    const opacity = Math.min(1, (g.opacity ?? 1) * f)
-    share.set(g.id, opacity / (g.opacity ?? 1))
+    const base = g.opacity ?? 1
+    if (f === undefined || base <= 0) return g
+    const opacity = Math.min(1, base * f)
+    const factor = opacity / base
+    if (!(factor > 0)) return g
+    share.set(g.id, factor)
     return { ...g, opacity }
   })
   const marks = Array.map(scene.marks, (m) => {

@@ -2,7 +2,7 @@
  * The playground: text in (Mermaid, the line form, JSON or YAML), the drawing and its problems out, as you type.
  * The text, its format and its type live in the URL (`/play?format=mermaid&text=...`), written with
  * `Router.patchSearch`, so a sheet's "Open in the playground" link and a reload show the same text. A card on the
- * examples page names its example instead (`/play?example=<id>`): the loader fetches its text and writes it in the
+ * examples page names its example instead (`/play?example=<id>`): the loader fetches its text and writes it into the
  * address first (playExample.ts).
  *
  * Its first load carries none of it: the page is the server's until a reader first uses a control, or at once when
@@ -47,6 +47,7 @@ const PlayMessage = UiSchema.TaggedEnum({
   FocusedText: {},
   Loaded: { failed: Schema.Boolean }
 })
+type PlayMessage = typeof PlayMessage.Type
 
 /** A type as the playground knows it before loading it: how a text names it, and its guide example. */
 export const TypeInfo = Schema.Struct({
@@ -70,45 +71,15 @@ const Props = Schema.Struct({
 })
 type Props = typeof Props.Type
 
+const PlayModel = Schema.Struct({ route: PlayRoute, loads: Schema.Finite, failed: Schema.Boolean })
+const LoadArgs = { want: Schema.Array(Schema.Literals(keys)) }
+
 /** Where the browser loads the reading from, and each type's reader and drawing: the build's generated entry. */
 export interface Loaders {
   readonly read: () => Promise<typeof PlayRead>
   // oxlint-disable-next-line typescript/no-explicit-any -- one record holds every type's codec
   readonly types: Readonly<Record<Key, () => Promise<{ readonly codec: Mermaid.Codec<any> }>>>
 }
-
-// pattern-exception: PAT-14 — a page has one playground, whose commands Effect UI builds once, at module level: `start` hands in the build's loaders, and the reading loads once, on first use
-/* oxlint-disable effect-diagram/no-module-let */
-let loaders: Loaders | undefined
-let reader: typeof PlayRead | undefined
-/* oxlint-enable effect-diagram/no-module-let */
-// oxlint-disable-next-line typescript/no-explicit-any -- as `Loaders`
-const have: Partial<Record<Key, Mermaid.Codec<any>>> = {}
-
-/** Loads the reading and these types' readers, each once. */
-const load = (want: ReadonlyArray<Key>): Promise<void> => {
-  const l = loaders
-  if (l === undefined) return Promise.reject(new Error("the playground has no loaders"))
-  const types = Array.map(
-    want,
-    (k) => (have[k] === undefined ? l.types[k]().then((m) => (have[k] = m.codec)) : undefined)
-  )
-  return Promise.all([(reader === undefined ? l.read() : Promise.resolve(reader)).then((m) => (reader = m)), ...types])
-    .then(() => undefined)
-}
-
-const ready = (want: ReadonlyArray<Key>): boolean =>
-  reader !== undefined && Array.every(want, (k) => have[k] !== undefined)
-
-const Load = Command.make(
-  "PlayLoad",
-  { args: { want: Schema.Array(Schema.Literals(keys)) }, mode: "switch" },
-  ({ want }) =>
-    Effect.tryPromise({ try: () => load(want), catch: () => "unloaded" }).pipe(Effect.match({
-      onFailure: () => PlayMessage.Loaded({ failed: true }),
-      onSuccess: () => PlayMessage.Loaded({ failed: false })
-    }))
-)
 
 const formatNames: Readonly<Record<Format, string>> = {
   mermaid: "Mermaid",
@@ -141,126 +112,172 @@ const scenesOf = (first: Props["first"]) =>
     (f) => ({ from: f.from, scene: { ...(f.scene as Scene.Scene), [Scene.TypeId]: Scene.TypeId } })
   )
 
-// pattern-exception: PAT-14 — the last outcome shown, kept while a text's readers load: the view is a function of a Schema model, and an outcome holds a drawing, which no model can
-// oxlint-disable-next-line effect-diagram/no-module-let
-let last: Out | undefined
-
-export const Play = Html.component({
-  name: "Play",
-  props: Props,
-  model: Schema.Struct({ route: PlayRoute, loads: Schema.Finite, failed: Schema.Boolean }),
-  message: PlayMessage
-}).make({
-  init: ($) => ({ route: $.props.route, loads: 0, failed: false }),
-  update: ($, message) => {
-    const patch = (p: Partial<Record<"text" | "format" | "type", string | undefined>>) =>
-      $.run(Router.patchSearch(PlayRoute, $.model.route, p).pipe(Command.asNoop))
-    return PlayMessage.match(message, {
-      ChangedRoute: ({ route }) => {
-        const step = $.evolve({ route: () => route, failed: () => false })
-        const want = wantOf($.props, route)
-        return asked($.props, route).first || ready(want) ? step : step.run(Load.make({ want }))
-      },
-      EditedText: ({ text }) => patch({ text }),
-      PickedFormat: ({ format }) => patch({ format: format === "" ? undefined : format }),
-      PickedType: ({ type }) => patch({ type: type === "" ? undefined : type }),
-      PickedStart: ({ type }) =>
-        patch({ text: isKey(type) ? $.props.types[type].start : undefined, format: "mermaid", type: undefined }),
-      // Loads the readers before the first keystroke needs them.
-      FocusedText: () => {
-        const want = wantOf($.props, $.model.route)
-        return ready(want) ? $.model : $.run(Load.make({ want }))
-      },
-      Loaded: ({ failed }) => $.evolve({ loads: (n) => n + 1, failed: () => failed })
-    })
-  },
-  subscriptions: ({ model }) => [
-    Router.subscription(PlayRoute, model.route, (route) => PlayMessage.ChangedRoute({ route }))
-  ],
-  view: (h, model) => {
-    const { first, types } = h.props
-    const s = model.route.search
-    const a = asked(h.props, model.route)
-    // The page serves the text with a newline after it, which the browser's first render takes away. Hydration
-    // skips writing a textarea's value that equals what the page shows, then drops the served text, which empties
-    // the field (an Effect UI issue in docs/archive/NOTES.md); a value that differs is written and kept.
-    const shown = typeof document === "undefined" ? `${a.text}\n` : a.text
-    const want = wanted(a.text, a.format, a.type, types)
-    const firstOut: Out = {
-      format: first.format,
-      problems: first.problems,
-      draw: (h) => Responsive(h, scenesOf(first), { scheme: "auto" })
-    }
-    const out: Out = a.first
-      ? firstOut
-      : reader !== undefined && ready(want)
-      ? (last = reader.outcome(have, types, a.text, a.format, a.type))
-      : model.failed
-      ? { format: a.format ?? "mermaid", problems: [], nothing: "Nothing drawn: its reader did not load." }
-      : last ?? firstOut
-    const errors = Array.filter(out.problems, (p) => p.severity === "error").length
-    return h.div.attrs({ class: "play" }).children(
-      h.div.attrs({ class: "editor" }).children(
-        h.div.attrs({ class: "controls" }).children(
-          h.select.attrs({ "aria-label": "Format" }).value(s.format ?? "")
-            .on("change", ({ value }) => PlayMessage.PickedFormat({ format: value }))
-            .children(
-              h.option.attr("value", "").children(`${formatNames[out.format]}, by its first line`),
-              ...Array.map(formats, (f) => h.option.key(f).attr("value", f).children(formatNames[f]))
-            ),
-          h.select.attrs({ "aria-label": "Type of a JSON or YAML text" }).value(s.type ?? "")
-            .on("change", ({ value }) => PlayMessage.PickedType({ type: value }))
-            .children(
-              h.option.attr("value", "").children("Type from the text"),
-              ...Array.map(keys, (k) => h.option.key(k).attr("value", k).children(types[k].name))
-            ),
-          h.select.attrs({ "aria-label": "Start from a type's example" }).value("")
-            .on("change", ({ value }) => PlayMessage.PickedStart({ type: value }))
-            .children(
-              h.option.attr("value", "").children("Start from a type's example"),
-              ...Array.map(keys, (k) => h.option.key(k).attr("value", k).children(types[k].name))
-            )
-        ),
-        h.textarea.attrs({
-          class: "text",
-          "aria-label": "Diagram text",
-          spellcheck: "false",
-          autocomplete: "off",
-          rows: "18"
-        }).value(shown).on("input", ({ value }) => PlayMessage.EditedText({ text: value }))
-          .on("focus", () => PlayMessage.FocusedText())
-      ),
-      h.div.attrs({ class: "out" }).children(
-        h.figure.attrs({ class: "drawing" }).children(
-          out.draw === undefined
-            ? h.p.attrs({ class: "nothing" }).children(out.nothing ?? "Nothing drawn: the text does not read.")
-            : out.draw(h)
-        ),
-        h.section.attrs({ class: "problems-out", "aria-live": "polite" }).children(
-          h.h2(
-            out.problems.length === 0
-              ? "No problems"
-              : `${out.problems.length} problem${out.problems.length === 1 ? "" : "s"}, ${errors} error${
-                errors === 1 ? "" : "s"
-              }`
+const renderPlay = (
+  h: Html.H<PlayMessage>,
+  s: PlayRoute["search"],
+  shown: string,
+  types: Props["types"],
+  out: Out
+) => {
+  const errors = Array.filter(out.problems, (p) => p.severity === "error").length
+  return h.div.attrs({ class: "play" }).children(
+    h.div.attrs({ class: "editor" }).children(
+      h.div.attrs({ class: "controls" }).children(
+        h.select.attrs({ "aria-label": "Format" }).value(s.format ?? "")
+          .on("change", ({ value }) => PlayMessage.PickedFormat({ format: value }))
+          .children(
+            h.option.attr("value", "").children(`${formatNames[out.format]}, by its first line`),
+            ...Array.map(formats, (f) => h.option.key(f).attr("value", f).children(formatNames[f]))
           ),
-          h.ul(
-            ...Array.map(
-              out.problems.slice(0, 40),
-              (p, i) =>
-                h.li.key(`${i}`).attrs({ class: `sev-${p.severity}` }).children(
-                  h.code(p.code),
-                  ` ${p.at === "" ? "" : `${p.at}: `}${p.message}`,
-                  p.line === undefined ? "" : ` (line ${p.line})`,
-                  p.fix === undefined ? "" : ` Fix: ${p.fix}.`
-                )
-            )
+        h.select.attrs({ "aria-label": "Type of a JSON or YAML text" }).value(s.type ?? "")
+          .on("change", ({ value }) => PlayMessage.PickedType({ type: value }))
+          .children(
+            h.option.attr("value", "").children("Type from the text"),
+            ...Array.map(keys, (k) => h.option.key(k).attr("value", k).children(types[k].name))
+          ),
+        h.select.attrs({ "aria-label": "Start from a type's example" }).value("")
+          .on("change", ({ value }) => PlayMessage.PickedStart({ type: value }))
+          .children(
+            h.option.attr("value", "").children("Start from a type's example"),
+            ...Array.map(keys, (k) => h.option.key(k).attr("value", k).children(types[k].name))
+          )
+      ),
+      h.textarea.attrs({
+        class: "text",
+        "aria-label": "Diagram text",
+        spellcheck: "false",
+        autocomplete: "off",
+        rows: "18"
+      }).value(shown).on("input", ({ value }) => PlayMessage.EditedText({ text: value }))
+        .on("focus", () => PlayMessage.FocusedText())
+    ),
+    h.div.attrs({ class: "out" }).children(
+      h.figure.attrs({ class: "drawing" }).children(
+        out.draw === undefined
+          ? h.p.attrs({ class: "nothing" }).children(out.nothing ?? "Nothing drawn: the text does not read.")
+          : out.draw(h)
+      ),
+      h.section.attrs({ class: "problems-out", "aria-live": "polite" }).children(
+        h.h2(
+          out.problems.length === 0
+            ? "No problems"
+            : `${out.problems.length} problem${out.problems.length === 1 ? "" : "s"}, ${errors} error${
+              errors === 1 ? "" : "s"
+            }`
+        ),
+        h.ul(
+          ...Array.map(
+            out.problems.slice(0, 40),
+            (p, i) =>
+              h.li.key(`${i}`).attrs({ class: `sev-${p.severity}` }).children(
+                h.code(p.code),
+                ` ${p.at === "" ? "" : `${p.at}: `}${p.message}`,
+                p.line === undefined ? "" : ` (line ${p.line})`,
+                p.fix === undefined ? "" : ` Fix: ${p.fix}.`
+              )
           )
         )
       )
     )
+  )
+}
+
+/**
+ * Builds a playground component with its own per-mount reader state: loaded `PlayRead` module, loaded type codecs, and
+ * the last outcome shown while a new text's readers load.
+ */
+const makePlay = (from?: Loaders) => {
+  let reader: typeof PlayRead | undefined
+  // oxlint-disable-next-line typescript/no-explicit-any -- as `Loaders`
+  const have: Partial<Record<Key, Mermaid.Codec<any>>> = {}
+  let last: Out | undefined
+
+  /** Loads the reading and these types' readers, each once. */
+  const load = (want: ReadonlyArray<Key>): Promise<void> => {
+    if (from === undefined) return Promise.reject(new Error("the playground has no loaders"))
+    const types = Array.map(
+      want,
+      (k) => (have[k] === undefined ? from.types[k]().then((m) => (have[k] = m.codec)) : undefined)
+    )
+    return Promise.all([
+      (reader === undefined ? from.read() : Promise.resolve(reader)).then((m) => (reader = m)),
+      ...types
+    ]).then(() => undefined)
   }
-})
+
+  const ready = (want: ReadonlyArray<Key>): boolean =>
+    reader !== undefined && Array.every(want, (k) => have[k] !== undefined)
+
+  const Load = Command.make(
+    "PlayLoad",
+    { args: LoadArgs, mode: "switch" },
+    ({ want }) =>
+      Effect.tryPromise({ try: () => load(want), catch: () => "unloaded" }).pipe(Effect.match({
+        onFailure: () => PlayMessage.Loaded({ failed: true }),
+        onSuccess: () => PlayMessage.Loaded({ failed: false })
+      }))
+  )
+
+  const component = Html.component({
+    name: "Play",
+    props: Props,
+    model: PlayModel,
+    message: PlayMessage
+  }).make({
+    init: ($) => ({ route: $.props.route, loads: 0, failed: false }),
+    update: ($, message) => {
+      const patch = (p: Partial<Record<"text" | "format" | "type", string | undefined>>) =>
+        $.run(Router.patchSearch(PlayRoute, $.model.route, p).pipe(Command.asNoop))
+      return PlayMessage.match(message, {
+        ChangedRoute: ({ route }) => {
+          const step = $.evolve({ route: () => route, failed: () => false })
+          const want = wantOf($.props, route)
+          return asked($.props, route).first || ready(want) ? step : step.run(Load.make({ want }))
+        },
+        EditedText: ({ text }) => patch({ text }),
+        PickedFormat: ({ format }) => patch({ format: format === "" ? undefined : format }),
+        PickedType: ({ type }) => patch({ type: type === "" ? undefined : type }),
+        PickedStart: ({ type }) =>
+          patch({ text: isKey(type) ? $.props.types[type].start : undefined, format: "mermaid", type: undefined }),
+        // Loads the readers before the first keystroke needs them.
+        FocusedText: () => {
+          const want = wantOf($.props, $.model.route)
+          return ready(want) ? $.model : $.run(Load.make({ want }))
+        },
+        Loaded: ({ failed }) => $.evolve({ loads: (n) => n + 1, failed: () => failed })
+      })
+    },
+    subscriptions: ({ model }) => [
+      Router.subscription(PlayRoute, model.route, (route) => PlayMessage.ChangedRoute({ route }))
+    ],
+    view: (h, model) => {
+      const { first, types } = h.props
+      const a = asked(h.props, model.route)
+      // The page serves the text with a newline after it, which the browser's first render takes away. Hydration
+      // skips writing a textarea's value that equals what the page shows, then drops the served text, which empties
+      // the field (an Effect UI issue in docs/archive/NOTES.md); a value that differs is written and kept.
+      const shown = typeof document === "undefined" ? `${a.text}\n` : a.text
+      const want = wanted(a.text, a.format, a.type, types)
+      const firstOut: Out = {
+        format: first.format,
+        problems: first.problems,
+        draw: (hh) => Responsive(hh, scenesOf(first), { scheme: "auto" })
+      }
+      const out: Out = a.first
+        ? firstOut
+        : reader !== undefined && ready(want)
+        ? (last = reader.outcome(have, types, a.text, a.format, a.type))
+        : model.failed
+        ? { format: a.format ?? "mermaid", problems: [], nothing: "Nothing drawn: its reader did not load." }
+        : last ?? firstOut
+      return renderPlay(h, model.route.search, shown, types, out)
+    }
+  })
+
+  return { component, load }
+}
+
+export const Play = makePlay().component
 
 /** The server render, at `/play` with no query (the prerender), from what the build read and drew. */
 export const render = (key: string, props: Omit<Props, "route">) =>
@@ -278,10 +295,10 @@ export const render = (key: string, props: Omit<Props, "route">) =>
  * meanwhile. At the first text, its readers load beside the hydration: a reader who started it is about to type.
  */
 export const start = (from: Loaders) => (place: HTMLElement, state: unknown, live: () => void): void => {
-  loaders = from
+  const { component, load } = makePlay(from)
   const s = stateOf(state)
   const props = Effect.zipWith(
-    HtmlHydrate.decodeProps(Play, s),
+    HtmlHydrate.decodeProps(component, s),
     Router.props(PlayRoute),
     (p, { route }) => ({ ...p, route })
   ).pipe(
@@ -290,7 +307,7 @@ export const start = (from: Loaders) => (place: HTMLElement, state: unknown, liv
       return asked(p, p.route).first ? Effect.void : Effect.promise(() => loading)
     })
   )
-  adopt(HtmlHydrate.hydrateEffect(Play, props, place, s), live).pipe(
+  adopt(HtmlHydrate.hydrateEffect(component, props, place, s), live).pipe(
     Effect.provide(BrowserRouter.layer({ routes: PlayRoute, focus: false, scroll: false })),
     Effect.runFork
   )

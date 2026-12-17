@@ -140,8 +140,8 @@ const headOf = (argv: ReadonlyArray<string>): number =>
   Option.getOrElse(Array.findFirstIndex(argv, (arg) => arg === "--"), () => argv.length)
 
 /**
- * `--<name>[=value]` taken out of the arguments, when it comes before any `--`: the arguments left, and its value. A
- * flag that `takesValue` takes the word after it too, as `--config <file>`, unless it is written `--config=<file>`.
+ * Every `--<name>[=value]` taken out of the arguments before any `--`: the arguments left, and the last occurrence's
+ * value. A flag that `takesValue` takes the word after it too, as `--config <file>`, unless written `--config=<file>`.
  */
 const takeFlag =
   (name: string, options?: { readonly takesValue?: boolean | undefined }) =>
@@ -150,20 +150,21 @@ const takeFlag =
     readonly value: Option.Option<string | undefined>
   } => {
     const head = headOf(argv)
-    const at = Array.findFirstIndex(
-      argv,
-      (arg, i) => i < head && (arg === `--${name}` || String.startsWith(`--${name}=`)(arg))
-    )
-    if (Option.isNone(at)) return { args: argv, value: Option.none() }
-    const flag = argv[at.value] ?? ""
-    const inline = Option.map(String.indexOf(flag, "="), (eq) => String.slice(flag, eq + 1))
-    const next = options?.takesValue === true && Option.isNone(inline) && at.value + 1 < head
-      ? argv[at.value + 1]
-      : undefined
-    return {
-      args: [...Array.take(argv, at.value), ...Array.drop(argv, at.value + (next === undefined ? 1 : 2))],
-      value: Option.some(next ?? Option.getOrUndefined(inline))
+    const exact = `--${name}`
+    const prefix = `--${name}=`
+    const args: Array<string> = []
+    let value: Option.Option<string | undefined> = Option.none()
+    for (let i = 0; i < argv.length; i++) {
+      const arg = argv[i] ?? ""
+      if (i < head && (arg === exact || String.startsWith(prefix)(arg))) {
+        const inline = Option.map(String.indexOf(arg, "="), (eq) => String.slice(arg, eq + 1))
+        const next = options?.takesValue === true && Option.isNone(inline) && i + 1 < head ? argv[++i] : undefined
+        value = Option.some(next ?? Option.getOrUndefined(inline))
+        continue
+      }
+      args.push(arg)
     }
+    return { args, value }
   }
 
 /**
@@ -213,13 +214,15 @@ interface Scan {
 }
 
 /**
- * The words of the arguments before any `--`, the subcommand first: each that is no flag nor the value after one. A
- * flag takes the word after it as its value only when `Cli.command` says it takes one (`--png out.png`) and it is not
- * written `--png=out.png`, so a boolean flag never takes a file (`check --fix a.mmd`). `-` is a word.
+ * The positional words of the arguments, the subcommand first: each before `--` that is no flag nor the value after
+ * one, plus every argument after `--` (which POSIX treats as positional). A flag takes the word after it as its value
+ * only when `Cli.command` says it takes one (`--png out.png`) and it is not written `--png=out.png`, so a boolean flag
+ * never takes a file (`check --fix a.mmd`). `-` is a word.
  */
-const words = (argv: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Array.reduce(
-    Array.take(argv, headOf(argv)),
+const words = (argv: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const head = headOf(argv)
+  const before = Array.reduce(
+    Array.take(argv, head),
     { words: [], valued: valuedFlags([]), taken: false } satisfies Scan,
     (s: Scan, arg): Scan => {
       if (s.taken) return { ...s, taken: false }
@@ -229,21 +232,27 @@ const words = (argv: ReadonlyArray<string>): ReadonlyArray<string> =>
       return { words: [...s.words, arg], valued: s.words.length === 0 ? valuedFlags([arg]) : s.valued, taken: false }
     }
   ).words
+  return [...before, ...Array.drop(argv, head + 1)]
+}
 
 /** The files a command reads, as its arguments name them: the words after the subcommand, but `-` (stdin). */
 export const inputs = (argv: ReadonlyArray<string>): ReadonlyArray<string> =>
   Array.filter(Array.drop(words(argv), 1), (word) => word !== "-")
 
+const watchEnabled = (value: Option.Option<string | undefined>): boolean =>
+  Option.exists(value, (v) => v === undefined || /^(true|1|yes|y|on)$/i.test(v))
+
 /**
- * `--watch` taken out of the arguments, before any `--`: the arguments left, and whether to watch. `mcp` is never
- * watched: run again on a change, it would end the session its client holds.
+ * Every `--watch[=bool]` taken out of the arguments, before any `--`: the arguments left, and whether to watch (the
+ * last occurrence wins; `--watch=false` disables watch). `mcp` is never watched: run again on a change, it would end
+ * the session its client holds.
  */
 export const watch = (argv: ReadonlyArray<string>): {
   readonly args: ReadonlyArray<string>
   readonly watch: boolean
 } => {
   const { args, value } = takeFlag("watch")(argv)
-  return { args, watch: Option.isSome(value) && Array.head(words(args)).pipe(Option.getOrUndefined) !== "mcp" }
+  return { args, watch: watchEnabled(value) && Array.head(words(args)).pipe(Option.getOrUndefined) !== "mcp" }
 }
 
 /** The file `--config` names, as `--config <file>` or `--config=<file>` before any `--`; none when it names none. */

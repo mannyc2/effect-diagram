@@ -145,7 +145,7 @@
       // The library: no platform code (the bins hold it), and Effect UI only in src/ui (the next override), the
       // boundary the second package gave before Effect 4.2.0 shipped Effect UI inside effect.
       "files": [
-        "packages/{doc,grammar,scale,text,scene,layout,render,motion,core,types,drag,board,agent,cli,testing,effect-diagram}/src/**"
+        "packages/{doc,grammar,scale,text,scene,layout,render,morph,motion,core,types,drag,board,agent,cli,testing,effect-diagram}/src/**"
       ],
       "rules": {
         "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],

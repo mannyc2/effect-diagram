@@ -193,8 +193,9 @@ const provisional = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
         } else if (event.type === "TOOL_CALL_ARGS") {
           const call = calls.get(event.toolCallId)
           if (call !== undefined) {
+            const tail = String.endsWith("\\")(call.args) ? "\\" : ""
             call.args += event.delta
-            const seen = /[}\],]|\\n/.test(event.delta) ? written(call.args) : Option.none()
+            const seen = /[}\],]|\\n/.test(`${tail}${event.delta}`) ? written(call.args) : Option.none()
             if (Option.isSome(seen) && seen.value.model !== call.drawn) {
               call.drawn = seen.value.model
               return [calls, [[event, Option.some({ id: event.toolCallId, verb: call.verb, ...seen.value })]]]

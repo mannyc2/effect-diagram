@@ -483,4 +483,23 @@ describe("copy as an image (feature 65, today's ui/Copy:20)", () => {
       // No plugin takes the chord, so the view makes no message of it: the key is the page's.
       expect(logged(t.page, from)).toEqual([])
     })))
+
+  it.effect("evaluates a plugin's chord handler at most once per handled keypress", () =>
+    run(Effect.gen(function*() {
+      let calls = 0
+      const once: BoardView.BoardPlugin<typeof flow> = {
+        id: "once",
+        chord: (key) => {
+          calls++
+          return key === "c" ? Effect.succeed(`Chord ${calls}.`) : undefined
+        }
+      }
+      const t = yield* TestBoard.make(Flowchart)(flow, { width: 640, plugins: [once] })
+      yield* t.copy
+      expect(calls).toBe(1)
+      expect(t.said()).toBe("Chord 1.")
+      yield* t.copy
+      expect(calls).toBe(2)
+      expect(t.said()).toBe("Chord 2.")
+    })))
 })

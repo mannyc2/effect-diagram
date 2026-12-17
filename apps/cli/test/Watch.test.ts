@@ -181,11 +181,23 @@ describe("host", () => {
       args: ["--config", "brand.ts", "mcp"],
       watch: false
     })
-    // The files it reads: the words after the subcommand, never a flag's value, stdin, or what follows a --.
+    // The files it reads: the positional words after the subcommand, including positional inputs after `--`, never a flag's value or stdin.
     expect(Host.inputs(["draw", "a.mmd", "--png", "out.png", "--config=brand.ts", "b.mmd", "--", "c.mmd"])).toEqual([
       "a.mmd",
-      "b.mmd"
+      "b.mmd",
+      "c.mmd"
     ])
+    // `--watch=false` disables watch, repeated `--watch` flags are all stripped (last wins), and positional inputs after `--` are watched.
+    expect(Host.watch(["draw", "a.mmd", "--watch=false"])).toEqual({ args: ["draw", "a.mmd"], watch: false })
+    expect(Host.watch(["draw", "a.mmd", "--watch=0"])).toEqual({ args: ["draw", "a.mmd"], watch: false })
+    expect(Host.watch(["draw", "a.mmd", "--watch=true"])).toEqual({ args: ["draw", "a.mmd"], watch: true })
+    expect(Host.watch(["draw", "--watch", "a.mmd", "--watch"])).toEqual({ args: ["draw", "a.mmd"], watch: true })
+    expect(Host.watch(["draw", "--watch", "a.mmd", "--watch=false"])).toEqual({ args: ["draw", "a.mmd"], watch: false })
+    expect(Host.watch(["draw", "--watch=false", "a.mmd", "--watch"])).toEqual({ args: ["draw", "a.mmd"], watch: true })
+    const afterDash = Host.watch(["check", "--watch", "--", "a.mmd"])
+    expect(afterDash).toEqual({ args: ["check", "--", "a.mmd"], watch: true })
+    expect(Host.inputs(afterDash.args)).toEqual(["a.mmd"])
+    expect(Host.inputs(["check", "--", "-weird.mmd"])).toEqual(["-weird.mmd"])
     expect(Host.inputs(["--config", "brand.ts", "render", "film.ts", "--to", "mp4"])).toEqual(["film.ts"])
     expect(Host.inputs(["check", "-"])).toEqual([])
     // A boolean flag takes no value, so the file after it is still read, and watched.

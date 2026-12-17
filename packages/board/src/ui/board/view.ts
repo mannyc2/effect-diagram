@@ -21,6 +21,7 @@ import { Gesture, TrackGestures } from "./gestures.ts"
 import { BoardViewMessage, Keys } from "./messages.ts"
 import { transformOf } from "./plane.ts"
 import type { Seen, Viewed } from "./seen.ts"
+import { matchChord } from "./update.ts"
 import { tied } from "./words.ts"
 
 const FADED = 0.2
@@ -175,7 +176,7 @@ export const view = /*#__PURE__*/ BoardViewDef.view((h, model) => {
   }container-type:inline-size;color-scheme:${COLOR_SCHEME[scheme ?? "light"]}${drag ? ";user-select:none" : ""}`
   // Focus from the keyboard says how the keys walk only when at least one part of the scene drawn moves.
   const moves = () => Array.some([...Drag.mainMarks(s.scene).keys()], v.moves)
-  const chorded = (key: string) => Array.some(plugins, (p) => p.chord?.(key, scheme) !== undefined)
+  const chorded = (key: string) => matchChord(plugins, key, scheme, true)
   const box = h.div.attrs({
     class: "ed-board",
     style,

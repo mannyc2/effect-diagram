@@ -9,13 +9,18 @@ import * as Page from "effect-diagram/Page"
 import * as Position from "effect-diagram/Position"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
+import * as Viewport from "effect-diagram/Viewport"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
+import * as Option from "effect/Option"
+import * as Schema from "effect/Schema"
 import { appended, begin, foldEntries } from "../../motion/src/internal/motion/plan.ts"
 import { copyId, freshCopyId } from "../../motion/src/internal/motion/step.ts"
 import { dot, page, rest } from "./script-actor.ts"
 
+const decodeSpec = Schema.decodeUnknownExit(Motion.SpecSchema)
 const rect = (id: string, x: number): Scene.Mark => ({ _tag: "Rect", id, role: "node", x, y: 0, width: 10, height: 10 })
 const two: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 0), rect("b", 40)] }
 
@@ -93,6 +98,70 @@ describe("A clip spec is its node", () => {
 
   it("checks a spec's times as a constructor checks them", () => {
     expect(() => Motion.fromSpec({ clips: [{ clip: { _tag: "Hold", duration: -1 } }] })).toThrow()
+    expect(Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Hold", duration: -1 } }] }))).toBe(true)
+    expect(
+      Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Reveal", target: "a", duration: 100, stagger: -5 } }] }))
+    ).toBe(true)
+    expect(Exit.isFailure(decodeSpec({ clips: [{ clip: { _tag: "Stagger", each: -1, clips: [] } }] }))).toBe(true)
+    expect(Exit.isFailure(decodeSpec({ clips: [], narration: [{ word: "x", time: -1 }] }))).toBe(true)
+    expect(
+      Exit.isFailure(
+        decodeSpec({ clips: [{ clip: { _tag: "Hold", duration: 10 }, position: { _tag: "Absolute", atMs: -1 } }] })
+      )
+    ).toBe(true)
+  })
+
+  it("measures nested Show transitions inside a timeline clip (Steps)", () => {
+    const shifted: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 50), rect("b", 80)] }
+    const inner = Motion.timeline([
+      { _tag: "Show", scene: two },
+      { _tag: "Show", scene: shifted, transition: { duration: 400 } }
+    ])
+    expect(inner.durationMs).toBe(400)
+    const outer = inner.pipe(Motion.add(Motion.hold(200)))
+    expect(outer.durationMs).toBe(600)
+    expect(Array.map(Motion.windows(outer), (w) => [w.start, w.end])).toEqual([[0, 400], [400, 600]])
+  })
+
+  it("preserves reduced motion fade when chaining add, inViewport and withNarration", () => {
+    const shifted: Scene.Scene = { ...Scene.empty(100, 40), marks: [rect("a", 80), rect("b", 40)] }
+    const vp = Viewport.make({ width: 200, height: 100 })
+    const cues = [{ word: "end", at: 500 }] as const
+    const base = Motion.empty.pipe(
+      Motion.add(Motion.show(two)),
+      Motion.add(Motion.show(shifted, { duration: 400 }))
+    )
+    const chained = Motion.reduced(base, { fade: 200 }).pipe(
+      Motion.add(Motion.hold(100)),
+      Motion.inViewport(vp),
+      Motion.withNarration(cues)
+    )
+    const reducedAfter = Motion.reduced(
+      base.pipe(Motion.add(Motion.hold(100)), Motion.inViewport(vp), Motion.withNarration(cues)),
+      { fade: 200 }
+    )
+    const xOf = (s: Scene.Scene) =>
+      Option.getOrUndefined(
+        Array.findFirst(s.marks, (m) => (m.id === "a" && m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+      )
+    // Full motion interpolates `a.x` smoothly mid-transition; reduced motion never interpolates and keeps `fade: 200`.
+    const midFull = xOf(base.sample(200))
+    expect(midFull).toBeGreaterThan(10)
+    expect(midFull).toBeLessThan(70)
+    for (const t of [0, 50, 100, 150, 200, 300, 400]) {
+      expect(chained.sample(t)).toEqual(reducedAfter.sample(t))
+      expect(xOf(chained.sample(t))).not.toBe(midFull)
+    }
+    // Also holds for a timeline constructed from raw steps.
+    const stepsBase = Motion.timeline([
+      { _tag: "Show", scene: two },
+      { _tag: "Show", scene: shifted, transition: { duration: 400 } }
+    ])
+    const stepsChained = Motion.reduced(stepsBase, { fade: 200 }).pipe(Motion.inViewport(vp))
+    const stepsAfter = Motion.reduced(stepsBase.pipe(Motion.inViewport(vp)), { fade: 200 })
+    for (const t of [0, 50, 100, 150, 200, 300, 400]) {
+      expect(stepsChained.sample(t)).toEqual(stepsAfter.sample(t))
+    }
   })
 })
 

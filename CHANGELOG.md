@@ -61,6 +61,11 @@ Never in a beta, but changed after the first copies of the 2.0 docs
   reported as `unmet`.
 - `Scene.lint` threw on a colour named as a plain object's method (`toString`, `constructor`): a palette is read by
   its own swatches only.
+- `Testing.arbitrary(Packet)` drew fields of up to 1,000,000 bits and rows of up to 4096, so most generated packets
+  ran to thousands of rows and one seed of the laws took about 20 s. It now draws a field's `bits` from 1 to 512 and
+  `bitsPerRow` from 1 to 128, each range's ends often (so a packet of a few thousand rows still comes up), and most
+  packets are a few dozen rows. What `Packet.Model` decodes is unchanged: up to 1,000,000 bits a field, 4096 a row
+  and `MAX_ROWS` (10,000) rows, with the same JSON Schema.
 
 ### Known in 2.0
 

@@ -27,6 +27,11 @@ Phase 3 connects Layer 1a `Visual` to three distinct, cleanly decoupled domains:
     defects), `Diagram.drawUnknown` / `drawTotal`, the ONE `Catalog` bridge `Diagram.dragTarget` (zero `drag ↔ core`
     cycle!), D2-style `Story` (`layer`/`scenario`/`step`), and backdoor-free `Mermaid` codecs (deleting `Mermaid.ts:60`
     `WeakMap`).
+  - A diagram's `.schema` is both what decoding accepts and what `Testing.arbitrary` draws from. A type may narrow
+    only what is drawn with a check every value passes, carrying an `arbitraryConstraint`: `packet` draws a field's
+    `bits` from 1 to 512 and `bitsPerRow` from 1 to 128 (2.0, so its laws' models stay a few dozen rows), while
+    `Packet.Model` still decodes up to 1,000,000 bits a field, 4096 a row and `MAX_ROWS` (10,000) rows, and its JSON
+    Schema is unchanged.
 - **Layer 4 — `@effect-diagram/render` (`Svg`, `Png`, `Frames`, `Video`, `Assets`):**
   - Owns platform-neutral vector serialization (`Svg`), literal rasterization (`Png.write` with geometry-baked
     non-scaling strokes + `Png.layerAuto` via `Layer.catchCause` + `RcRef` WASM init), single-pass `Frames.stream`

@@ -12,6 +12,7 @@ import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
 import * as Record from "effect/Record"
@@ -611,4 +612,19 @@ describe("capture", () => {
       capture.clear()
       expect(capture.spans()).toEqual([])
     }).pipe(Effect.provide(Observe.layerCapture({ service: "test", spans: 2 }))))
+
+  it.effect("keeps a span a fiber's interruption ended as ok, marked interrupted, as OTLP has it; a failure as failed", () =>
+    Effect.gen(function*() {
+      const capture = yield* Observe.Captures
+      const fiber = yield* Effect.never.pipe(Effect.withSpan("actor"), Effect.forkChild)
+      yield* Effect.yieldNow
+      yield* Fiber.interrupt(fiber)
+      yield* Effect.exit(Effect.fail("no").pipe(Effect.withSpan("failed")))
+      yield* Effect.void.pipe(Effect.withSpan("done"))
+      expect(Array.map(capture.spans(), (s) => [s.name, s.ok, s.attrs["effect.fiber.interrupted"]])).toEqual([
+        ["actor", true, true],
+        ["failed", false, undefined],
+        ["done", true, undefined]
+      ])
+    }).pipe(Effect.provide(Observe.layerCapture({ service: "test", spans: 8 }))))
 })

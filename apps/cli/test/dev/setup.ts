@@ -17,6 +17,9 @@
  * that ends and each library event said on one as an `ed.obs.<Tag>` span event, but not the events a test's code emits
  * to the sink in effect (`Observe.Current`), its log lines or its failures, and the fibers' supervisor and watchdog
  * (`ED_FIBERS`, `ED_WATCHDOG_MS`) see only this file's own runtime: a test that wants those provides them itself.
+ * A drag session traces nothing here at all: the drag traces only to a tracer other than the native one, and the
+ * tracer in a test's context is still the native one, its method replaced. A host's tracer is its own, so a host
+ * that observes (`bench/lib/host.ts`, the command) sees each session.
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
 import * as Context from "effect/Context"

@@ -9,6 +9,7 @@
  * the sink, and the wrapped tracer. Nothing here reads a file or the environment: a host writes what `bundle` gives.
  */
 import * as Array from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -74,11 +75,20 @@ const attrsOf = (entries: Iterable<readonly [string, unknown]>): Attrs => {
 /** Nanoseconds since the epoch as milliseconds, to the microsecond. */
 const msOf = (ns: bigint): number => Number(ns / 1000n) / 1000
 
-/** A span that ended, as a bundle holds it. */
+/** Whether a span's end was an interruption and nothing else: a fiber stopped, as a scope's close stops its own. */
+const interruptedOnly = (span: Tracer.Span): boolean =>
+  span.status._tag === "Ended" && Exit.isFailure(span.status.exit) && Cause.hasInterruptsOnly(span.status.exit.cause)
+
+/**
+ * A span that ended, as a bundle holds it. A span that ended in an interruption alone is not a failure, as Effect's
+ * OTLP exporter sets it: it is `ok`, with the attribute `effect.fiber.interrupted`.
+ */
 export const spanDataOf = (span: Tracer.Span, endTime: bigint, told: ReadonlyArray<Told>): SpanData => {
   const start = span.status.startTime
   const parent = Option.getOrUndefined(span.parent)
   const fiber = span.attributes.get("fiber")
+  const interrupted = interruptedOnly(span)
+  const attrs = attrsOf(span.attributes)
   return {
     name: span.name,
     trace: span.traceId,
@@ -86,8 +96,8 @@ export const spanDataOf = (span: Tracer.Span, endTime: bigint, told: ReadonlyArr
     ...(parent === undefined ? {} : { parent: parent.spanId }),
     start: msOf(start),
     ms: Number(endTime - start) / 1_000_000,
-    ok: span.status._tag !== "Ended" || Exit.isSuccess(span.status.exit),
-    attrs: attrsOf(span.attributes),
+    ok: span.status._tag !== "Ended" || Exit.isSuccess(span.status.exit) || interrupted,
+    attrs: interrupted ? { ...attrs, "effect.fiber.interrupted": true } : attrs,
     ...(told.length === 0 ? {} : {
       events: Array.map(told, ([name, at, attributes]) => ({
         name,

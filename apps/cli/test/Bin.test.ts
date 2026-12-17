@@ -228,6 +228,10 @@ describe("host", () => {
         devtools: Option.none(),
         logLevel: Option.none(),
         otlp: Option.none(),
+        otlpFormat: "json",
+        logFormat: Option.none(),
+        runtimeMetrics: false,
+        metrics: Option.none(),
         workers: Option.none(),
         ffmpeg: Option.none()
       }
@@ -254,6 +258,10 @@ describe("host", () => {
       devtools: Option.none(),
       logLevel: Option.none(),
       otlp,
+      otlpFormat: "json",
+      logFormat: Option.none(),
+      runtimeMetrics: false,
+      metrics: Option.none(),
       workers: Option.none(),
       ffmpeg: Option.none()
     })
@@ -295,6 +303,10 @@ describe("host", () => {
         devtools: Option.none(),
         logLevel: Option.none(),
         otlp: Option.none(),
+        otlpFormat: "json",
+        logFormat: Option.none(),
+        runtimeMetrics: false,
+        metrics: Option.none(),
         workers: Option.none(),
         ffmpeg: Option.none()
       })

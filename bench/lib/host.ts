@@ -4,11 +4,15 @@
  * usage line) fails with `Stop`, which nothing logs again and whose code the process exits with.
  *
  * A script's spans, metrics and logs go where the dev knobs say (`apps/cli/src/dev/telemetry.ts`: `ED_OTLP_URL`, `ED_DEVTOOLS_URL`,
- * `ED_SPAN_LOG`, `ED_METRICS`), as the service `effect-diagram-bench`; with none set, nowhere, at no cost.
+ * `ED_SPAN_LOG`, `ED_METRICS`, `ED_OBSERVE`, `ED_BUNDLE`, …), as the service `effect-diagram-bench`; with none set,
+ * nowhere, at no cost. The telemetry is loaded only when a knob asks for it: it reads the library's own modules
+ * (`@effect-diagram/doc/Observe`), which a script run without the source condition (`bun bench/gates/pure.ts`, before
+ * a build) cannot resolve, so a traced script runs as `bun --conditions=@effect-diagram/source bench/<script>.ts`.
  */
 import * as BunCrypto from "@effect/platform-bun/BunCrypto"
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
 import * as BunServices from "@effect/platform-bun/BunServices"
+import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import type * as Digest from "effect/crypto/Digest"
 import * as Effect from "effect/Effect"
@@ -17,7 +21,6 @@ import * as Logger from "effect/Logger"
 import * as Runtime from "effect/Runtime"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import * as Telemetry from "../../apps/cli/src/dev/telemetry.ts"
 
 /** What a bench script runs on. */
 export type Services = BunServices.BunServices | Digest.Digest
@@ -51,11 +54,35 @@ const logUnreported = (cause: Cause.Cause<unknown>): Effect.Effect<void> =>
 /** The script this process runs, as its telemetry names it: `soak`, for `bun bench/soak.ts`. */
 const script = (): string => String.replace(String.replace(process.argv[1] ?? "bench", /^.*\//, ""), /\.ts$/, "")
 
-/** The host's services, and over them the telemetry the dev knobs ask for (`Telemetry.layer`), named for the script. */
-const layerTold: Layer.Layer<Services> = Layer.provideMerge(
-  Layer.orDie(Telemetry.layer({ name: "effect-diagram-bench", attributes: { script: script() } })),
-  layer
-)
+/** The dev knobs that ask for telemetry (`apps/cli/src/dev/telemetry.ts`): with none set, none is loaded. */
+const KNOBS = [
+  "ED_OTLP_URL",
+  "ED_DEVTOOLS_URL",
+  "ED_SPAN_LOG",
+  "ED_METRICS",
+  "ED_OBSERVE",
+  "ED_BUNDLE",
+  "ED_FIBERS",
+  "ED_WATCHDOG_MS",
+  "ED_SCHEMA_JIT"
+] as const
+
+/** Whether a knob asks for telemetry. */
+const asked = (): boolean => Array.some(KNOBS, (knob) => (process.env[knob] ?? "") !== "")
+
+/**
+ * The host's services, and over them the telemetry the dev knobs ask for (`Telemetry.layer`), named for the script,
+ * loaded only when a knob asks.
+ */
+const layerTold: Layer.Layer<Services> = asked()
+  ? Layer.provideMerge(
+    Layer.orDie(Layer.unwrap(Effect.map(
+      Effect.promise(() => import("../../apps/cli/src/dev/telemetry.ts")),
+      (Telemetry) => Telemetry.layer({ name: "effect-diagram-bench", attributes: { script: script() } })
+    ))),
+    layer
+  )
+  : layer
 
 /** Runs a script's program as the process's main. */
 export const main = <A, E>(program: Effect.Effect<A, E, Services>): void =>

@@ -180,6 +180,24 @@
             }
           },
           {
+            // The dev tools (`effect-diagram dev`, apps/cli/src/dev, not in the package's files): the observability
+            // workbench watches fibers (effect/Supervisor, installed by Effect.withSupervisor; effect/FiberDiagnostics
+            // for the hang dumper), packs reproducer bundles (effect/encoding/Zip), keeps a dead collector from stalling
+            // a run (effect/persistence/CircuitBreaker) and diffs two runs' reports (effect/TextDiff): all experimental
+            // in Effect 4.2.1, and none of it reaches the library or the published bin.
+            "include": ["**/apps/cli/src/dev/**/*.ts"],
+            "options": {
+              "allowedExperimentalApis": [
+                "effect/Supervisor",
+                "effect/FiberDiagnostics",
+                "effect/Effect#withSupervisor",
+                "effect/encoding/Zip",
+                "effect/persistence/CircuitBreaker",
+                "effect/TextDiff"
+              ]
+            }
+          },
+          {
             // The docs app (step 13): experimental Effect modules are allowed here and nowhere else (PLAN.md).
             "include": ["**/apps/docs/**/*.ts"],
             "options": { "diagnosticSeverity": { "experimentalApiUsage": "off" } }

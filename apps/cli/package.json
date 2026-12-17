@@ -38,6 +38,7 @@
   "dependencies": {
     "@effect-diagram/agent": "workspace:*",
     "@effect-diagram/cli": "workspace:*",
+    "@effect-diagram/doc": "workspace:*",
     "@effect-diagram/render": "workspace:*",
     "@effect-diagram/text": "workspace:*",
     "@effect-diagram/types": "workspace:*",

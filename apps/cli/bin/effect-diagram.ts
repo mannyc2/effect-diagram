@@ -3,7 +3,12 @@
  * The `effect-diagram` bin: the CLI (`effect-diagram/Cli`) on its host (`../src/host.ts`). `--devtools[=url]` sends
  * traces to Effect DevTools (ws://localhost:34437 by default), as `ED_DEVTOOLS_URL=<url>` does when the flag is
  * absent, `--otlp[=url]` sends traces, metrics and logs as OTLP JSON (http://localhost:4318 by default), as
- * `ED_OTLP_URL=<url>` does, and `ED_LOG_LEVEL` sets the least level logged; `ED_WORKERS`
+ * `ED_OTLP_URL=<url>` does (`config`: the OTEL_EXPORTER_OTLP_* variables; `ED_OTLP_FORMAT=protobuf` for protobuf),
+ * `ED_LOG_LEVEL` sets the least level logged and `ED_LOG_FORMAT=json|logfmt|pretty` prints each line with its trace
+ * context; `ED_METRICS=<file>` writes every metric as OpenMetrics text with exemplars and `ED_RUNTIME_METRICS=1` adds
+ * the runtime's own. `--observe[=categories]` keeps the run's trace and writes it when the program ends, however it
+ * ends: as a bundle (`--flight-recorder=<file>`, `effect-diagram.trace.ndjson` unless named) and as a Chrome trace for
+ * Perfetto (`--perfetto=<file>`); `ED_WORKERS`
  * and `ED_FFMPEG` choose PNG workers and the ffmpeg to run (the host's knobs, read through `effect/Config`).
  * `--watch` runs the command again whenever its config file, a diagram file it reads, or a module beside either changes,
  * until it is stopped (`Host.watching`); `mcp` it runs once. A failure is one line on stderr, as is an invalid
@@ -11,14 +16,18 @@
  */
 import * as Cli from "@effect-diagram/cli/Cli"
 import * as BunRuntime from "@effect/platform-bun/BunRuntime"
+import * as Array from "effect/Array"
 import * as Command from "effect/cli/Command"
 import * as Effect from "effect/Effect"
 import pkg from "../package.json" with { type: "json" }
 import * as Host from "../src/host.ts"
+import * as Telemetry from "../src/telemetry.ts"
 
 const { args: rest, devtools } = Host.devtools(process.argv.slice(2))
 const { args: flagged, otlp } = Host.otlp(rest)
-const { args, watch } = Host.watch(flagged)
+const { args: unobserved, ...observeFlags } = Host.observeFlags(flagged)
+const { args, watch } = Host.watch(unobserved)
+const observing = Telemetry.observing(observeFlags, { argv: Array.join(args, " ") })
 // `dev`: the dev tools, in the repository alone. Their folder is not in the package's `files`, so the published
 // command has no `dev`, and loads nothing for it.
 const dev = args[0] === "dev" && (await Bun.file(`${import.meta.dirname}/../src/dev/command.ts`).exists())
@@ -31,13 +40,13 @@ const run = dev === undefined
 if (watch) {
   Host.watching(run, Host.configFile(args), Host.inputs(args)).pipe(
     Effect.tapCause(Host.logUnreported),
-    Effect.provide(Host.layerWatching(devtools, otlp)),
+    Effect.provide(Host.layerWatching(devtools, otlp, observing)),
     BunRuntime.runMain({ disableErrorReporting: true })
   )
 } else {
   run.pipe(
     Effect.tapCause(Host.logUnreported),
-    Effect.provide(Host.layerWith(devtools, otlp)),
+    Effect.provide(Host.layerWith(devtools, otlp, observing)),
     BunRuntime.runMain({ disableErrorReporting: true })
   )
 }

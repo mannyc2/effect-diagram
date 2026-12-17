@@ -446,18 +446,22 @@ export const toJaeger = (bundle: Observe.TraceBundle): JaegerFile => {
 // ── CSV ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Rows as CSV text (`effect/encoding/Csv`, RFC 4180): a header of the first row's keys, then each row's values in that
- * order, a key a row lacks an empty cell. No rows, no text.
+ * Rows as CSV text (`effect/encoding/Csv`, RFC 4180): a header of `columns` (the first row's keys unless given), then
+ * each row's values in that order, a key a row lacks an empty cell. No rows, the header alone; no columns either, no
+ * text.
  */
-export const csv = (rows: ReadonlyArray<Readonly<Record<string, string | number | boolean>>>): string => {
-  const first = rows[0]
-  if (first === undefined) return ""
+export const csv = (
+  rows: ReadonlyArray<Readonly<Record<string, string | number | boolean>>>,
+  columns?: ReadonlyArray<string>
+): string => {
+  const named = columns ?? Option.match(Array.head(rows), { onNone: () => [], onSome: Record.keys })
+  if (named.length === 0) return ""
   const records = Array.map(rows, (row) => Record.map(row, (value) => globalThis.String(value)))
   return Effect.runSync(
     Stream.mkString(
       Stream.pipeThroughChannel(
         Stream.fromIterable(records),
-        Csv.encodeString({ columns: Record.keys(first), headers: true })
+        Csv.encodeString({ columns: named, headers: true })
       )
     )
   )
@@ -560,8 +564,8 @@ export const repro = (
       Zip.file("perfetto.json", yield* encodePerfetto(Observe.toPerfetto(bundle))),
       Zip.file("speedscope.json", yield* encodeSpeedscope(Observe.toSpeedscope(bundle))),
       Zip.file("jaeger.json", yield* encodeUnknownJson(toJaeger(bundle))),
-      Zip.file("match-stats.csv", csv(stats.rules)),
-      Zip.file("caches.csv", csv(stats.caches)),
+      Zip.file("match-stats.csv", csv(stats.rules, Record.keys(Observe.RuleRow.fields))),
+      Zip.file("caches.csv", csv(stats.caches, Record.keys(Observe.CacheRow.fields))),
       ...Array.map(added, ([name, content]) => Zip.file(name, content))
     ])
   }).pipe(Effect.orDie, Effect.withSpan("effect-diagram/dev/bundle/repro"))

@@ -70,6 +70,17 @@ const call = (name: string, args: Readonly<Record<string, unknown>>) =>
     return json
   })
 
+/** A tool's error: what it says of why the question could not be answered. */
+const refused = (name: string, args: Readonly<Record<string, unknown>>) =>
+  Effect.gen(function*() {
+    const mcp = yield* client
+    const result = yield* mcp.callTool({ name, arguments: args })
+    expect(result.isError).toBe(true)
+    const [content] = result.content
+    expect(content?.type).toBe("text")
+    return content?.type === "text" ? content.text : ""
+  })
+
 describe("the dev questions over MCP (Questions.registrations)", () => {
   it.effect("lists every question as ed_obs_<name>, and the six the span log began with as ed_spans_<name> too", () =>
     Effect.gen(function*() {
@@ -120,12 +131,11 @@ describe("the dev questions over MCP (Questions.registrations)", () => {
       expect(yield* call("ed_obs_critical_path", { from })).toMatchObject({ steps: [{ id: "d2" }] })
     }).pipe(Effect.scoped, Effect.provide(Services)))
 
-  it.effect("a question that cannot be answered is an answer that says why", () =>
+  it.effect("a question that cannot be answered is a tool error that says why", () =>
     Effect.gen(function*() {
       const folder = yield* FileSystem.FileSystem.use((fs) => fs.makeTempDirectoryScoped())
-      const missing = yield* call("ed_obs_passes", { from: `${folder}/none.ndjson` })
-      expect(missing.error).toContain(`${folder}/none.ndjson`)
-      const wrong = yield* call("ed_spans_get", { log: `${folder}/none.ndjson`, index: "first" })
-      expect(wrong.error).toContain("get")
+      expect(yield* refused("ed_obs_passes", { from: `${folder}/none.ndjson` })).toContain(`${folder}/none.ndjson`)
+      expect(yield* refused("ed_spans_get", { log: `${folder}/none.ndjson`, index: "first" })).toContain("get")
+      expect(yield* refused("ed_obs_count", { from: `${folder}/none.ndjson`, by: "type" })).toContain("by")
     }).pipe(Effect.scoped, Effect.provide(Services)))
 })

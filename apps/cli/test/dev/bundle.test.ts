@@ -281,6 +281,11 @@ describe("tables as CSV (src/dev/bundle.ts)", () => {
     )
     expect(Bundle.csv([])).toBe("")
   })
+
+  it("no rows: the header alone, when the columns are given", () => {
+    expect(Bundle.csv([], ["rule", "n"])).toBe("rule,n\r\n")
+    expect(Bundle.csv([{ rule: "a", n: 1, extra: 2 }], ["rule", "n"])).toBe("rule,n\r\na,1\r\n")
+  })
 })
 
 describe("a reproducer (src/dev/bundle.ts)", () => {
@@ -313,7 +318,9 @@ describe("a reproducer (src/dev/bundle.ts)", () => {
       expect(content("caches.csv")).toBe(
         "cache,hit,miss,store,evict,invalidate,clone,hitRate\r\nvisual,1,1,0,0,0,0,0.5\r\n"
       )
-      expect(content("match-stats.csv")).toBe("")
+      expect(content("match-stats.csv")).toBe(
+        "subsystem,rule,passes,matched,missed,overridden,ns,applied,lost,unhonored\r\n"
+      )
       expect(content("README.md")).toContain("# Reproducer: effect-diagram-test, run r1")
       expect(content("README.md")).toContain("- `up/notes.md`")
       expect(content("up/notes.md")).toBe("hi")

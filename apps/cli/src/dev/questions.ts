@@ -490,7 +490,7 @@ const SPAN_QUESTIONS: ReadonlyArray<Question> = [
       from,
       log,
       index: Schema.Int.annotate({ description: "The span's index, as `list` gives it." }),
-      depth: Schema.optionalKey(Schema.Int)
+      depth: Schema.optionalKey(Schema.Int.annotate({ description: "How many levels of spans under it (2)." }))
     }),
     output: Spans.Tree,
     run: ({ depth, from: source, index, log: old }) =>
@@ -799,14 +799,19 @@ const TOOLS = Array.flatMap(QUESTIONS, (q) => Array.map(toolNames(q), (name) => 
 
 /**
  * The questions as MCP tools. Each takes its input unchecked (`Tool.dynamic` over the question's JSON Schema) and
- * reads it itself, so an input that does not read, or a source there is none of, is an answer that says why
- * (`{ "error": ... }`), which an agent can act on.
+ * reads it itself, so an input that does not read, or a source there is none of, is a tool error (`isError`) whose
+ * text says why, which an agent can act on.
  */
 const toolkit = Toolkit.make(
   ...Array.map(
     TOOLS,
     ({ name, q }) =>
-      Tool.dynamic(name, { description: q.description, parameters: q.parameters, success: Schema.Unknown })
+      Tool.dynamic(name, {
+        description: q.description,
+        parameters: q.parameters,
+        success: Schema.Unknown,
+        failure: Unanswered
+      })
         .annotate(Tool.Readonly, true)
         .annotate(Tool.Destructive, false)
         .annotate(Tool.Idempotent, true)
@@ -822,7 +827,6 @@ const handlers = toolkit.toLayer(
         (input: unknown) =>
           q.answer(input).pipe(
             Effect.map((answer) => answer.json),
-            Effect.catchTag("Unanswered", (e) => Effect.succeed({ error: e.message })),
             Effect.provideContext(context)
           )
       ] as const)))

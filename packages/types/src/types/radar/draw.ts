@@ -23,7 +23,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
-import type { Radar } from "./model.ts"
+import { MIN, type Radar, SIZE, TICKS } from "./model.ts"
 
 const TAU = Math.PI * 2
 const TENSION = 0.17
@@ -34,7 +34,7 @@ const side = (u: number) => (u > 0.01 ? 1 : u < -0.01 ? -1 : 0)
 
 /** The scale: `min` at the middle and `max` at the rim, the largest value when left out, kept above `min`. */
 const scaleOf = (model: Radar) => {
-  const min = model.min ?? 0
+  const min = model.min ?? MIN
   const top = model.max ??
     Math.max(-Infinity, Number.ReducerMax.combineAll(Array.flatMap(model.curves, (c) => c.values)))
   return { min, top, max: globalThis.Number.isFinite(top) && top > min ? top : min + 1 }
@@ -92,13 +92,13 @@ export const lint: ReadonlyArray<Diagram.Lint<Radar>> = [
 
 /**
  * The circle's natural size: a `Size` rule's, held to 8 to 1,000 grid, else the smaller of the author's width and
- * height (320 px when left out).
+ * height (`SIZE` px when left out).
  */
 const naturalOf = (model: Radar, rules: Chart.Rules, g: number): number => {
   const size = Chart.sizeRule(rules, "radar", "a radar sizes its circle (targets: [\"radar\"])")
   return size === undefined
-    ? Math.min(model.width ?? 320, model.height ?? 320)
-    : rules.hold(size, size.width ?? size.height ?? 320, [8 * g, 1000 * g])
+    ? Math.min(model.width ?? SIZE, model.height ?? SIZE)
+    : rules.hold(size, size.width ?? size.height ?? SIZE, [8 * g, 1000 * g])
 }
 
 /** A radar's gaps run from the radar to its legend or title; any other is unmet. */
@@ -123,7 +123,7 @@ const shownCurves = (model: Radar, context: Diagram.DrawEnv, ink: ReturnType<typ
   })
 }
 
-/** The graticule: `ticks` rings (5 when left out), circles or, past two axes, polygons through the spokes. */
+/** The graticule: `ticks` rings (`TICKS` when left out), circles or, past two axes, polygons through the spokes. */
 const ringMarks = (
   model: Radar,
   [cx, cy, r]: readonly [number, number, number],
@@ -132,8 +132,8 @@ const ringMarks = (
 ): Array<Scene.Mark> => {
   const grid = { fill: "none", stroke: "grid", strokeWidth }
   const marks: Array<Scene.Mark> = []
-  for (let t = 1; t <= (model.ticks ?? 5); t++) {
-    const d = (r * t) / (model.ticks ?? 5)
+  for (let t = 1; t <= (model.ticks ?? TICKS); t++) {
+    const d = (r * t) / (model.ticks ?? TICKS)
     marks.push(
       model.graticule === "polygon" && model.axes.length > 2
         ? Chart.path(`ring.${t}`, "grid", closed(ring(d), false), grid)

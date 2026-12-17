@@ -5,6 +5,7 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as M from "@effect-diagram/core/kit/Model"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
@@ -163,8 +164,8 @@ export const grammar: Grammar.Grammar<Radar> = /*#__PURE__*/ Grammar.make<Radar,
   front: {
     section: "radar",
     fields: {
-      width: /*#__PURE__*/ R.num("width", { min: 1 }),
-      height: /*#__PURE__*/ R.num("height", { min: 1 })
+      width: /*#__PURE__*/ R.num("width", /*#__PURE__*/ M.bounds(RadarType, "width")),
+      height: /*#__PURE__*/ R.num("height", /*#__PURE__*/ M.bounds(RadarType, "height"))
     },
     write: (m) => R.chartFront(m)
   },

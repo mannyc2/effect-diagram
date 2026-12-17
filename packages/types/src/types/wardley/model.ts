@@ -13,6 +13,10 @@ import * as Schema from "effect/Schema"
 const Percent = /*#__PURE__*/ M.numRange(0, 100)
 const Place = { visibility: Percent, evolution: Percent }
 const Dim = /*#__PURE__*/ M.numRange(200, 10000)
+/** The map's width in px, margins included, when `size` is absent. */
+export const WIDTH = 900
+/** The map's height in px, margins included, when `size` is absent. */
+export const HEIGHT = 600
 
 export const Sourcing = /*#__PURE__*/ Schema.Literals(["build", "buy", "outsource", "market"])
 
@@ -67,7 +71,7 @@ const _Model = /*#__PURE__*/ (() =>
     ),
     /** The stages of evolution across the bottom, each ending at `boundary` (0 to 1) when every one says; absent, the usual four. */
     stages: M.opt(Schema.Array(Schema.Struct({ name: Schema.String, boundary: M.px(0, 1) }))),
-    /** The map's size in px, margins included (Mermaid's `size`); absent, 900 by 600. */
+    /** The map's size in px, margins included (Mermaid's `size`); absent, {@link WIDTH} by {@link HEIGHT}. */
     size: M.opt(Schema.Struct({ width: Dim, height: Dim })),
     showGrid: M.bool
   }, { identifier: "Wardley", title: "Wardley map" }).check(Part.acyclic("nodes", "pipeline")))()

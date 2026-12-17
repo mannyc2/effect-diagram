@@ -113,12 +113,32 @@ export const counted = <R>(
 /** A thrown value in one line. */
 export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: ${e.message}` : globalThis.String(e))
 
-/** A law that throws on a model fails on it, so a throw shrinks as any failure does (as `@effect/vitest`'s do). */
-const total = <A, R>(holds: Holds<A, R>) => (model: A): Effect.Effect<boolean, Broken, R> =>
-  Effect.as(
-    Effect.catchDefect(Effect.suspend(() => holds(model)), (e) => broken(model, `threw ${thrown(e)}`)),
-    true
-  )
+/** Spans without a captured stack: each would cost an Error a check, and point only into this library. */
+const SPAN = { captureStackTrace: false } as const
+
+/**
+ * A law that throws on a model fails on it, so a throw shrinks as any failure does (as `@effect/vitest`'s do). Each
+ * model checked is a span (`effect-diagram/law/model`), and every span under it says which check of the law it was
+ * (`run`, counted from 0 over the models given, those drawn, and those a failure shrinks to), so a trace says how many
+ * draws one check makes and what each cost.
+ */
+const total = <A, R>(holds: Holds<A, R>): (model: A) => Effect.Effect<boolean, Broken, R> => {
+  let run = 0
+  return (model) =>
+    Effect.suspend(() =>
+      Effect.annotateSpans(
+        Effect.withSpan(
+          Effect.as(
+            Effect.catchDefect(Effect.suspend(() => holds(model)), (e) => broken(model, `threw ${thrown(e)}`)),
+            true
+          ),
+          "effect-diagram/law/model",
+          SPAN
+        ),
+        { run: run++ }
+      )
+    )
+}
 
 /** A check's outcome as a law's result: its shrunk counterexample, why, and the token that replays it. */
 const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResult =>
@@ -139,7 +159,8 @@ const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResul
  * unless given, growing to size 8) through `Arbitrary.checkEffect`. A `replay` token checks only the model it names. A
  * law with no model to check, none given and none drawn, fails: it would prove nothing. A draw that does not check is
  * drawn again, up to 40 for each run (the checker's own 10 runs out on a law that draws a model and its edits'
- * donors together), and a law that cannot draw its `runs` models in those fails.
+ * donors together), and a law that cannot draw its `runs` models in those fails. The check is a span
+ * (`effect-diagram/law`), and every span under it names the law and its seed.
  */
 export const check = <A, R>(
   law: string,
@@ -173,7 +194,10 @@ export const check = <A, R>(
         replay: options?.replay
       })
     )
-  })
+  }).pipe(
+    (checked) => Effect.withSpan(checked, "effect-diagram/law", SPAN),
+    Effect.annotateSpans({ law, seed: options?.seed ?? 1 })
+  )
 
 /**
  * A law over a type's models: those given (`LawOptions.models`), salvaged; else its guide example, then the models

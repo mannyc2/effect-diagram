@@ -27,10 +27,14 @@ class SlowestFirst extends BaseSequencer {
   }
 }
 
+// A dev knob that is set turns the tests' telemetry on (apps/cli/test/dev/setup.ts); with none set, nothing loads.
+const told = Array.some(["ED_OTLP_URL", "ED_DEVTOOLS_URL", "ED_SPAN_LOG", "ED_METRICS"], (knob) => !!process.env[knob])
+
 export default defineConfig({
   resolve: source,
   ssr: { resolve: source },
   test: {
+    setupFiles: told ? ["apps/cli/test/dev/setup.ts"] : [],
     // A timeout only guards against a hang; how fast a draw is belongs to the bench's rows. The law tests take about
     // 5 s on a quiet Mac and passed 30 s on a shared one at load 15 to 46, so the guard sits well above that.
     testTimeout: 120_000,

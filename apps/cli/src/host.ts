@@ -10,7 +10,8 @@
  *
  * The host's own knobs (`knobs`) are read through `effect/Config` from the `ConfigProvider` in context, the environment
  * by default, and never from `process.env`: the library under `packages/` reads no environment at all, and a flag or a
- * file sets every option of the command itself.
+ * file sets every option of the command itself. The two that say where telemetry goes, and the exporters they turn on,
+ * are `./telemetry.ts`'s, which the repo's dev runtimes read too.
  *
  * Under `--watch` (`watching`), the command runs again whenever its config file, a diagram file it reads, or a module
  * beside either changes: the command's services and the config's layers over them, the rasterizer among them, are kept
@@ -30,15 +31,12 @@ import * as CliError from "effect/cli/CliError"
 import * as CommandSpec from "effect/cli/CommandSpec"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
-import * as DevTools from "effect/devtools/DevTools"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import type * as LogLevel from "effect/LogLevel"
-import * as Otlp from "effect/observability/Otlp"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Predicate from "effect/Predicate"
@@ -47,6 +45,7 @@ import * as References from "effect/References"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
 import * as Http from "./http.ts"
+import * as Telemetry from "./telemetry.ts"
 import * as Watch from "./watch.ts"
 
 /** What the command runs on, given by the host: the verbs' services, a rasterizer, a video encoder, a web client. */
@@ -259,8 +258,8 @@ export const watch = (argv: ReadonlyArray<string>): {
 export const configFile = (argv: ReadonlyArray<string>): Option.Option<string> =>
   Option.flatMap(takeFlag("config", { takesValue: true })(argv).value, Option.fromUndefinedOr)
 
-/** Where an OpenTelemetry collector listens for OTLP over HTTP by default. */
-export const OTLP_URL = "http://localhost:4318"
+/** Where an OpenTelemetry collector listens for OTLP over HTTP by default (`Telemetry.OTLP_URL`). */
+export const OTLP_URL = Telemetry.OTLP_URL
 
 /** The host's knobs, as `knobs` reads them: each none when unset. */
 export interface Knobs {
@@ -282,9 +281,9 @@ export interface Knobs {
  * fails with a `Config.ConfigError`.
  */
 export const knobs: Config.Config<Knobs> = /*#__PURE__*/ Config.all({
-  devtools: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("ED_DEVTOOLS_URL")),
+  devtools: Telemetry.devtools,
   logLevel: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.LogLevel("ED_LOG_LEVEL")),
-  otlp: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("ED_OTLP_URL")),
+  otlp: Telemetry.otlp,
   workers: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.Int("ED_WORKERS")),
   ffmpeg: /*#__PURE__*/ Config.option(/*#__PURE__*/ Config.String("ED_FFMPEG"))
 })
@@ -304,13 +303,10 @@ export const otlpUrl = (flag: Option.Option<string | undefined>, read: Knobs): O
   Option.orElse(Option.map(flag, (url) => url ?? OTLP_URL), () => read.otlp)
 
 /**
- * Traces, metrics and logs as OTLP JSON to the collector at `url`, over fetch (`Otlp.layerJson`), as the command
- * `effect-diagram`; flushed when the program ends.
+ * Traces, metrics and logs as OTLP JSON to the collector at `url`, as the command `effect-diagram`
+ * (`Telemetry.layerOtlp`); flushed when the program ends.
  */
-export const layerOtlp = (url: string): Layer.Layer<never> =>
-  Otlp.layerJson({ baseUrl: url, resource: { serviceName: "effect-diagram" } }).pipe(
-    Layer.provide(FetchHttpClient.layer)
-  )
+export const layerOtlp = (url: string): Layer.Layer<never> => Telemetry.layerOtlp(url)
 
 /** The knobs, a malformed one said on stderr in one line. */
 const readKnobs = /*#__PURE__*/ Effect.tapError(
@@ -341,8 +337,7 @@ const withExtras = <A, E>(
 ): Layer.Layer<A, E> =>
   Array.reduce(
     [
-      ...Option.toArray(Option.map(devtoolsUrl(flag, read), (url) => DevTools.layer(url))),
-      ...Option.toArray(Option.map(otlpUrl(otlpFlag, read), layerOtlp)),
+      ...Telemetry.layers({ devtools: devtoolsUrl(flag, read), otlp: otlpUrl(otlpFlag, read) }),
       ...Option.toArray(Option.map(read.logLevel, (level) => Layer.succeed(References.MinimumLogLevel, level)))
     ],
     base,

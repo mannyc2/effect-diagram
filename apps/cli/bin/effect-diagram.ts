@@ -19,7 +19,14 @@ import * as Host from "../src/host.ts"
 const { args: rest, devtools } = Host.devtools(process.argv.slice(2))
 const { args: flagged, otlp } = Host.otlp(rest)
 const { args, watch } = Host.watch(flagged)
-const run = Command.runWith(Cli.command, { version: pkg.version })(args)
+// `dev`: the dev tools, in the repository alone. Their folder is not in the package's `files`, so the published
+// command has no `dev`, and loads nothing for it.
+const dev = args[0] === "dev" && (await Bun.file(`${import.meta.dirname}/../src/dev/command.ts`).exists())
+  ? (await import("../src/dev/command.ts")).command
+  : undefined
+const run = dev === undefined
+  ? Command.runWith(Cli.command, { version: pkg.version })(args)
+  : Command.runWith(dev, { version: pkg.version })(args.slice(1))
 
 if (watch) {
   Host.watching(run, Host.configFile(args), Host.inputs(args)).pipe(

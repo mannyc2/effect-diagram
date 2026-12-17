@@ -19,6 +19,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as String from "effect/String"
 import type { Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Pipeline from "./pipeline.ts"
 
@@ -117,9 +118,10 @@ const solveAll = (solved: ReadonlyArray<Solved>, solver: Context.Service.Shape<t
 interface Tally {
   /** The room the drawing was fitted to. */
   width: number | undefined
-  /** The passes it ran, and the units of work their fitting took. */
+  /** The passes it ran, the units of work the finished ones' fitting took, and the fitting running now. */
   passes: number
   units: number
+  running: Kernel.Run<unknown> | undefined
   /** The graphs engines that wait placed, and those the solver in context placed. */
   waited: number
   solved: number
@@ -157,14 +159,20 @@ const placeAll = (
   )
 }
 
-/** A pass's fitting run in slices within the budget, its units added to `tally` once it ends, however it ends. */
+/**
+ * A pass's fitting run in slices within the budget, kept in `tally` as the one running: its units are the last pass's
+ * once the next starts, or once the wide event is made, however the draw ends.
+ */
 const slicedPass = (
   run: Kernel.Run<Pipeline.Fitted>,
   budget: Kernel.Limits,
   tally: Tally | undefined
 ): Effect.Effect<Pipeline.Fitted, Kernel.Over> => {
-  const sliced = Kernel.sliced(run, budget)
-  return tally === undefined ? sliced : Effect.ensuring(sliced, Effect.sync(() => (tally.units += run.units)))
+  if (tally !== undefined) {
+    tally.units += tally.running?.units ?? 0
+    tally.running = run
+  }
+  return Kernel.sliced(run, budget)
 }
 
 /** The most passes a draw runs: past them, graphs still unplaced fail it (`LayoutFailed`). */
@@ -203,7 +211,7 @@ const drawMeasured = <M>(
         "effect-diagram/layout",
         SPAN
       ).pipe(
-        Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: String(e.max) }))
+        Effect.mapError((e) => new DrawError({ reason: "BudgetExceeded", diagram: self.name, detail: `${e.max}` }))
       )
       if (tally !== undefined) tally.passes = round
       if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
@@ -249,7 +257,7 @@ const wideOf = <M>(name: string, tally: Tally, exit: Exit.Exit<Drawn<M>, unknown
   const fields: Record<string, string | number | boolean> = {
     type: name,
     passes: tally.passes,
-    units: tally.units,
+    units: tally.units + (tally.running?.units ?? 0),
     engines: Array.join(Array.fromIterable(tally.engines), ","),
     placedByEffectEngines: tally.waited,
     placedBySolver: tally.solved
@@ -260,7 +268,10 @@ const wideOf = <M>(name: string, tally: Tally, exit: Exit.Exit<Drawn<M>, unknown
     fields["marks"] = drawn.scene.marks.length
     fields["form"] = drawn.form
     fields["problems"] = drawn.problems.length
-    fields["problemCodes"] = Array.join(Array.dedupe(Array.map(drawn.problems, (q) => q.code)), ",")
+    fields["problemCodes"] = Array.join(
+      Array.dedupeWith(Array.map(drawn.problems, (q) => q.code), String.Equivalence),
+      ","
+    )
   }
   const failed = Exit.isSuccess(exit) ? tally.failed : whyFailed(exit.cause)
   if (failed !== undefined) fields["reason"] = failed
@@ -269,7 +280,7 @@ const wideOf = <M>(name: string, tally: Tally, exit: Exit.Exit<Drawn<M>, unknown
 
 /**
  * A draw observed: the sink in effect read once, inside the draw's span and bound to it (`Observe.bound`), and handed
- * to `draw`; when it takes `WIDE`, the draw's wide event once it ends, however it ends, timed by the fiber's `Clock`.
+ * to `draw`; when it takes `WIDE`, the draw's wide event once it ends, however it ends, timed by the sink's clock.
  * With no sink, `draw` is all there is.
  */
 const observing = <M, E, R>(
@@ -282,18 +293,18 @@ const observing = <M, E, R>(
       width: undefined,
       passes: 0,
       units: 0,
+      running: undefined,
       waited: 0,
       solved: 0,
       engines: new Set(),
       failed: undefined
     }
-    return Effect.clockWith((clock) => {
-      const began = clock.monotonicTimeNanosUnsafe()
-      return Effect.onExit(draw(sink, tally), (exit) =>
-        Effect.sync(() => {
-          const ms = Number(clock.monotonicTimeNanosUnsafe() - began) / 1_000_000
-          sink.emit(wideOf(name, tally, exit, ms))
-        }))
+    const now = Observe.clockOf(sink)
+    const began = now()
+    // Its exit, told and then given back: as `onExit` tells it, however the draw ends, in two steps where it takes six.
+    return Effect.flatMap(Effect.exit(draw(sink, tally)), (exit) => {
+      sink.emit(wideOf(name, tally, exit, now() - began))
+      return exit
     })
   })
 

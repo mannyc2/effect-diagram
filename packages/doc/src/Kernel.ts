@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
+import { linkIn } from "./internal/observe/current.ts"
 import * as Plain from "./internal/run/run.ts"
 import * as Observe from "./Observe.ts"
 import * as Problem from "./Problem.ts"
@@ -127,9 +128,15 @@ const slicesIn = <Out>(
   const sink = fiber.getRef(Observe.Current)
   if (sink === undefined || (sink.mask & Observe.KERNEL) === 0) return Plain.slices(run, budget, now)
   const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
-  if (span === undefined) return Plain.slices(run, budget, now, sink, name)
-  const bound = Observe.bind(sink, { trace: span.traceId, span: span.spanId })
-  return Plain.slices(run, budget, now, bound, name ?? (span._tag === "Span" ? span.name : undefined))
+  const link = linkIn(fiber.context)
+  if (span === undefined || link === undefined) return Plain.slices(run, budget, now, sink, name)
+  return Plain.slices(
+    run,
+    budget,
+    now,
+    Observe.bind(sink, link),
+    name ?? (span._tag === "Span" ? span.name : undefined)
+  )
 }
 
 /** The slice loop `sliced`, `run` and `Diagram.draw` share. */

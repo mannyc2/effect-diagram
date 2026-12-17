@@ -9,7 +9,7 @@
  * record.
  */
 import * as Kernel from "@effect-diagram/doc/Kernel"
-import type * as Observe from "@effect-diagram/doc/Observe"
+import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -84,23 +84,43 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
 }
 
 /**
- * An engine that hands `sink` on to its run (`RunOptions.sink`) and keeps its name in `ran` as it runs: each engine a
- * draw that is observed hands its drawing. Its name, rules, meta, capabilities and level are the engine's own.
+ * An engine that hands `sink` on to its run (`RunOptions.sink`) when there is one, and keeps its name in `ran` as it
+ * runs: each engine a draw that is observed hands its drawing. Its name, rules, meta, capabilities and level are the
+ * engine's own.
  */
-const observed = (engine: Layout.Engine, sink: Observe.Sink, ran: Set<string> | undefined): Layout.Engine => ({
+const observed = (
+  engine: Layout.Engine,
+  sink: Observe.Sink | undefined,
+  ran: Set<string> | undefined
+): Layout.Engine => ({
   ...engine,
   run: (graph, spacing, options) => {
     ran?.add(engine.name)
-    return engine.run(graph, spacing, { ...options, sink })
+    return engine.run(graph, spacing, sink === undefined ? options : { ...options, sink })
   }
 })
+
+/**
+ * The engines a drawing runs, each wrapped (`observed`) only when it has something to do: hand on a sink that takes
+ * what engines tell, or keep the names of those that ran for the draw's wide event (`ran`).
+ */
+const enginesOf = (
+  met: ReadonlyArray<Layout.Engine>,
+  sink: Observe.Sink | undefined,
+  ran: Set<string> | undefined
+): ReadonlyArray<Layout.Engine> => {
+  // What a plain engine tells (`RunOptions.sink`): its passes and its rounds.
+  const told = sink !== undefined && (sink.mask & (Observe.PASS | Observe.SOLVER)) !== 0 ? sink : undefined
+  return told === undefined && ran === undefined ? met : Array.map(met, (e) => observed(e, told, ran))
+}
 
 /**
  * What fitting needs: the drawing as one attempt per settings, the author's settings, the room and the floor. Each
  * engine reaches the drawing as the plain engine `waiting` makes of it (an engine that waits, or any engine when a
  * solver places). With no `waiting` (widths bisected plainly, `Diagram.responsive`), an engine that waits named by
- * the settings is left out and the type's default places. With a sink, each engine hands it on to its run, and the
- * drawing, fitting, painting and the visual's preparation are each handed it; with none, the engines are as met.
+ * the settings is left out and the type's default places. With a sink, each engine hands it on to its run when it
+ * takes what engines tell (`enginesOf`), and the drawing, fitting, painting and the visual's preparation are each
+ * handed it; with none, the engines are as met.
  */
 export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
   const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
@@ -118,7 +138,7 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     (e) => (waiting ? [waiting(e)] : Layout.isEffectEngine(e) ? [] : [e])
   )
   const { ran, sink } = options
-  const engines = sink === undefined ? met : Array.map(met, (e) => observed(e, sink, ran))
+  const engines = enginesOf(met, sink, ran)
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last drawing reaches only the attempt that drew it (`Fit.run`).
   const context = (settings: Layout.Settings, width?: number, previous?: Visual.PreparedVisual): Diagram.DrawEnv => (

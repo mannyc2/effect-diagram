@@ -15,7 +15,11 @@ export class Current extends /*#__PURE__*/ Context.Reference<Sink | undefined>(
   { defaultValue: () => undefined }
 ) {}
 
-/** The span a fiber is in, as a link: none outside one. */
+/**
+ * The span a fiber is in, as a link: none outside one. Its ids are read now, though a native span makes them only
+ * when first read: a link that kept the span to read them later would keep all it ended with (its exit, a draw's
+ * scene) for as long as a recorder keeps the event.
+ */
 export const linkIn = (context: Context.Context<never>): Link | undefined => {
   const span = Context.getOrUndefined(context, Tracer.ParentSpan)
   return span === undefined ? undefined : { trace: span.traceId, span: span.spanId }

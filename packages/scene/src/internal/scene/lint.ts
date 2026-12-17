@@ -241,34 +241,27 @@ type Code = Problem.Problem["code"]
 const report = (out: Array<Problem.Problem>, code: Code, m: Mark, message: string, more?: Partial<Problem.Problem>) =>
   out.push(Problem.make(code, m.part ? `/${m.part}` : "", message, more))
 
-/** How many of `problems` have each code, as wide-event fields: `code.overlap`, `code.low-contrast`. */
-const codesOf = (problems: ReadonlyArray<Problem.Problem>): Record<string, number> => {
-  const out: Record<string, number> = {}
-  for (const p of problems) out[`code.${p.code}`] = (out[`code.${p.code}`] ?? 0) + 1
-  return out
-}
-
 /** The text marks of a scene. */
 const textsIn = (scene: Scene.Scene): number => Array.reduce(scene.marks, 0, (n, m) => (m._tag === "Text" ? n + 1 : n))
 
 /**
- * One check told as a wide event: its unit, its time, `ok` when it found nothing, and what it checked (`fields`) with
- * how many problems it found, in all and by code.
+ * One check told as a wide event: its unit, its time, `ok` when it found nothing, and what it checked (`fields`, made
+ * for it and filled in here) with how many problems it found, in all (`findings`) and by code (`code.overlap`).
  */
 const tellCheck = (
   sink: Observe.Sink,
   unit: string,
   ms: number,
   problems: ReadonlyArray<Problem.Problem>,
-  fields: Observe.Attrs
-): void =>
-  sink.emit({
-    _tag: "WideEvent",
-    unit,
-    ms,
-    ok: problems.length === 0,
-    fields: { ...fields, findings: problems.length, ...codesOf(problems) }
-  })
+  fields: Record<string, number>
+): void => {
+  fields["findings"] = problems.length
+  for (const p of problems) {
+    const key = `code.${p.code}`
+    fields[key] = (fields[key] ?? 0) + 1
+  }
+  sink.emit({ _tag: "WideEvent", unit, ms, ok: problems.length === 0, fields })
+}
 
 /**
  * Text over text, lines or another part's shape, the one check a draw reports (the pipeline's finish). Given a sink
@@ -292,8 +285,10 @@ export const overlapsOf = (authored: Scene.Scene, sink?: Observe.Sink): Readonly
   const rough = (j: number, o: Mark, b: Box) =>
     o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(allPoints(o.outline)), -1)
   let pairs = 0
+  let texts = 0
   for (const [i, m] of scene.marks.entries()) {
     if (m._tag !== "Text") continue
+    texts++
     const b = box(i, m)
     if (!finite(b)) continue
     const centre = center(b)
@@ -321,7 +316,7 @@ export const overlapsOf = (authored: Scene.Scene, sink?: Observe.Sink): Readonly
   }
   if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) {
     const ms = Observe.clockOf(sink)() - t0
-    tellCheck(sink, "scene/overlaps", ms, out, { marks: scene.marks.length, texts: textsIn(scene), pairs })
+    tellCheck(sink, "scene/overlaps", ms, out, { marks: scene.marks.length, texts, pairs })
   }
   return out
 }
@@ -544,8 +539,11 @@ export const legible = (
   const done = legibleOf(scene, look)
   const ms = now() - t0
   const [out, problems] = done
-  const repainted = Array.reduce(out.marks, 0, (n, m, i) => (m === scene.marks[i] ? n : n + 1))
-  const swatches = Record.size(out.palette) - Record.size(scene.palette)
+  let repainted = 0
+  if (out.marks !== scene.marks) {
+    for (let i = 0; i < out.marks.length; i++) if (out.marks[i] !== scene.marks[i]) repainted++
+  }
+  const swatches = out.palette === scene.palette ? 0 : Record.size(out.palette) - Record.size(scene.palette)
   tellCheck(sink, "scene/legible", ms, problems, { marks: scene.marks.length, repainted, swatches })
   return done
 }

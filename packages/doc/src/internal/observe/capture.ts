@@ -9,7 +9,6 @@
  * the sink, and the wrapped tracer. Nothing here reads a file or the environment: a host writes what `bundle` gives.
  */
 import * as Array from "effect/Array"
-import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -21,7 +20,7 @@ import * as Result from "effect/Result"
 import * as String from "effect/String"
 import * as Tracer from "effect/Tracer"
 import { Current } from "./current.ts"
-import { FlightRecorder } from "./ring.ts"
+import { FlightRecorder, liveNow, nowOf } from "./ring.ts"
 import {
   ALL,
   type Attrs,
@@ -255,7 +254,7 @@ class Captured implements Tracer.Span {
 export const makeCapture = (options: CaptureOptions): Effect.Effect<Capture> =>
   Effect.clockWith((clock) =>
     Effect.sync(() => {
-      const now = (): number => Number(clock.currentTimeNanosUnsafe()) / 1_000_000
+      const now = nowOf(clock)
       const recorder = new FlightRecorder({
         capacity: options.capacity ?? ENTRIES,
         mask: options.mask ?? ALL,
@@ -282,5 +281,4 @@ export const layerCapture = (options: CaptureOptions): Layer.Layer<Captures> =>
     )))
 
 /** The clock a capture's spans would keep, for a caller timing plain code beside them. */
-export const captureClock = (capture: Capture): () => number =>
-  capture.recorder.now ?? (() => Number(Clock.Clock.defaultValue().currentTimeNanosUnsafe()) / 1_000_000)
+export const captureClock = (capture: Capture): () => number => capture.recorder.now ?? liveNow

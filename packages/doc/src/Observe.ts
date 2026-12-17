@@ -267,9 +267,7 @@ export const wide = (
 /** A flight recorder stamped by the fiber's clock (a `TestClock` too), so what it keeps is deterministic in tests. */
 export const make = (options?: Ring.RingOptions): Effect.Effect<Ring.FlightRecorder> =>
   Effect.clockWith((clock: Clock.Clock) =>
-    Effect.sync(() =>
-      Ring.ringBuffer({ ...options, now: options?.now ?? (() => Number(clock.currentTimeNanosUnsafe()) / 1_000_000) })
-    )
+    Effect.sync(() => Ring.ringBuffer({ ...options, now: options?.now ?? Ring.nowOf(clock) }))
   )
 
 /** A flight recorder in effect as the sink (`Current`), and as `Recorder` to read it from. */

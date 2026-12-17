@@ -28,8 +28,35 @@ export interface RingOptions {
 /** The events a flight recorder keeps unless told. */
 export const CAPACITY = 4096
 
-/** The live clock's time in ms since the epoch, finer than a millisecond. */
-const liveNow = (): number => Number(Clock.Clock.defaultValue().currentTimeNanosUnsafe()) / 1_000_000
+/** The live `Clock`: its wall clock in ms, and its class to tell it apart from another (a `TestClock`). */
+const live = /*#__PURE__*/ Clock.Clock.defaultValue()
+
+/**
+ * Where the monotonic clock (`performance.now()`) starts on the wall clock, in ms since the epoch: set on the first
+ * read, and again only when the wall clock has moved more than a second from it (a suspend, an NTP step), as Effect's
+ * live `Clock` anchors its nanoseconds. Times stay monotonic within a second's drift.
+ */
+const origin = { ms: Number.NaN }
+
+/**
+ * The live clock's time in ms since the epoch, finer than a millisecond: Effect's live `Clock` in doubles, with no
+ * `BigInt` and no clock made a call, as every event a recorder takes is stamped with it.
+ */
+export const liveNow = (): number => {
+  const mono = performance.now()
+  const wall = live.currentTimeMillisUnsafe()
+  if (!(Math.abs(wall - (origin.ms + mono)) <= 1000)) origin.ms = wall - mono
+  return origin.ms + mono
+}
+
+/**
+ * `clock`'s time in ms since the epoch, as a recorder stamps its events: the live clock's is `liveNow`; another's (a
+ * `TestClock`) is read from it, so what a test records is deterministic.
+ */
+export const nowOf = (clock: Clock.Clock): () => number =>
+  Object.getPrototypeOf(clock) === Object.getPrototypeOf(live)
+    ? liveNow
+    : () => Number(clock.currentTimeNanosUnsafe()) / 1_000_000
 
 /** What a flight recorder says of itself: what it holds and has lost. */
 export interface RecorderStats {

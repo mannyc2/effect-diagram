@@ -130,4 +130,62 @@ describe("DragTarget.heldAfter: a line an end move makes a repeat takes its #n a
       expect(yield* table(counting((o, j, i) => j < i && o.id === undefined))).toEqual(ANSWERS)
       for (const broken of [dropped, countsAll, countsIds]) expect(yield* table(broken)).not.toEqual(ANSWERS)
     }).pipe(Effect.provide(Testing.fixedText())))
+
+  it("indexed single-op fast path matches Part.keysOf when an earlier line changes, replaces, or drops its id", () => {
+    const choice = (patch: Diagram.Choice["patch"]): Diagram.Choice => ({
+      key: "test",
+      gesture: "custom",
+      label: "test",
+      patch,
+      layout: []
+    })
+    // Editing an earlier line (j < start) out of the held line's ends drops its repeat suffix (#2 -> plain).
+    expect(
+      real.heldAfter?.(
+        "edges/a->b#2",
+        choice([{ op: "replace", path: "/edges/a->b/from", value: "d" }]),
+        { _tag: "Body", u: 0.5, v: 0.5 },
+        MODEL
+      )
+    ).toBe("edges/a->b")
+    // Editing an earlier line (j < start) into the held line's ends bumps its repeat suffix (a->b#2 -> a->b#3).
+    expect(
+      real.heldAfter?.(
+        "edges/a->b#2",
+        choice([{ op: "replace", path: "/edges/d->b/from", value: "a" }]),
+        { _tag: "Body", u: 0.5, v: 0.5 },
+        MODEL
+      )
+    ).toBe("edges/a->b#3")
+    // Whole-element replace at an earlier index updates the held line's #n count.
+    expect(
+      real.heldAfter?.(
+        "edges/a->b#2",
+        choice([{ op: "replace", path: "/edges/d->b", value: { from: "a", to: "b", label: "dup" } }]),
+        { _tag: "Body", u: 0.5, v: 0.5 },
+        MODEL
+      )
+    ).toBe("edges/a->b#3")
+    // Removing an explicit id on an edge falls back to its end key (and takes #n when it joins an existing pair).
+    expect(
+      real.heldAfter?.(
+        "edges/x",
+        choice([{ op: "remove", path: "/edges/x/id" }]),
+        { _tag: "Body", u: 0.5, v: 0.5 },
+        MODEL
+      )
+    ).toBe("edges/c->d")
+    const withIdRepeat: Model = {
+      ...MODEL,
+      edges: [...MODEL.edges, { id: "y", from: "a", to: "b", label: "named repeat" }]
+    }
+    expect(
+      real.heldAfter?.(
+        "edges/y",
+        choice([{ op: "remove", path: "/edges/y/id" }]),
+        { _tag: "Body", u: 0.5, v: 0.5 },
+        withIdRepeat
+      )
+    ).toBe("edges/a->b#3")
+  })
 })

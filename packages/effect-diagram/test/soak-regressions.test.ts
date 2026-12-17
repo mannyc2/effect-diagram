@@ -465,6 +465,10 @@ describe("the audit soak's hangs: a size near float64's top ends every detour lo
           law: "paintOnly",
           ok: true
         })
+        expect(yield* Testing.drawTotal(C4Diagram, { ...lawOptions(C4Diagram), seed: 910003, runs: 50 })).toEqual({
+          law: "drawTotal",
+          ok: true
+        })
       }).pipe(Effect.provide(Testing.fixedText())),
     60_000
   )

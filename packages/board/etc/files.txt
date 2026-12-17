@@ -40,6 +40,8 @@ dist/internal/board/live.d.ts
 dist/internal/board/live.js
 dist/internal/board/move.d.ts
 dist/internal/board/move.js
+dist/internal/board/observed.d.ts
+dist/internal/board/observed.js
 dist/internal/board/persistence.d.ts
 dist/internal/board/persistence.js
 dist/internal/board/play.d.ts

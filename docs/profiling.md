@@ -40,8 +40,8 @@ bash -lc 'ED_OTLP_URL=http://127.0.0.1:14318 bunx vitest run packages/effect-dia
 ED_OTLP_URL=http://127.0.0.1:14318 bun apps/cli/bin/effect-diagram.ts draw flow.mmd
 ```
 
-`bun run soak` runs the packages' `dist`, so run `bun run build` after changing a package. A script run with
-`bun --conditions=@effect-diagram/source` runs the TypeScript directly.
+`bun run soak` runs its checks with `--conditions=@effect-diagram/source`, so on the packages' TypeScript; a script run
+without that condition runs the packages' `dist`, so run `bun run build` after changing a package.
 
 ## What a trace holds
 

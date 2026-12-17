@@ -70,6 +70,33 @@ Never in a beta, but changed after the first copies of the 2.0 docs
   `bitsPerRow` from 1 to 128, each range's ends often (so a packet of a few thousand rows still comes up), and most
   packets are a few dozen rows. What `Packet.Model` decodes is unchanged: up to 1,000,000 bits a field, 4096 a row
   and `MAX_ROWS` (10,000) rows, with the same JSON Schema.
+- A text fading in or out of a morph (`Morph.blend`, `Transition`) had its contrast guarded at its ramped opacity, so
+  below about 0.3 even black missed 4.5:1 and the guard drew it black. It is guarded at the colour it will be seen at
+  (its opacity over its presence), and the ramp is left as it is.
+- `Motion.audit` flagged a neighbour's text that a camera zoomed onto a subject (a frame of names, zoom over 1) crops
+  past the safe area. While so zoomed, and while it eases home, only the subject's text is held to the safe area;
+  every text the frame shows is still checked for its size.
+- Drawn from a last scene, a layered layout put a node new to it, with no line and no pin, wherever its rank's order
+  fell, so a requirement added to a diagram could shift the ones before it. It goes last in its rank now.
+- A `Size` rule near float64's top (`7.8e185`, `Number.MAX_VALUE`) hung a graph type's detours. A graph type sizes its
+  nodes as every layout does (`Layout.sizes`): each `Size` applies in turn, any target, and a size is kept within
+  0..65,536 px; the detour loops are bounded at any size besides.
+
+### Changed, late in 2.0
+
+- Faster, same drawings: `Scene.lint`, `Scene.Index` and overlaps on one packed index and a 1D sweep; a detour's clear
+  place found by intervals, not a 4 px scan; Schemas compiled once; a visual drawn once a draw where it was drawn
+  twice; graph walks on `effect/Graph`. The docs' 596 example snapshots are unchanged.
+- `Scene.LintOptions` takes `checks` (the checks to run, every one when absent) and `inFrame` (pass over text wholly
+  outside the frame); `Motion.audit` runs `small-text` and `outside-safe-area` alone, as it says it does.
+- A type's documented defaults are constants beside their fields (`BITS_PER_ROW` from `effect-diagram/types/packet`,
+  and nine other types' likewise), and its Mermaid front matter reads each number's range off the field's Schema
+  (`kit/Model.bounds`): one range, written once. A look's types are its Schemas' own; `Look.Motion`'s `reveal` is
+  `reveal?: Preset`, with no `undefined`.
+- A draw's span (`effect-diagram/draw`) says the width it was asked for and the marks it drew, and each model a law
+  checks is a span (`effect-diagram/law/model`). `ED_OTLP_URL` and `ED_DEVTOOLS_URL` are read in one place for the
+  command, the bench and the tests; the repo's own `effect-diagram dev` (span logs, profiles, `ED_SPAN_LOG`,
+  `ED_METRICS`) is not published ([docs/profiling.md](docs/profiling.md)).
 
 ### Known in 2.0
 

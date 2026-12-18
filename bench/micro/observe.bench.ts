@@ -8,24 +8,29 @@
  *
  * The modes, each on the type's corpus input (`bench/fixtures/types.json`), the same model every call:
  *
- *   off      no sink in effect (`Observe.Current` unset): what every draw pays for its instrumentation, a field read
- *            and a branch at each site
- *   flight   a flight recorder in effect (`Observe.FLIGHT`: kernel slices, interactions, fibers, wide events, logs),
- *            reused across calls as a host keeps one
- *   full     a recorder taking every category (`Observe.ALL`): pass snapshots, rule matches, cache ops, solver steps
- *   capture  `Observe.layerCapture` with every category: the tracer wrapped, each span kept with the events filed under
- *            it, as `effect-diagram --observe` runs (Effect draws only)
+ *   off        no sink in effect (`Observe.Current` unset): what every draw pays for its instrumentation, a field read
+ *              and a branch at each site
+ *   flight     a flight recorder in effect (`Observe.FLIGHT`: kernel slices, interactions, fibers, wide events, logs),
+ *              reused across calls as a host keeps one
+ *   full       a recorder taking every category (`Observe.ALL`): pass snapshots, rule matches, cache ops, solver steps
+ *   capture    `Observe.layerCapture` with every category: the tracer wrapped, each span kept with the events filed
+ *              under it, as `effect-diagram --observe` runs (Effect draws only)
+ *   capflight  `Observe.layerCapture` taking the flight recorder's categories, as `--observe=flight` runs (Effect
+ *              draws only)
  *
- * Each recorder is made once and kept, as a host keeps one, and holds what a host would keep for good: the default
- * 4096 events, and for the capture 1024 spans. A run's capture holds far more (`Observe.ENTRIES`, `Observe.SPANS`), but
- * for one run; timed over thousands of draws, a ring that size full of pass snapshots times the collector, not a draw.
+ * Each recorder holds what a host would keep for good: the default 4096 events, and for a capture 1024 spans. A run's
+ * capture holds far more (`Observe.ENTRIES`, `Observe.SPANS`), but for one run; timed over thousands of draws, a ring
+ * that size full of pass snapshots times the collector, not a draw. Each test of each type makes its recorders and
+ * runtimes afresh, so none times the events, spans or heap another type left behind.
  *
  * Each type is timed twice: the plain stages (`Pipeline.prepare`, `fit`, `finish`, the hot path a sink is handed to
- * directly) and the whole Effect draw (`Diagram.drawTotal`, which reads the sink from `Observe.Current`).
+ * directly, timed in a plain loop with no promise) and the whole Effect draw (`Diagram.drawTotal`, which reads the sink
+ * from `Observe.Current`, each call awaited).
  *
  * The overhead rounds (the "overhead" test) time every mode in turn, a batch of calls at a time, and set each against
  * the reference mode of its own round ("off", or `ED_BENCH_AGAINST`): the median of those ratios, with its 95%
- * bootstrap interval, is the number the budget is held to, printed and written to `bench/runs/observe.json`.
+ * bootstrap interval, is the number the budget is held to, printed and written to `bench/runs/observe.json`. The
+ * warm-up rounds before them are run alike and dropped, so the engine's tiers settle before any round counts.
  *
  * What instrumenting cost when off is "off" against the code before it. `ED_BENCH_CHECKOUTS` adds checkouts to the
  * stages' rounds, each a mode under its label (`baseOf` says how a checkout is set up). A checkout's code runs as a
@@ -37,9 +42,11 @@
  *   ED_BENCH_CHECKOUTS=head=<this commit>,base=<the commit before> ED_BENCH_AGAINST=head bash -lc '...'
  *
  * `ED_BENCH_TYPES` names the types (`all` for every built-in one; flowchart, architecture, c4, packet and sequence unless
- * set), `ED_BENCH_MS` how long each benchmark samples (1000), `ED_BENCH_ROUNDS` the overhead rounds (41, the first a
- * warm-up), `ED_BENCH_BATCH` the calls a batch (25), and `ED_BENCH_ALLOCS` the single calls of each mode whose
- * allocation is measured (201: the heap in use before and after each, the median of those the collector did not run in).
+ * set), `ED_BENCH_MS` how long each benchmark samples (1000), `ED_BENCH_ROUNDS` the overhead rounds that count (40, one
+ * at least), `ED_BENCH_WARMUP` the warm-up rounds before them (5), `ED_BENCH_BATCH` the calls a batch (25), and
+ * `ED_BENCH_ALLOCS` the single calls of each mode whose allocation is measured (201: the heap in use before and after
+ * each on a collected heap, the median of those the collector did not run in). Allocation is measured only with the
+ * collector callable (`--expose-gc`, as `./vitest.config.ts` starts the workers); without it the rows say so.
  */
 import * as Diagram from "effect-diagram/Diagram"
 import * as Kernel from "effect-diagram/Kernel"
@@ -95,36 +102,34 @@ const fixtures = Effect.map(
   (read) => read.types
 )
 
-/** The recorders, made once and kept, as a host keeps its flight recorder: a call overwrites the oldest events. */
-const flight = Observe.ringBuffer({ mask: Observe.FLIGHT })
-const full = Observe.ringBuffer({ mask: Observe.ALL })
-
 /** The laws' text service, built once: a draw is timed, not the layer. */
 const runtime = ManagedRuntime.make(Testing.fixedText())
-/** The same with each recorder in effect as the sink, as a host provides one: once, not a draw at a time. */
-const flightRuntime = ManagedRuntime.make(Layer.merge(Testing.fixedText(), Observe.layer(flight)))
-const fullRuntime = ManagedRuntime.make(Layer.merge(Testing.fixedText(), Observe.layer(full)))
-/** The same, with a capture in effect: every span kept, every event filed under its span. */
-const captured = ManagedRuntime.make(
-  Layer.merge(
-    Testing.fixedText(),
-    Observe.layerCapture({
-      service: "effect-diagram-bench",
-      mask: Observe.ALL,
-      capacity: Observe.CAPACITY,
-      spans: 1024
-    })
-  )
-)
+
+/** A capture as a host's `--observe` keeps one, taking `mask`. */
+const captureOf = (mask: number) =>
+  Observe.layerCapture({ service: "effect-diagram-bench", mask, capacity: Observe.CAPACITY, spans: 1024 })
 
 type Codec = (typeof Types.all)[number]
 
-/** One model's runs in each mode: what they need is made here, outside the timing. */
+/**
+ * One model's runs in each mode, with recorders and runtimes of their own: what they need is made here, outside the
+ * timing, and each recorder is kept across the calls of the test, as a host keeps its own. `dispose` lets them go.
+ */
 const runsOf = (codec: Codec, model: unknown) =>
   Effect.map(Draw.measureFor(Look.standard), (measure) => {
     const diagram: Diagram.Diagram<unknown, unknown> = codec.diagram
     const look = Look.standard
     const units = Kernel.limits().maxUnits
+    const flight = Observe.ringBuffer({ mask: Observe.FLIGHT })
+    const full = Observe.ringBuffer({ mask: Observe.ALL })
+    // Each recorder in effect as the sink, as a host provides one: once, not a draw at a time.
+    const over = <A>(layer: Layer.Layer<A>) => ManagedRuntime.make(Layer.merge(Testing.fixedText(), layer))
+    const runtimes = {
+      flight: over(Observe.layer(flight)),
+      full: over(Observe.layer(full)),
+      capture: over(captureOf(Observe.ALL)),
+      capflight: over(captureOf(Observe.FLIGHT))
+    }
     const stages = (sink: Observe.Sink | undefined) => () => {
       const prepared = Pipeline.prepare(diagram, model, { look, measure, sink })
       const fitted = Option.getOrThrow(Kernel.drain(Pipeline.fit(diagram, model, prepared), units))
@@ -136,10 +141,12 @@ const runsOf = (codec: Codec, model: unknown) =>
       stages: { off: stages(undefined), flight: stages(flight), full: stages(full) },
       draws: {
         off: () => runtime.runPromise(draw),
-        flight: () => flightRuntime.runPromise(draw),
-        full: () => fullRuntime.runPromise(draw),
-        capture: () => captured.runPromise(draw)
-      }
+        flight: () => runtimes.flight.runPromise(draw),
+        full: () => runtimes.full.runPromise(draw),
+        capture: () => runtimes.capture.runPromise(draw),
+        capflight: () => runtimes.capflight.runPromise(draw)
+      },
+      dispose: () => Promise.all(Array.map(Record.values(runtimes), (r) => r.dispose()))
     }
   })
 
@@ -213,24 +220,29 @@ const baseOf = async (
   }
 }
 
-/** The overhead rounds: each a batch of `BATCH` calls of every mode, the modes' order turned each round. */
-const ROUNDS = count("ED_BENCH_ROUNDS", 41)
+/** The overhead rounds that count, the warm-up rounds before them, and the calls a batch. */
+const ROUNDS = count("ED_BENCH_ROUNDS", 40)
+const WARMUP = count("ED_BENCH_WARMUP", 5)
 const BATCH = count("ED_BENCH_BATCH", 25)
 
 /**
- * A full collection, when the process was started with the collector callable (`--expose-gc`, as `./vitest.config.ts`
- * starts it): a call whose allocation is measured starts on a collected heap, so no collection runs in it. Batches are
- * not collected first: a heap just collected is a young space shrunk back, and every draw after it pays to grow it.
+ * The collector, when the process was started with it callable (`--expose-gc`, as `./vitest.config.ts` starts it):
+ * a call whose allocation is measured starts on a collected heap, so no collection runs in it. Batches are not
+ * collected first: a heap just collected is a young space shrunk back, and every draw after it pays to grow it.
  */
-const collect = (): void => {
+const gcOf = (): (() => void) | undefined => {
   const gc: unknown = Reflect.get(globalThis, "gc")
-  if (typeof gc === "function") gc()
+  return typeof gc === "function" ? () => gc() : undefined
 }
 
-/** The mean ms of one call over a batch. */
-const batchOf = async (run: () => unknown): Promise<number> => {
+/**
+ * The mean ms of one call over a batch, in a plain loop: the stages' calls one after another (`sync`), a draw's
+ * awaited each. Nothing else is made or awaited between the clock's two readings.
+ */
+const batchOf = async (run: () => unknown, sync: boolean): Promise<number> => {
   const start = performance.now()
-  for (const _ of Array.range(1, BATCH)) await run()
+  if (sync) { for (let i = 0; i < BATCH; i++) run() }
+  else for (let i = 0; i < BATCH; i++) await run()
   return (performance.now() - start) / BATCH
 }
 
@@ -268,68 +280,100 @@ interface Overhead {
   readonly overhead: number
   readonly low: number
   readonly high: number
-  /** The bytes one call allocates (the median of `ALLOCS` calls), and its difference from the reference mode's. */
-  readonly bytes: number
-  readonly extra: number
+  /**
+   * The bytes one call allocates (the median of `ALLOCS` calls), and its difference from the reference mode's: absent
+   * when the collector is not callable, as no call can then start on a collected heap.
+   */
+  readonly bytes?: number | undefined
+  readonly extra?: number | undefined
 }
 
 /** The single calls of each mode whose allocation is measured, the modes in turn. */
 const ALLOCS = count("ED_BENCH_ALLOCS", 201)
 
 /**
- * The bytes one call of `run` allocates: what the heap in use grew by across it. A call the collector ran in shrinks
- * it and is not counted; the median of the rest is the call's.
+ * The bytes one call of `run` allocates: what the heap in use grew by across it, from a collected heap. A call the
+ * collector ran in shrinks it and is not counted; the median of the rest is the call's.
  */
-const allocOf = async (run: () => unknown): Promise<number | undefined> => {
-  collect()
+const allocOf = async (run: () => unknown, gc: () => void): Promise<number | undefined> => {
+  gc()
   const before = process.memoryUsage().heapUsed
   await run()
   const grew = process.memoryUsage().heapUsed - before
   return grew >= 0 ? grew : undefined
 }
 
-/**
- * Every mode in rounds, each round's order turned so none runs first every time, and each mode set against the
- * reference mode of its own round: what a round shares (the machine's load, the collector) divides out of the ratio.
- */
-const overheadOf = async (modes: Record.ReadonlyRecord<string, () => unknown>): Promise<ReadonlyArray<Overhead>> => {
+/** Each mode in turn, `k` places along: no mode runs first every round. */
+const turned = (names: ReadonlyArray<string>, k: number) =>
+  Array.map(names, (_, i) => names[(i + k) % names.length] ?? "off")
+
+/** Each mode's bytes a call, by the collector when it is callable: none without it. */
+const bytesOf = async (
+  modes: Record.ReadonlyRecord<string, () => unknown>
+): Promise<(mode: string) => number | undefined> => {
+  const gc = gcOf()
+  if (gc === undefined) return () => undefined
   const names = Record.keys(modes)
-  const against = Record.has(modes, AGAINST) ? AGAINST : "off"
-  const rounds = await Effect.runPromise(Effect.forEach(Array.range(0, ROUNDS - 1), (round) =>
-    Effect.forEach(
-      Array.map(names, (_, i) => names[(i + round) % names.length] ?? "off"),
-      (mode) =>
-        Effect.map(Effect.promise(() => batchOf(modes[mode] ?? (() => undefined))), (ms) => [mode, ms] as const),
-      { concurrency: 1 }
-    ).pipe(Effect.map(Record.fromEntries)), { concurrency: 1 }))
-  const kept = Array.drop(rounds, 1)
   const allocs = await Effect.runPromise(Effect.forEach(Array.range(1, ALLOCS), (k) =>
     Effect.forEach(
-      Array.map(names, (_, i) => names[(i + k) % names.length] ?? "off"),
-      (mode) => Effect.map(Effect.promise(() => allocOf(modes[mode] ?? (() => undefined))), (b) => [mode, b] as const),
+      turned(names, k),
+      (mode) =>
+        Effect.map(Effect.promise(() => allocOf(modes[mode] ?? (() => undefined), gc)), (b) => [mode, b] as const),
       { concurrency: 1 }
     ), { concurrency: 1 }))
-  const bytesOf = (mode: string) =>
+  return (mode) =>
     Math.round(
       median(Array.filterMap(Array.flatten(allocs), ([m, b]) =>
         m === mode && b !== undefined ? Result.succeed(b) : Result.failVoid))
     )
-  const reference = bytesOf(against)
+}
+
+/**
+ * Every mode in rounds, each round's order turned so none runs first every time, and each mode set against the
+ * reference mode of its own round: what a round shares (the machine's load, the collector) divides out of the ratio.
+ * The warm-up rounds run first, alike, and are dropped. `sync`: the modes' calls give no promise to await.
+ */
+const overheadOf = async (
+  modes: Record.ReadonlyRecord<string, () => unknown>,
+  sync: boolean
+): Promise<ReadonlyArray<Overhead>> => {
+  const names = Record.keys(modes)
+  const against = Record.has(modes, AGAINST) ? AGAINST : "off"
+  const rounds = await Effect.runPromise(Effect.forEach(Array.range(1, WARMUP + ROUNDS), (round) =>
+    Effect.forEach(
+      turned(names, round),
+      (mode) =>
+        Effect.map(Effect.promise(() => batchOf(modes[mode] ?? (() => undefined), sync)), (ms) => [mode, ms] as const),
+      { concurrency: 1 }
+    ).pipe(Effect.map(Record.fromEntries)), { concurrency: 1 }))
+  const kept = Array.drop(rounds, WARMUP)
+  const bytes = await bytesOf(modes)
+  const reference = bytes(against)
   return Array.map(names, (mode) => {
     const ratios = Array.map(kept, (round) => ((round[mode] ?? 0) / (round[against] ?? 1) - 1) * 100)
     const [low, high] = interval(ratios)
     const ms = median(Array.map(kept, (round) => round[mode] ?? 0))
     const round2 = (n: number) => Number.round(n, 2)
+    const b = bytes(mode)
     return {
       mode,
       ms: Number.round(ms, 4),
       overhead: round2(median(ratios)),
       low: round2(low),
       high: round2(high),
-      bytes: bytesOf(mode),
-      extra: bytesOf(mode) - reference
+      ...(b === undefined ? {} : { bytes: b, extra: b - (reference ?? 0) })
     }
   })
+}
+
+/** A mode's row: its time a call, its overhead with its interval, and its bytes a call when they were measured. */
+const rowOf = (m: Overhead): string => {
+  const bytes = m.bytes === undefined || m.extra === undefined
+    ? "bytes not measured (no --expose-gc)"
+    : `${m.bytes} B a call (${m.extra >= 0 ? "+" : ""}${m.extra})`
+  return `  ${String.padEnd(m.mode, 10)} ${m.ms.toFixed(4)} ms  ${m.overhead.toFixed(2)}% [${m.low.toFixed(2)}, ${
+    m.high.toFixed(2)
+  }]  ${bytes}`
 }
 
 describe("observe", () => {
@@ -340,7 +384,10 @@ describe("observe", () => {
     if (found.length === 0) return
     const out = path.resolve(import.meta.dirname, "../runs/observe.json")
     fs.mkdirSync(path.dirname(out), { recursive: true })
-    fs.writeFileSync(out, `${globalThis.JSON.stringify({ rounds: ROUNDS, batch: BATCH, found }, null, 2)}\n`)
+    fs.writeFileSync(
+      out,
+      `${globalThis.JSON.stringify({ rounds: ROUNDS, warmup: WARMUP, batch: BATCH, found }, null, 2)}\n`
+    )
   })
 
   for (const codec of codecs) {
@@ -362,25 +409,23 @@ describe("observe", () => {
         const read = await model()
         if (Option.isNone(read)) return skip(`no ${name} corpus input that reads`)
         const runs = await runtime.runPromise(runsOf(codec, read.value))
-        const text = Option.getOrElse(await textOf(), () => "")
-        const checkouts = await Promise.all(Array.map(CHECKOUTS, ([label, at]) => baseOf(label, at, name, text)))
-        const base = Record.fromEntries(Array.flatMap(checkouts, Record.toEntries))
-        for (const [form, modes] of [["stages", { ...runs.stages, ...base }], ["draw", runs.draws]] as const) {
-          const each: Record.ReadonlyRecord<string, () => unknown> = modes
-          const modesOf = await overheadOf(each)
-          found.push({ type: name, form, modes: modesOf })
-          const rows = Array.map(
-            modesOf,
-            (m) =>
-              `  ${String.padEnd(m.mode, 8)} ${m.ms.toFixed(4)} ms  ${m.overhead.toFixed(2)}% [${m.low.toFixed(2)}, ${
-                m.high.toFixed(2)
-              }]  ${m.bytes} B a call (${m.extra >= 0 ? "+" : ""}${m.extra})`
-          )
-          console.log(
-            `${name} ${form} (${runs.marks} marks, ${ROUNDS - 1} rounds of ${BATCH}, against ${
-              Record.has(each, AGAINST) ? AGAINST : "off"
-            }):\n${Array.join(rows, "\n")}`
-          )
+        try {
+          const text = Option.getOrElse(await textOf(), () => "")
+          const checkouts = await Promise.all(Array.map(CHECKOUTS, ([label, at]) => baseOf(label, at, name, text)))
+          const base = Record.fromEntries(Array.flatMap(checkouts, Record.toEntries))
+          const forms = [["stages", { ...runs.stages, ...base }, true], ["draw", runs.draws, false]] as const
+          for (const [form, modes, sync] of forms) {
+            const each: Record.ReadonlyRecord<string, () => unknown> = modes
+            const modesOf = await overheadOf(each, sync)
+            found.push({ type: name, form, modes: modesOf })
+            console.log(
+              `${name} ${form} (${runs.marks} marks, ${ROUNDS} rounds of ${BATCH} after ${WARMUP} to warm up, against ${
+                Record.has(each, AGAINST) ? AGAINST : "off"
+              }):\n${Array.join(Array.map(modesOf, rowOf), "\n")}`
+            )
+          }
+        } finally {
+          await runs.dispose()
         }
       })
 
@@ -389,12 +434,16 @@ describe("observe", () => {
         if (Option.isNone(read)) return skip(`no ${name} corpus input that reads`)
         const runs = await runtime.runPromise(runsOf(codec, read.value))
         const marks = `${runs.marks} marks`
-        await bench.compare(
-          bench(`${name} stages off (${marks})`, runs.stages.off),
-          bench(`${name} stages flight (${marks})`, runs.stages.flight),
-          bench(`${name} stages full (${marks})`, runs.stages.full),
-          options
-        )
+        try {
+          await bench.compare(
+            bench(`${name} stages off (${marks})`, runs.stages.off),
+            bench(`${name} stages flight (${marks})`, runs.stages.flight),
+            bench(`${name} stages full (${marks})`, runs.stages.full),
+            options
+          )
+        } finally {
+          await runs.dispose()
+        }
       })
 
       test("draw", async ({ bench, skip }) => {
@@ -402,13 +451,18 @@ describe("observe", () => {
         if (Option.isNone(read)) return skip(`no ${name} corpus input that reads`)
         const runs = await runtime.runPromise(runsOf(codec, read.value))
         const marks = `${runs.marks} marks`
-        await bench.compare(
-          bench(`${name} draw off (${marks})`, runs.draws.off),
-          bench(`${name} draw flight (${marks})`, runs.draws.flight),
-          bench(`${name} draw full (${marks})`, runs.draws.full),
-          bench(`${name} draw capture (${marks})`, runs.draws.capture),
-          options
-        )
+        try {
+          await bench.compare(
+            bench(`${name} draw off (${marks})`, runs.draws.off),
+            bench(`${name} draw flight (${marks})`, runs.draws.flight),
+            bench(`${name} draw full (${marks})`, runs.draws.full),
+            bench(`${name} draw capture (${marks})`, runs.draws.capture),
+            bench(`${name} draw capflight (${marks})`, runs.draws.capflight),
+            options
+          )
+        } finally {
+          await runs.dispose()
+        }
       })
     })
   }

@@ -22,7 +22,12 @@ import type * as AiResponse from "effect/ai/Response"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
+import * as Number from "effect/Number"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -229,7 +234,101 @@ describe("AgUi's animate", () => {
     }))
 })
 
+describe("AgUi's runs at once", () => {
+  it.effect("runs of one handler whose calls share an id each show their own call's animation, once", () =>
+    Effect.gen(function*() {
+      const names = ["Alpha", "Beta", "Gamma"]
+      const shown = (label: string) => ({ type: "flowchart", model: { nodes: [{ id: "a", label }], edges: [] } })
+      const call = (label: string): ReadonlyArray<Part> => [
+        { type: "tool-call", id: "call-1", name: "animate", params: { diagram: shown(label) } },
+        finish("tool-calls")
+      ]
+      // Every run's first round goes out before any run's second: each run takes its own first, then a last one.
+      const agUi = yield* AgUi.handler().pipe(
+        Effect.provide(Layer.mergeAll(
+          scripted([...Array.map(names, call), ...Array.map(names, () => [finish("stop")])], []),
+          Agent.refs(),
+          Diagram.register([Flowchart]),
+          Testing.fixedText(),
+          Text.layerFontsBuiltin
+        ))
+      )
+      const gate = yield* Latch.make(false)
+      const waiting = yield* Ref.make(names.length)
+      const runs = yield* Effect.forEach(names, (name) =>
+        agUi.run({
+          threadId: name,
+          runId: name,
+          messages: [{ id: "m-1", role: "user", content: "Show it." }],
+          tools: [],
+          context: []
+        }).pipe(
+          // No run reads past its call's result until every run's call has answered.
+          Stream.tap((event) =>
+            event.type === "TOOL_CALL_RESULT"
+              ? Effect.flatMap(
+                Ref.updateAndGet(waiting, Number.decrement),
+                (left) => left === 0 ? Effect.asVoid(gate.open) : gate.await
+              )
+              : Effect.void
+          ),
+          Stream.runCollect
+        ), { concurrency: names.length })
+      const drawn = Array.map(
+        runs,
+        (events) =>
+          Array.filterMap(events, (e) =>
+            e.type === "CUSTOM" && e.name === AgUi.ANIMATION
+              ? Result.succeed((e.value as AgUi.Animation).frames.at(-1)?.svg ?? "")
+              : Result.failVoid)
+      )
+      expect(Array.map(drawn, (d) => d.length)).toEqual([1, 1, 1])
+      const says = Array.map(Array.flatten(drawn), (svg) => /Alpha|Beta|Gamma/.exec(svg)?.[0] ?? "")
+      expect(Array.sort(says, Order.String)).toEqual(names)
+    }))
+})
+
 describe("AgUi's provisional drawing", () => {
+  it.effect("calls written at once are each drawn from their own arguments", () =>
+    Effect.gen(function*() {
+      const params = (label: string) => ({ diagram: `flowchart\na "${label}"\n`, as: "svg" })
+      const pieces = (id: string, label: string) =>
+        Effect.map(writeJson(params(label)), (text) =>
+          Array.map(
+            Array.chunksOf(globalThis.Array.from(text), 9),
+            (cs): Part => ({ type: "tool-params-delta", id, delta: Array.join(cs, "") })
+          ))
+      // The two calls' arguments a piece of each in turn: labels of one length cut them alike.
+      const turns = Array.zip(yield* pieces("call-1", "Alpha"), yield* pieces("call-2", "Gamma"))
+      const events = yield* runOver([
+        [
+          { type: "tool-params-start", id: "call-1", name: "draw" },
+          { type: "tool-params-start", id: "call-2", name: "draw" },
+          ...Array.flatten(turns),
+          { type: "tool-params-end", id: "call-1" },
+          { type: "tool-params-end", id: "call-2" },
+          { type: "tool-call", id: "call-1", name: "draw", params: params("Alpha") },
+          { type: "tool-call", id: "call-2", name: "draw", params: params("Gamma") },
+          finish("tool-calls")
+        ],
+        [finish("stop")]
+      ])
+      const last = (id: string) =>
+        Array.findLast(
+          events,
+          (e) => e.type === "CUSTOM" && e.name === AgUi.PROVISIONAL && (e.value as AgUi.Provisional).toolCallId === id
+        )
+      const svgOf = (id: string) =>
+        Option.match(last(id), {
+          onNone: () => "",
+          onSome: (e) => (e.type === "CUSTOM" ? (e.value as AgUi.Provisional).svg : "")
+        })
+      expect(svgOf("call-1")).toContain("Alpha")
+      expect(svgOf("call-1")).not.toContain("Gamma")
+      expect(svgOf("call-2")).toContain("Gamma")
+      expect(svgOf("call-2")).not.toContain("Alpha")
+    }))
+
   it.effect("a diagram written in the line form is drawn as each of its lines ends, as a { type, model } is", () =>
     Effect.gen(function*() {
       const lines = "flowchart\na \"Plan\"\nb \"Ship\"\na -> b\n"

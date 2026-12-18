@@ -19,7 +19,6 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import * as String from "effect/String"
 import type { Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import * as Pipeline from "./pipeline.ts"
 
@@ -125,7 +124,7 @@ interface Tally {
   /** The graphs engines that wait placed, and those the solver in context placed. */
   waited: number
   solved: number
-  /** The names of the engines the drawing ran, in the order first run. */
+  /** The names of the engines that placed the attempts the drawing drew, in the order first drawn (`Pipeline.prepare`). */
   readonly engines: Set<string>
   /** Why it failed, when `drawTotal` made its failure a scene. */
   failed: string | undefined
@@ -248,6 +247,29 @@ const whyFailed = (cause: Cause.Cause<unknown>): string =>
     onSome: (e) => (Predicate.hasProperty(e, "reason") && Predicate.isString(e.reason) ? e.reason : "failed")
   })
 
+/** The engines a drawing ran, comma-joined in the order first run: one pass over the set, no list made. */
+const enginesOf = (engines: ReadonlySet<string>): string => {
+  let out = ""
+  for (const name of engines) out = out === "" ? name : `${out},${name}`
+  return out
+}
+
+/**
+ * A drawing's problems' codes, each once, comma-joined in the order first found: no list made of them, and with none
+ * or one, nothing made at all.
+ */
+const codesOf = (problems: Drawn["problems"]): string => {
+  if (problems.length <= 1) return problems[0]?.code ?? ""
+  const seen = new Set<string>()
+  let out = ""
+  for (const { code } of problems) {
+    if (seen.has(code)) continue
+    seen.add(code)
+    out = out === "" ? code : `${out},${code}`
+  }
+  return out
+}
+
 /**
  * A draw's wide event (`unit` "draw"): its time, whether it drew, and its fields: the type, the room, the passes and
  * the units of work their fitting took, the engines the drawing ran and the graphs engines that wait and the solver
@@ -258,7 +280,7 @@ const wideOf = <M>(name: string, tally: Tally, exit: Exit.Exit<Drawn<M>, unknown
     type: name,
     passes: tally.passes,
     units: tally.units + (tally.running?.units ?? 0),
-    engines: Array.join(Array.fromIterable(tally.engines), ","),
+    engines: enginesOf(tally.engines),
     placedByEffectEngines: tally.waited,
     placedBySolver: tally.solved
   }
@@ -268,10 +290,7 @@ const wideOf = <M>(name: string, tally: Tally, exit: Exit.Exit<Drawn<M>, unknown
     fields["marks"] = drawn.scene.marks.length
     fields["form"] = drawn.form
     fields["problems"] = drawn.problems.length
-    fields["problemCodes"] = Array.join(
-      Array.dedupeWith(Array.map(drawn.problems, (q) => q.code), String.Equivalence),
-      ","
-    )
+    fields["problemCodes"] = codesOf(drawn.problems)
   }
   const failed = Exit.isSuccess(exit) ? tally.failed : whyFailed(exit.cause)
   if (failed !== undefined) fields["reason"] = failed
@@ -279,15 +298,17 @@ const wideOf = <M>(name: string, tally: Tally, exit: Exit.Exit<Drawn<M>, unknown
 }
 
 /**
- * A draw observed: the sink in effect read once, inside the draw's span and bound to it (`Observe.bound`), and handed
- * to `draw`; when it takes `WIDE`, the draw's wide event once it ends, however it ends, timed by the sink's clock.
- * With no sink, `draw` is all there is.
+ * A draw observed: the sink in effect read once, inside the draw's span, and handed to `draw` bound to the span
+ * (`Observe.boundIn`, in the one step the fiber is read in); when it takes `WIDE`, the draw's wide event once it ends,
+ * however it ends (drawn, failed, died or interrupted), timed by the sink's clock. With no sink, `draw` is all there
+ * is: one read of the fiber's context.
  */
 const observing = <M, E, R>(
   name: string,
   draw: (sink: Observe.Sink | undefined, tally: Tally | undefined) => Effect.Effect<Drawn<M>, E, R>
 ): Effect.Effect<Drawn<M>, E, R> =>
-  Effect.flatMap(Observe.bound(), (sink) => {
+  Effect.withFiber((fiber) => {
+    const sink = Observe.boundIn(fiber)
     if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return draw(sink, undefined)
     const tally: Tally = {
       width: undefined,
@@ -301,10 +322,10 @@ const observing = <M, E, R>(
     }
     const now = Observe.clockOf(sink)
     const began = now()
-    // Its exit, told and then given back: as `onExit` tells it, however the draw ends, in two steps where it takes six.
-    return Effect.flatMap(Effect.exit(draw(sink, tally)), (exit) => {
+    // Told as the draw ends, in the one step `onExit` takes: an interrupted draw is told too, not ok.
+    return Effect.onExitPrimitive(draw(sink, tally), (exit) => {
       sink.emit(wideOf(name, tally, exit, now() - began))
-      return exit
+      return undefined
     })
   })
 
@@ -358,6 +379,54 @@ export const totalWith = <M>(
           })
         ))
   ).pipe(spanned(self.name, options))
+
+/**
+ * A fitting done already (`Diagram.responsive`'s bisection fits each width it tries): the room it fitted to, what it
+ * fitted, the units of work it took and the engines that placed its attempts (kept only when the sink takes `WIDE`).
+ */
+export interface Fitting {
+  readonly width: number
+  readonly shot: Pipeline.Fitted
+  readonly units: number
+  readonly engines: ReadonlyArray<string>
+}
+
+/**
+ * A drawing finished from a fitting done already, observed as the draw it stands for (`totalWith` at its room) is:
+ * in a draw span of its own, under which its painting and checks are told; a snapshot of its one pass and of the
+ * painted scene (`draw/pass`, `draw/paint`) when the sink takes `PASS`; one wide event (`unit` "draw", one pass, the
+ * fitting's units and engines) when it takes `WIDE`. A drawing that throws is a scene that says so (`omitted`).
+ */
+export const finishedWith = <M>(
+  self: Drawable<M>,
+  model: M,
+  p: Pipeline.Prepared<M>,
+  fitting: Fitting
+): Effect.Effect<Drawn<M>> =>
+  observing(self.name, (sink, tally) => {
+    if (tally !== undefined) {
+      tally.width = fitting.width
+      tally.passes = 1
+      tally.units = fitting.units
+      for (const name of fitting.engines) tally.engines.add(name)
+    }
+    if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+      sink.emit({ _tag: "PassSnapshot", stage: "draw/pass", pass: 1, boxes: Pipeline.boxesOf(fitting.shot.scene) })
+    }
+    // Its painting told under its own span, as a draw's is.
+    const painting = sink === p.sink ? p : { ...p, sink }
+    const painted = Effect.sync(() => {
+      const drawn = Pipeline.finish(self, model, painting, fitting.shot)
+      if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
+        sink.emit({ _tag: "PassSnapshot", stage: "draw/paint", pass: 1, boxes: Pipeline.boxesOf(drawn.scene) })
+      }
+      return drawn
+    })
+    return Effect.catchDefect(Effect.withSpan(painted, "effect-diagram/paint", SPAN), (e) => {
+      if (tally !== undefined) tally.failed = "defect"
+      return Effect.succeed(Pipeline.failed(self.name, model, fitting.width, "omitted", e))
+    })
+  }).pipe(spanned(self.name, { width: fitting.width }))
 
 /**
  * Whether a value is something to draw: a name, a drawing and its forms. Total: any value may be asked; a model is

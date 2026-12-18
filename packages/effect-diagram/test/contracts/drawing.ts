@@ -9,7 +9,6 @@
 import type * as Kernel from "effect-diagram/Kernel"
 import type * as Layout from "effect-diagram/Layout"
 import type * as Look from "effect-diagram/Look"
-import type * as Observe from "effect-diagram/Observe"
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
@@ -45,14 +44,6 @@ export interface DrawEnv {
   readonly measure: Text.Measure
   readonly settings: Layout.Settings
   readonly engines: ReadonlyArray<Layout.Engine>
-  /**
-   * Where the draw says what it does, read once from `Observe.Current` and bound to the draw's span; absent, nothing
-   * is observed.
-   * Why here (the observability ADR's route 2C, Phase 3): a drawing is plain code that cannot read the fiber's
-   * context, so the draw hands the sink in and the drawing hands it on (`Draw.pictured`'s painting and lint,
-   * `Visual.prepareSync`). Why optional: a drawing that ignores it, and an environment made without it, still hold.
-   */
-  readonly sink?: Observe.Sink | undefined
   /**
    * The last drawing as a prepared visual, given only to the attempt that drew it (its form, as tight and as turned).
    * Why a `PreparedVisual` (spec 05), not a `Scene`: its `scene` is the last scene a layout engine starts from, and a

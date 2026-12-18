@@ -69,7 +69,7 @@ import {
   type SelectOptions,
   TypeId
 } from "./internal/run/diagramTypes.ts"
-import { measureFor, totalWith } from "./internal/run/draw.ts"
+import { finishedWith, type Fitting, measureFor, totalWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Parts from "./internal/run/parts.ts"
 import * as Pipeline from "./internal/run/pipeline.ts"
@@ -516,22 +516,29 @@ const responsiveWith = <M, E>(
     const look = rest.look ?? (yield* Look.Current)
     const measure = yield* measureFor(look)
     const engines = Record.values((yield* Layout.Engines).engines)
-    // Read once for every width bisected: each fitting, its engines and each range's painting are told to it.
+    // Read once for every width bisected: each fitting and its engines are told to it. Each range is a draw of its
+    // own, told under its own span: drawn again (`totalWith`), or finished from its bisection's fitting as that draw
+    // would finish it (`finishedWith`), its wide event the same.
     const sink = yield* Observe.bound()
-    const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines, sink })
+    const ran = sink !== undefined && (sink.mask & Observe.WIDE) !== 0 ? new Set<string>() : undefined
+    const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines, sink, ran })
     const units = Kernel.limits().maxUnits
-    const fitted = new Map<number, Pipeline.Fitted | undefined>()
+    const fitted = new Map<number, Fitting | undefined>()
     const same = p.previous === undefined && !Array.some(engines, Layout.isEffectEngine) &&
       Math.max(11, p.minText) === 12 &&
       Kernel.limits(yield* Kernel.Budget).maxUnits >= units
-    const formAt = (w: number) =>
-      fitted.set(w, Pipeline.fit(self, model, p, w).step(units)).get(w)?.scene.fit.form ?? ""
+    const fitAt = (width: number): Fitting | undefined => {
+      ran?.clear()
+      const run = Pipeline.fit(self, model, p, width)
+      const shot = run.step(units)
+      return shot && { width, shot, units: run.units, engines: ran === undefined ? [] : Array.fromIterable(ran) }
+    }
+    const formAt = (w: number) => fitted.set(w, fitAt(w)).get(w)?.shot.scene.fit.form ?? ""
     return yield* Effect.forEach(cuts(formAt, { min, max }), ({ from }) => {
-      const shot = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
-      const drawn = shot === undefined ? totalWith(self, model, { ...rest, width: from }) : Effect.catchDefect(
-        Effect.sync(() => Pipeline.finish(self, model, p, shot)),
-        (e) => Effect.succeed(Pipeline.failed(self.name, model, from, "omitted", e))
-      )
+      const fitting = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
+      const drawn = fitting === undefined
+        ? totalWith(self, model, { ...rest, width: from })
+        : finishedWith(self, model, p, fitting)
       return Effect.map(drawn, (drawn) => ({ from, drawn }))
     }, { concurrency: 1 })
   })

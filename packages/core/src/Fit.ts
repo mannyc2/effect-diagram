@@ -311,9 +311,10 @@ const patchOf = (patch: Patch.Patch): Array<Observe.PatchOp> =>
   )
 
 /**
- * A rung's event (`FitRung`): its place in the ladder, its form, the room (at natural size, the width drawn), how it
- * came out, the scale it took or would take unless 1, and the changes it made to the author's model and settings
- * (its form's settings and restatement, as `fit.changes` records them) unless none.
+ * A rung's event (`FitRung`): its place in the ladder, its form, the room (at natural size, the width drawn, or 0 when
+ * the drawing's width is no finite number, as the event holds only finite ones), how it came out, the scale it took
+ * or would take unless 1, and the changes it made to the author's model and settings (its form's settings and
+ * restatement, as `fit.changes` records them) unless none.
  */
 const rungEvent = <M, P>(
   ladder: Ladder<M, P>,
@@ -326,7 +327,7 @@ const rungEvent = <M, P>(
   _tag: "FitRung",
   rung: at.k,
   form: at.rung.form.name,
-  width: ladder.width ?? drawn,
+  width: ladder.width ?? (Number.isFinite(drawn) ? drawn : 0),
   outcome,
   ...(scale === 1 ? {} : { scale }),
   ...(changes.length === 0 ? {} : { patch: patchOf(changes) })

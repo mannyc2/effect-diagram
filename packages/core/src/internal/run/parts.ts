@@ -128,14 +128,18 @@ export const partsOf = (
   return Visual.withBackdrop(Visual.fromScene({ ...scene, marks: [] }), parts)
 }
 
-/** A drawn scene as a type's visual: painted in the attempt's look as `draw` paints it, then taken apart. */
+/**
+ * A drawn scene as a type's visual: painted in the attempt's look as `draw` paints it, then taken apart. Unobserved:
+ * this painting is each attempt's, and the draw's own painting of the fitted scene (`Pipeline.finishWith`) is the one
+ * it tells, once a draw however many attempts fitting runs.
+ */
 const visualOf = (
   drawn: Scene.Scene,
   env: DrawEnv,
   draws: ReadonlyArray<keyof Look.Style>
 ): Visual.Visual<"sync"> => {
-  const painted = Look.paint(drawn, env.style, env.look, draws, env.sink)
-  const [scene] = Scene.legible(Scene.repaint(painted, env.look), env.look, env.sink)
+  const painted = Look.paint(drawn, env.style, env.look, draws)
+  const [scene] = Scene.legible(Scene.repaint(painted, env.look), env.look)
   const solved = Array.some(env.engines, (e) => e.name === scene.engine)
   return partsOf(scene, solved ? scene.engine : undefined, "reach")
 }

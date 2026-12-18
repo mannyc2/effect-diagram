@@ -8,18 +8,25 @@
  */
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import * as Fit from "effect-diagram/Fit"
 import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
+import * as Look from "effect-diagram/Look"
 import * as Observe from "effect-diagram/Observe"
+import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import { C4Diagram } from "effect-diagram/types/c4"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { Packet } from "effect-diagram/types/packet"
+import { Pie } from "effect-diagram/types/pie"
+import { Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import type * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as Predicate from "effect/Predicate"
 import * as Scheduler from "effect/Scheduler"
 import * as Schema from "effect/Schema"
@@ -36,6 +43,8 @@ const recorded = <A, E, R>(effect: Effect.Effect<A, E, R>, mask: number = Observ
 
 /** A scene as JSON text: what a byte for byte comparison compares. */
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
+/** An event as a bundle writes it: a number it holds must be finite. */
+const encodeEvent = Schema.encodeEffect(Observe.Event)
 
 type EventOf<T extends Observe.Tag> = Extract<Observe.Event, { readonly _tag: T }>
 
@@ -291,6 +300,151 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       expect(drawsOf(failed.entries)[0]?.fields["marks"]).toBeUndefined()
       expect(drawsOf(total.entries)[0]?.fields).toMatchObject({ marks: 0, problems: 1, problemCodes: "too-large" })
     }))
+})
+
+layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on, and however it ends", (it) => {
+  it.effect("hands a drawing the engines as offered unless the sink takes what engines tell, and names each it ran", () => {
+    // An engine that keeps what it was handed: the engines the drawing offers it (the draw's own), and the sink.
+    const runs: Array<{ readonly offered: boolean; readonly sink: Observe.Sink | undefined }> = []
+    const mine: Layout.Engine = {
+      name: "mine",
+      honors: Layout.layered.honors,
+      run: (graph, spacing, options) => {
+        runs.push({ offered: Array.contains(options?.engines ?? [], mine), sink: options?.sink })
+        return Layout.layered.run(graph, spacing, options)
+      }
+    }
+    const draw = Diagram.draw(Flowchart, Flowchart.guide.example, { width: 320, layout: { engine: "mine" } })
+    return Effect.gen(function*() {
+      for (const mask of [Observe.WIDE, Observe.FLIGHT, Observe.WIDE | Observe.PASS, Observe.ALL]) {
+        runs.length = 0
+        const { entries } = yield* recorded(draw, mask)
+        expect(runs.length).toBeGreaterThan(0)
+        const tells = (mask & (Observe.PASS | Observe.SOLVER)) !== 0
+        // Taking wide events alone, the engine is the one offered and is handed no sink; else a copy hands it one.
+        expect(Array.every(runs, (r) => r.offered === !tells && (r.sink !== undefined) === tells)).toBe(true)
+        expect(drawsOf(entries)[0]?.fields["engines"]).toBe("mine")
+      }
+    }).pipe(Effect.provide(Layout.register([mine])))
+  })
+
+  it.effect("says one draw a range of responsive, finished from its bisection's fitting as a draw again would say it", () =>
+    Effect.gen(function*() {
+      const model = Flowchart.guide.example
+      const range = { min: 160, max: 900 }
+      // Each range finished from the fitting the bisection did at its first width.
+      const fitted = yield* recorded(Diagram.responsive(Flowchart, model, range))
+      // Each range drawn again: an engine that waits is offered (and never named), so no fitting is taken as it is.
+      const idle = Layout.engine({ name: "idle", honors: [], effect: () => Effect.die("never asked") })
+      const drawn = yield* recorded(
+        Effect.provide(Diagram.responsive(Flowchart, model, range), Layout.register([idle]))
+      )
+      expect(Array.map(fitted.value, (r) => r.from)).toEqual(Array.map(drawn.value, (r) => r.from))
+      for (const { entries, value } of [fitted, drawn]) {
+        const wides = drawsOf(entries)
+        expect(wides).toHaveLength(value.length)
+        expect(Array.map(wides, (w) => [w.ok, w.fields["width"], w.fields["form"], w.fields["marks"]])).toEqual(
+          Array.map(value, (r) => [true, r.from, r.drawn.form, r.drawn.scene.marks.length])
+        )
+        const painted = Array.filter(eventsOf(entries, "PassSnapshot"), (s) => s.stage === "draw/paint")
+        expect(painted).toHaveLength(value.length)
+        expect(unitOf(entries, "scene/legible")).toHaveLength(value.length)
+      }
+      // Finished or drawn again, a range's draw says the same: its passes, units, engines, marks, form and problems.
+      expect(drawsOf(fitted.entries)).toEqual(drawsOf(drawn.entries))
+    }))
+
+  it.effect("says a rung drawn at natural size to no finite width at width 0: an event holds finite numbers", () =>
+    Effect.gen(function*() {
+      for (const width of [Infinity, Number.NaN]) {
+        const sink = yield* Observe.make({ mask: Observe.ALL, capacity: 100 })
+        const run = Fit.run(() => Kernel.done(Scene.empty(width, 20)), [], {}, {}, { sink })
+        expect(Kernel.drain(run, Kernel.limits().maxUnits)._tag).toBe("Some")
+        const rungs = eventsOf(sink.snapshot(), "FitRung")
+        expect(Array.map(rungs, (r) => [r.outcome, r.width])).toEqual([["fits", 0], ["chosen", 0]])
+        for (const rung of rungs) expect(yield* encodeEvent(rung)).toMatchObject({ _tag: "FitRung", width: 0 })
+      }
+    }))
+
+  it.effect("says a draw interrupted in flight: not ok, interrupted, with what it had done", () =>
+    Effect.gen(function*() {
+      // An engine that waits, and once asked, never answers: the draw is in flight until it is interrupted.
+      const asked = yield* Deferred.make<void>()
+      const stuck = Layout.engine({
+        name: "stuck",
+        honors: [],
+        effect: () => Effect.andThen(Deferred.succeed(asked, undefined), Effect.never)
+      })
+      const sink = yield* Observe.make({ mask: Observe.ALL, capacity: 100_000 })
+      const fiber = yield* Diagram.draw(Flowchart, Flowchart.guide.example, { layout: { engine: "stuck" } }).pipe(
+        Observe.withSink(sink),
+        Effect.provide(Layout.register([stuck])),
+        Effect.forkChild
+      )
+      yield* Deferred.await(asked)
+      yield* Fiber.interrupt(fiber)
+      // One pass ran, which asked the engine for every graph: those it was placing when the draw was interrupted.
+      const wides = drawsOf(sink.snapshot())
+      expect(wides).toMatchObject([
+        { unit: "draw", ok: false, fields: { type: "flowchart", reason: "interrupted", passes: 1, placedBySolver: 0 } }
+      ])
+      expect(wides[0]?.fields["placedByEffectEngines"]).toBeGreaterThan(0)
+      expect(wides[0]?.fields["marks"]).toBeUndefined()
+    }))
+})
+
+/**
+ * Two rules the drawings of the visual types (flowchart, sequence, pie) pick marks by: one every part's marks, one
+ * the chrome's title. Each sets one field, so each mark it picks has one say from it.
+ */
+const ruled = Look.merge(Look.standard, {
+  rules: [{ when: {}, set: { opacity: 1 } }, { when: { role: "title" }, set: { color: "accent" } }]
+})
+
+/** The types whose drawing gives a visual, each with a room it does not fit in its first form. */
+const visuals = [
+  { ...drawOf(Flowchart), narrow: 200 },
+  { ...drawOf(Sequence), narrow: 160 },
+  { ...drawOf(Pie), narrow: 160 }
+]
+
+/** The wide events of one unit. */
+const unitOf = (entries: ReadonlyArray<Observe.Entry>, unit: string) =>
+  Array.filter(eventsOf(entries, "WideEvent"), (w) => w.unit === unit)
+
+layer(Testing.TestTextMetrics.layer())("Diagram.draw of a visual type, observed", (it) => {
+  it.effect("says the finished drawing's paint and checks once a draw, however many rungs it laid out", () =>
+    Effect.forEach(visuals, ({ draw, name, narrow }) =>
+      Effect.gen(function*() {
+        for (const width of [undefined, narrow]) {
+          const { entries, value: drawn } = yield* recorded(draw({ look: ruled, width }))
+          // The rungs laid out (one when it fits at once, more when it is narrow): each attempt drew a visual.
+          const laid = Array.filter(
+            eventsOf(entries, "FitRung"),
+            (r) => r.outcome !== "chosen" && r.outcome !== "reused"
+          )
+          expect(laid.length, `${name} at ${width}`).toBeGreaterThanOrEqual(width === undefined ? 1 : 2)
+          expect(drawsOf(entries)).toHaveLength(1)
+          expect(unitOf(entries, "scene/legible"), `${name} at ${width}`).toHaveLength(1)
+          expect(unitOf(entries, "scene/overlaps")).toHaveLength(1)
+          // Each rule's tally once, and each mark's say from each rule on each field once, all of the drawn marks.
+          const stats = eventsOf(entries, "MatchStat")
+          const rules = Array.map(stats, (s) => s.rule)
+          expect(rules).toEqual(Array.dedupe(rules))
+          expect(rules).toEqual(expect.arrayContaining(["/rules/0", "/rules/1"]))
+          const evals = eventsOf(entries, "RuleEval")
+          const says = Array.map(evals, (e) => `${e.rule} ${e.target} ${e.property}`)
+          expect(says).toEqual(Array.dedupe(says))
+          const ids = new Set(Array.map(drawn.scene.marks, (m) => m.id))
+          expect(Array.every(evals, (e) => ids.has(e.target))).toBe(true)
+          for (const stat of stats) {
+            expect(Array.filter(evals, (e) => e.rule === stat.rule).length).toBe(stat.matched)
+            expect(stat.matched + stat.missed).toBe(drawn.scene.marks.length)
+          }
+          const every = Array.findFirst(stats, (s) => s.rule === "/rules/0")
+          expect(every._tag === "Some" ? every.value.matched : 0).toBeGreaterThan(0)
+        }
+      }), { concurrency: 1, discard: true }))
 })
 
 describe("Diagram.draw: the paint span", () => {

@@ -42,8 +42,8 @@ export type Fitted = Fit.Shot<Drew>
 
 /**
  * What a draw takes, with its measure, the engines offered by name (`Layout.Engines`), and where it says what it does:
- * the sink read once from `Observe.Current` (absent, nothing is observed), and the names of the engines its drawing
- * runs, kept as it runs each.
+ * the sink read once from `Observe.Current` (absent, nothing is observed), and the names of the engines that placed
+ * the attempts its drawing drew (`ran`), kept as each attempt is drawn.
  */
 type Options = Diagram.DrawOptions & {
   readonly measure: Text.Measure
@@ -52,7 +52,8 @@ type Options = Diagram.DrawOptions & {
   readonly ran?: Set<string> | undefined
 }
 type Waiting = (engine: Layout.Engine | Layout.EffectEngine) => Layout.Engine
-type Prepared<M> = ReturnType<typeof prepare<M>>
+/** A draw prepared (`prepare`): what each of its fittings and its finish share. */
+export type Prepared<M> = ReturnType<typeof prepare<M>>
 
 /** A model's `layout` field: its type's Schema has checked it, so an object there is settings. */
 const isSettings = (u: unknown): u is Layout.Settings => Predicate.isObject(u)
@@ -84,34 +85,31 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
 }
 
 /**
- * An engine that hands `sink` on to its run (`RunOptions.sink`) when there is one, and keeps its name in `ran` as it
- * runs: each engine a draw that is observed hands its drawing. Its name, rules, meta, capabilities and level are the
- * engine's own.
+ * An engine that hands `sink` on to its run (`RunOptions.sink`): each engine a draw whose sink takes what engines tell
+ * hands its drawing. Its name, rules, meta, capabilities and level are the engine's own.
  */
-const observed = (
-  engine: Layout.Engine,
-  sink: Observe.Sink | undefined,
-  ran: Set<string> | undefined
-): Layout.Engine => ({
+const observed = (engine: Layout.Engine, sink: Observe.Sink): Layout.Engine => ({
   ...engine,
-  run: (graph, spacing, options) => {
-    ran?.add(engine.name)
-    return engine.run(graph, spacing, sink === undefined ? options : { ...options, sink })
-  }
+  run: (graph, spacing, options) => engine.run(graph, spacing, { ...options, sink })
 })
 
 /**
- * The engines a drawing runs, each wrapped (`observed`) only when it has something to do: hand on a sink that takes
- * what engines tell, or keep the names of those that ran for the draw's wide event (`ran`).
+ * The engines a drawing runs: each wrapped (`observed`) when the sink takes what a plain engine tells (`PASS`, its
+ * passes; `SOLVER`, its rounds), else as met, made nothing more of. A sink that takes wide events alone (the flight
+ * recorder's) has the engines' names from the scenes they placed instead (`prepare`'s `ran`).
  */
-const enginesOf = (
-  met: ReadonlyArray<Layout.Engine>,
-  sink: Observe.Sink | undefined,
-  ran: Set<string> | undefined
-): ReadonlyArray<Layout.Engine> => {
-  // What a plain engine tells (`RunOptions.sink`): its passes and its rounds.
-  const told = sink !== undefined && (sink.mask & (Observe.PASS | Observe.SOLVER)) !== 0 ? sink : undefined
-  return told === undefined && ran === undefined ? met : Array.map(met, (e) => observed(e, told, ran))
+const enginesOf = (met: ReadonlyArray<Layout.Engine>, sink: Observe.Sink | undefined): ReadonlyArray<Layout.Engine> =>
+  sink !== undefined && (sink.mask & (Observe.PASS | Observe.SOLVER)) !== 0
+    ? Array.map(met, (e) => observed(e, sink))
+    : met
+
+/**
+ * Keeps in `ran` the engine that placed an attempt's scene, when its scene names one the draw offered: a graph's
+ * drawing runs the engine its settings pick from `DrawEnv.engines` and says so (`Scene.engine`); a drawing that runs
+ * none names its own way of drawing, which is no engine offered.
+ */
+const ranOn = (ran: Set<string>, engines: ReadonlyArray<Layout.Engine>, scene: Scene.Scene): void => {
+  if (Array.some(engines, (e) => e.name === scene.engine)) ran.add(scene.engine)
 }
 
 /**
@@ -119,8 +117,9 @@ const enginesOf = (
  * engine reaches the drawing as the plain engine `waiting` makes of it (an engine that waits, or any engine when a
  * solver places). With no `waiting` (widths bisected plainly, `Diagram.responsive`), an engine that waits named by
  * the settings is left out and the type's default places. With a sink, each engine hands it on to its run when it
- * takes what engines tell (`enginesOf`), and the drawing, fitting, painting and the visual's preparation are each
- * handed it; with none, the engines are as met.
+ * takes what engines tell (`enginesOf`), and fitting, the visual's preparation and the painting `finishWith` does are
+ * each handed it; with none, the engines are as met. The drawing is not (`DrawEnv` holds no sink, contract C1): what
+ * it paints of each attempt is the attempt's, and the draw tells its own painting of the fitted scene, once.
  */
 export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
   const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
@@ -138,11 +137,11 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     (e) => (waiting ? [waiting(e)] : Layout.isEffectEngine(e) ? [] : [e])
   )
   const { ran, sink } = options
-  const engines = enginesOf(met, sink, ran)
+  const engines = enginesOf(met, sink)
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last drawing reaches only the attempt that drew it (`Fit.run`).
   const context = (settings: Layout.Settings, width?: number, previous?: Visual.PreparedVisual): Diagram.DrawEnv => (
-    { look, style, measure: options.measure, engines, settings, width, previous, sink }
+    { look, style, measure: options.measure, engines, settings, width, previous }
   )
   const last = options.previous
   return {
@@ -160,8 +159,12 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     context,
     draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) =>
       Kernel.map(self.drawing(m, context(settings, width, previous)), (out): Fitted => {
-        if (!Visual.isVisual(out)) return { scene: out, from: undefined }
+        if (!Visual.isVisual(out)) {
+          if (ran !== undefined) ranOn(ran, engines, out)
+          return { scene: out, from: undefined }
+        }
         const prepared = Result.getOrThrow(Visual.prepareSync(out, { look, measure: options.measure, previous, sink }))
+        if (ran !== undefined) ranOn(ran, engines, prepared.scene)
         return { scene: prepared.scene, from: { visual: out, prepared } }
       })
   }

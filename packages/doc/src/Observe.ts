@@ -21,6 +21,7 @@ import * as Array from "effect/Array"
 import type * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import type * as Fiber from "effect/Fiber"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
@@ -244,12 +245,19 @@ export const layer = (sink: Types.Sink): Layer.Layer<never> => Layer.succeed(Cur
  * is filed under the span it was made in. `undefined` when no sink is in effect or it takes none of `category`.
  */
 export const bound = (category: number = Types.ALL): Effect.Effect<Types.Sink | undefined> =>
-  Effect.withFiberSucceed((fiber) => {
-    const sink = fiber.getRef(Current)
-    if (sink === undefined || (sink.mask & category) === 0) return undefined
-    const link = linkIn(fiber.context)
-    return link === undefined ? sink : Ring.bind(sink, link)
-  })
+  Effect.withFiberSucceed((fiber) => boundIn(fiber, category))
+
+/**
+ * `bound` read off a fiber a boundary already holds (inside `Effect.withFiber`): the sink in effect bound to the
+ * fiber's span, or `undefined` when there is none or it takes none of `category`. One step, where
+ * `Effect.flatMap(bound(), …)` takes two.
+ */
+export const boundIn = (fiber: Fiber.Fiber<unknown, unknown>, category: number = Types.ALL): Types.Sink | undefined => {
+  const sink = fiber.getRef(Current)
+  if (sink === undefined || (sink.mask & category) === 0) return undefined
+  const link = linkIn(fiber.context)
+  return link === undefined ? sink : Ring.bind(sink, link)
+}
 
 /** Hands `event` to the sink in effect, filed under the fiber's span, when the sink takes its case. */
 export const emit = (event: Types.Event): Effect.Effect<void> =>

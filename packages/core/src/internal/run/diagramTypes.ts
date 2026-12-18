@@ -5,7 +5,6 @@
  */
 import type * as Data from "@effect-diagram/doc/Data"
 import type * as Kernel from "@effect-diagram/doc/Kernel"
-import type * as Observe from "@effect-diagram/doc/Observe"
 import type * as Part from "@effect-diagram/doc/Part"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
@@ -50,11 +49,6 @@ export interface DrawEnv {
    * graph may name any of them.
    */
   readonly engines: ReadonlyArray<Layout.Engine>
-  /**
-   * Where the draw says what it does (`Observe.Sink`), read once from `Observe.Current` and bound to the draw's span:
-   * a drawing hands it to what it runs (an engine's `RunOptions`, `Visual.prepareSync`). Absent, nothing is observed.
-   */
-  readonly sink?: Observe.Sink | undefined
   /**
    * The last drawing of this diagram as a prepared visual, so an edit moves only what it must: given only to the
    * attempt that drew it (its form, as tight and as turned), else undefined. Its `scene` is the last scene (what a

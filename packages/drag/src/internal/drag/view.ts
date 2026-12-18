@@ -7,6 +7,7 @@ import * as Morph from "@effect-diagram/morph/Morph"
 import * as Camera from "@effect-diagram/scene/Camera"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Iterable from "effect/Iterable"
 import * as Option from "effect/Option"
 import { onSegment } from "./between.ts"
 import type { Choice, Preview } from "./dragTypes.ts"
@@ -86,9 +87,13 @@ const shift = (scene: Scene.Scene, parts: ReadonlyArray<string>, d: Point): Scen
  * order, so a part on the pointer shows over the state behind it (`Drag.withFloating`).
  */
 const overAll = (scene: Scene.Scene, parts: ReadonlyArray<string>): Scene.Scene => {
-  const held = (mk: Mark) => mk.part !== undefined && parts.includes(mk.part)
-  const over = Array.filter(scene.marks, held)
-  return over.length === 0 ? scene : { ...scene, marks: [...Array.filter(scene.marks, (mk) => !held(mk)), ...over] }
+  // One pass a frame: every frame of a floating or varied part is drawn through here.
+  const marks: Array<Mark> = []
+  const over: Array<Mark> = []
+  for (const mk of scene.marks) (mk.part !== undefined && parts.includes(mk.part) ? over : marks).push(mk)
+  if (over.length === 0) return scene
+  for (const mk of over) marks.push(mk)
+  return { ...scene, marks }
 }
 
 /**
@@ -493,8 +498,7 @@ export const previewOf = <M, A>(
     continuous: continuous(m),
     scene,
     pointer: m.pointer,
-    drawn: Array.filter(m.list, isDrawn).length +
-      Array.filter(Array.fromIterable(m.varies.values()), (v) => v.scene !== undefined).length,
+    drawn: Array.countBy(m.list, isDrawn) + Iterable.countBy(m.varies.values(), (v) => v.scene !== undefined),
     states: m.list.length + m.varies.size
   }
   return Array.reduce(s.during, p, (q, f) => ({ ...q, scene: f(q.scene, q) }))
@@ -550,10 +554,11 @@ export const keyboardOf = <M, A>(m: Memory<M, A>, camera: Camera.Camera): Keyboa
   const vary = keyedVary(m)
   const shown = activeLeaf(m.shown.active)
   // Where the pointer lands each: the press's offset from its target, as `Drag.targetOf` answers.
-  const targets = Array.flatMap(m.list, (l) => {
+  const targets: Array<Point> = []
+  for (const l of m.list) {
     const t = l.status._tag === "Bad" || l === shown ? undefined : leafCenter(l)
-    return t === undefined ? [] : [toScreen(camera, { x: t.x + m.offset.x, y: t.y + m.offset.y })]
-  })
+    if (t !== undefined) targets.push(toScreen(camera, { x: t.x + m.offset.x, y: t.y + m.offset.y }))
+  }
   return {
     targets,
     nudges: vary === undefined ? undefined : nudgesOf(vary, camera, 1),

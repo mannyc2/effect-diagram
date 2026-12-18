@@ -8,6 +8,7 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Optic from "effect/Optic"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as Struct from "effect/Struct"
@@ -223,16 +224,71 @@ const writeAll = (
   return out
 }
 
+/** What a check is asked with when nothing is said of how to parse, as `Schema.is` asks it. */
+const PLAINLY: SchemaAST.ParseOptions = {}
+
+type Guard = (u: unknown) => boolean
+
+/** A check and those of a group, one after another. */
+const filtersOf = (check: Check): ReadonlyArray<SchemaAST.Filter<unknown>> =>
+  check._tag === "Filter" ? [check] : Array.flatMap(check.checks, filtersOf)
+
+/** A guard for what `kind` says, and the checks its Schema adds. */
+const kindOf = (ast: SchemaAST.AST, kind: Guard): Guard => {
+  const filters = Array.flatMap(ast.checks ?? [], filtersOf)
+  if (filters.length === 0) return kind
+  return (u) => {
+    if (!kind(u)) return false
+    for (const filter of filters) if (filter.run(u, ast, PLAINLY) !== undefined) return false
+    return true
+  }
+}
+
+/**
+ * `Schema.is` of a type's Schema, read once into plain functions, for what a state is made of: numbers, strings,
+ * booleans, literals, and structs and unions of them. A join asks it every frame, and `Schema.is` builds what it
+ * parses. Anything else is asked of `Schema.is` itself: a struct or a union with checks of its own (they are given only
+ * the fields it names), and a struct with a field named as one every object inherits.
+ */
+const guardOf = (ast: SchemaAST.AST): Guard => {
+  if (SchemaAST.isNumber(ast)) return kindOf(ast, Predicate.isNumber)
+  if (SchemaAST.isString(ast)) return kindOf(ast, Predicate.isString)
+  if (SchemaAST.isBoolean(ast)) return kindOf(ast, Predicate.isBoolean)
+  if (SchemaAST.isLiteral(ast)) return kindOf(ast, (u) => u === ast.literal)
+  if (SchemaAST.isUnion(ast) && ast.options?.mode !== "oneOf" && ast.checks === undefined) {
+    const members = Array.map(ast.types, guardOf)
+    return (u) => {
+      for (const holds of members) if (holds(u)) return true
+      return false
+    }
+  }
+  if (
+    !SchemaAST.isObjects(ast) || ast.checks !== undefined || ast.indexSignatures.length > 0 ||
+    ast.propertySignatures.length === 0 || Array.some(ast.propertySignatures, (p) => p.name in Object.prototype)
+  ) return Schema.is(Schema.make(ast))
+  const fields = Array.map(
+    ast.propertySignatures,
+    (p) => ({ name: p.name, optional: SchemaAST.isOptional(p.type), holds: guardOf(p.type) })
+  )
+  return (u) => {
+    if (typeof u !== "object" || u === null || Array.isArray(u)) return false
+    for (const f of fields) if (f.name in u ? !f.holds(Reflect.get(u, f.name)) : !f.optional) return false
+    return true
+  }
+}
+
 /**
  * A state's numbers and its blend, read off its Schema's type once. A blend is checked by the Schema's guard, and a
  * step at the middle stands in for one that isn't a state, so `mix` only gives states.
  */
 export const fromSchema = <S>(schema: Schema.Codec<S, unknown>): Mixer<S> => {
-  const node = nodeOf(SchemaAST.toType(schema.ast))
+  const type = SchemaAST.toType(schema.ast)
+  const node = nodeOf(type)
   const found = pathsOf(node, [], [])
   const paths = Array.map(found, ([path]) => path)
   const plan = planOf(node, { at: 0 })
-  const is = Schema.is(schema)
+  const guard = guardOf(type)
+  const is = (u: unknown): u is S => guard(u)
   return {
     paths,
     blends: Array.map(found, ([, blend]) => blend),
@@ -544,25 +600,26 @@ export const struct = <S extends object, R>(
   base: Join<S, R>,
   fields: { readonly [K in keyof S]?: Join<S[K], R> }
 ): Join<S, R> => {
-  const keys = Array.filter(Struct.keys(fields), (key) => fields[key] !== undefined)
-  const one = <K extends keyof S>(key: K, whole: S, from: S, to: S, p: Progress<S>) => {
+  // Each field's lens is made here, once: a join is asked every frame.
+  const one = <K extends keyof S>(key: K) => {
     const j = fields[key]
+    if (j === undefined) return []
     const lens = Optic.id<S>().key(key)
-    return j === undefined
-      ? Effect.succeed(whole)
-      : Effect.map(j.at(from[key], to[key], part(p, lens.get)), (value) => lens.replace(value, whole))
+    return [{
+      carries: j.carries,
+      timing: timingOf(j, lens.get),
+      over: (whole: S, from: S, to: S, p: Progress<S>) =>
+        Effect.map(j.at(lens.get(from), lens.get(to), part(p, lens.get)), (value) => lens.replace(value, whole))
+    }]
   }
-  const timings = Array.flatMap(keys, (key): ReadonlyArray<Timing<S>> => {
-    const j = fields[key]
-    return j === undefined ? [] : [timingOf(j, (s: S) => s[key])]
-  })
+  const parts = Array.flatMap(Struct.keys(fields), one)
   return {
-    carries: base.carries || Array.some(keys, (key) => fields[key]?.carries === true),
+    carries: base.carries || Array.some(parts, (f) => f.carries),
     at: (from, to, p) =>
       Effect.flatMap(
         base.at(from, to, p),
-        (whole) => Effect.reduce(keys, () => whole, (acc, key) => one(key, acc, from, to, p))
+        (whole) => Effect.reduce(parts, () => whole, (acc, f) => f.over(acc, from, to, p))
       ),
-    ...combined([base, ...timings])
+    ...combined([base, ...Array.map(parts, (f) => f.timing)])
   }
 }

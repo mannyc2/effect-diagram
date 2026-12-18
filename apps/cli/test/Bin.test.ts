@@ -19,6 +19,7 @@ import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -156,6 +157,88 @@ describe("bin", () => {
         )
         expect(badLook.status).toBe(1)
         expect(badLook.stderr).toContain("state")
+      }).pipe(Effect.provide(platform)),
+    30_000
+  )
+})
+
+describe("bin, observed", () => {
+  it.live(
+    "--observe with --flight-recorder keeps a failing run frozen at its failure, the Failure in the bundle",
+    () =>
+      Effect.gen(function*() {
+        const { at } = yield* folder
+        const missing = at("missing.mmd")
+        const told = yield* bin("--observe", `--flight-recorder=${at("b.ndjson")}`, "check", missing)
+        expect([told.status, told.stdout]).toEqual([1, ""])
+        expect(String.split(told.stderr, "\n")[0]).toBe(
+          `effect-diagram: cannot read ${missing}: no such file or folder`
+        )
+        expect(told.stderr).toMatch(/^observe: \d+ spans, \d+ events, frozen at a failure in .*b\.ndjson$/m)
+        const lines = Array.filter(
+          String.split(yield* (yield* FileSystem.FileSystem).readFileString(at("b.ndjson")), "\n"),
+          (l) => l !== ""
+        )
+        const read = yield* Effect.forEach(lines, (line) => answer(line), { concurrency: 1 })
+        expect(read[0]?.meta?.exit).toBe("Failure")
+        const failures = Array.filter(read, (line) => line._tag === "Entry" && line.entry.event._tag === "Failure")
+        expect(Array.map(failures, (line) => line.entry.event.message)).toEqual([
+          `cannot read ${missing}: no such file or folder`
+        ])
+      }).pipe(Effect.provide(platform)),
+    30_000
+  )
+
+  it.live(
+    "--observe naming an unknown category fails at once, in one line, and runs nothing",
+    () =>
+      Effect.gen(function*() {
+        const told = yield* bin("--observe=pass,bogus", "types")
+        expect(told).toEqual({
+          status: 1,
+          stdout: "",
+          stderr: `effect-diagram: --observe: unknown categories bogus: name some of ${
+            Array.join([
+              "pass",
+              "match",
+              "cache",
+              "kernel",
+              "solver",
+              "interactive",
+              "fiber",
+              "wide",
+              "log",
+              "flight",
+              "all",
+              "none"
+            ], ", ")
+          }\n`
+        })
+      }).pipe(Effect.provide(platform)),
+    30_000
+  )
+
+  it.live(
+    "--observe with --perfetto writes the bundle and the Chrome trace both; --perfetto alone, the trace alone",
+    () =>
+      Effect.gen(function*() {
+        const fs = yield* FileSystem.FileSystem
+        const { at, dir } = yield* folder
+        const both = yield* binIn(dir, "--observe", "--perfetto=p.json", "types")
+        expect(both.status).toBe(0)
+        expect(both.stderr).toMatch(/^observe: \d+ spans, \d+ events in p\.json, effect-diagram\.trace\.ndjson$/m)
+        expect(Array.sort(yield* fs.readDirectory(dir), Order.String)).toEqual([
+          "effect-diagram.trace.ndjson",
+          "p.json"
+        ])
+        const alone = yield* binIn(dir, "--perfetto=q.json", "types")
+        expect(alone.status).toBe(0)
+        expect(yield* fs.exists(at("q.json"))).toBe(true)
+        expect(Array.sort(yield* fs.readDirectory(dir), Order.String)).toEqual([
+          "effect-diagram.trace.ndjson",
+          "p.json",
+          "q.json"
+        ])
       }).pipe(Effect.provide(platform)),
     30_000
   )

@@ -9,15 +9,22 @@ import * as BunPath from "@effect/platform-bun/BunPath"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import * as Fiber from "effect/Fiber"
 import * as FileSystem from "effect/FileSystem"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
+import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
+import * as Record from "effect/Record"
+import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
+import * as Flame from "../src/dev/flamegraph.ts"
 import * as Host from "../src/host.ts"
 import * as Telemetry from "../src/telemetry.ts"
 
@@ -34,6 +41,33 @@ const bundleIn = (file: string) =>
     return Observe.bundleOfLines(yield* Effect.forEach(lines, (l) => decodeLine(l), { concurrency: 1 }))
   })
 
+/** What a collector was sent: each post's URL and body. */
+interface Post {
+  readonly url: string
+  readonly body: string
+}
+
+/** A collector in the process: a `fetch` that keeps each post and answers 200, and the posts it kept. */
+const collector = () => {
+  const posts: Array<Post> = []
+  const fetch = (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const request = new Request(input, init)
+    return request.text().then((body) => {
+      posts.push({ url: request.url, body })
+      return new Response("{}", { status: 200, headers: { "content-type": "application/json" } })
+    })
+  }
+  return { posts, fetch: Object.assign(fetch, { preconnect: globalThis.fetch.preconnect }) }
+}
+
+/** Where the collector `http://collector.test` was posted to, each post's path in order. */
+const pathsOf = (posts: ReadonlyArray<Post>) =>
+  Array.map(posts, (post) => String.replace(post.url, /^http:\/\/collector\.test/, ""))
+
+/** The host as the bin builds it, its knobs read from `env`. */
+const hostUnder = (env: Record<string, string>) =>
+  Layer.provide(Host.layerWith(Option.none()), ConfigProvider.layer(ConfigProvider.fromEnv({ env })))
+
 describe("observing flags", () => {
   it("takes --observe, --perfetto and --flight-recorder out of the arguments, before any --", () => {
     expect(Host.observeFlags(["--observe=pass,match", "draw", "--perfetto=t.json", "a.mmd", "--", "--observe"]))
@@ -47,21 +81,49 @@ describe("observing flags", () => {
   })
 
   it("says what to keep and where to write it: nothing unless a flag asks", () => {
-    const none = { observe: Option.none(), perfetto: Option.none(), flightRecorder: Option.none() }
-    expect(Telemetry.observing(none)).toEqual(Option.none())
-    expect(Telemetry.observing({ ...none, observe: Option.some("pass,match") })).toEqual(
-      Option.some({ mask: Observe.PASS | Observe.MATCH, perfetto: Option.none(), bundle: Option.none() })
-    )
-    expect(Telemetry.observing({ ...none, perfetto: Option.some(undefined) }, { argv: "draw" })).toEqual(
+    const none = {
+      observe: Option.none<string | undefined>(),
+      perfetto: Option.none<string | undefined>(),
+      flightRecorder: Option.none<string | undefined>()
+    }
+    expect(Telemetry.observing(none)).toEqual(Result.succeed(Option.none()))
+    expect(Telemetry.observing({ ...none, observe: Option.some("pass, Match") })).toEqual(Result.succeed(
       Option.some({
+        mask: Observe.PASS | Observe.MATCH,
+        perfetto: Option.none(),
+        bundle: Option.some(Telemetry.TRACE_FILE)
+      })
+    ))
+    // `--perfetto` alone writes the Chrome trace alone.
+    expect(Telemetry.observing({ ...none, perfetto: Option.some(undefined) }, { argv: "draw" })).toEqual(
+      Result.succeed(Option.some({
         mask: Observe.ALL,
-        perfetto: Option.some("effect-diagram.perfetto.json"),
+        perfetto: Option.some(Telemetry.PERFETTO_FILE),
         bundle: Option.none(),
         meta: { argv: "draw" }
-      })
+      }))
     )
-    expect(Option.map(Telemetry.observing({ ...none, flightRecorder: Option.some("b.ndjson") }), (o) => o.bundle))
-      .toEqual(Option.some(Option.some("b.ndjson")))
+    const bundleOf = (flags: typeof none) =>
+      Result.map(Telemetry.observing(flags), (o) => Option.map(o, (observing) => observing.bundle))
+    expect(bundleOf({ ...none, flightRecorder: Option.some("b.ndjson") })).toEqual(
+      Result.succeed(Option.some(Option.some("b.ndjson")))
+    )
+  })
+
+  it("--observe with --perfetto keeps the bundle beside the Chrome trace", () => {
+    const flags = { observe: Option.some(undefined), perfetto: Option.some("t.json"), flightRecorder: Option.none() }
+    expect(Result.map(Telemetry.observing(flags), Option.map((o) => [o.bundle, o.perfetto]))).toEqual(
+      Result.succeed(Option.some([Option.some(Telemetry.TRACE_FILE), Option.some("t.json")]))
+    )
+  })
+
+  it("--observe naming a category it does not know is an error, not a capture that keeps nothing", () => {
+    const flags = { observe: Option.some("pass,bogus"), perfetto: Option.none(), flightRecorder: Option.none() }
+    const failed = Telemetry.observing(flags)
+    expect(Result.isFailure(failed)).toBe(true)
+    const error = Result.isFailure(failed) ? failed.failure : undefined
+    expect(error?.unknown).toEqual(["bogus"])
+    expect(error?.message).toMatch(/^--observe: unknown categories bogus: name some of pass, match, /)
   })
 })
 
@@ -113,7 +175,12 @@ describe("an observed run", () => {
       expect(Array.map(bundle.spans, (s) => s.name)).toEqual(["effect-diagram/draw"])
       expect(Array.map(bundle.entries, (e) => e.event._tag)).toEqual(["CacheOp", "LogLine"])
       expect(Array.map(bundle.entries, (e) => e.span)).toEqual([bundle.spans[0]?.id, bundle.spans[0]?.id])
-      expect(bundle.meta).toEqual({ argv: "draw a.mmd", exit: "Success" })
+      expect(bundle.meta).toMatchObject({ argv: "draw a.mmd", exit: "Success" })
+      // The clock anchor a CPU profile is stitched by, under the names `effect-diagram dev` reads.
+      expect(Record.keys(bundle.meta ?? {})).toEqual(
+        expect.arrayContaining([Flame.CLOCK_WALL_MS, Flame.CLOCK_MONOTONIC_US])
+      )
+      expect(Number.isFinite(Flame.clockOffsetMs(bundle.meta))).toBe(true)
       const trace = yield* decodePerfetto(yield* fs.readFileString(perfettoFile))
       expect(Array.map(Array.filter(trace.traceEvents, (e) => e.ph === "X"), (e) => e.name)).toEqual([
         "effect-diagram/draw"
@@ -137,7 +204,7 @@ describe("an observed run", () => {
       )
       expect(Exit.isFailure(exit)).toBe(true)
       const bundle = yield* bundleIn(bundleFile)
-      expect(bundle.meta).toEqual({ exit: "Failure" })
+      expect(bundle.meta).toMatchObject({ exit: "Failure" })
       expect(Array.map(bundle.spans, (s) => [s.name, s.ok])).toEqual([["effect-diagram/draw", false]])
     }).pipe(Effect.scoped, Effect.provide(platform)))
 })
@@ -177,4 +244,177 @@ describe("metrics and logs", () => {
         trace_flags: "01"
       })
     }).pipe(Effect.provide(TestConsole.layer)))
+})
+
+describe("a bundle's lines", () => {
+  const bundleWith = (meta: Observe.Attrs, entries: ReadonlyArray<string>): Observe.TraceBundle => ({
+    version: 1,
+    service: "effect-diagram",
+    run: "r",
+    started: 0,
+    meta,
+    spans: [],
+    entries: Array.map(entries, (key, seq) => ({
+      seq,
+      at: seq,
+      event: { _tag: "CacheOp", cache: "visual", op: "hit", key }
+    })),
+    dropped: 1
+  })
+
+  it.effect("are never longer than MAX_LINE_BYTES in UTF-8: a longer one is left out and counted as dropped", () =>
+    Effect.gen(function*() {
+      // 'é' is one UTF-16 unit and two UTF-8 bytes: a 120-unit line here is longer than 160 bytes.
+      const wide = String.repeat("é", 120)
+      const text = yield* Telemetry.ndjsonOf(bundleWith({ argv: wide }, ["a", wide, "b"]), 160)
+      const lines = Array.filter(String.split(text, "\n"), (l) => l !== "")
+      const encoder = new TextEncoder()
+      expect(Array.every(lines, (line) => encoder.encode(line).length <= 160)).toBe(true)
+      const bundle = Observe.bundleOfLines(yield* Effect.forEach(lines, (l) => decodeLine(l), { concurrency: 1 }))
+      // The header kept without the meta that did not fit, the wide entry left out and counted beside the one lost.
+      expect([bundle.meta, Array.map(bundle.entries, (e) => e.event._tag === "CacheOp" && e.event.key)]).toEqual([
+        undefined,
+        ["a", "b"]
+      ])
+      expect(bundle.dropped).toBe(2)
+      expect(String.endsWith(text, "\n")).toBe(true)
+    }))
+
+  it.effect("are written whole: the file is there in full or not at all, with nothing left beside it", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "whole-" })
+      const file = path.join(dir, "deep", "run.ndjson")
+      yield* Telemetry.writeWhole(file, "one\n")
+      yield* Telemetry.writeWhole(file, "two\n")
+      expect(yield* fs.readFileString(file)).toBe("two\n")
+      expect(yield* fs.readDirectory(path.join(dir, "deep"))).toEqual(["run.ndjson"])
+      // A folder in the file's place: the write fails, and leaves no partial file.
+      yield* fs.makeDirectory(path.join(dir, "taken"))
+      expect(Exit.isFailure(yield* Effect.exit(Telemetry.writeWhole(path.join(dir, "taken"), "x")))).toBe(true)
+      expect(yield* fs.readDirectory(dir)).toEqual(expect.arrayContaining(["deep", "taken"]))
+      expect((yield* fs.readDirectory(dir)).length).toBe(2)
+    }).pipe(Effect.scoped, Effect.provide(platform)))
+})
+
+describe("exporters together", () => {
+  it.effect("ED_LOG_FORMAT with ED_OTLP_URL: each log line on stderr in the format, and at the collector too", () =>
+    Effect.gen(function*() {
+      const sent = collector()
+      yield* Effect.logInfo("seen twice").pipe(
+        Effect.provide(hostUnder({ ED_LOG_FORMAT: "json", ED_OTLP_URL: "http://collector.test" })),
+        Effect.provideService(FetchHttpClient.Fetch, sent.fetch)
+      )
+      const stderr = Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line))
+      expect(Array.some(stderr, (line) => String.includes("\"message\":\"seen twice\"")(line))).toBe(true)
+      const logs = Array.filter(sent.posts, (post) => post.url === "http://collector.test/v1/logs")
+      expect(Array.some(logs, (post) => String.includes("seen twice")(post.body))).toBe(true)
+    }).pipe(Effect.provide(TestConsole.layer)))
+
+  it.live("DevTools with OTLP: each span reaches the collector and DevTools both", () =>
+    Effect.gen(function*() {
+      const sent = collector()
+      // No DevTools listens on port 9: its client goes on without one, its tracer still in effect.
+      const exporters = Telemetry.layerExporters({
+        devtools: Option.some("ws://127.0.0.1:9"),
+        otlp: Option.some("http://collector.test")
+      })
+      const span = yield* Effect.currentSpan.pipe(
+        Effect.withSpan("effect-diagram/both"),
+        Effect.provide(exporters),
+        Effect.provideService(FetchHttpClient.Fetch, sent.fetch)
+      )
+      // DevTools' tracer wraps the span it is given, its `end` and `event` its own: the one under it, OTLP's.
+      expect(Object.getOwnPropertyDescriptor(span, "end")).toBeDefined()
+      const traces = Array.filter(sent.posts, (post) => post.url === "http://collector.test/v1/traces")
+      expect(Array.some(traces, (post) => String.includes("effect-diagram/both")(post.body))).toBe(true)
+    }).pipe(Effect.provide(TestConsole.layer)), 10_000)
+
+  it.effect("a collector named by config sends traces alone when asked, its queue as long as asked", () =>
+    Effect.gen(function*() {
+      const sent = collector()
+      let dropped = 0
+      const env = {
+        OTEL_EXPORTER_OTLP_ENDPOINT: "http://collector.test",
+        OTEL_TRACES_EXPORTER: "otlp",
+        OTEL_LOGS_EXPORTER: "otlp",
+        OTEL_METRICS_EXPORTER: "otlp"
+      }
+      const otlp = Telemetry.layerOtlp(Telemetry.OTLP_FROM_CONFIG, {
+        signals: "traces",
+        maxQueueSize: 1,
+        onDrop: (count) => {
+          dropped += count
+        }
+      })
+      yield* Effect.forEach(["a", "b", "c"], (name) => Effect.logInfo(name).pipe(Effect.withSpan(name)), {
+        concurrency: 1
+      }).pipe(
+        Effect.provide(Layer.provide(otlp, ConfigProvider.layer(ConfigProvider.fromEnv({ env })))),
+        Effect.provideService(FetchHttpClient.Fetch, sent.fetch)
+      )
+      expect(Array.dedupe(pathsOf(sent.posts))).toEqual(["/v1/traces"])
+      // The queue holds one span; the two that came while it was full are dropped and told.
+      expect(dropped).toBe(2)
+    }))
+})
+
+describe("knobs at work", () => {
+  it.effect("ED_LOG_FORMAT=logfmt and pretty print each line with its trace and span", () =>
+    Effect.gen(function*() {
+      const printed = (format: string) =>
+        Effect.gen(function*() {
+          const span = yield* Effect.logInfo("hello").pipe(
+            Effect.andThen(Effect.currentSpan),
+            Effect.withSpan("work"),
+            Effect.provide(hostUnder({ ED_LOG_FORMAT: format }))
+          )
+          const said = Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line))
+          return [span, Array.findFirst(said, (line) => String.includes("hello")(line))] as const
+        }).pipe(Effect.provideServiceEffect(Console.Console, TestConsole.make))
+      const [logfmt, line] = yield* printed("logfmt")
+      expect(Option.getOrThrow(line)).toMatch(
+        new RegExp(`level=INFO .*trace_id=${logfmt.traceId} span_id=${logfmt.spanId} .*message=hello`)
+      )
+      const [pretty, prettyLine] = yield* printed("pretty")
+      expect(Option.getOrThrow(prettyLine)).toContain(
+        `[${String.slice(pretty.traceId, 0, 8)}/${pretty.spanId}] hello`
+      )
+    }))
+
+  it.effect("ED_RUNTIME_METRICS=1 counts the runtime's fibers; unset, it counts none", () =>
+    Effect.gen(function*() {
+      const started = (env: Record<string, string>) =>
+        Effect.gen(function*() {
+          yield* Effect.forkChild(Effect.void).pipe(Effect.flatMap(Fiber.join))
+          const counted = Array.findFirst(yield* Metric.snapshot, (m) => m.id === "child_fibers_started")
+          return Option.match(counted, {
+            onNone: () => 0,
+            onSome: (m) => (m.type === "Counter" ? globalThis.Number(m.state.count) : 0)
+          })
+        }).pipe(Effect.provide(hostUnder(env)), Effect.provideService(Metric.MetricRegistry, new Map()))
+      expect(yield* started({ ED_RUNTIME_METRICS: "1" })).toBeGreaterThan(0)
+      expect(yield* started({})).toBe(0)
+    }).pipe(Effect.provide(TestConsole.layer)))
+})
+
+describe("a metrics file that cannot be written", () => {
+  it.effect("is said on stderr, the run's exit left as it was", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const path = yield* Path.Path
+      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "metrics-" })
+      // A file where the metrics file's folder should be.
+      const blocker = path.join(dir, "taken")
+      yield* fs.writeFileString(blocker, "")
+      const file = path.join(blocker, "metrics.txt")
+      const exit = yield* Effect.exit(
+        Effect.void.pipe(Effect.withSpan("work"), Effect.provide(Telemetry.layerMetricsFile(file)))
+      )
+      expect(Exit.isSuccess(exit)).toBe(true)
+      const said = Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line))
+      expect(said).toHaveLength(1)
+      expect(said[0]).toMatch(new RegExp(`^metrics: not written to ${file}: \\S`))
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(platform, TestConsole.layer))))
 })

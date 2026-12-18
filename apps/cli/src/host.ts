@@ -363,9 +363,10 @@ const encoderOf = (read: Knobs) =>
   })
 
 /**
- * `base`, with DevTools, OTLP, the least level logged, the log format and the runtime's metrics where the flags or the
- * knobs ask for them; over them the metrics file, then the run observed (`--observe`), so each wraps the tracer the
- * exporters put in effect and sees the log lines in the format asked for.
+ * `base`, with the least level logged, the log format and the runtime's metrics where the knobs ask for them; over
+ * them the exporters the flags or the knobs ask for (`Telemetry.layerExporters`: DevTools over OTLP), so OTLP's logger
+ * joins the log format's in place of replacing it, and DevTools' tracer wraps OTLP's; over those the metrics file, then
+ * the run observed (`--observe`), so each wraps the tracer under it and sees the log lines in the format asked for.
  */
 const withExtras = <A, E>(
   base: Layer.Layer<A, E>,
@@ -374,17 +375,20 @@ const withExtras = <A, E>(
   otlpFlag: Option.Option<string | undefined>,
   observing: Option.Option<Telemetry.Observing>
 ): Layer.Layer<A, E> => {
-  const exported = Array.reduce(
+  const under = Array.reduce(
     [
-      ...Telemetry.layers({ devtools: devtoolsUrl(flag, read), otlp: otlpUrl(otlpFlag, read) }, {
-        format: read.otlpFormat
-      }),
       ...Option.toArray(Option.map(read.logLevel, (level) => Layer.succeed(References.MinimumLogLevel, level))),
       ...Option.toArray(Option.map(read.logFormat, Telemetry.layerLogs)),
       ...(read.runtimeMetrics ? [Metric.enableRuntimeMetricsLayer] : [])
     ],
     base,
     (all, extra) => Layer.merge(all, extra)
+  )
+  const exported = Layer.provideMerge(
+    Telemetry.layerExporters({ devtools: devtoolsUrl(flag, read), otlp: otlpUrl(otlpFlag, read) }, {
+      format: read.otlpFormat
+    }),
+    under
   )
   const over = [
     ...Option.toArray(Option.map(read.metrics, Telemetry.layerMetricsFile)),

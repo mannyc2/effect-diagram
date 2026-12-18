@@ -16,7 +16,8 @@
  * fits best; other text is Mermaid or the line form) and the rest of its Schema as flags: strings, numbers and choices
  * as they are, anything else JSON, inline or in a file (numbers may be listed as `300,600`). The answer is printed as
  * JSON on stdout, with `wrote` naming the file a command wrote. `draw` writes its PNG beside the diagram (`a.mmd` to
- * `a.png`), or the picture to `--png`'s or `--svg`'s file. `check --fix` applies each problem's fix, checks again
+ * `a.png`), or the picture to `--png`'s or `--svg`'s file; given several diagrams it draws a few at once, large and
+ * small by turns, and prints an answer for each in their order. `check --fix` applies each problem's fix, checks again
  * until no fix changes anything, and writes the diagram back in its file's own form (JSON, the line form or Mermaid),
  * so salvage's removals never reach the file; `edit --write` writes its new diagram back the same way. Neither turns
  * a file into another form: where its own can't hold the diagram, nothing is written. Every file is written whole or

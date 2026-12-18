@@ -25,6 +25,7 @@ import { collect, type FieldEntry, flagOf, formatAnswer, some } from "./args.ts"
 import { capabilities, rows } from "./capabilities.ts"
 import type { After, CliRequirements, Errors, Given, Read } from "./cliTypes.ts"
 import { beside, writeBack, writePicture, writeSkill } from "./files.ts"
+import { drawCached } from "./renderCache.ts"
 import { invalid, refuse, sayAt, wrongValue } from "./said.ts"
 
 interface VerbOptions<A> {
@@ -43,7 +44,7 @@ const verb = <P, A>(
   name: Agent.Verb,
   params: Schema.Codec<P, unknown> & { readonly fields: Schema.Struct.Fields },
   result: Schema.Codec<A, unknown>,
-  run: (params: P) => Effect.Effect<A, never, Agent.Requirements>,
+  run: (params: P, given: Given) => Effect.Effect<A, never, Agent.Requirements>,
   options: VerbOptions<A> = {}
 ) => {
   const fields: ReadonlyArray<FieldEntry> = Record.toEntries(params.fields)
@@ -61,7 +62,7 @@ const verb = <P, A>(
   const handler = Effect.fn(`effect-diagram/Cli/${name}`)(function*(given: Given) {
     const { raw, reads } = yield* collect(fields, given)
     const sent = options.extra ? { ...raw, ...(yield* options.extra(given, raw)) } : raw
-    const answer = yield* Effect.flatMap(decode(sent), run).pipe(sayAt(undefined))
+    const answer = yield* Effect.flatMap(decode(sent), (params) => run(params, given)).pipe(sayAt(undefined))
     const at = reads[0]?.file
     const { wrote, refused, extraProblems } = options.after
       ? yield* options.after(answer, given, reads, sent).pipe(sayAt(at))
@@ -140,9 +141,22 @@ const check = () =>
       )
   })
 
+/** `Agent.draw`, through the host's kept pictures as `--cache-dir` and `--no-cache` say. */
+const drawn = (params: Agent.DrawParams, given: Given) =>
+  drawCached({ params, dir: Option.fromUndefinedOr(some(given["cacheDir"])) }, given["cache"] !== false)
+
 const draw = () =>
-  verb("draw", Agent.DrawParams, Agent.DrawResult, Agent.draw, {
+  verb("draw", Agent.DrawParams, Agent.DrawResult, drawn, {
     flags: {
+      cacheDir: Flag.optional(Flag.withDescription(
+        Flag.Directory("cache-dir"),
+        "Keep each picture in this folder, and answer from it when nothing it is drawn from changed (none by " +
+          "default, or ED_CACHE_DIR's; never under a config file that fills a slot)"
+      )),
+      cache: Flag.withDefault(
+        Flag.withDescription(Flag.Boolean("cache"), "Use the folder of kept pictures; --no-cache draws afresh"),
+        true
+      ),
       png: file("png", "Write the PNG to this file (by default, beside the diagram: a.mmd to a.png)"),
       svg: file("svg", "Write the SVG to this file, instead of a PNG")
     },

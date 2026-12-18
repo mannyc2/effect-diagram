@@ -11,7 +11,8 @@
  * The host's own knobs (`knobs`) are read through `effect/Config` from the `ConfigProvider` in context, the environment
  * by default, and never from `process.env`: the library under `packages/` reads no environment at all, and a flag or a
  * file sets every option of the command itself. The two that say where telemetry goes, and the exporters they turn on,
- * are `./telemetry.ts`'s, which the repo's dev runtimes read too.
+ * are `./telemetry.ts`'s, which the repo's dev runtimes read too; the one that names the folder `draw` keeps its
+ * pictures in, `ED_CACHE_DIR`, is `./cache.ts`'s, as `--cache-dir` names one for a run.
  *
  * Under `--watch` (`watching`), the command runs again whenever its config file, a diagram file it reads, or a module
  * beside either changes: the command's services and the config's layers over them, the rasterizer among them, are kept
@@ -45,6 +46,7 @@ import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Runtime from "effect/Runtime"
 import * as String from "effect/String"
+import * as RenderCache from "./cache.ts"
 import * as Http from "./http.ts"
 import * as Telemetry from "./telemetry.ts"
 import * as Watch from "./watch.ts"
@@ -66,6 +68,7 @@ const servicesOf = (
     Types.layer,
     importer,
     Http.layer,
+    RenderCache.layer,
     Cli.layerOutput
   )
 
@@ -109,17 +112,15 @@ const layerImportFresh = (folders: ReadonlyArray<string>): Layer.Layer<Cli.Confi
 const layerOf = (
   rasterizer: Layer.Layer<Png.Rasterizer, Png.PngError, BunServices.BunServices>,
   encoder: Layer.Layer<Video.Encoder, never, BunServices.BunServices>
-): Layer.Layer<Services | BunServices.BunServices, Png.PngError> =>
+): Layer.Layer<Services | BunServices.BunServices, Png.PngError | Config.ConfigError> =>
   Layer.provideMerge(servicesOf(rasterizer, encoder, layerImport), platform)
 
 /**
  * What the command runs on: the verbs' services, a rasterizer, a video encoder (ffmpeg on PATH,
  * `Video.layerFfmpeg`), a web client that pins each request (`Http.layer`), the platform's, the import, the output, and logs on stderr.
  */
-export const layer: Layer.Layer<Services | BunServices.BunServices, Png.PngError> = /*#__PURE__*/ layerOf(
-  Png.layerWasm,
-  Video.layerFfmpeg
-)
+export const layer: Layer.Layer<Services | BunServices.BunServices, Png.PngError | Config.ConfigError> =
+  /*#__PURE__*/ layerOf(Png.layerWasm, Video.layerFfmpeg)
 
 /**
  * What `runMain` reports on its own, said where this host speaks: a failure nothing said yet, in one line on stderr

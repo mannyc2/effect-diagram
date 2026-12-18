@@ -25,6 +25,7 @@
   },
   "files": [
     "bin/effect-diagram.ts",
+    "src/cache.ts",
     "src/host.ts",
     "src/http.ts",
     "src/telemetry.ts",

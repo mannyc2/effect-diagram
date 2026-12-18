@@ -2,6 +2,7 @@ LICENSE
 README.md
 bin/effect-diagram.ts
 package.json
+src/cache.ts
 src/host.ts
 src/http.ts
 src/telemetry.ts

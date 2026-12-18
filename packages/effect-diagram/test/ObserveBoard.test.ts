@@ -20,24 +20,32 @@ import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as EventJournal from "effect/eventlog/EventJournal"
 import * as EventLog from "effect/eventlog/EventLog"
+import * as EventLogRemote from "effect/eventlog/EventLogRemote"
+import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
+import * as Queue from "effect/Queue"
 import * as Redacted from "effect/Redacted"
+import * as References from "effect/References"
 import * as Result from "effect/Result"
+import * as Schema from "effect/Schema"
+import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Tracer from "effect/Tracer"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
+import * as Commits from "../../board/src/internal/board/commit.ts"
 import * as Conflict from "../../board/src/internal/board/conflict.ts"
-import { gate, holding, made, type Model, MOVE, move, named, RENAME, rename, retitle, within } from "./board/kit.ts"
+import { gate, holding, made, type Model, MOVE, move, named, RENAME, rename, retitle } from "./board/kit.ts"
 import { model as flow } from "./catalog/flow.ts"
 import { accept, expected, initial, scenario } from "./laws/kanbanSync.ts"
 
@@ -160,7 +168,7 @@ describe("a board's changes, observed", () => {
           })
           yield* Deferred.await(b.entered)
           yield* Deferred.succeed(b.release, undefined)
-          yield* within(Fiber.join(fb))
+          yield* Fiber.join(fb)
           yield* Deferred.succeed(a.release, undefined)
           yield* Fiber.join(fa)
           return a.asked
@@ -194,18 +202,30 @@ describe("a board's changes, observed", () => {
     Effect.gen(function*() {
       const { entries, value } = yield* recorded(
         Effect.gen(function*() {
-          // A bus of one: a reader that has not taken the last event holds the next commit's transaction.
-          const { board, live } = yield* made({ replica: "r1" }, { capacity: 1 })
+          // A bus of one: a reader that has not taken the last event holds the next commit's transaction. Each commit
+          // says as it begins, so the test takes from the reader only once the second's transaction ran and waits.
+          const committing = yield* Queue.unbounded<void>()
+          const { board, live } = yield* made({ replica: "r1" }, {
+            capacity: 1,
+            commit: (l, p) => Effect.andThen(Queue.offer(committing, undefined), Commits.commit(l, p))
+          })
           const reader = yield* TxPubSub.subscribe(live.bus)
           const first = yield* Effect.forkChild(board.edit(rename("Doing")), { startImmediately: true })
           const heard = [yield* TxQueue.take(reader)]
           yield* Fiber.join(first)
+          yield* Queue.take(committing)
           const second = yield* Effect.forkChild(board.edit(move("done")), { startImmediately: true })
-          // The second's transaction finds the reader full (the first's Drawn) and waits: it cannot end.
-          const ended = yield* within(Fiber.await(second))
+          // The second's transaction finds the reader full (the first's Drawn) and waits: it has not ended.
+          yield* Queue.take(committing)
+          const ended = second.pollUnsafe() !== undefined
           heard.push(yield* TxQueue.take(reader), yield* TxQueue.take(reader))
           return { ended, version: yield* Fiber.join(second), heard: Array.map(heard, (e) => e._tag) }
-        }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Testing.fixedText()),
+          // No fiber gives way but where it waits: the second runs from its commit's start to its wait in one go.
+          Effect.provideService(References.PreventSchedulerYield, true)
+        )
       )
       expect(value).toEqual({ ended: false, version: 2, heard: ["Edited", "Drawn", "Edited"] })
       expect(Array.map(commits(entries), (c) => [c.outcome, c.attempt, c.retries])).toEqual([
@@ -225,6 +245,110 @@ describe("a board's changes, observed", () => {
       )
       expect(Array.map(commits(entries), (c) => c.rounds)).toEqual([1])
       expect(Array.map(wides(entries, "board/commit"), (w) => w.fields["ops"])).toEqual([2])
+    }))
+})
+
+describe("a board's changes at their edges, observed", () => {
+  it.effect("an attempt that finds nothing left to change says nothing of an earlier attempt's size", () =>
+    Effect.gen(function*() {
+      const { entries, value } = yield* recorded(
+        Effect.gen(function*() {
+          // A (the agent's) moves the card docs into Done, unless it is there; held in accept while B, the user's,
+          // retitles docs and moves it there itself. A's commit finds B's version: made again, it has nothing to do.
+          const held = yield* gate
+          const { board } = yield* made({
+            replica: "r1",
+            accept: (change) =>
+              change.by === "agent:a"
+                ? Effect.as(
+                  Effect.andThen(Deferred.succeed(held.entered, undefined), Deferred.await(held.release)),
+                  Board.accepted
+                )
+                : Effect.succeed(Board.accepted)
+          })
+          const toDone = (m: Model) => Result.getOrThrow(Patch.apply(Kanban.Kanban)(m, move("done")))
+          const a = yield* Effect.forkChild(
+            board.update((m) => (named(m).column === "done" ? m : toDone(m)), { by: "agent:a" }),
+            { startImmediately: true }
+          )
+          yield* Deferred.await(held.entered)
+          yield* board.edit([...retitle("Docs"), ...move("done")])
+          yield* Deferred.succeed(held.release, undefined)
+          return yield* Fiber.join(a)
+        }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
+      )
+      expect(value).toBe(1)
+      // B's commit, then A's: two attempts, one change met at its first commit, and no size, target or author, as its
+      // last attempt made nothing ready.
+      const [, unchanged] = wides(entries, "board/commit")
+      expect(unchanged).toEqual({
+        _tag: "WideEvent",
+        unit: "board/commit",
+        ms: 0,
+        ok: true,
+        fields: { request: "Do", outcome: "unchanged", attempt: 2, retries: 0, conflicts: 1, rounds: 0 }
+      })
+    }))
+
+  it.effect("a change that landed and was then interrupted is committed, and not ok", () =>
+    Effect.gen(function*() {
+      const { entries, value } = yield* recorded(
+        Effect.gen(function*() {
+          // A bus of one and two readers: the edit's Edited fills both, so its Drawn, told once it has landed, waits on
+          // the second, which nobody reads. Once the first reader has the Edited, the edit waits there: interrupted.
+          const { board, live } = yield* made({ replica: "r1" }, { capacity: 1 })
+          const first = yield* TxPubSub.subscribe(live.bus)
+          yield* TxPubSub.subscribe(live.bus)
+          const edit = yield* Effect.forkChild(board.edit(rename("Doing")), { startImmediately: true })
+          const heard = yield* TxQueue.take(first)
+          yield* Fiber.interrupt(edit)
+          return { heard: heard._tag, version: live.doc.value.version }
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Testing.fixedText()),
+          // No fiber gives way but where it waits: the edit runs from its commit to its Drawn in one go.
+          Effect.provideService(References.PreventSchedulerYield, true)
+        )
+      )
+      expect(value).toEqual({ heard: "Edited", version: 1 })
+      expect(Array.map(commits(entries), (c) => c.outcome)).toEqual(["committed"])
+      expect(Array.map(wides(entries, "board/commit"), (w) => [w.fields["outcome"], w.fields["version"], w.ok]))
+        .toEqual([["committed", 1, false]])
+    }))
+
+  it.effect("a change made inside the board's own accept is refused, and told", () =>
+    Effect.gen(function*() {
+      const { entries, value } = yield* recorded(
+        Effect.gen(function*() {
+          // The page's accept of A edits the board again: that edit is refused before any attempt.
+          const inside: { board?: Board.Board<Model>; refused?: string } = {}
+          const { board } = yield* made({
+            replica: "r1",
+            accept: (change) =>
+              Effect.gen(function*() {
+                if (change.patch[0]?.path === RENAME && inside.board !== undefined) {
+                  inside.refused = yield* Effect.match(inside.board.edit(retitle("x")), {
+                    onFailure: (e) => e.reason._tag,
+                    onSuccess: () => "landed"
+                  })
+                }
+                return Board.accepted
+              })
+          })
+          inside.board = board
+          return { version: yield* board.edit(rename("Doing")), refused: inside.refused }
+        }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
+      )
+      expect(value).toEqual({ version: 1, refused: "Invalid" })
+      const reason = "cannot edit or restyle re-entrantly inside accept"
+      expect(commits(entries)).toEqual([
+        { _tag: "BoardCommit", attempt: 0, retries: 0, outcome: "refused", conflicts: 0, rounds: 0, ms: 0, reason },
+        { _tag: "BoardCommit", attempt: 1, retries: 0, outcome: "committed", conflicts: 0, rounds: 0, ms: 0 }
+      ])
+      expect(Array.map(wides(entries, "board/commit"), (w) => [w.fields["outcome"], w.ok])).toEqual([
+        ["refused", false],
+        ["committed", true]
+      ])
     }))
 })
 
@@ -310,37 +434,74 @@ const logOn = (disk: { refusing: boolean }) =>
     Layer.provide(identity)
   )
 
+/** A board on the log, and a wait till its store (`Board.Persistence`) keeps `n` of its edits, as no sync took them yet. */
 const replica = (id: string) =>
-  Board.makeRecorded(Kanban.Kanban)(initial, { accept: (c) => Effect.succeed(accept(c)), animate: false, replica: id })
-    .pipe(Effect.provide(BoardEventLog.layer))
-
-/** A hundred turns of the scheduler: time for a board's store, on a fiber of its own, to take its edits to the log. */
-const kept = Effect.repeat(Effect.yieldNow, { times: 100 })
-
-/** Waits, at most 200 turns, till both boards' models are `model`. */
-const both = (a: Board.Recorded<Kanban.Model_>, b: Board.Recorded<Kanban.Model_>, model: Kanban.Model_) =>
   Effect.gen(function*() {
-    for (let turn = 0; turn < 200; turn++) {
-      yield* Effect.andThen(a.settle, b.settle)
-      const sa = yield* SubscriptionRef.get(a.board.state)
-      const sb = yield* SubscriptionRef.get(b.board.state)
-      if (Equal.equals(sa.model, model) && Equal.equals(sb.model, model)) return
-      yield* Effect.yieldNow
+    const store = yield* Layer.build(BoardEventLog.layer)
+    const made = yield* Board.makeRecorded(Kanban.Kanban)(initial, {
+      accept: (c) => Effect.succeed(accept(c)),
+      animate: false,
+      replica: id
+    }).pipe(Effect.provide(store))
+    const kept = (n: number) =>
+      Effect.asVoid(Stream.runCollect(Stream.take(Context.get(store, Board.Persistence).entries, n)))
+    return { ...made, kept }
+  })
+
+/** Waits till a board's model is `model`, as its state tells each change. */
+const reaches = (r: Board.Recorded<Kanban.Model_>, model: Kanban.Model_) =>
+  Effect.asVoid(
+    Stream.runHead(Stream.filter(SubscriptionRef.changes(r.board.state), (s) => Equal.equals(s.model, model)))
+  )
+
+/** Waits till both boards' models are `model`, then till both are idle. */
+const both = (a: Board.Recorded<Kanban.Model_>, b: Board.Recorded<Kanban.Model_>, model: Kanban.Model_) =>
+  Effect.andThen(Effect.andThen(reaches(a, model), reaches(b, model)), Effect.andThen(a.settle, b.settle))
+
+/**
+ * A recorder that takes every category in effect for `effect`, and handed to it a wait till what the recorder kept
+ * holds `done`, checked as each event comes: a test waits on what the work says, never on the scheduler's turns. The
+ * effect's value, and what the recorder kept.
+ */
+const watched = <A, E, R>(
+  effect: (until: (done: (entries: ReadonlyArray<Observe.Entry>) => boolean) => Effect.Effect<void>) => Effect.Effect<
+    A,
+    E,
+    R
+  >
+) =>
+  Effect.gen(function*() {
+    const recorder = yield* Observe.make({ mask: Observe.ALL, capacity: 100_000 })
+    const waits: Array<readonly [(entries: ReadonlyArray<Observe.Entry>) => boolean, Deferred.Deferred<void>]> = []
+    const told: Observe.Sink = {
+      mask: Observe.ALL,
+      emit: () => {
+        for (const [done, latch] of waits) if (done(recorder.snapshot())) Deferred.doneUnsafe(latch, Exit.void)
+      }
     }
+    const until = (done: (entries: ReadonlyArray<Observe.Entry>) => boolean) =>
+      Effect.suspend(() => {
+        if (done(recorder.snapshot())) return Effect.void
+        const latch = Deferred.makeUnsafe<void>()
+        waits.push([done, latch])
+        return Deferred.await(latch)
+      })
+    const value = yield* Observe.withSink(effect(until), Observe.tee([recorder, told]))
+    return { value, entries: recorder.snapshot() }
   })
 
 /**
  * The scenario of `board/eventLog.test.ts`: a and b each make two edits before either syncs, then b syncs and a, and
  * both end at the model replayed in time order (b's move refused); then the log replays, compacting the document. The
- * boards' models, and the log's entries before the replay.
+ * boards' models, and the log's entries before the replay. b's sync starts in a span of the test's.
  */
 const synced = Effect.gen(function*() {
   const a = yield* replica("a")
   const b = yield* replica("b")
   for (const edit of scenario.edits[0]) yield* a.board.update(edit)
   for (const edit of scenario.edits[1]) yield* b.board.update(edit)
-  yield* kept
-  yield* BoardEventLog.sync(b.board, { documentId: DOCUMENT })
+  yield* Effect.andThen(a.kept(2), b.kept(2))
+  yield* Effect.withSpan(BoardEventLog.sync(b.board, { documentId: DOCUMENT }), "test/sync-b")
   yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
   yield* both(a, b, expected)
   const log = yield* EventLog.EventLog
@@ -350,6 +511,54 @@ const synced = Effect.gen(function*() {
   return { models, journal }
 }).pipe(Effect.scoped, Effect.provide(Layer.merge(logOn({ refusing: false }), Testing.fixedText())))
 
+/** Every pull told so far, its entries summed. */
+const pulledOf = (entries: ReadonlyArray<Observe.Entry>) => total(syncs(entries, "pull"))
+
+/** The board's events schema, as the log writes them. */
+const SCHEMA = EventLog.schema(BoardEventLog.DiagramEvents)
+
+/** A write of replica z's at its time on its clock (`wallMs`, `logical`): a patch that changes nothing. */
+const written = (wallMs: number, logical: number) =>
+  Effect.flatMap(EventLog.EventLog, (log) =>
+    log.write({
+      schema: SCHEMA,
+      event: "ModelPatched",
+      payload: { documentId: DOCUMENT, hlc: { wallMs, logical, replicaId: "z" }, patch: [] }
+    }))
+
+/**
+ * A remote replica of the log, fed by the test (`EventLogRemote`): an entry put on it comes into the log as a remote's
+ * does, its id as the remote's journal made it, its handler run as the journal takes it in.
+ */
+const remoteOf = Effect.gen(function*() {
+  const changes = yield* Queue.unbounded<EventJournal.RemoteEntry, EventLogRemote.EventLogRemoteError>()
+  const registry = yield* EventLog.Registry
+  yield* registry.registerRemote(EventLogRemote.EventLogRemote.of({
+    id: EventJournal.makeRemoteIdUnsafe(),
+    changes: () => Effect.succeed(changes),
+    write: () => Effect.void,
+    whenAuthenticated: (effect) => effect
+  }))
+  return changes
+})
+
+/** Replica z's patch at `wallMs` on its clock (count `logical`), in an entry its journal made at `wallMs` too. */
+const remoteEntry = (sequence: number, wallMs: number, logical: number) =>
+  Effect.gen(function*() {
+    const event = BoardEventLog.DiagramEvents.events["ModelPatched"]
+    if (event === undefined) return yield* Effect.die("no ModelPatched event")
+    const payload = yield* Effect.orDie(
+      Schema.encodeUnknownEffect(event.payloadSchemaBinary)({
+        documentId: DOCUMENT,
+        hlc: { wallMs, logical, replicaId: "z" },
+        patch: []
+      })
+    )
+    const id = EventJournal.makeEntryIdUnsafe({ msecs: wallMs })
+    const entry = new EventJournal.Entry({ id, event: "ModelPatched", primaryKey: DOCUMENT, payload })
+    return new EventJournal.RemoteEntry({ remoteSequence: sequence, entry })
+  })
+
 describe("an event log's syncs, observed", () => {
   it.effect("say each push, write, pull, replay and compaction, each round a span; with no sink, the same end", () =>
     Effect.gen(function*() {
@@ -357,9 +566,13 @@ describe("an event log's syncs, observed", () => {
       expect(value.models).toEqual([expected, expected])
       expect(value.journal.length).toBe(4)
       // The edits each board held, written as its sync starts: two each, one write an entry, every entry in the log.
-      expect(Array.map(syncs(entries, "push"), (p) => p.entries)).toEqual([2, 2])
+      const pushes = syncs(entries, "push")
+      expect(Array.map(pushes, (p) => p.entries)).toEqual([2, 2])
       expect(Array.map(syncs(entries, "write"), (w) => w.entries)).toEqual([1, 1, 1, 1])
       expect(total(syncs(entries, "write"))).toBe(value.journal.length)
+      // A push is filed under the span its sync started in: b's, the test's own.
+      const started = Array.findFirst(spans, (s) => s.name === "test/sync-b")
+      expect(Option.map(started, (s) => s.spanId)).toEqual(Option.some(pushes[0]?.entry.span))
       // Each round is a span naming its replica; what a round says is filed under it.
       const rounds = Array.filter(spans, (s) => s.name === "effect-diagram/eventlog/sync")
       const replicaOf = (span: string | undefined) =>
@@ -377,20 +590,22 @@ describe("an event log's syncs, observed", () => {
       // Under the TestClock every time is 0 ms: a pull lags by none, and is as far ahead as its newest entry's id.
       const ids = Array.map(value.journal, (e) => EventJournal.entryIdMillis(e.id))
       expect(Array.every(pulls, (p) => p.lagMs === 0 && Array.contains(ids, p.skewMs))).toBe(true)
-      // Each board's last replay replays all four edits, b's move skipped (Doing holds two cards at most).
-      const replays = syncs(entries, "replay")
-      const whole = Array.filter(replays, (r) => r.entries === value.journal.length)
-      expect(Array.sort(Array.map(whole, (r) => `${replicaOf(r.entry.span)}:${r.conflicts}`), Order.String)).toEqual([
-        "a:1",
-        "b:1"
-      ])
-      expect(Array.every(replays, (r) => r.entries <= value.journal.length)).toBe(true)
-      // Each replay is a span inside a round.
+      // Each replay is a span inside a round, what it says filed under its own.
       const replaySpans = Array.filter(spans, (s) => s.name === "effect-diagram/eventlog/replay")
+      const roundOf = (span: string | undefined) =>
+        Option.getOrUndefined(
+          Option.flatMap(Array.findFirst(replaySpans, (s) => s.spanId === span), (s) =>
+            Option.map(s.parent, (p) => p.spanId))
+        )
+      const replays = syncs(entries, "replay")
       expect(replaySpans.length).toBe(replays.length)
-      expect(Array.every(replaySpans, (s) => Option.exists(s.parent, (p) => replicaOf(p.spanId) !== undefined))).toBe(
-        true
-      )
+      expect(Array.every(replays, (r) => replicaOf(roundOf(r.entry.span)) !== undefined)).toBe(true)
+      // Each board's last replay replays all four edits, b's move skipped (Doing holds two cards at most).
+      const whole = Array.filter(replays, (r) => r.entries === value.journal.length)
+      expect(
+        Array.sort(Array.map(whole, (r) => `${replicaOf(roundOf(r.entry.span))}:${r.conflicts}`), Order.String)
+      ).toEqual(["a:1", "b:1"])
+      expect(Array.every(replays, (r) => r.entries <= value.journal.length)).toBe(true)
       // The log's replay compacts the document: its four events kept.
       expect(Array.map(syncs(entries, "compact"), (c) => c.entries)).toEqual([4])
       // The pulls are commits of their own, made by the sync.
@@ -405,40 +620,64 @@ describe("an event log's syncs, observed", () => {
       )
     }))
 
-  it.effect("a time past the clock's bounds is rejected, a write the log refuses too", () =>
+  it.effect("a time past the clock's bounds is rejected, for its wall clock with its skew; a write the log refuses too", () =>
     Effect.gen(function*() {
       const disk = { refusing: false }
-      const { entries } = yield* recorded(
+      const { entries } = yield* watched((until) =>
         Effect.gen(function*() {
           const a = yield* replica("a")
           yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
-          const log = yield* EventLog.EventLog
-          const remote = (wallMs: number, logical: number) =>
-            log.write({
-              schema: EventLog.schema(BoardEventLog.DiagramEvents),
-              event: "ModelPatched",
-              payload: { documentId: DOCUMENT, hlc: { wallMs, logical, replicaId: "z" }, patch: [] }
-            })
           // A minute or more ahead, and a counter at 2^53 less one: both left out of the clock; 30 s ahead moves it.
-          yield* remote(1e300, 0)
-          yield* remote(0, Number.MAX_SAFE_INTEGER)
-          yield* remote(30_000, 4)
-          yield* a.settle
+          // Each read by the sync before the next is written.
+          yield* written(1e300, 0)
+          yield* until((all) => pulledOf(all) === 1)
+          yield* written(0, Number.MAX_SAFE_INTEGER)
+          yield* until((all) => pulledOf(all) === 2)
+          yield* written(30_000, 4)
+          yield* until((all) => pulledOf(all) === 3)
           const [move] = scenario.edits[0]
           if (move === undefined) return
           disk.refusing = true
           yield* a.board.update(move)
-          yield* kept
+          yield* until((all) => Array.some(syncs(all, "reject"), (r) => r.ms !== undefined))
           disk.refusing = false
         }).pipe(Effect.scoped, Effect.provide(Layer.merge(logOn(disk), Testing.fixedText())))
       )
-      expect(total(syncs(entries, "pull"))).toBe(3)
-      const rejected = syncs(entries, "reject")
-      // The two times out of bounds, read once each; and the write the log refused, one entry.
-      const times = Array.filter(rejected, (r) => r.ms === undefined)
-      expect(total(times)).toBe(2)
-      expect(Array.some(times, (r) => r.skewMs === 1e300)).toBe(true)
-      expect(Array.map(Array.filter(rejected, (r) => r.ms !== undefined), (r) => r.entries)).toEqual([1])
+      expect(Array.map(syncs(entries, "pull"), (p) => p.entries)).toEqual([1, 1, 1])
+      // The two times out of bounds, read once each: the first 1e300 ms past the wall clock (0 ms); the second out
+      // for its counter alone, with no skew to say. Then the write the log refused, one entry, timed.
+      expect(Array.map(syncs(entries, "reject"), ({ entry: _, ...r }) => r)).toEqual([
+        { _tag: "EventLogSync", op: "reject", entries: 1, skewMs: 1e300 },
+        { _tag: "EventLogSync", op: "reject", entries: 1 },
+        { _tag: "EventLogSync", op: "reject", entries: 1, ms: 0 }
+      ])
       expect(syncs(entries, "write")).toEqual([])
+    }))
+
+  it.effect("a live remote's entry is as far ahead as its journal's clock was of the board's, before it moved the clock", () =>
+    Effect.gen(function*() {
+      const { entries } = yield* watched((until) =>
+        Effect.gen(function*() {
+          const a = yield* replica("a")
+          yield* BoardEventLog.sync(a.board, { documentId: DOCUMENT })
+          // Replica z, its clock 30 s ahead of the board's wall clock (0 ms): within the bound, so its time moves the
+          // board's clock to 30 s once heard. The sync hears it as the log takes it in, before it reads the log.
+          const remote = yield* remoteOf
+          yield* Queue.offer(remote, yield* remoteEntry(1, 30_000, 4))
+          yield* until((all) => pulledOf(all) === 1)
+          return yield* SubscriptionRef.get(a.board.state)
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(Layer.merge(logOn({ refusing: false }), Testing.fixedText())),
+          // No fiber gives way but where it waits: the log takes the batch in whole before the sync runs.
+          Effect.provideService(References.PreventSchedulerYield, true)
+        )
+      )
+      // 30 s ahead of the board's clock as it stood (0 ms), and its newest edit 30 s in the board's future. The clock
+      // the entry moved stands at 30 s, which would say none.
+      expect(Array.map(syncs(entries, "pull"), ({ entry: _, ...p }) => p)).toEqual([
+        { _tag: "EventLogSync", op: "pull", entries: 1, lagMs: -30_000, skewMs: 30_000 }
+      ])
+      expect(syncs(entries, "reject")).toEqual([])
     }))
 })

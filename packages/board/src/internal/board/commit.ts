@@ -513,15 +513,17 @@ const showingCommitted = <M, E, A, Err>(live: Live<M, E>, step: Effect.Effect<A,
  * A change, made and committed: made again while the document moves under it, unless it was made against a `base`,
  * which is then refused. The version it landed at, or the one the document stands at when there is nothing to change.
  * The sink in effect is read once, here: one that takes a change's events (`Observed.SAYS`) is told of it once it
- * ends (a `BoardCommit` and a wide event, `observed.ts`), its tally kept as it goes; with none, nothing is kept.
+ * ends (a `BoardCommit` and a wide event, `observed.ts`), its tally kept as it goes; with none, nothing is kept. A
+ * change made inside the board's own `accept` is refused before any attempt, and told so too.
  */
 export const change = <M, E>(live: Live<M, E>, request: Request<M>): Effect.Effect<number, Problem.DiagramError> =>
   Effect.gen(function*() {
+    const sink = yield* Observe.bound(Observed.SAYS)
     if (Array.some(yield* Accepting, (l) => l === live)) {
-      return yield* invalid("cannot edit or restyle re-entrantly inside accept")
+      const reentrant = Effect.fail(invalid("cannot edit or restyle re-entrantly inside accept"))
+      return yield* sink === undefined ? reentrant : Observed.observed(sink, request._tag, () => reentrant)
     }
     const batch = Option.getOrUndefined(Array.findLast(yield* Batching, (b) => b.live === live))
-    const sink = yield* Observe.bound(Observed.SAYS)
     if (sink === undefined) return yield* showingCommitted(live, attempt(live, request, batch, undefined))
     return yield* Observed.observed(
       sink,

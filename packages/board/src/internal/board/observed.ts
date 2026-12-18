@@ -58,10 +58,17 @@ const fresh = (): Tally => ({
   version: undefined
 })
 
-/** Another attempt begun: its bindings' rounds counted afresh. */
+/**
+ * Another attempt begun: its bindings' rounds counted afresh, and its size, target and author forgotten till it is
+ * ready (`prepared`), so an attempt that finds nothing to change or is refused before it is ready says none of an
+ * earlier attempt's.
+ */
 export const begun = (tally: Tally): void => {
   tally.attempt += 1
   tally.rounds = 0
+  tally.ops = undefined
+  tally.target = undefined
+  tally.by = undefined
 }
 
 /** The change as an attempt made it ready: its size, target and author. */
@@ -120,7 +127,11 @@ const reasonOf = (exit: Exit.Exit<number, Problem.DiagramError>): string | undef
   })
 }
 
-/** A change's events: a `BoardCommit` where it committed or was refused, and its wide event (`board/commit`). */
+/**
+ * A change's events: a `BoardCommit` where it committed or was refused, and its wide event (`board/commit`), ok where
+ * the change itself succeeded: one that landed and then failed or was interrupted before it returned is committed,
+ * and not ok.
+ */
 const said = (
   sink: Observe.Sink,
   request: string,
@@ -143,7 +154,7 @@ const said = (
       _tag: "WideEvent",
       unit: "board/commit",
       ms,
-      ok: came === "committed" || came === "rebased" || came === "unchanged",
+      ok: Exit.isSuccess(exit),
       fields: {
         request,
         outcome: came,

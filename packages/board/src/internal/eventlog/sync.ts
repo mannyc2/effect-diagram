@@ -26,10 +26,12 @@
  * What it says, where the sink in effect as it starts (read once) takes `Observe.INTERACTIVE`: an `EventLogSync` for
  * the entries it writes first (`push`), each batch of other replicas' entries it reads (`pull`: how many, how old the
  * newest is by the board's wall clock, `lagMs`, and how far the newest entry's id, made by its journal's clock, is
- * ahead of the board's hybrid clock, `skewMs`), the times among them its clock refuses to move to (`reject`), and each
- * replay (`replay.ts`). Each round of it is a span, `effect-diagram/eventlog/sync`, and each replay in it another,
- * `effect-diagram/eventlog/replay`: the log's entries carry no trace context, so a replay cannot link to the span of
- * the write that made a remote entry, and its spans say where it ran instead.
+ * ahead of the board's hybrid clock as it stood before the sync took in what it heard, `skewMs`), the times among them
+ * its clock refuses to move to (`reject`, with how far the furthest is ahead of the wall clock where one is too far
+ * ahead), and each replay (`replay.ts`). Each round of it is a span, `effect-diagram/eventlog/sync`, and each replay in
+ * it another, `effect-diagram/eventlog/replay`, what each says filed under its own: the log's entries carry no trace
+ * context, so a replay cannot link to the span of the write that made a remote entry, and its spans say where it ran
+ * instead.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Patch from "@effect-diagram/doc/Patch"
@@ -55,7 +57,7 @@ import { issue, type Live, liveOf, tell } from "../board/live.ts"
 import { stopwatch } from "../board/observed.ts"
 import type { Entry } from "../board/persistence.ts"
 import { lookBack } from "../board/rebase.ts"
-import { byTime, decodeEntry, type DiagramEvent, eventsIn, keyOf } from "./events.ts"
+import { byTime, decodeEntry, type DiagramEvent, keyOf } from "./events.ts"
 import * as Hubs from "./hub.ts"
 import { replay } from "./replay.ts"
 
@@ -101,6 +103,11 @@ interface Syncing {
   readonly seams: Seams
   /** The sink in effect as the sync started, where it takes `Observe.INTERACTIVE`; none else. */
   readonly sink: Observe.Sink | undefined
+  /**
+   * Where the sync has a sink: the board's clock before it took in what it heard since it last read the log (`takeIn`),
+   * what that read's pulls are measured against (`pulled`); none once read.
+   */
+  before: Hlc.Hlc | undefined
   /** Each round's span's options (`effect-diagram/eventlog/sync`): its document and replica. */
   readonly span: Tracer.SpanOptions
 }
@@ -146,41 +153,86 @@ const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<voi
 }
 
 /**
- * What other replicas' entries among `unread` say, as `pull` (and `reject`) `EventLogSync`s, before they move the
- * board's clock: how many there are, the board's wall clock (`now`) less the newest one's time (`lagMs`), the newest
- * entry id's time (its journal's clock as it wrote it) less the board's hybrid clock now (`Hlc.tick`, `skewMs`), and
- * those whose time the board's clock refuses (`trusted`), with how far the furthest is ahead of the wall clock.
+ * What the log's syncs heard, taken in (`learn`). Where the sync has a sink, the board's clock as it stood before is
+ * kept first, unless one is kept from a batch the log has not been read since: taking in another replica's time moves
+ * the clock past it, so a pull measured against the clock after would say every live remote is as far ahead as the
+ * board (`pulled`).
  */
-const pulled = (s: Syncing, sink: Observe.Sink, unread: ReadonlyArray<EventJournal.Entry>): Effect.Effect<void> =>
+const takeIn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<void> =>
+  Effect.suspend(() => {
+    if (s.sink !== undefined && s.before === undefined) s.before = s.live.doc.value.hlc
+    return learn(s, events)
+  })
+
+/**
+ * What other replicas' entries among the document's `events` (each read from `from`'s entry at its index) say, as
+ * `pull` (and `reject`) `EventLogSync`s, before they move the board's clock: how many there are, the board's wall
+ * clock (`now`) less the newest one's time (`lagMs`), the newest entry id's time (its journal's clock as it wrote it)
+ * less the board's hybrid clock `before` they did (`Hlc.tick`, `skewMs`), and those whose time the board's clock
+ * refuses (`trusted`). A rejection's `skewMs` is how far the furthest of them is ahead of the wall clock, where one is
+ * past `MAX_SKEW_MS`; a rejection for its counter alone (`MAX_LOGICAL`) is no skew, and says none.
+ */
+const pulled = (
+  s: Syncing,
+  sink: Observe.Sink,
+  before: Hlc.Hlc,
+  [events, from]: readonly [ReadonlyArray<DiagramEvent>, ReadonlyArray<EventJournal.Entry>]
+): Effect.Effect<void> =>
   Effect.map(Clock.currentTimeMillis, (now) => {
     let entries = 0
     let newest = Number.NEGATIVE_INFINITY
     let ahead = Number.NEGATIVE_INFINITY
     let refused = 0
     let past = Number.NEGATIVE_INFINITY
-    for (const entry of unread) {
-      if (entry.primaryKey !== s.document) continue
-      const event = decodeEntry(entry)
-      if (Option.isNone(event) || event.value.payload.hlc.replicaId === s.own) continue
-      const hlc = event.value.payload.hlc
+    for (let i = 0; i < events.length; i++) {
+      const hlc = events[i]?.payload.hlc
+      const entry = from[i]
+      if (hlc === undefined || entry === undefined || hlc.replicaId === s.own) continue
       entries += 1
       newest = Math.max(newest, hlc.wallMs)
       ahead = Math.max(ahead, EventJournal.entryIdMillis(entry.id))
-      if (!trusted(hlc, now)) {
-        refused += 1
-        past = Math.max(past, hlc.wallMs - now)
-      }
+      if (trusted(hlc, now)) continue
+      refused += 1
+      if (hlc.wallMs > now + MAX_SKEW_MS) past = Math.max(past, hlc.wallMs - now)
     }
     if (entries === 0) return
-    const skewMs = ahead - Hlc.tick(s.live.doc.value.hlc, now).wallMs
+    const skewMs = ahead - Hlc.tick(before, now).wallMs
     sink.emit({ _tag: "EventLogSync", op: "pull", entries, lagMs: now - newest, skewMs })
-    if (refused > 0) sink.emit({ _tag: "EventLogSync", op: "reject", entries: refused, skewMs: past })
+    if (refused === 0) return
+    sink.emit(
+      past === Number.NEGATIVE_INFINITY
+        ? { _tag: "EventLogSync", op: "reject", entries: refused }
+        : { _tag: "EventLogSync", op: "reject", entries: refused, skewMs: past }
+    )
   })
 
 /**
+ * The document's events among `unread`, each decoded once; where `says`, with the entry each was read from, at its
+ * index (`pulled`), else none.
+ */
+const decoded = (
+  s: Syncing,
+  unread: ReadonlyArray<EventJournal.Entry>,
+  says: boolean
+): readonly [Array<DiagramEvent>, Array<EventJournal.Entry>] => {
+  const events: Array<DiagramEvent> = []
+  const from: Array<EventJournal.Entry> = []
+  for (const entry of unread) {
+    s.read.add(entry.idString)
+    if (entry.primaryKey !== s.document) continue
+    const event = decodeEntry(entry)
+    if (Option.isNone(event)) continue
+    events.push(event.value)
+    if (says) from.push(entry)
+  }
+  return [events, from]
+}
+
+/**
  * What the log holds of the document, taken in: an event whose write the sync's subscription missed (its handler ran
- * before the sync subscribed, its commit after the sync last read) is here. Each entry is read here once, so what
- * other replicas wrote is said to `sink` here (`pulled`).
+ * before the sync subscribed, its commit after the sync last read) is here. Each entry is read and decoded here once,
+ * so what other replicas wrote is said to `sink` here (`pulled`), against the board's clock before the sync took in
+ * what it heard since it last read (`takeIn`), else as it stands.
  */
 const reread = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<void> =>
   Effect.gen(function*() {
@@ -189,9 +241,14 @@ const reread = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<void>
       (cause) => Effect.as(Effect.logError("BoardEventLog: the event log could not be read", cause), [])
     )
     const unread = Array.filter(entries, (entry) => !s.read.has(entry.idString))
-    for (const entry of unread) s.read.add(entry.idString)
-    if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0) yield* pulled(s, sink, unread)
-    yield* learn(s, eventsIn(unread, s.document))
+    const says = sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0
+    const read = decoded(s, unread, says)
+    if (sink !== undefined && says) {
+      const before = s.before ?? s.live.doc.value.hlc
+      s.before = undefined
+      yield* pulled(s, sink, before, read)
+    }
+    yield* learn(s, read[0])
   })
 
 /** The board's own events the sync knows: each a commit of the board's (no pull writes one). */
@@ -210,6 +267,10 @@ const pull = (s: Syncing, request: Commits.Request<unknown>) =>
 const lookTo = (to: Look.Look, from: Look.Look): Patch.Patch =>
   Predicate.isObject(to) && Predicate.isObject(from) ? lookBack(to, from) : []
 
+/** The document's events the sync knows, replayed (`replay`), said to `sink`: one bound to the replay's own span. */
+const replayed = (s: Syncing, sink: Observe.Sink | undefined) =>
+  replay(s.live, [...s.known.values()], s.seams.order(s.own), s.seams.accepts, sink)
+
 type Stepped = "Done" | "Wait" | "Again"
 
 /**
@@ -224,7 +285,9 @@ const step = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<Stepped
     )
     if (mine(s) + s.refused < doc.version - Hubs.replicaOf(replicas, s.own).pulls) return "Wait"
     const to = yield* Effect.withSpan(
-      replay(s.live, [...s.known.values()], s.seams.order(s.own), s.seams.accepts, sink),
+      sink === undefined ?
+        replayed(s, undefined) :
+        Effect.flatMap(Observe.bound(Observe.INTERACTIVE), (bound) => replayed(s, bound)),
       "effect-diagram/eventlog/replay",
       SPAN
     )
@@ -268,12 +331,13 @@ const settle = (s: Syncing): Effect.Effect<void> =>
 
 /**
  * The entries the board made while no sync ran, written first, in order; said, where the sync's sink takes
- * `Observe.INTERACTIVE`, as one `EventLogSync` (`push`: how many, and the time the writes took).
+ * `Observe.INTERACTIVE`, as one `EventLogSync` (`push`: how many, and the time the writes took), filed under the span
+ * the sync starts in.
  */
 const pushed = (s: Syncing, held: ReadonlyArray<Entry>): Effect.Effect<void> =>
   Effect.gen(function*() {
-    const sink = s.sink
-    const lap = sink === undefined || held.length === 0 ? undefined : yield* stopwatch
+    const sink = s.sink === undefined || held.length === 0 ? undefined : yield* Observe.bound(Observe.INTERACTIVE)
+    const lap = sink === undefined ? undefined : yield* stopwatch
     yield* Effect.forEach(held, (entry) => Hubs.write(s.hub, s.log, s.document, entry), {
       concurrency: 1,
       discard: true
@@ -329,14 +393,15 @@ export const make = (seams: Seams) =>
       read: new Set(),
       refused: 0,
       seams,
+      before: undefined,
       sink: sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 ? sink : undefined,
       span: { attributes: { document, replica: own }, captureStackTrace: false }
     }
     yield* pushed(s, held)
-    yield* Effect.flatMap(TxQueue.clear(heard), (events) => learn(s, events))
+    yield* Effect.flatMap(TxQueue.clear(heard), (events) => takeIn(s, events))
     yield* settle(s)
     yield* Effect.forkScoped(
-      Effect.forever(Effect.andThen(Effect.flatMap(TxQueue.takeAll(heard), (events) => learn(s, events)), settle(s)))
+      Effect.forever(Effect.andThen(Effect.flatMap(TxQueue.takeAll(heard), (events) => takeIn(s, events)), settle(s)))
     )
   })
 

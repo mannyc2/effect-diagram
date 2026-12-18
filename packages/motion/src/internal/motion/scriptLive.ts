@@ -9,7 +9,7 @@
  * film's `FrameRate` (a player's `FrameClock` ticks at its own rate, so a line keeps its own grid); the contacts due on
  * a frame go to `Host.Input` after it, when the host takes input. Where a sink in effect as the line is made takes
  * `WIDE`, each plan a batch of messages makes is one `motion/replan` wide event: appended or planned again, why, and
- * how many moves it planned.
+ * how many moves it planned; a replan that fails, dies (an actor's defect) or is interrupted is one that is not ok.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Problem from "@effect-diagram/doc/Problem"
@@ -332,11 +332,29 @@ const again = <S, F, R>(
     return fresh
   })
 
-/** Plans a batch of messages: appended as a film plans it when in time, else again from the next frame. */
+/**
+ * Plans a batch of messages: appended as a film plans it when in time, else again from the next frame. Under a sink
+ * that takes `WIDE`, a replan that fails, dies or is interrupted is told too, as a `motion/replan` that is not ok.
+ */
 const replan = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>) =>
+  Effect.suspend(() => {
+    const sink = lv.sink
+    if (sink === undefined || (sink.mask & Observe.WIDE) === 0) return planned(lv, batch, 0)
+    const began = Observe.clockOf(sink)()
+    return Effect.onError(planned(lv, batch, began), (cause) =>
+      Effect.sync(() =>
+        Meter.unplanned(sink, Observe.clockOf(sink)() - began, {
+          told: Array.reduce(batch, 0, (n, m) => (m._tag === "Tell" ? n + 1 : n)),
+          withdrawn: Array.reduce(batch, 0, (n, m) => (m._tag === "Withdraw" ? n + 1 : n)),
+          outcome: Cause.hasInterruptsOnly(cause) ? "interrupted" : Cause.hasDies(cause) ? "died" : "failed"
+        })
+      ))
+  })
+
+/** `replan`'s planning, `began` when it began by the sink's clock (0 under none). */
+const planned = <S, F, R>(lv: Live0<S, F, R>, batch: ReadonlyArray<Message<F>>, began: number) =>
   Effect.gen(function*() {
     const sink = lv.sink
-    const began = sink !== undefined && (sink.mask & Observe.WIDE) !== 0 ? Observe.clockOf(sink)() : 0
     const told0 = Array.flatMap(batch, (m) => (m._tag === "Tell" ? [m.at] : []))
     const now = Math.min((yield* Clock.currentTimeMillis) - lv.start, ...told0)
     const restart = yield* SynchronizedRef.modifyEffect(lv.ref, (p) =>

@@ -19,6 +19,7 @@ import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { dot, page, rest } from "./script-actor.ts"
 
@@ -93,6 +94,41 @@ describe("FrameClock observed", () => {
         { frame: 1, dt: 100, dropped: 0, drift: 0 },
         { frame: 4, dt: 300, dropped: 2, drift: 0 },
         { frame: 5, dt: 100, dropped: 0, drift: 0 }
+      ])
+    }))
+
+  it.effect("tells its ticks on one clock, its start too: a clock whose ms trail its ns adds nothing to the drift", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder
+      const test = yield* Clock.Clock
+      // As the live clock is: its ms the time cut to the whole ms (`Date.now`), its ns finer, here 0.4 ms on. The
+      // ticks are as the first test's, at 0, 17, 33 and 50 by the ms; told by the ns, each 0.4 ms later, and so is the
+      // start: each tick's time since the last and its drift are as on a clock with no fraction.
+      const ns = () => test.currentTimeNanosUnsafe() + 400_000n
+      const fine: Clock.Clock = {
+        currentTimeMillisUnsafe: () => test.currentTimeMillisUnsafe(),
+        currentTimeMillis: test.currentTimeMillis,
+        currentTimeNanosUnsafe: ns,
+        currentTimeNanos: Effect.sync(ns),
+        monotonicTimeNanosUnsafe: () => test.monotonicTimeNanosUnsafe(),
+        monotonicTimeNanos: test.monotonicTimeNanos,
+        sleep: (duration) => test.sleep(duration)
+      }
+      const ticks = yield* Effect.forkChild(
+        Stream.runCollect(Stream.take(FrameClock.paced(60).ticks, 4)).pipe(
+          Observe.withSink(r),
+          Effect.provideService(Clock.Clock, fine)
+        )
+      )
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(100)
+      expect(yield* Fiber.join(ticks)).toEqual([0, 17, 33, 50])
+      const frames = yield* framesOf(r, "frameclock")
+      expect(Array.map(frames, (f) => ({ ...readOf(f), dt: Number.round(f.dtMs, 3) }))).toEqual([
+        { frame: 0, dt: 0, dropped: 0, drift: 0 },
+        { frame: 1, dt: 17, dropped: 0, drift: 0.333 },
+        { frame: 2, dt: 16, dropped: 0, drift: -0.333 },
+        { frame: 3, dt: 17, dropped: 0, drift: 0 }
       ])
     }))
 
@@ -217,6 +253,40 @@ describe("Player observed", () => {
       expect(widesOf(r, "motion/player")[0]?.fields).toMatchObject({ outcome: "closed", frames: 4, dropped: 1 })
     }))
 
+  it.effect("times each frame as it is drawn, not as it was due: a tick that wakes late shows in its time and drift", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder
+      const scope = yield* Scope.make()
+      // A clock at 10 fps whose frames are due at 0, 100, 200 and 300, but whose frame of 200 wakes 30 ms late, at 230,
+      // still saying 200 (as a display's frame tells when it was due). Drawn 130 ms after the last: one frame and 30 ms
+      // over (drift +30, none dropped); then 70 ms to the next, one frame and 30 under (drift back to 0). The timeline
+      // plays to each frame's own time: 200 at the late one.
+      const late = ({ due, wake }: { readonly due: number; readonly wake: number }) =>
+        Effect.flatMap(Clock.currentTimeMillis, (now) => Effect.as(Effect.sleep(wake - now), due))
+      const frames = [{ due: 0, wake: 0 }, { due: 100, wake: 100 }, { due: 200, wake: 230 }, { due: 300, wake: 300 }]
+      const waking: FrameClock.FrameClockService = {
+        ticks: Stream.mapEffect(Stream.fromIterable(frames), late),
+        fps: 10
+      }
+      const player = yield* Motion.player(Motion.seq([shown, Motion.hold(1000)])).pipe(
+        Scope.provide(scope),
+        Effect.provideService(FrameClock.FrameClock, waking),
+        Observe.withSink(r)
+      )
+      yield* Effect.yieldNow
+      yield* TestClock.adjust(230)
+      const played = yield* SubscriptionRef.get(player.state)
+      yield* TestClock.adjust(100)
+      yield* Scope.close(scope, Exit.void)
+      expect(Array.map(yield* framesOf(r, "player"), readOf)).toEqual([
+        { frame: 0, dt: 0, dropped: 0, drift: 0 },
+        { frame: 1, dt: 100, dropped: 0, drift: 0 },
+        { frame: 2, dt: 130, dropped: 0, drift: 30 },
+        { frame: 3, dt: 70, dropped: 0, drift: 0 }
+      ])
+      expect(played.timeMs).toBe(200)
+    }))
+
   it.effect("ends a play as it pauses and begins another as it plays on", () =>
     Effect.gen(function*() {
       const r = yield* recorder
@@ -286,6 +356,25 @@ layer(Page.layerOf(page))("Script.live observed", (it) => {
       expect(fields).toEqual([
         { mode: "append", reason: "told", told: 1, withdrawn: 0, moves: 1, frame: 0, problems: 0 },
         { mode: "again", reason: "withdrawn", told: 0, withdrawn: 1, moves: 0, frame: 7, problems: 0 }
+      ])
+    })))
+
+  it.effect("tells a replan that dies as one that is not ok: the messages its batch held, and that it died", () =>
+    Effect.scoped(Effect.gen(function*() {
+      const r = yield* recorder
+      // The dot, but its update throws on a pose named `boom`: planning a fact of it dies.
+      const brittle: typeof dot = {
+        ...dot,
+        name: "brittle dot",
+        update: (state, fact) =>
+          fact._tag === "Posed" && fact.name === "boom" ? Effect.die(new Error("boom")) : dot.update(state, fact)
+      }
+      const live = yield* Script.live(brittle, rest).pipe(Observe.withSink(r))
+      yield* Effect.forkChild(live.tell(Script.Posed.make({ name: "boom" })))
+      yield* TestClock.adjust(100)
+      // One batch, one fact told and none taken back; no plan was made of it, so none is told as made.
+      expect(Array.map(widesOf(r, "motion/replan"), (w) => [w.ok, w.fields])).toEqual([
+        [false, { told: 1, withdrawn: 0, outcome: "died" }]
       ])
     })))
 

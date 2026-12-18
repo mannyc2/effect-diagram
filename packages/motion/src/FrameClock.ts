@@ -34,14 +34,17 @@ export interface FrameClockService {
  * Frames at `fps` from when the stream is read: frame `i` due at the start plus `frameTime(i, fps)` (to the whole ms,
  * a clock's grain), slept for on the `Clock`; a frame already past is skipped. Where a sink in effect as the stream is
  * read takes `INTERACTIVE`, each tick is a `MotionFrame` of `frameclock`: its time since the last by the `Clock`, the
- * frames skipped before it, and its drift from the schedule.
+ * frames skipped before it, and its drift from the schedule. Those are read on one clock, the `Clock`'s finest
+ * (`currentTimeNanos`), the schedule's start too: never a tick by it against a start by the whole ms.
  */
 export const paced = (fps: Units.Fps): FrameClockService => ({
   ticks: Stream.unwrap(Effect.gen(function*() {
-    const start = yield* Clock.currentTimeMillis
-    const sink = yield* Observe.bound(Observe.INTERACTIVE)
     const clock = yield* Clock.Clock
-    let last = start
+    const sink = yield* Observe.bound(Observe.INTERACTIVE)
+    const start = clock.currentTimeMillisUnsafe()
+    // Where the schedule starts on the clock the ticks are told by (`Meter.millisOf`), read with `start`.
+    const origin = sink === undefined ? 0 : Meter.millisOf(clock)
+    let last = origin
     return Stream.unfold(0, (i) =>
       Effect.gen(function*() {
         const now = yield* Clock.currentTimeMillis
@@ -50,7 +53,7 @@ export const paced = (fps: Units.Fps): FrameClockService => ({
         const due = start + Math.round(frameTime(k, fps))
         if (due > now) yield* Effect.sleep(due - now)
         if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0) {
-          last = Meter.ticked(sink, clock, frameTime(1, fps), k, k - i, last, start + frameTime(k, fps))
+          last = Meter.ticked(sink, clock, frameTime(1, fps), k, k - i, last, origin + frameTime(k, fps))
         }
         return [due, k + 1] as const
       }))

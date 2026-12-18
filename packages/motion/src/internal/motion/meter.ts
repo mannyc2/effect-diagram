@@ -25,7 +25,8 @@ export const millisOf = (clock: Clock.Clock): number => Number(clock.currentTime
 /**
  * A tick of a paced frame clock, told: frame `frame` of the clock's own schedule, `skipped` frames past since the tick
  * before (each due while the stream was not read), now by `clock`, `last` the tick before's time (the start's, for the
- * first), `ideal` frame `frame`'s time on the schedule unrounded. Its drift is how far the tick is from `ideal`, which
+ * first), `ideal` frame `frame`'s time on the schedule unrounded, both read by `millisOf(clock)` as the tick is (a start
+ * by the whole ms would put its fraction of a ms in every drift). Its drift is how far the tick is from `ideal`, which
  * a clock that works each frame's time out from the start does not let add up: rounding to the clock's grain, a
  * sleep that wakes late. Returns the tick's time, the next tick's `last`.
  */
@@ -197,18 +198,12 @@ export const end = (meter: PlayMeter, now: number, outcome: string): void => {
 }
 
 /**
- * An update of the player, from status `from` to `next`, at `at` (the tick's time, or the command's) or else now: a
- * play begun, a tick or an interrupt drawn, a play ended.
+ * An update of the player, from status `from` to `next`, as the meter's clock reads it now: a play begun, a tick or an
+ * interrupt drawn, a play ended. A tick is timed as it is drawn, not by the time it was due (which the timeline plays
+ * to): a frame clock that wakes late, or a frame that takes long, shows in the frames' time and drift.
  */
-export const saw = (
-  meter: PlayMeter,
-  from: Played["status"],
-  next: Played,
-  drawn: boolean,
-  at: number | undefined,
-  kind: Kind
-): void => {
-  const now = at ?? millisOf(meter.clock)
+export const saw = (meter: PlayMeter, from: Played["status"], next: Played, drawn: boolean, kind: Kind): void => {
+  const now = millisOf(meter.clock)
   if (from !== "playing" && next.status === "playing") begin(meter, now)
   meter.timeMs = next.timeMs
   meter.durationMs = next.timeline.durationMs
@@ -237,3 +232,15 @@ export interface Replan {
 /** A live line's replan, told as a `motion/replan` wide event, `ms` the planning's time by the sink's clock. */
 export const replanned = (sink: Observe.Sink, ms: number, replan: Replan): void =>
   sink.emit({ _tag: "WideEvent", unit: "motion/replan", ms, ok: true, fields: { ...replan } })
+
+/** A live line's replan that did not finish: the messages its batch held, and how it ended. */
+export interface Unplanned {
+  readonly told: number
+  readonly withdrawn: number
+  /** `failed`: an error; `died`: a defect (an actor's that threw); `interrupted`: stopped before it was done. */
+  readonly outcome: "failed" | "died" | "interrupted"
+}
+
+/** A live line's replan that did not finish, told as a `motion/replan` wide event that is not ok. */
+export const unplanned = (sink: Observe.Sink, ms: number, failed: Unplanned): void =>
+  sink.emit({ _tag: "WideEvent", unit: "motion/replan", ms, ok: false, fields: { ...failed } })

@@ -448,7 +448,10 @@ const watching = (sink: Observe.Sink | undefined): Watch | undefined => {
   }
 }
 
-/** How a build came out, as it tells it: its form, its marks and pairs, and its length. */
+/**
+ * How a build came out, as it tells it: its form, its marks and pairs, and its length; the reduced form's, the
+ * transition's, with the cross-fade it cuts with (`fadeMs`).
+ */
 interface Outcome {
   readonly form: "full" | "reduced"
   readonly from: number
@@ -457,6 +460,7 @@ interface Outcome {
   readonly entering: number
   readonly leaving: number
   readonly durationMs: number
+  readonly fadeMs?: number
 }
 
 /**
@@ -543,14 +547,17 @@ const textColours = (
 
 /**
  * A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). Given a sink that takes `MATCH` or
- * `WIDE`, how it was built is told once, as it is built (`tell`); the frames it samples tell nothing.
+ * `WIDE`, how it was built is told once it is built, its texts' colours too (`tell`); the frames it samples tell
+ * nothing. `lengthMs`, when given, is the length the transition it is built for has (the reduced form's, which
+ * cross-fades over `plan`'s length): told as its `durationMs`, `plan`'s as its `fadeMs`.
  */
 export const between = (
   from: Scene.Scene,
   to: Scene.Scene,
   plan: Plan,
   kind?: Kind,
-  sink?: Observe.Sink
+  sink?: Observe.Sink,
+  lengthMs?: number
 ): Built => {
   const watch = watching(sink)
   const duration = plan.durationMs
@@ -582,17 +589,6 @@ export const between = (
     list.push(k === 0 ? tweenOf(a, b, ctx) : after(tweenOf(a, b, ctx), (m) => ({ ...m, id: `${m.id}~${k}` })))
     tweens.set(j, list)
   }
-  if (watch !== undefined) {
-    tell(watch, {
-      form: kind === undefined ? "full" : "reduced",
-      from: fromMarks.length,
-      to: to.marks.length,
-      paired: pairs.length,
-      entering: entering.length,
-      leaving: leaving.length,
-      durationMs: duration
-    })
-  }
   const texts = plan.contrast === undefined ? [] : textColours(pairs, fromMarks, to.marks, plan.contrast.min, paints)
   const rank = new Map(Array.map(entering, (j, k) => [j, k]))
   const rawS = plan.staggerMs
@@ -606,6 +602,18 @@ export const between = (
   // What every frame shares: the later scene with both scenes' palettes, defs and groups, made once.
   const own: Scene.Scene = merged === undefined || merged.groups === to.groups ? to : { ...to, groups: merged.groups }
   const shared: Scene.Scene = defs === undefined ? { ...own, palette } : { ...own, palette, defs }
+  // Told once everything a frame shares is made, its texts' colours too: the build's ms is all of it.
+  if (watch !== undefined) {
+    tell(watch, {
+      form: kind === undefined ? "full" : "reduced",
+      from: fromMarks.length,
+      to: to.marks.length,
+      paired: pairs.length,
+      entering: entering.length,
+      leaving: leaving.length,
+      ...(lengthMs === undefined ? { durationMs: duration } : { durationMs: lengthMs, fadeMs: duration })
+    })
+  }
   const sample = (t: number): Scene.Scene => {
     if (!(t < duration)) return to
     if (t <= 0) return from
@@ -643,7 +651,7 @@ export const between = (
 /**
  * A transition's reduced form: marks that stay put stay, everything else cross-fades over `fade` ms (or the whole
  * transition when it is shorter), evenly. Its length is the transition's. Given `sink`, its build is told as
- * `between`'s is.
+ * `between`'s is, its length the transition's and its cross-fade's apart.
  */
 export const softly = (from: Scene.Scene, to: Scene.Scene, plan: Plan, fade: number, sink?: Observe.Sink): Built => ({
   durationMs: plan.durationMs,
@@ -657,6 +665,7 @@ export const softly = (from: Scene.Scene, to: Scene.Scene, plan: Plan, fade: num
       staggerMs: 0
     },
     standing,
-    sink
+    sink,
+    plan.durationMs
   ).sample
 })

@@ -124,8 +124,20 @@ describe("Transition, observed", () => {
       const t = Transition.reduced(Transition.between(from, to, { duration: 100 }), { fade: 50 }, r)
       expect(t.durationMs).toBe(100)
       const [build] = buildsOf(r)
-      // Every mark moved or changed its shape, so none stands where it stood and draws alike: none stays put.
-      expect(build?.fields).toMatchObject({ form: "reduced", paired: 0, entering: 5, leaving: 5, durationMs: 50 })
+      // Every mark moved or changed its shape, so none stands where it stood and draws alike: none stays put. Its
+      // length is the transition's, 100 ms, its cross-fade the 50 of it asked for.
+      expect(build?.fields).toMatchObject({
+        form: "reduced",
+        paired: 0,
+        entering: 5,
+        leaving: 5,
+        durationMs: 100,
+        fadeMs: 50
+      })
+      // A full build tells no cross-fade.
+      const full = yield* recorder()
+      Transition.between(from, to, { duration: 100 }, full)
+      expect(buildsOf(full)[0]?.fields["fadeMs"]).toBeUndefined()
       const stats = statsOf(r)
       expect(Array.map(stats, (s) => [s.rule, s.matched])).toEqual([
         ["by-id", 0],
@@ -155,6 +167,56 @@ describe("Transition, observed", () => {
         ["unpaired-enter", 0, 0],
         ["unpaired-exit", 0, 0]
       ])
+    }))
+
+  it("times a build by its sink's clock, reading it as it starts and as each match it runs begins and ends", () => {
+    // A sink whose clock moves on a ms each time it is read (and which stamps nothing with it). No splits are given, so
+    // no `by-split` match runs: the build reads it once as it starts (0), as `by-id` begins and ends (1, 2), `by-part`
+    // (3, 4), `by-key` (5, 6) and `by-row` (7, 8), and once as it is told (9).
+    let reads = 0
+    const told: Array<Observe.Event> = []
+    const sink: Observe.Sink = { mask: Observe.ALL, emit: (e) => told.push(e), now: () => reads++ }
+    Transition.between(from, to, { duration: 100 }, sink)
+    const stats = Array.flatMap(told, (e) => (e._tag === "MatchStat" ? [[e.rule, e.ns]] : []))
+    expect(stats).toEqual([
+      ["by-id", 1_000_000],
+      ["by-part", 1_000_000],
+      ["by-key", 1_000_000],
+      ["by-row", 1_000_000],
+      ["unpaired-enter", undefined],
+      ["unpaired-exit", undefined]
+    ])
+    expect(Array.flatMap(told, (e) => (e._tag === "WideEvent" ? [e.ms] : []))).toEqual([9])
+  })
+
+  it.effect("times a build to its end, its texts' colours under a contrast guard too", () =>
+    Effect.gen(function*() {
+      // A clock that stands still but for the contrast's floor, which takes 5 ms to read: read once, as the texts the
+      // guard keeps legible are worked out, after the marks are paired.
+      let clock = 0
+      const contrast = {
+        policy: "hold",
+        get min() {
+          clock += 5
+          return 4.5
+        }
+      } as const
+      const r = yield* Observe.make({ mask: Observe.WIDE, capacity: 1000, now: () => clock })
+      const text = (fill: string): Scene.Mark => ({
+        _tag: "Text",
+        id: "t",
+        role: "label",
+        x: 10,
+        y: 20,
+        lines: ["hi"],
+        widths: [12],
+        font: { family: "sans-serif", size: 10 },
+        anchor: "start",
+        paint: { fill }
+      })
+      Transition.between(sceneOf([text("#000000")]), sceneOf([text("#333333")]), { duration: 100, contrast }, r)
+      expect(clock).toBe(5)
+      expect(buildsOf(r)[0]?.ms).toBe(5)
     }))
 
   it.effect("tells each category alone: only the wide event under WIDE, nothing under neither", () =>

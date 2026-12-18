@@ -9,7 +9,8 @@
  * When its scope closes, its fiber stops and its streams end: nothing is left running.
  *
  * Where a sink in effect as it is made takes `INTERACTIVE`, each frame a tick draws while it plays is a `MotionFrame` of
- * `player` (its time since the last against the frame clock's frame, the frames dropped, the drift) and so is the frame
+ * `player` (its time since the last against the frame clock's frame, the frames dropped, the drift; timed by the `Clock`
+ * as it is drawn, so a tick that wakes late shows, though the timeline plays to the tick's own time) and so is the frame
  * an interrupt draws (`interrupted`); where it takes `WIDE`, each play (till it settles, pauses or its scope closes) is
  * one `motion/player` wide event, with its frames, drops and interrupts.
  *
@@ -225,15 +226,11 @@ export const make: (
       const scene = m.timeline.sample(m.timeMs)
       return m.carry === undefined ? scene : Carry.carried(scene, m.carry.velocity, m.timeMs, m.carry.settleMs)
     }
-    /** Applies `f` to the model, `at` the tick's or the command's time where known, `kind` what drew a frame. */
-    const update = (
-      f: (m: Model) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean],
-      at?: number,
-      kind?: Meter.Kind
-    ) =>
+    /** Applies `f` to the model, `kind` what drew a frame. */
+    const update = (f: (m: Model) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean], kind?: Meter.Kind) =>
       SynchronizedRef.updateEffect(model, (m) => {
         const [next, out, drawn] = f(m)
-        if (meter !== undefined) Meter.saw(meter, m.status, next, drawn, at, kind)
+        if (meter !== undefined) Meter.saw(meter, m.status, next, drawn, kind)
         return Effect.gen(function*() {
           yield* SubscriptionRef.set(state, stateOf(next))
           if (drawn) yield* PubSub.publish(frames, draw(next, yield* reducedNow))
@@ -245,12 +242,13 @@ export const make: (
     const updateNow = (
       f: (m: Model, now: number) => readonly [Model, ReadonlyArray<PlayerEvent>, boolean],
       kind?: Meter.Kind
-    ) => Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now), now, kind))
+    ) => Effect.flatMap(Clock.currentTimeMillis, (now) => update((m) => f(m, now), kind))
     const started = yield* Clock.currentTimeMillis
     if (first.status === "playing") yield* SynchronizedRef.set(model, { ...first, last: started })
-    if (meter !== undefined && first.status === "playing") Meter.begin(meter, started)
+    if (meter !== undefined && first.status === "playing") Meter.begin(meter, Meter.millisOf(meter.clock))
     yield* PubSub.publish(frames, draw(first, yield* reducedNow))
-    yield* clock.ticks.pipe(Stream.runForEach((now) => update((m) => advance(m, now), now, "tick")), Effect.forkScoped)
+    // The timeline plays to each tick's own time (when it was due); the meter times the frame as it is drawn.
+    yield* clock.ticks.pipe(Stream.runForEach((now) => update((m) => advance(m, now), "tick")), Effect.forkScoped)
     const fields = {
       state,
       frames: Stream.fromPubSub(frames),

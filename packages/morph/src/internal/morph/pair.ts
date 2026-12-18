@@ -120,7 +120,8 @@ export const pair = (
       (m, i) => (names.includes(m.id) || (m.part !== undefined && names.includes(m.part)) ? [i] : [])
     )
   const splits = options.splits ?? []
-  const splitAt = begin(tally)
+  // No splits, no `by-split` match told: its clock not read.
+  const splitAt = splits.length === 0 ? 0 : begin(tally)
   for (const { pieces, whole } of splits) {
     const wf = named(from, [whole])[0]
     const wt = named(to, [whole])[0]

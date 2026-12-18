@@ -1,0 +1,127 @@
+/**
+ * A player that is not playing does nothing: it takes no ticks of its frame clock, sets no state and draws no frame,
+ * however long its scope stays open, and plays on as it should when it is played, sought or added to. Its state is told
+ * only what changed. Counted on a TestClock over 600 frames, 10 seconds at 60 a second.
+ */
+import { describe, expect, it } from "@effect/vitest"
+import * as FrameClock from "effect-diagram/FrameClock"
+import * as Motion from "effect-diagram/Motion"
+import * as Scene from "effect-diagram/Scene"
+import * as Effect from "effect/Effect"
+import * as Stream from "effect/Stream"
+import * as SubscriptionRef from "effect/SubscriptionRef"
+import * as TestClock from "effect/testing/TestClock"
+
+const shown = Motion.show(Scene.empty(100, 50))
+const TEN_SECONDS = 10_000
+
+/** A player of `clip` on 60 frames a second, and a count of the ticks it takes, the states it tells and its frames. */
+const watched = (clip: Motion.Clip | Motion.Timeline, options?: { readonly autoplay?: boolean }) =>
+  Effect.gen(function*() {
+    const seen = { ticks: 0, states: 0, frames: 0 }
+    const counted = FrameClock.paced(60)
+    const ticks = Stream.tap(counted.ticks, () => Effect.sync(() => seen.ticks++))
+    const player = yield* Motion.player(clip, options).pipe(
+      Effect.provideService(FrameClock.FrameClock, { ...counted, ticks })
+    )
+    const states = SubscriptionRef.changes(player.state)
+    yield* Effect.forkScoped(Stream.runForEach(states, () => Effect.sync(() => seen.states++)))
+    yield* Effect.forkScoped(Stream.runForEach(player.frames, () => Effect.sync(() => seen.frames++)))
+    yield* Effect.yieldNow
+    /** What is seen while `during` runs and the clock's `ms` go by. */
+    const over = (ms: number, during: Effect.Effect<void> = Effect.void) =>
+      Effect.gen(function*() {
+        const before = { ...seen }
+        yield* during
+        yield* TestClock.adjust(ms)
+        return {
+          ticks: seen.ticks - before.ticks,
+          states: seen.states - before.states,
+          frames: seen.frames - before.frames
+        }
+      })
+    return { player, over, statusOf: Effect.map(SubscriptionRef.get(player.state), (s) => s.status) }
+  })
+
+const NOTHING = { ticks: 0, states: 0, frames: 0 }
+
+describe("a player that is not playing", () => {
+  it.effect("takes no ticks, sets no state and draws nothing over 600 frames once paused, then plays on", () =>
+    Effect.gen(function*() {
+      const { over, player, statusOf } = yield* watched(Motion.seq([shown, Motion.hold(1000)]))
+      yield* over(200)
+      // The pause is told once; the tick it was waiting for finds it paused, and lets the clock go.
+      expect(yield* over(100, player.pause)).toEqual({ ticks: 1, states: 1, frames: 0 })
+      expect(yield* statusOf).toBe("paused")
+      expect(yield* over(TEN_SECONDS)).toEqual(NOTHING)
+      const { timeMs } = yield* SubscriptionRef.get(player.state)
+      // Played on, it goes on from where it was, as long as the clock runs: the idle time is not played.
+      expect((yield* over(100, player.play)).frames).toBeGreaterThanOrEqual(5)
+      expect((yield* SubscriptionRef.get(player.state)).timeMs - timeMs).toBe(100)
+    }))
+
+  it.effect("takes no ticks, sets no state and draws nothing over 600 frames once settled, then plays what is added", () =>
+    Effect.gen(function*() {
+      const { over, player, statusOf } = yield* watched(Motion.seq([shown, Motion.hold(300)]))
+      yield* over(300)
+      expect(yield* statusOf).toBe("settled")
+      expect(yield* over(TEN_SECONDS)).toEqual(NOTHING)
+      yield* over(400, player.append(Motion.hold(400)))
+      expect(yield* statusOf).toBe("settled")
+      expect((yield* SubscriptionRef.get(player.state)).timeMs).toBe(700)
+      expect(yield* over(TEN_SECONDS)).toEqual(NOTHING)
+    }))
+
+  it.effect("takes no ticks over 600 frames made with no autoplay, and draws a seek's frame alone", () =>
+    Effect.gen(function*() {
+      const { over, player, statusOf } = yield* watched(Motion.seq([shown, Motion.hold(1000)]), { autoplay: false })
+      yield* over(100)
+      expect(yield* over(TEN_SECONDS)).toEqual(NOTHING)
+      expect(yield* over(TEN_SECONDS, player.seek(500))).toEqual({ ticks: 0, states: 1, frames: 1 })
+      yield* over(500, player.play)
+      expect(yield* statusOf).toBe("settled")
+    }))
+
+  it.effect("goes on with the clock it has when paused and played within a frame", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(Motion.seq([shown, Motion.hold(1000)]))
+      yield* over(105)
+      yield* player.pause
+      yield* player.play
+      yield* over(200)
+      const { status, timeMs } = yield* SubscriptionRef.get(player.state)
+      // The last tick is the one of 300 ms; all but the pause itself, no time, is played.
+      expect([status, timeMs]).toEqual(["playing", 295])
+    }))
+})
+
+describe("a player's state", () => {
+  it.effect("is not told what it already says", () =>
+    Effect.gen(function*() {
+      const { over, player } = yield* watched(Motion.seq([shown, Motion.hold(1000)]), { autoplay: false })
+      yield* over(100)
+      const again = Effect.all([player.pause, player.setRate(1), player.setRate(NaN), player.seek(0)], {
+        concurrency: 1,
+        discard: true
+      })
+      // The seek draws its frame, as it always does; the state stands.
+      expect(yield* over(0, again)).toEqual({ ticks: 0, states: 0, frames: 1 })
+    }))
+
+  it.effect("stops reading a clock whose ticks end, rather than read them again", () =>
+    Effect.gen(function*() {
+      const reads = { count: 0 }
+      const ended: FrameClock.FrameClockService = {
+        ticks: Stream.unwrap(Effect.sync(() => {
+          reads.count++
+          return Stream.fromIterable([0, 10, 20])
+        }))
+      }
+      const player = yield* Motion.player(Motion.seq([shown, Motion.hold(1000)])).pipe(
+        Effect.provideService(FrameClock.FrameClock, ended)
+      )
+      yield* TestClock.adjust(TEN_SECONDS)
+      expect(reads.count).toBe(1)
+      expect((yield* SubscriptionRef.get(player.state)).timeMs).toBe(20)
+    }))
+})

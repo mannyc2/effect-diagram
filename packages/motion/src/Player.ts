@@ -8,6 +8,9 @@
  * colour), so nothing jumps or kinks. With `Preferences` asking for less motion, it draws the timeline's reduced form.
  * When its scope closes, its fiber stops and its streams end: nothing is left running.
  *
+ * It reads the frame clock only while it plays: idle, paused or settled, it lets the clock go at its next tick and waits
+ * for what plays it on, so it takes no ticks and sets no state. `state` is told only what changed.
+ *
  * Where a sink in effect as it is made takes `INTERACTIVE`, each frame a tick draws while it plays is a `MotionFrame` of
  * `player` (its time since the last against the frame clock's frame, the frames dropped, the drift; timed by the `Clock`
  * as it is drawn, so a tick that wakes late shows, though the timeline plays to the tick's own time) and so is the frame
@@ -28,6 +31,7 @@ import * as Deferred from "effect/Deferred"
 import type * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
+import * as Latch from "effect/Latch"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type * as Pipeable from "effect/Pipeable"
@@ -71,9 +75,15 @@ export type PlayerEvent =
 export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: TypeId
   readonly state: SubscriptionRef.SubscriptionRef<PlaybackState>
-  /** Every frame drawn from when it is read (the last one first), to every reader; it ends with the scope. */
+  /**
+   * Every frame drawn from when it is read (the last one first), to every reader; it ends with the scope. A reader that
+   * falls 64 frames behind loses the oldest.
+   */
   readonly frames: Stream.Stream<Scene.Scene>
-  /** What happens from when it is read, to every reader; it ends with the scope. */
+  /**
+   * What happens from when it is read, to every reader; it ends with the scope. A reader that falls 1024 events behind
+   * loses the oldest.
+   */
   readonly events: Stream.Stream<PlayerEvent>
   readonly play: Effect.Effect<void>
   readonly pause: Effect.Effect<void>
@@ -95,6 +105,11 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
 }
 
 type Status = PlaybackState["status"]
+
+/** How many frames a reader may fall behind by: about a second's. A reader that stalls holds no more scenes than that. */
+const FRAMES = 64
+/** How many events a reader may fall behind by. */
+const EVENTS = 1024
 
 interface Model {
   readonly spec: Source
@@ -121,6 +136,10 @@ const stateOf = (m: Model): PlaybackState => ({
   durationMs: m.timeline.durationMs,
   rate: m.rate
 })
+
+/** Whether two playback states say the same. */
+const sameState = (a: PlaybackState, b: PlaybackState): boolean =>
+  a.status === b.status && a.timeMs === b.timeMs && a.durationMs === b.durationMs && a.rate === b.rate
 
 /** Every clip and label at or before `t` (strictly before, for a seek) not yet told, told, as events. */
 const reached = (m: Model, t: number, strict: boolean): readonly [ReadonlySet<string>, ReadonlyArray<PlayerEvent>] => {
@@ -196,11 +215,13 @@ export const make: (
       told: new Set(),
       carry: undefined
     })
-    const frames = yield* PubSub.unbounded<Scene.Scene>({ replay: 1 })
-    const events = yield* PubSub.unbounded<PlayerEvent>()
+    const frames = yield* PubSub.sliding<Scene.Scene>({ capacity: FRAMES, replay: 1 })
+    const events = yield* PubSub.sliding<PlayerEvent>(EVENTS)
     const state = yield* SubscriptionRef.make(stateOf(first))
     const model = yield* SynchronizedRef.make(first)
     const closed = yield* Deferred.make<void>()
+    // Open while it plays: what its ticks wait on.
+    const playing = yield* Latch.make(first.status === "playing")
     yield* Effect.addFinalizer(() =>
       Effect.andThen(
         Deferred.succeed(closed, undefined),
@@ -232,9 +253,11 @@ export const make: (
         const [next, out, drawn] = f(m)
         if (meter !== undefined) Meter.saw(meter, m.status, next, drawn, kind)
         return Effect.gen(function*() {
-          yield* SubscriptionRef.set(state, stateOf(next))
+          const said = stateOf(next)
+          if (!sameState(SubscriptionRef.getUnsafe(state), said)) yield* SubscriptionRef.set(state, said)
           if (drawn) yield* PubSub.publish(frames, draw(next, yield* reducedNow))
           if (out.length > 0) yield* PubSub.publishAll(events, out)
+          yield* next.status === "playing" ? Latch.open(playing) : Latch.close(playing)
           return next
         })
       })
@@ -247,8 +270,27 @@ export const make: (
     if (first.status === "playing") yield* SynchronizedRef.set(model, { ...first, last: started })
     if (meter !== undefined && first.status === "playing") Meter.begin(meter, Meter.millisOf(meter.clock))
     yield* PubSub.publish(frames, draw(first, yield* reducedNow))
-    // The timeline plays to each tick's own time (when it was due); the meter times the frame as it is drawn.
-    yield* clock.ticks.pipe(Stream.runForEach((now) => update((m) => advance(m, now), "tick")), Effect.forkScoped)
+    // The timeline plays to each tick's own time (when it was due); the meter times the frame as it is drawn. The clock is
+    // read while it plays and let go at the first tick that finds it stopped; played on, it is read afresh, from the
+    // first tick past the time play went on from (a paced clock's first is that time itself: nothing has moved by then).
+    yield* Effect.gen(function*() {
+      for (let from = -Infinity;;) {
+        let stopped = false
+        yield* clock.ticks.pipe(
+          Stream.dropWhile((now) => now <= from),
+          Stream.runForEachWhile((now) =>
+            Effect.map(update((m) => advance(m, now), "tick"), () => {
+              stopped = !Latch.isOpen(playing)
+              return !stopped
+            })
+          )
+        )
+        // A clock whose ticks end of themselves has no more to give.
+        if (!stopped) return
+        yield* Latch.await(playing)
+        from = yield* SynchronizedRef.modify(model, (m) => [m.last ?? -Infinity, m])
+      }
+    }).pipe(Effect.forkScoped)
     const fields = {
       state,
       frames: Stream.fromPubSub(frames),

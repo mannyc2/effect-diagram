@@ -20,6 +20,7 @@ import * as String from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
 import * as Bundle from "../../src/dev/bundle.ts"
 import * as Dev from "../../src/dev/command.ts"
+import * as Flame from "../../src/dev/flamegraph.ts"
 import * as Questions from "../../src/dev/questions.ts"
 
 /** Files and paths, and a client that refuses: no question here may reach the network. */
@@ -122,10 +123,21 @@ const UNICODE: Observe.TraceBundle = {
   spans: Array.map(BEFORE.spans, (s) => ({ ...s, name: `${s.name} → µ` }))
 }
 
+/**
+ * The first run with its clock anchor: its spans' clock read 150 ms after its start at the moment the CPU profiler's
+ * clock read 5 s.
+ */
+const ANCHORED: Observe.TraceBundle = {
+  ...BEFORE,
+  meta: { [Flame.CLOCK_WALL_MS]: T0 + 150, [Flame.CLOCK_MONOTONIC_US]: 5_000_000 }
+}
+
 /** A reader of the runs by name, and of nothing else: a question's source without a file. */
 const RUNS: Questions.Read = (source) =>
   source === "before"
     ? Effect.succeed(BEFORE)
+    : source === "anchored"
+    ? Effect.succeed(ANCHORED)
     : source === "after"
     ? Effect.succeed(AFTER)
     : source === "unicode"
@@ -489,6 +501,27 @@ describe("what the questions take and what they write (src/dev/questions.ts)", (
         expect.objectContaining(sample("model"))
       ])
       expect(cpu.text).toContain("work a.ts:10")
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+
+  it.effect("flamegraph: a run's clock anchor lines the CPU profile up with its spans", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      // The profile starts at 5 s on the profiler's clock, which the anchor puts at 150 ms into the run: its three
+      // samples fall at 150, 151 and 152 ms, where only the model is open (d4 ends at 135.8, d5 starts at 162). Lined
+      // up by the earliest span instead, they would fall in the law, the model and d0.
+      const file = yield* jsonFile(folder, "late.cpuprofile", {
+        nodes: [
+          { id: 1, callFrame: { functionName: "(root)", url: "", lineNumber: -1 }, children: [2] },
+          { id: 2, callFrame: { functionName: "work", url: "file:///x/a.ts", lineNumber: 9 } }
+        ],
+        startTime: 5_000_000,
+        endTime: 5_003_000,
+        samples: [2, 2, 2],
+        timeDeltas: [0, 1000, 1000]
+      })
+      const cpu = yield* ask("flamegraph", { from: "anchored", cpuProfile: file })
+      expect(cpu).toMatchObject({ format: "cpu", count: 1, more: 0 })
+      expect(cpu.samples).toEqual([expect.objectContaining({ span: "model", samples: 3, ms: 3 })])
     }).pipe(Effect.scoped, Effect.provide(Services)))
 
   it.effect("flamegraph: a sampling heap profile's functions by the bytes allocated in them", () =>

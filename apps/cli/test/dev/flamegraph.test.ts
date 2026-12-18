@@ -77,6 +77,15 @@ describe("flamegraph", () => {
     expect(Flame.flamegraph([])).toEqual({ name: "all", total: 0, self: 0, count: 0, children: [] })
   })
 
+  it("counts a span of negative time, which a clock that stepped back records, as none", () => {
+    // B (2 ms, −5 ms) totalled −5 under A and took the root down with it.
+    expect(rows(Flame.flamegraph([span("A", "a", 0, 10), span("B", "b", 2, -5, { parent: "a" })]))).toEqual([
+      ["all", 10, 0, 2],
+      ["A", 10, 10, 1],
+      ["B", 0, 0, 1]
+    ])
+  })
+
   const forest = Arbitrary.array(
     Arbitrary.all([
       Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 30 }))),
@@ -173,6 +182,23 @@ describe("criticalPath", () => {
     expect(Array.map(path.steps, (s) => [s.id, s.self])).toEqual([["p", 10], ["b", 90]])
     expect(Flame.criticalPath([])).toEqual({ ms: 0, steps: [] })
   })
+
+  it("stays in the parent when the link's cause ended before the parent began", () => {
+    // P (100..200) starts C at 150, and C links to L (0..50, another trace). L ended 50 ms before P began, so P's own
+    // 100..150 held C up, not L: the path is P's 50 and C's 50, 100 ms. It jumped to L, 200 ms with a 50..100 gap.
+    const path = Flame.criticalPath([
+      span("P", "p", 100, 100),
+      span("C", "c", 150, 50, { parent: "p", links: [{ trace: "u", span: "l" }] }),
+      span("L", "l", 0, 50, { trace: "u" })
+    ])
+    expect(path).toEqual({
+      ms: 100,
+      steps: [
+        { id: "p", name: "P", start: 100, ms: 100, self: 50 },
+        { id: "c", name: "C", start: 150, ms: 50, self: 50 }
+      ]
+    })
+  })
 })
 
 const frame = (functionName: string, url: string, lineNumber: number) => ({ functionName, url, lineNumber })
@@ -194,17 +220,18 @@ describe("stitchCpu", () => {
     timeDeltas: [500, 2500, 1000, 1000, 4000]
   }
 
-  it("gives each sample to the innermost span open when it was taken", () => {
+  it("gives each sample to the innermost span open when it was taken, up to the span's end", () => {
     // Lined up with R's start: 1000.5 is R's (S has not begun), 1003, 1004 and 1005 are S's, and 1009 is R's again.
+    // The sample at 1005 lasts 4 ms, but S ends at 1006: it counts 1 ms to S (it counted all 4), so S has 1 + 1 + 1.
     expect(Flame.stitchCpu(stitched, profile)).toEqual([
+      { span: "r", name: "R", samples: 2, ms: 3.5, top: [{ fn: "work a.js:5", samples: 2 }] },
       {
         span: "s",
         name: "S",
         samples: 3,
-        ms: 6,
+        ms: 3,
         top: [{ fn: "helper b.js:10", samples: 2 }, { fn: "work a.js:5", samples: 1 }]
-      },
-      { span: "r", name: "R", samples: 2, ms: 3.5, top: [{ fn: "work a.js:5", samples: 2 }] }
+      }
     ])
   })
 
@@ -220,6 +247,51 @@ describe("stitchCpu", () => {
         top: [{ fn: "helper b.js:10", samples: 1 }, { fn: "work a.js:5", samples: 1 }]
       }
     ])
+  })
+
+  /** The profile on the profiler's own clock, 50 ms in, and a frame V8 knows no line of. */
+  const later: Flame.CpuProfile = {
+    ...profile,
+    nodes: [...profile.nodes, { id: 4, callFrame: frame("eval", "file:///repo/src/c.js", -1) }],
+    startTime: 50_000,
+    endTime: 60_000,
+    samples: [2, 3, 3, 4, 2]
+  }
+
+  it("places the profile by the clock anchor the bundle's meta holds", () => {
+    // The run read 1003 ms on the spans' clock when the profiler's read 50 000 µs: the offset is 1003 − 50 = 953 ms.
+    // The samples fall at 1003.5 (work, 2.5 ms, all in S, which ends at 1006), 1006 (helper, R's: S has ended),
+    // 1007 (helper), 1008 (eval, 4 ms, of which R, ending at 1010, has 2) and 1012 (after R). eval's frame has no
+    // line, so it is named by its file alone (it read `c.js:0`).
+    const meta = { pid: 7, [Flame.CLOCK_WALL_MS]: 1003, [Flame.CLOCK_MONOTONIC_US]: 50_000 }
+    expect(Flame.clockOffsetMs(meta)).toBe(953)
+    expect(Flame.stitchCpu(stitched, later, { meta })).toEqual([
+      {
+        span: "r",
+        name: "R",
+        samples: 3,
+        ms: 4,
+        top: [{ fn: "helper b.js:10", samples: 2 }, { fn: "eval c.js", samples: 1 }]
+      },
+      { span: "s", name: "S", samples: 1, ms: 2.5, top: [{ fn: "work a.js:5", samples: 1 }] }
+    ])
+    // An offset given wins over the anchor.
+    expect(Flame.stitchCpu(stitched, later, { meta, offsetMs: 1006 - 50 }))
+      .toEqual(Flame.stitchCpu(stitched, profile, { offsetMs: 1006 }))
+  })
+
+  it("lines the profile up with the earliest span when the meta holds no anchor, or half of one", () => {
+    const lined = Flame.stitchCpu(stitched, later)
+    expect(Flame.stitchCpu(stitched, later, { meta: { pid: 7 } })).toEqual(lined)
+    expect(Flame.stitchCpu(stitched, later, { meta: { [Flame.CLOCK_WALL_MS]: 1003 } })).toEqual(lined)
+    expect(Flame.clockOffsetMs({ [Flame.CLOCK_WALL_MS]: "1003", [Flame.CLOCK_MONOTONIC_US]: 50_000 })).toBeUndefined()
+    expect(Flame.clockOffsetMs(undefined)).toBeUndefined()
+  })
+
+  it("takes a profile that took no samples, and gives no rows", () => {
+    // `samples` and `timeDeltas` left out, as a profile of nothing has them: reading their length threw.
+    const empty: Flame.CpuProfile = { nodes: profile.nodes, startTime: 0, endTime: 0 }
+    expect(Flame.stitchCpu(stitched, empty)).toEqual([])
   })
 })
 
@@ -284,7 +356,9 @@ describe("flameSvg", () => {
   it("draws a self-contained icicle, a tooltip on each bar, every name escaped", () => {
     const graph = Flame.flamegraph([...spans, span("<b>&\"x'", "e", 300, 30)])
     const svg = Flame.flameSvg(graph, { width: 600, title: "run <1>" })
-    expect(String.startsWith(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"600\"")).toBe(true)
+    expect(String.startsWith(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"ed-flame\" width=\"600\"")).toBe(
+      true
+    )
     expect(String.endsWith(svg, "</svg>")).toBe(true)
     // The root, A, B, C, D and the escaped one: a bar and a tooltip each, and the background.
     expect(String.split(svg, "<title>").length - 1).toBe(6)
@@ -305,5 +379,39 @@ describe("flameSvg", () => {
     expect(svg).toContain("fill=\"rgb(255,45,45)\"")
     expect(svg).toContain("fill=\"rgb(45,45,255)\"")
     expect(svg).toContain("+30 ms")
+  })
+
+  it("scales a differential's colours by the changes below the root, which sums them", () => {
+    // X and Z each grew by 30, the root by 60. By the root's change they were half as deep, rgb(255,140,140).
+    const a = node("all", 100, [node("X", 50), node("Z", 50)])
+    const b = node("all", 160, [node("X", 80), node("Z", 80)])
+    const svg = Flame.flameSvg(Flame.differential(a, b), { differential: true })
+    expect(String.split(svg, "fill=\"rgb(255,45,45)\"").length - 1).toBe(3)
+    expect(svg).not.toContain("rgb(255,140,140)")
+  })
+
+  it("scopes its stylesheet to its own class, so an inline SVG styles nothing else on the page", () => {
+    const svg = Flame.flameSvg(Flame.flamegraph(spans), { title: "t" })
+    const sheet = /<style>(.*)<\/style>/.exec(svg)?.[1] ?? ""
+    const selectors = Array.map(
+      Array.filter(String.split(sheet, "}"), (rule) => rule !== ""),
+      (rule) => String.split(rule, "{")[0]
+    )
+    expect(selectors).toEqual([".ed-flame text", ".ed-flame .title", ".ed-flame rect"])
+  })
+
+  it("gives a child of no time, or less, no width and moves nothing along", () => {
+    // "neg" (−50) came first and moved Y 290 px left of its parent, off the drawing.
+    const svg = Flame.flameSvg(node("all", 100, [node("neg", -50), node("Y", 100)]), { width: 600 })
+    expect(svg).not.toContain("x=\"-")
+    expect(String.split(svg, "<rect x=\"10\" y=\"28\" width=\"580\"").length - 1).toBe(1)
+    expect(svg).not.toContain("neg")
+  })
+
+  it("leaves out the characters XML does not allow", () => {
+    // A name with a NUL, a bell, U+FFFE and a lone surrogate: an XML parser rejects the whole SVG for any of them.
+    const svg = Flame.flameSvg(Flame.flamegraph([span("a\u0000b\u0007c\uFFFEd\uD800e", "x", 0, 10)]), { width: 600 })
+    expect(svg).toContain("<text x=\"13\" y=\"41\">abcde</text>")
+    expect(Array.filter(["\u0000", "\u0007", "\uFFFE", "\uD800"], (c) => String.includes(c)(svg))).toEqual([])
   })
 })

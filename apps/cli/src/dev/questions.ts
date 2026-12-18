@@ -282,12 +282,10 @@ const cpuOf = Effect.fn("effect-diagram/dev/cpuOf")(function*(input: FlameInput,
   if ("head" in profile || "snapshot" in profile) {
     return yield* wrongKind("cpuProfile", file, "a CPU profile (.cpuprofile)")
   }
-  const spans = (yield* load(input.from)).spans
-  const rows = Flame.stitchCpu(spans, {
-    ...profile,
-    samples: profile.samples ?? [],
-    timeDeltas: profile.timeDeltas ?? []
-  })
+  // The run's clock anchor (`Flame.CLOCK_WALL_MS`, `Flame.CLOCK_MONOTONIC_US` in its meta) lines the profile up with
+  // its spans; a run without one is lined up by its earliest span.
+  const run = yield* load(input.from)
+  const rows = Flame.stitchCpu(run.spans, profile, { meta: run.meta })
   const shown = Array.take(rows, input.limit ?? PROFILE_ROWS)
   const text = Text.table(
     ["span", "name", "samples", "ms", "functions"],

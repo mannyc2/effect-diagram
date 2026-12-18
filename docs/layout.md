@@ -110,7 +110,7 @@ entries resolve), `bench/gates/pure.ts` (LAY-08).
 
 - Public modules are `PascalCase.ts` at the top of `src/`. Internal modules are `camelCase.ts` under
   `src/internal/<domain>/`, where `<domain>` names a group's concern (`model`, `layout`, `scene`, `look`, `motion`,
-  `drag`, `formats`, `board`, `agent`, `cli`, `testing`, `run`, `kits`).
+  `drag`, `formats`, `board`, `agent`, `cli`, `testing`, `run`, `kits`, `observe`).
 - Under `src/ui/`, past its two entries (`BoardView.ts` for `effect-diagram/ui`, `testing.ts` for
   `effect-diagram/ui/testing`), files are `camelCase.ts`, in folders named for what they draw (`ui/drawing/`,
   `ui/board/`). They import `effect/ui`, so they live there, not under `internal/` (LAY-08).

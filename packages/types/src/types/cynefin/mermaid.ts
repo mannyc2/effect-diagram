@@ -29,7 +29,6 @@ type State = ReturnType<typeof init>
 
 const NAMES: ReadonlyArray<string> = ["complex", "complicated", "clear", "chaotic", "confusion"]
 const isName = (s: string | undefined): s is Name => NAMES.includes(s ?? "")
-const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g
 const MOVE = /^(\w+)\s*-->\s*(\w+)\s*(?::\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'))?$/
 const ESCAPES: Readonly<Record<string, string>> = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "0": "\0" }
 const unq = (q: string) => R.unquote(q, { single: "\\", escapes: ESCAPES })
@@ -63,12 +62,13 @@ const line = /*#__PURE__*/ R.stmt<State>((s, raw, cx) => {
     s.domain = word
     body = rest ?? ""
   }
+  const strings = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g
   // pattern-exception: PAT-04 — a domain line's quoted items (bench: parse of 5e.3's types 1.027 with this and three more regex calls through effect/String, 1.013 native)
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const items = body.match(STRINGS) ?? []
+  const items = body.match(strings) ?? []
   // pattern-exception: PAT-04 — what a domain line holds besides its items (bench: parse of 5e.3's types 1.027 with this and three more regex calls through effect/String, 1.013 native)
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  if (String.trim(body.replace(STRINGS, "")) !== "") {
+  if (String.trim(body.replace(strings, "")) !== "") {
     return cx.fail("expected a domain, quoted items, a move or a title")
   }
   if (items.length === 0) return

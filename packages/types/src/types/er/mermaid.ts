@@ -51,7 +51,6 @@ const REL = /*#__PURE__*/ (() => {
 })()
 const ENTITY = /^("[^"]*"|[^\s"|{}:[\]]+)\s*(?:\[\s*("[^"]*"|[^\]]*?)\s*\])?\s*(?::::([\w,-]+))?$/u
 const FRAME = /^("[^"]*"|\S+?)\s*(?:\[\s*("[^"]*"|[^\]]*?)\s*\])?$/
-const ATTR = /(`[^`]*`|[^\s"`]+)\s+(`[^`]*`|[^\s"`]+)((?:\s*,?\s*\b(?:PK|FK|UK)\b)*)(?:\s*"([^"]*)")?/gu
 const idOf = (raw: string) => R.idOf(raw, "entity")
 
 const mention = (s: State, id: string): void => {
@@ -239,7 +238,10 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
             const e = s.entities.get(cx.scope.id ?? "")
             if (!e) return
             const read = Array.map(
-              [...String.matchAll(globalThis.String(v["a"]), ATTR)],
+              [...String.matchAll(
+                globalThis.String(v["a"]),
+                /(`[^`]*`|[^\s"`]+)\s+(`[^`]*`|[^\s"`]+)((?:\s*,?\s*\b(?:PK|FK|UK)\b)*)(?:\s*"([^"]*)")?/gu
+              )],
               ([, type = "", name = "", keys = "", comment = ""]): Attr => {
                 const k = Array.filter(["PK", "FK", "UK"] as const, (key) => String.includes(keys, key))
                 return {

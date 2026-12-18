@@ -21,7 +21,6 @@ type Entry = { -readonly [K in keyof Model["entries"][number]]: Model["entries"]
 type State = R.TreeState<Entry>
 
 const LINE = /^(?:("[^"]*"|'[^']*')|(.+?))((?:\s+(?::::\s*[A-Za-z_][\w-]*|icon\([\w-]*(?::[\w-]+)?\)|##.*))*)$/s
-const ANNOTATION = /:::\s*([A-Za-z_][\w-]*)|icon\(([^)]*)\)|##(.*)/g
 const META = /^(?:title\s|accTitle\s*:|(accDescr)\s*:)\s*(.*)$/
 const QUOTE = /^["']|^icon\(|^:::|^##|^(?:title\s|acc(?:Title|Descr)\s*:)|\s(?::::|icon\(|##)|^\s|\s$|^$/
 const BRANCH = /[└┗├┣]/
@@ -53,7 +52,7 @@ const lines = (text: string): Array<Grammar.Line> => {
 }
 
 const annotate = (e: Entry, marks: string): void => {
-  for (const [, c, icon, note = ""] of String.matchAll(marks, ANNOTATION)) {
+  for (const [, c, icon, note = ""] of String.matchAll(marks, /:::\s*([A-Za-z_][\w-]*)|icon\(([^)]*)\)|##(.*)/g)) {
     if (c !== undefined) e.class = c
     else if (icon !== undefined) {
       if (icon === "" || icon === "none") delete e.icon

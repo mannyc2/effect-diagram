@@ -28,27 +28,32 @@ const KEYWORDS: Record<Notation, string> = {
   railroad: "railroad-beta", ebnf: "railroad-ebnf-beta", abnf: "railroad-abnf-beta", peg: "railroad-peg-beta"
 }
 const META = /^(?:title(?:\s+(.*))?|accTitle\s*:\s*(.*)|accDescr\s*(?::\s*(.*)|\{([^}]*)\}))$/s
-const WS = /\s+/y
-const PCT = /%%[^\n]*/y
-const STR = /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y
-const ID = /[A-Za-z_][\w-]*/y
-const BLOCK = /\/\*[\s\S]*?\*\//y
-// dprint-ignore: each notation's tokens, in order; "" is skipped, "=" names the token by its text
-const SPECS: Record<Notation, ReadonlyArray<readonly [string, RegExp]>> = {
-  railroad: [["", WS], ["", PCT], ["", BLOCK], ["str", STR], ["id", ID], ["=", /[=;(),]/y]],
-  ebnf: [
-    ["", WS], ["", PCT], ["", /\(\*[\s\S]*?\*\)/y], ["", BLOCK],
-    ["special", /\?(?=[^?;]*[^?\s;][^?;]*\?)[^?;]*\?/y], ["str", STR], ["id", ID], ["=", /::=|[=;|,()[\]{}?*+-]/y]
+type Specs = ReadonlyArray<readonly [string, RegExp]>
+const ws = (): Specs => [["", /\s+/y], ["", /%%[^\n]*/y]]
+const str = () => /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/y
+const id = () => /[A-Za-z_][\w-]*/y
+const block = () => /\/\*[\s\S]*?\*\//y
+/**
+ * Each notation's tokens, in order; "" is skipped, "=" names the token by its text. Made for each text scanned: an
+ * expression keeps its place in the text (`lastIndex`).
+ */
+// dprint-ignore: tables
+const SPECS: Record<Notation, () => Specs> = {
+  railroad: () => [...ws(), ["", block()], ["str", str()], ["id", id()], ["=", /[=;(),]/y]],
+  ebnf: () => [
+    ...ws(), ["", /\(\*[\s\S]*?\*\)/y], ["", block()],
+    ["special", /\?(?=[^?;]*[^?\s;][^?;]*\?)[^?;]*\?/y], ["str", str()], ["id", id()], ["=", /::=|[=;|,()[\]{}?*+-]/y]
   ],
-  abnf: [
-    ["", WS], ["", PCT], ["", /;[ \t]*[^\s][^\n]*/y], ["str", /"[^"\n]*"/y],
+  abnf: () => [
+    ...ws(), ["", /;[ \t]*[^\s][^\n]*/y], ["str", /"[^"\n]*"/y],
     ["num", /%[xXdDbB][0-9A-Fa-f]+(?:-[0-9A-Fa-f]+|(?:\.[0-9A-Fa-f]+)+)?/y],
     ["rep", /\d*\*\d*|\d+/y], ["id", /[A-Za-z][A-Za-z0-9-]*/y], ["=", /[=/()[\];]/y]
   ],
-  peg: [["", WS], ["", PCT], ["", /#[^\n]*/y], ["str", STR], ["id", ID], ["=", /<-|[;/&!?*+().]/y]]
+  peg: () => [...ws(), ["", /#[^\n]*/y], ["str", str()], ["id", id()], ["=", /<-|[;/&!?*+().]/y]]
 }
 
-const scan = (src: string, specs: ReadonlyArray<readonly [string, RegExp]>): Array<Tok> => {
+const scan = (src: string, notation: Notation): Array<Tok> => {
+  const specs = SPECS[notation]()
   const out: Array<Tok> = []
   for (let at = 0; at < src.length;) {
     let hit: Tok = { k: "bad", v: src[at] ?? "", at }
@@ -250,7 +255,7 @@ const statement = /*#__PURE__*/ R.stmt<Model>((m, raw, cx) => {
     return { ...m, title: quoted ? (m.notation === "abnf" ? String.slice(q, 1, -1) : unescape(q)) : q }
   }
   const notation = m.notation ?? NOTATION
-  const c = cursor(scan(t, SPECS[notation]), cx)
+  const c = cursor(scan(t, notation), cx)
   const name = c.take("id")
   if (name === undefined) return
   if (c.take(...(notation === "peg" ? ["<-"] : notation === "ebnf" ? ["=", "::="] : ["="])) === undefined) return
@@ -279,7 +284,7 @@ const lines = (text: string): Array<Grammar.Line> => {
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
   const lineAt = (at: number) => i + 1 + (String.slice(rest, 0, at).match(/\n/g)?.length ?? 0)
   let from: number | undefined
-  for (const tok of scan(rest, SPECS[notationOf(String.trim(out[0]?.text ?? ""))])) {
+  for (const tok of scan(rest, notationOf(String.trim(out[0]?.text ?? "")))) {
     from ??= tok.at
     if (tok.k !== ";") continue
     out.push({ line: lineAt(from), endLine: lineAt(tok.at), text: String.slice(rest, from, tok.at + 1) })

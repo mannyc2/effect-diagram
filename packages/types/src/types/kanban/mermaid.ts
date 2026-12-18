@@ -16,7 +16,6 @@ import type { Card, Kanban } from "./model.ts"
 import { placesIn } from "./places.ts"
 
 const NODE = /^([^\s[\](){}@"]*)\s*(?:[[({]+\s*("[^"]*"|[^\])}]*?)\s*[\])}]+)?\s*(?:@\{([\s\S]*)\})?$/
-const META = /(\w+)\s*:\s*('(?:[^']|'')*'|"[^"]*"|[^,}]*)/g
 /** A value's quotes taken off: a single-quoted one's doubled quotes undone, then a double-quoted one's, as written. */
 const unq = (v: string) => {
   const t = String.trim(v)
@@ -37,7 +36,10 @@ const node = /*#__PURE__*/ R.stmt<Kanban>((m, raw, cx) => {
   const [, id = "", words, data] = NODE.exec(raw) ?? []
   if (id === "" && words === undefined) return cx.fail(`"${raw}" is no node: write id[words]`)
   const meta: Record<string, string> = Record.fromEntries(
-    Array.map([...String.matchAll(data ?? "", META)], ([, k = "", x = ""]) => [k, unq(x)])
+    Array.map(
+      [...String.matchAll(data ?? "", /(\w+)\s*:\s*('(?:[^']|'')*'|"[^"]*"|[^,}]*)/g)],
+      ([, k = "", x = ""]) => [k, unq(x)]
+    )
   )
   for (const k of Record.keys(meta)) {
     if (!/^(ticket|assigned|priority|label|order)$/.test(k)) R.lossy(cx, `${k} is not kept`)

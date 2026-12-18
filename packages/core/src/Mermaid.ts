@@ -76,7 +76,6 @@ const NEWLINE = /\r?\n/
 const FENCE = /^[ \t]*---[ \t]*$/
 const DIRECTIVE = /^\s*%%\{/
 const BLOCK_SCALAR = /(?:^[^#]*?:\s*|\s*-\s+)[|>][+-]?\d*[+-]?\s*(?:#.*)?$/
-const YAML_ESC = /\\(?:["\\/bfnrt0aveN_LP ]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})|[\\"]/g
 
 const prob = (code: "syntax" | "lossy" | "unsupported", message: string, span?: Span): Prob =>
   Problem.make(code, "", message, { severity: code === "lossy" ? "info" : "error", ...(span ? { span } : {}) })
@@ -90,7 +89,8 @@ const spanOf = (line: number, endLine: number, endColumn: number): Span => ({ li
 
 /** s3-5: folds under-indented multi-line double-quoted YAML values onto one line while preserving valid escapes. */
 const foldQuoted = (yaml: string): string => {
-  const raw = String.split(yaml, /\r?\n/)
+  const escapes = /\\(?:["\\/bfnrt0aveN_LP ]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})|[\\"]/g
+  const raw = String.split(yaml, NEWLINE)
   const out: Array<string> = []
   for (let i = 0; i < raw.length; i++) {
     const open = /^(\s*[^\s#"'][^"']*?:\s+)"((?:[^"\\]|\\.)*)$/.exec(raw[i] ?? "")
@@ -104,7 +104,7 @@ const foldQuoted = (yaml: string): string => {
       )
       // pattern-exception: PAT-04 — a lone quote or backslash escaped, an escape kept (no Effect form: String.replace takes no replacer function)
       // oxlint-disable-next-line effecttsgo/prefer-effect-string
-      out.push(`${open[1]}"${text.replace(YAML_ESC, (m) => (m.length > 1 ? m : `\\${m}`))}"`)
+      out.push(`${open[1]}"${text.replace(escapes, (m) => (m.length > 1 ? m : `\\${m}`))}"`)
       i = end.value
     }
   }

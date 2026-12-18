@@ -79,12 +79,11 @@ const putAll = (o: object, entries: ReadonlyArray<readonly [string, string | und
   for (const [k, v] of entries) put(o, k, v)
 }
 
-const ARG = /\s*(?:"([^"]*)"\s*|\$(\w+)\s*=\s*"([^"]*)"\s*|([^,]*))(?:,|$)/y
 const fields = (cx: Cx, kw: string, raw: string, places: ReadonlyArray<string>, kept: ReadonlyArray<string>) => {
   const f: Record<string, string | undefined> = {}
-  ARG.lastIndex = 0
-  for (let i = 0; ARG.lastIndex < raw.length; i++) {
-    const a = ARG.exec(raw)
+  const arg = /\s*(?:"([^"]*)"\s*|\$(\w+)\s*=\s*"([^"]*)"\s*|([^,]*))(?:,|$)/y
+  for (let i = 0; arg.lastIndex < raw.length; i++) {
+    const a = arg.exec(raw)
     if (!a) return R.expected(cx, "an argument")
     const key = a[2] === undefined || kw === "UpdateLayoutConfig" ? places[i] : a[2]
     const value = R.clean(a[1] ?? a[3] ?? a[4] ?? "")

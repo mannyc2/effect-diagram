@@ -19,7 +19,8 @@ type Kind = "id" | "word" | "label" | "number" | "value" | "," | ":"
 type Token = { readonly kind: Kind; readonly text: string }
 type Cx = Grammar.Context<Venn>
 
-const LEX: ReadonlyArray<readonly [RegExp, Kind | "skip"]> = [
+/** The tokens in order, made for each text read: an expression keeps its place in the text (`lastIndex`). */
+const tokenRules = (): ReadonlyArray<readonly [RegExp, Kind | "skip"]> => [
   [/[ \t]+/y, "skip"],
   [/(?:venn-beta|set|union|text|style)(?![\w-])/iy, "word"],
   [/rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*[\d.]+\s*)?\)/iy, "value"],
@@ -33,10 +34,11 @@ const LEX: ReadonlyArray<readonly [RegExp, Kind | "skip"]> = [
 ]
 
 const lex = (s: string): Result.Result<Array<Token>, string> => {
+  const rules = tokenRules()
   const out: Array<Token> = []
   for (let at = 0; at < s.length;) {
     let hit: { readonly kind: Kind | "skip"; readonly m: RegExpExecArray } | undefined
-    for (const [re, kind] of LEX) {
+    for (const [re, kind] of rules) {
       re.lastIndex = at
       const m = re.exec(s)
       if (m !== null) {

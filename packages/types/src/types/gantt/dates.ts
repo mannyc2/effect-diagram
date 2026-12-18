@@ -27,7 +27,8 @@ import type { Gantt } from "./model.ts"
 
 export const DURATION = /^(\d+(?:\.\d+)?)(ms|[Mdhmswy])$/
 
-const TOKENS =
+/** A format's tokens, the expression made for each search: it keeps its place in the format (`lastIndex`). */
+const tokens = () =>
   /\[([^\]]*)\]|YYYY|YY|MMMM|MMM|MM|M|Do|DD|D|dddd|ddd|dd|d|HH|H|hh|h|kk|k|mm|m|ss|s|SSS|SS|S|A|a|ZZ|Z|X|x|Q|WW|W|GGGG/g
 const DEFAULT = "YYYY-MM-DDTHH:mm:ssZ"
 const SUFFIX = ["th", "st", "nd", "rd"]
@@ -60,7 +61,7 @@ export const format = (t: number, template: string): string => {
   const f = fields(t)
   // pattern-exception: PAT-04 — each format token written from the date (no Effect form: String.replace takes no replacer function)
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  return (template || DEFAULT).replace(TOKENS, (token: string, literal: string | undefined) => {
+  return (template || DEFAULT).replace(tokens(), (token: string, literal: string | undefined) => {
     const write = D3[token]
     return literal ?? (write === undefined ? OWN[token]?.(f) ?? token : write(t))
   })
@@ -140,7 +141,7 @@ const compile = (tpl: string): readonly [string, ReadonlyArray<(r: Read, v: stri
   let source = ""
   let last = 0
   let varRun = 0
-  for (const m of String.matchAll(tpl, TOKENS)) {
+  for (const m of String.matchAll(tpl, tokens())) {
     const read = READ[m[0]]
     if (m[1] === undefined && read === undefined) return undefined
     const gap = String.slice(tpl, last, m.index)
@@ -194,7 +195,7 @@ export const parse = (text: string, template: string, ref: number): number | und
   let gi = 0
   // pattern-exception: PAT-04 — each token read back as written, to check the text was a date (no Effect form: String.replace takes no replacer function)
   // oxlint-disable-next-line effecttsgo/prefer-effect-string
-  const check = tpl.replace(TOKENS, (token: string, literal: string | undefined) => {
+  const check = tpl.replace(tokens(), (token: string, literal: string | undefined) => {
     if (literal !== undefined) return literal
     const raw = found[++gi] ?? ""
     if (token === "Z" || token === "ZZ") return raw
@@ -294,7 +295,7 @@ const templatePlan = (
   inDays: Array<number>
 ): { readonly allIncluded: boolean; readonly allExcluded: boolean; readonly hasFallback: boolean } => {
   if (tpl === "YYYY-MM-DD") return { allIncluded: false, allExcluded: false, hasFallback: false }
-  const active = Array.filter(Array.fromIterable(String.matchAll(tpl, TOKENS)), (m) => m[1] === undefined)
+  const active = Array.filter(Array.fromIterable(String.matchAll(tpl, tokens())), (m) => m[1] === undefined)
   if (active.length === 0) {
     const literal = String.toLowerCase(format(0, tpl))
     return { allIncluded: includes.has(literal), allExcluded: excludes.has(literal), hasFallback: false }

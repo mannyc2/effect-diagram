@@ -25,6 +25,7 @@ type End = NonNullable<Edge["head"]>
 
 const init = () => ({
   ...R.titled(),
+  scan: scanners(),
   layout: R.opt<Layout.Settings>(),
   nodeList: R.arr<Node>(),
   edgeList: R.arr<Edge>(),
@@ -126,17 +127,17 @@ const CURVES: Readonly<Record<string, NonNullable<Layout.Settings["routes"]>>> =
   linear: "straight", step: "orthogonal", stepBefore: "orthogonal", stepAfter: "orthogonal"
 }
 
-const ID = /[\p{L}\p{N}_.](?:[\p{L}\p{N}_.]|-(?=[\p{L}\p{N}_]))*/uy
-const CLS = /:::([\p{L}\p{N}_-]+)/uy
-const EDGE_ID = /([\p{L}\p{N}_][\p{L}\p{N}_.-]*)@(?=[-=~.<ox])/uy
-const LINK = /([<ox]?)(?:(-{2,})([->ox])|(={2,})([=>ox])|-?(\.+)-([>ox]?)|(~{3,}))/y
-const OPEN = /([<ox]?)(--|==|-\.)/y
-const CLOSE_DASH = /\s*(-{2,})([->ox])/g
-const CLOSE: Readonly<Record<string, RegExp>> = {
-  "--": CLOSE_DASH,
-  "==": /\s*(={2,})([=>ox])/g,
-  "-.": /\s*(\.+)-([>ox]?)/g
-}
+/** What a statement is read with, made for each parse: an expression keeps its place in the text (`lastIndex`). */
+const scanners = () => ({
+  id: /[\p{L}\p{N}_.](?:[\p{L}\p{N}_.]|-(?=[\p{L}\p{N}_]))*/uy,
+  cls: /:::([\p{L}\p{N}_-]+)/uy,
+  edgeId: /([\p{L}\p{N}_][\p{L}\p{N}_.-]*)@(?=[-=~.<ox])/uy,
+  link: /([<ox]?)(?:(-{2,})([->ox])|(={2,})([=>ox])|-?(\.+)-([>ox]?)|(~{3,}))/y,
+  open: /([<ox]?)(--|==|-\.)/y,
+  dash: /\s*(-{2,})([->ox])/g,
+  thick: /\s*(={2,})([=>ox])/g,
+  dots: /\s*(\.+)-([>ox]?)/g
+})
 const END: Readonly<Record<string, End>> = { ">": "arrow", "<": "arrow", o: "circle", x: "cross" }
 
 interface Link {
@@ -236,7 +237,7 @@ const statement = (text: string, s: State, cx: Cx): void => {
     return isNode
   }
   const vertex = (): string | undefined => {
-    const id = sticky(ID)?.[0]
+    const id = sticky(s.scan.id)?.[0]
     if (id === undefined) return fail("a node id")
     const cur = readBracket(id)
     if (cur === undefined) return undefined
@@ -245,7 +246,7 @@ const statement = (text: string, s: State, cx: Cx): void => {
       if (keep === undefined) return undefined
       if (!keep) return id
     }
-    const cls = sticky(CLS)?.[1]
+    const cls = sticky(s.scan.cls)?.[1]
     if (!s.nodes.has(id) && s.groups.has(id) && cur.label === undefined && cur.shape === undefined) return id
     const n = R.ensure(
       s.nodes,
@@ -283,10 +284,10 @@ const statement = (text: string, s: State, cx: Cx): void => {
     return out
   }
   const inlineLink = (): Link | undefined => {
-    const open = sticky(OPEN)
+    const open = sticky(s.scan.open)
     if (open === null) return fail("a link")
     const [, tail = "", kind = "--"] = open
-    const close = CLOSE[kind] ?? CLOSE_DASH
+    const close = kind === "==" ? s.scan.thick : kind === "-." ? s.scan.dots : s.scan.dash
     close.lastIndex = i
     const c = close.exec(text)
     if (c === null) return fail("the end of the link's label")
@@ -302,8 +303,8 @@ const statement = (text: string, s: State, cx: Cx): void => {
     }
   }
   const link = (): Link | undefined => {
-    const id = sticky(EDGE_ID)?.[1]
-    const m = sticky(LINK)
+    const id = sticky(s.scan.edgeId)?.[1]
+    const m = sticky(s.scan.link)
     const out = m !== null ? tokenLink(m) : inlineLink()
     if (out === undefined) return undefined
     ws()

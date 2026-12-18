@@ -42,7 +42,6 @@ type Cx = Grammar.Context<State>
 const ID = /^[\p{L}\p{N}_.][\p{L}\p{N}_.-]*$/u
 const KEYWORDS = /^(commit|branch|checkout|switch|merge|cherry-pick|gitGraph|title|acc\w+|NORMAL|REVERSE|HIGHLIGHT)$/
 const KINDS: Record<string, Commit["kind"] | null> = { NORMAL: null, REVERSE: "reverse", HIGHLIGHT: "highlight" }
-const TOKEN = /\s*(?:(\w+)\s*:\s*)?("[^"]*"|[^\s":]+)/y
 const slug = (t: string) => (ID.test(t) ? t : R.dashSlug(t, "x"))
 const fresh = (text: string, taken: ReadonlyArray<{ readonly id?: string | undefined }>) => {
   const base = slug(text)
@@ -53,12 +52,12 @@ const fresh = (text: string, taken: ReadonlyArray<{ readonly id?: string | undef
 
 const tokens = (rest: string, cx: Cx): Array<Tok> | undefined => {
   const out: Array<Tok> = []
-  TOKEN.lastIndex = 0
+  const token = /\s*(?:(\w+)\s*:\s*)?("[^"]*"|[^\s":]+)/y
   let end = 0
-  for (let t = TOKEN.exec(rest); t !== null; t = TOKEN.exec(rest)) {
+  for (let t = token.exec(rest); t !== null; t = token.exec(rest)) {
     const raw = t[2] ?? ""
     out.push([t[1] ?? "", R.unquote(raw, { escapes: false }), String.startsWith(raw, "\"")])
-    end = TOKEN.lastIndex
+    end = token.lastIndex
   }
   const left = String.trim(String.slice(rest, end))
   if (left !== "") {

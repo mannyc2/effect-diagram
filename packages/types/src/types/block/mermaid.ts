@@ -23,6 +23,7 @@ type Shape = NonNullable<B["shape"]>
 type Point = NonNullable<B["points"]>[number]
 const init = () => ({
   ...R.titled(),
+  scan: scanners(),
   columns: R.opt<number>(),
   n: 0,
   blocks: R.arr<B>(),
@@ -46,18 +47,19 @@ const SHAPES: ReadonlyArray<Shape> = [
 const WAYS: ReadonlyArray<Point> = ["right", "left", "up", "down", "x", "y"]
 const ID = "[\\p{L}\\p{N}_](?:[\\p{L}\\p{N}_.]|-(?=[\\p{L}\\p{N}_]))*"
 const NODE = /*#__PURE__*/ (() =>
-  new RegExp.RegExp(
-    `(${ID})(?:${
-      Array.join(
-        Array.map(R.BRACKETS, ([o, c]) => `${RegExp.escape(o)}\\s*("[^"]*"|[^"]*?)\\s*${RegExp.escape(c)}`),
-        "|"
-      )
-    }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`,
-    "uy"
-  ))()
-const EDGE =
-  /([<xo]?)(?:(--|==|-\.)\s*("[^"]*"|[^\s"-][^"]*?)\s*(-{2,}|={2,}|\.+-)|(-{3,}|-{2}(?=[>xo])|={2,}|-?\.+-))([>xo]?)(?:\s*\|([^|]*)\|)?/y
-const SPACE = /space(?::(\S+))?(?![\p{L}\p{N}_.-])/uy
+  `(${ID})(?:${
+    Array.join(
+      Array.map(R.BRACKETS, ([o, c]) => `${RegExp.escape(o)}\\s*("[^"]*"|[^"]*?)\\s*${RegExp.escape(c)}`),
+      "|"
+    )
+  }|<\\[\\s*("[^"]*"|[^"]*?)\\s*\\]>\\(([\\w\\s,]*)\\))?(?::(\\S*))?`)()
+/** What a line is read with, made for each parse: an expression keeps its place in the text (`lastIndex`). */
+const scanners = () => ({
+  node: new RegExp.RegExp(NODE, "uy"),
+  edge:
+    /([<xo]?)(?:(--|==|-\.)\s*("[^"]*"|[^\s"-][^"]*?)\s*(-{2,}|={2,}|\.+-)|(-{3,}|-{2}(?=[>xo])|={2,}|-?\.+-))([>xo]?)(?:\s*\|([^|]*)\|)?/y,
+  space: /space(?::(\S+))?(?![\p{L}\p{N}_.-])/uy
+})
 
 const count = (raw: string | undefined, cx: Cx): number | null | undefined => {
   if (raw === undefined) return undefined
@@ -123,6 +125,7 @@ const edgeOf = (e: RegExpExecArray, from: string, to: string): E => {
 }
 
 const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
+  const { edge: edgeRe, node: nodeRe, space: spaceRe } = s.scan
   const linked = /--|==|-\./.test(text)
   let at = 0
   let last: B | undefined
@@ -130,9 +133,9 @@ const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   for (;;) {
     while (/\s/.test(text[at] ?? "")) at++
     if (at >= text.length) break
-    EDGE.lastIndex = SPACE.lastIndex = NODE.lastIndex = at
-    const e = last === undefined || edge !== undefined ? null : EDGE.exec(text)
-    const gap = e !== null || edge !== undefined ? null : SPACE.exec(text)
+    edgeRe.lastIndex = spaceRe.lastIndex = nodeRe.lastIndex = at
+    const e = last === undefined || edge !== undefined ? null : edgeRe.exec(text)
+    const gap = e !== null || edge !== undefined ? null : spaceRe.exec(text)
     const addSpace = (rawSpan: string | undefined): boolean => {
       const span = count(rawSpan, cx)
       if (span === null) return false
@@ -144,15 +147,15 @@ const items = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
     }
     if (e !== null) {
       edge = e
-      at = EDGE.lastIndex
+      at = edgeRe.lastIndex
     } else if (gap !== null) {
       if (!addSpace(gap[1])) return
-      at = SPACE.lastIndex
+      at = spaceRe.lastIndex
       last = undefined
     } else {
-      const n = NODE.exec(text)
+      const n = nodeRe.exec(text)
       if (n === null) return R.expected(cx, `a block, found "${String.slice(text, at, at + 24)}"`)
-      at = NODE.lastIndex
+      at = nodeRe.lastIndex
       const b = named(s, cx, n, !linked)
       if (b === undefined) return
       if (edge !== undefined && last?.id !== undefined && b.id !== undefined) {
@@ -169,8 +172,8 @@ const opened = (anonymous: boolean): Grammar.Block<State, Scope> => ({
   open: {
     pattern: anonymous ? "block" : "block:{rest:Rest}",
     read: (s, v, cx) => {
-      NODE.lastIndex = 0
-      const n = anonymous ? undefined : NODE.exec(String.trim(globalThis.String(v["rest"])))
+      s.scan.node.lastIndex = 0
+      const n = anonymous ? undefined : s.scan.node.exec(String.trim(globalThis.String(v["rest"])))
       if (n === null) return R.expected(cx, "a group's id")
       const id = n?.[1] ?? `group-${++s.n}`
       const prior = s.byId.get(id)

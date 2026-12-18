@@ -21,6 +21,7 @@ type Flow = R.Mut<NonNullable<Model["flows"]>[number]>
 type Line = R.Mut<Model["lines"][number]>
 const init = () => ({
   ...R.graphHead(),
+  link: new RegExp(LINK, "uy"),
   steps: new Map<string, Step>(),
   flows: new Map<string, Flow>(),
   owner: new Map<string, string>(),
@@ -34,11 +35,9 @@ type Cx = Grammar.Context<State, R.Group>
 const KEYWORD = "agentflow-beta"
 const NAME = `[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*(?:-[\\p{L}\\p{N}_][\\p{L}\\p{N}_.]*)*`
 const NODE = `(${NAME})(?:\\s*\\[\\s*("[^"]*"|[^\\]]*?)\\s*\\])?(?:\\s*@\\{([^}]*)\\})?(?:\\s*:::\\s*([\\w,-]+))?`
-const LINK = /*#__PURE__*/ new RegExp(
-  `\\s*${NODE}(?:\\s*(?:(\\w+)@)?(?:--(?:\\s+|(?=[^-xo>\\s]))("[^"]*"|[^"\\s][^"]*?)\\s*)?` +
-    `(-{2,}[>xo]?|-\\.+-[>xo]?|={2,}[>xo]?)(?:\\s*\\|("[^"]*"|[^|]*)\\|)?)?`,
-  "uy"
-)
+/** A step and the line from it: the source of the expression each parse makes for itself (`State.link`). */
+const LINK = `\\s*${NODE}(?:\\s*(?:(\\w+)@)?(?:--(?:\\s+|(?=[^-xo>\\s]))("[^"]*"|[^"\\s][^"]*?)\\s*)?` +
+  `(-{2,}[>xo]?|-\\.+-[>xo]?|={2,}[>xo]?)(?:\\s*\\|("[^"]*"|[^|]*)\\|)?)?`
 const WHOLE = /*#__PURE__*/ new RegExp(`^\\s*${NODE}\\s*$`, "u")
 const ID = /*#__PURE__*/ new RegExp(`^${NAME}$`, "u")
 const isKind = /*#__PURE__*/ Schema.is(Kind)
@@ -91,14 +90,14 @@ const stmt = /*#__PURE__*/ R.stmt<State>((s, text, cx) => {
   let cur: Line | undefined = undefined
   let at: number = 0
   do {
-    LINK.lastIndex = at
-    const hit = LINK.exec(text)
+    s.link.lastIndex = at
+    const hit = s.link.exec(text)
     if (hit === null) return R.expected(cx, `a step, found "${String.trim(String.slice(text, at))}"`)
     const [, raw = "", label, m, classes, lid, said, arrow, piped] = hit
     const name = declare(s, cx, raw, label, m, classes)
     if (cur !== undefined) cx.track("lines", s.lines.push({ ...cur, to: name }) - 1)
     cur = arrow === undefined ? undefined : link(name, arrow, lid, said ?? piped)
-    at = LINK.lastIndex
+    at = s.link.lastIndex
   } while (cur !== undefined)
   if (String.trim(String.slice(text, at)) !== "") {
     R.expected(cx, `a line, found "${String.trim(String.slice(text, at))}"`)

@@ -131,15 +131,10 @@ const outside = (f: (x: number) => number, x: number, mode: Extrapolate): number
   }
 }
 
-/** A curve of a function of the duration: the function for the last duration asked is kept. */
+/** A curve of a function of the duration, asked for at each sample: a curve keeps nothing between samples. */
 const make = (spec: Curve["spec"], of: (durationMs: number) => (x: number) => number): Curve => {
-  let last: { readonly ms: number; readonly f: (x: number) => number } | undefined
-  const fOf = (ms: number) => {
-    if (last === undefined || last.ms !== ms) last = { ms, f: of(ms) }
-    return last.f
-  }
   const sample = (x: number, durationMs = 1000, extrapolate?: ExtrapolateOptions): number => {
-    const f = fOf(durationMs)
+    const f = of(durationMs)
     if (x < 0) return outside(f, x, extrapolate?.left ?? "clamp")
     if (x > 1) return outside(f, x, extrapolate?.right ?? "clamp")
     return f(x)
@@ -147,8 +142,12 @@ const make = (spec: Curve["spec"], of: (durationMs: number) => (x: number) => nu
   return Object.assign(Object.create(Proto), { [TypeId]: TypeId, spec, sample })
 }
 
-/** The curve a curve's data names. */
-export const fromSpec = (spec: CurveSpec): Curve => make(spec, (ms) => Curves.curveOf(spec, ms))
+/** The curve a curve's data names: its one function made here, or a timed spring's made for each duration asked. */
+export const fromSpec = (spec: CurveSpec): Curve => {
+  if (Curves.isTimed(spec)) return make(spec, (ms) => Curves.curveOf(spec, ms))
+  const f = Curves.curveOf(spec, 0)
+  return make(spec, () => f)
+}
 
 /** The curve that moves evenly. */
 export const linear: Curve = /*#__PURE__*/ fromSpec("linear")

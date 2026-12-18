@@ -10,7 +10,6 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import * as String from "effect/String"
 
 type Mark = Scene.Mark
 
@@ -23,20 +22,57 @@ export interface Contrast {
   readonly policy: "hold" | "crossfade"
 }
 
+/** Whether a value reads as a colour. */
+const reads = (v: string): boolean => Option.isSome(Color.toOklab(v))
+
 /** Whether a paint value is a colour to blend: it reads as one and names none of the palettes' tokens. */
 export const isLiteral = (v: string | undefined, tokens: (k: string) => boolean): v is string =>
-  v !== undefined && !tokens(v) && Option.isSome(Color.toOklab(v))
+  v !== undefined && !tokens(v) && reads(v)
 
-/** Colours blended by weight in `space` (OKLCH only for two); none when one does not read. */
-export const mixColors = (
-  colors: ReadonlyArray<string>,
+/** Colours read to be blended at any weights: as written, and in OKLab (none when one does not read). */
+export interface Shades {
+  readonly css: ReadonlyArray<string>
+  readonly labs: ReadonlyArray<Color.Oklab> | undefined
+}
+
+/** Colours read once, for `mixShades`. */
+export const shadesOf = (css: ReadonlyArray<string>): Shades => ({
+  css,
+  labs: Option.getOrUndefined(Option.all(Array.map(css, Color.toOklab)))
+})
+
+/**
+ * OKLab colours blended by weight, each at its alpha (premultiplied), as `Color.mixMany` blends the colours they were
+ * read from, and written as it writes them; none when the weights do not sum above zero or the counts differ.
+ */
+const mixLabs = (labs: ReadonlyArray<Color.Oklab>, weights: ReadonlyArray<number>): Option.Option<string> => {
+  if (labs.length === 0 || labs.length !== weights.length) return Option.none()
+  let total = 0
+  for (const w of weights) total += w
+  if (!(total > 0 && globalThis.Number.isFinite(total))) return Option.none()
+  let L = 0
+  let a = 0
+  let b = 0
+  let alpha = 0
+  for (const [i, lab] of labs.entries()) {
+    const k = ((weights[i] ?? 0) / total) * lab[3]
+    L += k * lab[0]
+    a += k * lab[1]
+    b += k * lab[2]
+    alpha += k
+  }
+  return Option.some(alpha > 0 ? Color.fromOklab(L / alpha, a / alpha, b / alpha, alpha) : Color.fromOklab(0, 0, 0, 0))
+}
+
+/** Colours read (`shadesOf`) blended by weight in `space` (OKLCH only for two); none when one does not read. */
+export const mixShades = (
+  { css, labs }: Shades,
   weights: ReadonlyArray<number>,
   space: Space = "oklab"
 ): Option.Option<string> => {
-  const a = colors[0]
-  const b = colors[1]
-  if (a === undefined) return Option.none()
-  if (colors.length === 2 && b !== undefined && space !== "oklab") {
+  const a = css[0]
+  const b = css[1]
+  if (css.length === 2 && a !== undefined && b !== undefined && space !== "oklab") {
     const wa = weights[0] ?? 0
     const wb = weights[1] ?? 0
     const sum = wa + wb
@@ -44,7 +80,45 @@ export const mixColors = (
       ? Color.mix(a, b, wb / sum, { space: "oklch", hue: space === "oklch-longer" ? "longer" : "shorter" })
       : Option.none()
   }
-  return Color.mixMany([a, ...colors.slice(1)], weights)
+  return labs === undefined ? Option.none() : mixLabs(labs, weights)
+}
+
+/** Some colours read, and the last mix made of them: its weights, its space and what it came to. */
+interface Mixed {
+  readonly shades: Shades
+  readonly weights: ReadonlyArray<number>
+  readonly space: Space
+  readonly out: Option.Option<string>
+}
+
+/** How many lists of colours `mixColors` keeps the last mix of: a drawing's are few, an author's stream unbounded. */
+const KEPT = 256
+
+/** The last mix of each list of colours: a frame's marks change colour together, so most ask for one just made. */
+const mixed = /*#__PURE__*/ new Map<string, Mixed>()
+
+/** Colours blended by weight in `space` (OKLCH only for two); none when one does not read. */
+export const mixColors = (
+  colors: ReadonlyArray<string>,
+  weights: ReadonlyArray<number>,
+  space: Space = "oklab"
+): Option.Option<string> => {
+  const key = Array.join(colors, "\u0000")
+  const last = mixed.get(key)
+  if (
+    last !== undefined && last.space === space && last.weights.length === weights.length &&
+    Array.every(weights, (w, i) => w === last.weights[i])
+  ) return last.out
+  const shades = last?.shades ?? shadesOf(colors)
+  const out = mixShades(shades, weights, space)
+  if (last === undefined && mixed.size >= KEPT) {
+    for (const oldest of mixed.keys()) {
+      mixed.delete(oldest)
+      break
+    }
+  }
+  mixed.set(key, { shades, weights, space, out })
+  return out
 }
 
 /**
@@ -61,7 +135,9 @@ export interface Paints {
 /** A text's 32-bit unsigned hash (`h * 31 + code point`, per code point): what a mix's token is named by. */
 const hashOf = (text: string): number => {
   let h = 0
-  for (const c of text) h = (h * 31 + Option.getOrElse(String.codePointAt(c, 0), () => 0)) >>> 0
+  // pattern-exception: PAT-04 — per character of every mix's name, every frame (bench: 225 ns a name through Effect's String and Option, 72 ns native)
+  // oxlint-disable-next-line effecttsgo/prefer-effect-string
+  for (const c of text) h = (h * 31 + (c.codePointAt(0) ?? 0)) >>> 0
   return h
 }
 
@@ -85,9 +161,9 @@ export const paintsOf = (
     swatchIn: (state, value) => {
       const own = states[state]?.palette ?? {}
       if (Record.has(own, value)) return own[value]
-      return Option.isSome(Color.toOklab(value)) ? { light: value } : undefined
+      return reads(value) ? { light: value } : undefined
     },
-    swatchOf: (value) => held(value) ?? (Option.isSome(Color.toOklab(value)) ? { light: value } : undefined),
+    swatchOf: (value) => held(value) ?? (reads(value) ? { light: value } : undefined),
     tokenOf: (swatch) => {
       let name = `mix-${hashOf(`${swatch.light} ${swatch.dark ?? swatch.light}`).toString(36)}`
       // A name another swatch already holds takes an `x` until it is free or holds this one.
@@ -102,18 +178,21 @@ export const paintsOf = (
   }
 }
 
+/** Swatches read to be blended at any weights, their light and their dark colours apart. */
+export interface Swatches {
+  readonly light: Shades
+  readonly dark: Shades
+}
+
 /**
- * Colours some of which name palette tokens, mixed by weight as each palette reads them: each value's swatch (a
- * token's in the palette of the state that paints with it, a written colour's its own) mixed light and dark apart,
- * under a token of the mix. None where a value reads as neither, or every one reads alike.
+ * Each value's swatch (a token's in the palette of the state that paints with it, a written colour's its own), read to
+ * be blended. None where a value reads as neither, or every one reads alike.
  */
-export const tokenMix = (
+export const swatchesOf = (
   values: ReadonlyArray<string | undefined>,
   states: ReadonlyArray<number>,
-  weights: ReadonlyArray<number>,
-  paints: Paints,
-  space: Space | undefined
-): string | undefined => {
+  paints: Pick<Paints, "swatchIn">
+): Swatches | undefined => {
   const swatches: Array<Scene.Swatch> = []
   for (const [j, v] of values.entries()) {
     const s = v === undefined ? undefined : paints.swatchIn(states[j] ?? -1, v)
@@ -122,11 +201,37 @@ export const tokenMix = (
   }
   const first = swatches[0]
   if (first === undefined || Array.every(swatches, (s) => sameSwatch(s, first))) return undefined
-  const light = mixColors(Array.map(swatches, (s) => s.light), weights, space)
-  const dark = mixColors(Array.map(swatches, (s) => s.dark ?? s.light), weights, space)
-  return Option.isSome(light) && Option.isSome(dark)
-    ? paints.tokenOf({ light: light.value, dark: dark.value })
-    : undefined
+  const light = shadesOf(Array.map(swatches, (s) => s.light))
+  return Array.every(swatches, (s) => s.dark === undefined || s.dark === s.light)
+    ? { light, dark: light }
+    : { light, dark: shadesOf(Array.map(swatches, (s) => s.dark ?? s.light)) }
+}
+
+/** Swatches (`swatchesOf`) mixed by weight, light and dark apart, under a token of the mix. */
+export const mixSwatches = (
+  { dark, light }: Swatches,
+  weights: ReadonlyArray<number>,
+  paints: Pick<Paints, "tokenOf">,
+  space: Space | undefined
+): string | undefined => {
+  const l = mixShades(light, weights, space)
+  const d = dark === light ? l : mixShades(dark, weights, space)
+  return Option.isSome(l) && Option.isSome(d) ? paints.tokenOf({ light: l.value, dark: d.value }) : undefined
+}
+
+/**
+ * Colours some of which name palette tokens, mixed by weight as each palette reads them (`swatchesOf`), under a token
+ * of the mix. None where a value reads as neither a token nor a colour, or every one reads alike.
+ */
+export const tokenMix = (
+  values: ReadonlyArray<string | undefined>,
+  states: ReadonlyArray<number>,
+  weights: ReadonlyArray<number>,
+  paints: Paints,
+  space: Space | undefined
+): string | undefined => {
+  const swatches = swatchesOf(values, states, paints)
+  return swatches === undefined ? undefined : mixSwatches(swatches, weights, paints, space)
 }
 
 /**

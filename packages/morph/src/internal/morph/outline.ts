@@ -510,3 +510,26 @@ export const pairOutlines = (
   }
   return out
 }
+
+/**
+ * Point lists of as many numbers averaged by weight, number by number; the first of them when the weights sum to
+ * nothing.
+ */
+export const meanPoints = (
+  lists: Array.NonEmptyReadonlyArray<ReadonlyArray<number>>,
+  weights: ReadonlyArray<number>
+): ReadonlyArray<number> => {
+  // Plain loops: per point of every path of every blended frame (bench: the 20-node flowchart's frame 0.285 ms through
+  // `mixMarks`'s mean a point, 0.170 ms here).
+  const first = lists[0]
+  let total = 0
+  for (let j = 0; j < lists.length; j++) total += weights[j] ?? 0
+  if (total === 0) return first
+  const out: Array<number> = []
+  for (let i = 0; i < first.length; i++) {
+    let sum = 0
+    for (let j = 0; j < lists.length; j++) sum += (lists[j]?.[i] ?? 0) * (weights[j] ?? 0)
+    out.push(sum / total)
+  }
+  return out
+}

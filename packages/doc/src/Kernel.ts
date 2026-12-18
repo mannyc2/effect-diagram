@@ -14,7 +14,8 @@ import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Tracer from "effect/Tracer"
-import { linkIn } from "./internal/observe/current.ts"
+import { linkOf } from "./internal/observe/current.ts"
+import { monotonicOf } from "./internal/observe/ring.ts"
 import * as Plain from "./internal/run/run.ts"
 import * as Observe from "./Observe.ts"
 import * as Problem from "./Problem.ts"
@@ -107,16 +108,10 @@ export const tap: {
 }))
 
 /**
- * `clock`'s time in milliseconds, by its monotonic reading: as fine as `performance.now` (the live clock reads that
- * in a page, and hrtime, the same source, under Bun and Node), and a `TestClock` sets it. Its wall-clock readings are
- * whole milliseconds (`currentTimeMillisUnsafe`), or jump where the wall clock is corrected (`currentTimeNanosUnsafe`).
- */
-const millis = (clock: Clock.Clock) => (): number => Number(clock.monotonicTimeNanosUnsafe()) / 1_000_000
-
-/**
- * The slicer of a loop, read once where it starts: timed by the fiber's `Clock`, and when the sink in effect
- * (`Observe.Current`) takes `Observe.KERNEL`, telling each slice to it, bound to the span the fiber is in, as the run
- * `name` (absent, the span's name, else `kernel/sliced`).
+ * The slicer of a loop, read once where it starts: timed by the fiber's `Clock`, by its monotonic reading
+ * (`monotonicOf`: `performance.now` on the live clock, and a `TestClock` sets it), and when the sink in effect
+ * (`Observe.Current`) takes `Observe.KERNEL`, telling each slice to it, filed under the span the fiber is in, as the
+ * run `name` (absent, the span's name, else `kernel/sliced`).
  */
 const slicesIn = <Out>(
   fiber: Fiber.Fiber<unknown, unknown>,
@@ -124,19 +119,11 @@ const slicesIn = <Out>(
   budget: Plain.Limits,
   name: string | undefined
 ) => {
-  const now = millis(fiber.getRef(Clock.Clock))
+  const now = monotonicOf(fiber.getRef(Clock.Clock))
   const sink = fiber.getRef(Observe.Current)
   if (sink === undefined || (sink.mask & Observe.KERNEL) === 0) return Plain.slices(run, budget, now)
   const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
-  const link = linkIn(fiber.context)
-  if (span === undefined || link === undefined) return Plain.slices(run, budget, now, sink, name)
-  return Plain.slices(
-    run,
-    budget,
-    now,
-    Observe.bind(sink, link),
-    name ?? (span._tag === "Span" ? span.name : undefined)
-  )
+  return Plain.slices(run, budget, now, sink, name ?? (span?._tag === "Span" ? span.name : undefined), linkOf(span))
 }
 
 /** The slice loop `sliced`, `run` and `Diagram.draw` share. */

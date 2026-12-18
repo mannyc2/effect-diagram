@@ -16,11 +16,26 @@ export class Current extends /*#__PURE__*/ Context.Reference<Sink | undefined>(
 ) {}
 
 /**
- * The span a fiber is in, as a link: none outside one. Its ids are read now, though a native span makes them only
- * when first read: a link that kept the span to read them later would keep all it ended with (its exit, a draw's
- * scene) for as long as a recorder keeps the event.
+ * `span`, when it is one a trace holds: not a `NoopSpan`, which the runtime makes where the tracer is off
+ * (`Effect.withTracerEnabled(false)`, `Observe.without`) and whose trace and span ids are both `"noop"`.
  */
-export const linkIn = (context: Context.Context<never>): Link | undefined => {
-  const span = Context.getOrUndefined(context, Tracer.ParentSpan)
-  return span === undefined ? undefined : { trace: span.traceId, span: span.spanId }
+export const traced = (span: Tracer.AnySpan | undefined): Tracer.AnySpan | undefined =>
+  span === undefined || span.traceId === "noop" || span.spanId === "noop" ? undefined : span
+
+/** The span a fiber is in, when a trace holds it (`traced`): none outside one, or inside a span the tracer made off. */
+export const activeSpan = (context: Context.Context<never>): Tracer.AnySpan | undefined =>
+  traced(Context.getOrUndefined(context, Tracer.ParentSpan))
+
+/**
+ * `span` as a link, when a trace holds it (`traced`). Its ids are read now, though a native span makes them only when
+ * first read: a link that kept the span to read them later would keep all it ended with (its exit, a draw's scene)
+ * for as long as a recorder keeps the event.
+ */
+export const linkOf = (span: Tracer.AnySpan | undefined): Link | undefined => {
+  const kept = traced(span)
+  return kept === undefined ? undefined : { trace: kept.traceId, span: kept.spanId }
 }
+
+/** The span a fiber is in, as a link (`linkOf`): none outside one, or inside a span the tracer made off. */
+export const linkIn = (context: Context.Context<never>): Link | undefined =>
+  linkOf(Context.getOrUndefined(context, Tracer.ParentSpan))

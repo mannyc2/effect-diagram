@@ -13,7 +13,6 @@
  */
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Formatter from "effect/Formatter"
@@ -23,9 +22,8 @@ import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Scope from "effect/Scope"
 import * as String from "effect/String"
-import * as Tracer from "effect/Tracer"
-import { Current, linkIn } from "./current.ts"
-import { clockOf, FlightRecorder } from "./ring.ts"
+import { activeSpan, Current, linkIn } from "./current.ts"
+import { clockOf } from "./ring.ts"
 import * as Types from "./types.ts"
 
 /** A structured log line, with the trace context of the span it was written in. */
@@ -60,7 +58,7 @@ export const correlatedLogger: Logger.Logger<unknown, CorrelatedLine> = /*#__PUR
     spans: base.spans,
     fiber_id: fiberIdOf(options.fiber.id)
   }
-  const span = Context.getOrUndefined(options.fiber.context, Tracer.ParentSpan)
+  const span = activeSpan(options.fiber.context)
   return span === undefined
     ? line
     : { ...line, trace_id: span.traceId, span_id: span.spanId, trace_flags: span.sampled ? "01" : "00" }
@@ -72,12 +70,19 @@ export const correlatedJson: Logger.Logger<unknown, string> = /*#__PURE__*/ Logg
   (line) => Formatter.formatJson(line)
 )
 
-/** A logfmt value: bare when it can be, else quoted. */
+/** A logfmt value: bare when it can be, else quoted, its backslashes, quotes and line breaks escaped. */
 const logfmtValue = (u: unknown): string => {
   const text = Predicate.isString(u) ? u : Formatter.format(u)
   if (/^[^\s"=]+$/.test(text)) return text
-  return `"${String.replaceAll(String.replaceAll(String.replaceAll(text, "\\", "\\\\"), "\"", "\\\""), "\n", "\\n")}"`
+  const escaped = String.replaceAll(String.replaceAll(text, "\\", "\\\\"), "\"", "\\\"")
+  return `"${String.replaceAll(String.replaceAll(escaped, "\n", "\\n"), "\r", "\\r")}"`
 }
+
+/**
+ * A logfmt key: an annotation's or a span's name with each space, control character, `=` and `"` made `_` (none, `_`),
+ * so a name of any text cannot end its pair early or start another.
+ */
+const logfmtKey = (name: string): string => name === "" ? "_" : String.replaceAll(name, /[\s"=\p{Cc}]/gu, "_")
 
 /** The correlated line as logfmt: `level=INFO … trace_id=… span_id=… message="…"`, annotations and spans after. */
 export const correlatedLogFmt: Logger.Logger<unknown, string> = /*#__PURE__*/ Logger.map(correlatedLogger, (line) => {
@@ -90,8 +95,8 @@ export const correlatedLogFmt: Logger.Logger<unknown, string> = /*#__PURE__*/ Lo
     ...(line.trace_flags === undefined ? [] : [["trace_flags", line.trace_flags] as const]),
     ["message", line.message],
     ...(line.cause === undefined ? [] : [["cause", line.cause] as const]),
-    ...Record.toEntries(line.annotations),
-    ...Array.map(Record.toEntries(line.spans), ([label, ms]) => [label, `${ms}ms`] as const)
+    ...Array.map(Record.toEntries(line.annotations), ([key, value]) => [logfmtKey(key), value] as const),
+    ...Array.map(Record.toEntries(line.spans), ([label, ms]) => [logfmtKey(label), `${ms}ms`] as const)
   ]
   return Array.join(Array.map(pairs, ([key, value]) => `${key}=${logfmtValue(value)}`), " ")
 })
@@ -100,7 +105,7 @@ export const correlatedLogFmt: Logger.Logger<unknown, string> = /*#__PURE__*/ Lo
 export const correlatedPretty: Logger.Logger<unknown, string> = /*#__PURE__*/ Logger.map(correlatedLogger, (line) => {
   const where = line.trace_id === undefined ? "" : ` [${String.slice(0, 8)(line.trace_id)}/${line.span_id ?? ""}]`
   const message = Predicate.isString(line.message) ? line.message : Formatter.format(line.message)
-  const annotations = Array.map(Record.toEntries(line.annotations), ([k, v]) => ` ${k}=${logfmtValue(v)}`)
+  const annotations = Array.map(Record.toEntries(line.annotations), ([k, v]) => ` ${logfmtKey(k)}=${logfmtValue(v)}`)
   const cause = line.cause === undefined ? "" : `\n${line.cause}`
   return `${line.timestamp} ${line.level} (${line.fiber_id})${where} ${message}${Array.join(annotations, "")}${cause}`
 })
@@ -111,7 +116,10 @@ const attrOf = (u: unknown): string | number | boolean =>
     ? u
     : Formatter.format(u)
 
-/** Hands each log line to the sink in effect, as a `LogLine` filed under the span it was written in. */
+/**
+ * Hands each log line to the sink in effect, as a `LogLine` filed under the span it was written in: its annotations,
+ * and the cause it was logged with (`Effect.logError(cause)`), printed, when it has one.
+ */
 export const recordLogs: Logger.Logger<unknown, void> = /*#__PURE__*/ Logger.make((options) => {
   const sink = options.fiber.getRef(Current)
   if (sink === undefined || (sink.mask & Types.LOG) === 0) return
@@ -121,8 +129,7 @@ export const recordLogs: Logger.Logger<unknown, void> = /*#__PURE__*/ Logger.mak
     " "
   )
   const annotations = options.fiber.getRef(References.CurrentLogAnnotations)
-  const keys = Record.keys(annotations)
-  const event: Types.Event = keys.length === 0
+  const line: LogLine = Record.keys(annotations).length === 0
     ? { _tag: "LogLine", level: options.logLevel, message, fiber: fiberIdOf(options.fiber.id) }
     : {
       _tag: "LogLine",
@@ -131,13 +138,17 @@ export const recordLogs: Logger.Logger<unknown, void> = /*#__PURE__*/ Logger.mak
       fiber: fiberIdOf(options.fiber.id),
       annotations: Record.map(annotations, attrOf)
     }
+  const event: LogLine = options.cause.reasons.length === 0 ? line : { ...line, cause: Cause.pretty(options.cause) }
   sink.emit(event, linkIn(options.fiber.context))
 })
 
+/** The `LogLine` case of `Event`. */
+type LogLine = Extract<Types.Event, { readonly _tag: "LogLine" }>
+
 /**
  * Hands each failure the runtime reports to the sink in effect (or `sink`, when given) as a `Failure`, filed under
- * the span it happened in. With `freeze`, a flight recorder stops taking events once it has the failure, so what led
- * up to it stays to be read.
+ * the span it happened in. With `freeze`, the sink is frozen once it has the failure (`Sink.freeze`: a flight
+ * recorder's, through any `withMask`, `bind` or `tee` around it), so what led up to it stays to be read.
  *
  * @stability unstable
  */
@@ -159,7 +170,7 @@ export const flightRecorderErrorReporter = (options?: {
       },
       linkIn(fiber.context)
     )
-    if (options?.freeze === true && sink instanceof FlightRecorder) sink.freeze()
+    if (options?.freeze === true) sink.freeze?.()
   })
 
 /** The finalizers an open scope holds. */
@@ -169,10 +180,17 @@ const finalizersOf = (scope: Scope.Scope): number => {
   return (state.finalizer === undefined ? 0 : 1) + (state.finalizers?.size ?? 0)
 }
 
+/** The scopes `trackScope` has made in this process: the last one's number, which is the next one's `id` less one. */
+const tracked = { made: 0 }
+
 /**
  * `self` in a scope of its own, reported to the sink in effect when it takes `FIBER`: a `ScopeEvent` when it opens,
- * and one when the enclosing scope closes, with how long it was open, the finalizers it ran and its exit. Unobserved,
- * `self` runs as it is.
+ * and one when the enclosing scope closes, with how long it was open, the finalizers it ran and the exit it closed
+ * with, told however its finalizers end (one that dies too). Both carry the scope's `id`, a number counted up from 1
+ * in this process (as decimal text), so scopes of one name open at once are told apart. Its scope finalizes as the
+ * enclosing one would (`sequential` or `parallel`, as that one's), and is one finalizer of it; an enclosing scope
+ * already closed closes it at once. Making it, telling it open and handing its closing to the enclosing scope cannot
+ * be interrupted between, so a scope told open is always told closed. Unobserved, `self` runs as it is.
  */
 export const trackScope =
   (name: string) => <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | Scope.Scope> =>
@@ -181,21 +199,29 @@ export const trackScope =
       if (sink === undefined || (sink.mask & Types.FIBER) === 0) return self
       const link = linkIn(fiber.context)
       const now = clockOf(sink)
-      return Effect.flatMap(Effect.scope, (parent) => {
-        const child = Scope.forkUnsafe(parent)
-        const opened = now()
-        sink.emit({ _tag: "ScopeEvent", scope: name, op: "open" }, link)
-        const close = Scope.addFinalizerExit(parent, (exit) =>
-          Effect.suspend(() => {
-            const finalizers = finalizersOf(child)
-            return Effect.tap(Scope.close(child, exit), () =>
-              Effect.sync(() =>
-                sink.emit(
-                  { _tag: "ScopeEvent", scope: name, op: "close", ms: now() - opened, finalizers, exit: exit._tag },
-                  link
-                )
-              ))
-          }))
-        return Effect.andThen(close, Scope.provide(self, child))
-      })
+      return Effect.uninterruptibleMask((restore) =>
+        Effect.flatMap(Effect.scope, (parent) => {
+          const child = Scope.makeUnsafe(parent.strategy)
+          const id = `${++tracked.made}`
+          const opened = now()
+          sink.emit({ _tag: "ScopeEvent", scope: name, id, op: "open" }, link)
+          const close = Scope.addFinalizerExit(parent, (exit) =>
+            Effect.suspend(() => {
+              const finalizers = finalizersOf(child)
+              return Effect.onExit(Scope.close(child, exit), () =>
+                Effect.sync(() =>
+                  sink.emit({
+                    _tag: "ScopeEvent",
+                    scope: name,
+                    id,
+                    op: "close",
+                    ms: now() - opened,
+                    finalizers,
+                    exit: exit._tag
+                  }, link)
+                ))
+            }))
+          return Effect.andThen(close, restore(Scope.provide(self, child)))
+        })
+      )
     })

@@ -68,13 +68,19 @@ export interface Link {
 /**
  * Where events go: the categories it takes (`mask`) and the function that takes each. `emit` is called only for an
  * event of a category the mask holds, and never throws back into the work that made the event. A sink bound to a span
- * passes it as `link`. `now` is the sink's clock (ms since the epoch), for plain code that times its own work by the
- * time the sink keeps (a `TestClock`'s in tests): absent, such code reads the live clock (`clockOf`).
+ * passes it as `link`. `now` is the sink's clock, in ms since the epoch: what it stamps what it keeps with (a
+ * `TestClock`'s in tests). Plain code that times its own work reads `clockOf(sink)`, a duration clock: the sink's own
+ * when it has one of its own, the live monotonic clock when it keeps the live clock or none.
+ *
+ * `freeze`, when it has one, stops it keeping what it is handed (a flight recorder's tail trigger): what
+ * `flightRecorderErrorReporter({ freeze: true })` calls on a failure. `emit` and `freeze` are called with no `this`; a
+ * sink that wraps another (`bind`, `narrow`, `tee`) hands both on.
  */
 export interface Sink {
   readonly mask: number
   readonly emit: (event: Event, link?: Link) => void
   readonly now?: (() => number) | undefined
+  readonly freeze?: (() => void) | undefined
 }
 
 /**
@@ -252,20 +258,25 @@ export const Event = /*#__PURE__*/ Schema.TaggedUnion({
     on: /*#__PURE__*/ Schema.optionalKey(Schema.String),
     exit: /*#__PURE__*/ Schema.optionalKey(Schema.String)
   },
-  /** A scope opened or closed: how long it was open, the finalizers it ran, how it closed. */
+  /**
+   * A scope opened or closed: how long it was open, the finalizers it ran, how it closed. `id` tells one scope from
+   * another of the same name (`trackScope` gives each its own), so a close is paired with its own open.
+   */
   ScopeEvent: {
     scope: Schema.String,
+    id: /*#__PURE__*/ Schema.optionalKey(Schema.String),
     op: /*#__PURE__*/ Schema.Literals(["open", "close"]),
     ms: /*#__PURE__*/ Schema.optionalKey(Schema.Finite),
     finalizers: /*#__PURE__*/ Schema.optionalKey(Schema.Int),
     exit: /*#__PURE__*/ Schema.optionalKey(Schema.String)
   },
-  /** A log line, at its level, with the fiber that made it and its annotations. */
+  /** A log line, at its level, with the fiber that made it, its annotations and the cause it was logged with. */
   LogLine: {
     level: Schema.String,
     message: Schema.String,
     fiber: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-    annotations: /*#__PURE__*/ Schema.optionalKey(Attrs)
+    annotations: /*#__PURE__*/ Schema.optionalKey(Attrs),
+    cause: /*#__PURE__*/ Schema.optionalKey(Schema.String)
   },
   /** A failure or a defect an error reporter was told of. */
   Failure: {
@@ -377,14 +388,17 @@ export interface SpanEventForm {
 /** Whether a value is a plain record (not a list): a field `toSpanEvent` flattens. */
 const isRecordField = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
-/** An event as the span event a package that may not import this one records instead (`SPAN_EVENT_PREFIX`). */
+/**
+ * An event as the span event a package that may not import this one records instead (`SPAN_EVENT_PREFIX`). A field
+ * that is `undefined` is left out, as the event's codec leaves out an optional field that is absent.
+ */
 export const toSpanEvent = (event: Event): SpanEventForm => {
   const fields: { readonly [key: string]: unknown } = event
   const attributes: Record<string, unknown> = {}
   for (const [key, value] of Record.toEntries(fields)) {
-    if (key === "_tag") continue
+    if (key === "_tag" || value === undefined) continue
     if (isRecordField(value)) {
-      for (const [inner, v] of Record.toEntries(value)) attributes[`${key}.${inner}`] = v
+      for (const [inner, v] of Record.toEntries(value)) if (v !== undefined) attributes[`${key}.${inner}`] = v
     } else attributes[key] = value
   }
   return { name: SPAN_EVENT_PREFIX + event._tag, attributes }
@@ -393,25 +407,36 @@ export const toSpanEvent = (event: Event): SpanEventForm => {
 const decodeEventOption = /*#__PURE__*/ Schema.decodeUnknownOption(Event)
 
 /**
+ * A record with no prototype: a key such as `__proto__` or `constructor` is a key like any other in it, never the
+ * prototype's setter or a value it inherits. The codec reads it as it reads any record, and makes plain ones.
+ */
+const bare = (): Record<string, unknown> => Object.create(null)
+
+/**
  * The event a span event records (`toSpanEvent`), or `undefined` when it records none: a name without the prefix, or
- * attributes that are not the case's fields.
+ * attributes that are not the case's fields. An attribute that is `undefined` is left out; a wide event with no
+ * `fields.*` attribute had none (`{}`, which leaves no attribute).
  */
 export const fromSpanEvent = (name: string, attributes: Readonly<Record<string, unknown>>): Event | undefined => {
   if (!String.startsWith(name, SPAN_EVENT_PREFIX)) return undefined
-  const fields: Record<string, unknown> = {}
+  const tag = String.slice(name, SPAN_EVENT_PREFIX.length)
+  const fields = bare()
+  const records = new Map<string, Record<string, unknown>>()
   for (const [key, value] of Record.toEntries(attributes)) {
+    if (value === undefined) continue
     const dot = Option.getOrUndefined(String.indexOf(key, "."))
     if (dot === undefined) {
       fields[key] = value
       continue
     }
     const outer = String.slice(key, 0, dot)
-    const known = fields[outer]
-    const nested: Record<string, unknown> = isRecordField(known) ? { ...known } : {}
-    nested[String.slice(key, dot + 1)] = value
-    fields[outer] = nested
+    const record = records.get(outer) ?? bare()
+    record[String.slice(key, dot + 1)] = value
+    records.set(outer, record)
   }
-  fields["_tag"] = String.slice(name, SPAN_EVENT_PREFIX.length)
+  for (const [outer, record] of records) fields[outer] = record
+  if (tag === "WideEvent" && fields["fields"] === undefined) fields["fields"] = bare()
+  fields["_tag"] = tag
   return Option.getOrUndefined(decodeEventOption(fields))
 }
 
@@ -452,7 +477,10 @@ export const linesOf = (bundle: TraceBundle): ReadonlyArray<BundleLine> => [
   { _tag: "Footer", dropped: bundle.dropped }
 ]
 
-/** The bundle its lines say: the last header's run (an unnamed one without), every span and entry, the drops summed. */
+/**
+ * The bundle its lines say: the last header's run (an unnamed one without, started at its first span or entry), every
+ * span and entry, the drops summed.
+ */
 export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
   let header: Extract<BundleLine, { readonly _tag: "Header" }> | undefined
   const spans: Array<SpanData> = []
@@ -474,7 +502,10 @@ export const bundleOfLines = (lines: Iterable<BundleLine>): TraceBundle => {
         break
     }
   }
-  const started = header?.started ?? Array.reduce(Array.map(spans, (s) => s.start), Infinity, (a, b) => Math.min(a, b))
+  const started = header?.started ?? Math.min(
+    Array.reduce(spans, Infinity, (least, s) => Math.min(least, s.start)),
+    Array.reduce(entries, Infinity, (least, e) => Math.min(least, e.at))
+  )
   return {
     version: 1,
     service: header?.service ?? "unknown",

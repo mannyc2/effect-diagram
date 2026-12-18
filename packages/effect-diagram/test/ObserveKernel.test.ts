@@ -90,6 +90,53 @@ describe("Kernel's slices, observed", () => {
       expect(Array.map(slicesOf(bare), (s) => [s.run, s.units, s.done])).toEqual([["kernel/sliced", 10, true]])
     }))
 
+  it.effect("in a span the tracer made off, a slice is filed under no trace, and the run keeps the span's name", () =>
+    Effect.gen(function*() {
+      const kept = yield* recorder
+      yield* Kernel.run(count(10), "count").pipe(Effect.withTracerEnabled(false), Observe.withSink(kept))
+      yield* Kernel.sliced(count(10), Kernel.limits()).pipe(
+        Effect.withSpan("outer"),
+        Effect.withTracerEnabled(false),
+        Observe.withSink(kept)
+      )
+      expect(Array.map(slicesOf(kept), (s) => [s.run, s.units, s.done])).toEqual([["count", 10, true], [
+        "outer",
+        10,
+        true
+      ]])
+      expect(Array.map(kept.snapshot(), (e) => [e.trace, e.span])).toEqual([[undefined, undefined], [
+        undefined,
+        undefined
+      ]])
+    }))
+
+  it.effect("a slice is timed by the clock's monotonic nanoseconds to the nanosecond, however far past 2^53 they are", () =>
+    Effect.gen(function*() {
+      const kept = yield* recorder
+      // Monotonic nanoseconds from 2^62: a `Number` of them alone is a multiple of 1,024 ns, and 10 ms from there
+      // made a number before it is taken from the start would be 10.0009765625 ms.
+      const hand = { at: 2n ** 62n }
+      const far: Clock.Clock = {
+        currentTimeMillisUnsafe: () => 0,
+        currentTimeMillis: Effect.succeed(0),
+        currentTimeNanosUnsafe: () => 0n,
+        currentTimeNanos: Effect.succeed(0n),
+        monotonicTimeNanosUnsafe: () => hand.at,
+        monotonicTimeNanos: Effect.sync(() => hand.at),
+        sleep: () => Effect.void
+      }
+      // One step of 10 ms that finishes the run: a slice of 10 ms, over the 4 ms budget.
+      const timed = Kernel.make({
+        init: () => ({}),
+        step: () => {
+          hand.at += 10_000_000n
+          return { units: 1, done: 1 }
+        }
+      })
+      yield* Kernel.sliced(timed, Kernel.limits()).pipe(Effect.provideService(Clock.Clock, far), Observe.withSink(kept))
+      expect(Array.map(slicesOf(kept), (s) => [s.ms, s.overrun, s.done])).toEqual([[10, true, true]])
+    }))
+
   it.effect("a run that goes over the units cap ends on a slice that is not done", () =>
     Effect.gen(function*() {
       const kept = yield* recorder

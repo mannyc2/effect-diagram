@@ -411,6 +411,10 @@ describe("exports", () => {
     }))
 })
 
+/** `self` with a metric registry of its own, so no other test's series is in its snapshot, nor its own in theirs. */
+const isolated = <A, E, R>(self: Effect.Effect<A, E, R>) =>
+  Effect.provideService(self, Metric.MetricRegistry, new Map())
+
 describe("metrics", () => {
   it.effect("a histogram keeps, a bucket and a label set, the latest value recorded in a span, as its exemplar", () =>
     Effect.gen(function*() {
@@ -454,7 +458,7 @@ describe("metrics", () => {
       expect(json).toContain(`"bucketCounts":["0","1","1","1"]`)
       expect(json).toContain(`"explicitBounds":[1,5,10]`)
       expect(json).toContain(`"exemplars":[{"timeUnixNano":"2000000","asDouble":3,"traceId":"${span.traceId}"`)
-    }))
+    }).pipe(isolated))
 
   it("a guard admits so many label sets a metric, and folds the rest into `__other__`", () => {
     const guard = Observe.cardinalityGuard(2)
@@ -470,7 +474,7 @@ describe("metrics", () => {
 
   it.effect("counters, gauges and frequencies print as OpenMetrics families", () =>
     Effect.gen(function*() {
-      yield* Metric.update(Metric.counter("observe_test_draws_total", { description: "draws" }), 2)
+      yield* Metric.update(Metric.counter("observe_test_draws_total", { description: "draws", incremental: true }), 2)
       yield* Metric.update(Metric.gauge("observe_test_queue"), 5)
       yield* Metric.update(Metric.frequency("observe_test_kinds"), "flow")
       const snapshots = Array.filter(yield* Metric.snapshot, (s) => String.startsWith(s.id, "observe_test_"))
@@ -479,7 +483,7 @@ describe("metrics", () => {
       expect(text).toContain("observe_test_draws_total 2\n")
       expect(text).toContain("# TYPE observe_test_queue gauge\nobserve_test_queue 5\n")
       expect(text).toContain(`observe_test_kinds_total{key="flow"} 1\n`)
-    }))
+    }).pipe(isolated))
 })
 
 describe("logs, failures and scopes", () => {
@@ -557,10 +561,14 @@ describe("logs, failures and scopes", () => {
           yield* TestClock.adjust(5)
         }).pipe(Observe.trackScope("render"))
       ).pipe(Observe.withSink(r))
-      expect(Array.map(r.snapshot(), (e) => e.event)).toEqual([
+      const [open, close] = Array.map(r.snapshot(), (e) => e.event)
+      expect([open, close]).toMatchObject([
         { _tag: "ScopeEvent", scope: "render", op: "open" },
         { _tag: "ScopeEvent", scope: "render", op: "close", ms: 5, finalizers: 2, exit: "Success" }
       ])
+      assert(open?._tag === "ScopeEvent" && close?._tag === "ScopeEvent")
+      expect(open.id).toBeDefined()
+      expect(close.id).toBe(open.id)
       expect(Observe.openScopes(r.snapshot())).toEqual([])
       const leak = yield* Scope.make()
       yield* Effect.void.pipe(Observe.trackScope("leak"), Scope.provide(leak), Observe.withSink(r))

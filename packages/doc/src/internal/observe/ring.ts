@@ -31,32 +31,64 @@ export const CAPACITY = 4096
 /** The live `Clock`: its wall clock in ms, and its class to tell it apart from another (a `TestClock`). */
 const live = /*#__PURE__*/ Clock.Clock.defaultValue()
 
+/** Whether `clock` is the live clock (Effect's own), not one a test or a host made. */
+const isLive = (clock: Clock.Clock): boolean => Object.getPrototypeOf(clock) === Object.getPrototypeOf(live)
+
 /**
- * Where the monotonic clock (`performance.now()`) starts on the wall clock, in ms since the epoch: set on the first
- * read, and again only when the wall clock has moved more than a second from it (a suspend, an NTP step), as Effect's
- * live `Clock` anchors its nanoseconds. Times stay monotonic within a second's drift.
+ * The live monotonic clock, in ms from an arbitrary origin, finer than a millisecond: `performance.now()` (the source
+ * Effect's live `Clock` reads its monotonic nanoseconds from, as hrtime under Bun and Node), else the wall clock where
+ * there is none. What plain code times its work by: no `BigInt`, and no step of the wall clock in a duration.
  */
-const origin = { ms: Number.NaN }
+export const monotonicNow: () => number = typeof performance !== "undefined" && typeof performance.now === "function"
+  ? () => performance.now()
+  : () => live.currentTimeMillisUnsafe()
+
+/**
+ * Where the monotonic clock starts on the wall clock, in ms since the epoch (`origin`), and the monotonic time the
+ * wall clock was last read at (`checked`). The wall clock is read again only once the monotonic clock has moved a
+ * second past `checked`, and the origin moved only when the wall clock is more than a second from it (a suspend, an
+ * NTP step), as Effect's live `Clock` anchors its nanoseconds. Times stay monotonic within a second's drift.
+ */
+const anchor = { origin: Number.NaN, checked: Number.NEGATIVE_INFINITY }
 
 /**
  * The live clock's time in ms since the epoch, finer than a millisecond: Effect's live `Clock` in doubles, with no
- * `BigInt` and no clock made a call, as every event a recorder takes is stamped with it.
+ * `BigInt` and no clock made a call, as every event a recorder takes is stamped with it. One monotonic read a call;
+ * the wall clock at most once a second of it.
  */
 export const liveNow = (): number => {
-  const mono = performance.now()
-  const wall = live.currentTimeMillisUnsafe()
-  if (!(Math.abs(wall - (origin.ms + mono)) <= 1000)) origin.ms = wall - mono
-  return origin.ms + mono
+  const mono = monotonicNow()
+  if (mono - anchor.checked >= 1000 || mono < anchor.checked) {
+    anchor.checked = mono
+    const wall = live.currentTimeMillisUnsafe()
+    if (!(Math.abs(wall - (anchor.origin + mono)) <= 1000)) anchor.origin = wall - mono
+  }
+  return anchor.origin + mono
 }
+
+/**
+ * Nanoseconds as ms, exact to the double: the whole ms and the rest converted apart, as a `BigInt` of nanoseconds
+ * since the epoch is past 2^53 and `Number` of it alone rounds it to 256 ns before the division rounds again.
+ */
+const millisOf = (nanos: bigint): number => Number(nanos / 1_000_000n) + Number(nanos % 1_000_000n) / 1_000_000
 
 /**
  * `clock`'s time in ms since the epoch, as a recorder stamps its events: the live clock's is `liveNow`; another's (a
  * `TestClock`) is read from it, so what a test records is deterministic.
  */
 export const nowOf = (clock: Clock.Clock): () => number =>
-  Object.getPrototypeOf(clock) === Object.getPrototypeOf(live)
-    ? liveNow
-    : () => Number(clock.currentTimeNanosUnsafe()) / 1_000_000
+  isLive(clock) ? liveNow : () => millisOf(clock.currentTimeNanosUnsafe())
+
+/**
+ * `clock`'s monotonic time in ms from an arbitrary origin, to time work by (only a difference of two readings means
+ * anything): the live clock's is `monotonicNow`; another's (a `TestClock`) is its monotonic nanoseconds since this
+ * was called, taken apart as `BigInt`s before they are made a number, so none past 2^53 loses its nanoseconds.
+ */
+export const monotonicOf = (clock: Clock.Clock): () => number => {
+  if (isLive(clock)) return monotonicNow
+  const start = clock.monotonicTimeNanosUnsafe()
+  return () => Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000
+}
 
 /** What a flight recorder says of itself: what it holds and has lost. */
 export interface RecorderStats {
@@ -124,7 +156,16 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     this.taken++
     if (this.triggers.size > 0 && this.triggers.has(event._tag)) {
       this.stopped = true
+      if (this.onFreeze !== undefined) this.tellFrozen(i)
+    }
+  }
+
+  /** Tells `onFreeze` of the entry in slot `i`, which froze it: what it throws is dropped, as `emit` never throws. */
+  private tellFrozen(i: number): void {
+    try {
       this.onFreeze?.(this, this.entryAt(i))
+    } catch {
+      // A host's listener failing must not fail the work that made the event: the recorder is frozen all the same.
     }
   }
 
@@ -138,8 +179,8 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     return (this.mask & CATEGORY_OF[event._tag]) !== 0
   }
 
-  /** Stops keeping events: what it holds stays as it is. */
-  freeze(): void {
+  /** Stops keeping events: what it holds stays as it is. Needs no `this`, as `emit`: a wrapping sink hands it on. */
+  readonly freeze = (): void => {
     this.stopped = true
   }
 
@@ -200,9 +241,14 @@ export class FlightRecorder extends Inspectable.Class implements Sink {
     return Array.makeBy(size, (k) => this.entryAt((first + k) % this.capacity))
   }
 
-  /** The last `n` events it holds, the oldest first. */
+  /** The last `n` events it holds (all of them, `n` past its size), the oldest first: only those `n` are copied. */
   tail(n: number): ReadonlyArray<Entry> {
-    return Array.takeRight(this.snapshot(), Math.max(0, n))
+    const size = this.size
+    const count = n >= size ? size : n > 0 ? Math.floor(n) : 0
+    // `Array.makeBy` makes at least one.
+    if (count === 0) return []
+    const first = (this.taken > this.capacity ? this.head : 0) + size - count
+    return Array.makeBy(count, (k) => this.entryAt((first + k) % this.capacity))
   }
 
   /** Forgets every event and count, and thaws. */
@@ -235,18 +281,32 @@ export const enabled = (sink: Sink | undefined, category: number): sink is Sink 
 export const bind = (sink: Sink, link: Link): Sink => ({
   mask: sink.mask,
   emit: (event, own) => sink.emit(event, own ?? link),
-  now: sink.now
+  now: sink.now,
+  freeze: sink.freeze
 })
 
-/** `sink` taking only the categories both it and `mask` take. */
-export const narrow = (sink: Sink, mask: number): Sink => ({ mask: sink.mask & mask, emit: sink.emit, now: sink.now })
+/** `sink` taking only the categories both it and `mask` take: its clock and its `freeze` its own. */
+export const narrow = (sink: Sink, mask: number): Sink => ({
+  mask: sink.mask & mask,
+  emit: sink.emit,
+  now: sink.now,
+  freeze: sink.freeze
+})
 
-/** The clock plain code times its work by under `sink`: the sink's own (`Sink.now`), else the live clock. */
-export const clockOf = (sink: Sink): () => number => sink.now ?? liveNow
+/**
+ * The clock plain code times its work by under `sink`, in ms from an arbitrary origin (only a difference of two
+ * readings means anything): the live monotonic clock (`monotonicNow`) when the sink keeps the live clock (`liveNow`)
+ * or none, so a step of the wall clock is in no duration; else the sink's own (`Sink.now`: a `TestClock`'s in tests,
+ * so a duration there is deterministic).
+ */
+export const clockOf = (sink: Sink): () => number => {
+  const now = sink.now
+  return now === undefined || now === liveNow ? monotonicNow : now
+}
 
 /**
  * Several sinks as one: it takes every category one of them takes, and hands each event only to the sinks that take
- * its case. None, `undefined`; one, itself.
+ * its case; `freeze` freezes each that can be. None, `undefined`; one, itself.
  */
 export const tee = (sinks: ReadonlyArray<Sink>): Sink | undefined => {
   if (sinks.length <= 1) return sinks[0]
@@ -257,6 +317,9 @@ export const tee = (sinks: ReadonlyArray<Sink>): Sink | undefined => {
     emit: (event, link) => {
       const category = CATEGORY_OF[event._tag]
       for (const sink of sinks) if ((sink.mask & category) !== 0) sink.emit(event, link)
+    },
+    freeze: () => {
+      for (const sink of sinks) sink.freeze?.()
     }
   }
 }

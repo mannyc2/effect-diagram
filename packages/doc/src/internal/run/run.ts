@@ -6,7 +6,7 @@
 import * as Array from "effect/Array"
 import { dual } from "effect/Function"
 import * as Number from "effect/Number"
-import { KERNEL, type Sink, SOLVER } from "../observe/types.ts"
+import { KERNEL, type Link, type Sink, SOLVER } from "../observe/types.ts"
 
 /** A resumable computation: does at most `budget` units of plain work; returns its output when finished. */
 export interface Run<Out> {
@@ -201,11 +201,12 @@ export interface Over {
 }
 
 /**
- * One slice told as a `KernelSlice`: the units it did, its time by the slicer's clock against `sliceMs`, the units the
- * next slice is given (`per`), and whether the run finished with it.
+ * One slice told as a `KernelSlice`, filed under `link`: the units it did, its time by the slicer's clock against
+ * `sliceMs`, the units the next slice is given (`per`), and whether the run finished with it.
  */
 const tell = (
   sink: Sink,
+  link: Link | undefined,
   run: string,
   slice: number,
   units: number,
@@ -224,21 +225,22 @@ const tell = (
     per,
     overrun: ms > sliceMs,
     done
-  })
+  }, link)
 
 /**
  * Slices of about `sliceMs`: the units per slice adapt to how long the last slice took by `now`, the time in
  * milliseconds from any origin, finer than a millisecond (a slice's time is floored at 0.05 ms). Each call steps once
  * and returns the output, `Over` once the work passes `maxUnits`, or undefined to go on. Given a sink that takes
- * `KERNEL`, each slice is a `KernelSlice` of the run `name`, numbered from 0; the last is `done` when the run finished
- * within `maxUnits`, not when it went over.
+ * `KERNEL`, each slice is a `KernelSlice` of the run `name`, numbered from 0, filed under `link` (the span the loop
+ * runs in); the last is `done` when the run finished within `maxUnits`, not when it went over.
  */
 export const slices = <Out>(
   run: Run<Out>,
   budget: Limits,
   now: () => number,
   sink?: Sink,
-  name = "kernel/sliced"
+  name = "kernel/sliced",
+  link?: Link
 ) => {
   const { maxUnits, sliceMs } = limits(budget)
   let per = 2_000
@@ -254,7 +256,7 @@ export const slices = <Out>(
     if (out !== undefined) {
       const total = spent + delta
       if (sink !== undefined && (sink.mask & KERNEL) !== 0) {
-        tell(sink, name, slice++, delta, now() - t0, sliceMs, per, total <= maxUnits)
+        tell(sink, link, name, slice++, delta, now() - t0, sliceMs, per, total <= maxUnits)
       }
       return total > maxUnits ? { over: Math.round(total), max: maxUnits } : { value: out }
     }
@@ -262,7 +264,7 @@ export const slices = <Out>(
     spent += Math.max(1, delta)
     if (spent >= maxUnits) {
       if (sink !== undefined && (sink.mask & KERNEL) !== 0) {
-        tell(sink, name, slice++, delta, now() - t0, sliceMs, per, false)
+        tell(sink, link, name, slice++, delta, now() - t0, sliceMs, per, false)
       }
       return { over: Math.round(spent), max: maxUnits }
     }
@@ -271,7 +273,9 @@ export const slices = <Out>(
       minimum: 100,
       maximum: 1000000
     })
-    if (sink !== undefined && (sink.mask & KERNEL) !== 0) tell(sink, name, slice++, delta, ms, sliceMs, per, false)
+    if (sink !== undefined && (sink.mask & KERNEL) !== 0) {
+      tell(sink, link, name, slice++, delta, ms, sliceMs, per, false)
+    }
     return undefined
   }
 }

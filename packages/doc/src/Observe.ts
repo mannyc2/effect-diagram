@@ -208,12 +208,24 @@ export const withSink: {
     Effect.provideService(self, Current, sink)
 )
 
-/** `self` with the sink in effect narrowed to the categories `mask` holds as well (tinygrad's `Context(...=0)`). */
-export const withMask = (mask: number) => <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-  Effect.withFiber((fiber) => {
-    const sink = fiber.getRef(Current)
-    return sink === undefined ? self : Effect.provideService(self, Current, Ring.narrow(sink, mask))
-  })
+/**
+ * `self` with the sink in effect narrowed to the categories `mask` holds as well (tinygrad's `Context(...=0)`): the
+ * sink itself when it takes no more than `mask`, and no sink (`undefined`) when it takes none of them.
+ */
+export const withMask: {
+  (mask: number): <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
+  <A, E, R>(self: Effect.Effect<A, E, R>, mask: number): Effect.Effect<A, E, R>
+} = /*#__PURE__*/ dual(
+  2,
+  <A, E, R>(self: Effect.Effect<A, E, R>, mask: number): Effect.Effect<A, E, R> =>
+    Effect.withFiber((fiber) => {
+      const sink = fiber.getRef(Current)
+      if (sink === undefined) return self
+      const narrowed = sink.mask & mask
+      if (narrowed === 0) return Effect.provideService(self, Current, undefined)
+      return narrowed === sink.mask ? self : Effect.provideService(self, Current, Ring.narrow(sink, mask))
+    })
+)
 
 /**
  * `self` unobserved: no sink, and no spans (the tracer off). For a host's own telemetry work (writing a log,

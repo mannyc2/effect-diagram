@@ -1,9 +1,9 @@
 /**
  * Metrics that point back at traces, and labels that stay bounded.
  *
- * - `exemplarHistogram` wraps `Metric.histogram`: each record also keeps, a bucket and a label set, the latest value
- *   recorded inside a span, with that span's trace and span ids and when it was taken: the exemplar a dashboard's
- *   slow bucket links to, so "p99 draw is 40ms" opens the trace of a 40ms draw.
+ * - `exemplarHistogram` wraps `Metric.histogram`: each record also keeps, a bucket and a label set, the largest value
+ *   recorded inside a sampled span (the tail outlier), with that span's trace and span ids and when it was taken: the
+ *   exemplar a dashboard's slow bucket links to, so "p99 draw is 40ms" opens the trace of a 40ms draw.
  * - `cardinalityGuard` admits at most so many label sets a metric (256 unless told): the rest are folded into one
  *   whose every value is `__other__`, so a label fed from data (a diagram's name, a node's id) cannot grow a metric's
  *   series without bound.
@@ -20,7 +20,7 @@ import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
-import * as Tracer from "effect/Tracer"
+import { activeSpan } from "./current.ts"
 
 /** The label sets a guarded metric keeps unless told otherwise. */
 export const CARDINALITY = 256
@@ -107,7 +107,7 @@ export interface ExemplarHistogram {
   readonly boundaries: ReadonlyArray<number>
   /** The histogram itself, unlabelled. */
   readonly metric: Metric.Histogram<number>
-  /** Records a value: into the histogram, and as its bucket's exemplar when the fiber is inside a span. */
+  /** Records a value: into the histogram, and as its bucket's exemplar when the fiber is inside a sampled span. */
   readonly record: (value: number, options?: RecordOptions) => Effect.Effect<void>
   /** Records a value against a fiber's context, outside an effect. */
   readonly recordUnsafe: (value: number, context: Context.Context<never>, options?: RecordOptions) => void
@@ -129,7 +129,22 @@ export const bucketOf = (boundaries: ReadonlyArray<number>, value: number): numb
   return from
 }
 
-/** A histogram keeping exemplars, its label sets admitted by `guard` (a guard of its own unless given). */
+/**
+ * The label set a value is recorded under: the metric attributes in effect (`Metric.CurrentMetricAttributes`, as a
+ * metric's series has them) with `labels` over them. What the guard admits and exemplars are kept by, so both see the
+ * series the histogram records into.
+ */
+const labelsIn = (context: Context.Context<never>, labels: Labels | undefined): Labels => {
+  const ambient = Context.get(context, Metric.CurrentMetricAttributes)
+  if (Record.isEmptyRecord(ambient)) return labels ?? {}
+  return labels === undefined ? ambient : { ...ambient, ...labels }
+}
+
+/**
+ * A histogram keeping exemplars, its label sets admitted by `guard` (a guard of its own unless given). A value is
+ * recorded under the metric attributes in effect and its own labels; a bucket's exemplar is the largest value
+ * recorded in it inside a sampled span (the tail outlier, the latest of equals), with that span's ids.
+ */
 export const exemplarHistogram = (name: string, options: {
   readonly boundaries: ReadonlyArray<number>
   readonly description?: string | undefined
@@ -149,14 +164,17 @@ export const exemplarHistogram = (name: string, options: {
     return made
   }
   const recordUnsafe = (value: number, context: Context.Context<never>, recordOptions?: RecordOptions): void => {
-    const labels = guard.admit(name, recordOptions?.labels ?? {})
+    const labels = guard.admit(name, labelsIn(context, recordOptions?.labels))
     const key = labelKey(labels)
     metricOf(labels, key).updateUnsafe(value, context)
-    const span = Context.getOrUndefined(context, Tracer.ParentSpan)
-    if (span === undefined) return
+    const span = activeSpan(context)
+    if (span === undefined || !span.sampled) return
     const row = kept.get(key) ?? { labels, buckets: Array.makeBy(boundaries.length + 1, () => undefined) }
     kept.set(key, row)
-    row.buckets[bucketOf(boundaries, value)] = {
+    const bucket = bucketOf(boundaries, value)
+    const held = row.buckets[bucket]
+    if (held !== undefined && value < held.value) return
+    row.buckets[bucket] = {
       value,
       timeUnixNano: `${Context.get(context, Clock.Clock).currentTimeNanosUnsafe()}`,
       traceId: span.traceId,
@@ -207,21 +225,48 @@ const escape = (value: string): string =>
 const num = (n: number | bigint): string =>
   typeof n === "bigint" ? `${n}` : Number.isNaN(n) ? "NaN" : n === Infinity ? "+Inf" : n === -Infinity ? "-Inf" : `${n}`
 
-/** Labels in braces, empty when there are none. */
-const braces = (labels: ReadonlyArray<readonly [string, string]>): string =>
-  labels.length === 0 ? "" : `{${Array.join(Array.map(labels, ([k, v]) => `${labelName(k)}="${escape(v)}"`), ",")}}`
+/**
+ * Labels in braces (empty when there are none), each name as OpenMetrics spells it and printed once (the first of
+ * those that spell alike), then `own`, the sample's own label (`le`, `quantile`, `key`): a label of the metric's that
+ * spells its name is printed as `exported_<name>`, as Prometheus renames a scraped label that clashes with its own.
+ */
+const braces = (labels: ReadonlyArray<readonly [string, string]>, own?: readonly [string, string]): string => {
+  const seen = new Set<string>()
+  if (own !== undefined) seen.add(own[0])
+  const parts: Array<string> = []
+  for (const [k, v] of labels) {
+    const spelled = labelName(k)
+    const name = spelled === own?.[0] ? `exported_${spelled}` : spelled
+    if (seen.has(name)) continue
+    seen.add(name)
+    parts.push(`${name}="${escape(v)}"`)
+  }
+  if (own !== undefined) parts.push(`${own[0]}="${escape(own[1])}"`)
+  return parts.length === 0 ? "" : `{${Array.join(parts, ",")}}`
+}
 
 /** The longest an exemplar's label set may print (OpenMetrics: 128 UTF-8 characters, names and values). */
 const EXEMPLAR_LABELS = 128
 
-/** An exemplar after a bucket's sample: its trace and span, and what else fits in 128 characters. */
+/** A text's length as OpenMetrics counts it: in characters (code points), not UTF-16 units. */
+const characters = (text: string): number => Array.fromIterable(text).length
+
+/**
+ * An exemplar after a bucket's sample: its trace and span, and the attributes that fit in 128 characters as printed
+ * (each name as OpenMetrics spells it, its value's characters), in name order: one that spells `trace_id`, `span_id`
+ * or a name already printed is left out.
+ */
 const exemplarText = (e: Exemplar): string => {
   const labels: Array<readonly [string, string]> = [["trace_id", e.traceId], ["span_id", e.spanId]]
-  let size = 8 + e.traceId.length + 7 + e.spanId.length
+  const seen = new Set(["trace_id", "span_id"])
+  let size = 8 + characters(e.traceId) + 7 + characters(e.spanId)
   for (const [k, v] of Array.sort(Record.toEntries(e.attributes), byName)) {
-    if (size + k.length + v.length > EXEMPLAR_LABELS) continue
-    size += k.length + v.length
-    labels.push([k, v])
+    const name = labelName(k)
+    const cost = name.length + characters(v)
+    if (seen.has(name) || size + cost > EXEMPLAR_LABELS) continue
+    seen.add(name)
+    size += cost
+    labels.push([name, v])
   }
   const seconds = Number(BigInt(e.timeUnixNano) / 1000n) / 1_000_000
   return ` # ${braces(labels)} ${num(e.value)} ${seconds}`
@@ -239,13 +284,13 @@ const samplesOf = (
   const labels = labelsOf(snapshot)
   switch (snapshot.type) {
     case "Counter":
-      return [`${family}_total${braces(labels)} ${num(snapshot.state.count)}`]
+      return [`${family}${snapshot.state.incremental ? "_total" : ""}${braces(labels)} ${num(snapshot.state.count)}`]
     case "Gauge":
       return [`${family}${braces(labels)} ${num(snapshot.state.value)}`]
     case "Frequency":
       return Array.map(
         Array.sort(Array.fromIterable(snapshot.state.occurrences), byName),
-        ([key, n]) => `${family}_total${braces([...labels, ["key", key]])} ${n}`
+        ([key, n]) => `${family}_total${braces(labels, ["key", key])} ${n}`
       )
     case "Summary":
       return [
@@ -254,7 +299,7 @@ const samplesOf = (
           ([q, v]) =>
             v === undefined
               ? Result.failVoid
-              : Result.succeed(`${family}${braces([...labels, ["quantile", `${q}`]])} ${num(v)}`)
+              : Result.succeed(`${family}${braces(labels, ["quantile", `${q}`])} ${num(v)}`)
         ),
         `${family}_count${braces(labels)} ${snapshot.state.count}`,
         `${family}_sum${braces(labels)} ${num(snapshot.state.sum)}`
@@ -263,7 +308,7 @@ const samplesOf = (
       const set = Record.fromEntries(labels)
       const bucket = (le: number, count: number): string => {
         const exemplar = exemplars?.exemplarOf(set, le)
-        const line = `${family}_bucket${braces([...labels, ["le", num(le)]])} ${count}`
+        const line = `${family}_bucket${braces(labels, ["le", num(le)])} ${count}`
         return exemplar === undefined ? line : line + exemplarText(exemplar)
       }
       const finite = Array.filter(snapshot.state.buckets, ([le]) => Number.isFinite(le))
@@ -277,12 +322,34 @@ const samplesOf = (
   }
 }
 
-const TYPE_OF: Record<Metric.Metric.Type, string> = {
-  Counter: "counter",
-  Gauge: "gauge",
-  Frequency: "counter",
-  Summary: "summary",
-  Histogram: "histogram"
+/**
+ * A snapshot's OpenMetrics type: a counter only when it never goes down (a frequency's counts, an incremental
+ * counter); a counter that is not incremental (an up-down counter) is a gauge.
+ */
+const typeOf = (snapshot: Metric.Metric.Snapshot): string => {
+  switch (snapshot.type) {
+    case "Counter":
+      return snapshot.state.incremental ? "counter" : "gauge"
+    case "Frequency":
+      return "counter"
+    case "Gauge":
+      return "gauge"
+    case "Summary":
+      return "summary"
+    case "Histogram":
+      return "histogram"
+  }
+}
+
+/**
+ * A snapshot's family name: its metric's name as OpenMetrics spells it, a counter's without the `_total` its samples
+ * add (unless that leaves no name: a counter named `_total` is the family `_total`).
+ */
+const familyOf = (snapshot: Metric.Metric.Snapshot): string => {
+  const name = metricName(snapshot.id)
+  if (typeOf(snapshot) !== "counter") return name
+  const bare = String.replace(name, /_total$/, "")
+  return bare === "" ? name : bare
 }
 
 /**
@@ -293,14 +360,11 @@ export const openMetrics = (
   snapshots: ReadonlyArray<Metric.Metric.Snapshot>,
   histograms: ReadonlyArray<ExemplarHistogram> = []
 ): string => {
-  const byFamily = Array.groupBy(snapshots, (s) => {
-    const name = metricName(s.id)
-    return s.type === "Counter" || s.type === "Frequency" ? String.replace(name, /_total$/, "") : name
-  })
+  const byFamily = Array.groupBy(snapshots, familyOf)
   const lines: Array<string> = []
   for (const [family, series] of Array.sort(Record.toEntries(byFamily), byName)) {
     const first = series[0]
-    lines.push(`# TYPE ${family} ${TYPE_OF[first.type]}`)
+    lines.push(`# TYPE ${family} ${typeOf(first)}`)
     if (first.description !== undefined) lines.push(`# HELP ${family} ${escape(first.description)}`)
     const exemplars = Array.findFirst(histograms, (h) => h.name === first.id)
     for (const snapshot of series) {
@@ -331,8 +395,15 @@ interface Times {
   readonly timeUnixNano: string
 }
 
-const valueOf = (n: number | bigint): { readonly asInt: string } | { readonly asDouble: number } =>
-  typeof n === "bigint" ? { asInt: `${n}` } : { asDouble: n }
+/**
+ * A double as OTLP/JSON holds it (protobuf's JSON mapping): a finite number as itself, `NaN` and the infinities as the
+ * strings `"NaN"`, `"Infinity"` and `"-Infinity"`, which JSON has no number for (`JSON.stringify` would print `null`).
+ */
+const double = (n: number): number | string =>
+  Number.isFinite(n) ? n : Number.isNaN(n) ? "NaN" : n > 0 ? "Infinity" : "-Infinity"
+
+const valueOf = (n: number | bigint): { readonly asInt: string } | { readonly asDouble: number | string } =>
+  typeof n === "bigint" ? { asInt: `${n}` } : { asDouble: double(n) }
 
 /** A histogram point: per-bucket (not cumulative) counts, the finite bounds, and the exemplars its buckets keep. */
 const histogramPoint = (
@@ -351,13 +422,13 @@ const histogramPoint = (
     attributes: otlpAttributes(snapshot.attributes),
     ...times,
     count: `${snapshot.state.count}`,
-    sum: snapshot.state.sum,
-    ...(snapshot.state.count > 0 ? { min: snapshot.state.min, max: snapshot.state.max } : {}),
+    sum: double(snapshot.state.sum),
+    ...(snapshot.state.count > 0 ? { min: double(snapshot.state.min), max: double(snapshot.state.max) } : {}),
     bucketCounts: counts,
     explicitBounds: Array.map(finite, ([le]) => le),
     exemplars: Array.map(kept, ({ exemplar }) => ({
       timeUnixNano: exemplar.timeUnixNano,
-      asDouble: exemplar.value,
+      asDouble: double(exemplar.value),
       traceId: exemplar.traceId,
       spanId: exemplar.spanId,
       filteredAttributes: otlpAttributes(exemplar.attributes)
@@ -393,10 +464,11 @@ const otlpMetric = (
           attributes,
           ...times,
           count: `${s.state.count}`,
-          sum: s.state.sum,
+          sum: double(s.state.sum),
           quantileValues: Array.filterMap(
             s.state.quantiles,
-            ([quantile, value]) => value === undefined ? Result.failVoid : Result.succeed({ quantile, value })
+            ([quantile, value]) =>
+              value === undefined ? Result.failVoid : Result.succeed({ quantile, value: double(value) })
           )
         }]
       case "Histogram": {
@@ -424,7 +496,8 @@ const otlpMetric = (
 
 /**
  * Metric snapshots as an OTLP/JSON export request (`resourceMetrics`): cumulative sums, gauges, summaries, and
- * histograms whose points carry their buckets' exemplars. Times are nanoseconds since the epoch, as decimal strings.
+ * histograms whose points carry their buckets' exemplars. Times are nanoseconds since the epoch, as decimal strings; a
+ * double that is no finite number is a string (`"NaN"`, `"Infinity"`, `"-Infinity"`), as protobuf's JSON mapping has it.
  */
 export const otlpJson = (
   snapshots: ReadonlyArray<Metric.Metric.Snapshot>,

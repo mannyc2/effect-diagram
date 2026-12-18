@@ -13,6 +13,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -32,9 +33,13 @@ export const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Probl
   e.reason._tag === "TooLarge"
     ? [tooLargeProblem(e.reason.actual, e.reason.max, e.reason.limit)]
     : e.reason.problems
+type Codec = Diagram.Any["schema"]
+const encoderOf = /*#__PURE__*/ memoize((schema: Codec) => Schema.encodeUnknownResult(schema))
+/** A type's model decoder, made once for each Schema. */
+export const decoderOf = /*#__PURE__*/ memoize((schema: Codec) => Schema.decodeUnknownResult(schema))
 /** A model in its JSON form, as every reader gives it; the model itself where it does not encode. */
 export const encoded = (d: Diagram.Any, model: unknown): unknown => {
-  const r = Schema.encodeUnknownResult(d.schema)(model)
+  const r = encoderOf(d.schema)(model)
   return Result.isSuccess(r) ? r.success : model
 }
 /** A model in the line form; empty where it does not print. */

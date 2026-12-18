@@ -39,15 +39,17 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { readJson, Refs, type Requirements } from "./internal/agent/agentTypes.ts"
 import type { Preview } from "./internal/agent/animate.ts"
 import { toolkit, toolkitLayerPreviewing } from "./internal/agent/toolkit.ts"
-import type { Verb } from "./internal/agent/toolkit.ts"
+import type { Previews, Verb } from "./internal/agent/toolkit.ts"
 import { instructions } from "./internal/agent/verbs.ts"
 
 /** What a run serves, and how. */
@@ -171,8 +173,8 @@ const written = (args: string): Option.Option<Written> => {
 /** A call being written: its verb, its arguments so far, and the model text last drawn. */
 interface Call {
   readonly verb: Verb
-  args: string
-  drawn: string
+  readonly args: string
+  readonly drawn: string
 }
 
 /** What a run's events carry on to drawing: the event, and a call's model text to draw after it. */
@@ -180,31 +182,37 @@ type Step = readonly [AgUiSchema.Event, Option.Option<Written & { readonly id: s
 
 const isVerb = (name: string): name is Verb => DRAWING.has(name)
 
+type Calls = HashMap.HashMap<string, Call>
+
+/** One event over the calls being written: the calls after it, and the event with what to draw after it. */
+const stepped = (calls: Calls, event: AgUiSchema.Event): readonly [Calls, ReadonlyArray<Step>] => {
+  const quiet = (next: Calls): readonly [Calls, ReadonlyArray<Step>] => [next, [[event, Option.none()]]]
+  if (event.type === "TOOL_CALL_START" && isVerb(event.toolCallName)) {
+    return quiet(HashMap.set(calls, event.toolCallId, { verb: event.toolCallName, args: "", drawn: "" }))
+  }
+  if (event.type === "TOOL_CALL_END") return quiet(HashMap.remove(calls, event.toolCallId))
+  if (event.type !== "TOOL_CALL_ARGS") return quiet(calls)
+  const { delta, toolCallId: id } = event
+  return Option.match(HashMap.get(calls, id), {
+    onNone: () => quiet(calls),
+    onSome: ({ args: before, drawn, verb }) => {
+      const args = before + delta
+      const tail = String.endsWith("\\")(before) ? "\\" : ""
+      const seen = /[}\],]|\\n/.test(`${tail}${delta}`) ? written(args) : Option.none()
+      return Option.isSome(seen) && seen.value.model !== drawn
+        ? [
+          HashMap.set(calls, id, { verb, args, drawn: seen.value.model }),
+          [[event, Option.some({ id, verb, ...seen.value })]]
+        ]
+        : quiet(HashMap.set(calls, id, { verb, args, drawn }))
+    }
+  })
+}
+
 /** Each event of a run, and after a delta that closes a part of a diagram being written, that diagram drawn so far. */
 const provisional = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
   self.pipe(
-    Stream.mapAccum(
-      () => new Map<string, Call>(),
-      (calls, event): readonly [Map<string, Call>, ReadonlyArray<Step>] => {
-        if (event.type === "TOOL_CALL_START" && isVerb(event.toolCallName)) {
-          calls.set(event.toolCallId, { verb: event.toolCallName, args: "", drawn: "" })
-        } else if (event.type === "TOOL_CALL_END") {
-          calls.delete(event.toolCallId)
-        } else if (event.type === "TOOL_CALL_ARGS") {
-          const call = calls.get(event.toolCallId)
-          if (call !== undefined) {
-            const tail = String.endsWith("\\")(call.args) ? "\\" : ""
-            call.args += event.delta
-            const seen = /[}\],]|\\n/.test(`${tail}${event.delta}`) ? written(call.args) : Option.none()
-            if (Option.isSome(seen) && seen.value.model !== call.drawn) {
-              call.drawn = seen.value.model
-              return [calls, [[event, Option.some({ id: event.toolCallId, verb: call.verb, ...seen.value })]]]
-            }
-          }
-        }
-        return [calls, [[event, Option.none()]]]
-      }
-    ),
+    Stream.mapAccum(() => HashMap.empty<string, Call>(), stepped),
     Stream.flatMap(([event, draw]) =>
       Option.match(draw, {
         onNone: () => Stream.succeed(event),
@@ -244,13 +252,21 @@ const provisional = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>) =>
  * once for its answer and for this (`previews`, by call id). A refused call left none, and a host that does not serve
  * `animate` gets no result for a call to it: the model's call to a tool not served fails the run.
  */
-const animations = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>, previews: Map<string, Preview>) =>
+const animations = <E, R>(self: Stream.Stream<AgUiSchema.Event, E, R>, previews: Previews) =>
   Stream.flatMap(self, (event) => {
-    const preview = event.type === "TOOL_CALL_RESULT" ? previews.get(event.toolCallId) : undefined
-    if (event.type !== "TOOL_CALL_RESULT" || preview === undefined) return Stream.succeed(event)
-    previews.delete(event.toolCallId)
-    const value: Animation = { toolCallId: event.toolCallId, ...preview }
-    return Stream.make<ReadonlyArray<AgUiSchema.Event>>(event, { type: "CUSTOM", name: ANIMATION, value })
+    if (event.type !== "TOOL_CALL_RESULT") return Stream.succeed(event)
+    const { toolCallId } = event
+    const taken = Ref.modify(previews, (kept) => [HashMap.get(kept, toolCallId), HashMap.remove(kept, toolCallId)])
+    return Stream.unwrap(Effect.map(
+      taken,
+      Option.match({
+        onNone: () => Stream.succeed<AgUiSchema.Event>(event),
+        onSome: (preview) => {
+          const value: Animation = { toolCallId, ...preview }
+          return Stream.make<ReadonlyArray<AgUiSchema.Event>>(event, { type: "CUSTOM", name: ANIMATION, value })
+        }
+      })
+    ))
   })
 
 /**
@@ -279,18 +295,18 @@ export const handler: (
   const agent = AgUiServer.agent({ toolkit: kit, system, maxSteps: options?.maxSteps ?? 8 })
   const drawing = options?.streamProvisional !== false
   const run = (input: AgUiSchema.RunAgentInput): Stream.Stream<AgUiSchema.Event> =>
-    Stream.suspend(() => {
+    Stream.unwrap(Effect.gen(function*() {
       const refused: AgUiSchema.Event = { type: "RUN_ERROR", message: "a tool the page sent has a verb's name" }
       const events = Stream.unwrap(
         Effect.map(Effect.result(agent.run(input)), (r) => (Result.isSuccess(r) ? r.success : Stream.succeed(refused)))
       )
       // Each `animate` call's keyframes, drawn by the call itself for the run's `ANIMATION` events.
-      const previews = new Map<string, Preview>()
+      const previews = yield* Ref.make(HashMap.empty<string, Preview>())
       return animations(drawing ? provisional(events) : events, previews).pipe(
         AgUi.withRunLifecycle({ threadId: input.threadId, runId: input.runId }),
         Stream.provide(toolkitLayerPreviewing(previews)),
         Stream.provideContext(services)
       )
-    })
+    }))
   return { run }
 })

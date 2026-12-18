@@ -11,6 +11,9 @@ import type * as HttpRouter from "effect/http/HttpRouter"
 import * as Layer from "effect/Layer"
 import * as LayerMap from "effect/LayerMap"
 import * as Logger from "effect/Logger"
+import * as MutableHashMap from "effect/MutableHashMap"
+import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Scope from "effect/Scope"
@@ -122,21 +125,51 @@ export const mcpStdio = (options?: McpOptions): Layer.Layer<never, never, Stdio.
 
 /** How long a session's refs outlive its last request. */
 const SESSION_IDLE = "30 minutes"
+/** The sessions whose refs are kept at once, unless told otherwise: as many as `McpServer` keeps sessions by default. */
+const MOST_SESSIONS = 10_000
 
 /**
- * Each MCP session its own `Refs`, made on its first request and dropped once idle for `SESSION_IDLE`, so a client
- * never reads another's refs; a request outside a session (no `Mcp-Session-Id`) uses the host's.
+ * Each session its own `Refs`, made on its first request and dropped once idle for `SESSION_IDLE`. Past `most` of
+ * them the longest idle go first, as `McpServer` drops its sessions: a store a request is using is never dropped, so
+ * only requests in flight can pass `most`, until the next request. A session dropped starts again with no refs.
  */
-const sessionRefs = () =>
+export const sessionStores = (most: number) =>
+  Effect.map(LayerMap.make((_session: string) => refs(), { idleTimeToLive: SESSION_IDLE }), (stores) => {
+    /** The session idle the longest, if there are more than `most` and any is idle: every store idles the same time. */
+    const surplus = (): Option.Option<string> => {
+      const { state } = stores.rcMap
+      if (state._tag === "Closed" || MutableHashMap.size(state.map) <= most) return Option.none()
+      const idle = Array.filter(Array.fromIterable(state.map), ([, store]) => store.refCount === 0)
+      return Array.match(idle, {
+        onEmpty: () => Option.none(),
+        onNonEmpty: (all) =>
+          Option.some(Array.min(all, Order.mapInput(Order.Number, ([, store]) => store.expiresAt))[0])
+      })
+    }
+    const trim: Effect.Effect<void> = Effect.suspend(() =>
+      Option.match(surplus(), {
+        onNone: () => Effect.void,
+        onSome: (session) => Effect.andThen(stores.invalidate(session), trim)
+      })
+    )
+    // The session's own store is taken first, so it is in use while the others are trimmed.
+    return (session: string) => Effect.tap(stores.contextEffect(session), trim)
+  })
+
+/**
+ * Each MCP session its own `Refs` (`sessionStores`), so a client never reads another's refs; a request outside a
+ * session (no `Mcp-Session-Id`) uses the host's.
+ */
+const sessionRefs = (most: number) =>
   McpServer.middleware<{ provides: Refs }>()(Effect.gen(function*() {
     const shared = yield* Refs
-    const stores = yield* LayerMap.make((_session: string) => refs(), { idleTimeToLive: SESSION_IDLE })
+    const storeOf = yield* sessionStores(most)
     return (effect, { sessionId }) =>
       sessionId === undefined
         ? Effect.provideService(effect, Refs, shared)
         : Effect.scopedWith((scope) =>
           Effect.flatMap(
-            Scope.provide(stores.contextEffect(sessionId), scope),
+            Scope.provide(storeOf(sessionId), scope),
             (context) => Effect.provideContext(effect, context)
           )
         )
@@ -144,7 +177,8 @@ const sessionRefs = () =>
 
 /**
  * The MCP server on an HttpRouter (a docs site's `/mcp`, so a visitor's agent can add it by URL). Each MCP session
- * keeps its own refs, and its instructions say what the host can do (`capabilities`).
+ * keeps its own refs, at most `maxSessions` sessions' at once (10,000 unless given), and its instructions say what the
+ * host can do (`capabilities`).
  * @stability unstable
  */
 export const mcpHttp = (
@@ -155,11 +189,12 @@ export const mcpHttp = (
   }
 ): Layer.Layer<never, never, HttpRouter.HttpRouter | Requirements> => {
   const base = mcpBase(options)
+  const most = options?.maxSessions === "unbounded" ? Infinity : options?.maxSessions ?? MOST_SESSIONS
   return Layer.unwrap(Effect.map(capabilities, (can) =>
     Layer.orDie(McpServer.layerHttp({
       ...base,
       instructions: instructionsFor(can),
-      registrations: Layer.provide(base.registrations, sessionRefs().layer),
+      registrations: Layer.provide(base.registrations, sessionRefs(most).layer),
       path: options?.path === undefined ? "/mcp" : `/${String.replace(options.path, /^\/+/, "")}`,
       ...(options?.allowedOrigins === undefined ? {} : { allowedOrigins: options.allowedOrigins }),
       ...(options?.maxSessions === undefined ? {} : { maxSessions: options.maxSessions })

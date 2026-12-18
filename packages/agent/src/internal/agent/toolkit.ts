@@ -10,9 +10,11 @@ import * as Toolkit from "effect/ai/Toolkit"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
 import type * as JsonSchema from "effect/JsonSchema"
 import type * as Layer from "effect/Layer"
 import * as Record from "effect/Record"
+import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Rpc from "effect/rpc/Rpc"
 import * as RpcGroup from "effect/rpc/RpcGroup"
@@ -157,13 +159,16 @@ interface HandleOf extends Struct.Lambda {
   readonly "~lambda.out": this["~lambda.in"] extends { readonly handle: (...args: never) => infer H } ? H : never
 }
 
+/** The previews of the `animate` calls of one run, by call id: its own `Ref`, which no other run sees. */
+export type Previews = Ref.Ref<HashMap.HashMap<string, Preview>>
+
 /**
  * The Toolkit's handlers, `animate`'s keeping each call's preview in `previews` by its call id when given (AG-UI's):
  * each tool runs its verb in the request's own context over the one the layer is built in (the host's refs, text
  * metrics and fonts), so the request's Scope, span and References (a budget) win.
  */
 const handlersWith = (
-  previews: Map<string, Preview> | undefined
+  previews: Previews | undefined
 ): Layer.Layer<Tool.HandlersFor<Tools>, never, Requirements> =>
   toolkit.toLayer(Effect.map(Effect.context<Requirements>(), (built) => {
     // Only the services the verbs need are taken from where the layer is built, and put under the request's context
@@ -172,11 +177,14 @@ const handlersWith = (
     const each = Struct.map(TABLE, Struct.lambda<HandleOf>((s) => s.handle(host)))
     return previews === undefined ? each : {
       ...each,
-      animate: TABLE.animate.handle(host, (params, id) =>
-        Effect.map(previewed(params), ({ answer, preview }) => {
-          if (id !== undefined && preview !== undefined) previews.set(id, preview)
-          return answer
-        }))
+      animate: TABLE.animate.handle(
+        host,
+        (params, id) =>
+          Effect.flatMap(previewed(params), ({ answer, preview }) =>
+            id === undefined || preview === undefined
+              ? Effect.succeed(answer)
+              : Effect.as(Ref.update(previews, HashMap.set(id, preview)), answer))
+      )
     }
   }))
 
@@ -194,5 +202,5 @@ export const toolkitLayer: Layer.Layer<Tool.HandlersFor<Tools>, never, Requireme
  * kept in `previews` by the call's id (AG-UI's `ANIMATION`).
  */
 export const toolkitLayerPreviewing = (
-  previews: Map<string, Preview>
+  previews: Previews
 ): Layer.Layer<Tool.HandlersFor<Tools>, never, Requirements> => handlersWith(previews)

@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Url from "effect/http/Url"
 import * as Layer from "effect/Layer"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Request from "effect/Request"
@@ -127,9 +128,21 @@ const dropped = (keys: Iterable<ResolveImage>, size: number, capacity: number): 
 }
 
 /**
+ * Whether the cache holds `value` for `request` now. A read whose entry the cache dropped to make room while it ran (a
+ * lookup beside it missed) is handed to its callers but not kept, and an entry since made again is another read's.
+ */
+const keeps = (cache: Cache.Cache<ResolveImage, Resolved, AssetError>, request: ResolveImage, value: Resolved) =>
+  Option.exists(MutableHashMap.get(cache.map, request), (entry) => {
+    const exit = entry.fiber.pollUnsafe()
+    return exit !== undefined && Exit.isSuccess(exit) && exit.value === value
+  })
+
+/**
  * `Cache.get`, told to `sink` as `CacheOp`s of `render/assets`, keyed by the address (`keyOf`): a `hit` when the cache
  * holds the address (read, or being read), else a `miss`, an `evict` for each oldest address it drops to make room
- * (a cache past its capacity drops the oldest), and a `store` of the bytes it read and keeps (what fails is not kept).
+ * (a cache past its capacity drops the oldest, as soon as the miss's entry is made: a lookup always waits a turn for
+ * its batch, so even one that fails makes room), and a `store` of the bytes it read and keeps (`keeps`: what fails is
+ * not kept, nor a read dropped by lookups that missed at once beside it).
  */
 const observedGet = (
   cache: Cache.Cache<ResolveImage, Resolved, AssetError>,
@@ -148,7 +161,7 @@ const observedGet = (
     sink.emit({ _tag: "CacheOp", cache: CACHE, op: "miss", key })
     const exit = yield* Effect.exit(Cache.get(cache, request))
     for (const old of evicted) sink.emit({ _tag: "CacheOp", cache: CACHE, op: "evict", key: keyOf(old.href) })
-    if (Exit.isSuccess(exit)) {
+    if (Exit.isSuccess(exit) && keeps(cache, request, exit.value)) {
       sink.emit({ _tag: "CacheOp", cache: CACHE, op: "store", key, size: exit.value.bytes.length })
     }
     return yield* exit

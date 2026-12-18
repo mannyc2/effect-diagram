@@ -148,12 +148,13 @@ const drawPng = /*#__PURE__*/ Effect.fnUntraced(
 )
 
 /**
- * `drawPng`, told to `sink` as one wide event (`png`) once it ends: its ms by the fiber's clock, whether it drew, the
- * engine, the pictures and faces handed over, the SVG's length, the scale, and the PNG's size in pixels and bytes.
+ * `drawPng`, told to `sink` as one wide event (`png`) once it ends: its ms by the fiber's clock (its monotonic time,
+ * which no wall clock set back moves), whether it drew, the engine, the pictures and faces handed over, the SVG's
+ * length, the scale, and the PNG's size in pixels and bytes.
  */
 const observedPng = (sink: Observe.Sink, scene: Scene.Scene, options: WriteOptions | undefined) =>
   Effect.clockWith((clock) => {
-    const start = clock.currentTimeMillisUnsafe()
+    const start = clock.monotonicTimeNanosUnsafe()
     const drawing: Drawing = { engine: "", pictures: 0, fonts: 0, svgChars: 0 }
     return Effect.onExit(drawPng(scene, options, drawing), (exit) =>
       Effect.sync(() => {
@@ -162,7 +163,7 @@ const observedPng = (sink: Observe.Sink, scene: Scene.Scene, options: WriteOptio
         sink.emit({
           _tag: "WideEvent",
           unit: "png",
-          ms: clock.currentTimeMillisUnsafe() - start,
+          ms: Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000,
           ok: png !== undefined,
           fields: {
             scale: options?.scale ?? 2,

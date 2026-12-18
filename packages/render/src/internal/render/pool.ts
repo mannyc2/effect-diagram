@@ -17,6 +17,7 @@
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import type * as Clock from "effect/Clock"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Url from "effect/http/Url"
 import * as Pool from "effect/Pool"
@@ -41,8 +42,8 @@ type PoolOp = Extract<Observe.Event, { readonly _tag: "PoolSample" }>["op"]
 /** The pool's name in what it tells a sink. */
 const POOL = "render/workers"
 
-/** The time by `clock` in ms, finer than a millisecond. */
-const msBy = (clock: Clock.Clock): number => globalThis.Number(clock.currentTimeNanosUnsafe()) / 1_000_000
+/** The monotonic time by `clock` in ms, finer than a millisecond: a stopwatch, which no wall clock set back moves. */
+const msBy = (clock: Clock.Clock): number => globalThis.Number(clock.monotonicTimeNanosUnsafe()) / 1_000_000
 
 /**
  * The pool's counts now (`Pool.stats`: workers idle, lent, being set up, frames waiting for one, the most it holds)
@@ -126,33 +127,32 @@ const ready = (r: Reply): Effect.Effect<void, string> =>
 const done = (r: Reply): Effect.Effect<Frame, string> =>
   r._tag === "Done" ? Effect.succeed(r) : Effect.fail(unexpected(r, "Done"))
 
-/** The pool a worker's setup is told against, once it is made: the first workers are set up as it is made. */
-interface Made {
-  pool: Workers | undefined
-}
-
 /**
  * A worker set up: under a sink that takes `FIBER` (the sink where the pool was made, whose context its workers are
- * set up in), told as a `setup` sample with the ms it took by the fiber's clock.
+ * set up in), told as a `setup` sample with the ms it took by the fiber's clock. The first workers are set up as the
+ * pool is made, and a thread that answers at once is set up before it is: each is told once the pool is (`made`).
  */
-const setUp = (w: Thread, setup: Setup, made: Made): Effect.Effect<void, string> => {
+const setUp = (w: Thread, setup: Setup, made: Deferred.Deferred<Workers>): Effect.Effect<void, string> => {
   const asked = Effect.flatMap(ask(w, { _tag: "Setup", ...setup }), ready)
   return Effect.flatMap(
     Observe.bound(Observe.FIBER),
     (sink) =>
       sink === undefined ? asked : Effect.clockWith((clock) => {
         const start = msBy(clock)
-        return Effect.tap(asked, () => {
-          // A setup answers through a worker's message, so the pool is made by then; one never asked of a pool is not told.
-          const pool = made.pool
-          return pool === undefined ? Effect.void : sample(sink, pool, "setup", { waitMs: msBy(clock) - start })
+        return Effect.flatMap(asked, () => {
+          const waitMs = msBy(clock) - start
+          return Effect.flatMap(Deferred.await(made), (pool) => sample(sink, pool, "setup", { waitMs }))
         })
       })
   )
 }
 
 /** A worker spawned and set up, terminated when the pool lets it go. */
-const worker = (spawn: () => Thread, setup: Setup, made: Made): Effect.Effect<Thread, string, Scope.Scope> =>
+const worker = (
+  spawn: () => Thread,
+  setup: Setup,
+  made: Deferred.Deferred<Workers>
+): Effect.Effect<Thread, string, Scope.Scope> =>
   Effect.acquireRelease(Effect.sync(spawn), (w) => Effect.sync(() => w.terminate())).pipe(
     Effect.tap((w) => setUp(w, setup, made))
   )
@@ -192,7 +192,8 @@ const clonedBytes = (svg: string, images: ReadonlyMap<string, Uint8Array> | unde
 /**
  * `plainRender`, told to `sink`: the lease and the ms it waited in `Pool.get`, the bytes copied to the worker, the bytes
  * handed over without a copy (the buffer to fill, there, and the frame's bytes, back: a worker hands its frame's buffer
- * over), the worker invalidated if the frame is interrupted, and the lease given back.
+ * over; a frame that fails or is interrupted once asked handed its buffer over all the same), the worker invalidated if
+ * the frame is interrupted, and the lease given back.
  */
 const observedRender = (
   pool: Workers,
@@ -212,7 +213,9 @@ const observedRender = (
       yield* sample(sink, pool, "clone", { bytes: clonedBytes(svg, images) })
       const frame = yield* ask(w, renderOf(svg, images, target), transfersOf(target)).pipe(
         Effect.onInterrupt(() => Effect.andThen(Pool.invalidate(pool, w), sample(sink, pool, "invalidate"))),
-        Effect.flatMap(done)
+        Effect.flatMap(done),
+        // Posted, the buffer went over whatever came back: a failure, another answer, or none (interrupted).
+        Effect.onError(() => (handed > 0 ? sample(sink, pool, "transfer", { bytes: handed }) : Effect.void))
       )
       yield* sample(sink, pool, "transfer", { bytes: handed + frame.data.byteLength })
       return frame
@@ -240,17 +243,15 @@ export const poolSession = (
   Scope.Scope
 > =>
   Effect.suspend(() => {
-    const made: Made = { pool: undefined }
-    return Effect.map(Pool.make({ acquire: worker(spawn, setup, made), size }), (pool) => {
-      made.pool = pool
-      return {
-        render: (svg, images, target) =>
+    const made = Deferred.makeUnsafe<Workers>()
+    return Effect.flatMap(Pool.make({ acquire: worker(spawn, setup, made), size }), (pool) =>
+      Effect.as(Deferred.succeed(made, pool), {
+        render: (svg: string, images?: ReadonlyMap<string, Uint8Array>, target?: Uint8Array) =>
           Effect.flatMap(Observe.bound(Observe.FIBER), (sink) =>
             sink === undefined
               ? plainRender(pool, svg, images, target)
               : observedRender(pool, sink, svg, images, target))
-      }
-    })
+      }))
   })
 
 /** A pool's workers: how many, and how a host starts one (`layerWasmPool`'s `spawn`), Web Workers unless given. */

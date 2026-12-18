@@ -199,6 +199,41 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Png and Frames, observed
       expect(batch?.fields["frames"]).toBe(11)
       expect(Number(batch?.fields["drawn"])).toBeGreaterThanOrEqual(1)
     }))
+
+  it.effect("tell a stream whose setup fails as a wide event that did not end well, with what it was asked", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      const timeline: Frames.Seekable = { durationMs: 1000, sample: () => card() }
+      const failed = yield* Effect.flip(Stream.runCollect(Frames.stream(timeline, { fps: 10, scale: 0 }))).pipe(
+        Observe.withSink(r)
+      )
+      expect(failed._tag).toBe("PngError")
+      expect(Array.map(widesOf(r, "frames/batch"), (e) => [e.ok, e.fields])).toEqual([[false, {
+        stage: "setup",
+        frames: 11,
+        fps: 10,
+        scale: 0,
+        format: "rgba",
+        reuse: "moving"
+      }]])
+    }))
+
+  it.effect("tell a PNG and a stream of frames by the monotonic clock, the wall clock set back as they draw", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      // Each drawing takes 5 ms, and the wall clock is set back a second as it ends.
+      const slow = Png.Rasterizer.of({
+        engine: "slow",
+        rasterize: () => Effect.as(Effect.andThen(TestClock.adjust("5 millis"), TestClock.setTime(-1000)), DOT)
+      })
+      const timeline: Frames.Seekable = { durationMs: 0, sample: () => card() }
+      yield* Effect.gen(function*() {
+        yield* Png.write(card(), { scale: 1 })
+        yield* Stream.runCollect(Frames.stream(timeline, { format: "png" }))
+      }).pipe(Effect.provideService(Png.Rasterizer, slow), Observe.withSink(r))
+      expect(Array.map(widesOf(r, "png"), (e) => e.ms)).toEqual([5])
+      expect(Array.map(widesOf(r, "frames/batch"), (e) => [e.ms, e.fields["drawn"]])).toEqual([[5, 1]])
+    }))
 })
 
 /** What a fake worker is asked: to set up, or to draw (a frame's SVG, and the buffer it is handed to fill). */
@@ -321,6 +356,84 @@ describe("The worker pool, observed", () => {
       expect(Array.filter(ops, (op) => op === "release")).toHaveLength(2)
       expect([made.spawned, made.terminated]).toEqual([2, 2])
     }))
+
+  it.effect("tells each setup of a thread that answers at once, before the pool is made", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      // A thread that answers as it is posted to: its first workers are set up while `Pool.make` runs.
+      const spawn = (): Thread => {
+        const ear: { said: ((data: unknown) => void) | undefined } = { said: undefined }
+        return {
+          post: (m) =>
+            ear.said?.(
+              isRender(m) ? { _tag: "Done", data: new Uint8Array(16), width: 2, height: 2 } : { _tag: "Ready" }
+            ),
+          listen: (onMessage) => {
+            ear.said = onMessage
+          },
+          terminate: () => {}
+        }
+      }
+      const frame = yield* Effect.scoped(Effect.flatMap(poolSession(spawn, 2, SETUP), (s) => s.render("<svg/>")))
+        .pipe(Observe.withSink(r))
+      expect(frame.width).toBe(2)
+      const setups = Array.filter(samplesOf(r), (s) => s.op === "setup")
+      expect(Array.map(setups, (s) => s.waitMs)).toEqual([0, 0])
+    }))
+
+  it.effect("tells the buffer a frame handed over when the worker answers it with a failure", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      const spawn = (): Thread => {
+        const ear: { said: ((data: unknown) => void) | undefined } = { said: undefined }
+        return {
+          post: (m) =>
+            queueMicrotask(() =>
+              ear.said?.(isRender(m) ? { _tag: "Failed", reason: "out of memory" } : { _tag: "Ready" })
+            ),
+          listen: (onMessage) => {
+            ear.said = onMessage
+          },
+          terminate: () => {}
+        }
+      }
+      const failed = yield* Effect.scoped(
+        Effect.flatMap(
+          poolSession(spawn, 1, SETUP),
+          (s) => Effect.flip(s.render("<svg/>", undefined, new Uint8Array(16)))
+        )
+      ).pipe(Observe.withSink(r))
+      expect(failed).toBe("out of memory")
+      // The 16-byte buffer went to the worker with the request, and nothing came back.
+      const ops = Array.map(samplesOf(r), (s) => [s.op, s.bytes] as const)
+      expect(Array.filter(ops, ([op]) => op === "transfer" || op === "clone")).toEqual([
+        ["clone", "<svg/>".length],
+        ["transfer", 16]
+      ])
+    }))
+
+  it.effect("tells a setup's wait by the monotonic clock, the wall clock set back while it waits", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      const asked = yield* Deferred.make<void>()
+      const ear: { said: ((data: unknown) => void) | undefined } = { said: undefined }
+      const spawn = (): Thread => ({
+        post: () => Deferred.doneUnsafe(asked, Effect.void),
+        listen: (onMessage) => {
+          ear.said = onMessage
+        },
+        terminate: () => {}
+      })
+      yield* Effect.scoped(Effect.gen(function*() {
+        yield* poolSession(spawn, 1, SETUP)
+        yield* Deferred.await(asked)
+        // 5 ms pass while the worker sets up, and the wall clock is set back a second besides.
+        yield* TestClock.adjust("5 millis")
+        yield* TestClock.setTime(-1000)
+        ear.said?.({ _tag: "Ready" })
+      })).pipe(Observe.withSink(r))
+      expect(Array.map(Array.filter(samplesOf(r), (s) => s.op === "setup"), (s) => s.waitMs)).toEqual([5])
+    }))
 })
 
 /** An answer of the test's web: its status, headers and bytes. */
@@ -371,7 +484,43 @@ const fetched = (
     })
   }).pipe(Effect.provide(Assets.layerHttp({ allow: () => true, ...options }).pipe(Layer.provide(web(answers, asked)))))
 
+/** What a recorder's cache operations say the cache holds once they end: each address stored and not dropped since. */
+const toldHeld = (r: Observe.FlightRecorder): ReadonlyArray<string> => {
+  const held = new Set<string>()
+  for (const e of r.snapshot()) {
+    if (e.event._tag !== "CacheOp" || e.event.key === undefined) continue
+    if (e.event.op === "store") held.add(e.event.key)
+    if (e.event.op === "evict") held.delete(e.event.key)
+  }
+  return [...held]
+}
+
 describe("Assets, observed", () => {
+  it.effect("tell a read the cache dropped while it ran as never stored: what it tells is what it holds", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      const again = yield* recorder()
+      const hrefs = [
+        "https://cdn.test/a.png",
+        "javascript:1",
+        "https://cdn.test/b.png",
+        "javascript:2",
+        "https://cdn.test/c.png"
+      ]
+      const { found, held } = yield* Effect.gen(function*() {
+        // Five lookups at once into a cache of one: each that misses makes room by dropping the oldest, read or not.
+        const found = yield* Assets.findAll(hrefs).pipe(Observe.withSink(r))
+        const held = toldHeld(r)
+        // Each address told as held is a hit when asked again (hits drop nothing, so asking changes no answer).
+        const assets = yield* Assets.Assets
+        yield* Effect.forEach(held, (href) => assets.resolve(href), { concurrency: 1 }).pipe(Observe.withSink(again))
+        return { found, held }
+      }).pipe(Effect.provide(Assets.layerHttp({ allow: () => true, cacheCapacity: 1 }).pipe(Layer.provide(web({})))))
+      expect([found.pictures.size, found.missing.size]).toEqual([3, 2])
+      expect(held.length).toBeLessThanOrEqual(1)
+      expect(cacheOf(again)).toEqual(Array.map(held, (href) => `hit ${href}`))
+    }))
+
   it.effect("tell the oldest address dropped to keep another, and a data URL by its kind and length", () =>
     Effect.gen(function*() {
       const r = yield* recorder()
@@ -426,6 +575,23 @@ describe("Assets, observed", () => {
         { url: "https://cdn.test/busy.png", attempt: 1, delayMs: 100, after: "status 503" }
       ])
     }))
+
+  it.effect("tell a try again's wait by the monotonic clock, the wall clock set back while it waits", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      const asked = yield* Deferred.make<void>()
+      const busy = "https://cdn.test/busy.png"
+      const answers = { [busy]: [{ status: 503 }, { status: 200, body: DOT }] }
+      const fiber = yield* Effect.forkChild(
+        fetched([busy], { retry: Schedule.spaced("100 millis") }, answers, asked).pipe(Observe.withSink(r))
+      )
+      yield* Deferred.await(asked)
+      // The wall clock set back a second: the wait ends once it reaches the try's time again, 1100 ms on.
+      yield* TestClock.setTime(-1000)
+      yield* TestClock.adjust("1100 millis")
+      expect(yield* Fiber.join(fiber)).toEqual(["image/png"])
+      expect(Array.map(widesOf(r, "assets/http/retry"), (e) => e.fields["delayMs"])).toEqual([1100])
+    }))
 })
 
 /** A frame of a 2 by 2 video. */
@@ -441,6 +607,28 @@ const frame = (index: number): Frames.Frame => ({
 
 describe("Video, observed", () => {
   const options: Video.EncodeOptions = { format: "mp4", fps: 10, width: 2, height: 2, out: "unused.mp4" }
+
+  it.effect("tells a video's ms by the monotonic clock, the wall clock set back while it encodes", () =>
+    Effect.gen(function*() {
+      const r = yield* recorder()
+      // The encoder takes 5 ms, and the wall clock is set back a second as it ends.
+      const encoder = Video.Encoder.of({
+        encode: (frames, o) =>
+          Effect.as(
+            Effect.andThen(
+              Stream.runDrain(frames),
+              Effect.andThen(TestClock.adjust("5 millis"), TestClock.setTime(-1000))
+            ),
+            { out: o.out, frames: 1, bytes: 64, durationMs: 100 }
+          )
+      })
+      yield* Stream.make(frame(0)).pipe(
+        Video.encode(options),
+        Effect.provideService(Video.Encoder, encoder),
+        Observe.withSink(r)
+      )
+      expect(Array.map(widesOf(r, "video"), (e) => e.ms)).toEqual([5])
+    }))
 
   it.effect("tells each video as one wide event, with what the encoder wrote", () =>
     Effect.gen(function*() {

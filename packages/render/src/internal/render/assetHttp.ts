@@ -144,8 +144,9 @@ const cameTo = (exit: Exit.Exit<HttpClientResponse.HttpClientResponse, HttpClien
 /**
  * `given`, each try of a request after its first told to `sink` as a wide event (`assets/http/retry`), as the try
  * starts: the address it asks for (`keyOf`: no query), which retry it is, the ms since the try before ended by the
- * fiber's clock (the wait the retry schedule chose, or a `Retry-After`), and what the try before came to. Wrapped
- * inside the retry, it runs each try; only one that does run is told.
+ * fiber's monotonic clock, which no wall clock set back moves (the wait the retry schedule chose, or a
+ * `Retry-After`), and what the try before came to. Wrapped inside the retry, it runs each try; only one that does run
+ * is told.
  */
 const retriesTold = (
   given: HttpClient.HttpClient,
@@ -154,21 +155,26 @@ const retriesTold = (
 ): HttpClient.HttpClient =>
   HttpClient.transformResponse(given, (response) => {
     // This request's tries so far: how many, when the last ended, and what it came to.
-    const tries = { count: 0, ended: 0, came: "" }
+    const tries = { count: 0, ended: 0n, came: "" }
     return Effect.clockWith((clock) => {
-      const now = clock.currentTimeMillisUnsafe()
+      const now = clock.monotonicTimeNanosUnsafe()
       if (tries.count > 0) {
         sink.emit({
           _tag: "WideEvent",
           unit: "assets/http/retry",
           ok: true,
-          fields: { url: keyOf(url.href), attempt: tries.count, delayMs: now - tries.ended, after: tries.came }
+          fields: {
+            url: keyOf(url.href),
+            attempt: tries.count,
+            delayMs: globalThis.Number(now - tries.ended) / 1_000_000,
+            after: tries.came
+          }
         })
       }
       tries.count++
       return Effect.onExit(response, (exit) =>
         Effect.sync(() => {
-          tries.ended = clock.currentTimeMillisUnsafe()
+          tries.ended = clock.monotonicTimeNanosUnsafe()
           tries.came = cameTo(exit)
         }))
     })

@@ -40,7 +40,7 @@
  * one before) and `frames.buffer.allocated.bytes` (bytes of frames drawn into a new buffer, not one given back) as
  * `effect/Metric`s (`metrics`). Under a sink that takes `WIDE` (`Observe.Current`, read once as the stream opens), the
  * stream is one wide event, `frames/batch`, told once it ends: its frames drawn and repeated, its layers, sizes, bytes
- * and what drew them.
+ * and what drew them; a stream whose setup fails is told too, as not ended well (`stage: "setup"`).
  *
  * @stability unstable
  * @since 1.0.0
@@ -241,9 +241,15 @@ const counted = (batch: Batch, raster: Png.Raster): void => {
 /** A rate in frames a second. */
 const perSecond = (rate: Units.Fps): number => (typeof rate === "number" ? rate : rate[0] / rate[1])
 
-/** A batch to count, begun now by the fiber's clock, under a sink that takes `WIDE`; none under none. */
+/** The fiber's monotonic time in ms, finer than a millisecond: a stopwatch, which no wall clock set back moves. */
+const monotonicMs: Effect.Effect<number> = /*#__PURE__*/ Effect.map(
+  Clock.monotonicTimeNanos,
+  (ns) => Number(ns) / 1_000_000
+)
+
+/** A batch to count, begun now by the fiber's monotonic clock, under a sink that takes `WIDE`; none under none. */
 const batchOf = (sink: Observe.Sink | undefined): Effect.Effect<Batch | undefined> =>
-  sink === undefined ? Effect.undefined : Effect.map(Clock.currentTimeMillis, (start) => ({
+  sink === undefined ? Effect.undefined : Effect.map(monotonicMs, (start) => ({
     sink,
     start,
     drawn: 0,
@@ -280,7 +286,7 @@ const batchTold = <E, R>(
   { engine: r, ...drawn }: Drawn
 ): Stream.Stream<Frame, E, R> =>
   Stream.onExit(frames, (exit) =>
-    Effect.map(Clock.currentTimeMillis, (end) =>
+    Effect.map(monotonicMs, (end) =>
       batch.sink.emit({
         _tag: "WideEvent",
         unit: "frames/batch",
@@ -301,12 +307,48 @@ const batchTold = <E, R>(
       })))
 
 /**
+ * A stream whose setup failed (or was interrupted) before its first frame, told to the batch's sink as its one wide
+ * event (`frames/batch`), not ended well: its ms by the fiber's monotonic clock and what it was asked.
+ */
+const setupFailed = (batch: Batch, timeline: Seekable, options: Options | undefined): Effect.Effect<void> =>
+  Effect.map(monotonicMs, (end) => {
+    const scale = options?.scale ?? 1
+    batch.sink.emit({
+      _tag: "WideEvent",
+      unit: "frames/batch",
+      ms: end - batch.start,
+      ok: false,
+      fields: {
+        stage: "setup",
+        frames: times(timeline, options?.fps).length,
+        fps: perSecond(rateOf(options?.fps)),
+        ...(Number.isFinite(scale) && { scale }),
+        format: options?.format ?? "rgba",
+        reuse: options?.reuse ?? "moving"
+      }
+    })
+  })
+
+/**
  * The frames of `timeline`, in order, each drawn by the program's rasterizer through one session (several at once
  * when the session draws several), its pictures, faces and grain set up once before the first, and its layers drawn
- * once and pasted (`reuse`).
+ * once and pasted (`reuse`). Under a sink that takes `WIDE`, a setup that fails is told (`setupFailed`); once set up,
+ * the stream tells itself as it ends (`batchTold`).
  */
 const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(timeline: Seekable, options?: Options) {
   const batch = yield* batchOf(yield* Observe.bound(Observe.WIDE))
+  const frames = framesOf(timeline, options, batch)
+  return yield* batch === undefined
+    ? frames
+    : Effect.onError(frames, () => setupFailed(batch, timeline, options))
+})
+
+/** `open`'s setup and its frames, counted into `batch` when there is one. */
+const framesOf = /*#__PURE__*/ Effect.fnUntraced(function*(
+  timeline: Seekable,
+  options: Options | undefined,
+  batch: Batch | undefined
+) {
   const r = yield* Png.Rasterizer
   const scale = options?.scale ?? 1
   const format = options?.format ?? "rgba"
@@ -415,9 +457,9 @@ const open = /*#__PURE__*/ Effect.fn("effect-diagram/Frames/stream")(function*(t
         Effect.gen(function*() {
           const images = new Map([...d.pictures, ...pairs])
           const target = buffers.take()
-          const start = yield* Clock.currentTimeMillis
+          const start = yield* monotonicMs
           const raster = yield* session.render(text, images.size === 0 ? undefined : images, target)
-          yield* Metric.update(metrics.renderDuration, (yield* Clock.currentTimeMillis) - start)
+          yield* Metric.update(metrics.renderDuration, (yield* monotonicMs) - start)
           if (batch !== undefined) counted(batch, raster)
           // A buffer the session did not take over stays this side, for the next frame.
           if (target !== undefined && raster.filled !== true) buffers.give(target)

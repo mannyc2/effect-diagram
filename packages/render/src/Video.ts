@@ -113,8 +113,8 @@ const encodeVia = <E, R>(
 
 /**
  * The frames through the program's `Encoder`, told to `sink` as one wide event (`video`) once the encoder answers: its
- * ms by the fiber's clock, whether it wrote the video, what it was asked (container, rate, size), and what it wrote
- * (frames, bytes, length in ms).
+ * ms by the fiber's clock (its monotonic time, which no wall clock set back moves), whether it wrote the video, what
+ * it was asked (container, rate, size), and what it wrote (frames, bytes, length in ms).
  */
 const observedEncode = <E, R>(
   sink: Observe.Sink,
@@ -122,7 +122,7 @@ const observedEncode = <E, R>(
   options: EncodeOptions
 ): Effect.Effect<EncodeReport, VideoError | E, R | Encoder> =>
   Effect.clockWith((clock) => {
-    const start = clock.currentTimeMillisUnsafe()
+    const start = clock.monotonicTimeNanosUnsafe()
     return Effect.onExit(
       Encoder.use((encoder) => encoder.encode(frames, options)),
       (exit) =>
@@ -131,7 +131,7 @@ const observedEncode = <E, R>(
           sink.emit({
             _tag: "WideEvent",
             unit: "video",
-            ms: clock.currentTimeMillisUnsafe() - start,
+            ms: globalThis.Number(clock.monotonicTimeNanosUnsafe() - start) / 1_000_000,
             ok: report !== undefined,
             fields: {
               format: options.format,

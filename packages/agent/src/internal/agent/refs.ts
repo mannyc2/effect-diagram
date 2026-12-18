@@ -18,6 +18,11 @@ type Entry = { readonly value: Stored; readonly at: number }
  * Refs in memory, the least recently used dropped past `capacity` (default 64, clamped `>= 1`). Each store's salt is
  * its `nonce`, else drawn from the fiber's `Random`: two stores drawn one after the other differ, and a store built
  * under a seeded `Random` gives the same refs on every run. A counter per store numbers what does not encode.
+ *
+ * Not an `effect/Cache`: `Refs`' `put` and `get` are plain functions, which hosts call and replace as such, and every
+ * `Cache` operation is an Effect, so each would be an Effect run to its end in a plain function (`runs.test.ts`
+ * forbids it). Each call here runs to its end at once, so fibers never see a half-made change, and the time is the
+ * `Clock`'s of where the layer is built (a `TestClock`'s in tests).
  */
 export const refs = (options?: RefsOptions): Layer.Layer<Refs> =>
   Layer.effect(

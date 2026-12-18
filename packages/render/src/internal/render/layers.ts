@@ -14,6 +14,7 @@
  * layer off the canvas is not drawn, nor one fully faded. Layers are read from the scene as writers draw it
  * (`Scene.nested`): a group drawn in one run is one node there. Plain.
  */
+import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
@@ -105,33 +106,11 @@ const DENSE = 0.5
 /** The most device pixels a sprite takes: a layer larger than four 4K frames is drawn in each frame instead. */
 const MOST = 4 * 3840 * 2160
 
-const ID: Matrix = [1, 0, 0, 1, 0, 0]
-
-/** The map that applies `q`, then `p`. */
-// dprint-ignore: the six products
-const times = (p: Matrix, q: Matrix): Matrix => [
-  p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
-  p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]
-]
-
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9
 
 const sameMap = (p: Matrix, q: Matrix): boolean =>
   near(p[0], q[0]) && near(p[1], q[1]) && near(p[2], q[2]) && near(p[3], q[3]) && near(p[4], q[4]) &&
   near(p[5], q[5])
-
-const inverse = (m: Matrix): Matrix | undefined => {
-  const det = m[0] * m[3] - m[1] * m[2]
-  if (!(Math.abs(det) > 1e-12)) return undefined
-  return [
-    m[3] / det,
-    -m[1] / det,
-    -m[2] / det,
-    m[0] / det,
-    (m[2] * m[5] - m[3] * m[4]) / det,
-    (m[1] * m[4] - m[0] * m[5]) / det
-  ]
-}
 
 /** A box through a map: the box around its four corners. */
 const through = (b: Box, m: Matrix): Box => {
@@ -193,10 +172,10 @@ const extentOf = (defs: Scene.Defs | undefined, all: ReadonlyArray<Node>, t: Mat
   for (const n of all) {
     switch (n._tag) {
       case "Camera":
-        extentOf(defs, n.children, times(t, n.transform), out)
+        extentOf(defs, n.children, Geometry.times(t, n.transform), out)
         break
       case "Group": {
-        extentOf(defs, n.children, n.transform === undefined ? t : times(t, n.transform), out)
+        extentOf(defs, n.children, n.transform === undefined ? t : Geometry.times(t, n.transform), out)
         const effects = effectsOf(defs, n.effect)
         if (effects.length > 0) {
           const drawn = drawnBy(n.children, n.transform)
@@ -259,7 +238,7 @@ const runsOf = (nodes: ReadonlyArray<Node>): ReadonlyArray<Run> => {
       at += count
     }
   }
-  visit(nodes, ID)
+  visit(nodes, Geometry.ID)
   return Array.filter(Array.fromIterable(runs.values()), (r) => !split.has(r.node.id))
 }
 
@@ -354,9 +333,9 @@ const nearest = (
 ): { readonly sprite: Sprite; readonly by: Matrix } | undefined => {
   let best: { readonly sprite: Sprite; readonly by: Matrix; readonly off: number } | undefined
   for (const sprite of list) {
-    const back = inverse(sprite.map)
+    const back = Geometry.invert(sprite.map)
     if (back === undefined) continue
-    const by = times(l.map, back)
+    const by = Geometry.times(l.map, back)
     // The paste's two scales: the square roots of the eigenvalues of its linear part times its transpose.
     const a = by[0]
     const b = by[1]
@@ -427,7 +406,7 @@ export const planner = (options: {
   /** A layer's extent and key, kept by its root's id for the frames after while its parts stay the same objects. */
   const measured = (id: string, content: Scene.Scene, parts: ReadonlyArray<unknown>): Known => {
     const extent: Extent = { boxes: [], costly: 0 }
-    extentOf(content.defs, Scene.nested(content), ID, extent)
+    extentOf(content.defs, Scene.nested(content), Geometry.ID, extent)
     const box = union(extent.boxes)
     const key = extent.costly >= DENSE * area(box) ? options.write({ ...content, width: 1, height: 1 }) : undefined
     const out: Known = { parts, key, box, last: clock }
@@ -452,7 +431,7 @@ export const planner = (options: {
     const { box, key } = kept
     if (key === undefined) return []
     const k = options.scale * scene.fit.scale
-    const m = own ? run.outer : times(run.outer, node.transform ?? ID)
+    const m = own ? run.outer : Geometry.times(run.outer, node.transform ?? Geometry.ID)
     return [{
       id: root.id,
       content,

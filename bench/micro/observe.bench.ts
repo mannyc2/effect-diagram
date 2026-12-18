@@ -43,7 +43,8 @@
  *
  * `ED_BENCH_TYPES` names the types (`all` for every built-in one; flowchart, architecture, c4, packet and sequence unless
  * set), `ED_BENCH_MS` how long each benchmark samples (1000), `ED_BENCH_ROUNDS` the overhead rounds that count (40, one
- * at least), `ED_BENCH_WARMUP` the warm-up rounds before them (5), `ED_BENCH_BATCH` the calls a batch (25), and
+ * at least), `ED_BENCH_WARMUP` the warm-up rounds before them (5), `ED_BENCH_BATCH` the calls a batch (25),
+ * `ED_BENCH_MODES` the modes the overhead rounds time (every one unless set; the reference mode always), and
  * `ED_BENCH_ALLOCS` the single calls of each mode whose allocation is measured (201: the heap in use before and after
  * each on a collected heap, the median of those the collector did not run in). Allocation is measured only with the
  * collector callable (`--expose-gc`, as `./vitest.config.ts` starts the workers); without it the rows say so.
@@ -165,6 +166,15 @@ const CHECKOUTS = Array.filterMap(
 )
 /** The mode every other is set against. */
 const AGAINST = process.env["ED_BENCH_AGAINST"] ?? "off"
+
+/**
+ * The modes the overhead rounds time (`ED_BENCH_MODES`, every mode unless set), with the reference mode always: the
+ * allocating modes (`full`, `capture`) leave the collector work that the next batch pays, so the flight recorder's few
+ * microseconds are surer timed beside `off` alone (`ED_BENCH_MODES=off,flight`).
+ */
+const MODES = Array.filter(String.split(process.env["ED_BENCH_MODES"] ?? "", ","), String.isNonEmpty)
+const picked = (modes: Record.ReadonlyRecord<string, () => unknown>): Record.ReadonlyRecord<string, () => unknown> =>
+  MODES.length === 0 ? modes : Record.filter(modes, (_, mode) => mode === AGAINST || Array.contains(MODES, mode))
 
 interface BaseModules {
   readonly types: { readonly all: ReadonlyArray<{ readonly diagram: { readonly name: string } }> }
@@ -415,7 +425,7 @@ describe("observe", () => {
           const base = Record.fromEntries(Array.flatMap(checkouts, Record.toEntries))
           const forms = [["stages", { ...runs.stages, ...base }, true], ["draw", runs.draws, false]] as const
           for (const [form, modes, sync] of forms) {
-            const each: Record.ReadonlyRecord<string, () => unknown> = modes
+            const each = picked(modes)
             const modesOf = await overheadOf(each, sync)
             found.push({ type: name, form, modes: modesOf })
             console.log(

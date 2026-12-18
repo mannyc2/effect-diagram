@@ -32,6 +32,7 @@ import { Capture, Input, PageClock, Screen } from "./hostTypes.ts"
 import type { Point } from "./pageTypes.ts"
 import { Frame as FrameNumber, type Line } from "./scriptTypes.ts"
 import { copyId, type Finding, type Timeline, type Transition } from "./step.ts"
+import { countWhile } from "./targets.ts"
 import { matrix } from "./view.ts"
 import type { View } from "./viewTypes.ts"
 
@@ -199,7 +200,7 @@ export const make = <R>(options: FilmOptions<R>): Film<R> => {
 
 /** The contacts due on a frame. */
 const cuesOn = <R>(film: Film<R>, index: number): ReadonlyArray<Cue> =>
-  Array.filter(film.cues, (c) => c.frame === index)
+  film.cues.slice(countWhile(film.cues, (c) => c.frame < index), countWhile(film.cues, (c) => c.frame <= index))
 
 /** Draws one time: every line at it, placed in the page's space, scrolled, under the camera. */
 export const frame = /*#__PURE__*/ Effect.fn("effect-diagram/Film/frame")(
@@ -326,11 +327,14 @@ const heldPoint = <R>(film: Film<R>, held: Cue, t: number): Effect.Effect<Point 
 }
 
 /** What is held as a frame begins: the last grip or release on an earlier frame, if it was a grip. */
-const holdingOn = <R>(film: Film<R>, index: number): Option.Option<Cue> =>
-  Option.filter(
-    Array.findLast(film.cues, (c) => c.frame < index && (c.fact._tag === "Held" || c.fact._tag === "Dropped")),
-    (c) => c.fact._tag === "Held"
-  )
+const holdingOn = <R>(film: Film<R>, index: number): Option.Option<Cue> => {
+  for (let i = countWhile(film.cues, (c) => c.frame < index) - 1; i >= 0; i--) {
+    const cue = film.cues[i]
+    if (cue?.fact._tag === "Held") return Option.some(cue)
+    if (cue?.fact._tag === "Dropped") break
+  }
+  return Option.none()
+}
 
 /** The input due on a frame: where the held part is carried, then the frame's contacts. */
 const dueOn = /*#__PURE__*/ Effect.fnUntraced(function*<R>(film: Film<R>, index: number) {

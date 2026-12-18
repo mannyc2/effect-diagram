@@ -41,19 +41,32 @@ const HIDDEN: Seen = { _tag: "Hidden" }
 const SHOWN: Seen = { _tag: "Shown" }
 
 /**
- * How a target is at `time`, by its reveals and hides in order: hidden before its first if that is a reveal. A
- * reveal of what shows (or is showing) does nothing, nor does a hide of what is gone (or going).
+ * How many of a list, from its start, hold: the ones that do come first (those that have started, of a list in order
+ * of start), so it halves its way to the first that doesn't.
  */
-const seen = (events: ReadonlyArray<Vis>, time: number): Seen => {
-  const initial = events[0]?.kind === "reveal" ? HIDDEN : SHOWN
-  let g: Vis | undefined
-  for (const ev of events) {
-    if (ev.start > time) break
-    // Hidden or on its way out as this one starts: a reveal takes over; shown or on its way in: a hide does.
-    const hidden = g === undefined ? initial === HIDDEN : g.kind === "hide"
-    if (ev.kind === "reveal" ? hidden : !hidden) g = ev
+export const countWhile = <A>(list: ReadonlyArray<A>, holds: (a: A) => boolean): number => {
+  let lo = 0
+  let hi = list.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    const a = list[mid]
+    if (a !== undefined && holds(a)) lo = mid + 1
+    else hi = mid
   }
-  if (g === undefined) return initial
+  return lo
+}
+
+/**
+ * The reveals and hides, in order, that change a target: a reveal of what shows (or is showing) does nothing, nor does
+ * a hide of what is gone (or going), so each one of a kind after another of its kind is left out.
+ */
+const turnsOf = (events: ReadonlyArray<Vis>): ReadonlyArray<Vis> =>
+  Array.filter(events, (ev, i) => ev.kind !== events[i - 1]?.kind)
+
+/** How a target is at `time`, by its turns: hidden before its first if that is a reveal. */
+const seen = (turns: ReadonlyArray<Vis>, time: number): Seen => {
+  const g = turns[countWhile(turns, (v) => !(v.start > time)) - 1]
+  if (g === undefined) return turns[0]?.kind === "reveal" ? HIDDEN : SHOWN
   if (time >= g.end) return g.kind === "reveal" ? SHOWN : HIDDEN
   const h = (time - g.start) / (g.end - g.start)
   return { _tag: "Partial", vis: g, x: g.kind === "reveal" ? h : 1 - h }
@@ -71,8 +84,8 @@ const chainOf = (byId: ReadonlyMap<string, Group>, m: Mark): ReadonlyArray<strin
   return out
 }
 
-/** The events of any of a mark's names (its id, its parts, the groups it sits in), in order; none when none has any. */
-const eventsOf = (
+/** The turns of any of a mark's names (its id, its parts, the groups it sits in), in order; none when none has any. */
+const marksTurns = (
   vis: ReadonlyMap<string, ReadonlyArray<Vis>>,
   m: Mark,
   chain: ReadonlyArray<string> | undefined
@@ -87,23 +100,24 @@ const eventsOf = (
   add(m.part)
   for (const p of m.parts ?? []) add(p)
   for (const g of chain ?? []) add(g)
-  return lists.length < 2 ? lists[0] : Array.flatten(lists).sort(byStart)
+  const first = lists[0]
+  return first === undefined ? undefined : turnsOf(lists.length < 2 ? first : Array.flatten(lists).sort(byStart))
 }
 
-/** What a scene's marks are to the reveals and hides: each mark's events, by its place; and the groups they name. */
+/** What a scene's marks are to the reveals and hides: each mark's turns, by its place; and the groups they name. */
 export interface Named {
   readonly lists: ReadonlyArray<ReadonlyArray<Vis> | undefined>
   readonly groups: ReadonlySet<string>
 }
 
-/** Each mark's events, by its place in the scene, and the groups the events name; what a scene keeps while it shows. */
+/** Each mark's turns, by its place in the scene, and the groups the events name; what a scene keeps while it shows. */
 export const namedIn = (scene: Scene.Scene, vis: ReadonlyMap<string, ReadonlyArray<Vis>>): Named => {
   const named = scene.groups === undefined ? [] : Array.filter(scene.groups, (g) => vis.has(g.id))
   const byId = named.length === 0 ? undefined : new Map(Array.map(scene.groups ?? [], (g) => [g.id, g] as const))
   return {
     lists: Array.map(
       scene.marks,
-      (m) => eventsOf(vis, m, byId === undefined || m.group === undefined ? undefined : chainOf(byId, m))
+      (m) => marksTurns(vis, m, byId === undefined || m.group === undefined ? undefined : chainOf(byId, m))
     ),
     groups: new Set(Array.map(named, (g) => g.id))
   }
@@ -126,9 +140,9 @@ export const visible = (
   let wraps: Map<Vis, Wrap> | undefined
   for (let i = 0; i < scene.marks.length; i++) {
     const m = scene.marks[i]
-    const evs = named.lists[i]
+    const turns = named.lists[i]
     if (m === undefined) continue
-    const s = evs === undefined ? SHOWN : seen(evs, time)
+    const s = turns === undefined ? SHOWN : seen(turns, time)
     if (s._tag !== "Partial") {
       if (s._tag === "Shown") marks.push(m)
       continue

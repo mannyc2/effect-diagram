@@ -12,7 +12,6 @@ import * as Units from "@effect-diagram/scene/Units"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import { framed, intoOf, mapped, shoot, type View, whole, zoomOf } from "./camera.ts"
@@ -38,7 +37,7 @@ import {
   TimelineTypeId,
   type Window
 } from "./step.ts"
-import { type Named, namedIn, picker, touched, type Vis, visible, type Wrap, wrapAll } from "./targets.ts"
+import { countWhile, type Named, namedIn, picker, touched, type Vis, visible, type Wrap, wrapAll } from "./targets.ts"
 import { between, durationOf, FADE, reducedTransition, softly } from "./tween.ts"
 
 type Box = Scene.Box
@@ -227,6 +226,10 @@ const REST: State = { pose: undefined, opacity: 1, blur: 0, wipe: undefined, tri
 
 /** The share of a window a time has reached, 1 for a window with no length. */
 const share = (w: Window, time: number) => (w.end > w.start ? Math.min(1, (time - w.start) / (w.end - w.start)) : 1)
+
+/** The last to have started by a time, of windows in order of start. */
+const startedBy = <W extends Window>(windows: ReadonlyArray<W>, time: number): W | undefined =>
+  windows[countWhile(windows, (w) => w.start <= time) - 1]
 
 /** What an overlay draws at a time: marks, or a scene. */
 type Drawn = Scene.Scene | ReadonlyArray<Scene.Mark>
@@ -469,8 +472,7 @@ export const timeline = (
   const end = Math.max(0, Number.ReducerMax.combineAll(Array.map(windows, (w) => w.end)))
   const empty = Scene.empty(frame?.width ?? 0, frame?.height ?? 0)
   const settled = (time: number): { readonly scene: Scene.Scene; readonly home: Box } =>
-    Option.getOrUndefined(Array.findLast(shows, (s) => s.start <= time)) ?? shows[0] ??
-      { scene: empty, home: whole(empty) }
+    startedBy(shows, time) ?? shows[0] ?? { scene: empty, home: whole(empty) }
   const { act, overlays } = actsOf(spots, options, moving, nonNeg(fade, FADE))
   const into = intoOf(frame)
   const byStart = (a: Window, b: Window) => a.start - b.start
@@ -481,8 +483,10 @@ export const timeline = (
   })
   const still = (scene: Scene.Scene): View => ({ box: into ?? whole(scene), rotate: 0, minZoom: 0, maxZoom: Infinity })
   /** The last show after `from`, up to `to`, that starts a fresh camera. */
-  const resetIn = (from: number, to: number): Window | undefined =>
-    Option.getOrUndefined(Array.findLast(resets, (r) => r.start > from && r.start <= to))
+  const resetIn = (from: number, to: number): Window | undefined => {
+    const reset = startedBy(resets, to)
+    return reset !== undefined && reset.start > from ? reset : undefined
+  }
   const views = Array.map(targets, (c, i) => {
     const before = targets[i - 1]
     return {
@@ -491,7 +495,7 @@ export const timeline = (
     }
   })
   const focus = (time: number): ReadonlyArray<string> | undefined => {
-    const view = Option.getOrUndefined(Array.findLast(views, (c) => c.start <= time))
+    const view = startedBy(views, time)
     if (view === undefined) return undefined
     // A show since the camera started eases it back home over its transition: on the subject till it is home.
     const reset = resetIn(view.start, time)
@@ -524,18 +528,23 @@ export const timeline = (
   }
   const seek = (time: number, withOverlays = true): Scene.Scene => {
     const first = shows[0]
-    let scene = first !== undefined && (first.start <= 0 || time >= first.start) ? first.scene : empty
-    for (const show of shows) {
-      if (show.start > time) break
-      scene = show.transition !== undefined && time < show.end ? show.transition.sample(time - show.start) : show.scene
-    }
+    const show = shows[countWhile(shows, (s) => !(s.start > time)) - 1]
+    // Before the first show: what it shows if it starts with the timeline (a time below 0), nothing if it comes later.
+    let scene = show === undefined
+      ? first !== undefined && first.start <= 0 ? first.scene : empty
+      : show.transition !== undefined && time < show.end
+      ? show.transition.sample(time - show.start)
+      : show.scene
     if (act !== undefined) scene = act(scene, time)
     const over = withOverlays
       ? Array.filter(overlays, (o) => Number.between(time, { minimum: o.start, maximum: o.end }))
       : []
     for (const o of over) scene = drawnOver(scene, o.at(time - o.start))
-    for (const a of paths) if (a.start <= time) scene = along(scene, a, time)
-    const view = Option.getOrUndefined(Array.findLast(views, (c) => c.start <= time))
+    for (const a of paths) {
+      if (!(a.start <= time)) break
+      scene = along(scene, a, time)
+    }
+    const view = startedBy(views, time)
     if (view === undefined) return scene
     // A show since the camera started: the camera eases back to the whole scene over its transition, then is gone.
     const reset = resetIn(view.start, time)

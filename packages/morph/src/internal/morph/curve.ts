@@ -59,15 +59,46 @@ export const springStep = (x0: number, v0: number, w: number, z: number, t: numb
   return [c1 * e1 + (x0 - c1) * e2, r1 * c1 * e1 + (e2 === 0 ? 0 : r2 * (x0 - c1) * e2)]
 }
 
-/** CSS cubic-bezier timing: x(s) solved by bisection, monotone for control points in [0, 1]. */
-export const bezier = ([x1, y1, x2, y2]: readonly [number, number, number, number]) => (x: number): number => {
-  const at = (a: number, b: number, s: number) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
-  const u = clamp01(x1)
-  const v = clamp01(x2)
+/** A cubic Bezier's coordinate at `s`, its ends at 0 and 1 and its control points at `a` and `b`. */
+const cubicAt = (a: number, b: number, s: number): number => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3
+
+/** How fast that coordinate changes at `s`. */
+const cubicSlope = (a: number, b: number, s: number): number =>
+  3 * a * (1 - s) ** 2 + 6 * (b - a) * s * (1 - s) + 3 * (1 - b) * s * s
+
+/** A step under this ends the solve: Newton squares its error, so what is left is under a float's own. */
+const SOLVED = 1e-12
+
+/**
+ * The `s` at which the Bezier's x (control points `a` and `b`, each 0 to 1, so it never turns back) is `x`: Newton's
+ * steps, four to six of them for a curve as CSS writes one, held to the bracket the root lies in. A step that leaves
+ * the bracket, or is over half the one before it (a slope near none), is a bisection instead, so it always lands.
+ */
+const solveX = (a: number, b: number, x: number): number => {
   let lo = 0
   let hi = 1
-  for (let i = 0; i < 30; i++) [lo, hi] = at(u, v, (lo + hi) / 2) < x ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2]
-  return x <= 0 ? 0 : x >= 1 ? 1 : at(y1, y2, (lo + hi) / 2)
+  let s = x
+  let step = 1
+  for (let i = 0; i < 100 && step >= SOLVED; i++) {
+    const off = cubicAt(a, b, s) - x
+    if (off === 0) break
+    if (off < 0) lo = s
+    else hi = s
+    const newton = s - off / cubicSlope(a, b, s)
+    // pattern-exception: PAT-04 — every step of every eased sample (bench: ease-in-out 169 ns a sample through Number.between, 31 ns native)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-number
+    const next = newton >= lo && newton <= hi && Math.abs(newton - s) <= step / 2 ? newton : (lo + hi) / 2
+    step = Math.abs(next - s)
+    s = next
+  }
+  return s
+}
+
+/** CSS cubic-bezier timing: the y where its x is the time's share (`solveX`), monotone for control points in [0, 1]. */
+export const bezier = ([x1, y1, x2, y2]: readonly [number, number, number, number]) => {
+  const a = clamp01(x1)
+  const b = clamp01(x2)
+  return (x: number): number => (!(x > 0) ? 0 : x >= 1 ? 1 : cubicAt(y1, y2, solveX(a, b, x)))
 }
 
 /** The `"spring"` curve: a critically damped settle from 0 to 1 that lands on 1. */
@@ -118,6 +149,10 @@ export const SPRINGS = { snappy: [0.82, 16], bouncy: [0.35, 18], gentle: [1, 6.5
 export const isSpring = (c: Look.CurveSpec | undefined): boolean =>
   c === "spring" || c === "snappy" || c === "bouncy" || c === "gentle" ||
   (typeof c === "object" && (c._tag === "Spring" || c._tag === "SpringPhysics"))
+
+/** Whether a curve runs over its duration: a spring in Hz or as physics. Every other is one function of the share. */
+export const isTimed = (c: Look.CurveSpec): boolean =>
+  typeof c === "object" && (c._tag === "Spring" || c._tag === "SpringPhysics")
 
 /** A spring given in either form as natural frequency (rad/s), damping ratio and start velocity. */
 export const physical = (

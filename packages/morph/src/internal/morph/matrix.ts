@@ -29,6 +29,32 @@ const entries = (ms: ReadonlyArray<Matrix>, ws: ReadonlyArray<number>, sum: numb
   return [at(0), at(1), at(2), at(3), at(4), at(5)]
 }
 
+/** Transforms taken apart once, to be blended at any weights: none in polar form when one flips or flattens. */
+export interface Apart {
+  readonly ms: ReadonlyArray<Matrix>
+  readonly parts: ReadonlyArray<Polar> | undefined
+}
+
+/** Transforms taken apart, for `blendApart`. */
+export const apart = (ms: ReadonlyArray<Matrix>): Apart => ({ ms, parts: polars(ms) })
+
+/** Transforms blended by weight, their polar parts asked for only where two or more weigh. */
+const blended = (
+  ms: ReadonlyArray<Matrix>,
+  ws: ReadonlyArray<number>,
+  options: TransformOptions | undefined,
+  read: () => ReadonlyArray<Polar> | undefined
+): Matrix => {
+  let sum = 0
+  for (let i = 0; i < ms.length; i++) sum += ws[i] ?? 0
+  const first = ms[0] ?? ID
+  if (!(sum > 0) || ms.length === 1) return first
+  const one = sole(ws, ms.length)
+  if (one !== undefined) return ms[one] ?? first
+  const parts = options?.transform === "matrix" ? undefined : read()
+  return parts === undefined ? entries(ms, ws, sum) : polarMean(parts, ms, ws, sum, options)
+}
+
 /**
  * Any number of transforms blended by weight (weights scaled to sum to one; the first transform when they sum to
  * none). Two blend exactly as `mix` blends them.
@@ -37,16 +63,11 @@ export const blendMatrices = (
   ms: ReadonlyArray<Matrix>,
   ws: ReadonlyArray<number>,
   options?: TransformOptions
-): Matrix => {
-  let sum = 0
-  for (let i = 0; i < ms.length; i++) sum += ws[i] ?? 0
-  const first = ms[0] ?? ID
-  if (!(sum > 0) || ms.length === 1) return first
-  const one = sole(ws, ms.length)
-  if (one !== undefined) return ms[one] ?? first
-  const parts = options?.transform === "matrix" ? undefined : polars(ms)
-  return parts === undefined ? entries(ms, ws, sum) : polarMean(parts, ms, ws, sum, options)
-}
+): Matrix => blended(ms, ws, options, () => polars(ms))
+
+/** `blendMatrices` of transforms already taken apart (`apart`): the same blend, with nothing decomposed. */
+export const blendApart = (all: Apart, ws: ReadonlyArray<number>, options?: TransformOptions): Matrix =>
+  blended(all.ms, ws, options, () => all.parts)
 
 /** The one transform of nonzero weight, when only one has any: it is the blend, exactly. */
 const sole = (ws: ReadonlyArray<number>, n: number): number | undefined => {

@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as String from "effect/String"
 import type * as Fit from "../../Fit.ts"
 import type { DrawEnv } from "../run/diagramTypes.ts"
+import { dense } from "./density.ts"
 import { fontOf, marginOf, type SubPath } from "./draw.ts"
 import { DOTS, FITS, icon, once, own, parse, sizeOf } from "./graphGeometry.ts"
 import { named, targetsOf } from "./rules.ts"
@@ -155,8 +156,6 @@ const words = (s: string) =>
       "$1$2"
     )
 
-const isList = (t: Layout.Targets): t is ReadonlyArray<string> => Array.isArray(t)
-
 /** A part key's collection: `nodes` in `nodes/review`. */
 const coll = (key: string): string =>
   Option.match(String.indexOf(key, "/"), { onNone: () => key, onSome: (at) => String.slice(key, 0, at) })
@@ -274,13 +273,19 @@ const expandRules = (
     ruleAt.set(out, i)
     return [out]
   })
-  for (const r of rules) {
-    if (r._tag !== "Size" || !isList(r.targets)) continue
-    for (const n of nodes) {
-      if (!r.targets.includes(n.key)) continue
-      n.w = Math.max(r.width ?? n.w, r.minWidth ?? 0)
-      n.h = r.height ?? (r.aspect === undefined ? n.h : n.w / r.aspect)
+  if (Array.some(rules, (r) => r._tag === "Size")) {
+    const raw: Layout.Graph = {
+      direction: settings.direction ?? "TB",
+      nodes: Array.map(nodes, (n) => ({ id: n.key, width: n.w, height: n.h })),
+      edges: [],
+      groups: [],
+      rules
     }
+    const sized = Layout.sizes(raw, Layout.nodeIndex(raw))
+    Array.forEach(nodes, (n, i) => {
+      n.w = sized.w[i] ?? n.w
+      n.h = sized.h[i] ?? n.h
+    })
   }
   const nudges = Array.flatMap(
     settings.rules ?? [],
@@ -515,7 +520,11 @@ export const prepare = (spec: Spec, context: DrawEnv): Prepared => {
     ...(previous !== undefined && { previous })
   }
   const gap = (v: number | undefined, or: number) => Number.clamp(v ?? or, { minimum: 0, maximum: 1000 })
-  const spacing = { node: gap(settings.spacing?.node, 24), rank: gap(settings.spacing?.rank, 48), edge: 12 }
+  const spacing = {
+    node: gap(settings.spacing?.node, dense(m, 24)),
+    rank: gap(settings.spacing?.rank, dense(m, 48)),
+    edge: dense(m, 12)
+  }
   // dprint-ignore: compact record, as `Prepared` lists it
   return {
     spec, look, m, room, settings, rail, tb, wrap, measure, unit, pathOf, problems, say,

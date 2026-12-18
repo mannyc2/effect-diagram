@@ -38,13 +38,71 @@ const ann = <S extends Schema.Top & { readonly Rebuild: S }>(s: S, description?:
 const annKey = <S extends Schema.Top & { readonly Rebuild: S }>(s: S, description?: string): S =>
   description === undefined ? s : s.annotateKey({ description })
 
+/** Where `range` keeps its ends on its check, for `bounds` to read back. */
+const RANGE = "effect-diagram/range"
+
 /** Numbers from `minimum` to `maximum` (when given), both included. */
 export const range = (minimum: number, maximum?: number) =>
   Schema.makeFilter((n: number) => n >= minimum && (maximum === undefined || n <= maximum), {
     expected: maximum === undefined ? `a number from ${minimum}` : `a number from ${minimum} to ${maximum}`,
     toJsonSchema: () => (maximum === undefined ? { minimum } : { minimum, maximum }),
-    arbitraryConstraint: { order: Order.Number, minimum, ...(maximum === undefined ? {} : { maximum }) }
+    arbitraryConstraint: { order: Order.Number, minimum, ...(maximum === undefined ? {} : { maximum }) },
+    [RANGE]: { minimum, maximum }
   })
+
+/** A `range` check's ends, as it keeps them. */
+interface Ends {
+  readonly minimum: number
+  readonly maximum: number | undefined
+}
+
+/** Whether an annotation is a `range` check's ends. */
+const isEnds = (u: unknown): u is Ends =>
+  typeof u === "object" && u !== null && "minimum" in u && typeof u.minimum === "number"
+
+/**
+ * The ends of the `range` check among `ast`'s own checks, the last one when there are more: read off that check
+ * wherever it sits, so a check after it (one that only bounds what is generated, say) does not hide them.
+ */
+const rangeOf = (ast: SchemaAST.AST): Ends | undefined => {
+  let ends: Ends | undefined
+  for (const check of ast.checks ?? []) {
+    const at = check.annotations?.[RANGE]
+    if (isEnds(at)) ends = at
+  }
+  return ends
+}
+
+/** The keys of `M` whose values are numbers. */
+type NumberKey<M> = { [K in keyof M]-?: [Exclude<M[K], undefined>] extends [number] ? K : never }[keyof M] & string
+
+/** A Mermaid front-matter number's options, as `num` takes them: its ends, the scale it is read at, its rounding. */
+interface NumOptions {
+  readonly min?: number
+  readonly max?: number
+  readonly scale?: number
+  readonly round?: "floor" | "round"
+}
+
+/**
+ * A Mermaid front-matter number's options (`num`'s) with its ends read from the `range` check on the field `key` of
+ * `diagram`'s model, so a parser does not restate its field's range: each end divided by `o.scale`, `o`'s other
+ * options kept. A field with no `range` check gives `o` as it is.
+ */
+export const bounds = <M>(
+  diagram: { readonly schema: Schema.Top & { readonly Type: M } },
+  key: NumberKey<M>,
+  o: Omit<NumOptions, "min" | "max"> = {}
+): NumOptions => {
+  const ast = diagram.schema.ast
+  for (const p of ast._tag === "Objects" ? ast.propertySignatures : []) {
+    const ends = p.name === key ? rangeOf(p.type) : undefined
+    if (ends === undefined) continue
+    const scale = o.scale ?? 1
+    return { ...o, min: ends.minimum / scale, ...(ends.maximum === undefined ? {} : { max: ends.maximum / scale }) }
+  }
+  return o
+}
 
 const isNonEmpty = /*#__PURE__*/ Schema.makeFilter((s: string) => s.length >= 1, {
   expected: "a non-empty string",

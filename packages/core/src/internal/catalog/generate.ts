@@ -144,6 +144,136 @@ export const bodyIn = (catalog: Part.Catalog, part: Part.Ref, model: unknown): b
 /** An element's index token: the index, `#`-prefixed while a part's key is that number (as an order move writes it). */
 const INDEX = /^#*(0|[1-9]\d*)$/
 
+const isPlainRecord = (u: unknown): u is Readonly<Record<string, unknown>> => {
+  if (typeof u !== "object" || u === null) return false
+  const p: unknown = Object.getPrototypeOf(u)
+  return p === Object.prototype || p === null
+}
+
+/** An element's own id string, its `from->to` base when end-keyed, or neither when index-keyed (matches `Part.keysOf`). */
+const keyParts = (e: unknown, keying: Part.Keying): { readonly id?: string; readonly base?: string } => {
+  if (!isPlainRecord(e)) return {}
+  const id = e[keying.id ?? "id"]
+  if (typeof id === "string") return { id }
+  if (keying.ends === undefined) return {}
+  const from = e[keying.ends[0]]
+  const to = e[keying.ends[1]]
+  return typeof from === "string" && typeof to === "string" ? { base: `${from}->${to}` } : {}
+}
+
+interface KeyIndex {
+  readonly keys: ReadonlyArray<string>
+  readonly first: ReadonlyMap<string, number>
+  readonly bases: ReadonlyArray<string | undefined>
+  readonly byBase: ReadonlyMap<string, ReadonlyArray<number>>
+}
+
+const keyIndexCache = /*#__PURE__*/ new WeakMap<ReadonlyArray<unknown>, WeakMap<Part.Keying, KeyIndex>>()
+
+/**
+ * Per-list key index, cached weakly on `(elements, keying)` so a press over hundreds of candidates scans the list
+ * once instead of once per choice.
+ */
+const keyIndexOf = (elements: ReadonlyArray<unknown>, keying: Part.Keying): KeyIndex => {
+  let byKeying = keyIndexCache.get(elements)
+  if (byKeying === undefined) {
+    byKeying = new WeakMap()
+    keyIndexCache.set(elements, byKeying)
+  }
+  const hit = byKeying.get(keying)
+  if (hit !== undefined) return hit
+  const keys = Part.keysOf(elements, keying)
+  const first = new Map<string, number>()
+  const bases: Array<string | undefined> = []
+  const byBase = new Map<string, Array<number>>()
+  Array.forEach(elements, (e, i) => {
+    const k = keys[i]
+    if (k !== undefined && !first.has(k)) first.set(k, i)
+    const { base } = keyParts(e, keying)
+    bases.push(base)
+    if (base !== undefined) {
+      const list = byBase.get(base)
+      if (list === undefined) byBase.set(base, [i])
+      else list.push(i)
+    }
+  })
+  const built: KeyIndex = { keys, first, bases, byBase }
+  byKeying.set(keying, built)
+  return built
+}
+
+const indexInIndexed = (length: number, idx: KeyIndex, token: string): Option.Option<number> => {
+  const i = idx.first.get(token)
+  if (i !== undefined) return Option.some(i)
+  if (token === "-") return Option.some(length)
+  return Option.map(Option.fromNullishOr(INDEX.exec(token)?.[1]), (n) => globalThis.Number(n))
+}
+
+/** Count of entries strictly below `limit` in a sorted index list. */
+const countBefore = (indices: ReadonlyArray<number> | undefined, limit: number): number => {
+  if (indices === undefined || indices.length === 0) return 0
+  let lo = 0
+  let hi = indices.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if ((indices[mid] ?? limit) < limit) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+/** Key of element `at` when index `j` alone becomes `written`, matching `Part.keysOf` without rescanning `elements`. */
+const keyAtAfterReplace = (
+  elements: ReadonlyArray<unknown>,
+  idx: KeyIndex,
+  keying: Part.Keying,
+  at: number,
+  j: number,
+  written: unknown
+): string => {
+  const target = at === j ? written : elements[at]
+  const own = keyParts(target, keying)
+  if (own.id !== undefined) return own.id
+  if (own.base === undefined) return `#${at}`
+  let prior = countBefore(idx.byBase.get(own.base), at)
+  if (j < at) {
+    if (idx.bases[j] === own.base) prior -= 1
+    if (keyParts(written, keying).base === own.base) prior += 1
+  }
+  const n = prior + 1
+  return n === 1 ? own.base : `${own.base}#${n}`
+}
+
+/**
+ * Fast path for a one-operation patch that leaves list length unchanged (e.g. moving a line's end): resolves `j` and
+ * the held element's new key in O(log k) against the cached `KeyIndex` with no list copy. Returns `undefined` when
+ * the op inserts/removes an element so the caller falls through to `step`.
+ */
+const singleStepKey = (
+  elements: ReadonlyArray<unknown>,
+  idx: KeyIndex,
+  keying: Part.Keying,
+  collection: string,
+  start: number,
+  op: Patch.Operation
+): Option.Option<string> | undefined => {
+  const [head, token, field, ...deeper] = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
+  if (head === undefined) return Option.none()
+  if (head !== collection || deeper.length > 0) return Array.get(idx.keys, start)
+  if (field === undefined && op.op !== "replace") return undefined
+  const j = token === undefined ? Option.none() : indexInIndexed(elements.length, idx, token)
+  if (Option.isNone(j)) return Option.none()
+  const pos = j.value
+  if (pos < 0 || pos >= elements.length) return Option.none()
+  if (field !== undefined) {
+    const element = elements[pos]
+    if (!Predicate.isObject(element)) return Option.none()
+    const written = { ...element, [field]: op.op === "remove" ? undefined : op.value }
+    return Option.some(keyAtAfterReplace(elements, idx, keying, start, pos, written))
+  }
+  return op.op === "replace" ? Option.some(keyAtAfterReplace(elements, idx, keying, start, pos, op.value)) : undefined
+}
+
 /**
  * The index an element token names in a list, as a patch resolves it against the list each operation finds: a part's
  * key wins, then `-`, the end (where an add appends), then an index token.
@@ -178,12 +308,21 @@ interface Walk {
  * an end); anything deeper changes no key, nor does an operation on another list. None where the operation writes the
  * whole list, or the whole model, or names no element of the list.
  */
-const step = (keying: Part.Keying, collection: string) => (walk: Walk, op: Patch.Operation): Option.Option<Walk> => {
+const step = (
+  keying: Part.Keying,
+  collection: string,
+  initial?: { readonly elements: ReadonlyArray<unknown>; readonly idx: KeyIndex }
+) =>
+(walk: Walk, op: Patch.Operation): Option.Option<Walk> => {
   const [head, token, field, ...deeper] = Option.getOrElse(Part.tokens(op.path), (): Array<string> => [])
   if (head === undefined) return Option.none()
   if (head !== collection || deeper.length > 0) return Option.some(walk)
   const { elements, at } = walk
-  const j = token === undefined ? Option.none() : indexIn(elements, keying, token)
+  const j = token === undefined
+    ? Option.none()
+    : initial !== undefined && elements === initial.elements
+    ? indexInIndexed(elements.length, initial.idx, token)
+    : indexIn(elements, keying, token)
   if (field !== undefined) {
     return Option.flatMap(
       j,
@@ -228,11 +367,20 @@ export const heldAfter = (catalog: Part.Catalog, part: string, choice: Choice, s
       const ref = yield* Part.fromKey(part)
       const keying = yield* Array.findFirst(Part.keyings(catalog), (k) => k.key === ref.collection)
       const elements = Part.elementsOf(state, ref.collection)
-      const start = yield* Array.findFirstIndex(Part.keysOf(elements, keying), (k) => k === ref.id)
+      const idx = keyIndexOf(elements, keying)
+      const start = yield* Option.fromUndefinedOr(idx.first.get(ref.id))
+      if (choice.patch.length === 0) return part
+      if (choice.patch.length === 1 && choice.patch[0] !== undefined) {
+        const fast = singleStepKey(elements, idx, keying, ref.collection, start, choice.patch[0])
+        if (fast !== undefined) {
+          const id = yield* fast
+          return Part.key({ collection: ref.collection, id })
+        }
+      }
       const walk = yield* Array.reduce(
         choice.patch,
         Option.some<Walk>({ elements, at: start }),
-        (w, op) => Option.flatMap(w, (w) => step(keying, ref.collection)(w, op))
+        (w, op) => Option.flatMap(w, (w) => step(keying, ref.collection, { elements, idx })(w, op))
       )
       const at = yield* Option.fromUndefinedOr(walk.at)
       const id = yield* Array.get(Part.keysOf(walk.elements, keying), at)

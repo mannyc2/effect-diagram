@@ -66,8 +66,10 @@ bash -lc 'ED_OTLP_URL=http://127.0.0.1:14318 bunx vitest run packages/effect-dia
 ED_OTLP_URL=http://127.0.0.1:14318 bun apps/cli/bin/effect-diagram.ts draw flow.mmd
 ```
 
-`bun run soak` runs the packages' `dist`, so run `bun run build` after changing a package. A script run with
-`bun --conditions=@effect-diagram/source` runs the TypeScript directly.
+`bun run soak` runs its checks with `--conditions=@effect-diagram/source`, so on the packages' TypeScript; a script run
+without that condition runs the packages' `dist`, so run `bun run build` after changing a package. Each check (a type
+over a few seeds) is a process of its own (`bench/soak/check.ts`), which takes the knobs, so a soak writes a span log
+or a bundle a process: name a folder for `ED_BUNDLE`, not a file.
 
 ## What a trace holds
 
@@ -424,7 +426,8 @@ command exports and writes. The dev runtimes don't read it.
 
 ```sh
 # A bun script. --source runs the packages' TypeScript, so the profile names source lines.
-bun run devtools profile run --source --name packet-soak -- bench/soak.ts --seeds 1 --from 910001 --types packet
+# (A soak's checks are processes of their own: profile one, given its type, runs and seeds.)
+bun run devtools profile run --source --name packet-soak -- bench/soak/check.ts packet 50 910001
 
 # A vitest run: each worker is profiled
 bun run devtools profile vitest --name toy -- packages/effect-diagram/test/laws/toy.test.ts

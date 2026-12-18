@@ -59,6 +59,8 @@ export const roundTrip = <M>(
 /** Which part an edit takes: counted round the model's parts. */
 const Pick = Pick255
 
+const PickArbitrary = /*#__PURE__*/ Arbitrary.schema(Pick)
+
 /**
  * Applying a diff then its inverse gives back the model: for a pair of models, and for a part of the first removed
  * and renamed (its edits' own patches applying). The models given, or the guide example, are each paired with the
@@ -111,7 +113,7 @@ export const patchInverse = <M, E>(diagram: Diagram.Diagram<M, E>, options?: Law
   const first = given(diagram, options)
   const firsts = Array.map(first, (m, i) => [m, first[(i + 1) % first.length] ?? m, i] as const)
   const models = options?.models === undefined
-    ? Arbitrary.all([arbitrary(diagram), arbitrary(diagram), Arbitrary.schema(Pick)])
+    ? Arbitrary.all([arbitrary(diagram), arbitrary(diagram), PickArbitrary])
     : undefined
   return check("patchInverse", models, firsts, holds, options)
 }

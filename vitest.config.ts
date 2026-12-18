@@ -2,6 +2,7 @@ import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import { defineConfig } from "vitest/config"
 import { BaseSequencer, type TestSpecification } from "vitest/node"
+import * as Soak from "./bench/soak/project.ts"
 
 // Tests import the packages by name, as an app does; the source condition resolves each entry to its TypeScript.
 // Vitest runs under Node (DECISIONS 10, the lead's default). `bun run ready` runs the projects as one run, each stage
@@ -75,7 +76,9 @@ export default defineConfig({
       // The docs app: every example, the guides' code and the page documents (step 13).
       { extends: true, test: { name: "docs", include: ["apps/docs/test/**/*.test.ts"], exclude: skip } },
       // The examples: diagram types built on the public API alone, each with its own tests (Parcel, DESIGN-3 step 5).
-      { extends: true, test: { name: "examples", include: ["examples/*/test/**/*.test.ts"], exclude: skip } }
+      { extends: true, test: { name: "examples", include: ["examples/*/test/**/*.test.ts"], exclude: skip } },
+      // The soak (bench/soak): only when a run names it, `--project soak` (`bun run soak`).
+      ...Soak.projects(process.argv)
     ]
   }
 })

@@ -279,8 +279,8 @@ export const isMark = (u: unknown): u is Mark =>
 
 /**
  * Any mark as an outline in its own space (its transform and pose not applied), each contour cut to at least
- * `segments` cubic segments, for morphing; rectangles keep their round corners. A path keeps its contours and fill
- * rule; any other mark is one closed contour.
+ * `segments` cubic segments (held to 4096: cutting costs the square of the count), for morphing; rectangles keep
+ * their round corners. A path keeps its contours and fill rule; any other mark is one closed contour.
  */
 export const outline: {
   (segments?: number): (mark: Mark) => Outline

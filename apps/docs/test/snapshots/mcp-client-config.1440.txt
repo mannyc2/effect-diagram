@@ -1,27 +1,27 @@
-sequence 588x355
+sequence 545x355
 border #808790 #6e757e
 canvas #ffffff #111418
 edge #565e69 #989fa8
 surface #ffffff #191d23
 text #1a2028 #eceff2
 participants/client.line Path 85 72 85 155.7 85 239.3 85 323 fill=none stroke=border strokeWidth=1.5
-participants/server.line Path 471.2 72 471.2 155.7 471.2 239.3 471.2 323 fill=none stroke=border strokeWidth=1.5
-steps/client->server Path 85 121 211.1 121 337.1 121 463.1 121 fill=none stroke=edge strokeWidth=1.5
-steps/client->server.head Path 462.2 116.5 465.2 118 468.2 119.5 471.2 121 468.2 122.5 465.2 124 462.2 125.5 462.2 122.5 462.2 119.5 462.2 116.5 z fill=edge
-steps/server->client Path 471.2 168 345.2 168 219.2 168 93.1 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+participants/server.line Path 427.7 72 427.7 155.7 427.7 239.3 427.7 323 fill=none stroke=border strokeWidth=1.5
+steps/client->server Path 85 121 196.6 121 308.1 121 419.6 121 fill=none stroke=edge strokeWidth=1.5
+steps/client->server.head Path 418.7 116.5 421.7 118 424.7 119.5 427.7 121 424.7 122.5 421.7 124 418.7 125.5 418.7 122.5 418.7 119.5 418.7 116.5 z fill=edge
+steps/server->client Path 427.7 168 316.2 168 204.7 168 93.1 168 fill=none stroke=edge strokeWidth=1.5 dash=5 4
 steps/server->client.head Path 94 172.5 91 171 88 169.5 85 168 88 166.5 91 165 94 163.5 94 166.5 94 169.5 94 172.5 z fill=edge
-steps/client->server#2 Path 85 215 211.1 215 337.1 215 463.1 215 fill=none stroke=edge strokeWidth=1.5
-steps/client->server#2.head Path 462.2 210.5 465.2 212 468.2 213.5 471.2 215 468.2 216.5 465.2 218 462.2 219.5 462.2 216.5 462.2 213.5 462.2 210.5 z fill=edge
-steps/client->server#3 Path 85 262 211.1 262 337.1 262 463.1 262 fill=none stroke=edge strokeWidth=1.5
-steps/client->server#3.head Path 462.2 257.5 465.2 259 468.2 260.5 471.2 262 468.2 263.5 465.2 265 462.2 266.5 462.2 263.5 462.2 260.5 462.2 257.5 z fill=edge
-steps/server->client#2 Path 471.2 309 345.2 309 219.2 309 93.1 309 fill=none stroke=edge strokeWidth=1.5 dash=5 4
+steps/client->server#2 Path 85 215 196.6 215 308.1 215 419.6 215 fill=none stroke=edge strokeWidth=1.5
+steps/client->server#2.head Path 418.7 210.5 421.7 212 424.7 213.5 427.7 215 424.7 216.5 421.7 218 418.7 219.5 418.7 216.5 418.7 213.5 418.7 210.5 z fill=edge
+steps/client->server#3 Path 85 262 196.6 262 308.1 262 419.6 262 fill=none stroke=edge strokeWidth=1.5
+steps/client->server#3.head Path 418.7 257.5 421.7 259 424.7 260.5 427.7 262 424.7 263.5 421.7 265 418.7 266.5 418.7 263.5 418.7 260.5 418.7 257.5 z fill=edge
+steps/server->client#2 Path 427.7 309 316.2 309 204.7 309 93.1 309 fill=none stroke=edge strokeWidth=1.5 dash=5 4
 steps/server->client#2.head Path 94 313.5 91 312 88 310.5 85 309 88 307.5 91 306 94 304.5 94 307.5 94 310.5 94 313.5 z fill=edge
 participants/client Rect 32 32 106.1 40 r8 fill=surface stroke=border strokeWidth=1
 participants/client.label Text 85 57 middle "MCP client" widths=74.1 font=14/600 "Geist ED" fill=text
-participants/server Rect 386.8 32 168.7 40 r8 fill=surface stroke=border strokeWidth=1
-participants/server.label Text 471.2 57 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
+participants/server Rect 343.4 32 168.7 40 r8 fill=surface stroke=border strokeWidth=1
+participants/server.label Text 427.7 57 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
 steps/client->server.label Text 101 109 start "start effect-diagram mcp, then initialize" widths=265.7 font=14/500 "Geist ED" fill=text
-steps/server->client.label Text 101 156 start "serverInfo effect-diagram 0.1.0-beta.2, tools, logging" widths=342.1 font=14/400 "Geist ED" fill=text
+steps/server->client.label Text 101 156 start "serverInfo effect-diagram 2.0.0, tools, logging" widths=298.7 font=14/400 "Geist ED" fill=text
 steps/client->server#2.label Text 101 203 start "notifications/initialized" widths=155.9 font=14/500 "Geist ED" fill=text
 steps/client->server#3.label Text 101 250 start "tools/list" widths=61.4 font=14/500 "Geist ED" fill=text
 steps/server->client#2.label Text 101 297 start "guide, check, draw, edit" widths=152.3 font=14/400 "Geist ED" fill=text

@@ -15,7 +15,7 @@ import * as String from "effect/String"
 import { type Box, meets as hits } from "./dodge.ts"
 import * as D from "./draw.ts"
 import type { Placed } from "./graphArrange.ts"
-import { along, bezier, DOTS, icon, own, parse, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
+import { along, DOTS, icon, own, parse, passings, type Pt, shorten, tangent, v } from "./graphGeometry.ts"
 import type { GroupSpec, Prep } from "./graphPrepare.ts"
 const strokeOf = (m: Look.Metrics, s: Look.Style, fallback: number): number => D.strokeWidth(m, s.strokeWidth, fallback)
 
@@ -119,6 +119,8 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     g.parent === undefined
       ? 0
       : 1 + Option.match(Array.findFirst(spec.groups, (q) => q.key === g.parent), { onNone: () => 0, onSome: depth })
+  // Where lines pass under a caption's strip, the lines' bounds found once for every group (not clipped till after).
+  const crossing = passings(at.routes)
   for (const g of Array.sortWith(groups, depth, Number.Order)) {
     const b = at.boxOf(g.key)
     if (g.s.hidden === true) continue
@@ -134,16 +136,7 @@ export const paintGroupsAndLines = (p: Prep, at: Placed, c: Canvas) => {
     const ink = g.s.color ?? "text2"
     const h = g.text.height
     const wide = g.text.width + icon(g)
-    const passing = Array.flatMap(at.routes, (r) => {
-      const xs: Array<number> = []
-      for (let i = 0; i + 7 < r.length; i += 6) {
-        for (let t = 0; t <= 1; t += 0.125) {
-          const [qx, qy] = bezier(r, i, t)
-          if (qx > b[0] && qx < b[0] + b[2] && qy > b[1] && qy < b[1] + h + 8) xs.push(qx)
-        }
-      }
-      return xs
-    }).sort(Number.Order)
+    const passing = crossing(b[0], b[1], b[0] + b[2], b[1] + h + 8).sort(Number.Order)
     let start = b[0] + 8
     for (const q of [...passing, b[0] + b[2] - 4]) {
       if (q - 6 - start >= wide) break

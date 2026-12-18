@@ -511,7 +511,7 @@ const answer = (ask: Prep.Solve): Effect.Effect<LayoutResult, LayoutError> => {
 }
 
 const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
-  function*(self: Visual, options?: CompileOptions) {
+  function*(self: Visual, options?: CompileOptions, retain = true) {
     const node = N.nodeOf(self)
     const look = options?.look ?? (yield* Look.Current)
     const metrics = yield* Text.TextMetrics
@@ -522,7 +522,7 @@ const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
     const sink = options?.sink ?? (yield* Observe.bound(Observe.PASS | Observe.CACHE | Observe.SOLVER))
     const solves: { known: Array<Prep.Solve>; pending: Array<Prep.Solve> } = { known: [], pending: [] }
     for (let n = 0; n < Prep.PASSES; n++) {
-      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves, sink, n))
+      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves, retain, sink, n))
       if (Result.isFailure(out)) return yield* out.failure
       if (out.success !== undefined) return out.success
       for (const ask of Prep.asked(solves)) solves.known.push({ ...ask, result: yield* answer(ask) })
@@ -580,9 +580,10 @@ export const repaint: {
     Prep.isPrepared(self) ? Option.fromUndefinedOr(Emit.repaint(self, N.nodeOf(next))) : Option.none()
 )
 
+// A compile's preparation is thrown away once its scene is out: it keeps nothing for a next (`retain` false).
 const compileWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile")(
   function*(self: Visual, options?: CompileOptions) {
-    const prepared = yield* prepareWith(self, options)
+    const prepared = yield* prepareWith(self, options, false)
     return prepared.scene
   }
 )
@@ -602,7 +603,7 @@ export const compileSync: {
   (self: Visual<"sync">, options: CompileSyncOptions): Result.Result<Scene.Scene, LayoutError>
 } = /*#__PURE__*/ dual(2, (self: Visual<"sync">, options: CompileSyncOptions) => {
   const look = options.look ?? Look.standard
-  const out = Prep.prepareSync(N.nodeOf(self), options, { measure: options.measure, look }, options.measure)
+  const out = Prep.prepareSync(N.nodeOf(self), options, { measure: options.measure, look }, options.measure, false)
   return Result.map(out, (p) => p.scene)
 })
 

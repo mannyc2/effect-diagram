@@ -87,6 +87,88 @@ export const bezier = (p: ReadonlyArray<number>, i: number, u: number): Pt => {
   return [at(0), at(1)]
 }
 
+/** Room for rounding: a point of a cubic, as `bezier` sums it, may fall this far outside its four points' hull. */
+const HULL_SLACK = 1e-6
+
+/** Whether four values all lie at or below `lo`, or all at or above `hi`, by more than the slack. */
+const beyond = (a: number, b: number, c: number, d: number, lo: number, hi: number): boolean =>
+  (a + HULL_SLACK <= lo && b + HULL_SLACK <= lo && c + HULL_SLACK <= lo && d + HULL_SLACK <= lo) ||
+  (a - HULL_SLACK >= hi && b - HULL_SLACK >= hi && c - HULL_SLACK >= hi && d - HULL_SLACK >= hi)
+
+/** A chain's points' bounds, `[minX, minY, maxX, maxY]` (a point not a number left out). */
+const boundsOf = (p: ReadonlyArray<number>): readonly [number, number, number, number] => {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (let i = 0; i + 1 < p.length; i += 2) {
+    const x = v(p, i)
+    const y = v(p, i + 1)
+    if (x < x0) x0 = x
+    if (x > x1) x1 = x
+    if (y < y0) y0 = y
+    if (y > y1) y1 = y
+  }
+  return [x0, y0, x1, y1]
+}
+
+/** Whether bounds `[minX, minY, maxX, maxY]` lie to a side of the box from `x0, y0` to `x1, y1`, past the slack. */
+const apart = (o: readonly [number, number, number, number], x0: number, y0: number, x1: number, y1: number) =>
+  o[2] + HULL_SLACK <= x0 || o[0] - HULL_SLACK >= x1 || o[3] + HULL_SLACK <= y0 || o[1] - HULL_SLACK >= y1
+
+/**
+ * The x of each point of a cubic chain sampled nine to a cubic (`bezier`'s points at 0, 1/8, … 1) that lies strictly
+ * inside `x0 < x < x1`, `y0 < y < y1`, pushed onto `into`. A cubic lies within its four points' hull, so one whose
+ * points all lie to a side of the box is passed over unsampled; the rest are summed as `bezier` sums them, unboxed.
+ */
+const samplesInside = (
+  p: ReadonlyArray<number>,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  into: Array<number>
+) => {
+  for (let i = 0; i + 7 < p.length; i += 6) {
+    const ax = v(p, i)
+    const ay = v(p, i + 1)
+    const bx = v(p, i + 2)
+    const by = v(p, i + 3)
+    const cx = v(p, i + 4)
+    const cy = v(p, i + 5)
+    const dx = v(p, i + 6)
+    const dy = v(p, i + 7)
+    if (beyond(ax, bx, cx, dx, x0, x1) || beyond(ay, by, cy, dy, y0, y1)) continue
+    for (let u = 0; u <= 1; u += 0.125) {
+      const a = (1 - u) ** 3
+      const b = 3 * (1 - u) ** 2 * u
+      const c = 3 * (1 - u) * u * u
+      const d = u ** 3
+      const qx = a * ax + b * bx + c * cx + d * dx
+      const qy = a * ay + b * by + c * cy + d * dy
+      if (qx > x0 && qx < x1 && qy > y0 && qy < y1) into.push(qx)
+    }
+  }
+}
+
+/**
+ * Where lines pass through boxes: for a box from `x0, y0` to `x1, y1`, the x of each point the lines are sampled at
+ * (nine to a cubic) strictly inside it. Each line's bounds are found once, at the first box asked about, and a line
+ * whose bounds lie to a side of a box is passed over; the lines must not change while it is asked.
+ */
+export const passings = (routes: ReadonlyArray<ReadonlyArray<number>>) => {
+  let bounds: ReadonlyArray<readonly [number, number, number, number]> | undefined
+  return (x0: number, y0: number, x1: number, y1: number): Array<number> => {
+    bounds ??= Array.map(routes, boundsOf)
+    const xs: Array<number> = []
+    for (const [k, r] of routes.entries()) {
+      const o = bounds[k]
+      if (o !== undefined && !apart(o, x0, y0, x1, y1)) samplesInside(r, x0, y0, x1, y1, xs)
+    }
+    return xs
+  }
+}
+
 /** A cubic chain's points sampled as a polyline. */
 export const flatten = (p: ReadonlyArray<number>, steps = 8): Array<number> => {
   const out = [v(p, 0), v(p, 1)]

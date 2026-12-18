@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as String from "effect/String"
+import { defaultChrome } from "../audit/chrome.ts"
 import { flag, hasFlag, home, localConfig } from "../lib/cli.ts"
 import { Stop } from "../lib/host.ts"
 import * as Json from "../lib/json.ts"
@@ -16,9 +17,6 @@ export const STAGES = ["ready", "yardstick", "drag", "behind", "character", "aud
 export type Stage = (typeof STAGES)[number]
 
 const isStage = (name: string): name is Stage => Array.some(STAGES, (stage) => stage === name)
-
-/** Where Chrome is when neither --chrome nor bench/local.json says. */
-const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 /** A run's arguments, the budgets it judges against, and where it writes. */
 export interface Options {
@@ -78,7 +76,7 @@ export const read = Effect.fn("bench/release/options/read")(function*() {
     skip,
     dryRun: hasFlag("--dry-run", argv),
     quick: hasFlag("--quick", argv),
-    chrome: flag("--chrome", argv) ?? local.chrome ?? CHROME,
+    chrome: flag("--chrome", argv) ?? local.chrome ?? (yield* defaultChrome()),
     budgetsFile,
     budgets,
     stamp,

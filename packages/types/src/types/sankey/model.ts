@@ -10,6 +10,19 @@ import * as M from "@effect-diagram/core/kit/Model"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Schema from "effect/Schema"
 
+/** The chart's width without its title, in px, when `width` is absent. */
+export const WIDTH = 600
+/** The chart's height without its title, in px, when `height` is absent. */
+export const HEIGHT = 400
+/** A bar's width in px when `nodeWidth` is absent. */
+export const NODE_WIDTH = 10
+/** The room between two bars of a column, in px, when `nodePadding` is absent. */
+export const NODE_PADDING = 12
+/** Whether a node's flow is written after its name when `showValues` is absent. */
+export const SHOW_VALUES = true
+/** Which column a node sits in when `alignment` is absent. */
+export const ALIGNMENT = "justify"
+
 export const Node = /*#__PURE__*/ (() =>
   M.struct({
     name: M.nonEmpty("What the node is called, written beside its bar; no two nodes share one"),
@@ -30,16 +43,19 @@ const _Model = /*#__PURE__*/ (() =>
     width: M.px(
       1,
       undefined,
-      "The chart's width without its title, in px; 600 when left out, never wider than its room"
+      `The chart's width without its title, in px; ${WIDTH} when left out, never wider than its room`
     ),
-    height: M.px(1, undefined, "The chart's height without its title, in px; 400 when left out"),
-    nodeWidth: M.px(1, undefined, "A bar's width in px; 10 when left out"),
-    nodePadding: M.px(0, undefined, "The room between two bars of a column in px; 12 when left out"),
-    showValues: M.optBool("Write each node's flow after its name; true when left out"),
+    height: M.px(1, undefined, `The chart's height without its title, in px; ${HEIGHT} when left out`),
+    nodeWidth: M.px(1, undefined, `A bar's width in px; ${NODE_WIDTH} when left out`),
+    nodePadding: M.px(0, undefined, `The room between two bars of a column in px; ${NODE_PADDING} when left out`),
+    showValues: M.optBool(`Write each node's flow after its name; ${SHOW_VALUES} when left out`),
     prefix: M.optStr("Written before a value, such as a currency sign"),
     suffix: M.optStr("Written after a value, such as a unit"),
     outlined: M.optBool("Write labels on a halo of the canvas's colour"),
-    alignment: M.optLit(["justify", "left", "right", "center"], "Which column a node sits in; justify when left out"),
+    alignment: M.optLit(
+      ["justify", "left", "right", "center"],
+      `Which column a node sits in; ${ALIGNMENT} when left out`
+    ),
     linkColor: M.optStr("What colours a band: source (when left out), target, gradient (as source) or a CSS colour")
   }, {
     identifier: "Sankey",

@@ -19,14 +19,14 @@
  */
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
-import { namesOf, says, targetsOf } from "@effect-diagram/core/kit/Draw"
+import { type Named, namesOf, says, targetsOf } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
-import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
@@ -256,11 +256,61 @@ const through = (model: ArchitectureDiagram, scene: Scene.Scene): Scene.Scene =>
 }
 const v = (q: ReadonlyArray<number>, i: number): number => q[i] ?? 0
 
+/** The codes that say a layout rule was not kept as asked. */
+const REPORTS: ReadonlyArray<string> = ["unhonored", "unmet", "clash", "pin-against-flow"]
+
+/**
+ * Each `Align` rule on its parts' starts or ends that the drawing misses where the engine met it, said `unmet`: the
+ * engine lines up the room it gives a part, and a junction's room is an icon's (so its dot lines up with the icons
+ * beside it) with the dot drawn in its middle, so a junction aligned by its room's start or end with a service stands
+ * 19 px in from the service's. Measured as the reader sees it, on each service's and junction's drawn box (its own
+ * marks but lines); a rule already said is left as it is.
+ */
+const inset = (model: ArchitectureDiagram, rules: ReadonlyArray<Layout.Rule>, scene: Scene.Scene): Scene.Scene => {
+  const parts: ReadonlyArray<Named> = [
+    ...Array.map(model.services, (s): Named => ["services", s.id, s, `services/${s.id}`]),
+    ...Array.map(model.junctions ?? [], (j): Named => ["junctions", j.id, j, `junctions/${j.id}`])
+  ]
+  const nodes = new Set(Array.map(parts, ([, , , n]) => n))
+  const boxOf = (k: string): Scene.Box | undefined => {
+    const own = Array.filter(scene.marks, (m) => m.part === k && m.role !== "edge")
+    return own.length === 0 ? undefined : Scene.bounds(own)
+  }
+  const said = (at: string) =>
+    Array.some(
+      [...scene.layout, ...scene.fit.problems],
+      (p) => REPORTS.includes(p.code) && (p.at === at || String.startsWith(p.at, `${at}/`))
+    )
+  const missed = Array.flatMap(rules, (r, i): Array<Problem.Problem> => {
+    const at = Layout.ruleAt(i)
+    if (r._tag !== "Align" || r.at === undefined || r.at === "center" || said(at)) return []
+    const [lo, size] = r.axis === "x" ? (["x", "width"] as const) : (["y", "height"] as const)
+    const ends = Array.flatMap(targetsOf(r.targets, parts, "architecture"), (k) => {
+      const b = nodes.has(k) ? boxOf(k) : undefined
+      return b === undefined ? [] : [b[lo] + (r.at === "end" ? b[size] : 0)]
+    })
+    if (ends.length < 2) return []
+    const spread = Number.ReducerMax.combineAll(ends) - Number.ReducerMin.combineAll(ends)
+    return spread > 0.5
+      ? [Problem.removable(
+        "unmet",
+        at,
+        `the engine lined up the parts' rooms, but drawn their ${r.at}s are ${spread.toFixed(1)} px apart on ${r.axis}`
+      )]
+      : []
+  })
+  return missed.length === 0 ? scene : { ...scene, layout: [...scene.layout, ...missed] }
+}
+
 /** The Schema-free members: `Diagram.draw(drawable)` draws with them; `index.ts` builds the type from them. */
 export const drawable: Diagram.Drawable<ArchitectureDiagram> = {
   name: "architecture",
   describe,
-  drawing: (model, context) => Kernel.map(drawing(model, context), (scene) => through(model, scene)),
+  drawing: (model, context) =>
+    Kernel.map(
+      drawing(model, context),
+      (scene) => through(model, inset(model, context.settings.rules ?? [], scene))
+    ),
   forms,
   engines,
   draws: /*#__PURE__*/ Kit.DRAWS.concat("icon"),

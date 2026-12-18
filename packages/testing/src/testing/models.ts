@@ -16,16 +16,29 @@ import * as Arbitrary from "effect/Arbitrary"
 import { connect, encode, wellFormed } from "../internal/testing/doc.ts"
 
 /**
+ * Each type's `arbitrary`, compiled from its Schema once: an `Arbitrary` is a plain generator, the same draws from the
+ * same seed however often it is used, and every law over the type draws from it.
+ */
+// An `Arbitrary<M>` is stored for the diagram of models `M` it was made from, so it comes back as one.
+const made = /*#__PURE__*/ new WeakMap<object, Arbitrary.Arbitrary<unknown>>()
+
+/**
  * Random valid models of a type, with references that resolve, from the catalog: the Schema draws a model, the
  * checker's own fixes connect its references, and only models that check stay. Every string is well-formed UTF-16:
  * the Schema's strings include lone surrogates (Effect's string edge cases, and its shrinks), which no reader or
  * writer is given, so each becomes `?` (U+FFFD, which `String.prototype.toWellFormed` writes, is not in the face).
  * @stability unstable
  */
-export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> =>
-  Arbitrary.schema(diagram.schema).pipe(
+export const arbitrary = <M, E>(diagram: Diagram.Diagram<M, E>): Arbitrary.Arbitrary<M> => {
+  const known = made.get(diagram)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- stored for this diagram, so its models are M
+  if (known !== undefined) return known as Arbitrary.Arbitrary<M>
+  const fresh = Arbitrary.schema(diagram.schema).pipe(
     Arbitrary.filterMap((model) => Data.check(diagram.schema, connect(diagram, wellFormed(encode(diagram, model)))))
   )
+  made.set(diagram, fresh)
+  return fresh
+}
 
 /**
  * What a law checks, and how. A law checks the models given, else the type's guide example and then `runs` models

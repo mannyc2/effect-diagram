@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/morph",
-  "version": "0.1.0-beta.2",
+  "version": "2.0.0",
   "description": "Stateless interpolation shared by motion and drag: curves, non-snapping springs, an N-way blend of scenes and a seekable transition between two.",
   "license": "MIT",
   "repository": {

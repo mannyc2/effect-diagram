@@ -5,6 +5,7 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as M from "@effect-diagram/core/kit/Model"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
 import * as Array from "effect/Array"
@@ -12,7 +13,7 @@ import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import { Sankey as SankeyType } from "./index.ts"
-import type { Sankey } from "./model.ts"
+import { ALIGNMENT, type Sankey, SHOW_VALUES } from "./model.ts"
 
 const field = (name: string, report: Grammar.Report) => {
   if (name === "" || String.trim(name) !== name) {
@@ -62,18 +63,18 @@ export const grammar: Grammar.Grammar<Sankey> = /*#__PURE__*/ Grammar.make<Sanke
   front: {
     section: "sankey",
     fields: {
-      width: /*#__PURE__*/ R.num("width", { min: 1 }),
-      height: /*#__PURE__*/ R.num("height", { min: 1 }),
-      nodeWidth: /*#__PURE__*/ R.num("nodeWidth", { min: 1 }),
-      nodePadding: /*#__PURE__*/ R.num("nodePadding", { min: 0 }),
-      showValues: /*#__PURE__*/ R.bool("showValues", true),
+      width: /*#__PURE__*/ R.num("width", /*#__PURE__*/ M.bounds(SankeyType, "width")),
+      height: /*#__PURE__*/ R.num("height", /*#__PURE__*/ M.bounds(SankeyType, "height")),
+      nodeWidth: /*#__PURE__*/ R.num("nodeWidth", /*#__PURE__*/ M.bounds(SankeyType, "nodeWidth")),
+      nodePadding: /*#__PURE__*/ R.num("nodePadding", /*#__PURE__*/ M.bounds(SankeyType, "nodePadding")),
+      showValues: /*#__PURE__*/ R.bool("showValues", SHOW_VALUES),
       prefix: /*#__PURE__*/ affix("prefix"),
       suffix: /*#__PURE__*/ affix("suffix"),
       labelStyle: {
         read: (m, v) => (v === "default" ? m : v === "outlined" ? { ...m, outlined: true } : undefined),
         write: (m) => (m.outlined === true ? "outlined" : undefined)
       },
-      nodeAlignment: /*#__PURE__*/ R.oneOf("alignment", ["left", "right", "center"] as const, "justify"),
+      nodeAlignment: /*#__PURE__*/ R.oneOf("alignment", ["left", "right", "center"] as const, ALIGNMENT),
       linkColor: {
         read: (m, v, report) => {
           if (typeof v !== "string") return undefined

@@ -15,7 +15,8 @@
  * A type whose drawing is given as a visual (contract C1, D1's pilot: flowchart, sequence and pie) wraps its run in
  * `pictured`: its drawing painted in the look as `draw` paints it, taken apart so, each leaf as large as its marks
  * reach within the drawing (`"reach"`); the draw's own painting, run again over marks painted already, leaves them as
- * they are.
+ * they are. The painted scene is kept beside the visual (`compiled`): what the visual compiles back to, so fitting
+ * measures each attempt by it and lays out only the one it keeps (`finish`).
  */
 import type * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Look from "@effect-diagram/scene/Look"
@@ -128,6 +129,15 @@ export const partsOf = (
   return Visual.withBackdrop(Visual.fromScene({ ...scene, marks: [] }), parts)
 }
 
+/** Each visual `pictured` gave, by the painted scene it was taken apart from. */
+const painted = /*#__PURE__*/ new WeakMap<Visual.Visual<"sync">, Scene.Scene>()
+
+/**
+ * The scene a visual `pictured` gave compiles back to, with no layout: the painted scene it was taken apart from (a
+ * `-0` it holds compiles to `0`, alike to every measure). Undefined for any other visual.
+ */
+export const compiled = (visual: Visual.Visual<"sync">): Scene.Scene | undefined => painted.get(visual)
+
 /**
  * A drawn scene as a type's visual: painted in the attempt's look as `draw` paints it, then taken apart. Unobserved:
  * this painting is each attempt's, and the draw's own painting of the fitted scene (`Pipeline.finishWith`) is the one
@@ -138,10 +148,11 @@ const visualOf = (
   env: DrawEnv,
   draws: ReadonlyArray<keyof Look.Style>
 ): Visual.Visual<"sync"> => {
-  const painted = Look.paint(drawn, env.style, env.look, draws)
-  const [scene] = Scene.legible(Scene.repaint(painted, env.look), env.look)
+  const [scene] = Scene.legible(Scene.repaint(Look.paint(drawn, env.style, env.look, draws), env.look), env.look)
   const solved = Array.some(env.engines, (e) => e.name === scene.engine)
-  return partsOf(scene, solved ? scene.engine : undefined, "reach")
+  const visual = partsOf(scene, solved ? scene.engine : undefined, "reach")
+  painted.set(visual, scene)
+  return visual
 }
 
 /**

@@ -157,7 +157,7 @@ export const markdown = (
       String.slice(report.commit, 0, 8)
     }${changed}, ${started} UTC, ${fmt(seconds / 60)} minutes; 1-minute load ${report.load.start[0]} to ${
       report.load.end[0]
-    }; ${report.power}. Budgets: ${report.budgets}. Rule: ${report.rule}.`,
+    }${report.power === "" ? "" : `; ${report.power}`}. Budgets: ${report.budgets}. Rule: ${report.rule}.`,
     "",
     table,
     "",

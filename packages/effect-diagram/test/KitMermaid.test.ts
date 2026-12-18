@@ -7,9 +7,13 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Grammar from "effect-diagram/Grammar"
 import * as Kernel from "effect-diagram/Kernel"
 import * as R from "effect-diagram/kit/Mermaid"
+import * as M from "effect-diagram/kit/Model"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Scene from "effect-diagram/Scene"
+import { Packet } from "effect-diagram/types/packet"
 import { mermaid as packet } from "effect-diagram/types/packet/mermaid"
+import { Sankey } from "effect-diagram/types/sankey"
+import { Treemap } from "effect-diagram/types/treemap"
 import * as Array from "effect/Array"
 import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
@@ -168,5 +172,29 @@ describe("kit/Mermaid's front-matter fields", () => {
       "config.packet.bitsPerRow takes a number of at least 1, not \"wide\": the default is kept",
       { line: 1, column: 1, endLine: 6, endColumn: 4 }
     ]])
+  })
+
+  it("a real type's number takes its field's range from the model's Schema: under 1 a warning, past 4096 capped", () => {
+    const read = (v: string) => {
+      const r = packet.parseBody(`---\nconfig:\n  packet:\n    bitsPerRow: ${v}\n---\npacket\n0-15: "Source Port"`)
+      if (Result.isFailure(r)) throw new Error(Formatter.format(r.failure.reason))
+      return r.success
+    }
+    const rows = Array.map(["5000", "7.9", "1"], (v) => read(v).model.bitsPerRow)
+    expect(rows).toEqual([4096, 7, 1])
+    expect(said(read("0.5").problems)[0]?.[2]).toBe(
+      "config.packet.bitsPerRow takes a number of at least 1, not 0.5: the default is kept"
+    )
+  })
+
+  it("bounds reads a field's range off its model's Schema, divided by the scale it is written at", () => {
+    expect(M.bounds(Packet, "bitsPerRow", { round: "floor" })).toEqual({ round: "floor", min: 1, max: 4096 })
+    expect(M.bounds(Treemap, "width", { scale: 10, round: "round" })).toEqual({
+      scale: 10,
+      round: "round",
+      min: 1,
+      max: 400
+    })
+    expect(M.bounds(Sankey, "nodePadding")).toEqual({ min: 0 })
   })
 })

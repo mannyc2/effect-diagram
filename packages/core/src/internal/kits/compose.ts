@@ -59,24 +59,27 @@ export const visualOf = (
   marks: ReadonlyArray<Scene.Mark>,
   boxes?: Boxes
 ): Visual.Visual<"sync"> => {
-  const byPart = new Map<string, Array<Scene.Mark>>()
-  for (const m of marks) {
-    const part = m.part ?? FRAME
-    const list = byPart.get(part)
-    if (list === undefined) byPart.set(part, [m])
-    else list.push(m)
+  const runs = runsOf(marks)
+  // Each part's box, asked once: the layout's, else none yet, and its marks gathered for their reach.
+  const given = new Map<string, Scene.Box | undefined>()
+  const loose = new Map<string, Array<Scene.Mark>>()
+  for (const r of runs) {
+    if (!given.has(r.part)) given.set(r.part, r.part === FRAME ? undefined : boxes?.(r.part))
+    if (given.get(r.part) !== undefined) continue
+    const list = loose.get(r.part)
+    if (list === undefined) loose.set(r.part, [...r.marks])
+    else for (const m of r.marks) list.push(m)
   }
-  const known = new Map<string, Scene.Box>()
+  const reached = new Map<string, Scene.Box>()
   const boxOf = (part: string): Scene.Box => {
-    const had = known.get(part)
-    if (had !== undefined) return had
-    const given = part === FRAME ? undefined : boxes?.(part)
-    const reach = given ?? Scene.bounds(byPart.get(part) ?? [])
-    const box = given ?? { x: 0, y: 0, width: reach.x + reach.width, height: reach.y + reach.height }
-    known.set(part, box)
-    return box
+    const box = given.get(part) ?? reached.get(part)
+    if (box !== undefined) return box
+    const reach = Scene.bounds(loose.get(part) ?? [])
+    const at = { x: 0, y: 0, width: reach.x + reach.width, height: reach.y + reach.height }
+    reached.set(part, at)
+    return at
   }
-  return Visual.canvas(Array.map(runsOf(marks), (r) => nodeOf(type, r.part, boxOf(r.part), r.marks)))
+  return Visual.canvas(Array.map(runs, (r) => nodeOf(type, r.part, boxOf(r.part), r.marks)))
 }
 
 /**

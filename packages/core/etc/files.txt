@@ -42,6 +42,8 @@ dist/internal/kits/chartRules.d.ts
 dist/internal/kits/chartRules.js
 dist/internal/kits/compose.d.ts
 dist/internal/kits/compose.js
+dist/internal/kits/density.d.ts
+dist/internal/kits/density.js
 dist/internal/kits/dodge.d.ts
 dist/internal/kits/dodge.js
 dist/internal/kits/drag.d.ts

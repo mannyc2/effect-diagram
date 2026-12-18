@@ -380,10 +380,28 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   A blend draws the heaviest state's pose, and a transition draws the later's from its first frame. A `transform`
   is blended (§3.3), and clips move marks through holder groups, so no shipped motion shows it.
 - Deferred to v2.1, a design call: `"crossfade"` can reach zero contrast, and `"hold"` jumps where the text turns
-  from darker than its fill to lighter. Neither can keep 4.5:1 all the way there. The same call covers a text that
-  fades in: its opacity counts against it, so an entering text is under 4.5:1 till it is nearly opaque (G2's expected
-  failure in `golden/g2.test.ts`). Either the audit leaves out a text for the time it fades, or a text enters at an
-  opacity that already passes.
+  from darker than its fill to lighter. Neither can keep 4.5:1 all the way there.
+- Decided 2026-12-17 (`v2/lane-g2-green`): a text that fades in or out is held to the contrast floor at its steady
+  state, not at the opacity it ramps through, for a text nearly transparent can stand at no floor. The guard
+  (`Morph.blend`/`between` and `Transition`, `contrast: { min, policy }`) reads an entering or leaving text, and each
+  of a key's cross-fading texts in a blend, whole: its colour against the fill under it in the frame, at its drawn
+  opacity over its presence. It holds the colour there when the fill under it turns too dark or light on the way, and
+  never touches the opacity. Its floor is `min`, or its one end's own contrast when that is under it, so a text never
+  pops at its end. A text that ends under 4.5:1 is not hidden by this: `Scene.lint` reports it, and G2's check reads
+  it whole on every frame ([`MorphFading.test.ts`](../packages/effect-diagram/test/MorphFading.test.ts),
+  [`golden/g2.test.ts`](../packages/effect-diagram/test/golden/g2.test.ts)). A text on both ends is still read as
+  drawn, at its opacity (`contrastNeverBelowLaw`). A `Transition` text drawn as two copies (a change no blend makes)
+  is still read as drawn.
+- Decided 2026-12-17 (`v2/lane-g2-green`): `Motion.audit` leaves out of the safe-area check the text off a subject
+  that a camera zooms in on. The rule applies while a camera framing names (`focus`) rests at or flies to a zoom over
+  1, from its start till the next camera, or till a show's fresh camera has eased it home. The subject's own text (it
+  answers to a name, or sits in a named group) is still checked. So is every text for `small-text`, and every text
+  under a camera at home, framing a box (a reset's), framing `"all"`, or framing names at a zoom of 1 or less
+  ([`MotionFocusAudit.test.ts`](../packages/effect-diagram/test/MotionFocusAudit.test.ts)).
+- Found 2026-12-17, deferred to v2.1: a camera's ease home after a show is not continuous. A second show while the
+  first is still easing home starts again from the subject's framing. G2's camera scale is 2.69 at 990 ms and jumps
+  to 4.13 at 1000 ms (home is 2.50). The ease is also held to the pin's zoom only at its start, so it first zooms in
+  past the pin (4.76 at 1100 ms) before it leaves. Both are in `timeline.ts`'s `seek` (`resetIn`/`shoot`).
 - Deferred to v2.1: a `Finding` has no `clipId`. A finding spans a run of frames, and two clips can overlap in one
   run, so which clip it names needs a rule first. `Player`'s events carry the clip's id.
 - Fixed in M4 (`v2/m4-motion`): `Player.interrupt` reads each mark's velocity as drawn, through the holder groups

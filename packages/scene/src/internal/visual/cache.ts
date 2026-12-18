@@ -2,9 +2,11 @@
  * The Stage-1 cache: a laid-out subtree kept by its node's structural hash, its constraints and its qualify prefix,
  * and handed out again only when `Equal.equals` says the node is the same, the constraints and prefix are equal and it
  * was measured with the same look and text metrics. A hit is a deep copy, so later moves never reach what is kept.
- * Only nodes whose layout depends on nothing outside them are kept: leaves that measure, bulk leaves, custom layouts
- * and fixed-size containers (relayout boundaries), and sealed or qualified scopes. A scene leaf is not: its layout is
- * its own size, cheaper to read again than its marks are to hash.
+ * Only nodes whose layout depends on nothing outside them are kept: leaves that measure, custom layouts
+ * and fixed-size containers (relayout boundaries), and sealed or qualified scopes. A scene leaf or a bulk leaf is not:
+ * its layout is its own size, cheaper to read again than its marks or its data are to hash. A one-shot preparation (one
+ * that keeps nothing for a next and has no last to reuse, as `compile` and `compileSync`) keeps and finds nothing: what
+ * it would keep is thrown away with it.
  *
  * Given a sink that takes `Observe.CACHE`, each answer is a `CacheOp` of `visual/stage1`: a `hit` (a kept layout handed
  * out), a `miss` (a node that may be kept but is not yet), a `store` (a layout made and kept), a `clone` (a previous
@@ -34,6 +36,8 @@ export interface Store {
   readonly env: readonly [look: unknown, metrics: unknown]
   readonly previous: ReadonlyMap<number, ReadonlyArray<Entry>> | undefined
   readonly next: Map<number, Array<Entry>>
+  /** Whether it keeps and finds layouts: not for a one-shot preparation (see the module). */
+  readonly live: boolean
   /** Where its answers are told, when the sink takes `Observe.CACHE`. */
   readonly sink?: Observe.Sink | undefined
 }
@@ -45,11 +49,13 @@ const entriesIn = (kept: ReadonlyMap<number, ReadonlyArray<Entry>>): number =>
 /**
  * A cache for one pass of a preparation, reusing a previous one's entries when they were made under the same look and
  * metrics; one made under others is dropped (`invalidate`), told on the preparation's first pass (`first`) only: a
- * pass run again for an async layout's answers drops the same cache again.
+ * pass run again for an async layout's answers drops the same cache again. With `retain` false and no previous to
+ * reuse, it keeps and finds nothing, and tells nothing but that.
  */
 export const make = (
   env: readonly [unknown, unknown],
   previous: Store | undefined,
+  retain = true,
   sink?: Observe.Sink,
   first = true
 ): Store => {
@@ -57,7 +63,7 @@ export const make = (
   if (first && previous !== undefined && !same && sink !== undefined && (sink.mask & Observe.CACHE) !== 0) {
     sink.emit({ _tag: "CacheOp", cache: "visual/stage1", op: "invalidate", size: entriesIn(previous.next) })
   }
-  return { env, previous: same ? previous.next : undefined, next: new Map(), sink }
+  return { env, previous: same ? previous.next : undefined, next: new Map(), live: retain || same, sink }
 }
 
 /**
@@ -68,7 +74,7 @@ export const make = (
 export const kept = (store: Store): Store =>
   store.previous === undefined && store.sink === undefined
     ? store
-    : { env: store.env, previous: undefined, next: store.next }
+    : { env: store.env, previous: undefined, next: store.next, live: store.live }
 
 /** The nodes of a laid-out subtree. */
 const sizeOf = (l: Laid): number => Array.reduce(l.children, 1, (n, c) => n + sizeOf(c))
@@ -102,11 +108,12 @@ const fixed = (node: Node): boolean => {
   }
 }
 
-// A scene leaf is not kept: laying it out reads its size, which costs less than hashing every mark it holds.
-const KEPT = /*#__PURE__*/ new Set(["Text", "Marks", "Custom", "Qualify", "Local", "Relations"])
+// A scene leaf or a bulk leaf is not kept: laying it out reads its size, which costs less than hashing every mark or
+// datum it holds.
+const KEPT = /*#__PURE__*/ new Set(["Text", "Custom", "Qualify", "Local", "Relations"])
 
-/** Whether a node's layout may be kept. */
-const keeps = (node: Node): boolean => KEPT.has(node._tag) || fixed(node)
+/** Whether a node's layout may be kept in a store. */
+const keeps = (store: Store, node: Node): boolean => store.live && (KEPT.has(node._tag) || fixed(node))
 
 const keyOf = (node: Node, c: BoxConstraints, prefix: string): number =>
   Hash.combine(
@@ -131,7 +138,7 @@ const keep = (store: Store, key: number, node: Node, c: BoxConstraints, prefix: 
  * into this one's.
  */
 export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string): Laid | undefined => {
-  if (!keeps(node)) return undefined
+  if (!keeps(store, node)) return undefined
   const key = keyOf(node, c, prefix)
   const hit = (entries: ReadonlyArray<Entry> | undefined) =>
     Option.getOrUndefined(Array.findFirst(entries ?? [], (e) => same(e, node, c, prefix)))
@@ -152,7 +159,7 @@ export const get = (store: Store, node: Node, c: BoxConstraints, prefix: string)
 
 /** Keeps a copy of a node's layout. */
 export const put = (store: Store, node: Node, c: BoxConstraints, prefix: string, laid: Laid): void => {
-  if (!keeps(node)) return
+  if (!keeps(store, node)) return
   keep(store, keyOf(node, c, prefix), node, c, prefix, laid)
   const sink = store.sink
   if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0) tell(sink, "store", node, prefix, laid)

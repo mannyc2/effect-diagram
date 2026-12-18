@@ -268,10 +268,21 @@ interface Ladder<M, P> {
   readonly tried: Array<Scene.Fit["tried"][number]>
   /** The authored keys a form wanted otherwise. */
   readonly blocked: Set<string>
-  /** Each attempt drawn, by what it was drawn from, so an attempt drawn alike reuses its shot. */
-  readonly drawnAs: Array<{ readonly as: unknown; readonly shot: Shot<P> }>
+  /**
+   * Each attempt drawn, by what it was drawn from, so an attempt drawn alike reuses its shot: its settings and patch
+   * alike, and the very same last drawing (by reference: it is the run's own or none, never one made alike).
+   */
+  readonly drawnAs: Array<DrawnAs<P>>
   /** The last unturned attempt's scrolling ending, which a turned ladder that runs out falls back to. */
   last: (() => Kernel.Run<Shot<P>>) | undefined
+}
+
+/** An attempt drawn: the settings, patch and last drawing it was drawn from, and its shot. */
+interface DrawnAs<P> {
+  readonly settings: Record<string, unknown>
+  readonly patch: Patch.Patch | undefined
+  readonly previous: Visual.PreparedVisual | undefined
+  readonly shot: Shot<P>
 }
 
 /** What one attempt draws: its place in the ladder, its rung, the settings and changes it draws with, and the model. */
@@ -475,8 +486,9 @@ const attempt = <M, P>(ladder: Ladder<M, P>, k: number): Kernel.Run<Shot<P>> => 
     saySkipped(ladder, at, need.width, lastRung)
     return attempt(ladder, k + 1)
   }
-  const as = [settings, patch, previous]
-  const reused = Array.findFirst(ladder.drawnAs, (d) => Patch.same(d.as, as))
+  const alike = (d: DrawnAs<P>) =>
+    d.previous === previous && Patch.same(d.settings, settings) && Patch.same(d.patch, patch)
+  const reused = Array.findFirst(ladder.drawnAs, alike)
   return Kernel.flatMap(
     Option.match(reused, {
       onNone: () => {
@@ -487,7 +499,7 @@ const attempt = <M, P>(ladder: Ladder<M, P>, k: number): Kernel.Run<Shot<P>> => 
     }),
     (shot) => {
       const { scene } = shot
-      ladder.drawnAs.push({ as, shot })
+      ladder.drawnAs.push({ settings, patch, previous, shot })
       const small = smallest(scene)
       tried.push({ form: at.name, needed: scene.width, smallestText: small })
       const floor = small > 0 ? minText / small : 0

@@ -4,9 +4,9 @@
  * An element is a card (a database a cylinder, a queue a tube) with its kind, its name, its technology in brackets
  * and its description: a person or a system in the accent, a container tinted, a component plain, an external one
  * grey. A boundary is a frame with its name, and its type in brackets. As Mermaid places them, each frame holds its
- * elements in rows (four to a row, or `elementsInRow`), then its boundaries in rows (two, or `boundariesInRow`), in
- * the order written. A relation is a line with its label and its technology; `back` runs from `to` to `from`, `both`
- * has a head at each end.
+ * elements in rows (`ELEMENTS_IN_ROW` to a row, or `elementsInRow`), then its boundaries in rows (`BOUNDARIES_IN_ROW`,
+ * or `boundariesInRow`), in the order written. A relation is a line with its label and its technology; `back` runs
+ * from `to` to `from`, `both` has a head at each end.
  *
  * The manual engine (the default) puts each element in its row; layered and grid lay the elements out as a graph
  * instead. Forms: `rows`, then `column`, one element and one boundary to a row, then `notes`, the column with its line
@@ -25,7 +25,7 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
 import * as String from "effect/String"
-import type { C4Diagram } from "./model.ts"
+import { BOUNDARIES_IN_ROW, type C4Diagram, ELEMENTS_IN_ROW } from "./model.ts"
 
 type Element = C4Diagram["elements"][number]
 const RELATIONS: Part.Keying = { key: "relations", ends: ["from", "to"] }
@@ -89,8 +89,8 @@ export const drawing: Diagram.Drawing<C4Diagram> = (model, context) => {
   for (const f of ["", ...Array.map(groups, (g) => g.key)]) {
     kids.set(f, Array.map(Array.filter(["#e", "#b"], (r) => kids.has(f + r)), (r) => Cells.item(f + r, true, false)))
     columns.set(f, 1)
-    columns.set(`${f}#e`, Math.min(model.elementsInRow ?? 4, kids.get(`${f}#e`)?.length ?? 1))
-    columns.set(`${f}#b`, Math.min(model.boundariesInRow ?? 2, kids.get(`${f}#b`)?.length ?? 1))
+    columns.set(`${f}#e`, Math.min(model.elementsInRow ?? ELEMENTS_IN_ROW, kids.get(`${f}#e`)?.length ?? 1))
+    columns.set(`${f}#b`, Math.min(model.boundariesInRow ?? BOUNDARIES_IN_ROW, kids.get(`${f}#b`)?.length ?? 1))
   }
   const relKeys = Part.keysOf(model.relations, RELATIONS)
   const edges = Array.flatMap(model.relations, (r, i): Array<Kit.EdgeSpec> => {

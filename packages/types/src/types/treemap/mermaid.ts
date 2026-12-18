@@ -8,6 +8,7 @@
  * @since 1.0.0
  */
 import * as R from "@effect-diagram/core/kit/Mermaid"
+import * as M from "@effect-diagram/core/kit/Model"
 import * as Mermaid from "@effect-diagram/core/Mermaid"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Grammar from "@effect-diagram/grammar/Grammar"
@@ -90,8 +91,11 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ Grammar.make<Model,
     fields: {
       valueFormat: /*#__PURE__*/ R.str("valueFormat"),
       showValues: /*#__PURE__*/ R.bool("showValues"),
-      nodeWidth: /*#__PURE__*/ R.num("width", { min: 1, max: 400, scale: 10, round: "round" }),
-      nodeHeight: /*#__PURE__*/ R.num("height", { min: 1, max: 400, scale: 10, round: "round" })
+      nodeWidth: /*#__PURE__*/ R.num("width", /*#__PURE__*/ M.bounds(Treemap, "width", { scale: 10, round: "round" })),
+      nodeHeight: /*#__PURE__*/ R.num(
+        "height",
+        /*#__PURE__*/ M.bounds(Treemap, "height", { scale: 10, round: "round" })
+      )
     },
     write: (m) => R.plainFront(m, { look: R.carry(m.look, lineOf).look })
   },

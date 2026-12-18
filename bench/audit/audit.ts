@@ -11,7 +11,7 @@
  *   bun --conditions=@effect-diagram/source bench/audit/audit.ts --out <dir>
  *       (--corpus <type> | --inputs <dir of .mmd>) [--limit N]
  *       [--worktree <path>] [--probe <probe.ts>]     draw with a probe's drawAt (default: this worktree, rewrite.ts)
- *       [--chrome <path>]                              Chrome (default: bench/local.json `chrome`, else macOS's)
+ *       [--chrome <path>]                              Chrome (default: bench/local.json `chrome`, else the platform's)
  *       [--skip-draw] [--skip-measure]
  *
  * The inputs and the drawing are here, the measuring in chrome.ts, the verdicts in analyze.ts. The drawing runs the
@@ -33,7 +33,7 @@ import * as Host from "../lib/host.ts"
 import { ROOT } from "../lib/workspace.ts"
 import type { Context, DrawAt } from "../probe.ts"
 import { analyze } from "./analyze.ts"
-import { measure } from "./chrome.ts"
+import { defaultChrome, measure } from "./chrome.ts"
 import { oneSpace } from "./json.ts"
 
 const VARIANTS = [["default", undefined], ["room390", 390], ["room768", 768], ["room1440", 1440]] as const
@@ -193,7 +193,7 @@ Host.main(Effect.gen(function*() {
   const path = yield* Path.Path
   const local = yield* localConfig()
   const out = yield* home(flag("--out") ?? path.join(ROOT, "bench/runs/audit"))
-  const chrome = flag("--chrome") || local.chrome || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+  const chrome = flag("--chrome") || local.chrome || (yield* defaultChrome())
   const names = yield* inputs(out)
   if (!hasFlag("--skip-draw") && !(yield* draw(out, names))) return
   const defaults = path.join(out, "draw/default")

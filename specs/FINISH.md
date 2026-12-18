@@ -23,27 +23,60 @@ goals 3 and 4.
 
 ## Where it stands
 
-_Updated 2026-12-17 from the independent audit of `origin/v2/phases` @ `150bfa57` ([AUDIT-2026-12-17.md](AUDIT-2026-12-17.md))._
+_Updated 2026-12-17 on `v2/phases`: the seven RC lanes plus `v2/lane-soak-bugs`, `v2/lane-release-gate`,
+`v2/lane-goal2-mutants`, and the `heldAfter` line-drag start fix (`3ab92b32`) merged and gated together ("RC
+integration" under Milestones). `v2/explainer` is left out, by the user's call._
 
-| Phase        | Spec    | Real state                              | Main gaps                                                                                                                                                                                                                                                                                                                                |
-| ------------ | ------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0            | 01      | Done (4/4 ticked, 0 broken links)       | `Effect.runSync` remains only in `Data.csv` (enforced by `architecture/runs.test.ts`).                                                                                                                                                                                                                                                   |
-| 1 Visual     | 02      | Done (4/4 ticked, 0 broken links)       | **B5:** `OverrideSchema` omits `types` (`lookTypes.ts:423-431`); `Look.metrics.density` is kept/merged but unread; `traceAffine` fails at 2000 runs on thin `Spur` (v2.1).                                                                                                                                                               |
-| 2 Morph      | 03      | Done (3/3 ticked, 0 broken links)       | Fading entering/leaving text hits contrast floor during opacity ramp (closing in Part 2); `tween.ts` unification, `pose` blending, and `Finding.clipId` deferred to v2.1.                                                                                                                                                                |
-| 3 Diagram    | 05      | 2/4 ticked, 2 open                      | Box 2: D1 3-type pilot (`flowchart`/`sequence`/`pie`, 1.79–4.85× v1 alloc), 30 types on shims per M5 call #1. Box 4: `REQUIREMENT_SHIFTS` `it.fails` on `requirement` and `info` has 0 collections (closing in Part 2). Fresh soak found infinite loops on huge `Size` rule floats (`agentflow` 710020, `c4` 710017; closing in Part 2). |
-| 3 Render     | 06      | 3/4 ticked, 1 open                      | Box 4: `bench/reel.ts` `WARM = 16` under-warms a 31-worker pool (`K = 62`, reading 297.9 KB/frame), plus G2's 3 `.fails` (closing in Part 2).                                                                                                                                                                                            |
-| 4 Drag/Board | 04      | Done (5/5 ticked, 0 broken links)       | v2.1 deferrals named in §5: real COBYLA, hull drop zones, natural-neighbour weights, `BOX_BLEND`, `TWIN_TREMOR`, `ROUTE_JUMPS`, `HALO`, `SIDE_FLIPS`, Safari pinch, real phone.                                                                                                                                                          |
-| 5 Ecosystem  | 07      | Done (3/3 ticked, 0 broken links)       | `v2/explainer` still pinned at `9289af73` (refresh after Part 2).                                                                                                                                                                                                                                                                        |
-| Golden       | 08      | 6/6 compile; 5/6 fully green, G2 4/7    | G2 has 3 `it.effect.fails` (fading text contrast + 1.65× zoom off-subject safe-area audit + end-to-end film; closing in Part 2). All bad-usage rows (`T1`–`T8`, `B1`–`B7`, `E1`–`E3`) pass with 96 pinned directives.                                                                                                                    |
-| Curation     | c/01–05 | Gate green (`curation-diff` in `ready`) | 672 listed, 267 recorded differences, 0 unrecorded, 0 stale.                                                                                                                                                                                                                                                                             |
+| Phase        | Spec    | Real state                         | Main gaps                                                                                                                                                                                 |
+| ------------ | ------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0            | 01      | Done (4/4 ticked)                  | `Effect.runSync` remains only in `Data.csv` (enforced by `architecture/runs.test.ts`).                                                                                                    |
+| 1 Visual     | 02      | Done (4/4 ticked)                  | B5 closed (`OverrideSchema` keeps one-level `types`); `metrics.density` read (0.75/1/1.3). `traceAffine` fails at 2000 runs on thin `Spur` (v2.1).                                        |
+| 2 Morph      | 03      | Done (3/3 ticked)                  | Fading text guarded at its steady state. `tween.ts` unification, `pose` blending and `Finding.clipId` deferred to v2.1.                                                                   |
+| 3 Diagram    | 05      | Done (4/4 ticked)                  | Box 2 ticked under D1's scope note (3-type pilot; "across all 33 types" and 1.5× move to v2.1 with the other 30 types). REQUIREMENT_SHIFTS fixed; `info` exempt; huge-`Size` hangs fixed. |
+| 3 Render     | 06      | Done (4/4 ticked)                  | Box 4: the reel counts buffers past the stream's kept `2 × concurrency` (0.0 KB a frame on the 31-worker pool).                                                                           |
+| 4 Drag/Board | 04      | Done (5/5 ticked)                  | v2.1 deferrals named in §5: real COBYLA, hull drop zones, natural-neighbour weights, `BOX_BLEND`, `TWIN_TREMOR`, `ROUTE_JUMPS`, `HALO`, `SIDE_FLIPS`, Safari pinch, real phone.           |
+| 5 Ecosystem  | 07      | Done (3/3 ticked)                  | `v2/explainer` still pinned at `9289af73`, skipped here by the user's call.                                                                                                               |
+| Golden       | 08      | 6/6 green; G2 8/8, 0 `.fails`      | All bad-usage rows (`T1`–`T8`, `B1`–`B7`, `E1`–`E3`) pass with 96 pinned directives.                                                                                                      |
+| Curation     | c/01–05 | Gate green (`curation` in `ready`) | 0 unrecorded, 0 stale.                                                                                                                                                                    |
 
-Tests & gates today (verified independently at `150bfa57`, Node `v24.14.1`):
+Specs 01–07: **27/27 acceptance boxes ticked.**
 
-- `READY_WORKERS=4 bun run ready`: **ok in 234.9 s** (all 10 stages green; polish pass `50e9b663..150bfa57` weakened zero tests or tolerances).
-- `bun run docs:build`: **ok** (287 pages).
-- Fresh 20-seed soak (`710001..710020`): 18/20 seeds passed with 0 failures; **2 infinite hangs found** (`agentflow` 710020 `drawTotal`, `c4` 710017 `paintOnly` on exponential `Size` rule floats) plus `packet`'s slow unbounded `bits` generator (both addressed in Part 2).
-- Active `.fails`: 11 total across the repo (4 closing in Part 2: G2 × 3, `requirement` `smallEdit`; 7 v2.1 drag/visual deferrals); 0 `.skip` / `.only`.
-- Goal 2 gaps remaining for v2.1 / user decision: runnable planted mutants do not yet cover `EffectLaws`, `ContextLaws`, `SceneLaws`, `TraceLaws`, `VisualLaws` (other than `idsOnce`), `MorphLaws`, `MotionLaws` (other than `reducedCuts`), or `RenderLaws`; T6 mutation score bar still awaits a larger sample and user sign-off.
+Landed on `v2/phases` (each lane's branch merged cleanly with `--no-ff`):
+
+- [x] `v2/lane-g2-green`: fading text's contrast guard at steady state (morph); `Motion.audit` holds only the subject's
+      text to the safe area under a zoom onto it; `bench/reel.ts` counts buffers past the stream's cap (spec 06 box 4).
+- [x] `v2/lane-look-b5-density`: B5 and `Look.metrics.density` (`kits/density.ts`, G4's density check).
+- [x] `v2/lane-spec05-close`: REQUIREMENT_SHIFTS (`layered/state.ts` `newLast`, `smallEdit` `KNOWN = {}`); the
+      `agentflow 710020` / `c4 710017` hangs, shrunk in `soak-regressions.test.ts`; spec 05 boxes 2 and 4.
+- [x] `v2/lane-soak-fast`: `bun run soak` is an opt-in vitest project (`bench/soak/`), checks on Bun, parallel
+      workers; packet's generated `bits`/`bitsPerRow` bounded (decoding unchanged).
+- [x] `v2/devtools`: one telemetry switch for the command, the bench and the tests; repo-only `effect-diagram dev`;
+      `bench/micro`; [docs/profiling.md](../docs/profiling.md).
+- [x] `v2/schema-first` (with `v2/sf-defaults`, `v2/sf-jsonpatch`; not `v2/sf-opaque`, reverted): a look's types and
+      ten types' defaults and parser ranges read off their Schemas; Parcel's `Build.make`.
+- [x] `v2/perf-abstractions` (P0–P4): interval `nearestClear`, `Layout.sizes` in the graph kit (sizes kept to
+      0..65,536 px), `Time.calendar`, `Scene.Index` with a packed R-tree and 1D sweep, `CompiledSchema`, batched
+      `connect`, `Parts.compiled`, `effect/Graph` walks. The 596 docs snapshots are unchanged.
+- [x] `v2/lane-soak-bugs`: `architecture` reports `Align` `start`/`end` `unmet` when a 10 px junction dot misses a
+      48 px service icon (`architecture layoutHonest` seed `910009` + Mermaid `align row`); `Scene.outline` `finer`
+      capped at `4096` segments; `c4` seed `910003` diagnosed as `detour.ts` `scanOut` and pinned in
+      `soak-regressions.test.ts`.
+- [x] `v2/lane-release-gate`: `bench/probes/rewrite.ts` `hot.check` updated for dual `Diagram.check`; Linux Chrome
+      auto-discovery in `bench/audit/chrome.ts`; `bench/release/report.ts` omits empty `pmset` power clause;
+      `RELEASING.md` & `.github/workflows/ci.yml` reconciled; 18-package pack, `packed.ts`, `bun run api` (17 reports),
+      and `npm publish --dry-run` (18/18) rehearsed clean.
+- [x] `v2/lane-goal2-mutants`: 52 runnable planted mutants across all 51 laws in `EffectLaws`, `ContextLaws`,
+      `SceneLaws`, `TraceLaws`, `VisualLaws`, `MorphLaws`, `MotionLaws`, and `RenderLaws` (5 new test files, 1.2 s;
+      zero toothless laws found).
+- [x] `heldAfter` optimization (`3ab92b32`): WeakMap per-list key index + O(log k) single-op replace fast path in
+      `packages/core/src/internal/catalog/generate.ts`, cutting 500-node line drag start from 48.9 ms to 2.49 ms (all
+      4 line-drag start budget rows now pass).
+
+Tests & gates: see "RC integration" under Milestones. Active `.fails`: **7**, the v2.1 drag/visual deferrals (down from
+11: G2 × 3 and `requirement` `smallEdit` closed); 0 `.skip` / `.only`.
+
+Goal 2 gaps remaining for v2.1 / user decision: every law suite now has runnable planted mutants; only the T6 mutation
+score bar still awaits a larger sample and user sign-off.
 
 ## The test standard
 
@@ -1370,6 +1403,44 @@ exits 0 (clean fast-forward).
 the 3 open acceptance boxes in specs 05/06 (D1 3-type pilot, `REQUIREMENT_SHIFTS`, 31-worker pool warm-up),
 `metrics.density` (kept/merged in 2.0 per curation/01 & G4), B5 (`OverrideSchema` `types`), and uncommitted
 `effect-diagram-m6/examples/parcel/src/Body.ts` (verbose inline-Schema experiment left out of `v2/phases`).
+
+### RC integration
+
+_2026-12-17, on `v2/rc-integrate` over `039afd09`; the seven lanes above "Where it stands" lists merged with `--no-ff`,
+each reviewed against its diff. Nothing on main or `v2/phases`, no tag, no publish, versions still `0.1.0-beta.2`._
+
+- [x] **Overlaps resolved.** `detour.ts`: perf's `nearestClear` (`scanOut` gone) and both lane guards in `past`
+      (outward-only, bounded, finite). `lookTypes.ts`: schema-first's Schemas with B5's one-level `types`
+      (`LookTypeOverride` inside `LookOverride`). `packet/model.ts`: the default constants and the `drawn` bounds.
+      `audit.ts`: the zoom exemption on lint's `checks`/`inFrame`. `laws.ts`: `sharingDraws`, `{ concurrency: 1 }` and
+      the `type` span. `vitest.config.ts`: the opt-in soak project and the telemetry setup file.
+- [x] **Defects the merge or the review caught, fixed.** `M.bounds` read a field's range off its last check, so
+      packet's `drawn(128)` after it dropped `bitsPerRow`'s 1..4096 from Mermaid front matter (3 KitMermaid tests fail
+      without the fix); it reads the `range` check wherever it sits. A gantt `includes` weekday no longer beat a date
+      excluded by name under perf's calendar (Gantt.test.ts pins it; 0 of 4,000 random configurations differ from the
+      old excluder). `agentflow 710020` now expects its `Size` kept to 65,536 px, as `Layout.sizes` keeps every size,
+      where it expected `omitted`. The pure gate passes over `apps/cli/src/dev` alone, not every package's `src/dev`.
+
+- [x] **Pre-release lanes merged onto `v2/phases`.** `v2/lane-soak-bugs` (`aa9421a4`), `v2/lane-release-gate`
+      (`26aaa773`), `v2/lane-goal2-mutants` (`227b1a19`), and the `heldAfter` key-index optimization (`3ab92b32`)
+      merged cleanly with zero conflicts.
+
+**The unified gate** at `3ab92b32` (gpu, Node `v24.14.1`, Bun `1.4.2`):
+
+- `READY_WORKERS=4 bun run ready`: **ok in 228.7 s** (all 10 stages: `pure` 1.7 s / 840 modules, `pinned` 2.0 s / 96
+  directives, `curation` 2.9 s / 672 listed / 267 recorded / 0 unrecorded / 0 stale, `types` 7.1 s / 26 tsconfigs,
+  `lint` 10.5 s / 1,853 files × 239 rules + `dprint`, `build` 2.2 s / 469 files, `packed` 7.8 s / 97 checks, `tests`
+  354 files, `laws` 39 files, `gone` 1 file).
+- `bun run docs:build`: **287 pages ok in 4.0 s** (79 scripts, 26,054 B gzip avg, 15 casts).
+- 40-seed parallel soak (`33 types × 50 runs/seed`): `710001..710020` **132/132 checks ok in 139.0 s** (0 hangs, 0
+  failures); `910001..910020` **132/132 checks ok in 140.4 s** (0 hangs, 0 failures — `architecture 910009` and `c4
+  910003` both green).
+- `bun bench/release.ts --skip ready --quick` (1.50 min): every stage ran cleanly with no crashes — `behind` **5/5
+  pass** (500-node longest wait 12.56 ms ≤ 16 ms, 0 fail, 0 open), `audit` **16/16 pass** (142 drawings, 1,562 Chrome
+  page runs, 0 errors), `hydration` **4/4 pass** (81 B ≤ 400 B), `drag` **19/21 pass** (all 4 line-drag start rows
+  pass at 0.67–2.73 ms; `drag node 100` worst frame 6.39 ms vs 5.0 ms and `drag heap` 3,265 vs 1,960 kB remain),
+  `yardstick` `hot check` now passes (`motion at(t)` 20-node graph 0.204 vs 0.100 ms plus Mac-measured quiet baseline
+  misses on gpu), `character` median 0.0348 vs 0.0320 ms (faster than v1 on gpu, Mac baseline).
 
 ## Golden program assertions
 

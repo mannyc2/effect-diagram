@@ -171,7 +171,8 @@ const boxesOf = (scene: Scene.Scene): Array<Observe.Box> =>
  * One Stage-1 pass, the `n`th of the preparation (0 unless an async layout's answers made it run again): the prepared
  * visual, or `undefined` when an async solve it needs has no answer yet. `sink` (the options' unless given) is told
  * the cache's answers (its dropping of the last preparation's once, on the first pass) and the relations' rounds, and
- * the marks' boxes, as pass `n`, when it gives one.
+ * the marks' boxes, as pass `n`, when it gives one. With `retain` false (a one-shot compile, whose preparation is
+ * thrown away) and no previous, it keeps no subtree for a next.
  */
 export const pass = (
   node: N.Node,
@@ -179,10 +180,11 @@ export const pass = (
   env: Env,
   metrics: unknown,
   solves: Solves,
+  retain = true,
   sink: Observe.Sink | undefined = options?.sink,
   n = 0
 ): Prepared | undefined => {
-  const cache = Cache.make([env.look, metrics], previousOf(options), sink, n === 0)
+  const cache = Cache.make([env.look, metrics], previousOf(options), retain, sink, n === 0)
   const ctx = { env, prefix: "", cache, solves }
   const c = { minW: 0, maxW: options?.width ?? Infinity, minH: 0, maxH: options?.height ?? Infinity }
   const root = lay(node, c, ctx)
@@ -246,16 +248,17 @@ export const attempt = <A>(f: () => A): Result.Result<A, LayoutError> =>
     }
   })
 
-/** Stage 1 run with no Effect: an async custom layout fails it with `SolverFailed`. */
+/** Stage 1 run with no Effect: an async custom layout fails it with `SolverFailed`. `retain` as `pass` takes it. */
 export const prepareSync = (
   node: N.Node,
   options: CompileOptions | undefined,
   env: Env,
-  metrics: unknown
+  metrics: unknown,
+  retain = true
 ): Result.Result<Prepared, LayoutError> =>
   attempt(() => {
     const solves: Solves = { known: [], pending: [] }
-    const out = pass(node, options, env, metrics, solves)
+    const out = pass(node, options, env, metrics, solves, retain)
     const key = solves.pending[0]?.node.key ?? ""
     return out ??
       fail(

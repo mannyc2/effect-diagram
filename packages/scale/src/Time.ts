@@ -10,6 +10,7 @@
  */
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as String from "effect/String"
 
 /** A second in milliseconds. */
@@ -308,3 +309,163 @@ export const format = (spec: string): (t: number) => string => {
 /** d3's `%x` and `%X` in its default (en-US) locale, made once for the directives that write them. */
 const localDate = /*#__PURE__*/ format("%-m/%-d/%Y")
 const localTime = /*#__PURE__*/ format("%-I:%M:%S %p")
+
+/** UTC epoch-day index (`0` is 1970-01-01). */
+export const dayIndex = (t: number): number => Math.floor(t / DAY)
+
+const wdOfDay = (day: number): number => ((day % 7) + 11) % 7
+
+const lowerBound = (xs: ReadonlyArray<number>, target: number): number => {
+  let lo = 0
+  let hi = xs.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if ((xs[mid] ?? 0) < target) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+const hasSorted = (xs: ReadonlyArray<number>, target: number): boolean => {
+  if (xs.length === 0) return false
+  const i = lowerBound(xs, target)
+  return i < xs.length && xs[i] === target
+}
+
+const countInRange = (xs: ReadonlyArray<number>, lo: number, hi: number): number =>
+  xs.length === 0 || lo > hi ? 0 : lowerBound(xs, hi + 1) - lowerBound(xs, lo)
+
+/** Options for `calendar`: default excluded weekdays (7-bit mask) and specific excluded/included UTC epoch days. */
+export interface CalendarOptions {
+  /** Excluded weekdays as a 7-bit mask (bit `wd` = `1 << wd`, Sunday = 0 .. Saturday = 6). */
+  readonly weekdays?: number | undefined
+  /** Specific UTC epoch-day indices (`dayIndex(t)`) to exclude. */
+  readonly excluded?: ReadonlyArray<number> | undefined
+  /** Specific UTC epoch-day indices (`dayIndex(t)`) to include (overrides `weekdays` and `excluded`). */
+  readonly included?: ReadonlyArray<number> | undefined
+}
+
+/** Result of advancing an end timestamp past excluded working days (`Calendar.pushEnd`). */
+export interface PushedEnd {
+  /** The pushed end timestamp in epoch ms. */
+  readonly end: number
+  /** Where the bar ends before any trailing run of excluded days immediately preceding the last working day. */
+  readonly shownEnd: number | undefined
+  /** Number of excluded days that pushed the end forward. */
+  readonly pushed: number
+}
+
+/**
+ * A closed-form UTC day-exclusion calendar: weekday bitmask plus sorted epoch-day overrides where includes win over
+ * excludes. Supports `O(log K)` membership, range counts, and working-day end pushing independent of span length.
+ */
+export interface Calendar {
+  /** Excluded weekdays as a 7-bit mask (Sunday = bit 0 .. Saturday = bit 6). */
+  readonly weekdays: number
+  /** Normalized sorted unique epoch-day indices excluded despite their weekday. */
+  readonly excluded: ReadonlyArray<number>
+  /** Normalized sorted unique epoch-day indices included despite their weekday. */
+  readonly included: ReadonlyArray<number>
+  /** Whether the UTC day containing `t` (epoch ms) is excluded. */
+  readonly isExcluded: (t: number) => boolean
+  /** Whether UTC epoch-day `day` (`dayIndex(t)`) is excluded. */
+  readonly isExcludedDay: (day: number) => boolean
+  /** Count of excluded days in the inclusive epoch-day range `[fromDay, toDay]`. */
+  readonly countExcludedDays: (fromDay: number, toDay: number) => number
+  /** Count of working (non-excluded) days in `[fromDay, toDay]`. */
+  readonly countWorkingDays: (fromDay: number, toDay: number) => number
+  /**
+   * Advances `end` past excluded days in `(start, end]` day by day: each excluded day pushes `end` by one day, up to
+   * `limit` pushes (default `10_000`). Returns `undefined` if more than `limit` days would be pushed.
+   */
+  readonly pushEnd: (start: number, end: number, limit?: number) => PushedEnd | undefined
+}
+
+/** Builds a normalized closed-form `Calendar` from a weekday bitmask and specific excluded/included epoch days. */
+export const calendar = (options: CalendarOptions = {}): Calendar => {
+  const mask = (options.weekdays ?? 0) & 0x7f
+  const inSet = new Set<number>()
+  for (const d of options.included ?? []) {
+    if (Number.isFinite(d)) inSet.add(Math.floor(d))
+  }
+  const exSet = new Set<number>()
+  for (const d of options.excluded ?? []) {
+    if (!Number.isFinite(d)) continue
+    const k = Math.floor(d)
+    if (!inSet.has(k) && (mask & (1 << wdOfDay(k))) === 0) exSet.add(k)
+  }
+  const incRaw: Array<number> = []
+  for (const d of inSet) {
+    if ((mask & (1 << wdOfDay(d))) !== 0) incRaw.push(d)
+  }
+  const exc = Array.sort([...exSet], Order.Number)
+  const inc = Array.sort(incRaw, Order.Number)
+
+  let maskCount = 0
+  for (let w = 0; w < 7; w++) if ((mask & (1 << w)) !== 0) maskCount++
+
+  const isExcludedDay = (day: number): boolean =>
+    (mask & (1 << wdOfDay(day))) !== 0 ? !hasSorted(inc, day) : hasSorted(exc, day)
+
+  const countExcludedDays = (fromDay: number, toDay: number): number => {
+    const len = toDay - fromDay + 1
+    if (len <= 0) return 0
+    let total = 0
+    if (mask !== 0) {
+      const weeks = Math.floor(len / 7)
+      const rem = len - weeks * 7
+      total = weeks * maskCount
+      const w0 = wdOfDay(fromDay)
+      for (let k = 0; k < rem; k++) {
+        if ((mask & (1 << ((w0 + k) % 7))) !== 0) total++
+      }
+    }
+    return total + countInRange(exc, fromDay, toDay) - countInRange(inc, fromDay, toDay)
+  }
+
+  const countWorkingDays = (fromDay: number, toDay: number): number => {
+    const len = toDay - fromDay + 1
+    return len <= 0 ? 0 : len - countExcludedDays(fromDay, toDay)
+  }
+
+  const pushEnd = (start: number, end: number, limit = 10_000): PushedEnd | undefined => {
+    const n = Math.floor((end - start) / DAY)
+    if (n <= 0) return { end, shownEnd: undefined, pushed: 0 }
+    const d0 = dayIndex(start)
+    const maxM = n + limit
+    if (countExcludedDays(d0 + 1, d0 + maxM) > limit) return undefined
+    let lo = n
+    let hi = maxM
+    while (lo < hi) {
+      const mid = lo + Math.floor((hi - lo) / 2)
+      if (mid - countExcludedDays(d0 + 1, d0 + mid) >= n) hi = mid
+      else lo = mid + 1
+    }
+    const m = lo
+    const pushed = m - n
+    const finalEnd = end + pushed * DAY
+    let streak = 0
+    if (m > 1 && isExcludedDay(d0 + m - 1)) {
+      let rLo = 1
+      let rHi = Math.min(m - 1, pushed)
+      while (rLo < rHi) {
+        const mid = rLo + Math.ceil((rHi - rLo) / 2)
+        if (countExcludedDays(d0 + m - mid, d0 + m - 1) === mid) rLo = mid
+        else rHi = mid - 1
+      }
+      streak = rLo
+    }
+    return { end: finalEnd, shownEnd: finalEnd - streak * DAY, pushed }
+  }
+
+  return {
+    weekdays: mask,
+    excluded: exc,
+    included: inc,
+    isExcluded: (t) => isExcludedDay(dayIndex(t)),
+    isExcludedDay,
+    countExcludedDays,
+    countWorkingDays,
+    pushEnd
+  }
+}

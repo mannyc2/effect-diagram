@@ -8,30 +8,84 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as String from "effect/String"
 
+/** Whether a UTF-16 unit is a surrogate pair's high half, or its low half: a test of its top six bits. */
+const isHigh = (unit: number): boolean => (unit & 0xfc00) === 0xd800
+const isLow = (unit: number): boolean => (unit & 0xfc00) === 0xdc00
+
+/**
+ * A string's code points, without allocating: its UTF-16 units less each valid surrogate pair (a lone surrogate is
+ * one, as `Array.fromIterable` counts it).
+ */
+const countCodePoints = (s: string): number => {
+  let n = s.length
+  for (let i = 0; i < s.length - 1; i++) {
+    // pattern-exception: PAT-04 — UTF-16 surrogate pair scan in TestTextMetrics innermost loop (bench: runs per label across soak; String.charCodeAt allocates an Option per code unit)
+    // oxlint-disable-next-line effecttsgo/prefer-effect-string
+    if (isHigh(s.charCodeAt(i)) && isLow(s.charCodeAt(i + 1))) {
+      n--
+      i++
+    }
+  }
+  return n
+}
+
+/** The spaces a text starts with, which join no word to the one before. */
+const LEADING = /^ +/
+
 const fixedMeasure = (advance: number): Text.Measure => (run) => {
   const { lineHeight = 1.2, size } = run.font
   // Code points, not UTF-16 units: an emoji is one character wide.
-  const width = (line: string) => (Array.fromIterable(line).length * advance * size) / 16
+  const widthOf = (count: number) => (count * advance * size) / 16
+  const ascent = size * 0.9
+  // One line, unwrapped: the words joined back as they were, but the leading spaces, which join nothing.
+  if (run.maxWidth === undefined && !String.includes("\n")(run.text)) {
+    const line = String.replace(run.text, LEADING, "")
+    const width = widthOf(countCodePoints(line))
+    return {
+      width: Math.max(0, width),
+      height: size * lineHeight,
+      ascent,
+      lines: [line],
+      widths: [width],
+      truncated: false
+    }
+  }
   const lines: Array<string> = []
+  const counts: Array<number> = []
   for (const p of String.split(run.text, "\n")) {
+    // A line's code points, counted as it grows: a line is empty exactly when it counts none.
     let line = ""
+    let n = 0
     for (const w of String.split(p, " ")) {
-      const next = line ? `${line} ${w}` : w
-      if (line && run.maxWidth !== undefined && width(next) > run.maxWidth) {
+      const wn = countCodePoints(w)
+      const next = n > 0 ? n + 1 + wn : wn
+      if (n > 0 && run.maxWidth !== undefined && widthOf(next) > run.maxWidth) {
         lines.push(line)
+        counts.push(n)
         line = w
-      } else line = next
+        n = wn
+      } else {
+        line = n > 0 ? `${line} ${w}` : w
+        n = next
+      }
     }
     lines.push(line)
+    counts.push(n)
   }
   const max = Math.max(1, run.maxLines ?? lines.length)
-  const kept = lines.length > max ? [...Array.take(lines, max - 1), `${lines[max - 1] ?? ""}…`] : lines
-  const widths = Array.map(kept, width)
+  const cut = lines.length > max
+  const kept = cut ? [...Array.take(lines, max - 1), `${lines[max - 1] ?? ""}…`] : lines
+  const keptCounts = cut ? [...Array.take(counts, max - 1), (counts[max - 1] ?? 0) + 1] : counts
+  const widths = Array.map(keptCounts, widthOf)
   const height = kept.length * size * lineHeight
-  return { width: Math.max(0, ...widths), height, ascent: size * 0.9, lines: kept, widths, truncated: kept !== lines }
+  return { width: Math.max(0, ...widths), height, ascent, lines: kept, widths, truncated: cut }
 }
 
-const fixed = (advance: number) => Text.TextMetrics.of({ prepare: () => Effect.succeed(fixedMeasure(advance)) })
+/** A service whose `prepare` gives one `Measure`, made once: a draw prepares it, and allocates nothing for it. */
+const fixed = (advance: number) => {
+  const prepared = Effect.succeed(fixedMeasure(advance))
+  return Text.TextMetrics.of({ prepare: () => prepared })
+}
 
 /**
  * Deterministic fixed-advance `TextMetrics` test service (8 px at 16 px by default),

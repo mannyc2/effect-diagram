@@ -8,11 +8,12 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { presetOf } from "./presets.ts"
 import type * as Motion from "./step.ts"
-import { picksIn, type Spot } from "./step.ts"
+import { answers, picksIn, type Spot } from "./step.ts"
 import { insideOf } from "./timeline.ts"
 
 /** What `audit` checks against: how often it looks, the least text size, and the box text keeps to. */
@@ -95,30 +96,51 @@ export const runsOf = <A>(samples: ReadonlyArray<Sample<A>>): ReadonlyArray<Run<
   return [...out, ...open.values()]
 }
 
-/** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
-/** Where a mark is drawn in its scene's frame: its box through every map (its own, its groups', the camera's). */
-const drawnBox = (scene: Scene.Scene, m: Scene.Mark): Scene.Box =>
-  Scene.bounds([{ ...m, transform: Scene.worldTransform(scene, m), pose: undefined }])
+/** What a frame is checked for: text too small to read, and text outside the safe area; text off the frame is skipped. */
+const AUDIT_CHECKS = ["small-text", "outside-safe-area"] as const
 
-/**
- * The scene without its text that lies wholly outside its frame: what a camera crops away (or a scene's edge) leaves
- * nothing to read, so nothing to check. Text partly in the frame stays, and is checked.
- */
-const onFrame = (scene: Scene.Scene): Scene.Scene => {
-  const w = scene.width
-  const h = scene.height
-  const seen = (b: Scene.Box) => b.x < w && b.y < h && b.x + b.width > 0 && b.y + b.height > 0
-  const marks = Array.filter(scene.marks, (m) => m._tag !== "Text" || seen(drawnBox(scene, m)))
-  return marks.length === scene.marks.length ? scene : { ...scene, marks }
+/** Whether a mark is the subject's: it answers to one of the names, or sits in a group of one, at any depth. */
+const ofSubject = (scene: Scene.Scene, m: Scene.Mark, names: ReadonlyArray<string>): boolean => {
+  if (Array.some(names, (n) => answers(m, n))) return true
+  const seen = new Set<string>()
+  let group = m.group
+  while (group !== undefined && !seen.has(group)) {
+    if (names.includes(group)) return true
+    seen.add(group)
+    const id = group
+    group = Option.getOrUndefined(Array.findFirst(scene.groups ?? [], (g) => g.id === id))?.parent
+  }
+  return false
 }
 
+/**
+ * What `Scene.lint` finds in a frame: every text the frame shows checked for its size; and for the safe area, every
+ * one, or while the camera zooms in on a subject (`focus`), the subject's alone. A zoom onto a subject crops what is
+ * around it on purpose, so a text off it running past the safe area is the shot, not a fault (spec 03 §5).
+ */
+const lintAt = (
+  scene: Scene.Scene,
+  lint: Scene.LintOptions,
+  subject: ReadonlyArray<string> | undefined
+): ReadonlyArray<Problem.Problem> => {
+  const opts: Scene.LintOptions = { ...lint, checks: AUDIT_CHECKS, inFrame: true }
+  if (subject === undefined || lint.safeArea === undefined) return Scene.lint(scene, opts)
+  const own = Array.filter(scene.marks, (m) => m._tag !== "Text" || ofSubject(scene, m, subject))
+  return [
+    ...Scene.lint(scene, { ...opts, safeArea: undefined }),
+    ...Scene.lint({ ...scene, marks: own }, { ...opts, checks: ["outside-safe-area"] })
+  ]
+}
+
+/** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
 const sampled = (
   timeline: Motion.Timeline,
   times: ReadonlyArray<number>,
-  lint: Scene.LintOptions
+  lint: Scene.LintOptions,
+  focus: (time: number) => ReadonlyArray<string> | undefined
 ): ReadonlyArray<Motion.Finding> =>
   Array.map(
-    runsOf(Array.map(times, (t) => ({ at: t, problems: Scene.lint(onFrame(timeline.at(t)), lint) }))),
+    runsOf(Array.map(times, (t) => ({ at: t, problems: lintAt(timeline.at(t), lint, focus(t)) }))),
     (run): Motion.Finding => ({ start: run.first, end: run.last, problem: run.problem })
   )
 
@@ -167,7 +189,8 @@ const named = (
 
 /**
  * A timeline's problems with the times they show: text the camera shrinks under `minText`, text outside the safe
- * area (text wholly outside the frame is not checked), presets, targets and cue words that name nothing; in order of when they start.
+ * area (text wholly outside the frame is not checked, nor, while the camera zooms in on a subject, text off it),
+ * presets, targets and cue words that name nothing; in order of when they start.
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const inside = insideOf(timeline)
@@ -184,6 +207,6 @@ export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): Re
     }]
     : []
   const static_ = Array.flatMap(inside.spots, (s) => named(s, inside.settled(s.start).scene, inside.options))
-  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, inside.spots), lint)
+  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, inside.spots), lint, inside.focus)
   return Array.sort([...fallback, ...static_, ...moving], byStart)
 }

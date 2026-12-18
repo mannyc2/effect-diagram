@@ -92,13 +92,14 @@ const reelSections = (read: (file: string) => string): ReadonlyArray<Page.Block>
       "`dangling-ref`).\n\n" +
       "The safe box is the viewport's frame less its margins: all of `Viewport.landscape()`, and of " +
       "`Viewport.vertical()`, 1,080 × 1,920, the 1,080 × 1,280 below its top 220 px and above its bottom " +
-      "420. A label wholly outside the frame is not checked; one partly in it is. So a camera that zooms " +
-      "in on a drawing wider than the frame is a finding while it flies. This reel's first drawing in " +
+      "420. A label wholly outside the frame is not checked; one partly in it is. A camera that zooms in " +
+      "on a subject crops what is around it on purpose, so while it is on the subject (`focus` at a zoom " +
+      "over 1, till the next camera or till it is home) only the subject's labels are checked against the " +
+      "safe box; every label is still checked for its size. This reel's first drawing in " +
       "`Viewport.vertical()`, under `Motion.camera({ focus: api, zoom: 1.65, duration: \"600 millis\" })`, " +
-      "reports `outside-safe-area` for the labels of `web` and `mail`, the nodes either side of `api`, over " +
-      "the frames in which the frame's edge cuts them: not before, when they are whole, nor after, when " +
-      "they are gone. `safeArea` says what is meant instead: a `Scene.Box` in the frame's px that replaces " +
-      "the safe box, and one wider than the frame lets a label leave by its sides."
+      "pushes the labels of `web` and `mail`, the nodes either side of `api`, out by the frame's sides, and " +
+      "the audit leaves them out. Framed at home, or by a box, every label is checked. `safeArea` says what " +
+      "is meant instead: a `Scene.Box` in the frame's px that replaces the safe box."
   ),
   text(
     "reel-film",

@@ -9,6 +9,15 @@ import * as M from "@effect-diagram/core/kit/Model"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Schema from "effect/Schema"
 
+/** Whether values are written when `showValues` is absent. */
+export const SHOW_VALUES = true
+/** How values are written when `valueFormat` is absent (or not one d3 reads), as d3's format. */
+export const VALUE_FORMAT = ","
+/** The chart's width in px when `width` is absent. */
+export const WIDTH = 640
+/** The chart's height in px when `height` is absent. */
+export const HEIGHT = 400
+
 export const Node = /*#__PURE__*/ (() =>
   M.struct({
     id: Part.Id,
@@ -27,10 +36,10 @@ export const Node = /*#__PURE__*/ (() =>
 const _Model = /*#__PURE__*/ (() =>
   M.model({
     nodes: Part.collection(Node, { role: "node", label: "name", order: true }),
-    showValues: M.optBool("Whether values are written; they are when absent"),
-    valueFormat: M.optStr("How values are written, as d3's format: `,` (the default), `$,`, `.1%`"),
-    width: M.optInt(10, 4000, "The chart's width in px, never wider than its room; 640 when absent"),
-    height: M.optInt(10, 4000, "The chart's height in px; 400 when absent")
+    showValues: M.optBool(`Whether values are written; they are${SHOW_VALUES ? "" : " not"} when absent`),
+    valueFormat: M.optStr(`How values are written, as d3's format: \`${VALUE_FORMAT}\` (the default), \`$,\`, \`.1%\``),
+    width: M.optInt(10, 4000, `The chart's width in px, never wider than its room; ${WIDTH} when absent`),
+    height: M.optInt(10, 4000, `The chart's height in px; ${HEIGHT} when absent`)
   }, { identifier: "Treemap", title: "Treemap" }).check(Part.acyclic("nodes", "parent")))()
 
 export interface Treemap extends M.Of<typeof _Model> {}

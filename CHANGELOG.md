@@ -4,10 +4,10 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
-## 2.0.0 (not yet released)
+## 2.0.0 — 2026-12-17
 
-The rewrite's first release. The packages still say `0.1.0-beta.2` until the release is cut (RELEASING.md, "Cut a
-release", step 1). Full notes: [docs/MIGRATING.md, "2.0 release notes"](docs/MIGRATING.md#20-release-notes). Moving
+The rewrite's first release. Full notes:
+[docs/MIGRATING.md, "2.0 release notes"](docs/MIGRATING.md#20-release-notes). Moving
 from 0.1.0-beta.0, the release before the rewrite, is the rest of that file.
 
 ### Breaking, since 0.1.0-beta.2
@@ -56,15 +56,60 @@ Never in a beta, but changed after the first copies of the 2.0 docs
 - A board's edits made just before its scope closed never reached `Board/EventLog`. Closing the sync's scope now
   writes what is left first; it waits as long as the log's write does.
 - `effect-diagram render story.json --to mp4` failed when the story's entries differed in size.
+- A look's `metrics.density` was kept and never read. `compact` now draws the look's space (grid, paddings, margins)
+  and a graph's default spacing at 0.75×, `airy` at 1.3×; `regular` draws as before, and a layout's own spacing as set.
+- `Look.OverrideSchema` dropped an override's `types` on decode, and `--look` refused them: it keeps them now, one
+  level deep, as a look's own are.
 - An `Align` rule along a layered layout's flow (`x` in a left-to-right drawing) lined up its parts' middles whatever
   its `at` said, and reported nothing. `start` and `end` line up those sides now, and a rule that cannot be met is
   reported as `unmet`.
 - `Scene.lint` threw on a colour named as a plain object's method (`toString`, `constructor`): a palette is read by
   its own swatches only.
+- `Testing.arbitrary(Packet)` drew fields of up to 1,000,000 bits and rows of up to 4096, so most generated packets
+  ran to thousands of rows and one seed of the laws took about 20 s. It now draws a field's `bits` from 1 to 512 and
+  `bitsPerRow` from 1 to 128, each range's ends often (so a packet of a few thousand rows still comes up), and most
+  packets are a few dozen rows. What `Packet.Model` decodes is unchanged: up to 1,000,000 bits a field, 4096 a row
+  and `MAX_ROWS` (10,000) rows, with the same JSON Schema.
+- A text fading in or out of a morph (`Morph.blend`, `Transition`) had its contrast guarded at its ramped opacity, so
+  below about 0.3 even black missed 4.5:1 and the guard drew it black. It is guarded at the colour it will be seen at
+  (its opacity over its presence), and the ramp is left as it is.
+- `Motion.audit` flagged a neighbour's text that a camera zoomed onto a subject (a frame of names, zoom over 1) crops
+  past the safe area. While so zoomed, and while it eases home, only the subject's text is held to the safe area;
+  every text the frame shows is still checked for its size.
+- Drawn from a last scene, a layered layout put a node new to it, with no line and no pin, wherever its rank's order
+  fell, so a requirement added to a diagram could shift the ones before it. It goes last in its rank now.
+- A `Size` rule near float64's top (`7.8e185`, `Number.MAX_VALUE`) hung a graph type's detours. A graph type sizes its
+  nodes as every layout does (`Layout.sizes`): each `Size` applies in turn, any target, and a size is kept within
+  0..65,536 px; the detour loops are bounded at any size besides.
+- In an architecture diagram, an `Align` rule on `start` or `end` mixing a service (48 px icon) and a junction (10 px
+  dot centred in a 48 px room) now reports `unmet` instead of missing by 19 px silently.
+- `Scene.outline(mark, segments)` caps `segments` at `4096` so huge finite counts cannot hang subdivision.
+- Line-end drag start (`Diagram.dragTarget` `heldAfter`) caches a per-list key index weakly and resolves single-op
+  field edits without rescanning every edge, cutting 500-node line drag start from ~49 ms to ~2.5 ms.
+
+### Changed, late in 2.0
+
+- Faster, same drawings: `Scene.lint`, `Scene.Index` and overlaps on one packed index and a 1D sweep; a detour's clear
+  place found by intervals, not a 4 px scan; Schemas compiled once; a visual drawn once a draw where it was drawn
+  twice; graph walks on `effect/Graph`. The docs' 596 example snapshots are unchanged.
+- A gantt's days off are counted by a calendar (`Time.calendar`, `Time.dayIndex`), not a day at a time, so a chart
+  that ran past the work limit (`gantt/too-much-work`) before is scheduled whole; which days are off is unchanged
+  (includes first, then excludes).
+- `PreparedVisual.boxOf` answers for an id that a mark lists among its `parts`, as `Scene.ofPart` reads them.
+- `Testing.arbitrary` connects a generated document's parts in batches, so a seed may draw other models than it did.
+- `Scene.LintOptions` takes `checks` (the checks to run, every one when absent) and `inFrame` (pass over text wholly
+  outside the frame); `Motion.audit` runs `small-text` and `outside-safe-area` alone, as it says it does.
+- A type's documented defaults are constants beside their fields (`BITS_PER_ROW` from `effect-diagram/types/packet`,
+  and nine other types' likewise), and its Mermaid front matter reads each number's range off the field's Schema
+  (`kit/Model.bounds`): one range, written once. A look's types are its Schemas' own; `Look.Motion`'s `reveal` is
+  `reveal?: Preset`, with no `undefined`.
+- A draw's span (`effect-diagram/draw`) says the width it was asked for and the marks it drew, and each model a law
+  checks is a span (`effect-diagram/law/model`). `ED_OTLP_URL` and `ED_DEVTOOLS_URL` are read in one place for the
+  command, the bench and the tests; the repo's own `effect-diagram dev` (span logs, profiles, `ED_SPAN_LOG`,
+  `ED_METRICS`) is not published ([docs/profiling.md](docs/profiling.md)).
 
 ### Known in 2.0
 
-- A look's `metrics.density` is kept and merged, and nothing reads it yet: every value draws the same.
 - A drop is announced with the label the part had at the press, so a pie slice's new value is not in it.
 - A board that had a write refused by the log does not pull other boards' edits under a later sync.
 

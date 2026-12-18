@@ -7,7 +7,10 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { apply, closedPoints, finite, flatDistance, flatOf, inside, outline } from "./outline.ts"
+import { applyXY, det, invertOver } from "../geometry/affine.ts"
+import { isFiniteBox } from "../geometry/box.ts"
+import { bernstein, slope } from "../geometry/cubic.ts"
+import { closedPoints, flatDistance, flatOf, inside, outline } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { markMatrix } from "./space.ts"
 
@@ -37,20 +40,8 @@ export interface TraceOptions {
 /** SVG's mitre limit: a stroke's corner reaches at most 4 half-widths out. */
 const MITER = 4
 
-const invert = (m: Matrix): Matrix | undefined => {
-  const det = m[0] * m[3] - m[1] * m[2]
-  if (det === 0 || !globalThis.Number.isFinite(det)) return undefined
-  // dprint-ignore: the six entries
-  return [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det, (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det]
-}
 const linear = (m: Matrix | undefined, p: Point): Point =>
   m === undefined ? p : { x: m[0] * p.x + m[2] * p.y, y: m[1] * p.x + m[3] * p.y }
-
-/** A cubic's value at `s` from its four Bernstein coefficients. */
-const bern = (b0: number, b1: number, b2: number, b3: number, s: number): number => {
-  const u = 1 - s
-  return u * u * u * b0 + 3 * u * u * s * b1 + 3 * u * s * s * b2 + s * s * s * b3
-}
 
 /**
  * A cubic's value at `s` by de Casteljau's halving (lerps of lerps): exact where the cubic is constant (a straight
@@ -92,8 +83,8 @@ const roots = (b0: number, b1: number, b2: number, b3: number): Array<number> =>
   for (let i = 0; i + 1 < cuts.length; i++) {
     let lo = cuts[i] ?? 0
     let hi = cuts[i + 1] ?? 1
-    let flo = bern(b0, b1, b2, b3, lo)
-    let fhi = bern(b0, b1, b2, b3, hi)
+    let flo = bernstein(b0, b1, b2, b3, lo)
+    let fhi = bernstein(b0, b1, b2, b3, hi)
     // A root at a cut is the next stretch's start, so taken there; the last stretch's end has no next stretch.
     if (flo === 0 || fhi === 0) {
       if (flo === 0) out.push(lo)
@@ -104,7 +95,7 @@ const roots = (b0: number, b1: number, b2: number, b3: number): Array<number> =>
     for (let k = 0; k < 64 && hi - lo > 0; k++) {
       const mid = (lo + hi) / 2
       if (mid === lo || mid === hi) break
-      const fm = bern(b0, b1, b2, b3, mid)
+      const fm = bernstein(b0, b1, b2, b3, mid)
       if (fm === 0) {
         lo = mid
         hi = mid
@@ -130,15 +121,12 @@ interface Crossing {
 
 /** Where the cubic at `v` meets the ray `o + t d` at `s`, if past its start (t > 0). */
 const crossingAt = (v: (k: number) => number, o: Point, d: Point, s: number): Crossing | undefined => {
-  const u = 1 - s
   const on = { x: casteljau(v(0), v(2), v(4), v(6), s), y: casteljau(v(1), v(3), v(5), v(7), s) }
   const t = ((on.x - o.x) * d.x + (on.y - o.y) * d.y) / (d.x * d.x + d.y * d.y)
   if (!(t > 0)) return undefined
   // The crossing is on the ray: taken there, the rounding across it goes (a level ray keeps its own y exactly).
   const point = { x: d.x === 0 ? o.x : on.x, y: d.y === 0 ? o.y : on.y }
-  const dv = (k: number) =>
-    3 * u * u * (v(k + 2) - v(k)) + 6 * u * s * (v(k + 4) - v(k + 2)) + 3 * s * s * (v(k + 6) - v(k + 4))
-  return { t, point, tangent: { x: dv(0), y: dv(1) } }
+  return { t, point, tangent: { x: slope(v(0), v(2), v(4), v(6), s), y: slope(v(1), v(3), v(5), v(7), s) } }
 }
 
 /** How near the ray's line a control point may be, over its distance from the ray's start, and still lie on it. */
@@ -235,7 +223,7 @@ const strokeOf = (m: Mark, map: Matrix | undefined): number => {
   const w = Math.max(0, p.strokeWidth ?? 1)
   return p.strokeScaling === "fixed" || map === undefined
     ? w
-    : w * Math.sqrt(Math.abs(map[0] * map[3] - map[1] * map[2]))
+    : w * Math.sqrt(Math.abs(det(map)))
 }
 
 const isPoint = (p: Point): boolean => globalThis.Number.isFinite(p.x) && globalThis.Number.isFinite(p.y)
@@ -251,7 +239,7 @@ const originOf = (
     ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     : from === "polylabel"
     ? polylabel(own, box)
-    : apply(back, from.x, from.y)
+    : applyXY(back, from.x, from.y)
 
 /** The crossing farthest along the ray, or for `first` the nearest; none when there is none. */
 const chosen = (all: ReadonlyArray<Crossing>, first: boolean): Crossing | undefined => {
@@ -306,7 +294,7 @@ const spanAlong = (own: Scene.Outline, g: Point): readonly [number, number] => {
       const b2 = f(i + 4)
       const b3 = f(i + 6)
       for (const s of [0, ...turns(b0, b1, b2, b3), 1]) {
-        const v = bern(b0, b1, b2, b3, s)
+        const v = bernstein(b0, b1, b2, b3, s)
         lo = Math.min(lo, v)
         hi = Math.max(hi, v)
       }
@@ -327,7 +315,7 @@ const spanAlong = (own: Scene.Outline, g: Point): readonly [number, number] => {
 const flattened = (self: Mark, map: Matrix, direction: Point, options?: TraceOptions): Option.Option<Point> => {
   const own = self._tag === "Path" ? self.outline : outline(self)
   const box = flatOf(own, undefined).box
-  if (!Array.every(map, globalThis.Number.isFinite) || !finite(box)) return Option.none()
+  if (!Array.every(map, globalThis.Number.isFinite) || !isFiniteBox(box)) return Option.none()
   const a = Math.hypot(map[0], map[1])
   const b = Math.hypot(map[2], map[3])
   const along = a === 0 && b === 0
@@ -347,7 +335,7 @@ const flattened = (self: Mark, map: Matrix, direction: Point, options?: TraceOpt
   const line = { x: lo, y: 0, width: hi - lo, height: 0 }
   // A ray within a billionth of the line's way runs along it.
   const ray = { x: d.x, y: Math.abs(d.y) <= ALONG * Math.hypot(d.x, d.y) ? 0 : d.y }
-  const found = isPoint(o) && finite(line) ? boxExit(line, o, ray, options?.hit === "first") : undefined
+  const found = isPoint(o) && isFiniteBox(line) ? boxExit(line, o, ray, options?.hit === "first") : undefined
   if (found === undefined) return Option.none()
   const world = (p: Point): Point => ({ x: p.x * along.x - p.y * along.y, y: p.x * along.y + p.y * along.x })
   const at = world(found.point)
@@ -378,19 +366,20 @@ const localOf = (back: Matrix | undefined, direction: Point): Option.Option<Poin
 export const trace = (self: Mark, direction: Point, options?: TraceOptions): Option.Option<Point> => {
   if (!isPoint(direction) || !(Math.hypot(direction.x, direction.y) > 0)) return Option.none()
   const map = markMatrix(self)
-  const back = map === undefined ? undefined : invert(map)
+  // However small the map draws the mark, it is undone; only one flat exactly (or not a number) has no way back.
+  const back = map === undefined ? undefined : invertOver(map, 0)
   if (map !== undefined && back === undefined) {
-    return map[0] * map[3] - map[1] * map[2] === 0 ? flattened(self, map, direction, options) : Option.none()
+    return det(map) === 0 ? flattened(self, map, direction, options) : Option.none()
   }
   return Option.flatMap(localOf(back, direction), (d) => {
     const own = self._tag === "Path" ? self.outline : outline(self)
     const box = flatOf(own, undefined).box
     const o = originOf(options?.origin ?? "anchor", own, box, back)
-    if (!finite(box) || !isPoint(o)) return Option.none()
+    if (!isFiniteBox(box) || !isPoint(o)) return Option.none()
     const first = options?.hit === "first"
     const found = chosen(crossings(own, o, d), first) ?? boxExit(box, o, d, first)
     if (found === undefined) return Option.none()
-    const at = apply(map, found.point.x, found.point.y)
+    const at = applyXY(map, found.point.x, found.point.y)
     return stoppedAt(at, direction, pastBy(self, map, unitOf(direction), linear(map, found.tangent), options))
   })
 }

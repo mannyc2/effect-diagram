@@ -14,11 +14,15 @@
  * @since 1.0.0
  */
 import * as Array from "effect/Array"
+import * as Cache from "effect/Cache"
 import * as Context from "effect/Context"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -95,27 +99,62 @@ const DATA_FONT = /^data:font\/(?:woff2|woff|ttf|otf|sfnt);base64,[A-Za-z0-9+/]+
  */
 export const isFontDataUrl = (src: string): boolean => DATA_FONT.test(src)
 
-/** Measures with tables: plain loops, identical everywhere. */
+/** How many lists of fonts `layerTables` keeps a `Measure` for: the most recently used. */
+const PREPARED_KEPT = 64
+
+const byFamily = /*#__PURE__*/ Order.mapInput(Order.String, (font: Font) => font.family)
+
+/** The fonts whose tables a list needs, one per family: the first that names its file, else the first; by family. */
+const askedOf = (list: ReadonlyArray<Font>): ReadonlyArray<Font> =>
+  Array.sort(
+    Array.map(
+      Record.values(Array.groupBy(list, (font) => font.family)),
+      (same) => Option.getOrElse(Array.findFirst(same, (f) => f.src !== undefined), () => Array.headNonEmpty(same))
+    ),
+    byFamily
+  )
+
+/**
+ * The fonts asked for as one string, equal only for equal fonts: every field `Fonts.table` may read, free text after its
+ * length, so no family or address reads as another's. A string, as a `Cache` hashes its key twice on each hit.
+ */
+const keyOf = (asked: ReadonlyArray<Font>): string =>
+  Array.join(
+    Array.map(asked, (f) =>
+      `${f.family.length}:${f.family}:${f.size}:${f.weight ?? ""}:${f.style ?? ""}:${f.lineHeight ?? ""}:${
+        f.src === undefined ? "" : `${f.src.length}:${f.src}`
+      }`),
+    "|"
+  )
+
+/** The fonts a cache's lookup loads: its key only names them. */
+class Asked extends /*#__PURE__*/ Context.Service<Asked, ReadonlyArray<Font>>()("effect-diagram/Text/Asked") {}
+
+/**
+ * Measures with tables: plain loops, identical everywhere. The `Measure` of each of the last 64 lists of fonts is kept
+ * while the layer is, and draws that ask for the same fonts at once load them once; a load that fails is not kept.
+ */
 export const layerTables: Layer.Layer<TextMetrics, never, Fonts> = /*#__PURE__*/ Layer.effect(
   TextMetrics,
   /*#__PURE__*/ Effect.gen(function*() {
     const fonts = yield* Fonts
+    const load = (asked: ReadonlyArray<Font>): Effect.Effect<Measure, FontError> =>
+      Effect.map(
+        Effect.forEach(asked, (font) => Effect.map(fonts.table(font), (table) => [font.family, table] as const), {
+          concurrency: 8
+        }),
+        (entries) => Plain.fromTables(new Map(entries))
+      )
+    const prepared = yield* Cache.makeWith((_key: string) => Effect.flatMap(Asked, load), {
+      capacity: PREPARED_KEPT,
+      timeToLive: (exit) => Exit.isSuccess(exit) ? Duration.infinity : Duration.zero,
+      requireServicesAt: "lookup"
+    })
     return TextMetrics.of({
-      prepare: (list) =>
-        Effect.map(
-          Effect.forEach(
-            Record.values(Array.groupBy(list, (font) => font.family)),
-            (same) => {
-              // One font per family: the first that names its file, else the first.
-              const font = Option.getOrElse(Array.findFirst(same, (f) => f.src !== undefined), () =>
-                Array.headNonEmpty(same))
-              return Effect.map(fonts.table(font), (table) =>
-                [font.family, table] as const)
-            },
-            { concurrency: 8 }
-          ),
-          (entries) => Plain.fromTables(new Map(entries))
-        )
+      prepare: (list) => {
+        const asked = askedOf(list)
+        return Effect.provideService(Cache.get(prepared, keyOf(asked)), Asked, asked)
+      }
     })
   })
 )

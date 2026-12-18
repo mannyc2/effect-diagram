@@ -23,13 +23,19 @@ export const times = (p: Matrix, q: Matrix): Matrix => [
 /** The map's determinant: how it scales area (negative when it flips). */
 export const det = (m: Matrix): number => m[0] * m[3] - m[1] * m[2]
 
-/** The map undone; none when it flattens the plane, its determinant 0, too small, or not a number. */
-export const invert = (m: Matrix): Matrix | undefined => {
-  const [a, b, c, d, e, f] = m
-  const k = a * d - b * c
-  if (!(Math.abs(k) > 1e-12)) return undefined
-  return [d / k, -b / k, -c / k, a / k, (c * f - d * e) / k, (b * e - a * f) / k]
+/**
+ * The map undone; none when its determinant is not a finite number farther from 0 than `least`. At 0, only a map that
+ * flattens the plane exactly has no way back: a mark drawn a millionth its size is still undone.
+ */
+export const invertOver = (m: Matrix, least: number): Matrix | undefined => {
+  const k = det(m)
+  if (!(Math.abs(k) > least && Number.isFinite(k))) return undefined
+  // dprint-ignore: the six entries
+  return [m[3] / k, -m[1] / k, -m[2] / k, m[0] / k, (m[2] * m[5] - m[3] * m[4]) / k, (m[1] * m[4] - m[0] * m[5]) / k]
 }
+
+/** The map undone; none when it flattens the plane, its determinant 0, too small (1e-12), or not a finite number. */
+export const invert = (m: Matrix): Matrix | undefined => invertOver(m, 1e-12)
 
 /** The point `(x, y)` mapped; as it is when there is no map. */
 export const applyXY = (m: Matrix | undefined, x: number, y: number): Point =>

@@ -6,7 +6,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Geometry from "effect-diagram/Geometry"
 import * as Look from "effect-diagram/Look"
-import type * as Scene from "effect-diagram/Scene"
+import * as Scene from "effect-diagram/Scene"
+import * as Option from "effect/Option"
+import { boxOfAll } from "../../scene/src/internal/geometry/box.ts"
 import * as Anchors from "../../scene/src/internal/visual/anchors.ts"
 import { marked } from "../../scene/src/internal/visual/markers.ts"
 
@@ -27,6 +29,25 @@ describe("Geometry affine", () => {
     expect(Geometry.applyXY(m, 1, 1)).toEqual({ x: 12, y: 24 })
     expect(Geometry.apply(undefined, { x: 3, y: 4 })).toEqual({ x: 3, y: 4 })
     expect(Geometry.mapFlat(m, [0, 0, 1, 1])).toEqual([10, 20, 12, 24])
+  })
+
+  it("undoes no map whose determinant is under 1e-12 or overflows, but a ray still leaves a mark drawn that small", () => {
+    const tiny: Scene.Matrix = [1e-7, 0, 0, 1e-7, 5, 5]
+    expect(Geometry.invert(tiny)).toBeUndefined()
+    expect(Geometry.invert([1e200, 0, 0, 1e200, 0, 0])).toBeUndefined()
+    const mark: Scene.Mark = {
+      _tag: "Rect",
+      id: "r",
+      role: "node",
+      x: -10,
+      y: -10,
+      width: 20,
+      height: 20,
+      transform: tiny
+    }
+    const at = Option.getOrThrow(Scene.trace(mark, { x: 1, y: 0 }))
+    expect(at.x - 5).toBeCloseTo(1e-6, 12)
+    expect(at.y).toBe(5)
   })
 
   it("mixes maps exactly at the ends, a half turn through a quarter turn of the same area", () => {
@@ -133,6 +154,10 @@ describe("Geometry boxes, rays and markers", () => {
     expect(Geometry.spot(a, 1, 0.5)).toEqual({ x: 2, y: 1 })
     expect(Geometry.boxOfFlat([3, 1, 0, 2])).toEqual({ x: 0, y: 1, width: 3, height: 1 })
     expect(Geometry.boxOfFlat([])).toBeUndefined()
+    // A mark's own box is not a number where its outline is not, so it is told from one that can be drawn.
+    expect(Geometry.boxOfFlat([0, 0, NaN, 1, 2, 2])).toEqual({ x: 0, y: 0, width: 2, height: 2 })
+    expect(boxOfAll([0, 0, NaN, 1, 2, 2])).toEqual({ x: NaN, y: 0, width: NaN, height: 2 })
+    expect(boxOfAll([])).toEqual({ x: NaN, y: NaN, width: NaN, height: NaN })
   })
 
   it("casts a ray at rings: the nearest crossing ahead, Infinity for none", () => {

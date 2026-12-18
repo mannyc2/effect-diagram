@@ -6,7 +6,15 @@
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import { applyXY, similarity, times, translation } from "../geometry/affine.ts"
+import { boxOfAll, isFiniteBox } from "../geometry/box.ts"
+import { bernstein, evalAt, KAPPA, lineTo, segmentsOf as segmentsIn, split } from "../geometry/cubic.ts"
+import { deg, rad } from "../geometry/vec.ts"
 import type * as Scene from "./sceneTypes.ts"
+
+export { applyXY as apply, ID, times } from "../geometry/affine.ts"
+export { boxOfAll as boxOf, isFiniteBox as finite } from "../geometry/box.ts"
+export { rad } from "../geometry/vec.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point
@@ -14,50 +22,14 @@ type Box = Scene.Box
 type Outline = Scene.Outline
 type Matrix = Scene.Matrix
 
-/** How far a quarter circle's cubic reaches toward its corner, as a share of the radius: 4(√2 − 1)/3, rounded. */
-const K = 0.5523
-
-export const ID: Matrix = [1, 0, 0, 1, 0, 0]
-export const rad = (deg: number) => (deg * Math.PI) / 180
 // pattern-exception: PAT-04 — a share along an outline, for every point a mark is sent to (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
 // oxlint-disable-next-line effecttsgo/prefer-effect-number
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
 
-// dprint-ignore: the six products
-export const times = (p: Matrix, q: Matrix): Matrix => [
-  p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
-  p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]
-]
-export const apply = (t: Matrix | undefined, x: number, y: number): Point =>
-  t === undefined ? { x, y } : { x: t[0] * x + t[2] * y + t[4], y: t[1] * x + t[3] * y + t[5] }
 const pair = (q: Point): Array<number> => [q.x, q.y]
 
-/** The box around a flat list of points; NaN when there are none or one is not a number. */
-export const boxOf = (p: ReadonlyArray<number>): Box => {
-  let x0 = Infinity
-  let y0 = Infinity
-  let x1 = -Infinity
-  let y1 = -Infinity
-  for (let i = 0; i + 1 < p.length; i += 2) {
-    x0 = Math.min(x0, p[i] ?? 0)
-    x1 = Math.max(x1, p[i] ?? 0)
-    y0 = Math.min(y0, p[i + 1] ?? 0)
-    y1 = Math.max(y1, p[i + 1] ?? 0)
-  }
-  return p.length < 2 ? { x: NaN, y: NaN, width: NaN, height: NaN } : { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
-}
-export const finite = (b: Box): boolean =>
-  globalThis.Number.isFinite(b.x) && globalThis.Number.isFinite(b.y) && globalThis.Number.isFinite(b.width) &&
-  globalThis.Number.isFinite(b.height)
 export const cornersOf = (boxes: ReadonlyArray<Box>): Array<number> =>
   Array.flatMap(boxes, (b) => [b.x, b.y, b.x + b.width, b.y + b.height])
-
-/** Appends a straight segment as a cubic, its handles at the thirds. */
-export const line = (out: Array<number>, x: number, y: number): void => {
-  const px = out[out.length - 2] ?? x
-  const py = out[out.length - 1] ?? y
-  out.push(px + (x - px) / 3, py + (y - py) / 3, px + ((x - px) * 2) / 3, py + ((y - py) * 2) / 3, x, y)
-}
 
 /** An outline of the contours given, their insides by `fillRule` ("nonzero" unless given). */
 export const cubicOutline = (
@@ -82,7 +54,7 @@ export const polyline = (
   const out: Array<number> = []
   for (const p of points) {
     if (out.length === 0) out.push(p.x, p.y)
-    else line(out, p.x, p.y)
+    else lineTo(out, p.x, p.y)
   }
   return one(out, options?.closed ?? false)
 }
@@ -112,16 +84,16 @@ export const closedAll = (o: Outline): Outline => ({
 /** A box's outline, clockwise from the top left, its corners rounded as quarter ellipses. */
 const rectOutline = (x: number, y: number, w: number, h: number, radius: number): Array<number> => {
   const r = Math.max(0, Math.min(radius, w / 2, h / 2))
-  const k = r * K
+  const k = r * KAPPA
   const o = [x + r, y]
   const corner = (...c: Array<number>) => r > 0 && o.push(...c)
-  line(o, x + w - r, y)
+  lineTo(o, x + w - r, y)
   corner(x + w - r + k, y, x + w, y + r - k, x + w, y + r)
-  line(o, x + w, y + h - r)
+  lineTo(o, x + w, y + h - r)
   corner(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h)
-  line(o, x + r, y + h)
+  lineTo(o, x + r, y + h)
   corner(x + r - k, y + h, x, y + h - r + k, x, y + h - r)
-  line(o, x, y + r)
+  lineTo(o, x, y + r)
   corner(x, y + r - k, x + r - k, y, x + r, y)
   return o
 }
@@ -137,36 +109,8 @@ export const textBox = (m: Scene.Text): Box => {
   return { x, y: m.y - m.font.size * 0.95, width: w, height: Math.max(0, h) }
 }
 
-/** Splits a cubic (8 numbers) at `t` (de Casteljau). */
-const split = (c: ReadonlyArray<number>, t: number): readonly [Array<number>, Array<number>] => {
-  const v = (i: number) => c[i] ?? 0
-  const mix = (a: number, b: number) => a + (b - a) * t
-  const ax = mix(v(0), v(2))
-  const ay = mix(v(1), v(3))
-  const bx = mix(v(2), v(4))
-  const by = mix(v(3), v(5))
-  const cx = mix(v(4), v(6))
-  const cy = mix(v(5), v(7))
-  const dx = mix(ax, bx)
-  const dy = mix(ay, by)
-  const ex = mix(bx, cx)
-  const ey = mix(by, cy)
-  const mx = mix(dx, ex)
-  const my = mix(dy, ey)
-  return [[v(0), v(1), ax, ay, dx, dy, mx, my], [mx, my, ex, ey, cx, cy, v(6), v(7)]]
-}
-
-/** A point and the derivative on segment `seg` of flat cubic points at `t`. */
-export const cubic = (p: ReadonlyArray<number>, seg: number, t: number) => {
-  const v = (k: number) => p[seg * 6 + k] ?? 0
-  const u = 1 - t
-  const at = (k: number) =>
-    u * u * u * v(k) + 3 * u * u * t * v(k + 2) + 3 * u * t * t * v(k + 4) + t * t * t * v(k + 6)
-  const d = (k: number) =>
-    3 * u * u * (v(k + 2) - v(k)) + 6 * u * t * (v(k + 4) - v(k + 2)) + 3 * t * t * (v(k + 6) - v(k + 4))
-  return { x: at(0), y: at(1), dx: d(0), dy: d(1) }
-}
-export const segmentsOf = (c: Scene.Contour) => Math.max(0, Math.floor((c.points.length - 2) / 6))
+/** How many cubic segments a contour holds. */
+export const segmentsOf = (c: Scene.Contour) => segmentsIn(c.points)
 
 /** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */
 const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
@@ -174,8 +118,8 @@ const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
 
 /** An ellipse's outline, clockwise from its right, a cubic per quarter. */
 const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<number> => {
-  const kx = rx * K
-  const ky = ry * K
+  const kx = rx * KAPPA
+  const ky = ry * KAPPA
   // dprint-ignore: one quarter per line
   return [cx + rx, cy,
     cx + rx, cy + ky, cx + kx, cy + ry, cx, cy + ry,
@@ -244,7 +188,7 @@ const flattenContour = (
   const p = c.points
   const v = (i: number) => p[i] ?? 0
   const out: Array<number> = []
-  const push = (x: number, y: number) => (t === undefined ? out.push(x, y) : out.push(...pair(apply(t, x, y))))
+  const push = (x: number, y: number) => (t === undefined ? out.push(x, y) : out.push(...pair(applyXY(t, x, y))))
   const scale = t === undefined ? 1 : Math.max(Math.hypot(t[0], t[1]), Math.hypot(t[2], t[3]))
   if (p.length >= 2) push(v(0), v(1))
   for (let seg = 0; seg < segmentsOf(c); seg++) {
@@ -262,9 +206,12 @@ const flattenContour = (
     // pattern-exception: PAT-04 — once a cubic, for every curve flattened (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
     // oxlint-disable-next-line effecttsgo/prefer-effect-number
     const n = Math.min(256, Math.max(1, Math.ceil(Math.sqrt(1.5 * m))))
-    const at = (j: number, s: number, u = 1 - s) =>
-      u * u * u * v(i + j) + 3 * u * u * s * v(i + j + 2) + 3 * u * s * s * v(i + j + 4) + s * s * s * v(i + j + 6)
-    for (let k = 1; k <= n; k++) push(at(0, k / n), at(1, k / n))
+    for (let k = 1; k <= n; k++) {
+      push(
+        bernstein(v(i), v(i + 2), v(i + 4), v(i + 6), k / n),
+        bernstein(v(i + 1), v(i + 3), v(i + 5), v(i + 7), k / n)
+      )
+    }
   }
   return out
 }
@@ -303,7 +250,7 @@ export const flatOf = (o: Outline, t: Matrix | undefined): Flat => {
     rings,
     fillRule: o.fillRule,
     closed: Array.some(rings, (r) => r.closed),
-    box: boxOf(ringPoints(rings))
+    box: boxOfAll(ringPoints(rings))
   }
 }
 
@@ -380,8 +327,8 @@ export const boxed = (m: Mark): Box => {
 }
 
 export const bounds = (marks: ReadonlyArray<Mark>): Box => {
-  const corners = cornersOf(Array.filter(Array.map(marks, (m) => boxed(m)), (b) => finite(b)))
-  return corners.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : boxOf(corners)
+  const corners = cornersOf(Array.filter(Array.map(marks, (m) => boxed(m)), (b) => isFiniteBox(b)))
+  return corners.length === 0 ? { x: 0, y: 0, width: 0, height: 0 } : boxOfAll(corners)
 }
 
 const segment = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
@@ -482,7 +429,7 @@ export const closedPoints = (c: Scene.Contour): ReadonlyArray<number> => {
   const end = segmentsOf(c) * 6
   if (!c.closed || end === 0 || (c.points[end] === c.points[0] && c.points[end + 1] === c.points[1])) return c.points
   const out = c.points.slice(0, end + 2)
-  line(out, c.points[0] ?? 0, c.points[1] ?? 0)
+  lineTo(out, c.points[0] ?? 0, c.points[1] ?? 0)
   return out
 }
 
@@ -499,13 +446,13 @@ const table = (c: Scene.Contour): Table => {
   const known = tables.get(c)
   if (known !== undefined) return known
   const pts = closedPoints(c)
-  const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
+  const segs = segmentsIn(pts)
   const out = { pts, at: [0], len: [0] }
   let total = 0
-  let prev = cubic(pts, 0, 0)
+  let prev = evalAt(pts, 0, 0)
   for (let seg = 0; seg < segs; seg++) {
     for (let k = 1; k <= SAMPLES; k++) {
-      const q = cubic(pts, seg, k / SAMPLES)
+      const q = evalAt(pts, seg, k / SAMPLES)
       total += Math.hypot(q.x - prev.x, q.y - prev.y)
       prev = q
       out.at.push(seg + k / SAMPLES)
@@ -546,15 +493,15 @@ export interface Along {
 /** The point `d` along one contour, with its unit tangent and the tangent's angle in degrees. */
 const pointOn = (c: Scene.Contour, d: number): Along => {
   const { pts } = table(c)
-  const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
+  const segs = segmentsIn(pts)
   const u = locate(c, d)
   // pattern-exception: PAT-04 — for every point a mark is sent to, each frame it moves (bench: corpus draw 1.110 with effect/Number on this and the other per-call paths, 0.977 native, A/A 1.004)
   // oxlint-disable-next-line effecttsgo/prefer-effect-number
   const seg = Math.max(0, Math.min(segs - 1, Math.floor(u)))
-  const q = segs === 0 ? { x: pts[0] ?? 0, y: pts[1] ?? 0, dx: 1, dy: 0 } : cubic(pts, seg, Math.min(1, u - seg))
+  const q = segs === 0 ? { x: pts[0] ?? 0, y: pts[1] ?? 0, dx: 1, dy: 0 } : evalAt(pts, seg, Math.min(1, u - seg))
   const n = Math.hypot(q.dx, q.dy)
   const tangent = n === 0 ? { x: 1, y: 0 } : { x: q.dx / n, y: q.dy / n }
-  return { point: { x: q.x, y: q.y }, tangent, angle: (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI }
+  return { point: { x: q.x, y: q.y }, tangent, angle: deg(Math.atan2(tangent.y, tangent.x)) }
 }
 
 /** The contours that draw something: those with a point. */
@@ -586,7 +533,7 @@ const trimContour = (c: Scene.Contour, d0: number, d1: number): Array<number> =>
   const { pts } = table(c)
   const a = locate(c, d0)
   const b = locate(c, d1)
-  const segs = Math.max(0, Math.floor((pts.length - 2) / 6))
+  const segs = segmentsIn(pts)
   const out: Array<number> = []
   for (let seg = Math.floor(a); seg < Math.min(Math.ceil(b), segs); seg++) {
     const t0 = seg === Math.floor(a) ? a - seg : 0
@@ -627,14 +574,10 @@ export const trim = (o: Outline, from: number, to: number): Outline => {
   return { contours: [{ points: [point.x, point.y], closed: false }], fillRule: o.fillRule }
 }
 
-const placed = (p: Scene.Placement): Matrix => {
-  const c = Math.cos(rad(p.rotate)) * p.scale
-  const s = Math.sin(rad(p.rotate)) * p.scale
-  return [c, s, -s, c, p.x, p.y]
-}
+const placed = (p: Scene.Placement): Matrix => similarity(p.rotate, p.scale, p.x, p.y)
 
 export const compose = (outer: Scene.Placement, inner: Scene.Placement): Scene.Placement => ({
-  ...apply(placed(outer), inner.x, inner.y),
+  ...applyXY(placed(outer), inner.x, inner.y),
   scale: outer.scale * inner.scale,
   rotate: outer.rotate + inner.rotate
 })
@@ -643,8 +586,8 @@ export function toSpace(placement: Scene.Placement, point: Point): Point
 export function toSpace(placement: Scene.Placement, outline: Outline): Outline
 export function toSpace(placement: Scene.Placement, value: Point | Outline): Point | Outline {
   const m = placed(placement)
-  if (!("contours" in value)) return apply(m, value.x, value.y)
-  return mapPoints(value, (x, y) => apply(m, x, y))
+  if (!("contours" in value)) return applyXY(m, value.x, value.y)
+  return mapPoints(value, (x, y) => applyXY(m, x, y))
 }
 
 export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
@@ -658,7 +601,7 @@ export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
 
 /** A mark moved by dx, dy: through its transform when it has one, else its geometry. */
 export const move = (m: Mark, dx: number, dy: number): Mark => {
-  if (m.transform !== undefined) return { ...m, transform: times([1, 0, 0, 1, dx, dy], m.transform) }
+  if (m.transform !== undefined) return { ...m, transform: times(translation(dx, dy), m.transform) }
   if (m._tag === "Ellipse") return { ...m, cx: m.cx + dx, cy: m.cy + dy }
   if (m._tag === "Path") {
     return {

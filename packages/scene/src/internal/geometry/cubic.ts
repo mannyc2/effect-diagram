@@ -20,6 +20,12 @@ export const bernstein = (b0: number, b1: number, b2: number, b3: number, t: num
   return u * u * u * b0 + 3 * u * u * t * b1 + 3 * u * t * t * b2 + t * t * t * b3
 }
 
+/** One coordinate of a cubic's derivative at `t` from its four control values. */
+export const slope = (b0: number, b1: number, b2: number, b3: number, t: number): number => {
+  const u = 1 - t
+  return 3 * u * u * (b1 - b0) + 6 * u * t * (b2 - b1) + 3 * t * t * (b3 - b2)
+}
+
 /** The point and the derivative on segment `seg` of a flat chain at `t`. */
 export const evalAt = (
   p: ArrayLike<number>,
@@ -27,15 +33,11 @@ export const evalAt = (
   t: number
 ): { readonly x: number; readonly y: number; readonly dx: number; readonly dy: number } => {
   const o = seg * 6
-  const u = 1 - t
-  const d = (k: number) =>
-    3 * u * u * (at(p, o + k + 2) - at(p, o + k)) + 6 * u * t * (at(p, o + k + 4) - at(p, o + k + 2)) +
-    3 * t * t * (at(p, o + k + 6) - at(p, o + k + 4))
   return {
     x: bernstein(at(p, o), at(p, o + 2), at(p, o + 4), at(p, o + 6), t),
     y: bernstein(at(p, o + 1), at(p, o + 3), at(p, o + 5), at(p, o + 7), t),
-    dx: d(0),
-    dy: d(1)
+    dx: slope(at(p, o), at(p, o + 2), at(p, o + 4), at(p, o + 6), t),
+    dy: slope(at(p, o + 1), at(p, o + 3), at(p, o + 5), at(p, o + 7), t)
   }
 }
 

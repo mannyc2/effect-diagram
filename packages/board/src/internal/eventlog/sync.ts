@@ -37,6 +37,7 @@ import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Patch from "@effect-diagram/doc/Patch"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as EventJournal from "effect/eventlog/EventJournal"
@@ -47,13 +48,14 @@ import type * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import type * as Scope from "effect/Scope"
 import type * as Tracer from "effect/Tracer"
+import * as TxChunk from "effect/TxChunk"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
 import type { Board } from "../board/boardTypes.ts"
 import * as Commits from "../board/commit.ts"
 import * as Hlc from "../board/hlc.ts"
-import { issue, type Live, liveOf, tell } from "../board/live.ts"
+import { docOf, issue, type Live, liveOf, tell } from "../board/live.ts"
 import { stopwatch } from "../board/observed.ts"
 import type { Entry } from "../board/persistence.ts"
 import { lookBack } from "../board/rebase.ts"
@@ -159,9 +161,9 @@ const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<voi
  * board (`pulled`).
  */
 const takeIn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<void> =>
-  Effect.suspend(() => {
-    if (s.sink !== undefined && s.before === undefined) s.before = s.live.doc.value.hlc
-    return learn(s, events)
+  Effect.gen(function*() {
+    if (s.sink !== undefined && s.before === undefined) s.before = (yield* docOf(s.live)).hlc
+    yield* learn(s, events)
   })
 
 /**
@@ -244,7 +246,7 @@ const reread = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<void>
     const says = sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0
     const read = decoded(s, unread, says)
     if (sink !== undefined && says) {
-      const before = s.before ?? s.live.doc.value.hlc
+      const before = s.before ?? (yield* docOf(s.live)).hlc
       s.before = undefined
       yield* pulled(s, sink, before, read)
     }
@@ -350,10 +352,11 @@ const pushed = (s: Syncing, held: ReadonlyArray<Entry>): Effect.Effect<void> =>
 /**
  * Waits till the board's store has every commit the board made: its outbox empty, as the board's own fiber takes an
  * entry out once it is appended (`board.ts`'s `keep`), here written to the log or refused by it. No clock bounds
- * the wait: it lasts as long as the log's writes do, as the board's own close does.
+ * the wait: it lasts as long as the log's writes do, as the board's own close does. The outbox's chunk is read
+ * plainly: `TxQueue.isEmpty` writes it back as it reads it, which a wait on it must not.
  */
 const written = (outbox: TxQueue.TxQueue<Entry>): Effect.Effect<void> =>
-  Effect.tx(Effect.flatMap(TxQueue.isEmpty(outbox), (empty) => (empty ? Effect.void : Effect.txRetry)))
+  Effect.tx(Effect.flatMap(TxChunk.get(outbox.items), (all) => (Chunk.isEmpty(all) ? Effect.void : Effect.txRetry)))
 
 /**
  * A board kept in step with its document in the event log, as long as the scope: bound, its held entries written,
@@ -375,7 +378,7 @@ export const make = (seams: Seams) =>
     }
     const log = yield* EventLog.EventLog
     const hub = yield* Hubs.hubOf
-    const own = live.doc.value.hlc.replicaId
+    const own = (yield* docOf(live)).hlc.replicaId
     const document = options.documentId
     const heard = yield* TxPubSub.subscribe(hub.heard)
     const held = yield* Effect.acquireRelease(

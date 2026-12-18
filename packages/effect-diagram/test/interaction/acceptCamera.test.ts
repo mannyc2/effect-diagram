@@ -23,6 +23,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Semaphore from "effect/Semaphore"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { amend } from "../../../board/src/internal/board/actor.ts"
 import * as Boards from "../../../board/src/internal/board/board.ts"
 import * as Commits from "../../../board/src/internal/board/commit.ts"
 import type { Commit } from "../../../board/src/internal/board/live.ts"
@@ -61,13 +62,7 @@ const lockedAccept = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model,
  * the drop's end from the version: each commit settles the drag's end before it publishes.
  */
 const endedByAnyChange = <M, E>(diagram: Diagram.Diagram<M, E>): Maker<M> => (model, options) => {
-  const commit: Commit = (live, p) =>
-    Effect.andThen(
-      Effect.sync(() => {
-        live.ending = false
-      }),
-      Commits.commit(live, p)
-    )
+  const commit: Commit = (live, p) => Effect.andThen(amend(live, { ending: false }), Commits.commit(live, p))
   return Boards.makeRecorded(diagram, model, options, { commit })
 }
 

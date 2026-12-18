@@ -23,8 +23,9 @@ import * as Predicate from "effect/Predicate"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import { handled } from "./actor.ts"
 import type { Board, PageOptions } from "./boardTypes.ts"
-import { handled, liveOf, middle, show } from "./live.ts"
+import { docOf, liveOf, middle, show } from "./live.ts"
 import { toScreen } from "./space.ts"
 
 /** The film's hand on a board: one pointer. */
@@ -127,9 +128,9 @@ export const landed = <M>(
   board: Board<M>,
   drop: { readonly part: string; readonly into: string }
 ): Effect.Effect<Option.Option<Landed>> =>
-  Effect.sync(() => {
+  Effect.suspend(() => {
     const live = liveOf(board)
-    return landedIn(live.diagram, live.doc.value.model, drop)
+    return Effect.map(docOf(live), (doc) => landedIn(live.diagram, doc.model, drop))
   })
 
 const failed = (reason: string) => new Host.HostError({ operation: "perform", reason })
@@ -164,7 +165,7 @@ export const input = <M>(board: Board<M>, options?: PageOptions): Layer.Layer<Ho
         yield* handled(live)
         const drop = Option.all({ part: boardKey(options, part), into: boardKey(options, into ?? "") })
         if (into === undefined || Option.isNone(drop)) return
-        const landed = landedIn(live.diagram, live.doc.value.model, drop.value)
+        const landed = landedIn(live.diagram, (yield* docOf(live)).model, drop.value)
         if (Option.isSome(landed) && !landed.value.inside) {
           return yield* failed(`${drop.value.part} is in ${landed.value.where}, not ${drop.value.into}`)
         }

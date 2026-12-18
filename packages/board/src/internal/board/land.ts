@@ -7,13 +7,13 @@
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Effect from "effect/Effect"
-import * as FiberHandle from "effect/FiberHandle"
 import * as Option from "effect/Option"
 import * as TxRef from "effect/TxRef"
+import { amend, dragOf, heldOf } from "./actor.ts"
 import type { Size } from "./boardTypes.ts"
 import { drawnIn } from "./commit.ts"
-import { abortDrag, type Base, baseOf, committing, draw, type Drawn, emit, type Live, tell } from "./live.ts"
-import { play } from "./play.ts"
+import { abortDrag, type Base, baseOf, committing, draw, type Drawn, drawnScene, type Live, tell } from "./live.ts"
+import { cut, play } from "./play.ts"
 
 /** A drawing and the look it is drawn in. */
 interface Drawing {
@@ -36,7 +36,7 @@ const redraw = <M, E>(
   f: (base: Base<M>) => Effect.Effect<Option.Option<Drawing>>
 ): Effect.Effect<Option.Option<Redrawn<M>>> =>
   Effect.gen(function*() {
-    const base = baseOf(live)
+    const base = yield* baseOf(live)
     const next = yield* f(base)
     if (Option.isNone(next)) return Option.none()
     const { drawn, look } = next.value
@@ -75,7 +75,7 @@ export const reform = <M, E>(
 ): Effect.Effect<void> =>
   Effect.gen(function*() {
     yield* abortDrag(live)
-    if (measured !== undefined) live.sizes = measured
+    if (measured !== undefined) yield* amend(live, { sizes: measured })
     const done = yield* redraw(live, (base) =>
       Effect.map(
         draw(live, base.doc.model, base.doc.look, width, base.drawn.scene),
@@ -83,8 +83,8 @@ export const reform = <M, E>(
       ))
     if (Option.isNone(done)) return
     yield* done.value.base.drawn.width === undefined
-      ? Effect.andThen(FiberHandle.clear(live.playing), emit(live, live.drawn.value.scene))
-      : play(live, () => live.drawn.value.scene)
+      ? Effect.flatMap(drawnScene(live), (scene) => cut(live, scene))
+      : play(live, drawnScene(live))
     yield* told(live, done.value)
   })
 
@@ -118,6 +118,6 @@ export const retheme = <M, E>(live: Live<M, E>, look: Look.Look): Effect.Effect<
   Effect.gen(function*() {
     const done = yield* redraw(live, (base) => relooked(live, base, look))
     if (Option.isNone(done) || done.value.drawn === done.value.base.drawn) return
-    if (live.held?.phase._tag !== "Dragging") yield* play(live, () => live.drawn.value.scene)
+    if (dragOf(yield* heldOf(live)) === undefined) yield* play(live, drawnScene(live))
     yield* told(live, done.value)
   })

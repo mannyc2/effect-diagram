@@ -5,13 +5,17 @@
  * drag's renders landed, no transition between frames), and a log of every event and frame.
  */
 import * as Diagram from "@effect-diagram/core/Diagram"
-import type * as Drag from "@effect-diagram/drag/Drag"
+import * as Kernel from "@effect-diagram/doc/Kernel"
+import * as Observe from "@effect-diagram/doc/Observe"
+import * as Drag from "@effect-diagram/drag/Drag"
+import * as Layout from "@effect-diagram/layout/Layout"
 import * as Preferences from "@effect-diagram/motion/Preferences"
 import * as Svg from "@effect-diagram/render/Svg"
 import type * as Camera from "@effect-diagram/scene/Camera"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type * as Text from "@effect-diagram/text/Text"
+import * as Solver from "@effect-diagram/scene/Solver"
+import * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
@@ -19,13 +23,13 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as FiberHandle from "effect/FiberHandle"
 import * as Inspectable from "effect/Inspectable"
-import * as Latch from "effect/Latch"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Random from "effect/Random"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as ScopedRef from "effect/ScopedRef"
 import * as Stream from "effect/Stream"
@@ -35,6 +39,7 @@ import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
 import * as Pointers from "../stage/pointers.ts"
 import * as A11y from "./a11y.ts"
+import { type ActorState, IDLING, settled } from "./actor.ts"
 import {
   type AcceptResult,
   type Board,
@@ -58,20 +63,23 @@ import { stepped } from "./input.ts"
 import { reform, retheme } from "./land.ts"
 import {
   abortDrag,
+  baseOf,
   type Commit,
   type Drawn,
   formed,
+  handling,
   IDLE,
   type Landed,
   LIVE,
   type Live,
   type Log,
+  MAILBOX,
   type Message,
   movable,
+  offered,
   rehover,
   say,
-  set,
-  syncLatch
+  set
 } from "./live.ts"
 import { type Entry, Persistence } from "./persistence.ts"
 import { dragCamera, home } from "./space.ts"
@@ -79,7 +87,7 @@ import { percentOf, zoomed } from "./words.ts"
 
 export { pressedAt } from "./input.ts"
 
-/** The events a slow reader of `events` may fall behind by before commits wait for it. */
+/** The events a slow reader of `events`, or the entries a slow store, may fall behind by before commits wait for it. */
 const CAPACITY = 256
 
 /** How the board forks a fiber it runs for its life: in its scope, so the scope's close ends it. */
@@ -110,19 +118,25 @@ export interface Made<M, E> {
 }
 
 /**
- * Whether the board is idle once the drag in hand, if any, has settled: every input handled, no transition computing
- * a frame, and the drag's newest preview shown.
+ * The services the board draws with, by name: the type's measure (`Text.TextMetrics`), and those a host may give that a
+ * drawing or a drag reads where they are there. Picked from the board's, so its drawings read what it was made with and
+ * keep nothing else of the host's alive.
  */
-const quiet = <M, E>(live: Live<M, E>) =>
-  Effect.gen(function*() {
-    const d = live.held?.phase
-    if (d === undefined || d._tag !== "Dragging") return live.pending === 0 && !live.busy
-    yield* d.session.awaitSettled
-    const latest = yield* d.session.latest
-    return live.pending === 0 && !live.busy && (live.held?.phase !== d || d.preview === latest)
-  })
+const DRAWS_WITH = [
+  Text.TextMetrics,
+  Look.Current,
+  Layout.Engines,
+  Solver.Solver,
+  Kernel.Budget,
+  Observe.Current,
+  Drag.Feel,
+  Drag.VarySolver
+] as const
 
-/** The page's veto with the services it was made with: the board cannot name `R`'s services, so it keeps them all. */
+/**
+ * The page's veto with the services it was made with. All of them (`Effect.context<R>()`), not a pick: `R` is the
+ * page's own, known here as a type alone, so the board has no keys to pick it by.
+ */
 const closed = <M, R>(
   accept: (change: Change<M>) => Effect.Effect<AcceptResult, never, R>,
   services: Context.Context<R>
@@ -196,23 +210,23 @@ const liveFor = <M, E, R>(
       bindings: options.bindings ?? [],
       rounds: seams.rounds ?? Commits.ROUNDS,
       scope: yield* Effect.scope,
-      services: yield* Effect.context<Text.TextMetrics>(),
-      mailbox: yield* Queue.unbounded<Message>(),
-      tools: Array.map(options.tools ?? [], (t) => t.start()),
+      services: Context.pick(...DRAWS_WITH)(yield* Effect.context<Text.TextMetrics>()),
+      mailbox: yield* Queue.bounded<Message>(MAILBOX),
       camera: yield* SubscriptionRef.make(camera),
       drag: yield* ScopedRef.make((): Option.Option<Drag.Session<M, Diagram.Choice>> => Option.none()),
       doc: yield* TxRef.make(doc),
       drawn: yield* TxRef.make(drawn),
       landed: yield* TxRef.make<ReadonlyArray<Landed>>([]),
       bus: yield* TxPubSub.bounded<Event>(seams.capacity ?? CAPACITY),
-      outbox: Option.isSome(yield* Effect.serviceOption(Persistence)) ? yield* TxQueue.unbounded<Entry>() : undefined,
+      outbox: Option.isSome(yield* Effect.serviceOption(Persistence))
+        ? yield* TxQueue.bounded<Entry>(CAPACITY)
+        : undefined,
       log,
       ref: yield* SubscriptionRef.make(state),
       voice,
       heard,
       frames: yield* PubSub.unbounded<Scene.Scene>(),
       shows: yield* PubSub.unbounded<Scene.Scene>(),
-      shown: undefined,
       playing: yield* FiberHandle.make<void, never>(),
       cap: Histories.capOf(options.history),
       made: { model, look },
@@ -225,17 +239,22 @@ const liveFor = <M, E, R>(
           onNone: () => false,
           onSome: (p) => SubscriptionRef.getUnsafe(p.reducedMotion)
         }),
-      onScreen: first.scene,
-      ending: false,
-      pointers: Pointers.make(),
       own: new WeakSet(),
-      sizes: {},
-      moves: undefined,
-      pending: 0,
-      busy: false,
-      settled: Latch.makeUnsafe(true),
-      cost: { draws: 0, reached: 0 },
-      forms: undefined
+      moves: new WeakMap(),
+      actor: yield* Ref.make<ActorState<M>>({
+        tools: Array.map(options.tools ?? [], (t) => t.start()),
+        held: undefined,
+        press: undefined,
+        ending: false,
+        pointers: Pointers.make(),
+        onScreen: first.scene,
+        shown: undefined,
+        drawnAs: undefined,
+        sizes: {},
+        forms: undefined,
+        cost: { draws: 0, reached: 0 }
+      }),
+      status: yield* TxRef.make(IDLING)
     }
     return { live, theme }
   })
@@ -243,7 +262,9 @@ const liveFor = <M, E, R>(
 /**
  * The host's store keeps every commit, in commit order: a fiber of the board's appends each entry its commits offer
  * (one begun is appended whole), and the board's close appends what is left. An entry leaves the outbox once the store
- * has it, so an empty outbox says the store holds every commit made (an event log's sync waits for it as it ends).
+ * has it, so an empty outbox says the store holds every commit made (an event log's sync waits for it as it ends). A
+ * commit that finds the outbox full waits for the store. The close shuts the outbox once it finds it empty, so a commit
+ * that waited then has its entry kept too, and one made after the close waits for no store.
  */
 const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
   Effect.gen(function*() {
@@ -251,9 +272,14 @@ const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
     const outbox = live.outbox
     if (Option.isNone(store) || outbox === undefined) return
     const append = store.value.append
-    yield* Effect.addFinalizer(() =>
-      Effect.flatMap(TxQueue.clear(outbox), (rest) => Effect.forEach(rest, append, { concurrency: 1, discard: true }))
+    const left = Effect.tx(
+      Effect.tap(TxQueue.clear(outbox), (rest) => (rest.length === 0 ? TxQueue.shutdown(outbox) : Effect.void))
     )
+    const emptied: Effect.Effect<void> = Effect.flatMap(left, (rest) =>
+      rest.length === 0
+        ? Effect.void
+        : Effect.andThen(Effect.forEach(rest, append, { concurrency: 1, discard: true }), emptied))
+    yield* Effect.addFinalizer(() => emptied)
     yield* fork(
       Effect.forever(Effect.uninterruptibleMask((restore) =>
         Effect.andThen(Effect.flatMap(restore(TxQueue.peek(outbox)), append), TxQueue.take(outbox))
@@ -268,20 +294,17 @@ const eventsOf = (bus: TxPubSub.TxPubSub<Event>): Stream.Stream<Event> =>
   )
 
 /** Every form of the document the board stands at, while it has no width: drawn where the document changes (`formed`). */
-const formsOf = <M, E>(live: Live<M, E>): ViewAdapter<M>["forms"] => () => live.forms?.forms ?? []
+const formsOf = <M, E>(live: Live<M, E>): ViewAdapter<M>["forms"] => () => Ref.getUnsafe(live.actor).forms?.forms ?? []
 
 /** What an agent sees when it looks: the document and its drawing as committed. */
 const snapshotOf = <M, E>(live: Live<M, E>): Effect.Effect<Snapshot<M>> =>
-  Effect.sync(() => {
-    const [doc, drawn] = [live.doc.value, live.drawn.value]
-    return {
-      model: doc.model,
-      version: doc.version,
-      problems: drawn.problems,
-      description: drawn.scene.description,
-      svg: Svg.write(drawn.scene)
-    }
-  })
+  Effect.map(baseOf(live), ({ doc, drawn }) => ({
+    model: doc.model,
+    version: doc.version,
+    problems: drawn.problems,
+    description: drawn.scene.description,
+    svg: Svg.write(drawn.scene)
+  }))
 
 /**
  * What a view reads of the board (`Board.viewAdapter`). Its `changes` carry, beside the state's, the frames and a
@@ -304,13 +327,13 @@ const adapterOf = <M, E>(
   return {
     state: live.ref,
     frames,
-    onScreen: () => live.onScreen,
+    onScreen: () => Ref.getUnsafe(live.actor).onScreen,
     dispatch,
     resize,
     snapshot: snapshotOf(live),
     moves: (part) => movable(live, SubscriptionRef.getUnsafe(live.ref), part),
     pin: live.options.pin === true,
-    shown: () => Option.fromUndefinedOr(live.shown),
+    shown: () => Option.fromUndefinedOr(Ref.getUnsafe(live.actor).shown),
     changes: Stream.mergeAll(changes, { concurrency: changes.length }),
     forms: formsOf(live),
     camera: live.camera,
@@ -360,12 +383,12 @@ const boardOf = <M, E>(
       base: undefined,
       by: o?.by ?? "user"
     })
-  const json = () => ({
-    _id: "Board",
-    version: live.doc.value.version,
-    hlc: live.doc.value.hlc,
-    selection: SubscriptionRef.getUnsafe(live.ref).selection
-  })
+  // The state as published, as no transaction runs here: its `hlc` is the last write's, which another replica's time
+  // heard since (`Commits.hear`) moves only at the next.
+  const json = () => {
+    const { hlc, selection, version } = SubscriptionRef.getUnsafe(live.ref)
+    return { _id: "Board", version, hlc, selection }
+  }
   const own: Omit<Board<M>, "pipe"> = {
     [TypeId]: TypeId,
     state: live.ref,
@@ -420,24 +443,10 @@ export const make = <M, E, R>(
       )
     )
     yield* keep(live, fork)
-    const next = Effect.flatMap(
-      Queue.take(mailbox),
-      (input) =>
-        Effect.ensuring(
-          stepped(live, input),
-          Effect.sync(() => {
-            live.pending -= 1
-            syncLatch(live)
-          })
-        )
+    yield* fork(
+      Effect.forever(Effect.flatMap(Queue.take(mailbox), (message) => handling(live, stepped(live, message))))
     )
-    yield* fork(Effect.forever(next))
-    const input = (event: Input) =>
-      Effect.suspend(() => {
-        live.pending += 1
-        syncLatch(live)
-        return Effect.asVoid(Queue.offer(mailbox, event))
-      })
+    const input = (event: Input) => offered(live, event)
     // A newer size interrupts the stale layout: one re-form at a time, the latest wins. Inside the page's `accept`,
     // whose change waits on the drawing it read, a re-form is skipped.
     const resizing = yield* FiberHandle.make<void, never>()
@@ -454,7 +463,7 @@ export const make = <M, E, R>(
     return { board: boardOf(live, input, resize, camera), live }
   })
 
-/** A board that keeps its log, and settles on its idle latch (`Board.makeRecorded`), its mutants at `seams`. */
+/** A board that keeps its log, and says when it is idle (`Board.makeRecorded`), its mutants at `seams`. */
 export const makeRecorded = <M, E, R>(
   diagram: Diagram.Diagram<M, E>,
   model: M,
@@ -464,16 +473,6 @@ export const makeRecorded = <M, E, R>(
   Effect.gen(function*() {
     const log: Log = { events: yield* TxQueue.unbounded<Event>(), told: [], frames: [] }
     const { board, live } = yield* make(diagram, model, options, log, seams)
-    // Wait on the board's idle latch and the drag's settling, then confirm twice after yielding so newly forked drag
-    // fibers suspend.
-    const settle = Effect.gen(function*() {
-      for (let still = 0, n = 0; still < 2; n++) {
-        if (n > 100_000) return yield* Effect.die(new Error("the board did not settle"))
-        yield* live.settled.await
-        still = (yield* quiet(live)) ? still + 1 : 0
-        yield* Effect.yieldNow
-      }
-    })
     const events = Effect.flatMap(TxQueue.clear(log.events), (fresh) =>
       Effect.sync(() => {
         log.told.push(...fresh)
@@ -481,9 +480,9 @@ export const makeRecorded = <M, E, R>(
       }))
     return {
       board,
-      settle,
+      settle: settled(live),
       events,
       frames: Effect.sync(() => [...log.frames]),
-      cost: () => ({ ...live.cost })
+      cost: () => Ref.getUnsafe(live.actor).cost
     }
   })

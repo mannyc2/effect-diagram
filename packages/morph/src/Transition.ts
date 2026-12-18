@@ -28,7 +28,15 @@ import { pipeArguments } from "effect/Pipeable"
 import * as Predicate from "effect/Predicate"
 import * as Curve from "./Curve.ts"
 import { nonNeg } from "./internal/morph/curve.ts"
-import { between as betweenScenes, DURATION, FADE, type Plan, softly } from "./internal/morph/tween.ts"
+import {
+  between as betweenScenes,
+  type Built as BuiltScenes,
+  DURATION,
+  FADE,
+  type Merged,
+  type Plan,
+  softly
+} from "./internal/morph/tween.ts"
 import type * as Morph from "./Morph.ts"
 
 /** A transition's brand: an own string key every transition carries. `isTransition` checks it. */
@@ -72,13 +80,16 @@ export const isTransition = (u: unknown): u is Transition => Predicate.hasProper
 
 const sceneOf = (s: Scene.Scene | Visual.PreparedVisual): Scene.Scene => (Visual.isPreparedVisual(s) ? s.scene : s)
 
-/** A transition as this module keeps it: with the options it was built from, for its reduced form. */
+/** A transition as this module keeps it: with the options it was built from and its scenes as one, for its reduced form. */
 interface Built extends Transition {
   readonly options: TransitionOptions
+  readonly merged: Merged
 }
 
-/** Whether a transition was built here, with its options. */
-const isBuilt = (t: Transition): t is Built => Predicate.hasProperty(t, "options") && Predicate.isObject(t.options)
+/** Whether a transition was built here, with its options and its scenes as one. */
+const isBuilt = (t: Transition): t is Built =>
+  Predicate.hasProperty(t, "options") && Predicate.isObject(t.options) &&
+  Predicate.hasProperty(t, "merged") && Predicate.isObject(t.merged)
 
 const json = (t: Transition) => ({ _id: "Transition", durationMs: t.durationMs })
 
@@ -101,8 +112,7 @@ const Proto = {
 const make = (
   from: Transition["from"],
   to: Transition["to"],
-  durationMs: number,
-  sample: (ms: number) => Scene.Scene,
+  { durationMs, merged, sample }: BuiltScenes,
   options: TransitionOptions
 ): Built =>
   Object.assign(Object.create(Proto), {
@@ -113,7 +123,8 @@ const make = (
     duration: Duration.millis(durationMs),
     at: (time: Duration.Input) => sample(Units.millisUnsafe(time, "offset")),
     sample,
-    options
+    options,
+    merged
   })
 
 /** A time an option gave, as ms at least 0, or `fallback`. */
@@ -151,8 +162,7 @@ export const between = (
   const o = options ?? {}
   const a = sceneOf(from)
   const b = sceneOf(to)
-  const built = betweenScenes(a, b, planOf(o), undefined, sink)
-  return make(a, b, built.durationMs, built.sample, o)
+  return make(a, b, betweenScenes(a, b, planOf(o), sink), o)
 }
 
 /**
@@ -167,13 +177,14 @@ export const reduced: {
 } = /*#__PURE__*/ dual(
   (args) => isTransition(args[0]),
   (self: Transition, options?: { readonly fade?: Duration.Input | undefined }, sink?: Observe.Sink): Transition => {
-    const prev: TransitionOptions = isBuilt(self) ? self.options : {}
+    const built = isBuilt(self) ? self : undefined
+    const prev: TransitionOptions = built?.options ?? {}
     const kept: TransitionOptions = {
       ...(prev.match !== undefined && { match: prev.match }),
       ...(prev.splits !== undefined && { splits: prev.splits }),
       duration: self.durationMs
     }
-    const soft = softly(self.from, self.to, planOf(kept), msOf(options?.fade, FADE), sink)
-    return make(self.from, self.to, soft.durationMs, soft.sample, kept)
+    const soft = softly(self.from, self.to, planOf(kept), msOf(options?.fade, FADE), sink, built?.merged)
+    return make(self.from, self.to, soft, kept)
   }
 )

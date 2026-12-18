@@ -10,6 +10,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Curve from "effect-diagram/Curve"
 import * as Morph from "effect-diagram/Morph"
 import * as Scene from "effect-diagram/Scene"
+import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
 
 const PALETTE: Scene.Scene["palette"] = { ink: { light: "#000000", dark: "#ffffff" } }
@@ -133,5 +134,44 @@ describe("a curve", () => {
       sample(0.3, 900),
       sample(0.3, 200)
     ])
+  })
+})
+
+describe("a transition's frames", () => {
+  const text = (id: string, fill: string, transform?: Scene.Matrix): Scene.Mark => ({
+    _tag: "Text",
+    id,
+    role: "label",
+    x: 10,
+    y: 30,
+    lines: ["hi"],
+    widths: [12],
+    font: { family: "sans-serif", size: 10 },
+    anchor: "start",
+    paint: { fill },
+    ...(transform !== undefined && { transform })
+  })
+  // A text whose colours mix over a fill that changes under it, one that leaves and one that enters: all guarded.
+  const from = one(box(0, { fill: "#ffffff" }), text("stays", "#222222"), text("leaves", "ink"))
+  const to = one(box(0, { fill: "#222222" }), text("stays", "#ffffff", [0, 1, -1, 0, 0, 0]), text("enters", "#777777"))
+
+  for (const policy of ["hold", "crossfade"] as const) {
+    it(`are the same whichever were asked for before them, and stand once given (${policy})`, () => {
+      const made = () => Transition.between(from, to, { duration: 100, stagger: 10, contrast: { min: 4.5, policy } })
+      const alone = (ms: number) => made().sample(ms)
+      const shared = made()
+      const first = shared.sample(50)
+      const order = [90, 10, 50, 49, 50]
+      expect(Array.map(order, (ms) => shared.sample(ms))).toStrictEqual(Array.map(order, alone))
+      expect(first).toStrictEqual(alone(50))
+    })
+  }
+
+  it("leave a reduced form the same as one made from the transition taken afresh", () => {
+    const full = Transition.between(from, to, { duration: 100 })
+    const ms = [10, 50, 90]
+    const before = Array.map(ms, (t) => Transition.reduced(full).sample(t))
+    Array.forEach(ms, (t) => full.sample(t))
+    expect(Array.map(ms, (t) => Transition.reduced(full).sample(t))).toStrictEqual(before)
   })
 })

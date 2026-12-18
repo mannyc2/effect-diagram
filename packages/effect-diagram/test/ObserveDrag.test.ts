@@ -254,3 +254,104 @@ describe("Drag traced", () => {
       expect(Array.filter(off.spans, (s) => String.startsWith(s.name, "effect-diagram/drag/"))).toEqual([])
     }))
 })
+
+describe("Drag traced, as it ends", () => {
+  it.effect("counts a render still running as the drag ends abandoned: dropped, or aborted by a rebase", () =>
+    Effect.gen(function*() {
+      // Pressed at 50: the press's render takes 20 ms, so it still runs when the drag ends at once, its epoch over with
+      // the drag. Every render launched is still told once.
+      const ending = [
+        ["dropped", (s: Drag.Session<Slider, Slider>) => Effect.asVoid(s.drop)],
+        [
+          "aborted",
+          (s: Drag.Session<Slider, Slider>) => Effect.asVoid(s.rebase({ value: 50 }, { ...sceneAt(50), marks: [] }))
+        ]
+      ] as const
+      for (const [outcome, end] of ending) {
+        const { spans, tracer } = recording()
+        yield* Effect.scoped(Effect.flatMap(Drag.start(costly, pressAt(50)), end)).pipe(Effect.withTracer(tracer))
+        const [session] = named(spans, "effect-diagram/drag/session")
+        const [wide] = session === undefined ? [] : eventsOf(session, "WideEvent")
+        const renders = named(spans, "effect-diagram/drag/render")
+        expect(renders.length).toBe(1)
+        expect(wide?._tag === "WideEvent" ? [wide.ok, wide.fields] : undefined).toMatchObject([true, {
+          outcome,
+          renders: 1,
+          landed: 0,
+          preempted: 0,
+          abandoned: 1,
+          discarded: 0,
+          refused: 0
+        }])
+      }
+    }))
+
+  it.effect("ends a drag whose drop's apply throws in a session that died", () =>
+    Effect.gen(function*() {
+      const { spans, tracer } = recording()
+      // An `apply` that takes every state till the drop, and throws there.
+      const dropping = { now: false }
+      const throwing = slider({
+        spec: () => stops(),
+        render: (state: Slider) => Effect.as(Effect.sleep(20), sceneAt(state.value)),
+        apply: (_, action) => {
+          if (dropping.now) throw new Error("apply threw")
+          return Option.some(action)
+        }
+      })
+      // Moved onto the stop at 150 and settled there (`dragged`), so the drop lands on a choice, which `apply` throws on.
+      const dropped = yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* Drag.start(throwing, pressAt(50))
+        yield* TestClock.adjust(200)
+        yield* s.move(sample(140, 1))
+        yield* TestClock.adjust(200)
+        yield* s.awaitSettled
+        dropping.now = true
+        return yield* Effect.exit(s.drop)
+      })).pipe(Effect.withTracer(tracer))
+      expect(dropped._tag).toBe("Failure")
+      const [session] = named(spans, "effect-diagram/drag/session")
+      const [wide] = session === undefined ? [] : eventsOf(session, "WideEvent")
+      expect(wide?._tag === "WideEvent" ? [wide.ok, wide.fields["outcome"], wide.fields["drops"]] : undefined)
+        .toEqual([false, "died", 1])
+    }))
+
+  it.effect("tells a rebase before the renders it launches", () =>
+    Effect.gen(function*() {
+      // Every span begun and every event told, in the order they happened.
+      const happened: Array<Tracer.NativeSpan | string> = []
+      const tracer = Tracer.make({
+        span(options) {
+          const span = new Tracer.NativeSpan(options)
+          happened.push(span)
+          const told = span.event.bind(span)
+          span.event = (name, startTime, attributes) => {
+            const engine = attributes?.["engine"]
+            happened.push(`${name} ${typeof engine === "string" ? engine : ""}`)
+            told(name, startTime, attributes)
+          }
+          return span
+        }
+      })
+      // Pressed at 50, its renders landed; then an edit regenerates the drag into epoch 1, which draws what it shows
+      // again: that render is launched in the rebase's own turn.
+      yield* Effect.scoped(Effect.gen(function*() {
+        const s = yield* Drag.start(costly, pressAt(50))
+        yield* TestClock.adjust(200)
+        yield* s.rebase({ value: 50 }, sceneAt(50))
+        yield* TestClock.adjust(200)
+        yield* s.cancel
+      })).pipe(Effect.withTracer(tracer))
+      const rebase = happened.indexOf("ed.obs.EngineRound drag/rebase")
+      const renders = Array.flatMap(happened, (h, i) =>
+        typeof h !== "string" && h.name === "effect-diagram/drag/render"
+          ? [[h.attributes.get("drag.epoch"), i] as const]
+          : [])
+      expect(rebase).toBeGreaterThan(0)
+      expect(
+        Array.filter(renders, ([epoch]) => epoch === 1).length
+      ).toBeGreaterThan(0)
+      // Each render of epoch 1 begun after the rebase that made the epoch, each of epoch 0 before it.
+      expect(Array.every(renders, ([epoch, i]) => (epoch === 1 ? i > rebase : i < rebase))).toBe(true)
+    }))
+})

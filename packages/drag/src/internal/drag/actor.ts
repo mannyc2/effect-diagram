@@ -528,7 +528,9 @@ const rebase = <S, A, R, E>(
     const decision: RebaseDecision = mainMark(cmd.scene, m.part) === undefined
       ? ABORT
       : (cmd.decide?.(held) ?? { _tag: "Regenerate" })
+    // The decision is traced before what it causes (a reflow, a render), so the trace reads in the order it happened.
     if (decision._tag === "Abort") {
+      if (actor.trace !== undefined) Trace.rebased(actor.trace, decision._tag, actor.epoch, held.choices.length)
       yield* emit(actor, ch, startPreview(actor, cmd.scene))
       actor.done = true
     } else {
@@ -545,6 +547,7 @@ const rebase = <S, A, R, E>(
       if (decision._tag === "Regenerate") actor.stack = []
       actor.origin = { state: cmd.state, scene: cmd.scene }
       actor.epoch++
+      if (actor.trace !== undefined) Trace.rebased(actor.trace, decision._tag, actor.epoch, held.choices.length)
       // The scene on screen stays till the new epoch's own comes in; a reflow under way stops where it is.
       if (actor.kernel.reflow) actor.kept = actor.framed
       if (actor.trace !== undefined && actor.reflow !== undefined) {
@@ -554,7 +557,6 @@ const rebase = <S, A, R, E>(
       yield* abandon(actor, ch)
       yield* settle(actor, ch, true)
     }
-    if (actor.trace !== undefined) Trace.rebased(actor.trace, decision._tag, actor.epoch, held.choices.length)
     yield* Deferred.succeed(cmd.reply, { held, decision, epoch: actor.epoch })
   })
 
@@ -575,6 +577,7 @@ const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: 
         if (actor.trace !== undefined) {
           const applied = Result.isSuccess(dropped) && Option.isSome(dropped.success)
           Trace.dropped(actor.trace, actor.memory, actor.ewma, applied)
+          if (Result.isFailure(dropped)) Trace.died(actor.trace)
         }
         yield* Deferred.done(
           cmd.reply,
@@ -625,8 +628,9 @@ const answerEnded = <S, A, R, E>(
 
 /**
  * The drag over (dropped, cancelled, aborted, or its scope closed): every command still waiting is answered as an
- * ended drag answers it, in one step with closing the queues so none slips in between; the renders are interrupted,
- * the status ends, and the previews end on the last one.
+ * ended drag answers it, in one step with closing the queues so none slips in between; the renders are interrupted
+ * (the one running counted abandoned, its epoch over with the drag), the status ends, and the previews end on the last
+ * one.
  */
 const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   Effect.gen(function*() {
@@ -646,6 +650,7 @@ const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
       Queue.shutdownUnsafe(ch.moves)
       Queue.shutdownUnsafe(ch.mailbox)
       Queue.shutdownUnsafe(ch.bell)
+      if (actor.running !== undefined && actor.trace !== undefined) Trace.abandoned(actor.trace)
     })
     yield* FiberSet.clear(ch.renders)
     yield* TxRef.set(ch.status, "ended")

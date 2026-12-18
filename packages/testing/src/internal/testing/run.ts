@@ -127,8 +127,8 @@ export const thrown = (e: unknown): string => (e instanceof Error ? `${e.name}: 
 /** Spans without a captured stack: each would cost an Error a check, and point only into this library. */
 const SPAN = { captureStackTrace: false } as const
 
-/** A draw's span (`Diagram.draw`'s): what a law's check is said to cost in draws. */
-const DRAW = "effect-diagram/draw"
+/** A draw's wide event's unit (`Diagram.draw`'s): what a law's check is said to cost in draws. */
+const DRAW = "draw"
 
 /** What a law run tells of each model it checks, where the sink in effect as it starts takes `Observe.WIDE`. */
 interface Telling {
@@ -149,17 +149,21 @@ const tellingOf = (law: string, seed: number, type: string | undefined): Effect.
   })
 
 /**
- * The tracer in effect, counting the draws made under it (each span named `DRAW`) into `seen`: every span still the
- * inner tracer's own, made as it would make it.
+ * The sink in effect, counting the draws made under it into `seen`: each draw's own wide event (`DRAW`), which every
+ * draw hands a sink that takes `Observe.WIDE` as it ends, as a telling's does. The inner sink is handed every event as
+ * it came, and keeps its mask and its clock (`Observe.tee`, the inner one first). The tracer is left alone: a tracer
+ * wrapped to count the draws' spans would no longer be Effect's native one, which a drag reads as a host that keeps
+ * spans, and traces.
  */
-const counting = (inner: Tracer.Tracer, seen: { draws: number }): Tracer.Tracer =>
-  Tracer.make({
-    span: (options) => {
-      if (options.name === DRAW) seen.draws += 1
-      return inner.span(options)
-    },
-    context: inner.context
-  })
+const counting = (inner: Observe.Sink, seen: { draws: number }): Observe.Sink => {
+  const draws: Observe.Sink = {
+    mask: inner.mask & Observe.WIDE,
+    emit: (event) => {
+      if (event._tag === "WideEvent" && event.unit === DRAW) seen.draws += 1
+    }
+  }
+  return Observe.tee([inner, draws]) ?? inner
+}
 
 /** One check's wide event (`law/model`): which check, its draws, whether it held and why not, in how long. */
 const toldModel = (
@@ -192,8 +196,8 @@ const toldModel = (
 }
 
 /**
- * One check told (`toldModel`), as it ends: timed by the fiber's clock, its draws counted by the tracer it runs
- * under (`counting`), its event filed under the check's own span (`effect-diagram/law/model`).
+ * One check told (`toldModel`), as it ends: timed by the fiber's clock, its draws counted by the sink it runs under
+ * (`counting`), its event filed under the check's own span (`effect-diagram/law/model`).
  */
 const told = <R>(
   telling: Telling,
@@ -204,10 +208,14 @@ const told = <R>(
     const clock = fiber.getRef(Clock.Clock)
     const start = clock.currentTimeNanosUnsafe()
     const seen = { draws: 0 }
+    // A span the tracer made off (`NoopSpan`, ids `"noop"`) files nothing: no link, as `Observe.emit` has it.
     const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
-    const link = span === undefined ? undefined : { trace: span.traceId, span: span.spanId }
+    const link = span === undefined || span.traceId === "noop" || span.spanId === "noop"
+      ? undefined
+      : { trace: span.traceId, span: span.spanId }
+    const sink = fiber.getRef(Observe.Current)
     return Effect.onExit(
-      Effect.withTracer(check, counting(fiber.getRef(Tracer.Tracer), seen)),
+      sink === undefined ? check : Effect.provideService(check, Observe.Current, counting(sink, seen)),
       (exit) =>
         Effect.sync(() => {
           const ms = Number(clock.currentTimeNanosUnsafe() - start) / 1_000_000

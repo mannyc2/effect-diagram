@@ -254,8 +254,17 @@ export const cancelled = <M, A>(trace: Trace, m: Memory<M, A>, ewma: number | un
   frame(trace, "cancel", m.pointer, ewma, "start")
 }
 
-/** The session's end: its `WideEvent`, on the session's span, `ok` unless a defect ended it. */
-export const ended = (trace: Trace, ok: boolean, epoch: number, ewma: number | undefined): void => {
+/** A drop whose `apply` threw: the drag ends with the defect, as a turn's would end it. */
+export const died = (trace: Trace): void => {
+  trace.outcome = "died"
+}
+
+/**
+ * The session's end: its `WideEvent`, on the session's span, `ok` unless a defect ended it (`alive` false: a turn
+ * died) or a drop's `apply` threw (`died`).
+ */
+export const ended = (trace: Trace, alive: boolean, epoch: number, ewma: number | undefined): void => {
+  const ok = alive && trace.outcome !== "died"
   const fields: Record<string, unknown> = {
     "fields.outcome": ok ? trace.outcome : "died",
     "fields.frames": trace.frames,

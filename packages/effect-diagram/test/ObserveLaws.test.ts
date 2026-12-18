@@ -9,6 +9,7 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Observe from "effect-diagram/Observe"
 import * as Testing from "effect-diagram/testing"
+import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Tracer from "effect/Tracer"
@@ -97,6 +98,41 @@ describe("a law tells of each model it checks", () => {
         .toBe(result.message)
       expect(Array.every(told, ({ event }) => event.fields["type"] === "toy-crowded")).toBe(true)
       expect(Array.map(told, ({ event }) => event.fields["run"])).toEqual(Array.range(0, told.length - 1))
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("counts a check's draws with Effect's native tracer left in effect, as a drag reads it to trace", () =>
+    Effect.gen(function*() {
+      // Each draw prepares its text measure, inside the check: whether the tracer there is still the native one, which
+      // a drag takes for no host that keeps spans (and traces nothing).
+      const text = yield* Text.TextMetrics
+      const native: Array<boolean> = []
+      const spying = Text.TextMetrics.of({
+        prepare: (fonts) =>
+          Effect.withFiber((fiber) => {
+            native.push(fiber.getRef(Tracer.Tracer) === Tracer.nativeTracer)
+            return text.prepare(fonts)
+          })
+      })
+      const { entries, value: result } = yield* recorded(
+        Effect.provideService(Testing.nearStill(Toy, { runs: 3, seed: 5 }), Text.TextMetrics, spying)
+      )
+      expect(result).toEqual({ law: "nearStill", ok: true })
+      expect(native.length).toBeGreaterThan(0)
+      expect(Array.every(native, (n) => n)).toBe(true)
+      // Still six draws a check, as the spans count them where a tracer keeps them (above).
+      expect(Array.map(checks(entries), ({ event }) => event.fields["draws"])).toEqual([6, 6, 6, 6])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("with the tracer off, a check's event is filed under no span, not the off tracer's noop ids", () =>
+    Effect.gen(function*() {
+      const { entries } = yield* recorded(Effect.withTracerEnabled(Testing.nearStill(Toy, { runs: 1, seed: 5 }), false))
+      const told = checks(entries)
+      // The guide example and the one drawn: two checks, each told, none with a trace or a span.
+      expect(told.length).toBe(2)
+      expect(Array.map(told, ({ entry }) => [entry.trace, entry.span])).toEqual([
+        [undefined, undefined],
+        [undefined, undefined]
+      ])
     }).pipe(Effect.provide(Testing.fixedText())))
 
   it.effect("with no sink, or one that takes no wide events, a law's result and spans are what they were", () =>

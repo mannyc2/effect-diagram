@@ -24,6 +24,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as TestConsole from "effect/testing/TestConsole"
+import * as Tracer from "effect/Tracer"
 import * as Flame from "../src/dev/flamegraph.ts"
 import * as Host from "../src/host.ts"
 import * as Telemetry from "../src/telemetry.ts"
@@ -243,6 +244,17 @@ describe("metrics and logs", () => {
         span_id: span.spanId,
         trace_flags: "01"
       })
+    }).pipe(Effect.provide(TestConsole.layer)))
+
+  it.effect("ED_LOG_FORMAT keeps each log line an event of its span, as Effect's own loggers do", () =>
+    Effect.gen(function*() {
+      // The format takes the console's place only: a span sent to a collector still carries its log lines.
+      const span = yield* Effect.logInfo("hello").pipe(
+        Effect.andThen(Effect.currentSpan),
+        Effect.withSpan("work"),
+        Effect.provide(Telemetry.layerLogs("logfmt"))
+      )
+      expect(span instanceof Tracer.NativeSpan ? Array.map(span.events, ([name]) => name) : []).toEqual(["hello"])
     }).pipe(Effect.provide(TestConsole.layer)))
 })
 

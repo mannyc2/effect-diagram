@@ -213,10 +213,11 @@ const loggerOf = (format: LogFormat): Logger.Logger<unknown, string> =>
 
 /**
  * Each log line on stderr as one line in `format`, with the trace id, span id and trace flags of the span it was
- * written in and its fiber's id: in place of the logger in effect.
+ * written in and its fiber's id: in place of the console's logger. Effect's `tracerLogger` stays, so each line is
+ * still an event of its span, as a collector or a capture reads it.
  */
 export const layerLogs = (format: LogFormat): Layer.Layer<never> =>
-  Logger.layer([Logger.withConsoleError(loggerOf(format))])
+  Logger.layer([Logger.withConsoleError(loggerOf(format)), Logger.tracerLogger])
 
 // ── Metrics ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 

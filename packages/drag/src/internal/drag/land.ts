@@ -332,6 +332,13 @@ export interface Frame<M, A> {
   readonly beforeKeys: ReadonlyArray<string>
 }
 
+/** The most starts a drag keeps to go back to: a chain through states without end goes on, and holds no more. */
+const MOST_FRAMES = 128
+
+/** The starts gone on from with one more, the press's own always among them: past the most, the next oldest is let go. */
+const goneOn = <M, A>(stack: ReadonlyArray<Frame<M, A>>, here: Frame<M, A>): ReadonlyArray<Frame<M, A>> =>
+  stack.length < MOST_FRAMES ? [...stack, here] : [...stack.slice(0, 1), ...stack.slice(2), here]
+
 /** Two actions in turn, where the target says nothing of chaining them: the later. */
 const later = <A>(_before: A, after: A): A => after
 
@@ -358,7 +365,8 @@ const goingOnFrom = <M, A>(
  * When the shown state is a switch (or the spec chains) and its render has landed, the drag goes on from it: a new
  * memory whose start is that state, matched at once, so what is shown stays the same state and nothing jumps, and
  * the spec it goes on with (the switch's `follow`, or the target's own for a chain). A switch back to a start the
- * drag went through pops the stack to it, so A → B → A is A again, with A's actions.
+ * drag went through pops the stack to it, so A → B → A is A again, with A's actions; one let go since (`MOST_FRAMES`)
+ * is gone on to as any other is, its action after the rest.
  */
 export const switched = <M, A>(
   m: Memory<M, A>,
@@ -374,7 +382,7 @@ export const switched = <M, A>(
   const { leaf, model, scene } = from
   const spec = leaf.follow !== undefined ? make(leaf.follow(model)) : respec(model, scene, leaf.part)
   const here: Frame<M, A> = { model: m.model, before: m.before, beforeKeys: m.beforeKeys }
-  const frames = [...stack, here]
+  const frames = goneOn(stack, here)
   const back = Array.findFirstIndex(frames, (f) => Equal.equals(f.model, model))
   const frame = Option.match(back, {
     onNone: () => ({

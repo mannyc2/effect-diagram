@@ -5,6 +5,9 @@
  *
  * `outside: "project"` and `"nearest-edge"` read the same here: the hull is convex, so the nearest point on it lies on
  * its nearest edge. `interpolation: "natural-neighbor"` is weighed as `"delaunay"` until v2.1 (Sibson's weights).
+ *
+ * The triangles and edges are the targets' alone, so they are made once and kept while the targets stay where they are
+ * (`meshOf`): a pointer sample finds its triangle and weighs.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -13,6 +16,7 @@ import * as Order from "effect/Order"
 
 type Point = Scene.Point
 type Tri = readonly [number, number, number]
+type Edge = readonly [number, number]
 
 const EPS = 1e-9
 const ORIGIN: Point = { x: 0, y: 0 }
@@ -89,7 +93,7 @@ export const onSegment = (a: Point, b: Point, p: Point): { readonly t: number; r
 /** Weights on the nearest of some segments, by index pairs: `1 - t` and `t` on its ends. */
 const nearestEdge = (
   pts: ReadonlyArray<Point>,
-  edges: ReadonlyArray<readonly [number, number]>,
+  edges: ReadonlyArray<Edge>,
   p: Point
 ): Array<number> => {
   const w = Array.map(pts, () => 0)
@@ -104,13 +108,70 @@ const nearestEdge = (
   return w
 }
 
+/** The edges around triangles: those of one of them only. */
+const hullOf = (tris: ReadonlyArray<Tri>): ReadonlyArray<Edge> => {
+  const seen = new Map<string, Edge>()
+  const twice = new Set<string>()
+  for (const [a, b, c] of tris) {
+    for (const [u, v] of [[a, b], [b, c], [c, a]] as const) {
+      const k = u < v ? `${u},${v}` : `${v},${u}`
+      if (seen.has(k)) twice.add(k)
+      else seen.set(k, [u, v])
+    }
+  }
+  return Array.flatMap(Array.fromIterable(seen), ([k, e]) => (twice.has(k) ? [] : [e]))
+}
+
+/** The segments between neighbours, of points on a line. */
+const chainOf = (pts: ReadonlyArray<Point>): ReadonlyArray<Edge> => {
+  const order = Array.sort(
+    Array.map(pts, (_, i) => i),
+    Order.combine(
+      Order.mapInput(Order.Number, (i: number) => nth(pts, i).x),
+      Order.mapInput(Order.Number, (i: number) => nth(pts, i).y)
+    )
+  )
+  return Array.zip(order, Array.drop(order, 1))
+}
+
+/** What targets are to any pointer: their triangles, and the edges that weigh outside them (or with none). */
+interface Mesh {
+  readonly at: ReadonlyArray<Point>
+  readonly tris: ReadonlyArray<Tri>
+  readonly edges: ReadonlyArray<Edge>
+}
+
+/**
+ * Each between's mesh, by its first target: a match gathers its targets into a new list every sample, but a target is
+ * the same point till a render lands somewhere else, and one that is gone takes its mesh with it.
+ */
+const meshes = /*#__PURE__*/ new WeakMap<Point, Mesh>()
+
+/** The mesh of some targets, made again once any of them has moved. */
+const meshOf = (pts: ReadonlyArray<Point>): Mesh => {
+  const first = nth(pts, 0)
+  const known = meshes.get(first)
+  if (
+    known !== undefined && known.at.length === pts.length &&
+    Array.every(known.at, (q, i) => q.x === pts[i]?.x && q.y === pts[i]?.y)
+  ) return known
+  const tris = delaunay(pts)
+  const mesh: Mesh = {
+    at: Array.map(pts, ({ x, y }) => ({ x, y })),
+    tris,
+    edges: tris.length > 0 ? hullOf(tris) : chainOf(pts)
+  }
+  meshes.set(first, mesh)
+  return mesh
+}
+
 /**
  * The weights of distinct targets at `p`, summing to 1: barycentric in the Delaunay triangle `p` falls in, else on the
  * hull's nearest edge (on the nearest segment between neighbours, where the targets lie on a line).
  */
 export const weightsAt = (pts: ReadonlyArray<Point>, p: Point): ReadonlyArray<number> => {
   if (pts.length === 1) return [1]
-  const tris = delaunay(pts)
+  const { edges, tris } = meshOf(pts)
   for (const [a, b, c] of tris) {
     const A = nth(pts, a)
     const B = nth(pts, b)
@@ -127,30 +188,5 @@ export const weightsAt = (pts: ReadonlyArray<Point>, p: Point): ReadonlyArray<nu
       return w
     }
   }
-  if (tris.length > 0) {
-    // Outside the hull: its edges are those of one triangle only.
-    const seen = new Map<string, readonly [number, number]>()
-    const twice = new Set<string>()
-    for (const [a, b, c] of tris) {
-      for (const [u, v] of [[a, b], [b, c], [c, a]] as const) {
-        const k = u < v ? `${u},${v}` : `${v},${u}`
-        if (seen.has(k)) twice.add(k)
-        else seen.set(k, [u, v])
-      }
-    }
-    const hull: Array<readonly [number, number]> = []
-    for (const [k, e] of seen) if (!twice.has(k)) hull.push(e)
-    return nearestEdge(pts, hull, p)
-  }
-  // On a line: neighbours along it.
-  const order = Array.sort(
-    Array.map(pts, (_, i) => i),
-    Order.combine(
-      Order.mapInput(Order.Number, (i: number) => nth(pts, i).x),
-      Order.mapInput(Order.Number, (i: number) => nth(pts, i).y)
-    )
-  )
-  const edges: Array<readonly [number, number]> = []
-  for (let k = 1; k < order.length; k++) edges.push([order[k - 1] ?? 0, order[k] ?? 0])
   return nearestEdge(pts, edges, p)
 }

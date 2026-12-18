@@ -32,8 +32,8 @@ export const table = (
     "\n"
   )
 
-/** Milliseconds as a table shows them: to the microsecond below 10, to a tenth above. */
-export const ms = (n: number): string => n.toFixed(n < 10 ? 3 : 1)
+/** Milliseconds as a table shows them: to the microsecond below 10 either way, to a tenth beyond. */
+export const ms = (n: number): string => n.toFixed(Math.abs(n) < 10 ? 3 : 1)
 
 /** A ratio as a percentage, signed. */
 const pct = (n: number): string => `${n > 0 ? "+" : ""}${n.toFixed(1)}%`

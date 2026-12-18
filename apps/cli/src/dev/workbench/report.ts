@@ -59,6 +59,7 @@ export const Report = Schema.Struct({
   service: Schema.String,
   run: Schema.String,
   started: Schema.Finite,
+  /** How many of each the run holds, kept or not: `frames` and `marks` count every pass, not only those held. */
   counts: Schema.Struct({
     spans: Schema.Int,
     entries: Schema.Int,
@@ -115,6 +116,16 @@ const rayOf = (entry: Observe.Entry): ReadonlyArray<Ray> => {
 const marksOf = (frames: ReadonlyArray<Observe.PassFrame>): ReadonlyArray<string> =>
   Array.dedupe(Array.flatMap(frames, (f) => Array.map(f.boxes, (b) => b.id)))
 
+/** Each mark's slice, all cut from one causal graph of the run, made once and only when a mark is sliced. */
+const slicesOf = (
+  entries: ReadonlyArray<Observe.Entry>,
+  marks: ReadonlyArray<string>
+): Record<string, Observe.CausalSlice> => {
+  if (marks.length === 0) return {}
+  const index = Observe.causalIndex(entries)
+  return Record.fromEntries(Array.map(marks, (id) => [id, Observe.slice(index, id, SLICE_STEPS)] as const))
+}
+
 /** Two runs compared: by span name, as text, and as a differential flamegraph. */
 const abOf = (bundle: Observe.TraceBundle, against: NonNullable<Options["against"]>): typeof AB.Type => ({
   source: against.source,
@@ -124,10 +135,12 @@ const abOf = (bundle: Observe.TraceBundle, against: NonNullable<Options["against
     fromFile: `${bundle.service} ${bundle.run}`,
     toFile: `${against.bundle.service} ${against.bundle.run}`
   }),
-  flame: Flame.flameSvg(
-    Flame.differential(Flame.flamegraph(bundle.spans), Flame.flamegraph(against.bundle.spans)),
-    { title: `${bundle.run} to ${against.bundle.run}`, differential: true }
-  )
+  flame: bundle.spans.length === 0 && against.bundle.spans.length === 0
+    ? ""
+    : Flame.flameSvg(
+      Flame.differential(Flame.flamegraph(bundle.spans), Flame.flamegraph(against.bundle.spans)),
+      { title: `${bundle.run} to ${against.bundle.run}`, differential: true }
+    )
 })
 
 /** A run's report: everything the page shows, each list bounded. */
@@ -137,12 +150,7 @@ export const make = (bundle: Observe.TraceBundle, options: Options): Report => {
   const rays = Array.flatMap(bundle.entries, rayOf)
   const marks = marksOf(frames)
   const stats = Observe.matchStats(bundle.entries)
-  const slices = Record.fromEntries(
-    Array.map(
-      Array.take(marks, options.slices ?? (options.served === true ? 0 : SLICES)),
-      (id) => [id, Observe.slice(bundle.entries, id, SLICE_STEPS)] as const
-    )
-  )
+  const slices = slicesOf(bundle.entries, Array.take(marks, options.slices ?? (options.served === true ? 0 : SLICES)))
   return {
     title: `${bundle.service} ${bundle.run}`,
     source: options.source,
@@ -155,7 +163,7 @@ export const make = (bundle: Observe.TraceBundle, options: Options): Report => {
       dropped: bundle.dropped,
       frames: all.length,
       rays: rays.length,
-      marks: marks.length
+      marks: frames.length === all.length ? marks.length : marksOf(all).length
     },
     frames,
     rays: Array.take(rays, RAYS),

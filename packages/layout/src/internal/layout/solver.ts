@@ -240,21 +240,54 @@ export const route = <E1, R1, E2, R2>(
   )
 
 /**
- * A lookup in a solver's cache, said to the sink in effect when it takes `CACHE`: a hit when the cache holds the
- * request already (solved, or being solved), else a miss, keyed by the request's hash.
+ * A lookup asked under a sink that takes `CACHE`: the sink, bound to the asker's span, and whether the solve it waits
+ * for is the one its own lookup started (`missed`), not one the cache held or had in flight.
+ */
+interface Asking {
+  readonly sink: Observe.Sink
+  missed: boolean
+}
+
+/** The lookup asking, as the solve its miss starts sees it: none outside one, or under no sink that takes `CACHE`. */
+class Asked extends /*#__PURE__*/ Context.Reference<Asking | undefined>(
+  "effect-diagram/Layout/solver/Asked",
+  { defaultValue: () => undefined }
+) {}
+
+/** A request's cache key as the sink is told it: its hash. */
+const keyOf = (request: Solver.LayoutRequest): string => `${Hash.hash(request)}`
+
+/**
+ * The solve a cache miss starts, run once for every lookup that asks for the request while it runs: said a miss to
+ * the sink of the lookup that started it, which is no hit then. What it solves with sees no asker of its own.
+ */
+const solveMissed = (inner: Shape, request: Solver.LayoutRequest): Effect.Effect<Solver.Placed, Solver.LayoutError> =>
+  Effect.withFiber((fiber) => {
+    const asking = fiber.getRef(Asked)
+    if (asking === undefined) return inner.solve(request)
+    asking.missed = true
+    asking.sink.emit({ _tag: "CacheOp", cache: "layout/solver", op: "miss", key: keyOf(request) })
+    return Effect.provideService(inner.solve(request), Asked, undefined)
+  })
+
+/**
+ * A lookup in a solver's cache, said to the sink in effect when it takes `CACHE`: a miss when it started the solve
+ * (said by the solve, `solveMissed`), else a hit (the cache held the request, solved or being solved), said once the
+ * lookup ends, keyed by the request's hash. The cache decides which in one step, so lookups at once are told as the
+ * cache answered them: one miss, the rest hits.
  */
 const lookup = (
   cache: Cache.Cache<Solver.LayoutRequest, Solver.Placed, Solver.LayoutError>,
   request: Solver.LayoutRequest
 ) =>
-  Effect.flatMap(
-    Observe.bound(Observe.CACHE),
-    (sink) =>
-      sink === undefined ? Cache.get(cache, request) : Effect.flatMap(Cache.has(cache, request), (hit) => {
-        sink.emit({ _tag: "CacheOp", cache: "layout/solver", op: hit ? "hit" : "miss", key: `${Hash.hash(request)}` })
-        return Cache.get(cache, request)
-      })
-  )
+  Effect.flatMap(Observe.bound(Observe.CACHE), (sink) => {
+    if (sink === undefined) return Cache.get(cache, request)
+    const asking: Asking = { sink, missed: false }
+    return Effect.onExitPrimitive(Effect.provideService(Cache.get(cache, request), Asked, asking), () => {
+      if (!asking.missed) sink.emit({ _tag: "CacheOp", cache: "layout/solver", op: "hit", key: keyOf(request) })
+      return undefined
+    })
+  })
 
 /**
  * The solver a layer builds, run at most once per distinct request: equal requests (`Equal.equals`, structural on
@@ -269,7 +302,10 @@ export const singlePass = <E, R>(
     Solver.Solver,
     Effect.gen(function*() {
       const inner = yield* built(layer)
-      const cache = yield* Cache.make({ capacity, lookup: (request: Solver.LayoutRequest) => inner.solve(request) })
+      const cache = yield* Cache.make({
+        capacity,
+        lookup: (request: Solver.LayoutRequest) => solveMissed(inner, request)
+      })
       const cached: Shape = { capabilities: inner.capabilities, solve: (request) => lookup(cache, request) }
       return Solver.Solver.of(marked(cached, builtinsMark(inner)))
     })

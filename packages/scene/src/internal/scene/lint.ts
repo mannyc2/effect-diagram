@@ -269,7 +269,9 @@ const tellCheck = (
  * behind it looked at, and the overlaps found.
  */
 export const overlapsOf = (authored: Scene.Scene, sink?: Observe.Sink): ReadonlyArray<Problem.Problem> => {
-  const t0 = sink !== undefined && (sink.mask & Observe.WIDE) !== 0 ? Observe.clockOf(sink)() : 0
+  // The sink's clock, read once: absent when nothing takes the check's wide event.
+  const now = sink !== undefined && (sink.mask & Observe.WIDE) !== 0 ? Observe.clockOf(sink) : undefined
+  const t0 = now === undefined ? 0 : now()
   const scene = placed(authored)
   const out: Array<Problem.Problem> = []
   const boxes: Array<Box> = []
@@ -314,9 +316,8 @@ export const overlapsOf = (authored: Scene.Scene, sink?: Observe.Sink): Readonly
       report(out, "overlap", m, `${m.id} lies over ${shape.id}, another part's`, { related: [shape.id] })
     }
   }
-  if (sink !== undefined && (sink.mask & Observe.WIDE) !== 0) {
-    const ms = Observe.clockOf(sink)() - t0
-    tellCheck(sink, "scene/overlaps", ms, out, { marks: scene.marks.length, texts, pairs })
+  if (sink !== undefined && now !== undefined) {
+    tellCheck(sink, "scene/overlaps", now() - t0, out, { marks: scene.marks.length, texts, pairs })
   }
   return out
 }

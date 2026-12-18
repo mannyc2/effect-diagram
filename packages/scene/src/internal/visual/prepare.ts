@@ -151,7 +151,7 @@ const make = (root: Laid, look: Look.Look, cache: Cache.Store, taken: ReadonlySe
     height,
     taken,
     size: { width, height },
-    cache,
+    cache: Cache.kept(cache),
     index: Names.index(root, undefined, true),
     scene: Emit.evaluate({ root, look, width, height, taken }, {})
   })
@@ -168,8 +168,10 @@ const boxesOf = (scene: Scene.Scene): Array<Observe.Box> =>
   })
 
 /**
- * One Stage-1 pass: the prepared visual, or `undefined` when an async solve it needs has no answer yet. `sink` (the
- * options' unless given) is told the cache's answers and the relations' rounds, and the marks' boxes when it gives one.
+ * One Stage-1 pass, the `n`th of the preparation (0 unless an async layout's answers made it run again): the prepared
+ * visual, or `undefined` when an async solve it needs has no answer yet. `sink` (the options' unless given) is told
+ * the cache's answers (its dropping of the last preparation's once, on the first pass) and the relations' rounds, and
+ * the marks' boxes, as pass `n`, when it gives one.
  */
 export const pass = (
   node: N.Node,
@@ -177,9 +179,10 @@ export const pass = (
   env: Env,
   metrics: unknown,
   solves: Solves,
-  sink: Observe.Sink | undefined = options?.sink
+  sink: Observe.Sink | undefined = options?.sink,
+  n = 0
 ): Prepared | undefined => {
-  const cache = Cache.make([env.look, metrics], previousOf(options), sink)
+  const cache = Cache.make([env.look, metrics], previousOf(options), sink, n === 0)
   const ctx = { env, prefix: "", cache, solves }
   const c = { minW: 0, maxW: options?.width ?? Infinity, minH: 0, maxH: options?.height ?? Infinity }
   const root = lay(node, c, ctx)
@@ -194,7 +197,7 @@ export const pass = (
   links(root)
   const out = make(root, env.look, cache, taken)
   if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
-    sink.emit({ _tag: "PassSnapshot", stage: "visual/prepare", pass: 0, boxes: boxesOf(out.scene) })
+    sink.emit({ _tag: "PassSnapshot", stage: "visual/prepare", pass: n, boxes: boxesOf(out.scene) })
   }
   return out
 }

@@ -5,7 +5,8 @@
  * part and role (fill and stroke, their width and dash, opacity, text colour), the chrome (title, axis, grid, legend)
  * by rules that name its role, and leaves out what a rule hides. `unhonored` says each field a rule sets that the
  * type does not draw. No Schema and no Effect. Given a sink that takes `Observe.MATCH`, `paint` tells what the
- * cascade gave each mark (`RuleEval`) and each rule's tally (`MatchStat`).
+ * cascade gave each mark (`RuleEval`) and each rule's tally (`MatchStat`): the cascade's say, every mark the paint is
+ * handed, before the paint decides what each field does to it (see `traceRules`).
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
@@ -260,6 +261,14 @@ const traceMark = (
  * later rule set a field it sets again (`overridden`). A rule is named by its place in the look painted with
  * (`/rules/3`), or in the cascade (`cascade/3`) when that look does not hold it. The cascade is no rule's own work
  * (each part's style is made once and kept), so a rule's time is not told.
+ *
+ * Each say is the cascade's: which rule's value a field of a mark takes, for every mark handed to the paint, whatever
+ * the paint then does with it. A mark a rule hides is left out of the painted scene, and says `hidden` `applied` by
+ * that rule (why it is gone) beside every other field it was given; an unseen mark (opacity 0, a shape with neither
+ * fill nor stroke) is kept as drawn, and a field the paint does not set on a mark of its kind (a stroke on words, a
+ * fill on a line, a halo's) is left as drawn, yet each says what the cascade gave it. `applied` is never a claim that
+ * the paint changed the mark; `unhonored` is the one outcome the type decides (a shaping field it does not draw), and
+ * `missed` is not said here.
  */
 const traceRules = (
   sink: Observe.Sink,

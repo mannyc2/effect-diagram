@@ -43,16 +43,32 @@ const entriesIn = (kept: ReadonlyMap<number, ReadonlyArray<Entry>>): number =>
   Array.reduce(Array.fromIterable(kept.values()), 0, (n, list) => n + list.length)
 
 /**
- * A cache for one preparation, reusing a previous one's entries when they were made under the same look and metrics;
- * one made under others is dropped (`invalidate`).
+ * A cache for one pass of a preparation, reusing a previous one's entries when they were made under the same look and
+ * metrics; one made under others is dropped (`invalidate`), told on the preparation's first pass (`first`) only: a
+ * pass run again for an async layout's answers drops the same cache again.
  */
-export const make = (env: readonly [unknown, unknown], previous: Store | undefined, sink?: Observe.Sink): Store => {
+export const make = (
+  env: readonly [unknown, unknown],
+  previous: Store | undefined,
+  sink?: Observe.Sink,
+  first = true
+): Store => {
   const same = previous !== undefined && previous.env[0] === env[0] && previous.env[1] === env[1]
-  if (previous !== undefined && !same && sink !== undefined && (sink.mask & Observe.CACHE) !== 0) {
+  if (first && previous !== undefined && !same && sink !== undefined && (sink.mask & Observe.CACHE) !== 0) {
     sink.emit({ _tag: "CacheOp", cache: "visual/stage1", op: "invalidate", size: entriesIn(previous.next) })
   }
   return { env, previous: same ? previous.next : undefined, next: new Map(), sink }
 }
+
+/**
+ * The cache a preparation keeps for the next, once its pass is done: what it holds now under the look and metrics it
+ * was made with, and neither the sink its pass told nor the last preparation's entries (each it reused is copied in),
+ * so a prepared visual kept for good holds no recorder and no layouts but its own.
+ */
+export const kept = (store: Store): Store =>
+  store.previous === undefined && store.sink === undefined
+    ? store
+    : { env: store.env, previous: undefined, next: store.next }
 
 /** The nodes of a laid-out subtree. */
 const sizeOf = (l: Laid): number => Array.reduce(l.children, 1, (n, c) => n + sizeOf(c))

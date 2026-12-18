@@ -18,7 +18,9 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
+import * as Order from "effect/Order"
 import * as Record from "effect/Record"
+import * as Scheduler from "effect/Scheduler"
 import { edge, fan, grouped, node, SPACING } from "./layout-graphs.ts"
 
 type Round = Extract<Observe.Event, { readonly _tag: "EngineRound" }>
@@ -320,6 +322,31 @@ describe("the solver", () => {
       const ranks = Array.filter(entries, (e) => e.event._tag === "EngineRound" && e.event.phase === "rank")
       expect(ranks.length).toBe(1)
       expect(ranks[0]?.span).toBeDefined()
+    }).pipe(Effect.provide(Layout.singlePass(Layout.layerBuiltins))))
+
+  it.effect("two solves of one request at once: one miss, the one that solved, and one hit, however they interleave", () =>
+    Effect.gen(function*() {
+      // Each fiber yields after every step it takes, so the two take theirs in turn: neither finds the request in the
+      // cache before the other has asked for it.
+      const inner = new Scheduler.MixedScheduler("sync")
+      const turns: Scheduler.Scheduler = {
+        executionMode: inner.executionMode,
+        shouldYield: () => true,
+        makeDispatcher: () => inner.makeDispatcher()
+      }
+      const recorder = yield* record
+      const request = requestOf("layered", fan)
+      const [a, b] = yield* Effect.all([Solver.solve(request), Solver.solve(request)], { concurrency: 2 }).pipe(
+        Observe.withSink(recorder),
+        Effect.provideService(Scheduler.Scheduler, turns)
+      )
+      expect(b).toEqual(a)
+      const entries = recorder.snapshot()
+      const ops = Array.filter(Array.map(entries, (e) => e.event), (e): e is Cached => e._tag === "CacheOp")
+      expect(Array.sort(Array.map(ops, (o) => o.op), Order.String)).toEqual(["hit", "miss"])
+      expect(ops[1]?.key).toBe(ops[0]?.key)
+      // One solve ran: one run of the layered engine.
+      expect(Array.filter(entries, (e) => e.event._tag === "EngineRound" && e.event.phase === "rank")).toHaveLength(1)
     }).pipe(Effect.provide(Layout.singlePass(Layout.layerBuiltins))))
 
   it.effect("solveAll says each batch it gathers, and answers as it does unobserved", () =>

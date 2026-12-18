@@ -522,7 +522,7 @@ const prepareWith = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare")(
     const sink = options?.sink ?? (yield* Observe.bound(Observe.PASS | Observe.CACHE | Observe.SOLVER))
     const solves: { known: Array<Prep.Solve>; pending: Array<Prep.Solve> } = { known: [], pending: [] }
     for (let n = 0; n < Prep.PASSES; n++) {
-      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves, sink))
+      const out = Prep.attempt(() => Prep.pass(node, options, env, metrics, solves, sink, n))
       if (Result.isFailure(out)) return yield* out.failure
       if (out.success !== undefined) return out.success
       for (const ask of Prep.asked(solves)) solves.known.push({ ...ask, result: yield* answer(ask) })

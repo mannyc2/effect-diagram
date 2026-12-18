@@ -16,6 +16,7 @@ import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 
@@ -107,6 +108,23 @@ layer(Testing.TestTextMetrics.layer())("Look.paint, observed", (it) => {
       expect(Array.every(heads, (e) => e._tag === "RuleEval" && e.outcome === "applied")).toBe(true)
     }))
 
+  it.effect("says the cascade's say on a mark a rule hides: hidden, by that rule, beside the rest, though it is gone", () =>
+    Effect.gen(function*() {
+      const scene = yield* flowchart
+      const hiding = Look.merge(Look.standard, {
+        rules: [{ when: { role: "node" }, set: { fill: "accent" } }, { when: { ids: ["n3"] }, set: { hidden: true } }]
+      })
+      const kept = yield* recorder
+      const painted = Look.paint(scene, Look.stylesOf(hiding, "flowchart", keyings, model), hiding, [], kept)
+      expect(Array.some(scene.marks, (m) => m.id === "nodes/n3")).toBe(true)
+      expect(Array.some(painted.marks, (m) => m.part === "nodes/n3")).toBe(false)
+      const says = Array.flatMap(
+        eventsOf(kept),
+        (e) => e._tag === "RuleEval" && e.target === "nodes/n3" ? [[e.rule, e.property, e.outcome]] : []
+      )
+      expect(says).toEqual([["/rules/0", "fill", "applied"], ["/rules/1", "hidden", "applied"]])
+    }))
+
   it.effect("with no sink, or one that takes no match, the paint is the same and nothing is told", () =>
     Effect.gen(function*() {
       const scene = yield* flowchart
@@ -122,6 +140,24 @@ const measure = Text.measureBuiltin
 /** Words in a row, each its own text, with its word for its id. */
 const words = (ws: ReadonlyArray<string>) =>
   Visual.row(Array.map(ws, (w) => Visual.text(w).pipe(Visual.withId(w))), { gap: 8 })
+
+/**
+ * Whether `target` can be reached from `root` by its fields, a map's keys and values and a set's members: what keeping
+ * `root` keeps alive (a function's closure aside, which no walk can enter).
+ */
+const reaches = (root: unknown, target: unknown): boolean => {
+  const seen = new Set<object>()
+  const todo: Array<unknown> = [root]
+  for (let u = todo.pop(); u !== undefined || todo.length > 0; u = todo.pop()) {
+    if (u === target) return true
+    if (!Predicate.isObject(u) || seen.has(u) || ArrayBuffer.isView(u)) continue
+    seen.add(u)
+    if (u instanceof Map) { for (const [k, v] of u) todo.push(k, v) }
+    else if (u instanceof Set) { for (const v of u) todo.push(v) }
+    else for (const key of Reflect.ownKeys(u)) todo.push(Reflect.get(u, key))
+  }
+  return false
+}
 
 /** An align across subtrees in a centred column, which centres again what the align moves: it settles in rounds. */
 const centred = () => {
@@ -198,6 +234,50 @@ describe("Visual's preparation, observed", () => {
           const b = Scene.bounds([m])
           expect(boxes[i]).toMatchObject({ x: b.x, y: b.y, w: b.width, h: b.height })
         })
+      }))
+
+    it.effect("a preparation kept holds neither the sink it told nor the last preparation's cache", () =>
+      Effect.gen(function*() {
+        const kept = yield* recorder
+        const first = Result.getOrThrow(Visual.prepareSync(words(["alpha", "beta"]), { measure, sink: kept }))
+        expect(reaches(first, kept)).toBe(false)
+        // What the next reuses of the last it copies into its own cache: the last one's it does not hold.
+        const last = Reflect.get(first, "cache")
+        const second = Result.getOrThrow(
+          Visual.prepareSync(words(["alpha", "beta", "gamma"]), { measure, previous: first, sink: kept })
+        )
+        expect(Array.filter(eventsOf(kept), (e) => e._tag === "CacheOp" && e.op === "hit")).toHaveLength(2)
+        expect(reaches(second, kept)).toBe(false)
+        expect(Predicate.isObject(last) && reaches(second, Reflect.get(last, "next"))).toBe(false)
+      }))
+
+    it.effect("an async layout's answer runs the pass again: the last cache dropped once, the boxes said of its pass", () =>
+      Effect.gen(function*() {
+        const beside = Visual.customLayout({
+          key: "beside",
+          version: 1,
+          children: [
+            { id: "a", visual: Visual.rect({ width: 30, height: 10 }) },
+            { id: "b", visual: Visual.rect({ width: 20, height: 10 }) }
+          ],
+          solve: () =>
+            Effect.succeed({
+              size: { width: 60, height: 10 },
+              positions: new Map([["a", { x: 0, y: 0 }], ["b", { x: 40, y: 0 }]])
+            })
+        })
+        const first = yield* Visual.prepare(beside)
+        const kept = yield* recorder
+        const other = Look.merge(Look.standard, { name: "other" })
+        const again = yield* Visual.prepare(beside, { previous: first, look: other, sink: kept })
+        expect(again.scene).toEqual((yield* Visual.prepare(beside, { previous: first, look: other })).scene)
+        // Pass 0 asks for the answer and pass 1 gives the preparation: the cache made under the last look is dropped
+        // once, on pass 0, and the boxes are pass 1's.
+        const events = eventsOf(kept)
+        const ops = Array.flatMap(events, (e) => (e._tag === "CacheOp" ? [e.op] : []))
+        expect(Array.filter(ops, (op) => op === "invalidate")).toHaveLength(1)
+        const snaps = Array.flatMap(events, (e) => (e._tag === "PassSnapshot" ? [[e.stage, e.pass]] : []))
+        expect(snaps).toEqual([["visual/prepare", 1]])
       }))
 
     it.effect("Visual.prepare reads the sink in effect, and files what it tells under its span", () =>

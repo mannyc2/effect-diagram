@@ -126,6 +126,8 @@ export {
 export {
   assertTrace,
   CacheRow,
+  type CausalIndex,
+  causalIndex,
   CausalSlice,
   count,
   GeometryDiff,

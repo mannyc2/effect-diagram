@@ -81,7 +81,8 @@ const interruptedOnly = (span: Tracer.Span): boolean =>
 
 /**
  * A span that ended, as a bundle holds it. A span that ended in an interruption alone is not a failure, as Effect's
- * OTLP exporter sets it: it is `ok`, with the attribute `effect.fiber.interrupted`.
+ * OTLP exporter sets it: it is `ok`, with the attribute `effect.fiber.interrupted`. Its length is never negative: an
+ * end before its start (a clock set back) is a span of none. Its events keep their times as told, before it or not.
  */
 export const spanDataOf = (span: Tracer.Span, endTime: bigint, told: ReadonlyArray<Told>): SpanData => {
   const start = span.status.startTime
@@ -95,7 +96,7 @@ export const spanDataOf = (span: Tracer.Span, endTime: bigint, told: ReadonlyArr
     id: span.spanId,
     ...(parent === undefined ? {} : { parent: parent.spanId }),
     start: msOf(start),
-    ms: Number(endTime - start) / 1_000_000,
+    ms: Math.max(0, Number(endTime - start) / 1_000_000),
     ok: span.status._tag !== "Ended" || Exit.isSuccess(span.status.exit) || interrupted,
     attrs: interrupted ? { ...attrs, "effect.fiber.interrupted": true } : attrs,
     ...(told.length === 0 ? {} : {
@@ -126,6 +127,9 @@ export class Capture {
   private readonly kept: Array<SpanData | undefined>
   private head = 0
   private ended = 0
+  private refused = 0
+  /** While its recorder is frozen, when the last event it kept was: what a span open at the freeze began by. */
+  private frozenAt: number | undefined = undefined
 
   constructor(options: CaptureOptions, recorder: FlightRecorder, started: number) {
     this.service = options.service
@@ -138,16 +142,29 @@ export class Capture {
     this.kept = Array.allocate<SpanData>(this.capacity)
   }
 
-  /** Keeps a span that ended, over the oldest once full. */
+  /**
+   * Keeps a span that ended, over the oldest once full. While its recorder is frozen, so what led to the trigger stays,
+   * a span begun after the freeze is kept only into room the ring has, else counted as lost; a span open at the freeze
+   * (the one that failed, and those holding it) is kept as ever.
+   */
   keep(span: SpanData): void {
+    if (this.recorder.frozen) {
+      this.frozenAt ??= this.recorder.tail(1)[0]?.at ?? -Infinity
+      if (this.ended >= this.capacity && span.start > this.frozenAt) {
+        this.refused++
+        return
+      }
+    } else {
+      this.frozenAt = undefined
+    }
     this.kept[this.head] = span
     this.head = this.head + 1 === this.capacity ? 0 : this.head + 1
     this.ended++
   }
 
-  /** The spans it lost, overwritten once full. */
+  /** The spans it lost: overwritten once full, and begun after its recorder froze with no room left for them. */
   get spansDropped(): number {
-    return Math.max(0, this.ended - this.capacity)
+    return Math.max(0, this.ended - this.capacity) + this.refused
   }
 
   /** The spans it keeps, the oldest first. */
@@ -190,11 +207,23 @@ export class Capture {
     this.kept.fill(undefined)
     this.head = 0
     this.ended = 0
+    this.refused = 0
+    this.frozenAt = undefined
     this.recorder.clear()
   }
 }
 
-/** A span of the tracer underneath, kept by its capture when it ends, its events with it. */
+/** The category of the case a span event's name says (`ed.obs.<Tag>`): 0 for a name that says none. */
+const categoryOfName = (name: string): number => {
+  const categories: Readonly<Record<string, number>> = CATEGORY_OF
+  const tag = String.slice(name, SPAN_EVENT_PREFIX.length)
+  return Record.has(categories, tag) ? categories[tag] ?? 0 : 0
+}
+
+/**
+ * A span of the tracer underneath, kept by its capture when it ends, its events with it; a span not sampled is not
+ * kept, as an exporter drops it. Once it ends it takes no more events and lets go of those it held.
+ */
 class Captured implements Tracer.Span {
   readonly _tag = "Span"
   readonly inner: Tracer.Span
@@ -238,22 +267,28 @@ class Captured implements Tracer.Span {
     const was = this.inner.status._tag === "Ended"
     this.inner.end(endTime, exit)
     if (was) return
-    this.capture.keep(spanDataOf(this.inner, endTime, this.told ?? []))
+    const told = this.told ?? []
+    this.told = undefined
+    if (this.inner.sampled) this.capture.keep(spanDataOf(this.inner, endTime, told))
   }
   attribute(key: string, value: unknown): void {
     this.inner.attribute(key, value)
   }
+  /**
+   * An event on the span: an `ed.obs.*` one decoded and kept as the recorder's, only when the recorder takes its case;
+   * any other held for the span's data, when it is sampled. None once the span has ended.
+   */
   event(name: string, startTime: bigint, attributes?: Record<string, unknown>): void {
     this.inner.event(name, startTime, attributes)
+    if (this.inner.status._tag === "Ended") return
     if (String.startsWith(name, SPAN_EVENT_PREFIX)) {
       const recorder = this.capture.recorder
+      if ((recorder.mask & categoryOfName(name)) === 0) return
       const event = fromSpanEvent(name, attributes ?? {})
-      if (event !== undefined && (recorder.mask & CATEGORY_OF[event._tag]) !== 0) {
-        recorder.emit(event, { trace: this.inner.traceId, span: this.inner.spanId })
-      }
+      if (event !== undefined) recorder.emit(event, { trace: this.inner.traceId, span: this.inner.spanId })
       return
     }
-    ;(this.told ??= []).push([name, startTime, attributes])
+    if (this.inner.sampled) (this.told ??= []).push([name, startTime, attributes])
   }
   addLinks(links: ReadonlyArray<Tracer.SpanLink>): void {
     this.inner.addLinks(links)

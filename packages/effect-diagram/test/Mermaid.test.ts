@@ -41,6 +41,12 @@ const reasonOf = (text: string, options?: Parameters<typeof read>[1]) => {
 }
 const messages = (problems: ReadonlyArray<Problem.Problem>) => Array.map(problems, (p) => p.message)
 
+const ofFailure = (text: string) => {
+  const reason = reasonOf(text)
+  if (reason._tag !== "Unreadable") throw new Error(reason._tag)
+  return reason.problems
+}
+
 const decodeMermaid = Schema.decodeResult(mermaid.codec)
 const encodeMermaid = Schema.encodeUnknownResult(mermaid.codec)
 
@@ -90,6 +96,43 @@ describe("Mermaid", () => {
       }]
     })
     expect(reasonOf("  \n")).toMatchObject({ problems: [{ message: "the text names no diagram type" }] })
+  })
+
+  it("dispatches a list by the codecs it holds at each read(codecs), changed in place or not", () => {
+    const codecs: Array<Mermaid.Codec<any>> = [flowchart]
+    const before = Mermaid.read(codecs)
+    expect(Result.isFailure(before("toy\n"))).toBe(true)
+    codecs[0] = mermaid
+    expect(Result.getOrThrow(Mermaid.read(codecs)("toy\n")).type).toBe("toy")
+    expect(Result.getOrThrow(before("flowchart LR\n a --> b\n")).type).toBe("flowchart")
+    codecs.unshift({ ...flowchart, keyword: "toy", keywords: ["toy"] })
+    expect(Result.getOrThrow(Mermaid.read(codecs)("toy\n a --> b\n")).type).toBe("flowchart")
+  })
+
+  it("finds the first word past front matter and directives, and hands the reader the whole text", () => {
+    const seen: Array<string> = []
+    const held: Mermaid.Codec<any> = {
+      ...flowchart,
+      parseBody: (text, budget) => {
+        seen.push(text)
+        return flowchart.parseBody(text, budget)
+      }
+    }
+    const texts = Array.map([
+      "\n\n",
+      "---\r\ntitle: T\r\n---\r\n",
+      "---\ndescription: |\n  toy\n  ---\n---\n",
+      "%%{init: {\n\"a\": 1\n}}%%\n%% toy\n",
+      "---\ntitle: T\n---\n%%{wrap}%%\n\n"
+    ], (head) => `${head}flowchart LR\n a --> b\n`)
+    for (const text of texts) expect(Mermaid.read([held])(text)).toEqual(flowchart.parseBody(text))
+    expect(seen).toEqual(texts)
+    // With no word to pick a reader, the front matter's and directives' own errors are the failure's.
+    expect(messages(ofFailure("---\n- a\n---\n%%{init: 3}%%\n"))).toEqual([
+      "the front matter must be a YAML mapping",
+      "the init directive must be a YAML mapping"
+    ])
+    expect(messages(ofFailure("---\n- a\n---\nnope\n"))).toEqual(["no reader here takes nope"])
   })
 
   it("merges %%{init}%% and %%{wrap}%% into front matter config and blames directive unread keys on the directive", () => {

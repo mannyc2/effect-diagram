@@ -72,7 +72,9 @@ type Dirs = {
 }
 const START: Span = { line: 1, column: 1, endLine: 1, endColumn: 1 }
 const CORE = ["title", "description", "layout", "look"]
+const NEWLINE = /\r?\n/
 const FENCE = /^[ \t]*---[ \t]*$/
+const DIRECTIVE = /^\s*%%\{/
 const BLOCK_SCALAR = /(?:^[^#]*?:\s*|\s*-\s+)[|>][+-]?\d*[+-]?\s*(?:#.*)?$/
 const YAML_ESC = /\\(?:["\\/bfnrt0aveN_LP ]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})|[\\"]/g
 
@@ -109,23 +111,27 @@ const foldQuoted = (yaml: string): string => {
   return Array.join(out, "\n")
 }
 
-const frontOf = (text: string): Front => {
-  const raw = String.split(text, /\r?\n/)
+/** The lines of the front matter's two fences, the YAML between them not read; undefined for a text with none. */
+const fencesOf = (raw: ReadonlyArray<string>): { readonly start: number; readonly end: number } | undefined => {
   const top = Array.findFirstIndex(raw, (l) => String.trim(l) !== "")
-  if (Option.isNone(top) || !FENCE.test(raw[top.value] ?? "")) {
-    return { front: {}, body: text, span: undefined, problems: [] }
-  }
+  if (Option.isNone(top) || !FENCE.test(raw[top.value] ?? "")) return undefined
   const start = top.value
   let block: number | undefined = undefined
-  let end: number = -1
-  for (let i = start + 1; i < raw.length && end < 0; i++) {
+  for (let i = start + 1; i < raw.length; i++) {
     const l = raw[i] ?? ""
     const indent = l.length - String.trimStart(l).length
     if (block !== undefined && (String.trim(l) === "" || indent > block)) continue
+    if (FENCE.test(l)) return { start, end: i }
     block = BLOCK_SCALAR.test(l) ? indent : undefined
-    if (FENCE.test(l)) end = i
   }
-  if (end < 0) return { front: {}, body: text, span: undefined, problems: [] }
+  return undefined
+}
+
+const frontOf = (text: string): Front => {
+  const raw = String.split(text, NEWLINE)
+  const fences = fencesOf(raw)
+  if (fences === undefined) return { front: {}, body: text, span: undefined, problems: [] }
+  const { start, end } = fences
   const span = spanOf(start + 1, end + 1, 4)
   const inner = Array.join(raw.slice(start + 1, end), "\n")
   const body = String.repeat("\n", end + 1) + Array.join(raw.slice(end + 1), "\n")
@@ -167,24 +173,44 @@ const markOrigins = (origins: Map<string, Origin>, v: unknown, path: string, ori
   for (const [k, child] of Record.toEntries(v)) markOrigins(origins, child, `${path}.${k}`, origin)
 }
 
+/** The line that closes the directive opened at line `from`; undefined when none does. */
+const closeOf = (raw: ReadonlyArray<string>, from: number): number | undefined => {
+  for (let i = from; i < raw.length; i++) if (String.includes(raw[i] ?? "", "}%%")) return i
+  return undefined
+}
+
+/**
+ * The line of a text's first word: the first past the front matter, the directives, the blank lines and the comments.
+ * It reads no YAML, so `read` picks a reader by it and leaves the front matter and directives to that reader.
+ */
+const headOf = (raw: ReadonlyArray<string>): number | undefined => {
+  for (let i = (fencesOf(raw)?.end ?? -1) + 1; i < raw.length; i++) {
+    const l = raw[i] ?? ""
+    if (DIRECTIVE.test(l)) {
+      const end = closeOf(raw, i)
+      if (end === undefined) return undefined
+      i = end
+    } else if (String.hasNonWhitespace(l) && !String.startsWith(String.trimStart(l), "%%")) return i
+  }
+  return undefined
+}
+
 /** Single- and multi-line `%%{init}%%`, `%%{initialize}%%`, `%%{wrap}%%` merged into one config record. */
 const directives = (body: string): Dirs => {
   let config: Rec = {}
   const origins = new Map<string, Origin>()
   const problems: Array<Prob> = []
-  const raw = String.split(body, /\r?\n/)
+  const raw = String.split(body, NEWLINE)
   const out = [...raw]
   for (let i = 0; i < raw.length; i++) {
-    if (!/^\s*%%\{/.test(raw[i] ?? "")) continue
-    let j = i
-    while (j < raw.length && !String.includes(raw[j] ?? "", "}%%")) j++
-    const closed = j < raw.length
-    const end = closed ? j : raw.length - 1
+    if (!DIRECTIVE.test(raw[i] ?? "")) continue
+    const close = closeOf(raw, i)
+    const end = close ?? raw.length - 1
     const at = spanOf(i + 1, end + 1, (raw[end] ?? "").length + 1)
     const block = Array.join(raw.slice(i, end + 1), "\n")
     out.fill("", i, end + 1)
     i = end
-    if (!closed) {
+    if (close === undefined) {
       problems.push(prob("syntax", "the directive is not closed", at))
       break
     }
@@ -293,7 +319,11 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     }
     return doc
   }
-  const read = (f: Front, d: Dirs, budget: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
+  const read = (text: string, budget: Budget): Result.Result<Read<M>, Problem.DiagramError> => {
+    const long = tooLong(text, budget)
+    if (long) return long
+    const f = frontOf(text)
+    const d = directives(f.body)
     const cfg = Record.has(f.front, "config") ? f.front["config"] : undefined
     const front = Record.isEmptyRecord(d.config)
       ? f.front
@@ -341,8 +371,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     new SchemaIssue.InvalidValue({ message, "diagram/code": code }, input)
   const codec: Schema.Codec<M, string> = Schema.String.pipe(Schema.decodeTo(Schema.toType(diagram.schema), {
     decode: SchemaGetter.transformEffect((text: string) => {
-      const f = frontOf(text)
-      const r = tooLong(text, undefined) ?? read(f, directives(f.body), undefined)
+      const r = read(text, undefined)
       if (Result.isSuccess(r)) return Effect.succeed(r.success.model)
       const why = r.failure.reason
       const [msg, code] = why._tag === "TooLarge"
@@ -365,21 +394,21 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
     ignoreCase: grammar.ignoreCase === true,
     codec,
     diagram,
-    parseBody: (text, budget) => {
-      const f = frontOf(text)
-      return tooLong(text, budget) ?? read(f, directives(f.body), budget)
-    },
+    parseBody: read,
     printBody: write
   }
 }
 
+// oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
+type Codecs = ReadonlyArray<Codec<any>>
+/** Picks the codec a text's first word names. */
+type ReaderOf = (word: string) => Option.Option<Codec<unknown>>
+
 /**
  * The reader for a text's first word: the first of `codecs` with a keyword that is the word or, for a grammar that
- * ignores case, the word in any case. Built once per `read(codecs)`: a text costs two lookups, not a scan of every
- * codec's keywords.
+ * ignores case, the word in any case. A text costs two lookups, not a scan of every codec's keywords.
  */
-// oxlint-disable-next-line typescript/no-explicit-any -- declared: one read takes every type's codec
-const readerFor = (codecs: ReadonlyArray<Codec<any>>): (word: string) => Option.Option<Codec<unknown>> => {
+const dispatch = (codecs: Codecs): ReaderOf => {
   // Each keyword's first codec: as written, and lowercased for the grammars that ignore case.
   const exact = new Map<string, number>()
   const folded = new Map<string, number>()
@@ -394,6 +423,24 @@ const readerFor = (codecs: ReadonlyArray<Codec<any>>): (word: string) => Option.
     const i = Math.min(exact.get(word) ?? Infinity, folded.get(String.toLowerCase(word)) ?? Infinity)
     return i === Infinity ? Option.none() : Option.fromNullishOr(codecs[i])
   }
+}
+
+/** Each list's dispatch, with the codecs it was built from. */
+const dispatches = /*#__PURE__*/ new WeakMap<Codecs, { readonly codecs: Codecs; readonly readerOf: ReaderOf }>()
+
+/**
+ * The dispatch of a list, built once while the list holds the same codecs: one changed in place since is built again,
+ * so the cache only saves work (PAT-19).
+ */
+const readerFor = (codecs: Codecs): ReaderOf => {
+  const known = dispatches.get(codecs)
+  if (known?.codecs.length === codecs.length && Array.every(known.codecs, (c, i) => c === codecs[i])) {
+    return known.readerOf
+  }
+  const held = [...codecs]
+  const readerOf = dispatch(held)
+  dispatches.set(codecs, { codecs: held, readerOf })
+  return readerOf
 }
 
 /**
@@ -411,22 +458,19 @@ export const read = (
   ): Result.Result<Read<unknown>, Problem.DiagramError> => {
     const long = tooLong(text, options?.budget)
     if (long) return long
-    const f = frontOf(text)
-    const d = directives(f.body)
-    const ls = String.split(d.body, "\n")
-    const at = Array.findFirstIndex(ls, (l) => {
-      const t = String.trim(l)
-      return t !== "" && !String.startsWith(t, "%%")
-    })
-    const line = Option.match(at, { onNone: () => "", onSome: (i) => ls[i] ?? "" })
+    const raw = String.split(text, NEWLINE)
+    const at = headOf(raw)
+    const line = at === undefined ? "" : raw[at] ?? ""
     const word = /^[\w-]+/.exec(String.trim(line))?.[0] ?? ""
     const reader = readerOf(word)
     if (Option.isSome(reader)) return reader.value.parseBody(text, options?.budget)
-    const prior = Array.filter([...f.problems, ...d.problems], Problem.isError)
-    if (Option.isNone(at) && prior[0] !== undefined) {
-      return failWith(new Problem.Unreadable({ problems: [prior[0], ...prior.slice(1)] }))
+    if (at === undefined) {
+      // No reader takes the text, so what its front matter and directives say is read here.
+      const f = frontOf(text)
+      const [first, ...rest] = Array.filter([...f.problems, ...directives(f.body).problems], Problem.isError)
+      if (first !== undefined) return failWith(new Problem.Unreadable({ problems: [first, ...rest] }))
     }
-    const span = Option.match(at, { onNone: () => START, onSome: (i) => spanOf(i + 1, i + 1, line.length + 1) })
+    const span = at === undefined ? START : spanOf(at + 1, at + 1, line.length + 1)
     return failWith(
       new Problem.Unreadable({
         problems: [

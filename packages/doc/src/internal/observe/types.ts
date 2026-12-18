@@ -85,8 +85,8 @@ export interface Sink {
 
 /**
  * The name of a span event that carries an `Event` (`ed.obs.DragFrame`): its attributes are the event's fields. A
- * package that may not import this one (the drag, LAY-02) says what it does so, on the span it runs in, and a host's
- * tracer tap turns each back into the event (`fromSpanEvent`).
+ * host whose code has only a tracer says what it does so, on the span it runs in, and a tracer tap turns each back
+ * into the event (`fromSpanEvent`). The library's own packages hand their events to the sink (`Current`) instead.
  */
 export const SPAN_EVENT_PREFIX = "ed.obs."
 
@@ -389,7 +389,7 @@ export interface SpanEventForm {
 const isRecordField = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
 /**
- * An event as the span event a package that may not import this one records instead (`SPAN_EVENT_PREFIX`). A field
+ * An event as the span event code with a tracer and no sink records instead (`SPAN_EVENT_PREFIX`). A field
  * that is `undefined` is left out, as the event's codec leaves out an optional field that is absent.
  */
 export const toSpanEvent = (event: Event): SpanEventForm => {

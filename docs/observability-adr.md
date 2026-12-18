@@ -36,7 +36,7 @@ Every architectural decision below is verified against live repo gates:
 2. **`boundary.test.ts` (`LAY-08`):** `packages/*/src/**` MUST NOT import `node:*`, `bun:*`, `@effect/platform-*`, or touch `process`, `Bun`, `fetch`.
 3. **`runs.test.ts`:** `Effect.runSync` / `runSyncExit` banned in `packages/*/src/**` (except `doc/src/Data.ts`).
 4. **`layers.test.ts` (`LAY-01..07`, `PAT-19`/`PAT-20`):**
-   - `doc: []`, `text: []`, `scene: ["doc", "text"]`, `layout: ["doc", "text", "scene"]`, `render: ["doc", "text", "scene"]`, `morph: ["doc", "text", "scene"]`, `motion: ["doc", "text", "scene", "morph"]`, `drag: ["scene", "morph"]`, `core: ["doc", ..., "drag"]`, `board/agent/cli/testing` at Layer 5.
+   - `doc: []`, `text: []`, `scene: ["doc", "text"]`, `layout: ["doc", "text", "scene"]`, `render: ["doc", "text", "scene"]`, `morph: ["doc", "text", "scene"]`, `motion: ["doc", "text", "scene", "morph"]`, `drag: ["scene", "morph"]` (and of `doc`, `Observe` alone: `MAY_MODULES`), `core: ["doc", ..., "drag"]`, `board/agent/cli/testing` at Layer 5.
    - New files under `packages/<group>/src/` must be registered in `PLACES` (`layers.test.ts`), mirrored 1-to-1 in `packages/effect-diagram/src/` and `package.json`, and listed in `etc/files.txt`.
    - Strict lint: `max-lines: 800`, `max-lines-per-function: 200`, `max-depth: 4`, `complexity: 20`, `one-var: "never"`, `no-module-let`, `no-unbounded-module-collection`, `consistent-type-assertions: "never"`, `no-explicit-any`, `no-non-null-assertion`.
 5. **`curation-diff.ts`:** Existing curated modules (`specs/curation/01..05.md`) MUST NOT gain unrecorded exports (and `specs/curation/*` MUST NOT be edited). Brand-new modules not listed in curation sheets pass cleanly.
@@ -175,7 +175,7 @@ interface Sink {
 | `emit(event)`, `wide(unit, fields, options?)`                        | The Effect-side helpers: an event, and a wide event whose fields are made only when the sink takes `WIDE`.                                                                                                                        |
 | `enabled`, `bind`, `narrow`, `tee`                                   | The inline check as a function, and sinks that wrap others; each hands on `now` and `freeze`.                                                                                                                                     |
 | `clockOf(sink)`                                                      | The duration clock plain code times its work by, in ms from an arbitrary origin: `performance.now()` when the sink keeps the live clock or none, the sink's own otherwise (a `TestClock` in tests).                               |
-| `SPAN_EVENT_PREFIX`, `toSpanEvent`, `fromSpanEvent`, `SpanEventForm` | An event as a span event named `ed.obs.<Tag>`, for the drag (which may not import `doc`), and back.                                                                                                                               |
+| `SPAN_EVENT_PREFIX`, `toSpanEvent`, `fromSpanEvent`, `SpanEventForm` | An event as a span event named `ed.obs.<Tag>`, for code with a tracer and no sink, and back.                                                                                                                                      |
 
 An event is filed under the span it was made in. A span the tracer made off (`without`,
 `Effect.withTracerEnabled(false)`) files none: the event carries no trace or span.

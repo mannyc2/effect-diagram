@@ -1,7 +1,8 @@
 /**
  * The layers of docs/layout.md, checked. Each group is a package, `packages/<group>`, published as
  * `@effect-diagram/<group>`, and every file under its `src/` belongs to that group (LAY-02, LAY-04). A group imports
- * only the groups its row lists, by package name and never their `internal/` modules (LAY-02, LAY-05). Each package's
+ * only the groups its row lists, or a single module of another group its row names (`MAY_MODULES`), by package name and
+ * never their `internal/` modules (LAY-02, LAY-05). Each package's
  * package.json declares the workspace packages its code imports, and the code imports nothing the package.json doesn't
  * declare; so does each example's (examples/), and an example imports only `effect-diagram/<entry>`, `effect/<module>`
  * and its own files. The umbrella, `effect-diagram`, only re-exports (LAY-03). Every `pattern-exception` comment
@@ -12,7 +13,7 @@
  * shrinks: a violation not on it fails the test, and so does an entry that no longer occurs, until it is deleted.
  */
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
-import { describe, expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -144,13 +145,25 @@ const MAY: Readonly<Record<Group, ReadonlyArray<Group>>> = {
   core: ["doc", "grammar", "scale", "text", "scene", "layout", "morph", "motion", "drag"],
   types: TO_CORE,
   // No Part, Patch, Layout or Text (spec 04 §2, PAT-19), and no motion (spec 03 §1.6): the clock helpers fail with
-  // the drag's own `Drag.Unreachable`.
+  // the drag's own `Drag.Unreachable`. Of doc, `Observe` alone (`MAY_MODULES`).
   drag: ["scene", "morph"],
   board: TO_CORE,
   agent: TO_CORE,
   cli: [...TO_CORE, "types", "agent"],
   testing: [...TO_CORE, "board", "agent"]
 }
+
+/**
+ * Single modules a group may import of a group its `MAY` row leaves out, each by its whole specifier: no other module of
+ * that group comes with it. The drag says what it does as `Observe`'s typed events, and knows nothing of doc's model.
+ */
+const MAY_MODULES: Readonly<Partial<Record<Group, ReadonlyArray<string>>>> = {
+  drag: [`${SCOPE}doc/Observe`]
+}
+
+/** Whether group `from` may import `specifier`, a module of group `to`: by its row, or by the module's own name. */
+const mayImport = (from: Group, to: Group, specifier: string): boolean =>
+  to === from || MAY[from].includes(to) || (MAY_MODULES[from] ?? []).includes(specifier)
 
 /**
  * Today's violations, each with the plan phase that removes it. `LAY-02 a -> b`: group `a` imports group `b`, which
@@ -352,7 +365,7 @@ const violations = (edges: Effect.Success<typeof graph>): ReadonlyMap<string, Re
       if (!String.startsWith(specifier, SCOPE)) continue
       const [to, ...entry] = String.split(String.replace(specifier, SCOPE, ""), "/")
       if (!isGroup(to)) add(`LAY-02 ${from} -> ${to}`, where)
-      else if (to !== from && !MAY[from].includes(to)) add(`LAY-02 ${from} -> ${to}`, where)
+      else if (!mayImport(from, to, specifier)) add(`LAY-02 ${from} -> ${to}`, where)
       if (entry[0] === "internal") add(`LAY-05 ${from} -> ${to}`, where)
     }
   }
@@ -576,5 +589,22 @@ describe("the layers (docs/layout.md)", () => {
         expect(rules["complexity"]).toEqual(["error", { max: 20 }])
         expect(Array.filter(overrides, (o) => Record.has(o.rules, "complexity"))).toEqual([])
       }))
+  })
+})
+
+describe("a single module a group may import of another (`MAY_MODULES`)", () => {
+  it("lets the drag import doc's Observe, and no other module of doc or of a group its row leaves out (LAY-02)", () => {
+    const keysOf = (from: Group, specifier: string) => [...violations([[[from, "x.ts"], [specifier]]]).keys()]
+    expect(keysOf("drag", `${SCOPE}doc/Observe`)).toEqual([])
+    for (const name of ["Part", "Patch", "Data", "Problem", "Digest", "Kernel", "Order", "GraphView", "Observe/x"]) {
+      expect(keysOf("drag", `${SCOPE}doc/${name}`), name).toEqual(["LAY-02 drag -> doc"])
+    }
+    expect(keysOf("drag", `${SCOPE}doc`)).toEqual(["LAY-02 drag -> doc"])
+    expect(keysOf("drag", `${SCOPE}doc/internal/observe/types`)).toEqual(["LAY-02 drag -> doc", "LAY-05 drag -> doc"])
+    for (const [to, name] of [["layout", "Layout"], ["text", "Text"], ["motion", "Motion"], ["core", "Diagram"]]) {
+      expect(keysOf("drag", `${SCOPE}${to}/${name}`)).toEqual([`LAY-02 drag -> ${to}`])
+    }
+    // It is the drag's alone: a group with no row for doc still may not.
+    expect(keysOf("text", `${SCOPE}doc/Observe`)).toEqual(["LAY-02 text -> doc"])
   })
 })

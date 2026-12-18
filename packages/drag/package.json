@@ -46,6 +46,7 @@
     "prepack": "bun ../../bench/build.ts @effect-diagram/drag"
   },
   "dependencies": {
+    "@effect-diagram/doc": "workspace:*",
     "@effect-diagram/morph": "workspace:*",
     "@effect-diagram/scene": "workspace:*"
   },

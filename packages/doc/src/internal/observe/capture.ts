@@ -3,9 +3,9 @@
  * be read as one `TraceBundle` (for `toPerfetto`, `toSpeedscope`, the slicer and the dev tools' workbench).
  *
  * A `Capture` holds a flight recorder (the sink, `Current`) and a ring of the spans that ended. `tracer(inner)` wraps
- * the tracer in effect so each span that ends is also kept here, its events with it; and an event a package that may
- * not import this one records on its span (`ed.obs.<Tag>`, `toSpanEvent`) is decoded back (`fromSpanEvent`) and kept
- * as the recorder's own, filed under that span. `layerCapture` puts all three in effect: the capture, its recorder as
+ * the tracer in effect so each span that ends is also kept here, its events with it; and an event that code with no sink
+ * records on its span (`ed.obs.<Tag>`, `toSpanEvent`) is decoded back (`fromSpanEvent`) and kept as the recorder's
+ * own, filed under that span. `layerCapture` puts all three in effect: the capture, its recorder as
  * the sink, and the wrapped tracer. Nothing here reads a file or the environment: a host writes what `bundle` gives.
  */
 import * as Array from "effect/Array"

@@ -10,9 +10,10 @@
  * the scene on screen stays till the new epoch's own comes in, and then what the edit moved eases there (`reflow.ts`)
  * on the drag's time: the newest sample's `t`, run on by the `Clock` since it was handled, so that a reflow goes on
  * while the pointer sends nothing, and on the samples' time alone where the clock stands still (as the feel laws run
- * it). A timer posts the actor a tick a frame meanwhile; the reflow holds nothing unsettled. Where a tracer that keeps
- * spans is in effect as the actor starts, the session, each pointer batch and each render are spans, and what each
- * does is told on them (`trace.ts`); with none, each such site is one comparison.
+ * it). A timer posts the actor a tick a frame meanwhile; the reflow holds nothing unsettled. Where a sink
+ * (`Observe.Current`) is in effect as the actor starts, what the session does is told to it, and where a tracer that
+ * keeps spans is, the session, each pointer batch and each render are spans (`trace.ts`); with neither, each such site
+ * is one comparison.
  */
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -165,7 +166,7 @@ export interface Actor<S, A, R, E> {
   /** The command being answered, if any: an ended drag answers it in its stead. */
   current: Command<S, A> | undefined
   done: boolean
-  /** The session's trace, where a tracer that keeps spans was in effect as the actor started (`trace.ts`). */
+  /** The session's trace, where a sink or a tracer that keeps spans was in effect as the actor started (`trace.ts`). */
   trace: Trace.Trace | undefined
 }
 
@@ -457,7 +458,7 @@ const take = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample: 
     yield* settle(actor, ch, true)
   })
 
-/** The newest move taken: traced, a pointer batch's turn, in its span (a late sample, none). Made as it runs. */
+/** The newest move taken: traced, a pointer batch's turn, in its span if any (a late sample, none). Made as it runs. */
 const moved = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample: PointerSample) => {
   const trace = actor.trace
   return trace === undefined || !(sample.seq >= actor.lastSeq)
@@ -659,7 +660,7 @@ const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
     if (actor.trace !== undefined) Trace.ended(actor.trace, died === undefined, actor.epoch, actor.ewma)
   })
 
-/** The first turn, the press's: traced, a pointer batch's turn, in its span. */
+/** The first turn, the press's: traced, a pointer batch's turn, in its span if any. */
 const pressed = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) => {
   const trace = actor.trace
   if (trace === undefined) return settle(actor, ch, false)
@@ -705,14 +706,13 @@ const life = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.
   )
 
 /**
- * The actor's life, in a session's span where a tracer that keeps spans is in effect as it starts (read once: the
- * actor's trace, `trace.ts`).
+ * The actor's life, told where a sink is in effect as it starts, and in a session's span where a tracer that keeps spans
+ * is (both read once: the actor's trace, `trace.ts`).
  */
 export const run = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.Effect<void, never, R> =>
-  Effect.withFiber((fiber) => {
-    if (!Trace.traced(fiber)) return life(actor, ch)
-    return Trace.session(fiber.getRef(Clock.Clock), actor.memory.part, (trace) => {
+  Effect.withFiber((fiber) =>
+    Trace.session(fiber, actor.memory.part, (trace) => {
       actor.trace = trace
       return life(actor, ch)
     })
-  })
+  )

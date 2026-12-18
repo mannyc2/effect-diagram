@@ -1,10 +1,11 @@
 /**
- * A drag traced: the drag may not import `Observe` (LAY-02), so it tells what it does as span events named
- * `ed.obs.<Tag>` whose attributes are the event's fields, on spans of its own (the session, each pointer batch, each
- * render), which a host's tracer tap reads back. Here a tracer that keeps every span stands in for the host's: each
- * event decodes as `Observe.Event` reads it, each render's span is linked to the pointer batch it answers, and with
- * Effect's native tracer (or tracing off) the drag draws the same previews and drops on the same choice. Every number
- * is worked by hand from the slider's stops (`drag/slider.ts`).
+ * A drag observed. It hands `Observe`'s typed events to the sink in effect as it starts, read once, and where a tracer
+ * other than Effect's native one is in effect it makes spans of its own too (the session, each pointer batch, each
+ * render), each event filed under the span of the turn it was made in. So a flight recorder alone, with no tracer, keeps
+ * the drag's events; a capture keeps its spans, their links and its events; and with neither the drag draws the same
+ * previews and drops on the same choice. Here a tracer that keeps every span stands beside a recorder for a host's, and
+ * no event is put on a span (`ed.obs.<Tag>`). Every number is worked by hand from the slider's stops
+ * (`drag/slider.ts`).
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
@@ -31,8 +32,14 @@ import {
   taggedAt
 } from "./drag/slider.ts"
 
-/** A tracer that keeps every span it makes, as a host's tap does before it exports them. */
-const recording = () => {
+/** The drag's events and spans as a host takes them: a recorder that takes every category, a tracer that keeps spans. */
+interface Recording {
+  readonly spans: ReadonlyArray<Tracer.NativeSpan>
+  readonly tracer: Tracer.Tracer
+  readonly sink: Observe.FlightRecorder
+}
+
+const recording: Effect.Effect<Recording> = Effect.gen(function*() {
   const spans: Array<Tracer.NativeSpan> = []
   const tracer = Tracer.make({
     span(options) {
@@ -41,46 +48,40 @@ const recording = () => {
       return span
     }
   })
-  return { spans, tracer }
-}
+  return { spans, tracer, sink: yield* Observe.make({ mask: Observe.ALL }) }
+})
+
+/** `self` observed by `rec`: its recorder the sink, its tracer the tracer. */
+const into = (rec: Recording) => <A, E, R>(self: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
+  self.pipe(Effect.withTracer(rec.tracer), Observe.withSink(rec.sink))
 
 /** The spans named `name`, in the order they began. */
-const named = (spans: ReadonlyArray<Tracer.NativeSpan>, name: string) => Array.filter(spans, (s) => s.name === name)
+const named = (rec: Recording, name: string) => Array.filter(rec.spans, (s) => s.name === name)
 
-/**
- * The `ed.obs.<tag>` events of a span, each turned back into the event it carries as the host's tap does
- * (`Observe.fromSpanEvent`). One that does not decode is kept as `undefined`, which no assertion here expects.
- */
-const eventsOf = (span: Tracer.NativeSpan, tag: Observe.Tag): ReadonlyArray<Observe.Event | undefined> =>
-  Array.flatMap(
-    span.events,
-    ([name, , attributes]) =>
-      name === `${Observe.SPAN_EVENT_PREFIX}${tag}` ? [Observe.fromSpanEvent(name, attributes)] : []
-  )
+type EventOf<T extends Observe.Tag> = Extract<Observe.Event, { readonly _tag: T }>
 
-/** Every `ed.obs.<tag>` event of the spans, in the order the spans began. */
-const allOf = (spans: ReadonlyArray<Tracer.NativeSpan>, tag: Observe.Tag) =>
-  Array.flatMap(spans, (span) => eventsOf(span, tag))
+/** The events of one case the entries hold, in order. */
+const eventsOf = <T extends Observe.Tag>(entries: ReadonlyArray<Observe.Entry>, tag: T): ReadonlyArray<EventOf<T>> =>
+  Array.filter(Array.map(entries, (e) => e.event), (e): e is EventOf<T> => e._tag === tag)
 
-type DragFrame = Extract<Observe.Event, { readonly _tag: "DragFrame" }>
-type EngineRound = Extract<Observe.Event, { readonly _tag: "EngineRound" }>
-type WideEvent = Extract<Observe.Event, { readonly _tag: "WideEvent" }>
+/** The entries a recording filed under any of `spans`. */
+const under = (rec: Recording, spans: ReadonlyArray<Tracer.Span | undefined>): ReadonlyArray<Observe.Entry> => {
+  const ids = new Set(Array.map(spans, (s) => s?.spanId))
+  return Array.filter(rec.sink.snapshot(), (e) => e.span !== undefined && ids.has(e.span))
+}
 
-/** Every event a tag's span events decode to: each must decode, so one that does not fails the test. */
-const decoded = <E>(
-  events: ReadonlyArray<Observe.Event | undefined>,
-  pick: (e: Observe.Event) => E | undefined
-): ReadonlyArray<E> =>
-  Array.flatMap(events, (e) => {
-    const picked = e === undefined ? undefined : pick(e)
-    expect(picked).toBeDefined()
-    return picked === undefined ? [] : [picked]
-  })
+/** The drag's rounds in a recording, in order. */
+const rounds = (rec: Recording) => eventsOf(rec.sink.snapshot(), "EngineRound")
 
-const frames = (spans: ReadonlyArray<Tracer.NativeSpan>) =>
-  decoded(allOf(spans, "DragFrame"), (e): DragFrame | undefined => (e._tag === "DragFrame" ? e : undefined))
-const rounds = (spans: ReadonlyArray<Tracer.NativeSpan>) =>
-  decoded(allOf(spans, "EngineRound"), (e): EngineRound | undefined => (e._tag === "EngineRound" ? e : undefined))
+/** The session's wide event, filed under its span: the one there is. */
+const wideOf = (rec: Recording): EventOf<"WideEvent"> | undefined => {
+  const wide = eventsOf(under(rec, named(rec, "effect-diagram/drag/session")), "WideEvent")
+  expect(wide.length).toBe(1)
+  return wide[0]
+}
+
+/** The cases the drag tells. */
+const DRAG_SAYS: ReadonlySet<Observe.Tag> = new Set<Observe.Tag>(["DragFrame", "EngineRound", "WideEvent"])
 
 /** Every render costs 20 ms of the clock, so the renders' moving average is 20 once one lands. */
 const costly = slider({
@@ -103,40 +104,46 @@ const dragged = Effect.gen(function*() {
 describe("Drag traced", () => {
   it.effect("tells each pointer batch as a DragFrame on its span, under the session's", () =>
     Effect.gen(function*() {
-      const { spans, tracer } = recording()
-      const { dropped } = yield* Effect.scoped(dragged).pipe(Effect.withTracer(tracer))
+      const rec = yield* recording
+      const { dropped } = yield* Effect.scoped(dragged).pipe(into(rec))
       expect(dropped).toEqual(Option.some({ value: 150 }))
-      const [session, ...more] = named(spans, "effect-diagram/drag/session")
+      const [session, ...more] = named(rec, "effect-diagram/drag/session")
       expect(more).toEqual([])
       expect(session?.status._tag).toBe("Ended")
       expect(session?.attributes.get("drag.part")).toBe(KNOB)
       // The press and the one move: a span each, under the session's.
-      const pointers = named(spans, "effect-diagram/drag/pointer")
+      const pointers = named(rec, "effect-diagram/drag/pointer")
       expect(Array.map(pointers, (p) => p.attributes.get("drag.seq"))).toEqual([0, 1])
       expect(Array.every(pointers, (p) => Option.getOrUndefined(p.parent) === session)).toBe(true)
       // The press at the knob's centre, (50, 50), nothing matched and no render landed yet. The move to 140: 150's
       // stop 10 px off and the start's 90, past the 8 px of stickiness, a switch; the press's renders landed, 20 ms
       // each. The drop on 150, which `apply` takes; it is the session's, no pointer batch's.
       const id = session?.spanId ?? ""
-      expect(frames(pointers)).toEqual([
+      expect(eventsOf(under(rec, pointers), "DragFrame")).toEqual([
         { _tag: "DragFrame", session: id, phase: "press", x: 50, y: 50, budgetMs: 100, state: "start" },
         { _tag: "DragFrame", session: id, phase: "move", x: 140, y: 50, ewmaMs: 20, budgetMs: 100, state: "switch" }
       ])
-      expect(frames(session === undefined ? [] : [session])).toEqual([
+      expect(eventsOf(under(rec, [session]), "DragFrame")).toEqual([
         { _tag: "DragFrame", session: id, phase: "drop", x: 140, y: 50, ewmaMs: 20, budgetMs: 100, state: "applied" }
       ])
       // The switch holds the match by the default feel's stickiness, 8 px, from frame 1.
-      const feel = Array.filter(rounds(spans), (r) => r.engine === "drag/feel")
+      const feel = Array.filter(rounds(rec), (r) => r.engine === "drag/feel")
       expect(feel).toEqual([{ _tag: "EngineRound", engine: "drag/feel", phase: "switch", round: 1, value: 8 }])
+      // Told to the sink, each under a span of the drag's, and none put on a span as one of its events.
+      const own = new Set(Array.map(rec.spans, (s) => s.spanId))
+      const entries = Array.filter(rec.sink.snapshot(), (e) => DRAG_SAYS.has(e.event._tag))
+      expect(entries.length).toBeGreaterThan(0)
+      expect(Array.every(entries, (e) => e.span !== undefined && own.has(e.span))).toBe(true)
+      expect(Array.flatMap(rec.spans, (s) => s.events)).toEqual([])
     }))
 
   it.effect("makes each render a span under the session, linked to the pointer batch it answers", () =>
     Effect.gen(function*() {
-      const { spans, tracer } = recording()
-      yield* Effect.scoped(dragged).pipe(Effect.withTracer(tracer))
-      const [session] = named(spans, "effect-diagram/drag/session")
-      const pointers = named(spans, "effect-diagram/drag/pointer")
-      const renders = named(spans, "effect-diagram/drag/render")
+      const rec = yield* recording
+      yield* Effect.scoped(dragged).pipe(into(rec))
+      const [session] = named(rec, "effect-diagram/drag/session")
+      const pointers = named(rec, "effect-diagram/drag/pointer")
+      const renders = named(rec, "effect-diagram/drag/render")
       expect(renders.length).toBeGreaterThan(0)
       for (const render of renders) {
         expect(Option.getOrUndefined(render.parent)).toBe(session)
@@ -155,23 +162,20 @@ describe("Drag traced", () => {
       // The press's renders are its: they ran before the move.
       expect(Array.some(renders, (r) => r.links[0]?.span === pointers[0])).toBe(true)
       // Each landed render's cost moved the mean: 20 ms each, so it stays 20.
-      const landed = Array.filter(rounds(spans), (r) => r.engine === "drag/ewma" && r.phase === "landed")
+      const landed = Array.filter(rounds(rec), (r) => r.engine === "drag/ewma" && r.phase === "landed")
       expect(landed.length).toBeGreaterThan(0)
       expect(Array.every(landed, (r) => r.value === 20)).toBe(true)
     }))
 
   it.effect("ends the session in one WideEvent of what it counted", () =>
     Effect.gen(function*() {
-      const { spans, tracer } = recording()
-      yield* Effect.scoped(dragged).pipe(Effect.withTracer(tracer))
-      const [session] = named(spans, "effect-diagram/drag/session")
-      const wide = session === undefined ? [] : eventsOf(session, "WideEvent")
-      expect(wide.length).toBe(1)
-      const event = wide[0]
-      if (event?._tag !== "WideEvent") return expect.unreachable()
-      const renders = named(spans, "effect-diagram/drag/render")
-      const landed = Array.filter(rounds(spans), (r) => r.engine === "drag/ewma" && r.phase === "landed")
-      expect(event).toMatchObject<Partial<WideEvent>>({ unit: "drag/session", ok: true, ms: 400 })
+      const rec = yield* recording
+      yield* Effect.scoped(dragged).pipe(into(rec))
+      const event = wideOf(rec)
+      if (event === undefined) return expect.unreachable()
+      const renders = named(rec, "effect-diagram/drag/render")
+      const landed = Array.filter(rounds(rec), (r) => r.engine === "drag/ewma" && r.phase === "landed")
+      expect(event).toMatchObject<Partial<EventOf<"WideEvent">>>({ unit: "drag/session", ok: true, ms: 400 })
       expect(event.fields).toMatchObject({
         outcome: "dropped",
         frames: 2,
@@ -197,7 +201,7 @@ describe("Drag traced", () => {
 
   it.effect("tells a rebase and the reflow it eases, and a cancel back to the start", () =>
     Effect.gen(function*() {
-      const { spans, tracer } = recording()
+      const rec = yield* recording
       // Pressed on the knob at 50, the tag at 200; moved onto 150 and rested till its render faded in; an edit moves
       // the tag to 275, regenerating the drag in epoch 1: the edited render lands at once, and the tag eases there
       // over the reflow's 150 ms, a tick a frame. Then a cancel.
@@ -217,19 +221,18 @@ describe("Drag traced", () => {
         yield* s.awaitSettled
         yield* TestClock.adjust(200)
         yield* s.cancel
-      })).pipe(Effect.withTracer(tracer))
-      const drag = Array.filter(rounds(spans), (r) => r.engine === "drag/rebase" || r.engine === "drag/reflow")
+      })).pipe(into(rec))
+      const drag = Array.filter(rounds(rec), (r) => r.engine === "drag/rebase" || r.engine === "drag/reflow")
       // Regenerated into epoch 1, the drag holding the three stops; the reflow begun and ended in epoch 1.
       expect(drag).toEqual([
         { _tag: "EngineRound", engine: "drag/rebase", phase: "regenerate", round: 1, value: 3 },
         { _tag: "EngineRound", engine: "drag/reflow", phase: "begin", round: 1, value: 0 },
         { _tag: "EngineRound", engine: "drag/reflow", phase: "end", round: 1, value: 1 }
       ])
-      const [session] = named(spans, "effect-diagram/drag/session")
-      const cancel = Array.filter(frames(session === undefined ? [] : [session]), (f) => f.phase === "cancel")
+      const [session] = named(rec, "effect-diagram/drag/session")
+      const cancel = Array.filter(eventsOf(under(rec, [session]), "DragFrame"), (f) => f.phase === "cancel")
       expect(Array.map(cancel, (f) => [f.x, f.y, f.state])).toEqual([[150, 50, "start"]])
-      const [wide] = session === undefined ? [] : eventsOf(session, "WideEvent")
-      expect(wide?._tag === "WideEvent" ? wide.fields : undefined).toMatchObject({
+      expect(wideOf(rec)?.fields).toMatchObject({
         outcome: "cancelled",
         rebases: 1,
         reflows: 1,
@@ -240,18 +243,140 @@ describe("Drag traced", () => {
       })
     }))
 
-  it.effect("draws the same previews and drops on the same choice with the native tracer, and with tracing off", () =>
+  it.effect("draws the same previews and drops on the same choice unobserved, and with tracing off", () =>
     Effect.gen(function*() {
-      const { spans, tracer } = recording()
-      const traced = yield* Effect.scoped(dragged).pipe(Effect.withTracer(tracer))
-      expect(spans.length).toBeGreaterThan(0)
+      const rec = yield* recording
+      const traced = yield* Effect.scoped(dragged).pipe(into(rec))
+      expect(rec.spans.length).toBeGreaterThan(0)
       const native = yield* Effect.scoped(dragged)
       expect(native).toEqual(traced)
-      // Tracing off, a tracer that keeps spans makes none for the drag: its trace is never made.
-      const off = recording()
-      const quiet = yield* Effect.scoped(dragged).pipe(Effect.withTracer(off.tracer), Effect.withTracerEnabled(false))
+      // Tracing off, a tracer that keeps spans makes none for the drag; the sink is told all the same, under no span.
+      const off = yield* recording
+      const quiet = yield* Effect.scoped(dragged).pipe(Effect.withTracerEnabled(false), into(off))
       expect(quiet).toEqual(traced)
       expect(Array.filter(off.spans, (s) => String.startsWith(s.name, "effect-diagram/drag/"))).toEqual([])
+      expect(eventsOf(off.sink.snapshot(), "DragFrame").length).toBe(3)
+      expect(Array.filter(off.sink.snapshot(), (e) => e.span !== undefined)).toEqual([])
+      // Unobserved (`Observe.without`), it says nothing.
+      const none = yield* recording
+      expect(yield* Effect.scoped(dragged).pipe(Observe.without, into(none))).toEqual(traced)
+      expect(none.sink.written).toBe(0)
+    }))
+
+  it.effect("makes its spans with a tracer alone, and tells nothing on them", () =>
+    Effect.gen(function*() {
+      const rec = yield* recording
+      yield* Effect.scoped(dragged).pipe(Effect.withTracer(rec.tracer))
+      expect(named(rec, "effect-diagram/drag/session").length).toBe(1)
+      expect(named(rec, "effect-diagram/drag/pointer").length).toBe(2)
+      expect(Array.flatMap(rec.spans, (s) => s.events)).toEqual([])
+      expect(rec.sink.written).toBe(0)
+    }))
+})
+
+describe("Drag recorded by a flight recorder alone, with Effect's native tracer", () => {
+  /** The session's frames as they come of `dragged`, whatever the session is called. */
+  const FRAMES = [
+    { phase: "press", x: 50, y: 50, budgetMs: 100, state: "start" },
+    { phase: "move", x: 140, y: 50, ewmaMs: 20, budgetMs: 100, state: "switch" },
+    { phase: "drop", x: 140, y: 50, ewmaMs: 20, budgetMs: 100, state: "applied" }
+  ]
+  const framesOf = (entries: ReadonlyArray<Observe.Entry>) =>
+    Array.map(eventsOf(entries, "DragFrame"), ({ _tag, session: _, ...rest }) => rest)
+
+  it.effect("keeps the frames and the session's wide event at its default categories (`FLIGHT`)", () =>
+    Effect.gen(function*() {
+      const recorder = yield* Observe.make()
+      expect(recorder.mask).toBe(Observe.FLIGHT)
+      yield* Effect.scoped(dragged).pipe(Observe.withSink(recorder))
+      const entries = recorder.snapshot()
+      expect(framesOf(entries)).toEqual(FRAMES)
+      // One session, named for its actor's fiber, as the fiber events name one.
+      const sessions = Array.dedupe(Array.map(eventsOf(entries, "DragFrame"), (f) => f.session))
+      expect(sessions.length).toBe(1)
+      expect(sessions[0]).toMatch(/^#\d+$/)
+      const wide = Array.filter(eventsOf(entries, "WideEvent"), (w) => w.unit === "drag/session")
+      expect(wide.length).toBe(1)
+      expect(wide[0]).toMatchObject({
+        ok: true,
+        ms: 400,
+        fields: { outcome: "dropped", frames: 2, samples: 2, drops: 1, ewmaMs: 20 }
+      })
+      // `FLIGHT` leaves out the engines' rounds (`SOLVER`).
+      expect(eventsOf(entries, "EngineRound")).toEqual([])
+    }))
+
+  it.effect("keeps the rounds too when it takes SOLVER, the same as a traced drag tells, and only what it takes", () =>
+    Effect.gen(function*() {
+      const all = yield* Observe.make({ mask: Observe.ALL })
+      yield* Effect.scoped(dragged).pipe(Observe.withSink(all))
+      const rec = yield* recording
+      yield* Effect.scoped(dragged).pipe(into(rec))
+      const alone = eventsOf(all.snapshot(), "EngineRound")
+      expect(alone).toContainEqual({
+        _tag: "EngineRound",
+        engine: "drag/feel",
+        phase: "switch",
+        round: 1,
+        value: 8
+      })
+      expect(alone).toEqual(rounds(rec))
+      expect(framesOf(all.snapshot())).toEqual(framesOf(rec.sink.snapshot()))
+      for (const [mask, tag] of [[Observe.INTERACTIVE, "DragFrame"], [Observe.SOLVER, "EngineRound"]] as const) {
+        const one = yield* Observe.make({ mask })
+        yield* Effect.scoped(dragged).pipe(Observe.withSink(one))
+        expect(Array.dedupe(Array.map(one.snapshot(), (e) => e.event._tag))).toEqual([tag])
+      }
+    }))
+
+  it.effect("files its events under the span the drag was started in", () =>
+    Effect.gen(function*() {
+      const recorder = yield* Observe.make()
+      const id = yield* Effect.useSpan("page", (span) =>
+        Effect.scoped(dragged).pipe(
+          Observe.withSink(recorder),
+          Effect.withParentSpan(span),
+          Effect.as(span.spanId)
+        ))
+      const entries = Array.filter(recorder.snapshot(), (e) => DRAG_SAYS.has(e.event._tag))
+      expect(entries.length).toBeGreaterThan(0)
+      expect(Array.dedupe(Array.map(entries, (e) => e.span))).toEqual([id])
+    }))
+})
+
+describe("Drag captured", () => {
+  it.effect("keeps the session's, pointers' and renders' spans, their links, and each event once, under its span", () =>
+    Effect.gen(function*() {
+      const capture = yield* Observe.makeCapture({ service: "drag", run: "run" })
+      const inner = yield* Effect.service(Tracer.Tracer)
+      yield* Effect.scoped(dragged).pipe(
+        Effect.withTracer(capture.tracer(inner)),
+        Observe.withSink(capture.recorder)
+      )
+      const { entries, spans } = capture.bundle()
+      const of = (name: string) => Array.filter(spans, (s) => s.name === `effect-diagram/drag/${name}`)
+      const [session] = of("session")
+      const pointers = of("pointer")
+      const renders = of("render")
+      expect(of("session").length).toBe(1)
+      expect(pointers.length).toBe(2)
+      expect(renders.length).toBeGreaterThan(0)
+      for (const child of [...pointers, ...renders]) expect(child.parent).toBe(session?.id)
+      // Each render linked to the pointer batch it answers.
+      const batches = Array.map(pointers, (p) => p.id)
+      for (const render of renders) {
+        expect(render.links?.length).toBe(1)
+        expect(batches).toContain(render.links?.[0]?.span)
+      }
+      // Each event once, as the recorder's and under its span: the batches' frames on the batches, the drop's and the
+      // wide event on the session.
+      const at = (tag: Observe.Tag) => Array.map(Array.filter(entries, (e) => e.event._tag === tag), (e) => e.span)
+      expect(at("DragFrame")).toEqual([...batches, session?.id])
+      expect(at("WideEvent")).toEqual([session?.id])
+      expect(Array.map(eventsOf(entries, "DragFrame"), (f) => f.session)).toEqual(Array.replicate(session?.id, 3))
+      expect(Array.map(eventsOf(entries, "DragFrame"), (f) => f.phase)).toEqual(["press", "move", "drop"])
+      expect(eventsOf(entries, "EngineRound").length).toBeGreaterThan(0)
+      expect(Array.flatMap([...of("session"), ...pointers, ...renders], (s) => s.events ?? [])).toEqual([])
     }))
 })
 
@@ -268,13 +393,12 @@ describe("Drag traced, as it ends", () => {
         ]
       ] as const
       for (const [outcome, end] of ending) {
-        const { spans, tracer } = recording()
-        yield* Effect.scoped(Effect.flatMap(Drag.start(costly, pressAt(50)), end)).pipe(Effect.withTracer(tracer))
-        const [session] = named(spans, "effect-diagram/drag/session")
-        const [wide] = session === undefined ? [] : eventsOf(session, "WideEvent")
-        const renders = named(spans, "effect-diagram/drag/render")
+        const rec = yield* recording
+        yield* Effect.scoped(Effect.flatMap(Drag.start(costly, pressAt(50)), end)).pipe(into(rec))
+        const wide = wideOf(rec)
+        const renders = named(rec, "effect-diagram/drag/render")
         expect(renders.length).toBe(1)
-        expect(wide?._tag === "WideEvent" ? [wide.ok, wide.fields] : undefined).toMatchObject([true, {
+        expect([wide?.ok, wide?.fields]).toMatchObject([true, {
           outcome,
           renders: 1,
           landed: 0,
@@ -288,7 +412,7 @@ describe("Drag traced, as it ends", () => {
 
   it.effect("ends a drag whose drop's apply throws in a session that died", () =>
     Effect.gen(function*() {
-      const { spans, tracer } = recording()
+      const rec = yield* recording
       // An `apply` that takes every state till the drop, and throws there.
       const dropping = { now: false }
       const throwing = slider({
@@ -308,12 +432,10 @@ describe("Drag traced, as it ends", () => {
         yield* s.awaitSettled
         dropping.now = true
         return yield* Effect.exit(s.drop)
-      })).pipe(Effect.withTracer(tracer))
+      })).pipe(into(rec))
       expect(dropped._tag).toBe("Failure")
-      const [session] = named(spans, "effect-diagram/drag/session")
-      const [wide] = session === undefined ? [] : eventsOf(session, "WideEvent")
-      expect(wide?._tag === "WideEvent" ? [wide.ok, wide.fields["outcome"], wide.fields["drops"]] : undefined)
-        .toEqual([false, "died", 1])
+      const wide = wideOf(rec)
+      expect([wide?.ok, wide?.fields["outcome"], wide?.fields["drops"]]).toEqual([false, "died", 1])
     }))
 
   it.effect("tells a rebase before the renders it launches", () =>
@@ -324,15 +446,15 @@ describe("Drag traced, as it ends", () => {
         span(options) {
           const span = new Tracer.NativeSpan(options)
           happened.push(span)
-          const told = span.event.bind(span)
-          span.event = (name, startTime, attributes) => {
-            const engine = attributes?.["engine"]
-            happened.push(`${name} ${typeof engine === "string" ? engine : ""}`)
-            told(name, startTime, attributes)
-          }
           return span
         }
       })
+      const sink: Observe.Sink = {
+        mask: Observe.SOLVER,
+        emit: (event) => {
+          if (event._tag === "EngineRound") happened.push(`EngineRound ${event.engine}`)
+        }
+      }
       // Pressed at 50, its renders landed; then an edit regenerates the drag into epoch 1, which draws what it shows
       // again: that render is launched in the rebase's own turn.
       yield* Effect.scoped(Effect.gen(function*() {
@@ -341,8 +463,8 @@ describe("Drag traced, as it ends", () => {
         yield* s.rebase({ value: 50 }, sceneAt(50))
         yield* TestClock.adjust(200)
         yield* s.cancel
-      })).pipe(Effect.withTracer(tracer))
-      const rebase = happened.indexOf("ed.obs.EngineRound drag/rebase")
+      })).pipe(Effect.withTracer(tracer), Observe.withSink(sink))
+      const rebase = happened.indexOf("EngineRound drag/rebase")
       const renders = Array.flatMap(happened, (h, i) =>
         typeof h !== "string" && h.name === "effect-diagram/drag/render"
           ? [[h.attributes.get("drag.epoch"), i] as const]

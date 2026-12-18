@@ -26,13 +26,14 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Drag from "effect-diagram/Drag"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 import { makeEngine } from "../../../drag/src/internal/drag/engine.ts"
 import { defaultKernel, type Kernel } from "../../../drag/src/internal/drag/kernel.ts"
 import type { Starter } from "./p4.ts"
-import { pressAt, sample, sceneAt, slider, stops } from "./slider.ts"
+import { pressAt, sample, sceneAt, slider, stampOf, stops } from "./slider.ts"
 
 /** A frame (ms), and the longest a drag goes without a render landing. */
 const FRAME = 1000 / 60
@@ -132,5 +133,77 @@ describe("Drag session: slow renders", () => {
         value: 40,
         after: 36
       })
+    }))
+})
+
+describe("Drag session: renders let go", () => {
+  it.effect("goes on past a render it cannot interrupt, and never shows it landing late", () =>
+    Effect.gen(function*() {
+      const gate = yield* Deferred.make<void>()
+      const ended = yield* Deferred.make<void>()
+      const drawn: Array<number> = []
+      const late = sceneAt(10)
+      const target = slider({
+        spec: () => stops(),
+        // The first render, the stop at 150's, waits at the gate and cannot be interrupted; every other lands at once.
+        render: (state) =>
+          Effect.suspend(() => {
+            drawn.push(state.value)
+            return drawn.length > 1 ? Effect.succeed(sceneAt(state.value)) : Effect.uninterruptible(
+              Effect.as(Effect.ensuring(Deferred.await(gate), Deferred.succeed(ended, undefined)), late)
+            )
+          })
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* s.move(sample(140, 1))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1))
+      expect(drawn).toEqual([150])
+      // The edit starts epoch 1: the render of epoch 0 is let go while it runs on, and epoch 1's all land beside it.
+      yield* s.rebase({ value: 50 }, sceneAt(50))
+      yield* s.awaitSettled
+      expect(drawn).toEqual([150, 150, 250])
+      const before = yield* s.latest
+      expect(stampOf(before)).toMatchObject({ epoch: 1, matchId: "value=150" })
+      yield* Deferred.succeed(gate, undefined)
+      yield* Deferred.await(ended)
+      // The actor takes the late landing, of an epoch that is over, and shows nothing for it: the same preview stands.
+      yield* Effect.repeat(Effect.yieldNow, { times: 20 })
+      expect(yield* s.latest).toBe(before)
+      yield* s.move(sample(141, 2))
+      yield* s.awaitSettled
+      const after = yield* s.latest
+      expect(stampOf(after)).toMatchObject({ pointerSeq: 2, epoch: 1, matchId: "value=150" })
+      expect([before.scene, after.scene]).not.toContain(late)
+      expect(after.drawn).toBe(before.drawn)
+    }))
+
+  it.effect("discards a render that landed before an edit the actor takes first", () =>
+    Effect.gen(function*() {
+      const gates = [yield* Deferred.make<void>(), yield* Deferred.make<void>()] as const
+      const count = { renders: 0, previews: 0 }
+      const target = slider({
+        spec: () =>
+          Drag.during(stops(), (scene) => {
+            count.previews++
+            return scene
+          }),
+        render: (state) =>
+          Effect.suspend(() =>
+            Effect.as(Deferred.await(count.renders++ === 0 ? gates[0] : gates[1]), sceneAt(state.value))
+          )
+      })
+      const s = yield* Drag.start(target, pressAt(50))
+      yield* s.move(sample(140, 1))
+      yield* Stream.runHead(Stream.filter(s.previews, (p) => p.pointerSeq >= 1))
+      const before = count.previews
+      // The render lands as the edit is sent: both wait on the actor, which takes the edit, then the older epoch's landing.
+      yield* Deferred.succeed(gates[0], undefined)
+      yield* s.rebase({ value: 50 }, sceneAt(50))
+      yield* Effect.repeat(Effect.yieldNow, { times: 20 })
+      // The edit shows one preview, and the landing it left behind none; epoch 1's own render still waits.
+      expect([count.renders, count.previews - before]).toEqual([2, 1])
+      yield* Deferred.succeed(gates[1], undefined)
+      yield* s.awaitSettled
+      expect(stampOf(yield* s.latest)).toMatchObject({ epoch: 1, matchId: "value=150" })
     }))
 })

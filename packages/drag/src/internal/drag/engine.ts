@@ -10,7 +10,7 @@ import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
-import * as FiberSet from "effect/FiberSet"
+import * as FiberHandle from "effect/FiberHandle"
 import * as Option from "effect/Option"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
@@ -47,6 +47,12 @@ export const checkOf =
   }
 
 const ZERO: Scene.Point = { x: 0, y: 0 }
+
+/**
+ * The most an actor's fibers may post it before it takes one: past it a render's fiber or the timer waits its turn.
+ * The actor alone takes from the mailbox and never posts to it, so it never waits on itself.
+ */
+const MAILBOX = 256
 
 /** The engine over a kernel: `start` is `makeEngine(defaultKernel)`. */
 export const makeEngine =
@@ -93,7 +99,7 @@ export const makeEngine =
       const ch: Channels<S, A> = {
         moves: yield* Queue.sliding<PointerSample>(1),
         commands: yield* Queue.bounded<Command<S, A>>(64),
-        mailbox: yield* Queue.unbounded<Posted<S, A>>(),
+        mailbox: yield* Queue.bounded<Posted<S, A>>(MAILBOX),
         bell: yield* Queue.sliding<void>(1),
         previews: yield* PubSub.sliding<Preview<A>>({ capacity: 1, replay: 1 }),
         latest: yield* Ref.make(first),
@@ -101,8 +107,8 @@ export const makeEngine =
         keyboard: yield* Ref.make(keyboardOf(memory, camera)),
         spec: yield* Ref.make(spec),
         status: yield* TxRef.make<Status>("busy"),
-        renders: yield* FiberSet.make<void>(),
-        scope: yield* Effect.scope,
+        render: yield* FiberHandle.make<void>(),
+        timer: yield* FiberHandle.make<void>(),
         died: yield* Ref.make(Option.none<unknown>())
       }
       const actor: Actor<S, A, R, E> = {
@@ -143,7 +149,7 @@ export const makeEngine =
         trace: undefined
       }
       yield* PubSub.publish(ch.previews, first)
-      yield* Effect.forkIn(run(actor, ch), ch.scope)
+      yield* Effect.forkIn(run(actor, ch), yield* Effect.scope)
       return session(ch)
     })
 

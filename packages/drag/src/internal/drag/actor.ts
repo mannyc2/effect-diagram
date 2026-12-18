@@ -2,7 +2,8 @@
  * The drag's actor (spec 04 §3.1): one fiber owns the kernel's memory, and each turn takes a command before anything
  * else (drop, cancel, rebase, a sync), then a landed render, then the newest move. A render runs on a fiber of its own
  * and posts its result, stamped with the epoch it started in, to the actor's mailbox: a result of an older epoch is
- * discarded. One render runs at a time, nearest the pointer first; a newer, more urgent one interrupts it only where
+ * discarded, as a render let go is interrupted without waiting for its end (`FiberHandle`), which may come after the
+ * next one's, or be a landing where it cannot be interrupted. One render runs at a time, nearest the pointer first; a newer, more urgent one interrupts it only where
  * the cost model allows (never with under a frame left or past half done, and never where the newer one, at what
  * renders cost, would land over 100 ms after the last landing: so under steady movement a render lands at least every
  * 100 ms). Previews go out on a sliding PubSub stamped with the sample they answer, the epoch and the match's id; the
@@ -22,14 +23,13 @@ import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
-import * as Fiber from "effect/Fiber"
-import * as FiberSet from "effect/FiberSet"
+import type * as Fiber from "effect/Fiber"
+import * as FiberHandle from "effect/FiberHandle"
 import * as Option from "effect/Option"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import type * as Scope from "effect/Scope"
 import * as TxRef from "effect/TxRef"
 import type { Held, PointerSample, Preview, Rebased, RebaseDecision, Spec, Target } from "./dragTypes.ts"
 import { heldGlides, restTill, step } from "./glide.ts"
@@ -101,8 +101,10 @@ export interface Channels<S, A> {
   readonly keyboard: Ref.Ref<Keyboard>
   readonly spec: Ref.Ref<Spec<S, A>>
   readonly status: TxRef.TxRef<Status>
-  readonly renders: FiberSet.FiberSet<void>
-  readonly scope: Scope.Scope
+  /** The render running: one run over another interrupts it, and the session's scope ends it and any still ending. */
+  readonly render: FiberHandle.FiberHandle<void>
+  /** The timer (`ticker`), while one runs. */
+  readonly timer: FiberHandle.FiberHandle<void>
   /** The defect a page's function threw in a turn, which ended the drag: every command after it dies with it. */
   readonly died: Ref.Ref<Option.Option<unknown>>
 }
@@ -258,6 +260,12 @@ const landJob = <S, A>(m: Memory<S, A>, job: Job<S, A>, scene: Scene.Scene | und
   }
 }
 
+/**
+ * A fiber let go: interrupted at once, its end never waited for, so a render that cannot be interrupted (or is slow to
+ * clean up) holds up no turn. Its handle keeps it till it ends, and what it posts meanwhile is told by its id and epoch.
+ */
+const letGo = (fiber: Fiber.Fiber<void>): Effect.Effect<void> => Effect.sync(() => fiber.interruptUnsafe())
+
 const launch = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, job: Job<S, A>, state: S) =>
   Effect.gen(function*() {
     const id = actor.nextId++
@@ -274,7 +282,7 @@ const launch = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, job: J
     const trace = actor.trace
     const spanned = trace === undefined ? drawn : Trace.render(trace, drawn, id, epoch, job._tag)
     const render = Effect.asVoid(Effect.flatMap(Effect.exit(spanned), post))
-    const fiber = yield* FiberSet.run(ch.renders, render)
+    const fiber = yield* FiberHandle.run(ch.render, render)
     actor.running = { id, job, startedAt, fiber }
   })
 
@@ -288,7 +296,7 @@ const schedule = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Eff
         const now = yield* Clock.currentTimeMillis
         if (!mayInterrupt(actor, job, now)) return
         if (actor.trace !== undefined) Trace.preempted(actor.trace, actor.running.id, now - actor.running.startedAt)
-        yield* Effect.forkIn(Fiber.interrupt(actor.running.fiber), ch.scope)
+        yield* letGo(actor.running.fiber)
         actor.running = undefined
       }
       const state = modelOf(actor.memory, job)
@@ -319,11 +327,11 @@ const ticking = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   Effect.gen(function*() {
     const m = actor.memory
     const wanted = actor.reflow !== undefined || m.display !== undefined || heldGlides(m)
-    if (wanted && actor.ticker === undefined) actor.ticker = yield* FiberSet.run(ch.renders, ticker(ch))
+    if (wanted && actor.ticker === undefined) actor.ticker = yield* FiberHandle.run(ch.timer, ticker(ch))
     const stale = actor.ticker
     if (wanted || stale === undefined) return
     actor.ticker = undefined
-    yield* Effect.forkIn(Fiber.interrupt(stale), ch.scope)
+    yield* letGo(stale)
   })
 
 /**
@@ -415,12 +423,12 @@ const ticked = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
   actor.ticker === undefined ? Effect.void : Effect.andThen(rested(actor), settle(actor, ch, true))
 
 /** The render running belongs to an epoch that is over: interrupted, its result discarded when it posts. */
-const abandon = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
+const abandon = <S, A, R, E>(actor: Actor<S, A, R, E>) =>
   Effect.suspend(() => {
     const running = actor.running
     actor.running = undefined
     if (running !== undefined && actor.trace !== undefined) Trace.abandoned(actor.trace)
-    return running === undefined ? Effect.void : Effect.asVoid(Effect.forkIn(Fiber.interrupt(running.fiber), ch.scope))
+    return running === undefined ? Effect.void : letGo(running.fiber)
   })
 
 /** Where the shown state is a switch drawn (or the spec chains), the drag goes on from it, in a new epoch. */
@@ -432,7 +440,7 @@ const switchIfShown = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>)
     actor.stack = sw.stack
     actor.epoch++
     yield* Ref.set(ch.spec, sw.spec)
-    yield* abandon(actor, ch)
+    yield* abandon(actor)
   })
 
 const take = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, sample: PointerSample) =>
@@ -555,7 +563,7 @@ const rebase = <S, A, R, E>(
         Trace.reflowed(actor.trace, "cut", actor.epoch - 1, progressOf(actor.reflow, yield* dragNow(actor)))
       }
       actor.reflow = undefined
-      yield* abandon(actor, ch)
+      yield* abandon(actor)
       yield* settle(actor, ch, true)
     }
     yield* Deferred.succeed(cmd.reply, { held, decision, epoch: actor.epoch })
@@ -653,7 +661,8 @@ const finish = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>) =>
       Queue.shutdownUnsafe(ch.bell)
       if (actor.running !== undefined && actor.trace !== undefined) Trace.abandoned(actor.trace)
     })
-    yield* FiberSet.clear(ch.renders)
+    yield* FiberHandle.clear(ch.render)
+    yield* FiberHandle.clear(ch.timer)
     yield* TxRef.set(ch.status, "ended")
     yield* Ref.set(ch.final, Option.some(actor.latest))
     yield* PubSub.end(ch.previews, actor.latest)

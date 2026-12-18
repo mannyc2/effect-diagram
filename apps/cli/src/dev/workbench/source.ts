@@ -13,6 +13,7 @@ import type * as HttpClient from "effect/http/HttpClient"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import type * as PlatformError from "effect/PlatformError"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -33,7 +34,8 @@ export type Services = FileSystem.FileSystem | Path.Path | HttpClient.HttpClient
 
 const jaeger = Config.withDefault(Config.String("ED_JAEGER_URL"), Spans.JAEGER_URL)
 
-const isRemote = (source: string): boolean =>
+/** Whether a source names a run in Jaeger (`jaeger:<service>`, `trace:<id>`) rather than a file or a folder. */
+export const isRemote = (source: string): boolean =>
   String.startsWith("jaeger:")(source) || String.startsWith("trace:")(source)
 
 /** Spans Jaeger holds, as a bundle of no events. */
@@ -81,25 +83,54 @@ export const Run = Schema.Struct({
 })
 export type Run = typeof Run.Type
 
-const isBundleFile = (name: string): boolean => String.endsWith(".ndjson")(name) || String.endsWith(".bin")(name)
+/** Whether a file's name is a span log's (`.jsonl`) or a bundle's (`.json`, `.ndjson`, `.bin`: `Bundle.formatOf`). */
+const isRunFile = (name: string): boolean => String.endsWith(".jsonl")(name) || Bundle.formatOf(name) !== undefined
 
-/** The runs under `folder`, the latest written first: each span log's folder, and each bundle's file. */
+/** A failure that is the file not being there (nor, for a link, what it points at). */
+const isNotFound = (error: PlatformError.PlatformError): boolean => error.reason._tag === "NotFound"
+
+/** A failure that is a file gone or a link broken: to nothing (`ENOENT`), or round in a loop (`ELOOP`). */
+const isBroken = (error: PlatformError.PlatformError): boolean =>
+  error.reason._tag === "NotFound" || error.reason._tag === "BadResource"
+
+/**
+ * A file `runsIn` found, as a run's file: none when it went before it was looked at, or is a link to nothing, or is a
+ * `.json` that does not read as a bundle (a folder may hold other JSON: an unzipped reproducer's Perfetto file).
+ */
+const foundAt = (folder: string, name: string) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const file = path.join(folder, name)
+    const stat = yield* Effect.catchIf(fs.stat(file), isBroken, () => Effect.undefined)
+    if (stat === undefined || stat.type !== "File") return []
+    if (Bundle.formatOf(name) === "json" && Option.isNone(yield* Effect.option(Bundle.readBundle(file)))) return []
+    return [{
+      file,
+      folder: path.dirname(file),
+      bundle: !String.endsWith(".jsonl")(name),
+      bytes: globalThis.Number(stat.size),
+      written: Option.match(stat.mtime, { onNone: () => "", onSome: (at) => at.toISOString() })
+    }]
+  })
+
+/**
+ * The runs under `folder`, the latest written first: each span log's folder, and each bundle's file. A folder that is
+ * not there has none; a path that is not a folder is an answer that says so.
+ */
 export const runsIn = Effect.fn("effect-diagram/dev/runsIn")(function*(folder: string) {
   const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  if (!(yield* fs.exists(folder))) return []
+  const info = yield* Effect.catchIf(fs.stat(folder), isNotFound, () => Effect.undefined)
+  if (info === undefined) return []
+  if (info.type !== "Directory") {
+    return yield* new Unanswered({
+      message: `${folder} is not a folder: name the folder runs are under`,
+      reason: "input"
+    })
+  }
   const names = yield* fs.readDirectory(folder, { recursive: true })
-  const found = yield* Effect.forEach(
-    Array.filter(names, (name) => String.endsWith(".jsonl")(name) || isBundleFile(name)),
-    (name) =>
-      Effect.map(fs.stat(path.join(folder, name)), (info) => ({
-        file: path.join(folder, name),
-        folder: path.dirname(path.join(folder, name)),
-        bundle: isBundleFile(name),
-        bytes: globalThis.Number(info.size),
-        written: Option.match(info.mtime, { onNone: () => "", onSome: (at) => at.toISOString() })
-      })),
-    { concurrency: 8 }
+  const found = Array.flatten(
+    yield* Effect.forEach(Array.filter(names, isRunFile), (name) => foundAt(folder, name), { concurrency: 8 })
   )
   const logs = Array.map(
     Record.values(Array.groupBy(Array.filter(found, (f) => !f.bundle), (f) => f.folder)),
@@ -118,9 +149,15 @@ export const runsIn = Effect.fn("effect-diagram/dev/runsIn")(function*(folder: s
   return Array.sort([...logs, ...bundles], Order.flip(Order.mapInput(Order.String, (r: Run) => r.written)))
 })
 
-/** The latest run under `SPAN_LOGS`. */
+/** The latest run under `SPAN_LOGS`; a folder there that cannot be listed is an answer that says why. */
 const latest = Effect.gen(function*() {
-  const runs = yield* Effect.orDie(runsIn(SPAN_LOGS))
+  const runs = yield* Effect.mapError(
+    runsIn(SPAN_LOGS),
+    (error) =>
+      error._tag === "Unanswered"
+        ? new Unanswered({ message: error.message, reason: "source" })
+        : new Unanswered({ message: `cannot list the runs under ${SPAN_LOGS}: ${error.message}`, reason: "source" })
+  )
   const head = Array.head(runs)
   if (Option.isNone(head)) {
     return yield* new Unanswered({

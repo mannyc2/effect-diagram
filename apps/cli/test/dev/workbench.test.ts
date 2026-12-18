@@ -245,8 +245,8 @@ describe("the workbench's page as a standalone report (dev viz --html)", () => {
   it.effect("holds its report inline, its sections, every slice, and nothing from elsewhere", () =>
     Effect.gen(function*() {
       const { against, folder, from } = yield* runs
-      const file = `${folder}/out/report.html`
-      yield* Effect.orDie(FileSystem.FileSystem.use((fs) => fs.makeDirectory(`${folder}/out`)))
+      // Its folder is not there yet: writing the report makes it.
+      const file = `${folder}/out/report/report.html`
       yield* Workbench.writeReport(file, { from, against })
       const html = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(file))
 

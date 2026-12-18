@@ -6,9 +6,13 @@
  * Everything that comes from a run is escaped where it goes: the report is JSON in a `<script type="application/json">`
  * with `<`, `>`, `&` and the line separators written as `\u` escapes, so no string in it can end the element; the title
  * is escaped as HTML; and the script puts every value into the page as text. A Content-Security-Policy allows the
- * inline script and style and nothing from outside (`connect-src 'self'` for the API when served).
+ * inline script by its SHA-256 (no other script runs, inline or not), the inline style, and nothing from outside
+ * (`connect-src 'self'` for the API when served). The policy is in a `<meta>` element, so a standalone report keeps it;
+ * served, the workbench sends it as a header too (`policy`).
  */
+import * as WebCrypto from "effect/crypto/WebCrypto"
 import * as Effect from "effect/Effect"
+import * as Base64 from "effect/encoding/Base64"
 import { pipe } from "effect/Function"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -134,22 +138,51 @@ const BODY = `
 </main>
 `
 
-/** The policy the page runs under: its own inline script and style, and nothing from anywhere else. */
-const policy = (served: boolean): string =>
-  "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; " +
+/** The text of the page's one script element, exactly: what its hash in the policy is of. */
+export const INLINE_SCRIPT = `\n${SCRIPT}`
+
+/**
+ * The policy's source for the inline script: `'sha256-<base64>'` of its UTF-8 text, as CSP hashes it. Taken of the
+ * text the page holds (`INLINE_SCRIPT`), so the two cannot drift apart.
+ */
+export const scriptSource: Effect.Effect<string> = WebCrypto.WebCrypto.use((crypto) =>
+  Effect.map(
+    Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(INLINE_SCRIPT))),
+    (hash) => `'sha256-${Base64.encode(new Uint8Array(hash))}'`
+  )
+)
+
+/**
+ * The policy the page runs under: its own inline script (by its hash, `scriptSource`) and style, and nothing from
+ * anywhere else; when served, the API of its own origin.
+ */
+export const policy = (served: boolean, script: string): string =>
+  `default-src 'none'; script-src ${script}; style-src 'unsafe-inline'; img-src data:; ` +
   `connect-src ${served ? "'self'" : "'none'"}; base-uri 'none'; form-action 'none'`
 
 const encodeReport = Schema.encodeEffect(Schema.fromJsonString(Report.Report))
 
+/** How a page is rendered beyond its report. */
+export interface RenderOptions {
+  /**
+   * The byte length of the bundle the report was read from, for a report that is live (`Report.live`): the body's
+   * `data-live-at`, the offset the page's live tail starts at, so no line written after the read is missed.
+   */
+  readonly liveAt?: number | undefined
+}
+
 /** The page of a report, as one HTML file. */
-export const render = Effect.fn("effect-diagram/dev/workbench/render")(function*(report: Report.Report) {
-  const json = yield* Effect.orDie(encodeReport(report))
-  const title = escapeHtml(report.title)
-  return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
-    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
-    `<meta http-equiv="Content-Security-Policy" content="${policy(report.served)}">\n` +
-    `<meta name="generator" content="effect-diagram dev viz">\n<title>${title}</title>\n<style>${STYLE}</style>\n` +
-    `</head>\n<body>\n<header><h1 id="title">${title}</h1><p id="summary"></p></header>\n${BODY}\n` +
-    `<script type="application/json" id="ed-data">${escapeJson(json)}</script>\n<script>\n${SCRIPT}</script>\n` +
-    "</body>\n</html>\n"
-})
+export const render = Effect.fn("effect-diagram/dev/workbench/render")(
+  function*(report: Report.Report, options?: RenderOptions) {
+    const json = yield* Effect.orDie(encodeReport(report))
+    const title = escapeHtml(report.title)
+    const liveAt = report.live && options?.liveAt !== undefined ? ` data-live-at="${options.liveAt}"` : ""
+    return "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n" +
+      "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n" +
+      `<meta http-equiv="Content-Security-Policy" content="${policy(report.served, yield* scriptSource)}">\n` +
+      `<meta name="generator" content="effect-diagram dev viz">\n<title>${title}</title>\n<style>${STYLE}</style>\n` +
+      `</head>\n<body${liveAt}>\n<header><h1 id="title">${title}</h1><p id="summary"></p></header>\n${BODY}\n` +
+      `<script type="application/json" id="ed-data">${escapeJson(json)}</script>\n<script>${INLINE_SCRIPT}</script>\n` +
+      "</body>\n</html>\n"
+  }
+)

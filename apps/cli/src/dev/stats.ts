@@ -11,7 +11,10 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Fibers from "./fibers.ts"
+import * as Modes from "./modes.ts"
+import * as Resample from "./resample.ts"
 
 // ── Summaries ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -27,16 +30,25 @@ export interface Summary {
   readonly mad: number
 }
 
+const isFinite = (x: number): boolean => globalThis.Number.isFinite(x)
+
+/** A sample's values that are numbers proper: NaN and ±Infinity have no place in an order or a mean, and are left out. */
+const finite = (xs: ReadonlyArray<number>): ReadonlyArray<number> =>
+  Array.every(xs, isFinite) ? xs : Array.filter(xs, isFinite)
+
 const ascending = (xs: ReadonlyArray<number>): ReadonlyArray<number> => Array.sort(xs, Order.Number)
 
-/** The `q` quantile of sorted values, interpolated linearly between order statistics (Hyndman and Fan's type 7). */
+/**
+ * The `q` quantile of sorted values, interpolated linearly between order statistics (Hyndman and Fan's type 7). At an
+ * order statistic, or between equal ones, it is that value itself, so an infinite one never turns into NaN (0·∞).
+ */
 const quantileOf = (sorted: ReadonlyArray<number>, q: number): number => {
   if (sorted.length === 0) return 0
   const h = (sorted.length - 1) * q
   const below = Math.floor(h)
   const lo = sorted[below] ?? 0
   const hi = sorted[Math.min(below + 1, sorted.length - 1)] ?? lo
-  return lo + (h - below) * (hi - lo)
+  return lo === hi || h === below ? lo : lo + (h - below) * (hi - lo)
 }
 
 const meanOf = (xs: ReadonlyArray<number>): number =>
@@ -51,10 +63,10 @@ const madOf = (xs: ReadonlyArray<number>, median: number): number =>
 /**
  * A sample's summary. The percentiles interpolate between order statistics, as R's and NumPy's do by default. The MAD
  * is the median absolute deviation from the median, unscaled; multiply it by 1.4826 to estimate a normal sample's
- * standard deviation. An empty sample summarises to zeros, its `n` 0.
+ * standard deviation. Values that are not finite are left out. An empty sample summarises to zeros, its `n` 0.
  */
 export const summary = (xs: ReadonlyArray<number>): Summary => {
-  const sorted = ascending(xs)
+  const sorted = ascending(finite(xs))
   const n = sorted.length
   if (n === 0) return { n: 0, mean: 0, median: 0, p90: 0, p99: 0, min: 0, max: 0, mad: 0 }
   const median = quantileOf(sorted, 0.5)
@@ -74,8 +86,8 @@ export const summary = (xs: ReadonlyArray<number>): Summary => {
 
 /**
  * The Mann-Whitney U test of two samples. `u` is the first sample's statistic, the pairs `(a, b)` with `a > b` plus
- * half of the tied pairs. `z` is its standard score under the null hypothesis, tie-corrected and continuity-corrected.
- * `p` is two-sided.
+ * half of the tied pairs. `z` is its standard score under the null hypothesis, tie-corrected and continuity-corrected:
+ * positive when the first sample's values tend to be the greater. `p` is two-sided.
  */
 export interface MannWhitney {
   readonly u: number
@@ -109,28 +121,29 @@ const rankSum = (a: ReadonlyArray<number>, b: ReadonlyArray<number>) => {
 /**
  * P(U ≤ k) under the null hypothesis for samples of `m` and `n` distinct values: U's exact distribution, from the
  * recurrence p(i, j; u) = i/(i+j)·p(i−1, j; u−j) + j/(i+j)·p(i, j−1; u) (the greatest value pooled is the first
- * sample's with probability i/(i+j), and then it exceeds all `j` of the second's), kept to u ≤ k.
+ * sample's with probability i/(i+j), and then it exceeds all `j` of the second's), kept to u ≤ k. It keeps two rows of
+ * the recurrence, for `i − 1` and `i`, each the `n + 1` distributions of `j` side by side.
  */
 const exactCdf = (m: number, n: number, k: number): number => {
-  const unit = (): Float64Array => {
-    const p = new Float64Array(k + 1)
-    p[0] = 1
-    return p
-  }
-  let previous: Array<Float64Array> = []
-  for (let j = 0; j <= n; j++) previous.push(unit())
+  const width = k + 1
+  let previous = new Float64Array((n + 1) * width)
+  let row = new Float64Array((n + 1) * width)
+  for (let j = 0; j <= n; j++) previous[j * width] = 1
+  row[0] = 1
   for (let i = 1; i <= m; i++) {
-    const row: Array<Float64Array> = [unit()]
     for (let j = 1; j <= n; j++) {
-      const up = previous[j] ?? unit()
-      const left = row[j - 1] ?? unit()
-      const p = new Float64Array(k + 1)
-      for (let u = 0; u <= k; u++) p[u] = (j * (left[u] ?? 0) + (u >= j ? i * (up[u - j] ?? 0) : 0)) / (i + j)
-      row.push(p)
+      const at = j * width
+      const left = at - width
+      for (let u = 0; u <= k; u++) {
+        const up = u >= j ? i * (previous[at + u - j] ?? 0) : 0
+        row[at + u] = (j * (row[left + u] ?? 0) + up) / (i + j)
+      }
     }
-    previous = row
+    const done = row
+    row = previous
+    previous = done
   }
-  return Number.sumAll(previous[n] ?? [])
+  return Number.sumAll(previous.subarray(n * width, (n + 1) * width))
 }
 
 /**
@@ -152,14 +165,16 @@ const normalCdf = (z: number): number => 0.5 * erfc(-z / Math.SQRT2)
 /**
  * The two-sided Mann-Whitney U test (Wilcoxon rank-sum) of `a` against `b`. The p value is exact when neither sample
  * has 50 values or more and no value is tied. Otherwise it comes from the normal approximation, with the tie
- * correction to U's variance and a continuity correction of one half. Two samples with no values, or with every value
- * tied, give `z` 0 and `p` 1.
+ * correction to U's variance and a continuity correction of one half. Values that are not finite are left out. Two
+ * samples with no values, or with every value tied, give `z` 0 and `p` 1.
  */
 export const mannWhitney = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): MannWhitney => {
-  const n1 = a.length
-  const n2 = b.length
+  const xs = finite(a)
+  const ys = finite(b)
+  const n1 = xs.length
+  const n2 = ys.length
   if (n1 === 0 || n2 === 0) return { u: 0, z: 0, p: 1 }
-  const ranked = rankSum(a, b)
+  const ranked = rankSum(xs, ys)
   const u = ranked.sum - (n1 * (n1 + 1)) / 2
   const n = n1 + n2
   const sigma = Math.sqrt(((n1 * n2) / 12) * (n + 1 - ranked.ties / (n * (n - 1))))
@@ -200,18 +215,20 @@ const magnitudeOf = (delta: number): Cliff["magnitude"] => {
 /**
  * Cliff's delta of `a` against `b`: positive when `a`'s values tend to be the greater. `delta` equals 2U/(n₁n₂) − 1
  * for the U of `mannWhitney(a, b)`. Its magnitude is negligible below 0.147, small below 0.33, medium below 0.474 and
- * large from there. Two samples with no values give 0.
+ * large from there. Values that are not finite are left out. Two samples with no values give 0.
  */
 export const cliffsDelta = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): Cliff => {
-  if (a.length === 0 || b.length === 0) return { delta: 0, magnitude: "negligible" }
-  const sorted = ascending(b)
+  const xs = finite(a)
+  const ys = finite(b)
+  if (xs.length === 0 || ys.length === 0) return { delta: 0, magnitude: "negligible" }
+  const sorted = ascending(ys)
   let more = 0
   let less = 0
-  for (const x of a) {
+  for (const x of xs) {
     more += countBelow(sorted, x, true)
     less += sorted.length - countBelow(sorted, x, false)
   }
-  const delta = (more - less) / (a.length * b.length)
+  const delta = (more - less) / (xs.length * ys.length)
   return { delta, magnitude: magnitudeOf(delta) }
 }
 
@@ -225,106 +242,113 @@ export interface Interval {
   readonly level: number
 }
 
-/** The bootstrap's options: how many resamples (2000), the interval's level (0.95), and the generator's seed (1). */
+/**
+ * The bootstrap's options: how many resamples (2000; at most 100 000, at least 1, the default for NaN), the interval's
+ * level (0.95; one outside 0 < level < 1 gives the default), and the generator's seed (1).
+ */
 interface BootstrapOptions {
   readonly resamples?: number
   readonly level?: number
   readonly seed?: number
 }
 
+/**
+ * What a bootstrap estimates of a sample: a function of its values, or a quantile (`{ quantile: 0.5 }` is the median,
+ * interpolated as `summary`'s), whose resamples take linear time, none of them sorted.
+ */
+export type Statistic = ((xs: ReadonlyArray<number>) => number) | { readonly quantile: number }
+
 const RESAMPLES = 2000
+const MAX_RESAMPLES = 100_000
 const LEVEL = 0.95
 const SEED = 1
 
-/**
- * A seeded generator of indices below a bound: xoshiro128** (Blackman and Vigna), its state drawn from a Weyl sequence
- * through MurmurHash3's finalizer (SplitMix's way of seeding). An index is the top of a 32-bit draw scaled to the
- * bound, biased by under bound/2³², which is nothing for a sample's size.
- */
-const generator = (seed: number): (bound: number) => number => {
-  let weyl = seed >>> 0
-  const split = (): number => {
-    weyl = (weyl + 0x9e3779b9) >>> 0
-    const a = Math.imul(weyl ^ (weyl >>> 16), 0x85ebca6b)
-    const b = Math.imul(a ^ (a >>> 13), 0xc2b2ae35)
-    return (b ^ (b >>> 16)) >>> 0
-  }
-  const s = new Uint32Array([split(), split(), split(), split()])
-  const rotl = (x: number, k: number): number => (x << k) | (x >>> (32 - k))
-  const next = (): number => {
-    const result = Math.imul(rotl(Math.imul(s[1] ?? 0, 5), 7), 9) >>> 0
-    const t = (s[1] ?? 0) << 9
-    s[2] = (s[2] ?? 0) ^ (s[0] ?? 0)
-    s[3] = (s[3] ?? 0) ^ (s[1] ?? 0)
-    s[1] = (s[1] ?? 0) ^ (s[2] ?? 0)
-    s[0] = (s[0] ?? 0) ^ (s[3] ?? 0)
-    s[2] = (s[2] ?? 0) ^ t
-    s[3] = rotl(s[3] ?? 0, 11)
-    return result
-  }
-  return (bound) => Math.floor((next() / 4_294_967_296) * bound)
-}
+/** A statistic as a resampler: draws one resample of the sample and gives the statistic of it. */
+const resamplerOf = (
+  xs: ReadonlyArray<number>,
+  stat: Statistic,
+  draw: Resample.Generator
+): () => number =>
+  Predicate.isFunction(stat)
+    ? () => stat(Resample.resample(xs, draw))
+    : Resample.quantileResampler(xs, Number.clamp(stat.quantile, { minimum: 0, maximum: 1 }), draw)
 
-/** A resample of `xs`: as many values, each drawn from `xs` with replacement. */
-const resample = (xs: ReadonlyArray<number>, draw: (bound: number) => number): Array<number> => {
-  const out: Array<number> = []
-  for (let i = 0; i < xs.length; i++) out.push(xs[draw(xs.length)] ?? 0)
-  return out
-}
+/** A statistic of the sample itself. */
+const statOf = (xs: ReadonlyArray<number>, stat: Statistic): number =>
+  Predicate.isFunction(stat)
+    ? stat(xs)
+    : quantileOf(ascending(xs), Number.clamp(stat.quantile, { minimum: 0, maximum: 1 }))
 
 /** The percentile interval of the replicates at `level` around `estimate`; just the estimate when none is finite. */
 const percentile = (estimate: number, replicates: ReadonlyArray<number>, level: number): Interval => {
-  const finite = ascending(Array.filter(replicates, (r) => globalThis.Number.isFinite(r)))
-  if (finite.length === 0) return { estimate, lo: estimate, hi: estimate, level }
+  const kept = ascending(finite(replicates))
+  if (kept.length === 0) return { estimate, lo: estimate, hi: estimate, level }
   const tail = (1 - level) / 2
-  return { estimate, lo: quantileOf(finite, tail), hi: quantileOf(finite, 1 - tail), level }
+  return { estimate, lo: quantileOf(kept, tail), hi: quantileOf(kept, 1 - tail), level }
 }
 
-const settingsOf = (options: BootstrapOptions | undefined) => ({
-  resamples: Math.max(1, Math.floor(options?.resamples ?? RESAMPLES)),
-  level: Number.clamp(options?.level ?? LEVEL, { minimum: 0, maximum: 1 }),
-  draw: generator(options?.seed ?? SEED)
-})
+const settingsOf = (options: BootstrapOptions | undefined) => {
+  const resamples = options?.resamples ?? RESAMPLES
+  const level = options?.level ?? LEVEL
+  return {
+    resamples: globalThis.Number.isNaN(resamples)
+      ? RESAMPLES
+      : Number.clamp(Math.floor(resamples), { minimum: 1, maximum: MAX_RESAMPLES }),
+    level: level > 0 && level < 1 ? level : LEVEL,
+    draw: Resample.generator(options?.seed ?? SEED)
+  }
+}
 
 /**
  * `stat` of `xs`, with its bootstrap percentile interval: `stat` of each of `resamples` resamples, drawn with a
- * generator seeded by `seed`, so the same arguments give the same interval. An empty sample gives zeros.
+ * generator seeded by `seed`, so the same arguments give the same interval. Values that are not finite are left out.
+ * An empty sample gives zeros.
  */
 export const bootstrap = (
   xs: ReadonlyArray<number>,
-  stat: (xs: ReadonlyArray<number>) => number,
+  stat: Statistic,
   options?: BootstrapOptions
 ): Interval => {
   const { draw, level, resamples } = settingsOf(options)
-  if (xs.length === 0) return { estimate: 0, lo: 0, hi: 0, level }
+  const sample = finite(xs)
+  if (sample.length === 0) return { estimate: 0, lo: 0, hi: 0, level }
+  const next = resamplerOf(sample, stat, draw)
   const replicates: Array<number> = []
-  for (let r = 0; r < resamples; r++) replicates.push(stat(resample(xs, draw)))
-  return percentile(stat(xs), replicates, level)
+  for (let r = 0; r < resamples; r++) replicates.push(next())
+  return percentile(statOf(sample, stat), replicates, level)
 }
 
 /**
  * `stat(b) − stat(a)`, with its bootstrap percentile interval: each replicate resamples `a` and `b` apart (the samples
- * are independent), seeded as `bootstrap` is. Either sample empty gives zeros.
+ * are independent), seeded as `bootstrap` is. A quantile's replicates take linear time. Values that are not finite are
+ * left out. Either sample empty gives zeros.
  */
 export const bootstrapDiff = (
   a: ReadonlyArray<number>,
   b: ReadonlyArray<number>,
-  stat: (xs: ReadonlyArray<number>) => number,
+  stat: Statistic,
   options?: BootstrapOptions
 ): Interval => {
   const { draw, level, resamples } = settingsOf(options)
-  if (a.length === 0 || b.length === 0) return { estimate: 0, lo: 0, hi: 0, level }
+  const xs = finite(a)
+  const ys = finite(b)
+  if (xs.length === 0 || ys.length === 0) return { estimate: 0, lo: 0, hi: 0, level }
+  const before = resamplerOf(xs, stat, draw)
+  const after = resamplerOf(ys, stat, draw)
   const replicates: Array<number> = []
   for (let r = 0; r < resamples; r++) {
-    const before = stat(resample(a, draw))
-    replicates.push(stat(resample(b, draw)) - before)
+    const was = before()
+    replicates.push(after() - was)
   }
-  return percentile(stat(b) - stat(a), replicates, level)
+  return percentile(statOf(ys, stat) - statOf(xs, stat), replicates, level)
 }
 
 // ── Shape ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Sarle's bimodality coefficient, and whether it is above 5/9 (a uniform distribution's). */
+/**
+ * Sarle's bimodality coefficient, and whether the sample looks bimodal: the coefficient above 5/9 (a uniform
+ * distribution's), and two modes or more in the sample's density (`./modes.ts`).
+ */
 export interface Modality {
   readonly coefficient: number
   readonly bimodal: boolean
@@ -333,80 +357,113 @@ export interface Modality {
 /**
  * Sarle's bimodality coefficient b = (G₁² + 1) / (G₂ + 3(n−1)²/((n−2)(n−3))). G₁ is the sample skewness and G₂ the
  * sample excess kurtosis, both with the sample-size correction (SAS's and Excel's `SKEW` and `KURT`, SciPy's
- * `bias=False`). Above 5/9 the sample may be bimodal; a very skewed unimodal sample can be too. Fewer than four
- * values, or no spread, give 0.
+ * `bias=False`), and both of the values scaled into [−1, 1] first, so no power of them overflows. Above 5/9 the sample
+ * may be bimodal, but a very skewed unimodal sample (as latencies are) can be too, so the sample is called bimodal only
+ * when its density also has two modes that stand on their own (`Modes.modeCount`). Values that are not finite are left out. Fewer than four values,
+ * or no spread, give 0.
  */
 export const bimodality = (xs: ReadonlyArray<number>): Modality => {
-  const n = xs.length
-  if (n < 4) return { coefficient: 0, bimodal: false }
-  const mean = meanOf(xs)
-  const moment = (k: number): number => Number.sumAll(Array.map(xs, (x) => (x - mean) ** k)) / n
+  const sample = finite(xs)
+  const n = sample.length
+  const scale = Array.reduce(sample, 0, (most, x) => Math.max(most, Math.abs(x)))
+  if (n < 4 || scale === 0) return { coefficient: 0, bimodal: false }
+  const scaled = Array.map(sample, (x) => x / scale)
+  const mean = meanOf(scaled)
+  const deviations = Array.map(scaled, (x) => x - mean)
+  const moment = (k: number): number => Number.sumAll(Array.map(deviations, (d) => d ** k)) / n
   const m2 = moment(2)
   if (m2 === 0) return { coefficient: 0, bimodal: false }
   const skew = (moment(3) / m2 ** 1.5) * (Math.sqrt(n * (n - 1)) / (n - 2))
   const kurtosis = ((n - 1) / ((n - 2) * (n - 3))) * ((n + 1) * (moment(4) / (m2 * m2) - 3) + 6)
   const coefficient = (skew * skew + 1) / (kurtosis + (3 * (n - 1) ** 2) / ((n - 2) * (n - 3)))
-  return { coefficient, bimodal: coefficient > 5 / 9 }
+  return { coefficient, bimodal: coefficient > 5 / 9 && Modes.modeCount(ascending(scaled), Math.sqrt(m2)) >= 2 }
 }
 
-/** The shortest segment `changePoints` makes, by default. */
+/** The shortest segment `changePoints` makes, by default, and the most change points it finds. */
 const MIN_SEGMENT = 5
+const MAX_CHANGES = 32
 
-/** A sample's noise: its standard deviation from its successive differences, which a shift in its mean barely moves. */
+/**
+ * A sample's noise: its standard deviation from its successive differences, which a shift in its mean barely moves:
+ * their MAD / (0.6745·√2). When more than half the differences are the same (their MAD is 0), it is the root mean
+ * square of their deviations from the median difference, the largest tenth left out (the steps themselves, which would
+ * swamp the rest), over √2.
+ */
 const noiseOf = (xs: ReadonlyArray<number>): number => {
   const diffs: Array<number> = []
   for (let i = 1; i < xs.length; i++) diffs.push((xs[i] ?? 0) - (xs[i - 1] ?? 0))
-  const robust = madOf(diffs, medianOf(diffs)) / (0.6745 * Math.SQRT2)
+  const center = medianOf(diffs)
+  const robust = madOf(diffs, center) / (0.6745 * Math.SQRT2)
   if (robust > 0) return robust
-  const mean = meanOf(diffs)
-  const variance = Number.sumAll(Array.map(diffs, (d) => (d - mean) ** 2)) / Math.max(1, diffs.length - 1)
-  return Math.sqrt(variance / 2)
+  const deviations = ascending(Array.map(diffs, (d) => Math.abs(d - center)))
+  const kept = Array.take(deviations, deviations.length - Math.ceil(deviations.length / 10))
+  return Math.sqrt(meanOf(Array.map(kept, (d) => d * d)) / 2)
+}
+
+/** A segment's best split: where, and how much it lowers the summed squared deviations from the segments' means. */
+interface Split {
+  readonly from: number
+  readonly to: number
+  readonly at: number
+  readonly gain: number
 }
 
 /**
  * The indices where the mean of `xs` shifts, ascending: each the first index of a new segment. Binary segmentation:
  * split the series where the split lowers the summed squared deviations from the segments' means the most, if it
- * lowers them by more than `penalty`, then split each part the same way. No segment is shorter than `minSize` (5).
- * The default penalty is 3·σ²·ln n, a modified BIC. σ is the noise estimated from the successive differences: their
- * MAD / (0.6745·√2), or their standard deviation / √2 when the MAD is 0.
+ * lowers them by more than `penalty` (and by more than a ten-billionth of the segment's own, which rounding cannot),
+ * then split each part the same way, the part whose split gains the most first, up to `maxChanges` (32) change points,
+ * so the work is at most `maxChanges` + 1 passes over the series. No segment is shorter than `minSize` (5). Each segment's
+ * sums are taken about its own mean, so a small shift after a large one is measured as precisely as the large one.
+ * The default penalty is 3·σ²·ln n, a modified BIC; σ is the noise (`noiseOf`), estimated from the successive
+ * differences.
  */
 export const changePoints = (
   xs: ReadonlyArray<number>,
-  options?: { readonly minSize?: number; readonly penalty?: number }
+  options?: { readonly minSize?: number; readonly penalty?: number; readonly maxChanges?: number }
 ): ReadonlyArray<number> => {
   const n = xs.length
   const minSize = Math.max(1, Math.floor(options?.minSize ?? MIN_SEGMENT))
   if (n < 2 * minSize) return []
   const penalty = options?.penalty ?? 3 * noiseOf(xs) ** 2 * Math.log(n)
-  const mean = meanOf(xs)
+  const most = Math.max(0, Math.floor(options?.maxChanges ?? MAX_CHANGES))
   const s1 = new Float64Array(n + 1)
   const s2 = new Float64Array(n + 1)
-  for (let i = 0; i < n; i++) {
-    const v = (xs[i] ?? 0) - mean
-    s1[i + 1] = (s1[i] ?? 0) + v
-    s2[i + 1] = (s2[i] ?? 0) + v * v
-  }
-  const cost = (from: number, to: number): number => {
-    const s = (s1[to] ?? 0) - (s1[from] ?? 0)
-    return (s2[to] ?? 0) - (s2[from] ?? 0) - (s * s) / (to - from)
-  }
-  const floor = Math.max(penalty, 1e-10 * (s2[n] ?? 0))
-  const found: Array<number> = []
-  const work: Array<{ readonly from: number; readonly to: number }> = [{ from: 0, to: n }]
-  for (let segment = work.pop(); segment !== undefined; segment = work.pop()) {
-    const whole = cost(segment.from, segment.to)
+  const splitOf = (from: number, to: number): Split | undefined => {
+    if (to - from < 2 * minSize) return undefined
+    let total = 0
+    for (let i = from; i < to; i++) total += xs[i] ?? 0
+    const mean = total / (to - from)
+    for (let i = from; i < to; i++) {
+      const v = (xs[i] ?? 0) - mean
+      s1[i + 1 - from] = (s1[i - from] ?? 0) + v
+      s2[i + 1 - from] = (s2[i - from] ?? 0) + v * v
+    }
+    const cost = (lo: number, hi: number): number => {
+      const s = (s1[hi] ?? 0) - (s1[lo] ?? 0)
+      return (s2[hi] ?? 0) - (s2[lo] ?? 0) - (s * s) / (hi - lo)
+    }
+    const whole = cost(0, to - from)
     let best = -1
     let gain = 0
-    for (let t = segment.from + minSize; t <= segment.to - minSize; t++) {
-      const g = whole - cost(segment.from, t) - cost(t, segment.to)
+    for (let t = minSize; t <= to - from - minSize; t++) {
+      const g = whole - cost(0, t) - cost(t, to - from)
       if (g > gain) {
         gain = g
         best = t
       }
     }
-    if (best < 0 || gain <= floor) continue
-    found.push(best)
-    work.push({ from: segment.from, to: best }, { from: best, to: segment.to })
+    return best < 0 || gain <= Math.max(penalty, 1e-10 * whole) ? undefined : { from, to, at: from + best, gain }
+  }
+  const found: Array<number> = []
+  let candidates = Array.filter([splitOf(0, n)], (c): c is Split => c !== undefined)
+  while (found.length < most && candidates.length > 0) {
+    const best = Array.reduce(candidates, 0, (b, c, i) => c.gain > (candidates[b]?.gain ?? 0) ? i : b)
+    const split = candidates[best]
+    if (split === undefined) break
+    found.push(split.at)
+    const parts = [splitOf(split.from, split.at), splitOf(split.at, split.to)]
+    candidates = [...Array.remove(candidates, best), ...Array.filter(parts, (c): c is Split => c !== undefined)]
   }
   return ascending(found)
 }
@@ -415,8 +472,10 @@ export const changePoints = (
 
 /**
  * Two samples of one measure compared, `b` (after) against `a` (before). Each measure reads positive when `b` took
- * longer. `deltaPct` is the change in the median, in percent. `cliff` is Cliff's delta of `b` against `a`. `ci` is the
- * bootstrap interval of the medians' difference, b − a. `test` is `mannWhitney(a, b)`. The verdict is `slower` or
+ * longer. `deltaPct` is the change in the median, in percent; from a median of 0, the change in the mean; and from
+ * nothing but zeros to something, ±1 000 000 (`NO_BASE_PCT`), more than any ratio of real samples. `cliff` is Cliff's
+ * delta of `b` against `a`. `ci` is the bootstrap interval of the medians' difference, b − a. `test` is
+ * `mannWhitney(b, a)`: its `u` is `b`'s, and its `z` is positive when `b` took longer. The verdict is `slower` or
  * `faster` when the test's p is below alpha and the effect is not negligible, and `same` otherwise.
  */
 export interface Comparison {
@@ -433,28 +492,45 @@ export interface Comparison {
 
 const ALPHA = 0.05
 
-/** Two samples of one measure compared (`Comparison`), at significance `alpha` (0.05), the bootstrap seeded by `seed`. */
+/** The change `deltaPct` gives from a sample of nothing but zeros to one with something in it: no ratio, but more than any. */
+export const NO_BASE_PCT = 1_000_000
+
+const MEDIAN: Statistic = { quantile: 0.5 }
+
+/** The change from `before` to `after` in percent: in the medians; from a median of 0, in the means. */
+const deltaPctOf = (before: Summary, after: Summary): number => {
+  if (before.median !== 0) return ((after.median - before.median) / Math.abs(before.median)) * 100
+  if (before.mean !== 0) return ((after.mean - before.mean) / Math.abs(before.mean)) * 100
+  return Math.sign(after.median !== 0 ? after.median : after.mean) * NO_BASE_PCT
+}
+
+/**
+ * Two samples of one measure compared (`Comparison`), at significance `alpha` (0.05), the bootstrap seeded by `seed`.
+ * Values that are not finite are left out.
+ */
 export const compare = (
   name: string,
   a: ReadonlyArray<number>,
   b: ReadonlyArray<number>,
   options?: { readonly alpha?: number; readonly seed?: number }
 ): Comparison => {
-  const before = summary(a)
-  const after = summary(b)
-  const test = mannWhitney(a, b)
-  const cliff = cliffsDelta(b, a)
+  const xs = finite(a)
+  const ys = finite(b)
+  const before = summary(xs)
+  const after = summary(ys)
+  const test = mannWhitney(ys, xs)
+  const cliff = cliffsDelta(ys, xs)
   const differs = test.p < (options?.alpha ?? ALPHA) && cliff.magnitude !== "negligible"
   return {
     name,
     a: before,
     b: after,
-    deltaPct: before.median === 0 ? 0 : ((after.median - before.median) / Math.abs(before.median)) * 100,
+    deltaPct: deltaPctOf(before, after),
     test,
     cliff,
-    ci: bootstrapDiff(a, b, medianOf, options?.seed === undefined ? {} : { seed: options.seed }),
+    ci: bootstrapDiff(xs, ys, MEDIAN, options?.seed === undefined ? {} : { seed: options.seed }),
     verdict: differs ? (cliff.delta > 0 ? "slower" : "faster") : "same",
-    bimodal: { a: bimodality(a).bimodal, b: bimodality(b).bimodal }
+    bimodal: { a: bimodality(xs).bimodal, b: bimodality(ys).bimodal }
   }
 }
 
@@ -536,10 +612,15 @@ export interface Anomaly {
 
 const BASE = { error: 200, warning: 100, info: 0 } as const
 
-/** A score: the severity's base, and how far past its threshold (`excess`, 0 at it) mapped into the next 100. */
+/**
+ * A score: the severity's base, and how far past its threshold (`excess`, 0 at it) mapped into the next 100 by
+ * excess/(1 + excess), kept below it (at most 99.999 above the base, however far past, infinitely far included). A
+ * negative excess, or NaN, is at the threshold.
+ */
 const scoreOf = (severity: Anomaly["severity"], excess: number): number => {
-  const over = Math.max(0, excess)
-  return Number.round(BASE[severity] + (100 * over) / (1 + over), 3)
+  const over = excess > 0 ? excess : 0
+  const past = over === Infinity ? 1 : over / (1 + over)
+  return Math.min(BASE[severity] + 99.999, Number.round(BASE[severity] + 100 * past, 3))
 }
 
 const anomaly = (
@@ -603,21 +684,43 @@ const slowSpans = (byName: ReadonlyMap<string, ReadonlyArray<Observe.SpanData>>)
 
 const keyOf = (trace: string, id: string): string => `${trace}\u0000${id}`
 
-/** The failures' origins: each failed span none of whose children failed, scored by the failed spans above it. */
-const failedSpans = (spans: ReadonlyArray<Observe.SpanData>): ReadonlyArray<Anomaly> => {
-  const byKey = new Map(Array.map(spans, (s) => [keyOf(s.trace, s.id), s] as const))
-  const failedParents = new Set<string>()
-  for (const span of spans) {
-    if (!span.ok && span.parent !== undefined) failedParents.add(keyOf(span.trace, span.parent))
-  }
-  return Array.flatMap(spans, (span) => {
-    if (span.ok || failedParents.has(keyOf(span.trace, span.id))) return []
-    let above = 0
-    const seen = new Set<string>()
-    for (let p = span.parent; p !== undefined && !seen.has(p); p = byKey.get(keyOf(span.trace, p))?.parent) {
-      seen.add(p)
-      if (byKey.get(keyOf(span.trace, p))?.ok === false) above++
+/**
+ * Each span's parent (its index), when the spans hold it, with the cycles parents can make cut: a walk up from each
+ * span in turn that comes back to a span it passed makes that span a root. A span that names itself has no parent.
+ */
+const parentsOf = (spans: ReadonlyArray<Observe.SpanData>): ReadonlyArray<number | undefined> => {
+  const byKey = new Map(Array.map(spans, (s, i) => [keyOf(s.trace, s.id), i] as const))
+  const parent = Array.map(spans, (s, i) => {
+    const p = s.parent === undefined ? undefined : byKey.get(keyOf(s.trace, s.parent))
+    return p === i ? undefined : p
+  })
+  /** 0 not walked yet, 1 on the walk under way, 2 walked. */
+  const state = new Uint8Array(spans.length)
+  Array.forEach(spans, (_, i) => {
+    const walk: Array<number> = []
+    let at = parent[i] === undefined ? undefined : i
+    for (; at !== undefined && state[at] === 0; at = parent[at]) {
+      state[at] = 1
+      walk.push(at)
     }
+    if (at !== undefined && state[at] === 1) parent[at] = undefined
+    for (const w of walk) state[w] = 2
+  })
+  return parent
+}
+
+/**
+ * The failures' origins: each failed span none of whose children failed, scored by the failed spans above it. Parents
+ * that make a cycle are cut first (`parentsOf`), so a cycle of failed spans still has an origin.
+ */
+const failedSpans = (spans: ReadonlyArray<Observe.SpanData>): ReadonlyArray<Anomaly> => {
+  const parent = parentsOf(spans)
+  const failed = (i: number | undefined): boolean => i !== undefined && spans[i]?.ok === false
+  const failedParents = new Set(Array.flatMap(spans, (s, i) => !s.ok && failed(parent[i]) ? [parent[i] ?? i] : []))
+  return Array.flatMap(spans, (span, i) => {
+    if (span.ok || failedParents.has(i)) return []
+    let above = 0
+    for (let p = parent[i]; p !== undefined; p = parent[p]) if (failed(p)) above++
     const message = `${span.name} failed${above === 0 ? "" : `, and ${above} span(s) above it failed with it`}`
     return [anomaly("failed-span", "error", above, message, { span: span.id })]
   })
@@ -793,7 +896,10 @@ const fiberTrouble = (entries: ReadonlyArray<Observe.Entry>, report: Fibers.Fibe
   ]
 }
 
-/** Shifts in a span name's mean duration (`changePoints`) of a tenth or more: a warning when slower, an info when faster. */
+/**
+ * Shifts in a span name's mean duration (`changePoints`) of a tenth or more: a warning when slower, an info when faster.
+ * A shift from a mean of 0 is no ratio but past every one, and scores the most its severity can.
+ */
 const shifts = (byName: ReadonlyMap<string, ReadonlyArray<Observe.SpanData>>): ReadonlyArray<Anomaly> =>
   Array.flatMap([...byName], ([name, spans]) => {
     if (spans.length < MIN_SHAPE) return []
@@ -803,7 +909,7 @@ const shifts = (byName: ReadonlyMap<string, ReadonlyArray<Observe.SpanData>>): R
     return Array.flatMap(Array.drop(Array.dropRight(cuts, 1), 1), (at, k) => {
       const before = segment(cuts[k] ?? 0, at)
       const after = segment(at, cuts[k + 2] ?? times.length)
-      const shift = Option.getOrElse(Number.divide(after - before, before), () => 0)
+      const shift = before !== 0 ? (after - before) / Math.abs(before) : after === 0 ? 0 : Math.sign(after) * Infinity
       if (Math.abs(shift) < MIN_SHIFT) return []
       const message = `${name}: mean moved from ${ms(before)} to ${ms(after)} at its span ${at + 1} of ${times.length}`
       return [
@@ -846,12 +952,16 @@ const unhonoredRules = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<An
   })
 }
 
-/** A recording that could not keep every event. */
+/**
+ * A recording that could not keep every event, scored by the odds of an event's being dropped, the dropped over the
+ * kept; when it kept none, by the number dropped.
+ */
 const droppedEvents = (bundle: Observe.TraceBundle): ReadonlyArray<Anomaly> => {
   if (bundle.dropped <= 0) return []
-  const share = bundle.dropped / (bundle.dropped + bundle.entries.length)
+  const kept = bundle.entries.length
+  const share = bundle.dropped / (bundle.dropped + kept)
   const message = `the recorder dropped ${bundle.dropped} event(s) (${pct(share)}): the bundle is incomplete`
-  return [anomaly("dropped-events", "warning", share / (1 - share), message)]
+  return [anomaly("dropped-events", "warning", bundle.dropped / Math.max(1, kept), message)]
 }
 
 const byScore = Order.combine(

@@ -79,6 +79,44 @@ describe("deadlocks", () => {
     ])
     expect(Fibers.deadlocks(three)).toEqual([["#2", "#3", "#10"], ["#5", "#7"], ["#4"]])
   })
+
+  it("finds a join on two fibers that one of them joins back (Fiber.joinAll)", () => {
+    // #1 joins #2 and #3 at once (`fiber:#2,#3`); #3 ends, and #2 joins #1. Read as one fiber "#2,#3", the join
+    // closed no cycle.
+    const joinAll = recording([
+      [0, "#1", "start"],
+      [0, "#2", "start", { parent: "#1" }],
+      [0, "#3", "start", { parent: "#1" }],
+      [10, "#1", "block", { on: "fiber:#2,#3" }],
+      [20, "#3", "end", { exit: "Success" }],
+      [30, "#2", "block", { on: "fiber:#1" }]
+    ])
+    expect(Fibers.deadlocks(joinAll)).toEqual([["#1", "#2"]])
+    expect(edgesOf(Fibers.waitGraph(joinAll))).toEqual(["#1 -> #2", "#1 -> #3", "#2 -> #1"])
+    expect(Fibers.fiberReport(joinAll).deadlocks).toEqual([["#1", "#2"]])
+  })
+
+  it("finds every elementary cycle three fibers' joins make, when the last join closes them", () => {
+    // #1 joins #2 and #3, #2 joins #3, and #3 joins #1: the cycles through #3 are #3 -> #1 -> #2 -> #3 and
+    // #3 -> #1 -> #3, each told from its least fiber.
+    const three = recording([
+      [10, "#1", "block", { on: "fiber:#2,#3" }],
+      [20, "#2", "block", { on: "fiber:#3" }],
+      [30, "#3", "block", { on: "fiber:#1" }]
+    ])
+    expect(Fibers.deadlocks(three)).toEqual([["#1", "#2", "#3"], ["#1", "#3"]])
+    expect(edgesOf(Fibers.waitGraph(three, 25))).toEqual(["#1 -> #2", "#1 -> #3", "#2 -> #3"])
+  })
+
+  it("reads the ids of merged processes' fibers, `<pid>:#<n>`, and orders them by process", () => {
+    const merged = recording([
+      [10, "123:#1", "block", { on: "fiber:123:#2,123:#3" }],
+      [20, "123:#2", "block", { on: "fiber:123:#1" }],
+      [30, "123:#4", "block", { on: "fiber:45:#9" }],
+      [40, "45:#9", "block", { on: "fiber:123:#4" }]
+    ])
+    expect(Fibers.deadlocks(merged)).toEqual([["123:#1", "123:#2"], ["45:#9", "123:#4"]])
+  })
 })
 
 describe("fiberReport", () => {

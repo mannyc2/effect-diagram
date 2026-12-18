@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import * as Stats from "../../src/dev/stats.ts"
+import * as Schemas from "../../src/dev/workbench/schemas.ts"
 
 const mean = (xs: ReadonlyArray<number>): number => Number.sumAll(xs) / xs.length
 const median = (xs: ReadonlyArray<number>): number => Stats.summary(xs).median
@@ -30,6 +31,15 @@ describe("summary", () => {
 
   it("summarises nothing to zeros", () => {
     expect(Stats.summary([])).toEqual({ n: 0, mean: 0, median: 0, p90: 0, p99: 0, min: 0, max: 0, mad: 0 })
+  })
+
+  it("leaves out the values that are not finite", () => {
+    // What is left is 1 2 3: mean and median 2, p90 at h = 1.8, 2 + 0.8 = 2.8, p99 at h = 1.98, 2.98, and the
+    // deviations from 2 are 1, 0 and 1, so the MAD is 1. With NaN and the infinities kept, the mean was NaN.
+    const s = Stats.summary([3, NaN, 1, Infinity, 2, -Infinity])
+    expect([s.n, s.mean, s.median, s.min, s.max, s.mad]).toEqual([3, 2, 2, 1, 3, 1])
+    expect(s.p90).toBeCloseTo(2.8, 12)
+    expect(s.p99).toBeCloseTo(2.98, 12)
   })
 })
 
@@ -84,6 +94,15 @@ describe("mannWhitney", () => {
     expect(Stats.mannWhitney([3, 3, 3], [3, 3])).toEqual({ u: 3, z: 0, p: 1 })
     expect(Stats.mannWhitney([], [1, 2])).toEqual({ u: 0, z: 0, p: 1 })
   })
+
+  it("leaves out the values that are not finite", () => {
+    // [1, 2] against [3, 4]: U = 0, and the exact p is 2·P(U ≤ 0) = 2/C(4, 2) = 1/3. A NaN ranked anywhere (it
+    // compares equal to everything) and counted in n₁ made it 0.1.
+    const r = Stats.mannWhitney([1, 2, NaN], [3, Infinity, 4])
+    expect(r).toEqual(Stats.mannWhitney([1, 2], [3, 4]))
+    expect(r.u).toBe(0)
+    expect(r.p).toBeCloseTo(1 / 3, 12)
+  })
 })
 
 describe("cliffsDelta", () => {
@@ -91,6 +110,11 @@ describe("cliffsDelta", () => {
     // Of the 9 pairs of [1, 2, 3] and [2, 3, 4], a is greater in one (3 > 2) and less in six, so δ = (1 − 6)/9.
     expect(Stats.cliffsDelta([1, 2, 3], [2, 3, 4])).toEqual({ delta: -5 / 9, magnitude: "large" })
     expect(Stats.cliffsDelta([], [1])).toEqual({ delta: 0, magnitude: "negligible" })
+  })
+
+  it("leaves out the values that are not finite", () => {
+    // [5] against [1, 2]: greater in both pairs, δ = 1. The NaN counted as less than all of b, which made it −1/3.
+    expect(Stats.cliffsDelta([NaN, 5], [1, 2, Infinity])).toEqual({ delta: 1, magnitude: "large" })
   })
 
   it("names its size by Romano's thresholds, 0.147, 0.33 and 0.474", () => {
@@ -161,6 +185,52 @@ describe("bootstrap", () => {
     expect(Stats.bootstrapDiff(a, b, mean, { seed: 3 })).toEqual(diff)
   })
 
+  it("takes a resample count or a level it cannot use as the default, and bounds the count", () => {
+    const xs = [1, 2, 3, 4, 9]
+    const usual = Stats.bootstrap(xs, mean, { seed: 4 })
+    expect(usual.lo).toBeLessThan(usual.hi)
+    // NaN resamples drew none (a point interval); a level of 1.5 or 0 gave the range or the median of the replicates.
+    expect(Stats.bootstrap(xs, mean, { seed: 4, resamples: NaN })).toEqual(usual)
+    expect(Stats.bootstrap(xs, mean, { seed: 4, level: 1.5 })).toEqual(usual)
+    expect(Stats.bootstrap(xs, mean, { seed: 4, level: 0 })).toEqual(usual)
+    expect(Stats.bootstrap(xs, mean, { seed: 4, level: NaN })).toEqual(usual)
+    // Infinitely many resamples never ended; they are now the most there can be, 100 000.
+    expect(Stats.bootstrap([0, 1], mean, { seed: 4, resamples: Infinity }))
+      .toEqual(Stats.bootstrap([0, 1], mean, { seed: 4, resamples: 100_000 }))
+    expect(Stats.bootstrapDiff(xs, xs, mean, { seed: 4, resamples: NaN })).toEqual(
+      Stats.bootstrapDiff(xs, xs, mean, { seed: 4 })
+    )
+  })
+
+  it("resamples a quantile without sorting, to the very values sorting gives", () => {
+    // As with the mean: the medians of [0, 1]'s resamples are 0, 0.5 and 1, a quarter, a half and a quarter of them.
+    expect(Stats.bootstrap([0, 1], { quantile: 0.5 })).toEqual({ estimate: 0.5, lo: 0, hi: 1, level: 0.95 })
+  })
+
+  const pairs = Arbitrary.all([
+    Arbitrary.array(Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 30 }))), {
+      minLength: 1,
+      maxLength: 40
+    }),
+    Arbitrary.array(Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 30 }))), {
+      minLength: 1,
+      maxLength: 40
+    })
+  ])
+
+  it.effect("gives a quantile's interval exactly as a sorting statistic draws it, ties and all", () =>
+    Effect.gen(function*() {
+      const result = yield* Arbitrary.checkEffect(pairs, ([a, b]) => {
+        const options = { seed: a.length * 41 + b.length, resamples: 200 }
+        const p90 = (xs: ReadonlyArray<number>) => Stats.summary(xs).p90
+        return JSON.stringify(Stats.bootstrapDiff(a, b, { quantile: 0.5 }, options)) ===
+            JSON.stringify(Stats.bootstrapDiff(a, b, median, options)) &&
+          JSON.stringify(Stats.bootstrap(b, { quantile: 0.9 }, options)) ===
+            JSON.stringify(Stats.bootstrap(b, p90, options))
+      }, { seed: 13, runs: 150 })
+      expect(result._tag).toBe("Passed")
+    }))
+
   const sample = Arbitrary.array(
     Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 }))),
     { minLength: 2, maxLength: 40 }
@@ -199,6 +269,40 @@ describe("bimodality", () => {
     expect(Stats.bimodality([1, 9, 9])).toEqual({ coefficient: 0, bimodal: false })
     expect(Stats.bimodality([2, 2, 2, 2, 2])).toEqual({ coefficient: 0, bimodal: false })
   })
+
+  it("is the same at any scale: the moments come from values scaled into [-1, 1]", () => {
+    // Ten 1e100s and ten 9e100s are the ten 1s and 9s above, scaled. Their fourth powers overflowed to Infinity,
+    // and the coefficient came out NaN.
+    const huge = Stats.bimodality([...repeat(1e100, 10), ...repeat(9e100, 10)])
+    expect(huge.coefficient).toBeCloseTo(0.7669172932330826, 12)
+    expect(huge.bimodal).toBe(true)
+  })
+
+  /** `n` evenly spaced quantiles of a distribution: a sample with its shape and no noise. */
+  const quantiles = (n: number, inverse: (u: number) => number) => Array.makeBy(n, (i) => inverse((i + 0.5) / n))
+
+  it("calls a skewed one-humped sample unimodal, though its coefficient passes 5/9", () => {
+    // Pareto's (α = 2, 1/√(1 − u)) and the exponential's (−ln(1 − u)) quantiles: one peak at the least value and a
+    // long tail. Sarle's b is 0.715 and 0.592, above 5/9, and alone called both bimodal; their densities fall from
+    // their one peak, and the tail's last values, far apart, make bumps of a value or two, which do not stand.
+    const pareto = Stats.bimodality(quantiles(200, (u) => 1 / Math.sqrt(1 - u)))
+    expect(pareto.coefficient).toBeGreaterThan(5 / 9)
+    expect(pareto.bimodal).toBe(false)
+    const exponential = Stats.bimodality(quantiles(200, (u) => -Math.log(1 - u)))
+    expect(exponential.coefficient).toBeGreaterThan(5 / 9)
+    expect(exponential.bimodal).toBe(false)
+  })
+
+  it("still calls a fast path and a slow one bimodal, however unequal", () => {
+    // Ninety values at 10..14 and ten at 50..52, as a cache's hits and misses take: a tenth of the sample in a second
+    // mode far from the first. Its excess kurtosis is positive, so a test of negative kurtosis would miss it.
+    const mixed = Stats.bimodality([
+      ...Array.makeBy(90, (i) => 10 + (i % 5)),
+      ...Array.makeBy(10, (i) => 50 + (i % 3))
+    ])
+    expect(mixed.coefficient).toBeGreaterThan(5 / 9)
+    expect(mixed.bimodal).toBe(true)
+  })
 })
 
 describe("changePoints", () => {
@@ -230,6 +334,32 @@ describe("changePoints", () => {
     expect(Stats.changePoints([1, 1, 1, 9, 9, 9])).toEqual([])
     expect(Stats.changePoints([1, 1, 1, 9, 9, 9], { minSize: 3 })).toEqual([3])
   })
+
+  it("finds a small step after a large one when the series has no noise", () => {
+    // 0, 10 and 11, ten of each. The differences are 0 but for the steps, 10 and 1, so their MAD is 0. Their standard
+    // deviation, the steps' own, made σ² 1.73 and the penalty 3·1.73·ln 30 = 17.6, past the step of 1's gain of
+    // 10·10/20 = 5. Without the largest tenth of them, the differences have no spread, and every step is found.
+    expect(Stats.changePoints([...repeat(0, 10), ...repeat(10, 10), ...repeat(11, 10)])).toEqual([10, 20])
+  })
+
+  it("measures a segment about its own mean, so a small step on a large value is found", () => {
+    // Noise of ±0.01 on 0, then on 1e8, then on 1e8 + 1. The step of 1 gains 20·20/40 = 10 in its segment, far past
+    // the noise's penalty, but the floor against rounding was a ten-billionth of the whole series' sum of squares
+    // about its mean, 1.3e17: 1.3e7. A segment's own is about 10, and its floor 1e-9.
+    const steps = Array.map(noise(60), (e, i) => 0.02 * e + (i < 20 ? 0 : i < 40 ? 1e8 : 1e8 + 1))
+    expect(Stats.changePoints(steps)).toEqual([20, 40])
+  })
+
+  it("splits where it gains the most first, and stops at maxChanges", () => {
+    // A staircase 0..9, five of each: every step is found. The one split worth the most is the middle, at 25:
+    // 25·25/50·(7 − 2)² = 312.5, against 300 at 20 or 30.
+    const stairs = Array.makeBy(50, (i) => Math.floor(i / 5))
+    expect(Stats.changePoints(stairs, { penalty: 0.1 })).toEqual([5, 10, 15, 20, 25, 30, 35, 40, 45])
+    expect(Stats.changePoints(stairs, { penalty: 0.1, maxChanges: 1 })).toEqual([25])
+    expect(Stats.changePoints(stairs, { penalty: 0.1, maxChanges: 0 })).toEqual([])
+    // By default no more than 32: forty steps of five find 32 of their 39.
+    expect(Stats.changePoints(Array.makeBy(200, (i) => Math.floor(i / 5)), { penalty: 0.1 }).length).toBe(32)
+  })
 })
 
 describe("compare", () => {
@@ -250,6 +380,26 @@ describe("compare", () => {
     const same = Stats.compare("draw", base, base)
     expect([same.verdict, same.test.p, same.cliff.delta, same.deltaPct]).toEqual(["same", 1, 0, 0])
   })
+
+  it("signs its test as every other measure: positive when b took longer", () => {
+    // Every value of b beats every value of a: b's U is 10·10 = 100, and z = (100 − 50 − 0.5)/√(100·21/12) = 3.742.
+    // The test was mannWhitney(a, b): U 0, z −3.742, against deltaPct, cliff and ci all positive.
+    const c = Stats.compare("draw", base, Array.map(base, (x) => x + 5), { seed: 9 })
+    expect(c.test.u).toBe(100)
+    expect(c.test.z).toBeCloseTo(49.5 / Math.sqrt(175), 9)
+    expect([c.deltaPct > 0, c.cliff.delta > 0, c.ci.estimate > 0]).toEqual([true, true, true])
+  })
+
+  it("measures a change from a median of 0 by the means, and one from nothing but zeros as past any ratio", () => {
+    // Six 0s and four 1s have median 0 and mean 0.4; ten 5s are 1150% more. Both read 0%, sorted among the unchanged.
+    const fromMean = Stats.compare("draw", [...repeat(0, 6), ...repeat(1, 4)], repeat(5, 10))
+    expect(fromMean.deltaPct).toBeCloseTo(1150, 9)
+    expect(fromMean.verdict).toBe("slower")
+    const fromNothing = Stats.compare("draw", repeat(0, 10), repeat(5, 10))
+    expect(fromNothing.deltaPct).toBe(Stats.NO_BASE_PCT)
+    expect(Stats.compare("draw", repeat(5, 10), repeat(0, 10)).deltaPct).toBe(-100)
+    expect(Stats.compare("draw", repeat(0, 10), repeat(0, 10)).deltaPct).toBe(0)
+  })
 })
 
 const span = (
@@ -268,6 +418,9 @@ const span = (
   attrs: {},
   ...extra
 })
+
+/** Anomalies as the dev tools' answers encode them: every score must be finite. */
+const encodeAnomalies = Schema.encodeUnknownEffect(Schema.Array(Schemas.Anomaly))
 
 const bundleOf = (
   spans: ReadonlyArray<Observe.SpanData>,
@@ -415,5 +568,71 @@ describe("anomalies", () => {
 
   it("finds nothing in a quiet bundle", () => {
     expect(Stats.anomalies(bundleOf(Array.makeBy(10, (i) => span("draw", `d${i}`, i * 20, 10))))).toEqual([])
+  })
+
+  it.effect("scores a bundle that kept no event, only dropped them, and encodes it", () =>
+    Effect.gen(function*() {
+      // Five dropped and none kept: the odds were 5/0, the score NaN, and the answer's encoding (Schema.Finite) died.
+      // Scored by the number dropped, 5: 100 + 100·5/6.
+      const found = Stats.anomalies(bundleOf([], [], 5))
+      expect(found).toEqual([{
+        kind: "dropped-events",
+        severity: "warning",
+        message: "the recorder dropped 5 event(s) (100%): the bundle is incomplete",
+        score: 183.333
+      }])
+      expect(yield* encodeAnomalies(found)).toEqual(found)
+    }))
+
+  it.effect("keeps a score below the next severity's base however far past its threshold", () =>
+    Effect.gen(function*() {
+      // A slice of 1e300 ms against a budget of 1e-300 ms is infinitely over: 100 + 100·∞/(1 + ∞) was NaN.
+      const slice: Observe.Event = {
+        _tag: "KernelSlice",
+        run: "k",
+        slice: 0,
+        units: 1,
+        ms: 1e300,
+        budgetMs: 1e-300,
+        per: 1,
+        overrun: true,
+        done: true
+      }
+      const found = Stats.anomalies(bundleOf([], [[0, slice]]))
+      expect(Array.map(found, (a) => [a.kind, a.score])).toEqual([["kernel-overrun", 199.999]])
+      expect(yield* encodeAnomalies(found)).toEqual(found)
+    }))
+
+  it("reports a span name's mean rising from 0", () => {
+    // Twenty spans of 0 ms, then twenty of 5: the change point is the 21st. A shift from 0 is no ratio, and was
+    // dropped as 0; it is past every ratio, the most a warning scores.
+    const spans = Array.makeBy(40, (i) => span("tick", `t${i}`, i * 10, i < 20 ? 0 : 5))
+    const shifted = Array.filter(Stats.anomalies(bundleOf(spans)), (a) => a.kind === "change-point")
+    expect(shifted).toEqual([{
+      kind: "change-point",
+      severity: "warning",
+      message: "tick: mean moved from 0 ms to 5 ms at its span 21 of 40",
+      span: "t20",
+      score: 199.999
+    }])
+  })
+
+  it("finds the origin of failures whose spans' parents make a cycle", () => {
+    // a's parent is b and b's is a, both failed: each had a failed child, so neither was an origin and the failure
+    // went unreported. The cycle is cut at a (the walk from a comes back to it): a is the root, b the origin, one
+    // failed span above it. A failed span that names itself as its parent was its own failed child.
+    const cycle = Stats.anomalies(bundleOf([
+      span("a", "a", 0, 10, { ok: false, parent: "b" }),
+      span("b", "b", 0, 10, { ok: false, parent: "a" })
+    ]))
+    expect(cycle).toEqual([{
+      kind: "failed-span",
+      severity: "error",
+      message: "b failed, and 1 span(s) above it failed with it",
+      span: "b",
+      score: 250
+    }])
+    const itself = Stats.anomalies(bundleOf([span("s", "s", 0, 10, { ok: false, parent: "s" })]))
+    expect(itself).toEqual([{ kind: "failed-span", severity: "error", message: "s failed", span: "s", score: 200 }])
   })
 })

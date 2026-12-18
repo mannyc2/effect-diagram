@@ -62,7 +62,12 @@ export class Hub extends /*#__PURE__*/ Context.Service<Hub, {
 
 type Registry = EventLog.Registry["Service"]
 
-/** The handlers of the board's events, each telling the hub what it heard: a local write's, not yet (`write`). */
+/**
+ * The handlers of the board's events, each telling the hub what it heard: a local write's, not yet (`write`). They are
+ * registered with `Registry.registerHandlerUnsafe`, a public member of the service, rather than by `EventLog.group`:
+ * the look for a hub and the registration are one synchronous step (`hubOf`), which a layer built between them would
+ * break; and a handler holds the hub alone, where a group's holds the whole context it is built in.
+ */
 const register = (registry: Registry, hub: Hub["Service"]): void => {
   const context = Context.make(Hub, hub)
   for (const event of Record.values(DiagramEvents.events)) {

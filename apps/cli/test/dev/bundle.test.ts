@@ -9,6 +9,7 @@ import * as Path from "effect/Path"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as Bundle from "../../src/dev/bundle.ts"
+import * as Fibers from "../../src/dev/fibers.ts"
 
 const Platform = Layer.mergeAll(BunFileSystem.layer, Path.layer)
 
@@ -328,4 +329,213 @@ describe("a reproducer (src/dev/bundle.ts)", () => {
       expect(yield* Bundle.repro(BUNDLE, { "report.html": "<p>run</p>", "../up/notes.md": new Uint8Array([104, 105]) }))
         .toEqual(zip)
     }))
+})
+
+describe("writing a bundle, bounded and atomic (src/dev/bundle.ts)", () => {
+  it.effect("a header that would pass the bound leaves its meta out; a header or footer that cannot fit is left out", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const bare = { ...BUNDLE, spans: [], entries: [], meta: { note: String.repeat(200)("x") } }
+      // The header with its meta is over 200 bytes, without it under 100: it is written without, the run still named.
+      yield* Bundle.writeBundle(`${folder}/meta.ndjson`, bare, "ndjson", { maxLineBytes: 150 })
+      expect(yield* Bundle.readBundle(`${folder}/meta.ndjson`, { maxLineBytes: 150 })).toEqual({
+        version: 1,
+        service: "effect-diagram-test",
+        run: "r1",
+        started: T0,
+        spans: [],
+        entries: [],
+        dropped: 2
+      })
+      // 20 bytes hold no line, not even the footer (`{"_tag":"Footer","dropped":2}` is 29): none is written, and the
+      // file reads back with the bound it was written with.
+      yield* Bundle.writeBundle(`${folder}/tiny.ndjson`, bare, "ndjson", { maxLineBytes: 20 })
+      expect(yield* fs.readFileString(`${folder}/tiny.ndjson`)).toBe("")
+      expect((yield* Bundle.readBundle(`${folder}/tiny.ndjson`, { maxLineBytes: 20 })).spans).toEqual([])
+    }).pipe(Effect.provide(Platform)))
+
+  it.effect("a write that fails leaves nothing behind", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      // A span's time that is not finite does not encode: the header is written, then the span's line fails.
+      const bad = { ...BUNDLE, spans: [{ ...BUNDLE.spans[0]!, ms: Number.NaN }] }
+      const error = yield* Effect.flip(Bundle.writeBundle(`${folder}/run.ndjson`, bad))
+      expect(error).toMatchObject({ _tag: "BundleError", source: `${folder}/run.ndjson` })
+      expect(yield* fs.readDirectory(folder)).toEqual([])
+    }).pipe(Effect.provide(Platform)))
+
+  it.effect("two writes of one file at once each write their own partial file, and one of them wins whole", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const other = { ...BUNDLE, run: "r2", spans: Array.makeBy(500, (i) => ({ ...BUNDLE.spans[2]!, id: `x${i}` })) }
+      yield* Effect.all(
+        [Bundle.writeBundle(`${folder}/run.ndjson`, BUNDLE), Bundle.writeBundle(`${folder}/run.ndjson`, other)],
+        { concurrency: 2 }
+      )
+      const read = yield* Bundle.readBundle(`${folder}/run.ndjson`)
+      expect([BUNDLE, other]).toContainEqual(read)
+      expect(yield* fs.readDirectory(folder)).toEqual(["run.ndjson"])
+    }).pipe(Effect.provide(Platform)))
+})
+
+describe("bundles merged as one run (Bundle.merge)", () => {
+  /** A process's bundle: one span on its fiber #1, and its events. */
+  const processOf = (pid: number | undefined, entries: ReadonlyArray<Observe.Entry>): Observe.TraceBundle => ({
+    version: 1,
+    service: "effect-diagram-test",
+    run: `run-${pid}`,
+    started: T0,
+    spans: [{ ...BUNDLE.spans[2]!, id: `law-${pid}`, fiber: "#1" }],
+    entries,
+    dropped: 0,
+    ...(pid === undefined ? {} : { meta: { pid } })
+  })
+  const fiber = (seq: number, at: number, event: Omit<Observe.Event & { _tag: "FiberEvent" }, "_tag">) => ({
+    seq,
+    at: T0 + at,
+    event: { _tag: "FiberEvent" as const, ...event }
+  })
+
+  it("begins at the earliest start of a bundle with something in it: an empty one, or one that knew none, is passed over", () => {
+    const empty = { ...BUNDLE, started: T0 - 5000, spans: [], entries: [] }
+    expect(Bundle.merge([BUNDLE, empty, { ...BUNDLE, started: 0 }], "run").started).toBe(T0)
+    // None holds anything: the earliest any says; none says: 0.
+    expect(Bundle.merge([empty, { ...empty, started: T0 }], "run").started).toBe(T0 - 5000)
+    expect(Bundle.merge([{ ...empty, started: 0 }, { ...empty, started: 0 }], "run").started).toBe(0)
+  })
+
+  it("two processes' fibers of one id are two fibers: a wait of each on the other's is no deadlock", () => {
+    const one = processOf(1, [fiber(0, 1, { fiber: "#1", op: "block", on: "fiber:#2" })])
+    const two = processOf(2, [fiber(0, 2, { fiber: "#2", op: "block", on: "fiber:#1" })])
+    expect(Fibers.deadlocks(Bundle.merge([one, two], "run").entries)).toEqual([])
+    // In one process the same two waits are one.
+    const both = processOf(1, [...one.entries, { ...two.entries[0]!, seq: 1 }])
+    expect(Fibers.deadlocks(Bundle.merge([both, processOf(1, [])], "run").entries)).toEqual([["#1", "#2"]])
+  })
+
+  it("qualifies every fiber a bundle names by its process: events' fibers, parents, waits and cycles, logs', spans'", () => {
+    const one = processOf(1, [
+      fiber(0, 1, { fiber: "#2", op: "start", parent: "#1" }),
+      fiber(1, 2, { fiber: "#1", op: "block", on: "fiber:#2,#3" }),
+      { seq: 2, at: T0 + 5, event: { _tag: "LogLine", level: "INFO", message: "hi", fiber: "#1" } }
+    ])
+    const two = processOf(2, [
+      fiber(0, 3, { fiber: "#2", op: "block", on: "fiber:#1" }),
+      fiber(1, 4, { fiber: "#7", op: "deadlock", on: "#4 -> #5 -> #4" }),
+      fiber(2, 6, { fiber: "#2", op: "block", on: "deferred:1" })
+    ])
+    const merged = Bundle.merge([one, two, processOf(undefined, [])], "run")
+    expect(merged.entries).toEqual([
+      fiber(0, 1, { fiber: "1:#2", op: "start", parent: "1:#1" }),
+      fiber(1, 2, { fiber: "1:#1", op: "block", on: "fiber:1:#2,1:#3" }),
+      fiber(2, 3, { fiber: "2:#2", op: "block", on: "fiber:2:#1" }),
+      fiber(3, 4, { fiber: "2:#7", op: "deadlock", on: "2:#4 -> 2:#5 -> 2:#4" }),
+      { seq: 4, at: T0 + 5, event: { _tag: "LogLine", level: "INFO", message: "hi", fiber: "1:#1" } },
+      fiber(5, 6, { fiber: "2:#2", op: "block", on: "deferred:1" })
+    ])
+    // A bundle that names no process keeps its fibers' ids.
+    expect(Array.map(merged.spans, (s) => [s.id, s.fiber])).toEqual([
+      ["law-1", "1:#1"],
+      ["law-2", "2:#1"],
+      ["law-undefined", "#1"]
+    ])
+    // Bundles of one process keep theirs.
+    expect(Bundle.merge([one, processOf(1, [])], "run").entries).toEqual(one.entries)
+  })
+
+  it.effect("a folder's .json and .bin bundles are read with the rest; a .json that is no bundle is passed over", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const other: Observe.TraceBundle = {
+        ...BUNDLE,
+        spans: [],
+        entries: [{ seq: 0, at: T0 + 1.75, event: { _tag: "CacheOp", cache: "solver", op: "store" } }],
+        dropped: 1
+      }
+      yield* Bundle.writeBundle(`${folder}/a.json`, BUNDLE)
+      yield* Bundle.writeBundle(`${folder}/b.bin`, other)
+      yield* fs.writeFileString(`${folder}/perfetto.json`, "{\"traceEvents\":[]}")
+      const read = yield* Bundle.readBundle(folder)
+      expect(Array.map(read.spans, (s) => s.id)).toEqual(["s2", "s1", "s3"])
+      expect(read.entries).toHaveLength(BUNDLE.entries.length + 1)
+      expect(read.dropped).toBe(3)
+    }).pipe(Effect.provide(Platform)))
+})
+
+describe("the bundle's other forms, safe to open (src/dev/bundle.ts)", () => {
+  it("a span's Jaeger logs are the events of its own trace's span, not of another trace's span of its id", () => {
+    const one: Observe.SpanData = { ...BUNDLE.spans[2]!, trace: "t1", id: "s1" }
+    const bundle: Observe.TraceBundle = {
+      ...BUNDLE,
+      spans: [one, { ...one, trace: "t2" }],
+      entries: [
+        { seq: 0, at: T0 + 7, trace: "t1", span: "s1", event: { _tag: "CacheOp", cache: "c", op: "hit" } },
+        { seq: 1, at: T0 + 8, trace: "t2", span: "s1", event: { _tag: "CacheOp", cache: "c", op: "miss" } }
+      ]
+    }
+    const opsOf = (trace: number) => {
+      const span = Bundle.toJaeger(bundle).data[trace]?.spans[0] as Bundle.JaegerSpan | undefined
+      return Array.flatMap(
+        span?.logs ?? [],
+        (log) => Array.flatMap(log.fields, (f) => (f.key === "op" ? [f.value] : []))
+      )
+    }
+    expect([opsOf(0), opsOf(1)]).toEqual([["hit"], ["miss"]])
+  })
+
+  it("text a spreadsheet would run as a formula is written as text", () => {
+    expect(Bundle.csv([
+      { rule: "=1+2", n: -1, at: "@cmd", ok: true },
+      { rule: "-x", n: 2, at: "\tq", ok: false },
+      { rule: "+y", n: 0, at: "\rz", ok: true }
+    ])).toBe("rule,n,at,ok\r\n'=1+2,-1,'@cmd,true\r\n'-x,2,'\tq,false\r\n'+y,0,\"'\rz\",true\r\n")
+  })
+
+  it.effect("a reproducer's entries: no NUL or drive hides a `..` or a drive, and each name is in it once", () =>
+    Effect.gen(function*() {
+      const extra = {
+        "..\u0000/x.md": "x",
+        "\u0000C:/y.md": "y",
+        "README.md": "not the readme",
+        "notes/a.md": "first",
+        "notes\\a.md": "second"
+      }
+      const files = yield* Bundle.unzip(yield* Bundle.repro(BUNDLE, extra))
+      const names = Array.map(files, (f) => f.path)
+      expect(names).toEqual([
+        "README.md",
+        "bundle.ndjson",
+        "perfetto.json",
+        "speedscope.json",
+        "jaeger.json",
+        "match-stats.csv",
+        "caches.csv",
+        "x.md",
+        "y.md",
+        "notes/a.md"
+      ])
+      expect(Bundle.reproNames(extra)).toEqual(names)
+      const contents = new Map(Array.map(files, (f) => [f.path, text(f.content)]))
+      expect(contents.get("README.md")).toContain("# Reproducer")
+      expect(contents.get("notes/a.md")).toBe("first")
+    }))
+})
+
+describe("the codecs compiled (Bundle.enableJit, ED_SCHEMA_JIT)", () => {
+  // Last in the file: the JIT is the process's from here on.
+  for (const [format, file] of [["json", "run.json"], ["ndjson", "run.ndjson"], ["binary", "run.bin"]] as const) {
+    it.effect(`a bundle reads back as written, as ${format}, by the codecs made again after it`, () =>
+      Effect.gen(function*() {
+        Bundle.enableJit()
+        const fs = yield* FileSystem.FileSystem
+        const folder = yield* fs.makeTempDirectoryScoped()
+        yield* Bundle.writeBundle(`${folder}/${file}`, BUNDLE)
+        expect(yield* Bundle.readBundle(`${folder}/${file}`)).toEqual(BUNDLE)
+        expect(yield* Bundle.readBundle(folder)).toEqual(BUNDLE)
+      }).pipe(Effect.provide(Platform)))
+  }
 })

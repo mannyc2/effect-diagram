@@ -20,18 +20,18 @@ import * as Array from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import type * as JsonSchema from "effect/JsonSchema"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
 import * as Bundle from "./bundle.ts"
 import * as Fibers from "./fibers.ts"
 import * as Flame from "./flamegraph.ts"
+import * as Profiles from "./profiles.ts"
+import { type Answer, type Field, fieldsOf, type Kind, type Question, question, type Writes } from "./question.ts"
 import * as Spans from "./spans.ts"
 import * as Stats from "./stats.ts"
 import { SPAN_LOGS } from "./telemetry.ts"
@@ -62,122 +62,30 @@ const from = Schema.optionalKey(Source)
 const log = Schema.optionalKey(
   Schema.String.annotate({ description: "`from`, by the name the ed_spans_* tools gave it." })
 )
-const limit = Schema.optionalKey(Schema.Int.annotate({ description: "The most rows to answer with." }))
+/** The most rows, none below 0; a row not answered with is counted in the answer's `more`. */
+const limit = Schema.optionalKey(Schema.Natural.annotate({ description: "The most rows to answer with." }))
 const by = Schema.optionalKey(
-  Schema.Array(Schema.String).annotate({
-    description: "The fields to total by: `name`, or any attribute (`type`, `law`, `width`, `seed`, `run`, `file`)."
+  Schema.Array(Schema.NonEmptyString).annotate({
+    description: "The fields to total by: `name`, or any attribute (`type`, `law`, `width`, `seed`, `run`, `file`); " +
+      "`name` when none is named."
   })
 )
 const out = Schema.optionalKey(
   Schema.String.annotate({ description: "A file to write the answer to, in place of answering with it." })
 )
 
-export { load, Reader, readSource, sourceOf, Unanswered }
-export type { Read, Services }
+export { fieldsOf, load, Reader, readSource, sourceOf, Unanswered }
+export type { Answer, Field, Kind, Question, Read, Services, Writes }
 
-/** A question's answer: as JSON, and as a person reads it. */
-export interface Answer {
-  readonly json: unknown
-  readonly shown: string
+/** The first `n` of `all` (40 unless given), and how many of them are left out. */
+const firstOf = <A>(all: ReadonlyArray<A>, n: number = 40) => {
+  const shown = Array.take(all, n)
+  return { shown, more: all.length - shown.length }
 }
 
-/** One question, as the command line, the MCP server and the workbench ask it: with input none has checked yet. */
-export interface Question {
-  readonly name: string
-  readonly description: string
-  /** Whether it is one of the six the span log began with, also an MCP tool `ed_spans_<name>`. */
-  readonly legacy: boolean
-  /** The fields of what it takes, which the command reads its flags off and the workbench its query. */
-  readonly fields: Schema.Struct.Fields
-  /** The JSON Schema of what it takes. */
-  readonly parameters: JsonSchema.JsonSchema
-  /** Reads the input by the question's Schema and answers; an input that does not read is `Unanswered` too. */
-  readonly answer: (input: unknown) => Effect.Effect<Answer, Unanswered, Services>
-}
-
-/**
- * A question: what it is called, what it answers, the Schema of what it takes and gives, how it is answered (`run`)
- * and how a person reads the answer (`show`).
- */
-const question = <
-  I extends Schema.Codec<unknown, unknown> & { readonly fields: Schema.Struct.Fields },
-  O extends Schema.Codec<unknown, unknown>
->(q: {
-  readonly name: string
-  readonly description: string
-  readonly legacy?: boolean
-  readonly input: I
-  readonly output: O
-  readonly run: (input: I["Type"]) => Effect.Effect<O["Type"], Unanswered, Services>
-  readonly show: (output: O["Type"]) => string
-}): Question => {
-  const decode = Schema.decodeUnknownEffect(Schema.toCodecJson(q.input))
-  const encode = Schema.encodeUnknownEffect(Schema.toCodecJson(q.output))
-  const doc = Schema.toJsonSchemaDocument(q.input)
-  return {
-    name: q.name,
-    description: q.description,
-    legacy: q.legacy === true,
-    fields: q.input.fields,
-    parameters: Record.isEmptyRecord(doc.definitions) ? doc.schema : { ...doc.schema, $defs: doc.definitions },
-    answer: (input) =>
-      Effect.gen(function*() {
-        const read = yield* Effect.mapError(
-          decode(input),
-          (error) => new Unanswered({ message: `${q.name}: ${error.message}`, reason: "input" })
-        )
-        const output = yield* q.run(read)
-        return { json: yield* Effect.orDie(encode(output)), shown: q.show(output) }
-      })
-  }
-}
-
-/** What kind of value a field takes, as a flag or a query parameter gives it. */
-export type Kind = "number" | "boolean" | "record" | "list" | "text"
-
-/** A question's field as a flag or a query parameter: its kind, the words it is one of, whether it may be left out. */
-export interface Field {
-  readonly key: string
-  readonly kind: Kind
-  readonly choices: ReadonlyArray<string> | undefined
-  readonly optional: boolean
-  readonly description: string
-}
-
-/** A field's own schema: an optional field's is a union with `undefined`. */
-const own = (ast: SchemaAST.AST): SchemaAST.AST =>
-  SchemaAST.isUnion(ast) && Array.some(ast.types, SchemaAST.isUndefined)
-    ? Option.getOrElse(Array.findFirst(ast.types, (t) => !SchemaAST.isUndefined(t)), () => ast)
-    : ast
-
-const choicesOf = (ast: SchemaAST.AST): ReadonlyArray<string> | undefined =>
-  SchemaAST.isUnion(ast) && Array.every(ast.types, SchemaAST.isLiteral)
-    ? Array.map(ast.types, (t) => globalThis.String(t.literal))
-    : undefined
-
-const kindOf = (ast: SchemaAST.AST): Kind =>
-  SchemaAST.isNumber(ast)
-    ? "number"
-    : SchemaAST.isBoolean(ast)
-    ? "boolean"
-    : SchemaAST.isObjects(ast)
-    ? "record"
-    : SchemaAST.isArrays(ast)
-    ? "list"
-    : "text"
-
-/** A question's fields, in the order its Schema has them. */
-export const fieldsOf = (q: Question): ReadonlyArray<Field> =>
-  Array.map(Record.toEntries(q.fields), ([key, field]): Field => {
-    const ast = own(field.ast)
-    return {
-      key,
-      kind: kindOf(ast),
-      choices: choicesOf(ast),
-      optional: SchemaAST.isOptional(field.ast),
-      description: SchemaAST.resolveDescription(field.ast) ?? SchemaAST.resolveDescription(ast) ?? key
-    }
-  })
+/** A source that could not be read (a folder that does not list, a file that is not there) as an answer saying why. */
+const unreadable = (what: string) => (error: { readonly message: string }): Unanswered =>
+  new Unanswered({ message: `${what}: ${error.message}`, reason: "source" })
 
 const keyHead = (rows: ReadonlyArray<{ readonly key: Readonly<Record<string, string>> }>): ReadonlyArray<string> =>
   Record.keys(rows[0]?.key ?? {})
@@ -203,7 +111,7 @@ type Grouping = Spans.Filter & { readonly by?: ReadonlyArray<string> | undefined
 
 /** The durations of the spans a filter picks, by the fields `by` names. */
 const durations = (spans: Spans.Log, options: Grouping): Record<string, ReadonlyArray<number>> => {
-  const fields = options.by ?? ["name"]
+  const fields = Spans.groupedBy(options.by)
   const keyOf = (s: Spans.SpanRecord): string =>
     Array.join(Array.map(fields, (f) => (f === "name" ? s.name : globalThis.String(s.attrs[f] ?? ""))), " / ")
   return Record.map(
@@ -292,11 +200,32 @@ const pruned = (node: Flame.FlameNode, depth: number): Flame.FlameNode => ({
   )
 })
 
+/** A span's CPU samples, as a CPU profile laid over the run's spans gives them (`Flame.stitchCpu`). */
+const SpanSamples = Schema.Struct({
+  span: Schema.String,
+  name: Schema.String,
+  samples: Schema.Int,
+  ms: Schema.Finite,
+  top: Schema.Array(Schema.Struct({ fn: Schema.String, samples: Schema.Int }))
+})
+
+/** A function of a heap profile: the bytes allocated in it, and in it or under it (`Flame.heapTop`). */
+const HeapRow = Schema.Struct({
+  fn: Schema.String,
+  url: Schema.String,
+  selfBytes: Schema.Finite,
+  totalBytes: Schema.Finite
+})
+
 const FlameAnswer = Schema.Struct({
-  format: Schema.Literals(["tree", "folded", "svg", "speedscope"]),
+  format: Schema.Literals(["tree", "folded", "svg", "speedscope", "cpu", "heap"]),
   root: Schema.optionalKey(Answers.FlameNode),
+  samples: Schema.optionalKey(Schema.Array(SpanSamples)),
+  heap: Schema.optionalKey(Schema.Array(HeapRow)),
+  more: Schema.optionalKey(Schema.Int),
   ...Written.fields
 })
+type FlameAnswer = typeof FlameAnswer.Type
 
 const FlameInput = Schema.Struct({
   from,
@@ -315,13 +244,94 @@ const FlameInput = Schema.Struct({
     Schema.Boolean.annotate({ description: "A self-contained SVG icicle, tooltips on each frame." })
   ),
   speedscope: Schema.optionalKey(Schema.Boolean.annotate({ description: "speedscope's JSON, one profile a lane." })),
-  depth: Schema.optionalKey(Schema.Int.annotate({ description: "How deep the tree goes (6)." })),
-  width: Schema.optionalKey(Schema.Int.annotate({ description: "The SVG's width in pixels." })),
+  cpuProfile: Schema.optionalKey(Schema.String.annotate({
+    description: "A V8 CPU profile (.cpuprofile, `dev profile run`) laid over the run's spans: each span's samples " +
+      "and the functions they were taken in, the most time first."
+  })),
+  heapProfile: Schema.optionalKey(Schema.String.annotate({
+    description:
+      "A V8 sampling heap profile (.heapprofile from `node --heap-prof`, `dev profile vitest --heap`): the " +
+      "functions that allocated the most bytes. It needs no run."
+  })),
+  depth: Schema.optionalKey(Schema.Natural.annotate({ description: "How deep the tree goes (6)." })),
+  width: Schema.optionalKey(Schema.Natural.annotate({ description: "The SVG's width in pixels." })),
+  limit: Schema.optionalKey(
+    Schema.Natural.annotate({ description: "The most spans or functions a profile's answer holds (40)." })
+  ),
   out
+})
+type FlameInput = typeof FlameInput.Type
+
+/** The most rows a profile's answer holds unless `limit` says. */
+const PROFILE_ROWS = 40
+
+/** The profile in `file` (`Profiles.decode`): one that is not there, or is no V8 profile, an answer that says so. */
+const profileAt = Effect.fn("effect-diagram/dev/profileAt")(function*(file: string) {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* Effect.mapError(fs.readFileString(file), unreadable(`no profile to read at ${file}`))
+  return yield* Effect.mapError(Profiles.decode(text), unreadable(`${file} is no V8 profile`))
+})
+
+/** A profile that is not of the kind a field takes, as the answer that says so. */
+const wrongKind = (field: string, file: string, wanted: string) =>
+  new Unanswered({ message: `flamegraph: ${field} takes ${wanted}, and ${file} is not one`, reason: "input" })
+
+/** A CPU profile laid over the run's spans: each span's samples, the most time first (`Flame.stitchCpu`). */
+const cpuOf = Effect.fn("effect-diagram/dev/cpuOf")(function*(input: FlameInput, file: string) {
+  const profile = yield* profileAt(file)
+  if ("head" in profile || "snapshot" in profile) {
+    return yield* wrongKind("cpuProfile", file, "a CPU profile (.cpuprofile)")
+  }
+  const spans = (yield* load(input.from)).spans
+  const rows = Flame.stitchCpu(spans, {
+    ...profile,
+    samples: profile.samples ?? [],
+    timeDeltas: profile.timeDeltas ?? []
+  })
+  const shown = Array.take(rows, input.limit ?? PROFILE_ROWS)
+  const text = Text.table(
+    ["span", "name", "samples", "ms", "functions"],
+    Array.map(shown, (r) => [
+      r.span,
+      r.name,
+      `${r.samples}`,
+      Text.ms(r.ms),
+      Array.join(Array.map(Array.take(r.top, 3), (f) => `${f.fn} (${f.samples})`), ", ")
+    ]),
+    ["l", "l", "r", "r", "l"]
+  )
+  return {
+    format: "cpu" as const,
+    samples: shown,
+    more: rows.length - shown.length,
+    ...yield* written(input.out, text, rows.length)
+  }
+})
+
+/** A sampling heap profile's functions by the bytes allocated in them (`Flame.heapTop`); a heap snapshot has none. */
+const heapOf = Effect.fn("effect-diagram/dev/heapOf")(function*(input: FlameInput, file: string) {
+  const profile = yield* profileAt(file)
+  if (!("head" in profile)) {
+    return yield* wrongKind("heapProfile", file, "a sampling heap profile (node --heap-prof; Bun's is a snapshot)")
+  }
+  const all = Flame.heapTop(profile, globalThis.Number.MAX_SAFE_INTEGER)
+  const shown = Array.take(all, input.limit ?? PROFILE_ROWS)
+  const bytes = (n: number) => ByteSize.format(ByteSize.bytes(n))
+  const text = Text.table(
+    ["function", "file", "self", "total"],
+    Array.map(shown, (r) => [r.fn, r.url, bytes(r.selfBytes), bytes(r.totalBytes)]),
+    ["l", "l"]
+  )
+  return {
+    format: "heap" as const,
+    heap: shown,
+    more: all.length - shown.length,
+    ...yield* written(input.out, text, all.length)
+  }
 })
 
 /** The flamegraph a question asks for: its tree, folded stacks, an SVG or a speedscope file. */
-const flameOf = Effect.fn("effect-diagram/dev/flameOf")(function*(input: typeof FlameInput.Type) {
+const spanFlame = Effect.fn("effect-diagram/dev/spanFlame")(function*(input: FlameInput) {
   const bundle = yield* load(input.from)
   if (input.folded === true) {
     const text = Flame.folded(bundle.spans, input.mode)
@@ -350,6 +360,18 @@ const flameOf = Effect.fn("effect-diagram/dev/flameOf")(function*(input: typeof 
   return { format: "tree" as const, root: tree, ...yield* written(input.out, text, root.count) }
 })
 
+/** The flamegraph a question asks for, or the CPU or heap profile it names: one of them. */
+const flameOf = (input: FlameInput): Effect.Effect<FlameAnswer, Unanswered, Services> => {
+  if (input.cpuProfile !== undefined && input.heapProfile !== undefined) {
+    return Effect.fail(
+      new Unanswered({ message: "flamegraph: name a cpuProfile or a heapProfile, not both", reason: "input" })
+    )
+  }
+  if (input.cpuProfile !== undefined) return cpuOf(input, input.cpuProfile)
+  if (input.heapProfile !== undefined) return heapOf(input, input.heapProfile)
+  return spanFlame(input)
+}
+
 const SEVERITY = { info: 0, warning: 1, error: 2 } as const
 
 /** The six questions the span log began with. */
@@ -362,7 +384,11 @@ const SPAN_QUESTIONS: ReadonlyArray<Question> = [
       "is set, a bundle when ED_BUNDLE is; a question that names no source is asked of the latest.",
     input: Schema.Struct({ folder: Schema.optionalKey(Schema.String) }),
     output: Schema.Struct({ runs: Schema.Array(Run) }),
-    run: ({ folder }) => Effect.map(Effect.orDie(runsIn(folder ?? SPAN_LOGS)), (runs) => ({ runs })),
+    run: ({ folder = SPAN_LOGS }) =>
+      Effect.map(
+        Effect.mapError(runsIn(folder), unreadable(`cannot list the runs under ${folder}`)),
+        (runs) => ({ runs })
+      ),
     show: ({ runs }) =>
       runs.length === 0
         ? "no span logs or bundles: run with ED_SPAN_LOG=1 or ED_BUNDLE=<folder>"
@@ -383,8 +409,8 @@ const SPAN_QUESTIONS: ReadonlyArray<Question> = [
     output: Schema.Struct({ laws: Schema.Array(Spans.LawCost), more: Schema.Int }),
     run: ({ from: source, limit: most, log: old, ...filter }) =>
       Effect.map(spansOf(source ?? old), (spans) => {
-        const all = Spans.laws(spans, filter)
-        return { laws: Array.take(all, most ?? 40), more: Math.max(0, all.length - (most ?? 40)) }
+        const { more, shown } = firstOf(Spans.laws(spans, filter), most)
+        return { laws: shown, more }
       }),
     show: ({ laws, more }) =>
       Text.table(
@@ -490,7 +516,7 @@ const SPAN_QUESTIONS: ReadonlyArray<Question> = [
       from,
       log,
       index: Schema.Int.annotate({ description: "The span's index, as `list` gives it." }),
-      depth: Schema.optionalKey(Schema.Int.annotate({ description: "How many levels of spans under it (2)." }))
+      depth: Schema.optionalKey(Schema.Natural.annotate({ description: "How many levels of spans under it (2)." }))
     }),
     output: Spans.Tree,
     run: ({ depth, from: source, index, log: old }) =>
@@ -523,7 +549,7 @@ const SPAN_QUESTIONS: ReadonlyArray<Question> = [
         Effect.all([spansOf(before), spansOf(after)], { concurrency: 2 }),
         ([a, b]) => ({
           ...Spans.diff(a, b, options),
-          comparisons: Array.take(compared(a, b, options), options.limit ?? 40)
+          comparisons: firstOf(compared(a, b, options), options.limit).shown
         })
       ),
     show: ({ changes, comparisons, more }) =>
@@ -556,7 +582,7 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
       target: Schema.String.annotate({
         description: "A mark's id (`passes --boxes` lists the boxes) or a part's JSON Pointer (/nodes/api)."
       }),
-      limit: Schema.optionalKey(Schema.Int.annotate({ description: "The most steps (200)." }))
+      limit: Schema.optionalKey(Schema.Natural.annotate({ description: "The most steps (200)." }))
     }),
     output: Observe.CausalSlice,
     run: ({ from: source, limit: most, target }) =>
@@ -584,13 +610,9 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
         const all = Observe.matchStats(bundle.entries)
         const rules = Array.filter(all.rules, (r) => subsystem === undefined || r.subsystem === subsystem)
         const caches = Array.filter(all.caches, (c) => cache === undefined || String.startsWith(cache)(c.cache))
-        const n = most ?? 40
-        return {
-          rules: Array.take(rules, n),
-          caches: Array.take(caches, n),
-          moreRules: Math.max(0, rules.length - n),
-          moreCaches: Math.max(0, caches.length - n)
-        }
+        const r = firstOf(rules, most)
+        const c = firstOf(caches, most)
+        return { rules: r.shown, caches: c.shown, moreRules: r.more, moreCaches: c.more }
       }),
     show: (s) => Text.showMatchStats(s, { rules: s.moreRules, caches: s.moreCaches })
   }),
@@ -620,12 +642,11 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
     run: ({ from: source, limit: most }) =>
       Effect.map(load(source), (bundle) => {
         const report = Fibers.fiberReport(bundle.entries)
-        const n = most ?? 40
-        const fibers = Array.sort(
-          report.fibers,
-          Order.flip(Order.mapInput(Order.Number, (f: Fibers.FiberRow) => f.blockedMs))
+        const { more, shown } = firstOf(
+          Array.sort(report.fibers, Order.flip(Order.mapInput(Order.Number, (f: Fibers.FiberRow) => f.blockedMs))),
+          most
         )
-        return { ...report, fibers: Array.take(fibers, n), more: Math.max(0, fibers.length - n) }
+        return { ...report, fibers: shown, more }
       }),
     show: (r) => Text.showFibers(r, r.more)
   }),
@@ -637,11 +658,7 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
       from,
       unit: Schema.optionalKey(Schema.String.annotate({ description: "Only this unit's (`draw`)." })),
       failed: Schema.optionalKey(Schema.Boolean.annotate({ description: "Only units that failed." })),
-      where: Schema.optionalKey(
-        Schema.Record(Schema.String, Schema.String).annotate({
-          description: "Only events whose fields equal these, as text: `type=packet`."
-        })
-      ),
+      where: Schema.optionalKey(Spans.pairs("Only events whose fields equal these, as text: `type=packet`.")),
       limit
     }),
     output: Schema.Struct({ events: Schema.Array(Answers.WideRow), matched: Schema.Int, total: Schema.Int }),
@@ -676,10 +693,13 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
     output: Schema.Struct({ anomalies: Schema.Array(Answers.Anomaly), more: Schema.Int }),
     run: ({ from: source, kind, limit: most, severity }) =>
       Effect.map(load(source), (bundle) => {
-        const all = Array.filter(Stats.anomalies(bundle), (a) =>
-          (kind === undefined || a.kind === kind) &&
-          (severity === undefined || SEVERITY[a.severity] >= SEVERITY[severity]))
-        return { anomalies: Array.take(all, most ?? 40), more: Math.max(0, all.length - (most ?? 40)) }
+        const { more, shown } = firstOf(
+          Array.filter(Stats.anomalies(bundle), (a) =>
+            (kind === undefined || a.kind === kind) &&
+            (severity === undefined || SEVERITY[a.severity] >= SEVERITY[severity])),
+          most
+        )
+        return { anomalies: shown, more }
       }),
     show: ({ anomalies, more }) => Text.showAnomalies(anomalies, more)
   }),
@@ -706,10 +726,10 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
           Observe.passFrames(bundle.entries),
           (f) => (stage === undefined || f.stage === stage) && (span === undefined || f.span === span)
         )
-        const shown = Array.take(frames, most ?? 100)
+        const { more, shown } = firstOf(frames, most ?? 100)
         return {
           passes: Array.map(shown, Answers.passRowOf),
-          more: Math.max(0, frames.length - shown.length),
+          more,
           ...(boxes === true ? { frames: shown } : {})
         }
       }),
@@ -717,10 +737,28 @@ const EVENT_QUESTIONS: ReadonlyArray<Question> = [
   })
 ]
 
+/**
+ * A run's reproducer, made and not written: the zip's bytes (`Bundle.repro`, with the workbench's report and the
+ * anomalies), the files it holds, and the name `repro` writes it under unless told (`repro-<run>.zip`).
+ */
+export const reproOf = Effect.fn("effect-diagram/dev/reproOf")(function*(source: string | undefined) {
+  const bundle = yield* load(source)
+  const extra = {
+    "report.html": yield* Page.render(Report.make(bundle, { source: source ?? bundle.run })),
+    "anomalies.md": `${Text.showAnomalies(Stats.anomalies(bundle))}\n`
+  }
+  return {
+    name: `repro-${String.replace(bundle.run, /[^\w.-]+/g, "_")}.zip`,
+    zip: yield* Bundle.repro(bundle, extra),
+    files: Bundle.reproNames(extra)
+  }
+})
+
 /** The questions whose answers are files: a trace for Perfetto, a flamegraph, a reproducer. */
 const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
   question({
     name: "perfetto",
+    writes: "out",
     description: "The run as a Chrome trace for ui.perfetto.dev or chrome://tracing: spans on nesting lanes, span " +
       "links as flow arrows, kernel slices, pool counts, motion frames, drag cost and cache hit rates as counter " +
       "tracks, the rest as instants. Written to `out` when given; else the answer is the trace's JSON.",
@@ -743,9 +781,12 @@ const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
   }),
   question({
     name: "flamegraph",
+    writes: "out",
     description: "Where the run's time went, span by span: a flamegraph whose frames are span names, same-name " +
       "siblings merged along each stack. A tree by default; folded stacks, an SVG or a speedscope file when asked. " +
-      "`diff` makes it differential, from this run to another.",
+      "`diff` makes it differential, from this run to another. `cpuProfile` lays a V8 CPU profile over the spans " +
+      "(each span's samples and the functions they were taken in); `heapProfile` says which functions allocated the " +
+      "most of a sampling heap profile's bytes.",
     input: FlameInput,
     output: FlameAnswer,
     run: flameOf,
@@ -753,6 +794,7 @@ const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
   }),
   question({
     name: "repro",
+    writes: "always",
     description: "A reproducer of the run in one zip, to attach to an issue: the bundle as NDJSON, its Perfetto, " +
       "speedscope and Jaeger forms, the match-stats and cache tables as CSV, the anomalies, the workbench's report " +
       "as one HTML file, and a README.",
@@ -763,19 +805,8 @@ const EXPORT_QUESTIONS: ReadonlyArray<Question> = [
     output: Schema.Struct({ file: Schema.String, bytes: Schema.Int, files: Schema.Array(Schema.String) }),
     run: ({ from: source, out: file }) =>
       Effect.gen(function*() {
-        const bundle = yield* load(source)
-        const anomalies = Stats.anomalies(bundle)
-        const html = yield* Page.render(Report.make(bundle, { source: source ?? bundle.run }))
-        const zip = yield* Bundle.repro(bundle, {
-          "report.html": html,
-          "anomalies.md": `${Text.showAnomalies(anomalies)}\n`
-        })
-        const path = yield* writeTo(file ?? `repro-${String.replace(bundle.run, /[^\w.-]+/g, "_")}.zip`, zip)
-        return {
-          file: path,
-          bytes: zip.length,
-          files: Array.map(yield* Effect.orDie(Bundle.unzip(zip)), (f) => f.path)
-        }
+        const made = yield* reproOf(source)
+        return { file: yield* writeTo(file ?? made.name, made.zip), bytes: made.zip.length, files: made.files }
       }),
     show: ({ bytes, file, files }) =>
       `wrote ${file}: ${ByteSize.format(ByteSize.bytes(bytes))}\n${Array.join(Array.map(files, (f) => `  ${f}`), "\n")}`
@@ -812,8 +843,8 @@ const toolkit = Toolkit.make(
         success: Schema.Unknown,
         failure: Unanswered
       })
-        .annotate(Tool.Readonly, true)
-        .annotate(Tool.Destructive, false)
+        .annotate(Tool.Readonly, q.writes === "never")
+        .annotate(Tool.Destructive, q.writes !== "never")
         .annotate(Tool.Idempotent, true)
         .annotate(Tool.OpenWorld, false)
   )

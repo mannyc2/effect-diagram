@@ -1,17 +1,25 @@
 import type * as Observe from "@effect-diagram/doc/Observe"
 import * as BunFileSystem from "@effect/platform-bun/BunFileSystem"
+import * as BunServices from "@effect/platform-bun/BunServices"
 import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
+import * as Command from "effect/cli/Command"
+import * as ConfigProvider from "effect/ConfigProvider"
+import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
 import * as HttpClient from "effect/http/HttpClient"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as TestConsole from "effect/testing/TestConsole"
 import * as Bundle from "../../src/dev/bundle.ts"
+import * as Dev from "../../src/dev/command.ts"
 import * as Questions from "../../src/dev/questions.ts"
 
 /** Files and paths, and a client that refuses: no question here may reach the network. */
@@ -108,12 +116,20 @@ const encoded = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 const BEFORE = runOf("before", 1)
 const AFTER = runOf("after", 2)
 
-/** A reader of the two runs by name, and of nothing else: a question's source without a file. */
+/** The first run with each span's name not ASCII: `effect-diagram/draw → µ`. */
+const UNICODE: Observe.TraceBundle = {
+  ...BEFORE,
+  spans: Array.map(BEFORE.spans, (s) => ({ ...s, name: `${s.name} → µ` }))
+}
+
+/** A reader of the runs by name, and of nothing else: a question's source without a file. */
 const RUNS: Questions.Read = (source) =>
   source === "before"
     ? Effect.succeed(BEFORE)
     : source === "after"
     ? Effect.succeed(AFTER)
+    : source === "unicode"
+    ? Effect.succeed(UNICODE)
     : Effect.fail(new Questions.Unanswered({ message: `no run ${source}`, reason: "source" }))
 
 /** A question's answer, asked as the command, MCP and the workbench ask it: input none has checked. */
@@ -307,9 +323,14 @@ describe("the questions of a run's events, and its exports (src/dev/questions.ts
       const written = yield* ask("perfetto", { from: "before", skip: ["CacheOp"], out: `${folder}/run.json` })
       expect(written).toMatchObject({ file: `${folder}/run.json` })
       expect(written.text).toBeUndefined()
-      const text = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(`${folder}/run.json`))
-      expect(text.length).toBe(written.bytes)
       expect(written.count).toBeLessThan(answered.count)
+      // What it says it wrote is the file's size in bytes: UTF-8's, more than the text's length where a span's name
+      // is not ASCII.
+      const wide = yield* ask("perfetto", { from: "unicode", out: `${folder}/wide.json` })
+      const bytes = yield* FileSystem.FileSystem.use((fs) => fs.readFile(`${folder}/wide.json`))
+      const text = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(`${folder}/wide.json`))
+      expect(wide.bytes).toBe(bytes.length)
+      expect(wide.bytes).toBeGreaterThan(text.length)
     }).pipe(Effect.scoped, Effect.provide(Services)))
 
   it.effect("flamegraph: a tree, folded stacks, a speedscope file, and a differential SVG", () =>
@@ -353,6 +374,8 @@ describe("the questions of a run's events, and its exports (src/dev/questions.ts
       const zip = yield* FileSystem.FileSystem.use((fs) => fs.readFile(`${folder}/repro.zip`))
       expect(zip.length).toBe(repro.bytes)
       const unzipped = yield* Bundle.unzip(zip)
+      // The files it says the zip holds are the zip's, in its order.
+      expect(repro.files).toEqual(Array.map(unzipped, (u) => u.path))
       const report = Option.getOrUndefined(Array.findFirst(unzipped, (u) => u.path === "report.html"))
       expect(new TextDecoder().decode(report?.content)).toContain(`<script type="application/json" id="ed-data">`)
     }).pipe(Effect.scoped, Effect.provide(Services)))
@@ -386,5 +409,175 @@ describe("the questions of a run's events, and its exports (src/dev/questions.ts
         )
       )
       expect(far).toMatchObject({ reason: "input", message: `no span 999: the run has ${BEFORE.spans.length}` })
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+})
+
+/** A file of `value` as JSON in `folder`. */
+const jsonFile = (folder: string, name: string, value: unknown) =>
+  Effect.gen(function*() {
+    const fs = yield* FileSystem.FileSystem
+    yield* fs.writeFileString(`${folder}/${name}`, yield* encoded(value))
+    return `${folder}/${name}`
+  })
+
+/** Why a question was not answered: an input that does not read, a source there is none of. */
+const unanswered = (name: string, input: Readonly<Record<string, unknown>>) =>
+  Effect.flip(Questions.questionNamed(name)!.answer(input)).pipe(Effect.provideService(Questions.Reader, RUNS))
+
+describe("what the questions take and what they write (src/dev/questions.ts)", () => {
+  it("say which write a file: perfetto and flamegraph to their `out`, repro always", () => {
+    const writes = Record.fromEntries(Array.map(Questions.QUESTIONS, (q) => [q.name, q.writes] as const))
+    expect(Record.filter(writes, (w) => w !== "never")).toEqual({ perfetto: "out", flamegraph: "out", repro: "always" })
+  })
+
+  it("say which of their numbers are whole, as the command's flags read them", () => {
+    const kinds = Array.map(Questions.fieldsOf(Questions.questionNamed("list")!), (f) => [f.key, f.kind, f.integer])
+    expect(kinds).toContainEqual(["limit", "number", true])
+    expect(kinds).toContainEqual(["minMs", "number", false])
+  })
+
+  it.effect("a limit below 0 does not read; a limit of 0 answers with none and counts them all as more", () =>
+    Effect.gen(function*() {
+      for (const name of ["laws", "count", "list", "match-stats", "fibers", "anomalies", "passes", "wide"]) {
+        expect(yield* unanswered(name, { from: "before", limit: -1 })).toMatchObject({ reason: "input" })
+      }
+      expect(yield* unanswered("get", { from: "before", index: 0, depth: -1 })).toMatchObject({ reason: "input" })
+      expect(yield* unanswered("flamegraph", { from: "before", width: -5 })).toMatchObject({ reason: "input" })
+      expect(yield* ask("anomalies", { from: "before", limit: 0 })).toMatchObject({ anomalies: [] })
+      const all = (yield* ask("anomalies", { from: "before" })).anomalies.length
+      expect((yield* ask("anomalies", { from: "before", limit: 0 })).more).toBe(all)
+    }).pipe(Effect.provide(Services)))
+
+  it.effect("a `by` that names no field is `name`, a field named empty does not read, nor a `where` that is empty", () =>
+    Effect.gen(function*() {
+      expect(yield* ask("count", { from: "before", by: [] })).toEqual(yield* ask("count", { from: "before" }))
+      expect(yield* unanswered("count", { from: "before", by: [""] })).toMatchObject({ reason: "input" })
+      expect(yield* unanswered("list", { from: "before", where: { type: "" } })).toMatchObject({ reason: "input" })
+      expect(yield* unanswered("wide", { from: "before", where: { "": "packet" } })).toMatchObject({ reason: "input" })
+    }).pipe(Effect.provide(Services)))
+
+  it.effect("logs: a folder that does not list is a source that is wrong, not a defect", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      const file = yield* jsonFile(folder, "not-a-folder", {})
+      const error = yield* unanswered("logs", { folder: file })
+      expect(error).toMatchObject({ _tag: "Unanswered", reason: "source" })
+      expect(error.message).toContain(file)
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+
+  it.effect("flamegraph: a CPU profile laid over the run's spans, each sample to the innermost span open", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      // Three samples a millisecond apart, all in `work`: the profile's start lines up with the run's first span, so
+      // they fall in the law alone, then the model, then the first draw.
+      const file = yield* jsonFile(folder, "run.cpuprofile", {
+        nodes: [
+          { id: 1, callFrame: { functionName: "(root)", url: "", lineNumber: -1 }, children: [2] },
+          { id: 2, callFrame: { functionName: "work", url: "file:///x/a.ts", lineNumber: 9 } }
+        ],
+        startTime: 0,
+        endTime: 3000,
+        samples: [2, 2, 2],
+        timeDeltas: [0, 1000, 1000]
+      })
+      const cpu = yield* ask("flamegraph", { from: "before", cpuProfile: file })
+      expect(cpu).toMatchObject({ format: "cpu", count: 3, more: 0 })
+      const sample = (span: string) => ({ span, samples: 1, ms: 1, top: [{ fn: "work a.ts:10", samples: 1 }] })
+      expect(Array.sort(cpu.samples, Order.mapInput(Order.String, (r: { span: string }) => r.span))).toEqual([
+        expect.objectContaining(sample("d0")),
+        expect.objectContaining(sample("law")),
+        expect.objectContaining(sample("model"))
+      ])
+      expect(cpu.text).toContain("work a.ts:10")
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+
+  it.effect("flamegraph: a sampling heap profile's functions by the bytes allocated in them", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      const frame = (functionName: string, lineNumber: number) => ({ functionName, url: "file:///a.js", lineNumber })
+      const file = yield* jsonFile(folder, "run.heapprofile", {
+        head: {
+          callFrame: { functionName: "(root)", url: "", lineNumber: -1 },
+          selfSize: 0,
+          children: [{
+            callFrame: frame("make", 3),
+            selfSize: 100,
+            children: [{ callFrame: frame("fill", 9), selfSize: 50, children: [] }]
+          }]
+        }
+      })
+      expect(yield* ask("flamegraph", { heapProfile: file, limit: 1 })).toMatchObject({
+        format: "heap",
+        heap: [{ fn: "make", url: "file:///a.js", selfBytes: 100, totalBytes: 150 }],
+        more: 1,
+        count: 2
+      })
+      // A heap snapshot (Bun's `.heapprofile`) has no call tree; a CPU profile is not a heap profile; one at a time.
+      const snapshot = yield* jsonFile(folder, "bun.heapprofile", {
+        snapshot: { meta: { node_fields: ["type", "name"], node_types: [["hidden", "object"]] } },
+        nodes: [],
+        strings: []
+      })
+      expect(yield* unanswered("flamegraph", { heapProfile: snapshot })).toMatchObject({ reason: "input" })
+      expect(yield* unanswered("flamegraph", { from: "before", cpuProfile: file })).toMatchObject({ reason: "input" })
+      expect(yield* unanswered("flamegraph", { cpuProfile: file, heapProfile: file })).toMatchObject({
+        reason: "input"
+      })
+      const none = yield* unanswered("flamegraph", { heapProfile: `${folder}/none.heapprofile` })
+      expect(none).toMatchObject({ reason: "source" })
+      expect(none.message).toContain(`${folder}/none.heapprofile`)
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+})
+
+/** The `effect-diagram dev` command run in this process: what it printed, and how it exited. */
+const dev = (args: ReadonlyArray<string>, env: Readonly<Record<string, string>> = {}) =>
+  Effect.gen(function*() {
+    const exit = yield* Effect.exit(Command.runWith(Dev.command, { version: "0" })(args))
+    const said = (lines: ReadonlyArray<unknown>) => Array.join(Array.map(lines, (l) => globalThis.String(l)), "\n")
+    return { exit, out: said(yield* TestConsole.logLines), err: said(yield* TestConsole.errorLines) }
+  }).pipe(
+    Effect.provideServiceEffect(Console.Console, TestConsole.make),
+    Effect.provide(Layer.merge(ConfigProvider.layer(ConfigProvider.fromEnv({ env })), BunServices.layer))
+  )
+
+/** The JSON the command printed under `--json`. */
+const answered = (args: ReadonlyArray<string>) =>
+  Effect.gen(function*() {
+    const run = yield* dev([...args, "--json"])
+    expect(Exit.isSuccess(run.exit)).toBe(true)
+    return yield* parsed(run.out)
+  })
+
+describe("the questions as subcommands (src/dev/command.ts)", () => {
+  it.effect("a switch's --no-<flag> asks for false; --by \"\" names no field, as leaving it out does", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      const from = `${folder}/run.ndjson`
+      yield* Bundle.writeBundle(from, BEFORE)
+      expect(yield* answered(["list", "--from", from, "--failed"])).toMatchObject({ matched: 1 })
+      expect(yield* answered(["list", "--from", from, "--no-failed"])).toMatchObject({ matched: 14 })
+      expect(yield* answered(["list", "--from", from])).toMatchObject({ matched: 15 })
+      expect(yield* answered(["count", "--from", from, "--by", ""])).toEqual(yield* answered(["count", "--from", from]))
+    }).pipe(Effect.scoped, Effect.provide(Services)))
+
+  it.effect("a whole number's flag takes whole numbers", () =>
+    Effect.gen(function*() {
+      const help = yield* dev(["list", "--help"])
+      expect(help.out).toMatch(/--limit integer/)
+      expect(help.out).toMatch(/--min-ms number/)
+    }))
+
+  it.effect("ED_SCHEMA_JIT: the codecs compiled before the first read; a value that is no boolean is said", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      const from = `${folder}/run.ndjson`
+      yield* Bundle.writeBundle(from, BEFORE)
+      const bogus = yield* dev(["list", "--from", from], { ED_SCHEMA_JIT: "bogus" })
+      expect(Exit.isFailure(bogus.exit)).toBe(true)
+      expect(`${bogus.err}${globalThis.String(bogus.exit)}`).toContain("ED_SCHEMA_JIT")
+      // Last in the file: the JIT is the process's from here on.
+      const jit = yield* dev(["count", "--from", from, "--json"], { ED_SCHEMA_JIT: "1" })
+      expect(Exit.isSuccess(jit.exit)).toBe(true)
+      expect(yield* parsed(jit.out)).toMatchObject({ total: 15 })
     }).pipe(Effect.scoped, Effect.provide(Services)))
 })

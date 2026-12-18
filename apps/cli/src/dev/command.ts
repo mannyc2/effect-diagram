@@ -18,14 +18,17 @@
  *   effect-diagram dev profile run|vitest|top|open         CPU and heap profiles (`./profile.ts`)
  *
  * Each question (`./questions.ts`) is a subcommand whose flags are read off the question's Schema, as the verbs' are
- * (`@effect-diagram/cli`): a field is a flag of its name (`minMs` is `--min-ms`), a boolean a switch, a record
- * `key=value` given as often as needed (`--where type=packet --where law=fitSound`), a list comma-separated.
- * `--json` prints the answer as JSON in place of a table.
+ * (`@effect-diagram/cli`): a field is a flag of its name (`minMs` is `--min-ms`), a whole number `Flag.Int`, a boolean
+ * a switch that `--no-<flag>` turns off (`--no-failed`: only spans that did not fail), a record `key=value` given as
+ * often as needed (`--where type=packet --where law=fitSound`), a list comma-separated (`--by type,law`; `--by ""`
+ * names none, as leaving it out does). `--json` prints the answer as JSON in place of a table. `ED_SCHEMA_JIT=1`
+ * compiles the bundle codecs before the first read (`Bundle.enableJit`).
  */
 import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
+import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
@@ -33,32 +36,33 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import * as Bundle from "./bundle.ts"
 import * as Profile from "./profile.ts"
 import * as Questions from "./questions.ts"
 import * as Workbench from "./workbench.ts"
 
-/** A flag by its field's kind: a number, one of some words, `key=value` pairs, a comma-separated list, or text. */
+/** A list as a flag gives it, comma-separated, the names it holds: none for `""`, as the workbench's query reads one. */
+const listOf = (text: string): ReadonlyArray<string> => Array.filter(String.split(text, ","), String.isNonEmpty)
+
+/**
+ * A flag by its field's kind: a whole number or any, one of some words, a switch, `key=value` pairs, a comma-separated
+ * list, or text.
+ */
 const typed = (name: string, field: Questions.Field): Flag.Flag<unknown> => {
-  if (field.kind === "number") return Flag.Finite(name)
+  if (field.kind === "number") return field.integer ? Flag.Int(name) : Flag.Finite(name)
+  if (field.kind === "boolean") return Flag.Boolean(name)
   if (field.choices !== undefined) return Flag.Literals(name, field.choices)
   if (field.kind === "record") return Flag.KeyValuePair(name)
-  if (field.kind === "list") return Flag.map(Flag.String(name), String.split(","))
+  if (field.kind === "list") return Flag.map(Flag.String(name), listOf)
   return Flag.String(name)
 }
 
 /**
- * A question's field as a flag, none where the flag is not given: a boolean is a switch that is given or not, and a
- * field the Schema requires is a flag the command requires.
+ * A question's field as a flag, none where the flag is not given: a boolean is a switch, `--<flag>` true and
+ * `--no-<flag>` false, and a field the Schema requires is a flag the command requires.
  */
 const flagOf = (field: Questions.Field): Flag.Flag<Option.Option<unknown>> => {
-  const name = String.kebabCase(field.key)
-  if (field.kind === "boolean") {
-    return Flag.map(
-      Flag.withDefault(Flag.withDescription(Flag.Boolean(name), field.description), false),
-      (on) => (on ? Option.some(true) : Option.none())
-    )
-  }
-  const described = Flag.withDescription(typed(name, field), field.description)
+  const described = Flag.withDescription(typed(String.kebabCase(field.key), field), field.description)
   return field.optional ? Flag.optional(described) : Flag.map(described, Option.some)
 }
 
@@ -93,6 +97,22 @@ const mcp = Command.make("mcp", {}, () => Questions.mcp).pipe(
   )
 )
 
+/**
+ * `ED_SCHEMA_JIT=1`: the bundle codecs compiled before the first read (`Bundle.enableJit`), as the dev runtimes' knob
+ * does; a value that is no boolean is said, and the command exits 1.
+ */
+const schemaJit = Config.withDefault(Config.Boolean("ED_SCHEMA_JIT"), false).pipe(
+  Effect.mapError((error) =>
+    new CliError.UserError({
+      cause: error,
+      userMessage: `ED_SCHEMA_JIT: ${String.replace(error.message, /\s*\n\s*/g, " ")}`
+    })
+  ),
+  Effect.map((on) => {
+    if (on) Bundle.enableJit()
+  })
+)
+
 /** `effect-diagram dev`: the questions, their MCP server, the workbench and the profiler. */
 export const command = Command.make("effect-diagram dev").pipe(
   Command.withDescription(
@@ -101,5 +121,6 @@ export const command = Command.make("effect-diagram dev").pipe(
       "(viz); and CPU and heap profiles."
   ),
   Command.withSubcommands([...Array.map(Questions.QUESTIONS, asked), Workbench.command, mcp, Profile.command]),
+  Command.provideEffectDiscard(schemaJit),
   Command.provide(FetchHttpClient.layer)
 )

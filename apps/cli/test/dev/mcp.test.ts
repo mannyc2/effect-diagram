@@ -103,6 +103,14 @@ describe("the dev questions over MCP (Questions.registrations)", () => {
       expect(wide?.description).toContain("wide events")
       expect(wide?.inputSchema).toMatchObject({ type: "object", properties: { from: { type: "string" } } })
       expect(wide?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+      // The tools that write a file say so: an agent's client may ask before running one.
+      const hints = (name: string) => Option.getOrUndefined(Array.findFirst(tools, (t) => t.name === name))?.annotations
+      for (const name of ["ed_obs_perfetto", "ed_obs_flamegraph", "ed_obs_repro"]) {
+        expect(hints(name)).toMatchObject({ readOnlyHint: false, destructiveHint: true })
+      }
+      for (const name of ["ed_obs_logs", "ed_spans_get", "ed_obs_slice", "ed_obs_anomalies"]) {
+        expect(hints(name)).toMatchObject({ readOnlyHint: true, destructiveHint: false })
+      }
     }).pipe(Effect.scoped, Effect.provide(Services)))
 
   it.effect("answers a question the same under its new name and its old one", () =>

@@ -20,6 +20,7 @@ import * as UrlParams from "effect/http/UrlParams"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -63,7 +64,9 @@ const JaegerTraces = Schema.Struct({
       traceID: Schema.String,
       spanID: Schema.String,
       operationName: Schema.String,
-      references: Schema.Array(Schema.Struct({ refType: Schema.String, spanID: Schema.String })),
+      references: Schema.Array(
+        Schema.Struct({ refType: Schema.String, traceID: Schema.optionalKey(Schema.String), spanID: Schema.String })
+      ),
       /** Microseconds since the epoch, and microseconds long. */
       startTime: Schema.Finite,
       duration: Schema.Finite,
@@ -76,15 +79,35 @@ const JaegerTraces = Schema.Struct({
   }))
 })
 
-/** Jaeger's own tags, which no span was given by the program. */
+/** The tag `Bundle.toJaeger` gives a span's fiber under. */
+const FIBER = "fiber"
+
+/** Jaeger's own tags, which no span was given by the program, and the fiber a span ran on (`Bundle.toJaeger`). */
 const isJaegers = (key: string): boolean =>
-  key === "span.kind" || key === "error" || String.startsWith("otel.")(key) || String.startsWith("internal.")(key)
+  key === "span.kind" || key === "error" || key === FIBER || String.startsWith("otel.")(key) ||
+  String.startsWith("internal.")(key)
+
+type JaegerSpan = (typeof JaegerTraces.Type)["data"][number]["spans"][number]
+
+/** A span's parent (`CHILD_OF`), the spans it links to (`FOLLOWS_FROM`, of its trace unless said) and its fiber. */
+const relationsOf = (span: JaegerSpan): Pick<SpanRecord, "parent" | "links" | "fiber"> => {
+  const parent = Array.findFirst(span.references, (r) => r.refType === "CHILD_OF")
+  const links = Array.map(
+    Array.filter(span.references, (r) => r.refType === "FOLLOWS_FROM"),
+    (r) => ({ trace: r.traceID ?? span.traceID, span: r.spanID })
+  )
+  const fiber = Array.findFirst(span.tags, (t) => t.key === FIBER && Predicate.isString(t.value))
+  return {
+    ...Option.match(parent, { onNone: () => ({}), onSome: (r) => ({ parent: r.spanID }) }),
+    ...(links.length === 0 ? {} : { links }),
+    ...Option.match(fiber, { onNone: () => ({}), onSome: (t) => ({ fiber: globalThis.String(t.value) }) })
+  }
+}
 
 const recordsOf = (traces: typeof JaegerTraces.Type): Log =>
   Array.sort(
     Array.flatMap(traces.data, (trace) =>
       Array.map(trace.spans, (span): SpanRecord => {
-        const parent = Array.findFirst(span.references, (r) => r.refType === "CHILD_OF")
         const tag = (key: string) => Array.findFirst(span.tags, (t) => t.key === key)
         const failed = Option.exists(tag("error"), (t) => t.value === true) ||
           Option.exists(tag("otel.status_code"), (t) => t.value === "ERROR")
@@ -92,7 +115,6 @@ const recordsOf = (traces: typeof JaegerTraces.Type): Log =>
           name: span.operationName,
           trace: span.traceID,
           id: span.spanID,
-          ...Option.match(parent, { onNone: () => ({}), onSome: (r) => ({ parent: r.spanID }) }),
           start: span.startTime / 1000,
           ms: span.duration / 1000,
           ok: !failed,
@@ -108,7 +130,8 @@ const recordsOf = (traces: typeof JaegerTraces.Type): Log =>
               ms: (log.timestamp - span.startTime) / 1000,
               attrs: attrsOf(Array.filter(log.fields, (f) => f.key !== "event"))
             }))
-          })
+          }),
+          ...relationsOf(span)
         }
       })),
     byEnd
@@ -127,13 +150,27 @@ const readJaeger = Effect.fn("effect-diagram/dev/spans/readJaeger")(function*(ba
 /** The most traces a `jaeger:<service>` log reads, the latest first, unless it says (`jaeger:<service>?limit=50`). */
 const TRACES = 20
 
+/** What a trace's id may not hold, for it is put in a URL's path: a separator, a query, a fragment, a space, `..`. */
+const UNSAFE_ID = /[/\\?#\s]|\.\./
+
+/**
+ * The path of one trace in Jaeger's query API, the id escaped (`encodeURIComponent`); an id that is empty or holds
+ * what `UNSAFE_ID` says fails, so `trace:<id>` never names another of Jaeger's paths or another host.
+ */
+const tracePath = (source: string, id: string): Effect.Effect<string, Bundle.BundleError> =>
+  id === "" || UNSAFE_ID.test(id)
+    ? Effect.fail(new Bundle.BundleError({ source, reason: "not a trace id: give `trace:<hex id>`" }))
+    : Effect.succeed(`/api/traces/${encodeURIComponent(id)}`)
+
 /**
  * The log `source` names: a span log's file or a folder of them, a trace bundle (`.json`, `.ndjson`, `.bin`, or a
  * folder of NDJSON bundles: `Bundle.readBundle`), `jaeger:<service>[?limit=<n>&lookback=<1h>]` for a service's latest
  * traces in Jaeger, or `trace:<id>` for one of its traces. Jaeger is asked at `jaeger` (`JAEGER_URL` unless given).
  */
 export const read = Effect.fn("effect-diagram/dev/spans/read")(function*(source: string, jaeger: string = JAEGER_URL) {
-  if (String.startsWith("trace:")(source)) return yield* readJaeger(jaeger, `/api/traces/${String.slice(6)(source)}`)
+  if (String.startsWith("trace:")(source)) {
+    return yield* readJaeger(jaeger, yield* tracePath(source, String.slice(6)(source)))
+  }
   if (String.startsWith("jaeger:")(source)) {
     const [service, query = ""] = String.split(String.slice(7)(source), "?")
     const asked = (key: string): Option.Option<string> =>
@@ -150,15 +187,25 @@ export const read = Effect.fn("effect-diagram/dev/spans/read")(function*(source:
   return logOf(yield* Bundle.readBundle(source))
 })
 
+/** No key of a record is empty. */
+const keysNamed = Schema.makeFilter((pairs: Readonly<Record<string, string>>) =>
+  Array.every(Record.keys(pairs), String.isNonEmpty) || "a key may not be empty: give key=value"
+)
+
+/**
+ * `key=value` pairs, as `where` takes them, described: neither side empty, as the command's `--where key=value` takes
+ * them (a record's key that its key schema refuses would be passed over, not refused, so the keys are checked apart).
+ */
+export const pairs = (description: string) =>
+  Schema.Record(Schema.String, Schema.NonEmptyString).annotate({ description }).check(keysNamed)
+
 /** Which spans a question is about: each field given must hold. */
 export const Filter = Schema.Struct({
   name: Schema.optionalKey(Schema.String.annotate({
     description: "Only spans of this name, or whose name ends with it: `effect-diagram/draw`, or `draw`."
   })),
   where: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.String).annotate({
-      description: "Only spans whose attributes equal these, as text: `type=packet` and `law=fitSound`."
-    })
+    pairs("Only spans whose attributes equal these, as text: `type=packet` and `law=fitSound`.")
   ),
   minMs: Schema.optionalKey(Schema.Finite.annotate({ description: "Only spans that took at least this many ms." })),
   failed: Schema.optionalKey(Schema.Boolean.annotate({ description: "Only spans that ended in a failure." })),
@@ -243,29 +290,79 @@ export const Tree: Schema.Codec<Tree> = Schema.Struct({
 /** The most children of one span a tree shows. */
 export const WIDE = 20
 
+/** A span's place among the spans of its trace: its trace and id, as one key (ids are unique in a trace alone). */
+const keyOf = (trace: string, id: string): string => `${trace}\u0000${id}`
+
+/** Each span's children, by its key: the spans whose parent it is, in its own trace, as their indices in `log`. */
+const childrenOf = (log: Log): ReadonlyMap<string, ReadonlyArray<number>> => {
+  const children = new Map<string, Array<number>>()
+  Array.forEach(log, (span, i) => {
+    if (span.parent === undefined) return
+    const key = keyOf(span.trace, span.parent)
+    const known = children.get(key)
+    if (known === undefined) children.set(key, [i])
+    else known.push(i)
+  })
+  return children
+}
+
+/** The spans under one, as a tree: each span's children not met before, and how many spans are under each. */
+interface Descent {
+  readonly children: ReadonlyMap<number, ReadonlyArray<number>>
+  readonly under: ReadonlyMap<number, number>
+}
+
+/**
+ * The spans under the one at `root`, walked once without recursion: each child is met once, so a parent cycle (a span
+ * under itself, as a broken log may say) is cut where it closes, and each span's count is its children's summed.
+ */
+const descend = (log: Log, root: number): Descent => {
+  const byParent = childrenOf(log)
+  const children = new Map<number, ReadonlyArray<number>>()
+  const met = new Set<number>([root])
+  const order: Array<number> = []
+  const stack = [root]
+  for (let at = stack.pop(); at !== undefined; at = stack.pop()) {
+    order.push(at)
+    const span = log[at]
+    const own = span === undefined
+      ? []
+      : Array.filter(byParent.get(keyOf(span.trace, span.id)) ?? [], (i) => !met.has(i))
+    for (const i of own) met.add(i)
+    children.set(at, own)
+    stack.push(...own)
+  }
+  // Each span comes after its parent in `order`: backwards, a span's children are counted before it.
+  const under = new Map<number, number>()
+  for (const at of Array.reverse(order)) {
+    under.set(at, Array.reduce(children.get(at) ?? [], 0, (n, i) => n + 1 + (under.get(i) ?? 0)))
+  }
+  return { children, under }
+}
+
 /**
  * The span at `index` with those under it, `depth` levels deep (2): the slowest `WIDE` children of each, in the order
- * they began. None when the log has no such span.
+ * they began. A span's children are those of its trace that name it their parent, each shown once however the log's
+ * parents loop. None when the log has no such span.
  */
-export const get = (log: Log, index: number, depth = 2): Option.Option<Tree> => {
-  const children = Array.groupBy(
-    Array.filter(Array.map(log, listed), (s) => s.parent !== undefined),
-    (s) => s.parent ?? ""
-  )
-  const under = (id: string): number => Array.reduce(children[id] ?? [], 0, (n, child) => n + 1 + under(child.id))
-  const tree = (span: Listed, left: number): Tree => {
-    const own = children[span.id] ?? []
-    const slowest = Array.take(Array.sort(own, Order.flip(Order.mapInput(Order.Number, (s: Listed) => s.ms))), WIDE)
-    const shown = left <= 0 ? [] : Array.sort(slowest, Order.mapInput(Order.Number, (s: Listed) => s.start))
-    return {
-      ...span,
-      children: Array.map(shown, (child) => tree(child, left - 1)),
-      under: under(span.id),
-      more: own.length - shown.length
+export const get = (log: Log, index: number, depth = 2): Option.Option<Tree> =>
+  Option.map(Array.get(log, index), (root) => {
+    const { children, under } = descend(log, index)
+    const tree = (span: Listed, at: number, left: number): Tree => {
+      const own = Array.getSomes(
+        Array.map(children.get(at) ?? [], (i) => Option.map(Array.get(log, i), (s) => listed(s, i)))
+      )
+      const slowest = Array.take(Array.sort(own, Order.flip(Order.mapInput(Order.Number, (s: Listed) => s.ms))), WIDE)
+      const shown = left <= 0 ? [] : Array.sort(slowest, Order.mapInput(Order.Number, (s: Listed) => s.start))
+      return {
+        ...span,
+        children: Array.map(shown, (child) => tree(child, child.index, left - 1)),
+        under: under.get(at) ?? 0,
+        more: own.length - shown.length
+      }
     }
-  }
-  return Option.map(Array.get(log, index), (span) => tree(listed(span, index), depth))
-}
+    return tree(listed(root, index), index, depth)
+  })
 
 /** One group's total: how many spans, and their time in milliseconds: in all, the mean, the median, p95, the most. */
 export const Total = Schema.Struct({
@@ -301,6 +398,10 @@ const totalOf = (key: Record<string, string>, times: ReadonlyArray<number>): Tot
 const fieldOf = (span: SpanRecord, field: string): string =>
   field === "name" ? span.name : globalThis.String(span.attrs[field] ?? "")
 
+/** The fields `by` names to group spans by: `name` when it names none (left out, or `[]` as `--by ""` gives it). */
+export const groupedBy = (by: ReadonlyArray<string> | undefined): ReadonlyArray<string> =>
+  by === undefined || by.length === 0 ? ["name"] : by
+
 /** The groups' totals, and how many groups are not shown. */
 export const Totals = Schema.Struct({
   groups: Schema.Array(Total),
@@ -317,7 +418,7 @@ export const count = (
   log: Log,
   options: Filter & { readonly by?: ReadonlyArray<string> | undefined; readonly limit?: number | undefined }
 ): typeof Totals.Type => {
-  const by = options.by ?? ["name"]
+  const by = groupedBy(options.by)
   const matching = Array.filter(log, matches(options))
   const groups = Array.groupBy(matching, (s) => Array.join(Array.map(by, (field) => fieldOf(s, field)), "\u0000"))
   const totals = Array.map(Record.values(groups), (spans) =>
@@ -326,10 +427,10 @@ export const count = (
       Array.map(spans, (s) => s.ms)
     ))
   const ordered = Array.sort(totals, Order.flip(Order.mapInput(Order.Number, (t: Total) => t.ms)))
-  const limit = options.limit ?? 40
+  const shown = Array.take(ordered, options.limit ?? 40)
   return {
-    groups: Array.take(ordered, limit),
-    more: Math.max(0, ordered.length - limit),
+    groups: shown,
+    more: ordered.length - shown.length,
     matched: matching.length,
     total: log.length
   }
@@ -340,19 +441,20 @@ export const count = (
  * `Testing.laws`) knows its law but not always its type, which the draws it makes do.
  */
 const typed = (log: Log): Log => {
-  const byId = new Map(Array.map(log, (s) => [s.id, s] as const))
+  const byKey = new Map(Array.map(log, (s) => [keyOf(s.trace, s.id), s] as const))
+  const parentOf = (s: SpanRecord) => (s.parent === undefined ? undefined : byKey.get(keyOf(s.trace, s.parent)))
   const found = new Map<string, string>()
   for (const span of log) {
     const type = fieldOf(span, "type")
     if (type === "") continue
-    let up = span.parent === undefined ? undefined : byId.get(span.parent)
-    while (up !== undefined && fieldOf(up, "type") === "" && !found.has(up.id)) {
-      found.set(up.id, type)
-      up = up.parent === undefined ? undefined : byId.get(up.parent)
+    let up = parentOf(span)
+    while (up !== undefined && fieldOf(up, "type") === "" && !found.has(keyOf(up.trace, up.id))) {
+      found.set(keyOf(up.trace, up.id), type)
+      up = parentOf(up)
     }
   }
   return Array.map(log, (s) => {
-    const type = found.get(s.id)
+    const type = found.get(keyOf(s.trace, s.id))
     return type === undefined ? s : { ...s, attrs: { ...s.attrs, type } }
   })
 }
@@ -478,6 +580,6 @@ export const diff = (
     }]
   })
   const ordered = Array.sort(changes, Order.flip(Order.mapInput(Order.Number, (c: Change) => Math.abs(c.ms))))
-  const limit = options.limit ?? 40
-  return { changes: Array.take(ordered, limit), more: Math.max(0, ordered.length - limit) }
+  const shown = Array.take(ordered, options.limit ?? 40)
+  return { changes: shown, more: ordered.length - shown.length }
 }

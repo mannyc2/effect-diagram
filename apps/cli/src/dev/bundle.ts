@@ -4,7 +4,8 @@
  * - `readBundle` reads one from a source: a bundle as JSON (`.json`), as NDJSON lines (`.ndjson`, `Observe.BundleLine`,
  *   each line bounded by `maxLineBytes` through `effect/encoding/Ndjson`), as SchemaBinary bytes (`.bin`), or a span log
  *   (`.jsonl`, the lines `./telemetry.ts` writes under `ED_SPAN_LOG`: spans and no events). A folder is every span log
- *   and NDJSON bundle under it, read as one: the processes of one run (a test run's workers) each write their own.
+ *   and bundle under it (a `.json` only if it reads as one), read as one: the processes of one run (a test run's
+ *   workers) each write their own, and their fibers are told apart by process (`merge`).
  * - `writeBundle` writes one in any of the three forms, NDJSON bounded the same way: a line longer than `maxLineBytes`
  *   is left out and counted in the footer's drops, so what is written can always be read back.
  * - `toJaeger` is the bundle as Jaeger's JSON (what its UI uploads and its query API answers), `csv` a table as CSV
@@ -31,6 +32,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as SchemaJITCompiler from "effect/schema/SchemaJITCompiler"
+import * as SchemaAST from "effect/SchemaAST"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 
@@ -69,24 +71,55 @@ export const formatOf = (file: string): Format | undefined =>
 const SPAN_LOG = ".jsonl"
 
 const BinaryBundle = SchemaBinary.toCodec(Observe.TraceBundle)
-const encodeJson = Schema.encodeEffect(Observe.TraceBundleJson)
-const decodeJson = Schema.decodeUnknownEffect(Observe.TraceBundleJson)
-const encodeBinary = Schema.encodeEffect(BinaryBundle)
-const decodeBinary = Schema.decodeUnknownEffect(BinaryBundle)
-const encodeLine = Schema.encodeEffect(Observe.BundleLineJson)
-const decodeSpan = Schema.decodeUnknownOption(Observe.SpanData)
 const encodeUnknownJson = Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
 const encodePerfetto = Schema.encodeEffect(Schema.fromJsonString(Observe.PerfettoTrace))
 const encodeSpeedscope = Schema.encodeEffect(Schema.fromJsonString(Observe.SpeedscopeFile))
 
+/** The schemas a bundle is read and written by, as `codecsOf` is given them. */
+const SCHEMAS = {
+  json: Observe.TraceBundleJson,
+  binary: BinaryBundle,
+  line: Observe.BundleLineJson,
+  span: Observe.SpanData
+} as const
+
 /**
- * Compiles the decoders of bundles, their lines and span logs ahead of their first use (`SchemaJITCompiler.enable`),
- * for reading 10⁵–10⁶ lines faster: `ED_SCHEMA_JIT=1`. Where code generation is blocked they stay interpreted.
+ * The codecs of a bundle, its lines and a span log's spans, made of `schemas`. A codec resolves its parser on its first
+ * use and keeps it, so these are made when first asked for (`codecs`) and made again after `enableJit`: a codec used
+ * before the JIT was enabled would keep its interpreted parser. (Made of a parameter, not of the module's schemas
+ * directly, they are what `hoist-schema-codecs` lets a function build: built once each time `enableJit` asks.)
+ */
+const codecsOf = (schemas: typeof SCHEMAS) => ({
+  encodeJson: Schema.encodeEffect(schemas.json),
+  decodeJson: Schema.decodeUnknownEffect(schemas.json),
+  encodeBinary: Schema.encodeEffect(schemas.binary),
+  decodeBinary: Schema.decodeUnknownEffect(schemas.binary),
+  encodeLine: Schema.encodeEffect(schemas.line),
+  decodeSpan: Schema.decodeUnknownOption(schemas.span)
+})
+type Codecs = ReturnType<typeof codecsOf>
+
+/** The codecs in use, once made. */
+const made: { codecs: Codecs | undefined } = { codecs: undefined }
+
+/** The codecs in use: made on the first read or write, and again on the first after `enableJit`. */
+const codecs = (): Codecs => (made.codecs ??= codecsOf(SCHEMAS))
+
+/**
+ * Compiles the codecs of bundles, their lines and span logs ahead of their first use (`SchemaJITCompiler.enable`), for
+ * reading 10⁵–10⁶ lines faster: `ED_SCHEMA_JIT=1`. A bundle's JSON and a line's are compiled both ways (an encoder
+ * parses the flipped AST), and the codecs are made again, so one used before this takes the JIT too. Where code
+ * generation is blocked they stay interpreted.
  */
 export const enableJit = (): void => {
   for (const schema of [Observe.TraceBundle, Observe.BundleLine, Observe.SpanData, Observe.Entry, Observe.Event]) {
     SchemaJITCompiler.enable(schema.ast)
   }
+  for (const json of [Observe.TraceBundleJson, Observe.BundleLineJson]) {
+    SchemaJITCompiler.enable(json.ast)
+    SchemaJITCompiler.enable(SchemaAST.flip(json.ast))
+  }
+  made.codecs = undefined
 }
 
 // ── Errors ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -154,7 +187,10 @@ const readSpanLog = (file: string, max: number) =>
         bytes,
         Ndjson.decode<PlatformError.PlatformError>({ ignoreEmptyLines: true, maxLineBytes: max })
       )),
-    (values) => Array.getSomes(Array.map(values, (value) => decodeSpan(value)))
+    (values) => {
+      const { decodeSpan } = codecs()
+      return Array.getSomes(Array.map(values, (value) => decodeSpan(value)))
+    }
   )
 
 /** The end of a span, ms since the epoch. */
@@ -181,24 +217,103 @@ const readFile = (file: string, max: number): Effect.Effect<Observe.TraceBundle,
     }
     switch (formatOf(file)) {
       case "json":
-        return yield* Effect.mapError(Effect.flatMap(fs.readFileString(file), decodeJson), failedAt(file))
+        return yield* Effect.mapError(Effect.flatMap(fs.readFileString(file), codecs().decodeJson), failedAt(file))
       case "binary":
-        return yield* Effect.mapError(Effect.flatMap(fs.readFile(file), decodeBinary), failedAt(file))
+        return yield* Effect.mapError(Effect.flatMap(fs.readFile(file), codecs().decodeBinary), failedAt(file))
       default:
         return yield* readLines(file, max)
     }
   })
 
+type FiberEvent = Extract<Observe.Event, { readonly _tag: "FiberEvent" }>
+
+/** The process a bundle was written by (`meta.pid`), as text; none when its meta says none. */
+const pidOf = (bundle: Observe.TraceBundle): string | undefined => {
+  const pid = bundle.meta?.["pid"]
+  return pid === undefined ? undefined : globalThis.String(pid)
+}
+
+/** The fibers a list names (`#2,#3`, `#1 -> #2 -> #1`) each qualified, the list said as it was. */
+const qualifiedList = (text: string, separator: string, joiner: string, qualify: (fiber: string) => string) =>
+  Array.join(
+    Array.map(Array.filter(Array.map(String.split(text, separator), String.trim), String.isNonEmpty), qualify),
+    joiner
+  )
+
+/** What a fiber event waits on, with the fibers in it qualified: a join's (`fiber:#2,#3`) and a deadlock's cycle. */
+const qualifiedOn = (event: FiberEvent, qualify: (fiber: string) => string): string | undefined => {
+  const on = event.on
+  if (on === undefined) return undefined
+  if (event.op === "deadlock") return qualifiedList(on, "->", " -> ", qualify)
+  return String.startsWith(on, "fiber:") ? `fiber:${qualifiedList(String.slice(on, 6), ",", ",", qualify)}` : on
+}
+
+/** An event with every fiber it names qualified: a fiber event's own, its parent's and those it waits on; a log's. */
+const qualifiedEvent = (event: Observe.Event, qualify: (fiber: string) => string): Observe.Event => {
+  switch (event._tag) {
+    case "FiberEvent": {
+      const on = qualifiedOn(event, qualify)
+      return {
+        ...event,
+        fiber: qualify(event.fiber),
+        ...(event.parent === undefined ? {} : { parent: qualify(event.parent) }),
+        ...(on === undefined ? {} : { on })
+      }
+    }
+    case "LogLine":
+    case "Failure":
+      return event.fiber === undefined ? event : { ...event, fiber: qualify(event.fiber) }
+    default:
+      return event
+  }
+}
+
+/**
+ * `bundle` with each fiber id qualified by its process's (`#3` of process 123 is `123:#3`): its events' and its spans'.
+ * Each process numbers its fibers from 1, so two processes' `#3` are not one fiber, and a wait of one on the other's
+ * would be a deadlock that never was.
+ */
+const qualified = (bundle: Observe.TraceBundle, pid: string): Observe.TraceBundle => {
+  const qualify = (fiber: string) => `${pid}:${fiber}`
+  return {
+    ...bundle,
+    spans: Array.map(
+      bundle.spans,
+      (span) => (span.fiber === undefined ? span : { ...span, fiber: qualify(span.fiber) })
+    ),
+    entries: Array.map(bundle.entries, (entry) => ({ ...entry, event: qualifiedEvent(entry.event, qualify) }))
+  }
+}
+
+/**
+ * When bundles began: the earliest start of those that hold a span or an event and say when they began (a start of 0
+ * is a bundle that knew none); else the earliest any says; else 0.
+ */
+const startOf = (bundles: ReadonlyArray<Observe.TraceBundle>): number => {
+  const said = Array.filter(bundles, (b) => b.started > 0)
+  const held = Array.filter(said, (b) => b.spans.length > 0 || b.entries.length > 0)
+  const least = Array.reduce(held.length > 0 ? held : said, Infinity, (n, b) => Math.min(n, b.started))
+  return globalThis.Number.isFinite(least) ? least : 0
+}
+
 /**
  * Bundles as one: every span, by when it ended, and every event, by when it was kept, numbered again in that order
- * (each process numbers its own from 0). The service and run are the first real bundle's, and the drops summed.
+ * (each process numbers its own from 0). The service and run are the first real bundle's, the drops summed, and the
+ * start the earliest a bundle with something in it says (`startOf`). Bundles of more than one process (`meta.pid`)
+ * have their fibers qualified by it (`123:#3`), so the fibers of two never meet; a bundle that names no process keeps
+ * its fibers' ids.
  */
 export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string): Observe.TraceBundle => {
   const [first, ...rest] = bundles
   if (first === undefined) return ofSpans(run, [])
   if (rest.length === 0) return first
   const named = Option.getOrElse(Array.findFirst(bundles, (b) => b.service !== "span-log"), () => first)
-  const tagged = Array.flatMap(bundles, (bundle, file) => Array.map(bundle.entries, (entry) => ({ file, entry })))
+  const processes = Array.dedupe(Array.filter(Array.map(bundles, pidOf), Predicate.isNotUndefined))
+  const each = processes.length < 2 ? bundles : Array.map(bundles, (b) => {
+    const pid = pidOf(b)
+    return pid === undefined ? b : qualified(b, pid)
+  })
+  const tagged = Array.flatMap(each, (bundle, file) => Array.map(bundle.entries, (entry) => ({ file, entry })))
   const ordered = Array.sort(
     tagged,
     Order.combineAll([
@@ -211,27 +326,36 @@ export const merge = (bundles: ReadonlyArray<Observe.TraceBundle>, run: string):
     version: 1,
     service: named.service,
     run: named.service === "span-log" ? run : named.run,
-    started: Array.reduce(bundles, Infinity, (least, b) => Math.min(least, b.started)),
-    spans: Array.sort(Array.flatMap(bundles, (b) => b.spans), byEnd),
+    started: startOf(bundles),
+    spans: Array.sort(Array.flatMap(each, (b) => b.spans), byEnd),
     entries: Array.map(ordered, ({ entry }, seq) => ({ ...entry, seq })),
     dropped: Array.reduce(bundles, 0, (n, b) => n + b.dropped),
     ...(named.meta === undefined ? {} : { meta: named.meta })
   }
 }
 
-/** The span logs and NDJSON bundles under a folder, by name. */
+/** The span logs and bundles under a folder, by name: a bundle in any of the three forms. */
 const filesIn = (folder: string) =>
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const names = yield* Effect.mapError(fs.readDirectory(folder, { recursive: true }), failedAt(folder))
-    const kept = Array.filter(names, (name) => String.endsWith(name, SPAN_LOG) || String.endsWith(name, ".ndjson"))
+    const kept = Array.filter(names, (name) => String.endsWith(name, SPAN_LOG) || formatOf(name) !== undefined)
     return Array.map(Array.sort(kept, Order.String), (name) => path.join(folder, name))
   })
 
 /**
+ * A folder's file as a bundle: a `.json` one that does not read as a bundle is none (a folder may hold other JSON: an
+ * unzipped reproducer's Perfetto and Jaeger files), any other must read.
+ */
+const readIn = (file: string, max: number) =>
+  formatOf(file) === "json"
+    ? Effect.map(Effect.option(readFile(file, max)), Option.toArray)
+    : Effect.map(readFile(file, max), Array.of)
+
+/**
  * The bundle `source` holds: a bundle file (`.json`, `.ndjson`, `.bin`), a span log (`.jsonl`: its spans, no events),
- * or a folder of span logs and NDJSON bundles, read as one (`merge`). Each NDJSON line may hold at most
+ * or a folder of span logs and bundles, read as one (`merge`; a `.json` there that is no bundle is passed over). Each NDJSON line may hold at most
  * `options.maxLineBytes` (`MAX_LINE_BYTES`): a longer one fails the read without being read whole.
  */
 export const readBundle = (
@@ -245,8 +369,8 @@ export const readBundle = (
     const info = yield* Effect.mapError(fs.stat(source), failedAt(source))
     if (info.type !== "Directory") return yield* readFile(source, max)
     const files = yield* filesIn(source)
-    const bundles = yield* Effect.forEach(files, (file) => readFile(file, max), { concurrency: 4 })
-    return merge(bundles, path.basename(source))
+    const bundles = yield* Effect.forEach(files, (file) => readIn(file, max), { concurrency: 4 })
+    return merge(Array.flatten(bundles), path.basename(source))
   }).pipe(Effect.withSpan("effect-diagram/dev/bundle/read", { attributes: { source } }))
 
 // ── Writing ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -259,29 +383,47 @@ const fits = (text: string, max: number): boolean => text.length * 3 <= max || u
 /** The lines written at once. */
 const BATCH = 4096
 
+/** A line as NDJSON text, its terminator too; none when it passes `max` bytes. */
+const lineOf = (line: Observe.BundleLine, max: number): Effect.Effect<string, Schema.SchemaError> =>
+  Effect.map(codecs().encodeLine(line), (text) => (fits(text, max) ? `${text}\n` : ""))
+
+/**
+ * The header's line: with the bundle's `meta`, or without it when with it the line would pass `max` bytes (the run is
+ * still named); none when even that would.
+ */
+const headerOf = (bundle: Observe.TraceBundle, max: number): Effect.Effect<string, Schema.SchemaError> => {
+  const bare = {
+    _tag: "Header",
+    version: 1,
+    service: bundle.service,
+    run: bundle.run,
+    started: bundle.started
+  } as const
+  return bundle.meta === undefined
+    ? lineOf(bare, max)
+    : Effect.filterOrElse(lineOf({ ...bare, meta: bundle.meta }, max), String.isNonEmpty, () => lineOf(bare, max))
+}
+
 /**
  * A bundle as NDJSON text, a batch of lines at a time: the header, the spans, the entries, and the footer, whose drops
- * count each line longer than `max` bytes, left out.
+ * count each span or entry line longer than `max` bytes, left out. No line written passes `max`: the header leaves its
+ * `meta` out first, and a header or footer that cannot fit is left out too, so what is written reads back with `max`.
  */
 const ndjsonStream = (bundle: Observe.TraceBundle, max: number): Stream.Stream<string, Schema.SchemaError> => {
-  const lines = Observe.linesOf(bundle)
-  const body = Array.filter(lines, (line) => line._tag !== "Footer")
+  const body = Array.filter(Observe.linesOf(bundle), (line) => line._tag === "Span" || line._tag === "Entry")
   const refused = { count: 0 }
   const batches = Stream.mapEffect(
     Stream.fromIterable(Array.chunksOf(body, BATCH)),
     (batch) =>
-      Effect.map(Effect.forEach(batch, (line) => encodeLine(line), { concurrency: 1 }), (texts) => {
-        const kept = Array.filter(texts, (text) => fits(text, max))
-        refused.count += texts.length - kept.length
-        return kept.length === 0 ? "" : `${Array.join(kept, "\n")}\n`
+      Effect.map(Effect.forEach(batch, (line) => lineOf(line, max), { concurrency: 1 }), (texts) => {
+        refused.count += Array.filter(texts, String.isEmpty).length
+        return Array.join(texts, "")
       })
   )
   const footer = Stream.fromEffect(
-    Effect.suspend(() =>
-      Effect.map(encodeLine({ _tag: "Footer", dropped: bundle.dropped + refused.count }), (text) => `${text}\n`)
-    )
+    Effect.suspend(() => lineOf({ _tag: "Footer", dropped: bundle.dropped + refused.count }, max))
   )
-  return Stream.concat(batches, footer)
+  return Stream.concat(Stream.concat(Stream.fromEffect(headerOf(bundle, max)), batches), footer)
 }
 
 /** A bundle as NDJSON text in one string, each line bounded as `ndjsonStream` bounds it. */
@@ -296,18 +438,22 @@ const bytesOf = (
 ): Stream.Stream<Uint8Array, Schema.SchemaError> => {
   switch (format) {
     case "json":
-      return Stream.encodeText(Stream.fromEffect(encodeJson(bundle)))
+      return Stream.encodeText(Stream.fromEffect(codecs().encodeJson(bundle)))
     case "binary":
-      return Stream.fromEffect(encodeBinary(bundle))
+      return Stream.fromEffect(codecs().encodeBinary(bundle))
     case "ndjson":
       return Stream.encodeText(ndjsonStream(bundle, max))
   }
 }
 
+/** How many bundles this process has begun writing: each one's partial file is its own. */
+const begun = { writes: 0 }
+
 /**
- * `bundle` in `file`, in `format` (the one its name says, NDJSON otherwise), its folder made: written beside it first
- * and moved over it once whole, so a reader never sees half of one. NDJSON lines longer than `options.maxLineBytes`
- * are left out and counted in the footer's drops.
+ * `bundle` in `file`, in `format` (the one its name says, NDJSON otherwise), its folder made: written beside it first,
+ * under a name no other write has (the process's id and the write's number), and moved over it once whole, so a reader
+ * never sees half of one and two writes of one file never write into one another. A write that fails or is interrupted
+ * removes what it wrote. NDJSON lines longer than `options.maxLineBytes` are left out and counted in the footer's drops.
  */
 export const writeBundle = (
   file: string,
@@ -318,13 +464,18 @@ export const writeBundle = (
   Effect.gen(function*() {
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
-    const partial = `${file}.${process.pid}.partial`
+    const partial = `${file}.${process.pid}-${++begun.writes}.partial`
     yield* fs.makeDirectory(path.dirname(path.resolve(file)), { recursive: true })
-    yield* Stream.run(
-      bytesOf(bundle, format ?? formatOf(file) ?? "ndjson", options?.maxLineBytes ?? MAX_LINE_BYTES),
-      fs.sink(partial)
+    yield* Effect.onError(
+      Effect.andThen(
+        Stream.run(
+          bytesOf(bundle, format ?? formatOf(file) ?? "ndjson", options?.maxLineBytes ?? MAX_LINE_BYTES),
+          fs.sink(partial)
+        ),
+        fs.rename(partial, file)
+      ),
+      () => Effect.ignore(fs.remove(partial, { force: true }))
     )
-    yield* fs.rename(partial, file)
   }).pipe(
     Effect.mapError(failedAt(file)),
     Effect.withSpan("effect-diagram/dev/bundle/write", { attributes: { file } })
@@ -428,7 +579,12 @@ const jaegerSpan = (span: Observe.SpanData, entries: ReadonlyArray<Observe.Entry
  * bundle's events filed under it (named `ed.obs.<Tag>`, their fields flattened as `Observe.toSpanEvent` does).
  */
 export const toJaeger = (bundle: Observe.TraceBundle): JaegerFile => {
-  const filed = Array.groupBy(Array.filter(bundle.entries, (e) => e.span !== undefined), (e) => e.span ?? "")
+  // Filed by trace and span: a span's id is unique in its trace alone.
+  const keyOf = (trace: string, span: string) => `${trace}\u0000${span}`
+  const filed = Array.groupBy(
+    Array.filter(bundle.entries, (e) => e.span !== undefined),
+    (e) => keyOf(e.trace ?? "", e.span ?? "")
+  )
   const traces = Array.groupBy(bundle.spans, (span) => span.trace)
   const process = {
     serviceName: bundle.service,
@@ -437,7 +593,7 @@ export const toJaeger = (bundle: Observe.TraceBundle): JaegerFile => {
   return {
     data: Array.map(Record.toEntries(traces), ([traceID, spans]) => ({
       traceID,
-      spans: Array.map(spans, (span) => jaegerSpan(span, filed[span.id] ?? [])),
+      spans: Array.map(spans, (span) => jaegerSpan(span, filed[keyOf(span.trace, span.id)] ?? [])),
       processes: { [PROCESS]: process }
     }))
   }
@@ -445,10 +601,18 @@ export const toJaeger = (bundle: Observe.TraceBundle): JaegerFile => {
 
 // ── CSV ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** What a spreadsheet reads a cell as a formula by when it begins with it, as text: `=`, `+`, `-`, `@`, a tab, a CR. */
+const FORMULA = /^[=+\-@\t\r]/
+
+/** A value as a cell's text: text a spreadsheet would run as a formula with a `'` before it, so it is read as text. */
+const cellOf = (value: string | number | boolean): string =>
+  Predicate.isString(value) && FORMULA.test(value) ? `'${value}` : globalThis.String(value)
+
 /**
  * Rows as CSV text (`effect/encoding/Csv`, RFC 4180): a header of `columns` (the first row's keys unless given), then
  * each row's values in that order, a key a row lacks an empty cell. No rows, the header alone; no columns either, no
- * text.
+ * text. Text a spreadsheet would take for a formula (`=SUM(A1)`, `@cmd`, `-1+2`) is written with a `'` before it
+ * (OWASP's advice on CSV injection); numbers and booleans as they are.
  */
 export const csv = (
   rows: ReadonlyArray<Readonly<Record<string, string | number | boolean>>>,
@@ -456,7 +620,7 @@ export const csv = (
 ): string => {
   const named = columns ?? Option.match(Array.head(rows), { onNone: () => [], onSome: Record.keys })
   if (named.length === 0) return ""
-  const records = Array.map(rows, (row) => Record.map(row, (value) => globalThis.String(value)))
+  const records = Array.map(rows, (row) => Record.map(row, cellOf))
   return Effect.runSync(
     Stream.mkString(
       Stream.pipeThroughChannel(
@@ -469,15 +633,51 @@ export const csv = (
 
 // ── Reproducer ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A path as a zip entry may hold it: `/` separators, no leading `/` or drive, no NUL, no `..`. */
+/**
+ * A path as a zip entry may hold it: `/` separators, no leading `/`, no drive (`C:`), no NUL, no `.` or `..`. The NULs
+ * and drives go before the path is split, so neither can hide a `..` (`..\0`) or a drive (`\0C:`) from the split.
+ */
 const entryPath = (name: string): string => {
+  const plain = String.replace(String.replace(name, /\0/g, ""), /\\/g, "/")
   const parts = Array.filter(
-    String.split(String.replace(String.replace(name, /\\/g, "/"), /^[A-Za-z]:/, ""), "/"),
+    Array.map(String.split(plain, "/"), (part) => String.replace(part, /^[A-Za-z]:/, "")),
     (part) => part !== "" && part !== "." && part !== ".."
   )
-  const joined = String.replace(Array.join(parts, "/"), /\0/g, "")
-  return joined === "" ? "extra" : joined
+  return parts.length === 0 ? "extra" : Array.join(parts, "/")
 }
+
+/** The files every reproducer holds, in archive order, before any it is given. */
+const OWN_FILES = [
+  "README.md",
+  "bundle.ndjson",
+  "perfetto.json",
+  "speedscope.json",
+  "jaeger.json",
+  "match-stats.csv",
+  "caches.csv"
+] as const
+
+/**
+ * The files a reproducer is given, each under its entry's name (`entryPath`), each name once: one a reproducer's own
+ * file has, or one given before it, is left out, so an archive never holds two entries of one name.
+ */
+const extrasOf = <A>(extra: Readonly<Record<string, A>> | undefined): ReadonlyArray<readonly [string, A]> => {
+  const taken = new Set<string>(OWN_FILES)
+  return Array.filter(
+    Array.map(Record.toEntries(extra ?? {}), ([name, content]) => [entryPath(name), content] as const),
+    ([name]) => {
+      if (taken.has(name)) return false
+      taken.add(name)
+      return true
+    }
+  )
+}
+
+/** The files `repro` puts in its zip given `extra`, in archive order: what it holds, without reading the zip. */
+export const reproNames = (extra?: Readonly<Record<string, unknown>>): ReadonlyArray<string> => [
+  ...OWN_FILES,
+  ...Array.map(extrasOf(extra), ([name]) => name)
+]
 
 /** What a reproducer holds, as its README says it. */
 const readme = (bundle: Observe.TraceBundle, extra: ReadonlyArray<string>): string => {
@@ -549,7 +749,8 @@ export const unzip = (zip: Uint8Array): Effect.Effect<ReadonlyArray<Unzipped>, B
  * A reproducer for `bundle`, as one zip's bytes: `bundle.ndjson`, `perfetto.json` (`Observe.toPerfetto`),
  * `speedscope.json` (`Observe.toSpeedscope`), `jaeger.json` (`toJaeger`), `match-stats.csv` and `caches.csv`
  * (`Observe.matchStats`), a `README.md` saying what the run was, what failed in it and what each file is, and each of
- * `extra` under its name. Every entry is dated 1980-01-01, so the same bundle makes the same bytes.
+ * `extra` under its name, once (`reproNames` lists them). Every entry is dated 1980-01-01, so the same bundle makes
+ * the same bytes.
  */
 export const repro = (
   bundle: Observe.TraceBundle,
@@ -557,7 +758,7 @@ export const repro = (
 ): Effect.Effect<Uint8Array> =>
   Effect.gen(function*() {
     const stats = Observe.matchStats(bundle.entries)
-    const added = Array.map(Record.toEntries(extra ?? {}), ([name, content]) => [entryPath(name), content] as const)
+    const added = extrasOf(extra)
     return yield* zipOf([
       Zip.file("README.md", readme(bundle, Array.map(added, ([name]) => name))),
       Zip.file("bundle.ndjson", yield* ndjsonText(bundle)),

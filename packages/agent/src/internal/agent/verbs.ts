@@ -17,7 +17,6 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
-import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import type {
   CheckParams,
@@ -39,6 +38,7 @@ import { capabilities, describeCapabilities } from "./capabilities.ts"
 import type { Capabilities } from "./capabilities.ts"
 import {
   changesOf,
+  decoderOf,
   dedupeProblems,
   encoded,
   isRead,
@@ -286,7 +286,7 @@ export const edit: (params: EditParams) => Effect.Effect<EditResult, never, Refs
   if ("code" in ops) return yield* failWith([ops])
   const next = Patch.applyUnknown(r.diagram)(r.model, ops, { budget: r.budget })
   if (Result.isFailure(next)) return yield* failWith(problemsOf(next.failure))
-  const decoded = Schema.decodeUnknownResult(r.diagram.schema)(r.model)
+  const decoded = decoderOf(r.diagram.schema)(r.model)
   const undo = Result.isSuccess(decoded)
     ? Patch.diff(r.diagram)(next.success, decoded.success)
     : Result.getOrElse(Patch.invert(r.diagram)(r.model, ops), () => [])

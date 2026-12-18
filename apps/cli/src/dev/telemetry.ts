@@ -4,21 +4,26 @@
  * (`../telemetry.ts`) and the repo's, read through `effect/Config`:
  *
  *   ED_OTLP_URL=http://127.0.0.1:14318   traces as OTLP JSON to a collector (gpu's Jaeger, which takes only traces),
- *                                        through a circuit breaker: a dead collector costs a run a few refused posts
- *   ED_DEVTOOLS_URL=ws://localhost:34437 traces to Effect DevTools
+ *                                        through a circuit breaker: a dead or failing collector (no answer, a refused
+ *                                        connection, HTTP 5xx or 429) costs a run a few posts
+ *   ED_DEVTOOLS_URL=ws://localhost:34437 traces to Effect DevTools (over OTLP's tracer when both are set)
  *   ED_SPAN_LOG=<folder>|1               every span that ends, one JSON line each, for `effect-diagram dev` to query:
  *                                        in <folder>/<service>-<run>/<pid>.jsonl (`1`: .cache/telemetry), so each run
  *                                        has a folder of its own, a file for each of its processes
- *   ED_SPAN_LOG_MAX=<size>               the most one process's log holds (512MiB); the spans past it are counted
+ *   ED_SPAN_LOG_MAX=<size>               the most UTF-8 bytes one process's log holds (512MiB); the spans past it, and
+ *                                        those that end faster than they are written, are counted, not kept
  *   ED_METRICS=<file>                    the metrics below as OpenMetrics text, written when the program ends, each
  *                                        span's time with an exemplar: the trace of a span in each bucket
  *   ED_OBSERVE=<categories>|1            the run's trace kept as it happens (`Observe.makeCapture`): the spans that end
  *                                        and the events of these categories (`pass,match,…`, `all`; `1`: `flight`)
  *   ED_BUNDLE=<file|folder>|1            that trace written as a bundle (NDJSON lines, `./bundle.ts`) when the program
- *                                        ends; a folder (`1`: .cache/telemetry) gets <service>-<run>-<pid>.ndjson
+ *                                        ends; a folder (`1`: .cache/telemetry) gets <service>-<run>-<pid>.ndjson. A
+ *                                        process with several parts (a test worker's files) writes one a part, the
+ *                                        part's name before the extension
  *   ED_FIBERS=1                          each fiber's start, waits and end as `FiberEvent`s (`FiberTimelineSupervisor`)
  *   ED_WATCHDOG_MS=<ms>                  when no fiber starts, waits, wakes or ends for that long, every fiber and its
- *                                        stack on stderr and in <bundle folder>/hang-<pid>.txt (`watchdog`)
+ *                                        stack on stderr and in <bundle folder>/hang-<pid>.txt (`watchdog`, which sees
+ *                                        fibers that wait forever, not a thread stuck in synchronous code)
  *   ED_SCHEMA_JIT=1                      the dev tools' decoders compiled ahead (`SchemaJITCompiler`)
  *
  * With none set, `layer` is empty: no tracer is installed and nothing is imported at a cost a run can measure. With
@@ -27,7 +32,8 @@
  * metrics (which `ED_METRICS` writes), and kept by the run's capture, whose recorder is then the sink in effect
  * (`Observe.Current`), so the library's events are kept too, and an `ed.obs.<Tag>` span event becomes one. A capture
  * also keeps the run's log lines and failures, and a defect the runtime reports freezes it there and writes
- * `repro-<pid>.zip` (`Bundle.repro`) beside the bundle: the tail reproducer.
+ * `repro-<pid>.zip` (`Bundle.repro`) beside the bundle: the tail reproducer. Its bundle's `meta` anchors the spans'
+ * clock to V8's monotonic one (`clock.wallMs`, `clock.monotonicUs`), for a CPU profile's samples (`Flame.stitchCpu`).
  *
  *   effect_diagram_span_ms{span,type}       how long each span took (a draw and its stages: check, measure, layout,
  *                                           engine, paint), by diagram type
@@ -35,17 +41,20 @@
  *   effect_diagram_law_models_total{type,law} models a law checked: draws_total over it is the draws one check makes
  *   effect_diagram_scene_marks{type}        marks in each scene drawn
  *
- * The metrics come from the spans the library already makes, so the library's own code counts nothing and costs
- * nothing more when this is off.
+ * Each metric keeps at most 256 label sets (`Observe.cardinalityGuard`); the rest are counted under `__other__`. The
+ * metrics come from the spans the library already makes, so the library's own code counts nothing and costs nothing
+ * more when this is off.
+ *
+ * A test run puts the same telemetry around each test (`aroundTest`, from `../../test/dev/setup.ts`).
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Cause from "effect/Cause"
+import * as Clock from "effect/Clock"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
-import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -55,26 +64,20 @@ import * as FiberDiagnostics from "effect/FiberDiagnostics"
 import * as FiberSet from "effect/FiberSet"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
-import * as Graph from "effect/Graph"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
-import * as Latch from "effect/Latch"
+import * as Headers from "effect/http/Headers"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as Metric from "effect/Metric"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as CircuitBreaker from "effect/persistence/CircuitBreaker"
-import * as RateLimiter from "effect/persistence/RateLimiter"
-import * as Pool from "effect/Pool"
 import * as Predicate from "effect/Predicate"
-import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
-import * as References from "effect/References"
+import * as Result from "effect/Result"
 import * as Schedule from "effect/Schedule"
 import * as Schema from "effect/Schema"
-import type * as Scope from "effect/Scope"
-import * as Semaphore from "effect/Semaphore"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Supervisor from "effect/Supervisor"
@@ -82,6 +85,17 @@ import * as Tracer from "effect/Tracer"
 import * as Telemetry from "../telemetry.ts"
 import * as Bundle from "./bundle.ts"
 import type { SpanRecord } from "./spans.ts"
+import { defectOf, FiberTimelineSupervisor, hangDumper, type Run, watchdog, writeOut } from "./watchdog.ts"
+
+export {
+  FiberTimelineSupervisor,
+  HANG_DUMPS,
+  hangDumper,
+  linkOf,
+  slidingWindow,
+  watchdog,
+  type WatchdogOptions
+} from "./watchdog.ts"
 
 // ── Knobs ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -113,21 +127,16 @@ export const SPAN_LOGS = ".cache/telemetry"
 /** Whether a knob's value says only "on": `1`, `true`, `yes`, `on`. */
 const isFlag = (given: string): boolean => /^(1|true|yes|on)$/i.test(given)
 
-/** The names in a list of categories: `pass, match`. */
-const namesIn = (text: string): ReadonlyArray<string> =>
-  Array.filter(Array.map(String.split(text, ","), (name) => String.toLowerCase(String.trim(name))), String.isNonEmpty)
-
 /** `ED_OBSERVE`'s categories, each one `Observe.CATEGORIES` names (or `1` for `flight`). */
 const Categories = Schema.String.check(Schema.makeFilter((text: string) => {
-  const unknown = isFlag(text)
-    ? []
-    : Array.filter(namesIn(text), (name) => !Array.contains(Record.keys(Observe.CATEGORIES), name))
+  const unknown = isFlag(text) ? [] : Telemetry.unknownCategories(text)
   return unknown.length === 0 ||
     `unknown categories ${Array.join(unknown, ", ")}: name some of ${Array.join(Record.keys(Observe.CATEGORIES), ", ")}`
 }))
 
 /** The mask a list of categories asks for; `1` (or `true`) asks for the flight recorder's (`Observe.FLIGHT`). */
-export const maskOfCategories = (text: string): number => isFlag(text) ? Observe.FLIGHT : Observe.maskOf(namesIn(text))
+export const maskOfCategories = (text: string): number =>
+  isFlag(text) ? Observe.FLIGHT : Observe.maskOf(Telemetry.categoryNames(text))
 
 /** The dev knobs, read from the `ConfigProvider` in context (the environment, by default). */
 export const knobs: Config.Config<Knobs> = Config.all({
@@ -239,7 +248,8 @@ class Tapped implements Tracer.Span {
   event(name: string, startTime: bigint, attributes?: Record<string, unknown>): void {
     const at = this.now === undefined ? startTime : this.now()
     this.inner.event(name, at, attributes)
-    ;(this.events ??= []).push([name, at, attributes])
+    // Held for `onEnd`, which a span not sampled never reaches.
+    if (this.inner.sampled) (this.events ??= []).push([name, at, attributes])
     this.onEvent?.(this.inner, name, attributes)
   }
   addLinks(links: ReadonlyArray<Tracer.SpanLink>): void {
@@ -271,40 +281,51 @@ export const recordOf = ({ endTime, events, span }: Ended): SpanRecord => Observ
 const BATCH = 8192
 const WAIT = "250 millis"
 
+/** The most spans waiting to be written to the span log: past it, a span that ends is counted and not kept. */
+const PENDING = 65_536
+
 const encodeLine = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
 
+const utf8 = new TextEncoder()
+
 /**
- * The span log: each span that ends as one JSON line in `file`, until the file holds `max`. A span that ends is put
- * on a queue as it is, at no more cost to the span than that; a fiber of the layer's scope takes them off in batches
- * (`Stream.groupedWithin`), encodes them and runs them into the file (`FileSystem.sink`). Closing the scope ends the
- * queue, and waits for what is on it to be written. The writes themselves are not traced.
+ * The span log: each span that ends as one JSON line in `file`, until the file holds `max` UTF-8 bytes. A span that
+ * ends is put on a queue as it is, at no more cost to the span than that; a fiber of the layer's scope takes them off
+ * in batches (`Stream.groupedWithin`), encodes them and runs them into the file (`FileSystem.sink`). The queue holds
+ * at most `PENDING`: a span that ends while it is full, or once the file holds `max`, is counted and not kept. Closing
+ * the scope ends the queue, and waits for what is on it to be written. The writes themselves are not traced.
  */
 const spanLog = Effect.fnUntraced(function*(file: string, max: ByteSize.ByteSize) {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   // A log that cannot be written is a defect: the run was asked to keep one.
   yield* Effect.orDie(fs.makeDirectory(path.dirname(file), { recursive: true }))
-  const queue = yield* Queue.unbounded<Ended, Cause.Done>()
+  const queue = yield* Queue.dropping<Ended, Cause.Done>(PENDING)
   const most = ByteSize.toBigInt(max)
-  const count = { kept: 0, dropped: 0, bytes: 0n }
-  const lines = (batch: ReadonlyArray<Ended>): string =>
-    Array.join(
-      Array.map(batch, (ended) => {
-        if (count.bytes >= most) {
-          count.dropped += 1
-          return ""
-        }
-        const line = `${Option.getOrElse(encodeLine(recordOf(ended)), () => "{}")}\n`
-        count.kept += 1
-        count.bytes += BigInt(line.length)
-        return line
-      }),
-      ""
-    )
+  const count = { kept: 0, dropped: 0, lost: 0, bytes: 0n }
+  // Each line encoded once, its bytes counted and written as they are.
+  const bytesOf = (batch: ReadonlyArray<Ended>): Uint8Array => {
+    const kept: Array<Uint8Array> = []
+    for (const ended of batch) {
+      if (count.bytes >= most) {
+        count.dropped += 1
+        continue
+      }
+      const line = utf8.encode(`${Option.getOrElse(encodeLine(recordOf(ended)), () => "{}")}\n`)
+      count.kept += 1
+      count.bytes += BigInt(line.length)
+      kept.push(line)
+    }
+    const out = new Uint8Array(Array.reduce(kept, 0, (n, line) => n + line.length))
+    Array.reduce(kept, 0, (at, line) => {
+      out.set(line, at)
+      return at + line.length
+    })
+    return out
+  }
   const writing = yield* Stream.fromQueue(queue).pipe(
     Stream.groupedWithin(BATCH, WAIT),
-    Stream.map(lines),
-    Stream.encodeText,
+    Stream.map(bytesOf),
     Stream.run(fs.sink(file)),
     Effect.orDie,
     Observe.without,
@@ -318,12 +339,14 @@ const spanLog = Effect.fnUntraced(function*(file: string, max: ByteSize.ByteSize
         `span log: ${count.kept} spans (${ByteSize.format(ByteSize.bytes(count.bytes))}) in ${file}` +
           (count.dropped === 0
             ? ""
-            : `, ${count.dropped} more not kept (ED_SPAN_LOG_MAX=${ByteSize.format(max)})`)
+            : `, ${count.dropped} more not kept (ED_SPAN_LOG_MAX=${ByteSize.format(max)})`) +
+          (count.lost === 0 ? "" : `, ${count.lost} lost: they ended faster than they were written`)
       )
     })
   )
   const onEnd: OnEnd = (ended) => {
-    Queue.offerUnsafe(queue, ended)
+    if (count.bytes >= most) count.dropped += 1
+    else if (!Queue.offerUnsafe(queue, ended)) count.lost += 1
   }
   return onEnd
 })
@@ -356,15 +379,18 @@ const LAW_MODEL = "effect-diagram/law/model"
 /**
  * The metrics: each span's time by name and type (`spans`, whose buckets keep the trace of a span that fell in them,
  * at most 256 label sets), each draw and each law's model counted, and each scene's marks. A counter with its labels is
- * made once for each set of labels, of which there are as many as types by laws.
+ * made once for each set of labels its guard admits (`Observe.cardinalityGuard`: at most 256 a metric, as types by
+ * laws, the rest counted under `__other__`), so a run of many types cannot grow its series, or this, without bound.
  */
 const counted = (context: Context.Context<never>, spans: Observe.ExemplarHistogram): OnEnd => {
+  const guard = Observe.cardinalityGuard()
   const labelled = new Map<string, Metric.Metric<number, unknown>>()
   const of = (
     metric: Metric.Metric<number, unknown>,
-    labels: Record<string, string>
+    asked: Record<string, string>
   ): Metric.Metric<number, unknown> => {
-    const key = `${metric.id}|${Array.join(Record.values(labels), "|")}`
+    const labels = guard.admit(metric.id, asked)
+    const key = `${metric.id}\u0000${Observe.labelKey(labels)}`
     const known = labelled.get(key)
     if (known !== undefined) return known
     const made = Metric.withAttributes(metric, labels)
@@ -388,18 +414,18 @@ const counted = (context: Context.Context<never>, spans: Observe.ExemplarHistogr
   }
 }
 
-/** The metrics as OpenMetrics text in `file`, each span time's bucket with its exemplar, written when the scope closes. */
-const metricsFile = Effect.fnUntraced(function*(file: string, spans: Observe.ExemplarHistogram) {
-  const fs = yield* FileSystem.FileSystem
-  const path = yield* Path.Path
-  yield* Effect.addFinalizer(() =>
-    Effect.gen(function*() {
-      yield* fs.makeDirectory(path.dirname(path.resolve(file)), { recursive: true })
-      yield* fs.writeFileString(file, Observe.openMetrics(yield* Metric.snapshot, [spans]))
-      yield* Console.error(`metrics: ${file}`)
-    }).pipe(Observe.without, Effect.ignore)
+/**
+ * The metrics of `context`'s registry as OpenMetrics text in `file`, each span time's bucket with its exemplar,
+ * written whole when the scope closes; a file that cannot be written is said on stderr.
+ */
+const metricsFile = (file: string, spans: Observe.ExemplarHistogram, context: Context.Context<never>) =>
+  Effect.addFinalizer(() =>
+    Effect.suspend(() => Telemetry.writeWhole(file, Observe.openMetrics(Metric.snapshotUnsafe(context), [spans]))).pipe(
+      Effect.andThen(Console.error(`metrics: ${file}`)),
+      Effect.catchCause((cause) => Console.error(`metrics: not written to ${file}: ${Cause.pretty(cause)}`)),
+      Observe.without
+    )
   )
-})
 
 // ── The run's trace ───────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -413,6 +439,11 @@ export interface Service {
   readonly run?: string | undefined
   /** The time spans are kept by, where the fibers' clock is not the wall's (`tap`). */
   readonly now?: Now | undefined
+  /**
+   * Which part of the run this runtime is, where one process runs several in turn, each with a runtime of its own (a
+   * test worker's files): its bundle and its reproducer are its own, the part's name before the file's extension.
+   */
+  readonly part?: string | undefined
 }
 
 /** A name as a file's: letters, digits, dots and dashes. */
@@ -424,9 +455,14 @@ const runOf = (service: Service): string => service.run ?? `${process.pid}`
 /** Whether an event a span was given carries a library event (`ed.obs.<Tag>`), which the recorder keeps instead. */
 const isObserved = (event: SpanEvent): boolean => String.startsWith(event[0], Observe.SPAN_EVENT_PREFIX)
 
+/** The category of each event case, by its tag. */
+const CATEGORY_OF: Readonly<Record<string, number>> = Observe.CATEGORY_OF
+
 /**
- * What the tap tells a capture: each span that ends, kept with its own events; and each `ed.obs.<Tag>` span event, as
- * it is given, decoded (`Observe.fromSpanEvent`) and kept by the recorder under that span.
+ * What the tap tells a capture: each span that ends, kept with its own events (the tap tells only of a span that is
+ * sampled); and each `ed.obs.<Tag>` span event, as it is given, of a case the recorder takes, decoded
+ * (`Observe.fromSpanEvent`) and kept by the recorder under that span. The case is read from the event's name and its
+ * category checked first, so an event the recorder does not take costs no decoding.
  */
 const captured = (capture: Observe.Capture): { readonly onEnd: OnEnd; readonly onEvent: OnEvent } => {
   const recorder = capture.recorder
@@ -443,10 +479,10 @@ const captured = (capture: Observe.Capture): { readonly onEnd: OnEnd; readonly o
       ),
     onEvent: (span, name, attributes) => {
       if (!String.startsWith(name, Observe.SPAN_EVENT_PREFIX)) return
+      const tag = String.slice(name, Observe.SPAN_EVENT_PREFIX.length)
+      if (!Record.has(CATEGORY_OF, tag) || (recorder.mask & (CATEGORY_OF[tag] ?? 0)) === 0) return
       const event = Observe.fromSpanEvent(name, attributes ?? {})
-      if (event !== undefined && (recorder.mask & Observe.CATEGORY_OF[event._tag]) !== 0) {
-        recorder.emit(event, { trace: span.traceId, span: span.spanId })
-      }
+      if (event !== undefined) recorder.emit(event, { trace: span.traceId, span: span.spanId })
     }
   }
 }
@@ -470,17 +506,37 @@ const folderOf = (read: Knobs, path: Path.Path): string =>
     onSome: (given) => isFlag(given) ? SPAN_LOGS : Bundle.formatOf(given) === undefined ? given : path.dirname(given)
   })
 
-/** The file the run's bundle is written to: the one `ED_BUNDLE` names, or one of the process's in its folder. */
-const bundleFileOf = (given: string, folder: string, service: Service, path: Path.Path): string =>
-  !isFlag(given) && Bundle.formatOf(given) !== undefined
-    ? given
-    : path.join(folder, `${slug(service.name)}-${slug(runOf(service))}-${process.pid}.ndjson`)
+/** A service's part as the end of a file's name: `.<part>`, or nothing. */
+const partOf = (service: Service): string => service.part === undefined ? "" : `.${slug(service.part)}`
 
-/** The run's bundle written to `file` when the scope closes, however it closes, said on stderr in one line. */
-const bundleAtClose = (capture: Observe.Capture, file: string) =>
+/**
+ * The file the run's bundle is written to: the one `ED_BUNDLE` names (its part's own beside it), or one of the
+ * process's in its folder.
+ */
+const bundleFileOf = (given: string, folder: string, service: Service, path: Path.Path): string => {
+  if (isFlag(given) || Bundle.formatOf(given) === undefined) {
+    return path.join(folder, `${slug(service.name)}-${slug(runOf(service))}-${process.pid}${partOf(service)}.ndjson`)
+  }
+  const extension = path.extname(given)
+  return `${String.slice(given, 0, given.length - extension.length)}${partOf(service)}${extension}`
+}
+
+/** The clock anchor (`Telemetry.clockAnchor`) of the spans a service keeps: by its own clock, else by `clock`. */
+const anchorAt = (service: Service, clock: Clock.Clock): Observe.Attrs =>
+  Telemetry.clockAnchor(service.now ?? (() => clock.currentTimeNanosUnsafe()))
+
+/** The clock anchor of the spans a service keeps, now (`anchorAt`, by the fiber's clock). */
+const anchorOf = (service: Service): Effect.Effect<Observe.Attrs> =>
+  Effect.clockWith((clock: Clock.Clock) => Effect.sync(() => anchorAt(service, clock)))
+
+/**
+ * The run's bundle written to `file` when the scope closes, however it closes, its `meta` with the clock anchor, said
+ * on stderr in one line.
+ */
+const bundleAtClose = (capture: Observe.Capture, file: string, service: Service) =>
   Effect.addFinalizer((exit) =>
     Effect.gen(function*() {
-      const bundle = capture.bundle({ exit: exit._tag })
+      const bundle = capture.bundle({ ...(yield* anchorOf(service)), exit: exit._tag })
       yield* Bundle.writeBundle(file, bundle)
       yield* Console.error(
         `bundle: ${bundle.spans.length} spans, ${bundle.entries.length} events` +
@@ -493,41 +549,26 @@ const bundleAtClose = (capture: Observe.Capture, file: string) =>
     )
   )
 
-/** Runs a write in the background of the layer's scope, which waits for it to finish before it closes. */
-type Run = (effect: Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>) => Fiber.Fiber<void, never>
-
-/** `bytes` in `file`, its folder made. */
-const writeOut = (file: string, bytes: Uint8Array | string) =>
-  Effect.gen(function*() {
-    const fs = yield* FileSystem.FileSystem
-    const path = yield* Path.Path
-    yield* fs.makeDirectory(path.dirname(path.resolve(file)), { recursive: true })
-    yield* Predicate.isString(bytes) ? fs.writeFileString(file, bytes, { flag: "a" }) : fs.writeFile(file, bytes)
-  })
-
-/** What a defect is, in one line: its message, or its printed form. */
-const defectOf = (cause: Cause.Cause<unknown>): string => {
-  const defect = Option.match(Array.findFirst(cause.reasons, Cause.isDieReason), {
-    onNone: () => Cause.squash(cause),
-    onSome: (reason) => reason.defect
-  })
-  const text = Predicate.isError(defect) ? defect.message : Formatter.format(defect)
-  return String.slice(0, 300)(String.replace(text, /\s*\n\s*/g, " "))
-}
-
 /**
  * The tail reproducer: an error reporter that, at the first defect the runtime reports, freezes the recorder (what led
- * up to the defect is what it keeps) and writes the run's reproducer (`Bundle.repro`) to `file`.
+ * up to the defect is what it keeps) and writes the run's reproducer (`Bundle.repro`) to `file`, its bundle's `meta`
+ * with the defect and the clock anchor.
  */
-const tailReproducer = (capture: Observe.Capture, file: string, run: Run): ErrorReporter.ErrorReporter => {
+const tailReproducer = (
+  capture: Observe.Capture,
+  file: string,
+  run: Run,
+  service: Service
+): ErrorReporter.ErrorReporter => {
   const state = { written: false }
-  return ErrorReporter.make(({ cause }) => {
+  return ErrorReporter.make(({ cause, fiber }) => {
     if (state.written || !Cause.hasDies(cause)) return
     state.written = true
     capture.recorder.freeze()
     const defect = defectOf(cause)
+    const bundle = capture.bundle({ ...anchorAt(service, fiber.getRef(Clock.Clock)), defect })
     run(
-      Effect.flatMap(Bundle.repro(capture.bundle({ defect })), (zip) => writeOut(file, zip)).pipe(
+      Effect.flatMap(Bundle.repro(bundle), (zip) => writeOut(file, zip)).pipe(
         Effect.andThen(Console.error(`repro: ${defect}: ${file}`)),
         Observe.without,
         Effect.catchCause((cause) => Console.error(`repro: not written to ${file}: ${Cause.pretty(cause)}`))
@@ -540,258 +581,15 @@ const tailReproducer = (capture: Observe.Capture, file: string, run: Run): Error
  * What a capture puts in effect: its recorder as the sink, the run's log lines and reported failures kept by it (the
  * recorder frozen at a failure), and the tail reproducer.
  */
-const layerCaptured = (capture: Observe.Capture, repro: string, run: Run): Layer.Layer<never> =>
+const layerCaptured = (capture: Observe.Capture, repro: string, run: Run, service: Service): Layer.Layer<never> =>
   Layer.mergeAll(
     Layer.succeed(Observe.Current, capture.recorder),
     capture.recorder.takes(Observe.LOG) ? Logger.layer([Observe.recordLogs], { mergeWithExisting: true }) : Layer.empty,
     ErrorReporter.layer([
       Observe.flightRecorderErrorReporter({ sink: capture.recorder, freeze: true }),
-      tailReproducer(capture, repro, run)
+      tailReproducer(capture, repro, run, service)
     ], { mergeWithExisting: true })
   )
-
-// ── Fibers ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-type AnyFiber = Fiber.Fiber<unknown, unknown>
-
-/** A fiber as events name it: `#<id>`. */
-const idOf = (fiber: AnyFiber): string => `#${fiber.id}`
-
-/** The span a fiber is in, as an event is filed under it. */
-const linkOf = (fiber: AnyFiber): Observe.Link | undefined => {
-  const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
-  return span === undefined ? undefined : { trace: span.traceId, span: span.spanId }
-}
-
-/** The fibers a wait is on: a join's, or a collection's (`Fiber.joinAll`, a race, a concurrent `forEach`). */
-const fibersIn = (on: object): ReadonlyArray<AnyFiber> =>
-  Fiber.isFiber(on)
-    ? [on]
-    : Array.isArray(on) || Predicate.isSet(on)
-    ? Array.filter(Array.fromIterable(on), (u): u is AnyFiber => Fiber.isFiber(u))
-    : []
-
-/**
- * Names for what a fiber waits on, as `FiberEvent.on` holds them: `<kind>:<what>`, the kind `fiber` (a join: the
- * fibers, `#3` or `#3,#4`), `deferred`, `queue`, `semaphore`, `latch` or `pubsub` (each primitive numbered in the order
- * first seen), or `unknown` (`unknown:external` for I/O, a live timer or a promise; `unknown:pool-<n>`, `unknown:tx`,
- * `unknown:never`, `unknown:other`).
- */
-const waitNamer = (): (on: object | undefined) => string => {
-  const ids = new WeakMap<object, number>()
-  const count = { next: 0 }
-  const numberOf = (on: object): number => {
-    const known = ids.get(on)
-    if (known !== undefined) return known
-    ids.set(on, ++count.next)
-    return count.next
-  }
-  return (on) => {
-    if (on === undefined) return "unknown:external"
-    const fibers = fibersIn(on)
-    if (fibers.length > 0) return `fiber:${Array.join(Array.map(fibers, idOf), ",")}`
-    if (Array.isArray(on)) return "unknown:tx"
-    if (Deferred.isDeferred(on)) return `deferred:${numberOf(on)}`
-    if (Queue.isQueue(on)) return `queue:${numberOf(on)}`
-    if (PubSub.isPubSub(on) || PubSub.isSubscription(on)) return `pubsub:${numberOf(on)}`
-    if (Latch.isLatch(on)) return `latch:${numberOf(on)}`
-    if (Semaphore.isSemaphore(on)) return `semaphore:${numberOf(on)}`
-    if (Pool.isPool(on)) return `unknown:pool-${numberOf(on)}`
-    return on === Effect.never ? "unknown:never" : "unknown:other"
-  }
-}
-
-/** How a fiber ended, as `FiberEvent.exit` holds it. */
-const exitOf = (exit: Exit.Exit<unknown, unknown>): string =>
-  Exit.isSuccess(exit) ? "Success" : Cause.hasInterruptsOnly(exit.cause) ? "Interrupt" : "Failure"
-
-/**
- * A supervisor that turns each fiber it sees into `FiberEvent`s for `sink` (when it takes `FIBER`): `start` (with its
- * parent), `block` (with what it waits on) and `unblock`, `end` (with its exit), and `defect` when it died and no
- * fiber was waiting on it. It keeps a `FiberDiagnostics` up to date as it goes, for `watchdog` and for snapshots.
- * Install it with `Effect.withSupervisor` (the fiber that runs the effect and all it forks) or `Supervisor.layer`.
- */
-export class FiberTimelineSupervisor implements Supervisor.Supervisor {
-  readonly sink: Observe.Sink | undefined
-  readonly diagnostics: FiberDiagnostics.FiberDiagnostics
-  /** What a fiber waits on, named as its `block` event says. */
-  readonly waitOf: (on: object | undefined) => string = waitNamer()
-  constructor(sink?: Observe.Sink, diagnostics?: FiberDiagnostics.FiberDiagnostics) {
-    this.sink = sink !== undefined && (sink.mask & Observe.FIBER) !== 0 ? sink : undefined
-    this.diagnostics = diagnostics ?? FiberDiagnostics.makeUnsafe()
-  }
-  onStart(fiber: AnyFiber, parent: AnyFiber | undefined): void {
-    this.diagnostics.onStart(fiber, parent)
-    const sink = this.sink
-    if (sink === undefined) return
-    sink.emit(
-      parent === undefined
-        ? { _tag: "FiberEvent", fiber: idOf(fiber), op: "start" }
-        : { _tag: "FiberEvent", fiber: idOf(fiber), op: "start", parent: idOf(parent) },
-      linkOf(fiber)
-    )
-  }
-  onEnd(fiber: AnyFiber, exit: Exit.Exit<unknown, unknown>): void {
-    this.diagnostics.onEnd(fiber, exit)
-    const sink = this.sink
-    if (sink === undefined) return
-    const link = linkOf(fiber)
-    sink.emit({ _tag: "FiberEvent", fiber: idOf(fiber), op: "end", exit: exitOf(exit) }, link)
-    if (Exit.isFailure(exit) && this.unjoined(fiber, exit.cause)) {
-      sink.emit({ _tag: "FiberEvent", fiber: idOf(fiber), op: "defect", exit: defectOf(exit.cause) }, link)
-    }
-  }
-  onBlock(fiber: AnyFiber, blockedOn: object | undefined): void {
-    this.diagnostics.onBlock(fiber, blockedOn)
-    this.sink?.emit({ _tag: "FiberEvent", fiber: idOf(fiber), op: "block", on: this.waitOf(blockedOn) }, linkOf(fiber))
-  }
-  onUnblock(fiber: AnyFiber): void {
-    this.diagnostics.onUnblock(fiber)
-    this.sink?.emit({ _tag: "FiberEvent", fiber: idOf(fiber), op: "unblock" }, linkOf(fiber))
-  }
-  /** Whether `fiber` died just now with no fiber waiting on it: the diagnostics' latest unjoined defect is its. */
-  private unjoined(fiber: AnyFiber, cause: Cause.Cause<unknown>): boolean {
-    if (!Cause.hasDies(cause)) return false
-    return Option.exists(
-      Array.last(FiberDiagnostics.unjoinedDefectsUnsafe(this.diagnostics)),
-      (defect) => defect.fiberId === fiber.id && defect.cause === cause
-    )
-  }
-}
-
-/** A cycle of fibers each joining the next, among the blocked fibers of a snapshot: a deadlock, `#1 -> #2 -> #1`. */
-const deadlockIn = (snapshot: ReadonlyArray<FiberDiagnostics.FiberState>): ReadonlyArray<string> | undefined => {
-  const blocked = Array.filter(snapshot, (s): s is FiberDiagnostics.Blocked => s._tag === "Blocked")
-  const graph = Graph.directed<string, undefined>((mutable) => {
-    const nodes = new Map<number, Graph.NodeIndex>()
-    const nodeOf = (fiber: AnyFiber): Graph.NodeIndex => {
-      const known = nodes.get(fiber.id)
-      if (known !== undefined) return known
-      const made = Graph.addNode(mutable, idOf(fiber))
-      nodes.set(fiber.id, made)
-      return made
-    }
-    for (const state of blocked) {
-      for (const on of fibersIn(state.blockedOn)) Graph.addEdge(mutable, nodeOf(state.fiber), nodeOf(on), undefined)
-    }
-    return undefined
-  })
-  return Option.getOrUndefined(Option.map(
-    Graph.findCycle(graph),
-    (cycle) => Array.map(cycle.path, (index) => Option.getOrElse(Graph.getNode(graph, index), () => "#?"))
-  ))
-}
-
-/** A fiber's `Effect.fn` frames, innermost first, and the stack its innermost one was called from. */
-const framesOf = (fiber: AnyFiber): { readonly names: string; readonly stack: ReadonlyArray<string> } => {
-  const names: Array<string> = []
-  const innermost = Context.get(fiber.context, References.CurrentStackFrame)
-  for (let frame = innermost; frame !== undefined && names.length < 12; frame = frame.parent) names.push(frame.name)
-  const stack = innermost?.stack() ?? ""
-  return {
-    names: Array.join(names, " < "),
-    stack: Array.take(Array.filter(Array.map(String.split(stack, "\n"), String.trim), String.isNonEmpty), 6)
-  }
-}
-
-/** Every fiber of a stall: its state, what it waits on, its parent, its span and its stack. */
-const hangDump = (
-  snapshot: ReadonlyArray<FiberDiagnostics.FiberState>,
-  ms: number,
-  waitOf: (on: object | undefined) => string,
-  cycle: ReadonlyArray<string> | undefined
-): string => {
-  const counts = Array.reduce(
-    snapshot,
-    { Running: 0, Blocked: 0, Pending: 0 },
-    (n, s) => ({ ...n, [s._tag]: n[s._tag] + 1 })
-  )
-  const lines = Array.flatMap(snapshot, (state) => {
-    const span = Context.getOrUndefined(state.fiber.context, Tracer.ParentSpan)
-    const { names, stack } = framesOf(state.fiber)
-    const on = state._tag === "Blocked" ? ` on ${waitOf(state.blockedOn)}` : state._tag === "Pending" ? " on I/O" : ""
-    return [
-      `${idOf(state.fiber)} ${state._tag}${on}` +
-      (state.parent === undefined ? "" : ` (parent ${idOf(state.parent)})`) +
-      (span === undefined ? "" : ` in ${span._tag === "Span" ? span.name : "external"} [${span.spanId}]`) +
-      (names === "" ? "" : ` at ${names}`),
-      ...Array.map(stack, (line) => `    ${line}`)
-    ]
-  })
-  return Array.join([
-    `hang: no fiber started, waited, woke or ended for ${ms}ms (pid ${process.pid}): ${snapshot.length} fibers, ` +
-    `${counts.Running} running, ${counts.Blocked} blocked, ${counts.Pending} waiting on I/O`,
-    ...(cycle === undefined ? [] : [`deadlock: ${Array.join(cycle, " -> ")}`]),
-    ...lines
-  ], "\n")
-}
-
-/** How a watchdog watches. */
-export interface WatchdogOptions {
-  /** How long the fibers may go quiet: no fiber starting, waiting, waking or ending. */
-  readonly quietFor: Duration.Input
-  /** Where `spin` and `deadlock` events go, when it takes `FIBER`. */
-  readonly sink?: Observe.Sink | undefined
-  /** Told each dump: every fiber, what it waits on, its span and its stack. */
-  readonly onDump: (dump: string) => void
-}
-
-/**
- * Watches the fibers `watched` sees (`FiberDiagnostics.watch`) for as long as the scope is open. Once none has started,
- * waited, woken or ended for `quietFor`, it tells `onDump` of every fiber and its stack, and tells the sink of each
- * fiber still running (`spin`, `on` the quiet time: it has not yielded to a wait since) and of a cycle of fibers each
- * joining the next (`deadlock`, `on` the cycle). Once a period; another follows only after a fiber stirs.
- */
-export const watchdog = (
-  watched: FiberTimelineSupervisor | FiberDiagnostics.FiberDiagnostics,
-  options: WatchdogOptions
-): Effect.Effect<void, never, Scope.Scope> => {
-  const diagnostics = watched instanceof FiberTimelineSupervisor ? watched.diagnostics : watched
-  const waitOf = watched instanceof FiberTimelineSupervisor ? watched.waitOf : waitNamer()
-  const ms = Duration.toMillis(options.quietFor)
-  const sink = options.sink !== undefined && (options.sink.mask & Observe.FIBER) !== 0 ? options.sink : undefined
-  return FiberDiagnostics.watch(diagnostics, {
-    quietFor: options.quietFor,
-    onStall: (snapshot) => {
-      const cycle = deadlockIn(snapshot)
-      if (sink !== undefined) {
-        for (const state of snapshot) {
-          if (state._tag !== "Running") continue
-          sink.emit({ _tag: "FiberEvent", fiber: idOf(state.fiber), op: "spin", on: `${ms}ms` }, linkOf(state.fiber))
-        }
-        if (cycle !== undefined && cycle[0] !== undefined) {
-          sink.emit({ _tag: "FiberEvent", fiber: cycle[0], op: "deadlock", on: Array.join(cycle, " -> ") })
-        }
-      }
-      options.onDump(hangDump(snapshot, ms, waitOf, cycle))
-    }
-  })
-}
-
-/** The most hang dumps written in a minute: a program that keeps stalling says so, without filling the disk. */
-const HANG_DUMPS = 3
-
-/** Each dump on stderr and added to `file`, at most `HANG_DUMPS` a minute (`RateLimiter`). */
-const hangDumper = Effect.fnUntraced(function*(file: string, run: Run) {
-  const limiter = Context.get(
-    yield* Layer.build(Layer.provide(RateLimiter.layer, RateLimiter.layerStoreMemory)),
-    RateLimiter.RateLimiter
-  )
-  return (dump: string): void => {
-    run(
-      limiter.consume({ key: "hang-dump", limit: HANG_DUMPS, window: "1 minute", onExceeded: "fail" }).pipe(
-        Effect.andThen(Console.error(dump)),
-        Effect.andThen(writeOut(file, `${dump}\n\n`)),
-        Effect.catchTag(
-          "RateLimiterError",
-          () => Console.error(`hang: more than ${HANG_DUMPS} in a minute, not dumped`)
-        ),
-        Observe.without,
-        Effect.catchCause((cause) => Console.error(`hang: not written to ${file}: ${Cause.pretty(cause)}`))
-      )
-    )
-  }
-})
 
 // ── The collector ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -807,12 +605,36 @@ const transitionText = (transition: CircuitBreaker.Transition): string =>
     ? "otlp: trying the collector again"
     : "otlp: the collector answers again"
 
+/** How long a `Retry-After` header asks the circuit to stay open, read at `now` (ms); none, or one that does not parse. */
+const retryAfterOf = (value: string | null, now: number): Duration.Duration | undefined => {
+  if (value === null) return undefined
+  const parsed = Headers.parseRetryAfter(value)
+  return Result.isSuccess(parsed) ? Headers.retryAfterDelay(parsed.success, now) : undefined
+}
+
 /**
- * The fetch the OTLP exporter posts with, through a circuit breaker: three failed posts in a row (an error, a refused
- * connection, no answer in `EXPORT_TIMEOUT`) open the circuit, and a post is then refused at once, without waiting on
- * the collector, until a probe gets through (after 1 s, doubling to at most a minute). Each change is said on stderr.
+ * How a post counts for the collector's circuit: an error, a refused connection or no answer, and an answer of HTTP
+ * 5xx or 429 (the collector failing or shedding load, its `Retry-After` the circuit's hint), fail; any other answer
+ * succeeds. The answer itself goes back to the exporter as it came, which retries or drops as it does.
  */
-const layerGuardedFetch: Layer.Layer<never> = Layer.effect(
+const outcomeOf = (exit: Exit.Exit<Response, unknown>): Effect.Effect<CircuitBreaker.Outcome> => {
+  if (Exit.isFailure(exit)) return Effect.succeed(CircuitBreaker.failure())
+  const answer = exit.value
+  if (answer.status < 500 && answer.status !== 429) return Effect.succeed(CircuitBreaker.success)
+  return Effect.clockWith((clock) =>
+    Effect.succeed(CircuitBreaker.failure({
+      retryAfter: retryAfterOf(answer.headers.get("retry-after"), clock.currentTimeMillisUnsafe())
+    }))
+  )
+}
+
+/**
+ * The fetch the OTLP exporter posts with (over the `Fetch` in context), through a circuit breaker: three failed posts
+ * in a row (`outcomeOf`: an error, a refused connection, no answer in `EXPORT_TIMEOUT`, HTTP 5xx or 429) open the
+ * circuit, and a post is then refused at once, without waiting on the collector, until a probe gets through (after
+ * 1 s, doubling to at most a minute, or as long as the collector's `Retry-After` asks). Each change is said on stderr.
+ */
+export const layerGuardedFetch: Layer.Layer<never> = Layer.effect(
   FetchHttpClient.Fetch,
   Effect.gen(function*() {
     const breaker = yield* CircuitBreaker.make({
@@ -829,7 +651,11 @@ const layerGuardedFetch: Layer.Layer<never> = Layer.effect(
           try: (signal) =>
             base(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal }),
           catch: (cause) => new Cause.UnknownError(cause, "the post to the collector failed")
-        }).pipe(Effect.timeout(EXPORT_TIMEOUT), breaker.execute({ key: "collector" }), Effect.withTracerEnabled(false))
+        }).pipe(
+          Effect.timeout(EXPORT_TIMEOUT),
+          breaker.execute({ key: "collector", classify: outcomeOf }),
+          Effect.withTracerEnabled(false)
+        )
       )
     return Object.assign(guarded, { preconnect: base.preconnect })
   })
@@ -863,7 +689,7 @@ const tapped = Effect.fnUntraced(function*(read: Knobs, service: Service, captur
     description: "How long each span took, in milliseconds, by span name and diagram type",
     boundaries: MILLIS
   })
-  if (Option.isSome(read.metrics)) yield* metricsFile(read.metrics.value, spans)
+  if (Option.isSome(read.metrics)) yield* metricsFile(read.metrics.value, spans, context)
   const kept = capture === undefined ? undefined : captured(capture)
   return tap(
     inner,
@@ -885,6 +711,7 @@ const observed = (read: Knobs, service: Service) =>
     // Registered after the set, so run before it closes: the writes in flight finish.
     yield* Effect.addFinalizer(() => FiberSet.awaitEmpty(writes))
     const run: Run = yield* FiberSet.runtime(writes)<FileSystem.FileSystem | Path.Path>()
+    // The hang dumper holds nothing to release: what it writes, `run` writes, and the set waits for.
     const folder = folderOf(read, path)
     const mask = Option.getOrElse(read.observe, () => Observe.FLIGHT) | (read.fibers ? Observe.FIBER : 0)
     const capture = observing(read)
@@ -893,9 +720,9 @@ const observed = (read: Knobs, service: Service) =>
     const layers: Array<Layer.Layer<never>> = []
     if (traced(read)) layers.push(Layer.succeed(Tracer.Tracer, yield* tapped(read, service, capture)))
     if (capture !== undefined) {
-      layers.push(layerCaptured(capture, path.join(folder, `repro-${process.pid}.zip`), run))
+      layers.push(layerCaptured(capture, path.join(folder, `repro-${process.pid}${partOf(service)}.zip`), run, service))
       if (Option.isSome(read.bundle)) {
-        yield* bundleAtClose(capture, bundleFileOf(read.bundle.value, folder, service, path))
+        yield* bundleAtClose(capture, bundleFileOf(read.bundle.value, folder, service, path), service)
       }
     }
     const timeline = read.fibers ? new FiberTimelineSupervisor(capture?.recorder) : undefined
@@ -907,16 +734,16 @@ const observed = (read: Knobs, service: Service) =>
       yield* watchdog(watched, {
         quietFor: Duration.millis(read.watchdogMs.value),
         sink: capture?.recorder,
-        onDump: yield* hangDumper(path.join(folder, `hang-${process.pid}.txt`), run)
+        onDump: hangDumper(path.join(folder, `hang-${process.pid}.txt`), run)
       })
     }
     return Layer.mergeAll(Layer.empty, ...layers)
   })
 
 /**
- * The telemetry `read` asks for, as `service`: the exporters (`Telemetry.layers`, the collector's through a circuit
- * breaker), and over them the tracer tapped for the span log, the metrics and the capture, with the capture's sink,
- * the fibers' supervisor and the watchdog. Empty when `read` asks for none.
+ * The telemetry `read` asks for, as `service`: the exporters (`Telemetry.layerExporters`, DevTools over OTLP, the
+ * collector's posts through a circuit breaker), and over them the tracer tapped for the span log, the metrics and the
+ * capture, with the capture's sink, the fibers' supervisor and the watchdog. Empty when `read` asks for none.
  */
 export const layerOf = (
   read: Knobs,
@@ -924,18 +751,15 @@ export const layerOf = (
 ): Layer.Layer<never, never, FileSystem.FileSystem | Path.Path> => {
   if (!asked(read)) return Layer.empty
   const dropped = { count: 0 }
-  const exporters = Layer.mergeAll(
-    Layer.empty,
-    ...Telemetry.layers({ devtools: read.devtools, otlp: read.otlp }, {
-      serviceName: service.name,
-      attributes: service.attributes,
-      maxQueueSize: QUEUE,
-      signals: "traces",
-      onDrop: (count) => {
-        dropped.count += count
-      }
-    })
-  ).pipe(Layer.provide(Option.isSome(read.otlp) ? layerGuardedFetch : Layer.empty))
+  const exporters = Telemetry.layerExporters({ devtools: read.devtools, otlp: read.otlp }, {
+    serviceName: service.name,
+    attributes: service.attributes,
+    maxQueueSize: QUEUE,
+    signals: "traces",
+    onDrop: (count) => {
+      dropped.count += count
+    }
+  }).pipe(Layer.provide(Option.isSome(read.otlp) ? layerGuardedFetch : Layer.empty))
   const said = Layer.effectDiscard(
     Effect.addFinalizer(() =>
       dropped.count === 0 ? Effect.void : Console.error(`otlp: ${dropped.count} spans dropped, not sent`)
@@ -955,3 +779,34 @@ export const layer = (
   service: Service
 ): Layer.Layer<never, Config.ConfigError, FileSystem.FileSystem | Path.Path> =>
   Layer.unwrap(Effect.map(readKnobs, (read) => layerOf(read, service)))
+
+// ── Around a test ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A test, as its root span names it: its describes and its name, and its file. */
+export interface TestName {
+  readonly name: string
+  readonly file: string
+}
+
+/**
+ * What a test runs with, of the telemetry a runtime of `layer` holds (`context`): its tracer, the capture's sink
+ * (`Observe.Current`), loggers and error reporters, each where the test's own context has none (a test that gives its
+ * own keeps it); the fibers' supervisor over the test's fiber and all it forks (`Effect.withSupervisor`); a failure the
+ * test ends in reported (`Effect.withErrorReporting`: kept by the capture, which freezes there); all of it in a root
+ * span of its own, named for the test, so tests run at once (`it.concurrent`) each keep their own trace.
+ */
+export const aroundTest = (context: Context.Context<never>) => {
+  const given = Context.pick(
+    Tracer.Tracer,
+    Observe.Current,
+    Logger.CurrentLoggers,
+    ErrorReporter.CurrentErrorReporters
+  )(context)
+  const supervisor = Context.getOrUndefined(context, Supervisor.Supervisor)
+  return <A, E, R>(self: Effect.Effect<A, E, R>, test: TestName): Effect.Effect<A, E, R> =>
+    (supervisor === undefined ? self : Effect.withSupervisor(self, supervisor)).pipe(
+      Effect.withErrorReporting,
+      Effect.withSpan(test.name, { root: true, attributes: { test: true, file: test.file } }),
+      Effect.updateContext((current: Context.Context<R>) => Context.merge(given, current))
+    )
+}

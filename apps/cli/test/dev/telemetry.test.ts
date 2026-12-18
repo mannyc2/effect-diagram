@@ -4,19 +4,29 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Array from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as ConfigProvider from "effect/ConfigProvider"
+import * as Console from "effect/Console"
+import * as Context from "effect/Context"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as ErrorReporter from "effect/ErrorReporter"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
+import * as FiberSet from "effect/FiberSet"
 import * as FileSystem from "effect/FileSystem"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as Layer from "effect/Layer"
+import * as Metric from "effect/Metric"
+import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as String from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
+import * as TestConsole from "effect/testing/TestConsole"
 import * as Tracer from "effect/Tracer"
 import * as Bundle from "../../src/dev/bundle.ts"
+import * as Flame from "../../src/dev/flamegraph.ts"
 import * as Spans from "../../src/dev/spans.ts"
 import * as Telemetry from "../../src/dev/telemetry.ts"
 
@@ -168,6 +178,16 @@ const numbered = (entries: ReadonlyArray<Observe.Entry>): ReadonlyArray<string> 
       : [])
 }
 
+/** Numbered fiber events (`numbered`) by fiber: each fiber's in its own order, the fiber left off. */
+const perFiber = (lines: ReadonlyArray<string>): Record<string, ReadonlyArray<string>> => {
+  const by: Record<string, Array<string>> = {}
+  for (const line of lines) {
+    const [fiber, ...rest] = String.split(line, " ")
+    ;(by[fiber] ??= []).push(Array.join(rest, " "))
+  }
+  return by
+}
+
 describe("the dev telemetry (src/dev/telemetry.ts)", () => {
   it("asks for nothing with no knob set", () => {
     expect(Telemetry.asked(NO_KNOBS)).toBe(false)
@@ -246,28 +266,17 @@ describe("the dev telemetry (src/dev/telemetry.ts)", () => {
         }).pipe(Effect.withSupervisor(new Telemetry.FiberTimelineSupervisor(recorder)))
         return numbered(recorder.snapshot())
       })
-      const first = yield* timeline
-      // The fiber that runs the effect (#1) is one `withSupervisor` forks from the test's (#2).
-      expect(first).toEqual([
-        "#1 start #2",
-        "#3 start #1",
-        "#4 start #1",
-        "#1 block fiber:#3",
-        "#3 end Success",
-        "#1 unblock",
-        "#1 block fiber:#4",
-        "#4 end Failure",
-        "#1 unblock",
-        "#5 start #1",
-        "#5 block deferred:1",
-        "#5 unblock",
-        "#5 end Success",
-        "#6 start #1",
-        "#6 end Failure",
-        "#6 defect boom",
-        "#1 end Success"
-      ])
-      expect(yield* timeline).toEqual(first)
+      const first = perFiber(yield* timeline)
+      // The fiber that runs the effect (#1) is one `withSupervisor` forks from the test's (#2). Each fiber's own events
+      // come in its order; how two fibers' events interleave is the scheduler's, and not asked.
+      expect(first).toEqual({
+        "#1": ["start #2", "block fiber:#3", "unblock", "block fiber:#4", "unblock", "end Success"],
+        "#3": ["start #1", "end Success"],
+        "#4": ["start #1", "end Failure"],
+        "#5": ["start #1", "block deferred:1", "unblock", "end Success"],
+        "#6": ["start #1", "end Failure", "defect boom"]
+      })
+      expect(perFiber(yield* timeline)).toEqual(first)
       // A recorder that does not take FIBER is not told.
       const flight = yield* Observe.make({ mask: Observe.WIDE })
       yield* Effect.forkChild(Effect.void).pipe(
@@ -340,4 +349,382 @@ describe("the dev telemetry (src/dev/telemetry.ts)", () => {
       expect(log.length).toBe(300)
       expect(Spans.count(log, {}).groups[0]?.count).toBe(300)
     }).pipe(Effect.provide(Layer.mergeAll(BunFileSystem.layer, Path.layer, FetchHttpClient.layer))))
+})
+
+/** A collector that answers each post with the next of `statuses` (the last, once they run out), and its posts counted. */
+const answering = (statuses: ReadonlyArray<number>, headers: Record<string, string> = {}) => {
+  const posts = { count: 0 }
+  const fetch = (_input: string | URL | Request, _init?: RequestInit): Promise<Response> => {
+    const status = statuses[Math.min(posts.count, statuses.length - 1)] ?? 200
+    posts.count += 1
+    return Promise.resolve(new Response(null, { status, headers }))
+  }
+  return { posts, fetch: Object.assign(fetch, { preconnect: globalThis.fetch.preconnect }) }
+}
+
+/** `n` posts, one after another, through the fetch in effect: each one's status, or `refused`. */
+const post = (n: number) =>
+  Effect.gen(function*() {
+    const fetch = yield* FetchHttpClient.Fetch
+    return yield* Effect.forEach(
+      Array.range(1, n),
+      () =>
+        Effect.tryPromise({
+          try: () => fetch("http://collector.test/v1/traces", { method: "POST" }),
+          catch: () => "refused" as const
+        }).pipe(
+          Effect.match({ onFailure: (refused): number | "refused" => refused, onSuccess: (answer) => answer.status })
+        ),
+      { concurrency: 1 }
+    )
+  })
+
+/** `self` with the collector's posts through the circuit (`layerGuardedFetch`) to `collector`. */
+const guarded = <A, E>(self: Effect.Effect<A, E>, collector: ReturnType<typeof answering>) =>
+  self.pipe(
+    Effect.provide(Telemetry.layerGuardedFetch),
+    Effect.provideService(FetchHttpClient.Fetch, collector.fetch),
+    Effect.provide(TestConsole.layer)
+  )
+
+describe("the collector's circuit (layerGuardedFetch)", () => {
+  it.effect("opens after three answers of HTTP 5xx in a row: the next post is refused, the collector not asked", () =>
+    Effect.gen(function*() {
+      const collector = answering([500])
+      expect(yield* guarded(post(4), collector)).toEqual([500, 500, 500, "refused"])
+      expect(collector.posts.count).toBe(3)
+    }))
+
+  it.effect("opens on HTTP 429 too, for as long as the collector's Retry-After asks", () =>
+    Effect.gen(function*() {
+      const collector = answering([429, 429, 429, 200], { "retry-after": "5" })
+      const told = yield* guarded(
+        Effect.gen(function*() {
+          const tripped = yield* post(4)
+          yield* TestClock.adjust("2 seconds")
+          const early = yield* post(1)
+          yield* TestClock.adjust("3 seconds")
+          return [...tripped, ...early, ...(yield* post(1))]
+        }),
+        collector
+      )
+      // Refused at once, and after 2 s (the circuit's own wait is 1 s); after 5 s, a probe gets through.
+      expect(told).toEqual([429, 429, 429, "refused", "refused", 200])
+      expect(collector.posts.count).toBe(4)
+    }))
+
+  it.effect("stays closed while failures are not three in a row", () =>
+    Effect.gen(function*() {
+      const collector = answering([500, 503, 200, 500, 500, 404, 500, 500, 200])
+      expect(yield* guarded(post(9), collector)).toEqual([500, 503, 200, 500, 500, 404, 500, 500, 200])
+      expect(collector.posts.count).toBe(9)
+    }))
+})
+
+describe("the watchdog", () => {
+  it.live("once the fibers go quiet, dumps every fiber, names a cycle of joins, and keeps it as a deadlock", () =>
+    Effect.gen(function*() {
+      const recorder = yield* Observe.make({ mask: Observe.ALL, capacity: 256 })
+      const timeline = new Telemetry.FiberTimelineSupervisor(recorder)
+      const dumped = yield* Deferred.make<string>()
+      yield* Telemetry.watchdog(timeline, {
+        quietFor: "20 millis",
+        sink: recorder,
+        onDump: (dump) => Deferred.doneUnsafe(dumped, Effect.succeed(dump))
+      })
+      const dump = yield* Effect.gen(function*() {
+        const pair = yield* Deferred.make<readonly [Fiber.Fiber<unknown>, Fiber.Fiber<unknown>]>()
+        const a = yield* Effect.forkChild(Effect.flatMap(Deferred.await(pair), ([, b]) => Fiber.join(b)))
+        const b = yield* Effect.forkChild(Effect.flatMap(Deferred.await(pair), ([a]) => Fiber.join(a)))
+        yield* Deferred.succeed(pair, [a, b])
+        const dump = yield* Deferred.await(dumped)
+        yield* Fiber.interruptAll([a, b])
+        return dump
+      }).pipe(Effect.withSupervisor(timeline))
+      expect(dump).toMatch(/^hang: no fiber started, waited, woke or ended for 20ms /)
+      expect(dump).toMatch(/^deadlock: (#\d+) -> (#\d+) -> \1$/m)
+      const deadlocks = Array.filter(
+        recorder.snapshot(),
+        (e) => e.event._tag === "FiberEvent" && e.event.op === "deadlock"
+      )
+      expect(deadlocks.length).toBe(1)
+    }).pipe(Effect.scoped))
+
+  it.live("ED_WATCHDOG_MS with ED_FIBERS: the dump in hang-<pid>.txt and on stderr, the deadlock in the bundle", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const quiet = yield* TestConsole.make
+      const hung = yield* Deferred.make<void>()
+      // Stderr, told when the dump is said.
+      const console: Console.Console = {
+        ...quiet,
+        error: (...args) => {
+          quiet.error(...args)
+          if (String.startsWith(globalThis.String(args[0]), "hang:")) Deferred.doneUnsafe(hung, Effect.void)
+        }
+      }
+      yield* Effect.gen(function*() {
+        const pair = yield* Deferred.make<readonly [Fiber.Fiber<unknown>, Fiber.Fiber<unknown>]>()
+        const a = yield* Effect.forkChild(Effect.flatMap(Deferred.await(pair), ([, b]) => Fiber.join(b)))
+        const b = yield* Effect.forkChild(Effect.flatMap(Deferred.await(pair), ([a]) => Fiber.join(a)))
+        yield* Deferred.succeed(pair, [a, b])
+        yield* Deferred.await(hung)
+        yield* Fiber.interruptAll([a, b])
+      }).pipe(
+        Effect.provide(layerFrom({ ED_WATCHDOG_MS: "20", ED_FIBERS: "1", ED_BUNDLE: folder })),
+        Effect.provideService(Console.Console, console)
+      )
+      const dump = yield* fs.readFileString(`${folder}/hang-${process.pid}.txt`)
+      expect(dump).toMatch(/^hang: no fiber started/)
+      expect(dump).toMatch(/^deadlock: #\d+ -> #\d+ -> #\d+$/m)
+      const bundle = yield* Bundle.readBundle(`${folder}/effect-diagram-test-run-${process.pid}.ndjson`)
+      expect(Array.some(bundle.entries, (e) => e.event._tag === "FiberEvent" && e.event.op === "deadlock")).toBe(true)
+    }).pipe(Effect.scoped, Effect.provide(Platform)))
+
+  it.effect("the hang dumper: at most three dumps in any minute, in the order told, then again a minute on", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const file = `${folder}/hang.txt`
+      const writes = yield* FiberSet.make<void, never>()
+      const dump = Telemetry.hangDumper(file, yield* FiberSet.runtime(writes)<FileSystem.FileSystem | Path.Path>())
+      const told = (dumps: ReadonlyArray<string>) =>
+        Effect.andThen(Effect.sync(() => Array.forEach(dumps, dump)), FiberSet.awaitEmpty(writes))
+      yield* told(["one"])
+      yield* TestClock.adjust("30 seconds")
+      yield* told(["two", "three", "four"])
+      // A minute after the first: one more, and only one, for the two of 30 s ago are within the minute.
+      yield* TestClock.adjust("30 seconds")
+      yield* told(["five", "six"])
+      yield* TestClock.adjust("30 seconds")
+      yield* told(["seven"])
+      expect(yield* fs.readFileString(file)).toBe("one\n\ntwo\n\nthree\n\nfive\n\nseven\n\n")
+      const refused = `hang: more than ${Telemetry.HANG_DUMPS} in a minute, not dumped`
+      expect(yield* TestConsole.errorLines).toEqual(["one", "two", "three", refused, "five", refused, "seven"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+
+  it("a sliding window admits at most so many in any window, and keeps nothing older", () => {
+    const admits = Telemetry.slidingWindow(2, 1000)
+    expect(Array.map([0, 10, 20, 999, 1000, 1009, 1010, 1011], admits)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false
+    ])
+  })
+})
+
+describe("the dev telemetry's knobs at work", () => {
+  it.effect("ED_METRICS: each draw counted by type, at most 256 types a metric and the rest as __other__", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const file = `${folder}/metrics.txt`
+      yield* Effect.forEach(
+        Array.range(1, 300),
+        (n) => Effect.withSpan(Effect.void, "effect-diagram/draw", { attributes: { type: `t${n}`, law: "fitSound" } }),
+        { concurrency: 1, discard: true }
+      ).pipe(
+        Effect.provide(layerFrom({ ED_METRICS: file })),
+        Effect.provideService(Metric.MetricRegistry, new Map())
+      )
+      const series = Array.filter(
+        String.split(yield* fs.readFileString(file), "\n"),
+        (line) => String.startsWith(line, "effect_diagram_draws_total")
+      )
+      expect(series.length).toBe(257)
+      expect(series).toContain(`effect_diagram_draws_total{law="fitSound",type="t1"} 1`)
+      expect(series).toContain(`effect_diagram_draws_total{law="__other__",type="__other__"} 44`)
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+
+  it.effect("ED_METRICS naming a file that cannot be written says so on stderr", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      yield* fs.writeFileString(`${folder}/taken`, "")
+      const file = `${folder}/taken/metrics.txt`
+      yield* Effect.void.pipe(Effect.withSpan("work"), Effect.provide(layerFrom({ ED_METRICS: file })))
+      const said = Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line))
+      expect(Array.some(said, (line) => String.startsWith(line, `metrics: not written to ${file}: `))).toBe(true)
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+
+  it.effect("ED_SPAN_LOG_MAX counts UTF-8 bytes: the log stops at the first line that takes it to the most", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const most = 4096
+      // 'é' is one UTF-16 unit and two UTF-8 bytes.
+      const wide = String.repeat("é", 200)
+      yield* Effect.forEach(
+        Array.range(1, 40),
+        (n) => Effect.withSpan(Effect.void, "draw", { attributes: { n, wide } }),
+        {
+          concurrency: 1,
+          discard: true
+        }
+      ).pipe(
+        Effect.provide(
+          Telemetry.layerOf({ ...NO_KNOBS, spanLog: Option.some(folder), spanLogMax: ByteSize.bytes(most) }, SERVICE)
+        )
+      )
+      const bytes = yield* fs.readFile(`${folder}/effect-diagram-test-run/${process.pid}.jsonl`)
+      const lines = Array.filter(String.split(new TextDecoder().decode(bytes), "\n"), (l) => l !== "")
+      const sizes = Array.map(lines, (line) => new TextEncoder().encode(`${line}\n`).length)
+      const total = Number.sumAll(sizes)
+      expect(total).toBe(bytes.length)
+      expect(total).toBeGreaterThanOrEqual(most)
+      expect(total - (sizes.at(-1) ?? 0)).toBeLessThan(most)
+      const said = Array.map(yield* TestConsole.errorLines, (line) => globalThis.String(line))
+      expect(said[0]).toMatch(new RegExp(`^span log: ${lines.length} spans .*, ${40 - lines.length} more not kept`))
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+
+  it.effect("ED_SCHEMA_JIT: the decoders compiled ahead read a bundle as the interpreted ones do", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      yield* said({ _tag: "CacheOp", cache: "visual", op: "miss", key: "k" }).pipe(
+        Effect.withSpan("effect-diagram/draw"),
+        Effect.provide(layerFrom({ ED_SCHEMA_JIT: "1", ED_OBSERVE: "cache", ED_BUNDLE: folder }))
+      )
+      const bundle = yield* Bundle.readBundle(folder)
+      expect(Array.map(bundle.spans, (s) => s.name)).toEqual(["effect-diagram/draw"])
+      expect(Array.map(bundle.entries, (e) => e.event)).toEqual([{
+        _tag: "CacheOp",
+        cache: "visual",
+        op: "miss",
+        key: "k"
+      }])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+
+  it.effect("a bundle's meta anchors the spans' clock to the CPU profiler's, read at one instant", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.void.pipe(Effect.withSpan("work"), Effect.provide(layerFrom({ ED_BUNDLE: folder })))
+      const { meta } = yield* Bundle.readBundle(folder)
+      expect(Record.keys(meta ?? {})).toEqual(expect.arrayContaining([Flame.CLOCK_WALL_MS, Flame.CLOCK_MONOTONIC_US]))
+      expect(globalThis.Number.isFinite(Flame.clockOffsetMs(meta))).toBe(true)
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+})
+
+describe("the capture", () => {
+  it.effect("reads an ed.obs event's case and checks its category before decoding it; an unknown case is let be", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const reads = { count: 0 }
+      // A FitRung (`match`) whose fields count their reads: the capture takes `cache` only.
+      const fitRung = Observe.toSpanEvent({ _tag: "FitRung", rung: 0, form: "wide", width: 390, outcome: "chosen" })
+      const counted: Record<string, unknown> = {}
+      for (const [key, value] of Record.toEntries(fitRung.attributes)) {
+        Object.defineProperty(counted, key, {
+          enumerable: true,
+          get: () => {
+            reads.count += 1
+            return value
+          }
+        })
+      }
+      yield* Effect.gen(function*() {
+        const span = yield* Effect.orDie(Effect.currentSpan)
+        span.event(fitRung.name, 0n, counted)
+        span.event(`${Observe.SPAN_EVENT_PREFIX}NoSuchCase`, 0n, { key: "k" })
+        yield* said({ _tag: "CacheOp", cache: "visual", op: "hit", key: "k" })
+      }).pipe(
+        Effect.withSpan("effect-diagram/draw"),
+        Effect.provide(layerFrom({ ED_OBSERVE: "cache", ED_BUNDLE: folder }))
+      )
+      expect(reads.count).toBe(0)
+      const bundle = yield* Bundle.readBundle(folder)
+      expect(Array.map(bundle.entries, (e) => e.event._tag)).toEqual(["CacheOp"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+
+  it.effect("keeps a span only when it is sampled", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      yield* Effect.void.pipe(
+        Effect.withSpan("unsampled", { sampled: false }),
+        Effect.andThen(Effect.withSpan(Effect.void, "sampled")),
+        Effect.provide(layerFrom({ ED_OBSERVE: "all", ED_BUNDLE: folder }))
+      )
+      expect(Array.map((yield* Bundle.readBundle(folder)).spans, (s) => s.name)).toEqual(["sampled"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+
+  it.effect("files a fiber's events under its span, and under none where the tracer is off (no `noop` span)", () =>
+    Effect.gen(function*() {
+      const recorder = yield* Observe.make({ mask: Observe.FIBER, capacity: 64 })
+      const span = yield* Effect.gen(function*() {
+        yield* Effect.forkChild(Effect.void).pipe(
+          Effect.flatMap(Fiber.await),
+          Effect.withSpan("off"),
+          Effect.withTracerEnabled(false)
+        )
+        yield* Effect.forkChild(Effect.void).pipe(Effect.flatMap(Fiber.await))
+        return yield* Effect.orDie(Effect.currentSpan)
+      }).pipe(Effect.withSpan("on"), Effect.withSupervisor(new Telemetry.FiberTimelineSupervisor(recorder)))
+      const starts = Array.filter(recorder.snapshot(), (e) => e.event._tag === "FiberEvent" && e.event.op === "start")
+      // The fiber `withSupervisor` forks, outside the span; the one forked with the tracer off; the one in the span.
+      expect(Array.map(starts, (e) => [e.trace, e.span])).toEqual([
+        [undefined, undefined],
+        [undefined, undefined],
+        [span.traceId, span.spanId]
+      ])
+    }))
+
+  it.effect("names a part's bundle for its part: a test file's, before the extension", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const knobs = { ...NO_KNOBS, observe: Option.some(Observe.FLIGHT), bundle: Option.some(`${folder}/run.ndjson`) }
+      yield* Effect.void.pipe(
+        Effect.withSpan("work"),
+        Effect.provide(Telemetry.layerOf(knobs, { ...SERVICE, part: "apps/cli/test/A b.test.ts" }))
+      )
+      expect(yield* fs.readDirectory(folder)).toEqual(["run.apps-cli-test-A-b.test.ts.ndjson"])
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(Platform, TestConsole.layer))))
+})
+
+describe("around a test (aroundTest)", () => {
+  it.effect("runs it in a root span of its own, with the runtime's sink where the test gives none, its failure kept", () =>
+    Effect.gen(function*() {
+      const recorder = yield* Observe.make({ mask: Observe.ALL, capacity: 64 })
+      const runtime = Context.make(Observe.Current, recorder).pipe(
+        Context.add(
+          ErrorReporter.CurrentErrorReporters,
+          new Set([Observe.flightRecorderErrorReporter({ freeze: true })])
+        )
+      )
+      const around = Telemetry.aroundTest(runtime)
+      const test = { name: "a test", file: "a.test.ts" }
+      const exit = yield* Effect.exit(
+        around(
+          Effect.gen(function*() {
+            const span = yield* Effect.orDie(Effect.currentSpan)
+            expect([span.name, Option.isNone(span.parent), span.attributes.get("file")]).toEqual([
+              "a test",
+              true,
+              "a.test.ts"
+            ])
+            expect(yield* Observe.Current).toBe(recorder)
+            return yield* Effect.fail("no")
+          }),
+          test
+        ).pipe(Effect.withSpan("outer"))
+      )
+      expect(Exit.isFailure(exit)).toBe(true)
+      expect(Array.map(recorder.snapshot(), (e) => e.event._tag)).toEqual(["Failure"])
+      expect(recorder.frozen).toBe(true)
+      // A sink the test gives its own is the one it keeps.
+      const own = yield* Observe.make({ mask: Observe.ALL })
+      const kept = yield* around(Effect.service(Observe.Current), test).pipe(
+        Effect.provideService(Observe.Current, own)
+      )
+      expect(kept).toBe(own)
+    }))
 })

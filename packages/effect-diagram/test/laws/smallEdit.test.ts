@@ -13,6 +13,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import budgets from "../../../../bench/budgets.json" with { type: "json" }
+import { isRect } from "../tags.ts"
 
 const { DiagramLaws } = Testing
 
@@ -97,8 +98,8 @@ describe("smallEditSmallMoveLaw", () => {
       const after = (yield* Diagram.drawUnknown(d, edit?.model, { previous: before })).scene
       const xOf = (scene: typeof before, part: string) =>
         Option.getOrThrow(
-          Array.findFirst(scene.marks, (m) => m.part === part && m.role === "node" && m._tag === "Rect")
-            .pipe(Option.map((m) => (m._tag === "Rect" ? m.x : NaN)))
+          Array.findFirst(Array.filter(scene.marks, isRect), (m) => m.part === part && m.role === "node")
+            .pipe(Option.map((m) => m.x))
         )
       for (const part of ["requirements/pay", "elements/shop"]) expect(xOf(after, part), part).toBe(xOf(before, part))
       expect(xOf(after, "requirements/pay-added")).toBeGreaterThan(xOf(after, "elements/shop"))
@@ -113,10 +114,10 @@ describe("smallEditSmallMoveLaw", () => {
       const { scene } = yield* Diagram.drawTotal(treemap, model, { layout: { forms: ["ordered"] } })
       const xs = Array.map(
         ["a", "b", "c"],
-        (id) => Option.getOrThrow(Array.findFirst(scene.marks, (m) => m.part === `nodes/${id}` && m._tag === "Rect"))
+        (id) => Option.getOrThrow(Array.findFirst(Array.filter(scene.marks, isRect), (m) => m.part === `nodes/${id}`))
       )
-      expect(Array.map(xs, (m) => (m._tag === "Rect" ? m.x : 0))).toStrictEqual(
-        Array.sort(Array.map(xs, (m) => (m._tag === "Rect" ? m.x : 0)), Order.Number)
+      expect(Array.map(xs, (m) => m.x)).toStrictEqual(
+        Array.sort(Array.map(xs, (m) => m.x), Order.Number)
       )
       expect(scene.fit.form).toBe("ordered")
       const r = yield* DiagramLaws.smallEditSmallMoveLaw(treemap, treemap.guide.example, bounds["tree"] ?? 0, {

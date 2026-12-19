@@ -24,6 +24,7 @@ import type { Driver } from "../../../drag/src/internal/drag/feel/driver.ts"
 import { feelWith } from "../../../drag/src/internal/drag/feel/suite.ts"
 import { defaultKernel } from "../../../drag/src/internal/drag/kernel.ts"
 import { continuous, KNOB, knobAt, sceneAt, type Slider, slider } from "../drag/slider.ts"
+import { isPath, isRect } from "../tags.ts"
 
 /** The real engine, as the suite drives it. */
 const real: Driver = {
@@ -44,7 +45,7 @@ const planted = (mark: (m: Scene.Mark, knob: number) => Scene.Mark, base: Driver
   start: (target, options) =>
     Effect.map(base.start(target, options), (session) => {
       const plant = <A>(p: Drag.Preview<A>): Drag.Preview<A> => {
-        const knob = Array.findFirst(p.scene.marks, (m) => m.id === KNOB && m._tag === "Rect")
+        const knob = Array.findFirst(p.scene.marks, (m) => m.id === KNOB && isRect(m))
         const at = Option.match(knob, { onNone: () => NaN, onSome: (m) => Scene.bounds([m]).x + 5 })
         return { ...p, scene: { ...p.scene, marks: Array.map(p.scene.marks, (m) => mark(m, at)) } }
       }
@@ -132,7 +133,7 @@ describe("glides counts a text whose words the listed renders change", () => {
   it.effect("rejects the knob jumping 20 px where the caption's words change, which they do not explain", () =>
     Effect.map(
       lawOn(
-        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 55 ? { ...m, x: m.x + 20 } : m)),
+        planted((m, knob) => (m.id === KNOB && isRect(m) && knob > 55 ? { ...m, x: m.x + 20 } : m)),
         "small",
         rig([bar, caption])
       ),
@@ -268,7 +269,7 @@ describe("glides holds a mark's move to what the listed renders move, and its fa
   it.effect("rejects the knob jumping 20 px where the veil fades, which explains no move", () =>
     Effect.map(
       lawOn(
-        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 52 ? { ...m, x: m.x + 20 } : m), whole),
+        planted((m, knob) => (m.id === KNOB && isRect(m) && knob > 52 ? { ...m, x: m.x + 20 } : m), whole),
         "small",
         rig([veil])
       ),
@@ -340,7 +341,7 @@ describe("glides reads its rate where the state is", () => {
   it.effect("rejects the knob jumping 20 px where the side fades, which explains no move", () =>
     Effect.map(
       lawOn(
-        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" && knob > 100 ? { ...m, x: m.x + 20 } : m), whole),
+        planted((m, knob) => (m.id === KNOB && isRect(m) && knob > 100 ? { ...m, x: m.x + 20 } : m), whole),
         "blend",
         rig([side])
       ),
@@ -443,7 +444,7 @@ describe("jitter holds each mark to 4 px times the larger of 1 and its own rate"
   it.effect("rejects the knob's tremor tripled, past what its own rate allows", () =>
     Effect.map(
       lawOn(
-        planted((m, knob) => (m.id === KNOB && m._tag === "Rect" ? { ...m, x: m.x + 2 * (knob - 50) } : m)),
+        planted((m, knob) => (m.id === KNOB && isRect(m) ? { ...m, x: m.x + 2 * (knob - 50) } : m)),
         "jitter",
         rig([lever])
       ),
@@ -477,7 +478,7 @@ const thrice = (a0: number, a1: number, b0: number, b1: number) => (v: number): 
 
 /** A path drawn so that each edge of its box lies three times as far from where `from`'s does: its points stretched. */
 const tripled = (from: Scene.Mark, m: Scene.Mark): Scene.Mark => {
-  if (m._tag !== "Path") return m
+  if (!isPath(m)) return m
   const a = Scene.bounds([from])
   const b = Scene.bounds([m])
   const x = thrice(a.x, a.x + a.width, b.x, b.x + b.width)

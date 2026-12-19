@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { vi } from "vitest"
+import { isPath } from "../tags.ts"
 
 /** The mutant planted, by name: none when empty. */
 const mutant = vi.hoisted(() => ({ on: "" }))
@@ -65,7 +66,7 @@ const padded = (points: ReadonlyArray<number>, length: number): ReadonlyArray<nu
 const outlineOf = (scene: Scene.Scene, id: string): Option.Option<Scene.Outline> =>
   Option.flatMap(
     Array.findFirst(scene.marks, (m) => m.id === id),
-    (m) => (m._tag === "Path" ? Option.some(m.outline) : Option.none())
+    (m) => (isPath(m) ? Option.some(m.outline) : Option.none())
   )
 
 /**
@@ -75,7 +76,7 @@ const outlineOf = (scene: Scene.Scene, id: string): Option.Option<Scene.Outline>
 const byIndex = (blended: Scene.Scene, from: Scene.Scene, to: Scene.Scene, t: number): Scene.Scene => ({
   ...blended,
   marks: Array.map(blended.marks, (m) => {
-    if (m._tag !== "Path") return m
+    if (!isPath(m)) return m
     const pair = Option.all([outlineOf(from, m.id), outlineOf(to, m.id)])
     if (Option.isNone(pair)) return m
     const [a, b] = pair.value

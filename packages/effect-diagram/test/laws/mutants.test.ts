@@ -18,6 +18,7 @@ import * as Schema from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as String from "effect/String"
 import * as Sync from "../../../board/src/internal/eventlog/sync.ts"
+import { isRect } from "../tags.ts"
 import { drawing, example, fields, Model, Node, options } from "../toy.ts"
 import { scenario } from "./kanbanSync.ts"
 
@@ -76,7 +77,7 @@ const Drifts = Diagram.make(Model, {
     Effect.map(drawing(model, context), (scene) =>
       context.previous === undefined
         ? scene
-        : { ...scene, marks: Array.map(scene.marks, (m) => (m._tag === "Rect" ? { ...m, x: m.x + 1 } : m)) })
+        : { ...scene, marks: Array.map(scene.marks, (m) => (isRect(m) ? { ...m, x: m.x + 1 } : m)) })
 })
 
 /** groupsCompose's mutant: the drawing puts its marks in a group it does not draw, so no group around it holds them. */

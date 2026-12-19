@@ -59,13 +59,15 @@ export interface CustomNode<M, A, L> {
   readonly choose: (view: CustomView) => Option.Option<number>
 }
 
-/** A `between`: a blend of its states, hull and Delaunay weighted, by the target's join where it has one. */
+/** A `between`: a blend of its states, weighed by where their targets sit, by the target's join where it has one. */
 export interface BetweenNode<M, A, L> {
   readonly _tag: "Between"
   /** Its place in the spec (`resolve` sets it): its match id, whatever its weights. */
   readonly id: string
   readonly nodes: ReadonlyArray<Node<M, A, L>>
   readonly sharpness: number
+  /** Weighed within the hull by Sibson's natural neighbours: else by the Delaunay triangles. */
+  readonly natural: boolean
   readonly join?: Join<M, A> | undefined
 }
 

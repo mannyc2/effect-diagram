@@ -182,10 +182,12 @@ export const closest = <S, A>(
   })
 
 /**
- * A blend of states. Inside the hull of their targets, the barycentric weights of the grabbed point (where the pointer
- * holds it) in the Delaunay triangle it falls in (two states: along their segment), so the blend equals each state
- * exactly at its target; outside, the point projected onto the hull, so at most two states weigh. A `vary` among them
- * is solved for it first and weighs at its solution's point. `sharpness` (2) is the inverse-distance power used where a
+ * A blend of states, each exactly at its target. Inside the hull of their targets the grabbed point (where the pointer
+ * holds it) weighs them by `interpolation`: `"delaunay"` (the default), its barycentric weights in the Delaunay triangle
+ * it falls in, three states at most; or `"natural-neighbor"`, Sibson's, every state round it by how much of its Voronoi
+ * cell the point would take, which turn smoothly where triangles meet. Two states weigh along their segment. Outside,
+ * the point is projected onto the hull, so at most two states weigh. A `vary` among them is solved for it first and
+ * weighs at its solution's point. `sharpness` (2) is the inverse-distance power used where a
  * zone is among them. With a `join` the states are mixed by it and that state drawn, and a drop lands on it; else the
  * states' marks are mixed (`Morph.blend`) and a drop lands on the heaviest. Where that is drawn back where nothing one
  * sees differs from the start's scene, a drop lands nothing, as a `vary`'s. Its match id is its own, never its weights.
@@ -204,6 +206,7 @@ export const between = <S, A>(
     id: "",
     nodes: Array.map(specs, node),
     sharpness: options?.sharpness ?? 2,
+    natural: options?.interpolation === "natural-neighbor",
     join: options?.join
   })
 

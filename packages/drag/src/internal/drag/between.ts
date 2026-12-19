@@ -1,13 +1,22 @@
 /**
- * A `between`'s weights by where its targets sit: inside their hull, the pointer's barycentric weights in the Delaunay
- * triangle it falls in, so the blend is each state exactly at its target; outside, the pointer projected onto the
- * hull's nearest edge, so at most two states weigh. Two targets, or targets on a line: the nearest segment. Plain.
+ * A `between`'s weights by where its targets sit. Outside their hull the pointer is projected onto the hull's nearest
+ * edge, so at most two states weigh; inside, by the `interpolation` asked for: `"delaunay"`, the pointer's barycentric
+ * weights in the Delaunay triangle it falls in, or `"natural-neighbor"`, Sibson's. Either way the blend is each state
+ * exactly at its target and the weights sum to 1. Two targets, or targets on a line: the nearest segment. Plain.
+ *
+ * Sibson's weights are how much of each target's Voronoi cell the pointer would take, were it a target too. They turn
+ * smoothly wherever the pointer is but at a target, where barycentric ones break at every triangle's edge; and four
+ * targets on a square weigh a quarter each at its middle, where two triangles leave two of them out.
+ *
+ * Two targets under a screen px apart (`near`; twins) share what both weigh as Sibson's weights do, within the hull: the
+ * thin triangles they make farther off would hand it from one to the other in less than a px. Outside it the projection
+ * is exact, so a target under a px inside an edge of the hull still takes the blend within that px.
  *
  * `outside: "project"` and `"nearest-edge"` read the same here: the hull is convex, so the nearest point on it lies on
- * its nearest edge. `interpolation: "natural-neighbor"` is weighed as `"delaunay"` until v2.1 (Sibson's weights).
+ * its nearest edge.
  *
- * The triangles and edges are the targets' alone, so they are made once and kept while the targets stay where they are
- * (`meshOf`): a pointer sample finds its triangle and weighs.
+ * The triangles, their circles and neighbours, and the hull's edges are the targets' alone, so they are made once and
+ * kept while the targets stay where they are (`meshOf`): a pointer sample finds its triangle and weighs.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -51,7 +60,8 @@ export const delaunay = (pts: ReadonlyArray<Point>): ReadonlyArray<Tri> => {
     maxX = Math.max(maxX, p.x)
     maxY = Math.max(maxY, p.y)
   }
-  const d = Math.max(maxX - minX, maxY - minY, 1) * 20
+  // The triangle round them all is far enough off that every flat triangle of theirs, whose circle is wide, is found.
+  const d = Math.max(maxX - minX, maxY - minY, 1) * 1e6
   const mx = (minX + maxX) / 2
   const my = (minY + maxY) / 2
   const all: Array<Point> = [...pts, { x: mx - d, y: my - d }, { x: mx + d, y: my - d }, { x: mx, y: my + d }]
@@ -134,11 +144,68 @@ const chainOf = (pts: ReadonlyArray<Point>): ReadonlyArray<Edge> => {
   return Array.zip(order, Array.drop(order, 1))
 }
 
-/** What targets are to any pointer: their triangles, and the edges that weigh outside them (or with none). */
+/** A Delaunay triangle, counter-clockwise, with its circle and, across each edge (from corner `i` to the next), what is. */
+interface Cell {
+  readonly corners: Tri
+  readonly x: number
+  readonly y: number
+  readonly r2: number
+  /** The triangle across each edge, by its place in the mesh: -1 where the edge is the hull's. */
+  readonly across: readonly [number, number, number]
+}
+
+/** The circumcentre of a triangle of two points and the origin: no numbers where the three are on a line. */
+const centreOf = (ax: number, ay: number, bx: number, by: number): Point => {
+  const d = 2 * (ax * by - ay * bx)
+  const a2 = ax * ax + ay * ay
+  const b2 = bx * bx + by * by
+  return { x: (a2 * by - b2 * ay) / d, y: (b2 * ax - a2 * bx) / d }
+}
+
+const cellsOf = (pts: ReadonlyArray<Point>, tris: ReadonlyArray<Tri>): ReadonlyArray<Cell> => {
+  const turned = Array.map(
+    tris,
+    ([a, b, c]): Tri => (orient(nth(pts, a), nth(pts, b), nth(pts, c)) > 0 ? [a, b, c] : [a, c, b])
+  )
+  const owner = new Map<string, number>()
+  for (const [i, [a, b, c]] of turned.entries()) {
+    owner.set(`${a},${b}`, i)
+    owner.set(`${b},${c}`, i)
+    owner.set(`${c},${a}`, i)
+  }
+  return Array.map(turned, (corners): Cell => {
+    const [a, b, c] = corners
+    const o = nth(pts, a)
+    const p = nth(pts, b)
+    const q = nth(pts, c)
+    const { x, y } = centreOf(p.x - o.x, p.y - o.y, q.x - o.x, q.y - o.y)
+    const back = (u: number, v: number) => owner.get(`${v},${u}`) ?? -1
+    return { corners, x: x + o.x, y: y + o.y, r2: x * x + y * y, across: [back(a, b), back(b, c), back(c, a)] }
+  })
+}
+
+/** What targets are to any pointer: where each is, their triangles, the edges that weigh outside them, and twins. */
 interface Mesh {
   readonly at: ReadonlyArray<Point>
-  readonly tris: ReadonlyArray<Tri>
+  readonly near: number
+  readonly cells: ReadonlyArray<Cell>
   readonly edges: ReadonlyArray<Edge>
+  /** The targets that lie within `near` of each other, two or more together. */
+  readonly twins: ReadonlyArray<ReadonlyArray<number>>
+}
+
+/** Targets all within `near` of each other, taken in the order listed, each in one set at most. */
+const twinsOf = (pts: ReadonlyArray<Point>, near: number): ReadonlyArray<ReadonlyArray<number>> => {
+  const sets: Array<Array<number>> = []
+  for (const [i, p] of pts.entries()) {
+    const own = Array.findFirst(
+      sets,
+      Array.every((j) => Math.hypot(nth(pts, j).x - p.x, nth(pts, j).y - p.y) < near)
+    )
+    if (own._tag === "Some") own.value.push(i)
+    else sets.push([i])
+  }
+  return Array.filter(sets, (set) => set.length > 1)
 }
 
 /**
@@ -148,45 +215,173 @@ interface Mesh {
 const meshes = /*#__PURE__*/ new WeakMap<Point, Mesh>()
 
 /** The mesh of some targets, made again once any of them has moved. */
-const meshOf = (pts: ReadonlyArray<Point>): Mesh => {
+export const meshOf = (pts: ReadonlyArray<Point>, near = 0): Mesh => {
   const first = nth(pts, 0)
   const known = meshes.get(first)
   if (
-    known !== undefined && known.at.length === pts.length &&
+    known !== undefined && known.near === near && known.at.length === pts.length &&
     Array.every(known.at, (q, i) => q.x === pts[i]?.x && q.y === pts[i]?.y)
   ) return known
   const tris = delaunay(pts)
   const mesh: Mesh = {
     at: Array.map(pts, ({ x, y }) => ({ x, y })),
-    tris,
-    edges: tris.length > 0 ? hullOf(tris) : chainOf(pts)
+    near,
+    cells: cellsOf(pts, tris),
+    edges: tris.length > 0 ? hullOf(tris) : chainOf(pts),
+    twins: twinsOf(pts, near)
   }
   meshes.set(first, mesh)
   return mesh
 }
 
-/**
- * The weights of distinct targets at `p`, summing to 1: barycentric in the Delaunay triangle `p` falls in, else on the
- * hull's nearest edge (on the nearest segment between neighbours, where the targets lie on a line).
- */
-export const weightsAt = (pts: ReadonlyArray<Point>, p: Point): ReadonlyArray<number> => {
-  if (pts.length === 1) return [1]
-  const { edges, tris } = meshOf(pts)
-  for (const [a, b, c] of tris) {
-    const A = nth(pts, a)
-    const B = nth(pts, b)
-    const C = nth(pts, c)
-    const det = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y)
-    const l1 = ((B.y - C.y) * (p.x - C.x) + (C.x - B.x) * (p.y - C.y)) / det
-    const l2 = ((C.y - A.y) * (p.x - C.x) + (A.x - C.x) * (p.y - C.y)) / det
-    const l3 = 1 - l1 - l2
-    if (l1 >= -EPS && l2 >= -EPS && l3 >= -EPS) {
-      const w = Array.map(pts, () => 0)
-      w[a] = Math.max(0, l1)
-      w[b] = Math.max(0, l2)
-      w[c] = Math.max(0, l3)
-      return w
+/** The triangle a point falls in, by its place in the mesh, and its barycentric weights on the corners. */
+interface Found {
+  readonly cell: number
+  readonly shares: readonly [number, number, number]
+}
+
+const find = (mesh: Mesh, p: Point): Found | undefined => {
+  for (const [cell, { corners: [a, b, c] }] of mesh.cells.entries()) {
+    const A = nth(mesh.at, a)
+    const B = nth(mesh.at, b)
+    const C = nth(mesh.at, c)
+    const det = orient(A, B, C)
+    const u = orient(p, B, C) / det
+    const v = orient(A, p, C) / det
+    const w = 1 - u - v
+    if (u >= -EPS && v >= -EPS && w >= -EPS) return { cell, shares: [Math.max(0, u), Math.max(0, v), Math.max(0, w)] }
+  }
+  return undefined
+}
+
+const barycentric = (mesh: Mesh, { cell, shares }: Found): Array<number> => {
+  const w = Array.map(mesh.at, () => 0)
+  const corners = mesh.cells[cell]?.corners ?? [0, 0, 0]
+  for (const k of [0, 1, 2] as const) w[corners[k]] = shares[k]
+  return w
+}
+
+/** An edge round the triangles whose circles hold a point: the corner it goes to, and the triangle it is of. */
+interface Rim {
+  readonly to: number
+  readonly cell: number
+}
+
+/** Whether a triangle's circle holds a point: not where it is on it but for rounding, as a fourth target on it is. */
+const holds = (cell: Cell, p: Point): boolean => (p.x - cell.x) ** 2 + (p.y - cell.y) ** 2 < cell.r2 * (1 - 1e-12)
+
+/** The triangles whose circles hold `p`, from the one it falls in across their edges, by the edges round them all. */
+const cavity = (mesh: Mesh, p: Point, from: number): ReadonlyMap<number, Rim> => {
+  const within = new Map<number, boolean>([[from, true]])
+  const taken = (i: number): boolean => {
+    const known = within.get(i)
+    if (known !== undefined) return known
+    const cell = mesh.cells[i]
+    const held = cell !== undefined && holds(cell, p)
+    within.set(i, held)
+    if (held) open.push(i)
+    return held
+  }
+  const open = [from]
+  const rim = new Map<number, Rim>()
+  for (let i = open.pop(); i !== undefined; i = open.pop()) {
+    const cell = mesh.cells[i]
+    if (cell === undefined) continue
+    for (const k of [0, 1, 2] as const) {
+      const other = cell.across[k]
+      if (other < 0 || !taken(other)) rim.set(cell.corners[k], { to: cell.corners[(k + 1) % 3] ?? 0, cell: i })
     }
   }
-  return nearestEdge(pts, edges, p)
+  return rim
+}
+
+/** The triangle after one, counter-clockwise round its corner `k`: -1 past the hull. */
+const after = (cell: Cell, k: number): number => cell.across[(cell.corners.indexOf(k) + 2) % 3] ?? -1
+
+/**
+ * Sibson's weights at a point within the hull: of each target round it, the ground the point's Voronoi cell would take
+ * of the target's, between the two corners the new cell has beside the target and the old cell's corners it covers (the
+ * middles of the circles that hold the point, round the target). On the hull's edge the cell has no end, and the
+ * weights are the edge's own, which they come to as the point does.
+ */
+const natural = (mesh: Mesh, p: Point, found: Found): Array<number> => {
+  const home = mesh.cells[found.cell]
+  const plain = barycentric(mesh, found)
+  // Off its circle, the point is rounding away from a corner, all of it the corner's.
+  if (home === undefined || !holds(home, p)) return plain
+  // Each edge with the corner across from it, whose share is none on the edge.
+  for (const [edge, corner] of [[0, 2], [1, 0], [2, 1]] as const) {
+    if (home.across[edge] < 0 && found.shares[corner] < EPS) return plain
+  }
+  const rim = cavity(mesh, p, found.cell)
+  /** The new cell's corner beside the edge from target `u` to `v`, from the point. */
+  const corner = (u: number, v: number): Point => {
+    const a = nth(mesh.at, u)
+    const b = nth(mesh.at, v)
+    return centreOf(a.x - p.x, a.y - p.y, b.x - p.x, b.y - p.y)
+  }
+  const corners = new Map<number, Point>()
+  const before = new Map<number, number>()
+  for (const [u, { to }] of rim) {
+    corners.set(u, corner(u, to))
+    before.set(to, u)
+  }
+  const w = Array.map(mesh.at, () => 0)
+  let sum = 0
+  for (const [k, out] of rim) {
+    const first = corners.get(k) ?? ORIGIN
+    const last = corners.get(before.get(k) ?? -1) ?? ORIGIN
+    const end = rim.get(before.get(k) ?? -1)?.cell ?? -1
+    let twice = last.x * first.y - last.y * first.x
+    let at = first
+    let cell = out.cell
+    // Round the target, from the triangle of the edge that leaves it to that of the edge that comes to it.
+    for (let turn = 0; turn < mesh.cells.length; turn++) {
+      const c = mesh.cells[cell]
+      if (c === undefined) break
+      const next = { x: c.x - p.x, y: c.y - p.y }
+      twice += at.x * next.y - at.y * next.x
+      at = next
+      if (cell === end) break
+      cell = after(c, k)
+    }
+    twice += at.x * last.y - at.y * last.x
+    w[k] = Math.max(0, twice)
+    sum += w[k] ?? 0
+  }
+  return sum > 0 && globalThis.Number.isFinite(sum) ? Array.map(w, (x) => x / sum) : plain
+}
+
+/** Barycentric weights with what twins weigh together shared among them as Sibson's weights share it. */
+const shared = (mesh: Mesh, p: Point, found: Found): Array<number> => {
+  const w = barycentric(mesh, found)
+  if (mesh.twins.length === 0) return w
+  const smooth = natural(mesh, p, found)
+  for (const set of mesh.twins) {
+    const both = Array.reduce(set, 0, (t, i) => t + (w[i] ?? 0))
+    const of = Array.reduce(set, 0, (t, i) => t + (smooth[i] ?? 0))
+    if (of > EPS) { for (const i of set) w[i] = (both * (smooth[i] ?? 0)) / of }
+  }
+  return w
+}
+
+/** How a between weighs within its targets' hull, and how near, in their px, targets are twins. */
+export interface Reading {
+  readonly natural?: boolean | undefined
+  readonly near?: number | undefined
+}
+
+/**
+ * The weights of distinct targets at `p`, summing to 1: all of it on a target `p` is at; within the hull barycentric in
+ * the Delaunay triangle `p` falls in, or Sibson's (`natural`); else on the hull's nearest edge (on the nearest segment
+ * between neighbours, where the targets lie on a line).
+ */
+export const weightsAt = (pts: ReadonlyArray<Point>, p: Point, reading?: Reading): ReadonlyArray<number> => {
+  if (pts.length === 1) return [1]
+  const on = Array.findFirstIndex(pts, (q) => Math.abs(q.x - p.x) < EPS && Math.abs(q.y - p.y) < EPS)
+  if (on._tag === "Some") return Array.map(pts, (_, i) => (i === on.value ? 1 : 0))
+  const mesh = meshOf(pts, reading?.near)
+  const found = find(mesh, p)
+  if (found === undefined) return nearestEdge(pts, mesh.edges, p)
+  return reading?.natural === true ? natural(mesh, p, found) : shared(mesh, p, found)
 }

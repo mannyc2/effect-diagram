@@ -1,7 +1,7 @@
 /**
  * The match: which state the pointer is matched to under the targets in force. Each combinator is read as Dragology
- * reads it: the nearest target (`closest`, sticky), a blend weighed by where the targets sit (`between`, hull and
- * Delaunay, a `vary` among them solved first), a background past a gap (`whenFar`, with hysteresis), an operator's own
+ * reads it: the nearest target (`closest`, sticky), a blend weighed by where the targets sit (`between`, a hull and
+ * what lies in it, a `vary` among them solved first), a background past a gap (`whenFar`, with hysteresis), an operator's own
  * pick (`custom`). Every target is a grabbed point, and is measured from where the pointer holds the grabbed point (the
  * pointer less the press's offset, `heldAt`), as `Drag.targetOf` answers. A pick is checked by the target before it is
  * first shown. Plain: `decide` mutates the memory only when it commits.
@@ -30,7 +30,7 @@ import {
   type Memory,
   type Shown
 } from "./memory.ts"
-import { isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
+import { type BetweenNode, isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
 import { predict, showNumbers, solveShown } from "./solve.ts"
 
 type Point = Scene.Point
@@ -414,15 +414,15 @@ const weighable = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>): Ar
 const fadeOf = <M, A>(member: Member<M, A>): number => (member._tag === "Leaf" ? member.leaf.fade : 1)
 
 /**
- * The members' weights at the pointer, out of a whole: every target a point, the hull and its Delaunay triangles weigh
- * every child with a target known, drawn or not, exact at each target (children sharing a point share its weight). Else
+ * The members' weights at the pointer, out of a whole: every target a point, the hull and what is asked within it
+ * (Delaunay triangles, or natural neighbours) weigh every child with a target known, drawn or not, exact at each target (children sharing a point share its weight). Else
  * (a zone among them) inverse distance to the power `sharpness`, over the same children. A member weighs as its render
  * is admitted, fading in; a child still to be drawn weighs nothing, and what the members do not hold is the start's.
  */
 const weighed = <M, A>(
   c: Ctx<M, A>,
   children: ReadonlyArray<Weighable<M, A>>,
-  sharpness: number
+  { natural, sharpness }: Pick<BetweenNode<M, A, Choice<A>>, "natural" | "sharpness">
 ): Array<readonly [Member<M, A>, number]> => {
   const distinct: Array<Point> = []
   const slot = Array.map(children, ({ point: q }) => {
@@ -430,7 +430,9 @@ const weighed = <M, A>(
     const i = Array.findFirstIndex(distinct, (d) => d.x === q.x && d.y === q.y)
     return Option.getOrElse(i, () => distinct.push(q) - 1)
   })
-  const hull = Array.every(slot, (i) => i >= 0) && distinct.length > 1 ? Between.weightsAt(distinct, c.p) : undefined
+  const hull = Array.every(slot, (i) => i >= 0) && distinct.length > 1
+    ? Between.weightsAt(distinct, c.p, { natural, near: c.m.feel.scale })
+    : undefined
   const shared = Array.map(distinct, (_, i) => Array.filter(slot, (j) => j === i).length)
   const inverse = Array.map(children, ({ gap }) => 1 / Math.max(1e-6, gap) ** sharpness)
   const sum = Number.sumAll(inverse)
@@ -484,7 +486,7 @@ const evalBetween = <M, A>(
   const near = nearOf(results)
   const gap = Array.reduce(results, Infinity, (g, r) => Math.min(g, r.gap))
   const children = weighable(c, results)
-  const weights = weighed(c, children, s.sharpness)
+  const weights = weighed(c, children, s)
   const members = Array.flatMap(children, ({ member }) => (member === undefined ? [] : [member]))
   const total = Array.reduce(weights, 0, (t, [, w]) => t + w)
   const heaviest = heaviestOf(weights)

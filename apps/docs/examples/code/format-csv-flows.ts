@@ -1,4 +1,4 @@
-// A CSV of flows as a Sankey. `Data.csv` maps a file's rows to a type's model: a Sankey's `table` takes
+// A CSV of flows as a Sankey. `Data.csv` maps a file's rows to a type's model, in an Effect: a Sankey's `table` takes
 // `source,target,value` rows and names each node once, in the order it first appears. Mermaid's own sankey text is
 // the same rows under a `sankey-beta` line, so the file and the text read to one model.
 import * as Data from "effect-diagram/Data"

@@ -1,9 +1,9 @@
 import * as Data from "effect-diagram/Data"
 import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
-import * as Result from "effect/Result"
 import * as String from "effect/String"
 import * as Example from "../src/Example.ts"
 import { data } from "../src/files.ts"
@@ -18,11 +18,11 @@ const [, head = "", ...lines] = String.split(String.trim(file.text), "\n")
 const at = String.split(head, ",").indexOf("J-D")
 if (at < 0) throw new Error("GISTEMP's file has no J-D column")
 const years = Array.filter(Array.map(lines, (l) => String.split(l, ",")), (r) => /^-?\.?\d/.test(r[at] ?? ""))
-const read = Data.csv(XyChart, { columns: { "J-D": "Annual mean" } })(
-  Array.join(["Year,J-D", ...Array.map(years, (r) => `${r[0]},${r[at]}`)], "\n")
+const { rows } = Effect.runSync(
+  Data.csv(XyChart, { columns: { "J-D": "Annual mean" } })(
+    Array.join(["Year,J-D", ...Array.map(years, (r) => `${r[0]},${r[at]}`)], "\n")
+  )
 )
-if (Result.isFailure(read)) throw read.failure
-const { rows } = read.success
 if (!Array.isReadonlyArrayNonEmpty(rows)) throw new Error("GISTEMP's file has no whole year")
 const annual = Array.map(rows, (r) => r.values[0] ?? 0)
 const decade = Array.map(

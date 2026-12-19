@@ -156,21 +156,22 @@ layer(Testing.TestTextMetrics.layer())("Sankey", (it) => {
       ]])
     }))
 
-  it("reads CSV as its flows, the nodes in the order the rows name them", () => {
-    const ok = Data.csv(Sankey)("from,to,amount\nCoal,Power,40\nGas,Power,\"1,250\"\nPower,Homes,45\n")
-    expect(Result.isSuccess(ok) && ok.success).toEqual({
-      nodes: [{ name: "Coal" }, { name: "Power" }, { name: "Gas" }, { name: "Homes" }],
-      links: [
-        { source: "Coal", target: "Power", value: 40 },
-        { source: "Gas", target: "Power", value: 1250 },
-        { source: "Power", target: "Homes", value: 45 }
-      ]
-    })
-    const bad = Data.csv(Sankey)("from,to,amount\nCoal,Power,lots\n")
-    expect(Result.isFailure(bad) && bad.failure.reason).toMatchObject({
-      problems: [{ code: "wrong-value", at: "/links/Coal->Power/value" }]
-    })
-  })
+  it.effect("reads CSV as its flows, the nodes in the order the rows name them", () =>
+    Effect.gen(function*() {
+      const read = yield* Data.csv(Sankey)("from,to,amount\nCoal,Power,40\nGas,Power,\"1,250\"\nPower,Homes,45\n")
+      expect(read).toEqual({
+        nodes: [{ name: "Coal" }, { name: "Power" }, { name: "Gas" }, { name: "Homes" }],
+        links: [
+          { source: "Coal", target: "Power", value: 40 },
+          { source: "Gas", target: "Power", value: 1250 },
+          { source: "Power", target: "Homes", value: 45 }
+        ]
+      })
+      const bad = yield* Effect.flip(Data.csv(Sankey)("from,to,amount\nCoal,Power,lots\n"))
+      expect(bad.reason).toMatchObject({
+        problems: [{ code: "wrong-value", at: "/links/Coal->Power/value" }]
+      })
+    }))
 
   it.effect("draws every input at 390, 768 and 1440 inside the room, every node's bar and label, overlaps said", () =>
     Effect.gen(function*() {

@@ -2,6 +2,7 @@ import * as Data from "effect-diagram/Data"
 import { QuadrantChart } from "effect-diagram/types/quadrant"
 import { mermaid } from "effect-diagram/types/quadrant/mermaid"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -41,8 +42,7 @@ const axis = (pick: (c: typeof countries[number]) => number) => {
 const gdp = axis((c) => c.gdp)
 const life = axis((c) => c.life)
 const table = Array.join(["label,x,y", ...Array.map(drawn, (c) => `${c.name},${gdp.at(c)},${life.at(c)}`)], "\n")
-const read = Data.csv(QuadrantChart)(table)
-if (Result.isFailure(read)) throw read.failure
+const read = Effect.runSync(Data.csv(QuadrantChart)(table))
 const model = {
   title: "Life expectancy and GDP per head, 2022",
   xAxis: { low: "Lower GDP per head", high: "Higher" },
@@ -53,7 +53,7 @@ const model = {
     bottomLeft: "Poorer, shorter lives",
     bottomRight: "Richer, shorter lives"
   },
-  ...read.success
+  ...read
 }
 
 export default Example.make({

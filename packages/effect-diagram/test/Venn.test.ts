@@ -132,12 +132,13 @@ layer(Testing.TestTextMetrics.layer())("Venn", (it) => {
       ])
     }))
 
-  it("reads CSV as its sets, by header", () => {
-    const ok = Data.csv(Venn)("id,label,size\nA,Alpha,20\nB,Beta,12\n")
-    expect(Result.isSuccess(ok) && ok.success).toEqual({
-      sets: [{ id: "A", label: "Alpha", size: 20 }, { id: "B", label: "Beta", size: 12 }]
-    })
-  })
+  it.effect("reads CSV as its sets, by header", () =>
+    Effect.gen(function*() {
+      const read = yield* Data.csv(Venn)("id,label,size\nA,Alpha,20\nB,Beta,12\n")
+      expect(read).toEqual({
+        sets: [{ id: "A", label: "Alpha", size: 20 }, { id: "B", label: "Beta", size: 12 }]
+      })
+    }))
 })
 
 layer(Testing.TestTextMetrics.layer())("Venn", (it) => {

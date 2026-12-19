@@ -2,6 +2,7 @@ import * as Data from "effect-diagram/Data"
 import { XyChart } from "effect-diagram/types/xychart"
 import { mermaid } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -25,18 +26,19 @@ const col = (name: string) => {
 const date = col("decimal date")
 const average = col("average")
 const trend = col("deseasonalized")
-const read = Data.csv(XyChart, { columns: { average: "Monthly mean", deseasonalized: "Without the seasons" } })(
-  Array.join(
-    [
-      "date,average,deseasonalized",
-      ...Array.map(Array.map(rows, (r) => String.split(r, ",")), (r) => `${r[date]},${r[average]},${r[trend]}`)
-    ],
-    "\n"
+const read = Effect.runSync(
+  Data.csv(XyChart, { columns: { average: "Monthly mean", deseasonalized: "Without the seasons" } })(
+    Array.join(
+      [
+        "date,average,deseasonalized",
+        ...Array.map(Array.map(rows, (r) => String.split(r, ",")), (r) => `${r[date]},${r[average]},${r[trend]}`)
+      ],
+      "\n"
+    )
   )
 )
-if (Result.isFailure(read)) throw read.failure
-const dates = Array.map(read.success.rows, (r) => globalThis.Number(r.label))
-const ppm = Array.map(read.success.rows, (r) => r.values[0] ?? 0)
+const dates = Array.map(read.rows, (r) => globalThis.Number(r.label))
+const ppm = Array.map(read.rows, (r) => r.values[0] ?? 0)
 /** A row's fields, none where there is no row. */
 const fields = (row: string | undefined) => (row === undefined ? [] : String.split(row, ","))
 const firstRow = fields(rows[0])
@@ -57,14 +59,14 @@ const months = [
 ]
 const month = (r: ReadonlyArray<string>) => `${months[globalThis.Number(r[1]) - 1] ?? r[1]} ${r[0]}`
 const model = {
-  ...read.success,
+  ...read,
   title: "CO₂ at Mauna Loa",
   description: `Monthly mean CO₂ at Mauna Loa in ppm, ${month(firstRow)} to ${
     month(lastRow)
   }, and the same with the seasons taken out`,
   x: { title: "year", min: Number.ReducerMin.combineAll(dates), max: Number.ReducerMax.combineAll(dates) },
   y: { title: "ppm" },
-  series: Array.map(read.success.series, (s) => ({ ...s, kind: "line" as const }))
+  series: Array.map(read.series, (s) => ({ ...s, kind: "line" as const }))
 }
 
 export default Example.make({

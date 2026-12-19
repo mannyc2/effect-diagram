@@ -21,6 +21,7 @@ import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
+import { memoize } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as JsonPointer from "effect/JsonPointer"
 import * as Number from "effect/Number"
@@ -425,6 +426,13 @@ export const failed = <M>(
   return drawnOf(model, scene, [Problem.make(code, "", message, { severity: "error" })])
 }
 
+/** The groups a scene names, its own and its marks', read once a scene. */
+const groupNames: (scene: Scene.Scene) => ReadonlySet<string> = /*#__PURE__*/ memoize((scene: Scene.Scene) => {
+  const names = new Set(Array.map(scene.groups ?? [], (g) => g.id))
+  for (const m of scene.marks) if (m.group !== undefined) names.add(m.group)
+  return names
+})
+
 /**
  * A drawn scene as a prepared visual: its scene at rest, its size, and the box of a mark, part or group by id. It was
  * not made by `Visual.prepare`, so `Visual.evaluate` gives its scene at rest and a next preparation starts afresh.
@@ -442,8 +450,7 @@ class PreparedScene extends Inspectable.Class implements Visual.PreparedVisual {
     const id = typeof ref === "string" ? ref : ref.id
     const named = Option.isSome(Scene.find(this.scene, id)) ||
       Scene.ofPart(this.scene, id).length > 0 ||
-      Array.some(this.scene.groups ?? [], (g) => g.id === id) ||
-      Array.some(this.scene.marks, (m) => m.group === id)
+      groupNames(this.scene).has(id)
     return named ? Option.some(Scene.boundsOf(this.scene, [id], 0)) : Option.none()
   }
   toJSON(): unknown {

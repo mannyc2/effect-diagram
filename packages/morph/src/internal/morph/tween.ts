@@ -11,6 +11,10 @@
  * outlines morph with every corner kept and their windings matched; a text's colour can be held legible against what
  * it stands on.
  *
+ * Everything a frame needs but its time is made once, as the transition is built: the colours read, the transforms
+ * taken apart, the outlines matched, the marks in order with how each comes in, the texts the guard holds. A frame
+ * only weighs them.
+ *
  * Given a sink, a transition tells how it was built, once, as it is built (never per frame): under `MATCH`, one
  * `MatchStat` of `morph` for each match that paired marks (`by-split`, `by-function`, `by-id`, `by-part`, `by-key`,
  * `by-row`, `by-nearness`) and for the marks left to enter and to leave (`unpaired-enter`, `unpaired-exit`); under
@@ -27,7 +31,7 @@ import * as Record from "effect/Record"
 import type { Match } from "./blend.ts"
 import { clamp01, lerp } from "./curve.ts"
 import { floored, identity, isShape, mixMarks, sameCounts, type Shape } from "./marks.ts"
-import { ID, mix, type TransformOptions } from "./matrix.ts"
+import { apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { type Paired, pairOutlines } from "./outline.ts"
 import {
   background,
@@ -36,10 +40,11 @@ import {
   guard,
   type Guarded,
   isLiteral,
-  mixColors,
+  mixShades,
   type Paints,
   paintsOf,
   seen,
+  shadesOf,
   type Space
 } from "./paint.ts"
 import { type Kind, pair, type PairTally } from "./pair.ts"
@@ -80,14 +85,19 @@ interface OutlineTally {
   points: number
 }
 
+/** A colour change as a function of the share. */
+type ColourMix = (p: number) => string
+
 /**
  * What every tween of one transition shares: the palettes' tokens, how the transition's one palette reads a paint
- * (and names a mix), how colours, transforms and outlines move, and, when a sink asks, the outlines' tally.
+ * (and names a mix), how colours, transforms and outlines move, each colour change already read, by its two colours
+ * (none for one no blend makes), and, when a sink asks, the outlines' tally.
  */
 interface Ctx {
   readonly tokens: (k: string) => boolean
   readonly paints: Paints
   readonly plan: Plan
+  readonly changes: Map<string, ColourMix | undefined>
   readonly outlines: OutlineTally | undefined
 }
 
@@ -117,34 +127,60 @@ const sameList = <A>(a: ReadonlyArray<A> | undefined, b: ReadonlyArray<A> | unde
 /** Whether two marks name the same effects, in order. */
 const sameEffect = (a: Scene.Paint["effect"], b: Scene.Paint["effect"]) =>
   a === b || (a !== undefined && b !== undefined && sameList(Array.ensure(a), Array.ensure(b)))
+/** A function of the share held to 0 to 1, its last answer kept: a frame's marks all ask at one share. */
+const latest = <A>(f: (t: number) => A): (p: number) => A => {
+  let last: { readonly t: number; readonly out: A } | undefined
+  return (p) => {
+    const t = clamp01(p)
+    if (last === undefined || last.t !== t) last = { t, out: f(t) }
+    return last.out
+  }
+}
 /**
- * A colour change as a function of the share: two written colours blended; or, where either names a palette token,
- * their swatches in the transition's palette (the earlier scene's own under `~from` where the two define it apart)
- * blended light and dark apart, under a token of the mix. None when it is no change, or an end reads as no colour (a
- * gradient, `none`): that change cross-fades two copies.
+ * A colour change, its colours read once: two written colours blended; or, where either names a palette token, their
+ * swatches in the transition's palette (the earlier scene's own under `~from` where the two define it apart) blended
+ * light and dark apart, under a token of the mix. None when an end reads as no colour (a gradient, `none`): that
+ * change cross-fades two copies.
  */
-const colourMix = (x: string | undefined, y: string | undefined, ctx: Ctx): ((p: number) => string) | undefined => {
-  if (x === undefined || y === undefined || x === y) return undefined
+const readChange = (x: string, y: string, ctx: Ctx): ColourMix | undefined => {
+  const space = ctx.plan.space
   if (isLiteral(x, ctx.tokens) && isLiteral(y, ctx.tokens)) {
-    return (p) => {
-      const t = clamp01(p)
-      return Option.getOrElse(mixColors([x, y], [1 - t, t], ctx.plan.space), () => (t < 0.5 ? x : y))
-    }
+    const read = shadesOf([x, y])
+    return latest((t) => Option.getOrElse(mixShades(read, [1 - t, t], space), () => (t < 0.5 ? x : y)))
   }
   const a = ctx.paints.swatchOf(x)
   const b = ctx.paints.swatchOf(y)
   if (a === undefined || b === undefined) return undefined
+  const lights = shadesOf([a.light, b.light])
+  const darks = shadesOf([a.dark ?? a.light, b.dark ?? b.light])
+  const swatch = latest((t) =>
+    Option.getOrUndefined(
+      Option.zipWith(mixShades(lights, [1 - t, t], space), mixShades(darks, [1 - t, t], space), (light, dark) => ({
+        light,
+        dark
+      }))
+    )
+  )
+  // The token is named anew each frame: a frame's palette holds its own mixes alone.
   return (p) => {
-    const t = clamp01(p)
-    const ws = [1 - t, t]
-    const light = mixColors([a.light, b.light], ws, ctx.plan.space)
-    const dark = mixColors([a.dark ?? a.light, b.dark ?? b.light], ws, ctx.plan.space)
-    return Option.isSome(light) && Option.isSome(dark)
-      ? ctx.paints.tokenOf({ light: light.value, dark: dark.value })
-      : t < 0.5
-      ? x
-      : y
+    const s = swatch(p)
+    return s !== undefined ? ctx.paints.tokenOf(s) : clamp01(p) < 0.5 ? x : y
   }
+}
+/** A colour change as a function of the share, read once for all the marks that make it; none when it is no change. */
+const colourMix = (x: string | undefined, y: string | undefined, ctx: Ctx): ColourMix | undefined => {
+  if (x === undefined || y === undefined || x === y) return undefined
+  const key = `${x}\u0000${y}`
+  if (ctx.changes.has(key)) return ctx.changes.get(key)
+  const change = readChange(x, y, ctx)
+  ctx.changes.set(key, change)
+  return change
+}
+/** Two transforms taken apart once, mixed at any share: turned, scaled and sheared apart, exact at both ends. */
+const turning = (x: Scene.Matrix, y: Scene.Matrix, { rotation, transform }: Plan): (p: number) => Scene.Matrix => {
+  const both = apart([x, y])
+  const options = { rotation, transform }
+  return (p) => blendApart(both, [1 - p, p], options)
 }
 const sameDiscrete = (a: Scene.Paint, b: Scene.Paint, fill: boolean, stroke: boolean) =>
   Array.every(PAINT_DISCRETE, (k) => a[k] === b[k]) && (fill || a.fill === b.fill) &&
@@ -158,10 +194,14 @@ export const faded = (m: Mark, f: number): Mark => ({
   ...m,
   paint: { ...m.paint, opacity: (m.paint?.opacity ?? 1) * clamp01(f) }
 })
-const after = (t: Tween, f: (m: Mark, p: number) => Mark): Tween => (p, out) => {
+const after = (t: Tween, f: (p: number) => (m: Mark) => Mark): Tween => (p, out) => {
   const from = out.length
   t(p, out)
-  out.push(...Array.map(out.splice(from), (m) => f(m, p)))
+  const at = f(p)
+  for (let i = from; i < out.length; i++) {
+    const m = out[i]
+    if (m !== undefined) out[i] = at(m)
+  }
 }
 
 /** The paint of `b` at `p` of the way from `a`'s: numbers lerped and written colours blended, where they change. */
@@ -264,9 +304,12 @@ const tweenOf = (a: Mark, b: Mark, ctx: Ctx): Tween => {
     : isShape(a) && isShape(b)
     ? morph(a, b, ctx)
     : crossFade(a, b)
-  return sameList(a.transform, b.transform)
-    ? t
-    : after(t, (m, p) => ({ ...m, transform: mix(a.transform ?? ID, b.transform ?? ID, p, ctx.plan) }))
+  if (sameList(a.transform, b.transform)) return t
+  const turn = turning(a.transform ?? ID, b.transform ?? ID, ctx.plan)
+  return after(t, (p) => {
+    const transform = turn(p)
+    return (m) => ({ ...m, transform })
+  })
 }
 
 /** Whether two images show one picture the same way: the same address and fit. */
@@ -298,29 +341,34 @@ const alike = (a: Mark, b: Mark): boolean => {
   }
 }
 
-/** A list of numbers as a key holds it: exactly, but none when it holds a NaN, which equals nothing. */
-const nums = (list: ReadonlyArray<number> | undefined): string | undefined => {
-  if (list === undefined) return "u"
-  let out = ""
-  for (const n of list) {
+/** The numbers that place a mark, its transform's and its box's, hashed: the same for equal ones, none with a NaN. */
+const placeOf = (transform: Scene.Matrix | undefined, b: Scene.Box): number | undefined => {
+  let h = transform === undefined ? 1 : 2
+  for (const n of [...(transform ?? []), b.x, b.y, b.width, b.height]) {
     if (globalThis.Number.isNaN(n)) return undefined
-    out += `${n},`
+    h = Math.imul(h ^ Math.round(n * 1024), 16777619)
   }
-  return out
+  return h
+}
+
+/** Whether two marks' boxes are the same. */
+const sameBounds = (a: Mark, b: Mark): boolean => {
+  const p = Scene.bounds([a])
+  const q = Scene.bounds([b])
+  return p.x === q.x && p.y === q.y && p.width === q.width && p.height === q.height
 }
 
 /**
- * Where a mark stands, the reduced form's pairing: its kind, transform and box as a key (none with a NaN), and
- * whether two marks there draw alike within it. A mark that stands where another did and draws alike stays put.
+ * Where a mark stands, the reduced form's pairing: its kind, transform and box hashed as a key (none with a NaN),
+ * and whether two marks of one key do stand alike (their numbers equal, not only their hash) and draw alike there. A
+ * mark that stands where another did and draws alike stays put.
  */
 const standing: Kind = {
   of: (m) => {
-    const b = Scene.bounds([m])
-    const transform = nums(m.transform)
-    const box = nums([b.x, b.y, b.width, b.height])
-    return transform === undefined || box === undefined ? undefined : `${m._tag}|${transform}|${box}`
+    const place = placeOf(m.transform, Scene.bounds([m]))
+    return place === undefined ? undefined : `${m._tag}|${place}`
   },
-  alike
+  alike: (a, b) => a === b || (sameList(a.transform, b.transform) && alike(a, b) && sameBounds(a, b))
 }
 
 // Transitions -------------------------------------------------------------------------------------------------------
@@ -421,6 +469,19 @@ const mergeGroups = (from: Scene.Scene, to: Scene.Scene) => {
   return { groups: extra.length === 0 ? to.groups : [...(to.groups ?? []), ...extra], rename }
 }
 
+/**
+ * What a transition's two scenes are as one, whatever its form: their palettes, defs and groups, the earlier's marks
+ * as they name them, and the later's ids. The reduced form takes the transition's own.
+ */
+const merge = (from: Scene.Scene, to: Scene.Scene) => ({
+  ...mergePalettes(from, to),
+  groups: mergeGroups(from, to),
+  ids: new Set(Array.map(to.marks, (m) => m.id))
+})
+
+/** Two scenes as one (`merge`). */
+export type Merged = ReturnType<typeof merge>
+
 /** A build a sink watches: the sink, when it began by the sink's clock, and the pairing's and outlines' tallies. */
 interface Watch {
   readonly sink: Observe.Sink
@@ -499,10 +560,11 @@ const tell = ({ outlines, pairs, sink, start }: Watch, outcome: Outcome): void =
   }
 }
 
-/** A transition as this module builds it: its length in ms and the scene at any ms. */
+/** A transition as this module builds it: its length in ms, the scene at any ms, and its two scenes as one. */
 export interface Built {
   readonly durationMs: number
   readonly sample: (ms: number) => Scene.Scene
+  readonly merged: Merged
 }
 
 /**
@@ -570,85 +632,83 @@ const fadingTexts = <K>(
 /**
  * The guard's texts in a frame at `p`, none when no text is guarded: each text on both ends, its colours mixed by
  * `p`; each leaving text, there `1 − p`; and each entering text, there as far as it is in (`inAt`). A text that fades
- * is read at its steady state (`presence`), its opacity left to ramp.
+ * is read at its steady state (`presence`), its opacity left to ramp. One table, made once: a frame sets its weights,
+ * and the guard has read them before the next frame is asked for.
  */
 const guardsOf = (all: {
   readonly texts: ReadonlyArray<readonly [string, string, string, Guarded["floor"]]>
   readonly leaving: ReadonlyArray<readonly [string, string, Guarded["floor"]]>
   readonly entering: ReadonlyArray<readonly [readonly [number, string], string, Guarded["floor"]]>
-}): ((p: number, inAt: (j: number) => number) => ReadonlyMap<string, Guarded>) | undefined =>
-  all.texts.length + all.leaving.length + all.entering.length === 0 ?
-    undefined :
-    (p, inAt) =>
-      new Map<string, Guarded>([
-        ...Array.map(
-          all.texts,
-          ([id, x, y, floor]) => [id, { colours: [[x, 1 - clamp01(p)], [y, clamp01(p)]], floor }] as const
-        ),
-        ...Array.map(
-          all.leaving,
-          ([id, c, floor]) => [id, { colours: [[c, 1]], floor, presence: clamp01(1 - p) }] as const
-        ),
-        ...Array.map(
-          all.entering,
-          ([[j, id], c, floor]) => [id, { colours: [[c, 1]], floor, presence: clamp01(inAt(j)) }] as const
-        )
-      ])
+}): ((p: number, inAt: (j: number) => number) => ReadonlyMap<string, Guarded>) | undefined => {
+  if (all.texts.length + all.leaving.length + all.entering.length === 0) return undefined
+  const table = new Map<string, Guarded>()
+  const mixed = Array.map(all.texts, ([id, x, y, floor]) => {
+    const earlier: [string, number] = [x, 1]
+    const later: [string, number] = [y, 0]
+    table.set(id, { colours: [earlier, later], floor })
+    return { earlier, later }
+  })
+  const fading = (id: string, colour: string, floor: Guarded["floor"]) => {
+    const text = { colours: [[colour, 1] as const], floor, presence: 1 }
+    table.set(id, text)
+    return text
+  }
+  const out = Array.map(all.leaving, ([id, c, floor]) => fading(id, c, floor))
+  const into = Array.map(all.entering, ([[j, id], c, floor]) => ({ j, text: fading(id, c, floor) }))
+  return (p, inAt) => {
+    const t = clamp01(p)
+    for (const { earlier, later } of mixed) {
+      earlier[1] = 1 - t
+      later[1] = t
+    }
+    for (const text of out) text.presence = clamp01(1 - p)
+    for (const { j, text } of into) text.presence = clamp01(inAt(j))
+    return table
+  }
+}
+
+/** Each of the later scene's marks' tweens, in its order: none for one that enters, several for one many turn into. */
+const tweensOf = (
+  pairs: ReadonlyArray<readonly [Mark, Mark, number]>,
+  marks: ReadonlyArray<Mark>,
+  ctx: Ctx
+): ReadonlyArray<ReadonlyArray<Tween>> => {
+  const tweens = Array.map(marks, (): Array<Tween> => [])
+  for (const [a, b, j] of pairs) {
+    const k = tweens[j]?.length ?? 0
+    const tween = tweenOf(a, b, ctx)
+    tweens[j]?.push(k === 0 ? tween : after(tween, () => (m) => ({ ...m, id: `${m.id}~${k}` })))
+  }
+  return tweens
+}
 
 /**
- * A transition; with `kind`, a mark pairs only with one of its kind (`Kind`). Given a sink that takes `MATCH` or
- * `WIDE`, how it was built is told once it is built, its texts' colours too (`tell`); the frames it samples tell
- * nothing. `lengthMs`, when given, is the length the transition it is built for has (the reduced form's, which
- * cross-fades over `plan`'s length): told as its `durationMs`, `plan`'s as its `fadeMs`.
+ * How far in an entering mark is (by its place among the `count` marks of the later scene) at `t`, `p` eased: `p`, or
+ * its own share when the marks enter staggered, each a step after the one before it.
  */
-export const between = (
-  from: Scene.Scene,
-  to: Scene.Scene,
-  plan: Plan,
-  kind?: Kind,
-  sink?: Observe.Sink,
-  lengthMs?: number
-): Built => {
-  const watch = watching(sink)
-  const duration = plan.durationMs
-  const ease = plan.ease
-  const { defs, fromMarks, palette } = mergePalettes(from, to)
-  // Paint is read as a blend reads it, through the one palette; a token a frame writes (a mix's, the guard's) joins
-  // that frame's palette alone.
-  const mixes = new Map<string, Scene.Swatch>()
-  const paints = paintsOf([from, to], palette, mixes)
-  const ctx: Ctx = {
-    tokens: (k) => Record.has(from.palette, k) || Record.has(to.palette, k),
-    paints,
-    plan,
-    outlines: watch?.outlines
-  }
-  const { entering, leaving, pairs } = pair(fromMarks, to.marks, plan, kind, watch?.pairs)
-  const ids = new Set(Array.map(to.marks, (m) => m.id))
-  // A leaving mark is drawn through the earlier scene's groups, never the later's of the same name.
-  const merged = mergeGroups(from, to)
-  const regroup = (m: Mark): Mark =>
-    merged === undefined || m.group === undefined || merged.rename(m.group) === m.group
-      ? m
-      : { ...m, group: merged.rename(m.group) }
-  const left = Array.map(leaving, (m) => regroup(ids.has(m.id) ? { ...m, id: `${m.id}~from` } : m))
-  const tweens = new Map<number, Array<Tween>>()
-  for (const [a, b, j] of pairs) {
-    const list = tweens.get(j) ?? []
-    const k = list.length
-    list.push(k === 0 ? tweenOf(a, b, ctx) : after(tweenOf(a, b, ctx), (m) => ({ ...m, id: `${m.id}~${k}` })))
-    tweens.set(j, list)
-  }
-  const rank = new Map(Array.map(entering, (j, k) => [j, k]))
-  const rawS = plan.staggerMs
+const entry = (entering: ReadonlyArray<number>, count: number, plan: Plan) => {
+  const { durationMs: duration, ease, staggerMs } = plan
   const n = entering.length
-  const stagger = n > 1 && rawS * (n - 1) >= duration ? duration / n : rawS
+  const stagger = n > 1 && staggerMs * (n - 1) >= duration ? duration / n : staggerMs
+  if (stagger === 0) return (_: number, __: number, p: number): number => p
   const span = Math.max(1e-9, duration - stagger * Math.max(0, n - 1))
-  /** How far in an entering mark is at `t` (eased `p`): `p`, or its own share when the marks enter staggered. */
-  const inAt = (j: number, t: number, p: number) =>
-    stagger === 0 ? p : ease(clamp01((t - (rank.get(j) ?? 0) * stagger) / span))
-  const min = plan.contrast?.min
-  const guarded = min === undefined ? undefined : guardsOf({
+  const delays = new Float64Array(count)
+  Array.forEach(entering, (j, k) => {
+    delays[j] = k * stagger
+  })
+  return (j: number, t: number, _: number): number => ease(clamp01((t - (delays[j] ?? 0)) / span))
+}
+
+/** The texts of a pairing the contrast guard holds to `min` (`guardsOf`), `left` the leaving marks as drawn. */
+const guarding = (
+  { fromMarks }: Merged,
+  left: ReadonlyArray<Mark>,
+  { entering, leaving, pairs }: ReturnType<typeof pair>,
+  to: Scene.Scene,
+  min: number | undefined,
+  paints: Paints
+) =>
+  min === undefined ? undefined : guardsOf({
     texts: textColours(pairs, fromMarks, to.marks, min, paints),
     leaving: fadingTexts(Array.zip(leaving, Array.map(left, (m) => m.id)), fromMarks, min, paints),
     entering: fadingTexts(
@@ -661,23 +721,71 @@ export const between = (
       paints
     )
   })
+
+/**
+ * What makes a build a transition's reduced form: which marks may pair (`Kind`), the transition's length (told as the
+ * build's `durationMs`, the plan's as its `fadeMs`), and its scenes as the transition has them merged, if it has.
+ */
+interface Reduced {
+  readonly kind: Kind
+  readonly lengthMs: number
+  readonly merged: Merged | undefined
+}
+
+/**
+ * A transition, or its `reduced` form. Given a sink that takes `MATCH` or `WIDE`, how it was built is told once it is
+ * built, its texts' colours too (`tell`); the frames it samples tell nothing.
+ */
+export const between = (
+  from: Scene.Scene,
+  to: Scene.Scene,
+  plan: Plan,
+  sink?: Observe.Sink,
+  reduced?: Reduced
+): Built => {
+  const watch = watching(sink)
+  const duration = plan.durationMs
+  const ease = plan.ease
+  const merged = reduced?.merged ?? merge(from, to)
+  const { defs, fromMarks, groups, ids, palette } = merged
+  // Paint is read as a blend reads it, through the one palette; a token a frame writes (a mix's, the guard's) joins
+  // that frame's palette alone.
+  const mixes = new Map<string, Scene.Swatch>()
+  const paints = paintsOf([from, to], palette, mixes)
+  const ctx: Ctx = {
+    tokens: (k) => Record.has(from.palette, k) || Record.has(to.palette, k),
+    paints,
+    plan,
+    changes: new Map(),
+    outlines: watch?.outlines
+  }
+  const { entering, leaving, pairs } = pair(fromMarks, to.marks, plan, reduced?.kind, watch?.pairs)
+  // A leaving mark is drawn through the earlier scene's groups, never the later's of the same name.
+  const regroup = (m: Mark): Mark =>
+    groups === undefined || m.group === undefined || groups.rename(m.group) === m.group
+      ? m
+      : { ...m, group: groups.rename(m.group) }
+  const left = Array.map(leaving, (m) => regroup(ids.has(m.id) ? { ...m, id: `${m.id}~from` } : m))
+  const tweens = tweensOf(pairs, to.marks, ctx)
+  const inAt = entry(entering, to.marks.length, plan)
+  const guarded = guarding(merged, left, { entering, leaving, pairs }, to, plan.contrast?.min, paints)
   // The camera moves from the one scene's to the other's, as a mark's transform does.
   const camera = from.camera === undefined && to.camera === undefined
     ? undefined
-    : (p: number) => mix(from.camera ?? ID, to.camera ?? ID, p, plan)
+    : turning(from.camera ?? ID, to.camera ?? ID, plan)
   // What every frame shares: the later scene with both scenes' palettes, defs and groups, made once.
-  const own: Scene.Scene = merged === undefined || merged.groups === to.groups ? to : { ...to, groups: merged.groups }
+  const own: Scene.Scene = groups === undefined || groups.groups === to.groups ? to : { ...to, groups: groups.groups }
   const shared: Scene.Scene = defs === undefined ? { ...own, palette } : { ...own, palette, defs }
   // Told once everything a frame shares is made, its texts' colours too: the build's ms is all of it.
   if (watch !== undefined) {
     tell(watch, {
-      form: kind === undefined ? "full" : "reduced",
+      form: reduced === undefined ? "full" : "reduced",
       from: fromMarks.length,
       to: to.marks.length,
       paired: pairs.length,
       entering: entering.length,
       leaving: leaving.length,
-      ...(lengthMs === undefined ? { durationMs: duration } : { durationMs: lengthMs, fadeMs: duration })
+      ...(reduced === undefined ? { durationMs: duration } : { durationMs: reduced.lengthMs, fadeMs: duration })
     })
   }
   const sample = (t: number): Scene.Scene => {
@@ -688,8 +796,8 @@ export const between = (
     mixes.clear()
     const marks = Array.map(left, (m) => faded(m, 1 - p))
     Array.forEach(to.marks, (m, j) => {
-      const list = tweens.get(j)
-      if (list !== undefined) { for (const tween of list) tween(p, marks) }
+      const list = tweens[j]
+      if (list !== undefined && list.length > 0) { for (const tween of list) tween(p, marks) }
       else marks.push(faded(m, inAt(j, t, p)))
     })
     const kept = plan.contrast === undefined || guarded === undefined
@@ -705,27 +813,29 @@ export const between = (
     }
     return camera === undefined ? frame : { ...frame, camera: camera(p) }
   }
-  return { durationMs: duration, sample }
+  return { durationMs: duration, sample, merged }
 }
 
 /**
  * A transition's reduced form: marks that stay put stay, everything else cross-fades over `fade` ms (or the whole
- * transition when it is shorter), evenly. Its length is the transition's. Given `sink`, its build is told as
- * `between`'s is, its length the transition's and its cross-fade's apart.
+ * transition when it is shorter), evenly. Its length is the transition's, and so are its scenes as one (`merged`), when
+ * the transition has them. Given `sink`, its build is told as `between`'s is, its length the transition's and its
+ * cross-fade's apart.
  */
-export const softly = (from: Scene.Scene, to: Scene.Scene, plan: Plan, fade: number, sink?: Observe.Sink): Built => ({
-  durationMs: plan.durationMs,
-  sample: between(
+export const softly = (
+  from: Scene.Scene,
+  to: Scene.Scene,
+  plan: Plan,
+  fade: number,
+  sink?: Observe.Sink,
+  merged?: Merged
+): Built => ({
+  ...between(
     from,
     to,
-    {
-      ...plan,
-      durationMs: Math.min(fade, plan.durationMs),
-      ease: clamp01,
-      staggerMs: 0
-    },
-    standing,
+    { ...plan, durationMs: Math.min(fade, plan.durationMs), ease: clamp01, staggerMs: 0 },
     sink,
-    plan.durationMs
-  ).sample
+    { kind: standing, lengthMs: plan.durationMs, merged }
+  ),
+  durationMs: plan.durationMs
 })

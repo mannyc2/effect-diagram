@@ -17,9 +17,10 @@ import * as Array from "effect/Array"
 import * as Cache from "effect/Cache"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import { memoize } from "effect/Function"
 import * as Hash from "effect/Hash"
 import * as Layer from "effect/Layer"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Request from "effect/Request"
@@ -320,28 +321,36 @@ class Solve extends Request.Class<
 
 /** How `solveAll` runs: how many distinct requests at once, and how many a batch gathers. */
 export interface SolveAllOptions {
-  /** Distinct requests in flight at once (default `"unbounded"`). */
+  /** Distinct requests in flight at once (default 8, or `batch` when that is more, so that a batch can fill). */
   readonly concurrency?: number | "unbounded" | undefined
   /** At most this many solves to a batch (`RequestResolver.batchN`); absent, one batch of all in flight. */
   readonly batch?: number | undefined
 }
+
+/** How many distinct requests `solveAll` has in flight at once when it is not told: solves are compute, not waiting. */
+const IN_FLIGHT = 8
 
 /** The fiber's clock's time, in ms by its monotonic reading (a `TestClock` sets it). */
 export const millis = /*#__PURE__*/ Effect.clockWith((clock) =>
   Effect.sync(() => Number(clock.monotonicTimeNanosUnsafe()) / 1_000_000)
 )
 
-/** The resolver `solveAll` gathers solves by, each solve by `solve`: in batches of at most `batch`, else one batch. */
-const resolverOf = (
-  solve: (entry: Request.Entry<Solve>) => Effect.Effect<Solver.Placed, Solver.LayoutError>,
+/** A resolver gathering at most `batch` solves to a batch, else all in flight. */
+const batched = (
+  each: RequestResolver.RequestResolver<Solve>,
   batch: number | undefined
-): RequestResolver.RequestResolver<Solve> => {
-  const each = RequestResolver.fromEffect(solve)
-  return batch === undefined ? each : RequestResolver.batchN(each, batch)
-}
+): RequestResolver.RequestResolver<Solve> => (batch === undefined ? each : RequestResolver.batchN(each, batch))
 
 /**
- * `resolverOf` telling `sink` of each batch it runs (`WideEvent`, unit `layout/solver/batch`): its number, its size
+ * The resolver that solves by a solver, made once for each: every entry solves in its own asker's context, so calls
+ * share it. A call that tells a sink of its batches has one of its own (`toldResolver`), which counts them.
+ */
+const resolverOf: (solver: Shape) => RequestResolver.RequestResolver<Solve> = /*#__PURE__*/ memoize((solver: Shape) =>
+  RequestResolver.fromEffect((entry: Request.Entry<Solve>) => solver.solve(entry.request.request))
+)
+
+/**
+ * A solver's resolver telling `sink` of each batch it runs (`WideEvent`, unit `layout/solver/batch`): its number, its size
  * and the solves in it that failed, among `of` distinct requests at most `max` to a batch; ok when none failed, in ms
  * by the fiber's clock.
  */
@@ -353,8 +362,10 @@ const toldResolver = (
 ): RequestResolver.RequestResolver<Solve> => {
   const failed = new Set<Solve>()
   const count = { batches: 0 }
-  const inner = resolverOf(
-    (entry) => Effect.onError(solver.solve(entry.request.request), () => Effect.sync(() => failed.add(entry.request))),
+  const inner = batched(
+    RequestResolver.fromEffect((entry) =>
+      Effect.onError(solver.solve(entry.request.request), () => Effect.sync(() => failed.add(entry.request)))
+    ),
     batch
   )
   return RequestResolver.around(inner, () => millis, (entries, start) =>
@@ -365,10 +376,23 @@ const toldResolver = (
     }))
 }
 
+/** The distinct requests (`Equal.equals`), each where it is first met, and each request's place among them. */
+const distinctOf = (requests: ReadonlyArray<Solver.LayoutRequest>) => {
+  const places = MutableHashMap.empty<Solver.LayoutRequest, number>()
+  const distinct: Array<Solver.LayoutRequest> = []
+  const at = Array.map(requests, (request) =>
+    Option.getOrElse(MutableHashMap.get(places, request), () => {
+      const place = distinct.push(request) - 1
+      MutableHashMap.set(places, request, place)
+      return place
+    }))
+  return { distinct, at }
+}
+
 /**
- * Solves many requests with the solver in context: the distinct ones (`Equal.equals`) concurrently, each once, gathered by a request
- * resolver into batches of at most `batch` whose solves run side by side, every request answered in order. Each batch
- * is said to a sink that takes `WIDE`, read once where the solves start.
+ * Solves many requests with the solver in context: the distinct ones (`Equal.equals`) up to `concurrency` at once, each
+ * once, gathered by a request resolver into batches of at most `batch` whose solves run side by side, every request
+ * answered in order. Each batch is said to a sink that takes `WIDE`, read once where the solves start.
  */
 export const solveAll: (
   requests: ReadonlyArray<Solver.LayoutRequest>,
@@ -378,18 +402,13 @@ export const solveAll: (
 )(function*(requests: ReadonlyArray<Solver.LayoutRequest>, options?: SolveAllOptions) {
   const solver = yield* Solver.Solver
   const sink = yield* Observe.bound(Observe.WIDE)
-  const distinct = Array.dedupeWith(requests, Equal.equals)
+  const { at, distinct } = distinctOf(requests)
+  const batch = options?.batch
   const resolver = sink === undefined
-    ? resolverOf((entry) => solver.solve(entry.request.request), options?.batch)
-    : toldResolver(solver, sink, options?.batch, distinct.length)
+    ? batched(resolverOf(solver), batch)
+    : toldResolver(solver, sink, batch, distinct.length)
   const solved = yield* Effect.forEach(distinct, (request) => Effect.request(new Solve({ request }), resolver), {
-    concurrency: options?.concurrency ?? "unbounded"
+    concurrency: options?.concurrency ?? (batch !== undefined && batch > IN_FLIGHT ? batch : IN_FLIGHT)
   })
-  return Array.getSomes(
-    Array.map(
-      requests,
-      (request) =>
-        Option.flatMap(Array.findFirstIndex(distinct, (d) => Equal.equals(d, request)), (i) => Array.get(solved, i))
-    )
-  )
+  return Array.getSomes(Array.map(at, (place) => Array.get(solved, place)))
 })

@@ -19,6 +19,7 @@ import * as Clock from "effect/Clock"
 import * as Deferred from "effect/Deferred"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Equal from "effect/Equal"
 import * as FiberHandle from "effect/FiberHandle"
 import * as Hash from "effect/Hash"
 import * as Metric from "effect/Metric"
@@ -63,7 +64,10 @@ export interface Live<S, F> {
    * back when it is interrupted before then: to stop waiting and keep the fact, wait on a fork of it.
    */
   readonly tell: (fact: F, options?: TellOptions) => Effect.Effect<Moment, LiveError>
-  /** The state on each frame drawn from when it is read, paced on the `Clock`. */
+  /**
+   * The state on each frame drawn from when it is read, paced on the `Clock`. A reader that falls 64 frames behind loses
+   * the oldest; of `moments` and `problems`, 1024.
+   */
   readonly frames: Stream.Stream<S>
   /** The state drawn last. */
   readonly current: SubscriptionRef.SubscriptionRef<S>
@@ -93,6 +97,16 @@ export interface TellOptions {
 export const tellTime = /*#__PURE__*/ Metric.timer("effect-diagram/Script/tell", {
   description: "Time from telling a live line a fact to drawing its moment"
 })
+
+/**
+ * How many messages may wait for the planner: a batch takes up to 64 a frame, and a `tell` past that waits its turn
+ * rather than be lost.
+ */
+const MESSAGES = 256
+/** How many frames a reader may fall behind by before it loses the oldest. */
+const FRAMES = 64
+/** How many moments, or Problems, a reader may fall behind by before it loses the oldest. */
+const NEWS = 1024
 
 interface Told<F> {
   readonly id: number
@@ -249,7 +263,8 @@ const drawFrame = <S, F, R>(lv: Live0<S, F, R>, p: Playing<S, F, R>, i: number) 
   Effect.gen(function*() {
     const t = frameMillis(lv.rate, i - p.base)
     const state = yield* p.line.at(t)
-    yield* SubscriptionRef.set(lv.current, state)
+    // Told only when it changed: a hold draws one state frame after frame.
+    if (!Equal.equals(SubscriptionRef.getUnsafe(lv.current), state)) yield* SubscriptionRef.set(lv.current, state)
     yield* PubSub.publish(lv.frames, state)
     const { held, performed } = yield* sendInput(lv, p, i, t)
     const announced = new Set(p.announced)
@@ -438,7 +453,7 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
   const input = yield* Effect.serviceOption(Input)
   const hash = Hash.string(`${actor.name}\u0000`)
   const start = yield* Clock.currentTimeMillis
-  const queue = yield* Queue.unbounded<Message<F>>()
+  const queue = yield* Queue.bounded<Message<F>>(MESSAGES)
   const ids = yield* Ref.make(0)
   const plan = yield* begin(actor, first, hash)
   const sink = yield* Observe.bound(Observe.WIDE)
@@ -465,9 +480,9 @@ export const live = /*#__PURE__*/ Effect.fn("effect-diagram/Script/live")(functi
       problems: 0
     }),
     current: yield* SubscriptionRef.make(first),
-    frames: yield* PubSub.unbounded<S>(),
-    moments: yield* PubSub.unbounded<Moment>(),
-    problems: yield* PubSub.unbounded<Problem.Problem>(),
+    frames: yield* PubSub.sliding<S>(FRAMES),
+    moments: yield* PubSub.sliding<Moment>(NEWS),
+    problems: yield* PubSub.sliding<Problem.Problem>(NEWS),
     player: yield* FiberHandle.make<void, never>(),
     sink
   }

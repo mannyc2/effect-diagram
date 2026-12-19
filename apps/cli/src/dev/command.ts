@@ -15,6 +15,7 @@
  *                             [--where type=packet] which runs hold what, by an index of their bundles (`./store.ts`)
  *   effect-diagram dev perfetto   [--from <source>] [--out trace.json]
  *   effect-diagram dev flamegraph [--from <source>] [--diff <source>] [--folded | --svg | --speedscope] [--out f]
+ *                             [--cpu-profile f | --heap-profile f] [--stitch]   a profile over the spans
  *   effect-diagram dev repro      [--from <source>] [--out repro.zip]
  *   effect-diagram dev repro-run  [--from <source | repro.zip>] [--out fresh.ndjson]   run again, and compared
  *   effect-diagram dev viz    [--from <source>] [--against <source>] [--port 0] [--html report.html] [--otlp-proxy url]

@@ -618,6 +618,52 @@ describe("what the questions take and what they write (src/dev/questions.ts)", (
       expect(none).toMatchObject({ reason: "source" })
       expect(none.message).toContain(`${folder}/none.heapprofile`)
     }).pipe(Effect.scoped, Effect.provide(Services)))
+
+  it.effect("flamegraph: a CPU or heap profile as a flamegraph of the run's spans, as a tree, stacks or an SVG", () =>
+    Effect.gen(function*() {
+      const folder = yield* temp
+      // JavaScriptCore's samples, as `bun:jsc` gives them: lined up by the run's first span, in the law then the model.
+      const frames = [{ name: "work", sourceURL: "/x/a.ts", line: 10, location: "#abc:DFG:bc#1" }]
+      const cpuProfile = yield* jsonFile(folder, "jsc.json", {
+        interval: 0.001,
+        traces: [{ timestamp: 9, frames }, { timestamp: 9.001, frames }]
+      })
+      const cpu = yield* ask("flamegraph", { from: "before", cpuProfile, folded: true })
+      expect(cpu).toMatchObject({ format: "folded", unit: "ms", count: 2 })
+      expect(cpu.text).toBe(
+        "effect-diagram/law;effect-diagram/law/model;work a.ts:10 1000\neffect-diagram/law;work a.ts:10 1000"
+      )
+
+      const heapProfile = yield* jsonFile(folder, "run.heapprofile", {
+        head: {
+          callFrame: { functionName: "(root)", url: "", lineNumber: -1 },
+          selfSize: 500,
+          children: [{
+            callFrame: { functionName: "layout", url: "file:///x/b.ts", lineNumber: 3 },
+            selfSize: 1500,
+            children: []
+          }]
+        }
+      })
+      const heap = yield* ask("flamegraph", { from: "before", heapProfile, stitch: true })
+      expect(heap).toMatchObject({
+        format: "tree",
+        unit: "bytes",
+        root: { name: "all", total: 2000 },
+        attribution: { by: "name", attributed: 1500, bytes: 2000 }
+      })
+      expect(heap.text).toContain("75.0%")
+      expect(heap.text).toContain("layout b.ts:4  1.5 kB")
+      const out = `${folder}/heap.svg`
+      expect(yield* ask("flamegraph", { from: "before", heapProfile, svg: true, out })).toMatchObject({
+        format: "svg",
+        unit: "bytes",
+        file: out
+      })
+      const svg = yield* FileSystem.FileSystem.use((fs) => fs.readFileString(out))
+      expect(svg).toContain("Bytes allocated, before")
+      expect(svg).toContain("1.5 kB (75%), self 0 B, 1 sample(s)")
+    }).pipe(Effect.scoped, Effect.provide(Services)))
 })
 
 /** The `effect-diagram dev` command run in this process: what it printed, and how it exited. */

@@ -2,7 +2,8 @@
  * Summaries of the profiles `dev profile` writes (`./profile.ts`): where the time went in a V8 CPU profile (`.cpuprofile`, as
  * `bun --cpu-prof` and `node --cpu-prof` write it), and where the bytes are in a heap profile (`.heapprofile`: Node's
  * is V8's sampling profile, a tree of call frames with the bytes each allocated; Bun's is a V8 heap snapshot, the
- * live objects at exit).
+ * live objects at exit). JavaScriptCore's own sampling profiles (`bun:jsc`, Safari's Web Inspector) are read as V8's
+ * (`./jsc.ts`).
  *
  * A function is a call frame's name and where it is defined (`url:line`). Its self time is the samples taken in it;
  * its inclusive time is the samples taken in it or under it, each sample counted once for a function however many
@@ -17,43 +18,10 @@ import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { decodeJsc, isJsc } from "./jsc.ts"
+import { type CallFrame, CpuProfile, type HeapNode, HeapSampling } from "./v8.ts"
 
-const CallFrame = Schema.Struct({
-  functionName: Schema.String,
-  url: Schema.String,
-  lineNumber: Schema.Finite
-})
-
-/** A V8 CPU profile: the call tree as nodes by id, the node each sample was taken in, and the time between samples. */
-export const CpuProfile = Schema.Struct({
-  nodes: Schema.Array(Schema.Struct({
-    id: Schema.Finite,
-    callFrame: CallFrame,
-    hitCount: Schema.optionalKey(Schema.Finite),
-    children: Schema.optionalKey(Schema.Array(Schema.Finite))
-  })),
-  /** Microseconds, as `timeDeltas` are. */
-  startTime: Schema.Finite,
-  endTime: Schema.Finite,
-  samples: Schema.optionalKey(Schema.Array(Schema.Finite)),
-  timeDeltas: Schema.optionalKey(Schema.Array(Schema.Finite))
-})
-export type CpuProfile = typeof CpuProfile.Type
-
-interface HeapNode {
-  readonly callFrame: typeof CallFrame.Type
-  readonly selfSize: number
-  readonly children: ReadonlyArray<HeapNode>
-}
-const HeapNode: Schema.Codec<HeapNode> = Schema.Struct({
-  callFrame: CallFrame,
-  selfSize: Schema.Finite,
-  children: Schema.Array(Schema.suspend((): Schema.Codec<HeapNode> => HeapNode))
-})
-
-/** V8's sampling heap profile (`node --heap-prof`): the call tree, each frame with the bytes sampled as allocated in it. */
-export const HeapSampling = Schema.Struct({ head: HeapNode })
-export type HeapSampling = typeof HeapSampling.Type
+export { Allocation, CpuProfile, HeapSampling } from "./v8.ts"
 
 /**
  * A V8 heap snapshot (`bun --heap-prof`), of which a summary reads the nodes alone: `nodes` is `node_fields.length`
@@ -81,7 +49,7 @@ const asHeapSnapshot = Schema.decodeUnknownEffect(HeapSnapshot)
 
 /**
  * A profile file's text read, as the kind its fields say it is (a sampling heap profile has a `head`, a heap snapshot
- * a `snapshot`): fails when it is no JSON, or not that profile.
+ * a `snapshot`, JSC's its stack traces: `isJsc`): fails when it is no JSON, or not that profile.
  */
 export const decode = (text: string): Effect.Effect<Profile, Schema.SchemaError> =>
   Effect.flatMap(parse(text), (json): Effect.Effect<Profile, Schema.SchemaError> =>
@@ -89,6 +57,8 @@ export const decode = (text: string): Effect.Effect<Profile, Schema.SchemaError>
       ? asHeapSampling(json)
       : Predicate.hasProperty(json, "snapshot")
       ? asHeapSnapshot(json)
+      : isJsc(json)
+      ? decodeJsc(json)
       : asCpu(json))
 
 /** One function of a profile: what it cost itself, and with everything it called. */

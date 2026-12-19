@@ -154,3 +154,110 @@ describe("profile summaries (src/dev/profiles.ts)", () => {
       expect(failed._tag).toBe("SchemaError")
     }))
 })
+
+/**
+ * JavaScriptCore's samples as `bun:jsc` gives them (Bun 1.4): seconds on the machine's clock, a millisecond apart, the
+ * innermost frame first. `fib` is sampled at two of its lines and is one function by its code's hash; nothing ran from
+ * 3 to 13 ms; `profile` is the engine's own, with no code and no line.
+ */
+const NO_LINE = 4294967295
+const fib = (line: number) => ({
+  sourceID: 2,
+  name: "fib",
+  location: "#EoE7sP:DFG:bc#61",
+  sourceURL: "/repo/a.ts",
+  line,
+  column: 1
+})
+const main = { sourceID: 2, name: "main", location: "#BcpCb9:LLInt:bc#138", line: 20, column: 1 }
+const host = { sourceID: NO_LINE, name: "profile", location: "#<nil>:None:<nil>", line: NO_LINE, column: NO_LINE }
+const jsc = {
+  interval: 0.001,
+  traces: [
+    { timestamp: 100, frames: [fib(12), main, host] },
+    { timestamp: 100.001, frames: [fib(14), fib(12), main, host] },
+    { timestamp: 100.002, frames: [main, host] },
+    { timestamp: 100.013, frames: [fib(12), main, host] }
+  ],
+  // A script of no file (`eval`) has no `url`.
+  sources: [{ sourceID: 2, url: "/repo/a.ts" }, { sourceID: 3 }]
+}
+
+describe("JavaScriptCore's profiles (src/dev/jsc.ts)", () => {
+  const decoded = (json: unknown) => Profiles.decode(JSON.stringify(json))
+  const rowsOf = (tally: Profiles.Tally) =>
+    Array.map(tally.rows, (row) => [row.name, row.at, Math.round(row.self), Math.round(row.total)] as const)
+
+  it.effect("read as V8's CPU profile: a function by its code, at its first line, and a long gap as idle time", () =>
+    Effect.gen(function*() {
+      const tally = Profiles.tally(yield* decoded(jsc), "/repo")
+      expect(tally).toMatchObject({ kind: "cpu", unit: "ms" })
+      expect(Math.round(tally.sum)).toBe(14)
+      expect(rowsOf(tally)).toEqual(expect.arrayContaining([
+        ["fib", "a.ts:12", 3, 3],
+        ["main", "a.ts:20", 1, 4],
+        ["profile", "", 0, 4],
+        ["(idle)", "", 10, 10]
+      ]))
+      // Idle time is no function of the program's.
+      expect(Array.map(Profiles.top(tally).inclusive, (row) => row.name)).not.toContain("(idle)")
+    }))
+
+  it.effect("in each form the tools write: bun:jsc's profile(), Web Inspector's samples, and a recording it exported", () =>
+    Effect.gen(function*() {
+      const stackTraces = Array.map(jsc.traces, (trace) => ({
+        timestamp: trace.timestamp,
+        stackFrames: Array.map(trace.frames, ({ line, name, sourceID }) => ({
+          name,
+          sourceID: `${sourceID}`,
+          url: name === "profile" ? "" : "/repo/a.ts",
+          // Web Inspector says the line a function begins at.
+          line: name === "fib" ? 12 : line,
+          column: 1
+        }))
+      }))
+      const asked = rowsOf(Profiles.tally(yield* decoded(jsc)))
+      for (
+        const form of [
+          { functions: "", bytecodes: "", stackTraces: jsc },
+          { stackTraces },
+          { samples: { stackTraces } },
+          { version: 1, recording: { displayName: "Timeline", sampleStackTraces: stackTraces } }
+        ]
+      ) expect(rowsOf(Profiles.tally(yield* decoded(form)))).toEqual(asked)
+    }))
+
+  it.effect("Safari's older call tree: each function's own time, its callees' taken off", () =>
+    Effect.gen(function*() {
+      const tally = Profiles.tally(
+        yield* decoded({
+          rootNodes: [{
+            functionName: "main",
+            url: "/repo/a.ts",
+            lineNumber: 20,
+            callInfo: { callCount: 1, totalTime: 0.01 },
+            children: [{
+              functionName: "fib",
+              url: "/repo/a.ts",
+              lineNumber: 12,
+              calls: [{ startTime: 0, totalTime: 0.004 }]
+            }]
+          }]
+        })
+      )
+      expect(rowsOf(tally)).toEqual(expect.arrayContaining([
+        ["main", "/repo/a.ts:20", 6, 10],
+        ["fib", "/repo/a.ts:12", 4, 4]
+      ]))
+    }))
+
+  it.effect("traces that say bytes are an allocation profile, and a stack trace that is none fails", () =>
+    Effect.gen(function*() {
+      const heap = yield* decoded({ traces: Array.map(jsc.traces, (trace) => ({ ...trace, bytes: 1000 })) })
+      const tally = Profiles.tally(heap)
+      expect(tally).toMatchObject({ kind: "heap", unit: "bytes", sum: 4000 })
+      expect(rowsOf(tally)).toEqual(expect.arrayContaining([["fib", "/repo/a.ts:12", 3000, 3000]]))
+      expect((yield* Effect.flip(decoded({ traces: [{ frames: [{ line: 1 }] }] })))._tag).toBe("SchemaError")
+      expect((yield* Effect.flip(decoded({ samples: 3 })))._tag).toBe("SchemaError")
+    }))
+})

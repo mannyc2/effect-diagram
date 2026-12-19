@@ -415,3 +415,135 @@ describe("flameSvg", () => {
     expect(Array.filter(["\u0000", "\u0007", "\uFFFE", "\uD800"], (c) => String.includes(c)(svg))).toEqual([])
   })
 })
+
+describe("profiles as flame graphs of the spans (cpuFlame, stitchAlloc)", () => {
+  const at = (id: string, name: string, start: number, ms: number, parent?: string): Observe.SpanData => ({
+    name,
+    trace: "t",
+    id,
+    start: 1000 + start,
+    ms,
+    ok: true,
+    attrs: {},
+    ...(parent === undefined ? {} : { parent })
+  })
+  /** A draw of 10 ms with a layout in its first 4, and a paint from 6 to 9. */
+  const SPANS = [
+    at("d", "effect-diagram/draw", 0, 10),
+    at("l", "effect-diagram/layout", 0, 4, "d"),
+    at("p", "effect-diagram/paint", 6, 3, "d")
+  ]
+  const frame = (functionName: string, url = "", lineNumber = 0) => ({ functionName, url, lineNumber })
+  const pathsOf = (root: Flame.FlameNode, unit: Flame.Unit) => String.split(Flame.foldedFlame(root, { unit }), "\n")
+
+  it("cpuFlame: each sample under its span's stack and its function, those in no span apart", () => {
+    const profile: Flame.CpuProfile = {
+      nodes: [{ id: 1, callFrame: frame("rank") }, { id: 2, callFrame: frame("fill") }],
+      startTime: 0,
+      endTime: 14_000,
+      samples: [1, 1, 2, 2],
+      timeDeltas: [0, 2000, 5000, 5000]
+    }
+    const root = Flame.cpuFlame(SPANS, profile, { offsetMs: 1000 })
+    // The samples are at 0, 2, 7 and 12 ms; each lasts to the next or to its span's end.
+    expect(pathsOf(root, "ms")).toEqual([
+      "(outside spans);fill 2000",
+      "effect-diagram/draw;effect-diagram/layout;rank 4000",
+      "effect-diagram/draw;effect-diagram/paint;fill 2000"
+    ])
+    expect(root).toMatchObject({ total: 8, count: 4 })
+  })
+
+  it("a JSC profile's clock is not the anchor's: one the anchor puts outside every span is lined up by its start", () => {
+    const profile = {
+      nodes: [{ id: 1, callFrame: frame("rank") }],
+      startTime: 5e11,
+      endTime: 5e11 + 2000,
+      samples: [1],
+      timeDeltas: [0]
+    }
+    const meta = { [Flame.CLOCK_WALL_MS]: 1000, [Flame.CLOCK_MONOTONIC_US]: 10 }
+    expect(Flame.stitchCpu(SPANS, { ...profile, engine: "jsc" }, { meta })).toMatchObject([{ span: "l", ms: 2 }])
+    // V8's is the anchor's own clock: outside every span, it is in none.
+    expect(Flame.stitchCpu(SPANS, profile, { meta })).toEqual([])
+  })
+
+  /** V8's tree: no times. `rank` is called by `layout`, `fill` by a file of `paint`'s, and a module loads `Look.ts`. */
+  const HEAP: Flame.HeapProfile = {
+    head: {
+      callFrame: frame("(root)", "", -1),
+      selfSize: 0,
+      children: [
+        {
+          callFrame: frame("run", "/app/main.ts", 4),
+          selfSize: 10,
+          children: [
+            {
+              callFrame: frame("layout", "/app/other.ts", 8),
+              selfSize: 100,
+              children: [{ callFrame: frame("rank", "/app/rank.ts", 2), selfSize: 2000, children: [] }]
+            },
+            { callFrame: frame("draw", "/app/draw.ts", 2), selfSize: 30, children: [] }
+          ]
+        },
+        {
+          callFrame: frame("", "/repo/packages/layout/src/Layout.ts", 0),
+          selfSize: 5,
+          children: [{ callFrame: frame("table", "/repo/packages/layout/src/Layout.ts", 9), selfSize: 7, children: [] }]
+        },
+        { callFrame: frame("orders", "/repo/packages/layout/src/order.ts", 3), selfSize: 400, children: [] }
+      ]
+    }
+  }
+
+  it("stitchAlloc: V8's bytes by the functions on their stacks, a span's name or its part of the library", () => {
+    const { attributed, by, bytes, root } = Flame.stitchAlloc(SPANS, HEAP)
+    expect([by, bytes, attributed]).toEqual(["name", 2552, 2530])
+    expect(pathsOf(root, "bytes")).toEqual([
+      // A module's own body, and what it calls, load it: they are no span's.
+      "(outside spans);(anonymous) Layout.ts:1 5",
+      "(outside spans);run main.ts:5 10",
+      "(outside spans);table Layout.ts:10 7",
+      "effect-diagram/draw;draw draw.ts:3 30",
+      "effect-diagram/draw;effect-diagram/layout;layout other.ts:9 100",
+      "effect-diagram/draw;effect-diagram/layout;orders order.ts:4 400",
+      "effect-diagram/draw;effect-diagram/layout;rank rank.ts:3 2000"
+    ])
+  })
+
+  it("stitchAlloc: allocations with times each in the span open then", () => {
+    const made = (ms: number, bytes: number) => ({ at: ms * 1000, bytes, callFrame: frame("make") })
+    const { attributed, by, bytes, root } = Flame.stitchAlloc(
+      SPANS,
+      { head: HEAP.head, allocations: [made(12, 8), made(1, 64), made(7, 32), made(5, 16)] },
+      { offsetMs: 1000 }
+    )
+    expect([by, bytes, attributed]).toEqual(["time", 120, 112])
+    expect(pathsOf(root, "bytes")).toEqual([
+      "(outside spans);make 8",
+      "effect-diagram/draw;effect-diagram/layout;make 64",
+      "effect-diagram/draw;effect-diagram/paint;make 32",
+      "effect-diagram/draw;make 16"
+    ])
+  })
+
+  it("a profile with nothing in it, and a run of no spans, draw an empty graph", () => {
+    const empty = { head: { callFrame: frame("(root)"), selfSize: 0, children: [] } }
+    expect(Flame.stitchAlloc(SPANS, empty)).toMatchObject({ bytes: 0, attributed: 0, root: { children: [] } })
+    expect(Flame.stitchAlloc([], HEAP)).toMatchObject({ bytes: 2552, attributed: 0 })
+  })
+
+  it("flameSvg prints bytes in B, kB and MB where the graph counts them", () => {
+    expect(Array.map([0, 999, 1500, 2_500_000, 3e9, -1500], (n) => Flame.amountText(n, "bytes"))).toEqual([
+      "0 B",
+      "999 B",
+      "1.5 kB",
+      "2.5 MB",
+      "3 GB",
+      "-1.5 kB"
+    ])
+    const svg = Flame.flameSvg(Flame.stitchAlloc(SPANS, HEAP).root, { unit: "bytes", counts: "sample", title: "Bytes" })
+    expect(svg).toContain("2.55 kB (100%), self 0 B, 7 sample(s)")
+    expect(svg).not.toMatch(/ ms\b/)
+  })
+})

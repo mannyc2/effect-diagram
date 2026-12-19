@@ -1,6 +1,7 @@
 /**
  * The `flamegraph` question (`./questions.ts`): where a run's time went span by span, as a tree, folded stacks, an SVG
- * or a speedscope file, and a CPU or heap profile's samples beside it.
+ * or a speedscope file; and a CPU or heap profile, V8's or JavaScriptCore's, as tables or laid over the run's spans
+ * as a flamegraph of its own.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
@@ -58,6 +59,11 @@ const FlameAnswer = Schema.Struct({
   samples: Schema.optionalKey(Schema.Array(SpanSamples)),
   heap: Schema.optionalKey(Schema.Array(HeapRow)),
   more: Schema.optionalKey(Schema.Int),
+  /** What a profile's flamegraph counts; a run's own counts milliseconds. */
+  unit: Schema.optionalKey(Schema.Literals(["ms", "bytes"])),
+  attribution: Schema.optionalKey(
+    Schema.Struct({ by: Schema.Literals(["time", "name"]), attributed: Schema.Finite, bytes: Schema.Finite })
+  ),
   ...Written.fields
 })
 type FlameAnswer = typeof FlameAnswer.Type
@@ -80,13 +86,17 @@ const FlameInput = Schema.Struct({
   ),
   speedscope: Schema.optionalKey(Schema.Boolean.annotate({ description: "speedscope's JSON, one profile a lane." })),
   cpuProfile: Schema.optionalKey(Schema.String.annotate({
-    description: "A V8 CPU profile (.cpuprofile, `dev profile run`) laid over the run's spans: each span's samples " +
-      "and the functions they were taken in, the most time first."
+    description: "A CPU profile (.cpuprofile, `dev profile run`; or JavaScriptCore's, from bun:jsc or Safari) laid " +
+      "over the run's spans: each span's samples and the functions they were taken in, the most time first. With " +
+      "`stitch`, `svg` or `folded`, as a flamegraph of the spans and the functions under them."
   })),
   heapProfile: Schema.optionalKey(Schema.String.annotate({
-    description:
-      "A V8 sampling heap profile (.heapprofile from `node --heap-prof`, `dev profile vitest --heap`): the " +
-      "functions that allocated the most bytes. It needs no run."
+    description: "A sampling heap profile (.heapprofile from `node --heap-prof`, `dev profile vitest --heap`): the " +
+      "functions that allocated the most bytes, which needs no run. With `stitch`, `svg` or `folded`, the bytes as a " +
+      "flamegraph of the run's spans, each function under the spans it allocated in."
+  })),
+  stitch: Schema.optionalKey(Schema.Boolean.annotate({
+    description: "The profile named as a flamegraph of the run's spans, in place of its table."
   })),
   depth: Schema.optionalKey(Schema.Natural.annotate({ description: "How deep the tree goes (6)." })),
   width: Schema.optionalKey(Schema.Natural.annotate({ description: "The SVG's width in pixels." })),
@@ -100,16 +110,50 @@ type FlameInput = typeof FlameInput.Type
 /** The most rows a profile's answer holds unless `limit` says. */
 const PROFILE_ROWS = 40
 
-/** The profile in `file` (`Profiles.decode`): one that is not there, or is no V8 profile, an answer that says so. */
+/** The profile in `file` (`Profiles.decode`): one that is not there, or is no profile, an answer that says so. */
 const profileAt = Effect.fn("effect-diagram/dev/profileAt")(function*(file: string) {
   const fs = yield* FileSystem.FileSystem
   const text = yield* Effect.mapError(fs.readFileString(file), unreadable(`no profile to read at ${file}`))
-  return yield* Effect.mapError(Profiles.decode(text), unreadable(`${file} is no V8 profile`))
+  return yield* Effect.mapError(Profiles.decode(text), unreadable(`${file} is no profile`))
 })
 
 /** A profile that is not of the kind a field takes, as the answer that says so. */
 const wrongKind = (field: string, file: string, wanted: string) =>
   new Unanswered({ message: `flamegraph: ${field} takes ${wanted}, and ${file} is not one`, reason: "input" })
+
+/** Whether a profile is asked for as a flamegraph, and not as its table. */
+const isStitched = (input: FlameInput): boolean => input.stitch === true || input.svg === true || input.folded === true
+
+/** A flamegraph of a profile's as a person reads it: each frame's share of the whole and its amount. */
+const showProfile = (node: Flame.FlameNode, unit: Flame.Unit, whole: number, depth = 0): ReadonlyArray<string> => [
+  `${String.padStart(6)((whole > 0 ? (100 * node.total) / whole : 0).toFixed(1))}%  ${
+    String.repeat(depth)("  ")
+  }${node.name}  ${Flame.amountText(node.total, unit)}`,
+  ...Array.flatMap(node.children, (child) => showProfile(child, unit, whole, depth + 1))
+]
+
+/** A profile's flamegraph in the form asked: folded stacks, an SVG, or its tree. */
+const flameAs = Effect.fnUntraced(
+  function*(input: FlameInput, root: Flame.FlameNode, unit: Flame.Unit, title: string) {
+    if (input.folded === true) {
+      const text = Flame.foldedFlame(root, { mode: input.mode, unit })
+      const lines = Array.filter(String.split(text, "\n"), String.isNonEmpty).length
+      return { format: "folded" as const, unit, ...yield* written(input.out, text, lines) }
+    }
+    if (input.svg === true) {
+      const text = Flame.flameSvg(root, {
+        title,
+        unit,
+        counts: "sample",
+        ...(input.width === undefined ? {} : { width: input.width })
+      })
+      return { format: "svg" as const, unit, ...yield* written(input.out, text, root.count) }
+    }
+    const tree = pruned(root, input.depth ?? 6)
+    const text = Array.join(showProfile(tree, unit, tree.total), "\n")
+    return { format: "tree" as const, unit, root: tree, ...yield* written(input.out, text, root.count) }
+  }
+)
 
 /** A CPU profile laid over the run's spans: each span's samples, the most time first (`Flame.stitchCpu`). */
 const cpuOf = Effect.fn("effect-diagram/dev/cpuOf")(function*(input: FlameInput, file: string) {
@@ -117,9 +161,12 @@ const cpuOf = Effect.fn("effect-diagram/dev/cpuOf")(function*(input: FlameInput,
   if ("head" in profile || "snapshot" in profile) {
     return yield* wrongKind("cpuProfile", file, "a CPU profile (.cpuprofile)")
   }
+  const run = yield* load(input.from)
+  if (isStitched(input)) {
+    return yield* flameAs(input, Flame.cpuFlame(run.spans, profile, { meta: run.meta }), "ms", `CPU time, ${run.run}`)
+  }
   // The run's clock anchor (`Flame.CLOCK_WALL_MS`, `Flame.CLOCK_MONOTONIC_US` in its meta) lines the profile up with
   // its spans; a run without one is lined up by its earliest span.
-  const run = yield* load(input.from)
   const rows = Flame.stitchCpu(run.spans, profile, { meta: run.meta })
   const shown = Array.take(rows, input.limit ?? PROFILE_ROWS)
   const text = Text.table(
@@ -146,6 +193,12 @@ const heapOf = Effect.fn("effect-diagram/dev/heapOf")(function*(input: FlameInpu
   const profile = yield* profileAt(file)
   if (!("head" in profile)) {
     return yield* wrongKind("heapProfile", file, "a sampling heap profile (node --heap-prof; Bun's is a snapshot)")
+  }
+  if (isStitched(input)) {
+    const run = yield* load(input.from)
+    const { root, ...attribution } = Flame.stitchAlloc(run.spans, profile, { meta: run.meta })
+    const drawn = yield* flameAs(input, root, "bytes", `Bytes allocated, ${run.run}`)
+    return { ...drawn, attribution }
   }
   const all = Flame.heapTop(profile, globalThis.Number.MAX_SAFE_INTEGER)
   const shown = Array.take(all, input.limit ?? PROFILE_ROWS)
@@ -211,9 +264,10 @@ export const flamegraph = question({
   writes: "out",
   description: "Where the run's time went, span by span: a flamegraph whose frames are span names, same-name " +
     "siblings merged along each stack. A tree by default; folded stacks, an SVG or a speedscope file when asked. " +
-    "`diff` makes it differential, from this run to another. `cpuProfile` lays a V8 CPU profile over the spans " +
-    "(each span's samples and the functions they were taken in); `heapProfile` says which functions allocated the " +
-    "most of a sampling heap profile's bytes.",
+    "`diff` makes it differential, from this run to another. `cpuProfile` lays a CPU profile, V8's or " +
+    "JavaScriptCore's, over the spans (each span's samples and the functions they were taken in); `heapProfile` says " +
+    "which functions allocated the most of a sampling heap profile's bytes; `stitch` makes either a flamegraph of " +
+    "the spans.",
   input: FlameInput,
   output: FlameAnswer,
   run: flameOf,

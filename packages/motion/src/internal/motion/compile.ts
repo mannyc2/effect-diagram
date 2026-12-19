@@ -619,15 +619,6 @@ export const sourceWith = (source: Source, options: Partial<Motion.TimelineOptio
   options: { ...source.options, ...options }
 })
 
-/** The clips' ids and windows of a timeline, as compiled; for one built from steps, each top-level step's. */
-export const clipsOf = (
-  tl: Motion.Timeline
-): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> => {
-  const placed = placedOf(tl)
-  const inside = insideOf(placed)
-  return inside.meta.clips ?? Array.map(placed.windows, (w, i) => ({ id: `${i}:${tl.steps[i]?._tag ?? "step"}`, ...w }))
-}
-
 /** A timeline from its spec, compiled as the clip constructors compile: each clip spec the node it is. */
 export const fromSpec = (spec: Spec): Motion.Timeline =>
   compile({

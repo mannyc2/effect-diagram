@@ -199,6 +199,18 @@ export const placedOf = (m: Motion.Timeline): Placed => (isPlaced(m) ? m : timel
 /** What a placed timeline keeps; for any other, what placing its steps again gives. */
 export const insideOf = (m: Motion.Timeline): Inside => (isPlaced(m) ? m : timeline(m.steps))[INSIDE]
 
+/**
+ * The clips' ids and windows of a timeline, as compiled; for one built from steps, each top-level step's. One for each
+ * top-level step either way, in their order, so a step's place (`Spot.top`) is its clip's.
+ */
+export const clipsOf = (
+  tl: Motion.Timeline
+): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> => {
+  const placed = placedOf(tl)
+  return placed[INSIDE].meta.clips ??
+    Array.map(placed.windows, (w, i) => ({ id: `${i}:${tl.steps[i]?._tag ?? "step"}`, ...w }))
+}
+
 /** Each top-level step's window: a leaf's own (a show's as its transition made it), a group's from its leaves. */
 const windowsOf = (
   steps: ReadonlyArray<Motion.Step>,

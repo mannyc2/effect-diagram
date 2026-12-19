@@ -4,8 +4,10 @@
  * and merges first; each pair tweens along the curve (a spring's curve when `spring` is given), entering marks fade in
  * (staggered when asked) and leaving ones fade out, and the canvas moves from the one size to the other. Shapes morph
  * with every corner kept, windings matched and missing contours grown from a point; transforms and the camera move
- * in polar form; colours written out blend in premultiplied OKLab (OKLCH when asked), a palette token or a dash
- * change cross-fades two copies. At and after its end a transition is `to` itself.
+ * in polar form; colours blend in premultiplied OKLab (OKLCH when asked), a palette token's as each palette reads it; a
+ * text whose words change draws both in the box the two mix to. A pair is drawn by the engine `Morph.between` blends
+ * by, so the two draw it alike; a change no blend makes (a dash, an effect, a gradient, a clip) cross-fades two copies.
+ * At and after its end a transition is `to` itself.
  *
  * `reduced` is the form for `prefers-reduced-motion`: what stays put stays, and everything else cross-fades over a
  * short fade. Motion, drag and board all take these options.

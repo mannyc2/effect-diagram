@@ -43,6 +43,7 @@ const blended = (
   ms: ReadonlyArray<Matrix>,
   ws: ReadonlyArray<number>,
   options: TransformOptions | undefined,
+  at: number | undefined,
   read: () => ReadonlyArray<Polar> | undefined
 ): Matrix => {
   let sum = 0
@@ -52,7 +53,7 @@ const blended = (
   const one = sole(ws, ms.length)
   if (one !== undefined) return ms[one] ?? first
   const parts = options?.transform === "matrix" ? undefined : read()
-  return parts === undefined ? entries(ms, ws, sum) : polarMean(parts, ms, ws, sum, options)
+  return parts === undefined ? entries(ms, ws, sum) : polarMean(parts, ms, ws, sum, options, at)
 }
 
 /**
@@ -63,11 +64,18 @@ export const blendMatrices = (
   ms: ReadonlyArray<Matrix>,
   ws: ReadonlyArray<number>,
   options?: TransformOptions
-): Matrix => blended(ms, ws, options, () => polars(ms))
+): Matrix => blended(ms, ws, options, options?.anchor, () => polars(ms))
 
-/** `blendMatrices` of transforms already taken apart (`apart`): the same blend, with nothing decomposed. */
-export const blendApart = (all: Apart, ws: ReadonlyArray<number>, options?: TransformOptions): Matrix =>
-  blended(all.ms, ws, options, () => all.parts)
+/**
+ * `blendMatrices` of transforms already taken apart (`apart`): the same blend, with nothing decomposed, its turns
+ * unwrapped about the transform at `anchor` (the options' unless given).
+ */
+export const blendApart = (
+  all: Apart,
+  ws: ReadonlyArray<number>,
+  options?: TransformOptions,
+  anchor: number | undefined = options?.anchor
+): Matrix => blended(all.ms, ws, options, anchor, () => all.parts)
 
 /** The one transform of nonzero weight, when only one has any: it is the blend, exactly. */
 const sole = (ws: ReadonlyArray<number>, n: number): number | undefined => {
@@ -97,9 +105,10 @@ const polarMean = (
   ms: ReadonlyArray<Matrix>,
   ws: ReadonlyArray<number>,
   sum: number,
-  options: TransformOptions | undefined
+  options: TransformOptions | undefined,
+  at: number | undefined
 ): Matrix => {
-  const anchor = parts[options?.anchor ?? 0] ?? parts[0]
+  const anchor = parts[at ?? 0] ?? parts[0]
   const base = anchor?.r ?? 0
   const literal = options?.rotation === "literal"
   let r = 0

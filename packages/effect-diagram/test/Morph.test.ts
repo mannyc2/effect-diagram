@@ -427,7 +427,9 @@ describe("Morph.between, its ids", () => {
   it("a text kept legible by a crossfade draws its second colour under a name no mark has", () => {
     // "title" black, then white, on a grey card (#777777: black reads 4.69 on it and white 4.48, so its floor is
     // 4.48). Halfway it mixes to a grey of OKLab lightness 0.5, which reads 1.34 there, so the guard draws it black
-    // and white, at 0.5 each. "title~1" is a subtitle of the author's: the white is "title~2".
+    // and white. At even shares the two read 1.65 together: black, the earlier of two alike, keeps its name and the
+    // most of it, the white over it no more than leaves the two at 4.48 (#070707 reads 4.50 and #080808 4.47, so 7 of
+    // 255, 0.0275). "title~1" is a subtitle of the author's: the white is "title~2".
     const card: Scene.Mark = { ...rect("card", "nodes/card"), width: 200, height: 100, paint: { fill: "#777777" } }
     const title = (fill: string) => ({ ...text("title", { lines: ["Draft"], widths: [30] }), paint: { fill } })
     const sub = text("title~1", { lines: ["v2"], widths: [12], y: 40 })
@@ -435,12 +437,16 @@ describe("Morph.between, its ids", () => {
     const a = drawing("#000000")
     const b = drawing("#ffffff")
     const mid = Morph.between(a, b, 0.5, { contrast: { min: 4.5, policy: "crossfade" } })
-    expect(Array.map(mid.marks, (m) => [m.id, m.paint?.fill, r(m.paint?.opacity ?? 1)])).toEqual([
-      ["card", "#777777", 1],
-      ["title", "#000000", 0.5],
-      ["title~2", "#ffffff", 0.5],
-      ["title~1", undefined, 1]
+    expect(Array.map(mid.marks, (m) => [m.id, m.paint?.fill])).toEqual([
+      ["card", "#777777"],
+      ["title", "#000000"],
+      ["title~2", "#ffffff"],
+      ["title~1", undefined]
     ])
+    const white = mid.marks[2]?.paint?.opacity ?? 1
+    expect(mid.marks[1]?.paint?.opacity).toBe(1)
+    expect(white).toBeGreaterThan(0.02)
+    expect(white).toBeLessThan(0.03)
   })
 
   it("matched by part, a text crossfading from one id to another names its copy past every mark's id", () => {

@@ -303,6 +303,12 @@ export interface Finding {
   readonly start: number
   readonly end: number
   readonly problem: Problem.Problem
+  /**
+   * The id of the clip active at or responsible for this finding, if any: the clip whose step names what nothing has;
+   * for a problem the frames show, the clip at work as it first shows, one acting on the mark before a camera's, and a
+   * camera's before the show's. The ids are `Motion.windows`'; a film's findings have none.
+   */
+  readonly clipId?: string | undefined
 }
 
 // ── Shared kit ──────────────────────────────────────────────────────────────────────────────────────

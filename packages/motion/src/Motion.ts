@@ -142,7 +142,8 @@ export const sequence = (...steps: ReadonlyArray<Step>): Step => ({ _tag: "Seque
  * A timeline's problems with the times they show (`Finding`): text a camera shrinks under `minText` (11 px unless
  * given) or pushes outside the safe area (the timeline's frame's safe box unless given), from frames taken at `fps`
  * (10 unless given) and at every step's start and end; and presets, targets and cue words that name nothing. Text
- * wholly outside the frame (a camera crops it away) is not checked, as a film's is not. Plain.
+ * wholly outside the frame (a camera crops it away) is not checked, as a film's is not. Each names the clip behind it
+ * (`Finding.clipId`). Plain.
  *
  * A film's (an Effect, as its frames are): the same checks on its frames, taken at `fps` and on every line's moments,
  * contacts and the ends of its moves, of the text a viewer sees (some of it in the frame), the safe area the whole
@@ -424,7 +425,7 @@ export const add: {
  */
 export const windows = (
   timeline: Timeline
-): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> => Compiled.clipsOf(timeline)
+): ReadonlyArray<{ readonly id: string; readonly start: number; readonly end: number }> => Timelines.clipsOf(timeline)
 
 /** A label at `at` (the end unless given): a time `Position.atLabel` names. */
 export const label: {

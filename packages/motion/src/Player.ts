@@ -127,7 +127,7 @@ interface Model {
 
 const modelOf = (spec: Source, m: Omit<Model, "spec" | "timeline" | "clips">): Model => {
   const timeline = Compiled.compile(spec)
-  return { ...m, spec, timeline, clips: Compiled.clipsOf(timeline) }
+  return { ...m, spec, timeline, clips: Timelines.clipsOf(timeline) }
 }
 
 const stateOf = (m: Model): PlaybackState => ({

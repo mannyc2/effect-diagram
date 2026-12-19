@@ -1,71 +1,20 @@
 /**
  * One mark's geometry blended across weighted peers: a box, an ellipse, an outline of as many points, an icon's
  * place and size, a text's drawn box (across the peers that are one text with it), an image's box, corners and focus.
+ * Each mark is read once into the numbers its kind is drawn by (`geometryOf`), so a frame only takes their means.
  * Paint and transforms are blended apart (`paint.ts`, `matrix.ts`); texts that are not one text cross-fade
  * (`text.ts`). Plain.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
-import * as Option from "effect/Option"
 
 type Mark = Scene.Mark
-
-/** A weighted mean of what `get` reads off each peer, `fb` when none has it. */
-export const avg = <A>(list: ReadonlyArray<readonly [A, number]>, get: (x: A) => number | undefined, fb: number) => {
-  let sum = 0
-  let ws = 0
-  for (const [o, w] of list) {
-    const v = get(o)
-    if (v !== undefined) {
-      sum = sum + v * w
-      ws = ws + w
-    }
-  }
-  return Option.getOrElse(Number.divide(sum, ws), () => fb)
-}
 
 /** Whether two outlines have as many contours, each with as many numbers. */
 export const sameCounts = (a: Scene.Outline, b: Scene.Outline): boolean =>
   a.contours.length === b.contours.length &&
   Array.every(a.contours, (c, k) => c.points.length === (b.contours[k]?.points.length ?? -1))
-
-/** An image's box, corners and focus across its peers that are images: the focus pans. */
-const imageMix = (base: Scene.Image, peers: ReadonlyArray<readonly [Mark, number]>): Scene.Image => {
-  const is = Array.filter(peers, (e): e is readonly [Scene.Image, number] => e[0]._tag === "Image")
-  const f = (k: "x" | "y" | "width" | "height") => avg(is, (o) => o[k], base[k])
-  const has = (k: "radius" | "focus") => base[k] !== undefined || Array.some(is, ([o]) => o[k] !== undefined)
-  const focus = (k: 0 | 1) => avg(is, (o) => o.focus?.[k] ?? 0.5, base.focus?.[k] ?? 0.5)
-  return {
-    ...base,
-    x: f("x"),
-    y: f("y"),
-    width: f("width"),
-    height: f("height"),
-    ...(has("radius") && { radius: avg(is, (o) => o.radius ?? 0, base.radius ?? 0) }),
-    ...(has("focus") && { focus: [focus(0), focus(1)] })
-  }
-}
-
-/** A path's points averaged across its peers that are paths of the same counts. */
-const pathMix = (base: Scene.Path, peers: ReadonlyArray<readonly [Mark, number]>): Scene.Path => {
-  // pattern-exception: PAT-04 — once per mark of every frame a transition makes (bench: frames of the motion bench's flowchart morph, 1440 to 390 px, 7.4% slower than 3f516fe6 through Effect's Array.filter and Array.some, 3.3% native)
-  /* oxlint-disable effecttsgo/prefer-effect-array */
-  const ps = peers.filter(
-    (e): e is readonly [Scene.Path, number] => e[0]._tag === "Path" && sameCounts(e[0].outline, base.outline)
-  )
-  return {
-    ...base,
-    outline: {
-      ...base.outline,
-      contours: base.outline.contours.map((c, k) => ({
-        ...c,
-        points: c.points.map((v, i) => avg(ps, (o) => o.outline.contours[k]?.points[i], v))
-      }))
-    }
-  }
-  /* oxlint-enable effecttsgo/prefer-effect-array */
-}
 
 /** Where a text's anchor sits along its widest line: 0 at its start, a half at its middle, 1 at its end. */
 const along = (t: Scene.Text) => (t.anchor === "start" ? 0 : t.anchor === "middle" ? 0.5 : 1)
@@ -95,80 +44,10 @@ const sameBox = (a: Scene.Text, b: Scene.Text): boolean =>
 const LINE_HEIGHT = 1.25
 
 /**
- * A text across peers that are one text with it (`sameText`) in other boxes: its drawn box mixed (its left edge and
- * width, its baseline, each line's width, its size and its line height in px, each by weight) and anchored as `base`
- * is, at its anchor's place across that box, so it slides and grows, drawn once. Where `base`'s anchor goes over to
- * another (one line: `sameText`), the box it is drawn in stays put.
- */
-const textMix = (base: Scene.Text, ts: ReadonlyArray<readonly [Scene.Text, number]>): Scene.Text => {
-  const size = avg(ts, (o) => o.font.size, base.font.size)
-  const px = (o: Scene.Text) => (o.font.lineHeight ?? LINE_HEIGHT) * o.font.size
-  const lineHeight = Array.some(ts, ([o]) => o.font.lineHeight !== undefined) && size > 0
-    ? { lineHeight: avg(ts, px, px(base)) / size }
-    : undefined
-  const left = avg(ts, (o) => o.x - along(o) * widest(o), base.x - along(base) * widest(base))
-  return {
-    ...base,
-    x: left + along(base) * avg(ts, widest, widest(base)),
-    y: avg(ts, (o) => o.y, base.y),
-    widths: Array.map(base.widths, (w, i) => avg(ts, (o) => o.widths[i], w)),
-    font: { ...base.font, size, ...lineHeight }
-  }
-}
-
-/** Blends one mark's numeric geometry across weighted peers (its transform is blended apart). */
-export const mixMarks = (base: Mark, peers: ReadonlyArray<readonly [Mark, number]>): Mark => {
-  // pattern-exception: PAT-04 — once per mark of every frame a transition makes (bench: frames of the motion bench's flowchart morph, 1440 to 390 px, 7.4% slower than 3f516fe6 through Effect's Array.filter and Array.some, 3.3% native)
-  /* oxlint-disable effecttsgo/prefer-effect-array */
-  switch (base._tag) {
-    case "Rect": {
-      const rs = peers.filter((e): e is readonly [Scene.Rect, number] => e[0]._tag === "Rect")
-      const f = (k: "x" | "y" | "width" | "height") => avg(rs, (o) => o[k], base[k])
-      const hasR = base.radius !== undefined || rs.some(([o]) => o.radius !== undefined)
-      return {
-        ...base,
-        x: f("x"),
-        y: f("y"),
-        width: f("width"),
-        height: f("height"),
-        ...(hasR && { radius: avg(rs, (o) => o.radius ?? 0, base.radius ?? 0) })
-      }
-    }
-    case "Image":
-      return imageMix(base, peers)
-    case "Ellipse": {
-      const es = peers.filter((e): e is readonly [Scene.Ellipse, number] => e[0]._tag === "Ellipse")
-      const f = (k: "cx" | "cy" | "rx" | "ry") => avg(es, (o) => o[k], base[k])
-      return { ...base, cx: f("cx"), cy: f("cy"), rx: f("rx"), ry: f("ry") }
-    }
-    case "Path":
-      return pathMix(base, peers)
-    case "Icon": {
-      const is = peers.filter((e): e is readonly [Scene.Icon, number] => e[0]._tag === "Icon")
-      return {
-        ...base,
-        x: avg(is, (o) => o.x, base.x),
-        y: avg(is, (o) => o.y, base.y),
-        size: avg(is, (o) => o.size, base.size)
-      }
-    }
-    case "Text": {
-      const ts = peers.filter((e): e is readonly [Scene.Text, number] => e[0]._tag === "Text" && sameText(e[0], base))
-      return ts.every(([o]) => sameBox(o, base))
-        ? { ...base, x: avg(ts, (o) => o.x, base.x), y: avg(ts, (o) => o.y, base.y) }
-        : textMix(base, ts)
-    }
-    default:
-      return base satisfies never
-  }
-  /* oxlint-enable effecttsgo/prefer-effect-array */
-}
-
-/**
  * A mark with no size under 0: a box, a corner, an ellipse, an icon or a text (its lines' widths, its size and its line
  * height) a curve shrinks past nothing stays nothing.
  */
-export const floored = (m: Mark): Mark => {
+const floored = (m: Mark): Mark => {
   switch (m._tag) {
     case "Rect":
     case "Image":
@@ -219,4 +98,221 @@ export const identity = (m: Shape) => {
       return rest
     }
   }
+}
+
+/** A mark's geometry read to be blended at any weights, one for each mark it was read from (those it can blend with). */
+export interface Geometry {
+  /** The base laid at the weighted mean of those marks' geometry; the base itself where none of it changes. */
+  readonly at: (weights: ReadonlyArray<number>) => Mark
+}
+
+/** The marks `is` holds for, each with its place among them all. */
+const peersOf = <M extends Mark>(
+  marks: ReadonlyArray<Mark>,
+  is: (m: Mark) => m is M
+): readonly [peers: ReadonlyArray<M>, places: ReadonlyArray<number>] => {
+  const peers: Array<M> = []
+  const places: Array<number> = []
+  for (const [j, m] of marks.entries()) {
+    if (!is(m)) continue
+    peers.push(m)
+    places.push(j)
+  }
+  return [peers, places]
+}
+
+/** Lists of as many numbers alike. */
+export const sameNumbers = (a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean =>
+  a === b || (a.length === b.length && Array.every(a, (v, i) => v === b[i]))
+
+/**
+ * Lists of as many numbers averaged by the weights at their `places`, number by number: `own`, the base's, when those
+ * weights sum to nothing.
+ */
+export const meanOf = (
+  lists: ReadonlyArray<ReadonlyArray<number>>,
+  places: ReadonlyArray<number>,
+  weights: ReadonlyArray<number>,
+  own: ReadonlyArray<number>
+): ReadonlyArray<number> => {
+  // Plain loops: per number of every mark of every frame (bench/micro `stage2`, "a frame").
+  let total = 0
+  for (const j of places) total += weights[j] ?? 0
+  if (total === 0) return own
+  const out: Array<number> = []
+  for (let i = 0; i < own.length; i++) {
+    let sum = 0
+    for (let k = 0; k < lists.length; k++) sum += (lists[k]?.[i] ?? 0) * (weights[places[k] ?? 0] ?? 0)
+    // Weights that sum to one divide by nothing, so either end lands on its own numbers exactly.
+    out.push(total === 1 ? sum : sum / total)
+  }
+  return out
+}
+
+/** The geometry of `peers`, each read into numbers by `read`, laid on the base by `lay`. */
+const numeric = <M extends Mark>(
+  base: M,
+  [peers, places]: readonly [peers: ReadonlyArray<M>, places: ReadonlyArray<number>],
+  read: (m: M) => ReadonlyArray<number>,
+  lay: (v: ReadonlyArray<number>) => Mark
+): Geometry => {
+  const own = read(base)
+  const lists = Array.map(peers, read)
+  if (Array.every(lists, (l) => sameNumbers(l, own))) return { at: () => base }
+  return {
+    at: (weights) => {
+      const m = lay(meanOf(lists, places, weights, own))
+      // Only a curve past an end, a weight under 0, can take a size under 0.
+      for (const w of weights) if (w < 0) return floored(m)
+      return m
+    }
+  }
+}
+
+/** A path's points, contour by contour across the paths of its counts; a contour that does not change is kept. */
+const pathGeometry = (base: Scene.Path, marks: ReadonlyArray<Mark>): Geometry => {
+  const [peers, places] = peersOf(
+    marks,
+    (m): m is Scene.Path => m._tag === "Path" && sameCounts(m.outline, base.outline)
+  )
+  const contours = Array.map(base.outline.contours, (c, k) => {
+    const lists = Array.map(peers, (o) => o.outline.contours[k]?.points ?? c.points)
+    return { c, lists, still: Array.every(lists, (l) => sameNumbers(l, c.points)) }
+  })
+  if (Array.every(contours, (c) => c.still)) return { at: () => base }
+  return {
+    at: (weights) => ({
+      ...base,
+      outline: {
+        ...base.outline,
+        contours: Array.map(
+          contours,
+          ({ c, lists, still }) => still ? c : { ...c, points: meanOf(lists, places, weights, c.points) }
+        )
+      }
+    })
+  }
+}
+
+/**
+ * A text across the texts that are one text with it (`sameText`): moved, where they have one box (`sameBox`); else its
+ * drawn box mixed (its left edge and width, its baseline, its size, its line height in px and each line's width, each
+ * by weight) and anchored as `base` is, at its anchor's place across that box, so it slides and grows, drawn once.
+ * Where `base`'s anchor goes over to another (one line: `sameText`), the box it is drawn in stays put.
+ */
+const textGeometry = (base: Scene.Text, marks: ReadonlyArray<Mark>): Geometry => {
+  const held = peersOf(marks, (m): m is Scene.Text => m._tag === "Text" && sameText(m, base))
+  if (Array.every(held[0], (o) => sameBox(o, base))) {
+    return numeric(base, held, (o) => [o.x, o.y], (v) => ({ ...base, x: v[0] ?? base.x, y: v[1] ?? base.y }))
+  }
+  const spaced = Array.some(held[0], (o) => o.font.lineHeight !== undefined)
+  return numeric(
+    base,
+    held,
+    (o) => [
+      o.x - along(o) * widest(o),
+      widest(o),
+      o.y,
+      o.font.size,
+      (o.font.lineHeight ?? LINE_HEIGHT) * o.font.size,
+      ...Array.map(base.widths, (w, i) => o.widths[i] ?? w)
+    ],
+    (v) => {
+      const size = v[3] ?? base.font.size
+      return {
+        ...base,
+        x: (v[0] ?? 0) + along(base) * (v[1] ?? 0),
+        y: v[2] ?? base.y,
+        widths: Array.drop(v, 5),
+        font: { ...base.font, size, ...(spaced && size > 0 && { lineHeight: (v[4] ?? 0) / size }) }
+      }
+    }
+  )
+}
+
+/** An image's box, corners and focus across the images: the focus pans. */
+const imageGeometry = (base: Scene.Image, marks: ReadonlyArray<Mark>): Geometry => {
+  const held = peersOf(marks, (m): m is Scene.Image => m._tag === "Image")
+  const rounded = Array.some(held[0], (o) => o.radius !== undefined)
+  const aimed = Array.some(held[0], (o) => o.focus !== undefined)
+  return numeric(
+    base,
+    held,
+    (o) => [o.x, o.y, o.width, o.height, o.radius ?? 0, o.focus?.[0] ?? 0.5, o.focus?.[1] ?? 0.5],
+    (v) => ({
+      ...base,
+      x: v[0] ?? base.x,
+      y: v[1] ?? base.y,
+      width: v[2] ?? base.width,
+      height: v[3] ?? base.height,
+      ...(rounded && { radius: v[4] ?? 0 }),
+      ...(aimed && { focus: [v[5] ?? 0.5, v[6] ?? 0.5] as const })
+    })
+  )
+}
+
+/** `base`'s geometry across `marks` (itself among them), each mark read once (its transform is blended apart). */
+export const geometryOf = (base: Mark, marks: ReadonlyArray<Mark>): Geometry => {
+  switch (base._tag) {
+    case "Rect": {
+      const held = peersOf(marks, (m): m is Scene.Rect => m._tag === "Rect")
+      const rounded = Array.some(held[0], (o) => o.radius !== undefined)
+      return numeric(base, held, (o) => [o.x, o.y, o.width, o.height, o.radius ?? 0], (v) => ({
+        ...base,
+        x: v[0] ?? base.x,
+        y: v[1] ?? base.y,
+        width: v[2] ?? base.width,
+        height: v[3] ?? base.height,
+        ...(rounded && { radius: v[4] ?? 0 })
+      }))
+    }
+    case "Ellipse":
+      return numeric(
+        base,
+        peersOf(marks, (m): m is Scene.Ellipse => m._tag === "Ellipse"),
+        (o) => [o.cx, o.cy, o.rx, o.ry],
+        (v) => ({ ...base, cx: v[0] ?? base.cx, cy: v[1] ?? base.cy, rx: v[2] ?? base.rx, ry: v[3] ?? base.ry })
+      )
+    case "Path":
+      return pathGeometry(base, marks)
+    case "Icon":
+      return numeric(
+        base,
+        peersOf(marks, (m): m is Scene.Icon => m._tag === "Icon"),
+        (o) => [o.x, o.y, o.size],
+        (v) => ({ ...base, x: v[0] ?? base.x, y: v[1] ?? base.y, size: v[2] ?? base.size })
+      )
+    case "Image":
+      return imageGeometry(base, marks)
+    case "Text":
+      return textGeometry(base, marks)
+    default:
+      return base satisfies never
+  }
+}
+
+/**
+ * `o` with no key written undefined: itself when it has none. A key a drawing writes undefined is a key left out, and a
+ * scene's Schema refuses it written.
+ */
+export const defined = <A extends object>(o: A): A => {
+  let out: A | undefined
+  for (const k in o) {
+    if (o[k] === undefined) Reflect.deleteProperty(out ??= { ...o }, k)
+  }
+  return out ?? o
+}
+
+/** A mark with no key written undefined (`defined`), nor its paint, pose, clip or font one; itself when none is. */
+export const tidy = (mark: Mark): Mark => {
+  const m = defined(mark)
+  const paint = m.paint === undefined ? undefined : defined(m.paint)
+  const pose = m.pose === undefined ? undefined : defined(m.pose)
+  const clip = m.clip === undefined ? undefined : defined(m.clip)
+  const own: Mark = paint === m.paint && pose === m.pose && clip === m.clip
+    ? m
+    : { ...m, ...(paint && { paint }), ...(pose && { pose }), ...(clip && { clip }) }
+  if (own._tag !== "Text") return own
+  const font = defined(own.font)
+  return font === own.font ? own : { ...own, font }
 }

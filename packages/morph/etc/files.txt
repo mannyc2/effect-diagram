@@ -12,6 +12,8 @@ dist/internal/morph/blend.d.ts
 dist/internal/morph/blend.js
 dist/internal/morph/curve.d.ts
 dist/internal/morph/curve.js
+dist/internal/morph/engine.d.ts
+dist/internal/morph/engine.js
 dist/internal/morph/marks.d.ts
 dist/internal/morph/marks.js
 dist/internal/morph/matrix.d.ts
@@ -22,6 +24,8 @@ dist/internal/morph/paint.d.ts
 dist/internal/morph/paint.js
 dist/internal/morph/pair.d.ts
 dist/internal/morph/pair.js
+dist/internal/morph/pose.d.ts
+dist/internal/morph/pose.js
 dist/internal/morph/text.d.ts
 dist/internal/morph/text.js
 dist/internal/morph/tween.d.ts

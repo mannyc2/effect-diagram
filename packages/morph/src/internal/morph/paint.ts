@@ -1,8 +1,9 @@
 /**
  * Paint blended: a colour written out blends with another in premultiplied OKLab (`Color.mixMany`), or along an OKLCH
  * hue arc when a two-way blend asks; a palette token, read through the palettes, blends as its light and its dark
- * colour apart, under a token of the mix (`tokenMix`); and the contrast guard, which keeps a text's colour legible
- * against the fill under it while both blend, in the light palette and the dark. Plain.
+ * colour apart, under a token of the mix (`tokenMix`); the ink a text or an icon is drawn in where it names no fill;
+ * and the contrast guard, which keeps a text's colour legible against the fill under it while both blend, in the light
+ * palette and the dark. Plain.
  */
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -16,7 +17,7 @@ type Mark = Scene.Mark
 /** The colour space a blend takes: premultiplied OKLab, or (two-way only) OKLCH the shorter or longer way round. */
 export type Space = "oklab" | "oklch-shorter" | "oklch-longer"
 
-/** How a text keeps its contrast while it blends: `hold` keeps the more legible colour, `crossfade` fades the two. */
+/** How a text keeps its contrast while it blends: `hold` holds its one colour, `crossfade` fades its colours over. */
 export interface Contrast {
   readonly min: number
   readonly policy: "hold" | "crossfade"
@@ -141,6 +142,21 @@ const hashOf = (text: string): number => {
   return h
 }
 
+/** What a text or an icon is filled with where its palette has no ink for it: black, SVG's own fill. */
+export const BLACK = "#000000"
+const WHITE = "#ffffff"
+
+/**
+ * The ink a mark is filled with where it names no fill, as the writers draw it (`describeMark`): its palette's `text`
+ * for a text, `text2` for an icon; none for any other mark, which is filled with nothing there.
+ */
+export const inkOf = (mark: Mark): string | undefined =>
+  mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
+
+/** An ink as a state draws it: its palette's token, or black where that palette lacks it. */
+export const inkIn = (ink: string, state: number, paints: Pick<Paints, "swatchIn">): string =>
+  paints.swatchIn(state, ink) === undefined ? BLACK : ink
+
 /** Whether two swatches read alike in the light palette and the dark. */
 const sameSwatch = (a: Scene.Swatch, b: Scene.Swatch): boolean =>
   a.light === b.light && (a.dark ?? a.light) === (b.dark ?? b.light)
@@ -151,7 +167,7 @@ const sameSwatch = (a: Scene.Swatch, b: Scene.Swatch): boolean =>
  * (`mix-1x2y3z`), so it travels as any token does, light and dark; a name a palette holds for another is passed over.
  */
 export const paintsOf = (
-  states: ReadonlyArray<Scene.Scene>,
+  states: ReadonlyArray<Pick<Scene.Scene, "palette">>,
   palette: Scene.Scene["palette"],
   mixes: Map<string, Scene.Swatch>
 ): Paints => {
@@ -300,24 +316,39 @@ export interface Guarded {
 const steadyOf = (drawn: number, presence: number | undefined): number =>
   presence === undefined || !(presence < 1) ? drawn : Math.min(1, drawn / presence)
 
+/** A text's contrast at each of its ends, in the light palette and the dark (none for an end on no fill that reads). */
+export type Ends = ReadonlyArray<readonly [light: number, dark: number]>
+
+/** The floor of a text whose ends stand so, in each palette: `min`, or the lowest end's own when that is under it. */
+export const floorsOf = (min: number, ends: Ends): Guarded["floor"] => ({
+  light: Array.reduce(ends, min, (f, [light]) => Math.min(f, light)),
+  dark: Array.reduce(ends, min, (f, [, dark]) => Math.min(f, dark))
+})
+
 /**
- * The floor of a text whose ends stand at contrasts `ends` (none when an end has no written fill under it): `min`,
- * or the lowest end's when that is under it.
+ * Black or white, the one a text in `colour` is held toward on `bg`: the one on its own side of the fill (black for a
+ * text darker than it) while that one can stand at `floor` there, else the other while it can, else whichever reads
+ * better. A text dark at both its ends so stays dark over a fill white reads better on, and one that goes from darker
+ * than its fill to lighter turns once, where its own side can hold the floor no longer.
  */
-export const floorOf = (min: number, ends: ReadonlyArray<number>): number =>
-  Array.reduce(ends, min, (f, r) => Math.min(f, r))
-
-const BLACK = "#000000"
-const WHITE = "#ffffff"
+const extremeOf = (colour: string, bg: string, floor: number, opacity: number): string => {
+  const black = seen(BLACK, bg, opacity)
+  const white = seen(WHITE, bg, opacity)
+  const text = ratio(colour, BLACK)
+  const fill = ratio(bg, BLACK)
+  if (text < fill && black >= floor) return BLACK
+  if (text > fill && white >= floor) return WHITE
+  return black >= white ? BLACK : WHITE
+}
 
 /**
- * `colour` taken toward black or white (whichever reads better on `bg` at `opacity`) just far enough to stand at `floor` on it,
- * drawn at `opacity`: itself when it does, and the extreme when even that falls short. Continuous in `colour` and `bg`
- * while the same extreme reads better, so a held text darkens or lightens as the fill under it changes.
+ * `colour` taken toward black or white (`extremeOf`) just far enough to stand at `floor` on `bg`, drawn at `opacity`:
+ * itself when it does, and the extreme when even that falls short. Continuous in `colour` and `bg` while the text
+ * keeps its side, so a held text darkens or lightens as the fill under it changes.
  */
 const legible = (colour: string, bg: string, floor: number, opacity: number): string => {
   if (seen(colour, bg, opacity) >= floor) return colour
-  const extreme = seen(BLACK, bg, opacity) >= seen(WHITE, bg, opacity) ? BLACK : WHITE
+  const extreme = extremeOf(colour, bg, floor, opacity)
   if (seen(extreme, bg, opacity) < floor) return extreme
   let lo = 0
   let hi = 1
@@ -343,51 +374,148 @@ export const namer = (taken: Set<string>) => (id: string): string => {
   return name
 }
 
+/** A palette's two readings of one fill, light and dark: what a text stands at in each. */
+type Both = readonly [light: string, dark: string]
+
+/** A colour as each palette reads it: a token's two, or a written one (or one that reads as none) as itself in both. */
+const bothOf = (value: string, paints: Pick<Paints, "swatchOf">): Both => {
+  const s = paints.swatchOf(value)
+  return s === undefined ? [value, value] : [s.light, s.dark ?? s.light]
+}
+
+/** Colours laid one over another in sRGB, as a browser composites them, each by its share of the whole. */
+const stacked = (colours: ReadonlyArray<string>, shares: ReadonlyArray<number>): string => {
+  let out = colours[0] ?? BLACK
+  let under = shares[0] ?? 0
+  for (let k = 1; k < colours.length; k++) {
+    const share = shares[k] ?? 0
+    under += share
+    if (share > 0) out = Color.over(colours[k] ?? BLACK, out, share / under)
+  }
+  return out
+}
+
+/** How many halvings find the shares two texts cross-fade at: to a 4096th of the way. */
+const HALVINGS = 12
+
+/**
+ * The shares texts in `colours`, each legible on `bg` alone, are drawn at to cross-fade by `weights` and still read:
+ * the weights themselves where the texts, one over another, stand at the floor, else as little toward the heaviest
+ * (the earlier of two alike) alone as they need to stand there. Two colours either side of the fill cannot cross it
+ * and be read, so theirs go over where they weigh alike instead.
+ */
+const sharesOf = (
+  colours: ReadonlyArray<Both>,
+  weights: ReadonlyArray<number>,
+  bg: Both,
+  floor: Guarded["floor"],
+  opacity: number
+): ReadonlyArray<number> => {
+  const sum = Array.reduce(weights, 0, (s, w) => s + Math.max(0, w))
+  const own = Array.map(weights, (w) => (sum > 0 ? Math.max(0, w) / sum : 1 / weights.length))
+  const top = Array.reduce(own, 0, (most, w, k) => (w > (own[most] ?? 0) ? k : most))
+  const toward = (q: number) => Array.map(own, (w, k) => (1 - q) * w + (k === top ? q : 0))
+  const alone = colours[top] ?? [BLACK, BLACK]
+  const reads = (side: 0 | 1, least: number, shares: ReadonlyArray<number>) =>
+    seen(stacked(Array.map(colours, (c) => c[side]), shares), bg[side], opacity) >=
+      Math.min(least, seen(alone[side], bg[side], opacity))
+  const legibly = (shares: ReadonlyArray<number>) => reads(0, floor.light, shares) && reads(1, floor.dark, shares)
+  if (legibly(own)) return own
+  let lo = 0
+  let hi = 1
+  for (let k = 0; k < HALVINGS; k++) {
+    const mid = (lo + hi) / 2
+    if (legibly(toward(mid))) hi = mid
+    else lo = mid
+  }
+  return toward(hi)
+}
+
+/** How a guarded text stands in a frame: its opacity there, the one its contrast is read at, and the fill under it. */
+interface Standing {
+  readonly drawn: number
+  readonly opacity: number
+  readonly under: Both
+}
+
+/**
+ * A text cross-faded through its colours: drawn once in each, taken legible alone, one over another at the shares that
+ * keep them legible together (`sharesOf`), all of them as opaque as the text is drawn. The one drawn most keeps the
+ * text's name and each other takes a new one; one with no share is not drawn.
+ */
+const crossfadedIn = (
+  m: Mark,
+  g: Guarded,
+  { drawn, opacity, under }: Standing,
+  paints: Pick<Paints, "swatchOf" | "tokenOf">,
+  named: (id: string) => string
+): ReadonlyArray<Mark> => {
+  const colours = Array.map(g.colours, ([c]): Both => {
+    const [light, dark] = bothOf(c, paints)
+    return [legible(light, under[0], g.floor.light, opacity), legible(dark, under[1], g.floor.dark, opacity)]
+  })
+  const shares = sharesOf(colours, Array.map(g.colours, ([, w]) => w), under, g.floor, opacity)
+  const top = Array.reduce(shares, 0, (most, s, k) => (s > (shares[most] ?? 0) ? k : most))
+  const out: Array<Mark> = []
+  let above = 0
+  // From the top down: a text under others shows through what they leave, so its own opacity makes up its share.
+  for (let k = colours.length - 1; k >= 0; k--) {
+    const share = shares[k] ?? 0
+    const [light, dark] = colours[k] ?? [BLACK, BLACK]
+    if (share > 0) {
+      out.push({
+        ...m,
+        id: k === top ? m.id : named(m.id),
+        paint: {
+          ...m.paint,
+          fill: light === dark ? light : paints.tokenOf({ light, dark }),
+          opacity: Math.min(1, (drawn * share) / Math.max(1e-9, 1 - drawn * above))
+        }
+      })
+    }
+    above += share
+  }
+  return Array.reverse(out)
+}
+
 /**
  * Texts kept legible: each guarded text whose blended colour, drawn at its opacity (at its steady state while it fades
  * in or out: `presence`), falls under its floor against the fill under it, in the light palette or the dark (a palette
- * token, a mix's too, the fill's as the text's, read as each palette reads it; a value that reads as no colour stands
- * at 1), is taken toward black or white just far enough to stand at the floor, in each palette apart, under a token of
- * the two where they differ (`hold`); or, when it blends between colours that differ, is drawn once in each of them,
- * faded by its weight, each after the first under a name no mark has, `id~1` and on (`crossfade`). A fading text's
- * opacity is never changed: it ramps as drawn.
+ * token, a mix's too, the fill's as the text's, read as each palette reads it; a text that names no fill, in its ink; a
+ * value that reads as no colour stands at 1), is taken toward black or white just far enough to stand at the floor, in
+ * each palette apart, under a token of the two where they differ (`hold`); or, when it blends between colours that
+ * differ, is drawn in each of them, one over another, at shares that keep them together at the floor, each but the one
+ * drawn most under a name no mark has, `id~1` and on (`crossfade`). A text's opacity is never changed: its copies
+ * together are as opaque as it is drawn, and a fading text ramps.
  */
 export const guard = (
   marks: ReadonlyArray<Mark>,
   texts: ReadonlyMap<string, Guarded>,
-  contrast: Contrast,
+  contrast: Pick<Contrast, "policy">,
   paints: Pick<Paints, "isToken" | "swatchOf" | "tokenOf">
 ): ReadonlyArray<Mark> => {
   if (texts.size === 0) return marks
   let fresh: ((id: string) => string) | undefined
+  const tokens = (k: string) => paints.isToken(k) || paints.swatchOf(k) !== undefined
   return Array.flatMap(marks, (m, i): ReadonlyArray<Mark> => {
     const g = m._tag === "Text" ? texts.get(m.id) : undefined
-    const fill = m.paint?.fill
-    if (g === undefined || fill === undefined) return [m]
-    const under = background(marks, i, (k) => paints.isToken(k) || paints.swatchOf(k) !== undefined)
-    const bg = under === undefined ? undefined : paints.swatchOf(under)
-    const swatch = paints.swatchOf(fill) ?? { light: fill }
-    const light = swatch.light
-    const dark = swatch.dark ?? swatch.light
-    const drawn = m.paint?.opacity ?? 1
     // A text the frame does not draw yet (or any more) reads as nothing: no colour to hold.
-    if (bg === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
-    const op = steadyOf(drawn, g.presence)
-    const bl = bg.light
-    const bd = bg.dark ?? bg.light
-    if (seen(light, bl, op) >= g.floor.light && seen(dark, bd, op) >= g.floor.dark) return [m]
+    if (g === undefined || (g.presence !== undefined && !(g.presence > 0))) return [m]
+    const fill = background(marks, i, tokens)
+    if (fill === undefined) return [m]
+    const under = bothOf(fill, paints)
+    const ink = inkOf(m) ?? BLACK
+    const [light, dark] = bothOf(m.paint?.fill ?? (paints.swatchOf(ink) === undefined ? BLACK : ink), paints)
+    const drawn = m.paint?.opacity ?? 1
+    const opacity = steadyOf(drawn, g.presence)
+    if (seen(light, under[0], opacity) >= g.floor.light && seen(dark, under[1], opacity) >= g.floor.dark) return [m]
     const distinct = new Set(Array.map(g.colours, ([c]) => c)).size > 1
-    if (contrast.policy === "hold" || !distinct) {
-      const l = legible(light, bl, g.floor.light, op)
-      const d = legible(dark, bd, g.floor.dark, op)
-      return [{ ...m, paint: { ...m.paint, fill: l === d ? l : paints.tokenOf({ light: l, dark: d }) } }]
+    if (contrast.policy === "crossfade" && distinct) {
+      const named = (fresh ??= namer(new Set(Array.map(marks, (n) => n.id))))
+      return crossfadedIn(m, g, { drawn, opacity, under }, paints, named)
     }
-    const sum = Array.reduce(g.colours, 0, (s, c) => s + c[1])
-    const named = (fresh ??= namer(new Set(Array.map(marks, (n) => n.id))))
-    return Array.map(g.colours, ([c, w], k) => ({
-      ...m,
-      id: k === 0 ? m.id : named(m.id),
-      paint: { ...m.paint, fill: c, opacity: sum > 0 ? (drawn * w) / sum : drawn }
-    }))
+    const l = legible(light, under[0], g.floor.light, opacity)
+    const d = legible(dark, under[1], g.floor.dark, opacity)
+    return [{ ...m, paint: { ...m.paint, fill: l === d ? l : paints.tokenOf({ light: l, dark: d }) } }]
   })
 }

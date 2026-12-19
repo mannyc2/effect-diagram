@@ -77,7 +77,19 @@ export const frameTime = (i: number, fps: Units.Fps): number => Units.frameTime(
 /** `Units.frameCount` at a rate checked first (`rateOf`). */
 export const frameCount = (durationMs: number, fps: Units.Fps): number => Units.frameCount(durationMs, rateOf(fps))
 
-const wrapped = (ms: number, d: number): number => (d > 0 ? ms - Math.floor(ms / d) * d : 0)
+/**
+ * How near a pass's end, in ms, is its end: a nanosecond, as times are kept to (less for a pass that is itself so
+ * short). A frame's time and a pass's length are each the nearest float to a share of a rate, so the frame a pass
+ * starts on can come out a hair before it.
+ */
+export const slackOf = (d: number): number => Math.min(1e-6, d * 1e-6)
+
+/** How far into a pass of `d` ms, played over and over, a time is: from 0 up to `d`, the next pass's start not its end. */
+export const wrapped = (ms: number, d: number): number => {
+  if (!(d > 0)) return 0
+  const into = ms - Math.floor(ms / d) * d
+  return into < 0 || d - into <= slackOf(d) ? 0 : into
+}
 
 const outside = <A>(self: Impl<A>, mode: Mode, ms: number, edge: number): A => {
   switch (mode) {

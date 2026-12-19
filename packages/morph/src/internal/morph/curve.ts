@@ -101,6 +101,21 @@ export const bezier = ([x1, y1, x2, y2]: readonly [number, number, number, numbe
   return (x: number): number => (!(x > 0) ? 0 : x >= 1 ? 1 : cubicAt(y1, y2, solveX(a, b, x)))
 }
 
+/** A curve's slopes at its start and its end. */
+export type Slopes = readonly [start: number, end: number]
+
+/**
+ * A cubic Bezier's slopes at its two ends, as CSS takes them: along the line from each end to the control point next to
+ * it, the far one where that sits on the end; flat where the line stands upright.
+ */
+export const bezierSlopes = ([x1, y1, x2, y2]: readonly [number, number, number, number]): Slopes => {
+  const a = clamp01(x1)
+  const b = clamp01(x2)
+  const from = a > 0 ? y1 / a : y1 !== 0 ? 0 : b > 0 ? y2 / b : y2 === 0 ? 1 : 0
+  const to = b < 1 ? (1 - y2) / (1 - b) : y2 !== 1 ? 0 : a < 1 ? (1 - y1) / (1 - a) : y1 === 1 ? 1 : 0
+  return [from, to]
+}
+
 /** The `"spring"` curve: a critically damped settle from 0 to 1 that lands on 1. */
 export const settle = (x: number): number =>
   (1 - (1 + 9 * clamp01(x)) * Math.exp(-9 * clamp01(x))) / (1 - 10 * Math.exp(-9))
@@ -153,6 +168,19 @@ export const isSpring = (c: Look.CurveSpec | undefined): boolean =>
 /** Whether a curve runs over its duration: a spring in Hz or as physics. Every other is one function of the share. */
 export const isTimed = (c: Look.CurveSpec): boolean =>
   typeof c === "object" && (c._tag === "Spring" || c._tag === "SpringPhysics")
+
+/** The end slopes of a curve whose data gives them: a Bezier's, a line's, and none for steps, flat on every one. */
+export const slopesOf = (c: Look.CurveSpec): Slopes | undefined => {
+  if (typeof c === "object") {
+    return c._tag === "Bezier"
+      ? bezierSlopes(c.points)
+      : c._tag === "Steps"
+      ? [0, 0]
+      : undefined
+  }
+  if (c === "linear") return [1, 1]
+  return c === "spring" || c === "snappy" || c === "bouncy" || c === "gentle" ? undefined : bezierSlopes(BEZIERS[c])
+}
 
 /** A spring given in either form as natural frequency (rad/s), damping ratio and start velocity. */
 export const physical = (

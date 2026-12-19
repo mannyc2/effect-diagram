@@ -110,14 +110,23 @@ const Proto = {
   }
 }
 
-/** The slope of `f` at `x`, from the side inside 0 to 1. */
-const slope = (f: (x: number) => number, x: number): number => {
-  const h = 1e-6
-  return x <= 0 ? (f(h) - f(0)) / h : (f(1) - f(1 - h)) / h
+/**
+ * The slopes of `f` at 0 and 1, worked out from inside alone, so a jump at an end itself (a step's) is no slope: three
+ * points a step of 1e-4 apart, exact for any curve no more bent than a parabola there.
+ */
+const measured = (f: (x: number) => number): Curves.Slopes => {
+  const h = 1e-4
+  const rise = (at: (k: number) => number) => (5 * at(1) - 8 * at(2) + 3 * at(3)) / (2 * h)
+  return [-rise((k) => f(k * h)), rise((k) => f(1 - k * h))]
 }
 
-/** `f` outside 0 to 1, by the mode asked. */
-const outside = (f: (x: number) => number, x: number, mode: Extrapolate): number => {
+/** `f` outside 0 to 1, by the mode asked, `slopes` its own at its ends. */
+const outside = (
+  f: (x: number) => number,
+  x: number,
+  mode: Extrapolate,
+  slopes: () => Curves.Slopes
+): number => {
   const end = x < 0 ? 0 : 1
   switch (mode) {
     case "clamp":
@@ -125,18 +134,26 @@ const outside = (f: (x: number) => number, x: number, mode: Extrapolate): number
     case "identity":
       return x
     case "extend":
-      return f(end) + slope(f, end) * (x - end)
+      return f(end) + slopes()[end] * (x - end)
     case "wrap":
       return f(x - Math.floor(x))
   }
 }
 
-/** A curve of a function of the duration, asked for at each sample: a curve keeps nothing between samples. */
-const make = (spec: Curve["spec"], of: (durationMs: number) => (x: number) => number): Curve => {
+/**
+ * A curve of a function of the duration, asked for at each sample: a curve keeps nothing between samples. Its end
+ * slopes are the ones given, where its data says them, else measured.
+ */
+const make = (
+  spec: Curve["spec"],
+  of: (durationMs: number) => (x: number) => number,
+  slopes?: (durationMs: number) => Curves.Slopes
+): Curve => {
   const sample = (x: number, durationMs = 1000, extrapolate?: ExtrapolateOptions): number => {
     const f = of(durationMs)
-    if (x < 0) return outside(f, x, extrapolate?.left ?? "clamp")
-    if (x > 1) return outside(f, x, extrapolate?.right ?? "clamp")
+    const own = () => slopes === undefined ? measured(f) : slopes(durationMs)
+    if (x < 0) return outside(f, x, extrapolate?.left ?? "clamp", own)
+    if (x > 1) return outside(f, x, extrapolate?.right ?? "clamp", own)
     return f(x)
   }
   return Object.assign(Object.create(Proto), { [TypeId]: TypeId, spec, sample })
@@ -146,7 +163,8 @@ const make = (spec: Curve["spec"], of: (durationMs: number) => (x: number) => nu
 export const fromSpec = (spec: CurveSpec): Curve => {
   if (Curves.isTimed(spec)) return make(spec, (ms) => Curves.curveOf(spec, ms))
   const f = Curves.curveOf(spec, 0)
-  return make(spec, () => f)
+  const slopes = Curves.slopesOf(spec)
+  return make(spec, () => f, slopes === undefined ? undefined : () => slopes)
 }
 
 /** The curve that moves evenly. */
@@ -197,9 +215,22 @@ export const normalizeSpring = (config: SpringConfig): NormalizedSpring => {
   return { frequency: w / (2 * Math.PI), damping: z, velocity: v }
 }
 
+/** A curve's end slopes, as it is carried on past each by 1. */
+const slopesOf = (self: Curve, ms: number): Curves.Slopes => [
+  self.sample(0, ms) - self.sample(-1, ms, { left: "extend" }),
+  self.sample(2, ms, { right: "extend" }) - self.sample(1, ms)
+]
+
 /** A curve reversed: `1 − c(1 − x)`, so an ease-in becomes an ease-out. */
-export const reverse = (self: Curve): Curve => make({ _tag: "Custom" }, (ms) => (x) => 1 - self.sample(1 - x, ms))
+export const reverse = (self: Curve): Curve =>
+  make({ _tag: "Custom" }, (ms) => (x) => 1 - self.sample(1 - x, ms), (ms) => {
+    const [start, end] = slopesOf(self, ms)
+    return [end, start]
+  })
 
 /** A curve out and back over 0 to 1: `c(1 − |2x − 1|)`, at its end halfway and back at its start at 1. */
 export const mirror = (self: Curve): Curve =>
-  make({ _tag: "Custom" }, (ms) => (x) => self.sample(1 - Math.abs(2 * x - 1), ms))
+  make({ _tag: "Custom" }, (ms) => (x) => self.sample(1 - Math.abs(2 * x - 1), ms), (ms) => {
+    const [start] = slopesOf(self, ms)
+    return [2 * start, -2 * start]
+  })

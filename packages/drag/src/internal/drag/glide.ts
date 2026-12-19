@@ -13,6 +13,7 @@ import { zoneToward } from "./hull.ts"
 import { activeLeaf, decide, gapOf, matchIdOf, sameActive } from "./match.ts"
 import { heldAt, hyp, isFinitePoint, type Leaf, leafScene, type Memory, type Shown, type VaryMemory } from "./memory.ts"
 import { paceTo, sameNumbers, showNumbers } from "./solve.ts"
+import { isPointTarget, isVary } from "./tags.ts"
 
 type Point = Scene.Point
 
@@ -34,7 +35,7 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
     if (leaf.penalty > 0) leaf.penalty = Math.max(0, leaf.penalty - d)
     if (leaf.fade < 1 && leafScene(leaf) !== undefined) leaf.fade = Math.min(1, leaf.fade + d / m.feel.admit)
     const g = leaf.geom
-    if (g._tag === "Point") {
+    if (isPointTarget(g)) {
       if (g.target !== undefined && g.eff !== undefined && g.eff !== g.target) g.eff = toward(g.eff, g.target, d)
     } else if (g.drawn !== undefined && g.eff !== undefined && g.eff !== g.drawn) {
       g.eff = zoneToward(g.eff, g.drawn, d)
@@ -55,7 +56,7 @@ export const glide = <M, A>(m: Memory<M, A>, d: number): void => {
 /** The vary shown whose held part goes where its numbers put it: none where the part floats, drawn at the pointer. */
 const heldVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
   const a = m.shown.active
-  return a._tag === "Vary" && !m.shown.floating ? a.vary : undefined
+  return isVary(a) && !m.shown.floating ? a.vary : undefined
 }
 
 /**
@@ -92,7 +93,7 @@ export const glideHeld = <M, A>(m: Memory<M, A>, d: number, from: Point = heldAt
  */
 export const heldGlides = <M, A>(m: Memory<M, A>): boolean => {
   const a = m.shown.active
-  if (a._tag === "Vary" && a.vary.aim !== undefined) return true
+  if (isVary(a) && a.vary.aim !== undefined) return true
   const v = heldVary(m)
   return v?.drawn !== undefined && hyp(v.drawn, missedAt(m, v) ?? heldAt(m)) > 0
 }
@@ -103,8 +104,9 @@ export const heldGlides = <M, A>(m: Memory<M, A>): boolean => {
  */
 const restVary = <M, A>(m: Memory<M, A>, paid: number): void => {
   const a = m.shown.active
-  const aim = a._tag === "Vary" ? a.vary.aim : undefined
-  if (a._tag !== "Vary" || aim === undefined) return
+  if (!isVary(a)) return
+  const aim = a.vary.aim
+  if (aim === undefined) return
   const q = paceTo(m, a.vary, aim, paid)
   showNumbers(a.vary, q, sameNumbers(a.vary, q, aim) ? undefined : aim, heldAt(m))
 }
@@ -127,8 +129,8 @@ export const restTill = <M, A>(m: Memory<M, A>, t: number): void => {
 /** Whether a floating part snaps to its place in the state shown: its grabbed point, where held, within the radius. */
 export const snappedOf = <M, A>(m: Memory<M, A>, s: Shown<M, A>): boolean => {
   if (s.snap === undefined) return false
-  const leaf = activeLeaf(s.active)
-  return leaf?.geom._tag === "Point" && leaf.geom.eff !== undefined && hyp(leaf.geom.eff, heldAt(m)) <= s.snap
+  const g = activeLeaf(s.active)?.geom
+  return g !== undefined && isPointTarget(g) && g.eff !== undefined && hyp(g.eff, heldAt(m)) <= s.snap
 }
 
 const sameFar = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
@@ -143,9 +145,10 @@ export const adopt = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): void => {
   if (leaf.blended) return
   const g = leaf.geom
   const penalty = leaf.penalty
-  const savedPoint = g._tag === "Point" ? g.eff : undefined
-  const savedZone = g._tag === "Zone" ? g.eff : undefined
-  if (g._tag === "Point") {
+  const point = isPointTarget(g)
+  const savedPoint = point ? g.eff : undefined
+  const savedZone = point ? undefined : g.eff
+  if (point) {
     if (g.target !== undefined) g.eff = g.target
   } else if (g.drawn !== undefined) {
     g.eff = g.drawn
@@ -154,7 +157,7 @@ export const adopt = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): void => {
   const d = decide(m, m.pointer, { commit: false, hold: false })
   const s = m.shown
   if (sameActive(d.active, s.active) && sameFar(d.far, s.far) && snappedOf(m, d) === snappedOf(m, s)) return
-  if (g._tag === "Point") g.eff = savedPoint
+  if (isPointTarget(g)) g.eff = savedPoint
   else g.eff = savedZone
   leaf.penalty = penalty
 }
@@ -163,7 +166,9 @@ const owes = <M, A>(l: Leaf<M, A>): boolean => {
   if (l.blended) return false
   if (l.penalty > 0) return true
   const g = l.geom
-  return g._tag === "Point" ? g.target !== undefined && g.eff !== g.target : g.drawn !== undefined && g.eff !== g.drawn
+  return isPointTarget(g)
+    ? g.target !== undefined && g.eff !== g.target
+    : g.drawn !== undefined && g.eff !== g.drawn
 }
 
 /** Targets still gliding are adopted the moment adopting them no longer changes the match: nearest first, a few. */
@@ -249,7 +254,7 @@ export const step = <M, A>(m: Memory<M, A>, p: Point, t: number): void => {
 const heldWhere = <M, A>(m: Memory<M, A>): void => {
   const a = m.shown.active
   for (const v of m.varies.values()) {
-    if (a._tag === "Vary" && a.vary === v) v.at = heldAt(m)
+    if (isVary(a) && a.vary === v) v.at = heldAt(m)
     else {
       v.at = undefined
       v.aim = undefined

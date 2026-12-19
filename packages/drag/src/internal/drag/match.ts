@@ -32,6 +32,26 @@ import {
 } from "./memory.ts"
 import { type BetweenNode, isState, type Keyed, type StateNode, type VaryNode } from "./nodes.ts"
 import { predict, showNumbers, solveShown } from "./solve.ts"
+import {
+  isBetween,
+  isBlended,
+  isChaining,
+  isClosest,
+  isCustom,
+  isDrawnStatus,
+  isDuring,
+  isEmpty,
+  isFloating,
+  isLeaf,
+  isOnDrop,
+  isPending,
+  isPointTarget,
+  isRefused,
+  isTransition,
+  isVary,
+  isWhenFar,
+  isZoneTarget
+} from "./tags.ts"
 
 type Point = Scene.Point
 
@@ -77,24 +97,19 @@ const nearOf = <M, A>(results: ReadonlyArray<Result<M, A>>): number =>
 
 /** The leaf a match shows: its own, or a blend's heaviest where that is a leaf. */
 export const activeLeaf = <M, A>(a: Active<M, A>): Leaf<M, A> | undefined => {
-  if (a._tag === "Leaf") return a.leaf
-  return a._tag === "Blended" && a.heaviest?._tag === "Leaf" ? a.heaviest.leaf : undefined
+  if (isLeaf(a)) return a.leaf
+  if (!isBlended(a)) return undefined
+  const h = a.heaviest
+  return h !== undefined && isLeaf(h) ? h.leaf : undefined
 }
 
 /** The match's own id: the shown leaf's key, a vary's or a between's own id, never their numbers or weights. */
 const ownId = <M, A>(m: Memory<M, A>, a: Active<M, A>): string | undefined => {
-  switch (a._tag) {
-    case "Vary":
-      return m.kernel.varyId(a.vary.id, a.vary.params)
-    case "Blended":
-      return a.id
-    case "Leaf":
-      return a.leaf.same ? undefined : a.leaf.key
-    case "Empty":
-      return undefined
-    default:
-      return a satisfies never
-  }
+  if (isVary(a)) return m.kernel.varyId(a.vary.id, a.vary.params)
+  if (isBlended(a)) return a.id
+  if (isLeaf(a)) return a.leaf.same ? undefined : a.leaf.key
+  if (isEmpty(a)) return undefined
+  return a satisfies never
 }
 
 /** A match's id (the one shown unless given), after the keys of the starts a switch went through: `""` at the start. */
@@ -113,7 +128,7 @@ const isShown = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => activeLeaf
  */
 const holds = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): boolean => {
   const g = leaf.geom
-  if (g._tag !== "Zone" || g.eff === undefined) return false
+  if (!isZoneTarget(g) || g.eff === undefined) return false
   if (!m.kernel.hysteresis || !isShown(m, leaf)) return zoneGap(g.eff, p, 0) === 0
   if (g.over?.eff !== g.eff) g.over = { eff: g.eff, zone: zoneOver(g.eff, g.start) }
   return zoneGap(g.over.zone, p, m.feel.stickiness) < Infinity
@@ -126,22 +141,24 @@ const holds = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): boolean => {
  * move draws the part.
  */
 export const gapOf = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, p: Point): number => {
-  if (leaf.status._tag === "Bad") return Infinity
+  if (isRefused(leaf.status)) return Infinity
   const g = leaf.geom
-  if (g._tag === "Point") return g.eff === undefined ? Infinity : hyp(g.eff, p) + leaf.penalty
+  if (isPointTarget(g)) return g.eff === undefined ? Infinity : hyp(g.eff, p) + leaf.penalty
   if (holds(m, leaf, p)) return g.start === undefined ? leaf.penalty : 0
   return g.reach === undefined ? Infinity : hyp(g.reach, p) + leaf.penalty
 }
 
-const areaOf = <M, A>(leaf: Leaf<M, A>): number =>
-  leaf.geom._tag === "Zone" ? leaf.geom.eff?.area ?? Infinity : Infinity
+const areaOf = <M, A>(leaf: Leaf<M, A>): number => {
+  const g = leaf.geom
+  return isZoneTarget(g) ? g.eff?.area ?? Infinity : Infinity
+}
 
 /**
  * Checks a state before it may be shown; a state that fails never wins. A state whose check gives back the start is
  * the start: drawn as the scene the drag started on, its target the grabbed point there.
  */
 export const checked = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => {
-  if (leaf.status._tag !== "Pending") return leaf.status._tag !== "Bad"
+  if (!isPending(leaf.status)) return !isRefused(leaf.status)
   const r = m.check(m.model, leaf.choice.action)
   if (r === undefined) {
     leaf.status = { _tag: "Bad" }
@@ -154,7 +171,7 @@ export const checked = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean => {
   leaf.same = true
   leaf.status = { _tag: "Drawn", scene: m.scene, next: m.model }
   const g = leaf.geom
-  if (g._tag === "Point") {
+  if (isPointTarget(g)) {
     g.target = grabIn(m.scene, leaf.part, m.grab)
     g.eff ??= g.target
   } else {
@@ -173,31 +190,24 @@ export const heaviestOf = <T>(list: ReadonlyArray<readonly [T, number]>): (reado
   Array.isReadonlyArrayNonEmpty(list) ? Array.max(list, BY_WEIGHT) : undefined
 
 const sameMember = <M, A>(a: Member<M, A>, b: Member<M, A>): boolean =>
-  a._tag === "Leaf" ? b._tag === "Leaf" && a.leaf === b.leaf : b._tag === "Vary" && a.vary === b.vary
+  isLeaf(a) ? isLeaf(b) && a.leaf === b.leaf : isVary(b) && a.vary === b.vary
 
 const sameHeaviest = <M, A>(a: Member<M, A> | undefined, b: Member<M, A> | undefined): boolean =>
   a === undefined || b === undefined ? a === b : sameMember(a, b)
 
 /** Whether two matches show the same state: the same leaf, vary, or between's heaviest member. */
 export const sameActive = <M, A>(a: Active<M, A>, b: Active<M, A>): boolean => {
-  switch (a._tag) {
-    case "Empty":
-      return b._tag === "Empty"
-    case "Leaf":
-      return b._tag === "Leaf" && a.leaf === b.leaf
-    case "Vary":
-      return b._tag === "Vary" && a.vary === b.vary
-    case "Blended":
-      return b._tag === "Blended" && a.id === b.id && sameHeaviest(a.heaviest, b.heaviest)
-    default:
-      return a satisfies never
-  }
+  if (isEmpty(a)) return isEmpty(b)
+  if (isLeaf(a)) return isLeaf(b) && a.leaf === b.leaf
+  if (isVary(a)) return isVary(b) && a.vary === b.vary
+  if (isBlended(a)) return isBlended(b) && a.id === b.id && sameHeaviest(a.heaviest, b.heaviest)
+  return a satisfies never
 }
 
 const stateResult = <M, A>(c: Ctx<M, A>, s: StateNode<M, A, Choice<A>>): Result<M, A> => {
   const leaf = c.m.leaves.get(s.state.key)
   // A state its render or its check refused is never shown (C2), alone at the root as among others.
-  if (leaf === undefined || leaf.status._tag === "Bad") return nothing()
+  if (leaf === undefined || isRefused(leaf.status)) return nothing()
   const gap = gapOf(c.m, leaf, c.p)
   return { gap, near: gap, area: areaOf(leaf), active: { _tag: "Leaf", leaf } }
 }
@@ -216,7 +226,7 @@ const evalVary = <M, A>(c: Ctx<M, A>, s: VaryNode<Choice<A>>): Result<M, A> => {
 /** Whether the start's own state is what the match shows: nothing matched yet (the press), or the start's state. */
 const startShown = <M, A>(m: Memory<M, A>): boolean => {
   const active = m.shown.active
-  return active._tag === "Empty" || activeLeaf(active)?.same === true
+  return isEmpty(active) || activeLeaf(active)?.same === true
 }
 
 /**
@@ -232,29 +242,32 @@ const startAmong = <M, A>(
   near: (r: Result<M, A>) => boolean
 ): number | undefined =>
   Option.getOrUndefined(Array.findFirstIndex(results, (r) => {
-    const leaf = r.active._tag === "Leaf" && near(r) ? r.active.leaf : undefined
+    const leaf = isLeaf(r.active) && near(r) ? r.active.leaf : undefined
     return leaf !== undefined && (leaf.same || (c.commit && checked(c.m, leaf) && leaf.same))
   }))
 
 /** Whether two results are states drawn at one place: one target point, or one zone's ground, exactly. */
 const onePlace = <M, A>(a: Result<M, A>, b: Result<M, A>): boolean => {
   const [x, y] = [activeLeaf(a.active)?.geom, activeLeaf(b.active)?.geom]
-  if (x?._tag === "Point") return y?._tag === "Point" && x.eff !== undefined && Equal.equals(x.eff, y.eff)
-  return x?._tag === "Zone" && y?._tag === "Zone" && x.eff !== undefined && Equal.equals(x.eff, y.eff)
+  if (x === undefined || y === undefined) return false
+  if (isPointTarget(x)) return isPointTarget(y) && x.eff !== undefined && Equal.equals(x.eff, y.eff)
+  return isZoneTarget(y) && x.eff !== undefined && Equal.equals(x.eff, y.eff)
 }
 
 /** Whether a result is a zone's state where the zone holds the pointer (`holds`). */
 const holding = <M, A>(c: Ctx<M, A>, r: Result<M, A> | undefined): boolean =>
-  r?.active._tag === "Leaf" && holds(c.m, r.active.leaf, c.p)
+  r !== undefined && isLeaf(r.active) && holds(c.m, r.active.leaf, c.p)
 
 /**
  * How far from the pointer a state's place is, where it draws the grabbed point, with what it still owes: a state's
  * gap; a zone's reach, wherever its ground is.
  */
 const placeGap = <M, A>(c: Ctx<M, A>, r: Result<M, A>): number => {
-  const leaf = r.active._tag === "Leaf" ? r.active.leaf : undefined
-  if (leaf?.geom._tag !== "Zone") return leaf === undefined ? Infinity : r.gap
-  const reach = leaf.geom.reach
+  if (!isLeaf(r.active)) return Infinity
+  const leaf = r.active.leaf
+  const g = leaf.geom
+  if (!isZoneTarget(g)) return r.gap
+  const reach = g.reach
   return reach === undefined ? Infinity : hyp(reach, c.p) + leaf.penalty
 }
 
@@ -365,7 +378,7 @@ const evalClosest = <M, A>(
 /** A between's member as a result shows it: a drawn, checked leaf, or a vary whose render has landed. */
 const memberOf = <M, A>(c: Ctx<M, A>, r: Result<M, A>): Member<M, A> | undefined => {
   if (r.gap === Infinity) return undefined
-  if (r.active._tag === "Vary") {
+  if (isVary(r.active)) {
     return r.active.vary.scene === undefined
       ? undefined
       : { _tag: "Vary", vary: r.active.vary }
@@ -384,9 +397,9 @@ interface Weighable<M, A> {
 
 /** Where a child's target sits, drawn or not: a leaf's point (none for a zone), a vary's solution's point. */
 const pointIn = <M, A>(active: Active<M, A>): Point | undefined => {
-  if (active._tag === "Vary") return predict(active.vary, active.vary.params) ?? active.vary.grab
-  const leaf = activeLeaf(active)
-  return leaf?.geom._tag === "Point" ? leaf.geom.eff : undefined
+  if (isVary(active)) return predict(active.vary, active.vary.params) ?? active.vary.grab
+  const g = activeLeaf(active)?.geom
+  return g !== undefined && isPointTarget(g) ? g.eff : undefined
 }
 
 /**
@@ -396,10 +409,10 @@ const pointIn = <M, A>(active: Active<M, A>): Point | undefined => {
  * one that draws no held part never will be, and the blend stands for the others.
  */
 const unplaced = <M, A>(active: Active<M, A>): boolean => {
-  if (active._tag === "Blended") return !active.placed
-  if (active._tag !== "Leaf") return false
+  if (isBlended(active)) return !active.placed
+  if (!isLeaf(active)) return false
   const leaf = active.leaf
-  if (leaf.status._tag === "Bad" || leaf.status._tag === "Drawn") return false
+  if (isRefused(leaf.status) || isDrawnStatus(leaf.status)) return false
   return leaf.geom.eff === undefined
 }
 
@@ -407,11 +420,12 @@ const unplaced = <M, A>(active: Active<M, A>): boolean => {
 const weighable = <M, A>(c: Ctx<M, A>, results: ReadonlyArray<Result<M, A>>): Array<Weighable<M, A>> =>
   Array.flatMap(results, (r) => {
     const member = memberOf(c, r)
-    const refused = activeLeaf(r.active)?.status._tag === "Bad"
+    const leaf = activeLeaf(r.active)
+    const refused = leaf !== undefined && isRefused(leaf.status)
     return r.gap === Infinity || refused ? [] : [{ gap: r.gap, point: pointIn(r.active), member }]
   })
 
-const fadeOf = <M, A>(member: Member<M, A>): number => (member._tag === "Leaf" ? member.leaf.fade : 1)
+const fadeOf = <M, A>(member: Member<M, A>): number => (isLeaf(member) ? member.leaf.fade : 1)
 
 /**
  * The members' weights at the pointer, out of a whole: every target a point, the hull and what is asked within it
@@ -594,43 +608,33 @@ const evalWhenFar = <M, A>(c: Ctx<M, A>, s: WhenFar<M, A>, path: string): Result
 
 // Post-order pushes, so an inner `onDrop` or `during` runs before an outer one.
 const evaluate = <M, A>(c: Ctx<M, A>, s: Keyed<M, A>, path: string): Result<M, A> => {
-  switch (s._tag) {
-    case "Fixed":
-    case "Switch":
-    case "DropTarget":
-      return stateResult(c, s)
-    case "Vary":
-      return evalVary(c, s)
-    case "Closest":
-      return evalClosest(c, s, path)
-    case "Between":
-      return evalBetween(c, s, path)
-    case "WhenFar":
-      return evalWhenFar(c, s, path)
-    case "Custom":
-      return evalCustom(c, s, path)
-    case "Floating":
-      c.mods.floating = true
-      if (s.snap !== undefined) c.mods.snap ??= s.snap * c.m.feel.scale
-      return evaluate(c, s.node, path)
-    case "OnDrop": {
-      const r = evaluate(c, s.node, path)
-      c.mods.onDrop.push(s.f)
-      return r
-    }
-    case "During": {
-      const r = evaluate(c, s.node, path)
-      c.mods.during.push(s.f)
-      return r
-    }
-    case "Chaining":
-      c.mods.chaining = true
-      return evaluate(c, s.node, path)
-    case "Transition":
-      return evaluate(c, s.node, path)
-    default:
-      return s satisfies never
+  if (isState(s)) return stateResult(c, s)
+  if (isVary(s)) return evalVary(c, s)
+  if (isClosest(s)) return evalClosest(c, s, path)
+  if (isBetween(s)) return evalBetween(c, s, path)
+  if (isWhenFar(s)) return evalWhenFar(c, s, path)
+  if (isCustom(s)) return evalCustom(c, s, path)
+  if (isFloating(s)) {
+    c.mods.floating = true
+    if (s.snap !== undefined) c.mods.snap ??= s.snap * c.m.feel.scale
+    return evaluate(c, s.node, path)
   }
+  if (isOnDrop(s)) {
+    const r = evaluate(c, s.node, path)
+    c.mods.onDrop.push(s.f)
+    return r
+  }
+  if (isDuring(s)) {
+    const r = evaluate(c, s.node, path)
+    c.mods.during.push(s.f)
+    return r
+  }
+  if (isChaining(s)) {
+    c.mods.chaining = true
+    return evaluate(c, s.node, path)
+  }
+  if (isTransition(s)) return evaluate(c, s.node, path)
+  return s satisfies never
 }
 
 /**

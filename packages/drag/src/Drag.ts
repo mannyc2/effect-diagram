@@ -58,6 +58,7 @@ import type {
 import * as Engine from "./internal/drag/engine.ts"
 import * as Memory from "./internal/drag/memory.ts"
 import * as Nodes from "./internal/drag/nodes.ts"
+import { isFloating } from "./internal/drag/tags.ts"
 
 export { Unreachable } from "./internal/drag/clock.ts"
 export { SpecTypeId, tolerance } from "./internal/drag/dragTypes.ts"
@@ -270,7 +271,7 @@ export const withSnapRadius: {
   <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A>
 } = /*#__PURE__*/ dual(2, <S, A>(self: Spec<S, A>, radiusPx: number): Spec<S, A> => {
   const s = node(self)
-  return Nodes.make(s._tag === "Floating" ? { ...s, snap: radiusPx } : { _tag: "Floating", node: s, snap: radiusPx })
+  return Nodes.make(isFloating(s) ? { ...s, snap: radiusPx } : { _tag: "Floating", node: s, snap: radiusPx })
 })
 
 /** Maps the action a drop lands on (one more edit: a label, a tidy-up); still checked when it lands. */

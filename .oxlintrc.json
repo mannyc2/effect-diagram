@@ -337,6 +337,19 @@
       "rules": { "effect-diagram/no-raw-tag-check": "error" }
     },
     {
+      // PAT-04's fence for no-raw-tag-check: a file whose per-element loop measured slower through Effect's matchers
+      // keeps its plain `_tag` checks, named here with its bench. Data.taggedEnum's $is and $match each share one body
+      // across every guard and matcher in the program, so on a hot path that body reads `_tag` off every kind of
+      // object the program tells apart.
+      // - drag/tags.ts: the engine's guards, read once a state on every pointer move (the match, the glide, the
+      //   landings). Through $is, a line's step on a 500-node chain took 1.5 to 1.8 times as long; through these, 0.96
+      //   to 0.98 (a press and 40 moves a run, 4 to 6 runs a tree, interleaved with the pinned base).
+      "files": [
+        "packages/drag/src/internal/drag/tags.ts"
+      ],
+      "rules": { "effect-diagram/no-raw-tag-check": "off" }
+    },
+    {
       // A test may throw where its Effect runs: the failure is the test's (PAT-06 holds the library, apps and bench).
       "files": ["**/test/**/*.ts", "**/*.test.ts"],
       "rules": { "effect-diagram/no-throw-in-effect": "off" }

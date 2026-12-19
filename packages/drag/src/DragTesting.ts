@@ -15,6 +15,18 @@ import type { Driver } from "./internal/drag/feel/driver.ts"
 import { feelWith } from "./internal/drag/feel/suite.ts"
 import type { Case, Law, Result } from "./internal/drag/feel/types.ts"
 import * as Nodes from "./internal/drag/nodes.ts"
+import {
+  isBetween,
+  isChaining,
+  isClosest,
+  isCustom,
+  isDuring,
+  isFloating,
+  isOnDrop,
+  isTransition,
+  isVary,
+  isWhenFar
+} from "./internal/drag/tags.ts"
 
 export type { Case, Law, Result } from "./internal/drag/feel/types.ts"
 
@@ -26,28 +38,14 @@ export type { Case, Law, Result } from "./internal/drag/feel/types.ts"
 const floats = <S, A>(spec: Drag.Spec<S, A>, matchId: string): boolean => {
   const own = Array.lastNonEmpty(String.split(matchId, ">"))
   const under = (n: Nodes.Keyed<S, A>, floating: boolean): Option.Option<boolean> => {
-    switch (n._tag) {
-      case "Vary":
-        return n.id === own ? Option.some(floating) : Option.none()
-      case "Between":
-        return n.id === own ? Option.some(floating) : among(n.nodes, floating)
-      case "Closest":
-      case "Custom":
-        return among(n.nodes, floating)
-      case "WhenFar":
-        return Option.orElse(under(n.node, floating), () => under(n.background, floating))
-      case "Floating":
-        return under(n.node, true)
-      case "OnDrop":
-      case "During":
-      case "Chaining":
-      case "Transition":
-        return under(n.node, floating)
-      case "Fixed":
-      case "DropTarget":
-      case "Switch":
-        return Option.none()
-    }
+    if (Nodes.isState(n)) return Option.none()
+    if (isVary(n)) return n.id === own ? Option.some(floating) : Option.none()
+    if (isBetween(n)) return n.id === own ? Option.some(floating) : among(n.nodes, floating)
+    if (isClosest(n) || isCustom(n)) return among(n.nodes, floating)
+    if (isWhenFar(n)) return Option.orElse(under(n.node, floating), () => under(n.background, floating))
+    if (isFloating(n)) return under(n.node, true)
+    if (isOnDrop(n) || isDuring(n) || isChaining(n) || isTransition(n)) return under(n.node, floating)
+    return n satisfies never
   }
   const among = (nodes: ReadonlyArray<Nodes.Keyed<S, A>>, floating: boolean): Option.Option<boolean> =>
     Array.findFirst(nodes, (c) => under(c, floating))

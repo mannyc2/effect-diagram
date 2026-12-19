@@ -26,9 +26,8 @@
 import type * as Film from "effect-diagram/Film"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
-import type * as Script from "effect-diagram/Script"
+import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
-import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -152,12 +151,10 @@ const onContact = <R>(line: Line<R>, c: Script.Contact): On =>
     }
   )
 
-/** A contact's facts, told apart by tag. */
-const { $is: isContactFact } = /*#__PURE__*/ Data.taggedEnum<Script.ContactFact>()
 /** Whether a contact is a press. */
-const isPressed = /*#__PURE__*/ isContactFact("Pressed")
+const isPressed = /*#__PURE__*/ Script.ContactFact.isAnyOf(["Pressed"])
 /** Whether a contact is a hover, leaning out over a part. */
-const isHovered = /*#__PURE__*/ isContactFact("Hovered")
+const isHovered = /*#__PURE__*/ Script.ContactFact.isAnyOf(["Hovered"])
 
 /** The part a contact touches; none for a scroll. */
 const partOf = (fact: Script.ContactFact): string | undefined => ("part" in fact ? fact.part : undefined)

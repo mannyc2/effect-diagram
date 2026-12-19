@@ -27,6 +27,7 @@ import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
+import { isRect, isText } from "../tags.ts"
 
 // ── The program, as spec 08 writes it ─────────────────────────────────────────
 
@@ -194,7 +195,7 @@ const alphaOf = (scene: Scene.Scene, m: Scene.Mark): number => {
   while (group !== undefined) {
     const id = group
     const g = Array.findFirst(scene.groups ?? [], (x) => x.id === id)
-    if (g._tag === "None") break
+    if (Option.isNone(g)) break
     alpha *= g.value.opacity ?? 1
     group = g.value.parent
   }
@@ -202,7 +203,7 @@ const alphaOf = (scene: Scene.Scene, m: Scene.Mark): number => {
 }
 
 const isBoxUnder = (m: Scene.Mark, x: number, y: number): m is Scene.Rect =>
-  m._tag === "Rect" && m.paint?.fill !== undefined && m.paint.fill !== "none" && x >= m.x && x <= m.x + m.width &&
+  isRect(m) && m.paint?.fill !== undefined && m.paint.fill !== "none" && x >= m.x && x <= m.x + m.width &&
   y >= m.y && y <= m.y + m.height
 
 /**
@@ -215,7 +216,7 @@ const contrasts = (
   steady: (id: string) => boolean = () => false
 ): ReadonlyArray<{ readonly id: string; readonly ratio: number }> =>
   Array.flatMap(scene.marks, (m, i) => {
-    if (m._tag !== "Text" || m.paint?.fill === undefined) return []
+    if (!isText(m) || m.paint?.fill === undefined) return []
     const under = Array.reduce(
       Array.filter(scene.marks.slice(0, i), (b) => isBoxUnder(b, m.x, m.y)),
       colorOf("canvas"),
@@ -276,7 +277,7 @@ describe("golden program 2", () => {
       const late = kept[frameAt(DRAWN_AT)]
       const scene = timeline.sample(late?.timeMs ?? Number.NaN)
       const label = Array.findFirst(scene.marks, (m) => m.id === "nodes/cache#label")
-      if (label._tag === "None" || label.value._tag !== "Text" || late?.data === undefined) {
+      if (Option.isNone(label) || !isText(label.value) || late?.data === undefined) {
         return yield* Effect.die("no label of cache in the hold")
       }
       // The text colour is #1a2028 (red 26): its glyphs' cores come near it; a box with no ink stays near white.

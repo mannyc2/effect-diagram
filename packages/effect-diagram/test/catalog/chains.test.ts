@@ -58,6 +58,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
+import { isText } from "../tags.ts"
 
 const FLOW: FlowModel = {
   nodes: Array.map(["a", "b", "c", "d"], (id) => ({ id, label: String.toUpperCase(id) })),
@@ -85,9 +86,9 @@ const BODY: Drag.Grab = { _tag: "Body", u: 0.5, v: 0.5 }
 
 /** The words a drawing shows under a part's key. */
 const wordsUnder = (scene: Scene.Scene, key: string): string =>
-  Option.match(Array.findFirst(scene.marks, (m) => m.part === key && m._tag === "Text" && m.role === "label"), {
+  Option.match(Array.findFirst(Array.filter(scene.marks, isText), (m) => m.part === key && m.role === "label"), {
     onNone: () => "nothing",
-    onSome: (m) => (m._tag === "Text" ? Array.join(m.lines, " ") : "nothing")
+    onSome: (m) => Array.join(m.lines, " ")
   })
 
 /** The grab of an end move: the end its key names. */

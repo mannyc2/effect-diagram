@@ -61,6 +61,7 @@
  *   off, past `whenFar`'s 48, and the drop put c back.
  */
 import { describe, expect, it } from "@effect/vitest"
+import type * as Board from "effect-diagram/Board"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
 import type * as Scene from "effect-diagram/Scene"
@@ -72,6 +73,7 @@ import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -80,6 +82,9 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { Gesture, TrackGestures } from "../../../board/src/ui/board/gestures.ts"
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
 const target = Diagram.dragTarget(Sequence)
 
@@ -227,7 +232,7 @@ const letGo = (to: Scene.Point) =>
       yield* t.frame(16)
       const s = yield* SubscriptionRef.get(t.board.state)
       choices.push(
-        s.interaction._tag === "Dragging"
+        isDragging(s.interaction)
           ? Option.getOrElse(Option.map(s.interaction.preview.choice, (c) => c.key), () => "none")
           : s.interaction._tag
       )

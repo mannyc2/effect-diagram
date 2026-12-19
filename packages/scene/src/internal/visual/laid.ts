@@ -92,9 +92,6 @@ const { $is: leafIs } = /*#__PURE__*/ Data.taggedEnum<Leaf>()
 /** A shape's guard and a leaf's, by kind (each narrows). */
 export { leafIs, shapeIs }
 
-/** A leaf of marks as they are: a scene's, a bulk encoder's, a custom layout's routes. */
-export const isMarksLeaf = /*#__PURE__*/ leafIs("Marks")
-
 /** A connector's or callout's ends and options, resolved after every relation has run. */
 export type Link =
   | { readonly _tag: "Connect"; readonly from: AnchorExpr; readonly to: AnchorExpr; readonly options: ConnectOptions }

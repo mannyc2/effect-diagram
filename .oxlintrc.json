@@ -355,12 +355,18 @@
       // - scene/visual/emit.ts: Stage 2's switch per laid leaf and node, run for every frame Visual.evaluate draws.
       //   Through hoisted $is guard chains, Visual.evaluate on the corpus's prepared visuals ran 1.044x (median, both
       //   load orders, against 9b1db375); with this file's switches, 1.017x.
+      // - scene/visual/ids.ts and scene/visual/cache.ts: the namings and the keep test read once a laid node on every
+      //   compile, paint included. Through $is these two were half of what the draw bench's paint gained (1.107x base,
+      //   min of 4 interleaved runs; a CPU profile of the paint loop put 4% of it in Predicate.isTagged under namingOf
+      //   and fixed).
       "files": [
         "packages/drag/src/internal/drag/glide.ts",
         "packages/drag/src/internal/drag/match.ts",
         "packages/drag/src/internal/drag/tags.ts",
         "packages/layout/src/internal/layout/place.ts",
-        "packages/scene/src/internal/visual/emit.ts"
+        "packages/scene/src/internal/visual/cache.ts",
+        "packages/scene/src/internal/visual/emit.ts",
+        "packages/scene/src/internal/visual/ids.ts"
       ],
       "rules": { "effect-diagram/no-raw-tag-check": "off" }
     },

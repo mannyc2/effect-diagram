@@ -6,6 +6,7 @@ import * as Camera from "@effect-diagram/scene/Camera"
 import * as Color from "@effect-diagram/scene/Color"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -14,6 +15,15 @@ import type { Driver } from "./driver.ts"
 
 /** A point, in a scene's space or on the screen. */
 export type Point = Scene.Point
+
+/** A mark's kinds (Scene's union), told apart by tag. */
+const { $is: isMark } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
+
+/** A text. */
+export const isTextMark = /*#__PURE__*/ isMark("Text")
+
+/** An icon. */
+const isIconMark = /*#__PURE__*/ isMark("Icon")
 
 /** The distance between two points. */
 export const hyp = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
@@ -221,7 +231,7 @@ const paintRounding = (scene: Scene.Scene, v: string | undefined): number => {
  * other mark.
  */
 const fillOf = (scene: Scene.Scene, mark: Scene.Mark): string | undefined => {
-  const ink = mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
+  const ink = isTextMark(mark) ? "text" : isIconMark(mark) ? "text2" : undefined
   return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
 }
 

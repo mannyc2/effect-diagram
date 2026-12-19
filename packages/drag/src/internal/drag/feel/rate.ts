@@ -25,7 +25,7 @@ import type { Seen } from "./drive.ts"
 import { type Shown, shownFrom, type Starts } from "./epochs.ts"
 import { screenAnchors } from "./look.ts"
 import { toSegment } from "./paths.ts"
-import { boxMove, type Drawn, drawnOf, gripIn, heldKey, hyp, type Point, toScreen } from "./space.ts"
+import { boxMove, type Drawn, drawnOf, gripIn, heldKey, hyp, isTextMark, type Point, toScreen } from "./space.ts"
 
 /** How much the listed renders change per screen px of the pointer, at most. */
 export interface Rate {
@@ -50,7 +50,7 @@ export const frameOf = (scene: Scene.Scene): Frame => {
   const cached = frameCache.get(scene)
   if (cached !== undefined) return cached
   const texts = new Map<string, Scene.Text>()
-  for (const m of scene.marks) if (m._tag === "Text") texts.set(m.id, m)
+  for (const m of scene.marks) if (isTextMark(m)) texts.set(m.id, m)
   const frame: Frame = { drawn: drawnOf(scene), texts }
   frameCache.set(scene, frame)
   return frame

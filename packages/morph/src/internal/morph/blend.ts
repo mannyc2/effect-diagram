@@ -33,7 +33,7 @@ import {
   slotsIn,
   weightsOf
 } from "./engine.ts"
-import { defined } from "./marks.ts"
+import { defined, isText } from "./marks.ts"
 import { type Apart, apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { type Contrast, floorsOf, guard, type Guarded, namer, paintsOf, type Space } from "./paint.ts"
 import { type Posed, posedOf } from "./pose.ts"
@@ -373,7 +373,7 @@ const blendMarks = (
     const m = drawn.has(held.id) ? { ...held, id: next(held.id) } : held
     drawn.add(m.id)
     out.push(m)
-    if (contrast !== undefined && m._tag === "Text") {
+    if (contrast !== undefined && isText(m)) {
       const guarded = guardedAt(slot, weights, floorsOf(contrast.min, slot.ends), frame.paints)
       if (guarded !== undefined) texts.set(m.id, { ...guarded, presence })
     }

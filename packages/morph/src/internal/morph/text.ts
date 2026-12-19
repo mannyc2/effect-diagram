@@ -7,7 +7,7 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import { meanOf, sameText, widest } from "./marks.ts"
+import { isText, meanOf, sameText, widest } from "./marks.ts"
 
 type Mark = Scene.Mark
 
@@ -17,10 +17,10 @@ export type Held = readonly [mark: Mark, weight: number, state: number]
 /** Whether the held marks cross-fade: every one a text, and some two not one text (`sameText`). */
 export const crossfades = (present: ReadonlyArray<Held>): boolean => {
   const first = present[0]?.[0]
-  if (first?._tag !== "Text") return false
+  if (first === undefined || !isText(first)) return false
   let differ = false
   for (const [m] of present) {
-    if (m._tag !== "Text") return false
+    if (!isText(m)) return false
     if (!sameText(first, m)) differ = true
   }
   return differ
@@ -33,7 +33,7 @@ export const kindsOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArr
     const [m] = held
     const kind = Array.findFirst(kinds, (k) => {
       const t = k[0]?.[0]
-      return t?._tag === "Text" && m._tag === "Text" && sameText(t, m)
+      return t !== undefined && isText(t) && isText(m) && sameText(t, m)
     })
     if (Option.isSome(kind)) kind.value.push(held)
     else kinds.push([held])
@@ -47,7 +47,7 @@ const boxOf = (t: Scene.Text) => Scene.bounds([{ ...t, transform: undefined, pos
 /** Each held text's box, read once for `mixedBox`: left, top, width and height. */
 export const boxesOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArray<number>> =>
   Array.map(present, ([m]) => {
-    const b = m._tag === "Text" ? boxOf(m) : Scene.bounds([m])
+    const b = isText(m) ? boxOf(m) : Scene.bounds([m])
     return [b.x, b.y, b.width, b.height]
   })
 

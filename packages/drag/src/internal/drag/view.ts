@@ -31,6 +31,7 @@ import {
 import { fitsConstraint, nudged } from "./nodes.ts"
 import { fadePace, rendersMove, seenMoves, unseen } from "./seen.ts"
 import { predict, sameNumbers } from "./solve.ts"
+import { isBlended, isEmpty, isLeaf, isPointTarget, isRefused, isVary } from "./tags.ts"
 
 type Point = Scene.Point
 type Mark = Scene.Mark
@@ -107,26 +108,18 @@ export const blend = (weights: ReadonlyArray<readonly [Scene.Scene, number]>): S
 }
 
 const memberScene = <M, A>(member: Member<M, A>): Scene.Scene | undefined =>
-  member._tag === "Leaf" ? leafScene(member.leaf) : member.vary.scene
+  isLeaf(member) ? leafScene(member.leaf) : member.vary.scene
 
 /** A member's own state; undefined is the start. */
 const memberChoice = <M, A>(member: Member<M, A>): Choice<A> | undefined =>
-  member._tag === "Vary" ? member.vary.choice : member.leaf.same ? undefined : member.leaf.choice
+  isVary(member) ? member.vary.choice : member.leaf.same ? undefined : member.leaf.choice
 
 /** The state a drop on the shown match lands on: a vary's newest, a blend's by its join, else the leaf's. */
 const landsOn = <M, A>(a: Active<M, A>): Choice<A> | undefined => {
-  switch (a._tag) {
-    case "Vary":
-      return a.vary.choice
-    case "Blended":
-      return a.blend?.choice ?? (a.heaviest === undefined ? undefined : memberChoice(a.heaviest))
-    case "Leaf":
-      return a.leaf.same ? undefined : a.leaf.choice
-    case "Empty":
-      return undefined
-    default:
-      return a satisfies never
-  }
+  if (isVary(a)) return a.vary.choice
+  if (isBlended(a)) return a.blend?.choice ?? (a.heaviest === undefined ? undefined : memberChoice(a.heaviest))
+  if (isLeaf(a)) return a.leaf.same ? undefined : a.leaf.choice
+  return isEmpty(a) ? undefined : a satisfies never
 }
 
 /** A state with the start a switch moved folded in; undefined is the start. */
@@ -161,18 +154,10 @@ export interface Framed extends Drawn {
 /** The render the match draws whole, where it draws one: the shown leaf's, a vary's newest, a blend's by its join. */
 export const drawnRender = <M, A>(m: Memory<M, A>): Scene.Scene | undefined => {
   const a = m.shown.active
-  switch (a._tag) {
-    case "Leaf":
-      return leafScene(a.leaf)
-    case "Vary":
-      return a.vary.scene
-    case "Blended":
-      return a.blend?.scene
-    case "Empty":
-      return undefined
-    default:
-      return a satisfies never
-  }
+  if (isLeaf(a)) return leafScene(a.leaf)
+  if (isVary(a)) return a.vary.scene
+  if (isBlended(a)) return a.blend?.scene
+  return isEmpty(a) ? undefined : a satisfies never
 }
 
 /**
@@ -205,7 +190,7 @@ const blendedOf = <M, A>(
   const first = a.weights[0]?.[0]
   const part = first === undefined
     ? m.part
-    : first._tag === "Leaf"
+    : isLeaf(first)
     ? first.leaf.part
     : partAfter(m, m.part, first.vary.choice)
   return scene === undefined ? standIn : { scene, part, standIn: false }
@@ -215,22 +200,17 @@ const blendedOf = <M, A>(
 const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn => {
   const standIn: Drawn = { scene: kept ?? m.scene, part: m.part, standIn: true }
   const a = m.shown.active
-  switch (a._tag) {
-    case "Blended":
-      return blendedOf(m, a, kept, standIn)
-    case "Leaf": {
-      const sc = leafScene(a.leaf)
-      return sc === undefined ? standIn : { scene: sc, part: a.leaf.part, standIn: false }
-    }
-    case "Vary":
-      return a.vary.scene === undefined
-        ? standIn
-        : { scene: a.vary.scene, part: partAfter(m, m.part, a.vary.choice), standIn: false }
-    case "Empty":
-      return { scene: m.scene, part: m.part, standIn: false }
-    default:
-      return a satisfies never
+  if (isBlended(a)) return blendedOf(m, a, kept, standIn)
+  if (isLeaf(a)) {
+    const sc = leafScene(a.leaf)
+    return sc === undefined ? standIn : { scene: sc, part: a.leaf.part, standIn: false }
   }
+  if (isVary(a)) {
+    return a.vary.scene === undefined
+      ? standIn
+      : { scene: a.vary.scene, part: partAfter(m, m.part, a.vary.choice), standIn: false }
+  }
+  return isEmpty(a) ? { scene: m.scene, part: m.part, standIn: false } : a satisfies never
 }
 
 /**
@@ -243,7 +223,7 @@ const sceneOf = <M, A>(m: Memory<M, A>, kept: Scene.Scene | undefined): Drawn =>
  */
 const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: boolean } => {
   const a = m.shown.active
-  const at = m.shown.floating || a._tag !== "Vary" ? undefined : a.vary.drawn ?? missedAt(m, a.vary)
+  const at = m.shown.floating || !isVary(a) ? undefined : a.vary.drawn ?? missedAt(m, a.vary)
   return at === undefined ? { at: heldAt(m), on: true } : { at, on: false }
 }
 
@@ -254,7 +234,7 @@ const heldPointOf = <M, A>(m: Memory<M, A>): { readonly at: Point; readonly on: 
  */
 const placedOf = <M, A>(m: Memory<M, A>, drawn: Drawn): Framed => {
   const s = m.shown
-  const g = s.floating || s.active._tag === "Vary" ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
+  const g = s.floating || isVary(s.active) ? grabIn(drawn.scene, drawn.part, m.grab) : undefined
   if (g === undefined || snappedOf(m, s)) {
     return {
       ...drawn,
@@ -310,12 +290,12 @@ const varyLanded = <A>(v: VaryMemory<A>): Scene.Scene | undefined =>
  * blend's by its join at its newest state, else its heaviest member's own. None for a discrete match.
  */
 const landedOf = <M, A>(a: Active<M, A>): Scene.Scene | undefined => {
-  if (a._tag === "Vary") return varyLanded(a.vary)
-  if (a._tag !== "Blended") return undefined
+  if (isVary(a)) return varyLanded(a.vary)
+  if (!isBlended(a)) return undefined
   const b = a.blend
   if (b?.choice !== undefined) return b.sceneChoice === b.choice ? b.scene : undefined
   const h = a.heaviest
-  return h === undefined ? undefined : h._tag === "Leaf" ? leafScene(h.leaf) : varyLanded(h.vary)
+  return h === undefined ? undefined : isLeaf(h) ? leafScene(h.leaf) : varyLanded(h.vary)
 }
 
 /**
@@ -341,8 +321,7 @@ export const onScreenOf = <M, A>(m: Memory<M, A>, framed: Framed): OnScreen => (
 })
 
 /** Whether the match is continuous: a vary, or a between's blend. */
-export const continuous = <M, A>(m: Memory<M, A>): boolean =>
-  m.shown.active._tag === "Vary" || m.shown.active._tag === "Blended"
+export const continuous = <M, A>(m: Memory<M, A>): boolean => isVary(m.shown.active) || isBlended(m.shown.active)
 
 /**
  * Whether the scene the match draws changes nothing seen from the scene on screen (`unseen`; its parts drawn with the
@@ -359,8 +338,8 @@ const following = <M, A>(m: Memory<M, A>, onScreen: OnScreen, framed: Framed): S
 
 /** A member's render and where it puts the grabbed point, once both are known. */
 const placedMember = <M, A>(member: Member<M, A>): { readonly scene: Scene.Scene; readonly at: Point } | undefined => {
-  const [scene, at] = member._tag === "Leaf"
-    ? [leafScene(member.leaf), member.leaf.geom._tag === "Point" ? member.leaf.geom.target : undefined]
+  const [scene, at] = isLeaf(member)
+    ? [leafScene(member.leaf), isPointTarget(member.leaf.geom) ? member.leaf.geom.target : undefined]
     : [member.vary.scene, member.vary.grab]
   return scene === undefined || at === undefined ? undefined : { scene, at }
 }
@@ -383,8 +362,8 @@ const placedMembers = <M, A>(members: ReadonlyArray<Member<M, A>>) =>
  */
 export const leverageOf = <M, A>(m: Memory<M, A>, diag: number): number => {
   const a = m.shown.active
-  if (a._tag === "Vary") return 1
-  if (a._tag !== "Blended") return 0
+  if (isVary(a)) return 1
+  if (!isBlended(a)) return 0
   const zoom = 1 / m.feel.scale
   const placed = placedMembers(a.members)
   let most = 0
@@ -407,7 +386,7 @@ export const leverageOf = <M, A>(m: Memory<M, A>, diag: number): number => {
 const twinsPassed = <M, A>(m: Memory<M, A>, from: Point, diag: number): ReadonlyMap<string, number> => {
   const most = new Map<string, number>()
   const a = m.shown.active
-  if (a._tag !== "Blended") return most
+  if (!isBlended(a)) return most
   const zoom = 1 / m.feel.scale
   const [start, end] = [heldAt(m, from), heldAt(m)]
   const passed = Array.filter(placedMembers(a.members), (p) => onSegment(start, end, p.at).d * zoom <= 1)
@@ -515,14 +494,13 @@ export interface Keyboard {
 
 const leafCenter = <M, A>(l: Leaf<M, A>): Point | undefined => {
   const g = l.geom
-  if (g._tag === "Point") return g.eff
-  return g.reach
+  return isPointTarget(g) ? g.eff : g.reach
 }
 
 /** The vary the keyboard nudges: the one shown, or the spec's only state. */
 const keyedVary = <M, A>(m: Memory<M, A>): VaryMemory<A> | undefined => {
   const a = m.shown.active
-  if (a._tag === "Vary") return a.vary
+  if (isVary(a)) return a.vary
   return m.list.length === 0 && m.varies.size === 1 ? m.varies.values().next().value : undefined
 }
 
@@ -556,7 +534,7 @@ export const keyboardOf = <M, A>(m: Memory<M, A>, camera: Camera.Camera): Keyboa
   // Where the pointer lands each: the press's offset from its target, as `Drag.targetOf` answers.
   const targets: Array<Point> = []
   for (const l of m.list) {
-    const t = l.status._tag === "Bad" || l === shown ? undefined : leafCenter(l)
+    const t = isRefused(l.status) || l === shown ? undefined : leafCenter(l)
     if (t !== undefined) targets.push(toScreen(camera, { x: t.x + m.offset.x, y: t.y + m.offset.y }))
   }
   return {

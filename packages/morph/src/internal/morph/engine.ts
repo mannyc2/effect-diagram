@@ -11,9 +11,11 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
+import { constFalse, constTrue, constUndefined } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import { type Geometry, geometryOf, identity, isShape, sameCounts, tidy } from "./marks.ts"
+import { type Geometry, geometryOf, identity, isPath, isShape, isText, sameCounts, tidy } from "./marks.ts"
 import { type Apart, apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { alignMany, fitsAsWritten } from "./outline.ts"
 import {
@@ -119,6 +121,15 @@ type Colour =
     readonly shades: Shades
   }
 
+/** A colour's kinds, told apart by tag. */
+const { $is: isColour, $match: matchColour } = /*#__PURE__*/ Data.taggedEnum<Colour>()
+
+/** A colour some state draws with no paint, faded by weight. */
+const isFaded = /*#__PURE__*/ isColour("Faded")
+
+/** A colour every state names by a palette's token, mixed by swatch. */
+const isTokens = /*#__PURE__*/ isColour("Tokens")
+
 /** The options a key's marks are read by; every other is read by the frame. */
 export interface Shaping {
   readonly anchor: number | undefined
@@ -185,11 +196,29 @@ const colourOf = (
   return made
 }
 
-/** Whether a colour is the base's own at any weights. */
-const stands = (c: Colour): boolean => c._tag === "Own" || c._tag === "Apart"
+/** A colour a frame mixes: every kind but the base's own. */
+type Mixed = Exclude<Colour, { readonly _tag: "Own" | "Apart" }>
+
+/** A colour a frame mixes, as it is. */
+const itself = (c: Mixed): Mixed => c
+
+/** The colour a frame mixes: none where it is the base's own at any weights. */
+const mixing: (c: Colour) => Mixed | undefined = /*#__PURE__*/ matchColour({
+  Own: constUndefined,
+  Apart: constUndefined,
+  Faded: itself,
+  Tokens: itself,
+  Written: itself
+})
 
 /** Whether a colour changes as no blend of the two makes: one end a gradient, or no paint at all. */
-const goesApart = (c: Colour): boolean => c._tag === "Apart" || c._tag === "Faded"
+const goesApart: (c: Colour) => boolean = /*#__PURE__*/ matchColour({
+  Own: constFalse,
+  Apart: constTrue,
+  Faded: constTrue,
+  Tokens: constFalse,
+  Written: constFalse
+})
 
 /** The options a frame reads. */
 interface FrameOptions extends TransformOptions {
@@ -201,7 +230,7 @@ export interface Frame {
   readonly ws: ReadonlyArray<number>
   readonly options: FrameOptions
   readonly paints: Paints
-  readonly mixed: Map<Colour, string | undefined>
+  readonly mixed: Map<Mixed, string | undefined>
 }
 
 /** A frame at weights `ws`, with nothing mixed yet. */
@@ -213,22 +242,16 @@ export const frameOf = (ws: ReadonlyArray<number>, options: FrameOptions, paints
 })
 
 /** A colour at a frame's weights, mixed the first time the frame asks for it. */
-const colourAt = (colour: Colour, frame: Frame): string | undefined => {
-  if (colour._tag === "Own" || colour._tag === "Apart") return colour.own
+const mixedAt = (colour: Mixed, frame: Frame): string | undefined => {
   if (frame.mixed.has(colour)) return frame.mixed.get(colour)
   const { options, paints, ws } = frame
   const weights = Array.map(colour.states, (i) => Math.max(0, ws[i] ?? 0))
-  const mix = (): string | undefined => {
-    switch (colour._tag) {
-      case "Faded":
-        return fadedPaint(colour.values, weights, colour.states, paints)
-      case "Tokens":
-        return mixSwatches(colour.swatches, weights, paints, options.space)
-      case "Written":
-        return Option.getOrUndefined(mixShades(colour.shades, weights, options.space))
-    }
-  }
-  const made = mix() ?? colour.own
+  const mixed = isFaded(colour)
+    ? fadedPaint(colour.values, weights, colour.states, paints)
+    : isTokens(colour)
+    ? mixSwatches(colour.swatches, weights, paints, options.space)
+    : Option.getOrUndefined(mixShades(colour.shades, weights, options.space))
+  const made = mixed ?? colour.own
   frame.mixed.set(colour, made)
   return made
 }
@@ -240,6 +263,9 @@ interface PaintSlot {
   readonly base: Scene.Paint | undefined
   readonly fill: Colour
   readonly stroke: Colour
+  /** The fill and the stroke a frame mixes (`mixing`), read once for every frame. */
+  readonly fillMixed: Mixed | undefined
+  readonly strokeMixed: Mixed | undefined
   readonly strokeWidth: ReadonlyArray<number> | undefined
   readonly dashOffset: ReadonlyArray<number> | undefined
   readonly opacity: ReadonlyArray<number>
@@ -270,15 +296,20 @@ const paintSlot = (
   const strokeWidth = numbers((p) => p.strokeWidth, 1)
   const dashOffset = numbers((p) => p.dashOffset, 0)
   const fades = reading.options.presence || numbers((p) => p.opacity, 1) !== undefined
+  const fillMixed = mixing(fill)
+  const strokeMixed = mixing(stroke)
   return {
     base: base.paint,
     fill,
     stroke,
+    fillMixed,
+    strokeMixed,
     strokeWidth,
     dashOffset,
     opacity: Array.map(marks, (m) => m.paint?.opacity ?? 1),
     fades,
-    still: !fades && stands(fill) && stands(stroke) && strokeWidth === undefined && dashOffset === undefined
+    still: !fades && fillMixed === undefined && strokeMixed === undefined && strokeWidth === undefined &&
+      dashOffset === undefined
   }
 }
 
@@ -312,8 +343,8 @@ const shownAt = ({ opacity }: PaintSlot, weights: ReadonlyArray<number>): number
 /** A key's paint at a frame's weights (`weights`, of the states that hold it): the base's own where none changes. */
 const paintAt = (slot: PaintSlot, weights: ReadonlyArray<number>, frame: Frame): Scene.Paint | undefined => {
   if (slot.still) return slot.base
-  const fill = colourAt(slot.fill, frame)
-  const stroke = colourAt(slot.stroke, frame)
+  const fill = slot.fillMixed === undefined ? slot.fill.own : mixedAt(slot.fillMixed, frame)
+  const stroke = slot.strokeMixed === undefined ? slot.stroke.own : mixedAt(slot.strokeMixed, frame)
   return {
     ...slot.base,
     ...(fill !== undefined && { fill }),
@@ -332,9 +363,9 @@ const paintAt = (slot: PaintSlot, weights: ReadonlyArray<number>, frame: Frame):
  */
 const inOrder = (marks: ReadonlyArray<Mark>, anchor: number): boolean => {
   const a = marks[anchor]
-  if (a === undefined || a._tag !== "Path") return true
+  if (a === undefined || !isPath(a)) return true
   return Array.every(marks, (m) =>
-    m === a || m._tag !== "Path" ||
+    m === a || !isPath(m) ||
     Array.every(m.outline.contours, (c, k) => {
       const ca = a.outline.contours[k]
       return ca === undefined || fitsAsWritten(ca, c)
@@ -358,7 +389,8 @@ const shaped = (marks: ReadonlyArray<Mark>, anchor: number, resample: number | u
   if (marks.length < 2 || !Array.every(marks, isShape)) return marks
   const first = marks[0]
   const alike = Array.every(marks, (m) => m._tag === first?._tag) &&
-    (first?._tag !== "Path" || Array.every(marks, (m) => m._tag === "Path" && sameCounts(m.outline, first.outline))) &&
+    (first === undefined || !isPath(first) ||
+      Array.every(marks, (m) => isPath(m) && sameCounts(m.outline, first.outline))) &&
     inOrder(marks, anchor)
   return alike ? marks : aligned(marks, anchor, resample) ?? marks
 }
@@ -437,7 +469,7 @@ export const slotOf = (
     paint: paintSlot(drawn, states, base, reading),
     kinds: fading ? slotsIn(kindsOf(present), reading) : [],
     boxes: fading ? boxesOf(present) : [],
-    ends: options.guarded && main._tag === "Text" ? endsOf(present, reading) : []
+    ends: options.guarded && isText(main) ? endsOf(present, reading) : []
   }
 }
 
@@ -509,7 +541,7 @@ export const crossedAt = (slot: Slot, weights: ReadonlyArray<number>, frame: Fra
   return Array.flatMap(slot.kinds, (kind) => {
     const own = weightsOf(kind, frame)
     const m = kind.geometry.at(own)
-    if (m._tag !== "Text") return []
+    if (!isText(m)) return []
     const mark: Scene.Text = {
       ...laidIn(m, box),
       paint: { ...paint, opacity: shownAt(kind.paint, own) },

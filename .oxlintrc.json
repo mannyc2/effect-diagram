@@ -337,16 +337,22 @@
       "rules": { "effect-diagram/no-raw-tag-check": "error" }
     },
     {
-      // PAT-04's fence for no-raw-tag-check: a measured hot loop compares its tags by hand.
-      // layout/place.ts: the guard per rule tag the engines' and the composer's loops over a graph's rules call. Through
-      // Data.taggedEnum's $is (Predicate.isTagged, shared by every tagged value) the layered engine alone, in a steady
-      // loop on seeded graphs with rules, ran 1.09x at 8 nodes, 1.06x at 20, 1.08x at 50 and 1.03x at 200 (median of 8
-      // interleaved pairs against 9b1db375; data-first Predicate.isTagged 1.02x to 1.05x); with the tags compared here,
-      // 0.98x to 1.03x. Without rules, level.
-      // scene/visual/emit.ts: Stage 2's switch per laid leaf and node, run for every frame Visual.evaluate draws.
-      // Through hoisted $is guard chains, Visual.evaluate on the corpus's prepared visuals ran 1.044x (median, both load
-      // orders, against 9b1db375); with this file's switches, 1.017x.
+      // PAT-04's fence for no-raw-tag-check: a file whose per-element loop measured slower through Effect's matchers
+      // keeps its plain `_tag` checks, named here with its bench. Data.taggedEnum's $is and $match each share one body
+      // across every guard and matcher in the program, so on a hot path that body reads `_tag` off every kind of
+      // object the program tells apart.
+      // - drag/tags.ts: the engine's guards, read once a state on every pointer move (the match, the glide, the
+      //   landings). Through $is, a line's step on a 500-node chain took 1.5 to 1.8 times as long; through these, 0.96
+      //   to 0.98 (a press and 40 moves a run, 4 to 6 runs a tree, interleaved with the pinned base).
+      // - layout/place.ts: the guard per rule tag the engines' and the composer's loops over a graph's rules call.
+      //   Through $is the layered engine alone, in a steady loop on seeded graphs with rules, ran 1.09x at 8 nodes,
+      //   1.06x at 20, 1.08x at 50 and 1.03x at 200 (median of 8 interleaved pairs against 9b1db375; data-first
+      //   Predicate.isTagged 1.02x to 1.05x); with the tags compared here, 0.98x to 1.03x. Without rules, level.
+      // - scene/visual/emit.ts: Stage 2's switch per laid leaf and node, run for every frame Visual.evaluate draws.
+      //   Through hoisted $is guard chains, Visual.evaluate on the corpus's prepared visuals ran 1.044x (median, both
+      //   load orders, against 9b1db375); with this file's switches, 1.017x.
       "files": [
+        "packages/drag/src/internal/drag/tags.ts",
         "packages/layout/src/internal/layout/place.ts",
         "packages/scene/src/internal/visual/emit.ts"
       ],

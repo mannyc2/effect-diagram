@@ -17,6 +17,7 @@ import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { isText } from "../tags.ts"
 
 const encodeScene = Schema.encodeUnknownExit(Scene.Schema)
 
@@ -74,7 +75,7 @@ const luminance = (rgb: Rgb): number => {
 const shown = (s: Scene.Scene, side: Side): readonly [card: number, text: number] => {
   const under = read(s, marksOf(s, "card")[0]?.paint?.fill ?? "#000000", side)
   const drawn = Array.reduce(s.marks, under, (back, m) => {
-    if (m._tag !== "Text") return back
+    if (!isText(m)) return back
     const ink = read(s, m.paint?.fill ?? (s.palette["text"] === undefined ? "#000000" : "text"), side)
     const a = m.paint?.opacity ?? 1
     return Array.map(back, (v, k) => (ink[k] ?? 0) * a + v * (1 - a))
@@ -149,8 +150,7 @@ describe("Transition.between and Morph.between, one engine", () => {
   it("draw a text whose words change as both texts, in one box, colour and opacity", () => {
     const from = scene([text({ paint: { fill: "#000000" } })])
     const to = scene([text({ lines: ["Done", "now"], widths: [40, 20], paint: { fill: "#ffffff" } })])
-    const drawn = (s: Scene.Scene) =>
-      Array.map(s.marks, (m) => [m._tag === "Text" ? m.lines : [], m.paint, Scene.bounds([m])])
+    const drawn = (s: Scene.Scene) => Array.map(s.marks, (m) => [isText(m) ? m.lines : [], m.paint, Scene.bounds([m])])
     const tr = Transition.between(from, to, linear)
     for (const t of [0.2, 0.5, 0.7]) expect(drawn(tr.sample(t * 100))).toEqual(drawn(Morph.between(from, to, t)))
     // The transition keeps its names: the earlier fades out as `~from`.
@@ -233,7 +233,7 @@ describe("The contrast guard, all the way", () => {
         const clear = Array.reduce(
           s.marks,
           1,
-          (left, m) => m._tag === "Text" ? left * (1 - (m.paint?.opacity ?? 1)) : left
+          (left, m) => isText(m) ? left * (1 - (m.paint?.opacity ?? 1)) : left
         )
         expect(clear).toBeCloseTo(0, 6)
         expect(marksOf(s, "label")).toHaveLength(1)

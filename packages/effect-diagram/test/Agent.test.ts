@@ -22,6 +22,7 @@ import { mermaid as timeline } from "effect-diagram/types/timeline/mermaid"
 import * as McpTest from "effect/ai/McpTest"
 import * as Skill from "effect/ai/Skill"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
@@ -36,6 +37,15 @@ import agentPackage from "../../agent/package.json" with { type: "json" }
 import { boards, host, isPng, sizeOf } from "./host.ts"
 import * as Toy from "./toy.ts"
 
+const { $is: guideIs } = /*#__PURE__*/ Data.taggedEnum<Agent.GuideResult>()
+const { $is: drawnIs } = /*#__PURE__*/ Data.taggedEnum<Agent.DrawResult>()
+const isTypes = /*#__PURE__*/ guideIs("Types")
+const isType = /*#__PURE__*/ guideIs("Type")
+const isPngDrawn = /*#__PURE__*/ drawnIs("Png")
+const isSvg = /*#__PURE__*/ drawnIs("Svg")
+const isScene = /*#__PURE__*/ drawnIs("Scene")
+const isParts = /*#__PURE__*/ drawnIs("Parts")
+
 const live = Agent.handlers.pipe(Layer.provideMerge(host))
 const client = RpcTest.makeClient(Agent.Verbs)
 const PIE = "pie title Pets\n  \"Dogs\" : 386\n  \"Cats\" : 85\n"
@@ -47,18 +57,18 @@ layer(live)("Agent", (it) => {
       const verbs = yield* client
       const all = yield* verbs.guide({})
       expect(all._tag).toBe("Types")
-      if (all._tag === "Types") {
+      if (isTypes(all)) {
         expect(Array.map(all.types, (t) => t.type)).toEqual(["flowchart", "pie"])
         // The loop to follow, then what this host can do: it draws PNGs, and has no Assets service.
         expect(all.advice).toBe(`${Agent.instructions}\n\n${Agent.describeCapabilities(yield* Agent.capabilities)}`)
         expect(all.advice).toMatch(/PNG drawing available\. Pictures by address unavailable: no Assets service/)
       }
       const need = yield* verbs.guide({ need: "the shares of our budget split by team" })
-      expect(need._tag === "Types" && need.types[0]?.type).toBe("pie")
+      expect(isTypes(need) && need.types[0]?.type).toBe("pie")
       expect((yield* verbs.guide({ need: "zzz qqq" })).advice).toMatch(/^No type fits/)
       const one = yield* verbs.guide({ type: "flowchart" })
       expect(one._tag).toBe("Type")
-      if (one._tag === "Type") {
+      if (isType(one)) {
         expect(one.schema.dialect).toBe("draft-2020-12")
         expect(Record.keys(one.schema.definitions).length).toBeGreaterThan(0)
         expect(one.example).toMatch(/^flowchart\n/)
@@ -66,7 +76,7 @@ layer(live)("Agent", (it) => {
       }
       // A type's own codes follow the built-in ones, with their severity, summary and fix.
       const pie = yield* verbs.guide({ type: "pie" })
-      expect(pie._tag === "Type" && pie.codes).toEqual([...Problem.codes, ...Pie.codes])
+      expect(isType(pie) && pie.codes).toEqual([...Problem.codes, ...Pie.codes])
       expect(Array.map(Pie.codes, (c) => c.code)).toEqual(["pie/no-slices", "pie/empty"])
       expect((yield* verbs.guide({ type: "nope" })).advice).toMatch(/No type here is named nope/)
     }))
@@ -76,11 +86,11 @@ layer(live)("Agent", (it) => {
       const pkce = yield* Agent.guide({
         need: "Messages between the client and the token endpoint: where the code verifier travels"
       })
-      expect(pkce._tag === "Types" && pkce.types[0]?.type).toBe("sequence")
+      expect(isTypes(pkce) && pkce.types[0]?.type).toBe("sequence")
       const er = yield* Agent.guide({ need: "er" })
-      expect(er._tag === "Types" && er.types[0]?.type).toBe("er")
+      expect(isTypes(er) && er.types[0]?.type).toBe("er")
       const c4 = yield* Agent.guide({ need: "c4" })
-      expect(c4._tag === "Types" && c4.types[0]?.type).toBe("c4")
+      expect(isTypes(c4) && c4.types[0]?.type).toBe("c4")
       const glue = yield* Agent.guide({ need: "the and with that from to be or" })
       expect(glue.advice).toMatch(/^No type fits/)
     }).pipe(Effect.provide(Types.layer)))
@@ -89,7 +99,7 @@ layer(live)("Agent", (it) => {
     Effect.gen(function*() {
       const verbs = yield* client
       const g = yield* verbs.guide({ type: "flowchart" })
-      const example = g._tag === "Type" ? g.example : ""
+      const example = isType(g) ? g.example : ""
       const lines = yield* verbs.check({ diagram: example })
       expect(lines).toMatchObject({ ok: true, type: "flowchart", problems: [], diagram: example })
       expect(lines.summary).toBe("flowchart, 3 nodes, 2 edges, 0 groups: no problems")
@@ -137,32 +147,32 @@ layer(live)("Agent", (it) => {
     Effect.gen(function*() {
       const verbs = yield* client
       const g = yield* verbs.guide({ type: "flowchart" })
-      const checked = yield* verbs.check({ diagram: g._tag === "Type" ? g.example : "" })
+      const checked = yield* verbs.check({ diagram: isType(g) ? g.example : "" })
       if (!checked.ok) throw new Error("expected ok check")
       const { ref } = checked
       const png = yield* verbs.draw({ diagram: { ref } })
       expect(png._tag).toBe("Png")
-      if (png._tag !== "Png") return
+      if (!isPngDrawn(png)) return
       expect(isPng(png.png)).toBe(true)
       expect(png.words).toMatch(/^A flowchart of 3 steps/)
       const svg = yield* verbs.draw({ diagram: { ref }, as: "svg", scheme: "dark" })
-      expect(svg._tag === "Svg" && svg.svg).toMatch(/^<svg[^>]*>[\s\S]*@font-face/)
+      expect(isSvg(svg) && svg.svg).toMatch(/^<svg[^>]*>[\s\S]*@font-face/)
       const parts = yield* verbs.draw({ diagram: { ref }, as: "parts" })
       expect(parts._tag).toBe("Parts")
-      if (parts._tag === "Parts") {
+      if (isParts(parts)) {
         expect(parts.parts).toContainEqual(expect.objectContaining({ at: "/nodes/write", label: "Write the model" }))
         expect(Array.every(parts.parts, (p) => p.box.length === 4 && p.box[2] > 0)).toBe(true)
       }
       const wide = yield* verbs.draw({ diagram: { ref }, as: "scene", width: 900 })
       const narrow = yield* verbs.draw({ diagram: { ref }, as: "scene", width: 200 })
-      expect(narrow._tag === "Scene" && wide._tag === "Scene" && narrow.scene.height > wide.scene.height).toBe(true)
+      expect(isScene(narrow) && isScene(wide) && narrow.scene.height > wide.scene.height).toBe(true)
       const words = yield* verbs.draw({ diagram: { ref }, as: "words" })
       expect(words._tag).toBe("Words")
       const sheet = yield* verbs.draw({ diagram: { ref }, widths: [900, 200] })
-      expect(sheet._tag === "Png" && sizeOf(sheet.png)[0] > sizeOf(png.png)[0]).toBe(true)
+      expect(isPngDrawn(sheet) && sizeOf(sheet.png)[0] > sizeOf(png.png)[0]).toBe(true)
       // Empty widths: [] falls back to default single draw instead of a 0x0 empty scene.
       const emptyWidths = yield* verbs.draw({ diagram: { ref }, as: "scene", widths: [] })
-      expect(emptyWidths._tag === "Scene" && emptyWidths.scene.width > 0).toBe(true)
+      expect(isScene(emptyWidths) && emptyWidths.scene.width > 0).toBe(true)
       // Problems from panels 1..5 are preserved on contact sheets.
       const narrowOnly = yield* verbs.draw({ diagram: { ref }, as: "words", width: 60 })
       const multi = yield* verbs.draw({ diagram: { ref }, as: "words", widths: [900, 60] })
@@ -173,7 +183,7 @@ layer(live)("Agent", (it) => {
     Effect.gen(function*() {
       const verbs = yield* client
       const g = yield* verbs.guide({ type: "flowchart" })
-      const example = g._tag === "Type" ? g.example : ""
+      const example = isType(g) ? g.example : ""
       const added = yield* verbs.edit({ diagram: example, lines: "ship \"Ship\"\ndraw -> ship" })
       expect(added.ok).toBe(true)
       if (!added.ok) return
@@ -224,7 +234,7 @@ layer(live)("Agent", (it) => {
     Effect.gen(function*() {
       const verbs = yield* client
       const g = yield* verbs.guide({ type: "flowchart" })
-      const example = g._tag === "Type" ? g.example : ""
+      const example = isType(g) ? g.example : ""
       const after = yield* verbs.edit({ diagram: example, lines: "ship \"Ship\"" })
       if (!after.ok) return
       const diff = yield* verbs.diff({ before: example, after: { ref: after.ref }, as: "png" })

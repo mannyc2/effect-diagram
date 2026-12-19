@@ -27,7 +27,6 @@ const holds = (...checks: ReadonlyArray<(...args: never) => unknown>) =>
 
 declare const env: Diagram.DrawEnv
 declare const scene: Scene.Scene
-declare const async: Visual.Visual<"async">
 
 describe("Diagram's drawing holds to contract C1", () => {
   it("what a drawing gives and gets", () => {
@@ -55,10 +54,8 @@ describe("Diagram's drawing holds to contract C1", () => {
     )
   })
 
-  it("refuses an async visual, and a scene as the last drawing", () => {
+  it("refuses a scene as the last drawing", () => {
     holds(
-      // @ts-expect-error TS2375 C1: a drawing is a plain run; an async visual needs Visual.prepare's Effect
-      (): Diagram.Drawing<Slider> => () => Kernel.done(async),
       // @ts-expect-error TS2740 C1: DrawEnv.previous is the last drawing's preparation, not its scene
       (): Diagram.DrawEnv => ({ ...env, previous: scene }),
       // The draw's options take either: a caller may have kept only the scene.

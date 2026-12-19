@@ -20,7 +20,7 @@ import type * as Visual from "effect-diagram/Visual"
  * Why a union: under D1 the 30 types not in the pilot keep giving scenes; a visual is what each moves to.
  * Why sync: a drawing is a plain resumable run, and `draw` has met any engine that waits before it runs.
  */
-export type Picture = Scene.Scene | Visual.Visual<"sync">
+export type Picture = Scene.Scene | Visual.Visual
 
 /**
  * A type's drawing: plain code returning a resumable run.

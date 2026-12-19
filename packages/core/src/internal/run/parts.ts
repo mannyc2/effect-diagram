@@ -100,7 +100,7 @@ const leafOf = (
   scene: Scene.Scene,
   seen: Map<string, number>,
   sizing: Sizing
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const corner = cornerOf(run)
   const local = corner.x === 0 && corner.y === 0
     ? run
@@ -122,7 +122,7 @@ export const partsOf = (
   scene: Scene.Scene,
   solver: string | undefined,
   sizing: Sizing = "rest"
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const seen = new Map<string, number>()
   const leaves = Array.map(runsOf(scene.marks), (run) => leafOf(run, scene, seen, sizing))
   const parts = Visual.canvas(leaves, solver === undefined ? undefined : { solver })
@@ -130,13 +130,13 @@ export const partsOf = (
 }
 
 /** Each visual `pictured` gave, by the painted scene it was taken apart from. */
-const painted = /*#__PURE__*/ new WeakMap<Visual.Visual<"sync">, Scene.Scene>()
+const painted = /*#__PURE__*/ new WeakMap<Visual.Visual, Scene.Scene>()
 
 /**
  * The scene a visual `pictured` gave compiles back to, with no layout: the painted scene it was taken apart from (a
  * `-0` it holds compiles to `0`, alike to every measure). Undefined for any other visual.
  */
-export const compiled = (visual: Visual.Visual<"sync">): Scene.Scene | undefined => painted.get(visual)
+export const compiled = (visual: Visual.Visual): Scene.Scene | undefined => painted.get(visual)
 
 /**
  * A drawn scene as a type's visual: painted in the attempt's look as `draw` paints it, then taken apart. Unobserved:
@@ -147,7 +147,7 @@ const visualOf = (
   drawn: Scene.Scene,
   env: DrawEnv,
   draws: ReadonlyArray<keyof Look.Style>
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const [scene] = Scene.legible(Scene.repaint(Look.paint(drawn, env.style, env.look, draws), env.look), env.look)
   const solved = Array.some(env.engines, (e) => e.name === scene.engine)
   const visual = partsOf(scene, solved ? scene.engine : undefined, "reach")
@@ -164,7 +164,7 @@ export const pictured = (
   env: DrawEnv,
   draws: ReadonlyArray<keyof Look.Style> = []
 ): Kernel.Run<Picture> => {
-  let made: { readonly scene: Scene.Scene; readonly visual: Visual.Visual<"sync"> } | undefined
+  let made: { readonly scene: Scene.Scene; readonly visual: Visual.Visual } | undefined
   return {
     get units() {
       return run.units

@@ -67,7 +67,7 @@ const GUIDE: Array<Box> = [{ w: 40, h: 20 }, { w: 30, h: 50 }, { w: 20, h: 20 },
 const refsOf = (bs: ReadonlyArray<Box>): ReadonlyArray<Visual.Ref> => Array.map(bs, (_, i) => Visual.ref(`n${i}`))
 
 /** A box bound to its ref, its mark's id the ref's name. */
-const nodeOf = (b: Box, r: Visual.Ref): Visual.Visual<"sync"> =>
+const nodeOf = (b: Box, r: Visual.Ref): Visual.Visual =>
   Visual.rect({ width: b.w, height: b.h }).pipe(Visual.bind(r), Visual.withId(r.id))
 
 const nodes = (bs: ReadonlyArray<Box>, refs: ReadonlyArray<Visual.Ref>) => Array.zipWith(bs, refs, nodeOf)
@@ -195,7 +195,7 @@ const GUIDE_NESTED: OrderCase = {
 }
 
 /** The four boxes free in one canvas, or each in a canvas of its own in two centred columns, side by side. */
-const ordered = (c: OrderCase, refs: ReadonlyArray<Visual.Ref>): Visual.Visual<"sync"> => {
+const ordered = (c: OrderCase, refs: ReadonlyArray<Visual.Ref>): Visual.Visual => {
   const kids = nodes(c.boxes, refs)
   if (!c.nested) return Visual.canvas(kids)
   const lone = (i: number) => Visual.canvas(Option.toArray(Array.get(kids, i)))
@@ -304,14 +304,14 @@ export const localizeSeals = (options?: VisualLawOptions): Effect.Effect<LawResu
 // ── the Stage-1 cache ────────────────────────────────────────────────────────
 
 /** A card's box, faded: its id and its opacity given in one order, or (`flipped`) the other. */
-const cardOf = (b: Box, r: Visual.Ref, flipped: boolean): Visual.Visual<"sync"> => {
+const cardOf = (b: Box, r: Visual.Ref, flipped: boolean): Visual.Visual => {
   const box = Visual.rect({ width: b.w, height: b.h })
   return flipped
     ? box.pipe(Visual.withOpacity(0.9), Visual.bind(r), Visual.withId(r.id))
     : box.pipe(Visual.bind(r), Visual.withId(r.id), Visual.withOpacity(0.9))
 }
 
-const cards = (bs: ReadonlyArray<Box>, flipped = false): Visual.Visual<"sync"> => {
+const cards = (bs: ReadonlyArray<Box>, flipped = false): Visual.Visual => {
   const refs = refsOf(bs)
   const rows = Array.map(
     Array.zip(bs, refs),
@@ -417,7 +417,7 @@ const ShapeSchema = /*#__PURE__*/ Schema.Struct({
 })
 type Shape = typeof ShapeSchema.Type
 
-const shaped = (bs: ReadonlyArray<Box>, s: Shape): Visual.Visual<"sync"> => {
+const shaped = (bs: ReadonlyArray<Box>, s: Shape): Visual.Visual => {
   const refs = refsOf(bs)
   const kids = nodes(bs, refs)
   const placed = () => {
@@ -541,7 +541,7 @@ export const contiguousGroups = (options?: VisualLawOptions): Effect.Effect<LawR
       const v = Visual.column(rows, { gap: 8 }).pipe(Visual.withId("all"), Visual.withPose({ rotate: 5 }))
       const scene = (yield* prepared(v, { boxes: bs }, options)).scene
       const size = { width: scene.width, height: scene.height }
-      const again: ReadonlyArray<readonly [string, Visual.Visual<"sync">]> = [
+      const again: ReadonlyArray<readonly [string, Visual.Visual]> = [
         ["a visual behind it", Visual.withBackdrop(Visual.fromScene(scene), Visual.rect(size))],
         [
           "taken apart",

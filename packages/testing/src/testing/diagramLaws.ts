@@ -134,7 +134,7 @@ export type ToVisual = <M>(
   diagram: Diagram.Drawable<M>,
   model: M,
   env: Parameters<typeof Diagram.toVisual<M>>[2]
-) => Visual.Visual<"sync">
+) => Visual.Visual
 
 const byDiagram: ToVisual = (diagram, model, env) => Diagram.toVisual(diagram, model, env)
 
@@ -261,7 +261,6 @@ export const visualFoldRoundTripLaw = <M, E>(
     const framed = Visual.customLayout({
       key: FRAME,
       version: frame.version,
-      mode: "sync",
       children: [{ id: "diagram", visual }],
       solve: (measured) => ({
         size: measured.get("diagram") ?? { width: 0, height: 0 },

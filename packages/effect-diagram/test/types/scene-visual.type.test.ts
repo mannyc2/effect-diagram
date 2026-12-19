@@ -1,6 +1,6 @@
 /**
- * The Visual rows of the Bad-Usage Matrix (specs/curation/01 §4: V1–V5, V8) and of the golden programs' type matrix
- * (specs/08 §3: T1, T3, T8). Each bad use is a `@ts-expect-error` in a function no test calls: the type checker runs
+ * The Visual rows of the Bad-Usage Matrix (specs/curation/01 §4: V3–V5, V8) and of the golden programs' type matrix
+ * (specs/08 §3: T3, T8). Each bad use is a `@ts-expect-error` in a function no test calls: the type checker runs
  * them, and a line that stops failing to type-check fails the types stage.
  */
 import { describe, expectTypeOf, it } from "@effect/vitest"
@@ -9,14 +9,12 @@ import type * as Solver from "effect-diagram/Solver"
 import * as Text from "effect-diagram/Text"
 import * as Visual from "effect-diagram/Visual"
 import * as Effect from "effect/Effect"
-import type * as Result from "effect/Result"
 
 const measure = Text.measureBuiltin
 const sync = Visual.rect({ width: 10, height: 10 })
 const asyncLayout = Visual.customLayout({
   key: "k",
   version: 1,
-  mode: "async",
   children: [],
   solve: () => Effect.succeed({ size: { width: 0, height: 0 }, positions: new Map<string, Scene.Point>() })
 })
@@ -25,20 +23,6 @@ const b = Visual.ref("b")
 
 /** Bad uses: each line under `@ts-expect-error` must not type-check. */
 const rejected = [
-  // V1 / T1: compileSync takes no Visual<"async">.
-  () =>
-    // @ts-expect-error TS2345 a Visual<"async"> needs prepare or compile
-    Visual.compileSync(asyncLayout, { measure }),
-  // V2: "async" climbs through row, column and withOverlay.
-  () =>
-    // @ts-expect-error TS2345 a row holding an async child is async
-    Visual.compileSync(Visual.row([sync, asyncLayout]), { measure }),
-  () =>
-    // @ts-expect-error TS2345 a column holding an async child is async
-    Visual.compileSync(Visual.column([asyncLayout]), { measure }),
-  () =>
-    // @ts-expect-error TS2345 an async overlay makes the host async
-    Visual.compileSync(sync.pipe(Visual.withOverlay([asyncLayout])), { measure }),
   // V3 / T3: compile needs Text.TextMetrics, so it is no Effect that needs nothing (the Effect language service
   // reports the same missing service, which the expected error stands for here).
   // @effect-diagnostics missingEffectContext:off
@@ -68,12 +52,25 @@ describe("Visual types", () => {
     expectTypeOf(rejected).toBeArray()
   })
 
-  it("carries the mode in the type (T1, V2)", () => {
-    expectTypeOf(asyncLayout).toEqualTypeOf<Visual.Visual<"async">>()
-    expectTypeOf(Visual.row([sync, sync])).toEqualTypeOf<Visual.Visual<"sync">>()
-    expectTypeOf(Visual.row([sync, asyncLayout])).toEqualTypeOf<Visual.Visual<"async">>()
-    expectTypeOf(sync.pipe(Visual.withOverlay([asyncLayout]))).toEqualTypeOf<Visual.Visual<"async">>()
-    expectTypeOf(Visual.compileSync(sync, { measure })).toEqualTypeOf<Result.Result<Scene.Scene, Solver.LayoutError>>()
+  it("is one type, whether a solve inside gives its result or an Effect of it", () => {
+    expectTypeOf(asyncLayout).toEqualTypeOf<Visual.Visual>()
+    expectTypeOf(Visual.row([sync, asyncLayout])).toEqualTypeOf<Visual.Visual>()
+    expectTypeOf(sync.pipe(Visual.withOverlay([asyncLayout]))).toEqualTypeOf<Visual.Visual>()
+    expectTypeOf(Visual.customLayout({
+      key: "k",
+      version: 1,
+      children: [],
+      solve: () => ({ size: { width: 0, height: 0 }, positions: new Map<string, Scene.Point>() })
+    })).toEqualTypeOf<Visual.Visual>()
+  })
+
+  it("needs no service given a measure", () => {
+    expectTypeOf(Visual.prepare(asyncLayout, { measure })).toEqualTypeOf<
+      Effect.Effect<Visual.PreparedVisual, Solver.LayoutError>
+    >()
+    expectTypeOf(Visual.compile(sync, { measure })).toEqualTypeOf<Effect.Effect<Scene.Scene, Solver.LayoutError>>()
+    expectTypeOf(Visual.prepare(sync, { measure })).toEqualTypeOf(sync.pipe(Visual.prepare({ measure })))
+    expectTypeOf(Visual.compile(sync, { measure })).toEqualTypeOf(sync.pipe(Visual.compile({ measure })))
   })
 
   it("needs TextMetrics to compile (T3)", () => {
@@ -104,7 +101,6 @@ describe("Visual types", () => {
     )
     expectTypeOf(Visual.prepare(sync)).toEqualTypeOf(sync.pipe(Visual.prepare()))
     expectTypeOf(Visual.compile(sync)).toEqualTypeOf(sync.pipe(Visual.compile()))
-    expectTypeOf(Visual.compileSync(sync, { measure })).toEqualTypeOf(sync.pipe(Visual.compileSync({ measure })))
     expectTypeOf((p: Visual.PreparedVisual) => Visual.evaluate(p)).toEqualTypeOf((p: Visual.PreparedVisual) =>
       Visual.evaluate()(p)
     )

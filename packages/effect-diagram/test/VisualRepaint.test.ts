@@ -15,8 +15,7 @@ import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 
-const prepared = (v: Visual.Visual<"sync">) =>
-  Result.getOrThrow(Visual.prepareSync(v, { measure: Text.measureBuiltin }))
+const prepared = (v: Visual.Visual) => Result.getOrThrow(Visual.prepareSync(v, { measure: Text.measureBuiltin }))
 const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
 const fills = (scene: Scene.Scene) => Array.map(scene.marks, (m) => [m.id, m.paint?.fill])
 const markOf = (scene: Scene.Scene, id: string) => Array.findFirst(scene.marks, (m) => m.id === id)
@@ -130,7 +129,6 @@ describe("Visual.sameLayout", () => {
       Visual.customLayout({
         key: "k",
         version: 1,
-        mode: "sync",
         children: [{ id: "x", visual: box("#f00") }],
         solve: f
       })
@@ -226,7 +224,6 @@ describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", (
       Visual.customLayout({
         key: "k",
         version: 1,
-        mode: "sync",
         children: [{ id: "x", visual: box("#d03030").pipe(Visual.withId("x")) }],
         solve: t < 500 ? left : right
       }))

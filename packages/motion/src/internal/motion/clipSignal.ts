@@ -33,18 +33,18 @@ export const fromSignal = (signal: Signals.Signal<Scene.Scene>): Clip =>
  */
 export const visualSignal = <A>(
   signal: Signals.Signal<A>,
-  render: (value: A) => Visual.Visual<"sync">,
+  render: (value: A) => Visual.Visual,
   options?: {
     readonly props?: "auto" | "paint-only" | "local-geometry" | "layout" | undefined
     readonly measure?: Text.Measure | undefined
   }
 ): Clip => {
   const measure = options?.measure ?? Text.measureBuiltin
-  const prepare = (v: Visual.Visual<"sync">) => Result.getOrThrow(Visual.prepareSync(v, { measure }))
-  const lay = (v: Visual.Visual<"sync">): Scene.Scene => prepare(v).scene
+  const prepare = (v: Visual.Visual) => Result.getOrThrow(Visual.prepareSync(v, { measure }))
+  const lay = (v: Visual.Visual): Scene.Scene => prepare(v).scene
   const props = options?.props ?? "auto"
   const repaints = props === "auto" || props === "paint-only"
-  let base: { readonly visual: Visual.Visual<"sync">; readonly prepared: Visual.PreparedVisual } | undefined
+  let base: { readonly visual: Visual.Visual; readonly prepared: Visual.PreparedVisual } | undefined
   const baseOf = () => {
     if (base !== undefined) return base
     const visual = render(signal.sample(0))

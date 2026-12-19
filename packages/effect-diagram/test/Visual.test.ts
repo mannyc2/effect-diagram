@@ -42,9 +42,9 @@ const golden = () => {
   )
 }
 
-const sync = (v: Visual.Visual<"sync">) => Result.getOrThrow(Visual.compileSync(v, { measure }))
+const sync = (v: Visual.Visual) => Result.getOrThrow(Visual.compileSync(v, { measure }))
 
-const failure = (v: Visual.Visual<"sync">): Solver.LayoutError => {
+const failure = (v: Visual.Visual): Solver.LayoutError => {
   const out = Visual.compileSync(v, { measure })
   if (Result.isSuccess(out)) throw new Error("expected a LayoutError")
   return out.failure
@@ -488,4 +488,52 @@ describe("Visual: boxOf and a link (the layout gives a connector, a callout and 
       expect(Scene.boundsOf(prepared.scene, ["tag"])).toEqual({ x: 145, y: 10, width: 30, height: 10 })
       expect(Scene.boundsOf(prepared.scene, ["note"])).toEqual({ x: 160, y: 20, width: 0, height: 20 })
     }).pipe(Effect.provide(Testing.fixedText())))
+})
+
+describe("a customLayout whose solve is an Effect", () => {
+  /** One child at the origin, its solve an Effect that yields first, counting the times it runs. */
+  const waited = (key: string, child: Visual.Visual, ran: Array<string>) =>
+    Visual.customLayout({
+      key,
+      version: 1,
+      children: [{ id: "in", visual: child }],
+      solve: (sizes) =>
+        Effect.as(Effect.andThen(Effect.yieldNow, Effect.sync(() => ran.push(key))), {
+          size: sizes.get("in") ?? { width: 0, height: 0 },
+          positions: new Map([["in", { x: 0, y: 0 }]])
+        })
+    })
+  const box = Visual.rect({ width: 30, height: 10 })
+
+  it.effect("is waited for where it is met, however deep, and each solve runs once", () =>
+    Effect.gen(function*() {
+      const ran: Array<string> = []
+      const nested = waited("outer", Visual.row([waited("inner", box, ran), box], { gap: 5 }), ran)
+      const scene = yield* Visual.compile(nested, { measure })
+      expect([scene.width, scene.height]).toEqual([65, 10])
+      expect(ran).toEqual(["inner", "outer"])
+    }))
+
+  it.effect("is waited for in a backdrop too", () =>
+    Effect.gen(function*() {
+      const ran: Array<string> = []
+      const behind = waited("behind", Visual.rect({ width: 50, height: 40 }), ran)
+      const scene = yield* Visual.compile(box.pipe(Visual.withBackdrop(behind)), { measure })
+      expect([scene.width, scene.height]).toEqual([50, 40])
+      expect(ran.length).toBeGreaterThan(0)
+    }))
+
+  it.effect("that throws, or gives no result, fails the preparation with SolverFailed", () =>
+    Effect.gen(function*() {
+      const layout = (solve: Visual.CustomLayoutOptions["solve"]) =>
+        Visual.customLayout({ key: "bad", version: 1, children: [], solve })
+      const thrown = yield* Effect.flip(Visual.prepare(
+        layout(() => {
+          throw new Error("no room")
+        }),
+        { measure }
+      ))
+      expect([thrown.reason, thrown.node]).toEqual(["SolverFailed", "bad"])
+      expect(thrown.detail).toContain("no room")
+    }))
 })

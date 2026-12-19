@@ -251,7 +251,7 @@ describe("Visual's preparation, observed", () => {
         expect(Predicate.isObject(last) && reaches(second, Reflect.get(last, "next"))).toBe(false)
       }))
 
-    it.effect("an async layout's answer runs the pass again: the last cache dropped once, the boxes said of its pass", () =>
+    it.effect("a solve that is an Effect is waited for in the one pass: the last cache dropped once, the boxes said once", () =>
       Effect.gen(function*() {
         const beside = Visual.customLayout({
           key: "beside",
@@ -269,15 +269,14 @@ describe("Visual's preparation, observed", () => {
         const first = yield* Visual.prepare(beside)
         const kept = yield* recorder
         const other = Look.merge(Look.standard, { name: "other" })
-        const again = yield* Visual.prepare(beside, { previous: first, look: other, sink: kept })
+        const again = yield* Visual.prepare(beside, { previous: first, look: other }).pipe(Observe.withSink(kept))
         expect(again.scene).toEqual((yield* Visual.prepare(beside, { previous: first, look: other })).scene)
-        // Pass 0 asks for the answer and pass 1 gives the preparation: the cache made under the last look is dropped
-        // once, on pass 0, and the boxes are pass 1's.
+        // The visual is walked once: the cache made under the last look is dropped once, and each child laid out once.
         const events = eventsOf(kept)
         const ops = Array.flatMap(events, (e) => (e._tag === "CacheOp" ? [e.op] : []))
         expect(Array.filter(ops, (op) => op === "invalidate")).toHaveLength(1)
         const snaps = Array.flatMap(events, (e) => (e._tag === "PassSnapshot" ? [[e.stage, e.pass]] : []))
-        expect(snaps).toEqual([["visual/prepare", 1]])
+        expect(snaps).toEqual([["visual/prepare", 0]])
       }))
 
     it.effect("Visual.prepare reads the sink in effect, and files what it tells under its span", () =>

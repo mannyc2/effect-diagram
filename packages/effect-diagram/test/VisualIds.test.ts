@@ -14,7 +14,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 
-const sync = (v: Visual.Visual<"sync">) => Result.getOrThrow(Visual.compileSync(v, { measure: Text.measureBuiltin }))
+const sync = (v: Visual.Visual) => Result.getOrThrow(Visual.compileSync(v, { measure: Text.measureBuiltin }))
 
 describe("Visual: ids (a mark numbered under the id above it, no id drawn twice)", () => {
   const box = () => Visual.rect({ width: 20, height: 10, fill: "surface" })

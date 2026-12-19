@@ -41,7 +41,7 @@ const runsOf = (marks: ReadonlyArray<Scene.Mark>): Array<Run> => {
 export type Boxes = (part: string) => Scene.Box | undefined
 
 /** A part's node: its marks in its own coordinates as one bulk leaf, at its box (marks at the origin move not). */
-const nodeOf = (type: string, part: string, box: Scene.Box, marks: ReadonlyArray<Scene.Mark>): Visual.Visual<"sync"> =>
+const nodeOf = (type: string, part: string, box: Scene.Box, marks: ReadonlyArray<Scene.Mark>): Visual.Visual =>
   Visual.marks<Scene.Mark>({
     key: `${type}/${part}`,
     version: 1,
@@ -58,7 +58,7 @@ export const visualOf = (
   type: string,
   marks: ReadonlyArray<Scene.Mark>,
   boxes?: Boxes
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const runs = runsOf(marks)
   // Each part's box, asked once: the layout's, else none yet, and its marks gathered for their reach.
   const given = new Map<string, Scene.Box | undefined>()

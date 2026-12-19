@@ -714,7 +714,7 @@ export const fromSignal: (signal: Signal.Signal<Scene.Scene>) => Clip
 /** Reactive visual driven by `Signal<A>`: classifies bound props (`"paint-only"` prepares Stage 1 once!). */
 export const visualSignal: <A>(
   signal: Signal.Signal<A>,
-  render: (value: A) => Visual.Visual<"sync">,
+  render: (value: A) => Visual.Visual,
   options?: { readonly props?: "auto" | "paint-only" | "local-geometry" | "layout" | undefined }
 ) => Clip
 

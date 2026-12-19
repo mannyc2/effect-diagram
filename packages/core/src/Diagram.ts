@@ -585,7 +585,7 @@ const toVisualWith = <M>(
   self: Drawable<M>,
   model: M,
   env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>
-): Visual.Visual<"sync"> => {
+): Visual.Visual => {
   const { engines, look, measure, previous, width } = env
   const p = Pipeline.prepare(self, model, { look, measure, engines, width, previous })
   const units = Kernel.limits().maxUnits
@@ -612,10 +612,10 @@ export const toVisual: {
   <M>(
     model: M,
     env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>
-  ): (self: Drawable<M>) => Visual.Visual<"sync">
+  ): (self: Drawable<M>) => Visual.Visual
   <M>(
     self: Drawable<M>,
     model: M,
     env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>
-  ): Visual.Visual<"sync">
+  ): Visual.Visual
 } = /*#__PURE__*/ dual(3, toVisualWith)

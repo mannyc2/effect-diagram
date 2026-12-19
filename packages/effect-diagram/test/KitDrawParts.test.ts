@@ -23,8 +23,7 @@ const drawing: Scene.Scene = {
   ]
 }
 
-const prepared = (v: Visual.Visual<"sync">) =>
-  Result.getOrThrow(Visual.prepareSync(v, { measure: Text.measureBuiltin }))
+const prepared = (v: Visual.Visual) => Result.getOrThrow(Visual.prepareSync(v, { measure: Text.measureBuiltin }))
 
 describe("kit/Draw partsOf", () => {
   it("sizes a part's leaf as the rest of the drawing from its corner, or as far as its marks reach", () => {

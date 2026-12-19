@@ -32,7 +32,6 @@ import {
   type IconOptions,
   type ImageOptions,
   type LineOptions,
-  type Mode,
   type Padding,
   type RectOptions,
   type Relation,
@@ -46,7 +45,6 @@ import {
 /** What every node may carry besides its kind: an id, bound names, an opacity, a pose and a place. */
 export interface Common extends Pipeable.Pipeable, Inspectable.Inspectable {
   readonly [TypeId]: TypeId
-  readonly _mode: Mode
   /** Its own id (`withId`): its marks' and group's. */
   readonly id?: string | undefined
   /** The ref names bound to it (`bind`). */
@@ -146,7 +144,7 @@ export interface CustomNode extends Common {
   readonly key: string
   readonly version: number
   readonly children: ReadonlyArray<{ readonly id: string; readonly visual: Visual }>
-  /** The solve: a layout result, or an Effect of one for an async layout; checked where it is run. */
+  /** The solve: a layout result, or an Effect of one; checked where it is run. */
   solve(measured: ReadonlyMap<string, Solver.Size>, constraints: BoxConstraints): unknown
 }
 export interface ConnectNode extends Common {
@@ -232,7 +230,7 @@ export type Node =
 const fieldsOf = (node: Node): Record<string, unknown> => {
   const out: Record<string, unknown> = {}
   for (const [key, value] of entries(node)) {
-    if (key !== TypeId && key !== "_mode") out[key] = Predicate.isFunction(value) ? "<function>" : value
+    if (key !== TypeId) out[key] = Predicate.isFunction(value) ? "<function>" : value
   }
   return out
 }
@@ -280,16 +278,10 @@ export type Change = Partial<Pick<Common, "id" | "names" | "opacity" | "pose" | 
 export const update = <N extends Node>(node: N, change: Change): N => Object.assign(Object.create(Proto), node, change)
 
 /** Nothing: what a value that is not a visual draws. */
-const nothing: Empty = /*#__PURE__*/ make<Empty>({ _tag: "Empty", _mode: "sync" })
+const nothing: Empty = /*#__PURE__*/ make<Empty>({ _tag: "Empty" })
 
 /** The node behind a public visual (every visual this module makes is one). */
 export const nodeOf = (visual: Visual): Node => (isNode(visual) ? visual : nothing)
-
-/** The public visual a node is, at a mode: the mode the combinator that made it computed. */
-export function visualOf<M extends Mode>(node: Node): Visual<M>
-export function visualOf(node: Node): Visual {
-  return node
-}
 
 /**
  * A node's child nodes in the order layout lays them, and so numbers them (`ids.ts`): a backdrop before what it is
@@ -326,12 +318,6 @@ export const layoutChildren = (n: Node): ReadonlyArray<Node> => {
   }
 }
 
-/** The mode of nodes together: async when any is. */
-export const modeOf = (nodes: ReadonlyArray<Node>): Mode =>
-  Array.some(nodes, (n) => n._mode === "async") ? "async" : "sync"
-
-const BRANDS = /*#__PURE__*/ new Set(["~effect-diagram/scene/Visual", "_mode"])
-
 /** An object's own string-keyed fields, in order (a node's are all its own and enumerable). */
 export const entries = (o: object): ReadonlyArray<readonly [string, unknown]> =>
   Array.map(Array.filter(Reflect.ownKeys(o), Predicate.isString), (key) => [key, Reflect.get(o, key)] as const)
@@ -339,7 +325,7 @@ export const entries = (o: object): ReadonlyArray<readonly [string, unknown]> =>
 /** The fields compared: own enumerable ones, but the brand; closures only where no `(key, version)` stands for them. */
 const fields = (o: object): ReadonlyArray<readonly [string, unknown]> => {
   const keyed = Predicate.hasProperty(o, "key") && Predicate.hasProperty(o, "version")
-  return Array.filter(entries(o), ([key, value]) => !BRANDS.has(key) && !(keyed && Predicate.isFunction(value)))
+  return Array.filter(entries(o), ([key, value]) => key !== TypeId && !(keyed && Predicate.isFunction(value)))
 }
 
 /** Whether two objects of one prototype have equal fields, closures aside where a key and version stand for them. */
@@ -401,7 +387,7 @@ const given = (o: object): ReadonlyArray<readonly [string, unknown]> =>
  * encoder make.
  */
 const layoutFields = (n: { readonly _tag: string }): ReadonlyArray<readonly [string, unknown]> =>
-  Array.filter(given(n), ([key]) => !BRANDS.has(key) && !(n._tag === "Marks" && key === "marks"))
+  Array.filter(given(n), ([key]) => key !== TypeId && !(n._tag === "Marks" && key === "marks"))
 
 /** Two sets of fields with the same keys, each pair alike as `alike` says. */
 const sameKeys = (

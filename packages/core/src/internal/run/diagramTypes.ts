@@ -62,7 +62,7 @@ export interface DrawEnv {
  * in the attempt's look and measure, over `DrawEnv.previous`. Visuals are sync: a drawing is a plain run, and `draw`
  * has met any engine that waits before it runs.
  */
-export type Picture = Scene.Scene | Visual.Visual<"sync">
+export type Picture = Scene.Scene | Visual.Visual
 
 /**
  * A type's drawing: plain code returning a resumable run (`Kernel.done(scene)` when it is quick). A run that ends in

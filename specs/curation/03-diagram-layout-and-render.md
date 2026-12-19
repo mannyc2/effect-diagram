@@ -206,9 +206,9 @@ export const visualGraph: (options: {
   readonly version: number
   readonly direction?: Direction | undefined
   readonly nodes: ReadonlyArray<{ readonly id: string; readonly visual: Visual.Visual; readonly ports?: ReadonlyArray<Solver.PortSpec> | undefined }>
-  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly label?: string | Visual.Visual<"sync"> | undefined }>
+  readonly edges: ReadonlyArray<{ readonly id: string; readonly from: string; readonly to: string; readonly label?: string | Visual.Visual | undefined }>
   readonly rules?: ReadonlyArray<Solver.LayoutRule> | undefined
-}) => Visual.Visual<"async">
+}) => Visual.Visual
 
 // ── 6. Registry, `Solver` Layers, Input Routing (`S6`) & Fallbacks ───────────
 

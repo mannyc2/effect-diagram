@@ -325,7 +325,7 @@ export type VisualTrackOptions = Visuals.TrackOptions
  * default) run on their sizes, each child put at its box and each edge drawn along its route. It waits, so the
  * visual is `"async"`.
  */
-export const visualGraph: (options: VisualGraphOptions) => Visual.Visual<"async"> = Visuals.visualGraph
+export const visualGraph: (options: VisualGraphOptions) => Visual.Visual = Visuals.visualGraph
 
 /** Items laid out on named tracks inside a visual (`Track.solve` on their measured sizes): synchronous. */
-export const visualTrack: (options: VisualTrackOptions) => Visual.Visual<"sync"> = Visuals.visualTrack
+export const visualTrack: (options: VisualTrackOptions) => Visual.Visual = Visuals.visualTrack

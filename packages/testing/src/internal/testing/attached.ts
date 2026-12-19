@@ -76,7 +76,7 @@ export const GUIDE_SHAPED: AttachCase = {
 }
 
 /** A node of a kind in a w × h box, bound to its ref, its mark's id the ref's name. */
-const shapeOf = (kind: Kind, b: Box, r: Visual.Ref): Visual.Visual<"sync"> => {
+const shapeOf = (kind: Kind, b: Box, r: Visual.Ref): Visual.Visual => {
   const w = b.w
   const h = b.h
   const square = (x0: number, y0: number, x1: number, y1: number) =>
@@ -190,7 +190,7 @@ export const detached = (
 }
 
 /** A case's row of nodes, a connector between each two and a callout on the first, in a posed group if asked. */
-export const attachedVisual = (c: AttachCase, refs: ReadonlyArray<Visual.Ref>): Visual.Visual<"sync"> => {
+export const attachedVisual = (c: AttachCase, refs: ReadonlyArray<Visual.Ref>): Visual.Visual => {
   const links = Array.map(
     Array.zip(refs, Array.drop(refs, 1)),
     ([a, b], i) => Visual.connect(a.right, b.left, { route: c.route, arrow: "none", id: `e${i}` })

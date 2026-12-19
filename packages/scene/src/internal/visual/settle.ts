@@ -11,8 +11,20 @@ import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import * as Ids from "../scene/ids.ts"
-import { arrange, claim, fail } from "./arrange.ts"
-import { boxIn, type Env, type Laid, laid, link, qualified, reach, sides, tight } from "./laid.ts"
+import { arrange, claim, fail, regrow } from "./arrange.ts"
+import {
+  boxIn,
+  type Env,
+  type Laid,
+  laid,
+  type Laying,
+  link,
+  qualified,
+  reach,
+  type Relay,
+  sides,
+  tight
+} from "./laid.ts"
 import * as Leaf from "./leaf.ts"
 import * as N from "./node.ts"
 import * as Names from "./refs.ts"
@@ -20,12 +32,19 @@ import { isAnyRelation, type Surround } from "./refs.ts"
 import { alignOp, distributeOp, EPS, type Op, ordered, placeOp, ROUNDS } from "./relations.ts"
 import type { AnchorExpr, BoxConstraints, Relation } from "./visualTypes.ts"
 
-type Relay = (node: N.Node, c: BoxConstraints) => Laid
+/** The nodes of a subtree, each after its children. */
+const deepestFirst = (l: Laid, out: Array<Laid> = []): ReadonlyArray<Laid> => {
+  for (const c of l.children) deepestFirst(c, out)
+  out.push(l)
+  return out
+}
 
 /** Every container of a subtree placed again from its children's sizes, the deepest first. */
-const replace = (l: Laid, relay: Relay): void => {
-  for (const c of l.children) replace(c, relay)
-  arrange(l, relay)
+const replace = function*(root: Laid, relay: Relay): Laying<void> {
+  for (const l of deepestFirst(root)) {
+    if (l.node._tag === "Backdrop") yield* regrow(l, relay)
+    arrange(l)
+  }
 }
 
 const isAnchor = (u: unknown): u is AnchorExpr => typeof u === "object" && u !== null && "_tag" in u
@@ -57,13 +76,12 @@ const union = (scope: Laid, nodes: ReadonlyArray<Laid>) => {
   }
 }
 
-const labelOf = (r: Surround, id: string, scope: Laid, env: Env, relay: Relay): Laid | undefined => {
+const labelOf = function*(r: Surround, id: string, scope: Laid, env: Env, relay: Relay): Laying<Laid | undefined> {
   const label = r.options.label
   if (label === undefined) return undefined
-  if (typeof label !== "string") return relay(N.nodeOf(label), LOOSE)
+  if (typeof label !== "string") return yield* relay(N.nodeOf(label), LOOSE)
   const node = N.make<N.TextNode>({
     _tag: "Text",
-    _mode: "sync",
     content: label,
     options: { size: "label", fill: "text2" }
   })
@@ -71,12 +89,12 @@ const labelOf = (r: Surround, id: string, scope: Laid, env: Env, relay: Relay): 
 }
 
 /** A surround's frame around its nodes, with its label in a band of its own above or below them. */
-const frame = (scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay): Laid => {
+const frame = function*(scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay): Laying<Laid> {
   const o = r.options
   const { x0, x1, y0, y1 } = union(scope, nodes)
   const s = sides(o.padding ?? 12)
   const id = qualified(scope.prefix, r.id)
-  const label = labelOf(r, id, scope, env, relay)
+  const label = yield* labelOf(r, id, scope, env, relay)
   const position = o.labelPosition ?? "topLeft"
   const band = label === undefined ? 0 : label.height + 4
   const [above, below] = position === "topLeft" || position === "top" ? [band, 0] : [0, band]
@@ -88,7 +106,7 @@ const frame = (scope: Laid, [r, nodes]: Frame, env: Env, relay: Relay): Laid => 
     role: o.role ?? "group",
     ...(o.fill === undefined && o.stroke === undefined ? { stroke: "border" } : {})
   }
-  const rectNode = N.make<N.RectNode>({ _tag: "Rect", _mode: "sync", options })
+  const rectNode = N.make<N.RectNode>({ _tag: "Rect", options })
   const rect = Leaf.rect(rectNode, tight(w, h), { names: [], ownId: id, prefix: scope.prefix }, env.look)
   const out = laid(rectNode, {
     names: [],
@@ -181,13 +199,13 @@ const tellRound = (
  * Settles a scope's relations: resolves their refs, registers their claims, orders them, and runs them in rounds,
  * the scope's containers placed again after each, until nothing moves; then draws the surrounds' frames.
  */
-export const settle = (
+export const settle = function*(
   scope: Laid,
   relations: ReadonlyArray<Relation>,
   env: Env,
   relay: Relay,
   sink?: Observe.Sink
-): void => {
+): Laying<void> {
   link(scope)
   const { frames, ops } = opsOf(scope, relations, Names.index(scope, scope, false))
   for (const op of ops) for (const w of op.writes) claim(w.node, op.id, w.dimension)
@@ -195,7 +213,7 @@ export const settle = (
   for (let round = 1; order.length > 0; round++) {
     const before = sink !== undefined && (sink.mask & Observe.SOLVER) !== 0 ? placesOf(order, scope) : undefined
     const moved = Array.reduce(order, 0, (m, op) => Number.max(m, op.run()))
-    replace(scope, relay)
+    yield* replace(scope, relay)
     link(scope)
     if (sink !== undefined && before !== undefined) tellRound(sink, scope, round, moved, before)
     if (moved < EPS) break
@@ -210,7 +228,9 @@ export const settle = (
     }
   }
   // Drawn first, behind what they frame; numbered after it (`ids.ts`), so a surround renumbers nothing in the scope.
-  scope.children.unshift(...Array.map(Array.sort(frames, byId), (f) => frame(scope, f, env, relay)))
+  const drawn: Array<Laid> = []
+  for (const f of Array.sort(frames, byId)) drawn.push(yield* frame(scope, f, env, relay))
+  scope.children.unshift(...drawn)
   normalize(scope)
   link(scope)
 }

@@ -41,7 +41,7 @@ import * as Parts from "./parts.ts"
  * without one, so only the attempt fitting keeps is laid out, in `finish`.
  */
 export type Drew = {
-  readonly visual: Visual.Visual<"sync">
+  readonly visual: Visual.Visual
   readonly prepared: Visual.PreparedVisual | undefined
   readonly previous: Visual.PreparedVisual | undefined
 } | undefined
@@ -321,7 +321,7 @@ const finishing = <M>(
   p: Prepared<M>,
   { from, scene: fitted }: Fitted,
   sink: Observe.Sink | undefined
-): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> | undefined } => {
+): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual | undefined } => {
   const { kept, problems, scene } = painted(self, model, p, fitted, sink)
   if (from === undefined) return { drawn: drawnOf(model, scene, problems), visual: undefined }
   if (kept) return pictured(model, p, scene, from, problems)
@@ -345,7 +345,7 @@ export const finishWith = <M>(
   model: M,
   p: Prepared<M>,
   fitted: Fitted
-): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> | undefined } =>
+): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual | undefined } =>
   finishing(self, model, p, fitted, p.sink)
 
 /** `finishWith`'s drawing. */
@@ -405,7 +405,7 @@ const pictured = <M>(
   painted: Scene.Scene,
   drew: NonNullable<Drew>,
   problems: ReadonlyArray<Problem.Problem>
-): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual<"sync"> } => {
+): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual } => {
   const visual = Visual.withBackdrop(Visual.fromScene({ ...painted, marks: [] }), drew.visual)
   const options = { ...optionsOf(p), previous: drew.prepared ?? drew.previous }
   const prepared = Result.getOrThrow(Visual.prepareSync(visual, options))

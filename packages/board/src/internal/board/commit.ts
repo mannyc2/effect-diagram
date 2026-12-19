@@ -52,6 +52,7 @@ import {
   tell
 } from "./live.ts"
 import * as Observed from "./observed.ts"
+import { spanNow } from "./persistence.ts"
 import { play } from "./play.ts"
 import { encoded, type On, positions } from "./positions.ts"
 import { type Applied, apply, type Refusal, since } from "./rebase.ts"
@@ -427,7 +428,8 @@ export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<O
       yield* TxRef.update(live.landed, (all) => Array.takeRight([...all, landed], live.cap))
     }
     if (live.outbox !== undefined && p.pulled !== true) {
-      yield* TxQueue.offer(live.outbox, { hlc: next.hlc, patch: p.patch, target: p.target, by: p.by })
+      const entry = { hlc: next.hlc, patch: p.patch, target: p.target, by: p.by }
+      yield* TxQueue.offer(live.outbox, { entry, origin: yield* spanNow })
     }
     return { _tag: "Landed", doc: next, hoverGone: false } as const
   })

@@ -49,7 +49,7 @@ import type {
 import type * as Conflict from "./conflict.ts"
 import type { Marks } from "./history.ts"
 import type { Tally } from "./observed.ts"
-import type { Entry } from "./persistence.ts"
+import type { Outgoing } from "./persistence.ts"
 import { changed, invalidated, type Reactive } from "./reactive.ts"
 import { atHome, home, sceneAt } from "./space.ts"
 import { labelOf, selected, unpinned } from "./words.ts"
@@ -220,7 +220,7 @@ export interface Live<M, E> extends Acting<M> {
   /** Every event, told in the transaction a commit lands in: what `Board.events` reads. */
   readonly bus: TxPubSub.TxPubSub<Event>
   /** Each commit's entry for the host's `Persistence`, offered in its transaction; none without one. */
-  readonly outbox: TxQueue.TxQueue<Entry> | undefined
+  readonly outbox: TxQueue.TxQueue<Outgoing> | undefined
   readonly log: Log | undefined
   /** The state, published from the document and its drawing (`publish`). */
   readonly ref: SubscriptionRef.SubscriptionRef<State<M>>

@@ -29,9 +29,10 @@
  * ahead of the board's hybrid clock as it stood before the sync took in what it heard, `skewMs`), the times among them
  * its clock refuses to move to (`reject`, with how far the furthest is ahead of the wall clock where one is too far
  * ahead), and each replay (`replay.ts`). Each round of it is a span, `effect-diagram/eventlog/sync`, and each replay in
- * it another, `effect-diagram/eventlog/replay`, what each says filed under its own: the log's entries carry no trace
- * context, so a replay cannot link to the span of the write that made a remote entry, and its spans say where it ran
- * instead.
+ * it another, `effect-diagram/eventlog/replay`, what each says filed under its own. A round links to the span of each
+ * commit it is the first to take in, one written to this log by a board here (`Hubs.Telling`; `ed.link`:
+ * `eventlog.outbox`), so a trace shows what the round answers. The log's entries carry no trace context, so none links
+ * to the write that made a remote entry: its spans say where it ran instead.
  */
 import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Patch from "@effect-diagram/doc/Patch"
@@ -57,7 +58,7 @@ import * as Commits from "../board/commit.ts"
 import * as Hlc from "../board/hlc.ts"
 import { docOf, issue, type Live, liveOf, tell } from "../board/live.ts"
 import { stopwatch } from "../board/observed.ts"
-import type { Entry } from "../board/persistence.ts"
+import { Origin, type Outgoing } from "../board/persistence.ts"
 import { lookBack } from "../board/rebase.ts"
 import { byTime, decodeEntry, type DiagramEvent, keyOf } from "./events.ts"
 import * as Hubs from "./hub.ts"
@@ -110,6 +111,8 @@ interface Syncing {
    * what that read's pulls are measured against (`pulled`); none once read.
    */
   before: Hlc.Hlc | undefined
+  /** The spans of the document's commits heard since the last round, which the next links to. */
+  origins: Array<Tracer.SpanLink>
   /** Each round's span's options (`effect-diagram/eventlog/sync`): its document and replica. */
   readonly span: Tracer.SpanOptions
 }
@@ -154,16 +157,26 @@ const learn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<voi
   )
 }
 
+/** Whether what a sync heard is its document's, or a write of its board's the log refused. */
+const concerns = (s: Syncing, heard: Hubs.Heard): boolean =>
+  heard._tag === "WriteRefused" ? heard.entry.hlc.replicaId === s.own : heard.payload.documentId === s.document
+
+/** What a round's link to a commit says it is: its entry's way through the outbox to the log. */
+const LINK = { "ed.link": "eventlog.outbox" } as const
+
 /**
- * What the log's syncs heard, taken in (`learn`). Where the sync has a sink, the board's clock as it stood before is
- * kept first, unless one is kept from a batch the log has not been read since: taking in another replica's time moves
+ * What the log's syncs heard, taken in (`learn`), the spans it was committed in kept for the round's links. Where the
+ * sync has a sink, the board's clock as it stood before is kept first, unless one is kept from a batch the log has not been read since: taking in another replica's time moves
  * the clock past it, so a pull measured against the clock after would say every live remote is as far ahead as the
  * board (`pulled`).
  */
-const takeIn = (s: Syncing, events: ReadonlyArray<Hubs.Heard>): Effect.Effect<void> =>
+const takeIn = (s: Syncing, told: ReadonlyArray<Hubs.Telling>): Effect.Effect<void> =>
   Effect.gen(function*() {
+    for (const { heard, origin } of told) {
+      if (origin !== undefined && concerns(s, heard)) s.origins.push({ span: origin, attributes: LINK })
+    }
     if (s.sink !== undefined && s.before === undefined) s.before = (yield* docOf(s.live)).hlc
-    yield* learn(s, events)
+    yield* learn(s, Array.map(told, (t) => t.heard))
   })
 
 /**
@@ -317,15 +330,19 @@ const step = (s: Syncing, sink: Observe.Sink | undefined): Effect.Effect<Stepped
  * `Observe.INTERACTIVE`, it is bound to the round's span for what the round says.
  */
 const round = (s: Syncing): Effect.Effect<Stepped> =>
-  Effect.withSpan(
-    Effect.gen(function*() {
-      const sink = s.sink === undefined ? undefined : yield* Observe.bound(Observe.INTERACTIVE)
-      yield* reread(s, sink)
-      return yield* step(s, sink)
-    }),
-    "effect-diagram/eventlog/sync",
-    s.span
-  )
+  Effect.suspend(() => {
+    const links = s.origins
+    s.origins = []
+    return Effect.withSpan(
+      Effect.gen(function*() {
+        const sink = s.sink === undefined ? undefined : yield* Observe.bound(Observe.INTERACTIVE)
+        yield* reread(s, sink)
+        return yield* step(s, sink)
+      }),
+      "effect-diagram/eventlog/sync",
+      links.length === 0 ? s.span : { ...s.span, links }
+    )
+  })
 
 /** Steps till done or waiting, the log read again before each. */
 const settle = (s: Syncing): Effect.Effect<void> =>
@@ -336,14 +353,15 @@ const settle = (s: Syncing): Effect.Effect<void> =>
  * `Observe.INTERACTIVE`, as one `EventLogSync` (`push`: how many, and the time the writes took), filed under the span
  * the sync starts in.
  */
-const pushed = (s: Syncing, held: ReadonlyArray<Entry>): Effect.Effect<void> =>
+const pushed = (s: Syncing, held: ReadonlyArray<Outgoing>): Effect.Effect<void> =>
   Effect.gen(function*() {
     const sink = s.sink === undefined || held.length === 0 ? undefined : yield* Observe.bound(Observe.INTERACTIVE)
     const lap = sink === undefined ? undefined : yield* stopwatch
-    yield* Effect.forEach(held, (entry) => Hubs.write(s.hub, s.log, s.document, entry), {
-      concurrency: 1,
-      discard: true
-    })
+    yield* Effect.forEach(
+      held,
+      ({ entry, origin }) => Effect.provideService(Hubs.write(s.hub, s.log, s.document, entry), Origin, origin),
+      { concurrency: 1, discard: true }
+    )
     if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 && lap !== undefined) {
       sink.emit({ _tag: "EventLogSync", op: "push", entries: held.length, ms: lap() })
     }
@@ -355,7 +373,7 @@ const pushed = (s: Syncing, held: ReadonlyArray<Entry>): Effect.Effect<void> =>
  * the wait: it lasts as long as the log's writes do, as the board's own close does. The outbox's chunk is read
  * plainly: `TxQueue.isEmpty` writes it back as it reads it, which a wait on it must not.
  */
-const written = (outbox: TxQueue.TxQueue<Entry>): Effect.Effect<void> =>
+const written = (outbox: TxQueue.TxQueue<Outgoing>): Effect.Effect<void> =>
   Effect.tx(Effect.flatMap(TxChunk.get(outbox.items), (all) => (Chunk.isEmpty(all) ? Effect.void : Effect.txRetry)))
 
 /**
@@ -397,6 +415,7 @@ export const make = (seams: Seams) =>
       refused: 0,
       seams,
       before: undefined,
+      origins: [],
       sink: sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 ? sink : undefined,
       span: { attributes: { document, replica: own }, captureStackTrace: false }
     }

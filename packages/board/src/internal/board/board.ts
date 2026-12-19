@@ -81,7 +81,7 @@ import {
   say,
   set
 } from "./live.ts"
-import { type Entry, Persistence } from "./persistence.ts"
+import { Origin, type Outgoing, Persistence } from "./persistence.ts"
 import { reactiveOf } from "./reactive.ts"
 import { dragCamera, home } from "./space.ts"
 import { percentOf, zoomed } from "./words.ts"
@@ -220,7 +220,7 @@ const liveFor = <M, E, R>(
       landed: yield* TxRef.make<ReadonlyArray<Landed>>([]),
       bus: yield* TxPubSub.bounded<Event>(seams.capacity ?? CAPACITY),
       outbox: Option.isSome(yield* Effect.serviceOption(Persistence))
-        ? yield* TxQueue.bounded<Entry>(CAPACITY)
+        ? yield* TxQueue.bounded<Outgoing>(CAPACITY)
         : undefined,
       log,
       ref: yield* SubscriptionRef.make(state),
@@ -273,7 +273,10 @@ const keep = <M, E>(live: Live<M, E>, fork: Fork) =>
     const store = yield* Effect.serviceOption(Persistence)
     const outbox = live.outbox
     if (Option.isNone(store) || outbox === undefined) return
-    const append = store.value.append
+    const append = ({ entry, origin }: Outgoing) =>
+      origin === undefined
+        ? store.value.append(entry)
+        : Effect.provideService(store.value.append(entry), Origin, origin)
     const left = Effect.tx(
       Effect.tap(TxQueue.clear(outbox), (rest) => (rest.length === 0 ? TxQueue.shutdown(outbox) : Effect.void))
     )

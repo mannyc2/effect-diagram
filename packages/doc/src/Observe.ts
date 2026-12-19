@@ -8,7 +8,8 @@
  * an event only behind `sink !== undefined && (sink.mask & CATEGORY) !== 0`. With no sink the work allocates nothing
  * more and pays one comparison per site.
  *
- * - Record: `ringBuffer` / `make` keep the last events in constant memory (`FlightRecorder`), frozen by a tail trigger.
+ * - Record: `ringBuffer` / `make` keep the last events in constant memory (`FlightRecorder`), frozen by a tail trigger
+ *   (`TailTriggers`: a failure, a lint error, jank, a clock skew, a slow unit of work) that says why.
  * - Scope it: `withSink`, `withMask`, `without` (no events and no spans for the effect inside), `layer`.
  * - Read it: `slice` (a mark's causes, back to its model), `matchStats`, `geometryDiff`, `openScopes`, `assertTrace`.
  * - Export it: `toPerfetto` (Chrome trace events with flow arrows and counters), `toSpeedscope`.
@@ -82,7 +83,7 @@ export {
   SPANS
 } from "./internal/observe/capture.ts"
 
-export { Current } from "./internal/observe/current.ts"
+export { Current, isNativeTracer, isTraced } from "./internal/observe/current.ts"
 
 export {
   correlatedJson,
@@ -162,6 +163,8 @@ export {
   type RingOptions,
   tee
 } from "./internal/observe/ring.ts"
+
+export type { TailTriggers } from "./internal/observe/trigger.ts"
 
 /** The flight recorder a host made (`layerRecorder`), for reading what it kept. */
 export class Recorder extends /*#__PURE__*/ Context.Service<Recorder, Ring.FlightRecorder>()(

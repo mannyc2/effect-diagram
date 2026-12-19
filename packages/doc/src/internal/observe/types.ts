@@ -72,15 +72,15 @@ export interface Link {
  * `TestClock`'s in tests). Plain code that times its own work reads `clockOf(sink)`, a duration clock: the sink's own
  * when it has one of its own, the live monotonic clock when it keeps the live clock or none.
  *
- * `freeze`, when it has one, stops it keeping what it is handed (a flight recorder's tail trigger): what
- * `flightRecorderErrorReporter({ freeze: true })` calls on a failure. `emit` and `freeze` are called with no `this`; a
+ * `freeze`, when it has one, stops it keeping what it is handed (a flight recorder's tail trigger), for `reason` when
+ * told one: what `flightRecorderErrorReporter({ freeze: true })` calls on a failure. `emit` and `freeze` are called with no `this`; a
  * sink that wraps another (`bind`, `narrow`, `tee`) hands both on.
  */
 export interface Sink {
   readonly mask: number
   readonly emit: (event: Event, link?: Link) => void
   readonly now?: (() => number) | undefined
-  readonly freeze?: (() => void) | undefined
+  readonly freeze?: ((reason?: string) => void) | undefined
 }
 
 /**

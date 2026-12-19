@@ -170,7 +170,7 @@ export const flightRecorderErrorReporter = (options?: {
       },
       linkIn(fiber.context)
     )
-    if (options?.freeze === true) sink.freeze?.()
+    if (options?.freeze === true) sink.freeze?.(`failure: ${error.name}`)
   })
 
 /** The finalizers an open scope holds. */

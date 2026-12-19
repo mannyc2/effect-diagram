@@ -22,6 +22,7 @@ import * as String from "effect/String"
 import * as Tracer from "effect/Tracer"
 import { Current } from "./current.ts"
 import { FlightRecorder, liveNow, nowOf } from "./ring.ts"
+import type { TailTriggers } from "./trigger.ts"
 import {
   ALL,
   type Attrs,
@@ -29,7 +30,6 @@ import {
   fromSpanEvent,
   SPAN_EVENT_PREFIX,
   type SpanData,
-  type Tag,
   type TraceBundle
 } from "./types.ts"
 
@@ -39,8 +39,8 @@ export const SPANS = 65_536
 /** The events a capture's recorder keeps unless told. */
 export const ENTRIES = 262_144
 
-/** How a run is captured. */
-export interface CaptureOptions {
+/** How a run is captured, and what freezes its recorder (`TailTriggers`), so what led to it stays. */
+export interface CaptureOptions extends TailTriggers {
   /** The service the bundle is filed under: `effect-diagram`, `effect-diagram-bench`. */
   readonly service: string
   /** What the run is called; its start time unless given. */
@@ -53,8 +53,6 @@ export interface CaptureOptions {
   readonly spans?: number | undefined
   /** What the run was: the command, its arguments, the seed. */
   readonly meta?: Attrs | undefined
-  /** Cases that freeze the recorder once kept (a failure), so what led to them stays. */
-  readonly freezeOn?: ReadonlyArray<Tag> | undefined
 }
 
 /** A span event as a span holds it until it ends: its name, when (ns since the epoch), and its attributes. */
@@ -128,6 +126,8 @@ export class Capture {
   private head = 0
   private ended = 0
   private refused = 0
+  /** The tracers `tracer` made, so one of them is never wrapped again. */
+  private readonly wrapped = new WeakSet<Tracer.Tracer>()
   /** While its recorder is frozen, when the last event it kept was: what a span open at the freeze began by. */
   private frozenAt: number | undefined = undefined
 
@@ -178,13 +178,20 @@ export class Capture {
     )
   }
 
-  /** `inner`, with each span it makes kept here when it ends, and its `ed.obs.*` events kept as the recorder's. */
+  /**
+   * `inner`, with each span it makes kept here when it ends, and its `ed.obs.*` events kept as the recorder's. `inner`
+   * may be Effect's own (`isNativeTracer`), whose spans are then kept here alone; one this capture has wrapped already
+   * is given back as it is, so no span is kept twice.
+   */
   tracer(inner: Tracer.Tracer): Tracer.Tracer {
+    if (this.wrapped.has(inner)) return inner
     const span = inner.span.bind(inner)
-    return Tracer.make({
+    const made = Tracer.make({
       span: (options) => new Captured(span(options), this),
       ...(inner.context === undefined ? {} : { context: inner.context })
     })
+    this.wrapped.add(made)
+    return made
   }
 
   /** What it holds, as one bundle: the spans and the recorder's events, oldest first, and how many it lost. */
@@ -301,10 +308,10 @@ export const makeCapture = (options: CaptureOptions): Effect.Effect<Capture> =>
     Effect.sync(() => {
       const now = nowOf(clock)
       const recorder = new FlightRecorder({
+        ...options,
         capacity: options.capacity ?? ENTRIES,
         mask: options.mask ?? ALL,
-        now,
-        freezeOn: options.freezeOn
+        now
       })
       return new Capture(options, recorder, now())
     })

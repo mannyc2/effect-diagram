@@ -1,5 +1,6 @@
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Example from "../src/Example.ts"
 import tour from "../tours/guides-getting-started.json" with { type: "json" }
@@ -12,7 +13,7 @@ if (Result.isFailure(yours)) {
   throw new Error(`eventmodeling-page-edit: the edit on Getting started no longer applies: ${yours.failure}`)
 }
 const played = Option.getOrUndefined(
-  Array.findFirst(tour.tours, (t) => Array.some<{ readonly _tag: string }>(t.steps, (s) => s._tag === "edit"))
+  Array.findFirst(tour.tours, (t) => Array.some<{ readonly _tag: string }>(t.steps, Predicate.isTagged("edit")))
 )
 const [op] = edit.ops
 const [back] = undo.ops

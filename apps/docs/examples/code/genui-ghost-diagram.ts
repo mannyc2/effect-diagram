@@ -5,6 +5,7 @@
 import * as Agent from "effect-diagram/Agent"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
@@ -28,6 +29,13 @@ export interface Ghost {
   readonly problems?: number
 }
 
+/** What `Agent.guide` answers, told apart by tag. */
+const { $is: isGuide } = Data.taggedEnum<Agent.GuideResult>()
+/** A need's answer: the types ranked by the words they share with it. */
+const isRanking = isGuide("Types")
+/** A type's answer: its guide, with its example in the line form. */
+const isTypeGuide = isGuide("Type")
+
 const types = Diagram.register(Array.map(keys, (k) => codecs[k].diagram))
 
 /** The ghost after each word of the question. */
@@ -36,10 +44,10 @@ export const ghosts = Effect.forEach(Array.map(words, (_, i) => i + 1), (n) =>
     const need = Array.join(words.slice(0, n), " ")
     // A ranking names at most three types; when none fits, guide lists them all and says no diagram is an answer.
     const ranked = yield* Agent.guide({ need })
-    const best = ranked._tag === "Types" && ranked.types.length <= 3 ? ranked.types[0]?.type : undefined
+    const best = isRanking(ranked) && ranked.types.length <= 3 ? ranked.types[0]?.type : undefined
     if (best === undefined) return { words: n }
     const guided = yield* Agent.guide({ type: best })
-    const example = guided._tag === "Type" ? guided.example : ""
+    const example = isTypeGuide(guided) ? guided.example : ""
     const r = read("lines", example)
     const problems = Result.isSuccess(r)
       ? r.success.problems.length + Diagram.problems(r.success.diagram, r.success.model).length

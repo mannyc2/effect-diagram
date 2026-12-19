@@ -16,6 +16,7 @@ import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
@@ -31,6 +32,12 @@ const host = Layer.mergeAll(
   Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
   Png.layerWasm.pipe(Layer.provide(Layer.merge(BunFileSystem.layer, BunPath.layer))),
   Diagram.register([flowchart])
+)
+
+/** Whether the draw verb answered a PNG with bytes in it: a picture to look at. */
+const pictured = Match.type<Agent.DrawResult>().pipe(
+  Match.tag("Png", (drawn) => drawn.png.length > 0),
+  Match.orElse(() => false)
 )
 
 /** One turn of the session: what the agent did, and what came back. */
@@ -64,7 +71,7 @@ export const session = Effect.gen(function*() {
   const drawn = yield* agent.verbs.draw({ diagram: { ref: now.ref }, width: 390 })
   turns.push({
     agent: "look at it at 390 px",
-    answer: { words: drawn.words, problems: drawn.problems, png: drawn._tag === "Png" && drawn.png.length > 0 }
+    answer: { words: drawn.words, problems: drawn.problems, png: pictured(drawn) }
   })
   return turns
 }).pipe(

@@ -5,11 +5,15 @@ import * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { prepareExample } from "../../src/draw.ts"
 import render from "../flowchart-format-render.ts"
+
+/** Whether a mark is text: a label, with each line's measured width. */
+const isText = Data.taggedEnum<Scene.Mark>().$is("Text")
 
 const p = prepareExample(render)
 export const { scene } = Effect.runSync(
@@ -21,7 +25,7 @@ export const nodes = Array.map(
   Array.filter(Scene.parts(scene), (part) => String.startsWith(part.part, "nodes/")),
   (part) => {
     const label = Array.findFirst(scene.marks, (m) => m.id === `${part.part}#label`).pipe(
-      Option.filter((m) => m._tag === "Text")
+      Option.filter(isText)
     )
     return {
       part: part.part,

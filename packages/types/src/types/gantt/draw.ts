@@ -32,12 +32,16 @@ import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import * as Dates from "./dates.ts"
 import type { Gantt, Task } from "./model.ts"
 import { lint, type Plan, plan, TICK_INTERVAL } from "./plan.ts"
+
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isSize = /*#__PURE__*/ ruleIs("Size")
 
 type Fonts = {
   readonly label: Text.Font
@@ -271,7 +275,7 @@ const tracksOf = (G: G, A: Axis, top: number): Rows => {
   Array.forEach(rules, (r, i) => {
     const at = `/layout/rules/${i}`
     if (
-      r._tag !== "Size" || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined) ||
+      !isSize(r) || (r.width === undefined && r.minWidth === undefined && r.aspect === undefined) ||
       Array.some(problems, (q) => q.code === "unmet" && q.at === at)
     ) return
     G.problems.push(Problem.removable("unmet", at, "a bar's width is its time; only a Size rule's height is drawn"))

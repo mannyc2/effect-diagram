@@ -9,11 +9,15 @@ import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Record from "effect/Record"
 import * as RegExp from "effect/RegExp"
 import * as String from "effect/String"
 import { ErDiagram } from "./index.ts"
 import type { ErDiagram as Model } from "./model.ts"
+
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isGroupRule = /*#__PURE__*/ ruleIs("Group")
 
 type En = R.Mut<Model["entities"][number]>
 type Attr = NonNullable<En["attributes"]>[number]
@@ -149,7 +153,7 @@ const write = (m: Model, w: Grammar.Writer): void =>
     const known = new Set(Array.map(frames, (f) => f.id))
     const ids = new Set(Array.map(m.entities, (e) => e.id))
     const dirs = new Map(
-      Array.flatMap(m.layout?.rules ?? [], (r) => (r._tag === "Group" ? [[r.group, r.direction]] : []))
+      Array.flatMap(m.layout?.rules ?? [], (r) => (isGroupRule(r) ? [[r.group, r.direction]] : []))
     )
     const inside = (f: string | undefined) => (f && known.has(f) ? f : "")
     const scope = (at: string): void => {
@@ -284,7 +288,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
       return R.graphFront(m, "entities", (id) =>
         Array.some(m.entities, (e) =>
           e.id === id), (r) =>
-        r._tag === "Group" && r.direction !== undefined && frames.has(r.group))
+        isGroupRule(r) && r.direction !== undefined && frames.has(r.group))
     },
     write
   }))()

@@ -23,6 +23,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
@@ -30,6 +31,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
@@ -42,6 +44,7 @@ import * as Shapes from "../src/character/Shapes.ts"
 import type { Fact, State } from "../src/character/State.ts"
 import { prepare } from "../src/draw.ts"
 import * as Carry from "../src/islands/Carry.ts"
+import { isDragging, isEdited } from "./tags.ts"
 
 const Cards = Schema.Struct({
   cards: Schema.Array(Schema.Struct({ id: Schema.optionalKey(Schema.String), column: Schema.String }))
@@ -53,6 +56,12 @@ const INTO = "columns/merged"
 const held = `drawing#${CARD}`
 const into = `drawing#${INTO}`
 const view = { x: 0, y: 0, width: 1280, height: 800 }
+
+const { $is: callIs } = /*#__PURE__*/ Data.taggedEnum<HostTesting.Call>()
+/** A host asked to act on a contact: a grip or a drop. */
+const isPerform = /*#__PURE__*/ callIs("Perform")
+/** What a film sends a host's input: a contact acted on, or the pointer moved. */
+const isSent = /*#__PURE__*/ Predicate.or(isPerform, callIs("Move"))
 
 /** A part's box in a scene: the bounds of its marks. */
 const boxOf = (scene: Scene.Scene, part: string): Page.Box =>
@@ -123,7 +132,7 @@ const carry = (recorded: Board.Recorded<unknown>, lands: Page.Box) =>
       yield* TestClock.adjust(1000 / 60)
       yield* recorded.settle
       const { interaction: now } = yield* SubscriptionRef.get(board.state)
-      if (now._tag !== "Dragging" || now.part !== CARD) continue
+      if (!isDragging(now) || now.part !== CARD) continue
       const box = boxOf(now.preview.scene, CARD)
       carried.push({ x: box.x - now.preview.pointer.x, y: box.y - now.preview.pointer.y })
     }
@@ -150,8 +159,8 @@ layer(Text.layerBuiltin)((it) => {
         // back after the release, it is where the drop said, so the line has no Problem.
         expect(yield* columnOf(after.model, CARD)).toBe("merged")
         expect(after.interaction._tag).toBe("Idle")
-        const edits = Array.filter(yield* recorded.events, (e) => e._tag === "Edited")
-        expect(Array.map(edits, (e) => e._tag === "Edited" && e.by)).toEqual(["user"])
+        const edits = Array.filter(yield* recorded.events, isEdited)
+        expect(Array.map(edits, (e) => e.by)).toEqual(["user"])
         expect(problems).toEqual([])
         // Held, the card went with the character as one piece: drawn at one offset from the pointer on every frame.
         const hold = Option.getOrThrow(Array.head(carried))
@@ -318,13 +327,13 @@ layer(Text.layerBuiltin)((it) => {
       Effect.scoped(Effect.gen(function*() {
         const { line, grip, drop, film } = yield* carryFilm
         const { frames, calls } = yield* recordedOn(film)
-        const sent = Array.filter(calls, (c) => c._tag === "Perform" || c._tag === "Move")
+        const sent = Array.filter(calls, isSent)
         const carried = yield* Effect.forEach(
           Array.range(grip.frame + 1, drop.frame),
           (i) => Effect.map(line.point(frameOf(frames, i).time, "grip"), Option.getOrThrow),
           { concurrency: 1 }
         )
-        expect(Array.map(sent, (c) => c._tag === "Perform" ? c.contact.fact._tag : c.point)).toEqual([
+        expect(Array.map(sent, (c) => isPerform(c) ? c.contact.fact._tag : c.point)).toEqual([
           "Held",
           ...carried,
           "Dropped"

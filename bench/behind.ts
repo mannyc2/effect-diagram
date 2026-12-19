@@ -22,6 +22,7 @@
 import "./lib/source.ts"
 import * as Array from "effect/Array"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
@@ -51,7 +52,13 @@ const target = Diagram.dragTarget(Flowchart)
 const at41 = Math.floor(nodes * 0.41)
 const key = which === "node" ? `nodes/n${at41}` : `edges/n${at41 - 1}->n${at41}`
 type Leaf = Memory.Leaf<Model_, Diagram.Choice>
-const leafTarget = (l: Leaf) => (l.geom._tag === "Point" ? l.geom.target : undefined)
+const { $is: geomIs } = /*#__PURE__*/ Data.taggedEnum<Memory.LeafTarget>()
+/** A leaf's target as a grabbed point (`fixed`, a switch), not a part's zone. */
+const isPoint = /*#__PURE__*/ geomIs("Point")
+const { $is: jobIs } = /*#__PURE__*/ Data.taggedEnum<Land.Job<Model_, Diagram.Choice>>()
+/** A render job for a state's leaf. */
+const isLeafJob = /*#__PURE__*/ jobIs("Leaf")
+const leafTarget = (l: Leaf) => (isPoint(l.geom) ? l.geom.target : undefined)
 /** A state's own edit: none for the start's (`stay`). */
 const edits = (l: Leaf) => l.choice.action.patch.length > 0
 const at = Memory.grabIn(scene, key, which === "node" ? Memory.CENTER_GRAB : { _tag: "End", end: "to" })
@@ -85,7 +92,7 @@ const fresh = () =>
 /** The engine's next render with the pointer still, a state's: none once every state is drawn. */
 const nextLeaf = (m: ReturnType<typeof fresh>): Leaf | undefined => {
   const job = Land.next(m, undefined)
-  return job?._tag === "Leaf" ? job.leaf : undefined
+  return isLeafJob(job) ? job.leaf : undefined
 }
 
 // The real engine with a ticker: the longest wait a frame would see while every state is drawn.

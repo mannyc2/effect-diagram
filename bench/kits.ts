@@ -82,7 +82,7 @@ const arg = (name: string): string | undefined => {
 
 const familyOf = (type: string): string =>
   Array.findFirst(Record.toEntries(FAMILIES), ([, types]) => types.includes(type)).pipe(
-    (found) => found._tag === "Some" ? found.value[0] : "other"
+    Option.match({ onNone: () => "other", onSome: ([family]) => family })
   )
 
 const median = (xs: ReadonlyArray<number>): number => {
@@ -129,7 +129,7 @@ const main = () => {
     if (only !== undefined && !only.includes(f.name)) continue
     const codec = Array.findFirst(Types.all, (c) => c.diagram.name === f.name).pipe(Option.getOrUndefined)
     const read = codec === undefined ? undefined : Mermaid.read([codec])(f.fixture.mermaid)
-    if (codec === undefined || read === undefined || read._tag !== "Success") {
+    if (codec === undefined || read === undefined || !Result.isSuccess(read)) {
       process.stderr.write(`kits: ${f.name}: the fixture didn't read\n`)
       continue
     }

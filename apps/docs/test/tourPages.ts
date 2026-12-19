@@ -27,7 +27,7 @@ import type { Reading } from "../src/character/Geometry.ts"
 import { namesOf } from "../src/character/Model.ts"
 import * as Character from "../src/character/pages.ts"
 import type { Tour } from "../src/character/Script.ts"
-import type { Fact, State } from "../src/character/State.ts"
+import { Fact, type State } from "../src/character/State.ts"
 import * as Tours from "../src/character/Tour.ts"
 import { at, drawBlocks, forms, prepareExample, widths } from "../src/draw.ts"
 import { custom, type Example } from "../src/Example.ts"
@@ -42,6 +42,9 @@ import { isKey, type Key, names } from "../src/types.ts"
 import { DocumentPage, GalleryPage, PlayPage, SheetPage, type Site } from "../src/views.ts"
 import { drawnOf, shownIds } from "./guideDrawn.ts"
 import { layout, layoutAfter, sceneIn } from "./layout.ts"
+
+/** Whether a fact drops a held part. */
+const isDropped = /*#__PURE__*/ Fact.isAnyOf(["Dropped"])
 
 const site: Site = { version: "0.0.0", effect: "4.2.0", commit: "00000000", day: "2026-12-03", names }
 const once = { budget: 0, static: true } as const
@@ -198,7 +201,7 @@ const placed = (p: TourPage, page: Reading, told: ReadonlyArray<Fact>) =>
   Effect.gen(function*() {
     let parts = page.snapshot.parts
     const box = (key: string) => Option.getOrThrow(HashMap.get(page.snapshot.parts, key)).box
-    for (const f of Array.filter(told, (f) => f._tag === "Dropped")) {
+    for (const f of Array.filter(told, isDropped)) {
       const [block, part] = split(f.part)
       const [, into] = split(f.into ?? "")
       const board = p.board

@@ -1,20 +1,20 @@
 import * as Array from "effect/Array"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import { Tour } from "../src/character/Script.ts"
+import { Step, Tour } from "../src/character/Script.ts"
 import * as Example from "../src/Example.ts"
 import tours from "../tours/gallery.json" with { type: "json" }
 
 // The same tour as character-tour, each step as it plays with reduced motion: staged or instant, never skipped.
 const tour = Result.getOrThrow(Schema.decodeUnknownResult(Tour)(tours.tours[0]))
-const reduced: Readonly<Record<string, string>> = {
-  go: "fades out, fades in there",
-  say: "the same words",
-  point: "an arrow beside it",
-  press: "the target pulses",
-  react: "the face only",
-  look: "the eyes only"
-}
+const reduced = Step.matchOrElse({
+  go: () => "fades out, fades in there",
+  say: () => "the same words",
+  point: () => "an arrow beside it",
+  press: () => "the target pulses",
+  react: () => "the face only",
+  look: () => "the eyes only"
+}, (s) => s._tag)
 
 export default Example.make({
   id: "character-reduced-motion",
@@ -32,6 +32,6 @@ export default Example.make({
   text: Array.join([
     "timeline",
     `  title ${tour.title}, reduced`,
-    ...Array.map(tour.steps, (s, i) => `  Step ${i + 1} : ${s._tag} : ${reduced[s._tag] ?? s._tag}`)
+    ...Array.map(tour.steps, (s, i) => `  Step ${i + 1} : ${s._tag} : ${reduced(s)}`)
   ], "\n")
 })

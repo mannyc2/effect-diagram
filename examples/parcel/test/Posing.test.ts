@@ -15,6 +15,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -309,8 +310,12 @@ describe("each state of Parcel's drags", () => {
     }).pipe(Effect.provide(Testing.fixedText())))
 })
 
+const { $is: interactionIs } = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>()
+/** Whether a board has a part in hand. */
+const isDragging = /*#__PURE__*/ interactionIs("Dragging")
+
 /** The preview a board's drag shows, while one goes on. */
-const previewOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction.preview : undefined)
+const previewOf = <M>(s: Board.State<M>) => (isDragging(s.interaction) ? s.interaction.preview : undefined)
 
 /** Parcel's own actor, as still as a drag's states are between moves: no breath or blink while a pose holds. */
 const actor = { ...Diagram.actor(Moving), idle: undefined }

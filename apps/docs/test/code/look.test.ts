@@ -19,6 +19,7 @@ import * as oneLook from "../../examples/code/look-one-theme-all-types.ts"
 import * as uswds from "../../examples/code/look-uswds-tokens.ts"
 import { alsoAs, at, prepareExample } from "../../src/draw.ts"
 import { dataJson } from "../../src/files.ts"
+import { isEllipse, isRect, isText } from "../tags.ts"
 import { exampleOf, register } from "./checks.ts"
 
 /** The commit log, a count of commits a day. */
@@ -68,7 +69,7 @@ register("look", {
     expect(Number.sumAll(Array.map(model.cells, (c) => c.value))).toBe(Number.sumAll(Array.map(days, (d) => d.commits)))
     for (const width of [390, 1440]) {
       const scene = at(p, width).scene
-      const numbers = Array.filter(scene.marks, (m) => m._tag === "Text" && String.endsWith(m.id, ":value"))
+      const numbers = Array.filter(scene.marks, (m) => isText(m) && String.endsWith(m.id, ":value"))
       expect(numbers, `${width}`).toHaveLength(Array.filter(model.cells, (c) => c.value > 0).length)
       expect(scene.width, `${width}`).toBeLessThanOrEqual(390)
     }
@@ -84,7 +85,7 @@ register("look", {
       Array.flatMap(
         at(p, width).scene.marks,
         (m) =>
-          m._tag === "Text" && String.endsWith(m.id, ":label") && m.part !== undefined &&
+          isText(m) && String.endsWith(m.id, ":label") && m.part !== undefined &&
             String.startsWith(m.part, "columns/")
             ? [Array.join(m.lines, " ")]
             : []
@@ -100,9 +101,9 @@ register("look", {
     const p = prepareExample(e)
     const model = p.checked as { stops: ReadonlyArray<{ id: string }>; hops: ReadonlyArray<unknown> }
     // Across a wide screen every stop sits on one line; down a phone, one under another.
-    const stopsAt = (width: number) => Array.filter(at(p, width).scene.marks, (m) => m._tag === "Ellipse")
-    const ys = new Set(Array.map(stopsAt(1440), (m) => (m._tag === "Ellipse" ? m.cy : 0)))
-    const xs = new Set(Array.map(stopsAt(390), (m) => (m._tag === "Ellipse" ? m.cx : 0)))
+    const stopsAt = (width: number) => Array.filter(at(p, width).scene.marks, isEllipse)
+    const ys = new Set(Array.map(stopsAt(1440), (m) => m.cy))
+    const xs = new Set(Array.map(stopsAt(390), (m) => m.cx))
     expect([ys.size, xs.size]).toEqual([1, 1])
     expect(stopsAt(390)).toHaveLength(model.stops.length)
     // Diagram.network draws the same model from the Schema alone: a box for each stop, a line for each hop.
@@ -135,14 +136,17 @@ register("look", {
     // Wide, hydrogen and helium share a row; at 390 the table turns and they share a column.
     const cell = (width: number, id: string) =>
       Option.getOrUndefined(
-        Array.findFirst(at(p, width).scene.marks, (m) => m._tag === "Rect" && m.id === `elements/${id}`)
+        Array.findFirst(
+          at(p, width).scene.marks,
+          (m) => isRect(m) && m.id === `elements/${id}` ? Option.some(m) : Option.none()
+        )
       )
     const h = cell(1440, "H")
     const he = cell(1440, "He")
-    expect(h?._tag === "Rect" && he?._tag === "Rect" && h.y === he.y && h.x < he.x).toBe(true)
+    expect(h !== undefined && he !== undefined && h.y === he.y && h.x < he.x).toBe(true)
     const hn = cell(390, "H")
     const hen = cell(390, "He")
-    expect(hn?._tag === "Rect" && hen?._tag === "Rect" && hn.x === hen.x && hn.y < hen.y).toBe(true)
+    expect(hn !== undefined && hen !== undefined && hn.x === hen.x && hn.y < hen.y).toBe(true)
     for (const width of [390, 1440]) expect(at(p, width).scene.width, `${width}`).toBeLessThanOrEqual(width)
     // An element in a category that isn't there is a dangling-ref before anything draws.
     const [hydrogen] = model.elements

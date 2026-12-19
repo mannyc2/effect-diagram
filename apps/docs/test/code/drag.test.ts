@@ -12,6 +12,7 @@ import { Model as XyModel, XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as String from "effect/String"
@@ -28,7 +29,11 @@ import { examples } from "../../src/files.ts"
 import * as CurveGuess from "../../src/islands/CurveGuess.ts"
 import * as Guess from "../../src/islands/Guess.ts"
 import { keys } from "../../src/types.ts"
+import { isDragging, isEdited, isRefused } from "../tags.ts"
 import { exampleOf, folder, register } from "./checks.ts"
+
+/** What a drop told: an edit that landed, or one refused. */
+const isTold = /*#__PURE__*/ Predicate.or(isEdited, isRefused)
 
 /** A board session in a test's own clock, measuring with the bundled tables, closed when it ends. */
 const played = <A, E>(session: Effect.Effect<A, E, Text.TextMetrics | Scope.Scope>) =>
@@ -58,13 +63,13 @@ const playQuadrant = (survey: typeof QuadrantModel.Type) =>
     const to = { x: from.x + 150, y: from.y - 120 }
     yield* s.drag(from, to, { release: false })
     const cur = (yield* s.state).interaction
-    const held = cur._tag === "Dragging"
+    const held = isDragging(cur)
       ? Option.getOrUndefined(Array.findFirst(cur.preview.scene.marks, (m) => m.id === "points/Rust"))
       : undefined
     yield* s.release(to)
     const rust = yield* s.at("points/Rust")
     yield* s.drag(rust, { x: rust.x - 100, y: rust.y + 100 })
-    const told = Array.filter(yield* s.events, (e) => e._tag === "Edited" || e._tag === "Refused")
+    const told = Array.filter(yield* s.events, isTold)
     return { to, held: held && Scene.bounds([held]), told, state: yield* s.state }
   }))
 

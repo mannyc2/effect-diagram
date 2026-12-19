@@ -9,10 +9,12 @@ import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import type { Reading } from "../src/character/Geometry.ts"
 import { type Block, documentBlocks, type Facts } from "../src/character/pages.ts"
-import type { Drawing } from "../src/draw.ts"
+import { type Drawing, matchDrawing } from "../src/draw.ts"
 import type * as PageDoc from "../src/Page.ts"
+import { isIcon, isText } from "./tags.ts"
 
 const COLUMN = { x: 40, width: 720 }
 const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
@@ -28,8 +30,13 @@ const HEIGHTS: Readonly<Record<Block["kind"], number>> = {
 }
 
 /** The scene a drawing shows in the column: the widest form that fits it, or its one width. */
-export const sceneIn = (d: Drawing): Scene.Scene =>
-  d._tag === "at" ? d.scene : (Array.filter(d.forms, (f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
+export const sceneIn: (d: Drawing) => Scene.Scene = /*#__PURE__*/ matchDrawing({
+  at: (d) => d.scene,
+  forms: (d) => (Array.filter(d.forms, (f) => f.from <= COLUMN.width).at(-1) ?? d.forms[0]!).scene
+})
+
+/** Words or an icon: the marks a part's outline leaves out. */
+const isUnoutlined = /*#__PURE__*/ Predicate.or(isText, isIcon)
 
 /** An outline as a page shape's: its first contour's points, and whether that closes. */
 const pageOutline = (o: Scene.Outline): Pick<Page.Shape, "outline" | "closed"> => ({
@@ -53,7 +60,7 @@ export const layout = (facts: Facts, extra: ReadonlyArray<Block> = []): Reading 
     }
     for (const p of scene === undefined ? [] : Scene.parts(scene)) {
       const ms = Array.filter(scene?.marks ?? [], (m) => m.part === p.part || (m.parts ?? []).includes(p.part))
-      const outlines = Array.flatMap(ms, (m) => (m._tag === "Text" || m._tag === "Icon" ? [] : [Scene.outline(m)]))
+      const outlines = Array.flatMap(ms, (m) => (isUnoutlined(m) ? [] : [Scene.outline(m)]))
       // A closed shape for a node, else the longest line for an edge.
       const shape = Option.getOrElse(
         Array.findFirst(outlines, (o) => Array.some(o.contours, (c) => c.closed)),

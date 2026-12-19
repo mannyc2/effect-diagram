@@ -4,8 +4,10 @@
  */
 import { expect } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
+import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Result from "effect/Result"
@@ -19,10 +21,17 @@ import * as layoutLive from "../../examples/code/perf-layout-budgets.ts"
 import * as semverCheck from "../../examples/code/railroad-semver.ts"
 import * as uriZoom from "../../examples/code/railroad-uri-abnf.ts"
 import * as room from "../../examples/code/room-phone-desktop.ts"
-import { drawAlso, prepareExample } from "../../src/draw.ts"
+import { drawAlso, isDrawing, prepareExample } from "../../src/draw.ts"
 import * as Timing from "../../src/islands/Timing.ts"
 import { codecs } from "../../src/types.ts"
 import { exampleOf, register } from "./checks.ts"
+
+/** Whether a drawing is one scene at a fixed width. */
+const isAt = /*#__PURE__*/ isDrawing("at")
+
+const { $is: reasonIs } = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>()
+/** Whether a reading failed on text it could not read. */
+const isUnreadable = /*#__PURE__*/ reasonIs("Unreadable")
 
 /** The zoom a step leaves the board's camera at: the first number of the camera noted. */
 const scale = (step: { readonly zoom: string } | undefined): number =>
@@ -79,7 +88,7 @@ register("layout", {
     // The sheet draws the same chain: each edit near the one before it, and fresh.
     const sheet = Array.map(
       drawAlso(e, prepareExample(e)),
-      (a) => (a.drawing._tag === "at" ? a.drawing.scene : undefined)
+      (a) => (isAt(a.drawing) ? a.drawing.scene : undefined)
     )
     expect(sheet).toEqual(Array.flatMap(nearEdits.wide.near.slice(1), (near, i) => [near, nearEdits.wide.fresh[i + 1]]))
     // The first edit plays from the drawing before it to its own.
@@ -124,7 +133,7 @@ register("layout", {
       expect(Diagram.problems(codecs.railroad.diagram, semverCheck.repaired.success)).toEqual([])
     }
     expect(Result.isFailure(semverCheck.unclosed)).toBe(true)
-    if (Result.isFailure(semverCheck.unclosed) && semverCheck.unclosed.failure.reason._tag === "Unreadable") {
+    if (Result.isFailure(semverCheck.unclosed) && isUnreadable(semverCheck.unclosed.failure.reason)) {
       const [first] = semverCheck.unclosed.failure.reason.problems
       expect([first?.code, first?.severity, first?.span?.line]).toEqual(["syntax", "error", 13])
     }

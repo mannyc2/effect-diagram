@@ -75,23 +75,24 @@ export interface Known {
   readonly edits: ReadonlyArray<string>
 }
 
-const LONGEST: Readonly<Record<Kind, number>> = {
-  go: 1600,
-  trace: 2800,
-  look: 400,
-  point: 1500,
-  press: 1400,
-  drag: 4200,
-  become: 1300,
-  split: 1200,
-  merge: 1200,
-  say: 0,
-  pose: 400,
-  draw: 9000,
-  edit: 9000,
-  wait: 0,
-  react: 1100
-}
+/** How long each verb's move can take at most, in ms. */
+const moveFor: (s: Step) => number = /*#__PURE__*/ Step.match({
+  go: () => 1600,
+  trace: () => 2800,
+  look: () => 400,
+  point: () => 1500,
+  press: () => 1400,
+  drag: () => 4200,
+  become: () => 1300,
+  split: () => 1200,
+  merge: () => 1200,
+  say: () => 0,
+  pose: () => 400,
+  draw: () => 9000,
+  edit: () => 9000,
+  wait: () => 0,
+  react: () => 1100
+})
 
 /** How long a step holds past its move, in ms: a point's or a become's hold, a line said, a wait. */
 const heldFor: (s: Step) => number = /*#__PURE__*/ Step.matchOrElse({
@@ -102,7 +103,7 @@ const heldFor: (s: Step) => number = /*#__PURE__*/ Step.matchOrElse({
 }, () => 0)
 
 /** The longest each step can take, in ms: every verb caps its own length, so this bound needs no layout. */
-export const longest = (s: Step): number => LONGEST[s._tag] + heldFor(s)
+export const longest = (s: Step): number => moveFor(s) + heldFor(s)
 
 /** How long a line is said: long enough to read. */
 export const sayLength = (text: string): number => Math.min(7000, 900 + 45 * text.length)

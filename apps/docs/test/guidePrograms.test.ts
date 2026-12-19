@@ -43,11 +43,12 @@ import { guides } from "../guides/index.ts"
 import * as reel from "../guides/motion/reel.ts"
 import * as card from "../guides/visual/card.ts"
 import { read } from "../src/files.ts"
+import { isDragging, isProse, isRect, isText } from "./tags.ts"
 
 const proseOf = (id: string): string => {
   const pages = Array.map(guides, (guide) => guide.page(read))
   const doc = Option.getOrThrowWith(Array.findFirst(pages, (p) => p.id === id), () => new Error(`no guide ${id}`))
-  return Array.join(Array.flatMap(doc.blocks, (b) => (b._tag === "text" || b._tag === "note" ? [b.text] : [])), "\n")
+  return Array.join(Array.flatMap(doc.blocks, (b) => (isProse(b) ? [b.text] : [])), "\n")
 }
 
 /** The test is the programs' entry point: it provides what they leave open. */
@@ -58,13 +59,13 @@ const underTest = <A, E>(self: Effect.Effect<A, E, Layer.Success<typeof Layers.t
 
 const rectOf = (scene: Scene.Scene, id: string) =>
   Option.getOrThrowWith(
-    Array.findFirst(scene.marks, (m) => (m._tag === "Rect" && m.id === id ? Option.some(m) : Option.none())),
+    Array.findFirst(scene.marks, (m) => (isRect(m) && m.id === id ? Option.some(m) : Option.none())),
     () => new Error(`no rect ${id}`)
   )
 
 const widestText = (scene: Scene.Scene, group: string): number =>
   Array.reduce(
-    Array.flatMap(scene.marks, (m) => (m._tag === "Text" && m.group === group ? m.widths : [])),
+    Array.flatMap(scene.marks, (m) => (isText(m) && m.group === group ? m.widths : [])),
     0,
     Number.max
   )
@@ -308,7 +309,7 @@ describe("Dragging: state of your own", () => {
         Option.getOrThrow(
           Array.findFirst(
             scene.marks,
-            (m) => m._tag === "Rect" && m.part === `book:${book}` ? Option.some(m.id) : Option.none()
+            (m) => isRect(m) && m.part === `book:${book}` ? Option.some(m.id) : Option.none()
           )
         )
       )
@@ -401,7 +402,7 @@ describe("Dragging: state of your own", () => {
         const stage = yield* shelves.stage(initial)
         yield* stage.input({ _tag: "Down", pointer: 1, sample: Drag.sample(from, 0, 0) })
         const held = yield* SubscriptionRef.get(stage.interaction)
-        expect(held._tag === "Dragging" && held.part).toBe("book:Emma")
+        expect(isDragging(held) && held.part).toBe("book:Emma")
       }).pipe(Effect.scoped, Effect.provide(Layers.test)),
     30_000
   )

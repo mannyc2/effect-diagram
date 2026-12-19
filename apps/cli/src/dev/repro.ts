@@ -447,7 +447,7 @@ export const compare = (recipe: Recipe, was: Observe.TraceBundle, is: Observe.Tr
   const more = Array.difference(actual.problems, expected.problems)
   const problems = { expectedProblems: expected.problems, actualProblems: actual.problems }
   if (!expected.recorded) {
-    return { reproduced: false, ...problems, diffSummary: `the recorded run holds no ${NOUN[recipe._tag]} to compare` }
+    return { reproduced: false, ...problems, diffSummary: `the recorded run holds no ${nounOf(recipe)} to compare` }
   }
   const moved = expected.boxes === undefined || actual.boxes === undefined
     ? undefined
@@ -475,7 +475,11 @@ export const compare = (recipe: Recipe, was: Observe.TraceBundle, is: Observe.Tr
 }
 
 /** What a recipe's run is compared by, as a message says it. */
-const NOUN: Readonly<Record<Recipe["_tag"], string>> = { Draw: "draw", Laws: "law's check", Board: "draw" }
+const nounOf: (recipe: Recipe) => string = /*#__PURE__*/ matchRecipe({
+  Draw: () => "draw",
+  Laws: () => "law's check",
+  Board: () => "draw"
+})
 
 /** A run run again: what that showed, what was run, and the fresh run's bundle. */
 export const rerunRepro = Effect.fn("effect-diagram/dev/repro/rerun")(

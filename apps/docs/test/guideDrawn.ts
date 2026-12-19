@@ -8,7 +8,7 @@ import * as Option from "effect/Option"
 import { altOf, drawAlso, drawBlocks, type Drawing, forms, prepareExample } from "../src/draw.ts"
 import type { Example } from "../src/Example.ts"
 import type { Drawn, Shown } from "../src/guidesPage.ts"
-import type * as Page from "../src/Page.ts"
+import * as Page from "../src/Page.ts"
 import { playHref } from "../src/playLink.ts"
 import { isKey } from "../src/types.ts"
 import { extension } from "../src/views.ts"
@@ -29,7 +29,7 @@ export const shownOf = (e: Example): Shown => {
 
 /** The examples a guide shows, by id. */
 export const shownIds = (doc: Page.Page): ReadonlyArray<string> =>
-  Array.flatMap(doc.blocks, (b) => (b._tag === "shows" ? [b.example] : []))
+  Array.flatMap(doc.blocks, (b) => (Page.isShows(b) ? [b.example] : []))
 
 /** What a guide's page draws, and each example's drawing for the character, from the examples it shows. */
 export const drawnOf = (

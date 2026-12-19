@@ -2,12 +2,14 @@ import { describe, expect, it } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Part from "effect-diagram/Part"
+import type * as Problem from "effect-diagram/Problem"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import { ErDiagram } from "effect-diagram/types/er"
 import { mermaid as erMermaid } from "effect-diagram/types/er/mermaid"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as EffectData from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -17,6 +19,8 @@ import * as String from "effect/String"
 import * as Json from "../../core/src/internal/run/prefix.ts"
 import * as Lines from "../../doc/src/internal/formats/lines.ts"
 import { example, fields, type Model, options, Toy } from "./toy.ts"
+
+const isUnreadable = /*#__PURE__*/ EffectData.taggedEnum<Problem.DiagramError["reason"]>().$is("Unreadable")
 
 const FORMATS: ReadonlyArray<Data.Format> = ["json", "json5", "jsonc", "yaml", "toml", "lines"]
 const write = (format: Data.Format, model: Model) => Schema.encodeUnknownResult(Data.codec(Toy, format))(model)
@@ -190,7 +194,7 @@ describe("Data", () => {
       expect(Result.isFailure(decodeErDiagramYaml(yaml))).toBe(true)
       const unread = Data.parse(ErDiagram, "yaml")("entities: [")
       const reason = Result.isFailure(unread) ? unread.failure.reason : undefined
-      expect(reason?._tag === "Unreadable" && Array.map(reason.problems, (p) => [p.code, p.at])).toEqual([[
+      expect(isUnreadable(reason) && Array.map(reason.problems, (p) => [p.code, p.at])).toEqual([[
         "syntax",
         ""
       ]])

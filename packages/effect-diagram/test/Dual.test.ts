@@ -28,6 +28,7 @@ import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
+import { isPath } from "./tags.ts"
 
 const isModel = Schema.is(FlowchartModel)
 const model = (() => {
@@ -40,7 +41,7 @@ const drawn = Effect.map(Diagram.draw(Flowchart, model, { width: 640 }), ({ scen
   const mark = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.part === "b")) ?? scene.marks[0]!
   const box = Scene.bounds([mark])
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
-  const edge = Scene.outline(Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m._tag === "Path")) ?? mark)
+  const edge = Scene.outline(Option.getOrUndefined(Array.findFirst(scene.marks, isPath)) ?? mark)
   const timeline = Motion.build(scene, { step: 100 })
   const transition = Transition.between(scene, Scene.translate(scene, { x: 40, y: 0 }))
   return { scene, mark, at, edge, timeline, transition }

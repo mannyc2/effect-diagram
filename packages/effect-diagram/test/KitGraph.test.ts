@@ -14,6 +14,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
+import { isImage, isRect } from "./tags.ts"
 
 /** People and their photos: a node each, with its roles as one compartment when it has any. */
 interface Album {
@@ -59,12 +60,12 @@ const byId = (scene: Scene.Scene, id: string) => {
 }
 const rectOf = (scene: Scene.Scene, id: string) => {
   const m = byId(scene, id)
-  if (m._tag !== "Rect") throw new Error(`${id} is a ${m._tag}`)
+  if (!isRect(m)) throw new Error(`${id} is a ${m._tag}`)
   return m
 }
 const imageOf = (scene: Scene.Scene, id: string) => {
   const m = byId(scene, `people/${id}#image`)
-  if (m._tag !== "Image") throw new Error(`${id}'s picture is a ${m._tag}`)
+  if (!isImage(m)) throw new Error(`${id}'s picture is a ${m._tag}`)
   return m
 }
 const label = (scene: Scene.Scene, id: string) => Scene.bounds([byId(scene, `people/${id}#label`)])

@@ -18,6 +18,7 @@ import * as Presets from "../../scene/src/internal/look/presets.ts"
 import * as Lints from "../../scene/src/internal/scene/lint.ts"
 import * as Scenes from "../../scene/src/internal/scene/scene.ts"
 import venn from "./corpus/venn-docs.json" with { type: "json" }
+import { isText } from "./tags.ts"
 
 const all: ReadonlyArray<Diagram.Any> = Array.map(types, (codec) => codec.diagram)
 const draw = (text: string, width?: number) => {
@@ -290,7 +291,7 @@ describe("legible lines", () => {
     for (const s of cases) {
       const [out] = Lints.legible(s, Presets.standard)
       for (const m of out.marks) {
-        if (m._tag === "Text") expect(m.paint?.fill).toBe("text")
+        if (isText(m)) expect(m.paint?.fill).toBe("text")
       }
       const svg = Svg.write(out)
       expect(svg).not.toContain("fill=\"ink\"")

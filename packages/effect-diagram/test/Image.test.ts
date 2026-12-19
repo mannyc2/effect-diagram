@@ -22,6 +22,7 @@ import * as Path from "effect/Path"
 import * as String from "effect/String"
 import { files as platformFiles, rasterizer } from "./host.ts"
 import { pixels, resvg } from "./pixels.ts"
+import { isImage } from "./tags.ts"
 
 const image = (over: Partial<Omit<Scene.Image, "_tag">> = {}): Scene.Image => ({
   _tag: "Image",
@@ -256,7 +257,7 @@ describe("Motion", () => {
 
   it("cross-fades to another picture", () => {
     const marks = halfway(image({ href: "https://example.test/dog.png" }))
-    expect(Array.map(marks, (m) => [m.id, m._tag === "Image" ? m.href : "", m.paint?.opacity])).toEqual([
+    expect(Array.map(marks, (m) => [m.id, isImage(m) ? m.href : "", m.paint?.opacity])).toEqual([
       ["photo~from", "https://example.test/cat.png", 0.5],
       ["photo", "https://example.test/dog.png", 0.5]
     ])

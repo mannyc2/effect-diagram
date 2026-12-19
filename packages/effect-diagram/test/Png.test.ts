@@ -331,11 +331,11 @@ describe("Png sessions on other engines", () => {
     "draws on worker threads (layerWasmPool) the frames layerWasm draws in place, where there are Web Workers",
     () =>
       Effect.gen(function*() {
-        const pooled = Png.layerWasmPool({ size: 2 }).pipe(Layer.provide(local))
-        // Node has no Web Workers (the tests run there by default): its sessions say so.
+        const pooled = Png.layerWasmPool({ size: 2 }).pipe(Layer.provide(Layer.merge(local, Png.layerWebWorkers)))
+        // Node has no Web Workers (the tests run there by default): the layer that gives them says so.
         if (typeof Worker === "undefined") {
           const err = yield* Effect.flip(drawn(pooled, 1))
-          expect(err.reason).toContain("layerWasmPool needs Web Workers")
+          expect(err.reason).toContain("Png.layerWebWorkers needs Web Workers")
           return
         }
         const pool = yield* drawn(pooled, 6)

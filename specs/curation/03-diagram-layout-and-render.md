@@ -773,9 +773,14 @@ export declare namespace Png {
     (self: Scene.Scene, options?: WriteOptions): Effect.Effect<Uint8Array, PngError | Text.FontError, Text.Fonts>
   }
   export const layerNative: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+  /** 3.0: workers through `effect/workers` (`WorkerPlatform` + `Spawner`), speaking `effect/rpc`. */
   export const layerWasmPool: (
     options?: { readonly size?: number | undefined }
-  ) => Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
+  ) => Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path | Worker.WorkerPlatform | Worker.Spawner>
+  /** Web Workers for `layerWasmPool` (Bun, Deno, browsers). */
+  export const layerWebWorkers: Layer.Layer<Worker.WorkerPlatform | Worker.Spawner, PngError>
+  /** The pool's worker server, for a host's own worker entry over its `WorkerRunnerPlatform`. */
+  export const layerWorker: Layer.Layer<never, WorkerError, WorkerRunner.WorkerRunnerPlatform>
   export const layerWasm: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
   /** Acquisition-time fallback via `Layer.catchCause` (native -> WASM pool -> WASM, chosen once at layer build). */
   export const layerAuto: Layer.Layer<Rasterizer, PngError, FileSystem.FileSystem | Path.Path>
@@ -962,7 +967,7 @@ stays a failure until it is built or the user strikes it.
 | `render/Assets` | `ResolveImage`                                                                                                                                                                                                                               | Named in the sheets outside the blocks                                                    |
 | `render/Assets` | `Pinned`, `PinnedHost`, `WebAddress`, `isPublicAddress`                                                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
 | `render/Frames` | `isSeekable`, `metrics`                                                                                                                                                                                                                      | In no sheet: as built (M0–M5), not reviewed                                               |
-| `render/Png`    | `RasterizeOptions`, `Thread`, `faces`, `literalSvg`                                                                                                                                                                                          | In no sheet: as built (M0–M5), not reviewed                                               |
+| `render/Png`    | `RasterizeOptions`, `faces`, `literalSvg`                                                                                                                                                                                                    | In no sheet: as built (M0–M5), not reviewed                                               |
 | `render/Svg`    | `DefColour`, `DefNode`, `DescribedMark`, `clipNode`, `containerRules`, `cssVariable`, `describeMark`, `fillNode`, `fontStack`, `groupFilter`, `markFilter`, `num`, `safeCssValue`, `safeText`, `styledMark`, `writeNode`                     | Named in the sheets outside the blocks                                                    |
 | `render/Video`  | `Format`                                                                                                                                                                                                                                     | Named in the sheets outside the blocks                                                    |
 | `render/Video`  | `durationOf`                                                                                                                                                                                                                                 | In no sheet: as built (M0–M5), not reviewed                                               |

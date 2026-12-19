@@ -12,24 +12,68 @@ Everything that lays out is an `Effect`: a drawing, a layout engine, a visual's 
 waits where it must, so an engine or a solver that takes time works everywhere, `Diagram.responsive` and
 `Diagram.toVisual` too. A draw that nothing holds up still ends in one go, under `Effect.runSync` as well.
 
-| 2.0                                                        | 3.0                                                                                                                                                                            |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Diagram.DrawEnv`                                          | `Diagram.DrawAttempt`, with `prepared`: what the form's `needs` worked out (`Fit.Need.prepared`)                                                                               |
-| `drawing: (model, env) => Kernel.done(scene)`              | `drawing: (model, attempt) => Effect.succeed(scene)`                                                                                                                           |
-| `drawing: (model, env) => Kernel.map(Kit.draw(spec), f)`   | `drawing: (model, attempt) => Effect.map(Kit.draw(spec, attempt), f)`                                                                                                          |
-| `Kernel.make({ init, step, peek })`                        | `Kernel.cooperative({ init, step, peek })`, an `Effect`                                                                                                                        |
-| `Kernel.run`, `sliced`, `progress`                         | The work is an `Effect`: run it. `BudgetExceeded` is past `maxUnits`; `Kernel.Provisional` is given each best so far                                                           |
-| `Kernel.map`, `flatMap`, `best`, `tap`, `drain`            | `Effect.map`, `Effect.flatMap`, `Effect.all` and a minimum, `Kernel.Provisional`, `Effect.runSync`                                                                             |
-| `ChartKit.finish`, `OrderKit.finish`, `DrawKit.frameScene` | The same, each giving an `Effect` of the scene                                                                                                                                 |
-| `Layout.EffectEngine`, `Layout.isEffectEngine`             | `Layout.Engine`: every engine's `run` gives an `Effect`                                                                                                                        |
-| `Visual<"sync">`, `Visual<"async">`                        | `Visual`                                                                                                                                                                       |
-| `Visual.prepareSync`, `Visual.compileSync`                 | `Visual.prepare`, `Visual.compile`; with `{ measure }` they need no service                                                                                                    |
-| `sink` in `CompileOptions`, `Fit.Options`, `RunOptions`    | `Observe.Current`, read where the work runs (`Effect.provideService(self, Observe.Current, sink)`)                                                                             |
-| `Diagram.toVisual(type, model, env)`                       | The same call, giving an `Effect` of the visual                                                                                                                                |
-| `Fit.run`, `Fit.boundaries`                                | The same calls, giving an `Effect`                                                                                                                                             |
-| `Motion.visualSignal(signal, render)`                      | The same call, giving an `Effect` of the clip: it lays out before it plays, at 60 frames a second                                                                              |
-| `Data.csv(diagram, options?)(text)` (returning `Result`)   | Returns `Effect.Effect<M, Problem.DiagramError>` (no sync twin; zero `Effect.runSync` in `packages/*/src`). Needs no service, so a host may still run it with `Effect.runSync` |
-| `Agent.Refs` (`put` / `get` sync)                          | `put` and `get` return `Effect` (backed by `effect/Cache`, reading the calling fiber's `Clock`, with `>=` TTL expiry)                                                          |
+| 2.0                                                                 | 3.0                                                                                                                                                                            |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Diagram.DrawEnv`                                                   | `Diagram.DrawAttempt`, with `prepared`: what the form's `needs` worked out (`Fit.Need.prepared`)                                                                               |
+| `drawing: (model, env) => Kernel.done(scene)`                       | `drawing: (model, attempt) => Effect.succeed(scene)`                                                                                                                           |
+| `drawing: (model, env) => Kernel.map(Kit.draw(spec), f)`            | `drawing: (model, attempt) => Effect.map(Kit.draw(spec, attempt), f)`                                                                                                          |
+| `Kernel.make({ init, step, peek })`                                 | `Kernel.cooperative({ init, step, peek })`, an `Effect`                                                                                                                        |
+| `Kernel.run`, `sliced`, `progress`                                  | The work is an `Effect`: run it. `BudgetExceeded` is past `maxUnits`; `Kernel.Provisional` is given each best so far                                                           |
+| `Kernel.map`, `flatMap`, `best`, `tap`, `drain`                     | `Effect.map`, `Effect.flatMap`, `Effect.all` and a minimum, `Kernel.Provisional`, `Effect.runSync`                                                                             |
+| `ChartKit.finish`, `OrderKit.finish`, `DrawKit.frameScene`          | The same, each giving an `Effect` of the scene                                                                                                                                 |
+| `Layout.EffectEngine`, `Layout.isEffectEngine`                      | `Layout.Engine`: every engine's `run` gives an `Effect`                                                                                                                        |
+| `Visual<"sync">`, `Visual<"async">`                                 | `Visual`                                                                                                                                                                       |
+| `Visual.prepareSync`, `Visual.compileSync`                          | `Visual.prepare`, `Visual.compile`; with `{ measure }` they need no service                                                                                                    |
+| `sink` in `CompileOptions`, `Fit.Options`, `RunOptions`             | `Observe.Current`, read where the work runs (`Effect.provideService(self, Observe.Current, sink)`)                                                                             |
+| `Diagram.toVisual(type, model, env)`                                | The same call, giving an `Effect` of the visual                                                                                                                                |
+| `Fit.run`, `Fit.boundaries`                                         | The same calls, giving an `Effect`                                                                                                                                             |
+| `Motion.visualSignal(signal, render)`                               | The same call, giving an `Effect` of the clip: it lays out before it plays, at 60 frames a second                                                                              |
+| `Data.csv(diagram, options?)(text)` (returning `Result`)            | Returns `Effect.Effect<M, Problem.DiagramError>` (no sync twin; zero `Effect.runSync` in `packages/*/src`). Needs no service, so a host may still run it with `Effect.runSync` |
+| `Agent.Refs` (`put` / `get` sync)                                   | `put` and `get` return `Effect` (backed by `effect/Cache`, reading the calling fiber's `Clock`, with `>=` TTL expiry)                                                          |
+| `Png.layerWasmPool({ size, spawn })`                                | `Png.layerWasmPool({ size })`, needing `Worker.WorkerPlatform` and `Worker.Spawner` (`effect/workers`): `Png.layerWebWorkers`, or the host's own (below)                       |
+| `Png.Thread`, a host's `spawn(module)` and the worker's `run(port)` | The host's `Worker.WorkerPlatform` and `Worker.Spawner` (Node: `NodeWorker.layer`), and a worker entry that launches `Png.layerWorker` over its `WorkerRunnerPlatform`         |
+
+### The worker pool speaks `effect/rpc` over `effect/workers`
+
+`Png.layerWasmPool`'s workers are `effect/workers` workers serving an `RpcGroup` of one request, a frame; each
+worker's setup (resvg's WASM, the fonts and pictures) is its protocol's initial message. The bespoke `spawn` option
+and `Png.Thread` are gone: the pool takes the standard `Worker.WorkerPlatform` and `Worker.Spawner` services, so any
+platform's workers serve it. Where there are Web Workers (Bun, Deno, browsers), provide `Png.layerWebWorkers`;
+`Png.layerAuto` already does.
+
+```ts
+// 2.0
+Png.layerWasmPool({ size: 4 })
+
+// 3.0: Bun, Deno and browsers
+Png.layerWasmPool({ size: 4 }).pipe(Layer.provide(Png.layerWebWorkers))
+```
+
+On Node, where 2.0 took a `spawn` that started a `worker_threads` thread on the module it was given, the host gives its
+platform and spawner (`@effect/platform-node`), and its own worker entry runs `Png.layerWorker`:
+
+```ts
+// png-worker.ts: the worker's entry
+import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
+import * as NodeWorkerRunner from "@effect/platform-node/NodeWorkerRunner"
+import * as Png from "effect-diagram/Png"
+import * as Layer from "effect/Layer"
+
+NodeRuntime.runMain(Layer.launch(Layer.provide(Png.layerWorker, NodeWorkerRunner.layer)))
+
+// The host
+import * as NodeWorker from "@effect/platform-node/NodeWorker"
+import { Worker } from "node:worker_threads"
+
+const rasterizer = Png.layerWasmPool({ size: 4 }).pipe(
+  Layer.provide(NodeWorker.layer(() => new Worker(new URL("./png-worker.ts", import.meta.url))))
+)
+```
+
+A frame interrupted while its worker draws is no longer the end of that worker: the worker is told (the protocol's
+`Interrupt`), finishes the frame it cannot stop, and draws the next one, whose answer is told apart by its request's
+id. A worker that fails as a thread is still dropped and replaced. `PoolSample`'s `invalidate` is that drop, and its
+`setup` times a worker from its spawn to its answer, its setup sent.
 
 ## 2.0 release notes
 

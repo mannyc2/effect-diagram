@@ -38,10 +38,14 @@ dist/internal/render/pool.d.ts
 dist/internal/render/pool.js
 dist/internal/render/rasterizer.d.ts
 dist/internal/render/rasterizer.js
+dist/internal/render/renderRpc.d.ts
+dist/internal/render/renderRpc.js
 dist/internal/render/resvg.d.ts
 dist/internal/render/resvg.js
 dist/internal/render/storedPng.d.ts
 dist/internal/render/storedPng.js
+dist/internal/render/webWorkers.d.ts
+dist/internal/render/webWorkers.js
 dist/internal/render/worker.d.ts
 dist/internal/render/worker.js
 dist/internal/svg/defs.d.ts

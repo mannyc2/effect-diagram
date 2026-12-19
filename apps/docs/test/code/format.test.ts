@@ -4,8 +4,10 @@
  */
 import { expect } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
+import type * as Problem from "effect-diagram/Problem"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
+import * as EffectData from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
@@ -22,6 +24,10 @@ import * as ownArrows from "../../examples/code/format-own-arrows.ts"
 import { dataJson } from "../../src/files.ts"
 import { keys } from "../../src/types.ts"
 import { exampleOf, register } from "./checks.ts"
+
+const { $is: reasonIs } = /*#__PURE__*/ EffectData.taggedEnum<Problem.DiagramError["reason"]>()
+/** Whether a reading failed on text it could not read. */
+const isUnreadable = /*#__PURE__*/ reasonIs("Unreadable")
 
 /** The playground's reader weights: the reading code, all readers, and each type's own chunk, gzipped. */
 const Readers = Schema.Struct({
@@ -73,7 +79,7 @@ register("format", {
     expect(reason(ownArrows.readFile("gate.arrows", "flowchart TD\n  a --> b"))).toBe("Unreadable")
     expect(reason(ownArrows.readFile("gate.txt", "dot\n  a -> b"))).toBe("Unreadable")
     const bad = ownArrows.readFile("ready.arrows", `${ownArrows.file}\npassed then merge`)
-    if (Result.isSuccess(bad) || bad.failure.reason._tag !== "Unreadable") throw new Error("a bad line reads")
+    if (Result.isSuccess(bad) || !isUnreadable(bad.failure.reason)) throw new Error("a bad line reads")
     expect(Array.map(bad.failure.reason.problems, (p) => [p.code, p.span?.line])).toEqual([
       ["syntax", String.split(ownArrows.file, "\n").length + 1]
     ])
@@ -106,7 +112,7 @@ register("format", {
     const before = lazy.readWithLoaded(e.text)
     const reason = Result.isFailure(before) ? before.failure.reason : undefined
     expect(reason?._tag).toBe("Unreadable")
-    expect(reason?._tag === "Unreadable" && reason.problems[0]?.message).toMatch(/no reader here takes/)
+    expect(isUnreadable(reason) && reason.problems[0]?.message).toMatch(/no reader here takes/)
     // The first word names sequence: its reader alone loads, and the same text reads with no problem.
     const { loaded, read: after } = yield* lazy.readLazily(e.text)
     expect(loaded).toEqual(["sequence"])

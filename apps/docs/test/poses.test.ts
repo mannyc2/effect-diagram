@@ -26,7 +26,7 @@ import { bodyOf } from "../src/character/Rig.ts"
 import { Tour as TourFile } from "../src/character/Script.ts"
 import * as Shapes from "../src/character/Shapes.ts"
 import * as Site from "../src/character/Site.ts"
-import { type State, YOURS } from "../src/character/State.ts"
+import { Fact, type State, YOURS } from "../src/character/State.ts"
 import * as Tour from "../src/character/Tour.ts"
 import { MODEL, type ModelAsk } from "../src/islands/dropAsk.ts"
 import tours from "../tours/e-character-posed-on-a-board.json" with { type: "json" }
@@ -89,7 +89,7 @@ layer(Text.layerBuiltin)((it) => {
       )
       expect(line.problems).toEqual([])
       // From the end of the pose's move to the end of the tour, past the line said after it, the body is drawn tall.
-      const taken = Option.getOrThrow(Array.findFirstIndex(facts, (f) => f._tag === "Posed"))
+      const taken = Option.getOrThrow(Array.findFirstIndex(facts, Fact.isAnyOf(["Posed"])))
       const span = Option.getOrThrow(Array.findFirst(line.spans, (s) => s.fact === taken))
       const end = Duration.toMillis(line.duration)
       expect(end - Duration.toMillis(span.end)).toBeGreaterThan(2000)

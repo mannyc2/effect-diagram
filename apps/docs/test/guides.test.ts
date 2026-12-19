@@ -26,22 +26,23 @@ import catalog from "../src/catalog.json" with { type: "json" }
 import { drawBlocks, partsOf, scenesOf } from "../src/draw.ts"
 import { examples, read } from "../src/files.ts"
 import { groups } from "../src/guidesPage.ts"
-import type * as Page from "../src/Page.ts"
+import * as Page from "../src/Page.ts"
 import { names } from "../src/types.ts"
 import { load } from "./load.ts"
+import { isCode, isProse } from "./tags.ts"
 
 const all = await load(examples)
 const docs = Array.map(guides, (guide) => ({ guide, doc: guide.page(read) }))
 const docOf = (id: string): Page.Page =>
   Option.getOrThrowWith(Array.findFirst(docs, (d) => d.doc.id === id), () => new Error(`no guide ${id}`)).doc
 const proseOf = (doc: Page.Page): string =>
-  Array.join(Array.flatMap(doc.blocks, (b) => (b._tag === "text" || b._tag === "note" ? [b.text] : [])), "\n")
+  Array.join(Array.flatMap(doc.blocks, (b) => (isProse(b) ? [b.text] : [])), "\n")
 const shownBy = (doc: Page.Page): ReadonlyArray<string> =>
-  Array.flatMap(doc.blocks, (b) => (b._tag === "shows" ? [b.example] : []))
+  Array.flatMap(doc.blocks, (b) => (Page.isShows(b) ? [b.example] : []))
 
 describe("the guides", () => {
   it.each(Array.map(docs, (d) => [d.doc.id, d] as const))("%s shows each of its files whole", (_, { doc, guide }) => {
-    const shown = Array.flatMap(doc.blocks, (b) => (b._tag === "code" && b.runs !== undefined ? [b] : []))
+    const shown = Array.flatMap(doc.blocks, (b) => (isCode(b) && b.runs !== undefined ? [b] : []))
     expect(Array.sort(Array.map(shown, (b) => b.runs ?? ""), String.Order))
       .toEqual(Array.sort(Record.values(guide.files ?? {}), String.Order))
     for (const b of shown) expect(b.code).toBe(String.trimEnd(read(b.runs ?? "")))
@@ -92,7 +93,7 @@ describe("Getting started", () => {
   const doc = docOf("getting-started")
   const code = (id: string): string => {
     const b = Option.getOrUndefined(Array.findFirst(doc.blocks, (x) => x.id === id))
-    if (b?._tag !== "code") throw new Error(`no code block ${id}`)
+    if (!isCode(b)) throw new Error(`no code block ${id}`)
     return b.code
   }
 

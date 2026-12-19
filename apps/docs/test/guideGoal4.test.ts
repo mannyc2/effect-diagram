@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Board from "effect-diagram/Board"
+import type * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as Color from "effect-diagram/Color"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
@@ -23,6 +24,7 @@ import * as Viewport from "effect-diagram/Viewport"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -44,11 +46,16 @@ import * as providers from "../guides/effect/providers.ts"
 import { guides } from "../guides/index.ts"
 import * as reel from "../guides/motion/reel.ts"
 import { read } from "../src/files.ts"
+import { isProse } from "./tags.ts"
+
+const { $is: logEventIs } = /*#__PURE__*/ Data.taggedEnum<BoardEventLog.DiagramEvent>()
+/** A log's snapshot of a document, which holds no patch. */
+const isSnapshot = /*#__PURE__*/ logEventIs("SnapshotCompacted")
 
 const proseOf = (id: string): string => {
   const pages = Array.map(guides, (guide) => guide.page(read))
   const doc = Option.getOrThrowWith(Array.findFirst(pages, (p) => p.id === id), () => new Error(`no guide ${id}`))
-  return Array.join(Array.flatMap(doc.blocks, (b) => (b._tag === "text" || b._tag === "note" ? [b.text] : [])), "\n")
+  return Array.join(Array.flatMap(doc.blocks, (b) => (isProse(b) ? [b.text] : [])), "\n")
 }
 
 describe("Boards in code: waits, widths and paths", () => {
@@ -105,7 +112,7 @@ describe("Boards in code: waits, widths and paths", () => {
       Effect.gen(function*() {
         const events = yield* boardMain.soloMain.pipe(Effect.timeout("10 seconds"))
         // `rename`'s two edits, in the order it made them: a batch squashes history, not the log.
-        expect(Array.map(events, (e) => [e._tag, e._tag === "SnapshotCompacted" ? [] : e.payload.patch])).toEqual([
+        expect(Array.map(events, (e) => [e._tag, isSnapshot(e) ? [] : e.payload.patch])).toEqual([
           ["ModelPatched", [{ op: "replace", path: "/nodes/api/label", value: "Gateway" }]],
           ["ModelPatched", [{ op: "replace", path: "/nodes/queue/label", value: "Jobs" }]]
         ])

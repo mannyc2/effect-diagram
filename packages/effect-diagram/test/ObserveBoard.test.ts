@@ -21,6 +21,7 @@ import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Kanban from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -49,6 +50,15 @@ import { gate, holding, made, type Model, MOVE, move, named, RENAME, rename, ret
 import { model as flow } from "./catalog/flow.ts"
 import { accept, expected, initial, scenario } from "./laws/kanbanSync.ts"
 
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isBoardCommit = /*#__PURE__*/ eventIs("BoardCommit")
+const isEventLogSync = /*#__PURE__*/ eventIs("EventLogSync")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
+
+/** An edit the board refused, told with its problems. */
+const isRefused = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Refused")
+
 /** `effect` with a flight recorder that takes every category in effect: its value, and what the recorder kept. */
 const recorded = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function*() {
@@ -72,15 +82,15 @@ const traced = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   })
 
 const commits = (entries: ReadonlyArray<Observe.Entry>) =>
-  Array.flatMap(entries, (e) => (e.event._tag === "BoardCommit" ? [e.event] : []))
+  Array.flatMap(entries, (e) => (isBoardCommit(e.event) ? [e.event] : []))
 
 const wides = (entries: ReadonlyArray<Observe.Entry>, unit: string) =>
-  Array.flatMap(entries, (e) => (e.event._tag === "WideEvent" && e.event.unit === unit ? [e.event] : []))
+  Array.flatMap(entries, (e) => (isWideEvent(e.event) && e.event.unit === unit ? [e.event] : []))
 
 const syncs = (entries: ReadonlyArray<Observe.Entry>, op: string) =>
   Array.flatMap(
     entries,
-    (e) => (e.event._tag === "EventLogSync" && e.event.op === op ? [{ entry: e, ...e.event }] : [])
+    (e) => (isEventLogSync(e.event) && e.event.op === op ? [{ entry: e, ...e.event }] : [])
   )
 
 const total = (all: ReadonlyArray<{ readonly entries: number }>): number =>
@@ -132,7 +142,7 @@ describe("a board's changes, observed", () => {
         ms: 0
       })
       // A refusal's reason is the problem the board told with its Refused event.
-      const refusals = Array.flatMap(value.told, (e) => (e._tag === "Refused" ? [e.problems[0]?.message] : []))
+      const refusals = Array.flatMap(value.told, (e) => (isRefused(e) ? [e.problems[0]?.message] : []))
       expect(Array.map(Array.filter(told, (c) => c.outcome === "refused"), (c) => c.reason)).toEqual(refusals)
       expect(told[3]?.reason).toBe("made against version 9, past the board's 2")
       const wide = wides(entries, "board/commit")

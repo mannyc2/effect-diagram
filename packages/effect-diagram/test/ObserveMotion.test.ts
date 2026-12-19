@@ -12,6 +12,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
@@ -23,6 +24,14 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TestClock from "effect/testing/TestClock"
 import { dot, page, rest } from "./script-actor.ts"
 
+/** The library's events this file tells apart. */
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Observe.Event>()
+const isMotionFrame = /*#__PURE__*/ eventIs("MotionFrame")
+const isWideEvent = /*#__PURE__*/ eventIs("WideEvent")
+
+/** A fact that poses an actor. */
+const isPosed = /*#__PURE__*/ Data.taggedEnum<Script.Fact>().$is("Posed")
+
 const recorder = Observe.make({ mask: Observe.ALL, capacity: 100_000 })
 const decode = Schema.decodeUnknownEffect(Observe.Event)
 
@@ -33,14 +42,12 @@ type WideEvent = Extract<Observe.Event, { readonly _tag: "WideEvent" }>
 const framesOf = (r: Observe.FlightRecorder, source: string) =>
   Effect.map(
     Effect.forEach(r.snapshot(), (e) => decode(e.event), { concurrency: 1 }),
-    Array.flatMap((event): ReadonlyArray<MotionFrame> =>
-      event._tag === "MotionFrame" && event.source === source ? [event] : []
-    )
+    Array.flatMap((event): ReadonlyArray<MotionFrame> => isMotionFrame(event) && event.source === source ? [event] : [])
   )
 
 /** The wide events of `unit` a recorder kept. */
 const widesOf = (r: Observe.FlightRecorder, unit: string): ReadonlyArray<WideEvent> =>
-  Array.flatMap(r.snapshot(), (e) => (e.event._tag === "WideEvent" && e.event.unit === unit ? [e.event] : []))
+  Array.flatMap(r.snapshot(), (e) => (isWideEvent(e.event) && e.event.unit === unit ? [e.event] : []))
 
 /** What a test reads off a motion frame: its numbers, the drift to the µs. */
 const readOf = (f: MotionFrame) => ({
@@ -367,7 +374,7 @@ layer(Page.layerOf(page))("Script.live observed", (it) => {
         ...dot,
         name: "brittle dot",
         update: (state, fact) =>
-          fact._tag === "Posed" && fact.name === "boom" ? Effect.die(new Error("boom")) : dot.update(state, fact)
+          isPosed(fact) && fact.name === "boom" ? Effect.die(new Error("boom")) : dot.update(state, fact)
       }
       const live = yield* Script.live(brittle, rest).pipe(Observe.withSink(r))
       yield* Effect.forkChild(live.tell(Script.Posed.make({ name: "boom" })))

@@ -13,6 +13,7 @@ import * as Solver from "effect-diagram/Solver"
 import * as Testing from "effect-diagram/testing"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
@@ -38,11 +39,14 @@ const spansOf = <A, E, R>(self: Effect.Effect<A, E, R>) =>
     return spans
   })
 
+/** A span of this program's, not one carried in from outside. */
+const isOwnSpan = /*#__PURE__*/ Data.taggedEnum<Tracer.AnySpan>().$is("Span")
+
 const named = (spans: ReadonlyArray<Tracer.Span>, name: string) => Array.filter(spans, (s) => s.name === name)
 
 /** Each link of a span, as what it says and the name of the span it leaves. */
 const linksOf = (span: Tracer.Span | undefined) =>
-  Array.map(span?.links ?? [], (l) => [l.attributes, l.span._tag === "Span" ? l.span.name : "external"])
+  Array.map(span?.links ?? [], (l) => [l.attributes, isOwnSpan(l.span) ? l.span.name : "external"])
 
 const request = Layout.requestOf("layered", fan, SPACING)
 const other = Layout.requestOf("layered", grouped, SPACING)

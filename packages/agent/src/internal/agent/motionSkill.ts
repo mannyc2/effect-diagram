@@ -24,13 +24,13 @@ const pretty = (u: unknown): string => Result.getOrElse(prettyJson(u), () => "{}
 const tagOf = (o: SchemaAST.Objects): string =>
   Option.match(Array.findFirst(o.propertySignatures, (p) => p.name === "_tag"), {
     onNone: () => "",
-    onSome: (p) => (p.type._tag === "Literal" ? globalThis.String(p.type.literal) : "")
+    onSome: (p) => (SchemaAST.isLiteral(p.type) ? globalThis.String(p.type.literal) : "")
   })
 
 /** A union of facts, a line each: its tag, its fields (`?` when optional) and what it means. */
 const factLines = (facts: Schema.Top): ReadonlyArray<string> =>
-  Array.flatMap(facts.ast._tag === "Union" ? facts.ast.types : [facts.ast], (m) => {
-    if (m._tag !== "Objects") return []
+  Array.flatMap(SchemaAST.isUnion(facts.ast) ? facts.ast.types : [facts.ast], (m) => {
+    if (!SchemaAST.isObjects(m)) return []
     const fields = Array.filterMap(m.propertySignatures, (p) =>
       p.name === "_tag"
         ? Result.failVoid

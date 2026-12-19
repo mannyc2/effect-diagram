@@ -20,7 +20,7 @@ import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
 import * as Schema from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
 import { film, type FilmLine, type PlannedFilm } from "./film.ts"
 import type {
@@ -35,7 +35,7 @@ import type {
   Still
 } from "./filmTypes.ts"
 import { encoded } from "./read.ts"
-import { write } from "./verbs.ts"
+import { isPng, isSvg, write } from "./verbs.ts"
 
 /**
  * The loop an agent is told to follow to film: `cast`'s advice, and the motion skill's.
@@ -57,13 +57,13 @@ time follows the one before, once its move is done.`
 
 /** The members of a union of Schemas that are objects. */
 const objectsOf = (ast: SchemaAST.AST): ReadonlyArray<SchemaAST.Objects> =>
-  ast._tag === "Union" ? Array.flatMap(ast.types, objectsOf) : ast._tag === "Objects" ? [ast] : []
+  SchemaAST.isUnion(ast) ? Array.flatMap(ast.types, objectsOf) : SchemaAST.isObjects(ast) ? [ast] : []
 
 /** The strings a Schema is one of: a literal, or a union of them. */
 const literals = (ast: SchemaAST.AST): ReadonlyArray<string> =>
-  ast._tag === "Literal" && typeof ast.literal === "string"
+  SchemaAST.isLiteral(ast) && typeof ast.literal === "string"
     ? [ast.literal]
-    : ast._tag === "Union"
+    : SchemaAST.isUnion(ast)
     ? Array.flatMap(ast.types, literals)
     : []
 
@@ -296,9 +296,9 @@ export const filmSheet: (
     ? [Problem.make("omitted", "/line", `the sheet shows the first ${stills.length} of ${stills.length + more} stills`)]
     : []
   const base = { problems: [...planned.problems, ...cut, ...written.problems], line: line.name, stills }
-  return written._tag === "Png"
+  return isPng(written)
     ? { _tag: "Png", ...base, png: written.png }
-    : written._tag === "Svg"
+    : isSvg(written)
     ? { _tag: "Svg", ...base, svg: written.svg }
     : { _tag: "Refused", problems: base.problems, words: Problem.summary(base.problems) }
 })

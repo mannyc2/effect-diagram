@@ -117,7 +117,8 @@ const configToTelemetry = (): ReadonlyArray<Page.Block> => [
       "- `ED_DEVTOOLS_URL`: the DevTools URL `--devtools` would name.\n" +
       "- `ED_WORKERS`: draw PNG frames on this many worker threads; 0 or less, in place.\n" +
       "- `ED_FFMPEG`: the ffmpeg to run, tried before the one on PATH.\n" +
-      "- `ED_LOG_LEVEL`: the least level logged on stderr (`Info` unless set).\n\n" +
+      "- `ED_LOG_LEVEL`: the least level logged on stderr (`Info` unless set).\n" +
+      "- `ED_CACHE_DIR`: folder where `draw` caches rendered pictures between runs (off unless set; `--cache-dir` sets it and `--no-cache` skips it). `draw` also accepts multiple diagram files (`draw a.mmd b.mmd`) and schedules them fairly by size.\n\n" +
       "The library reads no environment at all: these belong to the command, and a config file's slots are " +
       "set in the file."
   )

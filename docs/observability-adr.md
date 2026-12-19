@@ -34,7 +34,7 @@ Every architectural decision below is verified against live repo gates:
 
 1. **`observability.test.ts` (Spec 07 §2.6):** `packages/*/src/**` MUST NOT import `effect/observability/*`, `effect/Config`, or `effect/ConfigProvider`. Allowed: `effect/Effect`, `effect/Tracer`, `effect/Logger`, `effect/Metric`, `effect/Supervisor`, `effect/FiberDiagnostics`, `effect/Context`, `effect/Schema`.
 2. **`boundary.test.ts` (`LAY-08`):** `packages/*/src/**` MUST NOT import `node:*`, `bun:*`, `@effect/platform-*`, or touch `process`, `Bun`, `fetch`.
-3. **`runs.test.ts`:** `Effect.runSync` / `runSyncExit` banned in `packages/*/src/**` (except `doc/src/Data.ts`).
+3. **`runs.test.ts`:** `Effect.runSync` / `runSyncExit` banned across all of `packages/*/src/**` (`ALLOWED = []` as of `3.0.0`, after `Data.csv` became Effect-native).
 4. **`layers.test.ts` (`LAY-01..07`, `PAT-19`/`PAT-20`):**
    - `doc: []`, `text: []`, `scene: ["doc", "text"]`, `layout: ["doc", "text", "scene"]`, `render: ["doc", "text", "scene"]`, `morph: ["doc", "text", "scene"]`, `motion: ["doc", "text", "scene", "morph"]`, `drag: ["scene", "morph"]` (and of `doc`, `Observe` alone: `MAY_MODULES`), `core: ["doc", ..., "drag"]`, `board/agent/cli/testing` at Layer 5.
    - New files under `packages/<group>/src/` must be registered in `PLACES` (`layers.test.ts`), mirrored 1-to-1 in `packages/effect-diagram/src/` and `package.json`, and listed in `etc/files.txt`.

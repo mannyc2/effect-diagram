@@ -9,6 +9,7 @@ bun add -d @resvg/resvg-wasm                               # only to write PNGs,
 bunx effect-diagram guide --need "who approves a refund"   # which type fits
 bunx effect-diagram check flow.mmd                         # problems with their fixes; exits 1 on an error
 bunx effect-diagram draw flow.mmd --png flow.png           # also --svg, --as scene, parts or words, --width, --widths
+bunx effect-diagram draw a.mmd b.mmd --cache-dir .cache    # multi-file fair batching & opt-in disk cache (--no-cache skips)
 bunx effect-diagram render flow.mmd                        # its build, part by part, as PNG frames in flow-frames/
 bunx effect-diagram render flow.mmd --to mp4               # or webm, mov through ffmpeg on PATH; rgba to a pipe
 bunx effect-diagram render story.json --to mp4             # a story's JSON (Story.toSpec), its entries in order
@@ -39,13 +40,14 @@ The command's own knobs are environment variables, read once as it starts throug
 its variable, and a malformed value stops the command with one line on stderr. The library reads no environment: a
 config file's slots are set in the file.
 
-| Variable          | What it sets                                                      |
-| ----------------- | ----------------------------------------------------------------- |
-| `ED_OTLP_URL`     | The collector `--otlp` would name.                                |
-| `ED_DEVTOOLS_URL` | The DevTools URL `--devtools` would name.                         |
-| `ED_WORKERS`      | Draw PNG frames on this many worker threads; 0 or less, in place. |
-| `ED_FFMPEG`       | The ffmpeg to run, tried before the one on PATH.                  |
-| `ED_LOG_LEVEL`    | The least level logged on stderr (`Info` unless set).             |
+| Variable          | What it sets                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `ED_OTLP_URL`     | The collector `--otlp` would name.                                                                                      |
+| `ED_DEVTOOLS_URL` | The DevTools URL `--devtools` would name.                                                                               |
+| `ED_WORKERS`      | Draw PNG frames on this many worker threads; 0 or less, in place.                                                       |
+| `ED_FFMPEG`       | The ffmpeg to run, tried before the one on PATH.                                                                        |
+| `ED_LOG_LEVEL`    | The least level logged on stderr (`Info` unless set).                                                                   |
+| `ED_CACHE_DIR`    | Folder where `draw` caches rendered pictures between runs (off unless set; overridden by `--cache-dir` / `--no-cache`). |
 
 `doctor` says what the command can do where it runs, and exits 0: the types it serves, the config file it read, and
 each optional capability, found or not: PNGs (it draws one, so a missing `@resvg/resvg-wasm` shows), pictures by

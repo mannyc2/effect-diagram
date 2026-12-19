@@ -22,7 +22,7 @@ import * as Hash from "effect/Hash"
 import * as Option from "effect/Option"
 import type * as Look from "../look/lookTypes.ts"
 import { clone, type Laid, qualified } from "./laid.ts"
-import type { Node } from "./node.ts"
+import { isCanvas, isColumn, isRow, type Node } from "./node.ts"
 import type { BoxConstraints } from "./visualTypes.ts"
 
 interface Entry {
@@ -92,16 +92,9 @@ const tell = (
   })
 }
 
-const fixed = (node: Node): boolean => {
-  switch (node._tag) {
-    case "Row":
-    case "Column":
-    case "Canvas":
-      return node.options.width !== undefined && node.options.height !== undefined
-    default:
-      return false
-  }
-}
+const fixed = (node: Node): boolean =>
+  (isRow(node) || isColumn(node) || isCanvas(node)) && node.options.width !== undefined &&
+  node.options.height !== undefined
 
 // A scene leaf or a bulk leaf is not kept: laying it out reads its size, which costs less than hashing every mark or
 // datum it holds.

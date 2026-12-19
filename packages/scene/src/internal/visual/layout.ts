@@ -19,7 +19,34 @@ import * as Cache from "./cache.ts"
 import { behind, deflate, type Env, fit, type Laid, laid, type Laying, loosen, qualified, sides } from "./laid.ts"
 import * as Leaf from "./leaf.ts"
 import type * as N from "./node.ts"
-import { nodeOf } from "./node.ts"
+import {
+  isBackdrop,
+  isCallout,
+  isCanvas,
+  isCircleNode,
+  isColumn,
+  isConnect,
+  isCustom,
+  isEllipseNode,
+  isFromScene,
+  isGrid,
+  isIconNode,
+  isImageNode,
+  isLineNode,
+  isLocal,
+  isMarksNode,
+  isOverlay,
+  isPad,
+  isPathNode,
+  isPolygonNode,
+  isQualify,
+  isRectNode,
+  isRelations,
+  isRow,
+  isTextNode,
+  isZStack,
+  nodeOf
+} from "./node.ts"
 import { settle } from "./settle.ts"
 import type { BoxConstraints, LayoutResult } from "./visualTypes.ts"
 
@@ -49,7 +76,7 @@ const whoOf = (node: N.Node, ctx: Ctx): Leaf.Named => {
 }
 
 const container = (node: N.Node, who: Leaf.Named, children: Array<Laid>, c: BoxConstraints): Laid => {
-  const out = laid(node, { ...who, width: 0, height: 0, children, sealed: node._tag === "Local" })
+  const out = laid(node, { ...who, width: 0, height: 0, children, sealed: isLocal(node) })
   out.c = c
   return out
 }
@@ -77,7 +104,7 @@ const stack = function*(node: N.StackNode, c: BoxConstraints, who: Leaf.Named, c
   const within = stackMax(node.options, c)
   let kids = yield* each(node.children, within, ctx)
   if (node.options.align === "stretch") {
-    const across = node._tag === "Row"
+    const across = isRow(node)
     const most = Array.reduce(kids, 0, (m, k) => Number.max(m, across ? k.height : k.width))
     const [w, h] = fit(c, across ? 0 : node.options.width ?? most, across ? node.options.height ?? most : 0)
     const given = across ? { ...within, minH: h, maxH: h } : { ...within, minW: w, maxW: w }
@@ -140,7 +167,7 @@ const scoped = function*(
   who: Leaf.Named,
   ctx: Ctx
 ): Laying<Laid> {
-  const inner = node._tag === "Qualify" ? { ...ctx, prefix: qualified(ctx.prefix, node.prefix) } : ctx
+  const inner = isQualify(node) ? { ...ctx, prefix: qualified(ctx.prefix, node.prefix) } : ctx
   return container(node, who, [yield* lay(node.child, c, inner)], c)
 }
 
@@ -270,66 +297,38 @@ const LEAVES = [
 const LEAF: ReadonlySet<string> = /*#__PURE__*/ new Set(LEAVES)
 const isLeaf = (node: N.Node): node is LeafNode => LEAF.has(node._tag)
 
-/** A leaf measured within constraints. */
+/**
+ * A leaf measured within constraints. Guards, not a matcher, as the cases read the constraints and the context: a
+ * matcher's cases would be made again for every leaf.
+ */
 const measureLeaf = (node: LeafNode, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laid => {
   const look = ctx.env.look
-  switch (node._tag) {
-    case "Rect":
-      return Leaf.rect(node, c, who, look)
-    case "Circle":
-    case "Ellipse":
-      return Leaf.ellipse(node, c, who, look)
-    case "Line":
-    case "Path":
-    case "Polygon":
-      return Leaf.path(node, c, who, look)
-    case "Text":
-      return Leaf.text(node, c, who, ctx.env)
-    case "Image":
-      return Leaf.image(node, c, who)
-    case "Icon":
-      return Leaf.icon(node, c, who)
-    case "FromScene":
-      return Leaf.scene(node, c, who)
-    case "Marks":
-      return Leaf.marks(node, c, who)
-    case "Empty":
-      return Leaf.empty(node, c, who)
-  }
+  if (isFromScene(node)) return Leaf.scene(node, c, who)
+  if (isTextNode(node)) return Leaf.text(node, c, who, ctx.env)
+  if (isRectNode(node)) return Leaf.rect(node, c, who, look)
+  if (isLineNode(node) || isPathNode(node) || isPolygonNode(node)) return Leaf.path(node, c, who, look)
+  if (isMarksNode(node)) return Leaf.marks(node, c, who)
+  if (isCircleNode(node) || isEllipseNode(node)) return Leaf.ellipse(node, c, who, look)
+  if (isImageNode(node)) return Leaf.image(node, c, who)
+  if (isIconNode(node)) return Leaf.icon(node, c, who)
+  return Leaf.empty(node satisfies N.Empty, c, who)
 }
 
-/** A container's children laid out, and what it claims of them. */
+/** A container's children laid out, and what it claims of them (guards, as `measureLeaf`'s). */
 const contain = (node: Container, c: BoxConstraints, who: Leaf.Named, ctx: Ctx): Laying<Laid> => {
-  switch (node._tag) {
-    case "Row":
-    case "Column":
-      return stack(node, c, who, ctx)
-    case "Grid":
-      return grid(node, c, who, ctx)
-    case "ZStack":
-      return zStack(node, c, who, ctx)
-    case "Canvas":
-      return canvas(node, c, who, ctx)
-    case "Custom":
-      return custom(node, c, who, ctx)
-    case "Connect":
-      return connector(node, who, ctx)
-    case "Callout":
-      return callout(node, who, ctx)
-    case "Pad":
-      return pad(node, c, who, ctx)
-    case "Backdrop":
-      return backdrop(node, c, who, ctx)
-    case "Overlay":
-      return overlay(node, c, who, ctx)
-    case "Relations":
-      return relations(node, c, who, ctx)
-    case "Qualify":
-    case "Local":
-      return scoped(node, c, who, ctx)
-    case "Beside":
-      return besideOf(node, c, who, ctx)
-  }
+  if (isRow(node) || isColumn(node)) return stack(node, c, who, ctx)
+  if (isGrid(node)) return grid(node, c, who, ctx)
+  if (isZStack(node)) return zStack(node, c, who, ctx)
+  if (isCanvas(node)) return canvas(node, c, who, ctx)
+  if (isCustom(node)) return custom(node, c, who, ctx)
+  if (isConnect(node)) return connector(node, who, ctx)
+  if (isCallout(node)) return callout(node, who, ctx)
+  if (isPad(node)) return pad(node, c, who, ctx)
+  if (isBackdrop(node)) return backdrop(node, c, who, ctx)
+  if (isOverlay(node)) return overlay(node, c, who, ctx)
+  if (isRelations(node)) return relations(node, c, who, ctx)
+  if (isQualify(node) || isLocal(node)) return scoped(node, c, who, ctx)
+  return besideOf(node, c, who, ctx)
 }
 
 /** A node laid out, put where it is placed (`place`) and kept. */
@@ -360,7 +359,7 @@ export const lay = function*(node: N.Node, c: BoxConstraints, ctx: Ctx): Laying<
   if (kept !== undefined) return kept
   const out = yield* contain(node, c, whoOf(node, ctx), ctx)
   out.c = c
-  if (node._tag === "Backdrop") yield* regrow(out, (n, k) => lay(n, k, ctx))
+  if (isBackdrop(node)) yield* regrow(out, (n, k) => lay(n, k, ctx))
   arrange(out)
   return settled(out, node, c, ctx)
 }

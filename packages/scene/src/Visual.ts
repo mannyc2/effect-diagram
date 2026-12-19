@@ -662,28 +662,21 @@ const auditNode = (node: N.Node, placer: Placer, out: Record<keyof Audit, number
     out[to] += n
   }
   if (SHAPES.has(node._tag)) return add(placer, 1)
-  switch (node._tag) {
-    case "FromScene":
-      return add(node.names.length > 0 || node.id !== undefined ? placer : "opaque", node.scene.marks.length)
-    case "Marks":
-      return add("relation", node.data.length)
-    case "Canvas":
-      for (const c of node.children) auditNode(c, node.options.solver === undefined ? "custom" : "solver", out)
-      return
-    case "Custom":
-      for (const c of node.children) auditNode(N.nodeOf(c.visual), "custom", out)
-      return
-    case "Connect":
-    case "Callout":
-      add("relation", 1)
-      for (const c of N.layoutChildren(node)) auditNode(c, "relation", out)
-      return
-    case "Qualify":
-    case "Local":
-      return auditNode(node.child, placer, out)
-    default:
-      for (const c of N.layoutChildren(node)) auditNode(c, "relation", out)
+  if (N.isFromScene(node)) {
+    return add(node.names.length > 0 || node.id !== undefined ? placer : "opaque", node.scene.marks.length)
   }
+  if (N.isMarksNode(node)) return add("relation", node.data.length)
+  if (N.isCanvas(node)) {
+    for (const c of node.children) auditNode(c, node.options.solver === undefined ? "custom" : "solver", out)
+    return
+  }
+  if (N.isCustom(node)) {
+    for (const c of node.children) auditNode(N.nodeOf(c.visual), "custom", out)
+    return
+  }
+  if (N.isQualify(node) || N.isLocal(node)) return auditNode(node.child, placer, out)
+  if (N.isLink(node)) add("relation", 1)
+  for (const c of N.layoutChildren(node)) auditNode(c, "relation", out)
 }
 
 /**

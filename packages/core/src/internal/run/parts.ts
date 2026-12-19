@@ -23,42 +23,41 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import { matchMark } from "../kits/tags.ts"
 import type { DrawAttempt } from "./diagramTypes.ts"
-
-/** The least x and y a mark's move changes: its transform's offset, else its centre, its outline's points or its corner. */
-const least = (m: Scene.Mark, at: { x: number; y: number }): void => {
-  if (m.transform !== undefined) {
-    at.x = Math.min(at.x, m.transform[4])
-    at.y = Math.min(at.y, m.transform[5])
-    return
-  }
-  switch (m._tag) {
-    case "Ellipse":
-      at.x = Math.min(at.x, m.cx)
-      at.y = Math.min(at.y, m.cy)
-      return
-    case "Path":
-      for (const c of m.outline.contours) {
-        const p = c.points
-        for (let i = 0; i + 1 < p.length; i += 2) {
-          at.x = Math.min(at.x, p[i] ?? Infinity)
-          at.y = Math.min(at.y, p[i + 1] ?? Infinity)
-        }
-      }
-      return
-    default:
-      at.x = Math.min(at.x, m.x)
-      at.y = Math.min(at.y, m.y)
-  }
-}
 
 const whole = (v: number): number => (Number.isFinite(v) && v > 0 && v < 2 ** 52 ? Math.floor(v) : 0)
 
-/** The whole-pixel corner a run of marks moves to: the floor of its least coordinate, or 0 past the origin. */
+/**
+ * The whole-pixel corner a run of marks moves to: the floor of its least coordinate, or 0 past the origin. A mark's
+ * least x and y are those its move changes: its transform's offset, else its centre, its outline's points or its corner.
+ */
 const cornerOf = (marks: ReadonlyArray<Scene.Mark>): Scene.Point => {
-  const at = { x: Infinity, y: Infinity }
-  for (const m of marks) least(m, at)
-  return { x: whole(at.x), y: whole(at.y) }
+  let x = Infinity
+  let y = Infinity
+  const take = (px: number, py: number): void => {
+    x = Math.min(x, px)
+    y = Math.min(y, py)
+  }
+  const corner = (m: { readonly x: number; readonly y: number }) => take(m.x, m.y)
+  const least = matchMark({
+    Ellipse: (m) => take(m.cx, m.cy),
+    Path: (m) => {
+      for (const c of m.outline.contours) {
+        const p = c.points
+        for (let i = 0; i + 1 < p.length; i += 2) take(p[i] ?? Infinity, p[i + 1] ?? Infinity)
+      }
+    },
+    Rect: corner,
+    Text: corner,
+    Icon: corner,
+    Image: corner
+  })
+  for (const m of marks) {
+    if (m.transform !== undefined) take(m.transform[4], m.transform[5])
+    else least(m)
+  }
+  return { x: whole(x), y: whole(y) }
 }
 
 /** The marks in runs, each run the longest stretch drawing one part (or none), in drawing order. */

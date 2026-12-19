@@ -18,6 +18,19 @@ import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import { pathData } from "./describe.ts"
 import { fixed, num, xmlAttr } from "./escape.ts"
+import {
+  isBlur,
+  isCamera,
+  isGlow,
+  isGroup,
+  isLayer,
+  isPosed,
+  isShadow,
+  isSticker,
+  matchClip,
+  matchEffect,
+  matchFill
+} from "./tags.ts"
 
 /**
  * A colour a definition paints: the property it sets, and a token or a CSS colour.
@@ -130,58 +143,54 @@ const tile = (p: Pattern): DefNode => {
  * what it fills. Plain.
  * @stability unstable
  */
-export const fillNode = (def: Scene.FillDef): DefNode => {
-  switch (def._tag) {
-    case "LinearGradient": {
-      // The line through the box's middle at the angle, ending where the farthest corners meet it square on.
-      const a = (def.angle * Math.PI) / 180
-      const dx = Math.cos(a)
-      const dy = Math.sin(a)
-      const r = (Math.abs(dx) + Math.abs(dy)) / 2
-      const ends = { x1: fine(0.5 - dx * r), y1: fine(0.5 - dy * r), x2: fine(0.5 + dx * r), y2: fine(0.5 + dy * r) }
-      return node("linearGradient", ends, stopsOf(def.stops))
-    }
-    case "RadialGradient":
-      return node(
-        "radialGradient",
-        { cx: unless(def.cx, 0.5), cy: unless(def.cy, 0.5), r: unless(def.r, 0.5) },
-        stopsOf(def.stops)
-      )
-    case "Pattern": {
-      const size = num(def.size)
-      const angle = def.angle ?? (LEANS.has(def.kind) ? 45 : 0)
-      const ground: ReadonlyArray<DefNode> = def.background === undefined ? NONE : [{
-        tag: "rect",
-        attrs: { width: size, height: size },
-        colour: { property: "fill", value: def.background }
-      }]
-      return node("pattern", {
-        patternUnits: "userSpaceOnUse",
-        width: size,
-        height: size,
-        patternTransform: angle % 360 === 0 ? undefined : `rotate(${num(angle)})`
-      }, [...ground, tile(def)])
-    }
-    default:
-      return def satisfies never
+export const fillNode: (def: Scene.FillDef) => DefNode = /*#__PURE__*/ matchFill({
+  LinearGradient: (def) => {
+    // The line through the box's middle at the angle, ending where the farthest corners meet it square on.
+    const a = (def.angle * Math.PI) / 180
+    const dx = Math.cos(a)
+    const dy = Math.sin(a)
+    const r = (Math.abs(dx) + Math.abs(dy)) / 2
+    const ends = { x1: fine(0.5 - dx * r), y1: fine(0.5 - dy * r), x2: fine(0.5 + dx * r), y2: fine(0.5 + dy * r) }
+    return node("linearGradient", ends, stopsOf(def.stops))
+  },
+  RadialGradient: (def) =>
+    node(
+      "radialGradient",
+      { cx: unless(def.cx, 0.5), cy: unless(def.cy, 0.5), r: unless(def.r, 0.5) },
+      stopsOf(def.stops)
+    ),
+  Pattern: (def) => {
+    const size = num(def.size)
+    const angle = def.angle ?? (LEANS.has(def.kind) ? 45 : 0)
+    const ground: ReadonlyArray<DefNode> = def.background === undefined ? NONE : [{
+      tag: "rect",
+      attrs: { width: size, height: size },
+      colour: { property: "fill", value: def.background }
+    }]
+    return node("pattern", {
+      patternUnits: "userSpaceOnUse",
+      width: size,
+      height: size,
+      patternTransform: angle % 360 === 0 ? undefined : `rotate(${num(angle)})`
+    }, [...ground, tile(def)])
   }
-}
+})
 
 /** How far past what it reads a shadow draws: three of its blur's sigmas, its spread and its offset. */
 const shadowReach = (s: Omit<Scene.Shadow, "_tag">): number =>
   3 * s.blur + (s.spread ?? 0) + Math.max(Math.abs(s.dx), Math.abs(s.dy))
 
 /** How far past what is drawn a run of effects draws, each reading what the one before drew. */
-export const reach = (effects: ReadonlyArray<Scene.EffectDef>): number =>
-  Number.sumAll(Array.map(effects, (e) => (e._tag === "Shadow"
-    ? shadowReach(e)
-    : e._tag === "Sticker"
-    ? e.width + (e.shadow === undefined ? 0 : shadowReach(e.shadow))
-    : e._tag === "Glow"
-    ? 3 * e.blur
-    : e._tag === "Blur"
-    ? 3 * e.radius
-    : 0)))
+export const reach = (effects: ReadonlyArray<Scene.EffectDef>): number => Number.sumAll(Array.map(effects, reachOf))
+
+/** How far past what it reads one effect draws; grain draws over it, no farther. */
+const reachOf: (e: Scene.EffectDef) => number = /*#__PURE__*/ matchEffect({
+  Shadow: shadowReach,
+  Sticker: (e) => e.width + (e.shadow === undefined ? 0 : shadowReach(e.shadow)),
+  Glow: (e) => 3 * e.blur,
+  Blur: (e) => 3 * e.radius,
+  Grain: () => 0
+})
 
 const flood = (color: string, opacity: number | undefined, result: string): DefNode => ({
   tag: "feFlood",
@@ -357,23 +366,18 @@ const lower = (
   corner: Corner,
   noise: Noise | undefined
 ): string => {
-  switch (e._tag) {
-    case "Shadow":
-      out.push(merged([shadowOf(out, e, cur, at), cur], at))
-      return at
-    case "Sticker":
-      return sticker(out, e, cur, at)
-    case "Glow":
-      return glow(out, e, cur, at)
-    case "Blur":
-      if (e.radius <= 0) return cur
-      out.push(node("feGaussianBlur", { in: cur, stdDeviation: num(e.radius), result: at }))
-      return at
-    case "Grain":
-      return grain(out, e, cur, at, corner, noise)
-    default:
-      return e satisfies never
+  if (isShadow(e)) {
+    out.push(merged([shadowOf(out, e, cur, at), cur], at))
+    return at
   }
+  if (isSticker(e)) return sticker(out, e, cur, at)
+  if (isGlow(e)) return glow(out, e, cur, at)
+  if (isBlur(e)) {
+    if (e.radius <= 0) return cur
+    out.push(node("feGaussianBlur", { in: cur, stdDeviation: num(e.radius), result: at }))
+    return at
+  }
+  return grain(out, e satisfies Scene.Grain, cur, at, corner, noise)
 }
 
 /** Rounded up to two places: a share of the box at least as far as the reach. */
@@ -413,26 +417,22 @@ const filterNode = (
  * A shape to cut to as a definition (`<clipPath>`), in the space of what it cuts. Plain.
  * @stability unstable
  */
-export const clipNode = (c: Scene.ClipShape): DefNode => {
-  switch (c._tag) {
-    case "Rect": {
-      const w = Math.max(0, c.width)
-      const h = Math.max(0, c.height)
-      const rx = c.radius !== undefined && c.radius > 0 ? num(Math.min(c.radius, w / 2, h / 2)) : undefined
-      return node("clipPath", {}, [node("rect", { x: num(c.x), y: num(c.y), width: num(w), height: num(h), rx })])
-    }
-    case "Ellipse":
-      return node("clipPath", {}, [
-        node("ellipse", { cx: num(c.cx), cy: num(c.cy), rx: num(Math.max(0, c.rx)), ry: num(Math.max(0, c.ry)) })
-      ])
-    case "Outline":
-      return node("clipPath", {}, [
-        node("path", { d: pathData(c.outline), "clip-rule": c.outline.fillRule === "evenodd" ? "evenodd" : undefined })
-      ])
-    default:
-      return c satisfies never
-  }
-}
+export const clipNode: (c: Scene.ClipShape) => DefNode = /*#__PURE__*/ matchClip({
+  Rect: (c) => {
+    const w = Math.max(0, c.width)
+    const h = Math.max(0, c.height)
+    const rx = c.radius !== undefined && c.radius > 0 ? num(Math.min(c.radius, w / 2, h / 2)) : undefined
+    return node("clipPath", {}, [node("rect", { x: num(c.x), y: num(c.y), width: num(w), height: num(h), rx })])
+  },
+  Ellipse: (c) =>
+    node("clipPath", {}, [
+      node("ellipse", { cx: num(c.cx), cy: num(c.cy), rx: num(Math.max(0, c.rx)), ry: num(Math.max(0, c.ry)) })
+    ]),
+  Outline: (c) =>
+    node("clipPath", {}, [
+      node("path", { d: pathData(c.outline), "clip-rule": c.outline.fillRule === "evenodd" ? "evenodd" : undefined })
+    ])
+})
 
 /** A definition as text, with `id` when given; `paint` writes its colour as an attribute (a class, or a style). */
 export const writeNode = (n: DefNode, paint: (c: DefColour) => string, id?: string): string => {
@@ -479,20 +479,10 @@ const within = (t: Matrix | undefined, own: Matrix | undefined): Matrix | undefi
 /** Each mark nodes draw, through `t` and the map of each node that holds it. */
 const marksOf = (all: ReadonlyArray<Scene.Nested>, t: Matrix | undefined, out: Array<Scene.Mark>): void => {
   for (const n of all) {
-    switch (n._tag) {
-      case "Camera":
-      case "Group":
-        marksOf(n.children, within(t, n.transform), out)
-        break
-      case "Layer":
-        marksOf(n.children, t, out)
-        break
-      case "Posed":
-        out.push({ ...n.mark, transform: within(t, n.transform) })
-        break
-      default:
-        out.push(t === undefined ? n : { ...n, transform: within(t, n.transform) })
-    }
+    if (isPosed(n)) out.push({ ...n.mark, transform: within(t, n.transform) })
+    else if (isLayer(n)) marksOf(n.children, t, out)
+    else if (isCamera(n) || isGroup(n)) marksOf(n.children, within(t, n.transform), out)
+    else out.push(t === undefined ? n : { ...n, transform: within(t, n.transform) })
   }
 }
 

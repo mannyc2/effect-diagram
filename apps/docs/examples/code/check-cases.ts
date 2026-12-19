@@ -23,6 +23,7 @@ import { mermaid as wardley } from "effect-diagram/types/wardley/mermaid"
 import { mermaid as xychart } from "effect-diagram/types/xychart/mermaid"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 
@@ -50,11 +51,18 @@ export const codecs: ReadonlyArray<Mermaid.Codec<any>> = [
 export const measured = <A, E>(effect: Effect.Effect<A, E, Text.TextMetrics>): A =>
   Effect.runSync(Effect.provideService(effect, Text.TextMetrics, Text.metricsBuiltin))
 
+/** The problems a failure to read carries: none when the text was past its budget. */
+const failedWith = Match.typeTags<Problem.DiagramError["reason"], ReadonlyArray<Problem.Problem>>()({
+  Invalid: (reason) => reason.problems,
+  Unreadable: (reason) => reason.problems,
+  TooLarge: () => []
+})
+
 /** What reading a text finds, whether it reads or not. */
 export const read = (text: string): ReadonlyArray<Problem.Problem> => {
   const r = Mermaid.read(codecs)(text)
   if (Result.isSuccess(r)) return r.success.problems
-  return r.failure.reason._tag === "TooLarge" ? [] : r.failure.reason.problems
+  return failedWith(r.failure.reason)
 }
 
 /** What a diagram's checks find on `model`, within a budget. */

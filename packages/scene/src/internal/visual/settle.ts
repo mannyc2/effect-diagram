@@ -28,7 +28,7 @@ import {
 import * as Leaf from "./leaf.ts"
 import * as N from "./node.ts"
 import * as Names from "./refs.ts"
-import { isAnyRelation, type Surround } from "./refs.ts"
+import { isAlign, isAnyRelation, isDistribute, type Surround } from "./refs.ts"
 import { alignOp, distributeOp, EPS, type Op, ordered, placeOp, ROUNDS } from "./relations.ts"
 import type { AnchorExpr, BoxConstraints, Relation } from "./visualTypes.ts"
 
@@ -42,7 +42,7 @@ const deepestFirst = (l: Laid, out: Array<Laid> = []): ReadonlyArray<Laid> => {
 /** Every container of a subtree placed again from its children's sizes, the deepest first. */
 const replace = function*(root: Laid, relay: Relay): Laying<void> {
   for (const l of deepestFirst(root)) {
-    if (l.node._tag === "Backdrop") yield* regrow(l, relay)
+    if (N.isBackdrop(l.node)) yield* regrow(l, relay)
     arrange(l)
   }
 }
@@ -55,7 +55,7 @@ const placedIn = (scope: Laid): ReadonlyArray<readonly [Laid, AnchorExpr]> => {
   const visit = (l: Laid) => {
     for (const c of l.children) {
       if (isAnchor(c.node.at)) out.push([c, c.node.at])
-      if (c.node._tag !== "Relations") visit(c)
+      if (!N.isRelations(c.node)) visit(c)
     }
   }
   visit(scope)
@@ -147,8 +147,8 @@ const opsOf = (scope: Laid, relations: ReadonlyArray<Relation>, idx: Names.Index
   for (const r of relations) {
     if (!isAnyRelation(r)) return fail("SolverFailed", r.id, [], [r.id], `no relation "${r._tag}"`)
     const nodes = Array.map(r.refs, (ref) => Names.resolve(idx, scope.prefix, ref.id, r.id))
-    if (r._tag === "Align") ops.push(alignOp(scope, r, nodes, ops.length, ownerOf(seen, r.id)))
-    else if (r._tag === "Distribute") ops.push(distributeOp(scope, r, nodes, ops.length, ownerOf(seen, r.id)))
+    if (isAlign(r)) ops.push(alignOp(scope, r, nodes, ops.length, ownerOf(seen, r.id)))
+    else if (isDistribute(r)) ops.push(distributeOp(scope, r, nodes, ops.length, ownerOf(seen, r.id)))
     // A surround of nothing frames nothing: no frame, rather than one around the union of no boxes.
     else if (nodes.length > 0) frames.push([r, nodes])
   }

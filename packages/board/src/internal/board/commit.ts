@@ -19,6 +19,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
@@ -29,8 +30,18 @@ import * as Schema from "effect/Schema"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import type { ByTag } from "../stage/stageTypes.ts"
 import { dragOf, heldOf, statusOf } from "./actor.ts"
-import type { Author, BatchOptions, Binding, BoardDoc, Change, Event, History } from "./boardTypes.ts"
+import {
+  type Author,
+  type BatchOptions,
+  type Binding,
+  type BoardDoc,
+  type Change,
+  type Event,
+  type History,
+  isAcceptResult
+} from "./boardTypes.ts"
 import * as Histories from "./history.ts"
 import * as Hlc from "./hlc.ts"
 import {
@@ -95,6 +106,26 @@ export type Request<M> =
     readonly by: Author
   }
 
+/** `Request` over any model, each tag its own variant (`Undo`, `Redo`), for its matchers. */
+interface RequestOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: ByTag<Request<this["A"]>>
+}
+
+const { $is: isRequest, $match: matchRequest } = /*#__PURE__*/ Data.taggedEnum<RequestOf>()
+const isDo = /*#__PURE__*/ isRequest("Do")
+
+/** `Outcome` over any model, for its guards. */
+interface OutcomeOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Outcome<this["A"]>
+}
+
+const { $is: isOutcome } = /*#__PURE__*/ Data.taggedEnum<OutcomeOf>()
+const isLanded = /*#__PURE__*/ isOutcome("Landed")
+const isMoved = /*#__PURE__*/ isOutcome("Moved")
+
+/** Whether the page took a change. */
+const isAccepted = /*#__PURE__*/ isAcceptResult("Accept")
+
 /** The boards whose `accept` the fiber runs: an edit of one made inside its own `accept` fails at once. */
 class Accepting extends /*#__PURE__*/ Context.Reference<ReadonlyArray<object>>(
   "~effect-diagram/board/Accepting",
@@ -135,6 +166,15 @@ type Ready<M> =
   | { readonly _tag: "Nothing"; readonly version: number }
 
 const nothing = <M>(version: number): Ready<M> => ({ _tag: "Nothing", version })
+
+/** `Ready` over any model, for its guards. */
+interface ReadyOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Ready<this["A"]>
+}
+
+const { $is: isReady } = /*#__PURE__*/ Data.taggedEnum<ReadyOf>()
+const isMade = /*#__PURE__*/ isReady("Ready")
+const isNothing = /*#__PURE__*/ isReady("Nothing")
 
 /** The most rounds bindings react in after one edit: a rule set that never settles stops there. */
 export const ROUNDS = 8
@@ -209,10 +249,11 @@ const vetted = <M, E>(live: Live<M, E>, change: Change<M>): Effect.Effect<void, 
   Effect.gen(function*() {
     const accept = live.accept
     if (accept === undefined) return
-    const answer = yield* Effect.provideService(accept(change), Accepting, [...(yield* Accepting), live])
-    if (answer._tag === "Reject") {
-      return yield* refuseFor(live, change.patch, `the page refused the change: ${answer.reason}`, "", change.by)
-    }
+    yield* Effect.filterOrElse(
+      Effect.provideService(accept(change), Accepting, [...(yield* Accepting), live]),
+      isAccepted,
+      (answer) => refuseFor(live, change.patch, `the page refused the change: ${answer.reason}`, "", change.by)
+    )
   })
 
 /** The drawing of what a change lands: a model's from the scene before; a look's as `Look.affects` says. */
@@ -375,7 +416,7 @@ const pulling = <M, E>(
     if ("error" in applied) return yield* applied.error
     const landed = { ...applied, drawn: yield* drawnFor(live, base, target, applied) }
     const made = ready(live, base, [target, by, patch], landed, Option.some)
-    return made._tag === "Ready" ? { ...made, prepared: { ...made.prepared, pulled: true } } : made
+    return isMade(made) ? { ...made, prepared: { ...made.prepared, pulled: true } } : made
   })
 
 const prepare = <M, E>(
@@ -384,19 +425,14 @@ const prepare = <M, E>(
   base: Base<M>,
   batch: Batch | undefined,
   tally: Observed.Tally | undefined
-) => {
-  switch (request._tag) {
-    case "Do":
-      return doing(live, request, base, batch, tally)
-    case "Undo":
-    case "Redo":
-      return stepping(live, request._tag, base)
-    case "Bail":
-      return bailing(live, request.name, base)
-    case "Pull":
-      return pulling(live, request, base, tally)
-  }
-}
+) =>
+  matchRequest(request, {
+    Do: (change) => doing(live, change, base, batch, tally),
+    Undo: () => stepping(live, "Undo", base),
+    Redo: () => stepping(live, "Redo", base),
+    Bail: (bail) => bailing(live, bail.name, base),
+    Pull: (pull) => pulling(live, pull, base, tally)
+  })
 
 const RETRY: Outcome<never> = { _tag: "Retry" }
 
@@ -436,7 +472,7 @@ export const written = <M, E>(live: Live<M, E>, p: Prepared<M>): Effect.Effect<O
 
 /** A landed commit's event, told on the bus and logged in its transaction: the bus tells commits in version order. */
 export const announced = <M, E>(live: Live<M, E>, p: Prepared<M>, outcome: Outcome<M>): Effect.Effect<void> => {
-  if (outcome._tag !== "Landed") return Effect.void
+  if (!isLanded(outcome)) return Effect.void
   const { version, hlc } = outcome.doc
   const event: Event = { _tag: p.target === "model" ? "Edited" : "Restyled", version, hlc, patch: p.patch, by: p.by }
   return Effect.andThen(TxPubSub.publish(live.bus, event), logged(live, event))
@@ -446,7 +482,7 @@ export const announced = <M, E>(live: Live<M, E>, p: Prepared<M>, outcome: Outco
 export const commit: Commit = (live, p) =>
   Effect.map(
     committing(live, Effect.tap(written(live, p), (outcome) => announced(live, p, outcome))),
-    ({ hoverGone, value }) => (value._tag === "Landed" ? { ...value, hoverGone } : value)
+    ({ hoverGone, value }) => (isLanded(value) ? { ...value, hoverGone } : value)
   )
 
 /**
@@ -484,16 +520,16 @@ const attempt = <M, E>(
   Effect.gen(function*() {
     if (tally !== undefined) Observed.begun(tally)
     const made = yield* prepare(live, request, yield* baseOf(live), batch, tally)
-    if (made._tag === "Nothing") return made.version
+    if (isNothing(made)) return made.version
     const p = made.prepared
     if (tally !== undefined) Observed.prepared(tally, p.patch.length, p.target, p.by)
     const outcome = yield* live.commit(live, tally === undefined ? p : { ...p, tally })
-    if (tally !== undefined) Observed.answered(tally, outcome._tag === "Landed" ? outcome.doc.version : undefined)
-    if (outcome._tag === "Landed") {
+    if (tally !== undefined) Observed.answered(tally, isLanded(outcome) ? outcome.doc.version : undefined)
+    if (isLanded(outcome)) {
       if (batch?.history === "squash") batch.into = Histories.newest(outcome.doc.history)
       return yield* after(live, made, outcome)
     }
-    if (outcome._tag === "Moved" && request._tag === "Do" && request.base !== undefined) {
+    if (isMoved(outcome) && isDo(request) && request.base !== undefined) {
       if (tally !== undefined) tally.conflicted = true
       const message = `made against version ${request.base}; version ${outcome.version} landed while it was checked`
       return yield* refuseFor(live, p.patch, message, "", request.by)

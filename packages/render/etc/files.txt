@@ -58,6 +58,8 @@ dist/internal/svg/paint.d.ts
 dist/internal/svg/paint.js
 dist/internal/svg/style.d.ts
 dist/internal/svg/style.js
+dist/internal/svg/tags.d.ts
+dist/internal/svg/tags.js
 dist/internal/svg/writer.d.ts
 dist/internal/svg/writer.js
 fonts/OFL.txt

@@ -11,15 +11,17 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import type * as Order from "effect/Order"
 import * as Schema from "effect/Schema"
-import type { Change } from "../board/boardTypes.ts"
+import { type Change, isRejected } from "../board/boardTypes.ts"
 import type { Live } from "../board/live.ts"
 import { stopwatch } from "../board/observed.ts"
 import type { On } from "../board/positions.ts"
 import { apply } from "../board/rebase.ts"
-import { authorOf, byTime, type DiagramEvent, SnapshotBody } from "./events.ts"
+import { authorOf, byTime, type DiagramEvent, isEvent, SnapshotBody } from "./events.ts"
 
 /** Whether an event is a snapshot. */
-const isSnapshot = (event: DiagramEvent): boolean => event._tag === "SnapshotCompacted"
+const isSnapshot = /*#__PURE__*/ isEvent("SnapshotCompacted")
+const isModelPatched = /*#__PURE__*/ isEvent("ModelPatched")
+const isLookPatched = /*#__PURE__*/ isEvent("LookPatched")
 
 /**
  * A document's events compacted: the newest snapshot and every event after it, in time order (`byTime`); every event,
@@ -37,7 +39,7 @@ const decodeBody = /*#__PURE__*/ Schema.decodeUnknownOption(SnapshotBody)
 
 /** What a snapshot holds, as the board's document: none where it does not decode as one of the board's type. */
 const restored = <M, E>(live: Live<M, E>, event: DiagramEvent): Option.Option<On<M>> =>
-  event._tag === "SnapshotCompacted"
+  isSnapshot(event)
     ? Option.flatMap(
       decodeBody(event.payload.snapshot),
       (body) =>
@@ -80,9 +82,9 @@ export const replay = <M, E>(
     let replayed = 0
     let skipped = 0
     for (const event of Array.drop(inOrder, start.from)) {
-      if (event._tag === "SnapshotCompacted") continue
+      if (isSnapshot(event)) continue
       replayed += 1
-      const target = event._tag === "ModelPatched" ? "model" : "look"
+      const target = isModelPatched(event) ? "model" : "look"
       const by = authorOf(event.payload.by)
       const patch = event.payload.patch
       const applied = apply(live.diagram, now, target, patch)
@@ -94,7 +96,7 @@ export const replay = <M, E>(
         ? { target, patch, by, next: applied.model }
         : { target, patch, by, next: applied.look }
       const answer = accepts && live.accept !== undefined ? yield* live.accept(change) : undefined
-      if (answer?._tag === "Reject") {
+      if (answer !== undefined && isRejected(answer)) {
         skipped += 1
         continue
       }
@@ -103,6 +105,6 @@ export const replay = <M, E>(
     if (sink !== undefined && (sink.mask & Observe.INTERACTIVE) !== 0 && lap !== undefined) {
       sink.emit({ _tag: "EventLogSync", op: "replay", entries: replayed, conflicts: skipped, ms: lap() })
     }
-    const restyled = start.from > 0 || Array.some(inOrder, (event) => event._tag === "LookPatched")
+    const restyled = start.from > 0 || Array.some(inOrder, isLookPatched)
     return { ...now, restyled }
   })

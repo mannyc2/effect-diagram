@@ -24,6 +24,7 @@ import * as SchemaBinary from "effect/encoding/SchemaBinary"
 import * as Zip from "effect/encoding/Zip"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
+import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Path from "effect/Path"
@@ -227,6 +228,13 @@ const readFile = (file: string, max: number): Effect.Effect<Observe.TraceBundle,
 
 type FiberEvent = Extract<Observe.Event, { readonly _tag: "FiberEvent" }>
 
+/** Whether an event is a fiber's own: its start, a wait, its end. */
+const isFiberEvent = Observe.Event.isAnyOf(["FiberEvent"])
+/** Whether an event may say the fiber it was told on: a log line, a failure. */
+const isOnFiber = Observe.Event.isAnyOf(["LogLine", "Failure"])
+/** Whether an event is a failure reported. */
+const isFailure = Observe.Event.isAnyOf(["Failure"])
+
 /** The process a bundle was written by (`meta.pid`), as text; none when its meta says none. */
 const pidOf = (bundle: Observe.TraceBundle): string | undefined => {
   const pid = bundle.meta?.["pid"]
@@ -250,22 +258,17 @@ const qualifiedOn = (event: FiberEvent, qualify: (fiber: string) => string): str
 
 /** An event with every fiber it names qualified: a fiber event's own, its parent's and those it waits on; a log's. */
 const qualifiedEvent = (event: Observe.Event, qualify: (fiber: string) => string): Observe.Event => {
-  switch (event._tag) {
-    case "FiberEvent": {
-      const on = qualifiedOn(event, qualify)
-      return {
-        ...event,
-        fiber: qualify(event.fiber),
-        ...(event.parent === undefined ? {} : { parent: qualify(event.parent) }),
-        ...(on === undefined ? {} : { on })
-      }
+  if (isFiberEvent(event)) {
+    const on = qualifiedOn(event, qualify)
+    return {
+      ...event,
+      fiber: qualify(event.fiber),
+      ...(event.parent === undefined ? {} : { parent: qualify(event.parent) }),
+      ...(on === undefined ? {} : { on })
     }
-    case "LogLine":
-    case "Failure":
-      return event.fiber === undefined ? event : { ...event, fiber: qualify(event.fiber) }
-    default:
-      return event
   }
+  if (isOnFiber(event)) return event.fiber === undefined ? event : { ...event, fiber: qualify(event.fiber) }
+  return event
 }
 
 /**
@@ -418,13 +421,19 @@ const headerOf = (bundle: Observe.TraceBundle, max: number): Effect.Effect<strin
     : Effect.filterOrElse(lineOf({ ...bare, meta: bundle.meta }, max), String.isNonEmpty, () => lineOf(bare, max))
 }
 
+/** Whether a bundle's line is of its body (a span, an entry, a breadcrumb, a reading), not its header or footer. */
+const isBodyLine = Match.type<Observe.BundleLine>().pipe(
+  Match.tag("Header", "Footer", () => false),
+  Match.orElse(() => true)
+)
+
 /**
  * A bundle as NDJSON text, a batch of lines at a time: the header, the spans, the entries, the breadcrumbs, the metrics'
  * readings, and the footer, whose drops count each of those lines longer than `max` bytes, left out. No line written
  * passes `max`: the header leaves its `meta` out first, and a header or footer that cannot fit is left out too, so what is written reads back with `max`.
  */
 const ndjsonStream = (bundle: Observe.TraceBundle, max: number): Stream.Stream<string, Schema.SchemaError> => {
-  const body = Array.filter(Observe.linesOf(bundle), (line) => line._tag !== "Header" && line._tag !== "Footer")
+  const body = Array.filter(Observe.linesOf(bundle), isBodyLine)
   const refused = { count: 0 }
   const batches = Stream.mapEffect(
     Stream.fromIterable(Array.chunksOf(body, BATCH)),
@@ -697,8 +706,7 @@ export const reproNames = (extra?: Readonly<Record<string, unknown>>): ReadonlyA
 const readme = (bundle: Observe.TraceBundle, extra: ReadonlyArray<string>): string => {
   const failures = Array.flatMap(
     bundle.entries,
-    ({ event }) =>
-      event._tag === "Failure" ? [`- ${event.defect ? "defect" : "failure"} (${event.tag}): ${event.message}`] : []
+    ({ event }) => isFailure(event) ? [`- ${event.defect ? "defect" : "failure"} (${event.tag}): ${event.message}`] : []
   )
   const meta = Array.map(Record.toEntries(bundle.meta ?? {}), ([key, value]) => `- ${key}: ${value}`)
   return Array.join(

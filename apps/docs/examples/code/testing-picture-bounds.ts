@@ -5,9 +5,13 @@ import type * as Diagram from "effect-diagram/Diagram"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as String from "effect/String"
 import { at, prepareExample } from "../../src/draw.ts"
 import tls from "../sequence-tls13-handshake.ts"
+
+/** Whether a mark is text: a label, a message, a note. */
+const isText = Data.taggedEnum<Scene.Mark>().$is("Text")
 
 const p = prepareExample(tls)
 export const scenes = Array.map([390, 1440], (width) => at(p, width).scene)
@@ -15,7 +19,7 @@ export const scenes = Array.map([390, 1440], (width) => at(p, width).scene)
 /** Each message's label: inside the room and apart from every other message's label. */
 export const placed = (scene: Diagram.Drawn["scene"]) => {
   const labels = Array.map(
-    Array.filter(scene.marks, (m) => m._tag === "Text" && String.startsWith(m.id, "steps/")),
+    Array.filter(scene.marks, (m) => isText(m) && String.startsWith(m.id, "steps/")),
     (m) => m.id
   )
   const room = { x: 0, y: 0, width: scene.width, height: scene.height }
@@ -31,6 +35,6 @@ export const pushed = (scene: Diagram.Drawn["scene"]) =>
     ...scene,
     marks: Array.map(
       scene.marks,
-      (m) => (m.id === "participants/c.label" && m._tag === "Text" ? { ...m, x: scene.width - 20 } : m)
+      (m) => (m.id === "participants/c.label" && isText(m) ? { ...m, x: scene.width - 20 } : m)
     )
   })

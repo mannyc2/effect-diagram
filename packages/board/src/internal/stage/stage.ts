@@ -19,6 +19,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -27,6 +28,7 @@ import * as FiberSet from "effect/FiberSet"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
+import * as Predicate from "effect/Predicate"
 import * as PubSub from "effect/PubSub"
 import * as Queue from "effect/Queue"
 import * as Scope from "effect/Scope"
@@ -38,9 +40,14 @@ import { ended, holding, labelOf, percentOf, selected, zoomed } from "../board/w
 import { cameraAfter, type CameraInput, isZoomKey, toScene, toView } from "./camera.ts"
 import * as Pointers from "./pointers.ts"
 import {
+  type ByTag,
   type CameraOptions,
+  hoveredPart,
   type Input,
   type Interaction,
+  isDragging,
+  isHover,
+  isInput,
   type Options,
   type Running,
   type Stage,
@@ -68,6 +75,21 @@ type Message<S, A> =
   | { readonly _tag: "Input"; readonly input: Input; readonly done: Deferred.Deferred<void> }
   | { readonly _tag: "SetState"; readonly state: S; readonly done: Deferred.Deferred<void> }
   | { readonly _tag: "Preview"; readonly held: Held<S, A>; readonly preview: Drag.Preview<A> }
+
+/** `Message` over any state and action, for its matchers. */
+interface MessageOf extends Data.TaggedEnum.WithGenerics<2> {
+  readonly taggedEnum: Message<this["A"], this["B"]>
+}
+
+const { $is: isMessage, $match: matchMessage } = /*#__PURE__*/ Data.taggedEnum<MessageOf>()
+/** A drag's preview: a message no caller waits on. */
+const isPreview = /*#__PURE__*/ isMessage("Preview")
+const isAbort = /*#__PURE__*/ Data.taggedEnum<Drag.RebaseDecision>().$is("Abort")
+const isKey = /*#__PURE__*/ isInput("Key")
+const isWheel = /*#__PURE__*/ isInput("Wheel")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
+/** A wheel or a pinch: an input that zooms the camera. */
+const isZoom = /*#__PURE__*/ Predicate.or(isWheel, isPinch)
 
 /** What a stage shows: its refs and its frames. */
 interface Shown<S, A> {
@@ -298,7 +320,7 @@ const hover = <S, A, R, E>(a: Actor<S, A, R, E>, at: Scene.Point | undefined) =>
   Effect.gen(function*() {
     const part = at === undefined ? undefined : yield* partAt(a, at)
     const now = yield* SubscriptionRef.get(a.shown.interaction)
-    if ((now._tag === "Hover" ? now.part : undefined) === part && now._tag !== "Dragging") return
+    if (hoveredPart(now) === part && !isDragging(now)) return
     yield* interact(a.shown, part === undefined ? IDLE : { _tag: "Hover", part })
   })
 
@@ -325,7 +347,7 @@ const walk = <S, A, R, E>(a: Actor<S, A, R, E>, key: string, shift: boolean) =>
   Effect.gen(function*() {
     const parts = partsOf(a.drawn)
     const now = yield* SubscriptionRef.get(a.shown.interaction)
-    const current = now._tag === "Hover" ? now.part : undefined
+    const current = hoveredPart(now)
     const from = Option.getOrElse(Array.findFirstIndex(parts, (p) => p === current), () => -1)
     const back = key === "ArrowUp" || key === "ArrowLeft" || key === "End" || (key === "Tab" && shift)
     const step = back ? -1 : 1
@@ -353,9 +375,9 @@ const keyPress = <S, A, R, E>(a: Actor<S, A, R, E>, part: string, end: "from" | 
  */
 const pickUp = <S, A, R, E>(a: Actor<S, A, R, E>, shift: boolean) =>
   Effect.flatMap(SubscriptionRef.get(a.shown.interaction), (now) =>
-    now._tag !== "Hover"
-      ? Effect.void
-      : keyPress(a, now.part, shift && a.target.hasEnds?.(now.part, a.state) === true ? "from" : undefined))
+    isHover(now)
+      ? keyPress(a, now.part, shift && a.target.hasEnds?.(now.part, a.state) === true ? "from" : undefined)
+      : Effect.void)
 
 /**
  * Shift with Space or Enter, a line held by an end the keys took: let go unsaid, and taken by its other end (D7), the
@@ -381,7 +403,7 @@ const nudge = <S, A>(h: Held<S, A>, direction: Scene.Point, big: boolean): Effec
  * is the mouse's; a pinch's and a key are not. With no mouse, the hover stays as it is: a touch never hovers.
  */
 const zoom = <S, A, R, E>(a: Actor<S, A, R, E>, input: CameraInput): Effect.Effect<void> => {
-  if (input._tag === "Wheel") a.pointers = Pointers.wheel(a.pointers, input.at)
+  if (isWheel(input)) a.pointers = Pointers.wheel(a.pointers, input.at)
   if (a.held !== undefined) return Effect.void
   const next = cameraAfter(a.view, input, { width: a.drawn.width, height: a.drawn.height }, a.cameraOptions)
   if (next === a.view) return Effect.void
@@ -411,6 +433,9 @@ const keyed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Extract<Input, { readonl
 
 type Pointer = Extract<Input, { readonly _tag: "Down" | "Move" | "Up" | "Cancel" }>
 
+/** A pointer's press, move, release and cancel, each by its own name. */
+const { $match: matchPointer } = /*#__PURE__*/ Data.taggedEnum<ByTag<Pointer>>()
+
 /**
  * A pointer's input, its pointer followed first (`Pointers.track`): a press holds the part under it, the drag's own
  * pointer moves it and lets it go. With nothing in hand, only the mouse hovers: its move hovers the part under it, and
@@ -422,35 +447,25 @@ const pointed = <S, A, R, E>(a: Actor<S, A, R, E>, input: Pointer) => {
   const [pointers, ofMouse] = Pointers.track(a.pointers, input)
   a.pointers = pointers
   const mouse = ofMouse && h === undefined
-  switch (input._tag) {
-    case "Down":
-      return h === undefined
+  return matchPointer(input, {
+    Down: (down) =>
+      h === undefined
         ? Effect.flatMap(
-          partAt(a, input.sample.at),
-          (part) => part === undefined ? Effect.void : press(a, part, input.sample, { pointer: input.pointer })
+          partAt(a, down.sample.at),
+          (part) => part === undefined ? Effect.void : press(a, part, down.sample, { pointer: down.pointer })
         )
-        : Effect.void
-    case "Move":
-      return mouse ? hover(a, input.sample.at) : own ? moved(h, input.sample) : Effect.void
-    case "Up":
-      return own ? end(a, h, "drop") : Effect.void
-    case "Cancel":
-      return mouse ? hover(a, undefined) : own ? end(a, h, "cancel") : Effect.void
-  }
+        : Effect.void,
+    Move: (move) => mouse ? hover(a, move.sample.at) : own ? moved(h, move.sample) : Effect.void,
+    Up: () => own ? end(a, h, "drop") : Effect.void,
+    Cancel: () => mouse ? hover(a, undefined) : own ? end(a, h, "cancel") : Effect.void
+  })
 }
 
 /** One input: every tool stepped with it, in the order given, then the stage's own handling. */
 const handle = <S, A, R, E>(a: Actor<S, A, R, E>, input: Input): Effect.Effect<void, never, R> => {
   a.tools = Array.map(a.tools, (t) => t.step(input))
-  switch (input._tag) {
-    case "Key":
-      return keyed(a, input)
-    case "Wheel":
-    case "Pinch":
-      return zoom(a, input)
-    default:
-      return pointed(a, input)
-  }
+  if (isKey(input)) return keyed(a, input)
+  return isZoom(input) ? zoom(a, input) : pointed(a, input)
 }
 
 /** A new state, drawn and shown; a drag in hand is rebased onto it, regenerating, and ends where the rebase aborts. */
@@ -465,7 +480,7 @@ const setState = <S, A, R, E>(a: Actor<S, A, R, E>, next: S): Effect.Effect<bool
     yield* SubscriptionRef.set(a.shown.state, next)
     // The drag's next preview shows the new state; an abort (its part gone from the new drawing) ends it here.
     const rebased = yield* h.session.rebase(next, scene.value, REGENERATE)
-    if (rebased.decision._tag !== "Abort") return true
+    if (!isAbort(rebased.decision)) return true
     a.held = undefined
     yield* Scope.close(h.scope, Exit.void)
     yield* show(a.shown, scene.value)
@@ -483,17 +498,13 @@ const reply = <X, R>(work: Effect.Effect<X, never, R>, done: Deferred.Deferred<v
       Deferred.done(done, Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) ? Exit.void : Exit.asVoid(exit))
   )
 
-const turn = <S, A, R, E>(a: Actor<S, A, R, E>, message: Message<S, A>): Effect.Effect<unknown, never, R> => {
-  switch (message._tag) {
-    case "Preview":
-      return previewed(a, message.held, message.preview)
-    case "Input":
-      // Suspended: the tools are the page's code, so one that throws fails this input, told to its caller, not the actor.
-      return reply(Effect.suspend(() => handle(a, message.input)), message.done)
-    case "SetState":
-      return reply(setState(a, message.state), message.done)
-  }
-}
+const turn = <S, A, R, E>(a: Actor<S, A, R, E>, message: Message<S, A>): Effect.Effect<unknown, never, R> =>
+  matchMessage(message, {
+    Preview: (m) => previewed(a, m.held, m.preview),
+    // Suspended: the tools are the page's code, so one that throws fails this input, told to its caller, not the actor.
+    Input: (m) => reply(Effect.suspend(() => handle(a, m.input)), m.done),
+    SetState: (m) => reply(setState(a, m.state), m.done)
+  })
 
 /** The actor: each message in turn; a defect in one ends that one, not the actor. */
 const run = <S, A, R, E>(a: Actor<S, A, R, E>): Effect.Effect<never, never, R> =>
@@ -503,7 +514,7 @@ const run = <S, A, R, E>(a: Actor<S, A, R, E>): Effect.Effect<never, never, R> =
 const close = <S, A>(mailbox: Queue.Queue<Message<S, A>>): Effect.Effect<void> =>
   Effect.sync(() => {
     for (let m = Queue.takeUnsafe(mailbox); m !== undefined; m = Queue.takeUnsafe(mailbox)) {
-      if (Exit.isSuccess(m) && m.value._tag !== "Preview") Deferred.doneUnsafe(m.value.done, Exit.void)
+      if (Exit.isSuccess(m) && !isPreview(m.value)) Deferred.doneUnsafe(m.value.done, Exit.void)
     }
     Queue.shutdownUnsafe(mailbox)
   })

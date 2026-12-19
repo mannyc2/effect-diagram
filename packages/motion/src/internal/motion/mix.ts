@@ -4,6 +4,7 @@
  */
 import * as Springs from "@effect-diagram/morph/Spring"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
@@ -117,11 +118,21 @@ type Node =
 
 const STEP: Node = { _tag: "Step" }
 
+/** How a value blends, told apart by tag, once, as its Schema is read: a frame calls the blends made from it. */
+const { $is: isNode, $match: matchNode } = /*#__PURE__*/ Data.taggedEnum<Node>()
+/** Whether a node blends a number. */
+export const isNumberNode = /*#__PURE__*/ isNode("Number")
+const isStructNode = /*#__PURE__*/ isNode("Struct")
+
 type Check = NonNullable<SchemaAST.AST["checks"]>[number]
+
+/** A Schema's check, alone or a group of them, told apart by tag. */
+const { $is: isCheck } = /*#__PURE__*/ Data.taggedEnum<Check>()
+const isFilter = /*#__PURE__*/ isCheck("Filter")
 
 /** Whether a check keeps a number whole: `isInt` and the checks made from it. */
 const isWhole = (check: Check): boolean => {
-  if (check._tag === "FilterGroup") return Array.some(check.checks, isWhole)
+  if (!isFilter(check)) return Array.some(check.checks, isWhole)
   const representation: unknown = check.annotations?.["representation"]
   return typeof representation === "object" && representation !== null && "id" in representation &&
     representation.id === "effect/schema/isInt"
@@ -151,38 +162,40 @@ const turn = (a: number, b: number, t: number): number => a + ((((b - a) % 360) 
 const field = (value: unknown, key: PropertyKey): unknown =>
   typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined
 
-const mixNode = (node: Node, a: unknown, b: unknown, t: number): unknown => {
-  if (t <= 0) return a
-  if (t >= 1) return b
-  switch (node._tag) {
-    case "Step":
-      return t < 0.5 ? a : b
-    case "Number":
-      return typeof a === "number" && typeof b === "number"
-        ? node.blend === "angle" ? turn(a, b, t) : lerp(a, b, t)
-        : t < 0.5
-        ? a
-        : b
-    case "Struct": {
+/** A node's blend of `a` and `b` at `t`, strictly between 0 and 1. */
+type Blender = (a: unknown, b: unknown, t: number) => unknown
+
+/** A step's blend, and that of a value that isn't its node's: at the middle. */
+const stepped: Blender = (a, b, t) => (t < 0.5 ? a : b)
+const lerped: Blender = (a, b, t) => (typeof a === "number" && typeof b === "number" ? lerp(a, b, t) : t < 0.5 ? a : b)
+const turned: Blender = (a, b, t) => (typeof a === "number" && typeof b === "number" ? turn(a, b, t) : t < 0.5 ? a : b)
+
+/** A node's blend, made once: the fields of a struct each blended by their own. */
+const blenderOf: (node: Node) => Blender = /*#__PURE__*/ matchNode({
+  Number: (node) => (node.blend === "angle" ? turned : lerped),
+  Step: () => stepped,
+  Struct: (node): Blender => {
+    const fields = Array.map(node.fields, ([key, inner]) => [key, blenderOf(inner)] as const)
+    return (a, b, t) => {
       if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return t < 0.5 ? a : b
       // The keys of the side it is nearer: an optional key that side lacks stays absent, never written `undefined`.
       const near = t < 0.5 ? a : b
       const out: { [key: PropertyKey]: unknown } = { ...near }
-      for (const [key, inner] of node.fields) {
-        if (key in near) out[key] = mixNode(inner, field(a, key), field(b, key), t)
+      for (const [key, blend] of fields) {
+        if (key in near) out[key] = blend(field(a, key), field(b, key), t)
       }
       return out
     }
   }
-}
+})
 
 const pathsOf = (
   node: Node,
   at: ReadonlyArray<PropertyKey>,
   out: Array<readonly [ReadonlyArray<PropertyKey>, Blend]>
 ): Array<readonly [ReadonlyArray<PropertyKey>, Blend]> => {
-  if (node._tag === "Number") out.push([at, node.blend])
-  if (node._tag === "Struct") { for (const [key, inner] of node.fields) pathsOf(inner, [...at, key], out) }
+  if (isNumberNode(node)) out.push([at, node.blend])
+  if (isStructNode(node)) { for (const [key, inner] of node.fields) pathsOf(inner, [...at, key], out) }
   return out
 }
 
@@ -197,10 +210,13 @@ type Plan =
   | { readonly _tag: "Number"; readonly at: number }
   | { readonly _tag: "Struct"; readonly fields: ReadonlyArray<readonly [PropertyKey, Plan]> }
 
+/** Where a state's numbers go, told apart by tag, once, as its Schema is read: a frame calls the writes made from it. */
+const { $match: matchPlan } = /*#__PURE__*/ Data.taggedEnum<Plan>()
+
 /** The plan of a node, its numbers counted from `next.at` in `pathsOf`'s order: none for a node that holds none. */
 const planOf = (node: Node, next: { at: number }): Plan | undefined => {
-  if (node._tag === "Number") return { _tag: "Number", at: next.at++ }
-  if (node._tag !== "Struct") return undefined
+  if (isNumberNode(node)) return { _tag: "Number", at: next.at++ }
+  if (!isStructNode(node)) return undefined
   const fields = Array.flatMap(node.fields, ([key, inner]) => {
     const plan = planOf(inner, next)
     return plan === undefined ? [] : [[key, plan] as const]
@@ -208,22 +224,25 @@ const planOf = (node: Node, next: { at: number }): Plan | undefined => {
   return fields.length === 0 ? undefined : { _tag: "Struct", fields }
 }
 
+/** A plan's numbers written into `state`: a number that isn't given is `fallback`'s. */
+type Writer = (state: unknown, numbers: ReadonlyArray<number>, fallback: (at: number) => number) => unknown
+
 /**
- * A state with every number of the plan written, each struct copied once: a number that isn't given is `fallback`'s,
- * and a part of the state that isn't an object is left as it is.
+ * A plan's write, made once: every number of the plan written, each struct copied once, and a part of the state that
+ * isn't an object left as it is.
  */
-const writeAll = (
-  plan: Plan,
-  state: unknown,
-  numbers: ReadonlyArray<number>,
-  fallback: (at: number) => number
-): unknown => {
-  if (plan._tag === "Number") return numbers[plan.at] ?? fallback(plan.at)
-  if (typeof state !== "object" || state === null) return state
-  const out: { [key: PropertyKey]: unknown } = { ...state }
-  for (const [key, inner] of plan.fields) out[key] = writeAll(inner, field(state, key), numbers, fallback)
-  return out
-}
+const writerOf: (plan: Plan) => Writer = /*#__PURE__*/ matchPlan({
+  Number: ({ at }): Writer => (_state, numbers, fallback) => numbers[at] ?? fallback(at),
+  Struct: (plan): Writer => {
+    const fields = Array.map(plan.fields, ([key, inner]) => [key, writerOf(inner)] as const)
+    return (state, numbers, fallback) => {
+      if (typeof state !== "object" || state === null) return state
+      const out: { [key: PropertyKey]: unknown } = { ...state }
+      for (const [key, write] of fields) out[key] = write(field(state, key), numbers, fallback)
+      return out
+    }
+  }
+})
 
 /** What a check is asked with when nothing is said of how to parse, as `Schema.is` asks it. */
 const PLAINLY: SchemaAST.ParseOptions = {}
@@ -232,7 +251,7 @@ type Guard = (u: unknown) => boolean
 
 /** A check and those of a group, one after another. */
 const filtersOf = (check: Check): ReadonlyArray<SchemaAST.Filter<unknown>> =>
-  check._tag === "Filter" ? [check] : Array.flatMap(check.checks, filtersOf)
+  isFilter(check) ? [check] : Array.flatMap(check.checks, filtersOf)
 
 /** A guard for what `kind` says, and the checks its Schema adds. */
 const kindOf = (ast: SchemaAST.AST, kind: Guard): Guard => {
@@ -288,6 +307,8 @@ export const fromSchema = <S>(schema: Schema.Codec<S, unknown>): Mixer<S> => {
   const found = pathsOf(node, [], [])
   const paths = Array.map(found, ([path]) => path)
   const plan = planOf(node, { at: 0 })
+  const writer = plan === undefined ? undefined : writerOf(plan)
+  const blender = blenderOf(node)
   const guard = guardOf(type)
   const is = (u: unknown): u is S => guard(u)
   return {
@@ -296,12 +317,12 @@ export const fromSchema = <S>(schema: Schema.Codec<S, unknown>): Mixer<S> => {
     is,
     read: (state) => Array.map(paths, (path) => readAt(state, path)),
     write: (state, numbers) => {
-      const out = plan === undefined ? state : writeAll(plan, state, numbers, (at) => readAt(state, paths[at] ?? []))
+      const out = writer === undefined ? state : writer(state, numbers, (at) => readAt(state, paths[at] ?? []))
       // oxlint-disable-next-line typescript/consistent-type-assertions -- the state's own tree with its numbers replaced: the shape a velocity has, which needn't pass the state's checks
       return out as S
     },
     mix: (from, to, share) => {
-      const out = mixNode(node, from, to, share)
+      const out = share <= 0 ? from : share >= 1 ? to : blender(from, to, share)
       return is(out) ? out : share < 0.5 ? from : to
     }
   }

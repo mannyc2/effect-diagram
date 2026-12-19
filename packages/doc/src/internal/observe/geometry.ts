@@ -6,7 +6,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
-import { Box, type Entry, Route } from "./types.ts"
+import { Box, type Entry, isPassSnapshot, Route } from "./types.ts"
 
 /** A box's move from one pass to the next. */
 export const Moved = /*#__PURE__*/ Schema.Struct({
@@ -151,7 +151,7 @@ export const passFrames = (entries: ReadonlyArray<Entry>): ReadonlyArray<PassFra
   const last = new Map<string, ReadonlyArray<Box>>()
   return Array.flatMap(entries, (entry): ReadonlyArray<PassFrame> => {
     const e = entry.event
-    if (e._tag !== "PassSnapshot") return []
+    if (!isPassSnapshot(e)) return []
     const key = `${entry.span ?? ""}|${e.stage}`
     const before = last.get(key)
     last.set(key, e.boxes)

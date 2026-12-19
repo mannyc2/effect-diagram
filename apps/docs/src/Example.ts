@@ -5,6 +5,7 @@
  * the `.md` twins and the test runner all read this one value. README.md is the authoring guide.
  */
 import * as Array from "effect/Array"
+import * as Exit from "effect/Exit"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -172,7 +173,7 @@ const decodeExample = /*#__PURE__*/ Schema.decodeExit(Example)
 /** Decodes an example when its file loads: a field that fails throws here, naming the example. */
 export const make = (input: Example): Example => {
   const decoded = decodeExample(input)
-  if (decoded._tag === "Success") return decoded.value
+  if (Exit.isSuccess(decoded)) return decoded.value
   throw new Error(`example ${globalThis.String(input.id)}: ${globalThis.String(decoded.cause)}`)
 }
 

@@ -14,6 +14,7 @@ import { type Zone, zoneRound } from "./hull.ts"
 import type { Kernel } from "./kernel.ts"
 import { fitsConstraint, type Join, type Keyed, nudged, type Params, type VaryNode, type WrittenNode } from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
+import { isChecked, isDrawnStatus, isEndGrab, isLeaf, isPathMark, isRefused } from "./tags.ts"
 
 type Point = Scene.Point
 type Box = Scene.Box
@@ -98,16 +99,20 @@ export interface Leaf<M, A> {
   status: LeafStatus<M>
 }
 
-export const isDrawn = <M, A>(leaf: Leaf<M, A>): boolean => leaf.status._tag === "Drawn"
+export const isDrawn = <M, A>(leaf: Leaf<M, A>): boolean => isDrawnStatus(leaf.status)
 
-export const isBad = <M, A>(leaf: Leaf<M, A>): boolean => leaf.status._tag === "Bad"
+export const isBad = <M, A>(leaf: Leaf<M, A>): boolean => isRefused(leaf.status)
 
-export const leafScene = <M, A>(leaf: Leaf<M, A>): Scene.Scene | undefined =>
-  leaf.status._tag === "Drawn" ? leaf.status.scene : undefined
+export const leafScene = <M, A>(leaf: Leaf<M, A>): Scene.Scene | undefined => {
+  const st = leaf.status
+  return isDrawnStatus(st) ? st.scene : undefined
+}
 
 /** A leaf's model, while it is kept: checked, or drawn and kept (a switch's, a chain's, a blend's by a join). */
-export const leafModel = <M, A>(leaf: Leaf<M, A>): M | undefined =>
-  leaf.status._tag === "Checked" || leaf.status._tag === "Drawn" ? leaf.status.next : undefined
+export const leafModel = <M, A>(leaf: Leaf<M, A>): M | undefined => {
+  const st = leaf.status
+  return isChecked(st) || isDrawnStatus(st) ? st.next : undefined
+}
 
 /** A `vary` as the drag solves it: its numbers, and what the renders so far say of where its grabbed point sits. */
 export interface VaryMemory<A> {
@@ -445,8 +450,8 @@ const pointsOf = (o: Scene.Outline): ReadonlyArray<number> =>
 export const grabIn = (scene: Scene.Scene, part: string, grab: Grab): Point | undefined => {
   const m = mainMark(scene, part)
   if (m === undefined) return undefined
-  if (grab._tag === "End") {
-    if (m._tag === "Path" && pointsOf(m.outline).length >= 2) {
+  if (isEndGrab(grab)) {
+    if (isPathMark(m) && pointsOf(m.outline).length >= 2) {
       const p = pointsOf(m.outline)
       const i = grab.end === "from" ? 0 : p.length - 2
       return applyMatrix({ x: p[i] ?? 0, y: p[i + 1] ?? 0 }, m.transform)
@@ -475,7 +480,8 @@ export const grabOf = (scene: Scene.Scene, part: string, at: Point, ends = true,
   const finite = isFinitePoint(at)
   const m = mainMark(scene, part)
   if (
-    m?._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed) && ends && pointsOf(m.outline).length >= 2
+    m !== undefined && isPathMark(m) && Array.every(m.outline.contours, (c) => !c.closed) && ends &&
+    pointsOf(m.outline).length >= 2
   ) {
     if (!finite) return { _tag: "End", end: "from" }
     const p = pointsOf(m.outline)
@@ -540,8 +546,7 @@ export const varyOf = <A>(node: VaryNode<Choice<A>>, start: Point | undefined): 
 })
 
 /** A member's action, as a blend weighs it. */
-export const memberAction = <M, A>(m: Member<M, A>): A =>
-  m._tag === "Leaf" ? m.leaf.choice.action : m.vary.choice.action
+export const memberAction = <M, A>(m: Member<M, A>): A => isLeaf(m) ? m.leaf.choice.action : m.vary.choice.action
 
 /**
  * The state a `between`'s weights blend to by its join: the action from the start to the weighted members' models
@@ -556,14 +561,14 @@ export const joinedChoice = <M, A>(
 ): Choice<A> | undefined => {
   const shares = Array.map(weights, ([member, w]) => [member, Number.round(w, 4)] as const)
   const models = Array.flatMap(shares, ([member, w]) => {
-    const next = member._tag === "Leaf"
+    const next = isLeaf(member)
       ? leafModel(member.leaf)
       : m.check(m.model, member.vary.choice.action)?.next
     return next === undefined ? [] : [[next, w] as const]
   })
   if (models.length !== weights.length) return undefined
-  const named = (member: Member<M, A>) => member._tag === "Leaf" ? member.leaf.key : member.vary.id
-  const worded = (member: Member<M, A>) => member._tag === "Leaf" ? member.leaf.choice.label : member.vary.choice.label
+  const named = (member: Member<M, A>) => isLeaf(member) ? member.leaf.key : member.vary.id
+  const worded = (member: Member<M, A>) => isLeaf(member) ? member.leaf.choice.label : member.vary.choice.label
   return {
     key: `${id}@${Array.join(Array.map(shares, ([member, w]) => `${named(member)}:${w}`), "+")}`,
     label: Array.join(Array.map(shares, ([member, w]) => `${worded(member)} ${Number.round(w * 100, 0)}%`), ", "),

@@ -6,6 +6,7 @@
  */
 import type * as Page from "effect-diagram/Page"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import type * as SubscriptionRef from "effect/SubscriptionRef"
@@ -76,39 +77,42 @@ export const Mode = Schema.Literals([
 ])
 export type Mode = typeof Mode.Type
 
-export type Signal =
-  | { readonly _tag: "TurnedOff" | "TurnedOn" | "Offered" | "Dismissed" | "Typed" | "Sent" | "RunStarted" }
-  | { readonly _tag: "StepStarted"; readonly kind: string }
-  | { readonly _tag: "Failed" | "Finished" }
+export type Signal = Data.TaggedEnum<{
+  TurnedOff: {}
+  TurnedOn: {}
+  Offered: {}
+  Dismissed: {}
+  Typed: {}
+  Sent: {}
+  RunStarted: {}
+  StepStarted: { readonly kind: string }
+  Failed: {}
+  Finished: {}
+}>
+
+/** `Signal`'s variants, told apart and matched by tag. */
+const { $is: isSignal, $match: matchSignal } = /*#__PURE__*/ Data.taggedEnum<Signal>()
+/** Whether a signal turns the character on. */
+const isTurnedOn = /*#__PURE__*/ isSignal("TurnedOn")
 
 /**
  * The state machine of r10 §4's table. `listening` and `thinking` are for live mode (a question sent to a model),
- * which this step does not build: in tour mode the ask box offers the tours that answer it.
+ * which this step does not build: in tour mode the ask box offers the tours that answer it. Turned off, only turning
+ * it on moves it.
  */
-export const next = (mode: Mode, s: Signal): Mode => {
-  if (s._tag === "TurnedOff") return "off"
-  if (mode === "off") return s._tag === "TurnedOn" ? "resting" : "off"
-  switch (s._tag) {
-    case "TurnedOn":
-      return mode
-    case "Offered":
-      return mode === "resting" ? "offering" : mode
-    case "Dismissed":
-      return mode === "offering" ? "resting" : mode
-    case "Typed":
-      return mode === "resting" || mode === "offering" ? "listening" : mode
-    case "Sent":
-      return mode === "listening" ? "resting" : mode
-    case "RunStarted":
-      return "thinking"
-    case "StepStarted":
-      return s.kind === "say" ? "speaking" : s.kind === "react" ? "reacting" : "performing"
-    case "Failed":
-      return "reacting"
-    case "Finished":
-      return "resting"
-  }
-}
+export const next = (mode: Mode, s: Signal): Mode =>
+  mode === "off" ? (isTurnedOn(s) ? "resting" : "off") : matchSignal(s, {
+    TurnedOff: (): Mode => "off",
+    TurnedOn: (): Mode => mode,
+    Offered: (): Mode => (mode === "resting" ? "offering" : mode),
+    Dismissed: (): Mode => (mode === "offering" ? "resting" : mode),
+    Typed: (): Mode => (mode === "resting" || mode === "offering" ? "listening" : mode),
+    Sent: (): Mode => (mode === "listening" ? "resting" : mode),
+    RunStarted: (): Mode => "thinking",
+    StepStarted: (step): Mode => (step.kind === "say" ? "speaking" : step.kind === "react" ? "reacting" : "performing"),
+    Failed: (): Mode => "reacting",
+    Finished: (): Mode => "resting"
+  })
 
 // THE MODEL AND MESSAGES ---------------------------------------------------------------------------------------------
 
@@ -119,11 +123,12 @@ const Signal = Schema.Struct({
 })
 type PageSignal = typeof Signal.Type
 
+/** Whether a page signal's kind names a block: one in view, out of it, or selected. */
+const namesBlock = /*#__PURE__*/ Schema.is(/*#__PURE__*/ Schema.Literals(["InView", "OutOfView", "Selected"]))
+
 /** A page signal as the offer rules read it. */
-export const toSignal = (s: PageSignal): Offers.Signal =>
-  s._tag === "InView" || s._tag === "OutOfView" || s._tag === "Selected"
-    ? { _tag: s._tag, block: s.block ?? "", at: s.at }
-    : { _tag: s._tag, at: s.at }
+export const toSignal = ({ _tag, at, block }: PageSignal): Offers.Signal =>
+  namesBlock(_tag) ? { _tag, block: block ?? "", at } : { _tag, at }
 
 export const Model = Schema.Struct({
   setting: Schema.Literals(["auto", "full", "reduced", "off"]),

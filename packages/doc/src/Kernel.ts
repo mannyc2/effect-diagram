@@ -13,7 +13,7 @@ import type * as Fiber from "effect/Fiber"
 import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import * as Tracer from "effect/Tracer"
-import { linkOf } from "./internal/observe/current.ts"
+import { isSpan, linkOf } from "./internal/observe/current.ts"
 import { monotonicOf } from "./internal/observe/ring.ts"
 import * as Observe from "./Observe.ts"
 
@@ -117,7 +117,7 @@ const tellerIn = (fiber: Fiber.Fiber<unknown, unknown>, name: string | undefined
   if (sink === undefined || (sink.mask & Observe.KERNEL) === 0) return undefined
   const span = Context.getOrUndefined(fiber.context, Tracer.ParentSpan)
   const link = linkOf(span)
-  const run = name ?? (span?._tag === "Span" ? span.name : "kernel/sliced")
+  const run = name ?? (isSpan(span) ? span.name : "kernel/sliced")
   let slice = 0
   return (units: number, ms: number, per: number, done: boolean): void =>
     sink.emit({

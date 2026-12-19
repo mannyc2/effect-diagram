@@ -11,6 +11,7 @@
 import * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { CameraOptions, Input } from "./stageTypes.ts"
@@ -71,6 +72,9 @@ export type CameraInput =
   | Extract<Input, { readonly _tag: "Wheel" | "Pinch" }>
   | { readonly _tag: "Key"; readonly key: ZoomKey }
 
+/** The camera inputs, each by its own name. */
+const { $match: matchCameraInput } = /*#__PURE__*/ Data.taggedEnum<CameraInput>()
+
 /** The camera moved by a wheel's deltas, in view px. */
 const panned = (camera: Camera.Camera, dx: number, dy: number): Camera.Camera => {
   const [from, to] = [toScene(camera, { x: 0, y: 0 }), toScene(camera, { x: dx, y: dy })]
@@ -107,19 +111,18 @@ export const cameraAfter = (
   options: CameraOptions | undefined
 ): Camera.Camera => {
   const bounds = boundsOf(options)
-  switch (input._tag) {
-    case "Wheel": {
+  return matchCameraInput(input, {
+    Wheel: (wheel) => {
       const behavior = options?.wheelBehavior ?? "zoom"
       if (behavior === "none") return camera
-      return behavior === "pan" && input.ctrl !== true && input.meta !== true
-        ? panned(camera, input.deltaX, input.deltaY)
-        : zoomed(camera, wheelZoom(input.deltaY, input.ctrl === true), input.at, bounds)
-    }
-    case "Pinch":
-      return zoomed(camera, input.scale, input.at, bounds)
-    case "Key": {
-      const zoom = input.key === "0" ? 1 : stepFrom(camera.zoom, input.key !== "-", bounds)
+      return behavior === "pan" && wheel.ctrl !== true && wheel.meta !== true
+        ? panned(camera, wheel.deltaX, wheel.deltaY)
+        : zoomed(camera, wheelZoom(wheel.deltaY, wheel.ctrl === true), wheel.at, bounds)
+    },
+    Pinch: (pinch) => zoomed(camera, pinch.scale, pinch.at, bounds),
+    Key: (key) => {
+      const zoom = key.key === "0" ? 1 : stepFrom(camera.zoom, key.key !== "-", bounds)
       return zoomed(camera, zoom / camera.zoom, { x: room.width / 2, y: room.height / 2 }, bounds)
     }
-  }
+  })
 }

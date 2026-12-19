@@ -56,6 +56,7 @@ import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as DevTools from "effect/devtools/DevTools"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
@@ -66,6 +67,7 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
+import * as Match from "effect/Match"
 import * as Metric from "effect/Metric"
 import * as Otlp from "effect/observability/Otlp"
 import type * as OtlpExporter from "effect/observability/OtlpExporter"
@@ -286,6 +288,9 @@ export const layerLogs = (format: LogFormat): Layer.Layer<never> =>
 /** Milliseconds from 10 µs to about 5 s, each bound twice the last: 20 of them, and `+Inf`. */
 const MILLIS = /*#__PURE__*/ Metric.exponentialBoundaries({ start: 0.01, factor: 2, count: 21 })
 
+/** Whether a span has ended. */
+const isEnded = /*#__PURE__*/ Data.taggedEnum<Tracer.SpanStatus>().$is("Ended")
+
 /** A span of the tracer underneath that tells `onEnd` when it ends. */
 class Ending implements Tracer.Span {
   readonly _tag = "Span"
@@ -326,7 +331,7 @@ class Ending implements Tracer.Span {
     return this.inner.kind
   }
   end(endTime: bigint, exit: Exit.Exit<unknown, unknown>): void {
-    const was = this.inner.status._tag === "Ended"
+    const was = isEnded(this.inner.status)
     this.inner.end(endTime, exit)
     if (!was) this.onEnd(this.inner, endTime)
   }
@@ -529,6 +534,12 @@ const utf8 = /*#__PURE__*/ new TextEncoder()
 /** Whether `text` holds at most `max` UTF-8 bytes, measured only when its length leaves it in doubt. */
 const fits = (text: string, max: number): boolean => text.length * 3 <= max || utf8.encode(text).length <= max
 
+/** Whether a bundle's line is of its body (a span, an entry, a breadcrumb, a reading), not its header or footer. */
+const isBodyLine = /*#__PURE__*/ Match.type<Observe.BundleLine>().pipe(
+  /*#__PURE__*/ Match.tag("Header", "Footer", () => false),
+  /*#__PURE__*/ Match.orElse(() => true)
+)
+
 /**
  * A bundle as NDJSON text: its lines, one JSON value each, none longer than `maxLineBytes` (`MAX_LINE_BYTES`) in UTF-8.
  * A line longer (a span, an entry, a breadcrumb, a metric's reading) is left out and counted in the footer's drops; the
@@ -550,7 +561,7 @@ export const ndjsonOf = (
     const header = bundle.meta === undefined ? "" : yield* encodeLine({ ...bare, meta: bundle.meta })
     const headers = Array.filter([header, yield* encodeLine(bare)], (line) => line !== "" && fits(line, maxLineBytes))
     const body = yield* Effect.forEach(
-      Array.filter(Observe.linesOf(bundle), (line) => line._tag !== "Header" && line._tag !== "Footer"),
+      Array.filter(Observe.linesOf(bundle), isBodyLine),
       (line) => encodeLine(line),
       { concurrency: 1 }
     )

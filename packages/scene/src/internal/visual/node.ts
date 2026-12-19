@@ -11,6 +11,7 @@
  * once draws the other by repainting it (`emit.ts`'s `repaint`).
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 import * as Inspectable from "effect/Inspectable"
@@ -117,11 +118,18 @@ export interface MarksNode extends Common {
   /** Every datum's mark, by the encoder. */
   readonly marks: () => ReadonlyArray<Scene.Mark>
 }
-export interface StackNode extends Common {
-  readonly _tag: "Row" | "Column"
+interface Stack extends Common {
   readonly children: ReadonlyArray<Node>
   readonly options: StackOptions
 }
+export interface RowNode extends Stack {
+  readonly _tag: "Row"
+}
+export interface ColumnNode extends Stack {
+  readonly _tag: "Column"
+}
+/** A row or a column: its children one after another, across or down. */
+export type StackNode = RowNode | ColumnNode
 export interface GridNode extends Common {
   readonly _tag: "Grid"
   readonly children: ReadonlyArray<Node>
@@ -211,7 +219,8 @@ export type Node =
   | IconNode
   | SceneNode
   | MarksNode
-  | StackNode
+  | RowNode
+  | ColumnNode
   | GridNode
   | ZStackNode
   | CanvasNode
@@ -225,6 +234,39 @@ export type Node =
   | QualifyNode
   | LocalNode
   | BesideNode
+
+const { $is: nodeIs, $match: matchNode } = /*#__PURE__*/ Data.taggedEnum<Node>()
+
+// Each kind's guard, taken from the proxy once: a guard narrows, and a hoisted one allocates nothing.
+export const isRectNode = /*#__PURE__*/ nodeIs("Rect")
+export const isCircleNode = /*#__PURE__*/ nodeIs("Circle")
+export const isEllipseNode = /*#__PURE__*/ nodeIs("Ellipse")
+export const isLineNode = /*#__PURE__*/ nodeIs("Line")
+export const isPathNode = /*#__PURE__*/ nodeIs("Path")
+export const isPolygonNode = /*#__PURE__*/ nodeIs("Polygon")
+export const isTextNode = /*#__PURE__*/ nodeIs("Text")
+export const isImageNode = /*#__PURE__*/ nodeIs("Image")
+export const isIconNode = /*#__PURE__*/ nodeIs("Icon")
+export const isFromScene = /*#__PURE__*/ nodeIs("FromScene")
+export const isMarksNode = /*#__PURE__*/ nodeIs("Marks")
+export const isRow = /*#__PURE__*/ nodeIs("Row")
+export const isColumn = /*#__PURE__*/ nodeIs("Column")
+export const isGrid = /*#__PURE__*/ nodeIs("Grid")
+export const isZStack = /*#__PURE__*/ nodeIs("ZStack")
+export const isCanvas = /*#__PURE__*/ nodeIs("Canvas")
+export const isCustom = /*#__PURE__*/ nodeIs("Custom")
+export const isConnect = /*#__PURE__*/ nodeIs("Connect")
+export const isCallout = /*#__PURE__*/ nodeIs("Callout")
+export const isPad = /*#__PURE__*/ nodeIs("Pad")
+export const isBackdrop = /*#__PURE__*/ nodeIs("Backdrop")
+export const isOverlay = /*#__PURE__*/ nodeIs("Overlay")
+export const isRelations = /*#__PURE__*/ nodeIs("Relations")
+export const isQualify = /*#__PURE__*/ nodeIs("Qualify")
+export const isLocal = /*#__PURE__*/ nodeIs("Local")
+export const isBeside = /*#__PURE__*/ nodeIs("Beside")
+
+/** A link: a connector or a callout, drawn once every node is placed. */
+export const isLink = /*#__PURE__*/ Predicate.or(isConnect, isCallout)
 
 /** A node's own fields, as it was built: everything but the brand. */
 const fieldsOf = (node: Node): Record<string, unknown> => {
@@ -283,40 +325,44 @@ const nothing: Empty = /*#__PURE__*/ make<Empty>({ _tag: "Empty" })
 /** The node behind a public visual (every visual this module makes is one). */
 export const nodeOf = (visual: Visual): Node => (isNode(visual) ? visual : nothing)
 
+const none = (): ReadonlyArray<Node> => []
+const childrenOf = (n: { readonly children: ReadonlyArray<Node> }) => n.children
+const childOf = (n: { readonly child: Node }): ReadonlyArray<Node> => [n.child]
+
 /**
  * A node's child nodes in the order layout lays them, and so numbers them (`ids.ts`): a backdrop before what it is
  * behind. The one order every walk of a tree takes (`emit.ts`'s repaint zips a laid tree with a node's by it); what
  * layout adds of its own (a custom layout's routes, a surround's frames) is no child of the node.
  */
-export const layoutChildren = (n: Node): ReadonlyArray<Node> => {
-  switch (n._tag) {
-    case "Row":
-    case "Column":
-    case "Grid":
-    case "ZStack":
-    case "Canvas":
-      return n.children
-    case "Custom":
-      return Array.map(n.children, (c) => nodeOf(c.visual))
-    case "Connect":
-      return n.label === undefined ? [] : [n.label]
-    case "Callout":
-      return [n.content]
-    case "Pad":
-    case "Relations":
-    case "Qualify":
-    case "Local":
-      return [n.child]
-    case "Backdrop":
-      return [n.backdrop, n.child]
-    case "Overlay":
-      return [n.child, ...n.overlays]
-    case "Beside":
-      return [n.self, n.that]
-    default:
-      return []
-  }
-}
+export const layoutChildren: (n: Node) => ReadonlyArray<Node> = /*#__PURE__*/ matchNode({
+  Empty: none,
+  Rect: none,
+  Circle: none,
+  Ellipse: none,
+  Line: none,
+  Path: none,
+  Polygon: none,
+  Text: none,
+  Image: none,
+  Icon: none,
+  FromScene: none,
+  Marks: none,
+  Row: childrenOf,
+  Column: childrenOf,
+  Grid: childrenOf,
+  ZStack: childrenOf,
+  Canvas: childrenOf,
+  Custom: (n) => Array.map(n.children, (c) => nodeOf(c.visual)),
+  Connect: (n) => (n.label === undefined ? [] : [n.label]),
+  Callout: (n) => [n.content],
+  Pad: childOf,
+  Relations: childOf,
+  Qualify: childOf,
+  Local: childOf,
+  Backdrop: (n) => [n.backdrop, n.child],
+  Overlay: (n) => [n.child, ...n.overlays],
+  Beside: (n) => [n.self, n.that]
+})
 
 /** An object's own string-keyed fields, in order (a node's are all its own and enumerable). */
 export const entries = (o: object): ReadonlyArray<readonly [string, unknown]> =>
@@ -387,7 +433,7 @@ const given = (o: object): ReadonlyArray<readonly [string, unknown]> =>
  * encoder make.
  */
 const layoutFields = (n: { readonly _tag: string }): ReadonlyArray<readonly [string, unknown]> =>
-  Array.filter(given(n), ([key]) => key !== TypeId && !(n._tag === "Marks" && key === "marks"))
+  Array.filter(given(n), ([key]) => key !== TypeId && !(isMarksNode(n) && key === "marks"))
 
 /** Two sets of fields with the same keys, each pair alike as `alike` says. */
 const sameKeys = (
@@ -431,7 +477,7 @@ const sameChildren = (x: unknown, y: unknown): boolean =>
 export const sameLayout = (a: object, b: object): boolean => {
   if (a === b) return true
   if (!isVisualNode(a) || !isVisualNode(b) || a._tag !== b._tag) return false
-  const custom = a._tag === "Custom"
+  const custom = isCustom(a)
   return sameKeys(layoutFields(a), layoutFields(b), (key, x, y) => {
     if (key === "opacity") return true
     if (key === "options") return paintAside(x, y)

@@ -10,7 +10,7 @@ import * as Option from "effect/Option"
 import { applyXY, det, invertOver } from "../geometry/affine.ts"
 import { isFiniteBox } from "../geometry/box.ts"
 import { bernstein, slope } from "../geometry/cubic.ts"
-import { closedPoints, flatDistance, flatOf, inside, outline } from "./outline.ts"
+import { closedPoints, flatDistance, flatOf, inside, outlineOf } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 import { markMatrix } from "./space.ts"
 
@@ -335,7 +335,7 @@ const spanAlong = (own: Scene.Outline, g: Point): readonly [number, number] => {
  * height from the least to the most the outline reaches.
  */
 const flattened = (self: Mark, map: Matrix, direction: Point, options?: TraceOptions): Option.Option<Point> => {
-  const own = self._tag === "Path" ? self.outline : outline(self)
+  const own = outlineOf(self)
   const box = flatOf(own, undefined).box
   if (!Array.every(map, globalThis.Number.isFinite) || !isFiniteBox(box)) return Option.none()
   const a = Math.hypot(map[0], map[1])
@@ -396,7 +396,7 @@ export const trace = (self: Mark, direction: Point, options?: TraceOptions): Opt
     return det(map) === 0 ? flattened(self, map, direction, options) : Option.none()
   }
   return Option.flatMap(localOf(back, direction), (d) => {
-    const own = self._tag === "Path" ? self.outline : outline(self)
+    const own = outlineOf(self)
     const box = flatOf(own, undefined).box
     const o = originOf(options?.origin ?? "anchor", own, box, back)
     if (!isFiniteBox(box) || !isPoint(o)) return Option.none()

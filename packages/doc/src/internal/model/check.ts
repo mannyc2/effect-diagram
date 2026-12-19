@@ -4,17 +4,17 @@
  * salvage.
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Formatter from "effect/Formatter"
 import { memoize, pipe } from "effect/Function"
 import * as Iterable from "effect/Iterable"
-import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as Kernel from "../../Kernel.ts"
 import * as Part from "../../Part.ts"
@@ -43,11 +43,11 @@ const allOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST) => decoder(ast, ALL))
 const strictOf = /*#__PURE__*/ memoize((ast: SchemaAST.AST) => decoder(ast, STRICT))
 
 const literal = (ast: SchemaAST.AST): Option.Option<unknown> =>
-  ast._tag === "Literal" ? Option.some(ast.literal) : Option.none()
+  SchemaAST.isLiteral(ast) ? Option.some(ast.literal) : Option.none()
 
 /** A literal's value, or every member's when a union is all literals. */
 const literals = (ast: SchemaAST.AST): Option.Option<ReadonlyArray<unknown>> =>
-  ast._tag === "Union" ? Option.all(Array.map(ast.types, literal)) : Option.map(literal(ast), Array.of)
+  SchemaAST.isUnion(ast) ? Option.all(Array.map(ast.types, literal)) : Option.map(literal(ast), Array.of)
 
 /** A path's last key, as text. */
 const lastKey = (path: PropPath): string =>
@@ -56,7 +56,7 @@ const lastKey = (path: PropPath): string =>
 /** A union member's tags: each literal field, with its values. */
 const tagsOf = (ast: SchemaAST.AST): ReadonlyMap<string, ReadonlyArray<unknown>> =>
   new Map(
-    ast._tag === "Objects"
+    SchemaAST.isObjects(ast)
       ? Array.getSomes(Array.map(ast.propertySignatures, (ps) =>
         Option.map(literals(ps.type), (values) =>
           [globalThis.String(ps.name), values] as const)))
@@ -122,7 +122,7 @@ const choice = (at: string, value: unknown, choices: ReadonlyArray<unknown>): Pr
 const unexpectedKey = (issue: SchemaIssue.UnexpectedKey, path: PropPath, doc: unknown, at: string): Problem.Problem => {
   const name = lastKey(path)
   const parent = Keys.valueAt(doc, Array.dropRight(path, 1))
-  const known = issue.ast._tag === "Objects"
+  const known = SchemaAST.isObjects(issue.ast)
     ? Array.map(issue.ast.propertySignatures, (p) => globalThis.String(p.name))
     : []
   // Within two edits, and not a field the parent sets already: the move would overwrite it.
@@ -152,6 +152,9 @@ const invalidValue = (node: SchemaIssue.InvalidValue, at: string): Problem.Probl
   const more = { ...(isPatch(f) ? { fix: f } : {}), ...(Keys.isStrings(r) ? { related: r } : {}) }
   return error(isCode(c) ? c : "wrong-value", at, typeof m === "string" ? m : format(node), more)
 }
+
+/** An issue's kinds, matched by tag (exhaustive); taken from the proxy once, here, not built again for each node. */
+const { $match: matchIssue } = /*#__PURE__*/ Data.taggedEnum<SchemaIssue.Issue>()
 
 /** Flattens an issue into problems, each at its id-pointer. */
 const fromIssue = (
@@ -190,7 +193,7 @@ const fromIssue = (
       onNone: () => error("wrong-value", at(path), format(node))
     })
   const walk = (node: SchemaIssue.Issue, path: PropPath): Problems =>
-    Match.valueTags(node, {
+    matchIssue(node, {
       Pointer: (n) => walk(n.issue, [...path, ...n.path]),
       Composite: (n) => Array.flatMap(n.issues, (i) => walk(i, path)),
       Filter: (n) => walk(n.issue, path),
@@ -502,12 +505,16 @@ export const overParts = (cat: Part.Catalog, doc: unknown, budget?: Budget): Opt
 export const encode = <M>(schema: Codec<M>, value: unknown): unknown =>
   Result.getOrElse(compiled(schema).encode(value), () => value)
 
+/** A failure's reasons, told apart by tag; the guard is taken from the proxy once, here. */
+const { $is: isReason } = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>()
+const isTooLarge = /*#__PURE__*/ isReason("TooLarge")
+
 const tooLargeProblem = (max: number, actual: number) =>
   error("too-large", "", `the model has ${actual} parts, past the budget's ${max}`, { expected: max })
 
 /** Flattens a `DiagramError` into its problems (including `too-large`). */
 export const problemsOf = (e: Problem.DiagramError): Problems =>
-  e.reason._tag === "TooLarge" ? [tooLargeProblem(e.reason.max, e.reason.actual)] : e.reason.problems
+  isTooLarge(e.reason) ? [tooLargeProblem(e.reason.max, e.reason.actual)] : e.reason.problems
 
 /** Decodes and checks: every problem, warnings included, and the model when it has no errors. */
 export const inspect = <M>(schema: Codec<M>, doc: unknown, reach?: number) => {

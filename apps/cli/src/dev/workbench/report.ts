@@ -113,9 +113,12 @@ export interface Options {
 /** The most marks' slices a report written to a file holds. */
 export const SLICES = 150
 
+/** Whether an event is a route's try round its obstacles. */
+const isDetourStep = Observe.Event.isAnyOf(["DetourStep"])
+
 const rayOf = (entry: Observe.Entry): ReadonlyArray<Ray> => {
   const e = entry.event
-  if (e._tag !== "DetourStep" || e.rays === undefined || e.rays.length === 0) return []
+  if (!isDetourStep(e) || e.rays === undefined || e.rays.length === 0) return []
   return [{
     seq: entry.seq,
     ...(entry.span === undefined ? {} : { span: entry.span }),

@@ -7,14 +7,24 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Viewport from "@effect-diagram/scene/Viewport"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
+import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { presetOf } from "./presets.ts"
 import type * as Motion from "./step.ts"
-import { answers, picksIn, type Spot } from "./step.ts"
+import { answers, isStart, isStep, picksIn, type Spot } from "./step.ts"
 import { clipsOf, type Inside, insideOf } from "./timeline.ts"
+
+const isText = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>().$is("Text")
+const isShow = /*#__PURE__*/ isStep("Show")
+const isReveal = /*#__PURE__*/ isStep("Reveal")
+const isHide = /*#__PURE__*/ isStep("Hide")
+const isCamera = /*#__PURE__*/ isStep("Camera")
+const isOverlay = /*#__PURE__*/ isStep("Overlay")
+const isCue = /*#__PURE__*/ isStart("Cue")
 
 /** What `audit` checks against: how often it looks, the least text size, and the box text keeps to. */
 export interface AuditOptions {
@@ -125,7 +135,7 @@ const lintAt = (
 ): ReadonlyArray<Problem.Problem> => {
   const opts: Scene.LintOptions = { ...lint, checks: AUDIT_CHECKS, inFrame: true }
   if (subject === undefined || lint.safeArea === undefined) return Scene.lint(scene, opts)
-  const own = Array.filter(scene.marks, (m) => m._tag !== "Text" || ofSubject(scene, m, subject))
+  const own = Array.filter(scene.marks, (m) => !isText(m) || ofSubject(scene, m, subject))
   return [
     ...Scene.lint(scene, { ...opts, safeArea: undefined }),
     ...Scene.lint({ ...scene, marks: own }, { ...opts, checks: ["outside-safe-area"] })
@@ -138,7 +148,7 @@ const lintAt = (
  */
 const atWork = ({ end, start, step }: Spot, time: number): boolean =>
   time <= end &&
-  (time > start || (time === start && (end === start || step._tag === "Reveal" || step._tag === "Overlay")))
+  (time > start || (time === start && (end === start || isReveal(step) || isOverlay(step))))
 
 /** The last to start of the steps `holds` picks, the later given of two at one time; none when it picks none. */
 const latest = (spots: ReadonlyArray<Spot>, holds: (s: Spot) => boolean): Spot | undefined => {
@@ -151,7 +161,7 @@ const latest = (spots: ReadonlyArray<Spot>, holds: (s: Spot) => boolean): Spot |
 const textOf = (scene: Scene.Scene, { message }: Problem.Problem): Scene.Mark | undefined => {
   let found: Scene.Mark | undefined
   for (const m of scene.marks) {
-    if (m._tag === "Text" && String.startsWith(`${m.id} `)(message) && m.id.length > (found?.id.length ?? -1)) found = m
+    if (isText(m) && String.startsWith(`${m.id} `)(message) && m.id.length > (found?.id.length ?? -1)) found = m
   }
   return found
 }
@@ -170,14 +180,14 @@ const behind = (
   const scene = timeline.at(time)
   const mark = textOf(scene, problem)
   const acts = ({ start, step }: Spot): boolean => {
-    if (mark === undefined || step._tag === "Camera") return false
-    if (step._tag !== "Overlay") return ofSubject(scene, mark, Array.map(namesOf(step), ([name]) => name))
+    if (mark === undefined || isCamera(step)) return false
+    if (!isOverlay(step)) return ofSubject(scene, mark, Array.map(namesOf(step), ([name]) => name))
     const drawn = (step.scene ?? step.at)(time - start)
     return Array.some(Scene.isScene(drawn) ? drawn.marks : drawn, (m) => m.id === mark.id)
   }
   return latest(spots, (s) => atWork(s, time) && acts(s)) ??
-    latest(spots, (s) => s.step._tag === "Camera" && atWork(s, time)) ??
-    latest(spots, (s) => s.step._tag === "Show" && s.start <= time)
+    latest(spots, (s) => isCamera(s.step) && atWork(s, time)) ??
+    latest(spots, (s) => isShow(s.step) && s.start <= time)
 }
 
 /** The clip a step is in, as a finding names it: no key when there is none. */
@@ -204,24 +214,25 @@ const sampled = (
     })
   )
 
+/** Names a step gives, each with where it is in the step. */
+type Names = ReadonlyArray<readonly [name: string, at: string]>
+
 /** The names a step gives, each with where it is in the step. */
-const namesOf = (step: Spot["step"]): ReadonlyArray<readonly [string, string]> => {
-  switch (step._tag) {
-    case "Reveal":
-    case "Hide":
-    case "Animate":
-    case "Emphasis":
-      return Array.map(step.targets, (t, j) => [t, `/targets/${j}`] as const)
-    case "Camera":
-      return typeof step.frame === "string" || "width" in step.frame
-        ? []
-        : Array.map(step.frame, (t, j) => [t, `/frame/${j}`] as const)
-    case "Along":
-      return [[step.mark, "/mark"]]
-    default:
-      return []
-  }
-}
+const namesOf: (step: Spot["step"]) => Names = /*#__PURE__*/ Match.type<Spot["step"]>().pipe(
+  /*#__PURE__*/ Match.tag(
+    "Reveal",
+    "Hide",
+    "Animate",
+    "Emphasis",
+    (step): Names => Array.map(step.targets, (t, j) => [t, `/targets/${j}`] as const)
+  ),
+  /*#__PURE__*/ Match.tag("Camera", (step): Names =>
+    typeof step.frame === "string" || "width" in step.frame
+      ? []
+      : Array.map(step.frame, (t, j) => [t, `/frame/${j}`] as const)),
+  /*#__PURE__*/ Match.tag("Along", (step): Names => [[step.mark, "/mark"]]),
+  /*#__PURE__*/ Match.orElse((): Names => [])
+)
 
 /** What a step names that nothing has: a preset no timeline knows, a target or a cue word that is not there. */
 const named = (
@@ -233,7 +244,7 @@ const named = (
   const { path, step } = spot
   const found = (problem: Problem.Problem) => ({ start: spot.start, end: spot.end, problem, ...clipped(spot) })
   const out: Array<Motion.Finding> = []
-  if ((step._tag === "Reveal" || step._tag === "Hide") && typeof step.preset === "string") {
+  if ((isReveal(step) || isHide(step)) && typeof step.preset === "string") {
     if (presetOf(step.preset, options.presets) === undefined) {
       out.push(found(Problem.make("unknown-preset", `${path}/preset`, `no preset is named ${step.preset}`)))
     }
@@ -242,7 +253,7 @@ const named = (
     if (!picksIn(scene, name)) out.push(found(Problem.make("dangling-ref", `${path}${at}`, `nothing is named ${name}`)))
   }
   const cue = step.start
-  if (cue?._tag === "Cue" && !Array.some(options.narration ?? [], (w) => w.word === cue.word)) {
+  if (cue !== undefined && isCue(cue) && !Array.some(options.narration ?? [], (w) => w.word === cue.word)) {
     out.push(found(Problem.make("dangling-ref", `${path}/start/word`, `the narration never says ${cue.word}`)))
   }
   return out

@@ -32,6 +32,7 @@ import * as CliError from "effect/cli/CliError"
 import * as CommandSpec from "effect/cli/CommandSpec"
 import * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import type * as HttpClient from "effect/http/HttpClient"
@@ -192,6 +193,9 @@ export const otlp = (argv: ReadonlyArray<string>): {
   return { args, otlp: value }
 }
 
+/** Whether a flag is a boolean, which takes no word after it. */
+const isBoolean = /*#__PURE__*/ Data.taggedEnum<CommandSpec.Type>().$is("Boolean")
+
 /**
  * The names of the flags of `Cli.command` (its root's, or a subcommand's with those it inherits) that take the word
  * after them as their value: every flag but a boolean (`--fix`, `--write`) and one whose value is optional.
@@ -202,7 +206,7 @@ const valuedFlags = (path: ReadonlyArray<string>): ReadonlySet<string> => {
     onSome: (spec) => spec.flags
   })
   return new Set(Array.flatMap(
-    Array.filter(flags, (f) => f.type._tag !== "Boolean" && f.optionalValue === undefined),
+    Array.filter(flags, (f) => !isBoolean(f.type) && f.optionalValue === undefined),
     (f: CommandSpec.Flag) => [`--${f.name}`, ...Array.map(f.aliases, (a) => (a.length === 1 ? `-${a}` : `--${a}`))]
   ))
 }

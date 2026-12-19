@@ -94,13 +94,13 @@ const rulesAndRecall = (g: Layout.Graph, index: ReadonlyMap<string, number>, N: 
   const pinV = new Float64Array(N).fill(NaN)
   const orderAcross: Array<Targeted> = []
   for (const r of g.rules) {
-    if (r._tag === "Pin") {
+    if (P.isPin(r)) {
       const u = index.get(r.part)
       if (u === undefined) continue
       const [across, alongFlow] = tb ? [r.x, r.y] : [r.y, r.x]
       if (across !== undefined) pinU[u] = across
       if (alongFlow !== undefined) pinV[u] = sign * alongFlow
-    } else if (r._tag === "Order" && r.axis !== "flow") orderAcross.push({ rule: r, t: P.members(r.targets, index) })
+    } else if (P.isOrder(r) && r.axis !== "flow") orderAcross.push({ rule: r, t: P.members(r.targets, index) })
   }
   const prevU = new Float64Array(g.nodes.length).fill(NaN)
   let old = 0

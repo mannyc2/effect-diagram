@@ -26,7 +26,7 @@ import { name } from "./ids.ts"
 import { boxIn, type Env, type Laid, type Laying, link, reach, walk } from "./laid.ts"
 import { type Ctx, lay } from "./layout.ts"
 import { fontOf } from "./leaf.ts"
-import { isNode, layoutChildren } from "./node.ts"
+import { isCallout, isConnect, isNode, isRelations, isTextNode, layoutChildren } from "./node.ts"
 import type * as N from "./node.ts"
 import * as Names from "./refs.ts"
 import { route } from "./route.ts"
@@ -85,8 +85,8 @@ const sealedAbove = (l: Laid): Laid | undefined => {
 }
 
 const anchorsOf = (node: N.Node): ReadonlyArray<Ref> => {
-  if (node._tag === "Connect") return [...Anchors.refsOf(node.from), ...Anchors.refsOf(node.to)]
-  if (node._tag !== "Callout") return []
+  if (isConnect(node)) return [...Anchors.refsOf(node.from), ...Anchors.refsOf(node.to)]
+  if (!isCallout(node)) return []
   const a = node.options.anchor
   return [...Anchors.refsOf(node.target), ...(a !== undefined && "_tag" in a ? Anchors.refsOf(a) : [])]
 }
@@ -106,9 +106,9 @@ const links = (root: Laid): void => {
     const seal = sealedAbove(l)
     const idx = indexes.get(seal) ?? Names.index(root, l, true)
     indexes.set(seal, idx)
-    const owner = `${l.node._tag === "Connect" ? "connect" : "callout"}#${l.id}`
+    const owner = `${isConnect(l.node) ? "connect" : "callout"}#${l.id}`
     l.targets = new Map(Array.map(anchorsOf(l.node), (ref) => [ref.id, Names.resolve(idx, l.prefix, ref.id, owner)]))
-    if (l.node._tag !== "Connect") continue
+    if (!isConnect(l.node)) continue
     const targets = l.targets
     const lookup = (ref: Ref): Anchors.Target => {
       const t = targets.get(ref.id) ?? root
@@ -179,7 +179,7 @@ const staged = function*(node: N.Node, { env, options, retain, sink }: Input): L
   const c = { minW: 0, maxW: options?.width ?? Infinity, minH: 0, maxH: options?.height ?? Infinity }
   const root = yield* lay(node, c, ctx)
   link(root)
-  if (node._tag !== "Relations") yield* settle(root, [], env, (n, k) => lay(n, k, ctx), sink)
+  if (!isRelations(node)) yield* settle(root, [], env, (n, k) => lay(n, k, ctx), sink)
   // Settling moved what the root holds right of and below its origin; the scene's size now takes in all of it.
   const { x1, y1 } = reach(root)
   root.width = Number.max(root.width, x1)
@@ -222,8 +222,8 @@ export const envelopeOf = (
 }
 
 const fontsIn = (node: N.Node, look: Look.Look, out: Array<Text.Font>): void => {
-  if (node._tag === "Text") out.push(fontOf(node.options, look.metrics))
-  if (node._tag === "Relations") {
+  if (isTextNode(node)) out.push(fontOf(node.options, look.metrics))
+  if (isRelations(node)) {
     for (const r of node.relations) {
       const label = Predicate.hasProperty(r, "options") && Predicate.hasProperty(r.options, "label")
         ? r.options.label

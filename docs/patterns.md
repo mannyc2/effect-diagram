@@ -15,7 +15,7 @@ are named under the rule each holds. They hold in every file, the docs app and t
 | PAT-01 | A service is a `Context.Service` class; its layers are module-level constants | effect-tsgo diagnostics, `layer-service-of`, `no-raw-context-provide`              |
 | PAT-02 | The command's configuration is a file of layers, checked after it is built    | the config tests (`CliConfig.test.ts`)                                             |
 | PAT-03 | An optional capability is found with `Effect.serviceOption`, and listed       | the agent's tests (`Agent.capabilities`); the command's (`Cli.capabilities`)       |
-| PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset, per cleaned group (plan phases 3 to 5)       |
+| PAT-04 | Effect's data modules by default; plain loops only where a benchmark says so  | effect-tsgo's `effect-native` preset; oxlint `no-raw-tag-check`                    |
 | PAT-05 | Every exported effectful function is an `Effect.fn` with a span name          | effect-tsgo `effect-fn-opportunity` (today); review                                |
 | PAT-06 | Errors are `Schema.TaggedError` classes; a diagram's mistakes are `Problem`s  | oxlint `no-throw-literal`, `no-throwing-url-globals`, `no-throw-in-effect`; review |
 | PAT-07 | Import Effect by module path, as a namespace                                  | oxlint `no-restricted-imports` (today)                                             |
@@ -112,6 +112,26 @@ if (Option.isNone(rasterizer)) return { svg, png: undefined, note: "no rasterize
 Code MUST use Effect's modules for data: `effect/Array`, `Option`, `Record`, `String`, `Number`, `Predicate`, `Order`,
 `Struct`, `Match`. That means `Option` for a value that may be missing (not `undefined` threaded through ten
 functions), `Array.groupBy` and `Array.sortWith` over hand-written loops, `Match` over a `switch` on `_tag`.
+
+A tagged union is told apart through Effect, never by comparing its `_tag` by hand (oxlint `no-raw-tag-check`, on in
+the library, the apps and the code the docs show):
+
+- `Option`, `Result` and `Exit` through their own guards and matchers (`Option.isSome`, `Exit.match`, `Result.isFailure`).
+- A closed union of the package's own through `Data.taggedEnum`: `$match` (exhaustive) and `$is` (a guard that narrows).
+  Take both from the proxy once, at module scope, and hoist a guard used in a loop: a hoisted `$match` whose cases are
+  module-level functions costs about 4 ns over a `switch` and allocates nothing.
+- A union a Schema or another package owns through a hoisted `Match.typeTags<T>()` or `Match.type<T>()` with
+  `Match.tag` (several tags to one case) and `Match.exhaustive`, or the same `Data.taggedEnum` matchers. Never
+  `Match.valueTags` or `Match.value` inside a function called per element: each call builds the matcher again (about
+  85 ns and six allocations).
+- An Effect's channels through `Effect.filterOrFail`, `Effect.filterOrElse`, `Effect.catchTag` and `Effect.catchTags`.
+
+A file whose per-element inner loop measured slower through any of these sits on the rule's fence in `.oxlintrc.json`,
+named with its bench. Measure it on the release probes and the micro benches, with the whole library loaded: every
+`$is` in the program runs one `Predicate.isTagged` body, every `$match` one call through its cases, and a plain guard
+shared by several unions one property read, so each sees every shape of value its callers pass. A line's drag step
+read level in a focused A/B of the drag package and 1.12x on the release drag probe, and the draw bench's paint 1.1x,
+until their per-node checks went on the fence (2026-12-19).
 
 The exception is a measured hot loop. Alone, one of Effect's `Array` or `String` functions costs about what the native
 method costs on Bun; but each is a single function that every caller in the program shares, so the callback or native

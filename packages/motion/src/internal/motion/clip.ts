@@ -10,6 +10,7 @@ import * as Viewport from "@effect-diagram/scene/Viewport"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
 import type * as Duration from "effect/Duration"
+import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -202,22 +203,14 @@ export interface Overlay {
 export type Stagger = Extract<Node, { readonly _tag: "Stagger" }>
 
 /** A clip's name: what it is, as `Clip.id` says (`reveal`, `passingFlash`, `label:intro`...). */
-export const nameOf = (node: Node): string => {
-  switch (node._tag) {
-    case "Overlay":
-      return node.name
-    case "Label":
-      return `label:${node.name}`
-    case "At":
-      return nameOf(node.clip)
-    case "Steps":
-      return "timeline"
-    case "PassingFlash":
-      return "passingFlash"
-    default:
-      return String.toLowerCase(node._tag)
-  }
-}
+export const nameOf: (node: Node) => string = /*#__PURE__*/ Match.type<Node>().pipe(
+  /*#__PURE__*/ Match.tag("Overlay", (node) => node.name),
+  /*#__PURE__*/ Match.tag("Label", (node) => `label:${node.name}`),
+  /*#__PURE__*/ Match.tag("At", (node) => nameOf(node.clip)),
+  /*#__PURE__*/ Match.tag("Steps", () => "timeline"),
+  /*#__PURE__*/ Match.tag("PassingFlash", () => "passingFlash"),
+  /*#__PURE__*/ Match.orElse((node) => String.toLowerCase(node._tag))
+)
 
 /** The delays of a stagger's clips, in ms from its start. */
 export const delaysOf = (node: Stagger): ReadonlyArray<number> =>
@@ -228,31 +221,24 @@ export const delaysOf = (node: Stagger): ReadonlyArray<number> =>
     ...(node.seed === undefined ? {} : { seed: node.seed })
   })
 
-/** A clip's length in ms, alone; its times checked as they are read. */
-export const lengthOf = (node: Node): number => {
-  switch (node._tag) {
-    case "Show":
-      return node.duration === undefined ? DURATION : ms(node.duration)
-    case "Label":
-      return 0
-    case "At":
-      return lengthOf(node.clip)
-    case "All":
-      return Math.max(0, ...Array.map(node.clips, lengthOf))
-    case "Seq":
-      return Array.reduce(node.clips, 0, (n, c) => n + lengthOf(c))
-    case "Stagger": {
-      const ds = delaysOf(node)
-      return Math.max(0, ...Array.map(node.clips, (c, i) => (ds[i] ?? 0) + lengthOf(c)))
-    }
-    case "Steps":
-    case "Overlay":
-      // Made in code alone, their lengths given as they are (a signal's may be endless).
-      return Math.max(0, node.duration)
-    default:
-      return ms(node.duration)
-  }
-}
+/**
+ * A clip's length in ms, alone; its times checked as they are read. `All` and `Seq` share a node, its `_tag` either
+ * name: a pattern on the tag (`Match.when`) narrows to each, where `Match.tag` on one name narrows to nothing.
+ */
+export const lengthOf: (node: Node) => number = /*#__PURE__*/ Match.type<Node>().pipe(
+  /*#__PURE__*/ Match.tag("Show", (node) => (node.duration === undefined ? DURATION : ms(node.duration))),
+  /*#__PURE__*/ Match.tag("Label", () => 0),
+  /*#__PURE__*/ Match.tag("At", (node) => lengthOf(node.clip)),
+  /*#__PURE__*/ Match.when({ _tag: "All" }, (node) => Math.max(0, ...Array.map(node.clips, lengthOf))),
+  /*#__PURE__*/ Match.when({ _tag: "Seq" }, (node) => Array.reduce(node.clips, 0, (n, c) => n + lengthOf(c))),
+  /*#__PURE__*/ Match.tag("Stagger", (node) => {
+    const ds = delaysOf(node)
+    return Math.max(0, ...Array.map(node.clips, (c, i) => (ds[i] ?? 0) + lengthOf(c)))
+  }),
+  // Made in code alone, their lengths given as they are (a signal's may be endless).
+  /*#__PURE__*/ Match.tag("Steps", "Overlay", (node) => Math.max(0, node.duration)),
+  /*#__PURE__*/ Match.orElse((node) => ms(node.duration))
+)
 
 interface Impl extends Clip {
   readonly node: Node

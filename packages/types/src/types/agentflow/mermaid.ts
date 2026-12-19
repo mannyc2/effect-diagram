@@ -9,12 +9,16 @@ import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { AgentFlow } from "./index.ts"
 import { Kind } from "./model.ts"
 import type { AgentFlow as Model } from "./model.ts"
+
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isGroupRule = /*#__PURE__*/ ruleIs("Group")
 
 type Step = R.Mut<Model["steps"][number]>
 type Flow = R.Mut<NonNullable<Model["flows"]>[number]>
@@ -197,7 +201,7 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
           R.lossy({ report }, `the shared flow ${f.id} is written as Mermaid's global, unnamed`)
         }
         w.block(f.shared === true ? "global" : `flow ${f.id}${label(f)}`, () => {
-          for (const r of dirs) if (r._tag === "Group" && r.group === f.id) w.line(`direction ${r.direction ?? "TB"}`)
+          for (const r of dirs) if (isGroupRule(r) && r.group === f.id) w.line(`direction ${r.direction ?? "TB"}`)
           for (const p of m.steps) if (p.flow === f.id) w.line(p.id)
           emitTree(f.id)
         }, "end")

@@ -9,6 +9,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Order from "effect/Order"
 import { onSegment } from "./between.ts"
+import { isOutlineClip } from "./tags.ts"
 
 type Point = Scene.Point
 type Mark = Scene.Mark
@@ -129,7 +130,7 @@ const cut = (hull: ReadonlyArray<Point>, by: ReadonlyArray<Point>): ReadonlyArra
 
 /** A clip as an outline: a box's and an ellipse's as a mark's of that shape. */
 const clipOutline = (c: Scene.ClipShape): Scene.Outline =>
-  c._tag === "Outline" ? c.outline : Scene.outline({ ...c, id: "clip", role: "decoration" })
+  isOutlineClip(c) ? c.outline : Scene.outline({ ...c, id: "clip", role: "decoration" })
 
 /** The hull of what a mark draws, through its transform: what its clip leaves of it, read as that clip's own hull. */
 const markHull = (m: Mark): ReadonlyArray<Point> => {

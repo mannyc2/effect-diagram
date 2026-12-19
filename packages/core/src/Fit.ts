@@ -26,6 +26,7 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
+import { isPin, isText } from "./internal/kits/tags.ts"
 import { cuts } from "./internal/run/cuts.ts"
 import type { DrawAttempt, Form, Need } from "./internal/run/diagramTypes.ts"
 import { metered, meterIn, rested } from "./internal/run/meter.ts"
@@ -50,7 +51,7 @@ export interface Options {
 const smallest = (scene: Scene.Scene): number => {
   let small: number | undefined
   for (const m of scene.marks) {
-    if (m._tag === "Text" && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
+    if (isText(m) && Array.some(m.lines, (l) => l !== "")) small = Math.min(small ?? m.font.size, m.font.size)
   }
   return small ?? 0
 }
@@ -196,7 +197,7 @@ const formRules = (rules: ReadonlyArray<Layout.Rule>, formName: string) => {
   const kept: Array<Layout.Rule> = []
   const origIndex: Array<number> = []
   Array.forEach(rules, (r, i) => {
-    if (r._tag !== "Pin" || !r.form || r.form === formName) {
+    if (!isPin(r) || !r.form || r.form === formName) {
       kept.push(r)
       origIndex.push(i)
     }

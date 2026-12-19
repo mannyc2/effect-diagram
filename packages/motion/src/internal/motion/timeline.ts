@@ -25,6 +25,7 @@ import {
   channelsOf,
   copyId,
   freshCopyId,
+  isStep,
   KEYFRAME_CHANNELS,
   type KeyframeChannel,
   type Leaf,
@@ -151,9 +152,17 @@ const pathOf = (scene: Scene.Scene, step: Along) => {
     : { outline: Scene.trim(o, from, to), reverse: false }
 }
 
+const isShowStep = /*#__PURE__*/ isStep("Show")
+const isReveal = /*#__PURE__*/ isStep("Reveal")
+const isHide = /*#__PURE__*/ isStep("Hide")
+const isAnimate = /*#__PURE__*/ isStep("Animate")
+const isEmphasis = /*#__PURE__*/ isStep("Emphasis")
+const isCameraStep = /*#__PURE__*/ isStep("Camera")
+const isAlongStep = /*#__PURE__*/ isStep("Along")
+const isOverlay = /*#__PURE__*/ isStep("Overlay")
+
 type Acting = Extract<Leaf, { readonly _tag: "Reveal" | "Hide" | "Animate" | "Emphasis" }>
-const acting = (step: Leaf): step is Acting =>
-  step._tag === "Reveal" || step._tag === "Hide" || step._tag === "Animate" || step._tag === "Emphasis"
+const acting = (step: Leaf): step is Acting => isReveal(step) || isHide(step) || isAnimate(step) || isEmphasis(step)
 
 /** How long a leaf lasts from its start: a staggered one until its last target is done. */
 export const lengthOf = (step: Exclude<Leaf, { readonly _tag: "Show" }>): number => {
@@ -164,9 +173,9 @@ export const lengthOf = (step: Exclude<Leaf, { readonly _tag: "Show" }>): number
 const isBox = (f: CameraStep["frame"]): f is Box => typeof f === "object" && "width" in f
 
 type ShowStep = Extract<Leaf, { readonly _tag: "Show" }>
-const isShow = (s: Spot): s is Spot & { readonly step: ShowStep } => s.step._tag === "Show"
-const isCamera = (s: Spot): s is Spot & { readonly step: CameraStep } => s.step._tag === "Camera"
-const isAlong = (s: Spot): s is Spot & { readonly step: Along } => s.step._tag === "Along"
+const isShow = (s: Spot): s is Spot & { readonly step: ShowStep } => isShowStep(s.step)
+const isCamera = (s: Spot): s is Spot & { readonly step: CameraStep } => isCameraStep(s.step)
+const isAlong = (s: Spot): s is Spot & { readonly step: Along } => isAlongStep(s.step)
 
 /** Whether some ids name a mark, a part or a group of the scene. */
 const names = (scene: Scene.Scene, ids: ReadonlyArray<string>): boolean => Array.some(ids, (id) => picksIn(scene, id))
@@ -332,12 +341,12 @@ const gather = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
       ? { start: w.start, end: w.start + Math.min(fade, dur), entrance: entrance(BUILTIN.fade, dur, i, undefined) }
       : { ...w, entrance: { ...e, draw: false } }
     const list = vis.get(name) ?? []
-    list.push({ ...lowered, kind: step._tag === "Reveal" ? "reveal" : "hide", name, order: order++ })
+    list.push({ ...lowered, kind: isReveal(step) ? "reveal" : "hide", name, order: order++ })
     vis.set(name, list)
   }
   for (const spot of spots) {
     const step = spot.step
-    if (step._tag === "Overlay") {
+    if (isOverlay(step)) {
       const at = step.scene ?? step.at
       overlays.push({ ...spot, at: moving ? at : step.reduced ?? at })
     }
@@ -347,8 +356,8 @@ const gather = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
     Array.forEach(step.targets, (name, i) => {
       const start = spot.start + (ds[i] ?? 0)
       const w = { start, end: start + dur }
-      if (step._tag === "Reveal" || step._tag === "Hide") visOf(step, name, i, w)
-      else if (step._tag === "Animate") {
+      if (isReveal(step) || isHide(step)) visOf(step, name, i, w)
+      else if (isAnimate(step)) {
         const frames = keyframes(step.keyframes, dur, step.easing)
         // Less motion keeps the fades and cuts to the end of the rest.
         const at = moving ? frames : (x: number) => ({ ...frames(1), opacity: frames(x).opacity })
@@ -370,7 +379,7 @@ const gather = (spots: ReadonlyArray<Spot>, options: Motion.TimelineOptions, mov
         })
       }
     })
-    if (step._tag === "Emphasis" && step.preset === "highlight") {
+    if (isEmphasis(step) && step.preset === "highlight") {
       const f = emphasis("highlight", dur, nonNeg(step.amount, 1))
       dims.push({ start: spot.start, end: spot.end, names: step.targets, at: (x) => f(x).dim })
     }
@@ -442,7 +451,7 @@ export const timeline = (
   const frame = options.viewport
   const starts: Array<number> = []
   const placed = place(steps, options.narration ?? [], (step, start) => {
-    if (step._tag !== "Show") return lengthOf(step)
+    if (!isShowStep(step)) return lengthOf(step)
     const later = Array.some(starts, Number.isLessThanOrEqualTo(start))
     starts.push(start)
     return later ? durationOf(step.transition) : 0
@@ -576,7 +585,7 @@ export const timeline = (
       ],
       typeof meta.dynamic === "function"
         ? meta.dynamic()
-        : meta.dynamic ?? Array.some(spots, (s) => s.step._tag === "Overlay")
+        : meta.dynamic ?? Array.some(spots, (s) => isOverlay(s.step))
     )
   const fields = {
     durationMs: end,

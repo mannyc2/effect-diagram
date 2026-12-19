@@ -21,6 +21,7 @@
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 
 type Point = Scene.Point
@@ -202,7 +203,7 @@ const twinsOf = (pts: ReadonlyArray<Point>, near: number): ReadonlyArray<Readonl
       sets,
       Array.every((j) => Math.hypot(nth(pts, j).x - p.x, nth(pts, j).y - p.y) < near)
     )
-    if (own._tag === "Some") own.value.push(i)
+    if (Option.isSome(own)) own.value.push(i)
     else sets.push([i])
   }
   return Array.filter(sets, (set) => set.length > 1)
@@ -379,7 +380,7 @@ export interface Reading {
 export const weightsAt = (pts: ReadonlyArray<Point>, p: Point, reading?: Reading): ReadonlyArray<number> => {
   if (pts.length === 1) return [1]
   const on = Array.findFirstIndex(pts, (q) => Math.abs(q.x - p.x) < EPS && Math.abs(q.y - p.y) < EPS)
-  if (on._tag === "Some") return Array.map(pts, (_, i) => (i === on.value ? 1 : 0))
+  if (Option.isSome(on)) return Array.map(pts, (_, i) => (i === on.value ? 1 : 0))
   const mesh = meshOf(pts, reading?.near)
   const found = find(mesh, p)
   if (found === undefined) return nearestEdge(pts, mesh.edges, p)

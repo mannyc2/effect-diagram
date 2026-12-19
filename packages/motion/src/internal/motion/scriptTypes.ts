@@ -8,6 +8,7 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import type * as Array from "effect/Array"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import type * as Duration from "effect/Duration"
 import type * as Effect from "effect/Effect"
 import type * as HashMap from "effect/HashMap"
@@ -125,6 +126,12 @@ export const ContactFact = /*#__PURE__*/ Schema.Union([Hovered, Pressed, Held, D
   /*#__PURE__*/ Schema.toTaggedUnion("_tag")
 )
 export type ContactFact = typeof ContactFact.Type
+
+/**
+ * The shared facts, told apart by tag: a guard reads the tag alone, where the Schema's own (`Fact.guards`) checks the
+ * whole fact. Take one once, where it is used (`isFact("Held")`); it narrows a contact's fact as well.
+ */
+export const { $is: isFact } = /*#__PURE__*/ Data.taggedEnum<Fact>()
 
 /** A fact on a time (ms in JSON), on a narrated word, or (with neither) after the fact before it. */
 export interface Entry<F> {

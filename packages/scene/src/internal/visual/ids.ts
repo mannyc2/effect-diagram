@@ -28,16 +28,24 @@ const SHAPES = /*#__PURE__*/ new Set(["Rect", "Ellipse", "Path", "Text", "Image"
 
 const drawsMark = (l: Laid): boolean => l.link !== undefined || SHAPES.has(l.leaf._tag)
 
+/** How a scene leaf names the ids it brings: as they are (0), under the stem it is drawn with (1), or qualified (2). */
+type Naming = 0 | 1 | 2
+
 /**
- * An id a scene leaf brings, under the stem it is drawn with: a scene given an id prefixes its ids with the node's,
- * a custom layout's routes are named under the node they sit in, and a bulk leaf's marks under its qualify prefix;
- * any other keeps it.
+ * How a scene leaf names the ids it brings: a scene given an id prefixes its ids with the node's, a custom layout's
+ * routes are named under the node they sit in, and a bulk leaf's marks under its qualify prefix; any other keeps them.
+ * Told once a node, then given each id (`named`).
  */
-const under = (l: Laid, stem: string, id: string): string => {
-  if (l.node._tag === "FromScene") return l.node.prefix === undefined ? id : Ids.under(stem, id)
-  if (l.leaf._tag === "Marks" && l.leaf.scope === true) return Ids.under(stem, id)
-  return l.node._tag === "Marks" ? qualified(l.prefix, id) : id
+const namingOf = (l: Laid): Naming => {
+  const { leaf, node } = l
+  if (node._tag === "FromScene") return node.prefix === undefined ? 0 : 1
+  if (leaf._tag === "Marks" && leaf.scope === true) return 1
+  return node._tag === "Marks" ? 2 : 0
 }
+
+/** An id a scene leaf brings, named as `naming` tells, under `stem`. */
+const named = (naming: Naming, l: Laid, stem: string, id: string): string =>
+  naming === 0 ? id : naming === 1 ? Ids.under(stem, id) : qualified(l.prefix, id)
 
 /**
  * A node's children as they are numbered: its own, in the order layout lays them, then the frames its surrounds draw
@@ -66,10 +74,12 @@ const kinds = (): Kinds => ({ marks: new Set(), groups: new Set() })
 const broughtIn = (root: Laid): Kinds => {
   const out = kinds()
   walk(root, (l) => {
-    if (l.leaf._tag !== "Marks" || l.leaf.scope === true) return
+    const leaf = l.leaf
+    if (leaf._tag !== "Marks" || leaf.scope === true) return
+    const naming = namingOf(l)
     const stem = l.ownId ?? ""
-    for (const m of l.leaf.marks) out.marks.add(under(l, stem, m.id))
-    for (const g of l.leaf.groups) out.groups.add(under(l, stem, g.id))
+    for (const m of leaf.marks) out.marks.add(named(naming, l, stem, m.id))
+    for (const g of leaf.groups) out.groups.add(named(naming, l, stem, g.id))
   })
   return out
 }
@@ -127,21 +137,23 @@ export const name = (root: Laid): ReadonlySet<string> => {
 
 /** The ids a scene leaf's marks and groups are drawn with, by those it laid them with; none where all are the same. */
 const drawnAs = (l: Laid, claim: (id: string, kind: keyof Kinds) => string): DrawnAs | undefined => {
-  if (l.leaf._tag !== "Marks") return undefined
+  const leaf = l.leaf
+  if (leaf._tag !== "Marks") return undefined
+  const naming = namingOf(l)
   const marks = new Map<string, string>()
   const groups = new Map<string, string>()
   // A scene that names two of its own marks alike keeps that: each id it holds is claimed once.
   const seen = kinds()
-  for (const g of l.leaf.groups) {
+  for (const g of leaf.groups) {
     if (seen.groups.has(g.id)) continue
     seen.groups.add(g.id)
-    const drawn = claim(under(l, l.id, g.id), "groups")
+    const drawn = claim(named(naming, l, l.id, g.id), "groups")
     if (drawn !== g.id) groups.set(g.id, drawn)
   }
-  for (const m of l.leaf.marks) {
+  for (const m of leaf.marks) {
     if (seen.marks.has(m.id)) continue
     seen.marks.add(m.id)
-    const drawn = claim(under(l, l.id, m.id), "marks")
+    const drawn = claim(named(naming, l, l.id, m.id), "marks")
     if (drawn !== m.id) marks.set(m.id, drawn)
   }
   return marks.size === 0 && groups.size === 0 ? undefined : { marks, groups }

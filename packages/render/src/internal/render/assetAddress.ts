@@ -5,6 +5,7 @@
  * public internet. Each address that passes has one canonical form, the one a client that pins its connection is given.
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
@@ -13,6 +14,8 @@ import * as String from "effect/String"
 export type Ip =
   | { readonly _tag: "V4"; readonly value: number }
   | { readonly _tag: "V6"; readonly groups: ReadonlyArray<number> }
+
+const { $match: matchIp } = /*#__PURE__*/ Data.taggedEnum<Ip>()
 
 // IPv4 ----------------------------------------------------------------------------------------------------------------
 
@@ -157,13 +160,16 @@ export const readIp = (text: string): Option.Option<Ip> => {
 }
 
 /** Whether an address is on the public internet, the IPv4 address an IPv6 one carries checked as itself. */
-export const isPublicIp = (ip: Ip): boolean => (ip._tag === "V4" ? publicV4(ip.value) : publicV6(ip.groups))
+export const isPublicIp: (ip: Ip) => boolean = /*#__PURE__*/ matchIp({
+  V4: (ip) => publicV4(ip.value),
+  V6: (ip) => publicV6(ip.groups)
+})
 
 /** An address's one canonical form: IPv4 in dotted decimal, IPv6 as its eight groups in lower-case hex. */
-export const canonicalIp = (ip: Ip): string =>
-  ip._tag === "V4"
-    ? Array.join(Array.map([24, 16, 8, 0], (shift) => `${Math.floor(ip.value / 2 ** shift) % 256}`), ".")
-    : Array.join(Array.map(ip.groups, (g) => g.toString(16)), ":")
+export const canonicalIp: (ip: Ip) => string = /*#__PURE__*/ matchIp({
+  V4: (ip) => Array.join(Array.map([24, 16, 8, 0], (shift) => `${Math.floor(ip.value / 2 ** shift) % 256}`), "."),
+  V6: (ip) => Array.join(Array.map(ip.groups, (g) => g.toString(16)), ":")
+})
 
 /**
  * Whether an address written as an IP may be fetched: not loopback, link-local, private, unique-local, shared,

@@ -15,6 +15,7 @@ import * as Equal from "effect/Equal"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { placedMark } from "./memory.ts"
+import { isIconMark, isImageMark, isPathMark, isRectMark, isTextMark } from "./tags.ts"
 
 type Mark = Scene.Mark
 
@@ -157,17 +158,15 @@ const cornersMove = (a: Mark, b: Mark): number => {
  * picture).
  */
 const shapeMove = (a: Mark, b: Mark): number => {
-  if (a._tag === "Path" && b._tag === "Path") return pointsMove(a, b)
-  if (a._tag === "Path" || b._tag === "Path" || a._tag !== b._tag) return Infinity
-  const same = a._tag === "Text" && b._tag === "Text"
+  if (isPathMark(a) && isPathMark(b)) return pointsMove(a, b)
+  if (isPathMark(a) || isPathMark(b) || a._tag !== b._tag) return Infinity
+  const same = isTextMark(a) && isTextMark(b)
     ? sameWords(a, b)
-    : a._tag === "Icon" && b._tag === "Icon"
+    : isIconMark(a) && isIconMark(b)
     ? a.name === b.name
-    : a._tag !== "Image" || b._tag !== "Image" || samePicture(a, b)
+    : !isImageMark(a) || !isImageMark(b) || samePicture(a, b)
   if (!same) return Infinity
-  const corner = (a._tag === "Rect" && b._tag === "Rect") || (a._tag === "Image" && b._tag === "Image")
-    ? cornerMove(a, b)
-    : 0
+  const corner = (isRectMark(a) && isRectMark(b)) || (isImageMark(a) && isImageMark(b)) ? cornerMove(a, b) : 0
   return Math.max(corner, cornersMove(a, b))
 }
 
@@ -232,7 +231,7 @@ const drawsNone = (v: string | undefined): v is undefined | "none" => v === unde
  * fill); none for any other mark.
  */
 const fillOf = (scene: Scene.Scene, mark: Mark): string | undefined => {
-  const ink = mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
+  const ink = isTextMark(mark) ? "text" : isIconMark(mark) ? "text2" : undefined
   return mark.paint?.fill ?? (ink === undefined ? undefined : Record.has(scene.palette, ink) ? ink : "#000000")
 }
 

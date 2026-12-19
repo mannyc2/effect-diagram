@@ -4,6 +4,7 @@
  * the workbench's query parameters (`./workbench.ts`) read them.
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as JsonSchema from "effect/JsonSchema"
 import * as Option from "effect/Option"
@@ -120,10 +121,13 @@ const kindOf = (ast: SchemaAST.AST): Kind =>
     ? "list"
     : "text"
 
+/** Whether a check is a group of them. */
+const isFilterGroup = Data.taggedEnum<SchemaAST.Check<never>>().$is("FilterGroup")
+
 /** Whether a check, or one of a group's, is `Schema.isInt`'s (what `Schema.Int` and `Schema.Natural` carry). */
 const isIntCheck = (check: SchemaAST.Check<never>): boolean =>
   check.annotations?.representation?.id === "effect/schema/isInt" ||
-  (check._tag === "FilterGroup" && Array.some(check.checks, isIntCheck))
+  (isFilterGroup(check) && Array.some(check.checks, isIntCheck))
 
 /** Whether a number's schema takes whole numbers alone. */
 const isInteger = (ast: SchemaAST.AST): boolean =>

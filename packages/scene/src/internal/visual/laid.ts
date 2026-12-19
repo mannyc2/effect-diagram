@@ -6,6 +6,7 @@
  */
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import type * as Solver from "../../Solver.ts"
@@ -84,6 +85,12 @@ export type Leaf =
     readonly groups: ReadonlyArray<Scene.Group>
     readonly scope?: boolean | undefined
   }
+
+const { $is: shapeIs } = /*#__PURE__*/ Data.taggedEnum<Shape>()
+const { $is: leafIs } = /*#__PURE__*/ Data.taggedEnum<Leaf>()
+
+/** A shape's guard and a leaf's, by kind (each narrows). */
+export { leafIs, shapeIs }
 
 /** A connector's or callout's ends and options, resolved after every relation has run. */
 export type Link =

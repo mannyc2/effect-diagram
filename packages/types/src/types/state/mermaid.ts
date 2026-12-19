@@ -10,10 +10,14 @@ import * as Grammar from "@effect-diagram/grammar/Grammar"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { StateDiagram } from "./index.ts"
 import type { StateDiagram as Model } from "./model.ts"
+
+const { $is: ruleIs } = /*#__PURE__*/ Data.taggedEnum<Layout.Rule>()
+const isGroupRule = /*#__PURE__*/ ruleIs("Group")
 
 type St = R.Mut<Model["states"][number]>
 type Note = R.Mut<NonNullable<Model["notes"]>[number]>
@@ -188,7 +192,7 @@ const write = (m: Model, w: Grammar.Writer, report: Grammar.Report): void => {
   const kids = R.groupBy(m.states, (st) => (st.parent && byId.has(st.parent) ? st.parent : ""))
   const moves = R.groupBy(m.transitions, (t) => scopeIds(m.states)(t.from, t.to))
   const dirs = new Map(
-    Array.flatMap(m.layout?.rules ?? [], (r) => (r._tag === "Group" ? [[r.group, r.direction]] : []))
+    Array.flatMap(m.layout?.rules ?? [], (r) => (isGroupRule(r) ? [[r.group, r.direction]] : []))
   )
   const end = (id: string, scope: string, last: boolean) => {
     const st = byId.get(id)
@@ -336,7 +340,7 @@ export const grammar: Grammar.Grammar<Model> = /*#__PURE__*/ (() =>
       const held = new Set(Array.map(m.states, (st) => st.id))
       return R.graphFront(m, "states", (id) =>
         held.has(id), (r) =>
-        r._tag === "Group" && r.direction !== undefined && held.has(r.group))
+        isGroupRule(r) && r.direction !== undefined && held.has(r.group))
     },
     write
   }))()

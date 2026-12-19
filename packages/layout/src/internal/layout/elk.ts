@@ -8,6 +8,7 @@ import * as Observe from "@effect-diagram/doc/Observe"
 import * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
@@ -45,6 +46,10 @@ export const capabilities: Solver.Capabilities = {
   incremental: false,
   deterministic: true
 }
+
+/** A contract rule that fixes a node's ports (`PortConstraint`), told by tag; the guard is taken once, here. */
+const { $is: isContractRule } = /*#__PURE__*/ Data.taggedEnum<Solver.LayoutRule>()
+const isPortConstraint = /*#__PURE__*/ isContractRule("PortConstraint")
 
 /** A port's id in ELK's graph, where port ids are global. */
 const portId = (node: string, port: string): string => `${node}\u0000${port}`
@@ -126,7 +131,7 @@ export const graphOf = (request: Solver.LayoutRequest): unknown => {
   const algorithm = ALGORITHMS[request.kind] ?? "layered"
   const previous = Option.getOrUndefined(Option.flatten(Option.fromNullishOr(request.previous)))
   const modes = new Map(
-    Array.flatMap(request.rules ?? [], (r) => r._tag === "PortConstraint" ? [[r.node, r.mode] as const] : [])
+    Array.flatMap(request.rules ?? [], (r) => isPortConstraint(r) ? [[r.node, r.mode] as const] : [])
   )
   const parentOf = parentsOf(request)
   const parents = new Set(parentOf.values())

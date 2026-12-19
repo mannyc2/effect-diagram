@@ -9,8 +9,10 @@ import * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import { mermaid } from "effect-diagram/types/flowchart/mermaid"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TestClock from "effect/testing/TestClock"
@@ -25,6 +27,14 @@ export const branches = (m: Model): boolean =>
     const to = Array.map(Array.filter(m.edges, (e) => e.from === d.id), (e) => e.to)
     return new Set(to).size === to.length
   })
+
+/** Whether the pointer is dragging a part, the drag offering a state to drop on. */
+const isDragging = Data.taggedEnum<Board.Interaction>().$is("Dragging")
+
+/** The board's events, told apart by tag. */
+const { $is: isEvent } = Data.taggedEnum<Board.Event>()
+/** What the board told of a drop: the edit it made, or the edit it refused. */
+const isTold = Predicate.or(isEvent("Edited"), isEvent("Refused"))
 
 /** Holds the end of an edge's arrow, carries it to where the drag offers `choice`, and lets go there. */
 export const reconnect = (edge: string, choice: string) =>
@@ -51,7 +61,7 @@ export const reconnect = (edge: string, choice: string) =>
       for (let x = 0; x < scene.width && place === undefined; x += 16) {
         yield* s.move({ x, y })
         const { interaction } = yield* s.state
-        if (interaction._tag === "Dragging" && Option.getOrUndefined(interaction.preview.choice)?.key === choice) {
+        if (isDragging(interaction) && Option.getOrUndefined(interaction.preview.choice)?.key === choice) {
           place = { x, y }
         }
       }
@@ -59,13 +69,11 @@ export const reconnect = (edge: string, choice: string) =>
     if (place === undefined) return yield* Effect.die(new Error(`the drag offers no ${choice}`))
     yield* s.release(place)
     const after = yield* s.state
-    const told = Array.filter(yield* s.events, (e): e is Extract<Board.Event, { _tag: "Edited" | "Refused" }> =>
-      e._tag === "Edited" || e._tag === "Refused")
+    const told = Array.filter(yield* s.events, isTold)
     return {
       version: after.version,
       told,
-      from: Array.filter(after.model.edges, (e) =>
-        e.from === "stale")
+      from: Array.filter(after.model.edges, (e) => e.from === "stale")
     }
   }).pipe(
     Effect.scoped,

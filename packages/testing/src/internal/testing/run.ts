@@ -21,6 +21,7 @@ import * as Cache from "effect/Cache"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Exit from "effect/Exit"
@@ -35,6 +36,7 @@ import * as Schema from "effect/Schema"
 import * as Tracer from "effect/Tracer"
 import { arbitrary, type LawOptions, type LawResult } from "../../testing/models.ts"
 import { encodeResult } from "./doc.ts"
+import { isTooLarge, isWideEvent } from "./tags.ts"
 
 /** The models a law checks before any it draws: those given, salvaged, else the type's guide example if it decodes. */
 export const given = <M, E>(diagram: Diagram.Diagram<M, E>, options: LawOptions | undefined): ReadonlyArray<M> => {
@@ -168,7 +170,7 @@ const counting = (inner: Observe.Sink, seen: { draws: number }): Observe.Sink =>
   const draws: Observe.Sink = {
     mask: inner.mask & Observe.WIDE,
     emit: (event) => {
-      if (event._tag === "WideEvent" && event.unit === DRAW) seen.draws += 1
+      if (isWideEvent(event) && event.unit === DRAW) seen.draws += 1
     }
   }
   return Observe.tee([inner, draws]) ?? inner
@@ -258,12 +260,16 @@ const total = <A, R>(
     })
 }
 
+/** Why a property failed, told apart by tag: it threw a `Broken` (`PropertyError`), or returned false. Taken once, here. */
+const { $is: isPropertyFailure } = /*#__PURE__*/ Data.taggedEnum<Arbitrary.PropertyFailure<Broken>>()
+const isPropertyError = /*#__PURE__*/ isPropertyFailure("PropertyError")
+
 /** A check's outcome as a law's result: its shrunk counterexample, why, and the token that replays it. */
 const resultOf = <A>(law: string, r: Arbitrary.CheckResult<A, Broken>): LawResult =>
   Match.valueTags(r, {
     Passed: (): LawResult => passed(law),
     Falsified: (f): LawResult => {
-      const why = f.failure._tag === "PropertyError"
+      const why = isPropertyError(f.failure)
         ? f.failure.error
         : { at: f.shrunkInput, message: "returned false" }
       return { ...failed(law, why.at, why.message), replay: f.replay }
@@ -361,7 +367,7 @@ export const overModelsWith = <M, E, A, R>(
 
 /** A failure's problems in one line. */
 export const explain = (e: Problem.DiagramError): string =>
-  e.reason._tag === "TooLarge"
+  isTooLarge(e.reason)
     ? `${e.reason.actual} ${e.reason.limit}, past ${e.reason.max}`
     : Array.join(Array.map(e.reason.problems, (p) => `${p.code} at ${p.at || "/"}: ${p.message}`), "; ")
 

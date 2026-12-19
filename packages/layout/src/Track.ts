@@ -8,7 +8,7 @@
  */
 import * as Array from "effect/Array"
 import type * as Layout from "./internal/layout/layoutTypes.ts"
-import { clampSize, resize, type SizeRule } from "./internal/layout/place.ts"
+import { clampSize, isGap, isNudge, isOrder, isSize, resize, type SizeRule } from "./internal/layout/place.ts"
 
 /** Where an item sits on one axis: on a line (centred, or beside it) or between two lines. */
 export type Span =
@@ -161,7 +161,7 @@ export const solve = (
   const nudges: Array<{ readonly names: ReadonlyArray<string>; readonly dx: number; readonly dy: number }> = []
   // Pass 1: resolve all `Order` rules before `Gap` reads numeric line indices.
   Array.forEach(rules, (rule, index) => {
-    if (rule._tag !== "Order" || rule.by !== undefined) return
+    if (!isOrder(rule) || rule.by !== undefined) return
     const named = names(rule.targets)
     const which: ReadonlyArray<Axis> = rule.axis === undefined
       ? ["x", "y"]
@@ -179,21 +179,21 @@ export const solve = (
   })
   // Pass 2: Size (merged), Gap (against final line order), Nudge (deduped), and unhonored rules.
   Array.forEach(rules, (rule, index) => {
-    if (rule._tag === "Order" && rule.by === undefined) return
+    if (isOrder(rule) && rule.by === undefined) return
     const named = "targets" in rule ? names(rule.targets) : []
     const entry = { rule, index }
-    if (rule._tag === "Size") {
+    if (isSize(rule)) {
       const hit = [...new Set(Array.filter(named, (n) => placedIds.has(n)))]
       if (hit.length === 0) unmet.push(entry)
       for (const n of hit) sized.set(n, [...(sized.get(n) ?? []), rule])
-    } else if (rule._tag === "Gap") {
+    } else if (isGap(rule)) {
       const list = axes[rule.axis]
       const at = (id: string) => list.indexOf(names([id])[0] ?? id)
       const a = at(rule.from)
       const b = at(rule.to)
       if (a < 0 || b <= a || !Number.isFinite(rule.min) || rule.min < 0) unmet.push(entry)
       else needs[rule.axis].push({ a, b, w: rule.min })
-    } else if (rule._tag === "Nudge") {
+    } else if (isNudge(rule)) {
       const hit = [...new Set(Array.filter(named, (n) => placedIds.has(n) || lineSet.x.has(n) || lineSet.y.has(n)))]
       if (hit.length === 0) unmet.push(entry)
       else nudges.push({ names: hit, dx: finiteOr(rule.dx, em), dy: finiteOr(rule.dy, em) })

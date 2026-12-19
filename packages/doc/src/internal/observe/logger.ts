@@ -14,6 +14,7 @@
  */
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import * as Formatter from "effect/Formatter"
@@ -23,7 +24,7 @@ import * as Record from "effect/Record"
 import * as References from "effect/References"
 import * as Scope from "effect/Scope"
 import * as String from "effect/String"
-import { activeSpan, Current, fiberIdOf, linkIn } from "./current.ts"
+import { activeSpan, Current, fiberIdOf, isSpan, linkIn } from "./current.ts"
 import { clockOf } from "./ring.ts"
 import { subsystemOf } from "./subsystem.ts"
 import * as Types from "./types.ts"
@@ -67,7 +68,7 @@ export const correlatedLogger: Logger.Logger<unknown, CorrelatedLine> = /*#__PUR
   }
   const span = activeSpan(options.fiber.context)
   const said = base.annotations[SUBSYSTEM]
-  const subsystem = Predicate.isString(said) ? said : span?._tag === "Span" ? subsystemOf(span.name) : undefined
+  const subsystem = Predicate.isString(said) ? said : isSpan(span) ? subsystemOf(span.name) : undefined
   const named = subsystem === undefined ? line : { ...line, subsystem }
   return span === undefined
     ? named
@@ -190,10 +191,14 @@ export const flightRecorderErrorReporter = (options?: {
     if (options?.freeze === true) sink.freeze?.(`failure: ${error.name}`)
   })
 
+/** A scope's states, told apart by tag: `Open` holds finalizers. Taken from the proxy once, here. */
+const { $is: isScopeState } = /*#__PURE__*/ Data.taggedEnum<Scope.Scope["state"]>()
+const isOpen = /*#__PURE__*/ isScopeState("Open")
+
 /** The finalizers an open scope holds. */
 const finalizersOf = (scope: Scope.Scope): number => {
   const state = scope.state
-  if (state._tag !== "Open") return 0
+  if (!isOpen(state)) return 0
   return (state.finalizer === undefined ? 0 : 1) + (state.finalizers?.size ?? 0)
 }
 

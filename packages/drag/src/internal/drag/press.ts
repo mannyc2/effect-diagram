@@ -25,6 +25,22 @@ import {
 } from "./memory.ts"
 import type { Keyed, WrittenNode } from "./nodes.ts"
 import type { VarySolverShape } from "./services.ts"
+import {
+  isBetween,
+  isChaining,
+  isClosest,
+  isCustom,
+  isDropTarget,
+  isDuring,
+  isFixed,
+  isFloating,
+  isOnDrop,
+  isPointTarget,
+  isSwitch,
+  isTransition,
+  isVary,
+  isWhenFar
+} from "./tags.ts"
 
 type Point = Scene.Point
 
@@ -57,7 +73,7 @@ const targetsOf = <M, A>(list: ReadonlyArray<Leaf<M, A>>): Scene.Scene => ({
   ...Scene.empty(0, 0),
   marks: Array.flatMap(list, (leaf): ReadonlyArray<Scene.Mark> => {
     const g = leaf.geom
-    const box = g._tag === "Point"
+    const box = isPointTarget(g)
       ? g.eff === undefined ? undefined : { x: g.eff.x, y: g.eff.y, width: 0, height: 0 }
       : g.eff?.box
     return box === undefined ? [] : [{ _tag: "Rect", id: leaf.key, role: "node", ...box }]
@@ -86,55 +102,40 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
       status: { _tag: "Pending" }
     })
   const walk = (s: Keyed<M, A>, blended: boolean): void => {
-    switch (s._tag) {
-      case "Fixed":
-      case "Switch": {
-        const known = leaves.get(s.state.key)
-        if (known !== undefined) return void (known.blended ||= blended)
-        const eff = s._tag === "Fixed" ? s.guess : undefined
-        return addLeaf(
-          s.state,
-          { _tag: "Point", target: undefined, eff },
-          blended,
-          s._tag === "Switch" ? s.follow : undefined
-        )
-      }
-      case "DropTarget": {
-        if (leaves.has(s.state.key)) return
-        const start = zoneOf(scene, s.zone)
-        const geom = {
-          _tag: "Zone",
-          zone: s.zone,
-          zoneIn: s.in,
-          start,
-          drawn: s.in === "start" ? start : undefined,
-          eff: start,
-          over: undefined,
-          reach: undefined
-        } as const
-        return addLeaf(s.state, geom, false)
-      }
-      case "Vary":
-        return void varies.set(s.id, varyOf(s, start))
-      case "Closest":
-      case "Custom":
-        return Array.forEach(s.nodes, (c) => walk(c, blended))
-      case "Between":
-        return Array.forEach(s.nodes, (c) => walk(c, true))
-      case "WhenFar":
-        walk(s.node, blended)
-        return walk(s.background, blended)
-      case "Chaining":
-        chains = true
-        return walk(s.node, blended)
-      case "Floating":
-      case "OnDrop":
-      case "During":
-      case "Transition":
-        return walk(s.node, blended)
-      default:
-        return s satisfies never
+    if (isFixed(s) || isSwitch(s)) {
+      const known = leaves.get(s.state.key)
+      if (known !== undefined) return void (known.blended ||= blended)
+      const eff = isFixed(s) ? s.guess : undefined
+      return addLeaf(s.state, { _tag: "Point", target: undefined, eff }, blended, isSwitch(s) ? s.follow : undefined)
     }
+    if (isDropTarget(s)) {
+      if (leaves.has(s.state.key)) return
+      const start = zoneOf(scene, s.zone)
+      const geom = {
+        _tag: "Zone",
+        zone: s.zone,
+        zoneIn: s.in,
+        start,
+        drawn: s.in === "start" ? start : undefined,
+        eff: start,
+        over: undefined,
+        reach: undefined
+      } as const
+      return addLeaf(s.state, geom, false)
+    }
+    if (isVary(s)) return void varies.set(s.id, varyOf(s, start))
+    if (isClosest(s) || isCustom(s)) return Array.forEach(s.nodes, (c) => walk(c, blended))
+    if (isBetween(s)) return Array.forEach(s.nodes, (c) => walk(c, true))
+    if (isWhenFar(s)) {
+      walk(s.node, blended)
+      return walk(s.background, blended)
+    }
+    if (isChaining(s)) {
+      chains = true
+      return walk(s.node, blended)
+    }
+    if (isFloating(s) || isOnDrop(s) || isDuring(s) || isTransition(s)) return walk(s.node, blended)
+    return s satisfies never
   }
   walk(o.root, false)
   const list = [...leaves.values()]
@@ -173,7 +174,8 @@ export const press = <M, A>(o: PressOptions<M, A>): Memory<M, A> => {
   }
   // The start's own state, unguessed, found by its check: drawn as the press's scene, its target the grabbed point.
   for (const leaf of list) {
-    if (leaf.geom._tag === "Point" && leaf.geom.eff === undefined && checked(memory, leaf) && leaf.same) break
+    const g = leaf.geom
+    if (isPointTarget(g) && g.eff === undefined && checked(memory, leaf) && leaf.same) break
   }
   if (o.decide) memory.shown = decide(memory, at, { commit: true, hold: false })
   return memory

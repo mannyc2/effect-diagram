@@ -6,6 +6,7 @@
  * same, and a continuous state's scene within half a screen px).
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
@@ -343,9 +344,20 @@ type Landing =
   | { readonly _tag: "AsAsked" }
   | { readonly _tag: "AtStop"; readonly name: string; readonly pick: (waiting: number) => number }
 
+/** How a landing lets the renders through, told apart by tag. */
+const { $is: isLanding, $match: matchLanding } = /*#__PURE__*/ Data.taggedEnum<Landing>()
+
+/** Renders landing as the drag asks for them. */
+const isAsAsked = /*#__PURE__*/ isLanding("AsAsked")
+
+/** Renders held till the stop, let through there one at a time. */
+const isAtStop = /*#__PURE__*/ isLanding("AtStop")
+
 /** How a landing lets the renders through, for a counterexample. */
-const howOf = (landing: Landing): string =>
-  landing._tag === "AsAsked" ? "landing as asked" : `held till the stop and let through ${landing.name}`
+const howOf = /*#__PURE__*/ matchLanding({
+  AsAsked: () => "landing as asked",
+  AtStop: (landing) => `held till the stop and let through ${landing.name}`
+})
 
 /**
  * Lets the renders held till the stop `at` through there one at a time, as `pick` says, a sample at the stop after
@@ -376,12 +388,12 @@ const landAtStop = <S, A, R, E>(
  * says. The settled preview, and the most renders that waited at once when one was let through at the stop.
  */
 const arrival = <S, A, R, E>(ctx: Ctx<S, A, R, E>, at: Point, tour: Point, landing: Landing) =>
-  session(ctx, { opened: landing._tag === "AsAsked" }, (run) =>
+  session(ctx, { opened: isAsAsked(landing) }, (run) =>
     Effect.gen(function*() {
       let most = 0
       const pick = (waiting: number) => {
         most = Math.max(most, waiting)
-        return landing._tag === "AtStop" ? landing.pick(waiting) : 0
+        return isAtStop(landing) ? landing.pick(waiting) : 0
       }
       yield* walk(run, line(pressAt(ctx), at, 6), HZ120)
       yield* landAtStop(ctx, run, at, pick)
@@ -442,6 +454,6 @@ export const order = <S, A, R, E>(ctx: Ctx<S, A, R, E>) =>
         const { end, most } = yield* arrival(ctx, at, tour, landing)
         for (const before of ends) yield* agree(ctx, at, [howOf(landing), end], before)
         ends.push([howOf(landing), end])
-        if (landing._tag === "AtStop" && most <= 1) break
+        if (isAtStop(landing) && most <= 1) break
       }
     }), { concurrency: 1, discard: true })

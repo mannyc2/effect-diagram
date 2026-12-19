@@ -23,7 +23,7 @@ export const edit = Result.getOrThrow(Schema.decodeUnknownResult(Document.Edit)(
 
 /** A diagram block that reads, and that salvage and the checks leave without an error. */
 const checksClean = (b: Page.Block): boolean => {
-  if (b._tag !== "diagram" && b._tag !== "example") return false
+  if (!Page.isSourced(b)) return false
   const type = b.diagram.type !== undefined && isKey(b.diagram.type) ? b.diagram.type : undefined
   return Array.every(prepare(b.diagram.format, b.diagram.text, type).found, (p) => p.severity !== "error")
 }

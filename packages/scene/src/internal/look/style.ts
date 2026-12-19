@@ -20,6 +20,7 @@ import * as Struct from "effect/Struct"
 import * as Color from "../../Color.ts"
 import { lies } from "../scene/lint.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
+import { isGlyph, isImage, isPath, isText } from "../scene/sceneTypes.ts"
 import { ordered, styler } from "./look.ts"
 import type * as Look from "./lookTypes.ts"
 import { colorOf, schemesOf } from "./palettes.ts"
@@ -113,8 +114,8 @@ const shown = (c: unknown) => c !== undefined && c !== "none"
 const put = (p: Record<string, unknown>, k: string, v: unknown) => {
   if (v !== undefined) p[k] = v
 }
-const isLine = (m: Scene.Mark) => m._tag === "Path" && Array.every(m.outline.contours, (c) => !c.closed)
-const isShape = (m: Scene.Mark) => m._tag !== "Text" && m._tag !== "Icon" && m._tag !== "Image"
+const isLine = (m: Scene.Mark) => isPath(m) && Array.every(m.outline.contours, (c) => !c.closed)
+const isShape = (m: Scene.Mark) => !isGlyph(m) && !isImage(m)
 
 /** A mark no paint shows: one at opacity 0, or a shape with neither fill nor stroke (room, a press target). */
 const unseen = (m: Scene.Mark) =>
@@ -193,7 +194,7 @@ export const paint = (
     const ink = color === undefined && on.length > 0 && (m.paint?.fill === undefined || m.paint.fill === "text")
     return color === undefined && !ink ? m : { ...m, paint: { ...m.paint, fill: color ?? "ink" } }
   }
-  return { ...scene, marks: Array.map(painted, (m) => (m._tag === "Text" ? words(m) : m)) }
+  return { ...scene, marks: Array.map(painted, (m) => (isText(m) ? words(m) : m)) }
 }
 
 // ── What the cascade gave each mark, told to a sink ──────────────────────────

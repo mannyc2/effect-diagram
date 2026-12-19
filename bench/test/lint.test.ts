@@ -103,6 +103,29 @@ tester.run("layer-service-of", plugin.rules["layer-service-of"], {
   ]
 })
 
+tester.run("no-raw-tag-check", plugin.rules["no-raw-tag-check"], {
+  valid: [
+    "const a = Option.isSome(maybe);",
+    "const a = isCircle(shape);",
+    "const a = $match(shape, { Circle: () => 1, Square: () => 2 });",
+    "const a = cases[shape._tag](shape);",
+    "const a = left._tag === right._tag;",
+    "const a = shape.kind === \"Circle\";",
+    "const a = { _tag: \"Circle\" };",
+    "switch (shape.kind) { case \"Circle\": break; }"
+  ],
+  invalid: [
+    { code: "const a = shape._tag === \"Circle\";", errors: [{ messageId: "comparison" }] },
+    { code: "const a = \"None\" !== maybe._tag;", errors: [{ messageId: "comparison" }] },
+    { code: "const a = shape?._tag === \"Circle\";", errors: [{ messageId: "comparison" }] },
+    { code: "const a = shape[\"_tag\"] == `Circle`;", errors: [{ messageId: "comparison" }] },
+    {
+      code: "switch (shape._tag) { case \"Circle\": break; case \"Square\": break; }",
+      errors: [{ messageId: "switch" }]
+    }
+  ]
+})
+
 const optionNs = "import * as Option from \"effect/Option\";\n"
 
 tester.run("no-option-ternary", plugin.rules["no-option-ternary"], {

@@ -20,6 +20,7 @@ import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -34,12 +35,13 @@ import * as TxRef from "effect/TxRef"
 import type { Held, PointerSample, Preview, Rebased, RebaseDecision, Spec, Target } from "./dragTypes.ts"
 import { heldGlides, restTill, step } from "./glide.ts"
 import { FRAME_MS, type Kernel, type Status } from "./kernel.ts"
-import { type Frame, type Job, land, landBlend, landVary, next, nextModel, switched } from "./land.ts"
+import { type Frame, type Job, land, landBlend, landVary, matchJob, next, nextModel, switched } from "./land.ts"
 import { activeLeaf } from "./match.ts"
 import { grabIn, huddled, hyp, mainMark, type Memory, type OnScreen } from "./memory.ts"
 import type { Keys } from "./nodes.ts"
 import { heldOf, rebased, regenerated } from "./rebase.ts"
 import { holdOf, keptGrabOf, movesOutside, progressOf, type Reflow, reflowed } from "./reflow.ts"
+import { isLeaf, isVary } from "./tags.ts"
 import * as Trace from "./trace.ts"
 import { type Sample, track, velocityOf } from "./velocity.ts"
 import {
@@ -86,6 +88,25 @@ export interface Tick {
 
 /** What the actor's fibers post it. */
 export type Posted<S, A> = Landed<S, A> | Tick
+
+/** `Command` over the drag's state and action, for its matchers. */
+interface CommandDef extends Data.TaggedEnum.WithGenerics<2> {
+  readonly taggedEnum: Command<this["A"], this["B"]>
+}
+
+/** A command, told apart by tag. */
+const { $match: matchCommand } = /*#__PURE__*/ Data.taggedEnum<CommandDef>()
+
+/** `Posted` over the drag's state and action, for its matchers. */
+interface PostedDef extends Data.TaggedEnum.WithGenerics<2> {
+  readonly taggedEnum: Posted<this["A"], this["B"]>
+}
+
+/** What a fiber posted, told apart by tag. */
+const { $is: isPosted, $match: matchPosted } = /*#__PURE__*/ Data.taggedEnum<PostedDef>()
+
+/** A render's result. */
+const isLanded = /*#__PURE__*/ isPosted("Landed")
 
 /** Everything the actor and its session share: queues in, previews and status out. */
 export interface Channels<S, A> {
@@ -181,6 +202,15 @@ const EWMA_ALPHA = 0.3
 /** A drag ended, by a rebase or as an ended drag answers one. */
 const ABORT: RebaseDecision = { _tag: "Abort" }
 
+/** A rebase's decision, told apart by tag. */
+const { $is: isDecision } = /*#__PURE__*/ Data.taggedEnum<RebaseDecision>()
+
+/** The drag ends. */
+const isAbort = /*#__PURE__*/ isDecision("Abort")
+
+/** The spec is asked again at the drag's grab in the edit's scene. */
+const isRegenerate = /*#__PURE__*/ isDecision("Regenerate")
+
 /** How often the timer ticks a fade, a reflow or a glide on, ms: at least once a frame. */
 const TICK_MS = 16
 
@@ -211,18 +241,12 @@ const show = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, settled:
   })
 
 /** Whether a job still answers the match: the shown leaf's, the newest numbers a vary or a blend wants. */
-const wanted = <S, A>(m: Memory<S, A>, job: Job<S, A>): boolean => {
-  switch (job._tag) {
-    case "Leaf":
-      return activeLeaf(m.shown.active) === job.leaf
-    case "Vary":
-      return job.vary.wanted === job.params
-    case "Blend":
-      return job.blend.wanted === job.choice
-    default:
-      return job satisfies never
-  }
-}
+const wanted = <S, A>(m: Memory<S, A>, job: Job<S, A>): boolean =>
+  matchJob(job, {
+    Leaf: (j) => activeLeaf(m.shown.active) === j.leaf,
+    Vary: (j) => j.vary.wanted === j.params,
+    Blend: (j) => j.blend.wanted === j.choice
+  })
 
 /**
  * Whether the running render gives way to `job`: only for a job the match wants, over one it no longer does, and
@@ -237,31 +261,19 @@ const mayInterrupt = <S, A, R, E>(actor: Actor<S, A, R, E>, job: Job<S, A>, now:
 
 /** The model a job draws, checked; undefined where the target refuses it. */
 const modelOf = <S, A>(m: Memory<S, A>, job: Job<S, A>): S | undefined => {
-  switch (job._tag) {
-    case "Leaf":
-      return nextModel(m, job.leaf)
-    case "Vary":
-      return m.check(m.model, job.vary.node.state(job.params).action)?.next
-    case "Blend":
-      return m.check(m.model, job.choice.action)?.next
-    default:
-      return job satisfies never
-  }
+  // Told apart by guards: through `matchJob` the answer's type, unified, would no longer be `S`.
+  if (isLeaf(job)) return nextModel(m, job.leaf)
+  const action = isVary(job) ? job.vary.node.state(job.params).action : job.choice.action
+  return m.check(m.model, action)?.next
 }
 
 /** A job's render landed, or failed (`undefined`), into the memory. */
-const landJob = <S, A>(m: Memory<S, A>, job: Job<S, A>, scene: Scene.Scene | undefined): void => {
-  switch (job._tag) {
-    case "Leaf":
-      return land(m, job.leaf, scene)
-    case "Vary":
-      return landVary(m, job.vary, job.params, scene)
-    case "Blend":
-      return landBlend(job.blend, job.choice, scene)
-    default:
-      return job satisfies never
-  }
-}
+const landJob = <S, A>(m: Memory<S, A>, job: Job<S, A>, scene: Scene.Scene | undefined): void =>
+  matchJob(job, {
+    Leaf: (j) => land(m, j.leaf, scene),
+    Vary: (j) => landVary(m, j.vary, j.params, scene),
+    Blend: (j) => landBlend(j.blend, j.choice, scene)
+  })
 
 /**
  * A fiber let go: interrupted at once, its end never waited for, so a render that cannot be interrupted (or is slow to
@@ -541,7 +553,7 @@ const rebase = <S, A, R, E>(
       ? ABORT
       : (cmd.decide?.(held) ?? { _tag: "Regenerate" })
     // The decision is traced before what it causes (a reflow, a render), so the trace reads in the order it happened.
-    if (decision._tag === "Abort") {
+    if (isAbort(decision)) {
       if (actor.trace !== undefined) Trace.rebased(actor.trace, decision._tag, actor.epoch, held.choices.length)
       yield* emit(actor, ch, startPreview(actor, cmd.scene))
       actor.done = true
@@ -553,10 +565,10 @@ const rebase = <S, A, R, E>(
         actor.kernel.regrab
           ? actor.respec(cmd.state, cmd.scene, m.part)
           : actor.target.specAt(cmd.state, cmd.scene, m.part, m.pointer)
-      actor.memory = decision._tag === "Regenerate"
+      actor.memory = isRegenerate(decision)
         ? regenerated(m, cmd.state, cmd.scene, respec(), actor.keys)
         : rebased(m, cmd.state, cmd.scene, decision.keep)
-      if (decision._tag === "Regenerate") actor.stack = []
+      if (isRegenerate(decision)) actor.stack = []
       actor.origin = { state: cmd.state, scene: cmd.scene }
       actor.epoch++
       if (actor.trace !== undefined) Trace.rebased(actor.trace, decision._tag, actor.epoch, held.choices.length)
@@ -576,43 +588,44 @@ const rebase = <S, A, R, E>(
 const drop = <S, A, R, E>(actor: Actor<S, A, R, E>, choice: Option.Option<A>): Option.Option<A> =>
   Option.filter(choice, (action) => Option.isSome(actor.target.apply(actor.origin.state, action)))
 
+/** A drop: the newest move taken, the drag ended, and its choice applied from the start (`drop`), for its caller. */
+const dropCommand = <S, A, R, E>(
+  actor: Actor<S, A, R, E>,
+  ch: Channels<S, A>,
+  cmd: Extract<Command<S, A>, { readonly _tag: "Drop" }>
+) =>
+  Effect.gen(function*() {
+    yield* pendingMove(actor, ch)
+    const choice = Option.map(Option.fromUndefinedOr(choiceOf(actor.memory)), (c) => c.action)
+    actor.done = true
+    // An apply that throws at the drop ends the drag, the drop dying with the defect for its caller.
+    const dropped = Result.try(() => drop(actor, choice))
+    if (actor.trace !== undefined) {
+      const applied = Result.isSuccess(dropped) && Option.isSome(dropped.success)
+      Trace.dropped(actor.trace, actor.memory, actor.ewma, applied)
+      if (Result.isFailure(dropped)) Trace.died(actor.trace)
+    }
+    yield* Deferred.done(
+      cmd.reply,
+      Result.isSuccess(dropped) ? Exit.succeed(dropped.success) : Exit.die(dropped.failure)
+    )
+  })
+
 const command = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>, cmd: Command<S, A>) =>
   Effect.gen(function*() {
     actor.current = cmd
-    switch (cmd._tag) {
-      case "Drop": {
-        yield* pendingMove(actor, ch)
-        const choice = Option.map(Option.fromUndefinedOr(choiceOf(actor.memory)), (c) => c.action)
-        actor.done = true
-        // An apply that throws at the drop ends the drag, the drop dying with the defect for its caller.
-        const dropped = Result.try(() => drop(actor, choice))
-        if (actor.trace !== undefined) {
-          const applied = Result.isSuccess(dropped) && Option.isSome(dropped.success)
-          Trace.dropped(actor.trace, actor.memory, actor.ewma, applied)
-          if (Result.isFailure(dropped)) Trace.died(actor.trace)
-        }
-        yield* Deferred.done(
-          cmd.reply,
-          Result.isSuccess(dropped) ? Exit.succeed(dropped.success) : Exit.die(dropped.failure)
-        )
-        break
-      }
-      case "Cancel":
-        if (actor.trace !== undefined) Trace.cancelled(actor.trace, actor.memory, actor.ewma)
-        yield* emit(actor, ch, startPreview(actor, actor.origin.scene))
-        actor.done = true
-        yield* Deferred.succeed(cmd.reply, undefined)
-        break
-      case "Rebase":
-        yield* rebase(actor, ch, cmd)
-        break
-      case "Sync":
-        yield* pendingMove(actor, ch)
-        yield* Deferred.succeed(cmd.reply, undefined)
-        break
-      default:
-        cmd satisfies never
-    }
+    yield* matchCommand(cmd, {
+      Drop: (c) => dropCommand(actor, ch, c),
+      Cancel: (c) =>
+        Effect.gen(function*() {
+          if (actor.trace !== undefined) Trace.cancelled(actor.trace, actor.memory, actor.ewma)
+          yield* emit(actor, ch, startPreview(actor, actor.origin.scene))
+          actor.done = true
+          yield* Deferred.succeed(c.reply, undefined)
+        }),
+      Rebase: (c) => rebase(actor, ch, c),
+      Sync: (c) => Effect.andThen(pendingMove(actor, ch), Deferred.succeed(c.reply, undefined))
+    })
     actor.current = undefined
   })
 
@@ -622,20 +635,17 @@ const answerEnded = <S, A, R, E>(
   cmd: Command<S, A>,
   died: Exit.Exit<never> | undefined
 ): void => {
-  switch (cmd._tag) {
-    case "Drop":
-      return void Deferred.doneUnsafe(cmd.reply, died ?? Exit.succeed(Option.none()))
-    case "Cancel":
-    case "Sync":
-      return void Deferred.doneUnsafe(cmd.reply, died ?? Exit.void)
-    case "Rebase": {
-      if (died !== undefined) return void Deferred.doneUnsafe(cmd.reply, died)
+  const ended = (reply: Deferred.Deferred<void>) => void Deferred.doneUnsafe(reply, died ?? Exit.void)
+  matchCommand(cmd, {
+    Drop: (c) => void Deferred.doneUnsafe(c.reply, died ?? Exit.succeed(Option.none())),
+    Cancel: (c) => ended(c.reply),
+    Sync: (c) => ended(c.reply),
+    Rebase: (c) => {
+      if (died !== undefined) return void Deferred.doneUnsafe(c.reply, died)
       const rebased: Rebased<A> = { held: heldOf(actor.memory, actor.latest), decision: ABORT, epoch: actor.epoch }
-      return void Deferred.doneUnsafe(cmd.reply, Exit.succeed(rebased))
+      return void Deferred.doneUnsafe(c.reply, Exit.succeed(rebased))
     }
-    default:
-      return cmd satisfies never
-  }
+  })
 }
 
 /**
@@ -699,11 +709,11 @@ const life = <S, A, R, E>(actor: Actor<S, A, R, E>, ch: Channels<S, A>): Effect.
       if (Option.isSome(posted)) {
         // Fast renders (< Kernel.Budget.sliceMs) finish synchronously inside FiberHandle.run and post straight back
         // without parking on ch.bell; yield before starting the next landed render once a slice has elapsed.
-        if (posted.value._tag === "Landed" && clock.monotonicTimeNanosUnsafe() - sliceStart >= SLICE_NS) {
+        if (isLanded(posted.value) && clock.monotonicTimeNanosUnsafe() - sliceStart >= SLICE_NS) {
           yield* Effect.yieldNow
           sliceStart = clock.monotonicTimeNanosUnsafe()
         }
-        yield* posted.value._tag === "Tick" ? ticked(actor, ch) : landed(actor, ch, posted.value)
+        yield* matchPosted(posted.value, { Tick: () => ticked(actor, ch), Landed: (l) => landed(actor, ch, l) })
         continue
       }
       const move = yield* Queue.poll(ch.moves)

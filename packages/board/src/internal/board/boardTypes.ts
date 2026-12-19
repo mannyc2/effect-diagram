@@ -10,6 +10,7 @@ import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Camera from "@effect-diagram/scene/Camera"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 import type * as Inspectable from "effect/Inspectable"
 import type * as Optic from "effect/Optic"
@@ -40,6 +41,11 @@ export type Change<M> =
 
 /** The page's answer to a change: it lands, or it is refused for a reason (a `Refused` event). */
 export type AcceptResult = { readonly _tag: "Accept" } | { readonly _tag: "Reject"; readonly reason: string }
+
+/** The page's answers, told apart by tag. */
+export const { $is: isAcceptResult } = /*#__PURE__*/ Data.taggedEnum<AcceptResult>()
+/** Whether the page refused a change. */
+export const isRejected = /*#__PURE__*/ isAcceptResult("Reject")
 
 export type Event =
   | {

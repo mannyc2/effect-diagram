@@ -8,6 +8,7 @@
  * subtree's names are seen only from inside it.
  */
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Equal from "effect/Equal"
 import * as Hash from "effect/Hash"
 import * as Inspectable from "effect/Inspectable"
@@ -141,9 +142,18 @@ export interface Surround extends Relation {
 /** Any relation this package makes. */
 type AnyRelation = Align | Distribute | Surround
 
+const { $is: relationIs } = /*#__PURE__*/ Data.taggedEnum<AnyRelation>()
+
+/** An align relation. */
+export const isAlign = /*#__PURE__*/ relationIs("Align")
+/** A distribute relation. */
+export const isDistribute = /*#__PURE__*/ relationIs("Distribute")
+
 /** Whether a relation is one of the kinds this module makes. */
-export const isAnyRelation = (r: Relation): r is AnyRelation =>
-  r._tag === "Align" || r._tag === "Distribute" || r._tag === "Surround"
+export const isAnyRelation = /*#__PURE__*/ Predicate.or(
+  /*#__PURE__*/ Predicate.or(isAlign, isDistribute),
+  /*#__PURE__*/ relationIs("Surround")
+)
 
 const relation = <R extends AnyRelation>(
   fields: Omit<R, typeof RelationTypeId | "toJSON" | "toString" | typeof Inspectable.NodeInspectSymbol>

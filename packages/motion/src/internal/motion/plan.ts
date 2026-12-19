@@ -8,6 +8,7 @@ import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
@@ -31,21 +32,22 @@ export interface PlanOptions {
   readonly seed?: string | undefined
 }
 
+/** A script's mistake as its problem's code and message. */
+const codeAndMessage = /*#__PURE__*/ Match.typeTags<
+  ScriptError,
+  readonly [code: Problem.Problem["code"], message: string]
+>()({
+  UnknownPart: (error) => ["script/unknown-part", `The page has no part "${error.part}".`],
+  UnknownPose: (error) => ["script/unknown-pose", `The actor has no pose "${error.pose}".`],
+  UnknownWay: (error) => ["script/unknown-way", `The actor's manner has no way "${error.way}".`],
+  UnknownFact: (error) => ["script/unknown-fact", `The actor doesn't understand "${error.fact}".`],
+  Unreachable: (error) => ["script/unreachable", `The state can't be reached: ${error.reason}.`],
+  InvalidState: (error) => ["script/invalid-state", `The fact makes a state that doesn't hold: ${error.reason}.`]
+})
+
 const problemOf = (error: ScriptError, at: string): Problem.Problem => {
-  switch (error._tag) {
-    case "UnknownPart":
-      return Problem.make("script/unknown-part", at, `The page has no part "${error.part}".`)
-    case "UnknownPose":
-      return Problem.make("script/unknown-pose", at, `The actor has no pose "${error.pose}".`)
-    case "UnknownWay":
-      return Problem.make("script/unknown-way", at, `The actor's manner has no way "${error.way}".`)
-    case "UnknownFact":
-      return Problem.make("script/unknown-fact", at, `The actor doesn't understand "${error.fact}".`)
-    case "Unreachable":
-      return Problem.make("script/unreachable", at, `The state can't be reached: ${error.reason}.`)
-    case "InvalidState":
-      return Problem.make("script/invalid-state", at, `The fact makes a state that doesn't hold: ${error.reason}.`)
-  }
+  const [code, message] = codeAndMessage(error)
+  return Problem.make(code, at, message)
 }
 
 /** When an entry's fact is said: its time, its word's, or none (after the fact before it). */
@@ -486,7 +488,7 @@ const planFact = /*#__PURE__*/ Effect.fnUntraced(function*<S, F, R>(
 /** Ends the hold running on the body track at `time`, the state held there until then (its idle and ride included). */
 const holdUntil = /*#__PURE__*/ Effect.fnUntraced(function*<S, R>(st: State<S, R>, time: number) {
   const last = st.rows.body.at(-1)
-  if (last === undefined || last._tag !== "Hold") return
+  if (last === undefined || !Tracks.isHold(last)) return
   st.rows.body[st.rows.body.length - 1] = { ...last, end: time }
   if (time > last.start && last.rest !== undefined && (st.idle !== undefined || st.ride !== undefined)) {
     const idled = yield* Tracks.evaluate(last, time, st.idle, st.line)

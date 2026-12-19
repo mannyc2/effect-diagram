@@ -93,16 +93,16 @@ const LONGEST: Readonly<Record<Kind, number>> = {
   react: 1100
 }
 
+/** How long a step holds past its move, in ms: a point's or a become's hold, a line said, a wait. */
+const heldFor: (s: Step) => number = /*#__PURE__*/ Step.matchOrElse({
+  point: (s) => s.hold ?? 900,
+  become: (s) => s.hold ?? 900,
+  say: (s) => sayLength(s.text),
+  wait: (s) => s.ms
+}, () => 0)
+
 /** The longest each step can take, in ms: every verb caps its own length, so this bound needs no layout. */
-export const longest = (s: Step): number =>
-  LONGEST[s._tag] +
-  (s._tag === "point" || s._tag === "become"
-    ? s.hold ?? 900
-    : s._tag === "say"
-    ? sayLength(s.text)
-    : s._tag === "wait"
-    ? s.ms
-    : 0)
+export const longest = (s: Step): number => LONGEST[s._tag] + heldFor(s)
 
 /** How long a line is said: long enough to read. */
 export const sayLength = (text: string): number => Math.min(7000, 900 + 45 * text.length)
@@ -148,31 +148,35 @@ const undecoded = (issue: SchemaIssue.Issue): ReadonlyArray<Problem> =>
     fix: x.message
   }))
 
+/** Anchors with their paths: what `named` gives. */
+type Named = ReadonlyArray<readonly [string, string]>
+
 /** The anchors a step names, with their paths. */
-export const named = (s: Step, i: number): ReadonlyArray<readonly [string, string]> => {
+export const named = (s: Step, i: number): Named => {
   const p = `/steps/${i}`
-  switch (s._tag) {
-    case "go":
-      return [[`${p}/to`, s.to]]
-    case "trace":
-      return [[`${p}/path`, s.path]]
-    case "look":
-      return s.at === "reader" ? [] : [[`${p}/at`, s.at]]
-    case "point":
-    case "press":
-      return [[`${p}/at`, s.at]]
-    case "drag":
-      return [[`${p}/part`, s.part], [`${p}/into`, s.into]]
-    case "become":
-      return [[`${p}/mark`, s.mark]]
-    case "split":
-      return Array.map(s.to, (a, j) => [`${p}/to/${j}`, a] as const)
-    case "merge":
-      return s.at === undefined ? [] : [[`${p}/at`, s.at]]
-    default:
-      return []
-  }
+  return Step.matchOrElse(s, {
+    go: (x): Named => [[`${p}/to`, x.to]],
+    trace: (x): Named => [[`${p}/path`, x.path]],
+    look: (x): Named => (x.at === "reader" ? [] : [[`${p}/at`, x.at]]),
+    point: (x): Named => [[`${p}/at`, x.at]],
+    press: (x): Named => [[`${p}/at`, x.at]],
+    drag: (x): Named => [[`${p}/part`, x.part], [`${p}/into`, x.into]],
+    become: (x): Named => [[`${p}/mark`, x.mark]],
+    split: (x): Named => Array.map(x.to, (a, j) => [`${p}/to/${j}`, a] as const),
+    merge: (x): Named => (x.at === undefined ? [] : [[`${p}/at`, x.at]])
+  }, (): Named => [])
 }
+
+/** Whether a step builds a drawn block. */
+const isDraw = /*#__PURE__*/ Step.isAnyOf(["draw"])
+/** Whether a step plays an edit. */
+const isEdit = /*#__PURE__*/ Step.isAnyOf(["edit"])
+/** Whether a step splits the character into pieces. */
+const isSplit = /*#__PURE__*/ Step.isAnyOf(["split"])
+/** Whether a step merges the character's pieces back. */
+const isMerge = /*#__PURE__*/ Step.isAnyOf(["merge"])
+/** Whether a step may play while the character is split: a wait, a line said, or the merge. */
+const playsSplit = /*#__PURE__*/ Step.isAnyOf(["wait", "say", "merge"])
 
 /** Checks steps against what a page has. */
 export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = false): ReadonlyArray<Problem> => {
@@ -182,23 +186,23 @@ export const checkSteps = (steps: ReadonlyArray<Step>, known: Known, scroll = fa
     for (const [path, a] of named(s, i)) {
       if (!anchors.has(a)) out.push({ code: "unknown-anchor", path, fix: fixFor(a, known.anchors) })
     }
-    if (s._tag === "draw" && !known.blocks.includes(s.block)) {
+    if (isDraw(s) && !known.blocks.includes(s.block)) {
       out.push({ code: "unknown-block", path: `/steps/${i}/block`, fix: fixFor(s.block, known.blocks) })
     }
-    if (s._tag === "edit" && !known.edits.includes(s.edit)) {
+    if (isEdit(s) && !known.edits.includes(s.edit)) {
       out.push({ code: "unknown-edit", path: `/steps/${i}/edit`, fix: fixFor(s.edit, known.edits) })
     }
-    if (s._tag === "edit" && scroll) {
+    if (isEdit(s) && scroll) {
       out.push({ code: "scroll-edit", path: `/steps/${i}`, fix: "an edit plays only when pressed: drop the clock" })
     }
   })
   // Split, the character is its pieces: they can wait and speak, and nothing else plays until they merge.
   let split = false
   Array.forEach(steps, (s, i) => {
-    if (split && s._tag !== "wait" && s._tag !== "say" && s._tag !== "merge") {
+    if (split && !playsSplit(s)) {
       out.push({ code: "split-open", path: `/steps/${i}`, fix: "merge first: put a merge step before it" })
     }
-    split = s._tag === "split" || (split && s._tag !== "merge")
+    split = isSplit(s) || (split && !isMerge(s))
   })
   if (split) {
     out.push({ code: "split-open", path: `/steps/${steps.length - 1}`, fix: "end whole: put a merge step last" })

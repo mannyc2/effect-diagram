@@ -29,6 +29,7 @@ import * as Compose from "../internal/kits/compose.ts"
 import type { Box } from "../internal/kits/dodge.ts"
 import { fontOf, lines, quarter, text as markText } from "../internal/kits/draw.ts"
 import { type Named, targetsOf } from "../internal/kits/rules.ts"
+import { isText } from "../internal/kits/tags.ts"
 
 /** Standard LR/TB responsive pair (`wide` then `narrow`, neither tightening). */
 export const wideNarrow = <M>(needs?: Fit.Form<M>["needs"]): ReadonlyArray<Fit.Form<M>> => [
@@ -268,7 +269,7 @@ export const scene = (
   Effect.map(Compose.compose(type, drawn, more.env, more.boxes), (marks) => {
     let small = 0
     for (const m of marks) {
-      if (m._tag === "Text" && Array.some(m.lines, (l) => l !== "")) {
+      if (isText(m) && Array.some(m.lines, (l) => l !== "")) {
         small = small === 0
           ? m.font.size
           : Math.min(small, m.font.size)

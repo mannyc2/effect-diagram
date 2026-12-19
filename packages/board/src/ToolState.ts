@@ -14,8 +14,11 @@
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
+import * as Predicate from "effect/Predicate"
 import { past } from "./internal/board/space.ts"
+import { isInput } from "./internal/stage/stageTypes.ts"
 import type { Input, Running, Tool } from "./Stage.ts"
 
 export type {
@@ -47,6 +50,15 @@ export interface Active<Ctx> {
   readonly path: ReadonlyArray<string>
   readonly context: Ctx
 }
+
+/** A transition at any context, so its guards narrow each state's answer. */
+interface TransitionOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: ToolTransition<this["A"]>
+}
+
+const { $is: isTransition } = /*#__PURE__*/ Data.taggedEnum<TransitionOf>()
+const isEnter = /*#__PURE__*/ isTransition("Enter")
+const isExit = /*#__PURE__*/ isTransition("Exit")
 
 /** A state's answer that keeps it, with a new context when one is given (`Stay` with none passes the input up). */
 export const stay = <Ctx = never>(context?: Ctx): ToolTransition<Ctx> =>
@@ -131,21 +143,18 @@ export const step = <Ctx>(root: ToolState<Ctx>, active: Active<Ctx>, input: Boar
     const state = states[depth]
     if (state === undefined) continue
     const answer = state.on(input, active.context)
-    switch (answer._tag) {
-      case "Stay":
-        if (answer.context === undefined) continue
-        return { path: active.path, context: answer.context }
-      case "Enter": {
-        const target = nearest(states, depth, answer.stateId)
-        if (Option.isNone(target)) return active
-        return { path: Array.map(settle(target.value), (s) => s.id), context: answer.context ?? active.context }
-      }
-      case "Exit":
-        return {
-          path: Array.map(settle(depth === 0 ? [root] : states.slice(0, depth)), (s) => s.id),
-          context: active.context
-        }
+    if (isEnter(answer)) {
+      const target = nearest(states, depth, answer.stateId)
+      if (Option.isNone(target)) return active
+      return { path: Array.map(settle(target.value), (s) => s.id), context: answer.context ?? active.context }
     }
+    if (isExit(answer)) {
+      return {
+        path: Array.map(settle(depth === 0 ? [root] : states.slice(0, depth)), (s) => s.id),
+        context: active.context
+      }
+    }
+    if (answer.context !== undefined) return { path: active.path, context: answer.context }
   }
   return active
 }
@@ -178,10 +187,14 @@ export interface PointerContext {
 /** The chart let go: no pointer pressed. */
 const RELEASED: PointerContext = { pointer: undefined }
 
-const pointerOf = (input: BoardInput): number | undefined =>
-  input._tag === "Down" || input._tag === "Move" || input._tag === "Up" || input._tag === "Cancel"
-    ? input.pointer
-    : undefined
+const isDown = /*#__PURE__*/ isInput("Down")
+const isMove = /*#__PURE__*/ isInput("Move")
+const isKey = /*#__PURE__*/ isInput("Key")
+const isPinch = /*#__PURE__*/ isInput("Pinch")
+const isUp = /*#__PURE__*/ isInput("Up")
+const isCancel = /*#__PURE__*/ isInput("Cancel")
+/** A release or a cancel: the press's end. */
+const isPressEnd = /*#__PURE__*/ Predicate.or(isUp, isCancel)
 
 /** A press: `pointing`, its pointer and its point kept. */
 const pressed = (input: Extract<BoardInput, { readonly pointer: number }>): ToolTransition<PointerContext> =>
@@ -189,7 +202,7 @@ const pressed = (input: Extract<BoardInput, { readonly pointer: number }>): Tool
 
 /** Whether a key lets go of what the pointer holds: Escape cancels it; Enter and Space drop it, as the board does. */
 const letsGo = (input: BoardInput, ctx: PointerContext): boolean =>
-  input._tag === "Key" &&
+  isKey(input) &&
   (input.key === "Escape" || (ctx.pointer !== undefined && (input.key === "Enter" || input.key === "Space")))
 
 /**
@@ -206,12 +219,12 @@ export const pointer: ToolState<PointerContext> = {
   children: [
     {
       id: "idle",
-      on: (input) => input._tag === "Down" ? pressed(input) : input._tag === "Pinch" ? enter("pinching") : stay()
+      on: (input) => isDown(input) ? pressed(input) : isPinch(input) ? enter("pinching") : stay()
     },
     {
       id: "pointing",
       on: (input, ctx) =>
-        input._tag === "Move" && input.pointer === ctx.pointer && ctx.from !== undefined &&
+        isMove(input) && input.pointer === ctx.pointer && ctx.from !== undefined &&
           past(input.sample.at, ctx.from)
           ? enter("dragging")
           : stay()
@@ -219,11 +232,11 @@ export const pointer: ToolState<PointerContext> = {
     { id: "dragging", on: () => stay() },
     {
       id: "pinching",
-      on: (input) => input._tag === "Pinch" ? stay() : input._tag === "Down" ? pressed(input) : enter("idle", RELEASED)
+      on: (input) => isPinch(input) ? stay() : isDown(input) ? pressed(input) : enter("idle", RELEASED)
     }
   ],
   on: (input, ctx) =>
-    ((input._tag === "Up" || input._tag === "Cancel") && pointerOf(input) === ctx.pointer) || letsGo(input, ctx)
+    (isPressEnd(input) && input.pointer === ctx.pointer) || letsGo(input, ctx)
       ? enter("idle", RELEASED)
       : stay()
 }

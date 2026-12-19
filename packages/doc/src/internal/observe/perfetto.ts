@@ -17,6 +17,7 @@
  * id is unique only in its trace), and a negative length is read as none.
  */
 import * as Array from "effect/Array"
+import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
@@ -24,7 +25,15 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import { partOf } from "./subsystem.ts"
-import type { BreadcrumbRecord, Entry, Event, MetricRecord, SpanData, TraceBundle } from "./types.ts"
+import {
+  type BreadcrumbRecord,
+  type Entry,
+  type Event,
+  isCacheOp,
+  type MetricRecord,
+  type SpanData,
+  type TraceBundle
+} from "./types.ts"
 
 /** One Chrome trace event: microseconds from the trace's start. */
 export const PerfettoEvent = /*#__PURE__*/ Schema.Struct({
@@ -250,26 +259,34 @@ const tracksOf = (bundle: TraceBundle): Tracks => {
 /** Microseconds from `origin` (ms), to the nanosecond. */
 const micros = (ms: number, origin: number): number => Number.round((ms - origin) * 1000, 3)
 
+/** A counter track's name and values at an event. */
+type Counter = { readonly name: string; readonly args: Record<string, number> }
+
 /** A counter track's values for an event, or none: the cases a timeline shows as a level that changes. */
-const counterOf = (e: Event): { readonly name: string; readonly args: Record<string, number> } | undefined => {
-  switch (e._tag) {
-    case "KernelSlice":
-      return { name: `kernel ${e.run}`, args: { units: e.units, ms: e.ms, per: e.per } }
-    case "PoolSample":
-      return {
-        name: `pool ${e.pool}`,
-        args: { idle: e.idle, used: e.used, pending: e.pending, acquiring: e.acquiring }
-      }
-    case "MotionFrame":
-      return { name: `motion ${e.source}`, args: { dtMs: e.dtMs, dropped: e.dropped, driftMs: e.driftMs } }
-    case "DragFrame":
-      return e.ewmaMs === undefined ? undefined : { name: `drag ${e.session}`, args: { ewmaMs: e.ewmaMs } }
-    case "EngineRound":
-      return { name: `${e.engine} ${e.phase}`, args: { value: e.value } }
-    default:
-      return undefined
-  }
-}
+const counterOf: (e: Event) => Counter | undefined = /*#__PURE__*/ Match.type<Event>().pipe(
+  /*#__PURE__*/ Match.tag(
+    "KernelSlice",
+    (e): Counter => ({ name: `kernel ${e.run}`, args: { units: e.units, ms: e.ms, per: e.per } })
+  ),
+  /*#__PURE__*/ Match.tag("PoolSample", (e): Counter => ({
+    name: `pool ${e.pool}`,
+    args: { idle: e.idle, used: e.used, pending: e.pending, acquiring: e.acquiring }
+  })),
+  /*#__PURE__*/ Match.tag("MotionFrame", (e): Counter => ({
+    name: `motion ${e.source}`,
+    args: { dtMs: e.dtMs, dropped: e.dropped, driftMs: e.driftMs }
+  })),
+  /*#__PURE__*/ Match.tag(
+    "DragFrame",
+    (e): Counter | undefined =>
+      e.ewmaMs === undefined ? undefined : { name: `drag ${e.session}`, args: { ewmaMs: e.ewmaMs } }
+  ),
+  /*#__PURE__*/ Match.tag(
+    "EngineRound",
+    (e): Counter => ({ name: `${e.engine} ${e.phase}`, args: { value: e.value } })
+  ),
+  /*#__PURE__*/ Match.orElse(() => undefined)
+)
 
 /** Whether a value is JSON: an event's fields all are, but a case's fields are read as unknowns. */
 const isJson = /*#__PURE__*/ Schema.is(Schema.Json)
@@ -290,38 +307,22 @@ const argsOf = (e: Event): Record<string, Schema.Json> => {
 }
 
 /** An instant's name: the case and what it is about. */
-const nameOf = (e: Event): string => {
-  switch (e._tag) {
-    case "FitRung":
-      return `fit ${e.form} ${e.outcome}`
-    case "DetourStep":
-      return `detour ${e.edge}${e.exhausted ? " exhausted" : ""}`
-    case "PassSnapshot":
-      return `pass ${e.stage} #${e.pass}`
-    case "WideEvent":
-      return `${e.unit}${e.ok ? "" : " FAILED"}`
-    case "BoardCommit":
-      return `commit ${e.outcome}`
-    case "EventLogSync":
-      return `eventlog ${e.op}`
-    case "CacheOp":
-      return `${e.cache} ${e.op}`
-    case "Failure":
-      return `${e.defect ? "defect" : "failure"} ${e.tag}`
-    case "ScopeEvent":
-      return `scope ${e.scope} ${e.op}`
-    case "FiberEvent":
-      return `fiber ${e.fiber} ${e.op}`
-    case "LogLine":
-      return `${e.level} ${e.message}`
-    case "MatchStat":
-      return `${e.subsystem} ${e.rule}`
-    case "RuleEval":
-      return `${e.rule} ${e.outcome}`
-    default:
-      return e._tag
-  }
-}
+const nameOf: (e: Event) => string = /*#__PURE__*/ Match.type<Event>().pipe(
+  /*#__PURE__*/ Match.tag("FitRung", (e) => `fit ${e.form} ${e.outcome}`),
+  /*#__PURE__*/ Match.tag("DetourStep", (e) => `detour ${e.edge}${e.exhausted ? " exhausted" : ""}`),
+  /*#__PURE__*/ Match.tag("PassSnapshot", (e) => `pass ${e.stage} #${e.pass}`),
+  /*#__PURE__*/ Match.tag("WideEvent", (e) => `${e.unit}${e.ok ? "" : " FAILED"}`),
+  /*#__PURE__*/ Match.tag("BoardCommit", (e) => `commit ${e.outcome}`),
+  /*#__PURE__*/ Match.tag("EventLogSync", (e) => `eventlog ${e.op}`),
+  /*#__PURE__*/ Match.tag("CacheOp", (e) => `${e.cache} ${e.op}`),
+  /*#__PURE__*/ Match.tag("Failure", (e) => `${e.defect ? "defect" : "failure"} ${e.tag}`),
+  /*#__PURE__*/ Match.tag("ScopeEvent", (e) => `scope ${e.scope} ${e.op}`),
+  /*#__PURE__*/ Match.tag("FiberEvent", (e) => `fiber ${e.fiber} ${e.op}`),
+  /*#__PURE__*/ Match.tag("LogLine", (e) => `${e.level} ${e.message}`),
+  /*#__PURE__*/ Match.tag("MatchStat", (e) => `${e.subsystem} ${e.rule}`),
+  /*#__PURE__*/ Match.tag("RuleEval", (e) => `${e.rule} ${e.outcome}`),
+  /*#__PURE__*/ Match.orElse((e) => e._tag)
+)
 
 /** Each span as a complete event on its track, and each of its own events as an instant there, so many ms in. */
 const spanEvents = (spans: ReadonlyArray<SpanData>, tracks: Tracks, origin: number): ReadonlyArray<PerfettoEvent> => {
@@ -404,7 +405,7 @@ const entryEvents = (
       out.push({ name: counter.name, cat: "counter", ph: "C", ts, ...HOST, args: counter.args })
       continue
     }
-    if (e._tag === "CacheOp" && (e.op === "hit" || e.op === "miss")) {
+    if (isCacheOp(e) && (e.op === "hit" || e.op === "miss")) {
       const tally = hits.get(e.cache) ?? { hit: 0, miss: 0 }
       tally[e.op]++
       hits.set(e.cache, tally)

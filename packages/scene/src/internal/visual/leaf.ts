@@ -6,11 +6,23 @@
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Number from "effect/Number"
+import * as Predicate from "effect/Predicate"
 import type * as Look from "../look/lookTypes.ts"
 import { boxOf, flatten, polyline, ringPoints } from "../scene/outline.ts"
 import type * as Scene from "../scene/sceneTypes.ts"
-import { fit, type Laid, laid, type Leaf } from "./laid.ts"
+import { fit, type Laid, laid, type Leaf, leafIs } from "./laid.ts"
 import type * as N from "./node.ts"
+import {
+  isCircleNode,
+  isEllipseNode,
+  isIconNode,
+  isImageNode,
+  isLineNode,
+  isPathNode,
+  isPolygonNode,
+  isRectNode,
+  isTextNode
+} from "./node.ts"
 import type { BoxConstraints, ShapePaintOptions, TextOptions } from "./visualTypes.ts"
 
 /** Who a leaf is: its qualified names, own id and prefix. */
@@ -43,56 +55,52 @@ const shapePaint = (o: ShapePaintOptions, m: Look.Metrics): Scene.Paint =>
 /** An opacity given, as paint. */
 const faded = (opacity: number | undefined): Scene.Paint => (opacity === undefined ? {} : { opacity })
 
+/** A closed shape's node: a rectangle, a circle, an ellipse, a path or a polygon. */
+const isShapeNode = /*#__PURE__*/ Predicate.or(
+  /*#__PURE__*/ Predicate.or(isRectNode, isCircleNode),
+  /*#__PURE__*/ Predicate.or(/*#__PURE__*/ Predicate.or(isEllipseNode, isPathNode), isPolygonNode)
+)
+
 /**
  * What a leaf node paints with, from its options and the look: what Stage 1 draws it with, and what a repaint draws a
- * node alike but for its paint with (`emit.ts`'s `repaint`). None for a node that draws no paint of its own.
+ * node alike but for its paint with (`emit.ts`'s `repaint`). None for a node that draws no paint of its own. Guards,
+ * not a matcher, as the cases read the look: a repaint runs this for every leaf.
  */
 export const paintFor = (node: N.Node, look: Look.Look): Scene.Paint | undefined => {
-  switch (node._tag) {
-    case "Rect":
-    case "Circle":
-    case "Ellipse":
-    case "Path":
-    case "Polygon":
-      return shapePaint(node.options, look.metrics)
-    case "Line":
-      return paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
-    case "Text":
-      return { fill: node.options.fill ?? "text", ...faded(node.options.opacity) }
-    case "Icon":
-      return { fill: node.options.color ?? "text", ...faded(node.options.opacity) }
-    case "Image":
-      return node.options.opacity === undefined ? undefined : faded(node.options.opacity)
-    default:
-      return undefined
-  }
+  if (isShapeNode(node)) return shapePaint(node.options, look.metrics)
+  if (isLineNode(node)) return paintOf(node.options, { stroke: "edge", strokeWidth: look.metrics.stroke.edge })
+  if (isTextNode(node)) return { fill: node.options.fill ?? "text", ...faded(node.options.opacity) }
+  if (isIconNode(node)) return { fill: node.options.color ?? "text", ...faded(node.options.opacity) }
+  if (isImageNode(node)) return node.options.opacity === undefined ? undefined : faded(node.options.opacity)
+  return undefined
 }
 
 /** A line's ends, which its paint carries to the markers drawn at them. */
 const endsOf = (node: N.Node): Scene.Paint => {
-  if (node._tag !== "Line") return {}
+  if (!isLineNode(node)) return {}
   const { head, tail } = node.options
   return { ...(head === undefined ? {} : { head }), ...(tail === undefined ? {} : { tail }) }
 }
 
+const isPathLeaf = /*#__PURE__*/ leafIs("Path")
+const isImageLeaf = /*#__PURE__*/ leafIs("Image")
+
+/** A leaf that carries its paint as it is: a rectangle's, an ellipse's, a text's or an icon's. */
+const isPaintedLeaf = /*#__PURE__*/ Predicate.or(
+  /*#__PURE__*/ Predicate.or(/*#__PURE__*/ leafIs("Rect"), /*#__PURE__*/ leafIs("Ellipse")),
+  /*#__PURE__*/ Predicate.or(/*#__PURE__*/ leafIs("Text"), /*#__PURE__*/ leafIs("Icon"))
+)
+
 /** A leaf as Stage 1 laid it, painted as `node` (alike but for its paint) paints it. */
 export const repaintLeaf = (leaf: Leaf, node: N.Node, look: Look.Look): Leaf => {
   const paint = paintFor(node, look)
-  switch (leaf._tag) {
-    case "Rect":
-    case "Ellipse":
-    case "Text":
-    case "Icon":
-      return { ...leaf, paint: paint ?? {} }
-    case "Path":
-      return { ...leaf, paint: { ...paint, ...endsOf(node) } }
-    case "Image": {
-      const { paint: _, ...image } = leaf.image
-      return { ...leaf, image: paint === undefined ? image : { ...image, paint } }
-    }
-    default:
-      return leaf
+  if (isPaintedLeaf(leaf)) return { ...leaf, paint: paint ?? {} }
+  if (isPathLeaf(leaf)) return { ...leaf, paint: { ...paint, ...endsOf(node) } }
+  if (isImageLeaf(leaf)) {
+    const { paint: _, ...image } = leaf.image
+    return { ...leaf, image: paint === undefined ? image : { ...image, paint } }
   }
+  return leaf
 }
 
 const TYPE_STEPS = ["caption", "body", "label", "heading", "title"] as const
@@ -135,7 +143,7 @@ export const rect = (node: N.RectNode, c: BoxConstraints, who: Named, look: Look
 /** A circle or an ellipse, in the box of its diameters. */
 export const ellipse = (node: N.CircleNode | N.EllipseNode, c: BoxConstraints, who: Named, look: Look.Look): Laid => {
   const o = node.options
-  const [rx, ry] = node._tag === "Circle"
+  const [rx, ry] = isCircleNode(node)
     ? [node.options.radius, node.options.radius]
     : [node.options.rx, node.options.ry]
   const [w, h] = fit(c, 2 * Number.max(0, rx), 2 * Number.max(0, ry))
@@ -166,13 +174,13 @@ export const path = (
   who: Named,
   look: Look.Look
 ): Laid => {
-  const outline = node._tag === "Path"
+  const outline = isPathNode(node)
     ? node.outline
-    : node._tag === "Line"
+    : isLineNode(node)
     ? polyline([node.from, node.to])
     : polyline(node.points, { closed: true })
   const n = normalized(outline)
-  const lineLike = node._tag === "Line"
+  const lineLike = isLineNode(node)
   const [w, h] = fit(c, n.box.width, n.box.height)
   const leaf: Leaf = {
     _tag: "Path",

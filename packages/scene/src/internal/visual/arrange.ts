@@ -9,6 +9,20 @@ import * as Option from "effect/Option"
 import { LayoutError } from "../../Solver.ts"
 import { behind, extent, fit, type Laid, type Laying, type Relay, sameConstraints, sides, type Slot } from "./laid.ts"
 import type * as N from "./node.ts"
+import {
+  isBackdrop,
+  isBeside,
+  isCanvas,
+  isColumn,
+  isGrid,
+  isLocal,
+  isOverlay,
+  isPad,
+  isQualify,
+  isRelations,
+  isRow,
+  isZStack
+} from "./node.ts"
 import type { BoxAnchor } from "./visualTypes.ts"
 
 /** Fails Stage 1: thrown inside it, caught where it is run and given back as the Effect's or Result's failure. */
@@ -71,7 +85,7 @@ const offsetIn = (align: Align, room: number, size: number): number =>
 
 /** A row's or a column's claims on its children. */
 export const claimStack = (l: Laid, node: N.StackNode): void => {
-  const across = node._tag === "Row"
+  const across = isRow(node)
   const owner = ownerLabel(across ? "row" : "column", l)
   const [y, x] = CROSS[node.options.align ?? "start"]
   for (const c of mains(l)) {
@@ -84,7 +98,7 @@ export const claimStack = (l: Laid, node: N.StackNode): void => {
 /** A row's or a column's children one after another, aligned across. */
 const stack = (l: Laid, node: N.StackNode): void => {
   const o = node.options
-  const across = node._tag === "Row"
+  const across = isRow(node)
   const gap = o.gap ?? 0
   const kids = mains(l)
   const length = Array.reduce(kids, 0, (n, k) => n + (across ? k.width : k.height)) +
@@ -273,7 +287,7 @@ const hosted = (l: Laid): readonly [width: number, height: number] => {
  * places the pair. Nothing else is laid out again as a container is placed.
  */
 export const regrow = function*(l: Laid, relay: Relay): Laying<void> {
-  if (l.node._tag !== "Backdrop") return
+  if (!isBackdrop(l.node)) return
   const back = Option.getOrUndefined(Array.findFirst(l.children, (c) => c.role === "backdrop"))
   if (back === undefined) return
   const [w, h] = hosted(l)
@@ -302,31 +316,18 @@ const backdrop = (l: Laid): void => {
   l.height = Number.max(h, back?.height ?? 0)
 }
 
-/** A container placed again from its children's sizes. */
+/**
+ * A container placed again from its children's sizes; a leaf, a link or a custom layout stays where it is. Guards,
+ * not a matcher, as each case reads the laid node: this runs for every container, again on every settling round.
+ */
 export const arrange = (l: Laid): void => {
   const node = l.node
-  switch (node._tag) {
-    case "Row":
-    case "Column":
-      return stack(l, node)
-    case "Grid":
-      return grid(l, node)
-    case "ZStack":
-      return zStack(l, node)
-    case "Canvas":
-      return free(l, node.options.width, node.options.height)
-    case "Overlay":
-    case "Relations":
-    case "Qualify":
-    case "Local":
-      return free(l)
-    case "Pad":
-      return pad(l, node)
-    case "Beside":
-      return beside(l, node)
-    case "Backdrop":
-      return backdrop(l)
-    default:
-      return
-  }
+  if (isRow(node) || isColumn(node)) return stack(l, node)
+  if (isGrid(node)) return grid(l, node)
+  if (isZStack(node)) return zStack(l, node)
+  if (isCanvas(node)) return free(l, node.options.width, node.options.height)
+  if (isOverlay(node) || isRelations(node) || isQualify(node) || isLocal(node)) return free(l)
+  if (isPad(node)) return pad(l, node)
+  if (isBeside(node)) return beside(l, node)
+  if (isBackdrop(node)) backdrop(l)
 }

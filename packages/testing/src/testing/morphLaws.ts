@@ -33,6 +33,7 @@ import { approx, dist } from "../internal/testing/measure.ts"
 import { linearOf } from "../internal/testing/oklab.ts"
 import { broken, check } from "../internal/testing/run.ts"
 import { finite, int } from "../internal/testing/schemas.ts"
+import { isPath } from "../internal/testing/tags.ts"
 import type { CheckOptions, LawResult } from "./models.ts"
 
 const four = <S extends Schema.Top>(s: S) => Schema.Tuple([s, s, s, s])
@@ -327,7 +328,7 @@ export const noBowTieLaw = (options?: CheckOptions): Effect.Effect<LawResult> =>
     const to = sceneOf([starMark(cornersOf(s.b, s.radius, 200 + s.dx, 150 + s.dy))])
     const bad = Array.findFirst(Array.range(0, SAMPLES - 1), (k) => {
       const m = markOf(Morph.between(from, to, k / (SAMPLES - 1)), "star")
-      if (m === undefined || m._tag !== "Path") return true
+      if (m === undefined || !isPath(m)) return true
       return Array.some(m.outline.contours, (c) => Option.isSome(selfCrossing(cornersOfContour(c))))
     })
     return Option.match(bad, {

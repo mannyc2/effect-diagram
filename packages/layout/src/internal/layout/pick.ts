@@ -83,7 +83,7 @@ export const pick = (
   }
   const engine = found ?? fallback
   Array.forEach(settings.rules ?? [], (r, i) => {
-    if (r._tag === "Group" && r.engine !== undefined && !names.includes(r.engine) && r.engine !== engine.name) {
+    if (P.isGroup(r) && r.engine !== undefined && !names.includes(r.engine) && r.engine !== engine.name) {
       const msg = `no engine named ${r.engine} is available for group ${r.group}`
       problems.push(unknownEngine(`/layout/rules/${i}/engine`, msg, names, engine.name))
     }

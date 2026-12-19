@@ -14,7 +14,7 @@ import { reach, unit } from "./arrange.ts"
 import type { Laid } from "./laid.ts"
 import { paintOf } from "./leaf.ts"
 import { marked } from "./markers.ts"
-import type * as N from "./node.ts"
+import * as N from "./node.ts"
 import { band, cutEnds } from "./route.ts"
 import type { EvaluateOptions, Ref } from "./visualTypes.ts"
 
@@ -288,6 +288,6 @@ export const drawLink = <S extends Sink>(
   visitAt: VisitAt<S>
 ): void => {
   const node = d.l.node
-  if (node._tag === "Connect") connector(d, node, look, o, out, visitAt)
-  else if (node._tag === "Callout") callout(d, node, look, o, out, visitAt)
+  if (N.isConnect(node)) connector(d, node, look, o, out, visitAt)
+  else if (N.isCallout(node)) callout(d, node, look, o, out, visitAt)
 }

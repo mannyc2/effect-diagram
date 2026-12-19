@@ -22,7 +22,7 @@ import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import type { After, Read } from "./cliTypes.ts"
-import { invalid, wrongValue } from "./said.ts"
+import { invalid, isBadArgument, wrongValue } from "./said.ts"
 
 /** JSON text to a value. */
 export const parse = /*#__PURE__*/ Schema.decodeUnknownEffect(/*#__PURE__*/ Schema.fromJsonString(Schema.Unknown))
@@ -75,7 +75,7 @@ export const beside = (path: Path.Path, file: string, ext: string): string => {
 
 /** A failure to write anything for `target` is said as one about `target`, the file the user named. */
 const about = (target: string) => (e: PlatformError.PlatformError): PlatformError.PlatformError =>
-  e.reason._tag === "BadArgument"
+  isBadArgument(e.reason)
     ? e
     : PlatformError.systemError({
       _tag: e.reason._tag,

@@ -11,7 +11,19 @@
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import { mix } from "../geometry/affine.ts"
-import { boxOf, clipOutline, closedAll, flat, flatOf, flatten, ID, outline, rad, ringPoints, times } from "./outline.ts"
+import {
+  boxOf,
+  clipOutline,
+  closedAll,
+  flat,
+  flatOf,
+  flatten,
+  ID,
+  outlineOf,
+  rad,
+  ringPoints,
+  times
+} from "./outline.ts"
 import type { Flat } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
 
@@ -117,7 +129,7 @@ const boxThrough = (scene: Scene.Scene, space: Space, g: Group, outer: Matrix): 
     if (at < 0) continue
     let map = markMatrix(m) ?? ID
     for (const inner of Array.reverse(chain.slice(at + 1))) map = times(groupMatrixIn(scene, space, inner) ?? ID, map)
-    const b = boxOf(ringPoints(flatten(m._tag === "Path" ? m.outline : outline(m), times(outer, map))))
+    const b = boxOf(ringPoints(flatten(outlineOf(m), times(outer, map))))
     corners.push(b.x, b.y, b.x + b.width, b.y + b.height)
   }
   return corners.length === 0 ? NOWHERE : boxOf(corners)

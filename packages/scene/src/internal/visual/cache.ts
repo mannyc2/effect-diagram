@@ -92,16 +92,9 @@ const tell = (
   })
 }
 
-const fixed = (node: Node): boolean => {
-  switch (node._tag) {
-    case "Row":
-    case "Column":
-    case "Canvas":
-      return node.options.width !== undefined && node.options.height !== undefined
-    default:
-      return false
-  }
-}
+const fixed = (node: Node): boolean =>
+  (node._tag === "Row" || node._tag === "Column" || node._tag === "Canvas") && node.options.width !== undefined &&
+  node.options.height !== undefined
 
 // A scene leaf or a bulk leaf is not kept: laying it out reads its size, which costs less than hashing every mark or
 // datum it holds.

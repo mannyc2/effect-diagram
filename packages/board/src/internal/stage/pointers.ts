@@ -6,6 +6,8 @@
  * camera change re-hovers at its last point, so a touch never hovers. Plain values: each step answers the next.
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
+import * as Data from "effect/Data"
+import type { ByTag } from "./stageTypes.ts"
 
 /** The mouse's last point, in view px, and its pointer: none where only a wheel has shown it. */
 export interface Mouse {
@@ -28,14 +30,20 @@ interface PointerInput {
   readonly sample: { readonly at: Scene.Point }
 }
 
+/** A pointer's inputs, told apart by tag. */
+const { $is: isPointerInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<PointerInput>>()
+const isDown = /*#__PURE__*/ isPointerInput("Down")
+const isMove = /*#__PURE__*/ isPointerInput("Move")
+const isCancel = /*#__PURE__*/ isPointerInput("Cancel")
+
 /** Nothing followed yet. */
 export const make = (): Pointers => ({ mouse: undefined, down: new Set() })
 
 /** The pointers pressed after an input: a move changes none. */
 const pressed = (down: ReadonlySet<number>, input: PointerInput): ReadonlySet<number> => {
-  if (input._tag === "Move" || down.has(input.pointer) === (input._tag === "Down")) return down
+  if (isMove(input) || down.has(input.pointer) === isDown(input)) return down
   const next = new Set(down)
-  if (input._tag === "Down") next.add(input.pointer)
+  if (isDown(input)) next.add(input.pointer)
   else next.delete(input.pointer)
   return next
 }
@@ -45,10 +53,10 @@ export const track = (pointers: Pointers, input: PointerInput): readonly [Pointe
   const [pointer, at] = [input.pointer, input.sample.at]
   const free = !pointers.down.has(pointer)
   const down = pressed(pointers.down, input)
-  if (pointers.mouse?.pointer !== pointer && !(input._tag === "Move" && free)) {
+  if (pointers.mouse?.pointer !== pointer && !(isMove(input) && free)) {
     return [{ mouse: pointers.mouse, down }, false]
   }
-  return [{ mouse: input._tag === "Cancel" ? undefined : { pointer, at }, down }, true]
+  return [{ mouse: isCancel(input) ? undefined : { pointer, at }, down }, true]
 }
 
 /** A wheel at a point, in view px: the mouse's point, its pointer kept. */

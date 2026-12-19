@@ -6,11 +6,67 @@
  */
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Number from "effect/Number"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as String from "effect/String"
 import { rec } from "../internal/testing/doc.ts"
+import { isIcon, isText, matchMark } from "../internal/testing/tags.ts"
+
+/** Numbers to a tenth (or to `1 / k`), by spaces. */
+const at = (ns: ReadonlyArray<number>, k = 10) => Array.join(Array.map(ns, (n) => `${Math.round(n * k) / k}`), " ")
+
+/** Text in quotes, its backslashes, quotes and line breaks escaped. */
+const quote = (t: string) =>
+  `"${String.replace(String.replace(String.replace(t, /\\/g, "\\\\"), /"/g, "\\\""), /\n/g, "\\n")}"`
+
+/** A box's corner rounding as the box allows it, when it has one. */
+const rounded = (m: { readonly radius?: number | undefined; readonly width: number; readonly height: number }) => {
+  const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
+  return r > 0 && `r${at([r])}`
+}
+
+/** A mark's geometry, its words with their widths and font, and an image's fit and source. */
+const shape: (m: Scene.Mark) => ReadonlyArray<unknown> = /*#__PURE__*/ matchMark({
+  Rect: (m) => [at([m.x, m.y, m.width, m.height]), rounded(m)],
+  Ellipse: (m) => [at([m.cx, m.cy, m.rx, m.ry])],
+  Path: (m) => [
+    ...Array.flatMap(m.outline.contours, (c) => [at(c.points), c.closed && "z"]),
+    m.outline.fillRule === "evenodd" && "evenodd"
+  ],
+  Icon: (m) => [at([m.x, m.y, m.size]), m.name],
+  Image: (m) => {
+    const href = m.href.length > 64 ? `${String.slice(m.href, 0, 48)}…${m.href.length}` : m.href
+    return [
+      at([m.x, m.y, m.width, m.height]),
+      rounded(m),
+      m.fit ?? "cover",
+      m.focus && `focus=${at(m.focus, 100)}`,
+      quote(href)
+    ]
+  },
+  Text: (m) => {
+    const f = m.font
+    const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
+    const leading = m.lines.length > 1 && `leading=${at([(f.lineHeight ?? 1.25) * f.size])}`
+    const widths = Array.some(m.widths, (w) => w > 0) && `widths=${at(Array.map(m.widths, (w) => Math.max(0, w)))}`
+    return [at([m.x, m.y]), m.anchor, quote(Array.join(m.lines, "\n")), widths, font, leading, quote(f.family)]
+  }
+})
+
+/** A clip's shapes, told apart by tag; taken from the proxy once, here. */
+const { $match: matchClip } = /*#__PURE__*/ Data.taggedEnum<Scene.ClipShape>()
+
+/** A mark's or a group's clip as its line writes it. */
+const clipOf: (c: Scene.ClipShape) => string = /*#__PURE__*/ matchClip({
+  Rect: (c) => `clip=rect ${at([c.x, c.y, c.width, c.height])}${(c.radius ?? 0) > 0 ? ` r${at([c.radius ?? 0])}` : ""}`,
+  Ellipse: (c) => `clip=ellipse ${at([c.cx, c.cy, c.rx, c.ry])}`,
+  Outline: (c) =>
+    `clip=outline ${Array.join(Array.map(c.outline.contours, (k) => `${at(k.points)}${k.closed ? " z" : ""}`), " ")}${
+      c.outline.fillRule === "evenodd" ? " evenodd" : ""
+    }`
+})
 
 /**
  * A scene as stable text for snapshot tests, in place of raw SVG: its type and drawn size, the colour tokens it
@@ -26,54 +82,13 @@ import { rec } from "../internal/testing/doc.ts"
  * @stability unstable
  */
 export const snapshot = (scene: Scene.Scene): string => {
-  const at = (ns: ReadonlyArray<number>, k = 10) => Array.join(Array.map(ns, (n) => `${Math.round(n * k) / k}`), " ")
-  const quote = (t: string) =>
-    `"${String.replace(String.replace(String.replace(t, /\\/g, "\\\\"), /"/g, "\\\""), /\n/g, "\\n")}"`
   const token = (t: string | undefined): t is string => t !== undefined && Record.has(scene.palette, t)
   const used = new Set(token("canvas") ? ["canvas"] : [])
-  const shape = (m: Scene.Mark): ReadonlyArray<unknown> => {
-    if (m._tag === "Rect") {
-      const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
-      return [at([m.x, m.y, m.width, m.height]), r > 0 && `r${at([r])}`]
-    }
-    if (m._tag === "Ellipse") return [at([m.cx, m.cy, m.rx, m.ry])]
-    if (m._tag === "Path") {
-      return [
-        ...Array.flatMap(m.outline.contours, (c) => [at(c.points), c.closed && "z"]),
-        m.outline.fillRule === "evenodd" && "evenodd"
-      ]
-    }
-    if (m._tag === "Icon") return [at([m.x, m.y, m.size]), m.name]
-    if (m._tag === "Image") {
-      const r = Math.min(m.radius ?? 0, m.width / 2, m.height / 2)
-      const href = m.href.length > 64 ? `${String.slice(m.href, 0, 48)}…${m.href.length}` : m.href
-      return [
-        at([m.x, m.y, m.width, m.height]),
-        r > 0 && `r${at([r])}`,
-        m.fit ?? "cover",
-        m.focus && `focus=${at(m.focus, 100)}`,
-        quote(href)
-      ]
-    }
-    const f = m.font
-    const font = `font=${at([f.size])}/${f.weight ?? 400}${f.style === "italic" ? "/italic" : ""}`
-    const leading = m.lines.length > 1 && `leading=${at([(f.lineHeight ?? 1.25) * f.size])}`
-    const widths = Array.some(m.widths, (w) => w > 0) && `widths=${at(Array.map(m.widths, (w) => Math.max(0, w)))}`
-    return [at([m.x, m.y]), m.anchor, quote(Array.join(m.lines, "\n")), widths, font, leading, quote(f.family)]
-  }
   // The gradients, patterns and effects the marks and groups name, each written once as a `def` line.
   const fillDefs = scene.defs?.fills ?? {}
   const effectDefs = scene.defs?.effects ?? {}
   const fills = new Set<string>()
   const effects = new Set<string>()
-  const clipOf = (c: Scene.ClipShape): string =>
-    c._tag === "Rect"
-      ? `clip=rect ${at([c.x, c.y, c.width, c.height])}${(c.radius ?? 0) > 0 ? ` r${at([c.radius ?? 0])}` : ""}`
-      : c._tag === "Ellipse"
-      ? `clip=ellipse ${at([c.cx, c.cy, c.rx, c.ry])}`
-      : `clip=outline ${
-        Array.join(Array.map(c.outline.contours, (k) => `${at(k.points)}${k.closed ? " z" : ""}`), " ")
-      }${c.outline.fillRule === "evenodd" ? " evenodd" : ""}`
   /** A mark's or a group's clip, effects and blend. */
   const styled = (
     clip: Scene.ClipShape | undefined,
@@ -96,7 +111,7 @@ export const snapshot = (scene: Scene.Scene): string => {
   }
   const line = (m: Scene.Mark): string => {
     const p = m.paint ?? {}
-    const ink = m._tag === "Text" ? "text" : m._tag === "Icon" ? "text2" : "none"
+    const ink = isText(m) ? "text" : isIcon(m) ? "text2" : "none"
     const fill = p.fill ?? (ink === "none" || token(ink) ? ink : undefined)
     const stroke = p.stroke === "none" ? undefined : p.stroke
     note(fill, stroke)

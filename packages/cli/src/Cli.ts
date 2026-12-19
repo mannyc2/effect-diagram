@@ -57,6 +57,7 @@ import * as CliOutput from "effect/cli/CliOutput"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Layer from "effect/Layer"
 import type * as Option from "effect/Option"
 import * as Capabilities from "./internal/cli/capabilities.ts"
@@ -194,6 +195,9 @@ const formatter: CliOutput.Formatter = {
   formatErrors: (errors) => CliOutput.defaultFormatter().formatErrors(errors)
 }
 
+/** Whether the command was asked for wrongly: a flag or argument it can't take. */
+const isInvalidInvocation = /*#__PURE__*/ Data.taggedEnum<CliOutput.Presenter.Event>().$is("InvalidInvocation")
+
 /**
  * How the command speaks: a failure is one line on stderr, `effect-diagram: <why>`, as is an invalid invocation, with
  * the help to read; help and the version as Effect's CLI writes them, coloured where the terminal can.
@@ -203,7 +207,7 @@ export const layerOutput: Layer.Layer<never> = /*#__PURE__*/ Layer.mergeAll(
   /*#__PURE__*/ Layer.succeed(CliOutput.Formatter, formatter),
   /*#__PURE__*/ CliOutput.layerPresenter({
     present: (event) =>
-      event._tag === "InvalidInvocation"
+      isInvalidInvocation(event)
         ? Console.error(
           `effect-diagram: ${Array.join(Array.map(event.errors, (e) => e.message), "; ")} (see ${
             Array.join(event.commandPath, " ")

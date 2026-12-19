@@ -42,6 +42,9 @@ export const fold = (visual: Visual.Visual): string => Result.getOrElse(writeJso
 
 const isRecord = (u: unknown): u is Readonly<Record<string, unknown>> => Predicate.isObject(u) && !Array.isArray(u)
 
+/** Whether a node read back has this tag; its fields stay unknowns, read one by one. */
+const hasTag = (u: Readonly<Record<string, unknown>>, tag: string): boolean => Predicate.isTagged(u, tag)
+
 const isPoint = (u: unknown): u is Scene.Point =>
   isRecord(u) && typeof u["x"] === "number" && typeof u["y"] === "number" && Record.size(u) === 2
 
@@ -75,13 +78,13 @@ const syncNode = (u: unknown): Result.Result<Visual.Visual, string> => {
       : v
     return at === undefined ? bound : Visual.place(bound, at)
   }
-  if (u["_tag"] === "FromScene") {
+  if (hasTag(u, "FromScene")) {
     return Result.mapBoth(readScene(u["scene"]), {
       onFailure: (e) => `a scene leaf's scene does not read: ${e.message}`,
       onSuccess: (scene) => common(Visual.fromScene(scene))
     })
   }
-  if (u["_tag"] === "Canvas") {
+  if (hasTag(u, "Canvas")) {
     const options = isRecord(u["options"]) ? u["options"] : {}
     const solver = options["solver"]
     const children = u["children"]
@@ -92,7 +95,7 @@ const syncNode = (u: unknown): Result.Result<Visual.Visual, string> => {
     )
   }
   // A drawing given as a visual (C1) is a backdrop over the type's own, itself a backdrop.
-  if (u["_tag"] === "Backdrop") return Result.map(backdropOf(u), common)
+  if (hasTag(u, "Backdrop")) return Result.map(backdropOf(u), common)
   const tag = u["_tag"]
   return Result.fail(`a ${Predicate.isString(tag) ? tag : "nameless"} backdrop does not fold yet`)
 }
@@ -114,7 +117,7 @@ const canvasOf = (u: Readonly<Record<string, unknown>>, registry: Registry): Res
 /** A backdrop read back, over the one host a diagram's visual has: a scene leaf. */
 const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.Visual, string> => {
   const host = u["child"]
-  if (!isRecord(host) || host["_tag"] !== "FromScene" || host["id"] !== undefined) {
+  if (!isRecord(host) || !hasTag(host, "FromScene") || host["id"] !== undefined) {
     return Result.fail("a backdrop over other than a scene leaf does not fold yet")
   }
   return Result.flatMap(syncNode(u["backdrop"]), (back) =>
@@ -126,18 +129,17 @@ const backdropOf = (u: Readonly<Record<string, unknown>>): Result.Result<Visual.
 
 const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, string> => {
   if (!isRecord(u)) return Result.fail("a node is no object")
-  const tag = u["_tag"]
-  if (tag === "Empty") return Result.succeed(Visual.empty)
-  if (tag === "Canvas") return canvasOf(u, registry)
-  if (tag === "Backdrop") return backdropOf(u)
-  if (tag === "FromScene") {
+  if (hasTag(u, "Empty")) return Result.succeed(Visual.empty)
+  if (hasTag(u, "Canvas")) return canvasOf(u, registry)
+  if (hasTag(u, "Backdrop")) return backdropOf(u)
+  if (hasTag(u, "FromScene")) {
     const id = u["id"]
     return Result.mapBoth(readScene(u["scene"]), {
       onFailure: (e) => `a scene leaf's scene does not read: ${e.message}`,
       onSuccess: (scene) => Visual.fromScene(scene, typeof id === "string" ? { id } : undefined)
     })
   }
-  if (tag === "Custom") {
+  if (hasTag(u, "Custom")) {
     const key = u["key"]
     const version = u["version"]
     const kids = u["children"]
@@ -155,6 +157,7 @@ const kind = (u: unknown, registry: Registry): Result.Result<Visual.Visual, stri
     }
     return Result.succeed(Visual.customLayout({ key, version, children, solve: found.solve }))
   }
+  const tag = u["_tag"]
   return Result.fail(`a ${typeof tag === "string" ? tag : "nameless"} node does not fold yet`)
 }
 

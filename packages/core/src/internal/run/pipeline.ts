@@ -31,6 +31,7 @@ import * as Record from "effect/Record"
 import * as Tracer from "effect/Tracer"
 import * as Fit from "../../Fit.ts"
 import { spaced } from "../kits/density.ts"
+import { matchMark } from "../kits/tags.ts"
 import type * as Diagram from "./diagramTypes.ts"
 import { charged } from "./meter.ts"
 import * as Parts from "./parts.ts"
@@ -275,18 +276,20 @@ const outs = (name: string, ns: ReadonlyArray<number> | undefined) => {
 /** `x` or `y` when SVG can't draw a mark's place, else "". */
 const place = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon) => out("x", m.x) || out("y", m.y)
 
+/** A box's field holding a number SVG can't draw, its place's first, else "". */
+const box = (m: Scene.Rect | Scene.Image) =>
+  place(m) || out("width", m.width) || out("height", m.height) || out("radius", m.radius)
 /** The field of a mark's own kind holding a number SVG can't draw, else "". A kind added fails to compile here. */
-// dprint-ignore: one kind a line
-const own = (m: Scene.Mark): string => {
-  switch (m._tag) {
-    case "Rect": case "Image": return place(m) || out("width", m.width) || out("height", m.height) || out("radius", m.radius)
-    case "Ellipse": return out("cx", m.cx) || out("cy", m.cy) || out("rx", m.rx) || out("ry", m.ry)
-    case "Path": return outs("outline", Array.flatMap(m.outline.contours, (c) => c.points))
-    case "Text": return place(m) || outs("text width", m.widths) || out("font size", m.font.size) ||
-      out("font weight", m.font.weight) || out("line height", m.font.lineHeight)
-    case "Icon": return place(m) || out("size", m.size)
-  }
-}
+const own: (m: Scene.Mark) => string = /*#__PURE__*/ matchMark({
+  Rect: box,
+  Image: box,
+  Ellipse: (m) => out("cx", m.cx) || out("cy", m.cy) || out("rx", m.rx) || out("ry", m.ry),
+  Path: (m) => outs("outline", Array.flatMap(m.outline.contours, (c) => c.points)),
+  Text: (m) =>
+    place(m) || outs("text width", m.widths) || out("font size", m.font.size) || out("font weight", m.font.weight) ||
+    out("line height", m.font.lineHeight),
+  Icon: (m) => place(m) || out("size", m.size)
+})
 /** The field of a mark holding a number SVG can't draw, its paint's first, else "". */
 const outside = (m: Scene.Mark): string =>
   out("stroke width", m.paint?.strokeWidth) || out("opacity", m.paint?.opacity) || outs("dash", m.paint?.dash) ||

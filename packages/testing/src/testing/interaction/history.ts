@@ -33,6 +33,7 @@ import {
 } from "../../internal/testing/interaction.ts"
 import { broken, counted } from "../../internal/testing/run.ts"
 import { int, Pick255 } from "../../internal/testing/schemas.ts"
+import { isDragging, isKey, isPinch, isWheel } from "../../internal/testing/tags.ts"
 import { type Edit, edits } from "../edits.ts"
 import type { LawOptions, LawResult } from "../models.ts"
 
@@ -111,9 +112,9 @@ type ByPointer = Extract<Gesture, { readonly by: "pointer" }>
 
 /** An input as a message names it. */
 const named = (input: Board.Input): string =>
-  input._tag === "Key"
+  isKey(input)
     ? input.key
-    : input._tag === "Wheel" || input._tag === "Pinch"
+    : isWheel(input) || isPinch(input)
     ? `a ${input._tag}`
     : `pointer ${input.pointer}'s ${input._tag}`
 
@@ -128,7 +129,7 @@ interface Dragged {
 }
 
 const shownOf = <M>(s: Board.State<M>): Option.Option<Diagram.Choice> =>
-  s.interaction._tag === "Dragging"
+  isDragging(s.interaction)
     ? Option.filter(s.interaction.preview.choice, (c) => c.patch.length > 0)
     : Option.none()
 
@@ -183,7 +184,7 @@ const byPointer = <M>(
     }
     const before = yield* hand.state
     yield* sent(g.end === "Up" || g.end === "Cancel" ? hand.pointer(g.end, p) : hand.key(g.end))
-    const done: Dragged = { choice: shownOf(before), told, began: before.interaction._tag === "Dragging" }
+    const done: Dragged = { choice: shownOf(before), told, began: isDragging(before.interaction) }
     return Option.some(done)
   })
 

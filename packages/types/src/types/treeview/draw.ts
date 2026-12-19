@@ -17,10 +17,14 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import type { TreeView } from "./model.ts"
+
+const { $is: markIs } = /*#__PURE__*/ Data.taggedEnum<Scene.Mark>()
+const isRect = /*#__PURE__*/ markIs("Rect")
 
 type Entry = TreeView["entries"][number]
 
@@ -60,7 +64,7 @@ export const describe = (model: TreeView): string => {
  */
 const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.DrawAttempt, wide: number, margin: number) => {
   const rows = new Map<string | undefined, Scene.Rect>()
-  for (const m of scene.marks) if (m._tag === "Rect" && m.role === "node") rows.set(m.part, m)
+  for (const m of scene.marks) if (isRect(m) && m.role === "node") rows.set(m.part, m)
   const right = Math.max(0, ...globalThis.Array.from(rows.values(), (r) => r.x + r.width))
   const x = right + 16
   const font = { ...context.look.metrics.font, style: "italic" as const }

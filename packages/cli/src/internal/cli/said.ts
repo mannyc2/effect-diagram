@@ -6,6 +6,7 @@
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as CliError from "effect/cli/CliError"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as PlatformError from "effect/PlatformError"
 import * as Predicate from "effect/Predicate"
@@ -39,6 +40,11 @@ const WHY: Partial<Record<string, string>> = {
 const isDiagramError = /*#__PURE__*/ Schema.is(Problem.DiagramError)
 const isUserError = /*#__PURE__*/ Schema.is(CliError.UserError)
 
+/** Whether a platform failure is an argument it refused, rather than the system's own failure on a path. */
+export const isBadArgument = /*#__PURE__*/ Data.taggedEnum<PlatformError.PlatformError["reason"]>().$is("BadArgument")
+/** Whether a diagram failed for going past its budget, rather than for its problems. */
+const isTooLarge = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>().$is("TooLarge")
+
 /**
  * A failure as one line: its own message when it has one (the config's, render's), what can't be read or written and
  * why, else the file or flag in hand (`at`) and what went wrong.
@@ -48,7 +54,7 @@ export const said = (e: unknown, at: string | undefined): string => {
   if (own !== undefined) return own
   if (PlatformError.isPlatformError(e)) {
     const r = e.reason
-    if (r._tag === "BadArgument" || r.pathOrDescriptor === undefined) return r.message
+    if (isBadArgument(r) || r.pathOrDescriptor === undefined) return r.message
     return `cannot ${String.startsWith(r.method, "read") ? "read" : "write"} ${r.pathOrDescriptor}: ${
       WHY[r._tag] ?? r.description ?? r._tag
     }`
@@ -56,7 +62,7 @@ export const said = (e: unknown, at: string | undefined): string => {
   const where = at === undefined ? "" : `${at}: `
   if (isDiagramError(e)) {
     const r = e.reason
-    if (r._tag === "TooLarge") return `${where}${r.actual} ${r.limit}, past the budget of ${r.max}`
+    if (isTooLarge(r)) return `${where}${r.actual} ${r.limit}, past the budget of ${r.max}`
     const first = r.problems[0]
     const n = r.problems.length
     return `${where}${n} ${n === 1 ? "error" : "errors"}, the first ${Problem.oneLine(first)}`

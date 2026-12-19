@@ -14,6 +14,7 @@ import * as Geometry from "@effect-diagram/scene/Geometry"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -140,6 +141,11 @@ type Case = typeof Case.Type
 type Turn = typeof Turn.Type
 type CameraInput = Extract<Stage.Input, { readonly _tag: "Wheel" | "Pinch" | "Key" }>
 
+/** A turn, a camera input and a camera's motion, each told apart by tag; taken from the proxy once, here. */
+const { $is: isTurn } = /*#__PURE__*/ Data.taggedEnum<Turn>()
+const isKeyTurn = /*#__PURE__*/ isTurn("Key")
+const { $match: matchInput } = /*#__PURE__*/ Data.taggedEnum<CameraInput>()
+
 /** Every input of the default options: a wheel and a pinch about points off the middle, the keys, a wheel out. */
 const FIRST: Case = {
   steps: "default",
@@ -207,7 +213,7 @@ const optionsOf = (c: Case): Stage.CameraOptions => ({
 
 /** A turn as the host's input, its point in the view's px over a room of `size`. */
 const inputOf = (turn: Turn, size: Scene.Size): CameraInput =>
-  turn._tag === "Key"
+  isKeyTurn(turn)
     ? turn
     : { ...turn, at: { x: (size.width * turn.at.x) / 100, y: (size.height * turn.at.y) / 100 } }
 
@@ -218,6 +224,10 @@ type Motion =
   | { readonly _tag: "Zoom"; readonly to: number; readonly about: Scene.Point }
   | { readonly _tag: "Pan"; readonly by: Scene.Point }
   | { readonly _tag: "Still" }
+
+const { $is: isMotion } = /*#__PURE__*/ Data.taggedEnum<Motion>()
+const isZoom = /*#__PURE__*/ isMotion("Zoom")
+const isPan = /*#__PURE__*/ isMotion("Pan")
 
 /**
  * A wheel's zoom, as `Stage.camera` says: `2 ^ (-deltaY / 500)`, with `meta` too; with `ctrl`, `exp(-deltaY / 100)`, a
@@ -240,17 +250,16 @@ const motionOf = (input: CameraInput, zoom: number, size: Scene.Size, o: Stage.C
   const steps = Array.sort(o.zoomSteps ?? DEFAULT_STEPS, Order.Number)
   const kept = (z: number) =>
     Number.clamp(z, { minimum: o.minZoom ?? Math.min(...steps, 1), maximum: o.maxZoom ?? Math.max(...steps, 1) })
-  switch (input._tag) {
-    case "Wheel": {
+  return matchInput(input, {
+    Wheel: (input): Motion => {
       const behavior = o.wheelBehavior ?? "zoom"
       if (behavior === "none") return { _tag: "Still" }
       return behavior === "pan" && input.ctrl !== true && input.meta !== true
         ? { _tag: "Pan", by: { x: -input.deltaX, y: -input.deltaY } }
         : { _tag: "Zoom", to: kept(zoom * wheelZoom(input.deltaY, input.ctrl === true)), about: input.at }
-    }
-    case "Pinch":
-      return { _tag: "Zoom", to: kept(zoom * input.scale), about: input.at }
-    case "Key": {
+    },
+    Pinch: (input): Motion => ({ _tag: "Zoom", to: kept(zoom * input.scale), about: input.at }),
+    Key: (input): Motion => {
       const next = input.key === "0"
         ? Option.some(1)
         : input.key === "-"
@@ -262,7 +271,7 @@ const motionOf = (input: CameraInput, zoom: number, size: Scene.Size, o: Stage.C
         about: { x: size.width / 2, y: size.height / 2 }
       }
     }
-  }
+  })
 }
 
 const r = (v: number): number => Number.round(v, 2)
@@ -273,12 +282,11 @@ const held = (wheel: { readonly ctrl?: boolean | undefined; readonly meta?: bool
   `${wheel.ctrl === true ? "ctrl " : ""}${wheel.meta === true ? "meta " : ""}`
 
 /** An input as a law names it. */
-const named = (input: CameraInput): string =>
-  input._tag === "Key"
-    ? `key ${input.key}`
-    : input._tag === "Pinch"
-    ? `pinch of ${input.scale} at ${pt(input.at)}`
-    : `${held(input)}wheel of (${input.deltaX}, ${input.deltaY}) at ${pt(input.at)}`
+const named: (input: CameraInput) => string = /*#__PURE__*/ matchInput({
+  Key: (input) => `key ${input.key}`,
+  Pinch: (input) => `pinch of ${input.scale} at ${pt(input.at)}`,
+  Wheel: (input) => `${held(input)}wheel of (${input.deltaX}, ${input.deltaY}) at ${pt(input.at)}`
+})
 
 /** The view points a law follows: a room's corners and its middle. */
 const probes = (size: Scene.Size): ReadonlyArray<Scene.Point> => [
@@ -341,26 +349,26 @@ const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stag
     const motion = motionOf(input, zoom, was.scene, o)
     const what = `the ${was.host.name}'s ${named(input)}`
     const to = moving(before, after)
-    if (motion._tag === "Zoom") {
+    if (isZoom(motion)) {
       const off = dist(to(motion.about), motion.about)
       if (off > HALF) return yield* broken(at, `${what} moved the scene point under it ${r(off)} px`)
     }
     const expected = (p: Scene.Point): Scene.Point =>
-      motion._tag === "Zoom"
+      isZoom(motion)
         ? {
           x: motion.about.x + ((p.x - motion.about.x) * motion.to) / zoom,
           y: motion.about.y + ((p.y - motion.about.y) * motion.to) / zoom
         }
-        : motion._tag === "Pan"
+        : isPan(motion)
         ? { x: p.x + motion.by.x, y: p.y + motion.by.y }
         : p
     if (worst(probes(was.scene), (p) => dist(to(p), expected(p))) > HALF) {
       const corner = to({ x: 0, y: 0 })
       return yield* broken(
         at,
-        motion._tag === "Zoom"
+        isZoom(motion)
           ? `${what} zoomed from ${r(zoom)} to ${r(zoomOf(after))}, not ${r(motion.to)}`
-          : motion._tag === "Pan"
+          : isPan(motion)
           ? `${what} moved what showed at (0, 0) to ${pt(corner)}, not ${pt(motion.by)}`
           : `${what} moved the view, which it leaves still`
       )
@@ -371,9 +379,9 @@ const followed = (at: unknown, input: CameraInput, was: View, now: View, o: Stag
       const off = worst(pairs, ([p, q]) => dist(p, q))
       if (off > HALF) return yield* broken(at, `${what} moved ${id}, pinned to the viewport, ${r(off)} px on screen`)
     }
-    const moved = motion._tag === "Zoom"
+    const moved = isZoom(motion)
       ? motion.to !== zoom
-      : motion._tag === "Pan" && (motion.by.x !== 0 || motion.by.y !== 0)
+      : isPan(motion) && (motion.by.x !== 0 || motion.by.y !== 0)
     return { moved, pinned: moved ? pinned.length : 0 }
   })
 

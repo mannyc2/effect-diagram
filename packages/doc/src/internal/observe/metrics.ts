@@ -16,6 +16,7 @@ import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Metric from "effect/Metric"
+import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
@@ -368,7 +369,7 @@ export const openMetrics = (
     if (first.description !== undefined) lines.push(`# HELP ${family} ${escape(first.description)}`)
     const exemplars = Array.findFirst(histograms, (h) => h.name === first.id)
     for (const snapshot of series) {
-      lines.push(...samplesOf(snapshot, family, exemplars._tag === "Some" ? exemplars.value : undefined))
+      lines.push(...samplesOf(snapshot, family, Option.getOrUndefined(exemplars)))
     }
   }
   lines.push("# EOF")
@@ -473,7 +474,7 @@ const otlpMetric = (
         }]
       case "Histogram": {
         const exemplars = Array.findFirst(histograms, (h) => h.name === s.id)
-        return [histogramPoint(s, times, exemplars._tag === "Some" ? exemplars.value : undefined)]
+        return [histogramPoint(s, times, Option.getOrUndefined(exemplars))]
       }
     }
   })

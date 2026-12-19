@@ -81,8 +81,8 @@ const aligned = /*#__PURE__*/ Schema.makeFilter((input: unknown) => {
   const rules = Predicate.isObject(layout) && Array.isArray(layout["rules"]) ? layout["rules"] : []
   const issues: Array<Schema.FilterIssue> = []
   Array.forEach(rules, (r: unknown, i) => {
-    if (!Predicate.isObject(r) || r["_tag"] !== "Align" || !isStrings(r["targets"])) return
-    const targets = r["targets"]
+    const targets = Predicate.isObject(r) ? r["targets"] : undefined
+    if (!Predicate.isTagged(r, "Align") || !isStrings(targets)) return
     const taken = new Set(targets)
     Array.forEach(targets, (v, j) => {
       if (names.has(v)) return

@@ -11,6 +11,7 @@ import { decide } from "./match.ts"
 import type { Memory } from "./memory.ts"
 import { type Keyed, type Keys, nodeOf, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
+import { isPointTarget, isZoneTarget } from "./tags.ts"
 import { fromStart } from "./view.ts"
 
 /** What the drag holds: the latest preview's choice, and every action the spec lists, leaves first, then varies. */
@@ -89,8 +90,8 @@ export const rebased = <M, A>(
     if (!kept.has(i)) return void (leaf.status = { _tag: "Bad" })
     const g = leaf.geom
     const was = old.geom
-    if (g._tag === "Point" && was._tag === "Point") g.eff = was.eff ?? g.eff
-    if (g._tag === "Zone" && was._tag === "Zone") {
+    if (isPointTarget(g) && isPointTarget(was)) g.eff = was.eff ?? g.eff
+    if (isZoneTarget(g) && isZoneTarget(was)) {
       g.eff = was.eff ?? g.eff
       g.reach = was.reach ?? g.reach
     }

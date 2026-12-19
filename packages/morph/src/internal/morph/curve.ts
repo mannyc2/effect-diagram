@@ -4,6 +4,7 @@
  * is left of it taken out along a smoothstep, so its start keeps the spring's own velocity. Plain.
  */
 import type * as Look from "@effect-diagram/scene/Look"
+import * as Data from "effect/Data"
 import * as Num from "effect/Number"
 import * as Option from "effect/Option"
 
@@ -160,21 +161,38 @@ export const BEZIERS = {
 /** The named springs, in their own time (the whole motion is 1): damping ratio and natural frequency. */
 export const SPRINGS = { snappy: [0.82, 16], bouncy: [0.35, 18], gentle: [1, 6.5] } as const
 
+/** A curve given as data, not by name. */
+type CurveData = Exclude<Look.CurveSpec, string>
+
+/** A curve given as data, told apart by tag. */
+const { $is: isCurve } = /*#__PURE__*/ Data.taggedEnum<CurveData>()
+
+/** A Bezier by its handles. */
+const isBezier = /*#__PURE__*/ isCurve("Bezier")
+
+/** Steps. */
+const isSteps = /*#__PURE__*/ isCurve("Steps")
+
+/** A spring in Hz. */
+const isSpringHz = /*#__PURE__*/ isCurve("Spring")
+
+/** A spring as physics. */
+const isSpringPhysics = /*#__PURE__*/ isCurve("SpringPhysics")
+
 /** Whether a curve is a spring (a live timeline carries a spring's velocity through an interruption). */
 export const isSpring = (c: Look.CurveSpec | undefined): boolean =>
   c === "spring" || c === "snappy" || c === "bouncy" || c === "gentle" ||
-  (typeof c === "object" && (c._tag === "Spring" || c._tag === "SpringPhysics"))
+  (typeof c === "object" && (isSpringHz(c) || isSpringPhysics(c)))
 
 /** Whether a curve runs over its duration: a spring in Hz or as physics. Every other is one function of the share. */
-export const isTimed = (c: Look.CurveSpec): boolean =>
-  typeof c === "object" && (c._tag === "Spring" || c._tag === "SpringPhysics")
+export const isTimed = (c: Look.CurveSpec): boolean => typeof c === "object" && (isSpringHz(c) || isSpringPhysics(c))
 
 /** The end slopes of a curve whose data gives them: a Bezier's, a line's, and none for steps, flat on every one. */
 export const slopesOf = (c: Look.CurveSpec): Slopes | undefined => {
   if (typeof c === "object") {
-    return c._tag === "Bezier"
+    return isBezier(c)
       ? bezierSlopes(c.points)
-      : c._tag === "Steps"
+      : isSteps(c)
       ? [0, 0]
       : undefined
   }
@@ -207,8 +225,8 @@ export const physical = (
 export const curveOf = (c: Look.CurveSpec | undefined, duration: number): (x: number) => number => {
   if (c === undefined) return bezier(BEZIERS["ease-in-out"])
   if (typeof c === "object") {
-    if (c._tag === "Bezier") return bezier(c.points)
-    if (c._tag === "Steps") return stepped(c.count, c.jump)
+    if (isBezier(c)) return bezier(c.points)
+    if (isSteps(c)) return stepped(c.count, c.jump)
     const { v, w, z } = physical(c, c.velocity)
     return sprung(z, w, v, nonNeg(duration, 0) / 1000)
   }

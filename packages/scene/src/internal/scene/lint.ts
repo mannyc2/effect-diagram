@@ -31,13 +31,15 @@ import {
   ID,
   inside,
   isOpen,
-  outline,
+  loose,
+  outlineOf,
   segmentsOf,
   textBox,
   times,
   transformBox
 } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
+import { isBoxed, isEllipse, isIcon, isImage, isPath, isText, matchMark } from "./sceneTypes.ts"
 import { cameraFor, groupsOf, placed, worldMatrix } from "./space.ts"
 
 type Mark = Scene.Mark
@@ -105,41 +107,39 @@ const crosses = (p: ReadonlyArray<number>, b: Box): boolean => {
   return false
 }
 
+/** Whether a point lies in a mark, where its own shape tells (a box's or picture's, an ellipse, a closed path). */
 const within = (m: Mark, at: Point): boolean | undefined => {
-  if (m.transform !== undefined || m._tag === "Text" || m._tag === "Icon") return undefined
-  if (m._tag === "Path") {
-    const ray = (c: ReadonlyArray<number>) => {
-      const b = boxOf(c)
-      return b.y <= at.y + 1 && b.y + b.height >= at.y - 1 && b.x + b.width >= at.x - 1
-    }
-    return !isOpen(m.outline) && overlaps(boxOf(allPoints(m.outline)), around(at), -1) &&
-      inside(flatten(m.outline, undefined, ray), m.outline.fillRule, at.x, at.y)
+  if (m.transform !== undefined) return undefined
+  if (isBoxed(m)) {
+    const dx = Math.min(at.x - m.x, m.x + m.width - at.x)
+    const dy = Math.min(at.y - m.y, m.y + m.height - at.y)
+    return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
   }
-  if (m._tag === "Ellipse") {
+  if (isEllipse(m)) {
     return m.rx > 0 && m.ry > 0 && ((at.x - m.cx) / m.rx) ** 2 + ((at.y - m.cy) / m.ry) ** 2 <= 1
   }
-  const dx = Math.min(at.x - m.x, m.x + m.width - at.x)
-  const dy = Math.min(at.y - m.y, m.y + m.height - at.y)
-  return dx < 0 || dy < 0 ? false : dx >= (m.radius ?? 0) || dy >= (m.radius ?? 0) ? true : undefined
+  if (!isPath(m)) return undefined
+  const ray = (c: ReadonlyArray<number>) => {
+    const b = boxOf(c)
+    return b.y <= at.y + 1 && b.y + b.height >= at.y - 1 && b.x + b.width >= at.x - 1
+  }
+  return !isOpen(m.outline) && overlaps(boxOf(allPoints(m.outline)), around(at), -1) &&
+    inside(flatten(m.outline, undefined, ray), m.outline.fillRule, at.x, at.y)
 }
 
 const center = (b: Box): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 const schemesOf = (palette: Scene.Scene["palette"]) =>
   Array.some(Record.values(palette), (s) => s.dark !== undefined) ? (["light", "dark"] as const) : (["light"] as const)
 
-const loose = (m: Mark): Box =>
-  m.transform !== undefined || (m._tag !== "Path" && m._tag !== "Ellipse")
-    ? boxed(m)
-    : m._tag === "Ellipse"
-    ? { x: m.cx - m.rx, y: m.cy - m.ry, width: 2 * m.rx, height: 2 * m.ry }
-    : boxOf(allPoints(m.outline))
-
 const filled = (f: string | undefined) => f !== undefined && f !== "none" && f !== "transparent"
 /** Whether a point lies on a mark's area: by its box or shape when that tells, else by its drawn outline. */
 const on = (m: Mark, at: Point) =>
   within(m, at) ?? (flat(m).closed && inside(flat(m).rings, flat(m).fillRule, at.x, at.y))
-const covers = (m: Mark | undefined, at: Point) =>
-  m !== undefined && m._tag !== "Text" && m._tag !== "Image" && filled(m.paint?.fill) && on(m, at)
+const yes = () => true
+const no = () => false
+/** Whether a mark's fill hides what is under it: any but words and pictures, whose colours are not one. */
+const hides = /*#__PURE__*/ matchMark({ Rect: yes, Ellipse: yes, Path: yes, Icon: yes, Text: no, Image: no })
+const covers = (m: Mark | undefined, at: Point) => m !== undefined && filled(m.paint?.fill) && hides(m) && on(m, at)
 /**
  * Whether what shows at a point, of `under` in drawing order, has colours that are not known: an image, or a fill
  * that names one of `fills` (a gradient or a pattern), with no opaque fill of one colour drawn over it there.
@@ -153,7 +153,7 @@ const pictured = (
   for (const o of under) {
     if (o === undefined) continue
     const fill = o.paint?.fill
-    if (o._tag === "Image" || (fills !== undefined && fill !== undefined && Record.has(fills, fill))) seen ||= on(o, at)
+    if (isImage(o) || (fills !== undefined && fill !== undefined && Record.has(fills, fill))) seen ||= on(o, at)
     else if (seen && (o.paint?.opacity ?? 1) >= 1 && covers(o, at)) seen = false
   }
   return seen
@@ -165,7 +165,7 @@ const undefinedEffects = (scene: Scene.Scene, names: string | ReadonlyArray<stri
 
 /** What a mark names that no writer draws: a picture's address it refuses, effects the scene does not define. */
 const checkNames = (out: Array<Problem.Problem>, scene: Scene.Scene, m: Mark): void => {
-  if (m._tag === "Image" && safeImageHref(m.href) === undefined) {
+  if (isImage(m) && safeImageHref(m.href) === undefined) {
     report(out, "missing-image", m, `image ${m.id} has an address no writer loads; it draws as a placeholder`)
   }
   for (const e of m.paint?.effect === undefined ? [] : undefinedEffects(scene, m.paint.effect)) {
@@ -207,7 +207,7 @@ const shapesUnder = (scene: Scene.Scene, can: ReadonlyArray<number>) => {
   const middles = new Map<string, Point | undefined>()
   const middle = (part: string) => {
     if (!middles.has(part)) {
-      const own = Array.map(Array.filter(marks, (k) => k.part === part && k._tag !== "Text"), (k) => loose(k))
+      const own = Array.map(Array.filter(marks, (k) => k.part === part && !isText(k)), (k) => loose(k))
       middles.set(part, own.length === 0 ? undefined : center(boxOf(cornersOf(own))))
     }
     return middles.get(part)
@@ -246,7 +246,7 @@ const report = (out: Array<Problem.Problem>, code: Code, m: Mark, message: strin
   out.push(Problem.make(code, m.part ? `/${m.part}` : "", message, more))
 
 /** The text marks of a scene. */
-const textsIn = (scene: Scene.Scene): number => Array.reduce(scene.marks, 0, (n, m) => (m._tag === "Text" ? n + 1 : n))
+const textsIn = (scene: Scene.Scene): number => Array.reduce(scene.marks, 0, (n, m) => (isText(m) ? n + 1 : n))
 
 /**
  * One check told as a wide event: its unit, its time, `ok` when it found nothing, and what it checked (`fields`, made
@@ -285,28 +285,30 @@ const classifyMarks = (marks: ReadonlyArray<Mark>, large: boolean) => {
   const can = new globalThis.Array<number>(n)
   const targets = large ? new Uint8Array(n) : new Uint8Array(0)
   const relevant = large ? new Uint8Array(n) : new Uint8Array(0)
+  const lines = new globalThis.Array<Scene.Outline | undefined>(n)
   let hasText = false
   for (let i = 0; i < n; i++) {
     const o = marks[i]
     if (o === undefined) {
       can[i] = 0
-    } else if (o._tag === "Text") {
+    } else if (isText(o)) {
       can[i] = 1
       hasText = true
       if (large) {
         targets[i] = 1
         relevant[i] = 1
       }
-    } else if (o._tag === "Path" && isOpen(o.outline)) {
+    } else if (isPath(o) && isOpen(o.outline)) {
       can[i] = 2
+      lines[i] = o.outline
       if (large) relevant[i] = 1
     } else {
       const isBody = body(o)
       can[i] = isBody ? 3 : 0
-      if (large && (isBody || (o._tag !== "Image" && filled(o.paint?.fill)))) relevant[i] = 1
+      if (large && (isBody || (!isImage(o) && filled(o.paint?.fill)))) relevant[i] = 1
     }
   }
-  return { can, targets, relevant, hasText }
+  return { can, targets, relevant, lines, hasText }
 }
 
 /** The pairs of a text and a mark behind it an overlaps check looked at, counted while a sink takes its event. */
@@ -341,18 +343,21 @@ const overlapsIn = (authored: Scene.Scene, looked?: Looked): ReadonlyArray<Probl
   const n = marks.length
   const out: Array<Problem.Problem> = []
   const large = n > 128
-  const { can, hasText, relevant, targets } = classifyMarks(marks, large)
+  const { can, hasText, lines, relevant, targets } = classifyMarks(marks, large)
   if (!hasText) return out
   const hulls: Array<Box> = []
   const order = large ? NO_BEHIND : Array.map(marks, (_, i) => i)
   const swept = large ? sweepBehind(sceneBoxes, targets, relevant) : undefined
   const under = shapesUnder(scene, can)
   const box = (j: number, mark: Mark) => boxes[j] ?? boxed(mark)
-  const rough = (j: number, o: Mark, b: Box) =>
-    o._tag !== "Path" || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(allPoints(o.outline)), -1)
+  // A text passes; an open path (a line) where its control points' hull meets the text's box.
+  const rough = (j: number, o: Mark, b: Box) => {
+    const line = lines[j]
+    return line === undefined || o.transform !== undefined || overlaps(b, hulls[j] ??= boxOf(allPoints(line)), -1)
+  }
   for (let i = 0; i < n; i++) {
     const m = marks[i]
-    if (m === undefined || m._tag !== "Text") continue
+    if (!isText(m)) continue
     const b = box(i, m)
     if (!finite(b)) continue
     const centre = center(b)
@@ -366,7 +371,7 @@ const overlapsIn = (authored: Scene.Scene, looked?: Looked): ReadonlyArray<Probl
     for (const j of behind) {
       const o = marks[j]
       if (o === undefined || !(can[j] === 1 || can[j] === 2) || !rough(j, o, b) || !overlaps(b, box(j, o))) continue
-      if (o._tag === "Text") report(out, "overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
+      if (can[j] === 1) report(out, "overlap", m, `${m.id} overlaps the text ${o.id}`, { related: [o.id] })
       else if (Array.some(flat(o).rings, (r) => crosses(r.points, b)) && over() <= j) {
         report(out, "overlap", m, `${m.id} lies over the line ${o.id}`, { related: [o.id] })
       }
@@ -534,7 +539,7 @@ const textOnlyLint = (
   const hasGroups = (authored.groups?.length ?? 0) > 0
   const cam = authored.camera
   for (const m of authored.marks) {
-    if (m._tag !== "Text") continue
+    if (!isText(m)) continue
     const t = !hasGroups && m.pose === undefined
       ? cam === undefined ? m.transform : m.transform === undefined ? cam : times(cam, m.transform)
       : worldMatrix(authored, m)
@@ -617,7 +622,7 @@ const roomyParts = (scene: Scene.Scene, boxes: ReadonlyArray<Box>): ReadonlySet<
   const scale = scene.fit.scale
   for (let i = 0; i < scene.marks.length; i++) {
     const m = scene.marks[i]
-    if (m === undefined || m.role !== "node" || m.part === undefined || m._tag === "Text") continue
+    if (m === undefined || m.role !== "node" || m.part === undefined || isText(m)) continue
     const b = boxes[i] ?? boxed(m)
     if (Math.min(b.width, b.height) * scale >= 24) roomy.add(m.part)
   }
@@ -677,7 +682,7 @@ const checkLintMark = (ctx: LintCtx, i: number, m: Mark, b: Box): void => {
       cameraFor(authored, groupsOf(authored, authored.marks[i] ?? m)[0]) === undefined
     if (framed) report(out, "wrong-value", m, `mark ${m.id} runs outside the scene`)
   }
-  if (m._tag === "Text") checkLintText(ctx, i, m, b)
+  if (isText(m)) checkLintText(ctx, i, m, b)
   else if (want.smallTarget && isSmallTarget(ctx, m, b)) {
     report(out, "small-target", m, `${m.id} is under 24 px to press`)
   }
@@ -721,7 +726,7 @@ const lintOf = (authored: Scene.Scene, options: LintOptions): ReadonlyArray<Prob
     crop,
     schemes: want.contrast ? schemesOf(scene.palette) : [],
     pictures: want.contrast &&
-      (scene.defs?.fills !== undefined || Array.some(scene.marks, (m) => m._tag === "Image")),
+      (scene.defs?.fills !== undefined || Array.some(scene.marks, isImage)),
     ids: new Set<string>(),
     roomy: want.smallTarget ? roomyParts(scene, boxes) : new Set<string>(),
     out
@@ -735,15 +740,15 @@ const lintOf = (authored: Scene.Scene, options: LintOptions): ReadonlyArray<Prob
 
 const spots = (m: Mark): { readonly line: boolean; readonly at: ReadonlyArray<Point> } | undefined => {
   const { fill, stroke, strokeWidth = 1 } = m.paint ?? {}
-  const text = m._tag === "Text"
+  const text = isText(m)
   if (
     text
       ? Array.every(m.lines, String.isEmpty)
-      : m._tag === "Icon" || m._tag === "Image" || m.role === "grid" || !(strokeWidth > 0)
+      : isIcon(m) || isImage(m) || m.role === "grid" || !(strokeWidth > 0)
   ) return
   if (!text && (stroke === undefined || stroke === "none" || stroke === "canvas" || stroke === fill)) return
   if (text || filled(fill)) return { line: false, at: [center(loose(m))] }
-  const o = (m._tag === "Path" ? m.outline : outline(m)).contours[0] ?? { points: [], closed: false }
+  const o = outlineOf(m).contours[0] ?? { points: [], closed: false }
   const n = segmentsOf(o)
   const v = (k: number, j: number) => o.points[6 * k + j] ?? 0
   const mid = (k: number, d: number) => (v(k, d) + 3 * v(k, d + 2) + 3 * v(k, d + 4) + v(k, d + 6)) / 8
@@ -799,15 +804,15 @@ const legibleOf = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Pro
   const swatch = (c: string) => own(palette, c) ?? Palettes.swatchOf(look, c)
   const colour = (c: string, s?: string) => (s === "dark" ? swatch(c)?.dark : undefined) ?? swatch(c)?.light ?? c
   const schemes = schemesOf(palette)
-  const pictures = scene.defs?.fills !== undefined || Array.some(scene.marks, (m) => m._tag === "Image")
+  const pictures = scene.defs?.fills !== undefined || Array.some(scene.marks, isImage)
   const authored = Array.flatMap(
     scene.marks,
-    (m, j) => m._tag === "Text" || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]
+    (m, j) => isText(m) || named(m.paint?.fill) ? [] : [{ j, m, box: loose(m) }]
   )
   Array.forEach(scene.marks, (first, i) => {
     const m = marks[i] ?? first
     const mp = m.paint ?? {}
-    const text = m._tag === "Text"
+    const text = isText(m)
     const ink = text && mp.fill === "ink"
     const clearInk = () => {
       if (!ink) return
@@ -907,7 +912,7 @@ const legibleOf = (scene: Scene.Scene, look: Look.Look): [Scene.Scene, Array<Pro
       const part = text ? undefined : m.part
       for (let j = i; j === i || (part !== undefined && marks[j]?.part === part); j++) {
         const o = marks[j]
-        if (o === undefined || (j > i && (o.paint === undefined || o._tag === "Text"))) continue
+        if (o === undefined || (j > i && (o.paint === undefined || isText(o)))) continue
         const p = o.paint ?? {}
         const fill = text ? token : j > i ? rep(p.fill) : p.fill
         marks[j] = { ...o, paint: { ...p, fill, ...(!text && { stroke: rep(p.stroke) }) } }

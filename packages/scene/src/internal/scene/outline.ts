@@ -11,6 +11,7 @@ import { boxOfAll, isFiniteBox } from "../geometry/box.ts"
 import { bernstein, evalAt, KAPPA, lineTo, segmentsOf as segmentsIn, split } from "../geometry/cubic.ts"
 import { deg, rad } from "../geometry/vec.ts"
 import type * as Scene from "./sceneTypes.ts"
+import { isBoxed, isEllipse, isPath, isText, matchClip, matchMark } from "./sceneTypes.ts"
 
 export { applyXY as apply, ID, times } from "../geometry/affine.ts"
 export { boxOfAll as boxOf, isFiniteBox as finite } from "../geometry/box.ts"
@@ -114,7 +115,7 @@ export const segmentsOf = (c: Scene.Contour) => segmentsIn(c.points)
 
 /** The box of a mark drawn as one: a rectangle, an image, a text or an icon. */
 const square = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon): Box =>
-  m._tag === "Rect" || m._tag === "Image" ? m : m._tag === "Text" ? textBox(m) : { ...m, width: m.size, height: m.size }
+  isBoxed(m) ? m : isText(m) ? textBox(m) : { ...m, width: m.size, height: m.size }
 
 /** An ellipse's outline, clockwise from its right, a cubic per quarter. */
 const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<number> => {
@@ -129,12 +130,11 @@ const ellipseOutline = (cx: number, cy: number, rx: number, ry: number): Array<n
 }
 
 /** A clip as an outline, in the space of what it cuts. */
-export const clipOutline = (c: Scene.ClipShape): Outline =>
-  c._tag === "Outline"
-    ? c.outline
-    : c._tag === "Rect"
-    ? one(rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true)
-    : one(ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), true)
+export const clipOutline: (c: Scene.ClipShape) => Outline = /*#__PURE__*/ matchClip({
+  Outline: (c) => c.outline,
+  Rect: (c) => one(rectOutline(c.x, c.y, Math.max(0, c.width), Math.max(0, c.height), c.radius ?? 0), true),
+  Ellipse: (c) => one(ellipseOutline(c.cx, c.cy, Math.max(0, c.rx), Math.max(0, c.ry)), true)
+})
 
 /**
  * The most segments `finer` cuts a contour to: each cut scans every segment, so a count costs its square, and a
@@ -167,17 +167,20 @@ const finer = (source: ReadonlyArray<number>, segments: number | undefined): Arr
  * round corners.
  */
 export const outline = (mark: Mark, segments?: number): Outline => {
-  if (mark._tag === "Path") {
+  if (isPath(mark)) {
     return {
       ...mark.outline,
       contours: Array.map(mark.outline.contours, (c) => ({ points: finer(c.points, segments), closed: c.closed }))
     }
   }
-  if (mark._tag === "Ellipse") return one(finer(ellipseOutline(mark.cx, mark.cy, mark.rx, mark.ry), segments), true)
+  if (isEllipse(mark)) return one(finer(ellipseOutline(mark.cx, mark.cy, mark.rx, mark.ry), segments), true)
   const b = square(mark)
-  const r = mark._tag === "Rect" || mark._tag === "Image" ? mark.radius ?? 0 : 0
+  const r = isBoxed(mark) ? mark.radius ?? 0 : 0
   return one(finer(rectOutline(b.x, b.y, b.width, b.height, r), segments), true)
 }
+
+/** A mark's outline as it is drawn: a path's own, uncopied; any other mark's made from its shape. */
+export const outlineOf = (mark: Mark): Outline => (isPath(mark) ? mark.outline : outline(mark))
 
 /** A contour as a polyline, each cubic cut into chords by Wang's bound within half a pixel. */
 const flattenContour = (
@@ -257,7 +260,7 @@ export const flatOf = (o: Outline, t: Matrix | undefined): Flat => {
 export const flat = (mark: Mark): Flat => {
   const known = flats.get(mark)
   if (known !== undefined) return known
-  const out = flatOf(mark._tag === "Path" ? mark.outline : outline(mark), mark.transform)
+  const out = flatOf(outlineOf(mark), mark.transform)
   flats.set(mark, out)
   return out
 }
@@ -303,28 +306,50 @@ export const transformBox = (b: Box, t: Matrix): Box => {
   return { x: minX, y: minY, width: Math.max(ax, bx, cx, dx) - minX, height: Math.max(ay, by, cy, dy) - minY }
 }
 
-/** Whether a mark's transformed bounding box equals the exact bounding box of its 4 transformed box corners. */
-const exactAffineBox = (m: Mark): m is Scene.Rect | Scene.Image | Scene.Text | Scene.Icon => {
-  if (m._tag === "Text" || m._tag === "Icon") return true
-  if (m._tag !== "Rect" && m._tag !== "Image") return false
-  if (m.radius === undefined || m.radius <= 0) return true
+/**
+ * The box of a mark drawn as one, through its map: the box of its four corners mapped, which is exact for words, an
+ * icon and square corners, and for round corners where the map neither turns nor skews; else its drawn outline's.
+ */
+const throughMap = (m: Scene.Rect | Scene.Image | Scene.Text | Scene.Icon, box: Box, round: boolean): Box => {
   const t = m.transform
-  return t === undefined || (t[1] === 0 && t[2] === 0)
+  if (t === undefined) return box
+  return !round || (t[1] === 0 && t[2] === 0) ? transformBox(box, t) : flat(m).box
 }
+
+const rounded = (radius: number | undefined) => !(radius === undefined || radius <= 0)
+const curvedBox = (m: Scene.Ellipse | Scene.Path): Box => flat(m).box
+
+/** The box of a mark's shape, its clip aside: a matcher, as `boxed` runs for every mark a scene is measured by. */
+const shapeBox: (m: Mark) => Box = /*#__PURE__*/ matchMark({
+  Rect: (m) => throughMap(m, m, rounded(m.radius)),
+  Image: (m) => throughMap(m, m, rounded(m.radius)),
+  Text: (m) => throughMap(m, textBox(m), false),
+  Icon: (m) => throughMap(m, { ...m, width: m.size, height: m.size }, false),
+  Ellipse: curvedBox,
+  Path: curvedBox
+})
 
 /** The box of what a mark draws: its shape's, where its clip cuts it. */
 export const boxed = (m: Mark): Box => {
-  let own: Box
-  if (m._tag === "Path" || m._tag === "Ellipse") {
-    own = flat(m).box
-  } else if (m.transform === undefined) {
-    own = square(m)
-  } else {
-    own = exactAffineBox(m) ? transformBox(square(m), m.transform) : flat(m).box
-  }
+  const own = shapeBox(m)
   const clip = m.clip === undefined ? undefined : clipFlat(m)
   return clip === undefined ? own : meet(own, clip.box)
 }
+
+const looseShape: (m: Mark) => Box = /*#__PURE__*/ matchMark({
+  Rect: boxed,
+  Image: boxed,
+  Text: boxed,
+  Icon: boxed,
+  Ellipse: (m) => ({ x: m.cx - m.rx, y: m.cy - m.ry, width: 2 * m.rx, height: 2 * m.ry }),
+  Path: (m) => boxOfAll(allPoints(m.outline))
+})
+
+/**
+ * A mark's box, loosely: an ellipse's or a path's untransformed by its geometry (a path's control points), any
+ * other's drawn box.
+ */
+export const loose = (m: Mark): Box => (m.transform !== undefined ? boxed(m) : looseShape(m))
 
 export const bounds = (marks: ReadonlyArray<Mark>): Box => {
   const corners = cornersOf(Array.filter(Array.map(marks, (m) => boxed(m)), (b) => isFiniteBox(b)))
@@ -602,8 +627,7 @@ export const fromSpace = (placement: Scene.Placement, point: Point): Point => {
 /** A mark moved by dx, dy: through its transform when it has one, else its geometry. */
 export const move = (m: Mark, dx: number, dy: number): Mark => {
   if (m.transform !== undefined) return { ...m, transform: times(translation(dx, dy), m.transform) }
-  if (m._tag === "Ellipse") return { ...m, cx: m.cx + dx, cy: m.cy + dy }
-  if (m._tag === "Path") {
+  if (isPath(m)) {
     return {
       ...m,
       outline: {
@@ -615,5 +639,6 @@ export const move = (m: Mark, dx: number, dy: number): Mark => {
       }
     }
   }
+  if (isEllipse(m)) return { ...m, cx: m.cx + dx, cy: m.cy + dy }
   return { ...(m satisfies Scene.Rect | Scene.Image | Scene.Text | Scene.Icon), x: m.x + dx, y: m.y + dy }
 }

@@ -14,6 +14,7 @@ import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
+import * as Match from "effect/Match"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
@@ -29,10 +30,13 @@ export const said = (code: Problem.Code, message: string, severity: Problem.Seve
   Problem.make(code, "", message, { severity })
 const tooLargeProblem = (actual: number, max: number, limit: string): Problem.Problem =>
   said("too-large", `${actual} ${limit}, past the budget of ${max}`)
-export const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> =>
-  e.reason._tag === "TooLarge"
-    ? [tooLargeProblem(e.reason.actual, e.reason.max, e.reason.limit)]
-    : e.reason.problems
+/** A failure's reason as problems: those it found, or the budget it went past. */
+const reasonProblems = /*#__PURE__*/ Match.typeTags<Problem.DiagramError["reason"], ReadonlyArray<Problem.Problem>>()({
+  Invalid: (r) => r.problems,
+  Unreadable: (r) => r.problems,
+  TooLarge: (r) => [tooLargeProblem(r.actual, r.max, r.limit)]
+})
+export const problemsOf = (e: Problem.DiagramError): ReadonlyArray<Problem.Problem> => reasonProblems(e.reason)
 type Codec = Diagram.Any["schema"]
 const encoderOf = /*#__PURE__*/ memoize((schema: Codec) => Schema.encodeUnknownResult(schema))
 /** A type's model decoder, made once for each Schema. */

@@ -46,7 +46,21 @@ import {
   type Slot,
   slotOf
 } from "./engine.ts"
-import { defined, type Geometry, geometryOf, isShape, sameCounts, type Shape, tidy } from "./marks.ts"
+import {
+  defined,
+  type Geometry,
+  geometryOf,
+  isEllipse,
+  isIcon,
+  isImage,
+  isPath,
+  isRect,
+  isShape,
+  isText,
+  sameCounts,
+  type Shape,
+  tidy
+} from "./marks.ts"
 import { apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
 import { BLACK, type Contrast, floorsOf, guard, type Guarded, inkOf, paintsOf, type Space } from "./paint.ts"
 import { type Kind, pair, type PairTally } from "./pair.ts"
@@ -154,7 +168,7 @@ type Hold = (now: Moment, weights: ReadonlyArray<number>, presence: number) => v
 
 /** How the guard is told of the text a slot draws under `id`; nothing for another mark, or when no text is guarded. */
 const holding = (slot: Slot | undefined, id: string, { min, reading }: Ctx): Hold | undefined => {
-  if (min === undefined || slot?.main._tag !== "Text") return undefined
+  if (min === undefined || slot === undefined || !isText(slot.main)) return undefined
   const floor = floorsOf(min, slot.ends)
   return (now, weights, presence) => {
     const guarded = guardedAt(slot, weights, floor, reading.paints)
@@ -164,7 +178,7 @@ const holding = (slot: Slot | undefined, id: string, { min, reading }: Ctx): Hol
 
 /** A slot of one mark, of the earlier scene (0) or the later (1), for the guard to read: none when nothing guards. */
 const alone = (m: Mark, state: 0 | 1, { min, reading }: Ctx): Slot | undefined =>
-  min === undefined || m._tag !== "Text" ? undefined : slotOf([[m, 0, state]], reading)
+  min === undefined || !isText(m) ? undefined : slotOf([[m, 0, state]], reading)
 
 /** The one state a slot of one mark weighs. */
 const WHOLE = [1]
@@ -230,20 +244,19 @@ const outlined = (a: Shape, b: Shape, { outlines, plan }: Ctx): ReadonlyArray<Ma
   if (outlines !== undefined) tallied(outlines, a, b, paths)
   const [from, to] = paths ?? []
   if (from === undefined || to === undefined) return undefined
-  const same = b._tag === "Path" &&
+  const same = isPath(b) &&
     Array.every(from.outline.contours, (c, k) => sameList(c.points, to.outline.contours[k]?.points))
   return same ? [{ ...b, paint: a.paint, transform: a.transform, pose: a.pose }, b] : paths
 }
 
 /** Whether two marks are drawn by different pictures or glyphs, which cross-fade in the box the two mix to. */
 const showsOther = (a: Mark, b: Mark): boolean =>
-  a._tag === "Icon" ? b._tag === "Icon" && a.name !== b.name : a._tag === "Image" && b._tag === "Image" &&
-    !samePicture(a, b)
+  isIcon(a) ? isIcon(b) && a.name !== b.name : isImage(a) && isImage(b) && !samePicture(a, b)
 
 /** One pair's tween, its marks read once: drawn as one mark where a blend makes the change, else as two copies. */
 const tweenOf = (a: Mark, b: Mark, names: Names, ctx: Ctx): Tween => {
   const present: ReadonlyArray<Held> = [[a, 0, 0], [b, 0, 1]]
-  const direct = !isShape(a) || !isShape(b) || (a._tag === b._tag && a._tag !== "Path")
+  const direct = !isShape(a) || !isShape(b) || (a._tag === b._tag && !isPath(a))
   const shapes = direct ? [a, b] : outlined(a, b, ctx)
   const slot = slotOf(present, ctx.reading, shapes ?? [a, b])
   // No outline both can be, or a slot of nothing: each fades where it stands.
@@ -293,24 +306,18 @@ const sameView = (a: Scene.Image, b: Scene.Image) =>
 
 /** Whether two marks of one kind draw alike within their box: corners, points, words, glyph or picture. */
 const alike = (a: Mark, b: Mark): boolean => {
-  switch (a._tag) {
-    case "Rect":
-      return b._tag === "Rect" && (a.radius ?? 0) === (b.radius ?? 0)
-    case "Ellipse":
-      return true
-    case "Path":
-      return b._tag === "Path" && a.outline.fillRule === b.outline.fillRule && sameCounts(a.outline, b.outline) &&
-        Array.every(a.outline.contours, (c, k) => {
-          const d = b.outline.contours[k]
-          return d !== undefined && c.closed === d.closed && sameList(c.points, d.points)
-        })
-    case "Text":
-      return b._tag === "Text" && sameList(a.lines, b.lines) && a.anchor === b.anchor
-    case "Icon":
-      return b._tag === "Icon" && a.name === b.name && a.size === b.size
-    case "Image":
-      return b._tag === "Image" && sameView(a, b)
+  if (isRect(a)) return isRect(b) && (a.radius ?? 0) === (b.radius ?? 0)
+  if (isEllipse(a)) return true
+  if (isPath(a)) {
+    return isPath(b) && a.outline.fillRule === b.outline.fillRule && sameCounts(a.outline, b.outline) &&
+      Array.every(a.outline.contours, (c, k) => {
+        const d = b.outline.contours[k]
+        return d !== undefined && c.closed === d.closed && sameList(c.points, d.points)
+      })
   }
+  if (isText(a)) return isText(b) && sameList(a.lines, b.lines) && a.anchor === b.anchor
+  if (isIcon(a)) return isIcon(b) && a.name === b.name && a.size === b.size
+  return isImage(b) && sameView(a satisfies Scene.Image, b)
 }
 
 /** Whether two marks are posed alike: a mark turned all the way round stands in its own box, but turns to get there. */

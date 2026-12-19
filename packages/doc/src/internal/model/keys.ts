@@ -9,7 +9,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
 import type * as Schema from "effect/Schema"
-import type * as SchemaAST from "effect/SchemaAST"
+import * as SchemaAST from "effect/SchemaAST"
 import * as String from "effect/String"
 import type { Catalog, Keying, RefSite } from "./ref.ts"
 import * as Ref from "./ref.ts"
@@ -67,17 +67,17 @@ export const eachCollection = (
   visit: (key: string, array: SchemaAST.Arrays, ann: unknown) => void
 ): void => {
   const unwrap = (t: SchemaAST.AST): Option.Option<SchemaAST.Arrays> => {
-    if (t._tag === "Suspend") return unwrap(t.thunk())
-    if (t._tag === "Union") return Array.findFirst(t.types, unwrap)
-    return t._tag === "Arrays" && t.annotations?.["diagram/collection"] !== undefined ? Option.some(t) : Option.none()
+    if (SchemaAST.isSuspend(t)) return unwrap(t.thunk())
+    if (SchemaAST.isUnion(t)) return Array.findFirst(t.types, unwrap)
+    return SchemaAST.isArrays(t) && t.annotations?.["diagram/collection"] !== undefined ? Option.some(t) : Option.none()
   }
   const seen = new Set<SchemaAST.AST>()
   const top = (node: SchemaAST.AST): void => {
     if (seen.has(node)) return
     seen.add(node)
-    if (node._tag === "Suspend") top(node.thunk())
-    else if (node._tag === "Union") Array.forEach(node.types, top)
-    else if (node._tag === "Objects") {
+    if (SchemaAST.isSuspend(node)) top(node.thunk())
+    else if (SchemaAST.isUnion(node)) Array.forEach(node.types, top)
+    else if (SchemaAST.isObjects(node)) {
       for (const ps of node.propertySignatures) {
         const arr = unwrap(ps.type)
         if (Option.isSome(arr)) {

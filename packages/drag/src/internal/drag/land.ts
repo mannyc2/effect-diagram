@@ -6,6 +6,7 @@
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Equal from "effect/Equal"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -34,6 +35,18 @@ import {
 import { type Keys, make, nodeOf, type Params, resolve } from "./nodes.ts"
 import { press } from "./press.ts"
 import { predict, sameNumbers } from "./solve.ts"
+import {
+  isBlend,
+  isBlended,
+  isChecked,
+  isDrawnStatus,
+  isLeaf,
+  isPending,
+  isPointTarget,
+  isRefused,
+  isVary,
+  isZoneTarget
+} from "./tags.ts"
 
 type Point = Scene.Point
 type ZoneTarget = Extract<LeafTarget, { readonly _tag: "Zone" }>
@@ -44,11 +57,19 @@ export type Job<M, A> =
   | { readonly _tag: "Vary"; readonly vary: VaryMemory<A>; readonly params: Params }
   | { readonly _tag: "Blend"; readonly blend: BlendMemory<A>; readonly choice: Choice<A> }
 
+/** `Job` over its model and action, for its matchers. */
+interface JobDef extends Data.TaggedEnum.WithGenerics<2> {
+  readonly taggedEnum: Job<this["A"], this["B"]>
+}
+
+/** A render job, matched over every kind (its guards, a kind each, are `tags.ts`'s). */
+export const { $match: matchJob } = /*#__PURE__*/ Data.taggedEnum<JobDef>()
+
 /** How far a leaf is from the grabbed point where held (`heldAt`), by what the match uses now: a keep evicts by it. */
 export const distance = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): number => {
   const g = leaf.geom
   const at = heldAt(m)
-  if (g._tag === "Point") return g.eff !== undefined ? hyp(g.eff, at) : 1e9
+  if (isPointTarget(g)) return g.eff !== undefined ? hyp(g.eff, at) : 1e9
   const gap = g.eff !== undefined ? zoneGap(g.eff, at) : 1e9
   return g.reach !== undefined ? Math.min(gap, hyp(g.reach, at)) : gap
 }
@@ -61,42 +82,30 @@ const undrawn = <M, A>(leaf: Leaf<M, A>): boolean => !isDrawn(leaf) && !isBad(le
  */
 export const nextModel = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): M | undefined => {
   const st = leaf.status
-  switch (st._tag) {
-    case "Bad":
-      return undefined
-    case "Checked":
-      return st.next
-    case "Drawn": {
-      if (st.next !== undefined) return st.next
-      if (leaf.same) return m.model
-      const r = m.check(m.model, leaf.choice.action)
-      leaf.status = r === undefined ? { _tag: "Bad" } : { _tag: "Drawn", scene: st.scene, next: r.next }
-      return r?.next
-    }
-    case "Pending":
-      return checked(m, leaf) && leaf.status._tag === "Checked" ? leaf.status.next : undefined
-    default:
-      return st satisfies never
+  if (isRefused(st)) return undefined
+  if (isChecked(st)) return st.next
+  if (isDrawnStatus(st)) {
+    if (st.next !== undefined) return st.next
+    if (leaf.same) return m.model
+    const r = m.check(m.model, leaf.choice.action)
+    leaf.status = r === undefined ? { _tag: "Bad" } : { _tag: "Drawn", scene: st.scene, next: r.next }
+    return r?.next
   }
+  if (isPending(st)) return checked(m, leaf) && isChecked(leaf.status) ? leaf.status.next : undefined
+  return st satisfies never
 }
 
 /** Whether a job is the one running: the same leaf, the same vary at the same numbers, the same blend. */
 const sameJob = <M, A>(a: Job<M, A>, b: Job<M, A> | undefined): boolean => {
   if (b === undefined) return false
-  switch (a._tag) {
-    case "Leaf":
-      return b._tag === "Leaf" && a.leaf === b.leaf
-    case "Vary":
-      return b._tag === "Vary" && a.vary === b.vary && a.params === b.params
-    case "Blend":
-      return b._tag === "Blend" && a.blend === b.blend && a.choice === b.choice
-    default:
-      return a satisfies never
-  }
+  if (isLeaf(a)) return isLeaf(b) && a.leaf === b.leaf
+  if (isVary(a)) return isVary(b) && a.vary === b.vary && a.params === b.params
+  if (isBlend(a)) return isBlend(b) && a.blend === b.blend && a.choice === b.choice
+  return a satisfies never
 }
 
 const open = <M, A>(leaf: Leaf<M, A>, running: Job<M, A> | undefined): boolean =>
-  undrawn(leaf) && !(running?._tag === "Leaf" && running.leaf === leaf)
+  undrawn(leaf) && !(running !== undefined && isLeaf(running) && running.leaf === leaf)
 
 /**
  * The nearest leaf undrawn and not running to the grabbed point where held, by the press's spatial index over the
@@ -116,7 +125,7 @@ const nearest = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Leaf<M,
 const urgent = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job<M, A> | undefined => {
   // The shown state's render, also where its scene was let go past `keep`.
   const shown = activeLeaf(m.shown.active)
-  const runs = running?._tag === "Leaf" && running.leaf === shown
+  const runs = running !== undefined && isLeaf(running) && running.leaf === shown
   if (shown !== undefined && !isBad(shown) && leafScene(shown) === undefined && !runs) {
     return { _tag: "Leaf", leaf: shown }
   }
@@ -144,7 +153,7 @@ const urgent = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job<M, A
 export const next = <M, A>(m: Memory<M, A>, running: Job<M, A> | undefined): Job<M, A> | undefined => {
   for (;;) {
     const job = urgent(m, running)
-    if (job !== undefined && job._tag !== "Leaf") return job
+    if (job !== undefined && !isLeaf(job)) return job
     const leaf = job?.leaf ?? nearest(m, running)
     if (leaf === undefined) return undefined
     if (nextModel(m, leaf) !== undefined && leafScene(leaf) === undefined) return { _tag: "Leaf", leaf }
@@ -167,7 +176,7 @@ const keepsModel = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>): boolean =>
 /** Whether the match shows a leaf: as the state shown, or as a member of the blend shown. */
 const shows = <M, A>(a: Active<M, A>, leaf: Leaf<M, A>): boolean =>
   activeLeaf(a) === leaf ||
-  (a._tag === "Blended" && Array.some(a.weights, ([member]) => member._tag === "Leaf" && member.leaf === leaf))
+  (isBlended(a) && Array.some(a.weights, ([member]) => isLeaf(member) && member.leaf === leaf))
 
 /**
  * A state refused (its render failed): out. Where the match shows it, the match is made again at once without it,
@@ -204,10 +213,10 @@ const landZone = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, g: ZoneTarget, scene:
 export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene | undefined): void => {
   if (scene === undefined) return refuse(m, leaf)
   const st = leaf.status
-  const prevNext = st._tag === "Checked" || st._tag === "Drawn" ? st.next : undefined
+  const prevNext = isChecked(st) || isDrawnStatus(st) ? st.next : undefined
   leaf.status = { _tag: "Drawn", scene, next: keepsModel(m, leaf) ? prevNext : undefined }
   const g = leaf.geom
-  if (g._tag === "Zone") {
+  if (isZoneTarget(g)) {
     landZone(m, leaf, g, scene)
   } else {
     g.target = grabIn(scene, leaf.part, m.grab)
@@ -217,7 +226,7 @@ export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene
     }
   }
   // A render that draws no held part leaves the move nowhere to show: refused, as one that fails (PLACELESS).
-  if ((g._tag === "Zone" ? g.reach : g.target) === undefined) return refuse(m, leaf)
+  if ((isZoneTarget(g) ? g.reach : g.target) === undefined) return refuse(m, leaf)
   adopt(m, leaf)
   const shown = activeLeaf(m.shown.active)
   let held = 0
@@ -232,7 +241,7 @@ export const land = <M, A>(m: Memory<M, A>, leaf: Leaf<M, A>, scene: Scene.Scene
       far = l
     }
   }
-  if (held > m.keep && far?.status._tag === "Drawn") {
+  if (held > m.keep && far !== undefined && isDrawnStatus(far.status)) {
     far.status = { _tag: "Drawn", scene: undefined, next: far.status.next }
   }
 }
@@ -348,10 +357,11 @@ const later = <A>(_before: A, after: A): A => after
 const goingOnFrom = <M, A>(
   m: Memory<M, A>
 ): { readonly leaf: Leaf<M, A>; readonly model: M; readonly scene: Scene.Scene } | undefined => {
-  if (m.shown.active._tag !== "Leaf") return undefined
-  const leaf = m.shown.active.leaf
+  const a = m.shown.active
+  if (!isLeaf(a)) return undefined
+  const leaf = a.leaf
   const st = leaf.status
-  if (leaf.same || st._tag !== "Drawn" || st.scene === undefined || st.next === undefined) return undefined
+  if (leaf.same || !isDrawnStatus(st) || st.scene === undefined || st.next === undefined) return undefined
   if (leaf.follow === undefined && !m.shown.chaining) return undefined
   if (mainMark(st.scene, leaf.part) !== undefined) return { leaf, model: st.next, scene: st.scene }
   refuse(m, leaf)

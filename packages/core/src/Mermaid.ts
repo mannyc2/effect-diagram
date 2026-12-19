@@ -17,9 +17,11 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
+import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as String from "effect/String"
+import { isTooLarge } from "./internal/kits/tags.ts"
 import type * as Diagram from "./internal/run/diagramTypes.ts"
 
 type Span = Problem.Span
@@ -258,7 +260,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
   const colls = diagram.collections
   const core = (k: string) =>
     CORE.includes(k) &&
-    (diagram.schema.ast._tag !== "Objects" || Array.some(diagram.schema.ast.propertySignatures, (p) => p.name === k))
+    (!SchemaAST.isObjects(diagram.schema.ast) || Array.some(diagram.schema.ast.propertySignatures, (p) => p.name === k))
   /**
    * The model with the front matter's keys the grammar reads (`readFront`, a leaf at a time) and the core keys the
    * diagram keeps (title, description, layout, look); every other key is reported `lossy`, at the directive it came
@@ -374,7 +376,7 @@ export const make = <M, E>(diagram: Diagram.Diagram<M, E>, grammar: Grammar.Gram
       const r = read(text, undefined)
       if (Result.isSuccess(r)) return Effect.succeed(r.success.model)
       const why = r.failure.reason
-      const [msg, code] = why._tag === "TooLarge"
+      const [msg, code] = isTooLarge(why)
         ? [`${why.actual} ${why.limit}, past ${why.max}`, "too-large"]
         : [Array.join(Array.map(why.problems, (p) => p.message), "; "), why.problems[0].code]
       return Effect.fail(issue(msg, code, text))

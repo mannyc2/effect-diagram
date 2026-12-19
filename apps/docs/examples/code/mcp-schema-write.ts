@@ -12,6 +12,7 @@ import * as Text from "effect-diagram/Text"
 import { Gantt } from "effect-diagram/types/gantt"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Match from "effect/Match"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import versions from "../gantt-python-versions.ts"
@@ -34,6 +35,12 @@ const host = Layer.mergeAll(
 
 const decodeGanttYaml = Schema.decodeEffect(Data.codec(Gantt, "yaml"))
 
+/** The JSON Schema a type's guide gives; none where guide ranked types instead. */
+const schemaOf = Match.type<Agent.GuideResult>().pipe(
+  Match.tag("Type", (guide) => guide.schema),
+  Match.orElse(() => undefined)
+)
+
 /** The session: the Schema asked for, the YAML read and sent, checked, and drawn in words at 390 px. */
 export const session = Effect.gen(function*() {
   const guide = yield* Agent.guide({ type: "gantt" })
@@ -44,7 +51,7 @@ export const session = Effect.gen(function*() {
     ? yield* Agent.draw({ diagram: { ref: checked.ref }, as: "words", width: 390 })
     : undefined
   return {
-    schema: guide._tag === "Type" ? guide.schema : undefined,
+    schema: schemaOf(guide),
     asText: asText.summary,
     checked: checked.summary,
     words: drawn?.words ?? ""

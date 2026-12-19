@@ -7,6 +7,7 @@ import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import { num } from "./escape.ts"
+import { isImage, matchDrawn } from "./tags.ts"
 
 /**
  * A mark as the element the writer draws it with, before its paint is written: the element's `tag`, its geometry and
@@ -125,83 +126,78 @@ export const describeMark = (
   m: Scene.Mark,
   palette: Scene.Scene["palette"],
   load: (href: string) => string | undefined = loadAsIs
-): DescribedMark => {
-  switch (m._tag) {
-    case "Rect": {
-      const w = Math.max(0, m.width)
-      const h = Math.max(0, m.height)
-      return {
-        tag: "rect",
-        fill: "none",
-        attrs: {
-          x: num(m.x),
-          y: num(m.y),
-          width: num(w),
-          height: num(h),
-          rx: m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
-        },
-        paint: m.paint
-      }
+): DescribedMark => (isImage(m) ? describeImage(m, load(m.href), palette) : drawnOf(m))
+
+/** Each mark but a picture as its element: a matcher, as the writer describes every mark it draws. */
+const drawnOf: (m: Exclude<Scene.Mark, Scene.Image>) => DescribedMark = /*#__PURE__*/ matchDrawn({
+  Rect: (m): DescribedMark => {
+    const w = Math.max(0, m.width)
+    const h = Math.max(0, m.height)
+    return {
+      tag: "rect",
+      fill: "none",
+      attrs: {
+        x: num(m.x),
+        y: num(m.y),
+        width: num(w),
+        height: num(h),
+        rx: m.radius && m.radius > 0 ? num(Math.min(m.radius, w / 2, h / 2)) : undefined
+      },
+      paint: m.paint
     }
-    case "Ellipse":
-      return {
-        tag: "ellipse",
-        fill: "none",
-        attrs: { cx: num(m.cx), cy: num(m.cy), rx: num(Math.max(0, m.rx)), ry: num(Math.max(0, m.ry)) },
-        paint: m.paint
-      }
-    case "Path":
-      return {
-        tag: "path",
-        fill: "none",
-        attrs: { d: pathData(m.outline), "fill-rule": m.outline.fillRule === "evenodd" ? "evenodd" : undefined },
-        paint: m.paint
-      }
-    case "Icon": {
-      const size = Math.max(0, m.size)
-      return {
-        tag: "icon",
-        fill: "text2",
-        attrs: { x: num(m.x), y: num(m.y + size * 0.8), "font-size": num(size) },
-        paint: m.paint,
-        text: m.name
-      }
+  },
+  Ellipse: (m): DescribedMark => ({
+    tag: "ellipse",
+    fill: "none",
+    attrs: { cx: num(m.cx), cy: num(m.cy), rx: num(Math.max(0, m.rx)), ry: num(Math.max(0, m.ry)) },
+    paint: m.paint
+  }),
+  Path: (m): DescribedMark => ({
+    tag: "path",
+    fill: "none",
+    attrs: { d: pathData(m.outline), "fill-rule": m.outline.fillRule === "evenodd" ? "evenodd" : undefined },
+    paint: m.paint
+  }),
+  Icon: (m): DescribedMark => {
+    const size = Math.max(0, m.size)
+    return {
+      tag: "icon",
+      fill: "text2",
+      attrs: { x: num(m.x), y: num(m.y + size * 0.8), "font-size": num(size) },
+      paint: m.paint,
+      text: m.name
     }
-    case "Text": {
-      const f = m.font
-      const size = Math.max(0, f.size)
-      const lh = (f.lineHeight ?? 1.25) * size
-      return {
-        tag: "text",
-        fill: "text",
-        family: f.family,
-        attrs: {
-          "font-size": num(size),
-          "font-weight": f.weight && f.weight !== 400 ? num(f.weight) : undefined,
-          "font-style": f.style === "italic" ? f.style : undefined,
-          "text-anchor": m.anchor === "start" ? undefined : m.anchor
-        },
-        paint: m.paint,
-        spans: Array.map(m.lines, (text, i) => {
-          const w = m.widths[i] ?? 0
-          return {
-            text,
-            attrs: {
-              x: num(m.x),
-              y: num(m.y + i * lh),
-              textLength: w > 0 ? num(w) : undefined,
-              lengthAdjust: w > 0 ? "spacingAndGlyphs" : undefined
-            }
+  },
+  Text: (m): DescribedMark => {
+    const f = m.font
+    const size = Math.max(0, f.size)
+    const lh = (f.lineHeight ?? 1.25) * size
+    return {
+      tag: "text",
+      fill: "text",
+      family: f.family,
+      attrs: {
+        "font-size": num(size),
+        "font-weight": f.weight && f.weight !== 400 ? num(f.weight) : undefined,
+        "font-style": f.style === "italic" ? f.style : undefined,
+        "text-anchor": m.anchor === "start" ? undefined : m.anchor
+      },
+      paint: m.paint,
+      spans: Array.map(m.lines, (text, i) => {
+        const w = m.widths[i] ?? 0
+        return {
+          text,
+          attrs: {
+            x: num(m.x),
+            y: num(m.y + i * lh),
+            textLength: w > 0 ? num(w) : undefined,
+            lengthAdjust: w > 0 ? "spacingAndGlyphs" : undefined
           }
-        })
-      }
+        }
+      })
     }
-    case "Image":
-      return describeImage(m, load(m.href), palette)
-    default:
-      return m satisfies never
   }
-}
+})
 
 /** Path data for one contour; a cubic whose handles lie on its chord is written as a line. */
 const contourData = ({ closed, points: p }: Scene.Contour): string => {

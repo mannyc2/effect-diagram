@@ -47,16 +47,67 @@ Each verb is a function (`Agent.draw`, `Agent.animate`, `Agent.filmPlan`, …) w
 They are served four ways from the same Schemas:
 
 - **RPC:** `Agent.Verbs` is the `RpcGroup`, `Agent.handlers` its handlers.
-- **Toolkit:** `Agent.toolkit` and `Agent.toolkitLayer`, for any `effect/ai` `LanguageModel`; `Agent.instructions`,
-  `Agent.skill` and `Agent.motionSkill` are the words that tell a model how to use them.
-- **MCP:** `Agent.mcpStdio` (what `effect-diagram mcp` runs), `Agent.mcpHttp` on an `HttpRouter`, each session with its
-  own refs, and `Agent.mcp` for a transport of your own. MCP serves `guide`, `check`, `draw` and `edit` unless
-  `McpOptions` names others.
+- **Toolkit:** for any `effect/ai` `LanguageModel` ([below](#the-toolkit)).
+- **MCP:** over stdio, HTTP or a transport of your own ([below](#the-mcp-server)).
 - **CLI:** `effect-diagram-cli`'s commands are derived from the same Schemas (`@effect-diagram/cli`).
 
-A host provides the types served (`Diagram.Types`) and the refs a session keeps (`Agent.refs()`), so an answer's `ref`
-can stand for the whole diagram in the next call. PNG is optional: without a `Png.Rasterizer` a `draw` answers with
-SVG and a note, and `Agent.capabilities` says what the host can do.
+### What a host provides
+
+Every verb needs `Agent.Requirements`: the refs, text metrics and fonts. The types served are `Diagram.Types`, given
+with `Diagram.register`.
+
+```ts
+import * as Agent from "@effect-diagram/agent/Agent"
+import * as Diagram from "@effect-diagram/core/Diagram"
+import * as Text from "@effect-diagram/text/Text"
+import { mermaid as flowchart } from "@effect-diagram/types/types/flowchart/mermaid"
+import * as Layer from "effect/Layer"
+
+const host = Layer.mergeAll(
+  Agent.refs(),
+  Text.layerTables.pipe(Layer.provideMerge(Text.layerFontsBuiltin)),
+  Diagram.register([flowchart])
+)
+```
+
+Two services are optional. Without a `Png.Rasterizer` a `draw` asked for a PNG answers with SVG and a note; without
+`Assets.Assets` only pictures given as data URLs load, and any other is a placeholder with a `missing-image` problem.
+`Agent.capabilities` reads what the program it runs in has (`Capabilities`: each optional service, active or not, and
+how many types it serves), and `Agent.describeCapabilities` says it in words.
+
+### Refs
+
+An answer carries a `ref` (`Agent.RefId`), so the next call can send `{ "ref": "…" }` and not the whole diagram.
+`Agent.Refs` is the store behind them and `Agent.refs(options?)` the one in memory. Its `RefsOptions`:
+
+- `capacity`: the diagrams kept, the least recently used dropped first (64).
+- `ttlMs`: how long one is kept after its last use (no limit).
+- `nonce`: the salt of the store's refs, for refs that are the same on every run (drawn from `Random`).
+
+### The toolkit
+
+`Agent.toolkit` is the `effect/ai` `Toolkit` of every verb, and `Agent.toolkitLayer` its handlers. `Agent.Verb` names a
+verb, and `Agent.Tools` and `Agent.VerbTool` are the tools' types. `Agent.descriptions` holds what each tool tells a
+model it does.
+
+Three texts tell a model how to use them: `Agent.instructions` for the verbs, `Agent.skill` for writing a diagram and
+`Agent.motionSkill` for writing a film's script. `Agent.motionInstructions` is the loop to follow to film: `cast`,
+`film_plan`, then `film_sheet`.
+
+### The MCP server
+
+- `Agent.mcpStdio(options?)`: over stdio, what `effect-diagram mcp` runs. Its logs go to stderr.
+- `Agent.mcpHttp(options?)`: on an `HttpRouter`, at `/mcp` unless `path` says otherwise. Each session has its own refs,
+  for at most `maxSessions` sessions (10,000); `allowedOrigins` names the origins allowed.
+- `Agent.mcp(options?)`: the registrations and protocols alone, for a transport of your own or `McpTest`.
+
+All three take `McpOptions`: the server's `name` and `version` (`effect-diagram` and `Agent.VERSION`), and the `verbs`
+it serves: `guide`, `check`, `draw` and `edit` unless given.
+
+### Reading a diagram's text
+
+`Agent.classify(text)` says which form a text is in, as the verbs read it: the line form, with the type it names, where
+a type served reads it so, and otherwise Mermaid.
 
 ## `AgUi`
 
@@ -73,8 +124,17 @@ Two `CUSTOM` events ride on the protocol's own:
 - `AgUi.PROVISIONAL`: while the model writes a `draw`, `check` or `edit` call, the diagram so far, drawn as SVG.
 - `AgUi.ANIMATION`: after an `animate` call's result, its animation as keyframes to play.
 
-`AgUi.Options` chooses the verbs served, whether a diagram is drawn as it is written, further instructions and the
-most rounds a run takes. Effect 4.2.1 tags its AG-UI modules experimental, so this entry is too.
+Their values are typed as `AgUi.Provisional` (the call, its verb and type, the SVG and its problems) and
+`AgUi.Animation` (the call, the length, the labels and the frames as SVG).
+
+`AgUi.Options`:
+
+- `verbs`: the verbs the model may call (`guide`, `check`, `draw`, `edit` and `animate`).
+- `streamProvisional`: whether a diagram is drawn as it is written (`true`).
+- `system`: instructions after the verbs' own.
+- `maxSteps`: the most rounds a run takes (8).
+
+Effect 4.2.1 tags its AG-UI modules experimental, so this entry is too.
 
 ## Depends on
 

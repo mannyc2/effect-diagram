@@ -40,7 +40,7 @@ export const span = (lo: number, hi: number): readonly [number, number] => {
   return d - c >= big * 1e-9 ? [c, d] : [c, c + 1]
 }
 
-type Metrics = Diagram.DrawEnv["look"]["metrics"]
+type Metrics = Diagram.DrawAttempt["look"]["metrics"]
 
 const fontsOf = (m: Metrics, vertical: boolean) => {
   const heading = { weight: 600 } as const
@@ -58,7 +58,7 @@ const fontsOf = (m: Metrics, vertical: boolean) => {
 /** The author's width, held to the room and to 320 px at least; a width not kept is said. With the room's margin. */
 const chartWidth = (
   model: XyChart,
-  context: Diagram.DrawEnv,
+  context: Diagram.DrawAttempt,
   problems: Array<Problem.Problem>
 ): readonly [W: number, margin: number] => {
   const m = context.look.metrics
@@ -215,7 +215,7 @@ const headOf = (
 export type Prep = ReturnType<typeof prepare>
 
 /** Rules, order, the value range, fonts, the title and the legend: what every layout shares. */
-export const prepare = (model: XyChart, context: Diagram.DrawEnv) => {
+export const prepare = (model: XyChart, context: Diagram.DrawAttempt) => {
   const { settings, measure } = context
   const m = context.look.metrics
   const widest = new Map<string, number>()

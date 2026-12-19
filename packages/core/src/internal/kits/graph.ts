@@ -2,7 +2,7 @@
  * The drawing kit for graph-family types (flowchart first; state, class, ER, C4, architecture, block, requirement
  * and mind map share it). It measures every label once, sizes each shape round its label from the look's outline,
  * builds a `Layout.Graph` keyed by part keys (groups as nested boxes, rules with ids and selectors expanded), runs
- * the chosen engine as one resumable run, applies `Nudge`, and paints with the look's tokens: cards with 1 px
+ * the chosen engine, applies `Nudge`, and paints with the look's tokens: cards with 1 px
  * borders, 1.5 px lines with heads whose tips sit on the target's outline, labels on a canvas halo placed clear of
  * nodes and of each other (a parallel line bows aside and a self loop's label sits outside its loop), groups as
  * tinted boxes with captions. Edge labels go inline, or as numbered notes under the drawing. Layout problems are
@@ -15,13 +15,15 @@
  * Its stages: graphPrepare.ts (the spec, measured), graphArrange.ts (before and after layout) and graphPaint.ts
  * (painting and the frame), on graphGeometry.ts.
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
-import type { DrawEnv, Form } from "../run/diagramTypes.ts"
+import type * as Solver from "@effect-diagram/scene/Solver"
+import * as Effect from "effect/Effect"
+import type { DrawAttempt, Form } from "../run/diagramTypes.ts"
 import { type Arranged, arranged, place } from "./graphArrange.ts"
 import { canvas, frame, paintGroupsAndLines, paintNodes, placeLabels } from "./graphPaint.ts"
 import { type EdgeSpec, type NodeSpec, prepare, type Prepared, type Spec, STACKED } from "./graphPrepare.ts"
@@ -32,33 +34,20 @@ export const EDGES: Part.Keying = { key: "edges", ends: ["from", "to"] }
 /** What the kit draws of a look rule's shaping fields: words' size, weight and face, node shapes, and line ends. */
 export const DRAWS: ReadonlyArray<Look.Shaping> = ["size", "weight", "font", "shape", "head", "tail"]
 
-/** What an engine that has no resumable run places: nothing. A draw hands a drawing none (`Diagram.draw` waits for it). */
-const UNPLACED: Layout.Placed = {
-  width: 0,
-  height: 0,
-  x: /*#__PURE__*/ new Float64Array(0),
-  y: /*#__PURE__*/ new Float64Array(0),
-  routes: [],
-  groups: /*#__PURE__*/ new Float64Array(0),
-  unmet: []
-}
-
 /**
- * Draws a graph spec: measure and size, lay out as one resumable run, place, paint, frame. `arrange` sees the
+ * Draws a graph spec: measure and size, lay out, place, paint, frame. `arrange` sees the
  * measured parts and the engine picked, and may grow nodes and add rules before layout (block's cells). `prepared`:
  * the spec already measured in this context, as a form's `needs` measured it.
  */
 export const draw = (
   spec: Spec,
-  context: DrawEnv,
+  attempt: DrawAttempt,
   arrange?: (p: Prepared) => Arranged,
   prepared?: Prepared
-): Kernel.Run<Scene.Scene> => {
-  const first = prepared ?? prepare(spec, context)
+): Effect.Effect<Scene.Scene, Solver.LayoutError | Kernel.BudgetExceeded> => {
+  const first = prepared ?? prepare(spec, attempt)
   const p = arrange === undefined ? first : arranged(first, arrange(first))
-  const { engine } = p.picked
-  const run = engine.resumable?.(p.graph, p.spacing, { engines: p.engines }) ?? Kernel.done(UNPLACED)
-  return Kernel.map(run, (placed) => {
+  return Effect.map(p.picked.engine.run(p.graph, p.spacing, { engines: p.engines }), (placed) => {
     const at = place(p, placed)
     const c = canvas()
     paintGroupsAndLines(p, at, c)

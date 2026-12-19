@@ -123,7 +123,7 @@ Working rules:
 Frozen means the types are written, have T3 type tests, and the lead has committed them to `v2/phases` before any lane
 builds on them.
 
-- **C1 Drawing.** What `Diagram.Drawing<M>` returns and what `DrawEnv.previous` holds. Depends on decision D1.
+- **C1 Drawing.** What `Diagram.Drawing<M>` returns and what `DrawAttempt.previous` holds. Depends on decision D1.
 - **C2 Drag.** Frozen (M1): `packages/effect-diagram/test/contracts/drag.ts`, `dragTesting.ts` and, core's side,
   `diagram.ts`, held by `test/types/drag-board.type.test.ts`.
   - `Target`, `Session`, `Preview` and `StartOptions`.

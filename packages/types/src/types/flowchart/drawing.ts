@@ -7,13 +7,11 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
-import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
-import * as Record from "effect/Record"
 import type { Flowchart } from "./model.ts"
 
 export { DRAWS } from "@effect-diagram/core/kit/Graph"
@@ -32,20 +30,21 @@ export const describe = (model: Flowchart): string => {
 
 /**
  * The drawing's scene under a type's name: flowchart gives it as a visual (kit/Draw's `pictured`), swimlane as it is.
- * `measured`: what the attempt's `needs` measured, when it did (flowchart's); `adjust`: the type's change to the spec
- * for the attempt (swimlane's narrow lanes).
+ * `adjust` is the type's change to the spec for the attempt (swimlane's narrow lanes). What the attempt's `needs`
+ * measured (`needsOf`) is drawn from when it measured this drawing's own spec.
  */
 export const drawingOf = (
   type: string,
-  measured?: typeof known,
-  adjust?: (spec: Kit.Spec, context: Diagram.DrawEnv) => Kit.Spec
+  adjust?: (spec: Kit.Spec, attempt: Diagram.DrawAttempt) => Kit.Spec
 ) =>
-(model: Flowchart, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
-  const made = specAt(type, model, context)
-  const spec = adjust?.(made.spec, context) ?? made.spec
-  const problems = made.problems
-  return Kernel.map(
-    Kit.draw(spec, context, undefined, measured?.(spec, context)),
+(model: Flowchart, attempt: Diagram.DrawAttempt): ReturnType<typeof Kit.draw> => {
+  const needed = attempt.prepared instanceof Measured && attempt.prepared.by(type, model, attempt)
+    ? attempt.prepared
+    : undefined
+  const { problems, spec: made } = needed?.made ?? specOf(type, model)
+  const spec = adjust?.(made, attempt) ?? made
+  return Effect.map(
+    Kit.draw(spec, attempt, undefined, spec === made ? needed?.p : undefined),
     (scene) =>
       problems.length === 0
         ? scene
@@ -55,43 +54,45 @@ export const drawingOf = (
 
 /** A model's spec for the kit, with the problems found building it. */
 interface Made {
-  readonly model: Flowchart
-  readonly type: string
   readonly spec: Kit.Spec
   readonly problems: ReadonlyArray<Problem.Problem>
 }
 
-/**
- * What a form's `needs` made and measured, by the attempt's settings: Fit hands an attempt's needs and its draw the
- * same model and the same settings object, and the pipeline the same members around them. A pure memo: a draw finds
- * the spec its own attempt made, checked against its model, type and context, and builds one when it finds none, so
- * no draw sees another's (two draws running at once each keep their own attempt's).
- */
-const measures = /*#__PURE__*/ new WeakMap<
-  object,
-  Made & { readonly context: Diagram.DrawEnv; readonly p: Kit.Prepared }
->()
-
-/** What a form needs, `bound` read from the measured parts before layout, which the attempt's draw then takes. */
-export const needsOf =
-  (type: string, bound: (p: Kit.Prepared) => Fit.Need) => (model: Flowchart, context: Diagram.DrawEnv): Fit.Need => {
-    const made = specOf(type, model)
-    const p = Kit.prepare(made.spec, context)
-    measures.set(context.settings, { ...made, context, p })
-    return bound(p)
+/** What a form's `needs` made and measured for an attempt, handed to its drawing (`DrawAttempt.prepared`). */
+class Measured {
+  readonly type: string
+  readonly model: Flowchart
+  readonly attempt: Diagram.DrawAttempt
+  readonly made: Made
+  readonly p: Kit.Prepared
+  constructor(type: string, model: Flowchart, attempt: Diagram.DrawAttempt) {
+    this.type = type
+    this.model = model
+    this.attempt = attempt
+    this.made = specOf(type, model)
+    this.p = Kit.prepare(this.made.spec, attempt)
   }
-
-/** The spec of a model for an attempt: the one its `needs` made, else a new one. */
-const specAt = (type: string, model: Flowchart, context: Diagram.DrawEnv): Made => {
-  const m = measures.get(context.settings)
-  return m !== undefined && m.model === model && m.type === type ? m : specOf(type, model)
+  /** Whether it was made of this model for this attempt: a drawing handed on in another look or room measures anew. */
+  by(
+    type: string,
+    model: Flowchart,
+    { engines, look, measure, previous, settings, style, width }: Diagram.DrawAttempt
+  ) {
+    const a = this.attempt
+    return this.type === type && this.model === model && a.settings === settings && a.look === look &&
+      a.style === style && a.measure === measure && a.width === width && a.engines === engines &&
+      a.previous === previous
+  }
 }
 
-/** What the attempt's `needs` measured, when it measured this spec in a context of the same members. */
-export const known = (spec: Kit.Spec, context: Diagram.DrawEnv): Kit.Prepared | undefined => {
-  const m = measures.get(context.settings)
-  const same = m?.spec === spec && Array.every(Record.toEntries(context), ([k, v]) => Reflect.get(m.context, k) === v)
-  return same ? m.p : undefined
+/** What a form needs, `bound` read from the measured parts before layout, which the attempt's draw then takes. */
+export const needsOf = (type: string, bound: (p: Kit.Prepared) => Fit.Need) =>
+(
+  model: Flowchart,
+  attempt: Diagram.DrawAttempt
+): Fit.Need => {
+  const prepared = new Measured(type, model, attempt)
+  return { ...bound(prepared.p), prepared }
 }
 
 /** The kit's spec of a model and the problems found building it, built anew. */
@@ -157,5 +158,5 @@ const specOf = (type: string, model: Flowchart): Made => {
       parent: group(g.parent)
     }))
   }
-  return { model, type, spec, problems }
+  return { spec, problems }
 }

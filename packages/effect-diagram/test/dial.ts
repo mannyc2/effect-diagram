@@ -4,11 +4,11 @@
  */
 import * as Draw from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Scene from "effect-diagram/Scene"
 import * as Script from "effect-diagram/Script"
+import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 
 /** A dial's hand, its one number its turn in degrees, drawn as its tip 100 px out from the middle. */
@@ -34,7 +34,7 @@ export const turned = (turn: number): Draw.Choice => ({
 export const PlainHand = Hand.pipe(Draw.make({
   name: "hand",
   drawing: (hand: Hand) =>
-    Kernel.done({
+    Effect.succeed({
       ...Scene.empty(400, 400),
       marks: [{ _tag: "Ellipse", id: "hands/tip", part: "hands/tip", role: "node", ...tipOf(hand), rx: 4, ry: 4 }]
     }),

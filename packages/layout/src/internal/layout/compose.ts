@@ -107,37 +107,6 @@ const compose = (
     return Effect.map(P.metered(fiber, shown, k.order.length), () => finished(k, sink))
   })
 
-/** `compose` as a resumable run (`Engine.resumable`), its levels' engines resumable ones. */
-const composeResumable = (
-  engine: Engine,
-  graph: Graph,
-  spacing: Layout.Spacing,
-  options: Layout.ResumableOptions | undefined
-): Kernel.Run<Placed> =>
-  Kernel.make({
-    init: (): { readonly k: K; li: number; cur?: { readonly level: Level; readonly run: Kernel.Run<Placed> } } => ({
-      k: structure(engine, graph, spacing, at(graph), poolOf(options?.engines)),
-      li: 0
-    }),
-    step: (s, budget) => {
-      const id = s.k.order[s.li]
-      if (id === undefined) return { units: 0, done: finished(s.k, options?.sink) }
-      if (s.cur === undefined) {
-        const level = build(s.k, id)
-        const run = flat(level.engine).resumable?.(level.graph, spacingOf(level, spacing), options)
-        s.cur = { level, run: run ?? Kernel.done(P.empty(level.graph)) }
-      }
-      const { level, run } = s.cur
-      const before = run.units
-      const placed = run.step(budget)
-      const units = run.units - before
-      if (placed === undefined) return { units }
-      settled(s.k, level, placed, s.li, options?.sink)
-      delete s.cur
-      return ++s.li >= s.k.order.length ? { units, done: finished(s.k, options?.sink) } : { units }
-    }
-  })
-
 /**
  * A level's least width: laid out by the layered engine with no rules, its ranks' extent left to right, its widest
  * rank's row top to bottom; by any other engine, its widest part, which any placement spans.
@@ -190,9 +159,6 @@ export const withGroups = (engine: Engine): Engine => {
     honors: engine.honors,
     run: (graph, spacing, options) => compose(wrapped, graph, spacing, options),
     level,
-    ...(level.resumable === undefined ? {} : {
-      resumable: (graph, spacing, options) => composeResumable(wrapped, graph, spacing, options)
-    }),
     ...(meta === undefined ? {} : { meta }),
     ...(capabilities === undefined ? {} : { capabilities })
   }

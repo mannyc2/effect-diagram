@@ -11,10 +11,10 @@ import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
+import * as Solver from "effect-diagram/Solver"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import * as Stream from "effect/Stream"
 import { Model as ToyModel, options } from "./toy.ts"
@@ -38,23 +38,23 @@ describe("Fit.runWith", () => {
     { name: "tall", settings: () => ({ direction: "TB" }) }
   ]
   const draw = (_: unknown, s: { readonly direction?: string | undefined }) =>
-    Kernel.done({ scene: sized(s.direction === "TB" ? 300 : 900), from: s.direction })
+    Effect.succeed({ scene: sized(s.direction === "TB" ? 300 : 900), from: s.direction })
 
   it.effect("gives the fitted scene with what its attempt drew it from, as run gives the scene", () =>
     Effect.gen(function*() {
-      const at = (width: number) => Kernel.run(Fit.runWith(draw, forms, {}, {}, { width }), "fit")
+      const at = (width: number) => Fit.runWith(draw, forms, {}, {}, { width })
       const wide = yield* at(1000)
       expect([wide.scene.fit.form, wide.from]).toEqual(["wide", "LR"])
       const shot = yield* at(400)
       expect([shot.scene.fit.form, shot.from]).toEqual(["tall", "TB"])
       const scenes = (_: unknown, s: { readonly direction?: string | undefined }) =>
-        Kernel.map(draw(_, s), (d) => d.scene)
-      expect(yield* Kernel.run(Fit.run(scenes, forms, {}, {}, { width: 400 }), "fit")).toEqual(shot.scene)
+        Effect.map(draw(_, s), (d) => d.scene)
+      expect(yield* Fit.run(scenes, forms, {}, {}, { width: 400 })).toEqual(shot.scene)
     }))
 })
 
 describe("Diagram.draw: an engine that waits", () => {
-  /** A drawing that asks the engine `waits` for a graph no pass asked for before, so one is always unplaced. */
+  /** A drawing that asks the engine `waits` for a graph of a new id each time it is drawn. */
   let asked = 0
   const Asking = Diagram.make(ToyModel, {
     ...options,
@@ -69,26 +69,42 @@ describe("Diagram.draw: an engine that waits", () => {
         groups: [],
         rules: []
       }
-      const run = engine.resumable?.(graph, { node: 10, rank: 10, edge: 10 })
-      return run === undefined
-        ? Kernel.done(Scene.empty(0, 0))
-        : Kernel.map(run, (placed) => Scene.empty(placed.width, 10))
+      return Effect.map(
+        engine.run(graph, { node: 10, rank: 10, edge: 10 }),
+        (placed) => Scene.empty(placed.width, 10)
+      )
     }
   })
-  const waits = Layout.engine({
-    name: "waits",
-    honors: [],
-    run: (graph, spacing) => Effect.andThen(Effect.yieldNow, Layout.layered.run(graph, spacing))
-  })
+  const waits = (ran: Array<string>) =>
+    Layout.engine({
+      name: "waits",
+      honors: [],
+      run: (graph, spacing) =>
+        Effect.andThen(Effect.yieldNow, () => {
+          ran.push(...Array.map(graph.nodes, (n) => n.id))
+          return Layout.layered.run(graph, spacing)
+        })
+    })
 
-  it.effect("fails with LayoutFailed when graphs are still unplaced after every pass", () =>
+  it.effect("is waited for where the drawing asks it, so each graph asked for is placed once", () =>
     Effect.gen(function*() {
-      const exit = yield* Effect.exit(Diagram.draw(Asking, { nodes: [], edges: [] }))
-      const error = Exit.isFailure(exit) ? Option.getOrUndefined(Exit.findErrorOption(exit)) : undefined
-      expect(error).toMatchObject({ _tag: "DrawError", reason: "LayoutFailed", diagram: "askingToy" })
-      const total = yield* Diagram.drawTotal(Asking, { nodes: [], edges: [] })
+      const ran: Array<string> = []
+      const drawn = yield* Diagram.draw(Asking, { nodes: [], edges: [] }).pipe(
+        Effect.provide(Layout.register([waits(ran)]))
+      )
+      expect(drawn.scene.width).toBe(10)
+      expect(ran).toEqual(["n0"])
+    }).pipe(Effect.provide(Testing.fixedText())))
+
+  it.effect("fails the draw with its own LayoutError, which drawTotal says is omitted", () =>
+    Effect.gen(function*() {
+      const error = new Solver.LayoutError({ reason: "SolverFailed", node: "waits", dimensions: [], owners: [] })
+      const fails = Layout.engine({ name: "waits", honors: [], run: () => Effect.fail(error) })
+      const drawing = Effect.provide(Layout.register([fails]))
+      expect(yield* Effect.flip(drawing(Diagram.draw(Asking, { nodes: [], edges: [] })))).toBe(error)
+      const total = yield* drawing(Diagram.drawTotal(Asking, { nodes: [], edges: [] }))
       expect(Array.map(total.problems, (p) => [p.code, p.severity])).toEqual([["omitted", "error"]])
-    }).pipe(Effect.provide([Testing.fixedText(), Layout.register([waits])])))
+    }).pipe(Effect.provide(Testing.fixedText())))
 })
 
 describe("Diagram.scenes: provisional scenes", () => {
@@ -102,7 +118,7 @@ describe("Diagram.scenes: provisional scenes", () => {
     name: "peekingToy",
     forms: [],
     drawing: () =>
-      Kernel.make<{ i: number }, Scene.Scene>({
+      Kernel.cooperative<{ i: number }, Scene.Scene>({
         init: () => ({ i: 0 }),
         step: (state, budget) => {
           const k = Math.min(budget, 2_000_000 - state.i)

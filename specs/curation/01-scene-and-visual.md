@@ -1815,17 +1815,6 @@ export const compile: {
   (self: Visual, options?: CompileOptions): Effect.Effect<Scene.Scene, Solver.LayoutError, Text.TextMetrics>
 }
 
-/** Compilation with no Effect, while drawings are plain runs: a solve that is an Effect fails it. */
-export const compileSync: {
-  (
-    options: CompileOptions & { readonly measure: Text.Measure }
-  ): (self: Visual) => Result.Result<Scene.Scene, Solver.LayoutError>
-  (
-    self: Visual,
-    options: CompileOptions & { readonly measure: Text.Measure }
-  ): Result.Result<Scene.Scene, Solver.LayoutError>
-}
-
 /** `diagrams` envelope extent of a `PreparedVisual` along unit `direction` (`dual`). */
 export const envelope: {
   (direction: Scene.Point): (self: PreparedVisual) => number
@@ -1924,4 +1913,4 @@ stays a failure until it is built or the user strikes it.
 | `scene/Solver` | `Size`                                                                                                                 | Named in the sheets outside the blocks      |
 | `scene/Solver` | `isLayoutError`                                                                                                        | In no sheet: as built (M0–M5), not reviewed |
 | `scene/Visual` | `audit`                                                                                                                | Named in the sheets outside the blocks      |
-| `scene/Visual` | `Audit`, `BesideOptions`, `CompileSyncOptions`, `prepareSync`                                                          | In no sheet: as built (M0–M5), not reviewed |
+| `scene/Visual` | `Audit`, `BesideOptions`                                                                                               | In no sheet: as built (M0–M5), not reviewed |

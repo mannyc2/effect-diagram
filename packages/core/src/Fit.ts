@@ -8,15 +8,18 @@
  *
  * @since 1.0.0
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Visual from "@effect-diagram/scene/Visual"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Predicate from "effect/Predicate"
@@ -24,7 +27,8 @@ import * as Record from "effect/Record"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import { cuts } from "./internal/run/cuts.ts"
-import type { DrawEnv, Form } from "./internal/run/diagramTypes.ts"
+import type { DrawAttempt, Form, Need } from "./internal/run/diagramTypes.ts"
+import { metered, meterIn, rested } from "./internal/run/meter.ts"
 
 export type { Form, Need } from "./internal/run/diagramTypes.ts"
 
@@ -36,12 +40,10 @@ export interface Options {
   readonly minText?: number | undefined
   /** The drawing's context for an attempt's settings, room and last scene, which a form's `needs` is given. */
   readonly context?:
-    | ((settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) => DrawEnv)
+    | ((settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) => DrawAttempt)
     | undefined
   /** The last drawing of this diagram: the attempt that drew it (its form, as tight and as turned) starts from it. */
   readonly previous?: Visual.PreparedVisual | undefined
-  /** Where fitting says what each rung did (`Observe.Sink`): its form, width, outcome and restatement. */
-  readonly sink?: Observe.Sink | undefined
 }
 
 /** The smallest text drawn, before scaling; 0 when there is none. */
@@ -104,26 +106,39 @@ export interface Shot<P> {
   readonly from: P
 }
 
+/** Why an attempt could not be laid out. */
+type Failed = Solver.LayoutError | Kernel.BudgetExceeded
+
 /**
- * Runs the ladder over a type's forms. `draw` lays out one attempt with the merged settings, and the last scene when
- * that attempt drew it; fitting chains the attempts as one resumable run, so the runtime can cancel it between slices.
+ * How a drawing is drawn for one attempt: the model, the merged settings, the room, the last scene when that attempt
+ * drew it, and what its form's `needs` worked out (`Need.prepared`).
  */
-export const run = <M>(
-  draw: (
-    model: M,
-    settings: Layout.Settings,
-    width: number | undefined,
-    previous?: Visual.PreparedVisual
-  ) => Kernel.Run<Scene.Scene>,
+type Draw<M, A, R> = (
+  model: M,
+  settings: Layout.Settings,
+  width: number | undefined,
+  previous?: Visual.PreparedVisual,
+  prepared?: unknown
+) => Effect.Effect<A, Failed, R>
+
+/**
+ * Runs the ladder over a type's forms, attempt after attempt on the caller's fiber. `draw` lays out one attempt with
+ * the merged settings, and the last scene when that attempt drew it. Each rung is told to `Observe.Current` (`FitRung`).
+ */
+export const run = <M, R = never>(
+  draw: Draw<M, Scene.Scene, R>,
   forms: ReadonlyArray<Form<M>>,
   model: M,
   authored: Layout.Settings,
   options: Options
-): Kernel.Run<Scene.Scene> =>
-  Kernel.map(
+): Effect.Effect<Scene.Scene, Failed, R> =>
+  Effect.map(
     runWith(
-      (m: M, settings, width, previous) =>
-        Kernel.map(draw(m, settings, width, previous), (scene): Shot<undefined> => ({ scene, from: undefined })),
+      (m: M, settings, width, previous, prepared) =>
+        Effect.map(
+          draw(m, settings, width, previous, prepared),
+          (scene): Shot<undefined> => ({ scene, from: undefined })
+        ),
       forms,
       model,
       authored,
@@ -131,14 +146,6 @@ export const run = <M>(
     ),
     (shot) => shot.scene
   )
-
-/** How a drawing is drawn for one attempt: the model, the merged settings, the room, and the last scene it reaches. */
-type Draw<M, P> = (
-  model: M,
-  settings: Layout.Settings,
-  width: number | undefined,
-  previous?: Visual.PreparedVisual
-) => Kernel.Run<Shot<P>>
 
 /** The room fitting fits to: none when absent, NaN or infinite, else at least 0. */
 const roomOf = (width: number | undefined): number | undefined =>
@@ -254,9 +261,10 @@ const settingsFor = (
 
 /** A fitting's ladder and what its attempts have found so far. */
 interface Ladder<M, P> {
-  readonly draw: Draw<M, P>
   readonly model: M
   readonly options: Options
+  /** Where fitting says what each rung did: the sink in effect as it begins. */
+  readonly sink: Observe.Sink | undefined
   readonly authored: Layout.Settings
   readonly width: number | undefined
   readonly minText: number
@@ -269,18 +277,22 @@ interface Ladder<M, P> {
   /** The authored keys a form wanted otherwise. */
   readonly blocked: Set<string>
   /**
-   * Each attempt drawn, by what it was drawn from, so an attempt drawn alike reuses its shot: its settings and patch
-   * alike, and the very same last drawing (by reference: it is the run's own or none, never one made alike).
+   * The attempts drawn and passed, by the settings and patch each was drawn from, so an attempt drawn alike reuses its
+   * shot: those alike, and the very same last drawing (by reference: it is the run's own or none, never one made alike).
    */
-  readonly drawnAs: Array<DrawnAs<P>>
+  readonly drawnAs: MutableHashMap.MutableHashMap<DrawnFrom, DrawnAs<P>>
   /** The last unturned attempt's scrolling ending, which a turned ladder that runs out falls back to. */
-  last: (() => Kernel.Run<Shot<P>>) | undefined
+  last: (() => Shot<P>) | undefined
 }
 
-/** An attempt drawn: the settings, patch and last drawing it was drawn from, and its shot. */
-interface DrawnAs<P> {
+/** What an attempt is drawn from, as data. */
+interface DrawnFrom {
   readonly settings: Record<string, unknown>
   readonly patch: Patch.Patch | undefined
+}
+
+/** An attempt drawn: the last drawing it was drawn over, and its shot. */
+interface DrawnAs<P> {
   readonly previous: Visual.PreparedVisual | undefined
   readonly shot: Shot<P>
 }
@@ -358,16 +370,16 @@ const outcomeOf = (fits: boolean, kept: boolean, lastRung: boolean): Outcome =>
 const sayShot = <M, P>(
   ladder: Ladder<M, P>,
   at: Attempt<M>,
-  reused: Option.Option<unknown>,
+  reused: boolean,
   drawn: number,
   scale: number,
   fits: boolean,
   kept: boolean,
   lastRung: boolean
 ): void => {
-  const sink = ladder.options.sink
+  const sink = ladder.sink
   if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
-    if (Option.isSome(reused)) sink.emit(rungEvent(ladder, at, "reused", drawn, 1, []))
+    if (reused) sink.emit(rungEvent(ladder, at, "reused", drawn, 1, []))
     sink.emit(rungEvent(ladder, at, outcomeOf(fits, kept, lastRung), drawn, scale, at.changes))
   }
 }
@@ -377,7 +389,7 @@ const sayShot = <M, P>(
  * form's last rung, `failed`, as it could not scale above the text floor; at the scale the room would take.
  */
 const saySkipped = <M, P>(ladder: Ladder<M, P>, at: Attempt<M>, need: number, lastRung: boolean): void => {
-  const sink = ladder.options.sink
+  const sink = ladder.sink
   if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
     const scale = (ladder.width ?? need) / need
     sink.emit(rungEvent(ladder, at, lastRung ? "failed" : "over", need, scale, at.changes))
@@ -393,7 +405,7 @@ const sayRung = <M, P>(
   scale: number,
   changes: Patch.Patch
 ): void => {
-  const sink = ladder.options.sink
+  const sink = ladder.sink
   if (sink !== undefined && (sink.mask & Observe.PASS) !== 0) {
     sink.emit(rungEvent(ladder, at, outcome, drawn, scale, changes))
   }
@@ -404,25 +416,29 @@ const sayRung = <M, P>(
  * when there is one and the sink takes `CACHE`.
  */
 const sayPrevious = <M, P>(ladder: Ladder<M, P>, at: Attempt<M>): void => {
-  const sink = ladder.options.sink
+  const sink = ladder.sink
   if (sink !== undefined && (sink.mask & Observe.CACHE) !== 0 && ladder.options.previous !== undefined) {
     sink.emit({ _tag: "CacheOp", cache: "fit/previous", op: at.previous === undefined ? "miss" : "hit", key: at.name })
   }
 }
 
 /**
- * The need an attempt is passed by for, before it is laid out: on an unturned rung before the turned ones, a form
- * whose `needs` is wider than the room, and that is not the form's last rung or could not scale to the room above the
- * text floor.
+ * What an attempt's form needs, asked before it is laid out: on an unturned rung before the turned ones, in a room. Its
+ * `prepared` reaches the drawing when the attempt is drawn after all.
  */
-const skipped = <M, P>(ladder: Ladder<M, P>, at: Attempt<M>, next: Rung<M> | undefined, lastRung: boolean) => {
-  const { minText, options, width } = ladder
-  if (width === undefined || at.rung.turn || next?.turn !== false || !options.context) return undefined
-  const need = at.rung.form.needs?.(at.drawn, options.context(at.settings, width, at.previous))
-  const least = need && need.smallestText > 0 ? minText / need.smallestText : 0
-  return need && need.width > width + 0.5 && (!lastRung || width === 0 || width / need.width < least)
-    ? need
-    : undefined
+const needOf = <M, P>({ options, width }: Ladder<M, P>, at: Attempt<M>, next: Rung<M> | undefined) =>
+  width === undefined || at.rung.turn || next?.turn !== false || !options.context
+    ? undefined
+    : at.rung.form.needs?.(at.drawn, options.context(at.settings, width, at.previous))
+
+/**
+ * Whether an attempt is passed by for its need: wider than the room, and not its form's last rung or unable to scale to
+ * the room above the text floor.
+ */
+const passed = <M, P>({ minText, width }: Ladder<M, P>, need: Need, lastRung: boolean): boolean => {
+  if (width === undefined || need.width <= width + 0.5) return false
+  const least = need.smallestText > 0 ? minText / need.smallestText : 0
+  return !lastRung || width === 0 || width / need.width < least
 }
 
 /** The fitted shot: the attempt's scene at `scale`, its fit recorded, and the problems of its form change and `lost`. */
@@ -432,7 +448,7 @@ const fitted = <M, P>(
   { from, scene }: Shot<P>,
   scale: number,
   lost: ReadonlyArray<Problem.Problem>
-): Kernel.Run<Shot<P>> => {
+): Shot<P> => {
   const { rung } = at
   const message = `drawn in the ${at.name} form to fit ${ladder.width} px`
   const changed = [...(rung.index > 0 || rung.turn ? [{ op: "form", path: "/layout" }] : []), ...(at.patch ?? [])]
@@ -443,98 +459,122 @@ const fitted = <M, P>(
   const record = { form: rung.form.name, tried: ladder.tried, given: ladder.width, needed: scene.width, scale }
   const fit = { ...record, smallestText: smallest(scene) * scale, changes: [...at.changes, ...scene.fit.changes] }
   sayRung(ladder, at, "chosen", scene.width, scale, fit.changes)
-  return Kernel.done({
+  return {
     scene: {
       ...scene,
       layout: at.remap(scene.layout),
       fit: { ...fit, problems: [...moved, ...lost, ...at.remap(scene.fit.problems)] }
     },
     from
-  })
+  }
+}
+
+/** Attempt `k` of the ladder: what its rung draws with, the authored keys it wanted otherwise kept in `blocked`. */
+const attemptAt = <M, P>(ladder: Ladder<M, P>, k: number): Attempt<M> => {
+  const { model, options, width } = ladder
+  const rung = ladder.rungs[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
+  const wanted = settingsFor(ladder.authored, ladder.wants(rung.form), rung.form.name, rung.tight, rung.turn)
+  for (const key of wanted.blocked) ladder.blocked.add(key)
+  const { changes, remap, settings } = wanted
+  const previous = previousFor(options, rung, changes)
+  const patch = width === undefined ? undefined : rung.form.restate?.(model, width)
+  if (patch) changes.push(...patch)
+  const drawn = patch?.length ? restated(model, patch) : model
+  return { k, rung, name: rungName(rung), settings, changes, remap, patch, drawn, previous }
+}
+
+/** The shot of an attempt drawn alike already, if any. */
+const drawnAlike = <M, P>({ drawnAs }: Ladder<M, P>, { patch, previous, settings }: Attempt<M>) => {
+  if (MutableHashMap.isEmpty(drawnAs)) return undefined
+  const was = Option.getOrUndefined(MutableHashMap.get(drawnAs, { settings, patch }))
+  return was?.previous === previous ? was?.shot : undefined
 }
 
 /**
- * Attempt `k` of the ladder: passed by when its need cannot fit, else drawn (or its shot reused) and kept when it fits
- * or, on its form's last rung, scales to the room above the text floor; else the next attempt, and past the last, the
- * last unturned attempt scrolled at the floor.
+ * An attempt's shot judged: the fitted one when it fits or, on its form's last rung, scales to the room above the text
+ * floor; past the last attempt, the last unturned attempt scrolled at the floor; else `undefined`, for the next.
  */
-const attempt = <M, P>(ladder: Ladder<M, P>, k: number): Kernel.Run<Shot<P>> => {
-  const { asWritten, blocked, draw, minText, model, tried, width } = ladder
-  const rung = ladder.rungs[k] ?? { form: { name: "as-is" }, index: 0, tight: false, turn: false }
-  const wanted = settingsFor(ladder.authored, ladder.wants(rung.form), rung.form.name, rung.tight, rung.turn)
-  for (const key of wanted.blocked) blocked.add(key)
-  const { changes, settings } = wanted
-  const previous = previousFor(ladder.options, rung, changes)
-  const patch = width === undefined ? undefined : rung.form.restate?.(model, width)
-  if (patch) changes.push(...patch)
-  const at: Attempt<M> = {
-    k,
-    rung,
-    name: rungName(rung),
-    settings,
-    changes,
-    remap: wanted.remap,
-    patch,
-    drawn: patch?.length ? restated(model, patch) : model,
-    previous
-  }
-  const next = ladder.rungs[k + 1]
-  const lastRung = next?.index !== rung.index || next.turn !== rung.turn
-  const need = skipped(ladder, at, next, lastRung)
-  if (need) {
-    tried.push({ form: at.name, needed: need.width, smallestText: need.smallestText })
-    saySkipped(ladder, at, need.width, lastRung)
-    return attempt(ladder, k + 1)
-  }
-  const alike = (d: DrawnAs<P>) =>
-    d.previous === previous && Patch.same(d.settings, settings) && Patch.same(d.patch, patch)
-  const reused = Array.findFirst(ladder.drawnAs, alike)
-  return Kernel.flatMap(
-    Option.match(reused, {
-      onNone: () => {
-        sayPrevious(ladder, at)
-        return draw(at.drawn, settings, width, previous)
-      },
-      onSome: (d) => Kernel.done(d.shot)
-    }),
-    (shot) => {
-      const { scene } = shot
-      ladder.drawnAs.push({ settings, patch, previous, shot })
-      const small = smallest(scene)
-      tried.push({ form: at.name, needed: scene.width, smallestText: small })
-      const floor = small > 0 ? minText / small : 0
-      const fits = width === undefined || (width > 0 ? scene.width <= width + 0.5 : scene.width <= 0)
-      const scale = fits ? 1 : scene.width > 0 ? width / scene.width : 1
-      const kept = fits || (lastRung && scale > 0 && scale >= floor)
-      sayShot(ladder, at, reused, scene.width, scale, fits, kept, lastRung)
-      if (kept) return fitted(ladder, at, shot, scale, [])
-      const least = small > 0 ? Math.min(1, floor) : 1
-      const needs = Math.ceil(scene.width * least)
-      const expected = { room: width, needs, overflow: needs - width }
-      const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
-      const scrolls = () =>
-        fitted(ladder, at, shot, least, [
-          Problem.make("scrolls", "", message, { expected }),
-          ...(small > 0 ? [Problem.make("text-floor", "", `text at the ${minText} px floor`)] : []),
-          ...Array.map(asWritten ? ["forms"] : Array.filter([...blocked], (b) => b !== "direction"), tooNarrow)
-        ])
-      if (!rung.turn) ladder.last = scrolls
-      return next === undefined ? (ladder.last ?? scrolls)() : attempt(ladder, k + 1)
-    }
-  )
+const judged = <M, P>(
+  ladder: Ladder<M, P>,
+  at: Attempt<M>,
+  shot: Shot<P>,
+  reused: boolean,
+  next: Rung<M> | undefined,
+  lastRung: boolean
+): Shot<P> | undefined => {
+  const { asWritten, blocked, minText, width } = ladder
+  const { scene } = shot
+  const small = smallest(scene)
+  ladder.tried.push({ form: at.name, needed: scene.width, smallestText: small })
+  const floor = small > 0 ? minText / small : 0
+  const fits = width === undefined || (width > 0 ? scene.width <= width + 0.5 : scene.width <= 0)
+  const scale = fits ? 1 : scene.width > 0 ? width / scene.width : 1
+  const kept = fits || (lastRung && scale > 0 && scale >= floor)
+  sayShot(ladder, at, reused, scene.width, scale, fits, kept, lastRung)
+  if (kept) return fitted(ladder, at, shot, scale, [])
+  const least = small > 0 ? Math.min(1, floor) : 1
+  const needs = Math.ceil(scene.width * least)
+  const expected = { room: width, needs, overflow: needs - width }
+  const message = `needs ${expected.overflow} px more than its ${width}; it scrolls`
+  const scrolls = () =>
+    fitted(ladder, at, shot, least, [
+      Problem.make("scrolls", "", message, { expected }),
+      ...(small > 0 ? [Problem.make("text-floor", "", `text at the ${minText} px floor`)] : []),
+      ...Array.map(asWritten ? ["forms"] : Array.filter([...blocked], (b) => b !== "direction"), tooNarrow)
+    ])
+  if (!at.rung.turn) ladder.last = scrolls
+  return next === undefined ? (ladder.last ?? scrolls)() : undefined
 }
+
+/**
+ * The ladder climbed, attempt by attempt: one passed by when its need cannot fit, else drawn (or an earlier shot
+ * reused) and judged. A fitting whose attempts have taken a slice yields before the next.
+ */
+const climb = /*#__PURE__*/ Effect.fnUntraced(function*<M, P, R>(ladder: Ladder<M, P>, draw: Draw<M, Shot<P>, R>) {
+  for (let k = 0;; k++) {
+    if (k > 0) yield* rested
+    const at = attemptAt(ladder, k)
+    const next = ladder.rungs[k + 1]
+    const lastRung = next?.index !== at.rung.index || next.turn !== at.rung.turn
+    const need = needOf(ladder, at, next)
+    if (need !== undefined && passed(ladder, need, lastRung)) {
+      ladder.tried.push({ form: at.name, needed: need.width, smallestText: need.smallestText })
+      saySkipped(ladder, at, need.width, lastRung)
+      continue
+    }
+    const alike = drawnAlike(ladder, at)
+    if (alike === undefined) sayPrevious(ladder, at)
+    const shot = alike ?? (yield* draw(at.drawn, at.settings, ladder.width, at.previous, need?.prepared))
+    const done = judged(ladder, at, shot, alike !== undefined, next, lastRung)
+    if (done !== undefined) return done
+    const { patch, previous, settings } = at
+    MutableHashMap.set(ladder.drawnAs, { settings, patch }, { previous, shot })
+  }
+})
 
 /**
  * `run` for a drawing that draws its scene from something it keeps (`Shot`): the fitted scene with what its attempt
  * drew it from, so a pipeline finishing a visual type's drawing has the visual's preparation in hand.
  */
-export const runWith = <M, P>(
-  draw: Draw<M, P>,
+export const runWith = <M, P, R = never>(
+  draw: Draw<M, Shot<P>, R>,
   forms: ReadonlyArray<Form<M>>,
   model: M,
   authored: Layout.Settings,
   options: Options
-): Kernel.Run<Shot<P>> => {
+): Effect.Effect<Shot<P>, Failed, R> =>
+  Effect.withFiber((fiber) =>
+    climb(ladderOf<M, P>(forms, model, authored, options, Observe.boundIn(fiber, Observe.PASS | Observe.CACHE)), draw)
+  )
+
+/** The ladder of a fitting before its first attempt: the forms in the author's order, and the rungs they make. */
+const ladderOf = <M, P>(
+  forms: ReadonlyArray<Form<M>>,
+  model: M,
+  authored: Layout.Settings,
+  options: Options,
+  sink: Observe.Sink | undefined
+): Ladder<M, P> => {
   const width = roomOf(options.width)
   const named = authored.forms ?? []
   const asWritten = named.includes("as-written")
@@ -559,10 +599,10 @@ export const runWith = <M, P>(
     const ws = wants(f).spacing
     return ws !== undefined && Patch.same(ws, tighterOf(ws))
   }
-  return attempt({
-    draw,
+  return {
     model,
     options,
+    sink,
     authored,
     width,
     minText: floorOf(options.minText),
@@ -571,31 +611,35 @@ export const runWith = <M, P>(
     wants,
     tried: [],
     blocked: new Set(),
-    drawnAs: [],
+    drawnAs: MutableHashMap.empty(),
     last: undefined
-  }, 0)
+  }
 }
 
 /**
  * The widths in `[min, max]` where the chosen form changes, found by bisection: a static page writes one drawing
- * per range and switches with container queries (`Svg.responsive`).
+ * per range and switches with container queries (`Svg.responsive`). Each width is fitted within `Kernel.Budget` on its
+ * own; one that runs past it has no form, so the range around it keeps its neighbour's.
  */
-export const boundaries = <M>(
-  draw: (model: M, settings: Layout.Settings, width: number | undefined) => Kernel.Run<Scene.Scene>,
-  forms: ReadonlyArray<Form<M>>,
-  model: M,
-  authored: Layout.Settings,
-  range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
-): ReadonlyArray<{ readonly from: number; readonly form: string }> => {
-  const max = Kernel.limits().maxUnits
-  const formAt = (w: number): string =>
-    Option.match(Kernel.drain(run(draw, forms, model, authored, { width: w }), max), {
-      onNone: () => "",
-      onSome: (scene) => scene.fit.form
-    })
-  const out: Array<{ readonly from: number; readonly form: string }> = []
-  for (const c of cuts(formAt, range)) {
-    if (c.form !== "" && out.at(-1)?.form !== c.form) out.push(c)
+export const boundaries = /*#__PURE__*/ Effect.fn("effect-diagram/Fit/boundaries", { captureStackTrace: false })(
+  function*<M, R = never>(
+    draw: Draw<M, Scene.Scene, R>,
+    forms: ReadonlyArray<Form<M>>,
+    model: M,
+    authored: Layout.Settings,
+    range: { readonly min: number; readonly max: number; readonly step?: number | undefined }
+  ): Effect.fn.Return<ReadonlyArray<{ readonly from: number; readonly form: string }>, Solver.LayoutError, R> {
+    const formAt = (width: number) =>
+      Effect.withFiber((fiber) =>
+        metered(run(draw, forms, model, authored, { width }), meterIn(fiber)).pipe(
+          Effect.map((scene) => scene.fit.form),
+          Effect.catchTag("BudgetExceeded", () => Effect.succeed(""))
+        )
+      )
+    const out: Array<{ readonly from: number; readonly form: string }> = []
+    for (const c of yield* cuts(formAt, range)) {
+      if (c.form !== "" && out.at(-1)?.form !== c.form) out.push(c)
+    }
+    return out
   }
-  return out
-}
+)

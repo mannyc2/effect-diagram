@@ -44,7 +44,7 @@ describe("the kits' share of declared placement", () => {
       for (const f of fixtures) {
         const codec = Option.getOrThrow(Array.findFirst(Types.all, (c) => c.diagram.name === f.name))
         const model = Result.getOrThrow(Mermaid.read([codec])(f.fixture.mermaid)).model
-        const audit = Visual.audit(Diagram.toVisual(codec.diagram, model, env))
+        const audit = Visual.audit(yield* Diagram.toVisual(codec.diagram, model, env))
         const share = Option.getOrElse(Number.divide(audit.relation + audit.solver, audit.marks), () => 0)
         const counts = `${audit.relation} by relations and ${audit.solver} by a solver of ${audit.marks}`
         expect(share, `${f.name}: ${counts}`).toBeGreaterThanOrEqual(floors[f.name] ?? 1)

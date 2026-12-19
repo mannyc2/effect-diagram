@@ -279,7 +279,7 @@ const placeFrames = (L: Lay, W: number, lineY: (name: string) => number, shiftOf
   }
 }
 
-const pass = (model: Sequence, context: Diagram.DrawEnv, mode: Mode, wraps: ReadonlyMap<string, number>): Plan => {
+const pass = (model: Sequence, context: Diagram.DrawAttempt, mode: Mode, wraps: ReadonlyMap<string, number>): Plan => {
   const L = begin(model, context, mode, wraps)
   const people = participants(model, L.problems)
   L.problems.push(...emptyBoxes(model, people))
@@ -300,7 +300,7 @@ const pass = (model: Sequence, context: Diagram.DrawEnv, mode: Mode, wraps: Read
  * Lays out a sequence in one mode. Total: references to nothing are skipped and reported. Narrow lays out twice when
  * it must: words that would start left of where their message starts are wrapped to the room from there.
  */
-export const layout = (model: Sequence, context: Diagram.DrawEnv, mode: Mode): Plan => {
+export const layout = (model: Sequence, context: Diagram.DrawAttempt, mode: Mode): Plan => {
   const plan = pass(model, context, mode, new Map())
   if (plan.mode !== "narrow" || context.width === undefined) return plan
   const wraps = new Map<string, number>()

@@ -5,7 +5,6 @@
  */
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
 import * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
@@ -35,7 +34,7 @@ type Dot = typeof Dot.Type
 const DotType = Dot.pipe(Diagram.make({
   name: "dot",
   drawing: (dot: Dot) =>
-    Kernel.done({
+    Effect.succeed({
       ...Scene.empty(400, 300),
       marks: [{ _tag: "Ellipse", id: "dot", part: "dot", role: "node", cx: dot.x, cy: dot.y, rx: 6, ry: 6 }]
     }),

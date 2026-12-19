@@ -30,6 +30,5 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
 export const manual: Layout.Engine = {
   name: "manual",
   honors: ["Pin", "Size", "Nudge"],
-  run: /*#__PURE__*/ P.once("manual", place),
-  resumable: /*#__PURE__*/ P.onceResumable("manual", place)
+  run: /*#__PURE__*/ P.once("manual", place)
 }

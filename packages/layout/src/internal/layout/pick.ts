@@ -2,14 +2,12 @@
  * Choosing an engine: by name, with problems for an unknown one and for rules it does not honour, or the best of
  * several by a placement's quality (crossings, total edge length, bends, area, aspect ratio).
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Result from "effect/Result"
 import { sample } from "./geom.ts"
 import { ALWAYS, unhonored, unknownEngine } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
@@ -109,7 +107,6 @@ export const best = (engines: ReadonlyArray<Engine>, score?: (placed: Placed) =>
     const value = score === undefined ? quality(graph, placed).crossings : score(placed)
     return globalThis.Number.isNaN(value) ? Infinity : value
   }
-  const resumables = Array.filterMap(engines, (e) => Result.fromNullishOr(e.resumable, () => undefined))
   return {
     name: `best(${Array.join(Array.map(engines, (e) => e.name), ",")})`,
     honors: Array.filter(engines[0]?.honors ?? [], (t) => Array.every(engines, (e) => e.honors.includes(t))),
@@ -129,12 +126,6 @@ export const best = (engines: ReadonlyArray<Engine>, score?: (placed: Placed) =>
             onNonEmpty: (some) =>
               Array.reduce(some, some[0], (low, c) => (c.value < low.value ? c : low)).placed
           }))
-      }),
-    ...(resumables.length !== engines.length ? {} : {
-      resumable: (graph, spacing, options) =>
-        engines.length === 0
-          ? Kernel.done(P.empty(graph))
-          : Kernel.best(Array.map(resumables, (run) => run(graph, spacing, options)), (placed) => scored(graph, placed))
-    })
+      })
   }
 }

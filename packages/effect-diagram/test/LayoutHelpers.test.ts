@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
@@ -180,9 +179,8 @@ describe("Layout helpers", () => {
           drawing: (_, ctx) => {
             const picked = Layout.pick(ctx.engines, ctx.settings, Layout.layered)
             const graph = { ...grouped, rules: ctx.settings.rules ?? [] }
-            const run = picked.engine.resumable?.(graph, SPACING, { engines: ctx.engines })
-            return run === undefined ? Kernel.done(Scene.empty(0, 0)) : Kernel.map(
-              run,
+            return Effect.map(
+              picked.engine.run(graph, SPACING, { engines: ctx.engines }),
               (p) => ({ ...Scene.empty(p.width, p.height), layout: [...picked.problems, ...(p.problems ?? [])] })
             )
           }
@@ -258,7 +256,7 @@ describe("Layout helpers", () => {
             { _tag: "Pin", part: "a", x: 0 }
           ]
         }
-      } as unknown as Diagram.DrawEnv
+      } as unknown as Diagram.DrawAttempt
       const nudged = Rules.nudge(
         "test",
         ctx,

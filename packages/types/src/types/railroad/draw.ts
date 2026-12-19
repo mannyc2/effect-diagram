@@ -15,7 +15,6 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
@@ -214,7 +213,7 @@ type Emit = {
   readonly marks: Array<Scene.Mark>
   readonly track: Track
   readonly line: Line
-  readonly context: Diagram.DrawEnv
+  readonly context: Diagram.DrawAttempt
   readonly stack: boolean
   readonly fonts: {
     readonly body: Text.Font
@@ -302,7 +301,7 @@ const aroundOf = (e: Emit, el: Box, over: boolean, under: boolean, count = ""): 
 }
 
 /** One rule's drawing: its marks, numbered within the rule, and the boxes of its pieces. */
-const ruleOf = (rule: Rule, context: Diagram.DrawEnv, marks: Array<Scene.Mark>, stack: boolean) => {
+const ruleOf = (rule: Rule, context: Diagram.DrawAttempt, marks: Array<Scene.Mark>, stack: boolean) => {
   const m = context.look.metrics
   const part = `rules/${rule.id}`
   let n = 0
@@ -374,7 +373,7 @@ const ruleOf = (rule: Rule, context: Diagram.DrawEnv, marks: Array<Scene.Mark>, 
 }
 
 /** A rule's name over its track; a sequence wider than the room (in `stack`) breaks into rows joined by a line back. */
-const drawRule = (rule: Rule, context: Diagram.DrawEnv, top: number, stack: boolean, room: number) => {
+const drawRule = (rule: Rule, context: Diagram.DrawAttempt, top: number, stack: boolean, room: number) => {
   const marks: Array<Scene.Mark> = []
   const r = ruleOf(rule, context, marks, stack)
   const head = D.fontOf(context.look.metrics, "label", { weight: 600 })
@@ -431,12 +430,12 @@ export const drawing: Diagram.Drawing<Railroad> = (model, context) => {
     width = Math.max(width, r.right)
   }
   const box = { x: 0, y: 0, width, height: Math.max(0, y - 20) }
-  return Kernel.done(D.frameScene("railroad", m, context.measure, room, margin, box, marks, {
+  return D.frameScene("railroad", m, context.measure, room, margin, box, marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleGap: 16,
     layout: D.honorsNone("railroad", context.settings.rules, "its track is the grammar")
-  }))
+  })
 }
 
 /** One form: a rule's sequence wider than the room breaks into rows, so the ladder lays it out once. */

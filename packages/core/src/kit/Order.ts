@@ -19,8 +19,10 @@ import * as Layout from "@effect-diagram/layout/Layout"
 import * as Track from "@effect-diagram/layout/Track"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import type * as Diagram from "../Diagram.ts"
 import type * as Fit from "../Fit.ts"
 import * as Compose from "../internal/kits/compose.ts"
@@ -180,14 +182,14 @@ export const solve = (
  */
 export const finish = (
   type: string,
-  ctx: Pick<Diagram.DrawEnv, "width" | "look" | "measure">,
+  ctx: Pick<Diagram.DrawAttempt, "width" | "look" | "measure">,
   size: readonly [number, number],
   marks: ReadonlyArray<Scene.Mark>,
   model: { readonly title?: string | undefined },
   description: string,
   problems: ReadonlyArray<Problem.Problem>,
   boxes?: Compose.Boxes
-): Scene.Scene =>
+): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
   scene(type, size, marks, {
     title: model.title,
     description,
@@ -258,44 +260,44 @@ export const scene = (
     readonly palette?: Readonly<Record<string, Scene.Swatch>>
     readonly points?: Readonly<Record<string, Scene.Point>>
     /** The look and measure the marks compile through `Visual` with. */
-    readonly env: Pick<Diagram.DrawEnv, "look" | "measure">
+    readonly env: Pick<Diagram.DrawAttempt, "look" | "measure">
     /** The boxes a layout placed parts in (`boxesOf`); a part without one sits at its own marks' bounds. */
     readonly boxes?: Compose.Boxes | undefined
   }
-): Scene.Scene => {
-  const marks = Compose.compose(type, drawn, more.env, more.boxes)
-  let small = 0
-  for (const m of marks) {
-    if (m._tag === "Text" && Array.some(m.lines, (l) => l !== "")) {
-      small = small === 0
-        ? m.font.size
-        : Math.min(small, m.font.size)
+): Effect.Effect<Scene.Scene, Solver.LayoutError> =>
+  Effect.map(Compose.compose(type, drawn, more.env, more.boxes), (marks) => {
+    let small = 0
+    for (const m of marks) {
+      if (m._tag === "Text" && Array.some(m.lines, (l) => l !== "")) {
+        small = small === 0
+          ? m.font.size
+          : Math.min(small, m.font.size)
+      }
     }
-  }
-  const needed = Math.ceil(width)
-  return {
-    [Scene.TypeId]: Scene.TypeId,
-    type,
-    width: needed,
-    height: Math.ceil(height),
-    marks,
-    title: more.title ?? "",
-    description: more.description,
-    provisional: false,
-    fit: {
-      form: "as-is",
-      tried: [],
-      given: more.given,
-      needed,
-      scale: 1,
-      smallestText: small,
-      changes: [],
-      problems: []
-    },
-    look: "",
-    palette: more.palette ?? {},
-    engine: more.engine,
-    layout: more.problems,
-    points: more.points ?? {}
-  }
-}
+    const needed = Math.ceil(width)
+    return {
+      [Scene.TypeId]: Scene.TypeId,
+      type,
+      width: needed,
+      height: Math.ceil(height),
+      marks,
+      title: more.title ?? "",
+      description: more.description,
+      provisional: false,
+      fit: {
+        form: "as-is",
+        tried: [],
+        given: more.given,
+        needed,
+        scale: 1,
+        smallestText: small,
+        changes: [],
+        problems: []
+      },
+      look: "",
+      palette: more.palette ?? {},
+      engine: more.engine,
+      layout: more.problems,
+      points: more.points ?? {}
+    }
+  })

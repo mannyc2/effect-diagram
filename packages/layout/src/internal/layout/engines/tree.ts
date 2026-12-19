@@ -211,6 +211,5 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
 export const tree: Layout.Engine = {
   name: "tree",
   honors: ["Order", "Port", "Group", "Size", "Nudge"],
-  run: /*#__PURE__*/ P.once("tree", place),
-  resumable: /*#__PURE__*/ P.onceResumable("tree", place)
+  run: /*#__PURE__*/ P.once("tree", place)
 }

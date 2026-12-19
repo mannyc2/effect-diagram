@@ -106,7 +106,7 @@ export const manual: Engine = Compose.manual
 /**
  * The built-in engines, in the order a group looks for one it names: what a group may name whatever engines a run is
  * handed. A fixed list: importing this module registers nothing, and an engine of one's own is named only when a run is
- * handed it (`RunOptions.engines`, `Diagram.DrawEnv.engines`).
+ * handed it (`RunOptions.engines`, `Diagram.DrawAttempt.engines`).
  */
 export const builtins: ReadonlyArray<Engine> = Compose.builtins
 

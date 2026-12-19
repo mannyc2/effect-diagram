@@ -16,7 +16,6 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -85,7 +84,7 @@ export const describe = (model: Packet): string => {
 }
 
 /** What both forms draw with: fonts, the margin, marks and their words. */
-const canvas = (context: Diagram.DrawEnv) => {
+const canvas = (context: Diagram.DrawAttempt) => {
   const m = context.look.metrics
   const room = context.width
   const measure = context.measure
@@ -127,12 +126,12 @@ type Canvas = ReturnType<typeof canvas>
 const finish = (model: Packet, c: Canvas) => {
   const b = Scene.bounds(c.marks)
   const box = { x: 0, y: 0, width: Math.max(0, b.x + b.width), height: Math.max(0, b.y + b.height) }
-  return Kernel.done(D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, c.marks, {
+  return D.frameScene("packet", c.m, c.measure, c.room, c.margin, box, c.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     points: c.points,
     fitProblems: c.problems
-  }))
+  })
 }
 
 const grid = (model: Packet, c: Canvas) => {

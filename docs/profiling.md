@@ -82,7 +82,7 @@ The library already makes the spans; telemetry only installs a tracer to receive
 | `effect-diagram/draw`      | `type`, `width`, `marks` | One draw, and how many marks its scene holds.                                   |
 | `effect-diagram/measure`   |                          | Preparing the text measure for the look.                                        |
 | `effect-diagram/layout`    |                          | One fitting pass: the type's layout and the fit to the width.                   |
-| `effect-diagram/engine`    |                          | Graphs placed by an engine that waits, or by a solver.                          |
+| `effect-diagram/engine`    |                          | A graph placed by an engine of your own, or a solver.                           |
 | `effect-diagram/paint`     |                          | Finishing the scene: styles, lint, bounds.                                      |
 | `effect-diagram/check`     |                          | Salvaging unknown input (`drawUnknown`).                                        |
 

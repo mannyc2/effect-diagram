@@ -20,11 +20,11 @@ import type * as Fit from "@effect-diagram/core/Fit"
 import { namesOf, says } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import { kidsOf } from "@effect-diagram/core/kit/Tree"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import type { Mindmap } from "./model.ts"
@@ -82,7 +82,7 @@ export const describe = (model: Mindmap): string => {
 const NONE: Fit.Need = { width: 0, smallestText: 0 }
 
 /** The kit's spec and context for a model, with each idea's children, the roots and the branches grown before. */
-const kit = (model: Mindmap, context: Diagram.DrawEnv) => {
+const kit = (model: Mindmap, context: Diagram.DrawAttempt) => {
   const kids = kidsOf(model.nodes)
   const roots = kids.get(undefined) ?? []
   const isRoot = new Set(roots)
@@ -160,7 +160,7 @@ const kit = (model: Mindmap, context: Diagram.DrawEnv) => {
 export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
   // The type's ports go ahead of the author's rules, which win, and whose problems keep their pointers.
   const { spec, context: ruled, rules, icons } = kit(model, context)
-  return Kernel.map(
+  return Effect.map(
     Kit.draw(spec, ruled, () => ({ rules })),
     (scene) =>
       icons.length === 0 ? scene : { ...scene, fit: { ...scene.fit, problems: [...icons, ...scene.fit.problems] } }
@@ -173,7 +173,7 @@ export const drawing: Diagram.Drawing<Mindmap> = (model, context) => {
  * author's settings could move ideas (layout rules, an engine other than the tree, a direction down the page), or two
  * ideas share an id.
  */
-const twoSided = (model: Mindmap, context: Diagram.DrawEnv): Fit.Need => {
+const twoSided = (model: Mindmap, context: Diagram.DrawAttempt): Fit.Need => {
   const { rules = [], engine = "tree", direction } = context.settings
   const unique = new Set(Array.map(model.nodes, (n) => n.id)).size === model.nodes.length
   if (rules.length > 0 || engine !== "tree" || !(direction === "LR" || direction === "RL") || !unique) return NONE

@@ -15,12 +15,12 @@ import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import { kidsOf } from "@effect-diagram/core/kit/Tree"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as String from "effect/String"
 import type { Ishikawa } from "./model.ts"
 
@@ -128,7 +128,7 @@ const arrange = (cat: Cause, up: boolean, kids: Kids, measure: Measure, body: Te
   return { cat, label, boxW, boxH: label.height + 10, bones, rise: rise + END, reach }
 }
 
-const fish = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids): Scene.Scene => {
+const fish = (model: Ishikawa, context: Diagram.DrawAttempt, kids: Kids): Effect.Effect<Scene.Scene> => {
   const m = context.look.metrics
   const body = D.fontOf(m, "body")
   const small = D.fontOf(m, "label")
@@ -214,7 +214,7 @@ const fish = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids): Scene.Scen
 }
 
 /** The list: the effect as the root of an outline, each category under it, each cause under its own. */
-const list = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids) => {
+const list = (model: Ishikawa, context: Diagram.DrawAttempt, kids: Kids) => {
   const head = {
     key: "effect",
     id: "effect",
@@ -256,7 +256,7 @@ const list = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids) => {
     edges,
     groups: []
   }
-  return Kernel.map(Kit.draw(spec, { ...context, look }), (scene) => ({
+  return Effect.map(Kit.draw(spec, { ...context, look }), (scene) => ({
     ...scene,
     marks: Array.map(scene.marks, (k) => (k.part === "effect" ? { ...k, part: undefined } : k))
   }))
@@ -264,7 +264,7 @@ const list = (model: Ishikawa, context: Diagram.DrawEnv, kids: Kids) => {
 
 export const drawing: Diagram.Drawing<Ishikawa> = (model, context) => {
   const kids = kidsOf(model.causes)
-  return context.settings.engine === undefined ? Kernel.done(fish(model, context, kids)) : list(model, context, kids)
+  return context.settings.engine === undefined ? fish(model, context, kids) : list(model, context, kids)
 }
 
 export const forms: ReadonlyArray<Fit.Form<Ishikawa>> = [

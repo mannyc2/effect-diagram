@@ -22,7 +22,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import { kidsOf } from "@effect-diagram/core/kit/Tree"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
@@ -420,7 +419,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     else leafLabel(out, cell)
   }
   unplaced(out, model.nodes, placed)
-  return Kernel.done(D.frameScene("treemap", m, measure, room, margin, { x: 0, y: 0, width: W, height: H }, out.marks, {
+  return D.frameScene("treemap", m, measure, room, margin, { x: 0, y: 0, width: W, height: H }, out.marks, {
     title: model.title,
     description: model.description ?? describe(model),
     titleMaxWidth: W,
@@ -428,7 +427,7 @@ export const drawing: Diagram.Drawing<Treemap> = (model, context) => {
     palette: tints.palette,
     layout: D.honorsNone("treemap", context.settings.rules, "its cells tile the room by value"),
     fitProblems: out.problems
-  }))
+  })
 }
 
 /**

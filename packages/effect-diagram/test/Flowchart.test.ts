@@ -174,7 +174,7 @@ layer(Testing.TestTextMetrics.layer())("Flowchart", (it) => {
   it.effect("passes by unlaid a form its groups or its rows cannot fit, drawing what the full ladder draws", () =>
     Effect.gen(function*() {
       let laid = 0
-      const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.DrawEnv) => (laid++, Flowchart.drawing(m, c)) }
+      const counted = { ...Flowchart, drawing: (m: Model, c: Diagram.DrawAttempt) => (laid++, Flowchart.drawing(m, c)) }
       const bare = { ...counted, forms: Array.map(Flowchart.forms, ({ needs: _, ...f }) => f) }
       const grouped = read(`flowchart LR\n  subgraph one [The first]\n    a --> b --> c\n  end\n  c --> d --> e`)
       const rows = read(`flowchart TB\n  r --> a & b & c & d & e & f`)

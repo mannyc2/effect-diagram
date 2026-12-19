@@ -5,7 +5,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as BoardEventLog from "effect-diagram/Board/EventLog"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import type * as Problem from "effect-diagram/Problem"
@@ -36,7 +35,7 @@ const raisesUnlisted: Diagram.Options<Model> = {
   ...options,
   name: "toy-raises-unlisted",
   drawing: (model, context) =>
-    Kernel.map(drawing(model, context), (scene) => ({ ...scene, layout: [...scene.layout, unlisted] }))
+    Effect.map(drawing(model, context), (scene) => ({ ...scene, layout: [...scene.layout, unlisted] }))
 }
 const RaisesUnlisted = Diagram.make(Model, raisesUnlisted)
 /** The same drawing, with the code listed. */
@@ -63,7 +62,7 @@ const SaysNoRule = Diagram.make(Model, {
   ...options,
   name: "toy-says-no-rule",
   drawing: (model, context) =>
-    Kernel.map(drawing(model, context), (scene) => ({
+    Effect.map(drawing(model, context), (scene) => ({
       ...scene,
       layout: Array.filter(scene.layout, (p) => p.code !== "unhonored")
     }))
@@ -74,7 +73,7 @@ const Drifts = Diagram.make(Model, {
   ...options,
   name: "toy-drifts",
   drawing: (model, context) =>
-    Kernel.map(drawing(model, context), (scene) =>
+    Effect.map(drawing(model, context), (scene) =>
       context.previous === undefined
         ? scene
         : { ...scene, marks: Array.map(scene.marks, (m) => (m._tag === "Rect" ? { ...m, x: m.x + 1 } : m)) })
@@ -85,7 +84,7 @@ const LostGroup = Diagram.make(Model, {
   ...options,
   name: "toy-lost-group",
   drawing: (model, context) =>
-    Kernel.map(drawing(model, context), (scene) => ({
+    Effect.map(drawing(model, context), (scene) => ({
       ...scene,
       marks: Array.map(scene.marks, (m) => ({ ...m, group: "nowhere" }))
     }))
@@ -96,7 +95,7 @@ const AccentShy = Diagram.make(Model, {
   ...options,
   name: "toy-accent-shy",
   drawing: (model, context) =>
-    Kernel.map(
+    Effect.map(
       drawing(model, context),
       (scene) =>
         context.look.light.accent === Look.standard.light.accent ? scene : { ...scene, marks: scene.marks.slice(1) }
@@ -108,7 +107,7 @@ const DefsShy = Diagram.make(Model, {
   ...options,
   name: "toy-defs-shy",
   drawing: (model, context) =>
-    Kernel.map(
+    Effect.map(
       drawing(model, context),
       (scene) => (context.look.defs === Look.standard.defs ? scene : { ...scene, marks: scene.marks.slice(1) })
     )
@@ -122,7 +121,7 @@ const Pans = Diagram.make(Model, {
   ...options,
   name: "toy-pans",
   drawing: (model, context) =>
-    Kernel.map(drawing(model, context), (scene) => ({
+    Effect.map(drawing(model, context), (scene) => ({
       ...scene,
       camera: [1, 0, 0, 1, 40 * model.nodes.length, 0] as const
     }))

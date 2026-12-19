@@ -49,7 +49,6 @@ describe("the graph kit's Graph.previous", () => {
     const seen: Array<{ readonly graph: Layout.Graph; readonly placed: Layout.Placed }> = []
     const spy: Layout.Engine = {
       ...Layout.layered,
-      resumable: undefined,
       run: (g, spacing) =>
         Effect.map(Layout.layered.run(g, spacing), (placed) => {
           seen.push({ graph: g, placed })

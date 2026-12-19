@@ -1,6 +1,6 @@
 /**
- * Contract C1, "Drawing" (specs/FINISH.md, frozen in M4 under D1, pilot first): what `Diagram.Drawing<M>` returns and
- * what `DrawEnv.previous` holds. Declarations only, type-checked by the test project and held by
+ * Contract C1 v2, "Drawing" (specs/FINISH.md, frozen in M4 under D1, pilot first; an Effect since 3.0): what `Diagram.Drawing<M>` returns and
+ * what `DrawAttempt.previous` holds. Declarations only, type-checked by the test project and held by
  * `test/types/drawing-contract.type.test.ts`. Nothing here runs. Each decision carries a `Why:` line.
  *
  * D1's pilot draws a visual for three types (flowchart, sequence and pie); the other 30 give their scene, so the
@@ -11,28 +11,33 @@ import type * as Layout from "effect-diagram/Layout"
 import type * as Look from "effect-diagram/Look"
 import type * as Problem from "effect-diagram/Problem"
 import type * as Scene from "effect-diagram/Scene"
+import type * as Solver from "effect-diagram/Solver"
 import type * as Text from "effect-diagram/Text"
 import type * as Visual from "effect-diagram/Visual"
+import type * as Effect from "effect/Effect"
 
 /**
- * What a drawing gives: the scene it drew, or a sync visual that `draw` prepares (`Visual.prepareSync`) in the
- * attempt's look and measure over `DrawEnv.previous`.
+ * What a drawing gives: the scene it drew, or a visual that `draw` prepares (`Visual.prepare`) in the attempt's
+ * look and measure over `DrawAttempt.previous`.
  * Why a union: under D1 the 30 types not in the pilot keep giving scenes; a visual is what each moves to.
- * Why sync: a drawing is a plain resumable run, and `draw` has met any engine that waits before it runs.
+ * Why any visual: there is one kind, and a custom layout whose solve waits holds up its own draw alone.
  */
 export type Picture = Scene.Scene | Visual.Visual
 
 /**
- * A type's drawing: plain code returning a resumable run.
- * Why `Kernel.Run<Picture>`, not `Effect`: fitting chains the attempts as one run the runtime slices (`Fit.run`); a
- * run that ends in a visual may still peek scenes on the way (a layout's best so far), which streams show.
+ * A type's drawing: an Effect of its picture.
+ * Why an `Effect`, not a resumable run: it waits where it must, on an engine, a solver or a custom layout, so one pass
+ * draws a model, and its failures are typed. A long one yields by `Kernel.cooperative`, whose `peek` may show the
+ * scenes it has on the way (`Kernel.Provisional`), which streams show.
+ * Why `R = never` for a diagram's (`Drawable.drawing`): all it reads is in its `DrawAttempt`. `R` is for a drawing
+ * one composes on one's own.
  */
-export interface Drawing<in M> {
-  (model: M, env: DrawEnv): Kernel.Run<Picture>
+export interface Drawing<in M, R = never> {
+  (model: M, attempt: DrawAttempt): Effect.Effect<Picture, Solver.LayoutError | Kernel.BudgetExceeded, R>
 }
 
-/** What a drawing gets: everything explicit, nothing ambient. */
-export interface DrawEnv {
+/** What a drawing gets for one attempt: everything explicit, nothing ambient. */
+export interface DrawAttempt {
   readonly look: Look.Look
   /**
    * The look's rules resolved for this model.
@@ -51,6 +56,11 @@ export interface DrawEnv {
    * Why `| undefined`, not `Option`: every other optional field of the environment is; spec 05's `Option` is restated.
    */
   readonly previous: Visual.PreparedVisual | undefined
+  /**
+   * What the form's `needs` worked out for this attempt (`Fit.Need.prepared`), so a drawing measures its parts once.
+   * Why `unknown`: it is the type's own, handed from its `needs` to its drawing, which checks what it gets.
+   */
+  readonly prepared?: unknown
 }
 
 /** What a draw takes besides the model (the field C1 changes). */

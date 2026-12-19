@@ -2,7 +2,7 @@
  * What a node-and-edge drawing is written with, as flowchart, state, class, ER, C4, architecture, block, requirement,
  * use case, agent flow, mind map, ishikawa and tree view are. A type describes what it draws as a `Spec` (nodes, lines
  * and groups, each a part by key), and `draw` measures every label once, sizes each shape round its label from the
- * look's outline, lays the graph out with the chosen engine as one resumable run, and paints it in the look's tokens.
+ * look's outline, lays the graph out with the chosen engine, and paints it in the look's tokens.
  *
  * - The spec: `Spec`, `NodeSpec`, `EdgeSpec` and `GroupSpec`, each a `PartSpec`; a node's picture (`ImageSpec`), above
  *   its label, before it, filling the node or as a badge, makes the node one scene group.

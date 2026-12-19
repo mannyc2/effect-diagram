@@ -10,9 +10,9 @@
  * salvaged input and streamed prefixes all draw (the `drawTotal` law holds every type to it). There is no branded
  * "checked" model type.
  *
- * One pipeline, run by Effect: `draw` runs the stages as spans (measure, layout, fit, paint), drives layout in slices,
- * measures with `TextMetrics` and runs engines that wait. It takes a `Drawable`, the Schema-free members a type's
- * `draw` module exports, so a page that draws typed models never loads Schema. Past the budget a draw fails with a
+ * One pipeline, run by Effect: `draw` runs the stages as spans (measure, layout, fit, paint), lays out in slices,
+ * measures with `TextMetrics` and waits for the engines and solver that take time. It takes a `Drawable`, the
+ * Schema-free members a type's `draw` module exports, so a page that draws typed models never loads Schema. Past the budget a draw fails with a
  * typed `DrawError`; a drawing that throws is a defect, and `drawTotal` and `drawUnknown` turn either into a scene
  * that says so. The library is for programs that run Effect (U-effect-only), so there is no door without a runtime;
  * Effect is used where it adds something (U-effect-value): the stages' inner loops stay plain, and so do the pure
@@ -27,14 +27,14 @@
  */
 import * as Data from "@effect-diagram/doc/Data"
 import * as Kernel from "@effect-diagram/doc/Kernel"
-import * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Script from "@effect-diagram/motion/Script"
 import * as Look from "@effect-diagram/scene/Look"
-import * as Visual from "@effect-diagram/scene/Visual"
+import type * as Solver from "@effect-diagram/scene/Solver"
+import type * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import type * as Differ from "effect/Differ"
@@ -59,7 +59,7 @@ import {
   type Any,
   type Diagram,
   type Drawable,
-  type DrawEnv,
+  type DrawAttempt,
   type Drawing,
   type Drawn,
   type DrawOptions,
@@ -69,10 +69,9 @@ import {
   type SelectOptions,
   TypeId
 } from "./internal/run/diagramTypes.ts"
-import { finishedWith, type Fitting, measureFor, totalWith } from "./internal/run/draw.ts"
+import { finishedWith, type Fitting, fittings, totalWith, visualWith } from "./internal/run/draw.ts"
 import * as Network from "./internal/run/network.ts"
 import * as Parts from "./internal/run/parts.ts"
-import * as Pipeline from "./internal/run/pipeline.ts"
 import { type Served, typeOf } from "./internal/run/served.ts"
 
 export type {
@@ -96,7 +95,7 @@ export type {
   Any,
   Diagram,
   Drawable,
-  DrawEnv,
+  DrawAttempt,
   Drawing,
   Drawn,
   DrawOptions,
@@ -513,41 +512,28 @@ const responsiveWith = <M, E>(
 ): Effect.Effect<ReadonlyArray<{ readonly from: number; readonly drawn: Drawn<M> }>, never, Text.TextMetrics> =>
   Effect.gen(function*() {
     const { max, min, ...rest } = options
-    const look = rest.look ?? (yield* Look.Current)
-    const measure = yield* measureFor(look)
-    const engines = Record.values((yield* Layout.Engines).engines)
-    // Read once for every width bisected: each fitting and its engines are told to it. Each range is a draw of its
-    // own, told under its own span: drawn again (`totalWith`), or finished from its bisection's fitting as that draw
-    // would finish it (`finishedWith`), its wide event the same.
-    const sink = yield* Observe.bound()
-    const ran = sink !== undefined && (sink.mask & Observe.WIDE) !== 0 ? new Set<string>() : undefined
-    const p = Pipeline.prepare(self, model, { ...rest, look, measure, engines, sink, ran })
-    const units = Kernel.limits().maxUnits
-    const fitted = new Map<number, Fitting | undefined>()
-    const same = p.previous === undefined && !Array.some(engines, Pipeline.waits) &&
-      Math.max(11, p.minText) === 12 &&
-      Kernel.limits(yield* Kernel.Budget).maxUnits >= units
-    const fitAt = (width: number): Fitting | undefined => {
-      ran?.clear()
-      const run = Pipeline.fit(self, model, p, width)
-      const shot = run.step(units)
-      return shot && { width, shot, units: run.units, engines: ran === undefined ? [] : Array.fromIterable(ran) }
-    }
-    const formAt = (w: number) => fitted.set(w, fitAt(w)).get(w)?.shot.scene.fit.form ?? ""
-    return yield* Effect.forEach(cuts(formAt, { min, max }), ({ from }) => {
-      const fitting = same && from <= (p.look.metrics.maxWidth[self.name] ?? Infinity) ? fitted.get(from) : undefined
-      const drawn = fitting === undefined
-        ? totalWith(self, model, { ...rest, width: from })
-        : finishedWith(self, model, p, fitting)
-      return Effect.map(drawn, (drawn) => ({ from, drawn }))
-    }, { concurrency: 1 })
+    const { fitAt, p } = yield* fittings(self, model, rest)
+    const fitted = new Map<number, Option.Option<Fitting>>()
+    const formAt = (width: number) =>
+      Effect.map(fitAt(width), (fitting) => {
+        fitted.set(width, fitting)
+        return Option.match(fitting, { onNone: () => "", onSome: ({ shot }) => shot.scene.fit.form })
+      })
+    return yield* Effect.forEach(yield* cuts(formAt, { min, max }), ({ from }) =>
+      Effect.map(
+        Option.match(Option.flatten(Option.fromUndefinedOr(fitted.get(from))), {
+          onNone: () => totalWith(self, model, { ...rest, width: from }),
+          onSome: (fitting) => finishedWith(self, model, p, fitting, from)
+        }),
+        (drawn) => ({ from, drawn })
+      ), { concurrency: 1 })
   })
 
 /**
  * One drawing per form range in `[min, max]`, for `Svg.responsive` (boundaries found by bisection). A range's drawing
- * is the scene the bisection fitted at its first width, painted, where `draw` there would fit the same way: with no
- * last scene, no engine that waits, the 12 px floor, no type's cap below the width and the default units; else it
- * is drawn again.
+ * is the scene the bisection fitted at its first width, painted: each width is fitted as `draw` there fits it, by any
+ * engine or solver, within the budget. A width that cannot be fitted is drawn as `drawTotal` draws it, a scene that
+ * says why.
  */
 export const responsive: {
   <M>(
@@ -578,44 +564,36 @@ export const toJsonSchema = <M, E>(self: Diagram<M, E>): JsonSchema.Document<"dr
  */
 export const network = (catalog: Part.Catalog): Drawing<unknown> => {
   const colls = Part.keyings(catalog)
-  return (model, env) => Network.draw(catalog, model, env, said(catalog, colls, "network", model))
+  return (model, attempt) => Network.draw(catalog, model, attempt, said(catalog, colls, "network", model))
 }
+
+/** What `toVisual` draws with, in place of the services a draw reads. */
+type VisualEnv =
+  & Pick<DrawAttempt, "look" | "measure" | "engines">
+  & Partial<Pick<DrawAttempt, "width" | "previous">>
 
 const toVisualWith = <M>(
   self: Drawable<M>,
   model: M,
-  env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>
-): Visual.Visual => {
-  const { engines, look, measure, previous, width } = env
-  const p = Pipeline.prepare(self, model, { look, measure, engines, width, previous })
-  const units = Kernel.limits().maxUnits
-  const fitted = Pipeline.fit(self, model, p).step(units)
-  const { drawn, visual } = fitted === undefined
-    ? { drawn: Pipeline.failed(self.name, model, width, "too-large", units), visual: undefined }
-    : Pipeline.finishWith(self, model, p, fitted)
-  const { scene } = drawn
-  const solved = Array.some([...self.engines, ...engines], (e) => e.name === scene.engine)
-  return visual ?? Parts.partsOf(scene, solved ? scene.engine : undefined)
-}
+  env: VisualEnv
+): Effect.Effect<Visual.Visual, Solver.LayoutError> =>
+  Effect.map(visualWith(self, model, env), ({ drawn: { scene }, visual }) => {
+    const solved = Array.some([...self.engines, ...env.engines], (e) => e.name === scene.engine)
+    return visual ?? Parts.partsOf(scene, solved ? scene.engine : undefined)
+  })
 
 /**
  * A model drawn as a public `Visual`: what `Visual.compile` (or `prepare` and `evaluate`) turns into the scene
  * `draw` draws with the same look, measure and engines, so a diagram composes with any visual. It reads `env`'s
- * look, measure (a `Text.TextMetrics` prepared for the look's font), plain engines, width and last scene; an engine
- * that waits is left out, as `responsive` leaves it, and past the default units the visual draws nothing and says
+ * look, measure (a `Text.TextMetrics` prepared for the look's font), engines, width and last scene, and places by the
+ * solver in context as `draw` does; a graph an engine or the solver cannot place fails with `LayoutError`, and past the
+ * budget the visual draws nothing and says
  * `too-large`. A type whose drawing gives a visual gives that visual, under its painted scene emptied of marks. Any
  * other drawing comes taken apart by part: each run of marks drawing one model part a scene leaf bound to
  * the part's key (`Visual.ref("nodes/a")` reaches it), placed on a canvas behind the drawing emptied of marks, the canvas
  * naming the layout engine that placed them when one did; it compiles back to the drawing exactly.
  */
 export const toVisual: {
-  <M>(
-    model: M,
-    env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>
-  ): (self: Drawable<M>) => Visual.Visual
-  <M>(
-    self: Drawable<M>,
-    model: M,
-    env: Pick<DrawEnv, "look" | "measure" | "engines"> & Partial<Pick<DrawEnv, "width" | "previous">>
-  ): Visual.Visual
+  <M>(model: M, env: VisualEnv): (self: Drawable<M>) => Effect.Effect<Visual.Visual, Solver.LayoutError>
+  <M>(self: Drawable<M>, model: M, env: VisualEnv): Effect.Effect<Visual.Visual, Solver.LayoutError>
 } = /*#__PURE__*/ dual(3, toVisualWith)

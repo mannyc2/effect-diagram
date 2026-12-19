@@ -1,11 +1,11 @@
 /** Part on the toy type: the catalog found through the Schema, by-id optics, id-pointers, ids, cycles and selectors. */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
 import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -203,7 +203,7 @@ describe("Part & Keys regressions", () => {
       }),
       {
         name: "pielike",
-        drawing: () => Kernel.done(Scene.empty(0, 0)),
+        drawing: () => Effect.succeed(Scene.empty(0, 0)),
         guide: { use: "", avoid: "", example: { slices: [] } }
       }
     )

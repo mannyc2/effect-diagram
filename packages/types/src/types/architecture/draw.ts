@@ -21,13 +21,13 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import { type Named, namesOf, says, targetsOf } from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
@@ -76,7 +76,7 @@ export const describe = (model: ArchitectureDiagram): string =>
     items: namesOf(model.services)
   })
 
-export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): Kernel.Run<Scene.Scene> => {
+export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawAttempt): ReturnType<typeof Kit.draw> => {
   const problems: Array<Problem.Problem> = []
   const own = shapes(GLYPHS)
   const spaces = new Set(Array.map(model.groups ?? [], (g) => g.id))
@@ -160,10 +160,10 @@ export const drawing = (model: ArchitectureDiagram, context: Diagram.DrawEnv): K
   // one another down its flow, a rank each, rather than all sharing its first. They go ahead of the author's rules,
   // which win, and whose problems keep their pointers.
   const engine = Option.getOrElse(
-    Array.findFirst(engines, (e) => e.name === context.settings.engine),
+    Array.findFirst(context.engines, (e) => e.name === context.settings.engine),
     () => Layout.grid
   )
-  if (engine !== Layout.layered) {
+  if (engine.name !== "layered") {
     return Kit.draw(spec, context, () => ({ rules: engine.honors.includes("Port") ? ports : [] }))
   }
   const dir = context.settings.direction
@@ -307,7 +307,7 @@ export const drawable: Diagram.Drawable<ArchitectureDiagram> = {
   name: "architecture",
   describe,
   drawing: (model, context) =>
-    Kernel.map(
+    Effect.map(
       drawing(model, context),
       (scene) => through(model, inset(model, context.settings.rules ?? [], scene))
     ),

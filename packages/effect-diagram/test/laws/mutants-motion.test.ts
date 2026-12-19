@@ -82,6 +82,7 @@ vi.mock(import("@effect-diagram/motion/Motion"), async (importOriginal) => {
   const Schema = await import("effect/Schema")
   const SchemaGetter = await import("effect/SchemaGetter")
   const Transition = await import("@effect-diagram/morph/Transition")
+  const Visual = await import("@effect-diagram/scene/Visual")
   // reducedCuts' mutant: `reduced` reduces a timeline and hands a transition back as it was, slides and all.
   const reduced: Loose = (...args) =>
     mutant.on === "reduced-skips-transitions" && Transition.isTransition(args[0])
@@ -100,14 +101,12 @@ vi.mock(import("@effect-diagram/motion/Motion"), async (importOriginal) => {
     ...real,
     reduced: reduced as typeof real.reduced,
     SpecSchema: SpecSchema as unknown as typeof real.SpecSchema,
-    // paintOnlySignalsPrepareOnce's mutant: `auto` never finds a signal paint-only, so it lays the visual out each
-    // frame.
-    visualSignal: (signal, render, options) =>
-      real.visualSignal(
-        signal,
-        render,
-        mutant.on === "auto-lays-out-each-frame" ? { ...options, props: "layout" } : options
-      ),
+    // paintOnlySignalsPrepareOnce's mutant: `auto` never finds two frames alike but for paint, so it lays each out.
+    visualSignal: (signal, render, options) => {
+      let frame = 0
+      const unlike = (value: Parameters<typeof render>[0]) => Visual.pad(render(value), 1e-9 * ++frame)
+      return real.visualSignal(signal, mutant.on === "auto-lays-out-each-frame" ? unlike : render, options)
+    },
     // playerLifecycleAndZeroLeak's mutant: a player whose pause is not wired, so its time runs on.
     player: (initial, options) =>
       mutant.on === "pause-runs-on"

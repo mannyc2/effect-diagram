@@ -7,7 +7,6 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import type { Info } from "./model.ts"
 
 /** The version of this library, written here so a drawing reads no file; a test holds it to package.json. */
@@ -27,13 +26,13 @@ export const drawing: Diagram.Drawing<Info> = (model, context) => {
     maxWidth: room === undefined ? undefined : room - 2 * margin
   })
   const mark = D.text("version", undefined, "label", b, font, [0, 0], "text2")
-  return Kernel.done(
-    D.frameScene("info", m, context.measure, room, margin, { x: 0, y: 0, width: b.width, height: b.height }, [mark], {
-      title: model.title,
-      description: model.description ?? describe(model),
-      titleGap: 8
-    })
-  )
+  return D.frameScene("info", m, context.measure, room, margin, { x: 0, y: 0, width: b.width, height: b.height }, [
+    mark
+  ], {
+    title: model.title,
+    description: model.description ?? describe(model),
+    titleGap: 8
+  })
 }
 
 /** One form: two lines of words, which wrap in a narrow room. */

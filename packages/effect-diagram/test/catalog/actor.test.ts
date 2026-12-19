@@ -12,7 +12,6 @@
 import { expect, layer } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Drag from "effect-diagram/Drag"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Manner from "effect-diagram/Manner"
 import * as Mix from "effect-diagram/Mix"
 import * as Page from "effect-diagram/Page"
@@ -53,7 +52,7 @@ const quarter: Diagram.Override<Hand> = (generated) =>
 const PlainHand = Hand.pipe(Diagram.make({
   name: "hand",
   drawing: (hand: Hand) =>
-    Kernel.done({
+    Effect.succeed({
       ...Scene.empty(400, 400),
       marks: [{ _tag: "Ellipse", id: "hands/tip", part: "hands/tip", role: "node", rx: 4, ry: 4, ...centred(hand) }]
     }),

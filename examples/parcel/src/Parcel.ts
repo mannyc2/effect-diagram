@@ -9,9 +9,9 @@
  * @since 0.1.0
  */
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Scene from "effect-diagram/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
@@ -143,7 +143,7 @@ const rest = (): State => ({
 export const Parcel = /*#__PURE__*/ State.pipe(
   /*#__PURE__*/ Diagram.make({
     name: "parcel",
-    drawing: (parcel: State) => Kernel.done(draw(parcel)),
+    drawing: (parcel: State) => Effect.succeed(draw(parcel)),
     describe,
     guide: {
       use: "Parcel, the cardboard box with a face, as a character: posed by its numbers and placed on a page.",

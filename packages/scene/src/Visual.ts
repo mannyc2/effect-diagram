@@ -28,7 +28,6 @@ import { dual } from "effect/Function"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as Result from "effect/Result"
 import * as Arrange from "./internal/visual/arrange.ts"
 import * as Emit from "./internal/visual/emit.ts"
 import * as N from "./internal/visual/node.ts"
@@ -501,12 +500,12 @@ const prepareIn = (self: Visual, options: Measured, retain: boolean) =>
   )
 
 const prepareMeasured = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare", { captureStackTrace: false })(
-  (self: Visual, options: Measured, retain = true) => prepareIn(self, options, retain)
+  (self: Visual, options: Measured) => prepareIn(self, options, true)
 )
 
 const prepareAsked = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/prepare", { captureStackTrace: false })(
-  (self: Visual, options: CompileOptions | undefined, retain = true) =>
-    Effect.flatMap(measured(self, options), (o) => prepareIn(self, o, retain))
+  (self: Visual, options: CompileOptions | undefined) =>
+    Effect.flatMap(measured(self, options), (o) => prepareIn(self, o, true))
 )
 
 function prepareWith(self: Visual, options: Measured): Effect.Effect<PreparedVisual, LayoutError>
@@ -579,11 +578,12 @@ export const repaint: {
 
 // A compile's preparation is thrown away once its scene is out: it keeps nothing for a next (`retain` false).
 const compileMeasured = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile", { captureStackTrace: false })(
-  (self: Visual, options: Measured) => Effect.map(prepareMeasured(self, options, false), (p) => p.scene)
+  (self: Visual, options: Measured) => Effect.map(prepareIn(self, options, false), (p) => p.scene)
 )
 
 const compileAsked = /*#__PURE__*/ Effect.fn("effect-diagram/Visual/compile", { captureStackTrace: false })(
-  (self: Visual, options: CompileOptions | undefined) => Effect.map(prepareAsked(self, options, false), (p) => p.scene)
+  (self: Visual, options: CompileOptions | undefined) =>
+    Effect.map(Effect.flatMap(measured(self, options), (o) => prepareIn(self, o, false)), (p) => p.scene)
 )
 
 function compileWith(self: Visual, options: Measured): Effect.Effect<Scene.Scene, LayoutError>
@@ -610,40 +610,6 @@ export const compile: {
   ): Effect.Effect<Scene.Scene, LayoutError>
   (self: Visual, options?: CompileOptions): Effect.Effect<Scene.Scene, LayoutError, Text.TextMetrics>
 } = /*#__PURE__*/ dual(first, compileWith)
-
-/** What `compileSync` and `prepareSync` take, besides the compile options: the measure, and where they tell. */
-export type CompileSyncOptions = CompileOptions & {
-  readonly measure: Text.Measure
-  readonly sink?: Observe.Sink | undefined
-}
-
-/** A preparation with no Effect: a custom layout whose solve is one fails it. */
-const syncWith = (self: Visual, options: CompileSyncOptions, retain: boolean) =>
-  Prep.prepareSync(N.nodeOf(self), {
-    env: { measure: options.measure, look: options.look ?? Look.standard },
-    options,
-    sink: options.sink,
-    retain
-  })
-
-/** Compiles a visual with a measure and no Effect, while drawings are plain runs; `compile` replaces it. */
-export const compileSync: {
-  (options: CompileSyncOptions): (self: Visual) => Result.Result<Scene.Scene, LayoutError>
-  (self: Visual, options: CompileSyncOptions): Result.Result<Scene.Scene, LayoutError>
-} = /*#__PURE__*/ dual(
-  2,
-  (self: Visual, options: CompileSyncOptions) => Result.map(syncWith(self, options, false), (p) => p.scene)
-)
-
-/** Stage 1 with a measure and no Effect, while drawings are plain runs; `prepare` replaces it. */
-export const prepareSync: {
-  (options: CompileSyncOptions): (self: Visual) => Result.Result<PreparedVisual, LayoutError>
-  (self: Visual, options: CompileSyncOptions): Result.Result<PreparedVisual, LayoutError>
-} = /*#__PURE__*/ dual(
-  2,
-  (self: Visual, options: CompileSyncOptions): Result.Result<PreparedVisual, LayoutError> =>
-    syncWith(self, options, true)
-)
 
 /** How far a prepared visual reaches from its centre along a direction (`diagrams`' envelope), by its marks' boxes. */
 export const envelope: {

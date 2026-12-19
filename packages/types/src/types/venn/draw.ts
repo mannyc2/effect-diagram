@@ -17,7 +17,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
@@ -324,7 +323,7 @@ const boundsOf = (
 interface Frame {
   readonly placed: ReturnType<typeof place>
   readonly to: readonly [scale: number, ox: number, oy: number]
-  readonly context: Diagram.DrawEnv
+  readonly context: Diagram.DrawAttempt
   readonly ink: ReturnType<typeof Chart.paints>
 }
 
@@ -468,7 +467,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     const by = k.part === undefined ? undefined : moved.get(k.part)
     return by === undefined ? [k] : [Scene.move(k, { x: by[0], y: by[1] })]
   })
-  return Kernel.done(Chart.finish({
+  return Chart.finish({
     env: context,
     type: "venn",
     width: inner + 2 * margin,
@@ -478,7 +477,7 @@ export const drawing: Diagram.Drawing<Venn> = (model, context) => {
     description: model.description ?? describe(model),
     layout: rules.problems,
     problems
-  }))
+  })
 }
 
 /** One form: the circles give up width to their room. */

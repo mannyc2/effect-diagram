@@ -22,7 +22,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Layout from "@effect-diagram/layout/Layout"
@@ -187,9 +186,7 @@ export const drawing: Diagram.Drawing<Timeline> = (model, context) => {
     top + (stacked ? h : solved.height) + margin
   ] as const
   const desc = model.description ?? describe(model)
-  return Kernel.done(
-    K.finish("timeline", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
-  )
+  return K.finish("timeline", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
 }
 
 /** A section with no periods: nothing of it is drawn. */

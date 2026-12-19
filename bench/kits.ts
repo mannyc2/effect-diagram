@@ -135,7 +135,7 @@ const main = () => {
     }
     const diagram = codec.diagram
     const model = read.success.model
-    const visual = Diagram.toVisual(diagram, model, visualEnv)
+    const visual = run(Diagram.toVisual(diagram, model, visualEnv))
     const audit = Visual.audit(visual)
     const placed = audit.relation + audit.solver
     rows.push({
@@ -146,7 +146,11 @@ const main = () => {
       audit: { ...audit },
       ...(gc === undefined ? {} : {
         draw: allocOf(gc, 20, () => run(Diagram.draw(diagram, model))),
-        visual: allocOf(gc, 20, () => run(Visual.compile(Diagram.toVisual(diagram, model, visualEnv))))
+        visual: allocOf(
+          gc,
+          20,
+          () => run(Effect.flatMap(Diagram.toVisual(diagram, model, visualEnv), (drawn) => Visual.compile(drawn)))
+        )
       })
     })
   }

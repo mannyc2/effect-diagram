@@ -436,21 +436,6 @@ export const metered = <A, E, R>(
     : Effect.provideService(self, Kernel.Budget, { ...budget, meter: { units: 0 } })
 }
 
-/** `once` as a resumable run (`Engine.resumable`). */
-export const onceResumable = (
-  engine: string,
-  place: (graph: Graph, spacing: Layout.Spacing) => Placed
-): NonNullable<Layout.Engine["resumable"]> =>
-(graph, spacing, options) =>
-  Kernel.make({
-    init: () => options?.sink,
-    step: (sink) => {
-      const done = place(graph, spacing)
-      saidOnce(sink, engine, graph)
-      return { units: graph.nodes.length + graph.edges.length + 1, done }
-    }
-  })
-
 /**
  * A placement as a pass snapshot holds it (`Observe.PassSnapshot`, for `PASS`): each placed node's box by its left and
  * top edges and its size (`Size` rules applied, as the engines place them), each group's box it has, and each line's

@@ -9,8 +9,8 @@ import * as Scene from "effect-diagram/Scene"
 import * as Text from "effect-diagram/Text"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import * as Result from "effect/Result"
 import * as String from "effect/String"
 import * as Fs from "node:fs"
 import * as Path from "node:path"
@@ -23,21 +23,23 @@ const drawing: Scene.Scene = {
   ]
 }
 
-const prepared = (v: Visual.Visual) => Result.getOrThrow(Visual.prepareSync(v, { measure: Text.measureBuiltin }))
+const prepared = (v: Visual.Visual) => Visual.prepare(v, { measure: Text.measureBuiltin })
 
 describe("kit/Draw partsOf", () => {
-  it("sizes a part's leaf as the rest of the drawing from its corner, or as far as its marks reach", () => {
-    const box = (sizing: D.Sizing) =>
-      Option.getOrThrow(prepared(D.partsOf(drawing, undefined, sizing)).boxOf("nodes/a"))
-    expect(box("rest")).toEqual({ x: 10, y: 20, width: 90, height: 80 })
-    expect(box("reach")).toEqual({ x: 10, y: 20, width: 31, height: 10 })
-  })
+  it.effect("sizes a part's leaf as the rest of the drawing from its corner, or as far as its marks reach", () =>
+    Effect.gen(function*() {
+      const box = (sizing: D.Sizing) =>
+        Effect.map(prepared(D.partsOf(drawing, undefined, sizing)), (p) => Option.getOrThrow(p.boxOf("nodes/a")))
+      expect(yield* box("rest")).toEqual({ x: 10, y: 20, width: 90, height: 80 })
+      expect(yield* box("reach")).toEqual({ x: 10, y: 20, width: 31, height: 10 })
+    }))
 
-  it("compiles back to the drawing's marks, sized either way", () => {
-    for (const sizing of ["rest", "reach"] as const) {
-      expect(prepared(D.partsOf(drawing, undefined, sizing)).scene.marks).toEqual(drawing.marks)
-    }
-  })
+  it.effect("compiles back to the drawing's marks, sized either way", () =>
+    Effect.gen(function*() {
+      for (const sizing of ["rest", "reach"] as const) {
+        expect((yield* prepared(D.partsOf(drawing, undefined, sizing))).scene.marks).toEqual(drawing.marks)
+      }
+    }))
 
   it("is where pie and sequence take their pictured drawing from: no type imports flowchart's", () => {
     const types = Path.join(import.meta.dirname, "../../types/src/types")

@@ -16,10 +16,10 @@
 import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import { namesOf, says } from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { drawingOf, DRAWS } from "../flowchart/drawing.ts"
@@ -106,23 +106,14 @@ const packLanes = (
   return [shift, bands, loose, end] as const
 }
 
-/** What an engine that has no resumable run places: nothing. A draw hands a drawing none (`Diagram.draw` waits for it). */
-const UNPLACED: Layout.Placed = {
-  width: 0,
-  height: 0,
-  x: /*#__PURE__*/ new Float64Array(0),
-  y: /*#__PURE__*/ new Float64Array(0),
-  routes: [],
-  groups: /*#__PURE__*/ new Float64Array(0),
-  unmet: []
-}
-
+/**
+ * An engine run with lanes (see the module): the flow placed with none, each lane's parts moved into its band, then the
+ * lines routed again, where `inner` places the parts pinned.
+ */
 const laned = (inner: Layout.Engine): Layout.Engine => ({
   name: inner.name,
   honors: Array.filter(inner.honors, (t) => t !== "Group"),
-  run: inner.run,
-  resumable: (graph, spacing, options) => {
-    const run = (g: Layout.Graph) => inner.resumable?.(g, spacing, options) ?? Kernel.done(UNPLACED)
+  run: Effect.fnUntraced(function*(graph, spacing, options) {
     const up = new Map(Array.map(graph.groups, (g) => [g.id, g.parent] as const))
     const laneOf = (id?: string): string | undefined => (up.get(id ?? "") === undefined ? id : laneOf(up.get(id ?? "")))
     const isLane = (id: string | undefined) => id !== undefined && up.has(id) && up.get(id) === undefined
@@ -141,8 +132,10 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
     const tb = graph.direction === "TB" || graph.direction === "BT"
     const pad = lanes[0]?.padding ?? 14
     const apart = Math.min(8, pad)
-    const head =
-      Math.max(0, Number.ReducerMax.combineAll(Array.map(lanes, (g) => (tb ? g.label?.height : g.label?.width) ?? 0))) +
+    const head = Math.max(
+      0,
+      Number.ReducerMax.combineAll(Array.map(lanes, (g) => (tb ? g.label?.height : g.label?.width) ?? 0))
+    ) +
       2 * pad
     const unitOf = (g: string | undefined, own: string): string => {
       let found = own
@@ -178,7 +171,7 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       groups: Array.map(nested, (g) => (isLane(g.parent) ? { ...g, parent: undefined } : g)),
       previous: undefined
     }
-    const layout = (prev?: Prev): Kernel.Run<Layout.Placed> => {
+    const layout = Effect.fnUntraced(function*(prev?: Prev) {
       const nestedPrev = new Map<string, Scene.Point>()
       const keep = (id: string, p: string | undefined) => {
         const q = p !== undefined && !isLane(p) ? prev?.get(id) : undefined
@@ -187,101 +180,98 @@ const laned = (inner: Layout.Engine): Layout.Engine => ({
       Array.forEach(graph.nodes, (n) => keep(n.id, n.group))
       Array.forEach(nested, (g) => keep(g.id, g.parent))
       const flat = nestedPrev.size > 0 ? { ...baseFlat, previous: nestedPrev } : baseFlat
-      return Kernel.flatMap(run(flat), (placed) => {
-        const { h, w } = Layout.sizes(flat, Layout.nodeIndex(flat))
-        const G = placed.groups
-        const units = new globalThis.Array<Unit>()
-        Array.forEach(graph.nodes, (n, i) => {
-          if (unitOf(n.group, n.id) !== n.id) return
-          const [c, s, a, l] = tb
-            ? [at(placed.x, i), at(w, i), at(placed.y, i), at(h, i)]
-            : [at(placed.y, i), at(h, i), at(placed.x, i), at(w, i)]
-          units.push([n.id, laneOf(n.group), c - s / 2, c + s / 2, a - l / 2, a + l / 2])
-        })
-        Array.forEach(nested, (g, j) => {
-          if (unitOf(g.id, g.id) !== g.id) return
-          const k = j * 4
-          const [lo, a0, s, l] = tb
-            ? [at(G, k), at(G, k + 1), at(G, k + 2), at(G, k + 3)]
-            : [at(G, k + 1), at(G, k), at(G, k + 3), at(G, k + 2)]
-          units.push([g.id, laneOf(g.id), lo, lo + s, a0, a0 + l])
-        })
-        const [shift, bands, loose, end] = packLanes(units, lanes, [tb, pad, apart, spacing.node], prev)
-        const length = (tb ? placed.height : placed.width) + head + pad
-        const move = (g: string | undefined, own: string): readonly [number, number] => {
-          const s = shift.get(unitOf(g, own)) ?? 0
-          return tb ? [s, head] : [head, s]
-        }
-        const groups = Float64Array.from(Array.flatMap(graph.groups, (g) => {
-          const band = bands.get(g.id)
-          const j = nested.indexOf(g) * 4
-          const [dx, dy] = move(up.get(g.id), g.id)
-          return band !== undefined
-            ? (tb ? [band[0], 0, band[1], length] : [0, band[0], length, band[1]])
-            : [at(G, j) + dx, at(G, j + 1) + dy, at(G, j + 2), at(G, j + 3)]
-        }))
-        const xy = Array.map(graph.nodes, (n, i) => {
-          const [dx, dy] = move(n.group, n.id)
-          return [n.id, at(placed.x, i) + dx, at(placed.y, i) + dy] as const
-        })
-        const targets = Array.map([...xy].sort((a, b) => (tb ? a[1] - b[1] : a[2] - b[2])), ([id]) => id)
-        const ours: Array<Layout.Rule> = [
-          ...Array.map(xy, ([part, x, y]): Layout.Rule => ({ _tag: "Pin", part, x, y })),
-          { _tag: "Order", axis: "across", targets }
-        ]
-        const pinned: Layout.Graph = {
-          ...baseFlat,
-          nodes: Array.map(graph.nodes, (n) => ({ ...n, group: undefined })),
-          groups: [],
-          rules: [...graph.rules, ...ours]
-        }
-        return Kernel.map(run(pinned), (routed): Layout.Placed => {
-          let lo = Infinity
-          let hi = -Infinity
-          for (const r of routed.routes) {
-            for (let i = tb ? 0 : 1; i < r.length; i += 2) {
-              lo = Math.min(lo, at(r, i))
-              hi = Math.max(hi, at(r, i))
-            }
-          }
-          const box = Math.max(0, end - apart)
-          const ends = [lanes[0]?.id, lanes.at(-1)?.id]
-          const last = bands.size > 0 && !loose
-          const before = Math.max(0, pad - lo)
-          const after = Math.max(0, hi + pad - box)
-          const across = (q: ArrayLike<number>) =>
-            Float64Array.from(q, (c, i) => (i % 2 === (tb ? 0 : 1) ? c + before : c))
-          const grown = Float64Array.from(groups)
-          Array.forEach(graph.groups, (g, j) => {
-            const o = j * 4 + (tb ? 0 : 1)
-            const band = bands.get(g.id)
-            const isFirst = band !== undefined && g.id === ends[0]
-            grown[o] = at(grown, o) + (isFirst ? 0 : before)
-            grown[o + 2] = at(grown, o + 2) + (isFirst ? before : 0) +
-              (band !== undefined && last && g.id === ends[1] ? after : 0)
-          })
-          const deep = box + before + after
-          const shift1 = (a: Float64Array) => Float64Array.from(a, (c) => c + before)
-          return {
-            ...routed,
-            width: tb ? deep : length,
-            height: tb ? length : deep,
-            x: tb ? shift1(routed.x) : routed.x,
-            y: tb ? routed.y : shift1(routed.y),
-            routes: Array.map(routed.routes, across),
-            ...(routed.labels !== undefined && { labels: across(routed.labels) }),
-            groups: grown,
-            unmet: [...new Set([...placed.unmet, ...Array.filter(routed.unmet, (r) => !ours.includes(r)), ...banded])],
-            problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
-          }
-        })
+      const placed = yield* inner.run(flat, spacing, options)
+      const { h, w } = Layout.sizes(flat, Layout.nodeIndex(flat))
+      const G = placed.groups
+      const units = new globalThis.Array<Unit>()
+      Array.forEach(graph.nodes, (n, i) => {
+        if (unitOf(n.group, n.id) !== n.id) return
+        const [c, s, a, l] = tb
+          ? [at(placed.x, i), at(w, i), at(placed.y, i), at(h, i)]
+          : [at(placed.y, i), at(h, i), at(placed.x, i), at(w, i)]
+        units.push([n.id, laneOf(n.group), c - s / 2, c + s / 2, a - l / 2, a + l / 2])
       })
-    }
+      Array.forEach(nested, (g, j) => {
+        if (unitOf(g.id, g.id) !== g.id) return
+        const k = j * 4
+        const [lo, a0, s, l] = tb
+          ? [at(G, k), at(G, k + 1), at(G, k + 2), at(G, k + 3)]
+          : [at(G, k + 1), at(G, k), at(G, k + 3), at(G, k + 2)]
+        units.push([g.id, laneOf(g.id), lo, lo + s, a0, a0 + l])
+      })
+      const [shift, bands, loose, end] = packLanes(units, lanes, [tb, pad, apart, spacing.node], prev)
+      const length = (tb ? placed.height : placed.width) + head + pad
+      const move = (g: string | undefined, own: string): readonly [number, number] => {
+        const s = shift.get(unitOf(g, own)) ?? 0
+        return tb ? [s, head] : [head, s]
+      }
+      const groups = Float64Array.from(Array.flatMap(graph.groups, (g) => {
+        const band = bands.get(g.id)
+        const j = nested.indexOf(g) * 4
+        const [dx, dy] = move(up.get(g.id), g.id)
+        return band !== undefined
+          ? (tb ? [band[0], 0, band[1], length] : [0, band[0], length, band[1]])
+          : [at(G, j) + dx, at(G, j + 1) + dy, at(G, j + 2), at(G, j + 3)]
+      }))
+      const xy = Array.map(graph.nodes, (n, i) => {
+        const [dx, dy] = move(n.group, n.id)
+        return [n.id, at(placed.x, i) + dx, at(placed.y, i) + dy] as const
+      })
+      const targets = Array.map([...xy].sort((a, b) => (tb ? a[1] - b[1] : a[2] - b[2])), ([id]) => id)
+      const ours: Array<Layout.Rule> = [
+        ...Array.map(xy, ([part, x, y]): Layout.Rule => ({ _tag: "Pin", part, x, y })),
+        { _tag: "Order", axis: "across", targets }
+      ]
+      const pinned: Layout.Graph = {
+        ...baseFlat,
+        nodes: Array.map(graph.nodes, (n) => ({ ...n, group: undefined })),
+        groups: [],
+        rules: [...graph.rules, ...ours]
+      }
+      const routed = yield* inner.run(pinned, spacing, options)
+      let lo = Infinity
+      let hi = -Infinity
+      for (const r of routed.routes) {
+        for (let i = tb ? 0 : 1; i < r.length; i += 2) {
+          lo = Math.min(lo, at(r, i))
+          hi = Math.max(hi, at(r, i))
+        }
+      }
+      const box = Math.max(0, end - apart)
+      const ends = [lanes[0]?.id, lanes.at(-1)?.id]
+      const last = bands.size > 0 && !loose
+      const before = Math.max(0, pad - lo)
+      const after = Math.max(0, hi + pad - box)
+      const across = (q: ArrayLike<number>) => Float64Array.from(q, (c, i) => (i % 2 === (tb ? 0 : 1) ? c + before : c))
+      const grown = Float64Array.from(groups)
+      Array.forEach(graph.groups, (g, j) => {
+        const o = j * 4 + (tb ? 0 : 1)
+        const band = bands.get(g.id)
+        const isFirst = band !== undefined && g.id === ends[0]
+        grown[o] = at(grown, o) + (isFirst ? 0 : before)
+        grown[o + 2] = at(grown, o + 2) + (isFirst ? before : 0) +
+          (band !== undefined && last && g.id === ends[1] ? after : 0)
+      })
+      const deep = box + before + after
+      const shift1 = (a: Float64Array) => Float64Array.from(a, (c) => c + before)
+      const out: Layout.Placed = {
+        ...routed,
+        width: tb ? deep : length,
+        height: tb ? length : deep,
+        x: tb ? shift1(routed.x) : routed.x,
+        y: tb ? routed.y : shift1(routed.y),
+        routes: Array.map(routed.routes, across),
+        ...(routed.labels !== undefined && { labels: across(routed.labels) }),
+        groups: grown,
+        unmet: [...new Set([...placed.unmet, ...Array.filter(routed.unmet, (r) => !ours.includes(r)), ...banded])],
+        problems: [...(placed.problems ?? []), ...(routed.problems ?? [])]
+      }
+      return out
+    })
     const prev = graph.previous
-    return prev === undefined
-      ? layout()
-      : Kernel.flatMap(layout(), (fresh) => (isStill(graph, fresh, prev) ? Kernel.done(fresh) : layout(prev)))
-  }
+    const fresh = yield* layout()
+    return prev === undefined || isStill(graph, fresh, prev) ? fresh : yield* layout(prev)
+  })
 })
 
 /** Alt text: the title, the counts, and the lanes. */
@@ -298,7 +288,7 @@ export const describe = (model: Swimlane): string => {
 
 // The narrow form (top to bottom, notes): each lane's words wrap at its share of the room (16 px margins, lanes 4 px
 // apart and in, a step's words 6 px in), never inside a word, so four lanes fit a phone.
-const flowchart = /*#__PURE__*/ drawingOf("swimlane", undefined, (spec, context) => {
+const flowchart = /*#__PURE__*/ drawingOf("swimlane", (spec, context) => {
   const { direction, edgeLabels } = context.settings
   if (edgeLabels !== "notes" || (direction !== "TB" && direction !== "BT")) return spec
   const lanes = Math.max(1, Array.countBy(spec.groups, (g) => g.parent === undefined))

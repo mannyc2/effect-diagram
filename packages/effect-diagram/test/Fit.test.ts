@@ -18,7 +18,6 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
-import * as Result from "effect/Result"
 import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { cuts } from "../../core/src/internal/run/cuts.ts"
@@ -44,7 +43,7 @@ const needs = (s: Layout.Settings): number =>
   (s.engine === "rail" ? 300 : s.direction === "TB" ? 500 : 900) * (s.spacing === undefined ? 1 : 0.8)
 const draw = (size: number, seen?: Array<unknown>) => (model: unknown, s: Layout.Settings) => {
   seen?.push(model)
-  return Kernel.done(scene(needs(s), size))
+  return Effect.succeed(scene(needs(s), size))
 }
 const forms: ReadonlyArray<Fit.Form<unknown>> = [
   { name: "wide", settings: () => ({ direction: "LR" }) },
@@ -56,7 +55,7 @@ const fit = (
   size: number,
   authored: Layout.Settings = {},
   list: ReadonlyArray<Fit.Form<unknown>> = forms
-) => Kernel.run(Fit.run(draw(size), list, {}, authored, { width }), "fit")
+) => Fit.run(draw(size), list, {}, authored, { width })
 const codes = (s: Scene.Scene) => Array.map(s.fit.problems, (p) => p.code)
 
 describe("Fit.run: the ladder", () => {
@@ -100,13 +99,13 @@ describe("Fit.run: the ladder", () => {
         laid.push(s.engine ?? s.direction ?? "")
         return draw(14)(model, s)
       }
-      const context = () => ({}) as Diagram.DrawEnv
+      const context = () => ({}) as Diagram.DrawAttempt
       const told = (width: number, smallestText: number, at = 0): ReadonlyArray<Fit.Form<unknown>> =>
         Array.map(forms, (f, i) => (i === at ? { ...f, tight: false, needs: () => ({ width, smallestText }) } : f))
       const run = (width: number, list: ReadonlyArray<Fit.Form<unknown>>) =>
         Effect.suspend(() => {
           laid.length = 0
-          return Kernel.run(Fit.run(counted, list, {}, {}, { width, context }), "fit")
+          return Fit.run(counted, list, {}, {}, { width, context })
         })
       // 900 in 700 scales to 0.78, under the floor's 12 / 14: passed by, its estimate kept.
       expect((yield* run(700, told(900, 14))).fit).toMatchObject({
@@ -123,7 +122,7 @@ describe("Fit.run: the ladder", () => {
       expect((yield* run(200, told(300, 14, 2))).fit.form).toBe("rail")
       expect(laid).toEqual(["LR", "LR", "TB", "TB", "rail"])
       // Without a context to give it, a form's need is not asked.
-      expect((yield* Kernel.run(Fit.run(counted, told(900, 14), {}, {}, { width: 700 }), "fit")).fit.form).toBe(
+      expect((yield* Fit.run(counted, told(900, 14), {}, {}, { width: 700 })).fit.form).toBe(
         "tall"
       )
     }))
@@ -158,7 +157,7 @@ describe("Fit.run: the ladder", () => {
       expect(turned.fit.problems[0]?.message).toContain("turned")
       // Tall with the direction held has wide's settings: its two attempts take wide's scenes, not drawn again.
       const seen: Array<unknown> = []
-      yield* Kernel.run(Fit.run(draw(12, seen), two, {}, { direction: "LR" }, { width: 650 }), "fit")
+      yield* Fit.run(draw(12, seen), two, {}, { direction: "LR" }, { width: 650 })
       expect(seen).toHaveLength(3)
     }))
 
@@ -166,14 +165,14 @@ describe("Fit.run: the ladder", () => {
     Effect.gen(function*() {
       // The last scene was drawn tall with the direction held: tall gets it, though wide's scene has tall's settings.
       const scened: Scene.Scene = { ...scene(900, 12), fit: { ...scene(900, 12).fit, form: "tall" } }
-      const last = Result.getOrThrow(Visual.prepareSync(Visual.fromScene(scened), { measure: Text.measureBuiltin }))
+      const last = yield* Visual.prepare(Visual.fromScene(scened), { measure: Text.measureBuiltin })
       const given: Array<Visual.PreparedVisual | undefined> = []
       const from = (model: unknown, s: Layout.Settings, _: number | undefined, previous?: Visual.PreparedVisual) => {
         given.push(previous)
         return draw(12)(model, s)
       }
       const options = { width: 650, previous: last }
-      yield* Kernel.run(Fit.run(from, forms.slice(0, 2), {}, { direction: "LR" }, options), "fit")
+      yield* Fit.run(from, forms.slice(0, 2), {}, { direction: "LR" }, options)
       expect(given).toEqual([undefined, undefined, last, undefined])
     }))
 })
@@ -220,7 +219,7 @@ describe("Fit.run: the ladder", () => {
         name: "short",
         restate: () => [{ op: "replace", path: "/nodes/a/label", value: "A" }, { op: "remove", path: "/nodes/b" }]
       }
-      const out = yield* Kernel.run(Fit.run(draw(14, seen), [short], model, {}, { width: 1000 }), "fit")
+      const out = yield* Fit.run(draw(14, seen), [short], model, {}, { width: 1000 })
       expect(seen).toEqual([{ nodes: [{ id: "a", label: "A" }] }])
       expect(model.nodes[0]?.label).toBe("A long label")
       const said = Array.map(out.fit.problems, (p) => [p.code, p.severity, p.at])
@@ -232,60 +231,60 @@ describe("Fit.run: the ladder", () => {
       })
     }))
 
-  it("finds the widths where the form changes by bisection", () => {
-    const cuts = Fit.boundaries(draw(12), forms, {}, {}, { min: 200, max: 1440, step: 4 })
-    expect(Array.map(cuts, (c) => c.form)).toEqual(["rail", "tall", "wide"])
-    expect(cuts[1]?.from).toBeGreaterThan(396)
-    expect(cuts[1]?.from).toBeLessThanOrEqual(404)
-    expect(cuts[2]?.from).toBeGreaterThan(716)
-    expect(cuts[2]?.from).toBeLessThanOrEqual(724)
-  })
+  it.effect("finds the widths where the form changes by bisection", () =>
+    Effect.gen(function*() {
+      const cuts = yield* Fit.boundaries(draw(12), forms, {}, {}, { min: 200, max: 1440, step: 4 })
+      expect(Array.map(cuts, (c) => c.form)).toEqual(["rail", "tall", "wide"])
+      expect(cuts[1]?.from).toBeGreaterThan(396)
+      expect(cuts[1]?.from).toBeLessThanOrEqual(404)
+      expect(cuts[2]?.from).toBeGreaterThan(716)
+      expect(cuts[2]?.from).toBeLessThanOrEqual(724)
+    }))
 
   it.effect("guards cuts(NaN), width <= 0 / NaN, minText: NaN, tighter form spacing, structural spacing, and as-written anywhere", () =>
     Effect.gen(function*() {
-      expect(Array.map(cuts((w) => (w < 50 ? "a" : "b"), { min: 0, max: 100, step: NaN }), (c) => c.form)).toEqual([
+      expect(
+        Array.map(
+          yield* cuts((w) => Effect.succeed(w < 50 ? "a" : "b"), { min: 0, max: 100, step: NaN }),
+          (c) => c.form
+        )
+      ).toEqual([
         "a",
         "b"
       ])
-      expect(cuts(() => "a", { min: NaN, max: 100 })).toEqual([])
-      expect(cuts(() => "a", { min: 100, max: 50 })).toEqual([])
+      expect(yield* cuts(() => Effect.succeed("a"), { min: NaN, max: 100 })).toEqual([])
+      expect(yield* cuts(() => Effect.succeed("a"), { min: 100, max: 50 })).toEqual([])
       // width: 0 with no text never silently returns scale: 0; emits scrolls with positive scale.
-      const noTextDraw = () => Kernel.done(Scene.empty(200, 100))
-      const zero = yield* Kernel.run(Fit.run(noTextDraw, forms, {}, {}, { width: 0 }), "fit")
+      const noTextDraw = () => Effect.succeed(Scene.empty(200, 100))
+      const zero = yield* Fit.run(noTextDraw, forms, {}, {}, { width: 0 })
       expect(zero.fit.scale).toBeGreaterThan(0)
       expect(codes(zero)).toContain("scrolls")
-      const nanOpt = yield* Kernel.run(Fit.run(draw(14), forms, {}, {}, { width: NaN, minText: NaN }), "fit")
+      const nanOpt = yield* Fit.run(draw(14), forms, {}, {}, { width: NaN, minText: NaN })
       expect(globalThis.Number.isFinite(nanOpt.fit.scale)).toBe(true)
       // tight rung does not loosen a form's already-tighter spacing or duplicate /layout/spacing in changes.
       const seenSpacing: Array<Layout.Settings["spacing"]> = []
       const tightForm: Fit.Form<unknown> = { name: "dense", settings: () => ({ spacing: { node: 8, rank: 10 } }) }
-      const res = yield* Kernel.run(
-        Fit.run(
-          (_, s) => {
-            seenSpacing.push(s.spacing)
-            return Kernel.done(scene(500, 12))
-          },
-          [tightForm],
-          {},
-          {},
-          { width: 300 }
-        ),
-        "fit"
+      const res = yield* Fit.run(
+        (_, s) => {
+          seenSpacing.push(s.spacing)
+          return Effect.succeed(scene(500, 12))
+        },
+        [tightForm],
+        {},
+        {},
+        { width: 300 }
       )
       expect(Array.every(seenSpacing, (s) => (s?.node ?? 99) <= 8 && (s?.rank ?? 99) <= 10)).toBe(true)
       expect(Array.filter(res.fit.changes, (c) => c.path === "/layout/spacing").length).toBeLessThanOrEqual(1)
       // Structural spacing equality (!Keys.same): identical authored spacing records no spacing change.
-      const sameSp = yield* Kernel.run(
-        Fit.run(draw(14), [tightForm], {}, { spacing: { node: 8, rank: 10 } }, { width: 1000 }),
-        "fit"
-      )
+      const sameSp = yield* Fit.run(draw(14), [tightForm], {}, { spacing: { node: 8, rank: 10 } }, { width: 1000 })
       expect(Array.filter(sameSp.fit.changes, (c) => c.path === "/layout/spacing")).toEqual([])
       // as-written honored anywhere in forms, not only at index 0.
       const aw = yield* fit(400, 12, { forms: ["wide", "as-written"], direction: "LR" })
       expect(aw.fit.form).toBe("as-written")
       // Fit.boundaries strips phantom "" when a run never finishes.
-      const stuck = (): Kernel.Run<Scene.Scene> => Kernel.make({ init: () => null, step: () => ({ units: 1 }) })
-      expect(Fit.boundaries(stuck, forms, {}, {}, { min: 200, max: 400 })).toEqual([])
+      const stuck = () => Kernel.cooperative<null, Scene.Scene>({ init: () => null, step: () => ({ units: 1 }) })
+      expect(yield* Fit.boundaries(stuck, forms, {}, {}, { min: 200, max: 400 })).toEqual([])
     }))
 })
 
@@ -366,7 +365,7 @@ describe("Diagram.draw", () => {
       expect(Array.fromIterable(String.matchAll(html, /<svg/g))).toHaveLength(2)
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
-  it.effect("take each range's drawing from the bisection that found it, as drawn again, unless a draw differs", () =>
+  it.effect("take each range's drawing from the bisection that found it, as drawn again, whatever the floor or the engines", () =>
     Effect.gen(function*() {
       const widths: Array<number | undefined> = []
       const Counted = Diagram.make(Model, { ...options, drawing: (m, c) => (widths.push(c.width), drawing(m, c)) })
@@ -387,13 +386,13 @@ describe("Diagram.draw", () => {
           )
         })
       expect(yield* ranges()).toEqual([1, 1])
-      expect(yield* ranges({ minText: 13 })).toEqual([2, 2])
-      expect(yield* Effect.provide(ranges(), Layout.register([waits([])]))).toEqual([2, 2])
+      expect(yield* ranges({ minText: 13 })).toEqual([1, 1])
+      expect(yield* Effect.provide(ranges(), Layout.register([waits([])]))).toEqual([1, 1])
     }).pipe(Effect.provide(Text.layerBuiltin)))
 
   it.effect("drawTotal reports a drawing that throws instead of throwing; draw lets the defect through", () =>
     Effect.gen(function*() {
-      const broken: Diagram.Drawable<Model> = { ...drawable, drawing: () => Kernel.done(null as never) }
+      const broken: Diagram.Drawable<Model> = { ...drawable, drawing: () => Effect.succeed(null as never) }
       const { problems } = yield* Diagram.drawTotal(broken, example)
       expect(problems).toMatchObject([{ code: "omitted", severity: "error" }])
       const exit = yield* Effect.exit(Diagram.draw(broken, example))

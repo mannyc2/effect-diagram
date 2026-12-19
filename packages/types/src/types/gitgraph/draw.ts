@@ -24,7 +24,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as K from "@effect-diagram/core/kit/Order"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Layout from "@effect-diagram/layout/Layout"
 import type * as Track from "@effect-diagram/layout/Track"
 import * as Array from "effect/Array"
@@ -249,9 +248,7 @@ export const drawing: Diagram.Drawing<GitGraph> = (model, context) => {
   })
   const size = [Math.max(solved.width, title?.box.width ?? 0) + 2 * margin, top + solved.height + margin] as const
   const desc = model.description ?? describe(model)
-  return Kernel.done(
-    K.finish("gitGraph", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
-  )
+  return K.finish("gitGraph", context, size, D.layered(board), model, desc, problems, K.boxesOf(solved, margin, top))
 }
 
 /** Alt text: the title, the counts, the branches, the merges. */

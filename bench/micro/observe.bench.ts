@@ -50,7 +50,6 @@
  * collector callable (`--expose-gc`, as `./vitest.config.ts` starts the workers); without it the rows say so.
  */
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Mermaid from "effect-diagram/Mermaid"
 import * as Observe from "effect-diagram/Observe"
@@ -120,7 +119,6 @@ const runsOf = (codec: Codec, model: unknown) =>
   Effect.map(Draw.measureFor(Look.standard), (measure) => {
     const diagram: Diagram.Diagram<unknown, unknown> = codec.diagram
     const look = Look.standard
-    const units = Kernel.limits().maxUnits
     const flight = Observe.ringBuffer({ mask: Observe.FLIGHT })
     const full = Observe.ringBuffer({ mask: Observe.ALL })
     // Each recorder in effect as the sink, as a host provides one: once, not a draw at a time.
@@ -132,9 +130,12 @@ const runsOf = (codec: Codec, model: unknown) =>
       capflight: over(captureOf(Observe.FLIGHT))
     }
     const stages = (sink: Observe.Sink | undefined) => () => {
-      const prepared = Pipeline.prepare(diagram, model, { look, measure, sink })
-      const fitted = Option.getOrThrow(Kernel.drain(Pipeline.fit(diagram, model, prepared), units))
-      return Pipeline.finish(diagram, model, prepared, fitted).scene.marks.length
+      const prepared = Pipeline.prepare(diagram, model, { look, measure })
+      const drawn = Effect.flatMap(
+        Pipeline.fit(diagram, model, prepared),
+        (fitted) => Pipeline.finish(diagram, model, prepared, fitted, sink)
+      )
+      return Effect.runSync(Effect.provideService(drawn, Observe.Current, sink)).drawn.scene.marks.length
     }
     const draw = Diagram.drawTotal(diagram, model, { look })
     return {

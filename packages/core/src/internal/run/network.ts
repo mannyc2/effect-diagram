@@ -10,7 +10,9 @@ import type * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Part from "@effect-diagram/doc/Part"
 import * as Problem from "@effect-diagram/doc/Problem"
 import type * as Scene from "@effect-diagram/scene/Scene"
+import type * as Solver from "@effect-diagram/scene/Solver"
 import * as Array from "effect/Array"
+import type * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Kit from "../../kit/Graph.ts"
@@ -19,9 +21,9 @@ import type * as Diagram from "./diagramTypes.ts"
 export const draw = (
   catalog: Part.Catalog,
   model: unknown,
-  context: Diagram.DrawEnv,
+  context: Diagram.DrawAttempt,
   description: string
-): Kernel.Run<Scene.Scene> => {
+): Effect.Effect<Scene.Scene, Solver.LayoutError | Kernel.BudgetExceeded> => {
   const colls = Part.keyings(catalog)
   const problems: Array<Problem.Problem> = []
   const omit = (at: string, message: string) => {

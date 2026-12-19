@@ -19,7 +19,6 @@ import type * as Diagram from "@effect-diagram/core/Diagram"
 import type * as Fit from "@effect-diagram/core/Fit"
 import * as Chart from "@effect-diagram/core/kit/Chart"
 import * as D from "@effect-diagram/core/kit/Draw"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
@@ -347,7 +346,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
   const dy = Math.max(0, -baseBox.y, -box.y)
   const all = dx === 0 && dy === 0 ? nudged : Array.map(nudged, (k) => Scene.move(k, { x: dx, y: dy }))
   const height = top + plotH + (dots.length === 0 ? 0 : across) + margin
-  return Kernel.done(Chart.finish({
+  return Chart.finish({
     env: context,
     type: "quadrantChart",
     width: Math.max(width, title === undefined ? 0 : title.box.width + 2 * margin, box.x + box.width) + dx,
@@ -358,7 +357,7 @@ export const drawing: Diagram.Drawing<QuadrantChart> = (model, context) => {
     layout: rules.problems,
     problems: [],
     points: Record.fromEntries(Array.map(tiles, ({ q, x, y }) => [q, { x: x + tw / 2 + dx, y: y + th / 2 + dy }]))
-  }))
+  })
 }
 
 /** One form: the plot shrinks to its room, keeping its shape. */

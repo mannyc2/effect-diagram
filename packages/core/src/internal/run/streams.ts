@@ -7,7 +7,6 @@ import * as Kernel from "@effect-diagram/doc/Kernel"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
-import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Effect from "effect/Effect"
 import * as Predicate from "effect/Predicate"
@@ -15,7 +14,7 @@ import * as Queue from "effect/Queue"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
-import type { Diagram, Drawable, Drawn, DrawOptions, Picture } from "./diagramTypes.ts"
+import type { Diagram, Drawable, Drawn, DrawOptions } from "./diagramTypes.ts"
 import { totalWith } from "./draw.ts"
 import { drawnOf } from "./pipeline.ts"
 import * as Json from "./prefix.ts"
@@ -24,9 +23,9 @@ const readJson = /*#__PURE__*/ Schema.decodeUnknownResult(/*#__PURE__*/ Schema.f
 const isOverride = (u: unknown): u is Look.Override => Predicate.isObject(u)
 
 /**
- * One model's drawing as a stream: after each slice that leaves an attempt's run a better scene than the last
- * (`Kernel.Run`'s `peek`), that scene, painted and `provisional`; then the drawing. `found` goes ahead of the
- * problems of each.
+ * One model's drawing as a stream: each better scene the drawing shows on its way (`Kernel.Provisional`: what a
+ * `Kernel.cooperative` run's `peek` gives after a slice), that scene, painted and `provisional`;
+ * then the drawing. `found` goes ahead of the problems of each.
  */
 const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.Problem>, options?: DrawOptions) =>
   Stream.callback<Drawn<M>, never, Text.TextMetrics>((queue) =>
@@ -37,15 +36,12 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
         Look.merge(options?.look ?? current, isOverride(theirs) ? theirs : undefined),
         self.name
       )
-      let last: Scene.Scene | undefined
-      const watch = Kernel.tap((seen: Picture) => {
-        // A run that ends in a visual peeks scenes; a visual peeked is not yet the drawing.
-        if (Visual.isVisual(seen) || seen === last) return
-        last = seen
+      // A drawing that ends in a visual shows scenes; anything else shown is not yet the drawing.
+      const shown = (seen: unknown) => {
+        if (!Scene.isScene(seen)) return
         Queue.offerUnsafe(queue, drawnOf(model, { ...Scene.repaint(seen, look), provisional: true }, found))
-      })
-      const watched: Drawable<M> = { ...self, drawing: (m, context) => watch(self.drawing(m, context)) }
-      return Effect.map(totalWith(watched, model, options), (drawn) => {
+      }
+      return Effect.map(Effect.provideService(totalWith(self, model, options), Kernel.Provisional, shown), (drawn) => {
         Queue.offerUnsafe(queue, { ...drawn, problems: [...found, ...drawn.problems] })
         Queue.endUnsafe(queue)
       })
@@ -54,8 +50,8 @@ const drawings = <M>(self: Drawable<M>, model: M, found: ReadonlyArray<Problem.P
 
 /**
  * One drawing per model of a stream. A new model cancels a stale layout within one slice, and that model is not drawn;
- * in between, after each slice that leaves the drawing's run a better scene than the last (`Kernel.Run`'s `peek`),
- * that scene, `provisional`. The built-in drawings do not peek yet, so each gives its drawing alone.
+ * in between, each better scene the drawing shows on its way (`Kernel.Provisional`), `provisional`. The
+ * built-in drawings do not peek yet, so each gives its drawing alone.
  */
 export const scenes = <M, E>(self: Diagram<M, E>) =>
 <R, Err>(

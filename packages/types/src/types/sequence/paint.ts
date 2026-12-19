@@ -25,14 +25,14 @@ export type Head = { readonly d: string; readonly filled: boolean; readonly size
 export type Tag = { readonly tag: K.Measured; readonly label: K.Measured | undefined }
 /** Where marks go: `marks` in order, `words` over everything; the look's sizes, the fonts, the tints. */
 export type Pen =
-  & { readonly marks: Marks; readonly words: Marks; readonly context: Diagram.DrawEnv; readonly m: Look.Metrics }
+  & { readonly marks: Marks; readonly words: Marks; readonly context: Diagram.DrawAttempt; readonly m: Look.Metrics }
   & { readonly fonts: L.Fonts; readonly tints: ReturnType<typeof D.tinter> }
 
 const OPEN = "M0 0L1 0.5L0 1"
 const HALF = { top: "M0 0L1 0.5L0 0.5Z", bottom: "M0 1L1 0.5L0 0.5Z" }
 const STICK = { top: "M0 0L1 0.5", bottom: "M0 1L1 0.5" }
 
-export const pen = (context: Diagram.DrawEnv, words?: Marks): Pen => {
+export const pen = (context: Diagram.DrawAttempt, words?: Marks): Pen => {
   const marks: Marks = []
   const m = context.look.metrics
   return { marks, words: words ?? marks, context, m, fonts: L.fontsOf(m), tints: D.tinter(context.look) }
@@ -362,10 +362,10 @@ const railStep = (R: Rail, s: Exclude<Sequence["steps"][number], L.Message>, key
 /** One message per row: who sends to whom over its words, notes as cards, blocks as indented bands. */
 export const list = (
   model: Sequence,
-  context: Diagram.DrawEnv,
+  context: Diagram.DrawAttempt,
   extra: ReadonlyArray<Problem.Problem>,
   description: string
-): Scene.Scene => {
+): ReturnType<typeof K.scene> => {
   const m = context.look.metrics
   const room = context.width ?? 560
   const people = new Map<string, L.Participant>()

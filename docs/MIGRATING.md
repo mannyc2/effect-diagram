@@ -6,6 +6,27 @@ and their Mermaid, and changes nearly everything around them: one package with a
 command line whose verbs are the MCP server's. Each section below says what you wrote against 0.1.0-beta.0 and what you
 write now. Every claim was checked in both trees (the pinned 0.1.0-beta.0 and this branch); the commands were run.
 
+## 3.0: one Effect pipeline
+
+Everything that lays out is an `Effect`: a drawing, a layout engine, a visual's preparation. One pass draws a model and
+waits where it must, so an engine or a solver that takes time works everywhere, `Diagram.responsive` and
+`Diagram.toVisual` too. A draw that nothing holds up still ends in one go, under `Effect.runSync` as well.
+
+| 2.0                                                        | 3.0                                                                                                |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Diagram.DrawEnv`                                          | `Diagram.DrawAttempt`, with `prepared`: what the form's `needs` worked out (`Fit.Need.prepared`)   |
+| `drawing: (model, env) => Kernel.done(scene)`              | `drawing: (model, attempt) => Effect.succeed(scene)`                                               |
+| `drawing: (model, env) => Kernel.map(Kit.draw(spec), f)`   | `drawing: (model, attempt) => Effect.map(Kit.draw(spec, attempt), f)`                              |
+| `Kernel.make({ init, step, peek })`                        | `Kernel.cooperative({ init, step, peek })`, an `Effect`                                            |
+| `ChartKit.finish`, `OrderKit.finish`, `DrawKit.frameScene` | The same, each giving an `Effect` of the scene                                                     |
+| `Layout.EffectEngine`, `Layout.isEffectEngine`             | `Layout.Engine`: every engine's `run` gives an `Effect`                                            |
+| `Visual<"sync">`, `Visual<"async">`                        | `Visual`                                                                                           |
+| `Visual.prepareSync`, `Visual.compileSync`                 | `Visual.prepare`, `Visual.compile`; with `{ measure }` they need no service                        |
+| `sink` in `CompileOptions`, `Fit.Options`, `RunOptions`    | `Observe.Current`, read where the work runs (`Effect.provideService(self, Observe.Current, sink)`) |
+| `Diagram.toVisual(type, model, env)`                       | The same call, giving an `Effect` of the visual                                                    |
+| `Fit.run`, `Fit.boundaries`                                | The same calls, giving an `Effect`                                                                 |
+| `Motion.visualSignal(signal, render)`                      | The same call, giving an `Effect` of the clip: it lays out before it plays, at 60 frames a second  |
+
 ## 2.0 release notes
 
 2.0 is the rewrite's first release. The rest of this file maps 0.1.0-beta.0 onto it; this section is what the betas of
@@ -696,7 +717,7 @@ text and 3:1 for lines; venn, radar and xychart report an author's colour under 
 A rule is painted the same way for every type, once, after the drawing: its fill, stroke (with its width and dash),
 opacity and text colour go on every mark of the parts it picks, of the role it names (any, when it names none), and
 `hidden` leaves them out. A type of your own (`Diagram.make`, `Diagram.draw(drawable)`) reads from
-`Diagram.DrawEnv.style` only what changes what it measures or places (`Look.Shaping`: text size, weight and face,
+`Diagram.DrawAttempt.style` only what changes what it measures or places (`Look.Shaping`: text size, weight and face,
 shape, icon, line ends) and `hidden`, and names in `draws` the fields it honours itself: a shaping field it draws, or
 paint it derives from a rule (a wash of its fill), which the draw then leaves as drawn. A rule setting a shaping field
 the type does not draw is `unhonored`. A page with no Schema finds the parts its rules pick by each list in the model

@@ -1,17 +1,16 @@
 /**
- * The pipeline `Diagram.draw` runs, plainly: the settings layered (the model's `layout`, then the draw's), the look and the
- * room chosen (the look's reading width when no width is given, capped by the type's `maxWidth`), the type's drawing
+ * The pipeline `Diagram.draw` runs, stage by stage: the settings layered (the model's `layout`, then the draw's), the
+ * look and the room chosen (the look's reading width when no width is given, capped by the type's `maxWidth`), the type's drawing
  * fitted by `Fit.run`, the scene painted in the look, and every problem gathered: the type's lint, the layout's,
  * fitting's, each mark left out for a number past SVG's range (`omitted`), and each label overlap the drawing
- * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, slices and the engines that wait; nothing here
- * loads Schema. A drawing comes out as `Diagram.Drawn` (`drawnOf`): the model, the scene, its problems and its form,
+ * leaves (`overlap`, by `Scene.lint`'s rule). `draw` adds spans, the budget's meter and the solver; nothing here loads
+ * Schema. A drawing comes out as `Diagram.Drawn` (`drawnOf`): the model, the scene, its problems and its form,
  * and the scene as a prepared visual made with no second layout, so every draw hands one on at the cost of one small
  * record.
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
+import type * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import type * as Part from "@effect-diagram/doc/Part"
-import * as Patch from "@effect-diagram/doc/Patch"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import * as Look from "@effect-diagram/scene/Look"
@@ -21,6 +20,7 @@ import * as Visual from "@effect-diagram/scene/Visual"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
+import * as Effect from "effect/Effect"
 import { memoize } from "effect/Function"
 import * as Inspectable from "effect/Inspectable"
 import * as JsonPointer from "effect/JsonPointer"
@@ -28,10 +28,10 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
-import * as Result from "effect/Result"
 import * as Fit from "../../Fit.ts"
 import { spaced } from "../kits/density.ts"
 import type * as Diagram from "./diagramTypes.ts"
+import { charged } from "./meter.ts"
 import * as Parts from "./parts.ts"
 
 /**
@@ -50,17 +50,16 @@ export type Drew = {
 export type Fitted = Fit.Shot<Drew>
 
 /**
- * What a draw takes, with its measure, the engines offered by name (`Layout.Engines`), and where it says what it does:
- * the sink read once from `Observe.Current` (absent, nothing is observed), and the names of the engines that placed
- * the attempts its drawing drew (`ran`), kept as each attempt is drawn.
+ * What a draw takes, with its measure, the engines offered by name (`Layout.Engines`), how the drawing meets each
+ * engine (`meet`: `engineIn`'s, for a draw a solver may place), and where the names of the engines that placed the
+ * attempts its drawing drew are kept as each is drawn (`ran`).
  */
 type Options = Diagram.DrawOptions & {
   readonly measure: Text.Measure
   readonly engines?: ReadonlyArray<Layout.Engine> | undefined
-  readonly sink?: Observe.Sink | undefined
+  readonly meet?: ((engine: Layout.Engine) => Layout.Engine) | undefined
   readonly ran?: Set<string> | undefined
 }
-type Waiting = (engine: Layout.Engine) => Layout.Engine
 /** A draw prepared (`prepare`): what each of its fittings and its finish share. */
 export type Prepared<M> = ReturnType<typeof prepare<M>>
 
@@ -94,35 +93,8 @@ const stylesOf = <M>(self: Diagram.Drawable<M>, model: M, look: Look.Look, mine:
 }
 
 /**
- * An engine that hands `sink` on to its resumable run: each engine a draw whose sink takes what engines tell
- * hands its drawing. Its name, rules, meta, capabilities and level are the engine's own.
- */
-const observed = (engine: Layout.Engine, sink: Observe.Sink): Layout.Engine => {
-  const { resumable } = engine
-  return resumable === undefined
-    ? engine
-    : { ...engine, resumable: (graph, spacing, options) => resumable(graph, spacing, { ...options, sink }) }
-}
-
-/**
- * Whether an engine places only as an Effect, which a drawing's plain run cannot wait for: a draw runs it between its
- * passes.
- */
-export const waits = (engine: Layout.Engine): boolean => engine.resumable === undefined
-
-/**
- * The engines a drawing runs: each wrapped (`observed`) when the sink takes what a plain engine tells (`PASS`, its
- * passes; `SOLVER`, its rounds), else as met, made nothing more of. A sink that takes wide events alone (the flight
- * recorder's) has the engines' names from the scenes they placed instead (`prepare`'s `ran`).
- */
-const enginesOf = (met: ReadonlyArray<Layout.Engine>, sink: Observe.Sink | undefined): ReadonlyArray<Layout.Engine> =>
-  sink !== undefined && (sink.mask & (Observe.PASS | Observe.SOLVER)) !== 0
-    ? Array.map(met, (e) => observed(e, sink))
-    : met
-
-/**
  * Keeps in `ran` the engine that placed an attempt's scene, when its scene names one the draw offered: a graph's
- * drawing runs the engine its settings pick from `DrawEnv.engines` and says so (`Scene.engine`); a drawing that runs
+ * drawing runs the engine its settings pick from `DrawAttempt.engines` and says so (`Scene.engine`); a drawing that runs
  * none names its own way of drawing, which is no engine offered.
  */
 const ranOn = (ran: Set<string>, engines: ReadonlyArray<Layout.Engine>, scene: Scene.Scene): void => {
@@ -130,45 +102,50 @@ const ranOn = (ran: Set<string>, engines: ReadonlyArray<Layout.Engine>, scene: S
 }
 
 /**
- * What fitting needs: the drawing as one attempt per settings, the author's settings, the room and the floor. Each
- * engine reaches the drawing as the plain engine `waiting` makes of it (an engine that waits, or any engine when a
- * solver places). With no `waiting` (widths bisected plainly, `Diagram.responsive`), an engine that waits named by
- * the settings is left out and the type's default places. With a sink, each engine hands it on to its run when it
- * takes what engines tell (`enginesOf`), and fitting, the visual's preparation and the painting `finishWith` does are
- * each handed it; with none, the engines are as met. The drawing is not (`DrawEnv` holds no sink, contract C1): what
- * it paints of each attempt is the attempt's, and the draw tells its own painting of the fitted scene, once.
+ * What fitting needs: the drawing as one attempt per settings, the author's settings, the room and the floor. An
+ * attempt whose drawing gives a visual is prepared here, unless the scene it compiles to is known (`Parts.compiled`).
  */
-export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options, waiting?: Waiting) => {
+export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options) => {
   const [own, theirs] = Predicate.isObject(model) ? [model["layout"], model["look"]] : []
   const mine = isOverride(theirs) ? theirs : undefined
   const scoped = options.look?.types?.[self.name]?.rules
   // Drawn with its `space` at its density; painted alike, since no paint reads the space.
   const look = spaced(Look.forType(Look.merge(options.look ?? Look.standard, mine), self.name))
   const [style, ownRules] = stylesOf(self, model, look, mine)
-  const asked = Layout.ReducerSettings.combine(isSettings(own) ? own : {}, options.layout ?? {})
+  const authored = Layout.ReducerSettings.combine(isSettings(own) ? own : {}, options.layout ?? {})
   const offered = options.engines ?? []
-  const left = waiting === undefined && Array.some(offered, (e) => waits(e) && e.name === asked.engine)
-  const { engine: _, ...rest } = asked
   // The type's engines come first, so a name it uses is its own engine.
-  const met = Array.flatMap(
-    [...self.engines, ...offered],
-    (e) => (waiting ? [waiting(e)] : waits(e) ? [] : [e])
-  )
-  const { ran, sink } = options
-  const engines = enginesOf(met, sink)
+  const met = [...self.engines, ...offered]
+  const { measure, meet, ran } = options
+  const engines = meet === undefined ? met : Array.map(met, meet)
   const { maxWidth, minText, readingWidth } = look.metrics
   // The last drawing reaches only the attempt that drew it (`Fit.run`).
-  const context = (settings: Layout.Settings, width?: number, previous?: Visual.PreparedVisual): Diagram.DrawEnv => (
-    { look, style, measure: options.measure, engines, settings, width, previous }
-  )
+  const context = (
+    settings: Layout.Settings,
+    width?: number,
+    previous?: Visual.PreparedVisual,
+    prepared?: unknown
+  ): Diagram.DrawAttempt => ({ look, style, measure, engines, settings, width, previous, prepared })
   const last = options.previous
   // What an attempt's drawing gave, as its scene: a visual laid out, unless the scene it compiles to is known.
-  const shotOf = (out: Diagram.Picture, previous: Visual.PreparedVisual | undefined): Fitted => {
-    if (!Visual.isVisual(out)) return { scene: out, from: undefined }
+  const shotOf = (
+    out: Diagram.Picture,
+    previous: Visual.PreparedVisual | undefined
+  ): Effect.Effect<Fitted, Solver.LayoutError> => {
+    if (!Visual.isVisual(out)) return Effect.succeed({ scene: out, from: undefined })
     const known = Parts.compiled(out)
-    if (known !== undefined) return { scene: known, from: { visual: out, prepared: undefined, previous } }
-    const prepared = Result.getOrThrow(Visual.prepareSync(out, { look, measure: options.measure, previous, sink }))
-    return { scene: prepared.scene, from: { visual: out, prepared, previous } }
+    if (known !== undefined) {
+      return Effect.succeed({ scene: known, from: { visual: out, prepared: undefined, previous } })
+    }
+    return Effect.map(
+      Visual.prepare(out, { look, measure, previous }),
+      (prepared) => ({ scene: prepared.scene, from: { visual: out, prepared, previous } })
+    )
+  }
+  // An attempt drawn costs a unit a mark and one more, beside its layout's.
+  const noted = (shot: Fitted): Effect.Effect<Fitted, Kernel.BudgetExceeded> => {
+    if (ran !== undefined) ranOn(ran, engines, shot.scene)
+    return Effect.as(charged(shot.scene.marks.length + 1), shot)
   }
   return {
     look,
@@ -176,97 +153,102 @@ export const prepare = <M>(self: Diagram.Drawable<M>, model: M, options: Options
     ownRules,
     scoped,
     engines,
-    authored: left ? rest : asked,
+    authored,
     width: Math.min(options.width ?? readingWidth, maxWidth[self.name] ?? Infinity),
     minText: options.minText ?? minText,
-    measure: options.measure,
+    measure,
     previous: last === undefined || Visual.isPreparedVisual(last) ? last : preparedOf(last),
-    sink,
     context,
-    draw: (m: M, settings: Layout.Settings, width: number | undefined, previous?: Visual.PreparedVisual) =>
-      Kernel.map(self.drawing(m, context(settings, width, previous)), (out): Fitted => {
-        const shot = shotOf(out, previous)
-        if (ran !== undefined) ranOn(ran, engines, shot.scene)
-        return shot
-      })
+    draw: (
+      m: M,
+      settings: Layout.Settings,
+      width: number | undefined,
+      previous?: Visual.PreparedVisual,
+      prepared?: unknown
+    ) =>
+      Effect.flatMap(
+        Effect.flatMap(self.drawing(m, context(settings, width, previous, prepared)), (out) => shotOf(out, previous)),
+        noted
+      )
   }
-}
-
-/** A placement of nothing: what an engine that waits gives a graph it has not placed yet, in a pass thrown away. */
-const blank = (graph: Layout.Graph): Layout.Placed => {
-  const n = graph.nodes.length
-  const zeros = (k: number) => new Float64Array(k)
-  const routes = Array.map(graph.edges, () => zeros(0))
-  return { width: 0, height: 0, x: zeros(n), y: zeros(n), routes, groups: zeros(4 * graph.groups.length), unmet: [] }
-}
-
-/**
- * A graph a drawing asked an engine that waits (or, when a solver places, any engine) to place, and the placement
- * once the engine or the solver has run.
- */
-export interface Wanted {
-  readonly engine: Layout.Engine
-  readonly graph: Layout.Graph
-  readonly spacing: Layout.Spacing
-  readonly options?: Layout.RunOptions | undefined
-  readonly request?: Solver.LayoutRequest | undefined
-  placed?: Layout.Placed | undefined
 }
 
 const BuiltinsId = /*#__PURE__*/ Symbol.for("~effect-diagram/layout/Builtins")
 
 /** Whether a solver is a hybrid route that sends some requests to built-in engines and others to a foreign solver. */
-export const isHybridSolver = (solver: Context.Service.Shape<typeof Solver.Solver>): boolean =>
+const isHybridSolver = (solver: Context.Service.Shape<typeof Solver.Solver>): boolean =>
   Predicate.hasProperty(solver, BuiltinsId) && Predicate.hasProperty(solver[BuiltinsId], "for") &&
   typeof solver[BuiltinsId].for === "function"
 
+/** The names a solver is asked by (`Layout.requestOf`'s `kind`): the built-in engines', as data, so none is loaded. */
+const SOLVED: ReadonlySet<string> = /*#__PURE__*/ new Set([
+  "layered",
+  "tree",
+  "grid",
+  "radial",
+  "stress",
+  "rail",
+  "manual"
+])
+
 /**
- * An engine that waits, met plainly: a graph it has placed gets its placement; any other is added to `known`
- * unplaced and gets a blank one, so `draw` runs the engine on it and draws again. With a `solver`, every other engine
- * is met so too — running natively in slices whenever the solver routes that graph's request to built-ins, and
- * otherwise handing the request to the solver.
+ * An engine as a draw's drawing meets it. Under a `solver`, one of a built-in's name has its graphs placed by that
+ * solver, unless the solver would send the graph to the built-ins anyway: then the engine runs itself. An engine of any
+ * other name runs itself always. Each graph the solver or such an engine places is told to `placed`, and timed as a
+ * span; a built-in's own run is part of the layout's.
  */
-export const waiting = (
-  known: Array<Wanted>,
-  solver?: Context.Service.Shape<typeof Solver.Solver>
+export const engineIn = (
+  solver: Context.Service.Shape<typeof Solver.Solver> | undefined,
+  placed: (by: "engine" | "solver") => void
 ) =>
 (engine: Layout.Engine): Layout.Engine => {
-  const { resumable } = engine
-  if (resumable !== undefined && solver === undefined) return engine
-  const hybrid = resumable !== undefined && solver !== undefined && isHybridSolver(solver)
+  if (!SOLVED.has(engine.name)) {
+    return {
+      ...engine,
+      run: (graph, spacing, options) => timed(() => engine.run(graph, spacing, options), placed, "engine")
+    }
+  }
+  if (solver === undefined) return engine
+  const honors = isHybridSolver(solver) ? engine.honors : Layout.honoursOf(engine, solver.capabilities)
   return {
     name: engine.name,
-    honors: resumable !== undefined && solver !== undefined && !hybrid
-      ? Layout.honoursOf(engine, solver.capabilities)
-      : engine.honors,
-    run: engine.run,
-    resumable: (graph, spacing, options) => {
-      const hit = Array.findFirst(
-        known,
-        (w) => w.engine === engine && Patch.same(w.graph, graph) && Patch.same(w.spacing, spacing)
-      )
-      if (Option.isSome(hit)) return Kernel.done(hit.value.placed ?? blank(graph))
-      if (resumable !== undefined && solver !== undefined) {
-        const request = Layout.requestOf(engine.name, graph, spacing)
-        if (Layout.isBuiltins(solver, request)) return resumable(graph, spacing, options)
-        known.push({ engine, graph, spacing, request })
-        return Kernel.done(blank(graph))
-      }
-      known.push({ engine, graph, spacing, options })
-      return Kernel.done(blank(graph))
+    honors,
+    run: (graph, spacing, options) => {
+      const request = Layout.requestOf(engine.name, graph, spacing)
+      return Layout.isBuiltins(solver, request)
+        ? engine.run(graph, spacing, options)
+        : timed(
+          () => Effect.map(solver.solve(request), (answer) => Layout.placementOf(graph, answer, honors)),
+          placed,
+          "solver"
+        )
     }
   }
 }
 
-/** The fitting run of a prepared draw, at the draw's room or at `width`. */
-export const fit = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, width?: number): Kernel.Run<Fitted> =>
-  Fit.runWith(
-    p.draw,
-    self.forms,
-    model,
-    p.authored,
-    width === undefined ? p : { width, context: p.context, sink: p.sink }
+/** A placement as a span of its own, told to `placed` as it starts. */
+const timed = <A, E>(
+  place: () => Effect.Effect<A, E>,
+  placed: (by: "engine" | "solver") => void,
+  by: "engine" | "solver"
+): Effect.Effect<A, E> =>
+  Effect.withSpan(
+    Effect.suspend(() => {
+      placed(by)
+      return place()
+    }),
+    "effect-diagram/engine",
+    { captureStackTrace: false }
   )
+
+/** A prepared draw fitted, at the draw's room or at `width` (within the type's cap, as a draw asked for it is). */
+export const fit = <M>(
+  self: Diagram.Drawable<M>,
+  model: M,
+  p: Prepared<M>,
+  width = p.width
+): Effect.Effect<Fitted, Solver.LayoutError | Kernel.BudgetExceeded> =>
+  Fit.runWith(p.draw, self.forms, model, p.authored, { ...p, width })
 
 /**
  * SVG promises single precision only (SVG 1.1, basic data types): a number past ±3.4028235e38 draws in no viewer one
@@ -327,23 +309,10 @@ const unseen = (m: Scene.Mark): Array<Problem.Problem> => {
   return Array.map([m.part, ...m.parts ?? []], (part) => Problem.make("omitted", at(part), message))
 }
 
-/** `finishWith`, its painting told to `sink`: the draw's, or none when the draw has told its painting already. */
-const finishing = <M>(
-  self: Diagram.Drawable<M>,
-  model: M,
-  p: Prepared<M>,
-  { from, scene: fitted }: Fitted,
-  sink: Observe.Sink | undefined
-): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual | undefined } => {
-  const { kept, problems, scene } = painted(self, model, p, fitted, sink)
-  if (from === undefined) return { drawn: drawnOf(model, scene, problems), visual: undefined }
-  if (kept) return pictured(model, p, scene, from, problems)
-  if (from.prepared !== undefined) return { drawn: drawnOf(model, scene, problems), visual: undefined }
-  // Fitted by the scene its visual compiles to, whose marks the painting changed: the scene stands painted over the
-  // marks the visual lays out to, as the attempt's preparation would have drawn it. Told already, it is not told again.
-  const prepared = Result.getOrThrow(Visual.prepareSync(from.visual, { ...optionsOf(p), previous: from.previous }))
-  const laid = { ...prepared.scene, layout: fitted.layout, fit: fitted.fit }
-  return finishing(self, model, p, { scene: laid, from: { ...from, prepared } }, undefined)
+/** A drawing finished, and for a type whose drawing gave a visual, the visual it is prepared from. */
+export interface Finished<M> {
+  readonly drawn: Diagram.Drawn<M>
+  readonly visual: Visual.Visual | undefined
 }
 
 /**
@@ -351,25 +320,24 @@ const finishing = <M>(
  * found on the way, and for a type whose drawing gave a visual, the visual the drawing is prepared from (what
  * `Diagram.toVisual` gives). A number past SVG's range (a stroke too wide to hold, or any other) draws nowhere: a mark
  * holding one is left out, and said `omitted` at each part it drew or showed; a named point holding one is dropped; a
- * size past the range is the size of the marks kept.
+ * size past the range is the size of the marks kept. The painting is told to `sink`.
  */
-export const finishWith = <M>(
+export const finish = <M>(
   self: Diagram.Drawable<M>,
   model: M,
   p: Prepared<M>,
-  fitted: Fitted
-): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual | undefined } =>
-  finishing(self, model, p, fitted, p.sink)
-
-/** `finishWith`'s drawing. */
-export const finish = <M>(self: Diagram.Drawable<M>, model: M, p: Prepared<M>, fitted: Fitted): Diagram.Drawn<M> =>
-  finishWith(self, model, p, fitted).drawn
-
-/** What a draw prepares a visual with, and where that is told. */
-const optionsOf = <M>(p: Prepared<M>) => ({ look: p.look, measure: p.measure, sink: p.sink })
+  { from, scene: fitted }: Fitted,
+  sink?: Observe.Sink
+): Effect.Effect<Finished<M>, Solver.LayoutError> => {
+  const { kept, problems, scene } = painted(self, model, p, fitted, sink)
+  // A visual whose marks the painting changed is not the drawing: the painted scene stands as it.
+  return from === undefined || !kept
+    ? Effect.succeed({ drawn: drawnOf(model, scene, problems), visual: undefined })
+    : pictured(model, p, scene, from, problems)
+}
 
 /**
- * The fitted scene painted (see `finishWith`), every problem found on the way, and whether the painting left the
+ * The fitted scene painted (see `finish`), every problem found on the way, and whether the painting left the
  * drawing's marks as they were. The painting and its checks are told to `sink`.
  */
 const painted = <M>(
@@ -418,11 +386,13 @@ const pictured = <M>(
   painted: Scene.Scene,
   drew: NonNullable<Drew>,
   problems: ReadonlyArray<Problem.Problem>
-): { readonly drawn: Diagram.Drawn<M>; readonly visual: Visual.Visual } => {
+): Effect.Effect<Finished<M>, Solver.LayoutError> => {
   const visual = Visual.withBackdrop(Visual.fromScene({ ...painted, marks: [] }), drew.visual)
-  const options = { ...optionsOf(p), previous: drew.prepared ?? drew.previous }
-  const prepared = Result.getOrThrow(Visual.prepareSync(visual, options))
-  return { drawn: { model, prepared, scene: prepared.scene, problems, form: prepared.scene.fit.form }, visual }
+  const options = { look: p.look, measure: p.measure, previous: drew.prepared ?? drew.previous }
+  return Effect.map(Visual.prepare(visual, options), (prepared) => ({
+    drawn: { model, prepared, scene: prepared.scene, problems, form: prepared.scene.fit.form },
+    visual
+  }))
 }
 
 /** A drawing that threw (`omitted`) or ran past its units (`too-large`): an empty scene and why, so no door throws. */

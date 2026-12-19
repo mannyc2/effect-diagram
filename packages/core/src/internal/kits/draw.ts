@@ -10,6 +10,7 @@ import * as Look from "@effect-diagram/scene/Look"
 import * as Scene from "@effect-diagram/scene/Scene"
 import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
@@ -269,24 +270,25 @@ export const frameScene = (
   bounds: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
   marks: ReadonlyArray<Scene.Mark>,
   meta: FrameMeta
-): Scene.Scene => {
-  const max = meta.titleMaxWidth ?? (room === undefined ? undefined : room - 2 * margin)
-  const head = heading(measure, m, meta.title, margin, max, meta.titleGap ?? 12)
-  const top = head?.top ?? margin
-  const empty = Scene.empty(Math.max(bounds.width, head?.box.width ?? 0) + 2 * margin, top + bounds.height + margin)
-  const pts = meta.points === undefined ? {} : { points: meta.points }
-  const base = Scene.translate({ ...empty, marks, ...pts }, { x: margin - bounds.x, y: top - bounds.y })
-  return {
-    ...base,
-    type,
-    title: meta.title ?? "",
-    description: meta.description,
-    marks: head === undefined ? base.marks : [head.mark, ...base.marks],
-    ...(meta.palette === undefined ? {} : { palette: meta.palette }),
-    layout: meta.layout ?? [],
-    fit: { ...base.fit, problems: meta.fitProblems ?? [] }
-  }
-}
+): Effect.Effect<Scene.Scene> =>
+  Effect.sync(() => {
+    const max = meta.titleMaxWidth ?? (room === undefined ? undefined : room - 2 * margin)
+    const head = heading(measure, m, meta.title, margin, max, meta.titleGap ?? 12)
+    const top = head?.top ?? margin
+    const empty = Scene.empty(Math.max(bounds.width, head?.box.width ?? 0) + 2 * margin, top + bounds.height + margin)
+    const pts = meta.points === undefined ? {} : { points: meta.points }
+    const base = Scene.translate({ ...empty, marks, ...pts }, { x: margin - bounds.x, y: top - bounds.y })
+    return {
+      ...base,
+      type,
+      title: meta.title ?? "",
+      description: meta.description,
+      marks: head === undefined ? base.marks : [head.mark, ...base.marks],
+      ...(meta.palette === undefined ? {} : { palette: meta.palette }),
+      layout: meta.layout ?? [],
+      fit: { ...base.fit, problems: meta.fitProblems ?? [] }
+    }
+  })
 
 /** Author CSS colours turned into look tints (4.5:1 text / 3:1 line contrast), cached by short hash in `palette`. */
 export const tinter = (look: Look.Look) => {

@@ -4,7 +4,7 @@
  * a measure reports `unsupported` with the missing entries as its reason; a lane whose modules land makes its rows
  * run with no change here. What each measure calls:
  *   layout      BUDGETS `time`: the graph fixture sized with the Measure `Text.layerBuiltin` prepares (labels at 14 px,
- *               group padding), then Effect.runSync(Kernel.run(Layout.layered.run(graph, spacing))), all inside the
+ *               group padding), then Effect.runSync(Layout.layered.run(graph, spacing)), all inside the
  *               timed call; the Measure is prepared once, outside it
  *   typeDraw    public entries only: Mermaid.read([codec]) (read and check), Diagram.draw(codec.diagram) run by
  *               Effect.runSync with Text.layerBuiltin's services built once outside the timed call, Svg.write
@@ -151,7 +151,7 @@ const probe: Probe = {
   name: "rewrite",
   notes: {
     layout:
-      "Text.layerBuiltin's Measure (prepared once) for every label, the Layout.Graph built, then Effect.runSync(Kernel.run(Layout.layered.run(graph, spacing))), inside the timed call",
+      "Text.layerBuiltin's Measure (prepared once) for every label, the Layout.Graph built, then Effect.runSync(Layout.layered.run(graph, spacing)), inside the timed call",
     typeDraw:
       "Mermaid.read([codec]) + Diagram.draw(codec.diagram) by Effect.runSync (services built once) + Svg.write, public entries only",
     firstDraw:
@@ -197,7 +197,9 @@ const probe: Probe = {
         })),
         rules: []
       }
-      Effect.runSync(Kernel.run(Layout.layered.run(sized, SPACING), "layout"))
+      // A worktree from before the engines were Effects places by a `Kernel.Run`.
+      const placing = Layout.layered.run(sized, SPACING)
+      Effect.runSync(Effect.isEffect(placing) ? placing : Kernel.run(placing, "layout"))
     }
   },
 

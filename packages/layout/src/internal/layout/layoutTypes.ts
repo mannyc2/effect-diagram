@@ -4,7 +4,6 @@
  * `Layout` re-exports them. The engines import only its types, so a page that only draws loads no Schema.
  */
 import type * as Kernel from "@effect-diagram/doc/Kernel"
-import type * as Observe from "@effect-diagram/doc/Observe"
 import * as Part from "@effect-diagram/doc/Part"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import type * as Solver from "@effect-diagram/scene/Solver"
@@ -188,7 +187,7 @@ export interface Placed {
 /** What a run is handed besides the graph and its spacing. */
 export interface RunOptions {
   /**
-   * The engines a group in the graph may name: a draw's (`Diagram.DrawEnv.engines`), the type's own first. A name
+   * The engines a group in the graph may name: a draw's (`Diagram.DrawAttempt.engines`), the type's own first. A name
    * none of them has goes to the built-in engines (`Layout.builtins`). An engine that runs another hands these on.
    */
   readonly engines?: ReadonlyArray<Engine> | undefined
@@ -242,14 +241,4 @@ export interface Engine extends EngineInfo {
    * `Layout.engine`); absent, the engine itself.
    */
   readonly level?: Engine | undefined
-  /**
-   * The same placement as a resumable run, while a drawing is one (`Diagram.Drawing`): what the built-in engines hand a
-   * drawing. An engine without it places between a draw's passes.
-   */
-  readonly resumable?: ((graph: Graph, spacing: Spacing, options?: ResumableOptions) => Kernel.Run<Placed>) | undefined
-}
-
-/** What a resumable run is handed: `RunOptions`, and the sink it has no fiber to read from. */
-export interface ResumableOptions extends RunOptions {
-  readonly sink?: Observe.Sink | undefined
 }

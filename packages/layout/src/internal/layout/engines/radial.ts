@@ -124,6 +124,5 @@ const place = (graph: Layout.Graph, spacing: Layout.Spacing): Layout.Placed => {
 export const radial: Layout.Engine = {
   name: "radial",
   honors: ["Order", "Rank", "Group", "Size", "Nudge"],
-  run: /*#__PURE__*/ P.once("radial", place),
-  resumable: /*#__PURE__*/ P.onceResumable("radial", place)
+  run: /*#__PURE__*/ P.once("radial", place)
 }

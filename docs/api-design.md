@@ -33,7 +33,7 @@ sections (omitting sections that do not apply), so learning one module teaches a
 2. **Constructors:** `empty`, `make`, `from*`, domain literals (`Visual.rect`, `Drag.state`, `Motion.clip`, ...).
 3. **Combinators (`dual` + `Pipeable`):** `map`, `flatMap`, `zip`, `andThen`, pure modifiers (`with*`), hooks (`on*`),
    spatial/temporal combinators (`beside`, `stagger`, `closest`, `between`, `whenFar`).
-4. **Eliminators & Execution:** `prepare`, `evaluate`, `compile`, `compileSync`, `at`, `start`, `write`, `stream`,
+4. **Eliminators & Execution:** `prepare`, `evaluate`, `compile`, `at`, `start`, `write`, `stream`,
    `encode`, `audit`.
 5. **Kernel Twins (`PAT-04`):** Explicit, zero-parse / zero-alloc hot-path counterparts (`sample`, `atFrame`,
    `blendInto`).
@@ -139,18 +139,18 @@ scalar `t` positional because mathematical convention is universal.
 
 ### Verb Table (Consistent Across Every Package)
 
-| Prefix / Name              | Exact Meaning                                                                        | Purity & `dual`      | Examples                                                                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `is<Name>`                 | Total `TypeId` type guard (`u is T`), never `instanceof`                             | Pure, unary          | `Visual.isVisual`, `Scene.isScene`, `Camera.isCamera`                                                                                                    |
-| `make` / `empty` / `from*` | Primary constructors and conversions from another type                               | Pure                 | `Visual.empty`, `Visual.fromScene`, `Part.fromKey`, `Drag.target`                                                                                        |
-| `to*`                      | Lossless or explicit projection to another domain type                               | Pure, `dual`         | `Diagram.toVisual`, `Color.toGamut`                                                                                                                      |
-| `with*`                    | Pure modifier returning a new value of the **same** type (never mutates)             | Pure, `dual`         | `Visual.withOpacity`, `Visual.withOverlay`, `Visual.withRelations`, `Drag.withChaining`, `Drag.withSnapRadius`, `Viewport.withSafe`, `Look.withOverride` |
-| `on*`                      | Lifecycle or interaction hook attached to a builder/spec                             | Pure builder, `dual` | `Drag.onDrop`, `Drag.onDropModel`, `Motion.onCue`                                                                                                        |
-| `layer*`                   | Module-level `/*#__PURE__*/` `Layer` constant or factory (`PAT-01`)                  | Pure value/fn        | `Text.layerBuiltin`, `Layout.layerBuiltins`, `Png.layerAuto`, `Video.layerFfmpeg`, `Drag.layerCobyla`                                                    |
-| `plan*`                    | Module-level `/*#__PURE__*/` `ExecutionPlan` (`PAT-20`)                              | Pure value/fn        | `Layout.planElkThenBuiltin`                                                                                                                              |
-| `route`                    | Input-driven router `Layer` (`PAT-20`, distinct from `ExecutionPlan`)                | Pure factory         | `Layout.route(routes, otherwise)`                                                                                                                        |
-| `prepare` / `evaluate`     | Two-stage incremental compilation (Stage 1 Effect → Stage 2 pure)                    | `dual`               | `Visual.prepare`, `Visual.evaluate`                                                                                                                      |
-| `compile` / `compileSync`  | One-shot Stage 1 + Stage 2 convenience (`compileSync` accepts `Visual<"sync">` only) | `dual`               | `Visual.compile`, `Visual.compileSync`                                                                                                                   |
+| Prefix / Name              | Exact Meaning                                                            | Purity & `dual`                                | Examples                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `is<Name>`                 | Total `TypeId` type guard (`u is T`), never `instanceof`                 | Pure, unary                                    | `Visual.isVisual`, `Scene.isScene`, `Camera.isCamera`                                                                                                    |
+| `make` / `empty` / `from*` | Primary constructors and conversions from another type                   | Pure                                           | `Visual.empty`, `Visual.fromScene`, `Part.fromKey`, `Drag.target`                                                                                        |
+| `to*`                      | Lossless or explicit projection to another domain type                   | `dual`; pure, or an `Effect` where it lays out | `Diagram.toVisual`, `Color.toGamut`                                                                                                                      |
+| `with*`                    | Pure modifier returning a new value of the **same** type (never mutates) | Pure, `dual`                                   | `Visual.withOpacity`, `Visual.withOverlay`, `Visual.withRelations`, `Drag.withChaining`, `Drag.withSnapRadius`, `Viewport.withSafe`, `Look.withOverride` |
+| `on*`                      | Lifecycle or interaction hook attached to a builder/spec                 | Pure builder, `dual`                           | `Drag.onDrop`, `Drag.onDropModel`, `Motion.onCue`                                                                                                        |
+| `layer*`                   | Module-level `/*#__PURE__*/` `Layer` constant or factory (`PAT-01`)      | Pure value/fn                                  | `Text.layerBuiltin`, `Layout.layerBuiltins`, `Png.layerAuto`, `Video.layerFfmpeg`, `Drag.layerCobyla`                                                    |
+| `plan*`                    | Module-level `/*#__PURE__*/` `ExecutionPlan` (`PAT-20`)                  | Pure value/fn                                  | `Layout.planElkThenBuiltin`                                                                                                                              |
+| `route`                    | Input-driven router `Layer` (`PAT-20`, distinct from `ExecutionPlan`)    | Pure factory                                   | `Layout.route(routes, otherwise)`                                                                                                                        |
+| `prepare` / `evaluate`     | Two-stage incremental compilation (Stage 1 Effect → Stage 2 pure)        | `dual`                                         | `Visual.prepare`, `Visual.evaluate`                                                                                                                      |
+| `compile`                  | One-shot Stage 1 + Stage 2 convenience, an `Effect`                      | `dual`                                         | `Visual.compile`                                                                                                                                         |
 
 ### No Constructor / Data-Last Combinator Collisions
 
@@ -183,7 +183,7 @@ Curve.spring({ frequency: 4, damping: 0.85 })
 ### Global Naming Disambiguation (Normative from `specs/01`)
 
 The five canonical primitive names (`Visual`, `Morph`, `Motion`, `Drag`, `Diagram`/`Board`) and their disambiguated
-companions (`Signal`, `Viewport`, `Camera`, `Solver`, `Drag.Preview`, `Scene.boundsOf`, `DrawEnv`) MUST NOT be shadowed
+companions (`Signal`, `Viewport`, `Camera`, `Solver`, `Drag.Preview`, `Scene.boundsOf`, `DrawAttempt`) MUST NOT be shadowed
 by legacy synonyms (`Frame`, `Track` for motion, `Diagram.Context`).
 
 ---
@@ -276,7 +276,6 @@ Before implementing any module's runtime code, stub its public `.ts` declaration
 3. **Clean IDE hovers:** Named interfaces over giant inline structural expansions; explicit `out`/`in` variance markers
    (`Signal<out A>`, `Spec<S, A>`); `NoInfer` where needed so callback arguments never widen the state type `S`.
 4. **Mode & unit safety (Bad-Usage Matrix):** Compile-time `@ts-expect-error` assertions proving:
-   - `Visual.compileSync` rejects `Visual<"async">`,
    - `ScreenPx` and `WorldPx` cannot be passed interchangeably,
    - `Diagram.draw` rejects execution when `Text.TextMetrics` is missing from `R`,
    - Mutating `Diagram.schema` or passing an unknown model property to `Diagram.select` fails type-checking,

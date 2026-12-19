@@ -204,7 +204,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       expect(again.value.form).toBe(first.form)
     }))
 
-  it.effect("files every event under the draw's span when a tracer is in effect", () =>
+  it.effect("files a draw's own events under its span, and its fitting's under its layout span, when a tracer is in effect", () =>
     Effect.gen(function*() {
       const { named, tracer } = spanTracer()
       const { entries } = yield* recorded(
@@ -215,10 +215,14 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       expect(entries.length).toBeGreaterThan(0)
       expect(Array.every(entries, (e) => e.trace === draw?.traceId)).toBe(true)
       const own = Array.filter(entries, (e) =>
-        e.event._tag === "WideEvent" || e.event._tag === "FitRung" || e.event._tag === "PassSnapshot")
+        e.event._tag === "WideEvent" ||
+        (e.event._tag === "PassSnapshot" && String.startsWith(e.event.stage, "draw/")))
       expect(own.length).toBeGreaterThan(2)
-      expect(Array.every(own, (e) =>
-        e.span === draw?.spanId)).toBe(true)
+      const [layout] = named("effect-diagram/layout")
+      const rungs = Array.filter(entries, (e) => e.event._tag === "FitRung")
+      expect(rungs.length).toBeGreaterThan(0)
+      expect(Array.every(rungs, (e) => e.span === layout?.spanId)).toBe(true)
+      expect(Array.every(own, (e) => e.span === draw?.spanId)).toBe(true)
     }))
 
   it.effect("says nothing a sink does not take, and draws the same with any mask or none", () =>
@@ -242,7 +246,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       })
     ))
 
-  it.effect("counts the passes and the graphs an engine that waits placed, and draws as it does unobserved", () => {
+  it.effect("counts the graphs an engine that waits placed, in its one pass, and draws as it does unobserved", () => {
     const waits = Layout.engine({
       name: "waits",
       honors: [],
@@ -254,7 +258,7 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       const { entries, value: drawn } = yield* recorded(draw)
       const [wide] = drawsOf(entries)
       expect(wide?.fields).toMatchObject({
-        passes: 2,
+        passes: 1,
         placedBySolver: 0,
         marks: drawn.scene.marks.length
       })
@@ -262,8 +266,8 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed", (it) => {
       const engines = wide?.fields["engines"]
       expect(Predicate.isString(engines) ? String.split(engines, ",") : []).toContain("waits")
       const passes = Array.filter(eventsOf(entries, "PassSnapshot"), (s) => s.stage === "draw/pass")
-      expect(Array.map(passes, (s) => s.pass)).toEqual([1, 2])
-      expect(Array.filter(eventsOf(entries, "FitRung"), (r) => r.outcome === "chosen")).toHaveLength(2)
+      expect(Array.map(passes, (s) => s.pass)).toEqual([1])
+      expect(Array.filter(eventsOf(entries, "FitRung"), (r) => r.outcome === "chosen")).toHaveLength(1)
       expect(yield* encodeJson(drawn.scene)).toBe(yield* encodeJson(plain.scene))
     }).pipe(Effect.provide(Layout.register([waits])))
   })
@@ -334,12 +338,14 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
       const range = { min: 160, max: 900 }
       // Each range finished from the fitting the bisection did at its first width.
       const fitted = yield* recorded(Diagram.responsive(Flowchart, model, range))
-      // Each range drawn again: an engine that waits is offered (and never named), so no fitting is taken as it is.
-      const idle = Layout.engine({ name: "idle", honors: [], run: () => Effect.die("never asked") })
+      // Each range drawn again, as `drawTotal` draws it at that width.
       const drawn = yield* recorded(
-        Effect.provide(Diagram.responsive(Flowchart, model, range), Layout.register([idle]))
+        Effect.forEach(
+          fitted.value,
+          ({ from }) => Effect.map(Diagram.drawTotal(Flowchart, model, { width: from }), (drawn) => ({ from, drawn })),
+          { concurrency: 1 }
+        )
       )
-      expect(Array.map(fitted.value, (r) => r.from)).toEqual(Array.map(drawn.value, (r) => r.from))
       for (const { entries, value } of [fitted, drawn]) {
         const wides = drawsOf(entries)
         expect(wides).toHaveLength(value.length)
@@ -358,8 +364,8 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
     Effect.gen(function*() {
       for (const width of [Infinity, Number.NaN]) {
         const sink = yield* Observe.make({ mask: Observe.ALL, capacity: 100 })
-        const run = Fit.run(() => Kernel.done(Scene.empty(width, 20)), [], {}, {}, { sink })
-        expect(Kernel.drain(run, Kernel.limits().maxUnits)._tag).toBe("Some")
+        const run = Fit.run(() => Effect.succeed(Scene.empty(width, 20)), [], {}, {}, {})
+        yield* Effect.provideService(run, Observe.Current, sink)
         const rungs = eventsOf(sink.snapshot(), "FitRung")
         expect(Array.map(rungs, (r) => [r.outcome, r.width])).toEqual([["fits", 0], ["chosen", 0]])
         for (const rung of rungs) expect(yield* encodeEvent(rung)).toMatchObject({ _tag: "FitRung", width: 0 })
@@ -383,10 +389,10 @@ layer(Testing.TestTextMetrics.layer())("Diagram.draw observed: what it hands on,
       )
       yield* Deferred.await(asked)
       yield* Fiber.interrupt(fiber)
-      // One pass ran, which asked the engine for every graph: those it was placing when the draw was interrupted.
+      // Its fitting was under way: the graph the engine was placing is counted, the pass is not done.
       const wides = drawsOf(sink.snapshot())
       expect(wides).toMatchObject([
-        { unit: "draw", ok: false, fields: { type: "flowchart", reason: "interrupted", passes: 1, placedBySolver: 0 } }
+        { unit: "draw", ok: false, fields: { type: "flowchart", reason: "interrupted", passes: 0, placedBySolver: 0 } }
       ])
       expect(wides[0]?.fields["placedByEffectEngines"]).toBeGreaterThan(0)
       expect(wides[0]?.fields["marks"]).toBeUndefined()

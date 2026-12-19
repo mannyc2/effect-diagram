@@ -4,7 +4,6 @@
  * Under a sink that takes `SOLVER` (`Observe.Current`), each round says its stress and the parts it moved (`stress`),
  * and each pass of overlap removal the pairs it pushed apart (`separate`).
  */
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Observe from "@effect-diagram/doc/Observe"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
@@ -342,7 +341,5 @@ const advance = (
 export const stress: Layout.Engine = {
   name: "stress",
   honors: ["Pin", "Align", "Distribute", "Gap", "Near", "Group", "Size", "Nudge"],
-  run: /*#__PURE__*/ P.stepped(start, advance),
-  resumable: (graph, spacing, options) =>
-    Kernel.make({ init: () => start(graph, spacing, options?.sink), step: advance })
+  run: /*#__PURE__*/ P.stepped(start, advance)
 }

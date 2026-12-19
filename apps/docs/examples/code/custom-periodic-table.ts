@@ -5,12 +5,12 @@
 // on it read in light and in dark. Wide, it is the familiar 18 columns; where they would crowd, it turns, periods
 // across and groups down.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -200,7 +200,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     text(part, `${part}:label`, x + 16, y, m, small)
     x += 16 + m.width + 16
   }
-  return Kernel.done({
+  return Effect.succeed({
     ...Scene.empty(Math.min(W, Math.max(extent, x) + margin), y + type.caption.line + margin),
     type: "periodic",
     title: model.title ?? "",

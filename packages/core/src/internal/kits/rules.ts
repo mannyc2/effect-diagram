@@ -11,7 +11,7 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Record from "effect/Record"
-import type { DrawEnv } from "../run/diagramTypes.ts"
+import type { DrawAttempt } from "../run/diagramTypes.ts"
 
 /** A part as a layout rule names it: its collection, its key, its element, and its name in the drawing (`tasks/a`). */
 export type Named = readonly [collection: string, key: string, element: unknown, name: string]
@@ -70,7 +70,7 @@ const toLocal = (tr: Scene.Matrix | undefined, d: readonly [number, number]): re
 }
 
 /** `Nudge` after placement for self-placed types; every other rule `unhonored`, unmoved nudges `unmet`. */
-export const nudge = (type: string, context: DrawEnv, drawn: Drawn, options: {
+export const nudge = (type: string, context: DrawAttempt, drawn: Drawn, options: {
   readonly parts: ReadonlyArray<Named>
   readonly ends?: ((mark: Scene.Mark) => readonly [string, string] | undefined) | undefined
   readonly fixed?: ((mark: Scene.Mark) => boolean) | undefined

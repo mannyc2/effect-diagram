@@ -42,8 +42,13 @@ register("effect", {
     }
   }),
   "effect-devtools-spans": Effect.map(spansOf.spans, (spans) => {
-    // The program's own spans around the library's: draw, and inside it measuring, the layout and the paint.
-    expect(Array.map(spans, (s) => [s.name, s.parent ?? null])).toEqual([
+    // The program's own spans around the library's: draw, and inside it measuring, the layout and the paint, each with
+    // the visuals it lays out.
+    const visual = Array.filter(spans, (s) => String.startsWith(s.name, "effect-diagram/Visual/"))
+    expect(Array.every(visual, (s) => s.parent === "effect-diagram/layout" || s.parent === "effect-diagram/paint"))
+      .toBe(true)
+    const stages = Array.filter(spans, (s) => !String.startsWith(s.name, "effect-diagram/Visual/"))
+    expect(Array.map(stages, (s) => [s.name, s.parent ?? null])).toEqual([
       ["program", null],
       ["read", "program"],
       ["check", "program"],

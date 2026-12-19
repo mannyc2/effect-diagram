@@ -711,12 +711,15 @@ export const overlay: (
   }
 ) => Clip
 export const fromSignal: (signal: Signal.Signal<Scene.Scene>) => Clip
-/** Reactive visual driven by `Signal<A>`: classifies bound props (`"paint-only"` prepares Stage 1 once!). */
+/** Reactive visual driven by `Signal<A>`: Stage 1 up front, once a run of frames that change only paint. */
 export const visualSignal: <A>(
   signal: Signal.Signal<A>,
   render: (value: A) => Visual.Visual,
-  options?: { readonly props?: "auto" | "paint-only" | "local-geometry" | "layout" | undefined }
-) => Clip
+  options?: {
+    readonly props?: "auto" | "paint-only" | "local-geometry" | "layout" | undefined
+    readonly measure?: Text.Measure | undefined
+  }
+) => Effect.Effect<Clip, Solver.LayoutError>
 
 export const all: (clips: ReadonlyArray<Clip>) => Clip
 export const seq: (clips: ReadonlyArray<Clip>) => Clip

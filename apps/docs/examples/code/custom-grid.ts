@@ -5,11 +5,11 @@
 // labelled one before it (a calendar's month over its weeks); where the labels don't fit above their columns, the
 // columns are numbered and a key below names them.
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
@@ -180,7 +180,7 @@ const drawing: Diagram.Drawing<Model> = (model, cx) => {
     }
   }
   const height = y + type.caption.line + margin
-  return Kernel.done({ ...Scene.empty(extent + margin, height), type: "grid", title: model.title ?? "", marks })
+  return Effect.succeed({ ...Scene.empty(extent + margin, height), type: "grid", title: model.title ?? "", marks })
 }
 
 const example: Model = {

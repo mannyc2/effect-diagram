@@ -504,8 +504,8 @@ const PaintsArbitrary = /*#__PURE__*/ Arbitrary.schema(Paints)
 
 /**
  * A signal that only repaints is laid out once a timeline: a `visualSignal` whose colour runs from red to blue over
- * `d` ms, its props left to `auto`, measures its text for the first frame and never again however many frames are
- * read; its fill does change; and the timeline's manifest keeps `dynamic` false.
+ * `d` ms, its props left to `auto`, measures its text as often as laying out its first frame alone does, however
+ * many frames are read; its fill does change; and the timeline's manifest keeps `dynamic` false.
  */
 export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect<LawResult> =>
   check(
@@ -520,26 +520,32 @@ export const paintOnlySignalsPrepareOnce = (options?: LawOptions): Effect.Effect
           return Text.measureBuiltin(run)
         }
         const signal = Signal.color("#d03030", "#3050d0", { duration: d })
-        const clip = Motion.visualSignal(
-          signal,
-          (fill) => Visual.row([Visual.rect({ width: 40, height: 20, fill }), Visual.text("paint", { fill })]),
-          { measure }
-        )
+        const drawn = (fill: string) =>
+          Visual.row([Visual.rect({ width: 40, height: 20, fill }), Visual.text("paint", { fill })])
+        const alone = yield* Effect.exit(Visual.prepare(drawn(signal.sample(0)), { measure }))
+        const once = calls
+        calls = 0
+        const made = yield* Effect.exit(Motion.visualSignal(signal, drawn, { measure }))
+        if (Exit.isFailure(alone) || Exit.isFailure(made)) {
+          return yield* broken({ d, frames }, "the visual did not lay out")
+        }
+        const clip = made.value
         const timeline = Motion.gen(function*() {
           yield Motion.show(Scene.empty(200, 100))
           yield clip
         })
         const first = timeline.sample(0)
-        const prepared = calls
         const fills = new Set<string>()
         for (let i = 0; i <= frames; i++) {
           const scene = timeline.sample((timeline.durationMs * i) / frames)
           for (const m of scene.marks) {
-            if (m._tag === "Rect" && typeof m.paint?.fill === "string") fills.add(m.paint.fill)
+            if (m._tag === "Rect" && typeof m.paint?.fill === "string") {
+              fills.add(m.paint.fill)
+            }
           }
         }
-        if (prepared === 0 || calls !== prepared) {
-          return yield* broken({ d, frames }, `${calls} measures for ${frames + 1} frames, ${prepared} for the first`)
+        if (once === 0 || calls !== once) {
+          return yield* broken({ d, frames }, `${calls} measures for ${frames + 1} frames, ${once} for one`)
         }
         if (fills.size < 2) return yield* broken({ d, frames, marks: first.marks.length }, `the fill never changes`)
         if (timeline.manifest().dynamic) return yield* broken({ d, frames }, "a paint-only signal made it dynamic")

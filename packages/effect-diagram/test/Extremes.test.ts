@@ -8,7 +8,6 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Look from "effect-diagram/Look"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -142,7 +141,7 @@ const draw = (type: Diagram.Any | Diagram.Drawable<unknown>, model: unknown, wid
 /** A drawing of a 20 by 20 px scene with given marks and named points, or another size. */
 const given = (marks: ReadonlyArray<unknown>, more: Partial<Scene.Scene> = {}): Diagram.Drawable<unknown> => ({
   name: "given",
-  drawing: () => Kernel.done({ ...Scene.empty(20, 20), marks: marks as ReadonlyArray<Scene.Mark>, ...more }),
+  drawing: () => Effect.succeed({ ...Scene.empty(20, 20), marks: marks as ReadonlyArray<Scene.Mark>, ...more }),
   forms: [],
   engines: []
 })

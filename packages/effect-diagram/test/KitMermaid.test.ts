@@ -5,7 +5,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Diagram from "effect-diagram/Diagram"
 import * as Grammar from "effect-diagram/Grammar"
-import * as Kernel from "effect-diagram/Kernel"
 import * as R from "effect-diagram/kit/Mermaid"
 import * as M from "effect-diagram/kit/Model"
 import * as Mermaid from "effect-diagram/Mermaid"
@@ -15,6 +14,7 @@ import { mermaid as packet } from "effect-diagram/types/packet/mermaid"
 import { Sankey } from "effect-diagram/types/sankey"
 import { Treemap } from "effect-diagram/types/treemap"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Formatter from "effect/Formatter"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -33,7 +33,7 @@ type Model = typeof Model.Type
 /** A type that holds one field of each kind, and draws nothing. */
 const Fields = Diagram.make(Model, {
   name: "fields",
-  drawing: () => Kernel.done(Scene.empty(10, 10)),
+  drawing: () => Effect.succeed(Scene.empty(10, 10)),
   guide: { use: "Front-matter fields.", avoid: "Drawing.", example: {} }
 })
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as Data from "effect-diagram/Data"
 import * as Diagram from "effect-diagram/Diagram"
-import * as Kernel from "effect-diagram/Kernel"
 import * as Part from "effect-diagram/Part"
 import * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
@@ -47,7 +46,7 @@ const Rows = Diagram.make(
   }),
   {
     name: "rows",
-    drawing: () => Kernel.done({ ...Scene.empty(0, 0), type: "rows" }),
+    drawing: () => Effect.succeed({ ...Scene.empty(0, 0), type: "rows" }),
     guide: { use: "Rows.", avoid: "Anything else.", example: { rows: [] } }
   }
 )

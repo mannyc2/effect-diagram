@@ -12,12 +12,12 @@ import type * as Fit from "@effect-diagram/core/Fit"
 import * as D from "@effect-diagram/core/kit/Draw"
 import * as Kit from "@effect-diagram/core/kit/Graph"
 import { kidsOf } from "@effect-diagram/core/kit/Tree"
-import * as Kernel from "@effect-diagram/doc/Kernel"
 import * as Problem from "@effect-diagram/doc/Problem"
 import * as Layout from "@effect-diagram/layout/Layout"
 import type * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import type { TreeView } from "./model.ts"
@@ -58,7 +58,7 @@ export const describe = (model: TreeView): string => {
  * Each note on its entry's row, in a column after the widest name, wrapped at `wide` and `margin` from the right;
  * icons said omitted.
  */
-const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.DrawEnv, wide: number, margin: number) => {
+const finish = (scene: Scene.Scene, model: TreeView, context: Diagram.DrawAttempt, wide: number, margin: number) => {
   const rows = new Map<string | undefined, Scene.Rect>()
   for (const m of scene.marks) if (m._tag === "Rect" && m.role === "node") rows.set(m.part, m)
   const right = Math.max(0, ...globalThis.Array.from(rows.values(), (r) => r.x + r.width))
@@ -137,7 +137,7 @@ export const drawing: Diagram.Drawing<TreeView> = (model, context) => {
     const h = (s?: string) => (s === undefined ? 0 : context.measure({ text: s, font, maxWidth: wide }).height + 4)
     return { sizes: new Map(Array.map(model.entries, (e) => [`entries/${e.id}`, [24, h(e.note)]])) }
   }
-  return Kernel.map(
+  return Effect.map(
     Kit.draw(spec, { ...context, look }, arrange),
     (scene) => finish(scene, model, context, wide, margin)
   )

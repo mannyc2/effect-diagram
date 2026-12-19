@@ -33,7 +33,7 @@ const Slow = Diagram.make(ToyModel, {
   drawing: (model) => {
     const title = model.title ?? ""
     const scene = (said: string) => ({ ...Scene.empty(100, 40), title: `${title}${said}` })
-    return Kernel.make<{ i: number; half?: Scene.Scene }, Scene.Scene>({
+    return Kernel.cooperative<{ i: number; half?: Scene.Scene }, Scene.Scene>({
       init: () => ({ i: 0 }),
       step: (state, budget) => {
         stepped.set(title, (stepped.get(title) ?? 0) + 1)

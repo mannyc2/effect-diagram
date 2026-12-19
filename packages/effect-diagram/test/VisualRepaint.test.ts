@@ -11,11 +11,11 @@ import * as Signal from "effect-diagram/Signal"
 import * as Text from "effect-diagram/Text"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Inspectable from "effect/Inspectable"
 import * as Option from "effect/Option"
-import * as Result from "effect/Result"
 
-const prepared = (v: Visual.Visual) => Result.getOrThrow(Visual.prepareSync(v, { measure: Text.measureBuiltin }))
+const prepared = (v: Visual.Visual) => Visual.prepare(v, { measure: Text.measureBuiltin })
 const box = (fill: string) => Visual.rect({ width: 20, height: 10, fill })
 const fills = (scene: Scene.Scene) => Array.map(scene.marks, (m) => [m.id, m.paint?.fill])
 const markOf = (scene: Scene.Scene, id: string) => Array.findFirst(scene.marks, (m) => m.id === id)
@@ -41,61 +41,65 @@ describe("Visual.repaint", () => {
       Visual.withRelations([Visual.surround([a, b], { label: "both" })])
     )
 
-  it("draws a paint-only change at the prepared layout as preparing it afresh draws it", () => {
-    const next = card("#3050d0", "#d03030", 0.25)
-    const out = Visual.repaint(prepared(card("#ffffff", "#000000", 1)), next)
-    expect(Option.getOrThrow(out)).toEqual(prepared(next).scene)
-  })
+  it.effect("draws a paint-only change at the prepared layout as preparing it afresh draws it", () =>
+    Effect.gen(function*() {
+      const next = card("#3050d0", "#d03030", 0.25)
+      const out = Visual.repaint(yield* prepared(card("#ffffff", "#000000", 1)), next)
+      expect(Option.getOrThrow(out)).toEqual((yield* prepared(next)).scene)
+    }))
 
-  it("gives None for a change that lays out anew, or a preparation not made by prepare", () => {
-    const base = prepared(card("#ffffff", "#000000", 1))
-    expect(Option.isNone(Visual.repaint(base, Visual.pad(card("#ffffff", "#000000", 1), 2)))).toBe(true)
-    // A preparation no Stage 1 made: a scene standing as one, as a diagram's drawing stands.
-    const plain: Visual.PreparedVisual = {
-      [Visual.PreparedTypeId]: Visual.PreparedTypeId,
-      scene: base.scene,
-      size: base.size,
-      boxOf: base.boxOf,
-      toJSON: () => ({ _id: "PreparedVisual" }),
-      [Inspectable.NodeInspectSymbol]: () => ({ _id: "PreparedVisual" })
-    }
-    expect(Option.isNone(Visual.repaint(plain, card("#3050d0", "#000000", 1)))).toBe(true)
-  })
-
-  it("repaints a backdrop's host and its backdrop by the numbers layout gives them, the backdrop first", () => {
-    const backed = (host: string, back: string) => Visual.withBackdrop(box(host), Visual.rect({ fill: back }))
-    const out = Visual.repaint(prepared(backed("#ff0000", "#ffffff")), backed("#0000ff", "#eeeeee"))
-    expect(fills(Option.getOrThrow(out))).toEqual([["v.0", "#eeeeee"], ["v.1", "#0000ff"]])
-  })
-
-  it("does not mutate prepared extra surround frames or their targets across repaints", () => {
-    const x = Visual.ref("x")
-    const y = Visual.ref("y")
-    const labelVisual = Visual.withOverlay(
-      Visual.text("grp"),
-      [Visual.connect(x.right, y.left, { stroke: "edge" })]
-    )
-    const make = (fill: string) =>
-      Visual.row([box(fill).pipe(Visual.bind(x)), box(fill).pipe(Visual.bind(y))], { gap: 20 }).pipe(
-        Visual.withRelations([Visual.surround([x, y], { label: labelVisual })])
-      )
-    const base = prepared(make("#ff0000"))
-    // Deeply freeze the prepared object tree (including internal Laid nodes and their targets) to prove zero mutation.
-    const seen = new Set<unknown>()
-    const deepFreeze = (u: unknown): void => {
-      if (typeof u !== "object" || u === null || seen.has(u)) return
-      seen.add(u)
-      if (!(u instanceof Map) && !(u instanceof Set) && !ArrayBuffer.isView(u)) {
-        Object.freeze(u)
-        for (const k of Reflect.ownKeys(u)) deepFreeze(Reflect.get(u, k))
+  it.effect("gives None for a change that lays out anew, or a preparation not made by prepare", () =>
+    Effect.gen(function*() {
+      const base = yield* prepared(card("#ffffff", "#000000", 1))
+      expect(Option.isNone(Visual.repaint(base, Visual.pad(card("#ffffff", "#000000", 1), 2)))).toBe(true)
+      // A preparation no Stage 1 made: a scene standing as one, as a diagram's drawing stands.
+      const plain: Visual.PreparedVisual = {
+        [Visual.PreparedTypeId]: Visual.PreparedTypeId,
+        scene: base.scene,
+        size: base.size,
+        boxOf: base.boxOf,
+        toJSON: () => ({ _id: "PreparedVisual" }),
+        [Inspectable.NodeInspectSymbol]: () => ({ _id: "PreparedVisual" })
       }
-    }
-    deepFreeze(base)
-    const r1 = Option.getOrThrow(Visual.repaint(base, make("#00ff00")))
-    const r2 = Option.getOrThrow(Visual.repaint(base, make("#0000ff")))
-    expect(r1).toEqual(prepared(make("#00ff00")).scene)
-    expect(r2).toEqual(prepared(make("#0000ff")).scene)
-  })
+      expect(Option.isNone(Visual.repaint(plain, card("#3050d0", "#000000", 1)))).toBe(true)
+    }))
+
+  it.effect("repaints a backdrop's host and its backdrop by the numbers layout gives them, the backdrop first", () =>
+    Effect.gen(function*() {
+      const backed = (host: string, back: string) => Visual.withBackdrop(box(host), Visual.rect({ fill: back }))
+      const out = Visual.repaint(yield* prepared(backed("#ff0000", "#ffffff")), backed("#0000ff", "#eeeeee"))
+      expect(fills(Option.getOrThrow(out))).toEqual([["v.0", "#eeeeee"], ["v.1", "#0000ff"]])
+    }))
+
+  it.effect("does not mutate prepared extra surround frames or their targets across repaints", () =>
+    Effect.gen(function*() {
+      const x = Visual.ref("x")
+      const y = Visual.ref("y")
+      const labelVisual = Visual.withOverlay(
+        Visual.text("grp"),
+        [Visual.connect(x.right, y.left, { stroke: "edge" })]
+      )
+      const make = (fill: string) =>
+        Visual.row([box(fill).pipe(Visual.bind(x)), box(fill).pipe(Visual.bind(y))], { gap: 20 }).pipe(
+          Visual.withRelations([Visual.surround([x, y], { label: labelVisual })])
+        )
+      const base = yield* prepared(make("#ff0000"))
+      // Deeply freeze the prepared object tree (including internal Laid nodes and their targets) to prove zero mutation.
+      const seen = new Set<unknown>()
+      const deepFreeze = (u: unknown): void => {
+        if (typeof u !== "object" || u === null || seen.has(u)) return
+        seen.add(u)
+        if (!(u instanceof Map) && !(u instanceof Set) && !ArrayBuffer.isView(u)) {
+          Object.freeze(u)
+          for (const k of Reflect.ownKeys(u)) deepFreeze(Reflect.get(u, k))
+        }
+      }
+      deepFreeze(base)
+      const r1 = Option.getOrThrow(Visual.repaint(base, make("#00ff00")))
+      const r2 = Option.getOrThrow(Visual.repaint(base, make("#0000ff")))
+      expect(r1).toEqual((yield* prepared(make("#00ff00"))).scene)
+      expect(r2).toEqual((yield* prepared(make("#0000ff"))).scene)
+    }))
 })
 
 describe("Visual.sameLayout", () => {
@@ -151,83 +155,97 @@ describe("Visual.sameLayout", () => {
 })
 
 describe("Motion.visualSignal: every frame drawn as its visual draws it (B1)", () => {
-  it("repaints an unnamed node by the id Visual gives it under a surround, which renumbers nothing it frames", () => {
-    const a = Visual.ref("a")
-    const b = Visual.ref("b")
-    const scoped = (fill: string, relations: ReadonlyArray<Visual.Relation>) =>
-      Visual.row([box(fill).pipe(Visual.bind(a)), box(fill).pipe(Visual.bind(b)), box(fill)], { gap: 8 }).pipe(
-        Visual.withRelations(relations)
-      )
-    const framed = (fill: string) => scoped(fill, [Visual.surround([a, b], { label: "pair" })])
-    // The unnamed box is the row's third child, the row the scope's first: v.0.2, framed or not.
-    expect(Option.isSome(markOf(prepared(framed("#d03030")).scene, "v.0.2"))).toBe(true)
-    expect(Option.isSome(markOf(prepared(scoped("#d03030", [])).scene, "v.0.2"))).toBe(true)
-    const clip = Motion.visualSignal(ms, (t) => framed(t < 500 ? "#d03030" : "#3050d0"), { props: "paint-only" })
-    expect(Option.map(markOf(last(clip), "v.0.2"), (m) => m.paint?.fill)).toEqual(Option.some("#3050d0"))
-  })
+  it.effect("repaints an unnamed node by the id Visual gives it under a surround, which renumbers nothing it frames", () =>
+    Effect.gen(function*() {
+      const a = Visual.ref("a")
+      const b = Visual.ref("b")
+      const scoped = (fill: string, relations: ReadonlyArray<Visual.Relation>) =>
+        Visual.row([box(fill).pipe(Visual.bind(a)), box(fill).pipe(Visual.bind(b)), box(fill)], { gap: 8 }).pipe(
+          Visual.withRelations(relations)
+        )
+      const framed = (fill: string) => scoped(fill, [Visual.surround([a, b], { label: "pair" })])
+      // The unnamed box is the row's third child, the row the scope's first: v.0.2, framed or not.
+      expect(Option.isSome(markOf((yield* prepared(framed("#d03030"))).scene, "v.0.2"))).toBe(true)
+      expect(Option.isSome(markOf((yield* prepared(scoped("#d03030", []))).scene, "v.0.2"))).toBe(true)
+      const clip = yield* Motion.visualSignal(ms, (t) => framed(t < 500 ? "#d03030" : "#3050d0"), {
+        props: "paint-only"
+      })
+      expect(Option.map(markOf(last(clip), "v.0.2"), (m) => m.paint?.fill)).toEqual(Option.some("#3050d0"))
+    }))
 
-  it("repaints a node whose number a bulk leaf's mark spells, under the #n Visual draws it apart with", () => {
-    const spelled: Scene.Mark = { _tag: "Rect", id: "v.1", role: "node", x: 0, y: 0, width: 4, height: 4 }
-    const bulk = Visual.marks({ key: "b", version: 1, size: { width: 4, height: 4 }, data: [0], encode: () => spelled })
-    const clip = Motion.visualSignal(ms, (t) => Visual.row([bulk, box(t < 500 ? "#d03030" : "#3050d0")]), {
-      props: "paint-only"
-    })
-    expect(fills(last(clip))).toEqual([["v.1", undefined], ["v.1#2", "#3050d0"]])
-  })
-
-  it("draws a scene brought in with the paint each frame gives it", () => {
-    const sceneOf = (fill: string): Scene.Scene => ({
-      ...Scene.empty(20, 10),
-      marks: [{ _tag: "Rect", id: "s", role: "node", x: 0, y: 0, width: 20, height: 10, paint: { fill } }]
-    })
-    const clip = Motion.visualSignal(ms, (t) => Visual.fromScene(sceneOf(t < 500 ? "#d03030" : "#3050d0")))
-    expect(fills(last(clip))).toEqual([["s", "#3050d0"]])
-  })
-
-  it("draws a bulk leaf's marks from the data each frame gives it, a datum's fill too", () => {
-    const encode = (d: { readonly fill: string }): Scene.Mark => ({
-      _tag: "Rect",
-      id: "d",
-      role: "node",
-      x: 0,
-      y: 0,
-      width: 4,
-      height: 4,
-      paint: { fill: d.fill }
-    })
-    const size = { width: 4, height: 4 }
-    const clip = Motion.visualSignal(
-      ms,
-      (t) => Visual.marks({ key: "b", version: 1, size, data: [{ fill: t < 500 ? "#d03030" : "#3050d0" }], encode })
-    )
-    expect(fills(last(clip))).toEqual([["d", "#3050d0"]])
-  })
-
-  it("lays out a frame whose relation's options change: a distribute's spacing", () => {
-    const a = Visual.ref("a")
-    const b = Visual.ref("b")
-    const clip = Motion.visualSignal(
-      ms,
-      (t) =>
-        Visual.canvas([box("#d03030").pipe(Visual.withId("a"), Visual.bind(a)), box("#d03030").pipe(Visual.bind(b))])
-          .pipe(Visual.withRelations([Visual.distribute("horizontal", [a, b], { spacing: t < 500 ? 10 : 40 })]))
-    )
-    const x = Option.flatMap(markOf(last(clip), "b"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
-    expect(x).toEqual(Option.some(60))
-  })
-
-  it("lays out a frame whose custom layout's solve is swapped under the same key and version", () => {
-    const at = (x: number) => () => ({ size: { width: 80, height: 10 }, positions: new Map([["x", { x, y: 0 }]]) })
-    const left = at(0)
-    const right = at(60)
-    const clip = Motion.visualSignal(ms, (t) =>
-      Visual.customLayout({
-        key: "k",
+  it.effect("repaints a node whose number a bulk leaf's mark spells, under the #n Visual draws it apart with", () =>
+    Effect.gen(function*() {
+      const spelled: Scene.Mark = { _tag: "Rect", id: "v.1", role: "node", x: 0, y: 0, width: 4, height: 4 }
+      const bulk = Visual.marks({
+        key: "b",
         version: 1,
-        children: [{ id: "x", visual: box("#d03030").pipe(Visual.withId("x")) }],
-        solve: t < 500 ? left : right
-      }))
-    const x = Option.flatMap(markOf(last(clip), "x"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
-    expect(x).toEqual(Option.some(60))
-  })
+        size: { width: 4, height: 4 },
+        data: [0],
+        encode: () => spelled
+      })
+      const clip = yield* Motion.visualSignal(ms, (t) => Visual.row([bulk, box(t < 500 ? "#d03030" : "#3050d0")]), {
+        props: "paint-only"
+      })
+      expect(fills(last(clip))).toEqual([["v.1", undefined], ["v.1#2", "#3050d0"]])
+    }))
+
+  it.effect("draws a scene brought in with the paint each frame gives it", () =>
+    Effect.gen(function*() {
+      const sceneOf = (fill: string): Scene.Scene => ({
+        ...Scene.empty(20, 10),
+        marks: [{ _tag: "Rect", id: "s", role: "node", x: 0, y: 0, width: 20, height: 10, paint: { fill } }]
+      })
+      const clip = yield* Motion.visualSignal(ms, (t) => Visual.fromScene(sceneOf(t < 500 ? "#d03030" : "#3050d0")))
+      expect(fills(last(clip))).toEqual([["s", "#3050d0"]])
+    }))
+
+  it.effect("draws a bulk leaf's marks from the data each frame gives it, a datum's fill too", () =>
+    Effect.gen(function*() {
+      const encode = (d: { readonly fill: string }): Scene.Mark => ({
+        _tag: "Rect",
+        id: "d",
+        role: "node",
+        x: 0,
+        y: 0,
+        width: 4,
+        height: 4,
+        paint: { fill: d.fill }
+      })
+      const size = { width: 4, height: 4 }
+      const clip = yield* Motion.visualSignal(
+        ms,
+        (t) => Visual.marks({ key: "b", version: 1, size, data: [{ fill: t < 500 ? "#d03030" : "#3050d0" }], encode })
+      )
+      expect(fills(last(clip))).toEqual([["d", "#3050d0"]])
+    }))
+
+  it.effect("lays out a frame whose relation's options change: a distribute's spacing", () =>
+    Effect.gen(function*() {
+      const a = Visual.ref("a")
+      const b = Visual.ref("b")
+      const clip = yield* Motion.visualSignal(
+        ms,
+        (t) =>
+          Visual.canvas([box("#d03030").pipe(Visual.withId("a"), Visual.bind(a)), box("#d03030").pipe(Visual.bind(b))])
+            .pipe(Visual.withRelations([Visual.distribute("horizontal", [a, b], { spacing: t < 500 ? 10 : 40 })]))
+      )
+      const x = Option.flatMap(markOf(last(clip), "b"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+      expect(x).toEqual(Option.some(60))
+    }))
+
+  it.effect("lays out a frame whose custom layout's solve is swapped under the same key and version", () =>
+    Effect.gen(function*() {
+      const at = (x: number) => () => ({ size: { width: 80, height: 10 }, positions: new Map([["x", { x, y: 0 }]]) })
+      const left = at(0)
+      const right = at(60)
+      const clip = yield* Motion.visualSignal(ms, (t) =>
+        Visual.customLayout({
+          key: "k",
+          version: 1,
+          children: [{ id: "x", visual: box("#d03030").pipe(Visual.withId("x")) }],
+          solve: t < 500 ? left : right
+        }))
+      const x = Option.flatMap(markOf(last(clip), "x"), (m) => (m._tag === "Rect" ? Option.some(m.x) : Option.none()))
+      expect(x).toEqual(Option.some(60))
+    }))
 })

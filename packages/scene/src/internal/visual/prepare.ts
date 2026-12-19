@@ -14,7 +14,6 @@ import * as Inspectable from "effect/Inspectable"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
-import * as Result from "effect/Result"
 import { isLayoutError, LayoutError } from "../../Solver.ts"
 import type * as Look from "../look/lookTypes.ts"
 import { boxed, finite } from "../scene/outline.ts"
@@ -202,21 +201,6 @@ export const prepare = (node: N.Node, input: Input): Effect.Effect<Prepared, Lay
   Effect.gen(() => staged(node, input)).pipe(
     Effect.catchDefect((e) => (isLayoutError(e) ? Effect.fail(e) : Effect.die(e)))
   )
-
-/** A preparation run with no Effect: a custom layout whose solve is one fails it with `SolverFailed`. */
-export const prepareSync = (node: N.Node, input: Input): Result.Result<Prepared, LayoutError> =>
-  Result.try({
-    try: () => {
-      const out = staged(node, input).next()
-      if (out.done === true) return out.value
-      const detail = "a customLayout whose solve is an Effect needs Visual.prepare or Visual.compile"
-      throw new LayoutError({ reason: "SolverFailed", node: node._tag, dimensions: [], owners: [], detail })
-    },
-    catch: (e) => {
-      if (isLayoutError(e)) return e
-      throw e
-    }
-  })
 
 /** How far a scene reaches from the centre of its size along a unit direction, by its marks' boxes. */
 export const envelopeOf = (

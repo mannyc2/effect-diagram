@@ -49,8 +49,11 @@ export interface MorphOptions {
   /** The shortest segment a closed outline is cut to when two shapes differ, in world px (2 unless given). */
   readonly resample?: number | undefined
   /**
-   * Keeps a text's colour at a WCAG contrast of at least `min` against the fill under it, by `hold` or `crossfade`; a
-   * palette token's colour as the light palette reads it and as the dark does.
+   * Keeps a text's colour at a WCAG contrast of at least `min` against the fill under it; a palette token's colour as
+   * the light palette reads it and as the dark does. `hold` draws the text once, its colour taken toward black or white
+   * on its own side of the fill as far as it must be; `crossfade` draws it in each of its colours, one over another, at
+   * shares that keep them legible together. A text that goes from darker than its fill to lighter turns once, at one
+   * moment: no colour between the two could be read there.
    */
   readonly contrast?: { readonly min: number; readonly policy: "hold" | "crossfade" } | undefined
   /** Poses held throughout the blend, by part or mark id: a dragged part stays where it is held. */

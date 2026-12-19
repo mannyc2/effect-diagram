@@ -320,7 +320,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
     `anchor`, `pinnedPoses`, the `resample` floor, OKLCH two-way, and a transition's token colours blended in one mark).
     Premultiplied OKLab is `Color.mixMany`, held by spec 02's `mixOklabAgrees` and `mixContinuous`.
   - **Deferred to v2.1:** what "Landed" below records as differing (`match: "shape"`, a zero-alloc `blendInto`, N-way
-    OKLCH, `pinnedPoses` blended toward), one engine under `Transition`, and a blended `pose` (both under "Open").
+    OKLCH, `pinnedPoses` blended toward), and a blended `pose` (under "Open").
 - [x] `@effect-diagram/motion` (Layer 3a) implemented with `Signal.sample`/integer `Tick`/`atFrame`, GSAP `Position` grammar, WAAPI `composite`/`overwrite`, Manim `lagRatio`/`passingFlash`/`circumscribe`/`spotlight`, prop-classified `visualSignal`, `Motion.gen`, `Motion.Preferences`, and scoped `Player` with per-channel velocity `interrupt`.
   - **Proved (M6).** The laws are `MotionLaws` (`packages/testing/src/testing/motionLaws.ts`), run by
     [`laws/motion.test.ts`](../packages/effect-diagram/test/laws/motion.test.ts).
@@ -372,15 +372,21 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
 - Fixed in M6: a `Transition` colour that changes to or from a palette token is blended in one mark. The frame's
   palette gains a `mix-…` token whose light and dark colours are mixed apart, as `Morph.between` does, and the
   contrast guard now holds such a text. A colour that reads as none (`none`, a gradient) still fades as two copies.
-- Deferred to v2.1: `Transition.between` still runs its own engine (`tween.ts`), not `Morph.between`, and still
-  draws a `~from` copy for a change it can't blend (a dash, a head, an effect, a gradient, a clip, a group whose pose
-  differs) (§1.3). One engine would change the frames of every transition, which nine test and law files pin by
-  `~from` (the `reducedCuts` law among them), so it is its own piece of work.
+- Closed in 3.0: one morph engine. `Transition.between` and `Morph.between` read a key's marks into the same slot
+  (`internal/morph/engine.ts`) and draw it by the same arithmetic, so at one share they draw a pair alike
+  ([`morph/engine.test.ts`](../packages/effect-diagram/test/morph/engine.test.ts)). A transition's texts whose words
+  change are now laid in the box the two mix to, as a blend's are. A transition still pairs marks its own way, draws the
+  later mark throughout, and draws a `~from` copy for a change no blend makes (a dash, a head, an effect, a gradient, a
+  clip): those frames are pinned by name (the `reducedCuts` law among them) and did not change.
 - Deferred to v2.1 (found in M6): neither `Morph.blend` nor `Transition` blends a mark's or a group's `pose`.
   A blend draws the heaviest state's pose, and a transition draws the later's from its first frame. A `transform`
   is blended (§3.3), and clips move marks through holder groups, so no shipped motion shows it.
-- Deferred to v2.1, a design call: `"crossfade"` can reach zero contrast, and `"hold"` jumps where the text turns
-  from darker than its fill to lighter. Neither can keep 4.5:1 all the way there.
+- Closed in 3.0: `"crossfade"` draws its texts one over another at shares that stand at the floor together, as opaque as
+  the one text is, where it could reach 1:1 before. `"hold"` takes a text toward the extreme on its own side of the
+  fill while that one can stand at the floor, so it turns only where its colour must cross the fill. A text that goes
+  from darker than its fill to lighter still turns once, at one moment, under either policy: any colour between would
+  read at 1:1 on the way. The guard also reads a text that names no fill in its palette's ink, and a token the two
+  scenes define apart.
 - Decided 2026-12-17 (`v2/lane-g2-green`): a text that fades in or out is held to the contrast floor at its steady
   state, not at the opacity it ramps through, for a text nearly transparent can stand at no floor. The guard
   (`Morph.blend`/`between` and `Transition`, `contrast: { min, policy }`) reads an entering or leaving text, and each
@@ -390,8 +396,8 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   pops at its end. A text that ends under 4.5:1 is not hidden by this: `Scene.lint` reports it, and G2's check reads
   it whole on every frame ([`MorphFading.test.ts`](../packages/effect-diagram/test/MorphFading.test.ts),
   [`golden/g2.test.ts`](../packages/effect-diagram/test/golden/g2.test.ts)). A text on both ends is still read as
-  drawn, at its opacity (`contrastNeverBelowLaw`). A `Transition` text drawn as two copies (a change no blend makes)
-  is still read as drawn.
+  drawn, at its opacity (`contrastNeverBelowLaw`). Since 3.0 a `Transition` text drawn as two copies (a change no blend
+  makes) has each copy read whole too.
 - Decided 2026-12-17 (`v2/lane-g2-green`): `Motion.audit` leaves out of the safe-area check the text off a subject
   that a camera zooms in on. The rule applies while a camera framing names (`focus`) rests at or flies to a zoom over
   1, from its start till the next camera, or till a show's fresh camera has eased it home. The subject's own text (it

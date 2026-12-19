@@ -7,7 +7,7 @@
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
 import * as Option from "effect/Option"
-import { avg, sameText, widest } from "./marks.ts"
+import { meanOf, sameText, widest } from "./marks.ts"
 
 type Mark = Scene.Mark
 
@@ -44,16 +44,19 @@ export const kindsOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArr
 /** A text's box as Scene measures it (`Scene.bounds`), before its transform and clip. */
 const boxOf = (t: Scene.Text) => Scene.bounds([{ ...t, transform: undefined, clip: undefined }])
 
-/** The weighted mean of the held texts' boxes, never under 0 wide or tall (as a curve past an end shrinks a box). */
-export const mixedBox = (present: ReadonlyArray<Held>) => {
-  const boxes = Array.flatMap(present, ([m, w]) => (m._tag === "Text" ? [[boxOf(m), w] as const] : []))
-  const mean = (get: (b: Scene.Box) => number) => avg(boxes, get, 0)
-  return Scene.box(
-    mean((b) => b.x),
-    mean((b) => b.y),
-    Math.max(0, mean((b) => b.width)),
-    Math.max(0, mean((b) => b.height))
-  )
+/** Each held text's box, read once for `mixedBox`: left, top, width and height. */
+export const boxesOf = (present: ReadonlyArray<Held>): ReadonlyArray<ReadonlyArray<number>> =>
+  Array.map(present, ([m]) => {
+    const b = m._tag === "Text" ? boxOf(m) : Scene.bounds([m])
+    return [b.x, b.y, b.width, b.height]
+  })
+
+const NOWHERE = [0, 0, 0, 0]
+
+/** The mean of boxes (`boxesOf`) by weight, never under 0 wide or tall (as a curve past an end shrinks a box). */
+export const mixedBox = (boxes: ReadonlyArray<ReadonlyArray<number>>, weights: ReadonlyArray<number>): Scene.Box => {
+  const b = meanOf(boxes, Array.makeBy(boxes.length, (j) => j), weights, NOWHERE)
+  return Scene.box(b[0] ?? 0, b[1] ?? 0, Math.max(0, b[2] ?? 0), Math.max(0, b[3] ?? 0))
 }
 
 /**

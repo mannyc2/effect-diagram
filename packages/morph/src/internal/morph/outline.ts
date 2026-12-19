@@ -16,7 +16,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 
 /** A contour of one shape against one of another: the points to move from and to, and whether the end closes. */
-export interface Paired {
+interface Paired {
   readonly from: ReadonlyArray<number>
   readonly to: ReadonlyArray<number>
   readonly closed: boolean
@@ -391,7 +391,7 @@ const retraced = (
  * both are cut to the larger count, and to at least `SEGMENTS` (held to one a `resample` px of the longer) when either
  * closes. None when either has no segment.
  */
-export const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paired | undefined => {
+const align = (ca: Scene.Contour, cb: Scene.Contour, resample = 2): Paired | undefined => {
   if (linesMeetLoops([ca, cb])) {
     const [from, to] = retraced([ca, cb], 0, resample) ?? []
     return from === undefined || to === undefined ? undefined : { from, to, closed: true }
@@ -446,9 +446,14 @@ const fitted = (
   const head = own[anchor] ?? own[lead]
   if (head === undefined) return undefined
   const pairs = Array.map(own, (c) => align(head, c, resample))
+  const whole = head.closed ? closedExplicitly(head.points) : head.points
   // Each pair may cut the anchor to its own count: cut every pair's to the most, then fit again.
-  const n = Array.reduce(pairs, 0, (most, q) => Math.max(most, q === undefined ? 0 : segmentsOf(q.from)))
-  const from = subdivide(head.closed ? closedExplicitly(head.points) : head.points, n)
+  const n = Array.reduce(
+    pairs,
+    segmentsOf(whole),
+    (most, q) => Math.max(most, q === undefined ? 0 : segmentsOf(q.from))
+  )
+  const from = subdivide(whole, n)
   const out: Array<Scene.Contour> = []
   for (const [i, c] of own.entries()) {
     const shaped = subdivide(c.closed && head.closed ? closedExplicitly(c.points) : c.points, n)
@@ -486,50 +491,4 @@ export const alignMany = (
     for (const [i, c] of own.entries()) out[i]?.push(contours[i] ?? c)
   }
   return Array.map(outlines, (o, i) => ({ contours: out[i] ?? [], fillRule: o.fillRule }))
-}
-
-/** Two outlines' contours paired in order, a missing one a point at its partner's centroid; none when one fails. */
-export const pairOutlines = (
-  oa: Scene.Outline,
-  ob: Scene.Outline,
-  resample?: number
-): ReadonlyArray<Paired> | undefined => {
-  const out: Array<Paired> = []
-  for (let k = 0; k < Math.max(oa.contours.length, ob.contours.length); k++) {
-    const ca = oa.contours[k]
-    const cb = ob.contours[k]
-    const q = ca !== undefined && cb !== undefined
-      ? align(ca, cb, resample)
-      : ca !== undefined
-      ? align(ca, collapsed(ca), resample)
-      : cb !== undefined
-      ? align(collapsed(cb), cb, resample)
-      : undefined
-    if (q === undefined) return undefined
-    out.push(q)
-  }
-  return out
-}
-
-/**
- * Point lists of as many numbers averaged by weight, number by number; the first of them when the weights sum to
- * nothing.
- */
-export const meanPoints = (
-  lists: Array.NonEmptyReadonlyArray<ReadonlyArray<number>>,
-  weights: ReadonlyArray<number>
-): ReadonlyArray<number> => {
-  // Plain loops: per point of every path of every blended frame (bench: the 20-node flowchart's frame 0.285 ms through
-  // `mixMarks`'s mean a point, 0.170 ms here).
-  const first = lists[0]
-  let total = 0
-  for (let j = 0; j < lists.length; j++) total += weights[j] ?? 0
-  if (total === 0) return first
-  const out: Array<number> = []
-  for (let i = 0; i < first.length; i++) {
-    let sum = 0
-    for (let j = 0; j < lists.length; j++) sum += (lists[j]?.[i] ?? 0) * (weights[j] ?? 0)
-    out.push(sum / total)
-  }
-  return out
 }

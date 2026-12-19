@@ -9,8 +9,8 @@
  * its transform and opacity mixed across the states that draw it (`groupsOf`).
  *
  * A blend runs every frame over scenes that stay the same, so it is made in two stages. The first reads the scenes
- * into a `BlendPlan`: marks keyed and paired, shapes brought to one outline, transforms taken apart, colours read to
- * OKLab. The second is arithmetic over the plan at the weights given. Plain.
+ * into a `BlendPlan`: marks keyed, and each key's read by the engine a transition's pairs are read by (`engine.ts`).
+ * The second is arithmetic over the plan at the weights given. Plain.
  */
 import * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
@@ -18,32 +18,24 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as Record from "effect/Record"
-import { floored, identity, isShape, mixMarks, sameCounts } from "./marks.ts"
-import { type Apart, apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
-import { alignMany, fitsAsWritten, meanPoints } from "./outline.ts"
 import {
-  background,
-  type Contrast,
-  drawnAs,
-  floorOf,
-  guard,
-  type Guarded,
-  isLiteral,
-  mixColors,
-  mixShades,
-  mixSwatches,
-  namer,
-  type Paints,
-  paintsOf,
-  seen,
-  type Shades,
-  shadesOf,
-  type Space,
-  type Swatches,
-  swatchesOf,
-  tokenMix
-} from "./paint.ts"
-import { asCopy, asMain, crossfades, type Held, kindsOf, laidIn, mixedBox } from "./text.ts"
+  apartOf,
+  crossedAt,
+  type Frame,
+  frameOf,
+  guardedAt,
+  markAt,
+  placeOf,
+  type Reading,
+  type Shaping,
+  type Slot,
+  slotsIn,
+  weightsOf
+} from "./engine.ts"
+import { defined } from "./marks.ts"
+import { type Apart, apart, blendApart, ID, type TransformOptions } from "./matrix.ts"
+import { type Contrast, floorsOf, guard, type Guarded, namer, paintsOf, type Space } from "./paint.ts"
+import { asCopy, asMain, type Held } from "./text.ts"
 
 type Mark = Scene.Mark
 
@@ -74,8 +66,8 @@ const groupSlots = (
   for (const state of live) {
     for (const group of states[state]?.groups ?? []) {
       const held = byId.get(group.id)
-      if (held === undefined) byId.set(group.id, [[group, state]])
-      else if (Array.every(held, ([, i]) => i !== state)) held.push([group, state])
+      if (held === undefined) byId.set(group.id, [[defined(group), state]])
+      else if (Array.every(held, ([, i]) => i !== state)) held.push([defined(group), state])
     }
   }
   return Array.map(Array.fromIterable(byId.values()), (held) => {
@@ -100,21 +92,13 @@ const mixedGroup = (slot: GroupSlot, ws: ReadonlyArray<number>, options: Transfo
   return {
     ...first,
     ...(slot.apart !== undefined && {
-      transform: blendApart(slot.apart, weights, { ...options, anchor: slot.anchor })
+      transform: blendApart(slot.apart, weights, options, slot.anchor)
     }),
     ...(slot.fades && {
       opacity: Array.reduce(slot.groups, 0, (s, g, j) => s + (g.opacity ?? 1) * (weights[j] ?? 0)) / sum
     })
   }
 }
-
-/** Where among `states` the anchor state is: the first when it is none of them. */
-const placeOf = (states: ReadonlyArray<number>, anchor: number | undefined): number =>
-  Option.getOrElse(Array.findFirstIndex(states, (i) => i === (anchor ?? -1)), () => 0)
-
-/** The transforms of marks or groups taken apart, one with none standing still; none when none has one. */
-const apartOf = (list: ReadonlyArray<{ readonly transform?: Scene.Matrix | undefined }>): Apart | undefined =>
-  Array.some(list, (o) => o.transform !== undefined) ? apart(Array.map(list, (o) => o.transform ?? ID)) : undefined
 
 /** What a mark is matched by across states. */
 export type Match = "id" | "part" | "key" | "row" | "near"
@@ -193,378 +177,25 @@ const unionOrder = (
   return out
 }
 
-/** What a mark draws where it draws no paint, as a blend mixes it: clear. */
-const CLEAR = "transparent"
-
-/** What a text or an icon is filled with where its palette has no ink for it: black, SVG's own fill. */
-const BLACK = "#000000"
-
-/** Whether a paint value draws nothing: none named, or `none`. */
-const drawsNone = (v: string | undefined): boolean => v === undefined || v === "none"
-
 /**
- * The ink a mark is filled with where it names no fill, as the writers draw it (`describeMark`): its palette's `text`
- * for a text, `text2` for an icon; none for any other mark, which is filled with nothing there.
- */
-const inkOf = (mark: Mark): string | undefined =>
-  mark._tag === "Text" ? "text" : mark._tag === "Icon" ? "text2" : undefined
-
-/** An ink as a state draws it: its palette's token, or black where that palette lacks it. */
-const inkIn = (ink: string, state: number, paints: Paints): string =>
-  paints.swatchIn(state, ink) === undefined ? BLACK : ink
-
-/**
- * A paint some states draw and some draw none of, mixed with clear where none is drawn, each by its weight: the paint
- * fades in and out as premultiplied OKLab mixes `transparent` (spec 02 §3.3), never whole at the heavier side's turn.
- * A state drawing none that weighs nothing is left out, so either end draws that end's paint as it is; none where no
- * state that draws the paint weighs anything.
- */
-const fadedPaint = (
-  values: ReadonlyArray<string | undefined>,
-  weights: ReadonlyArray<number>,
-  states: ReadonlyArray<number>,
-  paints: Paints
-): string | undefined => {
-  const weighs = (i: number) => (weights[i] ?? 0) > 0
-  const kept = Array.filter(Array.makeBy(values.length, (i) => i), (i) => !drawsNone(values[i]) || weighs(i))
-  if (!Array.some(kept, (i) => !drawsNone(values[i]) && weighs(i))) return undefined
-  const [first] = kept
-  if (kept.length === 1 && first !== undefined) return values[first]
-  const read = Array.map(kept, (i) => values[i] === undefined || values[i] === "none" ? CLEAR : values[i] ?? CLEAR)
-  const ws = Array.map(kept, (i) => weights[i] ?? 0)
-  return Array.every(read, (v) => isLiteral(v, paints.isToken))
-    ? Option.getOrUndefined(mixColors(read, ws, "oklab"))
-    : tokenMix(read, Array.map(kept, (i) => states[i] ?? -1), ws, paints, "oklab")
-}
-
-/**
- * How one colour of a key blends, read once: the base's own at any weights; one some states draw none of, faded with
- * clear there (`fadedPaint`); palette tokens through the palettes of the states they are in; or written colours.
- */
-type Colour =
-  | { readonly _tag: "Own"; readonly own: string | undefined }
-  | {
-    readonly _tag: "Faded"
-    readonly own: string | undefined
-    readonly states: ReadonlyArray<number>
-    readonly values: ReadonlyArray<string | undefined>
-  }
-  | {
-    readonly _tag: "Tokens"
-    readonly own: string | undefined
-    readonly states: ReadonlyArray<number>
-    readonly swatches: Swatches
-  }
-  | {
-    readonly _tag: "Written"
-    readonly own: string | undefined
-    readonly states: ReadonlyArray<number>
-    readonly shades: Shades
-  }
-
-/** What reading a lineup's marks needs: how its states read paint, the options that shape it, and its colours so far. */
-interface Reading {
-  readonly states: ReadonlyArray<Scene.Scene>
-  readonly ranked: ReadonlyArray<number>
-  readonly options: Shaping
-  readonly paints: Paints
-  readonly colours: Map<string, Colour>
-}
-
-/**
- * How `values`, one for each of `states`, blend where the base draws `own`. Marks painted alike in the same states
- * share one `Colour`, so a frame mixes it once.
- */
-const colourOf = (
-  own: string | undefined,
-  named: ReadonlyArray<string | undefined>,
-  states: ReadonlyArray<number>,
-  ink: string | undefined,
-  { colours, paints }: Reading
-): Colour => {
-  const values = ink === undefined || Array.every(named, (v) => v === undefined)
-    ? named
-    : Array.map(named, (v, j) => v ?? inkIn(ink, states[j] ?? -1, paints))
-  const key = Array.join(Array.map([own, ...values, ...Array.map(states, String)], (v) => v ?? "\u0001"), "\u0000")
-  const known = colours.get(key)
-  if (known !== undefined) return known
-  const read = (): Colour => {
-    const same = Array.every(values, (v) => v === own)
-    if (same && (own === undefined || values.length < 2 || !paints.isToken(own))) return { _tag: "Own", own }
-    if (Array.some(values, drawsNone) && !Array.every(values, drawsNone)) return { _tag: "Faded", own, states, values }
-    if (same || !Array.every(values, (v) => isLiteral(v, paints.isToken))) {
-      const swatches = swatchesOf(values, states, paints)
-      return swatches === undefined ? { _tag: "Own", own } : { _tag: "Tokens", own, states, swatches }
-    }
-    return { _tag: "Written", own, states, shades: shadesOf(Array.map(values, (v) => v ?? "")) }
-  }
-  const made = read()
-  colours.set(key, made)
-  return made
-}
-
-/** One blend's frame: the weights, how it reads and names paint, and each colour it has mixed. */
-interface Frame {
-  readonly ws: ReadonlyArray<number>
-  readonly options: BlendOptions
-  readonly paints: Paints
-  readonly mixed: Map<Colour, string | undefined>
-}
-
-/** A colour at a frame's weights, mixed the first time the frame asks for it. */
-const colourAt = (colour: Colour, frame: Frame): string | undefined => {
-  if (colour._tag === "Own") return colour.own
-  if (frame.mixed.has(colour)) return frame.mixed.get(colour)
-  const { options, paints, ws } = frame
-  const weights = Array.map(colour.states, (i) => Math.max(0, ws[i] ?? 0))
-  const mix = (): string | undefined => {
-    switch (colour._tag) {
-      case "Faded":
-        return fadedPaint(colour.values, weights, colour.states, paints)
-      case "Tokens":
-        return mixSwatches(colour.swatches, weights, paints, options.space)
-      case "Written":
-        return Option.getOrUndefined(mixShades(colour.shades, weights, options.space))
-    }
-  }
-  const made = mix() ?? colour.own
-  frame.mixed.set(colour, made)
-  return made
-}
-
-/** How a key's paint blends: its colours, and the numbers each state's mark gives (none where no state gives one). */
-interface PaintSlot {
-  readonly base: Scene.Paint | undefined
-  readonly fill: Colour
-  readonly stroke: Colour
-  readonly strokeWidth: ReadonlyArray<number> | undefined
-  readonly dashOffset: ReadonlyArray<number> | undefined
-  readonly opacity: ReadonlyArray<number>
-}
-
-/**
- * Numbers of each present paint averaged; the anchor's discrete paint; written colours blended, and palette tokens
- * through the palettes of `states`, the state each present paint is in; a text's or an icon's fill that some states
- * name and some do not read in those as the ink it is drawn in there, its state's token or else black (`inkOf`); and a
- * paint that some states draw none of faded with clear there (`fadedPaint`).
- */
-const paintSlot = (
-  marks: ReadonlyArray<Mark>,
-  states: ReadonlyArray<number>,
-  base: Mark,
-  reading: Reading
-): PaintSlot => {
-  const numbers = (get: (p: Scene.Paint) => number | undefined, fb: number) =>
-    Array.some(marks, (m) => get(m.paint ?? {}) !== undefined)
-      ? Array.map(marks, (m) => get(m.paint ?? {}) ?? fb)
-      : undefined
-  const named = (get: (p: Scene.Paint) => string | undefined) => Array.map(marks, (m) => get(m.paint ?? {}))
-  return {
-    base: base.paint,
-    fill: colourOf(base.paint?.fill, named((p) => p.fill), states, inkOf(base), reading),
-    stroke: colourOf(base.paint?.stroke, named((p) => p.stroke), states, undefined, reading),
-    strokeWidth: numbers((p) => p.strokeWidth, 1),
-    dashOffset: numbers((p) => p.dashOffset, 0),
-    opacity: Array.map(marks, (m) => m.paint?.opacity ?? 1)
-  }
-}
-
-/** Each value by its weight, summed. */
-const summed = (values: ReadonlyArray<number>, weights: ReadonlyArray<number>): number =>
-  Array.reduce(values, 0, (s, v, j) => s + v * (weights[j] ?? 0))
-
-/** A key's paint at a frame's weights (`weights`, of the states that hold it). */
-const paintAt = (slot: PaintSlot, weights: ReadonlyArray<number>, frame: Frame): Scene.Paint => {
-  const sum = Number.sumAll(weights)
-  const over = sum > 0 ? sum : 1
-  const fill = colourAt(slot.fill, frame)
-  const stroke = colourAt(slot.stroke, frame)
-  return {
-    ...slot.base,
-    ...(fill !== undefined && { fill }),
-    ...(stroke !== undefined && { stroke }),
-    ...(slot.strokeWidth !== undefined && { strokeWidth: Math.max(0, summed(slot.strokeWidth, weights) / over) }),
-    ...(slot.dashOffset !== undefined && { dashOffset: summed(slot.dashOffset, weights) / over }),
-    // Opacity is presence: the weights of the states that hold the mark (all weights sum to one), times its own.
-    opacity: Number.clamp(summed(slot.opacity, weights), { minimum: 0, maximum: 1 })
-  }
-}
-
-/** Shapes of different kinds or counts as paths of one outline; the marks as they are otherwise. */
-const shaped = (marks: ReadonlyArray<Mark>, anchor: number, resample: number | undefined): ReadonlyArray<Mark> => {
-  if (!Array.every(marks, isShape) || marks.length < 2) return marks
-  const first = marks[0]
-  const alike = Array.every(marks, (m) => m._tag === first?._tag) &&
-    (first?._tag !== "Path" || Array.every(marks, (m) => m._tag === "Path" && sameCounts(m.outline, first.outline))) &&
-    inOrder(marks, anchor)
-  if (alike) return marks
-  const outlines = alignMany(Array.map(marks, (m) => Scene.outline(m)), anchor, resample)
-  if (outlines === undefined) return marks
-  return Array.map(
-    marks,
-    (m, i): Mark => isShape(m) ? { ...identity(m), _tag: "Path", outline: outlines[i] ?? Scene.outline(m) } : m
-  )
-}
-
-/**
- * Whether paths of one shape blend point by point as written: each closed contour winds as the anchor's does and fits
- * it best from its own start. A square written from another corner, or the other way round, is fitted first.
- */
-const inOrder = (marks: ReadonlyArray<Mark>, anchor: number): boolean => {
-  const a = marks[anchor]
-  if (a === undefined || a._tag !== "Path") return true
-  return Array.every(marks, (m) =>
-    m === a || m._tag !== "Path" ||
-    Array.every(m.outline.contours, (c, k) => {
-      const ca = a.outline.contours[k]
-      return ca === undefined || fitsAsWritten(ca, c)
-    }))
-}
-
-/** A text's contrast at each state that holds it, in the light palette and the dark. */
-type Ends = ReadonlyArray<readonly [number, number]>
-
-/** One key across the states that hold it: what its mark blends from at any weights, read once. */
-interface Slot {
-  /** Each state's mark, and the state it is in. */
-  readonly marks: ReadonlyArray<Mark>
-  readonly states: ReadonlyArray<number>
-  /** The heaviest state's mark, and it as a shape the others blend with. */
-  readonly main: Mark
-  readonly base: Mark
-  /** The marks `base` blends with, brought to its kind and shape, each with its place among `marks`. */
-  readonly peers: ReadonlyArray<readonly [Mark, number]>
-  readonly anchor: number
-  readonly apart: Apart | undefined
-  readonly paint: PaintSlot
-  /** A cross-faded key's kinds of text (`kindsOf`); none for any other. */
-  readonly kinds: ReadonlyArray<Slot>
-  readonly ends: Ends
-}
-
-/** A state's mark under a key, as `text.ts` reads it. */
-const heldAt = (slot: Pick<Slot, "marks" | "states">, weights: ReadonlyArray<number>): ReadonlyArray<Held> =>
-  Array.map(slot.marks, (m, j) => [m, weights[j] ?? 0, slot.states[j] ?? -1] as const)
-
-/**
- * Each state's own contrast for a text, at its opacity, against the fill under it there: its colour as that state's
- * palette reads it, a token's light and dark, and where it names no fill the ink it is drawn in.
- */
-const endsOf = (present: ReadonlyArray<Held>, { paints, states }: Reading): Ends =>
-  Array.flatMap(present, ([p, , i]) => {
-    const marks = states[i]?.marks ?? []
-    const under = background(marks, marks.indexOf(p), paints.isToken)
-    const bg = under === undefined ? undefined : paints.swatchIn(i, under)
-    const ink = inkOf(p)
-    const fill = p.paint?.fill ?? (ink === undefined ? undefined : inkIn(ink, i, paints))
-    const s = fill === undefined ? undefined : paints.swatchIn(i, fill)
-    const op = p.paint?.opacity ?? 1
-    return bg === undefined || s === undefined ? [] : [
-      [
-        seen(s.light, bg.light, op),
-        seen(s.dark ?? s.light, bg.dark ?? bg.light, op)
-      ] as const
-    ]
-  })
-
-/** The held marks of one key as a slot; none when no state holds it. */
-const slotOf = (present: ReadonlyArray<Held>, reading: Reading): Slot | undefined => {
-  const { options, ranked } = reading
-  const marks = Array.map(present, ([m]) => m)
-  const states = Array.map(present, ([, , i]) => i)
-  // The heaviest state that holds it, the earlier of two alike: the first of them in the states' rank.
-  const at = Option.match(Array.findFirst(ranked, (i) => states.includes(i)), {
-    onNone: () => -1,
-    onSome: (i) => states.indexOf(i)
-  })
-  const main = marks[at]
-  if (main === undefined) return undefined
-  const anchor = placeOf(states, options.anchor)
-  const shapes = shaped(marks, anchor, options.resample)
-  const base = shapes[at] ?? main
-  return {
-    marks,
-    states,
-    main,
-    base,
-    peers: Array.flatMap(
-      shapes,
-      (m, j) =>
-        m._tag === base._tag && (m._tag !== "Path" || base._tag !== "Path" || sameCounts(m.outline, base.outline))
-          ? [[m, j] as const]
-          : []
-    ),
-    anchor,
-    apart: apartOf(marks),
-    paint: paintSlot(shapes, states, base, reading),
-    kinds: crossfades(present) ? slotsIn(kindsOf(present), reading) : [],
-    ends: options.guarded && main._tag === "Text" ? endsOf(present, reading) : []
-  }
-}
-
-/** The slots of some keys' held marks, in order, without those no state holds. */
-const slotsIn = (keys: ReadonlyArray<ReadonlyArray<Held>>, reading: Reading): ReadonlyArray<Slot> =>
-  Array.flatMap(keys, (present) => {
-    const slot = slotOf(present, reading)
-    return slot === undefined ? [] : [slot]
-  })
-
-/** The transform a key's marks blend to, turns unwrapped about the anchor's; none when none has one. */
-const transformOf = (slot: Slot, weights: ReadonlyArray<number>, options: BlendOptions): Scene.Matrix | undefined =>
-  slot.apart === undefined ? undefined : blendApart(slot.apart, weights, { ...options, anchor: slot.anchor })
-
-/** The geometry a key's marks blend to; a path's point by point, for its peers are brought to its own counts. */
-const geometryOf = (slot: Slot, weights: ReadonlyArray<number>): Mark => {
-  const { base, peers } = slot
-  const paths = base._tag === "Path" ? Array.flatMap(peers, ([m]) => (m._tag === "Path" ? [m.outline] : [])) : []
-  if (base._tag !== "Path" || !Array.isArrayNonEmpty(paths)) {
-    return floored(mixMarks(base, Array.map(peers, ([m, j]) => [m, weights[j] ?? 0] as const)))
-  }
-  const ws = Array.map(peers, ([, j]) => weights[j] ?? 0)
-  return {
-    ...base,
-    outline: {
-      ...base.outline,
-      contours: Array.map(base.outline.contours, (c, k) => ({
-        ...c,
-        points: meanPoints(Array.map(paths, (o) => o.contours[k]?.points ?? c.points), ws)
-      }))
-    }
-  }
-}
-
-/**
- * One union key's mark: geometry, transform and paint blended across the states that hold it; the transform given
- * where it is blended across more than these (a cross-fade's, across all the key's texts).
+ * One union key's mark (`markAt`), posed as it is held where its part or id is pinned.
  */
 const blendKey = (
   slot: Slot,
   frame: Frame,
-  weights = weightsOf(slot, frame),
-  transform = transformOf(slot, weights, frame.options)
+  weights: ReadonlyArray<number>,
+  poses: BlendOptions["pinnedPoses"]
 ): Mark => {
-  const { base } = slot
-  const poses = frame.options.pinnedPoses
-  const pinned = poses?.get(base.part ?? base.id) ?? poses?.get(base.id)
-  return {
-    ...geometryOf(slot, weights),
-    paint: paintAt(slot.paint, weights, frame),
-    ...(transform !== undefined && { transform }),
-    ...(pinned !== undefined && { pose: pinned })
-  }
+  const m = markAt(slot, weights, frame)
+  const pinned = poses?.get(m.part ?? m.id) ?? poses?.get(m.id)
+  return pinned === undefined ? m : { ...m, pose: pinned }
 }
 
-/** The weights of the states that hold a key. */
-const weightsOf = (slot: Slot, frame: Frame): ReadonlyArray<number> => Array.map(slot.states, (i) => frame.ws[i] ?? 0)
-
 /**
- * A key's texts that cross-fade (`crossfades`): each kind of text (`kindsOf`) blended on its own, laid in the box the
- * key's texts mix to (`laidIn`) under the transform and in the paint they blend to, and drawn at its own presence, so
- * the box and its colour move through the mix as any mark's do while the words cross-fade in it, and either end is
- * that end's text alone. The one drawn most (the earlier of two alike) takes the key's id and what its heaviest text
- * draws (`asMain`); each other is a copy under a name no mark has (`next`), the more drawn named first, so two kinds
- * trade names only where they are drawn alike, in one box and one colour. Each is guarded as the key's texts are,
- * read at its steady state while its kind fades (the kind's presence, given with it).
+ * A key's texts that cross-fade (`crossedAt`), named: the one drawn most (the earlier of two alike) takes the key's id
+ * and what its heaviest text draws (`asMain`); each other is a copy under a name no mark has (`next`), the more drawn
+ * named first, so two kinds trade names only where they are drawn alike, in one box and one colour. Each is guarded as
+ * the key's texts are, read at its steady state while its kind fades (the kind's presence, given with it).
  */
 const crossfaded = (
   slot: Slot,
@@ -573,28 +204,18 @@ const crossfaded = (
   next: (id: string) => string
 ): ReadonlyArray<readonly [Mark, number]> => {
   const { main } = slot
-  const box = mixedBox(heldAt(slot, weights))
-  const transform = transformOf(slot, weights, frame.options)
-  const paint = paintAt(slot.paint, weights, frame)
-  const kinds = Array.flatMap(slot.kinds, (kind) => {
-    const own = weightsOf(kind, frame)
-    const m = blendKey(kind, frame, own, transform)
-    return m._tag === "Text"
-      ? [[{ ...laidIn(m, box), paint: { ...paint, opacity: m.paint?.opacity ?? 1 } }, Number.sumAll(own)] as const]
-      : []
-  })
-  const drawn = Array.map(kinds, ([m]) => m)
+  const drawn = crossedAt(slot, weights, frame)
   const most = Order.combine(
-    Order.flip(Order.mapInput(Order.Number, (j: number) => drawn[j]?.paint?.opacity ?? 1)),
+    Order.flip(Order.mapInput(Order.Number, (j: number) => drawn[j]?.mark.paint?.opacity ?? 1)),
     Order.Number
   )
   const names = new Map<number, string>()
   for (const [r, j] of Array.sort(Array.makeBy(drawn.length, (j) => j), most).entries()) {
     names.set(j, r === 0 ? main.id : next(main.id))
   }
-  return Array.map(drawn, (t, j) => {
+  return Array.map(drawn, ({ mark, presence }, j) => {
     const name = names.get(j) ?? main.id
-    return [name === main.id ? asMain(t, name, main) : asCopy(t, name), kinds[j]?.[1] ?? 1] as const
+    return [name === main.id ? asMain(mark, name, main) : asCopy(mark, name), presence] as const
   })
 }
 
@@ -621,33 +242,11 @@ const normalized = (weights: ReadonlyArray<number>, n: number): ReadonlyArray<nu
   return sum > 0 ? Array.map(ws, (w) => w / sum) : undefined
 }
 
-/**
- * A text's guard: the colours it blends from (a token as its state's palette reads it), by weight, and its floor in each
- * palette, from each state's own contrast (`endsOf`). None when none of its fills reads as a colour.
- */
-const guardedOf = (slot: Slot, weights: ReadonlyArray<number>, min: number, paints: Paints): Guarded | undefined => {
-  const read = Array.flatMap(heldAt(slot, weights), ([p, w, i]) => {
-    const fill = p.paint?.fill
-    return fill === undefined || paints.swatchIn(i, fill) === undefined ? [] : [[drawnAs(paints, i, fill), w] as const]
-  })
-  if (read.length === 0) return undefined
-  return {
-    colours: read,
-    floor: {
-      light: floorOf(min, Array.map(slot.ends, ([l]) => l)),
-      dark: floorOf(min, Array.map(slot.ends, ([, d]) => d))
-    }
-  }
-}
-
 // ── the plan ─────────────────────────────────────────────────────────────────────────────────────────
 
-/** The options a plan is read by; every other is read by the frame. */
-interface Shaping {
+/** The options a plan is read by: the engine's, and how marks match; every other is read by the frame. */
+interface Planning extends Shaping {
   readonly match: BlendOptions["match"]
-  readonly anchor: number | undefined
-  readonly resample: number | undefined
-  readonly guarded: boolean
 }
 
 /** The states as one order of their weights draws them: each key's slot in drawing order, and the scene's own fields. */
@@ -662,7 +261,7 @@ interface Lineup {
 
 /** A blend's first stage: some states' marks by key, under some options, and each lineup asked of them so far. */
 interface BlendPlan {
-  readonly shaping: Shaping
+  readonly shaping: Planning
   readonly lists: ReturnType<typeof keyed>
   readonly lineups: Map<string, Lineup>
 }
@@ -691,7 +290,7 @@ const LINEUPS = 8
 const sameMatch = (a: BlendOptions["match"], b: BlendOptions["match"]): boolean =>
   a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && Array.every(a, (k, i) => k === b[i]))
 
-const sameShaping = (a: Shaping, b: Shaping): boolean =>
+const sameShaping = (a: Planning, b: Planning): boolean =>
   a.anchor === b.anchor && a.resample === b.resample && a.guarded === b.guarded && sameMatch(a.match, b.match)
 
 /** The run a list of states ends at; none when one of them may be drawn over, so nothing read of it can be kept. */
@@ -708,7 +307,7 @@ const runOf = (states: ReadonlyArray<Scene.Scene>): Run | undefined => {
 }
 
 /** The plan of a blend of `states`, read the first time these states are blended so. */
-const planOf = (states: ReadonlyArray<Scene.Scene>, shaping: Shaping): BlendPlan => {
+const planOf = (states: ReadonlyArray<Scene.Scene>, shaping: Planning): BlendPlan => {
   const run = runOf(states)
   const known = run === undefined ? Option.none() : Array.findFirst(run.plans, (p) => sameShaping(p.shaping, shaping))
   if (Option.isSome(known)) return known.value
@@ -772,9 +371,9 @@ const blendMarks = (
   out: Array<Mark>,
   slots: ReadonlyArray<Slot>,
   states: ReadonlyArray<Scene.Scene>,
-  frame: Frame
+  frame: Frame,
+  { contrast, pinnedPoses }: BlendOptions
 ): void => {
-  const { contrast } = frame.options
   const texts = new Map<string, Guarded>()
   const next = namesFor(states)
   const drawn = new Set<string>()
@@ -784,15 +383,16 @@ const blendMarks = (
     drawn.add(m.id)
     out.push(m)
     if (contrast !== undefined && m._tag === "Text") {
-      const guarded = guardedOf(slot, weights, contrast.min, frame.paints)
+      const guarded = guardedAt(slot, weights, floorsOf(contrast.min, slot.ends), frame.paints)
       if (guarded !== undefined) texts.set(m.id, { ...guarded, presence })
     }
   }
   for (const slot of slots) {
     const weights = weightsOf(slot, frame)
     // How much of a key is drawn: under 1, it fades, and the guard reads its text at its steady state.
-    if (slot.kinds.length === 0) draw(blendKey(slot, frame, weights), slot, weights, Number.sumAll(weights))
-    else for (const [m, presence] of crossfaded(slot, weights, frame, next)) draw(m, slot, weights, presence)
+    if (slot.kinds.length === 0) {
+      draw(blendKey(slot, frame, weights, pinnedPoses), slot, weights, Number.sumAll(weights))
+    } else for (const [m, presence] of crossfaded(slot, weights, frame, next)) draw(m, slot, weights, presence)
   }
   if (contrast !== undefined && texts.size > 0) {
     const kept = guard(out, texts, contrast, frame.paints)
@@ -835,14 +435,14 @@ export const blendScene = (
   marks.length = 0
   if (into !== undefined) buffers.add(into)
   const { anchor, contrast, match, resample } = options
-  const plan = planOf(states, { match, anchor, resample, guarded: contrast !== undefined })
+  const plan = planOf(states, { match, anchor, resample, guarded: contrast !== undefined, presence: true })
   const { camera, defs, groups, live, palette, slots } = lineupOf(plan, states, ws, ranked)
   const mean = (get: (s: Scene.Scene) => number) =>
     Array.reduce(live, 0, (sum, i) => sum + get(states[i] ?? top) * (ws[i] ?? 0))
   const mixes = new Map<string, Scene.Swatch>()
-  blendMarks(marks, slots, states, { ws, options, paints: paintsOf(states, palette, mixes), mixed: new Map() })
+  blendMarks(marks, slots, states, frameOf(ws, options, paintsOf(states, palette, mixes)), options)
   return {
-    ...top,
+    ...defined(top),
     width: mean((s) => s.width),
     height: mean((s) => s.height),
     palette: mixes.size === 0 ? palette : { ...palette, ...Record.fromEntries(mixes) },

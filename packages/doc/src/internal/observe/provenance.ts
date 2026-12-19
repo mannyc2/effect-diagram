@@ -1,13 +1,13 @@
 /**
- * Reading what a sink kept: why a mark is where it is and looks as it does (`slice`), how each pass moved the boxes
- * (`passFrames`, `geometryDiff`), which look rules and caches did the work (`matchStats`), which scopes never closed
- * (`openScopes`), and whether a trace says what a test expects of it (`assertTrace`). Pure functions over entries, so a
+ * Reading what a sink kept: why a mark is where it is and looks as it does (`slice`), which look rules and caches did
+ * the work (`matchStats`), which scopes never closed (`openScopes`), and whether a trace says what a test expects of it (`assertTrace`). Pure functions over entries, so a
  * browser, a test and the dev tools all read a recording the same way.
  *
  * The slice is a backward walk over a causal graph (`effect/Graph`) made from the entries: a model part is drawn as
  * marks, a fitting rung lays out the passes after it, an engine's rounds converge to the pass they end in, a pass
- * places its boxes, a look rule styles the marks it matched, a detour routes its line, and a draw holds all of its
- * own. From the mark asked about, the walk follows every edge back to the draw and the model's parts.
+ * places its boxes, a look rule styles the marks it matched, a detour routes its line, a draw holds all of its own, and
+ * a seed drew the model a law's or a soak's draw is of. From the mark asked about, the walk follows every edge back to
+ * the draw, its seed and the model's parts.
  */
 import * as Array from "effect/Array"
 import * as Graph from "effect/Graph"
@@ -19,7 +19,8 @@ import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as String from "effect/String"
-import { type Attrs, Box, type Entry, type Event, type Tag } from "./types.ts"
+import { entriesOf, type Recording, type Seeded, seedsOf } from "./seeds.ts"
+import type { Attrs, Entry, Event, Tag } from "./types.ts"
 
 // ── The causal slice ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -33,7 +34,8 @@ export const StepKind = /*#__PURE__*/ Schema.Literals([
   "engine",
   "detour",
   "cache",
-  "draw"
+  "draw",
+  "seed"
 ])
 export type StepKind = typeof StepKind.Type
 
@@ -86,6 +88,8 @@ interface Building {
   readonly byKey: Map<string, Graph.NodeIndex>
   readonly whys: Map<string, Set<string>>
   readonly parts: Map<string, Graph.NodeIndex>
+  /** Of which seed an entry is, or none (`seedsOf`). */
+  readonly seedOf: (entry: Entry) => Seeded | undefined
 }
 
 const nodeOf = (b: Building, node: Node): Graph.NodeIndex => {
@@ -170,6 +174,8 @@ const entryNode = (b: Building, entry: Entry, kind: StepKind, label: string, det
  * sink each keep their own, and a draw's wide event ends it.
  */
 interface Scope {
+  /** The entry the scope began with: what says where its draw was made, when the recording holds no end of it. */
+  readonly first: Entry
   /** The last pass of each stage, which the next one of that stage refines. */
   readonly lastPass: Map<string, Graph.NodeIndex>
   /** The engines' last rounds since the last pass, which converge to the next. */
@@ -192,6 +198,7 @@ const scopeOf = (walk: Walk, entry: Entry): Scope => {
   const known = walk.get(key)
   if (known !== undefined) return known
   const made: Scope = {
+    first: entry,
     lastPass: new Map(),
     engines: new Map(),
     pending: [],
@@ -295,10 +302,25 @@ const addCache = (b: Building, entry: Entry, e: Case<"CacheOp">): void => {
   edge(b, cache, markOf(b, e.key), e.op === "hit" || e.op === "clone" ? "reused" : e.op)
 }
 
+/** The seed the model `entry` drew was drawn from, when the recording says one, as the cause of each of `drawn`. */
+const addSeed = (b: Building, entry: Entry, drawn: ReadonlyArray<Graph.NodeIndex>): void => {
+  const seeded = b.seedOf(entry)
+  if (seeded === undefined) return
+  const seed = nodeOf(b, {
+    key: `seed:${seeded.seed}|${seeded.law ?? ""}|${seeded.type ?? ""}`,
+    kind: "seed",
+    label: `seed ${seeded.seed}`,
+    seq: undefined,
+    detail: { ...seeded }
+  })
+  for (const node of drawn) edge(b, seed, node, "seeded")
+}
+
 /** A draw's wide event ends its span's scope: it holds the rungs and passes the span held, and the next starts afresh. */
 const addDraw = (b: Building, walk: Walk, entry: Entry, e: Case<"WideEvent">): void => {
   if (e.unit !== "draw") return
   const draw = entryNode(b, entry, "draw", `draw ${globalThis.String(e.fields["type"] ?? "")}`, e.fields)
+  addSeed(b, entry, [draw])
   const key = entry.span ?? ""
   const scope = walk.get(key)
   if (scope === undefined) return
@@ -337,15 +359,21 @@ interface Built {
   readonly whys: ReadonlyMap<string, ReadonlySet<string>>
 }
 
-/** The causal graph of a recording; the passes of a draw the recording holds no end of are its chosen rung's too. */
-const causalGraph = (entries: ReadonlyArray<Entry>): Built => {
+/**
+ * The causal graph of a recording; the passes of a draw the recording holds no end of (one that hung) are its chosen
+ * rung's too, and its seed's.
+ */
+const causalGraph = (from: Recording): Built => {
   const byKey = new Map<string, Graph.NodeIndex>()
   const whys = new Map<string, Set<string>>()
   const walk: Walk = new Map()
   const graph = Graph.directed<Node, string>((mutable) => {
-    const b: Building = { graph: mutable, byKey, whys, parts: new Map() }
-    for (const entry of entries) addEntry(b, walk, entry)
-    for (const scope of walk.values()) settle(b, scope)
+    const b: Building = { graph: mutable, byKey, whys, parts: new Map(), seedOf: seedsOf(from) }
+    for (const entry of entriesOf(from)) addEntry(b, walk, entry)
+    for (const scope of walk.values()) {
+      settle(b, scope)
+      addSeed(b, scope.first, scope.members)
+    }
     return undefined
   })
   return { graph, byKey, whys }
@@ -447,8 +475,8 @@ const sliceOf = (built: Built, target: string, limit: number): CausalSlice => {
  */
 export class CausalIndex {
   private readonly built: Built
-  constructor(entries: ReadonlyArray<Entry>) {
-    this.built = causalGraph(entries)
+  constructor(from: Recording) {
+    this.built = causalGraph(from)
   }
   /** Every cause of `target` the recording holds, as `slice` gives them. */
   slice(target: string, limit: number = SLICE_STEPS): CausalSlice {
@@ -457,120 +485,23 @@ export class CausalIndex {
 }
 
 /**
- * A recording's causal graph, made once: hand it to `slice` in place of the entries to slice many targets from one
+ * A recording's causal graph, made once: hand it to `slice` in place of the recording to slice many targets from one
  * recording, the graph made once for all of them (`Observe.slice(index, id)` for each mark a report lists).
  */
-export const causalIndex = (entries: ReadonlyArray<Entry>): CausalIndex => new CausalIndex(entries)
+export const causalIndex = (from: Recording): CausalIndex => new CausalIndex(from)
 
 /**
  * Every cause of `target` (a mark's id, or a part as a JSON Pointer or a part key) the recording holds, back to the
- * draw and the model: a breadth-first walk against the causal graph's edges, the nearest causes first, at most `limit`
+ * draw, the model and the seed that drew it (a law's or a soak's): a breadth-first walk against the causal graph's edges, the nearest causes first, at most `limit`
  * steps (`SLICE_STEPS`). A part's slice starts from the part and the marks it is drawn as, so `/nodes/a` and
- * `nodes/a` both reach a node's marks, passes, rules, rungs and draw. `from` is the recording's entries, or its
- * graph made once (`causalIndex`) when slicing many targets.
+ * `nodes/a` both reach a node's marks, passes, rules, rungs and draw. `from` is the trace bundle, whose
+ * spans say a draw's seed best, or its entries alone, or its graph made once (`causalIndex`) when slicing many targets.
  */
 export const slice = (
-  from: ReadonlyArray<Entry> | CausalIndex,
+  from: Recording | CausalIndex,
   target: string,
   limit: number = SLICE_STEPS
 ): CausalSlice => (from instanceof CausalIndex ? from : new CausalIndex(from)).slice(target, limit)
-
-// ── Geometry, pass by pass ────────────────────────────────────────────────────────────────────────────────────────────
-
-/** A box's move from one pass to the next. */
-export const Moved = /*#__PURE__*/ Schema.Struct({
-  id: Schema.String,
-  dx: Schema.Finite,
-  dy: Schema.Finite,
-  dw: Schema.Finite,
-  dh: Schema.Finite
-})
-export type Moved = typeof Moved.Type
-
-/** How a pass's boxes differ from the last's: those moved or resized, added and removed, and the JSON Patch between. */
-export const GeometryDiff = /*#__PURE__*/ Schema.Struct({
-  moved: /*#__PURE__*/ Schema.Array(Moved),
-  added: /*#__PURE__*/ Schema.Array(Schema.String),
-  removed: /*#__PURE__*/ Schema.Array(Schema.String),
-  patch: /*#__PURE__*/ Schema.Array(Schema.Json)
-})
-export type GeometryDiff = typeof GeometryDiff.Type
-
-/** Boxes by id, the form `geometryDiff`'s patch is taken over. */
-const Geometry = /*#__PURE__*/ Schema.Record(Schema.String, Box)
-
-const geometryDiffer = /*#__PURE__*/ Schema.toDifferJsonPatch(Geometry)
-
-/** Below this a coordinate has not moved: a hundredth of a pixel. */
-const STILL = 0.01
-
-/** Boxes by id: a `Map`, so an id an object has already (`toString`, `constructor`, `__proto__`) is a box's like any. */
-const byId = (boxes: ReadonlyArray<Box>): Map<string, Box> => new Map(Array.map(boxes, (box) => [box.id, box] as const))
-
-/** Boxes by id as the patch is taken over: each its own property, `__proto__` too (`Record.fromEntries`). */
-const geometryOf = (boxes: ReadonlyMap<string, Box>): Record<string, Box> => Record.fromEntries(boxes)
-
-/**
- * How `after`'s boxes differ from `before`'s: each box moved or resized by more than a hundredth of a pixel with its
- * `(dx, dy, dw, dh)`, the ids added and removed, and the JSON Patch (`Schema.toDifferJsonPatch`) from one to the other.
- */
-export const geometryDiff = (before: ReadonlyArray<Box>, after: ReadonlyArray<Box>): GeometryDiff => {
-  const from = byId(before)
-  const to = byId(after)
-  const moved: Array<Moved> = []
-  const added: Array<string> = []
-  for (const box of to.values()) {
-    const was = from.get(box.id)
-    if (was === undefined) {
-      added.push(box.id)
-      continue
-    }
-    const d = { id: box.id, dx: box.x - was.x, dy: box.y - was.y, dw: box.w - was.w, dh: box.h - was.h }
-    if (Math.abs(d.dx) > STILL || Math.abs(d.dy) > STILL || Math.abs(d.dw) > STILL || Math.abs(d.dh) > STILL) {
-      moved.push(d)
-    }
-  }
-  const removed = Array.filter(Array.fromIterable(from.keys()), (id) => !to.has(id))
-  return { moved, added, removed, patch: geometryDiffer.diff(geometryOf(from), geometryOf(to)) }
-}
-
-/** A pass as the scrubber shows it: the pass, its boxes and routes, and each box's move from the last pass of its stage. */
-export const PassFrame = /*#__PURE__*/ Schema.Struct({
-  seq: Schema.Int,
-  at: Schema.Finite,
-  span: /*#__PURE__*/ Schema.optionalKey(Schema.String),
-  stage: Schema.String,
-  pass: Schema.Int,
-  boxes: /*#__PURE__*/ Schema.Array(Box),
-  routes: /*#__PURE__*/ Schema.Array(/*#__PURE__*/ Schema.Struct({
-    id: Schema.String,
-    points: /*#__PURE__*/ Schema.Array(Schema.Finite)
-  })),
-  moved: /*#__PURE__*/ Schema.Array(Moved)
-})
-export type PassFrame = typeof PassFrame.Type
-
-/** Every pass snapshot a recording holds, in order, each with its boxes' moves from the last pass of its stage. */
-export const passFrames = (entries: ReadonlyArray<Entry>): ReadonlyArray<PassFrame> => {
-  const last = new Map<string, ReadonlyArray<Box>>()
-  return Array.flatMap(entries, (entry): ReadonlyArray<PassFrame> => {
-    const e = entry.event
-    if (e._tag !== "PassSnapshot") return []
-    const key = `${entry.span ?? ""}|${e.stage}`
-    const before = last.get(key)
-    last.set(key, e.boxes)
-    return [{
-      seq: entry.seq,
-      at: entry.at,
-      ...(entry.span === undefined ? {} : { span: entry.span }),
-      stage: e.stage,
-      pass: e.pass,
-      boxes: e.boxes,
-      routes: e.routes ?? [],
-      moved: before === undefined ? [] : geometryDiff(before, e.boxes).moved
-    }]
-  })
-}
 
 // ── Match stats ───────────────────────────────────────────────────────────────────────────────────────────────────────
 

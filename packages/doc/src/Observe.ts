@@ -13,7 +13,7 @@
  * - Scope it: `withSink`, `withMask`, `without` (no events and no spans for the effect inside), `layer`.
  * - Keep a run: `layerCapture` (its spans and events, the spans still open, and a host's metric readings, as one
  *   `TraceBundle`).
- * - Read it: `slice` (a mark's causes, back to its model), `matchStats`, `geometryDiff`, `openScopes`, `assertTrace`.
+ * - Read it: `slice` (a mark's causes, back to its model and seed), `matchStats`, `geometryDiff`, `openScopes`, `assertTrace`.
  * - Export it: `toPerfetto` (Chrome trace events: a process for each part of the library, a thread for
  *   each fiber, flow arrows and counters), `toSpeedscope`.
  * - Tie the signals together: `correlatedLogger` (W3C trace ids and `subsystem` on every log line), `exemplarHistogram` and
@@ -123,6 +123,16 @@ export {
 } from "./internal/observe/metrics.ts"
 
 export {
+  GeometryDiff,
+  geometryDiff,
+  type GeometrySource,
+  Moved,
+  MovedBox,
+  PassFrame,
+  passFrames
+} from "./internal/observe/geometry.ts"
+
+export {
   type ExportOptions,
   lanesOf,
   PerfettoEvent,
@@ -139,15 +149,10 @@ export {
   causalIndex,
   CausalSlice,
   count,
-  GeometryDiff,
-  geometryDiff,
   MatchStats,
   matchStats,
-  Moved,
   OpenScope,
   openScopes,
-  PassFrame,
-  passFrames,
   RuleRow,
   select,
   slice,
@@ -170,6 +175,8 @@ export {
   type RingOptions,
   tee
 } from "./internal/observe/ring.ts"
+
+export type { Recording } from "./internal/observe/seeds.ts"
 
 export { subsystemOf } from "./internal/observe/subsystem.ts"
 

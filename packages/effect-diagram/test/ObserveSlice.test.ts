@@ -6,8 +6,15 @@
  */
 import { describe, expect, it } from "@effect/vitest"
 import * as Observe from "effect-diagram/Observe"
+import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Schema from "effect/Schema"
 import * as String from "effect/String"
+import { Toy } from "./toy.ts"
+
+/** A diff that its own schema reads back: what a question answers with. */
+const decodeDiff = Schema.decodeEffect(Observe.GeometryDiff)
 
 /** A recorder on a clock that stands still, every category taken. */
 const recorder = () => Observe.ringBuffer({ mask: Observe.ALL, capacity: 1000, now: () => 0 })
@@ -259,6 +266,167 @@ describe("geometryDiff", () => {
       JSON.stringify({ op: "add", path: "/toString", value: box("toString", 1) })
     ])
   })
+
+  it.effect("says where each box was and is, how far it went, and what stayed, under a thousandth of a pixel noise", () =>
+    Effect.gen(function*() {
+      const at = (id: string, x: number, y: number, w = 10, h = 10, part?: string): Observe.Box => ({
+        id,
+        x,
+        y,
+        w,
+        h,
+        ...(part === undefined ? {} : { part })
+      })
+      const before = [
+        at("a", 0, 0, 10, 10, "nodes/a"),
+        at("b", 5, 5),
+        at("c", 1, 1),
+        at("noise", 0, 0),
+        at("gone", 0, 0)
+      ]
+      const after = [
+        at("a", 3, 4, 10, 10, "nodes/a"),
+        at("b", 5, 5, 18, 10),
+        at("c", 1, 1),
+        at("noise", 0.0009, 0),
+        at("new", 0, 0)
+      ]
+      const diff = yield* decodeDiff(Observe.geometryDiff(before, after))
+      expect({ ...diff, patch: [] }).toEqual({
+        moved: [
+          { id: "a", part: "nodes/a", before: before[0], after: after[0], dx: 3, dy: 4, dw: 0, dh: 0, distance: 5 },
+          { id: "b", before: before[1], after: after[1], dx: 0, dy: 0, dw: 8, dh: 0, distance: 0 }
+        ],
+        added: ["new"],
+        removed: ["gone"],
+        unchangedCount: 2,
+        maxDeltaPx: 8,
+        summary: "2 moved (up to 8 px), 1 added, 1 removed, 2 unchanged",
+        patch: []
+      })
+      // A pass is compared as its boxes are, and one with itself is no change.
+      const pass = { _tag: "PassSnapshot", stage: "layout", pass: 0, boxes: before } as const
+      expect(Observe.geometryDiff(pass, after)).toEqual(diff)
+      expect(Observe.geometryDiff(pass, pass)).toEqual({
+        moved: [],
+        added: [],
+        removed: [],
+        unchangedCount: 5,
+        maxDeltaPx: 0,
+        summary: "0 moved, 0 added, 0 removed, 5 unchanged",
+        patch: []
+      })
+    }))
+})
+
+describe("the seed, a slice's first cause", () => {
+  const pass = (seq: number, span: string, trace = "t"): Observe.Entry => ({
+    seq,
+    at: seq,
+    trace,
+    span,
+    event: { _tag: "PassSnapshot", stage: "draw/pass", pass: 0, boxes: [box(`m${seq}`, 0)] }
+  })
+  const wide = (seq: number, span: string, unit: string, fields: Observe.Attrs): Observe.Entry => ({
+    seq,
+    at: seq,
+    trace: "t",
+    span,
+    event: { _tag: "WideEvent", unit, ok: true, fields }
+  })
+  const drew = (seq: number, span: string) => wide(seq, span, "draw", { type: "flow" })
+  const told = (seq: number, span: string, seed: number) =>
+    wide(seq, span, "law/model", { law: "still", type: "flow", seed, run: 0 })
+  const span = (id: string, parent: string | undefined, attrs: Observe.Attrs = {}): Observe.SpanData => ({
+    name: id,
+    trace: "t",
+    id,
+    start: 0,
+    ms: 1,
+    ok: true,
+    attrs,
+    ...(parent === undefined ? {} : { parent })
+  })
+  const bundleOf = (
+    entries: ReadonlyArray<Observe.Entry>,
+    more: Partial<Observe.TraceBundle> = {}
+  ): Observe.TraceBundle => ({
+    version: 1,
+    service: "test",
+    run: "r",
+    started: 0,
+    spans: [],
+    entries,
+    dropped: 0,
+    ...more
+  })
+  /** The seeds a slice ends in, with what is beside each, and what each seeded. */
+  const seeds = (slice: Observe.CausalSlice) =>
+    Array.map(Array.filter(slice.steps, (s) => s.kind === "seed"), (s) => [
+      s.label,
+      s.detail,
+      Array.flatMap(slice.edges, (e) =>
+        e.from === s.node ? Array.map(Array.filter(slice.steps, (to) => to.node === e.to), (to) => to.kind) : [])
+    ])
+
+  it("is the one its own check says, from the entries alone, as a check is told after its draws", () => {
+    const entries = [pass(0, "d1"), drew(1, "d1"), told(2, "m1", 7), pass(3, "d2"), drew(4, "d2"), told(5, "m2", 8)]
+    const of = (seed: number) => [[`seed ${seed}`, { seed, law: "still", type: "flow" }, ["draw"]]]
+    expect(seeds(Observe.slice(entries, "m0"))).toEqual(of(7))
+    expect(seeds(Observe.slice(entries, "m3"))).toEqual(of(8))
+    // Nothing is a seed's cause.
+    const { edges, steps } = Observe.slice(entries, "m0")
+    const seed = Array.findFirst(steps, (s) => s.kind === "seed")
+    expect(Array.filter(edges, (e) => seed._tag === "Some" && e.to === seed.value.node)).toEqual([])
+  })
+
+  it("is the nearest span's above it, whatever the trace was told after", () => {
+    const entries = [pass(0, "d"), drew(1, "d"), told(2, "other", 8)]
+    const spans = [
+      span("d", "check"),
+      span("check", "root", { seed: 5, law: "x" }),
+      span("root", undefined, { seed: 4 })
+    ]
+    expect(seeds(Observe.slice(bundleOf(entries, { spans }), "m0"))).toEqual([["seed 5", { seed: 5, law: "x" }, [
+      "draw"
+    ]]])
+    const soak = [span("d", "root"), span("root", undefined, { "soak.seed": 710020 })]
+    expect(seeds(Observe.slice(bundleOf(entries, { spans: soak }), "m0"))).toEqual([
+      ["seed 710020", { seed: 710020 }, ["draw"]]
+    ])
+  })
+
+  it("is a hung draw's too: its passes' own, read from the spans still open", () => {
+    const breadcrumbs: ReadonlyArray<Observe.BreadcrumbRecord> = [
+      { traceId: "t", spanId: "root", name: "soak", startMs: 0, attributes: { seed: 710020 } },
+      { traceId: "t", spanId: "d", parentSpanId: "root", name: "draw", startMs: 0, attributes: {} }
+    ]
+    expect(seeds(Observe.slice(bundleOf([pass(0, "d")], { breadcrumbs }), "m0"))).toEqual([
+      ["seed 710020", { seed: 710020 }, ["pass"]]
+    ])
+  })
+
+  it("is the run's, when only its `meta` says one; and none is made up", () => {
+    const entries = [pass(0, "d"), drew(1, "d")]
+    expect(seeds(Observe.slice(bundleOf(entries, { meta: { seed: 3 } }), "m0"))).toEqual([
+      ["seed 3", { seed: 3 }, ["draw"]]
+    ])
+    expect(seeds(Observe.slice(bundleOf(entries, { meta: { seed: true } }), "m0"))).toEqual([])
+    // Told before it, of two seeds: neither can be said to be its own. Another trace's is not.
+    expect(seeds(Observe.slice([told(0, "a", 1), told(1, "b", 2), pass(2, "d")], "m2"))).toEqual([])
+    expect(seeds(Observe.slice([pass(0, "d", "u"), told(1, "a", 1)], "m0"))).toEqual([])
+  })
+
+  it.effect("is the law's own, for a mark of a model it checked", () =>
+    Effect.gen(function*() {
+      const capture = yield* Observe.Captures
+      yield* Testing.nearStill(Toy, { runs: 1, seed: 5 })
+      const bundle = capture.bundle()
+      const mark = Array.flatMap(Observe.passFrames(bundle.entries), (f) => Array.map(f.boxes, (b) => b.id))[0] ?? ""
+      const found = seeds(Observe.slice(bundle, mark, 10_000))
+      expect(found.length).toBe(1)
+      expect(found[0]?.slice(0, 2)).toMatchObject(["seed 5", { seed: 5, law: "nearStill" }])
+    }).pipe(Effect.provide([Observe.layerCapture({ service: "test" }), Testing.fixedText()])))
 })
 
 describe("openScopes", () => {

@@ -7,7 +7,7 @@
  */
 import type * as Page from "effect-diagram/Page"
 import * as Scene from "effect-diagram/Scene"
-import type * as Script from "effect-diagram/Script"
+import * as Script from "effect-diagram/Script"
 import * as Array from "effect/Array"
 import * as Duration from "effect/Duration"
 import * as HashMap from "effect/HashMap"
@@ -16,7 +16,7 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
 import { Step } from "./Script.ts"
-import type { Fact } from "./State.ts"
+import { Fact } from "./State.ts"
 
 type Order = Readonly<Record<string, ReadonlyArray<string>>>
 
@@ -53,6 +53,21 @@ const factsOf = (step: Step, i: number, order: Order): ReadonlyArray<Fact> => {
   })
 }
 
+/** Whether a step plays an edit. */
+const isEdit = /*#__PURE__*/ Step.isAnyOf(["edit"])
+/** Whether a fact traces a path: it lights the path as it goes. */
+const isTraced = /*#__PURE__*/ Fact.isAnyOf(["Traced"])
+/** Whether a fact builds a drawn block. */
+const isDrew = /*#__PURE__*/ Fact.isAnyOf(["Drew"])
+/** Whether a fact splits the character into pieces, each to a part. */
+const isSplit = /*#__PURE__*/ Fact.isAnyOf(["Split"])
+/** Whether a fact is a line said. */
+const isSaid = /*#__PURE__*/ Fact.isAnyOf(["Said"])
+/** Whether a fact is a reaction: a cheer, a shrug, a nod or a bonk. */
+const isReacted = /*#__PURE__*/ Fact.isAnyOf(["Reacted"])
+/** Whether a contact is a press. */
+const isPressed = /*#__PURE__*/ Script.ContactFact.isAnyOf(["Pressed"])
+
 /** A run of facts, ended by an edit (which lands at its `apply` moment) or by the tour's end. */
 export interface Chapter {
   readonly facts: ReadonlyArray<Fact>
@@ -65,7 +80,7 @@ export const chaptersOf = (steps: ReadonlyArray<Step>, order: Order): ReadonlyAr
   let facts: Array<Fact> = []
   Array.forEach(steps, (s, i) => {
     facts.push(...factsOf(s, i, order))
-    if (s._tag !== "edit") return
+    if (!isEdit(s)) return
     out.push({ facts, edit: { edit: s.edit, show: s.show ?? "draw" } })
     facts = []
   })
@@ -106,9 +121,9 @@ export const pressed = (anchor: string, reduced: boolean): Touch => ({
 
 /** What a fact does to the page at a moment of its move, by the moment's name: a trace's pulse, a build's parts. */
 export const touchOf = (fact: Fact, moment: string): Touch | undefined =>
-  fact._tag === "Traced" && moment === "lit"
+  isTraced(fact) && moment === "lit"
     ? { anchor: fact.part, cls: "ch-pulse" }
-    : fact._tag !== "Drew"
+    : !isDrew(fact)
     ? undefined
     : moment === "leave"
     ? { anchor: fact.block, cls: "ch-building" }
@@ -118,7 +133,7 @@ export const touchOf = (fact: Fact, moment: string): Touch | undefined =>
 
 /** What a contact does to the page: a press. */
 export const contactTouch = (c: Script.Contact, reduced: boolean): Touch | undefined =>
-  c.fact._tag === "Pressed" ? pressed(c.fact.part, reduced) : undefined
+  isPressed(c.fact) ? pressed(c.fact.part, reduced) : undefined
 
 /** A touch at its time, in ms. */
 export interface Timed {
@@ -148,9 +163,9 @@ export const touches = (
 
 /** The parts a fact goes to. */
 const partsOf = (f: Fact): ReadonlyArray<string> =>
-  f._tag === "Drew"
+  isDrew(f)
     ? [f.block]
-    : f._tag === "Split"
+    : isSplit(f)
     ? f.parts
     : "part" in f
     ? [f.part]
@@ -170,4 +185,4 @@ export const focusOf = (f: Fact, snapshot: Page.Snapshot): Page.Box | undefined 
 }
 
 /** The kind of step a fact plays, as the character's modes read it. */
-export const kindOf = (f: Fact): Step["_tag"] => (f._tag === "Said" ? "say" : f._tag === "Reacted" ? "react" : "go")
+export const kindOf = (f: Fact): Step["_tag"] => (isSaid(f) ? "say" : isReacted(f) ? "react" : "go")

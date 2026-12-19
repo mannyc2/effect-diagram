@@ -14,10 +14,10 @@ import * as Array from "effect/Array"
 import * as Number from "effect/Number"
 import * as String from "effect/String"
 import { Markdown, MarkdownParser } from "effect/ui/html"
-import type { Drawing } from "./draw.ts"
+import { type Drawing, matchDrawing } from "./draw.ts"
 import type { Example } from "./Example.ts"
 import type { Key } from "./keys.ts"
-import type * as Page from "./Page.ts"
+import * as Page from "./Page.ts"
 import { type Built, builtSentence, page } from "./shell.ts"
 import { Article, ArticleBlock, ArticleHeading } from "./ui/Article.ts"
 import { Button } from "./ui/Button.ts"
@@ -90,8 +90,10 @@ export const drawingTallest = 1200
 export const drawingMost = 900
 
 /** A drawing's height in its tallest form. */
-const heightOf = (d: Drawing): number =>
-  d._tag === "forms" ? Number.ReducerMax.combineAll(Array.map(d.forms, (f) => f.scene.height)) : d.scene.height
+const heightOf: (d: Drawing) => number = /*#__PURE__*/ matchDrawing({
+  forms: (d) => Number.ReducerMax.combineAll(Array.map(d.forms, (f) => f.scene.height)),
+  at: (d) => d.scene.height
+})
 const mostOf = (d: Drawing): { readonly most?: number } => heightOf(d) > drawingTallest ? { most: drawingMost } : {}
 
 /** Every guide, by group, as the list beside a guide's page names them. */
@@ -114,11 +116,14 @@ const markdown = (h: H, text: string) => Markdown.view(h, MarkdownParser.parseMa
 
 /** A drawing as a guide sets it: every form under container queries, or the one scene, which scales down to fit. */
 const drawingView = (h: H, d: Drawing, label: string, scheme: "light" | "dark" | "auto" = "auto"): Content =>
-  d._tag === "forms" ? Responsive(h, d.forms, { label, scheme }) : DiagramView(h, d.scene, { label, scheme })
+  matchDrawing(d, {
+    forms: (f) => Responsive(h, f.forms, { label, scheme }),
+    at: (a) => DiagramView(h, a.scene, { label, scheme })
+  })
 
 /** The headings a guide's list of sections names: its sections', not those inside them. */
 export const sections = (doc: Page.Page): ReadonlyArray<{ readonly href: string; readonly label: string }> =>
-  Array.flatMap(doc.blocks, (b) => (b._tag === "heading" && b.level === 2 ? [{ href: `#${b.id}`, label: b.text }] : []))
+  Array.flatMap(doc.blocks, (b) => (Page.isHeading(b) && b.level === 2 ? [{ href: `#${b.id}`, label: b.text }] : []))
 
 /** The drawings an example adds (all, or the first `kept`): one or two each on a plate, more in columns. */
 const alsoView = (h: H, s: Shown, id: string, kept: true | number): ReadonlyArray<Content> => {
@@ -163,47 +168,43 @@ const shows = (h: H, b: typeof Page.Shows.Type, s: Shown): ReadonlyArray<Content
 export const guideBlock = (h: H, doc: Page.Page, drawn: Drawn, b: Page.Block): Content => {
   const block = (drawing: boolean, ...children: ReadonlyArray<Content | null>) =>
     ArticleBlock(h, { id: b.id, drawing, children: Array.filter(children, (c): c is Content => c !== null) })
-  switch (b._tag) {
-    case "heading":
-      return ArticleHeading(h, { id: b.id, level: b.level, text: b.text })
-    case "text":
-      return block(false, Prose(h, { markdown: b.text }))
-    case "note":
-      return block(false, Note(h, { children: [markdown(h, b.text)] }))
-    case "code":
-      return block(
+  return Page.Block.match(b, {
+    heading: (x) => ArticleHeading(h, { id: x.id, level: x.level, text: x.text }),
+    text: (x) => block(false, Prose(h, { markdown: x.text })),
+    note: (x) => block(false, Note(h, { children: [markdown(h, x.text)] })),
+    code: (x) =>
+      block(
         false,
         CodeBlock(h, {
-          code: b.code,
-          ...(b.runs === undefined ? {} : { title: Array.lastNonEmpty(String.split(b.runs, "/")) })
+          code: x.code,
+          ...(x.runs === undefined ? {} : { title: Array.lastNonEmpty(String.split(x.runs, "/")) })
         })
-      )
-    case "diagram": {
-      const d = drawn.drawings.get(b.id)
+      ),
+    diagram: (x) => {
+      const d = drawn.drawings.get(x.id)
       return block(
         true,
         Figure(h, {
-          caption: b.caption ?? doc.title,
-          children: d === undefined ? null : drawingView(h, d, b.caption ?? "")
+          caption: x.caption ?? doc.title,
+          children: d === undefined ? null : drawingView(h, d, x.caption ?? "")
         })
       )
-    }
-    case "example": {
-      const d = drawn.drawings.get(b.id)
+    },
+    example: (x) => {
+      const d = drawn.drawings.get(x.id)
       return block(
         true,
-        CodeBlock(h, { code: b.code, title: b.lang }),
+        CodeBlock(h, { code: x.code, title: x.lang }),
         Figure(h, { caption: doc.title, children: d === undefined ? null : drawingView(h, d, doc.title) })
       )
+    },
+    blank: (x) => block(false, Prose(h, { markdown: x.prompt })),
+    shows: (x) => {
+      const s = drawn.shown(x.example)
+      if (s === undefined) throw new Error(`guide ${doc.id}: block ${x.id} shows ${x.example}, which is no example`)
+      return block(true, ...shows(h, x, s))
     }
-    case "blank":
-      return block(false, Prose(h, { markdown: b.prompt }))
-    case "shows": {
-      const s = drawn.shown(b.example)
-      if (s === undefined) throw new Error(`guide ${doc.id}: block ${b.id} shows ${b.example}, which is no example`)
-      return block(true, ...shows(h, b, s))
-    }
-  }
+  })
 }
 
 /** One block alone, as a guide's page renders it: the markup a character's edit puts in. */

@@ -72,7 +72,7 @@ interface RestingPath {
 /** The resting character for the dock, drawn once from the rig at rest. */
 const restingPaths = (): ReadonlyArray<RestingPath> =>
   Array.flatMap(Shapes.marks({ x: 24, y: 26, rig: REST }), (m) =>
-    m._tag === "Path"
+    Shapes.isPath(m)
       ? [{
         id: m.id,
         d: Shapes.pathD(m.outline),

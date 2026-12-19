@@ -24,6 +24,7 @@ import * as HttpServer from "effect/http/HttpServer"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as Layer from "effect/Layer"
+import * as NetAddress from "effect/net/NetAddress"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
@@ -137,7 +138,7 @@ const respond = watching ? serveFresh : HttpServer.serve(respondStatic)
 /** Where the preview is, once it listens. */
 const announce = Layer.effectDiscard(Effect.gen(function*() {
   const { address } = yield* HttpServer.HttpServer
-  if (address._tag !== "UnixPathAddress") yield* Console.log(`docs preview: http://localhost:${address.port}`)
+  if (!NetAddress.isUnixPathAddress(address)) yield* Console.log(`docs preview: http://localhost:${address.port}`)
 }))
 
 Layer.mergeAll(respond, announce).pipe(

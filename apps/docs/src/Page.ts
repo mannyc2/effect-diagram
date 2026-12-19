@@ -10,6 +10,7 @@
  * `edges/read->check#head0`), but five types name some apart (a Cynefin's `region.complex` draws `domains/complex`).
  */
 import * as Array from "effect/Array"
+import * as Exit from "effect/Exit"
 import * as Schema from "effect/Schema"
 import { formats } from "./formats.ts"
 
@@ -71,8 +72,21 @@ export const Shows = Schema.TaggedStruct("shows", {
   code: Schema.optionalKey(Schema.Boolean)
 })
 
-export const Block = Schema.Union([Heading, Text, Code, Diagram, Example, Blank, Note, Shows])
+export const Block = Schema.Union([Heading, Text, Code, Diagram, Example, Blank, Note, Shows]).pipe(
+  Schema.toTaggedUnion("_tag")
+)
 export type Block = typeof Block.Type
+
+/** Whether a block is a heading. */
+export const isHeading = /*#__PURE__*/ Block.isAnyOf(["heading"])
+/** Whether a block is a diagram, drawn from its source alone. */
+export const isDiagram = /*#__PURE__*/ Block.isAnyOf(["diagram"])
+/** Whether a block draws a source of its own: a diagram, or an example with its code. */
+export const isSourced = /*#__PURE__*/ Block.isAnyOf(["diagram", "example"])
+/** Whether a block shows one of the catalog's examples, drawn from the example. */
+export const isShows = /*#__PURE__*/ Block.isAnyOf(["shows"])
+/** Whether a block is drawn on its page: from a source of its own, or as an example it shows. */
+export const isDrawn = /*#__PURE__*/ Block.isAnyOf(["diagram", "example", "shows"])
 
 const unique = Schema.makeFilter((blocks: ReadonlyArray<{ readonly id: string }>) => {
   const seen = new Set<string>()
@@ -97,7 +111,7 @@ const decodePage = /*#__PURE__*/ Schema.decodeExit(Page)
 /** Decodes a page document, throwing with its id when a block fails. */
 export const make = (input: Page): Page => {
   const decoded = decodePage(input)
-  if (decoded._tag === "Success") return decoded.value
+  if (Exit.isSuccess(decoded)) return decoded.value
   throw new Error(`page ${String(input.id)}: ${String(decoded.cause)}`)
 }
 
@@ -108,7 +122,7 @@ export const anchors = (page: Page, parts: (block: string) => ReadonlyArray<stri
   ) => [
     b.id,
     ...Array.map(
-      b._tag === "diagram" || b._tag === "example" || b._tag === "shows" ? parts(b.id) : [],
+      isDrawn(b) ? parts(b.id) : [],
       (p) => `${b.id}#${p}`
     )
   ])

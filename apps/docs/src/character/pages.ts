@@ -197,7 +197,7 @@ export const documentBlocks = (
 
 /** A diagram source the build checked: it reads, and salvage and the checks leave no error. */
 const checkSource = (b: Page.Block, own: Readonly<Record<string, Diagram.Any>>): string | undefined => {
-  if (b._tag !== "diagram" && b._tag !== "example") return undefined
+  if (!Page.isSourced(b)) return undefined
   if (b.diagram.type !== undefined && own[b.diagram.type] !== undefined) return undefined
   try {
     const type = b.diagram.type
@@ -337,6 +337,9 @@ export const cast = Effect.fnUntraced(function*(facts: Facts, file: unknown, ren
   return cast
 })
 
+/** Whether a step builds a drawn block. */
+const isDraw = /*#__PURE__*/ Script.Step.isAnyOf(["draw"])
+
 /** The anchors the page's tours and offers name, as published (an edit's new blocks come with the edit). */
 export const used = (c: Cast): ReadonlyArray<string> => {
   const later = new Set(Array.flatMap(Record.values(c.edits), (e) => e.anchors))
@@ -344,7 +347,7 @@ export const used = (c: Cast): ReadonlyArray<string> => {
     ...(t.section === undefined ? [] : [t.section]),
     ...Array.flatMap(
       t.steps,
-      (s, i) => [...Array.map(Script.named(s, i), ([, a]) => a), ...(s._tag === "draw" ? [s.block] : [])]
+      (s, i) => [...Array.map(Script.named(s, i), ([, a]) => a), ...(isDraw(s) ? [s.block] : [])]
     )
   ])
   return Array.filter([...new Set([...named, ...c.offers.diagrams])], (a) => !later.has(a))

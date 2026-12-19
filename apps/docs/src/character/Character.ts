@@ -127,6 +127,9 @@ export const update = (s: State, fact: Fact): Effect.Effect<State, Script.Script
     })
   })
 
+/** Whether a fact is an arrival: a move to a place, by a roll, a hop or a zip. */
+const isArrived = /*#__PURE__*/ Fact.isAnyOf(["Arrived"])
+
 const MOMENTS: Partial<Record<Fact["_tag"], string>> = {
   Pressed: "contact",
   Held: "grip",
@@ -144,7 +147,7 @@ const MOMENTS: Partial<Record<Fact["_tag"], string>> = {
  * point; else its end.
  */
 export const align = (f: Fact): Option.Option<string> =>
-  f._tag === "Arrived"
+  isArrived(f)
     ? f.by === "hop" ? Option.some("touchdown") : Option.none()
     : Option.fromNullishOr(MOMENTS[f._tag])
 

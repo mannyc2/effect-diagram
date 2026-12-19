@@ -285,7 +285,7 @@ const classifyMarks = (marks: ReadonlyArray<Mark>, large: boolean) => {
   const can = new globalThis.Array<number>(n)
   const targets = large ? new Uint8Array(n) : new Uint8Array(0)
   const relevant = large ? new Uint8Array(n) : new Uint8Array(0)
-  const lines: Array<Scene.Outline | undefined> = []
+  const lines = new globalThis.Array<Scene.Outline | undefined>(n)
   let hasText = false
   for (let i = 0; i < n; i++) {
     const o = marks[i]

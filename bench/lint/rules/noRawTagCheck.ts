@@ -58,12 +58,13 @@ const isTagKey = (key: ESTree.Node): boolean =>
 /** Whether an object pattern binds its `_tag` to `name`: `{ _tag }`, `{ _tag: name }`, `{ _tag = "A" }`. */
 const bindsTag = (pattern: ESTree.Node, name: string): boolean => {
   const p0 = pattern.type === "AssignmentPattern" ? pattern.left : pattern
-  return p0.type === "ObjectPattern" &&
-    Array.some(p0.properties, (p) => {
-      if (p.type !== "Property" || p.computed || !isTagKey(p.key)) return false
-      const value = p.value.type === "AssignmentPattern" ? p.value.left : p.value
-      return value.type === "Identifier" && value.name === name
-    })
+  if (p0.type !== "ObjectPattern") return false
+  const properties: ReadonlyArray<ESTree.Node> = p0.properties
+  return Array.some(properties, (p) => {
+    if (p.type !== "Property" || p.computed || !isTagKey(p.key)) return false
+    const value = p.value.type === "AssignmentPattern" ? p.value.left : p.value
+    return value.type === "Identifier" && value.name === name
+  })
 }
 
 /** Whether a variable holds a tag: declared from one, or bound to one by a pattern (a declaration's or a parameter's). */
@@ -83,7 +84,7 @@ const holdsTag = (variable: Variable): boolean =>
 /** The variable an identifier reads, through the scopes around it. */
 const variableOf = (node: ESTree.Node): Effect.Effect<Option.Option<Variable>, never, RuleContext> =>
   node.type !== "Identifier"
-    ? Effect.succeed(Option.none())
+    ? Effect.succeedNone
     : Effect.map(SourceCode.getScope(node), (scope: Scope) => Scopes.findVariableUp(scope, node.name))
 
 /** Whether a node is a tag: read off a value, or a name that holds one. */

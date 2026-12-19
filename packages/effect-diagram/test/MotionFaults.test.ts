@@ -22,6 +22,7 @@ import * as Stream from "effect/Stream"
 import * as TestClock from "effect/testing/TestClock"
 import { carried } from "../../motion/src/internal/motion/carry.ts"
 import { rasterizer } from "./host.ts"
+import { isRect } from "./tags.ts"
 
 const box: Scene.Mark = { _tag: "Rect", id: "b", role: "node", x: 0, y: 0, width: 10, height: 10 }
 const markOf = (scene: Scene.Scene | undefined, id: string) =>
@@ -49,7 +50,7 @@ describe("Motion's M4 faults", () => {
       const last = frames.at(-1)
       const b = markOf(last, "b")
       expect(last?.groups).toEqual([{ id: "b~0", pose: { x: -50 }, opacity: 0.5 }])
-      expect(b?._tag === "Rect" ? b.x : undefined).toBeCloseTo(-1.0539922, 6)
+      expect(isRect(b) ? b.x : undefined).toBeCloseTo(-1.0539922, 6)
       expect(b?.paint?.opacity).toBeCloseTo(0.9789202, 6)
     }))
 
@@ -146,7 +147,7 @@ describe("visualSignal", () => {
       const timeline = over(pulse)
       const width = (t: number) => {
         const m = markOf(timeline.sample(t), "v")
-        return m?._tag === "Rect" ? m.width : undefined
+        return isRect(m) ? m.width : undefined
       }
       expect([width(0), width(500), width(1000)]).toEqual([40, 80, 40])
       expect(timeline.manifest().dynamic).toBe(true)

@@ -9,6 +9,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/er-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(ErDiagram, mermaid)
@@ -138,7 +139,7 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
       const loop = mark("relationships/STOP->STOP")
       const back = mark("relationships/STOP->STOP#back")
       const box = mark("entities/STOP")
-      if (loop?._tag !== "Path" || back?._tag !== "Rect" || box?._tag !== "Rect") {
+      if (!isPath(loop) || !isRect(back) || !isRect(box)) {
         throw new Error("no loop, label or box")
       }
       // One cubic: its middle is (p0 + 3 p1 + 3 p2 + p3) / 8.
@@ -188,21 +189,21 @@ layer(Testing.TestTextMetrics.layer())("ErDiagram", (it) => {
       expect(scene.fit.form).toBe("stacked")
       expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(390)
       expect(Array.filter(problems, (p) => p.severity !== "info")).toEqual([])
-      const boxes = Array.filter(scene.marks, (m) => m._tag === "Rect" && m.role === "node")
-      const middles = Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width / 2 : 0))
+      const boxes = Array.filter(Array.filter(scene.marks, isRect), (m) => m.role === "node")
+      const middles = Array.map(boxes, (m) => m.x + m.width / 2)
       expect(Number.ReducerMax.combineAll(middles) - Number.ReducerMin.combineAll(middles)).toBeLessThan(2)
-      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => (m._tag === "Rect" ? m.x + m.width : 0)))
+      const right = Number.ReducerMax.combineAll(Array.map(boxes, (m) => m.x + m.width))
       const xs = Array.flatMap(
         scene.marks,
         (m) =>
-          m._tag === "Path" && m.role === "edge"
+          isPath(m) && m.role === "edge"
             ? Array.filter(m.outline.contours[0]?.points ?? [], (_, i) => i % 2 === 0)
             : []
       )
       expect(Number.ReducerMax.combineAll(xs)).toBeGreaterThan(right)
       const drawn = Array.flatMap(
         scene.marks,
-        (m) => (m._tag === "Text" ? String.split(Array.join(m.lines, " "), /\s+/) : [])
+        (m) => (isText(m) ? String.split(Array.join(m.lines, " "), /\s+/) : [])
       )
       for (
         const word of String.split(

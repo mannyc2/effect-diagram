@@ -18,6 +18,7 @@ import type { Model_ as FlowModel } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Formatter from "effect/Formatter"
@@ -30,6 +31,7 @@ import * as TestClock from "effect/testing/TestClock"
 import { setFlagsFromString } from "node:v8"
 import { runInNewContext } from "node:vm"
 import { branching } from "./drag-models.ts"
+import { isRect } from "./tags.ts"
 
 const { TestSession } = Testing
 const board = Kanban.guide.example as KanbanModel
@@ -38,7 +40,7 @@ const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
 
 const box = (scene: Scene.Scene, id: string) => {
   const m = Option.getOrUndefined(Array.findFirst(scene.marks, (x) => x.id === id))
-  if (m === undefined || m._tag !== "Rect") throw new Error(`${id} is no box`)
+  if (!isRect(m)) throw new Error(`${id} is no box`)
   return { x: m.x, y: m.y, width: m.width, height: m.height }
 }
 const middle = (b: { x: number; y: number; width: number; height: number }) => ({
@@ -54,7 +56,13 @@ const doneAt = (s: Testing.TestSession.TestSession<KanbanModel>) =>
 const tags = (events: ReadonlyArray<Board.Event>) => Array.map(events, (e) => e._tag)
 const columnOf = (m: KanbanModel, id: string) =>
   Option.getOrUndefined(Array.findFirst(m.cards, (c) => c.id === id))?.column
-const dragOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction : undefined)
+const { $is: interactionIs } = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>()
+const isDragging = /*#__PURE__*/ interactionIs("Dragging")
+const isHover = /*#__PURE__*/ interactionIs("Hover")
+const { $is: eventIs } = /*#__PURE__*/ Data.taggedEnum<Board.Event>()
+const isEdited = /*#__PURE__*/ eventIs("Edited")
+const isRefused = /*#__PURE__*/ eventIs("Refused")
+const dragOf = <M>(s: Board.State<M>) => (isDragging(s.interaction) ? s.interaction : undefined)
 /** A drag in hand as a page reads it back from its JSON: the patch its drop lands. */
 const Written = Schema.Struct({
   preview: Schema.Struct({ choice: Schema.Struct({ value: Schema.Struct({ patch: Patch.Patch }) }) })
@@ -72,7 +80,7 @@ const sampled = <M>(s: Board.State<M>, tag: "Down" | "Move", at: Scene.Point, se
   sample: Drag.sample(Board.toScreen(s, at), seq, 0),
   pointer: 1
 })
-const hoverOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Hover" ? s.interaction.part : undefined)
+const hoverOf = <M>(s: Board.State<M>) => (isHover(s.interaction) ? s.interaction.part : undefined)
 
 describe("a board, driven by TestSession", () => {
   // Feature 1 (today's BoardUpdate:110): with nothing allowed no mark is a control.
@@ -115,7 +123,7 @@ describe("a board, driven by TestSession", () => {
       expect(asked).toEqual([{ target: "model", patch: choice?.patch, by: "user", next: (yield* s.state).model }])
       const after = yield* s.state
       expect([columnOf(after.model, "docs"), after.version, after.canUndo]).toEqual(["done", 1, true])
-      expect(Array.filter(yield* s.events, (e) => e._tag === "Edited")).toEqual([
+      expect(Array.filter(yield* s.events, isEdited)).toEqual([
         { _tag: "Edited", version: 1, hlc: expect.anything(), patch: choice?.patch, by: "user" }
       ])
       yield* s.board.undo
@@ -279,7 +287,7 @@ describe("a board, driven by TestSession", () => {
           Array.flatMap(
             f.marks,
             (m) =>
-              (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && m._tag === "Rect"
+              (m.id === "cards/docs/box" || m.id === "cards/docs/box~from") && isRect(m)
                 ? [Formatter.format({ x: m.x, y: m.y, width: m.width, height: m.height })]
                 : []
           )
@@ -372,7 +380,7 @@ describe("a board, driven by TestSession", () => {
         "b B",
         "c C2"
       ])
-      const edited = Array.flatMap(yield* s.events, (e) => (e._tag === "Edited" ? [e.patch[0]?.path] : []))
+      const edited = Array.flatMap(yield* s.events, (e) => (isEdited(e) ? [e.patch[0]?.path] : []))
       expect(edited).toEqual(["/nodes/0", "/nodes/3/label", "/nodes/a/label"])
       // A line removed since version 3 cannot be relabelled by its old position; a version not reached is refused.
       expect(yield* s.board.edit([{ op: "remove", path: "/edges/1" }], { base: 3 })).toBe(4)
@@ -380,7 +388,7 @@ describe("a board, driven by TestSession", () => {
       yield* Effect.flip(s.board.edit([{ op: "replace", path: "/title", value: "x" }], { base: 9 }))
       const refused = Array.flatMap(
         yield* s.events,
-        (e) => (e._tag === "Refused" ? Array.map(e.problems, (p) => p.at) : [])
+        (e) => (isRefused(e) ? Array.map(e.problems, (p) => p.at) : [])
       )
       expect(refused).toEqual(["/edges/1/label", ""])
       expect((yield* s.state).version).toBe(4)

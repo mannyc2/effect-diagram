@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import docs from "./corpus/git-docs.json" with { type: "json" }
+import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(GitGraph, mermaid)
@@ -206,7 +207,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         for (const width of [390, 768, 1440]) {
           const { scene, problems } = yield* draw(m, width)
           expect(scene.width * scene.fit.scale).toBeLessThanOrEqual(width)
-          if (Array.some(scene.marks, (k) => k._tag === "Text")) {
+          if (Array.some(scene.marks, isText)) {
             expect(scene.fit.smallestText).toBeGreaterThanOrEqual(12)
           }
           expect(Array.filter(problems, (p) => p.code === "scrolls" || p.code === "overlap")).toEqual([])
@@ -270,7 +271,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
         expect([scene.fit.form, Array.filter(problems, (p) => p.code === "scrolls")]).toEqual(["narrow", []])
         expect(scene.width).toBeLessThanOrEqual(width)
         const label = mark(scene, "commits/abbe5d6/label")
-        const lines = label?._tag === "Text" ? label.lines : []
+        const lines = isText(label) ? label.lines : []
         expect([lines.length > 1, Array.join(lines, " ")]).toEqual([true, "abbe5d6 Fixed severe production problem"])
       }
     }))
@@ -283,7 +284,7 @@ layer(Testing.TestTextMetrics.layer())("GitGraph", (it) => {
       expect(x(together, 2)).toBe(x(together, 4))
       const apart = (yield* draw(m, 1440)).scene
       expect(x(apart, 2)).toBeLessThan(x(apart, 4))
-      expect(Array.filter(together.marks, (k) => k._tag === "Text")).toEqual([])
+      expect(Array.filter(together.marks, isText)).toEqual([])
       const shown = (yield* draw({ ...m, showBranches: true, showCommitLabel: true }, 1440)).scene
       expect(mark(shown, "branches/hotfix/name")).toBeDefined()
       expect(mark(shown, "commits/ash/label")).toBeDefined()

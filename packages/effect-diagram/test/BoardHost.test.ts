@@ -29,6 +29,7 @@ import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as TestBoard from "effect-diagram/ui/testing"
 import * as Array from "effect/Array"
 import type * as Context from "effect/Context"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
@@ -36,6 +37,7 @@ import * as Layer from "effect/Layer"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
+import * as Predicate from "effect/Predicate"
 import * as Rational from "effect/Rational"
 import * as Ref from "effect/Ref"
 import * as Schema from "effect/Schema"
@@ -45,6 +47,12 @@ import * as TestClock from "effect/testing/TestClock"
 import { TestAnimationFrames } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { Hand, PlainHand, tipAt, turned } from "./dial.ts"
+import { isEllipse } from "./tags.ts"
+
+const isHover = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Hover")
+const { $is: callIs } = /*#__PURE__*/ Data.taggedEnum<HostTesting.Call>()
+const isPerform = /*#__PURE__*/ callIs("Perform")
+const isMove = /*#__PURE__*/ callIs("Move")
 
 const { TestSession } = Testing
 const kanban = Kanban.guide.example as KanbanModel
@@ -181,7 +189,7 @@ describe("Board.host", () => {
       yield* input.perform(yield* contact({ _tag: "Hovered", part: CARD }, 0, 0))
       yield* s.settle
       const hovered = (yield* s.state).interaction
-      expect(hovered._tag === "Hover" && hovered.part).toBe(CARD)
+      expect(isHover(hovered) && hovered.part).toBe(CARD)
       yield* input.perform(yield* contact({ _tag: "Pressed", part: CARD }, 1, 1))
       yield* s.settle
       expect((yield* s.state).selection).toEqual([CARD])
@@ -330,7 +338,7 @@ const poses: Draw.Override<Hand> = () =>
 const turnIn = (scene: Scene.Scene | undefined) =>
   Option.match(Array.findFirst(scene?.marks ?? [], (m) => m.id === "hands/tip"), {
     onNone: () => NaN,
-    onSome: (m) => (m._tag === "Ellipse" ? (Math.atan2(m.cy - 200, m.cx - 200) * 180) / Math.PI : NaN)
+    onSome: (m) => (isEllipse(m) ? (Math.atan2(m.cy - 200, m.cx - 200) * 180) / Math.PI : NaN)
   })
 
 describe("Board.cast", () => {
@@ -401,13 +409,13 @@ describe("Board.cast", () => {
     scoped(Effect.gen(function*() {
       const { s, acting } = yield* carry
       const { frames, calls } = yield* recorded(yield* filmOf(s.board, acting))
-      const sent = Array.filter(calls, (c) => c._tag === "Perform" || c._tag === "Move")
+      const sent = Array.filter(calls, Predicate.or(isPerform, isMove))
       const held = yield* Effect.forEach(
         Array.range(7, 36),
         (i) => Effect.map(acting.point(Duration.toMillis(frameOf(frames, i).time), "hand"), Option.getOrThrow),
         { concurrency: 1 }
       )
-      expect(Array.map(sent, (c) => c._tag === "Perform" ? c.contact.fact._tag : c.point)).toEqual([
+      expect(Array.map(sent, (c) => isPerform(c) ? c.contact.fact._tag : c.point)).toEqual([
         "Held",
         ...held,
         "Dropped"

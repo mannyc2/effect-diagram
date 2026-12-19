@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import docs from "./corpus/kanban-docs.json" with { type: "json" }
+import { isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
 
 const td = new TestDiagram.Asserts(Kanban, mermaid)
@@ -115,7 +116,7 @@ layer(Testing.TestTextMetrics.layer())("Kanban", (it) => {
         const m: Model = { columns: [{ id: "c", name: "Words" }], cards: [{ id: "u", name, column: "c" }] }
         const { scene, problems } = yield* draw(m, 1440)
         const words = Option.getOrUndefined(Array.findFirst(scene.marks, (k) => k.id === "cards/u"))
-        expect(words?._tag === "Text" && String.endsWith(words.lines[0] ?? "", "-")).toBe(true)
+        expect(isText(words) && String.endsWith(words.lines[0] ?? "", "-")).toBe(true)
         expect(Array.map(Array.filter(problems, (p) => p.code === "wrapped"), (p) => [p.severity, p.at])).toEqual([[
           "info",
           "/cards/u/name"

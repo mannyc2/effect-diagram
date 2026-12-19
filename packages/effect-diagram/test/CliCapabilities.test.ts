@@ -15,6 +15,7 @@ import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Sink from "effect/Sink"
 import * as Stream from "effect/Stream"
@@ -33,7 +34,7 @@ interface Asked {
 const program = (exited: Effect.Effect<number>, asked: Array<Asked> = []) =>
   ChildProcessSpawner.make((command) =>
     Effect.sync(() => {
-      if (command._tag === "StandardCommand") {
+      if (ChildProcess.isStandardCommand(command)) {
         asked.push({ command: command.command, args: Array.map(command.args, globalThis.String) })
       }
       const exitCode = Effect.map(exited, ChildProcessSpawner.ExitCode)

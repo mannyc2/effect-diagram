@@ -8,13 +8,17 @@ import { ArchitectureDiagram } from "effect-diagram/types/architecture"
 import type { Model_ as Model } from "effect-diagram/types/architecture"
 import { mermaid } from "effect-diagram/types/architecture/mermaid"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as String from "effect/String"
 import * as Struct from "effect/Struct"
 import docs from "./corpus/architecture-docs.json" with { type: "json" }
+import { isPath, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
+
+const isInvalid = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>().$is("Invalid")
 
 const td = new TestDiagram.Asserts(ArchitectureDiagram, mermaid)
 const reading = td.reading()
@@ -29,9 +33,9 @@ const centre = (scene: Scene.Scene, id: string) => {
 }
 /** Each line that runs through a label other than its own. */
 const crossings = (scene: Scene.Scene): Array<string> => {
-  const texts = Array.filter(scene.marks, (m) => m._tag === "Text")
+  const texts = Array.filter(scene.marks, isText)
   return Array.flatMap(scene.marks, (l) => {
-    if (l._tag !== "Path" || l.role !== "edge" || String.includes(l.id, "#")) return []
+    if (!isPath(l) || l.role !== "edge" || String.includes(l.id, "#")) return []
     const at = globalThis.Array.from({ length: 97 }, (_, i) => Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
     return Array.flatMap(texts, (t) => {
       const b = Scene.bounds([t])
@@ -97,7 +101,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
     const said = (problems: ReadonlyArray<{ code: string; severity: string; at: string }>) =>
       Array.map(problems, (p) => `${p.code} ${p.severity} ${p.at}`)
     const refused = (r: Result.Result<unknown, { readonly reason: Problem.DiagramError["reason"] }>) =>
-      Result.isFailure(r) && r.failure.reason._tag === "Invalid" ? said(r.failure.reason.problems) : []
+      Result.isFailure(r) && isInvalid(r.failure.reason) ? said(r.failure.reason.problems) : []
     const text = "architecture-beta\n  service a(server)[A]\n  service b(database)[B]\n  a:R --> L:b\n  align row a zz"
     expect(refused(Mermaid.read([mermaid])(text))).toEqual(["dangling-ref error /layout/rules/0/targets/1"])
     const model = {
@@ -198,7 +202,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
       const dot = centre(four, "junctions/junctionCenter")
       const ends = Array.map(["edges/left_disk->junctionCenter", "edges/junctionCenter->junctionRight"], (id) => {
         const m = Option.getOrUndefined(Array.findFirst(four.marks, (k) => k.id === id))
-        const p = m?._tag === "Path" ? m.outline.contours[0]?.points ?? [] : []
+        const p = isPath(m) ? m.outline.contours[0]?.points ?? [] : []
         return String.endsWith(id, "junctionCenter") ? [p.at(-2), p.at(-1)] : [p[0], p[1]]
       })
       expect(Array.map(ends, ([x, y]) => [Math.abs((x ?? 0) - dot[0]) <= 6, Math.abs((y ?? 0) - dot[1]) < 0.5]))
@@ -237,7 +241,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
         // Into the right side of the part beside Motion, from the gap between them.
         const line = Option.getOrUndefined(Array.findFirst(scene.marks, (m) => m.id === "edges/view->diagram"))
         const [motion, diagram] = Array.map(["services/motion", "services/diagram"], (id) => centre(scene, id))
-        const q = line?._tag === "Path" ? line.outline.contours[0]?.points ?? [] : []
+        const q = isPath(line) ? line.outline.contours[0]?.points ?? [] : []
         expect(motion?.[0]).toBeGreaterThan(diagram?.[0] ?? NaN)
         expect(q.at(-2)).toBeLessThan(motion?.[0] ?? NaN)
       }
@@ -274,7 +278,7 @@ layer(Testing.TestTextMetrics.layer())("ArchitectureDiagram", (it) => {
         // No line crosses a title, its ends' included, nor runs inside the icon of a service it joins.
         expect(crossings(scene)).toEqual([])
         const inside = Array.flatMap(scene.marks, (l) => {
-          if (l._tag !== "Path" || l.role !== "edge" || String.includes(l.id, "#")) return []
+          if (!isPath(l) || l.role !== "edge" || String.includes(l.id, "#")) return []
           const at = globalThis.Array.from({ length: 97 }, (_, i) =>
             Scene.pointAt(Scene.outline(l), { share: i / 96 }).point)
           return Array.flatMap(String.split(String.replace(l.part ?? "", "edges/", ""), "->"), (end) => {

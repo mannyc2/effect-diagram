@@ -12,6 +12,7 @@ import * as Flowchart from "effect-diagram/types/flowchart"
 import * as Video from "effect-diagram/Video"
 import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as FileSystem from "effect/FileSystem"
@@ -24,6 +25,8 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import { answer, environment, folder, helpOf, modules, run, type Spawned, toJson, withFfmpeg } from "./cliHost.ts"
 import { host, isPng, noPng, sizeOf } from "./host.ts"
+
+const isScene = /*#__PURE__*/ Data.taggedEnum<Agent.DrawResult>().$is("Scene")
 
 /** Modules for the command to import: on disk, and served by their URL. */
 const imports = modules()
@@ -136,7 +139,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       const fs = yield* FileSystem.FileSystem
       const { at } = yield* folder("cli-render-once-")
       const drawn = yield* Agent.draw({ diagram: FLOW, as: "scene" })
-      if (drawn._tag !== "Scene") return expect.fail("no scene")
+      if (!isScene(drawn)) return expect.fail("no scene")
       const sampled: Array<number> = []
       const seekable: Frames.Seekable = {
         durationMs: 400,
@@ -274,7 +277,7 @@ layer(Layer.merge(host, environment(imports.importer)))("Cli render", (it) => {
       const fs = yield* FileSystem.FileSystem
       const { at } = yield* folder("cli-render-")
       const drawn = yield* Agent.draw({ diagram: FLOW, as: "scene" })
-      if (drawn._tag !== "Scene") return expect.fail("no scene")
+      if (!isScene(drawn)) return expect.fail("no scene")
       const seekable: Frames.Seekable = { durationMs: 400, sample: () => drawn.scene }
       const anim = yield* imports.add(at("anim.ts"), () => Promise.resolve({ default: seekable }))
       const filmed = yield* run("render", anim, ...SMALL)

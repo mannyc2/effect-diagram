@@ -18,11 +18,13 @@ import * as Script from "effect-diagram/Script"
 import * as Testing from "effect-diagram/testing"
 import * as Transition from "effect-diagram/Transition"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Option from "effect/Option"
 import { Hand, MIDDLE, PlainHand, tipAt, turned } from "./dial.ts"
+import { isEllipse } from "./tags.ts"
 
 const { TestSession } = Testing
 const env = Layer.mergeAll(
@@ -58,7 +60,7 @@ const by = <E>(type: Draw.Diagram<Hand, E>, drag: Draw.Override<Hand>) => ({ tar
 const tipIn = (scene: Scene.Scene | undefined): Scene.Point =>
   Option.match(Array.findFirst(scene?.marks ?? [], (m) => m.id === "hands/tip"), {
     onNone: () => ({ x: NaN, y: NaN }),
-    onSome: (m) => (m._tag === "Ellipse" ? { x: m.cx, y: m.cy } : { x: NaN, y: NaN })
+    onSome: (m) => (isEllipse(m) ? { x: m.cx, y: m.cy } : { x: NaN, y: NaN })
   })
 const gap = (a: Scene.Point, b: Scene.Point) => Math.hypot(a.x - b.x, a.y - b.y)
 /** The turn a tip is drawn at, in degrees. */
@@ -66,7 +68,8 @@ const turnAt = (p: Scene.Point) => (Math.atan2(p.y - MIDDLE.y, p.x - MIDDLE.x) *
 /** Every tip a frame draws sits on the dial, 100 px from its middle. */
 const onDial = (frames: ReadonlyArray<Scene.Scene>) =>
   Array.every(frames, (f) => Math.abs(gap(tipIn(f), MIDDLE) - 100) < 1e-9)
-const dragOf = <M>(s: Board.State<M>) => (s.interaction._tag === "Dragging" ? s.interaction.preview : undefined)
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
+const dragOf = <M>(s: Board.State<M>) => (isDragging(s.interaction) ? s.interaction.preview : undefined)
 const keyOf = (choice: Option.Option<Draw.Choice> | undefined) =>
   choice === undefined ? undefined : Option.getOrUndefined(choice)?.key
 
@@ -208,8 +211,7 @@ layer(env)("A character's changes on a board", (it) => {
         (f) =>
           Array.flatMap(
             f.marks,
-            (m) =>
-              m._tag === "Ellipse" && (m.id === "hands/tip" || m.id === "hands/tip~from") ? [{ x: m.cx, y: m.cy }] : []
+            (m) => isEllipse(m) && (m.id === "hands/tip" || m.id === "hands/tip~from") ? [{ x: m.cx, y: m.cy }] : []
           )
       )
       expect(tips.length).toBeGreaterThan(13)

@@ -12,6 +12,8 @@ import { StateDiagram } from "effect-diagram/types/state"
 import * as Visual from "effect-diagram/Visual"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
+import { isRect } from "./tags.ts"
 
 const two = { nodes: [{ id: "a", label: "Start" }, { id: "b", label: "End" }], edges: [{ from: "a", to: "b" }] }
 const half = { opacities: new Map([["nodes/a", 0.5]]) }
@@ -49,8 +51,8 @@ describe("a drawing given as a visual (C1)", () => {
     Effect.gen(function*() {
       const drawn = yield* Diagram.draw(Flowchart, two)
       const card = Array.findFirst(drawn.scene.marks, (m) => m.id === "nodes/a")
-      expect(card._tag === "Some" && card.value._tag === "Rect").toBe(true)
-      const rect = card._tag === "Some" && card.value._tag === "Rect" ? card.value : undefined
+      expect(Option.isSome(card) && isRect(card.value)).toBe(true)
+      const rect = Option.isSome(card) && isRect(card.value) ? card.value : undefined
       // The margin is 16 px each way; the card's whole-pixel corner and reach are its own.
       expect(rect && [rect.x, rect.y]).toEqual([16, 16])
       expect(drawn.prepared.boxOf("nodes/a")).toEqual(
@@ -70,7 +72,7 @@ describe("a drawing given as a visual (C1)", () => {
       const first = yield* Diagram.draw(probe(seen), 0)
       const [box] = first.scene.marks
       expect([first.scene.width, first.scene.height, first.scene.marks.length]).toEqual([40, 20, 1])
-      expect(box?._tag === "Rect" && [box.x, box.y, box.width, box.height]).toEqual([0, 0, 40, 20])
+      expect(isRect(box) && [box.x, box.y, box.width, box.height]).toEqual([0, 0, 40, 20])
       yield* Diagram.draw(probe(seen), 0, { previous: first.prepared })
       yield* Diagram.draw(probe(seen), 0, { previous: first.scene })
       expect(seen[0]).toBeUndefined()

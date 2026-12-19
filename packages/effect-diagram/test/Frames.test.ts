@@ -9,6 +9,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
 import * as Layer from "effect/Layer"
@@ -17,6 +18,7 @@ import * as Stream from "effect/Stream"
 import * as String from "effect/String"
 import * as Layers from "../../render/src/internal/render/layers.ts"
 import { isPng, rasterizer, sizeOf } from "./host.ts"
+import { isImage, isRect } from "./tags.ts"
 
 const SHADOW: Scene.EffectDef = { _tag: "Shadow", dx: 0, dy: 4, blur: 6, color: "#000", opacity: 0.5 }
 const PASTES = "effect-diagram:pastes"
@@ -91,7 +93,7 @@ const planned = (frames: ReadonlyArray<Scene.Scene>, reuse: Layers.Reuse = "movi
 }
 
 const pastesIn = (s: Scene.Scene) => Array.filter(s.marks, (m) => m.group === PASTES)
-const hrefOf = (m: Scene.Mark | undefined) => (m?._tag === "Image" ? m.href : undefined)
+const hrefOf = (m: Scene.Mark | undefined) => (isImage(m) ? m.href : undefined)
 
 describe("Frames' layers", () => {
   it("reads a top-level group drawn in one run that holds effects or pictures as a layer", () => {
@@ -104,7 +106,7 @@ describe("Frames' layers", () => {
     // A picture pays for itself, where it covers most of the group.
     const pictured = card({ loose: true })
     const marks = Array.map(pictured.marks, (m): Scene.Mark =>
-      m.id === "photo" && m._tag === "Rect"
+      m.id === "photo" && isRect(m)
         ? { ...m, _tag: "Image", x: 40, y: 30, width: 80, height: 60, href: "https://example.invalid/p.png" }
         : { ...m, paint: { ...m.paint, effect: undefined } })
     expect(Array.map(p.read({ ...pictured, marks }), (l) => l.id)).toEqual(["card"])
@@ -166,7 +168,7 @@ describe("Frames' layers", () => {
       globalThis.Array.from({ length: 4 }, () => fresh[0]?.address)
     )
     expect(Array.map(pastes, (m) => m[0]?.transform)).toEqual([undefined, undefined, undefined, undefined])
-    const xs = Array.map(pastes, (m) => (m[0]?._tag === "Image" ? m[0].x : NaN))
+    const xs = Array.map(pastes, (m) => (isImage(m[0]) ? m[0].x : NaN))
     expect(Array.map(xs, (x) => x - (xs[0] ?? 0))).toEqual([0, -1, -2, -3])
     // The card's marks are gone from each frame: its paste draws them.
     expect(Array.map(plans, (p) => Array.map(p.scene.marks, (m) => m.id))).toEqual(
@@ -265,6 +267,8 @@ const apart = (a: Uint8Array, b: Uint8Array): number => {
 
 const collect = (timeline: Frames.Seekable, options?: Frames.Options) =>
   Stream.runCollect(Frames.stream(timeline, options))
+/** A stream's failure that is a PNG's. */
+const isPngError = /*#__PURE__*/ Data.taggedEnum<Png.PngError | Text.FontError>().$is("PngError")
 
 layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
   it("times each frame at i / fps, and the end last", () => {
@@ -296,14 +300,14 @@ layer(Layer.merge(rasterizer, Text.layerFontsBuiltin))("Frames", (it) => {
       const timeline = over(50, (t) => card({ pan: t / 10 }))
       const err = yield* Effect.flip(collect(timeline).pipe(Effect.provide(sessionless)))
       expect(err._tag).toBe("PngError")
-      expect(err._tag === "PngError" && err.reason).toContain("opens no sessions")
+      expect(isPngError(err) && err.reason).toContain("opens no sessions")
       const pngs = yield* collect(timeline, { format: "png" }).pipe(Effect.provide(sessionless))
       expect(Array.map(pngs, (f) => [isPng(f.data), f.width, f.height])).toEqual(
         globalThis.Array.from({ length: 3 }, () => [true, 200, 120])
       )
       expect(sizeOf(pngs[1]?.data)).toEqual([200, 120])
       const bad = yield* Effect.flip(collect(timeline, { scale: 0 }))
-      expect(bad._tag === "PngError" && bad.reason).toContain("scale")
+      expect(isPngError(bad) && bad.reason).toContain("scale")
     }))
 
   it.effect("pastes layers the camera pans over pixel for pixel, each sprite drawn once", () =>

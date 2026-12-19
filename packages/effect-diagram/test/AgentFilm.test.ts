@@ -12,6 +12,7 @@ import { mermaid as flowchart } from "effect-diagram/types/flowchart/mermaid"
 import * as McpTest from "effect/ai/McpTest"
 import * as Skill from "effect/ai/Skill"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -20,6 +21,14 @@ import * as RpcTest from "effect/rpc/RpcTest"
 import * as Schema from "effect/Schema"
 import { DotType, film } from "./dot.ts"
 import { host, isPng, noPng } from "./host.ts"
+
+const { $is: castIs } = /*#__PURE__*/ Data.taggedEnum<Agent.CastResult>()
+const { $is: sheetIs } = /*#__PURE__*/ Data.taggedEnum<Agent.FilmSheetResult>()
+const isCast = /*#__PURE__*/ castIs("Cast")
+const isCharacter = /*#__PURE__*/ castIs("Character")
+const isPngSheet = /*#__PURE__*/ sheetIs("Png")
+const isSvgSheet = /*#__PURE__*/ sheetIs("Svg")
+const isRefused = /*#__PURE__*/ sheetIs("Refused")
 
 const types = Diagram.register([flowchart, DotType])
 const live = Agent.handlers.pipe(Layer.provideMerge(Layer.merge(host, types)))
@@ -33,7 +42,7 @@ layer(live)("Agent's motion tools", (it) => {
       const verbs = yield* client
       const all = yield* verbs.cast({})
       expect(all._tag).toBe("Cast")
-      if (all._tag === "Cast") {
+      if (isCast(all)) {
         expect(all.cast).toEqual([
           { type: "flowchart", use: Flowchart.guide.use, moving: false, facts: ["Patched"], poses: [] },
           {
@@ -48,7 +57,7 @@ layer(live)("Agent's motion tools", (it) => {
       }
       const dot = yield* verbs.cast({ type: "dot" })
       expect(dot._tag).toBe("Character")
-      if (dot._tag === "Character") {
+      if (isCharacter(dot)) {
         expect(dot.first).toEqual({ x: 20, y: 20, face: "rest" })
         expect(dot.state.dialect).toBe("draft-2020-12")
         // The script's JSON Schema is the one the planner reads: the poses are its own, the shared facts described.
@@ -148,7 +157,7 @@ layer(live)("Agent's motion tools", (it) => {
       const verbs = yield* client
       const sheet = yield* verbs.film_sheet({ film, line: "dot" })
       expect(sheet._tag).toBe("Png")
-      if (sheet._tag === "Png") {
+      if (isPngSheet(sheet)) {
         expect(isPng(sheet.png)).toBe(true)
         expect(sheet.line).toBe("dot")
         // Where the line starts, then each key of its moves: three blends of one key each.
@@ -160,9 +169,9 @@ layer(live)("Agent's motion tools", (it) => {
         ])
       }
       const svg = yield* verbs.film_sheet({ film, as: "svg", columns: 1 })
-      expect(svg._tag === "Svg" && svg.line).toBe("flow")
+      expect(isSvgSheet(svg) && svg.line).toBe("flow")
       const none = yield* verbs.film_sheet({ film, line: "ghost" })
-      expect(none._tag === "Refused" && Array.map(none.problems, (p) => [p.code, p.at])).toEqual([
+      expect(isRefused(none) && Array.map(none.problems, (p) => [p.code, p.at])).toEqual([
         ["dangling-ref", "/line"]
       ])
     }))

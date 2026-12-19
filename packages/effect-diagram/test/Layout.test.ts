@@ -8,9 +8,12 @@ import * as Kernel from "effect-diagram/Kernel"
 import * as Layout from "effect-diagram/Layout"
 import * as Observe from "effect-diagram/Observe"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import { at, edge, end, fan, grouped, H, node, place, SPACING, W } from "./layout-graphs.ts"
+
+const isKernelSlice = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("KernelSlice")
 
 describe("layout freedom: pins", () => {
   it.effect("pins one axis and leaves the other to the engine", () =>
@@ -442,7 +445,7 @@ describe("layered: Align and Rank", () => {
         Effect.provideService(Kernel.Budget, { ...Kernel.limits(), sliceMs: 0 }),
         Observe.withSink(recorder)
       )
-      expect(Array.filter(recorder.snapshot(), ({ event }) => event._tag === "KernelSlice").length).toBeGreaterThan(3)
+      expect(Array.filter(recorder.snapshot(), ({ event }) => isKernelSlice(event)).length).toBeGreaterThan(3)
       expect(placed).toEqual(yield* place(Layout.layered, wide))
     }))
 })

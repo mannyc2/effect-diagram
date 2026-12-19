@@ -8,6 +8,7 @@ import { Cynefin } from "effect-diagram/types/cynefin"
 import type { Model_ as Model } from "effect-diagram/types/cynefin"
 import { mermaid } from "effect-diagram/types/cynefin/mermaid"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
@@ -15,7 +16,10 @@ import * as Schema from "effect/Schema"
 import * as String from "effect/String"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 import docs from "./corpus/cynefin-docs.json" with { type: "json" }
+import { isPath, isRect, isText } from "./tags.ts"
 import * as TestDiagram from "./TestDiagram.ts"
+
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
 const td = new TestDiagram.Asserts(Cynefin, mermaid)
 const reading = td.reading()
@@ -120,7 +124,7 @@ cynefin-beta
           yield* key("Space")
           yield* key(arrow)
           const held = (yield* SubscriptionRef.get(made.board.state)).interaction
-          if (held._tag === "Dragging") shown.push(...Option.toArray(Option.map(held.preview.choice, (c) => c.key)))
+          if (isDragging(held)) shown.push(...Option.toArray(Option.map(held.preview.choice, (c) => c.key)))
           yield* key("Escape")
         }
         return shown
@@ -149,8 +153,8 @@ cynefin-beta
         return k === undefined
           ? undefined
           : [
-            Math.round(k._tag === "Rect" || k._tag === "Text" ? k.x : 0),
-            Math.round(k._tag === "Rect" || k._tag === "Text" ? k.y : 0)
+            Math.round(isRect(k) || isText(k) ? k.x : 0),
+            Math.round(isRect(k) || isText(k) ? k.y : 0)
           ]
       }
       const shift = (id: string) => {
@@ -163,7 +167,7 @@ cynefin-beta
       expect(shift("label.complex")).toEqual([-14, 0])
       const region = (s: typeof scene) =>
         Option.getOrUndefined(Array.findFirst(s.marks, (m) => m.id === "region.complex"))
-      expect(region(scene)?._tag === "Path" && region(plain)?._tag === "Path").toBe(true)
+      expect(isPath(region(scene)) && isPath(region(plain))).toBe(true)
       expect(yield* encodeJson(region(scene))).toBe(yield* encodeJson(region(plain)))
       expect(
         Array.map(

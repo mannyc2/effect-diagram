@@ -9,6 +9,7 @@ import * as Scene from "effect-diagram/Scene"
 import * as Svg from "effect-diagram/Svg"
 import * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Base64 from "effect/encoding/Base64"
@@ -46,8 +47,10 @@ const reader = () => {
   return { told, load }
 }
 
+const isCacheOp = /*#__PURE__*/ Data.taggedEnum<Observe.Event>().$is("CacheOp")
+
 const cacheOf = (r: Observe.FlightRecorder): ReadonlyArray<string> =>
-  Array.flatMap(r.snapshot(), ({ event: e }) => (e._tag === "CacheOp" ? [`${e.cache} ${e.op} ${e.key}`] : []))
+  Array.flatMap(r.snapshot(), ({ event: e }) => (isCacheOp(e) ? [`${e.cache} ${e.op} ${e.key}`] : []))
 
 describe("Assets.probe", () => {
   it.effect("keeps a size once read, past the picture it was read from", () =>

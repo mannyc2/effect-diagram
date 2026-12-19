@@ -13,10 +13,13 @@ import type { Model_ as Model } from "effect-diagram/types/flowchart"
 import { Kanban } from "effect-diagram/types/kanban"
 import type { Model_ as KanbanModel } from "effect-diagram/types/kanban"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import * as String from "effect/String"
 import { branching } from "./drag-models.ts"
+
+const isBody = /*#__PURE__*/ Data.taggedEnum<Drag.Grab>().$is("Body")
 
 const centre = (scene: Scene.Scene, part: string): Scene.Point => {
   const mark = Drag.mainMarks(scene).get(part)
@@ -80,7 +83,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       const main = Scene.bounds(Array.fromNullishOr(Drag.mainMarks(scene).get("nodes/n2")))
       Array.forEach(["x", "y", "width", "height"] as const, (k) => expect(main[k]).toBeCloseTo(drawn[k], 9))
       const grab = Drag.grabOf(scene, "nodes/n2", at)
-      expect(grab._tag === "Body" ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25, 9), expect.closeTo(0.75, 9)])
+      expect(isBody(grab) ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25, 9), expect.closeTo(0.75, 9)])
       const grabbed = Drag.grabPoint(scene, "nodes/n2", grab)
       expect(grabbed?.x).toBeCloseTo(at.x, 9)
       expect(grabbed?.y).toBeCloseTo(at.y, 9)
@@ -186,7 +189,7 @@ layer(Testing.TestTextMetrics.layer())("Drag, a press from outside", (it) => {
       expect(keys(target.specAt(kb, scene, DOCS, right))).toEqual(["right"])
       expect(presses[0]?.at).toEqual(left)
       const grab = presses[0]?.grab
-      expect(grab?._tag === "Body" ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25), expect.closeTo(0.5)])
+      expect(isBody(grab) ? [grab.u, grab.v] : []).toEqual([expect.closeTo(0.25), expect.closeTo(0.5)])
       // A part no pointer pressed, as an agent's moves list it, is pressed at its main mark's centre.
       expect(keysOf(Diagram.moves(Kanban, kb, scene, docs, { drag: page }))).toEqual(["right"])
       expect(presses[2]?.at).toEqual(centre(scene, DOCS))

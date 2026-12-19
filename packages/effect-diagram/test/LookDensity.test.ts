@@ -20,6 +20,7 @@ import { XyChart } from "effect-diagram/types/xychart"
 import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { spaced } from "../../core/src/internal/kits/density.ts"
+import { isRect } from "./tags.ts"
 
 const DENSITIES = ["compact", "regular", "airy"] as const
 type Density = (typeof DENSITIES)[number]
@@ -115,7 +116,7 @@ describe("Look.metrics.density", () => {
         layout: { direction: "TB", spacing: { node: 30, rank: 70 } }
       }
       const boxes = (scene: Scene.Scene) =>
-        Array.flatMap(scene.marks, (m) => (m._tag === "Rect" && m.role === "node" ? [[m.y, m.height] as const] : []))
+        Array.flatMap(scene.marks, (m) => (isRect(m) && m.role === "node" ? [[m.y, m.height] as const] : []))
       for (const [density, height] of [["compact", 36], ["regular", 40]] as const) {
         const { scene } = yield* natural(Flowchart, model, inDensity(density))
         const [[ay, ah], [by, bh]] = boxes(scene) as [readonly [number, number], readonly [number, number]]

@@ -9,11 +9,13 @@ import * as CliOutput from "effect/cli/CliOutput"
 import * as Command from "effect/cli/Command"
 import type * as HelpDoc from "effect/cli/HelpDoc"
 import * as Console from "effect/Console"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
+import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as Schema from "effect/Schema"
 import * as Sink from "effect/Sink"
@@ -85,8 +87,9 @@ export const ffmpeg = (spawned: Array<Spawned>, code = 0, stderr = "") =>
   Effect.map(Effect.service(FileSystem.FileSystem), (fs) =>
     ChildProcessSpawner.make((command) =>
       Effect.sync(() => {
-        const args = command._tag === "StandardCommand" ? Array.map(command.args, globalThis.String) : []
-        const call: Spawned = { command: command._tag === "StandardCommand" ? command.command : "", args, bytes: 0 }
+        const standard = ChildProcess.isStandardCommand(command)
+        const args = standard ? Array.map(command.args, globalThis.String) : []
+        const call: Spawned = { command: standard ? command.command : "", args, bytes: 0 }
         spawned.push(call)
         const exited = Effect.as(
           code === 0 ? fs.writeFileString(args.at(-1) ?? "", "a video") : Effect.void,
@@ -145,12 +148,15 @@ export const answer = Schema.decodeEffect(Schema.fromJsonString(Schema.Any))
 /** A value as the JSON a file or a flag holds. */
 export const toJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown))
 
+/** The presenter handed a command's help. */
+const isHelp = /*#__PURE__*/ Data.taggedEnum<CliOutput.Presenter.Event>().$is("Help")
+
 /** A subcommand's help, as the presenter is handed it. */
 export const helpOf = (...argv: ReadonlyArray<string>) =>
   Effect.gen(function*() {
     const docs: Array<HelpDoc.HelpDoc> = []
     const presenter = {
-      present: (e: CliOutput.Presenter.Event) => Effect.sync(() => e._tag === "Help" && docs.push(e.helpDoc))
+      present: (e: CliOutput.Presenter.Event) => Effect.sync(() => isHelp(e) && docs.push(e.helpDoc))
     }
     yield* Effect.exit(
       Command.runWith(Cli.command, { version: "0" })([...argv, "--help"]).pipe(

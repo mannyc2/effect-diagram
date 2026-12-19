@@ -351,7 +351,7 @@ export interface Player extends Pipeable.Pipeable, Inspectable.Inspectable {
     query, a `FrameClock` on animation frames).
   - **Deferred to v2.1:** what "Landed" below records as differing (`composite: "accumulate"` as `"add"`,
     `props: "local-geometry"` as `"layout"`, a `Part.Select`'s `where` and `type` in clips, `along` with no `curve`),
-    `Finding.clipId`, and the two contrast calls under "Open".
+    and the two contrast calls under "Open".
 - [x] All 7 `MorphLaws` & `MotionLaws` suites pass under `@effect/vitest` + `TestClock` + `FiberDiagnostics`.
 
 ### Open (found 2026-12-14, closed or deferred in M6)
@@ -416,8 +416,11 @@ tests that prove them. What is left is deferred to v2.1, each with its reason.
   first is still easing home starts again from the subject's framing. G2's camera scale is 2.69 at 990 ms and jumps
   to 4.13 at 1000 ms (home is 2.50). The ease is also held to the pin's zoom only at its start, so it first zooms in
   past the pin (4.76 at 1100 ms) before it leaves. Both are in `timeline.ts`'s `seek` (`resetIn`/`shoot`).
-- Deferred to v2.1: a `Finding` has no `clipId`. A finding spans a run of frames, and two clips can overlap in one
-  run, so which clip it names needs a rule first. `Player`'s events carry the clip's id.
+- Closed in 3.0: a `Finding` carries `clipId`, as `Motion.windows` numbers the clips. A preset, a target or a word
+  that nothing has is the clip's whose step names it. A problem the frames show spans a run of them, and is the clip's
+  at work as it first shows: of the clips acting on the mark or drawing it then, the last to start; else the camera's,
+  which moves every mark; else the show's. The timeline's own default preset is no clip's, and a film's findings name
+  their line (`/cast/<i>`), so both leave it out ([`MotionFinding.test.ts`](../packages/effect-diagram/test/MotionFinding.test.ts)).
 - Fixed in M4 (`v2/m4-motion`): `Player.interrupt` reads each mark's velocity as drawn, through the holder groups
   that `animate`, emphasis, reveal and hide clips move, and lays it back in the mark's own space. `visualSignal` lays
   out any frame that changes more than paint (`auto` checks every frame at 60 a second for its manifest), repaints a

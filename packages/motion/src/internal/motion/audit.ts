@@ -14,7 +14,7 @@ import * as String from "effect/String"
 import { presetOf } from "./presets.ts"
 import type * as Motion from "./step.ts"
 import { answers, picksIn, type Spot } from "./step.ts"
-import { insideOf } from "./timeline.ts"
+import { clipsOf, type Inside, insideOf } from "./timeline.ts"
 
 /** What `audit` checks against: how often it looks, the least text size, and the box text keeps to. */
 export interface AuditOptions {
@@ -132,16 +132,76 @@ const lintAt = (
   ]
 }
 
-/** Problems the frames show, each over the times it shows: from the first frame it shows in to the last. */
+/**
+ * Whether a step is changing what it acts on at a time: over its window but its start, where it has changed nothing
+ * yet, unless it takes no time, or what it draws (a reveal's targets, an overlay's marks) shows from its start.
+ */
+const atWork = ({ end, start, step }: Spot, time: number): boolean =>
+  time <= end &&
+  (time > start || (time === start && (end === start || step._tag === "Reveal" || step._tag === "Overlay")))
+
+/** The last to start of the steps `holds` picks, the later given of two at one time; none when it picks none. */
+const latest = (spots: ReadonlyArray<Spot>, holds: (s: Spot) => boolean): Spot | undefined => {
+  let last: Spot | undefined
+  for (const s of spots) if (holds(s) && (last === undefined || s.start >= last.start)) last = s
+  return last
+}
+
+/** The text a problem is at: the one whose id its message opens with, the longest of those that fit. */
+const textOf = (scene: Scene.Scene, { message }: Problem.Problem): Scene.Mark | undefined => {
+  let found: Scene.Mark | undefined
+  for (const m of scene.marks) {
+    if (m._tag === "Text" && String.startsWith(`${m.id} `)(message) && m.id.length > (found?.id.length ?? -1)) found = m
+  }
+  return found
+}
+
+/**
+ * The step behind a problem as it first shows at `time`: of those at work then, one that acts
+ * on the mark or draws it, the last to start; else the camera, which moves every mark; else the show whose scene
+ * shows. None when nothing has been shown.
+ */
+const behind = (
+  timeline: Motion.Timeline,
+  spots: ReadonlyArray<Spot>,
+  time: number,
+  problem: Problem.Problem
+): Spot | undefined => {
+  const scene = timeline.at(time)
+  const mark = textOf(scene, problem)
+  const acts = ({ start, step }: Spot): boolean => {
+    if (mark === undefined || step._tag === "Camera") return false
+    if (step._tag !== "Overlay") return ofSubject(scene, mark, Array.map(namesOf(step), ([name]) => name))
+    const drawn = (step.scene ?? step.at)(time - start)
+    return Array.some(Scene.isScene(drawn) ? drawn.marks : drawn, (m) => m.id === mark.id)
+  }
+  return latest(spots, (s) => atWork(s, time) && acts(s)) ??
+    latest(spots, (s) => s.step._tag === "Camera" && atWork(s, time)) ??
+    latest(spots, (s) => s.step._tag === "Show" && s.start <= time)
+}
+
+/** The clip a step is in, as a finding names it: no key when there is none. */
+type Clipped = (spot: Spot | undefined) => Pick<Motion.Finding, "clipId">
+
+/**
+ * Problems the frames show, each over the times it shows, from the first frame it shows in to the last, at the clip
+ * behind it as it first shows.
+ */
 const sampled = (
   timeline: Motion.Timeline,
   times: ReadonlyArray<number>,
   lint: Scene.LintOptions,
-  focus: (time: number) => ReadonlyArray<string> | undefined
+  inside: Inside,
+  clipped: Clipped
 ): ReadonlyArray<Motion.Finding> =>
   Array.map(
-    runsOf(Array.map(times, (t) => ({ at: t, problems: lintAt(timeline.at(t), lint, focus(t)) }))),
-    (run): Motion.Finding => ({ start: run.first, end: run.last, problem: run.problem })
+    runsOf(Array.map(times, (t) => ({ at: t, problems: lintAt(timeline.at(t), lint, inside.focus(t)) }))),
+    (run): Motion.Finding => ({
+      start: run.first,
+      end: run.last,
+      problem: run.problem,
+      ...clipped(behind(timeline, inside.spots, run.first, run.problem))
+    })
   )
 
 /** The names a step gives, each with where it is in the step. */
@@ -167,10 +227,11 @@ const namesOf = (step: Spot["step"]): ReadonlyArray<readonly [string, string]> =
 const named = (
   spot: Spot,
   scene: Scene.Scene,
-  options: Motion.TimelineOptions
+  options: Motion.TimelineOptions,
+  clipped: Clipped
 ): ReadonlyArray<Motion.Finding> => {
   const { path, step } = spot
-  const found = (problem: Problem.Problem) => ({ start: spot.start, end: spot.end, problem })
+  const found = (problem: Problem.Problem) => ({ start: spot.start, end: spot.end, problem, ...clipped(spot) })
   const out: Array<Motion.Finding> = []
   if ((step._tag === "Reveal" || step._tag === "Hide") && typeof step.preset === "string") {
     if (presetOf(step.preset, options.presets) === undefined) {
@@ -190,7 +251,8 @@ const named = (
 /**
  * A timeline's problems with the times they show: text the camera shrinks under `minText`, text outside the safe
  * area (text wholly outside the frame is not checked, nor, while the camera zooms in on a subject, text off it),
- * presets, targets and cue words that name nothing; in order of when they start.
+ * presets, targets and cue words that name nothing; each at the clip behind it (the timeline's own default preset is
+ * no clip's); in order of when they start.
  */
 export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): ReadonlyArray<Motion.Finding> => {
   const inside = insideOf(timeline)
@@ -206,7 +268,12 @@ export const audit = (timeline: Motion.Timeline, options: AuditOptions = {}): Re
       problem: Problem.make("unknown-preset", "/reveal", `no preset is named ${reveal}`)
     }]
     : []
-  const static_ = Array.flatMap(inside.spots, (s) => named(s, inside.settled(s.start).scene, inside.options))
-  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, inside.spots), lint, inside.focus)
+  const clips = clipsOf(timeline)
+  const clipped: Clipped = (spot) => {
+    const clipId = spot === undefined ? undefined : clips[spot.top]?.id
+    return clipId === undefined ? {} : { clipId }
+  }
+  const static_ = Array.flatMap(inside.spots, (s) => named(s, inside.settled(s.start).scene, inside.options, clipped))
+  const moving = sampled(timeline, timesOf(timeline.durationMs, fps, inside.spots), lint, inside, clipped)
   return Array.sort([...fallback, ...static_, ...moving], byStart)
 }

@@ -15,7 +15,6 @@ type Rule = Layout.Rule
 type Graph = Layout.Graph
 type Placed = Layout.Placed
 type Engine = Layout.Engine
-type Tag = Layout.Tag
 
 /** One group's level (the root is `""`): its own graph and engine, then its placement and box once laid out. */
 export interface Level {
@@ -45,8 +44,8 @@ const NO_META: Layout.EngineMeta = {
 /** What the composer knows of an engine: its own `meta`, else its level's, else nothing. */
 export const metaOf = (e: Engine): Layout.EngineMeta => e.meta ?? flat(e).meta ?? NO_META
 
-/** The rules every engine honours, as the composer applies them after placement. */
-export const ALWAYS: ReadonlyArray<Tag> = ["Size", "Nudge"]
+/** A rule every engine honours, as the composer applies it after placement: a size or a nudge. */
+export const isAlways = (r: Rule): boolean => P.isSize(r) || P.isNudge(r)
 
 /** A rule the engine does not honour, with a fix naming one of `available` that does when there is one. */
 export const unhonored = (
@@ -263,7 +262,7 @@ const levelRules = (
     if (nr === undefined) continue
     if (nr !== r) k.origOf.set(nr, r)
     kept.push(nr)
-    if (fe.honors.includes(nr._tag) || ALWAYS.includes(nr._tag)) continue
+    if (fe.honors.includes(nr._tag) || isAlways(nr)) continue
     const at = k.pointer(r)
     if (!Array.some(k.problems, (p) => p.code === "unhonored" && p.at === at)) {
       k.problems.push(unhonored(r, at, eng, k.pool, id === "" ? undefined : id))

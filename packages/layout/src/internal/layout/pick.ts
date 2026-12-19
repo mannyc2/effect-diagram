@@ -9,7 +9,7 @@ import * as Effect from "effect/Effect"
 import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import { sample } from "./geom.ts"
-import { ALWAYS, unhonored, unknownEngine } from "./groups.ts"
+import { isAlways, unhonored, unknownEngine } from "./groups.ts"
 import type * as Layout from "./layoutTypes.ts"
 import * as P from "./place.ts"
 
@@ -87,7 +87,7 @@ export const pick = (
       const msg = `no engine named ${r.engine} is available for group ${r.group}`
       problems.push(unknownEngine(`/layout/rules/${i}/engine`, msg, names, engine.name))
     }
-    if (!engine.honors.includes(r._tag) && !ALWAYS.includes(r._tag)) {
+    if (!engine.honors.includes(r._tag) && !isAlways(r)) {
       problems.push(unhonored(r, `/layout/rules/${i}`, engine, available))
     }
   })

@@ -22,7 +22,7 @@ participants/client.label Text 63 41 middle "MCP client" widths=74.1 font=14/600
 participants/server Rect 217.3 16 156.7 40 r8 fill=surface stroke=border strokeWidth=1
 participants/server.label Text 295.6 41 middle "effect-diagram mcp" widths=136.7 font=14/600 "Geist ED" fill=text
 steps/client->server.label Text 54 93 start "start effect-diagram mcp, then initialize" widths=265.7 font=14/500 "Geist ED" fill=text
-steps/server->client.label Text 54 140 start "serverInfo effect-diagram 2.0.0, tools, logging" widths=298.7 font=14/400 "Geist ED" fill=text
+steps/server->client.label Text 54 140 start "serverInfo effect-diagram 3.0.0, tools, logging" widths=298.6 font=14/400 "Geist ED" fill=text
 steps/client->server#2.label Text 54 187 start "notifications/initialized" widths=155.9 font=14/500 "Geist ED" fill=text
 steps/client->server#3.label Text 54 234 start "tools/list" widths=61.4 font=14/500 "Geist ED" fill=text
 steps/server->client#2.label Text 54 281 start "guide, check, draw, edit" widths=152.3 font=14/400 "Geist ED" fill=text

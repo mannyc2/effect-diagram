@@ -1,6 +1,6 @@
 {
   "name": "effect-diagram",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Diagrams as Effect Schema data: 33 types with their Mermaid readers, laid out with real freedom, drawn in a designed look that adapts to its width, checked with problems an agent can fix.",
   "license": "MIT",
   "repository": {

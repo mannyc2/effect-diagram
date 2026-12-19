@@ -1,10 +1,10 @@
 {
-  "at": "d894690f",
+  "at": "e2c116cb",
   "command": "effect-diagram mcp, sent initialize and tools/list (apps/docs/examples/code/mcp-client-config.ts)",
   "turns": {
     "server": {
       "name": "effect-diagram",
-      "version": "2.0.0"
+      "version": "3.0.0"
     },
     "tools": [
       {

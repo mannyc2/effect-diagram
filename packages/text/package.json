@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/text",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Text measurement that is the same on a server, in a browser and in a worker: widths, wrapping, font files and the Geist face.",
   "license": "MIT",
   "repository": {

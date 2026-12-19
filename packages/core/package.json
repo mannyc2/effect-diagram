@@ -1,6 +1,6 @@
 {
   "name": "@effect-diagram/core",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "The diagram kit: Diagram, Fit, Mermaid and the type kit (kit/*) a diagram type of your own is written with.",
   "license": "MIT",
   "repository": {

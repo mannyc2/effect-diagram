@@ -10,7 +10,7 @@ import * as D from "@effect-diagram/core/kit/Draw"
 import type { Info } from "./model.ts"
 
 /** The version of this library, written here so a drawing reads no file; a test holds it to package.json. */
-export const VERSION = "2.0.0"
+export const VERSION = "3.0.0"
 
 export const describe = (model: Info): string =>
   D.says({ title: model.title, kind: "info diagram", detail: `, drawn by effect-diagram ${VERSION}` })

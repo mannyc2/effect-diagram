@@ -97,7 +97,7 @@ const PROTOCOLS = [
 const VERBS: ReadonlyArray<Verb> = ["guide", "check", "draw", "edit"]
 
 /** The package's version, what the server says it is (`serverInfo`); a test holds it to package.json's. */
-export const VERSION = "2.0.0"
+export const VERSION = "3.0.0"
 
 const mcpBase = (options: McpOptions | undefined) => {
   const chosen = Toolkit.make(...Array.map(options?.verbs ?? VERBS, (v) => toolkit.tools[v]))

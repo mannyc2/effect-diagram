@@ -4,7 +4,7 @@ Every package under `packages/` and the command under `apps/cli` is released tog
 ([RELEASING.md](RELEASING.md)). This file is each release in short. The whole of it, with the code before and after,
 is in [docs/MIGRATING.md](docs/MIGRATING.md).
 
-## Unreleased (3.0.0)
+## 3.0.0 — 2026-12-19
 
 Full migration table: [docs/MIGRATING.md, "3.0: one Effect pipeline"](docs/MIGRATING.md#30-one-effect-pipeline).
 

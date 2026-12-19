@@ -20,7 +20,17 @@ import * as Report from "./report.ts"
 import { SCRIPT } from "./script.ts"
 
 /** The ids of the page's sections, in order: what a test or a link (`#passes`) finds them by. */
-export const SECTIONS = ["anomalies", "passes", "stats", "critical", "flame", "ab", "live"] as const
+export const SECTIONS = [
+  "anomalies",
+  "passes",
+  "stats",
+  "critical",
+  "lanes",
+  "convergence",
+  "flame",
+  "ab",
+  "live"
+] as const
 
 /** Text as HTML holds it in an element or an attribute. */
 export const escapeHtml = (text: string): string =>
@@ -46,9 +56,10 @@ export const escapeJson = (json: string): string =>
 
 const STYLE = `
 :root { color-scheme: light dark; --fg: #1d1f23; --bg: #fbfbfc; --muted: #6b7079; --line: #d9dce1; --panel: #f1f3f5;
-  --box: #3b82f6; --moved: #f59e0b; --sel: #db2777; --route: #64748b; --ray: #10b981; --bad: #dc2626; --good: #2563eb; }
+  --box: #3b82f6; --moved: #f59e0b; --sel: #db2777; --route: #64748b; --ray: #10b981; --bad: #dc2626; --good: #2563eb;
+  --add: #15803d; --bound: #7c3aed; }
 @media (prefers-color-scheme: dark) { :root { --fg: #e6e8eb; --bg: #15171a; --muted: #9aa1ab; --line: #30343a;
-  --panel: #1d2025; --route: #94a3b8; } }
+  --panel: #1d2025; --route: #94a3b8; --add: #4ade80; --bound: #a78bfa; } }
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
 header { padding: 16px 24px 8px; border-bottom: 1px solid var(--line); }
@@ -69,7 +80,8 @@ td.num, th.num { text-align: right; }
 .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .controls input[type=range] { width: min(480px, 60vw); }
 .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap: 16px; }
-@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+.split > aside { overflow-x: auto; }
+@media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } }
 .scene-host { border: 1px solid var(--line); background: var(--panel); min-height: 320px; }
 svg.scene { width: 100%; height: 62vh; display: block; }
 .box { fill: color-mix(in srgb, var(--box) 18%, transparent); stroke: var(--box); stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; }
@@ -81,6 +93,24 @@ svg.scene { width: 100%; height: 62vh; display: block; }
 .arrowhead { fill: var(--moved); }
 .ray { stroke: var(--ray); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .ray.exhausted { stroke: var(--bad); }
+.box.still { cursor: default; }
+.box.problem { stroke-width: 2.5; stroke: var(--moved); } .box.problem.error { stroke: var(--bad); } .box.problem.selected { stroke: var(--sel); }
+.bound { fill: none; stroke: var(--bound); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.bound.leaf { stroke-width: 1; stroke-dasharray: 2 3; }
+.diff-before, .diff-removed, .diff-added { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.diff-before { stroke: var(--muted); stroke-dasharray: 4 3; }
+.diff-removed { stroke: var(--bad); stroke-dasharray: 4 3; fill: color-mix(in srgb, var(--bad) 15%, transparent); }
+.diff-added { stroke: var(--add); fill: color-mix(in srgb, var(--add) 20%, transparent); }
+.diff-arrow line { stroke: var(--sel); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.diff-arrow polygon { fill: var(--sel); }
+.added { color: var(--add); } .removed { color: var(--bad); }
+.pin { cursor: pointer; }
+.pin circle { fill: #b45309; stroke: var(--bg); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.pin.error circle { fill: #b91c1c; } .pin.info circle { fill: #1d4ed8; }
+.pin text { fill: #fff; font-weight: 700; pointer-events: none; }
+.pin.selected circle, .pin:focus circle { stroke: var(--sel); stroke-width: 3; } .pin:focus { outline: none; }
+.seed { border-left: 4px solid var(--bound); background: var(--panel); padding: 8px 10px; margin: 4px 0; }
+.seed p { margin: 4px 0 0; } .kind-seed { color: var(--bound); font-weight: 600; }
 .label { font-size: 9px; fill: var(--fg); pointer-events: none; }
 pre { background: var(--panel); padding: 8px; overflow: auto; max-height: 420px; font-size: 12px; }
 .diff .add { color: #16a34a; } .diff .del { color: var(--bad); } .diff .hunk { color: var(--muted); }
@@ -94,6 +124,22 @@ svg.waterfall { width: 100%; max-width: 960px; display: block; }
 .wf-total { fill: color-mix(in srgb, var(--box) 30%, transparent); }
 .wf-self { fill: var(--box); }
 .wf-label, .wf-ms { font-size: 11px; fill: var(--fg); }
+.lanes-host { overflow: auto; max-height: 70vh; border: 1px solid var(--line); }
+svg.lanes { width: 100%; min-width: 720px; display: block; }
+.lane { fill: var(--panel); } .tick { stroke: var(--line); }
+.lane-label { font-size: 10px; fill: var(--fg); }
+.lane-span { cursor: pointer; } .lane-span rect { fill: color-mix(in srgb, var(--box) 45%, var(--bg)); }
+.lane-span text { font-size: 9px; fill: var(--fg); pointer-events: none; }
+.lane-span.failed rect { fill: color-mix(in srgb, var(--bad) 45%, var(--bg)); }
+.lane-span.open rect { fill: none; pointer-events: all; stroke: var(--moved); stroke-dasharray: 4 3; } .lane-span.open circle { fill: var(--moved); }
+.lane-span:focus { outline: none; } .lane-span:focus rect { stroke: var(--sel); stroke-width: 2; }
+.flow path { fill: none; stroke: var(--sel); stroke-width: 1.2; } .flow circle { fill: var(--sel); }
+.flow.fork path { stroke: var(--muted); stroke-dasharray: 3 2; } .flow.fork circle { fill: var(--muted); }
+.curves { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px; }
+.curves figure { margin: 0; } .curves figcaption { overflow-wrap: anywhere; } .curves p { margin: 2px 0 0; font-size: 12px; }
+svg.curve { width: 100%; display: block; background: var(--panel); }
+.curve polyline { fill: none; stroke: var(--box); stroke-width: 1.5; } .curve circle { fill: var(--box); }
+.curve .axis { stroke: var(--muted); } .curve text { font-size: 10px; fill: var(--muted); }
 .flame { overflow-x: auto; }
 .flame svg { max-width: 100%; height: auto; }
 #live-status.on { color: #16a34a; } #live-status.off { color: var(--muted); }
@@ -103,7 +149,8 @@ svg.waterfall { width: 100%; max-width: 960px; display: block; }
 const BODY = `
 <nav aria-label="sections">
   <a href="#anomalies">Anomalies</a><a href="#passes">Passes</a><a href="#stats">Match stats</a>
-  <a href="#critical">Critical path</a><a href="#flame">Flamegraph</a><a href="#ab">A/B</a><a href="#live">Live</a>
+  <a href="#critical">Critical path</a><a href="#lanes">Swimlanes</a><a href="#convergence">Convergence</a>
+  <a href="#flame">Flamegraph</a><a href="#ab">A/B</a><a href="#live">Live</a>
 </nav>
 <main>
 <noscript><p>This report draws itself with its inline script.</p></noscript>
@@ -119,11 +166,16 @@ const BODY = `
     <label><input id="show-vectors" type="checkbox" checked> moves (dx, dy)</label>
     <label><input id="show-rays" type="checkbox" checked> obstacle rays</label>
     <label><input id="show-labels" type="checkbox"> labels</label>
+    <label><input id="show-pins" type="checkbox" checked> problem pins</label>
+    <label><input id="show-diff" type="checkbox"> geometry diff</label>
+    <label><input id="show-rtree" type="checkbox"> R-tree bounds</label>
   </div>
   <div class="split">
     <div id="scene" class="scene-host"></div>
     <aside>
       <div id="frame-info"></div>
+      <h3>Problems</h3>
+      <div id="problems"><p class="muted">Click a pin or a box to see what is wrong with it.</p></div>
       <h3>Slice of <span id="slice-target">a mark</span></h3>
       <div id="slice"><p class="muted">Click a box to see why it is where it is.</p></div>
     </aside>
@@ -131,6 +183,14 @@ const BODY = `
 </section>
 <section id="stats"><h2>Match stats</h2><h3>Rules</h3><div id="rules"></div><h3>Caches</h3><div id="caches"></div></section>
 <section id="critical"><h2>Critical path</h2><div id="critical-path"></div></section>
+<section id="lanes"><h2>Swimlanes</h2><p id="lane-summary" class="muted"></p>
+  <div id="lane-controls" class="controls">
+    <select id="lane-part" aria-label="part of the library"></select>
+    <label><input id="show-flows" type="checkbox" checked> links and forks</label>
+  </div>
+  <div id="swimlanes" class="lanes-host"></div>
+  <div id="lane-detail"><p class="muted">Click a span to see what it is and what it is linked to.</p></div></section>
+<section id="convergence"><h2>Convergence</h2><div id="curves" class="curves"></div></section>
 <section id="flame"><h2>Flamegraph</h2><div id="flamegraph" class="flame"></div></section>
 <section id="ab"><h2 id="ab-title">A/B</h2><div id="ab-view"></div></section>
 <section id="live"><h2>Live <span id="live-status" class="off">connecting</span></h2><p id="live-counts"></p>

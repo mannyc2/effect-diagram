@@ -22,6 +22,7 @@ import * as Questions from "../../src/dev/questions.ts"
 import * as Workbench from "../../src/dev/workbench.ts"
 import * as Page from "../../src/dev/workbench/page.ts"
 import * as Report from "../../src/dev/workbench/report.ts"
+import { allLines, observedRun } from "./workbench-fixtures.ts"
 
 /** Files and paths, a digest for ETags, and a client that refuses: nothing here may reach the network. */
 const Services = Layer.mergeAll(
@@ -291,6 +292,43 @@ describe("the workbench's page as a standalone report (dev viz --html)", () => {
       expect(yield* inlined(html)).toMatchObject({ run: HOSTILE, source: "a\u2028b" })
       expect(Page.escapeJson(`"</script>&\u2029"`)).toBe(`"\\u003c/script\\u003e\\u0026\\u2029"`)
     }))
+})
+
+describe("the workbench over an observed run", () => {
+  it.effect("serves every view's data in the page and the API, and in the standalone report", () =>
+    Effect.gen(function*() {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const from = `${folder}/before.ndjson`
+      const against = `${folder}/after.ndjson`
+      yield* fs.writeFileString(from, Array.join(yield* allLines(observedRun("before")), "\n"))
+      yield* fs.writeFileString(against, Array.join(yield* allLines(observedRun("after", 60)), "\n"))
+      const get = yield* served({ from, against })
+      const page = yield* inlined(yield* text(yield* get("/")))
+      const api = yield* json(yield* get("/api/report"))
+      const file = `${folder}/report.html`
+      yield* Workbench.writeReport(file, { from, against })
+      const written = yield* inlined(yield* fs.readFileString(file))
+      for (const report of [page, api, written]) {
+        expect(report).toMatchObject({
+          counts: { pins: 3 },
+          lintStage: { stage: "lint", warning: 4, elsewhere: 0 },
+          geometryDiffs: {
+            passes: [{ from: 7, to: 10, diff: { maxDeltaPx: 24 } }],
+            against: { before: { run: "before" }, after: { run: "after" }, diff: { maxDeltaPx: 36 } }
+          },
+          convergence: { series: [{ name: "layout/stress stress", n: 5 }], more: 0 }
+        })
+        expect(report.rtreeBounds).toHaveLength(2)
+        expect(report.problemPins).toHaveLength(3)
+        expect(report.swimlanes.lanes).toHaveLength(7)
+        expect(report.swimlanes.flows).toHaveLength(4)
+      }
+      const steps = written.slices["nodes/n1"]?.steps ?? []
+      expect(steps[steps.length - 1]).toMatchObject({ kind: "seed", detail: { seed: 910001, law: "stable" } })
+      // Looking at a run writes nothing beside it.
+      expect((yield* fs.readDirectory(folder)).sort()).toEqual(["after.ndjson", "before.ndjson", "report.html"])
+    }).pipe(Effect.scoped, Effect.provide(Services)))
 })
 
 describe("the workbench's live tail (/api/live)", () => {

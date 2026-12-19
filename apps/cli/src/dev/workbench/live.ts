@@ -1,7 +1,7 @@
 /**
  * The workbench's live tail (`GET /api/live`): a bundle being written (`ED_BUNDLE`'s `.ndjson`), each whole line from a
- * byte offset on as a Server-Sent Event named for the line's case (`header`, `span`, `entry`, `footer`; `invalid` when it
- * is no bundle line), whose id is the offset just past the line: what a browser sends back as `Last-Event-ID` when it
+ * byte offset on as a Server-Sent Event named for the line's case (`header`, `span`, `entry`, `breadcrumb`, `metric`,
+ * `footer`; `invalid` when it is no bundle line), whose id is the offset just past the line: what a browser sends back as `Last-Event-ID` when it
  * reconnects, so it misses none and sees none twice.
  *
  * Where it starts: the `Last-Event-ID` resumed, else `?at=<offset>` (the page's `data-live-at`, the length of what its

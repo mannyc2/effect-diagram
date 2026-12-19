@@ -1,9 +1,14 @@
+import { OVERLAYS } from "./scriptOverlays.ts"
+import { PANELS } from "./scriptPanels.ts"
+
 /**
  * The workbench page's script, inlined in the page (`./page.ts`): plain DOM, no library, nothing fetched but the
  * workbench's own API when served. It reads the report the page inlines (`<script type="application/json"
  * id="ed-data">`) and draws each section: the pass scrubber (boxes, routes, the moves as a vector field, the detours'
- * obstacle rays), the slice of a clicked box, the leaderboards, the critical path's waterfall, the flamegraph, the
- * A/B view and, served over a bundle still being written, its live tail.
+ * obstacle rays, and over them the R-tree's bounds, the diff from the pass before and the problems' pins:
+ * `./scriptOverlays.ts`), the slice of a clicked box, the leaderboards, the critical path's waterfall, the flamegraph,
+ * the A/B view, the swimlanes and the curves (`./scriptPanels.ts`) and, served over a bundle still being written, its
+ * live tail.
  *
  * Text goes in as text (`textContent`, `createTextNode`, `setAttribute`), never as markup, and every handler is a
  * listener (`addEventListener`): nothing here needs `'unsafe-inline'` or `eval`, so the page's policy can allow this
@@ -155,6 +160,7 @@ export const SCRIPT = String.raw`(function () {
         [a.span, a.seq === undefined ? undefined : "#" + a.seq].filter(Boolean).join(" ")];
     }), [0, 0, 1, 0, 0]));
 
+` + OVERLAYS + String.raw`
   /* The pass scrubber. Each pass holds the rays its span's detours cast since that span's pass before it: the routes
      a detour moved are the next pass's, so its rays are drawn over that pass and no other. */
   var frames = [];
@@ -179,18 +185,27 @@ export const SCRIPT = String.raw`(function () {
     waiting.set(spanOf(r), held);
   };
   /* A pass taken in: given the rays held for it, its boxes kept to diff the next pass of its stage against. */
-  var admit = function (f) {
+  var admit = function (f, diff) {
+    f.diff = diff;
     f.rays = waiting.get(spanOf(f)) || [];
     waiting.delete(spanOf(f));
     last.set(spanOf(f) + "|" + f.stage, f.boxes);
     frames.push(f);
     grow(f);
   };
+  /* The last scene as it was checked: the scrubber's last stage, until a pass comes live and it is the last no more. */
+  var lint = data.lintStage;
   (function () {
     var r = 0;
+    var diffs = new Map(data.geometryDiffs.passes.map(function (d) { return [d.to, d]; }));
+    if (lint) {
+      lint.rays = [];
+      lint.diff = diffs.get(lint.seq);
+      grow(lint);
+    }
     data.frames.forEach(function (f) {
       for (; r < data.rays.length && data.rays[r].seq < f.seq; r++) cast(data.rays[r]);
-      admit(f);
+      admit(f, diffs.get(f.seq));
     });
     /* Rays after the last pass the report holds wait for a pass to come, unless the report left passes out. */
     if (data.counts.frames === data.frames.length) for (; r < data.rays.length; r++) cast(data.rays[r]);
@@ -201,8 +216,14 @@ export const SCRIPT = String.raw`(function () {
     var pad = Math.max(10, (b.x1 - b.x0) * 0.03);
     return [b.x0 - pad, b.y0 - pad, Math.max(1, b.x1 - b.x0) + 2 * pad, Math.max(1, b.y1 - b.y0) + 2 * pad].join(" ");
   };
+  /* The size of a pin or an arrow's head over a stage, as the stage is drawn as large as fits. */
+  var unitOf = function (stage) {
+    var size = viewOf(stage).split(" ").map(Number);
+    return Math.max(size[2] / 80, size[3] / 45);
+  };
   var visible = function () {
-    return state.stage === "" ? frames : frames.filter(function (f) { return f.stage === state.stage; });
+    var list = state.stage === "" ? frames : frames.filter(function (f) { return f.stage === state.stage; });
+    return lint && (state.stage === "" || state.stage === lint.stage) ? list.concat([lint]) : list;
   };
   var pairs = function (points) {
     var out = [];
@@ -212,7 +233,7 @@ export const SCRIPT = String.raw`(function () {
   /* The stages of the passes kept: one chosen that none of them holds any more gives way to every stage, at the newest. */
   var renderStages = function () {
     var select = $("stage");
-    var stages = Array.from(new Set(frames.map(function (f) { return f.stage; }))).sort();
+    var stages = Array.from(new Set(frames.map(function (f) { return f.stage; }))).sort().concat(lint ? [lint.stage] : []);
     if (state.stage !== "" && stages.indexOf(state.stage) < 0) {
       state.stage = "";
       state.at = frames.length - 1;
@@ -226,19 +247,13 @@ export const SCRIPT = String.raw`(function () {
     state.playing = undefined;
     $("play").textContent = "Play";
   };
-  var boxOf = function (svg, b, m, rects) {
-    var rect = s("rect", {
-      x: b.x, y: b.y, width: Math.max(0.5, b.w), height: Math.max(0.5, b.h), tabindex: 0, "data-id": b.id,
-      "class": "box" + (m ? " moved" : "") + (b.id === state.selected ? " selected" : "")
+  var boxOf = function (svg, b, m, problem) {
+    svg.appendChild(pressed(s("rect", {
+      x: b.x, y: b.y, width: Math.max(0.5, b.w), height: Math.max(0.5, b.h), "data-id": b.id,
+      "class": "box" + (m ? " moved" : "") + (problem ? " problem " + problem : "") + (b.id === state.selected ? " selected" : "")
     }, s("title", null, b.id + (b.part ? " (" + b.part + ")" : "") + NL +
       [b.x, b.y, b.w, b.h].map(function (n) { return n.toFixed(1); }).join(", ") +
-      (m ? NL + "moved " + m.dx.toFixed(1) + ", " + m.dy.toFixed(1) : "")));
-    rect.addEventListener("click", function () { choose(b.id); });
-    rect.addEventListener("keydown", function (ev) {
-      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(b.id); }
-    });
-    rects.set(b.id, rect);
-    svg.appendChild(rect);
+      (m ? NL + "moved " + m.dx.toFixed(1) + ", " + m.dy.toFixed(1) : ""))), "box:" + b.id, function () { choose(b.id); }));
     if ($("show-labels").checked) svg.appendChild(s("text", { x: b.x + 2, y: b.y + 10, "class": "label" }, b.id));
   };
   /* Each moved box's centre, from where it was to where it is: its corner moved by dx, dy and its size by dw, dh. */
@@ -264,6 +279,12 @@ export const SCRIPT = String.raw`(function () {
     });
   };
   var frameInfo = function (f, list) {
+    var extra = [];
+    if ($("show-diff").checked) extra.push(f.diff
+      ? diffInfo("From " + (f.diff.from === undefined ? "the pass before" : "entry #" + f.diff.from) + " to #" + f.seq, f.diff.diff)
+      : muted("No diff is held for this pass: it is the first of its stage, or places no box the pass before it did."));
+    if ($("show-rtree").checked) extra.push(boundsInfo(f));
+    if (f === lint) return lintInfo(lint, choose).concat(extra);
     var largest = f.moved.slice().sort(function (a, b) { return Math.hypot(b.dx, b.dy) - Math.hypot(a.dx, a.dy); }).slice(0, 8);
     var info = [
       h("p", null, f.stage + " pass " + f.pass + ", entry #" + f.seq + (f.span ? " in span " + f.span : "") + ": " +
@@ -272,17 +293,17 @@ export const SCRIPT = String.raw`(function () {
       h("p", null, f.boxes.length + " boxes, " + f.routes.length + " routes, " + f.moved.length + " moved" +
         (f.rays.length > 0 ? ", " + f.rays.length + " detours" : ""))
     ];
-    if (largest.length > 0) info.push(table(["moved", "dx", "dy", "dw", "dh"], largest.map(function (m) {
+    if (largest.length > 0 && !$("show-diff").checked) info.push(table(["moved", "dx", "dy", "dw", "dh"], largest.map(function (m) {
       return [m.id, m.dx.toFixed(1), m.dy.toFixed(1), m.dw.toFixed(1), m.dh.toFixed(1)];
     }), [0, 1, 1, 1, 1]));
-    return info;
+    return info.concat(extra);
   };
-  /* The pass at the scrubber drawn; a box that held the keyboard's focus holds it again in the new drawing. */
+  /* The pass at the scrubber drawn; what held the keyboard's focus (a box, a pin, a problem's mark) holds it again. */
   var renderFrame = function () {
     var list = visible();
     var scene = $("scene");
     var active = document.activeElement;
-    var focused = active && active !== scene && scene.contains(active) ? active.getAttribute("data-id") : null;
+    var focused = active && $("passes").contains(active) ? active.getAttribute("data-focus") : null;
     $("scrub").max = String(Math.max(0, list.length - 1));
     ["prev", "next", "play", "scrub"].forEach(function (id) { $(id).disabled = list.length === 0; });
     if (list.length === 0) {
@@ -298,18 +319,27 @@ export const SCRIPT = String.raw`(function () {
       s("defs", null, s("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" },
         s("path", { d: "M0,0 L10,5 L0,10 z", "class": "arrowhead" }))));
     var moved = new Map(f.moved.map(function (m) { return [m.id, m]; }));
-    var rects = new Map();
+    var marks = pinsOn(f);
+    var unit = unitOf(f.stage);
     if ($("show-routes").checked) f.routes.forEach(function (r) {
       svg.appendChild(s("polyline", { points: pairs(r.points), "class": "route" }, s("title", null, r.id)));
     });
-    f.boxes.forEach(function (b) { boxOf(svg, b, moved.get(b.id), rects); });
-    if ($("show-vectors").checked) vectorsOf(svg, f, moved);
+    f.boxes.forEach(function (b) {
+      boxOf(svg, b, moved.get(b.id), f === lint && marks.has(b.id) ? marks.get(b.id).pins[0].severity : undefined);
+    });
+    if ($("show-rtree").checked) boundsOver(svg, f);
+    if ($("show-diff").checked) { if (f.diff) diffOver(svg, f.diff.diff, unit); }
+    else if ($("show-vectors").checked) vectorsOf(svg, f, moved);
     if ($("show-rays").checked) raysOf(svg, f);
+    if ($("show-pins").checked) pinsOver(svg, marks, unit, state.selected, choose);
     scene.replaceChildren(svg);
-    var again = focused === null ? undefined : rects.get(focused);
-    if (again) again.focus({ preventScroll: true });
     var host = $("frame-info");
     host.replaceChildren.apply(host, frameInfo(f, list));
+    if (focused !== null) Array.prototype.some.call($("passes").querySelectorAll("[data-focus]"), function (e) {
+      if (e.getAttribute("data-focus") !== focused) return false;
+      e.focus({ preventScroll: true });
+      return true;
+    });
   };
   $("scrub").addEventListener("input", function (ev) { state.at = Number(ev.target.value); renderFrame(); });
   $("prev").addEventListener("click", function () { state.at = Math.max(0, state.at - 1); renderFrame(); });
@@ -322,19 +352,33 @@ export const SCRIPT = String.raw`(function () {
       if (n > 0) { state.at = (state.at + 1) % n; renderFrame(); }
     }, 400);
   });
-  ["show-routes", "show-vectors", "show-rays", "show-labels"].forEach(function (id) { $(id).addEventListener("change", renderFrame); });
+  ["show-routes", "show-vectors", "show-rays", "show-labels", "show-rtree", "show-pins", "show-diff"].forEach(function (id) { $(id).addEventListener("change", renderFrame); });
   $("stage").addEventListener("change", function (ev) { state.stage = ev.target.value; state.at = 0; renderFrame(); });
 
   /* The slice of a clicked box: the report's, or asked of the API and kept until live entries make it stale. Only
      the box chosen last is answered: a reply for one chosen before it, an answer or an error, is not shown. */
   var slices = new Map(Object.keys(data.slices).map(function (k) { return [k, data.slices[k]]; }));
   var sliced = 0;
+  /* The seed a slice ends in: what drew the model, and the command that draws it again where a law or a soak did. */
+  var seedView = function (st) {
+    var seed = String(st.detail.seed);
+    var type = st.detail.type;
+    var again = /^[0-9]+$/.test(seed) && (st.detail.law !== undefined || type !== undefined)
+      ? "bun run soak --seeds 1 --from " + seed + (/^[A-Za-z0-9_-]+$/.test(type || "") ? " --types " + type : "") : undefined;
+    return h("div", { "class": "seed" }, h("strong", null, "Seed " + seed), " is the root of this slice",
+      st.detail.law === undefined ? null : ", drawn for the law " + st.detail.law, type === undefined ? null : ", type " + type, ".",
+      again === undefined ? null : h("p", null, "To draw it again: ", h("code", null, again)));
+  };
   var sliceView = function (sl) {
     if (!sl.found) return muted("No entry names " + sl.target + ".");
+    var isSeed = function (st) { return st.kind === "seed"; };
+    var seeds = sl.steps.filter(isSeed);
+    var steps = sl.steps.filter(function (st) { return !isSeed(st); }).concat(seeds);
     return h("div", null,
+      h.apply(null, ["div", null].concat(seeds.map(seedView))),
       h("p", null, sl.steps.length + " causes" + (sl.more > 0 ? " (" + sl.more + " more)" : "")),
-      table(["depth", "kind", "label", "entry", "detail"], sl.steps.map(function (st) {
-        return [String(st.depth), st.kind, st.label, st.seq === undefined ? "" : "#" + st.seq,
+      table(["depth", "kind", "label", "entry", "detail"], steps.map(function (st) {
+        return [String(st.depth), isSeed(st) ? h("span", { "class": "kind-seed" }, st.kind) : st.kind, st.label, st.seq === undefined ? "" : "#" + st.seq,
           Object.keys(st.detail).map(function (k) { return k + "=" + st.detail[k]; }).join(" ")];
       }), [1, 0, 0, 1, 0]),
       h("details", { open: "" }, h("summary", null, "Mermaid"), h("pre", { "class": "mermaid" }, sl.mermaid)));
@@ -364,6 +408,7 @@ export const SCRIPT = String.raw`(function () {
     state.selected = id;
     renderFrame();
     $("slice-target").textContent = id;
+    $("problems").replaceChildren(problemsOf(id));
     var known = slices.get(id);
     if (known) answered(id, sliceView(known));
     else if (data.served) ask(id);
@@ -447,6 +492,8 @@ export const SCRIPT = String.raw`(function () {
             "[" + ms(c.ci.lo) + ", " + ms(c.ci.hi) + "]",
             h("span", { "class": "verdict " + c.verdict }, c.verdict + (c.bimodal.a || c.bimodal.b ? " (bimodal)" : ""))];
         }), [0, 1, 1, 1, 1, 1, 0, 0, 0]),
+      h("h3", null, "Geometry: A's last scene to B's"),
+      data.geometryDiffs.against ? runDiff(data.geometryDiffs.against) : muted("One of the runs holds no pass: observe both with the pass category."),
       h("h3", null, "Differential flamegraph (red slower, blue faster)"),
       h("div", { "class": "flame" }, safeSvg(ab.flame)),
       h("h3", null, "The two reports, line by line"),
@@ -481,12 +528,14 @@ export const SCRIPT = String.raw`(function () {
   };
   var addFrame = function (entry) {
     var e = entry.event;
+    lint = undefined;
     var before = last.get(spanOf(entry) + "|" + e.stage);
     var list = visible();
     var shown = list[state.at];
     var following = state.at >= list.length - 1;
+    var moves = before ? movesOf(before, e.boxes) : [];
     admit({ seq: entry.seq, at: entry.at, span: entry.span, stage: e.stage, pass: e.pass, boxes: e.boxes,
-      routes: e.routes || [], moved: before ? movesOf(before, e.boxes) : [] });
+      routes: e.routes || [], moved: moves }, before ? { diff: liveDiff(before, e.boxes, moves) } : undefined);
     trim();
     var now = visible();
     state.at = following ? now.length - 1 : Math.max(0, now.indexOf(shown));
@@ -539,6 +588,10 @@ export const SCRIPT = String.raw`(function () {
       seen.spans += 1;
       note("span " + span.name + " " + ms(span.ms) + " ms" + (span.ok ? "" : " FAILED"));
     });
+    live.addEventListener("breadcrumb", function (ev) {
+      var began = (objectOf(ev.data) || {}).breadcrumb;
+      if (began && typeof began === "object") note("began " + began.name);
+    });
     live.addEventListener("entry", function (ev) {
       var entry = (objectOf(ev.data) || {}).entry;
       if (!entry || typeof entry !== "object" || !entry.event || typeof entry.event !== "object") return;
@@ -553,6 +606,7 @@ export const SCRIPT = String.raw`(function () {
     });
   }
 
+` + PANELS + String.raw`
   renderStages();
   renderFrame();
 })();

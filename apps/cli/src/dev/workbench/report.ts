@@ -1,7 +1,8 @@
 /**
  * What the workbench's page shows of a run, as one value: its passes for the scrubber, the obstacle rays its detours
- * cast, the slices of its marks, its leaderboards, its critical path, its flamegraph and its anomalies, and beside a
- * second run, the two compared. The page (`./page.ts`) inlines it as JSON, so a report written to a file (`dev viz
+ * cast, the slices of its marks, its leaderboards, its critical path, its flamegraph and its anomalies; the problems
+ * it found and where, its boxes' bounds and diffs (`./problems.ts`, `./geometry.ts`), its spans by fiber (`./lanes.ts`)
+ * and its curves (`./curves.ts`); and beside a second run, the two compared. The page (`./page.ts`) inlines it as JSON, so a report written to a file (`dev viz
  * --html`) shows everything with no server; served (`dev viz`), the page asks the API for what the report left out.
  *
  * Every list is bounded, so a report of a long run stays a page: what was left out is counted (`counts`).
@@ -13,6 +14,10 @@ import * as Schema from "effect/Schema"
 import * as TextDiff from "effect/TextDiff"
 import * as Flame from "../flamegraph.ts"
 import * as Stats from "../stats.ts"
+import * as Curves from "./curves.ts"
+import * as Geometry from "./geometry.ts"
+import * as Lanes from "./lanes.ts"
+import * as Problems from "./problems.ts"
 import * as Answers from "./schemas.ts"
 import * as Text from "./text.ts"
 
@@ -66,7 +71,8 @@ export const Report = Schema.Struct({
     dropped: Schema.Int,
     frames: Schema.Int,
     rays: Schema.Int,
-    marks: Schema.Int
+    marks: Schema.Int,
+    pins: Schema.Int
   }),
   frames: Schema.Array(Observe.PassFrame),
   rays: Schema.Array(Ray),
@@ -76,6 +82,15 @@ export const Report = Schema.Struct({
   flame: Schema.String,
   anomalies: Schema.Array(Answers.Anomaly),
   ab: Schema.optionalKey(AB),
+  /** The bounding-box tree of each pass held, the first whose bounds fit (`Geometry.BOUNDS`). */
+  rtreeBounds: Schema.Array(Geometry.RtreeBounds),
+  /** What the run found wrong, the worst first, each on its mark where the run names one. */
+  problemPins: Schema.Array(Problems.ProblemPin),
+  /** The last scene with its checks' findings, when the run tells of any: the scrubber's last stage. */
+  lintStage: Schema.optionalKey(Problems.LintStage),
+  swimlanes: Lanes.Swimlanes,
+  geometryDiffs: Geometry.GeometryDiffs,
+  convergence: Curves.Convergence,
   /** Whether the page is served, so it may ask the API (`/api/<question>`) for what the report left out. */
   served: Schema.Boolean,
   /** Whether the source is a bundle still being written, which the page tails (`/api/live`). */
@@ -116,13 +131,16 @@ const rayOf = (entry: Observe.Entry): ReadonlyArray<Ray> => {
 const marksOf = (frames: ReadonlyArray<Observe.PassFrame>): ReadonlyArray<string> =>
   Array.dedupe(Array.flatMap(frames, (f) => Array.map(f.boxes, (b) => b.id)))
 
-/** Each mark's slice, all cut from one causal graph of the run, made once and only when a mark is sliced. */
+/**
+ * Each mark's slice, all cut from one causal graph of the run, made once and only when a mark is sliced. The graph is
+ * the whole bundle's: its spans and `meta` say which seed a law's or a soak's draw was made from.
+ */
 const slicesOf = (
-  entries: ReadonlyArray<Observe.Entry>,
+  bundle: Observe.TraceBundle,
   marks: ReadonlyArray<string>
 ): Record<string, Observe.CausalSlice> => {
   if (marks.length === 0) return {}
-  const index = Observe.causalIndex(entries)
+  const index = Observe.causalIndex(bundle)
   return Record.fromEntries(Array.map(marks, (id) => [id, Observe.slice(index, id, SLICE_STEPS)] as const))
 }
 
@@ -150,7 +168,10 @@ export const make = (bundle: Observe.TraceBundle, options: Options): Report => {
   const rays = Array.flatMap(bundle.entries, rayOf)
   const marks = marksOf(frames)
   const stats = Observe.matchStats(bundle.entries)
-  const slices = slicesOf(bundle.entries, Array.take(marks, options.slices ?? (options.served === true ? 0 : SLICES)))
+  const slices = slicesOf(bundle, Array.take(marks, options.slices ?? (options.served === true ? 0 : SLICES)))
+  const pins = Problems.problemPins(bundle.entries, all)
+  const lint = Problems.lintStage(bundle.entries, all, pins)
+  const against = options.against?.bundle
   return {
     title: `${bundle.service} ${bundle.run}`,
     source: options.source,
@@ -163,7 +184,8 @@ export const make = (bundle: Observe.TraceBundle, options: Options): Report => {
       dropped: bundle.dropped,
       frames: all.length,
       rays: rays.length,
-      marks: frames.length === all.length ? marks.length : marksOf(all).length
+      marks: frames.length === all.length ? marks.length : marksOf(all).length,
+      pins: pins.length
     },
     frames,
     rays: Array.take(rays, RAYS),
@@ -175,6 +197,19 @@ export const make = (bundle: Observe.TraceBundle, options: Options): Report => {
       : Flame.flameSvg(Flame.flamegraph(bundle.spans), { title: `${bundle.service} ${bundle.run}` }),
     anomalies: Array.take(Stats.anomalies(bundle), ROWS),
     ...(options.against === undefined ? {} : { ab: abOf(bundle, options.against) }),
+    rtreeBounds: Geometry.rtreeBounds(frames),
+    problemPins: Array.take(pins, Problems.PINS),
+    ...(lint === undefined ? {} : { lintStage: lint }),
+    swimlanes: Lanes.swimlanes(bundle),
+    geometryDiffs: Geometry.geometryDiffs(
+      bundle.run,
+      frames,
+      Geometry.finalFrame(all),
+      against === undefined
+        ? undefined
+        : { run: against.run, final: Geometry.finalFrame(Observe.passFrames(against.entries)) }
+    ),
+    convergence: Curves.convergence(bundle.entries, all),
     served: options.served === true,
     live: options.live === true
   }

@@ -13,7 +13,7 @@ import * as Number from "effect/Number"
 import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import * as String from "effect/String"
-import type { XyChart } from "./model.ts"
+import type { Row, XyChart } from "./model.ts"
 
 export const honors: ReadonlyArray<Layout.Tag> = ["Order", "Size", "Gap", "Nudge"]
 export const layouts: ReadonlyArray<string> = ["columns", "compact", "rows"]
@@ -73,14 +73,17 @@ const chartWidth = (
   return [W, margin]
 }
 
+/** A row's values the chart draws, gaps left out: one for each series; the rest are drawn nowhere (`xychart/values`). */
+export const drawnOf = (model: XyChart, row: Row | undefined): ReadonlyArray<number> =>
+  Array.filter(Array.take(row?.values ?? [], model.series.length), (v): v is number => v !== null)
+
 /** The rows as written, then reordered by each `Order` rule: by first value, by label, or the rule's rows first. */
 const orderOf = (model: XyChart, rules: Chart.Rules, label: (i: number) => string): Array<number> => {
   let order = Array.map(model.rows, (_, i) => i)
   for (const r of rules.of("Order")) {
     const picked = rules.targets(r.targets)
     const rank = (i: number) => picked.indexOf(`rows/${label(i)}`) >>> 0
-    const first = (i: number) =>
-      Option.getOrElse(Array.findFirst(model.rows[i]?.values ?? [], (v) => v !== null), () => -Infinity)
+    const first = (i: number) => drawnOf(model, model.rows[i])[0] ?? -Infinity
     order = r.by === "value"
       ? Array.sortWith(order, first, Order.flip(Number.Order))
       : r.by === "label"
@@ -143,7 +146,7 @@ const extraOf = (
 }
 
 /**
- * The value axis's range a chart draws, before it is rounded: every value held, an author's range widened to hold
+ * The value axis's range a chart draws, before it is rounded: every value drawn held, an author's range widened to hold
  * them, a bar chart's reaching 0. What sibling charts share (`resolve`).
  */
 export const valueRange = (model: XyChart): readonly [number, number] => {
@@ -158,11 +161,11 @@ const turned = (axis: XyChart["y"]): readonly [number | undefined, number | unde
     : [axis?.min, axis?.max]
 
 /**
- * The value axis's range: it holds every value, an author's range that does not is widened, and values past
+ * The value axis's range: it holds every value drawn, an author's range that does not is widened, and values past
  * ±10³⁰⁰ are drawn at ±10³⁰⁰ so every scale stays finite; each said. With the values it was widened for.
  */
 const rangeOf = (model: XyChart, bars: boolean, problems: Array<Problem.Problem>) => {
-  const all = Array.flatMap(model.rows, (row) => Array.filter(row.values, (v): v is number => v !== null))
+  const all = Array.flatMap(model.rows, (row) => drawnOf(model, row))
   if (Array.some(all, (v) => Math.abs(v) > LARGEST)) {
     problems.push(Problem.make("xychart/range", "/rows", "values past ±10³⁰⁰ are drawn at ±10³⁰⁰"))
     for (const [i, v] of all.entries()) all[i] = Number.clamp(v, { minimum: -LARGEST, maximum: LARGEST })
@@ -177,7 +180,7 @@ const rangeOf = (model: XyChart, bars: boolean, problems: Array<Problem.Problem>
     model.rows,
     (row) =>
       Array.map(
-        Array.filter(row.values, (v): v is number => v !== null && (!Number.between(v, { minimum: lo, maximum: hi }))),
+        Array.filter(drawnOf(model, row), (v) => !Number.between(v, { minimum: lo, maximum: hi })),
         (v) => `${row.label} ${v}`
       )
   )

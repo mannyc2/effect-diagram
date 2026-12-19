@@ -132,9 +132,10 @@ describe("the soak's first failures, each at its cause", () => {
   describe("cameraText: text the camera crops away whole", () => {
     it.effect("xychart: a value's text past the frame's right edge is not read, by the audit or the law", () =>
       Effect.gen(function*() {
-        // One bar series and a row of two values: the second is not drawn, but stretches the axis, whose one label
-        // is 1770 px of digits, wider than the 816 px frame.
-        const model = { series: [{ kind: "bar" as const }], rows: [{ label: "a", values: [0, -1e220] }] }
+        // One bar at 0 on an axis written down to -1e220, whose one label is 1770 px of digits, wider than the 816 px
+        // frame.
+        const y = { min: -1e220, max: 0 }
+        const model = { y, series: [{ kind: "bar" as const }], rows: [{ label: "a", values: [0] }] }
         const { scene } = yield* Diagram.drawTotal(XyChart, model)
         // The law's camera, at the zoom it holds a given model at: one half.
         const timeline = Motion.timeline([

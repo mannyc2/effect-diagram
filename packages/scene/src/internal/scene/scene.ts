@@ -11,9 +11,8 @@ import * as Palettes from "../look/palettes.ts"
 import { boxesOf, lookupOf, unionExtents } from "./index.ts"
 import { bounds, finite, flat, ID, move, rad, times } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { TypeId } from "./sceneTypes.ts"
+import { isPattern, isText, matchEffect, TypeId } from "./sceneTypes.ts"
 import { placed } from "./space.ts"
-import { isPattern, isText, matchEffect } from "./tags.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point

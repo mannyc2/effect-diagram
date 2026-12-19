@@ -39,8 +39,8 @@ import {
   transformBox
 } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
+import { isBoxed, isEllipse, isIcon, isImage, isPath, isText, matchMark } from "./sceneTypes.ts"
 import { cameraFor, groupsOf, placed, worldMatrix } from "./space.ts"
-import { isBoxed, isEllipse, isIcon, isImage, isPath, isText, matchMark } from "./tags.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point

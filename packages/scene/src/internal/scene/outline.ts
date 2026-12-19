@@ -11,7 +11,7 @@ import { boxOfAll, isFiniteBox } from "../geometry/box.ts"
 import { bernstein, evalAt, KAPPA, lineTo, segmentsOf as segmentsIn, split } from "../geometry/cubic.ts"
 import { deg, rad } from "../geometry/vec.ts"
 import type * as Scene from "./sceneTypes.ts"
-import { isBoxed, isEllipse, isPath, isText, matchClip, matchMark } from "./tags.ts"
+import { isBoxed, isEllipse, isPath, isText, matchClip, matchMark } from "./sceneTypes.ts"
 
 export { applyXY as apply, ID, times } from "../geometry/affine.ts"
 export { boxOfAll as boxOf, isFiniteBox as finite } from "../geometry/box.ts"

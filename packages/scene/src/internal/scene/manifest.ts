@@ -8,8 +8,8 @@ import type * as Text from "@effect-diagram/text/Text"
 import * as Array from "effect/Array"
 import * as Record from "effect/Record"
 import type { Defs, EffectDef, Matrix, Scene } from "./sceneTypes.ts"
+import { isGrain, isImage, isText } from "./sceneTypes.ts"
 import { worldMatrix } from "./space.ts"
-import { isGrain, isImage, isText } from "./tags.ts"
 
 /**
  * What every frame needs, known before the first is drawn. `dynamic` says frames may name what it does not (an

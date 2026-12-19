@@ -10,9 +10,9 @@ import * as Option from "effect/Option"
 import * as Order from "effect/Order"
 import { distance, finite, flatDistance, isOpen } from "./outline.ts"
 import type * as Scene from "./sceneTypes.ts"
+import { isPath } from "./sceneTypes.ts"
 import { cuts, cutsOf, placed } from "./space.ts"
 import { looseIndices, searchIndices } from "./spatial.ts"
-import { isPath } from "./tags.ts"
 
 type Mark = Scene.Mark
 type Point = Scene.Point

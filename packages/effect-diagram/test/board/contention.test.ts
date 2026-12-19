@@ -11,12 +11,16 @@ import type * as Patch from "effect-diagram/Patch"
 import type * as Problem from "effect-diagram/Problem"
 import * as Testing from "effect-diagram/testing"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Fiber from "effect/Fiber"
 import * as Semaphore from "effect/Semaphore"
 import { gate, holding, made, type Model, MOVE, move, named, RENAME, rename, within } from "./kit.ts"
+
+/** Whether an event tells a drawing. */
+const isDrawn = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Drawn")
 
 /** How a test makes a change on a board, against `base` (none: the document now). */
 type Editor = (
@@ -63,7 +67,7 @@ const contend = (editor: Editor, base: number | undefined) =>
       asked: [a.asked, b.asked],
       version: live.doc.value.version,
       model: { todo, column },
-      told: Array.flatMap(yield* told, (e) => (e._tag === "Drawn" ? [] : [e._tag]))
+      told: Array.flatMap(yield* told, (e) => (isDrawn(e) ? [] : [e._tag]))
     }
   }).pipe(Effect.scoped, Effect.provide(Testing.fixedText()))
 

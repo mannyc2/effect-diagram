@@ -20,6 +20,7 @@ import type * as Patch from "effect-diagram/Patch"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import type * as Scope from "effect/Scope"
@@ -27,12 +28,17 @@ import type * as Boards from "../../../board/src/internal/board/board.ts"
 import type * as Conflict from "../../../board/src/internal/board/conflict.ts"
 import { carry, handPath, made, type Model, model, RANK_OF_C } from "./flow.ts"
 
+/** Whether an event tells an edit. */
+const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
+/** Whether the board's pointer hovers a part. */
+const isHover = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Hover")
+
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.TestTextMetrics.layer()))
 
 /** The patches of the edits told, in order, with their versions and authors. */
 const edited = (events: ReadonlyArray<Board.Event>) =>
-  Array.flatMap(events, (e) => (e._tag === "Edited" ? [[e.version, e.patch, e.by] as const] : []))
+  Array.flatMap(events, (e) => (isEdited(e) ? [[e.version, e.patch, e.by] as const] : []))
 
 const LINK = "https://example.com/c"
 /** c given a link: no choice of b's drag writes or reads c's link. */
@@ -60,7 +66,7 @@ const midDrag = (edit: Patch.Patch, seams: Boards.Seams = {}, upTo?: number) =>
     for (const at of Array.drop(path, until)) yield* m.send("Move", at)
     yield* m.send("Up", path[path.length - 1] ?? { x: 0, y: 0 })
     const s = yield* m.state
-    const after = s.interaction._tag === "Hover" ? `Hover ${s.interaction.part}` : s.interaction._tag
+    const after = isHover(s.interaction) ? `Hover ${s.interaction.part}` : s.interaction._tag
     return { met, told: edited(yield* m.told), version: s.version, model: s.model, after }
   }))
 

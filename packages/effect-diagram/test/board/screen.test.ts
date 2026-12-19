@@ -28,15 +28,24 @@ import type * as Scene from "effect-diagram/Scene"
 import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 import { statusOf } from "../../../board/src/internal/board/actor.ts"
 import type * as Boards from "../../../board/src/internal/board/board.ts"
 import * as Commits from "../../../board/src/internal/board/commit.ts"
-import { type Commit, drawnScene } from "../../../board/src/internal/board/live.ts"
+import { type Commit, drawnScene, type Outcome } from "../../../board/src/internal/board/live.ts"
 import { cut, play } from "../../../board/src/internal/board/play.ts"
 import { boxOf, carry, handPath, type Made, made, middleOf } from "./flow.ts"
+
+/** A commit's outcome over any model, so its guard narrows one over the model at hand. */
+interface OutcomeOf extends Data.TaggedEnum.WithGenerics<1> {
+  readonly taggedEnum: Outcome<this["A"]>
+}
+
+/** Whether a commit landed. */
+const isLanded = /*#__PURE__*/ Data.taggedEnum<OutcomeOf>().$is("Landed")
 
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.TestTextMetrics.layer()))
@@ -127,13 +136,13 @@ const owned = (playing: boolean) => ({
 const filmOver: Commit = (live, p) =>
   Effect.tap(
     Commits.commit(live, p),
-    (o) => (o._tag === "Landed" ? play(live, drawnScene(live)) : Effect.void)
+    (o) => (isLanded(o) ? play(live, drawnScene(live)) : Effect.void)
   )
 /** Broken: a change that lands shows its drawing at once whatever is in hand. */
 const cutOver: Commit = (live, p) =>
   Effect.tap(
     Commits.commit(live, p),
-    (o) => (o._tag === "Landed" ? Effect.flatMap(drawnScene(live), (s) => cut(live, s)) : Effect.void)
+    (o) => (isLanded(o) ? Effect.flatMap(drawnScene(live), (s) => cut(live, s)) : Effect.void)
   )
 
 describe("an edit that lands under a drag shows through the drag's rebase", () => {

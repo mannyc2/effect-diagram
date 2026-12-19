@@ -41,10 +41,14 @@ import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import { type Model_ as Model, Sequence } from "effect-diagram/types/sequence"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
+
+/** Whether the board's pointer drags a part. */
+const isDragging = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>().$is("Dragging")
 
 const { TestSession } = Testing
 
@@ -76,7 +80,7 @@ const broken = { ...nearerEnd, hasBody: () => false }
 
 /** The key the board's drag shows now, "none" where it shows no edit. */
 const shown = (s: Board.State<Model>) =>
-  s.interaction._tag === "Dragging"
+  isDragging(s.interaction)
     ? Option.getOrElse(
       Option.map(Option.filter(s.interaction.preview.choice, (c) => c.patch.length > 0), (c) => c.key),
       () => "none"
@@ -100,7 +104,7 @@ const carried = (
     yield* s.board.select([part])
     for (const shift of shifts) yield* s.key("Space", shift)
     const held = yield* s.state
-    const pressed = held.interaction._tag === "Dragging" ? held.interaction.preview.pointer : undefined
+    const pressed = isDragging(held.interaction) ? held.interaction.preview.pointer : undefined
     yield* s.key(arrow)
     const showing = shown(yield* s.state)
     yield* s.key("Enter")

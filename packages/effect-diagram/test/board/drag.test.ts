@@ -20,6 +20,7 @@ import * as Testing from "effect-diagram/testing"
 import type * as Text from "effect-diagram/Text"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import type * as Scope from "effect/Scope"
@@ -30,12 +31,19 @@ import type { Commit } from "../../../board/src/internal/board/live.ts"
 import { dragCamera } from "../../../board/src/internal/board/space.ts"
 import { carry, handPath, made, type Model, model, RANK_OF_C, RANK_OF_C_LABEL, target } from "./flow.ts"
 
+/** Whether an event tells an edit. */
+const isEdited = /*#__PURE__*/ Data.taggedEnum<Board.Event>().$is("Edited")
+/** The interaction's guards. */
+const { $is: isInteraction } = /*#__PURE__*/ Data.taggedEnum<Board.Interaction>()
+const isDragging = /*#__PURE__*/ isInteraction("Dragging")
+const isHover = /*#__PURE__*/ isInteraction("Hover")
+
 const scoped = <A, E>(f: Effect.Effect<A, E, Scope.Scope | Text.TextMetrics>) =>
   f.pipe(Effect.scoped, Effect.provide(Testing.TestTextMetrics.layer()))
 
 /** The patches of the edits told, in order. */
 const edited = (events: ReadonlyArray<Board.Event>) =>
-  Array.flatMap(events, (e) => (e._tag === "Edited" ? [[e.version, e.patch, e.by] as const] : []))
+  Array.flatMap(events, (e) => (isEdited(e) ? [[e.version, e.patch, e.by] as const] : []))
 
 /** The model the hand-written patch makes: b in c's rank, ordered before it. */
 const RANKED: Model = {
@@ -69,7 +77,7 @@ const dropped = (seams: Boards.Seams = {}) =>
     yield* carry(m, path)
     // Held at the path's end, the drag shows the catalog's drop there: its words and its patch.
     const held = (yield* m.state).interaction
-    const shown = held._tag === "Dragging" ? Option.getOrUndefined(held.preview.choice) : undefined
+    const shown = isDragging(held) ? Option.getOrUndefined(held.preview.choice) : undefined
     yield* m.send("Up", last(path))
     const s = yield* m.state
     const told = edited(yield* m.told)
@@ -134,9 +142,9 @@ const interactions = (on: Diagram.DragTarget<Model>) =>
     const look = Effect.map(m.state, (s) => {
       const i = s.interaction
       seen.push(
-        i._tag === "Dragging"
+        isDragging(i)
           ? `Dragging ${i.part} ${i.preview.pointerSeq}`
-          : i._tag === "Hover"
+          : isHover(i)
           ? `Hover ${i.part}`
           : i._tag
       )

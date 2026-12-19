@@ -17,11 +17,15 @@ import type * as Drag from "effect-diagram/Drag"
 import * as Patch from "effect-diagram/Patch"
 import { Flowchart } from "effect-diagram/types/flowchart"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Conflict from "../../../board/src/internal/board/conflict.ts"
 import { model } from "../catalog/flow.ts"
 import { RANK_OF_C, RANK_OF_C_LABEL } from "./flow.ts"
+
+/** Whether a decision keeps the drag with the choices the changes leave alone. */
+const isRebase = /*#__PURE__*/ Data.taggedEnum<Conflict.Decision>().$is("Rebase")
 
 const choice = (key: string, patch: Patch.Patch): Diagram.Choice => ({
   key,
@@ -66,7 +70,7 @@ const decided = (
   const after = Result.getOrThrow(Patch.apply(Flowchart)(model, patch))
   const edits = [Conflict.edited(Flowchart, model, patch)]
   const decision = Conflict.decider({ diagram: Flowchart, part, origin: model, edits, after }, rule)(held(shown))
-  return decision._tag === "Rebase" ? { _tag: "Rebase", keep: decision.keep } : { _tag: decision._tag }
+  return isRebase(decision) ? { _tag: "Rebase", keep: decision.keep } : { _tag: decision._tag }
 }
 
 /** Broken: every change rebased, every choice kept. */

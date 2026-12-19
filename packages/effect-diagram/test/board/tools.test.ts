@@ -17,15 +17,22 @@ import { describe, expect, it } from "@effect/vitest"
 import type * as Stage from "effect-diagram/Stage"
 import * as ToolState from "effect-diagram/ToolState"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import type { ByTag } from "../../../board/src/internal/stage/stageTypes.ts"
 import { type Hand, handOn, rejects, run } from "./hand.ts"
+
+/** The inputs' guards, a pointer's events one variant a tag. */
+const { $is: isInput } = /*#__PURE__*/ Data.taggedEnum<ByTag<Stage.Input>>()
+const isKey = /*#__PURE__*/ isInput("Key")
+const isDown = /*#__PURE__*/ isInput("Down")
 
 describe("Board: a page's tools", () => {
   /** A chart that writes down what it hears, so a test sees each input reach it, in order. */
   const listening = (heard: Array<string>): ToolState.ToolState<number> => ({
     id: "listener",
     on: (input, n) => {
-      heard.push(input._tag === "Key" ? input.key : input._tag)
+      heard.push(isKey(input) ? input.key : input._tag)
       return ToolState.stay(n + 1)
     }
   })
@@ -64,7 +71,7 @@ describe("Board: a page's tools", () => {
   const brittle = ToolState.tool<number>({
     id: "brittle",
     on: (input, n) => {
-      if (input._tag === "Key" && input.key === "Home") throw broken
+      if (isKey(input) && input.key === "Home") throw broken
       return ToolState.stay(n)
     }
   }, 0)
@@ -92,7 +99,7 @@ describe("Board: a page's tools", () => {
       expect(walked.selection).not.toEqual([])
       // Mutant: a board deaf to presses after the throw.
       yield* run(
-        rejects(Effect.flatMap(handOn({ tools: [brittle] }, (i) => (i._tag === "Down" ? [] : [i])), outlives))
+        rejects(Effect.flatMap(handOn({ tools: [brittle] }, (i) => (isDown(i) ? [] : [i])), outlives))
       )
     }))
 })

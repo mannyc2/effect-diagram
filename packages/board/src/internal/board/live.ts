@@ -30,6 +30,7 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as TxPubSub from "effect/TxPubSub"
 import * as TxQueue from "effect/TxQueue"
 import * as TxRef from "effect/TxRef"
+import { hoveredPart, isDragging, isHover, isInteraction, matchInteraction } from "../stage/stageTypes.ts"
 import type * as A11y from "./a11y.ts"
 import { type Acting, type ActorState, amend, dragOf, drew, heldOf, letGo, restatus } from "./actor.ts"
 import type {
@@ -55,6 +56,8 @@ import { atHome, home, sceneAt } from "./space.ts"
 import { labelOf, selected, unpinned } from "./words.ts"
 
 export const IDLE: Interaction = { _tag: "Idle" }
+
+const isIdle = /*#__PURE__*/ isInteraction("Idle")
 
 export const issue = (message: string, at = ""): Problem.Problem => Problem.make("wrong-value", at, message)
 export const invalid = (message: string, at = "") =>
@@ -386,7 +389,7 @@ export const say = <M, E>(live: Live<M, E>, words: string, key: string): Effect.
 const told = <M, E>(live: Live<M, E>, before: State<M>, now: State<M>): Effect.Effect<void> => {
   const [was, part] = [before.selection[0], now.selection[0]]
   const pin = live.options.pin === true
-  if (part === was || before.interaction._tag === "Dragging" || now.interaction._tag === "Dragging") {
+  if (part === was || isDragging(before.interaction) || isDragging(now.interaction)) {
     return Effect.void
   }
   if (part === undefined) {
@@ -417,8 +420,7 @@ const project = <M>(
   const present = s.scene === drawn.scene ? undefined : presentParts(drawn.scene)
   const kept = (part: string) => present === undefined || present.has(part)
   const i = s.interaction
-  const gone = (i._tag === "Dragging" && actor.held === undefined && !actor.ending) ||
-    (i._tag === "Hover" && !kept(i.part))
+  const gone = (isDragging(i) && actor.held === undefined && !actor.ending) || (isHover(i) && !kept(i.part))
   return {
     ...s,
     model: doc.model,
@@ -436,11 +438,12 @@ const project = <M>(
   }
 }
 
-const sameInteraction = (a: Interaction, b: Interaction): boolean => {
-  if (a === b) return true
-  if (a._tag === "Dragging") return b._tag === "Dragging" && a.part === b.part && a.preview === b.preview
-  return a._tag === "Hover" ? b._tag === "Hover" && a.part === b.part : b._tag === "Idle"
-}
+const sameInteraction = (a: Interaction, b: Interaction): boolean =>
+  a === b || matchInteraction(a, {
+    Idle: () => isIdle(b),
+    Hover: (hover) => isHover(b) && hover.part === b.part,
+    Dragging: (drag) => isDragging(b) && drag.part === b.part && drag.preview === b.preview
+  })
 
 const sameParts = /*#__PURE__*/ Array.makeEquivalence<string>((a, b) => a === b)
 
@@ -531,7 +534,7 @@ const framing = <M, E>(live: Live<M, E>): Effect.Effect<void> =>
 /** The part a state hovers, or none. */
 const hovered = <M>(
   s: State<M>
-): string | undefined => (s.interaction._tag === "Hover" ? s.interaction.part : undefined)
+): string | undefined => hoveredPart(s.interaction)
 
 /**
  * The hover under the mouse's last point (`Pointers.mouse`), read through a state's own camera: the part there, or
@@ -540,7 +543,7 @@ const hovered = <M>(
  */
 const underMouse = <M, E>(live: Live<M, E>, actor: ActorState<M>, s: State<M>): Interaction => {
   const mouse = actor.pointers.mouse
-  if (mouse === undefined || actor.held !== undefined || s.interaction._tag === "Dragging") return s.interaction
+  if (mouse === undefined || actor.held !== undefined || isDragging(s.interaction)) return s.interaction
   const part = Option.getOrUndefined(Scene.hit(s.scene, sceneAt(live.dragCamera(s.camera, s.scene), mouse.at)))?.part
   return part === undefined ? IDLE : { _tag: "Hover", part }
 }
@@ -606,7 +609,7 @@ export const publish = <M, E>(
 ): Effect.Effect<boolean> =>
   Effect.map(
     write(live, { next, quiet }),
-    ([, asked, now]) => asked.interaction._tag === "Hover" && now.interaction._tag !== "Hover"
+    ([, asked, now]) => isHover(asked.interaction) && !isHover(now.interaction)
   )
 
 /** Publishes the state with `next`'s changes to the view's own (selection, interaction); a press's own `quiet`. */

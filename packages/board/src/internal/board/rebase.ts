@@ -9,6 +9,7 @@ import * as Patch from "@effect-diagram/doc/Patch"
 import type * as Problem from "@effect-diagram/doc/Problem"
 import * as Look from "@effect-diagram/scene/Look"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Option from "effect/Option"
 import * as Predicate from "effect/Predicate"
 import * as Record from "effect/Record"
@@ -42,6 +43,9 @@ export interface Refusal {
   readonly error: Problem.DiagramError
 }
 
+/** Whether a change was refused for going past a limit, with no problem of its own to say. */
+const isTooLarge = /*#__PURE__*/ Data.taggedEnum<Problem.DiagramError["reason"]>().$is("TooLarge")
+
 /** The next model or look and its inverse, or the problems that refuse it. */
 export const apply = <M, E>(
   diagram: Diagram.Diagram<M, E>,
@@ -53,7 +57,7 @@ export const apply = <M, E>(
     const applied = Patch.apply(diagram)(s.model, patch)
     if (Result.isFailure(applied)) {
       const reason = applied.failure.reason
-      return { problems: reason._tag === "TooLarge" ? [] : reason.problems, error: applied.failure }
+      return { problems: isTooLarge(reason) ? [] : reason.problems, error: applied.failure }
     }
     const undo = Result.getOrElse(Patch.invert(diagram)(s.model, patch), () => [])
     return { model: applied.success, look: s.look, undo }

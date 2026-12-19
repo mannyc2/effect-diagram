@@ -24,6 +24,7 @@ import * as Film from "@effect-diagram/motion/Film"
 import * as Look from "@effect-diagram/scene/Look"
 import type * as Scene from "@effect-diagram/scene/Scene"
 import * as Array from "effect/Array"
+import * as Data from "effect/Data"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as Equal from "effect/Equal"
@@ -33,8 +34,9 @@ import * as Option from "effect/Option"
 import type * as Rational from "effect/Rational"
 import * as Stream from "effect/Stream"
 import * as SubscriptionRef from "effect/SubscriptionRef"
+import type { ByTag } from "../stage/stageTypes.ts"
 import type { Mover } from "./actor.ts"
-import type { Board, PageOptions, State } from "./boardTypes.ts"
+import { type Board, isRejected, type PageOptions, type State } from "./boardTypes.ts"
 import { boardKey } from "./host.ts"
 import { pressedAt } from "./input.ts"
 import { drawOf, type Live, liveOf, middle, pressed } from "./live.ts"
@@ -60,6 +62,15 @@ interface Pointer {
   readonly at: Scene.Point | undefined
   readonly key: string
 }
+
+/** The board's pointer on a frame, told apart by its phase. */
+const { $is: isPointer } = /*#__PURE__*/ Data.taggedEnum<ByTag<Pointer>>()
+const isDown = /*#__PURE__*/ isPointer("Down")
+const isMove = /*#__PURE__*/ isPointer("Move")
+const isUp = /*#__PURE__*/ isPointer("Up")
+
+/** A contact's facts, each by its own name. */
+const { $match: matchContact } = /*#__PURE__*/ Data.taggedEnum<Film.Cue["fact"]>()
 
 /**
  * A change playing on the board since `start`, for `duration` ms: two drawings mixed, or a character's move; whether
@@ -109,17 +120,19 @@ const pointersOf = <R>(film: Film.Film<R>, options: PageOptions | undefined) => 
   /** The board's pointer for a contact due on frame `i`: a grip presses it, a drop lets it go, a press does both. */
   const contact = (i: number, cue: Film.Cue): ReadonlyArray<Pointer> => {
     const { fact, point } = cue
-    if (fact._tag !== "Held" && fact._tag !== "Dropped" && fact._tag !== "Pressed") return []
-    return Option.match(own(fact.part), {
-      onNone: () => [],
-      onSome: (key) =>
-        fact._tag === "Held"
-          ? [pointer(i, "Down", point, key)]
-          : fact._tag === "Dropped"
-          ? [pointer(i, "Up", point, key)]
-          : Array.flatten(
-            Array.makeBy(fact.clicks ?? 1, () => [pointer(i, "Down", point, key), pointer(i, "Up", point, key)])
-          )
+    const on = (part: string, pointers: (key: string) => ReadonlyArray<Pointer>): ReadonlyArray<Pointer> =>
+      Option.match(own(part), { onNone: () => [], onSome: pointers })
+    return matchContact(fact, {
+      Held: (held) => on(held.part, (key) => [pointer(i, "Down", point, key)]),
+      Dropped: (dropped) => on(dropped.part, (key) => [pointer(i, "Up", point, key)]),
+      Pressed: (pressed) =>
+        on(pressed.part, (key) =>
+          Array.flatten(
+            Array.makeBy(pressed.clicks ?? 1, () => [pointer(i, "Down", point, key), pointer(i, "Up", point, key)])
+          )),
+      Hovered: () => [],
+      Typed: () => [],
+      Scrolled: () => []
     })
   }
   const onFrame = (i: number) =>
@@ -138,7 +151,7 @@ const landing = <M, E>(live: Live<M, E>, s: State<M>, patch: Patch.Patch) =>
     const accept = live.accept
     if (
       accept !== undefined &&
-      (yield* accept({ target: "model", patch, by: "user", next: next.model }))._tag === "Reject"
+      isRejected(yield* accept({ target: "model", patch, by: "user", next: next.model }))
     ) {
       return Option.none()
     }
@@ -312,7 +325,7 @@ const carry = <M, E>(
 ) =>
   Effect.gen(function*() {
     if (h.dragged === undefined && past(at, h.from)) {
-      const moves = Array.takeWhile(after, (q) => q._tag === "Move")
+      const moves = Array.takeWhile(after, isMove)
       const path = [h.from, ...Array.flatMap(moves, (q) => (q.at === undefined ? [] : [q.at]))]
       const frames = yield* Drag.play(live.target, r.s.model, r.s.scene, h.part, path, { spec: h.spec }).pipe(
         Stream.runCollect,
@@ -368,10 +381,10 @@ const replay = <M, E, R>(live: Live<M, E>, first: State<M>, pointers: ReadonlyAr
       const t = Duration.toMillis(Film.timeOf(film.rate, Math.max(0, i - 1)))
       for (let p = pointers[k]; p !== undefined && p.frame === i; p = pointers[++k]) {
         const h = r.held
-        if (p._tag === "Down") r.held = h ?? pressOf(live, r.s, p)
-        else if (h !== undefined && p._tag === "Move" && p.at !== undefined) {
+        if (isDown(p)) r.held = h ?? pressOf(live, r.s, p)
+        else if (h !== undefined && isMove(p) && p.at !== undefined) {
           yield* carry(live, r, h, p.at, Array.drop(pointers, k), t)
-        } else if (h !== undefined && p._tag === "Up") {
+        } else if (h !== undefined && isUp(p)) {
           r.held = undefined
           yield* release(live, r, h, t)
         }
